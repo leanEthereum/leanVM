@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Pcs.FinalAt
 public import LeanVM.Guest.B1.Pcs.OpenChain
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.Pcs.Streams
+public import LeanVM.Guest.Pcs.ReadAgrees
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.Ring
@@ -35,7 +36,13 @@ placed statement takes (`LevelHonest`, `FinalHonest`).
 * `ChainC n i S g root Hs F`: the levels `Hs` from level `i` and the final level `F` are accepted,
   each from the sponge, the claim and the root the one before leaves;
 * **`levels_inv`**: an accepted run of the levels from level `i` is a chain, with the end's inner
-  weight and target as `OpenChain.lean`'s sums over it.
+  weight and target as `OpenChain.lean`'s sums over it;
+* **`open_inv`**: an opening the honest prover reads is a chain from the claim's seed, the scalars
+  and the openings read its levels', with the terminal's equation on the guest's words and
+  agreeing phases;
+* `streamLen`, `ChainC.stream_le`: the scalars read fit the guest's `PCS_STREAM_CAP`;
+* `LevelHonest.folds_fn`: a level's folds are a function of its positions, where its openings
+  agree.
 -/
 
 @[expose] public section
@@ -550,10 +557,12 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
             ((tailPoint (chainData n 0 Hs) (F.data n)).drop (levelFold 0) ++
               (tailPoint (chainData n 0 Hs) (F.data n)).take (levelFold 0))) *
         multilinearEval F.fold F.tail =
-        F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs) := by
+        F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs) ∧
+      ∀ ph ∈ read.openings, PhaseAgrees treeHash ph := by
   obtain ⟨commitment', claim', first, rest, h16, h32, hb, hl, hv, hread⟩ :=
     LeanPcs.pcsRead_eq_some h
   obtain ⟨rfl, rfl⟩ := claimBytes_inj h16 h32 hb
+  have hagree := LeanPcs.openRead_agrees keccakF1600 hread
   refine ⟨h16, h32, ?_⟩
   have hL := levelCount_bounds h16 h32
   have hle : first :: rest = levelsOf n := Option.some.inj (hl.symm.trans (ladder_eq h16 h32))
@@ -609,7 +618,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
       omega)
     (claim'.value + (openSeedFs n commitment' claim').squeeze.1 * commitment'.oodValue) opened' _
     hlev
-  refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_⟩
+  refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_, hagree⟩
   have hacc' : (opened'.inner + batchedWeight claim'.point.toList
       (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment'.root)
       (openSeedFs n commitment' claim').squeeze.1 opened'.point) * opened'.residual =
@@ -620,6 +629,117 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
     show gluedWeight ([] : List GluedClaim) (tailPoint (chainData n 0 Hs) (F.data n)) = 0 from rfl,
     zero_add] at hacc'
   exact hacc'
+
+/-! ## The words' count -/
+
+/-- The scalars level `i` before the final one reads. -/
+def levelWordsLen (n i : ℕ) : ℕ := roundLen (levelFoldGrind n i) * levelFold i + 4
+
+/-- The scalars the final level reads. -/
+def finalWordsLen (n : ℕ) : ℕ :=
+  roundLen (levelFoldGrind n (levelCount n - 1)) * pcsFold +
+    (2 ^ residualVars n + 1 + 2 * residualVars n)
+
+/-- The scalars an opening of `2^n` words reads. -/
+def streamLen (n : ℕ) : ℕ :=
+  ((List.range' 0 (levelCount n - 1)).map (levelWordsLen n)).sum + finalWordsLen n
+
+theorem LevelHonest.Ok.length_words {H : LevelHonest} {n i : ℕ} (h : H.Ok n i) :
+    (H.words n i).length = levelWordsLen n i := by
+  rw [LevelHonest.words, List.length_append, length_foldWords, h.rounds]
+  rfl
+
+theorem FinalHonest.Ok.length_words {F : FinalHonest} {n : ℕ} (h : F.Ok n) :
+    (F.words n).length = finalWordsLen n := by
+  rw [FinalHonest.words, List.length_append, List.length_append, List.length_append,
+    length_foldWords, length_foldWords, h.rounds, h.fold, h.crounds]
+  rfl
+
+namespace ChainC
+
+variable {n i : ℕ} {S : KeccakState} {g : E} {root : Digest320} {Hs : List LevelHonest}
+  {F : FinalHonest}
+
+/-- A chain has every level before the final one. -/
+theorem length (h : ChainC n i S g root Hs F) : i + Hs.length + 1 = levelCount n := by
+  induction h with
+  | final hi _ _ _ _ => exact hi
+  | level _ _ _ _ _ _ _ ih => rw [List.length_cons]; omega
+
+/-- A chain's final level is accepted. -/
+theorem finalOk (h : ChainC n i S g root Hs F) : F.Ok n := by
+  induction h with
+  | final _ _ _ _ hok => exact hok
+  | level _ _ _ _ _ _ _ ih => exact ih
+
+/-- The scalars a chain's levels read, by their count. -/
+theorem length_words (h : ChainC n i S g root Hs F) :
+    (chainWords n i Hs).length = ((List.range' i Hs.length).map (levelWordsLen n)).sum := by
+  induction h with
+  | final _ _ _ _ _ => rfl
+  | level _ _ _ _ hok _ _ ih =>
+    rw [chainWords, List.length_append, hok.length_words, ih, List.length_cons, List.range'_succ,
+      List.map_cons, List.sum_cons]
+
+end ChainC
+
+/-- **Every size's scalars fit the stream's buffer.** -/
+theorem streamLen_le_all :
+    (List.range' 16 17).all (fun n ↦ Nat.ble (streamLen n) pcsStreamCap) = true := by
+  decide +kernel
+
+/-- **The scalars an accepted opening reads fit the stream's buffer**, `PCS_STREAM_CAP` words. -/
+theorem ChainC.stream_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
+    {root : Digest320} {Hs : List LevelHonest} {F : FinalHonest}
+    (h : ChainC n 0 S g root Hs F) :
+    (chainWords n 0 Hs ++ F.words n).length ≤ pcsStreamCap := by
+  have hl := h.length
+  have hle := Nat.le_of_ble_eq_true (List.all_eq_true.mp streamLen_le_all n
+    (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  rw [List.length_append, h.length_words, h.finalOk.length_words,
+    show Hs.length = levelCount n - 1 by omega]
+  exact hle
+
+/-! ## The folds are a function of the positions -/
+
+/-- A level's tree has fewer than `64` levels. -/
+theorem levelDepth_le {n i : ℕ} (h32 : n ≤ 32) (hi : i < 6) : levelDepth n i ≤ 64 := by
+  unfold levelDepth levelVars levelRate
+  split <;> omega
+
+/-- **A level's folds are a function of its positions**, where its openings agree: two queries at
+one position read one leaf. -/
+theorem LevelHonest.folds_fn {H : LevelHonest} {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (hi : i + 1 < levelCount n) (hok : H.Ok n i) (hag : PhaseAgrees treeHash H.openings) :
+    ∃ fo : E → E, ∀ k < levelQueries n i,
+      ((H.data n i).folds i).getD k 0 = fo (eOfNat ((H.data n i).queries.getD k 0)) := by
+  classical
+  have hL := levelCount_bounds h16 h32
+  have hlt : ∀ o ∈ H.openings, o.leafIndex < 2 ^ 64 := by
+    intro o ho
+    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem ho
+    rw [← List.getD_eq_getElem _ default hs, hok.at_pos s (by rw [← hok.queries]; exact hs),
+      LevelHonest.pos]
+    exact lt_of_lt_of_le (qwPosOf_lt _ _ _)
+      (Nat.pow_le_pow_right (by norm_num) (levelDepth_le h32 (by omega)))
+  refine ⟨fun x ↦ if h : ∃ o ∈ H.openings, eOfNat o.leafIndex = x then
+    foldRow (lanesOf (levelBase i) h.choose.leaf) H.alphas else 0, fun k hk ↦ ?_⟩
+  have hkl : k < H.openings.length := by rw [hok.queries]; exact hk
+  have e1 : ((H.data n i).folds i).getD k 0 =
+      foldRow (lanesOf (levelBase i) H.openings[k].leaf) H.alphas := by
+    show (H.openings.map _).getD k 0 = _
+    rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hkl), List.getElem_map]
+    rfl
+  have e2 : (H.data n i).queries.getD k 0 = H.openings[k].leafIndex := by
+    show (H.openings.map _).getD k 0 = _
+    rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hkl), List.getElem_map]
+  have hex : ∃ o ∈ H.openings, eOfNat o.leafIndex = eOfNat H.openings[k].leafIndex :=
+    ⟨_, List.getElem_mem hkl, rfl⟩
+  rw [e1, e2]
+  dsimp only
+  rw [dite_eq_left hex]
+  obtain ⟨hm, he⟩ := hex.choose_spec
+  rw [(hag _ hm _ (List.getElem_mem hkl)).1 (eOfNat_inj (hlt _ hm) (hlt _ (List.getElem_mem hkl)) he)]
 
 end LeanVM.Guest.B1.Pcs
 
