@@ -20,15 +20,15 @@ The cuts:
 
 - `rt` (1207): `R`'s entry (`BL`'s exit), the words of `bl` but the tree 3 at 128, and the layers'
   `Vec`s;
-- `R.hd` (1221): the root layers' `Vec`s (regions 10 to 12, read-only, at `ptr_t + 24 D`) and the
-  roots (regions 13 to 15, read-only, at their pointers);
-- `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (region 10, ghost 3, at
+- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`) and
+  the roots (own regions 3 to 5, read-only, at their pointers);
+- `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (own region 0, ghost 3, at
   `64(%rsp)`);
 - `R.dx0`, `R.dx2` (1280, 1319): after `duplex`;
 - `R.ln0`, `R.ln2` (1281, `.LBB384_160`; 1320, `.LBB384_165`): RDI the count `c` (`232(ps)`,
   ghost 144), bounded by `4 c < 13`;
 - `push0`, `push2` (1298, `.LBB384_162`; 1335, `.LBB384_167`): `LH`'s heads, the 24 bytes after the
-  proof's bytes (region 11, ghosts 146 and 147), RSI the proof's length (`256(ps)`, ghost 145);
+  proof's bytes (own region 1, ghosts 146 and 147), RSI the proof's length (`256(ps)`, ghost 145);
 - `R.rv0`, `R.rv2` (8841, 8849): after `do_reserve_and_handle`.
 
 Ghosts (beyond `E`'s): 120 to 128 the layers' `Vec`s (`120 + 3 t`, its cap, pointer, length); 129
@@ -42,6 +42,10 @@ namespace ProverAsm.Bus.X64.Products
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
+
+/-- A cut's own region `k`, after the shared ones (the frame, the `Leaves`, the GOT slots, the
+local area, the return slot, the constants). -/
+abbrev own (k : Nat) : Nat := 10 + k
 
 namespace R
 
@@ -74,14 +78,14 @@ def c59 : Sym := .lit 576460752303423488
 def hd : Cut2 :=
   cut2 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp)
     (rs := [(129, 24), (130, 24), (131, 24), (132, 24), (133, 24), (134, 24)])
-    (al := [(hdr 0, 10, 0), (hdr 1, 11, 0), (hdr 2, 12, 0), (.load 10 8 8, 13, 0),
-      (.load 11 8 8, 14, 0), (.load 12 8 8, 15, 0)])
-    (ro := [10, 11, 12, 13, 14, 15])
+    (al := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hdr 2, own 2, 0), (.load (own 0) 8 8, own 3, 0),
+      (.load (own 1) 8 8, own 4, 0), (.load (own 2) 8 8, own 5, 0)])
+    (ro := [own 0, own 1, own 2, own 3, own 4, own 5])
 
-/-- The `ProverState` (region 10, ghost 3), `64(%rsp)` its pointer. -/
+/-- The `ProverState` (own region 0, ghost 3), `64(%rsp)` its pointer. -/
 def psR : List (Nat × Nat) := [(3, 288)]
 
-def psA : List (Sym × Nat × Int) := [(.var 3, 10, 0)]
+def psA : List (Sym × Nat × Int) := [(.var 3, own 0, 0)]
 
 /-- The roots copied. -/
 def cp : Cut2 := cut2 1259 [(.r15, c59)] (wR ++ nine 672 135 ++ wCp ++ wRoots) (rs := psR) (al := psA)
@@ -104,8 +108,8 @@ def dx (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
 
 /-- The lane store: RDI the count, `4 c < 13`. -/
 def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
-  { cut2 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA) with
-    bounds := alignB ++ [(.bin .shl .W64 cnt (.lit 2), 13)] }
+  let c := cut2 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA)
+  { c with bounds := c.bounds ++ [(.bin .shl .W64 cnt (.lit 2), 13)] }
 
 def dx0 : Cut2 := dx 1280 lanes0 (wR ++ wCp ++ wRoots)
 def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots)
@@ -113,7 +117,7 @@ def dx2 : Cut2 := dx 1319 lanes2 wPush
 def ln2 : Cut2 := ln 1320 lanes2 wPush
 
 /-- The proof's bytes' end, `ptr + len` of `240(ps)`, the length ghost 145. -/
-def tail : Sym := .bin .add .W64 (.load 10 248 8) (.var 145)
+def tail : Sym := .bin .add .W64 (.load (own 0) 248 8) (.var 145)
 
 /-- After `do_reserve_and_handle` (the call at `i - 1`). -/
 def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut2 i lanes wPush (rs := psR) (al := psA)
@@ -121,9 +125,9 @@ def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut2 i lanes wPush (rs 
 def rv0 : Cut2 := rv 8841 lanes0
 def rv2 : Cut2 := rv 8849 lanes2
 
-/-- A push's head: RSI the proof's length, the 24 bytes at its end (region 11, ghost `g`). -/
+/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`). -/
 def push (i g : Nat) (lanes : List (Reg64 × Sym)) : Cut2 :=
-  cut2 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, 11, 0)])
+  cut2 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
 
 /-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics. -/
 def stops : List Nat :=
