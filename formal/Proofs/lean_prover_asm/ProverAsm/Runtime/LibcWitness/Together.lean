@@ -66,7 +66,7 @@ def gotByte (k : Nat) : UInt8 :=
 /-- The memory: the heap with its bump word, the reserved bytes, the GOT and the stack. -/
 def d0 : DataMem :=
   writeBytes (writeBytes (writeBytes (writeBytes ∅ bumpW heapByte 0x10000000) topoW rsvByte 0x1298)
-    gotW gotByte 96) stk (fun _ ↦ 0) 24
+    gotW gotByte 104) stk (fun _ ↦ 0) 24
 
 /-- The runtime owns the reserved bytes and the heap; nothing is live. -/
 def σ0 : RtState :=
@@ -81,7 +81,7 @@ theorem rsp_m0 : rspOf m0 = 0x40000000#64 := rfl
 
 theorem d0_get (p : BitVec 64) : d0.get? p =
     if (p - stk).toNat < 24 then some 0
-    else if (p - gotW).toNat < 96 then some (gotByte (p - gotW).toNat)
+    else if (p - gotW).toNat < 104 then some (gotByte (p - gotW).toNat)
     else if (p - topoW).toNat < 0x1298 then some (rsvByte (p - topoW).toNat)
     else if (p - bumpW).toNat < 0x10000000 then some (heapByte (p - bumpW).toNat)
     else none := by
@@ -99,27 +99,27 @@ theorem d0_stk {p : BitVec 64} (h1 : 0x3ffffff0 ≤ p.toNat) (h2 : p.toNat < 0x4
 theorem d0_rsv {p : BitVec 64} (h1 : 0x8000 ≤ p.toNat) (h2 : p.toNat < 0x9298) :
     d0.get? p = some (rsvByte (p.toNat - 0x8000)) := by
   have hs : ¬ (p - stk).toNat < 24 := by simp only [stk]; bv_omega
-  have hg : ¬ (p - gotW).toNat < 96 := by simp only [gotW]; bv_omega
+  have hg : ¬ (p - gotW).toNat < 104 := by simp only [gotW]; bv_omega
   have ht : (p - topoW).toNat = p.toNat - 0x8000 := by simp only [topoW]; bv_omega
   rw [d0_get, ite_eq_right hs, ite_eq_right hg, ht, ite_eq_left (by omega)]
 
 theorem d0_heap {p : BitVec 64} (h1 : 0x10000000 ≤ p.toNat) (h2 : p.toNat < 0x20000000) :
     d0.get? p = some (heapByte (p.toNat - 0x10000000)) := by
   have hs : ¬ (p - stk).toNat < 24 := by simp only [stk]; bv_omega
-  have hg : ¬ (p - gotW).toNat < 96 := by simp only [gotW]; bv_omega
+  have hg : ¬ (p - gotW).toNat < 104 := by simp only [gotW]; bv_omega
   have ht : ¬ (p - topoW).toNat < 0x1298 := by simp only [topoW]; bv_omega
   have hb : (p - bumpW).toNat = p.toNat - 0x10000000 := by simp only [bumpW, bumpAddr]; bv_omega
   rw [d0_get, ite_eq_right hs, ite_eq_right hg, ite_eq_right ht, hb, ite_eq_left (by omega)]
 
-theorem d0_got {p : BitVec 64} (h1 : 0xA000 ≤ p.toNat) (h2 : p.toNat < 0xA060) :
+theorem d0_got {p : BitVec 64} (h1 : 0xA000 ≤ p.toNat) (h2 : p.toNat < 0xA068) :
     d0.get? p = some (gotByte (p.toNat - 0xA000)) := by
   have hs : ¬ (p - stk).toNat < 24 := by simp only [stk]; bv_omega
   have hg : (p - gotW).toNat = p.toNat - 0xA000 := by simp only [gotW]; bv_omega
   rw [d0_get, ite_eq_right hs, hg, ite_eq_left (by omega)]
 
-/-- Every runtime symbol has its slot, in the GOT's 12 slots. -/
+/-- Every runtime symbol has its slot, in the GOT's 13 slots. -/
 theorem runtimeSyms_idx : ∀ l ∈ runtimeSyms,
-    runtimeSyms.idxOf l < 12 ∧ runtimeSyms.getD (runtimeSyms.idxOf l) "" = l := by
+    runtimeSyms.idxOf l < 13 ∧ runtimeSyms.getD (runtimeSyms.idxOf l) "" = l := by
   decide
 
 /-- The GOT slots hold the runtime's functions, apart from the runtime's memory and the stack. -/

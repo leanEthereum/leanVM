@@ -107,7 +107,7 @@ theorem addrOf_eq (l : Label) (h : l ∉ gotLabels) : addrOf l = 0x3000#64 := by
 
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) ∧
-      runtimeSyms.idxOf l < 12 := by
+      runtimeSyms.idxOf l < 13 := by
   decide
 
 theorem gotAddr_eq {l : Label} (h : l ∈ runtimeSyms) :
@@ -128,18 +128,18 @@ theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (g
     rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
 
-/-- The GOT's 12 words, each `0x3000`. -/
-def gotV : Nat := (List.range 12).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
+/-- The GOT's 13 words, each `0x3000`. -/
+def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
 
-/-- The GOT: the 12 slots from `0`, each holding every label's address, `0x3000`. -/
-def got : DataMem := store ∅ 0#64 gotV 96
+/-- The GOT: the 13 slots from `0`, each holding every label's address, `0x3000`. -/
+def got : DataMem := store ∅ 0#64 gotV 104
 
 /-- The runtime's GOT slots hold its functions where the 8 bytes at `0` hold `0x3000`, none the
 runtime's. -/
 theorem gotSlots_of {σ : RtState} {d : DataMem}
-    (h : ∀ k < 96, d.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))))
-    (hown : ∀ k < 96, ¬ σ.own (BitVec.ofNat 64 k))
-    (hlive : ∀ b ∈ σ.live, ∀ k < 96, ¬ InRange b.1 b.2 (BitVec.ofNat 64 k)) : GotSlots σ d := by
+    (h : ∀ k < 104, d.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))))
+    (hown : ∀ k < 104, ¬ σ.own (BitVec.ofNat 64 k))
+    (hlive : ∀ b ∈ σ.live, ∀ k < 104, ¬ InRange b.1 b.2 (BitVec.ofNat 64 k)) : GotSlots σ d := by
   refine ⟨fun l hl ↦ ?_, fun b hb l hl i hi ↦ ?_, got_pairwise⟩
   · have := (got_labels l hl).2
     rw [label!_eq (syms_not_got l hl)]
@@ -155,11 +155,11 @@ theorem gotSlots_of {σ : RtState} {d : DataMem}
     rw [gotAddr_add hl i]
     exact hlive b hb _ (by omega)
 
-theorem got_get {k : Nat} (hk : k < 96) :
+theorem got_get {k : Nat} (hk : k < 104) :
     got.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))) := by
   have e : (BitVec.ofNat 64 k - 0#64).toNat = k := by bv_omega
   rw [got, get?_store_in (by decide) (by rw [e]; omega), e]
-  have hv : ∀ k < 96, UInt8.ofNat (gotV / 256 ^ k) = UInt8.ofNat (0x3000 / 256 ^ (k % 8)) := by
+  have hv : ∀ k < 104, UInt8.ofNat (gotV / 256 ^ k) = UInt8.ofNat (0x3000 / 256 ^ (k % 8)) := by
     decide
   rw [hv k hk]
 

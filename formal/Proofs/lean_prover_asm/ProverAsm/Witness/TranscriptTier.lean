@@ -116,10 +116,10 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 def gotSlotLabels : List Label :=
   ["malloc@GOTPCREL", "calloc@GOTPCREL", "realloc@GOTPCREL", "posix_memalign@GOTPCREL",
     "free@GOTPCREL", "memcpy@GOTPCREL", "memmove@GOTPCREL", "memset@GOTPCREL", "bcmp@GOTPCREL",
-    "syscall@GOTPCREL", "log10@GOTPCREL", "__cxa_thread_atexit_impl@GOTPCREL"]
+    "syscall@GOTPCREL", "log10@GOTPCREL", "__cxa_thread_atexit_impl@GOTPCREL", "__tls_get_addr@GOTPCREL"]
 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, the
-runtime's GOT slots the 12 words from `0x1800` (the `j`-th of `runtimeSyms` at `0x1800 + 8 j`), each
+runtime's GOT slots the 13 words from `0x1800` (the `j`-th of `runtimeSyms` at `0x1800 + 8 j`), each
 holding `0x1800`, and every other label at `0x1800`: the runtime's functions among them. -/
 def labelAddr (l : Label) : Int64 :=
   if l ∈ gotSlotLabels then Int64.ofNat (0x1800 + 8 * gotSlotLabels.idxOf l)
@@ -175,7 +175,7 @@ theorem length_stateV : stateV.length = 240 :=
 /-- The zero template. -/
 def template0 : KeccakState := Vector.replicate 25 0
 
-/-- The GOT's 12 words. -/
+/-- The GOT's 13 words. -/
 def gotSegs : List (BitVec 64 × List UInt8) :=
   [ (0x1800#64, wordBytes 0x1800),
     (0x1808#64, wordBytes 0x1800),
@@ -188,7 +188,8 @@ def gotSegs : List (BitVec 64 × List UInt8) :=
     (0x1840#64, wordBytes 0x1800),
     (0x1848#64, wordBytes 0x1800),
     (0x1850#64, wordBytes 0x1800),
-    (0x1858#64, wordBytes 0x1800) ]
+    (0x1858#64, wordBytes 0x1800),
+    (0x1860#64, wordBytes 0x1800) ]
 
 /-- The memory's segments. -/
 def segs : List (BitVec 64 × List UInt8) :=
@@ -237,7 +238,7 @@ theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
       (dataA, 8), (dataA + 8, 8), (ctxA, 8), (ctxA + 8, 8), (innerA, 8), (innerA + 8, 8),
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
       (wpA, 8), (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8),
-      (0x1830, 8), (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8) ] := by
+      (0x1830, 8), (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8), (0x1860, 8) ] := by
   simp only [segs, gotSegs, List.cons_append, List.nil_append, List.map_cons, List.map_nil,
     NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
@@ -317,7 +318,7 @@ theorem stackOk_dm (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x700000
 /-- Every runtime function is at `0x1800`, its GOT slot the word of `gotSegs` at its index. -/
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) ∧
-      runtimeSyms.idxOf l < 12 ∧ labelAddr l = 0x1800 ∧
+      runtimeSyms.idxOf l < 13 ∧ labelAddr l = 0x1800 ∧
       (BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l), wordBytes 0x1800) ∈ gotSegs := by
   decide
 
