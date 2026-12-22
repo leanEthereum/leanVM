@@ -411,6 +411,19 @@ theorem PubPre.of_agree {T : Nat} {it cell : BitVec 64} {w0 : Nat} {σ σ' : RtS
     cellW := h.cellW.of_agree fun i hi ↦ hag _ (.inr (.inr (inRange_add (by decide) hi)))
     itOwn := hown }
 
+/-- **The pool's facts in new memory** where the pool is between two dispatches (`PoolAt`) with the
+same workers' array, for a runtime that does not own the pool's memory. -/
+theorem PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
+    {d d' : DataMem} (h : PoolPre p wp T it cell σ d) (hpool : PoolAt p wp T d')
+    (harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q)
+    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
+  have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
+  exact ⟨hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
+    fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
+    fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
+      rw [parkerOf_congr hi harr]
+      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
+
 /-- **The pool's facts survive** a change of memory that keeps the pool's memory and the statics,
 for a runtime that does not own the pool's memory. -/
 theorem PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
@@ -442,12 +455,7 @@ theorem PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ 
         exact h10 i hi,
       h11, fun q hq ↦ by rw [hag q (.inl ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
       hS (fun i hi ↦ .inr (.inr (inRange_add (by decide) hi))) h13⟩
-  exact ⟨hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
-    fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
-    fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
-      rw [parkerOf_congr hi harr]
-      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
-
+  exact h.of_pool hpool harr hown
 
 /-- **The runtime's state survives a dispatch's writes**: memory kept mapped, and changed only at
 bytes `W` that are neither the runtime's nor a GOT slot's. -/
@@ -583,11 +591,12 @@ theorem cnt_next [Kraken.Labels] {env : Env} {r : Reg64} {t : Nat} (h : env.regs
   congr 1
   omega
 
-/-- The wake loop's end test, RBX `24 (T - 1)` against the next counter: past the last worker. -/
-theorem end_eval [Kraken.Labels] {env : Env} {r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
-    (hrbx : env.regs .rbx = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
-    (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
-  show CmpOp.apply .eq .W64 (env.regs .rbx) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _
+/-- The wake loop's end test, the limit `l` (`24 (T - 1)`) against the next counter: past the last
+worker. -/
+theorem end_eval [Kraken.Labels] {env : Env} {l r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
+    (hrbx : env.regs l = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
+    (SBool.cmp .eq .W64 (.reg l) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
+  show CmpOp.apply .eq .W64 (env.regs l) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _
   rw [cnt_next hr, hrbx, eq_apply (by omega) (by omega)]
   simp only [decide_eq_decide]
   omega

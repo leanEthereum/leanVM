@@ -80,12 +80,13 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     WordAt m'.dmem (out + 16#64) 8 N ∧
     (∀ x < N, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
     buf ≠ 0 ∧ (buf, 24 * N) ∈ σ'.live ∧
-    (∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨
-      D (buf + BitVec.ofNat 64 i)) ∧
+    (∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-        σ.own p ∨ (m.dmem.get? p).isNone ∨ D p)
+        σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/

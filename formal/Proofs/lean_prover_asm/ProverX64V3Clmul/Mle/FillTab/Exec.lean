@@ -14,6 +14,8 @@ public meta import ProverX64V3Clmul.Pool.Basic
 public meta import ProverX64V3Clmul.Pool.GPowers.Exec
 public meta import Bridge.ProverAsm.Statement.Runtime.Pool
 public meta import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
+public import ProverX64V3Clmul.Runtime.WakeLoop
+public meta import ProverX64V3Clmul.Runtime.WakeLoop
 
 /-!
 # `fill_eq_table`'s walks (x86-64)
@@ -35,6 +37,7 @@ namespace ProverX64V3Clmul.Mle.FillTab
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqTable
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
+open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
 open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
 
 @[expose] public section
@@ -83,13 +86,9 @@ def wake0S : SState :=
   (initRo [1] [640, 8] [(.r14, .ptr 0 0)] (aliases := [(.label "syscall@GOTPCREL", 1, 0)])).withKnownBytes
     1 0 8 (.label "syscall")
 
-/-- A worker's head, RBX `24 (j - 1)`: region 0 worker `j` (R13 the workers' array). -/
-def wakeS : SState := initRo [0] [24] [] [] [] [(.bin .add .W64 (.reg .r13) (.reg .rbx), 0, -24)]
-
-/-- A parked started worker: region 0 the frame, region 1 worker `j`, region 2 its thread's
-parker word. -/
-def parkS : SState := initRo [1] [frameBytes, 24, 4] [(.rsp, .ptr 0 8)] [] []
-  [(.bin .add .W64 (.reg .r13) (.reg .rbx), 1, -24), (.load 1 0 8, 2, -40)]
+/-- The wake loop's registers: the counter RBX, the limit R15, the workers' array R13, `syscall`'s
+address RBP; R12 (`CLOSED`) and R14 (the `Pool`) kept for the join. -/
+def fillWakeRegs : ProverX64V3Clmul.Runtime.WakeLoop.WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r12, .r14]⟩
 
 /-- After `drain`: region 0 the `Pool` (R14). -/
 def joinS : SState := init [640] [(.r14, .ptr 0 0)]
@@ -142,8 +141,8 @@ sym_walk wTlsBB := run code (jumpTable code) cuts 133 (divS 2 3 wRowsB.S1)
 sym_walk wTask := run code (jumpTable code) cuts 145 taskS
 sym_walk wLock := run code (jumpTable code) cuts 159 lockS
 sym_walk wWake0 := run code (jumpTable code) cuts 298 wake0S
-sym_walk wWake := run code (jumpTable code) cuts 309 wakeS
-sym_walk wPark := run code (jumpTable code) cuts 316 parkS
+sym_walk wWake := run code (jumpTable code) cuts 309 fillWakeRegs.wakeS
+sym_walk wPark := run code (jumpTable code) cuts 316 fillWakeRegs.parkS
 sym_walk wWoke := run code (jumpTable code) cuts 327 (init [])
 sym_walk wCall := run code (jumpTable code) cuts 199 frS
 sym_walk wJoin0 := run code (jumpTable code) cuts 202 joinS
@@ -324,6 +323,97 @@ public theorem inlineLabel : run code (jumpTable code) cuts 271 frS = some
       .call ProverAsm.Runtime.fillTrampoline 278⟩] := by
   rw [wInline]
   rfl
+
+/-! ## The pool's path -/
+
+/-- The workers' bytes, `24 T` (the workers' count the `Pool`'s word at `584`). -/
+public abbrev wBytesS : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3)) (.lit 2))
+
+/-- What the lock and the job's words write: the epoch, the counters `entry`, `exited` and the
+claims' `0`, the job's words (the environment `F + 64`, the vtable, the task count), the dispatch
+lock; in the frame the "was panicking" flag, `IN_TASK`'s and the lock's addresses. -/
+public abbrev lockMem : List Write :=
+  [⟨3, 0, 8, .bin .add .W64 (.load 3 0 8) (.lit 1)⟩, ⟨3, 256, 8, .lit 0⟩, ⟨3, 384, 8, .lit 0⟩,
+    ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, .reg .r15⟩, ⟨3, 520, 8, .label vtLabel⟩, ⟨3, 512, 8, .ptr 0 72⟩,
+    ⟨0, 16, 8, .reg .rbx⟩, ⟨0, 24, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩, ⟨0, 12, 4, .lit 0⟩,
+    ⟨3, 536, 4, .lit 1⟩]
+
+/-- The lock taken and the job published, to the wake loop: R14 the `Pool`, R12 `CLOSED`, R15 the
+workers' bytes. -/
+public theorem lockFacts : wLock.S4.reg .rsp = some (.ptr 0 8) ∧ wLock.S4.reg .r14 = some (.load 1 0 8) ∧
+    wLock.S4.reg .r12 = some (.lit 9223372036854775808) ∧ wLock.S4.reg .r15 = some wBytesS ∧
+    wLock.S4.mem = lockMem ∧ ProverX64V3Clmul.Trace.writesIn [0, 3] wLock.S4 = true := by
+  heavy_decide
+
+/-- What the lock writes, offset by offset: in the frame only offsets `12` to `32`, in the `Pool`
+only the publication's offsets; the job's words, the counters, the lock, the frame's addresses. -/
+public theorem lockWrites :
+    keepsOff 0 248 [(12, 32)] wLock.S4.mem = true ∧
+    keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] wLock.S4.mem = true ∧
+    wroteAt 3 512 8 (.ptr 0 72) wLock.S4.mem = true ∧
+    wroteAt 3 520 8 (.label vtLabel) wLock.S4.mem = true ∧
+    wroteAt 3 528 8 (.reg .r15) wLock.S4.mem = true ∧ wroteAt 3 128 8 (.lit 0) wLock.S4.mem = true ∧
+    wroteAt 3 256 8 (.lit 0) wLock.S4.mem = true ∧ wroteAt 3 384 8 (.lit 0) wLock.S4.mem = true ∧
+    wroteAt 3 536 4 (.lit 1) wLock.S4.mem = true ∧ wroteAt 0 16 8 (.reg .rbx) wLock.S4.mem = true ∧
+    wroteAt 0 24 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S4.mem = true := by
+  heavy_decide
+
+/-- The wake loop's setup: the workers' array in R13, `syscall` in RBP, RBX `0`, R15 `24 (T - 1)`. -/
+public theorem wake0Facts : wWake0.S0.reg .rbx = some (.lit 0) ∧
+    wWake0.S0.reg .rbp = some (.label "syscall") ∧ wWake0.S0.reg .r13 = some (.load 0 576 8) ∧
+    wWake0.S0.reg .r15 = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .r15)) ∧
+    wWake0.S0.reg .r14 = some (.ptr 0 0) ∧ wWake0.S0.mem = [] ∧ keepsAll wWake0.S0 [.rsp, .r12] = true := by
+  heavy_decide
+
+/-- **The dispatch's wake loop.** -/
+public def fillWake : ProverX64V3Clmul.Runtime.WakeLoop.WakeCode code fillWakeRegs where
+  jt := jumpTable code
+  cuts := cuts
+  head := 309
+  park := 316
+  back := 327
+  done := 199
+  h0 := wWake.S0
+  h1 := wWake.S1
+  h2 := wWake.S2
+  wH_eq := by rw [wWake]; rfl
+  h0_S := by heavy_decide
+  h1_S := by heavy_decide
+  h2_S := by heavy_decide
+  p0 := wPark.S0
+  p1 := wPark.S1
+  wP_eq := by rw [wPark]; rfl
+  p0_S := by heavy_decide
+  p1_S := by heavy_decide
+  o0 := wWoke.S0
+  wO_eq := by rw [wWoke]; rfl
+  o0_S := by heavy_decide
+  saved := by decide
+
+/-- `drain(p)`: RDI the `Pool` (R14), the return address pushed. -/
+public theorem callFacts : wCall.S0.reg .rdi = some (.reg .r14) ∧ wCall.S0.reg .rsp = some (.ptr 0 0) ∧
+    wCall.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    keepsAll wCall.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- `entry`'s read. -/
+public theorem join0Facts : wJoin0.S0.reg .rax = some (.load 0 256 8) ∧ wJoin0.S0.mem = [] ∧
+    wJoin0.S0.reg .r14 = some (.ptr 0 0) ∧ keepsAll wJoin0.S0 [.rsp, .r12] = true := by
+  heavy_decide
+
+/-- `CLOSED` set, the spin passed. -/
+public theorem closeFacts : wClose.S0.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .r12)⟩] ∧
+    wClose.S0.reg .r14 = some (.ptr 0 0) ∧ keepsAll wClose.S0 [.rsp] = true := by
+  heavy_decide
+
+/-- Both locks released, no payload, to the frees: RBX `IN_TASK` (the frame's word at `F + 8`). -/
+public theorem unlockFacts : wUnlock.S4.reg .rsp = some (.ptr 0 8) ∧
+    wUnlock.S4.reg .rbx = some (.load 0 16 8) ∧
+    wUnlock.S4.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
+    ProverX64V3Clmul.Trace.writesIn [1] wUnlock.S4 = true := by
+  heavy_decide
 
 /-! The blocks that call a stop entry, each walked to its call. -/
 

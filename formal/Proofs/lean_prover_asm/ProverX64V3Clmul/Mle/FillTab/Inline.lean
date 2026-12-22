@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Mle.FillTab.Layout
+public import ProverX64V3Clmul.Mle.FillTab.Claims
 public import ProverX64V3Clmul.Mle.FillTab.Model
 public import ProverX64V3Clmul.Pool.FillEq.Trampoline
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
@@ -26,49 +26,12 @@ open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
-public section
-
-/-- The workers' scratches survive a change of memory away from their cells. -/
-theorem TlsScratch.of_sameOutside {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
-    (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' R)
-    (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) :
-    TlsScratch σ T tbs off lines d' := fun i hi ↦
-  ⟨(h i hi).1.of_sameOutside hk hs fun j hj _ ↦ hr i hi _ (Runtime.inRange_add (by decide) hj),
-    (h i hi).2.1, (h i hi).2.2.1, (h i hi).2.2.2⟩
-
-end
-
 /-! ## The inline path -/
 
 public section
 
 variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
-
-omit [Host] in
-/-- The task count is positive. -/
-theorem layout_tasks_pos {m0 : MachineData} {lo hi : BitVec 64} {R : Nat} {r : List E} (hR : 0 < R) :
-    0 < (layout m0 lo hi R r).tasks := by
-  unfold FillLayout.tasks
-  simp only [layout, FillLayout.width]
-  have := Nat.two_pow_pos r.length
-  exact Nat.div_pos (by omega) (by omega)
-
-omit [Host] in
-theorem layout_tasks_le {m0 : MachineData} {lo hi : BitVec 64} {R : Nat} {r : List E} (hR : 0 < R) :
-    (layout m0 lo hi R r).tasks ≤ 2 ^ r.length := by
-  unfold FillLayout.tasks
-  simp only [layout, FillLayout.width]
-  have hN := Nat.two_pow_pos r.length
-  have hW : 1 ≤ R * 1024 := by omega
-  refine Nat.div_le_of_le_mul ?_
-  generalize 2 ^ r.length = N at hN ⊢
-  generalize R * 1024 = W at hW ⊢
-  have h1 : W * (N - 1) ≥ 1 * (N - 1) := Nat.mul_le_mul_right _ hW
-  have e : W * N = W * (N - 1) + W := by
-    rw [← Nat.mul_succ]; congr 1; omega
-  omega
 
 /-- **The inline path**: the trampoline on `[0, n)`, then the tail. -/
 theorem inline_path (hp : Placed code k)
@@ -200,10 +163,7 @@ theorem inline_path (hp : Placed code k)
   · exact .done _ (.inr hstop)
   -- After the claims.
   set M2 := st2.data.dmem with hM2
-  set dz2 := clearIt X M2 with hdz2
-  have hrdx0 : y.base = reg m0 .rdx := rfl
-  have hk12 : Kept M1 M2 := hsv2.2
-  have hitM2 : (M2.get? X.it).isSome := hk12 _ hit1
+  have hk1 : Kept dz M1 := fun q hq ↦ hk1M q (hkdz1 q hq)
   -- The claims write only the output.
   have hso12 : SameOutside M1 M2
       (fun q ↦ (y.Out q ∨ scratch d1 Sc q) ∨ RtMem σc X.T linesc M1 q) := by
@@ -215,168 +175,52 @@ theorem inline_path (hp : Placed code k)
     exact runClaims_get?_of (W := fillW y) (fun c d q hq ↦ by
         rw [get?_fillEff fieldMul hok, ite_eq_right_iff]; intro h; exact absurd h hq)
       (fun c hc ↦ hq (.inl (.inl hc.out))) _ _
-  have hscr : ∀ {q : BitVec 64}, scratch d1 Sc q → scratchRet m0 S q ∧ q.toNat < (fb m0).toNat :=
+  have hscr : ∀ {q : BitVec 64}, scratch d1 Sc q → scratch m0 S q ∧ q.toNat < (fb m0).toNat :=
     fun {q} hsc ↦ by
       have h1 : scratchRet d1 Sc q := by unfold scratch at hsc; unfold scratchRet; unfold InRange at *; omega
-      refine ⟨hpre.callee_scratchRet hrsp1 hT h1, ?_⟩
+      have hq0 := hpre.callee_scratchRet hrsp1 hT h1
       rw [scratch_iff (by rw [hrsp1, hfb]; omega), hrsp1] at hsc
-      exact hsc.2
-  -- The fixed shared bytes are kept.
-  have hfixkeep : ∀ q, X.Fixed dz1 q → dz2.get? q = dz1.get? q := fun q hf ↦ by
-    have hs : X.Shared linesc dz1 q := Disp.shared_iff.mpr (.inl hf)
-    by_cases hqi : q = X.it
-    · subst hqi; rw [clearIt_it, clearIt_it]
-    rw [clearIt_ne hqi, clearIt_ne hqi]
-    refine hso12 q fun h' ↦ ?_
+      rw [hpre.scratchRet_iff] at hq0
+      refine ⟨?_, hsc.2⟩
+      rw [scratch_iff (by omega)]
+      rw [hfb] at hsc
+      omega
+  -- The return slot is the stack's.
+  have hslot : ∀ q, InRange (fb m0) 8 q → scratch m0 S q ∧ q.toNat < (fb m0).toNat + 32 :=
+    fun q hq ↦ by
+      have hq0 := hpre.fb_scratch (q := q) (by unfold InRange at hq ⊢; omega)
+      rw [Runtime.inRange_iff (by rw [hfb]; omega)] at hq
+      rw [hpre.scratchRet_iff] at hq0
+      refine ⟨?_, by omega⟩
+      rw [scratch_iff (by omega)]
+      rw [hfb] at hq
+      omega
+  -- The pool is untouched.
+  have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T M2 := fun hT ↦ by
+    refine ((hdisp.pool hT).of_agree (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own).pool
+    have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
+    have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
+    have hqi : q ≠ X.it := fun he ↦ by
+      subst he
+      exact hq.elim (hdisp.pool hT).itApart hdisp.pub.itStatics
+    have hnf : ¬ InRange (fb m0) 8 q := fun hin ↦
+      (hmid.stack hpre (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))).2.2.1 hs
+    rw [hso12 q fun h' ↦ ?_, hag1 q hqi hnf]
     rcases h' with (hout | hsc) | hrm
     · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hout
       obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
-      exact hmid1.not_shared h1 h2 h3 hs
-    · exact (hmid1.stack hpre (hscr hsc).1).2.2.1 hs
-    · rcases hrm with ho | hn | hl
-      · exact (hmid1.disp.own q hs).1 ho
-      · exact KeccakGkr.not_isNone_of_isSome (hk1M _ (hmid1.disp.mapped q hs)) hn
-      · obtain ⟨i, hi, hl⟩ := hl
-        exact hmid1.disp.linesApart i hi q hl hf
-  have hso2 : SameOutside M2 dz2 (fun q ↦ q = X.it) := fun q hq ↦ clearIt_ne hq
-  have hk2 : Kept M2 dz2 := kept_clearIt
-  have hdisp2 : DispAt X σ' lines' dz2 := by
-    refine DispAt.of_step hmid1.disp (fun q hq ↦ hk2 q (hk12 q (hk1M q hq))) hfixkeep
-      (fun q hf ho ↦ ?_)
-      (ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside hstep.2.1 hk2 hso2
-        fun i hi q hq he ↦ (hdisp.apart _ (.inr (.inl (inRange_self _)))).2.2.2.1 i hi (he ▸ hq))
-      (fun i hi q hq ↦ ?_) (LiveApart.of_kept hstep.1.2.1 hk2)
-      (GotSlots.of_sameOutside hstep.1.2.2 hso2 fun l hl i hi he ↦
-        hdisp.pub.itGot l hl i hi (by rw [he]; exact inRange_self _))
-    · have hs : X.Shared linesc dz1 q := Disp.shared_iff.mpr (.inl hf)
-      rcases hstep.2.2.2.2 q ho with h' | h' | ⟨i, hi, hl⟩
-      · exact (hmid1.disp.own q hs).1 h'
-      · exact KeccakGkr.not_isNone_of_isSome (hk1M _ (hmid1.disp.mapped q hs)) h'
-      · exact hmid1.disp.linesApart i hi q hl hf
-    · rcases hstep.2.2.1 i hi q hq with h' | h' | h'
-      · exact .inl h'
-      · by_cases hqi : q = X.it
-        · subst hqi; exact absurd h' (KeccakGkr.not_isNone_of_isSome hit1)
-        · exact .inr (.inl (by rwa [clearIt_ne hqi]))
-      · exact .inr (.inr h')
-  have hmid2 : Mid rt S σ X lines r m0 σ' lines' { st2.data with dmem := dz2 } := by
-    refine hmid1.of_rtStep hpre (mM := d1) (mM' := st2.data) rfl (fun q hq ↦ (clearIt_ne hq).symm)
-      hk1M hstep hk12 hso12 (fun q hq ↦ ?_) rfl (fun q hq ↦ clearIt_ne hq) hk2 hdisp2
-      (fun hT2 q hq ↦ (hfixkeep q (.inl ⟨hT2, .inr (.inl hq)⟩)).trans (hmid1.arr hT2 q hq))
-    rcases hq with hout | hsc
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hout
-      obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
-      refine ⟨.inr (.inl hout), gotApart_byte hpre.out.2.2.2.1 hpre.out.2.1 hj,
-        hmid1.not_own h1 h2 h3, fun hin ↦ (hpre.out.byte hpre hj).2 (hpre.fb_scratch ?_)⟩
-      simp only [hrdx0] at hin
-      rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hin
-      rw [Runtime.inRange_iff hFnw]
-      omega
-    · obtain ⟨hq0, hlt⟩ := hscr hsc
-      obtain ⟨-, h2, -, h4⟩ := hmid1.stack hpre hq0
-      have hsc0 : scratch m0 S q := by
-        rw [hpre.scratchRet_iff] at hq0
-        rw [scratch_iff (by omega)]
-        rw [hfb] at hlt
-        omega
-      refine ⟨.inl hsc0, h4, h2, fun hin ↦ ?_⟩
-      rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hin
-      omega
-  -- The frame's words from offset `48`: as in `dz`.
-  have hframe2 : ∀ q, InRange (fb m0 + BitVec.ofNat 64 48) 144 q → dz2.get? q = dz.get? q := by
-    intro q hq
-    rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hq
-    have hfr : InRange (fb m0) 248 q := by rw [Runtime.inRange_iff hFnw]; omega
-    have hq0 := hpre.fb_scratch hfr
-    have hqi := hfr_it q hfr
-    obtain ⟨hmq, hoq, hsq, -⟩ := hmid1.stack hpre hq0
-    rw [clearIt_ne hqi, hso12 q fun h' ↦ ?_, hag1 q hqi fun hin ↦ by
-      rw [Runtime.inRange_iff (by rw [hfb]; omega)] at hin; omega]
-    rcases h' with (hout | hsc) | hrm
-    · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hout
-      have he' : q = reg m0 .rdx + BitVec.ofNat 64 j := he
-      exact (hpre.out.byte hpre hj).2 (he' ▸ hq0)
-    · have := (hscr hsc).2; omega
-    · rcases hrm with h1 | h1 | h1
-      · exact hoq h1
-      · exact KeccakGkr.not_isNone_of_isSome (hk1M _ hmq) h1
-      · exact hsq (Disp.shared_iff.mpr (.inr h1))
-  have hw2 : ∀ {o v : Nat}, 48 ≤ o → o + 8 ≤ 192 → WordAt dz (fb m0 + BitVec.ofNat 64 o) 8 v →
-      WordAt dz2 (fb m0 + BitVec.ofNat 64 o) 8 v := fun {o v} h1 h2 hw ↦ hw.of_agree fun i hi ↦
-    hframe2 _ (by
-      rw [FillDbl.addr_ofNat_add, show o + i = 48 + (o - 48 + i) by omega, ← FillDbl.addr_ofNat_add]
-      exact Runtime.inRange_add (by decide) (by omega))
-  have hword : ∀ {w : BitVec 64 × Nat}, w ∈ y.words → WordAt dz w.1 8 w.2 := fun hw ↦ h.words _ hw
-  have hlowPtr : WordAt dz (fb m0 + BitVec.ofNat 64 56) 8 lo.toNat := by
-    have := hword (w := (fb m0 + BitVec.ofNat 64 48 + 8#64, lo.toNat)) (by simp [FillLayout.words, y, layout])
-    rwa [show fb m0 + BitVec.ofNat 64 48 + 8#64 = fb m0 + BitVec.ofNat 64 56 from
-      FillDbl.addr_ofNat_add _ _ _] at this
-  have hhighPtr : WordAt dz (fb m0 + BitVec.ofNat 64 88) 8 hi.toNat := by
-    have := hword (w := (fb m0 + BitVec.ofNat 64 80 + 8#64, hi.toNat)) (by simp [FillLayout.words, y, layout])
-    rwa [show fb m0 + BitVec.ofNat 64 80 + 8#64 = fb m0 + BitVec.ofNat 64 88 from
-      FillDbl.addr_ofNat_add _ _ _] at this
-  -- A table's bytes, as in `dz`, at the claims' start.
-  have hlen : (r.take 10).length = 10 := by simp; have := h.n16; omega
-  have hdl : (r.drop 10).length = r.length - 10 := by simp
-  have htabM1 : ∀ {a : BitVec 64} {rr : List E}, Table σ m0 X σc linesc dz a rr →
-      ∀ x < 2 ^ rr.length, EAt M1 (a + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight rr x) :=
-    fun {a rr} ht x hx ↦ FillDbl.eAt_of_agree (ht.val x hx) fun t htt ↦ by
-      rw [FillDbl.addr_ofNat_add]
-      have hb := ht.born (24 * x + t) (by omega)
-      refine hag1 _ (fun he ↦ ?_) fun hin ↦ hpre.born_not_stack hb (hpre.fb_scratch (by
-        unfold InRange at hin ⊢; omega))
-      have hs : X.Shared linesc dz (a + BitVec.ofNat 64 (24 * x + t)) := he ▸ hitS
-      exact hmid.born_not_shared hpre hb (fun ⟨i, hi, hl⟩ ↦ ht.offLines i hi _ (by omega) hl) hs
-  -- The output.
-  have hval : ∀ x < 2 ^ r.length,
-      EAt dz2 (reg m0 .rdx + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x) := by
-    intro x hx
-    have hw := ran_entry hok hran (j := x) hx fun i hi hX ↦ by
-      have hj : 24 * x + i < 24 * 2 ^ r.length := by omega
-      obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
-      rcases hX with hsc | hrm
-      · exact (hpre.out.byte hpre hj).2 (hscr hsc).1
-      · rcases hrm with h' | h' | h'
-        · exact hmid1.not_own h1 h2 h3 h'
-        · exact KeccakGkr.not_isNone_of_isSome (hk1M _ (hmid1.frame.1 _ h1)) h'
-        · exact hmid1.not_shared h1 h2 h3 (Disp.shared_iff.mpr (.inr h'))
-    rw [fillEntry_eq (y := y) (d := M1) (by have := h.n16; omega) rfl (htabM1 h.low)
-      (htabM1 h.high) hx] at hw
-    refine eAt_iff.mpr (hw.of_agree fun i hi ↦ ?_)
-    have hj : 24 * x + i < 24 * 2 ^ r.length := by omega
-    rw [FillDbl.addr_ofNat_add]
-    exact clearIt_ne fun he ↦ (hpre.out.off hj).2.2 (he ▸ hitS)
-  -- The tables' blocks.
-  have hblock : ∀ {a : BitVec 64} {rr : List E} {n : Nat}, Table σ m0 X σc linesc dz a rr →
-      n = 24 * 2 ^ rr.length → Block σ m0 X σ' lines' a n := fun {a rr n} ht hn ↦ by
-    subst hn
-    have hla := hmid1.frame.2.2.1
-    refine ⟨by positivity, hstep.2.2.2.1 _ ht.live fun i hi he ↦
-        ht.offLines i hi 0 (by positivity) (by rw [← he]; unfold InRange; simp),
-      ht.born, fun i hi j hj hin ↦ ?_⟩
-    rcases hstep.2.2.1 i hi _ hin with h' | h' | ⟨i', hi', h'⟩
-    · exact hla.1 _ ht.live j hj h'
-    · exact KeccakGkr.not_isNone_of_isSome (hk1M _ ((hla.2.2 _ ht.live).1 j hj)) h'
-    · exact ht.offLines i' hi' j hj h'
+      exact hmid.not_shared h1 h2 h3 hs
+    · exact (hmid.stack hpre (Trace.scratchRet_of_scratch (hscr hsc).1)).2.2.1 hs
+    · rcases hrm with ho | hn | ⟨j, hj, hl⟩
+      · exact (hdisp.own q hs).1 ho
+      · exact KeccakGkr.not_isNone_of_isSome (hk1 _ (hdisp.mapped q hs)) hn
+      · exact hdisp.linesApart j hj q hl hf
   have hrbx : reg st2.data .rbx = X.it :=
     (hsv2.1 .rbx rfl).trans ((reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep1 (by simp)).trans h.rbx)
-  exact tail_spec hp hfree hpre {
-    pc := hpc2.trans hret1
-    rsp := by rw [hrsp2, hrsp1]
-    df := hdf2
-    rbx := hrbx
-    agree := fun q hq ↦ (clearIt_ne hq).symm
-    itMapped := hitM2
-    n16 := h.n16
-    mid := hmid2
-    val := hval
-    lowCap := hw2 (by decide) (by decide) h.lowCap
-    lowPtr := hw2 (by decide) (by decide) hlowPtr
-    highCap := hw2 (by decide) (by decide) h.highCap
-    highPtr := hw2 (by decide) (by decide) hhighPtr
-    low := hblock h.low (by rw [hlen]; rfl)
-    high := hblock h.high (by rw [hdl])
-    distinct := h.distinct }
+  exact claims_tail hp hfree hpre h (B := InRange (fb m0) 8) (d1 := d1) (d2 := st2.data)
+    (fun q hq ↦ .inl (hslot q hq)) hag1 hk1
+    (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hsv2.2
+    (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
 
 end
 
