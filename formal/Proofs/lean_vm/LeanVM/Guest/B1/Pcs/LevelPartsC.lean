@@ -34,7 +34,8 @@ check what they dispatch on, dispatch on words `g^k`, and inline the query grind
 * `permA_holds_of`, `addrT_holds_of`, `runOf_of_cells`, `stLoadOk_of`, `challengeOk_of`: a sponge
   permutation's atom, the address of its output run, the loads of its capacity and its challenge,
   at a valuation holding the states' cells;
-* `levelSqueezes_lt`: a level's squeezes pass the level's range check, one kernel check.
+* `levelSqueezes_lt`: the squeezes the record stores pass the level's range check, one kernel
+  check.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -193,10 +194,14 @@ theorem levelSqueezes_lt_all : (List.range' 16 17).all (fun n ↦
       decide (levelSqueezes n i < guest_const% PCS_SQZ_CAP)) = true := by
   decide +kernel
 
+/-- The squeezes the record stores, the count less two, pass the level's range check. -/
 theorem levelSqueezes_lt {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
-    levelSqueezes n i < guest_const% PCS_SQZ_CAP :=
-  of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelSqueezes_lt_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+    levelSqueezes n i - 2 < guest_const% PCS_SQZ_CAP - 2 := by
+  have h2 := levelSqueezes_two h16 h32 hi
+  have h : levelSqueezes n i < guest_const% PCS_SQZ_CAP :=
+    of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelSqueezes_lt_all n
+      (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+  omega
 
 end
 end LeanVM.Guest.B1.Pcs

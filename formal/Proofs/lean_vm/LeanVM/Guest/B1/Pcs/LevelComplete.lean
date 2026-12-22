@@ -32,8 +32,8 @@ The converse of `Level.lean`, at the relation.
   permutations load through. Its three permutations' states are `rootState`, `queryState` and
   `lamState`, and `λ` is the last one's challenge.
 * `levelVal rd W`: the body's honest valuation, in three runs: the head's and the sponge's values
-  (`levelHeadVals`, the values `0 .. 126`), the inline grind's own (`gcVals`, `127 .. 175`), the
-  tail's (`levelTailVals`, from the query permutation's pointer `176`).
+  (`levelHeadVals`, the values `0 .. 121`), the inline grind's own (`gcVals`, `122 .. 170`), the
+  tail's (`levelTailVals`, from the query permutation's pointer `171`).
 * **`level_body_complete`**: at that valuation the body holds, under any call relation that holds
   of its six calls at the words: the record's, the shape's and the stream's cells loaded, the
   range checks on a memory defined below `2^κ`, `11 ≤ κ` (`LowDef`), the three capacities behind
@@ -95,7 +95,6 @@ structure LevelWords where
   mm : ℕ
   pair : ℕ
   q : ℕ
-  nodes : ℕ
   wsel : E
   capsel : E
   ood : E
@@ -132,28 +131,25 @@ abbrev LevelWords.S6 (W : LevelWords) : KeccakState := lamState W.S5
 /-- The level's batching challenge `λ`. -/
 abbrev LevelWords.lam (W : LevelWords) : E := challengeOf W.S6
 
-/-- The honest values `0 .. 126` of the body: the parameters, the record's start and the shape's
-counts, the buffers, the six range checks' words, `g^folds`, the fold rounds' returns; then the
+/-- The honest values `0 .. 121` of the body: the parameters, the record's start and the shape's
+counts, the buffers, the five range checks' words, `g^folds`, the fold rounds' returns; then the
 sponge's: the next root's scalars packed, the capacity of `S1`, the padding run, the root's
 permutation's run, its challenge and its pointer; the out-of-domain point's pointer; the value and
 the nonce packed, the capacity of `S3`, their permutation's run and its lanes. -/
 noncomputable def levelHeadVals (rd : Reader) (W : LevelWords) : List E :=
   [W.lv, W.ls, W.pt, W.tabs, W.fs0, W.cur, W.claim, gen ^ W.bits, gen ^ W.sq, gen ^ W.mm,
-    gen ^ W.pair, gen ^ W.q, gen ^ W.nodes, W.wsel, W.ood, W.queries,
+    gen ^ W.pair, gen ^ W.q, W.wsel, W.ood, W.queries,
     rcBound pcsGrindArms, (rcLow rd W.bits pcsGrindArms).1, (rcLow rd W.bits pcsGrindArms).2.1,
     (rcLow rd W.bits pcsGrindArms).2.2,
     rcBound pcsMus, (rcLow rd W.mm pcsMus).1, (rcLow rd W.mm pcsMus).2.1,
     (rcLow rd W.mm pcsMus).2.2,
     rcBound pcsPairs, (rcLow rd W.pair pcsPairs).1, (rcLow rd W.pair pcsPairs).2.1,
     (rcLow rd W.pair pcsPairs).2.2,
-    rcBound (guest_const% PCS_SQZ_CAP), (rcLow rd W.sq (guest_const% PCS_SQZ_CAP)).1,
-    (rcLow rd W.sq (guest_const% PCS_SQZ_CAP)).2.1, (rcLow rd W.sq (guest_const% PCS_SQZ_CAP)).2.2,
+    rcBound (guest_const% PCS_SQZ_CAP - 2), (rcLow rd W.sq (guest_const% PCS_SQZ_CAP - 2)).1,
+    (rcLow rd W.sq (guest_const% PCS_SQZ_CAP - 2)).2.1,
+    (rcLow rd W.sq (guest_const% PCS_SQZ_CAP - 2)).2.2,
     rcBound (2 ^ pcsQBits), (rcLow rd W.q (2 ^ pcsQBits)).1, (rcLow rd W.q (2 ^ pcsQBits)).2.1,
     (rcLow rd W.q (2 ^ pcsQBits)).2.2,
-    rcBound (2 ^ (pcsCapMin + pcsCaps - 1) + 1),
-    (rcLow rd W.nodes (2 ^ (pcsCapMin + pcsCaps - 1) + 1)).1,
-    (rcLow rd W.nodes (2 ^ (pcsCapMin + pcsCaps - 1) + 1)).2.1,
-    (rcLow rd W.nodes (2 ^ (pcsCapMin + pcsCaps - 1) + 1)).2.2,
     word (2 ^ W.folds) 0, W.p1, W.cur1, W.claim1,
     W.x0, fsPackVals W.x0 dsObserve 0, fsPackVals W.x0 dsObserve 1, fsPackVals W.x0 dsObserve 2,
     fsPackVals W.x0 dsObserve 3, fsPackVals W.x0 dsObserve 4, fsPackVals W.x0 dsObserve 5,
@@ -190,12 +186,12 @@ noncomputable def levelHeadVals (rd : Reader) (W : LevelWords) : List E :=
     challengeLanesVals (cellsOfState W.Q false 0) (cellsOfState W.Q false 1) 5,
     challengeLanesVals (cellsOfState W.Q false 0) (cellsOfState W.Q false 1) 6]
 
-/-- The honest values of the body from the query permutation's pointer on: the positions'
-pointer, the capacity of `S5`, `λ`'s permutation's run and challenge, `λ`'s inverse's terms, the
+/-- The honest values of the body from the query permutation's pointer on: `g^2` and the
+squeezes, the positions' pointer, the capacity of `S5`, `λ`'s permutation's run and challenge, `λ`'s inverse's terms, the
 cap's selector, the tree's root and its pin's terms, the scale's terms, `λ`'s pointer, and the next
 record's cursor and claim. -/
 def levelTailVals (W : LevelWords) : List E :=
-  [W.q2, W.p3,
+  [W.q2, gen ^ 2, gen ^ (W.sq + 2), W.p3,
     cellsOfState W.S5 false 8, cellsOfState W.S5 false 9, cellsOfState W.S5 false 10,
     cellsOfState W.S5 false 11, cellsOfState W.S5 false 12,
     cellsOfState W.S6 false 0, cellsOfState W.S6 false 1, cellsOfState W.S6 false 2,
@@ -213,28 +209,28 @@ def levelTailVals (W : LevelWords) : List E :=
 /-- **The honest valuation of `pcs_level`'s body**: the head's and the sponge's values, the inline
 grind's own on the query permutation's proof-of-work lane, then the tail's. -/
 noncomputable def levelVal (rd : Reader) (W : LevelWords) : Val :=
-  setl (setv (Val.ofArgs (levelHeadVals rd W)) 127 49
-    (fun i ↦ gcVals rd queryGrind (powLane W.Q) W.tabs (i + 2))) 176 (levelTailVals W)
+  setl (setv (Val.ofArgs (levelHeadVals rd W)) 122 49
+    (fun i ↦ gcVals rd queryGrind (powLane W.Q) W.tabs (i + 2))) 171 (levelTailVals W)
 
 section LevelVal
 
 variable {rd : Reader} {W : LevelWords}
 
-theorem levelVal_head {k : ℕ} (hk : k < 127) :
+theorem levelVal_head {k : ℕ} (hk : k < 122) :
     levelVal rd W (.n k) = (levelHeadVals rd W).getD k 0 := by
   unfold levelVal setl
   rw [set_n_lt (by omega), set_n_lt hk]
   rfl
 
 theorem levelVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < 51) :
-    levelVal rd W (.n (127 + k - 2)) = gcVals rd queryGrind (powLane W.Q) W.tabs k := by
+    levelVal rd W (.n (122 + k - 2)) = gcVals rd queryGrind (powLane W.Q) W.tabs k := by
   unfold levelVal setl
   rw [set_n_lt (by omega), set_n_in (by omega) (by omega),
-    show 127 + k - 2 - 127 + 2 = k by omega]
+    show 122 + k - 2 - 122 + 2 = k by omega]
 
-theorem levelVal_tail {k : ℕ} (h1 : 176 ≤ k) (h2 : k < 222) :
-    levelVal rd W (.n k) = (levelTailVals W).getD (k - 176) 0 := by
-  have hlen : (levelTailVals W).length = 46 := rfl
+theorem levelVal_tail {k : ℕ} (h1 : 171 ≤ k) (h2 : k < 219) :
+    levelVal rd W (.n k) = (levelTailVals W).getD (k - 171) 0 := by
+  have hlen : (levelTailVals W).length = 48 := rfl
   unfold levelVal setl
   rw [set_n_in h1 (by rw [hlen]; omega)]
 
@@ -266,11 +262,10 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
     (lGrind : LoadHolds rd W.ls lsGrind (gen ^ W.bits))
     (lSqz : LoadHolds rd W.ls lsSqz (gen ^ W.sq)) (lMusel : LoadHolds rd W.ls lsMusel (gen ^ W.mm))
     (lPair : LoadHolds rd W.ls lsPair (gen ^ W.pair)) (lQ : LoadHolds rd W.ls lsQ (gen ^ W.q))
-    (lNodes : LoadHolds rd W.ls lsNodes (gen ^ W.nodes)) (lW : LoadHolds rd W.ls lsW W.wsel)
+    (lW : LoadHolds rd W.ls lsW W.wsel)
     (lCap : LoadHolds rd W.ls lsCap W.capsel)
     (hbits : W.bits < pcsGrindArms) (hmm : W.mm < pcsMus) (hpair : W.pair < pcsPairs)
-    (hsq : W.sq < guest_const% PCS_SQZ_CAP) (hq : W.q < 2 ^ pcsQBits)
-    (hnodes : W.nodes < 2 ^ (pcsCapMin + pcsCaps - 1) + 1)
+    (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2) (hq : W.q < 2 ^ pcsQBits)
     (sx0 : LoadHolds rd W.cur1 0 W.x0) (sx1 : LoadHolds rd W.cur1 1 W.x1)
     (sy0 : LoadHolds rd W.cur1 2 W.y0) (snn : LoadHolds rd W.cur1 3 W.nn)
     (hx1 : W.x1.limb 2 = 0)
@@ -283,21 +278,20 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
       [W.fs0, W.cur, W.claim, W.pt, W.tabs, gen ^ W.folds] [W.p1, W.cur1, W.claim1])
     (hood : C (oodArms.getD W.mm 0) [W.q1, challengeOf W.S2, W.ood] [W.p2])
     (hpos : C (positionsArms.getD W.pair 0)
-      [challengeOf W.Q, W.q2, W.queries, W.tabs, gen ^ W.sq] [W.p3])
+      [challengeOf W.Q, W.q2, W.queries, W.tabs, gen ^ (W.sq + 2)] [W.p3])
     (hizC : C fn_idx% «is_zero» [W.lam] [zeroOf W.lam])
-    (htree : C tree [W.queries, W.pt, W.tabs, gen ^ W.q, gen ^ W.nodes, W.capsel, W.wsel]
-      [W.r0, W.r1, W.r2])
+    (htree : C tree [W.queries, W.pt, W.tabs, gen ^ W.q, W.capsel, W.wsel] [W.r0, W.r1, W.r2])
     (hpwC : C fn_idx% «pcs_power» [W.lam, gen ^ W.q] [W.lam ^ W.q]) :
     (osParams 4).map (levelVal rd W) = [W.lv, W.ls, W.pt, W.tabs] ∧
       Stmt.HoldsList C rd (levelVal rd W) (levelBody W.folds tree) False fun rs ↦ rs = [] := by
   set σ := levelVal rd W with hσ
-  have H : ∀ k, k < 127 → σ (.n k) = (levelHeadVals rd W).getD k 0 :=
+  have H : ∀ k, k < 122 → σ (.n k) = (levelHeadVals rd W).getD k 0 :=
     fun k hk ↦ levelVal_head hk
-  have T : ∀ k, 176 ≤ k → k < 222 → σ (.n k) = (levelTailVals W).getD (k - 176) 0 :=
+  have T : ∀ k, 171 ≤ k → k < 219 → σ (.n k) = (levelTailVals W).getD (k - 171) 0 :=
     fun k h1 h2 ↦ levelVal_tail h1 h2
   have h11 : (2 : ℕ) ^ 11 ≤ 2 ^ κ := Nat.pow_le_pow_right (by decide) hκ
-  have hz62 : σ (.n 62) = 0 ∧ σ (.n (62 + 1)) = 0 :=
-    ⟨by rw [H 62 (by omega)]; rfl, by rw [H 63 (by omega)]; rfl⟩
+  have hz57 : σ (.n 57) = 0 ∧ σ (.n (57 + 1)) = 0 :=
+    ⟨by rw [H 57 (by omega)]; rfl, by rw [H 58 (by omega)]; rfl⟩
   -- the head: the record's start, the shape's counts, the range checks
   have l4 : LoadHolds rd (σ (.n 0)) lvFs (σ (.n 4)) := by
     rw [H 0 (by omega), H 4 (by omega)]; exact lFs
@@ -315,272 +309,271 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
     rw [H 1 (by omega), H 10 (by omega)]; exact lPair
   have l11 : LoadHolds rd (σ (.n 1)) lsQ (σ (.n 11)) := by
     rw [H 1 (by omega), H 11 (by omega)]; exact lQ
-  have l12 : LoadHolds rd (σ (.n 1)) lsNodes (σ (.n 12)) := by
-    rw [H 1 (by omega), H 12 (by omega)]; exact lNodes
-  have l13 : LoadHolds rd (σ (.n 1)) lsW (σ (.n 13)) := by
-    rw [H 1 (by omega), H 13 (by omega)]; exact lW
-  have rc1 : RcOk rd σ 7 16 pcsGrindArms :=
+  have l12 : LoadHolds rd (σ (.n 1)) lsW (σ (.n 12)) := by
+    rw [H 1 (by omega), H 12 (by omega)]; exact lW
+  have rc1 : RcOk rd σ 7 15 pcsGrindArms :=
     rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hbits
-      (by rw [H 7 (by omega)]; rfl) (by rw [H 16 (by omega)]; rfl)
-      (by rw [H 17 (by omega)]; rfl) (by rw [H 18 (by omega)]; rfl)
-      (by rw [H 19 (by omega)]; rfl)
-  have rc2 : RcOk rd σ 9 20 pcsMus :=
+      (by rw [H 7 (by omega)]; rfl) (by rw [H 15 (by omega)]; rfl)
+      (by rw [H 16 (by omega)]; rfl) (by rw [H 17 (by omega)]; rfl)
+      (by rw [H 18 (by omega)]; rfl)
+  have rc2 : RcOk rd σ 9 19 pcsMus :=
     rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hmm
-      (by rw [H 9 (by omega)]; rfl) (by rw [H 20 (by omega)]; rfl)
-      (by rw [H 21 (by omega)]; rfl) (by rw [H 22 (by omega)]; rfl)
-      (by rw [H 23 (by omega)]; rfl)
-  have rc3 : RcOk rd σ 10 24 pcsPairs :=
+      (by rw [H 9 (by omega)]; rfl) (by rw [H 19 (by omega)]; rfl)
+      (by rw [H 20 (by omega)]; rfl) (by rw [H 21 (by omega)]; rfl)
+      (by rw [H 22 (by omega)]; rfl)
+  have rc3 : RcOk rd σ 10 23 pcsPairs :=
     rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hpair
-      (by rw [H 10 (by omega)]; rfl) (by rw [H 24 (by omega)]; rfl)
-      (by rw [H 25 (by omega)]; rfl) (by rw [H 26 (by omega)]; rfl)
-      (by rw [H 27 (by omega)]; rfl)
-  have rc4 : RcOk rd σ 8 28 (guest_const% PCS_SQZ_CAP) :=
+      (by rw [H 10 (by omega)]; rfl) (by rw [H 23 (by omega)]; rfl)
+      (by rw [H 24 (by omega)]; rfl) (by rw [H 25 (by omega)]; rfl)
+      (by rw [H 26 (by omega)]; rfl)
+  have rc4 : RcOk rd σ 8 27 (guest_const% PCS_SQZ_CAP - 2) :=
     rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hsq
-      (by rw [H 8 (by omega)]; rfl) (by rw [H 28 (by omega)]; rfl)
-      (by rw [H 29 (by omega)]; rfl) (by rw [H 30 (by omega)]; rfl)
-      (by rw [H 31 (by omega)]; rfl)
-  have rc5 : RcOk rd σ 11 32 (2 ^ pcsQBits) :=
+      (by rw [H 8 (by omega)]; rfl) (by rw [H 27 (by omega)]; rfl)
+      (by rw [H 28 (by omega)]; rfl) (by rw [H 29 (by omega)]; rfl)
+      (by rw [H 30 (by omega)]; rfl)
+  have rc5 : RcOk rd σ 11 31 (2 ^ pcsQBits) :=
     rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hq
-      (by rw [H 11 (by omega)]; rfl) (by rw [H 32 (by omega)]; rfl)
-      (by rw [H 33 (by omega)]; rfl) (by rw [H 34 (by omega)]; rfl)
-      (by rw [H 35 (by omega)]; rfl)
-  have rc6 : RcOk rd σ 12 36 (2 ^ (pcsCapMin + pcsCaps - 1) + 1) :=
-    rcOk_of_low hlow (le_trans (by decide) h11) (by decide) hnodes
-      (by rw [H 12 (by omega)]; rfl) (by rw [H 36 (by omega)]; rfl)
-      (by rw [H 37 (by omega)]; rfl) (by rw [H 38 (by omega)]; rfl)
-      (by rw [H 39 (by omega)]; rfl)
-  have c40 : σ (.n 40) = word (2 ^ W.folds) 0 := by rw [H 40 (by omega)]; rfl
+      (by rw [H 11 (by omega)]; rfl) (by rw [H 31 (by omega)]; rfl)
+      (by rw [H 32 (by omega)]; rfl) (by rw [H 33 (by omega)]; rfl)
+      (by rw [H 34 (by omega)]; rfl)
+  have c35 : σ (.n 35) = word (2 ^ W.folds) 0 := by rw [H 35 (by omega)]; rfl
   -- the fold rounds
   have hfd : Whir.StmtOk C rd σ (.dispatch (.n 7) foldArms
-      [.n 4, .n 5, .n 6, .n 2, .n 3, .n 40] [.n 41, .n 42, .n 43]) :=
+      [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38]) :=
     dispatch_of (by rw [length_foldArms]; exact hbits) (by rw [H 7 (by omega)]; rfl) (by
       simp only [List.map_cons, List.map_nil]
       rw [H 4 (by omega), H 5 (by omega), H 6 (by omega), H 2 (by omega), H 3 (by omega),
-        H 40 (by omega), H 41 (by omega), H 42 (by omega), H 43 (by omega)]
+        H 35 (by omega), H 36 (by omega), H 37 (by omega), H 38 (by omega)]
       show C _ [W.fs0, W.cur, W.claim, W.pt, W.tabs, word (2 ^ W.folds) 0] _
       rw [word_two_pow hfolds]
       exact hfold)
   -- the next root's scalars and their permutation
-  have l44 : LoadHolds rd (σ (.n 42)) 0 (σ (.n 44)) := by
-    rw [H 42 (by omega), H 44 (by omega)]; exact sx0
-  have p44 : FsPackOk σ (.n 44) (44 + 1) dsObserve := fsPackOk_of_vals fun i hi ↦ by
-    rw [H (44 + 1 + i) (by omega), H 44 (by omega)]
+  have l39 : LoadHolds rd (σ (.n 37)) 0 (σ (.n 39)) := by
+    rw [H 37 (by omega), H 39 (by omega)]; exact sx0
+  have p39 : FsPackOk σ (.n 39) (39 + 1) dsObserve := fsPackOk_of_vals fun i hi ↦ by
+    rw [H (39 + 1 + i) (by omega), H 39 (by omega)]
     interval_cases i <;> rfl
-  have l53 : LoadHolds rd (σ (.n 42)) 1 (σ (.n 53)) := by
-    rw [H 42 (by omega), H 53 (by omega)]; exact sx1
-  have c53 : FsPackCellOk σ (.n 53) (53 + 1) dsObserve :=
-    ⟨by rw [H 54 (by omega), H 53 (by omega)]; rfl, by rw [H 55 (by omega)]; rfl⟩
-  have e5455 := fsPackCellT_cells c53 (by rw [H 53 (by omega)]; exact hx1)
-  have e54 : σ (.n 54) = (Keccak.scalarCells W.x1 dsObserve).1 := by
-    have := congrArg Prod.fst e5455
-    rw [H 53 (by omega)] at this
+  have l48 : LoadHolds rd (σ (.n 37)) 1 (σ (.n 48)) := by
+    rw [H 37 (by omega), H 48 (by omega)]; exact sx1
+  have c48 : FsPackCellOk σ (.n 48) (48 + 1) dsObserve :=
+    ⟨by rw [H 49 (by omega), H 48 (by omega)]; rfl, by rw [H 50 (by omega)]; rfl⟩
+  have e4950 := fsPackCellT_cells c48 (by rw [H 48 (by omega)]; exact hx1)
+  have e49 : σ (.n 49) = (Keccak.scalarCells W.x1 dsObserve).1 := by
+    have := congrArg Prod.fst e4950
+    rw [H 48 (by omega)] at this
     exact this
-  have e55 : σ (.n 55) = (Keccak.scalarCells W.x1 dsObserve).2 := by
-    have := congrArg Prod.snd e5455
-    rw [H 53 (by omega)] at this
+  have e50 : σ (.n 50) = (Keccak.scalarCells W.x1 dsObserve).2 := by
+    have := congrArg Prod.snd e4950
+    rw [H 48 (by omega)] at this
     exact this
-  have hst1 : StLoadOk rd σ (.n 41) 56 :=
-    stLoadOk_of (by rw [H 41 (by omega)]; rfl) hp1 fun j hj ↦ by
-      rw [H (56 + j) (by omega)]
+  have hst1 : StLoadOk rd σ (.n 36) 51 :=
+    stLoadOk_of (by rw [H 36 (by omega)]; rfl) hp1 fun j hj ↦ by
+      rw [H (51 + j) (by omega)]
       interval_cases j <;> rfl
-  have hpad : PadRunOk σ 61 :=
-    ⟨by rw [H 61 (by omega)]; rfl, by rw [H 62 (by omega)]; rfl, by rw [H 63 (by omega)]; rfl,
-      by rw [H 64 (by omega)]; rfl, by rw [H 65 (by omega)]; rfl⟩
-  have hrun1 : RunOf σ (vRun 66 13) W.S2 := runOf_of_cells fun k hk ↦ by
-    rw [H (66 + k) (by omega)]
+  have hpad : PadRunOk σ 56 :=
+    ⟨by rw [H 56 (by omega)]; rfl, by rw [H 57 (by omega)]; rfl, by rw [H 58 (by omega)]; rfl,
+      by rw [H 59 (by omega)]; rfl, by rw [H 60 (by omega)]; rfl⟩
+  have hrun1 : RunOf σ (vRun 61 13) W.S2 := runOf_of_cells fun k hk ↦ by
+    rw [H (61 + k) (by omega)]
     interval_cases k <;> rfl
-  have hin1 : (([.n 50, .n 52, .n 54, .n 55, .n 62, .n 63, .n 64, .n 65] : List V) ++
-      vRun 56 5).map σ = rateOf [(W.x0, dsObserve), (W.x1, dsObserve)] ++ capOf W.S1 := by
+  have hin1 : (([.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60] : List V) ++
+      vRun 51 5).map σ = rateOf [(W.x0, dsObserve), (W.x1, dsObserve)] ++ capOf W.S1 := by
     rw [rateOf_eq_cells _ (by simp)]
-    show [σ (.n 50), σ (.n 52), σ (.n 54), σ (.n 55), σ (.n 62), σ (.n 63), σ (.n 64),
-        σ (.n 65), σ (.n 56), σ (.n 57), σ (.n 58), σ (.n 59), σ (.n 60)] =
+    show [σ (.n 45), σ (.n 47), σ (.n 49), σ (.n 50), σ (.n 57), σ (.n 58), σ (.n 59),
+        σ (.n 60), σ (.n 51), σ (.n 52), σ (.n 53), σ (.n 54), σ (.n 55)] =
       [(Keccak.scalarCells W.x0 dsObserve).1, (Keccak.scalarCells W.x0 dsObserve).2,
         (Keccak.scalarCells W.x1 dsObserve).1, (Keccak.scalarCells W.x1 dsObserve).2, 0, 0, 0, 0,
         cellsOfState W.S1 false 8, cellsOfState W.S1 false 9, cellsOfState W.S1 false 10,
         cellsOfState W.S1 false 11, cellsOfState W.S1 false 12]
-    rw [e54, e55, H 50 (by omega), H 52 (by omega), H 62 (by omega), H 63 (by omega),
-      H 64 (by omega), H 65 (by omega), H 56 (by omega), H 57 (by omega), H 58 (by omega),
-      H 59 (by omega), H 60 (by omega)]
+    rw [e49, e50, H 45 (by omega), H 47 (by omega), H 57 (by omega), H 58 (by omega),
+      H 59 (by omega), H 60 (by omega), H 51 (by omega), H 52 (by omega), H 53 (by omega),
+      H 54 (by omega), H 55 (by omega)]
     rfl
-  have hk1 : (Atom.keccak ((([.n 50, .n 52, .n 54, .n 55, .n 62, .n 63, .n 64, .n 65] :
-      List V) ++ vRun 56 5) ++ zeroSlots 62) (vRun 66 13) fsFlags).Holds rd σ :=
-    permA_holds_of (by simp) (by simp) hz62 hin1 hrun1
+  have hk1 : (Atom.keccak ((([.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60] :
+      List V) ++ vRun 51 5) ++ zeroSlots 57) (vRun 61 13) fsFlags).Holds rd σ :=
+    permA_holds_of (by simp) (by simp) hz57 hin1 hrun1
   have hc1 := Tables.runOf_cells01 hrun1
-  have hch1 : ChallengeOk σ (.n 66) (.n 67) 79 :=
-    challengeOk_of hc1.1 hc1.2 (by rw [H 79 (by omega)]; rfl) (by rw [H 80 (by omega)]; rfl)
-      (by rw [H 81 (by omega)]; rfl)
-  have haddr1 : (Atom.frameAddr (.n 82) (vRun 66 13)).Holds rd σ :=
-    addrT_holds_of (by rw [H 82 (by omega)]; rfl) hq1 hrun1
+  have hch1 : ChallengeOk σ (.n 61) (.n 62) 74 :=
+    challengeOk_of hc1.1 hc1.2 (by rw [H 74 (by omega)]; rfl) (by rw [H 75 (by omega)]; rfl)
+      (by rw [H 76 (by omega)]; rfl)
+  have haddr1 : (Atom.frameAddr (.n 77) (vRun 61 13)).Holds rd σ :=
+    addrT_holds_of (by rw [H 77 (by omega)]; rfl) hq1 hrun1
   -- the out-of-domain point
-  have hod : Whir.StmtOk C rd σ (.dispatch (.n 9) oodArms [.n 82, .n 81, .n 14] [.n 83]) :=
+  have hod : Whir.StmtOk C rd σ (.dispatch (.n 9) oodArms [.n 77, .n 76, .n 13] [.n 78]) :=
     dispatch_of (by simp only [oodArms, List.length_map, List.length_range]; exact hmm)
       (by rw [H 9 (by omega)]; rfl) (by
         simp only [List.map_cons, List.map_nil]
-        rw [H 82 (by omega), H 81 (by omega), H 14 (by omega), H 83 (by omega)]
+        rw [H 77 (by omega), H 76 (by omega), H 13 (by omega), H 78 (by omega)]
         exact hood)
   -- the out-of-domain value, the nonce and their permutation
-  have l84 : LoadHolds rd (σ (.n 42)) 2 (σ (.n 84)) := by
-    rw [H 42 (by omega), H 84 (by omega)]; exact sy0
-  have p84 : FsPackOk σ (.n 84) (84 + 1) dsObserve := fsPackOk_of_vals fun i hi ↦ by
-    rw [H (84 + 1 + i) (by omega), H 84 (by omega)]
+  have l79 : LoadHolds rd (σ (.n 37)) 2 (σ (.n 79)) := by
+    rw [H 37 (by omega), H 79 (by omega)]; exact sy0
+  have p79 : FsPackOk σ (.n 79) (79 + 1) dsObserve := fsPackOk_of_vals fun i hi ↦ by
+    rw [H (79 + 1 + i) (by omega), H 79 (by omega)]
     interval_cases i <;> rfl
-  have l93 : LoadHolds rd (σ (.n 42)) 3 (σ (.n 93)) := by
-    rw [H 42 (by omega), H 93 (by omega)]; exact snn
-  have p93 : FsPackOk σ (.n 93) (93 + 1) dsPowNonce := fsPackOk_of_vals fun i hi ↦ by
-    rw [H (93 + 1 + i) (by omega), H 93 (by omega)]
+  have l88 : LoadHolds rd (σ (.n 37)) 3 (σ (.n 88)) := by
+    rw [H 37 (by omega), H 88 (by omega)]; exact snn
+  have p88 : FsPackOk σ (.n 88) (88 + 1) dsPowNonce := fsPackOk_of_vals fun i hi ↦ by
+    rw [H (88 + 1 + i) (by omega), H 88 (by omega)]
     interval_cases i <;> rfl
-  have hst2 : StLoadOk rd σ (.n 83) 102 :=
-    stLoadOk_of (by rw [H 83 (by omega)]; rfl) hp2 fun j hj ↦ by
-      rw [H (102 + j) (by omega)]
+  have hst2 : StLoadOk rd σ (.n 78) 97 :=
+    stLoadOk_of (by rw [H 78 (by omega)]; rfl) hp2 fun j hj ↦ by
+      rw [H (97 + j) (by omega)]
       interval_cases j <;> rfl
-  have hrun2 : RunOf σ (vRun 107 13) W.Q := runOf_of_cells fun k hk ↦ by
-    rw [H (107 + k) (by omega)]
+  have hrun2 : RunOf σ (vRun 102 13) W.Q := runOf_of_cells fun k hk ↦ by
+    rw [H (102 + k) (by omega)]
     interval_cases k <;> rfl
-  have hin2 : (([.n 90, .n 92, .n 99, .n 101, .n 62, .n 63, .n 64, .n 65] : List V) ++
-      vRun 102 5).map σ = rateOf [(W.y0, dsObserve), (W.nn, dsPowNonce)] ++ capOf W.S3 := by
+  have hin2 : (([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] : List V) ++
+      vRun 97 5).map σ = rateOf [(W.y0, dsObserve), (W.nn, dsPowNonce)] ++ capOf W.S3 := by
     rw [rateOf_eq_cells _ (by simp)]
-    show [σ (.n 90), σ (.n 92), σ (.n 99), σ (.n 101), σ (.n 62), σ (.n 63), σ (.n 64),
-        σ (.n 65), σ (.n 102), σ (.n 103), σ (.n 104), σ (.n 105), σ (.n 106)] =
+    show [σ (.n 85), σ (.n 87), σ (.n 94), σ (.n 96), σ (.n 57), σ (.n 58), σ (.n 59),
+        σ (.n 60), σ (.n 97), σ (.n 98), σ (.n 99), σ (.n 100), σ (.n 101)] =
       [(Keccak.scalarCells W.y0 dsObserve).1, (Keccak.scalarCells W.y0 dsObserve).2,
         (Keccak.scalarCells W.nn dsPowNonce).1, (Keccak.scalarCells W.nn dsPowNonce).2, 0, 0, 0, 0,
         cellsOfState W.S3 false 8, cellsOfState W.S3 false 9, cellsOfState W.S3 false 10,
         cellsOfState W.S3 false 11, cellsOfState W.S3 false 12]
-    rw [H 90 (by omega), H 92 (by omega), H 99 (by omega), H 101 (by omega), H 62 (by omega),
-      H 63 (by omega), H 64 (by omega), H 65 (by omega), H 102 (by omega), H 103 (by omega),
-      H 104 (by omega), H 105 (by omega), H 106 (by omega)]
+    rw [H 85 (by omega), H 87 (by omega), H 94 (by omega), H 96 (by omega), H 57 (by omega),
+      H 58 (by omega), H 59 (by omega), H 60 (by omega), H 97 (by omega), H 98 (by omega),
+      H 99 (by omega), H 100 (by omega), H 101 (by omega)]
     rfl
-  have hk2 : (Atom.keccak ((([.n 90, .n 92, .n 99, .n 101, .n 62, .n 63, .n 64, .n 65] :
-      List V) ++ vRun 102 5) ++ zeroSlots 62) (vRun 107 13) fsFlags).Holds rd σ :=
-    permA_holds_of (by simp) (by simp) hz62 hin2 hrun2
+  have hk2 : (Atom.keccak ((([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] :
+      List V) ++ vRun 97 5) ++ zeroSlots 57) (vRun 102 13) fsFlags).Holds rd σ :=
+    permA_holds_of (by simp) (by simp) hz57 hin2 hrun2
   have hc2 := Tables.runOf_cells01 hrun2
-  have hcl : ChallengeLanesOk σ (.n 107) (.n 108) 120 :=
-    challengeLanesOk_of_vals (by rw [H 108 (by omega)]; rfl) fun i hi ↦ by
-      rw [H (120 + i) (by omega), H 107 (by omega), H 108 (by omega)]
+  have hcl : ChallengeLanesOk σ (.n 102) (.n 103) 115 :=
+    challengeLanesOk_of_vals (by rw [H 103 (by omega)]; rfl) fun i hi ↦ by
+      rw [H (115 + i) (by omega), H 102 (by omega), H 103 (by omega)]
       interval_cases i <;> rfl
-  obtain ⟨h126, h123⟩ := challengeLanesT_values hcl hc2.1 hc2.2
-  have h126' : σ (.n 126) = challengeOf W.Q := h126
-  have h123' : σ (.n 123) = powLane W.Q := h123
-  have haddr2 : (Atom.frameAddr (.n 176) (vRun 107 13)).Holds rd σ :=
-    addrT_holds_of (by rw [T 176 (by omega) (by omega)]; rfl) hq2 hrun2
+  obtain ⟨h121, h118⟩ := challengeLanesT_values hcl hc2.1 hc2.2
+  have h121' : σ (.n 121) = challengeOf W.Q := h121
+  have h118' : σ (.n 118) = powLane W.Q := h118
+  have haddr2 : (Atom.frameAddr (.n 171) (vRun 102 13)).Holds rd σ :=
+    addrT_holds_of (by rw [T 171 (by omega) (by omega)]; rfl) hq2 hrun2
   -- the positions
+  have c172 : σ (.n 172) = word 4 0 := by
+    rw [T 172 (by omega) (by omega)]
+    exact (word_two_pow (a := 2) (by decide)).symm
+  have m173 : σ (.n 173) = σ (.n 8) * σ (.n 172) := by
+    rw [T 173 (by omega) (by omega), H 8 (by omega), T 172 (by omega) (by omega)]
+    exact pow_add gen W.sq 2
   have hpd : Whir.StmtOk C rd σ (.dispatch (.n 10) positionsArms
-      [.n 126, .n 176, .n 15, .n 3, .n 8] [.n 177]) :=
+      [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174]) :=
     dispatch_of (by rw [length_positionsArms]; exact hpair) (by rw [H 10 (by omega)]; rfl) (by
       simp only [List.map_cons, List.map_nil]
-      rw [h126', T 176 (by omega) (by omega), H 15 (by omega), H 3 (by omega), H 8 (by omega),
-        T 177 (by omega) (by omega)]
+      rw [h121', T 171 (by omega) (by omega), H 14 (by omega), H 3 (by omega),
+        T 173 (by omega) (by omega), T 174 (by omega) (by omega)]
       exact hpos)
   -- `λ`
-  have hst3 : StLoadOk rd σ (.n 177) 178 :=
-    stLoadOk_of (by rw [T 177 (by omega) (by omega)]; rfl) hp3 fun j hj ↦ by
-      rw [T (178 + j) (by omega) (by omega)]
+  have hst3 : StLoadOk rd σ (.n 174) 175 :=
+    stLoadOk_of (by rw [T 174 (by omega) (by omega)]; rfl) hp3 fun j hj ↦ by
+      rw [T (175 + j) (by omega) (by omega)]
       interval_cases j <;> rfl
-  have hrun3 : RunOf σ (vRun 183 13) W.S6 := runOf_of_cells fun k hk ↦ by
-    rw [T (183 + k) (by omega) (by omega)]
+  have hrun3 : RunOf σ (vRun 180 13) W.S6 := runOf_of_cells fun k hk ↦ by
+    rw [T (180 + k) (by omega) (by omega)]
     interval_cases k <;> rfl
-  have hin3 : (rateIns 0 [] 62 ++ vRun 178 5).map σ = rateOf [] ++ capOf W.S5 := by
+  have hin3 : (rateIns 0 [] 57 ++ vRun 175 5).map σ = rateOf [] ++ capOf W.S5 := by
     rw [rateOf_eq_cells _ (by simp)]
-    show [σ (.n 62), σ (.n 62), σ (.n 62), σ (.n 62), σ (.n 62), σ (.n 63), σ (.n 64),
-        σ (.n 65), σ (.n 178), σ (.n 179), σ (.n 180), σ (.n 181), σ (.n 182)] =
+    show [σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 58), σ (.n 59),
+        σ (.n 60), σ (.n 175), σ (.n 176), σ (.n 177), σ (.n 178), σ (.n 179)] =
       [0, 0, 0, 0, 0, 0, 0, 0, cellsOfState W.S5 false 8, cellsOfState W.S5 false 9,
         cellsOfState W.S5 false 10, cellsOfState W.S5 false 11, cellsOfState W.S5 false 12]
-    rw [H 62 (by omega), H 63 (by omega), H 64 (by omega), H 65 (by omega),
-      T 178 (by omega) (by omega), T 179 (by omega) (by omega), T 180 (by omega) (by omega),
-      T 181 (by omega) (by omega), T 182 (by omega) (by omega)]
+    rw [H 57 (by omega), H 58 (by omega), H 59 (by omega), H 60 (by omega),
+      T 175 (by omega) (by omega), T 176 (by omega) (by omega), T 177 (by omega) (by omega),
+      T 178 (by omega) (by omega), T 179 (by omega) (by omega)]
     rfl
-  have hk3 : (Atom.keccak ((rateIns 0 [] 62 ++ vRun 178 5) ++ zeroSlots 62) (vRun 183 13)
+  have hk3 : (Atom.keccak ((rateIns 0 [] 57 ++ vRun 175 5) ++ zeroSlots 57) (vRun 180 13)
       fsFlags).Holds rd σ :=
-    permA_holds_of (by simp [rateIns]) (by simp) hz62 hin3 hrun3
+    permA_holds_of (by simp [rateIns]) (by simp) hz57 hin3 hrun3
   have hc3 := Tables.runOf_cells01 hrun3
-  have hch3 : ChallengeOk σ (.n 183) (.n 184) 196 :=
-    challengeOk_of hc3.1 hc3.2 (by rw [T 196 (by omega) (by omega)]; rfl)
-      (by rw [T 197 (by omega) (by omega)]; rfl) (by rw [T 198 (by omega) (by omega)]; rfl)
-  have h198 : σ (.n 198) = W.lam := by rw [T 198 (by omega) (by omega)]; rfl
-  have h200 : σ (.n 200) = zeroOf W.lam := by rw [T 200 (by omega) (by omega)]; rfl
-  have h201 : σ (.n 201) = W.lam + zeroOf W.lam := by rw [T 201 (by omega) (by omega)]; rfl
-  have h202 : σ (.n 202) = W.lamInv := by rw [T 202 (by omega) (by omega)]; rfl
-  have a1 : σ (.n 199) = word 1 0 := by
-    rw [T 199 (by omega) (by omega)]; exact word_one.symm
-  have hiz : C fn_idx% «is_zero» [σ (.n 198)] [σ (.n 200)] := by
-    rw [h198, h200]; exact hizC
-  have a3 : σ (.n 201) = σ (.n 198) + σ (.n 200) := by rw [h201, h198, h200]
-  have a4 : σ (.n 199) = σ (.n 202) * σ (.n 201) := by
-    rw [a1, word_one, h202, h201]; exact hinv
+  have hch3 : ChallengeOk σ (.n 180) (.n 181) 193 :=
+    challengeOk_of hc3.1 hc3.2 (by rw [T 193 (by omega) (by omega)]; rfl)
+      (by rw [T 194 (by omega) (by omega)]; rfl) (by rw [T 195 (by omega) (by omega)]; rfl)
+  have h195 : σ (.n 195) = W.lam := by rw [T 195 (by omega) (by omega)]; rfl
+  have h197 : σ (.n 197) = zeroOf W.lam := by rw [T 197 (by omega) (by omega)]; rfl
+  have h198 : σ (.n 198) = W.lam + zeroOf W.lam := by rw [T 198 (by omega) (by omega)]; rfl
+  have h199 : σ (.n 199) = W.lamInv := by rw [T 199 (by omega) (by omega)]; rfl
+  have a1 : σ (.n 196) = word 1 0 := by
+    rw [T 196 (by omega) (by omega)]; exact word_one.symm
+  have hiz : C fn_idx% «is_zero» [σ (.n 195)] [σ (.n 197)] := by
+    rw [h195, h197]; exact hizC
+  have a3 : σ (.n 198) = σ (.n 195) + σ (.n 197) := by rw [h198, h195, h197]
+  have a4 : σ (.n 196) = σ (.n 199) * σ (.n 198) := by
+    rw [a1, word_one, h199, h198]; exact hinv
   -- the tree and the root's pin
-  have l203 : LoadHolds rd (σ (.n 1)) lsCap (σ (.n 203)) := by
-    rw [H 1 (by omega), T 203 (by omega) (by omega)]; exact lCap
-  have htc : C tree [σ (.n 15), σ (.n 2), σ (.n 3), σ (.n 11), σ (.n 12), σ (.n 203), σ (.n 13)]
-      [σ (.n 204), σ (.n 205), σ (.n 206)] := by
-    rw [H 15 (by omega), H 2 (by omega), H 3 (by omega), H 11 (by omega), H 12 (by omega),
-      H 13 (by omega), T 203 (by omega) (by omega), T 204 (by omega) (by omega),
-      T 205 (by omega) (by omega), T 206 (by omega) (by omega)]
+  have l200 : LoadHolds rd (σ (.n 1)) lsCap (σ (.n 200)) := by
+    rw [H 1 (by omega), T 200 (by omega) (by omega)]; exact lCap
+  have htc : C tree [σ (.n 14), σ (.n 2), σ (.n 3), σ (.n 11), σ (.n 200), σ (.n 12)]
+      [σ (.n 201), σ (.n 202), σ (.n 203)] := by
+    rw [H 14 (by omega), H 2 (by omega), H 3 (by omega), H 11 (by omega),
+      H 12 (by omega), T 200 (by omega) (by omega), T 201 (by omega) (by omega),
+      T 202 (by omega) (by omega), T 203 (by omega) (by omega)]
     exact htree
-  have l207 : LoadHolds rd (σ (.n 0)) lvRootLo (σ (.n 207)) := by
-    rw [H 0 (by omega), T 207 (by omega) (by omega)]
+  have l204 : LoadHolds rd (σ (.n 0)) lvRootLo (σ (.n 204)) := by
+    rw [H 0 (by omega), T 204 (by omega) (by omega)]
     show LoadHolds rd W.lv lvRootLo (W.r0 * word 1 0 1 + W.r1 * word 0 1)
     rw [word_y_inv, word_y]
     exact lLo
-  have c208 : σ (.n 208) = word 1 0 1 := by rw [T 208 (by omega) (by omega)]; rfl
-  have m209 : σ (.n 209) = σ (.n 204) * σ (.n 208) := by
-    rw [T 209 (by omega) (by omega), T 204 (by omega) (by omega), T 208 (by omega) (by omega)]
+  have c205 : σ (.n 205) = word 1 0 1 := by rw [T 205 (by omega) (by omega)]; rfl
+  have m206 : σ (.n 206) = σ (.n 201) * σ (.n 205) := by
+    rw [T 206 (by omega) (by omega), T 201 (by omega) (by omega), T 205 (by omega) (by omega)]
     rfl
-  have c210 : σ (.n 210) = word 0 1 := by rw [T 210 (by omega) (by omega)]; rfl
-  have m211 : σ (.n 211) = σ (.n 205) * σ (.n 210) := by
-    rw [T 211 (by omega) (by omega), T 205 (by omega) (by omega), T 210 (by omega) (by omega)]
+  have c207 : σ (.n 207) = word 0 1 := by rw [T 207 (by omega) (by omega)]; rfl
+  have m208 : σ (.n 208) = σ (.n 202) * σ (.n 207) := by
+    rw [T 208 (by omega) (by omega), T 202 (by omega) (by omega), T 207 (by omega) (by omega)]
     rfl
-  have a212 : σ (.n 212) = σ (.n 209) + σ (.n 211) := by
-    rw [T 212 (by omega) (by omega), T 209 (by omega) (by omega), T 211 (by omega) (by omega)]
+  have a209 : σ (.n 209) = σ (.n 206) + σ (.n 208) := by
+    rw [T 209 (by omega) (by omega), T 206 (by omega) (by omega), T 208 (by omega) (by omega)]
     rfl
-  have q1 : σ (.n 207) + σ (.n 212) = 0 := by
-    rw [T 207 (by omega) (by omega), T 212 (by omega) (by omega)]
+  have q1 : σ (.n 204) + σ (.n 209) = 0 := by
+    rw [T 204 (by omega) (by omega), T 209 (by omega) (by omega)]
     exact e_add_self _
-  have l213 : LoadHolds rd (σ (.n 0)) lvRootHi (σ (.n 213)) := by
-    rw [H 0 (by omega), T 213 (by omega) (by omega)]; exact lHi
-  have q2 : σ (.n 213) + σ (.n 206) = 0 := by
-    rw [T 213 (by omega) (by omega), T 206 (by omega) (by omega)]
+  have l210 : LoadHolds rd (σ (.n 0)) lvRootHi (σ (.n 210)) := by
+    rw [H 0 (by omega), T 210 (by omega) (by omega)]; exact lHi
+  have q2 : σ (.n 210) + σ (.n 203) = 0 := by
+    rw [T 210 (by omega) (by omega), T 203 (by omega) (by omega)]
     exact e_add_self _
   -- the record's last cells
-  have s15 : LoadHolds rd (σ (.n 0)) lvQueries (σ (.n 15)) := by
-    rw [H 0 (by omega), H 15 (by omega)]; exact gQueries
-  have s198 : LoadHolds rd (σ (.n 0)) lvLam (σ (.n 198)) := by
-    rw [H 0 (by omega), h198]; exact gLam
-  have s202 : LoadHolds rd (σ (.n 0)) lvLamInv (σ (.n 202)) := by
-    rw [H 0 (by omega), h202]; exact gLamInv
-  have m214 : σ (.n 214) = σ (.n 198) * σ (.n 198) := by
-    rw [T 214 (by omega) (by omega), h198]; rfl
-  have hpw : C fn_idx% «pcs_power» [σ (.n 198), σ (.n 11)] [σ (.n 215)] := by
-    rw [h198, H 11 (by omega), T 215 (by omega) (by omega)]; exact hpwC
-  have m216 : σ (.n 216) = σ (.n 214) * σ (.n 215) := by
-    rw [T 216 (by omega) (by omega), T 214 (by omega) (by omega), T 215 (by omega) (by omega)]
+  have s14 : LoadHolds rd (σ (.n 0)) lvQueries (σ (.n 14)) := by
+    rw [H 0 (by omega), H 14 (by omega)]; exact gQueries
+  have s195 : LoadHolds rd (σ (.n 0)) lvLam (σ (.n 195)) := by
+    rw [H 0 (by omega), h195]; exact gLam
+  have s199 : LoadHolds rd (σ (.n 0)) lvLamInv (σ (.n 199)) := by
+    rw [H 0 (by omega), h199]; exact gLamInv
+  have m211 : σ (.n 211) = σ (.n 195) * σ (.n 195) := by
+    rw [T 211 (by omega) (by omega), h195]; rfl
+  have hpw : C fn_idx% «pcs_power» [σ (.n 195), σ (.n 11)] [σ (.n 212)] := by
+    rw [h195, H 11 (by omega), T 212 (by omega) (by omega)]; exact hpwC
+  have m213 : σ (.n 213) = σ (.n 211) * σ (.n 212) := by
+    rw [T 213 (by omega) (by omega), T 211 (by omega) (by omega), T 212 (by omega) (by omega)]
     rfl
-  have s216 : LoadHolds rd (σ (.n 0)) lvScale (σ (.n 216)) := by
-    rw [H 0 (by omega), T 216 (by omega) (by omega)]; exact gScale
-  have s14 : LoadHolds rd (σ (.n 0)) lvOod (σ (.n 14)) := by
-    rw [H 0 (by omega), H 14 (by omega)]; exact gOod
+  have s213 : LoadHolds rd (σ (.n 0)) lvScale (σ (.n 213)) := by
+    rw [H 0 (by omega), T 213 (by omega) (by omega)]; exact gScale
+  have s13 : LoadHolds rd (σ (.n 0)) lvOod (σ (.n 13)) := by
+    rw [H 0 (by omega), H 13 (by omega)]; exact gOod
   -- the next record's start
-  have haddr3 : (Atom.frameAddr (.n 217) (vRun 183 13)).Holds rd σ :=
-    addrT_holds_of (by rw [T 217 (by omega) (by omega)]; rfl) hq3 hrun3
-  have s217 : LoadHolds rd (σ (.n 0)) (pcsLv + lvFs) (σ (.n 217)) := by
-    rw [H 0 (by omega), T 217 (by omega) (by omega)]; exact nFs
-  have c218 : σ (.n 218) = word 16 0 := by
-    rw [T 218 (by omega) (by omega)]
+  have haddr3 : (Atom.frameAddr (.n 214) (vRun 180 13)).Holds rd σ :=
+    addrT_holds_of (by rw [T 214 (by omega) (by omega)]; rfl) hq3 hrun3
+  have s214 : LoadHolds rd (σ (.n 0)) (pcsLv + lvFs) (σ (.n 214)) := by
+    rw [H 0 (by omega), T 214 (by omega) (by omega)]; exact nFs
+  have c215 : σ (.n 215) = word 16 0 := by
+    rw [T 215 (by omega) (by omega)]
     exact (word_two_pow (a := 4) (by decide)).symm
-  have m219 : σ (.n 219) = σ (.n 42) * σ (.n 218) := by
-    rw [T 219 (by omega) (by omega), H 42 (by omega), T 218 (by omega) (by omega)]
+  have m216 : σ (.n 216) = σ (.n 37) * σ (.n 215) := by
+    rw [T 216 (by omega) (by omega), H 37 (by omega), T 215 (by omega) (by omega)]
     rfl
-  have s219 : LoadHolds rd (σ (.n 0)) (pcsLv + lvCursor) (σ (.n 219)) := by
-    rw [H 0 (by omega), T 219 (by omega) (by omega)]; exact nCur
-  have m220 : σ (.n 220) = σ (.n 198) * σ (.n 84) := by
-    rw [T 220 (by omega) (by omega), h198, H 84 (by omega)]; rfl
-  have a221 : σ (.n 221) = σ (.n 43) + σ (.n 220) := by
-    rw [T 221 (by omega) (by omega), H 43 (by omega), T 220 (by omega) (by omega)]
+  have s216 : LoadHolds rd (σ (.n 0)) (pcsLv + lvCursor) (σ (.n 216)) := by
+    rw [H 0 (by omega), T 216 (by omega) (by omega)]; exact nCur
+  have m217 : σ (.n 217) = σ (.n 195) * σ (.n 79) := by
+    rw [T 217 (by omega) (by omega), h195, H 79 (by omega)]; rfl
+  have a218 : σ (.n 218) = σ (.n 38) + σ (.n 217) := by
+    rw [T 218 (by omega) (by omega), H 38 (by omega), T 217 (by omega) (by omega)]
     rfl
-  have s221 : LoadHolds rd (σ (.n 0)) (pcsLv + lvClaim) (σ (.n 221)) := by
-    rw [H 0 (by omega), T 221 (by omega) (by omega)]; exact nClaim
-  have s44 : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootLo) (σ (.n 44)) := by
-    rw [H 0 (by omega), H 44 (by omega)]; exact nLo
-  have s53 : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootHi) (σ (.n 53)) := by
-    rw [H 0 (by omega), H 53 (by omega)]; exact nHi
+  have s218 : LoadHolds rd (σ (.n 0)) (pcsLv + lvClaim) (σ (.n 218)) := by
+    rw [H 0 (by omega), T 218 (by omega) (by omega)]; exact nClaim
+  have s39 : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootLo) (σ (.n 39)) := by
+    rw [H 0 (by omega), H 39 (by omega)]; exact nLo
+  have s48 : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootHi) (σ (.n 48)) := by
+    rw [H 0 (by omega), H 48 (by omega)]; exact nHi
   -- the body
   refine ⟨?_, ?_⟩
   · show [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3)] = _
@@ -589,20 +582,20 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
   rw [levelBody, holdsList_append, holdsList_append]
   simp only [levelHead, holdsList_append, holds_rcT, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
     true_and]
-  refine ⟨l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, rc1, rc2, rc3, rc4, rc5, rc6, c40, ?_⟩
+  refine ⟨l4, l5, l6, l7, l8, l9, l10, l11, l12, rc1, rc2, rc3, rc4, rc5, c35, ?_⟩
   simp only [levelMid, holdsList_append, holds_fsNextT, holds_fsNextCellT, holds_fsNonceT,
     holds_stLoadT, holds_padRunT, holds_challengeT, holds_challengeLanesT, permA, addrT,
     Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]
-  refine ⟨hfd, ⟨l44, p44⟩, ⟨l53, c53⟩, hst1, hpad, hk1, hch1, haddr1, hod, ⟨l84, p84⟩,
-    ⟨l93, p93⟩, hst2, hk2, hcl, ?_⟩
-  refine queryGrind_holds hκ hlow (w := .n 123) (tabs := .n 3) h123'
+  refine ⟨hfd, ⟨l39, p39⟩, ⟨l48, c48⟩, hst1, hpad, hk1, hch1, haddr1, hod, ⟨l79, p79⟩,
+    ⟨l88, p88⟩, hst2, hk2, hcl, ?_⟩
+  refine queryGrind_holds hκ hlow (w := .n 118) (tabs := .n 3) h118'
     (by rw [H 3 (by omega)]; rfl) hwt (powLane_isInK _) hpow (fun k h2 hk ↦ levelVal_gc h2 hk)
-    ⟨haddr2, hpd, ?_⟩
+    ⟨haddr2, c172, m173, hpd, ?_⟩
   simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, permA, addrT,
     Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil, Nat.reduceAdd, Nat.reduceSub]
-  exact ⟨hst3, hk3, hch3, a1, hiz, a3, a4, l203, htc, l207, c208, m209, c210, m211, a212, q1,
-    l213, q2, s15, s198, s202, m214, hpw, m216, s216, s14, haddr3, s217, c218, m219, s219, m220,
-    a221, s221, s44, s53, trivial⟩
+  exact ⟨hst3, hk3, hch3, a1, hiz, a3, a4, l200, htc, l204, c205, m206, c207, m208, a209, q1,
+    l210, q2, s14, s195, s199, m211, hpw, m213, s213, s13, haddr3, s214, c215, m216, s216, m217,
+    a218, s218, s39, s48, trivial⟩
 
 /-- **`pcs_level`'s relation holds** of the words `W` at level `i`'s specialization, where its
 body holds at the honest valuation under the program's relation (`level_body_complete`, at the
@@ -682,7 +675,7 @@ theorem pcs_level_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
     coreProgram.Rel rd (levelFn i) [lv, ls, pt, tabs] [] := by
   -- the level's numbers
   have hin : i < levelCount n := by omega
-  obtain ⟨-, hQlt, -, hGlt, hPlt, -, -, -, -, hCmax, -, -, -, -, -, -, hmu⟩ :=
+  obtain ⟨-, hQlt, -, hGlt, hPlt, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
     levelTables h16 h32 hin
   obtain ⟨hmuMin, hmuMax⟩ := hmu hi
   set mu := levelVars n i with hmud
@@ -693,15 +686,16 @@ theorem pcs_level_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
     have : pcsMuMin = 6 := rfl
     omega
   obtain ⟨tFs, tCur, tClaim, tLo, tHi⟩ := hst
-  obtain ⟨sQ, -, -, sSqz, sGrind, sPair, sNodes, sW, sCap, sMuAll⟩ := hshape
+  obtain ⟨sQ, -, -, sSqz, sGrind, sPair, sW, sCap, sMuAll⟩ := hshape
   obtain ⟨sMusel, -⟩ := sMuAll hi
   obtain ⟨hlo, hhi⟩ := digestOdd_scalars st.root
     (r0 := (digestOdd st.root).getD 0 0) (r1 := (digestOdd st.root).getD 1 0)
     (r2 := (digestOdd st.root).getD 2 0) rfl
-  have hnodes : 2 ^ levelCapDepth n i < 2 ^ (pcsCapMin + pcsCaps - 1) + 1 := by
-    have := Nat.pow_le_pow_right (show 0 < 2 by decide)
-      (show levelCapDepth n i ≤ pcsCapMin + pcsCaps - 1 by omega)
-    omega
+  have hpos' : coreProgram.Rel rd (positionsArms.getD (levelPair n i) 0)
+      [challengeOf (queryState S3 y0 nn), q2, queries, tabs,
+        gen ^ (levelSqueezes n i - 2 + 2)] [p3] := by
+    rw [Nat.sub_add_cancel (levelSqueezes_two h16 h32 hin)]
+    exact hpos
   -- the callees whose meanings are exact
   have hood : coreProgram.Rel rd (oodArms.getD (mu - pcsMuMin) 0)
       [q1, challengeOf (rootState S1 x0 x1), ood] [p2] := by
@@ -751,8 +745,8 @@ theorem pcs_level_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
   have key := level_body_complete hκ hlow (C := coreProgram.Rel rd)
     { lv := lv, ls := ls, pt := pt, tabs := tabs, fs0 := st.fs, cur := st.cursor,
       claim := st.claim, folds := levelFold i, bits := levelFoldGrind n i,
-      sq := levelSqueezes n i, mm := mu - pcsMuMin, pair := levelPair n i,
-      q := levelQueries n i, nodes := 2 ^ levelCapDepth n i,
+      sq := levelSqueezes n i - 2, mm := mu - pcsMuMin, pair := levelPair n i,
+      q := levelQueries n i,
       wsel := gen ^ (levelWindows n i - 1), capsel := gen ^ (levelCapDepth n i - pcsCapMin),
       ood := ood, queries := queries, p1 := p1, cur1 := cur1, claim1 := claim1, S1 := S1,
       x0 := x0, x1 := x1, q1 := q1, p2 := p2, S3 := S3, y0 := y0, nn := nn, q2 := q2, p3 := p3,
@@ -760,10 +754,10 @@ theorem pcs_level_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
       r1 := (digestOdd st.root).getD 1 0, r2 := (digestOdd st.root).getD 2 0, q3 := q3 }
     (treeFn i) (levelFold_lt i) tFs tCur tClaim
     (by rw [hlo]; exact tLo) (by rw [hhi]; exact tHi) gQueries gLam gLamInv gScale gOod nFs nCur
-    nClaim nLo nHi sGrind sSqz sMusel sPair sQ sNodes sW sCap hGlt hmm hPlt
-    (levelSqueezes_lt h16 h32 hin) hQlt hnodes (hxs 0 (by simp)) (hxs 1 (by simp))
+    nClaim nLo nHi sGrind sSqz sMusel sPair sQ sW sCap hGlt hmm hPlt
+    (levelSqueezes_lt h16 h32 hin) hQlt (hxs 0 (by simp)) (hxs 1 (by simp))
     (hxs 2 (by simp)) (hxs 3 (by simp)) hx1 hp1 hq1 hp2 hq2 hp3 hq3 hwt hpow
-    (inv_mul_cancel₀ hne).symm hfold hood hpos hizC htree hpwC
+    (inv_mul_cancel₀ hne).symm hfold hood hpos' hizC htree hpwC
   exact pcs_level_complete_of_calls i _ rfl key
 
 end
