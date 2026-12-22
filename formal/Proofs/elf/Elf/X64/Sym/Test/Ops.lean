@@ -699,4 +699,37 @@ example : ((exec [vins (w := .W128) (.vpextr .W32 (.reg (.low .rax .W32)) (.xmm 
     startLit).map (·.1.reg .rax)) = some (some (.lit 0x89abcdef)) := by
   decide +kernel
 
+/-! ## `VPERMD`, `VPSRAD` and `VPMOVSXDQ` -/
+
+def permSt : SState := startLit.setVReg .mm7 [.lit 0x7, .lit 0x300000003, .lit 0x600000001, .lit 0x200000005]
+
+/-- `VPERMD`: dword `i` of the result is the dword of the data (the second source) that dword `i` of
+the index (the first) picks. -/
+example : ((exec [vins (.vpermd (Y .mm3) (Y .mm7) (Y .mm0))] permSt).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x89abcdef88776655, .lit 0xfedcba98fedcba98, .lit 0x4433221101234567, .lit 0x765432100f1e2d3c]) := by
+  decide +kernel
+
+/-- An index that is not literal is not followed. -/
+example : exec [vins (.vpermd (Y .mm3) (Y .mm7) (Y .mm0))]
+    (startLit.setVReg .mm7 [.var 0, .lit 0, .lit 0, .lit 0]) = none := by
+  decide +kernel
+
+/-- `VPSRAD`: the sign fills the high bits, a count of 32 or more shifts by 31. -/
+example : ((exec [vins (.vpsra .W32 (Y .mm3) (Y .mm0) (imm 4))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x123456f89abcde, .lit 0xffedcba907654321, .lit 0xf1e2d304b5a697, .lit 0xf887766504433221]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpsra .W32 (Y .mm3) (Y .mm0) (imm 40))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0xffffffff, .lit 0xffffffff00000000, .lit 0x0, .lit 0xffffffff00000000]) := by
+  decide +kernel
+
+/-- `VPMOVSXDQ ymm, xmm`: the low four dwords sign-extended to qwords. -/
+example : ((exec [vins (w := .W256) (.vpmovsx .W32 .W64 (.ymm .mm3) (X .mm0))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xffffffff89abcdef, .lit 0x1234567, .lit 0x76543210, .lit 0xfffffffffedcba98]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpmovsx .W32 .W64 (.xmm .mm3) (X .mm0))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xffffffff89abcdef, .lit 0x1234567]) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
