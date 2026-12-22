@@ -902,6 +902,36 @@ def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SS
   let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
   fall S'
 
+/-- `LOCK INC`/`LOCK DEC` of `w` bits of memory at `a`: as `INC`/`DEC` of the word (the lock does not
+matter to one thread). -/
+def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v := mkBin (if inc then .add else .sub) w old (.lit 1)
+  let S' ← S.storeAt x w.bytes v
+  fall (S'.setFlags (resultFlags w v S.flags.cf (some (mkCmp (if inc then .incV else .decV) w old old))))
+
+/-- `LOCK CMPXCHG src, a` when RAX is, symbolically, the word at `a` (the exchange succeeds): `src`
+stored there, ZF set, the other flags unknown; none unless the word and RAX are the same value. -/
+def lockCmpxchgEq (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let acc ← S.getR (.low .rax w)
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  if acc = old then
+    let S' ← S.storeAt x w.bytes v
+    fall (S'.setFlags { cf := none, zf := some (.lit true), sf := none, of := none })
+  else none
+
+/-- `XCHG src, (a)`: the word at `a` to `src`, `src` to the word (atomic without a lock prefix). -/
+def xchgMem (a : AddrExpr) (src : Reg w) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let S' ← S.storeAt x w.bytes v
+  let S'' ← S'.setR src old
+  fall S''
+
 /-- `BLSR dst, src`: `a & (a - 1)`; CF whether the source is zero, OF clear, ZF and SF of the result. -/
 def blsr (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
   let a ← S.readRM src
@@ -972,6 +1002,11 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shld dst src c, S => Step.shiftD .shld dst src c S
   | _, .shrd dst src c, S => Step.shiftD .shrd dst src c S
   | _, .bswap dst, S => Step.bswap dst S
+  | w, .lock .inc a, S => Step.lockIncDec w true a S
+  | w, .lock .dec a, S => Step.lockIncDec w false a S
+  | _, .lock (.cmpxchg src) a, S => Step.lockCmpxchgEq src a S
+  | _, .xchg (.mem a) src, S => Step.xchgMem a src S
+  | _, .pause, S => fall S
   | _, .fence _, S => fall S
   | _, .shlx dst src cnt, S => Step.shiftX .shl dst src cnt S
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S

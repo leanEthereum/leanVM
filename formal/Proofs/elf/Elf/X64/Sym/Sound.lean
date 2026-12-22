@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Sound.Control
 public import Elf.X64.Sym.Sound.Carry
 public import Elf.X64.Sym.Sound.Bit
 public import Elf.X64.Sym.Sound.Bmi
+public import Elf.X64.Sym.Sound.Atomic
 public import Elf.X64.Sym.Sound.VecOps
 
 /-!
@@ -85,6 +86,17 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | ret => exact ok_ret
   | nop => exact ok_nop
   | fence k => exact ok_fence k
+  | pause => exact ok_pause
+  | xchg dst src =>
+    cases dst with
+    | reg _ => intro _ _ _ _ _ _ _ h; cases h
+    | mem a => exact ok_xchgMem a src
+  | lock op a =>
+    cases op with
+    | inc => exact ok_lockInc a
+    | dec => exact ok_lockDec a
+    | xadd _ => intro _ _ _ _ _ _ _ h; cases h
+    | cmpxchg src => exact ok_lockCmpxchg src a
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
