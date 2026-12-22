@@ -175,12 +175,14 @@ def rmsWindow (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) 
       (LayerState.lines values pair fun c ↦ values.getD (8 * pair + 4 + c) 0) w
 
 /-- The window's environment at `env`, five words: the window width `R`, the full pairs, the
-identity's runs, the `SplitEq`, and the summand's environment, whose word holds the rows' `Vec`. -/
+identity's runs, the `SplitEq`, and the summand's environment, whose word holds the rows' `Vec`; each
+object the code reads not wrapping (the env block, the words, the headers). -/
 def RmsEnvAt (d : DataMem) (env : BitVec 64) (R fullPairs : Nat) (identity : List (Nat × Nat))
     (eq : SplitEq) (values : Array E) : Prop :=
   ∃ a b c e w v : BitVec 64, PtrAt d env a ∧ PtrAt d (off env 8) b ∧ PtrAt d (off env 16) c ∧
     PtrAt d (off env 24) e ∧ PtrAt d (off env 32) w ∧ UsizeAt d a R ∧ UsizeAt d b fullPairs ∧
-    RangesVecAt d c identity ∧ SplitEqAt d e eq ∧ PtrAt d w v ∧ EVecAt d v values
+    RangesVecAt d c identity ∧ SplitEqAt d e eq ∧ PtrAt d w v ∧ EVecAt d v values ∧ NoWrap env 40 ∧
+    NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧ NoWrap e 80 ∧ NoWrap w 8 ∧ NoWrap v 24
 
 /-- The window's entry state: the window `index` in RDX, its first pair at most the full pairs; the
 identity's runs sorted (`runs` finds the first by `partition_point`). -/
@@ -201,7 +203,8 @@ def RmsSpec [Host] (S : Nat) : Prop :=
 /-! ## `fold_and_message_scalar`'s task -/
 
 /-- The task's environment at `env`, eight words: the pairs, the folded rows, the identity's runs,
-the rows' `Vec`, the challenge, the identity pairs' runs, the `SplitEq`, the output's address. -/
+the rows' `Vec`, the challenge, the identity pairs' runs, the `SplitEq`, the output's address; each
+object the code reads not wrapping (the env block, the words, the headers, the challenge). -/
 def FamsEnvAt (d : DataMem) (env : BitVec 64) (pairs rows : Nat) (identity : List (Nat × Nat))
     (values : Array E) (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) :
     Prop :=
@@ -209,7 +212,8 @@ def FamsEnvAt (d : DataMem) (env : BitVec 64) (pairs rows : Nat) (identity : Lis
     PtrAt d (off env 24) v ∧ PtrAt d (off env 32) x ∧ PtrAt d (off env 40) ip ∧ PtrAt d (off env 48) e ∧
     PtrAt d (off env 56) o ∧ UsizeAt d a pairs ∧ UsizeAt d b rows ∧ RangesVecAt d c identity ∧
     EVecAt d v values ∧ BytesAt d x r.toBytes ∧ RangesVecAt d ip identityPairs ∧ SplitEqAt d e eq ∧
-    PtrAt d o dst
+    PtrAt d o dst ∧ NoWrap env 64 ∧ NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧ NoWrap v 24 ∧ NoWrap x 24 ∧
+    NoWrap ip 24 ∧ NoWrap e 80 ∧ NoWrap o 8
 
 /-- The rows task `index` publishes: `3072 · index` bytes into the output. -/
 def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pairs : Nat)
@@ -342,11 +346,13 @@ def VFoldSpec [Host] (R : LaneReps) (enc : GroupEnc R) (S : Nat) : Prop :=
 /-! ## `fold_scalar`'s window -/
 
 /-- The window's environment at `env`: the identity's runs, and the row fold's environment, two
-words: the rows' `Vec`, the challenge. -/
+words: the rows' `Vec`, the challenge; each object the code reads not wrapping (the env block, the
+fold's environment, the headers, the challenge). -/
 def FoldWindowEnvAt (d : DataMem) (env : BitVec 64) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) : Prop :=
   ∃ c f v x : BitVec 64, PtrAt d env c ∧ PtrAt d (off env 8) f ∧ PtrAt d f v ∧ PtrAt d (off f 8) x ∧
-    RangesVecAt d c identity ∧ EVecAt d v values ∧ BytesAt d x r.toBytes
+    RangesVecAt d c identity ∧ EVecAt d v values ∧ BytesAt d x r.toBytes ∧ NoWrap env 16 ∧ NoWrap c 24 ∧
+    NoWrap f 16 ∧ NoWrap v 24 ∧ NoWrap x 24
 
 /-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX; the
 identity's runs sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed
