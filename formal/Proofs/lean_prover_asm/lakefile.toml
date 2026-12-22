@@ -30,6 +30,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrClmul",
   "ProverAsmModelKeccakGkrStage",
   "ProverAsmModelExecute",
+  "ProverAsmModelKeccakGkrPower",
 ]
 
 [leanOptions]
@@ -333,3 +334,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
 name = "ProverAsmModelExecute"
 roots = []
 globs = ["ProverAsm.Model.Execute.+"]
+
+# `keccak_gkr/src/power.rs` and `table_maps.rs`: the field in the power basis of the layer point
+# and the table's rows by byte maps, with their values in `E`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrPower"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
