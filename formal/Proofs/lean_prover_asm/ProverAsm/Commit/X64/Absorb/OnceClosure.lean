@@ -36,7 +36,8 @@ namespace ProverAsm.Commit.X64.Once
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Runtime
-open ProverAsm.Bus.X64.Coarsen (bytes_of_usizeAt usize_leaf gotAt_of_regions load_usize UsizeAt.of_eq)
+open ProverAsm.Bus.X64.Coarsen (usize_leaf load_usize)
+open ProverAsm.Bus.X64 (bytes_of_usizeAt gotAt_of_regions UsizeAt.of_eq)
 open ProverX64V3Clmul.Commit.MerkleProgressClosure02
 
 @[expose] public section

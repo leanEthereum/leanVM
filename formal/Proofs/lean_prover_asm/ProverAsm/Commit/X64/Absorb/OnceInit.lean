@@ -33,7 +33,8 @@ namespace ProverAsm.Commit.X64.OnceInit
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleProgressClosure0 ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
-open ProverAsm.Bus.X64.Coarsen (usize_leaf UsizeAt.of_eq bytes_of_usizeAt)
+open ProverAsm.Bus.X64.Coarsen (usize_leaf)
+open ProverAsm.Bus.X64 (UsizeAt.of_eq bytes_of_usizeAt)
 open ProverAsm.Commit.X64.Once (closureFrame ClosurePre ClosurePost ClosureSpec)
 open ProverAsm.Commit.X64.Finish (load_of_wordAt)
 
