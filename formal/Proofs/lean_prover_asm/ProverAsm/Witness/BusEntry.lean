@@ -64,10 +64,10 @@ def labelTab : List (Label × Int64) :=
 /-- The labels of `labelTab`, every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at
 `0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
-  label? l := some <| if isGot l then gotSlotAt 0x91000 l else (labelTab.lookup l).getD 0x90000
+  label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l) else (labelTab.lookup l).getD 0x90000
 
-/-- The GOT's 12 words, each `0x90000`. -/
-def gotE : List UInt8 := (List.replicate 12 (w 0x90000)).flatten
+/-- The GOT's 13 words, each `0x90000`. -/
+def gotE : List UInt8 := (List.replicate 13 (w 0x90000)).flatten
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -289,8 +289,8 @@ def entsE : List Ent := [
   (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
-  -- The runtime's 12 GOT slots.
-  (0x91000, 96, gotE)] ++
+  -- The runtime's 13 GOT slots.
+  (0x91000, 104, gotE)] ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
   ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
@@ -406,7 +406,7 @@ theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
 theorem gotSlotsE : GotSlots σE dmE := by
-  have h := holdM' (0x91000, 96, gotE) (by decide +kernel)
+  have h := holdM' (0x91000, 104, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
     (gotWords_of h (by decide) (by decide +kernel)) (by decide) (fun _ h ↦ h) (by decide +kernel)
 
@@ -427,7 +427,7 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 0x91060 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
+    (h3 : ∀ r ∈ rs, 0x91068 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩

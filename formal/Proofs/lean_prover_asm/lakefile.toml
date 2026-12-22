@@ -265,13 +265,6 @@ globs = ["ProverX64V3Clmul.Calib.+"]
 ||||||| merged common ancestors
 # Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
 # function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
-[[lean_lib]]
-name = "ProverX64V3ClmulCalib"
-roots = []
-globs = ["ProverX64V3Clmul.Calib.+"]
-
-=======
->>>>>>> cody/prover-fv/b-int
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
@@ -445,11 +438,6 @@ globs = ["ProverAsm.Model.Hints.+"]
 
 # Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
 # function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
-[[lean_lib]]
-name = "ProverX64V3ClmulCalib"
-roots = []
-globs = ["ProverX64V3Clmul.Calib.+"]
-
 # The `x86v3clmul` prover pin's out-of-line `F64` functions (`gf2_64.rs`: `frobenius`, `F64::inv`) against
 # `ProverAsm.FieldE`'s models, with the symbolic executor.
 [[lean_lib]]

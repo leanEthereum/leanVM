@@ -57,7 +57,7 @@ def tableAddr (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x7000 + 0x100 * i)
 `GLOBAL_PANIC_COUNT` at `0x6200`, table `i` at `tableAddr i`, the others at `0`; the GOT slot of the `j`-th of
 `runtimeSyms` at `0x6500 + 8 j`, holding `0`. -/
 instance labelsW : Kraken.Labels where
-  label? l := some <| if isGot l then gotSlotAt 0x6500 l else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
+  label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x6500 + 8 * gotLabels.idxOf l) else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
     else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
     else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
     else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x100 * tableLabels.idxOf l) else 0
@@ -209,8 +209,8 @@ def groups : List (List Ent) := [
   -- 15: the read-only data.
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
   -- 16: `grind`'s closure vtable (its `call` slot `0`, the closure's label), `GLOBAL_PANIC_COUNT`,
-  -- the `tls_index` (offset `0`), `IN_TASK`, the runtime's 12 GOT slots.
-  [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0]), (0x6500, 96, z 96)],
+  -- the `tls_index` (offset `0`), `IN_TASK`, the runtime's 13 GOT slots.
+  [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0]), (0x6500, 104, z 104)],
   -- 17: the fragments' results, a query `0`, a `RingSwitchOpen`'s 32 bytes, its offset `0`.
   [(aOut, 248, z 248), (aWts, 4608, z 4608), (aStates, 24, z 24), (aQ, 8, w 0), (aRB, 24, z 24),
     (off aRB 24, 8, w 0)]]
@@ -255,7 +255,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   termsLay (off aBasis 24),
   termsLay (off aLanes 24),
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
-  [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 96)],
+  [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)],
   [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8)]]
 
 /-- The regions. -/
@@ -468,7 +468,7 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
 theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, ProverAsm.Witness.Commit.OffStackD m S r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6500 ∨ 0x6560 ≤ r.1.toNat) :
+    (h3 : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6500 ∨ 0x6568 ≤ r.1.toNat) :
     Regions σ0 m S rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel)
     (h1 r hr).1 (by decide) (h3 r hr).symm⟩, h2⟩
@@ -482,7 +482,7 @@ theorem mapped_ent (k : Nat) (hk : k < groups.length) (i : Nat) (hi : i < groups
 theorem gotSlots : GotSlots σ0 dm :=
   ProverAsm.Witness.Commit.gotSlots_at (g := 0x6500) (v := 0) (by decide +kernel) (by decide +kernel)
     (ProverAsm.Witness.Commit.gotWords_of
-      (hold 16 (by decide) 4 (by decide) : HoldsAt dm (BitVec.ofNat 64 0x6500) (z 96)) (by decide)
+      (hold 16 (by decide) 4 (by decide) : HoldsAt dm (BitVec.ofNat 64 0x6500) (z 104)) (by decide)
       (by decide))
     (by decide) (fun _ h ↦ h) (by decide)
 

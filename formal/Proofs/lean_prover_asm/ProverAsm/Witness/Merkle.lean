@@ -37,12 +37,12 @@ abbrev resN : Nat := 0x10000000
 /-- The round constants at `0x1000`, every other label at `0x1800`; runtime symbol `i`'s GOT slot at
 `0x2000 + 8 i`. -/
 instance labelsN : Kraken.Labels :=
-  ⟨fun l ↦ some (if isGot l then gotSlotAt 0x2000 l
+  ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x2000 + 8 * gotLabels.idxOf l)
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x1000 else 0x1800)⟩
 
 /-- The GOT slots' segments: each holds `0x1800`. -/
 def gotSegs : List (BitVec 64 × List UInt8) :=
-  (List.range 12).map fun i ↦ (BitVec.ofNat 64 (0x2000 + 8 * i), wordBytes 0x1800)
+  (List.range 13).map fun i ↦ (BitVec.ofNat 64 (0x2000 + 8 * i), wordBytes 0x1800)
 
 /-- The segments: the stack and the return address, the result, the round constants, the GOT slots. -/
 def segsN : List (BitVec 64 × List UInt8) :=
@@ -76,10 +76,10 @@ theorem gotAddr_eqN {l : Label} (hl : l ∈ runtimeSyms) :
 
 /-- Runtime symbol `l`'s slot: `0x2000` plus 8 times its index. -/
 theorem gotAddrN {l : Label} (hl : l ∈ runtimeSyms) :
-    ∃ i < 12, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * i) :=
+    ∃ i < 13, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * i) :=
   ⟨runtimeSyms.idxOf l, List.idxOf_lt_length_of_mem hl, gotAddr_eqN hl⟩
 
-theorem toNat_slot {i : Nat} (hi : i < 12) : (BitVec.ofNat 64 (0x2000 + 8 * i)).toNat = 0x2000 + 8 * i :=
+theorem toNat_slot {i : Nat} (hi : i < 13) : (BitVec.ofNat 64 (0x2000 + 8 * i)).toNat = 0x2000 + 8 * i :=
   Nat.mod_eq_of_lt (by omega)
 
 /-- **The runtime's GOT slots**: each its own 8 bytes, holding its function's address. -/
@@ -106,12 +106,12 @@ theorem new_pre : NewPre trivialRuntime newS ⟨fun _ ↦ False, []⟩ 1 1 1 1 m
   have hres : HoldsAt dmN (BitVec.ofNat 64 resN) (List.replicate builderBytes 0) := holdsN (by simp [segsN])
   have hrc : HoldsAt dmN 0x1000#64 ProverAsm.Statement.Keccak.rcBytes := holdsN (by simp [segsN])
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by decide
-  -- a GOT slot is off the stack and apart from a region below `0x2060` or above it
-  have hgot : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x2060 ∧ 0x2000 ≤ (gotAddr l).toNat := fun l hl ↦ by
+  -- a GOT slot is off the stack and apart from a region below `0x2068` or above it
+  have hgot : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x2068 ∧ 0x2000 ≤ (gotAddr l).toNat := fun l hl ↦ by
     obtain ⟨i, hi, he⟩ := gotAddrN hl
     rw [he, toNat_slot hi]
     omega
-  have gapart : ∀ (a : BitVec 64) (n : Nat), (0x2060 ≤ a.toNat ∨ a.toNat + n ≤ 0x2000) → a.toNat + n ≤ 2 ^ 64 →
+  have gapart : ∀ (a : BitVec 64) (n : Nat), (0x2068 ≤ a.toNat ∨ a.toNat + n ≤ 0x2000) → a.toNat + n ≤ 2 ^ 64 →
       GotApart a n := fun a n h hn l hl i hi hr ↦ by
     have := hgot l hl
     simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at hr
