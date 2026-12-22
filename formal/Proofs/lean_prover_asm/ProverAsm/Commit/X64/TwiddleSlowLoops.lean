@@ -74,6 +74,7 @@ structure Keep (m0 : MachineData) (d1 : DataMem) (dim layer block : Nat) (ev : B
   r8 : reg d .r8 = ev
   r10 : reg d .r10 = rowv ev dim layer
   r11 : reg d .r11 = BitVec.ofNat 64 layer
+  df : d.df = m0.df
 
 /-- The contract's return, RAX the twiddle. -/
 @[expose] def Done (m0 : MachineData) (dim layer block : Nat) (st : MachineState) : Prop :=
@@ -162,7 +163,7 @@ theorem exit_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Ma
     (hm'.regs r _ (hkeep r hr)).trans rfl
   have hb0 : env.base 0 = fbase m0 := rfl
   have hm0 : env.mem0 = d1 := hK.mem
-  refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_, hm'.df.trans hK.df⟩
   · simp only [PcOk] at hpc'
     rw [hpc']
     refine NativeRustcProverX64.Transcript.Sample.load_retOf (r := 0) (off := 24) (fun i => ?_)
@@ -423,6 +424,7 @@ theorem l16_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Na
     rw [hI.r14, ← BitVec.ofNat_add, Nat.add_comm]
   have hmid : Mid m0 d1 dim layer block ev st'.data :=
     { mem := hmem
+      df := hm'.df.trans hI.df
       rsp := (hk .rsp (by simp)).trans hI.rsp
       rbp := (hk .rbp (by simp)).trans hI.rbp
       r12 := (hk .r12 (by simp)).trans hI.r12
@@ -509,6 +511,7 @@ theorem keep_of {d d' : MachineData} {S : SState} (hm : Match (Env.ofMachine d [
     (hr : ∀ r ∈ [Reg64.rsp, .rbp, .r12, .r13, .r15, .rdx, .r8, .r10, .r11], S.reg r = some (.reg r)) :
     Keep m0 d1 dim layer block ev d' where
   mem := (hm.dmem_eq (Env.wf_nil d) hS).trans hK.mem
+  df := hm.df.trans hK.df
   rsp := (hm.regs .rsp _ (hr .rsp (by simp))).trans hK.rsp
   rbp := (hm.regs .rbp _ (hr .rbp (by simp))).trans hK.rbp
   r12 := (hm.regs .r12 _ (hr .r12 (by simp))).trans hK.r12
@@ -640,6 +643,7 @@ theorem sc_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {n : Nat
     obtain ⟨hrax2, hr92, hk2⟩ := p24_regs
     have hK2 : Keep m0 d1 dim layer block ev st2.data :=
       { mem := (hm2.dmem_eq hwf p24_mem).trans hK.mem
+        df := hm2.df.trans hK.df
         rsp := (hm2.regs .rsp _ (hk2 .rsp (by simp))).trans hK.rsp
         rbp := (hm2.regs .rbp _ (hk2 .rbp (by simp))).trans hK.rbp
         r12 := (hm2.regs .r12 _ (hk2 .r12 (by simp))).trans hK.r12
@@ -773,6 +777,7 @@ theorem l4_step (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {i : Nat
     ac_rfl
   have hK : Keep m0 d1 dim layer block ev st'.data :=
     { mem := hmem
+      df := hm'.df.trans hI.df
       rsp := (hk .rsp (by simp)).trans hI.rsp
       rbp := (hk .rbp (by simp)).trans hI.rbp
       r12 := (hk .r12 (by simp)).trans hI.r12
@@ -970,6 +975,7 @@ theorem b17_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st : Mac
     rw [hrbx, hM.r11, rcx17 layer (by omega)]
   refine Eventually.done _ {
     mem := (hm'.dmem_eq_ro hwf p17_mem).trans hmem
+    df := hm'.df.trans hM.df
     rsp := (hreg .rsp (by simp)).trans hM.rsp
     rbp := (hreg .rbp (by simp)).trans hM.rbp
     r12 := (hreg .r12 (by simp)).trans hM.r12
@@ -1058,6 +1064,7 @@ theorem after16_ok (hp : Placed code k) (c : Ctx m0 d1 dim layer block ev) {st :
     have hreg2 : ∀ r, reg st2.data r = reg st'.data r := fun r => hm2.regs r _ (hk2 r (mem_allRegs r))
     have hM2 : Mid m0 d1 dim layer block ev st2.data :=
       { mem := (hm2.dmem_eq (Env.wf_nil _) p16_mem).trans hM.mem
+        df := hm2.df.trans hM.df
         rsp := (hreg2 _).trans hM.rsp
         rbp := (hreg2 _).trans hM.rbp
         r12 := (hreg2 _).trans hM.r12

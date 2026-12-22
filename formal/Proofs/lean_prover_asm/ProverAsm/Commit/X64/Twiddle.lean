@@ -287,7 +287,7 @@ theorem twiddle_fast [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
   rw [p4_exit] at hpc4
   simp only [PcOk] at hpc4
   have hbase0 : env.base 0 = rspOf m - BitVec.ofNat 64 24 := rfl
-  refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_, hm4.df.trans hm0.df.symm⟩
   · -- The return address.
     rw [hpc4]
     have hra : ∀ i, rspOf m - BitVec.ofNat 64 24 + BitVec.ofNat 64 (24 + i) =

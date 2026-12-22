@@ -488,6 +488,7 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
     rw [lane_lit hm13 h (by omega), vlaneAt_bc hj]; rfl
   exact from16 hp c (i := 0)
     { mem := rfl
+      df := hm13.df.trans hm.df.symm
       rsp := (hm13.regs _ _ hsp).trans (by
         show env.base 0 + BitVec.ofInt 64 0 = _
         rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl)
