@@ -69,6 +69,9 @@ public theorem nfC {j : Nat} (hj : j < 4) {i : Nat} (hi : i < 4) :
     toNF (loadSym outC.mem 6 (32 * j + 8 * i) 8) = (modelC j)[i] :=
   NF.eq_of_beq (nfC_beq j hj i hi)
 
+/-- The block writes only the frame and the output. -/
+public theorem writesC : writesWithin outC postLim = true := by heavy_decide
+
 section
 
 variable [Kraken.Labels] (env : Env)

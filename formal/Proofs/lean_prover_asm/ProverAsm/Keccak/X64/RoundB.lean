@@ -95,12 +95,14 @@ public theorem runB : ∀ k < 11, exec blkB (startB k) = some (outB k, exitB k) 
   | 10, _ => exact b10.run
 
 /-- **The next iteration's head (after the loop at `k = 10`) describes the second round's end**
-over the machine's atoms (`rebase`), the output lanes, parities and round constants there. -/
+over the machine's atoms (`rebase`), the output lanes, parities and round constants there, and the
+run writes only the frame. -/
 public theorem chainB : ∀ k < 11,
     rebaseOk (outB k) (startA (k + 1)) = true ∧ (∀ i (h : i < 25), locOk (outB k) inLoc[i] = true) ∧
     (∀ x (h : x < 5), ((outB k).vreg parReg[x]).isSome = true) ∧
     (outB k).regions[1]? = some 192 ∧
-    ∀ i < 22, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8 :=
+    (∀ i < 22, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
+    writesWithin (outB k) frameLim = true :=
   by heavy_decide
 
 theorem nfB_beq : ∀ k < 11, ∀ j < 4,

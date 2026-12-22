@@ -74,6 +74,12 @@ def frameSize : Nat := 3136
 /-- Where in the frame the output's address is. -/
 def outPtrOff : Nat := 424
 
+/-- The ranges a run of the loops writes: the frame. -/
+def frameLim : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
+
+/-- The ranges the block after the loop writes: the frame and the output. -/
+def postLim : List (Nat × Nat × Nat) := [(0, 0, frameSize), (6, 0, 128)]
+
 /-- A vector register whose lanes are its atoms. -/
 def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r))
 
