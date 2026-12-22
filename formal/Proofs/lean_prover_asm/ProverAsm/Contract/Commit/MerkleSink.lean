@@ -90,20 +90,21 @@ def SinkAbsorbs (π : KeccakState → KeccakState) (j : SinkJob) (Rep : DataMem 
     Rep (j.eff first (blk first) d) (st.absorb π first (rowsOf (blk first))) fun g ↦ done g || g == first / 2 ^ b
 
 /-- **The sink's calls keep what the next calls need**, on the memories `Rep` represents: a call on a block it
-may take (`Inv`, not done, its rows fit) keeps `Inv`, and the other blocks not done and fitting. `SinkJob.Steps`
+may take (`Inv`, not done, its rows fit) keeps `Inv`, and the other aligned blocks not done and fitting (a row
+of the call's own block becomes done with it). `SinkJob.Steps`
 gives it for every memory (`SinkJob.Steps.repSteps`); the Merkle site's from its simulation. -/
 def RepSteps (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
     Prop :=
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     j.Inv (j.eff first (blk first) d) ∧
-      ∀ g, g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d →
+      ∀ g, 2 ^ b ∣ g → g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d →
         ¬ j.Done (j.eff first (blk first) d) g ∧ j.Fits b g (blk g).length (j.eff first (blk first) d)
 
 theorem _root_.ProverAsm.Statement.Commit.X64.SinkJob.Steps.repSteps {j : SinkJob} (hj : j.Steps)
     (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) : RepSteps j Rep b blk :=
   fun _ _ _ first hI _ _ _ ↦ by
     obtain ⟨hI', -, hnd, hfit⟩ := hj first _ _ hI
-    exact ⟨hI', fun g hg h1 h2 ↦ ⟨hnd g hg h1, hfit b g _ hg h2⟩⟩
+    exact ⟨hI', fun g _ hg h1 h2 ↦ ⟨hnd g hg h1, hfit b g _ hg h2⟩⟩
 
 /-- **The sink's calls represent `absorbAll`**: under `SinkAbsorbs`, the calls on distinct aligned
 blocks `bs` that the sink may take, in that order, represent `absorbAll` over their indices in that
@@ -131,7 +132,7 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
     have ih := sinkRun_rep hj hA bs _ _ _ hnd' (fun y hy ↦ hdv y (List.mem_cons_of_mem _ hy)) hI'
       (fun y hy ↦ by
         obtain ⟨h1, h2⟩ := hok y (List.mem_cons_of_mem _ hy)
-        exact hnext y (fun e ↦ hx (e ▸ hy)) h1 h2) h1
+        exact hnext y (hdv y (List.mem_cons_of_mem _ hy)) (fun e ↦ hx (e ▸ hy)) h1 h2) h1
     have he : (fun g ↦ done g || decide (g ∈ (x :: bs).map (· / 2 ^ b))) =
         fun g ↦ (done g || g == x / 2 ^ b) || decide (g ∈ bs.map (· / 2 ^ b)) := by
       funext g
