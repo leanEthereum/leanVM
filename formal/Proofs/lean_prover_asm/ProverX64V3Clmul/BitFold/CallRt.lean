@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.BitFold.Inv
+public import Elf.X64.Sym.Cfg.Call2
 
 /-!
 # `BitFold::new`, x86v3clmul: calls into the runtime
@@ -11,7 +12,9 @@ outer memory below the frame:
 - `rtPre_call`: the runtime's precondition at such a call, from `RtNow`;
 - `scratch_out`, `safe_scratch`: the callee's stack is outer memory, and safe;
 - `RtNow.alloc`: after an allocation that handed out a block, `RtNow` with the block live;
-- `heapish_handed`: the bytes of a block handed out from the entry are heapish.
+- `heapish_handed`: the bytes of a block handed out from the entry are heapish;
+- `callEff_rt`: a call into the runtime (its `RtPost`) is a `CallEff` whose footprint is the runtime's
+  memory, the callee's stack and the bytes that were not data memory.
 -/
 
 namespace ProverX64V3Clmul.BitFold
@@ -138,6 +141,45 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     have hbl : b ∈ σ''.live := by
       rw [hlive, hrt.live]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hb)
     exact hpost.2.2.1.1 b hbl i hi
+
+/-- The footprint of a call into the runtime at `σ'` from `d1`. -/
+def rtFoot (c : Call) (σ' : RtState) (d1 : MachineData) (a : BitVec 64) : Prop :=
+  σ'.own a ∨ scratch d1 c.S a ∨ False ∨ (d1.dmem.get? a).isNone
+
+/-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its
+`RtPost` with nothing given; the caller's regions mapped and none of their bytes the runtime's or on
+the callee's stack. -/
+theorem callEff_rt (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
+    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hd : rspOf d1 = c.base)
+    (hk0 : Kept c.m0.dmem d1.dmem) (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
+    {E : Env} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
+    (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
+    (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, ¬σ'.own (b + BitVec.ofNat 64 i) ∧ ¬scratch d1 c.S (b + BitVec.ofNat 64 i)) :
+    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1) d1 d2 where
+  frame := hpost.2.2.2.1.mono fun a h => .inr (.inl h)
+  rc a h := by
+    rcases h with h | h | h | h
+    · exact (hrt.own a h).elim (fun h => .inl (.inl h)) .inr
+    · exact .inl (he.scratch_out hd h)
+    · exact h.elim
+    · exact .inr (unm_of_kept hk0 h)
+  apart r b n hr i hi h := by
+    rcases h with h | h | h | h
+    · exact (happ r b n hr i hi).1 h
+    · exact (happ r b n hr i hi).2 h
+    · exact h
+    · have := hmapped r b n hr i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  kept := hpost.1.2
+  saved := hpost.1.1
+
+/-- A byte of a clean region is not on the callee's stack below the frame. -/
+theorem Entry.not_scratch_clean (he : Entry c) {d : MachineData} (hd : rspOf d = c.base)
+    {b : BitVec 64} {n : Nat} (hc : Clean c b n) {i : Nat} (hi : i < n) :
+    ¬scratch d c.S (b + BitVec.ofNat 64 i) := fun h => hc.2.2 i hi (he.scratch_out hd h)
 
 end
 
