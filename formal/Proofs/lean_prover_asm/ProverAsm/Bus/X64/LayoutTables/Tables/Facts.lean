@@ -47,8 +47,8 @@ abbrev AtT [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
 /-- The regions every cut has: the frame, the result, the four GOT slots. -/
 def rs0 : List (Nat × Nat) := [(17, 2072), (5, 24), (18, 8), (19, 8), (20, 8), (21, 8)]
 
-/-- A cut whose first regions are `rs0` and whose label regions are `labsH`. -/
-def Std0 (c : Cut2) : Bool := c.rs.take 6 == rs0 && c.labels == labsH
+/-- A cut whose first regions are `rs0` and whose first label regions are `labsH`. -/
+def Std0 (c : Cut2) : Bool := c.rs.take 6 == rs0 && c.labels.take 4 == labsH
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
@@ -184,8 +184,10 @@ theorem region_get (hc : Std0 c = true) {d : MachineData} {i : Nat} (hi : i < 6)
 theorem base0 (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 2064 ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧
       g 19 = gotAddr "free" ∧ g 20 = gotAddr "memcpy" ∧ g 21 = gotAddr "memset" := by
-  have hl : c.labels = labsH := by simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
-  have hlab : ∀ l j, labsH.lookup l = some j →
+  have hl : c.labels = labsH ++ c.labels.drop 4 := by
+    simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc
+    rw [← hc.2, List.take_append_drop]
+  have hlab : ∀ l j, (labsH ++ c.labels.drop 4).lookup l = some j →
       (c.envAt k g st.data).base j = (Kraken.Labels.label! l).toBitVec :=
     fun l j h => hA.m.labels l j (by
       show c.S.labels.lookup l = _; simp only [Cut2.S, init]; rw [hl]; exact h)
