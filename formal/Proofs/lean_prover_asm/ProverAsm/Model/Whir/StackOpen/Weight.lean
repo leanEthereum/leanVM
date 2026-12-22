@@ -413,6 +413,42 @@ theorem initialBasis_weight (stack : Array K) (logN laneVars : Nat) (claims : Li
   case hl => exact hl
   case hx => exact hx
 
+/-- **The shape of `initial_basis`**: one term per claim and `192` per ring weight, and `A` a row
+of them for each of the `2^(logN - laneVars)` lanes. -/
+theorem initialBasis_shape (stack : Array K) (logN laneVars : Nat) (claims : List PointClaim)
+    (lambdas : List E) (offset : Nat) (weights : List RingWeight) (hlv : laneVars ≤ logN)
+    (hlam : lambdas.length = claims.length) :
+    (initialBasis stack logN laneVars claims lambdas offset weights).terms.laneVars = laneVars ∧
+    (initialBasis stack logN laneVars claims lambdas offset weights).terms.nTerms =
+      claims.length + degreeE * weights.length ∧
+    (initialBasis stack logN laneVars claims lambdas offset weights).a.size =
+      2 ^ (logN - laneVars) * (claims.length + degreeE * weights.length) := by
+  simp only [initialBasis]
+  set lowVars := min laneVars lowVarsMax with hlowVars
+  have hlow : lowVars ≤ laneVars := Nat.min_le_left _ _
+  have hC := claimsLoop logN laneVars lowVars (List.zip claims lambdas) hlow hlv
+  set cl := (List.zip claims lambdas).zipIdx.foldl (claimStep logN laneVars lowVars) (#[], #[], [])
+    with hcl
+  have hflen : (List.zip claims lambdas).length = claims.length := by simp [hlam]
+  rw [hflen] at hC
+  have hR := ringsLoop logN laneVars lowVars claims.length offset cl.2.1 weights hlow hlv
+    hC.lanes_size
+  set rg := weights.zipIdx.foldl (ringStep logN laneVars lowVars claims.length offset) ([], cl.2.1)
+    with hrg
+  have hrlen : rg.1.length = weights.length := by rw [hR.rings_eq]; simp
+  have hnT : claims.length + degreeE * rg.1.length = claims.length + degreeE * weights.length := by
+    rw [hrlen]
+  refine ⟨trivial, by simp [Terms.nTerms, hrlen], ?_⟩
+  have hfirst : ∀ i (h : i < rg.1.length), rg.1[i].first = claims.length + degreeE * i := by
+    intro i h
+    simp only [hR.rings_eq, List.getElem_map, List.getElem_range, ringOf]
+  have := (flatMap_range_getD (claims.length + degreeE * weights.length)
+    (aRow rg.2 (logN - laneVars) claims.length (claims.length + degreeE * weights.length) weights rg.1)
+    (fun l ↦ (aRow_getD rg.2 (logN - laneVars) claims.length weights.length l weights rg.1 rfl hrlen
+      hfirst).1) (2 ^ (logN - laneVars))).1
+  simp only [Terms.nTerms, List.length_map, List.length_range, hrlen]
+  exact this
+
 end ProverAsm.Model.Whir.StackOpen
 
 end
