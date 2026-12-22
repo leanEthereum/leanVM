@@ -38,7 +38,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-- **The quaternary layer's start** (`.LBB384_242`, directive 2039), `Q`'s entry: RBX the point's
 length (200), R14 the layer (201). -/
-def qs : Cut2 := cut2 2039 [(.rbx, .var 200), (.r14, .var 201), (.r13, .lit 576460752303423488)] []
+def qs : Cut2 := cut3 2039 [(.rbx, .var 200), (.r14, .var 201), (.r13, .lit 576460752303423488)] []
 
 /-- The panics `Q` reaches: the layers' index out of bounds (`.LBB384_1121` to `_1123`), an
 allocation's failure (`_1040`, `_1053`, `_1119`, `_1131`, `_1132`), the point's slice (`_1085`). -/
@@ -46,10 +46,10 @@ def qPanics : List Nat := [9125, 9128, 9131, 8686, 8724, 9114, 9179, 8918, 9185]
 
 namespace Q
 
-/-- A cut of `Q` (`cut2`): R13 the constant `2^59` throughout (`RL`'s head needs it). -/
+/-- A cut of `Q` (`cut3`): R13 the constant `2^59` throughout (`RL`'s head needs it). -/
 def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut2 i ((.r13, .lit 576460752303423488) :: regs) words rs al ro born
+  cut3 i ((.r13, .lit 576460752303423488) :: regs) words rs al ro born
 
 /-- `layer - 2`. -/
 def lm2 : Sym := .bin .add .W64 (.var 201) (.lit 18446744073709551614)

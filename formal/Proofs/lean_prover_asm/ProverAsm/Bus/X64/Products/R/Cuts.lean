@@ -43,10 +43,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- A cut's own region `k`, after the shared ones (the frame, the `Leaves`, the GOT slots, the
-local area, the return slot, the constants). -/
-abbrev own (k : Nat) : Nat := 24 + k
-
 namespace R
 
 open E
@@ -81,13 +77,13 @@ def hdR : List (Nat × Nat) := [(129, 24), (130, 24), (131, 24)]
 def hdA : List (Sym × Nat × Int) := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hdr 2, own 2, 0)]
 
 def hd : Cut2 :=
-  cut2 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp) (rs := hdR)
+  cut3 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp) (rs := hdR)
     (al := hdA) (ro := [own 0, own 1, own 2])
 
 /-- The roots too (own regions 3 to 5, at the `Vec`s' pointers, new: their bases are loads from
 `hd`'s regions at the edge). -/
 def hd2 : Cut2 :=
-  cut2 1223 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp)
+  cut3 1223 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp)
     (rs := hdR ++ [(132, 24), (133, 24), (134, 24)])
     (al := hdA ++ [(.load (own 0) 8 8, own 3, 0), (.load (own 1) 8 8, own 4, 0),
       (.load (own 2) 8 8, own 5, 0)])
@@ -100,7 +96,7 @@ def psA : List (Sym × Nat × Int) := [(.var 3, own 0, 0)]
 
 /-- The roots copied (at 672 all but tree 2's last lane, at 2720 all). -/
 def cp : Cut2 :=
-  cut2 1259 [(.r15, c59)] (wR ++ (nine 672 135).take 8 ++ wCp ++ wRoots) (rs := psR) (al := psA)
+  cut3 1259 [(.r15, c59)] (wR ++ (nine 672 135).take 8 ++ wCp ++ wRoots) (rs := psR) (al := psA)
     (ret := 1280)
 
 /-- The first push's lanes: the root of tree 0 in RBX, R14, R15. -/
@@ -117,11 +113,11 @@ def cnt : Sym := .var 144
 
 /-- After `duplex`: R12 the `ProverState`. -/
 def dx (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
-  cut2 i ((.r12, .var 3) :: lanes) w (rs := psR) (al := psA)
+  cut3 i ((.r12, .var 3) :: lanes) w (rs := psR) (al := psA)
 
 /-- The lane store: RDI the count, `4 c < 13`; `ret` the return of `do_reserve_and_handle`. -/
 def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) (ret : Nat) : Cut2 :=
-  let c := cut2 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA) (ret := ret)
+  let c := cut3 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA) (ret := ret)
   { c with bounds := c.bounds ++ [(.bin .shl .W64 cnt (.lit 2), 13)] }
 
 def dx0 : Cut2 := dx 1280 lanes0 (wR ++ wCp ++ wRoots)
@@ -133,7 +129,7 @@ def ln2 : Cut2 := ln 1320 lanes2 wPush 8849
 def tail : Sym := .bin .add .W64 (.load (own 0) 248 8) (.var 145)
 
 /-- After `do_reserve_and_handle` (the call at `i - 1`). -/
-def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut2 i lanes wPush (rs := psR) (al := psA)
+def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut3 i lanes wPush (rs := psR) (al := psA)
 
 def rv0 : Cut2 := rv 8841 lanes0
 def rv2 : Cut2 := rv 8849 lanes2
@@ -141,7 +137,7 @@ def rv2 : Cut2 := rv 8849 lanes2
 /-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`); `ret`
 the return of the next push's `duplex`. -/
 def push (i g : Nat) (lanes : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
-  cut2 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
+  cut3 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
     (ret := ret)
 
 /-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics'
@@ -156,7 +152,7 @@ open R in
 /-- **`R`'s entry** (`.LBB384_148`, directive 1207), `BL`'s exit: `bl`'s words, the tree 3 at
 128, the three layers' `Vec`s at `672 + 24 t` (ghosts `120 + 3 t` on: cap, pointer, length);
 R15 `2^59`. -/
-def rt : Cut2 := cut2 1207 [(.r15, c59)] (wR ++ nine 672 120)
+def rt : Cut2 := cut3 1207 [(.r15, c59)] (wR ++ nine 672 120)
 
 open R in
 /-- **`LH`'s first head** (`.LBB384_162`, directive 1298): the root of tree 0's push. -/
