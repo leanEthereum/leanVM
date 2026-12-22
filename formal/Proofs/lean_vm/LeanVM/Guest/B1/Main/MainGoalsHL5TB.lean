@@ -19,9 +19,7 @@ import LeanVM.Guest.Budget.Bounded
 /-!
 # The children loop, bounded
 
-`l5K SB Bx Bs`: an iteration's words but its frame and its tail call's: its claim lists' digests
-(`Bx`, `Bs`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words.
-`l5B`: the loop's words over the honest children.
+`l5K SB Bx Bs Bp`: an iteration's words but its frame and its tail call's: its three claim lists' digests (`Bx`, `Bs`, `Bp`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words. `l5B`: the loop's words over the honest children.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -41,7 +39,7 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtL complet
 @[expose] public section
 
 /-- **An iteration's words but its frame and its tail call's.** -/
-def l5K (SB : FnId → ℕ) (Bx Bs : ℕ) : ℕ := Bx + Bs + SB fn_idx% «statement_digest»
+def l5K (SB : FnId → ℕ) (Bx Bs Bp : ℕ) : ℕ := Bx + Bs + Bp + SB fn_idx% «statement_digest»
 
 /-- **The loop `g`'s words over its last `t + 1` iterations from child `c`**: each iteration's frame
 and constant part `K c`, the last one's phantom tail call's tail. -/
@@ -51,8 +49,8 @@ def loopChainB (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ℕ → ℕ �
 
 /-- **The honest children loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
 iteration within its frame and its callees' bounds (`l5K`). -/
-def l5B (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss : ℕ → ℕ) (w : NodeWitness) : ℕ :=
-  loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c)) (w.children.length - 1) 0
+def l5B (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss Bps : ℕ → ℕ) (w : NodeWitness) : ℕ :=
+  loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c) (Bps c)) (w.children.length - 1) 0
 
 end
 end LeanVM.Guest.B1.Main
