@@ -5,7 +5,7 @@ Usage: rodata-closure.py ASM [--lean DIR] MODE
   MODE is one of
     --functions            each function with the labels it reads, as TSV (function, label, kind, align, mnemonics)
     --closure SYMBOL       the labels read in the closure of SYMBOL (a symbol, or a unique suffix or substring of one), as markdown
-    --check CONFIG [--out FILE]
+    --check CONFIG [--out FILE] [--tables DUMP]
                            per contract of CONFIG (`rodata-contracts.json`): the labels read in its entry's closure that the
                            Lean table lists it states (`TablesAt`) lack, and the alignment mismatches against `tableAlign`
 
@@ -25,6 +25,12 @@ runtime's. `--fnptr` also follows a function whose address a `lea` takes (a clos
 
 The Lean side: `def <name> ... : List (Label × List UInt8) := ...` in `Statement/**/*.lean` (a table list's labels are
 its string literals, its label constants and the lists it names), and `tableAlign`'s two lists in `Statement/Tables.lean`.
+
+With `--tables DUMP` (the output of `lake exe dump-tables`, `Proofs/lean_prover_asm/cli/DumpTables.lean`: list, label,
+`tableAlign`, byte count, bytes in hex, per line) the table lists and their alignments are the Lean values, and every
+table the config names is compared byte for byte with the assembly's data under its label (`.byte`, `.short`, `.long`,
+`.quad`, `.zero`, `.ascii`, up to the next label or section): a wrong size or byte makes the contract's precondition
+false at the real call site. A table whose data is relocated (`.quad SYMBOL`) cannot be compared and is reported.
 
 A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label` definition, or `entry_match` a unique
 suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
@@ -246,6 +252,7 @@ class Lean:
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
+        self.dump: dict[str, list[tuple[str, int, bytes]]] = {}
         self._stops: frozenset[str] | None = None
         files = []
         for dp, _, fs in os.walk(root):
@@ -301,10 +308,29 @@ class Lean:
             self._stops = frozenset(found)
         return self._stops
 
+    def load_dump(self, path: str) -> None:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                name, label, align, size, hx = line.rstrip("\n").split("\t")
+                data = bytes.fromhex(hx)
+                if len(data) != int(size):
+                    raise SystemExit(f"{path}: {name} {label}: {size} bytes but {len(data)} in hex")
+                self.dump.setdefault(name, []).append((label, int(align), data))
+
     def table_align(self, label: str) -> int:
+        for entries in self.dump.values():
+            for lab, al, _ in entries:
+                if lab == label:
+                    return al
         return next((n for n, ls in self.align.items() if label in ls), 1)
 
     def labels(self, name: str, seen: set[str] | None = None) -> set[str]:
+        if name in self.dump:
+            return {lab for lab, _, _ in self.dump[name]}
+        if self.dump:
+            raise SystemExit(f"Lean table list {name!r} is not in the dump of dump-tables (add it to DumpTables.lean)")
         seen = seen if seen is not None else set()
         if name in seen:
             return set()
@@ -411,6 +437,33 @@ def short(sym: str, n: int = 90) -> str:
     return sym if len(sym) <= n else sym[:n] + "…"
 
 
+def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list[str]]:
+    """The lines of the byte comparison of the lists `names` with the assembly's data, and the mismatches among them."""
+    lines, bad, seen = [], [], set()
+    for name in names:
+        for lab, _, want in lean.dump[name]:
+            if (name, lab) in seen:
+                continue
+            seen.add((name, lab))
+            d = asm.data.get(lab)
+            if d is None:
+                msg = f"`{name}` `{lab}`: no data under the label in the assembly"
+            elif d["unknown"]:
+                lines.append(f"- `{name}` `{lab}`: relocated data, not comparable")
+                continue
+            else:
+                got = bytes(d["bytes"])
+                if got == want:
+                    lines.append(f"- `{name}` `{lab}`: {len(want)} bytes equal")
+                    continue
+                at = next((i for i in range(min(len(got), len(want))) if got[i] != want[i]), min(len(got), len(want)))
+                msg = (f"`{name}` `{lab}`: Lean {len(want)} bytes `{want[:48].hex()}`, assembly {len(got)} bytes "
+                       f"`{got[:48].hex()}`, first difference at byte {at}")
+            lines.append(f"- **MISMATCH** {msg}")
+            bad.append(msg)
+    return lines, bad
+
+
 def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         contracts = json.load(f)["contracts"]
@@ -429,15 +482,23 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         if r["clean"] and (r["missing"] or r["mism"]):
             bad.append(f"{c['name']}: {len(r['missing'])} missing ({', '.join(r['missing'][:6])}), "
                        f"{len(r['mism'])} alignment mismatches")
+    byte_bad: list[str] = []
+    if lean.dump:
+        names = sorted(lean.dump)  # every list the dump holds, the config's among them
+        byte_lines, byte_bad = check_bytes(asm, lean, names)
+        bodies += ["## Table bytes against the assembly's data", "",
+                   f"{len(byte_bad)} mismatches in the lists {', '.join(f'`{n}`' for n in names)}.", ""] + byte_lines + [""]
     report = "\n".join(parts + [""] + bodies)
     print(report)
     if out:
         with open(out, "w", encoding="utf-8") as f:
             f.write(report + "\n")
+    if fail and byte_bad:
+        print("rodata-closure: a table's size or bytes differ from the assembly's:\n  " + "\n  ".join(byte_bad),
+              file=sys.stderr)
     if fail and bad:
         print("rodata-closure: contracts expected clean are not:\n  " + "\n  ".join(bad), file=sys.stderr)
-        return 1
-    return 0
+    return 1 if fail and (bad or byte_bad) else 0
 
 
 def main() -> int:
@@ -450,6 +511,7 @@ def main() -> int:
     g.add_argument("--closure")
     g.add_argument("--check")
     ap.add_argument("--out")
+    ap.add_argument("--tables", help="the output of `lake exe dump-tables`: the Lean lists, alignments and bytes")
     ap.add_argument("--fail-on-missing", action="store_true",
                     help="exit 1 when a contract marked clean in the config has a missing label or an alignment mismatch")
     a = ap.parse_args()
@@ -459,7 +521,10 @@ def main() -> int:
     elif a.closure:
         mode_closure(asm, Lean(a.lean), a.closure, a.fnptr)
     else:
-        return mode_check(asm, Lean(a.lean), a.check, a.out, a.fnptr, a.fail_on_missing)
+        lean = Lean(a.lean)
+        if a.tables:
+            lean.load_dump(a.tables)
+        return mode_check(asm, lean, a.check, a.out, a.fnptr, a.fail_on_missing)
     return 0
 
 
