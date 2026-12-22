@@ -115,13 +115,24 @@ def newRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.Keccak.tableRegions ProverAsm.Statement.Keccak.keccakFTables ++
     newGot.map fun l ↦ (gotAddr l, 8)
 
-/-- `new`'s entry state: the runtime at `σ`; the direction flag clear; the result's 328 bytes at RDI;
+/-- Every live block is data memory. Lane B's `LiveMapped` (in `LiveApart`, so in `RtPre`) states it; this
+clause goes at the union refresh. -/
+def NewLiveMapped (σ : RtState) (d : DataMem) : Prop := ∀ b ∈ σ.live, Mapped d b.1 b.2
+
+/-- The return address is none of the runtime's. Lane B's `scratchRet` (in `RtPre`) states it; this clause
+goes at the union refresh. -/
+def NewRetSafe (σ : RtState) (m : MachineData) : Prop := ∀ i < 8, ¬ σ.own (off (rspOf m) i)
+
+/-- `new`'s entry state: the runtime at `σ`; the direction flag clear and RSP 8 above a multiple of 16 (the
+System V ABI; the code moves 16 aligned bytes to its frame); the result's 328 bytes at RDI;
 `num_leaves`, `row_words`, `data_words`, `leaf_words` in RSI, RDX, RCX, R8, each word count's bytes below
 `2^64` (the code multiplies by 8 in 64 bits); `keccak_f`'s round constants and the GOT slots in place, apart
-from the result and the stack and none of the runtime's. -/
+from the result and the stack and none of the runtime's; the return address none of the runtime's and the live
+blocks data memory (`NewRetSafe`, `NewLiveMapped`). -/
 def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
+  RtPre rt S σ m ∧ NewRetSafe σ m ∧ NewLiveMapped σ m.dmem ∧
+    m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
     Regions σ m S ((reg m .rdi, builderBytes) :: newRodata) ∧
     ProverAsm.Statement.Keccak.TablesAt m S ProverAsm.Statement.Keccak.keccakFTables ∧
     GotAt m S [(reg m .rdi, builderBytes)] newGot ∧

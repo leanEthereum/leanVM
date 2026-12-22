@@ -217,3 +217,9 @@ name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.MerkleSite"]
+
+# The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`).
+[[lean_lib]]
+name = "ProverAsmMerkleX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Merkle.*"]
