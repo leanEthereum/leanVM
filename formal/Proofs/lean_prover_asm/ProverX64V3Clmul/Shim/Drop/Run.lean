@@ -221,12 +221,12 @@ structure Tail (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk)
 
 /-- **Each callee-saved register at the end**: pushed, or untouched since the entry and left as it
 is by the epilogue `Sx`. -/
-def Cover (F : Fr) (m0 : MachineData) (st : MachineState) (Sx : SState) : Prop :=
+@[expose] def Cover (F : Fr) (m0 : MachineData) (st : MachineState) (Sx : SState) : Prop :=
   ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ F.saved) ∨
     (st.data.regs.get64 r = m0.regs.get64 r ∧ Sx.reg r = some (.reg r))
 
 /-- The drop's end: back at the entry's return address, RSP 8 above, `Post`. -/
-def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
+@[expose] def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data
 

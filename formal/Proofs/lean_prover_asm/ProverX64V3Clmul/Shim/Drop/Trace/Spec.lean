@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Drop.Trace.Exec
 public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Loop
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 
 /-!
@@ -68,12 +69,12 @@ theorem ra_zero (T : BitVec 64) : ra T 0 = T := BitVec.add_zero T
 /-- An 8-byte `usize` is the word there. -/
 theorem wordOf_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : wordOf d a 8 = n := by
   obtain ⟨hn, hb⟩ := h
-  have hl : (LeanVM.KeccakHash.wordBytes n.toUInt64).length = 8 := by simp [LeanVM.KeccakHash.wordBytes]
+  have hl : (LeanVM.Protocol.KeccakHash.wordBytes n.toUInt64).length = 8 := by simp [LeanVM.Protocol.KeccakHash.wordBytes]
   have hw : n.toUInt64.toNat = n := by simp [Nat.mod_eq_of_lt hn]
   have hbyte : ∀ i < 8, ((d.get? (a + BitVec.ofNat 64 i)).getD 0).toNat = n / 256 ^ i % 256 := by
     intro i hi
     rw [hb i (by omega), Option.getD_some]
-    simp only [LeanVM.KeccakHash.wordBytes, List.getElem_map, List.getElem_range, UInt64.toNat_toUInt8,
+    simp only [LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_map, List.getElem_range, UInt64.toNat_toUInt8,
       UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, hw]
     have h1 : (8 * i).toUInt64.toNat % 64 = 8 * i := by simp [Nat.toUInt64]; omega
     rw [h1, Nat.pow_mul]
@@ -129,10 +130,10 @@ theorem bytes_of_wordAt {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNa
 
 theorem mem_ownedBlock {d : DataMem} {a : BitVec 64} {e : Nat} {b : Blk} (h : b ∈ ownedBlock d a e) :
     b = (BitVec.ofNat 64 (wordOf d (off a 8) 8), e * wordOf d a 8) ∧ wordOf d a 8 ≠ 0 := by
-  unfold ownedBlock at h
-  split at h
-  · exact absurd h List.not_mem_nil
-  · exact ⟨List.mem_singleton.mp h, ‹_›⟩
+  by_cases h0 : wordOf d a 8 = 0
+  · simp [ownedBlock, h0] at h
+  · simp only [ownedBlock, h0, ↓reduceIte, List.mem_singleton] at h
+    exact ⟨h, h0⟩
 
 theorem ownedBlock_zero {d : DataMem} {a : BitVec 64} {e : Nat} (h : wordOf d a 8 = 0) : ownedBlock d a e = [] := by
   simp [ownedBlock, h]
@@ -200,7 +201,7 @@ theorem rowsOk_of {d : DataMem} {T : BitVec 64} {tr : ProverAsm.Model.Witness.Ta
   have hv : ∀ {α : Type} {sz : Nat} {f : DataMem → BitVec 64 → α → Prop} {a : BitVec 64} {rows : Array α},
       RowsAt sz f d a rows → ncOf d a ≤ wordOf d a 8 ∧ ncOf d a < 2 ^ 64 := by
     intro α sz f a rows hr
-    obtain ⟨-, cp, nc, cap, h0, -, h2, hle, -⟩ := hr
+    obtain ⟨-, cp, nc, ⟨cap, h0, -, h2, hle, -⟩, -⟩ := hr
     rw [ncOf, wordOf_of_usizeAt h0, wordOf_of_usizeAt h2]
     exact ⟨hle, h2.1⟩
   obtain ⟨h0, h1, h2, h3, h4, h5, -⟩ := h
@@ -216,30 +217,33 @@ theorem rowsOk_of {d : DataMem} {T : BitVec 64} {tr : ProverAsm.Model.Witness.Ta
 /-- A test of a word against zero, by `testq`. -/
 theorem tz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (tz o).eval env = decide (w = 0) := by
-  simp only [tz, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, hl, BitVec.and_self]
+  simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, hl, BitVec.and_self]
   by_cases h : w = 0
   · subst h; rfl
   · have : BitVec.ofNat 64 w ≠ BitVec.ofNat 64 0 := fun e ↦ h (by
       have := congrArg BitVec.toNat e
-      simpa [Nat.mod_eq_of_lt hw] using this)
+      rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw, Nat.zero_mod] at this)
     rw [decide_eq_false h]
     exact beq_false_of_ne this
 
 /-- A test of a word against zero, by `cmpq $0`. -/
 theorem cz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (cz o).eval env = decide (w = 0) := by
-  simp only [cz, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl]
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl]
   by_cases h : w = 0
   · subst h; rfl
   · have : BitVec.ofNat 64 w ≠ BitVec.ofNat 64 0 := fun e ↦ h (by
       have := congrArg BitVec.toNat e
-      simpa [Nat.mod_eq_of_lt hw] using this)
+      rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw, Nat.zero_mod] at this)
     rw [decide_eq_false h]
     exact beq_false_of_ne this
 
 theorem sl_len {code : List Directive} {a n : Nat} (h : a + n ≤ code.length) : (sl code a n).length = n := by
   simp only [sl, List.length_take, List.length_drop]
   omega
+
+theorem addr_eq [Host] {st : MachineState} {x y : Nat} (h : st.pc = Host.addrOf x) (e : x = y) :
+    st.pc = Host.addrOf y := e ▸ h
 
 theorem sl_in [Host] {code : List Directive} {k a n : Nat} (hp : Placed code k) (h : a + n ≤ code.length)
     (hn : 0 < n) : (sl code a n).IsInfixAt Host.prog (k + a) :=
@@ -255,6 +259,9 @@ variable [Host] {C : TCode} {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState}
 
 /-- The trace's region, the drop's one object. -/
 abbrev tObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 224)]
+
+omit [Host] in
+theorem tObj_mem (m0 : MachineData) : (reg m0 .rdi, 224) ∈ tObj m0 := List.mem_singleton_self _
 
 /-- The environment of the trace's blocks: the frame, the trace and `free`'s GOT slot. -/
 abbrev tEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
@@ -277,20 +284,19 @@ section
 variable (V : Pre tF rt S σ (tObj m0) (runAll m0.dmem (reg m0 .rdi)) m0) (P : Pushed tF rt S σ m0 mp)
 include V
 
-theorem Pre.T_obj : (reg m0 .rdi, 224) ∈ tObj m0 := List.mem_singleton_self _
 
-theorem Pre.tWithin {o n : Nat} (h : o + n ≤ 224) (hn : 0 < n) :
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.tWithin {o n : Nat} (h : o + n ≤ 224) (hn : 0 < n) :
     Within (reg m0 .rdi + BitVec.ofNat 64 o) n (reg m0 .rdi) 224 :=
-  within_add (V.obj _ V.T_obj).2.1 h hn
+  within_add (V.obj _ (tObj_mem m0)).2.1 h hn
 
-theorem Pre.got0 : ∀ i < 8, m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 i) =
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.got0 : ∀ i < 8, m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 i) =
     some (Sym.byteOf (Kraken.label! "free").toBitVec i) :=
   bytes_of_wordAt (V.pre.2.2.2.2.1.1 "free" (by decide)).1
 
 /-- The trace's environment is well formed. -/
-theorem Pre.tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) : (tEnv m0 m ret).WF := by
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) : (tEnv m0 m ret).WF := by
   have hW : Within (reg m0 .rdi) 224 (reg m0 .rdi) 224 := ⟨Nat.le_refl _, Nat.le_refl _⟩
-  have ho := V.area_obj (st := ⟨m, 0⟩) hk V.T_obj hW (by decide)
+  have ho := V.area_obj (st := ⟨m, 0⟩) hk (tObj_mem m0) hW (by decide)
   have hg := V.area_got (st := ⟨m, 0⟩) hk
   refine wf_of_list (fun x hx ↦ ?_)
     (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
@@ -306,10 +312,10 @@ theorem Pre.tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 6
       exact hg.2
   · rw [List.mem_singleton] at he
     subst he
-    exact V.apart_og V.T_obj hW (by decide)
+    exact V.apart_og (tObj_mem m0) hW (by simp)
 
 /-- A chunk's environment is well formed. -/
-theorem Pre.lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk}
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk}
     (hb : b ∈ runAll m0.dmem (reg m0 .rdi)) {c : BitVec 64} (hc : Within c 24 b.1 b.2) (ret : BitVec 64) :
     (lEnv m0 m c ret).WF := by
   have ha := V.area_blk (st := ⟨m, 0⟩) hk hb hc (by decide)
@@ -323,7 +329,7 @@ theorem Pre.lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk}
     exact ha.2
 
 /-- The frame's environment is well formed. -/
-theorem Pre.nEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) : (nEnv m0 m).WF :=
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.nEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) : (nEnv m0 m).WF :=
   wf_of_list (fun x hx ↦ by
     rw [List.mem_singleton] at hx
     subst hx
@@ -375,8 +381,8 @@ include P in
 theorem Inv.tload (I : Inv rt S σ m0 mp d st) {o : Nat} (ho : o + 8 ≤ 224) (ret : BitVec 64) :
     (tEnv m0 st.data ret).load 1 o 8 = BitVec.ofNat 64 (wordOf m0.dmem (off (reg m0 .rdi) o) 8) := by
   have hW := V.tWithin ho (by decide)
-  refine LibcWitness.load_of_wordAt ⟨?_, I.tail.wordOf_obj V P V.T_obj hW⟩
-  exact (V.area_obj (I.tail.kept P) V.T_obj hW (by decide)).1.1
+  refine LibcWitness.load_of_wordAt ⟨?_, I.tail.wordOf_obj V P (tObj_mem m0) hW⟩
+  exact (V.area_obj (I.tail.kept P) (tObj_mem m0) hW (by decide)).1.1
 
 include P in
 /-- A word of a block not given back at a state of the run: its entry value. -/
@@ -429,201 +435,196 @@ abbrev LoopDone (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) (k
 
 include V in
 /-- Row `j`'s chunks' `Vec`, when there are chunks: its block, in the drop's after the chunks'. -/
-theorem Pre.outer {j : Nat} (hj : j < 6) (hok : RowsOk m0.dmem (reg m0 .rdi))
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.outer {j : Nat} (hj : j < 6) (hok : RowsOk m0.dmem (reg m0 .rdi))
     (hpos : 0 < ncOf m0.dmem (ra (reg m0 .rdi) j)) :
-    let a := ra (reg m0 .rdi) j
-    let ob : Blk := (cpOf m0.dmem a, 24 * wordOf m0.dmem a 8)
-    ownedBlock m0.dmem a 24 = [ob] ∧ ob ∈ runAll m0.dmem (reg m0 .rdi) ∧
-      ∀ i ≤ ncOf m0.dmem a, ob ∉ runRows m0.dmem (reg m0 .rdi) j ++ upTo (chunk m0.dmem a (rsz j)) i := by
-  intro a ob
-  have hcap : wordOf m0.dmem a 8 ≠ 0 := by have := (hok j hj).1; omega
-  have hown : ownedBlock m0.dmem a 24 = [ob] := ownedBlock_ne hcap
+    ownedBlock m0.dmem (ra (reg m0 .rdi) j) 24 =
+        [(cpOf m0.dmem (ra (reg m0 .rdi) j), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8)] ∧
+      (cpOf m0.dmem (ra (reg m0 .rdi) j), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8) ∈
+        runAll m0.dmem (reg m0 .rdi) ∧
+      ∀ i ≤ ncOf m0.dmem (ra (reg m0 .rdi) j),
+        (cpOf m0.dmem (ra (reg m0 .rdi) j), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8) ∉
+          runRows m0.dmem (reg m0 .rdi) j ++ upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j)) i := by
+  have hle := (hok j hj).1
+  have hcap : wordOf m0.dmem (ra (reg m0 .rdi) j) 8 ≠ 0 := by
+    unfold ncOf at hpos hle
+    omega
+  have hown := ownedBlock_ne (e := 24) hcap
   have hpfx := runRows_pfx (d := m0.dmem) (T := reg m0 .rdi) hj
   rw [rowRun, hown] at hpfx
   refine ⟨hown, hpfx.subset (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)), fun i hi ↦ ?_⟩
-  obtain ⟨t, ht⟩ := upTo_prefix (chunk m0.dmem a (rsz j)) hi
-  refine notin_of_pfx (r := t ++ [ob]) ?_ V.nodup (List.mem_append_right _ List.mem_cons_self)
+  obtain ⟨t, ht⟩ := upTo_prefix (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j)) hi
+  refine notin_of_pfx (r := t ++ [_]) ?_ V.nodup (List.mem_append_right _ List.mem_cons_self)
   rw [List.append_assoc, ← List.append_assoc (upTo _ i), ht]
   exact hpfx
 
 /-- A chunk's `Vec` within the chunks' buffer. -/
-theorem Pre.chunk_within (V : Pre tF rt S σ (tObj m0) (runAll m0.dmem (reg m0 .rdi)) m0) {j i : Nat} (hj : j < 6)
+theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.chunk_within (V : Pre tF rt S σ (tObj m0) (runAll m0.dmem (reg m0 .rdi)) m0) {j i : Nat} (hj : j < 6)
     (hok : RowsOk m0.dmem (reg m0 .rdi)) (hi : i < ncOf m0.dmem (ra (reg m0 .rdi) j)) :
     Within (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 24 (cpOf m0.dmem (ra (reg m0 .rdi) j))
       (24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8) := by
   obtain ⟨-, hob, -⟩ := V.outer hj hok (by omega)
-  exact within_add (V.blk hob).2.2 (by have := (hok j hj).1; omega) (by decide)
+  have hle := (hok j hj).1
+  unfold ncOf at hi hle
+  exact within_add (V.blk hob).2.2 (by omega) (by decide)
 
 include hC hp hdk hfree hSf V P hok in
 /-- **The chunks' loop of row `j`**, from chunk `i` on: every chunk's buffer given back. -/
 theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 .rdi) j) - i = n →
     LoopInv rt S σ m0 mp j i st → st.pc = Host.addrOf (k + (rs j + 13)) →
     Eventually (step1 Host.exe) (LoopDone rt S σ m0 mp k j) st := by
-  obtain ⟨hlen, -, l9, l13, l19, -, -, -, htest, hcall, hjmp, hinc, -, -⟩ := hC.1 j hj
+  obtain ⟨hlen, l9, l13, l19, -, -, -, htest, hcall, hjmp, hinc, -, -⟩ := hC.1 j hj
   have hlen' := hC.2.1
-  set T := reg m0 .rdi
-  set a := ra T j
-  set cp := cpOf m0.dmem a
-  set nc := ncOf m0.dmem a
-  set base := runRows m0.dmem T j
-  set ch := upTo (chunk m0.dmem a (rsz j))
   have hnc := (hok j hj).2
   intro n
   induction n with
-  | zero => intro i st hn L; exact absurd L.il (by omega)
+  | zero => intro i st hn L; have := L.il; omega
   | succ n ih =>
   intro i st hn L hpc
   have hil := L.il
   obtain ⟨-, hob, hobd⟩ := V.outer hj hok (by omega)
   have hc := V.chunk_within hj hok hil
-  set c := off cp (24 * i)
-  have hobd' : (cp, 24 * wordOf m0.dmem a 8) ∉ base ++ ch i := hobd i (by omega)
+  have hobd' : ((cpOf m0.dmem (ra (reg m0 .rdi) j)), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8) ∉ (runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) i := hobd i (by omega)
   -- The move on (`+9`), from chunk `i` done.
-  have inc : ∀ st5, Inv rt S σ m0 mp (base ++ ch (i + 1)) st5 → st5.data.regs.get64 .r12 = c + BitVec.ofInt 64 8 →
-      st5.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st5.data.regs.get64 .r14 = cp →
-      st5.data.regs.get64 .r15 = BitVec.ofNat 64 (nc - i) → st5.pc = Host.addrOf (k + (rs j + 9)) →
+  have inc : ∀ st5, Inv rt S σ m0 mp ((runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) (i + 1)) st5 → st5.data.regs.get64 .r12 = (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) + BitVec.ofInt 64 8 →
+      st5.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st5.data.regs.get64 .r14 = (cpOf m0.dmem (ra (reg m0 .rdi) j)) →
+      st5.data.regs.get64 .r15 = BitVec.ofNat 64 ((ncOf m0.dmem (ra (reg m0 .rdi) j)) - i) → st5.pc = Host.addrOf (k + (rs j + 9)) →
       Eventually (step1 Host.exe) (LoopDone rt S σ m0 mp k j) st5 := by
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
     refine I5.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.nEnv_wf (I5.tail.kept P)) hm rfl hmem
-      (hsame .rsp (by decide)) hpc5 fun st6 B6 hm6 _ hpc6 ↦ ?_
+      (hsame .rsp (by simp)) hpc5 fun st6 B6 hm6 _ hpc6 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r13, .r14], st6.data.regs.get64 r = st5.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm6 hsame hr
-    have I6 : ∀ d, B6.1 = B6.1 → Tail tF rt S σ (runAll m0.dmem T) m0 mp (base ++ ch (i + 1)) st6 →
-        Inv rt S σ m0 mp (base ++ ch (i + 1)) st6 := fun _ _ B ↦
-      ⟨B, (kp .rbx (by decide)).trans I5.rbx, (kp .rbp (by decide)).trans I5.rbp⟩
+    have I6 : Tail tF rt S σ (runAll m0.dmem (reg m0 .rdi)) m0 mp ((runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) (i + 1)) st6 →
+        Inv rt S σ m0 mp ((runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) (i + 1)) st6 := fun B ↦
+      ⟨B, (kp .rbx (by simp)).trans I5.rbx, (kp .rbp (by simp)).trans I5.rbp⟩
     have hcond : (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r15) (.lit 1)) (.lit 0)).eval (nEnv m0 st5.data) =
-        decide (i + 1 = nc) := by
+        decide (i + 1 = (ncOf m0.dmem (ra (reg m0 .rdi) j))) := by
       simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h15]
-      rw [show nc - i = (nc - (i + 1)) + 1 by omega, BitVec.ofNat_add]
+      rw [show (ncOf m0.dmem (ra (reg m0 .rdi) j)) - i = ((ncOf m0.dmem (ra (reg m0 .rdi) j)) - (i + 1)) + 1 by omega, BitVec.ofNat_add]
       simp only [BitVec.add_sub_cancel]
-      by_cases h : i + 1 = nc
+      by_cases h : i + 1 = (ncOf m0.dmem (ra (reg m0 .rdi) j))
       · simp [h]
-      · have : BitVec.ofNat 64 (nc - (i + 1)) ≠ 0#64 := fun e ↦ by
+      · have : BitVec.ofNat 64 ((ncOf m0.dmem (ra (reg m0 .rdi) j)) - (i + 1)) ≠ 0#64 := fun e ↦ by
           have := congrArg BitVec.toNat e
           simp only [BitVec.toNat_ofNat] at this
           rw [Nat.mod_eq_of_lt (by omega)] at this
           omega
         simp [h, this]
-    simp only [PcOk] at hpc6
     rw [hcond] at hpc6
-    by_cases hend : i + 1 = nc
+    by_cases hend : i + 1 = (ncOf m0.dmem (ra (reg m0 .rdi) j))
     · simp only [hend, decide_true, ↓reduceIte] at hpc6
-      refine .done _ ⟨by rw [hpc6]; exact hp.label l19, ?_, (kp .r14 (by decide)).trans h14⟩
+      refine .done _ ⟨by rw [hpc6]; exact hp.label l19, ?_, (kp .r14 (by simp)).trans h14⟩
       rw [← hend]
-      exact I6 st6 rfl B6
+      exact I6 B6
     · simp only [hend, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc6
       refine ih (i + 1) st6 (by omega)
-        { toInv := I6 st6 rfl B6
+        { toInv := I6 B6
           r12 := by
             rw [hm6.regs .r12 _ h12']
             simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h12]
-            show BitVec.ofNat 64 24 + (cp + BitVec.ofNat 64 (24 * i) + BitVec.ofInt 64 8) =
-              cp + BitVec.ofNat 64 (24 * (i + 1)) + BitVec.ofInt 64 8
+            show BitVec.ofNat 64 24 + ((cpOf m0.dmem (ra (reg m0 .rdi) j)) + BitVec.ofNat 64 (24 * i) + BitVec.ofInt 64 8) =
+              (cpOf m0.dmem (ra (reg m0 .rdi) j)) + BitVec.ofNat 64 (24 * (i + 1)) + BitVec.ofInt 64 8
             rw [show 24 * (i + 1) = 24 * i + 24 by omega, BitVec.ofNat_add]
             generalize BitVec.ofNat 64 (24 * i) = y
             generalize BitVec.ofInt 64 8 = z
             generalize BitVec.ofNat 64 24 = w
             bv_omega
-          r13 := (kp .r13 (by decide)).trans h13
-          r14 := (kp .r14 (by decide)).trans h14
+          r13 := (kp .r13 (by simp)).trans h13
+          r14 := (kp .r14 (by simp)).trans h14
           r15 := by
             rw [hm6.regs .r15 _ h15']
             simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h15]
-            rw [show nc - i = (nc - (i + 1)) + 1 by omega, BitVec.ofNat_add]
+            rw [show (ncOf m0.dmem (ra (reg m0 .rdi) j)) - i = ((ncOf m0.dmem (ra (reg m0 .rdi) j)) - (i + 1)) + 1 by omega, BitVec.ofNat_add]
             simp
-          il := by omega } ?_
-      rw [hpc6, sl_len (by omega)]
+          il := by omega } (addr_eq hpc6 (by rw [sl_len (by omega)]; omega))
   -- Chunk `i`'s capacity's test (`+13`).
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := htest
   have hm := match_l (m0 := m0) (ret := 0) L.tail.rsp L.r12 L.r13
   have hcap0 := L.lload V P hob hobd' hc (o := 0) (by decide) 0
-  rw [show off c 0 = c from BitVec.add_zero c] at hcap0
+  rw [show off (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 0 = (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) from BitVec.add_zero (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))] at hcap0
   refine L.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.lEnv_wf (L.tail.kept P) hob hc 0) hm rfl hmem
-    (hsame .rsp (by decide)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
+    (hsame .rsp (by simp)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ lRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
-  have I1 : Inv rt S σ m0 mp (base ++ ch i) st1 :=
-    ⟨B1, (kp .rbx (by decide)).trans L.rbx, (kp .rbp (by decide)).trans L.rbp⟩
-  simp only [PcOk] at hpc1
-  rw [cz_eval hcap0 (wordOf_lt8 _ _)] at hpc1
-  have hch : ch (i + 1) = ch i ++ chunk m0.dmem a (rsz j) i := upTo_succ _ i
-  by_cases hz : wordOf m0.dmem c 8 = 0
+  have I1 : Inv rt S σ m0 mp ((runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) i) st1 :=
+    ⟨B1, (kp .rbx (by simp)).trans L.rbx, (kp .rbp (by simp)).trans L.rbp⟩
+  rw [cz_eval hcap0 (LibcWitness.wordOf_lt _ _)] at hpc1
+  have hch : (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) (i + 1) = (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) i ++ chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j) i := upTo_succ _ i
+  by_cases hz : wordOf m0.dmem (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 8 = 0
   · -- No buffer: on to the move.
     simp only [hz, decide_true, ↓reduceIte] at hpc1
-    have hch' : ch (i + 1) = ch i := by rw [hch, chunk, ownedBlock_zero hz, List.append_nil]
-    exact inc st1 (by rw [hch']; exact I1) ((kp .r12 (by decide)).trans L.r12) ((kp .r13 (by decide)).trans L.r13)
-      ((kp .r14 (by decide)).trans L.r14) ((kp .r15 (by decide)).trans L.r15) (by rw [hpc1]; exact hp.label l9)
+    have hch' : (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) (i + 1) = (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) i := by rw [hch, chunk, ownedBlock_zero hz, List.append_nil]
+    exact inc st1 (by rw [hch']; exact I1) ((kp .r12 (by simp)).trans L.r12) ((kp .r13 (by simp)).trans L.r13)
+      ((kp .r14 (by simp)).trans L.r14) ((kp .r15 (by simp)).trans L.r15) (by rw [hpc1]; exact hp.label l9)
   · -- The buffer given back (`+16`), then the jump (`+18`) to the move.
     simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [sl_len (by omega)] at hpc1
-    let b : Blk := (BitVec.ofNat 64 (wordOf m0.dmem (off c 8) 8), rsz j * wordOf m0.dmem c 8)
-    have hcb : chunk m0.dmem a (rsz j) i = [b] := ownedBlock_ne hz
-    obtain ⟨t, ht⟩ := upTo_prefix (chunk m0.dmem a (rsz j)) (show i + 1 ≤ nc by omega)
-    have hpb : base ++ ch i ++ b :: (t ++ [(cp, 24 * wordOf m0.dmem a 8)]) <+: runAll m0.dmem T := by
-      have := runRows_pfx (d := m0.dmem) (T := T) hj
+    let b : Blk := (BitVec.ofNat 64 (wordOf m0.dmem (off (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 8) 8), rsz j * wordOf m0.dmem (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 8)
+    have hcb : chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j) i = [b] := ownedBlock_ne hz
+    obtain ⟨t, ht⟩ := upTo_prefix (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j)) (show i + 1 ≤ (ncOf m0.dmem (ra (reg m0 .rdi) j)) by omega)
+    have hpb : (runRows m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j))) i ++ b :: (t ++ [((cpOf m0.dmem (ra (reg m0 .rdi) j)), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8)]) <+: runAll m0.dmem (reg m0 .rdi) := by
+      have := runRows_pfx (d := m0.dmem) (T := (reg m0 .rdi)) hj
       rw [rowRun, (V.outer hj hok (by omega)).1, ← ht, hch, hcb] at this
-      simpa only [List.append_assoc, List.cons_append, List.singleton_append] using this
+      simpa only [List.append_assoc, List.cons_append, List.singleton_append, List.nil_append] using this
     obtain ⟨S'', x', hx', rfl, hmem', hrsp', hkeep', hrdi'⟩ := hcall
     have hm1' := match_l (m0 := m0) (ret := (Host.addrOf (k + (rs j + 16) + (sl C.code (rs j + 16) 2).length)).toBitVec)
-      B1.rsp ((kp .r12 (by decide)).trans L.r12) ((kp .r13 (by decide)).trans L.r13)
-    have hdv : (Sym.load 1 8 8).eval (lEnv m0 st1.data c
+      B1.rsp ((kp .r12 (by simp)).trans L.r12) ((kp .r13 (by simp)).trans L.r13)
+    have hdv : (Sym.load 1 8 8).eval (lEnv m0 st1.data (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))
         (Host.addrOf (k + (rs j + 16) + (sl C.code (rs j + 16) 2).length)).toBitVec) = b.1 :=
       I1.lload V P hob hobd' hc (o := 8) (by decide) _
     refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.lEnv_wf (B1.kept P) hob hc _) rfl
-      hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv (by rw [hpc1]) hpb fun st3 B3 hpc3 hsv3 _ ↦ ?_
+      hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv (addr_eq hpc1 (by omega)) hpb fun st3 B3 hpc3 hsv3 _ ↦ ?_
     have kc : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
       (hsv3.1 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
     obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3⟩ := hjmp
     have hm3 := match_n (m0 := m0) B3.rsp
     refine B3.jump hdk (sl_in hp (by omega) (by decide)) hx3 (V.nEnv_wf (B3.kept P)) hm3 rfl hmem3
-      (hsame3 .rsp (by decide)) (by rw [hpc3, sl_len (by omega)]) fun st4 B4 hm4 _ hpc4 ↦ ?_
+      (hsame3 .rsp (by simp)) (addr_eq hpc3 (by rw [sl_len (by omega)]; omega)) fun st4 B4 hm4 _ hpc4 ↦ ?_
     have k4 : ∀ r, calleeSaved r = true → st4.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
       (kept_of_same hm3 hm4 hsame3 (by cases r <;> simp_all [calleeSaved, lRegs])).trans (kc r hr)
     refine inc st4 ⟨by rw [hch, hcb, ← List.append_assoc]; exact B4, (k4 .rbx rfl).trans L.rbx, (k4 .rbp rfl).trans L.rbp⟩
       ((k4 .r12 rfl).trans L.r12) ((k4 .r13 rfl).trans L.r13) ((k4 .r14 rfl).trans L.r14) ((k4 .r15 rfl).trans L.r15)
       (by rw [hpc4]; exact hp.label l9)
 
-include hC hp hdk hfree hSf V P hok in
+include hC hp hdk hfree hSf V P in
 /-- **The end of row `j`** (`+19`): its chunks' `Vec`'s buffer given back, on to the next row. -/
 theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone rt S σ m0 mp k j st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
       Inv rt S σ m0 mp (runRows m0.dmem (reg m0 .rdi) (j + 1)) st') st := by
-  obtain ⟨hlen, -, -, -, -, l24, -, -, -, -, -, -, hotest, hocall⟩ := hC.1 j hj
+  obtain ⟨hlen, -, -, -, l24, -, -, -, -, -, -, hotest, hocall⟩ := hC.1 j hj
   obtain ⟨hpc, I, h14⟩ := hst
-  set T := reg m0 .rdi
-  set a := ra T j
-  have hrow : runRows m0.dmem T (j + 1) = runRows m0.dmem T j ++ rowRun m0.dmem a (rsz j) := upTo_succ _ j
+  have hrow : runRows m0.dmem (reg m0 .rdi) (j + 1) = runRows m0.dmem (reg m0 .rdi) j ++ rowRun m0.dmem (ra (reg m0 .rdi) j) (rsz j) := upTo_succ _ j
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := hotest
   have hm := I.match_t V P 0
-  have hcap := I.tload V P (o := ro j) (by omega) 0
+  have hcap : (tEnv m0 st.data 0).load 1 (ro j) 8 = BitVec.ofNat 64 (wordOf m0.dmem (ra (reg m0 .rdi) j) 8) :=
+    I.tload V P (o := ro j) (by unfold ro; omega) 0
   refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
-    (hsame .rsp (by decide)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
+    (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
-  simp only [PcOk] at hpc1
-  rw [cz_eval hcap (wordOf_lt8 _ _)] at hpc1
-  by_cases hz : wordOf m0.dmem a 8 = 0
+  rw [cz_eval hcap (LibcWitness.wordOf_lt _ _)] at hpc1
+  by_cases hz : wordOf m0.dmem (ra (reg m0 .rdi) j) 8 = 0
   · simp only [hz, decide_true, ↓reduceIte] at hpc1
-    refine .done _ ⟨by rw [hpc1]; exact hp.label l24, ?_, (kp .rbx (by decide)).trans I.rbx,
-      (kp .rbp (by decide)).trans I.rbp⟩
+    refine .done _ ⟨by rw [hpc1]; exact hp.label l24, ?_, (kp .rbx (by simp)).trans I.rbx,
+      (kp .rbp (by simp)).trans I.rbp⟩
     rw [hrow, rowRun, ownedBlock_zero hz, List.append_nil]
     exact B1
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [sl_len (by omega)] at hpc1
-    let ob : Blk := (cpOf m0.dmem a, 24 * wordOf m0.dmem a 8)
-    have hown : ownedBlock m0.dmem a 24 = [ob] := ownedBlock_ne hz
-    have I1 : Inv rt S σ m0 mp _ st1 := ⟨B1, (kp .rbx (by decide)).trans I.rbx, (kp .rbp (by decide)).trans I.rbp⟩
-    have hpb : runRows m0.dmem T j ++ upTo (chunk m0.dmem a (rsz j)) (ncOf m0.dmem a) ++ ob :: [] <+:
-        runAll m0.dmem T := by
-      have := runRows_pfx (d := m0.dmem) (T := T) hj
+    let ob : Blk := (cpOf m0.dmem (ra (reg m0 .rdi) j), 24 * wordOf m0.dmem (ra (reg m0 .rdi) j) 8)
+    have hown : ownedBlock m0.dmem (ra (reg m0 .rdi) j) 24 = [ob] := ownedBlock_ne hz
+    have I1 : Inv rt S σ m0 mp _ st1 := ⟨B1, (kp .rbx (by simp)).trans I.rbx, (kp .rbp (by simp)).trans I.rbp⟩
+    have hpb : runRows m0.dmem (reg m0 .rdi) j ++ upTo (chunk m0.dmem (ra (reg m0 .rdi) j) (rsz j)) (ncOf m0.dmem (ra (reg m0 .rdi) j)) ++ ob :: [] <+:
+        runAll m0.dmem (reg m0 .rdi) := by
+      have := runRows_pfx (d := m0.dmem) (T := (reg m0 .rdi)) hj
       rwa [rowRun, hown, ← List.append_assoc] at this
     obtain ⟨S'', x', hx', rfl, hmem', hrsp', hkeep', hrdi'⟩ := hocall
     refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.tEnv_wf (B1.kept P) _) rfl
       (I1.match_t V P _) rfl rfl hmem' hrsp' hkeep' hrdi'
-      (by show st1.data.regs.get64 .r14 = ob.1; exact (kp .r14 (by decide)).trans h14) (by rw [hpc1]) hpb
+      (by show st1.data.regs.get64 .r14 = ob.1; exact (kp .r14 (by simp)).trans h14) (addr_eq hpc1 (by omega)) hpb
       fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3.1 .rbx rfl).trans I1.rbx, (hsv3.1 .rbp rfl).trans I1.rbp⟩
-    · rw [hpc3, sl_len (by omega)]
+    · exact addr_eq hpc3 (by rw [sl_len (by omega)]; omega)
     · rw [hrow, rowRun, hown, ← List.append_assoc]
       exact B3
 
@@ -637,22 +638,22 @@ theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
       else Host.addrOf (k + (rs j + 5))) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
       Inv rt S σ m0 mp (runRows m0.dmem (reg m0 .rdi) (j + 1)) st') st := by
-  obtain ⟨hlen, -, -, l13, -, -, -, hsetup, -, -, -, -, -, -⟩ := hC.1 j hj
+  obtain ⟨hlen, -, l13, -, -, -, hsetup, -, -, -, -, -, -⟩ := hC.1 j hj
   by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) j) = 0
-  · rw [if_pos hz] at hpc
-    refine outer_spec hC hp hdk hfree hSf V P hok hj st ⟨hpc, ?_, h14⟩
+  · simp only [hz, ↓reduceIte] at hpc
+    refine outer_spec hC hp hdk hfree hSf V P hj st ⟨hpc, ?_, h14⟩
     rw [hz, upTo_zero, List.append_nil]
     exact I
-  · rw [if_neg hz] at hpc
+  · simp only [hz, ↓reduceIte] at hpc
     obtain ⟨S', x, hx, rfl, hmem, hsame, h12', h13'⟩ := hsetup
     have hm := I.match_t V P 0
     refine I.tail.jump hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
-      (hsame .rsp (by decide)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
+      (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14, .r15], st1.data.regs.get64 r = st.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm1 hsame hr
     refine Eventually.bind (loop_spec hC hp hdk hfree hSf V P hok hj _ 0 st1 rfl
-      { toInv := ⟨by rw [upTo_zero, List.append_nil]; exact B1, (kp .rbx (by decide)).trans I.rbx,
-          (kp .rbp (by decide)).trans I.rbp⟩
+      { toInv := ⟨by rw [upTo_zero, List.append_nil]; exact B1, (kp .rbx (by simp)).trans I.rbx,
+          (kp .rbp (by simp)).trans I.rbp⟩
         r12 := by
           rw [hm1.regs .r12 _ h12']
           simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h14]
@@ -661,10 +662,10 @@ theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
           rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by decide, Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl,
             BitVec.add_zero]
         r13 := by rw [hm1.regs .r13 _ h13']; rfl
-        r14 := (kp .r14 (by decide)).trans h14
-        r15 := (kp .r15 (by decide)).trans h15
+        r14 := (kp .r14 (by simp)).trans h14
+        r15 := (kp .r15 (by simp)).trans h15
         il := Nat.pos_of_ne_zero hz } (by rw [hpc1]; exact hp.label l13))
-      fun st2 h2 ↦ outer_spec hC hp hdk hfree hSf V P hok hj st2 h2
+      fun st2 h2 ↦ outer_spec hC hp hdk hfree hSf V P hj st2 h2
 
 include hC hp hdk hfree hSf V P hok in
 /-- **Rows `j` to `5`**, from row `j`'s head (`0 < j`). -/
@@ -682,24 +683,23 @@ theorem rows_spec : ∀ n j st, 6 - j = n → 0 < j → j ≤ 6 →
   | succ n ih =>
   intro j st hn hj0 hj6 I hpc
   have hj : j < 6 := by omega
-  obtain ⟨hlen, -, -, -, l19, -, hhead, -, -, -, -, -, -, -⟩ := hC.1 j hj
+  obtain ⟨hlen, -, -, l19, -, hhead, -, -, -, -, -, -, -⟩ := hC.1 j hj
   obtain ⟨S', x, hx, rfl, hmem, hsame, h14', h15'⟩ := hhead hj0
   have hm := I.match_t V P 0
   have e8 : (tEnv m0 st.data 0).load 1 (ro j + 8) 8 = cpOf m0.dmem (ra (reg m0 .rdi) j) := by
-    rw [I.tload V P (by omega) 0, cpOf, ra, off, off, add_add_ofNat]
+    rw [I.tload V P (o := ro j + 8) (by unfold ro; omega) 0, cpOf, ra, off, off, add_add_ofNat]
   have e16 : (tEnv m0 st.data 0).load 1 (ro j + 16) 8 = BitVec.ofNat 64 (ncOf m0.dmem (ra (reg m0 .rdi) j)) := by
-    rw [I.tload V P (by omega) 0, ncOf, ra, off, off, add_add_ofNat]
+    rw [I.tload V P (o := ro j + 16) (by unfold ro; omega) 0, ncOf, ra, off, off, add_add_ofNat]
   refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
-    (hsame .rsp (by decide)) (by rw [hpc, Nat.add_zero]) fun st1 B1 hm1 _ hpc1 ↦ ?_
+    (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
-  simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok j hj).2, sl_len (by omega)] at hpc1
   refine Eventually.bind (row_spec hC hp hdk hfree hSf V P hok hj st1
-    ⟨B1, (kp .rbx (by decide)).trans I.rbx, (kp .rbp (by decide)).trans I.rbp⟩
+    ⟨B1, (kp .rbx (by simp)).trans I.rbx, (kp .rbp (by simp)).trans I.rbp⟩
     (by rw [hm1.regs .r14 _ h14']; exact e8) (by rw [hm1.regs .r15 _ h15']; exact e16) ?_)
     fun st2 ⟨hpc2, I2⟩ ↦ ih (j + 1) st2 (by omega) (by omega) (by omega) I2
-      (by rw [hpc2]; congr 2; omega)
+      (addr_eq hpc2 (by simp only [rs]; omega))
   rw [hpc1]
   by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) j) = 0
   · simp only [hz, decide_true, ↓reduceIte]
@@ -713,40 +713,41 @@ theorem end_spec (st : MachineState) (I : Inv rt S σ m0 mp (runRows m0.dmem (re
     (hpc : st.pc = Host.addrOf (k + rs 6)) :
     Eventually (step1 Host.exe) (Done tF rt S σ (runAll m0.dmem (reg m0 .rdi)) m0) st := by
   obtain ⟨hlen, -, l160, -, htest, hcall, hret⟩ := hC.2
-  set T := reg m0 .rdi
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := htest
   have hm := I.match_t V P 0
   refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
-    (hsame .rsp (by decide)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
+    (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
-  have I1 : Inv rt S σ m0 mp _ st1 := ⟨B1, (kp .rbx (by decide)).trans I.rbx, (kp .rbp (by decide)).trans I.rbp⟩
+  have I1 : Inv rt S σ m0 mp _ st1 := ⟨B1, (kp .rbx (by simp)).trans I.rbx, (kp .rbp (by simp)).trans I.rbp⟩
   have hcov : ∀ {Sx : SState}, Sx.reg .rbp = some (.reg .rbp) → Cover tF m0 st1 Sx := by
-    intro Sx hbp r hr
+    intro Sx hbp
+    show ∀ r, calleeSaved r = true → _
+    intro r hr
     cases r <;> first
       | exact absurd hr (by decide)
       | exact .inr ⟨I1.rbp, hbp⟩
-      | exact .inl ⟨8, by decide⟩
-      | exact .inl ⟨16, by decide⟩
-      | exact .inl ⟨24, by decide⟩
-      | exact .inl ⟨32, by decide⟩
-      | exact .inl ⟨40, by decide⟩
-  simp only [PcOk] at hpc1
-  rw [cz_eval (I.tload V P (o := 192) (by decide) 0) (wordOf_lt8 _ _)] at hpc1
-  by_cases hz : wordOf m0.dmem (off T 192) 8 = 0
+      | exact .inl ⟨8, List.mem_cons_self⟩
+      | exact .inl ⟨16, List.mem_cons_of_mem _ List.mem_cons_self⟩
+      | exact .inl ⟨24, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+      | exact .inl ⟨32, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
+      | exact .inl ⟨40, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))⟩
+  rw [cz_eval (I.tload V P (o := 192) (by decide) 0) (LibcWitness.wordOf_lt _ _)] at hpc1
+  by_cases hz : wordOf m0.dmem (off (reg m0 .rdi) 192) 8 = 0
   · simp only [hz, decide_true, ↓reduceIte] at hpc1
-    have hall : runRows m0.dmem T 6 = runAll m0.dmem T := by rw [runAll, ownedBlock_zero hz, List.append_nil]
+    have hall : runRows m0.dmem (reg m0 .rdi) 6 = runAll m0.dmem (reg m0 .rdi) := by rw [runAll, ownedBlock_zero hz, List.append_nil]
     have B1' := B1
     rw [hall] at B1'
     obtain ⟨SR, xR, hxR, rfl, hmemR, hrspR, hsvR, hbpR⟩ := hret
-    exact ret_done V P hdk B1' (rest := [(T, 224), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide)) hxR
+    exact ret_done V P hdk B1' (rest := [((reg m0 .rdi), 224), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide)) hxR
       (V.tEnv_wf (B1.kept P) 0) (I1.match_t V P 0) hmemR hrspR hsvR (hcov hbpR) (by rw [hpc1]; exact hp.label l160)
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [sl_len (by omega)] at hpc1
     obtain ⟨SC, xC, hxC, rfl, hmemC, hrspC, hsvC, hbpC, hrdiC⟩ := hcall
-    have hall : runRows m0.dmem T 6 ++ [(BitVec.ofNat 64 (wordOf m0.dmem (off (off T 192) 8) 8),
-        4 * wordOf m0.dmem (off T 192) 8)] = runAll m0.dmem T := by rw [runAll, ownedBlock_ne hz]
-    refine free_done V P hdk hSf hfree hall B1 (rest := [(T, 224), (gotAddr "free", 8)])
+    have hall : runRows m0.dmem (reg m0 .rdi) 6 ++ [(BitVec.ofNat 64 (wordOf m0.dmem (off (off (reg m0 .rdi) 192) 8) 8),
+        4 * wordOf m0.dmem (off (reg m0 .rdi) 192) 8)] = runAll m0.dmem (reg m0 .rdi) := by rw [runAll, ownedBlock_ne hz]
+    refine free_done V P hdk hSf hfree hall B1 (rest := [((reg m0 .rdi), 224), (gotAddr "free", 8)])
       (sl_in hp (by omega) (by decide)) hxC (V.tEnv_wf (B1.kept P) 0) (I1.match_t V P 0) hmemC hrspC hsvC
       (hcov hbpC) hrdiC ?_ hpc1
     show (tEnv m0 st1.data 0).load 1 200 8 = _
@@ -819,24 +820,25 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     (hS : Sf + 48 ≤ S) (σ : RtState) :
     Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) := by
   intro m0 hpre
-  obtain ⟨-, -, ⟨tr, bc, n, hTr⟩, -⟩ := hpre
   have V := pre_of (by omega) hpre
+  obtain ⟨-, -, ⟨tr, bc, n, hTr⟩, -⟩ := hpre
   have hok := rowsOk_of hTr
   have hSf : Sf ≤ S - 48 := by omega
   obtain ⟨hlen, l0, -, hent, -, -, -⟩ := hC.2
-  obtain ⟨-, -, -, -, l19, -, -, -, -, -, -, -, -, -⟩ := hC.1 0 (by decide)
-  set T := reg m0 .rdi
+  obtain ⟨-, -, -, l19, -, -, -, -, -, -, -, -, -⟩ := hC.1 0 (by decide)
   rw [hp.label l0]
-  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ (runAll m0.dmem T) m0)
-    ⟨m0, Host.addrOf (k + 0)⟩) fun st ⟨hpc, hrsp, hpost⟩ ↦ .done _ ⟨hpc, hrsp, post_of (by omega) hpost⟩
+  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ (runAll m0.dmem (reg m0 .rdi)) m0)
+    ⟨m0, Host.addrOf (k + 0)⟩) fun st h ↦ by
+      obtain ⟨hpc, hrsp, hpost⟩ := h
+      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpost⟩
   -- The prologue (`0` to `11`): the pushes, the trace in RBX, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hrbp1, h14', h15'⟩ := hent
-  let env0 : Env := Env.ofMachine m0 [frm tF m0, (T, 224)] (fun _ ↦ 0) 0
-  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) V.T_obj (V.tWithin (o := 8) (by decide) (by decide)) (by decide)
-  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) V.T_obj (V.tWithin (o := 16) (by decide) (by decide))
+  let env0 : Env := Env.ofMachine m0 [frm tF m0, ((reg m0 .rdi), 224)] (fun _ ↦ 0) 0
+  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 8) (n := 8) (by decide) (by decide)) (by decide)
+  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) (V.tWithin (o := 16) (n := 8) (by decide) (by decide))
     (by decide)
-  have hT224 : Within T 224 T 224 := ⟨Nat.le_refl _, Nat.le_refl _⟩
-  have hTa := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) V.T_obj hT224 (by decide)
+  have hT224 : Within (reg m0 .rdi) 224 (reg m0 .rdi) 224 := ⟨Nat.le_refl _, Nat.le_refl _⟩
+  have hTa := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) (tObj_mem m0) hT224 (by decide)
   have hwf : env0.WF := wf_of_list (fun x hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
@@ -846,12 +848,12 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
       (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
   have hm0 : Match env0 eS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
-      ⟨((frame_rsp (m := m0) (rest := [(T, 224)]) (tF.P + 8) 0).trans (BitVec.add_zero _)).symm,
+      ⟨((frame_rsp (m := m0) (rest := [((reg m0 .rdi), 224)]) (tF.P + 8) 0).trans (BitVec.add_zero _)).symm,
         (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  have e8 : env0.load 1 8 8 = cpOf m0.dmem (ra T 0) := by
+  have e8 : env0.load 1 8 8 = cpOf m0.dmem (ra (reg m0 .rdi) 0) := by
     rw [ra_zero]
     exact LibcWitness.load_of_wordAt ⟨hW8.1.1, rfl⟩
-  have e16 : env0.load 1 16 8 = BitVec.ofNat 64 (ncOf m0.dmem (ra T 0)) := by
+  have e16 : env0.load 1 16 8 = BitVec.ofNat 64 (ncOf m0.dmem (ra (reg m0 .rdi) 0)) := by
     rw [ra_zero]
     exact LibcWitness.load_of_wordAt ⟨hW16.1.1, rfl⟩
   refine df_then hdk (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
@@ -859,7 +861,7 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     (sl_in hp (by omega) (by decide)) hx hwf (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
-  have I0 : Inv rt (S - 48) σ m0 st1.data (runRows m0.dmem T 0) st1 :=
+  have I0 : Inv rt (S - 48) σ m0 st1.data (runRows m0.dmem (reg m0 .rdi) 0) st1 :=
     ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
@@ -869,10 +871,11 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     fun st2 ⟨hpc2, I2⟩ ↦ Eventually.bind (rows_spec hC hp hdk hfree hSf V P hok _ 1 st2 rfl (by decide)
       (by decide) I2 hpc2) fun st3 ⟨hpc3, I3⟩ ↦ end_spec hC hp hdk hfree hSf V P st3 I3 hpc3
   rw [hpc1]
-  by_cases hz : ncOf m0.dmem (ra T 0) = 0
+  by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) 0) = 0
   · simp only [hz, decide_true, ↓reduceIte]
     exact hp.label l19
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte]
+    exact congrArg Host.addrOf (by simp only [rs])
 
 end
 
