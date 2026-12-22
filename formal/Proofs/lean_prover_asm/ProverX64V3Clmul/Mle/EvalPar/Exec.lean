@@ -1,0 +1,207 @@
+module
+
+public import Elf.X64.Sym.WalkCmd
+public import ProverX64V3Clmul.Pool.Basic
+public import ProverX64V3Clmul.Pool.GPowers.Exec
+public import ProverAsm.Heavy
+public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.Sites.MleEvalParSite
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearMleEvalPar
+public import ProverX64V3Clmul.Mle.FillTab.Exec
+public import ProverX64V3Clmul.Mle.EvalPar.Cmpgt
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Pool.Basic
+public meta import ProverX64V3Clmul.Pool.GPowers.Exec
+public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+public meta import Bridge.ProverX64V3Clmul.Code.Field.MultilinearMleEvalPar
+public import ProverX64V3Clmul.Runtime.WakeLoop
+public meta import ProverX64V3Clmul.Runtime.WakeLoop
+public meta import ProverX64V3Clmul.Mle.FillTab.Exec
+public meta import ProverX64V3Clmul.Mle.EvalPar.Cmpgt
+
+/-!
+# `mle_eval_par`'s walks (x86-64)
+
+`MultilinearMleEvalPar.code`, `mle_eval_par(out, table, len, point, n)`: the six pushes and `248`
+bytes of locals (RSP then `F`, `296` below the entry's), `len ≤ 2^n` asserted. A whole table below
+`2^12` words jumps to `mle_eval`; an empty one stores zero. Else `low_vars = min(n, 10)` (asserted
+`≥ 3` and dividing `len`), `packed_eq(point[..low_vars])` into the frame at `F + 152`, `high`
+(`malloc`, `fill_eq_table` on the other coordinates) at `F + 96`, the closure's words at `F + 192`
+to `F + 240`, `num_threads()` slots of 128 bytes (`posix_memalign`) cleared and their view at
+`F + 120`, the environment at `F + 176`. Then the dispatch: `IN_TASK` (`__tls_get_addr`), the
+inline call of the trampoline, or the publication, the wake loop, `drain` and the join. Then
+`IN_TASK` cleared, the slots' values combined into the result, `free` of the slots, `high` and
+`low`, the pops and `ret`.
+
+Every walk's region 0 is the frame: the `312` bytes from `F - 8` (the calls' return slot) to the
+entry's return address (offset `304`); RSP is `F` (offset `8`) between the entry and the epilogue.
+The directive indices are the ingested code's (`.LBB750_<b>` is `.LMultilinearMleEvalPar_<b>`).
+-/
+
+namespace ProverX64V3Clmul.Mle.EvalPar
+
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearMleEvalPar
+open ProverX64V3Clmul.Pool (slice)
+open ProverX64V3Clmul.Pool.GPowers (keepsAll)
+open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
+open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
+
+@[expose] public section
+
+/-- The frame's region: `F - 8` to the entry's return address. -/
+def frameBytes : Nat := 312
+
+/-- The dispatch closure's vtable. -/
+def vtLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.2"
+
+/-- At the entry: region 0 the frame, RSP its offset `304`. -/
+def entryS : SState := init [frameBytes] [(.rsp, .ptr 0 304)]
+
+/-- The empty table: region 1 the result's 24 bytes at RDI. -/
+def emptyS : SState := init [frameBytes, 24] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+
+/-- After a call: region 0 the frame, RSP its offset `8`. -/
+def frS : SState := init [frameBytes] [(.rsp, .ptr 0 8)]
+
+/-- After `packed_eq`, with region 1 `malloc`'s GOT slot. -/
+def mallocS : SState :=
+  (initRo [1] [frameBytes, 8] [(.rsp, .ptr 0 8)]
+    (aliases := [(.label "malloc@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "malloc")
+
+/-- After `fill_eq_table`: region 1 `TOPOLOGY`'s 20 bytes, region 2 `posix_memalign`'s GOT slot. -/
+def topoS : SState :=
+  (initRo [1, 2] [frameBytes, 20, 8] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)]
+    (aliases := [(.label "posix_memalign@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "posix_memalign")
+
+/-- After `__tls_get_addr`: region 1 `TOPOLOGY`, region 2 `IN_TASK` (RAX plus its `@DTPOFF`). -/
+def taskS : SState := initRo [1] [frameBytes, 20, 1] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)] []
+  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoff), 2, 0)]
+
+/-- At `POOL` (`.LBB750_55`'s test): region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`,
+region 3 the `Pool` (at `POOL`'s word). -/
+def lockS : SState := initRo [1, 2] [frameBytes, 12, 8, 640] [(.rsp, .ptr 0 8)]
+  [(poolLabel, 1), (globalPanicCountLabel, 2)] [] [(.load 1 0 8, 3, 0)]
+
+/-- The wake loop's setup: region 0 the `Pool` (R13), region 1 `syscall`'s GOT slot. -/
+def wake0S : SState :=
+  (initRo [1] [640, 8] [(.r13, .ptr 0 0)] (aliases := [(.label "syscall@GOTPCREL", 1, 0)])).withKnownBytes
+    1 0 8 (.label "syscall")
+
+/-- The wake loop's registers: the counter R12, the limit RBX, the workers' array R14, `syscall`'s
+address R15; RBP (`CLOSED`) and R13 (the `Pool`) kept for the join. -/
+def mleWakeRegs : ProverX64V3Clmul.Runtime.WakeLoop.WakeRegs := ⟨.r12, .rbx, .r14, .r15, [.rbp, .r13]⟩
+
+/-- After `drain`: region 0 the `Pool` (R13). -/
+def joinS : SState := init [640] [(.r13, .ptr 0 0)]
+
+/-- The locks' release: region 0 the frame, region 1 the `Pool` (R13, and the frame's word at
+`F + 48`, the dispatch lock), region 2 `GLOBAL_PANIC_COUNT`. -/
+def unlockS : SState := initRo [2] [frameBytes, 640, 8] [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)]
+  [(globalPanicCountLabel, 2)] [] [(.load 0 56 8, 1, 536)]
+
+/-- After the dispatch: region 1 `IN_TASK` (R14). -/
+def doneS : SState := init [frameBytes, 1] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+
+/-- The zeroing loop's body: region 1 the four slots' tag words RDX covers (RDX at offset `384`). -/
+def zero4S : SState := init [frameBytes, 512] [(.rsp, .ptr 0 8), (.rdx, .ptr 1 384)]
+
+/-- The zeroing loop's tail: region 1 the slot at RCX plus RDX. -/
+def zero1S : SState := init [frameBytes, 8] [(.rsp, .ptr 0 8)] []  []
+  [(.bin .add .W64 (.reg .rcx) (.reg .rdx), 1, 0)]
+
+/-- The two lanes of a 128-bit vector register, its atoms. -/
+def atoms2 (r : RegMm) : List Sym := [.vreg r 0, .vreg r 1]
+
+/-- The combine loop's head: region 1 the two slots at RCX; XMM0 and XMM1 zero, XMM3 the running
+value. -/
+def comb2S : SState :=
+  { init [frameBytes, 256] [(.rsp, .ptr 0 8), (.rcx, .ptr 1 0)] with
+    vregs := [(.mm0, [.lit 0, .lit 0]), (.mm1, [.lit 0, .lit 0]), (.mm3, atoms2 .mm3)] }
+
+/-- The combine loop's body (`.LBB750_113`): as `comb2S`. -/
+def comb2bS : SState := comb2S
+
+/-- The combine's last slot: region 1 the slot at RDX; XMM0 zero, XMM3 the running value. -/
+def comb1S : SState :=
+  { init [frameBytes, 128] [(.rsp, .ptr 0 8), (.rdx, .ptr 1 0)] with
+    vregs := [(.mm0, [.lit 0, .lit 0]), (.mm3, atoms2 .mm3)] }
+
+/-- At the frees: region 1 `free`'s GOT slot, region 2 the result's 24 bytes (the frame's word at
+`F + 144`); `F + 32` 16-aligned; XMM3 the result's low 16 bytes. -/
+def freeS : SState :=
+  { (initRo [1] [frameBytes, 8, 24] [(.rsp, .ptr 0 8)] [] [alignFactAt 0 40 16]
+    [(.label "free@GOTPCREL", 1, 0), (.load 0 152 8, 2, 0)]).withKnownBytes 1 0 8 (.label "free") with
+    vregs := [(.mm3, atoms2 .mm3)] }
+
+/-- After `free(slots)`: as `freeS`, XMM3 unknown. -/
+def free1S : SState :=
+  (initRo [1] [frameBytes, 8, 24] [(.rsp, .ptr 0 8)] [] [alignFactAt 0 40 16]
+    [(.label "free@GOTPCREL", 1, 0), (.load 0 152 8, 2, 0)]).withKnownBytes 1 0 8 (.label "free")
+
+/-- After `free(high)`: region 1 `free`'s GOT slot. -/
+def free2S : SState :=
+  (initRo [1] [frameBytes, 8] [(.rsp, .ptr 0 8)]
+    (aliases := [(.label "free@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "free")
+
+/-- Before a call of a stop entry: region 0 the return slot, RSP its end. -/
+def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
+
+end
+
+set_option Elab.async false
+
+/-- The cuts: the empty table (62), the slots (153), the zeroing loops (171, 182, 188, 193), the
+dispatch's split (220), the inline path (333), `drain`'s call (259), the join's loops (264, 275)
+and their end (280), the wake loop (398, 408, 415, 426), the dispatch's end (340), the combine
+loop (378, 431), the frees (447, 454, 463), the epilogue (467), and the blocks that call a stop
+entry or a slow path. -/
+public abbrev cuts : List Nat := [58, 62, 124, 153, 171, 182, 188, 193, 220, 259, 264, 275, 280,
+  328, 333, 340, 358, 378, 398, 408, 415, 426, 431, 447, 454, 463, 467, 476, 481, 486, 492, 495, 501, 504,
+  507, 514, 522, 533, 540, 547, 553, 564, 574, 584, 590]
+
+sym_walk wEntry := run code (jumpTable code) cuts 0 entryS
+sym_walk wEmpty := run code (jumpTable code) cuts 62 emptyS
+sym_walk wHighA := run code (jumpTable code) cuts 46 mallocS
+sym_walk wHigh := run code (jumpTable code) cuts 70 frS
+sym_walk wSlots := run code (jumpTable code) cuts 83 topoS
+sym_walk wSlotsB := run code (jumpTable code) cuts 135 frS
+sym_walk wZero := run code (jumpTable code) cuts 153 frS
+sym_walk wZero4 := run code (jumpTable code) cuts 171 zero4S
+sym_walk wZero1h := run code (jumpTable code) cuts 182 frS
+sym_walk wZero1 := run code (jumpTable code) cuts 188 zero1S
+sym_walk wTls := run code (jumpTable code) cuts 193 frS
+sym_walk wTask := run code (jumpTable code) cuts 204 taskS
+sym_walk wLock := run code (jumpTable code) cuts 220 lockS
+sym_walk wWake0 := run code (jumpTable code) cuts 398 wake0S
+sym_walk wWake := run code (jumpTable code) cuts 408 mleWakeRegs.wakeS
+sym_walk wPark := run code (jumpTable code) cuts 415 mleWakeRegs.parkS
+sym_walk wWoke := run code (jumpTable code) cuts 426 (init [])
+sym_walk wCall := run code (jumpTable code) cuts 259 frS
+sym_walk wJoin0 := run code (jumpTable code) cuts 262 joinS
+sym_walk wClose := run code (jumpTable code) cuts 264 joinS
+sym_walk wSpin := run code (jumpTable code) cuts 275 joinS
+sym_walk wUnlock := run code (jumpTable code) cuts 280 unlockS
+sym_walk wInline := run code (jumpTable code) cuts 333 frS
+sym_walk wDone := run code (jumpTable code) cuts 340 doneS
+sym_walk wComb2 := run code (jumpTable code) cuts 378 comb2S
+sym_walk wBody := run code (jumpTable code) cuts 358 comb2bS
+sym_walk wBody2 := run code (jumpTable code) cuts 364 ((cmpgtAt code 363 wBody.S0).getD wBody.S0)
+sym_walk wBody3 := run code (jumpTable code) cuts 371 ((cmpgtAt code 370 wBody2.S0).getD wBody2.S0)
+sym_walk wComb1 := run code (jumpTable code) cuts 431 comb1S
+sym_walk wComb1b := run code (jumpTable code) cuts 437 ((cmpgtAt code 436 wComb1.S0).getD wComb1.S0)
+sym_walk wFree := run code (jumpTable code) cuts 447 freeS
+sym_walk wFree1 := run code (jumpTable code) cuts 453 free1S
+sym_walk wFree2 := run code (jumpTable code) cuts 454 freeS
+sym_walk wFree3 := run code (jumpTable code) cuts 463 free2S
+sym_walk wExit := run code (jumpTable code) cuts 467 frS
+
+sym_walk wStop58 := run code (jumpTable code) [] 58 stopS
+sym_walk wStop124 := run code (jumpTable code) [] 124 stopS
+sym_walk wStop476 := run code (jumpTable code) [] 476 stopS
+sym_walk wStop481 := run code (jumpTable code) [] 481 stopS
+sym_walk wStop486 := run code (jumpTable code) [] 486 stopS
+sym_walk wStop495 := run code (jumpTable code) [] 495 stopS
+sym_walk wStop533 := run code (jumpTable code) [] 533 stopS
+
+end ProverX64V3Clmul.Mle.EvalPar
