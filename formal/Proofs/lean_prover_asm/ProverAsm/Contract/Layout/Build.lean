@@ -349,7 +349,8 @@ frame before it writes there), the pool's, a scratch's, the GOT's, the read-only
 trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live, pairwise apart, off
 the stack, none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that
 at `stop` the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s
-`Regions` holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
+`Regions` holds; the execution's 296 bytes and the steps' `Blocks`, which the fragment reads while it writes the
+frame, apart from the frame; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the
@@ -374,7 +375,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
       ¬ InRange (tb + dtpoff) 1 p) ∧
     (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S (a.taken ++ tbs) ∧
-    RegionsApart [(rspOf m, loc.frameBytes)] (a.taken ++ tbs) ∧ ScratchPre T sc (a.taken ++ tbs) ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] ((loc.exec m, 296) :: (loc.blocks m, 24) :: (a.taken ++ tbs)) ∧
+    ScratchPre T sc (a.taken ++ tbs) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧

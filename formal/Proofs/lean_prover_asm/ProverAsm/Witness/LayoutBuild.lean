@@ -802,7 +802,8 @@ theorem build_pre :
     rw [traceBlocksB, show argsB.taken = [] by simp [BuildArgs.taken, argsB], List.nil_append]]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
-  · exact regionsApart_of _ _ (by decide)
+  · rw [exec_sB]
+    exact regionsApart_of _ _ (by decide)
   · exact scratchPre _ (by decide)
   · rw [addr_gpt]
     exact regionsApart_of _ _ (by decide)
