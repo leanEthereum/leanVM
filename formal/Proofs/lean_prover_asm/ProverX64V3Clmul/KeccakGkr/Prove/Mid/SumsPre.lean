@@ -46,7 +46,7 @@ theorem pubW_off (he : Entry c) (hr : RunAt c lines bl sp σc d0) {q : BitVec 64
 theorem PubKeep.rtAt (he : Entry c) (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) :
     RtAt c.rt σc m :=
   ProverX64V3Clmul.Runtime.RtAt.of_same ⟨hr.frame.2.1, hr.frame.2.2.1, hr.frame.2.2.2.2.2⟩ hk.kept hk.same
-    (fun q hq ↦ (pubW_off he hr hq).1) fun l hl i hi hq ↦
+    (fun _ hq ↦ (pubW_off he hr hq).1) fun l hl i hi hq ↦
       (pubW_off he hr hq).2 l hl i hi (ProverX64V3Clmul.Mle.FillTab.inRange_self _)
 
 /-- **The workers' scratches at the call's entry.** -/
