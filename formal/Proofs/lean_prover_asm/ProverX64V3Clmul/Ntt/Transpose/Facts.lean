@@ -314,7 +314,7 @@ public theorem entry_at (hx : Ok x) :
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl <;> decide
       rw [byteOf_eq]
-      exact ProverAsm.Witness.X64.Tramp.WordAt.byte (hx.got.1 l hl').1 hi)
+      exact ProverAsm.Runtime.WordAt.byte (hx.got.1 l hl').1 hi)
     (fun _ _ _ h _ hi ↦ entry_out (k := k) hx h hi) trivial
 
 end

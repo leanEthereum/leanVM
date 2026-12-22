@@ -701,7 +701,8 @@ theorem inRegions_scW {T : Nat} (hT : T ≤ 2) {A : List Region} {q : BitVec 64}
     omega
 
 /-- A scratch cell held as `scratchV` is a scratch with no lines. -/
-theorem scratchAt_of {d : DataMem} {c : BitVec 64} (h : HoldsAt d c scratchV) : ScratchAt d c scratchEmpty := by
+theorem scratchAt_of {d : DataMem} {c : BitVec 64} (h : HoldsAt d c scratchV)
+    (hnw : NoWrap c scratchCellBytes) : ScratchAt d c scratchEmpty := by
   have hl : scratchV.length = 40 := by decide
   have w0 := wordAt_slice h 0 (w := 0) (by omega) (by decide)
   rw [show c + BitVec.ofNat 64 0 = c from BitVec.add_zero c] at w0
@@ -711,15 +712,15 @@ theorem scratchAt_of {d : DataMem} {c : BitVec 64} (h : HoldsAt d c scratchV) : 
   exact ⟨w0, wordAt_slice h 8 (w := 0) (by omega) (by decide),
     wordAt_slice h 16 (w := 0x40) (by omega) (by decide), ⟨0, wordAt_slice h 24 (w := 0) (by omega) (by decide), le_refl _⟩,
     ⟨0, wordAt1 hb, Or.inl rfl⟩, by decide, by unfold NoWrap; decide,
-    fun _ h ↦ absurd h (Nat.not_lt_zero _), mapped_of h (by rw [hl]; rfl)⟩
+    fun _ h ↦ absurd h (Nat.not_lt_zero _), mapped_of h (by rw [hl]; rfl), hnw⟩
 
 /-- The workers' scratches, for one or two workers. -/
 theorem tlsScratch_w {e : UInt64} (he : e.toNat ≤ 1) :
     TlsScratch σ1 (1 + e.toNat) scW.tbs scW.off scW.lines (dmT e) := by
   have h0 : ScratchAt (dmT e) (scratchCell (scW.tbs 0) scW.off) scratchEmpty := by
-    rw [cell0_eq]; exact scratchAt_of (holdsIdx 58 rfl)
+    rw [cell0_eq]; exact scratchAt_of (holdsIdx 58 rfl) (by unfold NoWrap scratchCellBytes; decide)
   have h1 : ScratchAt (dmT e) (scratchCell (scW.tbs 1) scW.off) scratchEmpty := by
-    rw [cell1_eq]; exact scratchAt_of (holdsIdx 59 rfl)
+    rw [cell1_eq]; exact scratchAt_of (holdsIdx 59 rfl) (by unfold NoWrap scratchCellBytes; decide)
   have hs : ∀ i < 2, ∀ p, InScratch (scratchCell (scW.tbs i) scW.off) (scW.lines i) p →
       InRegions ([] ++ scW.regions 2) p := fun i hi p hp ↦ by
     rcases hp with hp | hp
@@ -727,7 +728,9 @@ theorem tlsScratch_w {e : UInt64} (he : e.toNat ≤ 1) :
     · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hp⟩
   intro i hi
-  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_, fun _ _ h ↦ h⟩
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ by
+      change InRange 0x40#64 (lineBytes * 0) _ at h; simp [InRange, lineBytes] at h⟩⟩
   · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
   · have cell : ∀ k < 2, InScratch (scratchCell (scW.tbs k) scW.off) (scW.lines k) p →
