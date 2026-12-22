@@ -51,7 +51,7 @@ in `ProverAsm.Statement.ProveCorrect`'s draft, until the entry points are ingest
 The calls that dispatch also write the workers' scratches (`ntt::scratch::SCRATCH`, lane B's `TlsScratch`, part
 of `PoolReady`): every worker's `SCRATCH` at `tbs i + Frames.scratchOff`, the dispatcher's block of thread-local
 storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch may rewrite them (lane B's `ScratchFree`, among
-`DispatchMem`) and leaves them holding some lines (`DispatchRt`'s `TlsScratch`). A thread's first use of its
+`DispatchMem`) and leaves them holding some lines (`DispatchRt`'s `PoolReady`). A thread's first use of its
 `SCRATCH` (state byte `1`) registers the thread's destructor through std's
 `thread_local::destructors::linux_like::register`, which tail-calls `__cxa_thread_atexit_impl` and meets the
 runtime's `CxaThreadAtexitSpec` (`Register.register_spec`, `ProverX64V3Clmul/Code/Runtime/Register.lean`, lane B's
@@ -177,7 +177,7 @@ the statics (`DispatchStatics`); and no byte of the pool's memory or the statics
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
 claim may regrow), or in one of the regions `rs` the call writes. Without it a call could overwrite
 `TOPOLOGY`, `POOL`, the pool or the dispatcher's `WORKER_ID`, and the next dispatch read another pool
-(`DispatchKeepsPool`). `GLOBAL_PANIC_COUNT` is `PanicFree`'s and `RodataSafe`'s. -/
+(`DispatchRt`). `GLOBAL_PANIC_COUNT` is `PanicFree`'s and `RodataSafe`'s. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
     (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   (∀ q, PoolMem pool wp T m.dmem q → ¬ DispatchStatics cell q) ∧
@@ -203,32 +203,33 @@ def DispatchMem (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : S
   scratch m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ PoolMem pool wp T m.dmem p ∨
     ScratchFree σ T sc.tbs sc.off sc.lines m.dmem p
 
-/-- The runtime after a call that dispatches: its invariant holds for `σ'`, the live blocks are apart from its
-memory and from each other and mapped, its GOT slots hold its functions (`GotSlots`), every live block but the
-scratches' lines is still live, and the workers' scratches hold the lines `lines'` (`TlsScratch`, which the
-pool's dispatch gives back). -/
-def DispatchRt [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches)
-    (lines' : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
-  RtAt rt σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧ TlsScratch σ' T sc.tbs sc.off lines' d
+/-- **The runtime and the pool after a call that dispatches**, from `m` to `m'`, the workers' scratches going from
+`sc`'s lines to `lines'`: the runtime's invariant holds for `σ'`, the live blocks are apart from its memory and
+from each other and mapped, its GOT slots hold its functions (`RtAt`); every live block but the scratches' old
+lines and the blocks `freed` the call may hand back is still live; the pool is ready for the next dispatch with
+the scratches holding `lines'` (`PoolReady`: `TOPOLOGY`, the pool between two dispatches, `NoPanic` in it, which
+the join re-establishes, lane B's `PoolAt.of_join`, the dispatcher's `WORKER_ID` word at `cell`, kept:
+`PubPre.of_join`, and `TlsScratch`, which the pool's dispatch gives back); no pool memory that was not the pool's
+before (the workers' array and the parkers' words unchanged), so what was apart from the pool's memory still is;
+and the runtime owns only what it owned, what was unmapped, the blocks `freed` and the scratches' old lines (as
+the pool's `RtStep`): the call gives it no other byte, so a caller's slot it wrote stays the caller's. -/
+def DispatchRt [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (freed : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) :
+    Prop :=
+  RtAt rt σ' m'.dmem ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∉ freed → b ∈ σ'.live) ∧
+    PoolReady σ' T pool wp cell { sc with lines := lines' } m'.dmem ∧
+    (∀ q, PoolMem pool wp T m'.dmem q → PoolMem pool wp T m.dmem q) ∧
+    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (freed ++ sc.blocks T) p
 
-/-- **What a dispatch leaves for the next one**: the pool between two dispatches again (`PoolAt`, `NoPanic` in
-it: the join re-establishes it, lane B's `PoolAt.of_join`), `TOPOLOGY` (`TopologyAt`) and the dispatcher's
-`WORKER_ID` word at `cell` (kept: `PubPre.of_join`), and no pool memory that was not the pool's before (the
-workers' array and the parkers' words unchanged), so what was apart from the pool's memory still is. -/
-def DispatchKeepsPool [Kraken.Labels] (pool wp cell : BitVec 64) (T : Nat) (m m' : MachineData) : Prop :=
-  TopologyAt T m'.dmem ∧ PoolAt pool wp T m'.dmem ∧ (∃ w0, ProverAsm.Runtime.WordAt m'.dmem cell 8 w0) ∧
-    ∀ q, PoolMem pool wp T m'.dmem q → PoolMem pool wp T m.dmem q
-
-/-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime after it
-(`DispatchRt`, the scratches holding `lines'`), the pool ready for the next dispatch (`DispatchKeepsPool`), the
-callee-saved registers and the mapped memory kept, the direction flag clear (the caller's next callees, `free` and
-`memcpy` after `transform`, ask it), and memory `d` up to `DispatchMem` and `W`, but for the heap
-blocks handed out during the call and still live, no scratch line (`NewLive`, as the pool's `DrainPost`): their
-bytes are `d`'s, so that the blocks a claim allocates and keeps hold what `d` (its effect) says. -/
+/-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime and the pool
+after it (`DispatchRt`, the scratches holding `lines'`, no block freed), the callee-saved registers and the mapped
+memory kept, the direction flag clear (the caller's next callees, `free` and `memcpy` after `transform`, ask it),
+and memory `d` up to `DispatchMem` and `W`, but for the heap blocks handed out during the call and still live, no
+scratch line (`NewLive`, as the pool's `DrainPost`): their bytes are `d`'s, so that the blocks a claim allocates
+and keeps hold what `d` (its effect) says. -/
 def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  ∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem ∧ DispatchKeepsPool pool wp cell T m m' ∧ Saved m m' ∧
-    m'.df = false ∧
+  ∃ lines', DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
     SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
@@ -759,7 +760,7 @@ window holding the codeword's rows, or, deferred, their state before the layers 
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
 what code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
-dispatch (`DispatchPost`'s `DispatchKeepsPool`: `commit_keeping` calls `transform` once a window). -/
+dispatch (`DispatchPost`'s `DispatchRt`: `commit_keeping` calls `transform` once a window). -/
 def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
@@ -824,7 +825,7 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
-write; the pool ready for the next dispatch (`DispatchKeepsPool`). -/
+write; the pool ready for the next dispatch (`DispatchRt`). -/
 def RowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (N start numNtts : Nat) (lane : Nat → Array K) (positions : List Nat) (m m' : MachineData) : Prop :=
   let out := positions.flatMap fun q ↦ (List.range numNtts).map fun l ↦ codewordAt N start lane q l
@@ -945,14 +946,16 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
 the message, `rowWords` a row; `rowWords` at `rowWords`; at `tree` the tree of `committedWord`, cut at its
 cut. The result's heap blocks are fresh; memory changes only in the result's fields, the frame's slots and what
-code that dispatches may write; RSP is as at the start, and the live registers and slots hold their values. -/
-def CommitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
+dispatch (`DispatchRt`'s `PoolReady`: `ood_sample`'s dispatches follow, `OodPre` asks it); RSP is as at the
+start, and the live registers and slots hold their values. -/
+def CommitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m m' : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m; let N := logN - 6 + ρ
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := rowWordsOf nLanes
   let word := committedWord logN ρ msg
   ∃ σ' ev tb np, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    (∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem) ∧ Kept m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [] lines' m m') ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions (loc.results m) p ∨ InRegions (loc.frame m) p) ∧
     DigestsAt m'.dmem (loc.root m) [treeRoot N word] ∧
@@ -971,7 +974,8 @@ def CommitSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
     (loc : CommitLoc) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
-    FragmentOrStop start stop (CommitPre rt S σ T pool wp cell sc loc msg) (CommitPost rt S σ T pool wp sc loc msg)
+    FragmentOrStop start stop (CommitPre rt S σ T pool wp cell sc loc msg)
+      (CommitPost rt S σ T pool wp cell sc loc msg)
 
 /-- Where `ood_sample`'s arguments and result are at the fragment's start: the `ProverState`, the stack's
 address and word count, `log_n`, the claim, the enclosing frame's slots the fragment clobbers, the
@@ -1053,17 +1057,17 @@ multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` fold
 of another size is another polynomial); the sponge after drawing `z` and absorbing the value; the value's bytes
 appended to the proof, whose buffer stays or is regrown (`Regrown`: `realloc` may grow it in place); the claim
 `Point { low_point: z, offset: 0, value }`, its point in a fresh heap block. Memory changes only in the
-arguments' regions but the stack, the frame's slots and what code that dispatches may write; RSP is as at the
-start, and the live registers hold their values. -/
-def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+arguments' regions but the stack, the frame's slots and what code that dispatches may write; the runtime and the
+pool after it as `DispatchRt` states, the proof's old buffer the one block it may free; RSP is as at the start,
+and the live registers hold their values. -/
+def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
     (m m' : MachineData) : Prop :=
   let z := (sampledN sponge (loc.logN m)).1
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
-    rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ Kept m.dmem m'.dmem ∧
-    (∀ b ∈ σ.live, b ≠ (buf, cap0) → b ∉ sc.blocks T → b ∈ σ'.live) ∧
-    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m m') ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
@@ -1079,7 +1083,7 @@ def OodSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (s
     Prop :=
   ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
     FragmentOrStop start stop (OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
-      (OodPost rt S σ T pool wp sc loc sponge proof buf cap0 stack)
+      (OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
 
 /-! ## At `cpu::prove_execution`'s site -/
 
