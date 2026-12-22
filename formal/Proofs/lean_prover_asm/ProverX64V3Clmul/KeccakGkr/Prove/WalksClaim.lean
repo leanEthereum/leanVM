@@ -77,6 +77,8 @@ theorem w253_ok : w253.S0.reg .rsp = some (.ptr 0 8) ∧ w253.S0.reg .rdi = some
     w253.S0.reg .r9 = some (.bin .sub .W64 (.var 56) (.lit 1)) ∧
     writesWithin w253.S0 lim0 = true ∧ writesWithin w253.S0 [(0, 8, 1576)] = true := by
   heavy_decide
+/-- `w253`'s writes in the frame: the callee's stack and code offset `456` only. -/
+theorem w253_fine : writesWithin w253.S0 [(0, 8, 16), (0, 472, 480)] = true := by heavy_decide
 /-- The fourth division, `divl %r9d`. -/
 theorem code_252 : WitnessProve.code[252]? = some (divDir .W32 .r9) := by heavy_decide
 theorem e207 : callOk2 [] [] [] c199 c207 8 w199.S1 lim0 [cstk] [] = true := by

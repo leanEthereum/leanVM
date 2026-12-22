@@ -52,10 +52,10 @@ structure P156 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0 ∧
       PV c ((g 43, 24 * c.output.weights.length) :: ptBl c g) [((g 38).toNat, pointM c)] g d)
 
-/-- **The weights cloned** (`c163`, `c170`): the clone's pointer `8`-aligned (`malloc`'s, or the
-empty `Vec`'s dangling `8`). -/
+/-- **The weights cloned** (`c163`, `c170`): the clone's pointer nonzero and `8`-aligned
+(`malloc`'s, or the empty `Vec`'s dangling `8`). -/
 def P170 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PG c g ∧ g 44 = BitVec.ofNat 64 c.output.weights.length ∧ (g 43).toNat % 8 = 0 ∧
+  PG c g ∧ g 44 = BitVec.ofNat 64 c.output.weights.length ∧ (g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0) ∧
     PV c (clBl c g) (vs170 c g) g d
 
 /-- **Before the third division** (`c181`): `depth` at most `12`, AX `24` (ghost `59`), the
@@ -73,7 +73,7 @@ a block of the run of `384` bytes. -/
 structure P199 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   res : (g 47 = 0 ∧ PV c (clBl c g) (vs170 c g) g d) ∨
     (g 47 ≠ 0 ∧ (g 47).toNat % 8 = 0 ∧ PV c ((g 47, 384) :: clBl c g) (vs170 c g) g d)
 
@@ -207,7 +207,7 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     have h44 : g' 44 = BitVec.ofNat 64 c.output.weights.length := hl40
     have hwb : wBl c g' = [] := by unfold wBl; simp [h0]
     refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega) (by simp at hi; omega), h44,
-      by rw [h43]; rfl, ?_⟩
+      ⟨by rw [h43]; decide, by rw [h43]; rfl⟩, ?_⟩
     rw [clBl, hwb, List.nil_append, hpb]
     have hw0 : c.output.weights = [] := List.eq_nil_of_length_eq_zero h0
     refine ⟨(hV'.regh hkg).pk, hV'.pos, fun v hv ↦ ?_, fun q ⟨v, hv, i, hi, hq⟩ ↦ ?_⟩
@@ -337,7 +337,7 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
       (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
         fun b hb ↦ hrun1.headApart hV1.pk.disj (List.mem_cons_of_mem _ hb) (hdst p hp),
         fun hv ↦ hrun1.headApart hV1.pk.disj hptB (hdst p hp) (hpt p hv)⟩)
-      (fun d hVd hcopy hsame ↦ ⟨hG, hP.g44, hal, ?_⟩)).mono fun _ h ↦ .inr ⟨_, h⟩
+      (fun d hVd hcopy hsame ↦ ⟨hG, hP.g44, ⟨hne, hal⟩, ?_⟩)).mono fun _ h ↦ .inr ⟨_, h⟩
   · -- the precondition
     refine memcpyPre_mk (hrun1.rtPre he hr1).1 (fun i hi ↦ ?_) (fun i hi ↦ ?_) ?_ ?_
       (by rw [hn]; omega) (fun i hi hin ↦ ?_) (fun i hi hin ↦ ?_)

@@ -37,7 +37,7 @@ of the run holding `eq` of the instance, nonzero and `8`-aligned. -/
 structure P244 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   pv : PV c ((g 52, 24 * (g 51).toNat) :: clBl c g)
     (vs170 c g ++ [((g 52).toNat, (eqM c).toList)]) g d
   eqLen : g 53 = BitVec.ofNat 64 (eqM c).size ∧ (eqM c).size ≤ (g 51).toNat ∧
@@ -204,7 +204,8 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       d'.dmem.get? q = d.dmem.get? q)
     {nb : Region} (hnb0 : 0 < nb.2) (hnbl : nb ∈ σ2.live)
-    (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone)
+    (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone ∨
+      ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
     (hnbL : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       ¬InRange nb.1 nb.2 p)
     (hdf : d'.df = false) {nv : List LeanVM.Parameters.E}
@@ -219,8 +220,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
   have hR := hr.dispatch he hf hW' hkeep hdisp hnew harr h.pos (nb := [nb]) fun b hb ↦ by
     rw [List.mem_singleton] at hb
     subst hb
-    exact ⟨hnbl, fun p hp ↦ ⟨(hnbB p hp).elim .inl fun h ↦ .inr (.inl h),
-      fun i hi hl ↦ hnbL i hi p hl hp⟩⟩
+    exact ⟨hnbl, fun p hp ↦ ⟨hnbB p hp, fun i hi hl ↦ hnbL i hi p hl hp⟩⟩
   have hkb : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → d'.dmem.get? p = d.dmem.get? p :=
     fun b hb p hp ↦ blockByte_dispatch he hr hf hW' hb hp
   have hnwN : nb.1.toNat + nb.2 ≤ 2 ^ 64 := hR.blockNw List.mem_cons_self
@@ -233,9 +233,10 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
   · -- the new block is apart from the run's: its bytes were the runtime's or unmapped
     refine apart_of_bytes hnb0 (h.pos b hb) fun i hi hin ↦ ?_
     obtain ⟨hno, hmap⟩ := hr.block_off hb (inRange_of_lt _ hi)
-    rcases hnbB _ hin with h' | h'
+    rcases hnbB _ hin with h' | h' | h'
     · exact hno h'
     · exact not_isNone_of_isSome hmap h'
+    · exact (hr.blOff b hb _ (inRange_of_lt _ hi)).1 (.inl (.inr (.inr h')))
   · rcases List.mem_append.mp hv with hv | hv
     · exact vals_agree h.vals (fun p hp ↦ by
         obtain ⟨b, hb, hin⟩ := h.inBl p hp
@@ -437,7 +438,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     hkeep hdisp hnew harr (nb := (buf, 24 * N)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
-      exact hown j hj)
+      exact (hown j hj).imp_right .inl)
     hnb hdf2 (nv := (eqM c).toList) ?_ (by rw [hmL])
   · refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi; omega) (by simp at hi; omega)
         (by simp at hi; omega), hw, by rw [hk 43 (by decide) (by decide) (by decide)]; exact h43,

@@ -43,7 +43,7 @@ the run holding `muM`. -/
 structure P207 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   ne : g 47 ≠ 0
   pv : PV c ((g 47, 384) :: clBl c g) (vs170 c g ++ [((g 47).toNat, muM c)]) g d
 

@@ -46,7 +46,7 @@ frame at code offset `576`. -/
 structure P218 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   ne : g 47 ≠ 0
   pv : PV c ((g 47, 384) :: clBl c g) (vs170 c g ++ [((g 47).toNat, muM c)]) g d
   mu0 : Mu0 c g
@@ -56,7 +56,7 @@ structure P218 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
 structure P220 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   pv : PV c (clBl c g) (vs170 c g) g d
   mu0 : Mu0 c g
   rest : FVal c 576 ((muM c).drop 1) d
@@ -65,7 +65,7 @@ structure P220 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
 structure P227 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
-  al43 : (g 43).toNat % 8 = 0
+  al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
   pv : PV c (clBl c g) (vs170 c g) g d
   mu0 : Mu0 c g
   rest : FVal c 1584 ((muM c).drop 1) d
