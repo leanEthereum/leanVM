@@ -46,12 +46,12 @@ def insertionLabel : Label :=
 def driftsortLabel : Label :=
   "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort6stable14driftsort_mainjNCINvMNtCsgFX3jaOk65H_5alloc5sliceSj11sort_by_keyTINtNtB8_3cmp7ReversejEjENCNvNtCs2L9M1WNSt1a_8verifier11multilinear13stack_offsets0E0INtNtB18_3vec3VecjEEB2i_"
 
-/-- The C functions `stack_offsets` calls through their GOT slots. -/
-def stackOffsetsGot : List Label := ["malloc", "calloc", "free"]
+/-- The C functions `stack_offsets` and its sort call through their GOT slots. -/
+def stackOffsetsGot : List Label := ["malloc", "calloc", "free", "memcpy"]
 
-/-- The C functions `driftsort_main` calls through their GOT slots (its buffer, above `512`
-elements). -/
-def driftsortGot : List Label := ["malloc", "free"]
+/-- The C functions `driftsort_main` and its callees call through their GOT slots: its buffer, above
+`512` elements, and the merges' copies. -/
+def driftsortGot : List Label := ["malloc", "free", "memcpy"]
 
 /-! ## The sort -/
 

@@ -179,7 +179,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
       · unfold Apart; rw [hrdx, h56, h72]; omega
   -- the GOT slots of `malloc` and `free`
   obtain ⟨-, -, -, -, -, -, -, -, ⟨hgot, -⟩, -⟩ := pre_parts hpre
-  have hsub : driftsortGot.Sublist stackOffsetsGot := .cons_cons _ (.cons _ (.refl _))
+  have hsub : driftsortGot.Sublist stackOffsetsGot := by decide
   have hgk : ∀ {l}, l ∈ driftsortGot → ∀ i < 8, Kind σ0 S m0 σ1 (gotAddr l + BitVec.ofNat 64 i) 1 :=
     fun hl i hi => got_mine hpre (hsub.subset hl) hi
   have hgot1 : GotOwn σ1 Sr [(reg st1.data .rdi, 8 * (List.range sizes.length).length),
