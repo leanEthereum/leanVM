@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelGkr",
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
+  "ProverAsmCommitKeepX64",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
 ]
@@ -208,6 +209,13 @@ globs = ["ProverAsm.Model.Whir.+"]
 name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
+
+# `whir::commit_keeping` inlined into `cpu::prove_execution`, its machine code against `CommitSpec`, through the
+# symbolic executor's cuts (`ProverAsm/Commit/X64/Keep/`).
+[[lean_lib]]
+name = "ProverAsmCommitKeepX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Keep.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractWhir"
