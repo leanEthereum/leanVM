@@ -55,6 +55,12 @@ variable {β : Type} {pl : Nat → LeanVM.Protocol.Verifier.KeccakClaim →
   {pf0 : List UInt8} {d i : Nat} {cl cl' : LeanVM.Protocol.Verifier.KeccakClaim}
   {sp sp' : Sponge} {pf pf' : List UInt8}
 
+/-- **The invariant from its definition**: the layers left and then `k` complete `whole`. -/
+theorem Cont.intro
+    (h : ∀ r, drive ((ProverAsm.Model.KeccakGkr.layersM pl (List.range' i (d - i)) cl).bind k) sp
+      pf = some r → drive whole sp0 pf0 = some r) :
+    Cont pl k whole sp0 pf0 d i cl sp pf := h
+
 /-- **One layer**: layer `i` run to the claim `cl'`, the loop continues from `i + 1`. -/
 theorem Cont.step (h : Cont pl k whole sp0 pf0 d i cl sp pf) (hi : i < d)
     (hl : drive (pl i cl) sp pf = some (cl', sp', pf')) :

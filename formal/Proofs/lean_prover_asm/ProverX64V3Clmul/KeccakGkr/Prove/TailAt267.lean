@@ -101,6 +101,9 @@ structure P267 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   inst : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 41).toNat c.output.instance
   /-- `segments`, `24 / depth` (ghost `56`; code `456` holds it less one). -/
   g56 : g 56 = BitVec.ofNat 64 (24 / c.w.shape.depth)
+  /-- `block_weights`' length, `64 · 2^slot_log` (`ProvePre.bws`): `step_sums` and `to_vec` see a
+  nonempty table. -/
+  bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
 
 end
 

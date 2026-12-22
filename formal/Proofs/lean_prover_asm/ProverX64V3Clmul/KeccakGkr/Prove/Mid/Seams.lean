@@ -281,6 +281,8 @@ structure P702 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 60).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
+  /-- `block_weights`' length (`P267.bws`). -/
+  bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
   /-- Table 0's slots (buffer `103`, capacity `104`) and table 1's (`105`, `106`). -/
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
@@ -297,6 +299,8 @@ structure P883 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 60).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
+  /-- `block_weights`' length, `64 · 2^slot_log`: `to_vec`'s clone (`1210`–`1227`) allocates. -/
+  bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
   groups : GroupsAt d.dmem (g 101) (groupsM c) (slotsBuf g) fun k ↦ (slotsM c k).length
