@@ -58,7 +58,7 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 omit [Host] in
 /-- Row `j`'s ghost is the row the closure reads. -/
 theorem rowV_eq {g : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : LaneG a g s i c) {j : Nat}
-    (hj : j < 4) : g (rowV s j) = inRow a j i := by
+    (hj : j < 4) : g (rowV s j) = inRow a.shape a.src j i := by
   cases s with
   | false =>
     obtain ⟨hs, -⟩ := hL.src_false
@@ -90,53 +90,6 @@ theorem TailG.nz (h : QuadPre S a m0) {s : Bool} {g : Nat → BitVec 64} {d : Ma
   rw [h46]
   exact srow_ne h hs hi (by simp) hn0
 
-/-- No byte of the block is outer memory's stack part. -/
-theorem blk_not_out (h : QuadPre S a m0) (hS : 800 ≤ S) {x : BitVec 64}
-    (hx : InRange a.blk (8 * a.be) x) : ¬Out 680 S m0 x := by
-  obtain ⟨hS0, -⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  rw [offStack_iff hS0] at hbo
-  rw [inRange_iff (blk_nw h)] at hx
-  rw [out_iff hS0 hS]
-  omega
-
-/-- No byte of the source's block is outer memory's stack part. -/
-theorem src_not_out (h : QuadPre S a m0) (hS : 800 ≤ S) {p : BitVec 64} {len : Nat}
-    (hs : a.src = some (p, len)) {x : BitVec 64} (hx : InRange (a.shape.srcBlk p) (8 * a.be) x) :
-    ¬Out 680 S m0 x := by
-  obtain ⟨hS0, -⟩ := stack_facts h
-  obtain ⟨hsnw, hso, -, -⟩ := src_facts h hs
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  rw [inRange_iff hsnw] at hx
-  rw [out_iff hS0 hS]
-  omega
-
-/-- A byte of row `j`'s chunk of `32` bytes at lane `c` is in the block. -/
-theorem chunk_blk (h : QuadPre S a m0) {i c j : Nat} (hi : i < a.q) (hj : j < 4) (hc : c + 4 ≤ a.n)
-    {u : Nat} (hu : u < 32) :
-    InRange a.blk (8 * a.be) (a.shape.row j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
-  have hnw := blk_nw h
-  have hin := a.shape.chunk_in (w := 4) hi (by simpa using hj) (by simpa using hc) (by decide)
-  simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at hin
-  rw [Shape.row_chunk, addr_add, inRange_iff hnw]
-  simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk]
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
-
-/-- A byte of the source's row `j`'s chunk at lane `c` is in the source's block. -/
-theorem chunk_src (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len))
-    {i c j : Nat} (hi : i < a.q) (hj : j < 4) (hc : c + 4 ≤ a.n) {u : Nat} (hu : u < 32) :
-    InRange (a.shape.srcBlk p) (8 * a.be)
-      (a.shape.srow p j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
-  obtain ⟨hsnw, -⟩ := src_facts h hs
-  have hin := a.shape.chunk_in (w := 4) hi (by simpa using hj) (by simpa using hc) (by decide)
-  simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at hin hsnw
-  rw [Shape.srow_chunk, addr_add, inRange_iff hsnw]
-  simp only [QuadArgs.shape_q, QuadArgs.shape_n]
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
-
 /-- **The regions of a cut with the rows' first halves at lane `c`**: none is outer memory, its
 dirty chunks are the block's. -/
 theorem ld_regs (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} {g : Nat → BitVec 64}
@@ -147,7 +100,7 @@ theorem ld_regs (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} {g :
     (∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
       ∀ u < n, ¬Out 680 S m0 (b + BitVec.ofNat 64 u)) ∧
     (∀ j < 4, (A.envAt k g d).regions[13 + j]? = some (a.shape.row j i + BitVec.ofNat 64 (8 * c), 32)) ∧
-    (∀ j < 4, (A.envAt k g d).regions[ldReg s j]? = some (inRow a j i + BitVec.ofNat 64 (8 * c), 32)) := by
+    (∀ j < 4, (A.envAt k g d).regions[ldReg s j]? = some (inRow a.shape a.src j i + BitVec.ofNat 64 (8 * c), 32)) := by
   have hreg : ∀ j, (A.regions g)[13 + j]? = (ldX s)[j]?.map fun p => (g p.1, p.2) :=
     regions_hi (B := A.toCut) hBrs (m := 13) rfl g
   have hblk : ∀ j < 4, (A.regions g)[13 + j]? = some (a.shape.row j i + BitVec.ofNat 64 (8 * c), 32) :=
@@ -176,7 +129,7 @@ theorem ld_regs (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} {g :
       by_cases hj4 : j < 4
       · rw [hblk j hj4] at hr
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
-        exact blk_not_out h hS (chunk_blk h hi hj4 hc hu) hx
+        exact blk_not_out h hS (chunk_blk h hi hj4 hc (by decide) hu) hx
       · cases s with
         | false => simp [ldX] at hj; omega
         | true =>
@@ -184,7 +137,7 @@ theorem ld_regs (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} {g :
           have hj' : j - 4 < 4 := by simp [ldX] at hj; omega
           rw [show 13 + j = 17 + (j - 4) by omega, hsr p len hs rfl _ hj'] at hr
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
-          exact src_not_out h hS hs (chunk_src h hs hi hj' hc hu) hx
+          exact src_not_out h hS hs (chunk_src h hs hi hj' hc (by decide) hu) hx
   · show (A.regions g)[ldReg s j]? = _
     unfold ldReg inRow
     cases s with
@@ -250,7 +203,7 @@ theorem to_cL {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : Qua
     (hev : k' % 2 = 0 → c < a.n ∧ a.n < c + 4)
     (hodd : k' % 2 = 1 → c + 4 < a.n ∧ ChunkG a g i c ∧ (s = true → SrcG a g i c))
     (hlanes : LanesG a.shape m0.dmem i c a.n 120 (gOf σ (A.envAt k g st.data)) (halfL k'))
-    (hsrc : src.eval (A.envAt k g st.data) = inRow a (k' / 2) i + BitVec.ofNat 64 (8 * (c + 4 * (k' % 2))))
+    (hsrc : src.eval (A.envAt k g st.data) = inRow a.shape a.src (k' / 2) i + BitVec.ofNat 64 (8 * (c + 4 * (k' % 2))))
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n - (c + 4 * (k' % 2)))))
     (hpos : c + 4 * (k' % 2) < a.n) (hle : a.n ≤ c + 4 * (k' % 2) + 4) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k')
@@ -259,11 +212,12 @@ theorem to_cL {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : Qua
   have hRE : E.regions = R13 a m0 ++ L.map fun p => (g p.1, p.2) := hR
   have hscr := frames_scr (R := R13 a m0) h hS rfl rfl hRE (lim := frL) (by decide)
   have hlow : ∀ j < 120, gOf σ E j = g j := fun j hj => gOf_below hj hk
-  refine (ld_call hmc hSm h hS hA hb (by rw [hR]; rfl) hnout hd hm hpc rfl hok hscr
+  refine (ld_call hmc (by omega) h hS (bo := 40) (by decide) hA hb (by rw [hR]; rfl) hnout hd hm hpc
+    rfl hok hscr
     (fun d2 x hx => .inl (covered_all (gC_gok _ _ _ _ _) hcov hx)) hB hrsp hrdi hrsi hrdx hzw
     (Q := fun g' d => PL S a m0 s k' g' d ∧ g' 41 = g 41)
-    (j := k' / 2) (l := c + 4 * (k' % 2)) (r := a.n - (c + 4 * (k' % 2))) ht.2.1 (by omega) hrows
-    (by omega) (by omega) (by omega) (by omega) hsrc hlen fun d2 hb2 hrows2 hbuf => ?_).mono
+    (j := k' / 2) (l := c + 4 * (k' % 2)) (r := a.n - (c + 4 * (k' % 2))) ht.2.1 (by simp; omega) hrows
+    (by omega) (by omega) (by omega) (by simp; omega) hsrc hlen fun d2 hb2 hrows2 hbuf => ?_).mono
     fun _ hs => Lone.At2.split hs
   refine ⟨⟨i, c, ht.keep rfl hk hb2, hev, fun h1 => ?_, hrows2, hlanes, fun t ht4 htn => ?_⟩,
     hlow 41 (by omega)⟩
@@ -336,7 +290,7 @@ theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
     (hN : a.n - c ∉ Rn → k' < 8 ∧ (k' % 2 = 0 → c < a.n ∧ a.n < c + 4) ∧
       (k' % 2 = 1 → c + 4 < a.n ∧ ChunkG a g i c ∧ (s = true → SrcG a g i c)) ∧
       LanesG a.shape m0.dmem i c a.n 120 (gOf σN (A.envAt k g st.data)) (halfL k') ∧
-      src.eval (A.envAt k g st.data) = inRow a (k' / 2) i + BitVec.ofNat 64 (8 * (c + 4 * (k' % 2))) ∧
+      src.eval (A.envAt k g st.data) = inRow a.shape a.src (k' / 2) i + BitVec.ofNat 64 (8 * (c + 4 * (k' % 2))) ∧
       len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n - (c + 4 * (k' % 2)))) ∧
       c + 4 * (k' % 2) < a.n ∧ a.n ≤ c + 4 * (k' % 2) + 4)
     (hE : a.n - c ∉ Re → c < a.n ∧
@@ -349,9 +303,9 @@ theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
     fun x hx => (hd x hx).elim (fun hx => .inr (frames_scr (R := R13 a m0) h hS rfl rfl
       (E := A.envAt k g st.data) hR (lim := frD) (by decide) x hx)) .inl
   refine At2.walkT hp hA hw (dead := fun lf => Dead s R lf.conds) hchk
-    (fun lf _ hdd => unreached (A := tA) hdd hr hv hnz hc32) fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
+    (fun lf _ hdd => unreached (A := tA s) hdd hr hv (nzOf_ok hnz) hc32) fun lf _ hl st' ⟨hm, hcs, hpc⟩ => ?_
   have hnot : ∀ {R' : List Nat}, Dead s R' lf.conds = true → a.n - c ∉ R' :=
-    fun hdd hr' => unreached (A := tA) hdd hr' hv hnz hc32 hcs
+    fun hdd hr' => unreached (A := tA s) hdd hr' hv (nzOf_ok hnz) hc32 hcs
   unfold ldLive at hl
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range,
     and_assoc] at hl
@@ -408,7 +362,7 @@ theorem regsX (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} (hrs :
       InLim (A.envAt k g st.data) frD x ∨ InRange a.blk (8 * a.be) x) ∧
     (A.envAt k g st.data).regions[4]? = some (fBase 680 m0, 680) ∧
     (∀ j < 4, (A.envAt k g st.data).regions[ldReg s j]? =
-      some (inRow a j i + BitVec.ofNat 64 (8 * c), 32)) := by
+      some (inRow a.shape a.src j i + BitVec.ofNat 64 (8 * c), 32)) := by
   have hR := rsX_R (B := A.toCut) hrs hA.fixed.base_eq
     ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG
   obtain ⟨hnout, hblk, hld⟩ := ld_regs (k := k) (d := st.data) h hS hrs hR hi hc hL hch hsrc
@@ -420,7 +374,7 @@ theorem regsX (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} (hrs :
     subst hqj
     rw [hblk j hj] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-    have := chunk_blk h hi hj hc (u := x.toNat - (a.shape.row j i + BitVec.ofNat 64 (8 * c)).toNat)
+    have := chunk_blk h hi hj hc (by decide) (u := x.toNat - (a.shape.row j i + BitVec.ofNat 64 (8 * c)).toNat)
       (by simp only at h1 h2; omega)
     rwa [show a.shape.row j i + BitVec.ofNat 64 (8 * c) +
         BitVec.ofNat 64 (x.toNat - (a.shape.row j i + BitVec.ofNat 64 (8 * c)).toNat) = x by
@@ -462,7 +416,7 @@ theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     rw [hhalf, show [(0, kk / 2, 0), (0, kk / 2, 1)] =
       [(0, kk / 2, 0)] ++ [(0, kk / 2, 1)] from rfl, ← List.append_assoc]
     refine lanes_snoc (lanes_snoc (lanes_keepK rfl hlanes hkσ) ?_) (lanes_pad (by simp; omega))
-    have := lanes_buf (m0 := m0) (a := a) (E := E) (g' := gOf σ E) (k := kk) hR4
+    have := lanes_buf (E := E) (g' := gOf σ E) (k := kk) hR4
       hbuf fun t ht => by
         show (sv σ _).eval E = _
         rw [hk2, hsv t ht]
@@ -534,7 +488,7 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       (E := E) hR (lim := frD) (by decide) x hx)) .inl) hs
   have hb1 : ∀ t < 4, c + 4 * 1 + t < a.n →
       kg (gOf σ E) (gh 120 0 (kk / 2) 1 t) = a.shape.val m0.dmem i (c + 4 * 1 + t) 0 (kk / 2) := by
-    have := lanes_buf (m0 := m0) (a := a) (E := E) (g' := gOf σ E) (k := kk) hR4
+    have := lanes_buf (E := E) (g' := gOf σ E) (k := kk) hR4
       hbuf fun t ht => by
         show (sv σ _).eval E = _
         rw [hk2, hsv t ht]
@@ -566,7 +520,7 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       · rw [hhalf h6, show [(0, kk / 2, 1), (0, kk / 2 + 1, 0)] =
           [(0, kk / 2, 1)] ++ [(0, kk / 2 + 1, 0)] from rfl, ← List.append_assoc]
         exact lanes_snoc (lanes_snoc (lanes_keepK rfl hlanes hkσ) hb1)
-          (lanes_whole (E := E) (j := kk / 2 + 1) ht.2.1 (by omega) hrows hsame (hld _ (by omega))
+          (lanes_whole h (E := E) (j := kk / 2 + 1) ht.2.1 (by simp; omega) hrows hsame (hld _ (by omega))
             fun t ht => show (sv σ _).eval E = _ by rw [hsw h6 t ht])
       · rw [e2, e3, Nat.mul_one]
         exact a84_eval (c := c) (rowV_eq ht.2.2.2.2.1 (by omega)) h58
@@ -622,7 +576,7 @@ theorem c269_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       by simp at hn; omega, by omega⟩
     · rw [show halfL 1 = [] ++ [(0, 0, 0)] from rfl]
       exact lanes_snoc (fun e he => absurd he (List.not_mem_nil))
-        (lanes_whole (E := E) ht.2.1 (by decide) hrows hsame (hld 0 (by decide)) fun t ht =>
+        (lanes_whole h (E := E) ht.2.1 (by simp) hrows hsame (hld 0 (by decide)) fun t ht =>
           show (sv σN _).eval E = _ by rw [hsN t ht])
     · exact a84_eval (c := c) (rowV_eq ht.2.2.2.2.1 (j := 0) (by decide)) h58
     · rw [h78]
@@ -634,10 +588,10 @@ theorem c269_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     simp only [halfL, List.mem_map, List.mem_range] at he
     obtain ⟨m, hm, rfl⟩ := he
     rcases Nat.mod_two_eq_zero_or_one m with hm2 | hm2
-    · have := lanes_whole (g' := gOf σE E) (E := E) (j := m / 2) ht.2.1 (by omega) hrows hsame
+    · have := lanes_whole h (g' := gOf σE E) (E := E) (j := m / 2) ht.2.1 (by simp; omega) hrows hsame
         (hld _ (by omega)) (fun t ht => show (sv σE _).eval E = _ by rw [hsE _ (by omega) t ht]) t ht4
       simp only [hm2] at hl ⊢
-      exact this (by omega)
+      exact this (by simp; omega)
     · simp only [hm2] at hl
       omega
 
