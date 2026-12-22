@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Merkle.Builder
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.Keccak.Contracts
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -106,13 +107,26 @@ def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
 
 /-! ## `MerkleBuilder::new(num_leaves, row_words, data_words, leaf_words) -> Self` -/
 
-/-- `new`'s entry state: the runtime at `σ`; the result's 328 bytes at RDI; `num_leaves`, `row_words`,
-`data_words`, `leaf_words` in RSI, RDX, RCX, R8. -/
-def NewPre (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
+/-- The functions `new` calls through the GOT. -/
+def newGot : List Label := ["malloc", "calloc", "realloc", "free"]
+
+/-- The read-only data `new` and its callee `keccak_f` read: the round constants and the GOT slots. -/
+def newRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.Keccak.tableRegions ProverAsm.Statement.Keccak.keccakFTables ++
+    newGot.map fun l ↦ (gotAddr l, 8)
+
+/-- `new`'s entry state: the runtime at `σ`; the direction flag clear; the result's 328 bytes at RDI;
+`num_leaves`, `row_words`, `data_words`, `leaf_words` in RSI, RDX, RCX, R8, each word count's bytes below
+`2^64` (the code multiplies by 8 in 64 bits); `keccak_f`'s round constants and the GOT slots in place, apart
+from the result and the stack and none of the runtime's. -/
+def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧ Regions σ m S [(reg m .rdi, builderBytes)] ∧
+  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
+    Regions σ m S ((reg m .rdi, builderBytes) :: newRodata) ∧
+    ProverAsm.Statement.Keccak.TablesAt m S ProverAsm.Statement.Keccak.keccakFTables ∧
+    GotAt m S [(reg m .rdi, builderBytes)] newGot ∧
     (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
-    (reg m .r8).toNat = leafWords
+    (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
 def NewPost (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
@@ -124,7 +138,7 @@ def NewPost (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords da
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (label newLabel)
+  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (Kraken.label! newLabel)
     (NewPre rt S σ numLeaves rowWords dataWords leafWords)
     (NewPost rt S σ lanes numLeaves rowWords dataWords leafWords)
 
@@ -153,7 +167,7 @@ def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np 
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp first xs, SpecOrStop (label absorbLabel)
+  ∀ σ st np up ups fp first xs, SpecOrStop (Kraken.label! absorbLabel)
     (AbsorbPre rt S lanes σ st np up ups fp first xs) (AbsorbPost rt S lanes σ st np up ups fp first xs)
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
@@ -177,7 +191,7 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
 
 /-- **`complete`'s contract.** -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (label completeLabel)
+  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
@@ -210,7 +224,7 @@ def FinishPost (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : B
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp, SpecOrStop (label finishLabel)
+  ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel)
     (FinishPre rt S lanes σ st np up ups fp) (FinishPost rt S σ st np up ups fp)
 
 /-- The stacks of the builder's entry points. -/
@@ -222,9 +236,10 @@ structure Frames where
   finish : Nat
 
 /-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
-the runtime's contracts, with the tier's batch width `lanes`. -/
+the runtime's contracts and `keccak_f`'s, with the tier's batch width `lanes`. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
-  new : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → NewSpec rt F.new lanes
+  new : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → ProverAsm.Statement.Keccak.KeccakFSpec →
+    NewSpec rt F.new lanes
   absorb : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → AbsorbSpec rt F.absorb lanes
   complete : ∀ [Host], placed → CompleteSpec F.complete lanes
   finish : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → FinishSpec rt F.finish lanes

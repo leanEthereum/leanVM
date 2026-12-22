@@ -118,7 +118,7 @@ def Fresh (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n :
 
 /-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, and the dispatcher's
 `WORKER_ID` at `cell` holds some worker. -/
-def PoolReady [Labels] (T : Nat) (pool wp cell : BitVec 64) (d : DataMem) : Prop :=
+def PoolReady [Kraken.Labels] (T : Nat) (pool wp cell : BitVec 64) (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolAt pool wp T d ∧ ∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0
 
 /-- What code that dispatches may write besides its arguments: the `S` bytes below the entry RSP, the runtime's
@@ -156,7 +156,7 @@ def TwiddlePost (dim layer block : Nat) (m m' : MachineData) : Prop :=
 
 /-- **`twiddle`'s contract.** -/
 def TwiddleSpec [Host] : Prop :=
-  ∀ dim layer block, Spec (label twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block)
+  ∀ dim layer block, Spec (Kraken.label! twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block)
 
 /-! ## `AdditiveNttF64::standard` -/
 
@@ -175,7 +175,7 @@ def StandardPost (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : Mac
 
 /-- **`standard`'s contract.** -/
 def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ dim, SpecOrStop (label standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)
+  ∀ σ dim, SpecOrStop (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)
 
 /-! ## `AdditiveNttF64::run_layers` -/
 
@@ -237,7 +237,7 @@ def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
 
 /-- **`run_layers`'s contract.** -/
 def RunLayersSpec [Host] (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (label runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
+  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
 
 /-! ## The codeword an encode keeps -/
 
@@ -384,7 +384,7 @@ def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : B
 
 /-- **`transform`'s contract**, for a lane-major message and a sink, on a pool of `T` threads. -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a eff Same Ws, SpecOrStop (label transformLabel)
+  ∀ σ T pool wp cell tls a eff Same Ws, SpecOrStop (Kraken.label! transformLabel)
     (TransformPre rt S Ss σ T pool wp cell tls a eff Same Ws) (TransformPost rt S σ T pool wp tls a eff Same)
 
 /-! ## `AdditiveNttF64::rows` -/
@@ -421,7 +421,7 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec
 
 /-- **`rows`'s contract**, on a pool of `T` threads. -/
 def RowsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls N start numNtts lane msg positions, SpecOrStop (label rowsLabel)
+  ∀ σ T pool wp cell tls N start numNtts lane msg positions, SpecOrStop (Kraken.label! rowsLabel)
     (RowsPre rt S σ T pool wp cell tls N start numNtts lane msg positions)
     (RowsPost rt S σ T pool wp tls N start numNtts lane positions)
 
@@ -457,7 +457,7 @@ def committedWord (logN ρ : Nat) (msg : List K) : Word := stackWordFast logN ρ
 `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
 `logN - 6 + ρ ≤ 63`; the result's fields mapped. The regions are apart, off the stack, none of the
 runtime's. -/
-def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
@@ -528,7 +528,7 @@ abbrev stackClaimBytes : Nat := 56
 proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the stack's words `stack`, at most
 `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped. The regions are apart, off the stack, none of the
 runtime's. -/
-def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
