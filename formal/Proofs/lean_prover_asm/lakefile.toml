@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelGkr",
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
+  "ProverAsmCommitKeepX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -277,6 +278,13 @@ name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
 
+# `whir::commit_keeping` inlined into `cpu::prove_execution`, its machine code against `CommitSpec`, through the
+# symbolic executor's cuts (`ProverAsm/Commit/X64/Keep/`).
+[[lean_lib]]
+name = "ProverAsmCommitKeepX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Keep.+"]
+
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
@@ -297,7 +305,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
