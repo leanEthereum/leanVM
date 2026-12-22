@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.NewArgs
+public import ProverAsm.Commit.X64.Keep.PlanArith
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
@@ -23,7 +24,9 @@ fresh variables, as `step_div` leaves them):
   `wS1d` from after it to `cQ`;
 - `wQ` from `cQ`: panics, the plan without the deep pass (`cP`), or the division at 3361 (`S3`); `wQ3d` from
   after it to `cR` or the division by `row_words` in memory at 3370 (`S1`), `wQ3d1d` from after that to `cR`;
-- `wR` from `cR`: `cP`, or the division at 3422 (`S2`, `S6`); `wR2d`, `wR6d` from after it to `cP`;
+- `wR` from `cR`: `cD` past `TOPOLOGY`'s thread count, a panic, or, below `2^12` rows (no thread count), `cP`
+  or the division at 3422 (`S2`); `wRd` from after it to `cP`;
+- `wD` from `cD`: `cP`, or the division at 3422; `wDd` from after it to `cP`;
 - `wP` from `cP`: panics, `handle_error`, `malloc`, or the window's division (3530 `S2`, 3525 `S3`); `wP2d`,
   `wP3d` to `cL`;
 - `wM` from `cM`: `handle_error` (a null block), or the window's division (3530 `S3`, 3525 `S4`); `wM3d`, `wM4d`
@@ -52,8 +55,9 @@ sym_walk wQ := run code jt cuts cQ.i cQ.S
 sym_walk wQ3d := run code jt cuts 3362 (divS wQ.S3 40)
 sym_walk wQ3d1d := run code jt cuts 3371 (divS wQ3d.S1 42)
 sym_walk wR := run code jt cuts cR.i cR.S
-sym_walk wR2d := run code jt cuts 3423 (divS wR.S2 40)
-sym_walk wR6d := run code jt cuts 3423 (divS wR.S6 40)
+sym_walk wRd := run code jt cuts 3423 (divS wR.S2 40)
+sym_walk wD := run code jt cuts cD.i cD.S
+sym_walk wDd := run code jt cuts 3423 (divS wD.S2 40)
 sym_walk wP := run code jt cuts cP.i cP.S
 sym_walk wP2d := run code jt cuts 3531 (divS wP.S2 40)
 sym_walk wP3d := run code jt cuts 3526 (divS wP.S3 40)
@@ -138,6 +142,87 @@ theorem wSd_ok : edgeOk2 σQ1 cS cQ 5 wS1d.S0 [(0, 304, 312)] = true ∧
     (cS.dirty ++ [(0, 304, 312)]).all (covered σQ1 [] cS cQ) = true ∧
     edgeOk2 σQ2 cS cQ 5 wS2d.S0 [(0, 304, 312)] = true ∧
     (cS.dirty ++ [(0, 304, 312)]).all (covered σQ2 [] cS cQ) = true := by
+  decide +kernel
+
+
+/-! ### The plan: `cQ` to `cR`, `cD`, `cP` -/
+
+/-- `cQ`, `cR` and `cD` read none of ghosts 40 to 43, the divisions' results. -/
+theorem plan_free : stFree (some 40) cQ.S = true ∧ stFree (some 41) cQ.S = true ∧ stFree (some 42) cQ.S = true ∧
+    stFree (some 43) cQ.S = true ∧ stFree (some 40) cR.S = true ∧ stFree (some 41) cR.S = true ∧
+    stFree (some 40) cD.S = true ∧ stFree (some 41) cD.S = true := by
+  decide +kernel
+
+/-- `row_words` at `192(%rsp)`, four bytes: the divisor at 3370. -/
+abbrev divMem : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 192⟩
+
+/-- The divisions at 3361 and 3422 (`divl %edi`) and at 3370 (`divl 192(%rsp)`). -/
+theorem code_divP : code[3361]? = some (divDir .W32 .rdi) ∧ code[3422]? = some (divDir .W32 .rdi) ∧
+    code[3370]? = some (.instr (.regular .W64 .W32 (.div divMem))) := by
+  decide +kernel
+
+/-- `wQ`'s and `wQ3d`'s leaves: the panics with RSP as at the start; the divisions of `2^18` (3361) and `2^17`
+(3370) by `row_words` (ghost 33, RDI or its four bytes at `192`), RDX zero. -/
+theorem wQ_regs : wQ.S0.reg .rsp = some (.ptr 0 8) ∧ wQ.S1.reg .rsp = some (.ptr 0 8) ∧
+    wQ.S3.reg .rax = some (.lit 262144) ∧ wQ.S3.reg .rdx = some (.lit 0) ∧ wQ.S3.reg .rdi = some (.var 33) ∧
+    wQ3d.S1.reg .rax = some (.lit 131072) ∧ wQ3d.S1.reg .rdx = some (.lit 0) ∧
+    wQ3d.S1.readRM divMem = some (.un (.bytes 0 4) .W64 (.var 33)) := by
+  decide +kernel
+
+/-- The plan without the deep pass's arithmetic (`Keep::BeforeDeep`): the by-halves flag `0`, RCX the constant
+`2^32 + 1`, RBP the start's. -/
+def σP0 : List (Nat × Sym) := [(38, .lit 0), (39, .lit 4294967297), (44, .var Reg64.rbp.idx)]
+
+/-- The writes from `cQ`: `log_n` at `120`, `n_rows` at `320`, `n_rows · n_lanes` at `480` (`+ 8`). -/
+def limQ : List (Nat × Nat × Nat) := [(0, 128, 136), (0, 328, 336), (0, 488, 496)]
+
+/-- `cR`'s ghosts: `log_n - 6` (35), the deep pass's layers `s` (36), the codeword's log (37). -/
+def σR (s : Sym) : List (Nat × Sym) := [(35, logRowsS), (36, s), (37, codeLogS)]
+
+/-- **The edges from `cQ`**: to `cP` keeping before the deep pass, to `cR` with the `2^18` budget or the
+`2^17` one. -/
+theorem wQ_ok : edgeOk2 σP0 cQ cP 5 wQ.S2 limQ = true ∧ (cQ.dirty ++ limQ).all (covered σP0 [] cQ cP) = true ∧
+    edgeOk2 (σR deep18S) cQ cR 5 wQ3d.S0 limQ = true ∧
+    (cQ.dirty ++ limQ).all (covered (σR deep18S) [] cQ cR) = true ∧
+    edgeOk2 (σR deep17S) cQ cR 5 wQ3d1d.S0 limQ = true ∧
+    (cQ.dirty ++ limQ).all (covered (σR deep17S) [] cQ cR) = true := by
+  decide +kernel
+
+/-- `wR`'s and `wD`'s leaves: the panic with RSP as at the start; the divisions of `2^17` by `row_words` (ghost
+33, RDI) at 3422, RDX zero. -/
+theorem wR_regs : wR.S3.reg .rsp = some (.ptr 0 8) ∧ wR.S2.reg .rax = some (.lit 131072) ∧
+    wR.S2.reg .rdx = some (.lit 0) ∧ wR.S2.reg .rdi = some (.var 33) ∧ wD.S2.reg .rax = some (.lit 131072) ∧
+    wD.S2.reg .rdx = some (.lit 0) ∧ wD.S2.reg .rdi = some (.var 33) := by
+  decide +kernel
+
+/-- `cP`'s ghosts with the by-halves flag `0`, RCX `x`. -/
+def σPlit (x : Sym) : List (Nat × Sym) := [(38, .lit 0), (39, x), (44, .lit 2305843009213693951)]
+
+/-- `cP`'s ghosts with the by-halves flag computed (`r15S a`), `a` the parallel log. -/
+def σPr (a : Sym) : List (Nat × Sym) := [(38, r15S a), (39, yS a), (44, .lit 2305843009213693951)]
+
+/-- `TOPOLOGY`'s thread count's write at `320` (`+ 8`). -/
+def limR : List (Nat × Nat × Nat) := [(0, 328, 336)]
+
+/-- **The edges from `cR`**: below `2^12` rows to `cP`, the flag `0` or computed; else to `cD`, `planParLog` in
+ghost 45. -/
+theorem wR_ok : edgeOk2 (σPlit (xS (.lit 0))) cR cP 5 wR.S0 limR = true ∧
+    (cR.dirty ++ limR).all (covered (σPlit (xS (.lit 0))) [] cR cP) = true ∧
+    edgeOk2 (σPlit (yS (.lit 0))) cR cP 5 wR.S1 limR = true ∧
+    (cR.dirty ++ limR).all (covered (σPlit (yS (.lit 0))) [] cR cP) = true ∧
+    edgeOk2 (σPr (.lit 0)) cR cP 5 wRd.S0 limR = true ∧
+    (cR.dirty ++ limR).all (covered (σPr (.lit 0)) [] cR cP) = true ∧
+    edgeOk2 [(45, parS)] cR cD 5 wR.S4 limR = true ∧
+    (cR.dirty ++ limR).all (covered [(45, parS)] [] cR cD) = true := by
+  decide +kernel
+
+/-- **The edges from `cD`** to `cP`, the flag `0` or computed. -/
+theorem wD_ok : edgeOk2 (σPlit (xS (.var 45))) cD cP 5 wD.S0 [] = true ∧
+    (cD.dirty ++ []).all (covered (σPlit (xS (.var 45))) [] cD cP) = true ∧
+    edgeOk2 (σPlit (yS (.var 45))) cD cP 5 wD.S1 [] = true ∧
+    (cD.dirty ++ []).all (covered (σPlit (yS (.var 45))) [] cD cP) = true ∧
+    edgeOk2 (σPr (.var 45)) cD cP 5 wDd.S0 [] = true ∧
+    (cD.dirty ++ []).all (covered (σPr (.var 45)) [] cD cP) = true := by
   decide +kernel
 
 end

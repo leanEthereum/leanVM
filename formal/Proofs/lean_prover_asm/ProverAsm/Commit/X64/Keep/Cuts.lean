@@ -117,7 +117,8 @@ def jt : List (Nat × Nat) :=
 def stopSites : List Nat := [3487, 6873, 7014, 7024, 7032, 7211, 7219, 7851, 7856]
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [3314, 3317, 3337, 3374, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3673] ++ stopSites
+def cuts : List Nat :=
+  [3314, 3317, 3337, 3374, 3400, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3673] ++ stopSites
 
 /-- The regions of the cuts up to `cM`: the frame, `TOPOLOGY`, the GOT slots. -/
 def rsF : List (Nat × Nat) := [(17, 2896), (18, 20), (19, 8), (20, 8), (21, 8)]
@@ -229,12 +230,25 @@ def cR : Cut2 where
   ro := [1, 2, 3, 4]
   ret := 3497
 
-/-- **The plan** (`.LBB325_539`, 3469): R15 the defer flag (ghost 38), RCX the deep layers past `start`
-(ghost 39), R8 `n_rows`, RDI `row_words`, RBP `2^61 - 1`. -/
+/-- **The deep pass's parallel log** (`.LBB325_529`, 3400): RAX `planParLog` (ghost 45), the rest as at `cR`. Past
+`cR` the word at `320` holds the pool's thread count rounded up, not `n_rows`. -/
+def cD : Cut2 where
+  i := 3400
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 45), (.rbx, .var 35), (.rbp, .var 34), (.r8, .var 34), (.r12, .var 36),
+    (.r13, .var 25), (.r14, .var 37)]
+  words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩]
+  dirty := dirtyF
+  labels := labsF
+  ro := [1, 2, 3, 4]
+  ret := 3497
+
+/-- **The plan** (`.LBB325_539`, 3469): R15 the by-halves flag (ghost 38), RCX a dead value (ghost 39), R8
+`n_rows`, RDI `row_words`, RBP `2^61 - 1` (ghost 44: the start's RBP from `cQ`, a literal from `cD`). -/
 def cP : Cut2 where
   i := 3469
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rbp, .lit 2305843009213693951), (.r8, .var 34), (.rdi, .var 33),
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 44), (.r8, .var 34), (.rdi, .var 33),
     (.r15, .var 38), (.rcx, .var 39)]
   words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩]
   dirty := dirtyF
