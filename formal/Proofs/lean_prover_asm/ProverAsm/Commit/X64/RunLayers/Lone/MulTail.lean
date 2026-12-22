@@ -27,6 +27,7 @@ set_option Elab.async false
 
 sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
 sym_walk w180 := run code (jumpTable code) cuts c180.i c180.S
+sym_walk w203 := run code (jumpTable code) cuts c203.i c203.S
 
 @[expose] public section
 
@@ -56,6 +57,15 @@ theorem r180_203 : w180.S0.reg .rsp = some (.ptr 4 0) ∧ w180.S0.reg .rdi = som
     w180.S0.reg .rsi = some (.ptr 4 72) ∧ w180.S0.reg .rdx = some (.var 45) := by heavy_decide
 theorem t180_203 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w180.S0.mem =
     some (tailTopS t, u) := by heavy_decide
+
+theorem e203_211 : callOk2 [] [] [] c203 c211 13 w203.S0 [(4, 0, 296)] [] [] = true := by
+  heavy_decide
+theorem c203_211 : (c203.dirty ++ [(4, 0, 296)] ++ []).all (covered [] (exOf [] []) c203 c211) =
+    true := by decide
+theorem r203_211 : w203.S0.reg .rsp = some (.ptr 4 0) ∧ w203.S0.reg .rdi = some (.var 55) ∧
+    w203.S0.reg .rsi = some (.ptr 4 72) ∧ w203.S0.reg .rdx = some (.var 45) := by heavy_decide
+theorem t203_211 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w203.S0.mem =
+    some (.bin .xor .W64 (.var (60 + t)) (.var (64 + t)), u) := by heavy_decide
 
 /-- A word of the block from its row's address. -/
 theorem blkAt_eq {a : LoneArgs} {d : DataMem} {p : BitVec 64} {r c t : Nat}
@@ -270,6 +280,100 @@ theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     ring
   · rw [(g60 (by omega)).2]
     exact hv t ht
+
+omit [Host] in
+/-- A word of the block where its bytes agree. -/
+theorem blkAt_same {a : LoneArgs} {d d' : DataMem} {r l : Nat}
+    (h : ∀ i < 8, d'.get? (a.blk + BitVec.ofNat 64 (8 * (r * a.n + l) + i)) =
+      d.get? (a.blk + BitVec.ofNat 64 (8 * (r * a.n + l) + i))) : blkAt a d' r l = blkAt a d r l := by
+  unfold blkAt kAt
+  congr 2
+  exact wordOf_congr fun i hi => by rw [addr_add]; exact h i hi
+
+set_option maxHeartbeats 1000000 in
+/-- **From the row's tail after its third `memcpy`**: the bottom row's tail's butterfly; row pair
+`j` done. -/
+theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+    (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) c203 (P203 S a m0) g st) :
+    Eventually (step1 Host.exe)
+      (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c211 (P211 S a m0) g' s) st := by
+  obtain ⟨⟨hb0, hG⟩, hmul, htw, hr4, j, hj, hrow, h55, d0, hrows, hsame, htail⟩ := hA.p
+  have hR := R_of rfl h hA hG
+  have hbnw := blk_nw h
+  have hbe := (nums a h).1
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
+  rw [offStack_iff hS0] at hbo
+  have hg := frame_geom (m0 := m0) (by omega)
+  have hjt := Nat.mul_le_mul_right a.n (show a.half + j + 1 ≤ 2 * a.half by omega)
+  rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hjt
+  have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
+  let E := c203.envAt k g st.data
+  have h4 : E.regions[4]? = some (fBase m0, 296) := by
+    show (c203.regions g)[4]? = _; rw [hR]; rfl
+  obtain ⟨hrs, hrd, hrsi, hrdx⟩ := r203_211
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w203 ⟨rfl, trivial⟩ ?_
+  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hblk1 : ∀ i < 8 * a.be, st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
+      st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) := fun i hi =>
+    hm.sameOutside_within hA.wf (writes_of_callOk2 e203_211) _ fun hx => by
+      have hs := scr_of_inLim h hS (env := E) (by show (c203.regions g)[0]? = _; rw [hR]; rfl)
+        (.inl h4) (lim := [(4, 0, 296)]) (by decide) hx
+      rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hs
+      omega
+  refine row_call hmc hSm h hS hA hb0 hG hR hm hpc rfl rfl rfl rfl e203_211 (by decide) c203_211
+    (fun d2 i hi => (gC_nil _ _ _ _).trans (gOf_below hi (σ := []) (by decide))) hrs hrd hrsi hrdx
+    (o := 8 * ((a.half + j) * a.n + 4 * (a.n / 4))) (L := 8 * (a.n % 4)) (by omega) (by omega)
+    (by omega) (by show g 55 = _; exact h55) (by show g 45 = _; exact hmul.2.2.2.2.2.2.2.2.2.2.1)
+    fun d2 hb2 hG2 hblk2 => ?_
+  have hl2 : ∀ i, gC [] [] [] E d2 i = g i := fun i => rfl
+  -- a word of the block outside the bottom row's tail: as before the leaf
+  have hout : ∀ r < 2 * a.half, ∀ l < a.n, ¬(r = a.half + j ∧ 4 * (a.n / 4) ≤ l) →
+      blkAt a d2.dmem r l = blkAt a st.data.dmem r l := fun r hr l hl hn => by
+    have hx := word_apart (q := a.half + j) (c := 4 * (a.n / 4)) (m := a.n % 4) hl (by omega)
+      fun ⟨h1, h2, _⟩ => hn ⟨h1, h2⟩
+    have hrl := Nat.mul_le_mul_right a.n (show r + 1 ≤ 2 * a.half by omega)
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hrl
+    refine blkAt_same fun i hi => ?_
+    rw [hblk2 _ (by omega), ite_eq_right (by omega), hblk1 _ (by omega)]
+  have htop : ∀ t < a.n % 4, blkAt a d2.dmem j (4 * (a.n / 4) + t) =
+      K.ofLane (UInt64.ofBitVec (g (60 + t))) := fun t ht => by
+    rw [hout j (by omega) _ (by omega) (by omega)]
+    exact (htail t ht).1
+  refine ⟨⟨hb2, hG2⟩, hmul, htw, j, hj, hrow, ?_⟩
+  have hfin := Rows.bfly_step (m := a.n % 4) (d' := d2.dmem) hrows hj (fun l h1 h2 => ?_)
+    (fun l h1 h2 => ?_) (fun r hr l hl hn => ?_)
+  · rwa [hn4] at hfin
+  · obtain ⟨-, e2, -⟩ := htail (l - 4 * (a.n / 4)) (by omega)
+    rw [show l = 4 * (a.n / 4) + (l - 4 * (a.n / 4)) by omega, htop _ (by omega), e2]
+  · obtain ⟨-, -, e3⟩ := htail (l - 4 * (a.n / 4)) (by omega)
+    rw [show l = 4 * (a.n / 4) + (l - 4 * (a.n / 4)) by omega, htop _ (by omega), ← e3,
+      ← blkAt_eq (d := d2.dmem) (p := a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n +
+        4 * (a.n / 4)))) rfl]
+    have hw := word_write hm h4 (o := 72 + 8 * (l - 4 * (a.n / 4))) (by omega) fun u hu =>
+      t203_211 _ (by omega) u hu
+    rw [kAt_of_word (v := (Sym.bin .xor .W64 (.var (60 + (l - 4 * (a.n / 4))))
+      (.var (64 + (l - 4 * (a.n / 4))))).eval E) (by
+        rw [← hw]
+        refine wordOf_shift fun u hu => ?_
+        rw [addr_add a.blk, addr_add a.blk,
+          hblk2 (8 * ((a.half + j) * a.n + 4 * (a.n / 4)) + 8 * (l - 4 * (a.n / 4)) + u) (by omega),
+          ite_eq_left ⟨by omega, by omega⟩, addr_add (fBase m0)]
+        congr 3
+        omega)]
+    show K.ofLane (UInt64.ofBitVec (BinOp.apply .xor .W64 (g _) (g _))) = _
+    rw [xor64]
+    exact K.ext rfl
+  · have hn' : ¬(r = a.half + j ∧ 4 * (a.n / 4) ≤ l) := fun ⟨h1, h2⟩ => hn ⟨.inr h1, h2, by omega⟩
+    rw [hout r hr l hl hn']
+    refine blkAt_same fun i hi => hsame _ (by
+      have hrl := Nat.mul_le_mul_right a.n (show r + 1 ≤ 2 * a.half by omega)
+      rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hrl
+      omega) ?_
+    have hx := word_apart (q := j) (c := 4 * (a.n / 4)) (m := a.n % 4) hl (by omega)
+      fun ⟨h1, h2, h3⟩ => hn ⟨.inl h1, h2, h3⟩
+    omega
 
 end
 
