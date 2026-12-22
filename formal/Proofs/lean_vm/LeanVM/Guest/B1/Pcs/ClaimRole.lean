@@ -25,7 +25,8 @@ give the record and the out-of-domain point:
 * **`pcs_claim_sound`**: `pcs_claim`'s relation gives `MeaningPcsClaim`'s statement, on a memory
   image;
 * **`pcs_claim_complete`**: the call holds on the honest memory of a commitment and a claim, its
-  own buffers (`claimElements`, `claimCells`, `claimCarries`) and the hashes' record chains.
+  own buffers (the elements its pairs pop, `claimCells`, `claimCarries`) and the hashes' record
+  chains.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -292,8 +293,9 @@ def claimCarries (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : List
 /-- **`pcs_claim` on the honest memory**: for a commitment and a claim of `2^n` words, on a memory
 image and the window table, the call at `g^(n - 16)` holds where the claim's record lies at `out`,
 its point at `point`, the out-of-domain point at `oodp`, and the function's own buffers hold their
-honest content: the elements at `el`, the tag's cells then the claim's at `msg`, the carries at
-`carry`, and the two hashes' record chains. -/
+honest content: the elements its pairs pop at `el` (all of them at an even size, all but the value
+at an odd one), the tag's cells then the claim's at `msg`, the carries at `carry`, and the two
+hashes' record chains. -/
 theorem pcs_claim_complete {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
     {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment) (claim : PcsClaim n)
     {point oodp out msg el carry kchain schain : E}
@@ -302,7 +304,7 @@ theorem pcs_claim_complete {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : W
     (hoodp : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root))
     (htag : ReadsAt rd msg claimTagCells)
     (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n commitment claim))
-    (hel : ReadsAt rd el (claimElements commitment claim))
+    (hel : ReadsAt rd el ((claimElements commitment claim).take (2 * (n / 2 + 1))))
     (hcar : ReadsAt rd carry (claimCarries n commitment claim))
     (hkc : HashChainAt rd (claimTagCells ++ claimCells n commitment claim) (claimWhole n / 2)
       (claimSel n) kchain)

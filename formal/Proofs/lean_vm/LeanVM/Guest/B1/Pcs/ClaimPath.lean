@@ -21,7 +21,8 @@ import LeanVM.Guest.Data.Consts
 # The path of `pcs_claim`
 
 `pcs_claim`'s body has one `match`, on its first parameter, of seventeen arms of constants, and one
-branch, whose zero arm calls `pcs_odd_value`. At a valuation whose selector is `g^r` and whose
+branch, whose zero arm calls `pcs_odd_value` and whose other arm copies the last carry and the
+value. At a valuation whose selector is `g^r` and whose
 branch condition vanishes exactly when `b` holds, the body walks the flat list `claimPath r b`:
 the `match` replaced by its arm `r` (`Memory.selL`), the branch by its condition and its taken arm
 (`brPath`).
@@ -162,11 +163,13 @@ theorem claim_allocs : ((List.range 17).all fun r ↦ [true, false].all fun b �
   decide +kernel
 
 /-- The loads of the flat list: the tag's cells, the root's lanes at `out`, `n`'s byte, the first
-cells and carry, the last cell of an even size, the two elements and the record's cells. -/
+cells and carry, at an even size the last cell and the value copied to the record, the first
+element and the record's cells. -/
 noncomputable def claimLoadsL (b : Bool) : List (V × ℕ) :=
   [(co 1, 0), (co 1, 1), (.n 4, 0), (.n 4, 1), (.n 4, 2), (.n 4, 3), (.n 4, 4), (co 8, 0),
-    (co 1, 2), (co 1, 3), (co 2, 0)] ++ ((bif b then [] else [(co 24, 0), (co 25, 2)]) ++
-  [(co 0, 0), (.n 4, 5), (co 27, 1), (.n 4, 6), (.n 4, 7), (.n 4, 8), (.n 4, 9), (.n 4, 10),
+    (co 1, 2), (co 1, 3), (co 2, 0)] ++
+  ((bif b then [] else [(co 24, 0), (co 25, 2), (co 26, 1), (.n 4, 6)]) ++
+  [(co 0, 0), (.n 4, 5), (.n 4, 7), (.n 4, 8), (.n 4, 9), (.n 4, 10),
     (.n 4, 11), (.n 4, 12), (.n 4, 13), (.n 4, 14)])
 
 theorem claim_loads : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
@@ -182,7 +185,7 @@ noncomputable def claimCallsL (b : Bool) : List (Option V × FnId × List V) :=
     (some (co 19), fn_idx% pcs_claim_loop0, [co 20, co 13, .n 1, co 0, co 21, co 2])] ++
   ((bif b then [(none, fn_idx% «pcs_odd_value», [.n 1, co 23, co 24, co 25])] else []) ++
   [(none, fn_idx% «pcs_keccak», [co 1, co 15, co 16, co 10, co 11]),
-    (none, fn_idx% «pcs_shake», [co 26, co 17, co 18, co 12]),
+    (none, fn_idx% «pcs_shake», [co 27, co 17, co 18, co 12]),
     (some (co 28), fn_idx% pcs_claim_loop1,
       [co 29, co 30, .n 2, co 0, .n 3, .n 1, co 31, co 32, co 33, co 34])])
 

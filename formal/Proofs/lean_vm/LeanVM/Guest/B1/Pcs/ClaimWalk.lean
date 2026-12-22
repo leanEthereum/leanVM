@@ -31,7 +31,8 @@ words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `pcs_cl
 * `claimArm_iff`, `claimTail_iff`: an arm and the tail, on the loops' bodies (`PairsBody`,
   `OodBody`) and the callees' meanings (`pcs_pair_holds`, `pcs_odd_value_holds`);
 * `pairs_layout`, `even_layout`, `odd_layout`, `layout_iff`: the pairs' loads are the cells of the
-  claim's digits (`cellsOfDigits`) and its carries;
+  claim's digits (`cellsOfDigits`) and its carries, the elements the pairs pop at `el` and, at an
+  odd size, the value where `pcs_odd_value` writes it, the record's cell;
 * **`pcs_claim_holds`**: on a memory image and the window table, the relation is `ClaimWalk`, both
   ways: the root's lanes, the elements, the message cells, the record, the point, with
   `pcs_keccak`, `pcs_shake` and `pcs_ood_coordinate` kept as relations on those cells.
@@ -117,8 +118,8 @@ theorem disjFrom_zero_iff (P : ℕ → Prop) (k : ℕ) : disjFrom P 0 k ↔ ∃ 
 
 /-! ## The body, as `vc` computes it -/
 
-/-- **`pcs_claim` after its last cell**: the two hashes, the record's cells from the fifth, and
-the loop of the point and the out-of-domain point. -/
+/-- **`pcs_claim` after its last cell**: the two hashes, the record's cells from the fifth but the
+value's, and the loop of the point and the out-of-domain point. -/
 def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss
     spad : E) (rets : List E) : Prop :=
   ∃ h01 h23 h45, coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, kp, ks, pad0, pad1]
@@ -126,21 +127,22 @@ def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad
     ∃ s01 s23 s45, coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, spad]
         [s01, s23, s45] ∧
       ∃ x0, LoadHolds rd el 0 x0 ∧ LoadHolds rd out 5 x0 ∧
-        ∃ xv, LoadHolds rd (el * ng) 1 xv ∧ LoadHolds rd out 6 xv ∧
-          ∃ s4, IsInK s4 ∧ IsInK ((s45 + s4) * word 1 0 1) ∧ LoadHolds rd out 7 s01 ∧
-            LoadHolds rd out 8 s23 ∧ LoadHolds rd out 9 s4 ∧
-              ∃ h0, IsInK h0 ∧ IsInK ((h01 + h0) * word 1 0 1) ∧
-                ∃ h2, IsInK h2 ∧ IsInK ((h23 + h2) * word 1 0 1) ∧
-                  ∃ h4, IsInK h4 ∧ IsInK ((h45 + h4) * word 1 0 1) ∧ LoadHolds rd out 10 h0 ∧
-                    LoadHolds rd out 11 ((h01 + h0) * word 1 0 1) ∧ LoadHolds rd out 12 h2 ∧
-                      LoadHolds rd out 13 ((h23 + h2) * word 1 0 1) ∧ LoadHolds rd out 14 h4 ∧
-                        IsInK (word 1 0 + ng) ∧
-                          (word 1 0 + ng ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_claim_loop1»
-                            [word 1 0, ng, point, el, oodp, tabs, c0, c1, c2, c3] []) ∧
-                            [] = rets
+        ∃ s4, IsInK s4 ∧ IsInK ((s45 + s4) * word 1 0 1) ∧ LoadHolds rd out 7 s01 ∧
+          LoadHolds rd out 8 s23 ∧ LoadHolds rd out 9 s4 ∧
+            ∃ h0, IsInK h0 ∧ IsInK ((h01 + h0) * word 1 0 1) ∧
+              ∃ h2, IsInK h2 ∧ IsInK ((h23 + h2) * word 1 0 1) ∧
+                ∃ h4, IsInK h4 ∧ IsInK ((h45 + h4) * word 1 0 1) ∧ LoadHolds rd out 10 h0 ∧
+                  LoadHolds rd out 11 ((h01 + h0) * word 1 0 1) ∧ LoadHolds rd out 12 h2 ∧
+                    LoadHolds rd out 13 ((h23 + h2) * word 1 0 1) ∧ LoadHolds rd out 14 h4 ∧
+                      IsInK (word 1 0 + ng) ∧
+                        (word 1 0 + ng ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_claim_loop1»
+                          [word 1 0, ng, point, el, oodp, tabs, c0, c1, c2, c3] []) ∧
+                          [] = rets
 
 /-- **An arm of `pcs_claim` and what follows it**, at the arm's ten words: the range check of the
-pairs' count, the loop of the pairs, the last cells by parity, then the tail. -/
+pairs' count, the loop of the pairs, the last cells and the record's value by parity (at an odd
+size `pcs_odd_value` writes the value to the record, at an even one it is copied from the
+elements), then the tail. -/
 def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss
     pad0 pad1 spad : E) (rets : List E) : Prop :=
   ∃ y t1, LoadHolds rd pairs 0 t1 ∧ word 131072 0 = pairs * y ∧
@@ -149,13 +151,14 @@ def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs o
           [word 1 0, pairs, tabs, el, msg * word 4 0, carry] []) ∧
         IsInK (odd + word 1 0) ∧
           (odd + word 1 0 = 0 → coreProgram.Rel rd fn_idx% «pcs_odd_value»
-              [tabs, el * ng * word 2 0, carry * pairs, msg * endg] [] ∧
+              [tabs, out * word 64 0, carry * pairs, msg * endg] [] ∧
             ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
               rets) ∧
           (odd + word 1 0 ≠ 0 → ∃ v, LoadHolds rd (carry * pairs) 0 v ∧
             LoadHolds rd (msg * endg) 2 v ∧
-              ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
-                rets)
+              ∃ xv, LoadHolds rd (el * ng) 1 xv ∧ LoadHolds rd out 6 xv ∧
+                ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
+                  rets)
 
 /-- Arm `i`, at its row. -/
 def ClaimArmRow (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 : E) (rets : List E)
@@ -397,11 +400,11 @@ theorem pairsBody_gen_pow {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Wi
 
 /-! ## The tail -/
 
-/-- **The record's cells from the fifth**: the out-of-domain value and the value copied from the
-elements, the seed's three cells and the hash's five lanes, from the hashes' words. -/
-def TailOut (rd : Reader) (out el : E) (n : ℕ) (h01 h23 h45 s01 s23 s45 : E) : Prop :=
-  ∃ x0 xv, LoadHolds rd el 0 x0 ∧ LoadHolds rd el (n + 1) xv ∧ LoadHolds rd out 5 x0 ∧
-    LoadHolds rd out 6 xv ∧ LoadHolds rd out 7 s01 ∧ LoadHolds rd out 8 s23 ∧
+/-- **The record's cells from the fifth but the value's**: the out-of-domain value copied from
+the elements, the seed's three cells and the hash's five lanes, from the hashes' words. -/
+def TailOut (rd : Reader) (out el : E) (h01 h23 h45 s01 s23 s45 : E) : Prop :=
+  ∃ x0, LoadHolds rd el 0 x0 ∧ LoadHolds rd out 5 x0 ∧
+    LoadHolds rd out 7 s01 ∧ LoadHolds rd out 8 s23 ∧
     LoadHolds rd out 9 (ofK (s45.limb 0)) ∧ LoadHolds rd out 10 (ofK (h01.limb 0)) ∧
     LoadHolds rd out 11 (ofK (h01.limb 1)) ∧ LoadHolds rd out 12 (ofK (h23.limb 0)) ∧
     LoadHolds rd out 13 (ofK (h23.limb 1)) ∧ LoadHolds rd out 14 (ofK (h45.limb 0))
@@ -416,14 +419,14 @@ theorem claimTail_iff {rd : Reader} {tabs point oodp out msg el c0 c1 c2 c3 kp k
         coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, kp, ks, pad0, pad1] [h01, h23, h45] ∧
         coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, spad] [s01, s23, s45] ∧
         (h01.limb 2 = 0 ∧ h23.limb 2 = 0 ∧ h45.limb 2 = 0 ∧ s45.limb 2 = 0) ∧
-        TailOut rd out el n h01 h23 h45 s01 s23 s45 ∧
+        TailOut rd out el h01 h23 h45 s01 s23 s45 ∧
         ∀ b < n, OodBody rd point el oodp tabs c0 c1 c2 c3 (gen ^ b) := by
   have hloop := guarded_loop_rel_iff (B := OodBody rd point el oodp tabs c0 c1 c2 c3)
     (claim_loop1_sound rd (gen ^ n) point el oodp tabs c0 c1 c2 c3)
     (claim_loop1_complete rd (gen ^ n) point el oodp tabs c0 c1 c2 c3)
-  simp only [ClaimTail, TailOut, word_one, word_y_inv, loadHolds_mul_gen_pow]
+  simp only [ClaimTail, TailOut, word_one, word_y_inv]
   constructor
-  · rintro ⟨h01, h23, h45, hk, s01, s23, s45, hs, x0, hx0, ho5, xv, hxv, ho6, s4, hs4, hs4', ho7,
+  · rintro ⟨h01, h23, h45, hk, s01, s23, s45, hs, x0, hx0, ho5, s4, hs4, hs4', ho7,
       ho8, ho9, h0, hh0, hh0', h2, hh2, hh2', h4, hh4, hh4', ho10, ho11, ho12, ho13, ho14, hK, hrun,
       rfl⟩
     obtain ⟨zs, rfl⟩ := (split_iff s45 s4).mp ⟨hs4, hs4'⟩
@@ -435,15 +438,15 @@ theorem claimTail_iff {rd : Reader} {tabs point oodp out msg el c0 c1 c2 c3 kp k
     obtain ⟨m, hm, hN, hall⟩ := hloop.mp ⟨hK, hrun⟩
     obtain rfl := gen_pow_inj hn hm hN
     exact ⟨rfl, h01, h23, h45, s01, s23, s45, hk, hs, ⟨z0, z2, z4, zs⟩,
-      ⟨x0, xv, hx0, hxv, ho5, ho6, ho7, ho8, ho9, ho10, ho11, ho12, ho13, ho14⟩, hall⟩
+      ⟨x0, hx0, ho5, ho7, ho8, ho9, ho10, ho11, ho12, ho13, ho14⟩, hall⟩
   · rintro ⟨rfl, h01, h23, h45, s01, s23, s45, hk, hs, ⟨z0, z2, z4, zs⟩,
-      ⟨x0, xv, hx0, hxv, ho5, ho6, ho7, ho8, ho9, ho10, ho11, ho12, ho13, ho14⟩, hall⟩
+      ⟨x0, hx0, ho5, ho7, ho8, ho9, ho10, ho11, ho12, ho13, ho14⟩, hall⟩
     obtain ⟨hK, hrun⟩ := hloop.mpr ⟨n, hn, rfl, hall⟩
     have ks := (split_iff s45 _).mpr ⟨zs, rfl⟩
     have k0 := (split_iff h01 _).mpr ⟨z0, rfl⟩
     have k2 := (split_iff h23 _).mpr ⟨z2, rfl⟩
     have k4 := (split_iff h45 _).mpr ⟨z4, rfl⟩
-    refine ⟨h01, h23, h45, hk, s01, s23, s45, hs, x0, hx0, ho5, xv, hxv, ho6, _, ks.1, ks.2, ho7,
+    refine ⟨h01, h23, h45, hk, s01, s23, s45, hs, x0, hx0, ho5, _, ks.1, ks.2, ho7,
       ho8, ho9, _, k0.1, k0.2, _, k2.1, k2.2, _, k4.1, k4.2, ho10, ?_, ho12, ?_, ho14, hK, hrun,
       rfl⟩
     · rw [split_hi z0]
@@ -456,7 +459,7 @@ theorem claimTail_rets {rd : Reader} {tabs point oodp out msg el ng c0 c1 c2 c3 
     ss spad : E} {rets : List E}
     (h : ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad rets) :
     rets = [] := by
-  obtain ⟨h01, h23, h45, -, s01, s23, s45, -, x0, -, -, xv, -, -, s4, -, -, -, -, -, h0, -, -, h2,
+  obtain ⟨h01, h23, h45, -, s01, s23, s45, -, x0, -, -, s4, -, -, -, -, -, h0, -, -, h2,
     -, -, h4, -, -, -, -, -, -, -, -, -, rfl⟩ := h
   rfl
 
@@ -472,16 +475,17 @@ theorem oddValueOut_shift (rd : Reader) (el carry msg : E) (a b c : ℕ) (x cc :
   simp only [OddValueOut, loadHolds_mul_gen_pow, Nat.add_zero]
 
 /-- **Arm `i` of `pcs_claim`**, at `ng = g^n`, `n = 16 + i`: the pairs laid out, the last cells
-by parity, and the tail. -/
+and the record's value by parity, and the tail. -/
 theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
     {point oodp out msg carry c0 c1 c2 c3 : E} {rets : List E} {i : ℕ} (hi : i ≤ 16) :
     ClaimArmRow rd tabs point oodp out msg carry (gen ^ (16 + i)) c0 c1 c2 c3 rets i ↔
       ∃ el, (∀ j < (16 + i) / 2 + 1, ∃ x x' c, PairOut rd (el * gen ^ (2 * j))
           (msg * gen ^ 2 * gen ^ (3 * j)) (carry * gen ^ j) x x' c) ∧
-        ((16 + i) % 2 = 1 → ∃ x c, OddValueOut rd (el * gen ^ (16 + i + 1))
+        ((16 + i) % 2 = 1 → ∃ x c, OddValueOut rd (out * gen ^ 6)
           (carry * gen ^ ((16 + i) / 2 + 1)) (msg * gen ^ ((11 + 3 * (16 + i)) / 2)) x c) ∧
         ((16 + i) % 2 = 0 → ∃ v, LoadHolds rd carry ((16 + i) / 2 + 1) v ∧
-          LoadHolds rd msg ((11 + 3 * (16 + i)) / 2 + 2) v) ∧
+          LoadHolds rd msg ((11 + 3 * (16 + i)) / 2 + 2) v ∧
+          ∃ xv, LoadHolds rd el (16 + i + 1) xv ∧ LoadHolds rd out 6 xv) ∧
         ClaimTail rd tabs point oodp out msg el (gen ^ (16 + i)) c0 c1 c2 c3 (rowAt i 3)
           (rowAt i 4) (rowAt i 7) (rowAt i 8) (rowAt i 5) (rowAt i 6) (rowAt i 9) rets := by
   obtain ⟨e0, e1, e2⟩ := rowAt_head hi
@@ -495,34 +499,34 @@ theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     (claim_loop0_sound rd (gen ^ (n / 2 + 1)) tabs el (msg * gen ^ 2) carry)
     (claim_loop0_complete rd (gen ^ (n / 2 + 1)) tabs el (msg * gen ^ 2) carry)
   have hbound : word 131072 0 = gen ^ (18 - 1) := word_two_pow (a := 17) (by norm_num)
-  have hodd : ∀ el, coreProgram.Rel rd fn_idx% «pcs_odd_value»
-      [tabs, el * gen ^ n * gen, carry * gen ^ (n / 2 + 1), msg * gen ^ ((11 + 3 * n) / 2)] [] ↔
-      ∃ x c, OddValueOut rd (el * gen ^ (n + 1)) (carry * gen ^ (n / 2 + 1))
-        (msg * gen ^ ((11 + 3 * n) / 2)) x c := fun el ↦ by
-    rw [pcs_odd_value_holds hr ht, MeaningPcsOddValue, mul_assoc, ← pow_succ]
+  have h64 : word 64 0 = gen ^ 6 := word_two_pow (a := 6) (by norm_num)
+  have hodd : coreProgram.Rel rd fn_idx% «pcs_odd_value»
+      [tabs, out * gen ^ 6, carry * gen ^ (n / 2 + 1), msg * gen ^ ((11 + 3 * n) / 2)] [] ↔
+      ∃ x c, OddValueOut rd (out * gen ^ 6) (carry * gen ^ (n / 2 + 1))
+        (msg * gen ^ ((11 + 3 * n) / 2)) x c := by
+    rw [pcs_odd_value_holds hr ht, MeaningPcsOddValue]
     exact ⟨fun h ↦ h.2, fun h ↦ ⟨rfl, h⟩⟩
   rw [ClaimArmRow, ClaimArm, e0, e1, e2,
     rangeCheck_gen_iff hr (K := 18) (by norm_num) (by norm_num) (by omega) hbound]
-  simp only [word_one, word_gen, h4, ne_eq, parity_word, hodd, loadHolds_mul_gen_pow,
-    Nat.add_zero]
+  simp only [word_one, h4, h64, ne_eq, parity_word, hodd, loadHolds_mul_gen_pow, Nat.add_zero]
   constructor
   · rintro ⟨hK, el, hrun, -, ho, he⟩
     obtain ⟨m, hm, hN, hall⟩ := (hloop el).mp ⟨hK, hrun⟩
     obtain rfl := gen_pow_inj hp hm hN
     refine ⟨el, fun j hj ↦ (pairsBody_gen_pow hr ht el _ carry j).mp (hall j hj),
       fun h1 ↦ (ho h1).1, fun h0 ↦ ?_, ?_⟩
-    · obtain ⟨v, hv1, hv2, -⟩ := he (by omega)
-      exact ⟨v, hv1, hv2⟩
+    · obtain ⟨v, hv1, hv2, xv, hx1, hx2, -⟩ := he (by omega)
+      exact ⟨v, hv1, hv2, xv, hx1, hx2⟩
     · rcases Nat.mod_two_eq_zero_or_one n with h | h
-      · obtain ⟨v, -, -, hT⟩ := he (by omega)
+      · obtain ⟨v, -, -, xv, -, -, hT⟩ := he (by omega)
         exact hT
       · exact (ho h).2
   · rintro ⟨el, hpairs, ho, he, hT⟩
     obtain ⟨hK, hrun⟩ := (hloop el).mpr ⟨n / 2 + 1, hp, rfl,
       fun j hj ↦ (pairsBody_gen_pow hr ht el _ carry j).mpr (hpairs j hj)⟩
     refine ⟨hK, el, hrun, isInK_parity n, fun h1 ↦ ⟨ho h1, hT⟩, fun h0 ↦ ?_⟩
-    obtain ⟨v, hv1, hv2⟩ := he (by omega)
-    exact ⟨v, hv1, hv2, hT⟩
+    obtain ⟨v, hv1, hv2, xv, hx1, hx2⟩ := he (by omega)
+    exact ⟨v, hv1, hv2, xv, hx1, hx2, hT⟩
 
 /-- An arm and what follows it return nothing. -/
 theorem claimArm_rets {rd : Reader} {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp
@@ -532,7 +536,7 @@ theorem claimArm_rets {rd : Reader} {tabs point oodp out msg carry ng c0 c1 c2 c
   obtain ⟨y, t1, -, -, t2, -, -, el, -, -, ho, he⟩ := h
   by_cases hz : odd + word 1 0 = 0
   · exact claimTail_rets (ho hz).2
-  · obtain ⟨v, -, -, hT⟩ := he hz
+  · obtain ⟨v, -, -, xv, -, -, hT⟩ := he hz
     exact claimTail_rets hT
 
 /-- **`pcs_claim` returns nothing.** -/
@@ -566,17 +570,26 @@ theorem readsAt_carryCells {rd : Reader} {carry : E} {D : List ℕ} {p : ℕ} :
     rw [getElem_carryCells]
     exact h j (by rw [length_carryCells] at hj; omega)
 
+/-- A word of a list whose first `m` lie at a pointer, below `m`, is loaded there. -/
+theorem loadHolds_of_take {rd : Reader} {p : E} {xs : List E} {m : ℕ}
+    (h : ReadsAt rd p (xs.take m)) (k : ℕ) (hk : k < xs.length) (hm : k < m) :
+    LoadHolds rd p k xs[k] := by
+  have h' := h k (by rw [List.length_take]; omega)
+  rw [List.getElem_take] at h'
+  exact h'
+
 section Layout
 
 variable {rd : Reader} {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
   (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) (xs : List E)
-  {el cells carry : E} (hel : ReadsAt rd el xs)
+  {el cells carry : E} {p : ℕ}
+  (hel : ∀ k (hk : k < xs.length), k < 2 * p → LoadHolds rd el k xs[k])
 
 include h0 h1 h2 h3 h4 hel
 
-/-- **The pairs' loads**, from the first carry: every carry is the claim's, and every pair's three
-cells are the claim's. -/
-theorem pairs_layout {p : ℕ} (hlen : 2 * p ≤ xs.length) :
+/-- **The pairs' loads**, from the first carry, the pairs' `2 p` elements at `el`: every carry is
+the claim's, and every pair's three cells are the claim's. -/
+theorem pairs_layout (hlen : 2 * p ≤ xs.length) :
     (LoadHolds rd carry 0 (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       ∀ j < p, ∃ x x' c, PairOut rd (el * gen ^ (2 * j)) (cells * gen ^ (3 * j))
         (carry * gen ^ j) x x' c) ↔
@@ -602,8 +615,8 @@ theorem pairs_layout {p : ℕ} (hlen : 2 * p ≤ xs.length) :
       intro j hj
       obtain ⟨x, x', c, hp⟩ := hpairs j hj
       obtain ⟨hx0, hx1, hcc, g2, g3, g4, g5⟩ := (pairOut_shift rd el cells carry j x x' c).mp hp
-      obtain rfl := loadHolds_unique hx0 (hel (2 * j) (by omega))
-      obtain rfl := loadHolds_unique hx1 (hel (2 * j + 1) (by omega))
+      obtain rfl := loadHolds_unique hx0 (hel (2 * j) (by omega) (by omega))
+      obtain rfl := loadHolds_unique hx1 (hel (2 * j + 1) (by omega) (by omega))
       obtain ⟨-, p2, p3, p4⟩ := pair_cells h0 h1 h2 h3 h4 n xs (j := j) (by omega)
       rw [p2] at g3
       rw [p3] at g4
@@ -629,7 +642,7 @@ theorem pairs_layout {p : ℕ} (hlen : 2 * p ≤ xs.length) :
     obtain ⟨g2, g3, g4⟩ := hcells j hj
     refine ⟨xs[2 * j]'(by omega), xs[2 * j + 1]'(by omega), _,
       (pairOut_shift rd el cells carry j _ _ _).mpr
-        ⟨hel _ _, hel _ _, hcar j (by omega), ?_, ?_, ?_, ?_⟩⟩
+        ⟨hel _ _ (by omega), hel _ _ (by omega), hcar j (by omega), ?_, ?_, ?_, ?_⟩⟩
     · rw [p1]
       exact g2
     · rw [p2]
@@ -641,7 +654,7 @@ theorem pairs_layout {p : ℕ} (hlen : 2 * p ≤ xs.length) :
 
 /-- **The layout of a claim of an even number of variables**: the first two cells, the first
 carry, the pairs and the last carry copied to the last cell are the claim's cells and carries. -/
-theorem even_layout {p : ℕ} (hp : 2 * p = xs.length) (hpos : 0 < p) :
+theorem even_layout (hp : 2 * p = xs.length) (hpos : 0 < p) :
     (LoadHolds rd cells 0 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       LoadHolds rd cells 1 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 1) ∧
       LoadHolds rd carry 0 (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
@@ -680,15 +693,17 @@ theorem even_layout {p : ℕ} (hp : 2 * p = xs.length) (hpos : 0 < p) :
     rw [hlast]
     exact hc _ (by omega)
 
-/-- **The layout of a claim of an odd number of variables**: the first two cells, the first carry,
-the pairs and the last element's three cells are the claim's cells and carries. -/
-theorem odd_layout {p : ℕ} (hp : 2 * p + 1 = xs.length) :
+/-- **The layout of a claim of an odd number of variables**, its last element loaded at `dst`: the
+first two cells, the first carry, the pairs and the last element's three cells are the claim's
+cells and carries. -/
+theorem odd_layout {dst : E} {d : ℕ} (hp : 2 * p + 1 = xs.length)
+    (hv : LoadHolds rd dst d (xs.getD (2 * p) 0)) :
     (LoadHolds rd cells 0 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       LoadHolds rd cells 1 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 1) ∧
       LoadHolds rd carry 0 (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       (∀ j < p, ∃ x x' c, PairOut rd (el * gen ^ (2 * j)) (cells * gen ^ (3 * j))
         (carry * gen ^ j) x x' c) ∧
-      ∃ x c, LoadHolds rd el (2 * p) x ∧ LoadHolds rd carry p c ∧
+      ∃ x c, LoadHolds rd dst d x ∧ LoadHolds rd carry p c ∧
         LoadHolds rd cells (2 + 3 * p) (c + word 0 1 * word (2 ^ 16 * pNat x) 0) ∧
         LoadHolds rd cells (3 + 3 * p) (Sig.cellOf (qNat x) (rNat x)) ∧
         LoadHolds rd cells (4 + 3 * p) (word (sNat x) 0)) ↔
@@ -697,11 +712,12 @@ theorem odd_layout {p : ℕ} (hp : 2 * p + 1 = xs.length) :
   have hpl := pairs_layout h0 h1 h2 h3 h4 n xs hel (cells := cells) (carry := carry) (p := p)
     (by omega)
   obtain ⟨q1, q2, q3⟩ := odd_cells h0 h1 h2 h3 h4 n xs hp
+  rw [List.getD_eq_getElem _ _ (by omega : 2 * p < xs.length)] at hv
   rw [readsAt_cellsOfDigits, readsAt_carryCells]
   constructor
   · rintro ⟨g0, g1, gc, gp, x, c, gx, gv, t0, t1, t2⟩
     obtain ⟨hcar, hcells⟩ := hpl.mp ⟨gc, gp⟩
-    obtain rfl := loadHolds_unique gx (hel (2 * p) (by omega))
+    obtain rfl := loadHolds_unique gx hv
     obtain rfl := loadHolds_unique gv (hcar p le_rfl)
     rw [q1] at t0
     rw [q2] at t1
@@ -726,7 +742,7 @@ theorem odd_layout {p : ℕ} (hp : 2 * p + 1 = xs.length) :
   · rintro ⟨hc, hcar⟩
     refine ⟨hc 0 (by omega), hc 1 (by omega), hcar 0 (Nat.zero_le _),
       (hpl.mpr ⟨hcar, fun j hj ↦ ⟨hc _ (by omega), hc _ (by omega), hc _ (by omega)⟩⟩).2,
-      xs[2 * p]'(by omega), _, hel _ _, hcar p le_rfl, ?_, ?_, ?_⟩
+      xs[2 * p]'(by omega), _, hv, hcar p le_rfl, ?_, ?_, ?_⟩
     · rw [q1]
       exact hc _ (by omega)
     · rw [q2]
@@ -736,17 +752,20 @@ theorem odd_layout {p : ℕ} (hp : 2 * p + 1 = xs.length) :
 
 end Layout
 
-/-- **The layout of a claim of `n` variables**: the first two cells, the first carry, the pairs
-and the last cells by parity are the claim's cells at `msg`'s third cell on, and its carries. -/
+/-- **The layout of a claim of `n` variables**, the elements its pairs pop at `el` and, at an odd
+size, its value at the record's cell: the first two cells, the first carry, the pairs and the last
+cells by parity are the claim's cells at `msg`'s third cell on, and its carries. -/
 theorem layout_iff {rd : Reader} {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
     (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) (xs : List E)
-    (hxs : xs.length = n + 2) {el msg carry : E} (hel : ReadsAt rd el xs) :
+    (hxs : xs.length = n + 2) {el msg carry out : E}
+    (hel : ReadsAt rd el (xs.take (2 * (n / 2 + 1))))
+    (hv : n % 2 = 1 → LoadHolds rd out 6 (xs.getD (n + 1) 0)) :
     (LoadHolds rd msg 2 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       LoadHolds rd msg 3 (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) 1) ∧
       LoadHolds rd carry 0 (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) 0) ∧
       (∀ j < n / 2 + 1, ∃ x x' c, PairOut rd (el * gen ^ (2 * j))
         (msg * gen ^ 2 * gen ^ (3 * j)) (carry * gen ^ j) x x' c) ∧
-      (n % 2 = 1 → ∃ x c, OddValueOut rd (el * gen ^ (n + 1)) (carry * gen ^ (n / 2 + 1))
+      (n % 2 = 1 → ∃ x c, OddValueOut rd (out * gen ^ 6) (carry * gen ^ (n / 2 + 1))
         (msg * gen ^ ((11 + 3 * n) / 2)) x c) ∧
       (n % 2 = 0 → ∃ v, LoadHolds rd carry (n / 2 + 1) v ∧
         LoadHolds rd msg ((11 + 3 * n) / 2 + 2) v)) ↔
@@ -755,10 +774,12 @@ theorem layout_iff {rd : Reader} {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 :
         ReadsAt rd carry (carryCells (claimDigits n [r0, r1, r2, r3, r4] xs) (n / 2 + 1)) := by
   have hm : ∀ (k : ℕ) (v : E), LoadHolds rd (msg * gen ^ 2) k v ↔ LoadHolds rd msg (2 + k) v :=
     fun k v ↦ loadHolds_mul_gen_pow rd msg 2 k v
+  have hel' : ∀ k (hk : k < xs.length), k < 2 * (n / 2 + 1) → LoadHolds rd el k xs[k] :=
+    loadHolds_of_take hel
   rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
   · -- an even number of variables
-    have hlay := even_layout h0 h1 h2 h3 h4 n xs hel (cells := msg * gen ^ 2) (carry := carry)
-      (p := n / 2 + 1) (by omega) (by omega)
+    have hlay := even_layout h0 h1 h2 h3 h4 n xs hel' (cells := msg * gen ^ 2) (carry := carry)
+      (by omega) (by omega)
     rw [show 3 + 3 * (n / 2 + 1) = (11 + 3 * n) / 2 + 1 by omega] at hlay
     rw [← hlay]
     simp only [hm]
@@ -769,15 +790,15 @@ theorem layout_iff {rd : Reader} {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 :
     · rintro ⟨g0, g1, gc, gp, ge⟩
       exact ⟨g0, g1, gc, gp, fun h ↦ absurd h (by omega), fun _ ↦ ge⟩
   · -- an odd number of variables
-    have hlay := odd_layout h0 h1 h2 h3 h4 n xs hel (cells := msg * gen ^ 2) (carry := carry)
-      (p := n / 2 + 1) (by omega)
+    have hlay := odd_layout h0 h1 h2 h3 h4 n xs hel' (cells := msg * gen ^ 2) (carry := carry)
+      (dst := out) (d := 6) (by omega)
+      (by rw [show 2 * (n / 2 + 1) = n + 1 by omega]; exact hv hpar)
     rw [show 5 + 3 * (n / 2 + 1) = (11 + 3 * n) / 2 + 1 by omega] at hlay
     rw [← hlay]
     simp only [hm]
     rw [show 2 + (2 + 3 * (n / 2 + 1)) = (11 + 3 * n) / 2 by omega,
       show 2 + (3 + 3 * (n / 2 + 1)) = (11 + 3 * n) / 2 + 1 by omega,
-      show 2 + (4 + 3 * (n / 2 + 1)) = (11 + 3 * n) / 2 + 2 by omega,
-      show 2 * (n / 2 + 1) = n + 1 by omega]
+      show 2 + (4 + 3 * (n / 2 + 1)) = (11 + 3 * n) / 2 + 2 by omega]
     simp only [oddValueOut_shift]
     constructor
     · rintro ⟨g0, g1, gc, gp, go, -⟩
@@ -796,8 +817,9 @@ def claimOutCells (rs : List ℕ) (x0 xv h01 h23 h45 s01 s23 s45 : E) : List E :
 
 /-- **What `pcs_claim` establishes of a claim of `2^n` words**, before its hashes are read: the
 root's five lanes `rs` as numbers, the `n + 2` elements `xs`, the message cells at `msg` (the
-tag's two, then the claim's bytes' cells), the two hashes' relations on those cells with their
-words' top limbs zero, the record at `out`, the point at `point`, and each coordinate of the
+tag's two, then the claim's bytes' cells), the elements its pairs pop in a buffer (all of them at
+an even size, all but the value at an odd one), the two hashes' relations on those cells with
+their words' top limbs zero, the record at `out`, the point at `point`, and each coordinate of the
 out-of-domain point by its relation. -/
 structure ClaimWalk (rd : Reader) (n : ℕ) (tabs point oodp out : E) (rs : List ℕ) (xs : List E)
     (msg h01 h23 h45 s01 s23 s45 : E) : Prop where
@@ -808,7 +830,7 @@ structure ClaimWalk (rd : Reader) (n : ℕ) (tabs point oodp out : E) (rs : List
   tag1 : LoadHolds rd msg 1 (word 0 0)
   cells : ReadsAt rd (msg * gen ^ 2)
     (cellsOfDigits (claimDigits n rs xs) ((11 + 3 * n) / 2 + 1))
-  work : ∃ el carry, ReadsAt rd el xs ∧
+  work : ∃ el carry, ReadsAt rd el (xs.take (2 * (n / 2 + 1))) ∧
     ReadsAt rd carry (carryCells (claimDigits n rs xs) (n / 2 + 1))
   keccak : coreProgram.Rel rd fn_idx% «pcs_keccak»
     [msg, (claimShape n).getD 3 0, (claimShape n).getD 4 0, (claimShape n).getD 7 0,
@@ -908,7 +930,7 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     -- the arm and the tail
     obtain ⟨el, hpairs, hodd, heven, htail⟩ := (claimArm_iff hr ht hi).mp harm
     obtain ⟨rfl, h01, h23, h45, s01, s23, s45, hk, hs, htop,
-        ⟨x0, xv, hx0, hxv, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14⟩, hood⟩ :=
+        ⟨x0, hx0, o5, o7, o8, o9, o10, o11, o12, o13, o14⟩, hood⟩ :=
       (claimTail_iff (n := 16 + i) (by unfold ordG; omega)).mp htail
     rw [rowAt_eq hi, rowAt_eq hi, rowAt_eq hi, rowAt_eq hi] at hk
     rw [h4, rowAt_eq hi, rowAt_eq hi, rowAt_eq hi] at hs
@@ -916,38 +938,66 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     have hn16 : 16 ≤ 16 + i := by omega
     refine ⟨rfl, i, hi, rfl, ?_⟩
     generalize 16 + i = n at *
+    -- the value, at the record's cell, and at an even size after the pairs' elements
+    obtain ⟨xv, o6, hxv⟩ : ∃ xv, LoadHolds rd out 6 xv ∧
+        (n % 2 = 0 → LoadHolds rd el (n + 1) xv) := by
+      rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
+      · obtain ⟨v, -, -, xv, g1, g2⟩ := heven hpar
+        exact ⟨xv, g2, fun _ ↦ g1⟩
+      · obtain ⟨x, c, ho⟩ := hodd hpar
+        exact ⟨x, ((oddValueOut_shift rd out carry msg _ _ _ x c).mp ho).1,
+          fun h ↦ absurd h (by omega)⟩
     -- the elements
-    have helx : ∀ e < n + 2, ∃ v, LoadHolds rd el e v := by
+    have helx : ∀ e < n + 1, ∃ v, LoadHolds rd el e v := by
       intro e he
-      rcases Nat.lt_or_ge e (2 * (n / 2 + 1)) with h | h
-      · obtain ⟨x, x', c, hp⟩ := hpairs (e / 2) (by omega)
-        obtain ⟨g0, g1, -⟩ := (pairOut_shift rd el _ carry (e / 2) x x' c).mp hp
-        rcases Nat.mod_two_eq_zero_or_one e with hpar | hpar
-        · exact ⟨x, (by omega : 2 * (e / 2) = e) ▸ g0⟩
-        · exact ⟨x', (by omega : 2 * (e / 2) + 1 = e) ▸ g1⟩
-      · obtain ⟨x, c, ho⟩ := hodd (by omega)
-        exact ⟨x, (by omega : n + 1 = e) ▸
-          ((oddValueOut_shift rd el carry msg _ _ _ x c).mp ho).1⟩
-    have hel := readsAt_wordsAt helx
-    have hxs := length_wordsAt rd el (n + 2)
-    generalize wordsAt rd el (n + 2) = xs at hel hxs
+      obtain ⟨x, x', c, hp⟩ := hpairs (e / 2) (by omega)
+      obtain ⟨g0, g1, -⟩ := (pairOut_shift rd el _ carry (e / 2) x x' c).mp hp
+      rcases Nat.mod_two_eq_zero_or_one e with hpar | hpar
+      · exact ⟨x, (by omega : 2 * (e / 2) = e) ▸ g0⟩
+      · exact ⟨x', (by omega : 2 * (e / 2) + 1 = e) ▸ g1⟩
+    have hys := length_wordsAt rd el (n + 1)
+    have hel0 := readsAt_wordsAt helx
+    generalize wordsAt rd el (n + 1) = ys at hel0 hys
+    have hxs : (ys ++ [xv]).length = n + 2 := by rw [List.length_append, hys]; rfl
+    have hlast : (ys ++ [xv])[n + 1]? = some xv := by
+      rw [List.getElem?_append_right (by omega), show n + 1 - ys.length = 0 by omega]
+      rfl
+    have hvx : (ys ++ [xv]).getD (n + 1) 0 = xv := by
+      rw [List.getD_eq_getElem?_getD, hlast]
+      rfl
+    have hel : ReadsAt rd el ((ys ++ [xv]).take (2 * (n / 2 + 1))) := by
+      intro k hk
+      rw [List.length_take] at hk
+      rw [List.getElem_take]
+      rcases Nat.lt_or_ge k (n + 1) with h | h
+      · rw [List.getElem_append_left (by omega)]
+        exact hel0 k (by omega)
+      · obtain rfl : k = n + 1 := by omega
+        obtain ⟨_, e⟩ := List.getElem?_eq_some_iff.mp hlast
+        rw [e]
+        exact hxv (by omega)
+    generalize ys ++ [xv] = xs at hxs hvx hel
+    have helk := loadHolds_of_take hel
+    have o6' : LoadHolds rd out 6 (xs.getD (n + 1) 0) := by
+      rw [hvx]
+      exact o6
     -- the cells
     obtain ⟨q0, q1, q2⟩ := head_cells hb0 hb1 hb2 hb3 hb4 (n := n) (by omega) xs (by omega)
     rw [q0] at hc0
     rw [q1] at hc1
     rw [q2] at hca
-    obtain ⟨hcells, hcar⟩ := (layout_iff hb0 hb1 hb2 hb3 hb4 n xs hxs hel).mp
-      ⟨hc0, hc1, hca, hpairs, hodd, heven⟩
+    obtain ⟨hcells, hcar⟩ := (layout_iff hb0 hb1 hb2 hb3 hb4 n xs hxs hel fun _ ↦ o6').mp
+      ⟨hc0, hc1, hca, hpairs, hodd, fun h ↦
+        let ⟨v, a, b, _⟩ := heven h
+        ⟨v, a, b⟩⟩
     obtain rfl : x0 = xs.getD 0 0 := by
       rw [List.getD_eq_getElem _ _ (by omega)]
-      exact loadHolds_unique hx0 (hel 0 (by omega))
-    obtain rfl : xv = xs.getD (n + 1) 0 := by
-      rw [List.getD_eq_getElem _ _ (by omega)]
-      exact loadHolds_unique hxv (hel (n + 1) (by omega))
+      exact loadHolds_unique hx0 (helk 0 (by omega) (by omega))
     have hoc := ood_cells hb0 hb1 hb2 hb3 hb4 (n := n) (by omega)
     refine ⟨[R0, R1, R2, R3, R4], xs, msg, h01, h23, h45, s01, s23, s45, rfl, ?_, hxs, hm0, hm1,
       hcells, ⟨el, carry, hel, hcar⟩, hk, hs, htop,
-      readsAt_claimOut.mpr ⟨ho0, ho1, ho2, ho3, ho4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14⟩,
+      readsAt_claimOut.mpr
+        ⟨ho0, ho1, ho2, ho3, ho4, o5, o6', o7, o8, o9, o10, o11, o12, o13, o14⟩,
       fun k hk' ↦ ?_, fun b hb ↦ ?_⟩
     · intro r hmem
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
@@ -957,7 +1007,7 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
         rw [List.length_take, List.length_drop] at hk'
         omega
       obtain ⟨v, g1, g2, -⟩ := (oodBody_gen_pow rd point el oodp tabs _ _ _ _ k).mp (hood k hkn)
-      obtain rfl := loadHolds_unique g1 (hel (k + 1) (by omega))
+      obtain rfl := loadHolds_unique g1 (helk (k + 1) (by omega) (by omega))
       have e : ((xs.drop 1).take n)[k] = xs[k + 1]'(by omega) := by
         rw [List.getElem_take, List.getElem_drop]
         congr 1
@@ -1001,8 +1051,9 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     have hsel : gen ^ i * word 65536 0 = gen ^ (16 + i) := by rw [h16, ← pow_add, Nat.add_comm]
     generalize 16 + i = n at *
     obtain ⟨q0, q1, q2⟩ := head_cells hb0 hb1 hb2 hb3 hb4 (n := n) (by omega) xs (by omega)
-    obtain ⟨hc0, hc1, hca, hpairs, hodd, heven⟩ := (layout_iff hb0 hb1 hb2 hb3 hb4 n xs hxs hel).mpr
-      ⟨hcells, hcar⟩
+    have helk := loadHolds_of_take hel
+    obtain ⟨hc0, hc1, hca, hpairs, hodd, heven⟩ :=
+      (layout_iff hb0 hb1 hb2 hb3 hb4 n xs hxs hel fun _ ↦ o6).mpr ⟨hcells, hcar⟩
     have hoc := ood_cells hb0 hb1 hb2 hb3 hb4 (n := n) (by omega)
     rw [← q0] at hc0
     rw [← q1] at hc1
@@ -1017,17 +1068,19 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
       exact (hnv _ hn32).mpr rfl
     · rw [hsel]
       refine (harm _ _ _ _).mpr
-          ⟨el, hpairs, hodd, heven, (htail el _ _ _ _).mpr ⟨rfl, h01, h23, h45, s01,
-        s23, s45, hk, hs, htop, ⟨_, _, hel 0 (by omega), hel (n + 1) (by omega), ?_, ?_, o7, o8,
+          ⟨el, hpairs, hodd, fun h ↦ ?_, (htail el _ _ _ _).mpr ⟨rfl, h01, h23, h45, s01,
+        s23, s45, hk, hs, htop, ⟨_, helk 0 (by omega) (by omega), ?_, o7, o8,
         o9, o10, o11, o12, o13, o14⟩, fun b hb ↦ ?_⟩⟩
+      · obtain ⟨v, hv1, hv2⟩ := heven h
+        refine ⟨v, hv1, hv2, _, helk (n + 1) (by omega) (by omega), ?_⟩
+        rw [← List.getD_eq_getElem xs 0 (by omega : n + 1 < xs.length)]
+        exact o6
       · rw [← List.getD_eq_getElem xs 0 (by omega : 0 < xs.length)]
         exact o5
-      · rw [← List.getD_eq_getElem xs 0 (by omega : n + 1 < xs.length)]
-        exact o6
       · obtain ⟨w, gw, g3⟩ := hood b hb
         rw [hoc] at gw
         refine (oodBody_gen_pow rd point el oodp tabs _ _ _ _ b).mpr
-          ⟨xs[b + 1]'(by omega), hel (b + 1) (by omega), ?_, w, gw, g3⟩
+          ⟨xs[b + 1]'(by omega), helk (b + 1) (by omega) (by omega), ?_, w, gw, g3⟩
         have hp := hpoint b (by rw [List.length_take, List.length_drop]; omega)
         have e : ((xs.drop 1).take n)[b]'(by rw [List.length_take, List.length_drop]; omega) =
             xs[b + 1]'(by omega) := by

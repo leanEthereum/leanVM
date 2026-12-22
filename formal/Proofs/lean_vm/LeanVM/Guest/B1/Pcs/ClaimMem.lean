@@ -17,8 +17,8 @@ import LeanVM.Guest.Value.Tower
 # `pcs_claim`'s loads, from the honest memory
 
 For a commitment and a claim of `2^n` words, on a memory defined below `2^16` that holds the
-window table, the claim's record at `out`, and in `pcs_claim`'s own buffers the elements, the
-tag's cells then the claim's, and the carries (`ClaimRole.lean`), the loads of the forward
+window table, the claim's record at `out`, and in `pcs_claim`'s own buffers the elements its pairs
+pop, the tag's cells then the claim's, and the carries (`ClaimRole.lean`), the loads of the forward
 condition hold (`ClaimLoads`): the range checks by the memory's low cells, the first cells and the
 first carry as the body sums them (`head_cells`), the last cell of an even size and the record's
 cells by the claim's layout (`layout_iff`, `claimOutCells_eq`).
@@ -49,8 +49,9 @@ theorem gen_sel_mul {n : ℕ} (h16 : 16 ≤ n) : gen ^ (n - 16) * word 65536 0 =
   omega
 
 /-- **The loads of `pcs_claim`'s forward condition, on the honest memory** of a commitment and a
-claim of `2^n` words: the root's lanes `r0`, …, `r4`, the two elements copied to `out`, and the
-hashes' words. -/
+claim of `2^n` words: the root's lanes `r0`, …, `r4`, the first element and the value at `out`,
+and the hashes' words. The elements' buffer holds what the pairs pop: all the elements at an even
+size, all but the value at an odd one. -/
 theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs rd tabs)
     {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment) (claim : PcsClaim n)
     {out msg el carry : E} {r0 r1 r2 r3 r4 : ℕ}
@@ -58,7 +59,7 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
     (hout : ReadsAt rd out (claimRecOf n commitment claim).cells)
     (htag : ReadsAt rd msg claimTagCells)
     (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n commitment claim))
-    (hel : ReadsAt rd el (claimElements commitment claim))
+    (hel : ReadsAt rd el ((claimElements commitment claim).take (2 * (n / 2 + 1))))
     (hcar : ReadsAt rd carry (claimCarries n commitment claim)) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2]) :
     ClaimLoads rd n tabs out el msg carry r0 r1 r2 r3 r4 commitment.oodValue claim.value k0 k1 k2
@@ -90,8 +91,13 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
     rw [claimDigitsOf, hrs]
   rw [claimCells, hD] at hcells
   rw [claimCarries, hD] at hcar
+  have ev : (claimElements commitment claim)[n + 1]'(by rw [hxs]; omega) = claim.value := by
+    simp [claimElements]
+  have helk := loadHolds_of_take hel
   obtain ⟨c0, c1, cc, -, -, hev⟩ := (layout_iff h0 h1 h2 h3 h4 n
-    (claimElements commitment claim) hxs hel (msg := msg) (carry := carry)).mpr ⟨hcells, hcar⟩
+    (claimElements commitment claim) hxs hel (msg := msg) (carry := carry) (out := out) fun _ ↦ by
+      rw [List.getD_eq_getElem _ _ (by rw [hxs]; omega), ev]
+      exact g6).mpr ⟨hcells, hcar⟩
   obtain ⟨e0, e1, e2⟩ := head_cells h0 h1 h2 h3 h4 (n := n) (by omega)
     (claimElements commitment claim) (by rw [hxs]; omega)
   rw [← e0] at c0
@@ -128,10 +134,8 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
     inK19 := isInK_add hone (hp0 ▸ gen_pow_isInK _)
     inK22 := isInK_add (hp1 ▸ isInK_word _) hone
     even := ?_
-    el0 := hel 0 (by rw [hxs]; omega)
+    el0 := helk 0 (by rw [hxs]; omega) (by omega)
     out5 := g5
-    elv := ?_
-    out6 := g6
     tops := ts
     topk0 := t0
     topk1 := t1
@@ -154,14 +158,11 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
       · exact h
       · exact absurd ((parity_word n).mpr h) hne
     obtain ⟨v, hv1, hv2⟩ := hev hpar
-    rw [hp0, hp2]
-    exact ⟨v, (loadHolds_mul_gen_pow rd carry _ 0 v).mpr hv1,
-      (loadHolds_mul_gen_pow rd msg _ 2 v).mpr hv2⟩
-  · rw [hng, loadHolds_mul_gen_pow]
-    have ev : (claimElements commitment claim)[n + 1]'(by rw [hxs]; omega) = claim.value := by
-      simp [claimElements]
-    rw [← ev]
-    exact hel (n + 1) (by rw [hxs]; omega)
+    rw [hp0, hp2, hng]
+    refine ⟨v, (loadHolds_mul_gen_pow rd carry _ 0 v).mpr hv1,
+      (loadHolds_mul_gen_pow rd msg _ 2 v).mpr hv2, ?_, g6⟩
+    rw [loadHolds_mul_gen_pow, ← ev]
+    exact helk (n + 1) (by rw [hxs]; omega) (by omega)
   · rw [word_y_inv, split_hi t0]
     exact g11
   · rw [word_y_inv, split_hi t1]

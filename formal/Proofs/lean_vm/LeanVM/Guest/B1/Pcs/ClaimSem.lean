@@ -24,14 +24,15 @@ import LeanVM.Guest.Value.Tower
 values a placed proof reads of its body, in the body's order: its three buffers, the root's five
 lanes, the pointer of `n`'s byte, the ten words its `match` on the size sets (odd, the three pads,
 the pairs, the last cell, the Keccak-256 pairs and tail, the SHAKE256 pairs and tail), the loops'
-conditions and arguments, the branch's condition, the hashes' message pointers and the
-out-of-domain words. `claimObsW` gives each its honest word, written as the body computes it, so
+conditions and arguments, the branch's condition, the pointer of the record's value cell, the
+pointer of the last element, the hashes' message pointers and the out-of-domain words. `claimObsW` gives each its honest word, written as the body computes it, so
 that every equation of the forward condition on an observed value holds by definition.
 
 * `claimC`: the call relation that gives each callee's returns: a lane's pieces, the two hashes'
   words, nothing for the loops and `pcs_odd_value`;
 * `claim_arms`: the condition of a `match` of seventeen arms of constants, each followed by the
-  same rest, at the arm of the size; `claim_branch`: a branch whose two arms end alike;
+  same rest, at the arm of the size; `claim_branch`: a branch whose two arms end alike, the
+  nonzero one after two copies;
 * `ClaimLoads`: what the condition asks of the memory, as loads;
 * **`pcs_claim_sem`**: on those loads, the observed function's relation holds at the honest words.
 -/
@@ -77,28 +78,29 @@ theorem claim_arms {a0 o9 o10 o11 o12 o13 o14 o15 o16 o17 o18 : E} {R : Prop} {i
       o16 = rowAt j 4 ∧ o17 = rowAt j 5 ∧ o18 = rowAt j 6 ∧ R) 0 16 :=
   (disjFrom_zero_iff _ 16).mpr ⟨i, hi, h0, e9, e10, e11, e12, e13, e14, e15, e16, e17, e18, hR⟩
 
-/-- **A branch whose two arms end with the same rest `T`.** -/
-theorem claim_branch {c : E} {B T : Prop} {L1 L2 : E → Prop} (hT : T) (hz : c = 0 → B)
-    (hnz : c ≠ 0 → ∃ v, L1 v ∧ L2 v) :
-    (c = 0 → B ∧ T) ∧ (c ≠ 0 → ∃ v, L1 v ∧ L2 v ∧ T) :=
+/-- **A branch whose two arms end with the same rest `T`**, its nonzero arm two copies of a
+word. -/
+theorem claim_branch {c : E} {B T : Prop} {L1 L2 L3 L4 : E → Prop} {w : E} (hT : T)
+    (hz : c = 0 → B) (hnz : c ≠ 0 → ∃ v, L1 v ∧ L2 v ∧ L3 w ∧ L4 w) :
+    (c = 0 → B ∧ T) ∧ (c ≠ 0 → ∃ v, L1 v ∧ L2 v ∧ ∃ w, L3 w ∧ L4 w ∧ T) :=
   ⟨fun h ↦ ⟨hz h, hT⟩, fun h ↦
-    let ⟨v, h1, h2⟩ := hnz h
-    ⟨v, h1, h2, hT⟩⟩
+    let ⟨v, h1, h2, h3, h4⟩ := hnz h
+    ⟨v, h1, h2, w, h3, h4, hT⟩⟩
 
 /-! ## The honest words and loads -/
 
 /-- **The honest words of `pcs_claim`'s observed values**, in their order, for a claim of `2^n`
 words whose root's lanes are `r0`, …, `r4`: the buffers `el`, `msg`, `carry`, then each value as
 the body computes it. -/
-noncomputable def claimObsW (n : ℕ) (tabs el msg carry : E) (r0 r1 r2 r3 r4 : ℕ) : List E :=
+noncomputable def claimObsW (n : ℕ) (tabs out el msg carry : E) (r0 r1 r2 r3 r4 : ℕ) : List E :=
   [
     el, msg, carry, word r0 0, word r1 0, word r2 0, word r3 0, word r4 0,
     tabs * (gen ^ (n - 16) * word 65536 0), rowAt (n - 16) 1, rowAt (n - 16) 7, rowAt (n - 16) 8,
     rowAt (n - 16) 9, rowAt (n - 16) 0, rowAt (n - 16) 2, rowAt (n - 16) 3, rowAt (n - 16) 4,
     rowAt (n - 16) 5, rowAt (n - 16) 6, word 1 0 + rowAt (n - 16) 0, word 1 0, msg * word 4 0,
-    rowAt (n - 16) 1 + word 1 0, el * (gen ^ (n - 16) * word 65536 0) * word 2 0,
-    carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2, msg * word 4 0,
-    el * (gen ^ (n - 16) * word 65536 0), word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0,
+    rowAt (n - 16) 1 + word 1 0, out * word 64 0,
+    carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2, el * (gen ^ (n - 16) * word 65536 0),
+    msg * word 4 0, word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0,
     gen ^ (n - 16) * word 65536 0,
     word 3266028167502062956 23359343 + word 0 1 *
         (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
@@ -110,9 +112,9 @@ noncomputable def claimObsW (n : ℕ) (tabs el msg carry : E) (r0 r1 r2 r3 r4 : 
 
 /-- **What `pcs_claim`'s forward condition asks of the memory**, as loads: the tag's cells, the
 range checks' reads, the root's lanes at `out`, `n`'s byte, the claim's first two cells and its
-first carry as the body sums them, the last cell of a claim of an even number of variables, the
-two elements copied to `out`, and the hashes' words `k0`, `k1`, `k2`, `s0`, `s1`, `s2` split into
-`out`. -/
+first carry as the body sums them, at an even number of variables the claim's last cell and the
+value `xv` copied from the elements to `out`, the first element `x0` copied to `out`, and the
+hashes' words `k0`, `k1`, `k2`, `s0`, `s1`, `s2` split into `out`. -/
 structure ClaimLoads (rd : Reader) (n : ℕ) (tabs out el msg carry : E) (r0 r1 r2 r3 r4 : ℕ)
     (x0 xv k0 k1 k2 s0 s1 s2 : E) : Prop where
   hr0 : r0 < 2 ^ 64
@@ -142,11 +144,10 @@ structure ClaimLoads (rd : Reader) (n : ℕ) (tabs out el msg carry : E) (r0 r1 
   inK19 : IsInK (word 1 0 + rowAt (n - 16) 0)
   inK22 : IsInK (rowAt (n - 16) 1 + word 1 0)
   even : rowAt (n - 16) 1 + word 1 0 ≠ 0 → ∃ v, LoadHolds rd (carry * rowAt (n - 16) 0) 0 v ∧
-    LoadHolds rd (msg * rowAt (n - 16) 2) 2 v
+    LoadHolds rd (msg * rowAt (n - 16) 2) 2 v ∧
+    LoadHolds rd (el * (gen ^ (n - 16) * word 65536 0)) 1 xv ∧ LoadHolds rd out 6 xv
   el0 : LoadHolds rd el 0 x0
   out5 : LoadHolds rd out 5 x0
-  elv : LoadHolds rd (el * (gen ^ (n - 16) * word 65536 0)) 1 xv
-  out6 : LoadHolds rd out 6 xv
   tops : s2.limb 2 = 0
   topk0 : k0.limb 2 = 0
   topk1 : k1.limb 2 = 0
@@ -174,8 +175,8 @@ theorem pcs_claim_sem {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {x0 xv k0 k1 k2 s0 s1 s2 : E}
     (h : ClaimLoads rd n tabs out el msg carry r0 r1 r2 r3 r4 x0 xv k0 k1 k2 s0 s1 s2) :
     (obsFn fn% «pcs_claim» (fnObs fn% «pcs_claim»)).Sem (claimC [k0, k1, k2] [s0, s1, s2]) rd
-      ([gen ^ (n - 16), tabs, point, oodp, out] ++ claimObsW n tabs el msg carry r0 r1 r2 r3 r4)
-      [] := by
+      ([gen ^ (n - 16), tabs, point, oodp, out] ++
+        claimObsW n tabs out el msg carry r0 r1 r2 r3 r4) [] := by
   show (obsFn fn% «pcs_claim» (fnObs fn% «pcs_claim»)).Sem (claimC [k0, k1, k2] [s0, s1, s2]) rd
     [
     gen ^ (n - 16), tabs, point, oodp, out, el, msg, carry, word r0 0, word r1 0, word r2 0,
@@ -183,8 +184,8 @@ theorem pcs_claim_sem {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     rowAt (n - 16) 7, rowAt (n - 16) 8, rowAt (n - 16) 9, rowAt (n - 16) 0, rowAt (n - 16) 2,
     rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 5, rowAt (n - 16) 6,
     word 1 0 + rowAt (n - 16) 0, word 1 0, msg * word 4 0, rowAt (n - 16) 1 + word 1 0,
-    el * (gen ^ (n - 16) * word 65536 0) * word 2 0, carry * rowAt (n - 16) 0,
-    msg * rowAt (n - 16) 2, msg * word 4 0, el * (gen ^ (n - 16) * word 65536 0),
+    out * word 64 0, carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2,
+    el * (gen ^ (n - 16) * word 65536 0), msg * word 4 0,
     word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0, gen ^ (n - 16) * word 65536 0,
     word 3266028167502062956 23359343 + word 0 1 *
         (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
@@ -210,8 +211,8 @@ theorem pcs_claim_sem {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
   refine claim_arms (i := n - 16) (by omega) (gen_pow_eq_ofK _) rfl rfl rfl rfl rfl rfl rfl rfl rfl
     rfl ?_
   refine ⟨yp, t1p, ap, bp, t2p, cp, h.inK19, fun _ ↦ rfl, h.inK22,
-    claim_branch ?_ (fun _ ↦ rfl) h.even⟩
-  exact ⟨k0, k1, k2, rfl, s0, s1, s2, rfl, x0, h.el0, h.out5, xv, h.elv, h.out6,
+    claim_branch (w := xv) ?_ (fun _ ↦ rfl) h.even⟩
+  exact ⟨k0, k1, k2, rfl, s0, s1, s2, rfl, x0, h.el0, h.out5,
     ofK (s2.limb 0), is, js, h.out7, h.out8, h.out9, ofK (k0.limb 0), i0, j0, ofK (k1.limb 0), i1,
     j1, ofK (k2.limb 0), i2, j2, h.out10, h.out11, h.out12, h.out13, h.out14, rfl, rfl, rfl,
     h.inK28, fun _ ↦ rfl, trivial⟩

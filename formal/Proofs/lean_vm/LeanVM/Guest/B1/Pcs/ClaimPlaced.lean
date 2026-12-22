@@ -21,7 +21,8 @@ import LeanVM.Guest.Memory.GuestWf
 
 `pcs_claim(nsel, tabs, point, oodp, out)` pops the root's five lanes, takes each to its pieces
 (`pcs_lane`), lays out the claim's bytes in the cells of its buffer `msg` from the elements its
-pairs' loop pops (`pcs_claim_loop0`, then `pcs_odd_value` at an odd size), hashes them
+pairs' loop pops (`pcs_claim_loop0`, then `pcs_odd_value` at an odd size, which pops the value
+into the record's cell), hashes them
 (`pcs_keccak`, `pcs_shake`), writes the claim's record to `out`, and copies the point and computes
 the out-of-domain point (`pcs_claim_loop1`). On a claim of `2^n` words its honest memory is the
 caller's words and its three buffers (`claimOwnBufs`), and the call is complete placed by
@@ -126,10 +127,10 @@ theorem claimPs_eq {n : ℕ} (b : Bool) (hb : b = true ↔ n % 2 = 1) (commitmen
     simp only [Bool.cond_true, List.map_append, List.map_cons, List.map_nil]
 
 /-- **`pcs_claim`'s callees**, in call order, at the parity `b`, the function's buffers at `B`,
-each reading `L`: the five lanes, the pairs' loop, `pcs_odd_value`, the two hashes, the points'
-loop. -/
+each reading `L`: the five lanes, the pairs' loop, `pcs_odd_value` writing the value to the
+record's cell, the two hashes, the points' loop. -/
 noncomputable def claimKids (b : Bool) (n : ℕ) (r0 r1 r2 r3 r4 : ℕ) (k0 k1 k2 s0 s1 s2 : E)
-    (sqE pointE oodpE : ℕ) (L : Layout) (B : ℕ) : List Kid :=
+    (sqE pointE oodpE outE : ℕ) (L : Layout) (B : ℕ) : List Kid :=
   [⟨fn_idx% «pcs_lane», true, [ptr sqE * gen ^ winTabAt, word r0 0], L, Returns (lanePieces r0)⟩,
     ⟨fn_idx% «pcs_lane», true, [ptr sqE * gen ^ winTabAt, word r1 0], L, Returns (lanePieces r1)⟩,
     ⟨fn_idx% «pcs_lane», true, [ptr sqE * gen ^ winTabAt, word r2 0], L, Returns (lanePieces r2)⟩,
@@ -139,7 +140,7 @@ noncomputable def claimKids (b : Bool) (n : ℕ) (r0 r1 r2 r3 r4 : ℕ) (k0 k1 k
       [gen ^ 0, gen ^ (n / 2 + 1), ptr sqE * gen ^ winTabAt, ptr B, ptr (B + 34 + 2),
         ptr (B + 34 + 56)], L, Returns []⟩] ++
   ((bif b then [⟨fn_idx% «pcs_odd_value», true,
-      [ptr sqE * gen ^ winTabAt, ptr (B + (n + 1)), ptr (B + 34 + 56 + (n / 2 + 1)),
+      [ptr sqE * gen ^ winTabAt, ptr (outE + 6), ptr (B + 34 + 56 + (n / 2 + 1)),
         ptr (B + 34 + (11 + 3 * n) / 2)], L, Returns []⟩] else []) ++
   [⟨fn_idx% «pcs_keccak», true,
       [ptr (B + 34), rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8], L,
@@ -155,8 +156,8 @@ noncomputable def claimKids (b : Bool) (n : ℕ) (r0 r1 r2 r3 r4 : ℕ) (k0 k1 k
 
 /-- Every callee reads `L` and is entered. -/
 theorem claimKids_lin {b : Bool} {n r0 r1 r2 r3 r4 : ℕ} {k0 k1 k2 s0 s1 s2 : E}
-    {sqE pointE oodpE : ℕ} {L : Layout} {B : ℕ} :
-    ∀ k ∈ claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE L B,
+    {sqE pointE oodpE outE : ℕ} {L : Layout} {B : ℕ} :
+    ∀ k ∈ claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE L B,
       k.Lin = L ∧ k.taken = true := by
   cases b <;> simp [claimKids]
 
@@ -196,14 +197,15 @@ theorem CompleteAtDTBR.ofPopsExact {fs : FnId → ℕ} {cert : FnId → V → �
 theorem claimOwn_le {n : ℕ} (h32 : n ≤ 32) (commitment : Commitment) (claim : PcsClaim n) :
     List.Forall₂ (fun (c : List E) s ↦ c.length ≤ s) (claimOwnBufs commitment claim)
       claimSizes := by
-  have h1 := length_claimElements commitment claim
+  have h1 := length_claimElements_take commitment claim
   have h2 := length_claimMsg commitment claim
   have h3 := length_claimCarries commitment claim
   exact .cons (by omega) (.cons (by omega) (.cons (by omega) .nil))
 
 /-- The three buffers, as entries. -/
 theorem claimBufs_mem {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) (B : ℕ) :
-    (B, claimElements commitment claim) ∈ bufL B claimSizes (claimOwnBufs commitment claim) ∧
+    (B, (claimElements commitment claim).take (2 * (n / 2 + 1))) ∈
+        bufL B claimSizes (claimOwnBufs commitment claim) ∧
       (B + 34, claimTagCells ++ claimCells n commitment claim) ∈
         bufL B claimSizes (claimOwnBufs commitment claim) ∧
       (B + 34 + 56, claimCarries n commitment claim) ∈
@@ -220,7 +222,7 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
     (commitment : Commitment) (claim : PcsClaim n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats commitment.root = [r0, r1, r2, r3, r4]) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords (claimBytes ⟨n, 1⟩ commitment claim) = [s0, s1, s2, k0, k1, k2])
-    (sqE pointE oodpE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
+    (sqE pointE oodpE outE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hpoint : (pointE, claim.point.toList) ∈ Lin)
     (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root) ∈ Lin)
     {v0 vk vs v1 : ℕ}
@@ -233,8 +235,8 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
     (hv1 : (Shp.loop fn_idx% pcs_claim_loop1 0 n).eval true wcertOf LeanVM.Guest.B2C.fs = some v1)
     (B : ℕ) :
     KidsDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
-      (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE
-        (claimLay b commitment claim B ++ Lin) B)
+      (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
+        (claimLay b commitment claim B outE ++ Lin) B)
       (fun rd ↦ (claimSpecs b n ((claimElements commitment claim).take (2 * (n / 2 + 1)))
         claim.value).map fun s t ↦
           (s.2 t ∧ t.pops coreProgram rd = s.1) ∧ t.Every (ExactAt coreProgram rd))
@@ -244,11 +246,11 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
   have hlt := rootNats_lt commitment.root
   rw [hrs] at hlt
   have hxs := length_claimElements commitment claim
-  have hsq' : (sqE, expTabAllWords) ∈ claimLay b commitment claim B ++ Lin :=
+  have hsq' : (sqE, expTabAllWords) ∈ claimLay b commitment claim B outE ++ Lin :=
     List.mem_append_right _ hsq
   -- the lanes
   have lane : ∀ r, r < 2 ^ 64 → CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
-      fn_idx% «pcs_lane» (claimLay b commitment claim B ++ Lin)
+      fn_idx% «pcs_lane» (claimLay b commitment claim B outE ++ Lin)
       [ptr sqE * gen ^ winTabAt, word r 0] (Returns (lanePieces r))
       (fun rd t ↦ ((Shp.leaf fn_idx% «pcs_lane» []).Holds coreProgram t ∧
         t.pops coreProgram rd = []) ∧ t.Every (ExactAt coreProgram rd))
@@ -257,11 +259,11 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       (fun q hq ↦ absurd hq List.not_mem_nil)
   -- the pairs' loop
   have m1 : (B, (claimElements commitment claim).take (2 * (n / 2 + 1))) ∈
-      claimLay b commitment claim B ++ Lin := List.mem_append_left _ (by simp [claimLay])
+      claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have m2 : (B + 34 + 2 + 2, ((claimCells n commitment claim).drop 2).take (3 * (n / 2 + 1))) ∈
-      claimLay b commitment claim B ++ Lin := List.mem_append_left _ (by simp [claimLay])
+      claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have m3 : (B + 34 + 56, claimCarries n commitment claim) ∈
-      claimLay b commitment claim B ++ Lin := List.mem_append_left _ (by simp [claimLay])
+      claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have c0 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop0_placed (n / 2 + 1) _ _ _ sqE B
     (B + 34 + 2) (B + 34 + 56) _ (by omega) (by omega) (by rw [List.length_take]; omega)
     (by rw [List.length_take, List.length_drop, length_claimCells]; omega)
@@ -271,8 +273,8 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       rfl) h)
   -- `pcs_odd_value`
   have co : b = true → CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
-      fn_idx% «pcs_odd_value» (claimLay b commitment claim B ++ Lin)
-      [ptr sqE * gen ^ winTabAt, ptr (B + (n + 1)), ptr (B + 34 + 56 + (n / 2 + 1)),
+      fn_idx% «pcs_odd_value» (claimLay b commitment claim B outE ++ Lin)
+      [ptr sqE * gen ^ winTabAt, ptr (outE + 6), ptr (B + 34 + 56 + (n / 2 + 1)),
         ptr (B + 34 + (11 + 3 * n) / 2)] (Returns [])
       (fun rd t ↦ ((Shp.leaf fn_idx% «pcs_odd_value» []).Holds coreProgram t ∧
         t.pops coreProgram rd = [("pcs_elem", [claim.value])]) ∧
@@ -288,9 +290,9 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       (fun q hq ↦ absurd hq List.not_mem_nil)
   -- the hashes
   have m4 : (B + 34, claimTagCells ++ claimCells n commitment claim) ∈
-      claimLay b commitment claim B ++ Lin := List.mem_append_left _ (by simp [claimLay])
+      claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have m5 : (B + 34 + 2, claimCells n commitment claim) ∈
-      claimLay b commitment claim B ++ Lin := List.mem_append_left _ (by simp [claimLay])
+      claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have ck := CompleteAtDTBR.ofPlacedT (PlacedAt.at
     (claim_keccak_placed h16 h32 commitment claim hw (B + 34) _ m4) hvk)
     (fun a h ↦ sameStreams_nil h)
@@ -298,7 +300,7 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
     (claim_shake_placed h16 h32 commitment claim hw (B + 34 + 2) _ m5) hvs)
     (fun a h ↦ sameStreams_nil h)
   -- the points' loop
-  have m6 : (B + 1, claim.point.toList) ∈ claimLay b commitment claim B ++ Lin :=
+  have m6 : (B + 1, claim.point.toList) ∈ claimLay b commitment claim B outE ++ Lin :=
     List.mem_append_left _ (by simp [claimLay])
   obtain ⟨hbytes, htops⟩ := claim_ood_input (n := n) (by omega) commitment.root hrs
   have c1 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop1_placed n commitment.root
@@ -379,8 +381,8 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
     (sqE pointE oodpE outE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hout : (outE, (claimRecOf n commitment claim).cells) ∈ Lin) (B : ℕ)
     (outs : List (List E × Layout))
-    (ho : OutsOk (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE
-      (claimLay b commitment claim B ++ Lin) B) outs)
+    (ho : OutsOk (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
+      (claimLay b commitment claim B outE ++ Lin) B) outs)
     (rd : Reader) (hlow : LowDef 16 rd)
     (hB : MemL rd (bufL B claimSizes (claimOwnBufs commitment claim))) (hLin : MemL rd Lin) :
     ∃ (C : CallRel) (σ : Val),
@@ -394,8 +396,8 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
       (((claimPath (n - 16) b).filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
         (bases B claimSizes).map (fun b ↦ ofK (addressOfIndex b)) ∧
       CallsMatch σ (flatCalls (claimPath (n - 16) b) σ)
-        (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE
-          (claimLay b commitment claim B ++ Lin) B) outs ∧
+        (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
+          (claimLay b commitment claim B outE ++ Lin) B) outs ∧
       (∀ q ∈ (claimPath (n - 16) b).flatMap (loadsEv σ), ∃ i,
         (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
           (RegionL Lin i ∨ RegionL (bufL B claimSizes (claimOwnBufs commitment claim)) i)) ∧
@@ -433,7 +435,8 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
     of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp claim_pops _ hr) b hbm)
   -- the memory
   obtain ⟨hmE, hmM, hmC⟩ := claimBufs_mem commitment claim B
-  have hE : ReadsAt rd (ptr B) (claimElements commitment claim) := hB _ hmE
+  have hE : ReadsAt rd (ptr B) ((claimElements commitment claim).take (2 * (n / 2 + 1))) :=
+    hB _ hmE
   have hM : ReadsAt rd (ptr (B + 34)) (claimTagCells ++ claimCells n commitment claim) :=
     hB _ hmM
   have hC : ReadsAt rd (ptr (B + 34 + 56)) (claimCarries n commitment claim) := hB _ hmC
@@ -456,10 +459,11 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
   have a4 : σ (.n 4) = ptr outE :=
     (List.cons.inj (List.cons.inj (List.cons.inj (List.cons.inj (List.cons.inj hp).2).2).2).2).1
   have ho' := fun k (hk : k < 35) ↦ co_val hobs hk
-  obtain ⟨p20, p13, p21, p23, p24, p25, p27, p30⟩ := claim_ptrs h16 h32 B (B + 34) (B + 34 + 56)
+  obtain ⟨p20, p13, p21, p23, p24, p25, p26, p30⟩ :=
+    claim_ptrs h16 h32 B (B + 34) (B + 34 + 56) outE
   obtain ⟨hne19, hne28, hpar⟩ := claim_conds h16 h32
   obtain ⟨q31, q32, q33, q34⟩ := claim_ood_words h0 h1 h2 h3 h4 (n := n) (by omega)
-    (ptr sqE * gen ^ winTabAt) (ptr B) (ptr (B + 34)) (ptr (B + 34 + 56))
+    (ptr sqE * gen ^ winTabAt) (ptr outE) (ptr B) (ptr (B + 34)) (ptr (B + 34 + 56))
   have o0 : σ (co 0) = ptr B := ho' 0 (by norm_num)
   have o1 : σ (co 1) = ptr (B + 34) := ho' 1 (by norm_num)
   have o2 : σ (co 2) = ptr (B + 34 + 56) := ho' 2 (by norm_num)
@@ -484,11 +488,11 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
   have o22 : σ (co 22) = 0 ↔ b = true := by
     rw [ho' 22 (by norm_num)]
     exact hpar.trans hb.symm
-  have o23 : σ (co 23) = ptr (B + (n + 1)) := (ho' 23 (by norm_num)).trans p23
+  have o23 : σ (co 23) = ptr (outE + 6) := (ho' 23 (by norm_num)).trans p23
   have o24 : σ (co 24) = ptr (B + 34 + 56 + (n / 2 + 1)) := (ho' 24 (by norm_num)).trans p24
   have o25 : σ (co 25) = ptr (B + 34 + (11 + 3 * n) / 2) := (ho' 25 (by norm_num)).trans p25
-  have o26 : σ (co 26) = ptr (B + 34 + 2) := (ho' 26 (by norm_num)).trans p21
-  have o27 : σ (co 27) = ptr (B + n) := (ho' 27 (by norm_num)).trans p27
+  have o26 : σ (co 26) = ptr (B + n) := (ho' 26 (by norm_num)).trans p26
+  have o27 : σ (co 27) = ptr (B + 34 + 2) := (ho' 27 (by norm_num)).trans p21
   have o28 : σ (co 28) ≠ 0 := fun h ↦ hne28 ((ho' 28 (by norm_num)).symm.trans h)
   have o29 : σ (co 29) = gen ^ 0 := (ho' 29 (by norm_num)).trans p20
   have o30 : σ (co 30) = gen ^ n := (ho' 30 (by norm_num)).trans p30
@@ -512,7 +516,7 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
   have kl : ∀ (j r : ℕ), r < 2 ^ 64 → σ (co j) = word r 0 →
       KidOk σ (claimH [k0, k1, k2] [s0, s1, s2]) (none, fn_idx% «pcs_lane», [.n 1, co j])
         ⟨fn_idx% «pcs_lane», true, [ptr sqE * gen ^ winTabAt, word r 0],
-          claimLay b commitment claim B ++ Lin, Returns (lanePieces r)⟩ := fun j r hr hj ↦
+          claimLay b commitment claim B outE ++ Lin, Returns (lanePieces r)⟩ := fun j r hr hj ↦
     ⟨rfl, rfl, fun _ ↦ ⟨by
       show [σ (.n 1), σ (co j)] = [ptr sqE * gen ^ winTabAt, word r 0]
       rw [a1, hj], fun _ _ h ↦ h.1.trans (claimC_lane hr)⟩⟩
@@ -520,7 +524,7 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
       (some (co 19), fn_idx% pcs_claim_loop0, [co 20, co 13, .n 1, co 0, co 21, co 2])
       ⟨fn_idx% pcs_claim_loop0, true,
         [gen ^ 0, gen ^ (n / 2 + 1), ptr sqE * gen ^ winTabAt, ptr B, ptr (B + 34 + 2),
-          ptr (B + 34 + 56)], claimLay b commitment claim B ++ Lin, Returns []⟩ :=
+          ptr (B + 34 + 56)], claimLay b commitment claim B outE ++ Lin, Returns []⟩ :=
     ⟨rfl, decide_eq_true o19, fun _ ↦ ⟨by
       show [σ (co 20), σ (co 13), σ (.n 1), σ (co 0), σ (co 21), σ (co 2)] =
         [gen ^ 0, gen ^ (n / 2 + 1), ptr sqE * gen ^ winTabAt, ptr B, ptr (B + 34 + 2),
@@ -531,11 +535,12 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
   have kv : KidOk σ (claimH [k0, k1, k2] [s0, s1, s2])
       (none, fn_idx% «pcs_odd_value», [.n 1, co 23, co 24, co 25])
       ⟨fn_idx% «pcs_odd_value», true,
-        [ptr sqE * gen ^ winTabAt, ptr (B + (n + 1)), ptr (B + 34 + 56 + (n / 2 + 1)),
-          ptr (B + 34 + (11 + 3 * n) / 2)], claimLay b commitment claim B ++ Lin, Returns []⟩ :=
+        [ptr sqE * gen ^ winTabAt, ptr (outE + 6), ptr (B + 34 + 56 + (n / 2 + 1)),
+          ptr (B + 34 + (11 + 3 * n) / 2)], claimLay b commitment claim B outE ++ Lin,
+        Returns []⟩ :=
     ⟨rfl, rfl, fun _ ↦ ⟨by
       show [σ (.n 1), σ (co 23), σ (co 24), σ (co 25)] =
-        [ptr sqE * gen ^ winTabAt, ptr (B + (n + 1)), ptr (B + 34 + 56 + (n / 2 + 1)),
+        [ptr sqE * gen ^ winTabAt, ptr (outE + 6), ptr (B + 34 + 56 + (n / 2 + 1)),
           ptr (B + 34 + (11 + 3 * n) / 2)]
       rw [a1, o23, o24, o25], fun _ _ h ↦
         h.1.trans (claimH_nil _ _ (f := fn_idx% «pcs_odd_value») (by decide) (by decide)
@@ -544,20 +549,20 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
       (none, fn_idx% «pcs_keccak», [co 1, co 15, co 16, co 10, co 11])
       ⟨fn_idx% «pcs_keccak», true,
         [ptr (B + 34), rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8],
-        claimLay b commitment claim B ++ Lin, Returns [k0, k1, k2]⟩ :=
+        claimLay b commitment claim B outE ++ Lin, Returns [k0, k1, k2]⟩ :=
     ⟨rfl, rfl, fun _ ↦ ⟨by
       show [σ (co 1), σ (co 15), σ (co 16), σ (co 10), σ (co 11)] =
         [ptr (B + 34), rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8]
       rw [o1, o15, o16, o10, o11], fun _ _ h ↦ h.1.trans (claimH_keccak _ _ _).symm⟩⟩
   have ks : KidOk σ (claimH [k0, k1, k2] [s0, s1, s2])
-      (none, fn_idx% «pcs_shake», [co 26, co 17, co 18, co 12])
+      (none, fn_idx% «pcs_shake», [co 27, co 17, co 18, co 12])
       ⟨fn_idx% «pcs_shake», true,
         [ptr (B + 34 + 2), rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 9],
-        claimLay b commitment claim B ++ Lin, Returns [s0, s1, s2]⟩ :=
+        claimLay b commitment claim B outE ++ Lin, Returns [s0, s1, s2]⟩ :=
     ⟨rfl, rfl, fun _ ↦ ⟨by
-      show [σ (co 26), σ (co 17), σ (co 18), σ (co 12)] =
+      show [σ (co 27), σ (co 17), σ (co 18), σ (co 12)] =
         [ptr (B + 34 + 2), rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 9]
-      rw [o26, o17, o18, o12], fun _ _ h ↦ h.1.trans (claimH_shake _ _ _).symm⟩⟩
+      rw [o27, o17, o18, o12], fun _ _ h ↦ h.1.trans (claimH_shake _ _ _).symm⟩⟩
   have ko : KidOk σ (claimH [k0, k1, k2] [s0, s1, s2])
       (some (co 28), fn_idx% pcs_claim_loop1,
         [co 29, co 30, .n 2, co 0, .n 3, .n 1, co 31, co 32, co 33, co 34])
@@ -566,7 +571,7 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
           cellAt (oodDigits n [r0, r1, r2, r3, r4]) 0, cellAt (oodDigits n [r0, r1, r2, r3, r4]) 1,
           cellAt (oodDigits n [r0, r1, r2, r3, r4]) 2,
           cellAt (oodDigits n [r0, r1, r2, r3, r4]) 3],
-        claimLay b commitment claim B ++ Lin, Returns []⟩ :=
+        claimLay b commitment claim B outE ++ Lin, Returns []⟩ :=
     ⟨rfl, decide_eq_true o28, fun _ ↦ ⟨by
       show [σ (co 29), σ (co 30), σ (.n 2), σ (co 0), σ (.n 3), σ (.n 1), σ (co 31), σ (co 32),
           σ (co 33), σ (co 34)] =
@@ -578,8 +583,8 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
         h.1.trans (claimH_nil _ _ (f := fn_idx% pcs_claim_loop1) (by decide) (by decide)
           (by decide) _).symm⟩⟩
   have hcm : CallsMatch σ (flatCalls (claimPath (n - 16) b) σ)
-      (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE
-        (claimLay b commitment claim B ++ Lin) B) outs := by
+      (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
+        (claimLay b commitment claim B outE ++ Lin) B) outs := by
     rw [flatCalls_noDisp hndisp]
     refine callsMatch_of (H := claimH [k0, k1, k2] [s0, s1, s2]) _ _ _ ho
       (fun c hc ht ↦ rets_of_ok hsat.1 c
@@ -604,12 +609,12 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
     rw [B1.flatMap_loadsEv σ _ hnli, hlo]
     intro q hq
     have hlM := length_claimMsg commitment claim
-    have hlE := length_claimElements commitment claim
+    have hlE := length_claimElements_take commitment claim
     have hlC := length_claimCarries commitment claim
     have hlO : (claimRecOf n commitment claim).cells.length = 15 := ClaimRec.length_cells _
     simp only [claimLoadsL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hq |
-      (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+      (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
     · exact load_in0 o1 hmM (by omega)
     · exact load_in0 o1 hmM (by omega)
     · exact load_inL a4 hout (by omega)
@@ -626,12 +631,16 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
       | true => simp at hq
       | false =>
         simp only [Bool.cond_false, List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl | rfl
+        have hev : n % 2 = 0 := by
+          rcases Nat.mod_two_eq_zero_or_one n with h | h
+          · exact h
+          · exact absurd (hb.mpr h) (by decide)
+        rcases hq with rfl | rfl | rfl | rfl
         · exact load_inB (j := n / 2 + 1) o24 hmC (by omega)
         · exact load_inB (j := (11 + 3 * n) / 2) o25 hmM (by omega)
+        · exact load_inB (j := n) o26 hmE (by omega)
+        · exact load_inL a4 hout (by omega)
     · exact load_in0 o0 hmE (by omega)
-    · exact load_inL a4 hout (by omega)
-    · exact load_inB (j := n) o27 hmE (by omega)
     · exact load_inL a4 hout (by omega)
     · exact load_inL a4 hout (by omega)
     · exact load_inL a4 hout (by omega)
@@ -702,8 +711,8 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
     [gen ^ (n - 16), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE] []
     (pre := claimPath (n - 16) b) (vs := claimRet) hflat hnd haddr claimSizes
     (fun _ ↦ claimOwnBufs commitment claim) (fun _ ↦ claimOwn_le h32 commitment claim)
-    (fun fp ↦ claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE
-      (claimLay b commitment claim (fp + LeanVM.Guest.B2C.fs fn_idx% «pcs_claim») ++ Lin)
+    (fun fp ↦ claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
+      (claimLay b commitment claim (fp + LeanVM.Guest.B2C.fs fn_idx% «pcs_claim») outE ++ Lin)
       (fp + LeanVM.Guest.B2C.fs fn_idx% «pcs_claim»))
     (claimSpecs b n ((claimElements commitment claim).take (2 * (n / 2 + 1))) claim.value)
     (claimBs b (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane»)
@@ -714,16 +723,16 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
       v0 vk vs v1)
     (claimPs b r0 r1 r2 r3 r4 ((claimElements commitment claim).take (2 * (n / 2 + 1)))
       claim.value)
-    (fun fp ↦ claim_kids h16 h32 b hb commitment claim hrs hwords sqE pointE oodpE Lin hsq hpoint
-      hoodp hv0 hvk hvs hv1 _)
+    (fun fp ↦ claim_kids h16 h32 b hb commitment claim hrs hwords sqE pointE oodpE outE Lin hsq
+      hpoint hoodp hv0 hvk hvs hv1 _)
     (fun fp ↦ by cases b <;> exact le_of_eq rfl)
     (fun fp ↦ by cases b <;> exact Nat.le_refl _)
     (fun fp k hk _ i hi ↦ by
       rw [(claimKids_lin k hk).1] at hi
-      exact region_subs (claimLay_sub b hb.mp commitment claim hrs _) hi)
+      exact region_subs (claimLay_sub b hb.mp commitment claim hrs _ hout) hi)
     (fun fp rd hB hLin k hk ↦ by
       rw [(claimKids_lin k hk).1]
-      exact memL_subs (claimLay_sub b hb.mp commitment claim hrs _) hB hLin)
+      exact memL_subs (claimLay_sub b hb.mp commitment claim hrs _ hout) hB hLin)
     (fun fp outs ho rd hlow hB hLin ↦ claim_val h16 h32 b hb commitment claim hrs hwords sqE
       pointE oodpE outE Lin hsq hout _ outs ho rd hlow hB hLin)) ?_ (fun rd t hT ↦ ?_)
   · -- the words: the callees' are within their shapes'
