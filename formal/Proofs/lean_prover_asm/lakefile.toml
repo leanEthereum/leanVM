@@ -67,12 +67,16 @@ defaultTargets = [
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
   "ProverAsmBusBalanceCallees",
+  "ProverAsmBusProductsInto",
+  "ProverAsmBusProducts",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmContractLayout",
+  "ProverAsmWhirFoldRows",
+  "ProverAsmWhirRecDrain",
 ]
 
 [leanOptions]
@@ -279,6 +283,33 @@ globs = ["ProverAsm.Commit.X64.Absorb.+"]
 name = "ProverAsmMerkleCompleteX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Complete.+"]
+
+# `gkr::products_into`'s machine code against its contract (`ProverAsm/Bus/X64/ProductsInto*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusProductsInto"
+roots = []
+globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusProducts"
+roots = []
+globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmWhirFoldRows"
+roots = []
+globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `recursive_prover_with_prepared_basis`'s pool job `drain_into_slots<F192, map_reduce<…>>` (`ProverAsm/Whir/X64/RecDrain*`).
+[[lean_lib]]
+name = "ProverAsmWhirRecDrain"
+roots = []
+globs = ["ProverAsm.Whir.X64.RecDrain.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

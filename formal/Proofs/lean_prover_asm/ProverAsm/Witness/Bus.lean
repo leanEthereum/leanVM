@@ -13,7 +13,7 @@ public import ProverAsm.Witness.Commit
   `table_sumcheck::prove`'s contract (`TablePre`) takes of the tables together, and their setup holds the model's
   facts (`setupOf_ok`), so the contract's transcript is the model's (`prove_spec`).
 - `productsInto_pre`: one memory and one entry state on which `products_into`'s precondition
-  (`ProductsIntoPre`) holds, a level of four scalars, its constants at their labels (`ProverAsm.Witness.Commit`'s
+  (`ProductsIntoPre`) holds, a level of four scalars, `memcpy`'s GOT slot, its constants at their labels (`ProverAsm.Witness.Commit`'s
   labels put every Kraken.label! but two at `0`; both of `products_into`'s hold the same bytes).
 
 `ProverAsm.Witness.BusEntry` has entry states for `ProductsPre` and `TablePre` on these leaves and tables.
@@ -109,10 +109,12 @@ theorem tables_exist : ∃ (ts : List TableInputData) (zeta : List E), ts.length
 /-- A level of four scalars. -/
 def cur4 : List E := List.replicate 4 0
 
-/-- The constant at `0` (its label's address), the level at `0x2000`, the output at `0x3000`, the stack's return
-address at `0x10000`. -/
+/-- The constant at `0` (its label's address), `memcpy`'s GOT slot at `40` (the labels' slot of the sixth of
+`runtimeSyms`) holding its label, the level at `0x2000`, the output at `0x3000`, the stack's return address at
+`0x10000`. -/
 def entsPi : List Ent := [
   (0, 32, reduceNibbles ++ reduceNibbles),
+  (40, 8, Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt),
   (0x2000, 96, cur4.flatMap E.toBytes),
   (0x3000, 24, List.replicate 24 0),
   (0x10000, 8, List.replicate 8 0)]
@@ -131,17 +133,26 @@ theorem holdPi (i : Nat) (h : i < entsPi.length) : HoldsAt dmPi entsPi[i].1 ents
 def sPi : MachineData :=
   { regs := { rsp := 0x10000, rdi := 0x2000, rsi := 4, rdx := 0x3000, rcx := 1 }, dmem := dmPi }
 
-/-- **`products_into`'s precondition holds** on a level of four scalars. -/
+theorem gotPi : gotAddr "memcpy" = 40#64 := by decide
+
+/-- **`products_into`'s precondition holds** on a level of four scalars, `memcpy`'s GOT slot apart from it. -/
 theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
   refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
-    ⟨by unfold NoWrap; decide, holdPi 1 (by decide)⟩, rfl, mapped_of (holdPi 2 (by decide)) 24 (by decide),
-    by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide⟩
-  · exact mapped_of (holdPi 3 (by decide)) 8 (by decide)
+    ⟨by unfold NoWrap; decide, holdPi 2 (by decide)⟩, rfl, mapped_of (holdPi 3 (by decide)) 24 (by decide),
+    by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide,
+    ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩, by decide⟩
+  · exact mapped_of (holdPi 4 (by decide)) 8 (by decide)
   · simp only [productsIntoRodata, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl <;>
       exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
         by unfold Apart; decide⟩, by decide⟩
   · exact regionsApart_of _ _ (by decide)
+  · simp only [List.mem_singleton] at hl
+    subst hl
+    rw [gotPi]
+    exact ⟨holdPi 1 (by decide), by unfold NoWrap; decide, by unfold Apart; decide,
+      fun a ha ↦ by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha; rcases ha with rfl | rfl <;>
+        (unfold Apart; decide)⟩
 
 end ProverAsm.Witness.Bus
 
