@@ -14,6 +14,8 @@ import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.B1.Bits.QueryWindows
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Parameters.Generator
 
 /-!
 # What the shapes of `pcs_path` share
@@ -25,13 +27,15 @@ import LeanVM.Guest.Value.FieldBits
   and the position's bits below it; `RunIf.of_low`: so does a window's run;
 * `NodeIf.cells`, `nodeOfCells_eq`, `sibCells`: a node's and a sibling's cells from their loads;
 * `PathRecOf.winsRun` to `PathRecOf.run`: a walked path's record from loads through it;
+  `PathRecOf.of_runs`: the record from its cells;
   `PathPre.before`: a load through the windows pointer of the record before gives the path before
   and its record;
 * `pathOf_node`, `pathOf_ok`: the nodes of the walked path of the guest's cells, and its checks
   from its tie's;
 * `walk_wins`, `pwTop_load`: the walk loads the windows it hashes, and the node above them is read
   through `pwTopV` at `pwTopOff`;
-* `genLog`: the exponent of a power of `g`.
+* `rangeCheck_lt_ord`: a range check against a power of `g` below its order; `genLog`: the
+  exponent of a power of `g`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -79,6 +83,9 @@ theorem eq_of_assertEq {a b : V} (h : (Atom.assertEq a b).Holds rd σ) : σ a = 
 
 theorem gen_mul_oqGInv : gen * oqGInv = 1 := by rw [mul_comm, oqGInv_mul_gen]
 
+theorem mul_oqGInv_mul_gen (x : E) : x * oqGInv * gen = x := by
+  rw [mul_assoc, oqGInv_mul_gen, mul_one]
+
 /-- `x·g^a = g^(a + b)` leaves `x = g^b`. -/
 theorem eq_gen_pow_of_mul {x : E} {a b : ℕ} (h : x * gen ^ a = gen ^ (a + b)) : x = gen ^ b := by
   rw [pow_add, mul_comm (gen ^ a)] at h
@@ -91,6 +98,29 @@ theorem genLog_gen_pow {e : ℕ} (he : e < ordG) : genLog (gen ^ e) = e := by
   obtain ⟨h1, h2⟩ := Classical.epsilon_spec (p := fun e' ↦ e' < ordG ∧ gen ^ e = gen ^ e')
     ⟨e, he, rfl⟩
   exact (gen_pow_inj he h1 h2).symm
+
+/-- **A range check against `k` with `k·g = g^c`**, `c` below the order of `g`, puts its value
+below `g^c`, on a memory of at most `2^32` words. -/
+theorem rangeCheck_lt_ord (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E} {c : ℕ}
+    (hc : c < ordG) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
+    (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
+  rw [hrd] at h
+  have hc' : c < 2 ^ 64 - 1 := hc
+  have hκ64 : κ < 64 := by omega
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
+  rw [addressOfIndex, pow_zero, mul_one] at h1 h2
+  obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
+  obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
+  have ex : x = ofK (addressOfIndex i) := by rw [eq_ofK_limb hx, hi]
+  have ey : y = ofK (addressOfIndex j) := by rw [eq_ofK_limb hy, hj]
+  have hg : gen = ofK (addressOfIndex 1) := by rw [← gen_pow_eq_ofK, pow_one]
+  rw [gen_pow_eq_ofK] at hk
+  rw [hxy, ex, ey, hg, ← ofK_mul, ← ofK_mul, addressOfIndex, addressOfIndex,
+    addressOfIndex, addressOfIndex, ← pow_add, ← pow_add] at hk
+  have hij := gpow_injOn (by have := i.isLt; have := j.isLt; simp only [Set.mem_Iio]; omega)
+    (by simp only [Set.mem_Iio]; omega) (ofK_injective hk)
+  exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
 /-! ## A position's windows -/
 
@@ -276,6 +306,29 @@ theorem PathRecOf.run (h : PathRecOf rd w cd rec p fold) {i : ℕ} (hl : LoadHol
     exact Nat.lt_of_mul_lt_mul_left this
   rw [loadHolds_unique hl (hat.2.1 i hir)]
   exact hruns i hir
+
+/-- **A walked path's record from its cells**: the runs of its `n` windows as a function of the
+window, each loaded from the record, and the record's four last cells. -/
+theorem PathRecOf.of_runs {n rest : ℕ} {wins leaf : E} (run : ℕ → E) (hn : n ≤ pcsWindows)
+    (hruns : ∀ i < n, LoadHolds rd rec i (run i) ∧
+      RunIf rd (run i) (p.nodes.getD (qw * i) default) (pathWindow p.leafIndex i)
+        ((p.siblings.drop (qw * i)).take qw))
+    (hwins : LoadHolds rd rec recWins wins) (hfold : LoadHolds rd rec recFold fold)
+    (hleaf : LoadHolds rd rec recLeaf leaf) (hrest : LoadHolds rd rec recRest (gen ^ rest))
+    (hr : rest = qw * w - p.tie.hashed (qw * w)) (hW : WinsRun rd wins p.leafIndex w cd)
+    (hN : NodeIf rd leaf (p.nodes.getD 0 default)) (h1 : n * qw < p.tie.hashed (qw * w) + qw)
+    (h2 : p.tie.hashed (qw * w) ≤ n * qw) (hs : p.siblings.length = p.tie.hashed (qw * w)) :
+    PathRecOf rd w cd rec p fold := by
+  have hl : ((List.range n).map run).length = n := by rw [List.length_map, List.length_range]
+  have hg : ∀ i (hi : i < ((List.range n).map run).length), ((List.range n).map run)[i] = run i :=
+    fun i hi ↦ by rw [List.getElem_map, List.getElem_range]
+  refine ⟨⟨(List.range n).map run, wins, fold, leaf, rest⟩,
+    ⟨by rw [hl]; exact hn, fun i hi ↦ ?_, hwins, hfold, hleaf, hrest⟩, rfl, hr, hW, hN,
+    by rw [hl]; exact h1, by rw [hl]; exact h2, fun i hi ↦ ?_, hs⟩
+  · rw [hg i hi]
+    exact (hruns i (hl ▸ hi)).1
+  · rw [hg i hi]
+    exact (hruns i (hl ▸ hi)).2
 
 theorem PathRecOf.siblings (h : PathRecOf rd w cd rec p fold) :
     p.siblings.length = p.tie.hashed (qw * w) := by
