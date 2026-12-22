@@ -63,7 +63,7 @@ theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ :
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
     have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
     rw [eq_add_off] at hm
-    exact hP x hw hm (.inl (.inr (.inl hx)))) q).mp hq
+    exact hP x hw hm (.inl (.inl (.inr (.inl hx))))) q).mp hq
 
 /-- **The runtime along the fragment across memory writes** `W` that miss its memory, its GOT slots and the
 mapped bytes the pool ready for a dispatch reads (`PoolReads`). -/
@@ -157,12 +157,24 @@ section
 variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData}
 
+/-- **A GOT slot's byte** of one of the runtime's functions is none of the runtime's at the start, data memory,
+and off the stack the fragment's callees use. -/
+theorem got_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {l} (hl : l ∈ runtimeSyms)
+    {p : BitVec 64} (hin : InRange (gotAddr l) 8 p) :
+    ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
+  have hRt := h.2.2.2.1
+  obtain ⟨hw, hnw, hno⟩ := hRt.2.2.2.2.1.1 l hl
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
+  refine ⟨hno i hi, hw.1 i hi, fun hb => hRt.2.2.2.2.2 l hl i hi ?_⟩
+  unfold scratchRet InRange at *
+  omega
+
 /-- **The cuts' regions at the start** (`keepRegions`) are none of the runtime's, data memory, and above the
 stack the fragment's callees use (the `S - 8` bytes below the frame). -/
 theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
     (hp : InRegions (keepRegions m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
-  obtain ⟨-, -, hF, hRt, hPool, -⟩ := h
+  obtain ⟨-, -, hF, hRt, hPool, -⟩ := id h
   have hstk := hRt.1
   have hS0 := hstk.1
   have hsub := Fragment.sub_toNat hS0
@@ -170,28 +182,18 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [hsub]; have := (rspOf m0).isLt; omega
   obtain ⟨r, hr, hin⟩ := hp
   simp only [keepRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
-  -- a GOT slot's byte
-  have got : ∀ l ∈ runtimeSyms, InRange (gotAddr l) 8 p →
-      ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
-    intro l hl hin
-    obtain ⟨hw, hnw, hno⟩ := hRt.2.2.2.2.1.1 l hl
-    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
-    refine ⟨hno i hi, hw.1 i hi, fun hb => hRt.2.2.2.2.2 l hl i hi ?_⟩
-    unfold scratchRet InRange at *
-    omega
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   · -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts off the stack and the runtime
     have hin' : InRange (addrOf topologyLabel) 20 p := hin
-    have h24 : InRange (addrOf topologyLabel) 24 p := by unfold InRange at hin' ⊢; omega
-    have hsh := hF.sharedApart.2 p (.inr (.inl h24))
+    have hsh := hF.reads (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.2.2.2.2.1 hin'
     exact TopologyAt.mapped hPool.1 i hi
-  · exact got "malloc" (by simp [runtimeSyms]) hin
-  · exact got "free" (by simp [runtimeSyms]) hin
-  · exact got "memcpy" (by simp [runtimeSyms]) hin
+  · exact got_off (l := "malloc") h (by simp [runtimeSyms]) hin
+  · exact got_off (l := "free") h (by simp [runtimeSyms]) hin
+  · exact got_off (l := "memcpy") h (by simp [runtimeSyms]) hin
 
 /-- **The runtime along the fragment at its start.** -/
 theorem rtK_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
@@ -380,7 +382,7 @@ theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {
     (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off d q) :
     (d.get? q).isSome := by
   obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
-  rcases hq with hq | hq | hq | hq | hq | ⟨i, hi, hq⟩
+  rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
   · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
   · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) hq
   · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
@@ -412,11 +414,12 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
     ¬ PoolReads pool wp T cell { sc with lines := lines }.tbs { sc with lines := lines }.off d a := by
   intro hq
   have hfr : SlotW m0 a → Fragment.InFrag m0 2888 a := slotW_frag h
-  obtain ⟨-, -, hF, hRt, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
+  obtain ⟨-, -, hF, hRt, hPR, -⟩ := h
   have hstk : StackOk m0 S := hRt.1
   have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem a := by
-    rcases hq with h1 | h1
-    · exact .inl (hpm a h1)
+    rcases hq with (h1 | h1) | h1
+    · exact .inl (.inl (hpm a h1))
+    · exact .inl (.inr h1)
     · exact .inr h1
   -- the callees' stack below the frame and the frame's return slot are the start's call stack
   have hsub := Fragment.sub_toNat hstk.1
@@ -435,51 +438,22 @@ theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
       omega
   have hcell : ∀ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes a → InRegions (sc.regions T) a :=
     fun i hi hc => ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
-  -- the panic count is off the stack and apart from the frame's slots
-  have hpanic : InRange (addrOf globalPanicCountLabel) 8 a → ¬ scratchRet m0 S a ∧ ¬ SlotW m0 a ∧
-      ¬ σ0.own a := fun hp => by
-    have hns : ¬ scratchRet m0 S a := fun hs => Fragment.not_apart hPF.1.1
-      (show NoWrap _ _ by unfold NoWrap; rw [hsub]; have := hstk.2.1; omega) hp hs hPF.1.2
-    refine ⟨hns, fun hw => ?_, ?_⟩
-    · rcases hw with hw | ⟨r, hr, hw⟩
-      · exact hns (stk (.inr hw))
-      · refine hPF.2 a ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, ?_, hw⟩
-        rcases List.mem_append.mp hr with hr | hr
-        · exact List.mem_append_left _ (List.mem_append_right _ hr)
-        · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-            (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hr)))))
-    · have := (hRO _ (List.mem_append_right _ List.mem_cons_self) _ hp).1
-      change ¬ σ0.own (addrOf globalPanicCountLabel + BitVec.ofNat 64 (a - addrOf globalPanicCountLabel).toNat)
-        at this
-      rwa [eq_add_off] at this
-  have cls : DispatchShared pool wp T cell m0.dmem a ∨ InRange (addrOf globalPanicCountLabel) 8 a ∨
-      ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes a := by
-    rcases hq0 with h1 | h1 | h1 | h1 | h1 | h1
-    · exact .inl (.inl h1)
-    · exact .inl (.inr (.inl (inRange_mono h1 (by decide))))
-    · exact .inl (.inr (.inr (.inl (inRange_mono h1 (by decide)))))
-    · exact .inl (.inr (.inr (.inr h1)))
-    · exact .inr (.inl h1)
-    · exact .inr (.inr h1)
   rcases ha with ho | hs | hw
   · rcases ho with ho | hu
-    · rcases cls with hc | hc | ⟨i, hi, hc⟩
-      · exact (hF.sharedApart.2 a hc).2.1 ho
-      · exact (hpanic hc).2.2 ho
+    · rcases hq0 with hc | ⟨i, hi, hc⟩
+      · exact (hF.reads hc).2.1 ho
       · exact (hPR.2.2.2 i hi).2.2.2 a hc ho
     · have := poolReads_mapped hPR hq0
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
   · have hr := stk (.inl hs)
-    rcases cls with hc | hc | ⟨i, hi, hc⟩
-    · exact (hF.sharedApart.2 a hc).1 hr
-    · exact (hpanic hc).1 hr
+    rcases hq0 with hc | ⟨i, hi, hc⟩
+    · exact (hF.reads hc).1 hr
     · exact hF.stackScratch hr (hcell i hi hc)
   · have hf := hfr hw
-    rcases cls with hc | hc | ⟨i, hi, hc⟩
-    · exact (hF.sharedApart.2 a hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
-    · exact (hpanic hc).2.1 hw
+    rcases hq0 with hc | ⟨i, hi, hc⟩
+    · exact (hF.reads hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
     · exact (hF.byte hf).2 (hcell i hi hc)
 
 /-- **What the fragment and its callees write is none of the bytes the pool reads**, at a state `d` with the

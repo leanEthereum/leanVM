@@ -159,9 +159,7 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     rcases hw' with hw' | hw' | hw' | hw'
     · have hf := Fragment.inFrag_of_inLim (Fragment.region0 (size := 2888) hA (by rw [hrs]; rfl) st.data)
         hF.noWrap hd hw'
-      have h24 : InRange (addrOf topologyLabel) 24 (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) := by
-        unfold InRange at hin ⊢; omega
-      exact (hF.sharedApart.2 _ (.inr (.inl h24))).2.2.2
+      exact (hF.reads (.inr (.inl hin))).2.2.2
         ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
     · exact hw'
     · exact hw'.2 hkr

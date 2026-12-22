@@ -88,23 +88,21 @@ theorem out_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) 
     · exact absurd ⟨"malloc", by simp [runtimeSyms], hin⟩ hng
     · exact absurd ⟨"free", by simp [runtimeSyms], hin⟩ hng
     · exact absurd ⟨"memcpy", by simp [runtimeSyms], hin⟩ hng
-  have h24 : InRange (addrOf topologyLabel) 20 a → InRange (addrOf topologyLabel) 24 a := fun h => by
-    unfold InRange at *; omega
   rcases ha with ho | hu | ⟨r, hr, hin⟩ | hpm | hb
   · exact .inl (outK_own h hS ho)
   · exact .inr hu
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hsc : InRegions (sc.regions T) a := ⟨r, List.mem_flatMap.mpr ⟨i, hi, hr⟩, hin⟩
     refine .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, List.mem_range.mp hi, ?_⟩)))), hk _ (fun hf => (hF.byte hf).2 hsc)
-      fun ht => (hF.sharedApart.2 a (.inr (.inl (h24 ht)))).2.2.2 ⟨r, List.mem_append_left _
+      fun ht => (hF.reads (.inr (.inl ht))).2.2.2 ⟨r, List.mem_append_left _
         (List.mem_flatMap.mpr ⟨i, hi, hr⟩), hin⟩⟩
     rcases List.mem_cons.mp hr with rfl | hr
     · exact .inl hin
     · rw [List.mem_singleton.mp hr] at hin
       exact .inr hin
   · exact .inl ⟨.inr (.inr (.inr (.inl hpm))), hk _
-      (fun hf => (hF.sharedApart.2 a (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩)
-      fun ht => hF.sharedApart.1 a hpm (.inl (h24 ht))⟩
+      (fun hf => (hF.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩)
+      fun ht => hF.sharedApart.1 a hpm (.inl ht)⟩
   · exact .inl (outK_below h hS hb)
 
 /-- **`transform`'s footprint is the fragment's outer memory**, at a call from the frame's base after the dispatches
@@ -178,7 +176,7 @@ theorem frame_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · have := (Fragment.callee_scratch h.2.2.2.1.1 hSr hd hs).2
     have hp' : (rspOf m0).toNat - 8 ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 2888 := hF.inFrag_iff.mp hp
     omega
-  · exact (hF.sharedApart.2 p (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
+  · exact (hF.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
 
 /-- **The table's buffers are not in `transform`'s footprint**: live blocks handed out along the fragment, off the
 scratches' lines and apart from the window's buffer. -/
@@ -200,7 +198,7 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
   · have hpm0 := hrt.2.2.2.1 p hpm
-    exact old ⟨(hF.sharedApart.2 p (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl hpm0)⟩
+    exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
   · have htls := h.2.2.2.2.1.2.2.2 i hi
     exact old ⟨htls.2.2.2 p hc, mapped_at htls.1.2.2.2.2.2.2.2.2 hc⟩
   · exact hl i hi p hl' hp
@@ -296,8 +294,8 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
 `TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
-(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`); `SharedAt` stands for `TransformPre`'s
-`SharedApart`; the live blocks at the start have a byte each (`LivePos`), as `DispatchRt.trans` asks.
+(`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`); the live blocks at the start have a byte
+each (`LivePos`), as `DispatchRt.trans` asks.
 
 `LivePos σ0` is a pending user decision, not a fact of the code: decision 2 in
 `docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
@@ -309,9 +307,9 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hpos : LivePos σ0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame m0 J)
+    (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReady rt Sr σ0 T pool wp cell sc m0 msg j Jb H J) (hJT : SinkFoot σ0 T m0 msg j J)
-    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J) (hsh : SharedAt rt Sr σ0 T pool wp cell sc m0 msg)
+    (hJS : SinkStep rt Sr T pool wp cell sc m0 msg j J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
@@ -327,7 +325,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, -⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, hrt1, ⟨ev, tb, hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hsh hA hm
+  obtain ⟨σ, lines, hrt1, ⟨ev, tb, hN1, hft⟩, hfb1, hlb, hJ1, hpre⟩ := transform_pre h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hpre
   have hrsp := rsp_frag hA hrs hm rsp
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl

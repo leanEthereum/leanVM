@@ -111,6 +111,13 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.sharedApart
     SharedApart σ Sf pool wp T cell sc ((fragBase m, size + 8) :: rs) m :=
   h.2.2.2.2.2.1
 
+/-- **A byte a dispatch reads** (`DispatchReads`) is off the stack and the return address, none of the runtime's,
+none of a GOT slot's, in no worker's scratch, and apart from the frame and the regions `rs`. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.reads
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {q : BitVec 64} (hq : DispatchReads pool wp T cell m.dmem q) :
+    ¬ scratchRet m Sf q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ (fragBase m, size + 8) :: rs) q :=
+  h.sharedApart.2.2.2 q hq
+
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {a : BitVec 64} :

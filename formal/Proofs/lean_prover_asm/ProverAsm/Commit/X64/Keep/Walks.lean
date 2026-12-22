@@ -322,6 +322,45 @@ theorem wL_ok : callOk2 σT [] [] cL cT 4 wL.S0 limL climL [] = true ∧
     (cL.dirty ++ limL ++ climL).all (covered σT [] cL cT) = true ∧ writesWithin wL.S0 limL = true := by
   decide +kernel
 
+/-! ### After `transform`: `cT` to `cL`, `cFr` or `memcpy` -/
+
+/-- `wT`'s leaves: the panic (7851) with RSP as at the start; the `memcpy` calls of the builder at `1344` (RSI) to
+`480` (RDI), `328` bytes (RDX), RSP the callees' return slot, from `S2` (the plan before its deep layers) and `S5`
+(the whole codeword). `S3` (nothing kept, the window empty) is dead. -/
+theorem wT_regs : wT.S1.reg .rsp = some (.ptr 0 8) ∧
+    wT.S2.reg .rdi = some (.ptr 0 488) ∧ wT.S2.reg .rsi = some (.ptr 0 1352) ∧ wT.S2.reg .rdx = some (.lit 328) ∧
+    wT.S2.reg .rsp = some (.ptr 0 0) ∧
+    wT.S5.reg .rdi = some (.ptr 0 488) ∧ wT.S5.reg .rsi = some (.ptr 0 1352) ∧ wT.S5.reg .rdx = some (.lit 328) ∧
+    wT.S5.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- The ghosts of the plan `transform` returned, the words at `480` (`488` in the frame) to `512`: `log_d`,
+`num_ntts`, `start`, `deep_start`, `max_g` (52 to 56). -/
+def σFr : List (Nat × Sym) :=
+  [(52, .load 0 488 8), (53, .load 0 496 8), (54, .load 0 504 8), (55, .load 0 512 8), (56, .load 0 520 8)]
+
+/-- The plan's ghosts and the codeword's tag `t` (50). -/
+def σC (t : Nat) : List (Nat × Sym) := (50, .lit t) :: σFr
+
+/-- The writes of `wT`'s leaves but the loop's: the callees' return slot, the codeword at `320` (`328`), the
+copies' tags at `1264` (`1272`). -/
+def limT : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 328, 400), (0, 1272, 1312)]
+
+/-- What `memcpy` writes of the frame: the builder's copy at `480` (`488`). -/
+def climC : List (Nat × Nat × Nat) := [(0, 488, 816)]
+
+/-- **`wT`'s edges**: back to `cL` (`S0`, the result's copy at `1264` written), and to `cFr` (`S4`); its `memcpy`
+calls to `cC` (`S2` tag `1`, `S5` tag `0`). -/
+theorem wT_ok : (edgeOk2 [] cT cL 4 wT.S0 [(0, 1272, 1312)] = true ∧ writesWithin wT.S0 [(0, 1272, 1312)] = true ∧
+      (cT.dirty ++ [(0, 1272, 1312)]).all (covered [] [] cT cL) = true) ∧
+    (edgeOk2 σFr cT cFr 4 wT.S4 limT = true ∧ writesWithin wT.S4 limT = true ∧
+      (cT.dirty ++ limT).all (covered σFr [] cT cFr) = true) ∧
+    (callOk2 (σC 1) [] [] cT cC 4 wT.S2 limT climC [] = true ∧ writesWithin wT.S2 limT = true ∧
+      (cT.dirty ++ limT ++ climC).all (covered (σC 1) [] cT cC) = true) ∧
+    (callOk2 (σC 0) [] [] cT cC 4 wT.S5 limT climC [] = true ∧ writesWithin wT.S5 limT = true ∧
+      (cT.dirty ++ limT ++ climC).all (covered (σC 0) [] cT cC) = true) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep

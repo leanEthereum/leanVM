@@ -110,12 +110,12 @@ theorem writes_lim (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   .inl (lim_frame h h0 hon hl ha)
 
 /-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is frame bytes outside it. -/
-theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
-    (hon : o + n ≤ 2888) (ho'n' : o' + n' ≤ 2888) (hap : o + n ≤ o' ∨ o' + n' ≤ o) {σ : RtState}
-    {d : MachineData} {a : BitVec 64} (ha : InRange (frameAt m0 o') n' a) : Writes S m0 o n σ d a := by
+theorem slot_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
+    (hon : o + n ≤ 2888) (ho'n' : o' + n' ≤ 2888) (hap : o + n ≤ o' ∨ o' + n' ≤ o) {a : BitVec 64}
+    (ha : InRange (frameAt m0 o') n' a) : Fragment.InFrag m0 2888 a ∧ ¬ InRange (frameAt m0 o) n a := by
   have hF := h.2.2.1
   have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-  refine .inl ⟨hF.inFrag_slot ho'n' ha, fun hs => ?_⟩
+  refine ⟨hF.inFrag_slot ho'n' ha, fun hs => ?_⟩
   have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hs
   have hn' : 0 < n' := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
   have h1 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
@@ -123,6 +123,12 @@ theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   rw [inRange_iff (by rw [h1]; omega), h1] at hs
   rw [inRange_iff (by rw [h2]; omega), h2] at ha
   omega
+
+/-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is `Writes`. -/
+theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
+    (hon : o + n ≤ 2888) (ho'n' : o' + n' ≤ 2888) (hap : o + n ≤ o' ∨ o' + n' ≤ o) {σ : RtState}
+    {d : MachineData} {a : BitVec 64} (ha : InRange (frameAt m0 o') n' a) : Writes S m0 o n σ d a :=
+  .inl (slot_off h hon ho'n' hap ha)
 
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
