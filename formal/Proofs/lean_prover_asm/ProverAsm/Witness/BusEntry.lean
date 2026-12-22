@@ -45,7 +45,7 @@ def labelTab : List (Label × Int64) :=
     (Keccak.rcLabel, 0x3900),
     (".LCPI384_0", 0x80000), (".LCPI384_1", 0x80040), (".LCPI384_2", 0x80080), (".LCPI384_3", 0x800C0),
     (".LCPI384_4", 0x80100), (".LCPI384_5", 0x80140), (".LCPI384_6", 0x80180), (".LCPI384_7", 0x801C0),
-    (".LCPI384_8", 0x80200), (oneLabel, 0x82000),
+    (".LCPI384_8", 0x80200), (oneLabel, 0x82000), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", 0x82040),
     (".LCPI308_0", 0x83000), (".LCPI311_0", 0x83040), (".LCPI394_0", 0x83080), (".LCPI396_0", 0x830C0),
     (".LCPI398_0", 0x83100), (".LCPI398_1", 0x83140), (".LCPI398_2", 0x83180), (".LCPI398_3", 0x831C0),
     (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
@@ -61,9 +61,13 @@ def labelTab : List (Label × Int64) :=
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
     (".LCPI1167_4", 0x84158)]
 
-/-- The labels of `labelTab`, every other at `0x90000`; every GOT slot at `0x91000`, holding `0x90000`. -/
+/-- The labels of `labelTab`, every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at
+`0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
-  label? l := some <| if l.endsWith "@GOTPCREL" then 0x91000 else (labelTab.lookup l).getD 0x90000
+  label? l := some <| if isGot l then gotSlotAt 0x91000 l else (labelTab.lookup l).getD 0x90000
+
+/-- The GOT's 12 words, each `0x90000`. -/
+def gotE : List UInt8 := (List.replicate 12 (w 0x90000)).flatten
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -207,7 +211,9 @@ def balConsts : List Ent := [
   (0x840A0, 16, reduceNibbles), (0x840B0, 16, reduceNibbles), (0x840C0, 16, reduceNibbles),
   (0x840D0, 16, reduceNibbles), (0x840E0, 16, reduceNibbles), (0x840F0, 16, reduceNibbles),
   (0x84100, 4, [1, 0, 0, 0]), (0x84120, 32, wordsLE [0, 1, 2, 3]), (0x84140, 8, wordsLE [4]),
-  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16])]
+  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16]),
+  -- `QuaternaryLayerState`'s fold's four `F192::ONE`s, which `prove_products_with` reads too.
+  (0x82040, 96, wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])]
 
 /-- `prove_balance`'s stack and result. -/
 def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
@@ -228,7 +234,7 @@ def entsE : List Ent := [
   -- `GLOBAL_PANIC_COUNT`, the round constants: 8, 9.
   (0x3800, 8, w 0), (0x3900, 192, Keccak.rcBytes),
   -- The scratch's cell, its lines empty: 10 to 14.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0]),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
   -- The `ProverState`: 15 to 21.
   (psA, 240, spongeBytes), (off psA 240, 8, w 0), (off psA 248, 8, w 1), (off psA 256, 8, w 0),
   (off psA 264, 8, w 0), (off psA 272, 8, w 8), (off psA 280, 8, w 0),
@@ -283,8 +289,8 @@ def entsE : List Ent := [
   (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
-  -- The runtime's GOT slot.
-  (0x91000, 8, w 0x90000)] ++
+  -- The runtime's 12 GOT slots.
+  (0x91000, 96, gotE)] ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
   ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
@@ -400,10 +406,9 @@ theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
 theorem gotSlotsE : GotSlots σE dmE := by
-  have h := holdM' (0x91000, 8, w 0x90000) (by decide +kernel)
+  have h := holdM' (0x91000, 96, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
-    ⟨mapped_of h 8 (by decide +kernel), (wordOf_base h 8 (by decide +kernel)).trans (by decide +kernel)⟩
-    (by decide) (fun _ h ↦ h) (by decide +kernel)
+    (gotWords_of h (by decide) (by decide +kernel)) (by decide) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
     RtPre rt 0 σE m :=
@@ -422,7 +427,7 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 0x91008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
+    (h3 : ∀ r ∈ rs, 0x91060 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩
@@ -439,14 +444,7 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
     ⟨0, ⟨mapped_of (holdE 13 (by decide)) 8 (by decide), (word0E 13 (by decide) 8 (by decide)).trans (by decide)⟩,
       le_refl _⟩,
     ⟨0, ⟨mapped_of (holdE 14 (by decide)) 1 (by decide), (word0E 14 (by decide) 1 (by decide)).trans (by decide)⟩,
-      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
-    mapped_cell fun k hk ↦ by
-      interval_cases k
-      · exact mapped_of (holdE 10 (by decide)) 8 (by decide)
-      · exact mapped_of (holdE 11 (by decide)) 8 (by decide)
-      · exact mapped_of (holdE 12 (by decide)) 8 (by decide)
-      · exact mapped_of (holdE 13 (by decide)) 8 (by decide)
-      · exact mapped_of (holdE 14 (by decide)) 8 (by decide)⟩
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by

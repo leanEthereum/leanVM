@@ -97,11 +97,12 @@ def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
 
 /-- **The runtime's GOT slots**: the slot of each of `runtimeSyms` (`gotAddr`) is data memory that
 holds the function's address, does not wrap around, and is neither the runtime's memory nor in a
-live heap block. -/
+live heap block; the slots are pairwise apart (an ELF's GOT has one 8-byte entry per symbol). -/
 def GotSlots [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   (∀ l ∈ runtimeSyms, WordAt d (gotAddr l) 8 (Kraken.Labels.label! l).toBitVec.toNat ∧
     NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
-    ∀ b ∈ σ.live, GotApart b.1 b.2
+    (∀ b ∈ σ.live, GotApart b.1 b.2) ∧
+    runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
 
 /-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
 from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions
