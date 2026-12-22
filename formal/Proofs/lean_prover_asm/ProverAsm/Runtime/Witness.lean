@@ -246,12 +246,13 @@ theorem sameBlock_ne : ¬ ∀ d d', sameBlock d d' → d = d' := by
   exact absurd this (by decide)
 
 /-- The linearizable route's hypotheses hold together: the effect that writes nothing, one step per
-claim, on one worker, with one aligned atomic word. -/
+claim, on one worker, with one aligned atomic word, from every state; `drain`'s precondition then
+holds with `Pre` (`drainPre`). -/
 theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
-      Linearizable (σ := DataMem) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
+      Linearizable (σ := DataMem) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
 
@@ -290,15 +291,15 @@ theorem perm_two {π : List Claim} (h : π.Perm [ca, cb]) : π = [ca, cb] ∨ π
     · exact .inr rfl
     · exact absurd rfl hxy
 
-/-- **`Linearizable` rejects a job whose claims see each other's steps.** -/
-theorem not_linearizable : ¬ Linearizable Eq twoSteps twoEff 2 := by
+/-- **`Linearizable` rejects a job whose claims see each other's steps**, from every state. -/
+theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps twoEff 2 := by
   intro ⟨_, h⟩
   have ht : Tiles 2 0 2 [ca, cb] := by simp [Tiles, ca, cb]
   have hw : workerSteps twoSteps 2 [ca, cb] = [[bump, copyOut 0], [bump, copyOut 1]] := rfl
   have hi : Interleaving (workerSteps twoSteps 2 [ca, cb]) [bump, bump, copyOut 0, copyOut 1] := by
     rw [hw]
     exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
-  obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0)
+  obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0) trivial
   rcases perm_two hp with rfl | rfl <;> revert he <;> decide
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
