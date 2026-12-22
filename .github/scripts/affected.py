@@ -42,6 +42,8 @@ PROJECT_GROUP = {
     "Proofs/lean_sig_asm": "sig_asm",
     "Proofs/lean_vm_asm": "vm_asm",
     "Proofs/lean_prover_asm": "prover_asm",
+    # Built by `lean-vm-formalization` (`check-all.sh lean_vm vectors prover_end`), on lean_vm's build.
+    "Proofs/prover_end": "lean_vm",
 }
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"

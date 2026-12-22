@@ -135,7 +135,7 @@ theorem put_free {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {c : Nat} (hg :
     (hc : sm.clsOf c = none) (v : E) :
     MemRel ((rm.ensure c).setCell c { rm.cells c with word := v, state := .written })
       ((sm.ensure c).setCell c (.lit v)) where
-  used := by simp only [Mem.used_setCell, Exec.Mem.setCell_used]; exact (h.ensure c).used
+  used := by simp only [Mem.used_setCell, SpecMem.setCell_used]; exact (h.ensure c).used
   pages := by simp only [Mem.used_setCell, Mem.pages_setCell]; exact (h.ensure c).pages
   wf := (h.wf.ensure c).setCell_lit hc v
   state i := by
@@ -155,7 +155,7 @@ theorem put_free {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {c : Nat} (hg :
     · subst hi; rw [ite_eq_left rfl, ite_eq_left rfl]; rfl
     · rw [ite_eq_right hi, ite_eq_right hi, h.word]; rfl
   above i hi := by
-    rw [Exec.Mem.setCell_used, Exec.Mem.ensure_used] at hi
+    rw [SpecMem.setCell_used, SpecMem.ensure_used] at hi
     rw [Exec.Mem.get_setCell_lit, Exec.Mem.clsOf_setCell, ite_eq_right (by omega),
       ite_eq_right (by omega)]
     exact h.above i (by omega)
@@ -210,14 +210,14 @@ theorem put_pending {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {c k : Nat}
       if P x then some v else sm.get x := by
     intro x
     rw [Exec.Mem.setVal_get]
-    simp only [P, Exec.Mem.clsOf_ensure, Exec.Mem.ensure_vals, decide_eq_true_eq]
+    simp only [P, Exec.Mem.clsOf_ensure, SpecMem.ensure_vals, decide_eq_true_eq]
     by_cases hx : sm.clsOf x = some k
     · simp [hx, hkv]
     · simp [hx, Exec.Mem.get_ensure]
   exact {
     used := by
       have hcs : c < sm.used := h.used ▸ hcu
-      rw [hfu, Exec.Mem.setVal_used, Exec.Mem.ensure_used, h.used]; omega
+      rw [hfu, Exec.Mem.setVal_used, SpecMem.ensure_used, h.used]; omega
     pages := by rw [hfu, hf.frame.2.1]; exact h.pages
     wf := (h.wf.ensure c).setVal k (some v)
     state := fun x ↦ by
@@ -240,7 +240,7 @@ theorem put_pending {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {c k : Nat}
         simp only [hm0, Mem.cells_setCell, ite_eq_right hxc]
         rw [h.word]; rfl
     above := fun x hx ↦ by
-      rw [Exec.Mem.setVal_used, Exec.Mem.ensure_used] at hx
+      rw [Exec.Mem.setVal_used, SpecMem.ensure_used] at hx
       have := h.above x (by omega)
       rw [hget, Exec.Mem.setVal_clsOf, Exec.Mem.clsOf_ensure,
         ite_eq_right (by simp [P, this.2])]
