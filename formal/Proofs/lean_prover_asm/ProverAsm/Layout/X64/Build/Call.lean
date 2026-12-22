@@ -26,6 +26,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Commit.X64.Keep (RtK unm_of_kept)
+open ProverAsm.Statement.Build.X64
 
 @[expose] public section
 
@@ -42,10 +43,11 @@ theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
 theorem b_callee (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hx : LabHyp tb dtpoff m0)
     {σ : RtState} (hσ : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
     ¬ σ.own p ∧ ¬ scratch d Sr p := by
-  obtain ⟨hno, hsome, hbel⟩ := b_off h (by omega) hp
+  obtain ⟨hno, hsome, hbel⟩ := b_off h (by omega) hx hp
   refine ⟨fun ho => ?_, fun hs => hbel (Fragment.callee_scratch h.rtPre.1 hSr hd hs).1⟩
   rcases hσ p ho with h' | h'
   · exact hno h'
@@ -98,6 +100,7 @@ of the cut's regions one of the start's, the runtime at `σ` owning only what th
 data memory then, its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer
 memory. -/
 theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hx : LabHyp tb dtpoff m0)
     (hA : At2 k m0 8 (OutB S σ0 pool wp T sc (tb + dtpoff) m0) H A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i))
@@ -109,11 +112,11 @@ theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
       (fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
   have hS8 : 8 ≤ S := by omega
   exact CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
-    (fun q hq => (hσ q hq).imp_left (outB_own h hS8))
-    (fun q hq => .inl (outB_below h hS8 (Fragment.callee_scratch h.rtPre.1 hSr hrsp hq).1)) hG
+    (fun q hq => (hσ q hq).imp_left (outB_own h hS8 hx))
+    (fun q hq => .inl (outB_below h hS8 hx (Fragment.callee_scratch h.rtPre.1 hSr hrsp hq).1)) hG
     (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
     fun r b n hr i hi => by
-      have hk := b_callee h hSr hσ hrsp (hreg r b n hr i hi)
+      have hk := b_callee h hSr hx hσ hrsp (hreg r b n hr i hi)
       exact fun hh => hh.elim hk.1 hk.2
 
 omit [Host] in
@@ -136,8 +139,13 @@ theorem freshK_of_handed {σ σ' : RtState} {d1 d2 : MachineData} {Sr : Nat} {p 
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
+/-- A region of `labR` at its label is one of the start's. -/
+theorem lab_mem {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq : q ∈ labR) :
+    ((Kraken.Labels.label! q.1).toBitVec, q.2.2) ∈ buildRegions it m :=
+  List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq)
+
 /-- **A byte of S1's cuts' regions** (the frame, `buildReads`, the GOT slots, `IN_TASK`'s byte, over the start's
-ghosts 17 to 20 and 56) is one of the start's. -/
+ghosts 17 to 20 and 56, `labR`'s at their labels) is one of the start's. -/
 theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.labels = labs1)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff) {r : Nat}
     {b : BitVec 64} {n : Nat}
@@ -188,7 +196,43 @@ theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.la
       rw [← hb, hA.m.labels (gotLabel "memcpy") 8
         (by show A.labels.lookup (gotLabel "memcpy") = some 8; rw [hl]; rfl)]
       simp [buildRegions, gotAddr, gotS1]
-    | _ + 9, hr' => cases hr'
+    | 9, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels topologyLabel 9 (by show A.labels.lookup topologyLabel = some 9; rw [hl]; rfl)]
+      exact lab_mem (q := (topologyLabel, 80, 20)) (by decide)
+    | 10, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels poolLabel 10 (by show A.labels.lookup poolLabel = some 10; rw [hl]; rfl)]
+      exact lab_mem (q := (poolLabel, 81, 12)) (by decide)
+    | 11, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels globalPanicCountLabel 11 (by show A.labels.lookup globalPanicCountLabel = some 11; rw [hl]; rfl)]
+      exact lab_mem (q := (globalPanicCountLabel, 82, 8)) (by decide)
+    | 12, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels globalColumnBasesLabel 12 (by show A.labels.lookup globalColumnBasesLabel = some 12; rw [hl]; rfl)]
+      exact lab_mem (q := (globalColumnBasesLabel, 76, 48)) (by decide)
+    | 13, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels arithVtableLabel 13 (by show A.labels.lookup arithVtableLabel = some 13; rw [hl]; rfl)]
+      exact lab_mem (q := (arithVtableLabel, 71, 56)) (by decide)
+    | 14, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels setVtableLabel 14 (by show A.labels.lookup setVtableLabel = some 14; rw [hl]; rfl)]
+      exact lab_mem (q := (setVtableLabel, 72, 56)) (by decide)
+    | 15, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels derefVtableLabel 15 (by show A.labels.lookup derefVtableLabel = some 15; rw [hl]; rfl)]
+      exact lab_mem (q := (derefVtableLabel, 73, 56)) (by decide)
+    | 16, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels jumpVtableLabel 16 (by show A.labels.lookup jumpVtableLabel = some 16; rw [hl]; rfl)]
+      exact lab_mem (q := (jumpVtableLabel, 74, 56)) (by decide)
+    | 17, hr' =>
+      cases hr'
+      rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
+      exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
+    | _ + 18, hr' => cases hr'
   exact ⟨(b, n), key, ProverAsm.Commit.X64.Keep.inRange_add b hi (by omega)⟩
 
 end
