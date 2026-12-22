@@ -1,9 +1,11 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkReaders
+public import LeanVM.Ram.Price.Decoder.LinkPcsRaw
 import LeanVM.Ram.Price.Decoder.LinkConst
 import LeanVM.Ram.Price.Decoder.LinkFlat
 import LeanVM.Guest.DecodeBounds
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Ram.End.DecoderProgram
 import LeanVM.Ram.Side
 public import LeanVM.Ram.Price.Decoder.LinkLog
@@ -229,13 +231,17 @@ end LeanVM.Ram.Price.Dec
 words, its obligations holding, an input of `n` numbers and an output of `o`, the decoder's function
 `0` costs at most
 
-  `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`:
+  `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`,
+
+the two lower layers of the raw leanPCS statements' readers given (`Pcs.PathOwed`,
+`Pcs.FullOwed`):
 
 the input read (`1100` a number, `25000` each of the guest's at most `140000` `KECCAK` instructions,
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
-off the lane table), the sites' cells, the readers and the children's walks (`readers_le`, `108`
-fallback logarithms of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
+off the lane table), the sites' cells, the readers and the children's walks with the node's raw
+leanPCS statements (`readers_valid_le`, `112` fallback logarithms of `dlB` each), the decoding
+flattened (`600` a number, `flatDecodingC_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -245,12 +251,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM
 
 @[expose] public section
 
-/-- The decoder's constant price: the baby-step tables, the readers', the program's `KECCAK`
-instructions read, the rest. -/
-def decConst : ℕ := 2 ^ 33 + readersConst + 108 * dlB + 25000 * 140000 + 381600000
+/-- The decoder's constant price: the baby-step tables, the readers', the node's raw leanPCS
+statements', the program's `KECCAK` instructions read, the rest. -/
+def decConst : ℕ :=
+  2 ^ 33 + readersConst + rawPcsConst + 112 * dlB + 25000 * 140000 + 388000000
 
 /-- **The decoder's price** on a valid execution of the guest, its obligations holding. -/
-theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
+theorem decoderPrice_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.DecoderObligations)
+    {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
@@ -274,10 +282,11 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
     (replayOK_tablesR (fresh_empty tagLanes) (fresh_empty tagEntries) hm)
   have c6 := cellTabs_c0_le
   have hR := readOK_replayDict hv pdl_le
-  have c7 := readers_le hD hv _ pdl_le (n := 16 * 2 ^ guestProgram.logSize)
+  have c7 := readers_valid_le hP hF hD hv _ pdl_le (n := 16 * 2 ^ guestProgram.logSize)
     (by rw [hℓ]; norm_num)
-  have c8 := mw_le (hR t.memory) cellTabs_small.main (k := 6) (by omega)
-  have c9 := gLogR_le (hR t.memory) (mw cellTabs (replayDict t) t.memory 6)
+  have c8 := mw_le (hR t.memory) cellTabs_small.main (k := val% «main» "meta[9]") (by omega)
+  have c9 := gLogR_le (hR t.memory)
+    (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))
   have c11 := op_shl_one_le_word (k := guestProgram.logSize) (by omega)
   have c12 := Ext.op_le_word (o := .multiply) (a := 16) (b := 2 ^ guestProgram.logSize)
     (by norm_num) (by rw [hℓ]; norm_num)
