@@ -1,9 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Tasks
-public import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Tasks
+public import ProverX64V3Clmul.Trace.Append.SetLeaves
 
 /-!
 # `Rows::append`'s chunks, in `RowSet::append` (x86-64)
@@ -25,7 +22,7 @@ from `.LBB507_222` (the segment `Tab.seg`): `end`'s chunk count, then
 
 A failed allocation reaches `raw_vec::handle_error` (`.LBB507_691`, the segment `Tab.fail`), a stop.
 
-A step's walk is the `SET` table's, its leaves (`sym_leaves`) adapted to the table `T` (`rszL T`,
+A step's walk is the `SET` table's, its leaves (`SetLeaves.lean`) adapted to the table `T` (`rszL T`,
 ...): the header's place `Tab.H` in the aliases and in RDI, a chunk's bytes `Tab.cb`, the labels out
 of the segment. `Tab.RszOk T` claims the walks; each table's walk module proves it.
 
@@ -51,42 +48,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
-/-! ## The walks -/
-
-/-- The cuts: after the reserve, the allocation loop, the copy, the drop (ruled out), the job. -/
-def cutsR : List Nat := [17, 26, 55, 79, 203]
-
-/-- The resize's entry: region 0 the frame, region 1 the chunks' `Vec`'s header (capacity, pointer,
-length; the `RowSet` at the frame's word at 80, `- H`), region 2 `malloc`'s GOT slot. -/
-def rszS (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.load 0 88 8, 1, -(H : Int))]
-
-/-- `.LBB507_224`: as `rszS`, RBX the `RowSet`. -/
-def rsz72S (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.reg .rbx, 1, -(H : Int))]
-
-/-- The allocation loop's head: the frame, R14 `malloc`. -/
-def malS : SState := init [176] [(.rsp, .ptr 0 8), (.r14, .label "malloc")]
-
-/-- After `malloc`: region 1 the chunk's `Vec` (RBX `+ 16`), region 2 the chunks' length. -/
-def malPostS (H : Nat) : SState := init [176, 24, 8] [(.rsp, .ptr 0 8), (.r14, .label "malloc")] [] []
-  [(.reg .rbx, 1, 16), (.load 0 88 8, 2, -((H + 16 : Nat) : Int))]
-
-/-- The frame alone. -/
-def frS : SState := init [176] [(.rsp, .ptr 0 8)]
-
-/-- After `do_reserve_and_handle`: region 1 the chunks' `Vec`'s header (RBX the `RowSet`). -/
-def rsvPostS (H : Nat) : SState := init [176, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, -(H : Int))]
-
-set_option Elab.async false
-
-sym_leaves rszB := run setRsz (jumpTable setRsz) cutsR 0 (rszS setTab.H)
-sym_leaves r72B := run setRsz (jumpTable setRsz) cutsR 17 (rsz72S setTab.H)
-sym_leaves malB := run setRsz (jumpTable setRsz) cutsR 26 malS
-sym_leaves malPostB := run setRsz (jumpTable setRsz) cutsR 30 (malPostS setTab.H)
-sym_leaves rsvB := run setRsv (jumpTable setRsv) [] 0 frS
-sym_leaves rsvPostB := run setRsv (jumpTable setRsv) [] 7 (rsvPostS setTab.H)
-sym_leaves failB := run b850 (jumpTable b850) [] 0 frS
+/-! ## The walks' leaves for a table -/
 
 /-- The `RowSet`'s chunks' `Vec`, the reserve's first argument: the frame's word at 80, `+ H`. -/
 def hbSym (H : Nat) : Sym := .bin .add .W64 (.load 0 88 8) (.lit H)
