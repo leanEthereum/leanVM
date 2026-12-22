@@ -24,6 +24,7 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
   empty proof, RBP and R13 nonzero frame words;
 - `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar;
+- `mleEval_pre`: `MleEvalPre` of the same table and point, `2 = 2^1` words, the path through `fold_low_k`;
 - `fragmentFrame_prove`: `FragmentFrame` at `proveCommitLoc`'s values, `prove_execution`'s `2888`-byte frame apart
   from the runtime's GOT slots (`commit_pre` takes an 8-byte frame; `ood_pre` is at `proveOodLoc`, its frame
   `frameO`).
@@ -1163,6 +1164,23 @@ theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2)
     poolReady, ⟨noWrap_of (by decide), hold 104 (by decide)⟩, by decide, ?_, by decide, by decide,
     mapped_of (hold 103 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide), vtablesAt_ood,
     rodataSafe _ (by decide), ?_, ?_, ?_, ?_⟩
+  · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
+    rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
+  · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [mleRegions_m]; exact scratchPre _ (by decide)
+  · rw [mleRegions_m]
+    exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+  · rw [mleRegions_m]; exact sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+
+open ProverAsm.Contract.Commit.MleEvalPar in
+/-- **`mle_eval`'s preconditions hold**: `mle_eval_par`'s state, a table of `2 = 2^1` words at a point of one
+scalar. -/
+theorem mleEval_pre : MleEvalPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] sM := by
+  refine ⟨rfl, by decide,
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sM 102 (by decide) rfl rfl (by decide) (by decide)),
+    poolReady, ⟨noWrap_of (by decide), hold 104 (by decide)⟩, by decide, ?_, by decide, by decide,
+    mapped_of (hold 103 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide),
+    fun v h ↦ vtablesAt_ood v (List.mem_append_right _ h), rodataSafe _ (by decide), ?_, ?_, ?_, ?_⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
   · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
