@@ -3,7 +3,6 @@ module
 public import ProverAsm.Model.Whir.StackOpen.Bits
 public import ProverAsm.Model.Whir.StackOpen.Project
 public import Common.KBits
-public import ProverAsm.Model.Whir.StackOpen.Full
 
 /-!
 # The transpose of a ring's sums

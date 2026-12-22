@@ -474,6 +474,18 @@ theorem ringAt_self (h : Nat) (block : Array K) (hblock : block = blk T words h)
 
 end Sweep
 
+/-- **What the sweeps need of the terms**, which `initial_basis` builds: every claim is in exactly
+one pattern, whose table is the claim's; a block where a claim's `γ` is nonzero is active in its
+pattern and inside its range; ring `i`'s terms start at `nClaims + 192·i`. -/
+structure SweepOk (T : Terms) : Prop where
+  perm : (T.patterns.flatMap Pattern.claims).Perm (List.range T.ranges.length)
+  low : ∀ p ∈ T.patterns, ∀ c ∈ p.claims, p.low = T.lowOf c
+  active : ∀ p ∈ T.patterns, ∀ c ∈ p.claims, ∀ h < T.nBlocks, T.gammaAt c h ≠ 0 →
+    p.active.getD h false = true
+  range : ∀ c < T.ranges.length, ∀ h < T.nBlocks, T.gammaAt c h ≠ 0 →
+    (T.ranges.getD c (0, 0)).1 ≤ h ∧ h < (T.ranges.getD c (0, 0)).2
+  first : ∀ i < T.rings.length, (T.rings.getD i default).first = T.ranges.length + degreeE * i
+
 end ProverAsm.Model.Whir.StackOpen
 
 end

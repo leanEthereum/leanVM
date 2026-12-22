@@ -45,8 +45,6 @@ def recursiveOf (config : List Whir.Level) (μ threads nLanes : Nat) (chunkOf : 
     (Induce.LaneRounds.new stack (2 ^ B.terms.laneVars) B.terms.nTerms B.a
       (B.terms.project threads stack), (B.table μ, stackTableA μ stack)) target nLanes chunkOf
 
-theorem ofK_zero' : ofK 0 = 0 := by rw [ofK_def, E.zero_def]
-
 /-- The stack table is the stack's `nL` lanes, zero past them. -/
 theorem stackTableA_lanes (μ lv nL : Nat) (stack : Array K) (hlv : lv = μ - 6) (h6 : 6 ≤ μ)
     (hs : stack.size = nL * 2 ^ lv) (x l : Nat) (hx : x < 2 ^ lv) (hl : l < 2 ^ 6) :
