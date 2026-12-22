@@ -20,7 +20,13 @@ the copy of `ProverAsm.Statement.Whir.Accepts`). That is the protocol's complete
   ring switching then stacked opening from the stack's honest commitment, from `corr_ringFast`,
   `follows_ringSwitch`, `openingFast_eq` and `openingComplete`;
 * `accepts_opening`: the guard, on trees agreeing with the stack's honest commitment, for true
-  slices of `q_keccak`'s block and claims that hold of the stack with multilinear weights.
+  slices of `q_keccak`'s block and claims that hold of the stack with multilinear weights;
+* `accepts_opening_leanIsa`: the guard on `openingProgram` and `openingScript` at the leanISA
+  instance's layout and stack, its claims the table's and the public input's column claims then the
+  out-of-domain claim. What `lean_vm`'s completeness gives the honest run of the phases before the
+  opening, and the deployed run must give too, is `OpeningInputs`: the true slices of `q_keccak`,
+  true column claims on no virtual column, an out-of-domain point of `μ` coordinates, at most
+  `maxStackedClaims` claims in all.
 -/
 
 namespace ProverEnd
@@ -213,6 +219,64 @@ theorem accepts_opening {μ R : Nat} (hadm : Whir.Admissible μ R) {layout : Ver
         openingFast μ R q.values.toArray (r.claim layout :: rest))) sp ts :=
   accepts_of_follows _ _ _ _ sp
     (follows_opening hadm hpl hal hfit q point slices hs rest hlen hholds hml) hts
+
+/-! ## At the leanISA instance -/
+
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+
+/-- **What the opening receives from the phases before it** (`lean_vm`'s `follows_verifyExecution`
+derives each for the honest run, from `Phases.Honest`: `keccak` gives the slices and the claims,
+`readOod` the point; the count from the bus's and the tables' claim counts): the true slices of
+`q_keccak` at the Keccak reduction's point, true column claims on no virtual column, the
+out-of-domain point of the stack's `μ` coordinates, and at most `maxStackedClaims` claims with the
+ring claim and the out-of-domain claim. -/
+structure OpeningInputs (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
+    (point slices : List E) (cols : List Verifier.ColumnClaim) (z : List E) : Prop where
+  slices : slicesTrue (s.τ 5) (qkH prog s q) point slices
+  claims : ∀ c ∈ cols, TrueClaim prog s q c ∧ c.column ∉ keccakVirtualColumns
+  ood : z.length = leanIsaμ prog s
+  count : cols.length + 2 ≤ maxStackedClaims
+
+/-- The claims the opening receives besides the ring claim: the column claims, then the
+out-of-domain claim at `z`. -/
+noncomputable def restClaims (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
+    (cols : List Verifier.ColumnClaim) (z : List E) : List ClaimDesc :=
+  cols.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood z (oodValue q z)]
+
+attribute [local irreducible] Follows ringSwitch verifyStackedOpening honestOpening openingFast ringFast in
+/-- **The opening's guard at the leanISA instance**: at admissible sizes and a valid rate, on trees
+that agree with the stack's honest commitment, the verifier's opening accepts along the executable
+opening of the stack's values from every sponge, given `OpeningInputs`. -/
+theorem accepts_opening_leanIsa {prog : LeanIsaProgram} {s : Sizes} {ρ : Nat}
+    (hs : s.Admissible prog) (hρ : validRate ρ) (q : Column (leanIsaμ prog s))
+    {point slices : List E} {cols : List Verifier.ColumnClaim} {z : List E}
+    (hin : OpeningInputs prog s q point slices cols z) {ts : List (Tree × Nat)}
+    (hts : TreesAgree [stackCommit (leanIsaμ prog s) ρ q] ts) (sp : Sponge) :
+    ProverAsm.Model.End.Accepts
+      (ProverAsm.Model.End.openingProgram (leanIsaμ prog s) ρ (verifierLayout prog s) point slices
+        (restClaims prog s q cols z))
+      (some (ProverAsm.Model.End.openingScript (leanIsaμ prog s) ρ q.values.toArray
+        (verifierLayout prog s) point slices (restClaims prog s q cols z))) sp ts := by
+  have hlay := Front.ringLayoutHyp_verifierLayout prog s
+  have hfit := hlay.fits
+  rw [Front.stackLog_verifierLayout] at hfit
+  rw [ProverAsm.Model.End.openingProgram_eq, ProverAsm.Model.End.openingScript_eq]
+  refine accepts_opening (whirAdmissible prog hs hρ) hlay.placement hlay.aligned hfit q point slices
+    hin.slices _ ?_ ?_ ?_ hts sp
+  · simp only [restClaims, List.length_append, List.length_map, List.length_singleton]
+    have := hin.count
+    omega
+  · intro c hc
+    simp only [restClaims, List.mem_append, List.mem_map, List.mem_singleton] at hc
+    rcases hc with ⟨d, hd, rfl⟩ | rfl
+    · exact (hin.claims d hd).1.holds (hin.claims d hd).2
+    · rfl
+  · intro c hc
+    simp only [restClaims, List.mem_append, List.mem_map, List.mem_singleton] at hc
+    rcases hc with ⟨d, hd, rfl⟩ | rfl
+    · exact (hin.claims d hd).1.multilinear (hin.claims d hd).2
+    · have := isMultilinearFn_eqEval z
+      rwa [hin.ood] at this
 
 end
 
