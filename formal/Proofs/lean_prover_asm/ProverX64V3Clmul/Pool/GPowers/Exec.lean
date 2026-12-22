@@ -10,7 +10,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure0
 # The trampoline's scalar blocks, run by the symbolic executor (x86-64)
 
 The trampoline of `g_powers`'s dispatch (`Closure0Closure0`), its blocks:
-- `b0`: the prologue (five pushes), `start ≥ stop` to the epilogue (`L25`, `b28`);
+- `b0`: the prologue (five pushes), `start ≥ stop` to the epilogue (`L25`, `b28`), run with
+  `b1`'s scalar part in the environment of the frame (region 0, the 40 bytes below RSP and the
+  return address) and the environment's word (region 1, at RDI);
 - `b1`: `stop` to RCX, the environment's word `e` to R8, `pdep`'s mask to R9, then two vector moves
   (the constants of the seed) and a jump to the task loop (`L2`, `b4`);
 - the task's head (`b4`, `b5`, then `b6` or `b14`, then `b7`): the view's width, its length `n`,
@@ -85,9 +87,26 @@ def lastS : Sym := .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.
 def remS : Sym :=
   .bin .and .W32 (.bin .add .W32 (.bin .shr .W32 (.un .trunc .W32 lastS) (.lit 3)) (.lit 1)) (.lit 3)
 
+/-- At the entry: region 0 the frame (RSP at its offset 40), region 1 the word at RDI. -/
+def entryS : SState := init [48, 8] [(.rsp, .ptr 0 40), (.rdi, .ptr 1 0)]
+
+/-- At the epilogue: region 0 the frame (RSP at its offset 0). -/
+def exitS : SState := init [48] [(.rsp, .ptr 0 0)]
+
+/-- The prologue's pushes, from the frame's offset 0: RAX, RBX, R12, R14, R15. -/
+def pushes : List Write :=
+  [⟨0, 0, 8, .reg .rax⟩, ⟨0, 8, 8, .reg .rbx⟩, ⟨0, 16, 8, .reg .r12⟩, ⟨0, 24, 8, .reg .r14⟩,
+    ⟨0, 32, 8, .reg .r15⟩]
+
 end
 
 set_option Elab.async false
+
+sym_part e0 := exec b0 entryS
+sym_part e1 := exec (slice b1 0 4) e0.out
+sym_part e1j := exec (slice b1 6 1) noneS
+sym_part s16 := exec b16 noneS
+sym_part x28 := exec b28 exitS
 
 sym_part h4 := exec b4 headS
 sym_part h5 := exec b5 h4.out
@@ -161,6 +180,26 @@ theorem f3_out : f3.exit = .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .rsi) (.li
       label_25 ∧ f3.out.reg .rsi = some (.bin .add .W64 (.reg .rsi) (.lit 1)) ∧
     keepsAll f3.out [.rcx, .r8, .r9, .rbx, .rbp, .r12, .r13, .r14, .r15, .rsp] = true ∧
     f3.out.mem = [] := by decide +kernel
+
+theorem e0_exit : e0.exit = .cond (.not (.cmp .ult .W64 (.reg .rsi) (.reg .rdx))) label_25 := by
+  decide +kernel
+
+theorem e1_out : e1.exit = .fall ∧ e1.out.reg .rcx = some (.reg .rdx) ∧
+    e1.out.reg .r8 = some (.load 1 0 8) ∧ e1.out.reg .r9 = some (.lit 6148914691236517205) ∧
+    e1.out.reg .rax = some (.lit 27) ∧ e1.out.reg .rsp = some (.ptr 0 0) ∧
+    keepsAll e1.out [.rbx, .rdx, .rsi, .rbp, .r10, .r11, .r12, .r13, .r14, .r15] = true ∧
+    e1.out.mem = pushes := by decide +kernel
+
+theorem e1j_out : e1j.exit = .jump label_2 ∧ e1j.out = noneS := by decide +kernel
+
+theorem s16_out : s16.exit = .fall ∧ s16.out.reg .rax = some (.lit 1) ∧
+    keepsAll s16.out
+      [.rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] = true ∧ s16.out.mem = [] := by decide +kernel
+
+theorem x28_out : x28.exit = .ret (.load 0 40 8) ∧ x28.out.reg .rbx = some (.load 0 8 8) ∧
+    x28.out.reg .r12 = some (.load 0 16 8) ∧ x28.out.reg .r14 = some (.load 0 24 8) ∧
+    x28.out.reg .r15 = some (.load 0 32 8) ∧ x28.out.reg .rsp = some (.ptr 0 48) ∧
+    keepsAll x28.out [.rbp, .r13] = true ∧ x28.out.mem = [] := by decide +kernel
 
 theorem h4_exit : h4.exit = .cond (.cmp .eq .W64 (.bin .and .W64 wS wS) (.lit 0)) label_8 := by
   decide +kernel
