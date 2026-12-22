@@ -1216,9 +1216,18 @@ def alignByteSym (hi lo : List Sym) (c : Nat) (p : Nat) : Sym :=
   else if p % 16 + c < 32 then laneByte hi (16 * (p / 16) + (p % 16 + c) - 16)
   else .lit 0
 
-/-- The lanes of `VPALIGNR` and `VPSRLDQ` (`BitVec.alignBytes`). -/
+/-- Qword lane `j` of `BitVec.alignBytes hi lo imm` for `imm = 8 c'`: within each 128-bit block the
+qword `j % 2 + c'` of `lo` then `hi`, the source lane as it is; zero shifted in past them. -/
+def alignQLane (hi lo : List Sym) (c' j : Nat) : Sym :=
+  if j % 2 + c' < 2 then vlaneAt lo (2 * (j / 2) + (j % 2 + c'))
+  else if j % 2 + c' < 4 then vlaneAt hi (2 * (j / 2) + (j % 2 + c') - 2)
+  else .lit 0
+
+/-- The lanes of `VPALIGNR` and `VPSRLDQ` (`BitVec.alignBytes`): a shift by whole qwords moves the lanes
+as they are (`alignQLane`), any other is built byte by byte. -/
 def alignBLanes (k : Nat) (hi lo : List Sym) (c : Nat) : List Sym :=
-  mkLanes k (assembleLane (alignByteSym hi lo c))
+  if c % 8 = 0 then mkLanes k (alignQLane hi lo (c / 8))
+  else mkLanes k (assembleLane (alignByteSym hi lo c))
 
 /-- The lanes of `VPCMPEQB` of the lanes `a` and `b`. -/
 def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=

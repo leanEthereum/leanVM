@@ -768,4 +768,38 @@ example : ((exec [vins (w := .W128) (.vpalignr (X .mm3) (X .mm0) (X .mm1) (.int6
     (·.1.vreg .mm3)) = some (some [.lit 0x3344444444111111, .lit 0x6789abcdef333333]) := by
   decide +kernel
 
+/-- A shift by whole qwords moves the lanes as they are: the source lane expressions, no byte
+extracts and `or`s, for the normalizer to see through. -/
+def alnS : SState :=
+  ((init [] []).setVReg .mm0 [.var 0, .var 1, .var 2, .var 3]).setVReg .mm1 [.var 4, .var 5, .var 6, .var 7]
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 8))] alnS).map (·.1.vreg .mm3)) =
+    some (some [.var 1, .lit 0, .var 3, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpsrldq (X .mm3) (X .mm0) (.int64 8))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 1, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 16))] alnS).map (·.1.vreg .mm3)) =
+    some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  decide +kernel
+
+/-- `VPALIGNR $8`: the high qword of each block of `src2`, then the low of `src1`. -/
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 8))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 5, .var 0, .var 7, .var 2]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 16))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 0, .var 1, .var 2, .var 3]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 24))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 1, .lit 0, .var 3, .lit 0]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 0))] alnS).map
+    (·.1.vreg .mm3)) = some (some [.var 4, .var 5, .var 6, .var 7]) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
