@@ -75,17 +75,18 @@ def shapeRegs : List (Reg64 × Sym) :=
   [(.rbx, .var 8), (.r15, .var 2), (.rbp, .ptr 3 0), (.r12, .ptr 1 0), (.r13, .var 31),
     (.r14, .var 30)]
 
-/-- **Before the first division** (`24 / depth`, directive `32`). -/
-def c32 : Cut2 := base 32 ((.rax, .lit 24) :: shapeRegs) argWords
+/-- **Before the first division** (`24 / depth`, directive `32`): RAX `24` zero-extended from AL
+(ghost `57`). -/
+def c32 : Cut2 := base 32 ((.rax, .var 57) :: shapeRegs) argWords
 
 /-- After it: AX the remainder and the quotient (ghost `32`). -/
 def c33 : Cut2 := base 33 ((.rax, .var 32) :: shapeRegs) argWords
 
-/-- **Before the second division** (directive `54`). -/
-def c54 : Cut2 := base 54 ((.rax, .lit 24) :: shapeRegs) (argWords ++ [⟨0, 592, 8, .var 33⟩])
+/-- **Before the second division** (directive `54`): RAX as before the first (ghost `58`). -/
+def c54 : Cut2 := base 54 ((.rax, .var 58) :: shapeRegs) argWords
 
 /-- After it: AX (ghost `34`). -/
-def c55 : Cut2 := base 55 ((.rax, .var 34) :: shapeRegs) (argWords ++ [⟨0, 592, 8, .var 33⟩]) 64
+def c55 : Cut2 := base 55 ((.rax, .var 34) :: shapeRegs) argWords 64
 
 /-- The segment's `Vec` (code offset `472`: ghosts `35`, `36`, `37`). -/
 def segWords : List Write := [⟨0, 488, 8, .var 35⟩, ⟨0, 496, 8, .var 36⟩, ⟨0, 504, 8, .var 37⟩]
@@ -95,6 +96,10 @@ def segWords : List Write := [⟨0, 488, 8, .var 35⟩, ⟨0, 496, 8, .var 36⟩
 def c64 : Cut2 :=
   base 64 [(.rbx, .var 8), (.rbp, .ptr 3 0), (.r12, .ptr 1 0), (.r13, .var 31), (.r14, .var 30),
     (.r15, .var 2)] (argWords ++ segWords) 94
+
+/-- `24 x`, as the code computes it: `8 x + 2 (8 x)`. -/
+def times24 (x : Sym) : Sym :=
+  .bin .add .W64 (.bin .mul .W64 x (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 x (.lit 8)) (.lit 2))
 
 /-- The concatenated point's length, `n_log - 4 + seg_len` (ghost `40`). -/
 def lenS : Sym := .bin .add .W64 (.lit 18446744073709551612) (.bin .add .W64 (.var 37) (.var 31))
@@ -112,8 +117,7 @@ def catRegs : List (Reg64 × Sym) :=
 /-- **After the point's `malloc`** (directive `94`): RAX the buffer (ghost `38`), R12 and R15 the
 length and the bytes. -/
 def c94 : Cut2 :=
-  base 94 ([(.rax, .var 38), (.r12, .var 40), (.r15, .bin .mul .W64 (.var 40) (.lit 24))] ++ catRegs)
-    catWords
+  base 94 ([(.rax, .var 38), (.r12, .var 40), (.r15, times24 (.var 40))] ++ catRegs) catWords
 
 /-- **The point's buffer** (directive `104`): R12 the buffer (ghost `38`), RCX its capacity
 (`39`). -/
@@ -149,7 +153,7 @@ def c144 : Cut2 := base 144 ((.rdi, nl4) :: ptRegs) pt2Words 156
 /-- The weights' clone's registers: RBX the point's elements before the segment, RBP its bytes,
 R12 the weights' pointer (ghost `45`), R13 their length (`44`). -/
 def wtRegs : List (Reg64 × Sym) :=
-  [(.rbx, nl4), (.rbp, .bin .mul .W64 (.var 44) (.lit 24)), (.r12, .var 45), (.r13, .var 44),
+  [(.rbx, nl4), (.rbp, times24 (.var 44)), (.r12, .var 45), (.r13, .var 44),
     (.r14, .var 37), (.r15, nl4)]
 
 /-- The point's words and its pointer at code `8`. -/
@@ -170,16 +174,22 @@ def c170 : Cut2 :=
 /-- The point's length `L` (ghost `40`, the segment's length plus `n_log - 4`), at code `1032`. -/
 def ptLenS : Sym := .bin .add .W64 (.var 37) nl4
 
-/-- The words from the weights' clone on. -/
-def wcWords : List Write := pt3Words ++ [⟨0, 168, 8, .var 43⟩, ⟨0, 1048, 8, ptLenS⟩]
+/-- The words but those at region `0`'s offsets `offs`, which the code reuses. -/
+def dropW (offs : List Nat) (ws : List Write) : List Write :=
+  ws.filter fun w ↦ !(w.r == 0 && offs.contains w.off)
+
+/-- The words from the weights' clone on: the point's temporary `Vec` (code `576` to `592`) dead,
+`L` at code `1032`. -/
+def wcWords : List Write :=
+  dropW [592, 600, 608, 1048] pt3Words ++ [⟨0, 168, 8, .var 43⟩, ⟨0, 1048, 8, ptLenS⟩]
 
 /-- The registers around the third division (`24 / depth`). -/
 def d3Regs : List (Reg64 × Sym) :=
   [(.rcx, .var 30), (.rdi, ptLenS), (.rbp, .ptr 4 0), (.r12, .var 38), (.r13, .var 44),
     (.r14, .var 37), (.r15, nl4)]
 
-/-- **Before the third division** (directive `181`). -/
-def c181 : Cut2 := base 181 ((.rax, .lit 24) :: d3Regs) wcWords
+/-- **Before the third division** (directive `181`): RAX as before the first (ghost `59`). -/
+def c181 : Cut2 := base 181 ((.rax, .var 59) :: d3Regs) wcWords
 
 /-- After it: AX (ghost `46`). -/
 def c182 : Cut2 := base 182 ((.rax, .var 46) :: d3Regs) wcWords 199
@@ -218,7 +228,7 @@ def c220 : Cut2 := base 220 muRegs mu0Words 227
 /-- The first claim (code `1488`): the point's `Vec` (`L`, the buffer, `L`), the weights' (`1600`,
 the clone, `1600`), `mu[0]` at `1560`. -/
 def claimWords : List Write :=
-  mu0Words ++ [⟨0, 1576, 8, .var 49⟩, ⟨0, 1584, 8, .var 50⟩, ⟨0, 1592, 8, .var 48⟩]
+  dropW [144, 152] mu0Words ++ [⟨0, 1576, 8, .var 49⟩, ⟨0, 1584, 8, .var 50⟩, ⟨0, 1592, 8, .var 48⟩]
 
 /-- **After the second copy of `mu[1..]`** (directive `227`), into the first claim. -/
 def c227 : Cut2 := base 227 [(.rbp, .ptr 4 0), (.r13, .var 31)] claimWords 244
@@ -246,9 +256,12 @@ def c252 : Cut2 :=
 /-- After it: RAX the quotient (ghost `56`). -/
 def c253 : Cut2 :=
   base 253 [(.rax, .var 56), (.r9, .var 30), (.rbp, .var 55), (.r13, .var 31)] bwWords 267
-/-- The edge to the first division: `depth`, `n_log`. -/
-def σ32 : List (Nat × Sym) := [(30, .load 2 72 8), (31, .load 2 64 8)]
 
+/-- **After `slot_weights`** (directive `267`): the committed outputs' weights' `Vec` at code
+`192` (ghosts `60` to `62`). -/
+def c267 : Cut2 :=
+  base 267 [(.rbp, .var 55), (.r13, .var 31)]
+    (bwWords ++ [⟨0, 208, 8, .var 60⟩, ⟨0, 216, 8, .var 61⟩, ⟨0, 224, 8, .var 62⟩])
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
