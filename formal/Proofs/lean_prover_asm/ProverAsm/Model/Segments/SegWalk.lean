@@ -5,9 +5,9 @@ public import ProverAsm.Model.Segments.SegSim
 /-!
 # A segment's walk is a piece of the serial run
 
-Under the lockstep relation (`SegSim`, `SegSimulates`), a segment's walk to its stop is matched by
-the serial walk to the same stop (`segWalk_sim`): each pass of the segment's loop is a pass of the
-serial loop (`walkStepM_sim`), from the serial run shifted by `t`'s steps and bytecode counts and
+Under the lockstep relation (`SegSim`, or a stronger one the serial memory simulates by), a
+segment's walk to its stop is matched by the serial walk to the same stop (`segWalk_sim`): each
+pass of the segment's loop is a pass of the serial loop (`walkStepM_sim`), from the serial run shifted by `t`'s steps and bytecode counts and
 with `t`'s Keccak steps first. The head test and the stop test read only the pc, the frame and the
 streams' cursors, which the shift keeps. The escape cannot hold on the way: it is kept to the
 walk's end (`segWalk_esc`), where the segment did not give up and its events are the final ones.
@@ -74,17 +74,19 @@ theorem reached_shift (plan : Plan) (stop : Stop) (x : WalkState T × SegOut) (u
     reached (execInterp plan) stop u = reached (segInterp (T := T) plan) stop x := by
   cases stop <;> simp [reached, execInterp, segInterp, Execute.interpPc, Execute.interpCursors, h]
 
-/-- **A segment's walk to its stop is the serial walk to it**, under `SegSim`, from the serial
-run shifted by `d` steps and the bytecode counts `bc` with the Keccak steps `pre` first, where the
-segment ends without the escape and within the step limit. -/
-theorem segWalk_sim [LawfulGPowTable T] {ctx : SegCtx T} (hS : SegSimulates ctx) {plan : Plan}
+/-- **A segment's walk to its stop is the serial walk to it**, under a relation `R` the serial
+memory simulates the segment's machine by (`SegSim`, or more), from the serial run shifted by `d`
+steps and the bytecode counts `bc` with the Keccak steps `pre` first, where the segment ends
+without the escape and within the step limit. -/
+theorem segWalk_sim [LawfulGPowTable T] {ctx : SegCtx T} {R : Mem T → SegMem T → Prop}
+    (hS : Simulates (SegEsc ctx) R) {plan : Plan}
     (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
     {x y : WalkState T × SegOut} {d : Nat} {bc : Nat → Nat} {pre : Array KeccakState}
     (hw : Walk (segInterp (T := T) plan) stop x (.ok (true, y)))
     (hy : ¬ SegEsc ctx (toSegMem y)) (hlim : d + y.2.1.steps ≤ maxSteps) :
-    ∀ {u : WalkState T}, SegSim ctx u.1 (toSegMem x) → u.2.1 = x.2.1.shift d bc →
+    ∀ {u : WalkState T}, R u.1 (toSegMem x) → u.2.1 = x.2.1.shift d bc →
       u.2.2 = pre ++ x.2.2.2 →
-      ∃ u', Walk (execInterp plan) stop u (.ok (true, u')) ∧ SegSim ctx u'.1 (toSegMem y) ∧
+      ∃ u', Walk (execInterp plan) stop u (.ok (true, u')) ∧ R u'.1 (toSegMem y) ∧
         u'.2.1 = y.2.1.shift d bc ∧ u'.2.2 = pre ++ y.2.2.2 := by
   generalize hr : (Except.ok (true, y) : Except ExecError (Bool × (WalkState T × SegOut))) = r
     at hw
