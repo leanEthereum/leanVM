@@ -27,8 +27,8 @@ reads the state they leave (`tailState`, `B1/Pcs/TailRef.lean`) as a sponge's.
 * **`tailState_eq_absorbChunks`**: over cells that hold a message `M`, a tail with the pad
   `byteCell M.length sfx` leaves `absorbChunks` of the padded message.
 * `tailState_counter`: a counter byte in the pad is a byte of the message.
-* **`tail_keccak`**, **`tail_shake`**: after the pairs, a tail's digest is Keccak-256 of the cells'
-  message and a counter byte `0` or `1`, or SHAKE256-320 of the message.
+* **`tail_keccak`**, **`tail_shake`**: after the pairs, a tail leaves the state of Keccak-256 of the
+  cells' message and a counter byte `0` or `1`, or of SHAKE256 of the message (`spongeState`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -318,6 +318,20 @@ theorem tailState_counter (S : KeccakState) {cs : List E} {j : ℕ} {odd : Bool}
 
 /-! ## After the pairs -/
 
+/-- **The state of a sponge of rate `136`** after the message `data` followed by the byte `sfx`:
+Keccak-256's at `0x01`, SHAKE256's at `0x1F`. -/
+def spongeState (sfx : UInt8) (data : Bytes) : KeccakState :=
+  absorbChunks (data.length / rate + 1) zeroState (padBytesWith sfx data)
+
+/-- Keccak-256 is the digest of its sponge's state. -/
+theorem keccak256_eq_spongeState (data : Bytes) : keccak256 data = digestOf (spongeState 0x01 data) :=
+  keccak256_eq_absorbChunks data
+
+/-- SHAKE256-320 is the first five lanes of its sponge's state. -/
+theorem shake256_320_eq_spongeState (data : Bytes) :
+    LeanPcs.shake256_320 data = LeanPcs.digest320Of (spongeState 0x1F data) :=
+  LeanPcs.shake256_320_eq_absorbChunks data
+
 /-- **A tail after `p` pairs of whole blocks `pre` leaves the sponge's state** of `pre` and the
 message `M` its cells hold. -/
 theorem tail_absorb {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) {pre : Bytes} {cs : List E} {M : Bytes}
@@ -326,13 +340,13 @@ theorem tail_absorb {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) {pre : Bytes} {cs 
     (hM : cellsBytes cs = M ++ List.replicate (16 * cs.length - M.length) 0)
     (h16 : M.length / 16 = tailOff odd + j) (hB : M.length / rate = if odd then 1 else 0) :
     tailState (absorbChunks (2 * p) zeroState pre) cs j odd (byteCell M.length sfx) =
-      absorbChunks ((pre ++ M).length / rate + 1) zeroState (padBytesWith sfx.toUInt8 (pre ++ M)) := by
+      spongeState sfx.toUInt8 (pre ++ M) := by
   have hlen : (pre ++ M).length / rate + 1 = 2 * p + (M.length / rate + 1) := by
     rw [List.length_append, hpre]
     simp only [rate]
     omega
-  rw [tailState_eq_absorbChunks hs _ hj hl hM h16 hB, padBytesWith_append _ pre M (2 * p) hpre,
-    hlen, absorbChunks_append _ _ _ _ _ hpre]
+  rw [tailState_eq_absorbChunks hs _ hj hl hM h16 hB, spongeState,
+    padBytesWith_append _ pre M (2 * p) hpre, hlen, absorbChunks_append _ _ _ _ _ hpre]
 
 /-- `byteCell` reads its position within its cell. -/
 theorem byteCell_congr {a b : ℕ} (v : ℕ) (h : a % 16 = b % 16) : byteCell a v = byteCell b v := by
@@ -383,8 +397,8 @@ theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}
 
 /-- **A tail's Keccak-256.** After `p` pairs, over cells that hold the message `data` then zeros,
 a tail whose pad is the counter byte `c`, `0` or `1`, after the message and `0x01` after it leaves
-the state whose digest is Keccak-256 of `data` and the byte `c`: where the counter is not the last
-byte of a block, and it and the `0x01` are in the message's last cell. -/
+the state of Keccak-256 of `data` and the byte `c`: where the counter is not the last byte of a
+block, and it and the `0x01` are in the message's last cell. -/
 theorem tail_keccak {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} {c : ℕ}
     (hc : c = 0 ∨ c = 1) (hj : j ≤ 8) (hl : cells.length = 17 * p + tailOff odd + j + 1)
     (hdata : cellsBytes cells = data ++ List.replicate (16 * cells.length - data.length) 0)
@@ -392,9 +406,9 @@ theorem tail_keccak {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} {c 
     (h16 : (data.length + 1) / 16 = 17 * p + tailOff odd + j)
     (hB : data.length / rate = 2 * p + if odd then 1 else 0)
     (hB1 : (data.length + 1) / rate = 2 * p + if odd then 1 else 0) :
-    digestOf (tailState (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (17 * p))))
-      (cells.drop (17 * p)) j odd (byteCell data.length c + byteCell (data.length + 1) 1)) =
-        keccak256 (data ++ [c.toUInt8]) := by
+    tailState (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (17 * p))))
+      (cells.drop (17 * p)) j odd (byteCell data.length c + byteCell (data.length + 1) 1) =
+        spongeState 0x01 (data ++ [c.toUInt8]) := by
   have hq : rate * (2 * p) ≤ data.length := by
     simp only [rate] at *
     omega
@@ -429,19 +443,18 @@ theorem tail_keccak {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} {c 
     rw [hml, hM0l, hr]
     omega
   rw [← hml, tail_absorb (Or.inl rfl) hj hprel hcl hx hm16 hBm, ← List.append_assoc,
-    List.take_append_drop, keccak256_eq_absorbChunks]
+    List.take_append_drop]
   rfl
 
 /-- **A tail's SHAKE256-320.** After `p` pairs, over cells that hold the message `data` then zeros,
-a tail whose pad is `0x1F` after the message leaves the state whose first five lanes are
-SHAKE256-320 of `data`. -/
+a tail whose pad is `0x1F` after the message leaves the state of SHAKE256 of `data`. -/
 theorem tail_shake {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} (hj : j ≤ 8)
     (hl : cells.length = 17 * p + tailOff odd + j + 1)
     (hdata : cellsBytes cells = data ++ List.replicate (16 * cells.length - data.length) 0)
     (h16 : data.length / 16 = 17 * p + tailOff odd + j)
     (hB : data.length / rate = 2 * p + if odd then 1 else 0) :
-    LeanPcs.digest320Of (tailState (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (17 * p))))
-      (cells.drop (17 * p)) j odd (byteCell data.length 0x1F)) = LeanPcs.shake256_320 data := by
+    tailState (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (17 * p))))
+      (cells.drop (17 * p)) j odd (byteCell data.length 0x1F) = spongeState 0x1F data := by
   have hq : rate * (2 * p) ≤ data.length := by
     simp only [rate] at *
     omega
@@ -461,8 +474,7 @@ theorem tail_shake {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} (hj 
     simp only [rate] at *
     omega
   rw [byteCell_congr 0x1F (show data.length % 16 = M0.length % 16 by rw [hM0l, hr]; omega), hpre,
-    tail_absorb (Or.inr rfl) hj hprel hcl hcs hM16 hBm, List.take_append_drop,
-    LeanPcs.shake256_320_eq_absorbChunks]
+    tail_absorb (Or.inr rfl) hj hprel hcl hcs hM16 hBm, List.take_append_drop]
   rfl
 
 end
