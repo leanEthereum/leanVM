@@ -314,6 +314,12 @@ def σEnd : List (Nat × Sym) :=
     (43, .bin .add .W64 nS8 (.var 43)), (44, .bin .add .W64 nS8 (.var 44)),
     (45, .bin .add .W64 nS8 (.var 45)), (46, .var 47)]
 
+/-- The leaves' writes: the frame. -/
+def frL : List (Nat × Nat × Nat) := [(4, 0, 680)]
+
+/-- The buffer `memcpy` writes. -/
+def bufL : List (Nat × Nat × Nat) := [(4, 40, 72)]
+
 /-- The `memcpy` calls of the loads, with a source or without, and of the stores. -/
 def ldSites (s : Bool) : List Nat :=
   if s then [485, 560, 594, 633, 669, 710, 754, 796] else [519, 821, 843, 887, 910, 948, 983, 1024]

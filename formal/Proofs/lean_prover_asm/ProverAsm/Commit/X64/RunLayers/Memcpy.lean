@@ -50,7 +50,8 @@ include hL
 
 /-- **A leaf's call of `memcpy` into the frame's buffer** at offset `bo`, to a cut `B`: the leaf
 zeroes the buffer's 32 bytes, then `memcpy` copies `L ≤ 32` bytes at `x`, off the stack, there.
-`B`'s new regions, aliases and bounds given its base; its facts given the block as before the call
+`B`'s new regions, aliases and bounds given its base and that memory stays mapped; its facts given
+the block as before the call
 and the buffer: the bytes at `x` before the call, then zeros. -/
 theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
@@ -69,7 +70,7 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
       InLim (A.envAt k g st.data) (A.dirty ++ lim ++ [(4, bo, bo + 32)]) x →
       InLim (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) B.dirty x ∨
         InRange (blk a) (8 * be a) x)
-    (hB : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 →
+    (hB : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 → Kept m0.dmem d2.dmem →
       Fresh2 m0 d2 (OutBlk fsz S (blk a) (8 * be a) m0) B (gC σ [] [] (A.envAt k g st.data) d2) p ∧
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
@@ -167,7 +168,7 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
     · have := hout _ hc
       rw [out_iff hS0 hS] at this
       omega
-  obtain ⟨hfr, hal, hbd⟩ := hB st2.data hb2
+  obtain ⟨hfr, hal, hbd⟩ := hB st2.data hb2 (hk1.trans hkept)
   refine ⟨⟨(hsa.trans hsd).mono fun y hy => hy.elim (fun hy => .inl ?_) fun hy => .inr (.inl hy),
       fun y hy => .inl (.inl (hout y hy)),
       fun r b n hr i hi hy => hnout r b n hr i hi (hout _ hy), hkept, fun r hr => hsv.1 r hr⟩,
@@ -221,7 +222,7 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
     (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange (blk a) (8 * be a) x ∨ scratch m0 S x)
     (hcov : ∀ d2 : MachineData, ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) x →
       InLim (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) B.dirty x)
-    (hB : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 →
+    (hB : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 → Kept m0.dmem d2.dmem →
       Fresh2 m0 d2 (OutBlk fsz S (blk a) (8 * be a) m0) B (gC σ [] [] (A.envAt k g st.data) d2) p ∧
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
@@ -311,7 +312,7 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
     have := hout _ hx
     rw [out_iff hS0 hS] at this
     omega
-  obtain ⟨hfr, hal, hbd⟩ := hB st2.data hb2
+  obtain ⟨hfr, hal, hbd⟩ := hB st2.data hb2 (hk1.trans hkept)
   refine ⟨⟨(hsa.trans hsd).mono fun x hx => hx.elim (fun hx => .inr (.inl (.inr (hdst2 x hx))))
         fun hx => .inr (.inl (.inl hx)),
       fun x hx => hx.elim (fun hx => .inl (.inl (hout x hx))) fun hx => .inl (.inr hx),

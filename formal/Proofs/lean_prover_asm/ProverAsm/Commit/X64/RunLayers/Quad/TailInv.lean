@@ -26,7 +26,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt ProverAsm.Statement.Commit
-open ProverX64V3Clmul.Ntt.RunLayersClosure3
+open ProverX64V3Clmul.Ntt.RunLayersClosure3 LeanVM.Parameters
 
 set_option Elab.async false
 
@@ -41,6 +41,10 @@ variable [Host]
 def TailG (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) (i c : Nat) : Prop :=
   QL S a m0 g d ∧ i < a.q ∧ c ≤ a.n ∧ a.n < c + 8 ∧ LaneG a g s i c ∧ Reads (tA s (a.n - c)) c g
+
+/-- The tail's ghosts read for its count. -/
+theorem TailG.reads {S : Nat} {a : QuadArgs} {m0 : MachineData} {s : Bool} {g : Nat → BitVec 64} {d : MachineData} {i c : Nat}
+    (ht : TailG S a m0 s g d i c) : Reads (tA s (a.n - c)) c g := ht.2.2.2.2.2
 
 /-- **Before the first whole load** (`c269`, `c476`): `r ≥ 4`, the rows' first halves at lane `c`. -/
 def P269 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
@@ -105,23 +109,20 @@ def inRow (a : QuadArgs) (j i : Nat) : BitVec 64 :=
   | none => a.shape.row j i
   | some (p, _) => a.shape.srow p j i
 
-/-- **A word of the input, not yet done**, lane `l ≥ c` of row `j` of group `i`, after a leaf that
-writes only scratch, from a loop cut. -/
-theorem in_word (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
-    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
-    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin Sy lim = true) (hl : ∀ x, InLim (A.envAt k g st.data) lim x → scratch m0 S x)
-    {i c : Nat} (hrows : a.shape.Rows m0.dmem st.data.dmem i c) (hi : i < a.q) {j l : Nat}
-    (hj : j < 4) (hcl : c ≤ l) (hln : l < a.n) :
-    kAt st'.data.dmem (inRow a j i + BitVec.ofNat 64 (8 * l)) = a.shape.val m0.dmem i l 0 j := by
+omit [Host] in
+/-- **A word of the input, not yet done**, lane `l ≥ c` of row `j` of group `i`, in memory whose
+block is at `(i, c)` and whose source's block is as at the entry. -/
+theorem in_word_of {d : DataMem} {i c : Nat}
+    (hrows : a.shape.Rows m0.dmem d i c)
+    (hsrc : ∀ p len, a.src = some (p, len) → ∀ x < 8 * a.be,
+      d.get? (a.shape.srcBlk p + BitVec.ofNat 64 x) = m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 x))
+    (hi : i < a.q) {j l : Nat} (hj : j < 4) (hcl : c ≤ l) (hln : l < a.n) :
+    kAt d (inRow a j i + BitVec.ofNat 64 (8 * l)) = a.shape.val m0.dmem i l 0 j := by
   rw [Shape.val_zero (by simpa using hj)]
   unfold inRow
   cases hs : a.src with
   | none =>
-    have hr' := rows_of_scr h hA.wf hm hw hl hrows
-    have he := (hr' i hi l (by simpa using hln) j (by simpa using hj)).2 (by unfold Done; omega)
+    have he := (hrows i hi l (by simpa using hln) j (by simpa using hj)).2 (by unfold Done; omega)
     unfold Shape.blkAt at he
     simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk] at he
     rw [Shape.row_chunk]
@@ -133,25 +134,45 @@ theorem in_word (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
   | some q =>
     obtain ⟨p, len⟩ := q
     dsimp only
-    obtain ⟨hS0, -⟩ := stack_facts h
-    obtain ⟨hsnw, hso, -, -⟩ := src_facts h hs
     rw [Shape.srow_chunk]
     have hw' := Shape.word_in (s := a.shape) (r := j * a.q + i) (l := l) (Shape.slab_row_lt hj hi)
       (by simpa using hln)
     simp only [QuadArgs.shape_n, QuadArgs.shape_be, QuadArgs.shape_q] at hw' ⊢
-    have hsame : ∀ x < 8 * a.be, st'.data.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 x) =
-        m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 x) := fun x hx => by
-      rw [← src_same h hS hA hd hs x hx]
-      refine hm.sameOutside_within hA.wf hw _ fun hc => ?_
-      have := hl _ hc
-      rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at this
-      omega
     simp only [Shape.inAt, QuadArgs.shape_inPtr, QuadArgs.shape_start, QuadArgs.shape_n,
       QuadArgs.inPtr, hs, Option.map_some, Option.getD_some]
     unfold kAt
-    rw [wordOf_congr (d := m0.dmem) fun u hu => by rw [addr_add]; exact hsame _ (by omega),
+    rw [wordOf_congr (d := m0.dmem) fun u hu => by rw [addr_add]; exact hsrc p len hs _ (by omega),
       Shape.srcBlk, QuadArgs.shape_start, addr_add]
     simp only [Nat.mul_add, Nat.add_assoc]
+
+/-- **A word of the input, not yet done**, at a loop cut. -/
+theorem in_word0 (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
+    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    {i c : Nat} (hrows : a.shape.Rows m0.dmem st.data.dmem i c) (hi : i < a.q) {j l : Nat}
+    (hj : j < 4) (hcl : c ≤ l) (hln : l < a.n) :
+    kAt st.data.dmem (inRow a j i + BitVec.ofNat 64 (8 * l)) = a.shape.val m0.dmem i l 0 j :=
+  in_word_of hrows (fun _ _ hs => src_same h hS hA hd hs) hi hj hcl hln
+
+/-- **A word of the input, not yet done**, after a leaf that writes only scratch, from a loop cut. -/
+theorem in_word (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
+    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy lim = true) (hl : ∀ x, InLim (A.envAt k g st.data) lim x → scratch m0 S x)
+    {i c : Nat} (hrows : a.shape.Rows m0.dmem st.data.dmem i c) (hi : i < a.q) {j l : Nat}
+    (hj : j < 4) (hcl : c ≤ l) (hln : l < a.n) :
+    kAt st'.data.dmem (inRow a j i + BitVec.ofNat 64 (8 * l)) = a.shape.val m0.dmem i l 0 j := by
+  obtain ⟨hS0, -⟩ := stack_facts h
+  refine in_word_of (rows_of_scr h hA.wf hm hw hl hrows) (fun p len hs x hx => ?_) hi hj hcl hln
+  obtain ⟨hsnw, hso, -, -⟩ := src_facts h hs
+  rw [← src_same h hS hA hd hs x hx]
+  refine hm.sameOutside_within hA.wf hw _ fun hc => ?_
+  have := hl _ hc
+  rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at this
+  omega
 
 omit [Host] in
 /-- `wordOf` of two pointers whose bytes agree. -/
@@ -191,15 +212,15 @@ theorem ld_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : Q
     (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i0 : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i0)) (hBi : B.i = i0)
-    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ [] [] A B 13 Sy lim [(4, 40, 72)] [] = true)
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ [] [] A B p Sy lim [(4, 40, 72)] [] = true)
     (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → scratch m0 S x)
     (hcov : ∀ d2 : MachineData, ∀ x,
       InLim (A.envAt k g st.data) (A.dirty ++ lim ++ [(4, 40, 72)]) x →
       InLim (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) B.dirty x ∨
         InRange a.blk (8 * a.be) x)
-    (hB : ∀ d2 : MachineData, QuadBase S a m0 d2 →
-      Fresh2 m0 d2 (OutB S a m0) B (gC σ [] [] (A.envAt k g st.data) d2) 13 ∧
+    (hB : ∀ d2 : MachineData, QuadBase S a m0 d2 → Kept m0.dmem d2.dmem →
+      Fresh2 m0 d2 (OutB S a m0) B (gC σ [] [] (A.envAt k g st.data) d2) p ∧
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2))
@@ -274,6 +295,129 @@ theorem b13_facts (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {Out' : Bit
   exact ⟨fresh2_none (by rw [hBrs]; decide),
     by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR2, List.append_nil]) hb2.2,
     by rw [hBbd]; exact bnds_ok h hS (base_of hR2 4) (base_of hR2 3)⟩
+
+/-! ## A walk's leaves: refuted, or handled -/
+
+/-- A leaf's call returns at the cut's `ret`. -/
+def retB (A : Cut2) : Stop → Bool
+  | .call _ i => i == A.ret
+  | .callAt _ i => i == A.ret
+  | _ => true
+
+/-- **A walk whose every leaf is refuted (`dead`) or handled (`live`)**, its calls returning at the
+cut's `ret`. -/
+theorem At2.walkT {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {fsz : Nat}
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) {lv : List Leaf}
+    (hw : run code jt cuts A.i A.S = some lv) {dead live : Leaf → Bool}
+    (hchk : lv.all (fun lf => retB A lf.stop && (dead lf || live lf)) = true)
+    (hdead : ∀ lf ∈ lv, dead lf = true → ¬CondsOk (A.envAt k g st.data) lf.conds)
+    {R : MachineState → Prop}
+    (hlive : ∀ lf ∈ lv, live lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_)
+    (allOf_of_forall fun lf hlf st' hh => ?_)
+  · have h1 := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp hchk lf hlf)).1
+    rcases lf with ⟨cs, S', stop⟩
+    cases stop <;> simp only [retB, beq_iff_eq] at h1 <;> first | trivial | (subst h1; rfl)
+  · have h2 := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp hchk lf hlf)).2
+    cases hd : dead lf
+    · rw [hd, Bool.false_or] at h2
+      exact hlive lf hlf h2 st' hh
+    · exact absurd hh.2.1 (hdead lf hlf hd)
+
+/-! ## The loads -/
+
+/-- **The tail's facts under an edge that sets only the lanes' ghosts** (from `120`). -/
+theorem TailG.keep {s : Bool} {E : Env} {g : Nat → BitVec 64} {d d' : MachineData}
+    (hE : E.vars = g) {i c : Nat} (ht : TailG S a m0 s g d i c) {σ : List (Nat × Sym)}
+    (hk : ∀ q ∈ σ, 120 ≤ q.1) (hb : QuadBase S a m0 d') : TailG S a m0 s (gOf σ E) d' i c := by
+  have hkeep : ∀ j < 120, gOf σ E j = g j := fun j hj => (gOf_below hj hk).trans (congrFun hE j)
+  obtain ⟨hq, hi, hc, hnc, hL, hv⟩ := ht
+  refine ⟨hq.of_low hb (fun j hj => hkeep j (by omega)) (hkeep 55 (by omega)) (hkeep 56 (by omega)),
+    hi, hc, hnc, hL.of_eq fun j hj => hkeep j (by omega), fun j x hx => ?_⟩
+  have hj := tA_dom hx
+  simp only [tD, List.mem_cons, List.not_mem_nil, or_false] at hj
+  rw [hkeep j (by omega)]
+  exact hv j x hx
+
+/-- The chunks' ghosts under an edge that sets only ghosts from `120`. -/
+theorem ChunkG.keep {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+    (hch : ChunkG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, 120 ≤ q.1) :
+    ChunkG a (gOf σ E) i c := fun r hr =>
+  ((gOf_below (by omega) hk).trans (congrFun hE _)).trans (hch r hr)
+
+theorem SrcG.keep {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+    (hs : SrcG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, 120 ≤ q.1) :
+    SrcG a (gOf σ E) i c := by
+  obtain ⟨p, len, hs, hr⟩ := hs
+  exact ⟨p, len, hs, fun r hr' => ((gOf_below (by omega) hk).trans (congrFun hE _)).trans (hr r hr')⟩
+
+omit [Host] in
+theorem halfL_succ (k : Nat) : halfL (k + 1) = halfL k ++ [(0, k / 2, k % 2)] := by
+  simp [halfL, List.range_succ]
+
+/-- **The half-rows loaded, kept** by an edge that sets only ghosts past theirs. -/
+theorem lanes_keepK {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {d0 : DataMem} {i c lim k : Nat}
+    (hL : LanesG a.shape d0 i c lim 120 g (halfL k)) {σ : List (Nat × Sym)}
+    (hk : ∀ q ∈ σ, 120 + 4 * k ≤ q.1) : LanesG a.shape d0 i c lim 120 (gOf σ E) (halfL k) := by
+  intro e he t ht hl
+  have he' := he
+  simp only [halfL, List.mem_map, List.mem_range] at he'
+  obtain ⟨m, hm, rfl⟩ := he'
+  show K.ofLane (UInt64.ofBitVec (gOf σ E _)) = _
+  rw [gOf_below (by simp only [gh]; omega) hk, hE]
+  exact hL _ he t ht hl
+
+omit [Host] in
+/-- **One more half-row.** -/
+theorem lanes_snoc {sh : Shape} {d0 : DataMem} {i c lim : Nat} {g : Nat → BitVec 64}
+    {L : List (Nat × Nat × Nat)} {e : Nat × Nat × Nat} (hL : LanesG sh d0 i c lim 120 g L)
+    (he : ∀ t < 4, c + 4 * e.2.2 + t < lim →
+      kg g (gh 120 e.1 e.2.1 e.2.2 t) = sh.val d0 i (c + 4 * e.2.2 + t) e.1 e.2.1) :
+    LanesG sh d0 i c lim 120 g (L ++ [e]) := fun e' he' =>
+  (List.mem_append.mp he').elim (hL e') fun h => by rw [List.mem_singleton.mp h]; exact he
+
+omit [Host] in
+/-- **A half-row past `n`**: nothing to load. -/
+theorem lanes_pad {sh : Shape} {d0 : DataMem} {i c lim : Nat} {g : Nat → BitVec 64}
+    {e : Nat × Nat × Nat} (hpad : lim ≤ c + 4 * e.2.2) :
+    ∀ t < 4, c + 4 * e.2.2 + t < lim →
+      kg g (gh 120 e.1 e.2.1 e.2.2 t) = sh.val d0 i (c + 4 * e.2.2 + t) e.1 e.2.1 :=
+  fun _ _ hl => absurd hl (by omega)
+
+/-- **A half-row from the buffer**: its ghosts the buffer's words, half-row `k`. -/
+theorem lanes_buf {E : Env} {g' : Nat → BitVec 64} {i c k : Nat}
+    (hR4 : E.regions[4]? = some (fBase 680 m0, 680)) (hbuf : ∀ t < 4, c + 4 * (k % 2) + t < a.n →
+      kAt E.mem0 (fBase 680 m0 + BitVec.ofNat 64 (40 + 8 * t)) =
+        a.shape.val m0.dmem i (c + 4 * (k % 2) + t) 0 (k / 2))
+    (hv : ∀ t < 4, g' (gh 120 0 (k / 2) (k % 2) t) = (Sym.load 4 (40 + 8 * t) 8).eval E) :
+    ∀ t < 4, c + 4 * (k % 2) + t < a.n →
+      kg g' (gh 120 0 (k / 2) (k % 2) t) = a.shape.val m0.dmem i (c + 4 * (k % 2) + t) 0 (k / 2) :=
+  fun t ht hl => by
+    show K.ofLane (UInt64.ofBitVec (g' _)) = _
+    rw [hv t ht]
+    show K.ofLane (UInt64.ofBitVec (E.load 4 (40 + 8 * t) 8)) = _
+    rw [Lone.kAt_load hR4]
+    exact hbuf t ht hl
+
+/-- **A half-row loaded whole**, row `j`'s first: its ghosts the words of a region at the row's
+input at lane `c`. -/
+theorem lanes_whole {E : Env} {g' : Nat → BitVec 64} {i c j r : Nat}
+    (hi : i < a.q) (hj : j < 4) (hrows : a.shape.Rows m0.dmem E.mem0 i c)
+    (hsrc : ∀ p len, a.src = some (p, len) → ∀ x < 8 * a.be,
+      E.mem0.get? (a.shape.srcBlk p + BitVec.ofNat 64 x) = m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 x))
+    (hreg : E.regions[r]? = some (inRow a j i + BitVec.ofNat 64 (8 * c), 32))
+    (hv : ∀ t < 4, g' (gh 120 0 j 0 t) = (Sym.load r (8 * t) 8).eval E) :
+    ∀ t < 4, c + 4 * 0 + t < a.n →
+      kg g' (gh 120 0 j 0 t) = a.shape.val m0.dmem i (c + 4 * 0 + t) 0 j := fun t ht _ => by
+  show K.ofLane (UInt64.ofBitVec (g' _)) = _
+  rw [hv t ht]
+  show K.ofLane (UInt64.ofBitVec (E.load r (8 * t) 8)) = _
+  rw [Lone.kAt_load hreg, addr_add, ← Nat.mul_add, Nat.mul_zero, Nat.add_zero]
+  exact in_word_of hrows hsrc hi hj (by omega) (by omega)
 
 /-! ## The rows' first halves at lane `c` as regions -/
 

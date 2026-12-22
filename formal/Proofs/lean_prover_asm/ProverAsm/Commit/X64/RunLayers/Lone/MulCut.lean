@@ -211,7 +211,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   rw [offStack_iff hS0] at hbo
   have hst : (a.blk + BitVec.ofNat 64 o).toNat = a.blk.toNat + o := toNat_add_ofNat _ _ (by omega)
   refine memcpy_to_buf hmc (by omega) h hS (bo := 72) (by decide) hA hb (by rw [hR 4 (by omega)]; rfl)
-    hnout hm hpc hBi hok hlim hcov (fun d2 hb2 => ?_) hrsp hrdi hrsi hrdx hzw hL0 hL
+    hnout hm hpc hBi hok hlim hcov (fun d2 hb2 _ => ?_) hrsp hrdi hrsi hrdx hzw hL0 hL
     (by rw [hst]; omega) (fun i hi => by rw [addr_add]; exact hbm _ (by omega)) (by rw [hst]; omega)
     hsrc hlen fun d2 hb2 hblk2 hbuf => hQ d2 hb2 (G11_of hG fun i hi => hlow d2 i hi) hblk2
       fun i hi => ?_
@@ -252,7 +252,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (fun r b n hr i hi => R13_outB h hS (by rw [← hR]; exact hr) hi) hm hpc hBi hok
     (lim_frames h hS (by show (A.regions g)[0]? = _; rw [hR]; rfl)
       (by show (A.regions g)[4]? = _; rw [hR]; rfl) _ hl)
-    (fun d2 x hx => covered_all (gC_gok _ _ _ _ _) hcov hx) (fun d2 hb2 => ?_) hrsp hrdi hrsi hrdx
+    (fun d2 x hx => covered_all (gC_gok _ _ _ _ _) hcov hx) (fun d2 hb2 _ => ?_) hrsp hrdi hrsi hrdx
     hL0 hL hoL hdst hlen fun d2 hb2 hblk => hQ d2 hb2 (G11_of hG fun i hi => hlow d2 i hi) hblk
   exact b_facts h hS hA hBrs hBal hBbd (hlow d2) hG hb2
 

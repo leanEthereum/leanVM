@@ -29,12 +29,6 @@ set_option Elab.async false
 sym_walk w229s := run code (jumpTable code) (cutsFor 486) (c229 true).i (c229 true).S
 sym_walk w229n := run code (jumpTable code) (cutsFor 520) (c229 false).i (c229 false).S
 
-/-- The leaves' writes: the frame. -/
-def frL : List (Nat × Nat × Nat) := [(4, 0, 680)]
-
-/-- The buffer `memcpy` writes. -/
-def bufL : List (Nat × Nat × Nat) := [(4, 40, 72)]
-
 /-- `8 min(r, 4)`, the bytes of row `0`'s first half `memcpy` copies. -/
 def lenS : Sym := .bin .shl .W32 minR (.lit 3)
 
@@ -234,7 +228,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       refine (ld_call hmc hSm h hS hA hb0 (by rw [hR]; rfl)
         (fun r b n hr i hi hx => R_outB h hS R13_ok (by rw [← hR]; exact hr) hi (.inl hx)) hdir hm hpc
         hBi hok hscr (fun d2 x hx => .inl (covered_all (gC_gok _ _ _ _ _) (v229_L0 s) hx))
-        (fun d2 hb2 => b13_facts h hS hA rfl rfl rfl (hlow d2) hG hb2) hrsp hrdi hrsi hrdx hzw
+        (fun d2 hb2 _ => b13_facts h hS hA rfl rfl rfl (hlow d2) hG hb2) hrsp hrdi hrsi hrdx hzw
         (Q := fun g' d => PL S a m0 s 0 g' d ∧ g' 41 = g 41)
         (j := 0) (l := c) (r := a.n - c) hi (by decide) hrows le_rfl hr3.1 (by omega) (by omega)
         (by rw [a8_eval (c := c) rfl h58]; exact congrArg (· + _) hb)
