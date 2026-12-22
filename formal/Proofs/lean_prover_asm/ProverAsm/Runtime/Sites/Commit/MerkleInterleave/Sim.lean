@@ -17,11 +17,11 @@ configuration `x` in the memory and the claims' states. If each machine step sim
 (`SimulatesL`), then:
 
 - the machine's claims are linearizable (`sim_linearizableL`), from every memory that, with the
-  claims' initial states, represents a dispatch's start (`MPreL`), up to `SameBuilderL`: both
-  memories represent, with some claims' states, configurations with the same builder;
-- a reading of memory that sees only the represented builder (`ReadsBuilderL`) is the same after
-  the claims run whole in any order (`sim_orderL`), and on memories that `SameBuilderL` relates
-  (`ReadsBuilderL.same`): what `DrainPost.ofLinearizable` asks of its `abs`.
+  claims' initial states, represents a dispatch's start (`MPreL`), up to `SameConfL`: both
+  memories represent, with some claims' states, the same configuration;
+- a reading of memory that sees only the represented configuration (`ReadsConfL`) is the same
+  after the claims run whole in any order (`sim_orderL`), and on memories that `SameConfL` relates
+  (`ReadsConfL.same`): what `DrainPost.ofLinearizable` asks of its `abs`.
 
 The core (`sim_run`, `labels_interleaving_perm`) is generic in the machine's state and labels.
 -/
@@ -130,6 +130,15 @@ namespace Ctx
 
 variable {cx : Ctx}
 
+/-- A linearizable job stays linearizable up to a weaker relation. -/
+theorem LinearizableL.mono {D L : Type} {Pre : D → Prop} {Same Same' : D → D → Prop}
+    {steps : Claim → List (D × L → D × L)} {l0 : Claim → L} {eff : Claim → D → D} {T : Nat}
+    (h : LinearizableL Pre Same steps l0 eff T) (hs : ∀ a b, Same a b → Same' a b) :
+    LinearizableL Pre Same' steps l0 eff T :=
+  ⟨h.1, fun c n cs ht ι hι d hd ↦ by
+    obtain ⟨π, hp, h'⟩ := h.2 c n cs ht ι hι d hd
+    exact ⟨π, hp, hs _ _ h'⟩⟩
+
 /-! ## The core: steps labelled by tasks -/
 
 section Core
@@ -187,18 +196,18 @@ one. -/
 def MPreL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop) (l0 : Claim → L) (d : D) : Prop :=
   ∃ x, Rep (d, l0) x ∧ cx.Pre x
 
-/-- Both memories represent, with some claims' states, configurations with the same builder. -/
-def SameBuilderL (Rep : D × (Claim → L) → Conf → Prop) (a b : D) : Prop :=
-  ∃ la lb x y, Rep (a, la) x ∧ Rep (b, lb) y ∧ x.1 = y.1
+/-- Both memories represent, with some claims' states, the same configuration. -/
+def SameConfL (Rep : D × (Claim → L) → Conf → Prop) (a b : D) : Prop :=
+  ∃ la lb x, Rep (a, la) x ∧ Rep (b, lb) x
 
-/-- A reading of memory that sees only the represented builder. -/
-def ReadsBuilderL {A : Type} (Rep : D × (Claim → L) → Conf → Prop) (abs : D → A) : Prop :=
-  ∀ a b la lb x y, Rep (a, la) x → Rep (b, lb) y → x.1 = y.1 → abs a = abs b
+/-- A reading of memory that sees only the represented configuration. -/
+def ReadsConfL {A : Type} (Rep : D × (Claim → L) → Conf → Prop) (abs : D → A) : Prop :=
+  ∀ a b la lb x, Rep (a, la) x → Rep (b, lb) x → abs a = abs b
 
-theorem ReadsBuilderL.same {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {abs : D → A}
-    (h : ReadsBuilderL Rep abs) {a b : D} (hs : SameBuilderL Rep a b) : abs a = abs b := by
-  obtain ⟨la, lb, x, y, hx, hy, he⟩ := hs
-  exact h a b la lb x y hx hy he
+theorem ReadsConfL.same {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {abs : D → A}
+    (h : ReadsConfL Rep abs) {a b : D} (hs : SameConfL Rep a b) : abs a = abs b := by
+  obtain ⟨la, lb, x, hx, hy⟩ := hs
+  exact h a b la lb x hx hy
 
 /-- An interleaving's run is the lifted steps' fold. -/
 theorem runLocal_eq_foldl (cstep : Claim → Nat → D × L → D × L) :
@@ -229,11 +238,11 @@ theorem runClaims_mStepsL {cstep : Claim → Nat → D × L → D × L}
 
 /-- **The machine's claims are linearizable**, when each machine step simulates the model's: every
 interleaving of the workers' steps, from a memory that represents a dispatch's start, ends in a
-memory with the same builder as the claims run whole in index order. -/
+memory that represents the same configuration as the claims run whole in index order. -/
 theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
     {cstep : Claim → Nat → D × L → D × L} (hs : SimulatesL cx Rep cstep) (l0 : Claim → L)
     (first T : Nat) :
-    LinearizableL (MPreL cx Rep l0) (SameBuilderL Rep) (mStepsL cstep first) l0
+    LinearizableL (MPreL cx Rep l0) (SameConfL Rep) (mStepsL cstep first) l0
       (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) T := by
   refine ⟨fun _ _ ↦ rfl, fun c n cs ht ι hι d ⟨x, hx, hpre⟩ ↦ ⟨cs, List.Perm.refl cs, ?_⟩⟩
   have hw : workerStepsL (mStepsL cstep first) T cs =
@@ -251,16 +260,18 @@ theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
   rw [hw2] at hι2
   have hp := labels_interleaving_perm ht hι2
   rw [runLocal_eq_foldl, runClaims_mStepsL first ht.nodup]
-  refine ⟨_, _, _, _, sim_run hs ι' (d, l0) x hx, sim_run hs _ (d, l0) x hx, ?_⟩
-  rw [List.map_flatMap]
-  simp only [claimPairs_snd]
-  exact runLabels_perm hpre hp fun t ↦ by rw [hp.count_eq]; exact tiling_count ht t
+  have h1 := sim_run hs ι' (d, l0) x hx
+  have h2 := sim_run hs (cs.flatMap (claimPairs first)) (d, l0) x hx
+  rw [List.map_flatMap] at h2
+  simp only [claimPairs_snd] at h2
+  rw [runLabels_perm_conf hpre hp fun t ↦ by rw [hp.count_eq]; exact tiling_count ht t] at h1
+  exact ⟨_, _, _, h1, h2⟩
 
 /-- **A reading that sees only the builder does not see the claims' order**: from a memory that
 represents a dispatch's start, the claims of a tiling run whole in any order. -/
 theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop}
     {cstep : Claim → Nat → D × L → D × L} (hs : SimulatesL cx Rep cstep) {l0 : Claim → L}
-    {abs : D → A} (habs : ReadsBuilderL Rep abs) {first T c n : Nat} {cs π : List Claim}
+    {abs : D → A} (habs : ReadsConfL Rep abs) {first T c n : Nat} {cs π : List Claim}
     (ht : Tiles T c n cs) (hp : π.Perm cs) {d : D} (hd : MPreL cx Rep l0 d) :
     abs (runClaims (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) π d) =
       abs (runClaims (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) cs d) := by
@@ -272,8 +283,8 @@ theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop}
   have h2 := sim_run hs (cs.flatMap (claimPairs first)) (d, l0) x hx
   rw [List.map_flatMap] at h1 h2
   simp only [claimPairs_snd] at h1 h2
-  exact habs _ _ _ _ _ _ h1 h2
-    (runLabels_perm hpre hp' fun t ↦ by rw [hp'.count_eq]; exact tiling_count ht t)
+  rw [runLabels_perm_conf hpre hp' fun t ↦ by rw [hp'.count_eq]; exact tiling_count ht t] at h1
+  exact habs _ _ _ _ _ h1 h2
 
 end Local
 
