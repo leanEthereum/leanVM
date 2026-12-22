@@ -72,7 +72,7 @@ theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz �
     (fun _ q hq => by rw [show (cM 0).aliases = [] from rfl] at hq; cases hq) rfl ?_).mono
     fun _ h => ⟨_, h⟩
   intro st2 σ1 hs2 hX2 _ hal hdf2
-  refine ⟨hdf2, h29.keep hX2, σ1, got (reg st2.data .rax) 432, [], hs2,
+  refine ⟨hdf2, ArgsG.keepX h29 hX2, σ1, got (reg st2.data .rax) 432, [], hs2,
     fun _ h => absurd h (Nat.not_lt_zero _), by rw [gC_res], by rw [gC_res]; exact malloc_align16 hal⟩
 
 end
