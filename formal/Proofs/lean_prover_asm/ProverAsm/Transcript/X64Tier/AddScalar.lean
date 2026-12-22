@@ -26,7 +26,7 @@ called.
   stops at the store at the symbolic lane `4 c`, and goes on per `c < 4` (`wStore0` to `wStore3`):
   the scalar stored, the count incremented, then the proof's room tested: with fewer than 24 bytes
   free, the call of `do_reserve_and_handle` (`grown`), else `slot`;
-- `grown`: after `do_reserve_and_handle`, a `SpecOrStop` (`at_ret`), with the 24 bytes after the
+- `grown`: after `do_reserve_and_handle`, a `SpecOrStop` (`At.ret`), with the 24 bytes after the
   proof's bytes in its block (region 3, ghost 22), the length reloaded, `slot`;
 - `slot` (`.LBB148_6`): RSI the proof's length (ghost 23), the block's pointer loaded: the scalar's
   bytes stored at region 3 (the alias of pointer plus length), the length increased by 24, the

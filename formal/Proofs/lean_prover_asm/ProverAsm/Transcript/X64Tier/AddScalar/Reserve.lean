@@ -333,7 +333,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         rw [h4]
         exact aSlot (hnew he.clear_x (show 0 < scalarSize by decide))
   refine grown_spec hp he.psNO he.psMap (fun b hb => he.psBlocks b (Entry.old_mem b hb))
-    (at_ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
+    (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
       (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hlimbs⟩)
   case hR =>
     intro w hw r' b nA hb hr j hj
