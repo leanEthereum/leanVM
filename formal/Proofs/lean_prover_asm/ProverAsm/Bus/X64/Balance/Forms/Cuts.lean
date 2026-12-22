@@ -75,14 +75,14 @@ def fBaseW : List Write := baseW ++ inW
 /-- Stack argument 7 as the spans' address, in place of its word `var 29`, so that a load of it reads the pointer. -/
 def spansP : Write := slotW 2512 (.ptr 7 0)
 
-/-- The words with the spans' address: `fBaseW` with `spansP` for stack argument 7's word. -/
-def spW : List Write := spansP :: spansW ++ fBaseW.filter (·.off != 2520)
-
 /-- The claims' `Vec`: capacity `0`, buffer `8`, length `0`. -/
 def claimsW : List Write := [slotW 248 (.lit 0), slotW 256 (.lit 8), slotW 264 (.lit 0)]
 
 /-- The spans' region (7): their widths (`base`, `width` pairs, 16 bytes each). -/
 def spansW : List Write := (List.range 6).map fun t => ⟨7, 16 * t + 8, 8, .lit (wd t)⟩
+
+/-- The words with the spans: `fBaseW` with `spansP` for stack argument 7's word, the widths. -/
+def spW : List Write := spansP :: spansW ++ fBaseW.filter (·.off != 2520)
 
 /-- The finished sides' `Vec<BusForm>`s at `272 + 24 s(%rsp)`. -/
 def doneW (s : Nat) : List Write :=
