@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Field.F192Lanes
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Reduce
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure7Closure0FromIter
 
 /-!
@@ -29,6 +30,7 @@ namespace ProverAsm.Bus.X64.BalanceCallees.FoldHalves
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Field.Lanes
 open ProverX64V3Clmul.Bus.Closure7Closure0FromIter (code)
+open ProverAsm.Bus.X64.ProductsInto.Kernel (xo)
 
 set_option Elab.async false
 
@@ -79,8 +81,6 @@ def rc : Cut2 where
   labels := labsAt
   ro := [2, 3, 4, 5]
   bounds := [alignFact 4 16]
-
-def xo (a b : Sym) : Sym := .bin .xor .W64 a b
 
 /-- The pair's address `ptr + 2 · 24 i`, as the code computes it. -/
 def pairKey : Sym := .bin .add .W64 (.var 20) (.bin .mul .W64 (.var 27) (.lit 2))

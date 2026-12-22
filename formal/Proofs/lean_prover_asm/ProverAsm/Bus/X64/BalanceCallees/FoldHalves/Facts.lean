@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Cuts
 public import ProverAsm.Contract.Bus.BalanceCallees
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Bus.X64.LayoutTables.Heap
 public import ProverX64V3Clmul.Shim.Callees.Frame
 
 /-!
@@ -23,6 +24,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.BalanceCallees
 open ProverX64V3Clmul.Shim.Callees (FPre Out objAddrs)
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat toNat_off)
+open ProverAsm.Bus.X64.LayoutTables (esBytes_length)
 
 set_option Elab.async false
 
@@ -66,14 +68,6 @@ abbrev nOf (v : List E) : Nat := v.length / 2
 
 /-- The model's output. -/
 abbrev outOf (v : List E) (r : E) : List E := (ProverAsm.Model.Bus.Balance.foldHalves r v.toArray).toList
-
-theorem E_toBytes_length (x : E) : x.toBytes.length = 24 := by
-  simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-
-theorem flatMap_toBytes_length (xs : List E) : (xs.flatMap E.toBytes).length = 24 * xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => rw [List.flatMap_cons, List.length_append, ih, E_toBytes_length]; simp; omega
 
 /-- Two ranges, neither empty nor wrapping, whose bytes are of kinds that share no byte are apart. -/
 theorem apart_of_kinds {b b' : BitVec 64} {n n' : Nat} {P Q : BitVec 64 → Prop} (hn : 0 < n) (hn' : 0 < n') (hP : ∀ i < n, P (b + BitVec.ofNat 64 i))
@@ -248,7 +242,7 @@ theorem v_mine (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) {i : Nat} (hi : i <
   obtain ⟨-, -, -, -, -, -, -, -, -, hes, -, ⟨hall, -⟩⟩ := pre_parts hpre
   obtain ⟨hoff, hown, -⟩ := hall (ptr, 24 * v.length) (by simp)
   refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
-  rw [hes.2 j (by rw [flatMap_toBytes_length]; omega)]
+  rw [hes.2 j (by rw [esBytes_length]; omega)]
   rfl
 
 /-- **`r` is the function's to read.** -/
@@ -257,7 +251,7 @@ theorem rp_mine (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) {i : Nat} (hi : i 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hr, ⟨hall, -⟩⟩ := pre_parts hpre
   obtain ⟨hoff, hown, -⟩ := hall (rp, 24) (by simp)
   refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
-  rw [hr.2 j (by rw [flatMap_toBytes_length]; simp; omega)]
+  rw [hr.2 j (by rw [esBytes_length]; simp; omega)]
   rfl
 
 /-- **`malloc`'s GOT slot is the function's to read.** -/

@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Cuts
+public meta import ProverAsm.Bus.X64.ProductsInto.Kernel.Norm
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure7Closure0FromIter
 
 /-!
@@ -22,7 +23,7 @@ namespace ProverAsm.Bus.X64.BalanceCallees.FoldHalves
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Field.Lanes
 open ProverX64V3Clmul.Bus.Closure7Closure0FromIter (code)
-open ProverAsm.Bus.X64.ProductsInto.Kernel (sameNet net cl ch)
+open ProverAsm.Bus.X64.ProductsInto.Kernel (sameNet net cl ch xo shr60 zS)
 
 set_option Elab.async false
 
@@ -71,11 +72,6 @@ def σBack : List (Nat × Sym) :=
   [(27, .bin .add .W64 (.lit 24) (.var 27)), (28, .bin .sub .W64 (.var 28) (.lit 1)),
     (40, .bin .add .W64 (.var 20) (.bin .mul .W64 (.bin .add .W64 (.lit 24) (.var 27)) (.lit 2))),
     (41, .bin .add .W64 (.var 25) (.bin .add .W64 (.lit 24) (.var 27)))]
-
-def shr60 (x : Sym) : Sym := .bin .shr .W64 x (.lit 60)
-
-/-- `z = 2h ^ h`. -/
-def zS (h : Sym) : Sym := .bin .xor .W64 (.bin .add .W64 h h) h
 
 /-- The top nibble of `h` in both dwords of a lane (`vpshufd $238`), as the executor computes it. -/
 def nibS (h : Sym) : Sym :=
