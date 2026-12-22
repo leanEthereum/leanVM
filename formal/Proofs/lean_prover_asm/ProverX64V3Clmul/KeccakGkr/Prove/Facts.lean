@@ -57,12 +57,14 @@ abbrev lo (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.n
 
 end Call
 
-/-- **The outer memory**: the runtime's, and the `S - 8` bytes below the frame's region. -/
-def Out (c : Call) (a : BitVec 64) : Prop := c.σ.own a ∨ InRange c.lo (c.S - 8) a
+/-- **The outer memory**: the runtime's, the `S - 8` bytes below the frame's region, and the bytes
+the dispatches may write (`X.W` of the entry's lines, in the entry's memory). -/
+def Out [Kraken.Labels] (c : Call) (a : BitVec 64) : Prop :=
+  c.σ.own a ∨ InRange c.lo (c.S - 8) a ∨ c.X.W c.lines c.m0.dmem a
 
 /-- A region the function may touch, as it was at the entry: not wrapping, data memory, none of its
 bytes outer memory. -/
-def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
+def Clean [Kraken.Labels] (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
   NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
 
 /-- **The entry's facts**: `ProvePre`. -/
@@ -160,9 +162,10 @@ theorem out_stack {p : BitVec 64} (h : InRange c.lo (c.S - 8) p) :
 /-- A byte on the call's stack at or above the frame's region's base is not outer memory. -/
 theorem notOut_stack {p : BitVec 64} (hp : scratchRet c.m0 c.n p)
     (hb : c.base.toNat ≤ p.toNat) : ¬Out c p := by
-  rintro (h | h)
+  rintro (h | h | h)
   · exact he.rt.2.2.2.1 p hp h
   · exact absurd (he.out_stack h).2 (by omega)
+  · exact he.stackX p hp (.inl h)
 
 theorem frame_clean : Clean c c.base 2016 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -172,8 +175,12 @@ theorem frame_clean : Clean c c.base 2016 := by
   omega
 
 /-- A byte off the call's stack and not the runtime's is not outer memory. -/
-theorem notOut_of {p : BitVec 64} (hp : ¬scratchRet c.m0 c.n p) (ho : ¬c.σ.own p) : ¬Out c p :=
-  fun h ↦ h.elim ho fun h ↦ hp (he.out_stack h).1
+theorem notOut_of {p : BitVec 64} (hp : ¬scratchRet c.m0 c.n p) (ho : ¬c.σ.own p)
+    (hx : ¬c.X.Shared c.lines c.m0.dmem p) : ¬Out c p := by
+  rintro (h | h | h)
+  · exact ho h
+  · exact hp (he.out_stack h).1
+  · exact hx (.inl h)
 
 /-- The pairwise facts of `ProvePre.apart`: the stack, the opening and the transcript. -/
 theorem apart3 : NoWrap (reg c.m0 .rdi) 48 ∧ NoWrap (reg c.m0 .rdx) psSize ∧
@@ -206,23 +213,25 @@ theorem frame_apart : Apart c.base 2016 (reg c.m0 .rdi) 48 ∧
 theorem opening_clean : Clean c (reg c.m0 .rdi) 48 := by
   obtain ⟨hnw, -, a1, -, -⟩ := he.apart3
   exact ⟨hnw, he.outMap, fun i hi ↦ he.notOut_of (he.notStack_of_apart hnw a1 hi)
-    (he.outOwn _ (.inl (inRange_of_lt _ hi)))⟩
+    (he.outOwn _ (.inl (inRange_of_lt _ hi))) (he.objX _ (.inl (inRange_of_lt _ hi)))⟩
 
 theorem ps_clean : Clean c (reg c.m0 .rdx) psSize := by
   obtain ⟨-, hnw, -, a2, -⟩ := he.apart3
   exact ⟨hnw, he.psMap, fun i hi ↦ he.notOut_of (he.notStack_of_apart hnw a2 hi)
-    (he.outOwn _ (.inr (.inr (inRange_of_lt _ hi))))⟩
+    (he.outOwn _ (.inr (.inr (inRange_of_lt _ hi))))
+    (he.objX _ (.inr (.inr (.inl (inRange_of_lt _ hi)))))⟩
 
 /-- The witness's and the output claim's bytes. -/
 theorem obj_clean {q : BitVec 64 × Nat} (hq : q ∈ [(reg c.m0 .rsi, 88), (reg c.m0 .r9, 96)]) :
     Clean c q.1 q.2 := by
   obtain ⟨hnw, hb⟩ := he.objs q hq
   exact ⟨hnw, fun i hi ↦ (hb i hi).2, fun i hi ↦
-    he.notOut_of (he.rd _ (hb i hi).1).2.1 (he.rd _ (hb i hi).1).1⟩
+    he.notOut_of (he.rd _ (hb i hi).1).2.1 (he.rd _ (hb i hi).1).1 (he.rdX _ (hb i hi).1).1⟩
 
 theorem got_clean {l : Label} (hl : l ∈ runtimeSyms) : Clean c (gotAddr l) 8 := by
   obtain ⟨hw, hnw, hno⟩ := he.rt.2.2.2.2.1.1 l hl
-  exact ⟨hnw, hw.1, fun i hi ↦ he.notOut_of (he.rt.2.2.2.2.2 l hl i hi) (hno i hi)⟩
+  exact ⟨hnw, hw.1, fun i hi ↦ he.notOut_of (he.rt.2.2.2.2.2 l hl i hi) (hno i hi) fun hs ↦
+    (he.disp.own _ hs).2 l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)⟩
 
 end ProvePre
 
