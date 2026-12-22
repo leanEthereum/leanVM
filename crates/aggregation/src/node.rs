@@ -159,7 +159,11 @@ pub fn aggregate(
         + RAW_PCS_WEIGHT * raw_openings
         + child_claims;
     #[cfg(test)]
-    let weight = if OVER_BUDGET.with(|over| over.replace(false)) { 0 } else { weight };
+    let weight = if OVER_BUDGET.with(|over| over.replace(false)) {
+        0
+    } else {
+        weight
+    };
     if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
     }

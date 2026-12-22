@@ -567,6 +567,12 @@ PCS_SLOW_YR = PCS_SLOW_YR_PLACEHOLDER
 PCS_YR_CAP = PCS_YR_CAP_PLACEHOLDER
 PCS_STREAM_CAP = PCS_STREAM_CAP_PLACEHOLDER  # the scalars of an opening, zero padded to it
 PCS_Q_BITS = PCS_Q_BITS_PLACEHOLDER      # a query count is below 2^PCS_Q_BITS
+# What bounds the counts a level's code reads from its shape, each range checked where it is read: its queries, their
+# batches of RES_BATCH, the words its positions are squeezed from, and its cap's leaves.
+PCS_Q_CAP = 2 ** PCS_Q_BITS
+PCS_QB_CAP = PCS_Q_CAP // RES_BATCH
+PCS_SQZ_CAP = PCS_SQZ_CAP_PLACEHOLDER
+PCS_NODES_CAP = 2 ** (PCS_CAP_MIN + PCS_CAPS - 1) + 1
 # The shape record: its head, then a level's cells.
 PCS_HEAD = 3
 SH_MID = 0     # g^(levels - 2), the levels between the first and the final
@@ -2488,12 +2494,12 @@ def pcs_statement_shape(k: Const):
     return GEN ** half, const(k % 2), GEN ** (5 * k - 1), GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), const(2 ** (8 * off + 8)), const(2 ** (8 * off) + 2 ** (8 * off + 8))
 
 
-def pcs_statement(hl, slot, last):
-    # The statement of k claims, last = g^(k - 1), from hl, the five lanes of each claim hash in order (K values): the
+def pcs_statement(hl, slot, ksel):
+    # The statement of k claims, ksel = g^(k - 1), from hl, the five lanes of each claim hash in order (K values): the
     # two Keccak-256 hashes of the statement tag, the 40 k bytes and a counter byte, its five lanes written to
     # slot[0..3] two a cell.
-    assert log(last) < PCS_MAX_CLAIMS
-    half_g, odd, lane_g, pairs_g, sel, pad0, pad1 = match(log(last), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement_shape(i + 1))
+    assert log(ksel) < PCS_MAX_CLAIMS
+    half_g, odd, lane_g, pairs_g, sel, pad0, pad1 = match(log(ksel), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement_shape(i + 1))
     # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell.
     msg = HeapBuf(PCS_STMT_CELLS + 3)
     msg[GEN ** 0] = PCS_STATEMENT_TAG_0
@@ -4919,6 +4925,9 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     assert log(grind_g) < PCS_GRIND_ARMS
     assert log(musel) < PCS_MUS
     assert log(pair) < PCS_PAIRS
+    assert log(sqz_g) < PCS_SQZ_CAP
+    assert log(n_g) < PCS_Q_CAP
+    assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** folds, b))
     rate = StackBuf(8)
     root_lo, cursor = fs_next(rate, 0, cursor)
@@ -5000,6 +5009,9 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     assert log(grind_g) < PCS_GRIND_ARMS
     assert log(yrsel) < PCS_YR_CAP
     assert log(pair) < PCS_PAIRS
+    assert log(sqz_g) < PCS_SQZ_CAP
+    assert log(n_g) < PCS_Q_CAP
+    assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** PCS_FOLD, b))
     word0, pow0, fs0, cursor = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: opening_message(fs0, cursor, final_msg, 2 ** (y + 1), 1))
     grind_check(pow0, tabs, QUERY_GRIND_BITS)
@@ -5070,6 +5082,9 @@ def pcs_glued(lv, ls, pts, pts1, acc):
     row = HeapBuf(PCS_MU_CAP)
     oc = HeapBuf(PCS_MU_CAP + 1)
     assert log(musel) < PCS_MUS
+    assert log(mu_g) < PCS_MU_CAP
+    assert log(qb) < PCS_QB_CAP
+    assert log(qr) < RES_BATCH
     filled = match(log(musel), range(0, PCS_MUS), lambda m: pcs_vanish_invs(invs, m + PCS_MU_MIN))
     scaled, after, zero = pcs_basis_row(pts, row, invs, scale, mu_g)
     h, h_fold = match(log(musel), range(0, PCS_MUS), lambda m: level_residual(queries, row, lam_inv, qb, qr, m + PCS_MU_MIN))
@@ -5136,6 +5151,7 @@ def pcs_open(nsel, crec, point, oodp, tabs):
     final = StackBuf(1)
     final[0] = shape[GEN ** SH_MID] * GEN
     last = final[0]
+    assert log(last) < PCS_MAX_LEVELS
     pcs_level(chain, levels, pt, tabs, 1, PCS_FOLD_0)
     for xl in mul_range(GEN, last):
         pcs_level(chain * xl ** PCS_LV, levels * xl ** PCS_LS, pt * GEN * xl ** PCS_FOLD, tabs, 0, PCS_FOLD)

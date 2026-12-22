@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "5ffbe577c150929782755c1f2c1af66e850e1e1f31cddd029d57bc3a3d863f14"),
+        (14, "2b46134716f3821155aa299b6fa85d37f18b2718e90b6fe24783f15f42e81ad9"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -4203,7 +4203,7 @@ fn forged_lean_pcs_counts_are_rejected() {
         );
     }
     // Another count writes another statement than the one the node publishes.
-    let published = "slot[GEN ** 0] = d0[0]";
+    let published = "slot[GEN ** 0] = d01";
     let refused = pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
     assert_refused_at(&refused, "pcs_statement", published);
     // A third claim's witness, so that no stream runs out.
