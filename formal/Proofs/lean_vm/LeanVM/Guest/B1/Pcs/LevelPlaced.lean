@@ -612,10 +612,12 @@ theorem pcs_level_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
         exact levelWins_region (by omega) h1 (by simpa [levelWinsW] using h2)
     · obtain ⟨q, hq, -⟩ := hj
       exact absurd hq List.not_mem_nil
-  · rw [levelPre_allocs] <;> rfl
+  · rw [levelPre_allocs]
+    rfl
   · rw [levelPre_allocs]
     show [σ (.n 13), σ (.n 14)] = _
-    rw [s13, s14] <;> rfl
+    rw [s13, s14]
+    rfl
   · rw [levelPre_addrs]
     intro q hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -637,7 +639,8 @@ theorem pcs_level_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
         [ptr fsE, ptr curE, H.claim, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ levelFold i] := by
       rw [s4, s5, s6, s2, s3, s35]
     have r0 : [σ (.n 36), σ (.n 37), σ (.n 38)] = o0.1 := by
-      rw [hr0, s36, s37, s38] <;> rfl
+      rw [hr0, s36, s37, s38]
+      rfl
     have a1 : [σ (.n 77), σ (.n 76), σ (.n 13)] =
         [ptr (levelRootRunAt i fp), challengeOf H.S2, ptr (levelOodAt i fp)] := by
       rw [s77, s76, s13]
@@ -654,9 +657,11 @@ theorem pcs_level_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     have r3 : [σ (.n 197)] = o3.1 := by rw [hr3, s197]
     have a4 : [σ (.n 14), σ (.n 2), σ (.n 3), σ (.n 11), σ (.n 200), σ (.n 12)] =
         [ptr (levelQueriesAt i fp), ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i := by
-      rw [s14, s2, s3, s11, s200, s12] <;> rfl
+      rw [s14, s2, s3, s11, s200, s12]
+      rfl
     have r4 : [σ (.n 201), σ (.n 202), σ (.n 203)] = o4.1 := by
-      rw [hr4, hval.n201, hval.n202, hval.n203] <;> rfl
+      rw [hr4, hval.n201, hval.n202, hval.n203]
+      rfl
     have a5 : [σ (.n 195), σ (.n 11)] =
         [H.lam (levelVars n i) (levelSqueezes n i), gen ^ levelQueries n i] := by rw [s195, s11]
     have r5 : [σ (.n 212)] = o5.1 := by rw [hr5, s212]
