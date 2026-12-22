@@ -271,7 +271,7 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC lp_idx hshape h
   refine ⟨fun N pcs pcc nrx nrs pct tabs opened hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «main_loop5» default).params = (List.range 9).map V.n := by
+  have hpar : (fn% «main_loop5»).params = (List.range 9).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -364,7 +364,7 @@ theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   refine ⟨fun N written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi hN => ?_,
     hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «main_loop6» default).params = (List.range 17).map V.n := by
+  have hpar : (fn% «main_loop6»).params = (List.range 17).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -411,7 +411,7 @@ theorem l6_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps : L
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC l6_idx hshape h
   refine ⟨fun N cpi s0 s1 gsq cfresh hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «main_loop7» default).params = (List.range 7).map V.n := by
+  have hpar : (fn% «main_loop7»).params = (List.range 7).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]

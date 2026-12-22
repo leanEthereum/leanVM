@@ -60,6 +60,11 @@ noncomputable abbrev LXS (σ : Val) : ℕ := lg σ 0 + lg σ 1
 noncomputable abbrev LSS (σ : Val) : ℕ := lg σ 3 + lg σ 4
 noncomputable abbrev LPS (σ : Val) : ℕ := lg σ 6 + lg σ 7
 
+/-- The region sizes, in the counts. -/
+theorem regions_eq (σ : Val) :
+    LXS σ = lg σ 0 + lg σ 1 ∧ LSS σ = lg σ 3 + lg σ 4 ∧ LPS σ = lg σ 6 + lg σ 7 :=
+  ⟨rfl, rfl, rfl⟩
+
 /-- The table's size is below `2^32`. -/
 theorem total_lt (MF : MainFacts C rd σ) : LXS σ + LSS σ + LPS σ < 2 ^ 32 := MF.total.2
 

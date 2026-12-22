@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Digest.ListFns
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.main_loop5
 
 /-!
@@ -47,10 +48,10 @@ def lpOk (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop5» "s4#3")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp")) &&
   isLoad A (.n (val% «main_loop5» "s4#2")) (.n (val% «main_loop5» "s4#3")) 1
 
-theorem lp_ok : lpOk (coreProgram.getD idx% «main_loop5» default) = true := by decide +kernel
+theorem lp_ok : lpOk fn% «main_loop5» = true := by decide +kernel
 
-theorem lp_idx : coreProgram.find? fn_idx% «main_loop5» = some (coreProgram.getD idx% «main_loop5» default) :=
-  find_of_idx
+theorem lp_idx : coreProgram.find? fn_idx% «main_loop5» = some fn% «main_loop5» :=
+  find% «main_loop5»
 
 end
 end LeanVM.Guest.B1.Main

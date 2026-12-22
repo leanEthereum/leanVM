@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.Data.ValNames.main_loop6
 
@@ -62,10 +63,10 @@ def l5Ok (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop6» "s21#1")) (.n (val% «main_loop6» "written")) (.n (val% «main_loop6» "xc")) &&
   isLoad A (.n (val% «main_loop6» "s21#0")) (.n (val% «main_loop6» "s21#1")) 1
 
-theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop6» default) = true := by decide +kernel
+theorem l5_ok : l5Ok fn% «main_loop6» = true := by decide +kernel
 
-theorem l5_idx : coreProgram.find? fn_idx% «main_loop6» = some (coreProgram.getD idx% «main_loop6» default) :=
-  find_of_idx
+theorem l5_idx : coreProgram.find? fn_idx% «main_loop6» = some fn% «main_loop6» :=
+  find% «main_loop6»
 
 /-- `main_loop6`'s statements before its tail call. -/
 def l5Pre : List Stmt := [
@@ -117,7 +118,7 @@ def l5Tail : Stmt :=
     [.n (val% «main_loop6» "s23#4"), .n (val% «main_loop6» "bound"), .n (val% «main_loop6» "written"), .n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "pc_table"), .n (val% «main_loop6» "pc_cover"), .n (val% «main_loop6» "pc_slots_g"), .n (val% «main_loop6» "child_carried"), .n (val% «main_loop6» "da_digests"), .n (val% «main_loop6» "iv_0"), .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "child_pi")]
 
 kernel_rfl l5_body :
-    Fn.body (coreProgram.getD idx% «main_loop6» default) = l5Pre ++ [l5Tail, .ret []]
+    Fn.body fn% «main_loop6» = l5Pre ++ [l5Tail, .ret []]
 
 end
 end LeanVM.Guest.B1.Main
