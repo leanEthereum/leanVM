@@ -7,14 +7,16 @@ public import ProverAsm.Bus.X64.Balance.Decompose.Model
 # `prove_balance`'s decomposition: the sides loop's facts
 
 `PDec s`, the facts at the sides loop's head at side `s` (`cD s`): the direction flag clear, the inputs kept, the
-spans' address (ghost 29), the runtime at some `σ`, the entry's data memory kept; the model's `(w, β, ζ)` from the prefix (`DecModel`), the data
-the loop reads (`DecStatic`) and the blocks the drops free (`DecLive`); the sides loop's first `s` passes run on the
+owners' and the spans' addresses (ghosts 28, 29), the runtime at some `σ`, the entry's data memory kept; the
+model's `(w, β, ζ)` from the prefix (`DecModel`), the data the loop reads (`DecStatic`) and the blocks the drops
+free (`DecLive`); the sides loop's first `s` passes run on the
 transcript (`sidesRun`) to the forms `fs` and the claims `cs`, the `ProverState` holding the proof so far
 (`DecTranscript`); the claims at ghosts 34 to 36 (`ClaimsAt`); side `l < s`'s forms at ghost `78 + l`
 (`SideFormsAt`), side `l ≥ s`'s still `BusForm::new`'s (Part C1's `SideOk`) in blocks `L` handed out since the
 entry.
 
 `pdec_init`: Part C1's `PD` (the claims empty) gives `PDec 0` when the facts `X` of the part before give `DecNeed`.
+`PDec.same`: the facts hold in any state with the same memory and direction flag.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -39,7 +41,8 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At the sides loop's head at side `s`** (`cD s`). -/
 def PDec (s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ g 28 = BitVec.ofNat 64 (stackArg m0 6) ∧
+    g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
     Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
@@ -67,15 +70,24 @@ theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p
 /-- **The sides loop's start**: Part C1's `PD`, the claims empty, gives `PDec 0`, when the facts `X` of the part
 before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
-    (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
+    (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d)
+    (h28 : g 28 = BitVec.ofNat 64 (stackArg m0 6)) :
     PDec rt S σ0 m0 a 0 g d := by
   obtain ⟨hdf, h29, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, -, -, h36⟩ := h
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
-  refine ⟨hdf, hin, h29, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
+  refine ⟨hdf, hin, h28, h29, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
     by rwa [List.append_nil], ⟨by rw [h36]; rfl, Nat.zero_le _, fun i h => absurd h (Nat.not_lt_zero _)⟩,
     fun l hl => absurd hl (Nat.not_lt_zero _), Lo, hbl, fun l _ hl => hsd l hl⟩
+
+/-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
+theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
+    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PDec rt S σ0 m0 a s g d' := by
+  obtain ⟨r, z, st, df, dm⟩ := d'
+  simp only at hm hdf
+  subst hm hdf
+  exact h
 
 end
 

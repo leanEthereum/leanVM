@@ -5,11 +5,13 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks of the owned blocks
 
-The walks from the blocks loop's cuts through an owned block (`Decompose.Block`), one per side.
+The walks from the blocks loop's cuts through an owned block (`Decompose.Block`), one per side, and their leaves'
+checks: the head's walk (`w_cD s`) is its label, an edge to `cO s` that writes nothing (`w_cD_ok`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -26,6 +28,16 @@ sym_walk w_cD0 := run code jumpTargets cutsB (cD 0).i (cD 0).S
 sym_walk w_cD1 := run code jumpTargets cutsB (cD 1).i (cD 1).S
 
 sym_walk w_cD2 := run code jumpTargets cutsB (cD 2).i (cD 2).S
+
+/-- The head's walk to `cO s`: an edge that writes nothing, `cO s`'s new region from 7 on. -/
+def cDChk (s : Nat) (S : SState) : Bool :=
+  edgeOk2 [] (cD s) (cO s) 7 S [] && ((cD s).dirty ++ []).all (covered [] [] (cD s) (cO s)) && S.mem.isEmpty
+
+theorem w_cD0_ok : cDChk 0 w_cD0.S0 = true := by heavy_decide
+
+theorem w_cD1_ok : cDChk 1 w_cD1.S0 = true := by heavy_decide
+
+theorem w_cD2_ok : cDChk 2 w_cD2.S0 = true := by heavy_decide
 
 sym_walk w_cO0 := run code jumpTargets cutsB (cO 0).i (cO 0).S
 
