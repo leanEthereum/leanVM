@@ -4,7 +4,6 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import XmssAsm.Witness.Mem
 public import NativeRustc.Bytes
 public import NativeProver.Transcript.Bytes
-public import ProverAsm.Heavy
 
 /-!
 # The commitment's preconditions hold together
@@ -21,8 +20,9 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof.
 
 The runtime is one whose invariant always holds, owning nothing, with the proof's buffer live; the pool is one
-started thread; the labels put `TOPOLOGY` at `0x2000` and `POOL` at `0x3000`. The memory is the bytes of a list
-of apart regions (`storeAll`, `holdsAt_storeAll`), whose layout is checked once (`layOk`).
+started thread; the labels put `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and `GLOBAL_PANIC_COUNT` (zero) at `0`.
+The memory is the bytes of a list of apart regions (`storeAll`, `holdsAt_storeAll`), whose layout is checked once
+(`layOk`).
 -/
 
 @[expose] public section
@@ -247,7 +247,9 @@ def ents : List Ent := [
   (off 0x60000 256, 8, w 0), (0x62000, 8, ks 1), (0x63000, 56, z 56),
   -- `twiddle`'s tables.
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
-  (0x80038, 8, w 63), (0x80040, 8, w 16)]
+  (0x80038, 8, w 63), (0x80040, 8, w 16),
+  -- `GLOBAL_PANIC_COUNT`: no thread has panicked.
+  (0, 8, w 0)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -266,11 +268,11 @@ def lay : List (BitVec 64 × Nat) := [
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 8), (0x60000, 240), (off 0x60000 240, 8), (off 0x60000 248, 8), (off 0x60000 256, 8),
   (0x62000, 8), (0x63000, 56),
-  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8)]
+  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 8)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
 
-theorem layOk : LayOk lay := by heavy_decide
+theorem layOk : LayOk lay := by decide +kernel
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
@@ -494,6 +496,14 @@ theorem sinkAdmissible (T : Nat) (cell : BitVec 64) (Pre : DataMem → Prop) (J 
       fun c d d' h _ _ ↦ hR c d d' h⟩⟩
   simp only [claimEff_id]
 
+/-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0`, is zero. -/
+theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
+    (hoff : OffStack m S 0 8) (hap : RegionsApart [(0, 8)] rs) : PanicFree S rs m := by
+  have hp : TranscriptTier.panicCountAddr = (0 : BitVec 64) := by decide
+  rw [PanicFree, TranscriptTier.NoPanics, hp, hd]
+  exact ⟨⟨0, ⟨mapped_of (hold 69 (by decide)) 8 (by decide),
+    (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩, rfl⟩, hoff, hap⟩
+
 def sTr : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
               rcx := 1, r8 := 0x32000, r9 := 0x34000 },
@@ -526,10 +536,12 @@ theorem transform_pre :
     mapped_at (hold 24 (by decide)) 8 8 (by decide),
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
-    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_,
+    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, fun _ _ h ↦ h,
     sinkAdmissible 1 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _⟩
   · rw [aTr_regions, tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
   · rw [aTr_regions, tableRegions_eq]; exact scratchPre _ (by decide)
+  · rw [aTr_regions]
+    exact panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
 
 /-! ## `rows` -/
 
@@ -585,10 +597,13 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locC (zs 2
   refine ⟨rtPre _ (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_of sC rfl _ (by decide),
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
-    ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_⟩
+    ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_⟩
   · rw [tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
   swap
   · rw [tableRegions_eq]; exact scratchPre _ (by decide)
+  swap
+  · rw [tableRegions_eq]
+    exact panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   intro r hr
   simp only [CommitLoc.results, locC, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl
@@ -617,7 +632,8 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locO sponge [] 0
     List.mem_singleton.mpr rfl, by decide, ⟨noWrap_of (by decide), hold 61 (by decide)⟩, rfl, by decide, le_refl _,
     by decide, mapped_of (hold 62 (by decide)) 56 (by decide), regions_of _ _ _ (by decide) (by decide),
     fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
-    scratchPre _ (by decide)⟩
+    scratchPre _ (by decide),
+    panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))⟩
 
 end ProverAsm.Witness.Commit
 

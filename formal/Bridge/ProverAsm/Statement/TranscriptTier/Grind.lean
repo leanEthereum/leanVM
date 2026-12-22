@@ -169,13 +169,6 @@ runtime callee with `S` bytes (`drain` with `S + drainFrame`). -/
 abbrev grindStack (S : Nat) : Nat :=
   664 + 8 + max (max duplexStack firstNonceStack) (S + drainFrame)
 
-/-- `GLOBAL_PANIC_COUNT`'s address. -/
-abbrev panicCountAddr [Labels] : BitVec 64 := (label panicCountLabel).toBitVec
-
-/-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
-def NoPanics [Labels] (d : DataMem) : Prop :=
-  ∃ v, WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
-
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
 thread-local storage at `tb`: the pool (`PoolMem`), `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the
 closure's vtable, the `tls_index` at `tlsIndex`, the thread's `IN_TASK` byte at `tb + dtpoff` and
