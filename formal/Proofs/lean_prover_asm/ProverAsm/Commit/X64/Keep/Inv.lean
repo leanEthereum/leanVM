@@ -136,7 +136,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   · have hnw := hF.2.2.2.2.1
     have hsh := hF.2.2.2.2.2.1
-    have hd : DispatchShared pool wp T cell m0.dmem p := .inr (.inl (Nat.lt_of_lt_of_le hin (by decide)))
+    have hd : DispatchShared pool wp T cell m0.dmem p := .inr (.inl (Nat.lt_of_lt_of_le hin (by omega)))
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
     refine ⟨(hsh.2 _ hd).2.1, TopologyAt.mapped hPool.1 i hi, fun hb => (hsh.2 _ hd).1 ?_⟩
     rw [inRange_iff hlo, hsub] at hb
