@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Frame
 public import Elf.X64.Sym.Walk
+public import Elf.X64.Sym.Affine
 
 /-!
 # Symbolic cuts: invariants as templates
@@ -198,15 +199,26 @@ def baseSub (σ : List (Nat × Sym)) (ex : List Nat) (B : Cut) (r : Nat) : Optio
   | some (v, _) => if ex.contains v then none else some (sv σ v)
   | none => none
 
+/-- A pointer `o > 0` bytes into a region new at the edge whose base is `x - c`, `o ≤ c`: `x` less
+`c - o` (a frame realigned below RSP, RSP `o` bytes into it). -/
+def ptrSub (b : Sym) (o : Int) : Option Sym :=
+  match b with
+  | .bin .sub .W64 x (.lit c) =>
+    if 0 < o ∧ o.toNat ≤ c ∧ c < 2 ^ 64 then
+      some (if o.toNat = c then x else .bin .sub .W64 x (.lit (c - o.toNat)))
+    else none
+  | _ => none
+
 /-- Rewrite `B`'s value by `σ` into `A`'s environment. A pointer into a region of `A` is that
-pointer; a pointer to the base of a region new at the edge is its base ghost's value. -/
+pointer; a pointer into a region new at the edge is its base ghost's value, plus its offset when
+that value is a difference (`ptrSub`). -/
 def tsub (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
   | .lit n => some (.lit n)
   | .var j => if ex.contains j then none else some (sv σ j)
   | .label l => some (.label l)
   | .ptr r o => match rmap σ ex A B r with
     | some r' => some (.ptr r' o)
-    | none => if o = 0 then baseSub σ ex B r else none
+    | none => if o = 0 then baseSub σ ex B r else (baseSub σ ex B r).bind (ptrSub · o)
   | .bin op w a b => match tsub σ ex A B a, tsub σ ex A B b with
     | some a', some b' => some (.bin op w a' b')
     | _, _ => none
@@ -255,7 +267,44 @@ theorem tsub_eval (hv : GOk σ ex (A.env g d ret) g') :
               (by show (B.regions g')[r]? = _; rw [Cut.regions_get, hB]; rfl), hv v (by simpa using hx)]
             exact BitVec.add_zero _
         · cases h
-      · cases h
+      · unfold baseSub at h
+        split at h
+        · rename_i v nB hB
+          split at h
+          · cases h
+          · rename_i hx
+            simp only [Option.bind_some] at h
+            have hbase : (B.env g' d' ret').base r = (sv σ v).eval (A.env g d ret) := by
+              rw [Env.base_eq (env := B.env g' d' ret') (b := g' v) (n := nB)
+                (by show (B.regions g')[r]? = _; rw [Cut.regions_get, hB]; rfl),
+                hv v (by simpa using hx)]
+            show (B.env g' d' ret').base r + BitVec.ofInt 64 o = _
+            rw [hbase]
+            generalize sv σ v = b at h
+            unfold ptrSub at h
+            split at h
+            · rename_i x c
+              split at h
+              · rename_i hoc
+                obtain ⟨ho0, hoc, hc⟩ := hoc
+                have hoi : BitVec.ofInt 64 o = BitVec.ofNat 64 o.toNat := by
+                  rw [← Int.toNat_of_nonneg (show 0 ≤ o by omega), BitVec.ofInt_natCast,
+                    Int.toNat_of_nonneg (show 0 ≤ o by omega)]
+                simp only [Option.some.injEq] at h
+                subst h
+                simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+                rw [hoi]
+                split
+                · rename_i he
+                  rw [he, BitVec.sub_add_cancel]
+                · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+                  apply BitVec.eq_of_toNat_eq
+                  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+                  have := x.eval (A.env g d ret) |>.isLt
+                  omega
+              · cases h
+            · cases h
+        · cases h
     | some r' =>
       rw [hr] at h
       simp only [Option.some.injEq] at h
@@ -312,19 +361,22 @@ end
 /-- `B`'s register `p.1`, rewritten, is the leaf's. -/
 def regOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState) (p : Reg64 × Sym) :
     Bool :=
-  match tsub σ ex A B p.2 with
-  | some e => S.reg p.1 == some e
-  | none => false
+  match tsub σ ex A B p.2, S.reg p.1 with
+  | some e, some e' => e' == e || affEq e' e
+  | _, _ => false
 
-/-- The lanes `a` and `b` are the same vector: equal lane by lane, zero past the list. -/
+/-- The lanes `a` and `b` are the same vector: equal lane by lane (up to `affEq`), zero past the list. -/
 def lanesEq (a b : List Sym) : Bool :=
-  (List.range (max a.length b.length)).all fun j => vlaneAt a j == vlaneAt b j
+  (List.range (max a.length b.length)).all fun j => vlaneAt a j == vlaneAt b j || affEq (vlaneAt a j) (vlaneAt b j)
 
-theorem vlaneAt_eq_of_lanesEq {a b : List Sym} (h : lanesEq a b = true) (j : Nat) :
-    vlaneAt a j = vlaneAt b j := by
+theorem vlaneAt_eval_of_lanesEq [Kraken.Labels] {env : Env} {a b : List Sym}
+    (h : lanesEq a b = true) (j : Nat) : (vlaneAt a j).eval env = (vlaneAt b j).eval env := by
   by_cases hj : j < max a.length b.length
   · have := List.all_eq_true.mp h j (List.mem_range.mpr hj)
-    exact beq_iff_eq.mp this
+    simp only [Bool.or_eq_true, beq_iff_eq] at this
+    rcases this with h | h
+    · rw [h]
+    · exact affEq_eval h
   · unfold vlaneAt
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
       List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
@@ -380,8 +432,12 @@ theorem regOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
     d1.regs.get64 p.1 = p.2.eval (B.env g' d' ret') := by
   unfold regOk at h
   split at h
-  · rename_i e he
-    rw [hm.regs p.1 e (beq_iff_eq.mp h), tsub_eval hv he]
+  · rename_i e e' he hs
+    rw [hm.regs p.1 e' hs, tsub_eval hv he]
+    simp only [Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with h | h
+    · rw [h]
+    · exact affEq_eval h
   · cases h
 
 theorem vregOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
@@ -391,7 +447,8 @@ theorem vregOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
   split at h
   · rename_i ls ls' hl hs
     intro j hj
-    rw [hm.vregs p.1 ls' hs j hj, tsubL_eval hv hl j, vlaneAt_eq_of_lanesEq h j]
+    rw [hm.vregs p.1 ls' hs j hj, tsubL_eval hv hl j]
+    exact (vlaneAt_eval_of_lanesEq h j).symm
   · cases h
 
 /-- A checked word's bytes at a leaf, and where they lie in `A`'s regions. -/
