@@ -67,6 +67,7 @@ defaultTargets = [
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
+  "ProverAsmBusProducts",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -281,6 +282,13 @@ globs = ["ProverAsm.Commit.X64.Complete.+"]
 name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
+# symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
+[[lean_lib]]
+name = "ProverAsmBusProducts"
+roots = []
+globs = ["ProverAsm.Bus.X64.Products.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.
