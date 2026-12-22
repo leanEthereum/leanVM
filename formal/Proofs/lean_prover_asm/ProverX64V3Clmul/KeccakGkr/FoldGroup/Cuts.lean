@@ -105,6 +105,7 @@ precondition there, `nib` its nibble entries' address), `S` bytes of stack. -/
 structure ColsAt [Host] (N k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slots : List Nat)
     (start : Nat) (out nib : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop where
   pre : FoldGroupPre N S ws cs n slots start out m0
+  frameLe : frame N ≤ S
   nibAt : FoldBitFoldAt m0.dmem N (reg m0 .rdi) nib ws
   pc : st.pc = Host.addrOf (k + head N)
   rsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 (frameBytes N)
