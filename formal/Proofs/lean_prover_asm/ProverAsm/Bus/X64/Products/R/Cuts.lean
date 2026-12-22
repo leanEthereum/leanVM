@@ -20,8 +20,8 @@ The cuts:
 
 - `rt` (1207): `R`'s entry (`BL`'s exit), the words of `bl` but the tree 3 at 128, and the layers'
   `Vec`s;
-- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`) and
-  the roots (own regions 3 to 5, read-only, at their pointers);
+- `R.hd` (1221): the root layers' `Vec`s (own regions 0 to 2, read-only, at `ptr_t + 24 D`);
+- `R.hd2` (1223): the roots too (own regions 3 to 5, read-only, at their pointers);
 - `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (own region 0, ghost 3, at
   `64(%rsp)`);
 - `R.dx0`, `R.dx2` (1280, 1319): after `duplex`;
@@ -74,12 +74,23 @@ def hdr (t : Nat) : Sym := .bin .add .W64 (.var (121 + 3 * t)) (.bin .mul .W64 d
 /-- The constant `2^59` the code keeps in R15, then R13. -/
 def c59 : Sym := .lit 576460752303423488
 
-/-- The root layers' `Vec`s and the roots. -/
+/-- The root layers' `Vec`s (own regions 0 to 2, at `hdr t`, new: their bases are ghost sums at
+the edge from `rt`). -/
+def hdR : List (Nat × Nat) := [(129, 24), (130, 24), (131, 24)]
+
+def hdA : List (Sym × Nat × Int) := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hdr 2, own 2, 0)]
+
 def hd : Cut2 :=
-  cut2 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp)
-    (rs := [(129, 24), (130, 24), (131, 24), (132, 24), (133, 24), (134, 24)])
-    (al := [(hdr 0, own 0, 0), (hdr 1, own 1, 0), (hdr 2, own 2, 0), (.load (own 0) 8 8, own 3, 0),
-      (.load (own 1) 8 8, own 4, 0), (.load (own 2) 8 8, own 5, 0)])
+  cut2 1221 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp) (rs := hdR)
+    (al := hdA) (ro := [own 0, own 1, own 2])
+
+/-- The roots too (own regions 3 to 5, at the `Vec`s' pointers, new: their bases are loads from
+`hd`'s regions at the edge). -/
+def hd2 : Cut2 :=
+  cut2 1223 [(.r15, c59), (.rcx, .var 121), (.rdi, d3)] (wR ++ nine 672 120 ++ wCp)
+    (rs := hdR ++ [(132, 24), (133, 24), (134, 24)])
+    (al := hdA ++ [(.load (own 0) 8 8, own 3, 0), (.load (own 1) 8 8, own 4, 0),
+      (.load (own 2) 8 8, own 5, 0)])
     (ro := [own 0, own 1, own 2, own 3, own 4, own 5])
 
 /-- The `ProverState` (own region 0, ghost 3), `64(%rsp)` its pointer. -/
@@ -87,8 +98,9 @@ def psR : List (Nat × Nat) := [(3, 288)]
 
 def psA : List (Sym × Nat × Int) := [(.var 3, own 0, 0)]
 
-/-- The roots copied. -/
-def cp : Cut2 := cut2 1259 [(.r15, c59)] (wR ++ nine 672 135 ++ wCp ++ wRoots) (rs := psR) (al := psA)
+/-- The roots copied (at 672 all but tree 2's last lane, at 2720 all). -/
+def cp : Cut2 :=
+  cut2 1259 [(.r15, c59)] (wR ++ (nine 672 135).take 8 ++ wCp ++ wRoots) (rs := psR) (al := psA)
 
 /-- The first push's lanes: the root of tree 0 in RBX, R14, R15. -/
 def lanes0 : List (Reg64 × Sym) := [(.r13, c59), (.rbx, .var 135), (.r14, .var 136), (.r15, .var 137)]
@@ -131,7 +143,7 @@ def push (i g : Nat) (lanes : List (Reg64 × Sym)) : Cut2 :=
 
 /-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics. -/
 def stops : List Nat :=
-  [1221, 1259, 1281, 1298, 1320, 1335, 1358, 1401, 8841, 8849,
+  [1221, 1223, 1259, 1281, 1298, 1320, 1335, 1358, 1401, 8841, 8849,
     8787, 8805, 8811, 9052, 9055]
 
 end R
