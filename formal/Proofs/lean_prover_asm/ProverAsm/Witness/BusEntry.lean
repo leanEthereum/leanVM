@@ -660,8 +660,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0x38000 0x200
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
-    sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [addrE_topology]; unfold NoWrap; decide,
-    by rw [addrE_pool]; unfold NoWrap; decide, mapped_of ht 16 (by decide),
+    by unfold OffStack NoWrap Apart; decide,
+    sharedApartE 0 sP rfl _ (by decide) (by decide), mapped_of ht 16 (by decide),
     ⟨mapped_at ht 8 8 (by decide), (wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + (0x2000 : BitVec 64) = 0x39000 by decide]
        exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
