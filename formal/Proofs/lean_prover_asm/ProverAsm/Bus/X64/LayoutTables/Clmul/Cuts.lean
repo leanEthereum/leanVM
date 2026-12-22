@@ -6,17 +6,17 @@ public import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
 
 /-!
-# `verifier::field::clmul`'s cut
+# `verifier::field::clmul`'s cuts
 
 `clmul(a, b)` of the pinned assembly (`ProverX64V3Clmul.Verifier.FieldClmul.code`): no branch, no
 call, no memory written but its pushes. The entry cut has the frame (the six pushes, 48 bytes below
 the return address) and the thirteen constants `.LCPI1155_*` as read-only label regions (regions 1
 to 13, base ghosts 18 to 30) with their words, the three `vmovdqa` reads aligned (`alignW`).
 
-One walk from the entry to `ret` runs out of memory (over 10 GB): the `vpshufb`s with a register
-mask (the nibble tables of the bit reversal) make each byte a 16-way choice, and the products
-multiply those. The walks need cuts after the reversal (`xmm1` the reversed operands, named as
-ghosts) and after the vector products, before they can be added.
+One walk from the entry to `ret` runs out of memory (over 10 GB): the reversal's nibble lookups
+(`vpshufb` by a register mask) make each byte a 16-way choice, and the products multiply those. The
+cut `rev` (directive 86), after the reversal, names the reversed operands (ghosts 33, 34) and the
+low word's two parts (31, 32); the walks are in `Entry` and `Exit`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
@@ -92,7 +92,28 @@ def labW : List Write := [
 def alignW : List (Sym × Nat) := [alignFactAt 2 0 16, alignFactAt 3 0 16, alignFactAt 4 0 16]
 
 /-- The entry: the frame and the constants. -/
-def entry : Cut2 := { Cut2.entry 48 [] labs labW 0 ((List.range 13).map (1 + ·)) with bounds := alignW }
+def entry : Cut2 := Cut2.entry 48 [] labs labW 0 ((List.range 13).map (1 + ·)) alignW
+
+/-- The cuts' directives. -/
+def cuts : List Nat := [86]
+
+/-- The pushed callee-saved registers and the return address, in the frame. -/
+def pushW : List Write :=
+  [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
+    ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
+
+/-- **After the reversal** (directive 86): XMM1 the operands reversed, `b`'s (ghost 33) and `a`'s
+(ghost 34); RDI and R13 the low word's two parts (ghosts 31, 32: the class 3 product unmasked, and
+the masked classes 0 to 2). -/
+def rev : Cut2 where
+  i := 86
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 0), (.rdi, .var 31), (.r13, .var 32)]
+  vregs := [(.mm1, [.var 33, .var 34])]
+  words := pushW ++ labW
+  dirty := [(0, 0, 48)]
+  labels := entry.labels
+  ro := entry.ro
 
 end
 

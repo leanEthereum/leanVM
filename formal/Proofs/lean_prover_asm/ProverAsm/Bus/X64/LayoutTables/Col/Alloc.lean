@@ -88,13 +88,6 @@ theorem zero_test {env : Env} (j : Nat) {b : Bool}
   rfl
 
 omit [Host] in
-/-- The low four bits of a word. -/
-theorem and15_toNat (x : BitVec 64) :
-    (BinOp.apply .and .W64 x (BitVec.ofNat 64 15)).toNat = x.toNat % 16 := by
-  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
-  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 4
-
-omit [Host] in
 /-- The `E` of an `E`'s limbs. -/
 theorem ofWords_limbs (x : E) :
     ofWords x.c0.lane.toBitVec x.c1.lane.toBitVec x.c2.lane.toBitVec = x := by

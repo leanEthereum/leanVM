@@ -34,6 +34,12 @@ theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
     (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
   rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
 
+/-- The low four bits of a word. -/
+theorem and15_toNat (x : BitVec 64) :
+    (BinOp.apply .and .W64 x (BitVec.ofNat 64 15)).toNat = x.toNat % 16 := by
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 4
+
 /-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
 theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
     (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
