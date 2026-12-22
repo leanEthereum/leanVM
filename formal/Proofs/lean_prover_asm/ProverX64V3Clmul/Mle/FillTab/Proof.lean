@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.FillTab.Inline
 public import ProverX64V3Clmul.Mle.FillTab.PoolJoin
 
@@ -46,5 +47,7 @@ theorem fill_spec (hp : Placed code k)
             fun st' _ hT h' ↦ pool_path hp hpT hdk hfree hd hSd h24 hwake hSw hpre hT h'
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.FillTab.fill_spec
 
 end ProverX64V3Clmul.Mle.FillTab

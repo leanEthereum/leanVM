@@ -524,12 +524,12 @@ def poolInitLabel : Label :=
 
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` apart from the runtime's GOT slots, it reads the
 C library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
-`TOPOLOGY`; then `num_threads()` is some `T ≥ 1`. -/
+`TOPOLOGY`, a static it does not take (`NoGift`); then `num_threads()` is some `T ≥ 1`. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ GotApart (addrOf topologyLabel) 24)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
-      KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
 /-- `POOL` is not initialized: its `Once` word, at offset 8, is data memory and not `0`
 (`COMPLETE`), which the dispatch's fast path tests before it calls the setup. -/
@@ -552,16 +552,16 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
 /-- **The pool's setup**: called while `POOL` is not initialized, with `num_threads()` `T`, it
 creates the pool and its `T - 1` worker threads, in memory taken from the runtime's or unmapped,
 which the runtime no longer owns and which is apart from the scratch stack and the return address,
-and writes the 16 bytes of `POOL`; then the pool is at some `p`, between two dispatches, and each
-worker's thread has its block of thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as
-`.tdata` holds it (`WorkersFresh`: the C library copies `.tdata` into a thread's block when it
-creates the thread). -/
+and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`); then the pool is at some
+`p`, between two dispatches, and each worker's thread has its block of thread-local storage with its
+`SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`: the C library copies `.tdata`
+into a thread's block when it creates the thread). -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
   ∀ σ T, Spec (Kraken.label! poolInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
       GotApart (addrOf poolLabel) 16)
     (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
-      KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       (∀ q, PoolMem p wp T m'.dmem q →
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
       WorkersFresh S σ σ' p wp T tbs off m m')

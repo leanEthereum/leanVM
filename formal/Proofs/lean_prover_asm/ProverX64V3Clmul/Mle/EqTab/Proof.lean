@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.Mle.EqTab.Exec
 public import ProverX64V3Clmul.Mle.FillTab.Mid
@@ -302,7 +303,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hal2 := hal.2
   rw [hN1] at hal2
-  obtain ⟨-, hh, -, hlive1⟩ := hal2.resolve_left fun h ↦ hbuf0 h.1
+  obtain ⟨-, hh, halign, hlive1⟩ := hal2.resolve_left fun h ↦ hbuf0 h.1
   have s23 : SameOutside m2.dmem m3.dmem (InRange F 8) := fun p hp ↦
     hm3.get?_mem0_ro hwf2 fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp (by
       rw [hmem3, List.mem_singleton] at hw
@@ -648,7 +649,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     · exact popVal 4 (by omega)
   refine .done _ (.inl ⟨hpc5.trans (load_ret ⟨by omega, hR8, hFmap⟩ hret),
     (hm5.regs _ _ hsp5).trans (ProverX64V3Clmul.Calib.frame_rsp (m0 := m0) 64 8),
-    hsv05, hm5.df.trans hdf4, σ2, buf, F05, ?_, ?_, ?_, hval5, hbuf0,
+    hsv05, hm5.df.trans hdf4, σ2, buf, F05, ?_, ?_, ?_, hval5, hbuf0, halign 3 (by decide) (by omega),
     hlive2 _ (by rw [hlive1]; exact List.mem_cons_self) hN fun i hi ↦ hbufLine i hi,
     fun i hi ↦ by
       have := hbuf_born _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hh.2.1 hi)
@@ -664,5 +665,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     exact (c45 q fun hin ↦ (hout_q q hin).2.2.1 hs).trans (harr40 hT q hq)
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.EqTab.eq_table_spec
 
 end ProverX64V3Clmul.Mle.EqTab
