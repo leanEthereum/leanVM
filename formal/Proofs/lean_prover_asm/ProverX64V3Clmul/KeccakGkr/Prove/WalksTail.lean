@@ -64,7 +64,7 @@ theorem e2070b_cov : (c2066.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []
 theorem e2066 : callOk2 [] [] [] c2063 c2066 8 w2063.S0 lim0 [cstk] [] = true := by heavy_decide
 theorem e2066_cov : (c2063.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c2063 c2066) = true := by
   heavy_decide
-theorem x2070 : exitOk 2008 c2070.toCut w2070.S0 (.var 16) lim0 = true := by heavy_decide
+theorem x2070 : exitOk 2008 c2070.toCut w2070.S0 (.var 16) [] = true := by heavy_decide
 
 end
 

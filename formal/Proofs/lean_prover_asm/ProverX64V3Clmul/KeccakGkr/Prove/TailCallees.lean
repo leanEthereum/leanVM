@@ -248,7 +248,7 @@ def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     (sh : ProverAsm.Model.KeccakGkr.Shape) (committed : Array K) (cl : KeccakClaim) (a : OpenMoved)
     (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) :
     Prop :=
-  ∃ (o : ProverAsm.Model.KeccakGkr.Opening) sp' pf' σ',
+  ∃ (o : ProverAsm.Model.KeccakGkr.Opening) (sp' : Sponge) (pf' : List UInt8) (σ' : RtState),
     drive (ProverAsm.Model.KeccakGkr.«open» sh committed cl a.eq a.ai) sp pf = some (o, sp', pf') ∧
     TCallPost rt N σ X lines (reg m .rsi) os h (fun p ↦ InRange (reg m .rdi) 48 p) a.taken sp' pf'
       σ' m m' ∧
