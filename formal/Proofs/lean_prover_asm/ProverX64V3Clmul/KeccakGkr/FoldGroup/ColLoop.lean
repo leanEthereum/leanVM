@@ -68,7 +68,7 @@ theorem col_loop {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
     (hpc : st.pc = Host.addrOf off)
     (hcnt : if h = 0 then reg st.data .rcx = 0#64 else reg st.data .rax = 0#64)
     (hcnw : NoWrap (colWin h colsOff st.data) (64 * N))
-    (hnnw : NoWrap (nibWin h nibR st.data) (1536 * N))
+    (hnnw : NoWrap (nibWin h nibR st.data) (1536 * N - 1024))
     (hcols : ∀ j < N, ∀ p < 32, st.data.dmem.get? (colWin h colsOff st.data +
       BitVec.ofNat 64 (64 * j + p)) = some (cols j (32 * h + p)))
     (hnib : ∀ j < N, ∀ t < 16, ∀ p < 32, st.data.dmem.get? (nibWin h nibR st.data +
