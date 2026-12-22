@@ -454,4 +454,115 @@ end Call
 
 end
 
+public section
+
+namespace Call
+
+variable {c : Call}
+
+theorem RunOk.of_agree [Kraken.Labels] {d d' : DataMem} {l w : Nat} (hr : c.RunOk d l w)
+    (he : ∀ z < 64, ∀ i < 8, d'.get? (lanesDst c.col c.n c.g c.mm l w z + BitVec.ofNat 64 i) =
+      d.get? (lanesDst c.col c.n c.g c.mm l w z + BitVec.ofNat 64 i)) : c.RunOk d' l w := by
+  intro z hz
+  obtain ⟨v, hv, hb⟩ := hr z hz
+  exact ⟨v, hv.of_agree (he z hz), hb⟩
+
+namespace Ok
+
+variable [Kraken.Labels] (h : c.Ok)
+include h
+
+/-- A destination is apart from the stack and the return address. -/
+theorem dst_not_stack {p : BitVec 64} (hp : LanesDsts c.col c.n c.g c.mm p) :
+    p.toNat < c.rsp0.toNat - c.S ∨ c.rsp0.toNat + 8 ≤ p.toNat := by
+  by_contra hc
+  exact (h.dsts p hp).2.2.2.2 (h.scratchRet_of (by omega) (by omega))
+
+/-- A word of a destination run. -/
+theorem dst_word {l w z i : Nat} (hl : l < 25) (hw : w < 8) (hz : z < 64) (hi : i < 8) :
+    LanesDsts c.col c.n c.g c.mm (lanesDst c.col c.n c.g c.mm l w z + BitVec.ofNat 64 i) := by
+  obtain ⟨e, hle⟩ := h.toNat_dst hl hw hz
+  obtain ⟨e0, -⟩ := h.toNat_dst hl hw (show 0 < 64 by decide)
+  obtain ⟨-, h63⟩ := h.toNat_dst hl hw (show 63 < 64 by decide)
+  have hnw := h.colNW
+  unfold NoWrap Call.colSize at hnw
+  unfold Call.colSize at hle h63
+  refine ⟨l, hl, w, hw, ?_⟩
+  rw [inRange_iff (by rw [e0]; omega), e0, toNat_add_ofNat _ _ (by rw [e]; omega), e]
+  omega
+
+/-- **Runs stay** when memory changes only on the stack. -/
+theorem runs_of_stack {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → c.rsp0.toNat - c.S ≤ p.toNat ∧ p.toNat < c.rsp0.toNat + 8) {l w : Nat}
+    (hl : l < 25) (hw : w < 8) (hr : c.RunOk d l w) : c.RunOk d' l w :=
+  hr.of_agree fun z hz i hi ↦ hs _ fun hp ↦ by
+    have := hW _ hp
+    have := h.dst_not_stack (h.dst_word hl hw hz hi)
+    omega
+
+theorem toNat_F_add {o : Nat} (ho : o ≤ 1248) : (c.F + BitVec.ofNat 64 o).toNat = c.F.toNat + o := by
+  have := h.F_facts; have := h.rsp0_top
+  rw [toNat_add_ofNat _ _ (by omega)]
+
+theorem toNat_rsp0_sub {o : Nat} (ho : o ≤ 48) : (c.rsp0 - BitVec.ofNat 64 o).toNat = c.rsp0.toNat - o := by
+  have := h.rsp0_ge; have : c.S = c.S' + 1328 := rfl
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; have := c.rsp0.isLt; omega
+
+/-- **A frame word stays** under writes that avoid it. -/
+theorem frame_keep {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d d' W) {o v : Nat}
+    (ho : o + 8 ≤ 1248) (hW : ∀ p, W p → p.toNat < c.F.toNat + o ∨ c.F.toNat + o + 8 ≤ p.toNat)
+    (hw : WordAt d (c.F + BitVec.ofNat 64 o) 8 v) : WordAt d' (c.F + BitVec.ofNat 64 o) 8 v :=
+  hw.of_agree fun i hi ↦ hs _ fun hp ↦ by
+    have hp' := hW _ hp
+    have := h.F_facts; have := h.rsp0_top
+    rw [toNat_add_ofNat _ _ (by rw [h.toNat_F_add (by omega)]; omega), h.toNat_F_add (by omega)] at hp'
+    omega
+
+/-- **`Base` stays** under writes that avoid its words, from a state with its registers. -/
+theorem base_of_same {d d' : MachineData} (hb : c.Base d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → c.Changes p ∧ (p.toNat < c.F.toNat + 32 ∨ c.F.toNat + 40 ≤ p.toNat) ∧
+      (p.toNat < c.F.toNat + 48 ∨ c.F.toNat + 72 ≤ p.toNat) ∧
+      (p.toNat < c.rsp0.toNat - 48 ∨ c.rsp0.toNat ≤ p.toNat))
+    (hk : Kept d.dmem d'.dmem) (hrsp : rspOf d' = c.F) (hrbp : d'.regs.get64 .rbp = c.rsp0 - 8#64)
+    (hy : ∀ j, 64 * j < 512 → lane64 (d'.zmms.get512 .mm9) j =
+      if j < 4 then BitVec.ofNat 64 mask8 else 0) (hdf : d'.df = false) : c.Base d' := by
+  have hF := h.F_facts
+  have hS := h.rsp0_ge
+  have hSdef : c.S = c.S' + 1328 := rfl
+  have hfa : ∀ o i, o ≤ 1240 → i < 8 → (c.F + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat =
+      c.F.toNat + o + i := fun o i ho hi ↦ by
+    rw [toNat_add_ofNat _ _ (by rw [h.toNat_F_add (by omega)]; omega), h.toNat_F_add (by omega)]
+  have hpa : ∀ o i, 8 ≤ o → o ≤ 48 → i < 8 → (c.rsp0 - BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat =
+      c.rsp0.toNat - o + i := fun o i h1 h2 hi ↦ by
+    rw [toNat_add_ofNat _ _ (by rw [h.toNat_rsp0_sub h2]; have := h.rsp0_top; omega),
+      h.toNat_rsp0_sub h2]
+  have keepW : ∀ {a : BitVec 64} {v : Nat}, (∀ i < 8, ¬ W (a + BitVec.ofNat 64 i)) →
+      WordAt d.dmem a 8 v → WordAt d'.dmem a 8 v := fun hn hw ↦
+    hw.of_agree fun i hi ↦ hs _ (hn i hi)
+  have hfr : ∀ o, (32 ≤ o ∧ o + 8 ≤ 40) ∨ (48 ≤ o ∧ o + 8 ≤ 72) →
+      ∀ i < 8, ¬ W (c.F + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho i hi hp ↦ by
+    have := hW _ hp
+    rw [hfa o i (by omega) hi] at this
+    omega
+  have hpu : ∀ o, 8 ≤ o → o ≤ 48 → ∀ i < 8, ¬ W (c.rsp0 - BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun o h1 h2 i hi hp ↦ by
+      have := hW _ hp
+      rw [hpa o i h1 h2 hi] at this
+      omega
+  exact ⟨hrsp, hrbp, keepW (hpu 48 (by decide) (by decide)) hb.pRbx,
+    keepW (hpu 40 (by decide) (by decide)) hb.pR12, keepW (hpu 32 (by decide) (by decide)) hb.pR13,
+    keepW (hpu 24 (by decide) (by decide)) hb.pR14, keepW (hpu 16 (by decide) (by decide)) hb.pR15,
+    keepW (hpu 8 (by decide) (by decide)) hb.pRbp, hy, keepW (hfr 32 (by decide)) hb.f32,
+    keepW (hfr 48 (by decide)) hb.f48, keepW (hfr 56 (by decide)) hb.f56,
+    keepW (hfr 64 (by decide)) hb.f64,
+    (hb.same.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ (hW p hw).1,
+    fun p hp ↦ hk p (hb.kept p hp), hdf⟩
+
+end Ok
+
+end Call
+
+end
+
 end ProverAsm.Witness.X64.Lanes

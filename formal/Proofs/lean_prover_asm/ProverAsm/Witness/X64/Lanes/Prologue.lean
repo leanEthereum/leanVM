@@ -26,9 +26,12 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
 section
 variable [Kraken.Labels]
 
+/-- `.LCPI214_5`'s address. -/
+def lbl5 : BitVec 64 := (Kraken.label! ".LCPI214_5").toBitVec
+
 /-- The prologue's regions: the frame, the pushes and the return address, `.LCPI214_5`. -/
 def pRegions (c : Call) : List (BitVec 64 × Nat) :=
-  [(c.F, 1248), (c.rsp0 - 48#64, 56), (lbl ".LCPI214_5", 2)]
+  [(c.F, 1248), (c.rsp0 - 48#64, 56), (lbl5, 2)]
 
 /-- The prologue's ghosts: the arguments RDI, RSI, RDX, RCX and ZMM0's lanes. -/
 def pVars (m : MachineData) (j : Nat) : BitVec 64 :=
@@ -77,12 +80,12 @@ theorem toNat_push : (c.rsp0 - 48#64).toNat = c.rsp0.toNat - 48 := by
   rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; have := c.rsp0.isLt; omega
 
 /-- `.LCPI214_5`'s bytes. -/
-theorem table5 : BytesAt c.m0.dmem (lbl ".LCPI214_5") [255, 0] ∧ NoWrap (lbl ".LCPI214_5") 2 := by
+theorem table5 : BytesAt c.m0.dmem (lbl5) [255, 0] ∧ NoWrap (lbl5) 2 := by
   have := h.tables (".LCPI214_5", [255, 0], 2) (by simp [lanesTables])
   exact ⟨this.1, this.2.1⟩
 
 theorem table5_apart {a : BitVec 64} {n : Nat} (h1 : c.rsp0.toNat - c.S ≤ a.toNat)
-    (h2 : a.toNat + n ≤ c.rsp0.toNat + 8) (hn : 0 < n) : Apart a n (lbl ".LCPI214_5") 2 :=
+    (h2 : a.toNat + n ≤ c.rsp0.toNat + 8) (hn : 0 < n) : Apart a n (lbl5) 2 :=
   h.apart_table h1 h2 hn (t := (".LCPI214_5", [255, 0], 2)) (by simp [lanesTables])
 
 set_option maxRecDepth 4000 in
@@ -108,7 +111,7 @@ theorem pEnv_wf : (pEnv c).WFRo := by
       have : r ≠ 2 := fun h2 ↦ hro (by subst h2; decide)
       omega
     have h5 : ∀ a n, c.rsp0.toNat - c.S ≤ a.toNat → a.toNat + n ≤ c.rsp0.toNat + 8 → 0 < n →
-        Apart a n (lbl ".LCPI214_5") 2 := fun a n h1 h2 h3 ↦ h.table5_apart h1 h2 h3
+        Apart a n (lbl5) 2 := fun a n h1 h2 h3 ↦ h.table5_apart h1 h2 h3
     rcases hr with rfl | rfl <;> rcases r' with _ | _ | _ | r' <;>
       simp only [pRegions, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
         Prod.mk.injEq, List.getElem?_nil, reduceCtorEq] at hb hb' <;>
@@ -158,7 +161,7 @@ theorem pEnv_match : Match (pEnv c) pT.S c.m0 := by
       rfl
   · simp only [pT, List.mem_singleton] at hw
     subst hw
-    show c.m0.dmem.get? (lbl ".LCPI214_5" + BitVec.ofNat 64 (0 + i)) = _
+    show c.m0.dmem.get? (lbl5 + BitVec.ofNat 64 (0 + i)) = _
     rw [Nat.zero_add, hb5 i (by simpa using hi)]
     have hi2 : i < 2 := hi
     rcases i with _ | _ | i
