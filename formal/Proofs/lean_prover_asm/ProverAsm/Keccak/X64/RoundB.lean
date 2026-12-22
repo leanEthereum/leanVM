@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Heavy
-public import ProverAsm.Keccak.X64.Layout
-public meta import ProverAsm.Keccak.X64.Layout
+public import ProverAsm.Keccak.X64.Rebase
+public meta import ProverAsm.Keccak.X64.Rebase
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 
@@ -31,15 +31,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 /-- The loop's second round: its instructions after the first 191. -/
 def blkB : List Directive := loopBlk.drop 191
-
-/-- The second round's start in iteration `k`. -/
-def startB (k : Nat) : SState :=
-  base k |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4 |> vin .mm5 |> vin .mm6
-    |> vin .mm7 |> vin .mm8 |> vin .mm9 |> vin .mm10 |> vin .mm11 |> vin .mm12 |> vin .mm13
-    |> vin .mm14 |> vin .mm15
-    |>.setVReg .mm4 (slotL 800) |>.setVReg .mm6 (slotL 320) |>.setVReg .mm15 (slotL 448)
-    |>.setVReg .mm9 (slotL 352) |>.setVReg .mm3 (slotL 544) |>.setVReg .mm7 (slotL 480)
-    |>.setVReg .mm11 (slotL 0) |>.setVReg .mm5 (slotL 512)
 
 /-- The loop's branch after iteration `k`: back to its head unless `k = 10`. -/
 def exitB (k : Nat) : Exit := .cond (.lit (k != 10)) loopLabel
@@ -102,6 +93,15 @@ public theorem runB : ∀ k < 11, exec blkB (startB k) = some (outB k, exitB k) 
   | 8, _ => exact b8.run
   | 9, _ => exact b9.run
   | 10, _ => exact b10.run
+
+/-- **The next iteration's head (after the loop at `k = 10`) describes the second round's end**
+over the machine's atoms (`rebase`), the output lanes, parities and round constants there. -/
+public theorem chainB : ∀ k < 11,
+    rebaseOk (outB k) (startA (k + 1)) = true ∧ (∀ i (h : i < 25), locOk (outB k) inLoc[i] = true) ∧
+    (∀ x (h : x < 5), ((outB k).vreg parReg[x]).isSome = true) ∧
+    (outB k).regions[1]? = some 192 ∧
+    ∀ i < 22, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8 :=
+  by heavy_decide
 
 theorem nfB_beq : ∀ k < 11, ∀ j < 4,
     (∀ i (h : i < 25), NF.beq (toNF (outSym (outB k) j inLoc[i])) (modelB k j).1[i]) ∧

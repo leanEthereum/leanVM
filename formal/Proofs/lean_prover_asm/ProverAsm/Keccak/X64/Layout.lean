@@ -18,7 +18,9 @@ here once.
 the stack frame from the aligned RSP, region 1 the round constants at RDX with RCX at
 `8 + 16 * k`, regions 2 and 3 the byte masks `vpshufb` rotates with, regions 4 and 5 the last two
 round constants, region 6 the 128 bytes of output, its address at `outPtrOff` in the frame.
-`inLoc` is where the lanes are at the loop's head (and at its end), `outLoc` where the first round
+`startA k` is the loop's head in iteration `k`, `startB k` the second round's start, the
+registers that also hold a stored lane holding its slot's lanes. `inLoc` is where the lanes are at
+the loop's head (and at its end), `outLoc` where the first round
 leaves them; `parReg` holds the column parities at the loop's head. `lanes_of_nf`: a lane whose
 normal form is the model's round has the value of the round on words.
 -/
@@ -59,13 +61,13 @@ theorem postBlk_in_code : postBlk.IsInfixAt code postOff := b52_in_code
 def loopLabel : Label := ".LLanesHashManyFromStateUninit_66"
 
 /-- The label of the byte mask of `vpshufb`'s rotation by 8. -/
-def maskLabel0 : Label := ".LCPI169_0"
+def maskLabel0 : Label := ".LCPI203_0"
 /-- The label of the byte mask of `vpshufb`'s rotation by 56. -/
-def maskLabel1 : Label := ".LCPI169_1"
+def maskLabel1 : Label := ".LCPI203_1"
 /-- The label of round constant 22, which the block after the loop broadcasts. -/
-def rcLabel22 : Label := ".LCPI169_3"
+def rcLabel22 : Label := ".LCPI203_3"
 /-- The label of round constant 23. -/
-def rcLabel23 : Label := ".LCPI169_4"
+def rcLabel23 : Label := ".LCPI203_4"
 
 /-- The frame's size. -/
 def frameSize : Nat := 3136
@@ -93,6 +95,20 @@ def base (k : Nat) : SState :=
     |>.withKnownBytes 4 0 8 (.lit (keccakRC.getD 22 0).toNat)
     |>.withKnownBytes 5 0 8 (.lit (keccakRC.getD 23 0).toNat)
     |>.withKnownBytes 0 outPtrOff 8 (.ptr 6 0)
+
+/-- The loop's head in iteration `k`. -/
+def startA (k : Nat) : SState :=
+  base k |> vin .mm3 |> vin .mm10 |> vin .mm2 |> vin .mm13 |> vin .mm4 |> vin .mm15 |> vin .mm7
+    |> vin .mm8 |> vin .mm9 |> vin .mm6 |> vin .mm12
+
+/-- The second round's start in iteration `k`. -/
+def startB (k : Nat) : SState :=
+  base k |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4 |> vin .mm5 |> vin .mm6
+    |> vin .mm7 |> vin .mm8 |> vin .mm9 |> vin .mm10 |> vin .mm11 |> vin .mm12 |> vin .mm13
+    |> vin .mm14 |> vin .mm15
+    |>.setVReg .mm4 (slotL 800) |>.setVReg .mm6 (slotL 320) |>.setVReg .mm15 (slotL 448)
+    |>.setVReg .mm9 (slotL 352) |>.setVReg .mm3 (slotL 544) |>.setVReg .mm7 (slotL 480)
+    |>.setVReg .mm11 (slotL 0) |>.setVReg .mm5 (slotL 512)
 
 /-- Where a lane of the four states is: a vector register or a 32-byte stack slot. -/
 inductive Loc where

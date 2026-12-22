@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Heavy
-public import ProverAsm.Keccak.X64.Layout
-public meta import ProverAsm.Keccak.X64.Layout
+public import ProverAsm.Keccak.X64.Rebase
+public meta import ProverAsm.Keccak.X64.Rebase
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 
@@ -31,11 +31,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 /-- The loop's first round: the loop's first 191 instructions. -/
 def blkA : List Directive := loopBlk.take 191
-
-/-- The loop's head in iteration `k`. -/
-def startA (k : Nat) : SState :=
-  base k |> vin .mm3 |> vin .mm10 |> vin .mm2 |> vin .mm13 |> vin .mm4 |> vin .mm15 |> vin .mm7
-    |> vin .mm8 |> vin .mm9 |> vin .mm6 |> vin .mm12
 
 end
 
@@ -88,6 +83,14 @@ public theorem runA : ∀ k < 11, exec blkA (startA k) = some (outA k, .fall) :=
   | 8, _ => exact a8.run
   | 9, _ => exact a9.run
   | 10, _ => exact a10.run
+
+/-- **The second round's start describes the first round's end** over the machine's atoms
+(`rebase`), the output lanes and round constants there. -/
+public theorem chainA : ∀ k < 11,
+    rebaseOk (outA k) (startB k) = true ∧ (∀ i (h : i < 25), locOk (outA k) outLoc[i] = true) ∧
+    (outA k).regions[1]? = some 192 ∧
+    ∀ i < 22, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8 :=
+  by heavy_decide
 
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),
     NF.beq (toNF (outSym (outA k) j outLoc[i]))
