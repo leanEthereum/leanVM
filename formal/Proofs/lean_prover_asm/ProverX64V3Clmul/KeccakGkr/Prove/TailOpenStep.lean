@@ -56,7 +56,7 @@ structure P2032 (c : Call)
     VecEAt (fun p ↦ InRange (fa c 208) 24 p ∨ InRegions [vecBlock a.eb] p) d.dmem (fa c 208)
       a.eq.toList ∧
     WordAt d.dmem (fa c 208) 8 a.eb.2 ∧ WordAt d.dmem (fa c 216) 8 a.eb.1.toNat ∧
-    VecEAt (fun p ↦ InRange (fa c 592) 72 p ∨ InRegions [vecBlock a.sb] p) d.dmem (fa c 592)
+    PairVecEAt (fun p ↦ InRange (fa c 592) 72 p ∨ InRegions [pairBlock a.sb] p) d.dmem (fa c 592)
       a.ai.sums.toList ∧
     WordAt d.dmem (fa c 592) 8 a.sb.2 ∧ WordAt d.dmem (fa c 600) 8 a.sb.1.toNat ∧
     VecEAt (fun p ↦ InRange (fa c 592) 72 p ∨ InRegions [vecBlock a.cb] p) d.dmem (fa c 616)
@@ -111,6 +111,14 @@ theorem claimAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]; exact hw _ (by omega)
   · rw [ProverAsm.Statement.at', add_add_ofNat]; exact hw _ (by omega)
   · rw [ProverAsm.Statement.at', add_add_ofNat]; exact hw _ (by omega)
+
+omit [Kraken.Labels] in
+theorem pairVecEAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
+    {xs : List LeanVM.Parameters.E} (h : PairVecEAt R d a xs)
+    (hm : ∀ p, R p → R' p ∧ d'.get? p = d.get? p) : PairVecEAt R' d' a xs := by
+  obtain ⟨cap, ptr, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  exact ⟨cap, ptr, natAt_move h1 hm, natAt_move h2 hm, natAt_move h3 hm, h4, h5, h6, h7, h8, h9,
+    fun i hi ↦ f192At_move (h10 i hi) hm⟩
 
 omit [Kraken.Labels] in
 /-- Two pieces of the frame's region, one below the other, are apart. -/
@@ -618,7 +626,7 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
         (hmemT _ (by simp [OpenMoved.taken])) p hp
     · exact hwF 208 _ (by norm_num) (by norm_num) he0
     · rw [h8, hfa]; exact hwF 216 _ (by norm_num) (by norm_num) he1
-    · exact vecEAt_move hs fun p hp ↦ hmvF 592 72 _ (by norm_num) (by norm_num)
+    · exact pairVecEAt_move hs fun p hp ↦ hmvF 592 72 _ (by norm_num) (by norm_num)
         (hmemT _ (by simp [OpenMoved.taken])) p hp
     · exact hwF 592 _ (by norm_num) (by norm_num) hs0
     · rw [h8, hfa]; exact hwF 600 _ (by norm_num) (by norm_num) hs1
@@ -633,12 +641,16 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
     · rw [ProverAsm.Statement.at', hfa]; exact hwF 640 _ (by norm_num) (by norm_num) hb0
     · rw [ProverAsm.Statement.at', hfa]; exact hwF 648 _ (by norm_num) (by norm_num) hb1
     · intro b hb
-      have : vecBlock b ∈ a.taken := by
+      have : vecBlock b ∈ a.taken ∨ pairBlock b ∈ a.taken := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
         rcases hb with rfl | rfl | rfl | rfl <;> simp [OpenMoved.taken]
-      have := hpos _ (List.mem_append_left _ this)
-      simp only [vecBlock] at this
-      omega
+      rcases this with h | h
+      · have := hpos _ (List.mem_append_left _ h)
+        simp only [vecBlock] at this
+        omega
+      · have := hpos _ (List.mem_append_left _ h)
+        simp only [pairBlock] at this
+        omega
     · intro b hb
       rcases List.mem_append.mp hb with hb | hb
       · exact (hrun1.blocks b (hmemC b hb)).1

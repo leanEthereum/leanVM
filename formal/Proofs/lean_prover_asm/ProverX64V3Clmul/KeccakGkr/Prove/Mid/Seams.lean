@@ -11,6 +11,9 @@ public import Bridge.ProverAsm.Statement.Commit.Layout
 The stretch `c267` → `c1658` (`P1666`) is split at four cuts, directive indices of
 `WitnessProve.code` (`jt`'s numbering); code offset `o` of RSP is region `0`'s `o + 16`:
 
+Each cut's `ret` is the return of the first call its walk reaches (`malloc` at `723`, `902`;
+`posix_memalign` at `1308`; `free` at `1596`).
+
 | seam | directive | after | owner of the step into it |
 | --- | --- | --- | --- |
 | `c702`, `P702` | `.LBB220_121` | the two slot scans and the groups `Vec` | KwScan (`267 → 702`) |
@@ -95,7 +98,7 @@ def groupWords : List Write :=
     ⟨0, 104, 8, .var 100⟩, ⟨0, 112, 8, .var 101⟩, ⟨0, 120, 8, .var 102⟩]
 
 /-- **The groups built** (`.LBB220_121`, directive `702`): R14 their count. -/
-def c702 : Cut2 := base 702 [(.r14, .var 102)] (seamWords ++ scanWords ++ groupWords)
+def c702 : Cut2 := base 702 [(.r14, .var 102)] (seamWords ++ scanWords ++ groupWords) 724
 
 /-- The dispatches' thread words: `IN_TASK`'s address (code `32`), the TLS block (`72`). -/
 def tlsWords : List Write := [⟨0, 48, 8, .var 112⟩, ⟨0, 88, 8, .var 113⟩]
@@ -106,7 +109,7 @@ at code `576` (capacity `107`, buffer `108`, length still `0`). -/
 def c883 : Cut2 :=
   base 883 [(.r13, .var 112), (.r14, .var 102), (.r15, .ptr 0 104), (.rbp, .var 105)]
     (seamWords ++ scanWords ++ groupWords ++ tlsWords ++
-      [⟨0, 592, 8, .var 107⟩, ⟨0, 600, 8, .var 108⟩, ⟨0, 608, 8, .lit 0⟩])
+      [⟨0, 592, 8, .var 107⟩, ⟨0, 600, 8, .var 108⟩, ⟨0, 608, 8, .lit 0⟩]) 903
 
 /-- The `AtInstance` at code `344` (ghosts `81` to `89`). -/
 def atWords : List Write :=
@@ -119,7 +122,7 @@ def atWords : List Write :=
 def c1239 : Cut2 :=
   base 1239 [(.rax, .var 83)]
     (seamWords ++ tlsWords ++ atWords ++
-      [⟨0, 320, 8, .var 83⟩, ⟨0, 544, 8, .bin .shr .W64 (.var 83) (.lit 32)⟩])
+      [⟨0, 320, 8, .var 83⟩, ⟨0, 544, 8, .bin .shr .W64 (.var 83) (.lit 32)⟩]) 1309
 
 /-- **The accumulators XORed** (`.LBB220_286`, directive `1590`): RBX, R15 the XOR's `d0`, YMM4 its
 `d1`, `d2`; R12, R13, R14, RBP reloaded (`1586`–`1589`); the accumulators' buffer at code `0` and
@@ -127,7 +130,7 @@ their count at `144`. -/
 def c1590 : Cut2 :=
   let c := base 1590 [(.rbx, .var 116), (.r15, .var 117), (.r12, .var 38), (.r13, .var 31),
     (.r14, .ptr 3 0), (.rbp, .ptr 4 0)]
-    (seamWords ++ atWords ++ [⟨0, 16, 8, .var 114⟩, ⟨0, 160, 8, .var 115⟩])
+    (seamWords ++ atWords ++ [⟨0, 16, 8, .var 114⟩, ⟨0, 160, 8, .var 115⟩]) 1597
   { c with vregs := [(.mm4, [.var 118, .var 119, .var 120, .var 121])] }
 
 end
@@ -153,6 +156,9 @@ def groupsM (c : Call) : List (Nat × List Nat) := stepGroups (wtsM c)
 def rowM (c : Call) (g : Nat × List Nat) : Array LeanVM.Parameters.E :=
   groupRow ((wtsM c).getD g.1 #[]) g.2
 
+/-- Table `k`'s slots' buffer: ghost `103` for table `0`, `105` for table `1`. -/
+def slotsBuf (g : Nat → BitVec 64) (k : Nat) : BitVec 64 := if k = 0 then g 103 else g 105
+
 /-- `n`, the steps: `2^n_log`. -/
 def nM (c : Call) : Nat := 2 ^ c.w.shape.nLog
 
@@ -169,6 +175,14 @@ def accM (c : Call) : ProverAsm.FieldE.F192Unreduced :=
   (List.range (valueSteps c)).foldl (fun u t ↦ u.xor (ProverAsm.FieldE.mulUnreduced
     (ofE ((eqM c).getD t 0)) (ofE ((atM c).sums.getD (2 * t) 0)))) ⟨0, 0, 0⟩
 
+/-- **A dispatch's vtable** at the label `l`: its `call` slot (offset `40`) the trampoline `tramp`,
+its `48` bytes read bytes (`Rd`, so no write of the run reaches them) that do not wrap around. The
+dispatches' segments take it as a hypothesis on the entry's memory; the composition turns each into
+a field of `ProvePre`. -/
+def ProveVt (Rd : BitVec 64 → Prop) (d : DataMem) (l tramp : Label) : Prop :=
+  VtableSlotAt d (addrOf l) 40 (Kraken.label! tramp) ∧ NoWrap (addrOf l) 48 ∧
+    ∀ i < 48, Rd (addrOf l + BitVec.ofNat 64 i)
+
 /-! ## Layouts -/
 
 /-- The `usize`s `xs` from `a`, 8 bytes each. -/
@@ -181,10 +195,14 @@ def capBl (ptr cap : BitVec 64) (size : Nat) : List Region :=
   if cap = 0 then [] else [(ptr, size * cap.toNat)]
 
 /-- **The groups** from `a`, 24 bytes each: table `k` at `0`, the slice's pointer at `8` (its
-`usize`s the group's slots), its length at `16`. -/
-def GroupsAt (d : DataMem) (a : BitVec 64) (gs : List (Nat × List Nat)) : Prop :=
+`usize`s the group's slots), its length at `16`. The slice lies in table `k`'s slots' buffer `sb k`
+(`len k` entries), `o` entries in (`movq %r14, 8(%rax,%rcx,8)` with R14 the buffer stepped by
+`8 · size`, `607`–`610`, `675`–`678`). -/
+def GroupsAt (d : DataMem) (a : BitVec 64) (gs : List (Nat × List Nat)) (sb : Nat → BitVec 64)
+    (len : Nat → Nat) : Prop :=
   a.toNat + 24 * gs.length ≤ 2 ^ 64 ∧
-    ∀ i (h : i < gs.length), ∃ sp : BitVec 64,
+    ∀ i (h : i < gs.length), ∃ (sp : BitVec 64) (o : Nat),
+      sp = sb gs[i].1 + BitVec.ofNat 64 (8 * o) ∧ o + gs[i].2.length ≤ len gs[i].1 ∧
       ProverAsm.Statement.Commit.UsizeAt d (a + BitVec.ofNat 64 (24 * i)) gs[i].1 ∧
       ProverAsm.Statement.Commit.UsizeAt d (a + BitVec.ofNat 64 (24 * i + 8)) sp.toNat ∧
       ProverAsm.Statement.Commit.UsizeAt d (a + BitVec.ofNat 64 (24 * i + 16)) gs[i].2.length ∧
@@ -267,7 +285,7 @@ structure P702 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
   /-- The groups (`100` capacity, `101` buffer, `102` length). -/
-  groups : GroupsAt d.dmem (g 101) (groupsM c)
+  groups : GroupsAt d.dmem (g 101) (groupsM c) (slotsBuf g) fun k ↦ (slotsM c k).length
   groupsLen : g 102 = BitVec.ofNat 64 (groupsM c).length ∧ (groupsM c).length ≤ (g 100).toNat
 
 /-- **`P883`**: `P702`'s facts, and the `BitFold`s (`Vec` capacity `107` the groups' count, buffer
@@ -281,7 +299,7 @@ structure P883 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
-  groups : GroupsAt d.dmem (g 101) (groupsM c)
+  groups : GroupsAt d.dmem (g 101) (groupsM c) (slotsBuf g) fun k ↦ (slotsM c k).length
   groupsLen : g 102 = BitVec.ofNat 64 (groupsM c).length ∧ (groupsM c).length ≤ (g 100).toNat
   tls : g 112 = c.X.it ∧ g 113 = c.X.tb + BitVec.ofNat 64 c.X.dtp
   /-- The `BitFold`s, group `i`'s at `108 + 56 i`, its blocks `tns[i]`, with the run's. -/

@@ -87,7 +87,7 @@ theorem movedAt_reloc [Kraken.Labels] {a : OpenMoved} {e i e' i' : Nat} {d d' : 
   have hblk : ∀ x ∈ a.taken, ∀ (o n : Nat), ∀ p, InRange x.1 x.2 p →
       (InRange (fa c o) n p ∨ InRegions [x] p) ∧ d'.get? p = d.get? p :=
     fun x hx o n p hp ↦ ⟨.inr ⟨x, List.mem_singleton_self _, hp⟩, hT x hx p hp⟩
-  have mT : ∀ x, x = vecBlock a.eb ∨ x = vecBlock a.sb ∨ x = vecBlock a.cb ∨ x = vecBlock a.bb →
+  have mT : ∀ x, x = vecBlock a.eb ∨ x = pairBlock a.sb ∨ x = vecBlock a.cb ∨ x = vecBlock a.bb →
       x ∈ a.taken := fun x hx ↦ by simp only [OpenMoved.taken, List.mem_cons]; tauto
   have hw : ∀ o o' n k v, k + 8 ≤ n →
       (∀ j < n, d'.get? (fa c o' + BitVec.ofNat 64 j) = d.get? (fa c o + BitVec.ofNat 64 j)) →
@@ -103,11 +103,11 @@ theorem movedAt_reloc [Kraken.Labels] {a : OpenMoved} {e i e' i' : Nat} {d d' : 
       rw [hfa, hfa, Nat.add_assoc, Nat.add_assoc, ← hfa o', ← hfa o]
       exact ⟨.inl (inRange_of_lt _ (by omega)), hm _ (by omega)⟩
   have q1 := hhd e e' 24 0 (by norm_num) he (vecBlock a.eb)
-  have q2 := hhd i i' 72 0 (by norm_num) hi (vecBlock a.sb)
+  have q2 := hhd i i' 72 0 (by norm_num) hi (pairBlock a.sb)
   simp only [Nat.add_zero] at q1 q2
   have v1 := vecEAt_reloc (b := a.eb) h1 h2 (by rw [h8']; exact h3) q1
     (hblk _ (mT _ (.inl rfl)) e' 24)
-  have v2 := vecEAt_reloc (b := a.sb) h4 h5 (by rw [h8']; exact h6) q2
+  have v2 := pairVecEAt_reloc (b := a.sb) h4 h5 (by rw [h8']; exact h6) q2
     (hblk _ (mT _ (.inr (.inl rfl))) i' 72)
   have v3 := vecEAt_reloc (b := a.cb) h7 h8 (by rw [h8', Nat.add_assoc]; exact h9)
     (hhd i i' 72 24 (by norm_num) hi (vecBlock a.cb)) (hblk _ (mT _ (.inr (.inr (.inl rfl)))) i' 72)

@@ -49,7 +49,7 @@ each `Vec` in its header and its block. -/
 def MovedAt (c : Call) (a : OpenMoved) (e i : Nat) (d : DataMem) : Prop :=
   VecEAt (fun p ↦ InRange (fa c e) 24 p ∨ InRegions [vecBlock a.eb] p) d (fa c e) a.eq.toList ∧
     WordAt d (fa c e) 8 a.eb.2 ∧ WordAt d (fa c (e + 8)) 8 a.eb.1.toNat ∧
-    VecEAt (fun p ↦ InRange (fa c i) 72 p ∨ InRegions [vecBlock a.sb] p) d (fa c i)
+    PairVecEAt (fun p ↦ InRange (fa c i) 72 p ∨ InRegions [pairBlock a.sb] p) d (fa c i)
       a.ai.sums.toList ∧
     WordAt d (fa c i) 8 a.sb.2 ∧ WordAt d (fa c (i + 8)) 8 a.sb.1.toNat ∧
     VecEAt (fun p ↦ InRange (fa c i) 72 p ∨ InRegions [vecBlock a.cb] p) d (fa c (i + 24))
@@ -217,12 +217,12 @@ theorem movedAt_held {F : BitVec 64 → Prop} {a : OpenMoved} {e i : Nat} {d d' 
     hw.of_agree fun j hj ↦ hm _ (.inl (hF _ (by
       rw [hfa, show o + k + j = o + (k + j) by omega, ← hfa]
       exact inRange_of_lt _ (by omega))))
-  have hT : ∀ x, x ∈ a.taken ↔ x = vecBlock a.eb ∨ x = vecBlock a.sb ∨ x = vecBlock a.cb ∨
+  have hT : ∀ x, x ∈ a.taken ↔ x = vecBlock a.eb ∨ x = pairBlock a.sb ∨ x = vecBlock a.cb ∨
       x = vecBlock a.bb := fun x ↦ by simp [OpenMoved.taken]
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
   exact ⟨vecEAt_move h1 (hv e 24 hFe _ ((hT _).2 (.inl rfl))),
     hw e 24 0 _ hFe (by omega) h2, hw e 24 8 _ hFe (by omega) h3,
-    vecEAt_move h4 (hv i 72 hFi _ ((hT _).2 (.inr (.inl rfl)))),
+    pairVecEAt_move h4 (hv i 72 hFi _ ((hT _).2 (.inr (.inl rfl)))),
     hw i 72 0 _ hFi (by omega) h5, hw i 72 8 _ hFi (by omega) h6,
     vecEAt_move h7 (hv i 72 hFi _ ((hT _).2 (.inr (.inr (.inl rfl))))),
     hw i 72 24 _ hFi (by omega) h8, hw i 72 32 _ hFi (by omega) h9,
