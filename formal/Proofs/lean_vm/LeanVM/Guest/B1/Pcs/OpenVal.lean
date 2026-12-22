@@ -610,7 +610,6 @@ private theorem open_fin (h : OpenSide rd I) : openVal I (.n 142) + openVal I (.
   rw [h.fin]
   exact e_add_self _
 
-set_option maxRecDepth 100000 in
 /-- The head holds: the buffers, the range check of the size's selector, the shape record and the
 scalars' hint. -/
 theorem openHead_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
@@ -620,7 +619,6 @@ theorem openHead_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Lis
   exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl, h.rc0,
     open_disp h rfl, trivial, hn⟩
 
-set_option maxRecDepth 100000 in
 /-- The sponge holds: the seed's cells, the two permutations, the batching challenge and the frame
 pointer. -/
 theorem openSeed_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
@@ -630,7 +628,6 @@ theorem openSeed_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Lis
   exact ⟨h.l17, h.l18, h.l19, rfl, rfl, rfl, rfl, rfl, open_perm1 h, open_perm2,
     ⟨rfl, rfl, rfl⟩, open_addr h, hn⟩
 
-set_option maxRecDepth 100000 in
 /-- Level `0`'s start is stored at the chain. -/
 theorem openRecord_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openRecord next kret := by
@@ -638,7 +635,6 @@ theorem openRecord_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : L
   exact ⟨h.s54, h.s6, h.l55, h.l56, rfl, rfl, h.s58, h.l59, rfl, h.l61, rfl, rfl, rfl, h.l65, rfl,
     rfl, h.s67, h.l68, rfl, h.l70, rfl, rfl, h.s72, hn⟩
 
-set_option maxRecDepth 100000 in
 /-- The levels hold, whatever their callees are. -/
 theorem openLevels_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openLevels next kret := by
@@ -648,14 +644,12 @@ theorem openLevels_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : L
     fun _ ↦ trivial, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, h.l105, trivial, open_disp h rfl, hn⟩
 
-set_option maxRecDepth 100000 in
 /-- The glued weights hold, whatever their callee is. -/
 theorem openGlued_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openGlued next kret := by
   simp only [openGlued, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
   exact ⟨rfl, h.s109, h.s106, rfl, rfl, rfl, rfl, rfl, open_k111 h, fun _ ↦ trivial, rfl, rfl, hn⟩
 
-set_option maxRecDepth 100000 in
 /-- The terminal's check holds, whatever the eq chains are. -/
 theorem openClose_holds (h : OpenSide rd I) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openClose False (fun r ↦ r = []) := by

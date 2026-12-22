@@ -85,17 +85,14 @@ noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
     ⟨fn_idx% «eq_prefix_chain», [.n 128, .n 53, .n 3, .n 130, .n 117], [], true⟩,
     ⟨fn_idx% «eq_prefix_chain», [.n 132, .n 134, .n 135, .n 8, .n 136], [], true⟩]
 
-set_option maxRecDepth 100000 in
 /-- The body's frames: the two dispatches' arms by the exponent of the size's selector. -/
 theorem openPre_calls (σ : Val) : flatCalls openPre σ = openCalls (logG (σ (.n 0))) σ := rfl
 
-set_option maxRecDepth 100000 in
 /-- **The body's skeleton**: the shape record's frame, the scalars' entry, then nine frames. -/
 theorem openPre_pops : openPre.filterMap Digest.popSD =
     [none, some ("pcs_stream", .heap (.n 6) 0 pcsStreamCap), none, none, none, none, none, none,
       none, none, none] := rfl
 
-set_option maxRecDepth 100000 in
 /-- The body's seven `HeapBuf`s: the shape record, the scalars, the closing point twice, the
 levels' records, the running claims and the four eq chains. -/
 theorem openPre_allocs : openPre.filterMap Main.Stmt.allocSz =
@@ -111,11 +108,9 @@ theorem openPre_sizes (σ : Val) :
   rw [openPre_allocs]
   rfl
 
-set_option maxRecDepth 100000 in
 /-- The body's frame pointer: to the run of the first squeeze's permutation. -/
 theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(.n 54, .n 38)] := rfl
 
-set_option maxRecDepth 100000 in
 /-- The body's loads, the stores among them, in order. -/
 theorem openPre_loads : openPre.filterMap Stmt.loadS =
     [(.n 1, 7), (.n 1, 8), (.n 1, 9), (.n 9, lvFs), (.n 9, lvCursor), (.n 1, 6), (.n 1, 5),
@@ -160,7 +155,6 @@ theorem runs_notIte (σ : Val) : ∀ l : List Stmt, l.all notIte = true →
     rw [e]
     cases runSt s <;> rfl
 
-set_option maxRecDepth 100000 in
 /-- The body's one frame run: the thirteen cells of the first squeeze's permutation. -/
 theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(.n 38, 13)] := by
   rw [runs_notIte σ openPre rfl]
@@ -171,7 +165,6 @@ def sizeDispatch : Stmt → Bool
   | .dispatch x fs _ _ => decide (x = .n 0) && decide (fs.length = pcsNSizes)
   | _ => true
 
-set_option maxRecDepth 100000 in
 theorem openPre_sizeDispatch : openPre.all sizeDispatch = true := by decide +kernel
 
 /-- **The body's two dispatches find their callees** at a size's selector. -/
