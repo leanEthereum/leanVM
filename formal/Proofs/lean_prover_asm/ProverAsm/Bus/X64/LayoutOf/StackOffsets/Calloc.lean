@@ -147,7 +147,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
   have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, ⟨hp.2.2.1, hp.2.2.2.2.2⟩, fun a h => by
     rcases hp.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
     · exact h.elim⟩
   have hord2 : UsizesAt d2.dmem (g' 26) (offsetsOrder sizes) := UsizesAt.of_eq hord fun i hi => by
     rw [hlen] at hi
@@ -168,7 +168,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
       hal8 3 (by decide) (by omega), usizesAt_zeros hH.2.1 hzb⟩
     rcases (hH.2.2 i hi).1 with h | h | h
     · exact hrt1.2.2 _ h
-    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
     · exact h.elim
 
 end

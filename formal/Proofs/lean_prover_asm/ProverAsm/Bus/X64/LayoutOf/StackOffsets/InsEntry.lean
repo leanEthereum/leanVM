@@ -71,7 +71,7 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
       (rspOf m0).toNat - 48 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), h48]
   have hrs : ((Cut2.entry 48 [(3, 16)] [] [] 0 [1]).envAt k (entryG m0 48 []) m0).regions =
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rdx, 16)] := entry_regions
-  refine At2.entry2 (ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
+  refine At2.entry2 (ProverAsm.Commit.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
     (fun r b n hr i hi hout => ?_) hdf
   · rw [hrs] at hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

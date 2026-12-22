@@ -170,7 +170,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       refine ⟨hdf2, e27', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
-        · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+        · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
         · exact h.elim
       · rw [e22]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
@@ -180,11 +180,11 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0, hal8 3 (by decide) (by omega)⟩
           · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
             · exact h.elim
           · rcases (hH.2.2 i hi).1 with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
             · exact h.elim
 
 end

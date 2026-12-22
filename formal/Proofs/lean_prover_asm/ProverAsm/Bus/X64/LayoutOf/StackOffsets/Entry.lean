@@ -142,7 +142,7 @@ theorem entry_wf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨h1, h2⟩ := entry_facts hpre hS
   rw [← entry_regions (k := k) (d := m0)] at h1 h2
-  exact ProverAsm.Bus.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
+  exact ProverAsm.Commit.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
 
 /-- The base of label region `2 + j` of the entry. -/
 theorem entry_base_lab {j : Nat} (hj : j < labs.length) :

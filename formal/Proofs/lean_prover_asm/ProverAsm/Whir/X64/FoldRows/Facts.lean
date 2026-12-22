@@ -19,7 +19,8 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64 (RtAt NewBlk wfro_of)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
+open ProverAsm.Commit.X64 (wfro_of)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false

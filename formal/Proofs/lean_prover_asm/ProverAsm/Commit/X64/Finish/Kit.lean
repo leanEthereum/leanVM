@@ -526,7 +526,7 @@ theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
     rw [Env.base_eq hb0] at hkn
     exact hkn
   have hw' : word st'.data.dmem (rspOf st'.data) = g 16 := by
-    rw [hrsp]; exact ProverAsm.Bus.X64.word_of_bytes hra
+    rw [hrsp]; exact ProverAsm.Commit.X64.word_of_bytes hra
   refine ⟨hrsp, ?_, ⟨fun q hq => ?_, hA.kept.trans hk⟩, ?_⟩
   · rw [retOf_eq_word, retOf_eq_word, hw', hA.fixed.ret]
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]

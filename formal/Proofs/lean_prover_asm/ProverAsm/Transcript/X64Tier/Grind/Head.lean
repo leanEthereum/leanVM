@@ -26,6 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustc NativeRustcX64.Hasher NativeProver.Transcript NativeRustcProverX64.Transcript
 open NativeRustcProverX64.Transcript.Observe LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
+open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
 open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.

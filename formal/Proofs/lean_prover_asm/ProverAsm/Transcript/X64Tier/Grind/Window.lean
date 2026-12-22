@@ -21,6 +21,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Commit.X64 (DispatchRt)
+open ProverAsm.Commit.X64 (InRange.exists)
 open NativeRustcX64.Hasher NativeProver.Transcript
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
