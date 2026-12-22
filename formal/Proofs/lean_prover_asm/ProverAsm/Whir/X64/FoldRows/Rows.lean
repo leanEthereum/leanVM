@@ -228,8 +228,8 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st') ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g' st') st := by
+      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) ∨
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨hdf, h24, hlt, h30, h31, h34, c, t, hcn, ht, hLw, h29, h26, h41, h40, h42, h43, h44, h45,
     h46, h47, hv⟩ := hA.p
   have hBs : Bs rt σ0 m0 rows w r g st.data c t :=
@@ -269,7 +269,7 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨c, t, hBs.frame (hm.sameOutside_within hA.wf (lim := []) rfl) hk
           (fun a ha => (not_inLim_nil ha).elim) (df_leaf hm),
-        h41, e56, ⟨hl 0, hl 1, hl 2⟩, ?_, ?_, ?_⟩⟩)
+        h41, e56, ⟨hl 0, hl 1, hl 2⟩, ?_, ?_, ?_⟩, rfl, rfl⟩)
     · simp only [ib, outAl, List.mem_singleton] at hq
       subst hq
       show g 43 + g 40 = (ib.envAt k (gOf σIb E0) st'.data).base 5 + BitVec.ofInt 64 16
@@ -302,7 +302,7 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨c, t, hBs.frame (hm.sameOutside_within hA.wf (lim := []) rfl) (hm.kept_ro hA.wf)
           (fun a ha => (not_inLim_nil ha).elim) (df_leaf hm),
-        h41, hyes, e48, ⟨hl 0, hl 1, hl 2⟩⟩⟩)
+        h41, hyes, e48, ⟨hl 0, hl 1, hl 2⟩⟩, rfl, rfl⟩)
     simp only [ihh, List.mem_singleton] at hq
     subst hq
     show g 42 + g 40 = (ihh.envAt k (gOf σIhh E0) st'.data).base 5 + BitVec.ofInt 64 16
@@ -315,7 +315,7 @@ theorem ihh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, hyes, h48, e50, e51, e54⟩ := hA.p
   have hBs' := hBs
   obtain ⟨hdf, h24, hlt, h30, h31, h34, hcn, ht, hLw, h29, h26, h40, h42, h43, h44, h45, h46, hv⟩ := hBs'
@@ -345,7 +345,7 @@ theorem ihh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) 
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨c, t, hBs.frame (hm.sameOutside_within hA.wf (lim := []) rfl) hk
         (fun a ha => (not_inLim_nil ha).elim) (df_leaf hm),
-      h41, e56, ⟨e50, e51, e54⟩, ?_, ?_, ?_⟩⟩
+      h41, e56, ⟨e50, e51, e54⟩, ?_, ?_, ?_⟩, rfl, rfl⟩
   · simp only [ib, outAl, List.mem_singleton] at hq
     subst hq
     show g 43 + g 40 = (ib.envAt k (gOf σHb E0) st'.data).base 5 + BitVec.ofInt 64 16

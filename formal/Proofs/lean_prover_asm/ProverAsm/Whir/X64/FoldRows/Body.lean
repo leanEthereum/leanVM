@@ -169,7 +169,8 @@ theorem ib_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 rows w r) g' st' ∧
+        g' 26 = g 26 ∧ g' 41 = g 41 + 1#64) st := by
   obtain ⟨c, t, hBs, h41, h56, hlo, h52, h53, h55⟩ := hA.p
   have hBs' := hBs
   obtain ⟨-, -, -, h30, h31, h34, -, ht, -, -, -, h40, -⟩ := hBs'
@@ -184,7 +185,7 @@ theorem ib_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     ⟨c, t, hBs.frame (hm.sameOutside_within hA.wf (lim := []) rfl) hk
         (fun a ha => (not_inLim_nil ha).elim) (df_leaf hm), ?_, h56, hlo,
       net_c0 (env := E0) h30 h31 h34 h52 h53 h55, net_c1 (env := E0) h30 h31 h34 h52 h53 h55,
-      net_c2 (env := E0) h30 h31 h34 h52 h53 h55⟩⟩
+      net_c2 (env := E0) h30 h31 h34 h52 h53 h55⟩, rfl, add64 _ _⟩
   · simp only [l1, outAl, List.mem_singleton] at hq
     subst hq
     show g 43 + g 40 = (l1.envAt k (gOf σB1 E0) st'.data).base 5 + BitVec.ofInt 64 16
@@ -198,7 +199,7 @@ theorem ib_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 theorem l1_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, h56, hlo, h0, h1, h2⟩ := hA.p
   have hBs' := hBs
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h40, -⟩ := hBs'
@@ -219,7 +220,7 @@ theorem l1_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     ⟨c, t, hBs.frame (hm.sameOutside_within hA.wf (lim := []) rfl) hk
         (fun a ha => (not_inLim_nil ha).elim) (df_leaf hm), h41, h56, hlo,
       (red_but_z (lo := .var 64) (hi := .var 62) hs0).trans h0,
-      (red_but_z (lo := .var 65) (hi := .var 63) hs1).trans h1, h2⟩⟩
+      (red_but_z (lo := .var 65) (hi := .var 63) hs1).trans h1, h2⟩, rfl, rfl⟩
   simp only [l2, outAl, List.mem_singleton] at hq
   subst hq
   show g 43 + g 40 = (l2.envAt k (gOf σL2 E0) st'.data).base 5 + BitVec.ofInt 64 16

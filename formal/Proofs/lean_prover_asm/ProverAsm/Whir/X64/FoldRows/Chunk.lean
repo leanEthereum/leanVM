@@ -205,7 +205,8 @@ theorem oh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' ∧
+        g' 26 = g 26 ∧ g' 41 = 0#64) st := by
   obtain ⟨hdf, h24, hlt, h30, h31, h34, c, hcn, h28, h29, h26, hv⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, hlen, hw, hw0, hw2, -⟩ := pre_parts hpre
   have h2 : (g 2).toNat = w := by rw [show g 2 = reg m0 .rcx from hA.fixed.regs .rcx]; exact hw
@@ -271,7 +272,7 @@ theorem oh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, h24, hlt, h30, h31, h34, c, 0, hcn, hw0, hLw, h29, h26,
-        rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩)
+        rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl, rfl⟩)
     · -- the alias: the row at `R15 + R9 - 16`
       simp only [ih, List.mem_singleton] at hq
       subst hq

@@ -201,8 +201,8 @@ theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
-      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st') ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st') st := by
+      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 41 + g 26) ∨
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, h56, ⟨h50, h51, h54⟩, h0, h1, h2⟩ := hA.p
   obtain ⟨hdf, h24, hlt, h30, h31, h34, hcn, ht, hLw, h29, h26, h40, h42, h43, h44, h45, h46, hv⟩ := hBs
   obtain ⟨-, -, -, -, -, -, -, hw, hw0, hw2, -⟩ := pre_parts hpre
@@ -310,7 +310,7 @@ theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
     refine .done _ (.inr (.inl ⟨_, hA.next (B := oh) hm hpc (σ := σCh) (p := 5) (lim := [(0, 0, 176), (5, 0, 24)])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (hcov (by decide +kernel) (by decide +kernel))
-      ⟨(df_leaf hm).trans hdf, h24, hlt, h30, h31, h34, c + 1, by rw [Nat.mul_add]; omega, ?_, ?_, ?_, ?_⟩⟩))
+      ⟨(df_leaf hm).trans hdf, h24, hlt, h30, h31, h34, c + 1, by rw [Nat.mul_add]; omega, ?_, ?_, ?_, ?_⟩, add64 _ _⟩))
     · show (g 45).toNat = _
       rw [h45, hL2, Nat.mul_add]; omega
     · show g 46 = _
@@ -342,7 +342,7 @@ theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
         (by show some (gOf σNx E0 47, 24) = _; rw [e47, h29, row_addr]))
       (fun q hq => ?_) (fun q hq => by cases hq) (hcov (by decide +kernel) (by decide +kernel))
       ⟨(df_leaf hm).trans hdf, h24, hlt, h30, h31, h34, c, t + 1, hcn, ht1, hLw, h29, h26, h41, e40,
-        h42, h43, h44, h45, h46, e47, by rw [← Nat.add_assoc]; exact hv'⟩⟩))
+        h42, h43, h44, h45, h46, e47, by rw [← Nat.add_assoc]; exact hv'⟩, rfl, rfl⟩))
     simp only [ih, List.mem_singleton] at hq
     subst hq
     show g 29 + gOf σNx E0 40 = (ih.envAt k (gOf σNx E0) st'.data).base 5 + BitVec.ofInt 64 16
