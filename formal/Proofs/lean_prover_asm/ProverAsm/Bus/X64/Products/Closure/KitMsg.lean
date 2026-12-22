@@ -51,18 +51,19 @@ def xsD (v : D → BitVec 64) (l : List D) : BitVec 64 := l.foldr (fun d acc => 
 /-- The products of two operands' leaves. -/
 def prodsD (hi : Bool) (a b : List D) : List (TermD D) := a.flatMap fun x => b.map fun y => .prod hi x y
 
-/-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves. -/
+/-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves (a XOR whose
+operands do not split, such as a reduction, a leaf itself). -/
 def opsD (leaf : Sym → Option (List D)) : Sym → Option (List D)
   | .bin .xor .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (l ++ l')
-    | _, _ => none
+    | _, _ => leaf (.bin .xor .W64 a b)
   | s => leaf s
 
 /-- A network's terms: XORs of leaves and of carry-less products of operands. -/
 def termsD (leaf : Sym → Option (List D)) : Sym → Option (List (TermD D))
   | .bin .xor .W64 a b => match termsD leaf a, termsD leaf b with
     | some l, some l' => some (l ++ l')
-    | _, _ => none
+    | _, _ => (leaf (.bin .xor .W64 a b)).map fun l => l.map .lin
   | .bin .clmul .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (prodsD false l l')
     | _, _ => none
@@ -164,7 +165,7 @@ theorem opsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
       · rename_i la lb ha hb
         cases h
         simp only [Sym.eval, xor64, xsD_append, opsD_eval hl ha, opsD_eval hl hb]
-      · cases h
+      · exact hl _ _ h
     · have h' : leaf (.bin op w a b) = some l := by
         rcases op <;> rcases w <;> simp_all [opsD]
       exact hl _ _ h'
@@ -187,7 +188,8 @@ theorem termsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
         · rename_i la lb ha hb
           cases h
           simp only [Sym.eval, xor64, denD_append, termsD_eval hl ha, termsD_eval hl hb]
-        · cases h
+        · obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
+          rw [denD_map_lin, hl _ _ hd]
       · by_cases hc : op = .clmul
         · subst hc
           simp only [termsD] at h
