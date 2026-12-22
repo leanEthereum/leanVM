@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.End.Prove
 public import ProverAsm.Model.ExecOrch.Prove
 public import ProverAsm.Model.End.WitnessFits
+public import ProverAsm.Model.End.Replay
 
 /-!
 # `cpu::prove`'s bytes against the statement's proof
@@ -94,19 +95,6 @@ theorem prove_ok_fits {C : Callees T} {program : T.Program} {hints : T.Hints} {p
         · exact Nat.not_lt.1 (by assumption)
 
 /-! ## The witness's existence -/
-
-/-- **The replay of an execution `Exec.execute` returns** (owner: `lean_vm`): the public boundary
-(`execute_sound`'s `HoldsPublicInput`), the replay's steps ending in the final state
-(`execute_sound` and `runSteps_eq`), at most `2^30` of them (`t.stepCount ≤ maxSteps`), and each
-table's rows its opcode's count (`opCount_traceSteps` and the rows' lemmas of
-`Proofs/lean_vm/LeanVM/Prover/Witness.lean`). -/
-structure ReplayFacts (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) where
-  steps : Array Step
-  boundary : boundaryOK input t = true
-  replay : runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps
-  size : steps.size ≤ 2 ^ 30
-  rows : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).tabs.toList.map
-    (·.size) = countsOf steps
 
 /-- The stack log-size of the layout `buildLayout` makes of an execution's sizes. -/
 def stackLogOf (prog : LeanIsaProgram) (t : Execution prog) (steps : Array Step) : Nat :=
