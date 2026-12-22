@@ -1,0 +1,230 @@
+module
+
+public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
+public import Spec.Prover.Run
+
+/-!
+# The grind's contracts in the pinned prover
+
+`ProverState::grind(ps)` (RDI) with `FiatShamirState::grind` inlined. Its one caller passes
+`QUERY_GRINDING_BITS`, and rustc propagated it: the code grinds `Whir.queryGrindingBits` (`17`) bits and
+reads no second argument. It returns `Result<(), GrindFailed>` in AL: `0` for `Ok`, `1` for
+`GrindFailed`.
+
+The code copies the state, absorbs a zero nonce with `DS_POW_NONCE` into the copy (calling `duplex`
+on a full queue), and searches the `GRIND_TRIES / 64` batches of 64 nonces in `1024` windows of
+`512` batches. For each window it runs `parallel::find_first(512, |i| batch(w + i).is_some())`,
+inlined: it checks that the thread runs no pool task (`IN_TASK`, a thread-local byte), then
+with one thread (`TOPOLOGY`'s count below `2`) scans the batches itself, and otherwise locks the
+pool's dispatch, publishes the job (the closure's environment on its own frame, its vtable
+`grindVtableLabel`, `512` tasks), wakes the parked workers (`syscall`, a futex wake), calls
+`parallel::drain`, waits for the joined workers, takes the panic payload (none, else
+`resume_unwind`) and unlocks. A batch's nonce is `keccak256::lanes::first_nonce`'s
+(`Keccak.FirstNonceSpec`). On a found nonce it absorbs it into the state (calling `duplex` on a full
+queue), permutes (`duplex`), keeps the challenge as the ground one and sends the nonce as a scalar
+(growing the proof by `do_reserve_and_handle`).
+
+The pool's trampoline is the closure's `Fn::call` (`grindClaimSym`), called with the environment
+and a range of tasks (RDI, RSI, RDX): it scans its tasks in order, stops at one at or past the
+shared word `best` or at its first batch that holds a passing nonce, which it takes into `best` by
+an atomic minimum (`findScan`; `GrindClaimSpec`). Its `FnOnce::call_once` shim is the vtable's other
+slot, which `drain` does not call.
+
+The post-state is the specification's search on the state's sponge: `findNonceM` finds the nonce
+the state then binds (`absorbNonce`) and sends. The model's `ProverState.grind` and the site lemma
+`grindPool_findNonceM` (`ProverAsm/Runtime/Sites/Commit/Grind.lean`) are its proof's route: the
+pool's search over windows is `grindNonce`, which `grindNonce_eq` proves `findNonceM`.
+
+The grind's preconditions on the runtime's shared state: no panic so far (`GLOBAL_PANIC_COUNT`'s
+count zero, so `is_zero_slow_path` is not called), the topology set up, and with two threads or
+more the pool set up between two dispatches (`PoolAt`: its locks free, so `lock_contended` is not
+called). The thread-local `IN_TASK` byte is reached by a local-dynamic TLS access
+(`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`): the contract takes the `tls_index` the access
+names (`tlsIndex`) and the byte's offset in the thread's block (`dtpoff`) as parameters of the host.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Statement.TranscriptTier
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Transcript ProverAsm.Statement.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Prover
+
+/-! ## The search -/
+
+/-- The grind's mask, `(1 << bits) - 1`. -/
+def grindMask (bits : Nat) : UInt64 := (1 <<< bits.toUInt64) - 1
+
+/-- Batch `b` holds a nonce that passes: `batch(b).is_some()`, `first_nonce` over the nonces
+`64 b .. 64 b + 64`. -/
+def batchHits (template : KeccakState) (pos : Nat) (mask : UInt64) (b : Nat) : Bool :=
+  (firstPassing template pos (b * 64).toUInt64 (b * 64 + 64).toUInt64 mask).isSome
+
+/-- A claim's scan of its tasks in `find_first`: it stops at a task at or past the shared word `b`,
+or at its first hit, which it takes into `b`. -/
+def findScan (pred : Nat → Bool) : List Nat → Nat → Nat
+  | [], b => b
+  | i :: is, b => if b ≤ i then b else if pred i then min b i else findScan pred is b
+
+/-! ## The closure -/
+
+/-- The addresses in the closure's environment: `best` (the shared word), the window's context
+`ctx` (the inner environment and the window's first batch `w`), and the inner environment `inner`
+(the template, the nonce's lane, the bits). -/
+structure GrindEnv where
+  best : BitVec 64
+  ctx : BitVec 64
+  inner : BitVec 64
+  window : BitVec 64
+  template : BitVec 64
+  lane : BitVec 64
+  bits : BitVec 64
+
+/-- The closure's environment at `data`: `[&best, &ctx]`, `ctx = [&inner, &w]`,
+`inner = [&template, &lane, &bits]`, with the window's first batch `w`, the template `tmpl`, the
+lane `pos` and the bits `bits` (a byte). -/
+def GrindEnvAt (d : DataMem) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState)
+    (pos bits w : Nat) : Prop :=
+  WordAt d data 8 e.best.toNat ∧ WordAt d (data + 8#64) 8 e.ctx.toNat ∧
+    WordAt d e.ctx 8 e.inner.toNat ∧ WordAt d (e.ctx + 8#64) 8 e.window.toNat ∧
+    WordAt d e.window 8 w ∧
+    WordAt d e.inner 8 e.template.toNat ∧ WordAt d (e.inner + 8#64) 8 e.lane.toNat ∧
+    WordAt d (e.inner + 16#64) 8 e.bits.toNat ∧
+    BytesAt d e.template (lanesBytes tmpl) ∧ WordAt d e.lane 8 pos ∧ WordAt d e.bits 1 bits
+
+/-- The regions the closure reads, but for `best`. -/
+def GrindEnv.reads (e : GrindEnv) (data : BitVec 64) : List Region :=
+  [(data, 16), (e.ctx, 16), (e.inner, 24), (e.window, 8), (e.template, 200), (e.lane, 8),
+    (e.bits, 1)]
+
+/-- The closure's stack: seven pushes, then a call of `first_nonce`. -/
+abbrev grindClaimStack : Nat := 56 + 8 + firstNonceStack
+
+/-- The closure's precondition on tasks `start .. stop` with `best` holding `b`: the stack,
+`first_nonce`'s tables, the environment at RDI, a lane below `25` and fewer than `64` bits, nonces
+below `2^64`; `best` apart from the stack, the tables and what the closure reads. -/
+def GrindClaimPre [Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
+    (m : MachineData) : Prop :=
+  (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ StackOk m grindClaimStack ∧
+    TablesAt m grindClaimStack firstNonceTables ∧
+    GrindEnvAt m.dmem (reg m .rdi) e tmpl pos bits w ∧ WordAt m.dmem e.best 8 b ∧
+    pos < 25 ∧ bits < 64 ∧ (w + stop) * 64 + 64 < 2 ^ 64 ∧
+    ∀ r ∈ stackRegion m grindClaimStack :: tableRegions firstNonceTables ++ e.reads (reg m .rdi),
+      Disjoint [(e.best, 8), r]
+
+/-- The closure's postcondition: `best` holds its scan of the tasks (`findScan`), each task `i` the
+batch `w + i`; memory changes only there and on the scratch stack. -/
+def GrindClaimPost (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
+    (m m' : MachineData) : Prop :=
+  WordAt m'.dmem e.best 8
+      (findScan (fun i ↦ batchHits tmpl pos (grindMask bits) (w + i))
+        (List.range' start (stop - start)) b) ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange e.best 8 p ∨ scratch m grindClaimStack p) ∧
+    Saved m m'
+
+/-- **The grind closure's contract.** -/
+def GrindClaimSpec [Host] : Prop :=
+  ∀ e tmpl pos bits w b start stop, Spec (label grindClaimSym)
+    (GrindClaimPre e tmpl pos bits w b start stop) (GrindClaimPost e tmpl pos bits w b start stop)
+
+/-! ## `ProverState::grind` -/
+
+/-- `grind`'s stack: six pushes, a 616-byte frame, then a call of `duplex`, `first_nonce`, or a
+runtime callee with `S` bytes (`drain` with `S + drainFrame`). -/
+abbrev grindStack (S : Nat) : Nat :=
+  664 + 8 + max (max duplexStack firstNonceStack) (S + drainFrame)
+
+/-- `GLOBAL_PANIC_COUNT`'s address. -/
+abbrev panicCountAddr [Labels] : BitVec 64 := (label panicCountLabel).toBitVec
+
+/-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
+def NoPanics [Labels] (d : DataMem) : Prop :=
+  ∃ v, WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
+
+/-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
+thread-local storage at `tb`: the pool (`PoolMem`), `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the
+closure's vtable, the `tls_index` at `tlsIndex`, the thread's `IN_TASK` byte at `tb + dtpoff` and
+its `WORKER_ID` at `cell`. -/
+def GrindShared [Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex dtpoff : BitVec 64)
+    (d : DataMem) (q : BitVec 64) : Prop :=
+  PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
+    InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
+    InRange tlsIndex 16 q ∨ InRange (tb + dtpoff) 1 q ∨ InRange cell 8 q
+
+/-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
+challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
+reads too); no panics so far; the topology of `T` threads set
+up and, for `T ≥ 2`, the pool at `p` (workers at `wp`) between two dispatches; the closure's vtable
+holding its `call` slot; the `tls_index` at `tlsIndex` with offset `0` (local-dynamic); the
+thread's `IN_TASK` at `tb + dtpoff` clear and its `WORKER_ID` at `cell` data memory; that shared
+memory apart from the stack, the tables, the state and its blocks, and not the runtime's. -/
+def GrindPre [Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
+    (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
+    (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
+  let ps := reg m .rdi; let n := grindStack S
+  PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
+    TablesAt m n firstNonceTables ∧
+    sponge.ground = none ∧ NoPanics m.dmem ∧ TopologyAt T m.dmem ∧
+    (T < 2 ∨ PoolAt p wp T m.dmem) ∧
+    WordAt m.dmem (addrOf grindVtableLabel + 40#64) 8 (label grindClaimSym).toBitVec.toNat ∧
+    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
+    WordAt m.dmem (tb + dtpoff) 1 0 ∧ Mapped m.dmem cell 8 ∧
+    ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
+      ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) q ∧
+        ¬ σ.own q
+
+/-- The nonce the specification's search finds on `sponge`, if one passes. -/
+def grindFound (sponge : Sponge) : Option E :=
+  Id.run (findNonceM (m := Id) keccakF1600 Whir.queryGrindingBits sponge)
+
+/-- `grind`'s postcondition. Memory changes only in the state, the proof's old block, the pool and
+`IN_TASK` (`RtPost`); `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
+If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
+`x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
+next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). -/
+def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
+    (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
+    (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
+  let ps := reg m .rdi; let n := grindStack S
+  ∃ σ' pv, RtPost rt n σ σ'
+      (fun q ↦ InRange ps psSize q ∨ InRegions (h.proof.block 1) q ∨ PoolMem p wp T m.dmem q ∨
+        InRange (tb + dtpoff) 1 q) m m' ∧
+    LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
+    WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧
+    ((grindFound sponge = none ∧ (reg m' .rax).setWidth 8 = 1 ∧ pv = h.proof ∧
+        bytesOf m'.dmem ps psSize = bytesOf m.dmem ps psSize ∧
+        ProverStateAt σ' m'.dmem ps sponge proof openings h) ∨
+      (∃ x, grindFound sponge = some x ∧ (reg m' .rax).setWidth 8 = 0 ∧
+        ProverStateAt σ' m'.dmem ps (Id.run (absorbNonce (m := Id) keccakF1600 sponge x)).2
+          (proof ++ x.toBytes) openings { h with proof := pv }))
+
+/-- **`grind`'s contract**, with the thread's block of thread-local storage at `tb`, its
+`WORKER_ID` at `cell`, and the local-dynamic access to `IN_TASK` through `tlsIndex` and
+`dtpoff`: it returns as `GrindPost`, or stops when the proof's growth fails. -/
+def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) : Prop :=
+  ∀ σ T p wp sponge proof openings h, SpecOrStop (label grindSym)
+    (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sponge proof openings h)
+    (GrindPost rt S tb dtpoff σ T p wp sponge proof openings h)
+
+/-! ## The machine code meets the contracts -/
+
+/-- The closure's code, on a host that `placed` holds of, meets its contract given
+`first_nonce`'s. -/
+def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (_hFirstNonce : FirstNonceSpec), GrindClaimSpec
+
+/-- `grind`'s code, on a host that `placed` holds of and whose `IN_TASK` access goes through
+`tlsIndex` and `dtpoff`, meets its contract given its callees' contracts: `duplex`, `first_nonce`,
+the closure (whose stack fits the runtime's budget `S`), `__tls_get_addr`, the futex wake,
+`drain`, and `do_reserve_and_handle`. -/
+def GrindCorrect (placed : ∀ [Host], Prop) (tlsIndex dtpoff : ∀ [Host], BitVec 64) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
+    (_hStack : grindClaimStack ≤ S) (_hDuplex : DuplexSpec) (_hFirstNonce : FirstNonceSpec)
+    (_hClaim : GrindClaimSpec) (_hTls : TlsGetAddrSpec rt S tb) (_hWake : FutexWakeSpec S)
+    (_hDrain : DrainSpec S cell) (_hReserve : ReserveSpec rt S),
+    GrindSpec rt S tb cell tlsIndex dtpoff
+
+end ProverAsm.Statement.TranscriptTier
+
+end
