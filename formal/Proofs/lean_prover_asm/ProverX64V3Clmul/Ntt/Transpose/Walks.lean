@@ -34,10 +34,13 @@ set_option Elab.async false
 def afterDiv (S : SState) : SState :=
   ((S.setReg .rax (some (.var 50))).setReg .rdx (some (.var 51))).setFlags unknownFlags
 
+/-- `with_scratch`'s thread-local `SCRATCH` (`Contract.scratchSym`). -/
+def scratchLbl : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023" ++
+    "___RUST_STD_INTERNAL_VAL"
+
 /-- `SCRATCH`'s `@DTPOFF`. -/
-def dtpS : Sym :=
-  .label ("_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023" ++
-    "___RUST_STD_INTERNAL_VAL@DTPOFF")
+def dtpS : Sym := .label (scratchLbl ++ "@DTPOFF")
 
 /-- A ghost's value at an edge. -/
 def v41S : Sym :=
@@ -146,6 +149,14 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 theorem wEntry_1 :
     callOk2 ([(20, .load 1 0 8)])
       [(.rax, 42)] [] entry c15 4 wEntry.S1 [(0, 0, 176)] [] [] = true := by
+  decide +kernel
+theorem wEntry_1_cov :
+    (entry.dirty ++ [(0, 0, 176)] ++ []).all
+      (covered [(20, .load 1 0 8)] (exOf [(.rax, 42)] []) entry c15) = true := by
+  decide +kernel
+/-- At `__tls_get_addr`'s call: RSP the frame's base, RDI `SCRATCH`'s `tls_index`. -/
+theorem wEntry_1_regs : wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
+    wEntry.S1.reg .rdi = some (.label (scratchLbl ++ "@TLSLD")) := by
   decide +kernel
 theorem wEntry_0 : exitOk 176 entry.toCut wEntry.S0 (.var 16) [(0, 0, 176)] = true := by
   decide +kernel
