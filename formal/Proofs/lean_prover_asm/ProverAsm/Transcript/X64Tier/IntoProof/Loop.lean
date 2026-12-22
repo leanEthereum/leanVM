@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Transcript.X64Tier.IntoProof.Loads
+public import ProverAsm.Transcript.X64Tier.IntoProof.Table
 public meta import ProverAsm.Transcript.X64Tier.IntoProof.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
@@ -52,6 +52,24 @@ theorem hdr_in_ps {ps p : BitVec 64} (h : InRange (ps + BitVec.ofNat 64 proofOff
   simp only [proofOff, psSize] at h ⊢
   bv_omega
 
+
+/-- The fixed ghosts at a cut. -/
+theorem ghosts_of [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz Out H c P g st) :
+    g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 4 = reg m0 .rsi ∧ g 5 = reg m0 .rdi := by
+  refine ⟨?_, hA.fixed.regs .rsi, hA.fixed.regs .rdi⟩
+  have := hA.fixed.base
+  rw [← this]
+  simp
+
+/-- A walk that writes nothing keeps memory. -/
+theorem same_nil [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    (hwf : env.WFRo) (h : writesWithin S [] = true) {R : BitVec 64 → Prop} :
+    SameOutside env.mem0 m.dmem R :=
+  (hm.sameOutside_within hwf h).mono fun _ ⟨_, hq, _⟩ => by cases hq
+
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
@@ -93,6 +111,153 @@ theorem Ctx.entry_step {k : Nat} (hp : Placed code k) :
     omega
   · rw [pushed_length, List.append_nil]
     exact hc.heap_frame (by simp) hc.heap0 (fun p hp' => .inl (hdr_in_ps hp')) hs hk
+
+/-- The opening `c`'s byte `j` is new at the edge to a cut whose region 4 is it. -/
+theorem Ctx.fresh_byte {B : Cut2} (hrs : B.rs = rs0 ++ [(22, 1)]) (hborn : 4 ∈ B.born)
+    (hro : 3 ∈ B.ro ∧ 4 ∈ B.ro) {g' : Nat → BitVec 64} {d : MachineData}
+    (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80) (h4 : g' 4 = reg m0 .rsi)
+    (h5 : g' 5 = reg m0 .rdi) (hr : Rd h m0 d) {c j : Nat} (hcN : c < O.length)
+    (hj : j < lenAt O c) (h22 : g' 22 = slotPtr h c + BitVec.ofNat 64 j) :
+    Fresh2 m0 d (Out S σ0 h m0) B g' 4 := by
+  have hin := hc.byte_in hcN hj
+  obtain ⟨b, -, hb1, -, hnw, hle, -⟩ := hc.slot_byte hcN hj
+  have e0 : g' 22 + BitVec.ofNat 64 0 = g' 22 := by simp
+  refine hc.fresh4 hrs hborn hro.1 h17 h4 h5 (by omega) (fun i hi => ?_) ?_ (fun i hi => ?_)
+    (fun hn => absurd hro.2 hn) (fun i hi => ?_)
+  · obtain rfl : i = 0 := by omega
+    rw [e0, h22]
+    exact hc.rest_mapped hr hin
+  · rw [h22, ← hb1]
+    unfold NoWrap at hnw ⊢
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+  · obtain rfl : i = 0 := by omega
+    rw [e0, h22]
+    exact (hc.rd_not_src hin).2.1
+  · obtain rfl : i = 0 := by omega
+    rw [e0, h22]
+    exact .inl (.inr (.inr (hc.rd_not_src hin).2.2))
+
+/-- The opening `c`'s byte offset `j`, from R14 at `c1`, and its end. -/
+theorem Ctx.r14_facts {c j : Nat} (hcN : c < O.length) (hj : 0 < j) (hjl : j ≤ lenAt O c) :
+    ∃ n, NoWrap (slotPtr h c) n ∧ lenAt O c ≤ n ∧ slotPtr h c ≠ 0 := by
+  obtain ⟨b, -, hb1, -, hnw, hle, hnz⟩ := hc.slot_byte (j := 0) hcN (by omega)
+  exact ⟨b.2, hb1 ▸ hnw, hle, hb1 ▸ hnz⟩
+
+/-- **From `c1`**: to `c3`, the opening done or none started, or to `c6`, its next byte. -/
+theorem Ctx.step1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+        μ O h 1 g' st'.data < μ O h 0 g st.data) ∨
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' ∧
+        μ O h 3 g' st'.data < μ O h 0 g st.data)) st := by
+  obtain ⟨hbase, hrd, c, hcN, h21, hcase⟩ := hA.p
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  have hcOf := hc.cOf_eq hcN h21
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w1
+    ⟨trivial, trivial, trivial, trivial⟩ ?_
+  have hdf : ∀ {S' : SState} {st' : MachineState}, Match (c1.envAt k g st.data) S' st'.data →
+      st'.data.df = false := fun hm => hm.df.trans hbase.2.2
+  -- the edge to `c3` keeps the ghosts and the memory
+  have to3 : ∀ {S' : SState} {st' : MachineState}, Match (c1.envAt k g st.data) S' st'.data →
+      st'.pc = Host.addrOf (k + c3.i) → edgeOk2 [] c1 c3 4 S' [] = true →
+      HeapE rt σ0 proof h m0 st.data (pushed O c) →
+      ∃ g', At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+        μ O h 1 g' st'.data < μ O h 0 g st.data := by
+    intro S' st' hm hpc hok hH
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) :=
+      same_nil hm hA.wf (by simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2)
+    have hk := hm.kept_ro hA.wf
+    refine ⟨_, hA.next (B := c3) hm hpc (σ := []) (p := 4) (lim := []) hok (fresh2_none (by decide))
+      (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) (by decide +kernel) fun _ h => h) ?_, ?_⟩
+    · obtain ⟨σ', hp', hH⟩ := hH
+      exact ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hc.rd_frame hrd hs, c, hcN, h21,
+        σ', hp', hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk⟩
+    · show μ O h 1 g st'.data < μ O h 0 g st.data
+      simp only [μ]
+      omega
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st' ⟨hm, hcnd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcnd, hpc⟩ => ?_, trivial⟩
+  · -- R14 zero: none started, or the opening's end wrapped to `0`
+    have hz : g 22 = 0 := by
+      have := hcnd.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
+      exact this
+    suffices hH : HeapE rt σ0 proof h m0 st.data (pushed O c) by
+      obtain ⟨g', h1⟩ := to3 hm hpc (by decide +kernel) hH
+      exact .done _ ⟨g', .inl h1⟩
+    rcases hcase with ⟨rfl, -, hH⟩ | ⟨hcN', j, hj0, hjl, h22, -, hH⟩
+    · exact hH
+    · obtain ⟨n, hnw, hle, hnz⟩ := hc.r14_facts hcN' hj0 hjl
+      obtain ⟨hjn, -⟩ := eq_of_add_eq_zero hnz hnw (by omega) (h22 ▸ hz)
+      rw [List.take_of_length_le (by unfold lenAt at hle hjl; omega), ← pushed_succ hcN'] at hH
+      exact hH
+  · -- R14 not zero and not R15: the opening's next byte
+    have hnz : ¬g 22 = 0 := by
+      have := hcnd.2.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
+      exact this
+    have hne : ¬g 22 = g 23 := by
+      have := hcnd.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval] at this
+      exact this
+    rcases hcase with ⟨-, h22, -⟩ | ⟨hcN', j, hj0, hjl, h22, h23, hH⟩
+    · exact absurd h22 hnz
+    obtain ⟨n, hnw, hle, hnzp⟩ := hc.r14_facts hcN' hj0 hjl
+    have hjlt : j < lenAt O c := by
+      rcases Nat.lt_or_ge j (lenAt O c) with h1 | h1
+      · exact h1
+      · exact absurd (by rw [h22, h23, show j = lenAt O c by omega]) hne
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf (by decide +kernel)
+    have hk := hm.kept_ro hA.wf
+    refine .done _ ⟨_, .inr ⟨hA.next (B := c6) hm hpc (σ := []) (p := 4) (lim := [])
+      (by decide +kernel) (hc.fresh_byte rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5
+        (hc.rd_frame hrd hs) hcN' hjlt h22)
+      (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) (by decide +kernel) fun _ h => h) ?_, ?_⟩⟩
+    · obtain ⟨σ', hp', hH⟩ := hH
+      exact ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hc.rd_frame hrd hs, c, j, hcN', hjlt, h21, h22, h23,
+        σ', hp', hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk⟩
+    · show μ O h 3 g st'.data < μ O h 0 g st.data
+      simp only [μ]
+      omega
+  · -- R14 is R15: the opening done
+    have hnz : ¬g 22 = 0 := by
+      have := hcnd.2.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
+      exact this
+    have heq : g 22 = g 23 := by
+      have := hcnd.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval] at this
+      exact this
+    suffices hH : HeapE rt σ0 proof h m0 st.data (pushed O c) by
+      obtain ⟨g', h1⟩ := to3 hm hpc (by decide +kernel) hH
+      exact .done _ ⟨g', .inl h1⟩
+    rcases hcase with ⟨-, h22, -⟩ | ⟨hcN', j, hj0, hjl, h22, h23, hH⟩
+    · exact absurd h22 hnz
+    obtain ⟨n, hnw, hle, hnzp⟩ := hc.r14_facts hcN' hj0 hjl
+    have hjn : j = lenAt O c := by
+      rw [h22, h23] at heq
+      by_cases hfull : (slotPtr h c).toNat + n < 2 ^ 64
+      · exact add_inj hnw (by omega) hle (.inl hfull) heq
+      · rcases Nat.lt_or_ge j (lenAt O c) with h1 | h1
+        · exfalso
+          rcases Nat.lt_or_ge (lenAt O c) n with h2 | h2
+          · exact absurd (add_inj hnw (by omega) hle (.inr ⟨by omega, h2⟩) heq) (by omega)
+          · have hpt : (slotPtr h c).toNat ≠ 0 := fun h' => hnzp (BitVec.eq_of_toNat_eq (by simpa using h'))
+            unfold NoWrap at hnw
+            have hw0 : slotPtr h c + BitVec.ofNat 64 (lenAt O c) = 0 := by
+              apply BitVec.eq_of_toNat_eq
+              rw [BitVec.toNat_add, BitVec.toNat_ofNat, show BitVec.toNat (0 : BitVec 64) = 0 from rfl,
+                Nat.mod_eq_of_lt (by omega : lenAt O c < 2 ^ 64)]
+              rw [show (slotPtr h c).toNat + lenAt O c = 2 ^ 64 by omega]
+              rfl
+            exact absurd (eq_of_add_eq_zero hnzp hnw (by omega) (heq.trans hw0)).1 (by omega)
+        · omega
+    rw [hjn, take_lenAt, ← pushed_succ hcN'] at hH
+    exact hH
 
 end
 
