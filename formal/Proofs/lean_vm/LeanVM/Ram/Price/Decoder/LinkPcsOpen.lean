@@ -5,6 +5,11 @@ public import LeanVM.Ram.Price.Decoder.PcsOwed
 public import LeanVM.Ram.Price.Decoder.PcsWalk
 public import LeanVM.Guest.B1.Pcs.Shape
 import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkWalkOpen
+import LeanVM.Ram.Price.Extractor.LinkKeys
+import LeanVM.Guest.DecodeR.BytesLength
+import LeanVM.Protocol.Pcs.Claim
+import LeanVM.Protocol.Pcs.OpenPruned
 import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -398,6 +403,215 @@ theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
       rw [← hS]
       exact hP.siteWords h _ hT.pcsWords (by omega)
     split_ifs <;> (bound_ops; link_norm; link_omega)
+
+/-- A level's phase has its queries' openings, each fitting the walk of the proof. -/
+theorem pcsLevelR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n) (T : CellTabs) (d : Dict) (L : MemoryImage κ)
+    (ow : Array E) (tabs : E) :
+    (pcsLevelR T d L n ow tabs i).length = levelQueries n i ∧
+      ∀ o ∈ pcsLevelR T d L n ow tabs i, Pcs.OpeningFit o := by
+  have hf := levelFit h16 h32 hi
+  unfold pcsLevelR
+  dsimp only
+  split <;> exact pcsPhaseR_fit hP hF hf T d L _ _ _
+
+/-! ## An opening's levels -/
+
+/-- The levels `i, i + 1, …`, `m` of them: each level's queries' openings, each fitting. -/
+theorem pcsLevelsR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ow : Array E) (tabs : E) :
+    ∀ (m i : ℕ), i + m ≤ levelCount n →
+      (pcsLevelsR T d L n ow tabs m i).map List.length = (List.range' i m).map (levelQueries n) ∧
+        ∀ phase ∈ pcsLevelsR T d L n ow tabs m i, ∀ o ∈ phase, Pcs.OpeningFit o
+  | 0, i, _ => ⟨rfl, by simp [pcsLevelsR]⟩
+  | m + 1, i, hm => by
+    obtain ⟨h1, h2⟩ := pcsLevelR_fit hP hF h16 h32 (show i < levelCount n by omega) T d L ow tabs
+    obtain ⟨ih1, ih2⟩ := pcsLevelsR_fit hP hF h16 h32 T d L ow tabs m (i + 1) (by omega)
+    rw [pcsLevelsR]
+    refine ⟨by rw [List.map_cons, h1, ih1, List.range'_succ, List.map_cons], fun phase hp o ho ↦ ?_⟩
+    rcases List.mem_cons.1 hp with rfl | hp
+    · exact h2 o ho
+    · exact ih2 phase hp o ho
+
+/-- The levels' parts in their queries, levels `i, i + 1, …`, `m` of them. -/
+def levelsM (cW n : ℕ) : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | m + 1, i => phaseM cW n i + levelsM cW n m (i + 1)
+
+/-- **The phases of the levels `i, i + 1, …` of an opening**, `m` of them. -/
+theorem pcsLevelsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (ow : Array E) (tabs : E) : ∀ (m i : ℕ), i + m ≤ levelCount n →
+      Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price T d L n ow tabs m i ≤
+        levelsM cW n m i + m * (10 * cW + 1200500) + 200
+  | 0, i, hm => by
+    have hc := (LeanPcs.levelCount_bounds h16 h32).2
+    rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
+    bound_ops
+    simp only [Nat.rec_zero, levelsM]
+    link_norm
+    link_omega
+  | m + 1, i, hm => by
+    have hc := (LeanPcs.levelCount_bounds h16 h32).2
+    have ih := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs m (i + 1) (by omega)
+    have e1 := pcsLevelR_le hpow hP hF h hT h16 h32 (show i < levelCount n by omega) ow tabs
+    rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte, levelsM]
+    rw [Nat.succ_mul]
+    bound_ops
+    link_norm
+    link_omega
+
+/-- A query's part of an opening's price: a walked path, the cap's siblings at the deepest cap,
+an opening rebuilt, a mark. -/
+def perQM (cW : ℕ) : ℕ :=
+  Pcs.walkedM cW + (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + 3000 + Pcs.fullStepM +
+    Pcs.markM cW
+
+/-- A level's part in its queries: `perQM` a query and `fullAccM` a pair of queries. -/
+theorem phaseM_le {n i : ℕ} (hf : LevelFit n i) (cW : ℕ) :
+    phaseM cW n i ≤ levelQueries n i * perQM cW +
+      Pcs.fullAccM * (levelQueries n i * levelQueries n i) := by
+  have h1 : levelCapDepth n i * Pcs.capNodeM cW ≤
+      (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW :=
+    Nat.mul_le_mul_right _ hf.capDepth.le
+  have h2 := Nat.mul_le_mul_left (levelQueries n i) (Nat.add_le_add_right h1 3000)
+  have e : levelQueries n i * (Pcs.fullStepM + Pcs.fullAccM * levelQueries n i) =
+      levelQueries n i * Pcs.fullStepM + Pcs.fullAccM * (levelQueries n i * levelQueries n i) := by
+    ring
+  have e2 : levelQueries n i * perQM cW = levelQueries n i * Pcs.walkedM cW +
+      levelQueries n i * ((pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + 3000) +
+      levelQueries n i * Pcs.fullStepM + levelQueries n i * Pcs.markM cW := by
+    unfold perQM
+    ring
+  unfold phaseM
+  rw [e, e2]
+  omega
+
+/-- The levels' parts: `perQM` a query and `fullAccM` a pair of queries of a level. -/
+theorem levelsM_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (cW : ℕ) : ∀ (m i : ℕ),
+    i + m ≤ levelCount n →
+      levelsM cW n m i ≤ ((List.range' i m).map (levelQueries n)).sum * perQM cW +
+        Pcs.fullAccM * ((List.range' i m).map fun j ↦ levelQueries n j * levelQueries n j).sum
+  | 0, i, _ => by simp [levelsM]
+  | m + 1, i, hm => by
+    have ih := levelsM_le h16 h32 cW m (i + 1) (by omega)
+    have e1 := phaseM_le (levelFit h16 h32 (show i < levelCount n by omega)) cW
+    simp only [levelsM, List.range'_succ, List.map_cons, List.sum_cons]
+    rw [Nat.add_mul, Nat.mul_add]
+    omega
+
+/-- The squares of the levels' numbers of queries, at most `100000`. -/
+theorem openSquareCountCheck_all :
+    (List.range' 16 17).all (fun n ↦ decide (Pcs.openSquareCount n ≤ 100000)) = true := by
+  decide +kernel
+
+theorem openSquareCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+    Pcs.openSquareCount n ≤ 100000 :=
+  of_decide_eq_true
+    (List.all_eq_true.mp openSquareCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+
+/-! ## The scalars' count, a commitment's root, a claim's bytes -/
+
+theorem skScalars_le_length : ∀ sk : List Protocol.EndToEnd.Sound.Op,
+    LeanPcs.skScalars sk ≤ 2 * sk.length
+  | [] => by simp [LeanPcs.skScalars]
+  | op :: sk => by
+    have := skScalars_le_length sk
+    cases op <;> simp only [LeanPcs.skScalars, List.length_cons] <;> omega
+
+/-- The scalars a skeleton's walk takes, counted: one pass. -/
+theorem skScalars_price_le : ∀ sk : List Protocol.EndToEnd.Sound.Op, sk.length < 2 ^ 32 →
+    Auto.LeanPcs.skScalars.c0.price sk ≤ sk.length * 300 + 100
+  | [], _ => by
+    rw [Auto.LeanPcs.skScalars.c0.price_eq]
+    link_norm
+    link_omega
+  | op :: sk, hl => by
+    have hl' : sk.length < 2 ^ 32 := by
+      rw [List.length_cons] at hl
+      omega
+    have ih := skScalars_price_le sk hl'
+    have hs := skScalars_le_length sk
+    rw [Auto.LeanPcs.skScalars.c0.price_eq]
+    cases op <;>
+      (simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]; bound_ops; link_norm; link_omega)
+
+/-- A commitment's root off its five words. -/
+theorem digestAtLanesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p : E) :
+    Auto.LeanVM.Guest.DecodeR.digestAtLanesR.c0.price d L p ≤ 5 * cW + 26000 := by
+  have c0 := cellPow_le (c := 0) (k := 3) (by omega) (by omega)
+  have c1 := cellPow_le (c := 1) (k := 3) (by omega) (by omega)
+  have c2 := cellPow_le (c := 2) (k := 3) (by omega) (by omega)
+  have c3 := cellPow_le (c := 3) (k := 3) (by omega) (by omega)
+  have c4 := cellPow_le (c := 4) (k := 3) (by omega) (by omega)
+  have w0 := h.word (p.limb 0 * addressOfIndex 0)
+  have w1 := h.word (p.limb 0 * addressOfIndex 1)
+  have w2 := h.word (p.limb 0 * addressOfIndex 2)
+  have w3 := h.word (p.limb 0 * addressOfIndex 3)
+  have w4 := h.word (p.limb 0 * addressOfIndex 4)
+  rw [Auto.LeanVM.Guest.DecodeR.digestAtLanesR.c0.price_eq]
+  link_norm
+  link_omega
+
+private theorem length_flatMap_elementBytes (xs : List E) :
+    (xs.flatMap LeanPcs.elementBytes).length = 24 * xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.flatMap_cons, List.length_append, ih, LeanPcs.elementBytes_length, List.length_cons]
+    omega
+
+/-- **A claim's bytes**: the commitment's `64`, then `24` a coordinate of the point and the
+value's. -/
+theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (ood : E)
+    (point : List E) (value : E) :
+    claimBytesLC.price n root ood point value ≤ point.length * 37000 + 200000 := by
+  have hv : LeanPcs.version < 2 ^ 64 := by decide
+  have m1 := map_le Protocol.KeccakHash.wordBytes
+    (fun w ↦ claimBytesLC.lam0.price w + capture 0) (c := 7900) root.toList fun w _ ↦ by
+      have := wordBytes_price_le w
+      rw [claimBytesLC.lam0.price_eq]
+      link_norm
+      omega
+  have f1 := flatten_le (root.toList.map Protocol.KeccakHash.wordBytes)
+  have r1 := reverseAux_le ood.toBytes []
+  have a1 := append_le (LeanPcs.elementBytes ood) (LeanPcs.digestBytes root)
+  have a2 := append_le (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood)
+    [LeanPcs.version.toUInt8, n.toUInt8]
+  have m2 := map_le LeanPcs.elementBytes
+    (fun x ↦ claimBytesLC.lam1.price x + capture 0) (c := 14000) point fun x _ ↦ by
+      have hr := reverseAux_le x.toBytes []
+      rw [Guest.DecodeR.length_toBytes] at hr
+      rw [claimBytesLC.lam1.price_eq]
+      simp only [wordBytesOnto_price]
+      link_norm
+      omega
+  have f2 := flatten_le (point.map LeanPcs.elementBytes)
+  have a3 := append_le (point.flatMap LeanPcs.elementBytes)
+    ([LeanPcs.version.toUInt8, n.toUInt8] ++ (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood))
+  have r2 := reverseAux_le value.toBytes []
+  have a4 := append_le (LeanPcs.elementBytes value)
+    ([LeanPcs.version.toUInt8, n.toUInt8] ++ (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood) ++
+      point.flatMap LeanPcs.elementBytes)
+  have l1 : (root.toList.map Protocol.KeccakHash.wordBytes).flatten.length = 40 := by
+    rw [← List.flatMap_def]
+    exact LeanPcs.digestBytes_length root
+  have l2 : (point.map LeanPcs.elementBytes).flatten.length = 24 * point.length := by
+    rw [← List.flatMap_def]
+    exact length_flatMap_elementBytes point
+  rw [l1, List.length_map, Vector.length_toList] at f1
+  rw [l2, List.length_map] at f2
+  rw [Vector.length_toList] at m1
+  rw [Guest.DecodeR.length_toBytes] at r1 r2
+  rw [LeanPcs.digestBytes_length] at a1
+  simp only [List.length_append, List.length_cons, List.length_nil, LeanPcs.digestBytes_length,
+    LeanPcs.elementBytes_length, length_flatMap_elementBytes] at a2 a3 a4
+  rw [claimBytesLC.price_eq]
+  simp only [wordBytesOnto_price]
+  bound_ops
+  link_norm
+  link_omega
 
 end
 
