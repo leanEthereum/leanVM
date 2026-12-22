@@ -85,10 +85,10 @@ qwords and `rsi` equal to `a`'s times `ofK k`; the general registers other than 
 flags arbitrary. -/
 theorem mulBase_spec [Kraken.Labels] (n : Fin 29 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a : F192) (k : BitVec 64)
-    (ha01 : Mem.loadInt s.dmem s.regs.r15.toBitVec 16 = some (pair a.c0 a.c1).toInt)
-    (ha2 : Mem.loadInt s.dmem (s.regs.r15.toBitVec + 16) 8 = some a.c2.toInt)
-    (hk : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 24) 8 = some k.toInt)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI383_0").toBitVec 16 = some FieldE.gSpill.toInt)
+    (ha01 : Mem.loadInt s.dmem s.regs.r15.toBitVec 16 = some ((pair a.c0 a.c1).toNat : Int))
+    (ha2 : Mem.loadInt s.dmem (s.regs.r15.toBitVec + 16) 8 = some (a.c2.toNat : Int))
+    (hk : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 24) 8 = some (k.toNat : Int))
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI383_0").toBitVec 16 = some (FieldE.gSpill.toNat : Int))
     (htal : isAligned 16 (Kraken.label! ".LCPI383_0").toBitVec = true)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
       (∀ r : Reg64, r ≠ .rax → r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
@@ -115,7 +115,7 @@ theorem mulBase_spec [Kraken.Labels] (n : Fin 29 → Nat) (s : MachineData) (pc 
       Reg64s.get64, Reg64s.set64, Reg.base, Reg.offset, BitVec.toAddressSize, BitVec.signed,
       take_64_self, addr_disp', add_zero_64, addr_rip, Int64.toBitVec_ofNat, ha01, ha2, hk, ht,
       htal, Bool.false_and, Bool.false_eq_true, ite_false, Bool.not_true, Bool.and_false,
-      BitVec.ofInt_toInt, take_zeroExtend_128, setWidth_eq_pair, clmulQwords_pair, getLsbD_0_0,
+      ofInt_toNat, take_zeroExtend_128, setWidth_eq_pair, clmulQwords_pair, getLsbD_0_0,
       getLsbD_0_4, getLsbD_1_0, getLsbD_1_4, ite_true, unpack_lo_pair, unpack_hi_pair,
       show 60 < 64 from by decide, show 3 < 64 from by decide, mapLanes_pair, packedBinOp_pair,
       shuffleBytes_gSpill_60, xor_pair, Width.toLaneWidth, UInt64.toBitVec_ofBitVec,

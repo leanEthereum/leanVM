@@ -169,13 +169,13 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop)
     (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)
-    (ha0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2144) 32 = some (a 0).toInt)
-    (ha1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2176) 32 = some (a 1).toInt)
-    (ha2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2208) 32 = some (a 2).toInt)
-    (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2336) 32 = some (b 0).toInt)
-    (hb1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2368) 32 = some (b 1).toInt)
-    (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2400) 32 = some (b 2).toInt)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI400_1").toBitVec 32 = some (gSpillTable .W256).toInt)
+    (ha0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2144) 32 = some ((a 0).toNat : Int))
+    (ha1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2176) 32 = some ((a 1).toNat : Int))
+    (ha2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2208) 32 = some ((a 2).toNat : Int))
+    (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2336) 32 = some ((b 0).toNat : Int))
+    (hb1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2368) 32 = some ((b 1).toNat : Int))
+    (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2400) 32 = some ((b 2).toNat : Int))
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI400_1").toBitVec 32 = some ((gSpillTable .W256).toNat : Int))
     (htal : isAligned 32 (Kraken.label! ".LCPI400_1").toBitVec = true)
     (hmem : s.dmem =⋆ Owned 32 (s.regs.rsp.toBitVec + 64) ⋆
       (Owned 32 (s.regs.rsp.toBitVec + 32) ⋆ (Owned 32 (s.regs.rsp.toBitVec + 128) ⋆ R)))
@@ -226,7 +226,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
       BitVec.signed, take_64_self, addr_disp', addr_rip, Int64.toBitVec_ofNat,
       hal2144, hal2176,
       hal2208, hal2336, hal2368, hal2400, ha0, ha1, ha2, hb0, hb1, hb2, ht, htal, Bool.not_true,
-      Bool.and_false, Bool.false_eq_true, ite_false, BitVec.ofInt_toInt, take_zeroExtend_256,
+      Bool.and_false, Bool.false_eq_true, ite_false, ofInt_toNat, take_zeroExtend_256,
       zeroExtend_64_self,
       imm_0_take, imm_17_take, take_3_8, take_60_8, show 60 < 64 from by decide,
       show 3 < 64 from by decide, ite_true, Width.toLaneWidth]
