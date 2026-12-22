@@ -71,7 +71,7 @@ public theorem ok_zeroed :
 
 public theorem ok_tab :
     edgeOkF 18 σTT tab tab 7 wTab.S0 lim0 = true ∧
-    (tab.dirty ++ lim0).all (covered σTT [] tab tab) = true ∧
+    (tab.dirty ++ lim0).all (covered σTT [] tab tab) = true ∧ writesWithin wTab.S0 lim0 = true ∧
     slotsOk wTab.S0 = true ∧ noneOk wTab.S0 = true ∧ slotsOk wTab.S1 = true ∧ noneOk wTab.S1 = true ∧
     callOk2 [] [] [] tab copied 5 wTab.S1 lim0 climC [] = true ∧
     ([(0, 0, 6560)] ++ lim0).all (covered [] [] tab copied) = true ∧
