@@ -52,6 +52,39 @@ theorem w104_call :
     w104.S2.reg .rsi = some (.bin .add .W64 (.var 41) (.lit 96)) ∧
     w104.S2.reg .rdx = some (times24 nl4) ∧ writesWithin w104.S2 lim0 = true := by
   heavy_decide
+/-- The leaves' writes in the frame, RSP at the stops, the calls' arguments. -/
+theorem w104_ok : writesWithin w104.S1 lim0 = true := by heavy_decide
+theorem w124_ok : writesWithin w124.S0 lim0 = true := by heavy_decide
+theorem w125_ok : writesWithin w125.S1 lim0 = true := by heavy_decide
+/-- `w125`'s `memcpy` of the segment after the instance's part. -/
+theorem w125_call :
+    w125.S2.reg .rsp = some (.ptr 0 8) ∧
+    w125.S2.reg .rdi = some (.bin .add .W64 (.var 38)
+      (.bin .mul .W64 (.bin .add .W64 nl4 (.bin .mul .W64 nl4 (.lit 2))) (.lit 8))) ∧
+    w125.S2.reg .rsi = some (.var 36) ∧ w125.S2.reg .rdx = some (times24 (.var 37)) ∧
+    writesWithin w125.S2 lim0 = true := by
+  heavy_decide
+theorem w143_ok : writesWithin w143.S0 lim0 = true := by heavy_decide
+/-- `w144`'s leaves: no weights, or the clone's `malloc` of `24` per weight. -/
+theorem w144_ok : writesWithin w144.S0 lim0 = true ∧ w144.S1.reg .rsp = some (.ptr 0 8) ∧
+    w144.S1.reg .rdi = some (times24 (.load 4 40 8)) ∧ writesWithin w144.S1 lim0 = true := by
+  heavy_decide
+/-- `w156`'s leaves: the stop, the clone's `memcpy`. -/
+theorem w156_ok : w156.S0.reg .rsp = some (.ptr 0 16) ∧ w156.S1.reg .rsp = some (.ptr 0 8) ∧
+    w156.S1.reg .rdi = some (.var 43) ∧ w156.S1.reg .rsi = some (.var 45) ∧
+    w156.S1.reg .rdx = some (times24 (.var 44)) ∧ writesWithin w156.S1 lim0 = true := by
+  heavy_decide
+theorem w163_ok : writesWithin w163.S0 lim0 = true := by heavy_decide
+/-- `w170`'s leaves: the division, the two stops, the `mu` table's `malloc`. -/
+theorem w170_ok : writesWithin w170.S0 lim0 = true ∧ w170.S1.reg .rsp = some (.ptr 0 16) ∧
+    w170.S2.reg .rsp = some (.ptr 0 16) ∧ w170.S3.reg .rsp = some (.ptr 0 8) ∧
+    w170.S3.reg .rdi = some (.lit 384) ∧ writesWithin w170.S3 lim0 = true := by
+  heavy_decide
+/-- `w182`'s leaves: the two stops, the `mu` table's `malloc`. -/
+theorem w182_ok : w182.S0.reg .rsp = some (.ptr 0 16) ∧ w182.S1.reg .rsp = some (.ptr 0 16) ∧
+    w182.S2.reg .rsp = some (.ptr 0 8) ∧ w182.S2.reg .rdi = some (.lit 384) ∧
+    writesWithin w182.S2 lim0 = true := by
+  heavy_decide
 theorem e125a : edgeOkF 18 [] c104 c125 8 w104.S1 lim0 = true := by heavy_decide
 theorem e125a_cov : (c104.dirty ++ lim0).all (covered [] [] c104 c125) = true := by heavy_decide
 theorem e124 : callOk2 [] [] [] c104 c124 8 w104.S2 lim0 [cstk] [] = true := by heavy_decide
