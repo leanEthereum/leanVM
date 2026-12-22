@@ -18,6 +18,17 @@ defaultTargets = [
   "ProverAsmModelBus",
   "ProverAsmModelWhir",
   "ProverAsmModelGkr",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmScript",
+  "ProverAsmModelOrch",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrOpen",
+  "ProverAsmModelKeccakGkrStage",
 ]
 
 [leanOptions]
@@ -177,9 +188,86 @@ name = "ProverAsmModelWhir"
 roots = []
 globs = ["ProverAsm.Model.Whir.+"]
 
+# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
+# `gf2_64.rs` as `K`'s product.
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
+# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
+# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
+[[lean_lib]]
+name = "ProverAsmLanes"
+roots = []
+globs = ["ProverAsm.Lanes.+"]
+
+# `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
+# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane.
+[[lean_lib]]
+name = "ProverAsmFieldLanes64"
+roots = []
+globs = ["ProverAsm.FieldLanes64.+"]
+
+# `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
+# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
+[[lean_lib]]
+name = "ProverAsmFieldE"
+roots = []
+globs = ["ProverAsm.FieldE.+"]
+
+# The four-lane forms of `x4.rs` (AVX2 and VPCLMULQDQ): the registers' lanes, `vpclmulqdq`'s lane
+# form per immediate, and the lane-wise reference as `K`'s and `E`'s operations.
+[[lean_lib]]
+name = "ProverAsmFieldLanes"
+roots = []
+globs = ["ProverAsm.FieldLanes.+"]
+
+# The segment executor of `cpu/segments.rs`: a loop's iterations run as speculative segments and
+# merged, and the serial run they equal.
+[[lean_lib]]
+name = "ProverAsmModelSegments"
+roots = []
+globs = ["ProverAsm.Model.Segments.+"]
+
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
+
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
+
+# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
+# as scripts, and its composition as the honest script (`honestScript`).
+[[lean_lib]]
+name = "ProverAsmModelOrch"
+roots = []
+globs = ["ProverAsm.Model.Orch.+"]
+
+# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
+# to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrLayer"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The Keccak GKR's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
+
+# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
+# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrStage"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]

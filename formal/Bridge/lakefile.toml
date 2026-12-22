@@ -211,7 +211,8 @@ roots = []
 globs = ["Bridge.ProverX64V3Clmul.Code.+"]
 needs = ["@/rustcProverX64Inputs", "@/rustcProverX64Aligns"]
 
-# The statements on the prover's transcript, proved in `Proofs/lean_prover_asm`, a block per directory.
+# The prover's statements, proved in `Proofs/lean_prover_asm`, a block per directory: the transcript's
+# (`ProverAsm/Statement/Transcript/`) and the runtime's contracts (`ProverAsm/Statement/Runtime*`).
 [[lean_lib]]
 name = "ProverAsmStatement"
 srcDir = ".."
