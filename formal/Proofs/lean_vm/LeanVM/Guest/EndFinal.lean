@@ -204,6 +204,21 @@ theorem guest_rawPcsCapped (hD : DecoderObligations) {input : PublicInput}
     t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
 
+/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**: on a valid
+execution of the guest, each cell of `main`'s `pcs_opened`, up to the raw statements' count, holds
+`g^A` with `A ≤ PCS_MAX_OPENINGS`. -/
+theorem guest_pcsOpened_pow (hD : DecoderObligations) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
+    ∀ j ≤ B1.Main.lg (valG t.memory 1 (certOf 1)) 8, ∃ A ≤ B1.Main.pcsMaxOpenings,
+      LoadHolds t.memory.read (B1.Main.pcsOpened (valG t.memory 1 (certOf 1))) j (Verifier.gen ^ A) := by
+  obtain ⟨hb, -, -⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
+  have hm : MemOk t.memory.read :=
+    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+  exact B1.Main.main_pcsOpened_V hD.claimList hD.childClaimList
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+    t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
+    (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
+
 /-- **Every child's read is accepted**: on a valid execution of the guest, the deferring verifier's
 typed run accepts what each child's `verify_sub` frame read (`VerifySub.vsPiOf` at the replayed
 frame map), no scalar left. -/

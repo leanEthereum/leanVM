@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_queries.FamDefs
 
-  The check of the own residual family of `pcs_queries`' loop: under a tie other than the first's, `0 < e(xi)`.
+  The checks of `pcs_queries`' own residual families: the loop's tie and the count's bounds.
 -/
 
 module
@@ -13,10 +13,12 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
 
 /-!
-# The loop's tie family
+# The loop's tie family and the count family
 
 A path tied other than as the level's first has a path before it, so the loop's counter `xi` is not `1`. `tieFam` takes
 that fact: the residual `0 < e(xi)` under a condition that the tie's dispatch is in an arm `c`, `0 < c < capE`.
+
+`countFam` takes `e(n_last) < e(n_g) < e(n_last·g^countOff)`, in the function and in its loops.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
@@ -31,6 +33,20 @@ noncomputable def tieFam (_fn : Fn) : CRes → Bool
       | .arm t c => Nat.beq t (pqSlot + 1) && Nat.blt 0 c && Nat.blt c capE
       | _ => false
   | _ => false
+
+/-- The offset of the upper bound's cell, `n_last·g^countOff`. -/
+def countOff : ℕ := 2
+
+/-- `e(nl) < e(ng)` or `e(ng) < e(nl·g^countOff)`. -/
+noncomputable def countRes (ng nl : ℕ) : CRes → Bool
+  | .lt (.val a) (.val b) => Nat.beq a nl && Nat.beq b ng
+  | .lt (.val a) (.mono c) => Nat.beq a ng && c.eqK ⟨[(nl, 1)], countOff⟩
+  | _ => false
+
+/-- **The count's two bounds**, bare or under any conditions, of the count's value `ng` and the last query's `nl`. -/
+noncomputable def countFam (ng nl : ℕ) : CRes → Bool
+  | .under _ r => countRes ng nl r
+  | r => countRes ng nl r
 
 end
 
