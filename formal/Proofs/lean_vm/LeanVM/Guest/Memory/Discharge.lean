@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.Retemp
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # Discharging `HonestAt`

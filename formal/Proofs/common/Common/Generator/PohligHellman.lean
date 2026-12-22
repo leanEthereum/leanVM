@@ -1,5 +1,5 @@
 /-
-  Common.Generator.PohligHellman (a copy of lean_vm's `LeanVM.Parameters.PohligHellman`)
+  Common.Generator.PohligHellman
 
   The constants of the discrete logarithm in `K^×` (`Fast/DiscreteLog.lean`): for each prime
   factor `p` of `2^64 - 1`, the element `g^((2^64-1)/p)` of order `p`, and the giant-step

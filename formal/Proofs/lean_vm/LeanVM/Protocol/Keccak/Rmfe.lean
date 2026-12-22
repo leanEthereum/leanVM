@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Parameters.MulN
-import LeanVM.Parameters.MulNPoly
+public import Common.Generator.MulN
+import Common.Generator.MulNPoly
 public import LeanVM.Protocol.Keccak.Linear
 import LeanVM.ToMathlib.Finset
 import LeanVM.Parameters.Field

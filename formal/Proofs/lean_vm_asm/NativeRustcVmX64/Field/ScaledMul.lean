@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.ScaledMul.Exec
 public import NativeRustcVmX64.Spec.Scaled
-import NativeRustcVmX64.Field.LinSound
+import Elf.X64.Sym.LinSound
 public import NativeRustcVmX64.Arrays.Common
 
 /-! x86-64 cubic `Scaled::mul`: once per window, load one entry from each of three tables. -/

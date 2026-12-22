@@ -15,7 +15,7 @@ limb of `q` (`Lin.Sound`), for either limb (`LimbProj`).
 namespace NativeRustcVmX64.Field.ScaledFill
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Field
-  NativeRustcVmX64.Field.Lin NativeRustcVmX64.Field.LinS
+  NativeRustcX64.Sym.Lin NativeRustcVmX64.Field.LinS
 
 @[expose] public section
 

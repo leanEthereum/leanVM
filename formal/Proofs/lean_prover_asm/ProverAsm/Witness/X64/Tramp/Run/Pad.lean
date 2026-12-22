@@ -86,10 +86,10 @@ theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
     (hm : Match (head.envAt k g st.data) wHead.S0 st'.data)
     (hc : CondsOk (head.envAt k g st.data) [((SBool.cmp .ult .W64 (.var 25) (.load 6 0 8)).not, true)])
     (hpc : st'.pc = Host.addrOf (k + 749)) :
-    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' := by
+    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' ∧ g' 25 = g 25 := by
   obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
+  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_749.1
   have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1320 : Nat))], ∃ b sz,
       (head.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
         a.toNat < b.toNat + p.2.2) → scratchRet x.m0 x.S a := fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
@@ -112,12 +112,12 @@ theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at h
     exact h
   refine ⟨_, hA.next hm hpc (B := c749) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
-    (by heavy_decide) (fresh2_none (by decide)) ?_ ?_
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (H' := Hh x g) (fun _ h ↦ h))
+    chk_749.2 (fresh2_none (by decide)) ?_ ?_
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x g) (fun _ h ↦ h))
     ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt.frame (hm.kept_ro hA.wf) hW
       fun a h ↦ hx.stackOff (hWs a h),
       hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
-        fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩⟩
+        fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩, rfl⟩
   · intro q hq
     simp only [c749, base, baseAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;>

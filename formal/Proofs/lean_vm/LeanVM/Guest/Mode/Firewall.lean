@@ -14,7 +14,9 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus,
+    `Common.Generator.MulNBits, `Common.Generator.MulNPoly, `Common.Generator.MulN,
+    `Common.Generator.PowN, `Common.Generator.PohligHellman, `Common.Generator.Generator]
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier,
     `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness,
     `Spec.Guest.Node, `Security.GuestSoundness, `Spec.Schemes.LeanXmss, `Spec.Schemes.LeanSphincs, `Spec.Schemes.LeanDa,

@@ -20,7 +20,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases

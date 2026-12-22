@@ -48,7 +48,7 @@ theorem clmul_spec (hp : Placed code k) : Spec (Kraken.Labels.label! entryLabel)
   obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done hpre hF pF finish_rsp finish_keeps finish_mem
   refine .done _ ⟨hpc, hsp, (hF.reg_check low_word).trans (eval_clmulLowS env _ _), ?_, hso, hsv⟩
   refine (hF.reg_check high_word).trans ?_
-  rw [eval_shrS env _ (by decide), eval_revS]
+  rw [eval_shrS env _ (by decide), Lin.eval_revS]
   rfl
 
 end

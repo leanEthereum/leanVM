@@ -28,7 +28,7 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 variable {Trace Block : Type}
 
 /-- **The facts at the drop loops' cuts**: the runtime with the blocks `todo` to give back, the
-direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (30 to 56)
+direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
 buffer's bytes `W`'s. -/
 structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
@@ -38,7 +38,7 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   wptr : g 21 = BitVec.ofNat 64 r.wptr
   wlen : g 24 = BitVec.ofNat 64 r.wlen
   wcap : g 25 = BitVec.ofNat 64 r.wcap
-  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (30 + i / 8)) (i % 8)
+  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (100 + i / 8)) (i % 8)
   len : g 66 = BitVec.ofNat 64 (r.W C c x).length
   fpc : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc
   lt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64
@@ -78,10 +78,9 @@ theorem dropped_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
   simp only [ite_true] at hs
   rw [← hs]
   show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = _
-  rw [hm.regs .rax (.un (.bytes 0 4) .W64 (.var 29)) (by heavy_decide)]
-  show (Sym.bytesOf (g 29) 0 4).toNat % 2 ^ 32 = _
-  simp only [Sym.bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  omega
+  rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
+  show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
+  simp [ext, low, BitVec.toNat_setWidth]
 
 /-- **The frame's known words**: the bytes at the frame's offset `off + i` of a cut whose words
 are ghosts `g0, g0 + 1, …` from `off`. -/

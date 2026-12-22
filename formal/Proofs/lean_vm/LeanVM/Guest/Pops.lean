@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

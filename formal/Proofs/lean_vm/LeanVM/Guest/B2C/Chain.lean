@@ -12,7 +12,7 @@ import LeanVM.Guest.B2C.CplPath
 public import LeanVM.Guest.B2C.CellsHold
 import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.B2C.ChainDefs
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

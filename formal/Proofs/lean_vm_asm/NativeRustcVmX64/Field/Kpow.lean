@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Field.Kpow.Exec
 public import NativeRustcVmX64.Field.Call
 public import NativeRustcVmX64.Field.W32
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.Pow
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare.Names

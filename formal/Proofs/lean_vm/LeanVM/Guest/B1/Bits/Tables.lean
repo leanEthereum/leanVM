@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Pow
-import LeanVM.Parameters.MulN
+import Common.Generator.MulN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts

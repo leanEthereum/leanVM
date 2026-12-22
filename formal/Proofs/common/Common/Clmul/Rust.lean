@@ -8,7 +8,8 @@ and the portable `clmul_words` of `Bridge/rustc_vm/vm/src/field.rs`) on `BitVec 
 executor meets them (`&&&`, `*`, `^^^`, `|||`, shifts, `BitVec.reverse` for `reverse_bits`): the
 low word of the carry-less product by integer multiplication of the four classes of bit positions
 mod 4 (`clmulLow`), and the high word by bit reversal (`clmul`). `Common.Clmul` proves them the
-carry-less product.
+carry-less product. Over it, the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`) and the product
+in `K` (`kmul`).
 -/
 
 namespace NativeRustcVm.Field
@@ -37,6 +38,17 @@ def clmul (a b : BitVec 64) : BitVec 64 × BitVec 64 :=
   let low := clmulLow a b
   let high := (clmulLow a.reverse b.reverse).reverse >>> 1
   (low, high)
+
+/-- `reduce`: the 128-bit `hi·x^64 + lo` modulo `x^64 + x^4 + x^3 + x + 1`. -/
+def reduce (lo hi : BitVec 64) : BitVec 64 :=
+  let spill := (hi >>> 63) ^^^ (hi >>> 61) ^^^ (hi >>> 60)
+  let v := hi ^^^ spill
+  lo ^^^ v ^^^ (v <<< 1) ^^^ (v <<< 3) ^^^ (v <<< 4)
+
+/-- `kmul`: the product in `K`. -/
+def kmul (a b : BitVec 64) : BitVec 64 :=
+  let p := clmul a b
+  reduce p.1 p.2
 
 end
 

@@ -84,6 +84,7 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
   witness : SliceAt 48 8 PR.witnessElem r.dh r.wptr r.program.decoded.witness
   wlen : r.wlen = r.program.decoded.witness.length
   wcap : r.wlen ≤ r.wcap ∧ r.wcap < 2 ^ 63
+  wptrLt : r.wptr < 2 ^ 64
   shape : WitnessShape r.dh r.wptr r.wlen
   fresh : ∀ b ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB c b
   nodup : (r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap).Nodup
