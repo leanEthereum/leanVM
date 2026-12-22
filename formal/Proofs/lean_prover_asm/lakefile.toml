@@ -13,6 +13,7 @@ defaultTargets = [
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
@@ -186,11 +187,18 @@ name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
 
-# The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
+# The x86v3clmul tier's Keccak-f through the symbolic executor (`ProverAsm/Keccak/X64`): the 4-way loop's rounds, and the scalar
+# `keccak_f` meeting its contract (`Scalar`).
 [[lean_lib]]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# The x86v3clmul tier's transcript functions against their contracts (`Bridge/ProverAsm/Statement/TranscriptTier/`).
+[[lean_lib]]
+name = "ProverAsmTranscriptX64Tier"
+roots = []
+globs = ["ProverAsm.Transcript.X64Tier.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
