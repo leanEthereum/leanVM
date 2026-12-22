@@ -1054,7 +1054,7 @@ def loopsOf (body : List Core.Stmt) : List String :=
 
 /-- The tagged tuples of frame cells each function assumes in the semantic relations
 (`Glob.sem`, `WalkTags.lean`): the exponent table (tag `0`) at `verify_sub`'s argument 4 and at
-`__loop5_main`'s argument 5, which passes it on; the query records whose windows a walk dispatches on,
+`__loop7_main`'s argument 5, which passes it on; the query records whose windows a walk dispatches on,
 keyed by its path depth `pd` (`qwTag`), on `[queries, n_last]`: `opening_queries` (arguments 3 and 7), its
 loop (arguments 3 and 4) and `opening_first` (arguments 3 and 6); `level_queries`' records (argument 3,
 `lqTag`), `n_last` its constant `g^(n_queries - 1)`, which it hands `opening_queries`; the window table
@@ -1063,7 +1063,7 @@ grinds read it. -/
 def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := Id.run do
   let mut m : Std.HashMap String (List (ℕ × List ℕ)) := {}
   m := m.insert "verify_sub" [(0, [6])]
-  m := m.insert "__loop5_main" [(0, [7])]
+  m := m.insert "__loop7_main" [(0, [7])]
   for cf in P do
     let name := fnName cf.id
     if let some (_, pd) := oqParams name then
@@ -2533,7 +2533,7 @@ end GuestCert
 namespace GuestCert
 
 /-- The functions whose top-level `match`es have their arms counted separately (`Data.cplArms`). -/
-def armedKeys : List String := ["main_loop2"]
+def armedKeys : List String := ["main_loop3"]
 
 /-- A function's call sites `(args, rets, q, r, target)`, table jumps and chained `match`es, as its
 `B2C.Plumb` lists them. -/

@@ -16,7 +16,7 @@ public import LeanVM.Guest.Memory.LoopPre
 # `main`'s static callees' counts and words
 
 From the certificates counting each opcode's instructions (`Memory/GuestCnt`): constants for
-`exponent_tables` and `statement_digest`, per iteration for the loops `main_loop0`..`main_loop3` from
+`exponent_tables` and `statement_digest`, per iteration for the loops `main_loop0`..`main_loop4` from
 `g^a` to `g^e`
 (`e - a` iterations, `LoopWeightLe`), and affine in `n` for `aggregate_claims` on `g^n`
 (`kcAgg_le`). From the certificates counting words (`Memory/GuestWords`), at `B2C.fs`: the
@@ -24,7 +24,7 @@ constants' `TotalLe` and the loops' runs, words per iteration and the run's one 
 (`LoopRunLe`, `LoopRunLe.totalLeOn` from a start below the end), or that phantom charged to each
 iteration (`LoopTotalLe`, `LoopTotalLe.totalLeOn`).
 
-`claim_list_digest`, `child_claim_list_digest`, `da_verify`, `verify_sub`, `main_loop4` and `main_loop5` have no
+`claim_list_digest`, `child_claim_list_digest`, `da_verify`, `verify_sub`, `main_loop6` and `main_loop7` have no
 static bound (their loops end at hinted values), nor `aggregate_claims` a words certificate (its
 `HeapBuf` sizes are powers of its argument).
 -/
