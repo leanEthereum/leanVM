@@ -81,7 +81,7 @@ end
 
 end PadCtx
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- **What the precondition says of a padding task's values.** -/
@@ -136,7 +136,7 @@ end
 
 /-! ## Words and loads -/
 
-section
+public section
 variable [Kraken.Labels]
 
 /-- A load of a word that `WordAt` gives. -/
@@ -175,7 +175,7 @@ theorem align_eq {D : BitVec 64} (hD : D.toNat + 63 < 2 ^ 64) :
   simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
   omega
 
-theorem toNat_ofNat_lt {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
+public theorem toNat_ofNat_lt {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 /-- The loop's bound: `4096 - h` with its low 6 bits cleared, as the code computes it in 32 bits. -/
@@ -217,7 +217,7 @@ theorem or_add {B h : Nat} (hB : B % 64 = 0) (hBl : B < 2 ^ 64) (hh : h < 64) :
 
 /-! ## A slot's numbers -/
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 /-- The numbers of slot `s`: where its block and its padding lanes are, the three parts of the
@@ -309,7 +309,7 @@ theorem wM2_leaf : wM2.S0.mem = [] ∧ wM2.S0.reg .rsp = some (.ptr 0 8) ∧
 @[expose] public def rGot [Kraken.Labels] (x : PadCtx) : List (BitVec 64 × Nat) :=
   [(x.F, 1320), (gotAddr "memcpy", 8)]
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 theorem F_toNat (hx : PadOk x) : x.F.toNat = x.f.toNat - 8 := by
@@ -388,7 +388,7 @@ end
 
 /-! ## Places -/
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 /-- The address `a` is in the stack's range: `memcpy`'s scratch, the return slot and the frame. -/
@@ -428,7 +428,7 @@ end
 
 /-! ## The checks: slot `s` within the padding -/
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 /-- The head's ghosts. -/
@@ -476,7 +476,7 @@ theorem head_match {s : Nat} {d : MachineData} (h : SlotHead x s d) {ret : BitVe
 
 end
 
-section
+public section
 variable [Host] {k : Nat} {x : PadCtx}
 
 omit [Host] in
@@ -537,7 +537,7 @@ end
 
 /-! ## The copy's first part: `memcpy` to the boundary and the loop -/
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 /-- The ghosts at directive `792`. -/
@@ -732,7 +732,7 @@ end
 
 /-! ## The copy's tail and the next slot -/
 
-section
+public section
 variable [Kraken.Labels] {x : PadCtx}
 
 /-- The tail's bytes. -/
@@ -912,7 +912,7 @@ theorem P_succ (s : Nat) : x.P (s + 1) = x.P s + 4096#64 := by
 
 end
 
-section
+public section
 variable [Host] {k : Nat} {x : PadCtx}
 
 theorem slot_copy1 (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s : Nat}
