@@ -53,22 +53,12 @@ def main() -> None:
     def defined(text: str) -> set[str]:
         return {m.group(1) for m in re.finditer(r"^(\.L[A-Za-z0-9_$.]+):", text, re.M)}
 
-    def separate(text: str) -> str:
-        """Gives each function's own local labels a suffix of its place, as the ingestion names them by the function's
-        short name, which two functions of different directories share."""
-        out = []
-        for i, chunk in enumerate(text.split("\t.section ")[1:]):
-            chunk = "\t.section " + chunk
-            own = defined(chunk)
-            out.append(LOCAL.sub(lambda m: f"{m.group(0)}.f{i}" if m.group(0) in own else m.group(0), chunk))
-        return "".join(out)
-
     def externalize(text: str) -> str:
         own = defined(text)
         return LOCAL.sub(lambda m: m.group(0) if m.group(0) in own else m.group(0)[1:], text)
 
     open(rustc_out, "w", encoding="utf-8").write(externalize(rustc))
-    open(ingested_out, "w", encoding="utf-8").write(externalize(separate(mine)))
+    open(ingested_out, "w", encoding="utf-8").write(externalize(mine))
 
 
 if __name__ == "__main__":

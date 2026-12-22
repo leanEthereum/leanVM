@@ -415,6 +415,8 @@ variable {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 structure Fn (I C : Type) where
   sym : String
   short : String
+  /-- The prefix of its local labels' names, `short` unless another function of another directory has that name. -/
+  lbl : String
   /-- The assembly of each directive (renamed), aligned with `prog`. -/
   lines : Array String
   prog : Array (Kraken.Directive I C)
@@ -551,13 +553,14 @@ structure Scheme (I C : Type) where
 
 /-- Parse one function using the same representation as whole-program ingestion. -/
 def ingestFunction (arch : Arch I C) (env : Environment) (names : Std.HashMap String String)
-    (f : AsmFn) : IO (Fn I C) := do
+    (f : AsmFn) (lbl? : Option String := none) : IO (Fn I C) := do
   let some short := names[f.name]? <|> shortName f.name
     | throw <| IO.userError s!"no Lean name for {f.name}"
-  let lines ← IO.ofExcept (cleanLines arch f short)
+  let lbl := lbl?.getD short
+  let lines ← IO.ofExcept (cleanLines arch f lbl)
   let prog ← parseLines arch f.name lines
   let srcs ← IO.ofExcept (prog.mapM (directiveSrc env))
-  return { sym := f.name, short, lines, prog, srcs }
+  return { sym := f.name, short, lbl, lines, prog, srcs }
 
 /-- Ingest a scheme's assembly. -/
 def ingestScheme (arch : Arch I C) (env : Environment) (names : Std.HashMap String String)
@@ -670,7 +673,7 @@ def modPath (mod : String) : String := (mod.replace "." "/") ++ ".lean"
 
 def fnLabelName (f : Fn I C) (l : String) : String :=
   if l == f.sym then "entryLabel" else
-    let pre := s!".L{f.short}_"
+    let pre := s!".L{f.lbl}_"
     let suffix := if l.startsWith pre then (l.drop pre.length).toString
       else if l.startsWith ".L" then (l.drop 2).toString else l
     "label_" ++ String.ofList (suffix.toList.map fun c => if c.isAlphanum then c else '_')

@@ -100,6 +100,17 @@ def main() -> None:
         taken[(d, name)] = sym
         rows.append((sym, name, d, parses[sym], demangled[sym]))
 
+    # Local labels are `.L<short>_k`: a short name two directories share would name two functions' labels alike (one of
+    # them could never be placed in the program), so those functions' labels get the directory in front.
+    dirs_of: dict[str, set[str]] = {}
+    for _, name, d, _, _ in rows:
+        dirs_of.setdefault(name, set()).add(d)
+    lbl = {(d, name): (d + name if len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
+    seen: dict[str, str] = {}
+    for sym, name, d, ok, _ in rows:
+        if ok and seen.setdefault(lbl[(d, name)], sym) != sym:
+            sys.exit(f"{sym} and {seen[lbl[(d, name)]]} have the same local label prefix {lbl[(d, name)]}")
+
     code = os.path.join(out, "ProverX64V3Clmul", "Code")
     for sym, name, d, ok, dm in rows:
         if not ok:
@@ -118,7 +129,8 @@ def main() -> None:
                 f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes. "
                 "`wrappers.sh --check` fails when this file is stale.\n"
                 "-/\n\n"
-                f'ingest_x64_prover "{d}" "{sym}" "{name}"\n'
+                f'ingest_x64_prover "{d}" "{sym}" "{name}"'
+                + (f' "{lbl[(d, name)]}"' if lbl[(d, name)] != name else "") + "\n"
             )
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
