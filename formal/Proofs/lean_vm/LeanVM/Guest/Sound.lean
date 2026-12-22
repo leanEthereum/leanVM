@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Emit.All
 import LeanVM.Guest.Emit.SoundGlue
 import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Checked.Static
 public import LeanVM.Guest.SoundBase
@@ -35,11 +36,12 @@ on that run (`Check.EnteredAt`).
   `WalkKnown`.
 * `b2_mainL`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
   written. Its second window starts after `exponent_tables`, whose return it knows to be the
-  table (`ExpTablesSound`).
+  table (`ExpTablesSound`); its third at its call of the raw leanPCS loop, which it hands the
+  window table (`MainTabsKnown`).
 
-`VsDimsKnown`, `VsKnown` and `ExpTablesSound` are statements about the core IR alone
-(`coreProgram.Rel`), B1's to prove (`verify_sub`'s callees `verify_tables` and
-`certify_placement`, and `exponent_tables`);
+`VsDimsKnown`, `VsKnown`, `ExpTablesSound` and `MainTabsKnown` are statements about the core IR
+alone (`coreProgram.Rel`), B1's to prove (`verify_sub`'s callees `verify_tables` and
+`certify_placement`, `exponent_tables`, and `main`'s product `tabs`);
 `WalkKnown` is stated at the certificates' cuts, B1's core IR facts on the walks read through
 the certificates' cells. The theorems here take them as hypotheses.
 
@@ -94,6 +96,16 @@ def ExpTablesSound : Prop :=
   ∀ (rd : Reader) (q : E), coreProgram.Rel rd fn_idx% «exponent_tables» [] [q] →
     B1.ExpTables rd q ∧ B1.ExpWinTab rd q
 
+/-- **`main`'s obligation at its call of the raw leanPCS loop** (B1's): over the window section of
+the exponent table at `g_squares`, its first `mainTabsAt` statements, up to the call, put the
+window table at `tabs` (the value `mainTabs`), which the loop assumes (`tagTabs`) and the leanPCS
+opening's functions pass down to `level_positions`. -/
+def MainTabsKnown : Prop :=
+  ∀ {κ : ℕ} (L : MemoryImage κ) (σ : Val),
+    B1.ExpWinTab L.read (σ (.n (val% «main» "g_squares"))) →
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf 1).body.take mainTabsAt) True (fun _ ↦ True) →
+      B1.WinTabs L.read (σ (.n mainTabs))
+
 /-- **B1's obligations at function `j`'s cuts**: on every memory image, from the semantic tuples
 and memory bounds of `j`'s entry and the statements before each cut `i > 0` of `j`'s certificate,
 under its frame's valuation, the cut's memory bounds, conditional memory bounds and semantic
@@ -110,15 +122,21 @@ def CutsKnown (j : ℕ) : Prop :=
 
 /-! ## `verify_sub`'s obligation -/
 
+/-- A body's first `m` statements hold under any longer prefix of it. -/
+theorem holdsList_take {κ : ℕ} {L : MemoryImage κ} {σ : Val} {body : List Stmt} {m n : ℕ} (hn : m ≤ n)
+    (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read σ (body.take n) True (fun _ ↦ True)) :
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ (body.take m) True (fun _ ↦ True) := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hn
+  rw [List.take_add, holdsList_append] at hl
+  exact holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ trivial) (fun _ h ↦ h) hl
+
 /-- `verify_sub`'s first `m` statements hold under any longer prefix of its body. -/
 theorem vs_take {κ : ℕ} {L : MemoryImage κ} {σ : Val} {m n : ℕ} (hn : m ≤ n)
     (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take n) True
       (fun _ ↦ True)) :
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take m) True
-      (fun _ ↦ True) := by
-  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hn
-  rw [List.take_add, holdsList_append] at hl
-  exact holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ trivial) (fun _ h ↦ h) hl
+      (fun _ ↦ True) :=
+  holdsList_take hn hl
 
 theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage κ}
     (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) {fp : K}
@@ -172,14 +190,15 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
 /-! ## The walks' obligations -/
 
 /-- **The walks' obligations** (`opening_queries*`, their loops and `opening_first`,
-`level_queries`, `open_stacked`): the cut obligations (`CutsKnown`) of every function the
+`level_queries`, `open_stacked`, the leanPCS opening's functions): the cut obligations (`CutsKnown`) of every function the
 certificates hand something on at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker
 K hands on there the window bounds of the Merkle walks (`knownIf`: a path's dispatch selector
 `L[w·g^i]` below `g^64`, `w` the window pointer of a query's record, the query a range-checked
 slot names) and the tuples at the calls (`sems`: the records' windows, `QWins`, keyed by the path
 depth, which `open_stacked` gets from `level_positions`' decodes); they are proved from decided
 checks of the certificates against the core IR (`WalkKnown.lean`'s `qw_cutsKnown`, `WalkOs.lean`'s
-`os_cutsKnown`; `walkKnown_proved`). -/
+`os_cutsKnown`; `walkKnown_proved`). The leanPCS opening's functions, which pass the window table
+from `main`'s raw loop down to `level_positions`, hand on what they assume (`pass_cutsKnown`). -/
 def WalkKnown : Prop :=
   ∀ j ∈ Checked.oblFns, j ≠ 1 → j ≠ fn_idx% «verify_sub» → CutsKnown j
 
@@ -197,23 +216,41 @@ theorem cutsKnown_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) {j 
 
 /-! ## `main`'s obligation -/
 
-theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {fp : K} {i : ℕ}
-    (hi : i ≤ (certOf 1).cuts.length)
+/-- `main`'s cuts: the exponent table from its call of `exponent_tables` (`ExpTablesSound`), and
+at its call of the raw leanPCS loop the window table at `tabs` (`MainTabsKnown`). -/
+theorem known_main (hexp : ExpTablesSound) (htabs : MainTabsKnown) {κ : ℕ} {L : MemoryImage κ} {fp : K}
+    {i : ℕ} (hi : i ≤ (certOf 1).cuts.length)
     (h0 : 0 < i)
     (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf 1))
       ((coreOf 1).body.take ((certOf 1).cutAt i).start) True (fun _ ↦ True)) :
     MemKnown L fp ((certOf 1).cutAt i).known ∧ MemIf L fp ((certOf 1).cutAt i).knownIf ∧
       SemHolds glob L fp ((certOf 1).cutAt i).sems := by
-  obtain ⟨hlen, hkn, hki, hsm⟩ := main_cut
-  obtain rfl : i = 1 := by rw [hlen] at hi; omega
-  rw [hkn, hki, hsm]
-  refine ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, fun p hp ↦ ?_⟩
-  simp only [List.mem_singleton] at hp
-  subst hp
-  rw [main_call, holdsList_append] at hl
-  have hcall := ((holdsList_noRet _ main_exp_noRet _ _).mp hl).2
-  simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hcall
-  exact (semRel_exp _ _).mpr (hexp L.read _ hcall.1)
+  obtain ⟨hlen, ⟨hkn1, hki1, hsm1⟩, hkn2, hki2, hsm2⟩ := main_cut
+  -- the exponent table, from the call before either cut
+  have hE {n : ℕ} (hn : pos% «main» "g_squares" < n)
+      (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf 1)) ((coreOf 1).body.take n) True
+        (fun _ ↦ True)) :
+      B1.ExpTables L.read (valG L fp (certOf 1) (.n (val% «main» "g_squares"))) ∧
+        B1.ExpWinTab L.read (valG L fp (certOf 1) (.n (val% «main» "g_squares"))) := by
+    rw [main_call hn, holdsList_append] at hl
+    have hcall := ((holdsList_noRet _ main_exp_noRet _ _).mp hl).2
+    simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hcall
+    exact hexp L.read _ hcall.1
+  rw [hlen] at hi
+  obtain rfl | rfl : i = 1 ∨ i = 2 := by omega
+  · rw [hkn1, hki1, hsm1]
+    refine ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, fun p hp ↦ ?_⟩
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact (semRel_exp _ _).mpr (hE main_exp_lt hl)
+  · rw [hkn2, hki2, hsm2]
+    have hT := hE (lt_of_lt_of_le main_tabs_le.1 main_tabs_le.2) hl
+    refine ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, fun p hp ↦ ?_⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact (semRel_exp _ _).mpr hT
+    · rw [semRel_tabs]
+      exact htabs L (valG L fp (certOf 1)) hT.2 (holdsList_take main_tabs_le.2 hl)
 
 /-! ## The contracts -/
 
@@ -247,7 +284,7 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
 /-- **B2 at `main`, located**: a halting run from `main`'s entry at `fp = 1`, the jump table
 written and every contract holding for runs shorter than it, gives `main`'s body under its frame's
 valuation, its calls located. -/
-theorem b2_mainL (hexp : ExpTablesSound) :
+theorem b2_mainL (hexp : ExpTablesSound) (htabs : MainTabsKnown) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem →
       JumpTables L → ∀ k,
       (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
@@ -265,7 +302,7 @@ theorem b2_mainL (hexp : ExpTablesSound) :
     (jtHolds_of hjtab) (by rw [Facts.entryEnv, henv]; exact EnvHolds.nil)
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)
     (by rw [hsem]; intro _ h; simp at h)
-    (fun i hi h0 hl ↦ known_main hexp hi h0 (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
+    (fun i hi h0 hl ↦ known_main hexp htabs hi h0 (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
     (by rw [fnOf_1]; exact hsafe)
   rw [hnret] at hbody
   exact hbody
