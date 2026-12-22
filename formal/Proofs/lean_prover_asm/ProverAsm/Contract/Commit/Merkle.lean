@@ -281,11 +281,11 @@ def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
 
 /-- `complete`'s entry state: the direction flag clear (it calls the Keccak code); the builder in state `st` at
-RDI, its 328 bytes data memory, its regions apart and off the stack, its nodes' buffer a `Vec`'s size (`NodesBound`); `level`, `first`, `n`
-in RSI, RDX, RCX: an aligned power-of-two group of nodes of a level the tree keeps (`complete`'s safety
-contract, which `absorb` meets: the block it claimed, at the cut), whose arrivals' counts do not wrap
-(`CountsFit`, from the units' `Stage`); the tables of `absorbTables` in place, apart from the builder's
-regions, and `memcpy`'s GOT slot, which `hash_many_from_state_uninit` reads. -/
+RDI, its 328 bytes data memory, its regions apart and off the stack, its nodes' buffer a `Vec`'s size
+(`NodesBound`); `level`, `first`, `n` in RSI, RDX, RCX: an aligned power-of-two group of nodes of a level the
+tree keeps, every group `complete` climbs written and the counts it adds into below `2^64` (`CompleteOk`:
+`complete`'s safety contract, which `absorb` meets from the units' `Stage`); the tables of `absorbTables` in
+place, apart from the builder's regions, and `memcpy`'s GOT slot, which `hash_many_from_state_uninit` reads. -/
 def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
   let rs := builderRegions (reg m .rdi) np up ups fp st
@@ -294,7 +294,7 @@ def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 6
     (∀ r ∈ rs, OffStack m S r.1 r.2) ∧ rs.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n ∧
     st.cut ≤ level ∧ (∃ k, n = 2 ^ k) ∧ first % n = 0 ∧ first + n ≤ st.width level ∧
-    Builder.CountsFit keccakF1600 64 st level first n ∧
+    Builder.CompleteOk keccakF1600 64 st level first n ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ (∀ r ∈ rs, ProverAsm.Statement.ApartTables r.1 r.2 absorbTables) ∧
     GotAt m S rs ["memcpy"]
 
