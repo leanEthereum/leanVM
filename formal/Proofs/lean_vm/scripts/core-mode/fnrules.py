@@ -44,6 +44,9 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
   gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots (`CoreMode.mlGl`, `cmGl`),
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
+  arm_root(k)      its split's arms each start on the path holding the arm's condition (`HCert.rooted`): the path's
+                   facts on the selector are used and its residuals are stated under the arm; the selector is then
+                   read on every returning path (`CoreMode.selRuns`)
   arm_range(k, x, n) `(lo, hi)`: of its dispatch of `n` arms on the value `x`, only the arms `lo <= j < hi` can run; the
                    others are left out (`Wit.skip`) by the residuals `lo - 1 < e(x)` and `e(x) < hi`, stated under
                    the site's path, which its family proves (`fam`)

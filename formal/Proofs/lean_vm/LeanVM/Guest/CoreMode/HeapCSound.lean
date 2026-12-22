@@ -921,9 +921,11 @@ theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : FnId} {ps : List 
 /-- **The heap check with calls and loops is sound, call by call**: on a path of a function passing `heapOkC`
 that returns, its events holding, given its entry facts and its residuals, every event's needs are written before
 it once the calls before it have their callees' returned words (`ReadsOkP`), and, every call having them, its
-guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. -/
+guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. The conditions of the path
+the pass starts on (`root`) hold. -/
 theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC1 pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
+    {root : List CCond} (hok : heapOkC1 pows sigOf f H root = true) (hself : sigOf f.id = H.sig) {σ : Val}
+    {rd : Reader} (hroot : ∀ c ∈ root, c.Holds σ)
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ) (hG : GwOk H.sig rd σ) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -937,7 +939,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} 
   have hpar' : f.params = (List.range f.params.length).map V.n := by
     rw [List.range_eq_range']; exact paramsN_eq _ 0 hpar
   generalize hXdef : (⟨pows, H.readT, trieFrom H.sig.pre 0 .nil, trieFrom H.calls 0 .nil, trieFrom H.rets 0 .nil,
-    trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, [],
+    trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, root,
     keysT H.eqs .nil, H.fas, H.ders, H.fac, H.far⟩ : CX) = X at hc
   have hX : XOk sigOf H rd f σ X := by
     subst hXdef
@@ -954,7 +956,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} 
               simp only [Bool.and_eq_true] at ho
               exact (ltF_congr (idxOver_val hpar' ho.1) (idxOver_val hpar' ho.2)).mp (hE q hq)
             resF := hR
-            path := fun c hc ↦ by simp at hc
+            path := hroot
             fas := rfl
             ders := rfl
             fac := rfl
@@ -1088,7 +1090,7 @@ section Split
 
 theorem selArmsOk_get {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} :
     ∀ (arms : List HArm) (r0 i : ℕ) {a : HArm}, selArmsOk pows sigOf f H r0 arms = true → arms[i]? = some a →
-      heapOkC1 pows sigOf (selF H.sel (r0 + i) f) (H.arm a) = true
+      heapOkC1 pows sigOf (selF H.sel (r0 + i) f) (H.arm a) (armRoot H (r0 + i)) = true
   | [], _, _, _, _, h => by simp at h
   | b :: as, r0, 0, a, h, ha => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at ha
@@ -1105,8 +1107,8 @@ end Split
 
 
 /-- **The heap check with calls and loops is sound, call by call** (`heapOkC1_soundP`), its certificate split at a
-selector or not: on a split, the arm the selector's word picks walks as the body (`walk_sel`), and its reads cover the
-certificate's. -/
+selector or not: on a split, the arm the selector's word picks walks as the body (`sel_arm`), the conditions of the
+path its check starts on hold (`armRoot`), and its reads cover the certificate's. -/
 theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
@@ -1116,18 +1118,21 @@ theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {
       RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
       RetEqOk H.sig (f.params.map σ ++ vs.map σ)) := by
   rcases heapOkC_cases hok with ⟨-, h1⟩ | ⟨hs, ha⟩
-  · exact heapOkC1_soundP hp h1 hself hw hh hE hR hD hG
-  obtain ⟨-, -, -, -, hn0, hncap, hle, hrd⟩ := splitOk_spec hs
-  obtain ⟨r, hr, hu⟩ := exists_sel (σ := σ) H.sel hn0 hncap
-  have hw' : walk σ (selL H.sel r f.body) = .ret es vs := by
-    rcases walk_sel hu f.body hle with h | h
-    · rw [h, hw]
-    · rw [hw] at h; cases h
+  · exact heapOkC1_soundP hp h1 hself (fun _ hc ↦ absurd hc List.not_mem_nil) hw hh hE hR hD hG
+  obtain ⟨-, -, -, -, hn0, hncap, hle, hsr, hrd⟩ := splitOk_spec hs
+  obtain ⟨r, hr, hw', hx⟩ := sel_arm (σ := σ) hn0 hncap hle hw
+  have hroot : ∀ c ∈ armRoot H r, c.Holds σ := fun c hc ↦ by
+    cases hrt : H.rooted with
+    | false => simp only [armRoot, hrt, Bool.cond_false, List.not_mem_nil] at hc
+    | true =>
+      simp only [armRoot, hrt, Bool.cond_true, List.mem_singleton] at hc
+      rw [hc]
+      exact hx (hsr hrt)
   obtain ⟨a, haget⟩ : ∃ a, H.arms[r]? = some a := ⟨H.arms[r], List.getElem?_eq_getElem hr⟩
   have hok1 := selArmsOk_get H.arms 0 r ha haget
   have hin := readsArms_get H.arms 0 r hrd haget
   rw [Nat.zero_add] at hok1 hin
-  have h := heapOkC1_soundP (f := selF H.sel r f) (H := H.arm a) hp hok1 hself hw' hh hE hR hD hG
+  have h := heapOkC1_soundP (f := selF H.sel r f) (H := H.arm a) hp hok1 hself hroot hw' hh hE hR hD hG
   refine ⟨readsOkP_arm h.1 fun d p off hm hs ↦ ?_, h.2⟩
   have hst := Bridge.walk_atomS (σ := σ) (selL H.sel r f.body) (by rw [hw']; exact hm)
   have hall := List.all_eq_true.mp hin _ hst

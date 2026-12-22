@@ -58,22 +58,23 @@ deriving instance DecidableEq for CSt
 
 end
 
-/-- **The context `heapOkC` builds** for `f` and its certificate. -/
-noncomputable def cxOf (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : CX :=
+/-- **The context `heapOkC` builds** for `f` and its certificate, on the path `root` (`heapOkC1`'s: empty, or an
+arm's condition). -/
+noncomputable def cxOf (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (root : List CCond := []) : CX :=
   ⟨pows, H.readT, trieFrom H.sig.pre 0 .nil, trieFrom H.calls 0 .nil, trieFrom H.rets 0 .nil,
-    trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, [],
+    trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, root,
     keysT H.eqs .nil, H.fas, H.ders, H.fac, H.far⟩
 
-/-- `k (cxOf pows sigOf f H)`, the context's tries evaluated first (as `heapOkC` does). -/
-noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
-    β :=
+/-- `k (cxOf pows sigOf f H root)`, the context's tries evaluated first (as `heapOkC` does). -/
+noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β)
+    (root : List CCond := []) : β :=
   H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
     (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦
       (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        k ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩
+        k ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, root, EQ, H.fas, H.ders, H.fac, H.far⟩
 
-theorem withCx_eq {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
-    withCx pows sigOf f H k = k (cxOf pows sigOf f H) := by
+theorem withCx_eq {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β)
+    (root : List CCond) : withCx pows sigOf f H k root = k (cxOf pows sigOf f H root) := by
   simp only [withCx, Trie.seq_eq, cxOf]
 
 
@@ -220,17 +221,18 @@ noncomputable def dropO {α : Type} (l : List α) (n : ℕ) : List α :=
     (fun _ ih l ↦ ih (List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) l)) n l
 
 /-- **The context with its tries stated.** -/
-theorem cxOf_lit {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+theorem cxOf_lit {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {root : List CCond}
     {R : Trie (List (ℕ × ℕ × Wit))} {P : Trie CCell} {C T : Trie (List Wit)} {RS : Trie CRes} {DV HV EQ : Trie Unit}
     (hR : H.readT = R) (hP : trieFrom H.sig.pre 0 .nil = P) (hC : trieFrom H.calls 0 .nil = C)
     (hT : trieFrom H.rets 0 .nil = T) (hRS : trieFrom H.res 0 .nil = RS) (hDV : keysT H.divs .nil = DV)
     (hHV : keysT H.hvs .nil = HV) (hEQ : keysT H.eqs .nil = EQ) :
-    cxOf pows sigOf f H = ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩ := by
+    cxOf pows sigOf f H root =
+      ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, root, EQ, H.fas, H.ders, H.fac, H.far⟩ := by
   subst hR hP hC hT hRS hDV hHV hEQ; rfl
 
 /-- `withCx` at a stated context. -/
-theorem withCx_cx {β : Type} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {X0 : CX}
-    (h : cxOf pows sigOf f H = X0) (k : CX → β) : withCx pows sigOf f H k = k X0 := by
+theorem withCx_cx {β : Type} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {root : List CCond}
+    {X0 : CX} (h : cxOf pows sigOf f H root = X0) (k : CX → β) : withCx pows sigOf f H k root = k X0 := by
   rw [withCx_eq, h]
 
 end
