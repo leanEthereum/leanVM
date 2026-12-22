@@ -1,4 +1,15 @@
-"""`verify_lean_pcs_statement`'s rules: the count of a raw leanPCS statement by its tree's shape (`scripts/count`)."""
+"""`verify_lean_pcs_statement`'s rules: its contracts (`sigc.py`), and the count of a raw leanPCS statement by its
+tree's shape (`scripts/count`)."""
+
+# `verify_lean_pcs_statement(slot, tabs)` and its loop over the claims (`xc, n_claims, hl, tabs`): the window tables'
+# runs read at `tabs`, the statement's three cells written at `slot`; the loop writes each claim's five hash cells at
+# `hl·xc^5`. Drafted by the inference (`sigdraft.py`) at its callees' contracts, as literals.
+CONTRACTS = {
+    'verify_lean_pcs_statement':
+        '[0, 1, 2, 3], none, [], [⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 4), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 64), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 2), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 8), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 16), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 32), 1, 0⟩, ⟨⟨0, 0, [((.fr 3), 1)]⟩, (.num 0), (.num 128), 1, 0⟩], [], [4], [⟨0, 0, [((.fr 2), 1)]⟩, ⟨0, 1, [((.fr 2), 1)]⟩, ⟨0, 2, [((.fr 2), 1)]⟩], [], [], [], [], [], [], [], []',
+    'verify_lean_pcs_statement_loop0':
+        '[0, 1, 2, 3, 4, 5], (some 6), [], [⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 4), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 64), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 2), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 8), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 16), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 32), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 128), 1, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 0, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 1, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 2, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 3, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 4, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩], [], [], [], [], [], []',
+}
 
 # ---- its counts (`scripts/count`, `Budget/PcsShape.lean`)
 
