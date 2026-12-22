@@ -276,7 +276,7 @@ theorem length_spongeBytes : spongeBytes.length = 240 :=
 
 /-- `prove_execution`'s frame at `ood_sample`'s start, 2888 bytes: `log_n = 1` at `120`, R13's value at `136`, the
 stack's buffer `0x62000` at `160`, the `ProverState` at `960` (the sponge, the proof's `Vec`: capacity 8, buffer
-`0x61000`, length 0), RBP's value at `1696`, zeros elsewhere. -/
+`0x61000`, length 0; the openings' `Vec` empty, zeros), RBP's value at `1696`, zeros elsewhere. -/
 def frameO (r13 rbp : Nat) : List UInt8 :=
   List.replicate 120 0 ++ wordBytes (1 : Nat).toUInt64 ++ List.replicate 8 0 ++ wordBytes r13.toUInt64 ++
     List.replicate 16 0 ++ wordBytes (0x62000 : Nat).toUInt64 ++ List.replicate 792 0 ++ spongeBytes ++
@@ -1094,7 +1094,7 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [
     ⟨?_, ?_⟩, tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, ?_⟩, rfl,
     ⟨8, ?_, ?_, ?_, by decide, by decide, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-    ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
+    ?_, ?_, ?_, ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
     ?_, rodataSafe _ (by decide)⟩
   · rw [hreg]
@@ -1114,6 +1114,9 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [
   · rw [hps]; exact hwd 1208 0x61000 (by decide) (by decide) (by decide)
   · rw [hps]; exact hwd 1216 0 (by decide) (by decide) (by decide)
   · rw [hps]; exact hwd 1200 8 (by decide) (by decide) (by decide)
+  · rw [hps]; exact hwd 1224 0 (by decide) (by decide) (by decide)
+  · rw [hps]; exact ⟨0, hwd 1232 0 (by decide) (by decide) (by decide)⟩
+  · rw [hps]; exact hwd 1240 0 (by decide) (by decide) (by decide)
   · rw [hst]; exact ⟨noWrap_of (by decide), hold 57 (by decide)⟩
   · rw [hreg]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · intro r hr
