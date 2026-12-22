@@ -44,7 +44,8 @@ are its obligations, not assumptions of `transform`'s statement:
   id, then a zero offset: a local-dynamic access) mapped;
 - the output, the message, the closure's words and captures, the `tls_index`, the stack and the
   workers' scratches pairwise apart where one is written, none of them the runtime's or a byte of
-  its GOT slots (worker `0`'s scratch, which the closure grows by `do_reserve_and_handle`, included);
+  its GOT slots (worker `0`'s scratch, which the closure grows by `do_reserve_and_handle`, included),
+  and every worker's scratch off the stack;
 - `__cxa_thread_atexit_impl`'s address not null, as in the pinned link (`register` tail-calls it then);
 - the direction flag clear, as the callees take it.
 
@@ -74,7 +75,8 @@ def scratchSym : Label :=
 
 /-- `do_reserve_and_handle`'s copy in `pcs`, which takes the element's alignment and size in RCX and R8. -/
 def pcsReserveSym : Label :=
-  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECs1Q7I9Pn6ABD_14pcs_x86v3clmul"
+  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handle" ++
+    "NtNtBa_5alloc6GlobalECs1Q7I9Pn6ABD_14pcs_x86v3clmul"
 
 /-- The closure's own stack: six pushes, `120` bytes, the return address of a call. -/
 abbrev tlmFrame : Nat := 176
@@ -182,8 +184,9 @@ runtime's precondition for `tlmStack S` bytes; the scratches (`TlsScratch`), wor
 thread's (`tbs 0`); the `tls_index`; the closure at RDI; the geometry; the tiles `[lo, hi)` in RSI and
 RDX, the job's; the output and the message mapped; the regions not wrapping, the output apart from
 the others, and every region apart from the stack, the scratches, the runtime's memory and its GOT
-slots; worker `0`'s scratch apart from the stack and the GOT slots; `__cxa_thread_atexit_impl` not
-null. -/
+slots; every worker's scratch apart from the stack (the closure's frame and its callees' stacks
+must not write another worker's), worker `0`'s apart from the GOT slots; `__cxa_thread_atexit_impl`
+not null. -/
 def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -195,7 +198,8 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
     (∀ r ∈ rs, ∀ p, InRange r.1 r.2 p →
       ¬ scratchRet m n p ∧ ¬ σ.own p ∧ GotApart p 1 ∧
         ∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) p) ∧
-    (∀ p, InScratch (scratchCell (tbs 0) off) (lines 0) p → ¬ scratchRet m n p ∧ GotApart p 1) ∧
+    (∀ i < T, ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p → ¬ scratchRet m n p) ∧
+    (∀ p, InScratch (scratchCell (tbs 0) off) (lines 0) p → GotApart p 1) ∧
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- **The closure's return**: each tile of `[lo, hi)` in the output; memory the same but there, on the

@@ -111,11 +111,17 @@ public theorem Ok.regions (hx : Ok x) : ∀ r ∈ tlmRegions x.c x.a, ∀ p, InR
       ∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p :=
   hx.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-public theorem Ok.linesOff (hx : Ok x) : ∀ p, InScratch x.cell (x.lines 0) p →
-    ¬ scratchRet x.m0 x.n p ∧ GotApart p 1 :=
+public theorem Ok.tlsT (hx : Ok x) : 0 < x.T := hx.2.2.1
+
+/-- Every worker's scratch is off the call's stack. -/
+public theorem Ok.scratchOff (hx : Ok x) : ∀ i < x.T, ∀ p,
+    InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p → ¬ scratchRet x.m0 x.n p :=
   hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-public theorem Ok.tlsT (hx : Ok x) : 0 < x.T := hx.2.2.1
+public theorem Ok.linesOff (hx : Ok x) : ∀ p, InScratch x.cell (x.lines 0) p →
+    ¬ scratchRet x.m0 x.n p ∧ GotApart p 1 :=
+  fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
+
 
 /-- The word at RDI is a range of `tlmRegions`. -/
 public theorem a_mem : (x.a, 8) ∈ tlmRegions x.c x.a := by simp [tlmRegions, TCapture.reads]

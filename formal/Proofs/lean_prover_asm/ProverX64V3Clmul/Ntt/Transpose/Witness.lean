@@ -164,7 +164,8 @@ theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0
       by decide, by decide, by decide, by decide, by decide, by simp [TCapture.reads, cW, mW, NoWrap]; decide⟩,
     by simp [TCapture.Geometry, cW], fun _ ↦ by decide, mapped_of (hold 20 (by decide)) 32 (by decide),
     mapped_of (hold 21 (by decide)) 16 (by decide), by simp [tlmRegions, TCapture.reads, cW, mW, NoWrap]; decide,
-    by simp [tlmRegions, TCapture.reads, cW, mW, Apart]; decide, ?_, ?_, by decide⟩
+    by simp [tlmRegions, TCapture.reads, cW, mW, Apart]; decide, ?_, fun i hi p hp ↦ ?_, fun p hp ↦ ?_,
+    by decide⟩
   · rw [show tlsIndex + 8#64 = ents[22].1 + BitVec.ofNat 64 8 by decide]
     exact ⟨mapped_at (hold 22 (by decide)) 8 8 (by decide),
       (wordOf_at (hold 22 (by decide)) 8 8 (by decide)).trans (by decide)⟩
@@ -186,15 +187,21 @@ theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0
         simp only [scratchCellBytes, show (0x7100 : BitVec 64).toNat = 0x7100 from rfl] at this
         omega
       · simp [InRange, lineBlock] at hs
-  · intro p hp
+  · obtain rfl : i = 0 := by omega
     rcases hp with hs | hs
     · rw [show scratchCell 0x7000 0x100 = 0x7100 by decide] at hs
       have := toNat_of_inRange hs (by decide)
       simp only [scratchCellBytes, show (0x7100 : BitVec 64).toNat = 0x7100 from rfl] at this
-      refine ⟨fun hr ↦ ?_, gotApart_at gotAddr_dW (a := p) (n := 1) (by omega) (by decide) (Or.inl (by omega))⟩
+      intro hr
       have hr' : (rspOf mW).toNat = 131072 := by decide
       simp only [scratchRet, InRange, BitVec.toNat_sub, BitVec.toNat_ofNat, hr', tlmStack, tlmFrame] at hr
       omega
+    · simp [InRange, lineBlock] at hs
+  · rcases hp with hs | hs
+    · rw [show scratchCell 0x7000 0x100 = 0x7100 by decide] at hs
+      have := toNat_of_inRange hs (by decide)
+      simp only [scratchCellBytes, show (0x7100 : BitVec 64).toNat = 0x7100 from rfl] at this
+      exact gotApart_at gotAddr_dW (a := p) (n := 1) (by omega) (by decide) (Or.inl (by omega))
     · simp [InRange, lineBlock] at hs
 
 end ProverX64V3Clmul.Ntt.Transpose.Witness
