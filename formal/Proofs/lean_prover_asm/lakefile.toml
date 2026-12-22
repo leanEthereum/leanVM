@@ -21,6 +21,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmScript",
   "ProverAsmModelKeccakGkrOpen",
+  "ProverAsmModelKeccakGkrLayer",
 ]
 
 [leanOptions]
@@ -250,3 +251,21 @@ globs = ["ProverAsm.Script.+"]
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrOpen"
 globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
+
+# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
+# layouts, and its equivalence to the statement's `layerProve`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrLayer"
+globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
+# `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrTernary"
+globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
+
+# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
+# embeddings of masks and `G`'s coefficients.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrEval"
+globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
