@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Kit
 public import ProverAsm.Commit.X64.RunLayers.Oct.Contract
-public import ProverAsm.Model.Ntt.Drivers.Run
+public import ProverAsm.Contract.Commit.Equiv
 
 /-!
 # `run_layers`' sweeps, from its closures' returns
@@ -12,6 +12,8 @@ block by block.
 
 - `QuadPost.rows`, `OctPost.rows`: a fused closure's return puts, in its block, the model's
   `fusedPass` of the buffer it read (`fused_rows`); `LonePost.rows` the lone layer's `layerPass`.
+  `QuadPost.toSweep`, `OctPost.toSweep`, `LonePost.toSweep`: with the driver's geometry, that block of
+  the model's `sweep` of `standard(N)`.
 - `Blocks`: the buffer during a sweep, the swept rows in the blocks done, the old rows elsewhere;
   `Blocks.step` adds the block a call returns, `bufAt_frame`, `bufAt_outside` keep the others.
   `Blocks.next` and `Blocks.all` are the loop over every block, `Blocks.liveMask` the end of the
@@ -110,6 +112,83 @@ theorem LonePost.rows {S : Nat} {a : LoneArgs} {m m' : MachineData} (h : LonePos
     rw [show (a.half + r) % a.half = r by rw [Nat.add_mod_left, Nat.mod_eq_of_lt hr], hA, hin, hbot]
     exact (h.1 _ hr l hl).2
 
+/-! ## A closure's block as the driver's sweep -/
+
+section
+open ProverAsm.Statement.Commit ProverAsm.Contract.Commit.Equiv
+
+/-- A twiddle of a block of layer `layer + i`, `i < 3`, whose index is below `2^(layer + i)`. -/
+theorem twiddleOf_std {N layer i gb j : Nat} (hN : N ≤ 63) (hl : layer + i < N) (hgb : gb < 2 ^ layer)
+    (hj : j < 2 ^ i) :
+    twiddleOf N (layer + i) (2 ^ i * gb + j) = (AdditiveNtt.standard N).twiddle (layer + i) (2 ^ i * gb + j) :=
+  twiddleOf_eq N _ _ hN hl (by
+    have := lt_pow_mul (m := i) hgb hj
+    rw [Nat.mul_comm]; exact this)
+
+/-- **The radix-4 closure's block, in the driver's sweep from layer `layer`** of `2^logD` rows, sub-block
+`sub` of `2^outer`: `2^(layer - outer)` blocks of four slabs of `2^(logD - layer - 2)` rows. -/
+theorem QuadPost.toSweep {S : Nat} {a : QuadArgs} {m m' : MachineData} (h : QuadPost S a m m') {logD outer : Nat}
+    (hN : a.N ≤ 63) (hD : logD ≤ a.N) (ho : outer ≤ a.layer) (hrad : radixLayers (logD - a.layer) = 2)
+    (hnb : a.nb = 2 ^ (a.layer - outer)) (hq : a.q = 2 ^ (logD - a.layer - 2)) (hgb : a.gb < 2 ^ a.layer)
+    {p l : Nat} (hp : p / (4 * a.q) = a.b) (hl : l < a.n) :
+    bufAt m'.dmem a.bufPtr a.n p l =
+      sweep (AdditiveNtt.standard a.N) logD outer a.sub a.layer (bufAt m.dmem a.inPtr a.n) p l := by
+  have h2 : 2 ≤ logD - a.layer := hrad ▸ radixLayers_le _
+  unfold sweep
+  simp only [hrad, show (2 : Nat) ≠ 3 by decide, ite_false, ite_true]
+  have hgb' : a.sub * 2 ^ (a.layer - outer) + a.b = a.gb := by rw [QuadArgs.gb, hnb]
+  refine h.rows (tw := fun b ↦ #[(AdditiveNtt.standard a.N).twiddle a.layer (a.sub * 2 ^ (a.layer - outer) + b),
+    (AdditiveNtt.standard a.N).twiddle (a.layer + 1) (2 * (a.sub * 2 ^ (a.layer - outer) + b)),
+    (AdditiveNtt.standard a.N).twiddle (a.layer + 1) (2 * (a.sub * 2 ^ (a.layer - outer) + b) + 1)])
+    ?_ (by rw [hq]; congr 1; omega) hp hl
+  simp only [hgb', QuadArgs.tws]
+  have e0 := twiddleOf_std (i := 0) (j := 0) hN (by omega) hgb (by decide)
+  have e1 := twiddleOf_std (i := 1) (j := 0) hN (by omega) hgb (by decide)
+  have e2 := twiddleOf_std (i := 1) (j := 1) hN (by omega) hgb (by decide)
+  simp only [pow_zero, one_mul, Nat.add_zero, pow_one] at e0 e1 e2
+  rw [e0, e1, e2]
+
+/-- **The radix-8 closure's block, in the driver's sweep**: `2^(layer - outer)` blocks of eight slabs of
+`2^(logD - layer - 3)` rows. -/
+theorem OctPost.toSweep {S : Nat} {a : OctArgs} {m m' : MachineData} (h : OctPost S a m m') {logD outer : Nat}
+    (hN : a.N ≤ 63) (hD : logD ≤ a.N) (ho : outer ≤ a.layer) (hrad : radixLayers (logD - a.layer) = 3)
+    (hnb : a.nb = 2 ^ (a.layer - outer)) (he : a.e = 2 ^ (logD - a.layer - 3)) (hgb : a.gb < 2 ^ a.layer)
+    {p l : Nat} (hp : p / (8 * a.e) = a.b) (hl : l < a.n) :
+    bufAt m'.dmem a.bufPtr a.n p l =
+      sweep (AdditiveNtt.standard a.N) logD outer a.sub a.layer (bufAt m.dmem a.inPtr a.n) p l := by
+  have h3 : 3 ≤ logD - a.layer := hrad ▸ radixLayers_le _
+  unfold sweep
+  simp only [hrad, ite_true]
+  have hgb' : a.sub * 2 ^ (a.layer - outer) + a.b = a.gb := by rw [OctArgs.gb, hnb]
+  refine h.rows ?_ (by rw [he]; congr 1; omega) hp hl
+  simp only [hgb', OctArgs.tws, radix8_eq a.N a.layer a.gb (by omega)]
+  have e0 := twiddleOf_std (i := 0) (j := 0) hN (by omega) hgb (by decide)
+  have e1 := twiddleOf_std (i := 1) (j := 0) hN (by omega) hgb (by decide)
+  have e2 := twiddleOf_std (i := 1) (j := 1) hN (by omega) hgb (by decide)
+  have e3 := twiddleOf_std (i := 2) (j := 0) hN (by omega) hgb (by decide)
+  have e4 := twiddleOf_std (i := 2) (j := 1) hN (by omega) hgb (by decide)
+  have e5 := twiddleOf_std (i := 2) (j := 2) hN (by omega) hgb (by decide)
+  have e6 := twiddleOf_std (i := 2) (j := 3) hN (by omega) hgb (by decide)
+  simp only [pow_zero, one_mul, Nat.add_zero, pow_one, show 2 ^ 2 = 4 by rfl] at e0 e1 e2 e3 e4 e5 e6
+  rw [e0, e1, e2, e3, e4, e5, e6]
+
+/-- **The lone-layer closure's block, in the driver's sweep**: `2^(layer - outer)` blocks of two slabs of
+`2^(logD - layer - 1)` rows. -/
+theorem LonePost.toSweep {S : Nat} {a : LoneArgs} {m m' : MachineData} (h : LonePost S a m m') {logD outer : Nat}
+    (hN : a.N ≤ 63) (hD : logD ≤ a.N) (ho : outer ≤ a.layer) (hlt : a.layer < logD)
+    (hrad : radixLayers (logD - a.layer) = 1)
+    (hnb : a.nb = 2 ^ (a.layer - outer)) (hh : a.half = 2 ^ (logD - a.layer - 1))
+    (hgb : a.sub * a.nb + a.b < 2 ^ a.layer)
+    {p l : Nat} (hp : p / (2 * a.half) = a.b) (hl : l < a.n) :
+    bufAt m'.dmem a.bufPtr a.n p l =
+      sweep (AdditiveNtt.standard a.N) logD outer a.sub a.layer (bufAt m.dmem a.inPtr a.n) p l := by
+  unfold sweep
+  simp only [hrad, show (1 : Nat) ≠ 3 by decide, show (1 : Nat) ≠ 2 by decide, ite_false]
+  refine h.rows ?_ (by rw [hh]; congr 1; omega) hp hl
+  rw [LoneArgs.tw, ← hnb, twiddleOf_eq _ _ _ hN (by omega) hgb]
+
+end
+
 /-! ## A sweep, block by block -/
 
 /-- `kAt` reads only the word's bytes. -/
@@ -191,7 +270,7 @@ theorem Blocks.next {d d' : DataMem} {p : BitVec 64} {n rows R j : Nat} {Sw O : 
     (hold : ∀ r < rows, r / R ≠ j → ∀ l < n, bufAt d' p n r l = bufAt d p n r l) :
     Blocks d' p n rows R (fun x ↦ decide (x < j + 1)) Sw O :=
   (h.step hnew hold).congr fun x => by
-    by_cases hx : x = j <;> simp [hx, Nat.lt_succ_iff_lt_or_eq]
+    refine Bool.eq_iff_iff.mpr ?_; simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq]; omega
 
 /-- **Every block done**: the buffer is the swept one. -/
 theorem Blocks.all {d : DataMem} {p : BitVec 64} {n nb R : Nat} {Sw O : Buf}
