@@ -336,8 +336,8 @@ theorem c104_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
         InRange (g 38) (24 * ptLen c) p := fun p hp ↦ by
       rw [rdi, hn] at hp
       exact inRange_sub (o := 0) (by omega) hnwB (by omega) hp
-    refine memcpy_step (B := c124) he hmc hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc cW c1 (List.mem_singleton_self _)
-      e124 e124_cov rfl (by decide) rfl rfl ?_ (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
+    refine memcpy_step (B := c124) he hmc hA rfl hV hsg hm hpc cW c1 (List.mem_singleton_self _)
+      (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) e124 e124_cov rfl (by decide) rfl rfl ?_ (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
         fun b hb ↦ hrun1.headApart hV1.pk.disj hb (hdst p hp), fun ⟨v, hv, _⟩ ↦ by cases hv⟩)
       (fun d hVd hcopy hsame ↦ ⟨hG, hVd.pk, hVd.pos, fun v hv ↦ ?_, fun q ⟨v, hv, i, hi, hq⟩ ↦ ?_⟩)
       |>.mono fun _ h ↦ .inl ⟨_, h⟩
@@ -480,8 +480,8 @@ theorem c125_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
         InRange b.1 b.2 (g 36 + BitVec.ofNat 64 i) := fun i hi ↦ by
       have := seg_bytes hV1.pk hi
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
-    refine memcpy_step (B := c143) he hmc hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc cW c1
-      (List.mem_singleton_self _) e143 e143_cov rfl (by decide) rfl rfl ?_
+    refine memcpy_step (B := c143) he hmc hA rfl hV hsg hm hpc cW c1
+      (List.mem_singleton_self _) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) e143 e143_cov rfl (by decide) rfl rfl ?_
       (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
         fun b hb ↦ hrun1.headApart hV1.pk.disj hb (hdst p hp), fun hv ↦ ?_⟩)
       (fun d hVd hcopy hsame ↦ ⟨hG, hVd.pk, hVd.pos, fun v hv ↦ ?_, fun q hq ↦ ?_⟩)

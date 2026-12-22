@@ -8,7 +8,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Segment
 A call from a cut `A` of `prove` whose callee changes memory only in the runtime's memory, its
 scratch stack, some bytes `Wx` (in the ranges `clim` of `A`'s regions, or in a heap block of the
 run) and where memory was unmapped meets `At2.call`'s `CallEff` with the footprint `RcOf`: outer
-memory, or memory unmapped at the entry, in none of `A`'s regions (`callEff_rt`).
+memory, or memory unmapped at the entry, in none of `A`'s regions (`callEff_rt`). `A`'s regions
+are the entry's or blocks of the run, which the callee changes only in `clim`.
 
 - `OnEntry`: a cut over the entry's regions alone; `regions_onEntry`: its regions are the entry's,
   and so (`regByte`) none of their bytes is outer memory, each was data memory at the entry;
@@ -125,7 +126,6 @@ block of the run, or outer memory or unmapped at the entry, the callee-saved reg
 theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
-    (hreg : ∀ p, InRegs (A.envAt k g st.data) p → ¬Out c p ∧ (c.m0.dmem.get? p).isSome)
     (hk01 : Kept c.m0.dmem st1.data.dmem)
     {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} (hrun : RunAt c lines bl sp σc st1.data)
@@ -133,6 +133,8 @@ theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
     {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim) {Wx : BitVec 64 → Prop}
     (hWx : ∀ p, Wx p → InLim (A.envAt k g st.data) clim p ∨ (∃ b ∈ bl, InRange b.1 b.2 p) ∨
       Out c p ∨ Unm c.m0 p)
+    (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
+      ((∃ b ∈ bl, InRange b.1 b.2 p) ∧ (Wx p → InLim (A.envAt k g st.data) clim p)))
     (hk : Kept st1.data.dmem st2.data.dmem)
     (hs : SameOutside st1.data.dmem st2.data.dmem
       (fun p ↦ σc.own p ∨ scratch st1.data c.S p ∨ Wx p ∨ (st1.data.dmem.get? p).isNone))
@@ -161,16 +163,23 @@ theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
     · exact .inr (.inr (unm_of_kept hk01 hq))
   refine ⟨fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ hq.1, fun r b n hr i hi hq ↦
     hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩
-  rcases hcat q hx with h | h
-  · exact .inl h
-  · by_cases hin : InRegs env q
-    · exfalso
-      obtain ⟨hno, hmap⟩ := hreg q hin
-      rcases h with h | h
-      · exact hno h
-      · unfold Unm at h
-        rw [Option.isNone_iff_eq_none.mp h] at hmap
-        cases hmap
+  by_cases hin : InRegs env q
+  · -- In a region: an entry region's byte, which the callee does not change, or a block's, which
+    -- it changes only in `clim`.
+    left
+    rcases hreg q hin with ⟨hno, hmap⟩ | ⟨⟨b, hb, hbin⟩, hwc⟩
+    · rcases hcat q hx with h | h | h
+      · exact h
+      · exact absurd h hno
+      · exact absurd h (not_unm_of_isSome hmap)
+    · obtain ⟨hno, hmap1⟩ := hrun.block_off hb hbin
+      rcases hx with hx | hx | hx | hx
+      · exact absurd hx hno
+      · exact absurd (he.scratch_call hr1 hx) (he.born_off ((hrun.blocks b hb).2 q hbin)).1
+      · exact hwc hx
+      · exact absurd hx (not_isNone_of_isSome hmap1)
+  · rcases hcat q hx with h | h
+    · exact .inl h
     · exact .inr (.inl ⟨h, hin⟩)
 
 end

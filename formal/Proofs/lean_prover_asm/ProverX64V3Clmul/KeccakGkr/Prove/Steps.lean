@@ -10,7 +10,7 @@ kinds of step between two cuts of `prove`, each from a leaf of a walk:
 
 - `edge_step`: a leaf at a cut, the walk's writes in the frame;
 - `malloc_step`: a call of `malloc`, its result a new block of the run or null;
-- `memcpy_step`: a call of `memcpy`.
+- `memcpy_stepG`: a call of `memcpy`, ghosts set at its return (`memcpy_step`: none).
 
 `PV.write`, `PV.writeB`, `PV.call`: `PV` across the function's writes and a runtime call.
 -/
@@ -220,8 +220,9 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
       (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
-  refine ⟨callEff_rt he hA hA0 (fun p hp ↦ regByte he hA hE hp) hk01 hrun1 hr1
-      (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim) hpost.1.2
+  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1
+      (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim)
+      (fun p hp ↦ .inl (regByte he hA hE hp)) hpost.1.2
       hpost.2.2.2.1 hpost.1.1 _ _,
     fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ' [(.rax, j)] [] env st2.data) hcv
@@ -258,34 +259,41 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         · show 0 < n; omega
         · exact hP1.pos b hb
 
-/-- **A call of `memcpy`** from a leaf `st1` of a cut `A` over the entry's regions (RSP `2000`
-below the entry's, the walk's writes in the frame), with `PK` at `A`: the destination's bytes in the
+/-- **A call of `memcpy`** from a leaf `st1` of a cut `A` whose regions are the entry's or blocks of
+the run, the destination in a block region only in `clim` (RSP `2000` below the entry's, the walk's
+writes in the frame), with `PK` at `A`: the destination's bytes in the
 frame above the callee's stack and in the ranges `clim`, or in a block of the run off the segment
 and the values; to `B`, the cut of `memcpy`'s return, with `PB`, given `PV` after the call and the
 copy. -/
-theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
+theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
-    (hE : OnEntry A) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
     (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
     {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim)
-    (hok : callOk2 [] [] [] A B 8 S lim0 clim [] = true)
-    (hcv : (A.dirty ++ lim0 ++ clim).all (covered [] (exOf [] []) A B) = true)
-    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
+    (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
+      ((∃ b ∈ bl, InRange b.1 b.2 p) ∧
+        (InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+          InLim (A.envAt k g st.data) clim p)))
+    {σ : List (Nat × Sym)} {pB : Nat} (hok : callOk2 σ [] [] A B pB S lim0 clim [] = true)
+    (hcv : (A.dirty ++ lim0 ++ clim).all (covered σ (exOf [] []) A B) = true)
+    (hkeep : ∀ i ∈ [17, 30, 31, 35, 36, 37], ∀ q ∈ σ, q.1 ≠ i)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ pB) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (hpre : MemcpyPre st1.data)
     (hD : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
       (InLim (A.envAt k g st.data) clim p ∧ InRange (c.base + BitVec.ofNat 64 16) 2000 p) ∨
       ((∃ b ∈ bl, InRange b.1 b.2 p) ∧ (∀ b ∈ segBl c g, ¬InRange b.1 b.2 p) ∧ ¬ValByte vs p))
-    (hPB : ∀ d : MachineData, PV c bl vs g d →
+    (hPB : ∀ d : MachineData, PV c bl vs (gC σ [] [] (A.envAt k g st.data) d) d →
       (∀ i < (reg st1.data .rdx).toNat, d.dmem.get? (reg st1.data .rdi + BitVec.ofNat 64 i) =
         st1.data.dmem.get? (reg st1.data .rsi + BitVec.ofNat 64 i)) →
       SameOutside st1.data.dmem d.dmem
         (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
-      PB g d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2) st1 := by
+      PB (gC σ [] [] (A.envAt k g st.data) d) d) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      At2 k c.m0 2008 (Out c) NoH B PB (gC σ [] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
@@ -299,7 +307,8 @@ theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
     hP.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW)
       (fun p hp ↦ lim0_stack he hb0 hp) hm.df
   obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
-  have hg : ∀ d2, gC [] [] [] env d2 = g := fun _ ↦ funext fun _ ↦ rfl
+  have hg : ∀ d2, ∀ i ∈ [17, 30, 31, 35, 36, 37], gC σ [] [] env d2 i = g i := fun _ i hi ↦
+    gC_keep (hkeep i hi) (fun _ h ↦ by cases h) fun _ h ↦ by cases h
   have hrs1 : (rspOf st1.data).toNat = (rspOf c.m0).toNat - 2000 := by
     rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
       BitVec.toNat_ofNat]
@@ -321,17 +330,17 @@ theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
       omega
     · exact ⟨.inr ⟨b, hb, hin⟩, hseg, fun hs ↦
         he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hs)⟩
-  refine (At2.call hA hm hpc hmc ⟨hpre, (hrun1.rtPre he hr1).1, hP1.pk.df⟩ rfl (σ := [])
-    (res := []) (resM := []) (p := 8) (lim := lim0) (clim := clim) (cp := []) (Rc := RcOf c env)
-    hok fun st2 hq ↦ ?_).mono fun st2 h ↦ by rwa [hg] at h
+  refine At2.call hA hm hpc hmc ⟨hpre, (hrun1.rtPre he hr1).1, hP1.pk.df⟩ rfl (σ := σ)
+    (res := []) (resM := []) (p := pB) (lim := lim0) (clim := clim) (cp := []) (Rc := RcOf c env)
+    hok fun st2 hq ↦ ?_
   obtain ⟨hpost, hdf2⟩ := hq
   obtain ⟨hsame, hcopy, hsv, hk⟩ := memcpy_post hpost
-  refine ⟨callEff_rt he hA hA0 (fun p hp ↦ regByte he hA hE hp) hk01 hrun1 hr1 hcl
-      (Wx := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) (fun p hp ↦ ?_) hk
+  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1 hcl
+      (Wx := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) (fun p hp ↦ ?_) hreg hk
       (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
     fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
-    fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcv
-      (H' := NoH (gC [] [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
+    fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ [] [] env st2.data) hcv
+      (H' := NoH (gC σ [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
     ?_⟩
   · rcases hD p hp with h | h
     · exact .inl h.1
@@ -339,12 +348,12 @@ theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
   · rw [hBbd, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
-    show (B.regions (gC [] [] [] env st2.data))[0]? = _
-    rw [hg, Cut.regions_get, hB0]
-    simp only [Option.map_some, hA.fixed.base_eq]
-  · rw [hg]
-    refine hPB st2.data (hP1.writeB he hk hsame (fun p hp ↦ ?_) (fun p hp ↦ ?_)
-      (hdf2.trans hP1.pk.df.symm)) (fun i hi ↦ hcopy i hi (hdst _ (inRange_of_lt _ hi)).2.2
+    show (B.regions (gC σ [] [] env st2.data))[0]? = _
+    rw [Cut.regions_get, hB0]
+    show some (gC σ [] [] env st2.data 17, 2016) = _
+    rw [hg _ 17 (by simp), hA.fixed.base_eq]
+  · refine hPB st2.data ((hP1.writeB he hk hsame (fun p hp ↦ ?_) (fun p hp ↦ ?_)
+      (hdf2.trans hP1.pk.df.symm)).congr fun i hi ↦ hg _ i (List.mem_cons_of_mem _ hi)) (fun i hi ↦ hcopy i hi (hdst _ (inRange_of_lt _ hi)).2.2
         (hpre.2.2.1 i hi)) hsame
     · rcases hp with hp | hp
       · exact (hdst p hp).1
@@ -355,6 +364,42 @@ theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
           fun hv ↦ ?_⟩
         obtain ⟨b, hb, hin⟩ := hP1.inBl p hv
         exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hp)
+
+
+/-- **`memcpy_stepG` with no ghost set**: the ghosts kept, `B`'s new regions from `8` on. -/
+theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
+    {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
+    (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim)
+    (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
+      ((∃ b ∈ bl, InRange b.1 b.2 p) ∧
+        (InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+          InLim (A.envAt k g st.data) clim p)))
+    (hok : callOk2 [] [] [] A B 8 S lim0 clim [] = true)
+    (hcv : (A.dirty ++ lim0 ++ clim).all (covered [] (exOf [] []) A B) = true)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
+    (hBbd : B.bounds = [alignFact 0 16]) (hpre : MemcpyPre st1.data)
+    (hD : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+      (InLim (A.envAt k g st.data) clim p ∧ InRange (c.base + BitVec.ofNat 64 16) 2000 p) ∨
+      ((∃ b ∈ bl, InRange b.1 b.2 p) ∧ (∀ b ∈ segBl c g, ¬InRange b.1 b.2 p) ∧ ¬ValByte vs p))
+    (hPB : ∀ d : MachineData, PV c bl vs g d →
+      (∀ i < (reg st1.data .rdx).toNat, d.dmem.get? (reg st1.data .rdi + BitVec.ofNat 64 i) =
+        st1.data.dmem.get? (reg st1.data .rsi + BitVec.ofNat 64 i)) →
+      SameOutside st1.data.dmem d.dmem
+        (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
+      PB g d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2) st1 := by
+  have hg : ∀ d, gC [] [] [] (A.envAt k g st.data) d = g := fun _ ↦ funext fun _ ↦ rfl
+  refine (memcpy_stepG he hmc hA hA0 hP hsg hm hpc hW hrsp hcl hreg hok hcv
+    (fun _ _ _ h ↦ by cases h) hB0 hBlen hBal hBbd hpre hD fun d hV hc hs ↦ ?_).mono
+    fun st2 h ↦ by rwa [hg] at h
+  rw [hg] at hV ⊢
+  exact hPB d hV hc hs
 
 end
 

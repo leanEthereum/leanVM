@@ -328,8 +328,8 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact inRange_of_lt _ hi
   have hptB : (g 38, 24 * ptLen c) ∈ ptBl c g := List.mem_cons_self
-  refine (memcpy_step (B := c163) he hmc hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc cW r1
-      (List.mem_singleton_self _) e163 e163_cov rfl (by decide) rfl rfl ?_
+  refine (memcpy_step (B := c163) he hmc hA rfl hV hsg hm hpc cW r1
+      (List.mem_singleton_self _) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) e163 e163_cov rfl (by decide) rfl rfl ?_
       (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
         fun b hb ↦ hrun1.headApart hV1.pk.disj (List.mem_cons_of_mem _ hb) (hdst p hp),
         fun hv ↦ hrun1.headApart hV1.pk.disj hptB (hdst p hp) (hpt p hv)⟩)

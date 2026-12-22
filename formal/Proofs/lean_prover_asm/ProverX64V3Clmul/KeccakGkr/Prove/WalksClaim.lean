@@ -3,9 +3,11 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Div
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
+public meta import Elf.X64.Sym.Div
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
@@ -48,6 +50,35 @@ theorem w199_ok : w199.S0.reg .rsp = some (.ptr 0 16) ∧ w199.S1.reg .rsp = som
     w199.S1.reg .rdx = some (.var 47) ∧ w199.S1.reg .rcx = some (.lit 16) ∧
     writesWithin w199.S1 lim0 = true := by
   heavy_decide
+/-- The leaves' registers, and the frame's ranges they write: none of the first claim's `mu` from
+code offset `1560` (region `0`'s `1576`) on. -/
+theorem w207_ok : w207.S0.reg .rsp = some (.ptr 0 8) ∧ w207.S0.reg .rdi = some (.ptr 0 592) ∧
+    w207.S0.reg .rsi = some (.ptr 8 24) ∧ w207.S0.reg .rdx = some (.lit 360) ∧
+    writesWithin w207.S0 lim0 = true := by
+  heavy_decide
+theorem w218_ok : w218.S0.reg .rsp = some (.ptr 0 8) ∧ w218.S0.reg .rdi = some (.ptr 8 0) ∧
+    writesWithin w218.S0 lim0 = true ∧ writesWithin w218.S0 [(0, 8, 16)] = true := by
+  heavy_decide
+theorem w220_ok : w220.S0.reg .rsp = some (.ptr 0 8) ∧ w220.S0.reg .rdi = some (.ptr 0 1600) ∧
+    w220.S0.reg .rsi = some (.ptr 0 592) ∧ w220.S0.reg .rdx = some (.lit 360) ∧
+    writesWithin w220.S0 lim0 = true ∧
+    writesWithin w220.S0 [(0, 8, 16), (0, 1576, 1600)] = true := by
+  heavy_decide
+theorem w227_ok : w227.S0.reg .rsp = some (.ptr 0 8) ∧ w227.S0.reg .rdi = some (.ptr 0 512) ∧
+    w227.S0.reg .rsi = some (.var 41) ∧ w227.S0.reg .rdx = some (.var 31) ∧
+    writesWithin w227.S0 lim0 = true ∧ writesWithin w227.S0 [(0, 8, 1576)] = true := by
+  heavy_decide
+theorem w244_ok : w244.S1.reg .rsp = some (.ptr 0 16) ∧
+    writesWithin w244.S1 lim0 = true ∧ writesWithin w244.S1 [(0, 8, 1576)] = true := by
+  heavy_decide
+theorem w253_ok : w253.S0.reg .rsp = some (.ptr 0 8) ∧ w253.S0.reg .rdi = some (.ptr 0 208) ∧
+    w253.S0.reg .rsi = some (.var 31) ∧ w253.S0.reg .rdx = some (.var 30) ∧
+    w253.S0.reg .rcx = some (.ptr 0 1504) ∧ w253.S0.reg .r8 = some (.lit 1) ∧
+    w253.S0.reg .r9 = some (.bin .sub .W64 (.var 56) (.lit 1)) ∧
+    writesWithin w253.S0 lim0 = true ∧ writesWithin w253.S0 [(0, 8, 1576)] = true := by
+  heavy_decide
+/-- The fourth division, `divl %r9d`. -/
+theorem code_252 : WitnessProve.code[252]? = some (divDir .W32 .r9) := by heavy_decide
 theorem e207 : callOk2 [] [] [] c199 c207 8 w199.S1 lim0 [cstk] [] = true := by
   heavy_decide
 theorem e207_cov :
@@ -59,9 +90,13 @@ theorem e218_cov :
     (c207.dirty ++ lim0 ++ [cstk, (0, 592, 952)]).all
       (covered σ218 (exOf [] []) c207 c218) = true := by
   heavy_decide
-theorem e220 : callOk2 [] [] [] c218 c220 8 w218.S0 lim0 [cstk] [] = true := by heavy_decide
-theorem e220_cov : (c220.dirty ++ lim0).all (covered [] (exOf [] []) c218 c220) = true := by
+theorem e220 : callOk2 [] [] [] c218 c220 8 w218.S0 lim0 [cstk, (8, 0, 384)] [] = true := by
   heavy_decide
+/-- `c218`'s ranges but the `mu` table's, which `free` takes. -/
+theorem e220_cov :
+    ([(0, 0, 2008), (3, 0, 288)] ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c218 c220) = true := by
+  heavy_decide
+theorem c218_dirty : c218.dirty = [(0, 0, 2008), (3, 0, 288), (8, 0, 384)] := rfl
 theorem e227 : callOk2 [] [] [] c220 c227 8 w220.S0 lim0 [cstk, (0, 1600, 1960)] [] = true := by
   heavy_decide
 theorem e227_cov :

@@ -412,9 +412,9 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     have hld : (Sym.load 4 8 8).eval env = BitVec.ofNat 64 iptr :=
       load_of_wordAt hb4 (wordAt_of_natAt (natAt_rd he hrun0 hip))
     have hiptr : iptr < 2 ^ 64 := Nat.lt_of_lt_of_le hip.1 (by norm_num)
-    refine ⟨callEff_rt he hA rfl (fun p hp ↦ regByte he hA ⟨rfl, rfl⟩ hp) hk01 hrun1
+    refine ⟨callEff_rt he hA rfl hk01 hrun1
         hr1 (List.mem_singleton_self _) (Wx := fun _ ↦ False)
-        (fun _ h ↦ h.elim) hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
+        (fun _ h ↦ h.elim) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
       fun q hq ↦ (by cases hq), fresh2_none (Nat.le_refl _), fun q hq ↦ (by cases hq),
       fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ94 [(.rax, 38)] [] env st2.data) e94_cov
         (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),

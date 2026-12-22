@@ -344,9 +344,9 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact hrun1.stackByte he hs b hb hin
   have hV2 := hV1.writeB he hk12 hsame hW hoff hdf2
   obtain ⟨lines2, σ2, hrun2⟩ := hV2.pk.run
-  refine ⟨callEff_rt he hA rfl (fun p hp ↦ regByte he hA ⟨rfl, rfl⟩ hp) hk01 hrun1 hr1
+  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1
       (List.mem_singleton_self _) (Wx := InRange (g 47) (24 * 2 ^ 4))
-      (fun p hp ↦ .inr (.inl ⟨_, hmb, hp⟩)) hk12
+      (fun p hp ↦ .inr (.inl ⟨_, hmb, hp⟩)) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hk12
       (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl (hstk p h)))
       hsv.1 _ _,
     fun q hq ↦ (by cases hq), ?_, fun q hq ↦ (by cases hq),
