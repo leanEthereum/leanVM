@@ -63,6 +63,8 @@ structure Ctx where
   n : Nat
   slots : Nat
   padLen : Nat
+  /-- The job's tasks: the column's blocks. -/
+  nBlocks : Nat
   /-- The model's shape. -/
   shape : ProverAsm.Model.KeccakGkr.Witness.Shape
 
@@ -118,6 +120,15 @@ structure Ok (x : Ctx) : Prop where
   offWords : ∀ q ∈ x.ws, ∀ i < 8, OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i)
   offStack : ∀ p, scratchRet x.m0 x.S p → OffRt x.σ0 x.T x.tbs x.off x.lines p
   df : x.m0.df = false
+  /-- The column: `slots` rows of `nBlocks` blocks of `512` words, not wrapping, apart from the
+  environment's words. -/
+  hn : x.n = 512 * x.nBlocks
+  stopLe : x.stop ≤ x.nBlocks
+  colNoWrap : NoWrap x.col (8 * (x.slots * x.n))
+  wordsCol : ∀ q ∈ x.ws, ∀ i < 8, ¬ InRange x.col (8 * (x.slots * x.n)) (q.1 + BitVec.ofNat 64 i)
+  /-- The column is off the claim's stack and the runtime. -/
+  colOff : ∀ p, InRange x.col (8 * (x.slots * x.n)) p →
+    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
 
 end
 
@@ -381,6 +392,26 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
       omega)
   · exact (hx.offWords q hq i hi).1 h
 
+/-- Block `t`'s words of the column are the column's. -/
+theorem Ok.colBlock_in {x : Ctx} (hx : Ok x) {t : Nat} (ht : t < x.nBlocks) {p : BitVec 64}
+    (h : ColBlock x.col x.n x.slots t p) : InRange x.col (8 * (x.slots * x.n)) p := by
+  obtain ⟨s, hs, hp⟩ := h
+  have hnw := hx.colNoWrap
+  have hn := hx.hn
+  unfold NoWrap at hnw
+  have hle : 8 * (s * x.n + 512 * t) + 4096 ≤ 8 * (x.slots * x.n) := by
+    have : (s + 1) * x.n ≤ x.slots * x.n := Nat.mul_le_mul_right _ hs
+    rw [Nat.succ_mul] at this
+    omega
+  unfold InRange at hp ⊢
+  have e : (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t))).toNat =
+      x.col.toNat + 8 * (s * x.n + 512 * t) := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [BitVec.toNat_sub] at hp ⊢
+  rw [e] at hp
+  have := p.isLt
+  omega
+
 /-! ## The regions -/
 
 omit [Kraken.Labels] in
@@ -438,6 +469,30 @@ def ColDone (x : Ctx) (a b : Nat) (d : DataMem) : Prop :=
   ∀ t, a ≤ t → t < b → ∀ s < x.slots, ∀ i < 512,
     WordAt d (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t + i))) 8
       (colVal x (s * x.n + 512 * t + i)).toNat
+
+/-- A byte of a column word of block `t < nBlocks` is the column's. -/
+theorem Ok.colWord_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {t s i j : Nat} (ht : t < x.nBlocks)
+    (hs : s < x.slots) (hi : i < 512) (hj : j < 8) :
+    InRange x.col (8 * (x.slots * x.n))
+      (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t + i)) + BitVec.ofNat 64 j) := by
+  have hnw := hx.colNoWrap
+  have hn := hx.hn
+  unfold NoWrap at hnw
+  have hle : 8 * (s * x.n + 512 * t + i) + j < 8 * (x.slots * x.n) := by
+    have : (s + 1) * x.n ≤ x.slots * x.n := Nat.mul_le_mul_right _ hs
+    rw [Nat.succ_mul] at this
+    omega
+  unfold InRange
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel,
+    BitVec.toNat_ofNat]
+  omega
+
+/-- **The finished blocks stay** under a change of memory off the column. -/
+theorem ColDone.frame [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b : Nat} (hb : b ≤ x.nBlocks) {d d' : DataMem}
+    (h : ColDone x a b d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ¬ InRange x.col (8 * (x.slots * x.n)) p) : ColDone x a b d' :=
+  fun t h1 h2 s hs' i hi ↦ WordAt.of_sameOutside (h t h1 h2 s hs' i hi) hs fun j hj _ hw ↦
+    hW _ hw (hx.colWord_in (by omega) hs' hi hj)
 
 end
 
