@@ -1110,14 +1110,18 @@ read-only data (`oodTables`) and
 the vtables of the jobs they publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
 sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the vtables (`vtableRegions`,
 read by `mle_eval_par` after `sample_vec` allocates), the round constants and the counter none of the runtime's or
-the pool's (`RodataSafe`). The arguments, the tables, the vtables and the round constants are apart, off the stack,
-none of the runtime's. -/
-def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+the pool's (`RodataSafe`); the thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at
+`tb + dtpoff` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`), which `mle_eval_par`'s
+dispatch path reaches through `__tls_get_addr`; its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s
+`w0 < T`); the workers' scratches off the stack (the callees write it, and a dispatch reads the scratches). The
+arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index` are apart, off the
+stack, none of the runtime's; the `tls_index` none of the runtime's or the pool's (`RodataSafe`). -/
+def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
     vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
@@ -1132,7 +1136,11 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
       vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+      tlsIndexRegions [tlsIndex]) ∧
+    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0 ∧
+    (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T)
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
@@ -1160,11 +1168,12 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
 
 /-- **`ood_sample`'s contract**, as a fragment of `cpu::prove_execution`, from `start` to `stop`, the
-dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
-def OodSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (start stop : Int64) (loc : OodLoc) :
-    Prop :=
+dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`,
+and the local-dynamic access to `IN_TASK` through `tlsIndex` and `dtpoff`. -/
+def OodSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64)
+    (start stop : Int64) (loc : OodLoc) : Prop :=
   ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
-    FragmentOrStop start stop (OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
+    FragmentOrStop start stop (OodPre rt S σ T pool wp cell tlsIndex dtpoff sc loc sponge proof buf cap0 stack)
       (OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
 
 /-! ## At `cpu::prove_execution`'s site -/
@@ -1242,8 +1251,9 @@ def proveOodLoc : OodLoc where
 
 /-! ## The theorems -/
 
-/-- The stack each entry point uses, the runtime's callees' budget, and `SCRATCH`'s offset in the thread's
-block of thread-local storage (its `@DTPOFF`). -/
+/-- The stack each entry point uses, the runtime's callees' budget, `SCRATCH`'s offset in the thread's
+block of thread-local storage (its `@DTPOFF`), and the local-dynamic access to `IN_TASK`: the `tls_index` its
+`@TLSLD` names and its `@DTPOFF`. -/
 structure Frames where
   /-- The stack budget of the runtime's callees. -/
   rt : Nat
@@ -1257,6 +1267,10 @@ structure Frames where
   ood : Nat
   /-- `SCRATCH`'s offset in the thread's block of thread-local storage. -/
   scratchOff : Nat
+  /-- The `tls_index` of `IN_TASK@TLSLD`. -/
+  tlsIndex : BitVec 64
+  /-- `IN_TASK@DTPOFF`, the byte's offset in the thread's block. -/
+  dtpoff : BitVec 64
 
 /-- **The x86-64 contracts of the NTT and the commitment**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
@@ -1281,7 +1295,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
     CommitSpec rt F.commit cell tb F.scratchOff commitAt.1 commitAt.2 commitLoc
   /-- `ood_sample` takes the commitment's out-of-domain sample. -/
   ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    OodSpec rt F.ood cell tb F.scratchOff oodAt.1 oodAt.2 oodLoc
+    OodSpec rt F.ood cell tb F.scratchOff F.tlsIndex F.dtpoff oodAt.1 oodAt.2 oodLoc
 
 end
 

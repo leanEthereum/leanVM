@@ -121,13 +121,13 @@ theorem retSlot_scratchRet {m0 : MachineData} {S : Nat} (hstk : StackOk m0 S) (h
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
 /-- **The store**: at a leaf `S'` of the walk from the join that stored the value at lane `4 c` of the state for the
 count `c` (`StoredAt`) and wrote only `limSt`, `Mid` holds at the sponge that observed the value. -/
-theorem store_mid (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem store_mid (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
@@ -186,7 +186,7 @@ abbrev σJ : List (Nat × Sym) := σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)
 
 /-- **With room**: from a store's leaf at the append, with 24 bytes free, the cut `cW` with `PW`, the proof's old
 block (region 1 in it). -/
-theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem room_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
@@ -331,7 +331,7 @@ def ResLeaf (env : Env) (c : Nat) (S' : SState) : Prop :=
 (`slice_index_fail`); else the value is stored at lane `4 c` for the count `c < 4`, then with fewer than 24 bytes
 free the call of `do_reserve_and_handle` (`hRes`, at a leaf with `ResLeaf`), else the append (`room_step`). -/
 theorem cJ_step (hp : Placed code k)
-    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+    (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)

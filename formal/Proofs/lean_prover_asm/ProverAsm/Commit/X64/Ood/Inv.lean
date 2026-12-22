@@ -49,11 +49,11 @@ theorem _root_.NativeRustcX64.Sym.Cfg.CallEff.out_mono {E : Env} {Out Out' : Bit
     (hO : ∀ a, Out a → Out' a) : CallEff E Out' m0 B g' p clim Rc d1 d2 :=
   ⟨h.frame, fun a ha => (h.rc a ha).imp_left (hO a), h.apart, h.kept, h.saved⟩
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **The frame is off the callees' footprint at the start.** -/
-theorem regionsOff_start (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem regionsOff_start (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS : 8 ≤ S) : Fragment.RegionsOff σ0 S m0 (oodRegions m0) :=
   Fragment.regionsOff_frame h.2.2.1 h.2.2.2.1.1 hS
 
@@ -70,22 +70,30 @@ abbrev rcR : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, Pro
 abbrev vtR : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (mleEvalVtables ++ fillEqVtables))
 
-/-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the vtables, the round constants. -/
-abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
-  proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]
+/-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the vtables, the round constants, `IN_TASK`'s
+byte at `it`, the `tls_index` at `tls`. -/
+abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
+  proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++
+    ProverAsm.Statement.tlsIndexRegions [tls]
 
 /-- `OodPre`'s regions but the `ProverState`: the proof's block, the stack, the claim, the tables, the vtables, the
-round constants. -/
-abbrev restRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
+round constants, `IN_TASK`'s byte, the `tls_index`. -/
+abbrev restRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
+    List (BitVec 64 × Nat) :=
   [(buf, cap0), (proveOodLoc.stack m0, 8 * n), (proveOodLoc.claim m0, stackClaimBytes)] ++
-    ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]
+    ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++ [(it, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tls]
 
-theorem argRegions_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) :
-    argRegions m0 buf cap0 n = (proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 n := rfl
+theorem argRegions_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
+    argRegions m0 buf cap0 n it tls = (proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 n it tls := rfl
+
+/-- The round constants are a region of the arguments. -/
+theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : BitVec 64) :
+    rcR ∈ argRegions m0 buf cap0 n it tls :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
 
 /-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
-theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length) {a : BitVec 64}
+theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex) {a : BitVec 64}
     (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
   have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
   have hstk := h.2.2.2.1.1

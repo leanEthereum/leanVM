@@ -91,13 +91,13 @@ theorem apart_symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m
   unfold Apart at *
   omega
 
-variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **`sample_vec`'s precondition at its call** `d`, entered at the frame's base with `Sr + 8 ≤ S` bytes of
 stack: the point's `Vec` at `320(%rsp)` (RDI), the `ProverState` (RSI), `log_n` (RDX); memory as at the start but
 in the callees' return slot; the runtime as at the start. -/
-theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem sv_pre (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hSr : Sr + 8 ≤ S) {p : Nat} (hp : UsizeAt m0.dmem (off (proveOodLoc.ps m0) 272) p) {d : MachineData}
     (hrsp : rspOf d = Fragment.fragBase m0) (hrdi : reg d .rdi = frameAt m0 320)
     (hrsi : reg d .rsi = proveOodLoc.ps m0) (hrdx : (reg d .rdx).toNat = proveOodLoc.logN m0)
@@ -113,19 +113,18 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
   subst hcc
   have hstk := hRt.1
   have hnwF : NoWrap (rspOf m0) 2888 := hF.2.1
-  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length :=
+  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
     List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
-  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length :=
+  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hrcM : rcR ∈ argRegions m0 buf cap stack.length :=
-    List.mem_append_right _ (List.mem_singleton_self _)
-  have hoff : ∀ r ∈ argRegions m0 buf cap stack.length, OffStack d Sr r.1 r.2 :=
+  have hrcM : rcR ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex := rcR_mem ..
+  have hoff : ∀ r ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex, OffStack d Sr r.1 r.2 :=
     fun r hr => (hreg r hr).1.callee hstk hSr hrsp
   have hF320 : OffStack d Sr (frameAt m0 320) 24 := hF.offStack hstk hSr hrsp (by decide) (by decide)
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := rfl
   -- the point's `Vec` and the frame's other slots, apart from the arguments
   have hF320M : (frameAt m0 320, 24) ∈ proveOodLoc.frame m0 := List.mem_cons_self
-  have hFapart : ∀ r ∈ argRegions m0 buf cap stack.length, 0 < r.2 → Apart (frameAt m0 320) 24 r.1 r.2 :=
+  have hFapart : ∀ r ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex, 0 < r.2 → Apart (frameAt m0 320) 24 r.1 r.2 :=
     fun r hr hn => Fragment.apart_of_disjoint (by decide) hn hF320.1 (hoff r hr).1
       fun q h1 h2 => hapF q ⟨_, hF320M, h1⟩ ⟨_, hr, h2⟩
   have hFps : Apart (frameAt m0 320) 24 (proveOodLoc.ps m0) 288 := by
@@ -136,14 +135,13 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     omega
   have hpw1 := List.pairwise_cons.mp hpw
   have hpw2 := List.pairwise_cons.mp hpw1.2
-  have hrcT : rcR ∈ (buf, cap) :: (proveOodLoc.stack m0, 8 * stack.length) ::
-      (proveOodLoc.claim m0, stackClaimBytes) :: ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] :=
-    List.mem_append_right _ (List.mem_singleton_self _)
+  have hrcT : rcR ∈ restRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := hpw1.1 _ hrcT
   have hpsbuf : Apart (proveOodLoc.ps m0) 288 buf cap := hpw1.1 _ (List.mem_append_left _ (List.mem_append_left _
     List.mem_cons_self))
   have hbufrc : Apart buf cap rcR.1 rcR.2 :=
-    hpw2.1 _ (List.mem_append_right _ (List.mem_singleton_self _))
+    hpw2.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
   have hstkNW : NoWrap (rspOf d - BitVec.ofNat 64 Sr) (Sr + 8) := by
     have hs1 := (Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h).1
     unfold NoWrap
@@ -257,12 +255,12 @@ theorem c0_step (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Pro
   At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨rfl, trivial⟩
     ⟨fun s h => hsv s h.1 h.2.2.1 h.2.2.2, trivial⟩
 
-variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **`sample_vec`'s call to `cS`**: from `w0`'s leaf at the call, `sample_vec`'s contract (with `Sr + 8 ≤ S` bytes
 of stack) returns at `cS` with `PS`, or the run stops. -/
-theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem sv_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hSr : Sr + 8 ≤ S) (hsv : SampleVecSpec rt Sr) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data)
@@ -307,11 +305,11 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hm.sameOutside_within hA.wf hwr).mono fun a ha => retSlot_of_inLim hF.1 hF.2.1 h0 ha
   have hrt1 : Fragment.RtF rt σ0 T sc m0 σ0 st1.data :=
     Fragment.RtF.walk hF hstk hS8 hA rfl (Fragment.rtF_start hRt) hm (by decide) hwr
-  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap0 stack.length :=
+  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
     List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
   -- the bytes the pool reads are off the callee's footprint and the walk's
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length ++ proveOodLoc.frame m0) hF hready hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hready hsp hq
   have hretS : ∀ a, InRange (Fragment.fragBase m0) 8 a → scratchRet m0 S a := fun a ha => by
     have hsub := Fragment.sub_toNat hstk.1
     have hfb := Fragment.fragBase_toNat hF.1

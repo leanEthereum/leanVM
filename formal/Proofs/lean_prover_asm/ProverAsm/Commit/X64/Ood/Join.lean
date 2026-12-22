@@ -23,7 +23,7 @@ set_option Elab.async false
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -39,7 +39,7 @@ theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
   rfl
 
 /-- **`wD` to the join**: nothing waiting, the count reloaded. -/
-theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+theorem cD_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cD
       (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
@@ -77,7 +77,7 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
 (`panic_fmt`); with fewer than four scalars waiting `wM` jumps to the join; with four it calls `duplex` (with
 `duplexStack + 8 ≤ S` bytes of stack), its challenge at `480`, and `wD` reloads the count, nothing waiting. -/
 theorem cM_step (hp : Placed code k)
-    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+    (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
@@ -196,13 +196,13 @@ theorem cM_step (hp : Placed code k)
     have hoff0 := regionsOff_start h hS8
     -- the arguments' regions and the callee's stack
     have hDSv : ProverAsm.Statement.TranscriptTier.duplexStack = 296 := rfl
-    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length := by
+    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
     have hrcOff := (hreg _ hrcM).1
     have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := by
       have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length) := hpw
+          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex) := hpw
       exact (List.pairwise_cons.mp hpw').1 _ (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=
       Fragment.apart_of_disjoint (show 0 < 24 by decide) (show 0 < 192 by decide)
