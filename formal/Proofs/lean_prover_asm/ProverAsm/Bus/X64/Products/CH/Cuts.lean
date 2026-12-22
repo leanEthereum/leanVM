@@ -77,10 +77,12 @@ def mk : Cut2 := cutC 3002 [(.rax, .ptr (own 1) 0)] [(192, 48)] [] [own 1]
 def fr : Cut2 := cutC 3015 [(.r15, v 192)]
 
 /-- The returns of the twelve `Vec`s' frees: R12 the point's length, R14 the layer, R15 the new
-point's block. -/
+point's block; the last (3093) the point's length at 80 too (stored at 3088), as `lp` has it. -/
 def frees : List Nat := [3037, 3042, 3047, 3052, 3057, 3062, 3067, 3072, 3077, 3082, 3087, 3093]
 
-def freeRet (i : Nat) : Cut2 := cutC i [(.r12, v 153), (.r14, v 152), (.r15, v 151)]
+def freeRet (i : Nat) : Cut2 :=
+  cutB i [(.r12, v 153), (.r14, v 152), (.r15, v 151)] (wLoop ++ if i = 3093 then [⟨8, 80, 8, v 153⟩] else [])
+    (rs := psR) (al := psA)
 
 /-- The fold loop's turn: RAX `8 k` (`k = 2 + 13 i`, ghost 198, below 29: RAX indexes the trees'
 children `Vec`s at `1808 + 104 i`), RCX `2960 + 24 i` in the local area (ghost 199 `i`, below 3:
