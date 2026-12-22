@@ -111,30 +111,25 @@ theorem slot_inj {K c j i j' i' : Nat} (hc : c ≤ j) (hj : j ≤ K) (hi : i < 2
 
 /-! ## The site's view of the builder -/
 
-/-- A word read two ways: two values of one `usize`, the second as a `WordAt`, are one. -/
-theorem usizeAt_wordAt {d : DataMem} {a : BitVec 64} {v w : Nat} (hu : UsizeAt d a v) (hw : WordAt d a 8 w) :
-    v = w :=
-  (usizeAt_wordOf hu).symm.trans hw.2
-
 /-- **The site's builder is `BuilderAt`'s**: memory holding the builder at `p` both as the site sees it
 (`MerkleAt`: its nodes' buffer `base`, units' slices `units`, level `j`'s counters at `uptr j`, `N` leaves)
 and as `absorb`'s contract states it (`BuilderAt`) gives the same buffer, the same leaf count, and level `j`'s
 counters `ups[j]` at `uptr j`: what `merkleRep_absorb` takes. -/
 theorem merkleAt_builderAt {d : DataMem} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
-    {lanes : Nat} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
-    (hM : MerkleAt d p base units uptr N cut) (hB : BuilderAt d p lanes st np up ups fp) :
+    {lh : LeafHasher} {lanes : Nat} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
+    {fp : Option (BitVec 64 × Nat)} (hM : MerkleAt d p base units uptr N cut lh) (hB : BuilderAt d p lanes st np up ups fp) :
     base = np ∧ units = up ∧ N = st.numLeaves ∧ ∀ j (hj : j < ups.length), uptr j = ups[j] := by
   obtain ⟨-, -, -, -, -, u248, u256, -, -, -, -, -, -, u272, -, hlen, hcs, -⟩ := hB
   have hbase : base = np :=
-    BitVec.eq_of_toNat_eq (usizeAt_wordAt u248 hM.base).symm
+    BitVec.eq_of_toNat_eq (usizeAt_unique u248 hM.baseAt).symm
   have hunits : units = up :=
-    BitVec.eq_of_toNat_eq (usizeAt_wordAt u272 hM.unitsAt).symm
-  have hN : N = st.numLeaves := (usizeAt_wordAt u256 hM.numLeaves).symm
+    BitVec.eq_of_toNat_eq (usizeAt_unique u272 hM.unitsAt).symm
+  have hN : N = st.numLeaves := (usizeAt_unique u256 hM.numLeaves).symm
   refine ⟨hbase, hunits, hN, fun j hj => ?_⟩
   obtain ⟨c0, -, -⟩ := hcs j hj
   have hw := hM.levels j (by rw [hN]; omega)
   rw [hunits] at hw
-  exact BitVec.eq_of_toNat_eq (usizeAt_wordAt c0 hw).symm
+  exact BitVec.eq_of_toNat_eq (usizeAt_unique c0 hw.1).symm
 
 /-- **The flags' count is the blocks'**: `n` flags of blocks of `2^b` leaves, the rows a block, is
 `N / rows`. -/
