@@ -80,6 +80,7 @@ BRIDGE_MODS = {
     "Bridge.Elf.Binary.Elf64",
     "Bridge.Elf.Binary.DecodeArm",
     "Bridge.Elf.Binary.DecodeX64",
+    "Bridge.Elf.X64.Host",
     "Bridge.Elf.X64.Basic",
     "Bridge.Elf.X64.Data",
     "Bridge.Elf.X64.Spec.Mem",
