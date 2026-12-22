@@ -34,7 +34,7 @@ section
 variable {L : Type} {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
   {d0 : DataMem} {Arena Free : BitVec 64 → Prop} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
   {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
-  {cstep : Claim → Nat → DataMem × L → DataMem × L}
+  {cstep : Claim → Nat → DataMem × L → DataMem × L} {held : L → Nat → Prop}
 
 /-- **Memory represents `st` and `done` for the simulation**: with some claims' states it represents the
 dispatch's start with the blocks `done` begun, every claim whose blocks are not done at its first state. -/
@@ -79,7 +79,8 @@ claim's steps (`heff`), whose done blocks and fitting blocks are the site's (`Me
 on a tree of `2^h` leaves (`hL`) with `n` flags (`MerkleFlagsOk`, `hn`) and the block rows the transform
 hands it hashing to the site's rows (`hrows`), absorbs for `SimRep`. -/
 theorem sinkAbsorbs_sim
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) cstep) (l0 : Claim → L)
+    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
+    (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob}
     {blk : Nat → List K} (heff : ∀ first d, j.eff first (blk first) d =
@@ -113,7 +114,7 @@ theorem sinkAbsorbs_sim
     rw [← hβ]; exact not_done_of_flags hF hR (hL d hI) hn (by rw [hβ, hnG]; exact hβG) hND
   have hl0 : ls (blockClaim β) = l0 (blockClaim β) :=
     hl _ fun β' hβ' => by rw [claimBlocks_blockClaim, List.mem_singleton] at hβ'; rw [hβ']; exact hd
-  have h := merkle_absorb_done hs l0 0 (blockClaim β) hR hl0 fun β' hβ' => by
+  have h := merkle_absorb_done hs hheld l0 (blockClaim β) hR hl0 fun β' hβ' => by
     rw [claimBlocks_blockClaim, List.mem_singleton] at hβ'; rw [hβ']; exact ⟨hβG, hd⟩
   rw [claimBlocks_blockClaim] at h
   have e2 : (fun t => done t || decide (t ∈ [β])) = fun g => done g || g == β := by
@@ -240,7 +241,8 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
 (`MerkleOutOk`), `F` none of the bytes `Inv` reads, and its calls keeping memory mapped (`EffKept`), keeps
 `Inv` and every other aligned block not done and fitting, on the memories `SimRep` represents. -/
 theorem repSteps_sim
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) cstep) (l0 : Claim → L)
+    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep 0)
+    (hheld : MerkleHeldOk 0 held Loc) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob} {units : BitVec 64} {lh : LeafHasher}
     {tabs : List (BitVec 64 × List UInt8)}
@@ -255,27 +257,42 @@ theorem repSteps_sim
     (hkept : EffKept j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk) :
     RepSteps j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk := by
   intro d st done first hI hND hFit hR
-  have hA := sinkAbsorbs_sim hs l0 hF hn heff hdone hfits hL hrows d st done first hI hND hFit hR
+  have hA := sinkAbsorbs_sim hs hheld l0 hF hn heff hdone hfits hL hrows d st done first hI hND hFit hR
   have hk := hkept d st done first hI hND hFit hR
   obtain ⟨ls, hR, hl⟩ := hR
   have hpb : 0 < 2 ^ cx.sh.b := Nat.two_pow_pos _
   have hfit' := (hfits _ _ _ _).mp hFit
   have hβ : first / 2 ^ cx.sh.b * 2 ^ cx.sh.b = first := Nat.div_mul_cancel hfit'.2.1
-  have hl0 : ls (blockClaim (first / 2 ^ cx.sh.b)) = l0 (blockClaim (first / 2 ^ cx.sh.b)) := by
-    refine hl _ fun β' hβ' ↦ ?_
-    rw [claimBlocks_blockClaim, List.mem_singleton] at hβ'
-    have hlt : first / 2 ^ cx.sh.b < n := by
-      have := hfit'.2.2.1; rw [hL d hI, ← hn] at this
-      exact Nat.lt_of_mul_lt_mul_right (by rw [hβ]; omega)
-    rw [hβ']
-    exact not_done_of_flags hF hR (hL d hI) hn hlt (mt (hdone _ _).mpr hND)
+  have hlt : first / 2 ^ cx.sh.b < n := by
+    have := hfit'.2.2.1; rw [hL d hI, ← hn] at this
+    exact Nat.lt_of_mul_lt_mul_right (by rw [hβ]; omega)
+  have hd := not_done_of_flags hF hR (hL d hI) hn hlt (mt (hdone _ _).mpr hND)
+  have hl0 : ls (blockClaim (first / 2 ^ cx.sh.b)) = l0 (blockClaim (first / 2 ^ cx.sh.b)) :=
+    hl _ fun β' hβ' ↦ by
+      rw [claimBlocks_blockClaim, List.mem_singleton] at hβ'
+      rw [hβ']; exact hd
+  -- the block is at its first step, so no claim holds it (`MerkleHeldOk`)
+  have hnG : n = cx.G0 := by
+    have hG : 2 ^ cx.sh.h = cx.G0 * 2 ^ cx.sh.b := by
+      show 2 ^ cx.sh.h = 2 ^ (cx.sh.h - cx.sh.b) * 2 ^ cx.sh.b
+      rw [← Nat.pow_add, Nat.sub_add_cancel cx.sh.b_le_h]
+    rw [hG] at hn; exact Nat.eq_of_mul_eq_mul_right hpb hn
+  have hfree : ∀ c', c' ≠ blockClaim (first / 2 ^ cx.sh.b) →
+      ∀ t ∈ Ctx.claimBlocks 0 (blockClaim (first / 2 ^ cx.sh.b)), ¬ held (ls c') t := by
+    intro c' _ t ht hh
+    rw [claimBlocks_blockClaim, List.mem_singleton] at ht
+    subst ht
+    refine (hheld _ _ hR.2.2.2.2 c' _ hh).2 (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b)
+      (cx.rows (first / 2 ^ cx.sh.b)) ?_
+    simp [Ctx.pcsOf, hd, Nat.not_le.mpr (hnG ▸ hlt)]
   have hI0 := (hinv d).mp hI
   -- the call keeps every byte `Inv` reads
   have hread : ∀ q, MerkleRead p units N tabs q → (j.eff first (blk first) d).get? q = d.get? q := by
     intro q hq
     obtain ⟨h1, h2, h3, -⟩ := hI0.1 q (merkleRead_own hq)
     rw [heff]
-    exact merkle_frame hs l0 0 _ hOut hR hl0 q (merkleRead_not_inBuilder hI0 hq) h1 h2 h3 fun hf ↦ hFR q hf hq
+    exact merkle_frame hs hheld l0 _ hOut hR hl0 hfree q (merkleRead_not_inBuilder hI0 hq) h1 h2 h3
+      fun hf ↦ hFR q hf hq
   have hI' : j.Inv (j.eff first (blk first) d) :=
     (hinv _).mpr (merkle_invFrame (W := fun _ q ↦ ¬ MerkleRead p units N tabs q) base units uptr N cut lh tabs
       (fun _ _ h ↦ h) d _ hI0 hk fun q hq ↦
