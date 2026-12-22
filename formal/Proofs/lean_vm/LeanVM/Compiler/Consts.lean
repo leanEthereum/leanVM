@@ -29,6 +29,8 @@ positions and their words. The back end's is `constsOf (loopTable p)`, what each
   outside it pass as known constants, each kept only where every call agrees, the helper's own
   calls included; checked by `ConstsOk`, and empty if the check fails. `withConstTable p` writes it
   into the functions (`TracedFn.consts`).
+* `constsIn T p a b`: `ConstsOk`'s check of the bodies of functions `a` to `b - 1`, which the kernel decides range by
+  range (`constsOk_of_in`).
 
 `Sound/Consts.lean` proves that a right table's facts follow from a function's obligations.
 -/
@@ -156,6 +158,36 @@ def constTable (p : List TracedFn) : Consts :=
 def withConstTable (p : List TracedFn) : List TracedFn :=
   let T := constTable p
   p.map fun tf => { tf with consts := T.at tf.core.id }
+
+/-! ## The constant parameters' check in ranges -/
+
+section ConstsRanges
+
+/-- `ConstsOk`'s check of the bodies of functions `a` to `b - 1`: a large program's check, in
+ranges the kernel decides apart (`constsOk_of_in`), walking the program's list once. -/
+def constsIn (T : FnId → List (ℕ × E)) (p : Core.Program) (a b : ℕ) : Bool :=
+  ((p.drop a).take (b - a)).all fun f => blockOk T (entryKnown T f) f.body
+
+variable {T : FnId → List (ℕ × E)} {p : Core.Program}
+
+theorem constsIn_glue {a b c : ℕ} (h1 : constsIn T p a b = true) (h2 : constsIn T p b c = true)
+    (hab : a ≤ b) (hbc : b ≤ c) : constsIn T p a c = true := by
+  unfold constsIn at *
+  have e : c - a = (b - a) + (c - b) := by omega
+  have hd : (p.drop a).drop (b - a) = p.drop b := by
+    rw [List.drop_drop]; congr 1; omega
+  rw [e, List.take_add, List.all_append, Bool.and_eq_true, hd]
+  exact ⟨h1, h2⟩
+
+/-- **`ConstsOk` from its ranges**: `main` named nothing and every body checked. -/
+theorem constsOk_of_in (hm : (T 1).isEmpty = true) (h : constsIn T p 0 p.length = true) :
+    ConstsOk T p = true := by
+  unfold constsIn at h
+  rw [List.drop_zero, Nat.sub_zero, List.take_of_length_le le_rfl] at h
+  simp only [ConstsOk, hm, Bool.true_and]
+  exact h
+
+end ConstsRanges
 
 end
 end LeanVM.Compiler

@@ -11,9 +11,9 @@
 #    checked-in compilations of the test programs (`crates/zkdsl/tests/compiled/`) and of the
 #    aggregation tests' guest snippets (`crates/aggregation/snippets/`) are current;
 #    `lake exe guest-traced --check`: the guest's traced input (`Guest/Compiled/`) is current, and
-#    the back end compiles it to the statement's program; `lake exe guest-pieces --check` and
-#    `test --check`: the kernel's checks of the guest's compilation (`Guest/Compiled/Piece/`,
-#    `Compiled.lean`) and of a test program are current, each evaluated natively.
+#    the back end compiles it to the statement's program; `lake exe guest-pieces --check`:
+#    the tables of the guest's compilation and the kernel's checks of them (`Guest/Compiled/Piece/`)
+#    are current, each check evaluated natively.
 # 3. `scripts/guest-artifact --check`: the compiled guest the Rust prover loads
 #    (`guests/lean_ethereum.compiled`) is the back end's output at the fixed point.
 set -euo pipefail
@@ -27,5 +27,4 @@ lake build guest-traced
 lake exe guest-traced --check
 lake build guest-pieces
 lake exe guest-pieces --check
-lake exe guest-pieces test --check
 scripts/guest-artifact --check

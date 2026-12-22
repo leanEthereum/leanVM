@@ -135,5 +135,45 @@ theorem emitFn_fills (p : PFn) : (emitFn p).2.toList = blockFills p.id p.body 0 
   have h := emitBlock_fills p.id p.body ({}, {})
   simpa [emitFn] using h
 
+/-! ## Arms -/
+
+theorem armsSize_take_succ : ∀ (as : List (List PStmt)) (j : ℕ) (hj : j < as.length),
+    armsSize (as.take (j + 1)) = armsSize (as.take j) + blockSize as[j]
+  | [], _, hj => absurd hj (Nat.not_lt_zero _)
+  | a :: as, 0, _ => by simp [armsSize]
+  | a :: as, j + 1, hj => by
+      have := armsSize_take_succ as j (Nat.lt_of_succ_lt_succ hj)
+      simp only [List.take_succ_cons, armsSize, List.getElem_cons_succ, this]
+      omega
+
+/-- Arm `j`'s slot and the slots its block fills are among the stage's. -/
+theorem armsFills_mem (f : FnId) (first : ℕ) : ∀ (as : List (List PStmt)) (j₀ pos j : ℕ)
+    (hj : j < as.length),
+    (first + (j₀ + j), KVal.at f (pos + armsSize (as.take j))) ∈ armsFills f first as j₀ pos ∧
+      ∀ x ∈ blockFills f as[j] (pos + armsSize (as.take j)), x ∈ armsFills f first as j₀ pos
+  | [], _, _, _, hj => absurd hj (Nat.not_lt_zero _)
+  | a :: as, j₀, pos, 0, _ => by
+      simp only [armsFills, List.take_zero, armsSize, Nat.add_zero, List.getElem_cons_zero,
+        List.mem_cons, List.mem_append]
+      exact ⟨Or.inl trivial, fun x hx => Or.inr (Or.inl hx)⟩
+  | a :: as, j₀, pos, j + 1, hj => by
+      obtain ⟨h1, h2⟩ := armsFills_mem f first as (j₀ + 1) (pos + blockSize a) j
+        (Nat.lt_of_succ_lt_succ hj)
+      have e : pos + blockSize a + armsSize (as.take j) =
+          pos + armsSize ((a :: as).take (j + 1)) := by
+        simp only [List.take_succ_cons, armsSize]
+        omega
+      have e' : j₀ + 1 + j = j₀ + (j + 1) := by omega
+      rw [e, e'] at h1
+      rw [e] at h2
+      simp only [armsFills, List.mem_cons, List.mem_append, List.getElem_cons_succ]
+      exact ⟨Or.inr (Or.inr h1), fun x hx => Or.inr (Or.inr (h2 x hx))⟩
+
+/-- An entry `List.lookup` finds is in the list. -/
+theorem mem_of_lookup {l : List (ℕ × ℕ × ℕ × ℕ)} {k : ℕ} {b : ℕ × ℕ × ℕ} (h : l.lookup k = some b) :
+    (k, b) ∈ l := by
+  obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
+  simp
+
 end
 end LeanVM.Compiler

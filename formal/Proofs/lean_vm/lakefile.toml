@@ -211,17 +211,18 @@ name = "guest-traced"
 root = "GuestTraced"
 srcDir = "cli"
 
-# The kernel-checked pieces of the guest's compilation by the back end (cli/GuestPieces.lean): writes
-# `LeanVM/Guest/Compiled/Piece/` and `Compiled.lean`, or checks them; not a default target.
+# The tables of the guest's compilation and the kernel's checks of them (cli/GuestPieces.lean): writes
+# `LeanVM/Guest/Compiled/Piece/`, or checks it; not a default target.
 [[lean_exe]]
 name = "guest-pieces"
 root = "GuestPieces"
 srcDir = "cli"
 
-# The placement-side completeness hypotheses on the guest (cli/GuestCplFrame.lean); not a default target.
+# The guest's placed functions as data and the kernel's checks that their emission is the bytecode (cli/GuestPlaced.lean):
+# writes `LeanVM/Guest/Compiled/Placed/`, or checks it; not a default target.
 [[lean_exe]]
-name = "guest-cplframe"
-root = "GuestCplFrame"
+name = "guest-placed"
+root = "GuestPlaced"
 srcDir = "cli"
 
 # The back end's tables of the guest (cli/GuestTables.lean): writes `LeanVM/Guest/Deployed/Data.lean` (`--check`
@@ -229,20 +230,6 @@ srcDir = "cli"
 [[lean_exe]]
 name = "guest-tables"
 root = "GuestTables"
-srcDir = "cli"
-
-# The kernel's per-function completeness checks of the guest (cli/GuestCplEval.lean): writes
-# `LeanVM/Guest/Compiled/Cpl/Eval/` (`--check` compares); not a default target.
-[[lean_exe]]
-name = "guest-cpleval"
-root = "GuestCplEval"
-srcDir = "cli"
-
-# The kernel's checks of the guest through the checked back end (cli/GuestKernel.lean): writes
-# `LeanVM/Guest/Compiled/K/` (`--check` compares); not a default target.
-[[lean_exe]]
-name = "guest-kernel"
-root = "GuestKernel"
 srcDir = "cli"
 
 # The guest's data of the back end's soundness obligations (cli/GuestOblGen.lean): writes `Obl/GuestXTab.lean`,

@@ -36,7 +36,8 @@ def showOp : OffsetInstruction → String
       s!"D {o1} {o2} {o3} {m}"
   | .jump oc od of => s!"J {oc} {od} {of}"
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
-      s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {x0} {x1} {(LeanVM.Arithmetization.keccakFlagWord flags).lane.toNat}"
+      s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {x0} {x1} " ++
+        s!"{(LeanVM.Arithmetization.keccakFlagWord flags).lane.toNat}"
 
 def showBits : BitsDest → String
   | .stack b => s!"stack {b}"
