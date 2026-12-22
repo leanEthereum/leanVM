@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Records
 public import LeanVM.Guest.Pow
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.Value.Bits
 public import LeanVM.Guest.StmtsAppend
@@ -136,15 +138,15 @@ theorem shapeBodyOf_iff {P : Core.Program} {f : FnId} {fn : Fn} (hfind : P.find?
       if v.idx = 0 then shape
       else if v.idx ≤ cells.length then word (Pow.gpowM (cells.getD (v.idx - 1) (0, 0)).2) 0
       else 0
-    have e0 : σ (.n 0) = shape := if_pos rfl
+    have e0 : σ (.n 0) = shape := ite_eq_left rfl
     have ej : ∀ j < cells.length,
         σ (.n (1 + j)) = word (Pow.gpowM (cells.getD j (0, 0)).2) 0 := fun j hj ↦ by
       show (if 1 + j = 0 then _ else if 1 + j ≤ cells.length then _ else _) = _
-      rw [if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]
+      rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
     have el : σ (.n (1 + cells.length)) = 0 := by
       show (if 1 + cells.length = 0 then _ else if 1 + cells.length ≤ cells.length then _ else _) =
         _
-      rw [if_neg (by omega), if_neg (by omega)]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     refine ⟨σ, by rw [e0], fun j hj ↦ ⟨ej j hj, ?_⟩, el, by rw [el]⟩
     rw [e0, ej j hj]
     exact hcells j hj
@@ -160,9 +162,10 @@ theorem pcs_shape_holds {i : ℕ} (hi : i < shapeFns.length) (rd : Reader) (shap
   refine and_congr_right fun _ ↦ ⟨fun h c hc ↦ ?_, fun h j hj ↦ ?_⟩
   · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
     have := h j hj
-    rwa [List.getD_eq_getElem _ _ hj, word_gpowM (shapeCells_exp_lt hi (List.getElem_mem hj))]
-      at this
-  · rw [List.getD_eq_getElem _ _ hj, word_gpowM (shapeCells_exp_lt hi (List.getElem_mem hj))]
+    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some,
+      word_gpowM (shapeCells_exp_lt hi (List.getElem_mem hj))] at this
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some,
+      word_gpowM (shapeCells_exp_lt hi (List.getElem_mem hj))]
     exact h _ (List.getElem_mem hj)
 
 /-! ## The record -/
@@ -184,17 +187,15 @@ theorem levelShapeAt_iff {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l <
   have hpair : pcsTab Data.arr_PCS_PAIR (pcsRow n l) = levelPair n l := rfl
   simp only [shapeLevelCells, shapeRowCells, shapeLevels, hrow, hlev, hq, hgr, hcap, hw, hsq, hmu,
     hpair, LevelShapeAt, levelShapePtr, loadHolds_mul_gen_pow, List.mem_append, List.mem_cons,
-    List.not_mem_nil, or_false, or_imp, forall_and, forall_eq_or_imp, forall_eq]
+    List.not_mem_nil, or_false, or_imp, forall_and, forall_eq]
   by_cases hlast : l + 1 = levelCount n
   · have hb : (l + 1 == levelCount n) = true := beq_iff_eq.mpr hlast
     have hn : ¬ l + 1 < levelCount n := by omega
-    simp only [hb, cond_true, List.not_mem_nil, false_imp_iff, implies_true, and_true, hn]
-    tauto
+    simp only [hb, Bool.cond_true, List.not_mem_nil, false_imp_iff, implies_true, and_true, hn]
   · have hb : (l + 1 == levelCount n) = false := beq_false_of_ne hlast
     have hn : l + 1 < levelCount n := by omega
-    simp only [hb, cond_false, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
-      forall_eq, hn, true_imp_iff]
-    tauto
+    simp only [hb, Bool.cond_false, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+      forall_eq, hn, true_imp_iff, and_assoc]
 
 /-- **The size's cells are its shape record.** -/
 theorem shapeAt_iff {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (rd : Reader) (shape : E) :
