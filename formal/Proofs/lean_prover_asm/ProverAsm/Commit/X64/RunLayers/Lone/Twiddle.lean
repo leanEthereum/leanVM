@@ -51,9 +51,9 @@ theorem offStack_call (hS0 : S ≤ (rspOf m0).toNat) (hS : 400 ≤ S) {d : Machi
   rw [offStack_iff (by rw [hd]; omega), hd]
   omega
 
-/-- The stack of a call from the frame's base: `n ≤ 24` bytes below it. -/
+/-- The stack of a call from the frame's base: `n` bytes below it, within the entry's `S`. -/
 theorem stackOk_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) (hk : Kept m0.dmem d.dmem) {n : Nat} (hn : n ≤ 24) : StackOk d n := by
+    (hd : rspOf d = fBase m0) (hk : Kept m0.dmem d.dmem) {n : Nat} (hn : n + 376 ≤ S) : StackOk d n := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hg := frame_geom (m0 := m0) (by omega)
   refine ⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => hk _ ?_⟩
@@ -64,7 +64,7 @@ theorem stackOk_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
 
 /-- The scratch stack of a call from the frame's base is outer memory. -/
 theorem scratch_out (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) {n : Nat} (hn : n ≤ 24) {x : BitVec 64} (hx : scratch d n x) :
+    (hd : rspOf d = fBase m0) {n : Nat} (hn : n + 376 ≤ S) {x : BitVec 64} (hx : scratch d n x) :
     Out S m0 x := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hg := frame_geom (m0 := m0) (by omega)
@@ -159,7 +159,7 @@ theorem R13_above (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64
 
 /-- The scratch stack of a call from the frame's base is the entry's. -/
 theorem scratch_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) {n : Nat} (hn : n ≤ 24) {x : BitVec 64} (hx : scratch d n x) :
+    (hd : rspOf d = fBase m0) {n : Nat} (hn : n + 376 ≤ S) {x : BitVec 64} (hx : scratch d n x) :
     scratch m0 S x := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hg := frame_geom (m0 := m0) (by omega)
@@ -245,7 +245,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
       (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m0 S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) :=
     h.2.2.2.2.2.2.2.1
   have hPc : TwiddlePreT a.N a.layer (a.sub * a.nb + a.b) st1.data :=
-    ⟨stackOk_call h hS hrsp hk1 (by decide),
+    ⟨stackOk_call h hS hrsp hk1 (by omega),
       fun t ht => table_call h hS hrsp hk1 hb1 (List.mem_append_left _ ht),
       ⟨ev, tb, (by rw [vrdi]; exact hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb1 (hnreg r hr).1 (hnreg r hr).2),
         fun r hr => by rw [vrdi] at hr; exact offStack_call hS0 hS hrsp (hnreg r hr).1⟩,
@@ -266,8 +266,8 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
     ((hg2 5 (by decide)).trans h5) hG2
   have hb2 : LoneBase S a m0 st2.data :=
     ⟨hdf.trans hb1.1, (hb1.2.trans hso).mono fun x hx => hx.elim id fun hx =>
-      .inr (scratch_call h hS hrsp (le_refl _) hx)⟩
-  refine ⟨⟨hso.mono fun x hx => .inr (.inl hx), fun x hx => .inl (scratch_out h hS hrsp (le_refl _) hx),
+      .inr (scratch_call h hS hrsp (by omega) hx)⟩
+  refine ⟨⟨hso.mono fun x hx => .inr (.inl hx), fun x hx => .inl (scratch_out h hS hrsp (by omega) hx),
     fun r b n hr i hi hx => ?_, hsv.2, hsv.1⟩, (fun c hc => by cases hc), (fresh2_none (by decide)),
     ?_, (bnds_ok h hS (base_of hR2 4) (base_of hR2 3)),
     (fun x hx => hx.elim (fun hx => .inl (covered_all (gC_gok _ _ _ _ _) c11c hx)) fun hx => hx.elim),
