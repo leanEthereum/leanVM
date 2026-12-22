@@ -580,11 +580,6 @@ def poolStaticBytes : Nat := 12
 section
 variable [Kraken.Labels]
 
-/-- The statics a dispatch reads: `TOPOLOGY`'s, `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes. -/
-def Statics (q : BitVec 64) : Prop :=
-  InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-    InRange (addrOf globalPanicCountLabel) 8 q
-
 /-- Worker `i`'s `Once` word in the workers' array at `wp`. -/
 def onceAddr (wp : BitVec 64) (i : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)
 
@@ -594,14 +589,16 @@ def parkerOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) + BitVec.ofNat 64 threadParker
 
 /-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
-apart from the workers' array; the pool's memory apart from the statics, `it` and the cell, and
-neither the runtime's nor a GOT slot's; each started worker's parker word does not wrap around and
-is apart from the `Pool` and the workers' array. -/
+apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
+`GLOBAL_PANIC_COUNT`, from `it` and the cell, and neither the runtime's nor a GOT slot's; each
+started worker's parker word does not wrap around and is apart from the `Pool` and the workers'
+array. -/
 structure PoolPre (p wp : BitVec 64) (T : Nat) (it cell : BitVec 64) (σ : RtState) (d : DataMem) :
     Prop where
   pool : PoolAt p wp T d
   workers : Apart p poolBytes wp (workerBytes * T)
-  statics : ∀ q, PoolMem p wp T d q → ¬ Statics q
+  statics : ∀ q, PoolMem p wp T d q →
+    ¬ DispatchStatics cell q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q
   itApart : ¬ PoolMem p wp T d it
   cellApart : ∀ i < 8, ¬ PoolMem p wp T d (cell + BitVec.ofNat 64 i)
   own : ∀ q, PoolMem p wp T d q → ¬ σ.own q
