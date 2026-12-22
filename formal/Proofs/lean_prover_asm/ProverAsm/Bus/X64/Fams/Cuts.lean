@@ -16,11 +16,12 @@ code `ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0.code`:
   (5, `.Lanon…153`) and `F192::ONE`'s first 16 bytes (6, `.Lanon…51`), label regions of the entry;
 - `subq $3784, %rsp`: the local area (region 7, new at `f`, ghost 22), the callees' return slot
   below it (region 8, ghost 23); the stage, sixteen pairs of rows, at 712;
-- the environment's objects the fold reads (regions 9 to 13, ghosts 24 to 28): the pairs, the rows,
-  the identity's runs' `Vec`, the rows' `Vec`, the challenge.
+- the environment's objects (regions 9 to 16, ghosts 24 to 31): the pairs, the rows, the identity's
+  runs' `Vec`, the rows' `Vec`, the challenge, the identity pairs' runs' `Vec`, the `SplitEq`'s two
+  `Vec`s (48 bytes) and its `loBits` (the word at 72).
 
 Ghosts: 0 to 16 the entry's registers and return address, 17 the frame, 18 to 21 the label regions,
-22, 23 the local area and the return slot, 24 to 28 the environment's objects; 32 the task's last
+22, 23 the local area and the return slot, 24 to 31 the environment's objects; 32 the task's last
 pair (`stop`), 33 its rows' end (`endRow`), the loops' from 34.
 -/
 
@@ -60,16 +61,21 @@ def pushW : List Write :=
 def labs : List (Label × Nat) := [(gotLabel "memcpy", 3), (".LCPI402_0", 4), (onesL, 5), (oneL, 6)]
 
 /-- The regions of every cut from `f` on: the entry's, the local area (ghost 22, `loc` bytes) and the
-return slot (ghost 23), the environment's objects the fold reads (ghosts 24 to 28). -/
+return slot (ghost 23), the environment's objects (ghosts 24 to 31). -/
 def baseRs (loc : Nat) : List (Nat × Nat) :=
   [(17, 56), (5, 96), (4, 64), (18, 8), (19, 32), (20, 96), (21, 24), (22, loc), (23, 8),
-    (24, 8), (25, 8), (26, 24), (27, 24), (28, 24)]
+    (24, 8), (25, 8), (26, 24), (27, 24), (28, 24), (29, 24), (30, 48), (31, 8)]
 
-/-- The environment's first five words point to the regions 9 to 13. -/
-def envAl : List (Sym × Nat × Int) := (List.range 5).map fun k => (.load 2 (8 * k) 8, 9 + k, 0)
+/-- The `SplitEq`'s `loBits`, as the code addresses it. -/
+def loBitsAt : Sym := .bin .add .W64 (.load 2 48 8) (.lit 72)
+
+/-- The environment's first seven words point to the regions 9 to 15, the `SplitEq`'s word 72 is
+region 16. -/
+def envAl : List (Sym × Nat × Int) :=
+  (List.range 7).map (fun k => (.load 2 (8 * k) 8, 9 + k, 0)) ++ [(loBitsAt, 16, 0)]
 
 /-- The read-only regions: the environment, the label regions, the environment's objects. -/
-def roB : List Nat := [2, 3, 4, 5, 6, 9, 10, 11, 12, 13]
+def roB : List Nat := [2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16]
 
 /-- The local area's alignment (16) and the table's (32). -/
 def alignB : List (Sym × Nat) := [alignFact 7 16, alignFact 4 32, alignFact 4 16]
@@ -78,7 +84,7 @@ def alignB : List (Sym × Nat) := [alignFact 7 16, alignFact 4 32, alignFact 4 1
 the result's address at 136. -/
 def locW : List Write := [⟨7, 16, 8, .ptr 2 0⟩, ⟨7, 24, 8, .var 3⟩, ⟨7, 136, 8, .ptr 1 0⟩]
 
-/-- A cut from `f` on: `baseRs loc` and `rs` (regions 14 on, read-only but `wr`), RSP the local area
+/-- A cut from `f` on: `baseRs loc` and `rs` (regions 17 on, read-only but `wr`), RSP the local area
 and `regs`, the pushed words, the label words, `locW` and `ws`. -/
 def mk (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write := [])
     (al : List (Sym × Nat × Int) := []) (wr : List Nat := []) (vregs : List (RegMm × List Sym) := [])
@@ -92,7 +98,7 @@ def mk (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : Lis
   labels := labs
   aliases := (.ptr 7 (-8), 8, 0) :: envAl ++ al
   bounds := alignB ++ bs
-  ro := roB ++ ((List.range rs.length).map (14 + ·)).filter (!wr.contains ·)
+  ro := roB ++ ((List.range rs.length).map (17 + ·)).filter (!wr.contains ·)
   born := [7, 8] ++ wr
   dirty := [(0, 0, 48), (7, 0, loc)] ++ wr.map (·, 0, 96) ++ (if dirtyRes then [(1, 0, 96)] else [])
   ret := ret
@@ -119,15 +125,15 @@ def s1Regs : List (Reg64 × Sym) :=
   [(.rbp, row0), (.r9, first), (.r10, .load 11 16 8), (.r12, .var 33), (.rax, .load 11 8 8)]
 
 /-- The first search's probe (directive 70): RDX the base (ghost 34), RSI the half (35), RDI the
-middle (36), RCX the size (37), R8 `16 mid` (38); the run probed (region 14, 16 bytes). -/
+middle (36), RCX the size (37), R8 `16 mid` (38); the run probed (region 17, 16 bytes). -/
 def p1 : Cut2 :=
   mk 70 [(39, 16)] (s1Regs ++ [(.rdx, .var 34), (.rsi, .var 35), (.rdi, .var 36), (.rcx, .var 37),
-    (.r8, .var 38)]) taskW [(.bin .add .W64 (.load 11 8 8) (.var 38), 14, 0)] (loc := 3784)
+    (.r8, .var 38)]) taskW [(.bin .add .W64 (.load 11 8 8) (.var 38), 17, 0)] (loc := 3784)
 
 /-- The first search's last probe (directive 78): RDI the base (ghost 36), RCX `16 base` (38). -/
 def f1 : Cut2 :=
   mk 78 [(39, 16)] (s1Regs ++ [(.rdi, .var 36), (.rcx, .var 38)]) taskW
-    [(.bin .add .W64 (.load 11 8 8) (.var 38), 14, 0)] (loc := 3784)
+    [(.bin .add .W64 (.load 11 8 8) (.var 38), 17, 0)] (loc := 3784)
 
 /-- The first search's end (directive 80): RDI the run's index (ghost 36). -/
 def e1 : Cut2 := mk 80 [] (s1Regs ++ [(.rdi, .var 36)]) taskW (loc := 3784)
@@ -158,26 +164,26 @@ def h : Cut2 :=
     [] tblV
 
 /-- The run read (directive 132): RAX the row (ghost 40), SIL set (RSI ghost 48); the run (region
-14, 16 bytes, at R13). -/
+17, 16 bytes, at R13). -/
 def rr : Cut2 :=
-  mk 132 [(42, 16)] (foldRegs.map (fun q => if q.1 == .r13 then (.r13, .ptr 14 0) else q) ++
+  mk 132 [(42, 16)] (foldRegs.map (fun q => if q.1 == .r13 then (.r13, .ptr 17 0) else q) ++
     [(.rax, .var 40), (.rsi, .var 48), (.rbp, row0), (.r12, .var 33)]) foldW [] [] tblV
 
 /-- The identity's rows (directive 174): RAX `96 ·` the row (ghost 49), RDX `96 ·` the segment's end
-(50), RCX the segment's end (51); the row's element (region 14, 24 bytes, at RBX + RAX, written). -/
+(50), RCX the segment's end (51); the row's element (region 17, 24 bytes, at RBX + RAX, written). -/
 def on : Cut2 :=
   mk 174 [(52, 24)] (foldRegs ++ [(.rax, .var 49), (.rdx, .var 50), (.rcx, .var 51)])
-    (foldW ++ [⟨7, 352, 8, .var 48⟩]) [(.bin .add .W64 (.var 44) (.var 49), 14, 0)] [14] tblV
+    (foldW ++ [⟨7, 352, 8, .var 48⟩]) [(.bin .add .W64 (.var 44) (.var 49), 17, 0)] [17] tblV
 
 /-- The folded rows (directive 211): RSI the rows left (ghost 53), RAX `8 ·` the row (54), R14
 `192 ·` the row `+ 96` (55), RBP the output `+ 64` (56), R8 the row's right half (57), RCX the
-segment's end (51); the output (region 14, 96 bytes, written), the row's left half (15, 96) and
-right half (16, 96: the rows' or the identity row). -/
+segment's end (51); the output (region 17, 96 bytes, written), the row's left half (18, 96) and
+right half (19, 96: the rows' or the identity row). -/
 def fo : Cut2 :=
   mk 211 [(58, 96), (59, 96), (57, 96)]
     (foldRegs ++ [(.rsi, .var 53), (.rax, .var 54), (.r14, .var 55), (.rbp, .var 56), (.r8, .var 57),
       (.rcx, .var 51), (.rdx, .load 12 8 8), (.r9, .load 12 16 8)])
     (foldW ++ [⟨7, 352, 8, .var 48⟩])
-    [(.var 56, 14, 64), (.bin .add .W64 (.load 12 8 8) (.var 55), 15, 96), (.var 57, 16, 0)] [14] tblV
+    [(.var 56, 17, 64), (.bin .add .W64 (.load 12 8 8) (.var 55), 18, 96), (.var 57, 19, 0)] [17] tblV
 
 def cuts : List Nat := [8, 70, 78, 80, 117, 132, 174, 211]

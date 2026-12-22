@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
 The walk from the entry to `f` (`entry_step`): the local area and its return slot, new at the edge,
 below the frame; the environment's first five objects (the pairs' and rows' words, the identity's
 runs' and the rows' `Vec`s, the challenge), new read-only regions at the pointers the environment
-holds.
+holds, and the `SplitEq`'s `loBits` word.
 -/
 
 namespace ProverAsm.Bus.X64.Fams
@@ -33,7 +33,8 @@ sym_walk wE := run code jumpTargets cuts entry.i entry.S
 
 /-- The edge to `f`: the local area's base, the return slot's, the environment's objects. -/
 def σF : List (Nat × Sym) :=
-  [(22, .ptr 0 (-3784)), (23, .ptr 0 (-3792))] ++ (List.range 5).map fun k => (24 + k, .load 2 (8 * k) 8)
+  [(22, .ptr 0 (-3784)), (23, .ptr 0 (-3792))] ++ (List.range 7).map (fun k => (24 + k, .load 2 (8 * k) 8)) ++
+    [(31, loBitsAt)]
 
 /-- What every cut from `f` on carries: the direction flag clear, the local area 3784 bytes below
 the frame, the return slot 8 below it. -/
@@ -60,19 +61,27 @@ def EnvObj (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (j : Nat) 
     Prop :=
   PtrAt d (off env (8 * j)) a ∧ Mapped d a n ∧ NoWrap a n ∧ Within inp a n
 
-/-- The environment's first five objects. -/
+/-- The environment's first seven objects, the `SplitEq`'s two `Vec`s as one, and its `loBits`. -/
 theorem env_objs (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
-    ∃ a b c v x : BitVec 64, EnvObj inp m0.dmem (reg m0 .rsi) 0 a 8 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 1 b 8 ∧
-      EnvObj inp m0.dmem (reg m0 .rsi) 2 c 24 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 3 v 24 ∧
-      EnvObj inp m0.dmem (reg m0 .rsi) 4 x 24 := by
-  obtain ⟨a, b, c, v, x, ip, e, o, h0, h1, h2, h3, h4, -, -, -, ha, hb, ⟨pc, hc, -, hcw, -⟩,
-    ⟨pv, hv, hvw, -⟩, hx, -, -, -, -, hna, hnb, hnc, hnv, hnx, -, -, -, -, hwa, hwb, hwx, -⟩ :=
-    env_m0 hpre
-  refine ⟨a, b, c, v, x, ⟨by simpa [off] using h0, UsizeAt.mapped ha, hna, hwa⟩, ⟨h1, UsizeAt.mapped hb, hnb, hwb⟩,
-    ⟨h2, VecAt.mapped hc, hnc, hcw⟩, ⟨h3, VecAt.mapped hv.1, hnv, hvw⟩,
-    ⟨h4, fun i hi => by
+    ∃ a b c v x ip e : BitVec 64, EnvObj inp m0.dmem (reg m0 .rsi) 0 a 8 ∧
+      EnvObj inp m0.dmem (reg m0 .rsi) 1 b 8 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 2 c 24 ∧
+      EnvObj inp m0.dmem (reg m0 .rsi) 3 v 24 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 4 x 24 ∧
+      EnvObj inp m0.dmem (reg m0 .rsi) 5 ip 24 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 6 e 48 ∧
+      Mapped m0.dmem (off e 72) 8 ∧ NoWrap (off e 72) 8 ∧ Within inp (off e 72) 8 ∧ e.toNat + 80 ≤ 2 ^ 64 := by
+  obtain ⟨a, b, c, v, x, ip, e, o, h0, h1, h2, h3, h4, h5, h6, -, ha, hb, ⟨pc, hc, -, hcw, -⟩,
+    ⟨pv, hv, hvw, -⟩, hx, ⟨pi, hi, -, hiw, -⟩, ⟨⟨⟨lp, hlo⟩, ⟨hp, hhi⟩, hlb⟩, hew, -⟩, -, -, hna, hnb, hnc,
+    hnv, hnx, hni, hne, -, -, hwa, hwb, hwx, -⟩ := env_m0 hpre
+  unfold NoWrap at hne
+  refine ⟨a, b, c, v, x, ip, e, ⟨by simpa [off] using h0, UsizeAt.mapped ha, hna, hwa⟩,
+    ⟨h1, UsizeAt.mapped hb, hnb, hwb⟩,
+    ⟨h2, VecAt.mapped hc, hnc, hcw⟩, ⟨h3, VecAt.mapped hv.1, hnv, hvw⟩, ?_, ⟨h5, VecAt.mapped hi, hni, hiw⟩,
+    ⟨h6, Mapped.append (n := 24) (VecAt.mapped hlo.1) (VecAt.mapped hhi.1), by unfold NoWrap; omega,
+      fun i hi => hew i (by omega)⟩, UsizeAt.mapped hlb,
+    by unfold NoWrap off; rw [toNat_add_ofNat _ _ (by omega)]; omega,
+    fun i hi => by have := hew (72 + i) (by omega); rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add], by omega⟩
+  exact ⟨h4, fun i hi => by
       have hl : r.toBytes.length = 24 := by simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-      exact bytesAt_mapped hx i (by omega), hnx, hwx⟩⟩
+      exact bytesAt_mapped hx i (by omega), hnx, hwx⟩
 
 /-- An environment object's ghost: the word the environment holds. -/
 theorem obj_ghost {env : Env} (hb : env.base 2 = reg m0 .rsi) (h0 : env.mem0 = m0.dmem) {j : Nat}
@@ -104,7 +113,7 @@ theorem entry_step (hp : Placed code k)
   have hsf := TaskPre.stack hpre.1
   have hS0 := TaskPre.rsp_sub_toNat hpre.1 (le_refl S)
   have h48 := TaskPre.rsp_sub_toNat hpre.1 (n := 48) (by omega)
-  obtain ⟨oa, ob, oc, ov, ox, ha, hb, hc, hv, hx⟩ := env_objs hpre
+  obtain ⟨oa, ob, oc, ov, ox, oi, oe, ha, hb, hc, hv, hx, hi, he, hlm, hln, hlw, hle⟩ := env_objs hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
@@ -134,22 +143,26 @@ theorem entry_step (hp : Placed code k)
   obtain ⟨l23, e23⟩ : ∃ l, gOf σF env 23 = l := ⟨_, rfl⟩
   rw [e22] at t22
   rw [e23] at t23
-  have gobj : ∀ {j : Nat} {a : BitVec 64} {n : Nat}, j < 5 → EnvObj inp m0.dmem (reg m0 .rsi) j a n →
+  have gobj : ∀ {j : Nat} {a : BitVec 64} {n : Nat}, j < 7 → EnvObj inp m0.dmem (reg m0 .rsi) j a n →
       gOf σF env (24 + j) = a := fun {j a n} hj h => by
     have := obj_ghost (env := env) hb2 rfl h
     interval_cases j <;> exact this
+  have glb : gOf σF env 31 = off oe 72 := by
+    show (Sym.load 2 (8 * 6) 8).eval env + BitVec.ofNat 64 72 = _
+    rw [obj_ghost (env := env) hb2 rfl he]
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   -- every region of `f`: on the stack (the frame, the local area, the return slot), or apart from it
   have hres := res_facts hpre
   have hro := fun b n hx => ro_facts (m0 := m0) hpre (by omega) (b := b) (n := n) hx
-  have objOk : ∀ {j : Nat} {a : BitVec 64} {n : Nat}, 0 < n → EnvObj inp m0.dmem (reg m0 .rsi) j a n →
+  have objOk : ∀ {a : BitVec 64} {n : Nat}, 0 < n → Mapped m0.dmem a n ∧ NoWrap a n ∧ Within inp a n →
       Apart a n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧ Apart a n (reg m0 .rdi) 96 ∧
         ∀ i < n, ¬Out S m0 (a + BitVec.ofNat 64 i) := fun hn h => by
-    obtain ⟨h1, h2, h3⟩ := TaskPre.within_off hpre.1 (by omega) h.2.2.2 h.2.2.1 hn
+    obtain ⟨h1, h2, h3⟩ := TaskPre.within_off hpre.1 (by omega) h.2.2 h.2.1 hn
     exact ⟨h1, h2 _ (List.mem_cons_self ..) hres.1 (show 0 < 96 by decide), h3⟩
   have hreg : ∀ g : Nat → BitVec 64, f.regions g =
       [(g 17, 56), (g 5, 96), (g 4, 64), (g 18, 8), (g 19, 32), (g 20, 96), (g 21, 24), (g 22, 3784),
-        (g 23, 8), (g 24, 8), (g 25, 8), (g 26, 24), (g 27, 24), (g 28, 24)] := fun _ => rfl
+        (g 23, 8), (g 24, 8), (g 25, 8), (g 26, 24), (g 27, 24), (g 28, 24), (g 29, 24), (g 30, 48),
+        (g 31, 8)] := fun _ => rfl
   have l5 : gOf σF env 5 = reg m0 .rdi := by rw [glow 5 (by omega)]; exact g0_reg .rdi
   have l4 : gOf σF env 4 = reg m0 .rsi := by rw [glow 4 (by omega)]; exact g0_reg .rsi
   have l17 : gOf σF env 17 = rspOf m0 - BitVec.ofNat 64 48 := by rw [glow 17 (by omega)]; exact e17
@@ -164,10 +177,10 @@ theorem entry_step (hp : Placed code k)
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rdi, 96), (reg m0 .rsi, 64), (gotAddr "memcpy", 8),
         ((Kraken.label! ".LCPI402_0").toBitVec, 32), ((Kraken.label! onesL).toBitVec, 96),
         ((Kraken.label! oneL).toBitVec, 24), (l22, 3784), (l23, 8), (oa, 8), (ob, 8),
-        (oc, 24), (ov, 24), (ox, 24)] := by
+        (oc, 24), (ov, 24), (ox, 24), (oi, 24), (oe, 48), (off oe 72, 8)] := by
     rw [hreg, l17, l5, l4, ← l18, ← l19, ← l20, ← l21, e22, e23, gobj (j := 0) (by decide) ha,
       gobj (j := 1) (by decide) hb, gobj (j := 2) (by decide) hc, gobj (j := 3) (by decide) hv,
-      gobj (j := 4) (by decide) hx]
+      gobj (j := 4) (by decide) hx, gobj (j := 5) (by decide) hi, gobj (j := 6) (by decide) he, glb]
   -- the stack's regions, and the others apart from the stack
   have cls : ∀ r2 b2 n2, (f.regions (gOf σF env))[r2]? = some (b2, n2) →
       ((rspOf m0).toNat - S ≤ b2.toNat ∧ b2.toNat + n2 ≤ (rspOf m0).toNat + 8 ∧ (r2 = 0 ∨ r2 = 7 ∨ r2 = 8)) ∨
@@ -193,11 +206,14 @@ theorem entry_step (hp : Placed code k)
     | 6, h => cases h; exact .inr ⟨rov (by simp [roRegs]), .inr (by decide)⟩
     | 7, h => cases h; exact .inl ⟨by rw [t22]; omega, by rw [t22]; omega, .inr (.inl rfl)⟩
     | 8, h => cases h; exact .inl ⟨by rw [t23]; omega, by rw [t23]; omega, .inr (.inr rfl)⟩
-    | 9, h => cases h; exact .inr ⟨(objOk (by decide) ha).1, .inr (by decide)⟩
-    | 10, h => cases h; exact .inr ⟨(objOk (by decide) hb).1, .inr (by decide)⟩
-    | 11, h => cases h; exact .inr ⟨(objOk (by decide) hc).1, .inr (by decide)⟩
-    | 12, h => cases h; exact .inr ⟨(objOk (by decide) hv).1, .inr (by decide)⟩
-    | 13, h => cases h; exact .inr ⟨(objOk (by decide) hx).1, .inr (by decide)⟩
+    | 9, h => cases h; exact .inr ⟨(objOk (by decide) ha.2).1, .inr (by decide)⟩
+    | 10, h => cases h; exact .inr ⟨(objOk (by decide) hb.2).1, .inr (by decide)⟩
+    | 11, h => cases h; exact .inr ⟨(objOk (by decide) hc.2).1, .inr (by decide)⟩
+    | 12, h => cases h; exact .inr ⟨(objOk (by decide) hv.2).1, .inr (by decide)⟩
+    | 13, h => cases h; exact .inr ⟨(objOk (by decide) hx.2).1, .inr (by decide)⟩
+    | 14, h => cases h; exact .inr ⟨(objOk (by decide) hi.2).1, .inr (by decide)⟩
+    | 15, h => cases h; exact .inr ⟨(objOk (by decide) he.2).1, .inr (by decide)⟩
+    | 16, h => cases h; exact .inr ⟨(objOk (by decide) ⟨hlm, hln, hlw⟩).1, .inr (by decide)⟩
   have frame1 := (frame_facts hpre (by omega)).2.2.2
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 7) (lim := [(0, 0, 48)])
     (by decide +kernel) ?_ ?_ ?_ ?_ ⟨(hm.df).trans hpre.1.1, by rw [g22, glow 17 (by omega)], g23⟩⟩
@@ -212,16 +228,16 @@ theorem entry_step (hp : Placed code k)
       rcases cls r2 b2 n2 h2' with ⟨-, -, h⟩ | ⟨h, -⟩
       · exact hs h
       · exact apart_below hpre h1 (by omega) h
-    have obj : ∀ {r j a n}, 0 < n → EnvObj inp m0.dmem (reg m0 .rsi) j a n → r ∈ f.ro →
+    have obj : ∀ {r a n}, 0 < n → Mapped m0.dmem a n ∧ NoWrap a n ∧ Within inp a n → r ∈ f.ro →
         Mapped st'.data.dmem a n ∧ NoWrap a n ∧
         (∀ r2 b2 n2, r2 ≠ r → (f.regions (gOf σF env))[r2]? = some (b2, n2) → (r ∉ f.ro ∨ r2 ∉ f.ro) →
           Apart a n b2 n2) ∧ (r ∉ f.born → ∀ i < n, ¬Out S m0 (a + BitVec.ofNat 64 i)) ∧
         (r ∈ f.born → ∀ i < n, Out S m0 (a + BitVec.ofNat 64 i) ∨ m0.dmem.get? (a + BitVec.ofNat 64 i) = none) :=
-      fun {r j a n} hn h hrro => by
+      fun {r a n} hn h hrro => by
         obtain ⟨hs, hr1, hout⟩ := objOk hn h
-        refine ⟨fun i hi => hk _ (h.2.1 i hi), h.2.2.1, fun r2 b2 n2 _ h2 hor => ?_, fun _ => hout,
+        refine ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun r2 b2 n2 _ h2 hor => ?_, fun _ => hout,
           fun hb => absurd hb (by
-            have e1 : f.ro = [2, 3, 4, 5, 6, 9, 10, 11, 12, 13] := rfl
+            have e1 : f.ro = [2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16] := rfl
             have e2 : f.born = [7, 8] := rfl
             rw [e1] at hrro; rw [e2]
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hrro ⊢; omega)⟩
@@ -244,7 +260,7 @@ theorem entry_step (hp : Placed code k)
           fun h => absurd hrb h, fun _ i hi => .inl (hout i hi)⟩
     match r, hr, hbn' with
     | 0, hr, _ | 1, hr, _ | 2, hr, _ | 3, hr, _ | 4, hr, _ | 5, hr, _ | 6, hr, _ => exact absurd hr (by decide)
-    | r + 14, _, hbn' => rw [List.getElem?_eq_none (by simp)] at hbn'; cases hbn'
+    | r + 17, _, hbn' => rw [List.getElem?_eq_none (by simp)] at hbn'; cases hbn'
     | 7, _, hbn' =>
       cases hbn'
       refine stkFresh (by rw [t22]; omega) (by rw [t22]; omega) (by decide) fun r2 b2 n2 hne h2 hs => ?_
@@ -263,11 +279,14 @@ theorem entry_step (hp : Placed code k)
       · cases h2; rw [t23, h48]; omega
       · cases h2; rw [t22, t23]; omega
       · exact absurd rfl hne
-    | 9, _, hbn' => cases hbn'; exact obj (by decide) ha (by decide)
-    | 10, _, hbn' => cases hbn'; exact obj (by decide) hb (by decide)
-    | 11, _, hbn' => cases hbn'; exact obj (by decide) hc (by decide)
-    | 12, _, hbn' => cases hbn'; exact obj (by decide) hv (by decide)
-    | 13, _, hbn' => cases hbn'; exact obj (by decide) hx (by decide)
+    | 9, _, hbn' => cases hbn'; exact obj (by decide) ha.2 (by decide)
+    | 10, _, hbn' => cases hbn'; exact obj (by decide) hb.2 (by decide)
+    | 11, _, hbn' => cases hbn'; exact obj (by decide) hc.2 (by decide)
+    | 12, _, hbn' => cases hbn'; exact obj (by decide) hv.2 (by decide)
+    | 13, _, hbn' => cases hbn'; exact obj (by decide) hx.2 (by decide)
+    | 14, _, hbn' => cases hbn'; exact obj (by decide) hi.2 (by decide)
+    | 15, _, hbn' => cases hbn'; exact obj (by decide) he.2 (by decide)
+    | 16, _, hbn' => cases hbn'; exact obj (by decide) ⟨hlm, hln, hlw⟩ (by decide)
   · -- the aliases: the return slot's, the environment's objects' (its words as at the entry)
     have hsame : SameOutside m0.dmem st'.data.dmem (InLim env [(0, 0, 48)]) :=
       hm.sameOutside_within hA.wf (by decide +kernel)
@@ -302,7 +321,13 @@ theorem entry_step (hp : Placed code k)
     · show gOf σF env 22 + BitVec.ofInt 64 (-8) = gOf σF env 23 + BitVec.ofInt 64 0
       rw [g23, show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, BitVec.sub_eq_add_neg,
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    rw [List.append_nil] at hq
+    rw [List.append_nil, envAl, List.mem_append, List.mem_singleton] at hq
+    rcases hq with hq | rfl
+    swap
+    · show (f.envAt k (gOf σF env) st'.data).load 2 48 8 + BitVec.ofNat 64 72 =
+        gOf σF env 31 + BitVec.ofInt 64 0
+      rw [hload _ (by omega), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      rfl
     obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
     rw [List.mem_range] at hj
     show (f.envAt k (gOf σF env) st'.data).load 2 (8 * j) 8 =
