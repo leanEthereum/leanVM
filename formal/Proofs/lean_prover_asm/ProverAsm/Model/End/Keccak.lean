@@ -149,13 +149,13 @@ theorem modelProve_eq_specProve_models (C₀ : Callees (ModelTypes Program Trace
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
     {segThreads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := G) plan) segThreads)
     (hex : SegExecutesAs C₀ G plan segThreads program hints (input.word0, input.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog input adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? prog input t = some W)
@@ -182,7 +182,7 @@ theorem modelProve_eq_specProve_models (C₀ : Callees (ModelTypes Program Trace
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s :=
   modelProve_eq_specProve_exec (withKeccakModels C₀ committed len freshW freshR) F hlog hC
-    hP hstr hmf hw hD hex he hW hρ hrun hfit hA (keccakWitnessEnds_of C₀ hB)
+    hP hstr hmf hw hex he hW hρ hrun hfit hA (keccakWitnessEnds_of C₀ hB)
     (keccakCallees_of C₀ (keccakWitnessEnds_of C₀ hB).size (keccakWitnessEnds_of C₀ hB).written)
 
 end

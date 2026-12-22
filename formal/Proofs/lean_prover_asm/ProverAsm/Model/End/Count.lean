@@ -124,10 +124,11 @@ structure KeccakBuildA {T : Types} (C : Callees T) (w : Orch.Witness T) (blocks 
 variable {Program Trace Block KeccakWitness : Type}
 
 /-- **The run's lanes are as many as the `KECCAK` rows**: on a valid input whose `execute_with` is
-the run with segments, under the merge's claim, the lanes it returns, one per `KECCAK` step, are as
+the run with segments, the lanes it returns, one per `KECCAK` step, are as
 many as the specification's `KECCAK` table has rows. -/
 theorem lanes_length_of (C : Callees (ExecTypes Program Trace Block KeccakWitness))
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
@@ -135,13 +136,12 @@ theorem lanes_length_of (C : Callees (ExecTypes Program Trace Block KeccakWitnes
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
     {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
     {segThreads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := G) plan) segThreads)
     (hex : SegExecutesAs C G plan segThreads program hints (input.word0, input.word1))
     (he : Exec.execute prog input adv = .ok t) (hW : witness? prog input t = some W)
     (hkec : ReplayKeccaks prog input adv t) :
     (C.executeWith program hints (input.word0, input.word1)).2.lanes.length =
       W.rows.getD opKeccak 0 := by
-  obtain ⟨x, tr, htr, -, -, -, -, hk⟩ := segExecutesAs_ok C hlog hC hP hstr hmf hw hD hex he
+  obtain ⟨x, tr, htr, -, -, -, -, hk⟩ := segExecutesAs_ok C hlog hC hP hstr hmf hw hex he
   obtain ⟨steps, hs, hr⟩ := rows_keccak_of_witness hW
   rw [htr, hr, hkec steps hs, ← hk]
   simp [blocksOf]

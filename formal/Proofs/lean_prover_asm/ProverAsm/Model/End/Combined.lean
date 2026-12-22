@@ -24,7 +24,7 @@ variable {Program Trace Block : Type}
 
 /-- **The prover model computes the specification's prover**, with the executor's, the Keccak GKR's
 and lane A's models. On a valid input whose `execute_with` is the run with segments
-(`SegExecutesAs`) under the merge's claim (`hD`), when `Exec.execute` gives the execution `t` with
+(`SegExecutesAs`), when `Exec.execute` gives the execution `t` with
 the witness `W`, at a rate in `1..=4`, with the orchestration's callees lane A's models (`ModelsA`)
 and the Keccak GKR's (`withKeccakModels`): `cpu::prove`'s model returns a transcript, and
 `LeanVM.Prover.prove` is that transcript run from the sponge's seed, given the open work: the
@@ -40,13 +40,13 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
       mle threads nLanes chunkOf)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
     {segThreads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := G) plan) segThreads)
     (hex : SegExecutesAs C₀ G plan segThreads program hints (input.word0, input.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog input adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? prog input t = some W)
@@ -72,9 +72,9 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
           runScript F
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s := by
-  exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hD hex he hW hρ hrun
+  exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun
     hfit (laneAStages_of _ hM hW hρ.2 hfit hR)
-    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hD hex he hW hkec))
+    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hex he hW hkec))
 
 end
 

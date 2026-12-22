@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.ExecOrch.Prove
 public import ProverAsm.Model.Segments.Glue
+public import ProverAsm.Model.Segments.MergeStep
 public import ProverAsm.Model.Execute.Arms
 
 /-!
@@ -12,16 +13,17 @@ public import ProverAsm.Model.Execute.Arms
 is not the serial run: its memory's pages may differ (the merge reserves in its own order), and
 where the statement fails its error need not be the serial run's. What it does compute is
 `Exec.execute`, failing alike, in the sense `executeOnce_simE` gives for the serial run
-(`Segments.executeAsSeg_simE`), under the merge's claim (`DispatchSoundRel`).
+(`Segments.executeAsSeg_simE`), under the merge's claim (`DispatchSoundRel`, proved by
+`Segments.dispatchSoundRel_segMachine`: `dispatchSoundRel_of`).
 
 * `SegExecutesAs`: the callee `execute_with` returns what `execute_as` with segments returns, and
   the lanes that run's `KECCAK` steps read.
 * `prove_spec_of`, `prove_outcome_of`: `prove_spec`'s and `prove_outcome`'s conclusions from any
   run that `execute_with` returns and that computes `Exec.execute` in `executeOnce_spec`'s sense,
   or fails alike with it in `executeOnce_simE`'s (`RunSimE`).
-* `runSimE_seg`: the run with segments fails alike, under the merge's claim.
+* `runSimE_seg`: the run with segments fails alike.
 * `prove_spec_seg`, `prove_spec_ok_seg`, `prove_outcome_seg`: `prove_spec`, `prove_spec_ok` and
-  `prove_outcome` with `SegExecutesAs` and `DispatchSoundRel` in place of `ExecutesAs`.
+  `prove_outcome` with `SegExecutesAs` in place of `ExecutesAs`.
 -/
 
 namespace ProverAsm.Model.ExecOrch
@@ -191,32 +193,41 @@ theorem prove_outcome_of {prog : LeanIsaProgram} {pi : PublicInput} {adv : Exec.
       (intro _ h'; have := h.symm.trans h'; cases this)
 
 variable {T : Type} [Execute.GPowTable T] [Execute.LawfulGPowTable T]
-  [Segments.SharedGPowTable T]
+  [Segments.SharedGPowTable T] [Segments.LawfulSharedGPowTable T]
 
-/-- **The run with segments fails alike with `Exec.execute`** (`Segments.executeAsSeg_simE`),
-under the merge's claim. -/
+/-- **The merge's claim** on a program of fewer than `2^30` instructions, from a plan of its
+tabulated program (`Segments.dispatchSoundRel_segMachine`). -/
+theorem dispatchSoundRel_of {prog : LeanIsaProgram} (hlog : prog.logSize < 30)
+    {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
+    {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
+    (threads : Nat) :
+    Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads := by
+  have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
+  exact Segments.dispatchSoundRel_segMachine (Execute.arms T)
+    (by unfold Execute.maxIndex; rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega))
+
+/-- **The run with segments fails alike with `Exec.execute`** (`Segments.executeAsSeg_simE`). -/
 theorem runSimE_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
     {res : Except Execute.ExecError Execute.Execution}
     (h : Segments.ExecuteAsSeg T plan (Segments.segMachine plan) threads witness
       (pi.word0, pi.word1) res) :
     RunSimE prog pi adv res :=
-  (Segments.executeAsSeg_simE hlog hC hP hstr hmf hw hD h).mono (fun _ h ↦ h)
+  (Segments.executeAsSeg_simE hlog hC hP hstr hmf hw
+    (dispatchSoundRel_of hlog hC hP threads) h).mono (fun _ h ↦ h)
     fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
-/-- **`execute_with` with segments returns an execution carrying `Exec.execute`'s**, under the
-merge's claim, when `Exec.execute` gives the execution `t`: no unconstrained read, `t`'s step
+/-- **`execute_with` with segments returns an execution carrying `Exec.execute`'s**, when
+`Exec.execute` gives the execution `t`: no unconstrained read, `t`'s step
 count and memory image, and the lane states of `t`'s `KECCAK` steps. -/
 theorem segExecutesAs_ok {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
     {program : Program}
     (hex : SegExecutesAs C T plan threads program witness (pi.word0, pi.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog pi adv = .ok t) :
@@ -226,14 +237,15 @@ theorem segExecutesAs_ok {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog
       (∀ i : Fin (2 ^ t.logMemorySize), x.mem.word i = t.memory i) ∧
       x.keccakSteps.size = Execute.execKeccaks prog pi adv := by
   obtain ⟨res, hres, hex⟩ := hex
-  have h := Segments.executeAsSeg_simE hlog hC hP hstr hmf hw hD hres
+  have h := Segments.executeAsSeg_simE hlog hC hP hstr hmf hw
+    (dispatchSoundRel_of hlog hC hP threads) hres
   rw [he] at h
   obtain ⟨x, rfl, h1, h2, h3, h4, h5⟩ := h
   obtain ⟨tr, htr⟩ := hex
   exact ⟨x, tr, htr, h1, h2, h3, h4, h5⟩
 
 /-- **`cpu::prove` on the statement's execution, with segments.** As `prove_spec`, with
-`execute_with` the run with segments (`SegExecutesAs`) under the merge's claim (`hD`):
+`execute_with` the run with segments (`SegExecutesAs`):
 
 * when `Exec.execute` gives the execution `e`, `cpu::prove` is `prove_execution` on an execution
   that carries `e` (`Carries`), with the lanes of the run's `KECCAK` steps;
@@ -244,7 +256,6 @@ theorem prove_spec_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.l
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
     {program : Program}
     (hex : SegExecutesAs C T plan threads program witness (pi.word0, pi.word1))
     {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
@@ -259,16 +270,15 @@ theorem prove_spec_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.l
           .error (.unconstrainedReads cells)) := by
   obtain ⟨res, hres, hex⟩ := hex
   exact prove_spec_of C hex (Execute.sim_finish
-    (Execute.SimG.sim (runSimE_seg hlog hC hP hstr hmf hw hD hres)) (fun _ _ h ↦ h) fun _ h ↦ h) hρ
+    (Execute.SimG.sim (runSimE_seg hlog hC hP hstr hmf hw hres)) (fun _ _ h ↦ h) fun _ h ↦ h) hρ
 
 /-- **`cpu::prove` on the statement's execution, through `prove_execution`, with segments.** As
-`prove_spec_ok`, with `execute_with` the run with segments under the merge's claim. -/
+`prove_spec_ok`, with `execute_with` the run with segments. -/
 theorem prove_spec_ok_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
     {program : Program}
     (hex : SegExecutesAs C T plan threads program witness (pi.word0, pi.word1))
     {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {e : LeanVM.Semantics.Execution prog}
@@ -283,7 +293,7 @@ theorem prove_spec_ok_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : pro
           Orch.prove C program witness (pi.word0, pi.word1) ρ =
             .ok (proveScript C (C.logBytecode program) program w (pi.word0, pi.word1) ρ,
               ⟨x.cycles, w.layout.rows, C.committedSize w, x.memUsed⟩))) := by
-  have h := prove_spec_seg C hlog hC hP hstr hmf hw hD hex hρ
+  have h := prove_spec_seg C hlog hC hP hstr hmf hw hex hρ
   rw [he] at h
   obtain ⟨x, blocks, hx, hp⟩ := h
   refine ⟨x, blocks, hx, ?_⟩
@@ -297,7 +307,7 @@ theorem prove_spec_ok_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : pro
   · exact .inr ⟨Nat.le_of_not_lt hmu, proveExecution_of_fits C hx.1 (Nat.le_of_not_lt hmu)⟩
 
 /-- **`cpu::prove`'s outcomes against `Exec.execute`, with segments.** As `prove_outcome`, with
-`execute_with` the run with segments (`SegExecutesAs`) under the merge's claim (`hD`): an
+`execute_with` the run with segments (`SegExecutesAs`): an
 `Execution` error only where `Exec.execute` fails at the model's `pc` with a fault of that code,
 or on an unwritten cell. -/
 theorem prove_outcome_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
@@ -305,7 +315,6 @@ theorem prove_outcome_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : pro
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
-    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
     {program : Program}
     (hex : SegExecutesAs C T plan threads program witness (pi.word0, pi.word1)) (ρ : Nat) :
     let r := Orch.prove C program witness (pi.word0, pi.word1) ρ
@@ -323,7 +332,7 @@ theorem prove_outcome_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : pro
       ∃ x : Orch.Execution (ExecTypes Program Trace Block KeccakWitness), ∃ blocks, Carries x e ∧
         Orch.proveExecution C program x blocks (pi.word0, pi.word1) ρ = .ok out) :=
   let ⟨_, hres, hex⟩ := hex
-  prove_outcome_of C hex (runSimE_seg hlog hC hP hstr hmf hw hD hres) ρ
+  prove_outcome_of C hex (runSimE_seg hlog hC hP hstr hmf hw hres) ρ
 
 end
 
