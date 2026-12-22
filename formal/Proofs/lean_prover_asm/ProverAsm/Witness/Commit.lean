@@ -27,7 +27,7 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 
 The runtime is one whose invariant always holds, owning nothing, with the proof's buffer live; the pool is one
 started thread; the labels put `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000`
-(`commitLabelTab`), `keccak_f`'s round constants at `0x82800` and `GLOBAL_PANIC_COUNT` (zero) at `0`.
+(`commitLabelTab`), `keccak_f`'s round constants at `0x82800` and `GLOBAL_PANIC_COUNT` (zero) at `0x6008`.
 The memory is the bytes of a list of apart regions (`storeAll`, `holdsAt_storeAll`), whose layout is checked once
 (`layOk`).
 -/
@@ -187,10 +187,10 @@ theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Labe
 
 /-! ## The labels, the runtime, the sponge -/
 
-/-- The labels' addresses: `TOPOLOGY`, `POOL`, `FROBENIUS` at `0x81000`, and the other read-only tables from
-`0x80000`. -/
+/-- The labels' addresses: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` at `0x6008`, `FROBENIUS` at `0x81000`, and
+the other read-only tables from `0x80000`. -/
 def commitLabelTab : List (Label × Int64) :=
-  [(topologyLabel, 0x2000), (poolLabel, 0x3000), (frobeniusLabel, 0x81000),
+  [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -231,6 +231,8 @@ def tabIdx (l : Label) : Nat :=
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
 theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide
+
+theorem addr_panic : addrOf globalPanicCountLabel = (0x6008 : BitVec 64) := by decide
 
 /-- A runtime whose invariant always holds. -/
 def rt : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
@@ -314,8 +316,8 @@ def ents : List Ent := [
   (0x4000, 640, z 576 ++ w 0x5000 ++ w 1 ++ z 48),
   -- The worker: its thread's `Once` not complete (`1`), so no parker word.
   (0x5000, 24, z 8 ++ [1, 0, 0, 0] ++ z 12),
-  -- The dispatcher's `WORKER_ID`.
-  (0x6000, 8, w 0),
+  -- The dispatcher's `WORKER_ID`, then `GLOBAL_PANIC_COUNT`: no thread has panicked.
+  (0x6000, 16, z 16),
   -- The table of `standard(1)`.
   (nttP, 8, w 1), (off nttP 8, 8, w nttEv.toNat), (off nttP 16, 8, w (nttEvals 1).length),
   (off nttP 24, 8, w 1), (off (off nttP 24) 8, 8, w nttTb.toNat), (off (off nttP 24) 16, 8, w 1),
@@ -346,7 +348,7 @@ def ents : List Ent := [
   -- `twiddle`'s tables.
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
-  -- `GLOBAL_PANIC_COUNT`: no thread has panicked; the runtime's 12 GOT slots, each holding `0`.
+  -- The runtime's 13 GOT slots, each holding `0`.
   (0, 104, z 104),
   -- `standard`'s tables, `F64::inv`'s, `run_layers`' closures' and the zero word `transform` takes.
   (0x80060, 32, w 1 ++ w 2 ++ w 4 ++ w 8), (0x80080, 32, w 16 ++ w 32 ++ w 64 ++ w 128),
@@ -381,7 +383,7 @@ def ents : List Ent := [
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
   (0x2000, 8), (0x2000 + 8#64, 8), (0x2000 + 16#64, 4), (0x3000, 8), (0x3000 + 8#64, 4), (0x4000, 640),
-  (0x5000, 24), (0x6000, 8),
+  (0x5000, 24), (0x6000, 16),
   (nttP, 8), (off nttP 8, 8), (off nttP 16, 8), (off nttP 24, 8), (off (off nttP 24) 8, 8),
   (off (off nttP 24) 16, 8), (nttEv, 8), (nttTb, 6144),
   (sc, 8), (off sc 8, 8), (off sc 16, 8), (off sc 24, 8), (off sc 32, 8),
@@ -601,8 +603,8 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
       · obtain rfl : i = 0 := by omega
         have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
         exact absurd this (by decide)
-    · rw [NoPanic, show addrOf globalPanicCountLabel = (0 : BitVec 64) by decide]
-      exact ⟨mapped_of (hold 69 (by decide)) 8 (by decide), (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩
+    · rw [NoPanic, show addrOf globalPanicCountLabel = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
+      exact ⟨mapped_at (hold 7 (by decide)) 8 8 (by decide), (word 7 (by decide) 8 8 (by decide)).trans (by decide)⟩
 
 /-- The table of `standard(1)`. -/
 theorem nttAt_dm : NttAt dm nttP nttEv nttTb 1 :=
@@ -732,10 +734,10 @@ theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 
       fun c d d' h _ _ ↦ hR c d d' h⟩⟩
   simp only [claimEff_id]
 
-/-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0`, is zero. -/
-theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hoff : OffStack m S 0 8)
-    (hap : RegionsApart [(0, 8)] rs) : PanicFree S rs m := by
-  have hp : TranscriptTier.panicCountAddr = (0 : BitVec 64) := by decide
+/-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0x6008`, is zero. -/
+theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hoff : OffStack m S 0x6008 8)
+    (hap : RegionsApart [(0x6008, 8)] rs) : PanicFree S rs m := by
+  have hp : TranscriptTier.panicCountAddr = (0x6008 : BitVec 64) := by decide
   rw [PanicFree, hp]
   exact ⟨hoff, hap⟩
 
@@ -754,10 +756,10 @@ theorem rodataSafe (rs : List (BitVec 64 × Nat))
     have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
 
-/-- The pool's memory (the `Pool` at `0x4000`, its worker at `0x5000`) and the statics (`TOPOLOGY` at `0x2000`,
-`POOL` at `0x3000`, `WORKER_ID` at `0x6000`). -/
+/-- The pool's memory (the `Pool` at `0x4000`, its worker at `0x5000`) and the statics a dispatch reads
+(`TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6008`). -/
 def poolLay : List (BitVec 64 × Nat) := [(0x4000, 640), (0x5000, 24)]
-def staticLay : List (BitVec 64 × Nat) := [(0x2000, 24), (0x3000, 16), (0x6000, 8)]
+def staticLay : List (BitVec 64 × Nat) := [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x6008, 8)]
 
 theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegions poolLay q := by
   rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
@@ -767,12 +769,16 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
     have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
 
-theorem statics_in {q : BitVec 64} (h : DispatchStatics 0x6000 q) : InRegions staticLay q := by
-  rw [DispatchStatics, addr_topology, addr_pool] at h
-  rcases h with hq | hq | hq
+theorem statics_in {q : BitVec 64}
+    (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions staticLay q := by
+  rw [addr_topology, addr_pool, addr_panic] at h
+  rcases h with hq | hq | hq | hq
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hq⟩
-  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)), hq⟩
+  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), hq⟩
+  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_singleton_self _))), hq⟩
 
 theorem inRegions_append_left {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : InRegions rs q) :
     InRegions (rs ++ rs') q :=
@@ -782,8 +788,8 @@ theorem inRegions_append_right {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64
     InRegions (rs ++ rs') q :=
   let ⟨r, hr, hq⟩ := h; ⟨r, List.mem_append_right _ hr, hq⟩
 
-/-- A byte of the pool's memory or the statics is in their regions. -/
-theorem dispatchShared_in {q : BitVec 64} (h : DispatchShared 0x4000 0x5000 1 0x6000 dm q) :
+/-- A byte a dispatch reads is in the regions of the pool's memory and the statics. -/
+theorem dispatchReads_in {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) :
     InRegions (poolLay ++ staticLay) q :=
   h.elim (fun h ↦ inRegions_append_left (poolMem_in h)) fun h ↦ inRegions_append_right (statics_in h)
 
@@ -795,9 +801,10 @@ theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)
     SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m := by
   rw [SharedApart, hd]
   refine ⟨fun q hp hs ↦ regionsApart_of poolLay staticLay (by decide) q (poolMem_in hp) (statics_in hs),
-    fun q hq ↦ ⟨fun h ↦ hst q (dispatchShared_in hq) ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
-      hrs q (dispatchShared_in hq)⟩⟩
-  obtain ⟨r, hr, hin⟩ := dispatchShared_in hq
+    by rw [addr_topology]; unfold NoWrap; decide, by rw [addr_pool]; unfold NoWrap; decide,
+    fun q hq ↦ ⟨fun h ↦ hst q (dispatchReads_in hq) ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
+      hrs q (dispatchReads_in hq)⟩⟩
+  obtain ⟨r, hr, hin⟩ := dispatchReads_in hq
   have hl : ∀ r ∈ poolLay ++ staticLay, 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by decide
   have hb : 104 ≤ q.toNat ∧ q.toNat + 1 ≤ 2 ^ 64 := by
     obtain ⟨h1, h2⟩ := hl r hr
