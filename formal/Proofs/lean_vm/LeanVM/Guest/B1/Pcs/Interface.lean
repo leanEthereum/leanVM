@@ -12,6 +12,7 @@ public import Spec.Guest.Prover
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Main.Frames
+public import LeanVM.Guest.B1.Digest.ListFns
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -25,9 +26,8 @@ import LeanVM.Facts.NodeRelation
 
 `verify_lean_pcs_statement(slot, tabs)` checks one raw leanPCS statement: it reads a count of `1` to
 `PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening as `LeanPcs.verify` does,
-and writes the statement of the claims' bytes to the three cells at `slot`.
+and writes the statement of the claims' bytes to the three cells at `slot` (`Digest.pcsCells`).
 
-* `pcsCells`: a statement's cells, `PCS_CELLS`;
 * `PcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
   opening;
 * `pcsRets w`: what the call returns for them, `g^k` for `k` claims;
@@ -46,9 +46,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Node
 
 @[expose] public section
-
-/-- `PCS_CELLS`: a leanPCS statement's cells in a list, its five 8-byte words two a cell. -/
-abbrev pcsCells : ℕ := guest_const% PCS_CELLS
 
 /-- `PCS_MAX_CLAIMS`: the most claims of a statement. -/
 abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS

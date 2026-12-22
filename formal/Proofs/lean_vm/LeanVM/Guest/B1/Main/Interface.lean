@@ -182,20 +182,20 @@ noncomputable def xmssAt (rd : Reader) (p : E) (s : ℕ) : LeanXmssClaim :=
 noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :=
   LeanSphincsClaim.ofClaim (claimAt rd p s)
 
-/-- The leanPCS statement of slot `s` of the table at `p`: its `Pcs.pcsCells` cells, from
+/-- The leanPCS statement of slot `s` of the table at `p`: its `Digest.pcsCells` cells, from
 `p · g^(3s)`, read as `40` bytes (`pcsStatementOfCells`). -/
 noncomputable def pcsAt (rd : Reader) (p : E) (s : ℕ) : LeanPcs.Statement :=
-  pcsStatementOfCells ((List.range Pcs.pcsCells).map fun i ↦ cellAt rd p (Pcs.pcsCells * s + i))
+  pcsStatementOfCells ((List.range Digest.pcsCells).map fun i ↦ cellAt rd p (Digest.pcsCells * s + i))
 
 /-- **The statement of the three words at slot `s` of the table at `p`**, when they are the cells
 of the statement `st`: `st`. -/
 theorem pcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement}
-    (h : ReadsAt rd (p * gen ^ (Pcs.pcsCells * s)) (LeanVM.Guest.Prover.pcsStatementCells st)) :
+    (h : ReadsAt rd (p * gen ^ (Digest.pcsCells * s)) (LeanVM.Guest.Prover.pcsStatementCells st)) :
     pcsAt rd p s = st := by
-  have hl : (LeanVM.Guest.Prover.pcsStatementCells st).length = Pcs.pcsCells := by
+  have hl : (LeanVM.Guest.Prover.pcsStatementCells st).length = Digest.pcsCells := by
     simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
       length_pcsStatementBytes]
-  have e : ((List.range Pcs.pcsCells).map fun i ↦ cellAt rd p (Pcs.pcsCells * s + i)) =
+  have e : ((List.range Digest.pcsCells).map fun i ↦ cellAt rd p (Digest.pcsCells * s + i)) =
       LeanVM.Guest.Prover.pcsStatementCells st := by
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 ↦ ?_
     have hi : i < (LeanVM.Guest.Prover.pcsStatementCells st).length := h2
@@ -206,7 +206,7 @@ theorem pcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement
 
 /-- **The statement in the slot a raw leanPCS check wrote** is the statement of its claims. -/
 theorem pcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List (Bytes × Proof)}
-    (h : Pcs.PcsStatementOut rd (p * gen ^ (Pcs.pcsCells * s)) w) :
+    (h : Pcs.PcsStatementOut rd (p * gen ^ (Digest.pcsCells * s)) w) :
     LeanPcs.statement (w.map (·.1)) = some (pcsAt rd p s) ∧
       ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true := by
   obtain ⟨st, hst, hr, hv⟩ := h
@@ -327,7 +327,7 @@ def l3Args (σ : Val) : List E :=
 /-- The words of the raw leanPCS statement `j`'s `verify_lean_pcs_statement` call: its slot of the
 leanPCS table, `pc_table · g^(3 slot)`, and the window table. -/
 noncomputable def pcsArgs (rd : Reader) (σ : Val) (j : ℕ) : List E :=
-  [σ (.n (val% «main» "pc_table")) * gen ^ (Pcs.pcsCells * rawPcsSlot rd σ j), tabsW σ]
+  [σ (.n (val% «main» "pc_table")) * gen ^ (Digest.pcsCells * rawPcsSlot rd σ j), tabsW σ]
 
 /-- **`main`'s chain of the raw leanPCS statements' claims**, the pointer `pcs_opened`: its cell
 `j` holds `g^(the claims of the raw statements before the j-th)`, each `verify_lean_pcs_statement`
