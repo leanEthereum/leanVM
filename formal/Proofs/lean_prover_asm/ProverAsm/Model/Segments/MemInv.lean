@@ -331,17 +331,16 @@ def view (s : SegMem T) (c : Nat) : Cell :=
 /-- The larger of the segment's `used` and memory's. -/
 def used (s : SegMem T) : Nat := max s.seg.used s.mem.used
 
-/-- **Nothing past `used`** for a segment: every cell it sees at or past `used` is unwritten, and
-its links lead below its `used`. -/
+/-- **Nothing linked past `used`** for a segment: no cell it sees at or past `used` is linked (a
+predicted argument may lie there, written), and its links lead below its `used`. -/
 structure Clean (s : SegMem T) : Prop where
-  above : ∀ c, s.used ≤ c → s.view c = .unwritten
+  above : ∀ c, s.used ≤ c → (s.view c).state ≠ .linked
   links : ∀ c p, p ∈ s.seg.links c → p < s.seg.used
 
 /-- A linked cell lies below `used`. -/
 theorem Clean.linked_lt (h : s.Clean) {c : Nat} (hc : (s.view c).state = .linked) : c < s.used := by
   by_contra hn
-  rw [h.above c (Nat.le_of_not_lt hn)] at hc
-  cases hc
+  exact h.above c (Nat.le_of_not_lt hn) hc
 
 /-- A step that changes only cells below its `used`, raises no `used` but the segment's, and adds
 only links below its `used`, keeps a segment clean. -/
@@ -976,48 +975,44 @@ theorem segMerge_clean {s s' : WalkState T} {g : SegOut} {p : Prediction Arg} {b
       exact h1
     exact h4 _ _ _ _ h3
 
-/-- **A segment starts clean** when its arguments lie below memory's `used`, and every cell past
-it is unwritten or another segment's. -/
+/-- **A segment starts clean** when no cell past memory's `used` is linked, and no predicted
+argument past it is. -/
 theorem segInit_clean {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat}
-    (hargs : ∀ x ∈ predArgs p (bs.getD c 0), x.1 < s.1.used)
-    (hm : ∀ i, s.1.used ≤ i → s.1.cells i = Cell.unwritten ∨
-      ((toSegMem (segInit s p bs c)).foreign i = true ∧
-        (toSegMem (segInit s p bs c)).own i = false)) :
+    (hargs : ∀ x ∈ predArgs p (bs.getD c 0), s.1.used ≤ x.1 → x.2.state ≠ .linked)
+    (hm : ∀ i, s.1.used ≤ i → (s.1.cells i).state ≠ .linked) :
     (toSegMem (segInit s p bs c)).Clean := by
-  -- The arguments go in place below `used`.
-  have hfold : ∀ (l : List (Nat × Cell)) (m : Mem T), (∀ x ∈ l, x.1 < m.used) →
+  -- Past `used`, memory's cells are the start's or arguments.
+  have hfold : ∀ (l : List (Nat × Cell)) (m : Mem T),
+      (∀ x ∈ l, m.used ≤ x.1 → x.2.state ≠ .linked) →
+      (∀ i, m.used ≤ i → (m.cells i).state ≠ .linked) →
       (l.foldl (fun m x ↦ if low ≤ x.1 then m.setCell x.1 x.2 else m) m).used = m.used ∧
       ∀ i, m.used ≤ i →
-        (l.foldl (fun m x ↦ if low ≤ x.1 then m.setCell x.1 x.2 else m) m).cells i = m.cells i := by
+        ((l.foldl (fun m x ↦ if low ≤ x.1 then m.setCell x.1 x.2 else m) m).cells i).state ≠
+          .linked := by
     intro l
     induction l with
-    | nil => exact fun _ _ ↦ ⟨rfl, fun _ _ ↦ rfl⟩
+    | nil => exact fun _ _ hm ↦ ⟨rfl, hm⟩
     | cons x l ih =>
-      intro m hl
-      have hx := hl x List.mem_cons_self
+      intro m hl hm
       have hu1 : (if low ≤ x.1 then m.setCell x.1 x.2 else m).used = m.used := by split <;> rfl
-      have hc1 : ∀ i, m.used ≤ i → (if low ≤ x.1 then m.setCell x.1 x.2 else m).cells i =
-          m.cells i := by
+      have hc1 : ∀ i, m.used ≤ i →
+          ((if low ≤ x.1 then m.setCell x.1 x.2 else m).cells i).state ≠ .linked := by
         intro i hi
         split
-        · simp only [Mem.cells_setCell, show i ≠ x.1 by omega, ↓reduceIte]
-        · rfl
-      obtain ⟨ihu, ihc⟩ := ih _ fun y hy ↦ hu1 ▸ hl y (List.mem_cons_of_mem _ hy)
-      exact ⟨ihu.trans hu1, fun i hi ↦ (ihc i (hu1 ▸ hi)).trans (hc1 i hi)⟩
+        · simp only [Mem.cells_setCell]
+          split
+          · subst_vars; exact hl x List.mem_cons_self hi
+          · exact hm i hi
+        · exact hm i hi
+      obtain ⟨ihu, ihc⟩ := ih _ (fun y hy h ↦ hl y (List.mem_cons_of_mem _ hy) (hu1 ▸ h))
+        (fun i hi ↦ hc1 i (hu1 ▸ hi))
+      exact ⟨ihu.trans hu1, fun i hi ↦ ihc i (hu1 ▸ hi)⟩
   set s0 := toSegMem (segInit s p bs c) with hs0
-  have hmem : s0.mem.used = s.1.used ∧ ∀ i, s.1.used ≤ i → s0.mem.cells i = s.1.cells i := by
+  have hmem : s0.mem.used = s.1.used ∧ ∀ i, s.1.used ≤ i → (s0.mem.cells i).state ≠ .linked := by
     simp only [hs0, toSegMem, segInit]
     split
-    · exact ⟨rfl, fun _ _ ↦ rfl⟩
-    · exact hfold _ _ hargs
-  have hseed : ∀ i, s.1.used ≤ i → s0.seg.seeds.find? (·.1 == i) = none := by
-    intro i hi
-    rw [List.find?_eq_none]
-    intro x hx
-    simp only [hs0, toSegMem, segInit, List.mem_filter] at hx
-    have := hargs x hx.1
-    simp only [beq_iff_eq]
-    omega
+    · exact ⟨rfl, hm⟩
+    · exact hfold _ _ hargs hm
   constructor
   · intro i hi
     have hi' : s.1.used ≤ i := by
@@ -1025,22 +1020,26 @@ theorem segInit_clean {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c 
       unfold SegMem.used at hi
       rw [h0, hmem.1] at hi
       omega
-    have hcell := hmem.2 i hi'
     have hov : s0.seg.overlay i = none := rfl
     unfold SegMem.view
     rw [hov, Option.map_none, Option.getD_none]
+    split
+    · exact hmem.2 i hi'
     unfold SegMem.fresh
-    rw [hseed i hi', Option.map_none]
-    dsimp only
-    rcases hm i hi' with hu | ⟨hf, hno⟩
+    split
+    · rename_i seed hs
+      simp only [Option.map_eq_some_iff] at hs
+      obtain ⟨x, hx, rfl⟩ := hs
+      have hx' := List.find?_some hx
+      have hmx := List.mem_of_find?_eq_some hx
+      simp only [hs0, toSegMem, segInit, List.mem_filter] at hmx
+      simp only [beq_iff_eq] at hx'
+      exact hargs x hmx.1 (hx' ▸ hi')
     · split
-      · rw [hcell, hu]
+      · exact fun h ↦ by cases h
       · split
-        · rfl
-        · split
-          · rw [hcell, hu]
-          · rfl
-    · simp only [hno, hf, Bool.or_true, Bool.false_eq_true, ↓reduceIte]
+        · exact hmem.2 i hi'
+        · exact fun h ↦ by cases h
   · intro c' q hq
     cases hq
 
