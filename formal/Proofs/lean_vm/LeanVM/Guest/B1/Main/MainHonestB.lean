@@ -71,7 +71,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s static callees on an honest run, bounded
 
-`MainGoalL1B` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop3`, `main_loop4` and
+`MainGoalL1B` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop2`, `main_loop3`, `main_loop4` and
 `statement_digest` complete (`CompleteAtDTB`) at the words `main` passes them, within the static
 bounds (`SB`, `SK`, the loops' counts); `mainGoalL1B` … `mainGoalStB` prove them.
 -/
@@ -108,6 +108,13 @@ def MainGoalL2B : Prop :=
           gen ^ (hm fs fp iv s w).nls] (Returns []) (fun _ => True) ((hm fs fp iv s w).nsd *
           iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
 
+def MainGoalLpB : Prop :=
+  (hm fs fp iv s w).npd ≠ 0 →
+    CompleteAtDTB fs cert 20 fn_idx% «main_loop2» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc,
+          gen ^ (hm fs fp iv s w).npc] (Returns []) (fun _ => True) ((hm fs fp iv s w).npd *
+          iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+
 def MainGoalL3B : Prop :=
   (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
@@ -118,7 +125,7 @@ def MainGoalL4B : Prop :=
   (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun _ => True) ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs
           fn_idx% «main_loop4»)
@@ -128,6 +135,7 @@ def MainGoalStB : Prop :=
     [(digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
       (digestHalves (hm fs fp iv s w).xd).1, (digestHalves (hm fs fp iv s w).xd).2,
       (digestHalves (hm fs fp iv s w).sd).1, (digestHalves (hm fs fp iv s w).sd).2,
+      (digestHalves (hm fs fp iv s w).pd).1, (digestHalves (hm fs fp iv s w).pd).2,
       (digestHalves (hm fs fp iv s w).dap).1, (digestHalves (hm fs fp iv s w).dap).2,
       (hm fs fp iv s w).a417] (Returns (digestCells (hm fs fp iv s w).sdg)) (fun _ => True)
     (SB fn_idx% «statement_digest»)
@@ -151,6 +159,15 @@ theorem mainGoalL2B (hT : TotalLeOn coreProgram fs fn_idx% «main_loop1» LoopPr
       have := hT rd t _ _ hn (loopPre_gen (Nat.pos_of_ne_zero hne) hl _) hv hb
       simpa [logG_gen_pow hl] using this).toDTB
 
+/-- **`main_loop2` within its static bound.** -/
+theorem mainGoalLpB (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»))
+    (hl : (hm fs fp iv s w).npd < 2 ^ 64 - 1) : MainGoalLpB fs cert fp iv s w SK := fun hne =>
+  (completeAt_of_rel_pureBat mfLoop_pure (by simp [mfLoopSet]) (fun rd _ => mfLp_rel rd _ _ hne) 20
+    fun rd t hn hv hb => by
+      have := hT rd t _ _ hn (loopPre_gen (Nat.pos_of_ne_zero hne) hl _) hv hb
+      simpa [logG_gen_pow hl] using this).toDTB
+
 /-- **`statement_digest` on the claim lists' digests and the deferred claim**, a bytecode of
 `2^23` words making the deferred claim `24` cells. -/
 theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
@@ -162,11 +179,12 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     rw [hbl, Nat.log2_two_pow] at h1
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
-  have h9 := mf_reads fs fp iv s w h (i := 8) (by omega)
+  have h9 := mf_reads fs fp iv s w h (i := 10) (by omega)
   refine ⟨s.deferredClaim.toWords, hlen, h9, fun c hc => ?_, congrArg digestCells (statementDigest_of_parts
-    (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl)⟩
+    (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _)
+    (digestBytes_eq_cells _) rfl)⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- **`main_loop3` on an honest run.** -/
 theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
@@ -193,7 +211,7 @@ theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [l3ArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h
+  rw [l3ArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 4)] at h
   rw [hm_tabsW]
   exact h
 
@@ -203,11 +221,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main` on an honest run, within its words
 
-`MainBs`: the bounds of `main`'s non-static callees (its claim lists' digests, `da_verify`,
-`aggregate_claims`, the children's two loops). `mBs`: every callee's bound, aligned with `mKids`: the
-static ones' (`SB`, the loops' counts times `SK`), then `MainBs`'.
-`MainStaticGoalsB`: the static callees within those bounds (`mainStaticGoalsB_of`).
-`MainPreds.withTotal`: each non-static callee's predicate with its tree's words within its bound.
+`mainBH`: `main`'s words, its callees within `mBs`. `MainStaticGoalsB`: the static callees within their bounds
+(`mainStaticGoalsB_of`), from the static bounds `MainStaticsMain`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -231,6 +246,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
 structure MainStaticGoalsB (SB SK : FnId → ℕ) : Prop where
   l1 : MainGoalL1B fs cert fp iv s w SK
   l2 : MainGoalL2B fs cert fp iv s w SK
+  lp : MainGoalLpB fs cert fp iv s w SK
   l3 : MainGoalL3B fs cert fp iv s w SK
   l4 : MainGoalL4B fs cert fp iv s w SK
   st : MainGoalStB fs cert fp iv s w SB
@@ -243,6 +259,8 @@ structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop wher
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»)
   l2 : TotalLeOn coreProgram fs fn_idx% «main_loop1» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
+  lp : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l3 : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l4 : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
@@ -255,7 +273,7 @@ theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 
     MainStaticGoalsB fs cert fp iv s w SB SK := by
   have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   exact ⟨mainGoalL1B hS.l1 (by have := hb.xd; omega), mainGoalL2B hS.l2 (by have := hb.sd; omega),
-    mainGoalL3B hr hl hS.l3, mainGoalL4B hr hl hS.l4, mainGoalStB hr hbl hS.st⟩
+    mainGoalLpB hS.lp (by have := hb.pd; omega), mainGoalL3B hr hl hS.l3, mainGoalL4B hr hl hS.l4, mainGoalStB hr hbl hS.st⟩
 
 end
 end LeanVM.Guest.B1.Main
