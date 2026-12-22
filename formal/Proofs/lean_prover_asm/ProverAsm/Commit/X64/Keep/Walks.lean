@@ -4,6 +4,8 @@ public import ProverAsm.Commit.X64.Keep.NewArgs
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Div
+public import Elf.X64.Sym.Cfg.Div
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Keep.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -107,6 +109,35 @@ the leaf's and the callee's ranges in `cS`'s dirty ones, the walk's writes the r
 theorem wN_std_ok : callOk2 [] [] [] cN cS 5 wN.S0 [(0, 0, 8)] [(0, 1720, 1768)] [] = true ∧
     (cN.dirty ++ [(0, 0, 8)] ++ [(0, 1720, 1768)]).all (covered [] [] cN cS) = true ∧
     writesWithin wN.S0 [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- `wS`'s leaves: the panic with RSP as at the start; the divisions of the message's length (ghost 24, RAX
+truncated for the 32-bit one) by `n_lanes` (ghost 32, RSI), RDX zero. -/
+theorem wS_regs : wS.S0.reg .rsp = some (.ptr 0 8) ∧
+    wS.S1.reg .rax = some (.un .trunc .W32 (.var 24)) ∧ wS.S1.reg .rdx = some (.lit 0) ∧
+    wS.S1.reg .rsi = some (.var 32) ∧
+    wS.S2.reg .rax = some (.var 24) ∧ wS.S2.reg .rdx = some (.lit 0) ∧ wS.S2.reg .rsi = some (.var 32) := by
+  decide +kernel
+
+/-- The divisions at 3335 (`divl %esi`) and 3329 (`divq %rsi`). -/
+theorem code_divS : code[3335]? = some (divDir .W32 .rsi) ∧ code[3329]? = some (divDir .W64 .rsi) := by
+  decide +kernel
+
+/-- `cS` reads neither ghost 40 nor 41, the divisions' results. -/
+theorem cS_free : stFree (some 40) cS.S = true ∧ stFree (some 41) cS.S = true := by
+  decide +kernel
+
+/-- The ghosts at `cQ` from the 32-bit division: the quotient's low half (34). -/
+def σQ1 : List (Nat × Sym) := [(34, .un .trunc .W32 (.var 40))]
+
+/-- The ghosts at `cQ` from the 64-bit division: the quotient (34). -/
+def σQ2 : List (Nat × Sym) := [(34, .var 40)]
+
+/-- **The edges to `cQ`** after the divisions, the walks writing the builder's address at `304`. -/
+theorem wSd_ok : edgeOk2 σQ1 cS cQ 5 wS1d.S0 [(0, 304, 312)] = true ∧
+    (cS.dirty ++ [(0, 304, 312)]).all (covered σQ1 [] cS cQ) = true ∧
+    edgeOk2 σQ2 cS cQ 5 wS2d.S0 [(0, 304, 312)] = true ∧
+    (cS.dirty ++ [(0, 304, 312)]).all (covered σQ2 [] cS cQ) = true := by
   decide +kernel
 
 end

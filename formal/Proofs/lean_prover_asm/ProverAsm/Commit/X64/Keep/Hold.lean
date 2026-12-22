@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Call
 public import ProverAsm.Commit.X64.Keep.Builder
+public import ProverAsm.Contract.Commit.Layout
 
 /-!
 # What the fragment holds across its steps
@@ -12,7 +13,8 @@ The values the fragment computes before its loop: the codeword's log and the lan
 
 A slot and its buffers keep their bytes across a change of memory that writes only other frame bytes, the
 runtime's memory, the stack below the frame and what was not data memory (`same_on`); so the builder and the
-table survive each walk and each runtime call (`BuilderK.same`, `NttK.same`).
+table survive each walk and each runtime call (`BuilderK.same`, `NttK.same`). A walk's writes, ranges of the
+frame region apart from a slot (`LimApart`), are such writes (`writes_lim`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -20,6 +22,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 
 @[expose] public section
 
@@ -73,17 +76,30 @@ def Writes (S : Nat) (m0 : MachineData) (o n : Nat) (σ : RtState) (d : MachineD
   (Fragment.InFrag m0 2888 a ∧ ¬ InRange (frameAt m0 o) n a) ∨ σ.own a ∨
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ (d.dmem.get? a).isNone
 
-/-- **The callees' return slot** is a frame byte outside the slot `o`. -/
-theorem writes_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n : Nat} (hon : o + n ≤ 2888)
-    {σ : RtState} {d : MachineData} {a : BitVec 64}
-    (ha : (rspOf m0).toNat - 8 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) : Writes S m0 o n σ d a := by
+omit [Kraken.Labels] in
+/-- Each range of `lim` is region 0's (the frame from `fragBase`, `fsz = 8`) and apart from the slot `o` of `n`
+bytes. -/
+def LimApart (o n : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 2896) && (decide (q.2.2 ≤ o + 8) || decide (o + n + 8 ≤ q.2.1))
+
+/-- **A walk's writes apart from a slot** are frame bytes outside it. -/
+theorem writes_lim (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
+    (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {o n : Nat} (hon : o + n ≤ 2888)
+    {lim : List (Nat × Nat × Nat)} (hl : LimApart o n lim = true) {σ : RtState} {d : MachineData}
+    {a : BitVec 64} (ha : InLim env lim a) : Writes S m0 o n σ d a := by
+  simp only [LimApart, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.or_eq_true] at hl
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
+  obtain ⟨⟨hq0, hq2⟩, hq'⟩ := hl q hq
+  rw [hq0, h0, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
   have hF := h.2.2.1
   have h8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-  refine .inl ⟨hF.inFrag_iff.mpr ⟨ha.1, by omega⟩, fun hs => ?_⟩
+  rw [Fragment.fragBase_toNat h8] at h1 h2
+  refine .inl ⟨hF.inFrag_iff.mpr ⟨by omega, show a.toNat < (rspOf m0).toNat + 2888 by omega⟩, fun hs => ?_⟩
   have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hs
-  have h1 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
-  rw [inRange_iff (by rw [h1]; omega), h1] at hs
+  have hfa : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [hfa]; omega), hfa] at hs
   omega
 
 /-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is frame bytes outside it. -/
@@ -158,6 +174,78 @@ theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     · have := hfr.2.2.1 i hi
       rw [Option.isNone_iff_eq_none.mp hw] at this
       cases this
+
+/-- **The builder survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
+blocks live. -/
+theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
+    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T sc m0 σ d)
+    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
+    BuilderK σ0 lanes m0 σ' d' := by
+  obtain ⟨np, up, ups, hB, hf⟩ := hb
+  refine ⟨np, up, ups, builderAt_agree hB hk (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
+    (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
+    fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact .inl ha
+  · exact .inr ⟨r, hr, ha⟩
+
+omit [Kraken.Labels] in
+/-- Words in memory that agrees on their bytes. -/
+theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs)
+    (ha : ∀ x, InRange a (8 * xs.length) x → d'.get? x = d.get? x) : KsAt d' a xs :=
+  ⟨h.1, fun i hi => by
+    have hi' : i < 8 * xs.length := by rwa [length_flatMap_toBytes] at hi
+    rw [ha _ (inRange_add a hi' (by have := h.1; unfold NoWrap at this; omega))]
+    exact h.2 i hi⟩
+
+omit [Kraken.Labels] in
+/-- **The table of `standard(dim)` in memory that agrees on its regions.** -/
+theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttAt d p ev tb dim)
+    (hnw : NoWrap p nttBytes) (ha : ∀ a, InRegions (nttRegions p ev tb dim) a → d'.get? a = d.get? a) :
+    NttAt d' p ev tb dim := by
+  have hnw' : p.toNat + 48 ≤ 2 ^ 64 := hnw
+  have hb : ∀ i < 48, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
+    ha _ ⟨_, List.mem_cons_self, inRange_add p (n := 48) hi (by omega)⟩
+  have hp : ∀ o, o + 8 ≤ 48 → ∀ {v : Nat}, UsizeAt d (off p o) v → UsizeAt d' (off p o) v :=
+    fun o ho v hv => ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hv fun i hi => by
+      simp only [off]; rw [addr_add]; exact hb _ (by omega)
+  have e : 8 * (nttTables dim).length = tableBytes * dim := by
+    rw [length_nttTables, ← Nat.mul_assoc]
+  have hev : (ev, 8 * (nttEvals dim).length) ∈ nttRegions p ev tb dim :=
+    List.mem_cons_of_mem _ List.mem_cons_self
+  have htb : (tb, tableBytes * dim) ∈ nttRegions p ev tb dim :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  obtain ⟨⟨⟨c1, u0, u8, u16, hc1⟩, hks1⟩, ⟨c2, v0, v8, v16, hc2⟩, hks2⟩ := h
+  have u0' : UsizeAt d (off p 0) c1 := by simpa [off] using u0
+  have v8' : UsizeAt d (off p 32) tb.toNat := by
+    rw [ProverAsm.Commit.X64.Finish.off_off] at v8; exact v8
+  have v16' : UsizeAt d (off p 40) dim := by
+    rw [ProverAsm.Commit.X64.Finish.off_off] at v16; exact v16
+  refine ⟨⟨⟨c1, by simpa [off] using hp 0 (by decide) u0', hp 8 (by decide) u8, hp 16 (by decide) u16, hc1⟩,
+    ksAt_agree hks1 fun x hx => ha x ⟨_, hev, hx⟩⟩,
+    ⟨c2, hp 24 (by decide) v0, ?_, ?_, hc2⟩, ksAt_agree hks2 fun x hx => ha x ⟨_, htb, e ▸ hx⟩⟩
+  · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 32 (by decide) v8'
+  · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 40 (by decide) v16'
+
+/-- **The table survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
+blocks live. -/
+theorem NttK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {σ σ' : RtState} {d d' : MachineData} (hn : NttK σ0 m0 σ d) (hrt : RtK rt σ0 T sc m0 σ d)
+    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttK σ0 m0 σ' d' := by
+  obtain ⟨ev, tb, hN, hf⟩ := hn
+  have hF := h.2.2.1
+  have hnw : NoWrap (frameAt m0 1712) nttBytes := by
+    have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+    show (frameAt m0 1712).toNat + 48 ≤ 2 ^ 64
+    rw [show (frameAt m0 1712).toNat = (rspOf m0).toNat + 1712 from toNat_add_ofNat _ _ (by omega)]
+    omega
+  refine ⟨ev, tb, nttAt_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_,
+    fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact .inl ha
+  · exact .inr ⟨r, hr, ha⟩
 
 end
 
