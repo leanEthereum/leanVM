@@ -223,6 +223,42 @@ abandoned. The context: `t := t.1`, `E := g.seg.events.toList`, `own := ownIn g.
   (`overCount`, `putCount`'s `delta`), `used` and `counts` gives `MergeRel (c + 1)`'s cells and
   links; the run from `segWalk_sim` and `segMerge`'s run update (`pc` from `reached`).
 
+### E3-discharge: the hypotheses of `mergeRel_of_merge` (`E3.lean`)
+
+`mergeInv_step` (Machine) calls `segSim_init` (E1), `segWalk_sim` (D) with `segSimulates` (C8),
+the merge view (E2c) and `mergeRel_of_merge` (E3). Its context: `MergeInvG … c m t` (with `σt`,
+`StartKept`, `Inv t.g`, `t.Clean`), `StRelG v σ`, `v.Clean`, `prep … (.ready p n v)`,
+`runSegs_get`'s pieces for segment `c` (`si`, `si'`, `g`, `hw`, `SegKeeps`, the `MemOff`s),
+`segMerge m g p (bound … (c+1)) last = some m'`, and `Arms T`. A fact that must hold at every
+segment goes into `MergeInvG` (Step.lean), proved at the start and kept by the step.
+
+**Group P: prediction and frame** (SegE1), with `bs := bounds n segs`, `b := bs.getD (c+1) 0`:
+- `hargsOwn : ∀ k, SegCells p bs c k → ownIn (segOwn p bs c) k = true`
+- `hownL : ∀ k, ownIn (segOwn p bs c) k = true → ¬ Later p bs (c + 1) k`
+- `hheldL : ∀ k, mergeSkip g.2.1 last k = true → Later p bs (c + 1) k`,
+  `hheldS : … → SegCells p bs (c + 1) k`
+- `hSegL : c + 1 + 1 < bs.length → ∀ k, SegCells p bs (c + 1) k → Later p bs (c + 1) k`
+- `hpredLinked : ∀ k, (predCell p b k).state ≠ .linked`
+- `hpred : ∀ x ∈ predArgs p b, x.2.count ≤ m.1.counts`
+- `hheldInit : ∀ k o, mergeSkip g.2.1 last k = true → g.2.1.overlay k = some o → o.init = 0`
+- `hs0 : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k →
+  (s0.1.cells k).state = .unwritten ∧ (s0.1.cells k).count = 0`
+- `hinit : ∀ k, SegCells p bs (c + 1) k → (segInit s0 p bs (c + 1)).1.1.cells k =
+  if mergeSkip g.2.1 last k then predCell p b k else s0.1.cells k`
+- run: `hpc : g.1.pc = p.pc`, `htpc : t.2.1.pc = p.pc`,
+  `hentries : g.1.streams.map (·.entries) = t.2.1.streams.map (·.entries)`
+
+**Group L: links and later cells** (SegE3):
+- `hmLinks : ∀ a b, b ∈ m.1.links a → ¬ Later p bs (c+1) a ∧ ¬ Later p bs (c+1) b`,
+  `htLinks` (same on `t`), `htLinks' : ∀ a b, b ∈ t'.1.links a → ¬ Later p bs (c+1) a`
+- `hlinkG`, `hovG`: a link event's ends and an overlay cell are not later or held
+- `htLinked : ∀ x, (t'.1.cells x).state = .linked → ∃ z, z ∈ t'.1.links x`
+- `hheldW`: a held cell written in `m` is written serially with its word
+- `htpages : t.1.used ≤ t.1.pages * page` (`MemRel.pages`)
+
+**Group M: Machine**: `hspec` (from `SegSim.spec` at the walk's end), `hE2`, `hR0e`, `hR0v`
+(E2c with SegE2b's E2b), `hsim`, `hrun`, `hks` (D), `hoff`, `hkeep` (`runSegs_get`).
+
 ## Facts to use
 
 - Own ranges are disjoint across segments: `ready_owns_disjoint` (needs `Arms`), from the

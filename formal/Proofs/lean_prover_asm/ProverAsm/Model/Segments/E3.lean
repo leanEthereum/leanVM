@@ -802,7 +802,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     (hownL : ∀ k, ownIn (segOwn p bs c) k = true → ¬ Later p bs (c + 1) k)
     (hheldL : ∀ k, mergeSkip g.2.1 last k = true → Later p bs (c + 1) k)
     (hheldS : ∀ k, mergeSkip g.2.1 last k = true → SegCells p bs (c + 1) k)
-    (hSegL : ∀ k, SegCells p bs (c + 1) k → Later p bs (c + 1) k)
+    (hSegL : c + 1 + 1 < bs.length → ∀ k, SegCells p bs (c + 1) k → Later p bs (c + 1) k)
     (hpredLinked : ∀ k, (predCell p (bs.getD (c + 1) 0) k).state ≠ .linked)
     (hheldW : ∀ k, mergeSkip g.2.1 last k = true → (m.1.cells k).state = .written →
       (t'.1.cells k).state = .written ∧ (t'.1.cells k).word = (m.1.cells k).word)
@@ -1068,7 +1068,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
   refine
     { cellsOut := fun k hk ↦ ?_
       cellsLater := fun k hk ↦ ?_
-      cellsNow := fun k hk ↦ ?_
+      cellsNow := fun hlen k hk ↦ ?_
       cellsAfter := fun k hk hk' ↦ ?_
       used := hm'used
       counts := ?_
@@ -1103,7 +1103,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       · rfl
     rw [this, hm1L k hk, hrel.cellsLater k (hlater k hk)]
   · -- cellsNow
-    have hkL := hSegL k hk
+    have hkL := hSegL hlen k hk
     rw [hinit k hk]
     split
     · rename_i hH'
