@@ -239,7 +239,7 @@ name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.Bus", "ProverAsm.Runtime.Sites.BusGkr", "ProverAsm.Runtime.Sites.BusTable",
-  "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
+  "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
   "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
   "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
   "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
