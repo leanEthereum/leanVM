@@ -28,7 +28,8 @@ _FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(7), 1, 0)
 # `pcs_queries(cap, flags, eqw, queries, tabs, n_g)`, returning `0`
 def _main(base, w):
     pre, preR, preP = reads(base, w, 4, 5, 6, ex(7))
-    return sig(range(8), None, [8], pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
+    return sig(range(8), None, [8], pre=pre, preR=preR, preP=preP,
+               postR=[_FOLDS] if _P.SEMANTIC else [])
 
 
 # its loop (`xi, n_g, links, queries, n_last, eqw, tabs, cap, flags`): records `1 .. e(xi)` written by the iterations
@@ -49,7 +50,7 @@ for _k, (_b, _w) in fnrules.shapes('pcs_queries').items():
 
 # The folds are its semantic contract's (`CoreMode/Fn/pcs_queries/`): each leaf writes its query's, and the paths'
 # marks, each a path's own, put every query among them.
-SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('pcs_queries')}
+SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('pcs_queries')} if _P.SEMANTIC else {}
 
 # ---- a tie other than the first's has a path before
 
@@ -75,9 +76,43 @@ def _tied(k, g):
     return d is not None and any(c[0] == 'arm' and c[1] == d[1] and c[2] > 0 for c in g)
 
 
+_COUNTS = {}
+
+
+def counts(k):
+    """A function's `(n_g, n_last)`, the level's queries and that number less one, by value: the loop's parameters; in
+    `pcs_queries` its parameter and the product with `g^-1`. Else None."""
+    name = fnrules.I.callee(k)
+    if name not in _COUNTS:
+        _COUNTS[name] = None
+        base = name[:-6] if name.endswith('_loop0') else name
+        if base in fnrules.shapes('pcs_queries'):
+            params, body = fnrules.I.CORE[name][:2]
+            if name != base:
+                _COUNTS[name] = params[1], params[4]
+            else:
+                muls = [s[1] for s in body if s[0] == 'a' and s[1][0] == 'mul' and s[1][2] == params[5]
+                        and s[1][3] != params[5]]
+                if len(muls) == 1:
+                    _COUNTS[name] = params[5], muls[0][1]
+    return _COUNTS[name]
+
+
+def _relations(k):
+    """`e(n_last) < e(n_g)` and `e(n_g) < e(n_last) + 2`: together `e(n_last) + 1 = e(n_g)`."""
+    c = counts(k)
+    if c is None:
+        return ()
+    n_g, n_last = c
+    return ('lt', ('val', n_last), ('val', n_g)), ('lt', ('val', n_g), ('mono', (((n_last, 1),), 2)))
+
+
 def fam(k, r):
-    """Its own family (`CoreMode.Own.pcs_queries.fams`): under a dispatch arm `c > 0` of the tie, `0 < e(xi)`."""
-    return r[0] == 'under' and _tied(k, r[1]) and r[2] == ('lt', ('num', 0), ('val', dispatch(k)[0]))
+    """Its own family (`CoreMode.Own.pcs_queries.fams`): under a dispatch arm `c > 0` of the tie, `0 < e(xi)`; anywhere,
+    the count of the level's queries and the count less one."""
+    if r[0] == 'under' and _tied(k, r[1]) and r[2] == ('lt', ('num', 0), ('val', dispatch(k)[0])):
+        return True
+    return (r[2] if r[0] == 'under' else r) in _relations(k)
 
 
 def fact(EM, base):
@@ -85,11 +120,21 @@ def fact(EM, base):
     def f(self, st, a, b):
         d = dispatch(self.k)
         g = tuple(dict.fromkeys(self.X.path))
+        c = counts(self.k)
+        if c is not None:
+            n_g, n_last = c
+            for r, sides in zip(_relations(self.k), (((((n_last, 1),), 0), (((n_g, 1),), 0)),
+                                                     ((((n_g, 1),), 0), (((n_last, 1),), 2)))):
+                if (a, b) == sides:
+                    return [self.use(('counts', r, g), ('under', g, r) if g else r)]
         if d is None or not _tied(self.k, g) or a != ((), 0) or b != (((d[0], 1),), 0):
             return None
         return [self.use(('tied', g), ('under', g, ('lt', ('num', 0), ('val', d[0]))))]
     return f
 
+
+if not _P.SEMANTIC:
+    del fam, fact
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
