@@ -132,6 +132,39 @@ theorem tablePhase_eq (cols : Array (Array K)) (taus : List Nat) (forms : List (
       rfl
   exact prove_eq hS hI
 
+/-- **`FormsOk` from the bus's facts**: the verifier's result has three forms per table, of
+monomials of degree at most two; each Rust form has a coefficient per column of its table and
+products over those columns; and each Rust form (`forms[s][t]`) evaluates as the verifier's
+(`bus.forms[t][s]`) at every point. -/
+theorem formsOk_of (forms : List (List BusForm)) (bus : BusResult)
+    (hlen : ∀ t < 6, (bus.forms.getD t []).length = 3)
+    (hdeg : ∀ t < 6, ∀ g ∈ bus.forms.getD t [], ∀ term ∈ g.terms, term.1.length ≤ 2)
+    (hshape : ∀ s < 3, ∀ t < 6,
+      ((forms.getD s []).getD t default).coeffs.length = (tables.getD t default).width ∧
+        ∀ p ∈ ((forms.getD s []).getD t default).prods,
+          p.1 < (tables.getD t default).width ∧ p.2.1 < (tables.getD t default).width)
+    (heval : ∀ s < 3, ∀ t < 6, ∀ col : Nat → E,
+      ((forms.getD s []).getD t default).eval col = ((bus.forms.getD t []).getD s {}).evaluate col) :
+    FormsOk forms bus := by
+  intro t ht
+  match h : bus.forms.getD t [], hlen t ht with
+  | [g0, g1, g2], _ =>
+    have hd := hdeg t ht
+    rw [h] at hd
+    have hv : ∀ s < 3, ∀ g, (bus.forms.getD t []).getD s {} = g →
+        FormAgrees (tables.getD t default).width ((forms.getD s []).getD t default) g :=
+      fun s hs g hg ↦ ⟨(hshape s hs t ht).1, (hshape s hs t ht).2,
+        fun v ↦ by rw [← hg, heval s hs t ht v],
+        fun term hterm ↦ hd g (by
+          rw [h] at hg
+          rcases s with _ | _ | _ | s
+          · simp at hg; simp [← hg]
+          · simp at hg; simp [← hg]
+          · simp at hg; simp [← hg]
+          · omega) term hterm⟩
+    exact ⟨g0, g1, g2, rfl, hv 0 (by decide) g0 (by rw [h]; rfl),
+      hv 1 (by decide) g1 (by rw [h]; rfl), hv 2 (by decide) g2 (by rw [h]; rfl)⟩
+
 end ProverAsm.Model.Table
 
 end
