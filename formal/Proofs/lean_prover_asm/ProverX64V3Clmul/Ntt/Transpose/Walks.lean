@@ -186,6 +186,12 @@ theorem w17_cov :
   decide +kernel
 
 sym_walk wHead := run code (jumpTable code) cuts head.i head.S
+/-- The head's divisions: RAX the output's length (its low half for `divl`), RDI the chunk, RDX `0`. -/
+theorem wHead_regs : wHead.S1.reg .rax = some (.un .trunc .W32 (.load 6 16 8)) ∧
+    wHead.S1.reg .rdi = some (.load 6 8 8) ∧ wHead.S1.reg .rdx = some (.lit 0) ∧
+    wHead.S2.reg .rax = some (.load 6 16 8) ∧ wHead.S2.reg .rdi = some (.load 6 8 8) ∧
+    wHead.S2.reg .rdx = some (.lit 0) := by
+  decide +kernel
 
 sym_walk wD64 := run code (jumpTable code) cuts 53 (afterDiv wHead.S2)
 theorem wD64_5 :
