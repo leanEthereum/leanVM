@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.CoreRef
+import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -32,7 +33,7 @@ theorem main_loop3_atomsCallees :
 theorem main_loop3_exactFree : ExactFreeG fn_idx% «main_loop3» := by
   have hb := Stmt.atomsCalleesR_spec _ main_loop3_atomsCallees
   have hidx : (calleeIdx (idx% «main_loop3») (fn_idx% «main_loop3»)).isSome = true := by decide +kernel
-  exact exactFreeG_of_atoms (j := idx% «main_loop3») rfl rfl hb.1
+  exact exactFreeG_of_atoms (j := idx% «main_loop3») (fn := fn% «main_loop3») (by kernel_rfl) (by kernel_rfl) hb.1
     (fun g hg => by rw [Nat.eq_of_beq_eq_true (List.all_eq_true.mp hb.2 g hg)]; exact hidx) (by decide +kernel)
 
 end

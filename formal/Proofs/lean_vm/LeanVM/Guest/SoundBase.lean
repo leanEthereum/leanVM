@@ -15,6 +15,7 @@ public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.VsAt
 import all LeanVM.Guest.Data.Functions
 import LeanVM.Guest.ValRef
+import LeanVM.KernelRfl
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 import Mathlib.Tactic.Conv
@@ -177,7 +178,7 @@ theorem vs_cells : (certOf (fn_idx% «verify_sub»)).locs.getD 4 0 = 6 := by dec
 
 theorem vs_sem : (certOf (fn_idx% «verify_sub»)).sem = [(0, [6])] := by decide +kernel
 
-theorem coreOf_verify_sub : coreOf (fn_idx% «verify_sub») = fn% «verify_sub» := rfl
+theorem coreOf_verify_sub : coreOf (fn_idx% «verify_sub») = fn% «verify_sub» := by kernel_rfl
 
 /-! ## `main`'s window -/
 
