@@ -82,12 +82,12 @@ theorem sinkAbsorbs_sim
     (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) cstep) (l0 : Claim → L)
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob}
-    (heff : ∀ first xs d, j.eff first xs d =
+    {blk : Nat → List K} (heff : ∀ first d, j.eff first (blk first) d =
       (runSteps (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ cx.sh.b)))
         (d, l0 (blockClaim (first / 2 ^ cx.sh.b)))).1)
     (hdone : ∀ d f, j.Done d f ↔ MerkleDone p d f) (hfits : ∀ k f w d, j.Fits k f w d ↔ MerkleFits p k f w d)
     (hL : ∀ d, j.Inv d → mbLeaves p d = 2 ^ cx.sh.h)
-    {rowsOf : List K → List (List UInt8)} {blk : Nat → List K}
+    {rowsOf : List K → List (List UInt8)}
     (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β) :
     SinkAbsorbs cx.π j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b rowsOf blk := by
   intro d st done first hI hND hFit hR
@@ -252,14 +252,14 @@ theorem repSteps_sim
     {n : Nat} (hF : MerkleFlagsOk cx p base uptr N cut d0 Arena Free Out OutFlags Loc n)
     (hn : n * 2 ^ cx.sh.b = 2 ^ cx.sh.h) {j : SinkJob} {units : BitVec 64} {lh : LeafHasher}
     {tabs : List (BitVec 64 × List UInt8)}
-    (heff : ∀ first xs d, j.eff first xs d =
+    {blk : Nat → List K} (heff : ∀ first d, j.eff first (blk first) d =
       (runSteps (Ctx.mStepsL cstep 0 (blockClaim (first / 2 ^ cx.sh.b)))
         (d, l0 (blockClaim (first / 2 ^ cx.sh.b)))).1)
     (hinv : ∀ d, j.Inv d ↔ MerkleInv p base units uptr N cut lh tabs Arena Free d)
     (hdone : ∀ d f, j.Done d f ↔ MerkleDone p d f) (hfits : ∀ k f w d, j.Fits k f w d ↔ MerkleFits p k f w d)
     (hL : ∀ d, j.Inv d → mbLeaves p d = 2 ^ cx.sh.h) {F : BitVec 64 → Prop} (hOut : MerkleOutOk F Out)
     (hFR : ∀ q, F q → ¬ MerkleRead p units N tabs q) {rowsOf : List K → List (List UInt8)}
-    {blk : Nat → List K} (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β)
+    (hrows : ∀ β, rowsOf (blk (β * 2 ^ cx.sh.b)) = cx.rows β)
     (hkept : EffKept j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk) :
     RepSteps j (SimRep cx p base uptr N cut d0 Arena Free Out OutFlags Loc l0) cx.sh.b blk := by
   intro d st done first hI hND hFit hR
