@@ -481,8 +481,8 @@ size are admissible (`SinkAdmissible`, its writes apart from the arguments, the 
 `defer_deep`, the second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major`
 and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
-the sink write (`PanicFree`). The regions, the tables among them, are apart, off the stack and none of the
-runtime's. -/
+the sink write (`PanicFree`); the tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
+The regions, the tables among them, are apart, off the stack and none of the runtime's. -/
 def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
@@ -508,6 +508,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
     ScratchPre σ sc line (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) m.dmem ∧
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ scratchRegions sc line) m ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
     SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables ++ scratchRegions sc line)
@@ -556,7 +557,7 @@ def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : N
 result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
-the regions. -/
+the regions, none of the runtime's or the pool's (`RodataSafe`). -/
 def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -568,6 +569,7 @@ def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
     (∀ i (h : i < positions.length), UsizeAt m.dmem (off (reg m .r9) (8 * i)) positions[i]) ∧
     positions.Pairwise (· ≤ ·) ∧ (∀ q ∈ positions, q < 2 ^ N) ∧ 0 < numNtts ∧ N ≤ 63 ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S twiddleTables ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables) ∧
     Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables) ∧
     ScratchPre σ sc line (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables)
       m.dmem
@@ -647,8 +649,9 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 /-- `commit_keeping`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the scratch at
 `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
-and the result's fields; the live-ins; `twiddle`'s tables; no thread has panicked (`PanicFree`). The message,
-the fields and the tables are apart, off the stack, none of the runtime's. -/
+and the result's fields; the live-ins; `twiddle`'s tables; no thread has panicked (`PanicFree`); the tables and
+the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields and the tables are apart,
+off the stack, none of the runtime's. -/
 def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
@@ -658,7 +661,8 @@ def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
-    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m
+    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
@@ -728,7 +732,8 @@ def OodLoc.regions (loc : OodLoc) (m : MachineData) (buf : BitVec 64) (cap0 stac
 `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
-mapped and apart from the arguments; no thread has panicked (`PanicFree`). The arguments are apart, off the stack,
+mapped and apart from the arguments; no thread has panicked (`PanicFree`), the counter none of the runtime's or the
+pool's (`RodataSafe`). The arguments are apart, off the stack,
 none of the runtime's. -/
 def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
@@ -740,7 +745,8 @@ def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
-    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m
+    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m ∧
+    RodataSafe σ pool wp T m.dmem [(TranscriptTier.panicCountAddr, 8)]
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table

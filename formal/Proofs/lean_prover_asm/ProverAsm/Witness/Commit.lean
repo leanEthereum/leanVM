@@ -504,6 +504,21 @@ theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hd
   exact ⟨⟨0, ⟨mapped_of (hold 69 (by decide)) 8 (by decide),
     (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩, rfl⟩, hoff, hap⟩
 
+/-- Regions apart from the pool and its one worker (not started: no parker word) are none of the runtime's or the
+pool's. -/
+theorem rodataSafe (rs : List (BitVec 64 × Nat))
+    (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σ 0x4000 0x5000 1 dm rs := by
+  intro r hr i hi
+  obtain ⟨hno, hp, hw⟩ := h r hr
+  refine ⟨fun h ↦ h, ?_⟩
+  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  · simp only [InRange, poolBytes] at hq; bv_omega
+  · simp only [InRange, workerBytes] at hq; bv_omega
+  · obtain rfl : j = 0 := by omega
+    have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
+    exact absurd this (by decide)
+
 def sTr : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
               rcx := 1, r8 := 0x32000, r9 := 0x34000 },
@@ -536,7 +551,7 @@ theorem transform_pre :
     mapped_at (hold 24 (by decide)) 8 8 (by decide),
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
-    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, fun _ _ h ↦ h,
+    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide), fun _ _ h ↦ h,
     sinkAdmissible 1 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _⟩
   · rw [aTr_regions, tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
   · rw [aTr_regions, tableRegions_eq]; exact scratchPre _ (by decide)
@@ -576,7 +591,8 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line 1 1 1 laneRo (
     nttAt_dm, codewordAt_ro, rfl, ⟨noWrap_of (by decide), hold 47 (by decide)⟩,
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
-    mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ (by decide), ?_, ?_⟩
+    mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ (by decide),
+    rodataSafe _ (by decide), ?_, ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
@@ -597,7 +613,8 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locC (zs 2
   refine ⟨rtPre _ (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_of sC rfl _ (by decide),
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
-    ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_⟩
+    ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
+    rodataSafe _ (by decide)⟩
   · rw [tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
   swap
   · rw [tableRegions_eq]; exact scratchPre _ (by decide)
@@ -633,7 +650,8 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locO sponge [] 0
     by decide, mapped_of (hold 62 (by decide)) 56 (by decide), regions_of _ _ _ (by decide) (by decide),
     fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
     scratchPre _ (by decide),
-    panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))⟩
+    panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
+    rodataSafe _ (by decide)⟩
 
 end ProverAsm.Witness.Commit
 
