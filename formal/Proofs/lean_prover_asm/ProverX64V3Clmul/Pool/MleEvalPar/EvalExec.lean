@@ -27,7 +27,7 @@ public import ProverAsm.Heavy
 - `L8` (`d9a`, the first ten instructions of `b9`, from `l8S`): the sums' halves folded, the
   coefficients' low and high words (`unpack`), the high words' top nibbles, the constant
   `.LCPI756_0` (region 0) in XMM1. The reductions and the product (`b9`'s next 64 instructions) are
-  not the executor's (`Tail`, `E_305011`).
+  not the executor's (`Tail`, `E_313946`).
 - The return (`d9c`, `b9`'s last five instructions, from `exitS`): region 0 the locals and the
   return address, region 1 the output (RDI); the result's three words stored, `ret`.
 -/

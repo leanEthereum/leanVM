@@ -3,8 +3,8 @@ module
 public import ProverX64V3Clmul.Pool.MleEvalPar.EvalLoop
 public import ProverX64V3Clmul.Pool.MleEvalPar.Tail
 public meta import ProverX64V3Clmul.Pool.MleEvalPar.Tail
-public import ProverAsm.FieldLanes64.Sites.E_305011
-public meta import ProverAsm.FieldLanes64.Sites.E_305011
+public import ProverAsm.FieldLanes64.Sites.E_313946
+public meta import ProverAsm.FieldLanes64.Sites.E_313946
 public import ProverX64V3Clmul.Block
 public import ProverX64V3Clmul.Mle.EqEval.Facts
 public import ProverX64V3Clmul.Calib.Run
@@ -18,7 +18,7 @@ From `L8` with the sums `acc` (`AtL8`), `b9`:
   XMM5 (low words), XMM2 (high words), XMM3 (their top nibbles), XMM4 (`y^2`), the constant
   `G_SPILL_256` in XMM1 (`AtMid`);
 - `mid_run`: the next 64 on Kraken's semantics (`eventually_of_directives`): the reductions
-  (`tail_spec`), `uOf acc`'s `reduce` `b`, then `high[i] · b` (`e305011_spec`) in XMM2's two lanes
+  (`tail_spec`), `uOf acc`'s `reduce` `b`, then `high[i] · b` (`e313946_spec`) in XMM2's two lanes
   and RSI (`AtStore`);
 - `store_run`: the stores and the return (`d9c`): the contract's postcondition, the value
   `mleEv` (`ofE_toE`).
@@ -87,7 +87,7 @@ theorem get_xmm_of_vreg [Kraken.Labels] {env : Env} {S : SState} {d : MachineDat
 
 theorem tail_eq : slice b9 11 18 = tailProg := by heavy_decide
 
-theorem e305011_eq : slice b9 29 46 = ProverAsm.FieldLanes64.Sites.E_305011.e305011Prog := by
+theorem e313946_eq : slice b9 29 46 = ProverAsm.FieldLanes64.Sites.E_313946.e313946Prog := by
   heavy_decide
 
 /-- The constant's two words are `G_SPILL_256`'s. -/
@@ -257,11 +257,11 @@ theorem mid_run (hp : Placed code k) {st : MachineState} (h : AtMid k S y i m st
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hkT : tailProg.IsInfixAt Host.prog (k + b9Offset + 11) :=
     tail_eq ▸ hk9.slice' 11 18 (by rw [b9_len]; decide)
-  have hkE : ProverAsm.FieldLanes64.Sites.E_305011.e305011Prog.IsInfixAt Host.prog
+  have hkE : ProverAsm.FieldLanes64.Sites.E_313946.e313946Prog.IsInfixAt Host.prog
       (k + b9Offset + 11 + 18) :=
-    e305011_eq ▸ hk9.slice' 29 46 (by rw [b9_len]; decide)
+    e313946_eq ▸ hk9.slice' 29 46 (by rw [b9_len]; decide)
   have hlT : tailProg.length = 18 := by decide
-  have hlE : ProverAsm.FieldLanes64.Sites.E_305011.e305011Prog.length = 46 := by decide
+  have hlE : ProverAsm.FieldLanes64.Sites.E_313946.e313946Prog.length = 46 := by decide
   obtain ⟨d1, pc1⟩ := st
   obtain ⟨hpc, hregs, hx1, hx2, hx3, hx4, hx5, hmem, hdf⟩ := h
   simp only at hpc hregs hx1 hx2 hx3 hx4 hx5 hmem hdf
@@ -288,7 +288,7 @@ theorem mid_run (hp : Placed code k) {st : MachineState} (h : AtMid k S y i m st
   rw [hlE, sizesFrom_eq_ofFn]
   have hz0 : z.get512 .mm0 = d1.zmms.get512 .mm0 := hz1 .mm0 nofun nofun nofun nofun
   have hzg : z.get512 .mm1 = d1.zmms.get512 .mm1 := hz1 .mm1 nofun nofun nofun nofun
-  refine ProverAsm.FieldLanes64.Sites.E_305011.e305011_spec _ _ _ _ _ a b ?_ ?_ hxx hrsi ?_
+  refine ProverAsm.FieldLanes64.Sites.E_313946.e313946_spec _ _ _ _ _ a b ?_ ?_ hxx hrsi ?_
     fun regs2 z2 sf2 hregs2 hz2 hval ↦ ?_
   · show z.get (AvxReg.xmm .mm0) = _
     rw [get_xmm, hz0, hregs.x0, hregs.x1]
