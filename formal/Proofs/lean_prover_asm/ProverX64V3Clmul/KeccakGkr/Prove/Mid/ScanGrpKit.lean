@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Away
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 
 /-!
-# `Witness::prove`'s groups: the steps (x86-64)
+# `Witness::prove`'s groups: the kit (x86-64)
 
 The groups' loops (`c616` to `c673`, `ScanCuts`), table `k`'s slots cut into groups of
 `grpSize` (`ScanModel`), each pushed on the groups' `Vec` (`24` bytes an entry: the table, the
@@ -30,9 +30,6 @@ open ProverAsm.Model.KeccakGkr (grpSize shr_clz_eq)
 public section
 
 variable [Kraken.Labels]
-
-/-- The code's group size before its cap at `8`: `2^63 >>> clz n` (`lzcnt`, `shrx`). -/
-abbrev sizeS : Sym := .bin .shr .W64 (.lit 9223372036854775808) (.un .clz .W64 (.var 71))
 
 omit [Kraken.Labels] in
 theorem clz_le63 {x : BitVec 64} (hx : x ≠ 0) : x.clz.toNat ≤ 63 := by
@@ -116,7 +113,8 @@ theorem grp_edge (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → Ma
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hE : OnEntry A)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
-    (hW : writesWithin S lim0 = true) (hok : edgeOkF 18 σ A B 8 S lim0 = true)
+    (hW : writesWithin S lim0 = true) (hWm : writesWithin S limMu = true)
+    (hok : edgeOkF 18 σ A B 8 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered σ [] A B) = true)
     (hσ : ∀ q ∈ σ, 21 ≤ q.1 ∧ q.1 ≠ 101 ∧ q.1 ≠ 102)
     (h74 : gOf σ (A.envAt k g st.data) 74 = grpAt.eval (A.envAt k g st.data))
@@ -126,7 +124,7 @@ theorem grp_edge (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → Ma
     {σc : RtState} (hr : RunAt c lines bl sp σc st.data)
     (hblk : (g 101, 24 * (g 100).toNat) ∈ bl) (hroom : (g 102).toNat < (g 100).toNat)
     (hP : Kept st.data.dmem st'.data.dmem →
-      SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratchRet c.m0 c.n p) →
+      SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) limMu) →
       st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
   let env := A.envAt k g st.data
@@ -187,14 +185,85 @@ theorem grp_edge (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → Ma
     · exact not_unm_of_isSome hmap (hje ▸ h')
   have hB0 : B.rs[0]? = some (17, 2016) := by rw [hBrs]; rfl
   refine edge_stepX he hA hm hpc hW hok hcv (fun q hq h ↦ by have := (hσ q hq).1; omega) hB0
-    hfr (fun q hq ↦ ?_) (bnds := []) hBbd (fun _ h ↦ by cases h) fun hk hs hdf ↦
-      hP hk (hs.mono fun p hp ↦ lim0_stack he hb0 hp) hdf
+    hfr (fun q hq ↦ ?_) (bnds := []) hBbd (fun _ h ↦ by cases h) fun hk _ hdf ↦
+      hP hk (hm.sameOutside_within hA.wf hWm) hdf
   rw [hBal, List.mem_singleton] at hq
   subst hq
   show grpAt.eval (B.envAt k g' st'.data) = (B.envAt k g' st'.data).base 8 + BitVec.ofInt 64 0
   rw [Env.base_eq (b := g' 74) (n := 24) hr8, show BitVec.ofInt 64 0 = 0#64 from rfl,
     BitVec.add_zero, h74]
   exact grpAt_congr h101 h102
+
+end
+
+/-! ## The groups' facts across a change of memory -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+
+omit [Kraken.Labels] in
+theorem tblBl_sub_grps {t : Nat} (ht : t < 2) : ∀ b ∈ tblBl g t, b ∈ grpsBl g := fun b hb ↦ by
+  rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl <;> simp [grpsBl, hb]
+
+omit [Kraken.Labels] in
+theorem grpBl_sub_grps : ∀ b ∈ grpBl g, b ∈ grpsBl g := fun b hb ↦ by simp [grpsBl, hb]
+
+omit [Kraken.Labels] in
+theorem tblBl_zero : tblBl g 0 = capBl (g 103) (g 104) 8 := rfl
+
+omit [Kraken.Labels] in
+theorem tblBl_one : tblBl g 1 = capBl (g 105) (g 106) 8 := rfl
+
+/-- The tables scanned, across a change of memory that keeps the scans' blocks. -/
+theorem Prior.keepG (h : Prior c 2 g d) (hag : AgreeBl (grpsBl g) d.dmem d'.dmem) :
+    Prior c 2 g d' :=
+  h.keep fun _ hj ↦ hag.of_sub (tblBl_sub_grps hj)
+
+/-- **Each table's slots kept**, its block kept. -/
+theorem slots_agree (hp : Prior c 2 g d) (hag : AgreeBl (grpsBl g) d.dmem d'.dmem) (t : Nat) :
+    AgreeOn d.dmem d'.dmem (slotsBuf g t) (8 * (slotsM c t).length) :=
+  slotsAgree (by rw [← tblBl_zero]; exact hag.of_sub (tblBl_sub_grps (by decide)))
+    (by rw [← tblBl_one]; exact hag.of_sub (tblBl_sub_grps (by decide)))
+    (hp 0 (by decide)).le (hp 1 (by decide)).le t
+
+/-- **The groups done, across a change of memory** that keeps the groups' and the tables' blocks. -/
+theorem GrpDone.keep {k j : Nat} {gs : List (Nat × List Nat)} (h : GrpDone c k j gs g d)
+    (hp : Prior c 2 g d) (hag : AgreeBl (grpsBl g) d.dmem d'.dmem) : GrpDone c k j gs g d' :=
+  ⟨h.le, h.split, groupsAt_keep h.grp h.cap (hag.of_sub grpBl_sub_grps)
+    (fun _ _ ↦ slots_agree hp hag _), h.len, h.cap, h.start⟩
+
+/-- **The groups' facts across the function's writes on the call's stack**, missing `mu`. -/
+theorem grp_write (he : Entry c) {k j : Nat} {gs : List (Nat × List Nat)}
+    (hk : ScanK c (grpsBl g) g d) (hp : Prior c 2 g d) (hgd : GrpDone c k j gs g d)
+    (hK : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → scratchRet c.m0 c.n p)
+    (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
+    (hdf : d'.df = false) :
+    ScanK c (grpsBl g) g d' ∧ Prior c 2 g d' ∧ GrpDone c k j gs g d' := by
+  have hag : AgreeBl (grpsBl g) d.dmem d'.dmem :=
+    (hk.run.agree_stack he hs hW).of_sub ex_scanBl
+  exact ⟨hk.write he hK hs hW hmu hdf, hp.keepG hag, hgd.keep hp hag⟩
+
+/-- The ghosts the groups' facts read: `ScanK`'s (below `64`), the tables' (`67`, `70`, `103` to
+`106`), the groups' (`72`, `100` to `102`). -/
+def GrpKeep (g g' : Nat → BitVec 64) : Prop :=
+  (∀ i < 64, g' i = g i) ∧ ∀ i ∈ [67, 70, 72, 100, 101, 102, 103, 104, 105, 106], g' i = g i
+
+omit [Kraken.Labels] in
+theorem grpsBl_congr (e : GrpKeep g g') : grpsBl g' = grpsBl g := by
+  have e2 := e.2
+  simp only [grpsBl, grpBl, tblBl_congr (fun i hi ↦ e2 i (by simp at hi ⊢; omega)),
+    e2 100 (by simp), e2 101 (by simp)]
+
+/-- **The groups' facts with other ghosts**, the same where they read. -/
+theorem grp_congr {k j : Nat} {gs : List (Nat × List Nat)} (e : GrpKeep g g')
+    (hk : ScanK c (grpsBl g) g d) (hp : Prior c 2 g d) (hgd : GrpDone c k j gs g d) :
+    ScanK c (grpsBl g') g' d ∧ Prior c 2 g' d ∧ GrpDone c k j gs g' d := by
+  have e2 := e.2
+  refine ⟨by rw [grpsBl_congr e]; exact hk.congr e.1,
+    hp.congr fun i hi ↦ e2 i (by simp at hi ⊢; omega),
+    hgd.congr fun i hi ↦ e2 i (by simp at hi ⊢; omega)⟩
 
 end
 

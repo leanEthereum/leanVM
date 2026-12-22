@@ -37,6 +37,11 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 set_option Elab.async false
 
+/-- The code's group size before its cap at `8`: `2^63 >>> clz n`, `n` the slots left (ghost `71`;
+`lzcnt`, `shrx`). -/
+@[expose] public def sizeS : Sym :=
+  .bin .shr .W64 (.lit 9223372036854775808) (.un .clz .W64 (.var 71))
+
 /-- A group's push writes: the frame below `mu` and the pushed entry (region `8`, `24` bytes). -/
 @[expose] public def limG : List (Nat × Nat × Nat) := limMu ++ [(8, 0, 24)]
 
@@ -140,6 +145,40 @@ theorem w684_ok : w684s.S0.reg .rsp = some (.ptr 0 16) ∧ w684s.S3.reg .rsp = s
     writesWithin w684s.S2 limMu = true ∧ writesWithin w684s.S2 lim0 = true ∧
     w684s.S5.reg .rsp = some (.ptr 0 8) ∧ w684s.S5.reg .rdi = some (.ptr 0 104) ∧
     writesWithin w684s.S5 limMu = true ∧ writesWithin w684s.S5 lim0 = true := by
+  heavy_decide
+
+/-- The groups' loops' leaves at a push or `grow_one`: RBP the size (`sizeS`, or `8`), `r` the slots
+left after the group; at `grow_one`'s call the `Vec`'s capacity and buffer (code `88`) not written. -/
+theorem w616_regs :
+    w616s.S1.reg .rbp = some sizeS ∧ w616s.S1.reg .r13 = some (.bin .sub .W64 (.var 71) sizeS) ∧
+    w616s.S2.reg .rbp = some sizeS ∧ w616s.S2.reg .r13 = some (.bin .sub .W64 (.var 71) sizeS) ∧
+    w616s.S4.reg .rbp = some (.lit 8) ∧ w616s.S4.reg .r13 = some (.bin .sub .W64 (.var 71) (.lit 8)) ∧
+    w616s.S5.reg .rbp = some (.lit 8) ∧ w616s.S5.reg .r13 = some (.bin .sub .W64 (.var 71) (.lit 8)) ∧
+    (∀ t < 16, findWrite 0 (104 + t) w616s.S2.mem = none) ∧
+    (∀ t < 16, findWrite 0 (104 + t) w616s.S5.mem = none) := by
+  heavy_decide
+
+theorem w684_regs :
+    w684s.S1.reg .rbp = some sizeS ∧ w684s.S1.reg .r15 = some (.bin .sub .W64 (.var 71) sizeS) ∧
+    w684s.S2.reg .rbp = some sizeS ∧ w684s.S2.reg .r15 = some (.bin .sub .W64 (.var 71) sizeS) ∧
+    w684s.S4.reg .rbp = some (.lit 8) ∧ w684s.S4.reg .r15 = some (.bin .sub .W64 (.var 71) (.lit 8)) ∧
+    w684s.S5.reg .rbp = some (.lit 8) ∧ w684s.S5.reg .r15 = some (.bin .sub .W64 (.var 71) (.lit 8)) ∧
+    (∀ t < 16, findWrite 0 (104 + t) w684s.S2.mem = none) ∧
+    (∀ t < 16, findWrite 0 (104 + t) w684s.S5.mem = none) := by
+  heavy_decide
+
+/-- A push's leaves: the groups' length `102 + 1`; the next slots from `72 + 8 · 73`, or table `1`'s
+(`105`, `70` of them). -/
+theorem w605_regs :
+    w605s.S0.reg .r14 = some (.bin .add .W64 (.var 102) (.lit 1)) ∧
+    w605s.S1.reg .r15 = some (.var 70) ∧ w605s.S1.reg .r13 = some (.var 105) ∧
+    w605s.S2.reg .r12 = some (.bin .add .W64 (.var 102) (.lit 1)) ∧
+    w605s.S2.reg .r14 = some (.bin .add .W64 (.var 72) (.bin .mul .W64 (.var 73) (.lit 8))) := by
+  heavy_decide
+
+theorem w673_regs :
+    w673s.S0.reg .r14 = some (.bin .add .W64 (.var 102) (.lit 1)) ∧
+    w673s.S0.reg .r13 = some (.bin .add .W64 (.var 72) (.bin .mul .W64 (.var 73) (.lit 8))) := by
   heavy_decide
 
 theorem w632_ok : writesWithin w632s.S0 limMu = true ∧ writesWithin w632s.S0 lim0 = true := by
