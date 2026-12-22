@@ -364,6 +364,47 @@ variable [Host]
 def PairSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ bP bL lP lL, SpecOrStop (Kraken.label! pairLabel) (PairPre rt S σ bP bL lP lL) (PairPost rt S σ bP bL lP lL)
 
+/-! ## Dropping forms -/
+
+/-- `core::ptr::drop_glue::<[Form]>`, a slice's forms dropped: the drop of a `Vec<Form>` before its buffer's
+`free`. -/
+def dropFormsLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSNtNtCs2L9M1WNSt1a_8verifier6layout4FormEBG_"
+
+end
+
+section
+variable [Kraken.Labels]
+
+/-- `drop_glue::<[Form]>(ptr, len)`'s precondition, with `S` bytes of stack and the runtime at `σ`: the direction
+flag clear; RSI the length of `fs`, RDI the slice, each form `fs[i]` at `24 · i` with its tree `ns[i]`; the trees'
+blocks live; the slice, the stack and those blocks pairwise apart, the slice none of the runtime's. -/
+def DropFormsPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (ns : List (Option Node))
+    (m : MachineData) : Prop :=
+  let rs := [(reg m .rdi, 24 * fs.length)]
+  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = fs.length ∧ ns.length = fs.length ∧
+    (∀ i (h : i < fs.length) (h' : i < ns.length), FormAt m.dmem (off (reg m .rdi) (24 * i)) fs[i] ns[i]) ∧
+    BlocksLive σ m.dmem (ns.flatMap formBlocks) ∧ NotOwned σ rs ∧
+    Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: ns.flatMap formBlocks)
+
+/-- `drop_glue::<[Form]>`'s postcondition: the runtime goes to some `σ'` and takes back the trees' blocks, the
+only memory besides its own, the stack and what was unmapped that changes; the live blocks the old ones less
+those; the direction flag clear. -/
+def DropFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (ns : List (Option Node)) (m m' : MachineData) : Prop :=
+  ∃ σ', RtPost rt S σ σ' (InRegions (ns.flatMap formBlocks)) m m' ∧
+    σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false
+
+end
+
+section
+variable [Host]
+
+/-- **`drop_glue::<[Form]>`'s contract**, the verifier's code (the standard library's `BTreeMap` drop, inlined:
+each tree's keys' buffers and nodes handed to `free`). Its `unwrap_failed` (a parent missing while entries remain)
+cannot be reached from trees that `NodeAt` describes. -/
+def DropFormsSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ fs ns, Spec (Kraken.label! dropFormsLabel) (DropFormsPre rt S σ fs ns) (DropFormsPost rt S σ ns)
+
 /-! ## `format!` -/
 
 /-- `alloc::fmt::format::format_inner`, the standard library's `format!` behind `keccak_columns`' names. -/
