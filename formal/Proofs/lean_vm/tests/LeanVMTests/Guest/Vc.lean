@@ -655,27 +655,29 @@ open LeanVM.Protocol.Verifier
 
 /-- The statement with no claims and its deferred claim at the zero point, value `v`. -/
 def emptyStatement (v : E) : NodeStatement :=
-  ⟨⟨[], [], zeroDigest⟩, ⟨List.replicate 23 0, v⟩⟩
+  ⟨⟨[], [], [], zeroDigest⟩, ⟨List.replicate 23 0, v⟩⟩
 
 /-- A witness holds the empty statement, whatever the IV and the deferred value: its digest
 ranges over an IV and a field element, so almost every public input is one's. -/
 example (iv : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
-  refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
-  unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
+  refine ⟨⟨[], [], [], [], none, hints⟩, ?_⟩
+  unfold NodeRelation SignatureClaimsHeld PcsStatementsHeld DaDigestHeld ChildrenProven
+    DeferredClaimBatched
   refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
     ⟨[], by simp [emptyStatement], by simp⟩⟩,
+    ⟨by simp, [], by simp [emptyStatement], by simp⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
 /-- That witness is within the deployed limits. -/
 example (v : E) (hints : BatchingHints) :
-    DeployedLimits (emptyStatement v) ⟨[], [], [], none, hints⟩ :=
+    DeployedLimits (emptyStatement v) ⟨[], [], [], [], none, hints⟩ :=
   ⟨by simp [nodeWeight, nodeBudget]⟩
 
 /-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
-example : nodeWeight 16 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 ≤ nodeBudget := by
+example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
   decide
 
 end

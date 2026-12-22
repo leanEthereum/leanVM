@@ -493,8 +493,7 @@ theorem acceptableChildren {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     (hrel : NodeRelation bytecode iv statement witness) : ChildrenOk bytecode iv witness := by
   intro child hchild
   have hshape := (hrel.child_shapes child hchild).2
-  unfold NodeRelation at hrel
-  exact acceptableChild_of_accepted hbl hshape (hrel.2.2.1 child hchild)
+  exact acceptableChild_of_accepted hbl hshape (hrel.childrenProven child hchild)
 
 end
 end LeanVM.Guest.Child

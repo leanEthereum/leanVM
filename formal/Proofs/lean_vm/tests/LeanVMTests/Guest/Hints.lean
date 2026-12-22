@@ -43,10 +43,10 @@ def signature : LeanXmss.Signature :=
 def iv : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement :=
-  ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
+  ⟨⟨[(key, message)], [], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
-  ⟨[], [((key, message), signature)], [], none, ⟨[], 0⟩⟩
+  ⟨[], [((key, message), signature)], [], [], none, ⟨[], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 
@@ -60,7 +60,8 @@ test_runs runs := [
         ("lx_digits", 1), ("wots_chain", 1), ("lx_stream", 1), ("lx_sibs", 1), ("lx_q", 1),
         ("leaf_defer", 1), ("da_pick", 1)]),
   ("the node's own entries", fun _ ↦
-    get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
+    get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0, count 0,
+      count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
     get "claims" == [Prover.cellsOfBytes (LeanXmssClaim.bytes (key, message))] &&

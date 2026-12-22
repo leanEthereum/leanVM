@@ -42,7 +42,7 @@ abbrev publicInputOf (d : Digest256) : PublicInput := PublicInput.ofDigest d
 
 /-- **A node's work**: what the size of its run grows with. -/
 structure Work where
-  /-- The declared claims, of the two signature lists. -/
+  /-- The declared claims, of the three lists. -/
   declared : ℕ
   /-- The coverage table's slots. -/
   coverage : ℕ
@@ -50,6 +50,10 @@ structure Work where
   rawXmss : ℕ
   /-- The raw leanSPHINCS signatures. -/
   rawSphincs : ℕ
+  /-- The raw leanPCS statements. -/
+  rawPcs : ℕ
+  /-- Their openings, over all of them. -/
+  rawPcsOpenings : ℕ
   /-- The blob matrix checked directly: `1`, or `0` without one. -/
   rawDa : ℕ
   /-- Their rows: the blobs held directly. -/
@@ -58,23 +62,25 @@ structure Work where
   rawDaPad : ℕ
   /-- The children. -/
   children : ℕ
-  /-- The children's declared claims, of the two signature lists. -/
+  /-- The children's declared claims, of the three lists. -/
   childClaims : ℕ
   /-- Each child's announced stack log and rate (`childShape`). -/
   childShapes : List (ℕ × ℕ)
 
 /-- The work of the node `s` with the witness `w` (noncomputable, as `bytecode`). -/
 noncomputable def work (s : NodeStatement) (w : NodeWitness) : Work where
-  declared := s.claims.xmss.length + s.claims.sphincs.length
+  declared := s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length
   coverage := Coverage.planSlots s w
   rawXmss := w.xmssSignatures.length
   rawSphincs := w.sphincsSignatures.length
+  rawPcs := w.pcsStatements.length
+  rawPcsOpenings := (w.pcsStatements.map (·.2.length)).sum
   rawDa := (w.daMatrix.map fun _ ↦ 1).getD 0
   rawDaRows := (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0
   rawDaPad := (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0
   children := w.children.length
   childClaims := (w.children.map fun c ↦ c.statement.claims.xmss.length +
-    c.statement.claims.sphincs.length).sum
+    c.statement.claims.sphincs.length + c.statement.claims.pcs.length).sum
   childShapes := w.children.map (childShape bytecode)
 
 end End

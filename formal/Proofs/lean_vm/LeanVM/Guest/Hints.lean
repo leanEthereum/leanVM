@@ -40,7 +40,8 @@ Choices the witness does not fix, made as the Rust makes them:
 * **Coverage slots** (`plan_coverage`, `aggregation/coverage.rs`): the raw signatures
   first, in the witness's order (`NodeWitness.xmssSignatures`, `sphincsSignatures`; the Rust's
   sorted and deduplicated), then every child's claims, child by child; a claim takes its declared
-  slot if it is still free, else the next duplicate slot.
+  slot if it is still free, else the next duplicate slot. The leanPCS statements likewise, the
+  raw ones (`NodeWitness.pcsStatements`) first.
 * **A leaf's deferred value** (`leaf_defer`) is the statement's, which the guest does not check.
 
 What the bump allocator hands out is not a hint: the interpreter's allocator chooses it.
@@ -56,7 +57,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup lxWindow count
   cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
   randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
-  sphincsLayer spTopWindows sphincsHints daHints climbSteps leafCells queryWindowBits capDepthOf
+  sphincsLayer spTopWindows sphincsHints pcsStatementCells pcsStatementHints daHints climbSteps leafCells queryWindowBits capDepthOf
   openedQueries pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)
 
@@ -138,25 +139,34 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
+  let rawP := w.pcsStatements
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
+  let pr := coveragePlan s.claims.pcs (rawP.map (·.1)) (w.children.map (·.statement.claims.pcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
+      count s.claims.pcs.length, count pr.duplicates.length, count rawP.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
-  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
+  listPushes "claims" (s.claims.pcs.map pcsStatementCells) ++
+  (xr.duplicates.map xCells ++ sr.duplicates.map sCells ++
+    pr.duplicates.map pcsStatementCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
     ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
-  ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
-    ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
-      childSlotPushes xs ++ childSlotPushes ss ++
+  (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
+    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.1) ++
+  (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
+    (fun (((c, xs), ss), ps) ↦
+    ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,
+        count c.statement.claims.pcs.length]) ::
+      childSlotPushes xs ++ childSlotPushes ss ++ childSlotPushes ps ++
       [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)] ++
       childHints bytecode iv c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
