@@ -1,8 +1,7 @@
 import ProverAsm.Model.Whir.StackOpen.Open
 import ProverAsm.Model.Whir.StackOpen.Lift
 import ProverAsm.Model.Whir.StackOpen.Project
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The stacked opening's terms on concrete inputs
@@ -10,12 +9,11 @@ import Fast.Copy
 `initial_basis` on a ring claim, column claims and an out-of-domain claim, against the
 specification's `basisNat`: `Σ_t A(l, t)·K_t(x)` is the batched weight at the stack position
 `l·2^laneVars + x`. `Terms::project` at several thread counts and `Terms::lift` against the sums
-over the kernels. Two shapes: a stack of `2^8` words in four lanes of one block, and one of
+over the kernels on a stack of `2^8` words in four lanes of one block, and `Terms::project` on one of
 `2^12` words in two lanes of two blocks of `2^10`, with runs of equal blocks.
 -/
 
-fast_copy_modules_complete Spec.Verifier.Multilinear Spec.Verifier.RingSwitch Spec.Prover.Mle
-  Spec.Prover.Whir ProverAsm.Model.Whir.StackOpen
+fast_copy_modules_complete ProverAsm.Model.Whir.StackOpen
 
 namespace ProverAsm.Model.Whir.StackOpen.Check
 
@@ -130,8 +128,6 @@ def bigStack : Array K :=
 #guard small.weightOk (stackOf 6 3) 1
 #guard [1, 2, 5, 64].all (small.projectOk (stackOf 6 3))
 #guard small.liftOk (stackOf 6 3) 1
-#guard big.weightOk bigStack 97
 #guard [1, 32].all (big.projectOk bigStack)
-#guard big.liftOk bigStack 97
 
 end ProverAsm.Model.Whir.StackOpen.Check

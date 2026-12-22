@@ -80,17 +80,20 @@ def Projection.flush (P : Projection) : Projection :=
 def blockOf (lowVars : Nat) (words : Array K) (h : Nat) : Array K :=
   words.extract (h * 2 ^ lowVars) ((h + 1) * 2 ^ lowVars)
 
-/-- A pattern's pass over the blocks `first..last` of a sweep: a block that is no isRepeat drops the
-pending dot; an active block takes the pending dot, computed if there is none. -/
+/-- Pattern `p` at block `h`: a block that is no repeat drops the pending dot; an active block
+takes the pending dot, computed if there is none. -/
+def Projection.patStep (T : Terms) (words : Array K) (isRepeat : Nat → Bool) (pattern : Pattern)
+    (p : Nat) (P : Projection) (h : Nat) : Projection :=
+  let dots := if isRepeat h then P.dots else P.dots.set! p none
+  if pattern.active.getD (P.start + h) false then
+    let d := (dots.getD p none).getD (lowDot pattern.low (blockOf T.lowVars words h))
+    { P with dots := dots.set! p (some d), q := P.q.set! (p * P.len + h) d }
+  else { P with dots }
+
+/-- A pattern's pass over the blocks `first..last` of a sweep. -/
 def Projection.patternPass (T : Terms) (words : Array K) (isRepeat : Nat → Bool) (first last : Nat)
     (P : Projection) (pp : Pattern × Nat) : Projection :=
-  let (pattern, p) := pp
-  (List.range' first (last - first)).foldl (fun P h ↦
-    let dots := if isRepeat h then P.dots else P.dots.set! p none
-    if pattern.active.getD (P.start + h) false then
-      let d := (dots.getD p none).getD (lowDot pattern.low (blockOf T.lowVars words h))
-      { P with dots := dots.set! p (some d), q := P.q.set! (p * P.len + h) d }
-    else { P with dots }) P
+  (List.range' first (last - first)).foldl (Projection.patStep T words isRepeat pp.1 pp.2) P
 
 /-- A ring at block `h`: skipped where `e_hi` is zero; otherwise its mass grows by `e_hi`, and a
 ring with no pending fold folds the block, transposed once per block (`cols`, `transposed`). -/
@@ -107,24 +110,31 @@ def Projection.ringAt (block : Array K) (h : Nat)
       let cols := cols.getD block
       ({ P with folds := P.folds.set! k (some (rowFold ring.fold cols)) }, some cols)
 
-/-- The rings' pass over the blocks `first..last` of a sweep: a block that is no isRepeat flushes
-the pending folds first. -/
+/-- The rings at block `h`: a block that is no repeat flushes the pending folds first. -/
+def Projection.ringBlock (T : Terms) (words : Array K) (isRepeat : Nat → Bool) (P : Projection)
+    (h : Nat) : Projection :=
+  let P := if isRepeat h then P else P.flush
+  (T.rings.zipIdx.foldl (Projection.ringAt (blockOf T.lowVars words h) h) (P, none)).1
+
+/-- The rings' pass over the blocks `first..last` of a sweep. -/
 def Projection.ringPass (T : Terms) (words : Array K) (isRepeat : Nat → Bool) (first last : Nat)
     (P : Projection) : Projection :=
-  (List.range' first (last - first)).foldl (fun P h ↦
-    let P := if isRepeat h then P else P.flush
-    (T.rings.zipIdx.foldl (Projection.ringAt (blockOf T.lowVars words h) h) (P, none)).1) P
+  (List.range' first (last - first)).foldl (Projection.ringBlock T words isRepeat) P
 
-/-- `sweep`: the blocks `SWEEP` at a time, each sweep the patterns' passes then the rings'. -/
+/-- Sweep `s`: the patterns' passes over its blocks, then the rings'. -/
+def Projection.sweepStep (T : Terms) (words : Array K) (isRepeat : Nat → Bool) (n : Nat)
+    (P : Projection) (s : Nat) : Projection :=
+  let first := s * sweep
+  let last := min (first + sweep) n
+  let P := T.patterns.zipIdx.foldl (Projection.patternPass T words isRepeat first last) P
+  Projection.ringPass T words isRepeat first last P
+
+/-- `sweep`: the blocks `SWEEP` at a time. -/
 def Projection.feed (T : Terms) (words : Array K) (repeats : Array Bool) (P : Projection) :
     Projection :=
   let n := words.size / 2 ^ T.lowVars
-  let isRepeat := fun h ↦ repeats.getD h false
-  (List.range ((n + sweep - 1) / sweep)).foldl (fun P s ↦
-    let first := s * sweep
-    let last := min (first + sweep) n
-    let P := T.patterns.zipIdx.foldl (Projection.patternPass T words isRepeat first last) P
-    Projection.ringPass T words isRepeat first last P) P
+  (List.range ((n + sweep - 1) / sweep)).foldl
+    (Projection.sweepStep T words (fun h ↦ repeats.getD h false) n) P
 
 /-- A claim's sum over the blocks `range` of its `γ` against the pattern's dots `q`, eight at a
 time, then the rest. -/
