@@ -369,6 +369,12 @@ theorem pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
   rw [slotCells_eq]
   exact hslot
 
+/-- **`pcs_statement`'s core IR gives its role's meaning** (`MeaningPcsStatement`, `Roles.lean`). -/
+theorem pcs_statement_meaning {rd : Reader} {hl slot ksel : E} {rets : List E}
+    (h : coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, ksel] rets) :
+    MeaningPcsStatement rd [hl, slot, ksel] rets :=
+  pcs_statement_sound h
+
 /-- **The honest `pcs_statement`**: for `k` hashes of `40` bytes, `1 ≤ k ≤ PCS_MAX_CLAIMS`, whose
 lanes lie at `hl`, the statement's three cells at `slot`, the message's cells at a buffer `msg`,
 the two range checks' reads and a record chain that holds the pairs' states of the hash, the call at

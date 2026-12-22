@@ -31,7 +31,7 @@ From the statement down:
   statement** (`pcs_claim_opening`, `ClaimOpeningOut`): **`pcsStatementOut_of_claims`** gives
   `PcsStatementOut` from them.
 * **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`: `MeaningPcsElement`,
-  `ClaimCellsHold`), **claim hashes** (`pcs_claim_hashes`: `MeaningClaimHashes`), the out-of-domain
+  `ClaimCellsHold`), **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain
   point (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim** (`pcs_claim`:
   `ClaimOut`, `MeaningPcsClaim`).
 * **The shape** (`pcs_shape`: `MeaningPcsShape`).
@@ -84,14 +84,15 @@ claim's hash lies at `hl`, and the opening is accepted. -/
 def ClaimOpeningOut (rd : Reader) (hl : E) (o : Bytes × Proof) : Prop :=
   HashAt rd hl (h40 claimTag o.1) ∧ LeanPcs.verify o.1 o.2 = true
 
-/-- **`pcs_statement(hl, slot, k)`**: it returns `0`, and for `k` hashes of `40` bytes at `hl`, the
-three cells at `slot` are the statement's, the hash of the hashes then `8` zero bytes. -/
-def MeaningPcsStatement (k : ℕ) (rd : Reader) : List E → List E → Prop
-  | [hl, slot], rets => rets = [0] ∧ ∀ hashes : List Bytes, hashes.length = k →
-      (∀ x ∈ hashes, x.length = 40) →
-      (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
-      ReadsAt rd slot
-        (LeanVM.Guest.Prover.cellsOfBytes (h40 statementTag hashes.flatten ++ List.replicate 8 0))
+/-- **`pcs_statement(hl, slot, ksel)`**: it returns nothing, and for `ksel = g^(k - 1)` with
+`1 ≤ k ≤ PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes at `hl`, the three cells at `slot` are the
+statement's, the hash of the hashes then `8` zero bytes. -/
+def MeaningPcsStatement (rd : Reader) : List E → List E → Prop
+  | [hl, slot, ksel], rets => rets = [] ∧ ∀ k, 1 ≤ k → k ≤ pcsMaxClaims → ksel = gen ^ (k - 1) →
+      ∀ hashes : List Bytes, hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
+        (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
+        ReadsAt rd slot
+          (LeanVM.Guest.Prover.cellsOfBytes (h40 statementTag hashes.flatten ++ List.replicate 8 0))
   | _, _ => False
 
 /-- A tagged hash has `40` bytes. -/
@@ -114,15 +115,16 @@ theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
 
 /-- **`verify_lean_pcs_statement`'s statement from its roles**: the claims' hashes at `hl`, each
 opening accepted (`ClaimOpeningOut`), and the statement's hash of them at `slot`
-(`MeaningPcsStatement`). -/
-theorem pcsStatementOut_of_claims {rd : Reader} {hl slot : E} {rets : List E}
+(`MeaningPcsStatement`), at `ksel = g^(k - 1)` for the `k` claims. -/
+theorem pcsStatementOut_of_claims {rd : Reader} {hl slot ksel : E} {rets : List E}
     {w : List (Bytes × Proof)} (h1 : 1 ≤ w.length) (h16 : w.length ≤ maxClaimsPerStatement)
+    (hk : ksel = gen ^ (w.length - 1))
     (hc : ∀ c (hc : c < w.length), ClaimOpeningOut rd (hashPtr hl c) w[c])
-    (hs : MeaningPcsStatement w.length rd [hl, slot] rets) : PcsStatementOut rd slot w := by
+    (hs : MeaningPcsStatement rd [hl, slot, ksel] rets) : PcsStatementOut rd slot w := by
   obtain ⟨-, hs⟩ := hs
   have hlen : ((w.map (·.1)).map (h40 claimTag)).length = w.length := by
     rw [List.length_map, List.length_map]
-  have hr := hs ((w.map (·.1)).map (h40 claimTag)) hlen
+  have hr := hs w.length h1 (h16.trans (by decide)) hk ((w.map (·.1)).map (h40 claimTag)) hlen
     (fun x hx ↦ by
       obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
       exact length_h40 _ _)
@@ -163,8 +165,8 @@ def MeaningPcsElement (rd : Reader) : List E → List E → Prop
 def ClaimCellsHold (cells : List E) (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : Prop :=
   (cellsBytes cells).take (90 + 24 * n) = claimBytes ⟨n, 1⟩ commitment claim
 
-/-- **Claim hashes** (`pcs_claim_hashes`), of the bytes `b` its cells hold, on its six returned
-words: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth word in
+/-- **Claim hashes** (`pcs_shake`'s three words, then `pcs_keccak`'s), of the bytes `b` the claim's
+cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth word in
 the third's low limb, and the `40`-byte hash of `b` tagged `leanPCS-claim` as the limbs of the last
 three, four words then one. -/
 def MeaningClaimHashes (b : Bytes) : List E → Prop
