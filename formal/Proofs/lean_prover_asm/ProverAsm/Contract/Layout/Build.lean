@@ -413,12 +413,15 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 def dropTraceLabel : Label :=
   "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace5TraceEBH_"
 
-/-- `drop_glue::<Trace>`'s entry state (RDI the trace), with `S` bytes of stack: the runtime at `σ`; the trace's
-224 bytes mapped, off the stack, none of the runtime's; each of its heap blocks (`traceBlocks`) live, mapped and
-not wrapping; the direction flag clear. -/
+/-- `drop_glue::<Trace>`'s entry state (RDI the trace), with `S` bytes of stack: the runtime at `σ`; a `Trace`
+there (`TraceAt`: each `Rows`' chunks within their buffer); its 224 bytes mapped; they and its heap blocks
+(`traceBlocks`) pairwise apart (so no block twice, and none holds the trace), off the stack, none of the runtime's
+(`Regions`); each block live, mapped and not wrapping; the direction flag clear. -/
 def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S [(reg m .rdi, 224)] ∧
-    ∀ b ∈ traceBlocks m.dmem (reg m .rdi), b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  RtPre rt S σ m ∧ m.df = false ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧
+    Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+    ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 
 /-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
 memory changed only in them, the runtime's memory and the stack; the direction flag clear. -/
