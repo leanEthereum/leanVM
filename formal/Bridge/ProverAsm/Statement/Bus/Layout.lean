@@ -192,6 +192,11 @@ def clmulRodata : List (Label × List UInt8) :=
 words (`.zero 16,85`), which mask the spread limbs. -/
 def squareRodata : List (Label × List UInt8) := [(".LCPI1161_0", List.replicate 16 0x55)]
 
+/-- `Flushes::state_derived`'s constant `.LCPI1181_0`, as the pinned assembly holds it: the first 32 bytes of a
+`constant` leaf (`vmovaps`, `.p2align 5`), its parent `0` and its one key the empty `Vec<usize>` (capacity `0`, the
+dangling pointer `8`, length `0`). -/
+def stateDerivedRodata : List (Label × List UInt8) := [(".LCPI1181_0", wordsLE [0, 0, 8, 0])]
+
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
 

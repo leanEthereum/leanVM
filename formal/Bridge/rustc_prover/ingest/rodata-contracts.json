@@ -27,6 +27,7 @@
     {"name": "E::square", "entry_match": "8verifier5fieldNtB5_1E6square", "tables": ["squareRodata"], "clean": true},
     {"name": "layout::col", "entry_match": "8verifier6layout3col", "tables": ["clmulRodata", "layoutConsts"], "note": "`E::ONE` and `E::GEN` are stated as `ConstsAt` (`layoutConsts` gates their bytes)", "clean": true},
     {"name": "layout::prod", "entry_match": "8verifier6layout4prod", "tables": ["clmulRodata", "squareRodata", "layoutConsts"], "note": "`E::ONE` and `E::GEN` are stated as `ConstsAt` (`layoutConsts` gates their bytes)", "clean": true},
+    {"name": "Flushes::state_derived", "entry_match": "7Flushes13state_derived", "tables": ["stateDerivedRodata", "layoutConsts"], "note": "`E::ONE` is stated as `ConstsAt` (`layoutConsts` gates its bytes)", "clean": true},
     {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "layoutConsts"], "note": "the callees' constants beyond `col`'s are not stated yet", "clean": false}
   ]
 }

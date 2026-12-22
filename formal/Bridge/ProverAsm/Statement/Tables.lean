@@ -26,7 +26,7 @@ places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_
 `.LCPI203_1`, `twiddle`'s `.LCPI638_0`, `standard`'s `.LCPI615_0` to `.LCPI615_12`, `run_layers`' closures'
 `.LCPI635_0`, `.LCPI636_0` and `.LCPI637_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
 `.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6`, `.LCPI308_0` and the other
-32-byte constants of its lists (`Statement/Bus/Layout.lean`); `16` for those
+32-byte constants of its lists (`Statement/Bus/Layout.lean`), and `Flushes::state_derived`'s `.LCPI1181_0`; `16` for those
 it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`:
 `standard`'s `.LCPI615_15`, `F64::inv`'s `.LCPI747_0`, the
 opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`,
@@ -44,7 +44,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI636_0", ".LCPI637_0",
       ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4", ".LCPI664_5", ".LCPI664_6", ".LCPI664_7",
       ".LCPI664_8", ".LCPI668_0", ".LCPI669_0", ".LCPI685_0", ".LCPI688_0", ".LCPI688_6", ".LCPI690_0",
-      ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0"] then 32
+      ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0", ".LCPI1181_0"] then 32
   else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1161_0", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
