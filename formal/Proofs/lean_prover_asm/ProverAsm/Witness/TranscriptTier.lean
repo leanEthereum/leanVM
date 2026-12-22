@@ -479,10 +479,10 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   have e10 : WordAt dm (BitVec.ofNat 64 laneA) 8 0 := wordIdx 36 rfl rfl
   have e11 : WordAt dm (BitVec.ofNat 64 bitsA) 1 17 := wordAt1 (holdsIdx 37 rfl)
   have e12 : WordAt dm (BitVec.ofNat 64 bestA) 8 0 := wordIdx 38 rfl rfl
-  have hj : ∀ p, InRegions [stackRegion mC grindClaimStack] p →
-      ¬ GrindJ env0 (BitVec.ofNat 64 dataA) p := by
-    rintro p ⟨r, hr, hp⟩
-    rw [List.mem_singleton.mp hr, stackRegion, mC_rsp] at hp
+  have hj : ∀ p, scratchRet mC grindClaimStack p → ¬ GrindJ env0 (BitVec.ofNat 64 dataA) p := by
+    intro p hp
+    unfold scratchRet at hp
+    rw [mC_rsp] at hp
     exact not_inRegions_of (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack + 8)
       hp _ (by decide +kernel)
   have h : ((env0.reads (BitVec.ofNat 64 dataA) ++ tableRegions firstNonceTables).all fun r ↦

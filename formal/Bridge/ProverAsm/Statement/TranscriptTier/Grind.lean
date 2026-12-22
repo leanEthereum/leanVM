@@ -140,7 +140,7 @@ def GrindClaimPre [Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b sta
   let data := reg m .rdi
   m.df = false ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ stop ≤ 512 ∧
     StackOk m grindClaimStack ∧
-    (∀ p, InRegions [stackRegion m grindClaimStack] p → ¬ GrindJ e data p) ∧
+    (∀ p, scratchRet m grindClaimStack p → ¬ GrindJ e data p) ∧
     GrindInv data e tmpl pos bits w m.dmem ∧ WordAt m.dmem e.best 8 b
 
 /-- The closure's postcondition: `best` holds its scan of the tasks (`findScan`), each task `i` the
