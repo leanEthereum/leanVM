@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
   "ProverAsmLayoutBuildX64",
+  "ProverAsmLayoutTablesX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -398,6 +399,13 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 name = "ProverAsmLayoutBuildX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Build.+"]
+
+# The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
+# fragment's leaf callees.
+[[lean_lib]]
+name = "ProverAsmLayoutTablesX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Tables.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
