@@ -89,7 +89,9 @@ theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC 
     {d : DataMem}
     (hs : SameOutside m0.dmem d (fun a => σ0.own a ∨ scratch m0 S a ∨ InRange (reg m0 .rdi) 48 a ∨
       InRegions (old bP bL) a ∨ (m0.dmem.get? a).isNone))
-    {b : BitVec 64 × Nat} (hb : b ∈ formBlocks tP ++ formBlocks tF) : Same m0.dmem d b.1 b.2 := by
+    : Agree m0.dmem d (formBlocks tP ++ formBlocks tF) := by
+  intro p hp
+  obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases hp
   have hb' : b ∈ old bP bL ++ formBlocks tP ++ formBlocks tF := by
     rw [List.append_assoc]; exact List.mem_append_right _ hb
   obtain ⟨hl, hm, hnw, hap, hst⟩ := pre_blk h hb'
@@ -102,7 +104,6 @@ theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC 
   have hS0 := (pre_rt h).1.1
   have hS1 := (pre_rt h).1.2.1
   unfold NoWrap at hnw
-  intro i hi
   refine hs _ fun hr => ?_
   rcases hr with hr | hr | hr | hr | hr
   · exact (pre_rt h).2.2.1.1 b hl i hi hr
@@ -317,8 +318,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
       unfold InRange
       rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
       exact hj) (lim := []) (by decide +kernel) e4
-  have hsame : ∀ p ∈ formBlocks tP ++ formBlocks tF, Same m0.dmem st'.data.dmem p.1 p.2 := fun p hp =>
-    tree_same h hC hframe hp
+  have hsame : Agree m0.dmem st'.data.dmem (formBlocks tP ++ formBlocks tF) := tree_same h hC hframe
   -- the push row
   let cP : Node := .mk (g 22) [(⟨0, 8⟩, [], one)] []
   have hcP : NodeAt st'.data.dmem 0 none cP :=
@@ -364,11 +364,11 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     | 1, _ =>
       exact FormAt.move h.2.2.2.2.2.2.1
         (hmovedP _ 24 29 hmapRcx f29 f30 f31 (by decide) (by decide) (by decide) (by omega))
-        fun p hp => hsame p (List.mem_append_left _ hp)
+        (hsame.mono fun _ hp => List.mem_append_left _ hp)
     | 2, _ =>
       exact FormAt.move h.2.2.2.2.2.2.2.1
         (hmovedP _ 48 32 hmapR8 f32 f33 f34 (by decide) (by decide) (by decide) (by omega))
-        fun p hp => hsame p (List.mem_append_right _ hp)
+        (hsame.mono fun _ hp => List.mem_append_right _ hp)
   -- the pull row
   let cL : Node := .mk (g 24) [(⟨0, 8⟩, [], one)] []
   let nPc : Node := .mk (g 26) [(⟨1, g 25⟩, [(reg m0 .rsi).toNat], one)] []
@@ -456,8 +456,8 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     hframe.mono fun p hp => ?_, fun p ho => ?_,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpost.2.2.2.2.2 (W := fun _ => False)
       (fun a _ => hdd a) fun _ _ _ _ h => h⟩,
-    ?_, ?_, hcapP, hcapL, ?_, ?_, FormsAt.move hpushF (hrow (by omega) (by omega) hrsi1 hbP), rfl,
-    FormsAt.move hpullF (hrow (by omega) (by omega) hrdx1 hbL), ?_⟩)
+    ?_, ?_, hcapP, hcapL, ?_, ?_, FormsAt.move hpushF (hrow (by omega) (by omega) hrsi1 hbP) fun _ _ => rfl, rfl,
+    FormsAt.move hpullF (hrow (by omega) (by omega) hrdx1 hbL) fun _ _ => rfl, ?_⟩)
   · rcases hp with hp | hp | hp | hp | hp
     · exact .inl hp
     · exact .inr (.inl hp)
@@ -469,9 +469,9 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     · exact .inr (.inl (unm_of_kept hk0 ho))
     · exact .inr (.inr ho)
   · rw [hrdi1] at hvP
-    exact VecHdrAt.of_same hvP fun i _ => hdd _
+    exact VecHdrAt.move hvP fun i _ => hdd _
   · rw [hrdi1] at hvL
-    exact VecHdrAt.of_same hvL fun i _ => hdd _
+    exact VecHdrAt.move hvL fun i _ => hdd _
   · rw [← bytesOf_kept h hkx1 (fun x hx => List.mem_append_left _ hx) h.2.2.1.2.2.2.1]
     exact fun i hi => (hdd _).trans (bytesAt_left hbP i hi)
   · rw [← bytesOf_kept h hkx1 (fun x hx => List.mem_append_right _ hx) h.2.2.2.1.2.2.2.1]

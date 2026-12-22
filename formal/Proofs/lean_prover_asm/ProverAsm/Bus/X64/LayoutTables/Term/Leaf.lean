@@ -1,15 +1,15 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Term.Entry
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `col` and `prod`: tests, regions, blocks and the exit
 
-What the walks of a function that builds a `Form::term` share: a zero test's branch (`zero_test`), a
-constant from its words (`esAt_const`), the regions every cut has (`reg0_ok`, `region_same`), a word
+What the walks of a function that builds a `Form::term` share (with `LayoutTables.Leaf`'s tests and
+written words): a constant from its words (`esAt_const`), the regions every cut has (`reg0_ok`, `region_same`), a word
 a leaf did not write (`known_byte`), RSP's alignment (`align_ok`), the blocks `malloc` handed out
-(`blk_ok`, `newBlk_step`, `newBlk_not_stack`, `apart_of_new`), the words a leaf wrote (`usize_leaf`),
-the exit's frame (`exit_frame`) and the one-key leaf's entries and blocks.
+(`blk_ok`, `newBlk_not_stack`, `apart_of_new`), the exit's frame (`exit_frame`) and the one-key leaf's entries and blocks.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -38,23 +38,6 @@ variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {W : List Nat} {xs : List
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-! ## Words and tests -/
-
-omit [Host] in
-theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
-  simp [BinOp.apply, low, ext]
-
-omit [Host] in
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
-  simp [CmpOp.apply, low]
-
-/-- `testq %r, %r` with `je`: the branch is taken when the ghost is zero. -/
-theorem zero_test {env : Env} (j : Nat) {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
-    b = true ↔ env.vars j = 0 := by
-  rw [← h]
-  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.vars j) (env.vars j)) (BitVec.ofNat 64 0) = true ↔ _
-  rw [eq64, and64, beq_iff_eq]
-  rfl
 
 omit [Host] in
 /-- The `E` of an `E`'s limbs. -/
@@ -160,19 +143,6 @@ theorem blk_ok {σ : RtState} {d d' : MachineData} (hrt : RtOk rt σ0 m0 σ d) {
     n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) :=
   ⟨hn, hrt.1.2.2.2 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
 
-omit [Host] in
-/-- A block `NewBlk` gives is not the runtime's after a call that owns only what its caller's
-runtime owned and what was not data memory. -/
-theorem newBlk_step {σ σ' : RtState} {d d' : MachineData} {b : BitVec 64} {n : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
-    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
-  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
-    rcases hown _ ho with h' | h'
-    · exact (h.2.2 i hi).2 h'
-    · have := h.1 i hi
-      rw [Option.isNone_iff_eq_none.mp h'] at this
-      cases this⟩⟩
-
 /-- A new block's byte is not on the stack. -/
 theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
@@ -181,24 +151,6 @@ theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : Machine
   rcases (h.2.2 i hi).1 with h' | h'
   · exact ho h'
   · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
-
-/-- A leaf's bytes of a write of `w` bytes. -/
-theorem bytes_at {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off w : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + w ≤ n) (hw : ∀ t < w, findWrite r (off + t) Sy.mem = some (v, t)) :
-    ∀ t < w, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
-      some (byteOf (v.eval env) t) := by
-  intro t ht
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
-  unfold memByte
-  rw [hw t ht]
-
-/-- A `usize` a leaf wrote: the word at `off` of region `r`. -/
-theorem usize_leaf {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) Sy.mem = some (v, t)) :
-    UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
-  usizeAt_of_bytes (bytes_at hm hb hoff hw)
 
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the bytes `R`
 of the regions of `W`, `xs`, and what was not data memory. -/

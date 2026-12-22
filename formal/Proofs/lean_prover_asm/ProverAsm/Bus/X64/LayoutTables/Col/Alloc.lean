@@ -82,7 +82,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 21 ≠ 0 := fun h => by
-      have := (zero_test 21 hc.1).mpr h
+      have := (zero_test (.var 21) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -153,8 +153,8 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the exponent `0`: `E::ONE`
     have hz : (reg m0 .rdx).toNat = 0 := by
-      have := (zero_test 3 hc.1).mp rfl
-      rw [envAt_vars', h3] at this
+      have : g 3 = 0 := (zero_test (.var 3) hc.1).mp rfl
+      rw [h3] at this
       rw [this]; rfl
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     refine .done _ ⟨_, hA.next (B := pow) hm hpc (σ := [(23, .lit 1), (24, .lit 0), (25, .lit 0)]) (p := 6)
@@ -168,7 +168,7 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   · -- the exponent `1`: `E::ONE * E::GEN`
     have hz : (reg m0 .rdx).toNat = 1 := by
       have h0 : g 3 ≠ 0 := fun h => by
-        have := (zero_test 3 hc.1).mpr h
+        have := (zero_test (.var 3) hc.1).mpr h
         cases this
       rw [h3] at h0
       have : (reg m0 .rdx).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq h)
@@ -311,7 +311,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     · exact .inl h
     · exact .inr h
     · exact h.elim
-  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := newBlk_step (hnb.kept hk1) hpost.1.2 hown2
+  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := (hnb.kept hk1).step hpost.1.2 hown2
   obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi => by
     have hr6 : r < 6 := by
       have := regions_lt (B := pow.toCut) (g' := g) hb
@@ -350,7 +350,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 22 ≠ 0 := fun h => by
-      have := (zero_test 22 hc.1).mpr h
+      have := (zero_test (.var 22) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8'⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>

@@ -54,7 +54,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 22 ≠ 0 := fun h => by
-      have := (zero_test 22 hc.1).mpr h
+      have := (zero_test (.var 22) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8'⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>

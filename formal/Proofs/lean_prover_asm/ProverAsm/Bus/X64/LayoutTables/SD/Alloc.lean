@@ -49,7 +49,7 @@ local macro "post_step " w:term:max j:num p:num hbd:term:max : tactic => `(tacti
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · exact .done _ (.inr ⟨_, post_blk hC hA hstd (by decide +kernel) hm hpc
-      (fun h0 => by have := (zero_test $j hc.1).mpr h0; cases this) (by decide) (p := $p)
+      (fun h0 => by have := (zero_test (.var $j) hc.1).mpr h0; cases this) (by decide) (p := $p)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide) rfl rfl $hbd (by decide +kernel)⟩)))
 
 /-- From a cut with blocks, the walk to `malloc`: result ghost `j`, the next cut's region count `p`, the

@@ -269,7 +269,7 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
       rw [List.append_nil] at h ⊢; exact hcov) h)) (fun h => .inr (.inl h)),
     hdf2, hkx2, fun p hp => hfx p hp st2.data, σ2, hrt2, fun b hbs => ?_, ?_⟩
   · rw [hgk b hbs]
-    exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, newBlk_step ((hnb b hbs).2.2.kept hk1) hpost.1.2 hown2⟩
+    exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, ((hnb b hbs).2.2.kept hk1).step hpost.1.2 hown2⟩
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
       simp only [gC, List.find?, beq_self_eq_true]
     rw [hj, blkLive_ghosts hgk]

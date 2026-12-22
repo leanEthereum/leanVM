@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.SD.Alloc
-public import ProverAsm.Bus.X64.LayoutTables.FormKeep
+public import ProverAsm.Bus.X64.LayoutTables.Heap
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
@@ -97,7 +97,7 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     (hSr : Sr + 128 ≤ S) (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st)
     (hstd : StdCut 128 7 [1] (old bP bL) σ0 S m0 c g) {σ1 : RtState} {d1 : MachineData}
     (hk1 : Kept st.data.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ1 d1) (hl1 : ∀ b ∈ old bP bL, b ∈ σ1.live)
-    (hF : Same m0.dmem d1.dmem (reg m0 .rdi) 48) (hdf : d1.df = false)
+    (hF : Same m0.dmem d1.dmem (reg m0 .rdi) (reg m0 .rdi) 48) (hdf : d1.df = false)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128) (hrdi : reg d1 .rdi = reg m0 .rdi)
     (hrsi : reg d1 .rsi = frAt m0 56) (hrdx : reg d1 .rdx = frAt m0 8) :
     PairPre rt Sr σ1 bP bL lP lL d1 := by
@@ -128,9 +128,9 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     frame_offStack hC hSr hrsp h8 (by omega) (by omega)
   refine ⟨hpre, hdf, ?_, ?_, h.2.2.2.2.1, h.2.2.2.2.2.1, fun b hb => ?_, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
   · rw [hrdi]
-    exact VecHdrAt.of_same h.2.2.1 fun i hi => hF i (by omega)
+    exact VecHdrAt.move h.2.2.1 (hF.head (by omega))
   · rw [hrdi]
-    exact VecHdrAt.of_same h.2.2.2.1 (hF.sub (by omega))
+    exact VecHdrAt.move h.2.2.2.1 (hF.sub (by omega))
   · obtain ⟨hl, hm, hnw, -⟩ := pre_blk h (List.mem_append_left _ (List.mem_append_left _ hb))
     exact ⟨hl1 b hb, fun i hi => hk0 _ (hm i hi), hnw⟩
   · rw [hrsi]
@@ -224,7 +224,7 @@ theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 
     hkx.frame (hm.sameOutside_within hA.wf (lim := limP) (by decide +kernel))
       (lim_not_xs hC hstd (lim := limP) (by decide +kernel) fun r hr b n hb' i hi =>
         ((hb r hr b n hb').2.2 i hi).2.2)
-  have hF : Same m0.dmem st1.data.dmem (reg m0 .rdi) 48 := fun i hi =>
+  have hF : Same m0.dmem st1.data.dmem (reg m0 .rdi) (reg m0 .rdi) 48 := fun i hi =>
     mine_leaf hC hA hd hm (lim := limP) (by decide +kernel) (by decide +kernel) (flushes_mine h hC hi)
   have hl1 : ∀ b ∈ old bP bL, b ∈ σ1.live := fun b hb => by
     rw [hl0]

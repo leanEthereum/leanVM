@@ -98,7 +98,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 21 ≠ 0 := fun h => by
-      have := (zero_test 21 hc.1).mpr h
+      have := (zero_test (.var 21) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -161,8 +161,8 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the exponent `0`: `malloc(544)`
     have hz : expo m0 = 0 := by
-      have := (zero_test 2 hc.1).mp rfl
-      rw [envAt_vars', h2] at this
+      have : g 2 = 0 := (zero_test (.var 2) hc.1).mp rfl
+      rw [h2] at this
       rw [expo, this]; rfl
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -195,7 +195,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
       hdf2, hn0, h8, keyOk_of hA rfl rfl, by rw [hz]; exact one_eq_gpow0, σ2, hrt2,
-      newBlk_step (hnb.kept hk1) hpost.1.2 hown2, ?_⟩
+      (hnb.kept hk1).step hpost.1.2 hown2, ?_⟩
     have h22 : gC [(23, .lit 1), (24, .lit 0), (25, .lit 0), (30, minS), (31, maxS)] [(.rax, 22)] []
       E0 st2.data 22 = reg st2.data .rax := rfl
     have h21 : gC [(23, .lit 1), (24, .lit 0), (25, .lit 0), (30, minS), (31, maxS)] [(.rax, 22)] []
@@ -210,7 +210,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
   · -- any other exponent: the loop's head
     have hnz : expo m0 ≠ 0 := by
       have h0 : g 2 ≠ 0 := fun h => by
-        have := (zero_test 2 hc.1).mpr h
+        have := (zero_test (.var 2) hc.1).mpr h
         cases this
       rw [h2] at h0
       exact fun h => h0 (BitVec.eq_of_toNat_eq h)

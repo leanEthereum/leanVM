@@ -289,7 +289,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
-      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, newBlk_step (hnb.kept hk1) hpost.1.2 hown2, ?_⟩
+      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, (hnb.kept hk1).step hpost.1.2 hown2, ?_⟩
     have h22 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
     have h21 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 21 = g 21 := rfl
     rw [h22, h21]
