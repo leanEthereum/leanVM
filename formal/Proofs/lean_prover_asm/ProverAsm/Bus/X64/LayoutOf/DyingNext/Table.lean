@@ -84,6 +84,19 @@ theorem μ_rd {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
     μ fr 2 g d = 7 * blk + desc ((g 24).toNat - (g 21).toNat) 9 := by
   simp [μ]
 
+theorem μ_zd {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 28 g d = 2 * blk + desc ((g 24).toNat - (g 21).toNat) 9 := by
+  simp [μ]
+
+theorem μ_z {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 23 g d = 1 * blk + (4 * (2 ^ 64 - pathIdx fr (g 19)) + 3) := by
+  simp [μ]; omega
+
+/-- A climb's measure is within its block. -/
+theorem climb_lt (p : Nat) {q : Nat} (hq : q ≤ 3) : 4 * (2 ^ 64 - p) + q < blk := by
+  have : 4 * (2 ^ 64 - p) + q ≤ 4 * 2 ^ 64 + 3 := by omega
+  exact Nat.lt_of_le_of_lt this (by unfold blk; decide)
+
 theorem μ_rx {fr : Front} {j : Nat} (hj : j < 8) (g : Nat → BitVec 64) (d : MachineData) :
     μ fr (3 + j) g d = 7 * blk + desc ((g 22).toNat - j) (8 - j) := by
   unfold μ
