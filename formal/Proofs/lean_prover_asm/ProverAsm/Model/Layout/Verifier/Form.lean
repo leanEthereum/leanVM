@@ -53,6 +53,52 @@ def monoCmp : List Nat → List Nat → Ordering
     | .eq => monoCmp as bs
     | o => o
 
+/-- `monoCmp` reversed is the swapped order. -/
+theorem monoCmp_swap : ∀ a b : List Nat, monoCmp b a = (monoCmp a b).swap
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | x :: xs, y :: ys => by
+    simp only [monoCmp]
+    rcases Nat.lt_trichotomy x y with h | rfl | h
+    · rw [Nat.compare_eq_lt.mpr h, Nat.compare_eq_gt.mpr h]; rfl
+    · rw [Nat.compare_eq_eq.mpr rfl]; exact monoCmp_swap xs ys
+    · rw [Nat.compare_eq_gt.mpr h, Nat.compare_eq_lt.mpr h]; rfl
+
+/-- `monoCmp` is `.eq` exactly on equal monomials. -/
+theorem monoCmp_eq_iff : ∀ a b : List Nat, monoCmp a b = .eq ↔ a = b
+  | [], [] => by simp [monoCmp]
+  | [], _ :: _ => by simp [monoCmp]
+  | _ :: _, [] => by simp [monoCmp]
+  | x :: xs, y :: ys => by
+    simp only [monoCmp, List.cons.injEq]
+    rcases Nat.lt_trichotomy x y with h | rfl | h
+    · rw [Nat.compare_eq_lt.mpr h]; simp; omega
+    · rw [Nat.compare_eq_eq.mpr rfl]; simpa using monoCmp_eq_iff xs ys
+    · rw [Nat.compare_eq_gt.mpr h]; simp; omega
+
+/-- `monoCmp`'s `.lt` is transitive. -/
+theorem monoCmp_lt_trans :
+    ∀ a b c : List Nat, monoCmp a b = .lt → monoCmp b c = .lt → monoCmp a c = .lt
+  | [], _ :: _, _ :: _, _, _ => rfl
+  | x :: xs, y :: ys, z :: zs, h1, h2 => by
+    simp only [monoCmp] at *
+    rcases Nat.lt_trichotomy x y with hxy | rfl | hxy
+    · rw [Nat.compare_eq_lt.mpr hxy] at h1
+      rcases Nat.lt_trichotomy y z with hyz | rfl | hyz
+      · rw [Nat.compare_eq_lt.mpr (hxy.trans hyz)]
+      · rw [Nat.compare_eq_lt.mpr hxy]
+      · rw [Nat.compare_eq_gt.mpr hyz] at h2; cases h2
+    · rw [Nat.compare_eq_eq.mpr rfl] at h1
+      rcases Nat.lt_trichotomy x z with hyz | rfl | hyz
+      · rw [Nat.compare_eq_lt.mpr hyz]
+      · rw [Nat.compare_eq_eq.mpr rfl] at h2 ⊢; exact monoCmp_lt_trans _ _ _ h1 h2
+      · rw [Nat.compare_eq_gt.mpr hyz] at h2; cases h2
+    · rw [Nat.compare_eq_gt.mpr hxy] at h1; cases h1
+  | [], [], _, h, _ => by cases h
+  | _ :: _, [], _, h, _ => by cases h
+  | _, _ :: _, [], _, h => by cases h
+
 /-- `*terms.entry(m).or_default() += v` on a `BTreeMap`'s entries in key order: the entry's
 coefficient plus `v`, or a new entry `E::ZERO + v` at its place. -/
 def entryAdd : List (List Nat × E) → List Nat → E → List (List Nat × E)
@@ -63,12 +109,63 @@ def entryAdd : List (List Nat × E) → List Nat → E → List (List Nat × E)
     | .eq => (m', c + v) :: rest
     | .gt => (m', c) :: entryAdd rest m v
 
+/-- Entries in strictly increasing key order: a `BTreeMap`'s. -/
+def TermsSorted (ts : List (List Nat × E)) : Prop := ts.Pairwise fun a b ↦ monoCmp a.1 b.1 = .lt
+
+/-- `entryAdd`'s keys: `m` and the entries'. -/
+theorem entryAdd_keys : ∀ (ts : List (List Nat × E)) (m : List Nat) (v : E),
+    ∀ x ∈ entryAdd ts m v, x.1 = m ∨ ∃ y ∈ ts, x.1 = y.1
+  | [], m, v, x, hx => by simp [entryAdd] at hx; exact .inl (by rw [hx])
+  | (m', c) :: rest, m, v, x, hx => by
+    simp only [entryAdd] at hx
+    split at hx
+    · simp at hx; rcases hx with rfl | rfl | hx
+      · exact .inl rfl
+      · exact .inr ⟨_, List.mem_cons_self, rfl⟩
+      · exact .inr ⟨x, List.mem_cons_of_mem _ hx, rfl⟩
+    · simp at hx; rcases hx with rfl | hx
+      · exact .inr ⟨_, List.mem_cons_self, rfl⟩
+      · exact .inr ⟨x, List.mem_cons_of_mem _ hx, rfl⟩
+    · simp at hx; rcases hx with rfl | hx
+      · exact .inr ⟨_, List.mem_cons_self, rfl⟩
+      · rcases entryAdd_keys rest m v x hx with h | ⟨y, hy, h⟩
+        · exact .inl h
+        · exact .inr ⟨y, List.mem_cons_of_mem _ hy, h⟩
+
+/-- `entryAdd` keeps the entries sorted. -/
+theorem entryAdd_sorted : ∀ (ts : List (List Nat × E)) (m : List Nat) (v : E),
+    TermsSorted ts → TermsSorted (entryAdd ts m v)
+  | [], m, v, _ => by simp [entryAdd, TermsSorted]
+  | (m', c) :: rest, m, v, hs => by
+    rw [TermsSorted, List.pairwise_cons] at hs
+    simp only [TermsSorted, entryAdd]
+    split
+    · next h =>
+      refine List.Pairwise.cons ?_ (List.Pairwise.cons hs.1 hs.2)
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact h
+      · exact monoCmp_lt_trans _ _ _ h (hs.1 x hx)
+    · next h =>
+      obtain rfl := (monoCmp_eq_iff _ _).mp h
+      exact List.Pairwise.cons hs.1 hs.2
+    · next h =>
+      refine List.Pairwise.cons ?_ (entryAdd_sorted rest m v hs.2)
+      intro x hx
+      rcases entryAdd_keys rest m v x hx with hx | ⟨y, hy, hx⟩
+      · rw [hx, monoCmp_swap, h]; rfl
+      · rw [hx]; exact hs.1 y hy
+
 /-- `layout::Form`: its `BTreeMap`'s entries, in key order. -/
 structure FormRs where
   terms : List (List Nat × E) := []
   deriving Inhabited, DecidableEq
 
 namespace FormRs
+
+/-- A form whose monomials are strictly increasing (`monoCmp`): a `BTreeMap`'s, as `add_scaled`'s
+search assumes. -/
+def Sorted (f : FormRs) : Prop := TermsSorted f.terms
 
 /-- `Form::term`: one monomial. -/
 def term (monomial : List Nat) (coefficient : E) : FormRs := ⟨[(monomial, coefficient)]⟩
@@ -83,6 +180,30 @@ def add (f g : FormRs) : FormRs := f.addScaled g 1
 
 /-- `Form::sum`: folded from `Form::default()`. -/
 def sum (forms : List FormRs) : FormRs := forms.foldl add {}
+
+/-- `add_scaled` of a sorted form is sorted. -/
+theorem addScaled_sorted {f : FormRs} (hf : f.Sorted) (g : FormRs) (w : E) :
+    (f.addScaled g w).Sorted := by
+  suffices h : ∀ ts, TermsSorted ts →
+      TermsSorted (g.terms.foldl (fun acc t ↦ entryAdd acc t.1 (w * t.2)) ts) from h _ hf
+  induction g.terms with
+  | nil => exact fun _ h => h
+  | cons t rest ih => exact fun ts h => ih _ (entryAdd_sorted _ _ _ h)
+
+theorem add_sorted {f : FormRs} (hf : f.Sorted) (g : FormRs) : (f.add g).Sorted :=
+  addScaled_sorted hf g 1
+
+theorem empty_sorted : ({} : FormRs).Sorted := List.Pairwise.nil
+
+/-- `Form::sum` is sorted: it adds into `Form::default()`. -/
+theorem sum_sorted (forms : List FormRs) : (sum forms).Sorted := by
+  suffices h : ∀ f : FormRs, f.Sorted → (forms.foldl add f).Sorted from h _ empty_sorted
+  induction forms with
+  | nil => exact fun _ h => h
+  | cons g rest ih => exact fun f h => ih _ (add_sorted h g)
+
+theorem term_sorted (monomial : List Nat) (coefficient : E) : (term monomial coefficient).Sorted :=
+  List.pairwise_singleton _ _
 
 /-- `Form::evaluate`: each entry's coefficient times its columns, summed from zero. -/
 def evaluate (f : FormRs) (column : Nat → E) : E :=
@@ -111,6 +232,12 @@ def col (index exponent : Nat) : FormRs := .term [index] (gpowRs exponent)
 
 /-- `layout::prod`: the monomial's columns sorted. -/
 def prod (a b exponent : Nat) : FormRs := .term [min a b, max a b] (gpowRs exponent)
+
+theorem constant_sorted (value : E) : (constant value).Sorted := FormRs.term_sorted _ _
+
+theorem col_sorted (index exponent : Nat) : (col index exponent).Sorted := FormRs.term_sorted _ _
+
+theorem prod_sorted (a b exponent : Nat) : (prod a b exponent).Sorted := FormRs.term_sorted _ _
 
 /-! ## `Flushes` -/
 

@@ -158,13 +158,14 @@ variable [Kraken.Labels]
 multiple of 16 (the ABI's, which `clone_subtree` asks for); RDI a `Vec<Form>` with buffer `b` and `l` elements,
 its block below `2^63` bytes and live; RSI and RDX the slice's ends, `fs.length` forms holding `fs` with trees
 `ts`, each at a height at most `H` (its word at offset `8`, `hs`); the trees' blocks live; the `Vec`, the slice,
-the stack, the buffer's block and the trees' blocks pairwise apart, the first two none of the runtime's and the
-`Vec` apart from the runtime's GOT slots; the direction flag clear. -/
+the stack, the buffer's block and the trees' blocks pairwise apart (the slice when it is not empty: an empty
+slice's pointer is any), the first two none of the runtime's and the `Vec` apart from the runtime's GOT slots;
+the direction flag clear. -/
 def SpecExtendPre (rt : Runtime) (S H : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (ts : List (Option Node)) (hs : List Nat) (m : MachineData) : Prop :=
   let v := reg m .rdi
   let p := reg m .rsi
-  let rs := [(v, 24), (p, 24 * fs.length)]
+  let rs := (v, 24) :: if fs = [] then [] else [(p, 24 * fs.length)]
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ VecHdrAt m.dmem v b l ∧ 24 * b.cap < 2 ^ 63 ∧
     reg m .rdx = off p (24 * fs.length) ∧ FormSliceAt m.dmem p fs ts ∧ hs.length = fs.length ∧
     (∀ i (h : i < hs.length), UsizeAt m.dmem (off p (24 * i + 8)) hs[i] ∧ hs[i] ≤ H) ∧
@@ -176,7 +177,9 @@ block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Ve
 fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
 none for an empty form); the new buffer the old one or handed out of the runtime's memory, unmapped memory or the
 old block; the live blocks the old ones with the old buffer replaced by the new and the clones' blocks added, those
-handed out of the runtime's memory or unmapped memory and pairwise apart; the direction flag clear. -/
+handed out of the runtime's memory, unmapped memory or the old block (which the runtime may take back when the
+buffer grows); the new buffer and the clones' blocks pairwise apart; the
+`Vec` not the runtime's; the direction flag clear. -/
 def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi
@@ -185,8 +188,9 @@ def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (
     BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
     BlocksLive σ' m'.dmem (b'.block 24) ∧ SwapLive σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
     (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
-    (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (fun _ ↦ False) m m' x.1 x.2) ∧
-    (ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ m'.df = false
+    (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
+    (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ NotOwned σ' [(v, 24)] ∧
+    m'.df = false
 
 end
 
