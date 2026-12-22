@@ -50,6 +50,14 @@ def desc (left ph : Nat) : Nat := 16 * left + ph
 /-- One block of the measure. -/
 def blk : Nat := 2 ^ 200
 
+theorem blk_pos : 0 < blk := by unfold blk; decide
+
+/-- A later block is below an earlier one. -/
+theorem block_lt {a b x y : Nat} (hab : a < b) (hx : x < blk) : a * blk + x < b * blk + y := by
+  have : (a + 1) * blk ≤ b * blk := Nat.mul_le_mul_right _ hab
+  rw [Nat.add_mul, Nat.one_mul] at this
+  omega
+
 /-- **The measure.** -/
 def μ (fr : Front) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   if j = 0 then 6 * blk
@@ -69,6 +77,41 @@ def μ (fr : Front) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   else if j = 28 then 2 * blk + desc ((g 24).toNat - (g 21).toNat) 9
   else 2 * blk + desc ((g 22).toNat - (j - 29)) (8 - (j - 29))
 
+theorem μ_rt {fr : Front} (g : Nat → BitVec 64) (d : MachineData) : μ fr 1 g d = 5 * blk + 0 := by
+  simp [μ]
+
+theorem μ_rd {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 2 g d = 7 * blk + desc ((g 24).toNat - (g 21).toNat) 9 := by
+  simp [μ]
+
+theorem μ_rx {fr : Front} {j : Nat} (hj : j < 8) (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr (3 + j) g d = 7 * blk + desc ((g 22).toNat - j) (8 - j) := by
+  unfold μ
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem μ_nx {fr : Front} {j : Nat} (hj : j < 8) (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr (15 + j) g d = 3 * blk + desc ((g 29).toNat - j) (8 - j) := by
+  unfold μ
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem μ_zx {fr : Front} {j : Nat} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr (29 + j) g d = 2 * blk + desc ((g 22).toNat - j) (8 - j) := by
+  unfold μ
+  repeat rw [ite_eq_right (by omega)]
+  rw [Nat.add_sub_cancel_left]
+
+theorem node_rx {j : Nat} (hj : j < 8) : node (3 + j) = rx j := by
+  unfold node; rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem node_nx {j : Nat} (hj : j < 8) : node (15 + j) = nx j := by
+  unfold node; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    Nat.add_sub_cancel_left]
+
+theorem node_zx {j : Nat} : node (29 + j) = zx j := by
+  unfold node; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), Nat.add_sub_cancel_left]
+
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
 
@@ -83,6 +126,17 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
     [PZ rt σ0 m0 fr, PZl rt σ0 m0 fr, PZa rt σ0 m0 fr, PZc rt σ0 m0 fr, PZf rt σ0 m0 fr,
       PZd rt σ0 m0 fr].getD (j - 23) (PZ rt σ0 m0 fr)
   else PZx rt σ0 m0 fr (j - 29)
+
+theorem fact_rx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fr (3 + j) = PRx rt σ0 m0 fr j := by
+  unfold fact; rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem fact_nx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fr (15 + j) = PNx rt σ0 m0 fr j := by
+  unfold fact; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    Nat.add_sub_cancel_left]
+
+theorem fact_zx {j : Nat} : fact rt σ0 m0 fr (29 + j) = PZx rt σ0 m0 fr j := by
+  unfold fact; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), Nat.add_sub_cancel_left]
 
 end
 

@@ -92,8 +92,8 @@ def PRt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `rd`: the lazy root's descent a step at a time, the node (19) at height `h - done`. -/
 def PRd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ n h, BaseA rt σ0 m0 fr n h 0 [] g d ∧ fr = .root n h ∧ g 24 = BitVec.ofNat 64 h ∧
-    (g 21).toNat < (g 22).toNat ∧ g 22 = g 24 &&& 7#64 ∧
+  ∃ n h, BaseA rt σ0 m0 fr n h 0 [] g d ∧ fr = .root n h ∧ (g 24).toNat = h ∧
+    (g 21).toNat < (g 22).toNat ∧ (g 22).toNat = (g 24).toNat % 8 ∧
     NodeD m0.dmem fr.blocks [] (frontEdge n 0) (h - (g 21).toNat) (g 19)
 
 /-- `rx j`: the lazy root's descent by 8, the node (19) at height `left - j`. -/
@@ -132,7 +132,7 @@ def BaseN (n : Node) (h k : Nat) (pre : List Step) (s : Step) (post : List Step)
 /-- `nr`: the descent a step at a time, the edge word (26) `left` loads from the leaf edge. -/
 def PNr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h k pre s post, BaseN rt σ0 m0 fr n h k pre s post g d ∧
-    (g 27).toNat < (g 28).toNat ∧ g 28 = g 21 &&& 7#64 ∧
+    (g 27).toNat < (g 28).toNat ∧ (g 28).toNat = (g 21).toNat % 8 ∧
     SlotD m0.dmem fr.blocks (pre.map Step.blk) (frontEdge n (k + 1)) ((g 21).toNat - (g 27).toNat) (g 26)
 
 /-- `nx j`: the descent by 8: at `j = 0` the edge word (26), else the node (19). -/
@@ -151,8 +151,8 @@ def BaseB (F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
 
 /-- `zd`: the lazy root's descent at the end, a step at a time. -/
 def PZd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ n h, fr = .root n h ∧ count n = 0 ∧ BaseB rt σ0 m0 fr [] d ∧ g 24 = BitVec.ofNat 64 h ∧
-    (g 21).toNat < (g 22).toNat ∧ g 22 = g 24 &&& 7#64 ∧
+  ∃ n h, fr = .root n h ∧ count n = 0 ∧ BaseB rt σ0 m0 fr [] d ∧ (g 24).toNat = h ∧
+    (g 21).toNat < (g 22).toNat ∧ (g 22).toNat = (g 24).toNat % 8 ∧
     NodeD m0.dmem fr.blocks [] (frontEdge n 0) (h - (g 21).toNat) (g 19)
 
 /-- `zx j`: by 8. -/

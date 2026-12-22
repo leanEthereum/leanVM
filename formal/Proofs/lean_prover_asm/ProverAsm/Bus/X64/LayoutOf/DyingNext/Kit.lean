@@ -85,6 +85,10 @@ theorem usize_kept [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (
 
 /-! ## Operations -/
 
+@[simp] theorem envAt_vars [Host] (c : Cut2) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) :
+    (c.envAt k g d).vars j = g j := rfl
+
+
 theorem cmp_eq (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
   simp [CmpOp.apply, low]
 
@@ -105,6 +109,31 @@ theorem and_eq (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
 
 theorem mul_eq (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
   simp [BinOp.apply, low, ext]
+
+/-- The low three bits of a word. -/
+theorem and7_toNat (x : BitVec 64) : (BinOp.apply .and .W64 x (BitVec.ofNat 64 7)).toNat = x.toNat % 8 := by
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 3
+
+/-- `addq $-8`. -/
+theorem add_neg8 {x : BitVec 64} (h : 8 ≤ x.toNat) :
+    (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) x).toNat = x.toNat - 8 := by
+  rw [add_eq, BitVec.toNat_add, BitVec.toNat_ofNat]
+  have := x.isLt
+  omega
+
+/-- `incq`. -/
+theorem add_one {x : BitVec 64} (h : x.toNat + 1 < 2 ^ 64) :
+    (BinOp.apply .add .W64 x (BitVec.ofNat 64 1)).toNat = x.toNat + 1 := by
+  rw [add_eq, BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- `subq`. -/
+theorem sub_toNat {x y : BitVec 64} (h : y.toNat ≤ x.toNat) :
+    (BinOp.apply .sub .W64 x y).toNat = x.toNat - y.toNat := by
+  rw [sub_eq, BitVec.toNat_sub]
+  have := x.isLt
+  omega
 
 /-- `movzwl`: a value below `2^16` zero-extended. -/
 theorem zext16 {v : Nat} (hv : v < 2 ^ 16) :
