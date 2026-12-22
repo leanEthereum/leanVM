@@ -198,7 +198,8 @@ statics not wrapping around, the scratches apart from the stack, the tables, the
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex`,
 not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff` clear
 and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`), and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
-from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
+from the stack, the tables, the state, its blocks and the scratches, not the runtime's, and data memory (a call
+that dispatches may give the runtime an unmapped byte). With `T < 2` the code scans
 on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
@@ -219,7 +220,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
     RodataSafe σ p wp T m.dmem (vtableRegions grindVtables) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
-        sc.regions T) q ∧ ¬ σ.own q
+        sc.regions T) q ∧ ¬ σ.own q ∧ (m.dmem.get? q).isSome
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/
 def grindFound (sponge : Sponge) : Option E :=

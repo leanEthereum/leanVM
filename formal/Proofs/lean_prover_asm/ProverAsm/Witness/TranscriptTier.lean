@@ -842,6 +842,44 @@ theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
     · exact not_inRegions_of (scratchCell (scW.tbs 0) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
     · exact not_inRegions_of (scratchCell (scW.tbs 1) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
 
+/-- Two mapped ranges, one after the other, are one. -/
+theorem mapped_join {d : DataMem} {a : BitVec 64} {n m : Nat} (h1 : Mapped d a n)
+    (h2 : Mapped d (a + BitVec.ofNat 64 n) m) : Mapped d a (n + m) := fun i hi ↦ by
+  by_cases hlt : i < n
+  · exact h1 i hlt
+  · have := h2 (i - n) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_sub_cancel' (by omega)] at this
+
+/-- The shared memory `grind` reads is data memory. -/
+theorem shared_mapped {e : UInt64} (he : e.toNat ≤ 1) {q : BitVec 64}
+    (hq : GrindShared (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat)
+      (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA) (BitVec.ofNat 64 tlsA) 0 (dmT e) q) :
+    ((dmT e).get? q).isSome := by
+  have w8 : ∀ (k : Nat) {a : BitVec 64} {w : UInt64}, (segsT e)[k]? = some (a, wordBytes w) →
+      Mapped (dmT e) a 8 := fun k {_ _} h ↦ mapped_of (holdsIdx k h) (by rw [NativeRustc.length_wordBytes])
+  unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
+  rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
+  rcases hq with ((hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq) | hq | hq | hq | hq
+  · exact isSome_of_mapped (mapped_of (holdsIdx 42 rfl) (by simp [poolV, NativeRustc.length_wordBytes, poolBytes])) hq
+  · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
+      unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
+    exact isSome_of_mapped (mapped_of (holdsIdx 39 rfl) (by simp [workersV, NativeRustc.length_wordBytes])) hq'
+  · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 q at hq
+    rw [worker_handle i (by omega)] at hq
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · exact isSome_of_mapped (n := 4) (fun j hj ↦ w8 43 rfl j (by omega)) hq
+    · exact isSome_of_mapped (n := 4) (fun j hj ↦ w8 44 rfl j (by omega)) hq
+  · exact isSome_of_mapped (mapped_join (n := 16) (mapped_join (n := 8) (w8 9 rfl) (w8 10 rfl))
+      (w8 11 rfl)) hq
+  · exact isSome_of_mapped (mapped_join (n := 8) (w8 40 rfl) (w8 41 rfl)) hq
+  · exact isSome_of_mapped (w8 26 rfl) hq
+  · exact isSome_of_mapped (w8 12 rfl) hq
+  · exact isSome_of_mapped (mapped_join (n := 40) (mapped_of (holdsIdx 7 rfl) (by simp))
+      (w8 8 rfl)) hq
+  · exact isSome_of_mapped tlsMapped hq
+  · rw [show BitVec.ofNat 64 tbA + 0 = BitVec.ofNat 64 tbA from BitVec.add_zero _] at hq
+    exact isSome_of_mapped (mapped_of (holdsIdx 25 rfl) (by simp)) hq
+
 /-- `grind`'s precondition on the memory with `1 + e` workers. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
@@ -871,7 +909,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     fun r hr i hi ↦ by
       rw [List.mem_singleton.mp hr] at hi ⊢
       exact ⟨fun h ↦ h, vtable_off_pool he i hi⟩,
-    fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
+    fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h, shared_mapped he hq⟩⟩
   rw [hforb] at hf
   have hf := inRegions_scW (by omega) hf
   revert hf

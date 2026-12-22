@@ -89,6 +89,8 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions grindVtables)
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
+  sharedMapped : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
+    (c.m0.dmem.get? q).isSome
 
 namespace Entry
 
@@ -108,7 +110,8 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell tlsIndex dtpoff : BitVec 64} {�
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
     hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
-    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hw0, hvp,
+    fun q h ↦ ⟨(hsh q h).1, (hsh q h).2.1⟩, fun q h ↦ (hsh q h).2.2⟩
 
 variable {c : Call} (he : Entry c)
 include he
