@@ -1516,21 +1516,31 @@ theorem armSkip_ok (hX : XOk sigOf H rd f σ X) {st : CSt} (hs : StOk rd W σ st
     cases w
     case skip res =>
       simp only [armSkip] at h
-      cases hb : (Nat.blt j capE && hasFU (facts X st.env res) mx j) with
+      cases hb : (Nat.blt j capE && hasFN (facts X st.env res) mx j) with
       | false => rw [hb] at h; simp at h
       | true =>
-        simp only [Bool.and_eq_true] at hb
-        obtain ⟨hj, hu⟩ := hb
-        obtain ⟨p, hp, hq⟩ := List.any_eq_true.mp hu
-        simp only [Bool.and_eq_true] at hq
-        obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hq
-        obtain ⟨ya, yb, ha, hb', hlt⟩ := facts_ok hX hs.env res p hp
-        rw [CCell.beq_eq h1] at ha
-        rw [rep_nil h2 (Nat.blt_eq.mp h4), Option.some.injEq] at hb'
-        intro he
-        rw [he, rep_of (Nat.blt_eq.mp hj), Option.some.injEq] at ha
-        have := Nat.le_of_ble_eq_true h3
-        omega
+        simp only [Bool.and_eq_true, hasFN, Bool.or_eq_true] at hb
+        obtain ⟨hj, hu | hu⟩ := hb
+        · obtain ⟨p, hp, hq⟩ := List.any_eq_true.mp hu
+          simp only [Bool.and_eq_true] at hq
+          obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hq
+          obtain ⟨ya, yb, ha, hb', hlt⟩ := facts_ok hX hs.env res p hp
+          rw [CCell.beq_eq h1] at ha
+          rw [rep_nil h2 (Nat.blt_eq.mp h4), Option.some.injEq] at hb'
+          intro he
+          rw [he, rep_of (Nat.blt_eq.mp hj), Option.some.injEq] at ha
+          have := Nat.le_of_ble_eq_true h3
+          omega
+        · obtain ⟨p, hp, hq⟩ := List.any_eq_true.mp hu
+          simp only [Bool.and_eq_true] at hq
+          obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hq
+          obtain ⟨ya, yb, ha, hb', hlt⟩ := facts_ok hX hs.env res p hp
+          rw [CCell.beq_eq h1] at hb'
+          rw [rep_nil h2 (Nat.blt_eq.mp h4), Option.some.injEq] at ha
+          intro he
+          rw [he, rep_of (Nat.blt_eq.mp hj), Option.some.injEq] at hb'
+          have := Nat.le_of_ble_eq_true h3
+          omega
     all_goals simp [armSkip] at h
 
 /-- **Guarantees under a selector, pushed**: valid when the selector's word is `g^j`. -/

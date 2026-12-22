@@ -693,10 +693,17 @@ noncomputable def reqG (X : CX) (st0 : CSt) (ma : List CCell) (g : FnId) (args :
 def hasFU (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
   F.any fun p ↦ p.1.beq a && p.2.bases.isEmpty && Nat.ble p.2.off j && Nat.blt p.2.off capE
 
+/-- A fact `(g^h, a)` with `j ≤ h`, `h < 2^62`: the exponent of `a` above `j`. -/
+def hasFL (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
+  F.any fun p ↦ p.2.beq a && p.1.bases.isEmpty && Nat.ble j p.1.off && Nat.blt p.1.off capE
+
+/-- A fact putting the exponent of `a` below `j` (`hasFU`) or above it (`hasFL`). -/
+def hasFN (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool := hasFU F a j || hasFL F a j
+
 /-- **A dispatch arm left out**, arm `j` of the selector `mx`: `skip res` and a fact of `res` putting
-`mx`'s exponent below `j` (`j < 2^62`). The witnesses left. -/
+`mx`'s exponent below `j` or above it (`j < 2^62`). The witnesses left. -/
 noncomputable def armSkip (X : CX) (st : CSt) (mx : CCell) (j : ℕ) : List Wit → Option (List Wit)
-  | .skip res :: ws => bif Nat.blt j capE && hasFU (facts X st.env res) mx j then some ws else none
+  | .skip res :: ws => bif Nat.blt j capE && hasFN (facts X st.env res) mx j then some ws else none
   | _ => none
 
 /-- Signature cells at the slots `ms`. -/

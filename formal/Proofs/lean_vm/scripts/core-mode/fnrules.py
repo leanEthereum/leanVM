@@ -44,6 +44,9 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
   gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots (`CoreMode.mlGl`, `cmGl`),
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
+  arm_range(k, x, n) `(lo, hi)`: of its dispatch of `n` arms on the value `x`, only the arms `lo <= j < hi` can run; the
+                   others are left out (`Wit.skip`) by the residuals `lo - 1 < e(x)` and `e(x) < hi`, stated under
+                   the site's path, which its family proves (`fam`)
   own_gen()        its own generated data: `{f: (what, text)}`, the module `CoreMode/Gen/Own/<f>.lean` (`fnreg.py`)
 Count hooks (`scripts/count`; a function's may name its callees, as its counts are made of theirs):
   count_arms(g)    the opening arms, by stack log (`gen.G.os_names`)

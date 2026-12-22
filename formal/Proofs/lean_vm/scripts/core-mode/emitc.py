@@ -1629,7 +1629,23 @@ class Solver:
         armj = []
         ok = True
         lastj = None
+        # the arms the function's own family rules out (`arm_range`): its bounds on the selector stated
+        import fnrules
+        rng = fnrules.first('arm_range', self.k, x, len(fs))
+        # (on the selector's value, `.val x`, whatever its monomial: the text its family reads)
+        gp = tuple(dict.fromkeys(self.X.path))
+
+        def bound(r):
+            return [self.use(('arm_range', x, r, gp), ('under', gp, r) if gp else r)]
+        below = bound(('lt', ('num', rng[0] - 1), ('val', x))) if rng and 0 < rng[0] <= C.CAPE else None
+        above = bound(('lt', ('val', x), ('num', rng[1]))) if rng and rng[1] < len(fs) else None
         for j, g in enumerate(fs):
+            if rng and not rng[0] <= j < rng[1]:
+                arms.append(('skip', below if j < rng[0] else above))
+                arms_j[j] = arms[-1]
+                armj.append(j)
+                self.stats['skip'] += 1
+                continue
             f = self.factU(st, mx, j) if lastj is None else None
             if f is None:
                 f = self.factU_eq(st, mx, j)
