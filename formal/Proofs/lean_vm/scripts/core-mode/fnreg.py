@@ -60,6 +60,12 @@ KINDS = {
              'the functions\' own residual families, ghost-free (`CoreMode.resFamG`)'),
     'gwFams': ('Fam', 'List (FnId × (Core.Fn → List (CCell × ℕ) → CRes → Bool))', 'EndExec.GwFamOk',
                'the functions\' own residual families over their own parameter words as ghosts (`CoreMode.resFamG`)'),
+    'lkLoops': ('Data', 'List (FnId × ℕ)', None,
+                'the functions with a linked stream: function, the length `L` of the run `[0, L)` at the word its '
+                'semantic contract\'s link names (`CoreMode.lkK`, `SemC.lk`)'),
+    'lkFams': ('Fam', 'List (FnId × (Core.Fn → ℕ → CRes → Bool))', 'EndExec.LkFnOk',
+               'the residual families of the functions with a linked stream in sight, their own or a callee\'s, over '
+               'the ghost of the given value number (`CoreMode.lkFam`)'),
 }
 
 

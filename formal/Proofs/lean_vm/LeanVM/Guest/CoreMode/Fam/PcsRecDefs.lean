@@ -45,23 +45,23 @@ open LeanVM.Protocol.Verifier (gen)
 at return each level's hinted sibling, three cells from `PCS_BLK·r + PCS_SIB` behind the run. -/
 def shakeSem (levels : ℕ) : SemC :=
   ⟨1, 1, fun _ _ _ ↦ False, fun _ ws y ↦ ∃ r < levels, ∃ j < 3,
-    y = (ws.getD 1 0).limb 0 * addressOfIndex (pcsBlk * r + pcsSib + j)⟩
+    y = (ws.getD 1 0).limb 0 * addressOfIndex (pcsBlk * r + pcsSib + j), none⟩
 
 /-- **`pcs_path`'s contract**, of `w` windows, over `leaf, rec, prev, links, xi, tabs, cap, flags` and its returned
 word: at entry the cells of the records before the path's, at return its own record's. -/
 def pcsPathSem (w : ℕ) : SemC :=
-  ⟨8, 1, fun rd ws ↦ ChainCells w rd (ws.getD 3 0) (ws.getD 4 0), fun rd ws ↦ RecCells w rd (ws.getD 1 0)⟩
+  ⟨8, 1, fun rd ws ↦ ChainCells w rd (ws.getD 3 0) (ws.getD 4 0), fun rd ws ↦ RecCells w rd (ws.getD 1 0), none⟩
 
 /-- **The contract of `pcs_queries`' loop**, of `w` windows, over `xi, bound, links, queries, n_last, eqw, tabs, cap,
 flags`: at entry the cells of the records before the iteration's path; at return the folds of the queries the
 iterations from `xi` on open, those marked `g^k`, `e(xi) ≤ k < e(bound)`. -/
 def pqLoopSem (w : ℕ) : SemC :=
-  ⟨9, 0, fun rd ws ↦ ChainCells w rd (ws.getD 2 0) (ws.getD 0 0), oqTop 1⟩
+  ⟨9, 0, fun rd ws ↦ ChainCells w rd (ws.getD 2 0) (ws.getD 0 0), oqTop 1, none⟩
 
 /-- **`pcs_queries`' contract**, over `cap, flags, eqw, queries, tabs, n_g` and its returned word: at return the fold
 of each of the level's `e(n_g)` queries. -/
 def pqSem : SemC :=
-  ⟨6, 1, fun _ _ _ ↦ False, fun _ ws y ↦ ∃ n < 2 ^ 32, ws.getD 5 0 = gen ^ n ∧ Folds (ws.getD 3 0) n y⟩
+  ⟨6, 1, fun _ _ _ ↦ False, fun _ ws y ↦ ∃ n < 2 ^ 32, ws.getD 5 0 = gen ^ n ∧ Folds (ws.getD 3 0) n y, none⟩
 
 /-- `pcs_queries`' run exempt at return: every query's fold, `queries·g^(qFold + j)`, `j` below `n_g`'s exponent. -/
 def pqXpost : CRun := ⟨⟨[(3, 1)], qFold⟩, 1, .num 0, .val 5⟩

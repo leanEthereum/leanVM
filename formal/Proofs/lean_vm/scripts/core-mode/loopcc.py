@@ -83,6 +83,9 @@ def infer_one(k, S):
             raise No('exempt runs and links')
         own.ghosts = [('vg', v) for v in vg]
         own.preR += [x for x in xs if x not in own.preR]
+    # its linked stream's ghost and run (`CoreMode.lkGl`, `sem.py`'s `LK_LOOPS`), last (`sigOkLP`)
+    if not sem.lk_ghost(own, k):
+        raise No('linked stream and links')
     if I.loop_params(k)[0] != 0:
         raise No('counter not 0')
     cs = {}

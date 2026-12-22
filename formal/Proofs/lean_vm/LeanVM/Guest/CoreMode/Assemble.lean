@@ -203,6 +203,30 @@ windows of the run before, its `xpre` runs; `opening_queries` the folds of all t
 are distinct and cover the level, are carried to their instances (`EndExec.OqM`,
 `Fn/opening_queries/OqM.lean`).
 
+## Linked streams
+
+A semantic contract's sets depend on the reader and the words of the frame's slots. A run whose base is a word of a
+frame above the function's, which no parameter reaches, is neither such a set nor a run of a mode signature: the
+leanPCS verifier's stream is a local of `pcs_open`, hinted whole there, and each level reads it through a cursor
+loaded from its record. A mode signature's link `.hp 1 D` (the proof stream's cursor loops, `st`) names a cell of the
+caller's frame, and the caller's check takes it only where that cell is one of the caller's parameters, written at
+its entry (`hpArgOk`); a frame two calls above is no base at all. So a contract may carry a link, `SemC.lk = some
+(h, D, L)` (`Core.lean`, "Linked streams"): the run `[M]·[0, L)` is written at entry (`SemPre`), `M` the word that the
+reference image holds at cell `D` of the frame `h` header hops above (`LkAt`). No cell has to be written yet for the
+link, only the run's.
+
+* **In the heap signature** the run is over one more ghost slot, after the own parameter words' (`lkRun`), and it is
+  one of the runs exempt from the mode signature (`CFun.xpre`). The registry kind `lkLoops` lists the function with
+  its `L`, and `lkGl` (`CoreResG.lean`) checks the shape: no linked cell, that one ghost, that one run.
+* **Its residuals** are its family's (`lkFams`, `lkSub`), over the ghost's value number, of any shape the family
+  proves.
+* **At a call** the caller's heap certificate has nothing of the callee's run: a caller reads its callee's mode
+  signature. That the run is written there is an obligation of the caller's honest valuation, `LkF.call`, with `LkF.own`
+  (the exempt run is the link's, at the word it names) and `LkF.self` (for a loop's tail call, whose frame has the
+  same header). A function with a linked contract in sight has a family (`lkCl` in `semB`), whose soundness
+  `EndExec.LkFnOk` gives the word, the residuals and the calls; `EndExecCoreLk.lean`'s `lkF_of` assembles `LkF`.
+  The semantic obligations (`SemF`) are asked at the core data without the linked run (`CFun.semV`).
+
 ## Module names
 
 The `CoreMode/` modules are named by what they check and a suffix for the variant: `C` the check
@@ -232,8 +256,8 @@ reference, `XTrace` the tree track along a node's run) (`EndExecHonest` the theo
 `ExecGaps`, for a node within the deployed limits whose children the guest program accepts, and for
 every node within them `NodeRelation` admits), and `EndExecCore*` the core route at the honest
 instances (`Core` each frame an honest instance, `CoreRes` and `CoreResAll` the residual families,
-then a family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreFn` the predicates of a function's own
-entries; a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreDa` `da_pad`,
+then a family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreLk` the linked streams, `CoreFn` the predicates of a
+function's own entries; a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreDa` `da_pad`,
 `EndExecCoreMono` `child_claim_list_mono`, are in its `CoreMode/Fn/<f>/`). The rest are named for
 what they prove: `EndExec` the final chain, `EndExecParts` the prologue's and the reference's fields
 discharged, `EndExecPro` the prologue, `EndExecEntry` the entries distinct, `EndExecJumpCells` the
@@ -282,9 +306,9 @@ listed after the files.
 * `LeanVM/Guest/CoreMode/Fn/<f>/Data.lean`, `Fam.lean`, `Sound.lean` (namespace `CoreMode.Own.<f>`),
   for a function with data of its own (a subset of those with rule files): lists by kind
   (`expFacts`, `dimFacts`, `expVals`, `stLoops`, `nzs`, `stCallers`, `mlLoops`, `cmLoops`,
-  `glCallers`, `expCarry`, `sems`, `semFns`, `vgLoops`, `fams`, `gwFams`) and each entry's soundness
-  (`<kind>_ok`, of the kind's predicate in `EndExecCoreFn.lean`: `ExpOk`, `StLoopOk`, `MlLoopOk`,
-  `CmLoopOk`, `SemFnOk`, `OwnOk`, …). Beside them, the proofs `Sound.lean` uses (`Res*.lean`, the
+  `glCallers`, `expCarry`, `sems`, `semFns`, `vgLoops`, `lkLoops`, `fams`, `gwFams`, `lkFams`) and each
+  entry's soundness (`<kind>_ok`, of the kind's predicate in `EndExecCoreFn.lean`: `ExpOk`, `StLoopOk`, `MlLoopOk`,
+  `CmLoopOk`, `SemFnOk`, `OwnOk`, `LkFnOk`, …). Beside them, the proofs `Sound.lean` uses (`Res*.lean`, the
   facts carried down from its callers `*Q.lean`, `EndExecCore*.lean`), imported by its own
   `Sound.lean` and its callers' files, never by a shared file. `scripts/core-mode/fnreg.py`
   concatenates them into the registries (`Gen/FnData.lean`, `Gen/FnFams.lean`, read through
@@ -360,8 +384,9 @@ and `vtPerm` (`verify_tables`, `Fn/verify_tables/EndExecCoreVt.lean`), `cpPerm`
 soundness its function's (`MlLoopOk`, `CmLoopOk`, `StLoopOk`): `ml` (`child_claim_list_mono_last`'s
 reads in its caller's table, `Fn/child_claim_list_mono/EndExecCoreMono.lean`), `cm` (a frame loop's
 reads in its caller's table), `st` (a loop's reads past its cursor in its caller's proof stream,
-`EndExecCoreSt.lean`) and `verify_tables`' exponents (`vtExp`); and the claim lists' linked callers
-(`EndExecCoreLink.lean`). Their shared mathematics on the reference is in `CoreMode/Fam/` (the
+`EndExecCoreSt.lean`) and `verify_tables`' exponents (`vtExp`); the claim lists' linked callers
+(`EndExecCoreLink.lean`); and a linked stream's family, `lk` (`lkSub`, "Linked streams" above,
+`EndExecCoreLk.lean`). Their shared mathematics on the reference is in `CoreMode/Fam/` (the
 definitions `*Defs`, `RefAll.lean`'s `insts_all` carrying a fact down the honest tree from the
 callers, the shared proofs `Res*`, stated over core names), and each function's own in its
 `CoreMode/Fn/<f>/`.
