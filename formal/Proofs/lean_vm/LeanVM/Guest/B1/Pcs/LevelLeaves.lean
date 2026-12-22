@@ -154,7 +154,7 @@ theorem memL_reads {rd : Reader} {L : Layout} {a : ℕ} {xs : List E} (h : MemL 
     (hm : (a, xs) ∈ L) : ReadsAt rd (ptr a) xs := h _ hm
 
 /-- An address inside an entry of a layout is in the layout's region. -/
-theorem regionL_of_mem {L : Layout} {a : ℕ} {xs : List E} {j : ℕ} (hm : (a, xs) ∈ L)
+theorem regionL_memOf {L : Layout} {a : ℕ} {xs : List E} {j : ℕ} (hm : (a, xs) ∈ L)
     (h1 : a ≤ j) (h2 : j < a + xs.length) : RegionL L j := ⟨_, hm, h1, h2⟩
 
 /-- **The positions' arm on explicit words**, at level `i` of `2^n` words, within the bound `v` of
@@ -204,7 +204,7 @@ theorem pcs_positions_at {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   · exact ⟨⟨_, hpos p, Nat.le_add_right _ _, by
         rw [List.length_map, List.length_range]; omega⟩,
       ⟨_, hwins p, by omega, by rw [List.length_map, List.length_range]; omega⟩⟩
-  · refine ⟨sqE + winTabAt + t, ?_, regionL_of_mem (hsq p) (by omega) (by omega)⟩
+  · refine ⟨sqE + winTabAt + t, ?_, regionL_memOf (hsq p) (by omega) (by omega)⟩
     rw [ofK_addr_mul_gen_pow]
     exact Main.addr_ofK _ _
   · exact ⟨rE + o, Main.addr_ofK rE o, ⟨_, hrun p, by omega, by rw [cellsList_length]; omega⟩⟩

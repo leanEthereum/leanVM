@@ -106,7 +106,8 @@ def infer_one(k, S):
             raise No('callee without mode signature')
         if I.callee(f) == k:
             raise No('recursive')
-        # `CoreMode.fitBL`: `callc.py`'s `fitB`; no pointer cell guaranteed (`calleePtrOk`)
+        # `CoreMode.fitBL`: `callc.py`'s `fitB`. A callee that guarantees a pointer cell is refused here, which
+        # `fitBL` does not ask
         h = callc.callee_sig(Gf, len(s[2]), len(s[3]), ext=False)
         # `fitBL` and `callChk`: no returned word's monomial at a loop's call
         h.retM = {}

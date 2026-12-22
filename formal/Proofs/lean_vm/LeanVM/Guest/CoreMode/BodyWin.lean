@@ -44,7 +44,7 @@ public section
   | .atom (.const ..) | .atom (.add ..) | .atom (.mul ..) | .atom (.copy ..) | .atom (.assertEq ..)
   | .atom (.assertNe ..) | .atom (.rangeCheck ..) | .atom (.assertInK ..) | .atom (.keccak ..)
   | .atom (.touch ..) | .ite .. | .match_ .. => true
-  | .call g args _ => callChk Cf g args && ptrOkG Cf g
+  | .call g args _ => callChk Cf g args
   | .callIf .. | .dispatch .. | .ret _ => false
 
 theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
@@ -53,11 +53,11 @@ theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
   | atom a =>
     cases a with
     | hint h =>
-      simp only [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk, ptrOf]
+      simp only [cellWinK, ptrCellAt, retCellAt, isBW, winP, ptrOf]
       cases hintHeap h <;> simp
-    | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk, ptrOf]
-  | call g args rets => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk]
-  | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk]
+    | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, ptrOf]
+  | call g args rets => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP]
+  | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP]
 
 /-- **`cellWinK` by the recursors** (`cellWinKK_eq`): one dispatch on the statement and its atom. -/
 @[expose] noncomputable def cellWinKK (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) : Bool :=
@@ -67,7 +67,7 @@ theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
       (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ false)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun g args _ ↦ callChk Cf g args && ptrOkG Cf g)
+    (fun g args _ ↦ callChk Cf g args)
     (fun _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ ↦ false)
 
 theorem cellWinKK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) : cellWinKK c D Cf = cellWinK c D Cf := by

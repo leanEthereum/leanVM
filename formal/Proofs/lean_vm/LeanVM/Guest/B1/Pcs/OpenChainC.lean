@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Pcs.OpenChain
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.Pcs.Streams
 public import LeanVM.Guest.Pcs.ReadAgrees
+import LeanVM.Guest.Pcs.Ties
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.Ring
@@ -151,18 +152,49 @@ private theorem sqPositions_getD (d : ℕ) (Q : KeccakState) {count s : ℕ} (hs
   rw [sqPositions, List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact hs),
     List.getElem_map, List.getElem_range, sqSample_sqStates]
 
+/-- The words of a row of level `i`'s tree, as the guest counts them. -/
+theorem levelWidth_eq_rowLen (i : ℕ) : levelWidth i = rowLen (levelBase i) (levelFolds i) := by
+  rcases i with _ | i
+  · decide
+  · have h : rowLen (levelBase (i + 1)) (levelFolds (i + 1)) = rowLen 0 pcsFold := by
+      rw [levelBase, levelFolds, ite_eq_right (Nat.succ_ne_zero i),
+        ite_eq_right (Nat.succ_ne_zero i)]
+    rw [h, levelWidth, ite_eq_right (Nat.succ_ne_zero i)]
+    decide
+
+/-- **An accepted phase's openings**: each row has the tree's width, and, where they agree and sit
+at positions of the tree, they are in the order of the walk to its root. -/
+private theorem phase_walk {root : Digest320} {height width : ℕ} {qs : List ℕ}
+    {phase : List LeanPcs.Opening}
+    (hopen : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root height width width qs
+      phase) = some (phase.map (·.leaf)))
+    (hag : PhaseAgrees treeHash phase) (hlt : ∀ o ∈ phase, o.leafIndex < 2 ^ height) :
+    (∀ o ∈ phase, o.leaf.length = width) ∧
+      Walk treeHash root height ((Prover.pcsOpenedQueries phase).map (·.1)) := by
+  obtain ⟨hshape, rfl, hall⟩ := LeanPcs.openPhase_some treeHash hopen
+  refine ⟨fun o ho ↦ ?_, LeanPcs.walk_pcsOpenedQueries treeHash (width := width - width + width)
+    hag (fun o ho ↦ ?_) hlt⟩
+  · rw [(hshape o ho).1.1]
+    omega
+  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
+    have h1 := LeanPcs.openAll_openOne treeHash _ _ _ _ hall k
+      (by rw [List.length_map]; exact hk) hk
+    rw [List.getElem_map] at h1
+    exact h1
+
 /-- **A level before the final one, backwards, in the guest's words**: an accepted run of level
 `i`'s step of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root
-`root` its commitment, on any Spec state `ws` whose folds leave the level its variables, is an
-accepted level `H` from `S`, any claim `g` and `root`: the stream starts with its words and the
-phases with its openings, the step returns the Spec's state glued with its claims, the Spec's claim
-after the folds the guest's plus the deficit `(ws.claim - g)` times the challenges, and leaves the
-sponge of `λ`'s permutation and the next root. -/
+`root` its commitment, on any Spec state `ws` whose folds leave the level its variables and on
+phases that agree, is an accepted level `H` from `S`, any claim `g` and `root`: the stream starts
+with its words and the phases with its openings, the step returns the Spec's state glued with its
+claims, the Spec's claim after the folds the guest's plus the deficit `(ws.claim - g)` times the
+challenges, and leaves the sponge of `λ`'s permutation and the next root. -/
 theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
     {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
     {root : Digest320} (hR : R.length = i + 1) (hroot : R[i]? = some (levelRoot n i root))
-    (hlen : ws.alphas.length + levelFold i + levelVars n i = n) (g : E) {a : WhirState}
+    (hlen : ws.alphas.length + levelFold i + levelVars n i = n)
+    (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {a : WhirState}
     {st' : LeanPcs.TypedState}
     (h : runPcs (levelStep n i (levelAt n i) (levelAt n (i + 1)).whir ws) ⟨sp, xs, os, R⟩ =
       some (a, st')) :
@@ -241,8 +273,18 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
   have hidx : phase.map (·.leafIndex) = qs := (LeanPcs.openPhase_some treeHash hopen').2.1
   have hpl : phase.length = levelQueries n i := by rw [← hql, ← hidx, List.length_map]
   subst hF3'
+  have hlt : ∀ o ∈ phase, o.leafIndex < 2 ^ levelDepth n i := by
+    intro o ho
+    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem ho
+    have hsq : s < levelQueries n i := by rw [← hpl]; exact hs
+    rw [← List.getD_eq_getElem phase default hs, phase_index hidx (by rw [hql]; exact hsq), hqs',
+      sqPositions_getD _ _ hsq]
+    exact qwPosOf_lt _ _ _
+  obtain ⟨hrows, hwalk⟩ := phase_walk hopen'
+    (hag phase (by rw [hos]; exact List.mem_cons_self)) hlt
   refine ⟨⟨S, g, root, rounds, as, claim' + (g - ws.claim) * as.prod, S', x0, x1, y0, nn, phase⟩,
-    xs', orest, rfl, rfl, rfl, ⟨hrl', ?_, hx1, hok, hpl, fun s hs ↦ ?_⟩, hx1, hxs, hos, ?_, hcar,
+    xs', orest, rfl, rfl, rfl, ⟨hrl', ?_, hx1, hok, hpl, fun s hs ↦ ?_,
+      fun o ho ↦ (hrows o ho).trans (levelWidth_eq_rowLen i), hwalk⟩, hx1, hxs, hos, ?_, hcar,
     ?_⟩
   · exact foldRun_claim hfold g
   · rw [phase_index hidx (by rw [hql]; exact hs), hqs', sqPositions_getD _ _ hs]
@@ -277,16 +319,17 @@ theorem levelFold_pos {i : ℕ} (hi : i ≠ 0) : levelFold i = pcsFold := by
 
 /-- **The final level, backwards, in the guest's words**: an accepted run of the final level's
 step of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root `root`
-its commitment, on any Spec state `ws` whose folds leave the level its variables, is an accepted
-final level `F` from `S`, any claim `g` and `root`: the stream starts with its words and the phases
-with its openings, and the end the step returns has the final polynomial's value as its residual
-and, as its target, the guest's closing claim plus the deficit `(ws.claim - g)` times the
-challenges. -/
+its commitment, on any Spec state `ws` whose folds leave the level its variables and on phases
+that agree, is an accepted final level `F` from `S`, any claim `g` and `root`: the stream starts
+with its words and the phases with its openings, and the end the step returns has the final
+polynomial's value as its residual and, as its target, the guest's closing claim plus the deficit
+`(ws.claim - g)` times the challenges. -/
 theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
     {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
     {root : Digest320} (hroot : R[i]? = some (levelRoot n i root))
-    (hlen : ws.alphas.length + levelFold i + levelVars n i = n) (g : E) {e : OpenEnd}
+    (hlen : ws.alphas.length + levelFold i + levelVars n i = n)
+    (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {e : OpenEnd}
     {st' : LeanPcs.TypedState}
     (h : runPcs (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨sp, xs, os, R⟩ = some (e, st')) :
     ∃ (F : FinalHonest) (xs' : List E) (orest : List (List LeanPcs.Opening)),
@@ -345,10 +388,20 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   have hpl' : phase.length = levelQueries n (levelCount n - 1) := hpl.trans hql
   subst hF3'
   subst he
+  have hlt : ∀ o ∈ phase, o.leafIndex < 2 ^ levelDepth n (levelCount n - 1) := by
+    intro o ho
+    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem ho
+    have hsq : s < levelQueries n (levelCount n - 1) := by rw [← hpl']; exact hs
+    rw [← List.getD_eq_getElem phase default hs, phase_index hidx (by rw [hql]; exact hsq), hqs',
+      sqPositions_getD _ _ hsq]
+    exact qwPosOf_lt _ _ _
+  obtain ⟨hrows, hwalk⟩ := phase_walk hopen'
+    (hag phase (by rw [hos]; exact List.mem_cons_self)) hlt
   refine ⟨⟨S, g, root, rounds, as, claim1 + (g - ws.claim) * as.prod, S1, fold, nn, crounds, tail,
       claimF + (claim1 + (g - ws.claim) * as.prod - claim1) * tail.prod, S2, phase⟩, xs', orest,
     rfl, rfl, rfl, ⟨hrl'.trans (levelFold_pos (by omega)), foldRun_claim hfold g, hres ▸ hfl, hok,
-      hpl', fun s hs ↦ ?_, fun s hs ↦ ?_, hres ▸ hcl, foldRun_claim hclose _⟩, hxs, hos, rfl, rfl,
+      hpl', fun s hs ↦ ?_, fun s hs ↦ ?_, hres ▸ hcl, foldRun_claim hclose _,
+      fun o ho ↦ (hrows o ho).trans (levelWidth_eq_rowLen _), hwalk⟩, hxs, hos, rfl, rfl,
     rfl, ?_, hst⟩
   · rw [phase_index hidx (by rw [hql]; exact hs), hqs', sqPositions_getD _ _ hs]
     rfl
@@ -394,19 +447,20 @@ inductive ChainC (n : ℕ) :
 
 /-- **The levels of an accepted opening, from level `i`**: an accepted run of the levels from
 level `i` of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root
-`root` the last commitment read, on any Spec state `ws` whose folds leave level `i` its variables,
-is a chain of accepted levels from `S`, any claim `g` of the guest's and `root`. The stream is
-their words and what the run left, the phases their openings and those left. The end has the final
-polynomial's value as its residual, every challenge rotated left by level `0`'s folds as its
-point, the state's glued claims' weight and the chain's (`gluedTerms`) as its inner weight, and as
-its target the guest's closing claim, the deficit `ws.claim - g` times the chain's challenges, and
-the chain's query batches (`deficitTerms`). -/
+`root` the last commitment read, on any Spec state `ws` whose folds leave level `i` its variables
+and on phases that agree, is a chain of accepted levels from `S`, any claim `g` of the guest's and
+`root`. The stream is their words and what the run left, the phases their openings and those left.
+The end has the final polynomial's value as its residual, every challenge rotated left by level
+`0`'s folds as its point, the state's glued claims' weight and the chain's (`gluedTerms`) as its
+inner weight, and as its target the guest's closing claim, the deficit `ws.claim - g` times the
+chain's challenges, and the chain's query batches (`deficitTerms`). -/
 theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     ∀ (c i : ℕ), i + c + 1 = levelCount n → ∀ (ws : WhirState) (S : KeccakState) (sp : Sponge),
       (⟨S, []⟩ : Fs).Carries sp → ∀ (xs : List E) (os : List (List LeanPcs.Opening))
         (R : List (Digest320 × ℕ × ℕ × ℕ)) (root : Digest320), R.length = i + 1 →
         R[i]? = some (levelRoot n i root) →
         ws.alphas.length + levelFold i + levelVars n i = n →
+        (∀ ph ∈ os, PhaseAgrees treeHash ph) →
         ∀ (g : E) (e : OpenEnd) (st' : LeanPcs.TypedState),
           runPcs (whirLevelsOpen n (levelFold 0) i ((levelsOf n).drop i) ws) ⟨sp, xs, os, R⟩ =
             some (e, st') →
@@ -421,13 +475,13 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
               gluedTerms n (F.data n) i (chainData n i Hs) ∧
             e.target = F.claimF + (ws.claim - g) * (tailPoint (chainData n i Hs) (F.data n)).prod +
               deficitTerms (F.data n) i (chainData n i Hs)
-  | 0, i, hi, ws, S, sp, hs, xs, os, R, root, _, hroot, hlen, g, e, st', h => by
+  | 0, i, hi, ws, S, sp, hs, xs, os, R, root, _, hroot, hlen, hag, g, e, st', h => by
     have hL := levelCount_bounds h16 h32
     have hdrop : (levelsOf n).drop i = [levelAt n i] := by
       rw [levelsOf_drop (by omega), List.drop_eq_nil_of_le (by rw [length_levelsOf]; omega)]
     rw [hdrop, whirLevelsOpen_singleton] at h
     obtain ⟨F, xs', orest, hS, hg, hr, hok, hxs, hos, hpt, hin, hres, htg, hst⟩ :=
-      final_inv h16 h32 (by omega) hs hroot hlen g h
+      final_inv h16 h32 (by omega) hs hroot hlen hag g h
     have hx' : st'.stream = xs' := congrArg (·.stream) hst
     have ho' : st'.openings = orest := congrArg (·.openings) hst
     have hT : tailPoint (chainData n i []) (F.data n) = F.alphas ++ F.tail := rfl
@@ -441,13 +495,13 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       exact (add_zero _).symm
     · rw [htg, hT]
       exact (add_zero _).symm
-  | c + 1, i, hi, ws, S, sp, hs, xs, os, R, root, hR, hroot, hlen, g, e, st', h => by
+  | c + 1, i, hi, ws, S, sp, hs, xs, os, R, root, hR, hroot, hlen, hag, g, e, st', h => by
     have hi1 : i + 1 < levelCount n := by omega
     rw [levelsOf_drop (show i < levelCount n by omega), levelsOf_drop hi1,
       whirLevelsOpen_cons] at h
     obtain ⟨a, st1, h1, h2⟩ := runPcs_bind h
     obtain ⟨H, xs1, os1, hS, hg, hr, hok, hx1, hxs, hos, ha, hcar, hst1⟩ :=
-      level_inv h16 h32 hi1 hs hR hroot hlen g h1
+      level_inv h16 h32 hi1 hs hR hroot hlen hag g h1
     rw [hst1, ← levelsOf_drop hi1] at h2
     have hal : H.alphas.length = levelFold i := (length_foldRun hok.run).trans hok.rounds
     have hf1 : levelFold (i + 1) ≤ levelVars n i := by
@@ -474,6 +528,7 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
         show (ws.alphas ++ H.alphas).length + _ + _ = n
         rw [List.length_append, hal, levelVars_succ]
         omega)
+      (fun ph hph ↦ hag ph (by rw [hos]; exact List.mem_cons_of_mem _ hph))
       (H.claim1 + (H.data n i).lam * H.y0) e st' h2
     have hT : ws.alphas ++ tailPoint (H.data n i :: chainData n (i + 1) Hs) (F.data n) =
         ws.alphas ++ (H.data n i).alphas ++ tailPoint (chainData n (i + 1) Hs) (F.data n) := by
@@ -616,6 +671,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
       rw [levelVars_zero]
       have : levelFold 0 ≤ 16 := by decide
       omega)
+    hagree
     (claim'.value + (openSeedFs n commitment' claim').squeeze.1 * commitment'.oodValue) opened' _
     hlev
   refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_, hagree⟩

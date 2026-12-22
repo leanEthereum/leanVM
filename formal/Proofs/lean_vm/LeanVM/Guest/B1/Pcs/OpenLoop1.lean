@@ -86,7 +86,7 @@ theorem openLoop1Pre_calls (σ : Val) : flatCalls openLoop1Pre σ =
 
 /-- The two frames of the whole body: `pcs_glued`'s, then the tail call's, entered unless its
 condition is zero. -/
-theorem openLoop1_calls (σ : Val) :
+theorem openLoop1_walkCalls (σ : Val) :
     flatCalls (openLoop1Pre ++ [.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs]) σ =
       [⟨fn_idx% «pcs_glued», [.n 16, .n 21, .n 22, .n 23, .n 25], [], true⟩,
         ⟨fn_idx% «pcs_open_loop1», loop1TailArgs, [], decide (σ (.n 28) ≠ 0)⟩] := rfl
@@ -111,16 +111,16 @@ noncomputable def loop1Val (x last pc pl pp pp1 pa : E) : Val := fun v ↦
     x * x, pa * (x * x),
     word 2 0, x * word 2 0, x * word 2 0 + last, word 2 0, x * word 2 0].getD v.idx 0
 
-set_option maxRecDepth 100000 in
 /-- **The body holds at the honest valuation**, whatever its callees are, where the tail call's
-condition is a word of `K`. -/
+condition is a word of `K`. The conjunction is split without unfolding `IsInK`: a `rfl` or a
+mismatched limb on the condition's limbs would unfold the field's product. -/
 theorem loop1_holds (rd : Reader) (x last pc pl pp pp1 pa : E)
     (hk : IsInK (x * word 2 0 + last)) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (loop1Val x last pc pl pp pp1 pa) openLoop1Body False
       (fun r ↦ r = []) := by
   simp only [openLoop1Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil]
-  and_intros
-  all_goals first | rfl | trivial | exact fun _ ↦ trivial | exact hk.1 | exact hk.2
+  repeat' with_reducible apply And.intro
+  all_goals first | exact hk | rfl | trivial | exact fun _ ↦ trivial
 
 /-- Ten times a counter's exponent, as the body computes it. -/
 theorem pow_ten (i : ℕ) :
@@ -350,7 +350,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     obtain ⟨rfl, -⟩ := hw
     have hcalls : calls ((openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1»
         loop1TailArgs]).flatMap (flEvs σ)) = _ :=
-      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_calls σ)
+      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_walkCalls σ)
     -- the two callees' trees, by their names
     have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop1Pre ++
         [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs]).flatMap (flEvs σ))) ks := by
