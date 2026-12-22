@@ -221,7 +221,9 @@ where code that dispatches may write (`DispatchMem`: the stack, the runtime's me
 unmapped, the pool, the workers' scratches); the runtime holds at `σ'` (`RtAt`), the scratches hold
 some lines (`TlsScratch`), the runtime owns only what it owned, what was unmapped, the proof's old
 block and the scratches' old lines, and every live block but those is still live, the proof's
-block too; `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
+block too, a new one handed out of the old one or of the memory the runtime could change at the start, a
+scratch line a dispatch gave back included (`MovedD`); `IN_TASK` is clear and, for `T ≥ 2`, the pool between
+two dispatches again.
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
 next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
@@ -237,7 +239,7 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.proof.block 1) q ∨
       InRegions (sc.blocks T) q) ∧
     (∀ b ∈ σ.live, b ∉ h.proof.block 1 → b ∉ sc.blocks T → b ∈ σ'.live) ∧ (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧
-    Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
+    MovedD n σ σ' T sc.lines m m' (h.proof.block 1) (pv.block 1) ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
     NotOwned σ' [(ps, psSize)] ∧
     (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + dtpoff) 1 q → ¬ σ'.own q) ∧

@@ -115,7 +115,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   -- the regions' bytes are data memory
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
-  obtain ⟨h8, hnw, hmap, -, htnw, hsh, hapG, -⟩ := hF
+  obtain ⟨h8, hnw, hmap, -, hsh, hapG, -⟩ := hF
+  have htnw : NoWrap (addrOf topologyLabel) 20 := hsh.2.1
   have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
@@ -133,7 +134,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     exact hapG l hr i hi h1
   have hapT : Apart (rspOf m - BitVec.ofNat 64 8) 2896 (addrOf topologyLabel) 20 :=
     Fragment.apart_of_disjoint (by decide) (by decide) (by unfold NoWrap at hnw ⊢; omega) htnw fun p h1 h2 =>
-      (hsh.2 p (.inr (.inl (Nat.lt_of_lt_of_le h2 (by omega))))).2.2.2
+      (hsh.2.2.2 p (.inr (.inl h2))).2.2.2
         ⟨_, List.mem_append_right _ (List.mem_cons_self ..), h1⟩
   -- the regions: the frame, `TOPOLOGY`, the slots
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (keepRegions m)[r]? = some (b, n) →
