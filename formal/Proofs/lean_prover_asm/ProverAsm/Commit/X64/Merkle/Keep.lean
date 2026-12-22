@@ -19,22 +19,22 @@ open ProverAsm.Model.Merkle
 
 public section
 
-theorem bytesAt_congr {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
-    (hs : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    BytesAt d' a bs := fun i hi => (hs i hi).trans (h i hi)
+theorem bytesAt_congr {d d' : DataMem} {a a' : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
+    (hs : ∀ i < bs.length, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    BytesAt d' a' bs := fun i hi => (hs i hi).trans (h i hi)
 
-theorem usizeAt_congr {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
-    (hs : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    UsizeAt d' a n :=
+theorem usizeAt_congr {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : UsizeAt d a n)
+    (hs : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    UsizeAt d' a' n :=
   ⟨h.1, bytesAt_congr h.2 fun i hi => hs i (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)⟩
 
-/-- **The leaf hasher** is in its 224 bytes. -/
-theorem lh_congr {d d' : DataMem} {p : BitVec 64} {h : LeafHasher} (hl : LeafHasherAt d p h)
-    (hs : ∀ i < 224, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
-    LeafHasherAt d' p h := by
+/-- **The leaf hasher** is in its 224 bytes: at `p'` in `d'` if they are `d`'s at `p`. -/
+theorem lh_move {d d' : DataMem} {p p' : BitVec 64} {h : LeafHasher} (hl : LeafHasherAt d p h)
+    (hs : ∀ i < 224, d'.get? (p' + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
+    LeafHasherAt d' p' h := by
   have hoff : ∀ o n, o + n ≤ 224 → ∀ i < n,
-      d'.get? (off p o + BitVec.ofNat 64 i) = d.get? (off p o + BitVec.ofNat 64 i) := fun o n hon i hi => by
-    rw [addr_add]
+      d'.get? (off p' o + BitVec.ofNat 64 i) = d.get? (off p o + BitVec.ofNat 64 i) := fun o n hon i hi => by
+    rw [addr_add, addr_add]
     exact hs _ (by omega)
   have hlen : (stateBytes (zeroPrefix LeanVM.Semantics.keccakF1600 h.zeroBlocks)).length = 200 :=
     length_lanesBytes _
@@ -46,6 +46,12 @@ theorem lh_congr {d d' : DataMem} {p : BitVec 64} {h : LeafHasher} (hl : LeafHas
       bytesAt_congr hrest.2 (by rw [hlen]; exact hoff 16 200 (by omega))⟩
   · exact ⟨usizeAt_congr hrest.1 fun i hi => hs i (by omega), usizeAt_congr hrest.2.1 (hoff 16 8 (by omega)),
       bytesAt_congr hrest.2.2 (by rw [hlen]; exact hoff 24 200 (by omega))⟩
+
+/-- **The leaf hasher** is in its 224 bytes. -/
+theorem lh_congr {d d' : DataMem} {p : BitVec 64} {h : LeafHasher} (hl : LeafHasherAt d p h)
+    (hs : ∀ i < 224, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
+    LeafHasherAt d' p h :=
+  lh_move hl hs
 
 /-- A cut's region `0`, the frame. -/
 theorem region0_of [Host] {c : Cut2} (h : c.rs[0]? = some (17, 616)) {k : Nat} {g : Nat → BitVec 64}

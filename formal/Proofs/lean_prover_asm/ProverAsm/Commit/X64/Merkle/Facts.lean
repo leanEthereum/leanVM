@@ -132,12 +132,12 @@ def fact : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 3 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g
   | 4 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g ∧ (g 30 = 0 ∨ Box σ0 m0 nl σ g)
   | 5 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
-      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 40).toNat
+      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 40).toNat ∧ MF nl g
   | 6 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
       (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
-      Cal σ0 m0 nl σ g d (g 40).toNat
+      Cal σ0 m0 nl σ g d (g 40).toNat ∧ MF nl g
   | _ => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 40).toNat = kOf nl ∧
-      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal σ0 m0 nl σ g d (kOf nl)
+      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
 
 end
 

@@ -42,7 +42,7 @@ theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     (hcal : CallocSpecDf rt Srt) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cL (fact rt σ0 m0 nl rw dw lw 5) g st) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 5 g st.data) st := by
-  obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl⟩ := hA.p
+  obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl, hmf⟩ := hA.p
   have h0 : (cL.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
   have hgot := gotG_of hA rfl rfl
@@ -105,7 +105,7 @@ theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         exact hal
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩,
-          ⟨hbox.ne, hbox.blk.keep hkeep⟩, h41, h40, h42, hsl2, ⟨?_, hu⟩, hcal2⟩
+          ⟨hbox.ne, hbox.blk.keep hkeep⟩, h41, h40, h42, hsl2, ⟨?_, hu⟩, hcal2, hmf⟩
         show ((unitsS (shrN (.var 40))).eval (cL.envAt k g st.data)).toNat = unitsOf nl (g 40).toNat
         rw [toNat_unitsS, hY]
         rfl

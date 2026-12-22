@@ -97,28 +97,34 @@ theorem Slots.walk (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 /-- The levels' ranges: the frame's `[0, 608)` and level `j`'s slot. -/
 @[expose] def limL : List (Nat × Nat × Nat) := [(0, 0, 608), (6, 0, 16)]
 
-/-- **A byte of an allocated block outside level `j`'s slot is in none of the levels' ranges.** -/
-theorem notInLimL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
-    (hwf : env.WFRo) {g17 : BitVec 64} (h0 : env.regions[0]? = some (g17, 616))
-    (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608) {b6 : BitVec 64} (h6 : env.regions[6]? = some (b6, 16))
-    {σ : RtState} {b : BitVec 64} {n : Nat} (hb : Blk σ0 m0 σ b n) {i : Nat} (hi : i < n)
+omit [Host] in
+/-- **A byte of an allocated block outside region `6` is in none of a walk's ranges** whose regions other than
+`6` are `Ent`. -/
+theorem notInLimG {env : Env} (hwf : env.WFRo) {lim : List (Nat × Nat × Nat)}
+    (hent : ∀ q ∈ lim, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i))
+    {b6 : BitVec 64} (h6 : env.regions[6]? = some (b6, 16)) {σ : RtState} {b : BitVec 64} {n : Nat}
+    (hb : Blk σ0 m0 σ b n) {i : Nat} (hi : i < n)
     (h6n : ¬(b6.toNat ≤ (b + BitVec.ofNat 64 i).toNat ∧ (b + BitVec.ofNat 64 i).toNat < b6.toNat + 16)) :
-    ¬InLim env limL (b + BitVec.ofNat 64 i) := by
+    ¬InLim env lim (b + BitVec.ofNat 64 i) := by
   rintro ⟨q, hq, b', sz, hbq, h1, h2⟩
-  simp only [limL, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl
-  · exact blk_notFrame hpre hS hwf h0 hb17 hb hi (lim := [(0, 0, 608)]) (by simp)
-      ⟨_, List.mem_singleton_self _, b', sz, hbq, h1, h2⟩
-  · rw [h6] at hbq
+  rcases hent q hq with h | h
+  · rw [h.1, h6] at hbq
     simp only [Option.some.injEq, Prod.mk.injEq] at hbq
     obtain ⟨rfl, rfl⟩ := hbq
-    exact h6n ⟨by simpa using h1, h2⟩
+    exact h6n ⟨by omega, by have := h.2; omega⟩
+  · obtain ⟨hfit, he⟩ := h b' sz hbq
+    have hx := Env.addr_in_ro hwf hbq (a := b + BitVec.ofNat 64 i) (by omega)
+    have := he ((b + BitVec.ofNat 64 i).toNat - b'.toNat) (by omega)
+    rw [← hx] at this
+    exact ent_not_blk hb hi this
 
-/-- **The slots across a walk of the levels' ranges**, level `j`'s slot past them. -/
-theorem Slots.walkL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
-    {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo) {g17 : BitVec 64}
-    (h0 : env.regions[0]? = some (g17, 616)) (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608)
-    (hlim : writesWithin S1 limL = true) {σ : RtState} {box : BitVec 64} {j : Nat}
+/-- **The slots across a walk** whose ranges are `Ent` or within level `j`'s slot. -/
+theorem Slots.walkG {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo)
+    {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S1 lim = true)
+    (hent : ∀ q ∈ lim, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i))
+    {σ : RtState} {box : BitVec 64} {j : Nat}
     (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
     (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
     (hd : d.dmem = env.mem0) (h : Slots σ0 m0 nl σ d box j) : Slots σ0 m0 nl σ d1 box j := by
@@ -126,9 +132,9 @@ theorem Slots.walkL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   unfold NoWrap at hw
   have h6v : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
   refine h.frame (fun _ h => h) (hd ▸ hm.sameOutside_within hwf hlim) fun i hi u hu => ⟨fun t ht => ?_,
-    fun t ht => notInLimL hpre hS hwf h0 hb17 h6 hu.blk ht ?_⟩
+    fun t ht => notInLimG (Srt := Srt) hwf hent h6 hu.blk ht ?_⟩
   · rw [addr_add]
-    refine notInLimL hpre hS hwf h0 hb17 h6 hbox (by omega) ?_
+    refine notInLimG (Srt := Srt) hwf hent h6 hbox (by omega) ?_
     rw [h6v, toNat_add_ofNat _ _ (by omega)]
     omega
   · have hap := hu.apart
@@ -137,6 +143,40 @@ theorem Slots.walkL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     unfold NoWrap at hw2
     rw [h6v, toNat_add_ofNat _ _ (by omega)]
     omega
+
+/-- The levels' ranges: the frame's are `Ent`. -/
+theorem entL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env} {g17 : BitVec 64}
+    (h0 : env.regions[0]? = some (g17, 616)) (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608) :
+    ∀ q ∈ limL, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i) := by
+  intro q hq
+  simp only [limL, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · refine .inr fun b sz hb => ?_
+    rw [h0] at hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨by decide, fun i hi => hb17 ▸ frame_ent hpre hS hi⟩
+  · exact .inl ⟨rfl, Nat.le_refl _⟩
+
+/-- **A byte of an allocated block outside level `j`'s slot is in none of the levels' ranges.** -/
+theorem notInLimL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
+    (hwf : env.WFRo) {g17 : BitVec 64} (h0 : env.regions[0]? = some (g17, 616))
+    (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608) {b6 : BitVec 64} (h6 : env.regions[6]? = some (b6, 16))
+    {σ : RtState} {b : BitVec 64} {n : Nat} (hb : Blk σ0 m0 σ b n) {i : Nat} (hi : i < n)
+    (h6n : ¬(b6.toNat ≤ (b + BitVec.ofNat 64 i).toNat ∧ (b + BitVec.ofNat 64 i).toNat < b6.toNat + 16)) :
+    ¬InLim env limL (b + BitVec.ofNat 64 i) :=
+  notInLimG hwf (entL hpre hS h0 hb17) h6 hb hi h6n
+
+/-- **The slots across a walk of the levels' ranges**, level `j`'s slot past them. -/
+theorem Slots.walkL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
+    {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo) {g17 : BitVec 64}
+    (h0 : env.regions[0]? = some (g17, 616)) (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608)
+    (hlim : writesWithin S1 limL = true) {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : Slots σ0 m0 nl σ d box j) : Slots σ0 m0 nl σ d1 box j :=
+  Slots.walkG hm hwf hlim (entL hpre hS h0 hb17) h6 hbox hj hd h
 
 omit [Host] in
 /-- **The slots, and level `j`'s.** -/
@@ -152,6 +192,37 @@ theorem Slots.snoc {σ : RtState} {d : MachineData} {box : BitVec 64} {j : Nat}
     subst this
     simp only [Nat.lt_irrefl, ↓reduceIte]
     exact hu
+
+/-- **Level `j`'s slot written** by a walk whose ranges are `Ent` or within the slot: the slots up to
+`j + 1`, `calloc`'s block in slot `j`. -/
+theorem Slots.step {env : Env} {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo)
+    {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S1 lim = true)
+    (hent : ∀ q ∈ lim, (q.1 = 6 ∧ q.2.2 ≤ 16) ∨ ∀ (b : BitVec 64) (sz : Nat), env.regions[q.1]? = some (b, sz) →
+      q.2.2 ≤ sz ∧ ∀ i < sz, Ent Srt σ0 m0 (b + BitVec.ofNat 64 i))
+    {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : Slots σ0 m0 nl σ d box j)
+    (hw0 : wordOk S1 6 0 (.var 43) = true) (hw8 : wordOk S1 6 8 (.var 44) = true)
+    (hun : (env.vars 44).toNat = unitsOf nl j) (hblk : Blk σ0 m0 σ (env.vars 43) (8 * unitsOf nl j))
+    (hz : BytesAt d.dmem (env.vars 43) (List.replicate (8 * unitsOf nl j) 0))
+    (hap : Apart (env.vars 43) (8 * unitsOf nl j) box (16 * (kOf nl + 1))) :
+    Slots σ0 m0 nl σ d1 box (j + 1) := by
+  have hw := hblk.noWrap
+  have hwb := hbox.noWrap
+  unfold NoWrap at hw hwb
+  unfold Apart at hap
+  have hb6 : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
+  refine (Slots.walkG hm hwf hlim hent h6 hbox hj hd h).snoc ⟨?_, ?_, hblk, fun t ht => ?_, by unfold Apart; omega⟩
+  · have := usize_write hm h6 (by decide) hw0 (n := (env.vars 43).toNat) rfl
+    rwa [BitVec.add_zero] at this
+  · have := usize_write hm h6 (by decide) hw8 (n := unitsOf nl j) hun
+    rwa [addr_add] at this
+  · rw [List.length_replicate] at ht
+    rw [hm.sameOutside_within hwf hlim _ (notInLimG hwf hent h6 hblk ht (by
+      rw [hb6, toNat_add_ofNat _ _ (by omega)]
+      omega)), ← hd]
+    exact hz t (by simpa using ht)
 
 omit [Host] in
 /-- **The levels' ranges are covered** by a cut's frame and the heap: the frame's bytes are the frame's

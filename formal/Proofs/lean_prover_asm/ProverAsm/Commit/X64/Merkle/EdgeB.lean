@@ -120,7 +120,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     · refine ⟨σr, ⟨⟨hrtf', hm.df.trans hbase.cm.df, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk⟩,
         hbase.args, lh_walk hm h0 (by decide +kernel) hbase.lh⟩, hbx', ?_, ?_, h42,
-        ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩⟩
+        ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩, hmf⟩
       · show (topS.eval _).toNat = kOf nl
         rw [htop, hkk]
       · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat < kOf nl
@@ -189,7 +189,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
         exact align40 hpre (by omega) (region0_of rfl) hb
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩, hbox', ?_, ?_,
-          ⟨fun _ => 0, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_⟩
+          ⟨fun _ => 0, fun i hi => ?_⟩, ⟨?_, ?_⟩, ?_, hmf⟩
         · show ((Sym.lit 0).eval (cB.envAt k g st.data)).toNat = kOf nl
           rw [hj0]
           rfl

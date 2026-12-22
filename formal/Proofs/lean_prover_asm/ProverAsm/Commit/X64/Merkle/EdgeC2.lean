@@ -50,7 +50,7 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
     (hcal : CallocSpecDf rt Srt) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC2 (fact rt σ0 m0 nl rw dw lw 6) g st) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 6 g st.data) st := by
-  obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl, hun, hcal0⟩ := hA.p
+  obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC2.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have h6 : (cC2.envAt k g st.data).regions[6]? = some (g 30 + BitVec.ofNat 64 (16 * (g 40).toNat), 16) := by
     rw [← h42]
@@ -102,23 +102,7 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       g 43 ≠ 0 → Slots σ0 m0 nl σr d1 (g 30) ((g 40).toNat + 1) := by
     intro S1 d1 hm hlim hw0 hw8 hne
     obtain ⟨hblk, hz, hap⟩ := hcal0.resolve_left hne
-    have hw := hblk.noWrap
-    have hwb := hbox.blk.noWrap
-    unfold NoWrap at hw hwb
-    unfold Apart at hap
-    have hb6 : (g 30 + BitVec.ofNat 64 (16 * (g 40).toNat)).toNat = (g 30).toNat + 16 * (g 40).toNat :=
-      toNat_add_ofNat _ _ (by omega)
-    refine (Slots.walkL hpre hS hm hA.wf h0 hb (by exact hlim) h6 hbox.blk (by omega) rfl hsl).snoc
-      ⟨?_, ?_, hblk, fun t ht => ?_, by unfold Apart; omega⟩
-    · have := usize_write hm h6 (by decide) hw0 (n := (g 43).toNat) rfl
-      rwa [BitVec.add_zero] at this
-    · have := usize_write hm h6 (by decide) hw8 (n := unitsOf nl (g 40).toNat) hun.1
-      rwa [addr_add] at this
-    · rw [List.length_replicate] at ht
-      rw [hm.sameOutside_within hA.wf hlim _ (notInLimL hpre hS hA.wf h0 hb h6 hblk ht (by
-        rw [hb6, toNat_add_ofNat _ _ (by omega)]
-        omega))]
-      exact hz t (by simpa using ht)
+    exact Slots.step hm hA.wf hlim (entL hpre hS h0 hb) h6 hbox.blk (by omega) rfl hsl hw0 hw8 hun.1 hblk hz hap
   refine At2.walk hp hA wC2 ⟨trivial, rfl, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- a top level of no nodes
     rintro st' ⟨-, hc, -⟩
@@ -183,7 +167,7 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         exact align40 hpre (by omega) (region0_of rfl) hb
       · refine ⟨σ', ⟨⟨hrtf2, hdf2, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
           ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩, hbox',
-          by rw [h40', hkk], ?_, ?_, ⟨?_, ?_⟩, ?_⟩
+          by rw [h40', hkk], ?_, ?_, ⟨?_, ?_⟩, ?_, hmf⟩
         · show _ = _ + BitVec.ofNat 64 (16 * (gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data 40).toNat)
           rw [h40']
           exact h42'
@@ -241,7 +225,7 @@ theorem stepC2 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       · exact .inr h
     · refine ⟨σr, ⟨⟨hrtf1, hm.df.trans hbase.cm.df, ⟨kk, hnl, h62⟩, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk⟩, hbase.args, lh_walk hm h0 (by decide +kernel) hbase.lh⟩,
-        hbox', h41, by rw [h40', hkk]; exact hjk, ?_, ?_⟩
+        hbox', h41, by rw [h40', hkk]; exact hjk, ?_, ?_, hmf⟩
       · show _ = _ + BitVec.ofNat 64 (16 * (gOf σCL (cC2.envAt k g st.data) 40).toNat)
         rw [h40']
         exact h42'

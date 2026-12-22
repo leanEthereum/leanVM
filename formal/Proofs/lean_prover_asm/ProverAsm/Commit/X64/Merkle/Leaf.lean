@@ -30,6 +30,22 @@ def copyOk (S : SState) (r o src n : Nat) : Bool :=
 def keptOk (S : SState) (r o n : Nat) : Bool :=
   (List.range n).all fun j => findWrite r (o + j) S.mem == none
 
+/-- The `n` bytes at `o` of region `r` are the environment's words at `src` of region `r'`. -/
+def copyOk2 (S : SState) (r o r' src n : Nat) : Bool :=
+  (List.range n).all fun j => findWrite r (o + j) S.mem == some (.load r' (src + 8 * (j / 8)) 8, j % 8)
+
+/-- `v`'s low 32 bits are `3`: `3` plus a value shifted left by 32. -/
+def lo3 : Sym → Bool
+  | .bin .add .W64 (.lit 3) (.bin .shl .W64 (.bin .shl .W64 (.bin .shl .W64 (.bin .shl .W64 _ (.lit 8)) (.lit 8))
+      (.lit 8)) (.lit 8)) => true
+  | _ => false
+
+/-- The 8 bytes at `o` of region `r` are a word of the leaf whose low 32 bits are `3`. -/
+def word3Ok (S : SState) (r o : Nat) : Bool :=
+  match findWrite r o S.mem with
+  | some (v, 0) => lo3 v && (List.range 8).all fun t => findWrite r (o + t) S.mem == some (v, t)
+  | _ => false
+
 /-- The 8 bytes at `o` of region `r` are the word `v` of the leaf. -/
 def wordOk (S : SState) (r o : Nat) (v : Sym) : Bool :=
   (List.range 8).all fun t => findWrite r (o + t) S.mem == some (v, t)
@@ -87,6 +103,61 @@ theorem kept_write (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat}
     BytesAt d.dmem (b + BitVec.ofNat 64 o) bs := fun j hj => by
   rw [kept_get hm hb hle hw (hn ▸ hj)]
   exact hsrc j hj
+
+/-- **A byte the leaf copied** from region `r'`. -/
+theorem copy_get2 (hm : Match env S d) {r o r' src n : Nat} {b b' : BitVec 64} {sz sz' : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) (hb' : env.regions[r']? = some (b', sz'))
+    (hw : copyOk2 S r o r' src n = true) {j : Nat} (hj : j < n)
+    (hmap : (env.mem0.get? (b' + BitVec.ofNat 64 (src + j))).isSome) :
+    d.dmem.get? (b + BitVec.ofNat 64 (o + j)) = env.mem0.get? (b' + BitVec.ofNat 64 (src + j)) := by
+  have h := beq_iff_eq.mp (List.all_eq_true.mp hw j (List.mem_range.mpr hj))
+  rw [hm.mem r b sz hb (o + j) (by omega)]
+  unfold memByte
+  rw [h]
+  show some (byteOf (env.load r' (src + 8 * (j / 8)) 8) (j % 8)) = _
+  rw [byteOf_load (Nat.mod_lt _ (by decide)) (Nat.le_refl 8), Env.base_eq hb',
+    show src + 8 * (j / 8) + j % 8 = src + j by omega]
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hmap
+  rw [hv]
+  rfl
+
+omit [Kraken.Labels] in
+theorem lo3_eval {v : Sym} (h : lo3 v = true) [Kraken.Labels] {env : Env} : (v.eval env).toNat % 2 ^ 32 = 3 := by
+  match v, h with
+  | .bin .add .W64 (.lit 3) (.bin .shl .W64 (.bin .shl .W64 (.bin .shl .W64 (.bin .shl .W64 w (.lit 8)) (.lit 8))
+      (.lit 8)) (.lit 8)), _ =>
+    have e : ∀ x : Sym, ((Sym.bin .shl .W64 x (.lit 8)).eval env).toNat = (x.eval env).toNat * 256 % 2 ^ 64 := by
+      intro x
+      show (ext .W64 (low .W64 (x.eval env) <<< shiftCount .W64 (BitVec.ofNat 64 8))).toNat = _
+      rw [low_W64, ext_W64, BitVec.toNat_shiftLeft, shiftCount_8, Nat.shiftLeft_eq]
+    show (ext .W64 (low .W64 (BitVec.ofNat 64 3) + low .W64 (Sym.eval env _))).toNat % 2 ^ 32 = 3
+    rw [low_W64, low_W64, ext_W64, BitVec.toNat_add, e, e, e, e, BitVec.toNat_ofNat]
+    have := (w.eval env).isLt
+    omega
+
+/-- **A word the leaf wrote whose low 32 bits are `3`**: the 4 bytes hold `3`. -/
+theorem word3_write (hm : Match env S d) {r o : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) (hw : word3Ok S r o = true) :
+    ProverAsm.Runtime.WordAt d.dmem (b + BitVec.ofNat 64 o) 4 3 := by
+  unfold word3Ok at hw
+  split at hw
+  · rename_i v hv
+    simp only [Bool.and_eq_true] at hw
+    have h3 := lo3_eval (env := env) hw.1
+    have hx : ∀ t < 4, d.dmem.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 t) =
+        some (byteOf (v.eval env) t) := fun t ht => by
+      have h := beq_iff_eq.mp (List.all_eq_true.mp hw.2 t (List.mem_range.mpr (by omega)))
+      rw [addr_add, hm.mem r b sz hb (o + t) (by omega)]
+      unfold memByte
+      rw [h]
+    refine ⟨fun t ht => by rw [hx t ht]; rfl, ?_⟩
+    unfold ProverAsm.Runtime.wordOf
+    simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil, List.map_append, List.sum_append]
+    rw [hx 0 (by decide), hx 1 (by decide), hx 2 (by decide), hx 3 (by decide)]
+    simp only [Option.getD_some, byteOf, UInt8.toNat_ofNat', Nat.reducePow, Nat.reduceMul]
+    omega
+  · cases hw
 
 /-- **A copy the leaf wrote** of the environment's words at `src` in the same region. -/
 theorem copy_write (hm : Match env S d) {r o src n : Nat} {b : BitVec 64} {sz : Nat}
