@@ -13,8 +13,8 @@ public import ProverAsm.Witness.Commit
   `table_sumcheck::prove`'s contract (`TablePre`) takes of the tables together, and their setup holds the model's
   facts (`setupOf_ok`), so the contract's transcript is the model's (`prove_spec`).
 - `productsInto_pre`: one memory and one entry state on which `products_into`'s precondition
-  (`ProductsIntoPre`) holds, a level of four scalars, its constant at its label (`ProverAsm.Witness.Commit`'s
-  labels put every label but two at `0`).
+  (`ProductsIntoPre`) holds, a level of four scalars, its constants at their labels (`ProverAsm.Witness.Commit`'s
+  labels put every label but two at `0`; both of `products_into`'s hold the same bytes).
 
 `ProverAsm.Witness.BusEntry` has entry states for `ProductsPre` and `TablePre` on these leaves and tables.
 -/
@@ -137,10 +137,10 @@ theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
     ⟨by unfold NoWrap; decide, holdPi 1 (by decide)⟩, rfl, mapped_of (holdPi 2 (by decide)) 24 (by decide),
     by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide⟩
   · exact mapped_of (holdPi 3 (by decide)) 8 (by decide)
-  · simp only [productsIntoRodata, List.mem_singleton] at ht
-    subst ht
-    exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
-      by unfold Apart; decide⟩, by decide⟩
+  · simp only [productsIntoRodata, List.mem_cons, List.not_mem_nil, or_false] at ht
+    rcases ht with rfl | rfl <;>
+      exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
+        by unfold Apart; decide⟩, by decide⟩
   · exact regionsApart_of _ _ (by decide)
 
 end ProverAsm.Witness.Bus

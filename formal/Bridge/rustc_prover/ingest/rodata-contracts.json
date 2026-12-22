@@ -17,7 +17,7 @@
     {"name": "prove_products_with", "entry_def": "proveProductsLabel", "tables": ["productsRodata"]},
     {"name": "products_into", "entry_def": "productsIntoLabel", "tables": ["productsIntoRodata"]},
     {"name": "table_sumcheck::prove", "entry_def": "tableProveLabel", "tables": ["tableRodata"]},
-    {"name": "prove_balance", "entry_match": "4leaf13prove_balance", "tables": [], "note": "no table list stated yet"},
+    {"name": "prove_balance", "entry_match": "4leaf13prove_balance", "tables": ["balanceRodata"]},
     {"name": "duplex", "entry_def": "duplexSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},
     {"name": "observe", "entry_def": "observeSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},
     {"name": "add_scalar", "entry_def": "addScalarSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},

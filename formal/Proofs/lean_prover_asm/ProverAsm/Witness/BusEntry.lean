@@ -41,6 +41,12 @@ def labelTab : List (Label × Int64) :=
     (".LCPI384_0", 0x80000), (".LCPI384_1", 0x80040), (".LCPI384_2", 0x80080), (".LCPI384_3", 0x800C0),
     (".LCPI384_4", 0x80100), (".LCPI384_5", 0x80140), (".LCPI384_6", 0x80180), (".LCPI384_7", 0x801C0),
     (".LCPI384_8", 0x80200), (oneLabel, 0x82000),
+    (".LCPI308_0", 0x83000), (".LCPI311_0", 0x83040), (".LCPI394_0", 0x83080), (".LCPI396_0", 0x830C0),
+    (".LCPI398_0", 0x83100), (".LCPI398_1", 0x83140), (".LCPI398_2", 0x83180), (".LCPI398_3", 0x831C0),
+    (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
+    (".LCPI758_0", 0x83300), (".LCPI758_1", 0x83340), (".LCPI759_0", 0x83380), (".LCPI355_0", 0x833C0),
+    (".LCPI356_0", 0x83400), (".LCPI357_0", 0x83440), (".LCPI358_0", 0x83480), (".LCPI747_0", 0x834C0),
+    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540),
     (".LCPI336_0", 0x81000), (".LCPI336_1", 0x81040), (".LCPI336_2", 0x81080), (".LCPI336_3", 0x810C0),
     (".LCPI336_5", 0x81100), (".LCPI336_6", 0x81140), (".LCPI336_7", 0x81180)]
 
@@ -159,7 +165,18 @@ def entsE : List Ent := [
   (tbA 4, 24, es oneRow.coeffs), (off (tbA 4) 0x200, 16, w (off (tbA 4) 0x300).toNat ++ w 1),
   (off (tbA 4) 0x300, 8, ks 1),
   (tbA 5, 24, es oneRow.coeffs), (off (tbA 5) 0x200, 16, w (off (tbA 5) 0x300).toNat ++ w 1),
-  (off (tbA 5) 0x300, 8, ks 1)]
+  (off (tbA 5) 0x300, 8, ks 1),
+  -- The callees' constants: 85 on.
+  (0x83000, 32, reduceNibbles ++ reduceNibbles), (0x83040, 32, reduceNibbles ++ reduceNibbles),
+  (0x83080, 32, reduceNibbles ++ reduceNibbles), (0x830C0, 32, reduceNibbles ++ reduceNibbles),
+  (0x83100, 32, wordsLE [0, 1, 0, 0]), (0x83140, 32, wordsLE [0, 0, 1, 0]), (0x83180, 32, wordsLE [1, 0, 0, 1]),
+  (0x831C0, 32, reduceNibbles ++ reduceNibbles), (0x83200, 8, wordsLE [1]),
+  (0x83240, 32, reduceNibbles ++ reduceNibbles), (0x83280, 32, reduceNibbles ++ reduceNibbles),
+  (0x832C0, 32, reduceNibbles ++ reduceNibbles), (0x83300, 32, reduceNibbles ++ reduceNibbles),
+  (0x83340, 16, reduceNibbles), (0x83380, 32, reduceNibbles ++ reduceNibbles),
+  (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
+  (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
+  (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles)]
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 

@@ -24,16 +24,22 @@ open NativeRustcX64 ProverAsm.Runtime
 (`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the machine), which the assembly
 places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_2`, `.LCPI203_0`,
 `.LCPI203_1`, `twiddle`'s `.LCPI638_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
-`.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6` and `.LCPI308_0`; `16` for those
+`.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6`, `.LCPI308_0` and the other
+32-byte constants of its lists (`Statement/Bus/Layout.lean`); `16` for those
 it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`: the
-opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`
-and `.LCPI336_5`; `1` for the others. -/
+opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`,
+`.LCPI336_5` and the other 16-byte constants of its lists; `1` for the others. -/
 def tableAlign (l : Label) : Nat :=
   if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0", ".LCPI648_2",
       ".LCPI660_2", ".LCPI384_0", ".LCPI384_1", ".LCPI384_3", ".LCPI384_5", ".LCPI384_7", ".LCPI336_0",
-      ".LCPI336_6", ".LCPI308_0"] then 32
+      ".LCPI336_6", ".LCPI308_0",
+      ".LCPI1167_0", ".LCPI311_0", ".LCPI355_0", ".LCPI356_0", ".LCPI357_0", ".LCPI358_0", ".LCPI382_1",
+      ".LCPI394_0", ".LCPI396_0", ".LCPI398_0", ".LCPI398_1", ".LCPI398_2", ".LCPI398_3", ".LCPI400_1", ".LCPI402_0",
+      ".LCPI404_0", ".LCPI758_0", ".LCPI759_0"] then 32
   else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
-      ".LCPI336_5"] then 16 else 1
+      ".LCPI336_5",
+      ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
+      ".LCPI751_0", ".LCPI756_0", ".LCPI758_1", ".LCPI761_0", ".LCPI763_1"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
