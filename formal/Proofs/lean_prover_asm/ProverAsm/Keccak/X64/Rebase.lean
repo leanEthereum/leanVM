@@ -32,7 +32,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 /-- The atoms of machine state `m`, with `env`'s regions, labels, variables and return address. -/
 def envOf (env : Env) (m : MachineData) : Env :=
   { env with regs := fun r => m.regs.get64 r, flags := m.status, mem0 := m.dmem,
-             zmms := fun r => m.zmms.get512 r }
+             zmms := fun r => m.zmms.get512 r, df := m.df }
 
 /-- A value with no atom of the machine: literals, regions' bases, labels and operations on them. -/
 def fixedSym : Sym → Bool

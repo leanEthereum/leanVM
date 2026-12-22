@@ -15,6 +15,7 @@ namespace ProverAsm.Keccak.X64.HashMany
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit
 
+set_option maxHeartbeats 0 in
 sym_walk wW11 := run code (jumpTable code) [247, 285] 247 (twC 11).S
 
 public theorem iter_ok11 : ∃ lv, walkC 11 = some lv ∧ iterOk 11 lv = true := ⟨_, wW11, by decide +kernel⟩

@@ -170,7 +170,7 @@ theorem match_ren {E : Env} {S T : SState} {m : MachineData} {π : List Nat}
       · exact .inl (by simp)
   refine ⟨⟨fun r v hv => ?_, ?_, fun i n hi => ?_, fun r b n hb i hi => ?_, fun l i hl => ?_,
     fun x B hx => ?_, fun x r o hx => ?_, fun a _ => ?_, fun w hw i hi => ?_, rfl,
-    fun r ls hl j hj => ?_⟩, hwf'⟩
+    fun r ls hl j hj => ?_, hm.df⟩, hwf'⟩
   · have := hrg r (mem_allRegs r)
     rw [hv] at this
     simp only [Bool.or_eq_true, beq_iff_eq, Option.any_eq_true, beq_iff_eq] at this

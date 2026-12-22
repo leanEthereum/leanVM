@@ -3,6 +3,7 @@ module
 public import ProverAsm.Keccak.X64.HashMany.Head
 public meta import ProverAsm.Keccak.X64.HashMany.Head
 public import ProverAsm.Keccak.X64.HashMany.Bridge
+public import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # The whole blocks of a group of `hash_many_from_state_uninit`
@@ -120,15 +121,16 @@ end
     (60, .var 34), (61, .var 35), (62, .var 36), (63, .var 37)] ++
   (List.range 100).map fun q => (200 + q, .var (100 + q / 4))
 
+set_option maxHeartbeats 0 in
 sym_walk wGroup := run code (jumpTable code) [232, 378] groupC.i groupC.S
 
-theorem group_block_ok : edgeOk2 σgb groupC blockC 10 wGroup.S2 [(9, 0, 3136)] = true := by
-  decide +kernel
+theorem group_block_ok : edgeOk2 σgb groupC blockC 10 wGroup.S2 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 50) (by decide +kernel)
 
 theorem group_block_writes : writesWithin wGroup.S2 [(9, 0, 3136)] = true := by decide +kernel
 
-public theorem group_tail_ok : edgeOk2 σgt groupC tailC 10 wGroup.S3 [(9, 0, 3136)] = true := by
-  decide +kernel
+public theorem group_tail_ok : edgeOk2 σgt groupC tailC 10 wGroup.S3 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 200) (by decide +kernel)
 
 public theorem group_tail_writes : writesWithin wGroup.S3 [(9, 0, 3136)] = true := by decide +kernel
 

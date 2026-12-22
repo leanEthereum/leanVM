@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Keccak.X64.HashMany.Tail
+public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverAsm.Keccak.X64.HashMany.Tail
 
 /-!
@@ -127,8 +128,8 @@ def laneChk (c : Nat) (S : SState) : Bool :=
 /-- The closed checks of word `c`'s walk `lv`. -/
 def iterOk (c : Nat) (lv : List Leaf) : Bool :=
   lv.all (fun lf => noCall lf.stop) && lv.all (iterLeaf c lv) &&
-    edgeOk2 (σnx c (leafAt lv 247)) (twC c) (twC (c + 1)) 10 (leafAt lv 247) [(9, 0, 3136)] &&
-    edgeOk2 (laneσ c (leafAt lv 285)) (twC c) partC 10 (leafAt lv 285) [(9, 0, 3136)] &&
+    edgeOkF 60 (σnx c (leafAt lv 247)) (twC c) (twC (c + 1)) 10 (leafAt lv 247) [(9, 0, 3136)] &&
+    edgeOkF 60 (laneσ c (leafAt lv 285)) (twC c) partC 10 (leafAt lv 285) [(9, 0, 3136)] &&
     laneChk c (leafAt lv 247) && laneChk c (leafAt lv 285)
 
 /-- State `s` with the first `c` words of `inp` from `off` XORed into its lanes. -/
@@ -179,13 +180,14 @@ end
 
 end
 
+set_option maxHeartbeats 0 in
 sym_walk wTail := run code (jumpTable code) [247, 285] tailC.i tailC.S
 
-theorem tail_part_ok : edgeOk2 σtp tailC partC 10 wTail.S0 [(9, 0, 3136)] = true := by
-  decide +kernel
+theorem tail_part_ok : edgeOk2 σtp tailC partC 10 wTail.S0 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 78) (by decide +kernel)
 
-theorem tail_loop_ok : edgeOk2 σtw tailC (twC 0) 10 wTail.S1 [(9, 0, 3136)] = true := by
-  decide +kernel
+theorem tail_loop_ok : edgeOk2 σtw tailC (twC 0) 10 wTail.S1 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 60) (by decide +kernel)
 
 theorem tail_writes : writesWithin wTail.S0 [(9, 0, 3136)] = true ∧
     writesWithin wTail.S1 [(9, 0, 3136)] = true := by decide +kernel
@@ -604,6 +606,8 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
   have hv := tw_atoms hA h4 hwl
   simp only [iterOk, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨hnc, hlv⟩, he1⟩, he2⟩, hc1⟩, hc2⟩ := hok
+  replace he1 := edgeOk2_of_edgeOkF he1
+  replace he2 := edgeOk2_of_edgeOkF he2
   have hreg9 : ((twC c).envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     show ((twC c).regions g)[9]? = _
     rw [Cut.regions_get, twC_rs c 9 (by decide), frameC_rs]

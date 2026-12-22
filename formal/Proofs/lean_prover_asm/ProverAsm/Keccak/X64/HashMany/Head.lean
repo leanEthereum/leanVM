@@ -223,6 +223,7 @@ end
 
 end
 
+set_option maxHeartbeats 0 in
 sym_walk wHead := run code (jumpTable code) [167, 1840] frameC.i frameC.S
 
 @[expose] public section

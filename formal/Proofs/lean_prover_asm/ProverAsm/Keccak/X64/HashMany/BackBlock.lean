@@ -51,13 +51,14 @@ def σbt : List (Nat × Sym) := (List.range 100).map fun q => (200 + q, laneSym 
 
 end
 
+set_option maxHeartbeats 0 in
 sym_walk wBack := run code (jumpTable code) [378, 232] backC.i backC.S
 
-theorem back_block_ok : edgeOk2 σbb backC blockC 10 wBack.S0 [(9, 0, 3136)] = true := by
-  decide +kernel
+theorem back_block_ok : edgeOk2 σbb backC blockC 10 wBack.S0 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 50) (by decide +kernel)
 
-public theorem back_tail_ok : edgeOk2 σbt backC tailC 10 wBack.S0 [(9, 0, 3136)] = true := by
-  decide +kernel
+public theorem back_tail_ok : edgeOk2 σbt backC tailC 10 wBack.S0 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 200) (by decide +kernel)
 
 public theorem back_writes : writesWithin wBack.S0 [(9, 0, 3136)] = true := by decide +kernel
 

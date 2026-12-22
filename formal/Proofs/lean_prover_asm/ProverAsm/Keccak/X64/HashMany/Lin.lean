@@ -289,6 +289,7 @@ theorem refuted_leaf [Host] {env : Env} {atom : Sym → Option Lin} {m L X : Nat
 /-- A stop that is not a call. -/
 def noCall : Stop → Bool
   | .call _ _ => false
+  | .callAt _ _ => false
   | _ => true
 
 /-- **No leaf a call**: the walk's return addresses hold. -/

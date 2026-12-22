@@ -98,6 +98,7 @@ def noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 def Pf (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop := fun g _ => g 40 = alignedBase m0
 
 -- The walk from the entry to the cut after the prologue.
+set_option maxHeartbeats 0 in
 sym_walk wEntry := run code (jumpTable code) [10] entryC.i entryC.S
 
 /-- The edge's ghosts: the aligned frame's base, as the walk computed it. -/

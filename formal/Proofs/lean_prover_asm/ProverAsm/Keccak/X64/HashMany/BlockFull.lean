@@ -60,10 +60,11 @@ end
 
 end
 
+set_option maxHeartbeats 0 in
 sym_walk wBlock := run code (jumpTable code) [490] blockC.i blockC.S
 
-theorem block_full_ok : edgeOk2 [] blockC fullC 14 wBlock.S136 [(9, 0, 3136)] = true := by
-  decide +kernel
+theorem block_full_ok : edgeOk2 [] blockC fullC 14 wBlock.S136 [(9, 0, 3136)] = true :=
+  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
 theorem block_writes : writesWithin wBlock.S136 [(9, 0, 3136)] = true := by decide +kernel
 
