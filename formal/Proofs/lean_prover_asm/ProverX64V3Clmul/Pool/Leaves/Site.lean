@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Pool.Leaves.Mem
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Runtime.Footprint
 public import Elf.X64.Sym.Run
+import ProverAsm.Heavy
 
 /-!
 # `build_leaves`' dispatch: the pool's obligations and the site
@@ -252,5 +253,9 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     leavesAll, leavesJob, List.range_eq_range']
 
 end
+
+#guard_axioms leaves_site
+#guard_axioms leaves_commute
+#guard_axioms leaves_invFrame
 
 end ProverX64V3Clmul.Pool.Leaves
