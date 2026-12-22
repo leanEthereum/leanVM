@@ -93,14 +93,14 @@ def RowKind.callOnce : RowKind → Label
 
 /-- A closure's vtable at `vt`, as the pinned assembly's `.rodata` holds it: no drop, size `8`,
 alignment `8`, then `call_once`, `call_mut` and `call`. -/
-def ClosureVtableAt [Labels] (d : DataMem) (vt : BitVec 64) (callOnce call : Label) : Prop :=
+def ClosureVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) (callOnce call : Label) : Prop :=
   WordAt d vt 8 0 ∧ WordAt d (vt + 8#64) 8 8 ∧ WordAt d (vt + 16#64) 8 8 ∧
-    WordAt d (vt + 24#64) 8 (label callOnce).toBitVec.toNat ∧
-    WordAt d (vt + 32#64) 8 (label call).toBitVec.toNat ∧
-    WordAt d (vt + 40#64) 8 (label call).toBitVec.toNat
+    WordAt d (vt + 24#64) 8 (Kraken.label! callOnce).toBitVec.toNat ∧
+    WordAt d (vt + 32#64) 8 (Kraken.label! call).toBitVec.toNat ∧
+    WordAt d (vt + 40#64) 8 (Kraken.label! call).toBitVec.toNat
 
 /-- The vtable of a table's dispatch. -/
-def AppendVtableAt [Labels] (k : RowKind) (d : DataMem) (vt : BitVec 64) : Prop :=
+def AppendVtableAt [Kraken.Labels] (k : RowKind) (d : DataMem) (vt : BitVec 64) : Prop :=
   ClosureVtableAt d vt k.callOnce k.trampoline
 
 /-- The table's rows, `2^14` to a chunk: row `i` of the chunks at `chunkPtr`. -/
@@ -182,11 +182,11 @@ def AppendLayout.Reads (k : RowKind) (L : AppendLayout) (p : BitVec 64) : Prop :
     ∃ t < L.n, InRange (L.src t) (k.size * L.len t) p ∨ InRange (L.offs t) (4 * L.m t) p
 
 /-- The job of a table's dispatch: its `n` tasks. -/
-def appendJob [Labels] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Job :=
-  ⟨data, vt, n, label k.trampoline⟩
+def appendJob [Kraken.Labels] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Job :=
+  ⟨data, vt, n, Kraken.label! k.trampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem append_jobAt [Labels] {k : RowKind} {d : DataMem} {p data vt : BitVec 64} {n : Nat}
+theorem append_jobAt [Kraken.Labels] {k : RowKind} {d : DataMem} {p data vt : BitVec 64} {n : Nat}
     (h0 : data ≠ 0) (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n) (hvt : AppendVtableAt k d vt) :
@@ -297,7 +297,7 @@ theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree 
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec S T (appendJob k data vt n) cell Inv J (appendEff k chunkPtr bytes pos len n)
       Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
       (AppendPost k chunkPtr bytes pos n S) := by
@@ -434,7 +434,7 @@ theorem append_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceF
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec S T (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
       (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ L.J k p)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S) :=

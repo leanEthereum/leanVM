@@ -35,8 +35,8 @@ Each lemma states, for a Rust-shaped model of the task, that every tiling of the
 
 | Site (trampoline) | Dispatch | Schema | A task writes / reads | Lemma |
 | --- | --- | --- | --- | --- |
-| `witness::run::{closure#1}` | `for_each(shape.n_blocks())` | disjoint writes, a slot per block | writes block `g`'s slot of the extent and its instances' words of every committed lane (`Column::write`, by `SendPtr`), or the padding block's; reads its inputs | `blocks_deterministic` |
-| `Witness::from_committed::{closure#1}` | `for_each(written)` | disjoint writes, a slot per block | writes block `g`'s slot; reads the committed lanes' words of its instances; allocates its inputs | `blocks_deterministic` |
+| `witness::run::{closure#1}` | `for_each(shape.n_blocks())` | disjoint writes, a slot per block | writes block `g`'s slot of the extent and its instances' words of every committed lane (`Column::write`, by `SendPtr`), or the padding block's; reads its inputs | `blocks_deterministic`; on the machine, `run_site` (`ProverAsm.Runtime.BlocksSite`), up to the trampoline's `JobSpec` |
+| `Witness::from_committed::{closure#1}` | `for_each(written)` | disjoint writes, a slot per block | writes block `g`'s slot; reads the committed lanes' words of its instances; allocates its inputs | `blocks_deterministic`; on the machine, `fromCommitted_site` (`ProverAsm.Runtime.BlocksSite`), up to the trampoline's `JobSpec` |
 | `prover::Round::pass` for `Round::fold` | `map_reduce_with_state(segments·tasks)`, combine `Sums::merge` | both | writes its rows `[(live·segment + group·t)·ROW, … + n·ROW)` of `dst` (by `SendPtr`); folds `Sums` (XOR); scratch: its rows buffer | `roundPass_deterministic`, its layout `passConsecutive` |
 | `prover::Round::pass` for `Layer::table` | same | both | same | `roundPass_deterministic` |
 | `prover::Layer::skip_sums` | `map_reduce_with_state(rounds·written)`, XOR | XOR reduce | folds `add_mul(skip.get(…), groups[2·row + half])` into its polynomials; scratch: a `SkipBlock`; reads the layer's block | `xorReduce_deterministic` |

@@ -58,11 +58,11 @@ def fillCallOnce : Label :=
 def fillConst : Label := ".LCPI724_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
-def FillVtableAt [Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
+def FillVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
   WordAt d vt 8 0 ∧ WordAt d (vt + 8#64) 8 8 ∧ WordAt d (vt + 16#64) 8 8 ∧
-    WordAt d (vt + 24#64) 8 (label fillCallOnce).toBitVec.toNat ∧
-    WordAt d (vt + 32#64) 8 (label fillTrampoline).toBitVec.toNat ∧
-    WordAt d (vt + 40#64) 8 (label fillTrampoline).toBitVec.toNat
+    WordAt d (vt + 24#64) 8 (Kraken.label! fillCallOnce).toBitVec.toNat ∧
+    WordAt d (vt + 32#64) 8 (Kraken.label! fillTrampoline).toBitVec.toNat ∧
+    WordAt d (vt + 40#64) 8 (Kraken.label! fillTrampoline).toBitVec.toNat
 
 /-- The dispatch's layout: the environment's addresses, the output at `base` (`n` entries), `high`
 at `hp` (`H` entries), `low` at `lp` (`L` entries), and `rows` rows of `high` per chunk. -/
@@ -124,7 +124,7 @@ structure FillOk (y : FillLayout) : Prop where
 /-- The job's invariant: the environment's words, the layout's conditions, the three tables mapped,
 the constant mapped and 32-aligned, and the words and the constant not wrapping around and apart
 from the output. -/
-structure FillInv [Labels] (y : FillLayout) (d : DataMem) : Prop where
+structure FillInv [Kraken.Labels] (y : FillLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   ok : FillOk y
   out_mapped : Mapped d y.base (24 * y.n)
@@ -138,15 +138,15 @@ structure FillInv [Labels] (y : FillLayout) (d : DataMem) : Prop where
 
 /-- The job's bytes, which the trampoline's stack must not hold: the tables, the words and the
 constant. -/
-def FillJ [Labels] (y : FillLayout) (p : BitVec 64) : Prop :=
+def FillJ [Kraken.Labels] (y : FillLayout) (p : BitVec 64) : Prop :=
   y.Out p ∨ y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange (addrOf fillConst) 32 p
 
 /-- The job that the dispatch publishes. -/
-def fillJob [Labels] (y : FillLayout) (vt : BitVec 64) : Job :=
-  ⟨y.data, vt, y.tasks, label fillTrampoline⟩
+def fillJob [Kraken.Labels] (y : FillLayout) (vt : BitVec 64) : Job :=
+  ⟨y.data, vt, y.tasks, Kraken.label! fillTrampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem fill_jobAt [Labels] {d : DataMem} {p vt : BitVec 64} {y : FillLayout} (h0 : y.data ≠ 0)
+theorem fill_jobAt [Kraken.Labels] {d : DataMem} {p vt : BitVec 64} {y : FillLayout} (h0 : y.data ≠ 0)
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 y.data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 y.tasks)
@@ -348,7 +348,7 @@ theorem fill_kept (mul : BitVec 192 → BitVec 192 → BitVec 192) (y : FillLayo
 
 /-- **The invariant reads no byte that a claim writes**: the words and the constant lie outside
 the output, and the tables stay mapped. -/
-theorem fill_invFrame [Labels] (y : FillLayout) : InvFrame (FillInv y) (fillW y) := by
+theorem fill_invFrame [Kraken.Labels] (y : FillLayout) : InvFrame (FillInv y) (fillW y) := by
   intro d d' h hk hs
   have hout : ∀ q, ¬ y.Out q → d'.get? q = d.get? q := fun q hq ↦
     hs q fun ⟨c, hc⟩ ↦ hq hc.out
@@ -391,7 +391,7 @@ theorem fill_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
     (hok : FillOk y)
     (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec S T (fillJob y vt) cell (FillInv y) (FillJ y) (fillEff mul y) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ FillJ y p)
       (FillPost mul y S) := by

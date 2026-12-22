@@ -64,11 +64,11 @@ def mleEval : Label := "_RNCNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multiline
 def mleConst : Label := ".LCPI721_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
-def MleVtableAt [Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
+def MleVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
   WordAt d vt 8 0 ∧ WordAt d (vt + 8#64) 8 16 ∧ WordAt d (vt + 16#64) 8 8 ∧
-    WordAt d (vt + 24#64) 8 (label mleCallOnce).toBitVec.toNat ∧
-    WordAt d (vt + 32#64) 8 (label mleTrampoline).toBitVec.toNat ∧
-    WordAt d (vt + 40#64) 8 (label mleTrampoline).toBitVec.toNat
+    WordAt d (vt + 24#64) 8 (Kraken.label! mleCallOnce).toBitVec.toNat ∧
+    WordAt d (vt + 32#64) 8 (Kraken.label! mleTrampoline).toBitVec.toNat ∧
+    WordAt d (vt + 40#64) 8 (Kraken.label! mleTrampoline).toBitVec.toNat
 
 /-- The dispatch's layout: the environment's addresses, the `T` slots at `slots`, `high` at `hp`
 (`H` entries), the `W8` `Weights8`s of `low` at `wp`, the table at `tp` (`tl` words), and
@@ -125,7 +125,7 @@ structure MleOk (y : MleLayout) : Prop where
 /-- The job's invariant: the environment's words and the byte `low_vars`, the layout's conditions,
 the slots and the tables mapped, the constant mapped and 16-aligned, and the words, the byte and the
 constant not wrapping around and apart from the slots. -/
-structure MleInv [Labels] (y : MleLayout) (d : DataMem) : Prop where
+structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   lv_byte : WordAt d y.lvp 1 y.lv
   ok : MleOk y
@@ -141,16 +141,16 @@ structure MleInv [Labels] (y : MleLayout) (d : DataMem) : Prop where
   const_apart : ∀ i < 16, ¬ y.Slots (addrOf mleConst + BitVec.ofNat 64 i)
 
 /-- The job's bytes, which the trampoline's stack must not hold. -/
-def MleJ [Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
+def MleJ [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
   y.Slots p ∨ y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
     InRange (addrOf mleConst) 16 p
 
 /-- The job that the dispatch publishes. -/
-def mleJob [Labels] (y : MleLayout) (vt : BitVec 64) : Job :=
-  ⟨y.data, vt, y.rows, label mleTrampoline⟩
+def mleJob [Kraken.Labels] (y : MleLayout) (vt : BitVec 64) : Job :=
+  ⟨y.data, vt, y.rows, Kraken.label! mleTrampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem mle_jobAt [Labels] {d : DataMem} {p vt : BitVec 64} {y : MleLayout} (h0 : y.data ≠ 0)
+theorem mle_jobAt [Kraken.Labels] {d : DataMem} {p vt : BitVec 64} {y : MleLayout} (h0 : y.data ≠ 0)
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 y.data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 y.rows)
@@ -313,7 +313,7 @@ theorem mle_kept (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (c : Clai
   · exact fun _ h ↦ h
 
 /-- **The invariant reads no byte that a claim writes**. -/
-theorem mle_invFrame [Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW y) := by
+theorem mle_invFrame [Kraken.Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW y) := by
   intro d d' h hk hs
   have hout : ∀ q, ¬ y.Slots q → d'.get? q = d.get? q := fun q hq ↦
     hs q fun ⟨c, hc⟩ ↦ hq (slot_in h.ok hc.1 hc.2)
@@ -416,7 +416,7 @@ theorem mle_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec S y.T (mleJob y vt) cell (MleInv y) (MleJ y) (mleEff ev y) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ MleJ y p)
       (MlePost ev y S) := by

@@ -332,7 +332,7 @@ theorem regions_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
     (hjob : JobSpec S T job cell Inv J (regionsEff f n) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
       (RegionsPost f n S) := by

@@ -124,12 +124,12 @@ def CountsLayout.Reads (C : CountsLayout) (p : BitVec 64) : Prop :=
   ∃ a, C.words a ∧ InRange a 8 p
 
 /-- The fixups' job: `⌈L / w⌉` tasks. -/
-def finishFixupsJob [Labels] (data vt : BitVec 64) (w L : Nat) : Job :=
-  ⟨data, vt, (L + w - 1) / w, label finishFixupsTrampoline⟩
+def finishFixupsJob [Kraken.Labels] (data vt : BitVec 64) (w L : Nat) : Job :=
+  ⟨data, vt, (L + w - 1) / w, Kraken.label! finishFixupsTrampoline⟩
 
 /-- The count pass's job: `⌈P / 4096⌉` tasks. -/
-def finishCountsJob [Labels] (data vt : BitVec 64) (P : Nat) : Job :=
-  ⟨data, vt, (P + 4096 - 1) / 4096, label finishCountsTrampoline⟩
+def finishCountsJob [Kraken.Labels] (data vt : BitVec 64) (P : Nat) : Job :=
+  ⟨data, vt, (P + 4096 - 1) / 4096, Kraken.label! finishCountsTrampoline⟩
 
 /-! ## `u32` words -/
 
@@ -251,7 +251,7 @@ theorem finishFixups_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRac
     (hinv : InvFrame Inv (fixupsW fx w L))
     (hjob : JobSpec S T (finishFixupsJob data vt w L) cell Inv J
       (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
       (FinishFixupsPost fx L S) := by
@@ -315,7 +315,7 @@ theorem finishFixups_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpe
     {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
     (hjob : JobSpec S T (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
       (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ ∀ p, scratch m (S + drainFrame) p → ¬ F.J fx p)
       (FinishFixupsPost fx F.L S) :=
@@ -460,7 +460,7 @@ theorem finishCounts_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRac
     (hinv : InvFrame Inv (countsW tot seg K P))
     (hjob : JobSpec S T (finishCountsJob data vt P) cell Inv J
       (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
       (FinishCountsPost tot seg K P S) := by
@@ -517,7 +517,7 @@ theorem finishCounts_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpe
     {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hjob : JobSpec S T (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
       (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq) :
-    Spec (label drainLabel)
+    Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ C.J p)
       (FinishCountsPost C.tot C.seg C.K C.P S) :=
