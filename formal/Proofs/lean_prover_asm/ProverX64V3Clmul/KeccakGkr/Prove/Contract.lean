@@ -36,7 +36,8 @@ script on a sponge and the proof's bytes, as the code does.
   blocks, and the runtime's memory; the round constants; the pool between two dispatches;
 - `ProvePost`: the opening at RDI and the transcript after `drive` of the model's script, memory
   changed only in the opening, the transcript and its proof's block, the runtime's memory, the
-  stack and where it was unmapped; the live blocks kept but the proof's, the opening's two new;
+  stack and where it was unmapped; the runtime owning only what it owned, what was unmapped and the
+  proof's old block; the live blocks kept but the proof's, the opening's two new;
 - `ProveSpec`: the contract, a `SpecOrStop` (the function panics on a bad shape or a failed
   allocation, which are stop entries).
 -/
@@ -149,7 +150,8 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat 
 /-- **`Witness::prove`'s postcondition**: `drive` of the model's script, with the layer prover
 `pl`, returns the opening `o` and the transcript `sp'`, `pf'`; the opening at RDI, the transcript at
 RDX; memory changed only in the opening, the transcript and its proof's block, the runtime's memory,
-the stack and where it was unmapped. -/
+the stack and where it was unmapped; the runtime owning only what it owned, what was unmapped and
+the proof's old block (`RtPost`'s `G` also names the opening and the transcript, which it writes). -/
 def ProvePost (rt : Runtime) (S : Nat) (σ : RtState)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim)
     (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (committed : Array K) (output : OutputClaim)
@@ -159,6 +161,7 @@ def ProvePost (rt : Runtime) (S : Nat) (σ : RtState)
     ∃ σ' pv, RtPost rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
         InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p) m m' ∧
       m'.df = false ∧
+      (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p) ∧
       ProverStateAt σ' m'.dmem (reg m .rdx) sp' pf' os { h with proof := pv } ∧
       KeccakOpeningAt (fun p ↦ σ'.own p → False) m'.dmem (reg m .rdi) o.point o.slices ∧
       ∀ b ∈ σ.live, b ∉ h.proof.block 1 → b ∈ σ'.live

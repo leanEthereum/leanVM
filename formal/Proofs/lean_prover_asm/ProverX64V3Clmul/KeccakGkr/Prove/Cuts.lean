@@ -165,7 +165,7 @@ def shapeRegs : List (Reg64 × Sym) :=
 def c32 : Cut2 := base 32 ((.rax, .var 57) :: shapeRegs) argWords
 
 /-- After it: AX the remainder and the quotient (ghost `32`). -/
-def c33 : Cut2 := base 33 ((.rax, .var 32) :: shapeRegs) argWords
+def c33 : Cut2 := base 33 ((.rax, .var 32) :: shapeRegs) argWords 64
 
 /-- **Before the second division** (directive `54`): RAX as before the first (ghost `58`). -/
 def c54 : Cut2 := base 54 ((.rax, .var 58) :: shapeRegs) argWords
@@ -364,6 +364,12 @@ movzbl %al, %eax`): `24`. -/
 def isZ24 : Sym → Bool
   | .un (.zext .W8) .W32 (.bin .merge .W8 _ (.lit 24)) => true
   | _ => false
+
+/-- `sample_vec`'s count after the second division, `seg_log`: the bit length of `q - 1` for the
+quotient `q` (ghost `34`). -/
+def segS : Sym :=
+  .bin .sub .W64 (.lit 64)
+    (.un .clz .W64 (.bin .sub .W64 (.un (.zext .W8) .W32 (.var 34)) (.lit 1)))
 
 /-- The state after `divb`: RAX the ghost `j`, which the edge into the division made its value
 (`step_divb` leaves RAX unknown), the flags unknown. -/

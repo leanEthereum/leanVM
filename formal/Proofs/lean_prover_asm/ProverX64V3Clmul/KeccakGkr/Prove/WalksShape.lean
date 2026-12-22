@@ -69,6 +69,20 @@ theorem w33_ok :
     w33.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w33.S1 lim0 = true ∧
     isZ24 (regOf w33.S1 .rax) = true := by
   heavy_decide
+/-- `w33`'s call of `sample_vec` (`depth` above `12`): RSP, `out`, the transcript, no
+challenge; the writes in the frame. -/
+theorem w33_call :
+    w33.S2.reg .rsp = some (.ptr 0 8) ∧ w33.S2.reg .rdi = some (.ptr 0 488) ∧
+    w33.S2.reg .rsi = some (.ptr 3 0) ∧ w33.S2.reg .rdx = some (.lit 0) ∧
+    writesWithin w33.S2 lim0 = true := by
+  heavy_decide
+/-- `w55`'s call of `sample_vec`: RSP, `out`, the transcript, `seg_log` challenges; the writes
+in the frame. -/
+theorem w55_call :
+    w55.S0.reg .rsp = some (.ptr 0 8) ∧ w55.S0.reg .rdi = some (.ptr 0 488) ∧
+    w55.S0.reg .rsi = some (.ptr 3 0) ∧ w55.S0.reg .rdx = some segS ∧
+    writesWithin w55.S0 lim0 = true := by
+  heavy_decide
 /-- The second division's edge: RAX its result (ghost `34`). -/
 theorem e55 : edgeOkF 18 [] c54 c55 8 (afterDivb c54.S 34) [] = true := by heavy_decide
 theorem e55_cov : (c54.dirty ++ []).all (covered [] [] c54 c55) = true := by heavy_decide

@@ -50,16 +50,17 @@ def SampleVecPre (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : Lis
       h.blocks) ∧
     NotOwned σ [(reg m .rdi, 24), (reg m .rsi, psSize), (rcAddr, rcSize)]
 
-/-- `sample_vec`'s postcondition: the challenges `(Commit.X64.sampledN sp n).1` at `out`, the transcript's
-sponge `(Commit.X64.sampledN sp n).2`, its proof, openings and heap unchanged; memory changed only in `out`,
-the transcript's 288 bytes, the runtime's memory, the stack and where it was unmapped, and the
-runtime owning neither `out` nor the transcript; the live blocks the same, and for `n > 0` the
-vector's new block among them. -/
+/-- `sample_vec`'s postcondition: the challenges `(Commit.X64.sampledN sp n).1` at `out`, the
+transcript's sponge `(Commit.X64.sampledN sp n).2`, its proof, openings and heap unchanged; memory
+changed only in `out`, the transcript's 288 bytes, the runtime's memory, the stack and where it was
+unmapped (`RtPost`'s `G` names the two objects it writes); the runtime owning only what it owned or
+what was unmapped, as it frees nothing; the live blocks the same, and for `n > 0` the vector's new
+block among them. -/
 def SampleVecPost (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat
   ∃ σ', RtPost rt N σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi) psSize p)
-      m m' ∧ m'.df = false ∧ NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, psSize)] ∧
+      m m' ∧ m'.df = false ∧ (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     TranscriptTier.ProverStateAt σ' m'.dmem (reg m .rsi) (Commit.X64.sampledN sp n).2 pf os h ∧
     VecEAt (fun _ ↦ True) m'.dmem (reg m .rdi) (Commit.X64.sampledN sp n).1 ∧
     ∃ cap ptr : Nat, ProverAsm.Runtime.WordAt m'.dmem (reg m .rdi) 8 cap ∧

@@ -179,13 +179,14 @@ def P32 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def P33 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PS c g d ∧ g 32 = BitVec.ofNat 64 (24 / c.w.shape.depth)
 
-/-- Before the second division: AX `24` (ghost `58`), its quotient ghost `34`. -/
+/-- Before the second division (`depth` at most `12`: a segment bit): AX `24` (ghost `58`), its
+quotient ghost `34`. -/
 def P54 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS c g d ∧ g 34 = BitVec.ofNat 64 (24 / c.w.shape.depth) ∧ g 58 = 24#64
+  PS c g d ∧ c.w.shape.depth ≤ 12 ∧ g 34 = BitVec.ofNat 64 (24 / c.w.shape.depth) ∧ g 58 = 24#64
 
 /-- After it: RAX the quotient (ghost `34`). -/
 def P55 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS c g d ∧ g 34 = BitVec.ofNat 64 (24 / c.w.shape.depth)
+  PS c g d ∧ c.w.shape.depth ≤ 12 ∧ g 34 = BitVec.ofNat 64 (24 / c.w.shape.depth)
 
 end
 
@@ -238,7 +239,8 @@ theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 
     ((alignFact 0 16).1.eval env).toNat < (alignFact 0 16).2 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hal := he.rsp16
-  show (BinOp.apply .and .W64 ((Sym.ptr 0 ((0 : Nat) : Int)).eval env) (BitVec.ofNat 64 15)).toNat < 1
+  show (BinOp.apply .and .W64 ((Sym.ptr 0 ((0 : Nat) : Int)).eval env)
+    (BitVec.ofNat 64 15)).toNat < 1
   rw [eval_ptr h0 0, BitVec.add_zero]
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
   rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, h4]
@@ -283,8 +285,9 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   obtain ⟨r0, r1, r3, hW, hz⟩ := wEntry_ok
   have hle : ∀ {n : Nat}, n < 2 ^ 64 →
-      (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit n)) (.cmp .eq .W64 (.load 2 72 8) (.lit n))).eval
-        (entryC.envAt k (gE c) c.m0) = decide (c.w.shape.depth ≤ n) :=
+      (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit n))
+        (.cmp .eq .W64 (.load 2 72 8) (.lit n))).eval (entryC.envAt k (gE c) c.m0) =
+        decide (c.w.shape.depth ≤ n) :=
     fun hn ↦ le_cond hdep (by omega) hn
   refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
@@ -328,7 +331,8 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
     (hp : Placed code k) (he : Entry c) (hcode : WitnessProve.code[A.i]? = some (divbDir .r14))
     (hBi : B.i = A.i + 1)
     (hB0 : B.rs[0]? = some (17, 2016)) (hlen : B.rs.length ≤ 8)
-    (hal : B.aliases = []) (hbd : B.bounds = [alignFact 0 16]) (hr14 : A.S.reg .r14 = some (.var 30))
+    (hal : B.aliases = []) (hbd : B.bounds = [alignFact 0 16])
+    (hr14 : A.S.reg .r14 = some (.var 30))
     (hok : edgeOkF 18 [] A B 8 (afterDivb A.S j) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
@@ -378,7 +382,8 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
   have hg : gOf [] (A.envAt k g d) = g := funext fun _ ↦ rfl
   have hn := At2.nextF (B := B) (P' := PB) (H' := NoH) hA hm3 (by rw [hps, hBi, Nat.add_assoc])
     hok (fresh2_none hlen) (fun q hq ↦ by rw [hal] at hq; cases hq) (fun q hq ↦ ?_)
-    (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h) (by rw [hg]; exact hP _ hdm (hms.df.trans hm.df.symm))
+    (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h)
+    (by rw [hg]; exact hP _ hdm (hms.df.trans hm.df.symm))
   · rw [hg] at hn
     exact .done _ hn
   · rw [hbd, List.mem_singleton] at hq
@@ -402,10 +407,10 @@ theorem c32_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
 theorem c54_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st') st := by
-  obtain ⟨hP, h34, h58⟩ := hA.p
+  obtain ⟨hP, h12, h34, h58⟩ := hA.p
   exact div_step (j := 34) hp he code_54 rfl rfl (Nat.le_refl _) rfl rfl rfl e55 e55_cov hA
     hP.g30 h34 (by rw [hA.m.regs .rax (.var 58) rfl]; exact h58)
-    fun d hd hdf ↦ ⟨⟨hdf.trans hP.df, hP.g30, hP.g31, hd ▸ hP.keep⟩, h34⟩
+    fun d hd hdf ↦ ⟨⟨hdf.trans hP.df, hP.g30, hP.g31, hd ▸ hP.keep⟩, h12, h34⟩
 
 end
 
