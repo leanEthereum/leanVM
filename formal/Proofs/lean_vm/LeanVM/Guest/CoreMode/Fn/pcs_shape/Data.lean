@@ -104,6 +104,10 @@ def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
 
 /-! ## The static guarantees the return sets rest on (`FnReg.semPostOf`) -/
 
+/-- What an obligation cites of one callee's heap signature: the callee, and the cells, runs, pointer facts and
+pointer runs it guarantees at return. -/
+abbrev CalleePost : Type := FnId × List CCell × List CRun × List (CCell × List ℕ) × List (CRun × List ℕ)
+
 /-- The fold rounds' arms, by grind bits. -/
 def foldArmIds : List FnId :=
   [fn_idx% «pcs_fold_rounds__L0», fn_idx% «pcs_fold_rounds__L1», fn_idx% «pcs_fold_rounds__L2»,
@@ -119,48 +123,48 @@ def closingIds : List FnId :=
     fn_idx% «pcs_closing__L4», fn_idx% «pcs_closing__L5»]
 
 /-- Each fold arm guarantees the challenges' run at `alphas`, below `rounds_g`'s exponent. -/
-def foldPosts : List (FnId × List CCell × List CRun) :=
-  foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩])
+def foldPosts : List CalleePost :=
+  foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩], [], [])
 
 /-- The closing's arm of `k + 1` rounds guarantees the `k + 1` cells at `tail`. -/
-def closingPosts : List (FnId × List CCell × List CRun) :=
-  (List.range 5).map fun k ↦ (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [])
+def closingPosts : List CalleePost :=
+  (List.range 5).map fun k ↦ (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [], [], [])
 
 /-- `squeeze_point_from`'s arm of `mu` words guarantees them at `point`: as cells in its two smallest sizes, as one
 run from the third on. -/
-def pointPosts : List (FnId × List CCell × List CRun) :=
+def pointPosts : List CalleePost :=
   (List.range pcsMus).map fun m ↦ (spfName (m + pcsMuMin),
     (if m < 2 then (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell) else []),
-    (if m < 2 then [] else [slotRun 2 (m + pcsMuMin)]))
+    (if m < 2 then [] else [slotRun 2 (m + pcsMuMin)]), [], [])
 
 /-- `level_positions`' arm of a pair guarantees the positions' runs at `queries`. -/
-def positionsPosts : List (FnId × List CCell × List CRun) :=
+def positionsPosts : List CalleePost :=
   (List.range pcsPairs).map fun p ↦
     (specId levelPositionsS [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [],
-      positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p))
+      positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p), [], [])
 
 /-- A tree guarantees the folds' run past the positions, below `n_g`'s exponent. -/
-def treePost (t : FnId) : FnId × List CCell × List CRun := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩])
+def treePost (t : FnId) : CalleePost := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩], [], [])
 
 /-- `plus_one_run`'s arm of a size guarantees the run of as many cells at `out`. -/
-def plusPosts : List (FnId × List CCell × List CRun) :=
+def plusPosts : List CalleePost :=
   (List.range (guest_const% PCS_N_SIZES)).map fun a ↦
-    (plusOneRunNames.getD (pcsMinVars + a) 0, [], [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩])
+    (plusOneRunNames.getD (pcsMinVars + a) 0, [], [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩], [], [])
 
 /-- What level `0`'s return obligation cites of its callees. -/
-def firstPosts : List (FnId × List CCell × List CRun) :=
+def firstPosts : List CalleePost :=
   foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L1_L6»]
 
 /-- What a level between's return obligation cites of its callees. -/
-def levelPosts : List (FnId × List CCell × List CRun) :=
+def levelPosts : List CalleePost :=
   foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L0_L5»]
 
 /-- What the final level's return obligation cites of its callees. -/
-def finalPosts : List (FnId × List CCell × List CRun) := foldPosts ++ closingPosts
+def finalPosts : List CalleePost := foldPosts ++ closingPosts
 
 /-- **The callees' static guarantees their obligations cite** (`FnReg.semPostOf`): the levels' and the final
 level's at return, `pcs_open`'s before it enters the glued weights' loop. -/
-def semPosts : List (FnId × List (FnId × List CCell × List CRun)) :=
+def semPosts : List (FnId × List CalleePost) :=
   [(fn_idx% «pcs_level__L1_L6», firstPosts), (fn_idx% «pcs_level__L0_L5», levelPosts),
     (fn_idx% «pcs_final», finalPosts), (fn_idx% «pcs_open», plusPosts)]
 

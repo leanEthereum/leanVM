@@ -80,22 +80,23 @@ theorem sem_gluedLoop : FnReg.semOf fn_idx% «pcs_open_loop1» = some gluedLoopS
 theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by decide +kernel
 
 /-- A row of `semPosts` is its function's in the registry. -/
-theorem post_entry {e : FnId × List (FnId × List CCell × List CRun)} (he : e ∈ semPosts) :
+theorem post_entry {e : FnId × List CalleePost} (he : e ∈ semPosts) :
     FnReg.semPostOf e.1 = e.2 := by
   rw [FnReg.semPostOf, lookup_of_mem semPosts_nodup (FnReg.semPosts_of_pcs_shape e he)]
   rfl
 
 /-- **Core data's signatures have the listed guarantees**: the form of `SemFnOk`'s hypothesis. -/
-def PostsOk (Cf : CFun) (L : List (FnId × List CCell × List CRun)) : Prop :=
-  ∀ p ∈ L, (∀ x ∈ p.2.1, x ∈ (Cf.sigOf p.1).post) ∧ ∀ q ∈ p.2.2, q ∈ (Cf.sigOf p.1).postR
+def PostsOk (Cf : CFun) (L : List CalleePost) : Prop :=
+  ∀ p ∈ L, (∀ x ∈ p.2.1, x ∈ (Cf.sigOf p.1).post) ∧ (∀ q ∈ p.2.2.1, q ∈ (Cf.sigOf p.1).postR) ∧
+    (∀ x ∈ p.2.2.2.1, x ∈ (Cf.sigOf p.1).postP) ∧ ∀ q ∈ p.2.2.2.2, q ∈ (Cf.sigOf p.1).postPR
 
 private theorem foldArmIds_eq : foldArmIds = foldArms := rfl
 
 /-- The fold arms' run, as the levels' return obligations take it. -/
 private theorem fold_posts {Cf : CFun} (h : PostsOk Cf foldPosts) :
     ∀ g ∈ foldArms, Own.pcs_level.countRun 3 0 5 ∈ (Cf.sigOf g).postR := fun g hg ↦
-  (h (g, [], [Own.pcs_level.countRun 3 0 5])
-    (List.mem_map.mpr ⟨g, by rw [foldArmIds_eq]; exact hg, rfl⟩)).2 _ List.mem_cons_self
+  (h (g, [], [Own.pcs_level.countRun 3 0 5], [], [])
+    (List.mem_map.mpr ⟨g, by rw [foldArmIds_eq]; exact hg, rfl⟩)).2.1 _ List.mem_cons_self
 
 /-- The closing arms' cells. -/
 private theorem closing_posts {Cf : CFun} (h : PostsOk Cf closingPosts) :
@@ -105,7 +106,7 @@ private theorem closing_posts {Cf : CFun} (h : PostsOk Cf closingPosts) :
   have hk5 : k < 5 := hk
   have he : closingIds.getD k 0 = closingTable[k].2 := by interval_cases k <;> rfl
   exact (congrArg (fun g ↦ (⟨[(3, 1)], j⟩ : CCell) ∈ (Cf.sigOf g).post) he).mp
-    ((h (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [])
+    ((h (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [], [], [])
       (List.mem_map.mpr ⟨k, List.mem_range.mpr hk5, rfl⟩)).1 _
         (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))
 
@@ -113,8 +114,8 @@ private theorem closing_posts {Cf : CFun} (h : PostsOk Cf closingPosts) :
 private theorem point_cells {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < 2, ∀ j < m + pcsMuMin,
     (⟨[(2, 1)], j⟩ : CCell) ∈ (Cf.sigOf (spfName (m + pcsMuMin))).post := by
   intro m hm j hj
-  have hmem : (spfName (m + pcsMuMin), (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell),
-      ([] : List CRun)) ∈ pointPosts :=
+  have hmem : ((spfName (m + pcsMuMin), (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell),
+      [], [], []) : CalleePost) ∈ pointPosts :=
     List.mem_map.mpr ⟨m, List.mem_range.mpr (lt_trans hm (by decide)), by simp [hm]⟩
   exact (h _ hmem).1 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
 
@@ -122,21 +123,21 @@ private theorem point_cells {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < 2,
 private theorem point_runs {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < pcsMus, 2 ≤ m →
     slotRun 2 (m + pcsMuMin) ∈ (Cf.sigOf (spfName (m + pcsMuMin))).postR := by
   intro m hm hm2
-  have hmem : (spfName (m + pcsMuMin), ([] : List CCell), [slotRun 2 (m + pcsMuMin)]) ∈ pointPosts :=
+  have hmem : ((spfName (m + pcsMuMin), [], [slotRun 2 (m + pcsMuMin)], [], []) : CalleePost) ∈ pointPosts :=
     List.mem_map.mpr ⟨m, List.mem_range.mpr hm, by simp [Nat.not_lt.mpr hm2]⟩
-  exact (h _ hmem).2 _ List.mem_cons_self
+  exact (h _ hmem).2.1 _ List.mem_cons_self
 
 /-- The positions' runs, by pair. -/
 private theorem positions_posts {Cf : CFun} (h : PostsOk Cf positionsPosts) :
     ∀ p < pcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR := fun p hp q hq ↦
-  (h (specId levelPositionsS [pairDepth p, pairCap p], [], positionsRuns (192 / pairDepth p))
-    (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2 q hq
+  (h (specId levelPositionsS [pairDepth p, pairCap p], [], positionsRuns (192 / pairDepth p), [], [])
+    (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2.1 q hq
 
 /-- A tree's folds. -/
 private theorem tree_post {Cf : CFun} {t : FnId} (h : PostsOk Cf [treePost t]) :
     Own.pcs_level.countRun 0 qFold 3 ∈ (Cf.sigOf t).postR :=
-  (h (treePost t) List.mem_cons_self).2 _ List.mem_cons_self
+  (h (treePost t) List.mem_cons_self).2.1 _ List.mem_cons_self
 
 /-- `plus_one_run`'s arms' runs. -/
 private theorem plus_posts {Cf : CFun} (h : PostsOk Cf plusPosts) : ∀ a (ha : a < plusOneArms.length),
@@ -145,8 +146,8 @@ private theorem plus_posts {Cf : CFun} (h : PostsOk Cf plusPosts) : ∀ a (ha : 
   have ha' : a < pcsNSizes := by simpa [plusOneArms] using ha
   have he : plusOneArms[a] = plusOneRunNames.getD (pcsMinVars + a) 0 := by simp [plusOneArms]
   exact (congrArg (fun g ↦ Own.pcs_open.plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf g).postR) he).mpr
-    ((h (plusOneRunNames.getD (pcsMinVars + a) 0, [], [Own.pcs_open.plusOneRun (pcsMinVars + a)])
-      (List.mem_map.mpr ⟨a, List.mem_range.mpr ha', rfl⟩)).2 _ List.mem_cons_self)
+    ((h (plusOneRunNames.getD (pcsMinVars + a) 0, [], [Own.pcs_open.plusOneRun (pcsMinVars + a)], [], [])
+      (List.mem_map.mpr ⟨a, List.mem_range.mpr ha', rfl⟩)).2.1 _ List.mem_cons_self)
 
 /-- **The rows' contracts**: the registry's have those counts and no entry set. -/
 theorem row_known : ∀ k ∈ rowKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 ∧
@@ -195,7 +196,7 @@ theorem row_semF {e : FnId × SemC} (he : e ∈ sems) {Cf : CFun} (hfind : coreP
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = []) {rd : Reader} {σ : Val}
     (hcall : ∀ g pre args rets es vs S, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
       (g, args.length, rets.length) ∈ extra → FnReg.semOf g = some S → ∀ y, S.pre rd (args.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y)
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y)
     (hret : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ y, e.2.post rd (Cf.fn.params.map σ ++ vs.map σ) y →
       WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
         (faNeed Cf = true ∧ FAW σ Cf.H.fas es y)) : SemF Cf rd σ := by
