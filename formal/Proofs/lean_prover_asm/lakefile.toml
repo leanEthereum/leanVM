@@ -18,7 +18,11 @@ defaultTargets = [
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
+  "ProverAsmScript",
+  "ProverAsmModelOrch",
   "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrOpen",
+  "ProverAsmModelKeccakGkrStage",
   "ProverAsmModelKeccakGkrEval",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrPower",
@@ -232,12 +236,40 @@ name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
 
-# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
-# layouts, and its equivalence to the statement's `layerProve`.
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
+
+# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
+# as scripts, and its composition as the honest script (`honestScript`).
+[[lean_lib]]
+name = "ProverAsmModelOrch"
+roots = []
+globs = ["ProverAsm.Model.Orch.+"]
+
+# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
+# to `Spec/Prover/KeccakLayer.lean`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The Keccak GKR's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
+
+# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
+# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrStage"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
 
 # The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
 # `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
