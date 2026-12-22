@@ -298,11 +298,12 @@ def VMessageSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
 
 /-! ## `vertical::fold`'s task -/
 
-/-- The `vertical::Input` at `a` (40 bytes) is `x`: its `Data`'s tag (`0` rows, `1` groups) at `0`
-and its slice at `8`, the identity's runs as a slice at `24`; the slices within `inp`. -/
+/-- The `vertical::Input` at `a` (40 bytes, mapped, the tag's padding included) is `x`: its `Data`'s
+tag (`0` rows, `1` groups, four bytes) at `0` and its slice at `8`, the identity's runs as a slice at
+`24`; the slices within `inp`. -/
 def InputAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) :
     Prop :=
-  (match x.data with
+  Mapped d a 40 ∧ (match x.data with
     | .rows v => WordAt d a 4 0 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) v.size ∧
       EsAt d p v.toList ∧ Within inp p (24 * v.size)
     | .groups gs => WordAt d a 4 1 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) gs.size ∧
