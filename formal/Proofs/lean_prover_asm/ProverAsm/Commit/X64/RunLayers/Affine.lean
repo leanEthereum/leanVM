@@ -12,12 +12,14 @@ words that are `c + u` for the group's lane `c` or plain numbers `u`, both small
 `affS A nz s` reads the word `s` as `c + u` (`(true, u)`) or `u` (`(false, u)`), the ghosts read by
 `A`; `affB A nz b` decides the test `b` from the readings (`nz`: ghosts known nonzero). `affS_sound`,
 `affB_sound`: the readings are the values when `A`'s are and `c` leaves room above. A leaf whose list
-of tests `Refutes` the readings is never reached (`not_condsOk`).
+of tests `Refutes` the readings is never reached (`not_condsOk`); with the ghosts read for a lane
+count (`Reads`), a leaf refuted for a list of counts is not reached for a count of the list
+(`unreached`), and a reached one's count is in the list it does not refute (`live_of`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers
 
-open NativeRustcX64 NativeRustcX64.Sym
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 set_option Elab.async false
 
@@ -356,6 +358,63 @@ theorem not_condsOk (hA : ∀ j, Sound c (A j) (E.vars j)) (hnz : ∀ j ∈ nz, 
       · exact ih hcs.2 hp
   rw [hok] at hv
   cases h2 : p.2 <;> simp [h2] at hv
+
+end
+
+
+/-! ## A walk's leaves read for a lane count -/
+
+section
+variable [Kraken.Labels] {E : Env} {c : Nat}
+
+/-- **The readings `A` are the ghosts' values** for lane `c`. -/
+def Reads (A : Nat → Option Aff) (c : Nat) (g : Nat → BitVec 64) : Prop :=
+  ∀ j x, A j = some x → x.2 < 2 ^ 32 ∧ g j = BitVec.ofNat 64 (x.val c)
+
+/-- **An unreached leaf**: its tests refuted for every count of `R`, the ghosts read for a count
+`r ∈ R`. -/
+theorem unreached {A : Nat → Nat → Option Aff} {nz : List Nat} {R : List Nat} {r : Nat}
+    {cs : List (SBool × Bool)} (hd : R.all (fun r => Refutes (A r) nz cs) = true) (hr : r ∈ R)
+    (hv : Reads (A r) c E.vars) (hnz : ∀ j ∈ nz, E.vars j ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64) :
+    ¬CondsOk E cs :=
+  not_condsOk (A := A r) (fun j x h => hv j x h) hnz hc (List.all_eq_true.mp hd r hr)
+
+omit [Kraken.Labels] in
+/-- **A count below `b`**: either in the list `R` or in its complement in `0 … b - 1`. -/
+theorem mem_or_not {r b : Nat} (hr : r < b) (R : List Nat) :
+    r ∈ R ∨ r ∈ (List.range b).filter (fun x => !R.contains x) := by
+  by_cases h : r ∈ R
+  · exact .inl h
+  · exact .inr (List.mem_filter.mpr ⟨List.mem_range.mpr hr, by simpa using h⟩)
+
+/-- **A reached leaf's count**: in `R`, when its tests refute every other count below `b`. -/
+theorem live_of {A : Nat → Nat → Option Aff} {nz : List Nat} {R : List Nat} {r b : Nat}
+    {cs : List (SBool × Bool)}
+    (hd : ((List.range b).filter (fun x => !R.contains x)).all (fun r => Refutes (A r) nz cs) = true)
+    (hr : r < b) (hv : Reads (A r) c E.vars) (hnz : ∀ j ∈ nz, E.vars j ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64)
+    (hcs : CondsOk E cs) : r ∈ R :=
+  (mem_or_not hr R).resolve_right fun h => unreached hd h hv hnz hc hcs
+
+/-- **A word's value from its reading.** -/
+theorem aff_eval {A : Nat → Option Aff} {nz : List Nat} (hv : Reads A c E.vars)
+    (hnz : ∀ j ∈ nz, E.vars j ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64) {s : Sym} {x : Aff}
+    (h : affS A nz s = some x) : s.eval E = BitVec.ofNat 64 (x.val c) :=
+  (affS_sound (fun j y hy => hv j y hy) hnz hc s x h).2
+
+/-- **The readings `A'` after an edge `σ`** from the readings `A`: each ghost of `D` that `A'` reads,
+`σ`'s word for it read so. -/
+def readsOk (A A' : Nat → Option Aff) (nz : List Nat) (σ : List (Nat × Sym)) (D : List Nat) : Bool :=
+  D.all fun j => match A' j with
+    | none => true
+    | some x => affS A nz (sv σ j) == some x
+
+theorem reads_gOf {A A' : Nat → Option Aff} {nz : List Nat} {σ : List (Nat × Sym)} {D : List Nat}
+    (hD : ∀ j x, A' j = some x → j ∈ D) (hchk : readsOk A A' nz σ D = true) (hv : Reads A c E.vars)
+    (hnz : ∀ j ∈ nz, E.vars j ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64) : Reads A' c (gOf σ E) := by
+  intro j x hx
+  have := List.all_eq_true.mp hchk j (hD j x hx)
+  rw [hx] at this
+  exact affS_sound (fun j y hy => hv j y hy) hnz hc (sv σ j) x (beq_iff_eq.mp this)
 
 end
 

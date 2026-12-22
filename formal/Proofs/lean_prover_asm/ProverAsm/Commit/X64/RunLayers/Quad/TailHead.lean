@@ -219,18 +219,18 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       Sy.reg .rsp = some (.ptr 4 0) → Sy.reg .rdi = some (.ptr 4 40) → Sy.reg .rsi = some (a8 b) →
       Sy.reg .rdx = some lenS →
       (∀ t < 4, ∀ u < 8, findWrite 4 (40 + 8 * t + u) Sy.mem = some (.lit 0, u)) →
-      g b = inRow a 0 i → a.n - c ∈ [1, 2, 3] →
+      g b = inRow a.shape a.src 0 i → a.n - c ∈ [1, 2, 3] →
       Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st1 :=
     fun {Sy st1 b i0} hm hpc hBi hok hrsp hrdi hrsi hrdx hzw hb hrR => by
       have hr3 : 0 < a.n - c ∧ a.n - c < 4 := by simp at hrR; omega
       have hlow : ∀ d2 : MachineData, ∀ j < 29, gC σ229 [] [] E d2 j = g j := fun d2 j hj =>
         show gOf σ229 E j = g j from gOf_below hj (by decide)
-      refine (ld_call hmc hSm h hS hA hb0 (by rw [hR]; rfl)
+      refine (ld_call hmc (by omega) h hS (bo := 40) (by decide) hA hb0 (by rw [hR]; rfl)
         (fun r b n hr i hi hx => R_outB h hS R13_ok (by rw [← hR]; exact hr) hi (.inl hx)) hdir hm hpc
         hBi hok hscr (fun d2 x hx => .inl (covered_all (gC_gok _ _ _ _ _) (v229_L0 s) hx))
         (fun d2 hb2 _ => b13_facts h hS hA rfl rfl rfl (hlow d2) hG hb2) hrsp hrdi hrsi hrdx hzw
         (Q := fun g' d => PL S a m0 s 0 g' d ∧ g' 41 = g 41)
-        (j := 0) (l := c) (r := a.n - c) hi (by decide) hrows le_rfl hr3.1 (by omega) (by omega)
+        (j := 0) (l := c) (r := a.n - c) hi (by simp) hrows le_rfl hr3.1 (by omega) (by simp; omega)
         (by rw [a8_eval (c := c) rfl h58]; exact congrArg (· + _) hb)
         ((aff_eval hv (nzOf_ok hnz) hc32 (len229 s _ hrR)).trans (by simp [Aff.val]))
         fun d2 hb2 hrows2 hbuf => ⟨⟨i, c, tailG_229 h rfl hq hi hcn hnc hL hv hnz
@@ -247,11 +247,11 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
           exact ⟨g'', hA'', μT_lt e41 h58 hnw hcn (by decide) (by decide)⟩)))
   have dead : ∀ {cs : List (SBool × Bool)},
       (List.range 8).all (fun r => Refutes (tB s r) (nzOf s) cs) = true → ¬CondsOk E cs :=
-    fun hd => unreached (A := fun s r => tB s r) hd (List.mem_range.mpr hr8) hv hnz hc32
+    fun hd => unreached (A := tB s) hd (List.mem_range.mpr hr8) hv (nzOf_ok hnz) hc32
   have live : ∀ {cs : List (SBool × Bool)} (R : List Nat),
       ((List.range 8).filter (fun x => !R.contains x)).all (fun r => Refutes (tB s r) (nzOf s) cs) =
         true → CondsOk E cs → a.n - c ∈ R :=
-    fun R hd hcs => live_of (A := fun s r => tB s r) hd hr8 hv hnz hc32 hcs
+    fun R hd hcs => live_of (A := tB s) hd hr8 hv (nzOf_ok hnz) hc32 hcs
   cases s with
   | true =>
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229s
