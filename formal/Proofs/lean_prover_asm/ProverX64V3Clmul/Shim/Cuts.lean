@@ -118,7 +118,7 @@ def callProve : Cut2 :=
 def afterProve : Cut2 := mk 75 [rspR, (.r13, .var 22)] loopW [outA]
 
 /-- The status at `28(%rsp)`, in the second drop loop. -/
-def statusW : List Write := [⟨0, 36, 4, .var 29⟩]
+def statusW : List Write := [⟨0, 36, 4, .un .trunc .W32 (.var 29)⟩]
 
 /-- After `free` of the proof's buffer when it is longer than the capacity: the status `3`. -/
 def afterFree105 : Cut2 := mk 105 [rspR, (.rbp, .lit 3)] loopW

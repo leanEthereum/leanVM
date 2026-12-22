@@ -78,10 +78,9 @@ theorem dropped_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
   simp only [ite_true] at hs
   rw [← hs]
   show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = _
-  rw [hm.regs .rax (.un (.bytes 0 4) .W64 (.var 29)) (by heavy_decide)]
-  show (Sym.bytesOf (g 29) 0 4).toNat % 2 ^ 32 = _
-  simp only [Sym.bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  omega
+  rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
+  show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
+  simp [ext, low, BitVec.toNat_setWidth]
 
 /-- **The frame's known words**: the bytes at the frame's offset `off + i` of a cut whose words
 are ghosts `g0, g0 + 1, …` from `off`. -/
