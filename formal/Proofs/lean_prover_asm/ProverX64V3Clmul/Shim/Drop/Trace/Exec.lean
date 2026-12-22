@@ -57,12 +57,12 @@ abbrev rs (j : Nat) : Nat := 6 + 24 * j
 /-- Row `j`'s offset in the trace. -/
 abbrev ro (j : Nat) : Nat := 32 * j
 
-/-- The entry: region 0 the frame, region 1 the trace, at RDI. -/
-def eS : SState := init [56, 224] [(.rsp, .ptr 0 ((tF.P + 8 : Nat) : Int)), (.rdi, .ptr 1 0)]
+/-- The entry: region 0 the frame, region 1 the 208 bytes of the trace the drop reads, at RDI. -/
+def eS : SState := init [56, 208] [(.rsp, .ptr 0 ((tF.P + 8 : Nat) : Int)), (.rdi, .ptr 1 0)]
 
 /-- The trace's blocks: region 1 the trace, at RBX, region 2 `free`'s GOT slot. -/
 def tS : SState :=
-  (init [56, 224, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
+  (init [56, 208, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "free")
 
 /-- A chunk: region 1 its `Vec`'s 24 bytes, R12 eight bytes into them, R13 `free`. -/
