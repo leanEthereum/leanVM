@@ -346,13 +346,14 @@ theorem trampoline_run (hp : Placed Closure0Closure0.code k) (hv : VmovSpec k) (
 
 /-- **`g_powers`'s trampoline meets the job's contract**: placed at `k`, its vector code as
 `VmovSpec` and `SeedSpec` say, with a stack of `S ≥ 40` bytes (its five pushes), on every claim
-of `g_powers`'s job its effect is the claim's tasks, the words `gWord j` (`gPowersEff gWord`). -/
+of `g_powers`'s job its effect is the claim's tasks, the words `gWord j` (`gPowersEff gWord`). It
+needs no readiness of the claims: it holds for every `Ready`. -/
 theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hv : VmovSpec k)
     (hs : SeedSpec k) {S T : Nat} (hS : 40 ≤ S) (data vt e v base : BitVec 64) (n : Nat)
-    (cell : BitVec 64) :
+    (cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec S T (ProverAsm.Runtime.gPowersJob data vt n) cell
-      (GPowersInv data e v base n) (GPowersJ data e v base n) (gPowersEff gWord base n) Eq := by
-  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, hdf⟩
+      (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq := by
+  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, _, hdf⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   exact (trampoline_run hp hv hs hS hc hcn hrdi hrsi hrdx hst hJ h0 h1 h2 h3 h4 hvw hbm hb64 hconst
     hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
