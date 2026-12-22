@@ -128,74 +128,96 @@ theorem entry_at (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     (entry_wf hpre hS) (fun w hw => by cases hw) (fun _ _ _ _ _ _ h => h)
     ⟨hpre.2.2.2.2.2.2.2.2, hpre.1.2.1⟩
 
-/-- A cut whose frame is its first region, 64 bytes, and whose only dirty range is the frame's 56
-bytes below the return address. -/
-def FrameCut (c : Cut2) : Prop := c.rs[0]? = some (17, 64) ∧ c.dirty = [(0, 0, 56)]
+/-- A cut whose frame is its first region, 64 bytes, and whose dirty ranges are the frame's 56 bytes
+below the return address. -/
+def FrameCut (c : Cut2) : Prop := c.rs[0]? = some (17, 64) ∧ ∀ q ∈ c.dirty, q = (0, 0, 56)
 
-/-- **A byte off the frame is as at the entry**, at a cut that dirties the frame only. -/
-theorem kept_off_frame {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+/-- The bytes that may differ from the entry's before the last block: the frame's 56 bytes below
+the return address, and what was not data memory. -/
+def Fr (m0 : MachineData) (a : BitVec 64) : Prop :=
+  ((rspOf m0).toNat - 56 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨ Unm m0 a
+
+/-- The frame's region at a cut: its first, from 56 below the entry's RSP. -/
+theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 56 NoOut NoH c P g st)
-    (hc : FrameCut c) {a : BitVec 64} (hm : (m0.dmem.get? a).isSome)
-    (hf : ¬((rspOf m0).toNat - 56 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat)) :
-    st.data.dmem.get? a = m0.dmem.get? a := by
-  refine hA.frame a fun h => ?_
-  rcases h with h | h | h | h
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-    rw [hc.2] at hq
-    simp only [List.mem_singleton] at hq
-    subst hq
-    have hb' : (c.regions g)[0]? = some (g 17, 64) := by
-      rw [Cut.regions_get, hc.1]; rfl
-    have : (b, sz) = (g 17, 64) := Option.some.inj (hb.symm.trans hb')
-    simp only [Prod.mk.injEq] at this
-    obtain ⟨rfl, rfl⟩ := this
-    have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 56 := by rw [← hA.fixed.base]; simp
-    have hlo : 56 ≤ (rspOf m0).toNat := by
-      by_contra hlt
-      have := (hA.wf.noWrap 0 _ _ hb)
-      rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
-      omega
-    simp only at h1 h2
-    rw [e17, Coarsen.rsp_sub hlo] at h1 h2
-    exact hf ⟨by omega, by omega⟩
-  · exact h
-  · exact h
-  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+    (hc : c.rs[0]? = some (17, 64)) {b : BitVec 64} {sz : Nat} {d : MachineData}
+    (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat} (hhi : hi ≤ 56) {a : BitVec 64}
+    (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
+    (rspOf m0).toNat - 56 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
+  have hb' : (c.regions g)[0]? = some (g 17, 64) := by rw [Cut.regions_get, hc]; rfl
+  have : (b, sz) = (g 17, 64) := Option.some.inj (hb.symm.trans hb')
+  simp only [Prod.mk.injEq] at this
+  obtain ⟨rfl, rfl⟩ := this
+  have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 56 := by rw [← hA.fixed.base]; simp
+  have hlo : 56 ≤ (rspOf m0).toNat := by
+    by_contra hlt
+    have := (hA.wf.noWrap 0 _ _ hb')
+    rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
+    omega
+  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  omega
 
-/-- **The four words at RDI** at a cut that dirties the frame only. -/
-theorem src_at (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {c : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 56 NoOut NoH c P g st) (hc : FrameCut c) :
-    UsizesAt st.data.dmem (reg m0 .rdi) xs := by
+/-- **Memory at a cut** that dirties the frame only: as at the entry but in `Fr`. -/
+theorem at_fr {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 56 NoOut NoH c P g st) (hc : FrameCut c) :
+    SameOutside m0.dmem st.data.dmem (Fr m0) :=
+  hA.frame.mono fun a h => by
+    rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
+    · obtain rfl := hc.2 q hq
+      exact .inl (frame_region hA hc.1 hb (le_refl 56) h1 h2)
+    · exact h.elim
+    · exact h.elim
+    · exact .inr h
+
+/-- **Memory after a leaf** from such a cut that writes the frame only. -/
+theorem leaf_fr {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 56 NoOut NoH c P g st) (hc : FrameCut c) {Sy : SState}
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, 56)] = true) :
+    SameOutside m0.dmem st'.data.dmem (Fr m0) :=
+  ((at_fr hA hc).trans (hm.sameOutside_within hA.wf hw)).mono fun a h => h.elim id
+    fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+      simp only [List.mem_singleton] at hq
+      subst hq
+      exact Or.inl (frame_region hA hc.1 hb (le_refl 56) h1 h2)
+
+omit [Host] in
+/-- **The four words at RDI**, where memory is as at the entry but in `Fr`. -/
+theorem src_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+    (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdi) xs := by
   obtain ⟨-, hlen, hv, -, -, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffV : OffStack m0 S (reg m0 .rdi) 32 := (hoff (reg m0 .rdi, 32) (by simp)).1
   have hap : Apart (rspOf m0 - BitVec.ofNat 64 56) 64 (reg m0 .rdi) 32 := apart_frame hpre hS hoffV
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine UsizesAt.of_eq hv fun i hi => kept_off_frame hA hc (usizes_mapped hv i hi) fun ⟨h1, h2⟩ => ?_
+  refine UsizesAt.of_eq hv fun i hi => h _ fun hf => ?_
   rw [hlen] at hi
-  have hnw : (reg m0 .rdi).toNat + 32 ≤ 2 ^ 64 := hoffV.1
-  rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-  unfold Apart at hap
-  rw [Coarsen.rsp_sub (by omega)] at hap
-  omega
+  rcases hf with ⟨h1, h2⟩ | hu
+  · have hnw : (reg m0 .rdi).toNat + 32 ≤ 2 ^ 64 := hoffV.1
+    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+    unfold Apart at hap
+    rw [Coarsen.rsp_sub (by omega)] at hap
+    omega
+  · have := usizes_mapped hv i (by rw [hlen]; exact hi)
+    unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
-/-- **`sizes`** at a cut that dirties the frame only. -/
-theorem sizes_at (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {c : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 56 NoOut NoH c P g st) (hc : FrameCut c) :
-    UsizesAt st.data.dmem (reg m0 .rdx) sizes := by
+omit [Host] in
+/-- **`sizes`**, where memory is as at the entry but in `Fr`. -/
+theorem sizes_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+    (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdx) sizes := by
   obtain ⟨-, -, -, -, hsz, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffS : OffStack m0 S (reg m0 .rdx) (8 * sizes.length) :=
     (hoff (reg m0 .rdx, 8 * sizes.length) (by simp)).1
   have hap : Apart (rspOf m0 - BitVec.ofNat 64 56) 64 (reg m0 .rdx) (8 * sizes.length) :=
     apart_frame hpre hS hoffS
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine UsizesAt.of_eq hsz fun i hi => kept_off_frame hA hc (usizes_mapped hsz i hi) fun ⟨h1, h2⟩ => ?_
-  have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
-  rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-  unfold Apart at hap
-  rw [Coarsen.rsp_sub (by omega)] at hap
-  omega
+  refine UsizesAt.of_eq hsz fun i hi => h _ fun hf => ?_
+  rcases hf with ⟨h1, h2⟩ | hu
+  · have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
+    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+    unfold Apart at hap
+    rw [Coarsen.rsp_sub (by omega)] at hap
+    omega
+  · have := usizes_mapped hsz i hi
+    unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
 /-- **The runtime's invariant across a leaf** whose writes miss the runtime's memory. -/
 theorem inv_leaf {c : Cut2} {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
@@ -206,23 +228,16 @@ theorem inv_leaf {c : Cut2} {g : Nat → BitVec 64} {st st' : MachineState} {Sy 
     (hinv : rt.Inv σ st.data.dmem) : rt.Inv σ st'.data.dmem :=
   rt.inv_frame σ _ _ hinv fun p hp => hm.sameOutside_within hwf hw p fun h => hl p h hp
 
-/-- A byte of the frame's region at a cut is not the runtime's. -/
+/-- A byte of the frame's region at a cut, below the return address, is not the runtime's. -/
 theorem frame_not_own (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 56 NoOut NoH c P g st) (hc : c.rs[0]? = some (17, 64)) {a : BitVec 64}
-    {lo hi : Nat} (hhi : hi ≤ 64) :
+    {lo hi : Nat} (hhi : hi ≤ 56) :
     (∃ b sz, (c.envAt k g st.data).regions[0]? = some (b, sz) ∧ b.toNat + lo ≤ a.toNat ∧
       a.toNat < b.toNat + hi) → ¬σ.own a := by
   rintro ⟨b, sz, hb, h1, h2⟩
-  have hb' : (c.regions g)[0]? = some (g 17, 64) := by rw [Cut.regions_get, hc]; rfl
-  have : (b, sz) = (g 17, 64) := Option.some.inj (hb.symm.trans hb')
-  simp only [Prod.mk.injEq] at this
-  obtain ⟨rfl, rfl⟩ := this
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hb17 := hA.fixed.base
-  have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 56 := by rw [← hb17]; simp
-  rw [e17, Coarsen.rsp_sub (by omega)] at h1 h2
-  exact (frame_ok hpre hS (by omega) (by omega)).2.2
+  obtain ⟨h3, h4⟩ := frame_region hA hc hb hhi h1 h2
+  exact (frame_ok hpre hS h3 (by omega)).2.2
 
 omit [Host] in
 theorem ofNat_mul8 (x : Nat) : BitVec.ofNat 64 x * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * x) := by
