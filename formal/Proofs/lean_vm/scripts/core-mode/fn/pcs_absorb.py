@@ -1,0 +1,26 @@
+"""`pcs_absorb`'s contracts (`sigc.py`): the function and its loop over the pairs of blocks."""
+import fnrules
+from sigseed import cell, ex, lt, num, run, sig
+
+STATE = fnrules.guest_const('KECCAK_STATE')
+# the cells of two blocks
+PAIR = 17
+
+CONTRACTS = {
+    # `pcs_absorb(msg, pairs_g)`: the cells of the `log(pairs_g)` pairs read at `msg`; frame cell `5` returns the cells
+    # after them.
+    'pcs_absorb': sig(range(4), None, [4, 5],
+                      preR=[run(cell(j, [(2, 1)]), num(0), ex(3), PAIR, 0) for j in range(PAIR)],
+                      retV=['(5, %s)' % cell(0, [(2, 1), (3, PAIR)])]),
+    # its loop (`xq, pairs_g, msg, chain`): the record at `chain·xq^STATE` read at entry, each pair's cells read at
+    # `msg·xq^PAIR`, each iteration's next record written.
+    'pcs_absorb_loop0': sig(range(6), 6, [],
+                            pre=[cell(j, [(2, STATE), (5, 1)]) for j in range(STATE)],
+                            preR=[run(cell(j, [(4, 1)]), ex(2), ex(3), PAIR, 0) for j in range(PAIR)],
+                            term=[lt(ex(2), ex(3))],
+                            postL=[run(cell(STATE + j, [(5, 1)]), ex(2), ex(3), STATE, 0) for j in range(STATE)]),
+}
+
+# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# it alone may change, by hand
+OWN = []

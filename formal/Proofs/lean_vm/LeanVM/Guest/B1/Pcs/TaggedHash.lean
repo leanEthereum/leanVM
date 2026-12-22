@@ -93,14 +93,14 @@ theorem limb2_counterPad (D c : ℕ) : (counterPad D c).limb 2 = 0 := by
   rw [counterPad, limb_add, limb2_byteCell, limb2_byteCell, add_zero]
 
 /-- The state `pcs_keccak` leaves with the counter byte `c`, as Keccak-256's. -/
-private theorem hashState_counter {cells : List E} {data : Bytes} {p s : ℕ}
+theorem hashState_counter {cells : List E} {data : Bytes} {p s : ℕ}
     (hok : KeccakShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
     (hdata : HoldsBytes cells data) {c : ℕ} (hc : c = 0 ∨ c = 1) :
     hashState cells p s (counterPad data.length c) = spongeState 0x01 (data ++ [c.toUInt8]) :=
   tail_keccak hc (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) hl hdata hok.2.2.1 hok.2.2.2.1
     hok.2.2.2.2.1 hok.2.2.2.2.2
 
-private theorem list3_congr {X0 X1 Y0 Y1 : KeccakState} (h0 : X0 = Y0) (h1 : X1 = Y1) :
+theorem list3_congr {X0 X1 Y0 Y1 : KeccakState} (h0 : X0 = Y0) (h1 : X1 = Y1) :
     [cellN X0 false 0, cellN X0 false 1, cellN X1 false 0] =
       [cellN Y0 false 0, cellN Y0 false 1, cellN Y1 false 0] := by
   subst h0 h1
@@ -146,7 +146,7 @@ theorem pcs_keccak_counter_of {rd : Reader} {msg chain : E} {cells : List E} {da
 /-! ## SHAKE256 of a message -/
 
 /-- The state `pcs_shake` leaves, as SHAKE256's. -/
-private theorem hashState_shake {cells : List E} {data : Bytes} {p s : ℕ}
+theorem hashState_shake {cells : List E} {data : Bytes} {p s : ℕ}
     (hok : ShakeShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
     (hdata : HoldsBytes cells data) :
     hashState cells p s (byteCell data.length 0x1F) = spongeState 0x1F data :=

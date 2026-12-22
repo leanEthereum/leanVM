@@ -530,7 +530,7 @@ theorem faTailOk_of_run {Cf : CFun} {code : List OffsetInstruction} {r : Option 
   have ht : Nat.beq (code.length - 2) (Nat.sub code.length 2) = true := Nat.beq_refl _
   unfold tailQ at hok
   rw [ht] at hok
-  cases faTail Cf
+  cases faTailL Cf
   · rfl
   simp only [Bool.not_true, Bool.false_or]
   rw [retSt_eq, hpre, Option.bind_some]
@@ -540,11 +540,11 @@ theorem faTailOk_of_run {Cf : CFun} {code : List OffsetInstruction} {r : Option 
   · rw [hA] at hok
     exact List.all_eq_true.mpr fun o ho ↦ Bits.has_of_sub hok (FK.has_ofNats_of_mem ho)
 
-/-- **`faTailOk` for the kernel** (`faTailOk_of_K`): for a semantic contract over frame runs (`faTail`), the frame walk
-over the code's chunks `C`, its state at the tail call's `JUMP` (offset `len - 2`) with the frame runs' cells
+/-- **`faTailOk` for the kernel** (`faTailOk_of_K`): for a loop helper whose frame runs are asked at its tail call
+(`faTailL`), the frame walk over the code's chunks `C`, its state at the tail call's `JUMP` (offset `len - 2`) with the frame runs' cells
 written. -/
 noncomputable def faTailK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
-  !faTail Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (Mode.pcsIncrK Cf.frame.hints)
+  !faTailL Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (FK.natF (FK.ofNatsR (runCells Cf.X Cf.fn.body)) fun N ↦ FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
       (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (tailQ Cf.frame t N) C 0
         Cf.frame.hints (some (entryF Cf.frame)) []).isSome))
@@ -552,7 +552,7 @@ noncomputable def faTailK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool
 theorem faTailOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf.frame.len = C.flatten.length)
     (h : faTailK Cf C = true) : faTailOk Cf C.flatten = true := by
   unfold faTailK at h
-  cases hf : faTail Cf
+  cases hf : faTailL Cf
   · unfold faTailOk; rw [hf]; rfl
   simp only [hf, Bool.not_true, Bool.false_or, FK.andK_eq, FK.natF_eq, Bool.and_eq_true, Nat.ble_eq,
     Option.isSome_iff_exists] at h
@@ -884,7 +884,7 @@ noncomputable def frameCoreK (Cf : CFun) (Sl : List ℕ) (res : Exec.Trie (List 
     (C : List (List OffsetInstruction)) : Bool :=
   FK.andK (Mode.pcsIncrK Cf.frame.hints) (FK.andK (FK.keysOk Sl) (FK.andK (FK.keysOk Cf.frame.Ol)
     (FK.andK (envOk Cf.frame) (FK.andK (armsOk Cf.frame)
-      (boolF (faNeedK Cf) fun fr ↦ boolF (faTail Cf) fun ft ↦ boolF (!(Cf.H.fac.isEmpty && Cf.H.far.isEmpty)) fun fc ↦
+      (boolF (faNeedK Cf) fun fr ↦ boolF (faTailL Cf) fun ft ↦ boolF (!(Cf.H.fac.isEmpty && Cf.H.far.isEmpty)) fun fc ↦
         FK.andK (!ft || Nat.ble 2 Cf.frame.len) (FK.andK (!fc || facDomL Cf.H.fac Cf.H.far [] Cf.fn.body)
           (FK.natF (Bool.rec (motive := fun _ ↦ ℕ) 0 (FK.ofNatsR (needL Cf.X Cf.fn.body Cf.H.fas)) fr) fun N ↦
             FK.natF (Bool.rec (motive := fun _ ↦ ℕ) 0 (FK.ofNatsR (runCells Cf.X Cf.fn.body)) ft) fun M ↦
@@ -947,7 +947,7 @@ theorem frameCore_spec {Cf : CFun} {Sl : List ℕ} {res : Exec.Trie (List Mode.R
       change retStOk _ _ i cur pend = true at hr
       rw [hr]
       rfl
-  · cases hft : faTail Cf
+  · cases hft : faTailL Cf
     · unfold faTailOk; rw [hft]; rfl
     rw [hft] at hq h2
     change Nat.ble 2 Cf.frame.len = true at h2

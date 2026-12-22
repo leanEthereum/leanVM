@@ -183,7 +183,7 @@ theorem pcs_pack_iff (rd : Reader) (lanes cells ng : E) (rets : List E) :
 /-! ## `pcs_statement` -/
 
 /-- `snRef`'s calls name their callees' relations. -/
-private theorem sn_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
+theorem sn_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
     (snRef fn_idx% «pcs_pack» fn_idx% «pcs_keccak»
       (fun rd => coreProgram.Rel rd fn_idx% «pcs_pack»)
       fun rd => coreProgram.Rel rd fn_idx% «pcs_keccak»).body := by
