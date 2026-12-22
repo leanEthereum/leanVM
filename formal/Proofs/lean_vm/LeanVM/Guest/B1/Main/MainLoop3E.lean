@@ -2,7 +2,8 @@
   LeanVM.Guest.B1.Main.MainLoop3E
 
   `main_loop4` (leanSPHINCS) on an honest run within its static bound, by trees popping its iterations' entries and
-  exact at every node (`mainGoalL4RE`, `mainGoalsRE_l4`).
+  exact at every node (`mainGoalL4RE`, `mainGoalsRE_l4`); `main_loop5` (leanPCS) likewise within its words, from
+  `verify_lean_pcs_statement`'s completeness (`mainGoalsRE_lr`).
 -/
 
 module
@@ -10,6 +11,8 @@ module
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.RawPcsPops
+public import LeanVM.Guest.B1.Main.RawPcsE
 import Clean.Circuit.Explicit
 
 /-!
@@ -26,6 +29,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns disj_nil)
+open LeanVM.Protocol.Compile (Bytes Proof)
 
 @[expose] public section
 
@@ -86,7 +90,7 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
     (h0 : (hm fs fp iv s w).nrs ≠ 0) :
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun rd t => t.pops coreProgram rd =
         (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
@@ -97,12 +101,12 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have hr : (hRawS s w).length < 2 ^ 34 := by omega
-  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 2 + rX s w),
-      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 1, gen ^ hTab fs fp iv s w] : List E) =
+  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 4 + rX s w),
+      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 2, gen ^ hTab fs fp iv s w] : List E) =
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] := by
-    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2), hm_tabsW]
+    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 4), hm_tabsW]
     rfl
   rw [← e]
   refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
@@ -118,17 +122,68 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
 
 /-- **`MainGoalsRE.l4`**, `q` popping the raw leanSPHINCS signatures' entries. -/
 theorem mainGoalsRE_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
-    {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
+    {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P3
+      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun h0 =>
   (mainGoalL4RE hn hl hS.l4 h0).mono le_rfl fun rd t h => ⟨h.1.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]
     rfl), h.2⟩
+
+/-! ## `main_loop5`, every node exact -/
+
+/-- **Raw leanPCS statement `i`'s slot is `coveragePlan`'s direct slot.** -/
+theorem rawPD_slot {i : ℕ} (hi : i < (hRawP s w).length) :
+    (slotsOf (pPlan s w)).getD i 0 = (pPlan s w).directSlots.getD i 0 := by
+  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.pcs ((hRawP s w).map (·.1))
+    (w.children.map (·.statement.claims.pcs)) (k := i) (by simpa using hi)
+  exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
+
+/-- **`MainGoalsRE.lr`**: `main_loop5` on an honest run within its words, from `verify_lean_pcs_statement`'s
+completeness `hpcsC`: each statement's tree of `T` on its claims within `B` of them, the loop's tree popping `q.pr`,
+the honest pushes' raw leanPCS segment, every node exact. -/
+theorem mainGoalsRE_lr {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
+    (hpcsC : Pcs.PcsCompleteW fs cert (fun _ wj => Hints.pcsStatementHints wj) T B)
+    (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ}
+    {Pvs : ℕ → Tree → Prop} {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w)
+    (h0 : (hm fs fp iv s w).nrp ≠ 0) :
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w) ((hm fs fp iv s w).lpArgs 1) (Returns [])
+      (mainPredsHP fs SB SK (fun j => B (hWj s w j)) Bv (fun j => T (hWj s w j)) Pvs iv s w q).withExact.Pr
+      (mainBsH fs SB SK (fun j => B (hWj s w j)) Bv s w).Br := by
+  have hpos : 0 < (hRawP s w).length := Nat.pos_of_ne_zero h0
+  have hb := regions_lt hl
+  have hnl : (hRawP s w).length ≤ rP s w := pRaw_le hl.pcsStatementsHeld
+  have hwj : ∀ j < (hRawP s w).length, (rawPD fs fp hn (hRawP s w)[0]).wj j = hWj s w j := fun j hj => by
+    rw [hWj_of_lt hj]
+    exact congrArg Prod.snd (List.getD_eq_getElem _ _ hj)
+  have hG : RawPcsGoalsTBR fs cert (rawPD fs fp hn (hRawP s w)[0])
+      (fun rd j t => (T (hWj s w j) t ∧ SameStreams (t.pops coreProgram rd) (Hints.pcsStatementHints (hWj s w j))) ∧
+        t.Every (ExactAt coreProgram rd)) (fun j => B (hWj s w j)) := by
+    intro j hj
+    have h := rawPcsGoalsTBR_of_complete hpcsC (rawPD fs fp hn (hRawP s w)[0]) j hj
+    beta_reduce at h ⊢
+    rw [hwj j hj] at h ⊢
+    exact h
+  have h := rawP_completeAtTBR fs cert (rawPD fs fp hn (hRawP s w)[0]) (by omega) (by omega) hG h0
+  have e : (hm fs fp iv s w).lpArgs 1 = [1, gen ^ (hRawP s w).length, gen ^ rP s w,
+      gen ^ (hPos iv s w fs fp 4 + (rX s w + rY s w)), gen ^ (hRawX s w).length, gen ^ (hRawS s w).length,
+      gen ^ hPos iv s w fs fp 3, gen ^ etB fs (mK0 (hData iv s w) fs fp) * gen ^ winTabAt,
+      gen ^ hPos iv s w fs fp 0] := by
+    rw [MainIn.lpArgs, hm_pcCover, hm_tabsW, hTab, pow_add (a := gen) (etB fs (mK0 (hData iv s w) fs fp))]
+    rfl
+  rw [e]
+  have hlen := plan_raw_length s.claims.pcs (w.pcsStatements.map (·.1)) (w.children.map (·.statement.claims.pcs))
+  rw [List.length_map] at hlen
+  refine h.monoValid fun rd _ _ t rets _ hv htot hT => ⟨⟨⟨?_, htot⟩, ?_⟩, ?_⟩
+  · exact LpFrom.mono (fun _ _ h => h.1.1) _ _ t hT
+  · rw [hq]
+    exact lpFrom_pops_honest (hRawP s w) (pPlan s w).directSlots hlen.ge (fun i hi => rawPD_slot hi)
+      (fun i hi t ht => by rw [← hWj_of_lt hi]; exact ht.1.2) (by omega) rfl hv hT
+  · exact lpFrom_every (fun _ _ h => h.2) _ _ t _ _ hv hT
 
 end
 end LeanVM.Guest.B1.Main
