@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.SegMachine
-public import ProverAsm.Model.Hints.Equiv
+public import ProverAsm.Model.Execute.GPow
 
 /-!
 # The g-power table the segments share
@@ -12,16 +12,15 @@ merge's proof assumes of those reads is `LawfulSharedGPowTable`: on a good table
 closed, an announced exponent is a logarithm below `MAX_INDEX`, and `find` is the logarithm below
 its bound.
 
-The model of `GPow` (`ProverAsm.Model.Hints.GPow`, `hints.rs:38`) is an instance of all four
-classes, `GPowTable`, `LawfulGPowTable`, `SharedGPowTable` and `LawfulSharedGPowTable`, from its
-soundness (`ProverAsm.Model.Hints.Equiv`), so none of them is an assumption about the Rust's
-table.
+The model of `GPow` (`ProverAsm.Model.Hints.GPow`, `hints.rs:38`) is an instance of both, as of
+`GPowTable` and `LawfulGPowTable` (`ProverAsm.Model.Execute.GPow`), from its soundness
+(`ProverAsm.Model.Hints.Equiv`), so none of them is an assumption about the Rust's table.
 -/
 
 namespace ProverAsm.Model.Segments
 
 open LeanVM LeanVM.Parameters LeanVM.Prover
-open ProverAsm.Model.Execute (GPowTable LawfulGPowTable dlogBelow)
+open ProverAsm.Model.Execute (GPowTable LawfulGPowTable)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
@@ -39,44 +38,6 @@ class LawfulSharedGPowTable (T : Type) [GPowTable T] [LawfulGPowTable T] [Shared
     SharedGPowTable.lookup t x = some k → g ^ k = x ∧ k < Execute.maxIndex
   find_iff {t : T} {x : K} {bound k : Nat} : LawfulGPowTable.Inv t → bound ≤ Execute.maxIndex →
     (SharedGPowTable.find t x bound = some k ↔ k < bound ∧ g ^ k = x)
-
-/-- An answer that is the `k < bound` with `g^k = x` is `dlogBelow`. -/
-theorem eq_dlogBelow {o : Option Nat} {x : K} {bound : Nat}
-    (h : ∀ k, o = some k ↔ k < bound ∧ g ^ k = x) : o = dlogBelow x bound := by
-  unfold dlogBelow
-  cases hf : (List.range bound).find? fun k ↦ g ^ k == x with
-  | some k =>
-    have hk := List.find?_some hf
-    have hm := List.mem_of_find?_eq_some hf
-    exact (h k).2 ⟨List.mem_range.1 hm, beq_iff_eq.1 hk⟩
-  | none =>
-    cases ho : o with
-    | none => rfl
-    | some k =>
-      obtain ⟨hk, hx⟩ := (h k).1 ho
-      have := List.find?_eq_none.1 hf k (List.mem_range.2 hk)
-      simp [hx] at this
-
-theorem maxIndex_eq : Execute.maxIndex = Hints.maxIndex := rfl
-
-/-- `GPow` (`hints.rs:38`) as the interpreter's table. -/
-instance : GPowTable GPow where
-  new := GPow.new
-  note := GPow.note
-  growTo := GPow.growTo
-  pow := GPow.pow
-  logBelow := GPow.logBelow
-
-/-- `GPow` is sound. -/
-instance : LawfulGPowTable GPow where
-  Inv := GPow.Inv
-  inv_new h := (GPow.Inv.new h).1
-  inv_note ht hk := (ht.note hk).1
-  inv_growTo ht hk := (ht.growTo hk).1
-  inv_logBelow ht hb := (ht.logBelow _ hb).2.1
-  pow_note ht hk := ((ht.note hk).1).pow_eq (ht.note hk).2.2.1
-  pow_growTo ht hk := ((ht.growTo hk).1).pow_eq (ht.growTo hk).2.1
-  logBelow_fst ht hb := eq_dlogBelow (ht.logBelow _ hb).1
 
 /-- `GPow`'s reads a segment makes. -/
 instance : SharedGPowTable GPow where
