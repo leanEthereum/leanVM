@@ -13,13 +13,14 @@ The facts at the cuts of `SumsCuts`, from `P883` (the `BitFold`s built):
   `tns`;
 - `P903`: after `malloc(48 n)`, `n` below `isize::MAX / 48`; the buffer (ghost `82`) null, or a new
   block of the run (`sumsBl`);
-- `PSum`: from `memset` on, the buffer a block of the run; `PZ k`: its first `k` bytes zero;
+- `PSum`: from `memset` on, the buffer a block of the run (`sumsBl`); `PZ k`: its first `k`
+  bytes zero;
 - `P970`: the last entry's address (ghost `126`); `PDiv2`: the chunk `512`, the quotient, the
   remainder `0` (ghosts `122`–`124`); `P1018`: the task count `n / 512` (ghost `125`).
 
-The lemmas: `P883.congr`, `PSum.congr` (the facts read only their ghosts), `PSum.keep`,
-`PSum.write` (across a change of memory that keeps the run's blocks, and the function's own writes
-on its stack that miss the first claim's `mu`).
+The lemmas: `P883.congr`, `PSum.congr` (the facts read only their ghosts), `P883.keepF`,
+`PSum.keepF` (across a change of memory that keeps the run's blocks), `PZ.write` (the function's own
+writes on its stack that miss the first claim's `mu`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -101,31 +102,34 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
 omit [Kraken.Labels] in
-theorem blkF_congr {tns : List (BitVec 64 × BitVec 64)} (e : ∀ i < 122, g' i = g i) :
+theorem blkF_congr {tns : List (BitVec 64 × BitVec 64)} (e : ∀ i < 122, i ≠ 82 → g' i = g i) :
     blkF c g' tns = blkF c g tns := by
-  simp only [blkF, blk702_congr fun i hi ↦ e i (by omega), e 107 (by decide), e 108 (by decide)]
+  simp only [blkF, blk702_congr fun i hi ↦ e i (by omega) (by omega), e 107 (by decide) (by decide),
+    e 108 (by decide) (by decide)]
 
 omit [Kraken.Labels] in
 theorem FoldsT.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d)
-    (e : ∀ i < 122, g' i = g i) : FoldsT c g' tns d := by
+    (e : ∀ i < 122, i ≠ 82 → g' i = g i) : FoldsT c g' tns d := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  exact ⟨h1, (e 107 (by decide)).trans h2, by rw [e 108 (by decide)]; exact h3,
-    by rw [e 108 (by decide)]; exact h4⟩
+  have e107 := e 107 (by decide) (by decide); have e108 := e 108 (by decide) (by decide)
+  exact ⟨h1, e107.trans h2, by rw [e108]; exact h3, by rw [e108]; exact h4⟩
 
-/-- `P883` reads only ghosts below `122`. -/
-theorem P883.congr (h : P883 c g d) (e : ∀ i < 122, g' i = g i) : P883 c g' d := by
-  have e' : ∀ i < 107, g' i = g i := fun i hi ↦ e i (by omega)
-  have e54 := e 54 (by decide); have e55 := e 55 (by decide); have e60 := e 60 (by decide)
-  have e61 := e 61 (by decide); have e62 := e 62 (by decide); have e100 := e 100 (by decide)
-  have e101 := e 101 (by decide); have e102 := e 102 (by decide); have e103 := e 103 (by decide)
-  have e104 := e 104 (by decide); have e105 := e 105 (by decide); have e106 := e 106 (by decide)
-  have e107 := e 107 (by decide); have e108 := e 108 (by decide)
-  have e112 := e 112 (by decide); have e113 := e 113 (by decide)
+/-- `P883` reads only ghosts below `122` but the buffer's `82`. -/
+theorem P883.congr (h : P883 c g d) (e : ∀ i < 122, i ≠ 82 → g' i = g i) : P883 c g' d := by
+  have e' : ∀ i < 107, g' i = g i := fun i hi ↦ e i (by omega) (by omega)
+  have e100' : ∀ i < 100, g' i = g i := fun i hi ↦ e i (by omega) (by omega)
+  have e54 := e' 54 (by decide); have e55 := e' 55 (by decide); have e60 := e' 60 (by decide)
+  have e61 := e' 61 (by decide); have e62 := e' 62 (by decide); have e100 := e' 100 (by decide)
+  have e101 := e' 101 (by decide); have e102 := e' 102 (by decide)
+  have e103 := e' 103 (by decide); have e104 := e' 104 (by decide)
+  have e105 := e' 105 (by decide); have e106 := e' 106 (by decide)
+  have e107 := e 107 (by decide) (by decide); have e108 := e 108 (by decide) (by decide)
+  have e112 := e 112 (by decide) (by decide); have e113 := e 113 (by decide) (by decide)
   obtain ⟨tns, hl, h107, hbuf, hfold, hrun⟩ := h.folds
-  exact ⟨h.k.congr e, by rw [e61]; exact h.cw, by rw [e62, e60]; exact h.cwLen,
+  exact ⟨h.k.congr100 e100', by rw [e61]; exact h.cw, by rw [e62, e60]; exact h.cwLen,
     by rw [e54]; exact h.bw, e55.trans h.bwLen, h.bws, by rw [e103, e104]; exact h.slots0,
     by rw [e105, e106]; exact h.slots1, by rw [e101, slotsBuf_congr e']; exact h.groups,
     by rw [e102, e100]; exact h.groupsLen, ⟨e112.trans h.tls.1, e113.trans h.tls.2⟩,
@@ -136,8 +140,9 @@ theorem P883.congr (h : P883 c g d) (e : ∀ i < 122, g' i = g i) : P883 c g' d 
 theorem PSum.congr (h : PSum c g d) (e : ∀ i < 122, g' i = g i) : PSum c g' d := by
   obtain ⟨tns, hf, hr⟩ := h.run
   have e82 := e 82 (by decide)
-  exact ⟨h.p.congr e, h.nle, by rw [e82]; exact h.ne,
-    ⟨tns, hf.congr e, by rw [sumsBl, blkF_congr e, e82]; exact hr⟩⟩
+  have e'' : ∀ i < 122, i ≠ 82 → g' i = g i := fun i hi _ ↦ e i hi
+  exact ⟨h.p.congr e'', h.nle, by rw [e82]; exact h.ne,
+    ⟨tns, hf.congr e'', by rw [sumsBl, blkF_congr e'', e82]; exact hr⟩⟩
 
 theorem PZ.congr {k : Call → Nat} (h : PZ k c g d) (e : ∀ i < 122, g' i = g i) : PZ k c g' d :=
   ⟨h.1.congr e, by rw [e 82 (by decide)]; exact h.2⟩
@@ -149,11 +154,12 @@ end
 public section
 
 variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+  {tns : List (BitVec 64 × BitVec 64)}
 
 omit [Kraken.Labels] in
 /-- **The folds across a change of memory** that keeps the run's blocks at `c883`. -/
-theorem FoldsT.keep {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d)
-    (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem) : FoldsT c g tns d' := by
+theorem FoldsT.keep (h : FoldsT c g tns d) (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem) :
+    FoldsT c g tns d' := by
   obtain ⟨hl, h107, hbuf, hfold⟩ := h
   have hn64 : (groupsM c).length < 2 ^ 64 := by
     rcases Nat.eq_zero_or_pos (groupsM c).length with h0 | h0 <;> omega
@@ -167,40 +173,60 @@ theorem FoldsT.keep {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d)
     have := List.getElem_mem hz
     rwa [List.getElem_zip] at this
   have hbl : ∀ b ∈ foldBl (rowM c (groupsM c)[i]) tns[i], AgreeOn d.dmem d'.dmem b.1 b.2 :=
-    fun b hb ↦ hag b (by simp only [blkF, List.mem_append, List.mem_flatMap]; exact .inr ⟨_, hmem, hb⟩)
+    fun b hb ↦ hag b (by
+      simp only [blkF, List.mem_append, List.mem_flatMap]
+      exact .inr ⟨_, hmem, hb⟩)
   exact foldAt_keep (hfold i hi hi') (hbufA.sub (by omega))
     (hbl (tns[i].1, _) (by simp [foldBl])) (hbl (tns[i].2, _) (by simp [foldBl]))
 
-/-- **`PSum` across a change of memory** that keeps the blocks of every run at `d` and the first
-claim's `mu`, the runs carried to the new memory. -/
-theorem PSum.keep (h : PSum c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d.dmem d'.dmem)
-    (hrun : ∀ bl, MidRun c bl d → MidRun c bl d')
+/-- The folds of `P883`, as `FoldsT` and the run. -/
+theorem P883.foldsT (h : P883 c g d) : ∃ tns, FoldsT c g tns d ∧ MidRun c (blkF c g tns) d := by
+  obtain ⟨tns, hl, h107, hbuf, hfold, hrun⟩ := h.folds
+  exact ⟨tns, ⟨hl, h107, hbuf, hfold⟩, hrun⟩
+
+/-- **`P883` across a change of memory** that keeps the blocks of the run `blkF c g tns` and the
+first claim's `mu`, with the run at the new memory. -/
+theorem P883.keepF (h : P883 c g d) (hf : FoldsT c g tns d)
+    (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem) (hrun : MidRun c (blkF c g tns) d')
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
-    (hdf : d'.df = false) : PSum c g d' := by
-  obtain ⟨tns, hf, hr⟩ := h.run
-  exact ⟨h.p.keep hag hrun hmu hdf, h.nle, h.ne,
-    ⟨tns, hf.keep ((hag _ hr).of_sub fun b hb ↦ List.mem_cons_of_mem _ hb), hrun _ hr⟩⟩
+    (hdf : d'.df = false) : P883 c g d' := by
+  have h702 : AgreeBl (blk702 c g) d.dmem d'.dmem := hag.of_sub fun b hb ↦ by simp [blkF, hb]
+  have hk := h702.of_sub (bl := keptBl c g) fun _ hb ↦ by simp [blk702, hb]
+  have hcw := h702 (g 61, 24 * (g 60).toNat) (by simp [blk702])
+  have h0 := h702.of_sub (bl := capBl (g 103) (g 104) 8) fun b hb ↦ by simp [blk702, hb]
+  have h1 := h702.of_sub (bl := capBl (g 105) (g 106) 8) fun b hb ↦ by simp [blk702, hb]
+  have hg := h702.of_sub (bl := capBl (g 101) (g 100) 24) fun b hb ↦ by simp [blk702, hb]
+  obtain ⟨hl, h107, hbuf, hfold⟩ := hf.keep hag
+  exact { h with
+    k := h.k.keep hk hmu hdf
+    cw := sliceE_keepCap h.cw (by simpa using h.cwLen.2.1) hcw
+    slots0 := ⟨usizesAt_keepCap h.slots0.1 h.slots0.2 h0, h.slots0.2⟩
+    slots1 := ⟨usizesAt_keepCap h.slots1.1 h.slots1.2 h1, h.slots1.2⟩
+    groups := groupsAt_keep h.groups h.groupsLen.2 hg fun i hi ↦
+      slotsAgree h0 h1 h.slots0.2 h.slots1.2 _
+    folds := ⟨tns, hl, h107, hbuf, hfold, hrun⟩ }
 
-/-- **The buffer's bytes** across a change of memory that keeps the blocks of every run. -/
-theorem PSum.agree_buf (h : PSum c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d.dmem d'.dmem) :
-    AgreeOn d.dmem d'.dmem (g 82) (48 * nM c) := by
-  obtain ⟨tns, -, hr⟩ := h.run
-  exact hag _ hr _ List.mem_cons_self
-
-theorem PZ.keep {k : Call → Nat} (h : PZ k c g d) (hk : k c ≤ 48 * nM c)
-    (hag : ∀ bl, MidRun c bl d → AgreeBl bl d.dmem d'.dmem)
-    (hrun : ∀ bl, MidRun c bl d → MidRun c bl d')
+/-- **`PSum` across a change of memory** that keeps the blocks of the run but the buffer and the
+first claim's `mu`, with the run at the new memory. -/
+theorem PSum.keepF (hp : P883 c g d) (hnle : nM c ≤ nMax) (hne : g 82 ≠ 0)
+    (hf : FoldsT c g tns d) (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem)
+    (hrun : MidRun c (sumsBl c g :: blkF c g tns) d')
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
-    (hdf : d'.df = false) : PZ k c g d' :=
-  ⟨h.1.keep hag hrun hmu hdf, fun i hi ↦ (h.1.agree_buf hag i (by omega)).trans (h.2 i hi)⟩
+    (hdf : d'.df = false) : PSum c g d' :=
+  ⟨hp.keepF hf hag (hrun.sublist (List.sublist_cons_self _ _)) hmu hdf, hnle, hne,
+    ⟨tns, hf.keep hag, hrun⟩⟩
 
-/-- **`PSum` across the function's own writes** on the call's stack, missing `mu`. -/
+/-- **`PZ` across the function's own writes** on the call's stack, missing `mu`. -/
 theorem PZ.write {k : Call → Nat} (he : Entry c) (h : PZ k c g d) (hk48 : k c ≤ 48 * nM c)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p)
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
-    (hdf : d'.df = false) : PZ k c g d' :=
-  h.keep hk48 (fun _ hr ↦ hr.agree_stack he hs hW) (fun _ hr ↦ hr.write he hk hs hW) hmu hdf
+    (hdf : d'.df = false) : PZ k c g d' := by
+  obtain ⟨⟨hp, hnle, hne, tns, hf, hr⟩, hz⟩ := h
+  have hag := hr.agree_stack he hs hW
+  refine ⟨PSum.keepF hp hnle hne hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb)
+    (hr.write he hk hs hW) hmu hdf, fun i hi ↦ ?_⟩
+  exact ((hag _ List.mem_cons_self) i (show i < 48 * nM c by omega)).trans (hz i hi)
 
 end
 
