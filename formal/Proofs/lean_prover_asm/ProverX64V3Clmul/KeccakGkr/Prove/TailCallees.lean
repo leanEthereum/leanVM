@@ -64,6 +64,17 @@ variable [Kraken.Labels]
 /-- A `Vec<F192>`'s heap block: its buffer and its capacity's `24` bytes each. -/
 def vecBlock (b : BitVec 64 × Nat) : Region := (b.1, 24 * b.2)
 
+/-- A `Vec<[F192; 2]>`'s heap block: its buffer and its capacity's `48` bytes each. -/
+def pairBlock (b : BitVec 64 × Nat) : Region := (b.1, 48 * b.2)
+
+/-- **A `Vec<[F192; 2]>` at `a`** holding the flat list `xs`, entry `t`'s two `F192`s its `2 t` and
+`2 t + 1`: the capacity, the buffer and the length `xs.length / 2` in entries of `48` bytes (as
+`AtInstance::sums`: `n` stored at code offset `360`, directive `1230`; `48 n` bytes, `886`–`890`),
+the `F192`s `24` bytes apart from the buffer. -/
+def PairVecEAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (xs : List E) : Prop :=
+  ∃ cap ptr, NatAt R d a 8 cap ∧ NatAt R d (at' a 8) 8 ptr ∧ NatAt R d (at' a 16) 8 (xs.length / 2) ∧
+    xs.length % 2 = 0 ∧ xs.length / 2 ≤ cap ∧ cap < 2 ^ 63 ∧ SliceAt 24 8 (F192At R) d ptr xs
+
 /-- **A `Claim` at `a`**, 456 bytes: the point's `Vec<F192>` at `0` (buffer and capacity `pb`),
 the weights' at `24` (`wb`), the value at `48`, the sixteen `mu` at `72`. -/
 def ClaimAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (pb wb : BitVec 64 × Nat)
@@ -228,7 +239,7 @@ structure OpenMoved where
 
 /-- The blocks `open` takes over and frees. -/
 def OpenMoved.taken (a : OpenMoved) : List Region :=
-  [vecBlock a.eb, vecBlock a.sb, vecBlock a.cb, vecBlock a.bb]
+  [vecBlock a.eb, pairBlock a.sb, vecBlock a.cb, vecBlock a.bb]
 
 /-- **`open(out, ps, n_log, depth, committed, len, &claim, &eq, &at_instance)`'s precondition**
 (RDI, RSI, RDX, RCX, R8, R9, then the stack words at `+8`, `+16`, `+24`): `TCallPre` on the
@@ -251,7 +262,7 @@ def OpenKPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat →
     Mapped m.dmem (reg m .rdi) 48 ∧ ClaimAt (fun _ ↦ True) m.dmem ca pb wb cl ∧
     VecEAt (fun _ ↦ True) m.dmem ea a.eq.toList ∧ WordAt m.dmem ea 8 a.eb.2 ∧
     WordAt m.dmem (ea + 8#64) 8 a.eb.1.toNat ∧
-    VecEAt (fun _ ↦ True) m.dmem ia a.ai.sums.toList ∧ WordAt m.dmem ia 8 a.sb.2 ∧
+    PairVecEAt (fun _ ↦ True) m.dmem ia a.ai.sums.toList ∧ WordAt m.dmem ia 8 a.sb.2 ∧
     WordAt m.dmem (ia + 8#64) 8 a.sb.1.toNat ∧
     VecEAt (fun _ ↦ True) m.dmem (at' ia 24) a.ai.committedWeights.toList ∧
     WordAt m.dmem (at' ia 24) 8 a.cb.2 ∧ WordAt m.dmem (at' ia 32) 8 a.cb.1.toNat ∧
