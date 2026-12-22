@@ -157,6 +157,377 @@ theorem lcpi_notOut (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc 
 
 end
 
+/-! ## Bytes -/
+
+/-- A word of `n` bytes is below `256 ^ n`. -/
+theorem wordOf_lt (d : DataMem) (a : BitVec 64) : ∀ n, wordOf d a n < 256 ^ n
+  | 0 => by simp [wordOf]
+  | n + 1 => by
+    have ih := wordOf_lt d a n
+    unfold wordOf at ih ⊢
+    rw [List.range_succ, List.map_append, List.sum_append]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+    have hb := UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 n)).getD 0)
+    have hm := Nat.mul_le_mul_right (256 ^ n) (Nat.le_of_lt_succ hb)
+    rw [Nat.pow_succ]
+    omega
+
+/-- Byte `i` of a word `v` that `x` holds. -/
+theorem byte_of_word {d : DataMem} {a : BitVec 64} {n v : Nat} (hw : WordAt d a n v) {x : BitVec 64}
+    (hx : x.toNat = v) {i : Nat} (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf x i) := by
+  rw [hw.byte hi, ProverAsm.Commit.X64.Keep.byteOf_digit, hx]
+
+/-- Byte `j + i` of a zero word. -/
+theorem byte_of_zero {d : DataMem} {a : BitVec 64} {n : Nat} (hw : WordAt d a n 0) {j i : Nat} (h : j + i < n) :
+    d.get? (a + BitVec.ofNat 64 (j + i)) = some (Sym.byteOf 0#64 i) := by
+  rw [hw.byte h, ProverAsm.Commit.X64.Keep.byteOf_digit]
+  simp
+
+/-! ## The `Pool`'s ghosts at `cT` -/
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- The ghosts at `cT` with the `Pool`'s pinned: the `Pool` (83), `TOPOLOGY`'s counts (84, 85), the workers (86). -/
+def pinG (g : Nat → BitVec 64) (pool perf eff wp : BitVec 64) : Nat → BitVec 64 :=
+  setG (setG (setG (setG g 83 pool) 84 perf) 85 eff) 86 wp
+
+/-- **`cT` with the `Pool`'s ghosts pinned**: `cT` mentions none of them. -/
+theorem pinPool {Out : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 Out (fun _ _ => False) cT (PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st)
+    (perf eff : BitVec 64) :
+    At2 k m0 8 Out (fun _ _ => False) cT (PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0)
+      (pinG g pool perf eff wp) st := by
+  have hrs : ∀ j, 83 ≤ j → j ≤ 86 → ∀ p ∈ cT.rs, p.1 ≠ j := by decide
+  have hP : ∀ g', (∀ j < 57, g' j = g j) →
+      PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 g' st.data := fun g' he => hA.p.congr he
+  refine (((hA.update (j := 83) (x := pool) (by decide) (hrs 83 (by decide) (by decide)) (by decide)
+    (fun _ => Iff.rfl) (hP _ fun j hj => setG_ne (by omega))).update (j := 84) (x := perf) (by decide)
+    (hrs 84 (by decide) (by decide)) (by decide) (fun _ => Iff.rfl) (hP _ fun j hj => ?_)).update (j := 85)
+    (x := eff) (by decide) (hrs 85 (by decide) (by decide)) (by decide) (fun _ => Iff.rfl) (hP _ fun j hj => ?_)).update
+    (j := 86) (x := wp) (by decide) (hrs 86 (by decide) (by decide)) (by decide) (fun _ => Iff.rfl) (hP _ fun j hj => ?_)
+  · rw [setG_ne (by omega), setG_ne (by omega)]
+  · rw [setG_ne (by omega), setG_ne (by omega), setG_ne (by omega)]
+  · simp only [setG_ne (show j ≠ 86 by omega), setG_ne (show j ≠ 85 by omega), setG_ne (show j ≠ 84 by omega),
+      setG_ne (show j ≠ 83 by omega)]
+
+end
+
+/-! ## `cT` to `cD` -/
+
+/-- `.LCPI325_0`'s bytes as its two words. -/
+theorem nib_lo : ∀ i (h : i < 8), nibbleReduceBytes[i]'(by unfold nibbleReduceBytes; simp; omega) =
+    Sym.byteOf (BitVec.ofNat 64 0x415a776c2d361b00) i := by
+  decide
+
+theorem nib_hi : ∀ i (h : i < 8), nibbleReduceBytes[8 + i]'(by unfold nibbleReduceBytes; simp; omega) =
+    Sym.byteOf (BitVec.ofNat 64 0x9982afb4f5eec3d8) i := by
+  decide
+
+/-- `cT`'s regions are S1's 18. -/
+theorem cT_len (g : Nat → BitVec 64) : (cT.regions g).length = 18 := by
+  simp [Cut.regions, cT, rs1, labR]
+
+/-- `cDb`'s regions: `cT`'s, the `Pool` and `.LCPI325_0`. -/
+theorem regionsD {g g' : Nat → BitVec 64} (hg : ∀ j < 83, g' j = g j) :
+    cDb.regions g' = cT.regions g ++ [(g' 83, 640), (g' 87, 16)] := by
+  show (rs1 ++ [(83, 640), (87, 16)]).map (fun p : Nat × Nat => (g' p.1, p.2)) =
+    rs1.map (fun p : Nat × Nat => (g p.1, p.2)) ++ _
+  rw [List.map_append]
+  congr 1
+  exact List.map_congr_left fun (p : Nat × Nat) hp => by rw [hg p.1 ((by decide : ∀ p ∈ rs1, p.1 < 83) p hp)]
+
+/-- S1's regions have bytes. -/
+theorem rs1_pos {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat} (h : (cT.regions g)[r]? = some (b, n)) :
+    0 < n := by
+  obtain ⟨p, hp, he⟩ := List.mem_map.mp (List.mem_of_getElem? h)
+  rw [← (Prod.mk.inj he).2]
+  exact (by decide : ∀ p ∈ rs1, 0 < p.2) p hp
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- A word of the start that the fragment keeps, byte `j + i` of it at `d` byte `i` of `x`. -/
+theorem kept_word {d : MachineData} (hK : ReadyKept pool wp T cell sc tlsIndex m0 d) {b : BitVec 64} {n v : Nat}
+    (hw : WordAt m0.dmem b n v) (hk : ∀ i < n, KeptBytes pool wp T cell sc tlsIndex m0.dmem (b + BitVec.ofNat 64 i))
+    {x : BitVec 64} (hx : x.toNat = v) {i : Nat} (hi : i < n) :
+    d.dmem.get? (b + BitVec.ofNat 64 i) = some (Sym.byteOf x i) := by
+  rw [hK _ (hk i hi) (hw.1 i hi)]
+  exact byte_of_word hw hx hi
+
+/-- A zero word of the start that the fragment keeps: byte `j + i` of it at `d`. -/
+theorem kept_zero {d : MachineData} (hK : ReadyKept pool wp T cell sc tlsIndex m0 d) {b : BitVec 64} {n : Nat}
+    (hw : WordAt m0.dmem b n 0) (hk : ∀ i < n, KeptBytes pool wp T cell sc tlsIndex m0.dmem (b + BitVec.ofNat 64 i))
+    {j i : Nat} (h : j + i < n) : d.dmem.get? (b + BitVec.ofNat 64 (j + i)) = some (Sym.byteOf 0#64 i) := by
+  rw [hK _ (hk _ h) (hw.1 _ h)]
+  exact byte_of_zero hw h
+
+/-- `.LCPI325_0`'s bytes are none of the pool's memory. -/
+theorem lcpi_notPool (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {i : Nat}
+    (hi : i < 16) : ¬ PoolMem pool wp T m0.dmem (addrOf ".LCPI325_0" + BitVec.ofNat 64 i) := by
+  have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
+  exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
+      ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 i hi).2
+
+/-- **`IN_TASK` set, to `cD`**: `wT` panics (`panic_fmt`, 1296) or reaches `cD`, the `Pool` and `.LCPI325_0` new;
+the statics' and the `Pool`'s words, kept since the start, are its words. -/
+theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cT
+      (PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cD
+        (PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) g st2) ∨ AtStop st2) st := by
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, -⟩, hpool, -, -⟩ := h.2.2.2.2.1
+  obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, -, -, -, hnp⟩ := hpool
+  have hperf : (BitVec.ofNat 64 perf).toNat = perf := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht0.2 ▸ wordOf_lt _ _ 8)]
+  have heff : (BitVec.ofNat 64 eff).toNat = eff := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht8.2 ▸ wordOf_lt _ _ 8)]
+  have hA' := pinPool hA (BitVec.ofNat 64 perf) (BitVec.ofNat 64 eff)
+  set g' := pinG g pool (BitVec.ofNat 64 perf) (BitVec.ofNat 64 eff) wp with hg'
+  have hgl : ∀ j < 83, g' j = g j := fun j hj => by
+    simp only [hg', pinG, setG_ne (show j ≠ 86 by omega), setG_ne (show j ≠ 85 by omega),
+      setG_ne (show j ≠ 84 by omega), setG_ne (show j ≠ 83 by omega)]
+  have hrs : cT.rs[0]? = some (17, 2888 + 8) := rfl
+  obtain ⟨⟨hB, σ, hrb, hbuf⟩, h23⟩ := hA'.p
+  have hit : g' 56 = tb + dtpoff := hB.2.2.2.1
+  refine At2.walk (cuts := cutsD) (jt := jt) hp hA' wT ⟨trivial, trivial, trivial⟩
+    ⟨fun s hl => (stop_leaf hp hA' hrs hl.1 stopsD_rsp.1 (by decide) hl.2.2).mono fun _ h => .inr h,
+      fun st1 hl => ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  have hok := wT_d_ok.1
+  have hw : writesWithin wT.S1 limT = true := by
+    have := hok
+    simp only [edgeOk2, Bool.and_eq_true] at this
+    exact this.1.1.2
+  have hk1 : Kept m0.dmem st1.data.dmem := hA'.kept.trans (hm.kept_ro hA'.wf)
+  -- the runtime and the kept bytes past `IN_TASK`'s write
+  have hrb1 := RunB.walkT h hS8 hA' hrb hm hw fun q hq => by
+    rcases inLim_append.mp hq with hq | hq
+    · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA' hrs _) h.frame.noWrap (by decide) hq)
+    · obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hq
+      rw [List.mem_singleton] at hq'
+      subst hq'
+      rw [show (cT.envAt k g' st.data).regions[4]? = some (g' 56, 1) from rfl, hit] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      have hnw := hA'.wf.noWrap 4 (tb + dtpoff) 1 (by rw [← hit]; rfl)
+      exact .inr ((inRange_iff hnw).mpr ⟨by simpa using h1, by simpa using h2⟩)
+  -- the ghosts at `cDb`
+  set g'' := gOf σTD (cT.envAt k g' st.data) with hg''
+  have hg2 : ∀ j, j ≠ 87 → g'' j = g' j := fun j hj => by
+    show (sv σTD j).eval _ = _
+    rw [show sv σTD j = .var j by simp [sv, σTD, List.lookup, show (j == 87) = false from by simpa using hj]]
+    rfl
+  have h83 : g'' 83 = pool := (hg2 83 (by decide)).trans (by simp [hg', pinG, setG])
+  have h84 : g'' 84 = BitVec.ofNat 64 perf := (hg2 84 (by decide)).trans (by simp [hg', pinG, setG])
+  have h85 : g'' 85 = BitVec.ofNat 64 eff := (hg2 85 (by decide)).trans (by simp [hg', pinG, setG])
+  have h86 : g'' 86 = wp := (hg2 86 (by decide)).trans (by simp [hg', pinG, setG])
+  have h87 : g'' 87 = addrOf ".LCPI325_0" := rfl
+  have hlo : ∀ j < 83, g'' j = g j := fun j hj => (hg2 j (by omega)).trans (hgl j hj)
+  have hregs : cDb.regions g'' = cT.regions g ++ [(pool, 640), (addrOf ".LCPI325_0", 16)] := by
+    rw [regionsD hlo, h83, h87]
+  have hregsT : cT.regions g' = cT.regions g := List.map_congr_left fun p hp => by
+    rw [hgl p.1 ((by decide : ∀ p ∈ rs1, p.1 < 83) p hp)]
+  have hlen := cT_len g
+  have hlok := lcpi0_ok (σ := σs) h hS8
+  have hnwL : NoWrap (addrOf ".LCPI325_0") 16 := hlok.1
+  have hnwP : NoWrap pool 640 := hnwp
+  have hs1 : ∀ r b n, (cT.regions g)[r]? = some (b, n) → ∀ i < n,
+      InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i) := fun r b n hr i hi =>
+    s1_region hA rfl rfl ⟨(hgl 18 (by decide)).symm.trans hB.2.1, (hgl 19 (by decide)).symm.trans hB.2.2.1,
+      (hgl 56 (by decide)).symm.trans hit⟩ hr hi
+  have hS1 : ∀ r b n, r < 18 → (cDb.regions g'')[r]? = some (b, n) → (cT.regions g)[r]? = some (b, n) :=
+    fun r b n hr hb => by rwa [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)] at hb
+  have hD18 : ∀ b n, (cDb.regions g'')[18]? = some (b, n) → b = pool ∧ n = 640 := fun b n hb => by
+    rw [hregs, List.getElem?_append_right (by rw [hlen]), hlen] at hb
+    simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    exact ⟨hb.1.symm, hb.2.symm⟩
+  have hD19 : ∀ b n, (cDb.regions g'')[19]? = some (b, n) → b = addrOf ".LCPI325_0" ∧ n = 16 := fun b n hb => by
+    rw [hregs, List.getElem?_append_right (by rw [hlen]; omega), hlen] at hb
+    simp only [show 19 - 18 = 1 from rfl, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    exact ⟨hb.1.symm, hb.2.symm⟩
+  have hD20 : ∀ r b n, 20 ≤ r → (cDb.regions g'')[r]? ≠ some (b, n) := fun r b n hr hb => by
+    rw [hregs, List.getElem?_eq_none (by simp [hlen]; omega)] at hb
+    cases hb
+  have hapPL : Apart pool 640 (addrOf ".LCPI325_0") 16 :=
+    Fragment.apart_of_disjoint (by decide) (by decide) hnwP hnwL fun p h1 h2 => by
+      obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+      exact lcpi_notPool h hj (.inl h1)
+  have hsym : ∀ {x y : BitVec 64} {n n' : Nat}, Apart x n y n' → Apart y n' x n := fun h => by
+    unfold Apart at h ⊢; omega
+  -- the frame and `IN_TASK`, S1's regions not read-only
+  have hfr0 : ∀ b n, (cT.regions g)[0]? = some (b, n) → b = rspOf m0 - BitVec.ofNat 64 8 ∧ n = 2896 := fun b n hb => by
+    have := Fragment.region0 hA hrs st.data
+    rw [show (cT.envAt k g st.data).regions = cT.regions g from rfl, hb] at this
+    simp only [Option.some.injEq, Prod.mk.injEq] at this
+    exact ⟨this.1, this.2⟩
+  have hfr4 : ∀ b n, (cT.regions g)[4]? = some (b, n) → b = tb + dtpoff ∧ n = 1 := fun b n hb => by
+    rw [show (cT.regions g)[4]? = some (g 56, 1) from rfl, Option.some.injEq, Prod.mk.injEq] at hb
+    exact ⟨hb.1.symm.trans ((hgl 56 (by decide)).symm.trans hit), hb.2.symm⟩
+  have hfresh : Fresh2 m0 st1.data (OutB S σs pool wp T sc (tb + dtpoff) m0) cDb g'' rPool := by
+    intro r hr b n hb
+    rcases (show r = 18 ∨ r = 19 ∨ 20 ≤ r by have : rPool = 18 := rfl; omega) with rfl | rfl | hr2
+    · obtain ⟨rfl, rfl⟩ := hD18 b n hb
+      refine ⟨fun i hi => hk1 _ (hmp i hi), hnwP, fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd (by decide) hn,
+        fun _ i hi => .inl ⟨.inr (.inr (.inr (.inl (.inl (inR _ hi))))), pool_off h (.inl (inR _ hi))⟩⟩
+      rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ 20 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
+      · have hb2' := hS1 r2 b2 n2 hr2 hb2
+        exact Fragment.apart_of_disjoint (by decide) (rs1_pos hb2') hnwP (hA.wf.noWrap r2 b2 n2 hb2')
+          fun p h1 h2 => by
+            obtain ⟨j, hj, rfl⟩ := inRange_eq h2
+            exact pool_off h (.inl h1) (hs1 r2 b2 n2 hb2' j hj)
+      · exact absurd rfl hne
+      · obtain ⟨rfl, rfl⟩ := hD19 b2 n2 hb2
+        exact hapPL
+      · exact absurd hb2 (hD20 r2 b2 n2 hr2)
+    · obtain ⟨rfl, rfl⟩ := hD19 b n hb
+      refine ⟨fun i hi => hk1 _ (hlok.2.1 i hi), hnwL, fun r2 b2 n2 hne hb2 hro => ?_,
+        fun _ i hi => lcpi_notOut h hS8 hi, fun hn => absurd hn (by decide)⟩
+      have hro' : r2 ∉ roD := hro.resolve_left (by decide)
+      rcases (show r2 < 18 ∨ r2 = 18 ∨ r2 = 19 ∨ 20 ≤ r2 by omega) with hr2 | rfl | rfl | hr2
+      · have hb2' := hS1 r2 b2 n2 hr2 hb2
+        have hnw2 := hA.wf.noWrap r2 b2 n2 hb2'
+        rcases (show r2 = 0 ∨ r2 = 4 by
+            simp only [roD, ro1, rLcpi0, rPool, rs1, labR, List.mem_append, List.mem_cons, List.not_mem_nil,
+              or_false] at hro'
+            omega) with rfl | rfl
+        · obtain ⟨rfl, rfl⟩ := hfr0 b2 n2 hb2'
+          exact Fragment.apart_of_disjoint (by decide) (by decide) hnwL hnw2 fun p h1 h2 =>
+            hlok.2.2.1 p ⟨_, List.mem_cons_self, h2⟩ ⟨_, List.mem_singleton_self _, h1⟩
+        · obtain ⟨rfl, rfl⟩ := hfr4 b2 n2 hb2'
+          exact Fragment.apart_of_disjoint (by decide) (by decide) hnwL hnw2 fun p h1 h2 =>
+            hlok.2.2.1 p ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h2⟩ ⟨_, List.mem_singleton_self _, h1⟩
+      · obtain ⟨rfl, rfl⟩ := hD18 b2 n2 hb2
+        exact hsym hapPL
+      · exact absurd rfl hne
+      · exact absurd hb2 (hD20 r2 b2 n2 hr2)
+    · exact absurd hb (hD20 r b n hr2)
+  -- the aliases and the facts of the frame and the constant
+  have hal : ∀ q ∈ cDb.aliases, q.1.eval (cDb.envAt k g'' st1.data) =
+      (cDb.envAt k g'' st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+    intro q hq
+    simp only [cDb, cD, aliasD, List.mem_cons, List.not_mem_nil, or_false] at hq
+    have h0 : BitVec.ofInt 64 (0 : Int) = 0#64 := rfl
+    rcases hq with rfl | rfl | rfl
+    · show g'' 83 = g'' 83 + BitVec.ofInt 64 0
+      rw [h0, BitVec.add_zero]
+    · show _ = g'' 87 + BitVec.ofInt 64 0
+      rw [h0, BitVec.add_zero]
+      rfl
+    · have e : (Sym.bin .add .W64 (.var 23) (.label inTaskDtpoff)).eval (cT.envAt k g' st.data) =
+          (cT.envAt k g' st.data).base 4 + BitVec.ofInt 64 0 := hA'.m.aliases _ 4 0 rfl
+      show BinOp.apply .add .W64 (g'' 23) _ = g'' 56 + _
+      rw [hg2 23 (by decide), hg2 56 (by decide)]
+      exact e
+  have hbd : ∀ q ∈ cDb.bounds, (q.1.eval (cDb.envAt k g'' st1.data)).toNat < q.2 := by
+    intro q hq
+    simp only [cDb, cD, boundsD, List.mem_append, List.mem_singleton] at hq
+    rcases hq with hq | rfl
+    · refine frameAligned_ok h.frame.1 h.frame.2.1 h.2.1 ?_ q hq
+      show (cDb.regions g'')[0]? = _
+      rw [hregs, List.getElem?_append_left (by rw [hlen]; decide)]
+      exact Fragment.region0 hA hrs st.data
+    · have h16 : (addrOf ".LCPI325_0").toNat % 16 = 0 := by
+        have := (lcpi0_table h).2.2
+        rwa [show ProverAsm.Statement.tableAlign ".LCPI325_0" = 16 by decide] at this
+      show (BinOp.apply .and .W64 (g'' 87 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
+      rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, h87]
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
+      rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+      omega
+  have hP : PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0 g'' st1.data := by
+    refine ⟨⟨⟨⟨hm.df.trans hB.1, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ, hrb1, ?_⟩, ?_⟩, h83, h86, ?_, h87⟩
+    · rw [hg2 18 (by decide)]; exact hB.2.1
+    · rw [hg2 19 (by decide)]; exact hB.2.2.1
+    · rw [hg2 56 (by decide)]; exact hit
+    · rw [hg2 j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
+    · rw [hg2 26 (by decide)]; exact hB.2.2.2.2.2
+    · rw [hg2 22 (by decide), hg2 26 (by decide)]
+      rcases hbuf with h0 | hf
+      · exact .inl h0
+      · exact .inr (hf.keep hf.1 (hm.kept_ro hA'.wf))
+    · rw [hg2 23 (by decide)]; exact h23
+    · rw [h84, h85, hperf, heff, hT]
+  have hB1 := At2.next (B := cDb) (σ := σTD) (p := rPool) (lim := limT) (H' := fun _ _ => False)
+    (P' := PD rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0) hA' hm hpc hok hfresh hal hbd
+    (fun x hx => .inl (hx.elim (fun hx => covered_all (fun _ _ => rfl) wT_d_ok.2 hx) False.elim)) hP
+  -- the statics' and the `Pool`'s words, kept since the start
+  have hK := hrb1.2.2
+  have hbase : ∀ r < 18, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
+    unfold Env.base
+    show (((cDb.regions g'')[r]?).map (·.1)).getD 0 = (((cT.regions g)[r]?).map (·.1)).getD 0
+    rw [hregs, List.getElem?_append_left (by rw [hlen]; exact hr)]
+  have hb9 : (cDb.envAt k g'' st1.data).base 9 = addrOf topologyLabel :=
+    (hbase 9 (by decide)).trans (hA.m.labels topologyLabel 9 rfl)
+  have hb10 : (cDb.envAt k g'' st1.data).base 10 = addrOf poolLabel :=
+    (hbase 10 (by decide)).trans (hA.m.labels poolLabel 10 rfl)
+  have hb11 : (cDb.envAt k g'' st1.data).base 11 = addrOf globalPanicCountLabel :=
+    (hbase 11 (by decide)).trans (hA.m.labels globalPanicCountLabel 11 rfl)
+  have hb18 : (cDb.envAt k g'' st1.data).base rPool = pool := h83
+  have hb19 : (cDb.envAt k g'' st1.data).base rLcpi0 = addrOf ".LCPI325_0" := rfl
+  have hTl : T < 2 ^ 64 := hwl.2 ▸ wordOf_lt _ _ 8
+  have pm : ∀ o n, o + n ≤ 640 → ∀ i < n,
+      KeptBytes pool wp T cell sc tlsIndex m0.dmem (pool + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun o n h i hi => .inl (.inl (.inl (.inl (inR2 pool (by unfold poolBytes; omega)))))
+  have hL := (lcpi0_table h).1
+  have hD := At2.withWords hB1 (ws := wStatics ++ wPool) fun w hw i hi => by
+    simp only [wStatics, wPool, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
+      dsimp only at hi ⊢
+    · rw [hb9, Nat.zero_add]
+      exact kept_word hK ht0 (fun i hi => .inl (.inl (.inr (.inl (inR _ (by unfold topoBytes; omega))))))
+        (by show (g'' 84).toNat = _; rw [h84, hperf]) hi
+    · rw [hb9, ← add_ofNat_add]
+      exact kept_word hK ht8 (fun i hi => .inl (.inl (.inr (.inl (inR2 _ (by unfold topoBytes; omega))))))
+        (by show (g'' 85).toNat = _; rw [h85, heff]) hi
+    · rw [hb9, ← add_ofNat_add]
+      exact kept_word hK ht16 (fun i hi => .inl (.inl (.inr (.inl (inR2 _ (by unfold topoBytes; omega)))))) rfl hi
+    · rw [hb10, Nat.zero_add]
+      exact kept_word hK hp0 (fun i hi => .inl (.inl (.inr (.inr (.inl (inR _ (by unfold poolStaticBytes; omega)))))))
+        (by show (g'' 83).toNat = _; rw [h83]) hi
+    · rw [hb10, ← add_ofNat_add]
+      exact kept_word hK hp8
+        (fun i hi => .inl (.inl (.inr (.inr (.inl (inR2 _ (by unfold poolStaticBytes; omega))))))) rfl hi
+    · rw [hb11, Nat.zero_add]
+      exact kept_word hK hnp (fun i hi => .inl (.inl (.inr (.inr (.inr (.inr (inR _ hi))))))) rfl hi
+    · rw [hb19, Nat.zero_add, hK _ (.inr (.inr (inR _ (by omega)))) (hlok.2.1 i (by omega))]
+      exact (hL i (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_lo i hi))
+    · rw [hb19, hK _ (.inr (.inr (inR _ (show 8 + i < 16 by omega)))) (hlok.2.1 (8 + i) (by omega))]
+      exact (hL (8 + i) (by unfold nibbleReduceBytes; simp; omega)).trans (congrArg some (nib_hi i hi))
+    · rw [hb18, ← add_ofNat_add]
+      exact kept_word hK hl1 (fun i hi => pm 536 5 (by decide) i hi) rfl (by omega)
+    · rw [hb18, show 540 + i = 536 + (4 + i) by omega, ← add_ofNat_add]
+      exact kept_zero hK hl1 (fun i hi => pm 536 5 (by decide) i hi) (by omega)
+    · rw [hb18, ← add_ofNat_add]
+      exact kept_word hK hl2 (fun i hi => pm 544 5 (by decide) i hi) rfl (by omega)
+    · rw [hb18, show 548 + i = 544 + (4 + i) by omega, ← add_ofNat_add]
+      exact kept_zero hK hl2 (fun i hi => pm 544 5 (by decide) i hi) (by omega)
+    · rw [hb18, ← add_ofNat_add]
+      exact kept_word hK hpay (fun i hi => pm 552 8 (by decide) i hi) rfl hi
+    · rw [hb18, ← add_ofNat_add]
+      exact kept_word hK hwk (fun i hi => pm 576 8 (by decide) i hi)
+        (by show (g'' 86).toNat = _; rw [h86]) hi
+    · rw [hb18, ← add_ofNat_add]
+      refine kept_word hK hwl (fun i hi => pm 584 8 (by decide) i hi) ?_ hi
+      show (BinOp.apply .add .W64 (g'' 84) (g'' 85)).toNat = T
+      rw [h84, h85]
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, hperf, heff]
+      rw [Nat.mod_eq_of_lt (by omega)]
+      omega
+  have e : ({ cDb with words := cDb.words ++ (wStatics ++ wPool) } : Cut2) = cD := by
+    simp only [cDb, cD, List.append_assoc]
+  exact .done _ (.inl ⟨_, e ▸ hD⟩)
+
+end
+
 end
 
 end ProverAsm.Layout.X64.Build
