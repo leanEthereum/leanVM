@@ -153,11 +153,10 @@ def FreshD (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × 
 
 /-- The live block `old` became `new` during code that dispatches: unchanged, or grown by `realloc`, which may
 reuse `old`'s bytes (`ReallocSpec`): `new` is live and handed out from `old` or the memory the runtime could change
-at the start (`RtMem`, as `FreshD`: the workers' old lines included). -/
+at the start, the workers' old scratch lines (`lines`) included (`TranscriptTier.MovedD`). -/
 def Regrown (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
     (old new : BitVec 64 × Nat) : Prop :=
-  new = old ∨ (new ∈ σ'.live ∧
-    Handed S σ σ' (fun p ↦ InRange old.1 old.2 p ∨ RtMem σ T lines m.dmem p) m m' new.1 new.2)
+  TranscriptTier.MovedD S σ σ' T lines m m' [old] [new] ∧ (new ≠ old → new ∈ σ'.live)
 
 /-! ### The workers' scratches -/
 
