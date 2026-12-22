@@ -60,22 +60,27 @@ theorem WordAt.of_same {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (he : Sa
 theorem EsAt.of_same {a : BitVec 64} {x : E} (h : EsAt d a [x]) (he : Same d d' a 24) : EsAt d' a [x] :=
   ⟨h.1, BytesAt.move h.2 fun i hi => he i (by simpa [E_toBytes_length] using hi)⟩
 
+/-- A `Vec`'s header moved: its 24 bytes at `a'` in `d'` as at `a` in `d`. -/
+theorem VecHdrAt.move {a a' : BitVec 64} {b : Buf} {n : Nat} (h : VecHdrAt d a b n)
+    (hm : ∀ i < 24, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : VecHdrAt d' a' b n := by
+  have hm' : ∀ k, k + 8 ≤ 24 → ∀ i < 8,
+      d'.get? (off a' k + BitVec.ofNat 64 i) = d.get? (off a k + BitVec.ofNat 64 i) := fun k hk i hi => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hm (k + i) (by omega)
+  exact ⟨UsizeAt.move h.1 fun i hi => by simpa using hm' 0 (by decide) i hi, UsizeAt.move h.2.1 (hm' 8 (by decide)),
+    UsizeAt.move h.2.2.1 (hm' 16 (by decide)), h.2.2.2⟩
+
 theorem VecHdrAt.of_same {a : BitVec 64} {b : Buf} {n : Nat} (h : VecHdrAt d a b n) (he : Same d d' a 24) :
     VecHdrAt d' a b n :=
-  ⟨UsizeAt.of_same h.1 (by simpa using he.sub (k := 0) (m := 8) (by omega)),
-    UsizeAt.of_same h.2.1 (he.sub (by omega)), UsizeAt.of_same h.2.2.1 (he.sub (by omega)), h.2.2.2⟩
+  VecHdrAt.move h he
 
 /-- A `Vec<usize>` whose header and buffer agree. -/
 theorem UsizesAt.move {a a' : BitVec 64} {b : Buf} {xs : List Nat} (h : UsizesAt d a b xs)
     (hm : ∀ i < 24, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
     (hb : ∀ p ∈ b.block 8, Same d d' p.1 p.2) : UsizesAt d' a' b xs := by
-  obtain ⟨⟨h0, h8, h16, hle, hcap, hp, hal⟩, hel⟩ := h
-  have hm' : ∀ k, k + 8 ≤ 24 → ∀ i < 8,
-      d'.get? (off a' k + BitVec.ofNat 64 i) = d.get? (off a k + BitVec.ofNat 64 i) := fun k hk i hi => by
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hm (k + i) (by omega)
-  refine ⟨⟨UsizeAt.move h0 fun i hi => by simpa using hm' 0 (by decide) i hi, UsizeAt.move h8 (hm' 8 (by decide)),
-    UsizeAt.move h16 (hm' 16 (by decide)), hle, hcap, hp, hal⟩, fun i hi => ?_⟩
+  obtain ⟨hv, hel⟩ := h
+  refine ⟨VecHdrAt.move hv hm, fun i hi => ?_⟩
+  have hle := hv.2.2.2.1
   have hc : b.cap ≠ 0 := by omega
   have hbk : Same d d' b.ptr (8 * b.cap) := hb (b.ptr, 8 * b.cap) (by simp [Buf.block, hc])
   exact UsizeAt.of_same (hel i hi) (hbk.sub (by omega))
@@ -144,6 +149,11 @@ theorem FormAt.move {a a' : BitVec 64} {f : FormRs} {t : Option Node} (h : FormA
       UsizeAt.move h16 (hm' 16 (by decide)), hf⟩
   | some n, ⟨ht, h0, h8, h16, hn, hen⟩ => exact ⟨ht, UsizeAt.move h0 fun i hi => by simpa using hm' 0 (by decide) i hi,
       UsizeAt.move h8 (hm' 8 (by decide)), UsizeAt.move h16 (hm' 16 (by decide)), NodeAt.of_same n hn he, hen⟩
+
+/-- **A `Vec<Form>`'s header moved** in one memory: its forms stay where its buffer is. -/
+theorem FormsAt.move {a a' : BitVec 64} {fs : List FormRs} {s : FormsShape} (h : FormsAt d a fs s)
+    (hm : ∀ i < 24, d.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : FormsAt d a' fs s :=
+  ⟨VecHdrAt.move h.1 hm, h.2⟩
 
 end
 

@@ -282,6 +282,48 @@ theorem leaf_entries (a : BitVec 64) (key : Buf × List Nat × E) :
     (Node.mk a [key] []).entries = [key.2] := by
   simp [Node.entries, Node.weave]
 
+/-! ## A `Form` from its words -/
+
+omit [Host] in
+theorem off_add (a : BitVec 64) (o k : Nat) : off (a + BitVec.ofNat 64 o) k = a + BitVec.ofNat 64 (o + k) := by
+  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+
+omit [Host] in
+/-- **A `Vec`'s header from its three words.** -/
+theorem vecHdrAt_words {d : DataMem} {a : BitVec 64} {o : Nat} {b : Buf} {n : Nat}
+    (h0 : UsizeAt d (a + BitVec.ofNat 64 o) b.cap) (h8 : UsizeAt d (a + BitVec.ofNat 64 (o + 8)) b.ptr.toNat)
+    (h16 : UsizeAt d (a + BitVec.ofNat 64 (o + 16)) n) (hle : n ≤ b.cap) (hcap : b.cap < 2 ^ 63)
+    (hnz : b.ptr ≠ 0) (hal : b.ptr.toNat % 8 = 0) : VecHdrAt d (a + BitVec.ofNat 64 o) b n :=
+  ⟨h0, by rwa [off_add], by rwa [off_add], hle, hcap, hnz, hal⟩
+
+omit [Host] in
+/-- **A one-key leaf from its words**: parent `0`, the key, the value, the length `1`. -/
+theorem leafAt {d : DataMem} {a : BitVec 64} {key : Buf} {ks : List Nat} {v : E}
+    (h0 : UsizeAt d (a + BitVec.ofNat 64 0) 0) (hk : UsizesAt d (a + BitVec.ofNat 64 8) key ks)
+    (hv : EsAt d (a + BitVec.ofNat 64 272) [v])
+    (hlen : ∀ t < 2, d.get? (a + BitVec.ofNat 64 (538 + t)) = some (byteOf (BitVec.ofNat 64 1) t)) :
+    NodeAt d 0 none (.mk a [(key, ks, v)] []) := by
+  have hl : ∀ t < 2, d.get? (off a 538 + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 1) t) :=
+    fun t ht => by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact hlen t ht
+  unfold NodeAt
+  refine ⟨by simp, ⟨fun t ht => by rw [hl t ht]; rfl, ?_⟩, by simpa using h0, fun i hi => ?_, fun _ => rfl,
+    fun h => absurd h (by decide)⟩
+  · unfold wordOf
+    rw [show List.range 2 = [0, 1] from rfl]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+    rw [hl 0 (by decide), hl 1 (by decide)]
+    simp [byteOf]
+  · match i, hi with
+    | 0, _ => exact ⟨hk, hv⟩
+
+omit [Host] in
+/-- **A one-term `Form` from its words**: the root `n`, a leaf, at height `0`, its one entry the term. -/
+theorem formAt_words {d : DataMem} {a : BitVec 64} {o : Nat} {f : FormRs} {n : Node}
+    (h0 : UsizeAt d (a + BitVec.ofNat 64 o) n.addr.toNat) (h8 : UsizeAt d (a + BitVec.ofNat 64 (o + 8)) 0)
+    (h16 : UsizeAt d (a + BitVec.ofNat 64 (o + 16)) 1) (hn : NodeAt d 0 none n) (hl : f.terms.length = 1)
+    (he : n.entries = f.terms) : FormAt d (a + BitVec.ofNat 64 o) f (some n) :=
+  ⟨0, h0, by rwa [off_add], by rw [off_add, hl]; exact h16, hn, he⟩
+
 omit [Host] in
 theorem leaf_blocks (a p : BitVec 64) {cap : Nat} (hc : cap ≠ 0) (key : List Nat × E) :
     (Node.mk a [(⟨cap, p⟩, key)] []).blocks = [(a, 544), (p, 8 * cap)] := by

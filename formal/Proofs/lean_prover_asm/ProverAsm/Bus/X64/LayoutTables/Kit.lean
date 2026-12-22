@@ -367,6 +367,16 @@ theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : Machin
   have := hA.m.known w hw i hi
   rwa [Env.base_eq hb] at this
 
+/-- **A `usize` the cut knows** at offset `o` of region `r`, which the leaf did not write. -/
+theorem known_usize (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d') {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
+    {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) (hn : o + 8 ≤ n)
+    (hnone : ∀ i < 8, findWrite r (o + i) Sy.mem = none) :
+    UsizeAt d'.dmem (b + BitVec.ofNat 64 o) (v.eval (c.envAt k g st.data)).toNat :=
+  usizeAt_of_bytes fun i hi => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact known_byte hA hm hw hb hn hnone i hi
+
 end
 
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
