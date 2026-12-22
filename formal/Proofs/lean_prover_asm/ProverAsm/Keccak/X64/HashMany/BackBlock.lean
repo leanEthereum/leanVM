@@ -191,8 +191,10 @@ theorem fresh_inputs (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.d
     · have hr2 : r2 ∉ B.ro := hor.resolve_left fun h => h hrro
       obtain ⟨w1, w2⟩ := hwin r2 b2 n2 hr2 h2
       exact apart_sub hap w1 w2
-    · unfold Out InRange stackOf at hO
+    · rw [out_iff hnR] at hO
       unfold NoWrap Apart stackOf at *
+      have : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
+          (rspOf m0).toNat - hashManyStack S := by bv_omega
       bv_omega
   rw [hrsE] at hq
   match r, hq with

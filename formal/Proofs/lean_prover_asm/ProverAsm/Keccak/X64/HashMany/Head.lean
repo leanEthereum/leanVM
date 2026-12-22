@@ -93,9 +93,7 @@ def slotWords : List Write := [
   ⟨9, 1160, 8, blkS⟩,
   ⟨9, 1184, 8, (.bin .shr .W64 mhS (.lit 7))⟩,
   ⟨9, 1232, 8, (.bin .add .W64 blkS (.bin .mul .W64 (.var 3) (.lit 2)))⟩,
-  ⟨9, 1240, 8, (.bin .add .W64 (.var 3) blkS)⟩,
-  ⟨9, 1280, 8, (.var 4)⟩,
-  ⟨9, 1288, 8, (.var 9)⟩]
+  ⟨9, 1240, 8, (.bin .add .W64 (.var 3) blkS)⟩]
 
 /-! ## The cuts -/
 

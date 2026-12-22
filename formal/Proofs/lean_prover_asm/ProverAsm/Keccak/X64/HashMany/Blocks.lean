@@ -384,8 +384,10 @@ theorem group_block (hpre : HashManyPre S m0)
       · have hr2 : r2 ∉ blockC.ro := hor.resolve_left fun h => h hro
         obtain ⟨w1, w2⟩ := hwin r2 b2 n2 hr2 h2
         exact apart_sub hap w1 w2
-      · unfold Out InRange stackOf at hO
+      · rw [out_iff hnR] at hO
         unfold NoWrap Apart stackOf at *
+        have : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
+            (rspOf m0).toNat - hashManyStack S := by bv_omega
         bv_omega
     match r, hq with
     | 10, hq => exact key 0 (by decide) (by simpa [blockC, blockRs, frameC_rs, rsE] using hq.symm)

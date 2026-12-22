@@ -86,10 +86,10 @@ def frameC : Cut2 where
 def alignedBase (m0 : MachineData) : BitVec 64 :=
   ((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551584) - BitVec.ofNat 64 3136
 
-/-- The outer memory: the callees' stack, the lowest `8 + max keccakFStack S` bytes of
-`hashManyStack S` below the entry's RSP. -/
+/-- The outer memory: the callees' stack, the `8 + max keccakFStack S` bytes below the aligned
+frame (a callee's return address and its stack). -/
 def Out (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  InRange (stackOf m0 (hashManyStack S)) (8 + max keccakFStack S) a
+  InRange (alignedBase m0 - BitVec.ofNat 64 (8 + max keccakFStack S)) (8 + max keccakFStack S) a
 
 /-- No heap part of the frame. -/
 def noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
@@ -147,6 +147,21 @@ theorem aligned_bounds {m0 : MachineData} {n M : Nat} (hn : n = 48 + 32 + 3136 +
   have : (rspOf m0 - BitVec.ofNat 64 48).toNat = (rspOf m0).toNat - 48 := by bv_omega
   refine ⟨by bv_omega, by bv_omega, ?_⟩
   have : (z - BitVec.ofNat 64 3136).toNat = z.toNat - 3136 := by bv_omega
+  omega
+
+/-- **The outer memory**, as a range of addresses: just below the aligned frame. -/
+theorem out_iff {S : Nat} {m0 : MachineData} (hR : hashManyStack S ≤ (rspOf m0).toNat)
+    {a : BitVec 64} : Out S m0 a ↔ (alignedBase m0).toNat - (8 + max keccakFStack S) ≤ a.toNat ∧
+      a.toNat < (alignedBase m0).toNat := by
+  obtain ⟨h1, -, -⟩ := aligned_bounds (m0 := m0) (hashManyStack_eq S) hR
+  have hs : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
+      (rspOf m0).toNat - hashManyStack S := by bv_omega
+  have e : (alignedBase m0 - BitVec.ofNat 64 (8 + max keccakFStack S)).toNat =
+      (alignedBase m0).toNat - (8 + max keccakFStack S) := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  unfold Out InRange
+  rw [BitVec.toNat_sub, e]
+  have := a.isLt
   omega
 
 /-! ## The regions -/
@@ -369,13 +384,21 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
       (entryC.regions (entryG m0 48 labsE))[r]? = some (b, sz) →
       ∀ i < sz, ¬Out S m0 (b + BitVec.ofNat 64 i) := by
     intro r b sz h i hi hout
-    unfold Out InRange stackOf at hout
+    rw [out_iff hnR] at hout
+    obtain ⟨hb1, hb2, -⟩ := aligned_bounds (m0 := m0) (hashManyStack_eq S) hnR
+    have hs : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
+        (rspOf m0).toNat - hashManyStack S := by bv_omega
     by_cases hr : r = 0
     · obtain ⟨rfl, rfl⟩ := entry_frame h hr
-      bv_omega
+      have : (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 48 + i := by
+        bv_omega
+      omega
     · obtain ⟨-, hnw, hap⟩ := hbuf _ _ _ hr h
       unfold Apart stackOf NoWrap at *
-      bv_omega
+      have : (b + BitVec.ofNat 64 i).toNat = b.toNat + i := by
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+      rw [hs] at hap
+      omega
   have hkw : ∀ w ∈ lwE, ∀ i < w.n,
       m0.dmem.get? ((entryC.envAt k (entryG m0 48 labsE) m0).base w.r +
         BitVec.ofNat 64 (w.off + i)) =
@@ -483,8 +506,10 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
           · have := bufAt_apart (hbuf _ _ _ hr0 h2e) hnR (a := alignedBase m0) (sz := 3136)
               (by omega) (by omega)
             exact this
-      · unfold Out InRange stackOf at hout
-        bv_omega
+      · rw [out_iff hnR] at hout
+        have : (alignedBase m0 + BitVec.ofNat 64 i).toNat = (alignedBase m0).toNat + i := by
+          bv_omega
+        omega
     · omega
   · intro q hq
     simp only [frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
