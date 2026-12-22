@@ -829,16 +829,17 @@ def SlotsAt (slots : List (BitVec 64 × Nat × Nat)) (d : DataMem) : Prop :=
 /-- **The enclosing function's frame at a fragment's start**: the `size` bytes from RSP (the frame the
 function's prologue allocated, its slots the fragment reads and writes) are data memory, do not wrap, and
 with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's, none of the
-pool's and in no worker's scratch; `TOPOLOGY`'s 20 bytes (which `num_threads()` reads) do not wrap, are none of
-the runtime's or the pool's, and are apart from the frame, as are the GOT slots of the functions `got` the
-fragment calls or reads through the GOT. -/
-def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (size : Nat)
+pool's and in no worker's scratch; `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's
+first calls) do not wrap, are off the `S` bytes of stack its callees may write and the return address
+(`OffStack`), are none of the runtime's or the pool's, and are apart from the frame, as are the GOT slots of the
+functions `got` the fragment calls or reads through the GOT. -/
+def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (S size : Nat)
     (got : List Label) (m : MachineData) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ PoolMem pool wp T m.dmem (off f i) ∧
       ¬ InRegions (sc.regions T) (off f i)) ∧
-    NoWrap (addrOf topologyLabel) 20 ∧
+    OffStack m S (addrOf topologyLabel) 20 ∧
     (∀ i < 20, ¬ σ.own (off (addrOf topologyLabel) i) ∧
       ¬ PoolMem pool wp T m.dmem (off (addrOf topologyLabel) i)) ∧
     Apart f (size + 8) (addrOf topologyLabel) 20 ∧ ∀ l ∈ got, Apart f (size + 8) (gotAddr l) 8
@@ -895,7 +896,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc loc.frameBytes loc.got m ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc S loc.frameBytes loc.got m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
@@ -1001,7 +1002,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc loc.frameBytes loc.got m ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc S loc.frameBytes loc.got m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
