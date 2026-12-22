@@ -57,12 +57,37 @@ theorem mulhi64 (x y : BitVec 64) :
 theorem neg64 (x : BitVec 64) : UnOp.apply .neg .W64 x = -x := by
   simp [UnOp.apply, low, ext]
 
-/-- `24 L / 8 · 3⁻¹ = L` modulo `2^64`. -/
-theorem inv3_cancel {L : Nat} (hL : L ≤ 2048) :
-    24 * L % 18446744073709551616 / 8 * 12297829382473034411 % 18446744073709551616 = L := by
-  rw [Nat.mod_eq_of_lt (show 24 * L < 18446744073709551616 by omega), show 24 * L / 8 = 3 * L by omega,
-    show 3 * L * 12297829382473034411 = L + 18446744073709551616 * (2 * L) by omega,
-    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (show L < 18446744073709551616 by omega)]
+/-- `24 L / 8 · 3⁻¹ = L` in `BitVec 64`. -/
+theorem inv3_mul {L : Nat} (hL : L ≤ 2048) :
+    BitVec.ofNat 64 (24 * L) >>> 3 * BitVec.ofNat 64 inv3 = BitVec.ofNat 64 L := by
+  have h1 : BitVec.ofNat 64 (24 * L) >>> 3 = BitVec.ofNat 64 (3 * L) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
+      Nat.mod_eq_of_lt (show 24 * L < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 3 * L < 2 ^ 64 by omega)]
+    omega
+  rw [h1]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show 3 * L < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show inv3 < 2 ^ 64 by decide),
+    Nat.mod_eq_of_lt (show L < 2 ^ 64 by omega), inv3,
+    show 3 * L * 12297829382473034411 = L + 2 ^ 64 * (2 * L) by omega, Nat.add_mul_mod_self_left,
+    Nat.mod_eq_of_lt (show L < 2 ^ 64 by omega)]
+
+/-- `mulhi(3⁻¹, 24 L) / 16 = L` in `BitVec 64`. -/
+theorem mulhi_inv3 {L : Nat} (hL : L ≤ 2048) :
+    BitVec.ofNat 64 ((BitVec.ofNat 64 inv3).toNat * (BitVec.ofNat 64 (24 * L)).toNat / 2 ^ 64) >>> 4 =
+      BitVec.ofNat 64 L := by
+  have a : (BitVec.ofNat 64 inv3).toNat = inv3 := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by decide)
+  have b : (BitVec.ofNat 64 (24 * L)).toNat = 24 * L := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  rw [a, b, inv3, show 12297829382473034411 * (24 * L) = 2 ^ 64 * (16 * L) + 8 * L by omega,
+    Nat.add_comm, Nat.add_mul_div_left _ _ (by decide), Nat.div_eq_of_lt (show 8 * L < 2 ^ 64 by omega),
+    Nat.zero_add]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
+    Nat.mod_eq_of_lt (show 16 * L < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show L < 2 ^ 64 by omega)]
+  omega
 
 section
 variable [Kraken.Labels] {env : Env} {t n : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 t)
@@ -119,11 +144,7 @@ theorem d24S_eval : d24S.eval env = BitVec.ofNat 64 (chunkHi n t - chunkLo t) :=
     simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_sub]
     omega
   rw [e1]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_mul, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat]
-  rw [show (2 : Nat) ^ 3 = 8 from rfl, show (2 : Nat) ^ 64 = 18446744073709551616 from rfl,
-    show inv3 % 18446744073709551616 = 12297829382473034411 from rfl, inv3_cancel hL1]
-  omega
+  exact (inv3_mul hL1).trans (congrArg _ (by omega))
 
 theorem cntS_eval : cntS.eval env = BitVec.ofNat 64 (chunkHi n t - chunkLo t) := by
   have hsub := subS_eval h30 h40 hn ht
@@ -152,14 +173,7 @@ theorem r13S_eval : r13S.eval env = -BitVec.ofNat 64 (chunkHi n t - chunkLo t) :
       simp [BitVec.toNat_neg]
       omega
     rw [e1]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, inv3]
-    rw [Nat.mod_eq_of_lt (show 12297829382473034411 < 2 ^ 64 by decide),
-      Nat.mod_eq_of_lt (show 24 * L < 2 ^ 64 by omega),
-      show 12297829382473034411 * (24 * L) = 2 ^ 64 * (16 * L) + 8 * L by omega,
-      Nat.add_comm, Nat.add_mul_div_left _ _ (by decide), Nat.div_eq_of_lt (show 8 * L < 2 ^ 64 by omega),
-      Nat.zero_add, Nat.mod_eq_of_lt (show 16 * L < 2 ^ 64 by omega)]
-    omega
+    exact (mulhi_inv3 hL1).trans (congrArg _ (by omega))
   have hs : (Sym.bin .add .W64 (.var 32) hi2S).eval env = BitVec.ofNat 64 (chunkHi n t - chunkLo t) := by
     show BinOp.apply .add .W64 (env.vars 32) (hi2S.eval env) = _
     rw [add64, hh, h32]
