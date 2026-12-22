@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Decoder.LinkRead
 public import LeanVM.Ram.Price.Decoder.PcsOwed
 public import LeanVM.Ram.Price.Decoder.PcsWalk
+import LeanVM.Ram.Price.Decoder.LinkPcsPath
+import LeanVM.Ram.Price.Decoder.LinkPcsFull
 public import LeanVM.Guest.B1.Pcs.Shape
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen
@@ -18,8 +20,8 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 # The decoder's readers within their bounds: a raw leanPCS statement
 
 The readers of a raw leanPCS statement's claims and openings (`Guest/DecodeR/Pcs.lean`) compiled,
-under `ReadOK`, on the two lower layers `Pcs.PathOwed` and `Pcs.FullOwed`
-(`PcsOwed.lean`), which this module assumes:
+under `ReadOK`, on the two lower layers `Pcs.pathOwed` (`LinkPcsPath.lean`) and `Pcs.fullOwed`
+(`LinkPcsFull.lean`):
 
 * `LevelFit n i`: what the prices take of a level's shape, from the ladder's tables
   (`levelFit`);
@@ -195,26 +197,26 @@ theorem hashPtr_price_le (hl : E) {c : ℕ} (hc : c ≤ 16) :
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
 /-- As many walked paths as the level has queries. -/
-theorem length_pcsWalkR (hP : Pcs.PathOwed) (T : CellTabs) (d : Dict) (L : MemoryImage κ)
+theorem length_pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (n i : ℕ) (tw : Array E) (queries tabs : E) :
     (pcsWalkR T d L n i tw queries tabs).length = levelQueries n i := by
   unfold pcsWalkR
-  exact hP.length _ _ _ _ _ _ _ _ _ _ _ _ _
+  exact Pcs.pathOwed.length _ _ _ _ _ _ _ _ _ _ _ _ _
 
 /-- Each walked path of a level fits. -/
-theorem pcsWalkR_fit (hP : Pcs.PathOwed) {n i : ℕ} (hf : LevelFit n i) (T : CellTabs) (d : Dict)
+theorem pcsWalkR_fit {n i : ℕ} (hf : LevelFit n i) (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (tw : Array E) (queries tabs : E) :
     ∀ x ∈ pcsWalkR T d L n i tw queries tabs, Pcs.WalkedFit x := by
   unfold pcsWalkR
-  exact hP.fit _ _ _ _ hf.windows4 _ _ _ _ _ _ _ _
+  exact Pcs.pathOwed.fit _ _ _ _ hf.windows4 _ _ _ _ _ _ _ _
 
 /-- **A level's walked paths** off `pcs_tree`'s words: `pcs_queries`' frame, its two words, then
 `walkedM` a query. -/
-theorem pcsWalkR_le (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
+theorem pcsWalkR_le (h : ReadOK d L dl₀ pdl₀ cW cL)
     {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : LevelFit n i)
     (tw : Array E) (queries tabs : E) :
     pcsWalkRC.price T d L n i tw queries tabs ≤
-      levelQueries n i * Pcs.walkedM cW + 2 * cW + 290000 := by
+      levelQueries n i * Pcs.walkedM cW + 2 * cW + 426000 := by
   have hq := hf.queries
   have hw1 := hf.windows1
   have hw4 := hf.windows4
@@ -235,13 +237,14 @@ theorem pcsWalkR_le (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
   simp only [ite_self]
   generalize hX : Auto.LeanVM.Guest.DecodeR.walkedsR.c0.price T d L i (levelWindows n i) _ _ tabs
     _ _ _ (levelQueries n i) 0 = X
-  have e7 : X ≤ levelQueries n i * Pcs.walkedM cW + 500 := by
+  have hwt : Pcs.walkTopM = 136000 := rfl
+  have e7 : X ≤ levelQueries n i * Pcs.walkedM cW + Pcs.walkTopM := by
     rw [← hX]
-    exact hP.walkeds h hT i hw1 hw4 _ _ _ _ _ (by rfl) _ _ (by omega)
+    exact Pcs.pathOwed.walkeds h hT i (by omega) hw1 hw4 _ _ _ _ _ (by rfl) _ _ (by omega)
   generalize hS : siteWordsC.price d L _ T.pcsQueriesWords _ 2 = S
   have e6 : S ≤ 2 * (cW + Pcs.siteWordM) + 1500 := by
     rw [← hS]
-    exact hP.siteWords h _ hT.pcsQueriesWords (by omega)
+    exact Pcs.pathOwed.siteWords h _ hT.pcsQueriesWords (by omega)
   generalize hF5 : frRC.price d (Guest.B1.Pcs.queriesFn i (levelWindows n i)) _ _ = F5
   have e5 : F5 ≤ 20 * (7 * 7) + 4000 * 7 + 5000 := by
     rw [← hF5]
@@ -253,8 +256,8 @@ theorem pcsWalkR_le (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
 /-! ## A level's phase -/
 
 /-- **The bound on a level's phase, its part in the queries**: for each of the level's queries a
-walked path, the cap's siblings at the cap's depth and above it, an opening rebuilt (and `fullAccM` for each
-opening before it), a mark. -/
+walked path, the cap's siblings at the cap's depth and above it, an opening rebuilt (and
+`fullAccM` for each opening before it), a mark. -/
 def phaseM (cW n i : ℕ) : ℕ :=
   levelQueries n i * Pcs.walkedM cW +
     levelQueries n i * (levelCapDepth n i * Pcs.capNodeM cW + Pcs.capTopM) +
@@ -262,7 +265,7 @@ def phaseM (cW n i : ℕ) : ℕ :=
     levelQueries n i * Pcs.markM cW
 
 /-- **A level's phase has its queries' openings, each fitting the walk of the proof.** -/
-theorem pcsPhaseR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (hf : LevelFit n i)
+theorem pcsPhaseR_fit {n i : ℕ} (hf : LevelFit n i)
     (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ft : Option K) (queries tabs : E) :
     (pcsPhaseR T d L n i ft queries tabs).length = levelQueries n i ∧
       ∀ o ∈ pcsPhaseR T d L n i ft queries tabs, Pcs.OpeningFit o := by
@@ -273,25 +276,25 @@ theorem pcsPhaseR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (hf : 
   unfold pcsPhaseR
   dsimp only
   generalize siteWords d L ft T.pcsTreeWords (lvKind i * 4) 4 = tw
-  have hfit := pcsWalkR_fit hP hf T d L tw queries tabs
+  have hfit := pcsWalkR_fit hf T d L tw queries tabs
   generalize pcsWalkR T d L n i tw queries tabs = ws at *
-  have hcf := hF.capFit d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) hfit
+  have hcf := Pcs.fullOwed.capFit d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) hfit
   generalize withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws = ps at *
   have hdep : qw * levelWindows n i ≤ 24 := by rw [hqw]; omega
   have hps : ∀ p ∈ ps, Pcs.WalkedFit p.1 ∧ p.2.length ≤ 27 := fun p hp ↦
     ⟨(hcf p hp).1, (hcf p hp).2.trans (by omega)⟩
-  have hff := hF.fullFit hdep hfit hps
+  have hff := Pcs.fullOwed.fullFit hdep hfit hps
   generalize fullFromP (qw * levelWindows n i) ws ps [] = full at *
-  exact ⟨hF.marksLength d L _ queries _ 0,
-    hF.marksFit d L (full := full.toArray) (by simpa using hff) queries _ 0⟩
+  exact ⟨Pcs.fullOwed.marksLength d L _ queries _ 0,
+    Pcs.fullOwed.marksFit d L (full := full.toArray) (by simpa using hff) queries _ 0⟩
 
 /-- **A level's phase of openings** off `pcs_tree`'s frame: its four words, its walked paths, the
 cap's siblings of each, the openings rebuilt, one a sampled query. -/
-theorem pcsPhaseR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32)
+theorem pcsPhaseR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ}
+    (hn : n ≤ 32)
     (hi : i ≤ 8) (hf : LevelFit n i) (ft : Option K) (queries tabs : E) :
     pcsPhaseRC.price T d L n i ft queries tabs ≤
-      phaseM cW n i + 6 * cW + 360000 := by
+      phaseM cW n i + 6 * cW + 496000 := by
   unfold phaseM
   have hq := hf.queries
   have hw4 := hf.windows4
@@ -304,25 +307,26 @@ theorem pcsPhaseR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   have e2 := levelCapDepth_price_le hn hi hf.depth
   have e3 := Pcs.levelQueries_price_le (n := n) (i := i) hn hi
   have hs : Pcs.siteWordM = 2800 := rfl
-  have e4 := hP.siteWords h ft hT.pcsTreeWords (k := lvKind i * 4) (n := 4) (by omega)
+  have e4 := Pcs.pathOwed.siteWords h ft hT.pcsTreeWords (k := lvKind i * 4) (n := 4) (by omega)
   rw [pcsPhaseRC.price_eq]
   generalize siteWords d L ft T.pcsTreeWords (lvKind i * 4) 4 = tw
-  have e5 := pcsWalkR_le hP h hT hn hi hf tw queries tabs
-  have hl := length_pcsWalkR hP T d L n i tw queries tabs
-  have hfit := pcsWalkR_fit hP hf T d L tw queries tabs
+  have e5 := pcsWalkR_le h hT hn hi hf tw queries tabs
+  have hl := length_pcsWalkR T d L n i tw queries tabs
+  have hfit := pcsWalkR_fit hf T d L tw queries tabs
   generalize pcsWalkR T d L n i tw queries tabs = ws at *
   have hpd : qw * levelWindows n i + levelCapDepth n i ≤ 27 := by omega
   have hdep : qw * levelWindows n i ≤ 24 := by rw [hqw]; omega
-  have e6 := hF.withCap h (tw.getD 0 0) hpd hfit (by omega)
-  have hcl := hF.capLength d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws
-  have hcf := hF.capFit d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) hfit
+  have e6 := Pcs.fullOwed.withCap h (tw.getD 0 0) hpd hfit (by omega)
+  have hcl := Pcs.fullOwed.capLength d L (tw.getD 0 0) (qw * levelWindows n i)
+    (levelCapDepth n i) ws
+  have hcf := Pcs.fullOwed.capFit d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) hfit
   generalize withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws = ps at *
   have hps : ∀ p ∈ ps, Pcs.WalkedFit p.1 ∧ p.2.length ≤ 27 := fun p hp ↦
     ⟨(hcf p hp).1, (hcf p hp).2.trans (by omega)⟩
-  have e7 := hF.fullFrom hdep hfit (by omega) hps (by omega)
-  have hfl := hF.fullLength (qw * levelWindows n i) ws ps
+  have e7 := Pcs.fullOwed.fullFrom hdep hfit (by omega) hps (by omega)
+  have hfl := Pcs.fullOwed.fullLength (qw * levelWindows n i) ws ps
   generalize fullFromP (qw * levelWindows n i) ws ps [] = full at *
-  have e8 := hF.marks h (full := full.toArray) (by rw [List.size_toArray]; omega) queries
+  have e8 := Pcs.fullOwed.marks h (full := full.toArray) (by rw [List.size_toArray]; omega) queries
     (n := levelQueries n i) (by omega)
   rw [hl] at e6
   rw [hcl, hl] at e7
@@ -343,10 +347,10 @@ theorem residualVars_price_le {n : ℕ} (hn : n ≤ 32) :
 /-- **The phase of a level of an opening** off `pcs_open`'s words: the level's record and shape
 cells, its `pcs_level` call's frame (`pcs_final`'s at the last level) and four words, its
 `pcs_tree` call's frame, then the phase. -/
-theorem pcsLevelR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (h16 : 16 ≤ n)
+theorem pcsLevelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ}
+    (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) (ow : Array E) (tabs : E) :
-    pcsLevelRC.price T d L n ow tabs i ≤ phaseM cW n i + 10 * cW + 1200000 := by
+    pcsLevelRC.price T d L n ow tabs i ≤ phaseM cW n i + 10 * cW + 1336000 := by
   have hf := levelFit h16 h32 hi
   have hc := (LeanPcs.levelCount_bounds h16 h32).2
   have hi8 : i ≤ 8 := by omega
@@ -376,16 +380,16 @@ theorem pcsLevelR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     generalize hS : siteWordsC.price d L fl T.pcsLevelWords _ 4 = S
     have eS : S ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
       rw [← hS]
-      exact hP.siteWords h _ hT.pcsLevelWords (by omega)
+      exact Pcs.pathOwed.siteWords h _ hT.pcsLevelWords (by omega)
     generalize siteWords d L fl T.pcsLevelWords (lvKind i * 4) 4 = lw
     generalize hB : frRC.price d (Guest.B1.Pcs.treeFn i) _ _ = B
     have eB : B ≤ 20 * (9 * 9) + 4000 * 9 + 5000 := by
       rw [← hB]
       exact fr_le h _ _ _ (by rfl) (by omega)
     generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
-    have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
+    have eC : C ≤ phaseM cW n i + 6 * cW + 496000 := by
       rw [← hC]
-      exact pcsPhaseR_le hP hF h hT h32 hi8 hf _ _ _
+      exact pcsPhaseR_le h hT h32 hi8 hf _ _ _
     split_ifs <;> (bound_ops; link_norm; link_omega)
   · simp only [hlast, ↓reduceIte]
     generalize hB : frRC.price d (Guest.B1.Pcs.treeFn i) _ _ = B
@@ -393,9 +397,9 @@ theorem pcsLevelR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
       rw [← hB]
       exact fr_le h _ _ _ (by rfl) (by omega)
     generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
-    have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
+    have eC : C ≤ phaseM cW n i + 6 * cW + 496000 := by
       rw [← hC]
-      exact pcsPhaseR_le hP hF h hT h32 hi8 hf _ _ _
+      exact pcsPhaseR_le h hT h32 hi8 hf _ _ _
     generalize hA : frRC.price d _ _ _ = A
     have eA : A ≤ 20 * (7 * 7) + 4000 * 7 + 5000 := by
       rw [← hA]
@@ -403,11 +407,11 @@ theorem pcsLevelR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     generalize hS : siteWordsC.price d L _ T.pcsWords 13 4 = S
     have eS : S ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
       rw [← hS]
-      exact hP.siteWords h _ hT.pcsWords (by omega)
+      exact Pcs.pathOwed.siteWords h _ hT.pcsWords (by omega)
     split_ifs <;> (bound_ops; link_norm; link_omega)
 
 /-- A level's phase has its queries' openings, each fitting the walk of the proof. -/
-theorem pcsLevelR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (h16 : 16 ≤ n)
+theorem pcsLevelR_fit {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (ow : Array E) (tabs : E) :
     (pcsLevelR T d L n ow tabs i).length = levelQueries n i ∧
@@ -415,20 +419,20 @@ theorem pcsLevelR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (h16 :
   have hf := levelFit h16 h32 hi
   unfold pcsLevelR
   dsimp only
-  split <;> exact pcsPhaseR_fit hP hF hf T d L _ _ _
+  split <;> exact pcsPhaseR_fit hf T d L _ _ _
 
 /-! ## An opening's levels -/
 
 /-- The levels `i, i + 1, …`, `m` of them: each level's queries' openings, each fitting. -/
-theorem pcsLevelsR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n : ℕ} (h16 : 16 ≤ n)
+theorem pcsLevelsR_fit {n : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ow : Array E) (tabs : E) :
     ∀ (m i : ℕ), i + m ≤ levelCount n →
       (pcsLevelsR T d L n ow tabs m i).map List.length = (List.range' i m).map (levelQueries n) ∧
         ∀ phase ∈ pcsLevelsR T d L n ow tabs m i, ∀ o ∈ phase, Pcs.OpeningFit o
   | 0, i, _ => ⟨rfl, by simp [pcsLevelsR]⟩
   | m + 1, i, hm => by
-    obtain ⟨h1, h2⟩ := pcsLevelR_fit hP hF h16 h32 (show i < levelCount n by omega) T d L ow tabs
-    obtain ⟨ih1, ih2⟩ := pcsLevelsR_fit hP hF h16 h32 T d L ow tabs m (i + 1) (by omega)
+    obtain ⟨h1, h2⟩ := pcsLevelR_fit h16 h32 (show i < levelCount n by omega) T d L ow tabs
+    obtain ⟨ih1, ih2⟩ := pcsLevelsR_fit h16 h32 T d L ow tabs m (i + 1) (by omega)
     rw [pcsLevelsR]
     refine ⟨by rw [List.map_cons, h1, ih1, List.range'_succ, List.map_cons], fun phase hp o ho ↦ ?_⟩
     rcases List.mem_cons.1 hp with rfl | hp
@@ -441,11 +445,11 @@ def pcsLevelsM (cW n : ℕ) : ℕ → ℕ → ℕ
   | m + 1, i => phaseM cW n i + pcsLevelsM cW n m (i + 1)
 
 /-- **The phases of the levels `i, i + 1, …` of an opening**, `m` of them. -/
-theorem pcsLevelsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ} (h16 : 16 ≤ n)
+theorem pcsLevelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ}
+    (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (ow : Array E) (tabs : E) : ∀ (m i : ℕ), i + m ≤ levelCount n →
       Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price T d L n ow tabs m i ≤
-        pcsLevelsM cW n m i + m * (10 * cW + 1200500) + 200
+        pcsLevelsM cW n m i + m * (10 * cW + 1336500) + 200
   | 0, i, hm => by
     have hc := (LeanPcs.levelCount_bounds h16 h32).2
     rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
@@ -455,8 +459,8 @@ theorem pcsLevelsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_omega
   | m + 1, i, hm => by
     have hc := (LeanPcs.levelCount_bounds h16 h32).2
-    have ih := pcsLevelsR_le hP hF h hT h16 h32 ow tabs m (i + 1) (by omega)
-    have e1 := pcsLevelR_le hP hF h hT h16 h32 (show i < levelCount n by omega) ow tabs
+    have ih := pcsLevelsR_le h hT h16 h32 ow tabs m (i + 1) (by omega)
+    have e1 := pcsLevelR_le h hT h16 h32 (show i < levelCount n by omega) ow tabs
     rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, pcsLevelsM]
     rw [Nat.succ_mul]
@@ -626,8 +630,8 @@ def openingM (cW : ℕ) : ℕ :=
 /-- **A claim with its opening** off its `pcs_claim_opening` call: the claim's and `pcs_open`'s
 frames and words, the commitment and the claim's bytes, the scalars, the levels' phases, the walk
 of the proof. -/
-theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
+theorem pcsOpeningR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    (hl tabs : E) :
     pcsOpeningRC.price T d L hl tabs ≤ openingM cW := by
   have hs : Pcs.siteWordM = 2800 := rfl
   rw [pcsOpeningRC.price_eq]
@@ -640,7 +644,7 @@ theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   generalize hS1 : siteWordsC.price d L fc T.pcsWords 3 4 = S1
   have eS1 : S1 ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
     rw [← hS1]
-    exact hP.siteWords h _ hT.pcsWords (by omega)
+    exact Pcs.pathOwed.siteWords h _ hT.pcsWords (by omega)
   generalize siteWords d L fc T.pcsWords 3 4 = cw
   -- the size
   have hlg := logGTR_lt d (cw.getD 0 0) (b := Guest.B1.Pcs.pcsNSizes) (by decide)
@@ -661,7 +665,7 @@ theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   generalize hS2 : siteWordsC.price d L fo T.pcsWords 7 6 = S2
   have eS2 : S2 ≤ 6 * (cW + Pcs.siteWordM) + 1500 := by
     rw [← hS2]
-    exact hP.siteWords h _ hT.pcsWords (by omega)
+    exact Pcs.pathOwed.siteWords h _ hT.pcsWords (by omega)
   generalize siteWords d L fo T.pcsWords 7 6 = ow
   -- the commitment, the point, the value, the claim's bytes
   have e1 := digestAtLanesR_le h (cw.getD 2 0)
@@ -685,7 +689,7 @@ theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (Nat.add_le_add_right (Nat.mul_le_mul_right (cW + 600) hsc) 100)
   have e7 := Pcs.levelCount_price_le (n := n) (by omega)
   -- the levels' phases
-  have e8 := pcsLevelsR_le hP hF h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
+  have e8 := pcsLevelsR_le h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
   have e9 := pcsLevelsM_le h16 h32 cW (levelCount n) 0 (by omega)
   have hsum1 : ((List.range' 0 (levelCount n)).map (levelQueries n)).sum =
       LeanPcs.openQueryCount n := by
@@ -698,9 +702,9 @@ theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   rw [hsum1, hsum2] at e9
   have hq := Nat.mul_le_mul_right (perQM cW) (LeanPcs.openQueryCount_le h16 h32)
   have hsq := Nat.mul_le_mul_left Pcs.fullAccM (openSquareCount_le h16 h32)
-  have hlv := Nat.mul_le_mul_right (10 * cW + 1200500) hc
+  have hlv := Nat.mul_le_mul_right (10 * cW + 1336500) hc
   -- the walk of the proof
-  obtain ⟨hlens, hofit⟩ := pcsLevelsR_fit hP hF h16 h32 T d L ow tabs (levelCount n) 0 (by omega)
+  obtain ⟨hlens, hofit⟩ := pcsLevelsR_fit h16 h32 T d L ow tabs (levelCount n) 0 (by omega)
   generalize pcsLevelsR T d L n ow tabs (levelCount n) 0 = os at *
   have hos : Pcs.OpeningsFit os := fun phase hp ↦ by
     refine ⟨?_, fun o ho ↦ hofit phase hp o ho⟩
@@ -742,8 +746,8 @@ theorem length_pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (hl t
 
 /-- **The claims `c, c + 1, …` of a statement with their openings**, `m` of them, each within
 `openingM`. -/
-theorem pcsOpeningsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
+theorem pcsOpeningsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    (hl tabs : E) :
     ∀ (m c : ℕ), c + m ≤ 16 →
       Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price T d L hl tabs m c ≤
         m * (openingM cW + 108000) + 200
@@ -754,9 +758,9 @@ theorem pcsOpeningsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_norm
     link_omega
   | m + 1, c, hm => by
-    have ih := pcsOpeningsR_le hP hF h hT hl tabs m (c + 1) (by omega)
+    have ih := pcsOpeningsR_le h hT hl tabs m (c + 1) (by omega)
     have e1 := hashPtr_price_le hl (c := c) (by omega)
-    have e2 := pcsOpeningR_le hP hF h hT (Guest.B1.Pcs.hashPtr hl c) tabs
+    have e2 := pcsOpeningR_le h hT (Guest.B1.Pcs.hashPtr hl c) tabs
     rw [Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
@@ -766,12 +770,12 @@ theorem pcsOpeningsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 
 /-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its frame: its
 three words, then each of its `k ≤ 16` claims within `openingM`. -/
-theorem pcsWitR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
+theorem pcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    (fo : Option K) :
     pcsWitRC.price T d L fo ≤
       (pcsWitR T d L fo).length * (openingM cW + 108000) + 3 * cW + 12000 := by
   have hs : Pcs.siteWordM = 2800 := rfl
-  have e1 := hP.siteWords h fo hT.pcsWords (k := 0) (n := 3) (by omega)
+  have e1 := Pcs.pathOwed.siteWords h fo hT.pcsWords (k := 0) (n := 3) (by omega)
   have hmax : Guest.B1.Pcs.pcsMaxClaims = 16 := rfl
   rw [pcsWitRC.price_eq]
   have hlen : (pcsWitR T d L fo).length =
@@ -782,7 +786,7 @@ theorem pcsWitR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   generalize siteWords d L fo T.pcsWords 0 3 = vw
   have hlg := logGTR_lt d (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
   have eL := logGTR_le h (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
-  have e2 := pcsOpeningsR_le hP hF h hT (vw.getD 0 0) (vw.getD 1 0)
+  have e2 := pcsOpeningsR_le h hT (vw.getD 0 0) (vw.getD 1 0)
     (logGTR d (vw.getD 2 0) Guest.B1.Pcs.pcsMaxClaims + 1) 0 (by omega)
   bound_ops
   link_norm
@@ -794,8 +798,8 @@ theorem pcsWitR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 frame and what the call checked (`pcsWitR_le`). The slot's search (`cS`, a slot below `2^40`), the
 statement off its cells (`cA`), the window table (`cT`) and the logarithm of a chain cell up to
 `m` (`cD`) are bounded by hypothesis. -/
-theorem rawPcsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
+theorem rawPcsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    {tp : Array ℕ × Array ℕ}
     {cS cA cT cD : ℕ}
     (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
     (hslotv : ∀ e, Guest.Fast.slotIn tp.1 tp.2 e < 2 ^ 40)
@@ -842,15 +846,15 @@ theorem rawPcsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     rw [← hA]
     exact fr_le h _ _ _ (by rfl) (by omega)
   generalize frR d _ _ _ = fo
-  have ew := pcsWitR_le hP hF h hT fo
+  have ew := pcsWitR_le h hT fo
   bound_ops
   link_norm
   link_omega
 
 /-- **The raw leanPCS statements `j, j + 1, …`**, `n` of them: `openingM` for each of their
 claims, and a raw statement's own readers each. -/
-theorem rawPcsListR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
-    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
+theorem rawPcsListR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    {tp : Array ℕ × Array ℕ}
     {cS cA cT cD : ℕ}
     (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
     (hslotv : ∀ e, Guest.Fast.slotIn tp.1 tp.2 e < 2 ^ 40)
@@ -870,9 +874,9 @@ theorem rawPcsListR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_norm
     link_omega
   | n + 1, j, hn, hm => by
-    have ih := rawPcsListR_le hP hF h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
+    have ih := rawPcsListR_le h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
       (by omega)
-    have e1 := rawPcsR_le hP hF h hT hslot hslotv hat htab hdl (base := base) (j := j)
+    have e1 := rawPcsR_le h hT hslot hslotv hat htab hdl (base := base) (j := j)
       (by omega) (by omega) (by omega)
     rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, rawPcsListR, List.map_cons, List.sum_cons]

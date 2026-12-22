@@ -43,7 +43,7 @@ def rawPcsConst : ℕ :=
   pcsMaxOpenings * (openingM 1086 + 108000) + pcsMaxOpenings * rawPcsOwnM + 200
 
 /-- The bound's value. -/
-theorem rawPcsConst_eq : rawPcsConst = 18874023528 := by decide
+theorem rawPcsConst_eq : rawPcsConst = 18880352616 := by decide
 
 /-- **A node's raw leanPCS statements and their claims are at most `PCS_MAX_OPENINGS`**, on a
 valid execution. -/
@@ -72,9 +72,8 @@ theorem rawPcsCount_le (hD : End.DecoderObligations) (hv : ValidExecution guestP
           (·.2.length)).sum ≤ pcsMaxOpenings := hcap
   exact ⟨(rawPcsListR_count_le _ _ _ _ _ _ _ 0).trans hsum, hsum⟩
 
-/-- **A node's raw leanPCS statements' readers on a valid execution**, the two lower layers
-given: at most `rawPcsConst`. -/
-theorem rawPcs_valid_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.DecoderObligations)
+/-- **A node's raw leanPCS statements' readers on a valid execution**: at most `rawPcsConst`. -/
+theorem rawPcs_valid_le (hD : End.DecoderObligations)
     (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ} (hdl : ∀ x, pdl₀ x ≤ Dl) :
     Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price cellTabs (replayDict t) t.memory dlFallback
         pdl₀ (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
@@ -104,7 +103,7 @@ theorem rawPcs_valid_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.Decode
     (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]"))
   have l8 := gLogR_lt (replayDict t) dlFallback
     (mw cellTabs (replayDict t) t.memory (val% «main» "meta[8]"))
-  have e := rawPcsListR_le hP hF (hR t.memory) hT (cS := 14210) (cA := 3 * 1086 + pcsAtM)
+  have e := rawPcsListR_le (hR t.memory) hT (cS := 14210) (cA := 3 * 1086 + pcsAtM)
     (cT := 1086 + 4400) (cD := 556)
     (m := gLogR (replayDict t) dlFallback
       (mw cellTabs (replayDict t) t.memory (val% «main» "meta[8]")))
@@ -125,9 +124,9 @@ theorem rawPcs_valid_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.Decode
   have p2 := Nat.mul_le_mul_right rawPcsOwnM hn8
   exact e.trans (Nat.add_le_add_right (Nat.add_le_add p1 p2) 200)
 
-/-- **The readers' prices on a valid execution**, the two lower layers given, the node's raw
-leanPCS statements within `rawPcsConst`. -/
-theorem readers_valid_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.DecoderObligations)
+/-- **The readers' prices on a valid execution**, the node's raw leanPCS statements within
+`rawPcsConst`. -/
+theorem readers_valid_le (hD : End.DecoderObligations)
     (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ} (hdl : ∀ x, pdl₀ x ≤ Dl)
     {n : ℕ} (hn : n < 2 ^ 64) :
     decIvRC.price cellTabs (replayDict t) t.memory +
@@ -140,7 +139,7 @@ theorem readers_valid_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) (hD : End.Decod
             (gLogR (replayDict t) dlFallback
               (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0) ≤
       readersConst + rawPcsConst + 110 * Dl + readersWord * 2 ^ t.logMemorySize := by
-  have h := readers_le hD hv pdl₀ hdl hn (rawPcs_valid_le hP hF hD hv pdl₀ hdl)
+  have h := readers_le hD hv pdl₀ hdl hn (rawPcs_valid_le hD hv pdl₀ hdl)
   omega
 
 end

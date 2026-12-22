@@ -17,7 +17,7 @@ constants:
   rebuilt within `fullStepM` a path and `fullAccM` a pair of paths, one opening a sampled query
   within `markM`, and the sizes of what they return.
 
-The assembly assumes both. Neither is proved in this module.
+`LinkPcsPath.lean` proves the first (`pathOwed`), `LinkPcsFull.lean` the second (`fullOwed`).
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
