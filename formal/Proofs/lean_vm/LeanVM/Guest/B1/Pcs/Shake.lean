@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.ShakeBody
 public import LeanVM.Guest.B1.Pcs.ShakeCells
+public import LeanVM.Guest.B1.Pcs.Paths
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Opening.QueriesLeaf
@@ -25,6 +26,8 @@ import LeanVM.Guest.CoreLemmas
   `KECCAK` writes are the node above (`digestOdd`).
 * `shakeLevelsA_sound`: the body's atoms, on a node `d` read through the parameter, leave a run of
   the frame's siblings from `d` behind the run's address (`RunIf`).
+* `shakeNodeIn`, `shakeNodeAbove`: the path's nodes read off the frame, and `shakeNodeIn_eq`: they
+  are `d` climbed along the frame's siblings.
 * `shakeLevels_holds`: the body returns that address; `shakeLevels_call`: the same of a call under a
   call relation unfolding at a frame map, the siblings read off the callee's frame.
 * **`shake_window_holds`, `shake_part_holds`**: every specialization's relation gives
@@ -234,12 +237,16 @@ theorem getElem_shRun (k levels : ℕ) {i : ℕ} (hi : i < (shRun k levels).leng
 theorem length_shRun (k levels : ℕ) : (shRun k levels).length = 133 := by
   simp [shRun]
 
-/-- **The body's atoms**: on a node `d` read through the parameter, the run's address reads a run of
-the frame's siblings from `d`. -/
-theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤ 6)
+/-- **The levels' cells**: on a node `d` read through the parameter, every level's hinted cells are
+its sibling's (`digestSib`), and the cells entering a level hold the path's node there, `d` climbed
+along the frame's siblings (`digestOdd`). -/
+theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
     (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
     (hd : NodeIf rd (σ (.n 0)) d) :
-    RunIf rd (σ (.n (shA k levels))) d k (shakeSibs k levels σ) := by
+    (∀ r (hr : r < (shakeSibs k levels σ).length), digestSib (shakeSibs k levels σ)[r] =
+        [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))]) ∧
+      ∀ r ≤ levels, ∀ j < 3, σ (.n (shNode k r j)) =
+        (digestOdd (climbNode d k (shakeSibs k levels σ) r)).getD j 0 := by
   have hL : ∀ r < levels, ∀ a, Stmt.atom a ∈ shLevelT k r → a.Holds rd σ := fun r hr a ha ↦
     hA a (mem_shakeLevelsA_level hr ha)
   -- the padding run, which level `0` emits
@@ -284,11 +291,18 @@ theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤
       rw [climbNode_succ d k hr, getElem_shakeSibs, shNode, ite_eq_right (Nat.succ_ne_zero _),
         Nat.add_sub_cancel]
       exact e2 j hj
-  have hnode : ∀ r ≤ levels, ∀ j < 3, σ (.n (shNode k r j)) =
-      (digestOdd (climbNode d k (shakeSibs k levels σ) r)).getD j 0 := fun r hr j hj ↦ by
-    rcases r with _ | r
-    · rw [climbNode_zero, shNode, ite_eq_left rfl]; exact hld j hj
-    · exact (hsib r (by simpa using hr)).2 j hj
+  refine ⟨fun r hr ↦ (hsib r hr).1, fun r hr j hj ↦ ?_⟩
+  rcases r with _ | r
+  · rw [climbNode_zero, shNode, ite_eq_left rfl]; exact hld j hj
+  · exact (hsib r (by simpa using hr)).2 j hj
+
+/-- **The body's atoms**: on a node `d` read through the parameter, the run's address reads a run of
+the frame's siblings from `d`. -/
+theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤ 6)
+    (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
+    (hd : NodeIf rd (σ (.n 0)) d) :
+    RunIf rd (σ (.n (shA k levels))) d k (shakeSibs k levels σ) := by
+  obtain ⟨hsib, hnode⟩ := shakeLevelsA_cells h1 hA hd
   -- the run behind its address
   have hF := hA (.frameAddr (.n (shA k levels)) (shRun k levels)) (by simp [shakeLevelsA])
   simp only [Atom.Holds] at hF
@@ -305,8 +319,28 @@ theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤
     have hj3 : j < 3 := by simpa [digestSib] using hj
     have hi : 20 * r + 13 + j < (shRun k levels).length := by rw [length_shRun]; omega
     rw [hF (20 * r + 13 + j) hi v hv, getElem_shRun, shRunCell_sib k hr' hj3,
-      ← List.getD_eq_getElem _ 0 hj, (hsib r hr).1]
+      ← List.getD_eq_getElem _ 0 hj, hsib r hr]
     interval_cases j <;> rfl
+
+/-! ## The nodes in the frame -/
+
+/-- **The node entering level `r`, read off a frame**: the cells loaded through the parameter at
+level `0`, else the first three cells the `KECCAK` of the level before wrote. -/
+def shakeNodeIn (k r : ℕ) (σ : Val) : Digest320 :=
+  nodeOfCells (σ (.n (shNode k r 0))) (σ (.n (shNode k r 1))) (σ (.n (shNode k r 2)))
+
+/-- **The node above level `r`, read off a frame**: the first three cells its `KECCAK` wrote. -/
+def shakeNodeAbove (k r : ℕ) (σ : Val) : Digest320 := shakeNodeIn k (r + 1) σ
+
+/-- **The frame's nodes are the path's**: on a node `d` read through the parameter, the node
+entering level `r` is `d` climbed `r` levels along the frame's siblings. -/
+theorem shakeNodeIn_eq {k levels : ℕ} (h1 : 1 ≤ levels)
+    (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
+    (hd : NodeIf rd (σ (.n 0)) d) {r : ℕ} (hr : r ≤ levels) :
+    shakeNodeIn k r σ = climbNode d k (shakeSibs k levels σ) r := by
+  obtain ⟨-, hn⟩ := shakeLevelsA_cells h1 hA hd
+  rw [shakeNodeIn, hn r hr 0 (by omega), hn r hr 1 (by omega), hn r hr 2 (by omega)]
+  exact nodeOfCells_digestOdd _
 
 /-! ## The functions -/
 
@@ -328,6 +362,16 @@ theorem shakeLevels_holds {C : CallRel} {k levels : ℕ} (h1 : 1 ≤ levels) (h6
   rw [hc]
   exact shakeLevelsA_sound h1 h6 hA hd
 
+/-- **The body's nodes**: for the node `d` read through its parameter, the frame's node entering
+level `r` is `d` climbed `r` levels along the frame's siblings. -/
+theorem shakeNodes_holds {C : CallRel} {k levels : ℕ} (h1 : 1 ≤ levels) {rets : List E}
+    (h : Stmt.HoldsList C rd σ (shakeLevelsT k levels) False (fun rs ↦ rs = rets))
+    {d : Digest320} (hd : NodeIf rd (σ (.n 0)) d) {r : ℕ} (hr : r ≤ levels) :
+    shakeNodeIn k r σ = climbNode d k (shakeSibs k levels σ) r := by
+  unfold shakeLevelsT at h
+  rw [holdsList_append, holdsList_atoms (shakeLevelsA_atoms k levels)] at h
+  exact shakeNodeIn_eq h1 h.1 hd hr
+
 /-- **A call of a function whose body is the template**, under a call relation unfolding at `V`:
 the returned pointer reads a run of the siblings in the callee's frame. -/
 theorem shakeLevels_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
@@ -343,6 +387,22 @@ theorem shakeLevels_call {P : Program} {C : CallRel} {V : FrameMap} (hU : Unfold
   rw [hp] at hpar
   obtain ⟨run, hr, hrun⟩ := shakeLevels_holds h1 h6 hbody
   exact ⟨_, run, hpar.symm, hr, hrun⟩
+
+/-- **The nodes of a call of a function whose body is the template**, under a call relation
+unfolding at `V`: for the node `d` read through its argument, the callee's frame's node entering
+level `r` is `d` climbed `r` levels along the frame's siblings. -/
+theorem shakeNodes_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
+    {f : FnId} {fn : Fn} {k levels : ℕ} (h1 : 1 ≤ levels)
+    (hf : P.find? f = some fn) (hp : fn.params = shakeParams) (hb : fn.body = shakeLevelsT k levels)
+    {args rets : List E} (h : C f args rets) :
+    ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ levels,
+      shakeNodeIn k r (V f args rets) = climbNode d k (shakeSibs k levels (V f args rets)) r := by
+  obtain ⟨fn', hf', hpar, hbody⟩ := hU _ _ _ h
+  rw [hf] at hf'
+  cases hf'
+  rw [hb] at hbody
+  rw [hp] at hpar
+  exact ⟨_, hpar.symm, fun d hd r hr ↦ shakeNodes_holds h1 hbody hd hr⟩
 
 /-- A function whose body is the template has the levels' meaning. -/
 theorem shakeLevels_meaning {f : FnId} {fn : Fn} {k levels : ℕ} (h1 : 1 ≤ levels)
@@ -379,6 +439,47 @@ theorem shake_part_holds {a : ℕ} (ha : a < 62) (rd : Reader) (args rets : List
     MeaningShakeLevelsIf (partLevels a) (partBits a) rd args rets :=
   have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
   shakeLevels_meaning (partLevels_pos a) (partLevels_le a) hf hp hb rd args rets h
+
+/-- **A call of `shake_window__L{k}`**, under a call relation unfolding at `V`: the returned pointer
+reads a run of the six siblings in the callee's frame. -/
+theorem shake_window_call {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V) {k : ℕ}
+    (hk : k < 64) {args rets : List E} (h : C (shakeWindowNames.getD k 0) args rets) :
+    ∃ node run : E, args = [node] ∧ rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
+      RunIf rd run d k (shakeSibs k 6 (V (shakeWindowNames.getD k 0) args rets)) :=
+  have ⟨_, hf, hp, hb⟩ := shake_window_fn hk
+  shakeLevels_call hU (by decide) (by decide) hf hp hb h
+
+/-- **A call of `shake_part__L{a}`**, under a call relation unfolding at `V`: the returned pointer
+reads a run of the part's siblings in the callee's frame. -/
+theorem shake_part_call {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V) {a : ℕ}
+    (ha : a < 62) {args rets : List E} (h : C (shakePartNames.getD a 0) args rets) :
+    ∃ node run : E, args = [node] ∧ rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
+      RunIf rd run d (partBits a)
+        (shakeSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) :=
+  have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
+  shakeLevels_call hU (partLevels_pos a) (partLevels_le a) hf hp hb h
+
+/-- **The nodes of a call of `shake_window__L{k}`**: for the node `d` read through its argument, the
+callee's frame's node entering level `r ≤ 6` is `d` climbed `r` levels along its siblings. -/
+theorem shake_window_nodes {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V) {k : ℕ}
+    (hk : k < 64) {args rets : List E} (h : C (shakeWindowNames.getD k 0) args rets) :
+    ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ 6,
+      shakeNodeIn k r (V (shakeWindowNames.getD k 0) args rets) =
+        climbNode d k (shakeSibs k 6 (V (shakeWindowNames.getD k 0) args rets)) r :=
+  have ⟨_, hf, hp, hb⟩ := shake_window_fn hk
+  shakeNodes_call hU (by decide) hf hp hb h
+
+/-- **The nodes of a call of `shake_part__L{a}`**: for the node `d` read through its argument, the
+callee's frame's node entering level `r` of the part is `d` climbed `r` levels along its
+siblings. -/
+theorem shake_part_nodes {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V) {a : ℕ}
+    (ha : a < 62) {args rets : List E} (h : C (shakePartNames.getD a 0) args rets) :
+    ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ partLevels a,
+      shakeNodeIn (partBits a) r (V (shakePartNames.getD a 0) args rets) =
+        climbNode d (partBits a)
+          (shakeSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) r :=
+  have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
+  shakeNodes_call hU (partLevels_pos a) hf hp hb h
 
 end
 end LeanVM.Guest.B1.Pcs
