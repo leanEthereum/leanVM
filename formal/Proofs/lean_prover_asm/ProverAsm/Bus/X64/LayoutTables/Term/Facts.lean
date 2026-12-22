@@ -74,12 +74,12 @@ section
 variable [Host] {rt : Runtime} {S F : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A frame's context**: the runtime's precondition at the entry with `S` bytes of stack, a frame of `F`
-bytes inside it, and the regions `xs` off it. -/
+bytes inside it, and the regions `xs` data memory, none of the runtime's, off the stack. -/
 structure Ctx (rt : Runtime) (F S : Nat) (xs : List (BitVec 64 × Nat)) (σ0 : RtState) (m0 : MachineData) :
     Prop where
   pre : RtPre rt S σ0 m0
   hS : F ≤ S
-  xs : ∀ a, InRegions xs a → ¬scratchRet m0 S a
+  xs : ∀ a, InRegions xs a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a
 
 /-! ## The stack and the frame -/
 
@@ -116,7 +116,7 @@ theorem frame_ok (hC : Ctx rt F S xs σ0 m0) {a : BitVec 64}
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hs := frame_stack hC h1 h2
   obtain ⟨hm, ho⟩ := stack_ok hC hs
-  refine ⟨hm, ho, fun h => h.elim ho fun h => h.elim (fun h => ?_) fun h => hC.xs a h hs⟩
+  refine ⟨hm, ho, fun h => h.elim ho fun h => h.elim (fun h => ?_) fun h => (hC.xs a h).2.2 hs⟩
   have := hC.hS
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
   omega
@@ -159,6 +159,27 @@ theorem mine_of_region (hC : Ctx rt F S xs σ0 m0) {b : BitVec 64} {n : Nat}
   obtain ⟨hS0, hS1⟩ := hC.stack
   obtain ⟨hnw, hap⟩ := hoff
   refine ⟨hmap i hi, hown i hi, fun hs => ?_, hx i hi⟩
+  unfold scratchRet at hs
+  unfold Apart at hap
+  unfold NoWrap at hnw
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
+  rw [rsp_sub hS0] at hap
+  omega
+
+omit [Host] in
+/-- **A byte of one of the regions `rs`**: some region's base plus an offset below its size. -/
+theorem InRegions.cases {rs : List (BitVec 64 × Nat)} {a : BitVec 64} (h : InRegions rs a) :
+    ∃ b ∈ rs, ∃ i < b.2, a = b.1 + BitVec.ofNat 64 i := by
+  obtain ⟨b, hb, hin⟩ := h
+  exact ⟨b, hb, (a - b.1).toNat, hin, by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+
+omit [Host] in
+/-- A byte of a region off the stack is not the stack's. -/
+theorem not_scratchRet_of_apart {b : BitVec 64} {n : Nat} (hnw : NoWrap b n)
+    (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) (hS0 : S ≤ (rspOf m0).toNat)
+    (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64) {i : Nat} (hi : i < n) :
+    ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := fun hs => by
   unfold scratchRet at hs
   unfold Apart at hap
   unfold NoWrap at hnw

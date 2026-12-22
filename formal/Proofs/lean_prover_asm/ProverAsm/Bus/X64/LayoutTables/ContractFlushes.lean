@@ -30,7 +30,8 @@ variable [Kraken.Labels]
 `lL`; RSI and RDX the columns `pc` and `fp`; RCX and R8 the 24 bytes of the forms `npc` and `nfp` moved in, with
 their trees `tP` and `tF`; the two buffers and the trees' blocks live; the `Flushes`, the two moved forms, the stack
 and those blocks pairwise apart, the first three none of the runtime's and apart from its GOT slots; `E::ONE` and
-`stateDerivedRodata` at their labels, none of them the runtime's; the direction flag clear. -/
+`stateDerivedRodata` at their labels, none of them the runtime's, apart from the `Flushes`, the moved forms and
+the two buffers (which `pair` may write); the direction flag clear. -/
 def StateDerivedPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fP fF : FormRs)
     (tP tF : Option Node) (m : MachineData) : Prop :=
   let a := reg m .rdi
@@ -42,7 +43,9 @@ def StateDerivedPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL
     (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S ::
       (bP.block 24 ++ bL.block 24 ++ formBlocks tP ++ formBlocks tF)) ∧
-    ConstsAt σ S rs [(oneLabel, eNew 1 0 0)] m ∧ Statement.TablesAt m S stateDerivedRodata ∧
+    ConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) [(oneLabel, eNew 1 0 0)] m ∧
+    Statement.TablesAt m S stateDerivedRodata ∧
+    (∀ b ∈ rs ++ bP.block 24 ++ bL.block 24, Statement.ApartTables b.1 b.2 stateDerivedRodata) ∧
     ∀ t ∈ stateDerivedRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- The blocks `state_derived` builds: the push row's buffer, its constant's tree `c`, the whole pull row. -/
