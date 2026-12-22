@@ -438,28 +438,6 @@ theorem FillPost.entry {mul : BitVec 192 → BitVec 192 → BitVec 192} {y : Fil
     fillByte, hk, show (24 * j + i) / 24 = j by omega, show (24 * j + i) % 24 = i by omega]
   rfl
 
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `fill_eq_table` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. Its statement, with `F192.toBV` the 192-bit word of an `F192`
-(limb `k` in bits `64k` to `64k + 63`) and `mul a b := F192.toBV (FieldE.mul (ofBV a) (ofBV b))`
-(`mul4`'s lane `l` is `FieldE.mul` of the lanes, `FieldE.mul4_eq`):
-
-```text
-theorem fill_site_model … (h : FillPost mul y S m m')
-    (hlow : ∀ l < y.L, word192 m.dmem (y.lp + 24·l) = F192.toBV (F192.ofE (eqTable (r.take 10)).getD l 0))
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE (fillEqTable threads (r.drop 10) seed uninit k)))
-    (hn : y.n = 2 ^ r.length) (hbig : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ 10)
-    (hrows : y.rows = recommendedChunkSize threads y.H) {j} (hj : j < y.n) (hf : …) :
-    WordAt m'.dmem (y.base + 24·j) 24 (F192.toBV (F192.ofE (fillEqTable threads r seed out j))).toNat
-```
-
-by `FillPost.entry`, `FieldE.toE_mul` and `fillEqTable`'s unfolding at a large table with
-`tensorFill_value` (entry `j` is `high[j / L]·low[j % L]`, for any chunk width), then
-`fillEqTable_eq`: the word is `seed·eq(r, j)`.
--/
-
 end
 
 end ProverAsm.Runtime
