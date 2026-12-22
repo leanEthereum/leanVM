@@ -20,6 +20,7 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 
 [leanOptions]
