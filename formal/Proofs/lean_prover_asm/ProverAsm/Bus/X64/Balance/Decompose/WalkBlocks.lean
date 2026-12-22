@@ -82,6 +82,20 @@ sym_walk w_cBk1 := run code jumpTargets cutsB (cBk 1).i (cBk 1).S
 
 sym_walk w_cBk2 := run code jumpTargets cutsB (cBk 2).i (cBk 2).S
 
+/-- The block's address (ghost 85) as region 8's base, which `cBk s` holds it as. -/
+def σH : List (Nat × Sym) := [(85, .ptr 8 0)]
+
+/-- `cBk s`'s walk's leaf at a `None` block with no coordinates (`S0`): the blocks loop's head, an edge that writes
+nothing and drops the block's regions. -/
+def cBkHChk (s : Nat) (S : SState) : Bool :=
+  edgeOk2 σH (cBk s) (cH s) 8 S [] && ((cBk s).dirty ++ []).all (covered σH [] (cBk s) (cH s)) && S.mem.isEmpty
+
+theorem w_cBk0_H : cBkHChk 0 w_cBk0.S0 = true := by heavy_decide
+
+theorem w_cBk1_H : cBkHChk 1 w_cBk1.S0 = true := by heavy_decide
+
+theorem w_cBk2_H : cBkHChk 2 w_cBk2.S0 = true := by heavy_decide
+
 sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 
 sym_walk w_cOw1 := run code jumpTargets cutsB (cOw 1).i (cOw 1).S

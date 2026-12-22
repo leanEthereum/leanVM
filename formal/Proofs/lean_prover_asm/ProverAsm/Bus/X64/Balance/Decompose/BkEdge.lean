@@ -219,7 +219,7 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         obtain ⟨-, -, h56', -, -, -, -, -, hsd', -⟩ := hDS
         obtain ⟨-, h58', -, -, -, -, -, -, -, h45⟩ := hsd' s hs
         have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
-        refine ⟨?_, rfl, ?_, ?_, ?_, fun d' hd' i hi => ?_, ?_, ?_⟩
+        refine ⟨?_, rfl, ?_, ?_, ?_, ?_, fun d' hd' i hi => ?_, ?_, ?_⟩
         · rw [← sideBlocks_len h hs, ← h58']
           exact Nat.pos_of_ne_zero fun h0 => h58 (BitVec.eq_of_toNat_eq h0)
         · show g (57 + 7 * s) = off (gOf (σO s) ((cO s).envAt k g st.data) (57 + 7 * s)) (40 * 0)
@@ -229,6 +229,7 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
           exact h45
         · show (((cO s).envAt k g st.data).load 7 (24 * s + 16) 8).toNat = _
           rw [hl89, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h16.1]
+        · exact hlen
         · show OptPairAt d' (off (((cO s).envAt k g st.data).load 7 (24 * s + 8) 8) (24 * i)) _
           rw [hl88]
           exact (hp d' hd').2 i hi
