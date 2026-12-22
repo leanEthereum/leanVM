@@ -79,7 +79,7 @@ in `IN_TASK`, in the frame's slots `frame` and in `W`. -/
 def FragmentPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
     (tb dtpoff : BitVec 64) (sc : Scratches) (regs : LiveRegs) (frame : List (BitVec 64 × Nat))
     (W : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
-  rspOf m' = rspOf m ∧ RegsAt regs m m' ∧ m'.df = false ∧ DispatchRt rt σ σ' T sc m'.dmem ∧
+  rspOf m' = rspOf m ∧ RegsAt regs m m' ∧ m'.df = false ∧ (∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem) ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + dtpoff) 1 p ∨ W p ∨ InRegions frame p)
