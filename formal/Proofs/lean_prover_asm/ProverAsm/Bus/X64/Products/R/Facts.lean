@@ -21,9 +21,9 @@ open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 
 /-- **At `rt`**, `R`'s entry: `Base`, the `Leaves`' ghosts, `D` below `64`, `IN_TASK`'s address and
 its byte clear, at the runtime's `σ` (keeping the entry's live blocks) the pool ready, the three
-clones done, the three `Leaves` as at the entry, the transcript as at the entry, and tree `t`'s
-layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) those of the product
-tree of its leaves. -/
+clones done (the `Leaves` themselves consumed: their buffers moved into the layers or freed), the
+transcript as at the entry, and tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`:
+cap, pointer, length) those of the product tree of its leaves. -/
 structure PRt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
@@ -34,7 +34,6 @@ structure PRt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
   inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧ WordAt d.dmem (sc.tbs 0 + dtpoff) 1 0
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
-    (∀ t : Fin 3, LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)) ∧
     PsPre σ (reg m0 .rdx) a.ps d.dmem ∧
     ∀ t : Fin 3, LayersAt σ0 m0 a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
       (LeanVM.Prover.treeLayers a.D (a.P t))
