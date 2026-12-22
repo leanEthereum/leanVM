@@ -65,7 +65,8 @@ private theorem rep_val {σ : Val} {v k : ℕ} (hv : σ (.n v) = gen ^ k) (hk : 
       Value.gen_pow_eq_ofK]
   rw [h, rep_of hk]
 
-/-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`, `1 ≤ n < 512`. -/
+/-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`,
+`1 ≤ n < countCap`. -/
 theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)
     (hng : σ (.n ng) = gen ^ n) (hnl : σ (.n nl) = gen ^ (n - 1)) {x : CRes} (hx : countFam ng nl x = true) :
     x.Holds σ := by
@@ -87,6 +88,11 @@ theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : 
         rw [show vw σ nl = σ (.n nl) from rfl, hnl, ← Value.gen_pow_eq_ofK countOff, ← pow_add,
           ← Value.gen_pow_eq_ofK (n + 1), show n - 1 + countOff = n + 1 by unfold countOff; omega]
       rw [h, rep_of (by omega)]
+    · rename_i a b
+      simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq] at hr
+      obtain ⟨⟨rfl, hb⟩, hbE⟩ := hr
+      unfold countCap at hb
+      exact ⟨n - 1, b, rep_val hnl (by omega), rep_const hbE, by omega⟩
     · cases hr
   unfold countFam at hx
   split at hx
