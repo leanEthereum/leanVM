@@ -200,8 +200,9 @@ def segs : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 bestA, wordBytes 0),
     (BitVec.ofNat 64 wpA, wordBytes 0x30000000) ]
 
-/-- The memory. -/
-def dm : DataMem := storeAll ∅ segs
+/-- The memory. Irreducible: unifying `m.dmem` with `dm` otherwise unfolds `storeAll` (seconds per
+unification); `holds` is the one place that opens it. -/
+@[irreducible] def dm : DataMem := storeAll ∅ segs
 
 set_option maxRecDepth 100000 in
 theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
@@ -225,7 +226,7 @@ theorem segs_ok : segsOk (segs.map fun s ↦ (s.1.toNat, s.2.length)) = true := 
 
 /-- Every segment is in `dm`. -/
 theorem holds {a : BitVec 64} {bs : List UInt8} (h : (a, bs) ∈ segs) : HoldsAt dm a bs :=
-  holdsAt_storeAll ∅ segs segs_ok _ h
+  by unfold dm; exact holdsAt_storeAll ∅ segs segs_ok _ h
 
 /-- Segment `k` is in `dm`. -/
 theorem seg (k : Nat) (hk : k < segs.length) : HoldsAt dm segs[k].1 segs[k].2 :=
@@ -430,7 +431,6 @@ theorem not_inRegions_of {q : BitVec 64} (r : Region) (hq : InRange r.1 r.2 q) (
   simp only at hr hap hf' hq hin
   bv_omega
 
-set_option maxHeartbeats 4000000 in
 theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   unfold GrindClaimPre GrindInv GrindEnvAt
   rw [mC_rdi]
@@ -488,7 +488,6 @@ abbrev grindForb : List Region :=
   (0x70000000#64 - BitVec.ofNat 64 (grindStack 16), grindStack 16 + 8) ::
     tableRegions firstNonceTables ++ [(BitVec.ofNat 64 psA, psSize)]
 
-set_option maxHeartbeats 4000000 in
 /-- **`grind`'s precondition holds** on one thread, with the thread's block at `tbA`, `IN_TASK`
 at its offset `0`, and the pool's parameters unused. -/
 theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
