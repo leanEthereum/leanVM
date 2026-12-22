@@ -30,12 +30,12 @@ theorem eq_base_add (b a : BitVec 64) : a = b + BitVec.ofNat 64 (a - b).toNat :=
 /-- **The scratches kept**: memory kept but on `R`, which misses every cell. -/
 theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
-    (h : TlsScratchA σ T tbs off lines d) (hs : SameOutside d d' R) (hk : Kept d d')
+    (h : TlsScratch σ T tbs off lines d) (hs : SameOutside d d' R) (hk : Kept d d')
     (hR : ∀ i < T, ∀ a, InRange (scratchCell (tbs i) off) scratchCellBytes a → ¬R a)
     (hlive : σ'.live = σ.live) (hown : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone) :
-    TlsScratchA σ' T tbs off lines d' := by
+    TlsScratch σ' T tbs off lines d' := by
   intro i hi
-  obtain ⟨⟨⟨w0, w8, w16, ⟨len, w24, hle⟩, ⟨s, w32, hs01⟩, hal, hnw, hml⟩, hmc⟩, hl, hdis, hno⟩ := h i hi
+  obtain ⟨⟨w0, w8, w16, ⟨len, w24, hle⟩, ⟨s, w32, hs01⟩, hal, hnw, hml, hmc⟩, hl, hdis, hno⟩ := h i hi
   set cell := scratchCell (tbs i) off
   have hcb : ∀ j < scratchCellBytes, d'.get? (cell + BitVec.ofNat 64 j) = d.get? (cell + BitVec.ofNat 64 j) :=
     fun j hj => hs _ (hR i hi _ (inRange_self (by unfold scratchCellBytes; omega) hj))
@@ -46,10 +46,10 @@ theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : N
   have w0' : WordAt d' cell 8 0 := by
     have := hw (o := 0) (n := 8) (v := 0) (by unfold scratchCellBytes; omega) (by rw [BitVec.add_zero]; exact w0)
     rwa [BitVec.add_zero] at this
-  refine ⟨⟨⟨w0', hw (by unfold scratchCellBytes; omega) w8, hw (by unfold scratchCellBytes; omega) w16,
+  refine ⟨⟨w0', hw (by unfold scratchCellBytes; omega) w8, hw (by unfold scratchCellBytes; omega) w16,
       ⟨len, hw (by unfold scratchCellBytes; omega) w24, hle⟩,
-      ⟨s, hw (by unfold scratchCellBytes; omega) w32, hs01⟩, hal, hnw, fun j hj => hk _ (hml j hj)⟩,
-    fun j hj => by rw [hcb j hj]; exact hmc j hj⟩, fun h => hlive ▸ hl h, hdis, fun p hp ho => ?_⟩
+      ⟨s, hw (by unfold scratchCellBytes; omega) w32, hs01⟩, hal, hnw, fun j hj => hk _ (hml j hj),
+      fun j hj => by rw [hcb j hj]; exact hmc j hj⟩, fun h => hlive ▸ hl h, hdis, fun p hp ho => ?_⟩
   rcases hown p ho with h | h
   · exact hno p hp h
   · have hm := hmc _ hp
@@ -67,11 +67,12 @@ theorem recDrainSpec (hp : Placed code k)
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : cell = tb + dtpA) (hSr : Sr + 112 ≤ S) :
     RecDrainSpec rt S T tbs off cell data vt v rc mc pv ev base pp ep p eq := by
   intro c hcl σ lines m hm
-  obtain ⟨hcp, hrta, hts, hoffr, hgot⟩ := hm
+  obtain ⟨hcp, -, hrta, hts, hoffr⟩ := hm
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
   have hpre : Pre rt S P c σ m :=
     ⟨hcp.1, hcp.2.1, hcp.2.2.1, hcp.2.2.2.1, hcp.2.2.2.2.2.1, hcp.2.2.2.2.2.2.1, hcp.2.2.2.2.2.2.2.1,
-      hcp.2.2.2.2.2.2.2.2.2, hrta.1, hrta.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2⟩
+      hcp.2.2.2.2.2.2.2.2.2, hrta.1, hrta.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
+      fun q hq => (hoffr q hq).2.1⟩
   have hS : 112 ≤ S := by omega
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
@@ -85,8 +86,9 @@ theorem recDrainSpec (hp : Placed code k)
   rcases h with h | ⟨g, hA⟩
   · exact .done _ (.inr h)
   refine Eventually.mono (ex_step hp hpre hS hA)
-    fun st' ⟨hpc, hrsp, hsv, hdf, hk, ⟨σ1, hrt, hlive⟩, hso⟩ => .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_⟩
-  · have hNL : ∀ a, ¬NewLiveA σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>
+    fun st' ⟨hpc, hrsp, hsv, hdf, hk, ⟨σ1, hrt, hlive⟩, hso⟩ =>
+      .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_, fun _ hb => nomatch hb⟩
+  · have hNL : ∀ a, ¬NewLive σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>
       h1.elim (fun h => h (hlive ▸ hb)) fun ⟨i, hi, he⟩ => h2 i hi he
     refine ⟨⟨_, rfl, hso.mono fun a ha => ?_⟩, hsv, hdf⟩
     rcases ha with h | h | h
@@ -101,13 +103,14 @@ theorem recDrainSpec (hp : Placed code k)
     refine ⟨⟨hrt.1, hrt.2.1⟩, tls_keep hts (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
         fun q hq => hrt.2.2 q hq,
       fun i hi q hq => .inr (.inr ⟨i, hi, hq⟩), fun b hb _ => hlive ▸ hb,
-      fun q hq => (hrt.2.2 q hq).elim .inl fun h => .inr (.inl h)⟩
-    have hin : InScratchA (scratchCell (tbs i) off) (lines i) a := .inl ha
+      fun q hq => (hrt.2.2 q hq).elim .inl fun h => .inr (.inl h),
+      fun b hb hn => absurd (hlive ▸ hb) hn⟩
+    have hin : InScratch (scratchCell (tbs i) off) (lines i) a := .inl ha
     rcases hR with ⟨j, hj, rfl⟩ | h | h | h
-    · exact (hoffr _ (.inl (.inr (.inr (.inr (.inl (slot_inRange hcl.2.2 hj))))))).2 i hi hin
-    · exact (hoffr _ (.inr (Nat.lt_of_lt_of_le h (by omega)))).2 i hi hin
+    · exact (hoffr _ (.inl (.inr (.inr (.inr (.inl (slot_inRange hcl.2.2 hj))))))).2.2 i hi hin
+    · exact (hoffr _ (.inr (Nat.lt_of_lt_of_le h (by omega)))).2.2 i hi hin
     · exact (hts i hi).2.2.2 a ha h
-    · have hm := (hts i hi).1.2 _ ha
+    · have hm := (hts i hi).1.2.2.2.2.2.2.2.2 _ ha
       unfold Unm at h
       rw [← eq_base_add _ a, Option.isNone_iff_eq_none.mp h] at hm
       cases hm

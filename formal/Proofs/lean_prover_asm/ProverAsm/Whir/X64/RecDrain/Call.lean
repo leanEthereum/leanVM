@@ -85,8 +85,9 @@ theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : R
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
-  refine ⟨⟨by rw [hd, h112]; omega, by rw [hd, h112]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_⟩
+  refine ⟨⟨by rw [hd, h112]; omega, by rw [hd, h112]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
+    fun a ha ho => ?_, hrt.2.1.2, fun l hl i hi ha =>
+      got_apart hpre (.inr (callee_stack hpre hSr hd ha).1) hl hi rfl⟩
   · have := hk _ (hpre.2.2.2.1.2.2 (S - 112 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
@@ -263,8 +264,8 @@ theorem pre_step (hp : Placed code k)
     rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero, (inv_tab hpre.2.2.2.2.2.2.1).2.1]
     decide
-  · refine ⟨hdf2, ⟨σ1, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, hlive⟩, hb'⟩
-    rcases hpost.2.2.2.2 a h with h | h | h
+  · refine ⟨hdf2, ⟨σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hlive⟩, hb'⟩
+    rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact .inl h
     · exact .inr (unm_of_kept hk0 h)
     · exact h.elim

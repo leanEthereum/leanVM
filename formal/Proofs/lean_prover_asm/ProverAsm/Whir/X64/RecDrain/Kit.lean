@@ -181,7 +181,7 @@ theorem regs0_cases (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < 10) {b : Bi
     (h : (regs0 m0 P c)[i]? = some (b, n)) :
     (i = 0 ∧ b = rspOf m0 - BitVec.ofNat 64 112 ∧ n = 120) ∨
       (0 < i ∧ NoWrap b n ∧ ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) := by
-  obtain ⟨-, -, -, -, -, hcw, hinv, -, -, -, -, -, -, hwk⟩ := id hpre
+  obtain ⟨-, -, -, -, -, hcw, hinv, -, -, -, -, -, -, hwk, -⟩ := id hpre
   have henv := inv_env hinv
   have hmap := inv_mapped hinv hcw
   obtain ⟨hnwB, hsl⟩ := inv_slots hinv
@@ -321,18 +321,23 @@ theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     obtain ⟨-, -, hm⟩ := this
     exact ⟨(hm j hj).1, (hm j hj).2.1⟩
 
-open ProverAsm.Bus.X64.Coarsen in
+open ProverAsm.Bus.X64 (RtAt) in
 /-- **The runtime across a leaf** that writes the frame and the slot only. -/
 theorem rtAt_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
     {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : OnFS lim = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) fun _ ha ho => by
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun _ ha ho => by
     obtain ⟨h1, h2⟩ := wr_of_lim hpre hS hA hc hb hl ha
     rcases hrt.2.2 _ ho with h | h
     · exact h2 h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1)
+    fun l hl' i hi ha => by
+      rcases onFS_cases hpre hS hA hc hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
+      · exact got_apart hpre (.inr (frame_stack hpre hS h1 h2)) hl' hi rfl
+      · exact got_apart hpre (.inl (.inr (.inr (.inr (.inl
+          (by rw [he]; exact slot_inRange hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hj)))))) hl' hi rfl
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data) :

@@ -210,8 +210,9 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨hm.df.trans hpre.2.2.2.2.2.2.2.1,
-      ⟨rt.inv_frame σ0 _ _ hpre.2.2.2.2.2.2.2.2.1 (fun a ho => hso a (fun h => (hfr h).2.1 ho)),
-        hpre.2.2.2.2.2.2.2.2.2.1, fun a h => .inl h⟩, hb⟩⟩
+      RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, fun a h => .inl h⟩ hso hk
+        (fun a h ho => (hfr h).2.1 ho) (fun l hl i hi h => got_apart hpre (.inr (hfr h).2.2) hl hi rfl),
+      hb⟩⟩
   -- the new regions
   intro r hr b n hbr
   have hr10 : r < 10 := by have := regions_lt (B := pre.toCut) hbr; simpa [pre, rs0] using this
