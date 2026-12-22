@@ -1,8 +1,8 @@
 /-
   LeanVM.Compiler.Emit
 
-  Emission: a placed function to its labelled code, each placed statement the instructions the
-  Rust lowering emits for it (`crates/zkdsl_compiler/src/lower.rs`, `lower/call.rs` at leanVM `6363526c0`).
+  Emission: a placed function to its labelled code, each placed statement to its
+  instructions.
 -/
 
 module
@@ -19,12 +19,12 @@ jump target names the instruction it jumps to by its index in the function (`KVa
 is the length of the code before the target: `size` gives the length of a statement's code, so
 every target is known where its `SET` is written, with no backpatching.
 
-The calling convention (`lib.rs`, "Calling convention"; `Abi` in `lower.rs`): a frame's cells
+The calling convention: a frame's cells
 `0` and `1` hold the return pc and the caller's frame pointer, the arguments follow from cell
 `2`, then the return cells.
 
-Invariants (stated, not proved here): `(emitBlock f b acc).1.size = acc.size + blockSize b`
-(`emitBlock_size`), which is what makes every `KVal.local` the index of the instruction meant;
+Invariants: `(emitBlock f b acc).1.size = acc.size + blockSize b`
+(`size_emitBlock`, `Sound/Fills.lean`), which is what makes every `KVal.local` the index of the instruction meant;
 and the slots a `chain` fills are those of its tables, each once.
 -/
 
@@ -34,7 +34,7 @@ open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
 
-/-- The first argument cell of a frame (`Abi::arg`). -/
+/-- The first argument cell of a frame. -/
 def argBase : Nat := 2
 
 /-- A jump table slot's value: the slot and the instruction it enters. -/
@@ -69,7 +69,7 @@ end
 /-- An instruction with no hint. -/
 def bare (o : LOp) : LInstr := ⟨o, []⟩
 
-/-- The instructions of a call (`lower_call`): `SET entry`, the arguments stored through the
+/-- The instructions of a call: `SET entry`, the arguments stored through the
 callee's frame pointer (the frame's allocation hint on the first store), a registered loop's own
 frame pointer, the return target (this frame's own for a tail call), the jump, and the returned
 words read back. -/
@@ -96,9 +96,8 @@ def nextArg (one : Cell) (consts : List (Nat × Nat × Nat × Nat)) (x : Cell ×
   | some (c0, c1, c2) => .setNextFrame (argBase + x.2) c0 c1 c2
   | none => .mulNextFrame x.1 one (argBase + x.2)
 
-/-- The instructions of a loop helper's closing call (`lower_call`, the loop arm): the arguments
-(`nextArg`), the next frame's pointer and the return registers copied into the next frame, then
-the jump. -/
+/-- The instructions of a loop helper's closing call: the arguments (`nextArg`), the next frame's
+pointer and the return registers copied into the next frame, then the jump. -/
 def emitLoopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     (args : List Cell) (consts : List (Nat × Nat × Nat × Nat)) : List LInstr :=
   [⟨.set entry (.entry callee), hints⟩] ++
@@ -106,7 +105,7 @@ def emitLoopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     [bare (.mulNextFrame nfp one (argBase + args.length)), bare (.mulNextFrame 1 one 1),
      bare (.mulNextFrame 0 one 0), bare (.jump oc entry nfp)]
 
-/-- The instructions of a fused `match` of calls (`lower_dispatched_call`), the first at
+/-- The instructions of a fused `match` of calls, the first at
 instruction `pos`: the shared frame's arguments and return frame pointer, its return pc set to
 the join past the jump, the jump through the table, and the returned words read back. -/
 def emitDispatch (pos : Nat) (hints : List LHint) (callees : List FnId)

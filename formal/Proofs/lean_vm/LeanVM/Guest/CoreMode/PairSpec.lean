@@ -17,7 +17,7 @@ import Batteries.Tactic.PermuteGoals
 /-!
 # The pairing's interface
 
-`CoreMode/Assemble.lean`, the pairing. The core route reads the pairing only through `PairSpec X H O S body code d pa`: `pa o` is the body position at offset `o` (the statements left to run), `pa 0` the body, and at an offset with a position (`StepAt`) its hints consume the position's head atoms (the flow ones compiling its flow hints one for one, the others no stores, `stopS`), then
+The core route reads the pairing only through `PairSpec X H O S body code d pa`: `pa o` is the body position at offset `o` (the statements left to run), `pa 0` the body, and at an offset with a position (`StepAt`) its hints consume the position's head atoms (the flow ones compiling its flow hints one for one, the others no stores, `stopS`), then
 
 * an instruction other than a jump (`PlainAt`): a `DEREF o1 o2 o3 .cell` consuming a `load` at its cells past reads, the oracle naming it a read or a store, the next offset past it and atoms that are no heap events; or nothing, the next offset at the same position, the oracle naming neither (a `DEREF` reading the jump table, `jtd`, may be in `O`);
 * a jump (`JumpAt`), the oracle naming neither: never taken, the next offset at the same position; a forward jump in the frame, its target at the same position; or, past reads, a jump by the head statement (`Bridge.HeadAt stopL`), a statement of the body (`HeadIn`), each successor at the side it enters past atoms that are no heap events (`Lands stopL`).

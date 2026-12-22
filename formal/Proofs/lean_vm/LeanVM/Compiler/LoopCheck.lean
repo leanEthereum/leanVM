@@ -1,7 +1,7 @@
 /-
   LeanVM.Compiler.LoopCheck
 
-  The loop-shape check of `fnCheck` (`loopB`): the reservations of a placed function's calls are
+  The loop-shape check of a placed function (`loopB`): the reservations of a placed function's calls are
   static facts of the program, the loop counts its call sites carry those of the loop helpers'
   runs.
 -/

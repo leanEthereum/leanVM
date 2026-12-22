@@ -17,8 +17,7 @@ import Mathlib.Tactic.Ring
 A loop helper's mode signature (`Mode.Sig`) speaks of runs whose bounds are exponents of its
 parameters' words (`.ex (.fr o) c`, frame cell `o = 2 + b` holding parameter `b`, plus a constant `c`) or
 constants, and of its termination fact (its counter's exponent below its bound's). `idxT` and `rngT` translate
-those to the heap check's indices (`idxO b c`, `CIdx.num n`) and runs (`CRun`); `sigOkLP` (`LoopSigP.lean`) checks
-that a heap signature is a mode signature's translation, field by field.
+those to the heap check's indices (`idxO b c`, `CIdx.num n`) and runs (`CRun`).
 
 Over a frame whose parameter cells hold the slots' words (`ParAt`): a mode exponent's value is its
 translation's exponent, if it has one (`idxValT_rep`; always for a bound with no offset, `idxVal_iff`), a mode run

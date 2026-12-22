@@ -3,7 +3,7 @@
 
   The intermediate forms of the zkDSL compiler's back end: the placed IR (core statements on frame
   cells, every plumbing cell chosen), the labelled code of a function (instructions with symbolic
-  immediates, `crates/zkdsl_compiler/src/ir.rs` at leanVM `6363526c0`) and the assembled program.
+  immediates) and the assembled program.
 -/
 
 module
@@ -19,7 +19,7 @@ The back end takes the core IR (`LeanVM.Core`, as a program's elaboration gives 
 leanISA bytecode in three passes, each a function between two of these forms:
 
 1. `Place` gives every core value a frame cell and every control statement the cells it jumps
-   with, as the Rust lowering does (`crates/zkdsl_compiler/src/lower.rs` at leanVM `6363526c0`): the **placed IR**
+   with: the **placed IR**
    (`PStmt`, `PFn`). It is the one pass with state, and the one that reads the expansion's
    allocation trace (`Trace`).
 2. `Emit` writes each placed statement as its instructions, by structural recursion and with no
@@ -37,10 +37,10 @@ open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
 
-/-- A frame cell, as its offset from the frame pointer (`ir::Off`). -/
+/-- A frame cell, as its offset from the frame pointer. -/
 abbrev Cell := Nat
 
-/-! ## Labelled code (`ir.rs`) -/
+/-! ## Labelled code -/
 
 /-- A `SET` immediate before layout (`KVal`). -/
 inductive KVal where

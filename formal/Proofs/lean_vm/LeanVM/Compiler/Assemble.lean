@@ -2,7 +2,7 @@
   LeanVM.Compiler.Assemble
 
   Assembly: the functions' labelled code and the jump tables to one program, every immediate and
-  hint resolved (`compile` and `resolve`, `crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`).
+  hint resolved.
 -/
 
 module
@@ -25,7 +25,7 @@ of `g^pc`, a loop frame's copy an offset past the frame, a table read a `DEREF` 
 base; and each hint its runtime form, the callee's frame size known.
 
 Invariant (stated, not proved here): a function's entry is the sum of the lengths before it
-(`Layout.Consecutive`), which is what `LeanVM.Core.consecutive` asks of `Statement/Data/`.
+(`Layout.Consecutive`), which is what `LeanVM.Core.consecutive` asks of `Spec/Data/`.
 -/
 
 namespace LeanVM.Compiler
@@ -70,7 +70,7 @@ where
     | 0, p => p
     | fuel + 1, p => if n ≤ p then p else go fuel (2 * p)
 
-/-- A `SET` immediate's limbs (`resolve_kval`). -/
+/-- A `SET` immediate's limbs. -/
 def resolveK (l : Layout) (pc0 frameSize : Nat) : KVal → Nat × Nat × Nat
   | .frameSize => (l.pow frameSize, 0, 0)
   | .const c0 c1 c2 => (c0, c1, c2)
@@ -79,7 +79,7 @@ def resolveK (l : Layout) (pc0 frameSize : Nat) : KVal → Nat × Nat × Nat
   | .local i => (l.pow (pc0 + i), 0, 0)
   | .at f i => (l.pow (l.entry.getD f 0 + i), 0, 0)
 
-/-- An instruction of a function at `pc0` with frame `frameSize` (`resolve`). -/
+/-- An instruction of a function at `pc0` with frame `frameSize`. -/
 def resolveOp (l : Layout) (pc0 frameSize : Nat) : LOp → OffsetInstruction
   | .mulNextFrame a b c => .mul a b (frameSize + c)
   | .setNextFrame c c0 c1 c2 => .set (frameSize + c) c0 c1 c2
@@ -92,7 +92,7 @@ def resolveOp (l : Layout) (pc0 frameSize : Nat) : LOp → OffsetInstruction
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
       .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags
 
-/-- A hint of a function with frame `frameSize`, the callees' frames known (`compile`). -/
+/-- A hint of a function with frame `frameSize`, the callees' frames known. -/
 def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
   | .nextFrameAddress => .frameAddress frameSize
   | .allocLoopFrames ptr callee count tail =>
@@ -106,7 +106,7 @@ def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
   | .resolved h => h
 
 /-- The functions with `__jump_tables` (id `0`) before them: `main`'s frame grows by the slots, and one
-`SET` a slot writes the tables there (`compile`). -/
+`SET` a slot writes the tables there. -/
 def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :=
   match fns with
   | [] => ([], 0)

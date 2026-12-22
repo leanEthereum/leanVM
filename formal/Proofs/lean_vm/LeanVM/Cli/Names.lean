@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Trace
 The back end names its functions by index (`FnId`) and leaves their names to the front end
 (`TracedFn.name`). The compiled program's function table (`Compiler.render`'s `F` lines, which the
 Rust reads to name a failure's function) names each one as the front end does, and the jump tables
-(id `0`) `__jump_tables`, as the Rust compiler names them.
+(id `0`) `__jump_tables`.
 -/
 
 namespace LeanVM.Cli

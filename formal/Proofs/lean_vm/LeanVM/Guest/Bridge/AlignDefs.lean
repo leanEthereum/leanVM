@@ -294,7 +294,7 @@ def alignEnd (st : St) (acc : List (ℕ × Zip)) : Option (List (ℕ × Zip)) :=
 
 /-! ## Windows
 
-A long function's pass (the pairing's, `CoreMode/PairSlice.lean`) is checked in windows of offsets, each over the
+A long function's pass (the pairing's) is checked in windows of offsets, each over the
 hints its offsets consume. A state is named by its cursors (`KSt`: the offset, the cursor falling in, the arrivals
 pending), each zipper rebuilt from the body (`zipOf`), its hints given apart. -/
 

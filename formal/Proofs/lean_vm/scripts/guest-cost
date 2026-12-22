@@ -11,7 +11,7 @@ times for the proving time, and prints for each:
   (`2^tau`, the least power of two holding its rows), the memory cells used and the bytecode's slots;
 * `committed`: the words the prover commits, `13 (2^tau_XOR + 2^tau_MUL) + 7 2^tau_SET + 14 (2^tau_DEREF +
   2^tau_JUMP) + 92 2^tau_KECCAK + 3 2^log_mem + 2^log_bytecode` (the committed columns of each table, `q_keccak`'s
-  64 words a KECCAK row among them, `crates/stable_prover/lean_vm_core/src/cpu/layout.rs`), checked against the
+  64 words a KECCAK row among them, `crates/prover/lean_vm_core/src/cpu/layout.rs`), checked against the
   report's `TOTAL_COMMITTED`: what the commitment's encoding and Merkle work scale with;
 * `weighted`: the same sum over the rows themselves, not their tables' heights, `13 (XOR + MUL) + 7 SET + 14 (DEREF
   + JUMP) + 92 KECCAK + 3 memory + bytecode`: the committed words a workload of the same shape costs on average over

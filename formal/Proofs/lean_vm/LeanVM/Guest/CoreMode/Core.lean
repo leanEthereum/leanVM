@@ -45,7 +45,7 @@ entry cells are written, and for every honest valuation of the frame, its path s
 pairing's position at `i` (`CFun.posAt`), every cell written by the events before it (`Written`) being
 written in `s.mem` (`WrK`).
 
-`SemC`, `SemW`, `SemF`: the semantic contracts (`CoreMode/Assemble.lean`): address sets a function needs written
+`SemC`, `SemW`, `SemF`: the semantic contracts: address sets a function needs written
 at entry and guarantees at return where no static signature states them, what they give after the events so far, and
 the obligations an honest valuation carries for them (`HonF.sem`).
 
@@ -1527,8 +1527,8 @@ noncomputable def jtdOk (Cf : CFun) (E : Mode.Env) (code : List OffsetInstructio
 /-! ### The jump table's reads, the call sites' targets as a trie
 
 `jtd`'s search of the call sites for a dispatch's target cell (`tgtIn`) walks the whole sites' trie at every `DEREF`
-whose word cell is no table's. The code's walk (`codeOkK`, `CodeK.lean`) collects the sites' target cells into a
-trie once (`tgtT`) and reads each `DEREF`'s word cell there (`tgtInT`); it holds of every jump table read `jtd` takes
+whose word cell is no table's. `tgtT` collects the sites' target cells into a
+trie once, where each `DEREF`'s word cell is read (`tgtInT`); it holds of every jump table read `jtd` takes
 (`jtdT_of`). -/
 
 /-- The target cells of a trie's call sites. -/

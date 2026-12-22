@@ -4,7 +4,7 @@
   python3 -I tools/public-closure.py [--formal DIR] --forbid PREFIX... (--firewalls FILE... | --bases MODULE...)
 
 The bases are the modules given, or those each firewall file imports
-(`Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean` and the others). A firewall is no `module` file, so
+(`Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean` and the others). A firewall is no `module` file, so
 it sees its bases' private imports too, and allows the fields' bridge (`Common.FieldBridgeK`), which
 imports CompPoly privately. What a base reaches publicly, every module importing it loads and is
 rebuilt by: this reads the bases' public closure by Lake's rule (`tools/deps.py`): a `module`

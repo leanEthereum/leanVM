@@ -15,11 +15,11 @@ public import Std.Data.HashSet
 /-!
 # Constants read from the pool
 
-A value the lowering writes with a `SET` into a cell of its own (`expr_into`, a `StackBuf` cell)
+A value the program sets with a `SET` into a cell of its own (a `StackBuf` cell)
 and that every other statement only reads, as a single cell, needs no cell of its own: the cell
 of the scope's constant pool holding the same word serves every reader. `markPooled` rewrites the
 trace so that placement does this: the value leaves its allocation and is made
-`Kind.pooled` right before the `emit` of its `const`, as `const_cell`'s result is. Placement then
+`Kind.pooled` right before the `emit` of its `const`, as an operand constant is. Placement then
 binds it to the pooled cell and emits nothing when the scope holds the word, and otherwise takes
 the next free cell, emits the `SET` and teaches the pool.
 
@@ -43,9 +43,7 @@ Statement `k` of the body in post-order (`postOrder`: a branch's or a `match`'s 
 it) is the `k`-th `emit` of the trace, since placement passes one `emit` a statement; so the pass
 needs the body's order alone (`poolSites`).
 
-The trace is advice: no proof of the back end depends on the pass. Soundness holds for every
-trace, the pooled cell holding the word wherever it is read (the pool's invariant), and
-completeness is the per-function checks, evaluated on the program as traced. `markPooled_alloc`
+The trace is advice (`Compiler/Trace.lean`): no proof depends on the pass. `markPooled_alloc`
 says what the pass does to the allocations: each of the marked trace is one of the trace's with
 values taken out, or one value `poolable` accepted, made `Kind.pooled`.
 -/

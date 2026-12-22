@@ -8,7 +8,7 @@ public import LeanVM.Prover.ExecuteComplete
 /-!
 # A function's frame interface
 
-`FrameSpec C M Y Ct K Q`: what `Mode/InvRule.lean`'s stack needs of one function `K`, for a frame
+`FrameSpec C M Y Ct K Q`: what the invariant's stack (`Mode/InvDefs.lean`) needs of one function `K`, for a frame
 predicate `Q i s` (frame `s.fp` of `K` at offset `i`) and contracts `Ct`, stated once for any `Q`: `Q`
 is monotone in the memory (`mono`); it holds at entry from its contract's precondition (`PreAt`: the
 signature's entry facts for a mode contract), the memory agreeing with `M` (`entry`); and at an
@@ -23,7 +23,7 @@ call (the header copied, the iteration returning what the next one does, `Back`)
 callee's contract's precondition, the caller resumable once the callee guarantees its contract,
 `Resume`).
 
-The core route is its instance (`CoreMode/CoreSound.lean`, `frameSpec_core`, `Q = CoreAt`).
+The core route is its instance (`CoreMode/Core.lean`, `Q = CoreAt`).
 -/
 
 namespace LeanVM.Guest.Mode

@@ -15,7 +15,7 @@ import Mathlib.Util.CompileInductive
 /-!
 # The core route's heap data
 
-`CoreMode/Assemble.lean`, Decomposition. Modedness splits in two: frame cells stay at the ISA (a data-free walk), heap cells move to the core IR, where each read of a function is proved written by an earlier event of its path or by a precondition. This file holds the data both halves and their composition share.
+Modedness splits in two: frame cells stay at the ISA (a data-free walk), heap cells move to the core IR, where each read of a function is proved written by an earlier event of its path or by a precondition. This file holds the data both halves and their composition share.
 
 **Cells.** A heap cell over core names (`CCell`) is a monomial `∏ σ(.n b)^e` over value numbers (the guest's core values are `V.n b`, `Fn.renumber`), sorted by `b`, times `g^off`: `CCell.val σ c`, a word; its address `CCell.addr σ c` is the word's first limb, the cell a `DEREF` through a pointer of that word names at offset `0`. A `DEREF` through `p` at offset `off` names `cellAt σ p off`, as `LoadHolds` reads it.
 

@@ -19,14 +19,14 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The sponge over message cells
 
-The compiler's `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`) absorbs a
-message held in cells `P` in `B` blocks of `136` bytes, one `KECCAK` each: block `k` reads the
+A hash of the guest absorbs a message
+ held in cells `P` in `B` blocks of `136` bytes, one `KECCAK` each: block `k` reads the
 nine cells from `P[17k/2]` in the layout of `k`'s parity and continues the state whose thirteen
 cells the block before wrote to memory (the zero state for a fresh first block, or the cells a
 `state=` argument names). Its output is `absorbBlock` of the block (`KeccakHolds.out_block`,
 `KeccakChain.lean`). With a
 length `len=` (`final`, the default) the message is the cells' first `len` bytes, padded by XORing
-`0x01` into byte `len` and `0x80` into the last byte of block `len / 136` (`xor_byte`, the cells
+`0x01` into byte `len` and `0x80` into the last byte of block `len / 136` (the cells
 zero-extended to the nine cells the last block reads: `padCells`); with `final=0` there is no
 padding and the cells are zero-extended to whole blocks.
 
@@ -191,22 +191,21 @@ theorem chain_last {P : List E} {S0 : KeccakState} {B : ℕ} {O : ℕ → Keccak
 /-! ## The padding cells -/
 
 /-- The cell `xor_byte` XORs byte `v` into a message cell with: `v` at byte `pos % 16`, in limb
-`0` or `1` (`F192::new(v << 8·(byte % 8), 0, 0)` or `F192::new(0, ·, 0)`, `builtins.rs`). -/
+`0` or `1` (`F192::new(v << 8·(byte % 8), 0, 0)` or `F192::new(0, ·, 0)`). -/
 def byteCell (pos v : ℕ) : E :=
   if pos % 16 < 8 then LeanVM.Core.word (v * 2 ^ (8 * (pos % 16))) 0
   else LeanVM.Core.word 0 (v * 2 ^ (8 * (pos % 16 - 8)))
 
 /-- `xor_byte(cells, pos, v)`: the message cell holding byte `pos` plus `byteCell pos v`
-(`builtins.rs`; a `Zero` cell becomes the constant, a `Const` the constant's sum, a
+(a `Zero` cell becomes the constant, a `Const` the constant's sum, a
 `Cell` one `XOR` with a constant cell: in each case the sum). -/
 def xorByte (cs : List E) (pos v : ℕ) : List E := cs.modify (pos / 16) (· + byteCell pos v)
 
-/-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`, `builtins.rs`). -/
+/-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`). -/
 def padRead (len : ℕ) : ℕ := 17 * (len / rate) / 2 + 9
 
 /-- **`emit_keccak_message`'s cells for a message of `len` bytes**: the cells zero-extended to
-`padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte
-(`builtins.rs`). -/
+`padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte. -/
 def padCells (cells : List E) (len : ℕ) : List E :=
   xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len 0x01)
     (rate * (len / rate + 1) - 1) 0x80
@@ -471,7 +470,7 @@ theorem digestHalves_digestOf (S : KeccakState) :
   simp [digestHalves, digestOf, cellsOfState, cellLanes]
 
 /-- **A `final` chain computes Keccak-256** (`keccak(...)` and `keccak_cells(...)` with the
-default `final`, `builtins.rs`). The message is the first `len` bytes of `cells`, its bytes past
+default `final`). The message is the first `len` bytes of `cells`, its bytes past
 `len` zero; it is absorbed after `pre`, whole blocks the chain's first block continues (the zero
 state for `pre = []`, or the cells a `state=` argument names); the chain is `chain_absorb`'s over
 `padCells cells len`, `len / 136 + 1` blocks. Its last output is the state after `pre` and the

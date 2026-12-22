@@ -14,18 +14,16 @@ public import Mathlib.Algebra.Group.Monoid
 /-!
 # Compile-time words
 
-What the compiler computes in `F192` while folding (`crates/zkdsl_compiler/src/lib.rs` at leanVM `029b584a0d`,
-`lower/eval.rs`), on the Spec's fields:
+What the compiler computes in `F192` while folding, on the Spec's fields:
 
 * `word c0 c1 c2`, the element `c0 + c1·y + c2·y²` from three 64-bit limbs; `litField n`, the word
-  whose low two limbs a 128-bit source literal's bits spell (the compiler's `field::word`);
+  whose low two limbs a 128-bit source literal's bits spell;
 * `powBin`, square-and-multiply over the bits of the exponent, and `gpowK e = g^e` by it
-  (`g_pow_u128`, proved equal to `gpow e` by `gpowK_eq`); `fieldPow` (`field_pow`);
+  (proved equal to `gpow e` by `gpowK_eq`); `fieldPow b k = b^k`, for a 32-bit `k`;
 * `limbsOf` and `wordBit`, a word's limbs and bits as the hints read them;
 * the shape of a `KECCAK` state in cells (`stateCells`, `blockCells`) and the padding's words:
-  `byteWord pos v`, the byte `v` at byte `pos` of a message cell (`xor_byte`), and
-  `keccakPadValue`, the padding's first byte at the start of a cell (`keccak_pad_value`,
-  `crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`); the bytes themselves are the Spec's
+  `byteWord pos v`, the byte `v` at byte `pos` of a message cell, and
+  `keccakPadValue`, the padding's first byte at the start of a cell; the bytes themselves are the Spec's
   (`Protocol.KeccakHash.padFirst`, `padLast`, `rate`).
 -/
 
@@ -115,13 +113,13 @@ def capCells : Nat := 4
 def blockCells : Nat := 9
 
 /-- The byte `v < 256` at byte `pos % 16` of a message cell, little-endian in limb `0` then limb
-`1`, as the word XORed into the cell (`xor_byte`). -/
+`1`, as the word XORed into the cell. -/
 def byteWord (pos v : Nat) : E :=
   let byte := pos % 16
   let w := v * 2 ^ (8 * (byte % 8))
   if byte < 8 then word w 0 0 else word 0 w 0
 
-/-- A cell holding the padding's first byte at its start (`keccak_pad_value`). -/
+/-- A cell holding the padding's first byte at its start. -/
 def keccakPadValue : E := word Protocol.KeccakHash.padFirst.toNat 0 0
 
 end

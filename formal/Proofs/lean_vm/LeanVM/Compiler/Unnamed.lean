@@ -25,8 +25,7 @@ consecutive, and the values of the trace, in order, are unchanged (`segments_val
 
 The decision reads the core function alone, and `markUnnamed_named` proves that no value the core
 function names is marked: placement keeps a cell for every value a statement names. The trace is
-advice, so no proof of the back end depends on the pass: soundness holds for every trace, and
-completeness is the per-function checks, evaluated on the program as traced.
+advice (`Compiler/Trace.lean`): no proof depends on the pass.
 -/
 
 namespace LeanVM.Compiler

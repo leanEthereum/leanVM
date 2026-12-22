@@ -17,8 +17,7 @@ import LeanVM.Facts.Lanes
 # The statement's witness generation is the proofs' hint generator
 
 `LeanVM.Guest.Hints` re-exports most of `Spec/Guest/Prover.lean`'s definitions. What it
-writes again agrees function by function (`honestPushes_eq`); `EndExecFinal.lean` takes the
-statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The differences are of form:
+writes again agrees function by function (`honestPushes_eq`). The differences are of form:
 the deferring verifier's run as `Coverage.childRead` states it (`childRead_eq`), a level's Merkle
 hints split into their parts, and the coverage plan's own structure (`coveragePlan_eq`).
 `cellOfBytes_eq` reads a cell of 16 bytes or more by `kOfBytes`, its top limb zero.

@@ -1,5 +1,4 @@
-//! Main's front-end fixes since the Lean DSL branch left it (`crates/zkdsl_compiler/tests/suite/{miscompiles,layout}.rs`
-//! at leanVM `a60d88cadb`), on their programs as the Lean back end compiles them
+//! Programs a compiler can get wrong, as the Lean back end compiles them
 //! (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Fixes.lean`, `tests/compiled/<name>.txt`, written by
 //! `lake exe guest-backend export programs`): each runs, or is refused, on the Rust executor.
 
@@ -89,8 +88,7 @@ fn heap_bufs_keep_their_order_before_the_callee_frame() {
     }
 }
 
-/// The back end's merging of cells across branches and `match` arms, on the programs of the Rust compiler's copy removal
-/// (`opt.rs`): an honest program runs, and one whose assertion fails does not.
+/// The back end's merging of cells across branches and `match` arms: an honest program runs, and one whose assertion fails does not.
 #[test]
 fn copy_merging_keeps_every_path() {
     for name in [

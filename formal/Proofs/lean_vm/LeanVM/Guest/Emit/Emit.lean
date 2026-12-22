@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Emit.Emit
 
-  The verified emitter: a core IR function and its allocation choices to symbolic bytecode, as
-  the Rust compiler lowers it.
+  The verified emitter: a core IR function and its allocation choices to symbolic bytecode.
 -/
 
 module
@@ -20,8 +19,7 @@ import Batteries.Logic
 offset, the output (last first), the sites not yet consumed, the scope, the jump-table obligations
 and the freshness bookkeeping. Every statement consumes one site, in pre-order.
 
-The lowering of each statement is the compiler's (`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`,
-`lower/call.rs`, after `opt.rs`), over the cells the choices give. A cell holding `1` (`one`),
+Each statement is lowered over the cells the choices give. A cell holding `1` (`one`),
 `0` (`zero`) or the frame pointer (`fp`) is named by the site where a statement uses it and
 checked there (`holds`, `fpOk`): the compiler's lazily set constant may sit in any cell a
 dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is no pooled one.
@@ -69,7 +67,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   registers copied), `JUMP one entry nfp`, the returns loaded, the callee's bounds after filed on
   them (`filePost`).
 * `callIf`: `form` bit `4` a conditional call (`call` on the condition, no returns); else the loop
-  tail (`lower_call`'s `tail` branch, after `opt.rs`): `SET scale g^fs`, `MUL fp scale nfp`, the
+  tail (`lower_call`'s `tail` branch): `SET scale g^fs`, `MUL fp scale nfp`, the
   `mid` plumbing, `SET entry`, the arguments stored into the next frame unless the cell already is
   the next frame's (`fs + 2 + k`), the frame pointer and return registers, `JUMP c entry nfp`.
   A tail call (the loop tail, or bit `2`), whose callee returns to this function's caller, is
@@ -90,12 +88,9 @@ dispatch per statement, the output accumulated in reverse.
 # The verified emitter
 
 `Emit.emit X cf A` (`Proofs/lean_vm/LeanVM/Guest/Emit/Emit.lean`) lowers a core IR function `cf` to
-symbolic bytecode the way the Rust compiler does (`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`,
-`lower/call.rs`, `opt.rs`), over the cells the choices `A` give. It is written once and proved once
-(`Emit/Sound*.lean`). Each compiled function is then checked by one kernel evaluation, `decide
-+kernel`, that the compiled code equals the emitted code at the choices a generator proposes. The
-proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) read the interfaces
-`RunSound`, `StaticOk`, `CplOk` and `ShareOk`, which the emitter's checks give (`Emit/Spec.lean`).
+symbolic bytecode, over the cells the choices `A` give; `Check.lean` compares compiled code with the
+emitted code. The tests decide it on small functions (`tests/LeanVMTests/Guest/Vc.lean`); the guest's
+code is checked by its placed functions instead (`Guest/Compiled/Cpl/Placed.lean`).
 
 ## The Lean side (`Proofs/lean_vm/LeanVM/Guest/Emit/`)
 
@@ -106,52 +101,6 @@ proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) r
   emitted code instruction by instruction (`lockstep`), up to the operand order of `XOR` and `MUL`.
   `tablesOk` checks the jump-table slots, `freshOk` the freshness walk, and `retOk`, `arityOk`,
   `entryOk`, `calleesOk`, `cutsOk` the facts the glue needs.
-* `Spec.lean`: `EmitAt`, the premise the checks give for function `j`, and `RunSound`. `Glue.lean`
-  and the generated `Emit/Glue/Fn*`, `Emit/All.lean` turn a pack's decided checks into `EmitAt j`,
-  then into the facts of every function.
-* The kernel's forms: `EmitK.lean` (the same walk with the state's fields evaluated at each
-  statement), `EmitK2.lean` (a pack's whole check in one run), `EmitKH.lean` (a walk with a
-  companion state beside it), `Fast.lean` with `Guest/KernelCopy.lean` (definitions replaced by
-  faster ones that are equal to them). The companions are `CplK.lean` (completeness) and
-  `ShareK.lean` (sharing); `emitOkK2CLS` runs both in one walk, and `CplGlue.lean` and
-  `ShareKLink.lean` give `B2C.CplOk` and `B2C.ShareOk` from it.
-* Soundness: `AtomSim`, `CallSim`, `CtlSim`, `RunSim`, `Sound`, `SoundGlue`, `SelOk`. The choices
-  need no validity proof: memory is write-once, so a choice either gives code whose run satisfies
-  the core relation or code that does not match. Filing less in the scope is sound too: a `const`,
-  `add` or `mul` of site form `4` emits its instruction without filing it (`fileUnless`), where
-  `gen.py` finds that no later read of the scope would find it (`emit.unread`); a filing left out
-  that a test needs fails the check.
-* Windows: a function of more than `MAX_FN` instructions (`sp_wots`, `main_loop2`) is checked in
-  pieces, each an equation from a named state to the next, with its output compared slice by slice
-  against the code (`Win.lean`, `WinC.lean`, `WinS.lean`).
-
-## The generators (`Proofs/lean_vm/scripts/emit/`)
-
-* `emit.py` transcribes `Emit.lean`. `gen.py` reads the choices off the compiled code. `conform.py`
-  replays them through `emit.py` and compares with the code for every function. `lean_check.py` is a
-  test that runs `emitOk` on the choices.
-* `packs.py` writes `Pack/<pack>/Emit*.lean` (each function's choices, context and decided checks),
-  `Emit/Glue/Fn*.lean` and `Emit/All.lean`, and fails if a function is not on the emitter. `win.py`
-  writes the windows, with `sharek.py` and `cplk.py` for the companions. `mkk.py` copies the
-  statement handlers of `Emit.lean` into the generated region of `EmitK.lean`.
-* Nothing the generators write is trusted: a wrong choice fails the kernel's check.
-
-## What the emitter checks, and what it does not
-
-It checks the local soundness and its column layer, completeness and sharing. These are checked
-outside it:
-
-* the heap checks (`CoreMode/GenHL/*`, `HeapCSpec`), the route's semantic fields (`CoreOk.sig`,
-  `.retv`, `.nzrc`, the residual families), the frame walk, the pairing and the route's structural
-  checks;
-* the bridge's code-shape and hint checks, the memory checks and the counts;
-* the data: the certificates (`Data.certs`: cuts, contracts, `locs`), the plumbing tables, the core
-  IR and the jump table. The emitter reads `certOf j`'s cells (`EmitAt` requires `A.locs = (certOf
-  j).locs`).
-* `main_loop2`'s chained `match`es (`B2C/Chained`).
-
-The frame walk, the pairing and the bridge's alignment could be taken from the emitter's own run,
-since its statement offsets are the pairing's positions. That is not done.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -248,7 +197,7 @@ noncomputable def availMul (sc : Scope) (d a b : ℕ) : Bool :=
   | some (.mul x y z) => Nat.beq z d && ((Nat.beq x a && Nat.beq y b) || (Nat.beq x b && Nat.beq y a))
   | _ => false
 
-/-- A `DEREF` of mode `cell` of `(p, off)` with frame side `d` dominates (`Scope::load_cells`). -/
+/-- A `DEREF` of mode `cell` of `(p, off)` with frame side `d` dominates. -/
 noncomputable def availLoad (sc : Scope) (d p off : ℕ) : Bool :=
   match getF sc.loads d with
   | some l => l.any fun q ↦ Nat.beq q.1 p && Nat.beq q.2 off
@@ -450,7 +399,7 @@ def boundLe : Option ℕ → ℕ → Bool
   | none, _ => false
 
 /-- **The selector-bound test** of a `match` or a dispatch on cell `xc` into `n` arms at offset
-`pc` (`Emit/SelOk.lean`): `selBase`, or a known bound on the memory it was loaded from
+`pc` : `selBase`, or a known bound on the memory it was loaded from
 (`selMem`), or a bound the scope gives (`bndOf`). A `match` a chain enters tests `selChain`. -/
 noncomputable def selOk (X : Ctx) (sc : Scope) (pc xc n : ℕ) (w : List ℕ) : Bool :=
   selBase X sc xc n w || selMem X sc pc xc n || boundLe (bndOf X sc pc bndFuel xc) n
@@ -598,7 +547,7 @@ noncomputable def eff : EInstr → St → St
       wDerefL (kOuts out (keccakCount f)) (rdL (kIns m0 m1 m2 m3 t b8 cap x0 x1) st)
   | .fail _, st => st
 
-/-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
+/-- File a `DEREF` of mode `cell` under its frame side. -/
 noncomputable def fileLoad : EInstr → St → St
   | .deref o1 o2 o3 .cell, st =>
       match setF ((o1, o2) :: (getF st.sc.loads o3).getD []) indexDepth st.sc.loads o3 with
@@ -696,8 +645,8 @@ booleanity (`idemNew`), and unless `u`. -/
 noncomputable def putArith (u : Bool) (d : ℕ) (i : EInstr) (st : St) : St :=
   bif bit st.must d && !idemNew st.sc d i then put i st else fileUnless u d i (put i st)
 
-/-- `p` the frame address of the run from `r0`, at the frame pointer `fpc` (`stack_addr`), kept
-if the scope already has it there (`Scope::mat_cells`); filed elsewhere, a failure (test 53): the
+/-- `p` the frame address of the run from `r0`, at the frame pointer `fpc`, kept
+if the scope already has it there; filed elsewhere, a failure (test 53): the
 first frame address there would never be materialized. -/
 noncomputable def fileFa (p fpc r0 : ℕ) (st : St) : St :=
   match getF st.sc.fa p with
@@ -773,7 +722,7 @@ noncomputable def derefsFrom (nfp : ℕ) : ℕ → List ℕ → St → St
   | o, c :: cs, st => derefsFrom nfp (Nat.succ o) cs (put (.deref nfp o c .cell) st)
 
 /-- A loop tail's arguments stored into the next frame through `nfp`, but those whose cell is
-already the next frame's (`fs + o`, `opt.rs`'s Retarget). -/
+already the next frame's (`fs + o`). -/
 noncomputable def storesNext (nfp fs : ℕ) : ℕ → List ℕ → St → St
   | _, [], st => st
   | o, a :: as, st =>

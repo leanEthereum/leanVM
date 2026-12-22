@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.HeapCSig
 /-!
 # The heap check's interface
 
-`HeapCSpec pows sigOf f H`: what the route's proofs (`CoreFacts.lean`, `CoreLoopC.lean`) take of a function's heap
+`HeapCSpec pows sigOf f H`: what the route's proofs (`CoreFacts.lean`) take of a function's heap
 check with calls and loops, at its callees' signatures `sigOf` and its certificate `H`: its parameters are `V.n 0`,
 `V.n 1`, …; a loop helper (`term = [(.val 0, ei)]`) names no returned word, word at return, equation or run at a word;
 and on every returning path whose events hold, given its entry facts, residuals, words at cells and parameter words,

@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The heap facts and the body's values
 
-The first part of `frameSpec_core` (`CoreSound.lean`): the heap facts (`heapK_sound`: `heapOk` or the check with calls give every event's needs written before it and the promised cells written by the end), the products promised at the return, and the guarantees over the body's values and its returned products.
+The heap facts (`heapK_sound`: `heapOk` or the check with calls give every event's needs written before it and the promised cells written by the end), the products promised at the return, and the guarantees over the body's values and its returned products.
 -/
 
 namespace LeanVM.Guest.CoreMode

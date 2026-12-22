@@ -14,8 +14,7 @@ public import LeanVM.Guest.Check
 # The emitter's data
 
 The emitter (`Emit/Emit.lean`) is a total function `emit : Ctx → Core.Fn → Choices → List EInstr`
-that lowers a core IR function to bytecode the way the Rust compiler does
-(`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`, `lower/call.rs`, `opt.rs`). Everything the compiler decides
+that lowers a core IR function to bytecode. Everything the compiler decides
 that the core IR does not fix is an **allocation choice** (`Choices`), given by an untrusted
 generator: the frame cell of each core value (the certificate's `locs`), and per statement a
 `Site`: the plumbing it materializes first (`Plumb`: a pooled constant, the cell holding `1`, the
@@ -74,9 +73,9 @@ inductive Plumb where
   /-- `SET c g^e`. -/
   | gp (c e : ℕ)
   /-- The self frame pointer: `q` hinted the address of `o` (`CellAddress`), `DEREF q 0 0 .fp`,
-  `DEREF q 0 o .cell`; the scope's `fp` becomes `o` (`FnLower::self_fp`). -/
+  `DEREF q 0 o .cell`; the scope's `fp` becomes `o`. -/
   | selfFp (q o : ℕ)
-  /-- A frame address materialized where it is first read as a value (`FnLower::materialize`):
+  /-- A frame address materialized where it is first read as a value:
   `MUL src k p`, `p` an `addr()` value `base·g^e` (`Scope.fa`), `src` its base or an address
   `base·g^e'` already written, `k` holding `g^(e - e')`. -/
   | fa (src k p : ℕ)
@@ -124,7 +123,7 @@ tables' base, the function's precondition bounds, which the selector-bound test 
 tagged tuples, memory bounds and cuts, which the selector and call tests read past each cut's offset
 (`memsAt`, `semsAt`), its callees' tagged tuples by index (`semOf`), and its bounds after, on its
 return cells (`postOk`), and its callees' bounds before and after and on memory before (`preOf`, `postOf`,
-`memOf`). The glue checks it against the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
+`memOf`). `calleesOk` checks its callees' entries. -/
 structure Ctx where
   entry : ℕ
   main : Bool
@@ -154,9 +153,9 @@ structure Ctx where
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote
 (pooled constants, interned products, `FnLower::pure`); the `DEREF`s of mode `cell`, by their
-frame cell, as `(pointer cell, offset)` (`Scope::load_cells`); the frame addresses, by cell,
+frame cell, as `(pointer cell, offset)`; the frame addresses, by cell,
 as `(base, e, written)`: the value `base·g^e` of an `addr()` (`Binding::Gaddr`), and whether its
-product is written (`Scope::mat_cells`); the bounds known on cells (`bnd`). Reverts at a join (`FnLower::scoped`).
+product is written; the bounds known on cells (`bnd`). Reverts at a join.
 A cell holding `1` or `0` is named where it is used and checked against `avail`. -/
 structure Scope where
   fp : ℕ := 0

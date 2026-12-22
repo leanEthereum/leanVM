@@ -44,8 +44,7 @@ pointer and header held there; `main`'s halting jump. At a placed `KECCAK`, each
 state before the offset's hints has not written is one of the function's fresh cells (`FFun.fresh`,
 `freshF`), which the honest memory's proof reads.
 
-Everything is structural recursion over lists and tries keyed by `ℕ`; the kernel decides the walk in the
-form of `FrameK.lean` (`FK.frameOkK`), proved equal to it (`FrameKEq.lean`). The written
+Everything is structural recursion over lists and tries keyed by `ℕ`. The written
 and nonzero cells and the oracle are the bits of a number (`Bits`), which the kernel's `Nat`
 operations test, extend, intersect and compare at once. A long function is checked in windows, at
 cuts (`FFun.cutAt`) where one path is live and no edge pending, the walk going on from a given

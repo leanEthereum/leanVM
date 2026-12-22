@@ -21,7 +21,7 @@ reducibility hints, through `addDecl`: the kernel checks it as it checks a `def`
   tool reads the index of a generated data module;
 * code generation: `x` is marked `noncomputable`, so a computable definition that reads it fails to
   compile instead of running it. The generated data is read by the kernel only (`decide +kernel`,
-  `kernel_rfl`, the `state_lit` meta code).
+  `kernel_rfl`).
 
 Nothing here is trusted: `x` is only a definition, its value the elaborated `e`.
 -/

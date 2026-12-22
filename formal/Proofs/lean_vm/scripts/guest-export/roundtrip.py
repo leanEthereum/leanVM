@@ -5,9 +5,8 @@ Usage: python3 -I roundtrip.py <lean_vm dir> <disasm.txt>, the dump from
 
 Parses `Spec/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
 `LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
-the functions' in layout order, reassembles the padded program, renders it in `zkdsl_compiler::disassemble`'s format (g-powers of `K`,
-`x^64 = x^4 + x^3 + x + 1`) and compares line by line with the `DBG_DISASM` dump the Rust
-`compile_guest` wrote, function boundaries included. Independent of the exporter's own code.
+the functions' in layout order, reassembles the padded program, renders it in `DBG_DISASM`'s format (g-powers of `K`,
+`x^64 = x^4 + x^3 + x + 1`) and compares line by line with the dump `guest-export` wrote, function boundaries included. Independent of the exporter's own code.
 """
 
 import re

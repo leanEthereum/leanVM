@@ -80,7 +80,7 @@ cells `xs`, the padding run's zeros from `z` past them (`rateIns`), then the sta
 def osPerm (k : ℕ) (xs : List ℕ) (z cap out : ℕ) : Stmt :=
   permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13) z
 
-/-- The padding run a frame's first permutation that reads a zero sets (`keccak_pad_run`), at its
+/-- The padding run a frame's first permutation that reads a zero sets, at its
 first use: the statements, its first cell (its zeros follow) and the next free value. -/
 def osPad (pad : Option ℕ) (k : ℕ) : List Stmt × ℕ × ℕ :=
   match pad with

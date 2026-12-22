@@ -1,13 +1,11 @@
 import LeanVMTests.Programs.Support
 
 /-!
-# Main's front-end fixes, as test programs
+# Programs a compiler can get wrong
 
-The programs of the Rust compiler's tests of its fixes since the Lean DSL branch left `main`
-(`crates/zkdsl_compiler/tests/suite/{miscompiles,layout}.rs` at leanVM `a60d88cadb`), written with
-the builder: a fused `match`'s selector before its shared arguments (#904), a `HeapBuf` after a
-branch or a call (29483d69b2, and the placement rules of `lower/hoist.rs`), and the copy removal
-across branches and arms (#847). `crates/zkdsl/tests/suite/fixes.rs` runs each, as the back end
+Written with the builder: a fused `match`'s selector before its shared arguments, a `HeapBuf` after a
+branch or a call, and values sharing a cell across branches and arms. `crates/zkdsl/tests/suite/fixes.rs` runs each,
+as the back end
 compiles it, on the Rust executor; `LeanVMTests.Programs.FixesRun` runs each on the interpreter;
 `LeanVMTests.Compiler.Hoist` checks where the back end puts the reservations and what it rejects.
 `+` on words is `XOR`, and `g = 2`.
@@ -138,7 +136,7 @@ def afterCallInBranch : TestProgram :=
     B.store early 0 (← B.const (litField 5)))
     [("sq", [sq])]
 
-/-! ## `lower/hoist.rs`: the memory model's order
+/-! ## The memory model's order
 
 The memory model of an honest run places each call instance's frame, then its `HeapBuf`s in the
 order it allocates them, then its callees' subtrees (`Core.Memory.Alloc`), so a `HeapBuf`
@@ -298,10 +296,9 @@ def notSized (k : Nat) : TestProgram :=
     if let some late := late then B.store late 0 (← B.const 1))
     [("sq", [sq]), ("setbuf", [setbuf])]
 
-/-! ## #847: copy removal across branches and arms
+/-! ## Merging cells across branches and arms
 
-Programs the Rust compiler's copy removal (`opt.rs`) had to keep apart, which the back end's own
-merging of cells (`Kind.joined`, the pools) must too (`copy_removal_keeps_every_path`): an honest
+Programs whose values the back end's merging of cells (`Kind.joined`, the pools) must keep apart: an honest
 program runs, and one whose assertion fails does not. -/
 
 /-- `main` calling `f` on the words `g^e` for `es`, `f` of `rets` returned values. -/

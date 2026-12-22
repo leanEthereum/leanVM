@@ -14,7 +14,7 @@ import Mathlib.Util.CompileInductive
 /-!
 # The jump cells' data
 
-`stmtsOf body`, `condsOf body`: every statement of a body, and every condition of its branches and conditional calls, nested ones included; the checks walk a body by its recursor (`blockB`, `noRetB`), which the kernel runs fast on `main_loop2`'s. `jcDataD p n C extra fn code main`, the facts of a function's data the jump cells need (`Bridge/JumpCells.lean`), decided by the kernel for every function on its own data (`Bridge/JumpCells/`, by `scripts/bridge-cert/align.py`):
+`stmtsOf body`, `condsOf body`: every statement of a body, and every condition of its branches and conditional calls, nested ones included; the checks walk a body by its recursor (`blockB`, `noRetB`), which the kernel runs fast on `main_loop2`'s. `jcDataD p n C extra fn code main`, the facts of a function's data the jump cells need, a check the kernel can decide:
 
 - its fixed cells (`Plumb.stat`) and table jump targets (`armsOf`) in `[2, n)`, its constants below `2^64`;
 - its call sites' callee frame cells and dispatch targets in `[2, n)`, no two sites of one argument and return list;

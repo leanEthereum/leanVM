@@ -95,7 +95,7 @@ def oq_specs():
     out.sort(key=lambda d: d['idx'])
     return out
 
-L0_FOLDS, L0_ZEROS = 6, 32   # level 0's fold rounds and `ZERO_LANES_CAP` (`guests/lean_ethereum.py`)
+L0_FOLDS, L0_ZEROS = 6, 32   # level 0's fold rounds and `ZERO_LANES_CAP` (`LeanVM/Guest/Program/Config.lean`)
 
 
 def l0_specs(fam):

@@ -107,7 +107,7 @@ def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.ncells
 
 /-! ## The padding run and the leaf hash -/
 
-/-- The zero/padding run (`keccak_pad_run`): `0x01`, then four zeros. -/
+/-- The zero/padding run: `0x01`, then four zeros. -/
 def oqPadT (pr : ℕ) : List Stmt :=
   [.atom (.const (.n pr) (word 1 0)), .atom (.const (.n (pr + 1)) (word 0 0)),
     .atom (.const (.n (pr + 2)) (word 0 0)), .atom (.const (.n (pr + 3)) (word 0 0)),

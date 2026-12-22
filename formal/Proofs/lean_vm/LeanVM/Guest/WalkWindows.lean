@@ -2,7 +2,7 @@
   LeanVM.Guest.WalkWindows
 
   The windows the opening's Merkle walks dispatch on, for the checker's semantic relations
-  (`Glob.sem`, `WalkTags.lean`): definitions only, apart from B1's proofs.
+  (`Glob.sem`): definitions only, apart from B1's proofs.
 -/
 
 module

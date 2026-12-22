@@ -1,8 +1,7 @@
 /-
   LeanVM.Compiler.Place
 
-  Cell placement: a core function to its placed function, every value in the frame cell the Rust
-  lowering gives it (`crates/zkdsl_compiler/src/lower.rs`, `lower/*.rs` at leanVM `6363526c0`).
+  Cell placement: a core function to its placed function, every value in a frame cell.
 -/
 
 module
@@ -16,8 +15,8 @@ public import LeanVM.Compiler.Pow
 /-!
 # Placement
 
-`placeFn` walks a core function once, with its allocation trace (`Trace`), as `lower_func` walks
-the source, and keeps what the lowering keeps: the next free cell (`next`, a bump allocator that
+`placeFn` walks a core function once, with its allocation trace (`Trace`), and
+keeps: the next free cell (`next`, a bump allocator that
 a `match` rewinds for each arm), the place of every value made so far (`locs`), the pools of the
 current scope (`Scope`: constants, pure results, loads, shifted pointers, the frame's own
 pointer), which revert at the end of a branch or an arm, the hints waiting for the next
@@ -30,11 +29,11 @@ since (`Event.alloc`), in the trace's order: a `Kind.cell` value takes the next 
 Then the statement takes the cells of its own plumbing (a pooled `1`, a callee's frame pointer and
 entry, a jump target), which are in no trace because they are no value.
 
-**Pools.** A `Kind.pooled` value is the result of the statement that follows it, and the lowering
-asks a pool first: `const` (`const_cell`), `add` and `mul` (`pure`), `load` (`load_cells`). On a
+**Pools.** A `Kind.pooled` value is the result of the statement that follows it, and placement
+asks a pool first: for `const`, `add`, `mul` and `load`. On a
 hit the value is placed in the pooled cell and nothing is emitted; on a miss it takes the next
 free cell, the instruction is emitted and the pool learns it. A statement whose result has its
-cells already writes them and asks no pool (`expr_into`, a store, `xor_byte`).
+cells already writes them and asks no pool (a store, a cell of its own).
 
 **Addresses.** An `addr` pointer is held in no cell (`Loc.shifted`): a `DEREF` through it folds
 its offset into the immediate, and it becomes a product only where it is used as a value
@@ -66,7 +65,7 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 inductive Loc where
   | cell (n : Cell)
   /-- In no cell: the word of cell `n` times `g^exp`. An `addr` pointer is the frame pointer's
-  cell shifted by its run's offset (`stack_addr`). -/
+  cell shifted by its run's offset. -/
   | shifted (n : Cell) (exp : Nat)
   deriving Inhabited
 
@@ -75,21 +74,21 @@ abbrev Pool := PMap Cell
 
 /-- What a branch may not have run (`Scope`, without the name bindings). -/
 structure Scope where
-  /-- Constants by their limbs (`const_cells`). -/
+  /-- Constants by their limbs. -/
   consts : TMap Cell := {}
-  /-- `XOR`s by their sorted operands (`pure_cells`). -/
+  /-- The cells of the `XOR`s, by their sorted operands. -/
   xors : Pool := {}
-  /-- `MUL`s by their sorted operands (`pure_cells`). -/
+  /-- The cells of the `MUL`s, by their sorted operands. -/
   muls : Pool := {}
-  /-- Loads by pointer cell and offset (`load_cells`). -/
+  /-- Loads by pointer cell and offset. -/
   loads : Pool := {}
-  /-- Shifted pointers by base cell: `(exp, cell)` (`mat_cells`). -/
+  /-- Shifted pointers by base cell: `(exp, cell)`, the cell holding the base's word times `g^exp`. -/
   mats : NMap (List (Nat × Cell)) := {}
-  /-- The cell holding this frame's pointer (`self_fp_off`). -/
+  /-- The cell holding this frame's pointer. -/
   selfFp : Option Cell := none
   deriving Inhabited
 
-/-- A `mul_range` helper, as the lowering's `loop_bounds` holds it. -/
+/-- What placement reads of a loop helper. -/
 structure LoopInfo where
   /-- Its frames are reserved in one run. -/
   registered : Bool
@@ -107,7 +106,7 @@ compared byte by byte (`String.startsWith` is no definition the kernel unfolds i
 def isLoopName (f : String) : Bool :=
   f.toByteArray.data.toList.take 6 == "__loop".toByteArray.data.toList
 
-/-- The program's loop helpers (`loop_bounds`), each with its constant parameters. -/
+/-- The program's loop helpers, each with its constant parameters. -/
 def loopTable (fns : List TracedFn) : Loops :=
   fns.foldl (init := {}) fun table tf =>
     if isLoopName tf.name then
@@ -125,7 +124,7 @@ structure Ctx where
   name : String
   id : FnId
   isMain : Bool
-  /-- Its argument cells (`Abi::arg_cells`). -/
+  /-- Its argument cells. -/
   argCells : Nat
   /-- Its return cells. -/
   retCells : Nat
@@ -135,11 +134,11 @@ structure Ctx where
   /-- The length of its trace: the most events one `flush` passes. -/
   fuel : Nat
 
-/-- The jump tables' state, threaded through the program (`JumpTables`). -/
+/-- The jump tables' state, threaded through the program. -/
 structure Tables where
   /-- The slots given out so far. -/
   len : Nat := 0
-  /-- The table of each dispatched call's callees (`shared`), the last made first. -/
+  /-- The table of each dispatched call's callees, the last made first. -/
   shared : List (List FnId × Nat) := []
   deriving Inhabited
 
@@ -183,7 +182,7 @@ def failP {α : Type} (msg : String) : P α := do
 
 /-! ## Cells -/
 
-/-- The next cell (`fresh`). -/
+/-- The next cell. -/
 def fresh : P Cell :=
   modifyGet fun s => (s.next, { s with next := s.next + 1 })
 
@@ -199,7 +198,7 @@ def takeHints : P (List LHint) :=
 def push (s : PStmt) : P Unit :=
   modify fun st => { st with out := st.out.push s }
 
-/-- Emit one instruction, with the hints waiting (`emit`). -/
+/-- Emit one instruction, with the hints waiting. -/
 def emitOp (o : LOp) : P Unit := do
   let hints ← takeHints
   push (.op hints o)
@@ -213,7 +212,7 @@ def bindTo (v : V) (l : Loc) : P Unit := do
 def bindRun (vs : List V) (base : Cell) : P Unit :=
   vs.zipIdx.forM fun (v, k) => bindTo v (.cell (base + k))
 
-/-- Place a run in the next free cells (`alloc_stack`). -/
+/-- Place a run in the next free cells. -/
 def takeRun (vs : List V) : P Unit := do
   let base := (← get).next
   bindRun vs base
@@ -238,7 +237,7 @@ def sorted (a b : Cell) : Nat × Nat := (min a b, max a b)
 def consecutiveFrom (base : Cell) (cs : List Cell) : Bool :=
   cs.zipIdx.all fun (c, k) => c == base + k
 
-/-- A cell holding the constant of these limbs (`const_cell`). -/
+/-- A cell holding the constant of these limbs. -/
 def constCell (k : Nat × Nat × Nat) : P Cell := do
   match (← get).scope.consts.get? k with
   | some o => pure o
@@ -248,10 +247,10 @@ def constCell (k : Nat × Nat × Nat) : P Cell := do
       modify fun s => { s with scope.consts := s.scope.consts.insert k o }
       pure o
 
-/-- A cell holding `1` (`one`). -/
+/-- A cell holding `1`. -/
 def oneCell : P Cell := constCell (1, 0, 0)
 
-/-- A cell holding `0` (`zero`). -/
+/-- A cell holding `0`. -/
 def zeroCell : P Cell := constCell (0, 0, 0)
 
 /-- The limbs a loop helper's closing call writes into the next frame of its run, by argument
@@ -260,7 +259,7 @@ unchanged, its argument cell being the parameter's own cell `2 + k`. -/
 def nextConsts (consts : List (Nat × E)) (las : List Cell) : List (Nat × Nat × Nat × Nat) :=
   consts.filterMap fun x => if las[x.1]? == some (2 + x.1) then some (x.1, limbsOf x.2) else none
 
-/-- The cell holding `a · b` (`pure`). -/
+/-- The cell holding `a · b`. -/
 def mulCell (a b : Cell) : P Cell := do
   match (← get).scope.muls.get? (sorted a b) with
   | some o => pure o
@@ -270,12 +269,12 @@ def mulCell (a b : Cell) : P Cell := do
       modify fun s => { s with scope.muls := s.scope.muls.insert (sorted a b) o }
       pure o
 
-/-- A `DEREF` of a cell: it is a load the scope remembers (`deref`). -/
+/-- A `DEREF` of a cell: it is a load the scope remembers. -/
 def emitDeref (ptr : Cell) (off : Nat) (dst : Cell) : P Unit := do
   emitOp (.deref ptr off dst .cell)
   modify fun s => { s with scope.loads := s.scope.loads.insertIfNew (ptr, off) dst }
 
-/-- A cell holding this frame's pointer (`self_fp`): in `main` the cell holding `1`; else a fresh
+/-- A cell holding this frame's pointer: in `main` the cell holding `1`; else a fresh
 cell `o`, with a fresh `q` that a hint sets to the address of `o` (`RHint::CellAddress`): a `DEREF`
 through `q` writes `fp` there and a second reads it back into `o`, which pins `o` to `fp` whatever
 address the hint gave. Nothing is reserved. -/
@@ -301,7 +300,7 @@ def isSelfFp (n : Cell) : P Bool := do
 /-- The limbs of `g^e`. -/
 def gpowLimbs (e : Nat) : Nat × Nat × Nat := (gpowBits e, 0, 0)
 
-/-- The β-immediate cap (`FOLD_MAX`). -/
+/-- The largest shift a `DEREF` folds into its immediate. -/
 def foldMaxExp : Nat := 2 ^ 16
 
 /-- The nearest shifted pointer below `exp` whose distance to it is a constant already set: none
@@ -319,7 +318,7 @@ def matStart (sc : Scope) (c : Cell) (exp : Nat) (mats : List (Nat × Cell)) : C
   | some (e, src) => (src, exp - e)
   | none => (c, exp)
 
-/-- A cell holding `c · g^exp` for the pointer in cell `c` (`materialize`): `c` itself, a
+/-- A cell holding `c · g^exp` for the pointer in cell `c`: `c` itself, a
 product made before, or a product from `c` or the nearest shifted pointer below whose distance is
 a constant already set. -/
 def materialize (c : Cell) (exp : Nat) : P Cell := do
@@ -342,7 +341,7 @@ def cellOf (v : V) : P Cell := do
   | none => failP "a value with no place"
 
 /-- A value as a factor: a cell and the shift still to apply, an address not wanted in a cell
-keeping its shift for the `DEREF` that reads through the product (`heap_addr`). -/
+keeping its shift for the `DEREF` that reads through the product. -/
 def factor (v : V) : P (Cell × Nat) := do
   let st ← get
   match st.locs[v]? with
@@ -350,13 +349,13 @@ def factor (v : V) : P (Cell × Nat) := do
   | _ => return (← cellOf v, 0)
 
 /-- The pointer cell and offset of a `DEREF` through `p · g^off`: an address folds its shift into
-the immediate (`heap_base`). -/
+the immediate. -/
 def pointer (p : V) (off : Nat) : P (Cell × Nat) := do
   let (n, exp) ← factor p
   if exp != 0 && foldMaxExp < exp + off then failP "a frame address past the largest DEREF immediate"
   return (n, exp + off)
 
-/-- The cell of a result the lowering takes from a pool: the pooled cell under `find`, or the
+/-- The cell of a result placement takes from a pool: the pooled cell under `find`, or the
 next free cell, which `mk` writes and `learn` records. -/
 def pooledCell (find : Scope → Option Cell) (learn : Cell → Scope → Scope) (mk : Cell → LOp) :
     P Cell := do
@@ -547,7 +546,7 @@ def placeAtom (a : Atom) : P Unit := do
       else
         let o ← cellAt d
         emitOp (.set o (.const k.1 k.2.1 k.2.2))
-        -- The padding run's cells are pooled constants too (`keccak_pad_run`).
+        -- The padding run's cells are pooled constants too.
         if (← get).padRun.any (·.contains d) then
           modify fun s => { s with scope.consts := s.scope.consts.insertIfNew k o }
   | .add d a b =>
@@ -629,13 +628,13 @@ def placeAtom (a : Atom) : P Unit := do
       emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 8) (c 9) out (c 13) (c 15) flags)
   | .frameAddr p run =>
       if ← isLazy p .addr then
-        -- `addr(run)`: the address stays symbolic (`stack_addr`).
+        -- `addr(run)`: the address stays symbolic.
         let some r0 := run.head? | failP "addr of no cell"
         let base ← cellAt r0
         if !consecutiveFrom base (← run.mapM cellAt) then failP "addr of cells that are no run"
         bindTo p (.shifted (← selfFp) base)
       else
-        -- An `addr` pointer shifted, as a value (`materialize`).
+        -- An `addr` pointer shifted, as a value.
         match (← get).shift with
         | some (c, exp) =>
             match (← get).locs[c]? with
@@ -653,8 +652,8 @@ def placeAtom (a : Atom) : P Unit := do
 
 /-! ## Statements -/
 
-/-- Run `m` on the block the walk is at, into a block of its own with a scope of its own
-(`scoped`): the pools revert after it, and a hint still waiting at its end gets an anchor. -/
+/-- Run `m` on the block the walk is at, into a block of its own with a scope of its own:
+the pools revert after it, and a hint still waiting at its end gets an anchor. -/
 def inBlock (m : P Unit) : P (List PStmt) := do
   expect isEnter "a block"
   let st ← get
@@ -700,7 +699,7 @@ where
 /-- The largest loop start looked for. -/
 def loopLogLimit : Nat := 2 ^ 20
 
-/-- The frames to reserve for a call into the loop helper `f` (`AllocLoopFrames`), from the
+/-- The frames to reserve for a call into the loop helper `f`, from the
 arguments of the call: the first is the constant `g^lo`, the second the runtime bound if the
 loop has one. -/
 def loopCount (f : FnId) (args : List V) (cells : List Cell) : P (Option LoopCount) := do
@@ -716,7 +715,7 @@ def loopCount (f : FnId) (args : List V) (cells : List Cell) : P (Option LoopCou
       | none, _ => failP s!"the start of loop {f} is not a constant power of g"
   | none => return none
 
-/-- A call (`lower_call`), its arguments and returns placed. -/
+/-- A call, its arguments and returns placed. -/
 def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
     (tail : Bool) : P Unit := do
   let nfp ← fresh
@@ -739,7 +738,7 @@ inductive ArmExit where
   | next (x : Cell) (first : Nat) (one sfp : Cell)
 
 /-- The cells a `match` jumps with: its selector's, the next `match`'s selector's and arm count
-if these arms dispatch into it (`chain_next`), the frame pointer's and the pooled `1`. -/
+if these arms dispatch into it, the frame pointer's and the pooled `1`. -/
 def matchCells (x : V) (rest : List Stmt) (chained : Bool) :
     P (Cell × Option (Cell × Nat) × Cell × Cell) := do
   let lx ← cellOf x
@@ -846,7 +845,7 @@ def placeStmt : Stmt → List Stmt → P Unit
         | _ => failP "a loop's closing call that does not end its function"
         if ctx.retCells != 0 then failP "a loop helper that returns cells"
       if self && (ctx.loops[f]?).any (·.registered) then
-        -- The next frame of the run (`lower_call`, the loop arm).
+        -- The next frame of the run.
         let ownFp ← selfFp
         let scale ← fresh
         emitOp (.set scale .frameSize)
@@ -945,7 +944,7 @@ def initSt (loops : Loops) (tables : Tables) (tf : TracedFn) : St :=
   { next := abiEnd + (if loopFrame then 1 else 0), tables, rest := tf.trace.toList,
     scope := { selfFp := if loopFrame then some abiEnd else none } }
 
-/-- Place a function (`lower_func`). -/
+/-- Place a function. -/
 def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
     (tf : TracedFn) : Except String (Placed × Tables) :=
   if (loops[tf.core.id]?).any (·.registered) && (sigOf tf).2 != 0 then
@@ -961,7 +960,7 @@ def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
               st.locs⟩, st.tables)
     | _ => .error s!"in {tf.name}: a body that does not end in a return"
 
-/-- Place the functions in order: the jump tables grow as the lowering reaches each `match`,
+/-- Place the functions in order: the jump tables grow as placement reaches each `match`,
 and a shared table once made stays. -/
 def placeFns (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List TracedFn → Tables → Except String (List Placed × Tables)

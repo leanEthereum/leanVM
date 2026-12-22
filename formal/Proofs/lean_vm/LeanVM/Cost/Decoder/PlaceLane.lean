@@ -8,8 +8,7 @@ shifted by `g^e` as `c + 2^20 * (e + 1)`) four to a number (`Lanes.lean`), each 
 `16` bits: `laneOfPlace` writes a code as a lane (a cell as itself, a shifted cell `c` as
 `c + 2^11 * (e + 16)`, at least `2^15`), `placeOfLane` reads it back. A code is held when its
 cell is below `2^13`, it shifts by at most `g^7`, its lane is below `2^16` and reads back to it
-(`placeCodeOk`): the generated chunks of `Bounds/Decoder/GuestPlacesOk.lean` check every code of
-the table, so `LanesCheck.lean` reads each code back off its lane.
+(`placeCodeOk`).
 -/
 
 namespace LeanVM.Cost.Decoder

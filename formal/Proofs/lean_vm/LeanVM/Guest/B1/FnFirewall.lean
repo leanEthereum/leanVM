@@ -216,7 +216,7 @@ import LeanVM.Guest.Ref.Link
 import LeanVM.Guest.Ref.Verified
 
 /-! **B1's per-function proofs read their own function's core module alone.** A proof stated for
-every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
+every program that finds its function (`Finds`, `Core/Find.lean`), or a check of one function's
 body, imports the core module holding that function (its pack, `Guest/Pack/P<k>/Core.lean`, or its
 own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Core`, `CoreData`,
 `Data.Names`, `CoreIds`), not another pack (the names, `Data.NameStrings`, are allowed). So an

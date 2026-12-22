@@ -38,11 +38,9 @@ emits nothing. `markJoined` rewrites the trace so that placement does this:
 
 `Kind.joined` placement binds the values to the partners' cells only where an atom among the
 next statements, reached through atoms only, equates each with a value placed in that cell, the
-cells consecutive, and otherwise takes the next free cells: the trace is advice, and no proof of
-the back end depends on the pass. Soundness holds for every trace (a copy or an `assert ==` is
-dropped only when its two values are one cell), and completeness is the per-function checks
-(`scopedB`), evaluated on the program as traced: a moved allocation still comes before every
-statement naming its values, in a block around them.
+cells consecutive, and otherwise takes the next free cells: the trace is advice. Nothing is
+proved of the pass or of placement: a wrong merge makes a placed function that the kernel's checks
+(`CheckT.chkBT`, `checkC`) refuse.
 -/
 
 namespace LeanVM.Compiler
@@ -223,7 +221,8 @@ def within (parent : Array Nat) (outer : Nat) : Nat → Nat → Bool
 /-- The runs of values a statement needs in consecutive cells, and the values whose whole run it
 needs (a windows hint writes from before its first value). -/
 def needRuns : Atom → List (List V) × List V
-  | .keccak ins outs _ => ([(ins.drop 4).take 4, (ins.drop 9).take 4, (ins.drop 13).take 2, (ins.drop 15).take 2, outs], [])
+  | .keccak ins outs _ => ([(ins.drop 4).take 4, (ins.drop 9).take 4, (ins.drop 13).take 2, (ins.drop 15).take 2,
+      outs], [])
   | .frameAddr _ run => ([run], [])
   | .hint h =>
     match h with

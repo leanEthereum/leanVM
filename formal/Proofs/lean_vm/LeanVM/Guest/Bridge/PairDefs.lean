@@ -17,8 +17,8 @@ A computed hint (`compHint`: neither a witness nor an allocation) reads and writ
 - each frame value at its certificate cell, in `[2, n)`, no hint-only cell, its number below `2^30`, where the alignment's cell map is the certificate's (`cellOk`);
 - each buffer read from offset `0`, of length in `(0, 2^30)`, its pointer at its certificate cell or a hint-only cell, allocated and written whole by a hint among the body's spine (`spine`: its top-level atoms before the first return or branch or `match` that may return, on every path that returns).
 
-`ptrOk sp ag p`: the spine `sp` and the arms `ag` of its branches pin the heap pointer `p` (`WitDefs.lean`'s witness
-check and `ExecHeapCheck.lean`'s heap runs read it).
+`ptrOk sp ag p`: the spine `sp` and the arms `ag` of its branches pin the heap pointer `p` (`ExecHeapCheck.lean`'s heap
+runs read it).
 -/
 
 namespace LeanVM.Guest.Bridge

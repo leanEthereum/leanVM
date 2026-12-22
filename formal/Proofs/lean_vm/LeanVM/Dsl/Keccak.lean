@@ -13,7 +13,7 @@ public import LeanVM.Dsl.Builder
 /-!
 # Keccak
 
-The zkDSL's builtins (`lower/builtins.rs`), as builder actions emitting the same statements and trace. Every
+The zkDSL's builtins, as builder actions emitting the same statements and trace. Every
 `KECCAK` reads seventeen values: a block's nine message cells (`m0`..`m3`, the `tail` run of four, `b8`), the
 four capacity cells, and the two value slots of two cells each (`Atom.keccak`):
 

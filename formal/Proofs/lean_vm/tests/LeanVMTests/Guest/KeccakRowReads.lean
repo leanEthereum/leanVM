@@ -3,8 +3,7 @@ import LeanVM.Guest.Expand
 /-!
 # Tests: the `keccak_row` reads that must be zero
 
-The front end rejects what the compiler rejects (`keccak_row_reads_that_must_be_zero`,
-`crates/zkdsl_compiler/tests/suite/stack_buf.rs` at leanVM `029b584a0d`): under `val` the message cells `3` and `4`, wholly
+The front end rejects a `keccak_row` that reads anything else: under `val` the message cells `3` and `4`, wholly
 value bytes, are each a literal `0` or a frame cell a literal `0` was stored into; without `val` no
 value slot is named.
 -/

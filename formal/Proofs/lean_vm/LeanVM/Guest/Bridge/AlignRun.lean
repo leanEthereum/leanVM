@@ -13,7 +13,7 @@ import Mathlib.Tactic.Conv
 /-!
 # Zippers and the pass's states
 
-`ZOk body z`: the zipper is its cursor's, `zipOf body` of its key, kept past the head (`ZOk.next`) and into a sub-block (`ZOk.enter`); two zippers so with one cursor are one (`ZOk.eq_of_key`). The pairing's steps keep it (`CoreMode/PairRun.lean`), so each state of its pass has it (`StOk`), and a state is its name rebuilt (`stOfK_keyOfSt`), by which the pairing's windows compose (`CoreMode/PairSlice.lean`).
+`ZOk body z`: the zipper is its cursor's, `zipOf body` of its key, kept past the head (`ZOk.next`) and into a sub-block (`ZOk.enter`); two zippers so with one cursor are one (`ZOk.eq_of_key`). The pairing's steps keep it (`CoreMode/PairRun.lean`), so each state of its pass has it (`StOk`), and a state is its name rebuilt (`stOfK_keyOfSt`), by which the pairing's windows compose.
 -/
 
 namespace LeanVM.Guest.Bridge

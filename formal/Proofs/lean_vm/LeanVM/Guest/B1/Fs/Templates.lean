@@ -17,7 +17,7 @@ import Mathlib.Tactic.IntervalCases
 
 The helpers of the guest's sponge (`LeanVM/Guest/Program/`, G below, its Fiat-Shamir section)
 are `@inline`: their atoms sit in their callers' core IR, numbered by the caller. Their expansions
-are uniform (`Expand.lean`, the compiler's `builtins.rs`), so each is a template over its operands
+are uniform (`Expand.lean`), so each is a template over its operands
 and its first value `b`; a caller's body is checked equal to its composition of templates by
 kernel evaluation (`stmtsEqb_sound`).
 
@@ -31,8 +31,8 @@ kernel evaluation (`stmtsEqb_sound`).
   dsObserve`: its cells `b + 6`, `b + 8`. `fsNextCellT` (`fs_next_cell`): the same with
   `fsPackCellT`, its cells `b + 1`, `b + 2`. `fsNonceT cur off b` (`fs_absorb_nonce`'s
   `fs_pack`): `fsNextT` with the tag `dsPowNonce`.
-* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets
-  (`keccak_pad_run`), whose zeros every permutation's missing rate cells and value slots read;
+* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose zeros every permutation's
+  missing rate cells and value slots read;
   `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` the
   run's first zero, or at three scalars the tail run `tail3T` sets.
 * `stLoadT p b` (`state=sp` with `sp` a pointer): the five loads of the state's cells `8..12`
@@ -207,7 +207,7 @@ def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
 
 /-! ## The padding run and the rate -/
 
-/-- The constant run a scope's first `KECCAK` sets (`keccak_pad_run`): the padding byte at `b`,
+/-- The constant run a scope's first `KECCAK` sets: the padding byte at `b`,
 then the zeros `b + 1 … b + 4` that every permutation's missing rate cells read. -/
 def padRunT (b : ℕ) : List Stmt :=
   [.atom (.const (.n b) keccakPadValue), .atom (.const (.n (b + 1)) 0),

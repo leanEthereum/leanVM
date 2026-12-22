@@ -34,8 +34,7 @@ public import LeanVM.Guest.Emit.Emit
   read's target are always fresh. A hinted value with no cell writes nothing. Completeness and
   sharing read it; soundness does not.
 
-All three are `Bool`s the kernel decides per function (`decide +kernel`), their soundness proved
-once (`Emit/Spec.lean` names the targets).
+All are `Bool`s the kernel decides per function (`decide +kernel`).
 -/
 
 namespace LeanVM.Guest.Emit

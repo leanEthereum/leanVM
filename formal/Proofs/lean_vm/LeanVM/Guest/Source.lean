@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.Source
 
-  The zkDSL source AST of a program after placeholder substitution, as the Rust parser builds it
-  (`crates/zkdsl_compiler/src/ast.rs` at leanVM `029b584a0d`), and the syntactic passes the compiler runs on it before
-  lowering: substitution, free variables, the inline-safety test.
+  The zkDSL source AST of a program after placeholder substitution, and the syntactic passes run on
+  it before its expansion: substitution, free variables, the inline-safety test.
 -/
 
 module
@@ -13,24 +12,21 @@ public import Init
 /-!
 # The zkDSL source AST
 
-A transcription of `crates/zkdsl_compiler/src/ast.rs` at leanVM `029b584a0d`: what
-`zkdsl_compiler::parse_with_replacements` returns. Placeholders and scalar global constants are
+The syntax tree of a zkDSL program. Placeholders and scalar global constants are
 already substituted textually, `match` arms are already expanded per integer, and `x OP= e` is
 already `x = x OP (e)`; constant arrays stay named (`Program.constArrays`). A keyword argument
 `key=value` is the call `__kw_key(value)`, as the parser writes it. The tests' programs are written
 in it (`LeanVMTests/Guest/Programs.lean`); not trusted: a parser bug can only make a later proof fail.
 
-The passes below are those of `ast.rs`, `parser/subst.rs` and `parser/consts.rs`, used by the
-expansion (`LeanVM.Guest.Expand`): `Stmt.substList` (`subst_stmts`), `Expr.constInt`
-(`const_int_expr`), `Stmt.freeVars` (`free_vars_stmt`), `Stmt.binds` (`binds_anywhere`),
-`Stmt.hasRet` (`contains_return`) and `splitTailReturn` (`split_tail_return`).
+The passes below are used by the expansion (`LeanVM.Guest.Expand`): `Stmt.substList`, `Expr.constInt`, `Stmt.freeVars`, `Stmt.binds`,
+`Stmt.hasRet` and `splitTailReturn`.
 -/
 
 namespace LeanVM.Guest.Source
 
 @[expose] public section
 
-/-- An expression (`ast.rs`, `Expr`). Integer literals below `2^128` are the raw patterns of the
+/-- An expression. Integer literals below `2^128` are the raw patterns of the
 source; arithmetic means integer or field arithmetic by position, decided at expansion. -/
 inductive Expr where
   /-- An integer literal, below `2^128`. -/
@@ -195,7 +191,7 @@ structure Program where
   constArrays : List (String × List (Nat × Nat × Nat))
   deriving Repr, Inhabited
 
-/-! ## Substitution (`parser/subst.rs`) -/
+/-! ## Substitution -/
 
 /-- `e` with `var x` replaced by `r` (`subst_var`); not under a list comprehension binding `x`. -/
 def Expr.subst : Expr → String → Expr → Expr
@@ -283,7 +279,7 @@ end
 def substBody (body : List Stmt) (substs : List (String × Expr)) : List Stmt :=
   substs.foldl (fun b (x, r) => Stmt.substList x r b) body
 
-/-! ## Parse-time integers (`parser/consts.rs`) -/
+/-! ## Parse-time integers -/
 
 /-- `checked_pow` on `u128`. -/
 def checkedPow128 (b e : Nat) : Option Nat :=
@@ -328,7 +324,7 @@ def Expr.constIntArg : List Expr → Option Nat
   | _ => none
 end
 
-/-! ## Free variables (`ast.rs`) -/
+/-! ## Free variables -/
 
 mutual
 /-- `binds_through`: whether a statement binds `name` where the binding may outlive its block, at
