@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AComplete
-public import ProverAsm.Contract.Commit.MerkleSink
+public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Heavy
 
 /-!
@@ -133,6 +133,113 @@ theorem MerkleInv.leaves {p base units : BitVec 64} {uptr : Nat → BitVec 64} {
     {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
     (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) : mbLeaves p d = N :=
   usizeAt_wordOf hi.2.1.progLeaves
+
+/-- A byte of the builder's own memory is in its header outside the flags' pointer, or in another of its
+regions (`merkleRegions`' tail). -/
+theorem merkleOwn_regions {p base units q : BitVec 64} {uptr : Nat → BitVec 64} {N cut K : Nat}
+    {tabs : List (BitVec 64 × List UInt8)} (hN : N = 2 ^ K)
+    (hnw : ∀ r ∈ merkleRegions p base units uptr N cut tabs, NoWrap r.1 r.2)
+    (h : MerkleOwn p base units uptr N cut tabs q) :
+    (InRange p mbBytes q ∧ ¬ PtrWord p q) ∨
+      ∃ r ∈ (merkleRegions p base units uptr N cut tabs).tail, InRange r.1 r.2 q := by
+  have hmC : ∀ j ≤ Nat.log2 N,
+      (uptr j, 8 * unitsOf N j) ∈ (merkleRegions p base units uptr N cut tabs).tail := fun j hj ↦
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩)))
+  have hwc : ∀ j ≤ Nat.log2 N, NoWrap (uptr j) (8 * unitsOf N j) := fun j hj ↦
+    hnw _ (List.mem_of_mem_tail (hmC j hj))
+  have hw1 := hnw _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hw2 := hnw _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  rcases h with h | ⟨j, hj, hr⟩ | h | h | ⟨t, ht, hr⟩
+  · exact .inl h
+  · exact .inr ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, inRange_sub hw2 (by omega) hr⟩
+  · exact .inr ⟨_, List.mem_cons_self, h⟩
+  · rcases inBuilder_regions hN hw1 hwc h with h | ⟨j, hj, h⟩
+    · exact .inr ⟨_, List.mem_cons_self, h⟩
+    · exact .inr ⟨_, hmC j hj, h⟩
+  · exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨t, ht, rfl⟩))), hr⟩
+
+/-- **`new`'s builder meets the sink's invariant**: the builder at `p` as `BuilderAt` states it, its level `j`'s
+counters at `uptr j = ups[j]`, with its regions and the tables `tabs` mapped, not wrapping and pairwise apart,
+its own memory off `Arena` and `Free`, and the tables' bytes in place. -/
+theorem merkleInv_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat}
+    {st : Builder} {fp : Option (BitVec 64 × Nat)} {uptr : Nat → BitVec 64} {tabs : List (BitVec 64 × List UInt8)}
+    {Arena Free : BitVec 64 → Prop} (hB : BuilderAt d p lanes st np up ups fp)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    (hmap : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, Mapped d r.1 r.2)
+    (hnw : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, NoWrap r.1 r.2)
+    (hap : (merkleRegions p np up uptr st.numLeaves st.cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (hAF : ∀ q, MerkleOwn p np up uptr st.numLeaves st.cut tabs q → ¬ Arena q ∧ ¬ Free q)
+    (htab : ∀ t ∈ tabs, BytesAt d t.1 t.2) :
+    MerkleInv p np up uptr st.numLeaves st.cut st.leaves tabs Arena Free d := by
+  obtain ⟨-, ⟨K, hK, hK62⟩, hcut, hlh, hvec, u248, u256, u264, u312, u320, -, -, -, u272, u280, hlen, hcs, -⟩ := hB
+  have hw0 := hnw _ List.mem_cons_self
+  have hmapped : ∀ r ∈ merkleRegions p np up uptr st.numLeaves st.cut tabs, ∀ q, InRange r.1 r.2 q →
+      (d.get? q).isSome := fun r hr q hq ↦ by
+    rw [eq_add_of_inRange hq]; exact hmap r hr _ hq
+  refine ⟨fun q hq ↦ ?_, ⟨⟨K, hK, hK62⟩, hcut, hlh, hvec, u248, u256, u264, u312, u320, u272,
+    by rw [← hlen]; exact u280, fun j hj ↦ ?_⟩, fun i hi ↦ ?_, htab, hnw, hap⟩
+  · obtain ⟨h1, h2⟩ := hAF q hq
+    rcases merkleOwn_regions hK hnw hq with ⟨hin, hp⟩ | ⟨r, hr, hin⟩
+    · exact ⟨h1, h2, hp, hmapped _ List.mem_cons_self q hin⟩
+    · refine ⟨h1, h2, fun hp ↦ ?_, hmapped r (List.mem_of_mem_tail hr) q hin⟩
+      have hr' : r ∈ (merkleRegions p np up uptr st.numLeaves st.cut tabs).tail := hr
+      unfold merkleRegions at hap hr'
+      exact not_inRange_both ((List.pairwise_cons.mp hap).1 r hr') hw0 (hnw r (List.mem_of_mem_tail hr))
+        (inRange_sub hw0 (show mbFlagsPtr + 8 ≤ mbBytes by decide) hp) hin
+  · have hj' : j < ups.length := by rw [hlen]; omega
+    obtain ⟨c0, c8, -⟩ := hcs j hj'
+    rw [huptr j hj']
+    refine ⟨c0, ?_⟩
+    rw [add_ofNat_add]
+    exact c8
+  · have := hmapped _ List.mem_cons_self (p + BitVec.ofNat 64 (mbFlagsPtr + i))
+      (ProverAsm.Runtime.inRange_add (show mbFlagsPtr + i < mbBytes by simp only [mbFlagsPtr, mbBytes]; omega))
+    exact this
+
+/-- **Memory that represents the builder holds it as `BuilderAt` states it**: with the sink's invariant (the
+header, the buffers), the represented builder `st` (`RepMem`: the nodes the model holds in their slots, the
+counters the model's, each below `2^64`), its batch width `lanes` and leaf hasher the invariant's, and the
+`OnceLock` at `288` holding `fp`, the builder at `p` is `BuilderAt` of `st` with its nodes' buffer `base`,
+counters' box `units` and level `j`'s counters at `uptr j`. -/
+theorem builderAt_of_rep {d d0 : DataMem} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {st : Builder}
+    {lanes : Nat} {fp : Option (BitVec 64 × Nat)} (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d)
+    (hr : RepMem base uptr N cut d0 d st) (hlanes : st.lanes = lanes) (hlh : st.leaves = lh)
+    (hunits : ∀ j u, st.units j u < 2 ^ 64) (hfp : OnceLockAt d (off p 288) fp) :
+    BuilderAt d p lanes st base units ((List.range (Nat.log2 N + 1)).map uptr) fp := by
+  have hat := hi.2.1
+  obtain ⟨K, hK, hK62⟩ := hat.pow
+  obtain rfl : N = st.numLeaves := hr.numLeaves_eq.symm
+  obtain rfl : cut = st.cut := hr.cut_eq.symm
+  have hnwb : NoWrap base (32 * nodesLen st.numLeaves st.cut) :=
+    hi.2.2.2.2.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  refine ⟨hlanes, ⟨K, hK, hK62⟩, hat.cut_le, hlh ▸ hat.leaves, hat.vec, hat.baseAt, hat.numLeaves, hat.cutAt,
+    hat.progLeaves, hat.progCut, hnwb, hi.mapped_nodes, fun j i v hcj hjl hiw hv k hk ↦ ?_, hat.unitsAt,
+    by simpa using hat.unitsLen, by simp, fun j hj ↦ ?_, ?_⟩
+  · -- a node the model holds, in its slot
+    have hn := hr.nodes_eq j i ⟨hcj, hjl, hiw⟩ k (by rw [length_digestBytes] at hk; exact hk)
+    rw [hv, nodeAddr_eq base hcj] at hn
+    simp only at hn
+    rw [hn, site_digestBytes v (by rw [length_digestBytes] at hk; exact hk), List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem hk, Option.getD_some]
+  · simp only [List.length_map, List.length_range] at hj
+    have hjl : j ≤ Nat.log2 st.numLeaves := by omega
+    obtain ⟨c0, c8⟩ := hat.levels j hjl
+    simp only [List.getElem_map, List.getElem_range]
+    rw [add_ofNat_add] at c8
+    refine ⟨c0, c8, fun u hu ↦ ?_⟩
+    have hu' : InUnits st.numLeaves j u := ⟨hjl, hu⟩
+    have hx : (BitVec.ofNat 64 (st.units j u)).toNat = st.units j u := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hunits j u)]
+    rw [← hx]
+    refine ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes fun k hk ↦ ?_
+    rw [show off (uptr j) (8 * u) = unitAddr uptr j u from rfl, hr.units_eq j u hu' k hk]
+    simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hunits j u), Nat.pow_mul]
+  · rcases fp with _ | ⟨f, n⟩
+    · simpa [OnceLockAt, add_ofNat_add] using hfp
+    · simpa [OnceLockAt, add_ofNat_add] using hfp
 
 /-- **The flags' count is the blocks'**: `n` flags of blocks of `2^b` leaves, the rows a block, is
 `N / rows`. -/
@@ -275,5 +382,7 @@ end
 
 #guard_axioms merkleRep_absorb
 #guard_axioms merkleAt_builderAt
+#guard_axioms merkleInv_of_builderAt
+#guard_axioms builderAt_of_rep
 
 end ProverAsm.Commit.X64.Absorb
