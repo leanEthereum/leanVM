@@ -218,6 +218,31 @@ theorem vecOk_srlv {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
     (fun x c => if c.toNat < 64 then x >>> c.toNat else 0) eval_srlvLane
     (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
 
+theorem eval_muludqLane (x y : Sym) : (muludqLane x y).eval env =
+    ((x.eval env).setWidth 32).setWidth 64 * ((y.eval env).setWidth 32).setWidth 64 := by
+  unfold muludqLane
+  simp only [eval_mkBin, BinOp.apply, Sym.eval, low_W64, ext_W64]
+  have : ∀ z : BitVec 64, z &&& BitVec.ofNat 64 0xffffffff = (z.setWidth 32).setWidth 64 := by
+    intro z
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_and, BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    simp only [Nat.reducePow]
+    rw [Nat.mod_eq_of_lt (a := 0xffffffff) (by omega), show (0xffffffff : Nat) = 2 ^ 32 - 1 by rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  rw [this, this]
+
+/-- `VPMULUDQ`'s lanes. -/
+theorem vecOk_muludq {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : some (zipL (vlanes w) muludqLane la lb) = some r) (ha : VecOk env la a)
+    (hb : VecOk env lb b) (h : Width.W64.toLaneWidth.bits < w.bits) :
+    VecOk env r (BitVec.packedBinOp Width.W64.toLaneWidth
+      (fun x y => (x.setWidth 32).setWidth _ * (y.setWidth 32).setWidth _) a b h) := by
+  cases hF
+  exact VecOk.zipL (vlanes w) (bits_eq_lanes w) _
+    (fun x y => (x.setWidth 32).setWidth _ * (y.setWidth 32).setWidth _) eval_muludqLane
+    (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
+
 theorem eval_sllvLane (x c : Sym) : (sllvLane x c).eval env =
     if (c.eval env).toNat < 64 then x.eval env <<< (c.eval env).toNat else 0 := by
   unfold sllvLane
@@ -1796,6 +1821,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     cases n with
     | W64 => exact ok_movsMerge p hm h
     | _ => cases h
+  | vpmuludq dst src1 src2 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_muludq hr ha hb _) hwf hm h p
   | vpsllv n dst src counts =>
     cases n with
     | W64 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_sllv hr ha hb _) hwf hm h p

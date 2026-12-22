@@ -588,4 +588,20 @@ example : ((exec [subsetLoad] (subsetSt subsetGuards)).map fun r => (r.1.vreg .m
 example : (exec [subsetLoad] (subsetSt [])).isNone := by
   decide +kernel
 
+/-! ## `VPMULUDQ` -/
+
+def muludqSt : SState :=
+  ((init []).setVReg .mm1 [.lit 0x1_0000_0003, .lit 0xffffffff, .var 0, .lit 7]).setVReg .mm2
+    [.lit 0x5_0000_0004, .lit 0xffffffff, .lit 6, .var 1]
+
+/-- The low dwords only, as a qword: `3 * 4`, `(2^32-1)^2`, and symbolic lanes masked. -/
+example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
+    fun r => (r.1.vreg .mm0).map (·.take 2)) =
+    some (some [.lit 12, .lit 0xfffffffe00000001]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
+    fun r => (r.1.vreg .mm0).map (·.drop 2 |>.length)) = some (some 2) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops

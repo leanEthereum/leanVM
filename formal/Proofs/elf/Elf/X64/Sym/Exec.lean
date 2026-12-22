@@ -1116,6 +1116,10 @@ def shlLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shl .W64 x (.lit 
 /-- A 64-bit lane shifted right by the count `c`, zero from a count of 64 (`VPSRLQ`). -/
 def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit c) else .lit 0
 
+/-- A lane of `VPMULUDQ`: the product of the low dwords of the two lanes, as a qword. -/
+def muludqLane (x y : Sym) : Sym :=
+  mkBin .mul .W64 (mkBin .and .W64 x (.lit 0xffffffff)) (mkBin .and .W64 y (.lit 0xffffffff))
+
 /-- Lane `x` of `VPSRLVQ` shifted by the whole of the lane `c`: zero from 64. -/
 def srlvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shr .W64 x c) (.lit 0)
 
@@ -1702,6 +1706,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .pand dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .and .W64) b a)) dst src S
   | w, .por dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .or .W64) b a)) dst src S
   | w, .pandn dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) andnLane b a)) dst src S
+  | w, .vpmuludq dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) muludqLane a b)) dst src1 src2 S
   | w, .vpsllv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) sllvLane a c)) dst src counts S
   | w, .vpsrlv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) srlvLane a c)) dst src counts S
   | _, .vpmaskmovLoad .W64 dst mask src, S => VStep.maskLoad dst mask src S
