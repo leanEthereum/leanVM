@@ -29,9 +29,6 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk w1 := run code (jumpTable code) cuts c1.i c1.S
 sym_walk w3 := run code (jumpTable code) cuts c3.i c3.S
 sym_walk w3b := run code (jumpTable code) cuts c3b.i c3b.S
-sym_walk w6 := run code (jumpTable code) cuts c6.i c6.S
-sym_walk wr := run code (jumpTable code) cuts cr.i cr.S
-sym_walk w8 := run code (jumpTable code) cuts c8.i c8.S
 
 /-- RBP after the prologue: the openings' end. -/
 def rbpE : Sym :=
