@@ -306,11 +306,11 @@ theorem read_eq_bump {T : Type} {u : Mem T} {c : Nat} (h : (u.cells c).state = .
 private theorem models_ensure {m : Exec.Mem} {s : Abs} (h : Models m s) (c : Nat) :
     Models (m.ensure c) { s with used := max s.used (c + 1) } where
   good := ⟨h.good.wf.ensure c, fun x hx ↦ by
-    rw [Exec.Mem.ensure_used] at hx
+    rw [SpecMem.ensure_used] at hx
     rw [Exec.Mem.get_ensure, Exec.Mem.clsOf_ensure]
     exact h.good.above x (by omega)⟩
   get x v := by rw [Exec.Mem.get_ensure]; exact h.get x v
-  used := by simp [Exec.Mem.ensure_used, h.used]
+  used := by simp [SpecMem.ensure_used, h.used]
   cls x y hx := by
     rw [Exec.Mem.get_ensure] at hx
     have := h.cls x y hx
