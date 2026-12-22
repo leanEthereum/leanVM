@@ -92,7 +92,7 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
   have hmem := hm'.dmem_eq hwf (by cases q <;> rfl)
   have hkeep := keepR_regs hm' (rs := maskRegs ++ [.rdx]) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
   change st.pc = (if CmpOp.apply .bit .W64 (reg d .rax) (reg d .r8)
-    then Labels.label (loadL q) else Host.addrOf (k + scanHead q + (testB q).length)) at hpc
+    then Kraken.Labels.label! (loadL q) else Host.addrOf (k + scanHead q + (testB q).length)) at hpc
   rw [hR, hI, rcBit r hr i hi] at hpc
   cases hs : testBitW (rcW r) i with
   | false =>
@@ -215,7 +215,7 @@ theorem iotaScan (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre a s c m0
     rw [h1, h2, h3, ewArg_xor, ht, hk .rcx (by simp [maskRegs]), hk .rsi (by simp [maskRegs]),
       hk .rdi (by simp [maskRegs]), hA, xs_succ]
   change st.pc = (if CmpOp.apply .eq .W64 (reg d' .r8 + 1#64) 64#64
-    then Labels.label (doneL q) else Host.addrOf (k + addOff q + (addB q).length)) at hpc
+    then Kraken.Labels.label! (doneL q) else Host.addrOf (k + addOff q + (addB q).length)) at hpc
   rw [h8, ← BitVec.ofNat_add] at hpc
   by_cases hend : i + 1 = 64
   · rw [hend] at hpc

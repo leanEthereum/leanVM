@@ -23,7 +23,7 @@ sym_block suffix_b14 := exec b14 fS
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
 /-- The frame lies in the entry stack. -/
@@ -73,7 +73,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- Copy the six authenticated descriptor words; the Merkle positions and proof bytes stay put. -/
 theorem copyRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {rws : RowsW} {s' : TState} (hpc : st.pc = Host.addrOf (k + b14Offset))
     (ho : Opened a m0 w point v lam qs rws s' 96 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b15Offset) → Opened a m0 w point v lam qs rws s' 48 st'.data →

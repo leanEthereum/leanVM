@@ -19,20 +19,20 @@ open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap)
 
 @[expose] public section
 
-abbrev Goal [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW) (m0 : MachineData)
+abbrev Goal [Kraken.Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW) (m0 : MachineData)
     (st : MachineState) : Prop := st.pc = retOf m0 ∧ TableColumnClaimsPost ev cs m0 st.data
 
 end
 
 public section
 
-private theorem eval_ite_ult [Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym) :
+private theorem eval_ite_ult [Kraken.Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym) :
     (Sym.ite (.cmp .ult .W64 c (.lit v)) a b).eval env =
       if CmpOp.ult.apply .W64 (c.eval env) (BitVec.ofNat 64 v) then a.eval env else b.eval env := by
   simp only [Sym.eval, SBool.eval]
   exact if_congr Iff.rfl rfl rfl
 
-private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
+private theorem count_eval [Kraken.Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
     let env := Env.ofMachine m [(fb, 80), (e, 24144)]
     (countAddr i).eval env = e + BitVec.ofNat 64 (4024 * i + 736) ∧
@@ -63,7 +63,7 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
       BitVec.toNat_add, BitVec.toNat_shiftLeft, nv, Nat.shiftLeft_eq]
     omega
 
-private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
+private theorem point_eval [Kraken.Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
     let env := Env.ofMachine m [(fb, 80), (e, 24144)]
     (pointAddr i).eval env = e + BitVec.ofNat 64 (4024 * i + 8) ∧
@@ -140,7 +140,7 @@ private theorem take_count {m : MachineData} {st : MachineState} {S : SState} {e
     (hshape : CountShape R i S) (h : PrefixAt ev cs m0 i 0 st.data)
     (hpc : PcOk (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 24144)])
       (.cond (emptyTable i) e) (Host.addrOf (k + ja)) st)
-    (he : Labels.label e = Host.addrOf (k + je))
+    (he : Kraken.Labels.label! e = Host.addrOf (k + je))
     (hempty : ∀ m', PrefixAt ev cs m0 i (valsOf ev i).size m' →
       Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + je)⟩)
     (hmore : 0 < (valsOf ev i).size →

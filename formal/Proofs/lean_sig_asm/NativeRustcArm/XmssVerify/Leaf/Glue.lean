@@ -33,7 +33,7 @@ theorem adrs_leaf (e : UInt32) :
   simp only [adrs, List.append_assoc]
   rfl
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`Base` but for X26 after a block** writing nowhere below `6168`, keeping SP, X23 and X29. -/
 theorem Base.of_match' (hpre : r.Pre) {m m' : MachineData} (hB : Base r m)
@@ -79,7 +79,7 @@ theorem Base.of_call (hpre : r.Pre) {m m' : MachineData} (hB : Base r m) (hS : S
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_be32])
       (by simp only [length_be32]; omega) h468
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A 4-byte word loaded** as 8 bytes, from the frame's 8 bytes holding it zero-extended. -/
 theorem load_word32 {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {e : UInt32}
     (h : r.Word32At m o e) : (r.env m vars).load 0 o 8 = e.toUInt64.toBitVec := by

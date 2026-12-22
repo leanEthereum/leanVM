@@ -52,7 +52,7 @@ private theorem nlCallBlock (c : PrefixInput a s level w m) (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + j)) (hf : PrefixBody m w st.data)
     {t : TState} (ht : TStateAt st.data.dmem (reg m .rdi) a t) {R : MachineState → Prop}
     (cont : ∀ st', Match (envNL m st.data [] (Host.addrOf (k + j + b.length)).toBitVec) S st'.data →
-      (st'.pc = Labels.label l ∧ retOf st'.data = Host.addrOf (k + j + b.length)) →
+      (st'.pc = Kraken.Labels.label! l ∧ retOf st'.data = Host.addrOf (k + j + b.length)) →
       PrefixCall m w a t st'.data → SameOutside st.data.dmem st'.data.dmem (InRange (prefixFrame m) L) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hwf := c.wf (ret := (Host.addrOf (k + j + b.length)).toBitVec) hf.fr.kept
@@ -115,9 +115,9 @@ private theorem value_no_return_write (c : PrefixInput a s level w m) {q : BitVe
 
 /-- Read the optional OOD value, copy all three limbs, then check the single query grind. -/
 private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel)
+    (hgr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel)
       (GrindPre a s) (GrindPost a s))
     {st : MachineState} {ood : Array EW} {t : TState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hb : PrefixBody m w st.data) (hr : PrefixRegs m st.data) (hpend : reg st.data .r14 = pendingAddr m w)
@@ -156,7 +156,7 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
     intro r' hk
     exact hmr.regs _ (.reg r') (by cases r' <;> first | contradiction | rfl)
   change r.pc = (if (SBool.cmp .eq .W32 (.load 0 16 4) (.lit 1)).not.eval (envNL m q.data)
-    then Labels.label label_12 else Host.addrOf (k + b6Offset + b6.length)) at pc6
+    then Kraken.Labels.label! label_12 else Host.addrOf (k + b6Offset + b6.length)) at pc6
   rcases hres : readScalar.run t with _ | ⟨v, t₃⟩
   · have htag : NativeRustcVm.WordAt q.data.dmem (atF m 16) 0 := by rwa [hres] at hopt
     rw [nlTag (.inl rfl) htag] at pc6
@@ -187,7 +187,7 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
     have hpc8 : e.pc = Host.addrOf (k + b8Offset) := by rwa [Nat.add_assoc, b7_next] at pce
     refine nlQuiet c hp b8_in_code (by decide) run_b8 (by intro l hh; cases hh)
       (by decide +kernel) (by decide +kernel) hpc8 he fun f hf pc8 hb8 hd8 ↦ ?_
-    change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_12
+    change f.pc = (if zeroAL.eval (envNL m e.data) then Kraken.Labels.label! label_12
       else Host.addrOf (k + b8Offset + b8.length)) at pc8
     rw [zeroAL_eval hal] at pc8
     rcases hsuc : nlGrind.run t₃ with _ | ⟨⟨⟩, t₄⟩
@@ -298,7 +298,7 @@ private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : Machi
     · exact ⟨ar, List.mem_append_right _ ha, le_rfl, le_rfl⟩
 
 private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {ood : Array EW} {v : EW} {qs : Array UInt64} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (hb : PrefixBody m w st.data)
@@ -353,9 +353,9 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     (hkeep _ rfl).trans ((hm'.regs _ (.reg .r14) (by decide +kernel)).trans hpend), hmodel⟩
 
 private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hqueries : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel)
+    (hqueries : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {ood : Array EW} {v : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hb : PrefixBody m w st.data)
@@ -431,7 +431,7 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     have hpc10 : e.pc = Host.addrOf (k + b10Offset) := by rwa [Nat.add_assoc, b9_next] at hpc'
     refine nlQuiet c hp b10_in_code (by decide) run_b10 (by intro l hh; cases hh)
       (by decide +kernel) (by decide +kernel) hpc10 he fun f hf pc10 hb10 hd10 ↦ ?_
-    change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_12
+    change f.pc = (if zeroAL.eval (envNL m e.data) then Kraken.Labels.label! label_12
       else Host.addrOf (k + b10Offset + b10.length)) at pc10
     rw [zeroAL_eval hal] at pc10
     have hpc11 : f.pc = Host.addrOf (k + b11Offset) := by
@@ -450,22 +450,22 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
       (fun d hp' hafter ↦ cont d hp' ⟨_, _, _, _, _, hafter⟩)
 
 public theorem prefixNext (hp : Placed code k)
-    (hrc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
+    (hrc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
       (ReadCommitmentPre a s) (ReadCommitmentPost a s))
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel)
+    (hgr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel)
       (GrindPre a s) (GrindPost a s))
-    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel)
+    (hsq : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
-    (hsqz : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsqz : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
     (hpre : NextLevelPre a s level w alphas m) :
     Eventually (step1 Host.exe) (fun st ↦ PrefixGoal a s level w alphas m st ∨
       (st.pc = Host.addrOf (k + b12Offset) ∧ ∃ ood v qs lam t,
-        AfterSqueeze a s level w alphas m ood v qs lam t st.data)) ⟨m, Labels.label entryLabel⟩ := by
+        AfterSqueeze a s level w alphas m ood v qs lam t st.data)) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let c := PrefixInput.of_pre hpre
   refine prefixCommit hp c hrc (fun _ h ↦ .inl h) fun st s₁ hpc hb hr _ ht ho hCommit ↦ ?_
   refine prefixPoint hp c hsc hpc hb hr ht ho fun d ood t hpc hb hr hp' hPoint ht ho hSample ↦ ?_

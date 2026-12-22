@@ -26,9 +26,9 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::finalize` meets its contract.** -/
 theorem finalize_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
       FinalizePost := by
   intro m0 hpre
   have g := geo_of hpre

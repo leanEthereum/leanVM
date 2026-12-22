@@ -62,7 +62,7 @@ abbrev PrefixCall (m : MachineData) (w : WhirStateW) (a : NativeRustcVm.Region)
     (s : TState) (d : MachineData) :=
   NativeRustcVmX64.Whir.AtCall m 256 nextLevelStack slots (prefixOut m w) (reg m .rdi) a s d
 
-structure PrefixInput [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
+structure PrefixInput [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
     (w : WhirStateW) (m : MachineData) : Prop where
   whir : WhirT m (reg m .rdi) a nextLevelStack
   args : ArgsOk m 3
@@ -86,7 +86,7 @@ structure PrefixInput [Labels] (a : NativeRustcVm.Region) (s : TState) (level : 
       (rspOf m + 8#64, 24)] ++ rodataAreas) ["memcpy", "memset"]
 
 /-- At `b12`, the pending record holds the OOD point and query list, but is not yet committed. -/
-structure AfterSqueeze [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
+structure AfterSqueeze [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
     (w : WhirStateW) (alphas : Array EW) (m : MachineData) (ood : Array EW) (v : EW)
     (qs : Array UInt64) (lam : EW) (s' : TState) (d : MachineData) : Prop where
   frame : Transcript.Frame m 256 slots 8 d
@@ -113,7 +113,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript N
 open NativeRustcVmX64.Whir LeanVM.Parameters
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m d : MachineData} {alphas : Array EW}
 
 theorem PrefixInput.of_pre (h : NextLevelPre a s level w alphas m) : PrefixInput a s level w m := by
@@ -195,7 +195,7 @@ theorem PrefixInput.changes (c : PrefixInput a s level w m)
   · exact hp (.inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ht⟩)
   · exact hp (.inr hf)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem prefixRun_eq (m : MachineData) (s : TState) (level : Whir.Level) (w : WhirStateW)
     (alphas : Array EW) :
     prefixRun m s level w alphas =

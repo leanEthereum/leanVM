@@ -14,7 +14,7 @@ set_option linter.concreteInstances false
 public section
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eval_cmp_ult (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
@@ -124,7 +124,7 @@ theorem start (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
 /-- One pair: multiply into the stack slot at offset 40, copy to the upper half, and XOR into
  the lower half. -/
 theorem pair (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i j : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : IInv m0 i j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦
@@ -336,7 +336,7 @@ theorem pair (hp : Placed code k)
 
 /-- Iterate over the pairs of one round. -/
 theorem inner (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : IInv m0 i 0 s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b11Offset) ∧ RInv m0 i s'.data) s :=

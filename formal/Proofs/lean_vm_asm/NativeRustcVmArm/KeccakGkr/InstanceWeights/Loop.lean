@@ -19,7 +19,7 @@ abbrev input (m0 : MachineData) : BitVec 64 := m0.regs.X1.toBitVec
 abbrev result (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 abbrev scalar (m0 : MachineData) : EW := NativeRustcVm.ewOf m0.dmem (input m0)
 abbrev outs (m0 : MachineData) : List Region := [⟨result m0, 392⟩]
-abbrev ins {L : Labels} (m0 : MachineData) : List Region := [ewsRegion (input m0) 1, embedRegion]
+abbrev ins {L : Kraken.Labels} (m0 : MachineData) : List Region := [ewsRegion (input m0) 1, embedRegion]
 
 /-- The prologue's seven saved words above the locals. -/
 def slots : List (Nat × XReg) :=
@@ -33,7 +33,7 @@ structure Contents (m0 st : MachineData) : Prop where
   count : NativeRustcVm.WordAt st.dmem (buf m0) 16
 
 /-- Loop head: the completed prefix, and the pointers/counters the next mask uses. -/
-structure Inv [Labels] (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
+structure Inv [Kraken.Labels] (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Body m0 st
   contents : Contents m0 st
   weights : ∀ i < j, NativeRustcVm.EWAt st.dmem (dst m0 i) ((keccakInstanceWeights (scalar m0)).getD i 0)
@@ -50,7 +50,7 @@ end
 
 public section
 
-variable {L : Labels} {m0 st : MachineData}
+variable {L : Kraken.Labels} {m0 st : MachineData}
 
 theorem slots_le : ∀ p ∈ slots, 976 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide
 

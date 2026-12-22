@@ -14,7 +14,7 @@ open NativeRustcVmX64.Whir.Leaf (apart_frame')
 
 public section
 
-abbrev KmulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
+abbrev KmulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 private theorem kmul_le : F + kmulStack ≤ N := by decide
 private theorem mul_le : F + ewMulStack ≤ N := by decide

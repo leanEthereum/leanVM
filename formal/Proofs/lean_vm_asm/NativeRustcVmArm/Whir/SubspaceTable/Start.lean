@@ -23,7 +23,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The table's start.** -/
-theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
+theorem start (hp : Placed code k) (hkinv : Spec (Kraken.label! NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {st : MachineData}
     (hI : Init m0 (muOf m0) st) :
     Eventually (step1 Host.exe)
@@ -133,7 +133,7 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
   simp only [bv_beq_toNat, e20', BitVec.toNat_ofNat, Nat.zero_mod] at hpc3
   by_cases hz : muOf m0 = 0
   · simp only [hz, decide_true, ↓reduceIte] at hpc3
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b18Offset) NativeRustcVmArm.Vm.SubspaceTable.label_13_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b18Offset) NativeRustcVmArm.Vm.SubspaceTable.label_13_at
     refine .done _ (.inr ⟨⟨hfr3, hout3, ?_, ?_, by omega⟩, hpc3.trans hl⟩)
     · rw [hz]; rw [hz] at htab; exact htab
     · rw [e25', hz]; rfl

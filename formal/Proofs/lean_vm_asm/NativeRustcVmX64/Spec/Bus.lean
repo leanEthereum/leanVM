@@ -88,7 +88,7 @@ def bytecodeShareStack : Nat :=
   656 + maxOf [readScalarStack, sumcheckPlainStack, eqKernelStack, dotStack, ewMulStack]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## The GKR walk -/
 
@@ -201,7 +201,7 @@ def OptShareAt (d : Mem 64) (o : BitVec 64) : Option (EW × Array EW × EW) → 
       WordAt d (off o 32) p.size.toUInt64 ∧ EWAt d (off o 40) value
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `bytecode_share`'s precondition: `weights` (RDX) its 16 elements, `bytecode_low` (RCX, R8) at
 most 63, the output (RDI, 64 bytes) and the point's 67 slots (R9) outputs, apart. -/
@@ -262,7 +262,7 @@ address. -/
 def InOk (m : MachineData) (a : BitVec 64) (n s : Nat) : Prop := Readable m a n ∧ OffStack m a n s
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `bus_layout`'s precondition: at most 3 framework sizes (RSI, RDX), each at most 30; the
 blocks `bl` (RCX, R8), each of a table; the layout at R9 represents `L`; the output (RDI) apart

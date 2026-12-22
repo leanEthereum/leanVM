@@ -48,11 +48,11 @@ private theorem keep_through (h : VerifyBusBalancePre a s0 L m0) {m d : MachineD
 
 /-- Read the share without widening the actual output ranges in the continuation. -/
 private theorem share_call (h : VerifyBusBalancePre a s0 L m0)
-    (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
+    (hbs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
       (BytecodeSharePre a s) (BytecodeSharePost a s))
     {s : TState} {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel ∧ retOf st.data = next)
     (I : ClaimInputs m0 L w pt tv beta st.data.dmem)
     (ts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
     (x0 : st.data.regs.X0.toBitVec = loc m0 6856) (x1 : st.data.regs.X1 = m0.regs.X0)
@@ -115,10 +115,10 @@ private theorem share_call (h : VerifyBusBalancePre a s0 L m0)
     exact cont d hf hq.1 hq.2.1 hs hcs
 
 private theorem extend_call (h : VerifyBusBalancePre a s0 L m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toBitVec = busPointBuf m0) (x1 : st.data.regs.X1.toBitVec = loc m0 5048)
     {bp : Array EW} (x2 : st.data.regs.X2.toNat = bp.size) (hb : bp.size ≤ 67)
     (hbp : NativeRustcVm.EWsAt st.data.dmem (loc m0 5048) bp.toList)
@@ -186,10 +186,10 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L m0)
       (NativeRustcVm.SameOutside.mono hs (by intro q hq; rw [x0] at hq; exact hq.symm)) hd.2.2 hr
 
 private theorem index_call (h : VerifyBusBalancePre a s0 L m0)
-    (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hidx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel ∧ retOf st.data = next)
     {o j : Nat} (ho : 6680 ≤ o) (ho' : o + 24 ≤ 6856)
     {pt : Array EW} (hp : pt.size ≤ 63) (P : NativeRustcVm.EWsAt st.data.dmem (loc m0 3464) pt.toList)
     (g : NativeRustcVm.EWAt st.data.dmem (loc m0 6856) gen)
@@ -255,7 +255,7 @@ private theorem block_bus_written {m : MachineData} {S : SState} {q : BitVec 64}
     exact .inr ((Sym.inRange_iff hn).2 (by rw [busBytes_eq]; omega))
 
 omit [Host] in
-private theorem bus_writeOk [Labels] {m : MachineData} {S : SState}
+private theorem bus_writeOk [Kraken.Labels] {m : MachineData} {S : SState}
     (h : VerifyBusBalancePre a s0 L m0)
     (hb : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7072)) ||
       (w.r == 1 && decide (w.off + w.n ≤ 153560))) = true) :
@@ -317,10 +317,10 @@ private theorem mask_arg (d : Nat) (hd : d ≤ 30) :
   exact hall ⟨d, by omega⟩
 
 private theorem kpow_call (h : VerifyBusBalancePre a s0 L m0)
-    (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toNat = 2 ^ L.logBytecode - 1)
     (cont : ∀ d, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) d →
       d.regs.X0 = gpowK (2 ^ L.logBytecode - 1) →
@@ -346,7 +346,7 @@ private theorem same_bus (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64}
       omega)))
 
 omit [Host] in
-private theorem keep_bus_loc [Labels] {m : MachineData} {S : SState} {d : MachineData}
+private theorem keep_bus_loc [Kraken.Labels] {m : MachineData} {S : SState} {d : MachineData}
     (hm : Match (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]) S d)
     (hwf : (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]).WF)
     {o n : Nat} (hon : o + n ≤ 153560)
@@ -396,8 +396,8 @@ private theorem gen_stored {m d : MachineData} {rs : List (BitVec 64 × Nat)} {S
   exact hw
 
 private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
-    (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (hidx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {share : EW} {bp : Array EW} {bv : EW} {s : TState} {m : MachineData}
     (A : ShareReady a s0 L m0 w pt tv mem beta mf bf share bp bv s m)
     {R : MachineState → Prop}
@@ -575,11 +575,11 @@ private abbrev ShareRegs := [XReg.X19, .X20, .X21, .X22, .X23, .X25, .X26, .X27]
 
 /-- Read the share and its bytecode value, filling the exact 67-element bus buffer before the indices. -/
 theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
+    (hbs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
       (BytecodeSharePre a s) (BytecodeSharePost a s))
-    (hext67 : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67))
-    (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
-    (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (hext67 : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67))
+    (hidx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {s : TState} {m : MachineData} (A : AtShare a s0 L m0 w pt tv mem beta mf bf s m)
     (cont : ∀ share bp bv s' d, AtFinal a s0 L m0 w pt tv mem beta mf bf share bp bv s' d →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b44Offset)⟩) :
@@ -758,20 +758,20 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
 
 /-- The post-GKR claims and share phase, up to the first side's fingerprint call. -/
 theorem claims_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrss : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrss : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
-    (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
+    (hbs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
       (BytecodeSharePre a s) (BytecodeSharePost a s))
-    (hext67 : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel)
+    (hext67 : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel)
       (BufEWExtendPre 67) (BufEWExtendPost 67))
-    (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel)
+    (hidx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel)
       IndexMleFromPre IndexMleFromPost)
-    (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {s : TState} {m : MachineData}
     (cont : ∀ mem mf bf share bp bv s' d, AtFinal a s0 L m0 w pt tv mem beta mf bf share bp bv s' d →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b44Offset)⟩)

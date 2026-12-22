@@ -76,7 +76,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 sampleC
 
 /-- **One round of the loop**: a challenge squeezed and stored; the loop goes on or returns. -/
 theorem step (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : SampleChallengesPre a s m0) {i : Nat}
     (hi : i < m0.regs.X2.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSampleChallenges.b2Offset))
     (hI : Inv m0 a s i st.data) :
@@ -310,9 +310,9 @@ theorem step (hp : Placed code k)
 
 /-- **`TState::sample_challenges` meets its contract.** -/
 theorem sampleChallenges_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s) := by
   intro m0 hpre
   obtain ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, hoR⟩⟩ := id hpre

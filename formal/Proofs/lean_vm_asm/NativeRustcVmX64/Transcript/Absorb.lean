@@ -36,9 +36,9 @@ variable [Host] {k : Nat}
 
 /-- **`SpongeW::absorb` meets its contract.** -/
 theorem absorb_spec (hp : Placed code k)
-    (hdup : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
+    (hdup : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
     (sp : SpongeW) (x : EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hx, hxn, hxP, hxS, hgot⟩
   set p := reg m0 .rdi with hpdef
   have hn : absorbStack ≤ (rspOf m0).toNat := hst.1

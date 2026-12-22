@@ -56,7 +56,7 @@ theorem advance (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Machine
   simp only [PcOk] at hpc'
   sym_simp at hpc'
   change u.pc = (if (((st.data.regs.X25 + 1).toBitVec == st.data.regs.X20.toBitVec) = true) then
-    Labels.label ".LSampleQueries_12" else Host.addrOf (k + b5Offset + b5.length)) at hpc'
+    Kraken.Labels.label! ".LSampleQueries_12" else Host.addrOf (k + b5Offset + b5.length)) at hpc'
   rw [bv_beq_toNat, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec, ha25, ha.regs.count] at hpc'
   by_cases hj : j + 1 = cnt m
   · have hp' : u.pc = Host.addrOf (k + b15Offset) := by

@@ -27,7 +27,7 @@ abbrev openIwArea (m : MachineData) := scratchPart m inputWeightsOff (24 * kecca
 abbrev combinedWs (m : MachineData) : List Region :=
   [trArea m, outArea m, openEqArea m, openRowsArea m]
 
-abbrev combinedRs [Labels] (m : MachineData) (a : Region) (inst : Array EW) : List Region :=
+abbrev combinedRs [Kraken.Labels] (m : MachineData) (a : Region) (inst : Array EW) : List Region :=
   [a, ptArea m inst, combinedLocal m firstOff claimBytes, combinedLocal m runningOff claimBytes,
     combinedLocal m committedOff 24, combinedLocal m inputValueOff 24,
     ⟨keccakScratch m, weightsBytes⟩, scratchPart m weightsOff weightsBytes, openIwArea m,
@@ -43,7 +43,7 @@ private theorem tr_mem : trArea m ∈ frontWrites m := by simp [keccakWrites]
 private theorem sc_mem : scArea m ∈ frontWrites m := by simp [keccakWrites]
 private theorem out_mem : outArea m ∈ frontWrites m := by simp [keccakWrites]
 
-variable [Labels]
+variable [Kraken.Labels]
 
 private theorem sc_nw (h : VerifyKeccakPre a s inst values m) : NativeRustcVm.NoWrap (keccakScratch m) scratchBytes :=
   (Areas.ok (outer_areas h) (List.mem_append_left _ sc_mem)).2

@@ -56,7 +56,7 @@ variable [Host] {k : Nat}
 
 /-- **`form_terms`' contract.** -/
 theorem formTerms_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost := by
   intro m hR
   have hF := hR.bytesAt .forms
   have hT := hR.bytesAt .terms
@@ -73,7 +73,7 @@ theorem formTerms_spec (hp : Placed code k) :
   have hm : Match env entryS m :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial ⟨rfl, trivial⟩ trivial trivial
   have hx30 : env.regs .X30 = m.regs.X30.toBitVec := rfl
-  rw [show Labels.label NativeRustcVmArm.Vm.FormTerms.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FormTerms.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.FormTerms.entryOffset) NativeRustcVmArm.Vm.FormTerms.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.FormTerms.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FormTerms.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.FormTerms.entryOffset) NativeRustcVmArm.Vm.FormTerms.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   simp only [PcOk] at hpc
   sym_simp at hpc

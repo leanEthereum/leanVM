@@ -34,8 +34,8 @@ variable [Host] {k : Nat}
 /-- **The prologue, the seed and its permutation**: the frame's lanes are `keccak_f` of the
 digests. -/
 theorem lanes_spec (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 : MachineData} (hpre : NewPre m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
@@ -74,7 +74,7 @@ theorem lanes_spec (hp : Placed code k)
       (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec)
       (ro := [1, 2, 3]) (sregions := [344, 32, 32, 8])
       (known := [(.rsp, .ptr 0 336), (.rsi, .ptr 1 0), (.rdx, .ptr 2 0)]) (labels := [])
-      (bounds := []) (aliases := [(.gotSlot "memset", 3, 0)]) ⟨rfl, rfl, rfl, rfl, trivial⟩
+      (bounds := []) (aliases := [(.label "memset@GOTPCREL", 3, 0)]) ⟨rfl, rfl, rfl, rfl, trivial⟩
       ⟨(BitVec.sub_add_cancel (spAt m0) 336#64).symm, (BitVec.add_zero (ivAt m0)).symm,
         (BitVec.add_zero (piAt m0)).symm, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -254,7 +254,7 @@ theorem lanes_spec (hp : Placed code k)
 
 /-- **The state copied out**: the rate and the count zeroed, `memcpy` to `fsAt m0`. -/
 theorem copy_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 m1 m : MachineData} (hpre : NewPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Fr m0 m1 st.data ∧
@@ -278,7 +278,7 @@ theorem copy_spec (hp : Placed code k)
     (match_ofMachine (m := m) (regions := [(frAt m0, 344), (gotAddr "memcpy", 8)])
       (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec)
       (sregions := [344, 8]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "memcpy", 1, 0)]) ⟨rfl, rfl, trivial⟩
+      (aliases := [(.label "memcpy@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; exact hfr.rsp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩).withKnownBytes fun i hi ↦ by
         simp only [Nat.zero_add]

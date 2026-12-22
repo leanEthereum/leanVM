@@ -21,7 +21,7 @@ open NativeRustcArm
 public section
 
 /-- Every instruction is sound. -/
-theorem stepOp_ok [Labels] {env : Env} {w : RegWidth} (op : Operation w) : OpOk env op := by
+theorem stepOp_ok [Kraken.Labels] {env : Env} {w : RegWidth} (op : Operation w) : OpOk env op := by
   cases op with
   | LDR dst src =>
     cases src with
@@ -113,8 +113,7 @@ theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
     exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
   | instr i =>
     exact stepOp_ok i.operation S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h
-  | byteArray _ => cases h
-  | word _ _ => cases h
+  | byteArray _ | word _ _ | align _ _ | nop _ | nops _ => cases h
 
 /-- **The symbolic executor is sound.** Where it runs the block `ds`, placed at directive `k`
 of the program, from `S` to `S'` with exit `x`, the machine inevitably goes from any state `S`
@@ -165,7 +164,7 @@ theorem allXRegs_map_getElem? (f : XReg → Option Sym) (r : XReg) :
 atoms, whose registers in `known` are their given values, whose SP is `sp₀`, whose flags are the
 environment's, whose memory is the environment's, with regions of the sizes and alignments
 `regions` gives, the labels `labels` at their regions' bases and the bounds `bounds`. -/
-theorem match_init [Labels] {env : Env} {regions : List (Nat × Bool)} {sp₀ : Sym}
+theorem match_init [Kraken.Labels] {env : Env} {regions : List (Nat × Bool)} {sp₀ : Sym}
     {known : List (XReg × Sym)} {labels : List (Label × Nat)} {bounds : List (Sym × Nat)}
     {aliases : List (Sym × Nat × Int)}
     {m : MachineData}
@@ -174,7 +173,7 @@ theorem match_init [Labels] {env : Env} {regions : List (Nat × Bool)} {sp₀ : 
     (hsp : m.regs.SP.toBitVec = sp₀.eval env) (hflags : m.status = env.flags)
     (hregions : ∀ (r n : Nat) (al : Bool), regions[r]? = some (n, al) →
       ∃ b : BitVec 64, env.regions[r]? = some (b, n) ∧ (al = true → b.toNat % 16 = 0))
-    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Labels.label l).toBitVec)
+    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Kraken.Labels.label! l).toBitVec)
     (hbounds : ∀ x n, (x, n) ∈ bounds → (x.eval env).toNat < n)
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o)
     (hmem : m.dmem = env.mem0) :

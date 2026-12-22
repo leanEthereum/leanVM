@@ -24,7 +24,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- The final call updates only the workspace state and its own stack. -/
 theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hgl : ∀ w p qs, Spec (Labels.label NativeRustcVmArm.Vm.GlueLevel.entryLabel)
+    (hgl : ∀ w p qs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GlueLevel.entryLabel)
       (GlueLevelPre w p qs) (GlueLevelPost w p qs))
     {st : MachineState} {s' : TState} {batched : EW}
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (ho : Batch a m0 w point v lam qs batched s' st.data)
@@ -105,13 +105,13 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
 
 /-- Everything after the successful query sampler: squeeze, authenticate, batch and glue. -/
 theorem suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel)
+    (her : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel)
       (EachRowNextPre a q rows) (EachRowNextPost rows))
-    (hgl : ∀ w p qs, Spec (Labels.label NativeRustcVmArm.Vm.GlueLevel.entryLabel)
+    (hgl : ∀ w p qs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GlueLevel.entryLabel)
       (GlueLevelPre w p qs) (GlueLevelPost w p qs))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hsqz : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hsqz : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
     {st : MachineState} {s8 : TState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (hf : NFr m0 st.data) (h19 : st.data.regs.X19 = m0.regs.X1)

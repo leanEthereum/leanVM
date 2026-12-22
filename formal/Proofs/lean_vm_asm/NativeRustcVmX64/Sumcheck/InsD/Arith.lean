@@ -132,7 +132,7 @@ theorem ofNat_neg {d : Nat} (h : d < 2 ^ 64) : BitVec.ofNat 64 (2 ^ 64 - d) = -B
   · rw [Nat.mod_eq_of_lt (by omega : 2 ^ 64 - d < 2 ^ 64), Nat.mod_eq_of_lt h,
       Nat.mod_eq_of_lt (by omega : 2 ^ 64 - d < 2 ^ 64)]
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem q226_eval (hMagic : env.regs .r14 = BitVec.ofNat 64 magic) {x : Sym}
     (hx : (x.eval env).toNat < 226) : (q226 x).eval env = 0 := by

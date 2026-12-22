@@ -75,11 +75,11 @@ private theorem finish (hp : Placed code k) (h : ColumnWeightPre m0) {m : Machin
 
 /-- `column_weight`'s machine contract. -/
 theorem columnWeight_spec (hp : Placed code k)
-    (hsp : Spec (Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost) :
-    Spec (Labels.label entryLabel) ColumnWeightPre ColumnWeightPost := by
+    (hsp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost) :
+    Spec (Kraken.Labels.label! entryLabel) ColumnWeightPre ColumnWeightPost := by
   intro m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine stepEntry hp h hsp fun m hM hres ↦ ?_
   have hwf := envR_wf h hM.fr.kept
   have hm := matchR h hM

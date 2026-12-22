@@ -19,15 +19,15 @@ variable [Host] {k : Nat}
 /-- `table_phase` samples the challenge, computes the powers and target, and returns the
 result of `table_sumcheck`. -/
 theorem tablePhase_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpow : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} :
-    Spec (Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.TablePhase.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label NativeRustcVmX64.Vm.TablePhase.entry_at]
   have p := pre_parts h
   have hS := p.1

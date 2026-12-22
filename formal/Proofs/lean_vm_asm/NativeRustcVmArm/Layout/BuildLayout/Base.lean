@@ -146,7 +146,7 @@ theorem bl_same {st st' : MachineData} (h : BitLengthPost st st') : st'.dmem = s
     exact h.2.1 a fun hr ↦ absurd hr (by unfold InRange bitLengthStack; omega)
 
 /-- **A block storing two words of the layout, then `bit_length` of a row count less one.** -/
-theorem blk (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Nat}
+theorem blk (hbl : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Nat}
     {m0 : MachineData} (hF : Facts bc m0) {b : List Directive} {kb : Nat} {S₀ S' : SState}
     (hbk : b.IsInfixAt Host.prog kb) (hx : exec b S₀ = some (S', .call NativeRustcVmArm.Vm.BitLength.entryLabel))
     (hk : keepsAll S₀ { S' with mem := [] } keptRegs = true) (hin : InR0 S' 128 = true)

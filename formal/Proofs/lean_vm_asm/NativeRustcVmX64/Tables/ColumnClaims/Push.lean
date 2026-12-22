@@ -22,7 +22,7 @@ private theorem app_push (cs : Array ColumnClaimW) (l : List ColumnClaimW) (x : 
 /-- The nonvirtual path pushes the value by reference, or proves the complete claim list cannot fit. -/
 theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (code : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) pc next)
-    (hpush : ∀ xs, Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
+    (hpush : ∀ xs, Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6) (hj : j < cnt ev t)
     (hn : isVirtualColumn (base t + j) = false) {st : MachineState} (hpc : st.pc = pc)
     (hL : LoopAt ev cs m0 R t j st.data)

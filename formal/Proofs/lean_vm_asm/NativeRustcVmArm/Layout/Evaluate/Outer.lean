@@ -191,11 +191,11 @@ private theorem add_product (hp : Placed code k) {f : FormW} {m0 : MachineData} 
 
 /-- The prologue, term loop, result store, and epilogue compose the function contract. -/
 theorem evaluate_outer (hp : Placed code k) (hinner : InnerStep k) {f : FormW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   obtain ⟨hwf, hm⟩ := entry_match hF.stack (F := 192) frame_le (by decide)
-  rw [show Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := NativeRustcVmArm.Vm.Evaluate.entryOffset) NativeRustcVmArm.Vm.Evaluate.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun s0 hm0 hpc0 ↦ ?_
   obtain ⟨hw, hmem, hregs, hout⟩ := after_eq run_b0 ▸ b0_frame

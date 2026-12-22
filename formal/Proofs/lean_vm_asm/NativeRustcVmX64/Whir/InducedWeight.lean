@@ -47,7 +47,7 @@ private theorem queries (hp : Placed code k) (hat : AtTableSpec) (hkmul : KmulSp
 /-- `induced_weight` at a dimension supplied by the WHIR level schedule. -/
 theorem inducedWeight_spec (hp : Placed code k) (htab : TableSpec) (hsat : AtTableSpec)
     (hkmul : KmulSpec) (hmul : MulSpec) (hmemcpy : MemSpec) :
-    Spec (Labels.label entryLabel) Pre InducedWeightPost := by
+    Spec (Kraken.Labels.label! entryLabel) Pre InducedWeightPost := by
   intro m hpre
   rw [hp.label entry_at]
   exact entry hp htab hmemcpy hpre fun s hpc h ↦

@@ -47,7 +47,7 @@ private theorem slices_same (h : RingSwitchPre a s m0) {m : MachineData} (hf : S
 
 /-- Call `ring_target` with the original slices and the two sampled arrays. -/
 theorem stepTarget (hp : Placed code k) (h : RingSwitchPre a s m0)
-    (hrt : Spec (Labels.label NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    (hrt : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
     {s2 : TState} {f g : Array EW} {m : MachineData} (hG : G3 a s2 f g m0 m) {R : MachineState → Prop}
     (cont : ∀ m', G4 a s2 f g m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b6Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b5Offset)⟩ := by

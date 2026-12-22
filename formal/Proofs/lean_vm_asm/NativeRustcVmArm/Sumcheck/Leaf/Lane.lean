@@ -52,13 +52,13 @@ theorem prefixStep (A : KeccakState) (w : Nat → UInt64) (base j : Nat) :
     simp only [lanePrefix, h, hh, ↓reduceIte]
 
 /-- Knowledge of a register survives a block that keeps its atom. -/
-theorem regKeep [Labels] {S T : SState} {e : Env} (h : Match e S d) (h' : Match e T d')
+theorem regKeep [Kraken.Labels] {S T : SState} {e : Env} (h : Match e S d) (h' : Match e T d')
     {rs : List XReg} (hs : Keep S rs) (ht : Keep T rs) :
     ∀ x ∈ rs, d'.regs.getXReg x = d.regs.getXReg x :=
   fun x hx ↦ Match.reg_eq h h' (hs x hx) (ht x hx)
 
 /-- The generated comparison: read precisely the nonzero part of the row. -/
-theorem skipWord_eval [Labels] {e : Env} {s : Sym} {i z w : Nat} (hi : i < 2 ^ 64)
+theorem skipWord_eval [Kraken.Labels] {e : Env} {s : Sym} {i z w : Nat} (hi : i < 2 ^ 64)
     (hz : z < 2 ^ 64) (hw : w < 2 ^ 64) (hs : s.eval e = BitVec.ofNat 64 i)
     (h24 : e.regs .X24 = BitVec.ofNat 64 z) (h21 : e.regs .X21 = BitVec.ofNat 64 w) :
     (skipWord s).eval e = decide (i < z ∨ w ≤ i) := by
@@ -74,7 +74,7 @@ theorem skipWord_eval [Labels] {e : Env} {s : Sym} {i z w : Nat} (hi : i < 2 ^ 6
     · simp [h, h', show w ≤ i by omega]
 
 /-- The byte offset is tested only for words inside the row. -/
-theorem skipOffset_eval [Labels] {e : Env} {s : Sym} {o n : Nat} (h : o < n)
+theorem skipOffset_eval [Kraken.Labels] {e : Env} {s : Sym} {o n : Nat} (h : o < n)
     (hn : n < 2 ^ 64) (hs : s.eval e = BitVec.ofNat 64 o)
     (h26 : e.regs .X26 = BitVec.ofNat 64 n) : (skipOffset s).eval e = false := by
   change (CmpOp.apply .ult .W64 (e.regs .X26) (s.eval e) ||
@@ -86,7 +86,7 @@ theorem skipOffset_eval [Labels] {e : Env} {s : Sym} {o n : Nat} (h : o < n)
     show n ≠ o by omega, decide_false, Bool.false_or]
 
 /-- The frame's bytes before its lanes are untouched by a single lane write. -/
-theorem laneStoreAs [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
+theorem laneStoreAs [Kraken.Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
     {S : SState} (hm : Match (frameEnv m d 352 []) S d') (hok : MidOk slots S = true)
     {j : Nat} (hj : j < 17) {payload : Sym} {val : UInt64}
     (hW : ∀ w ∈ S.mem, w.r = 0 ∧ 56 + 8 * j ≤ w.off ∧ w.off + w.n ≤ 56 + 8 * j + 8)
@@ -118,14 +118,14 @@ theorem laneStoreAs [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body 
       omega⟩
 
 /-- The lane's old word, loaded from its slot. -/
-theorem laneLoad [Labels] {j : Nat} (hj : j < 25) {f : Nat → UInt64} (hL : LanesAt d.dmem m f) :
+theorem laneLoad [Kraken.Labels] {j : Nat} (hj : j < 25) {f : Nat → UInt64} (hL : LanesAt d.dmem m f) :
     (Sym.load 0 (56 + 8 * j) 8).eval (frameEnv m d 352 []) = (f j).toBitVec := by
   apply load_ofMachine (m := d) (rs := [(fb m, 352)]) rfl
   rw [← off_off]
   exact hL j hj
 
 /-- The XOR of the lane's old word and the supplied word. -/
-theorem laneValue_eval [Labels] {j : Nat} (hj : j < 25) {x : Sym} {v : UInt64}
+theorem laneValue_eval [Kraken.Labels] {j : Nat} (hj : j < 25) {x : Sym} {v : UInt64}
     (hx : x.eval (frameEnv m d 352 []) = v.toBitVec) {f : Nat → UInt64} (hL : LanesAt d.dmem m f) :
     (laneValue j x).eval (frameEnv m d 352 []) = (f j ^^^ v).toBitVec := by
   change BinOp.apply .eor .W64 ((Sym.load 0 (56 + 8 * j) 8).eval _) _ = _
@@ -133,7 +133,7 @@ theorem laneValue_eval [Labels] {j : Nat} (hj : j < 25) {x : Sym} {v : UInt64}
   exact UInt64.toBitVec_ofBitVec _ ▸ congrArg UInt64.toBitVec (word_bitvec (f j) v)
 
 /-- XOR a word into one lane, preserving all other lanes and the frame's spills. -/
-theorem laneStore [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
+theorem laneStore [Kraken.Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
     {S : SState} (hm : Match (frameEnv m d 352 []) S d') (hok : MidOk slots S = true)
     {j : Nat} (hj : j < 17) {x : Sym} {v : UInt64} (hx : x.eval (frameEnv m d 352 []) = v.toBitVec)
     (hW : ∀ w ∈ S.mem, w.r = 0 ∧ 56 + 8 * j ≤ w.off ∧ w.off + w.n ≤ 56 + 8 * j + 8)

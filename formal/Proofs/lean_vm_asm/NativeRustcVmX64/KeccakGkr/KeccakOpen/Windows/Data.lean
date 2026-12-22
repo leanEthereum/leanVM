@@ -13,7 +13,7 @@ open NativeVm.Model NativeVm.Math.Keccak LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-abbrev tableA [Labels] (v : Nat) : BitVec 64 := off inputWindowsRegion.addr (64 * v)
+abbrev tableA [Kraken.Labels] (v : Nat) : BitVec 64 := off inputWindowsRegion.addr (64 * v)
 def firstWindow (v : Nat) : Window := (inputWordWindows v).headD default
 def secondWindow (v : Nat) : Window := (inputWordWindows v)[1]?.getD default
 def twoWindows (v : Nat) : Bool := (inputWordWindows v).length == 2
@@ -55,7 +55,7 @@ private theorem table_get : ∀ v < 27, ∀ j < 8,
 private theorem table_len : Data.keccakInputWindows.length = 216 := by decide +kernel
 
 /-- The selected entry holds both windows, with an all-zero padded second window when absent. -/
-theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 27) :
+theorem table_at [Kraken.Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 27) :
     WordsAt m.dmem (tableA v) (Data.windowWords (firstWindow v) ++ Data.windowWords (secondWindow v)) := by
   apply NativeRustcVm.wordsAt_iff.mpr
   intro j hj

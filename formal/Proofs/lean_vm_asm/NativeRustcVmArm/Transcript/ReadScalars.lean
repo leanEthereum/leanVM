@@ -82,7 +82,7 @@ theorem finish {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j) (hne : b
 /-- **One round of the loop**: a scalar read and stored; the loop goes on, returns `1` at the end
 or `0` on a rejection. -/
 theorem step (hp : Placed code k)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
     (hi : i < m0.regs.X2.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateReadScalars.b2Offset))
     (hI : Inv m0 a s i st.data) :
@@ -376,9 +376,9 @@ theorem step (hp : Placed code k)
 
 /-- **`TState::read_scalars` meets its contract.** -/
 theorem readScalars_spec (hp : Placed code k)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s) := by
   intro m0 hpre
   obtain ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, hoR⟩⟩ := id hpre
   set t := m0.regs.X0.toBitVec with htdef

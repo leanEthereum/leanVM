@@ -79,11 +79,11 @@ theorem Fixed.saved {m0 m m' : MachineData} (h : Fixed m0 m) (hs : Saved m m') :
   have hcallee : ∀ r ∈ fixedRegs, calleeSaved r = true := by decide
   exact h.keep fun r hr ↦ hs.1 r (hcallee r hr)
 
-theorem regKeep [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem regKeep [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') {r : XReg} (h : S.reg r = some (.reg r)) :
     m'.regs.getXReg r = m.regs.getXReg r := UInt64.toBitVec_inj.mp (hm.regs r _ h)
 
-theorem Fixed.of_match [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem Fixed.of_match [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (h : Fixed m0 m) (hm : Match (Env.ofMachine m rs) S m')
     (hk : ∀ r ∈ fixedRegs, S.reg r = some (.reg r)) : Fixed m0 m' :=
   h.keep fun r hr ↦ regKeep hm (hk r hr)
@@ -215,7 +215,7 @@ theorem exit_fail (hp : Placed code k) (hpre : SumcheckPlainPre a s c m0) {m : M
 
 /-- Save the caller, zero the 120-byte message, and branch on whether a round is needed. -/
 theorem entry_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : SumcheckPlainPre a s c m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + b8Offset) ∧ Done a s c m0 st.data) ∨

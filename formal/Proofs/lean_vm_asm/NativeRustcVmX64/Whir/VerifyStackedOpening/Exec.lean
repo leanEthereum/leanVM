@@ -37,7 +37,7 @@ def regS : SState := init [568] [(.rsp, .ptr 0 8)]
 
 /-- At the copy, the frame and its read-only `memcpy` loader slot. -/
 def copyS : SState :=
-  (init [568, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [568, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
 /-- The counting loop: the layout from `RAX − 128`, the pair of claims at RSI. -/
 def cntS : SState :=

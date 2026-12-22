@@ -38,25 +38,25 @@ end
 
 public section
 
-theorem times24_eval [Labels] {E : Env} {i : Sym} {n : Nat} (hi : i.eval E = wnat n) :
+theorem times24_eval [Kraken.Labels] {E : Env} {i : Sym} {n : Nat} (hi : i.eval E = wnat n) :
     (times24 i).eval E = wnat (24 * n) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hi]
   change ((wnat n + wnat n * wnat 2) * wnat 8) = _
   rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
   congr 1; omega
 
-theorem indexed24_eval [Labels] {E : Env} {x i : Sym} {n : Nat} {p : BitVec 64}
+theorem indexed24_eval [Kraken.Labels] {E : Env} {x i : Sym} {n : Nat} {p : BitVec 64}
     (hx : x.eval E = p) (hi : i.eval E = wnat n) : (indexed24 x i).eval E = off p (24 * n) := by
   change x.eval E + (times24 i).eval E = _
   rw [hx, times24_eval hi]
 
-theorem table_word {d : MachineData} [Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 27)
+theorem table_word {d : MachineData} [Kraken.Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 27)
     (hj : j < (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v)).length) :
     WordAt d.dmem (off (tableA v) (8 * j))
       (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v))[j] :=
   (table_at hd hv).getElem hj
 
-variable [Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m d d' : MachineData}
 
 /-- Use a twenty-four-byte element of an external argument as a cubic operand. -/

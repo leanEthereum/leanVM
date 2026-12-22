@@ -59,9 +59,9 @@ end
 
 public section
 
-variable [Labels] {m0 s s' : MachineData}
+variable [Kraken.Labels] {m0 s s' : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem OutRegs.keep {l : Nat} (h : OutRegs m0 s l) (hb : Body m0 s')
     (e : ∀ r ∈ [XReg.X8, .X9, .X10, .X11, .X12, .X13, .X14, .X15, .X16, .X19],
       s'.regs.getXReg r = s.regs.getXReg r) : OutRegs m0 s' l := by
@@ -77,16 +77,16 @@ theorem OutRegs.keep {l : Nat} (h : OutRegs m0 s l) (hb : Body m0 s')
   · exact (congrArg UInt64.toBitVec (e .X16 (by simp))).trans h.x16
   · exact (congrArg UInt64.toBitVec (e .X19 (by simp))).trans h.x19
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem OutMem.keep {ws : Array EW} {n : Nat} (h : OutMem m0 ws n s) (hd : s'.dmem = s.dmem) :
     OutMem m0 ws n s' := ⟨by rw [hd]; exact h.g, by rw [hd]; exact h.c, by rw [hd]; exact h.o⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem atEW_succ (a : BitVec 64) (n : Nat) : atEW a n + 24#64 = atEW a (n + 1) := by
   rw [atEW, atEW, show 24#64 = BitVec.ofNat 64 24 from rfl, addr_add_add]
   congr 2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem xor3 (a b c : EW) :
     let x (p : EW → UInt64) := UInt64.ofBitVec (((p b).toBitVec ^^^ (p a).toBitVec) ^^^ (p c).toBitVec)
     (⟨x EW.c0, x EW.c1, x EW.c2⟩ : EW) = a + b + c := by

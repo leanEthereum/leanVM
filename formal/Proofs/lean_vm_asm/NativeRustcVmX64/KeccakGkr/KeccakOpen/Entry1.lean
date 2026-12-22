@@ -79,7 +79,7 @@ theorem EntryLocals.keep (h : EntryLocals m0 d inst s)
   exact hg j hj
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The non-frame regions may alias one another; they are read-only. -/
 abbrev roEnv (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
@@ -250,7 +250,7 @@ private theorem claim_match (hI : Challenge a s inst m0 d) {ret : BitVec 64} :
 
 /-- Multiply the input-word evaluation by the shared opening challenge. -/
 theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Challenge a s inst m0 st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b2Offset) ∧ BeforeBatch a s inst claim m0 u.data) st := by
   let e := claimEnv m0 st.data (Host.addrOf (k + b1Offset + b1.length)).toBitVec
@@ -364,7 +364,7 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
 
 /-- Add the committed value, then multiply by the challenge once more. -/
 theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : BeforeBatch a s inst claim m0 st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b3Offset) ∧ Batched a s inst claim m0 u.data) st := by
   let e := frameEnv m0 st.data F [] (fun _ ↦ 0) (Host.addrOf (k + b2Offset + b2.length)).toBitVec

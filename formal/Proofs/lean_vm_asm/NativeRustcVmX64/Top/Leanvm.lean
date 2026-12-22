@@ -34,7 +34,7 @@ variable [Host] {k : Nat}
 
 /-- **The verifier**: from the header's test on. -/
 theorem tail (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes))
     {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
     {m0 : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m0)
@@ -197,10 +197,10 @@ theorem tail (hp : Placed code k)
 
 /-- **`leanvm_verify` meets its contract.** -/
 theorem leanvmVerify_spec (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes))
     (a : NativeVm.Entry.Areas) (bytes : List UInt8) (words : List UInt64) (pub : Vector UInt64 4) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel) (LeanvmVerifyPre a bytes words pub)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel) (LeanvmVerifyPre a bytes words pub)
       (LeanvmVerifyPost a bytes words pub) := by
   intro m0 hpre
   unfold NativeRustcVmX64.Vm.LeanvmVerify.entryLabel

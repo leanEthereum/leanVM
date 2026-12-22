@@ -70,11 +70,6 @@ def bswap64 {n : Nat} (a : BitVec n) : BitVec n :=
   (a.take 8 ++ a.extractLsb' 8 8 ++ a.extractLsb' 16 8 ++ a.extractLsb' 24 8
     ++ a.extractLsb' 32 8 ++ a.extractLsb' 40 8 ++ a.extractLsb' 48 8 ++ a.drop 56).setWidth n
 
-/-- The carry-less product of two 64-bit values (`PCLMULQDQ` of the two lanes it selects). -/
-def clmul128 (a b : BitVec 64) : BitVec 128 :=
-  (List.range 64).foldl (fun acc i => if b.getLsbD i then acc ^^^ (a.setWidth 128 <<< i) else acc)
-    0#128
-
 /-- Lane `j` of a vector: its 64 bits from bit `64 j`. -/
 def lane64 {n : Nat} (x : BitVec n) (j : Nat) : BitVec 64 := x.extractLsb' (64 * j) 64
 
@@ -107,8 +102,8 @@ def BinOp.apply : BinOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 6
   | .rol, w, x, y => ext w ((low w x).rotateLeft (shiftCount w y))
   | .ror, w, x, y => ext w ((low w x).rotateRight (shiftCount w y))
   | .merge, w, x, y => x.replaceLow (low w y)
-  | .clmul, w, x, y => ext w ((Sym.clmul128 x y).setWidth w.bits)
-  | .clmulhi, w, x, y => ext w ((Sym.clmul128 x y >>> 64).setWidth w.bits)
+  | .clmul, w, x, y => ext w ((BitVec.clmul x y).setWidth w.bits)
+  | .clmulhi, w, x, y => ext w ((BitVec.clmul x y >>> 64).setWidth w.bits)
 
 /-- A double-precision shift's value: the destination when the count is zero. -/
 def TernOp.apply : TernOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64
@@ -156,7 +151,7 @@ def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool
   | .sbbV c, w, x, y => (low w x - low w y - (c : w.type)).signed !=
     (low w x).signed - (low w y).signed - (c : Nat)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 mutual
 
@@ -166,8 +161,7 @@ def Sym.eval (env : Env) : Sym → BitVec 64
   | .reg r => env.regs r
   | .var i => env.vars i
   | .ptr r off => env.base r + BitVec.ofInt 64 off
-  | .label l => (Labels.label l).toBitVec
-  | .gotSlot l => (Labels.gotSlot l).toBitVec
+  | .label l => (Kraken.Labels.label! l).toBitVec
   | .load r off n => env.load r off n
   | .loadx r off idx n => env.load r (off + (idx.eval env).toNat) n
   | .retAddr => env.ret
@@ -276,7 +270,7 @@ structure Env.WFRo (env : Env) : Prop where
     env.regions[r]? = some (b, n) → env.regions[r']? = some (b', n') →
     b.toNat + n ≤ b'.toNat ∨ b'.toNat + n' ≤ b.toNat
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Any pairwise-disjoint `Env.WF` satisfies `Env.WFRo`. -/
 theorem Env.WF.toWFRo {env : Env} (hwf : env.WF) : env.WFRo where
   noWrap := hwf.noWrap
@@ -294,7 +288,7 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
   regions : ∀ (r n : Nat), S.regions[r]? = some n → ∃ b : BitVec 64, env.regions[r]? = some (b, n)
   mem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
     m.dmem.get? (b + BitVec.ofNat 64 i) = memByte env S.mem r b i
-  labels : ∀ l r, S.labels.lookup l = some r → env.base r = (Labels.label l).toBitVec
+  labels : ∀ l r, S.labels.lookup l = some r → env.base r = (Kraken.Labels.label! l).toBitVec
   bounds : ∀ x n, (x, n) ∈ S.bounds → (x.eval env).toNat < n
   aliases : ∀ x r o, S.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
   outside : ∀ a, env.Outside a → m.dmem.get? a = env.mem0.get? a
@@ -321,9 +315,9 @@ return address at RSP (`retOf`); a return goes to the address it popped. -/
 def PcOk (env : Env) (x : Exit) (next : Int64) (st : MachineState) : Prop :=
   match x with
   | .fall => st.pc = next
-  | .jump l => st.pc = Labels.label l
-  | .cond c l => st.pc = if c.eval env then Labels.label l else next
-  | .call l => st.pc = Labels.label l ∧ retOf st.data = next
+  | .jump l => st.pc = Kraken.Labels.label! l
+  | .cond c l => st.pc = if c.eval env then Kraken.Labels.label! l else next
+  | .call l => st.pc = Kraken.Labels.label! l ∧ retOf st.data = next
   | .ret a => st.pc = Int64.ofBitVec (a.eval env)
 
 /-- The environment of a machine state: its registers, flags and memory, and the regions. -/

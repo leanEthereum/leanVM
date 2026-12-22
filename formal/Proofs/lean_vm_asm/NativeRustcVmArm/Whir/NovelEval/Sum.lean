@@ -37,7 +37,7 @@ theorem coef_eq {m0 st : MachineData} (hpre : NovelEvalPre m0) (hfr : NFrame m0 
 variable [Host] {k : Nat}
 
 omit [Host] in
-private theorem regs_kept {env : Env} {A B : SState} {s t : MachineData} [Labels]
+private theorem regs_kept {env : Env} {A B : SState} {s t : MachineData} [Kraken.Labels]
     (ha : Match env A s) (hb : Match env B t) {r : XReg}
     (hA : A.reg r = some (.reg r)) (hB : B.reg r = some (.reg r)) :
     t.regs.getXReg r = s.regs.getXReg r := Match.reg_eq ha hb hA hB
@@ -159,7 +159,7 @@ private theorem call_basis {m0 st st' : MachineData} (hS : StackOk m0 novelEvalS
 
 /-- One complete cubic product and accumulation. -/
 theorem sum_step (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32) {t : Nat}
     (ht : t < lenOf m0) {st : MachineData} (hI : SInv m0 t st) :
     Eventually (step1 Host.exe)

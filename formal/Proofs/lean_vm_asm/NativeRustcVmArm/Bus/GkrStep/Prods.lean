@@ -15,7 +15,7 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 
 public section
 
-structure AtTail [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtTail [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs h0 h1 h2 : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m
@@ -24,7 +24,7 @@ structure AtTail [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStat
   run : run0 s0 g0 m0 = ((sampleChallenges m0.regs.X1.toNat).run s).bind fun y ↦
     some (⟨#[multilinearEval h0 y.1, multilinearEval h1 y.1, multilinearEval h2 y.1], y.1 ++ xs⟩, y.2)
 
-private structure Core [Labels] (a : NativeRustcVm.Region) (m0 : MachineData)
+private structure Core [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData)
     (c cl : EW) (xs h0 h1 h2 : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m
@@ -50,10 +50,10 @@ private theorem Core.same (hc : Core a m0 c cl xs h0 h1 h2 s m)
   exact ⟨hs, hd.symm ▸ hx, hd.symm ▸ h0, hd.symm ▸ h1, hd.symm ▸ h2, hn0, hn1, hn2⟩
 
 private theorem prod_call (h : GkrStepPre a s0 g0 m0)
-    (hpr : Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
     {st : MachineState} {next : Int64} {o : Nat} {xs' : Array EW} (ho : o + 96 ≤ 2096)
     (hc : Core a m0 c cl xs h0 h1 h2 s st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel ∧ retOf st.data = next)
     (e0 : st.data.regs.X0.toBitVec = loc m0 1904) (e1 : st.data.regs.X1.toBitVec = loc m0 o)
     (e2 : st.data.regs.X2.toNat = arity m0) (hxs : EWsAt st.data.dmem (loc m0 o) xs'.toList)
     (hs : xs'.size = arity m0)
@@ -78,9 +78,9 @@ private theorem prod_call (h : GkrStepPre a s0 g0 m0)
     exact cont m' (hc.keep h hf (hc.args.call hr) (hc.claim.call hr) (by decide) (by decide) hk (ht _ hc.ts)) hw hk
 
 private theorem poly_call (h : GkrStepPre a s0 g0 m0)
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {st : MachineState} {next : Int64} (hc : Core a m0 c cl xs h0 h1 h2 s st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel ∧ retOf st.data = next)
     (e0 : st.data.regs.X0.toBitVec = loc m0 1904) (e1 : st.data.regs.X1.toBitVec = loc m0 1832)
     (e2 : st.data.regs.X2.toNat = 3) (e3 : st.data.regs.X3.toBitVec = loc m0 1976)
     (hs : EWsAt st.data.dmem (loc m0 1832) #[prodE h0, prodE h1, prodE h2].toList)
@@ -173,8 +173,8 @@ private theorem ew_beq (p q : EW) : (p == q) = ((p.c0 == q.c0) && (p.c1 == q.c1)
 
 /-- The three products, their combination, and all three limb comparisons. -/
 theorem prods_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hpr : Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (htail : ∀ m', AtTail a s0 g0 m0 xs h0 h1 h2 s m' →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m', Host.addrOf (k + b18Offset)⟩)
     (hi : AtProds a s0 g0 m0 c cl xs h0 h1 h2 s m) :

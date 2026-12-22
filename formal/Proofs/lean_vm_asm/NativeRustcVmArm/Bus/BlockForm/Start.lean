@@ -14,7 +14,7 @@ set_option linter.concreteInstances false
 public section
 variable [Host] {k : Nat}
 
-abbrev Copy := Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev Copy := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 omit [Host] in
 private theorem slice_readable {m : MachineData} {a : BitVec 64} {N o n : Nat}
@@ -63,7 +63,7 @@ private theorem output_write {m st : MachineData} (h : Readable m (output m) for
 theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : BlockFormPre m)
     {R : MachineState → Prop}
     (next : ∀ st, st.pc = Host.addrOf (k + b9Offset) → Inv m 0 st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   have ⟨hS, _, htu, _, hFo, _, _, hBeta⟩ := hpre
   have hN := hS.2.1
   have hwf0 := Bus.wf_frame hS frame_le (fun _ h ↦ h)
@@ -71,7 +71,7 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
     match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned hS frame_le rfl, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some, Option.getD_some];
           exact base_add_eq.symm) trivial trivial trivial trivial
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 hm0 fun st1 hm1 hpc1 ↦ ?_
   have hf1 : Frame m st1.data := Fr.ofPrologue hN frame_le hm1 hwf0 rfl (by decide) slots_le (by decide) (by decide)
   have k19 : st1.data.regs.getXReg .X19 = m.regs.X4 := mov_reg hm1 (r' := .X4) rfl

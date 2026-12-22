@@ -12,6 +12,7 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
+  "ProverAsmKeccakX64",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
@@ -67,8 +68,8 @@ path = "../common"
 
 [[require]]
 name = "Kraken"
-git = "https://github.com/kevaundray/kraken"
-rev = "6930e39c710ac5e5307612e985f97520858023ab"
+git = "https://github.com/codygunton/kraken"
+rev = "e4fb34a4b9f517d06269c5f9498290749c23a4e6"
 
 [[require]]
 name = "mathlib"
@@ -140,6 +141,12 @@ globs = ["ProverAsm.Model.Transcript.+"]
 name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
+
+# The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
+[[lean_lib]]
+name = "ProverAsmKeccakX64"
+roots = []
+globs = ["ProverAsm.Keccak.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

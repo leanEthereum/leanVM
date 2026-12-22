@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Labels] {env : Env} {S₀ S : SState} {m m' : MachineData}
+variable [Kraken.Labels] {env : Env} {S₀ S : SState} {m m' : MachineData}
 
 theorem keepR_reg (hm₀ : Match env S₀ m) (hm : Match env S m') (h : keepR S₀ S = true)
     {r : XReg} (hr : r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X29]) :
@@ -71,13 +71,13 @@ theorem keepR_reg (hm₀ : Match env S₀ m) (hm : Match env S m') (h : keepR S�
   obtain ⟨⟨v, hv⟩, hS⟩ := h r hr
   exact Match.reg_eq hm₀ hm hv (hS.trans hv)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keepR_x29 (h : keepR S₀ S = true) (h0 : S₀.reg .X29 = some (.reg .X29)) :
     S.reg .X29 = some (.reg .X29) := by
   simp only [keepR, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at h
   exact (h .X29 (by simp)).2.trans h0
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Regs.congr' {m0 : MachineData} {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
     (he : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X29],
       st'.regs.getXReg r = st.regs.getXReg r) : Regs m0 len st' where
@@ -101,7 +101,7 @@ theorem eval_cmp_eq (env : Env) (r : XReg) {c : Nat} (hc : c < 2 ^ 64) :
   · intro h; rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
   · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem load_nat {m : MachineData} {rs : List (BitVec 64 × Nat)} {r n o v : Nat} {p : BitVec 64}
     (hb : rs[r]? = some (p, n)) (hw : NativeRustcVm.WordAt m.dmem (off p o) v.toUInt64)
     (hv : v < 2 ^ 64) : ((Env.ofMachine m rs).load r o 8).toNat = v := by
@@ -118,7 +118,7 @@ theorem eval_ptr {m : MachineData} {rs : List (BitVec 64 × Nat)} {r n : Nat} {p
 end
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem load_level (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st)
@@ -135,7 +135,7 @@ theorem load_level (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (
     NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_zero, levelBytes] at hw0 hw1 hw2
   exact ⟨load_nat hr hw0 h0, load_nat hr hw1 h1, load_nat hr hw2 h2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem load_alphas {st : MachineData} {w : WhirStateW} (hw : WhirAt st.dmem (pA m0) w)
     {r n : Nat} {regions : List (BitVec 64 × Nat)} (hr : regions[r]? = some (pA m0, n)) :
     ((Env.ofMachine st regions).load r 24 8).toNat = w.alphas.size := by

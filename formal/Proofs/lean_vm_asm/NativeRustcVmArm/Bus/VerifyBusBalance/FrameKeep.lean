@@ -69,7 +69,7 @@ theorem inIv_apart {ivs : List (Nat × Nat)} {o n : Nat}
 
 /-- **A block's changes keep the intervals**: its writes in the frame (region `0`) apart from
 them, its other writes within their regions. -/
-theorem keepIv_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem keepIv_block [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
     (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
@@ -109,7 +109,7 @@ theorem not_iv {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n :
   loc_not_loc hS (inIv_lt hlt hj) hon (inIv_apart hd hj)
 
 /-- Region `i` plus `o`. -/
-theorem eval_ptr_off [Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem eval_ptr_off [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {i n : Nat} {b : BitVec 64} (hb : regions[i]? = some (b, n))
     (o : Int) :
     (Sym.ptr i o).eval (Env.ofMachine m regions vars) = b + BitVec.ofInt 64 o := by
@@ -118,7 +118,7 @@ theorem eval_ptr_off [Labels] {m : MachineData} {regions : List (BitVec 64 × Na
 end
 
 public section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A register a block loaded from the frame's byte `o` (the frame region `0`). -/
 theorem reg_ld' {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {x : XReg}
@@ -140,7 +140,7 @@ theorem RegsEq.trans {L : List XReg} {m m' m'' : MachineData} (h : RegsEq L m m'
     (h' : RegsEq L m' m'') : RegsEq L m m'' := fun r hr ↦ (h' r hr).trans (h r hr)
 
 /-- **A block keeps the registers** it maps to themselves. -/
-theorem regsEq_block [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem regsEq_block [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') {L : List XReg}
     (h : L.all (fun r ↦ S.reg r == some (.reg r)) = true) : RegsEq L m m' := fun r hr ↦
   reg_of hm (beq_iff_eq.mp (List.all_eq_true.mp h r hr))
@@ -157,7 +157,7 @@ abbrev csL : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27,
 end
 
 public section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A register a block set to the frame's byte `o`. -/
 theorem reg_ptr {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {x : XReg}

@@ -156,7 +156,7 @@ def resultFrom (l : Nat) (s : List UInt8) : Bool :=
 
 /-- **The precondition**: the stack, round constants, key/message/signature buffers, the two
 loader-provided GOT slots, separated from writable memory. -/
-def Pre [Labels] : Prop :=
+def Pre [Kraken.Labels] : Prop :=
   StackOk r.m0 sphincsStack ∧ RcAt r.m0 sphincsStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
     Apart r.pkPtr 40 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧

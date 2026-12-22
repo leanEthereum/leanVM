@@ -32,7 +32,7 @@ private theorem map_getD_eq_extract {xs : Array EW} {i n : Nat} (h : i + n ≤ x
     Array.getElem?_eq_getElem (by omega), Option.getD_some, Array.getElem_extract]
 
 /-- Read-only bookkeeping blocks retain the original batch arguments. -/
-theorem batch_kept [Labels] {env : Env} {A B : SState} {m' : MachineData}
+theorem batch_kept [Kraken.Labels] {env : Env} {A B : SState} {m' : MachineData}
     (h : BatchRegs m0 m) (hm : Match env A m) (hm' : Match env B m')
     (hk : ([.X19, .X20, .X21, .X22, .X23, .X24, .X25] : List XReg).all
       (fun r ↦ (A.reg r).isSome && B.reg r == A.reg r) = true) : BatchRegs m0 m' := by
@@ -64,8 +64,8 @@ private theorem stepGuard (hb : Body m0 m)
       hreg r (keep_cs r h)⟩)) (hm.dmem_eq (Env.wf_nil _) hn) (fun r h ↦ UInt64.toBitVec_inj.mp (hm.regs r _ (hreg r h)))
 
 private theorem callBatch (hpre : VerifyKeccakPre a s inst values m0)
-    (spec : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    {st : MachineState} {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧
+    (spec : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    {st : MachineState} {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧
       retOf st.data = next) (hb : Body m0 st.data) {ws : Array EW} {n o i d : Nat}
     (hn : 0 < n) (hw : ws.size = n) (hov : o + 24 * n ≤ scratchBytes) (hiv : i + n ≤ values.size)
     (hds : d + 24 ≤ 3712)
@@ -108,7 +108,7 @@ private theorem callBatch (hpre : VerifyKeccakPre a s inst values m0)
 
 /-- Batch both word ranges and resume at segment sampling. -/
 theorem batchDots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
     (hb : Body m0 m) (hr : BatchRegs m0 m) (h0 : m.regs.X0 = 1) (h26 : m.regs.X26.toNat = wordEqOff)
     {xs : Array EW} {sj : TState} (hsample : (sampleChallenges 7).run s = some (xs, sj))
     (hsz : xs.size = 7) (hker : EWsAt m.dmem (wordEqA m0) (eqKernel xs).toList)

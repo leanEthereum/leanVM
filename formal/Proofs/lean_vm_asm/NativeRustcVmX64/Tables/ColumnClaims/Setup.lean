@@ -20,7 +20,7 @@ public section
 variable {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 abbrev EvalEnv (m0 st : MachineData) : Env :=
   Env.ofMachine st [(stackBelow m0 F, F + 8), (reg m0 .rdi, evB)]
@@ -39,7 +39,7 @@ theorem evalEnv_wf (hpre : TableColumnClaimsPre ev cs m0) {st : MachineData} (hb
   rw [evB_eq] at hE hap
   exact wf_two (stackOk_mono hS hF) hb.kept ⟨fun i hi ↦ hb.kept _ (hE.1 i hi), hE.2⟩ hap
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem evalEnv_load {st : MachineData} (o : Nat) :
     (EvalEnv m0 st).load 1 o 8 = (wordOf st.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).toBitVec := by
   rw [load8_eq, Env.base_eq (b := reg m0 .rdi) (n := evB) rfl, Env.ofMachine_mem0]
@@ -122,7 +122,7 @@ theorem count_step {R : Regs} {t : Nat} {pc next : Int64} {lEnd : Label}
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6) {st : MachineState}
     (hpc : st.pc = pc) (hf : FrameAt m0 st.data) {Q : MachineState → Prop}
     (cont : ∀ st', CountAt ev m0 R t st'.data → st'.data.dmem = st.data.dmem →
-      st'.pc = (if cnt ev t = 0 then Labels.label lEnd else next) →
+      st'.pc = (if cnt ev t = 0 then Kraken.Labels.label! lEnd else next) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hwf := evalEnv_wf hpre hf.body
   have hc : (EvalEnv m0 st.data).load 1 (4024 * t + 728) 8 = BitVec.ofNat 64 (cnt ev t) := by
@@ -143,7 +143,7 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6) {st : MachineState}
     (hpc : st.pc = pc) (hc : CountAt ev m0 R t st.data)
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t 0).toArray)) {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Labels.label lLoop → LoopAt ev cs m0 R t 0 st'.data →
+    (cont : ∀ st', st'.pc = Kraken.Labels.label! lLoop → LoopAt ev cs m0 R t 0 st'.data →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let env := EvalEnv m0 st.data
   have he : evPtr.eval env = reg m0 .rdi := (evalEnv_fw _).trans hc.frame.evals

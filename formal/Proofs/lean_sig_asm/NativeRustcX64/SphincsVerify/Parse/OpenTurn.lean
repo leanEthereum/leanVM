@@ -20,13 +20,13 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 @[expose] public section
 
 /-- After `b1` and its `memcpy`: RBX `memcpy`, RBP `1568`, the opening there. -/
-def OS1 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
+def OS1 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
     BytesAt m.dmem (r.off 1568) (obytesB r.sigB c)
 
 /-- After `b2` and its `memcpy`: opening `c` at `8344`. -/
-def OS2 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧
+def OS2 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧
     BytesAt m.dmem (r.off 8344) (obytesB r.sigB c)
 
 end
@@ -67,8 +67,8 @@ theorem open_b1 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (
           · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
             rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
             bv_omega
-          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr]
-          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr]
+          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr, gotLabel]
+          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr, gotLabel]
           · sym_simp
             simp only [Env.ofMachine_regs, Env.base, regsOpen, Run.frameRegs]
             show reg m .r12 + reg m .r15 = r.sigPtr + BitVec.ofNat 64 (20 + 220 * c) + BitVec.ofInt 64 (-20)

@@ -18,16 +18,16 @@ variable [Host] {k : Nat}
 
 /-- `table_phase` meets its contract. -/
 theorem tablePhase_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpow : Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s L bus) (TablePhasePost a s L bus) := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.TablePhase.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := entryOffset) entry_at]
   have hpre' := hpre
   obtain ⟨hS, hrc, -, hts0, htok, heo, -, -, -, -, -, -⟩ := hpre'

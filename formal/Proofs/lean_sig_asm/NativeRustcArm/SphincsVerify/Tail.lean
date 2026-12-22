@@ -83,7 +83,7 @@ theorem Run.cmpByte (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre
       (.load 0 (16056 + i) 1) (.load 0 (92 + i) 1))) l))
     (hok : keepOK S' = true) (hn : Run.noWriteIn S' 16056 20 = true)
     (hn2 : Run.noWriteIn S' 92 20 = true) (hreg : ∀ m m₁, Match (r.env m) S' m₁ → KnownOK r m₁ k')
-    (hl : Labels.label l = r.pc Sphincs.SphincsVerify.b103Offset)
+    (hl : Kraken.Labels.label! l = r.pc Sphincs.SphincsVerify.b103Offset)
     {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k) {s root : List UInt8}
     (hs : s.length = 20) (hroot : root.length = 20) (hbs : BytesAt m.dmem (r.off 16056) s)
     (hbr : BytesAt m.dmem (r.off 92) root) (hi : i < 20) {R : MachineState → Prop}
@@ -127,7 +127,7 @@ theorem Run.tail (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
     rwa [show (r.pkBytes.drop 20).take 20 = r.pk.root by
       rw [Run.pk, PublicKey.fromBytes]
       exact List.take_of_length_le (by simp [r.hpk])] at h
-  have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+  have hl99 : Kraken.Labels.label! ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
     r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
   have hFail : ∀ m₁, Keep r m₁ → ∀ i (hi : i < 20), s[i]'(by omega) ≠ r.pk.root[i]'(by omega) →
       Eventually (step1 NativeRustcArm.Host.exe) (r.Done (s == r.pk.root))

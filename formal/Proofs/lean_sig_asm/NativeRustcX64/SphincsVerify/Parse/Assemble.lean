@@ -52,7 +52,7 @@ def LF (r : Run) : List (Nat × Nat × List UInt8) :=
     (7536, 800, slice r.sigB 5572 800), (8336, 4, (slice r.sigB 5568 4).reverse)]
 
 /-- The registers the assembly keeps. -/
-def QA (r : Run) [Labels] (m : MachineData) : Prop :=
+def QA (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   RB r m ∧ Low4 (reg m .rbx) (slice r.sigB 3760 4).reverse
 
 end
@@ -66,7 +66,7 @@ macro "facts_dec4" : tactic => `(tactic| (
   facts_dec))
 
 /-- A sublist of facts. -/
-theorem facts_sub (r : Run) [Labels] {d : DataMem} {L : List (Nat × Nat × List UInt8)}
+theorem facts_sub (r : Run) [Kraken.Labels] {d : DataMem} {L : List (Nat × Nat × List UInt8)}
     (h : Facts r d L) {L' : List (Nat × Nat × List UInt8)} (hs : ∀ x ∈ L', x ∈ L) :
     Facts r d L' := by
   induction L' with
@@ -75,7 +75,7 @@ theorem facts_sub (r : Run) [Labels] {d : DataMem} {L : List (Nat × Nat × List
     obtain ⟨o, n, bs⟩ := x
     exact ⟨h.mem (hs _ List.mem_cons_self), ih fun y hy ↦ hs y (List.mem_cons_of_mem _ hy)⟩
 
-theorem inputs_of_LF (r : Run) [Labels] {m : MachineData} (h : Facts r m.dmem (LF r)) :
+theorem inputs_of_LF (r : Run) [Kraken.Labels] {m : MachineData} (h : Facts r m.dmem (LF r)) :
     r.Inputs m := by
   have hpk : BytesAt m.dmem (r.off 40) r.pkB := h.get (o := 40) (n := 40) (by simp [LF, base3])
   have hpb : BytesAt m.dmem (r.off 1568) (pbytesB r.sigB) := h.get (o := 1568) (n := 600) (by simp [LF])

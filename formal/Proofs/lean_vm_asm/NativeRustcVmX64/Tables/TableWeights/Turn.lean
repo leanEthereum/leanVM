@@ -11,7 +11,7 @@ public section
 variable [Host] {k : Nat} {m : MachineData}
 
 theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : TableWeightsPre m) {c : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b10Offset)) (hI : It m c s.data) :
     Eventually (step1 Host.exe) (fun s' ↦

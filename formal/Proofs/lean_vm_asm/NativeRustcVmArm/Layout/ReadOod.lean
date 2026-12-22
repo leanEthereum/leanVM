@@ -66,11 +66,11 @@ theorem finish_fail (hp : Placed code k) {m0 d : MachineData}
 set_option maxHeartbeats 1000000 in
 /-- **`read_ood`'s contract.** -/
 theorem readOod_spec (hp : Placed code k)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hlog, hout⟩
   set t := m0.regs.X0.toBitVec
   set o := m0.regs.X2.toBitVec

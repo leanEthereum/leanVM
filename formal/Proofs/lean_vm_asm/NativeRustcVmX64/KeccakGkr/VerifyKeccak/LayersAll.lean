@@ -15,7 +15,7 @@ variable [Host] {k : Nat} {m : MachineData} {a : Region} {s : TState} {inst valu
 variable {first : KeccakClaimW} {committed : EW} {inputs : Array EW × EW}
 
 private theorem layers_remaining (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hvl : ∀ tr c, Spec (Labels.label NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
+    (hvl : ∀ tr c, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
       (VerifyLayerPre a tr c) (VerifyLayerPost a tr c))
     (hfirst : first.point.size = inst.size - 4 + 1)
     (cont : ∀ tr c d, LayerCarry m a tr first c committed inputs 12 d →
@@ -38,7 +38,7 @@ private theorem layers_remaining (hp : Placed code k) (hpre : VerifyKeccakPre a 
 
 /-- From the first layer setup to `keccak_open`, or the exact rejecting return. -/
 theorem layersStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hvl : ∀ tr c, Spec (Labels.label NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
+    (hvl : ∀ tr c, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
       (VerifyLayerPre a tr c) (VerifyLayerPost a tr c))
     {tr : TState} {d : MachineData} (h : LayerCarry m a tr first first committed inputs 0 d)
     (hfirst : first.point.size = inst.size - 4 + 1)

@@ -28,7 +28,7 @@ public section
 variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem nw_stack (h : RingSwitchPre a s m0) :
     NoWrap (base m0 ringSwitchStack) ringSwitchStack := base_noWrap (hN h)

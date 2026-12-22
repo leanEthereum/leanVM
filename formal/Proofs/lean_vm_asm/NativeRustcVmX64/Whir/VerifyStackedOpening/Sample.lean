@@ -37,13 +37,13 @@ def fwSq (m0 : MachineData) : List (Nat × UInt64) :=
     (64, UInt64.ofBitVec (reg m0 .rcx))]
 
 /-- **Every placed claim counted**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_16`. -/
-structure AtB20 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB20 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   cb : CB a s cs m0 st
   r13 : (reg st .r13).toNat = placedOf layout cs cs.size
 
 /-- The challenge and the exact batch size at the powers preparation block. -/
-structure AtB23 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB23 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   ts : TStateAt st.dmem (tA m0) a (sq s).2

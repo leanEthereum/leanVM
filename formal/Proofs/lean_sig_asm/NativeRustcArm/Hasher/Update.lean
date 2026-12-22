@@ -37,9 +37,9 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::update` meets its contract.** -/
 theorem update_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost := by
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost := by
   intro m0 hpre
   have g := geo_of hpre
   have hs := g.s

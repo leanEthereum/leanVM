@@ -37,7 +37,7 @@ def L3a (r : Run) : List (Nat × Nat × List UInt8) :=
 def L3 (r : Run) : List (Nat × Nat × List UInt8) := L3a r ++ [(768, 800, slice r.sigB 5572 800)]
 
 /-- **At `b23`**: three layers parsed; EBX layer 0's counter little-endian. -/
-def LS3 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS3 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (L3 r) ∧ RB r m ∧ Low4 (reg m .rbx) (slice r.sigB 3760 4).reverse
 
 end
@@ -50,7 +50,7 @@ macro "facts_dec3" : tactic => `(tactic| (
     List.nil_append, List.singleton_append, List.append_assoc]
   facts_dec))
 
-theorem l2c_split (r : Run) [Labels] {d : DataMem} (h : Facts r d (L2c r)) :
+theorem l2c_split (r : Run) [Kraken.Labels] {d : DataMem} (h : Facts r d (L2c r)) :
     Facts r d (Lk r) ∧ BytesAt d (r.off 8) (slice r.sigB 4664 4) ∧
       BytesAt d (r.off 16) (slice r.sigB 5568 4) := by
   simp only [L2c, L2, L1p, L1c, L1, L0p, L0c, L0, Lk, base3, List.cons_append, List.nil_append,

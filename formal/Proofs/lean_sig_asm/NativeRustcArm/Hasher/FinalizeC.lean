@@ -27,7 +27,7 @@ theorem findWrite_padW (j : Nat) : findWrite 0 j [padW] =
     rw [ite_neg' (by omega)]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte of the state after `b4b`**, from the frame's bytes before it. -/
 theorem b4b_byte {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
@@ -82,7 +82,7 @@ variable [Host] {k : Nat}
 
 /-- **The final block absorbed.** -/
 theorem stage4_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : FinalizePre m0) (hpro : Pro m0 m1) (hs3 : Stage3 m0 m1 m) :
     Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Common.Finalize.b5Offset) ∧ Stage4 m0 m1 st.data)
       ⟨m, Host.addrOf (k + (NativeRustcArm.Common.Finalize.b4Offset + b4a.length))⟩ := by

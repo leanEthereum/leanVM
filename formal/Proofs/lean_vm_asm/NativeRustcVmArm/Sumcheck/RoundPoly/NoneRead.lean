@@ -12,7 +12,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 public section
 
 abbrev ReadScalarSpec [Host] := ∀ a s,
-  Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
 
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : EW} {m0 m : MachineData} {k : Nat}
 

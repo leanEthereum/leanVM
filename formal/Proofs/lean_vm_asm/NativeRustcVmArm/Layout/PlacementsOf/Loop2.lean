@@ -21,7 +21,7 @@ open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The third loop** at `.L16`: the placements of the columns below `c` written. -/
 structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where

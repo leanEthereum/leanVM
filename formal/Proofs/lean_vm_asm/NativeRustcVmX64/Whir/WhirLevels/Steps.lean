@@ -36,14 +36,14 @@ theorem whirIn_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} (h : WhirIn
   ⟨⟨fun i hi ↦ by rw [NativeRustcVm.addr_add_add]; exact h.1.1 _ (by omega),
     noWrap_sub h.1.2 hk⟩, apart_sub h.2 h.1.2 hk⟩
 
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
+theorem outOk_sub [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨fun i hi ↦ by rw [NativeRustcVm.addr_add_add]; exact h.1 _ (by omega), noWrap_sub h.2.1 hk,
     apart_sub h.2.2.1 h.2.1 hk, apart_sub h.2.2.2.1 h.2.1 hk, apart_sub h.2.2.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.2.2 h.2.1 hk⟩
 
-theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
+theorem whirOut_sub [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : WhirOut m t a x n N) (hk : o + k ≤ n) :
     WhirOut m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨outOk_sub h.1 hk, fun t' ↦ apart_sub (h.2 t') h.1.2.1 hk⟩
@@ -56,7 +56,7 @@ theorem level_le {len k : Nat} (hk : k < len) : levelBytes * k + levelBytes ≤ 
 /-! ## Conditions -/
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem c1_eval (h : env.regs .rbp ≠ 0) : c1.eval env = false := by
   simp only [c1, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
@@ -105,7 +105,7 @@ theorem Words.keep {m : MachineData} {n : Nat} {d d' : MachineData} (w : Words m
 
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {o : Nat}
 
 namespace Ctx

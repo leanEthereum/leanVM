@@ -51,7 +51,7 @@ theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 128 ≤ p.1 ∧ p.1 + 8 ≤ 
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 theorem pre_parts (h : TablePhasePre a s L bus m0) :
     StackOk m0 N ∧ RcAt m0 N ∧ TablesAt m0 N ∧ TStateAt m0.dmem (reg m0 .rdi) a s ∧

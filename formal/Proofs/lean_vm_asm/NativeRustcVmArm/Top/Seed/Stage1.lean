@@ -20,7 +20,7 @@ public section
 variable [Host] {k : Nat}
 
 theorem stage1 (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SeedPre m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b1Offset) ∧ S1 m0 st.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b0Offset)⟩ := by

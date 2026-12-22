@@ -69,7 +69,7 @@ private theorem glued_end (hp : Placed code k) (c : Ctx a s level ba b w rounds 
     (congrArg BitVec.toNat (hv.regs .rbp _ rfl)).trans I.live.pointLen⟩
 
 private theorem glued_loop (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {base : MachineData} {folded tail : Array EW} {claim : EW} {t : TState}
     (T : TailDone a m base w folded tail claim t) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
@@ -92,7 +92,7 @@ private theorem glued_loop (hp : Placed code k) (c : Ctx a s level ba b w rounds
       exact glued_end hp c T pcv Iv' cont
 
 private theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {base : MachineData} {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
     (T : TailDone a m base w folded tail claim t)
     (hpc : st.pc = Host.addrOf (k + b29Offset))
@@ -159,7 +159,7 @@ private theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
       rw [Nat.mod_eq_of_lt hn] at h'
       exact (Nat.ne_of_gt (Nat.mul_pos (by decide) (Nat.pos_of_ne_zero hz))) h'
   change v.pc = (if SBool.eval E (.cmp .eq .W64 (.bin .and .W64 nExpr nExpr) (.lit 0))
-    then Labels.label label_22 else Host.addrOf (k + b29Offset + b29.length)) at pcv
+    then Kraken.Labels.label! label_22 else Host.addrOf (k + b29Offset + b29.length)) at pcv
   rw [guard] at pcv
   by_cases hz : w.glued.size = 0
   · simp only [decide_eq_true hz, ite_true] at pcv
@@ -191,10 +191,10 @@ private theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
 
 /-- The nonrejecting middle of the terminal check: rotate, evaluate the basis, and fold glued weights. -/
 public theorem rotateAndGlue (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hbw : ∀ ba b, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (T : TailDone a m st.data w folded tail claim t)
     {R : MachineState → Prop}

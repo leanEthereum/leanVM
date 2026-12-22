@@ -69,7 +69,7 @@ private theorem testLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
   rw [Env.ofMachine_regs, hx, hy, wordBEq] at pc
   cases he : got == word with
   | false =>
-    have he' : s.pc = Labels.label label_7 := by simpa [he] using pc
+    have he' : s.pc = Kraken.Labels.label! label_7 := by simpa [he] using pc
     exact atPC (he'.trans (hp.label label_7_at)) (bad _ hf he)
   | true =>
     have he' : s.pc = Host.addrOf (k + o + b.length) := by simpa [he] using pc
@@ -91,7 +91,7 @@ private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
   simp only [PcOk] at pc
   sym_simp at pc
   change s.pc = (if d.regs.X23.toBitVec == (frameEnv m d frameBytes).load 0 2392 8 then
-    Labels.label label_1 else Host.addrOf (k + b12Offset + b12.length)) at pc
+    Kraken.Labels.label! label_1 else Host.addrOf (k + b12Offset + b12.length)) at pc
   rw [hv.high, ll, wordBEq] at pc
   have h8 := hm'.regs .X8 _ rfl
   sym_simp at h8
@@ -103,7 +103,7 @@ private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
     have hb : s.pc = Host.addrOf (k + b13Offset) := by simpa [he, hn'] using pc
     exact atPC hb (bad _ hf (by simp only [EachRow.ew_beq, h0, h1, he, Bool.and_self, Bool.true_and]))
   | true =>
-    have hb : s.pc = Labels.label label_1 := by simpa [he] using pc
+    have hb : s.pc = Kraken.Labels.label! label_1 := by simpa [he] using pc
     exact atPC (hb.trans (hp.label label_1_at)) (ok _ hf h8 (by simp only [EachRow.ew_beq, h0, h1, he, Bool.and_self]))
 
 /-- The nonzero option tag and three exact limb comparisons select the back edge or rejection. -/

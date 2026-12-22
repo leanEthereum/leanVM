@@ -32,7 +32,7 @@ variable [Host] {k : Nat}
 
 /-- **The final block absorbed.** -/
 theorem stage4_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : FinalizePre m0) (hpro : Pro m0 m1) (hs3 : Stage3 m0 m1 m) :
     Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Finalize.b6Offset) ∧ Stage4 m0 m1 st.data)
       ⟨m, Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length))⟩ := by

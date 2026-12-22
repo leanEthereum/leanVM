@@ -30,7 +30,7 @@ def slots : Slots := [(1720, .r15), (1712, .r14), (1704, .r12), (1696, .rbx)]
 
 /-- The frame and the GOT slot for the first call. -/
 def entryS : SState :=
-  (init [1736, 8] [(.rsp, .ptr 0 1728)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [1736, 8] [(.rsp, .ptr 0 1728)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 
 /-- The frame and the caller's six heights. -/
@@ -41,7 +41,7 @@ def loopS (j : Fin 17) : SState := init [1736] [(.rsp, .ptr 0 8), (.rcx, .lit (8
 
 /-- The frame and the GOT slot for the copy. -/
 def copyS : SState :=
-  (init [1736, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [1736, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
 
 def retS : SState := init [1736] [(.rsp, .ptr 0 8)]

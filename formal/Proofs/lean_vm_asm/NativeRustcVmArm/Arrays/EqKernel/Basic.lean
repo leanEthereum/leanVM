@@ -107,7 +107,7 @@ theorem tmp_to_frame {m0 : MachineData} {p : BitVec 64} (h : InRange (tmp m0) 24
     InRange (fb m0) 128 p := inRange_mono (c := 8) h (by decide)
 
 /-- A word from a specified region. -/
-theorem load_word [Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)} {r o n : Nat}
+theorem load_word [Kraken.Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)} {r o n : Nat}
     {a : BitVec 64} {w : UInt64} (hr : rs[r]? = some (a, n))
     (h : WordAt st.dmem (a + BitVec.ofNat 64 o) w) :
     (Env.ofMachine st rs).load r o 8 = w.toBitVec := by
@@ -122,7 +122,7 @@ theorem lsl1 (x : BitVec 64) : UnOp.apply (.ubfm 63 62) .W64 x = BitVec.ofNat 64
   omega
 
 /-- **The entry block**, writing into the frame (region 0) and `out[0]` (region 1). -/
-theorem Body.of_entry2 [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+theorem Body.of_entry2 [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
     {oa : BitVec 64} {on : Nat} {o : BitVec 64} {n : Nat} {S' : SState} (hS : StackOk m0 S)
     (hF : F ≤ S)
     (hwf : (Env.ofMachine m0 [(m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F), (o, n)]).WF)
@@ -168,7 +168,7 @@ theorem one_shl_toNat (y : BitVec 64) (hy : y.toNat < 64) :
     Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) hy)]
 
 /-- The size stored at `[sp]`. -/
-theorem size_eval [Labels] {m0 : MachineData} (h64 : np m0 < 64) (rs : List (BitVec 64 × Nat)) :
+theorem size_eval [Kraken.Labels] {m0 : MachineData} (h64 : np m0 < 64) (rs : List (BitVec 64 × Nat)) :
     sizeSym.eval (Env.ofMachine m0 rs) = BitVec.ofNat 64 (2 ^ np m0) := by
   apply BitVec.eq_of_toNat_eq
   simp only [sizeSym]
@@ -179,7 +179,7 @@ theorem size_eval [Labels] {m0 : MachineData} (h64 : np m0 < 64) (rs : List (Bit
   rfl
 
 /-- `out[0] = 1`, stored by the prologue in region 1. -/
-theorem out0_of [Labels] {m0 st : MachineData} {S : SState} {a : BitVec 64} {n : Nat}
+theorem out0_of [Kraken.Labels] {m0 st : MachineData} {S : SState} {a : BitVec 64} {n : Nat}
     (hm : Match (Env.ofMachine m0 [(a, n), (out m0, 24)]) S st)
     (h0 : ∀ i < 8, findWrite 1 (0 + i) S.mem = some (.lit 1, i))
     (h8 : ∀ i < 8, findWrite 1 (8 + i) S.mem = some (.lit 0, i))
@@ -275,18 +275,18 @@ theorem hb10 (hp : Placed code k) : b10.IsInfixAt Host.prog (k + NativeRustcVmAr
 theorem hb11 (hp : Placed code k) : b11.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.EqKernel.b11Offset) :=
   b11_in_code.trans hp.1 (by simp [b11])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.EqKernel.entryOffset) NativeRustcVmArm.Vm.EqKernel.entry_at
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqKernel.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b2Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b2Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.EqKernel.b2Offset) NativeRustcVmArm.Vm.EqKernel.label_2_at
-theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqKernel.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b4Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b4Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.EqKernel.b4Offset) NativeRustcVmArm.Vm.EqKernel.label_4_at
-theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqKernel.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b5Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b5Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.EqKernel.b5Offset) NativeRustcVmArm.Vm.EqKernel.label_5_at
-theorem lbl_8 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.EqKernel.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b8Offset) :=
+theorem lbl_8 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b8Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.EqKernel.b8Offset) NativeRustcVmArm.Vm.EqKernel.label_8_at
 
-theorem lbl_9 (hp : Placed code k) : Labels.label label_9 = Host.addrOf (k + b11Offset) :=
+theorem lbl_9 (hp : Placed code k) : Kraken.Labels.label! label_9 = Host.addrOf (k + b11Offset) :=
   hp.label (j := b11Offset) label_9_at
 
 end

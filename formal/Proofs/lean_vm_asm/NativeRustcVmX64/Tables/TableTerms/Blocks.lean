@@ -69,7 +69,7 @@ theorem rin_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} {ws : List Nat
     fun w hw ↦ ap (hws w hw)⟩
 
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- A region apart from the stack is apart from the frame. -/
@@ -94,7 +94,7 @@ theorem stack_ap_args (h : TableTermsPre a s heights forms m0) :
   have := spN h
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A region from an input, as `frame_wf'` takes it. -/
 theorem rest_of_rin {x : BitVec 64} {n : Nat} (hr : ReadIn m0 x n N (wsL m0)) :
     NativeRustcVm.Mapped m0.dmem x n ∧ NativeRustcVm.NoWrap x n := hr.1
@@ -197,7 +197,7 @@ theorem wf_nil (h : TableTermsPre a s heights forms m0) {d : MachineData}
 
 /-! ## Start states -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regionsOk2 {b x : BitVec 64} {n : Nat} : RegionsOk [280, n] [(b, 272 + 8), (x, n)] :=
   ⟨rfl, rfl, trivial⟩
 

@@ -33,7 +33,7 @@ open LeanVM.Protocol.KeccakHash
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `transcript_absorb_nonce`'s precondition. -/
 def AbsorbNoncePre (m : MachineData) : Prop :=
@@ -119,7 +119,7 @@ structure Permuted (m0 : MachineData) (A : KeccakState) (m : MachineData) : Prop
   lanes : BytesAt m.dmem (fsAt m0 + BitVec.ofNat 64 32) (Keccak.stateBytes A)
 
 /-- `AbsorbNoncePre`'s addresses as numbers. -/
-structure Geo [Labels] (m0 : MachineData) : Prop where
+structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   f : (fsAt m0).toNat + 240 ≤ 2 ^ 64
   s : 320 ≤ (spAt m0).toNat
   s8 : (spAt m0).toNat + 8 ≤ 2 ^ 64
@@ -249,7 +249,7 @@ theorem stateBytes_nonceBound {bytes : List UInt8} {sponge : Sponge}
 /-! ## Addresses -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem geo_of {m0 : MachineData} (hpre : AbsorbNoncePre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, ⟨-, hnw, hrs⟩, -, -, hf, hfs, hfr⟩ := hpre
@@ -486,11 +486,11 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt (Host.prog) (k + b6Offset) :=
   b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+    Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b4Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b4Offset) :=
   hp.label label_3_at
-theorem lbl_4 (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b5Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b5Offset) :=
   hp.label label_4_at
 
 end

@@ -26,7 +26,7 @@ variable {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals} [Host] {k 
 /-- **The ring-switched claim's weight**, from `.LBasisWEval_3` to `b5`: `Some` of it at
 `sp + 72`, the rest as `AtRing`. -/
 theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
-    (hrcw : Spec (Labels.label NativeRustcVmArm.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
+    (hrcw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b4Offset)) (ha : AtRing m0 ba b v st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b5Offset) →

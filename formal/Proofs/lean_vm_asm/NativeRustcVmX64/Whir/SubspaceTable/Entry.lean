@@ -55,7 +55,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
   · exact .inl h
 
 /-- Initialize the layer for a dimension admitted by the callers. -/
-theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) (hmu : muOf m0 ≤ 30) :
     Eventually (step1 Host.exe) (fun s ↦
       s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)

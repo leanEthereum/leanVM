@@ -24,7 +24,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The sizes of the stacked columns in `block_sizes`. -/
 abbrev SizesAt (m0 : MachineData) (d : Mem 64) : Prop :=
@@ -60,7 +60,7 @@ end
 public section
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A part of the frame from its byte `8` is off the stack of a callee at its base. -/
 theorem part_offStack (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o l n' : Nat}
@@ -92,8 +92,8 @@ end
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **`b9` to `b15`**: the stacked columns placed, the second loop's head. -/
-theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hso : Spec (label NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) (hF : Facts m0)
+theorem mid (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hso : Spec (Kraken.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) (hF : Facts m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset)) (hI : I1 m0 210 210 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp

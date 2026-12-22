@@ -42,7 +42,7 @@ theorem load_word {env : Env} {r off : Nat} {v : UInt64}
   rw [Env.load_of_bytesAt (NativeRustcVm.length_wordBytes v) h, ofInt_ofBytes_wordBytes]
 
 /-- **A word a block wrote**: an 8-byte write of `v` at offset `o` of region `r`. -/
-theorem Match.wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
@@ -117,7 +117,7 @@ theorem getLsbD_low_zero (q : UInt64) :
     rfl
 
 /-- `subs w8, w0, #3; csel w1, wzr, w8, lo`: the bit count less `3`, saturating. -/
-theorem grind_bits [Labels] (env : Env) (hx : (env.regs .X0).toNat ≤ 64) :
+theorem grind_bits [Kraken.Labels] (env : Env) (hx : (env.regs .X0).toNat ≤ 64) :
     ((Sym.ite (SBool.cmp CmpOp.ult RegWidth.W32 (.reg .X0) (.lit 3)) (.lit 0)
       (.bin BinOp.sub RegWidth.W32 (.reg .X0) (.lit 3))).eval env).toNat =
       (env.regs .X0).toNat - 3 := by
@@ -194,7 +194,7 @@ theorem StackOk.sub (h : StackOk m N)
 
 /-- **A callee's `RcAt`** from its caller's: the constants' bytes the same, its stack inside the
 caller's. -/
-theorem RcAt.sub [Labels] (h : RcAt m N)
+theorem RcAt.sub [Kraken.Labels] (h : RcAt m N)
     (hsp : m'.regs.SP.toBitVec = m.regs.SP.toBitVec - BitVec.ofNat 64 f) (hfN : f + N' ≤ N)
     (hN : N ≤ m.regs.SP.toNat)
     (hsame : ∀ p, InRange rcAddr 192 p → m'.dmem.get? p = m.dmem.get? p) : RcAt m' N' := by

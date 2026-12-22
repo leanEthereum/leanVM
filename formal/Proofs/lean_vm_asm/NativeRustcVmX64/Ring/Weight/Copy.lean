@@ -98,7 +98,7 @@ private structure PairInv (m : MachineData) (t : Nat) (d : MachineData) : Prop w
   rcx : reg d .rcx = BitVec.ofNat 64 (2 * t)
   rdx : reg d .rdx = BitVec.ofNat 64 (2 * (nR m / 2))
 
-private theorem inputPtr [Labels] {m d : MachineData} {n o : Nat} :
+private theorem inputPtr [Kraken.Labels] {m d : MachineData} {n o : Nat} :
     (Sym.ptr 1 (-(o : Int))).eval (E m d [(off (rPtr m) o, n)] 0) = rPtr m := by
   change (rPtr m + BitVec.ofNat 64 o) + BitVec.ofInt 64 (-(o : Int)) = _
   rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_assoc]
@@ -188,7 +188,7 @@ private theorem pairTurn (hp : Placed code k) (h : RingWeightPre m) {t : Nat} {s
     · have he : 2 * (nR m / 2) = 2 * (t + 1) := by omega
       simpa [hz, he] using hpc'
     · have he : 2 * (nR m / 2) ≠ 2 * (t + 1) := by omega
-      have hb : Labels.label label_20 = Host.addrOf (k + b8Offset) := hp.label label_20_at
+      have hb : Kraken.Labels.label! label_20 = Host.addrOf (k + b8Offset) := hp.label label_20_at
       simpa [hz, he, hb] using hpc'
   · intro j hj
     by_cases hlt : j < 2 * t
@@ -244,7 +244,7 @@ private theorem copyEnd (hp : Placed code k) (h : RingWeightPre m) {s : MachineS
     rw [I.live.r13, evenTest]
   simp only [PcOk, ev, Nat.add_assoc, b9_next] at hpc'
   by_cases hev : nR m % 2 = 0
-  · have hb : Labels.label label_5 = Host.addrOf (k + b11Offset) := hp.label label_5_at
+  · have hb : Kraken.Labels.label! label_5 = Host.addrOf (k + b11Offset) := hp.label label_5_at
     refine .done _ ⟨by simpa [hev, hb] using hpc', hc, live, ⟨fun i hi ↦ ?_⟩⟩
     rw [pZero m hi]
     exact old i (by omega)

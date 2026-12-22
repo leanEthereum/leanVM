@@ -34,7 +34,7 @@ def frontDone : List (Sym × Nat) := frontCore ++ knownSpill ++ onesSum ++ [(Rg 
 def entrySpill : List (Sym × Nat) := frontCore ++ [(Rg .r15, 7), (Rg .r11, 8), (Rg .rdi, 9), (Lw 8, 20)] ++ knownSum
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Invariant values at either framework loop. The other loop's count can remain zero. -/
 def frontV (SL : BusLayoutW) (m0 : MachineData) (i j : Nat) : Nat → UInt64

@@ -19,10 +19,10 @@ set_option linter.concreteInstances false
 public section
 
 abbrev MleSpec [Host] := Spec
-  (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+  (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
   MleOfMultilinearEvalPre MleOfMultilinearEvalPost
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem dst_in (h : GkrStepPre a s0 g0 m0) {o n : Nat} (ho : o + n ≤ 1592) {q : BitVec 64}
     (hq : InRange (dst m0 o) n q) : InRange m0.regs.X2.toBitVec gkrStateBytes q :=
@@ -62,7 +62,7 @@ theorem out_keep (h : GkrStepPre a s0 g0 m0) {d d' : DataMem} {o n j : Nat} {bs 
   rw [Sym.inRange_iff hnw, NativeRustcVm.toNat_add_ofNat (by omega), NativeRustcVm.toNat_add_ofNat (by omega)] at hq
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A three-limb load from a known extension word. -/
 theorem load_ew {e : Env} {r o : Nat} {x : EW}
     (hx : EWAt e.mem0 (e.base r + BitVec.ofNat 64 o) x) :
@@ -139,7 +139,7 @@ theorem run_out (h : GkrStepPre a s0 g0 m0) {m : MachineData} (hf : SFr m0 m)
 theorem mle_call (h : GkrStepPre a s0 g0 m0) (hmle : MleSpec)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} {o : Nat} (ho : o + 96 ≤ 1832)
     (hf : SFr m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel ∧ retOf st.data = next)
     {ch y : Array EW} (hch : EWsAt st.data.dmem (loc m0 o) ch.toList)
     (hy : EWsAt st.data.dmem (loc m0 1904) y.toList)
     (hcs : ch.size = 2 ^ m0.regs.X1.toNat) (hyz : y.size = m0.regs.X1.toNat)

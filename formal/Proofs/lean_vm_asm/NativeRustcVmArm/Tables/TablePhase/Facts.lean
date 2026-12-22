@@ -41,13 +41,13 @@ theorem reg_keep {S : SState} {L : List XReg}
     S.reg r = some (.reg r) :=
   beq_iff_eq.mp (List.all_eq_true.mp h r hr)
 
-theorem reg_ptr [Labels] {m m' : MachineData} {b : BitVec 64} {F : Nat}
+theorem reg_ptr [Kraken.Labels] {m m' : MachineData} {b : BitVec 64} {F : Nat}
     {S : SState} {r : XReg} {o : Int}
     (hm : Match (Env.ofMachine m [(b, F)]) S m') (h : S.reg r = some (.ptr 0 o)) :
     (m'.regs.getXReg r).toBitVec = b + BitVec.ofInt 64 o := by
   rw [hm.regs r _ h, eval_ptr0]
 
-theorem reg_add [Labels] {m m' : MachineData} {b : BitVec 64} {F : Nat}
+theorem reg_add [Kraken.Labels] {m m' : MachineData} {b : BitVec 64} {F : Nat}
     {S : SState} {r r' : XReg} {o : Nat}
     (hm : Match (Env.ofMachine m [(b, F)]) S m')
     (h : S.reg r = some (.bin .add .W64 (.reg r') (.lit o))) :

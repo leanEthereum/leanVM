@@ -20,7 +20,7 @@ public section
 @[expose] def st4 (u : Sym) : Sym := .un .trunc .W32 u
 
 /-- **A copy of 20 bytes**: three stores whose values' bytes are the 20 bytes `X`. -/
-theorem copy20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem copy20 [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {b : BitVec 64} {sz o : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + 20 ≤ sz)
     {v1 v2 u3 : Sym} (w1 : covers S.mem 0 o 8 v1 = true) (w2 : covers S.mem 0 (o + 8) 8 v2 = true)
     (w3 : covers S.mem 0 (o + 16) 4 (st4 u3) = true) {X : List UInt8} (hX : X.length = 20)
@@ -52,7 +52,7 @@ theorem copy20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match 
     simpa [show 8 + (8 + 8) = 8 + 8 + 8 from rfl] using a3
 
 /-- **A copy of 20 bytes**, the third store's value `v3` of the 4 bytes. -/
-theorem copy20' [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem copy20' [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {b : BitVec 64} {sz o : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + 20 ≤ sz)
     {v1 v2 v3 : Sym} (w1 : covers S.mem 0 o 8 v1 = true) (w2 : covers S.mem 0 (o + 8) 8 v2 = true)
     (w3 : covers S.mem 0 (o + 16) 4 v3 = true) {X : List UInt8} (hX : X.length = 20)
@@ -76,7 +76,7 @@ theorem copy20' [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match
     simpa [show 8 + (8 + 8) = 8 + 8 + 8 from rfl] using a3
 
 /-- **A copy of 20 bytes into region `j`**, the third store's value `v3` of the 4 bytes. -/
-theorem copy20w [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem copy20w [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {j : Nat} {b : BitVec 64} {sz o : Nat} (hb : env.regions[j]? = some (b, sz)) (ho : o + 20 ≤ sz)
     {v1 v2 v3 : Sym} (w1 : covers S.mem j o 8 v1 = true) (w2 : covers S.mem j (o + 8) 8 v2 = true)
     (w3 : covers S.mem j (o + 16) 4 v3 = true) {X : List UInt8} (hX : X.length = 20)
@@ -137,7 +137,7 @@ theorem bytes_trunc32load {env : Env} {k o : Nat} {bs : List UInt8}
 
 /-- **A copy of 20 bytes selected** by a condition `c` between two sources: the stores' values
 are `ite c` of the sources' values. -/
-theorem sel20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem sel20 [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {b : BitVec 64} {sz o : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + 20 ≤ sz)
     {c : SBool} {t : Bool} (hc : c.eval env = t) {u1 u2 u3 v1 v2 v3 : Sym}
     (w1 : covers S.mem 0 o 8 (.ite c u1 v1) = true)
@@ -162,7 +162,7 @@ theorem sel20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match e
     · simpa [Sym.eval, hc] using eu3
 
 /-- Bytes `d .. d + n` of the 20 bytes at `13688` loaded. -/
-theorem bytes_curLoad [Labels] {env : Env} {X : List UInt8}
+theorem bytes_curLoad [Kraken.Labels] {env : Env} {X : List UInt8}
     (hX : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 13688) X) {d n : Nat} (hd : d + n ≤ X.length)
     (hn : n ≤ 8) :
     (List.range n).map (byteOf ((Sym.load 0 (13688 + d) n).eval env)) = (X.drop d).take n := by
@@ -171,7 +171,7 @@ theorem bytes_curLoad [Labels] {env : Env} {X : List UInt8}
   exact bytes_load this (by simp; omega) hn
 
 /-- Bytes `d .. d + n` of bytes at the frame's offset `o0` loaded. -/
-theorem bytes_frameLoad [Labels] {env : Env} {o0 : Nat} {X : List UInt8}
+theorem bytes_frameLoad [Kraken.Labels] {env : Env} {o0 : Nat} {X : List UInt8}
     (hX : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 o0) X) {d n : Nat} (hd : d + n ≤ X.length)
     (hn : n ≤ 8) :
     (List.range n).map (byteOf ((Sym.load 0 (o0 + d) n).eval env)) = (X.drop d).take n := by
@@ -186,7 +186,7 @@ theorem zeros_at {d : DataMem} {a : BitVec 64} {n : Nat} (h : BytesAt d a (List.
   rwa [List.drop_replicate, List.take_replicate, show min m (n - k) = m by omega] at this
 
 /-- Bytes `d .. d + n` of the 20 bytes at the signature's offset `k` loaded by an indexed load. -/
-theorem bytes_pathLoad [Labels] {env : Env} {k : Nat} {Y : List UInt8} (hv : env.vars 0 = BitVec.ofNat 64 k)
+theorem bytes_pathLoad [Kraken.Labels] {env : Env} {k : Nat} {Y : List UInt8} (hv : env.vars 0 = BitVec.ofNat 64 k)
     (hk : k < 2 ^ 64)
     (hY : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (2188 + k)) Y) {d n : Nat}
     (hd : d + n ≤ Y.length) (hn : n ≤ 8) :

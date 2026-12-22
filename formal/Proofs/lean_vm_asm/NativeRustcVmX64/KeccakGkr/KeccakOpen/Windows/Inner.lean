@@ -138,7 +138,7 @@ private theorem prefix_update (row : Array EW) {start outBit j i : Nat} (scale :
 
 section
 
-variable [Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m d d' : MachineData}
 
 private theorem in_rows (h : PreOk a s inst first claim rho m) {q : BitVec 64}
@@ -370,7 +370,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
       Host.addrOf (k + startOff b) else Host.addrOf (k + doneOff b) := by
     have hbase : W.base 1 = cell m i := rfl
     have hst : W.load 0 88 8 = cell m (start + len) := load_frame hwStop
-    have hlabel : Labels.label (bitLabel b) = Host.addrOf (k + startOff b) := by
+    have hlabel : Kraken.Labels.label! (bitLabel b) = Host.addrOf (k + startOff b) := by
       cases b
       · exact label_of_infix hp b23_in_code rfl
       · exact label_of_infix hp b30_in_code rfl

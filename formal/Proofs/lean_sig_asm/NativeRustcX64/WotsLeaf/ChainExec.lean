@@ -41,7 +41,7 @@ def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 /-- The frame's regions and region 4, `PK.seed`, RSP the base, the registers `k`. -/
 def frameStateS (k : List (Reg64 × Sym)) : SState :=
   ((Sym.init [frameRegion, 16, 8, 8, 20] ((.rsp, .ptr 0 0) :: k) [] []
-    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0),
+    (Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0),
       (.load 0 192 8, 4, 0)])).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes 3 0 8
         (.label "memset")
 

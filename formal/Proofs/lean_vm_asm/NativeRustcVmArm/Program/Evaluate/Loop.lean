@@ -138,7 +138,7 @@ private theorem advance (hp : Placed code k) (h : P m0) (h64 : pN m0 < 64)
     hd ▸ hs.out, hd ▸ hs.cur, hd ▸ hs.low⟩
 
 private theorem callMul (hp : Placed code k) (h : P m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {s : MachineState} (hs : LS m0 b acc s.data) (hpc : s.pc = Host.addrOf (k + b8Offset))
     {w v : EW} (hw : EWAt s.data.dmem (fb m0 + BitVec.ofNat 64 24) w)
     (hv : EWAt s.data.dmem (fb m0 + BitVec.ofNat 64 80) v) :
@@ -201,7 +201,7 @@ private theorem callMul (hp : Placed code k) (h : P m0)
   exact he w v hw' hcopy
 
 private theorem result7 (hp : Placed code k) (h : P m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h64 : pN m0 < 64) (hb : b < 2 ^ hN m0) {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b7Offset)) {x : Option (EW × Nat)}
     (hs : BlockResult m0 b acc.1 (eqEval (selectorPoint b (hpt m0).size) (hpt m0)) x s.data)
@@ -258,11 +258,11 @@ private theorem result7 (hp : Placed code k) (h : P m0)
 
 /-- The blocks' loop, by the number of blocks left. -/
 theorem loop (hp : Placed code k) (h : P m0)
-    (hef : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hbv : Spec (Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h64 : pN m0 < 64) : ∀ n b (acc : EW × Nat) (s : MachineState),
     2 ^ hN m0 - b = n → b < 2 ^ hN m0 → acc.2 ≤ wN m0 →
     resE m0 = rest (prg m0) (lowW m0) (hpt m0) b acc →

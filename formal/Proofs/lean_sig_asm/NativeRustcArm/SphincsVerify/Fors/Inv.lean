@@ -143,7 +143,7 @@ theorem Ex.of_out {r : Run} {c : Nat} {m m₁ : MachineData} (h : Ex r c m) (hou
   · exact hout 16056 _ (by rw [hr]; omega) (by unfold OutW; omega) h.roots
 
 section
-variable {r : Run} {c : Nat} [Labels]
+variable {r : Run} {c : Nat} [Kraken.Labels]
 
 /-- A block keeping `Fix`'s registers, as the atoms they are. -/
 def KeepsF (S : SState) : Prop :=
@@ -153,7 +153,7 @@ theorem Fix.of_block {m m₁ : MachineData} {S : SState} (h : Fix r m)
     (hm : Match (r.env m) S m₁) (hk : KeepsF S) : Fix r m₁ :=
   ⟨regIs_keep hm hk.1 h.x20, regIs_keep hm hk.2 h.x24⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Fix.of_saved {m₁ m₂ : MachineData} (h : Fix r m₁) (hS : Saved m₁ m₂) : Fix r m₂ :=
   ⟨regIs_of_saved hS (by decide) h.x20, regIs_of_saved hS (by decide) h.x24⟩
 
@@ -175,7 +175,7 @@ theorem BeIn.move {m m₁ : MachineData} {vars : Nat → BitVec 64} {S : SState}
   rw [UInt64.toBitVec_inj.mp (this.trans rfl)]
   exact h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem BeIn.of_saved {m₁ m₂ : MachineData} {x : XReg} (hS : Saved m₁ m₂)
     (hx : calleeSaved x = true) (h : BeIn r m₁ x) : BeIn r m₂ x := by
   unfold BeIn at *
@@ -194,14 +194,14 @@ theorem LeafRegs.of_block {m m₁ : MachineData} {S : SState}
     regIs_keep hm hk.2.2.2.1 h.x22, h.x23.keep hm hk.2.2.2.2.1, regIs_keep hm hk.2.2.2.2.2.1 h.x25,
     regIs_keep hm hk.2.2.2.2.2.2 h.x26⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem LeafRegs.of_saved {m₁ m₂ : MachineData} (h : LeafRegs r c m₁)
     (hS : Saved m₁ m₂) : LeafRegs r c m₂ :=
   ⟨h.fix.of_saved hS, regIs_of_saved hS (by decide) h.x19, regIs_of_saved hS (by decide) h.x21,
     regIs_of_saved hS (by decide) h.x22, BeIn.of_saved hS (by decide) h.x23,
     regIs_of_saved hS (by decide) h.x25, regIs_of_saved hS (by decide) h.x26⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `PK.seed` in the frame. -/
 theorem seed_mem {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 72) r.seed := by
   have := bytesAt_slice' h.1 0 20

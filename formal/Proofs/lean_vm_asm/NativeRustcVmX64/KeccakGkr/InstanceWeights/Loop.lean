@@ -17,7 +17,7 @@ abbrev weightsOff : Nat := 24
 abbrev weightsN : Nat := 384
 
 /-- The two loop inputs and the frame at the start of the outer loop. -/
-structure LoopInput [Labels] (d : MachineData) (f : BitVec 64) (s : EW) : Prop where
+structure LoopInput [Kraken.Labels] (d : MachineData) (f : BitVec 64) (s : EW) : Prop where
   frameMap : NativeRustcVm.Mapped d.dmem f 1032
   frameNw : NativeRustcVm.NoWrap f 1032
   embedMap : NativeRustcVm.Mapped d.dmem embedRegion.addr 128

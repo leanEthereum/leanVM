@@ -63,7 +63,7 @@ theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResul
 
 /-- **The bytecode's claim**, from `b19`: the function returns phase 8's result. -/
 theorem callEval (hp : Placed code k)
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b19Offset))

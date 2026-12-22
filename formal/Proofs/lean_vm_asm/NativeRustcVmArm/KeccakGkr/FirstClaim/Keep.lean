@@ -22,7 +22,7 @@ open NativeRustcVm.KeccakGkr (claimBytes weightsBytes)
 public section
 
 /-- **Bytes a block did not write**: every write of region `r` misses the `n` bytes from `o`. -/
-theorem written_same [Labels] {env : Env} {S : SState} {m m' : MachineData}
+theorem written_same [Kraken.Labels] {env : Env} {S : SState} {m m' : MachineData}
     (hm : Match env S m') (hwf : env.WF) (hd : m.dmem = env.mem0) {r : Nat} {b : BitVec 64}
     {sz o n : Nat} (hb : env.regions[r]? = some (b, sz)) (hnw : b.toNat + sz ≤ 2 ^ 64)
     (hon : o + n ≤ sz) (hS : ∀ w ∈ S.mem, w.r = r ∧ (w.off + w.n ≤ o ∨ o + n ≤ w.off)) :
@@ -37,7 +37,7 @@ theorem written_same [Labels] {env : Env} {S : SState} {m m' : MachineData}
   rw [e] at h1 h2
   omega
 
-variable [Labels] {inst segment output : Array EW} {m0 st : MachineData}
+variable [Kraken.Labels] {inst segment output : Array EW} {m0 st : MachineData}
 
 /-- **Frame bytes kept** by a change in a callee's stack below the body's SP, in the written
 regions and in the frame's bytes `o'` to `o' + n'` apart from them. -/
@@ -110,7 +110,7 @@ theorem local_same_out (hpre : FirstClaimPre inst segment output m0) {d d' : Dat
         rw [toNat_add_ofNat' (by omega)]
         omega) hj
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The result's bytes kept** by a change in its bytes `o'` to `o' + n'` apart from them. -/
 theorem out_same {d d' : DataMem} {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     {o n o' n' : Nat} (hon : o + n ≤ 1152) (hon' : o' + n' ≤ 1152) (hdis : o + n ≤ o' ∨ o' + n' ≤ o)

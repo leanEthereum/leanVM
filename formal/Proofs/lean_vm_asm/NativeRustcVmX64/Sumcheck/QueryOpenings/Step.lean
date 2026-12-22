@@ -22,7 +22,7 @@ public section
 theorem slots_hi : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
   {o : Nat}
 
 theorem fQ_nat (L : Lay m0 a) : (fQ m0).toNat = (rspOf m0).toNat - 208 :=

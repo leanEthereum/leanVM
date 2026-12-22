@@ -111,9 +111,9 @@ private abbrev turnPc (k j : Nat) : Int64 :=
   Host.addrOf (k + if h : j < 32 then callO ⟨j,h⟩ else b35Offset)
 
 private theorem runTurns (hp : Placed code k) (h : RingTargetPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = turnPc k 0) (hs : Turns m0 st.data) :
     Eventually (step1 Host.exe) (Goal m0) st := by
   refine Sym.loop (fun n st ↦ ∃ j, j ≤ 32 ∧ n = 32 - j ∧ st.pc = turnPc k j ∧ AtCall m0 j st.data)
@@ -133,11 +133,11 @@ public section
 
 /-- `ring_target` needs only Psi, the two field primitives, and polynomial evaluation. -/
 theorem ringTarget_spec (hp : Placed code k)
-    (hpsi : Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) RingTargetPre RingTargetPost := by
+    (hpsi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) RingTargetPre RingTargetPost := by
   intro m0 h
   refine (image_entry hp h).bind fun st ⟨hpc, hI⟩ ↦ ?_
   refine (imageLoop hp h hpsi hpc hI).bind fun st' ⟨hpc', hT⟩ ↦ ?_

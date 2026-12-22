@@ -90,7 +90,7 @@ end
 public section
 
 /-- The tail writes exactly three limbs to each entry. -/
-theorem ewAt_of_writes [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem ewAt_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hle : 24 ≤ sz)
     {v : Nat → Sym} (hw : ∀ o ∈ ([0, 8, 16] : List Nat), ∀ i < 8,
       findWrite r (o + i) S.mem = some (v o, i)) :
@@ -160,8 +160,8 @@ theorem pair_step {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : La
     (hPQ : P ≠ Q) (hPC : P ≠ C) (hP20 : P ≠ .X20) (hQ20 : Q ≠ .X20)
     (hC20 : C ≠ .X20)
     (hhd : hd.IsInfixAt Host.prog kh) (htl : tl.IsInfixAt Host.prog (kh + hd.length))
-    (hlb : Labels.label lb = Host.addrOf kh)
-    (hmul : Spec (Labels.label lm) ScaledMulPre ScaledMulPost)
+    (hlb : Kraken.Labels.label! lb = Host.addrOf kh)
+    (hmul : Spec (Kraken.Labels.label! lm) ScaledMulPre ScaledMulPost)
     (hhx : exec hd (hdS P) = some (S1, .call lm)) (hhf : hdOk P S1 = true)
     (htx : exec tl (tlS P Q) = some (S2, .cond (.not (.cmp .eq .W64 (.reg C) (.lit 1))) lb))
     (htf : tlOk P Q C S2 = true)
@@ -447,8 +447,8 @@ theorem pairs {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : Label}
     (hPQ : P ≠ Q) (hPC : P ≠ C) (hP20 : P ≠ .X20) (hQ20 : Q ≠ .X20)
     (hC20 : C ≠ .X20)
     (hhd : hd.IsInfixAt Host.prog kh) (htl : tl.IsInfixAt Host.prog (kh + hd.length))
-    (hlb : Labels.label lb = Host.addrOf kh)
-    (hmul : Spec (Labels.label lm) ScaledMulPre ScaledMulPost)
+    (hlb : Kraken.Labels.label! lb = Host.addrOf kh)
+    (hmul : Spec (Kraken.Labels.label! lm) ScaledMulPre ScaledMulPost)
     (hhx : exec hd (hdS P) = some (S1, .call lm)) (hhf : hdOk P S1 = true)
     (htx : exec tl (tlS P Q) = some (S2, .cond (.not (.cmp .eq .W64 (.reg C) (.lit 1))) lb))
     (htf : tlOk P Q C S2 = true)

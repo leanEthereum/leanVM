@@ -101,13 +101,13 @@ theorem geo {m0 : MachineData} (hpre : KpowPre m0) : Geo m0 32 kpowStack :=
 
 omit [Host] in
 /-- A register a block from `regS` sets to a register's value. -/
-theorem keep [Labels] {d : MachineData} {S : SState} {st : MachineData}
+theorem keep [Kraken.Labels] {d : MachineData} {S : SState} {st : MachineData}
     (hm : Match (Env.ofMachine d []) S st) {r r' : XReg} (h : S.reg r = some (.reg r')) :
     st.regs.getXReg r = d.regs.getXReg r' :=
   UInt64.toBitVec_inj.mp (hm.regs r _ h)
 
 /-- **From the head to `.LKpow_2`.** -/
-theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+theorem head_step (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 m1 : MachineData} (hpre : KpowPre m0) {n : BitVec 64} {st : MachineState}
     (hH : Head m0 m1 k n st) : Eventually (step1 Host.exe) (Mid m0 m1 k n) st := by
   have g := geo hpre
@@ -165,7 +165,7 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
 
 /-- **From `.LKpow_2`**: the base squared, then back to the head with `n >>> 1` or returned. -/
 theorem mid_step (hp : Placed code k)
-    (hksq : Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KpowPre m0) (hsl : Slots m0 m1 32 slots) {n : BitVec 64}
     {st : MachineState} (hM : Mid m0 m1 k n st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Head m0 m1 k (n >>> 1) st') st := by
@@ -232,12 +232,12 @@ theorem shr_lt {n : BitVec 64} (h : n ≠ 0) : (n >>> 1).toNat < n.toNat := by
   omega
 
 /-- **`kpow` computes `2^n`.** -/
-theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost := by
+theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost := by
   intro m0 hpre
   have g := geo hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kpow.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.Kpow.entryOffset) NativeRustcVmArm.Vm.Kpow.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kpow.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.Kpow.entryOffset) NativeRustcVmArm.Vm.Kpow.entry_at]
   refine prologue (used := used) (slots := slots) g (hb0 hp) run_b0 rfl (by decide +kernel)
     (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have h10 : st1.data.regs.X0 = m0.regs.X0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl)

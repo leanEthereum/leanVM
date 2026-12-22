@@ -17,7 +17,7 @@ open NativeRustcVm.Layout (Same)
 
 @[expose] public section
 
-abbrev ReadSpec [Host] := ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
+abbrev ReadSpec [Host] := ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)
   (ReadScalarPre a s) (ReadScalarPost a s)
 
 abbrev batchLocals : List (Nat × Nat) := [(logOff, 8), (instOff, 8), (outputValueOff, 24), (inputValueOff, 24)]
@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {m : MachineData} {a : Region} {s tr : TState} {inst v
 
 omit [Host] in
 /-- Preserve a local slice whose bytes are outside all writes of the symbolic block. -/
-theorem block_local_same [Labels] {d' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem block_local_same [Kraken.Labels] {d' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {T : SState} (hwf : (frontEnv m d rs ret).WF) (hm : Match (frontEnv m d rs ret) T d')
     (hin : writesIn T = true) {j n : Nat} (hn : j + n ≤ frameSize + 8)
     (hmiss : ∀ i ∈ List.range n, ∀ w ∈ T.mem, w.r = 0 → w.off + w.n ≤ j + i ∨ j + i < w.off) :
@@ -59,7 +59,7 @@ theorem Batched.keep {d' : MachineData} {tr' : TState} (h : Batched m a tr ow ov
   · rw [Array.length_toList, h.inLen]
 
 omit [Host] in
-theorem batch_tape_scratch [Labels] {d' : MachineData} {S o j n : Nat}
+theorem batch_tape_scratch [Kraken.Labels] {d' : MachineData} {S o j n : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m j n, tRegion m])
     (hj : o + 8 ≤ j) (hn : j + n ≤ frameSize + 8) (hp : 0 < n) :
     Same d.dmem d'.dmem (keccakScratch m) scratchBytes := by

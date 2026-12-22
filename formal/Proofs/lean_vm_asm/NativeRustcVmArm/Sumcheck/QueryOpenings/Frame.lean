@@ -62,7 +62,7 @@ theorem leaf_stack_le : keccak256WordsLeafStack ≤ queryOpeningsStack - frameBy
 
 theorem climb_stack_le : climbLevelStack ≤ queryOpeningsStack - frameBytes := by decide
 
-variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
 
 theorem pre_tstate (h : QueryOpeningsPre a s Q m0) : TStateAt m0.dmem (transcript m0) a s := h.2.2.1
 
@@ -89,7 +89,7 @@ theorem frame_work (h : QueryOpeningsPre a s Q m0) {p : BitVec 64}
     (hp : InRange (fb m0) frameBytes p) : Work m0 p :=
   Or.inr (Or.inr (inRange_frame_stack h.1.2.1 frame_le hp))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Work.out {p : BitVec 64} (h : Work m0 p) : Out m0 p := Or.inr h
 
 end

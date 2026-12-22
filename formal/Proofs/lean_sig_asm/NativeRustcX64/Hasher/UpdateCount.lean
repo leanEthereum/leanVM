@@ -31,7 +31,7 @@ def counted (m0 : MachineData) (c : Nat) (Hc : List UInt8) : List UInt8 :=
   writeAt (copied m0 c Hc) 336 (wordBytes (bufLen Hc + takeN m0 c Hc).toUInt64)
 
 /-- At the absorption (`b7`): the buffer is full. -/
-structure Full [Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
+structure Full [Kraken.Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c ≤ nOf m0
   rbx : reg m .rbx = BitVec.ofNat 64 (nOf m0 - c)

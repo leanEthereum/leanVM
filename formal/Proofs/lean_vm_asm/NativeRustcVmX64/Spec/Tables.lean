@@ -101,7 +101,7 @@ def ReadIn (m : MachineData) (x : BitVec 64) (n N : Nat) (ws : List NativeRustcV
   Readable m x n ∧ OffStack m x n N ∧ ∀ w ∈ ws, Apart x n w.addr w.size
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `TABLES` at its label, apart from the `N` bytes of stack below RSP and the return address. -/
 def TablesAt (m : MachineData) (N : Nat) : Prop := RodataAt m N

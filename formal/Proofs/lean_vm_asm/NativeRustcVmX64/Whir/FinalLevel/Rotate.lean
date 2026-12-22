@@ -77,7 +77,7 @@ private theorem basis_local_apart (c : Ctx a s level ba b w rounds m)
 
 /-- Run `BasisW::eval` on the rotated point, spilling the old claim and tail pointer first. -/
 theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
+    (hbw : ∀ ba b, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
     {st : MachineState} {base : MachineData} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b27Offset)) (I : PointAt a m base st.data folded tail w claim t)
     (hfold : folded.size ≤ 32) {R : MachineState → Prop}

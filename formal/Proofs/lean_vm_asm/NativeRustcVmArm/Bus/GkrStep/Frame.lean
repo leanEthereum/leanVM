@@ -35,12 +35,12 @@ abbrev SFr (m0 : MachineData) := Fr m0 2096 gkrStepStack slots keep (outs m0)
 abbrev run0 (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) : Option (GkrStateW × TState) :=
   (gkrStep m0.regs.X1.toNat g0).run s0
 
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (st : MachineState) : Prop := st.pc = retOf m0 ∧ GkrStepPost a s0 g0 m0 st.data
 
-abbrev envF [Labels] (m0 m : MachineData) := Env.ofMachine m [(base m0 2096, 2096)]
+abbrev envF [Kraken.Labels] (m0 m : MachineData) := Env.ofMachine m [(base m0 2096, 2096)]
 
-abbrev envP [Labels] (m0 m : MachineData) := Env.ofMachine m [(base m0 2096, 2096), (m0.regs.X2.toBitVec, 1592)]
+abbrev envP [Kraken.Labels] (m0 m : MachineData) := Env.ofMachine m [(base m0 2096, 2096), (m0.regs.X2.toBitVec, 1592)]
 
 end
 
@@ -89,7 +89,7 @@ theorem orr_one (x : UInt64) (h : x.toNat = 1 ∨ x.toNat = 2) :
   · rw [show x = 2 from UInt64.toNat_inj.mp h]; decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_stack (h : GkrStepPre a s0 g0 m0) : StackOk m0 gkrStepStack := h.1
 theorem pre_ts (h : GkrStepPre a s0 g0 m0) : TStateAt m0.dmem m0.regs.X0.toBitVec a s0 := h.2.2.1
@@ -158,7 +158,7 @@ theorem keep_ts (h : GkrStepPre a s0 g0 m0) {m m' : MachineData} (hf : SFr m0 m)
 end
 
 section
-variable [Labels] {m0 m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
+variable [Kraken.Labels] {m0 m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
 
 /-- The value of a statically formed frame pointer. -/
 theorem reg_loc {r : XReg} {o : Nat}
@@ -203,7 +203,7 @@ theorem Args.call {m0 m m' : MachineData} {n : Nat} (ha : Args m0 n m)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-theorem Args.block [Labels] {m0 m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)} {n : Nat}
+theorem Args.block [Kraken.Labels] {m0 m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)} {n : Nat}
     (ha : Args m0 n m) (hm : Match (Env.ofMachine m rs) S m')
     (h : [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25].all (fun r ↦ S.reg r == some (.reg r)) = true) :
     Args m0 n m' := ha.keep fun r hr ↦ reg_of hm (beq_iff_eq.mp (List.all_eq_true.mp h r hr))
@@ -218,7 +218,7 @@ theorem ClaimRegs.call {m m' : MachineData} {cl : EW} (hc : ClaimRegs cl m)
   ⟨(h .X28 rfl).trans hc.c0, (h .X27 rfl).trans hc.c1, (h .X26 rfl).trans hc.c2⟩
 
 /-- At the first read, the sumcheck's claim is in registers and its point is in the frame. -/
-structure AtChildren [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtChildren [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (c cl : EW) (xs : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m
@@ -230,7 +230,7 @@ structure AtChildren [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : Gkr
   run : run0 s0 g0 m0 = gkrChildren m0.regs.X1.toNat c cl xs s
 
 /-- At the first multilinear evaluation, all three child slices and both points are live. -/
-structure AtEval [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtEval [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs ys h0 h1 h2 : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m

@@ -99,7 +99,7 @@ theorem S_getD_bl {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Machi
   simp [fws_size, List.getElem?_eq_getElem hi]
 
 section
-variable [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
+variable [Kraken.Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
 
 /-- The two loader slots used by the layout and its offsets callee. -/
 theorem pre_got (h : BusLayoutPre L bl m0) :
@@ -115,7 +115,7 @@ theorem got_byte (h : BusLayoutPre L bl m0) {d : MachineData}
       (NativeRustcVm.InRange (stackBelow m0 busLayoutStack) busLayoutStack))
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {i : Nat} (hi : i < 8) :
     d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (byteOf (Labels.label l).toBitVec i) := by
+      some (byteOf (Kraken.Labels.label! l).toBitVec i) := by
   rw [get_keep h.1 hs ((pre_got h).1 l hl).2.2.1 ((pre_got h).1 l hl).2.1 hi]
   exact (pre_got h).byte hl hi
 
@@ -138,7 +138,7 @@ theorem match_got (h : BusLayoutPre L bl m0) {d : MachineData}
   have hm := match_ofMachine (m := d)
     (regions := [(fb m0, 1976), (gotAddr l, 8)]) (vars := vars) (ret := ret)
     (sregions := [1976, 8]) (known := [(.rsp, .ptr 0 o)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨hsp, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)

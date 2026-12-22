@@ -25,7 +25,7 @@ variable {m0 : MachineData} [Host] {k : Nat}
 
 omit [Host] in
 /-- `out` (`oS`'s regions with the frame). -/
-theorem match_oS [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st)
+theorem match_oS [Kraken.Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st)
     (hx0 : st.regs.X0 = m0.regs.X0) :
     Match (Env.ofMachine st [(fb m0, 224), (oA m0, 32)]) oS st :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st F_le rfl, rfl, nofun, trivial⟩
@@ -45,7 +45,7 @@ theorem fail12 (hp : Placed code k) (h : P m0) {st : MachineState}
   rw [← after_eq run_b12] at hm
   have hfr' := out_block h hfr hm₀ hm hwf rfl hk12 rfl (by decide) hall12
   refine exit14 hp h (hpc'.trans (by
-    rw [show Labels.label label_10 = Host.addrOf (k + b14Offset) from
+    rw [show Kraken.Labels.label! label_10 = Host.addrOf (k + b14Offset) from
       hp.label (j := b14Offset) label_10_at])) hfr' ?_
   rw [hres]
   have := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 0)
@@ -54,7 +54,7 @@ theorem fail12 (hp : Placed code k) (h : P m0) {st : MachineState}
   exact this
 
 omit [Host] in
-private theorem min13 [Labels] {env : Env} {n : Nat} (hx : (env.regs .X4).toNat = n) :
+private theorem min13 [Kraken.Labels] {env : Env} {n : Nat} (hx : (env.regs .X4).toNat = n) :
     (Sym.ite (.cmp .ult .W64 (.reg .X4) (.lit 13)) (.reg .X4) (.lit 13)).eval env =
       BitVec.ofNat 64 (min n 13) := by
   sym_simp
@@ -145,7 +145,7 @@ private theorem start4 (hp : Placed code k) (h : P m0) {st : MachineState}
     hm.regs .X29 _ rfl, hout', hcur, hlow'⟩
 
 private theorem start2 (hp : Placed code k) (h : P m0)
-    (hks : Spec (Labels.label NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
+    (hks : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (hfr : Fr m0 st.data)
     (hx0 : st.data.regs.X0 = m0.regs.X0) (hx2 : st.data.regs.X2 = m0.regs.X2)
@@ -251,7 +251,7 @@ private theorem start2 (hp : Placed code k) (h : P m0)
 
 /-- **From the entry to the loop**: the result of a failed check, or the invariant before block `0`. -/
 theorem start5 (hp : Placed code k) (h : P m0)
-    (hks : Spec (Labels.label NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
+    (hks : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost) :
     Eventually (step1 Host.exe) (fun st ↦ Goal m0 st ∨ (pN m0 < 64 ∧
       st.pc = Host.addrOf (k + b5Offset) ∧ LS m0 0 (0, programHeader) st.data ∧
@@ -281,7 +281,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
   by_cases h64 : pN m0 < 64
   swap
   · simp only [h64, decide_false, Bool.not_false, ↓reduceIte] at hpc1
-    rw [show Labels.label label_8 = Host.addrOf (k + b12Offset) from
+    rw [show Kraken.Labels.label! label_8 = Host.addrOf (k + b12Offset) from
       hp.label (j := b12Offset) label_8_at] at hpc1
     exact (fail12 hp h hpc1 hfr1 hx0 (resE_none fun h' ↦ h64 h'.1)).mono fun _ g ↦ .inl g
   simp only [h64, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc1

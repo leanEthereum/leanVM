@@ -20,11 +20,11 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem programBlockValue : Spec (label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
+theorem programBlockValue : Spec (Kraken.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
     ProgramBlockValuePre ProgramBlockValuePost :=
   Program.BlockValue.programBlockValue_spec (placed_ProgramBlockValue hP) (kmul hP)
 
-theorem programEvaluate : Spec (label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
+theorem programEvaluate : Spec (Kraken.label! NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
     ProgramEvaluatePre ProgramEvaluatePost :=
   Program.Evaluate.programEvaluate_spec (placed_ProgramEvaluate hP) (eqKernelScaled hP)
     (eqEvalFn hP) (programBlockValue hP) (ewMul hP)

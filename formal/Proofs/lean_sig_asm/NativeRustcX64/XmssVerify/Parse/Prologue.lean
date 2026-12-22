@@ -49,7 +49,7 @@ end
 
 public section
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The places the prologue's writes cover are in the stack area (`entryWrites`). -/
 theorem written_stack (hpre : r.Pre) {env : Env}

@@ -119,7 +119,7 @@ theorem sub_apply {x : BitVec 64} {c : Nat} (h : c ≤ x.toNat) :
   exact sub_lit rfl h
 
 /-- **A block writing nothing** keeps the frame and memory. -/
-theorem Fr.of_noWrite [Labels] {m0 st st' : MachineData} (hS : StackOk m0 928)
+theorem Fr.of_noWrite [Kraken.Labels] {m0 st st' : MachineData} (hS : StackOk m0 928)
     {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st rs) S₀ st) (hm : Match (Env.ofMachine st rs) S₁ st')
     (hwf : (Env.ofMachine st rs).WF) (hk : keepsAll S₀ S₁ keptRegs = true) :
@@ -130,7 +130,7 @@ theorem Fr.of_noWrite [Labels] {m0 st st' : MachineData} (hS : StackOk m0 928)
     (fun p _ ↦ by rw [hd]) (fun q _ i _ ↦ by rw [hd]), hd⟩
 
 /-- At an epilogue: the frame (region 0), SP its base. -/
-theorem Fr.exit_match [Labels] {m0 st : MachineData} (hS : StackOk m0 928) (hb : Fr m0 st) :
+theorem Fr.exit_match [Kraken.Labels] {m0 st : MachineData} (hS : StackOk m0 928) (hb : Fr m0 st) :
     (Env.ofMachine st [(fb m0, 928)]).WF ∧ Match (Env.ofMachine st [(fb m0, 928)]) exitS st := by
   obtain ⟨hmap, hnw, -⟩ := Arrays.frame_ok hS (Nat.le_refl 928)
   refine ⟨Arrays.wf_one (fun i hi ↦ hb.kept _ (hmap i hi)) hnw,

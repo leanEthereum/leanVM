@@ -13,7 +13,7 @@ namespace NativeRustcX64.Sym
 
 public section
 
-variable [Labels] {env : Env} {w : Width}
+variable [Kraken.Labels] {env : Env} {w : Width}
 
 theorem flagsOk_bit {f : SFlags} {st : StatusFlags} (hf : FlagsOk env f st)
     (a b : Sym) (status : StatusFlags) :
@@ -27,7 +27,7 @@ theorem flagsOk_bit {f : SFlags} {st : StatusFlags} (hf : FlagsOk env f st)
   rw [eval_mkCmp]
   rfl
 
-theorem ok_bt (base : Reg w) (offset : BitOffset w) : OpOk env (.bt base offset) := by
+theorem ok_bt (base : Reg w) (offset : Operand w) : OpOk env (.bt (.reg base) offset) := by
   intro S S' x m p _ hm h _
   change Step.bt base offset S = some (S', x) at h
   by_cases hw : (w == .W8) = true
@@ -37,13 +37,13 @@ theorem ok_bt (base : Reg w) (offset : BitOffset w) : OpOk env (.bt base offset)
     obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
     cases h
-    dsimp only [Operation.interp]
-    rw [ite_neg hw]
-    refine hm.bitOffset hb p ?_
-    rw [hm.getR ha]
-    exact fun status => done_fall (hm.setFlags _ (flagsOk_bit hm.flags a b status))
+    dsimp only [Operation.interp, MachineData.bitTest]
+    refine hm.bitOffset hb p fun i hi => ?_
+    intro status
+    rw [hm.getR ha, hi]
+    exact done_fall (hm.setFlags _ (flagsOk_bit hm.flags a b status))
 
-theorem ok_bts (base : Reg w) (offset : BitOffset w) : OpOk env (.bts base offset) := by
+theorem ok_bts (base : Reg w) (offset : Operand w) : OpOk env (.bts (.reg base) offset) := by
   intro S S' x m p _ hm h _
   change Step.bts base offset S = some (S', x) at h
   by_cases hw : (w == .W8) = true
@@ -54,11 +54,10 @@ theorem ok_bts (base : Reg w) (offset : BitOffset w) : OpOk env (.bts base offse
     obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨S₁, hS, h⟩ := Option.bind_eq_some_iff.mp h
     cases h
-    dsimp only [Operation.interp]
-    rw [ite_neg hw]
-    refine hm.bitOffset hb p ?_
-    rw [hm.getR ha]
+    dsimp only [Operation.interp, MachineData.bitTest]
+    refine hm.bitOffset hb p fun i hi => ?_
     intro status
+    rw [hm.getR ha, hi]
     refine done_fall ((hm.setFlags _ (flagsOk_bit hm.flags a b status)).setR hS ?_)
     rw [eval_mkBin]
     rfl

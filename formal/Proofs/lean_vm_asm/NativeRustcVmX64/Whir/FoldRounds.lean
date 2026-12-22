@@ -157,10 +157,10 @@ private theorem fold_state (h : FoldRoundsPre a s w m) {call d e : MachineData}
 /-- The native fold rounds resize the existing alpha buffer, run the plain sumcheck once,
 and install its claim only when that call returns `Some`. -/
 theorem foldRounds_spec (hp : Placed code k)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) :
-    Spec (Labels.label entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
+    Spec (Kraken.Labels.label! entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
   intro m h
   let cctx := context h
   refine (enter hp h).bind fun call ⟨hl, hn, hh⟩ ↦ ?_

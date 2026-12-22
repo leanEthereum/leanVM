@@ -83,7 +83,7 @@ theorem COk.spec {l : Label} {ds : List Directive} {T T' : SState} {sizes : List
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- An empty list of aliases holds. -/
 theorem alOk_nil : ∀ x r o, ([] : List (Sym × Nat × Int)).lookup x = some (r, o) →
@@ -106,13 +106,13 @@ theorem alOk_cons {l : List (Sym × Nat × Int)} {x : Sym} {r : Nat} {o : Int}
 
 end
 
-theorem noAl [Labels] {T : SState} (hT : T.aliases = []) {env : Env} : AliasesOk T env := by
+theorem noAl [Kraken.Labels] {T : SState} (hT : T.aliases = []) {env : Env} : AliasesOk T env := by
   intro x r o hx
   rw [hT] at hx
   cases hx
 
 /-- **The same state under a template with the same registers and writes**, in other windows. -/
-theorem Bnd.sw [Labels] {rs rs' : List (BitVec 64 × Nat)} {wr wr' : Nat → Bool}
+theorem Bnd.sw [Kraken.Labels] {rs rs' : List (BitVec 64 × Nat)} {wr wr' : Nat → Bool}
     {T T' : SState} {vals : Nat → BitVec 64} {m : MachineData}
     (hB : Bnd m0 F N rs wr T vals m) (hok : SwOk T T' = true)
     (hsz : T'.regions = (F + 8) :: rs'.map Prod.snd)
@@ -212,7 +212,7 @@ theorem jfall {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64
 theorem jjump {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64 × Nat)}
     {wr : Nat → Bool} (h : Lay m0 F N rs) {ds : List Directive} {off off' : Nat}
     (hds : ds.IsInfixAt code off) (hne : ds ≠ []) {l : Label}
-    (hl : Labels.label l = Host.addrOf (k + off'))
+    (hl : Kraken.Labels.label! l = Host.addrOf (k + off'))
     {T T' : SState} {vals vals' : Nat → BitVec 64} {L LW : List (Nat × Sym)}
     (hok : JOk F ds T T' (.jump l) ((F + 8) :: rs.map Prod.snd) wr L LW = true)
     {I I' : MachineData → Prop}
@@ -236,7 +236,7 @@ condition `b` (`hc`), the invariant on each side (`hI`). -/
 theorem jcond {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64 × Nat)}
     {wr : Nat → Bool} (h : Lay m0 F N rs) {ds : List Directive} {off off' next : Nat}
     (hds : ds.IsInfixAt code off) (hne : ds ≠ []) (hnext : off + ds.length = next) {l : Label}
-    (hl : Labels.label l = Host.addrOf (k + off'))
+    (hl : Kraken.Labels.label! l = Host.addrOf (k + off'))
     {T T' : SState} {vals vals' : Nat → BitVec 64} {c : SBool} {L LW : List (Nat × Sym)}
     (hok : JOk F ds T T' (.cond c l) ((F + 8) :: rs.map Prod.snd) wr L LW = true)
     {I I' : MachineData → Prop} {b : Bool}
@@ -265,7 +265,7 @@ stack, its precondition from the call's state, `hP`) changes only its stack (`hQ
 what it returns there (`hrax`, `hrdx`); the invariant through the block and the callee (`hI`). -/
 theorem cstep {code : List Directive} (hp : Placed code k) {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {S : Nat} (hS : F + S ≤ N)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {S : Nat} (hS : F + S ≤ N)
     {rs : List (BitVec 64 × Nat)} {wr : Nat → Bool} (h : Lay m0 F N rs) {ds : List Directive}
     {off next : Nat} (hds : ds.IsInfixAt code off) (hne : ds ≠ [])
     (hnext : off + ds.length = next) {T T' : SState} {vals vals' : Nat → BitVec 64}
@@ -314,7 +314,7 @@ theorem cstep {code : List Directive} (hp : Placed code k) {l : Label}
 the stack or the writable windows, not in the next template's writes, `hWT`). -/
 theorem cstepW {code : List Directive} (hp : Placed code k) {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {S : Nat} (hS : F + S ≤ N)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {S : Nat} (hS : F + S ≤ N)
     {rs : List (BitVec 64 × Nat)} {wr : Nat → Bool} (h : Lay m0 F N rs) {ds : List Directive}
     {off next : Nat} (hds : ds.IsInfixAt code off) (hne : ds ≠ [])
     (hnext : off + ds.length = next) {T T' : SState} {vals vals' : Nat → BitVec 64}
@@ -365,7 +365,7 @@ theorem cstepW {code : List Directive} (hp : Placed code k) {l : Label}
 
 omit [Host] in
 /-- **A read-only window's bytes** between blocks are the entry's. -/
-theorem _root_.NativeRustcVmX64.Ring.Lay.ro_same [Labels] {rs : List (BitVec 64 × Nat)} (hL : Lay m0 F N rs) {wr : Nat → Bool} {T : SState}
+theorem _root_.NativeRustcVmX64.Ring.Lay.ro_same [Kraken.Labels] {rs : List (BitVec 64 × Nat)} (hL : Lay m0 F N rs) {wr : Nat → Bool} {T : SState}
     {vals : Nat → BitVec 64} {m : MachineData} (hB : Bnd m0 F N rs wr T vals m) {r : Nat}
     {b : BitVec 64} {sz : Nat} (hr : rs[r]? = some (b, sz)) (hw : wr (r + 1) = false) {j : Nat}
     (hj : j < sz) : m.dmem.get? (b + BitVec.ofNat 64 j) = m0.dmem.get? (b + BitVec.ofNat 64 j) := by
@@ -390,7 +390,7 @@ theorem _root_.NativeRustcVmX64.Ring.Lay.ro_same [Labels] {rs : List (BitVec 64 
 
 omit [Host] in
 /-- **A region kept** by a block that writes none of it. -/
-theorem region_keep [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem region_keep [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hno : S.mem.all (fun w ↦ w.r != r) = true) {o : Nat} {bs : List UInt8}
     (hsz : o + bs.length ≤ sz) (h : NativeRustcVm.BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :

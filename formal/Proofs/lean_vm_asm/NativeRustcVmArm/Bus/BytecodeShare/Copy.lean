@@ -12,7 +12,7 @@ public section
 open NativeRustcVm (EWAt WordAt)
 
 /-- **A word a block copied**: region `rd`'s eight bytes at `od` are region `rs`'s at `os`. -/
-theorem copied_word [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem copied_word [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') {rd rr od os : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
     (hd : od + 8 ≤ szd) (hmap : NativeRustcVm.Mapped m.dmem (bs + BitVec.ofNat 64 os) 8)
@@ -64,14 +64,14 @@ structure Addr (m0 : MachineData) : Prop where
   bt : Apart m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) m0.regs.X1.toBitVec tstateBytes
   sp : bytecodeShareStack ≤ m0.regs.SP.toNat
 
-theorem addr_of [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+theorem addr_of [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
     (h : BytecodeSharePre a s0 m0) : Addr m0 := by
   obtain ⟨hS, -, -, -, -, hlen, hbl, hoo, hpo, hop, hpb, -, hbt⟩ := pre_parts h
   exact ⟨hlen, hpo.2.1, hbl.1.2, hoo.2.1, hpo.2.2.2.2.1, hbl.2, hoo.2.2.2.2.1, hpb, hop, hbt,
     hS.2.1⟩
 
 /-- A byte of `bytecode_low` is no output of the copy. -/
-theorem b_not_outsP [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+theorem b_not_outsP [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
     (h : BytecodeSharePre a s0 m0) :
     ∀ j < 24 * m0.regs.X4.toNat, ¬outsP m0 (m0.regs.X3.toBitVec + BitVec.ofNat 64 j) := by
   intro j hj ho
@@ -85,7 +85,7 @@ theorem b_not_outsP [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : Mach
   · exact NativeRustcVm.Apart.not_inRange A.pb.symm A.bnw A.pnw hin ho
 
 /-- **Words a block copied**: region `rd`'s `8 nw` bytes at `od` are region `rr`'s at `os`. -/
-theorem copy_words [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem copy_words [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') {rd rr od os nw : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
     (hd : od + 8 * nw ≤ szd) (hmap : NativeRustcVm.Mapped m.dmem (bs + BitVec.ofNat 64 os) (8 * nw))
@@ -143,7 +143,7 @@ theorem out3 {m : MachineData} {vars : Nat → BitVec 64} {F : Nat} {b0 b1 b2 : 
       Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;> exact h1
 
 /-- What a three-region block, writing regions 1 and 2, changed. -/
-theorem same3 [Labels] {m m' : MachineData} {b0 b1 b2 : BitVec 64} {F n1 n2 : Nat}
+theorem same3 [Kraken.Labels] {m m' : MachineData} {b0 b1 b2 : BitVec 64} {F n1 n2 : Nat}
     {S : SState} (hm : Match (Env.ofMachine m [(b0, F), (b1, n1), (b2, n2)]) S m')
     (hwf : (Env.ofMachine m [(b0, F), (b1, n1), (b2, n2)]).WF)
     (h : ∀ w ∈ S.mem, (w.r = 1 ∧ w.off + w.n ≤ n1) ∨ (w.r = 2 ∧ w.off + w.n ≤ n2)) :

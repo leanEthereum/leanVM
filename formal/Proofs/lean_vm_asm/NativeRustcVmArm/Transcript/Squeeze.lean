@@ -52,9 +52,9 @@ private theorem finish {m d : MachineData} {S : SState} {st : MachineState}
 
 /-- `SpongeW::squeeze` consumes a ground challenge or permutes, then stores all three limbs. -/
 theorem squeeze_spec (hp : Placed code k)
-    (hdup : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWDuplex.entryLabel)
+    (hdup : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWDuplex.entryLabel)
       (DuplexPre sp) (DuplexPost sp)) (sp : SpongeW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hom, hon, hop, hos, hor⟩
   let p := m0.regs.X1.toBitVec
   let o := m0.regs.X0.toBitVec

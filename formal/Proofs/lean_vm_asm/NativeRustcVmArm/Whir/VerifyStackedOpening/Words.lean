@@ -48,7 +48,7 @@ theorem FW.get {d : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L) {o : Nat}
 end
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -95,7 +95,7 @@ theorem fw_write {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
   rw [wordBytes_reg] at this
   exact this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A word read back** by a block of the frame. -/
 theorem fw_load {env : Env} (hb0 : env.base 0 = base m0 560) {L : List (Nat × UInt64)}
     (hw : FW env.mem0 m0 L) {o : Nat} {v : UInt64} (hp : (o, v) ∈ L) :
@@ -111,7 +111,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {targ
 
 omit [Host] in
 /-- Words read by a symbolic block over the frame. -/
-theorem fw_ew_load [Labels] {env : Env} (hb : env.base 0 = base m0 560)
+theorem fw_ew_load [Kraken.Labels] {env : Env} (hb : env.base 0 = base m0 560)
     {o : Nat} {e : EW} (he : NativeRustcVm.EWAt env.mem0 (loc m0 o) e) :
     env.load 0 o 8 = e.c0.toBitVec ∧ env.load 0 (o + 8) 8 = e.c1.toBitVec ∧
       env.load 0 (o + 16) 8 = e.c2.toBitVec := by
@@ -121,7 +121,7 @@ theorem fw_ew_load [Labels] {env : Env} (hb : env.base 0 = base m0 560)
 
 omit [Host] in
 /-- Three words written by a symbolic block over the frame. -/
-theorem fw_ew_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem fw_ew_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (h0 : env.regions[0]? = some (base m0 560, 560)) {o : Nat} (ho : o + 24 ≤ 560) {x y z : Sym}
     (hx : ∀ i < 8, findWrite 0 (o + i) S.mem = some (x, i))
     (hy : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (y, i))
@@ -155,9 +155,9 @@ theorem Parts.input_read (h : Parts a s layout target coefficients point slices 
 
 /-- EW multiplication with the result in a scratch slot. -/
 theorem mul_call (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : VFr m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     {o : Nat} (ho : o + 24 ≤ 560) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
     (hx0 : st.data.regs.X0.toBitVec = loc m0 o)
     (h1 : Readable st.data st.data.regs.X1.toBitVec 24 ∧ OffStack st.data st.data.regs.X1.toBitVec 24 ewMulStack)

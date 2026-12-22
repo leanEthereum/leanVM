@@ -49,7 +49,7 @@ theorem outs_same {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64}
   | i + 2, hw, _ => simp [wr] at hw
 
 /-- `out`'s element kept by a block that writes none of its bytes. -/
-theorem out_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem out_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[2]? = some (oA m0, 32))
     (hno : ∀ j < 24, findWrite 2 (8 + j) S.mem = none) {v : EW}
     (h : EWAt env.mem0 (off (oA m0) 8) v) : EWAt m.dmem (off (oA m0) 8) v := by
@@ -128,7 +128,7 @@ theorem toFail (hp : Placed code k) (h : ProgramBlockValuePre m0) {T : SState}
 
 omit [Host] in
 /-- `b22`'s stores: the block's value at `out + 8`. -/
-theorem out21 [Labels] {m m' : MachineData} {s : St}
+theorem out21 [Kraken.Labels] {m m' : MachineData} {s : St}
     (hm : Match (envS m0 m 144 (rs0 m0) (vv m0 s) 0) (after b22 t21) m') :
     EWAt m'.dmem (off (oA m0) 8) (ewArg s.b0 s.b1 s.b2) := by
   have w8 := wordAt_write hm (r := 2) (o := 8) rfl (by decide) fun u hu ↦ (f_outW u hu).1

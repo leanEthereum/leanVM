@@ -94,7 +94,7 @@ theorem body_wf (h : P m0) (b : Body m0 p m) : (envB m0 p m).WF := by
   unfold Apart at *
   omega
 
-theorem body_match [Labels] (h : P m0) (b : Body m0 p m) : Match (envB m0 p m) midS m :=
+theorem body_match [Kraken.Labels] (h : P m0) (b : Body m0 p m) : Match (envB m0 p m) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by decide),
       rfl, fun he ↦ False.elim (by contradiction), trivial⟩
     (by simpa [Sym.eval] using b.fr.sp)
@@ -105,7 +105,7 @@ theorem body_match [Labels] (h : P m0) (b : Body m0 p m) : Match (envB m0 p m) m
   (w.r = 0 ∧ ((flo ≤ w.off ∧ w.off + w.n ≤ fhi) ∨ (216 ≤ w.off ∧ w.off + w.n ≤ 240))) ∨
     (w.r = 1 ∧ olo ≤ w.off ∧ w.off + w.n ≤ ohi)
 
-theorem body_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+theorem body_block [Kraken.Labels] (h : P m0) (b : Body m0 p m) {S : SState}
     (hm : Match (envB m0 p m) S m') (hsp : S.sp = midS.sp)
     (hk : ∀ r ∈ keep, S.reg r = some (.reg r))
     {flo fhi olo ohi : Nat} (hf : fhi ≤ 240) (ho : ohi ≤ 192)
@@ -148,7 +148,7 @@ theorem written_windows (h : P m0) (hp : p < 8) {S : SState} {q : BitVec 64}
     rw [row_nat h hp] at h0 h1
     exact .inr (.inr ⟨by omega, by omega⟩)
 
-theorem g_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+theorem g_block [Kraken.Labels] (h : P m0) (b : Body m0 p m) {S : SState}
     (hm : Match (envB m0 p m) S m') {flo fhi olo ohi j : Nat}
     (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) (ho : ohi ≤ 192)
     (hj : j < 8) (hs : 24*j+24 ≤ flo ∨ fhi ≤ 24*j) {x : EW}
@@ -165,7 +165,7 @@ theorem g_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
   have := b.lt
   omega
 
-theorem out_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+theorem out_block [Kraken.Labels] (h : P m0) (b : Body m0 p m) {S : SState}
     (hm : Match (envB m0 p m) S m') {flo fhi olo ohi : Nat}
     (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) (hf : fhi ≤ 240)
     {L : List EW} (hl : 24*L.length ≤ 192*p+olo) (hl' : 24*L.length ≤ 1536)

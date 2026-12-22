@@ -153,7 +153,7 @@ theorem vec_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspa
       rw [decide_eq_false_iff_not, BitVec.toNat_ofNat]
       omega
     simp only [hne, Bool.not_false, ↓reduceIte] at hpc1
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b5Offset) NativeRustcVmArm.Vm.SubspaceTable.label_4_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b5Offset) NativeRustcVmArm.Vm.SubspaceTable.label_4_at
     refine .done _ (.inl ⟨⟨hI1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by omega⟩, hpc1.trans hl⟩)
     · rw [show s1.data.regs.X8 = st.regs.X8 from e .X8 (by simp)]; exact hV.x8
     · rw [show s1.data.regs.X9 = st.regs.X9 from e .X9 (by simp)]; exact hV.x9
@@ -267,7 +267,7 @@ theorem tail_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subsp
       rw [decide_eq_false_iff_not]
       omega
     simp only [hne, Bool.not_false, ↓reduceIte] at hpc1
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b8Offset) NativeRustcVmArm.Vm.SubspaceTable.label_7_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b8Offset) NativeRustcVmArm.Vm.SubspaceTable.label_7_at
     refine .done _ (.inl ⟨⟨hI1, ?_, h9, ?_, ?_, by omega⟩, hpc1.trans hl⟩)
     · show (s1.data.regs.getXReg .X8).toBitVec.toNat = _
       rw [hm1.regs .X8 _ rfl]

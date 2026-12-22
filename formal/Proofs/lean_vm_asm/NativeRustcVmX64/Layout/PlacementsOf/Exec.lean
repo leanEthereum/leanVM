@@ -41,14 +41,14 @@ def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 def idx (p i : Reg64) : Sym := .bin .add .W64 (.reg p) (.bin .mul .W64 (.reg i) (.lit 8))
 
 def entryS : SState :=
-  (init [4360, 8] [(.rsp, .ptr 0 4352)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [4360, 8] [(.rsp, .ptr 0 4352)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 def bodyS : SState := init [4360] [(.rsp, .ptr 0 8)]
 /-- The cached `memset` address, preserved in RBX across the first call. -/
 def cachedS : SState := init [4360] [(.rsp, .ptr 0 8), (.rbx, .label "memset")]
 /-- The frame and the ordinary-memory GOT slot read by a call. -/
 def gotS : SState :=
-  (init [4360, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [4360, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 def tabS (r i : Reg64) : SState :=
   init [210] (aliases := [(.reg r, (0, 0))]) (bounds := [(.reg i, 210)])

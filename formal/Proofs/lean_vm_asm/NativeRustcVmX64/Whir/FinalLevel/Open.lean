@@ -46,7 +46,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData}
 
 namespace Ctx
@@ -149,7 +149,7 @@ private theorem blockWrites {S : SState} {n : Nat}
     ∀ e ∈ S.mem, e.r = 0 ∧ e.off + e.n ≤ n := by
   simpa only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] using h
 
-private theorem blockWord [Labels] {e : Env} {S : SState} {d : MachineData} {i : Nat} {v : Sym}
+private theorem blockWord [Kraken.Labels] {e : Env} {S : SState} {d : MachineData} {i : Nat} {v : Sym}
     (hm : Match e S d) {p : BitVec 64} (h : e.regions[0]? = some (p, 2288)) (hi : i + 8 ≤ 2288)
     (hw : (List.range 8).all (fun t ↦ findWrite 0 (i + t) S.mem == some (v, t)) = true)
     {u : UInt64} (hv : v.eval e = u.toBitVec) : WordAt d.dmem (off p i) u := by
@@ -231,7 +231,7 @@ private theorem openedRows (hp : Placed code k) (c : Ctx a s level ba b w alphas
     unfold stackCap at hsz
     omega
   have hpc' : d.pc = Host.addrOf (k + b12Offset) := by
-    change d.pc = (if (alphaLen.eval env).ult (reg st.data .rbp) then Labels.label label_26
+    change d.pc = (if (alphaLen.eval env).ult (reg st.data .rbp) then Kraken.Labels.label! label_26
       else Host.addrOf (k + b11Offset + b11.length)) at pc
     rw [ha, hsb, testFalse, Nat.add_assoc, b11_next] at pc
     exact pc
@@ -270,7 +270,7 @@ set_option maxRecDepth 2048 in
 /-- Open the exact sampled positions, test the returned option, and move the authenticated
 rows before the table may reuse the option's storage. -/
 theorem openRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hqo : ∀ a s qs, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s qs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s qs) (QueryOpeningsPost a s qs))
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hq : Queried a m st.data w folded qs t)
@@ -433,7 +433,7 @@ theorem openRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     · exact hm3.regs .r14 (.reg .r14) (by decide)
     · exact hm3.regs .r15 (.reg .r15) (by decide)
   change d3.pc = (if ((argEnv m d2.data 2256 24 []).load 0 208 8 == 0#64) then
-    Labels.label label_25 else Host.addrOf (k + b10Offset + b10.length)) at pc3
+    Kraken.Labels.label! label_25 else Host.addrOf (k + b10Offset + b10.length)) at pc3
   rcases hres : (queryOpenings (reg m .rsi).toNat qs).run t with _ | ⟨rows, t'⟩
   · rw [hres] at hopt
     have hz : (argEnv m d2.data 2256 24 []).load 0 208 8 = 0#64 := load_ofMachine (r := 0) rfl hopt

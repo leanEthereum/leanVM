@@ -45,7 +45,7 @@ private theorem nat_bv {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 private theorem next_off (p : BitVec 64) (j : Nat) : off (off p (8 * j)) 8 = off p (8 * (j + 1)) := by
   simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
-private theorem getReg_eq [Labels] {d d' : MachineData} {env : Env} {rs : List (BitVec 64 × Nat)}
+private theorem getReg_eq [Kraken.Labels] {d d' : MachineData} {env : Env} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match env S d') (he : env = Env.ofMachine d rs) {r : XReg}
     (hr : S.reg r = some (.reg r)) : d'.regs.getXReg r = d.regs.getXReg r := by
   apply UInt64.toBitVec_inj.mp
@@ -95,7 +95,7 @@ private theorem start (hp : Placed code k) (hcap : Q.size ≤ queryCap) {st : Ma
     rw [RowsLeaf.lsl3, hmul, nat_bv hh, Nat.sub_zero]
 
 private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
     (hf : BodyAt m0 d0) (hmw : d0.regs.X19.toBitVec = merkle m0)
     (hqs : WordsAt d0.dmem m0.regs.X3.toBitVec Q.toList) {j : Nat} {st : MachineState}
     (hj : j < Q.size) (hpc : st.pc = Host.addrOf (k + b6Offset))
@@ -208,7 +208,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
     rw [← UInt64.toNat_toBitVec, he]
     exact hsub
   · simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hcw
-    change w.pc = (if !((v.data.regs.X26.toBitVec == 8#64)) then Labels.label _ else _) at hcw
+    change w.pc = (if !((v.data.regs.X26.toBitVec == 8#64)) then Kraken.Labels.label! _ else _) at hcw
     by_cases hmore : j + 1 < Q.size
     · have hz : v.data.regs.X26.toBitVec ≠ 8#64 := by
         intro hz
@@ -223,7 +223,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
 
 /-- Every input position is inserted; the only writes are to the prefix's work array. -/
 theorem sort_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset)) (hf : BodyAt m0 st.data)
     (hmw : st.data.regs.X19.toBitVec = merkle m0)
     (hqs : WordsAt st.data.dmem m0.regs.X3.toBitVec Q.toList)

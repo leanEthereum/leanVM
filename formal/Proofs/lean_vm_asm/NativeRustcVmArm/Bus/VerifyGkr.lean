@@ -47,7 +47,7 @@ theorem le_rs : 128 + readScalarStack ≤ verifyGkrStack := by unfold verifyGkrS
 theorem le_gl : 128 + gkrLayersStack ≤ verifyGkrStack := by unfold verifyGkrStack; omega
 
 /-- Where a block's writes are: between offsets `lo` and `hi` of region `r`. -/
-theorem written_in [Labels] {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {sz : Nat}
+theorem written_in [Kraken.Labels] {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {lo hi : Nat}
     (hS : ∀ w ∈ S.mem, w.r = r ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) {q : BitVec 64}
     (h : Written env S q) : b.toNat + lo ≤ q.toNat ∧ q.toNat < b.toNat + hi := by
@@ -286,7 +286,7 @@ private theorem after_layers (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {cn
         gkrStateWAt_keep hgs hsd fun q hq ↦ (o_apart h hq).2⟩
 
 private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
-    (hgl : ∀ s g, Spec (Labels.label NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g))
+    (hgl : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g))
     {sh : EW} {s1 : TState} {m : MachineData} (hf : Frame m0 m)
     (h19 : m.regs.getXReg .X19 = m0.regs.X0) (h20 : m.regs.getXReg .X20 = m0.regs.X3)
     (h21 : m.regs.getXReg .X21 = m0.regs.X2) (h22 : m.regs.getXReg .X22 = m0.regs.X1)
@@ -424,11 +424,11 @@ private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
       exact after_layers hp h hf5 ((hcs5 .X19 rfl).trans f19) hroot (by rw [hr, hrs]; rfl) hx0 hok
 
 private theorem read_call (h : VerifyGkrPre a s0 m0) {s : TState} {st : MachineState} {next : Int64}
-    (hrs : Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hrs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
     (hf : Frame m0 st.data) (e0 : st.data.regs.X0.toBitVec = loc m0 24) (e1 : st.data.regs.X1 = m0.regs.X1)
     (hts : TStateAt st.data.dmem m0.regs.X1.toBitVec a s)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
     (cont : ∀ m, Frame m0 m →
       OptEWAt m.dmem (loc m0 24) ((readScalar.run s).map (·.1)) →
       NextAt m.dmem m0.regs.X1.toBitVec a (readScalar.run s) →
@@ -474,15 +474,15 @@ private theorem keep_shared {m m' : MachineData} {sh : EW} (h : VerifyGkrPre a s
 
 /-- **`verify_gkr_grand_products`'s contract.** -/
 theorem verifyGkr_spec (hp : Placed code k)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (hgl : ∀ s g, Spec (Labels.label NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g)) :
-    Spec (Labels.label NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s0) (VerifyGkrPost a s0) := by
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hgl : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g)) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s0) (VerifyGkrPost a s0) := by
   intro m0 h
   have hS := h.1
   have c := ctx h
   have hwf := Bus.wf_env0 hS (F := 128) N_ge
   have hm : Match (Bus.env0 m0 128) entryS m0 := Bus.match_entry hS N_ge rfl
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := entryOffset) entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hf : Frame m0 st.data :=

@@ -50,8 +50,8 @@ theorem b15_apart (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) {c : Nat} (h
 
 /-- **Column claim `i`'s weight**, from `b15` to `b9`. -/
 theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
-    (hcw : Spec (Labels.label NativeRustcVmArm.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat} {pl : Placement}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat} {pl : Placement}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b15Offset)) (ha : AtB15 m0 ba b v i pl st.data)
     {R : MachineState → Prop}
     (hb9 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b9Offset) → AtB9 m0 ba b v i st'.data →

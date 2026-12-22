@@ -16,7 +16,7 @@ set_option linter.concreteInstances false
 public section
 
 /-- The state just before copying the old point after the new coordinates. -/
-structure AtCopy [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtCopy [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m
@@ -33,7 +33,7 @@ structure AtCopy [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStat
 end
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 private theorem AtEval.keepData (h : GkrStepPre a s0 g0 m0) {xs y h0 h1 h2 : Array EW}
     {s : TState} {m m' : MachineData} (hi : AtEval a s0 g0 m0 xs y h0 h1 h2 s m)
@@ -81,7 +81,7 @@ private theorem copy_frame_word {m m' : MachineData} {S : SState} {j o : Nat} {v
   simp only [Sym.eval, l0, l1, l2, UInt64.ofBitVec_toBitVec] at hw
   exact hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem values_at {d : DataMem} {v0 v1 v2 : EW}
     (h0 : EWAt d (dst m0 0) v0) (h1 : EWAt d (dst m0 24) v1) (h2 : EWAt d (dst m0 48) v2) :
     EWsAt d m0.regs.X2.toBitVec [v0,v1,v2] := by
@@ -104,7 +104,7 @@ private theorem keep_values (h : GkrStepPre a s0 g0 m0) {d d' : DataMem} {o n : 
   rw [show dst m0 0 = m0.regs.X2.toBitVec by simp [dst]] at hk
   exact hk
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem pair_list {l : List EW} (h : l.length = 2) :
     l = [l[0]'(by omega), l[1]'(by omega)] := by
   rcases l with _ | ⟨u, _ | ⟨v, l⟩⟩

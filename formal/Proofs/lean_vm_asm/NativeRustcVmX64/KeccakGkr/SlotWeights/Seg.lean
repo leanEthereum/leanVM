@@ -19,7 +19,7 @@ public section
 
 variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
-private abbrev MulSpec := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+private abbrev MulSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private structure SegReady (m0 : MachineData) (segment weights slots : Array EW) (lane : Nat)
     (d : MachineData) : Prop extends LaneData m0 segment weights slots lane d where
@@ -304,7 +304,7 @@ private theorem segment_finish (hp : Placed code k) (h : PreOk m0 segment weight
       hlo hmid hhi
 
 theorem lane_factor (hp : Placed code k) (h : PreOk m0 segment weights slots)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {lane : Nat} {st : MachineState}
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {lane : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots lane st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧

@@ -17,7 +17,7 @@ open NativeRustcArm NativeRustcVm.Transcript
 
 public section
 
-variable [Labels] {m0 d : MachineData} {n F n' : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
+variable [Kraken.Labels] {m0 d : MachineData} {n F n' : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
 
 theorem TStateOk.callee (h : TStateOk m0 t a n) (hsp : d.regs.SP.toBitVec = frameBase m0 F)
     (hn : n ≤ m0.regs.SP.toNat) (hF : F ≤ n) (hn' : n' ≤ n - F) : TStateOk d t a n' :=

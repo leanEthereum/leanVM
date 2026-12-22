@@ -66,7 +66,7 @@ private def res0 : Sym := red p2l (x3 p0l p1l e3l) (x4 p0h p2h p1h e3h) true
 private def res1 : Sym := red e1l (xorS p0l e3l) (x3 p0h e1h e3h) false
 private def res2 : Sym := red e2l (xorS p0l p1l) (x3 p0h p1h e2h) false
 
-private theorem eval_red [Labels] (env : Env) (first rest hi : Sym) (swap : Bool)
+private theorem eval_red [Kraken.Labels] (env : Env) (first rest hi : Sym) (swap : Bool)
     (h : hi.eval env >>> 63 = 0#64) :
     (red first rest hi swap).eval env = reduce (first.eval env ^^^ rest.eval env) (hi.eval env) := by
   rw [← reduce63 _ _ h]
@@ -86,7 +86,7 @@ private theorem xor4_63 (a b c d : BitVec 64) (ha : a >>> 63 = 0#64) (hb : b >>>
   simp only [BitVec.ushiftRight_xor_distrib, ha, hb, hc, hd, BitVec.zero_xor]
 
 /-- The reduction block writes the product of the original operands. -/
-public theorem reduced [Labels] {m0 m m' : MachineData} {base : BitVec 64} {s : SState}
+public theorem reduced [Kraken.Labels] {m0 m m' : MachineData} {base : BitVec 64} {s : SState}
     {a b : EW} (he : exec b6 (loadS .X19) = some (s, .ret))
     (hm : Match (dataEnv m0 m 128 base 24) s m')
     (hp0l : Spill m0 m 24 (P0 a b).1) (hp1l : Spill m0 m 16 (P1 a b).1)

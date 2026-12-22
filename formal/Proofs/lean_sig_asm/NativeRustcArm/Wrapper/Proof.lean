@@ -172,7 +172,7 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
-      ⟨m1, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨m1, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
   have ⟨_, hev⟩ := verify_confined_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
     pkBytes msgBytes sigBytes m1 hStackOk hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
@@ -353,7 +353,7 @@ private theorem verify_bool_confined_aux [NativeRustcArm.Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label Bool.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! Bool.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize),
@@ -607,18 +607,18 @@ private theorem verify_checked_invalid_aux [NativeRustcArm.Host]
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! Checked.entryLabel⟩ := by
   dsimp only
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem [] }
   refine ⟨fun addr => restrictMemory_outside initState.dmem (by simp [ReadRegions]), ?_⟩
-  have hEntry : Labels.label Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hpChk.label Checked.entry_at
-  have hlbl10 : Labels.label Checked.label_10 = NativeRustcArm.Host.addrOf (kChk + Checked.b11Offset) := hpChk.label Checked.label_10_at
-  have hlbl11 : Labels.label Checked.label_11 = NativeRustcArm.Host.addrOf (kChk + Checked.b12Offset) := hpChk.label Checked.label_11_at
-  have hlbl12 : Labels.label Checked.label_12 = NativeRustcArm.Host.addrOf (kChk + Checked.b13Offset) := hpChk.label Checked.label_12_at
-  have hlbl13 : Labels.label Checked.label_13 = NativeRustcArm.Host.addrOf (kChk + Checked.b14Offset) := hpChk.label Checked.label_13_at
-  have hlbl14 : Labels.label Checked.label_14 = NativeRustcArm.Host.addrOf (kChk + Checked.b15Offset) := hpChk.label Checked.label_14_at
-  have hlbl15 : Labels.label Checked.label_15 = NativeRustcArm.Host.addrOf (kChk + Checked.b16Offset) := hpChk.label Checked.label_15_at
+  have hlbl10 : Kraken.Labels.label! Checked.label_10 = NativeRustcArm.Host.addrOf (kChk + Checked.b11Offset) := hpChk.label Checked.label_10_at
+  have hlbl11 : Kraken.Labels.label! Checked.label_11 = NativeRustcArm.Host.addrOf (kChk + Checked.b12Offset) := hpChk.label Checked.label_11_at
+  have hlbl12 : Kraken.Labels.label! Checked.label_12 = NativeRustcArm.Host.addrOf (kChk + Checked.b13Offset) := hpChk.label Checked.label_12_at
+  have hlbl13 : Kraken.Labels.label! Checked.label_13 = NativeRustcArm.Host.addrOf (kChk + Checked.b14Offset) := hpChk.label Checked.label_13_at
+  have hlbl14 : Kraken.Labels.label! Checked.label_14 = NativeRustcArm.Host.addrOf (kChk + Checked.b15Offset) := hpChk.label Checked.label_14_at
+  have hlbl15 : Kraken.Labels.label! Checked.label_15 = NativeRustcArm.Host.addrOf (kChk + Checked.b16Offset) := hpChk.label Checked.label_15_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0
   unfold checkedErrorCode at hErr
@@ -770,7 +770,7 @@ private theorem verify_checked_valid_confined_aux [NativeRustcArm.Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! Checked.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize),
@@ -792,7 +792,7 @@ private theorem verify_checked_valid_confined_aux [NativeRustcArm.Host]
   have hpkLen : initState.regs.X1.toBitVec = 40#64 := Classical.not_not.mp h3
   have hmsgLen : initState.regs.X3.toBitVec = 40#64 := Classical.not_not.mp h6
   have hsigLen : initState.regs.X5.toBitVec = 6772#64 := Classical.not_not.mp h9
-  have hEntry : Labels.label Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hpChk.label Checked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0

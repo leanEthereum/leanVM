@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- **The terms and the check** (`b8` to `b12`). -/
 theorem terms (hp : Placed code k)
-    (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmArm.Vm.TableTerms.entryLabel)
+    (htt : ∀ a s heights forms, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
     (hpre : TableSumcheckPre a s heights bus m0) (hn30 : n ≤ 30) (hxs : xs.size = n)
     (hres : res s heights bus m0 = ((tableTerms (arrE m0 m0.regs.X3 3) xs.reverse
@@ -201,7 +201,7 @@ theorem terms (hp : Placed code k)
         (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run s1 := by
     rw [hfp, hpt, hws]
   -- `table_terms`.
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.TableTerms.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b9Offset) := hpc
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b9Offset) := hpc
   refine Bus.Gkr.Fr.callLocal (o := 880) (n := 32)
     (X := fun q ↦ InRange (fb m0 + BitVec.ofNat 64 880) 32 q ∨ outs m0 q) hfr7 hN hle keep_callee
     (fun p hp ↦ ⟨by have := slots_hi p hp; omega, slots_le p hp⟩) (by omega) hof

@@ -72,7 +72,7 @@ private theorem advanceFacts :
 variable [Host] {m : MachineData} {k : Nat}
 
 private theorem squareFinish (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) {n : Nat} {s : MachineState}
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) {n : Nat} {s : MachineState}
     (hnr : 0 < nR m) (hn : n < 64) (hpc : s.pc = Host.addrOf (k + b16Offset)) (hc : Ctx m 8 s.data)
     (hv : localEW m s.data 8 (term m n)) (hP : PowAt m s.data (P m n))
     (hsum : localEW m s.data 48 (T m n)) (hoff : localWord m s.data 40 (BitVec.ofNat 64 (24*n)))
@@ -153,8 +153,8 @@ private theorem squareFinish (hp : Placed code k) (h : RingWeightPre m)
       (hm.regs _ _ r15_2).trans (hp2.2.2.trans ((regs _ (by decide)).trans h15)), totalf⟩)
 
 private theorem turn (hp : Placed code k) (h : RingWeightPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) {n : Nat} {s : MachineState}
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) {n : Nat} {s : MachineState}
     (hmin : 0 < mn m) (hpc : s.pc = Host.addrOf (k + b13Offset)) (hI : Outer m n s.data) :
     Eventually (step1 Host.exe) (fun f ↦
       (f.pc = Host.addrOf (k + b20Offset) ∧ Ctx m 8 f.data ∧ localWord m f.data 128 (out m) ∧ total f.data = T m 64) ∨
@@ -208,8 +208,8 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
 
 /-- Accumulate the 64 products when both input slices are nonempty. -/
 theorem normalPath (hp : Placed code k) (h : RingWeightPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) {s : MachineState}
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) {s : MachineState}
     (hmin : 0 < mn m) (hpc : s.pc = Host.addrOf (k + b13Offset)) (hI : Outer m 0 s.data) :
     Eventually (step1 Host.exe) (Goal m) s := by
   refine Sym.loop (fun t st ↦ st.pc = Host.addrOf (k + b13Offset) ∧ ∃ n, 64 - n = t ∧ Outer m n st.data)

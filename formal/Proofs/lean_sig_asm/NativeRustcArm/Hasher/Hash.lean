@@ -37,10 +37,10 @@ variable [Host] {k : Nat}
 
 /-- **`keccak256::hash` meets its contract.** -/
 theorem hash_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label entryLabel) HashPre HashPost := by
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! entryLabel) HashPre HashPost := by
   intro m0 hpre
   have g := geo_of hpre
   have hf := frAt_toNat g

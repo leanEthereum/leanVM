@@ -30,7 +30,7 @@ theorem length_rcBytes : rcBytes.length = 192 := by
   rfl
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The round constants are outside every write made by either half. -/
 theorem rcAt_of_same {m0 m : MachineData} (hpre : KeccakFPre m0)
@@ -217,7 +217,7 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
     · exact allOf_imp (fun p hp h => by
         rw [show i + 2 = (i + 1) + 1 by omega, stAfter_succ m0 hi, par_round _ _ (hc p hp)]
         exact h) hpar
-  · have hlab : Labels.label Common.KeccakF.label_1 = Host.addrOf (k + Common.KeccakF.b1Offset) :=
+  · have hlab : Kraken.Labels.label! Common.KeccakF.label_1 = Host.addrOf (k + Common.KeccakF.b1Offset) :=
       hp.label Common.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]

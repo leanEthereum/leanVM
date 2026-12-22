@@ -6,7 +6,9 @@ public meta import Kraken.X64.Parser
 /-!
 # x86-64 assembly ingestion during elaboration
 
-Loop alignment with bytes is retained as Kraken's `.align` directives; panic entries become `ud2`.
+Loop alignment with bytes is retained as Kraken's `.align` directives, with the fill `0x90`: in a code
+section the assembler pads with no-op instructions, which `checkNopPadding` checks in the linked
+bytes, and Kraken runs through an alignment only with a no-op fill. Panic entries become `ud2`.
 -/
 
 open Ingest
@@ -26,7 +28,7 @@ public meta def x64 : Arch Instr ConstExpr where
     if l.startsWith ".cfi_" then pure none
     else match l.splitOn " " with
       | [".p2align", n] => match n.toNat? with
-        | some k => pure (some s!".align {2 ^ k}")
+        | some k => pure (some s!".align {2 ^ k}, 0x90")
         | none => throw s!"unexpected directive {l}"
       | _ => throw s!"unexpected directive {l}"
   -- LLVM writes a `rep` string move with its prefix and implicit operands spelled out; Kraken's

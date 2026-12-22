@@ -24,7 +24,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The fourth loop** at `.L19`: the sizes of the first `j` stacked columns summed. -/
 structure I4 (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
@@ -103,7 +103,7 @@ theorem log2Ceil_le_44 (κ : Nat → Nat) (hk : ∀ c < 210, κ c ≤ 36) :
   exact bitLength_le (by omega)
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 theorem Facts.L_le (hF : Facts m0) : log2Ceil (sumF (κ m0) 0) ≤ 44 :=
   log2Ceil_le_44 _ fun _ hc ↦ hF.κ_le hc

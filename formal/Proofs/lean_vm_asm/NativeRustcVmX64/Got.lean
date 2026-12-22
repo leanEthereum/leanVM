@@ -16,7 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem GotAt.unchanged_vm {m d : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols : List Label}

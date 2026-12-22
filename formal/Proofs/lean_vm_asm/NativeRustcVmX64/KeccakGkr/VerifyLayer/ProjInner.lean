@@ -14,7 +14,7 @@ open LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- The mask scan's index and cubic prefix sum, after `i` weights. -/
-structure MaskHead [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
+structure MaskHead [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
     (p : Array EW) (s1 : TState) (j i : Nat) (d : MachineData) : Prop where
   outer : PHead m0 a c p s1 j d
   idx : reg d .r8 = BitVec.ofNat 64 (8 * i)
@@ -24,7 +24,7 @@ structure MaskHead [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : K
   lt : i < c.mu.size
 
 /-- The term selected by the current mask, just before the inner loop XORs it in. -/
-structure MaskTerm [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
+structure MaskTerm [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
     (p : Array EW) (s1 : TState) (j i : Nat) (d : MachineData) : Prop where
   head : MaskHead m0 a c p s1 j i d
   term : ewArg (reg d .r9) (reg d .r10) (reg d .r11) = muSel c.mu j i
@@ -100,7 +100,7 @@ theorem maskSelect (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Ma
   have hin := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by decide +kernel) (fun _ ↦ rfl))
   change st.pc = (if CmpOp.apply .eq .W64
     (BinOp.apply .and .W64 (E.load 1 (0 + (reg d .r8).toNat) 8) (reg d .rdx)) 0#64
-    then Labels.label ".LVerifyLayer_6" else Host.addrOf (k + b12Offset + b12.length)) at hpc
+    then Kraken.Labels.label! ".LVerifyLayer_6" else Host.addrOf (k + b12Offset + b12.length)) at hpc
   rw [hval, hbit] at hpc
   cases hsel : testBitW (rmfeProjectW.getD i 0) j with
   | false =>

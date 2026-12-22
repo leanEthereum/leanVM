@@ -104,7 +104,7 @@ theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : ObservePre m
 /-- **With four scalars waiting**: from `b2` the lanes are permuted, the rate zeroed, the scalar
 stored at lane 0, and the function returns. -/
 theorem full_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : ObservePre m0) (hm : Match (entryEnv k m0) countS m) :
     Eventually (step1 Host.exe) (Done m0 4) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have g := geo_of hpre
@@ -369,8 +369,8 @@ public section
 
 /-- **`transcript_observe` meets its contract.** -/
 theorem observe_spec [Host] {k : Nat} (hp : Placed Observe.code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label Observe.entryLabel) ObservePre ObservePost := by
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! Observe.entryLabel) ObservePre ObservePost := by
   intro m0 hpre
   have hwf := wf_entry (k := k) hpre
   obtain ⟨sponge, hg, hst⟩ := hpre.2.2.1

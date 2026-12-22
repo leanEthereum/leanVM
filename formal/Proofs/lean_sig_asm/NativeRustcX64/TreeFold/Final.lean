@@ -21,7 +21,7 @@ public section
 variable [Host] {k : Nat}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
+    Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
 
 omit [Host] in
 theorem length_digestsOfMem (d : DataMem) (p : BitVec 64) (n : Nat) :
@@ -188,7 +188,7 @@ theorem b7_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
 
 /-- **`tree_fold` meets its contract.** -/
 theorem tree_fold_spec (hp : Placed code k) (hc : Callees) :
-    Spec (Labels.label entryLabel) TreeFoldPre TreeFoldPost := by
+    Spec (Kraken.Labels.label! entryLabel) TreeFoldPre TreeFoldPost := by
   intro m0 hpre
   have g := geo_of hpre
   rw [lbl_entry hp]
@@ -218,7 +218,7 @@ public theorem Sphincs.TreeFold.code_noZmmsDf : Sphincs.TreeFold.code.all noZmms
 in `stripZmmsDfHost h`. -/
 public theorem TreeFold.tree_fold_spec_keep [h : Host] {k : Nat}
     (hp : Placed Sphincs.TreeFold.code k) (hc : @Callees (stripZmmsDfHost h)) :
-    Spec (label NativeRustcX64.Sphincs.TreeFold.entryLabel) TreeFoldPre (KeepsZmmsDf TreeFoldPost) := by
+    Spec (Kraken.label! NativeRustcX64.Sphincs.TreeFold.entryLabel) TreeFoldPre (KeepsZmmsDf TreeFoldPost) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hs := @TreeFold.tree_fold_spec (stripZmmsDfHost h) k
     (hp.toStripZmmsDf Sphincs.TreeFold.code_noZmmsDf) hc

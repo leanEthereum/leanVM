@@ -69,7 +69,7 @@ theorem rng9 {A L : Nat} (hLA : L + 5168 ≤ A - 7088 ∨ A + 8 ≤ L) (hA : 708
     A - 1752 + 24 ≤ L + 128 ∨ L + 128 + 5040 ≤ A - 1752 := by omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The frame's bytes from `64`: not in a callee's stack, the layout nor `placements_of`'s
 result. -/
@@ -108,7 +108,7 @@ variable [Host] {k : Nat}
 
 /-- **`b16` to `b20`: `placements_of`, the stack's log-size, the return.** -/
 theorem finish (hp : Placed code k)
-    (hpl : Spec (Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost) (hF : Facts bc m0)
+    (hpl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost) (hF : Facts bc m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b16Offset)) (hs : SK m0 st.data) :
     Eventually (step1 Host.exe) (Post bc m0) st := by
   obtain ⟨hA, hA1, hA2, hL, hLA⟩ := hF.num

@@ -15,8 +15,8 @@ abbrev choiceV (V : Nat → UInt64) (x : EW) (i : Nat) : UInt64 :=
 
 abbrev fpsBeta (m0 : MachineData) (i : Nat) : EW := betaA m0 + (fpsA m0).getD i 0
 
-abbrev EqSpec [Host] := Spec (Labels.label eqLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost
-abbrev MulSpec [Host] := Spec (Labels.label mulLabel) EWMulPre EWMulPost
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! eqLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
@@ -80,7 +80,7 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
 theorem call_selector (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     {V : Nat → UInt64} {D : List (Sym × Nat)} {st : MachineState} {next : Int64} {j : Nat}
     {p : LeanVM.Protocol.Verifier.Placement} (hs : St m0 noWrites V D 0 st.data)
-    (hpc : st.pc = Labels.label eqLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! eqLabel ∧ retOf st.data = next)
     (hj : 8 ≤ j) (hj' : j + 24 ≤ 240) (hD : D.all (fun d ↦ callOk j 24 d.1) = true)
     (hdi : reg st.data .rdi = off (fb m0) j)
     (hsi : (reg st.data .rsi).toNat = (stackArg m0 8).toNat - p.variableCount)

@@ -103,7 +103,7 @@ theorem branch {ds : List Directive} {i : Nat} {T : SState} {c : SBool} {l : Lab
     (hx : exec ds frameS = some (T, .cond c l)) (hmem : T.mem = [])
     (hsp : T.reg .rsp = some (.ptr 0 8))
     (cont : ∀ (st : MachineState), FR m0 8 st.data → st.data.dmem = m.dmem → Match (EnvF m0 m [] 0) T st.data →
-      st.pc = (if c.eval (EnvF m0 m [] 0) then Labels.label l else Host.addrOf (i + ds.length)) →
+      st.pc = (if c.eval (EnvF m0 m [] 0) then Kraken.Labels.label! l else Host.addrOf (i + ds.length)) →
       Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   obtain ⟨hwf, hm⟩ := frame_env (ret := 0) hl hf
   refine exec_at hcode hx hwf nofun rfl hm fun st hm' hpc ↦ ?_

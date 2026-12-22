@@ -95,7 +95,7 @@ private theorem b0_spills {S : SState} {s : MachineData}
 
 /-- The prologue zeros its leaf/lane scratch and reads the iterator's closure. -/
 theorem entry (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (cont : ∀ d, Inv m rows mu 0 d → Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   let E := Env.ofMachine m [(fb m, frameBytes)]

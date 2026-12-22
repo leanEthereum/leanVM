@@ -17,7 +17,7 @@ set_option linter.concreteInstances false
 public section
 
 abbrev ReadMemorySpec [Host] (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
 
 private abbrev scalIv : List (Nat × Nat) := coreIv ++ [(88, 96)]
 

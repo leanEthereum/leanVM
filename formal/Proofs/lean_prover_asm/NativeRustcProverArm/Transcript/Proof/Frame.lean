@@ -45,7 +45,7 @@ theorem readOnlyBuf_confine {m : MachineData} {stackSize : Nat} {addr : BitVec 6
   ⟨h.1.restrict (hlen ▸ hmem), h.2⟩
 
 /-- A writable buffer is one of the confined state when its region is kept. -/
-theorem writableBuf_confine [Labels] {m : MachineData} {stackSize : Nat} {addr : BitVec 64}
+theorem writableBuf_confine [Kraken.Labels] {m : MachineData} {stackSize : Nat} {addr : BitVec 64}
     {n : Nat} {regions : List (BitVec 64 × Nat)}
     (h : WritableBuf m stackSize addr n) (hmem : (addr, n) ∈ regions) :
     WritableBuf (confine m regions) stackSize addr n :=

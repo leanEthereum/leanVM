@@ -32,13 +32,13 @@ end
 public section
 
 /-- A register denoted by its entry value is unchanged by the block. -/
-theorem leafKeep_reg [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem leafKeep_reg [Kraken.Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {ks : List XReg} (hm : Match (Env.ofMachine d rs) S d') (hk : keeps S ks) {r : XReg}
     (hr : r ∈ ks) : d'.regs.getXReg r = d.regs.getXReg r := by
   apply UInt64.toBitVec_inj.mp
   exact hm.regs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp hk r hr))
 
-private theorem leaf_pos_eval [Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)}
+private theorem leaf_pos_eval [Kraken.Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)}
     {m : BitVec 64} {i : Nat} (h23 : d.regs.X23.toBitVec = off m 1808)
     (h4 : d.regs.X4.toBitVec = BitVec.ofNat 64 i) :
     leafPos.eval (Env.ofMachine d rs) = off m (8 * i) := by
@@ -74,7 +74,7 @@ private theorem leafRc (h : QueryOpeningsPre a s Q m0) {d : MachineData} (hb : B
 
 /-- `b16` loads `positions[i]`, calls the hash and reaches `b17` with the digest. -/
 theorem hashLeaf (hp : Placed code c)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     (h : QueryOpeningsPre a s Q m0) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b16Offset))
     (hb : BodyAt m0 st.data) {rows : RowsW}

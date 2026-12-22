@@ -30,11 +30,11 @@ variable [Host] {k : Nat}
 
 /-- **`build_layout` meets its contract.** -/
 theorem buildLayout_spec (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
-    (hck : Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
-    (hpl : Spec (Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+    (hck : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
+    (hpl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
     {bc : Nat} :
-    Spec (Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   refine Eventually.bind (checks hp hbl hF) fun s1 h1 ↦ h1.elim (fun h ↦ .done _ h) fun ⟨hpc1, h9⟩ ↦ ?_

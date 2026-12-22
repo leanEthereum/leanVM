@@ -144,7 +144,7 @@ theorem cmp_w64 (x y : UInt64) : CmpOp.apply .eq .W64 x.toBitVec y.toBitVec = (x
   · simp [h]
   · simp [h, UInt64.toBitVec_inj]
 
-theorem keepLocal [Labels] (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {c Nc o dst n : Nat}
+theorem keepLocal [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {c Nc o dst n : Nat}
     (fr : FR m0 c d) (hle : 2096 - c + Nc ≤ gkrStepStack)
     (hs : SameOutside d.dmem d'.dmem (fun q ↦
       InRange (stackBelow d Nc) Nc q ∨ InRange (off (fb m0) dst) n q))
@@ -153,14 +153,14 @@ theorem keepLocal [Labels] (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {c N
     BytesAt d'.dmem (off (fb m0) o) bs :=
   keepCall h fr hle hs ho h1 (fun _ hi ↦ fbo_apart h h1 h2 hd (fb_byte hi h1)) hw
 
-theorem stores_word [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem stores_word [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r o n : Nat} {b : BitVec 64} (hr : env.regions[r]? = some (b, n)) (hn : o + 8 ≤ n)
     {v : Sym} (hw : StoresWord S r o v) {w : UInt64} (he : v.eval env = w.toBitVec) :
     WordAt d.dmem (off b o) w := by
   have hw' := wordAt_write hm hr hn (fun i hi ↦ hw ⟨i, hi⟩)
   rwa [he, UInt64.ofBitVec_toBitVec] at hw'
 
-theorem ewCopy [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem ewCopy [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} (hm : Match (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret) S d')
     {r o n src : Nat} {b : BitVec 64}
     (hr : (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret).regions[r]? = some (b, n))
@@ -177,7 +177,7 @@ theorem ewCopy [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {r
   · rw [off_off]
     exact stores_word hm hr (by omega) h2 (loadFb x2)
 
-theorem keepIntervals [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem keepIntervals [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {r : Nat} (wf : (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret) S d')
     (hmid : MidOk 2096 r slots S = true) {ivs : List (Nat × Nat)} (hw : W0 S ivs = true)
@@ -189,7 +189,7 @@ theorem keepIntervals [Labels] {d d' : MachineData} {rest : List (BitVec 64 × N
     obtain ⟨_, p, hp, hlo, hhi⟩ := W0_spec hw w hmem
     exact (ha p hp).elim (fun h ↦ .inl (by omega)) (fun h ↦ .inr (by omega))) hb
 
-private theorem productPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
+private theorem productPre [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (fr : FR m0 16 d) {o : Nat} (ho : 56 ≤ o) (hon : o + 96 ≤ 2096)
     (hdi : reg d .rdi = off (fb m0) 32) (hsi : reg d .rsi = off (fb m0) o)
     (hdx : (reg d .rdx).toNat = 2 ^ (reg m0 .rsi).toNat) : ProdEPre d := by
@@ -203,7 +203,7 @@ private theorem productPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData
     readFb h fr hl (by omega) (by omega), readFb h fr hl (by decide) (by decide),
     apartFb h (by decide) (by omega) (.inl (by omega))⟩
 
-private theorem polyPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
+private theorem polyPre [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (fr : FR m0 16 d) (hdi : reg d .rdi = off (fb m0) 32)
     (hsi : reg d .rsi = off (fb m0) 128) (hdx : reg d .rdx = 3#64)
     (hcx : reg d .rcx = off (fb m0) 1712) : PolyEvalPre d := by
@@ -221,7 +221,7 @@ private def CoreKept (m0 d d' : MachineData) : Prop :=
     (o + bs.length ≤ 128 ∨ 200 ≤ o) → BytesAt d.dmem (off (fb m0) o) bs →
     BytesAt d'.dmem (off (fb m0) o) bs
 
-private theorem AtPr.transfer [Labels] (h : GkrStepPre a s0 g0 m0)
+private theorem AtPr.transfer [Kraken.Labels] (h : GkrStepPre a s0 g0 m0)
     {d d' : MachineData} {c cl : EW} {xs h0 h1 h2 : Array EW} {s : TState}
     (p : AtPr a s0 g0 m0 c cl xs h0 h1 h2 s d)
     (fr : FR m0 24 d') (regs : Regs m0 xs d') (ts : TStateAt d'.dmem (reg m0 .rdi) a s)
@@ -257,9 +257,9 @@ variable [Host] {k : Nat}
 theorem arrayCall (h : GkrStepPre a s0 g0 m0) {N dst : Nat}
     (hN : 2080 + N ≤ gkrStepStack) (hdst : 24 ≤ dst) (hdst' : dst + 24 ≤ 2048)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : FR m0 16 st.data)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hout : reg st.data .rdi = off (fb m0) dst)
     (hQ : ∀ d', Q st.data d' → Changes st.data d' N (reg st.data .rdi) 24 ∧ Saved st.data d')
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s)
@@ -289,9 +289,9 @@ theorem arrayCall (h : GkrStepPre a s0 g0 m0) {N dst : Nat}
 
 
 private theorem prodCall (h : GkrStepPre a s0 g0 m0)
-    (spec : Spec (Labels.label NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (spec : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (fr : FR m0 16 st.data) (pc : st.pc = Labels.label NativeRustcVmX64.Vm.ProdE.entryLabel ∧
+    (fr : FR m0 16 st.data) (pc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel ∧
       retOf st.data = next)
     {s : TState} (ts : TStateAt st.data.dmem (reg m0 .rdi) a s)
     {o : Nat} (ho : 56 ≤ o) (hon : o + 96 ≤ 2096)
@@ -432,8 +432,8 @@ private theorem ews3 {d : Mem 64} {o : Nat} {x y z : EW}
 
 /-- Compute the three products, evaluate at the combiner, and compare the entire cubic claim. -/
 theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hpr : Spec (Labels.label NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (htl : ∀ xs h0 h1 h2 s d, AtTl a s0 g0 m0 xs h0 h1 h2 s d →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b18Offset)⟩)
     {d : MachineData} {c cl : EW} {xs h0 h1 h2 : Array EW} {s : TState}

@@ -94,7 +94,7 @@ theorem lmA_get {xs : Array EW} (hsz : xs.size = 8) :
   show (xs.getD 0 0).c0.toNat = _
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some]
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The success tag in AL, tested against zero. -/
 theorem cAl_eval (env : Env) : cAl.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
@@ -114,7 +114,7 @@ theorem cnz_eval (env : Env) {o : Nat} {u v : UInt64}
   rw [ne_eq, BitVec.or_eq_zero_iff]
   simp only [← UInt64.toBitVec_inj, UInt64.toBitVec_zero, and_comm]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The rate's test: `rate - 1 > 3` (unsigned). -/
 theorem rate_cond (x : BitVec 64) :
     ((!(x + BitVec.ofNat 64 18446744073709551615).ult (BitVec.ofNat 64 3) &&

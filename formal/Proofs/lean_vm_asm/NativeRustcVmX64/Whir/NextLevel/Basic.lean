@@ -31,7 +31,7 @@ structure Staged (m : MachineData) (w : WhirStateW) (ood : Array EW) (qs : Array
   challenge : EWAt d.dmem (atF m 184) lam
 
 /-- Query authentication has returned successfully; the rows record is in the caller's scratch. -/
-structure Opened [Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : WhirStateW)
+structure Opened [Kraken.Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : WhirStateW)
     (ood : Array EW) (v : EW) (qs : Array UInt64) (lam : EW) (s : TState) (rows : RowsW)
     (d : MachineData) : Prop where
   body : TailBody m d
@@ -46,7 +46,7 @@ structure Opened [Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : Whir
 
 
 /-- Every authenticated row was folded; the batch is in the caller's short-lived scratch. -/
-structure Batched [Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : WhirStateW)
+structure Batched [Kraken.Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : WhirStateW)
     (ood : Array EW) (v : EW) (qs : Array UInt64) (lam bt : EW) (s : TState) (d : MachineData) : Prop where
   body : TailBody m d
   staged : Staged m w ood qs v lam d

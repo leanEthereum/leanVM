@@ -74,14 +74,14 @@ theorem copy_slice {r : Run} {d d' : DataMem} {o o' n c : Nat} {bs : List UInt8}
 
 /-! ## Writes -/
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The newest write covering each of the `n` bytes at `o` in region `r` is `v`'s, from its byte
 0 (decided on a literal state). -/
 @[expose] def covers (ws : List Write) (r o n : Nat) (v : Sym) : Bool :=
   (List.range n).all fun i ↦ findWrite r (o + i) ws == some (v, i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_of_covers {ws : List Write} {r o n : Nat} {v : Sym}
     (h : covers ws r o n v = true) : ∀ i < n, findWrite r (o + i) ws = some (v, i) := by
   intro i hi

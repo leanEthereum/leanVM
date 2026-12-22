@@ -272,7 +272,7 @@ private theorem shareResult (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
       unfold PcOk at hpc
       change (z.pc = if !CmpOp.apply .ult .W64
         ((frameEnv m0 u 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec).load 0 144 8)
-        68#64 then Labels.label lF else Host.addrOf (k + b36Offset + b36.length)) at hpc
+        68#64 then Kraken.Labels.label! lF else Host.addrOf (k + b36Offset + b36.length)) at hpc
       rwa [load_loc hlen', cl_ult, decide_eq_true hlt] at hpc
     exact at_pc (nextBlock zpc b36_next) (extendByte hp h hext next fz hr F hbp' bpCap zlen zt zcl zregs)
 

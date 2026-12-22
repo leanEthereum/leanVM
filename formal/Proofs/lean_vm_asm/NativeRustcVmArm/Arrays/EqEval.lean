@@ -65,7 +65,7 @@ private theorem frame_env {m0 m : MachineData} {a : BitVec 64}
   Env.wf_of ⟨hf.readable (frame_readable h), hf.readable hr, trivial⟩
     (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (apart_frame ho (by decide) h.2.1)))
 
-private theorem frame_match [Labels] {m0 m : MachineData} {a : BitVec 64} {r : XReg}
+private theorem frame_match [Kraken.Labels] {m0 m : MachineData} {a : BitVec 64} {r : XReg}
     (h : StackOk m0 S) (hf : Fr m0 m) (hr : (m.regs.getXReg r).toBitVec = a) :
     Match (Env.ofMachine m [(fb m0, 144), (a, 24)])
       (init [(144, true), (24, false)] (.ptr 0 0) [(r, .ptr 1 0)]) m :=
@@ -73,7 +73,7 @@ private theorem frame_match [Labels] {m0 m : MachineData} {a : BitVec 64} {r : X
     (by rw [hf.sp]; simp [Sym.eval]) ⟨by change _ = a + 0#64; rw [BitVec.add_zero]; exact hr, trivial⟩
     trivial trivial trivial
 
-private theorem scratch [Labels] {m0 m m' : MachineData} {a : BitVec 64} {A B : SState}
+private theorem scratch [Kraken.Labels] {m0 m m' : MachineData} {a : BitVec 64} {A B : SState}
     (hS : StackOk m0 S) (hf : Fr m0 m) (h0 : Match (Env.ofMachine m [(fb m0, 144), (a, 24)]) A m)
     (h1 : Match (Env.ofMachine m [(fb m0, 144), (a, 24)]) B m')
     (hwf : (Env.ofMachine m [(fb m0, 144), (a, 24)]).WF)
@@ -88,7 +88,7 @@ private theorem scratch [Labels] {m0 m m' : MachineData} {a : BitVec 64} {A B : 
         (by decide) hg.2 hj (.inl hg.1)
       simpa only [NativeRustcVm.addr_add_zero] using hn)
 
-private theorem word_keep [Labels] {m0 m m' : MachineData} {a : BitVec 64} {B : SState}
+private theorem word_keep [Kraken.Labels] {m0 m m' : MachineData} {a : BitVec 64} {B : SState}
     (hm : Match (Env.ofMachine m [(fb m0, 144), (a, 24)]) B m')
     (hwf : (Env.ofMachine m [(fb m0, 144), (a, 24)]).WF) {o lo : Nat} {w : UInt64}
     (hle : o + 8 ≤ lo) (_hF : o + 8 ≤ 144) (hw : ∀ v ∈ B.mem, v.r = 0 ∧ lo ≤ v.off)
@@ -210,7 +210,7 @@ private theorem split_placed (hp : Placed code k) :
   exact ⟨h.append.1.append.1, h.append.1.append.2, by simpa only [List.length_append, Nat.add_assoc] using h.append.2⟩
 
 omit [Host] in
-private theorem factor_write [Labels] {m0 b c : MachineData} {left : BitVec 64} {x z : EW}
+private theorem factor_write [Kraken.Labels] {m0 b c : MachineData} {left : BitVec 64} {x z : EW}
     (hc : Match (Env.ofMachine b [(fb m0, 144), (left, 24)]) (after b2c leftS) c)
     (h0 : (b.regs.getXReg .X10).toBitVec = (x.c0 ^^^ z.c0 ^^^ 1).toBitVec)
     (h1 : (b.regs.getXReg .X8).toBitVec = (z.c1 ^^^ x.c1).toBitVec)
@@ -233,7 +233,7 @@ private theorem factor_write [Labels] {m0 b c : MachineData} {left : BitVec 64} 
   exact hw
 
 private theorem multiply (hp : Placed code k) (h : EqEvalPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {c : MachineState} (hi : i < cnt m0) (fc : Fr m0 c.data)
     (ho : c.data.regs.X19 = m0.regs.X0)
     (hl : c.data.regs.X21.toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 (24 * i))
@@ -275,7 +275,7 @@ private theorem multiply (hp : Placed code k) (h : EqEvalPre m0)
     ((congrArg UInt64.toNat (hsv.1 .X22 rfl)).trans hn) hv
 
 private theorem step (hp : Placed code k) (h : EqEvalPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineState} (hi : i < cnt m0) (hs : Inv m0 i st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) :
     Eventually (step1 Host.exe) (fun u ↦ Goal m0 u ∨ (i + 1 < cnt m0 ∧
@@ -400,7 +400,7 @@ private theorem step (hp : Placed code k) (h : EqEvalPre m0)
     (env := ec) ⟨pcc.1, pcc.2.trans (by simp only [Nat.add_assoc]; congr 1)⟩
 
 private theorem loop (hp : Placed code k) (h : EqEvalPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
     ∀ n i (st : MachineState), cnt m0 - i = n → i < cnt m0 → Inv m0 i st.data →
       st.pc = Host.addrOf (k + b2Offset) → Eventually (step1 Host.exe) (Goal m0) st := by
   intro n
@@ -414,10 +414,10 @@ private theorem loop (hp : Placed code k) (h : EqEvalPre m0)
 
 /-- `eq_eval` meets its contract at the ingested function's placement. -/
 theorem eqEval_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) EqEvalPre EqEvalPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) EqEvalPre EqEvalPost := by
   intro m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   obtain ⟨hwf, hm⟩ := Arrays.entry_match h.1 (by decide : 144 ≤ S) rfl
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun t ht hpc ↦ ?_
   rw [← after_eq run_b0] at ht
@@ -436,7 +436,7 @@ theorem eqEval_spec (hp : Placed code k)
     rw [Whir.bv_beq_toNat, hn]
     rfl
   simp only [PcOk] at hpc
-  change t.pc = (if (SBool.cmp .eq .W64 nS (.lit 0)).eval (Arrays.frameEnv m0 m0 144) = true then Labels.label label_3
+  change t.pc = (if (SBool.cmp .eq .W64 nS (.lit 0)).eval (Arrays.frameEnv m0 m0 144) = true then Kraken.Labels.label! label_3
     else Host.addrOf (k + b0Offset + b0.length)) at hpc
   rw [hz] at hpc
   by_cases he : cnt m0 = 0

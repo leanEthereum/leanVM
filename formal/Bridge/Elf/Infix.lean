@@ -1,9 +1,11 @@
 module
 
-public import Kraken.Data.List.Infix
-
 /-!
 # Where a list sits in a concatenation
+
+`List.IsInfixAt l₁ l₂ k`: `l₁` sits in `l₂` from index `k`. Kraken defined it with its weakest
+precondition `Program.wp` and removed both (upstream pull request 339); this is its transcription,
+with the lemmas the proofs use.
 
 `List.isInfixAt_flatten_of`: the `i`th list of `ls` sits in `ls.flatten` after the lengths of the
 lists before it; `List.IsInfixAt.trans` composes two such facts. The generated code modules of both
@@ -14,6 +16,28 @@ block's index in its function and in the whole program by them.
 namespace List
 
 variable {α : Type _}
+
+/-- The first list is a contiguous sub-list of the second list, from index `k`: `l₂` has the form
+`s ++ l₁ ++ t` with `s` of length `k`. -/
+@[expose] public def IsInfixAt (l₁ l₂ : List α) (k : Nat) : Prop := l₁.IsPrefix (l₂.drop k)
+
+public theorem isInfixAt_iff_getElem? {l₁ l₂ : List α} {k : Nat} :
+    l₁.IsInfixAt l₂ k ↔ ∀ i (h : i < l₁.length), l₂[k + i]? = some l₁[i] := by
+  simp [IsInfixAt, prefix_iff_getElem?, getElem?_drop]
+
+public theorem IsInfixAt.cons {d : α} {l₁ l₂ : List α} {k : Nat}
+    (h : (d :: l₁).IsInfixAt l₂ k) : l₂[k]? = some d ∧ l₁.IsInfixAt l₂ (k + 1) := by
+  have hk : k < l₂.length := by
+    have := h.length_le; grind
+  unfold IsInfixAt at h ⊢
+  rw [drop_eq_getElem_cons hk, cons_prefix_iff] at h
+  grind
+
+public theorem IsInfixAt.append {a b l₂ : List α} {k : Nat} (h : (a ++ b).IsInfixAt l₂ k) :
+    a.IsInfixAt l₂ k ∧ b.IsInfixAt l₂ (k + a.length) := by
+  obtain ⟨t, ht⟩ := h
+  refine ⟨⟨b ++ t, by rw [← ht, append_assoc]⟩, ⟨t, ?_⟩⟩
+  rw [← drop_drop, ← ht, append_assoc, drop_left]
 
 /-- A nonempty infix of an infix is an infix. -/
 public theorem IsInfixAt.trans {a b c : List α} {j k : Nat} (h₁ : a.IsInfixAt b j)

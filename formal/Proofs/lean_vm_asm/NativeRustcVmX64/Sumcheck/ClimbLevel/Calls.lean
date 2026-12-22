@@ -47,7 +47,7 @@ theorem argOk_frame (g : Geo m0) {d : MachineData} {o : Nat} (ho : 8 ≤ o) (ho'
   omega
 
 /-- Node `i`'s digest. -/
-theorem argOk_node [Labels] (A : Areas m0 a ns.length) {d : MachineData} {i : Nat}
+theorem argOk_node [Kraken.Labels] (A : Areas m0 a ns.length) {d : MachineData} {i : Nat}
     (hi : i < ns.length) (h : NodeAt d.dmem (off (reg m0 .rsi) (40 * i)) ns[i]) :
     ArgOk m0 d (off (reg m0 .rsi) (40 * i + 8)) ns[i].digest := by
   have hnw := A.nnw
@@ -73,7 +73,7 @@ variable [Host] {k : Nat}
 
 /-- **`hash_pair`** from the frame, its output at `72`. -/
 theorem call_hash
-    (hhp : Spec (Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
+    (hhp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
     (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState} {st : MachineState}
     {env : Env} {nx : Int64} (hpc : PcOk env (.call NativeRustcVmX64.Vm.HashPair.entryLabel) nx st)
     (h : Mem0 m0 a ps s' 0 st.data) (hdi : reg st.data .rdi = off (fb m0) 72)
@@ -183,7 +183,7 @@ theorem call_hash
 
 /-- **`back_digest`** from the frame, its output at `104`. -/
 theorem call_back
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState} {st : MachineState}
     {env : Env} {nx : Int64}

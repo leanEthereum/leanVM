@@ -500,12 +500,20 @@ def directiveSrc (env : Environment) : Kraken.Directive I C → Except String St
     let elems := bs.toList.map fun b => s!"({b} : UInt8)"
     pure s!"@Kraken.Directive.byteArray Instr ConstExpr (ByteArray.mk #[{", ".intercalate elems}])"
   | .word n e => return s!"@Kraken.Directive.word Instr ConstExpr ({n} : Nat) {← termSrc env (toExpr e)}"
+  | .align a pad => pure s!"@Kraken.Directive.align Instr ConstExpr ({a} : Nat) ({repr pad} : Option Nat)"
+  | .nop sz => pure s!"@Kraken.Directive.nop Instr ConstExpr ({repr sz} : Option Nat)"
+  | .nops n => pure s!"@Kraken.Directive.nops Instr ConstExpr ({n} : Nat)"
 
-/-- The labels a directive refers to. -/
-def referencedLabels : Kraken.Directive I C → Array String
-  | .instr i => labelsIn (toExpr i)
-  | .word _ e => labelsIn (toExpr e)
-  | _ => #[]
+/-- The labels a directive refers to: a GOT slot's as its symbol. -/
+def referencedLabels (d : Kraken.Directive I C) : Array String :=
+  let ls := match d with
+    | .instr i => labelsIn (toExpr i)
+    | .word _ e => labelsIn (toExpr e)
+    | _ => #[]
+  -- A GOT slot's label `sym@GOTPCREL` refers to `sym`.
+  ls.map fun l => match l.splitOn "@GOTPCREL" with
+    | [sym, ""] => sym
+    | _ => l
 
 /-- The basic blocks of a function: the index of each block's first directive. -/
 def blockStarts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) : Array Nat := Id.run do

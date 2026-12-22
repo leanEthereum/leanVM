@@ -22,7 +22,7 @@ open NativeRustcVm (ewOf ewsOf wordOf)
 
 /-- The frame after `table_weights`: reversed challenges at `16`, weights at `736`, and
 claim limbs in X25 to X27. -/
-structure Wt [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : Array EW) (c : EW)
+structure Wt [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : Array EW) (c : EW)
     (s1 : TState) (heights : Array Nat) (bus : BusResultW) (m : MachineData) : Prop where
   fr : Fr m0 1008 tableSumcheckStack slots keep (outs m0) m
   regs : Regs m0 m n
@@ -39,7 +39,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- An input of the entry is none of the outputs. -/
@@ -103,7 +103,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 /-- **The weights** (`b7`): `table_weights` on the heights, the bus's point and the reversed
 challenges. -/
 theorem weights (hp : Placed code k)
-    (hw : Spec (Labels.label NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
+    (hw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
     (hpre : TableSumcheckPre a s heights bus m0) (hn30 : n ≤ 30) (hxs : xs.size = n)
     {m : MachineData} (hR : Rev m0 a n xs.toList c s1 (n / 2) m)
     (cont : ∀ m2, Wt m0 a n xs c s1 heights bus m2 →
@@ -245,7 +245,7 @@ theorem weights (hp : Placed code k)
       by rw [e1]; exact ⟨hht.1, hht.2.1, nofun⟩, ?_, ?_⟩
     · unfold SliceOk; rw [e2, e3]; exact ⟨hbp.1, hbp.2.1⟩
     · unfold SliceOk; rw [e4, e5]; exact hptk
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.TableWeights.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b8Offset) := hpc
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TableWeights.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b8Offset) := hpc
   refine Bus.Gkr.Fr.callLocal (o := 736) (n := 144)
     (X := fun q ↦ InRange (fb m0 + BitVec.ofNat 64 736) 144 q) hfr6 hN hle keep_callee
     (fun p hp ↦ ⟨by have := slots_hi p hp; omega, (slots_le p hp)⟩) (by omega) hof

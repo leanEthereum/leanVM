@@ -53,7 +53,7 @@ theorem frame_in_stack {m0 : MachineData} {F S : Nat} (hS : StackOk m0 S) (hF : 
   constructor <;> simp only [UInt64.toNat_toBitVec] at * <;> omega
 
 /-- **The prologue**: its writes in the frame (region 0 of `rs`) make a body. -/
-theorem Frame.of_entry [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+theorem Frame.of_entry [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
     {R : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {S' : SState} (hS : StackOk m0 S)
     (hF : F ≤ S) (hm : Match (Env.ofMachine m0 ((fbase m0 F, F) :: rs)) S' st)
     (hwf : (Env.ofMachine m0 ((fbase m0 F, F) :: rs)).WF) (hsp : S'.sp = .ptr 0 0)
@@ -69,7 +69,7 @@ theorem Frame.of_entry [Labels] {m0 st : MachineData} {F S : Nat} {slots : List 
 
 /-- **A block** keeping the registers and SP, changing memory only in the frame but the slots,
 keeps a body. -/
-theorem Frame.of_block [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+theorem Frame.of_block [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
     {R : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
     (hb : Frame m0 F S slots R st) (hS : StackOk m0 S) (hF : F ≤ S)
     (hm₀ : Match (Env.ofMachine st rs) S₀ st) (hm : Match (Env.ofMachine st rs) S₁ st')
@@ -109,7 +109,7 @@ theorem Frame.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × X
 
 /-- **The epilogue** with the frame as region 0 and other regions: it restores the entry's
 callee-saved registers, X30 and SP. -/
-theorem Frame.saved [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+theorem Frame.saved [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
     {R : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {S₁ : SState}
     (hb : Frame m0 F S slots R st)
     (hm : Match (Env.ofMachine st ((fbase m0 F, F) :: rs)) S₁ st')
@@ -287,7 +287,7 @@ theorem Frame.ewMulPre {m0 st : MachineData} {F S o a b : Nat}
 
 /-- **The read-only data for a callee** using `n'` bytes below the frame, memory changed only
 apart from it. -/
-theorem rodataAt_callee [Labels] {m0 st : MachineData} {F S n' : Nat} {R : BitVec 64 → Prop}
+theorem rodataAt_callee [Kraken.Labels] {m0 st : MachineData} {F S n' : Nat} {R : BitVec 64 → Prop}
     (hS : StackOk m0 S) (h : RodataAt m0 S) (hs : SameOutside m0.dmem st.dmem R)
     (hR : ∀ q, R q → ∀ t : NativeRustcVm.Data.Item, ¬InRange (rodataAddr t) t.bytes.length q)
     (hsp : st.regs.SP.toBitVec = fbase m0 F) (hle : F + n' ≤ S) : RodataAt st n' := fun t ↦ by
@@ -298,7 +298,7 @@ theorem rodataAt_callee [Labels] {m0 st : MachineData} {F S n' : Nat} {R : BitVe
 
 /-- **A block writing in the frame below `lo`** (region 0) changes nothing outside the frame nor
 the slots above `lo`. -/
-theorem frame_write [Labels] {m0 st st' : MachineData} {F S lo : Nat} {S1 : SState}
+theorem frame_write [Kraken.Labels] {m0 st st' : MachineData} {F S lo : Nat} {S1 : SState}
     (hS : StackOk m0 S) (hF : F ≤ S) (hm : Match (Env.ofMachine st [(fbase m0 F, F)]) S1 st')
     (hwf : (Env.ofMachine st [(fbase m0 F, F)]).WF) (hw : ∀ w ∈ S1.mem, w.r = 0 ∧ w.off + w.n ≤ lo)
     (hlo : lo ≤ F) {slots : List (Nat × XReg)} (hsl : ∀ q ∈ slots, lo ≤ q.1 ∧ q.1 + 8 ≤ F) :

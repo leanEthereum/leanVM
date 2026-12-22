@@ -18,7 +18,7 @@ public section
 variable [Host] {m0 m : MachineData}
 
 theorem step_z (h : P m0) (b : EvalCtx m0 m)
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     {i : Nat} {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hr : exec ds midT = some (S,.call Vm.EWSqIter.entryLabel))
     (h0 : S.reg .X0 = some (.ptr 0 1608)) (h1 : S.reg .X1 = some (.lit 8))

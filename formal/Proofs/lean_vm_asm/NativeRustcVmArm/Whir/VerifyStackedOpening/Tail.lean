@@ -17,7 +17,7 @@ def claimOf (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClai
 abbrev lastScale (layout : LayoutW) (cs : Array ColumnClaimW) : Nat := 1 + placedOf layout cs cs.size
 
 /-- The OOD product is in a frame slot, with the preceding sum in three registers. -/
-structure AtB31 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB31 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   x25 : st.regs.getXReg .X25 = m0.regs.X6
@@ -67,7 +67,7 @@ theorem claim_eq : claimOf s layout target cs value =
 /-- Run the final weighted product for the OOD claim. -/
 theorem tail_b27 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
     (cont : ∀ st, AtB31 a s layout target cs value m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b31Offset)⟩)
     {st : MachineData} (hb : AtB27 a s layout target cs value m0 st) :

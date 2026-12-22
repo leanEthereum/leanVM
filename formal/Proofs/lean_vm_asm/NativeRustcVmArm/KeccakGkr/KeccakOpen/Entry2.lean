@@ -23,10 +23,10 @@ abbrev coords (m : MachineData) := m.regs.X2.toNat + qkeccakSlotBits
 abbrev sumRun (inst : Array EW) (m : MachineData) (claim : KeccakClaimW) (t : TState) (gamma : EW) :=
   (sumcheckPlain (startClaim gamma claim m) 3 (inst.size + qkeccakSlotBits)).run t
 
-abbrev SumSpec [Host] := ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+abbrev SumSpec [Host] := ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
   (SumcheckPlainPre a s c) (SumcheckPlainPost a s c)
 
-abbrev ReadSpec [Host] := ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+abbrev ReadSpec [Host] := ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
   (ReadScalarsPre a s) (ReadScalarsPost a s)
 
 /-- The state after `sumcheck_plain`, at `b4`. -/

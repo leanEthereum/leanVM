@@ -18,9 +18,9 @@ public section
 
 variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 d : MachineData} {P : BitVec 64}
 section
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decide
 
 private theorem bounds (g : Geo a rows m0 P) :

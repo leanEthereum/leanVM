@@ -40,7 +40,7 @@ def frameS (k : List (XReg × Sym)) : SState :=
   init [(16960, true)] (.ptr 0 0) ((.X29, .ptr 0 16864) :: k)
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- **A persistent byte stays through a call changing scratch.** -/
 theorem low_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N : Nat}
@@ -51,7 +51,7 @@ theorem low_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N 
   unfold Persist at hp
   exact r.bytesAt_of_call hpre hF (by omega) hN hout (by omega) (by omega) h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A callee-saved register stays through a call. -/
 theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : XReg} {v : BitVec 64}
     (hy : calleeSaved y = true) (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -59,7 +59,7 @@ theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : XReg} {v : Bi
   rw [hS.1 _ hy]
   exact h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The persistent facts of a state: each a persistent byte range. -/
 theorem Keep.persist {m m' : MachineData} (hK : Keep r m)
     (hk : ∀ {o : Nat} {bs : List UInt8}, Persist o bs.length → BytesAt m.dmem (r.off o) bs →
@@ -80,7 +80,7 @@ theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hK : Keep r m) (hS : S
   hK.persist (fun hp h ↦ low_of_call hpre hK.1 ha hN hout hp h)
     (r.frame_of_call hpre hK.1 hS (by unfold Scratch at ha; omega) hN hout)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- No write of `S` in the region-0 bytes `o .. o + n` (`Run.noWriteIn`) is none in a part. -/
 theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n = true)
     (h1 : o ≤ o') (h2 : o' + n' ≤ o + n) : Run.noWriteIn S o' n' = true := by
@@ -246,7 +246,7 @@ theorem Run.callStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {ds 
     {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {env : Env} (hwf : env.WF) {S S' : SState} {l : Label} (hx : exec ds S = some (S', .call l))
     {m : MachineData} (hm : Match env S m) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) P Q)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match env S' m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
@@ -279,7 +279,7 @@ theorem Run.fallStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {ds 
 /-- **A label of the function** is the address of the block it starts. -/
 theorem Run.label_of_block (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Sphincs.SphincsVerify.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 
@@ -290,7 +290,7 @@ theorem Run.frameCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hx : exec ds (frameS k) = some (S', .call l)) (hok : keepOK S' = true)
     {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
@@ -319,7 +319,7 @@ abbrev After (r : Run) (m₁ : MachineData) (a n : Nat) (j' : Nat) (Res : Machin
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩
 
 omit [NativeRustcArm.Host] in
-theorem kc_of_call {r : Run} [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₁) {a n N : Nat}
+theorem kc_of_call {r : Run} [Kraken.Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₁) {a n N : Nat}
     (ha : a + n ≤ 16960) (hN : N ≤ calleeStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hF ha hN hout ho hd h
@@ -566,7 +566,7 @@ theorem Run.condStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpr
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
-      (c.eval (r.env m) = true → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Labels.label l⟩) ∧
+      (c.eval (r.env m) = true → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Kraken.Labels.label! l⟩) ∧
       (c.eval (r.env m) = false → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, r.pc j'⟩)) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := r.frame_wf hpre hK.1 (fun _ ↦ 0)
@@ -595,7 +595,7 @@ theorem Run.jumpStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpr
     (hx : exec ds (frameS k) = some (S', .jump l)) (hok : keepOK S' = true)
     {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ →
-      Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Labels.label l⟩) :
+      Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Kraken.Labels.label! l⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := r.frame_wf hpre hK.1 (fun _ ↦ 0)
   have hk' := hb.trans hp.1 hne

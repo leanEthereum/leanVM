@@ -17,7 +17,7 @@ private def result (r : XReg) (v : Sym) : Option Bool :=
   | some (s, _) => (s.reg r).map (fun w => Lin.check 32 w v)
   | none => none
 
-private theorem checked [Labels] {r : XReg} {v : Sym} {env : Env} {m : MachineData}
+private theorem checked [Kraken.Labels] {r : XReg} {v : Sym} {env : Env} {m : MachineData}
     {s : SState} {x : Exit} (hrun : exec b0 (frameS 128) = some (s, x)) (h : Match env s m)
     (hc : result r v = some true) : (m.regs.getXReg r).toBitVec = v.eval env := by
   rw [result, hrun] at hc
@@ -27,10 +27,10 @@ private theorem checked [Labels] {r : XReg} {v : Sym} {env : Env} {m : MachineDa
 
 /-- `clmul` returns the unreduced carry-less product. -/
 public theorem clmul_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label entryLabel) ClmulPre ClmulPost := by
+    Spec (Kraken.Labels.label! entryLabel) ClmulPre ClmulPost := by
   have hk : b0.IsInfixAt Host.prog (k + b0Offset) :=
     b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
-  have hl : Labels.label entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
+  have hl : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
   have hspec := leaf_spec (Q := fun m m' =>
     let r := NativeRustcVm.Field.clmul m.regs.X0.toBitVec m.regs.X1.toBitVec
     m'.regs.X0.toBitVec = r.1 ∧ m'.regs.X1.toBitVec = r.2) hk hl (by decide) run_b0

@@ -224,7 +224,7 @@ theorem count_ult {n N : Nat} (h : n ≤ N) (hN : N + 1 < 2 ^ 64) :
   omega
 
 /-- The frame's environment for `frameS`. -/
-theorem frame_env [Labels] (h : In m0 ba b v)
+theorem frame_env [Kraken.Labels] (h : In m0 ba b v)
     (hf : Fr m0 320 basisWEvalStack sl [] (fun _ ↦ False) st) :
     (Env.ofMachine st [(base m0 320, 320)]).WF ∧
       Match (Env.ofMachine st [(base m0 320, 320)]) frameS st := by
@@ -313,9 +313,9 @@ theorem call_keep {m s t : MachineData} {S o lo n : Nat} {a : EW}
 /-- Call `EW::mul` with three 24-byte slots in the caller's frame. -/
 theorem mul_call (h : In m0 ba b v) {sl : List (Nat × XReg)} {s : MachineState}
     {o l r : Nat} {next : Int64} {R : MachineState → Prop} {a b' : EW}
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hf : Fr m0 320 basisWEvalStack sl [] (fun _ ↦ False) s.data)
-    (hpc : s.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf s.data = next)
+    (hpc : s.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf s.data = next)
     (ho : o + 24 ≤ 320) (hl : l + 24 ≤ 320) (hr : r + 24 ≤ 320)
     (hsl : ∀ p ∈ sl, p.1 + 8 ≤ 320 ∧ (p.1 + 8 ≤ o ∨ o + 24 ≤ p.1))
     (h0 : s.data.regs.X0.toBitVec = base m0 320 + BitVec.ofNat 64 o)

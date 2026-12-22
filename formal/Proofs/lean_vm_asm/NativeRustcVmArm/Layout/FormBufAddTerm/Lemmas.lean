@@ -190,7 +190,7 @@ theorem cols_eq_of_words {u t : TermW} (hs : u.cols.size = t.cols.size)
 /-! ## Where a block wrote -/
 
 /-- Memory after a block is `env.mem0`'s outside `R`, when every write of the block is in `R`. -/
-theorem Match.sameOutside_of [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.sameOutside_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (hwf : env.WF) (R : BitVec 64 → Prop)
     (hR : ∀ p, Written env S p → R p) : SameOutside env.mem0 m.dmem R :=
   fun _ hp ↦ hm.get?_mem0 hwf fun hw ↦ hp (hR _ hw)

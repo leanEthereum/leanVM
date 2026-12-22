@@ -44,7 +44,7 @@ structure CountBlock [Host] (k : Nat) (R : Regs) (i j ja je : Nat) where
   le : Label
   block : Window k j ja setS (.cond (emptyTable i) le)
   ok : Quiet block.result ∧ Preserves setS block.result (carryRegs ++ keep) ∧ CountShape R i block.result
-  target : Labels.label le = Host.addrOf (k + je)
+  target : Kraken.Labels.label! le = Host.addrOf (k + je)
 
 /-- The nonempty table's point block. -/
 structure PointBlock [Host] (k : Nat) (R : Regs) (i ja js : Nat) where
@@ -54,7 +54,7 @@ structure PointBlock [Host] (k : Nat) (R : Regs) (i ja js : Nat) where
   ok : Quiet block.result ∧
     Preserves setS block.result ([XReg.X19, .X25, R.a, R.n] ++ keep) ∧ PointShape R i block.result
   x20 : i < 5 → block.result.reg .X20 = some (.ptr 1 0)
-  target : Labels.label ls = Host.addrOf (k + js)
+  target : Kraken.Labels.label! ls = Host.addrOf (k + js)
 
 variable [Host] {k : Nat}
 

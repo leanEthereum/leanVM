@@ -272,7 +272,7 @@ theorem wordKeep (g : Geo a q rows m0) {d d' : Mem 64} {o sz lo hi j : Nat} {w :
     have := off_inj g.nwO (by omega) (by omega) he
     omega)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A block without writes** keeps `Cm`, the memory and the registers outside `rs`. -/
 theorem blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)}

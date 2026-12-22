@@ -47,7 +47,7 @@ end SState
 
 section Steps
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- What `rep movsq` keeps: the direction flag, `zmms`, the flags and the registers other than
 RSI, RDI and RCX. -/
@@ -55,16 +55,16 @@ def MovsKept (m m' : MachineData) : Prop :=
   m'.df = m.df ∧ m'.zmms = m.zmms ∧ m'.status = m.status ∧
     ∀ r, r ≠ .rsi → r ≠ .rdi → r ≠ .rcx → m'.regs.get64 r = m.regs.get64 r
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem MovsKept.refl (m : MachineData) : MovsKept m m := ⟨rfl, rfl, rfl, fun _ _ _ _ => rfl⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem MovsKept.trans {m₁ m₂ m₃ : MachineData} (h : MovsKept m₁ m₂) (h' : MovsKept m₂ m₃) :
     MovsKept m₁ m₃ :=
   ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.1.trans h.2.2.1,
     fun r h1 h2 h3 => (h'.2.2.2 r h1 h2 h3).trans (h.2.2.2 r h1 h2 h3)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A string register of 64-bit addresses moves by `n`. -/
 theorem stepString_W64 (m : MachineData) (r : Reg64) (n : Int) :
     m.stepString r n = { m with regs := m.regs.set64 r (m.regs.get64 r + BitVec.ofInt 64 n) } := by
@@ -73,7 +73,7 @@ theorem stepString_W64 (m : MachineData) (r : Reg64) (n : Int) :
   rw [get_low, low_W64]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stringPtr_W64 (m : MachineData) (r : Reg64) : m.stringPtr r = m.regs.get64 r := by
   show (m.regs.get (Reg.low r .W64)).zeroExtend 64 = _
   rw [get_low, low_W64]
@@ -97,7 +97,7 @@ theorem store_All_dmem (hm : Match env S m) (hwf : env.WFRo) {w : Width} {A : Bi
   rw [hA] at hl hm'
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hl
   unfold MachineData.store
-  rw [Effects.All_require_write_access, hy]
+  rw [Kraken.Effects.All_require_write_access, hy]
   exact hret _ hm'
 
 /-- One iteration: Kraken's word copy and count step is the symbolic iteration's. -/

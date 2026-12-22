@@ -32,7 +32,7 @@ abbrev env (m0 d : MachineData) (areas : List (BitVec 64 × Nat)) (ret : BitVec 
 abbrev result (m0 : MachineData) (s : TState) (x : EW) (e : Option EW) :=
   (sumcheckRoundPoly (cnt m0) x e).run s
 
-abbrev Goal [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (x : EW)
+abbrev Goal [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) (x : EW)
     (e : Option EW) (st : MachineState) :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RoundPolyPost a s x e m0 st.data
 
@@ -46,7 +46,7 @@ theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 96 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {e : Option EW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {e : Option EW} {m0 : MachineData}
 
 theorem ctx_of (h : RoundPolyPre a s x e m0) : Ctx m0 (tAt m0) a N F :=
   ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.1.footprint, F_le⟩

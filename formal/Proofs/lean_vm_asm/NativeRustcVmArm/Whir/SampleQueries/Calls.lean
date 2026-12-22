@@ -10,13 +10,13 @@ open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVmArm.Rin
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {m : MachineData}
 
 theorem pre_stack (h : SampleQueriesPre a s m) : StackOk m sampleQueriesStack := h.1.1
 
 theorem pre_N (h : SampleQueriesPre a s m) : sampleQueriesStack ≤ m.regs.SP.toNat := h.1.1.2.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frame_le : 128 ≤ sampleQueriesStack := by unfold sampleQueriesStack; omega
 
 /-- The state and output are both separated from the stack and read-only input areas. -/

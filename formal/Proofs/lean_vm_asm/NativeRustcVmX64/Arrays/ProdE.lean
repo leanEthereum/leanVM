@@ -78,7 +78,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
   exact ⟨hpc', hrsp, by rw [hd, prodE_eq_acc]; exact hw', fun p h ↦ by rw [hd]; exact hb1.same p h, hsv⟩
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {s : MachineState} (hpre : ProdEPre m)
     (hpc : s.pc = Host.addrOf (k + b1Offset)) (hI : Inv m i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
@@ -144,7 +144,7 @@ private theorem turn (hp : Placed code k)
     simp only [PcOk, Nat.add_assoc, show b2Offset + b2.length = b3Offset by decide] at hpc3
     rw [eval_not, eval_cmp_eq, eval_lit] at hpc3
     change s3.pc = (if (!(reg s2.data .r14 - 1#64 == BitVec.ofNat 64 0)) = true then
-      Labels.label label_1 else Host.addrOf (k + b3Offset)) at hpc3
+      Kraken.Labels.label! label_1 else Host.addrOf (k + b3Offset)) at hpc3
     have hlen : len m ≤ 4 := hn
     rw [hr14, ofNat_beq (by omega) (by decide)] at hpc3
     obtain ⟨hT, hNo⟩ := pc_cond hpc3
@@ -164,8 +164,8 @@ private theorem turn (hp : Placed code k)
 
 /-- `prod_e` computes the product of its cubic input slice. -/
 public theorem prodE_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hS := hpre.1

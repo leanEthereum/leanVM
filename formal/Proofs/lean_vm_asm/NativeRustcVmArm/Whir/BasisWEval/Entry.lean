@@ -115,7 +115,7 @@ variable [Host] {k : Nat}
 
 /-- Expose the layout and scale arguments through the two entry branches. -/
 theorem entry (hp : Placed code k) (h : In m ba b v)
-    (hpl : ∀ L, Spec (Labels.label NativeRustcVmArm.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
+    (hpl : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
       (LayoutWPlacementPost L)) {G : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + b4Offset) → AtRing m ba b v st.data →
       Eventually (step1 Host.exe) G st) :
@@ -187,7 +187,7 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
   rw [show ((Env.ofMachine m2 []).regs .X20 == 0#64) = _ from hz] at hpc3
   by_cases hc : ba.count = 0
   · have pc3 : st3.pc = Host.addrOf (k + b3Offset) :=
-      (by simpa only [hc, decide_true, ↓reduceIte] using hpc3 : st3.pc = Labels.label label_2).trans
+      (by simpa only [hc, decide_true, ↓reduceIte] using hpc3 : st3.pc = Kraken.Labels.label! label_2).trans
         (hp.label label_2_at)
     refine zeroScale hp h b3_in_code (by decide) run_b3 pc3 hf3 (by decide) (j := 0) (o := 152) (by omega)
       (by decide) (by decide +kernel) (next := .reg .X19) (by unfold ScaleWrites; decide +kernel) fun st hf pc hm hc' he ↦ ?_

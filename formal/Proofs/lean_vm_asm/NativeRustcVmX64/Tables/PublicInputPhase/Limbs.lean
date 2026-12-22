@@ -19,9 +19,9 @@ abbrev PhaseReturn [Host] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) 
     (cs : Array ColumnClaimW) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PublicInputPhasePost a s L pub cs m0 st.data
 
-abbrev MleSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+abbrev MleSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
   MleOfMultilinearEvalPre MleOfMultilinearEvalPost
-abbrev PushSpec [Host] := ∀ cs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel)
+abbrev PushSpec [Host] := ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel)
   (PushClaimPre cs) (PushClaimPost cs)
 
 abbrev claim0 (s : TState) (L : LayoutW) (pub : Vector UInt64 4) : ColumnClaimW :=

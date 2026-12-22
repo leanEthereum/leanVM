@@ -36,7 +36,7 @@ def digitOp (t : Nat) (x : BitVec 64) : BitVec 64 :=
   | _ => BinOp.apply .and .W32 x (BitVec.ofNat 64 3)
 
 /-- The sum of the values of the symbolic values `l`. -/
-def sumNat [Labels] (env : Env) (l : List Sym) : Nat := (l.map fun s ↦ (s.eval env).toNat).sum
+def sumNat [Kraken.Labels] (env : Env) (l : List Sym) : Nat := (l.map fun s ↦ (s.eval env).toNat).sum
 
 end
 
@@ -56,14 +56,14 @@ theorem digitOp_byte : ∀ t < 4, ∀ n < 256,
     byteOf (digitOp t (BitVec.ofNat 64 n)) 0 = (UInt8.ofNat n >>> (6 - 2 * t).toUInt8) &&& 3 := by
   decide +kernel
 
-theorem eval_digitSym [Labels] (env : Env) (t : Nat) (b : Sym) :
+theorem eval_digitSym [Kraken.Labels] (env : Env) (t : Nat) (b : Sym) :
     (digitSym t b).eval env = digitOp t (b.eval env) := by
   match t with
   | 0 | 1 | 2 => rfl
   | _ + 3 => rfl
 
 /-- **Digit `t` of the byte `b`** as the loop computes it. -/
-theorem byteOf_digitSym [Labels] (env : Env) {L : Sym} {b : UInt8}
+theorem byteOf_digitSym [Kraken.Labels] (env : Env) {L : Sym} {b : UInt8}
     (hL : L.eval env = BitVec.ofNat 64 b.toNat) {t : Nat} (ht : t < 4) :
     byteOf ((digitSym t L).eval env) 0 = (b >>> (6 - 2 * t).toUInt8) &&& 3 := by
   rw [eval_digitSym, hL, digitOp_byte t ht _ b.toNat_lt, UInt8.ofNat_toNat]
@@ -77,7 +77,7 @@ theorem toNat_ofInt_ofBytes_le {bs : List UInt8} (hn : bs.length ≤ 8) :
 
 /-- **A byte of a loaded range**: the load of the one byte `a + j` of the bytes `bs` at `a` is
 that byte. -/
-theorem load_byte [Labels] (env : Env) {a : Nat} {bs : List UInt8}
+theorem load_byte [Kraken.Labels] (env : Env) {a : Nat} {bs : List UInt8}
     (h : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 a) bs) {j : Nat} (hj : j < bs.length) :
     (Sym.load 0 (a + j) 1).eval env = BitVec.ofNat 64 (bs.getD j 0).toNat := by
   have hb : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (a + j)) [bs.getD j 0] := by
@@ -105,7 +105,7 @@ theorem sum_toNat_le (ds : List UInt8) : (ds.map UInt8.toNat).sum ≤ 255 * ds.l
     omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A sum of additions is the sum of its leaves** when it does not wrap. -/
 theorem toNat_eval_leaves (env : Env) (t : Sym) (h : sumNat env (leaves t) < 2 ^ 64) :

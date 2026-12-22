@@ -19,12 +19,12 @@ abbrev blockAddress (m0 : MachineData) (j : Nat) : BitVec 64 :=
   m0.regs.X4.toBitVec + BitVec.ofNat 64 (16 * j)
 
 omit [Host] in
-theorem blockRegion [Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
+theorem blockRegion [Kraken.Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
     ROk m0 0 (blockAddress m0 j, 16) :=
   ROk.sub (h.inputOk (m0.regs.X4.toBitVec, 16 * bl.length) (by simp [inputs])).1 (by omega) (by decide)
 
 omit [Host] in
-theorem blockCursor [Labels] {j : Nat} {m : MachineData} {D : List (Sym × Nat)}
+theorem blockCursor [Kraken.Labels] {j : Nat} {m : MachineData} {D : List (Sym × Nat)}
     (hst : St m0 (TV SL m0 L rows bl Fm j) D m) {r : XReg}
     (hr : D.contains (.reg r, 35) = true) :
     (m.regs.getXReg r).toBitVec = blockAddress m0 j + BitVec.ofNat 64 8 := by
@@ -33,7 +33,7 @@ theorem blockCursor [Labels] {j : Nat} {m : MachineData} {D : List (Sym × Nat)}
   rw [blockAddress, NativeRustcVm.addr_add_add, Nat.add_comm 8]
 
 omit [Host] in
-theorem blockWord [Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length)
+theorem blockWord [Kraken.Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length)
     {m : MachineData} (hf : Fr m0 F N slots keep (outs m0) m) {o : Nat} (ho : o + 8 ≤ 16) :
     (Sym.load 1 o 8).eval (Env.ofMachine m [(base m0 F, F), (blockAddress m0 j, 16)]) =
       (NativeRustcVm.wordOf m0.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 (16 * j + o))).toBitVec := by
@@ -41,7 +41,7 @@ theorem blockWord [Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.l
     NativeRustcVm.addr_add_add, word_in h hf (n := 16 * bl.length) (by simp [inputs]) (by omega)]
 
 omit [Host] in
-theorem tagOneFalls [Labels] {env : Env} (h : (Sym.reg .X0).eval env = 1#64) :
+theorem tagOneFalls [Kraken.Labels] {env : Env} (h : (Sym.reg .X0).eval env = 1#64) :
     (SBool.not (.bit .W32 (.reg .X0) 0)).eval env = false := by
   change env.regs .X0 = 1#64 at h
   simp only [SBool.eval, Sym.eval, h]
@@ -49,7 +49,7 @@ theorem tagOneFalls [Labels] {env : Env} (h : (Sym.reg .X0).eval env = 1#64) :
 
 /-- `b24`: construct the owner’s form into the mutable scratch argument. -/
 theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hbf : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
+    (hbf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableEqKept m)
     (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 248) (tsl SL m0 j))

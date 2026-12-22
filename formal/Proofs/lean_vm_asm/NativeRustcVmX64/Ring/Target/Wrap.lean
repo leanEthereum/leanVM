@@ -69,7 +69,7 @@ structure AtCall (m0 : MachineData) (j : Nat) (m : MachineData) : Prop where
   sym : ∀ ret, Match (E m0 m ret) (input j) m
 
 private theorem sqCase (h : RingTargetPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     (j : Nat) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWSqIter.entryLabel) next st) (hf : Ctx m0 0 st.data)
     {o a n : Nat} (h8o : 8 ≤ o) (h8a : 8 ≤ a) (ho : o + 24 ≤ F) (ha : a + 24 ≤ F)
@@ -96,7 +96,7 @@ private theorem sqCase (h : RingTargetPre m0)
       (fun hr ↦ hr.elim (fun h ↦ .inl (.inr ⟨a, hother, h⟩)) .inr)
 
 private theorem polyCase (h : RingTargetPre m0)
-    (hs : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (j : Fin 32) (hj : op j = .evaluate) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.PolyEval.entryLabel) next st) (hf : Ctx m0 0 st.data)
     (hdi : reg st.data .rdi = loc m0 8) (hsi : reg st.data .rsi = loc m0 128)
@@ -126,7 +126,7 @@ private theorem polyCase (h : RingTargetPre m0)
       hq.elim (fun h ↦ .inl (.inl (by simpa only [outputOffset, hj] using h))) .inr
 
 private theorem mulCase (h : RingTargetPre m0)
-    (hs : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 32) (hj : op j = .multiply) {st : MachineState} {env : Env} {next : Int64} {R : MachineState → Prop}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) (hf : Ctx m0 0 st.data)
     (hdi : reg st.data .rdi = loc m0 56) (hsi : reg st.data .rsi = off (fA m0) (24 * p j))
@@ -154,9 +154,9 @@ private theorem mulCase (h : RingTargetPre m0)
 
 /-- Execute one actual call block, followed by its proved callee. -/
 theorem turn_call (hp : Placed code k) (h : RingTargetPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 32) (hh : AtCall m0 j m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data)
       ⟨m, Host.addrOf (k + callO j)⟩ := by

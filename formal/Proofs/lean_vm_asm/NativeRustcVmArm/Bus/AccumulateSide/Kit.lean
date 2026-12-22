@@ -19,7 +19,7 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 public section
 
 section
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 theorem sp_eval {m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 F) {A : Nat}
@@ -50,7 +50,7 @@ theorem matchR (h : Pre L rows bl Fm SL m0) {m : MachineData}
     ⟨by simp only [Sym.eval, Env.base_ofMachine_eq]; rw [hr]; simp, trivial⟩
     trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A part of an input, a block's region. -/
 theorem ROk.sub {a : BitVec 64} {n o n' : Nat} (hok : InOk m0 a n N) (ho : o + n' ≤ n)
     (hpos : 0 < n') : ROk m0 0 (a + BitVec.ofNat 64 o, n') := by
@@ -63,7 +63,7 @@ theorem ROk.sub {a : BitVec 64} {n o n' : Nat} (hok : InOk m0 a n N) (ho : o + n
   · unfold NoWrap; rw [e]; omega
   · unfold OffStack Apart; rw [e]; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ROk.whole {a : BitVec 64} {n : Nat} (hok : InOk m0 a n N) (hpos : 0 < n) :
     ROk m0 0 (a, n) := by
   have := ROk.sub (o := 0) (n' := n) hok (by omega) hpos
@@ -85,7 +85,7 @@ end
 /-! ## Descriptions -/
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
   {m : MachineData}
 
 theorem Holds.cons {s : Sym} {i : Nat} (h : Holds rs V D m) (hs : tval rs m s = V i) :
@@ -129,7 +129,7 @@ theorem frameOffInput {a : BitVec 64} {n o k : Nat} (hS : StackOk m0 N)
 
 
 /-- Frame bytes `[o, o + n)` the same through a block writing frame bytes off them. -/
-theorem same_block [Labels] {m st : MachineData} {A : Nat} {rs : List (BitVec 64 × Nat)}
+theorem same_block [Kraken.Labels] {m st : MachineData} {A : Nat} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hSP : F ≤ m0.regs.SP.toNat)
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S st)
     (hwf : (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF) {o n : Nat} (hon : o + n ≤ F)

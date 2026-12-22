@@ -111,7 +111,7 @@ theorem shiftCount_lit : ∀ (w : Width) (j : Nat), j < w.bits →
   intro w
   cases w <;> decide +kernel
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem memByte_append_none {L ws : List Write} {r i : Nat} {b : BitVec 64}
     (h : findWrite r i L = none) : memByte env (L ++ ws) r b i = memByte env ws r b i := by

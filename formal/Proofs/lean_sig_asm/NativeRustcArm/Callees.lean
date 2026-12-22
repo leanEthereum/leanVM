@@ -22,12 +22,12 @@ namespace NativeRustcArm
 
 /-- **The shared functions' contracts**, each at its entry. -/
 def Callees [NativeRustcArm.Host] : Prop :=
-  Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
-    Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    Spec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost ∧
-    Spec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
-    Spec (label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost
+  Spec (Kraken.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
+    Spec (Kraken.label! NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
+    Spec (Kraken.label! NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost ∧
+    Spec (Kraken.label! NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
+    Spec (Kraken.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (Kraken.label! NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost
 
 end
 

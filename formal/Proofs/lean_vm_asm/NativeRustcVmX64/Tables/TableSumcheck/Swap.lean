@@ -24,7 +24,7 @@ def Ch (m0 : MachineData) (L : List EW) (j : Nat) (d : MachineData) : Prop :=
   ∀ i (_ : i < L.length), NativeRustcVm.EWAt d.dmem (off (fb m0) (240 + 24 * i)) (rv L j i)
 
 /-- The arguments, transcript, and claim preserved by the swapping loop. -/
-structure Kp [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (m0 : MachineData)
+structure Kp [Kraken.Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (m0 : MachineData)
     (c : EW) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
   w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (fpA m0))
@@ -70,7 +70,7 @@ variable {m0 : MachineData}
 theorem Ch.nil {L : List EW} {j : Nat} {d d' : MachineData} (hc : Ch m0 L j d)
     (hd : d'.dmem = d.dmem) : Ch m0 L j d' := fun i hi ↦ by rw [hd]; exact hc i hi
 
-variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW} {c : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW} {c : EW}
 
 /-- A block with no writes preserves the argument area and the claim. -/
 theorem Kp.nil (h : TableSumcheckPre a s heights bus m0) {d d' : MachineData}

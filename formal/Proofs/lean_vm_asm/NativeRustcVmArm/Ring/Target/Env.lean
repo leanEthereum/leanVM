@@ -80,7 +80,7 @@ theorem P.inputEW (h : P m0) (hf : TFr m0 m) {a : BitVec 64} {n o : Nat}
 theorem slots_le : ∀ a ∈ slots, a.1+8 ≤ 1712 := by decide
 
 
-theorem eval_ptr [Labels] (m0 m : MachineData) (o : Nat) :
+theorem eval_ptr [Kraken.Labels] (m0 m : MachineData) (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (envT m0 m) = atF m0 o := by
   simp only [Sym.eval, BitVec.ofInt_natCast]
   rfl
@@ -98,7 +98,7 @@ theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 theorem env_wf (h : P m0) (hf : TFr m0 m) : (envT m0 m).WF :=
   Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (h.frame.1 i hi), h.frame.2⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem env_match [Labels] (h : P m0) (hf : TFr m0 m) : Match (envT m0 m) midT m :=
+theorem env_match [Kraken.Labels] (h : P m0) (hf : TFr m0 m) : Match (envT m0 m) midT m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by decide), trivial⟩
     (by simpa [Sym.eval] using hf.sp) trivial trivial trivial trivial
 
@@ -118,7 +118,7 @@ theorem fl_get {j : Nat} (hj : j < 8) :
   rfl
 
 /-- The subregion used for a block's loaded witnesses is preserved by writes to other offsets. -/
-theorem keep_block [Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match (envT m0 m) S m')
+theorem keep_block [Kraken.Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match (envT m0 m) S m')
     {o n : Nat} {bs : List UInt8} (hv : NativeRustcVm.BytesAt m.dmem (atF m0 o) bs)
     (hn : bs.length ≤ n) (ho : o+n ≤ 1712)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ (w.off+w.n ≤ o ∨ o+n ≤ w.off)) :
@@ -132,7 +132,7 @@ theorem keep_block [Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match 
   rw [base_toNat (Nat.le_trans (by decide : 1712 ≤ ringTargetStack) h.hN)] at h0 h1
   omega
 
-theorem fr_block [Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match (envT m0 m) S m')
+theorem fr_block [Kraken.Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match (envT m0 m) S m')
     (hsp : S.sp = midT.sp) (h27 : S.reg .X27 = some (.reg .X27)) (h28 : S.reg .X28 = some (.reg .X28))
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off+w.n ≤ 1632) : TFr m0 m' :=
   hf.ofBlockW (env_match h hf) hm (env_wf h hf) rfl hsp

@@ -115,7 +115,7 @@ theorem dot_local_change (hst : StackOk m N) {q : BitVec 64}
   omega
 
 set_option linter.concreteInstances false in
-theorem keep_output_block [Labels] (hst : StackOk m N) (ho : EWsOk m (out m) 3 N)
+theorem keep_output_block [Kraken.Labels] (hst : StackOk m N) (ho : EWsOk m (out m) 3 N)
     {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState} {p : Option Reg64} {o' lo hi : Nat}
     (hwf : (env m d rs ret).WF) (hm : Match (env m d rs ret) s d') (hs : Shape p o' lo hi s)
     {xs : List EW} (hn : 24 * xs.length ≤ 72) (hx : EWsAt d.dmem (out m) xs) : EWsAt d'.dmem (out m) xs := by

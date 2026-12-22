@@ -25,7 +25,7 @@ private theorem start (hp : Placed code k) (h : SampleQueriesPre a s m) {st : Ma
   have en : k + b2Offset + b2.length = k + b3Offset := by rw [Nat.add_assoc, b2_next]
   simp only [PcOk] at hp1
   sym_simp at hp1
-  change st1.pc = (if (st.data.regs.X20.toBitVec == 0#64) = true then Labels.label ".LSampleQueries_12"
+  change st1.pc = (if (st.data.regs.X20.toBitVec == 0#64) = true then Kraken.Labels.label! ".LSampleQueries_12"
     else Host.addrOf (k + b2Offset + b2.length)) at hp1
   simp only [beq_iff_eq, word_zero_iff, he.regs.count] at hp1
   by_cases hz : cnt m = 0
@@ -89,9 +89,9 @@ private theorem start (hp : Placed code k) (h : SampleQueriesPre a s m) {st : Ma
 
 /-- The placed sampler returns exactly the positions drawn by the plain WHIR model. -/
 theorem sampleQueries_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) :
-    ∀ a s, Spec (Labels.label entryLabel) (SampleQueriesPre a s) (SampleQueriesPost a s) := by
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) :
+    ∀ a s, Spec (Kraken.Labels.label! entryLabel) (SampleQueriesPre a s) (SampleQueriesPost a s) := by
   intro a s m h
   refine Eventually.bind (enter hp h) fun st ⟨hpc, hr⟩ ↦ ?_
   refine Eventually.bind (start hp h hpc hr) fun u hu ↦ ?_

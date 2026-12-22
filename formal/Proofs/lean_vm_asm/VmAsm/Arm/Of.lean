@@ -44,14 +44,14 @@ structure Pre [Host] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector
   retOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
     ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j)
   tables : ∀ l ∈ NativeRustcVmArm.tableLabels,
-    ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState
+    ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState
   callerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
       (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
     Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
       ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2
 
 /-- The caller's regions, the stack frame, and the read-only tables. -/
-abbrev allowedRegions [Labels] (bytes : List UInt8) (bytecode : List UInt64)
+abbrev allowedRegions [Kraken.Labels] (bytes : List UInt8) (bytecode : List UInt64)
     (a : NativeVm.Entry.Areas) (initState : MachineData) : List (BitVec 64 × Nat) :=
   callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
     (stackBottom initState stackSize, stackSize) :: tableRegions
@@ -61,7 +61,7 @@ end Gathered
 /-- `leanvm_verify`'s contract on every host that places the verifier's functions. -/
 @[expose] def LeanvmVerifySpec : Prop :=
   ∀ [Host], AllPlaced → ∀ a bytes words pub,
-    Spec (label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
+    Spec (Kraken.label! NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
       (NativeRustcVmArm.LeanvmVerifyPre a bytes words pub)
       (NativeRustcVmArm.LeanvmVerifyPost a bytes words pub)
 
@@ -162,7 +162,7 @@ private theorem pre_restrict [Host] {bytes : List UInt8} {bytecode : List UInt64
     refine ⟨NativeRustcVm.BytesAt.restrict hb ?_, hw, ha⟩
     apply List.mem_append_right
     apply List.mem_cons_of_mem
-    exact List.mem_map_of_mem (f := fun l ↦ ((label l).toBitVec, (tableBytes l).length)) hl
+    exact List.mem_map_of_mem (f := fun l ↦ ((Kraken.label! l).toBitVec, (tableBytes l).length)) hl
 
 /-- Correctness applies also after restricting memory to the contract regions. -/
 theorem verify_confined_of (hc : VerifyCorrect) : VerifyConfined := by

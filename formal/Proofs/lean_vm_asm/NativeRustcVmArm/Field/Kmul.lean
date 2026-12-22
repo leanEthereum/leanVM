@@ -23,7 +23,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Field NativeRustcVmArm.V
 public section
 
 /-- The block's result in X0. -/
-theorem kmul_val [Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
+theorem kmul_val [Kraken.Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
     (hrun : exec b0 (frameS 112) = some (S', x)) (hm : Match env S' m) :
     (m.regs.getXReg .X0).toBitVec = NativeRustcVm.Field.kmul (env.regs .X0) (env.regs .X1) := by
   rw [run_b0] at hrun
@@ -45,10 +45,10 @@ theorem kmul_val [Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
 
 /-- **`kmul` computes `Field.kmul`.** -/
 theorem kmul_spec_rust [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre RustPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre RustPost := by
   have hk : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.Kmul.b0Offset) :=
     b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
-  have hl : Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kmul.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.Kmul.entryOffset) NativeRustcVmArm.Vm.Kmul.entry_at
+  have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kmul.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.Kmul.entryOffset) NativeRustcVmArm.Vm.Kmul.entry_at
   refine leaf_spec (Q := fun m m' ↦ m'.regs.X0.toBitVec =
     NativeRustcVm.Field.kmul m.regs.X0.toBitVec m.regs.X1.toBitVec) hk hl (by decide) run_b0
     ?_ ?_ ?_ ?_
@@ -62,7 +62,7 @@ theorem kmul_spec_rust [Host] {k : Nat} (hp : Placed code k) :
 
 /-- **`kmul` computes the model's product.** -/
 theorem kmul_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost := by
   intro m hpre
   refine Eventually.mono (kmul_spec_rust hp m hpre) fun st ⟨hpc, h0, hso, hsv⟩ ↦
     ⟨hpc, ?_, hso, hsv⟩

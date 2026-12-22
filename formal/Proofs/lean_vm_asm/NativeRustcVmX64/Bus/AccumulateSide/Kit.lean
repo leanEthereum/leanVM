@@ -21,7 +21,7 @@ open LeanVM.Protocol.Verifier (Placement)
 public section
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
   {m : MachineData}
 
 /-- **A location of a description** evaluates to its value. -/

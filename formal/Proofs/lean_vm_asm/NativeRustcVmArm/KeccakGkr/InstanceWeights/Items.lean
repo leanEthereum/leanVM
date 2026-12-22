@@ -38,7 +38,7 @@ theorem powers_bytes_length (s : EW) : ((powers s 24).toList.flatMap NativeRustc
 theorem embed_length : (NativeRustcVm.Data.Item.bytes .rmfeEmbed).length = 128 := by decide +kernel
 
 /-- The indexed little-endian load returns exactly the model's `RMFE_EMBED[j]`. -/
-theorem maskLoad_eval {L : Labels} {env : Env} {j : Nat} (hj : j < 16)
+theorem maskLoad_eval {L : Kraken.Labels} {env : Env} {j : Nat} (hj : j < 16)
     (hr : (env.regs .X11).toNat = j)
     (hmasks : NativeRustcVm.WordsAt env.mem0 (env.base 1) rmfeEmbedW.toList) :
     maskLoad.eval env = (rmfeEmbedW.getD j 0).toBitVec := by
@@ -52,7 +52,7 @@ theorem maskLoad_eval {L : Labels} {env : Env} {j : Nat} (hj : j < 16)
   exact NativeRustcVmArm.Sumcheck.load_word hh
 
 /-- The three actual stores of the iteration encode the selected mask's model weight. -/
-theorem item_write {L : Labels} {env : Env} {st : MachineData} {dst : BitVec 64}
+theorem item_write {L : Kraken.Labels} {env : Env} {st : MachineData} {dst : BitVec 64}
     (hm : Match env (after NativeRustcVmArm.Vm.InstanceWeights.b6 (it 12)) st)
     (hreg : env.regions[2]? = some (dst, 24)) {s : EW} {j : Nat} (hj : j < 16)
     (hmask : maskLoad.eval env = (rmfeEmbedW.getD j 0).toBitVec)

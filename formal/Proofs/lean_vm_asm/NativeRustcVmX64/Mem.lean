@@ -28,11 +28,11 @@ theorem memset_code : Vm.Memset.code = NativeRustcX64.Common.Memset.code := rfl
 variable [Host] {k : Nat}
 
 /-- **`memcpy`'s contract** in the VM program. -/
-theorem memcpy_spec (hp : Placed Vm.Memcpy.code k) : Spec (label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost :=
+theorem memcpy_spec (hp : Placed Vm.Memcpy.code k) : Spec (Kraken.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost :=
   NativeRustcX64.Mem.Memcpy.memcpy_spec (memcpy_code ▸ hp)
 
 /-- **`memset`'s contract** in the VM program. -/
-theorem memset_spec (hp : Placed Vm.Memset.code k) : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost :=
+theorem memset_spec (hp : Placed Vm.Memset.code k) : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost :=
   NativeRustcX64.Mem.Memset.memset_spec (memset_code ▸ hp)
 
 end

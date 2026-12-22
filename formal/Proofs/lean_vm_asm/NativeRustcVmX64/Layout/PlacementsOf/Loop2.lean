@@ -20,7 +20,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The third loop** at `.L12`: the placements of the columns below `c` written. -/
 structure I3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where

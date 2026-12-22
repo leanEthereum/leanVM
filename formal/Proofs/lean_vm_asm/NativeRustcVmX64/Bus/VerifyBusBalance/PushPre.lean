@@ -79,7 +79,7 @@ structure SideOutputs (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
   claims : ClaimsWAt d (reg m0 .rcx) res.claims
   bytecode : BcAt m0 res.bytecodePoint res.bytecodeValue d
 
-theorem SideOutputs.keep [Labels] {a : NativeRustcVm.Region} {s0 s : TState} {L : LayoutW}
+theorem SideOutputs.keep [Kraken.Labels] {a : NativeRustcVm.Region} {s0 s : TState} {L : LayoutW}
     {m0 : MachineData} {res : BusResultW} {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L m0)
     (hO : SideOutputs a s m0 res d) {X : BitVec 64 → Prop} (hk : Kept d d')
     (hs : NativeRustcVm.SameOutside d d' X)
@@ -108,7 +108,7 @@ theorem SideRegs.call {m0 d d' : MachineData} (h : SideRegs m0 d)
   ⟨(he .rbx rfl).trans h.weights, (he .r12 rfl).trans h.point, (he .r14 rfl).trans h.layout⟩
 
 /-- The state before `b42`: the share succeeded, and RAX contains the base-field PC. -/
-structure AtPush [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtPush [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf share : EW) (bp : Array EW) (bv : EW)
     (s : TState) (d : MachineData) : Prop where
   fr : St m0 88 d
@@ -158,7 +158,7 @@ theorem fits_forms0 : FitsUpTo forms0 0 := by
     rfl
 
 section
-variable [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+variable [Kraken.Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
 
 /-- The symbolic address of a local is its frame address. -/
 theorem eval_loc (o : Nat) :
@@ -210,7 +210,7 @@ theorem match_sideBus {m : MachineData} (fr : St m0 88 m)
     reg m0 .rdx + BitVec.ofInt 64 0
   rw [load_loc h96, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slice_at {m : MachineData} {p n : BitVec 64} {xs : Array EW} (hn : n.toNat = xs.size)
     (hx : EWsAt m.dmem p xs.toList) : slice m p n = xs := by
   have he := NativeRustcVm.ewsOf_of_ewsAt hx
@@ -220,7 +220,7 @@ theorem slice_at {m : MachineData} {p n : BitVec 64} {xs : Array EW} (hn : n.toN
 end
 
 section
-variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW}
+variable [Kraken.Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW}
 
 /-- Writes before the bytecode outputs or inside the scratch never change the bytecode outputs. -/
 theorem side_bus_written {d : MachineData} {ret : BitVec 64} {S : SState}
@@ -307,14 +307,14 @@ theorem keep_side_append {m0 : MachineData} {d d' : Mem 64} {xs : List (Nat × N
     (hk : KeepIv (sideIv ++ xs) m0 d d') : KeepIv sideIv m0 d d' :=
   fun j ⟨p, hp, hlo, hhi⟩ ↦ hk j ⟨p, List.mem_append_left _ hp, hlo, hhi⟩
 
-theorem stack_outputs [Labels] {a : NativeRustcVm.Region} {s0 s : TState} {L : LayoutW}
+theorem stack_outputs [Kraken.Labels] {a : NativeRustcVm.Region} {s0 s : TState} {L : LayoutW}
     {m0 : MachineData} {res : BusResultW} {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L m0)
     (ho : SideOutputs a s m0 res d) (hk : Kept d d')
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (stackBelow m0 NN) NN)) :
     SideOutputs a s m0 res d' :=
   ho.keep h hk hs (fun _ ↦ .inl)
 
-theorem forms_stack [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
+theorem forms_stack [Kraken.Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
     {L : LayoutW} {d d' : Mem 64} {F : Array (Array FormW)}
     (h : VerifyBusBalancePre a s0 L m0) (hF : FormsAt d (reg m0 .rdx) F)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (stackBelow m0 NN) NN)) :
@@ -323,7 +323,7 @@ theorem forms_stack [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 :
     NativeRustcVm.Apart.not_inRange_add (pre_bus h).2.2.2.2.1 (pre_bus h).2.1
       (noWrap_stackBelow (pre_stack h)) (lt_of_lt_of_le hi formsBytes_le) (inRange_mono hq (by omega)))
 
-theorem local_call_stack [Labels] {m0 d d' : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
+theorem local_call_stack [Kraken.Labels] {m0 d d' : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
     {L : LayoutW} (h : VerifyBusBalancePre a s0 L m0) {c N o n : Nat}
     (hsp : rspOf d = loc m0 c) (hc : c ≤ 7168) (hle : 7168 - c + N ≤ NN) (ho : o + n ≤ 7168)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦

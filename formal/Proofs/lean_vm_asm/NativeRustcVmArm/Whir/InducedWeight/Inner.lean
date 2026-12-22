@@ -34,7 +34,7 @@ theorem extApart {m : MachineData} (hS : StackOk m inducedWeightStack)
   rw [toNat_add_ofNat' (by omega)]
   omega
 
-private theorem factorEnv [Labels] {m st : MachineData} (hp : InducedWeightPre m) {j i : Nat} (h : Inner m st j i) :
+private theorem factorEnv [Kraken.Labels] {m st : MachineData} (hp : InducedWeightPre m) {j i : Nat} (h : Inner m st j i) :
     let env := Env.ofMachine st [(a m 1088, 112), (pa m i, 24), (wa m i, 8)]
     env.WF ∧ Match env factorS st := by
   let env := Env.ofMachine st [(a m 1088, 112), (pa m i, 24), (wa m i, 8)]
@@ -114,8 +114,8 @@ variable [Host] {k : Nat}
 
 /-- The factor loop preserves the query, running sum and next-query power. -/
 theorem inner_step (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : InducedWeightPre m) {j i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b10Offset)) (h : Inner m s.data j i) :
     Eventually (step1 Host.exe)
@@ -341,8 +341,8 @@ theorem inner_step (hp : Placed code k)
 
 /-- Complete the product for one query. -/
 theorem inner_run (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : InducedWeightPre m) {j i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b10Offset)) (h : Inner m s.data j i) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧ Acc m s'.data j) s := by

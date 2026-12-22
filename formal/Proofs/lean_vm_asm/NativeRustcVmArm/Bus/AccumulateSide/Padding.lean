@@ -15,7 +15,7 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 public section
 
 /-- The span selected from `TABLES` is a readable padding row, disjoint from the callee's stack. -/
-theorem padding_slice [Labels] {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
+theorem padding_slice [Kraken.Labels] {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
     {p n : UInt64}
     (hp : p.toBitVec = NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 *
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))

@@ -49,11 +49,11 @@ set_option maxHeartbeats 600000 in
 theorem verifyKeccak_spec (hp : Placed code k)
     (hmset : SetSpec) (hsc : SampleSpec) (heq : KernelSpec) (hdot : DotSpec)
     (hrs : ReadSpec) (hfc : FirstSpec) (hcp : CopySpec)
-    (hvl : ∀ a s c, Spec (Labels.label NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
+    (hvl : ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
       (VerifyLayerPre a s c) (VerifyLayerPost a s c))
-    (hko : ∀ a s inst first claim iw, Spec (Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
+    (hko : ∀ a s inst first claim iw, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
       (KeccakOpenPre a s inst first claim iw) (KeccakOpenPost a s inst first claim iw)) :
-    ∀ a s inst values, Spec (Labels.label entryLabel)
+    ∀ a s inst values, Spec (Kraken.Labels.label! entryLabel)
       (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) := by
   intro a s inst values m hpre
   refine entry_step hp hpre fun d hf ht hr ↦ prepare_batch hp hpre hmset hf ht hr fun _ h ↦ ?_

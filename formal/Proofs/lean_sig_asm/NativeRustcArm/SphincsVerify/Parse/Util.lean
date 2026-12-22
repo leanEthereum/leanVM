@@ -23,13 +23,13 @@ theorem bytesOf_eq {d : DataMem} {a : BitVec 64} {bs : List UInt8} {n : Nat} (h 
 theorem add_ofNat_zero (x : BitVec 64) : x + BitVec.ofNat 64 0 = x := by simp
 
 /-- A register after a block and a call, in the block's symbolic value. -/
-theorem regs_after [Labels] {env : Env} {S : SState} {m₁ m₂ : MachineData} (hm : Match env S m₁)
+theorem regs_after [Kraken.Labels] {env : Env} {S : SState} {m₁ m₂ : MachineData} (hm : Match env S m₁)
     (hS : Saved m₁ m₂) {y : XReg} (hy : calleeSaved y = true) {e : Sym} (h : S.reg y = some e) :
     (m₂.regs.getXReg y).toBitVec = e.eval env := by
   rw [hS.1 y hy]
   exact hm.regs y e h
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A slice of the raw signature, in any state of the frame. -/
 theorem wire_bytes (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat}

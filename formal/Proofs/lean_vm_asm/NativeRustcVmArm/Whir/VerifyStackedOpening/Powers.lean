@@ -33,7 +33,7 @@ abbrev savedArgs (m0 : MachineData) : List (Nat × UInt64) :=
     (40, m0.regs.X6), (48, m0.regs.X2)]
 
 /-- The powers and the transcript after batching. -/
-structure Batch [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Batch [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   fr : VFr m0 st
   ts : TStateAt st.dmem (tA m0) a (sq s).2
@@ -41,7 +41,7 @@ structure Batch [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
   scs : NativeRustcVm.EWsAt st.dmem (scA m0 + BitVec.ofNat 64 8) (scalesOf s layout cs).toList
 
 /-- The common data kept during the accumulation. -/
-structure Common [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Common [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop extends Batch a s layout cs m0 st where
   fw : FW st.dmem m0 (savedArgs m0)
   x23 : st.regs.getXReg .X23 = m0.regs.X1
@@ -64,7 +64,7 @@ abbrev accReg (st : MachineData) : EW :=
   ⟨st.regs.getXReg .X29, st.regs.getXReg .X24, st.regs.getXReg .X19⟩
 
 /-- The target computation after the first i column claims. -/
-structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure Acc [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   x27 : (st.regs.getXReg .X27).toBitVec = scaleAddr m0 (1 + placedOf layout cs i)
@@ -73,7 +73,7 @@ structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW
   accAt : NativeRustcVm.EWAt st.dmem (loc m0 80) (accOf s layout target cs value i)
 
 /-- The accumulation loop at its head, before claim i. -/
-structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure Tgt [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) : Prop
     extends Acc a s layout target cs value m0 i st where
   hi : i < cs.size
@@ -82,7 +82,7 @@ structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW
   x22 : (st.regs.getXReg .X22).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128
 
 /-- The column accumulation is complete; the last scale is for the OOD claim. -/
-abbrev AtB27 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+abbrev AtB27 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop :=
   Acc a s layout target cs value m0 cs.size st
 
@@ -104,11 +104,11 @@ theorem size_scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) 
                  simp [ih]; omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem cnt_bounds (hcs : cs.size ≤ 160) : 2 ≤ cntOf layout cs ∧ cntOf layout cs ≤ 162 := by
   have := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans hcs
   unfold cntOf; omega

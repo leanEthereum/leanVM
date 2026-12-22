@@ -68,7 +68,7 @@ theorem callChg_hasher {m0 m : MachineData} (hg : Geo m0) (hsp : m.regs.SP.toBit
 
 theorem update_stage {m0 m : MachineData} {x21 x23 d : BitVec 64} {len : Nat}
     {kids adrsB A : List UInt8} {ds : List Directive} {k : Nat} {S' : SState} {lbl : Label} {v1 : Sym}
-    (hupd : Spec (Labels.label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupd : Spec (Kraken.Labels.label! NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
     (hlbl : lbl = NativeRustcArm.Common.Update.entryLabel)
     (hg : Geo m0) (hst : StackOk m0 treeFoldStack) (hrc : RcAt m0 treeFoldStack)
     (hmid : Mid m0 kids adrsB x21 x23 A m) (hk : ds.IsInfixAt Host.prog k)

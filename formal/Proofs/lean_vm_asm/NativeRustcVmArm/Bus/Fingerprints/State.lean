@@ -78,7 +78,7 @@ private theorem stackArgState (h : Pre m0) {m : MachineData} (hf : EntryFrame m0
 theorem state (hp : Placed code k) (h : Pre m0) (hd : DotSpec)
     (cont : ∀ m, Frame m0 m → Regs m0 m → EWAt m.dmem (out m0 0) (stateFp m0) →
       Eventually (step1 Host.exe) (Goal m0) ⟨m, Host.addrOf (k + b1Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal m0) ⟨m0, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) (Goal m0) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   have hN := h.stack.2.1
   have hb0 := splitBlock (n := 7) (infix_of b0_in_code (by decide) hp) (by decide)
   have hb1 := splitBlock (n := 5) hb0.2 (by decide)

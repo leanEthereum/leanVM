@@ -42,7 +42,7 @@ public section
 variable [Host] {m : MachineData} {k : Nat} {lp : Array EW} {b : EW} {before : DataMem}
 
 private theorem lane66 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) (i : Fin 25) {d : MachineData}
     (h : WRun m before lp b (64 * i.val) d) (hhd : LaneHead m d i.val) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i.val) d' → LaneFirst m lp b i d' →
@@ -107,7 +107,7 @@ private theorem lane66 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   simpa only [← hpos] using hh
 
 private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {i : Nat} (hi : i < 25) {d : MachineData}
     (h : WRun m before lp b (64 * i) d) (hF : LaneFirst m lp b i d) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i) d' → LaneCarry m lp i d' →
@@ -167,7 +167,7 @@ private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   simpa only [← hpos] using hh
 
 theorem weights_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) (i : Fin 25) {d : MachineData}
     (h : WRun m before lp b (64 * i.val) d) (hHd : LaneHead m d i.val) {R : MachineState → Prop}
     (cont : ∀ d', WRun m before lp b (64 * i.val) d' → SliceHead m d' i.val 0 (laneFactor lp b i.val) →

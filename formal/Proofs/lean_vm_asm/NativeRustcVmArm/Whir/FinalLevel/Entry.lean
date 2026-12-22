@@ -82,7 +82,7 @@ private theorem guard (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hk2 r (by cases r <;> rfl)).trans (hk1 r (by cases r <;> rfl))
 
 private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hrsc : ∀ a s, Spec (label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hrsc : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset)) (hf : FFr m0 st.data)
     (h19 : st.data.regs.X19 = m0.regs.X5) (h21 : st.data.regs.X21 = m0.regs.X7)
@@ -178,8 +178,8 @@ private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       (by rw [runF, finalLevelM_eq]; exact run_bind_some hr)
 
 theorem entry (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrsc : ∀ a s, Spec (label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrsc : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ st' folded s1, st'.pc = Host.addrOf (k + b5Offset) → Live m0 st'.data folded →
       Setup m0 st'.data → ArgAt m0 st'.data → Ctx.AlphaAt m0 st'.data.dmem w →

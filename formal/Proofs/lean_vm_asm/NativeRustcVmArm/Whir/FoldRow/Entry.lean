@@ -51,7 +51,7 @@ private theorem turnNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < rou
   simp only [PcOk] at pc
   sym_simp at pc
   change s.pc = (if st.regs.X21.toBitVec == (st.regs.X24.toBitVec + 1#64) then
-    Labels.label label_2 else Host.addrOf (k + b5Offset + b5.length)) at pc
+    Kraken.Labels.label! label_2 else Host.addrOf (k + b5Offset + b5.length)) at pc
   rw [← he24, bv_beq_toNat] at pc
   have hn : st.regs.X21.toBitVec.toNat = size m (r + 1) := h.n
   have hi' : s.data.regs.X24.toBitVec.toNat = i + 1 := h24
@@ -82,7 +82,7 @@ private theorem turnNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < rou
     exact hmem
 
 private theorem runTurns (hp : Placed code k) (pre : FoldRowPre m)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hr : r < rounds m)
     (finish : ∀ d, Round m (r + 1) d → d.regs.X22.toBitVec = alphaPtr m r →
       d.regs.X23.toBitVec = alphaPtr m (rounds m) →
@@ -128,7 +128,7 @@ private theorem firstTurn (hp : Placed code k) (h : Fr m st)
   exact atPC (pc.trans (hp.label label_6_at)) (cont _ ht0)
 
 private theorem roundHead (hp : Placed code k) (pre : FoldRowPre m)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hr : r < rounds m) (h : Round m r st)
     (ha : st.regs.X22.toBitVec = alphaPtr m r) (he : st.regs.X23.toBitVec = alphaPtr m (rounds m))
     (finish : ∀ d, Round m (r + 1) d → d.regs.X22.toBitVec = alphaPtr m r →
@@ -154,12 +154,12 @@ private theorem roundHead (hp : Placed code k) (pre : FoldRowPre m)
   simp only [PcOk] at pc
   sym_simp at pc
   change s.pc = (if evalUBFM (w := .W64) st.regs.X21.toBitVec 1 63 == 0#64 then
-    Labels.label label_2 else Host.addrOf (k + b3Offset + b3.length)) at pc
+    Kraken.Labels.label! label_2 else Host.addrOf (k + b3Offset + b3.length)) at pc
   rw [NativeRustcVmArm.Sumcheck.evalUBFM_lsr _ (by decide), ← h21, bv_beq_toNat] at pc
   have hn' : s.data.regs.X21.toBitVec.toNat = size m (r + 1) := hn
   rw [hn'] at pc
   by_cases hz : size m (r + 1) = 0
-  · have hb : s.pc = Labels.label label_2 := by simpa [hz] using pc
+  · have hb : s.pc = Kraken.Labels.label! label_2 := by simpa [hz] using pc
     have hb' := hb.trans (hp.label label_2_at)
     refine atPC hb' (finish _ ⟨hf, (hm.regs .X20 (.reg .X20) rfl).trans h.v,
       (hm.regs .X19 (.reg .X19) rfl).trans h.o, hn, ?_⟩ a e)
@@ -195,7 +195,7 @@ private theorem roundNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < ro
   simp only [PcOk] at pc
   sym_simp at pc
   change s.pc = (if (st.regs.X22.toBitVec + 24#64) == st.regs.X23.toBitVec then
-    Labels.label label_8 else Host.addrOf (k + b2Offset + b2.length)) at pc
+    Kraken.Labels.label! label_8 else Host.addrOf (k + b2Offset + b2.length)) at pc
   rw [ha, he, ← show alphaPtr m (r + 1) = alphaPtr m r + 24#64 by
     simp only [alphaPtr, Nat.mul_add, Nat.mul_one, ← off_off],
     alphaPtr_inj pre (by omega) le_rfl] at pc
@@ -208,7 +208,7 @@ private theorem roundNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < ro
       ((hm.regs .X23 (.reg .X23) rfl).trans he))
 
 private theorem runRounds (hp : Placed code k) (pre : FoldRowPre m)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (done : ∀ d, Round m (rounds m) d → Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b9Offset)⟩) :
     ∀ n r d, rounds m - r = n → r < rounds m → Round m r d →
       d.regs.X22.toBitVec = alphaPtr m r → d.regs.X23.toBitVec = alphaPtr m (rounds m) →
@@ -223,7 +223,7 @@ private theorem runRounds (hp : Placed code k) (pre : FoldRowPre m)
 
 /-- The prologue and the nested loops deliver the final live lane (if any) to the result block. -/
 theorem toResult (hp : Placed code k) (pre : FoldRowPre m)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (done : ∀ d, Round m (rounds m) d → Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b9Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   let E := Env.ofMachine m [(fb m, 144)]
@@ -242,13 +242,13 @@ theorem toResult (hp : Placed code k) (pre : FoldRowPre m)
         (apart_frame hin.2 stackFrame pre.1.2.1) hin.1.2 hF.2.1 ht)⟩
   simp only [PcOk] at pc
   sym_simp at pc
-  change s.pc = (if m.regs.X4.toBitVec == 0#64 then Labels.label label_8
+  change s.pc = (if m.regs.X4.toBitVec == 0#64 then Kraken.Labels.label! label_8
     else Host.addrOf (k + b0Offset + b0.length)) at pc
   rw [bv_beq_toNat] at pc
   have hn : m.regs.X4.toBitVec.toNat = rounds m := rfl
   rw [hn] at pc
   by_cases hz : rounds m = 0
-  · have hb : s.pc = Labels.label label_8 := by simpa [hz] using pc
+  · have hb : s.pc = Kraken.Labels.label! label_8 := by simpa [hz] using pc
     exact atPC (hb.trans (hp.label label_8_at)) (done _ (hz.symm ▸ hround))
   · have hnext : k + b0Offset + b0.length = k + b1Offset := by rw [Nat.add_assoc]; rfl
     have hb : s.pc = Host.addrOf (k + b1Offset) := by simpa [hz, hnext] using pc

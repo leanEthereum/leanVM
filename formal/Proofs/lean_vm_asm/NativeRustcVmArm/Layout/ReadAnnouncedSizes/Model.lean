@@ -86,7 +86,7 @@ theorem stack_cond {n : Nat} (hn : n < 2 ^ 64) :
   · intro h; bv_omega
   · intro h; bv_omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Where a body writes is apart from the round constants. -/
 theorem rc_out {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
@@ -124,7 +124,7 @@ theorem frame_tstate {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : Ma
   exact ⟨not_inRange_of_apart (apart_frame hst hF htok.1) hfn hTn hq,
     not_inRange_of_apart (apart_frame hst hF htok.2.1) hfn hAn hq⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A body's memory**: the entry's outside the outputs and the stack. -/
 theorem Fr.sameOut {m0 st : MachineData} (hb : Fr m0 st) :
     SameOutside m0.dmem st.dmem (fun q ↦ InRange (ll m0) layoutBytes q ∨

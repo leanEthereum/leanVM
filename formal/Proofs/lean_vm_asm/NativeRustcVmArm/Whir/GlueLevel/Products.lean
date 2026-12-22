@@ -40,10 +40,10 @@ variable [Host] {k : Nat} {s : WhirStateW} {p : Array EW} {qs : Array UInt64}
 
 /-- Apply the exact address ABI for the two multiplications and the square. -/
 theorem products_step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (hpre : GlueLevelPre s p qs m0) {R : MachineState → Prop} {st : MachineState}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel)
     (hret : retOf st.data = Host.addrOf (k + b2Offset)) (h : Header s m0 st.data)
     (cont : ∀ m, Products s m0 st.data m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b4Offset)⟩) :
     Eventually (step1 Host.exe) R st := by

@@ -25,7 +25,7 @@ public section
 /-! ## Branch conditions -/
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- `cbz w0` on a verdict. -/
 theorem cbz_ok {b : Bool} (h : env.regs .X0 = (okWord b).toBitVec) :
@@ -56,7 +56,7 @@ theorem cbz_load {o : Nat} {v : UInt64} (h : env.load 0 o 8 = v.toBitVec) :
 end
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {m0 : MachineData}
 
 namespace Ctx
@@ -187,7 +187,7 @@ theorem Ctx.call (c : Ctx a s0 level ba b w m0) {st : MachineState} (hf : FFr m0
     {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {N' lo n : Nat} {next : Int64}
     {R : MachineState → Prop} (hle : frameBytes + N' ≤ finalLevelStack) (hlo : lo + n ≤ savedOff)
-    (hspec : Spec (Labels.label l) P Q) (hpc : st.pc = Labels.label l ∧ retOf st.data = next)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next)
     (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ InRange (loc m0 lo) n q ∨ outs m0 q) ∧

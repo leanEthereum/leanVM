@@ -48,7 +48,7 @@ def VerifyConfinedOn [Host] : Prop :=
     (_hRetAddr : BytesAt initState.dmem (rspOf initState)
       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (_hTables : ∀ l ∈ NativeRustcVmX64.tableLabels,
-      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+      ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState)
     (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
         (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
       Apart r.1 r.2 (stackBottom initState leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
@@ -77,7 +77,7 @@ def VerifyConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
 
 /-- End-to-end linked-ELF statement for x86-64: for any ELF64 byte array `elfBytes` and layout
 `lay` that `verifyX64Elf` accepts against `vmX64ElfSpec`, the `Host` that `mkX64Host` builds from
@@ -95,7 +95,7 @@ def LinkedElfVerifyConfined : Prop :=
     (hok : verifyX64Elf vmX64ElfSpec elfBytes lay = .ok ()),
     letI : Host := mkX64Host vmX64ElfSpec lay (verifyX64Elf_structuralOk hok)
     (∀ j (hj : j < NativeRustcVmX64.tableLabels.length),
-      (label NativeRustcVmX64.tableLabels[j]).toBitVec =
+      (Kraken.label! NativeRustcVmX64.tableLabels[j]).toBitVec =
         (Int64.ofNat (lay.rodataAddrs.getD j 0)).toBitVec) ∧
     VerifyConfinedOn
 

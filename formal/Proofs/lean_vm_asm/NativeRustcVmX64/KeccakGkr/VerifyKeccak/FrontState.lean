@@ -57,7 +57,7 @@ structure LayerFixed (m : MachineData) (first : KeccakClaimW) (committed : EW)
 
 /-- Just before layer `j`, or before `keccak_open` when `j = 12`. Only the first layer reads
 `first_weights`; every layer writes `weights`. -/
-structure LayerCarry [Labels] (m : MachineData) (a : Region) (tr : TState) (first claim : KeccakClaimW)
+structure LayerCarry [Kraken.Labels] (m : MachineData) (a : Region) (tr : TState) (first claim : KeccakClaimW)
     (committed : EW) (inputs : Array EW × EW) (j : Nat) (d : MachineData) : Prop where
   frame : FrontBody m bodyOff d
   transcript : TStateAt d.dmem (reg m .rdi) a tr

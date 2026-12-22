@@ -29,10 +29,10 @@ def WordLocal (m : MachineData) (q : BitVec 64) : Prop :=
 def WordWrites (m : MachineData) (q : BitVec 64) : Prop := BitWrites m q ∨ WordLocal m q
 
 abbrev MulSpec [Host] : Prop :=
-  Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+  Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 abbrev KmulSpec [Host] : Prop :=
-  Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost
+  Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 /-- The state shared by input-word iterations. -/
 structure Fixed (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (gamma value : EW)
@@ -52,10 +52,10 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m : MachineData} {st st' : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem comRow_split : off (inRowA m) 1536 = comRowA m := NativeRustcVm.addr_add_add ..
 
 theorem row_ok (h : KeccakOpenPre a s inst first claim iw m) :
@@ -74,7 +74,7 @@ theorem call_body (h : KeccakOpenPre a s inst first claim iw m) (hb : Body m st)
   hb.call h.1 (by decide) (fun p hp ↦ (slots_le p hp).2)
     (wsOff_of_areas (pre_areas h) h.1) hs (fun _ q ↦ Or.inl q) hsaved
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem call_same (hb : Body m st)
     (hs : SameOutside st.dmem st'.dmem (InRange (stackBelow st ewMulStack) ewMulStack)) :
     SameOutside st.dmem st'.dmem (BitWrites m) := by
@@ -105,7 +105,7 @@ theorem row_keep_call (h : KeccakOpenPre a s inst first claim iw m)
   have hc' := hb.stack_in h.1 (n := ewMulStack) (show 448 + ewMulStack ≤ keccakOpenStack by decide) hc
   exact NativeRustcVm.Apart.not_inRange hp hfull (noWrap_stackBelow h.1) hn hc'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem frame_byte_below (m : MachineData) (o i : Nat) (ho : o + i < 448) :
     ¬ InRange (mulBase m) ewMulStack (loc m o + BitVec.ofNat 64 i) := by
   change ¬ InRange (fbA m - BitVec.ofNat 64 ewMulStack) ewMulStack
@@ -265,7 +265,7 @@ theorem Fixed.advance {t : TState} {p sl weights inputRow : Array EW} {gamma val
 @[expose] def SetupWrites (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (mulBase m) ewMulStack q ∨ WordLocal m q
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem setup_writes_word {q : BitVec 64} (h : SetupWrites m q) : WordWrites m q :=
   h.elim (fun h ↦ .inl (.inl h)) Or.inr
 
@@ -339,7 +339,7 @@ theorem local_setup {S T : SState} {env : Env} (h : KeccakOpenPre a s inst first
     hd ▸ hm'.kept hwf, hd ▸ NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf)
       (fun q hh ↦ Or.inr (hlocal q hh))⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wordLoc_local {q : BitVec 64} (h : WordLocal m q) : InRange (fbA m) 352 q := by
   rcases h with h | h | h | h | h | h <;> exact inRange_mono h (by decide)
 

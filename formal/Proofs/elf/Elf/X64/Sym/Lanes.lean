@@ -62,123 +62,100 @@ theorem lane64_not {n : Nat} (x : BitVec n) {j : Nat} (h : 64 * j + 64 ≤ n) :
   simp only [getLsbD_lane64, BitVec.getLsbD_not, hi, decide_true, Bool.true_and,
     show 64 * j + i < n by omega]
 
-/-- **The lanes of a vector given lane by lane** (`BitVec.ofLanes`): bit `i` is bit `i % c` of
-lane `i / c`. -/
-theorem getLsbD_ofLanes (w c : Nat) (f : Nat → BitVec c) (hc : 0 < c) (i : Nat) :
-    (BitVec.ofLanes w c f).getLsbD i =
-      (decide (i < w) && decide (i / c < w / c) && (f (i / c)).getLsbD (i % c)) := by
-  have step : ∀ (L : List Nat) (acc : BitVec w), (L.foldl
-      (fun acc k => acc ||| ((f k).setWidth w <<< (c * k))) acc).getLsbD i =
-      (acc.getLsbD i || L.any fun k =>
-        decide (i < w) && decide (c * k ≤ i) && decide (i < c * k + c) &&
-          (f k).getLsbD (i - c * k)) := by
-    intro L
-    induction L with
-    | nil => intro acc; simp
-    | cons k L ih =>
-      intro acc
-      rw [List.foldl_cons, ih, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
-        BitVec.getLsbD_setWidth, List.any_cons, Bool.or_assoc]
-      congr 2
-      by_cases h1 : i < w
-      · by_cases h2 : c * k ≤ i
-        · rw [decide_eq_true h1, decide_eq_false (Nat.not_lt.mpr h2),
-            decide_eq_true (show i - c * k < w by omega), decide_eq_true h2]
-          by_cases h3 : i < c * k + c
-          · rw [decide_eq_true h3]
-            simp only [Bool.true_and, Bool.not_false, Bool.and_true]
-          · rw [decide_eq_false h3, BitVec.getLsbD_of_ge (f k) (i - c * k) (by omega)]
-            simp only [Bool.and_false]
-        · rw [decide_eq_true (show i < c * k by omega), decide_eq_false h2]
-          simp only [Bool.not_true, Bool.and_false, Bool.false_and]
-      · rw [decide_eq_false h1]
-        simp only [Bool.false_and]
-  unfold BitVec.ofLanes
-  rw [step, BitVec.getLsbD_zero, Bool.false_or]
-  have hk : ∀ k, (c * k ≤ i ∧ i < c * k + c) ↔ k = i / c := by
-    intro k
-    constructor
-    · intro ⟨h1, h2⟩
-      apply Nat.le_antisymm
-      · exact (Nat.le_div_iff_mul_le hc).mpr (by rw [Nat.mul_comm]; exact h1)
-      · have := (Nat.div_lt_iff_lt_mul hc).mpr
-          (show i < (k + 1) * c by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]; exact h2)
-        omega
-    · rintro rfl
-      have h1 := Nat.mod_add_div i c
-      have h2 := Nat.mod_lt i hc
-      generalize c * (i / c) = t at h1 ⊢
-      omega
-  apply Bool.eq_iff_iff.mpr
-  simp only [List.any_eq_true, List.mem_range, Bool.and_eq_true, decide_eq_true_eq]
-  constructor
-  · rintro ⟨k, hkw, ⟨⟨hiw, h1⟩, h2⟩, hb⟩
-    obtain rfl := (hk k).mp ⟨h1, h2⟩
-    refine ⟨⟨hiw, hkw⟩, ?_⟩
-    rw [Nat.mod_def]
-    exact hb
-  · rintro ⟨⟨hiw, hkw⟩, hb⟩
-    obtain ⟨h1, h2⟩ := (hk (i / c)).mpr rfl
-    refine ⟨i / c, hkw, ⟨⟨hiw, h1⟩, h2⟩, ?_⟩
-    rwa [Nat.mod_def] at hb
+/-! ## Kraken's lanes -/
 
-theorem lane64_ofLanes (w : Nat) (f : Nat → BitVec 64) {j : Nat} (h : 64 * j + 64 ≤ w) :
-    lane64 (BitVec.ofLanes w 64 f) j = f j := by
+/-- Component `i` of the tuple built from `f` is `f i`. -/
+theorem tuple_get_ofFn {α : Type} : ∀ {n : Nat} (f : Fin n → α) (i : Fin n),
+    Tuple.get (Tuple.ofFn f) i = f i
+  | 0, _, i => i.elim0
+  | 1, f, i => by rw [Fin.fin_one_eq_zero i]; rfl
+  | _ + 2, _, ⟨0, _⟩ => rfl
+  | n + 2, f, ⟨i + 1, h⟩ =>
+    tuple_get_ofFn (n := n + 1) (fun j ↦ f j.succ) ⟨i, Nat.lt_of_succ_lt_succ h⟩
+
+/-- Lane `i` of the lanes built from `f` is `f i`. -/
+theorem lanes_get_ofFn (laneW : LaneWidth) (simdW : AvxWidth)
+    (f : Fin (simdW.bits / laneW.bits) → BitVec laneW.bits) (h : laneW.bits < simdW.bits)
+    (i : Fin (simdW.bits / laneW.bits)) : (Lanes.ofFn laneW simdW f h).get i = f i := by
+  cases laneW <;> cases simdW <;> first | exact tuple_get_ofFn f i | exact absurd h (by decide)
+
+theorem laneWidth_bits_pos (laneW : LaneWidth) : 0 < laneW.bits := by
+  cases laneW <;> decide
+
+/-- Lane `i` of the vector built from the lanes `f` (`BitVec.ofLanes`) is `f i`. -/
+theorem lane_ofLanes (simdW : AvxWidth) (laneW : LaneWidth)
+    (f : Fin (simdW.bits / laneW.bits) → BitVec laneW.bits) (h : laneW.bits ≤ simdW.bits)
+    (i : Nat) (hi : i < simdW.bits / laneW.bits) :
+    (BitVec.ofLanes simdW laneW f h).lane laneW.bits i = f ⟨i, hi⟩ := by
+  have hc := laneWidth_bits_pos laneW
   apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  rw [getLsbD_lane64, getLsbD_ofLanes w 64 f (by decide)]
-  have h1 : (64 * j + i) / 64 = j := by omega
-  have h2 : (64 * j + i) % 64 = i := by omega
-  simp [h1, h2, hi, show 64 * j + i < w by omega, show j < w / 64 by omega]
+  intro k hk
+  have hlen : ((List.finRange (simdW.bits / laneW.bits)).map f).length =
+      simdW.bits / laneW.bits := by simp
+  have hidx : (laneW.bits * i + k) / laneW.bits = i := by
+    rw [Nat.mul_comm, Nat.add_comm, Nat.add_mul_div_right _ _ hc, Nat.div_eq_of_lt hk,
+      Nat.zero_add]
+  have hmod : (laneW.bits * i + k) % laneW.bits = k := by
+    rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hk]
+  have hlt : laneW.bits * i + k < laneW.bits * (simdW.bits / laneW.bits) := by
+    have := Nat.mul_le_mul_left laneW.bits (show i + 1 ≤ simdW.bits / laneW.bits by omega)
+    rw [Nat.mul_add, Nat.mul_one] at this
+    omega
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', hk, decide_true, Bool.true_and,
+    BitVec.ofLanes, BitVec.getLsbD_cast, BitVec.getLsbD_flattenList, List.length_reverse, hlen,
+    hidx, hmod, hlt]
+  rw [List.getElem?_reverse (by rw [hlen]; omega), hlen,
+    show simdW.bits / laneW.bits - 1 - (simdW.bits / laneW.bits - 1 - i) = i by omega]
+  simp [hi]
 
-theorem dw32_ofLanes (w : Nat) (f : Nat → BitVec 32) {k : Nat} (h : 32 * k + 32 ≤ w) :
-    dw32 (BitVec.ofLanes w 32 f) k = f k := by
+/-- Lane `i` of a lane-wise map (`BitVec.mapLanes`) is the map of lane `i`. -/
+theorem lane_mapLanes {simdW : AvxWidth} (laneW : LaneWidth)
+    (f : BitVec laneW.bits → BitVec laneW.bits) (a : BitVec simdW.bits)
+    (h : laneW.bits < simdW.bits) (i : Nat) (hi : i < simdW.bits / laneW.bits) :
+    (a.mapLanes laneW f h).lane laneW.bits i = f (a.lane laneW.bits i) := by
+  rw [BitVec.mapLanes, Lanes.toBitVec, lane_ofLanes _ _ _ _ i hi, Lanes.map, lanes_get_ofFn,
+    BitVec.toLanes, lanes_get_ofFn]
+  rfl
+
+/-- **Kraken's lane-wise operation, lane by lane** (`BitVec.packedBinOp`): lane `i` is the
+operation on lanes `i`. -/
+theorem lane_packedBinOp {simdW : AvxWidth} (laneW : LaneWidth)
+    (op : BitVec laneW.bits → BitVec laneW.bits → BitVec laneW.bits) (a b : BitVec simdW.bits)
+    (h : laneW.bits < simdW.bits) (i : Nat) (hi : i < simdW.bits / laneW.bits) :
+    (BitVec.packedBinOp laneW op a b h).lane laneW.bits i =
+      op (a.lane laneW.bits i) (b.lane laneW.bits i) := by
+  rw [BitVec.packedBinOp, Lanes.toBitVec, lane_ofLanes _ _ _ _ i hi, Lanes.zipWith,
+    lanes_get_ofFn, BitVec.toLanes, BitVec.toLanes, lanes_get_ofFn, lanes_get_ofFn]
+  rfl
+
+/-- A lane of a lane of `d · m` bits is a lane of the vector. -/
+theorem lane_lane {w : Nat} (v : BitVec w) (d m i j : Nat) (hj : j < m) :
+    (v.lane (d * m) i).lane d j = v.lane d (m * i + j) := by
   apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  rw [getLsbD_dw32, getLsbD_ofLanes w 32 f (by decide)]
-  have h1 : (32 * k + i) / 32 = k := by omega
-  have h2 : (32 * k + i) % 32 = i := by omega
-  simp [h1, h2, hi, show 32 * k + i < w by omega, show k < w / 32 by omega]
+  intro k hk
+  have : d * j + k < d * m := by
+    have := Nat.mul_le_mul_left d (show j + 1 ≤ m by omega)
+    rw [Nat.mul_add, Nat.mul_one] at this
+    omega
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', hk, this, decide_true, Bool.true_and]
+  congr 1
+  rw [Nat.mul_add, Nat.mul_assoc, Nat.add_assoc]
 
-/-- **Kraken's lane-wise operation, lane by lane.** `BitVec.packedBinOp` is a well-founded
-recursion that `simp` does not unfold; this reads it by its unfolding equation. -/
-theorem extractLsb'_packedBinOp (c : Nat) (op : BitVec c → BitVec c → BitVec c) (hc : 0 < c) :
-    ∀ (w : Nat) (a b : BitVec w) (k : Nat), c * k + c ≤ w →
-      (BitVec.packedBinOp c op a b).extractLsb' (c * k) c =
-        op (a.extractLsb' (c * k) c) (b.extractLsb' (c * k) c) := by
-  intro w
-  induction w using Nat.strongRecOn with
-  | ind w ih =>
-    intro a b k hk
-    have hcw : ¬(c = 0 ∨ w < c) := by omega
-    rw [BitVec.packedBinOp]
-    simp only [hcw, ↓reduceDIte]
-    apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    simp only [BitVec.getLsbD_extractLsb', BitVec.getLsbD_setWidth, hi, decide_true,
-      Bool.true_and]
-    show (decide (c * k + i < w) && (BitVec.append _ _).getLsbD (c * k + i)) = _
-    rw [show ∀ {n m} (x : BitVec n) (y : BitVec m), BitVec.append x y = x ++ y from fun _ _ => rfl,
-      BitVec.getLsbD_append, decide_eq_true (by omega : c * k + i < w), Bool.true_and]
-    cases k with
-    | zero =>
-      simp only [Nat.mul_zero, Nat.zero_add, hi, ↓reduceIte]
-      simp [BitVec.take]
-    | succ k =>
-      rw [Nat.mul_succ] at hk ⊢
-      rw [ite_neg (by omega)]
-      have := ih (w - c) (by omega) (a.drop c) (b.drop c) k (by omega)
-      have hb := congrArg (fun x => x.getLsbD i) this
-      simp only [BitVec.getLsbD_extractLsb', hi, decide_true, Bool.true_and] at hb
-      rw [show c * k + c + i - c = c * k + i by omega, hb]
-      have hd : ∀ x : BitVec w, (x.drop c).extractLsb' (c * k) c = x.extractLsb' (c * k + c) c := by
-        intro x
-        apply BitVec.eq_of_getLsbD_eq
-        intro i' hi'
-        rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_extractLsb', BitVec.drop,
-          BitVec.getLsbD_extractLsb', decide_eq_true (show c * k + i' < w - c by omega),
-          Bool.true_and, show c + (c * k + i') = c * k + c + i' by omega]
-      rw [hd a, hd b]
+theorem lane64_eq_lane {n : Nat} (x : BitVec n) (j : Nat) : lane64 x j = x.lane 64 j := rfl
+
+theorem dw32_eq_lane {n : Nat} (x : BitVec n) (k : Nat) : dw32 x k = x.lane 32 k := rfl
+
+/-- Lane `j` of a vector built from 64-bit lanes. -/
+theorem lane64_ofLanes (w : AvxWidth) (f : Fin (w.bits / 64) → BitVec 64) (h : 64 ≤ w.bits)
+    {j : Nat} (hj : j < w.bits / 64) :
+    lane64 (BitVec.ofLanes w .W64 f h) j = f ⟨j, hj⟩ :=
+  lane_ofLanes w .W64 f h j hj
+
+/-- Dword `k` of a vector built from 32-bit lanes. -/
+theorem dw32_ofLanes (w : AvxWidth) (f : Fin (w.bits / 32) → BitVec 32) (h : 32 ≤ w.bits)
+    {k : Nat} (hk : k < w.bits / 32) :
+    dw32 (BitVec.ofLanes w .W32 f h) k = f ⟨k, hk⟩ :=
+  lane_ofLanes w .W32 f h k hk
 
 /-! ## Bitwise functions by their truth table -/
 
@@ -234,9 +211,9 @@ theorem lane64_ternaryLogic {w : Nat} (a b c : BitVec w) (imm : BitVec 8) {j : N
 
 /-! ## The lanes of a list of symbolic lanes -/
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem vlaneAt_mkLanes (n : Nat) (f : Nat → Sym) (j : Nat) :
     vlaneAt (mkLanes n f) j = if j < n then f j else .lit 0 := by
   unfold vlaneAt mkLanes
@@ -249,14 +226,14 @@ theorem vlaneAt_mkLanes (n : Nat) (f : Nat → Sym) (j : Nat) :
     rw [List.getElem?_eq_none (by simp; omega)]
     rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem vlaneAt_of_length_le {ls : List Sym} {j : Nat} (h : ls.length ≤ j) :
     vlaneAt ls j = .lit 0 := by
   unfold vlaneAt
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_mkLanes (n : Nat) (f : Nat → Sym) : (mkLanes n f).length = n := by
   simp [mkLanes]
 
@@ -298,7 +275,7 @@ theorem VecOk.zip3L {k : Nat} (n : Nat) (hk : k = 64 * n) {a b c : List Sym}
 theorem eval_halfLane0 (x : Sym) : (halfLane x 0).eval env = ext .W32 (low .W32 (x.eval env)) := by
   simp only [halfLane, eval_mkUn, UnOp.apply]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem shiftCount_32 : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
 
 theorem eval_halfLane1 (x : Sym) : (halfLane x 1).eval env = x.eval env >>> 32 := by
@@ -380,11 +357,11 @@ theorem eval_ternSym (imm : BitVec 8) (a b c : Sym) :
 
 /-! ## Registers at a width -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bits_eq_lanes (w : AvxWidth) : w.bits = 64 * vlanes w := by
   cases w <;> rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytes_eq_lanes (w : AvxWidth) : w.bytes = 8 * vlanes w := by
   cases w <;> rfl
 
@@ -420,7 +397,7 @@ theorem VecOk.zeroExtend {w : AvxWidth} {ls : List Sym} {x : BitVec w.bits} (h :
       Bool.true_and, BitVec.getLsbD_zero]
     rw [BitVec.getLsbD_of_ge _ _ (by omega), Bool.and_false]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem vlaneAt_append_drop (a old : List Sym) (n : Nat) (ha : a.length = n) (j : Nat) :
     vlaneAt (a ++ old.drop n) j = if j < n then vlaneAt a j else vlaneAt old j := by
   unfold vlaneAt
@@ -521,7 +498,7 @@ theorem vecOk_andn {k : Nat} (n : Nat) (hk : k = 64 * n) {la lb : List Sym} {a b
 
 /-! ## Byte shuffles -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem litLanes_spec : ∀ {l : List Sym} {cs : List Nat}, litLanes l = some cs →
     ∀ j, vlaneAt l j = .lit (cs.getD j 0)
   | [], cs, h, j => by
@@ -534,14 +511,14 @@ theorem litLanes_spec : ∀ {l : List Sym} {cs : List Nat}, litLanes l = some cs
     | zero => rw [asLit_eq hc]; rfl
     | succ j => exact litLanes_spec hcs j
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem testBit_byteAt (c t b : Nat) (hb : b < 8) :
     (byteAt c t).testBit b = c.testBit (8 * t + b) := by
   unfold byteAt
   rw [show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, decide_eq_true hb,
     Bool.true_and, Nat.testBit_div_two_pow, Nat.add_comm]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Byte `p` of a vector whose lane `p / 8` is the literal `c`. -/
 theorem lane8_eq {w : Nat} (m : BitVec w) {p c : Nat}
     (hm : lane64 m (p / 8) = BitVec.ofNat 64 c) :
@@ -554,21 +531,22 @@ theorem lane8_eq {w : Nat} (m : BitVec w) {p c : Nat}
   rw [BitVec.lane, BitVec.getLsbD_extractLsb', BitVec.getLsbD_ofNat, decide_eq_true hb,
     Bool.true_and, Bool.true_and, testBit_byteAt _ _ _ hb, h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Kraken's byte shuffle by a mask of literal lanes, bit by bit.** -/
-theorem getLsbD_shuffleBytes {w : Nat} (x m : BitVec w) (ms : List Nat) (hw : w % 64 = 0)
-    (hm : ∀ j, 64 * j + 64 ≤ w → lane64 m j = BitVec.ofNat 64 (ms.getD j 0)) {p b : Nat}
-    (hp : 8 * p + 8 ≤ w) (hb : b < 8) :
+theorem getLsbD_shuffleBytes {w : AvxWidth} (x m : BitVec w.bits) (ms : List Nat)
+    (hm : ∀ j, 64 * j + 64 ≤ w.bits → lane64 m j = BitVec.ofNat 64 (ms.getD j 0)) {p b : Nat}
+    (hp : 8 * p + 8 ≤ w.bits) (hb : b < 8) :
     (x.shuffleBytes m).getLsbD (8 * p + b) =
       match shufSrc ms p with
       | some k => x.getLsbD (8 * k + b)
       | none => false := by
-  unfold BitVec.shuffleBytes
-  rw [getLsbD_ofLanes _ _ _ (by decide), show (8 * p + b) / 8 = p by omega,
-    show (8 * p + b) % 8 = b by omega, decide_eq_true (show 8 * p + b < w by omega),
-    decide_eq_true (show p < w / 8 by omega), Bool.true_and, Bool.true_and]
-  dsimp only
-  rw [lane8_eq m (hm (p / 8) (by omega))]
+  have hw : w.bits % 64 = 0 := by cases w <;> rfl
+  have hl : (x.shuffleBytes m).lane 8 p =
+      if (m.lane 8 p).msb then 0#8 else x.lane 8 (16 * (p / 16) + (m.lane 8 p).toNat % 16) := by
+    rw [BitVec.shuffleBytes, lane_ofLanes w .W8 _ _ p (by simp only [LaneWidth.bits]; omega)]
+  have hbit : (x.shuffleBytes m).getLsbD (8 * p + b) = ((x.shuffleBytes m).lane 8 p).getLsbD b := by
+    rw [BitVec.lane, BitVec.getLsbD_extractLsb', decide_eq_true hb, Bool.true_and]
+  rw [hbit, hl, lane8_eq m (hm (p / 8) (by omega))]
   have hlt : byteAt (ms.getD (p / 8) 0) (p % 8) < 256 := Nat.mod_lt _ (by decide)
   unfold shufSrc
   dsimp only
@@ -667,17 +645,20 @@ theorem getLsbD_shufBytesLane {w : Nat} {a : List Sym} {x : BitVec w} (ha : VecO
 
 /-- **A byte shuffle by a mask of literal lanes** (`PSHUFB`, `VPSHUFB`): its lanes are the
 executor's, a rotation of a source lane where the shuffle is one. -/
-theorem vecOk_shuffleBytes {w : Nat} (n : Nat) (hk : w = 64 * n) (hn : n % 2 = 0)
-    {la lm : List Sym} {x m : BitVec w} (ha : VecOk env la x) (hmk : VecOk env lm m)
-    {ms : List Nat} (hms : litLanes (mkLanes n (vlaneAt lm)) = some ms) :
-    VecOk env (mkLanes n (shufLane la ms)) (x.shuffleBytes m) := by
-  have hm : ∀ j, 64 * j + 64 ≤ w → lane64 m j = BitVec.ofNat 64 (ms.getD j 0) := by
+theorem vecOk_shuffleBytes {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
+    (ha : VecOk env la x) (hmk : VecOk env lm m)
+    {ms : List Nat} (hms : litLanes (mkLanes (vlanes w) (vlaneAt lm)) = some ms) :
+    VecOk env (mkLanes (vlanes w) (shufLane la ms)) (x.shuffleBytes m) := by
+  have hk : w.bits = 64 * vlanes w := bits_eq_lanes w
+  have hn : vlanes w % 2 = 0 := by cases w <;> rfl
+  generalize vlanes w = n at hk hn hms ⊢
+  have hm : ∀ j, 64 * j + 64 ≤ w.bits → lane64 m j = BitVec.ofNat 64 (ms.getD j 0) := by
     intro j hj
     have := litLanes_spec hms j
     rw [vlaneAt_mkLanes, ite_pos (by omega)] at this
     rw [hmk j (by omega), this]
     rfl
-  have hsrc : ∀ p, p < 8 * n → ∀ k, shufSrc ms p = some k → 8 * k + 8 ≤ w := by
+  have hsrc : ∀ p, p < 8 * n → ∀ k, shufSrc ms p = some k → 8 * k + 8 ≤ w.bits := by
     intro p hp k hs
     unfold shufSrc at hs
     dsimp only at hs
@@ -695,7 +676,7 @@ theorem vecOk_shuffleBytes {w : Nat} (n : Nat) (hk : w = 64 * n) (hn : n % 2 = 0
       | none => false := by
     rw [getLsbD_lane64, decide_eq_true hi, Bool.true_and,
       show 64 * j + i = 8 * (8 * j + i / 8) + i % 8 by omega]
-    exact getLsbD_shuffleBytes x m ms (by omega) hm (by omega) (by omega)
+    exact getLsbD_shuffleBytes x m ms hm (by omega) (by omega)
   have hgen := getLsbD_shufBytesLane ha ms j (fun t ht k hs => hsrc _ (by omega) k hs) hi
   rw [hK]
   symm

@@ -14,7 +14,7 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 public section
 
 /-- The pull side has returned `Some`; its total still lives in the reusable option slot. -/
-structure AtCount [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtCount [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf share : EW) (bp : Array EW) (bv : EW)
     (s : TState) (d : MachineData) : Prop where
   fr : St m0 88 d
@@ -31,9 +31,9 @@ structure AtCount [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {w : Array EW} {beta : EW} {pt tv mem : Array EW} {mf bf share : EW} {bp : Array EW} {bv : EW}
     {s : TState} {d : MachineData} (hi : AtCount a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b48Offset)⟩ := by
@@ -90,7 +90,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     show NativeRustcVm.BytesAt st.data.dmem (rodataAddr .zero) (NativeRustcVm.ewBytes 0) from
       (cal_ro h hf (by decide) le_acc NativeRustcVm.Data.Item.zero).1
   have hTree : EWAt st.data.dmem (loc m0 2288) (tv.getD 2 0) := side_tree A (i := 2) (by decide)
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = Host.addrOf (k + b49Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b48Offset + b48.length) at hpc
     rwa [Nat.add_assoc, show b48Offset + b48.length = b49Offset by decide +kernel] at hpc

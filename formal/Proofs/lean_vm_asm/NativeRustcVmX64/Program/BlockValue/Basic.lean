@@ -265,7 +265,7 @@ theorem inRange_le {a q : BitVec 64} {k k' : Nat} (h : InRange a k q) (hk : k �
   omega
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {T : SState} {vals : Nat → BitVec 64}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {T : SState} {vals : Nat → BitVec 64}
   {m : MachineData}
 
 /-- **A read-only window's bytes** between blocks are the entry's. -/
@@ -342,7 +342,7 @@ end
 /-! ## The cursor -/
 
 section
-variable [Labels] {env : Env} {S : SState} {m' : MachineData} {c : BitVec 64}
+variable [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} {c : BitVec 64}
 
 /-- **The cursor kept** by a block that does not write it. -/
 theorem cell_keep (hm : Match env S m') (hb : env.regions[1]? = some (c, 8))
@@ -385,11 +385,11 @@ theorem cell_callee (h : ProgramBlockValuePre m0) {mc m' : MachineData}
 
 
 
-theorem ev_var [Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem ev_var [Kraken.Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {m : MachineData} {ret : BitVec 64} (i : Nat) :
     (Sym.var i).eval (envS m0 m F rs vals ret) = vals i := rfl
 
-theorem ev_lit [Labels] {env : Env} (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
+theorem ev_lit [Kraken.Labels] {env : Env} (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
 
 /-! ## Aliases -/
 
@@ -397,14 +397,14 @@ theorem ev_lit [Labels] {env : Env} (n : Nat) : (Sym.lit n).eval env = BitVec.of
 variable {m : MachineData} {s : St} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)}
 
 /-- The cursor's and `out`'s aliases (`alB`), regions `1` and `2`. -/
-theorem alB_ok [Labels] : ∀ x r o, alB.lookup x = some (r, o) →
+theorem alB_ok [Kraken.Labels] : ∀ x r o, alB.lookup x = some (r, o) →
     x.eval (envS m0 m 144 ((cA m0, 8) :: (oA m0, 32) :: rest) (vv m0 s) ret) =
       (envS m0 m 144 ((cA m0, 8) :: (oA m0, 32) :: rest) (vv m0 s) ret).base r +
         BitVec.ofInt 64 o :=
   alOk_cons (by simp [Sym.eval, Env.base]; rfl) (alOk_cons (by simp [Sym.eval, Env.base]; rfl) alOk_nil)
 
 /-- And word `j`'s window (`wAddr`, at `s.a = j`). -/
-theorem alW_ok [Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
+theorem alW_ok [Kraken.Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
     ∀ x r o, ((wAddr, 3, 0) :: alB).lookup x = some (r, o) →
       x.eval (envS m0 m 144 (rsW m0 j) (vv m0 s) ret) =
         (envS m0 m 144 (rsW m0 j) (vv m0 s) ret).base r + BitVec.ofInt 64 o := by
@@ -420,7 +420,7 @@ theorem alW_ok [Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
 
 
 /-- And word `j + 1`'s window (`wAddr8`, at `s.a = j`). -/
-theorem alW8_ok [Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
+theorem alW8_ok [Kraken.Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
     ∀ x r o, ((wAddr8, 3, 0) :: alB).lookup x = some (r, o) →
       x.eval (envS m0 m 144 (rsW m0 (j + 1)) (vv m0 s) ret) =
         (envS m0 m 144 (rsW m0 (j + 1)) (vv m0 s) ret).base r + BitVec.ofInt 64 o := by
@@ -437,7 +437,7 @@ theorem alW8_ok [Labels] {j : Nat} (ha : s.a = BitVec.ofNat 64 j) :
   omega
 
 /-- And `low`'s element `j` (`lAddr`, at `s.idx = j`). -/
-theorem alL_ok [Labels] {j : Nat} (hi : s.idx = BitVec.ofNat 64 j) :
+theorem alL_ok [Kraken.Labels] {j : Nat} (hi : s.idx = BitVec.ofNat 64 j) :
     ∀ x r o, ((lAddr, 3, 0) :: alB).lookup x = some (r, o) →
       x.eval (envS m0 m 144 (rsL m0 j) (vv m0 s) ret) =
         (envS m0 m 144 (rsL m0 j) (vv m0 s) ret).base r + BitVec.ofInt 64 o := by
@@ -544,7 +544,7 @@ theorem ewArg_c (x : EW) : ewArg x.c0.toBitVec x.c1.toBitVec x.c2.toBitVec = x :
 
 
 /-- **The cursor loaded** (region `1`). -/
-theorem cell_load [Labels] {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem cell_load [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {m : MachineData} {ret : BitVec 64} {w : UInt64} (hc : WordAt m.dmem (cA m0) w) :
     (envS m0 m 144 ((cA m0, 8) :: rest) vals ret).load 1 0 8 = w.toBitVec := by
   rw [load_eq_wordOf]

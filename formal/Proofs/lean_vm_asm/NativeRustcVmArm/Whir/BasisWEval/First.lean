@@ -16,7 +16,7 @@ public section
 variable {m : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals}
 
 /-- Read the basis header together with a named input's length word. -/
-theorem basis_env [Labels] (h : In m ba b v) {sl : List (Nat × XReg)} {st : MachineData}
+theorem basis_env [Kraken.Labels] (h : In m ba b v) {sl : List (Nat × XReg)} {st : MachineData}
     (hf : Fr m 320 basisWEvalStack sl [] (fun _ ↦ False) st) (hx22 : st.regs.X22 = m.regs.X1)
     {a : BitVec 64} {o : Nat} (ha : WhirIn m a 8 basisWEvalStack)
     (hap : Apart m.regs.X1.toBitVec 56 a 8)
@@ -102,7 +102,7 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
     change (v.cs.size.toUInt64.toBitVec * 904#64 == 0#64) = _
     rw [bytes904 v.cs.size, bv_beq_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlenb]
     by_cases hz : v.cs.size = 0 <;> simp [hz]
-  change s'.pc = (if _ = true then Labels.label label_15 else _) at pc
+  change s'.pc = (if _ = true then Kraken.Labels.label! label_15 else _) at pc
   rw [fB] at pc
   obtain ⟨hwf', hm'⟩ := frame_env h hf'
   let env' := Env.ofMachine s'.data [(base m 320, 320)]
@@ -117,7 +117,7 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
     exact ⟨by rwa [dot_single], by rwa [dot_single], by rwa [dot_single], x24.trans h24, x28.trans h28⟩
   by_cases hz : v.cs.size = 0
   · have pc20 : s'.pc = Host.addrOf (k + b20Offset) :=
-      (by simpa only [hz, decide_true, ↓reduceIte] using pc : s'.pc = Labels.label label_15).trans
+      (by simpa only [hz, decide_true, ↓reduceIte] using pc : s'.pc = Kraken.Labels.label! label_15).trans
         (hp.label label_15_at)
     refine exec_at (inf hp b20_in_code (by decide)) run_b20 hwf' pc20 hm' fun t mt pt ↦ ?_
     have ft := Fr.ofBlock hf' hm' mt hwf' rfl rfl rfl (fun _ h ↦ False.elim (List.not_mem_nil h))
@@ -147,7 +147,7 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
 
 /-- Multiply the ring contribution and start the column loop, or proceed directly to OOD. -/
 theorem first (hp : Placed code k) (h : In m ba b v)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {s0 s : MachineState} (ha : AtRing m ba b v s0.data)
     (hpc : s.pc = Host.addrOf (k + b5Offset))
     (hw : OptEWAt s.data.dmem (addr m 72) (some (ringW v (xpt m)))) (hf : Fr0 m s.data)

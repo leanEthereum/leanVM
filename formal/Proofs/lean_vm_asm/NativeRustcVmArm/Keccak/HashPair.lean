@@ -46,7 +46,7 @@ theorem bv_sub_toNat {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) :
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn]; exact h), hn]
 
 /-- The callee-saved registers a block keeps. -/
-theorem regs_kept [Labels] {env : Env} {S0 S : SState} {m m' : MachineData}
+theorem regs_kept [Kraken.Labels] {env : Env} {S0 S : SState} {m m' : MachineData}
     (hm0 : Match env S0 m) (hm : Match env S m')
     (h : (allXRegs.all fun r => !calleeSaved r || ((S0.reg r).isSome && S.reg r == S0.reg r)) =
       true) :
@@ -71,12 +71,12 @@ variable [Host]
 
 /-- **`hash_pair` meets its contract.** -/
 theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
-    (hkw : Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfHashWords.entryLabel) Keccak256WordsHashPre
+    (hkw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfHashWords.entryLabel) Keccak256WordsHashPre
       Keccak256WordsHashPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.HashPair.entryLabel) HashPairPre HashPairPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.HashPair.entryLabel) HashPairPre HashPairPost := by
   intro m0 hpre
   obtain ⟨hstk, hrc, hml, hnl, hmr, hnr, hmo, hno, hapl, hapr, hapo, hapor⟩ := hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.HashPair.b0Offset) from hp.label NativeRustcVmArm.Vm.HashPair.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.HashPair.b0Offset) from hp.label NativeRustcVmArm.Vm.HashPair.entry_at]
   have hK : hashPairStack = 704 := rfl
   have hK' : keccak256WordsStack = 624 := rfl
   obtain ⟨hal, hle, hsm⟩ := hstk

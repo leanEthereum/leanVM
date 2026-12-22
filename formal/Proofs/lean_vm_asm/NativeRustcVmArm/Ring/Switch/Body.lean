@@ -61,7 +61,7 @@ theorem local_keep (h : RingSwitchPre a s m0) {m m' : MachineData} (hf : SFr m0 
 
 /-- Call `ring_coefficients(f, g, out.coefficients)`. -/
 theorem stepCoeff (hp : Placed code k) (h : RingSwitchPre a s m0)
-    (hrc : Spec (Labels.label NativeRustcVmArm.Vm.RingCoefficients.entryLabel)
+    (hrc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingCoefficients.entryLabel)
       RingCoefficientsPre RingCoefficientsPost) {s2 : TState} {f g : Array EW} {m : MachineData}
     (hG : G2 a s2 f g m0 m) {R : MachineState → Prop}
     (cont : ∀ m', G3 a s2 f g m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b5Offset)⟩) :

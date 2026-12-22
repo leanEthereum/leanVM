@@ -34,7 +34,7 @@ private theorem write_b5 :
     (∀ i < 8, findWrite 0 (40 + i) (after b5 bodyS).mem = some (.reg .rdx, i)) := by decide +kernel
 
 /-- An arithmetic frame store in locals below the saved registers. -/
-theorem Fr.writeLocal [Labels] {st d : MachineData} {S : SState} (h : Inputs m) (hf : Fr m st)
+theorem Fr.writeLocal [Kraken.Labels] {st d : MachineData} {S : SState} (h : Inputs m) (hf : Fr m st)
     (hm : Match (frameEnv m st frameBytes) S d)
     (hk : keepsRegs bodyS S (.rsp :: freeRegs slots) = true) {L : Nat} (hL : L ≤ 96)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) : Fr m d := by
@@ -50,7 +50,7 @@ theorem Fr.writeLocal [Labels] {st d : MachineData} {S : SState} (h : Inputs m) 
             omega) hp)
 
 /-- A store to frame region 0 does not change any vector lane. -/
-theorem LanesAt.frame [Labels] {st d : MachineData} {f : Nat → NativeVm.Model.EW} {S : SState}
+theorem LanesAt.frame [Kraken.Labels] {st d : MachineData} {f : Nat → NativeVm.Model.EW} {S : SState}
     (h : Inputs m) (hf : Fr m st) (hv : LanesAt m st.dmem f)
     (hm : Match (frameEnv m st frameBytes) S d) {L : Nat} (hL : L ≤ frameBytes)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) : LanesAt m d.dmem f := by
@@ -119,7 +119,7 @@ private theorem increment (hp : Placed code k) (h : Inputs m) {st : MachineState
     congr 1; omega
 
 private theorem turns (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} {r : Nat} (hpc : st.pc = Host.addrOf (k + b8Offset))
     (ht : TInv m r 0 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
@@ -133,7 +133,7 @@ private theorem turns (hp : Placed code k)
 
 /-- Start one round. The zero-length branch skips the multiply loop but still advances α. -/
 theorem round (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} {r : Nat} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (ht : RInv m r st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
@@ -226,7 +226,7 @@ private theorem next (hp : Placed code k) (h : Inputs m) {st : MachineState} {r 
 
 /-- Iterate the remaining plain challenges. -/
 theorem rounds (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (ht : RInv m 0 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧ Done m s.data) st := by

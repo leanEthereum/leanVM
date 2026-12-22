@@ -36,7 +36,7 @@ theorem allOf_append {α : Type} {P : α → Prop} {l l' : List α} (h : AllOf P
   | nil => exact h'
   | cons a t ih => exact ⟨h.1, ih h.2⟩
 
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 /-- An input byte cannot be among the body's stack or caller-buffer writes. -/
@@ -127,7 +127,7 @@ theorem St.mt {O : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Na
     {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {sizes : List Nat}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     (hr : RegionsOk sizes ((fb m0, F + 8) :: rest))
-    (hl : AllOf (fun p ↦ (envRo m0 m rest ret vs).base p.2 = (Labels.label p.1).toBitVec) labels)
+    (hl : AllOf (fun p ↦ (envRo m0 m rest ret vs).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
     (hb : AllOf (fun p ↦ (p.1.eval (envRo m0 m rest ret vs)).toNat < p.2) bounds)
     (ha : AllOf (fun p ↦ p.1.eval (envRo m0 m rest ret vs) =
       (envRo m0 m rest ret vs).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :

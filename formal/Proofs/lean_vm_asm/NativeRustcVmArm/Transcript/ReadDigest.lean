@@ -28,7 +28,7 @@ private abbrev Changes (m : MachineData) (q : BitVec 64) : Prop :=
   NativeRustcVm.InRange m.regs.X1.toBitVec 728 q ∨
     NativeRustcVm.InRange (stackBelow m readDigestStack) readDigestStack q
 
-private abbrev AbsorbSpec := ∀ sp x, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel)
+private abbrev AbsorbSpec := ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel)
   (AbsorbPre sp x) (AbsorbPost sp x)
 
 /-- Both halves use the same local input; only the sponge and the lower stack change. -/
@@ -155,9 +155,9 @@ private theorem finish_none (hp : Placed code k) {m : MachineData} {st : Machine
 
 /-- The two absorb calls observe the words of one front token, without registering a root. -/
 theorem readDigest_spec (hp : Placed code k)
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel)
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel)
       (AbsorbPre sp x) (AbsorbPost sp x)) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label entryLabel) (ReadDigestPre a s) (ReadDigestPost a s) := by
+    Spec (Kraken.Labels.label! entryLabel) (ReadDigestPre a s) (ReadDigestPost a s) := by
   rintro m ⟨hst, hrc, hts, hok, ho⟩
   let t := m.regs.X1.toBitVec
   let o := m.regs.X0.toBitVec
@@ -419,7 +419,7 @@ theorem readDigest_spec (hp : Placed code k)
     refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf6
       (hpc6.trans (by rw [Nat.add_assoc, b3_next])) hm6 fun st7 hm7 hpc7 => ?_
     refine exec_at (infix_of b6_in_code (by simp [b6]) hp) (exec_after run_b4 run_b6_some) hwf6
-      ((show st7.pc = Labels.label label_4 from hpc7).trans (hp.label (j := b6Offset) label_4_at)) hm7
+      ((show st7.pc = Kraken.Labels.label! label_4 from hpc7).trans (hp.label (j := b6Offset) label_4_at)) hm7
       fun st8 hm8 hpc8 => ?_
     obtain ⟨hepi, hwt, hdw, hws8⟩ := ok_some
     rw [after_eq run_b6_some] at hepi hwt hdw hws8

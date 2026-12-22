@@ -20,7 +20,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Inside a level. -/
 structure Mid (m0 : MachineData) (kids adrsB : List UInt8) (x21 x23 : BitVec 64) (A : List UInt8)

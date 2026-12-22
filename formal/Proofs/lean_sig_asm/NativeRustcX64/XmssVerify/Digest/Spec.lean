@@ -20,7 +20,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 public section
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- A register `b4` keeps. -/
 theorem keep_in {m m' : MachineData} {ret : BitVec 64} {S : SState}
@@ -36,7 +36,7 @@ theorem copy_in {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
     BytesAt m₁.dmem (r.off o) bs :=
   bytesAt_copiesLoads hm rfl ho hc hl h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The randomizer's 20 bytes. -/
 theorem length_randomizer (r : Run) : r.sig.randomizer.length = 20 := by
   simp [Run.sig, Signature.fromBytes, slice, r.hsig]
@@ -45,7 +45,7 @@ theorem length_randomizer (r : Run) : r.sig.randomizer.length = 20 := by
 abbrev input (r : Run) : List UInt8 :=
   r.sig.randomizer ++ r.pp ++ r.pk.merkleRoot ++ frame ++ r.msgB
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The digest's input before `be32(e)`: 120 bytes. -/
 theorem length_input (r : Run) : (input r).length = 120 := by
   simp [input, length_randomizer, length_pp, length_root, r.hmsg, frame, context]

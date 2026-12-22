@@ -59,7 +59,7 @@ theorem b39g_in_code : b39g.IsInfixAt code (b39Offset + 29) := by
 end
 
 public section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- The ld environment is well formed. -/
 theorem Run.ld_wf (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
@@ -75,7 +75,7 @@ theorem Run.ld_match (r : Run) {m : MachineData} {x : XReg} {a : Nat}
       rw [hx]
       simp, trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A load in the ld environment**: the bytes the frame holds. -/
 theorem ld_load {m : MachineData} {a o n : Nat} {bs : List UInt8}
     (h : BytesAt m.dmem (r.off (a + o)) bs) (hl : bs.length = n) (hn : n ≤ 8) :
@@ -125,7 +125,7 @@ theorem dmem_eq_of_match {env : Env} {S : SState} {m m' : MachineData} (hm : Mat
     rw [he] at this
     exact this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame's invariants survive a change of registers only**: the memory, SP and X29 as
 they were. -/
 theorem Keep.of_dmem {m m' : MachineData} (hK : Keep r m) (hd : m'.dmem = m.dmem)

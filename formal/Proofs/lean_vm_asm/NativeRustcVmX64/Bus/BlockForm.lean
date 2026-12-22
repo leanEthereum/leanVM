@@ -230,8 +230,8 @@ private theorem finishTurn (hp : Placed code k) {m0 : MachineData} (hpre : Block
 /-- **A turn of the loop**: slot `j`'s form added, back at the head; or out of the loop (the
 span's end, or a form outgrowing its `FormBuf`) and returned. -/
 theorem step (hp : Placed code k)
-    (hft : Spec (Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
-    (hadd : ∀ f o, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
+    (hft : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
+    (hadd : ∀ f o, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
       (FormBufAddScaledPost f o))
     {m0 : MachineData} (hpre : BlockFormPre m0) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BlockForm.b8Offset)) (hI : Inv m0 j st.data) :
@@ -517,10 +517,10 @@ theorem add_toUInt64 {a b : Nat} (h : a + b < 2 ^ 64) :
 
 /-- **`block_form` meets its contract.** -/
 theorem blockForm_spec (hp : Placed code k)
-    (hft : Spec (Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
-    (hadd : ∀ f o, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
+    (hft : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost)
+    (hadd : ∀ f o, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
       (FormBufAddScaledPost f o)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hst, hR, htu, hW, hBeta, hFo, hFA, hFW⟩ := hpre

@@ -39,9 +39,9 @@ variable [Host]
 
 /-- **`transcript_new` meets its contract.** -/
 theorem new_spec {k : Nat} (hp : Placed New.code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label New.entryLabel) NewPre NewPost := by
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! New.entryLabel) NewPre NewPost := by
   intro m0 hpre
   have g := geo_of hpre
   have hf := frAt_toNat g

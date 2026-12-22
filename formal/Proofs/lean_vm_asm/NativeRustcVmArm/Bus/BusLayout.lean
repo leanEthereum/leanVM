@@ -28,13 +28,13 @@ variable [Host] {k : Nat}
 
 /-- **`bus_layout` meets its contract.** -/
 theorem busLayout_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hso : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {L : LayoutW} {bl : List NativeRustcVm.Data.Block} :
-    Spec (Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl) := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BusLayout.entryOffset) NativeRustcVmArm.Vm.BusLayout.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BusLayout.entryOffset) NativeRustcVmArm.Vm.BusLayout.entry_at]
   exact Eventually.bind (sizes_run hp hms hpre) fun st hD ↦
     Eventually.bind (offsets_run hp hms hso hpre hD) fun st2 ⟨hpc2, hI⟩ ↦
       Eventually.bind (place_run hp hpre hpc2 hI) fun st3 ⟨hpc3, hE⟩ ↦

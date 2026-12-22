@@ -38,7 +38,7 @@ structure Challenged (v : Variant) (a : NativeRustcVm.Region) (n i : Nat) (m0 : 
   ts : TStateAt m.dmem (t m0) a { s1 with sponge := s1.sponge.squeeze.2 }
 
 private theorem squeeze_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hi : Mid v a s x pt n m0 i xs msg s1 m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = pc v k 9 ∧ Challenged v a n i m0 xs msg s1 st.data)
       ⟨m, pc v k 8⟩ := by
@@ -94,7 +94,7 @@ structure Evaluated (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : E
   run : ∃ c, EWAt m.dmem (cp m0) c ∧ Run v a s x pt m0 m.dmem (i + 1) c
 
 private theorem eval_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hi : Mid v a s x pt n m0 i xs msg s1 m) {d : MachineData}
     (hc : Challenged v a n i m0 xs msg s1 d) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = pc v k 10 ∧ Evaluated v a s x pt n i m0 st.data)
@@ -177,8 +177,8 @@ private lemma stride_eval (hr : Regs v m0 i m) : (stride v).eval (envB v m0 m 0)
 
 /-- The tail keeps the newly computed claim, advancing the cursor or going to the success exit. -/
 theorem tail_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hi : Mid v a s x pt n m0 i xs msg s1 m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = pc v k 11 ∧ Done v a s x pt n m0 st.data) ∨
       (st.pc = pc v k 2 ∧ Inv v a s x pt n m0 (i + 1) st.data)) ⟨m, pc v k 8⟩ := by

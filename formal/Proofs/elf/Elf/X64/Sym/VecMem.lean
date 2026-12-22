@@ -180,7 +180,7 @@ theorem storeInt_toInt (d : DataMem) (A : BitVec 64) {k : Nat} (n : Nat) (hk : k
 
 /-! ## The value of symbolic lanes -/
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- The number whose 64-bit digits are the values of the lanes `ls`, lowest first. -/
 @[expose] def lanesNat (env : Env) (ls : List Sym) : Nat :=

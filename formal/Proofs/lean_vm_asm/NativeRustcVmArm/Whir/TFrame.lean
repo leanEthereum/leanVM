@@ -35,11 +35,11 @@ theorem _root_.NativeRustcVmArm.Ring.Fr.callW [Host] {m0 : MachineData} {F N : N
     (h : Fr m0 F N slots keep outs st.data) (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
     (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q) {o n : Nat} (hon : o + n ≤ F)
-    (hos : ∀ p ∈ slots, o + n ≤ p.1 ∨ p.1 + 8 ≤ o) (hspec : Spec (Labels.label l) P Q)
+    (hos : ∀ p ∈ slots, o + n ≤ p.1 ∨ p.1 + 8 ≤ o) (hspec : Spec (Kraken.Labels.label! l) P Q)
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (fun q ↦
       InRange (stackBelow m N') N' q ∨ InRange (base m0 F + BitVec.ofNat 64 o) n q ∨ outs q) ∧
       Saved m m')
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
@@ -89,7 +89,7 @@ theorem _root_.NativeRustcVmArm.Ring.Fr.callW [Host] {m0 : MachineData} {F N : N
       · exact hfr _ hq hin
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A function's context** with a `TState` at `t`. -/
 structure TCtx (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : NativeRustcVm.Region)
@@ -179,11 +179,11 @@ theorem sponge_le' : spongeBytes ≤ tstateBytes := by decide
 theorem tsqueezeWrites [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
     {outs : BitVec 64 → Prop} {slots : List (Nat × XReg)} {keep : List XReg}
     (c : TCtx m0 F N t a outs)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hf : Fr m0 F N slots keep outs st.data) (hle : F + squeezeStack ≤ N)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
     {o : Nat} (hon : o + 24 ≤ F) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
     (hx0 : st.data.regs.X0.toBitVec = off (base m0 F) o)
     (hx1 : st.data.regs.X1.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
@@ -248,11 +248,11 @@ theorem tsqueezeWrites [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a 
 theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
     {outs : BitVec 64 → Prop} {slots : List (Nat × XReg)} {keep : List XReg}
     (c : TCtx m0 F N t a outs)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hf : Fr m0 F N slots keep outs st.data) (hle : F + squeezeStack ≤ N)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
     {o : Nat} (hon : o + 24 ≤ F) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
     (hx0 : st.data.regs.X0.toBitVec = off (base m0 F) o)
     (hx1 : st.data.regs.X1.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
@@ -308,7 +308,7 @@ size. -/
 abbrev missFrame (S : SState) (o n : Nat) : Bool := missAt S 0 o n
 
 /-- **Bytes of a region across a block** whose writes miss them. -/
-theorem bytes_region [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytes_region [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {F : Nat} (h0 : env.regions[r]? = some (b, F))
     {o n : Nat} (hmem : missAt S r o n = true) (ho : o + n ≤ F) {bs : List UInt8}
     (hl : bs.length = n) (hb : NativeRustcVm.BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :
@@ -335,7 +335,7 @@ theorem bytes_region [Labels] {env : Env} {S : SState} {m : MachineData} (hm : M
     · cases hsz
 
 /-- **Frame bytes across a block** whose writes miss them. -/
-theorem bytes_block [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytes_block [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {b : BitVec 64} {F : Nat} (h0 : env.regions[0]? = some (b, F)) {o n : Nat}
     (hmem : missFrame S o n = true) (ho : o + n ≤ F) {bs : List UInt8} (hl : bs.length = n)
     (hb : NativeRustcVm.BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :

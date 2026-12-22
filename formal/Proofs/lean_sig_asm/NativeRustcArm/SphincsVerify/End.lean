@@ -28,9 +28,9 @@ theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧
       st.data.regs.X0 = (if sphincsVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m sphincsStack) sphincsStack) ∧
-      Saved m st.data) ⟨m, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
+      Saved m st.data) ⟨m, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
   have h0 := NativeRustcArm.Sphincs.SphincsVerify.entry_at
-  have hl : label NativeRustcArm.Sphincs.SphincsVerify.entryLabel =
+  have hl : Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel =
       NativeRustcArm.Host.addrOf (k + NativeRustcArm.Sphincs.SphincsVerify.b0Offset) := hp.label h0
   rw [hl, NativeRustcArm.Sphincs.SphincsVerify.b0Offset, Nat.add_zero]
   exact run_correct ⟨m, pk, msg, sig, hpk, hmsg, hsig, k⟩ hp hc hpre h1 h2 h3 h4

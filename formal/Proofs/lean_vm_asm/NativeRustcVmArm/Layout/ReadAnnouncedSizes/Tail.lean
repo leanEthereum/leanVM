@@ -139,7 +139,7 @@ theorem from13 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 
 
 /-- **After the checks** (`b11`, `b12`, the call of `build_layout`). -/
 theorem from11 (hp : Placed code k)
-    (hbl : ∀ bc, Spec (Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
+    (hbl : ∀ bc, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
     {bc : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {m0 : MachineData}
     (hpre : ReadAnnouncedSizesPre bc a s m0) {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {D : Mem 64} (hts : TStateAt D (tt m0) a s1)

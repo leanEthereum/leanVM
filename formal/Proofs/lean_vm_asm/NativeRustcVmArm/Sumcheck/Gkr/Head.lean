@@ -70,7 +70,7 @@ theorem loopRegs_saved {r : XReg} (hr : r ∈ loopRegs) : calleeSaved r = true :
 
 /-- Write the option tag, call the round reader, then take its success or failure branch. -/
 theorem read_round (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hpre : GPre a s claim pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s claim pt n m0 i m)
     (hx8 : m.regs.X8 = if i < pt.size then 1 else 0)
@@ -176,7 +176,7 @@ theorem read_round (hp : Placed code k)
 
 /-- Test the point length and copy a cubic coordinate only when one exists. -/
 theorem head_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hpre : GPre a s claim pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s claim pt n m0 i m) :
     Eventually (step1 Host.exe) (HeadGoal a s claim pt n m0 k i) ⟨m, Host.addrOf (k + b3Offset)⟩ := by

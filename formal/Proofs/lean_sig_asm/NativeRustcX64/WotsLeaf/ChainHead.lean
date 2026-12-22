@@ -19,7 +19,7 @@ open LeanVM.Protocol.KeccakHash
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **At `b7`, chain `i`**: the ends `E` of the chains before it at `1560`, RAX `i`. -/
 def LoopIn (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
@@ -235,7 +235,7 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     simp only [CmpOp.apply, low_W64]
     rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
     exact digit_cond _
-  have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Labels.label ".LWotsLeaf_22"
+  have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Kraken.Labels.label! ".LWotsLeaf_22"
       else r.pcAt b8Offset := by
     rw [← hcond]
     exact pc_cond_c hpc

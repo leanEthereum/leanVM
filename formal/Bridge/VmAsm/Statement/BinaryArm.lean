@@ -46,7 +46,7 @@ def VerifyConfinedOn [Host] : Prop :=
     (_hRetOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
       ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j))
     (_hTables : ∀ l ∈ NativeRustcVmArm.tableLabels,
-      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+      ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState)
     (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
         (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
       Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
@@ -68,7 +68,7 @@ def VerifyConfinedOn [Host] : Prop :=
           InRange a.work.toBitVec (8 * workWords) p ∨
             InRange (stackBottom confinedState stackSize) stackSize p) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩
 
 /-- End-to-end linked-ELF statement for AArch64: for any ELF64 byte array `elfBytes` and layout
 `lay` that `verifyArmElf` accepts against `vmArmElfSpec`, the `Host` that `mkArmHost` builds from
@@ -86,7 +86,7 @@ def LinkedElfVerifyConfined : Prop :=
     (hok : verifyArmElf vmArmElfSpec elfBytes lay = .ok ()),
     letI : Host := mkArmHost vmArmElfSpec lay (verifyArmElf_structuralOk hok)
     (∀ j (hj : j < NativeRustcVmArm.tableLabels.length),
-      (label NativeRustcVmArm.tableLabels[j]).toBitVec =
+      (Kraken.label! NativeRustcVmArm.tableLabels[j]).toBitVec =
         (Int64.ofNat (lay.rodataAddrs.getD j 0)).toBitVec) ∧
     VerifyConfinedOn
 

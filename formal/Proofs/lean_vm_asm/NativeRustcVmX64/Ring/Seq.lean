@@ -54,7 +54,7 @@ def outsOf (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool) (q : BitVec 64) : 
 
 /-- **Between blocks**: the template describes the machine state, whose memory is the entry's but
 in the stack and the writable arrays. -/
-structure Bnd [Labels] (m0 : MachineData) (F N : Nat) (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool)
+structure Bnd [Kraken.Labels] (m0 : MachineData) (F N : Nat) (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool)
     (T : SState) (vals : Nat → BitVec 64) (m : MachineData) : Prop where
   mt : ∀ ret, Match (envS m0 m F rs vals ret) T m
   same : SameOutside m0.dmem m.dmem (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr q)
@@ -66,7 +66,7 @@ def tpl (sizes : List Nat) (known : List (Reg64 × Sym)) (ws : List Write)
   { init sizes known [] bounds aliases with mem := ws }
 
 /-- The template's aliases hold in the environment. -/
-def AliasesOk [Labels] (T : SState) (env : Env) : Prop :=
+def AliasesOk [Kraken.Labels] (T : SState) (env : Env) : Prop :=
   ∀ x r o, T.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
 
 /-- A block's write is in the frame below the return address or in a writable array (`sizes` the
@@ -255,7 +255,7 @@ theorem load_eq_wordOf (env : Env) (r off : Nat) :
 /-! ## Templates -/
 
 /-- **A template's `Match`** from its registers' and writes' values. -/
-theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
+theorem match_tpl [Kraken.Labels] {env : Env} {T : SState} {m : MachineData}
     (hmem0 : env.mem0 = m.dmem) (hfl : env.flags = m.status)
     (hregs : ∀ r v, T.reg r = some v → m.regs.get64 r = v.eval env)
     (hflags : T.flags = atomFlags)
@@ -339,7 +339,7 @@ theorem Lay.wf (h : Lay m0 F N rs) {m : MachineData} (hk : Kept m0.dmem m.dmem)
     exact List.Pairwise.cons (fun e he ↦ h.frame_apart he) h.disj
 
 /-- A read-only GOT region extends a layout without adding a writable area. -/
-theorem Lay.withGot [Labels] {l : Label} (h : Lay m0 F N rs)
+theorem Lay.withGot [Kraken.Labels] {l : Label} (h : Lay m0 F N rs)
     (hg : GotAt m0 N rs [l]) : Lay m0 F N (rs ++ [(gotAddr l, 8)]) := by
   refine ⟨h.ok, h.le, h.f8, ?_, ?_⟩
   · have hall : ∀ a ∈ rs ++ [(gotAddr l, 8)],
@@ -523,7 +523,7 @@ theorem regLink_spec {call : Bool} {S' : SState} {r : Reg64} {v : Sym} {a : List
     · cases h
 
 /-- A register of the template from the block's result, in a step without a call. -/
-theorem reg_link_jump [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
+theorem reg_link_jump [Kraken.Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     {L : List (Nat × Sym)} (hL : rlinks false S' T' = some L) (hm : Match env S' m)
     (hbase : ∀ r, env'.base r = env.base r) (hregs : ∀ r, env'.regs r = m.regs.get64 r)
     (hvals : ∀ p ∈ L, p.2.eval env = env'.vars p.1) :
@@ -547,7 +547,7 @@ theorem reg_link_jump [Labels] {env env' : Env} {S' T' : SState} {m : MachineDat
 /-- **A template in another environment**: the machine state a block's result `S'` describes in
 `env`, the template `T'` (`tplOk`, linked to `S'` by `L`, `LW`) describes in any `env'` of the same
 machine state whose region `0` is `env`'s, whose variables are the links' values. -/
-theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
+theorem match_links [Kraken.Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     (hm : Match env S' m) (hok : tplOk T' = true) {L LW : List (Nat × Sym)}
     (hL : rlinks false S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
     (hregs : ∀ r, env'.regs r = m.regs.get64 r) (hmem : env'.mem0 = m.dmem)
@@ -600,7 +600,7 @@ theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     exact congrArg (fun x ↦ some (byteOf x t)) (hvals p (List.mem_append_right _ hpL))
 
 /-- Change only the symbolic layout between blocks, retaining the original write footprint. -/
-theorem Bnd.relayout [Labels] {m : MachineData} {T T' : SState}
+theorem Bnd.relayout [Kraken.Labels] {m : MachineData} {T T' : SState}
     {vals vals' : Nat → BitVec 64} {rs' : List (BitVec 64 × Nat)} {wr' : Nat → Bool}
     (hB : Bnd m0 F N rs wr T vals m)
     (hok : tplOk T' = true) {L LW : List (Nat × Sym)}
@@ -624,7 +624,7 @@ theorem Bnd.relayout [Labels] {m : MachineData} {T T' : SState}
     hB.kept⟩
 
 /-- Seed a slot's bytes in a template after proving them from the loader and frame. -/
-theorem Bnd.withKnownBytes [Labels] {m : MachineData} {T : SState}
+theorem Bnd.withKnownBytes [Kraken.Labels] {m : MachineData} {T : SState}
     {vals : Nat → BitVec 64} {r off n : Nat} {v : Sym}
     (hB : Bnd m0 F N rs wr T vals m)
     (hb : ∀ ret, ∀ i < n,
@@ -703,7 +703,7 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call l))
     (hwr : S'.mem.all (writeOk F ((F + 8) :: rs.map Prod.snd) wr) = true) (hsp : S'.reg .rsp = some (.ptr 0 0))
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {S : Nat} (hS : F + S ≤ N)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {S : Nat} (hS : F + S ≤ N)
     (hP : ∀ mc, Match (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec) S' mc →
       Kept m0.dmem mc.dmem → StackOk mc S → P mc)
     {W : BitVec 64 → Prop}

@@ -60,7 +60,7 @@ private theorem tableRead (pre : EachRowFinalPre a q rows mu m) (h : Fr m d) :
   rw [he', Array.toArray_toList]
 
 private theorem novel (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hnov : Spec (label NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hnov : Spec (Kraken.label! NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
     (h : Live m j query d) (hv : Limbs v d) (hw : BufWordsAt d.dmem (loc m 2112) rootCap (what mu query).toList)
     (cont : ∀ d', Live m j query d' → Limbs v d' → OptEWAt d'.dmem (loc m 2368) (some (eval m mu query)) →
       Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
@@ -116,8 +116,8 @@ private theorem novel (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
 
 /-- Compute the `What` values from the supplied table, then evaluate the terminal polynomial. -/
 theorem residualStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hsat : Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hnov : Spec (label NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hnov : Spec (Kraken.label! NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
     (h : Live m j query d) (hv : EWAt d.dmem (loc m 2088) v)
     (cont : ∀ d', Live m j query d' → Limbs v d' → OptEWAt d'.dmem (loc m 2368) (some (eval m mu query)) →
       Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :

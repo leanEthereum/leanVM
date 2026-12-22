@@ -19,7 +19,7 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- What every stage of the leaf keeps. -/
 structure LF (m0 m : MachineData) : Prop where
@@ -40,7 +40,7 @@ structure LF (m0 m : MachineData) : Prop where
 theorem LeafIn.lf {m0 m : MachineData} {E : List UInt8} (h : LeafIn m0 m E) : LF m0 m :=
   ⟨h.sp, h.x20, h.x26, h.c96, h.slots, h.c12, h.c0, h.c8, h.digits, h.rc, h.same, h.kept⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rcBytes_length : rcBytes.length = 192 := by
   rw [rcBytes, List.length_flatMap]
   simp only [NativeRustc.length_wordBytes]
@@ -59,14 +59,14 @@ theorem rc_apart {m0 : MachineData} (hpre : WotsLeafPre m0) :
 theorem rc_nw {m0 : MachineData} (hpre : WotsLeafPre m0) : rcAddr.toNat + 192 ≤ 2 ^ 64 :=
   hpre.2.1.2.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sbN {m0 m : MachineData} (g : Geo m0) (hsp : m.regs.SP.toBitVec = frA m0) {N : Nat}
     (hN : N ≤ 592) : (stackBelow m N).toNat = m0.regs.SP.toNat - 2336 - N := by
   have hf := frA_toNat g
   have := g.s
   rw [stackBelow, hsp, toNat_sub_ofNat'' (by omega), hf]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem fr_toNat {m0 : MachineData} (g : Geo m0) {c : Nat} (hc : c ≤ 2336) :
     (frA m0 + BitVec.ofNat 64 c).toNat = m0.regs.SP.toNat - 2336 + c := by
   have hf := frA_toNat g

@@ -71,7 +71,7 @@ frame. -/
 abbrev absorbNonceStackSize : Nat := 32 + keccakFCallSize
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcArm.roundConstantsLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -84,7 +84,7 @@ def ReadOnlyBuf (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (bytes : 
 
 /-- Non-wrapping mapped buffer of `n` bytes at `addr` that the code writes: disjoint from the entry
 stack span and from the round constants. -/
-def WritableBuf [Labels] (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (n : Nat) : Prop :=
+def WritableBuf [Kraken.Labels] (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem addr n ∧ NoWrap addr n ∧
     Apart addr n (stackBottom m stackSize) stackSize ∧
     Apart addr n roundConstsAddr roundConstsSize
@@ -152,7 +152,7 @@ structure NewHyps [NativeRustcArm.Host] (iv publicInput : Digest256) (m : Machin
   publicInput : ReadOnlyBuf m newStackSize m.regs.X2.toBitVec (digestBytes publicInput)
 
 /-- The regions `transcript_new` may touch. -/
-abbrev newRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev newRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m newStackSize, newStackSize),
     (m.regs.X0.toBitVec, stateSize), (m.regs.X1.toBitVec, digestSize), (m.regs.X2.toBitVec, digestSize),
     (roundConstsAddr, roundConstsSize)]
@@ -162,7 +162,7 @@ def NewRuns [NativeRustcArm.Host] (iv publicInput : Digest256) (m : MachineData)
   Eventually (step1 NativeRustcArm.Host.exe)
     (fun fin ↦ Returns m newStackSize (InRange m.regs.X0.toBitVec stateSize)
       (fun m' ↦ StateAt m'.dmem m.regs.X0.toBitVec (seeded iv publicInput)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverArm.Transcript.New.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverArm.Transcript.New.entryLabel⟩
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of `transcript_new`. -/
 def NewCorrect : Prop :=
@@ -199,7 +199,7 @@ structure ObserveHyps [NativeRustcArm.Host] (sponge : Sponge) (x : E) (m : Machi
   apart : Apart m.regs.X0.toBitVec stateSize m.regs.X1.toBitVec scalarSize
 
 /-- The regions `transcript_observe` may touch. -/
-abbrev observeRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev observeRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m observeStackSize, observeStackSize),
     (m.regs.X0.toBitVec, stateSize), (m.regs.X1.toBitVec, scalarSize), (roundConstsAddr, roundConstsSize)]
 
@@ -208,7 +208,7 @@ def ObserveRuns [NativeRustcArm.Host] (sponge : Sponge) (x : E) (m : MachineData
   Eventually (step1 NativeRustcArm.Host.exe)
     (fun fin ↦ Returns m observeStackSize (InRange m.regs.X0.toBitVec stateSize)
       (fun m' ↦ StateAt m'.dmem m.regs.X0.toBitVec (observed sponge x)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverArm.Transcript.Observe.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverArm.Transcript.Observe.entryLabel⟩
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of
 `transcript_observe`. -/
@@ -242,7 +242,7 @@ structure SampleHyps [NativeRustcArm.Host] (sponge : Sponge) (m : MachineData) :
   apart : Apart m.regs.X0.toBitVec stateSize m.regs.X1.toBitVec scalarSize
 
 /-- The regions `transcript_sample` may touch. -/
-abbrev sampleRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev sampleRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m sampleStackSize, sampleStackSize),
     (m.regs.X0.toBitVec, stateSize), (m.regs.X1.toBitVec, scalarSize), (roundConstsAddr, roundConstsSize)]
 
@@ -254,7 +254,7 @@ def SampleRuns [NativeRustcArm.Host] (sponge : Sponge) (m : MachineData) : Prop 
       (fun p ↦ InRange m.regs.X0.toBitVec stateSize p ∨ InRange m.regs.X1.toBitVec scalarSize p)
       (fun m' ↦ BytesAt m'.dmem m.regs.X1.toBitVec (sampled sponge).1.toBytes ∧
         StateAt m'.dmem m.regs.X0.toBitVec (sampled sponge).2) fin.pc fin.data)
-    ⟨m, label NativeRustcProverArm.Transcript.Sample.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverArm.Transcript.Sample.entryLabel⟩
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of `transcript_sample`. -/
 def SampleCorrect : Prop :=
@@ -288,7 +288,7 @@ structure AbsorbNonceHyps [NativeRustcArm.Host] (sponge : Sponge) (nonce : UInt6
   nonce : m.regs.X1 = nonce
 
 /-- The regions `transcript_absorb_nonce` may touch. -/
-abbrev absorbNonceRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev absorbNonceRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m absorbNonceStackSize, absorbNonceStackSize),
     (m.regs.X0.toBitVec, stateSize), (roundConstsAddr, roundConstsSize)]
 
@@ -298,7 +298,7 @@ def AbsorbNonceRuns [NativeRustcArm.Host] (sponge : Sponge) (nonce : UInt64) (m 
   Eventually (step1 NativeRustcArm.Host.exe)
     (fun fin ↦ Returns m absorbNonceStackSize (InRange m.regs.X0.toBitVec stateSize)
       (fun m' ↦ StateAt m'.dmem m.regs.X0.toBitVec (nonceBound sponge nonce)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverArm.Transcript.AbsorbNonce.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverArm.Transcript.AbsorbNonce.entryLabel⟩
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of
 `transcript_absorb_nonce`. -/

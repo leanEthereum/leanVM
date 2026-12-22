@@ -89,7 +89,7 @@ theorem load_short {env : Env} {r off w : Nat} (hw : w < 2 ^ 16)
   simpa only [Nat.mul_zero, Nat.pow_zero, Nat.div_one] using Nat.mod_eq_of_lt hw
 
 /-- **A word a block wrote**: an 8-byte write of `v` at offset `o` of region `r`. -/
-theorem Match.wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
@@ -113,7 +113,7 @@ theorem Match.wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **Where a block wrote**: in its regions, when each write is inside its region (`WritesIn`,
 by `decide` on the literal state). -/
-theorem Match.sameOutside_regions [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.sameOutside_regions [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (hwf : env.WF) (hS : WritesIn S = true) :
     SameOutside env.mem0 m.dmem (InRegions env.regions) := by
   intro p hp
@@ -133,7 +133,7 @@ theorem Match.sameOutside_regions [Labels] {env : Env} {S : SState} {m : Machine
 
 /-- **Bytes no write of a block touched**: the `len` bytes at `o` of region `r`, which no write
 overlaps (`firstOverlap`, by `decide` on the literal state), are the environment's. -/
-theorem Match.same_untouched [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.same_untouched [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o len : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + len ≤ sz)
     (h : firstOverlap r o len S.mem = none) :
@@ -178,7 +178,7 @@ theorem sp_eq_stackBelow {m : MachineData} {n : Nat} :
 /-! ## Returns -/
 
 /-- Where a block returns: the entry's return address, X30 kept. -/
-theorem retOf_of_x30 [Labels] {env : Env} {S : SState} {m m' : MachineData}
+theorem retOf_of_x30 [Kraken.Labels] {env : Env} {S : SState} {m m' : MachineData}
     (hm : Match env S m') (hS : S.reg .X30 = some (.reg .X30))
     (henv : env.regs .X30 = m.regs.X30.toBitVec) : retOf m' = retOf m := by
   have := hm.regs .X30 _ hS

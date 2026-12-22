@@ -16,9 +16,9 @@ open NativeRustc NativeRustcX64.Sym NativeRustcX64.Hasher NativeRustcX64.KeccakF
 
 public section
 
-variable [Labels] {m0 st : MachineData}
+variable [Kraken.Labels] {m0 st : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toNat_add_ofNat'' (a : BitVec 64) {i : Nat} (h : a.toNat + i < 2 ^ 64) :
     (a + BitVec.ofNat 64 i).toNat = a.toNat + i := toNat_add_ofNat' h
 
@@ -41,7 +41,7 @@ theorem mapped_of_stack (hpre : TreeFoldPre m0) (g : Geo m0) (hk : Kept m0.dmem 
     omega
   rwa [show rspOf m0 - BitVec.ofNat 64 treeFoldStack = stackBelow m0 treeFoldStack from rfl, e] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Outside the stack, a state keeping the entry's memory has its bytes. -/
 theorem same_of_apart (g : Geo m0) (hs : SameOutside m0.dmem st.dmem (Stk m0)) {a : BitVec 64}
     {n : Nat} (h : a.toNat + n + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat ≤ a.toNat)
@@ -51,10 +51,10 @@ theorem same_of_apart (g : Geo m0) (hs : SameOutside m0.dmem st.dmem (Stk m0)) {
   rw [stk_iff g, toNat_add_ofNat' (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rcBytes_length : rcBytes.length = 192 := by decide +kernel
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Below the frame, a callee's stack is `n'` bytes below `fr`. -/
 theorem below_frame {st : MachineData} {n' : Nat} (g : Geo m0) (hsp : reg st .rsp = fr m0)
     (hn' : n' ≤ 672) : (stackBelow st n').toNat + n' = (fr m0).toNat := by
@@ -119,7 +119,7 @@ theorem got_call (hpre : TreeFoldPre m0) (g : Geo m0) (hs : SameOutside m0.dmem 
     unfold Apart
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt h
 

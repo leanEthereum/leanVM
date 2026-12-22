@@ -120,14 +120,14 @@ theorem Loc.congr {m0 : MachineData} {d d' : DataMem} (hl : Loc m0 d)
     fw_congr hl.lenw fun j h1 h2 ↦ h j (by omega) (by omega)⟩
 
 /-- A frame word loaded from region 0 of an environment whose region 0 is the frame. -/
-theorem load_fw [Labels] {m0 st : MachineData} {rs : List (BitVec 64 × Nat)} {o : Nat} {w : UInt64}
+theorem load_fw [Kraken.Labels] {m0 st : MachineData} {rs : List (BitVec 64 × Nat)} {o : Nat} {w : UInt64}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (h : WordAt st.dmem (fb m0 + BitVec.ofNat 64 o) w) :
     (Env.ofMachine st ((fb m0, 120) :: rs) vars ret).load 0 o 8 = w.toBitVec :=
   load_word h
 
 /-- A frame word written by a block. -/
-theorem fw_write [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem fw_write [Kraken.Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hm : Match (Env.ofMachine st ((fb m0, 120) :: rs) vars ret) S m) {o : Nat} (ho : o + 8 ≤ 120)
     {v : Sym} (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
@@ -136,7 +136,7 @@ theorem fw_write [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)}
   wordAt_of_write hm rfl ho hw
 
 /-- Frame bytes at or above `L` where a block writes region 0 below `L` only. -/
-theorem frame_above [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem frame_above [Kraken.Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hm : Match (Env.ofMachine st ((fb m0, 120) :: rs) vars ret) S m)
     (hwf : (Env.ofMachine st ((fb m0, 120) :: rs) vars ret).WF) {L : Nat}
@@ -166,14 +166,14 @@ theorem B.of_out {m0 st st' : MachineData} (hpre : EqKernelPre m0) (hb : B m0 st
     fun p h ↦ hk p (hb.kept p h)⟩
 
 /-- A block of registers only leaves memory and the listed registers unchanged. -/
-theorem regs_only [Labels] {st st' : MachineData} {S : SState} {rs : List Reg64}
+theorem regs_only [Kraken.Labels] {st st' : MachineData} {S : SState} {rs : List Reg64}
     (hm : Match (Env.ofMachine st []) S st') (hk : keepsAll regsS S rs = true) :
     st'.dmem = st.dmem ∧ ∀ r ∈ .rsp :: rs, reg st' r = reg st r := by
   unfold keepsAll at hk
   simp only [Bool.and_eq_true, List.isEmpty_iff] at hk
   exact ⟨hm.dmem_eq (Env.wf_nil _) hk.2, regs_eq_of (match_nil _) hm hk.1⟩
 
-theorem B.of_regs [Labels] {m0 st st' : MachineData} {S : SState} {rs : List Reg64}
+theorem B.of_regs [Kraken.Labels] {m0 st st' : MachineData} {S : SState} {rs : List Reg64}
     (hpre : EqKernelPre m0) (hb : B m0 st) (hm : Match (Env.ofMachine st []) S st')
     (hk : keepsAll regsS S rs = true) : B m0 st' ∧ st'.dmem = st.dmem ∧ ∀ r ∈ rs, reg st' r = reg st r := by
   obtain ⟨hdm, he⟩ := regs_only hm hk
@@ -181,7 +181,7 @@ theorem B.of_regs [Labels] {m0 st st' : MachineData} {S : SState} {rs : List Reg
     (by rw [hdm]; exact fun _ h ↦ h), hdm, fun r h ↦ he r (List.mem_cons_of_mem _ h)⟩
 
 /-- The bytes no write of a block covers, with writes in regions 1 and 2 only. -/
-theorem same12 [Labels] {st m : MachineData} {a0 a1 a2 : BitVec 64} {n0 n1 n2 : Nat} {S : SState}
+theorem same12 [Kraken.Labels] {st m : MachineData} {a0 a1 a2 : BitVec 64} {n0 n1 n2 : Nat} {S : SState}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hm : Match (Env.ofMachine st [(a0, n0), (a1, n1), (a2, n2)] vars ret) S m)
     (hwf : (Env.ofMachine st [(a0, n0), (a1, n1), (a2, n2)] vars ret).WF)
@@ -272,19 +272,19 @@ theorem hb15 (hp : Placed code k) : b15.IsInfixAt Host.prog (k + b15Offset) :=
 theorem hb1415 (hp : Placed code k) : (b14 ++ b15).IsInfixAt Host.prog (k + b14Offset) :=
   isInfixAt_concat (hb14 hp) (hb15 hp)
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.EqKernel.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.EqKernel.b0Offset) :=
   hp.label NativeRustcVmX64.Vm.EqKernel.entry_at
-theorem lbl_2 (hp : Placed code k) : Labels.label label_2 = Host.addrOf (k + b12Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! label_2 = Host.addrOf (k + b12Offset) :=
   hp.label label_2_at
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b2Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b2Offset) :=
   hp.label label_3_at
-theorem lbl_5 (hp : Placed code k) : Labels.label label_5 = Host.addrOf (k + b6Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! label_5 = Host.addrOf (k + b6Offset) :=
   hp.label label_5_at
-theorem lbl_9 (hp : Placed code k) : Labels.label label_9 = Host.addrOf (k + b9Offset) :=
+theorem lbl_9 (hp : Placed code k) : Kraken.Labels.label! label_9 = Host.addrOf (k + b9Offset) :=
   hp.label label_9_at
-theorem lbl_10 (hp : Placed code k) : Labels.label label_10 = Host.addrOf (k + b5Offset) :=
+theorem lbl_10 (hp : Placed code k) : Kraken.Labels.label! label_10 = Host.addrOf (k + b5Offset) :=
   hp.label label_10_at
-theorem lbl_11 (hp : Placed code k) : Labels.label label_11 = Host.addrOf (k + b14Offset) :=
+theorem lbl_11 (hp : Placed code k) : Kraken.Labels.label! label_11 = Host.addrOf (k + b14Offset) :=
   hp.label label_11_at
 
 end

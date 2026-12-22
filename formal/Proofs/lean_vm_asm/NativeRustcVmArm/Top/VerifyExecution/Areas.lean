@@ -21,7 +21,7 @@ local notation "Ap" => NativeRustcVm.Apart
 
 public section
 
-variable [Labels] {a : Region} {m0 st : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 st : MachineData}
 
 /-- A working-area range apart from the proof area. -/
 theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) :

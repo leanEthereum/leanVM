@@ -137,7 +137,7 @@ theorem wordAt_of_bytes {d : Mem 64} {x : BitVec 64} {y : UInt64}
   rw [UInt64.ofBitVec_toBitVec] at e
   simp only [e, List.getElem_map, List.getElem_range]
 
-variable [Labels] {env : Env} {S : SState} {d : MachineData} {m0 : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {m0 : MachineData}
 
 /-- **`PAD_LAST`'s XOR into byte 135**: lane 16's top bit flipped. -/
 theorem lane16_xorb (hm : Match env S d) (hb : env.regions[0]? = some (fb m0, 344))

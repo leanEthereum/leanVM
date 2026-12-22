@@ -41,10 +41,10 @@ def keccak256WordsStack : Nat := 224 + keccakFStack
 def hashPairStack : Nat := 80 + keccak256WordsStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The address of the round constants. -/
-def rcAddr : BitVec 64 := (label NativeRustcVmArm.Vm.Symbols.rodata5Label).toBitVec
+def rcAddr : BitVec 64 := (Kraken.label! NativeRustcVmArm.Vm.Symbols.rodata5Label).toBitVec
 
 /-- The round constants are at their label, apart from the `n` bytes below SP. -/
 def RcAt (m : MachineData) (n : Nat) : Prop :=

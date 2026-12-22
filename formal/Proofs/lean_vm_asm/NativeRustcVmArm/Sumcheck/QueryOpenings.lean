@@ -31,14 +31,14 @@ variable [Host] {k : Nat}
 
 /-- The placed routine meets the transcript's query opening contract. -/
 theorem queryOpenings_spec (hp : Placed code k)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
-    (hclimb : ∀ a s ns, Spec (Labels.label NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
+    (hclimb : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (a : Region) (s : TState) (Q : Array UInt64) :
-    Spec (Labels.label entryLabel) (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) := by
+    Spec (Kraken.Labels.label! entryLabel) (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) := by
   intro m0 hpre
   rw [hp.label entry_at]
   refine head_spec hp hpre hins (fun _ hc hb hx hr ↦ reject25 hp hpre hc hb hx hr) ?_

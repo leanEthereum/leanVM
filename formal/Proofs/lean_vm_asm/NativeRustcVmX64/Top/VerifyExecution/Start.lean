@@ -51,7 +51,7 @@ variable [Host] {k : Nat}
 
 /-- The entry reaches the stack commitment if and only if it reads the announced sizes. -/
 theorem readSizes (hp : Placed code k)
-    (hras : ∀ n a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel)
+    (hras : ∀ n a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel)
       (ReadAnnouncedSizesPre n a s) (ReadAnnouncedSizesPost n a s))
     {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecutionPre a s m0)
     (cont : ∀ {L rate s' st}, Geo a m0 → At m0 st.data → st.pc = Host.addrOf (k + b2Offset) →

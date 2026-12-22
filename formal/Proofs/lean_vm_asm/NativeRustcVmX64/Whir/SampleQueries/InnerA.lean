@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {m : MachineData}
 
 /-- One complete query call inside the sampler, including its return-address push. -/
 theorem queryCall (hp : Placed code k)
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     (hS : StackOk m sampleQueriesStack) {st : MachineState} {x : EW}
     (hf : Frame m 144 slots 8 st.data)
     (hx : NativeRustcVm.EWAt st.data.dmem (challengeSlot m) x)

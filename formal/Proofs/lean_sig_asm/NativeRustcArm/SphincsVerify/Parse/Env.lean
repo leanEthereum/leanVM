@@ -19,7 +19,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The environment: region 0 the frame, then `rs`. -/
 abbrev envG (m : MachineData) (rs : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64 := fun _ ↦ 0) :
@@ -61,7 +61,7 @@ theorem eval_ptr1G {m : MachineData} {vars : Nat → BitVec 64} {p : BitVec 64} 
   have : (r.envG m [(p, n)] vars).base 1 = p := rfl
   rw [this, BitVec.ofInt_natCast]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes of a load from the input buffer of known bytes. -/
 theorem bytes_load1 {m : MachineData} {vars : Nat → BitVec 64} {p : BitVec 64} {sz o n : Nat}
     {bs : List UInt8} (h : BytesAt m.dmem (p + BitVec.ofNat 64 o) bs) (hl : bs.length = n)
@@ -83,7 +83,7 @@ theorem match_frameG (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitV
     {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     (hknown : Sym.AllOf (fun q ↦ (m.regs.getXReg q.1).toBitVec = q.2.eval (r.envG m [(p, n)] vars))
       known)
-    (hlabels : Sym.AllOf (fun q ↦ (r.envG m [(p, n)] vars).base q.2 = (Labels.label q.1).toBitVec) labels)
+    (hlabels : Sym.AllOf (fun q ↦ (r.envG m [(p, n)] vars).base q.2 = (Kraken.Labels.label! q.1).toBitVec) labels)
     (hbounds : Sym.AllOf (fun q ↦ (q.1.eval (r.envG m [(p, n)] vars)).toNat < q.2) bounds)
     (haliases : Sym.AllOf (fun q ↦ q.1.eval (r.envG m [(p, n)] vars) =
       (r.envG m [(p, n)] vars).base q.2.1 + BitVec.ofInt 64 q.2.2) aliases) :

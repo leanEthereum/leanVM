@@ -29,7 +29,7 @@ def turnValues (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
   | 35 => UInt64.ofBitVec (m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
   | _ => 0
 
-def transientValues [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+def transientValues [Kraken.Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
     (j : Nat) : Nat → UInt64
   | 40 => (tsl SL m0 j).c0
   | 41 => (tsl SL m0 j).c1
@@ -53,14 +53,14 @@ def stableValues (SL : BusLayoutW) (m0 : MachineData) : Nat → UInt64
   | i => frameworkValues SL m0 i
 
 /-- Indices `127` through `135` describe the next turn. -/
-def tableValues [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+def tableValues [Kraken.Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
     (Fm : Array (Array FormW)) (j i : Nat) : UInt64 :=
   if 127 ≤ i ∧ i ≤ 135 then turnValues SL m0 B Fm (j + 1) (i - 100)
   else if 27 ≤ i ∧ i ≤ 35 then turnValues SL m0 B Fm j i
   else if 40 ≤ i ∧ i ≤ 52 ∧ i ≠ 47 then transientValues SL m0 B j i
   else stableValues SL m0 i
 
-abbrev TV [Labels] (SL : BusLayoutW) (m0 : MachineData) (L : LayoutW) (rows : Array Nat)
+abbrev TV [Kraken.Labels] (SL : BusLayoutW) (m0 : MachineData) (L : LayoutW) (rows : Array Nat)
     (bl : List NativeRustcVm.Data.Block) (Fm : Array (Array FormW)) (j : Nat) : Nat → UInt64 :=
   tableValues SL m0 (BA L rows bl) Fm j
 

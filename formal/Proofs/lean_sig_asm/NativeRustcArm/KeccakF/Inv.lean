@@ -102,7 +102,7 @@ theorem frame_aligned {m0 : MachineData} (h : StackOk m0 keccakFStack) :
   simp only [keccakFStack] at this
   omega
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- Where every write of a block is in region `r`, memory changes only there. -/
 theorem same_region (hm : Match env S m) (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat}

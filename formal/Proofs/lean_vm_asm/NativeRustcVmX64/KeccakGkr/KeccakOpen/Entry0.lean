@@ -21,7 +21,7 @@ theorem stack_write (hs : StackOk m0 N) {rest : List (BitVec 64 × Nat)} {vs : N
     {q : BitVec 64} (hq : Written (frameEnv m0 d F rest vs ret) S q) : Stk m0 q :=
   inRange_frame_stack hs.2.1 hs.1 (by decide) (written_frame hwf hw hq)
 
-theorem stack_block [Labels] (hs : StackOk m0 N) {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem stack_block [Kraken.Labels] (hs : StackOk m0 N) {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vs ret).WF) (hw : FrameOnly S)
     (hm : Match (frameEnv m0 d F rest vs ret) S d') : NativeRustcVm.SameOutside d.dmem d'.dmem (Stk m0) :=
   fun _ hq ↦ hm.get?_mem0 hwf (fun hh ↦ hq (stack_write hs hwf hw hh))
@@ -31,7 +31,7 @@ theorem stack_call (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F 
   have hsp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   exact (inRange_callee hsp hs.2.1 hs.1 hSc hq).1
 
-theorem protectedGot [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+theorem protectedGot [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
     (h : PreOk a s inst first claim iw m0) {Sc : Nat} (hb : BodyAt m0 0 d) (hSc : F + Sc ≤ N)
     {rs : List (BitVec 64 × Nat)}
     (hap : ∀ l ∈ ["memcpy"], ∀ x ∈ rs, NativeRustcX64.Apart (gotAddr l) 8 x.1 x.2) :
@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW} {first 
 
 /-- The pinned prologue samples the challenge directly, without a grind call. -/
 theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp)) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b1Offset) ∧ Challenge a s inst m0 u.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

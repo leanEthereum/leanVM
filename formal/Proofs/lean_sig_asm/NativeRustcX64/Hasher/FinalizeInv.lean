@@ -35,7 +35,7 @@ def spAt (m : MachineData) : BitVec 64 := rspOf m
 def frAt (m : MachineData) : BitVec 64 := spAt m - 384#64
 
 /-- Frame, input hasher, and the ordinary-memory slot read by the current block. -/
-def gotRegions [Labels] (m0 : MachineData) (l : Label) : List (BitVec 64 × Nat) :=
+def gotRegions [Kraken.Labels] (m0 : MachineData) (l : Label) : List (BitVec 64 × Nat) :=
   [(frAt m0, 392), (hAt m0, 344), (gotAddr l, 8)]
 
 /-- The hasher's bytes at the entry. -/
@@ -64,7 +64,7 @@ structure Geo (m0 : MachineData) : Prop where
   os : (oAt m0).toNat + 32 ≤ (spAt m0).toNat - 672 ∨ (spAt m0).toNat + 8 ≤ (oAt m0).toNat
 
 /-- The round constants' place as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 ≤ (spAt m0).toNat - 672 ∨ (spAt m0).toNat + 8 ≤ rcAddr.toNat
   ro : (oAt m0).toNat + 32 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (oAt m0).toNat
@@ -83,7 +83,7 @@ theorem stackBelow_toNat {m : MachineData} {n : Nat} (h : n ≤ (rspOf m).toNat)
     (stackBelow m n).toNat = (rspOf m).toNat - n :=
   toNat_sub_ofNat' h
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : FinalizePre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, -, -, -, hh, -, ho, hoh, hhs, hos, -⟩ := hpre
   have hb : (stackBelow m0 finalizeStack).toNat = (rspOf m0).toNat - 672 := stackBelow_toNat hs
   have hu : finalizeStack = 672 := rfl
@@ -93,7 +93,7 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : Geo m0 := b
   · exact hhs.imp id fun h => by unfold hAt spAt; have := hu ▸ hs; omega
   · exact hos.imp id fun h => by unfold oAt spAt; have := hu ▸ hs; omega
 
-theorem geoRc_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : GeoRc m0 := by
+theorem geoRc_of {m0 : MachineData} [Kraken.Labels] (hpre : FinalizePre m0) : GeoRc m0 := by
   obtain ⟨⟨hs, -, -⟩, ⟨-, hnw, hrs⟩, -, -, -, -, -, -, -, -, hor, -⟩ := hpre
   have hb : (stackBelow m0 finalizeStack).toNat = (rspOf m0).toNat - 672 := stackBelow_toNat hs
   have hu : finalizeStack = 672 := rfl
@@ -103,7 +103,7 @@ theorem geoRc_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : GeoRc m0 
   exact hrs.imp id fun h => by unfold spAt; have := hu ▸ hs; omega
 
 /-- The loader assumptions at the finalize entry. -/
-theorem got_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) :
+theorem got_of {m0 : MachineData} [Kraken.Labels] (hpre : FinalizePre m0) :
     GotAt m0 finalizeStack [(oAt m0, 32), (hAt m0, 344)] ["memcpy", "memset"] :=
   hpre.2.2.2.2.2.2.2.2.2.2.2
 
@@ -148,7 +148,7 @@ theorem hasher_same {m0 m1 m : MachineData} (g : Geo m0) (hfr : Fr m0 m1 m)
     h01 _ (by rw [frame_iff g, ht]; have := g.hs; omega)]
 
 /-- **The round constants are as at the entry** in any state after the prologue. -/
-theorem rc_same {m0 m1 m : MachineData} [Labels] (g : Geo m0) (gr : GeoRc m0)
+theorem rc_same {m0 m1 m : MachineData} [Kraken.Labels] (g : Geo m0) (gr : GeoRc m0)
     (hfr : Fr m0 m1 m) (h01 : SameOutside m0.dmem m1.dmem (InRange (frAt m0) 384)) {i : Nat}
     (hi : i < 192) :
     m.dmem.get? (rcAddr + BitVec.ofNat 64 i) = m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
@@ -157,7 +157,7 @@ theorem rc_same {m0 m1 m : MachineData} [Labels] (g : Geo m0) (gr : GeoRc m0)
     h01 _ (by rw [frame_iff g, ht]; have := gr.rs; omega)]
 
 /-- Neither the prologue nor any intermediate frame mutation changes a GOT slot. -/
-theorem got_same {m0 m1 m : MachineData} [Labels] (hpre : FinalizePre m0)
+theorem got_same {m0 m1 m : MachineData} [Kraken.Labels] (hpre : FinalizePre m0)
     (hfr : Fr m0 m1 m)
     (h01 : SameOutside m0.dmem m1.dmem (InRange (frAt m0) 384))
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {i : Nat} (hi : i < 8) :
@@ -193,7 +193,7 @@ theorem Fr.update {m0 m1 m m' : MachineData} (hf : Fr m0 m1 m)
 /-- **`Fr` after a block ending in a call and the callee's return**: the block keeps RBX, RBP and
 R13 and leaves RSP at the frame's start (the return-address slot), its writes and the callee's
 are in `ChgF`, and the callee returns 8 above with the callee-saved registers kept. -/
-theorem Fr.after_call [Labels] {m0 m1 m : MachineData} {st st' : MachineState}
+theorem Fr.after_call [Kraken.Labels] {m0 m1 m : MachineData} {st st' : MachineState}
     {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hf : Fr m0 m1 m) (hm : Match (Env.ofMachine m rs vs ret) S st.data)
     (hwf : (Env.ofMachine m rs vs ret).WF) (hb : (Env.ofMachine m rs vs ret).base 0 = frAt m0)
@@ -226,7 +226,7 @@ theorem Fr.after_call [Labels] {m0 m1 m : MachineData} {st st' : MachineState}
   kept p hp := hsaved.2 p (hm.kept hwf p (hf.kept p hp))
 
 /-- `Fr` after a block without calls that keeps RSP, RBX, RBP and R13 and writes in `ChgF`. -/
-theorem Fr.after_block [Labels] {m0 m1 m m' : MachineData}
+theorem Fr.after_block [Kraken.Labels] {m0 m1 m m' : MachineData}
     {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {S S' : SState}
     (hf : Fr m0 m1 m) (hm₀ : Match (Env.ofMachine m rs vs ret) S m)
     (hm : Match (Env.ofMachine m rs vs ret) S' m') (hwf : (Env.ofMachine m rs vs ret).WF)
@@ -333,7 +333,7 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + NativeRustcX64.Co
   b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Finalize.entryLabel = Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset) :=
+    Kraken.Labels.label! NativeRustcX64.Common.Finalize.entryLabel = Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset) :=
   hp.label NativeRustcX64.Common.Finalize.entry_at
 
 end

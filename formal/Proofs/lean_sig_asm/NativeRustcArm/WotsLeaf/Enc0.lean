@@ -29,7 +29,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem wf0 {m0 : MachineData} (hpre : WotsLeafPre m0) : (Env.ofMachine m0 (regs0 m0)).WF := by
   have g := geo_of hpre
@@ -60,18 +60,18 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base0 (m0 : MachineData) : (Env.ofMachine m0 (regs0 m0)).base 0 = frA m0 :=
   Env.base_ofMachine m0 _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base1 (m0 : MachineData) : (Env.ofMachine m0 (regs0 m0)).base 1 = seedA m0 :=
   Env.base_ofMachine m0 _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base2 (m0 : MachineData) : (Env.ofMachine m0 (regs0 m0)).base 2 = keyA m0 :=
   Env.base_ofMachine m0 _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base3 (m0 : MachineData) : (Env.ofMachine m0 (regs0 m0)).base 3 = msgA m0 :=
   Env.base_ofMachine m0 _ _ rfl
 
@@ -98,7 +98,7 @@ theorem match0 {m0 : MachineData} (hpre : WotsLeafPre m0) :
     simp [msgA]; rfl
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The prologue's writes, each the newest of its bytes. -/
 theorem b0_cov : covers (after b0 entryS).mem 0 1046 4 (.un .rev .W32 (.reg .X4)) = true ∧
     covers (after b0 entryS).mem 0 1042 4 (.load 3 16 4) = true ∧
@@ -121,7 +121,7 @@ theorem b0_cov : covers (after b0 entryS).mem 0 1046 4 (.un .rev .W32 (.reg .X4)
     (∀ p ∈ slotList, covers (after b0 entryS).mem 0 p.1 8 (.reg p.2) = true) := by
   decide +kernel
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 2336 := by
   decide +kernel
 
@@ -144,7 +144,7 @@ theorem written_frame {m0 : MachineData} (hpre : WotsLeafPre m0) {S : SState}
   rw [inRange_iff (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem b0_regs : (after b0 entryS).reg .X0 = some (.ptr 0 184) ∧
     (after b0 entryS).reg .X1 = some (.ptr 0 984) ∧ (after b0 entryS).reg .X2 = some (.lit 66) ∧
     (after b0 entryS).reg .X20 = some (.ptr 1 0) ∧
@@ -205,7 +205,7 @@ theorem b0_post {m0 m1 : MachineData} (hpre : WotsLeafPre m0)
   · exact hm.kept hwf
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes of a load from a region, as a slice of the region's bytes at the entry. -/
 theorem load_slice {m0 : MachineData} {r o n N : Nat} {A : BitVec 64} (hn : n ≤ 8) (hle : o + n ≤ N)
     (hbase : (Env.ofMachine m0 (regs0 m0)).base r = A) :

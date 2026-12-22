@@ -27,17 +27,17 @@ variable [Host] {k : Nat}
 
 /-- The pinned `first_claim` computes the first claim from the word weights and output value. -/
 theorem firstClaim_spec (hp : Placed code k)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (inst segment outputWeights : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment outputWeights)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment outputWeights)
       (FirstClaimPost inst segment outputWeights) := by
   intro m0 hpre
-  have hl : Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FirstClaim.b0Offset) := label_of_infix hp b0_in_code rfl
+  have hl : Kraken.Labels.label! NativeRustcVmX64.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FirstClaim.b0Offset) := label_of_infix hp b0_in_code rfl
   rw [hl]
   exact (initialize_weights hp hpre).bind fun _ ⟨hpc, hI⟩ ↦
     (output_weight_loop hp hpre hkmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦

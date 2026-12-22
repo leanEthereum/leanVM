@@ -41,11 +41,11 @@ private theorem ClaimRegs.keep {pt : Array EW} {m m' : MachineData} (A : ClaimRe
   · rw [hr .X28 (by simp)]; exact A.x28
 
 private theorem rss_call (h : VerifyBusBalancePre a s0 L m0)
-    (hrss : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hrss : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0 = m0.regs.X0) (x1 : st.data.regs.X1.toBitVec = loc m0 4976)
     (x2 : st.data.regs.X2.toNat = 3) {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
     (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
@@ -158,12 +158,12 @@ private theorem toNat_lit {m st : MachineData} {S : SState} {x : XReg} {j : Nat}
 /-- Read the three memory values and the two final counters, rejecting any failed read,
 then initialize the claims buffer and append its first entry. -/
 theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrss : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrss : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
     {w pt tv : Array EW} {beta : EW} {s : TState} {m : MachineData}
     (cont : ∀ mem mf bf s3 m',

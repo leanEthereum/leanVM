@@ -35,7 +35,7 @@ private theorem area_ok {m : MachineData} {n : Nat} {ws rs : List Region}
     (h : Areas m n ws rs) {r : Region} (hr : r ∈ ws ∨ r ∈ rs) :
     r.Ok m.dmem := h.1 r (List.mem_append.mpr hr)
 
-private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
+private theorem call_areas [Kraken.Labels] {m : MachineData} {a : Region} {p v : Nat}
     (ha : Areas m keccakPhaseStack (keccakPhaseOutputs m) (keccakPhaseInputs a m))
     (hp : p ≤ 30) (hv : v ≤ 137) :
     Areas m verifyKeccakStack (keccakPhaseOutputs m)
@@ -92,12 +92,12 @@ variable [Host] {k : Nat}
 
 /-- `keccak_phase` meets its contract. -/
 theorem keccakPhase_spec (hp : Placed code k)
-    (hvk : ∀ a s inst values, Spec (Labels.label NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
+    (hvk : ∀ a s inst values, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
       (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values)) :
-    ∀ a s layout evals, Spec (Labels.label entryLabel)
+    ∀ a s layout evals, Spec (Kraken.Labels.label! entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) := by
   intro a s layout evals m0 hpre
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   obtain ⟨hS, hrc, hpj, hrh, hdata, how, hiw, hts, hev, hlog, hpsz, hmin, hfit, hA⟩ := hpre
   have he : (evalRegion m0).Ok m0.dmem := area_ok hA (Or.inr (by simp [keccakPhaseInputs]))
   have h5 : 5 < evals.size := by rw [hev.1, NativeVm.Model.nTables_eq_six]; decide

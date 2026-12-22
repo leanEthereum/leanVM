@@ -18,7 +18,7 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Sphincs.WotsLeaf
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- At `b35`, with the chain ends `E` (the 40 ends, 20 bytes each) at `F + 984`. -/
 structure LeafIn (m0 m : MachineData) (E : List UInt8) : Prop where

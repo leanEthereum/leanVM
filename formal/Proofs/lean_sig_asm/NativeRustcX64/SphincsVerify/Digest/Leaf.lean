@@ -97,43 +97,43 @@ local macro "leaf_turn" : tactic =>
     simp
     interval_cases i <;> simp))
 
-theorem leaf_0 [Labels] : leaf_turn_stmt 0 := by leaf_turn
+theorem leaf_0 [Kraken.Labels] : leaf_turn_stmt 0 := by leaf_turn
 
-theorem leaf_1 [Labels] : leaf_turn_stmt 1 := by leaf_turn
+theorem leaf_1 [Kraken.Labels] : leaf_turn_stmt 1 := by leaf_turn
 
-theorem leaf_2 [Labels] : leaf_turn_stmt 2 := by leaf_turn
+theorem leaf_2 [Kraken.Labels] : leaf_turn_stmt 2 := by leaf_turn
 
-theorem leaf_3 [Labels] : leaf_turn_stmt 3 := by leaf_turn
+theorem leaf_3 [Kraken.Labels] : leaf_turn_stmt 3 := by leaf_turn
 
-theorem leaf_4 [Labels] : leaf_turn_stmt 4 := by leaf_turn
+theorem leaf_4 [Kraken.Labels] : leaf_turn_stmt 4 := by leaf_turn
 
-theorem leaf_5 [Labels] : leaf_turn_stmt 5 := by leaf_turn
+theorem leaf_5 [Kraken.Labels] : leaf_turn_stmt 5 := by leaf_turn
 
-theorem leaf_6 [Labels] : leaf_turn_stmt 6 := by leaf_turn
+theorem leaf_6 [Kraken.Labels] : leaf_turn_stmt 6 := by leaf_turn
 
-theorem leaf_7 [Labels] : leaf_turn_stmt 7 := by leaf_turn
+theorem leaf_7 [Kraken.Labels] : leaf_turn_stmt 7 := by leaf_turn
 
-theorem leaf_8 [Labels] : leaf_turn_stmt 8 := by leaf_turn
+theorem leaf_8 [Kraken.Labels] : leaf_turn_stmt 8 := by leaf_turn
 
-theorem leaf_9 [Labels] : leaf_turn_stmt 9 := by leaf_turn
+theorem leaf_9 [Kraken.Labels] : leaf_turn_stmt 9 := by leaf_turn
 
-theorem leaf_10 [Labels] : leaf_turn_stmt 10 := by leaf_turn
+theorem leaf_10 [Kraken.Labels] : leaf_turn_stmt 10 := by leaf_turn
 
-theorem leaf_11 [Labels] : leaf_turn_stmt 11 := by leaf_turn
+theorem leaf_11 [Kraken.Labels] : leaf_turn_stmt 11 := by leaf_turn
 
-theorem leaf_12 [Labels] : leaf_turn_stmt 12 := by leaf_turn
+theorem leaf_12 [Kraken.Labels] : leaf_turn_stmt 12 := by leaf_turn
 
-theorem leaf_13 [Labels] : leaf_turn_stmt 13 := by leaf_turn
+theorem leaf_13 [Kraken.Labels] : leaf_turn_stmt 13 := by leaf_turn
 
-theorem leaf_14 [Labels] : leaf_turn_stmt 14 := by leaf_turn
+theorem leaf_14 [Kraken.Labels] : leaf_turn_stmt 14 := by leaf_turn
 
-theorem leaf_15 [Labels] : leaf_turn_stmt 15 := by leaf_turn
+theorem leaf_15 [Kraken.Labels] : leaf_turn_stmt 15 := by leaf_turn
 
-theorem leaf_16 [Labels] : leaf_turn_stmt 16 := by leaf_turn
+theorem leaf_16 [Kraken.Labels] : leaf_turn_stmt 16 := by leaf_turn
 
 /-- **Turn `c` of the loop stores the bits `10 c .. 10 c + 9` of the digest `z`**, most significant
 first. -/
-theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 17)
+theorem leaf_bits [Kraken.Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 17)
     (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) :
     leafSym.eval env =
@@ -158,7 +158,7 @@ theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c 
   · exact leaf_16 env z hx hb
 
 /-- **Turn `c` of the loop stores leaf `c`** of `digest_fields` of `H`. -/
-theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 17)
+theorem leaf_eval [Kraken.Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 17)
     (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
     leafSym.eval env = BitVec.ofNat 64 (leafOf H c) := by

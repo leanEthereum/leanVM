@@ -91,7 +91,7 @@ private theorem committed_copy {m z : MachineData} {S : SState} (hm : Match (bod
 
 /-- `first_claim` returns `Some` under its exact ABI and length preconditions. -/
 theorem runFirstCommit (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hfirst : ∀ segment ow, Spec (Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel)
+    (hfirst : ∀ segment ow, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FirstClaim.entryLabel)
       (FirstClaimPre inst segment ow) (FirstClaimPost inst segment ow))
     {segment : Array EW} (hc : AtCommitted a s inst values m0 m sj ow iw segment output input committed)
     (cont : ∀ m' first, BeforeCopies a inst m0 m' sj first iw input committed →
@@ -231,11 +231,11 @@ theorem runFirstCommit (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
 
 /-- From the word dots to either rejection or the unrolled layers' first claim. -/
 theorem runCommit (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hsamp : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsamp : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hread : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hread : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hfirst : ∀ segment ow, Spec (Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel)
+    (hfirst : ∀ segment ow, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FirstClaim.entryLabel)
       (FirstClaimPre inst segment ow) (FirstClaimPost inst segment ow))
     (dots : AfterDots a s inst values m0 m sj ow iw output input)
     (cont : ∀ m' sk first committed, BeforeCopies a inst m0 m' sk first iw input committed →

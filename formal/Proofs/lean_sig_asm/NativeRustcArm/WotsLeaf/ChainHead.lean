@@ -38,7 +38,7 @@ theorem digit_le (m0 : MachineData) (i : Nat) : digit m0 i ≤ 15 := by
     exact this _
   · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show (List.map _ (List.range 40)).length ≤ i by simp; omega)]
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem written_fr {m0 m : MachineData} (hpre : WotsLeafPre m0) {regions : List (BitVec 64 × Nat)}
     (h0 : regions[0]? = some (frA m0, 2336)) {S : SState} {o n : Nat} (hon : o + n ≤ 2336)
@@ -79,11 +79,11 @@ theorem wfS {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dm
     omega
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_th (seed a m : List UInt8) : (Sphincs.th seed a m).length = 20 := by
   simp [Sphincs.th, length_hashBytes]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_chain (seed : List UInt8) (key : Sphincs.OtsKey) (i s n : Nat) (v : List UInt8)
     (hv : v.length = 20) : (Sphincs.chain seed key i s n v).length = 20 := by
   unfold Sphincs.chain
@@ -92,22 +92,22 @@ theorem length_chain (seed : List UInt8) (key : Sphincs.OtsKey) (i s n : Nat) (v
   | nil => exact hv
   | cons p l ih => exact ih _ (length_th _ _ _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_sigVal (m0 : MachineData) (i : Nat) : (sigVal m0 i).length = 20 :=
   length_bytesOf _ _ _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem digestsOfMem_getD (m0 : MachineData) {i : Nat} (hi : i < 40) :
     (digestsOfMem m0.dmem (sigA m0) 40).getD i [] = sigVal m0 i := by
   simp [digestsOfMem, sigVal, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_chainEnd (m0 : MachineData) {i : Nat} (hi : i < 40) : (chainEnd m0 i).length = 20 := by
   unfold chainEnd
   rw [digestsOfMem_getD m0 hi]
   exact length_chain _ _ _ _ _ _ (length_sigVal m0 i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_endsBefore (m0 : MachineData) {i : Nat} (hi : i ≤ 40) : (endsBefore m0 i).length = 20 * i := by
   induction i with
   | zero => rfl
@@ -119,11 +119,11 @@ theorem length_endsBefore (m0 : MachineData) {i : Nat} (hi : i ≤ 40) : (endsBe
     rw [ih (by omega), length_chainEnd m0 (by omega)]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseS0 (m m0 : MachineData) : (Env.ofMachine m (regsS m0)).base 0 = frA m0 :=
   Env.base_ofMachine m _ _ rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseS1 (m m0 : MachineData) : (Env.ofMachine m (regsS m0)).base 1 = sigA m0 :=
   Env.base_ofMachine m _ _ rfl
 

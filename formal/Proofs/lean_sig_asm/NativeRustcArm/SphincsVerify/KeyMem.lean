@@ -70,7 +70,7 @@ theorem leNat_le32 (c : UInt32) : leNat (le32 c) = c.toNat := by
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The key struct written by a block**: `keyOfMem` of the three fields' values. -/
 theorem key_of_writes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
@@ -89,7 +89,7 @@ theorem key_of_writes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SStat
       have := r.write_bytes hm (o := 15272) (by omega) h2 rfl
       rwa [show r.off 15272 = r.off 15256 + 16 from (Run.off_add r 15256 16).symm] at this)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A counter's load**: a `u32` stored little-endian, loaded. -/
 theorem counter_load {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {c : UInt32}
     (h : BytesAt m.dmem (r.off o) (le32 c)) :

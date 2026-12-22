@@ -13,7 +13,7 @@ public section
 
 set_option linter.concreteInstances false in
 /-- Byte equality outside the writes of the symbolic block. -/
-theorem block_same [Labels] {env : Env} {T : SState} {d : MachineData}
+theorem block_same [Kraken.Labels] {env : Env} {T : SState} {d : MachineData}
     (wf : env.WF) (hm : Match env T d) (R : BitVec 64 → Prop)
     (writes : ∀ w ∈ T.mem, ∀ b sz j, env.regions[w.r]? = some (b, sz) →
       w.off ≤ j → j < w.off + w.n → R (off b j)) : SameOutside env.mem0 d.dmem R := by

@@ -32,7 +32,7 @@ open NativeRustcVmArm.Layout.BuildLayout (Body.of_call_stack stackOk_body rodata
 public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## The state -/
 
@@ -50,11 +50,11 @@ abbrev Bd (m0 st : MachineData) : Prop := Body m0 4352 SS slots (pp m0) placemen
 /-- Column `c`'s log-size. -/
 abbrev κ (m0 : MachineData) (c : Nat) : Nat := (natsOf m0 m0.regs.X1 columnCountW).getD c 0
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4352 := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_top : ∀ p ∈ slots, 4352 - 80 ≤ p.1 ∧ p.1 + 8 ≤ 4352 := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem SS_ge : 4352 + stackOffsetsStack ≤ SS := by decide
 
 /-- The facts of the precondition the blocks use. -/
@@ -143,12 +143,12 @@ theorem kap_same {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat}
     exact Arrays.same_of_apart hb.same hF.stack hF.kr.2 hF.ko hF.ap hF.pr.2 _
       (by unfold kappasBytes columnCountW; omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 210) :
     κ m0 c = (wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c))).toNat :=
   Layout.natsOf_getD m0 m0.regs.X1 hc
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An 8-byte load is the word there. -/
 theorem load_word' (env : Env) (r o : Nat) :
     env.load r o 8 = (wordOf env.mem0 (env.base r + BitVec.ofNat 64 o)).toBitVec :=
@@ -168,7 +168,7 @@ theorem rod_get {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) (t : Nativ
   · exact (hF.prod t).symm.not_inRange hnw hF.pr.2 hin hr
   · exact (hF.rod.apart t).not_inRange hnw (Arrays.stack_noWrap hF.stack) hin hr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A one-byte load** is the byte. -/
 theorem load_byte {env : Env} {r : Nat} {b : UInt8}
     (h : env.mem0.get? (env.base r + BitVec.ofNat 64 0) = some b) :
@@ -181,7 +181,7 @@ theorem load_byte {env : Env} {r : Nat} {b : UInt8}
 
 /-! ## Writes -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A write of a block, inside its region. -/
 theorem written_in {env : Env} {S : SState} (hwf : env.WF) {p : BitVec 64} (h : Written env S p)
     (hS : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) → w.off + w.n ≤ sz) :
@@ -237,7 +237,7 @@ theorem pc_of {pc : Int64} {a b : Nat} (h : pc = Host.addrOf a) (e : a = b) : pc
   e ▸ h
 
 /-- **`memset` on a part of the frame below the slots** keeps a body. -/
-theorem memset_call (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
+theorem memset_call (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
     (hF : Facts m0) {env : Env} {st : MachineState} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Memset.entryLabel) next st) (hb : Bd m0 st.data) {o n : Nat} (hon : o + n ≤ 4272)
     (h0 : st.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 o) (h2 : st.data.regs.X2.toNat = n)

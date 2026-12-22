@@ -96,7 +96,7 @@ theorem miniElf_layout :
     let hst := verifyX64Elf_structuralOk miniElf_verified
     let host := mkX64Host miniSpec miniLay hst
     (∃ k, @Placed host miniProg k) ∧
-    @Labels.label (@instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
+    @Kraken.Labels.label! (@instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
   have ⟨hP, hR, _⟩ := verifyX64Elf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 

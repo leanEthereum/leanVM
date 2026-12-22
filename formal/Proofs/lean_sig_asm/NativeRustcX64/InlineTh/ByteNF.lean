@@ -100,7 +100,7 @@ theorem byteOf_ext_low (w : Width) (x : BitVec 64) {t : Nat} (ht : t < w.bytes) 
 theorem low_xor (w : Width) (x y : BitVec 64) : low w x ^^^ low w y = low w (x ^^^ y) := by
   simp only [low, BitVec.setWidth_xor]
 
-theorem lt256_of_isByte [Labels] {env : Env} {a : Sym} (h : isByte a = true) :
+theorem lt256_of_isByte [Kraken.Labels] {env : Env} {a : Sym} (h : isByte a = true) :
     (a.eval env).toNat < 256 := by
   match a, h with
   | .load r off n, h =>
@@ -156,7 +156,7 @@ theorem byteOf_bytesOf (x : BitVec 64) {s n t : Nat} (ht : t < n) (hst : s + t <
   · simp [hj]
 
 /-- **`symByte` is sound**: byte `t` of `v`'s value is the form's. -/
-theorem byteOf_eval_of_symByte [Labels] {env : Env} :
+theorem byteOf_eval_of_symByte [Kraken.Labels] {env : Env} :
     ∀ (f : Nat) (v : Sym) (t : Nat) (x : XB), symByte f v t = some x →
       byteOf (v.eval env) t = x.eval env
   | 0, _, _, _, h => by simp [symByte] at h

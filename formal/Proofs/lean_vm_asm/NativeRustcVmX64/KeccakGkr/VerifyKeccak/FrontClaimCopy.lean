@@ -17,7 +17,7 @@ open NativeRustcVm.Layout (Same)
 
 @[expose] public section
 
-abbrev CopySpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev CopySpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 end
 
@@ -179,7 +179,7 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
   have hm : Match E memcpyS d := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.fr.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       have g : CallGeometry (s := s) m d a inst values 0 bodyOff := geom hpre h.frame (by decide) (by decide)
       simpa [E, Sym.eval, Env.base, frameEnv, off] using (g.got [] (by simp)).byte (by simp : "memcpy" ∈ _) hi
@@ -191,7 +191,7 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
   rw [← after_eq front_b14] at hM
   have hr14 : reg fin .r14 = off (frontBase m) stageOff :=
     (hV.1 .r14 rfl).trans ((hM.regs .r14 (.ptr 0 2616) (by decide +kernel)).trans (eval_ptr0 stageOff))
-  have hr12 : reg fin .r12 = (Labels.label "memcpy").toBitVec :=
+  have hr12 : reg fin .r12 = (Kraken.Labels.label! "memcpy").toBitVec :=
     (hV.1 .r12 rfl).trans (hM.regs .r12 (.label "memcpy") (by decide +kernel))
   have hr13 : reg fin .r13 = off (frontBase m) inputValueOff :=
     (hV.1 .r13 rfl).trans ((hM.regs .r13 (.reg .r15) (by decide +kernel)).trans hinput)
@@ -208,7 +208,7 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
   have hStage' := claim_of_same hStage (hSame stageOff claimBytes (by decide) (by decide) (by decide) (by decide))
   have hr14' : reg fin' .r14 = off (frontBase m) stageOff :=
     (hV'.1 .r14 rfl).trans ((hM'.regs .r14 (.ptr 0 2616) (by decide +kernel)).trans (eval_ptr0 stageOff))
-  have hr12' : reg fin' .r12 = (Labels.label "memcpy").toBitVec :=
+  have hr12' : reg fin' .r12 = (Kraken.Labels.label! "memcpy").toBitVec :=
     (hV'.1 .r12 rfl).trans (hM'.regs .r12 (.label "memcpy") (by decide +kernel))
   have hr13' : reg fin' .r13 = off (frontBase m) inputValueOff :=
     (hV'.1 .r13 rfl).trans ((hM'.regs .r13 (.reg .r13) (by decide +kernel)).trans hr13)

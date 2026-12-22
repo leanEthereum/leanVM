@@ -220,7 +220,7 @@ theorem check (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (hek : EqSpec)
   have hm : Match env setS d := by
     have hb := match_ofMachine (m := d) (regions := [(fa m0,664),(gotAddr "memset",8)])
       (vars := fun _ ↦ 0) (ret := ret) (sregions := [664,8]) (known := [(.rsp,.ptr 0 8)])
-      (labels := []) (bounds := []) (aliases := [(.gotSlot "memset",1,0)])
+      (labels := []) (bounds := []) (aliases := [(.label "memset@GOTPCREL",1,0)])
       ⟨rfl,rfl,trivial⟩ ⟨hf.frame.rsp_eval,trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm,trivial⟩
     apply hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "memset")
     intro i hi

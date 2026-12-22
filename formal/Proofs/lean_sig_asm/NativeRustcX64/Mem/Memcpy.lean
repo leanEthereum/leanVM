@@ -373,7 +373,7 @@ theorem byte_loop (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
     ⟨i, rfl, hI⟩
 
 /-- **`memcpy` meets its contract.** -/
-theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost := by
+theorem memcpy_spec (hp : Placed code k) : Spec (Kraken.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost := by
   intro m hpre
   rw [hp.label NativeRustcX64.Common.Memcpy.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) e0 (Env.wf_nil m)

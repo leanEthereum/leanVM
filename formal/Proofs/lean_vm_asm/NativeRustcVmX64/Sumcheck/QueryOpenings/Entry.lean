@@ -22,7 +22,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeVm.Model Native
 
 /-- The frame's words `b3` stores: the output's and the `TState`'s addresses, root `i`'s height,
 row and digest (its words `3` to `0`). -/
-structure Loc [Labels] (m0 : MachineData) (root : RootW) (d : MachineData) : Prop where
+structure Loc [Kraken.Labels] (m0 : MachineData) (root : RootW) (d : MachineData) : Prop where
   out : FW m0 d 16 (UInt64.ofBitVec (outQ m0))
   t : FW m0 d 24 (UInt64.ofBitVec (tQ m0))
   h : FW m0 d 80 root.height.toUInt64
@@ -41,7 +41,7 @@ structure RootOk (s : TState) (m0 : MachineData) (root : RootW) : Prop where
 
 /-- **After the entry**: the frame's words, the `TState` and the queries as they were, the
 `MerkleW` in RBX, the queries in R12, their count in R15, the width in RBP, the zeros in R14. -/
-structure E [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure E [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -58,13 +58,13 @@ end
 public section
 
 /-- A register after a block, from `RegsAre`. -/
-theorem regA [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem regA [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {known : List (Reg64 × Sym)} {junk : List Reg64} (h : RegsAre S known junk = true) (r : Reg64)
     (hj : junk.contains r = false) : reg d r = ((known.lookup r).getD (.reg r)).eval env :=
   hm.regs r _ (RegsAre.reg h hj)
 
 /-- A register a block keeps, its value before it. -/
-theorem regK [Labels] {d0 : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem regK [Kraken.Labels] {d0 : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {d : MachineData} (hm : Match (Env.ofMachine d0 rs vs ret) S d)
     {known : List (Reg64 × Sym)} {junk : List Reg64} (h : RegsAre S known junk = true) (r : Reg64)
     (hj : junk.contains r = false) (hk : known.lookup r = none) : reg d r = reg d0 r := by
@@ -72,7 +72,7 @@ theorem regK [Labels] {d0 : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Na
   rfl
 
 /-- A register a block sets, its value. -/
-theorem regV [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem regV [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {known : List (Reg64 × Sym)} {junk : List Reg64} (h : RegsAre S known junk = true) (r : Reg64)
     {v : Sym} (hj : junk.contains r = false) (hk : known.lookup r = some v) :
     reg d r = v.eval env := by
@@ -103,7 +103,7 @@ theorem u64_ofNat (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   simp
 
-theorem c0_eval [Labels] (env : Env) (b : Bool) (h1 : (env.regs .rdx).ult (env.load 1 720 8) = b)
+theorem c0_eval [Kraken.Labels] (env : Env) (b : Bool) (h1 : (env.regs .rdx).ult (env.load 1 720 8) = b)
     (h2 : (env.load 1 720 8).ult (BitVec.ofNat 64 7) = true) : c0.eval env = !b := by
   cases b <;>
     simp only [c0, setae, nRoots, SBool.eval, Sym.eval, CmpOp.apply, low_W64, h1, h2,
@@ -119,7 +119,7 @@ theorem root_alias (t x : BitVec 64) :
   rw [h1, h2]; ring
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 /-- A byte of the frame below its return address. -/
 theorem inFr (L : Lay m0 a) {q : BitVec 64} :

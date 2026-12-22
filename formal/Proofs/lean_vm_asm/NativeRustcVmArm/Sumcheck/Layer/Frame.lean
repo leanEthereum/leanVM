@@ -36,7 +36,7 @@ def outsL (m0 : MachineData) (n : Nat) (q : BitVec 64) : Prop :=
 abbrev FrL (m0 : MachineData) (n : Nat) (m : MachineData) : Prop :=
   Fr m0 256 sumcheckLayerStack slotsL keepL (outsL m0 n) m
 
-abbrev LPre [Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW)
+abbrev LPre [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) : Prop :=
   SumcheckLayerPre a s claim pt m0 ∧ n = m0.regs.X6.toNat
 
@@ -218,7 +218,7 @@ theorem exit_fail (hp : Placed code k) (hpre : LPre a s claim pt n m0) {m : Mach
 
 /-- Save the caller, clear the message, then enter the loop or return the initial claim. -/
 theorem entry_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : LPre a s claim pt n m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + b11Offset) ∧ Done a s claim pt n m0 st.data) ∨

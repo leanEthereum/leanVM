@@ -56,7 +56,7 @@ theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.
 theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.Seed.b3Offset) :=
   b3_in_code.trans hp.1 (by simp [b3])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.Seed.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.Seed.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.Seed.entryOffset) NativeRustcVmArm.Vm.Seed.entry_at
 
 end
@@ -66,7 +66,7 @@ end
   m0.regs.SP.toBitVec - BitVec.ofNat 64 240
 
 /-- `SeedPre`'s addresses as numbers. -/
-public structure Geo [Labels] (m0 : MachineData) : Prop where
+public structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   s : 640 ≤ m0.regs.SP.toBitVec.toNat
   al : m0.regs.SP.toBitVec.toNat % 16 = 0
   F : (frameOf m0).toNat = m0.regs.SP.toBitVec.toNat - 240
@@ -88,7 +88,7 @@ public structure Geo [Labels] (m0 : MachineData) : Prop where
 
 public section
 
-theorem geo_of [Labels] {m0 : MachineData} (hpre : SeedPre m0) : Geo m0 := by
+theorem geo_of [Kraken.Labels] {m0 : MachineData} (hpre : SeedPre m0) : Geo m0 := by
   obtain ⟨⟨hal, hsN, -⟩, ⟨-, hrcN, hrcA⟩, ⟨-, hivN⟩, ⟨-, hpubN⟩,
     ⟨-, houtN⟩, hdI, hdP, hdO⟩ := hpre
   have hS : seedStack = 640 := rfl

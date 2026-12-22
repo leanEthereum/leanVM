@@ -74,7 +74,7 @@ theorem FW.keep (h : FW m0 d o w)
     exact hk i hi'
 
 /-- A frame word kept by a block that misses it. -/
-theorem FW.block [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem FW.block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {o' : Nat} (h : FW m0 d o w) (hwf : (envB m0 d rest ret).WF)
     (hm : Match (envB m0 d rest ret) S d') (hmid : MidOk 336 o' slots S = true)
     (ho : o + 8 ≤ 344) (hmiss : missW o S = true) : FW m0 d' o w :=
@@ -88,14 +88,14 @@ theorem FW.call {c lo len : Nat} (h : FW m0 d o w)
   h.keep fun i hi ↦ hk _ (by omega) (by omega) (by omega)
 
 /-- A frame word a block stored. -/
-theorem FW.wrote [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem FW.wrote [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     (hm : Match (envB m0 d rest ret) S d') (ho : o + 8 ≤ 344) {s : Sym}
     (hw : wrote S 0 o s = true) (hv : s.eval (envB m0 d rest ret) = w) : FW m0 d' o w := by
   have := wordAt_wrote hm ho hw
   rwa [hv] at this
 
 /-- A frame word loaded. -/
-theorem FW.load [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} (h : FW m0 d o w) :
+theorem FW.load [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} (h : FW m0 d o w) :
     (envB m0 d rest ret).load 0 o 8 = w :=
   load_fw h
 
@@ -127,7 +127,7 @@ theorem h0_of_nil {S : SState} (h : S.mem = []) : ∀ w ∈ S.mem, w.r = 0 := by
   rw [h]; simp
 
 /-- `Base` after a block that misses its words. -/
-theorem Base.block [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Base.block [Kraken.Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (hb : Base m0 ba o d) (hf : Fb m0 o' d')
     (hwf : (envB m0 d rest ret).WF) (hm : Match (envB m0 d rest ret) S d')
     (hmid : MidOk 336 o' slots S = true) {ls : List Nat} (hmiss : missWs ls S = true)
@@ -138,7 +138,7 @@ theorem Base.block [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitV
     hb.w72.block hwf hm hmid (by omega) (hw 72 h72)⟩
 
 /-- `Base` after a block without writes. -/
-theorem Base.nil [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Base.nil [Kraken.Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (hb : Base m0 ba o d) (hf : Fb m0 o' d')
     (hwf : (envB m0 d rest ret).WF) (hm : Match (envB m0 d rest ret) S d') (hmem : S.mem = []) :
     Base m0 ba o' d' := by
@@ -147,7 +147,7 @@ theorem Base.nil [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec
     by unfold FW; rw [hd]; exact hb.w48, by unfold FW; rw [hd]; exact hb.w72⟩
 
 /-- A frame word after a block without writes. -/
-theorem FW.nil [Labels] {o : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem FW.nil [Kraken.Labels] {o : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} {w : BitVec 64} (h : FW m0 d o w)
     (hwf : (envB m0 d rest ret).WF) (hm : Match (envB m0 d rest ret) S d') (hmem : S.mem = []) :
     FW m0 d' o w := by
@@ -168,13 +168,13 @@ theorem Base.call {o o' c lo len : Nat} {d d' : MachineData} (hb : Base m0 ba o 
 section
 variable {o : Nat} {d : MachineData}
 
-theorem In.rsp_toNat [Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o < 344) :
+theorem In.rsp_toNat [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o < 344) :
     (rspOf d).toNat = (rspOf m0).toNat - 336 + o := by
   rw [hf.frame.sp]
   exact fb_off_toNat (j := o) h.stackOk N_ge ho
 
 /-- RSP at offset `o` is `336 - o` below the entry's. -/
-theorem In.rsp_eq [Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) :
+theorem In.rsp_eq [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) :
     rspOf d = stackBelow m0 (336 - o) := by
   apply BitVec.eq_of_toNat_eq
   have := h.hN
@@ -183,19 +183,19 @@ theorem In.rsp_eq [Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) 
   omega
 
 /-- A callee's stack, RSP at the frame's offset `o`. -/
-theorem In.stackOk_at [Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) {Nc : Nat}
+theorem In.stackOk_at [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) {Nc : Nat}
     (hle : 336 - o + Nc ≤ basisWEvalStack) : StackOk d Nc :=
   NativeRustcVmX64.Transcript.stackOk_callee h.stackOk hf.frame.kept (h.rsp_eq hf ho) hle
 
 /-- An input, for a callee called at the frame's offset `o`. -/
-theorem In.argIn [Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) {Nc : Nat}
+theorem In.argIn [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o d) (ho : o ≤ 336) {Nc : Nat}
     (hle : 336 - o + Nc ≤ basisWEvalStack) {a : BitVec 64} {n : Nat}
     (ha : WhirIn m0 a n basisWEvalStack) : WhirIn d a n Nc :=
   whirIn_callee ha h.stackOk hf.frame.kept (h.rsp_eq hf ho) hle
 
 /-- The frame's `Option<EW>` at `200`, for a callee called at the frame's offset `0` with two
 argument words. -/
-theorem In.optOut [Labels] (h : In m0 ba b v) (hf : Fb m0 0 d) {Nc : Nat}
+theorem In.optOut [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 0 d) {Nc : Nat}
     (hle : 336 + Nc ≤ basisWEvalStack) : OptOutOk d (off (fb m0) 200) Nc 2 := by
   have hS := h.stackOk
   have hN := h.hN
@@ -223,7 +223,7 @@ theorem In.optOut [Labels] (h : In m0 ba b v) (hf : Fb m0 0 d) {Nc : Nat}
     omega
 
 /-- The argument words, for a callee called at the frame's offset `0`. -/
-theorem In.argsOk [Labels] (h : In m0 ba b v) (hf : Fb m0 0 d) : ArgsOk d 2 := by
+theorem In.argsOk [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 0 d) : ArgsOk d 2 := by
   have hS := h.stackOk
   have hN := h.hN
   have e2 := N_ge
@@ -264,7 +264,7 @@ theorem optSome {d : MachineData} {x : EW} (h : OptEWAt d.dmem (off (fb m0) 200)
   rw [← off_off (fb m0) 200 8]; exact h.2
 
 /-- The tag word's low half `1`: `cmpl $1; jne` not taken. -/
-theorem tag_false [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem tag_false [Kraken.Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     (h : FW m0 d 200 1#64) : cTag.eval (envB m0 d rest ret) = false := by
   have : (envB m0 d rest ret).load 0 200 4 = BitVec.ofNat 64 (1 : UInt64).toNat :=
     load4_of_tag (w := 1) (.inr rfl) (by
@@ -272,21 +272,21 @@ theorem tag_false [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {r
       exact h)
   simp only [cTag, SBool.eval, Sym.eval, this]
   decide
-theorem In.cScale [Labels] (h : In m0 ba b v) {d : MachineData} {j : Nat}
+theorem In.cScale [Kraken.Labels] (h : In m0 ba b v) {d : MachineData} {j : Nat}
     (hr : reg d .rbp = sA ba (min j ba.count)) (hc : reg d .rcx = sA ba ba.count) :
     cScale.eval (envB m0 d [] 0) = decide (ba.count ≤ j) := by
   change CmpOp.apply .eq .W64 (reg d .rbp) (reg d .rcx) = _
   simpa only [sA, CmpOp.apply, low_W64, hr, hc] using h.scale_beq j
 
 /-- The weight's sum: the three components are xored independently. -/
-theorem xor_eval [Labels] {env : Env} {a b : Sym} {x y : UInt64} (ha : a.eval env = x.toBitVec)
+theorem xor_eval [Kraken.Labels] {env : Env} {a b : Sym} {x y : UInt64} (ha : a.eval env = x.toBitVec)
     (hb : b.eval env = y.toBitVec) : (Sym.bin .xor .W64 a b).eval env = (x ^^^ y).toBitVec := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ha, hb, UInt64.toBitVec_xor]
 
 
 
 /-- Reassemble a field element from the three word stores of a symbolic block. -/
-theorem FE.wrote [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem FE.wrote [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {o : Nat} {x : EW} {a0 a1 a2 : Sym}
     (hm : Match (envB m0 d rest ret) S d') (ho : o + 24 ≤ 344)
     (w0 : wrote S 0 o a0 = true) (w1 : wrote S 0 (o + 8) a1 = true)
@@ -297,7 +297,7 @@ theorem FE.wrote [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} 
   FE.of_words (FW.wrote hm (by omega) w0 h0) (FW.wrote hm (by omega) w1 h1)
     (FW.wrote hm (by omega) w2 h2)
 
-theorem FE.block [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem FE.block [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {o o' : Nat} {x : EW} (h : FE m0 d o x) (hwf : (envB m0 d rest ret).WF)
     (hm : Match (envB m0 d rest ret) S d') (hmid : MidOk 336 o' slots S = true)
     (ho : o + 24 ≤ 344) {ls : List Nat} (hmiss : missWs ls S = true)
@@ -315,7 +315,7 @@ theorem FE.call {d d' : MachineData} {c o lo len : Nat} {x : EW} (h : FE m0 d o 
   exact FE.of_words (h0.call hk hc (by omega) (by omega)) (h1.call hk (by omega) (by omega) (by omega))
     (h2.call hk (by omega) (by omega) (by omega))
 
-theorem Outer.block [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Outer.block [Kraken.Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (h : Outer m0 ba o d) (hb : Base m0 ba o' d')
     (hwf : (envB m0 d rest ret).WF) (hm : Match (envB m0 d rest ret) S d')
     (hmid : MidOk 336 o' slots S = true) {ls : List Nat} (hmiss : missWs ls S = true)
@@ -324,7 +324,7 @@ theorem Outer.block [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (Bit
   exact ⟨hb, h.w32.block hwf hm hmid (by decide) (hw _ h32),
     h.w64.block hwf hm hmid (by decide) (hw _ h64), h.w232.block hwf hm hmid (by decide) (hw _ h232)⟩
 
-theorem Outer.nil [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Outer.nil [Kraken.Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (h : Outer m0 ba o d) (hf : Fb m0 o' d')
     (hwf : (envB m0 d rest ret).WF) (hm : Match (envB m0 d rest ret) S d')
     (hmem : S.mem = []) : Outer m0 ba o' d' :=
@@ -339,7 +339,7 @@ theorem Outer.call {o o' c lo len : Nat} {d d' : MachineData} (h : Outer m0 ba o
     h.w64.call hk (by omega) (by decide) (.inl (by omega)), h.w232.call hk (by omega) (by decide) (.inr hhi)⟩
 
 /-- A cubic element at a frame offset above the callee's return word. -/
-theorem In.localArg [Labels] (h : In m0 ba b v) {d : MachineData} {c o : Nat} (hf : Fb m0 c d)
+theorem In.localArg [Kraken.Labels] (h : In m0 ba b v) {d : MachineData} {c o : Nat} (hf : Fb m0 c d)
     {n : Nat} (hc : c + 8 ≤ o) (ho : o + 24 ≤ 344) (hs : 336 - c + n ≤ basisWEvalStack) :
     EWArgOk d (off (fb m0) o) n := by
   have hsp := h.rsp_toNat hf (by omega)
@@ -356,8 +356,8 @@ theorem In.localArg [Labels] (h : In m0 ba b v) {d : MachineData} {c o : Nat} (h
 
 /-- A multiplication of two frame values, into one frame destination. -/
 theorem In.mul_call [Host] (h : In m0 ba b v)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {st : MachineState} {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel ∧
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {st : MachineState} {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel ∧
       retOf st.data = next) (hf : Fb m0 16 st.data) {o a b' : Nat} {x y : EW}
     (ho : 24 ≤ o ∧ o + 24 ≤ 288) (ha : 24 ≤ a ∧ a + 24 ≤ 344) (hb : 24 ≤ b' ∧ b' + 24 ≤ 344)
     (hrdi : reg st.data .rdi = off (fb m0) o) (hrsi : reg st.data .rsi = off (fb m0) a)

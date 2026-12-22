@@ -52,7 +52,7 @@ private def tableBuffers : List Buffer :=
     (BitVec.ofNat 64 (lay.rodataAddrs.getD i 0), tableBytes NativeRustcVmArm.tableLabels[i])
 
 private theorem tableBuffer_mem (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
-    ((label l).toBitVec, tableBytes l) ∈ tableBuffers := by
+    ((Kraken.label! l).toBitVec, tableBytes l) ∈ tableBuffers := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hl
   rw [tableAddress i hi]
   exact List.mem_ofFn.mpr ⟨⟨i, hi⟩, rfl⟩
@@ -100,7 +100,7 @@ private theorem ranges_fit : ∀ r ∈ tableRanges ++ callerRanges ++ [stackRang
   exact fun r hr => of_decide_eq_true (List.all_eq_true.mp h r hr)
 
 private theorem range_mem_table (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
-    ((label l).toBitVec, (tableBytes l).length) ∈ tableRanges :=
+    ((Kraken.label! l).toBitVec, (tableBytes l).length) ∈ tableRanges :=
   List.mem_map_of_mem (tableBuffer_mem l hl)
 
 private theorem ranges_from_buffers : buffers.map range = tableRanges ++ callerRanges ++ [stackRange] := by
@@ -145,7 +145,7 @@ private theorem state_ret_outside (j : Nat) : retOf state ≠ Host.addrOf j := b
   omega
 
 private theorem tables_readable (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
-    ReadOnlyBuf state.dmem (label l).toBitVec (tableBytes l) state := by
+    ReadOnlyBuf state.dmem (Kraken.label! l).toBitVec (tableBytes l) state := by
   have hr := range_mem_table l hl
   have hr' := List.mem_append_left [stackRange] (List.mem_append_left callerRanges hr)
   have hbefore := (List.pairwise_append.mp ranges_order).2.2 _
@@ -172,7 +172,7 @@ public theorem hypotheses_hold_together :
         bytecode.length < 2 ^ 64 ∧
         StackOk s stackSize ∧
         (∀ F ∈ vmFunctions, ∀ k, Placed F.2 k → ∀ j < F.2.length, retOf s ≠ Host.addrOf (k + j)) ∧
-        (∀ l ∈ NativeRustcVmArm.tableLabels, ReadOnlyBuf s.dmem (label l).toBitVec (tableBytes l) s) ∧
+        (∀ l ∈ NativeRustcVmArm.tableLabels, ReadOnlyBuf s.dmem (Kraken.label! l).toBitVec (tableBytes l) s) ∧
         (∀ r ∈ callerRegions (ctxOf s) a bytes.length (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
           Apart r.1 r.2 (stackBottom s stackSize) stackSize ∧ ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2)) ∧
       NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧

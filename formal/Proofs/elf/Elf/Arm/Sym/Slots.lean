@@ -106,7 +106,7 @@ theorem ofNat_beq {X k : Nat} (hX : X < 2 ^ 64) (hk : k < 2 ^ 64) :
       rwa [Nat.mod_eq_of_lt hX, Nat.mod_eq_of_lt hk] at this)
     simp [h, hne]
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem memByte_append_none {L ws : List Write} {r i : Nat} {b : BitVec 64}
     (h : findWrite r i L = none) : memByte env (L ++ ws) r b i = memByte env ws r b i := by

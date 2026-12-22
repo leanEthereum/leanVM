@@ -96,7 +96,7 @@ theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤
   omega
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eN_def : eN.eval env = BinOp.apply .add .W64
     (BinOp.apply .shr .W64 (eM8.eval env) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 1) := rfl
@@ -215,11 +215,11 @@ variable [Host] {k : Nat}
 
 /-- **The entry** (`b0`, `b1` or `b2` and `memset`): `None` when `offsets` is shorter than
 `sizes`, else the body at `b3`, R13 the order array. -/
-theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : StackOffsetsPre m0) :
     Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset) ∧
       n m0 ≤ cap m0 ∧ B m0 8 s.data ∧ Regs m0 s.data ∧ reg s.data .r13 = ob m0))
-      ⟨m0, label NativeRustcVmX64.Vm.StackOffsets.entryLabel⟩ := by
+      ⟨m0, Kraken.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel⟩ := by
   have hst : StackOk m0 944 := hpre.1
   have hfnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hfnw
@@ -227,7 +227,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hob := ob_toNat hst
   have hs1 := hst.1
   have hs2 := hst.2.1
-  rw [show Labels.label NativeRustcVmX64.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.StackOffsets.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.StackOffsets.entry_at]
   have hg := hpre.2.2.2.2.2.2.2
   have hslot := hg.1 "memset" (by simp)
   have hap := apart_frame hslot.2.2.1 hst.1 (show 928 ≤ stackOffsetsStack by decide)
@@ -241,7 +241,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec) entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using hg.byte (by simp : "memset" ∈ ["memset"]) hi
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 nofun hm0

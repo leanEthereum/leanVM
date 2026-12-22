@@ -96,7 +96,7 @@ theorem keep_batch (c : Ctx s p qs m0) (h : Fr m0 0 mc) {N o : Nat}
       (by simpa [off] using h.sp) le_rfl (by omega) hh
 
 set_option linter.concreteInstances false in
-theorem bounded_above [Labels] {env : Env} {x : Sym} {n : Nat}
+theorem bounded_above [Kraken.Labels] {env : Env} {x : Sym} {n : Nat}
     (hn : n < 2 ^ 64) (hx : (x.eval env).toNat ≤ n) :
     (SBool.and (SBool.cmp .ult .W64 x (.lit n)).not (SBool.cmp .eq .W64 x (.lit n)).not).eval env = false := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Whir.bv_ult_toNat, Whir.bv_beq_toNat]
