@@ -105,19 +105,9 @@ theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   rw [coreOf_eq h1 h2]
   exact coreProgram_find_getElem _
 
-/-- Two functions of one index are one. -/
-theorem coreOf_id_inj {j j' : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) (h1' : 1 ≤ j') (h2' : j' < nFns)
-    (h : (coreOf j).id = (coreOf j').id) : j = j' := by
-  rw [← coreOf_id h1 h2, ← coreOf_id h1' h2', h]
-
 theorem coreOf_one : coreOf 1 = Data.core0 := rfl
 
 theorem core0_main : Data.core0.id = 1 ∧ Data.core0.params = [] := by decide +kernel
-
-/-- No function but `main` has index `1`. -/
-theorem id_ne_main {j : ℕ} (h2 : 2 ≤ j) (hj : j < nFns) : (coreOf j).id ≠ 1 := by
-  rw [coreOf_id (by omega) hj]
-  omega
 
 /-! ## The back end's input -/
 
@@ -252,52 +242,53 @@ theorem withTables_ids {fns : List Lowered} {slots : Array KVal} (hne : fns ≠ 
   | nil => exact absurd rfl hne
   | cons m rest => simp [withTables, hs]
 
-variable {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
+variable {κ : ℕ} {placed : List Placed} {slots : Array KVal} {L : MemoryImage κ}
   {U : FnId → List E → Prop}
 
-/-- The back end's output has the guest's indices. -/
-theorem fns_ids (h : GuestCompiles fns slots) : fns.map (·.id) = coreProgram.map (·.id) := by
+/-- The emitted functions have the guest's indices. -/
+theorem fns_ids (h : GuestCompiles placed slots) : (emitted placed).map (·.id) = coreProgram.map (·.id) := by
   have := (World.names (guestWorld_compiled (κ := 0) (L := fun _ => 0) (U := fun _ _ => True) h)).1
   rw [← guestTraced_ids]
   exact this
 
 /-- The assembled program's functions are the bytecode's. -/
-theorem functions_ranges (h : GuestCompiles fns slots) :
-    Data.functions = (rangesFrom (withTables fns slots).1 0).map (Compiler.assemble fns slots).fnOf := by
-  rw [← h.2.1, toFunctions_eq, assemble_def, assembleAt_fns]
+theorem functions_ranges (h : GuestCompiles placed slots) :
+    Data.functions = (rangesFrom (withTables (emitted placed) slots).1 0).map (Compiler.assemble (emitted placed) slots).fnOf := by
+  rw [← h.functions, toFunctions_eq, assemble_def, assembleAt_fns]
 
 /-- **The functions the back end lays out have the indices `0, …, nFns - 1`**, in order. -/
-theorem layout_ids (h : GuestCompiles fns slots) :
-    (withTables fns slots).1.map (·.id) = List.range nFns := by
-  have hlen : (withTables fns slots).1.length = nFns := by
+theorem layout_ids (h : GuestCompiles placed slots) :
+    (withTables (emitted placed) slots).1.map (·.id) = List.range nFns := by
+  have hlen : (withTables (emitted placed) slots).1.length = nFns := by
     have := congrArg List.length (functions_ranges h)
     rw [List.length_map, rangesFrom_length, functions_length] at this
     exact this.symm
   have hf := fns_ids h
-  have hfl : fns.length + 1 = nFns := by
+  have hfl : (emitted placed).length + 1 = nFns := by
     have := congrArg List.length hf
     simp only [List.length_map] at this
-    rw [this]
+    rw [List.length_map, this]
     exact coreProgram_length_succ
   cases hs : slots.isEmpty
-  · have hne : fns ≠ [] := by
-      rintro rfl
+  · have hne : emitted placed ≠ [] := by
+      intro he
+      rw [he] at hfl
       simp [nFns] at hfl
     rw [withTables_ids hne hs, hf, coreProgram_ids, List.range_eq_range', ← coreProgram_length_succ,
       coreProgram_length]
     conv_rhs => rw [List.range'_succ]
-  · rw [withTables_empty fns hs] at hlen
+  · rw [withTables_empty (emitted placed) hs] at hlen
     omega
 
 /-- **The back end's entry of function `j` is `fnOf j`'s entry pc**, `j < nFns`. -/
-theorem ent_fnOf (h : GuestCompiles fns slots) {j : ℕ} (hj : j < nFns) :
-    (guestWorld fns slots L U).ent j = (fnOf j).entryPc := by
+theorem ent_fnOf (h : GuestCompiles placed slots) {j : ℕ} (hj : j < nFns) :
+    (guestWorld placed slots L U).ent j = (fnOf j).entryPc := by
   have hW := guestWorld_compiled (L := L) (U := U) h
   have hnd := World.nodup hW
   have hids := layout_ids h
   have hfun := functions_ranges h
-  simp only [guestWorld] at hnd
-  generalize hwt : (withTables fns slots).1 = wt at hnd hids hfun
+  simp only [World.fns, guestWorld] at hnd
+  generalize hwt : (withTables (emitted placed) slots).1 = wt at hnd hids hfun
   have hlen : j < wt.length := by
     have := congrArg List.length hids
     rw [List.length_map, List.length_range] at this
@@ -305,7 +296,7 @@ theorem ent_fnOf (h : GuestCompiles fns slots) {j : ℕ} (hj : j < nFns) :
   have hid : wt[j].id = j := by
     have := congrArg (·[j]?) hids
     simpa [List.getElem?_eq_getElem hlen, hj] using this
-  have hf : fnOf j = (Compiler.assemble fns slots).fnOf
+  have hf : fnOf j = (Compiler.assemble (emitted placed) slots).fnOf
       (wt[j].id, 0 + totalSize (wt.take j), wt[j].code.size) := by
     unfold fnOf
     rw [Check.nth_eq (functions_length ▸ hj)]
@@ -314,16 +305,16 @@ theorem ent_fnOf (h : GuestCompiles fns slots) {j : ℕ} (hj : j < nFns) :
     exact Option.some.inj ((List.getElem?_eq_getElem _).symm.trans (rangesFrom_getElem? wt 0 j hlen))
   have hsplit : wt = wt.take j ++ wt[j] :: wt.drop (j + 1) := by
     rw [← List.drop_eq_getElem_cons hlen, List.take_append_drop]
-  have he := layout_entry (withTables fns slots).2 hnd hsplit
+  have he := layout_entry (withTables (emitted placed) slots).2 hnd hsplit
   rw [hid] at he
   rw [hf]
-  show (layoutOf fns slots).entry.getD j 0 = 0 + totalSize (wt.take j)
+  show (layoutOf (emitted placed) slots).entry.getD j 0 = 0 + totalSize (wt.take j)
   rw [KMap.getD_eq_getD_getElem?, layoutOf, hwt, he, Nat.zero_add]
   rfl
 
 /-- **The back end's entry of `coreOf j` is `fnOf j`'s entry pc**, `1 ≤ j < nFns`. -/
-theorem ent_eq (h : GuestCompiles fns slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (guestWorld fns slots L U).ent (coreOf j).id = (fnOf j).entryPc := by
+theorem ent_eq (h : GuestCompiles placed slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
+    (guestWorld placed slots L U).ent (coreOf j).id = (fnOf j).entryPc := by
   rw [coreOf_id h1 h2]
   exact ent_fnOf h h2
 

@@ -26,6 +26,7 @@ public import LeanVM.Ram.End.Theorems
 public import LeanVM.Guest.CoreMode.HeapLocSound
 public import LeanVM.Guest.CoreMode.HeapLocLoop
 public import LeanVM.Guest.B1.Whir.CHonNamed
+public import LeanVM.Checked
 
 public section
 
@@ -37,7 +38,8 @@ the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` prove
 `LeanVM.theorems_iff_vcv` and `LeanVM.corollaries_iff_vcv` state both equivalent to their
 forms in VCVio's model. The build pins their axioms (here, and `theorems_iff_vcv`'s in
 `Ram/End/Theorems.lean`); CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also
-checks the `lean_vm` theorems `axiom-pins.txt` lists. -/
+checks the `lean_vm` theorems `axiom-pins.txt` lists, and that none of them still takes the checks of the
+guest's placed functions (`Guest.Compiled.Cpl.GuestChecks`), which `LeanVM.Checked` brings here proved. -/
 
 /-- **Every end theorem**, `Security/Theorems.lean`, at the compiled extractor
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
@@ -53,6 +55,11 @@ theorem LeanVM.theorems_hold :
 /-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.theorems_hold
+
+/-- info: LeanVM.theorems_hold :
+  Security.Theorems LeanVM.CostMachine.knowledgeExtractorProgram LeanVM.CostMachine.guestWitnessDecoderProgram -/
+#guard_msgs (whitespace := lax) in
+#check @LeanVM.theorems_hold
 
 /-- **Every corollary**, `Security/Corollaries.lean`, for the compiled extractor and decoder
 programs. -/

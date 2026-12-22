@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Compiled.End
-public import LeanVM.Guest.Compiled.Compiled
+public import LeanVM.Guest.Compiled.Cpl.Placed
 
 /-!
 # The located relation
@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 /-- **The guest's world on the memory `L`**: the back end's compilation of the guest, its callers'
 preconditions `guestUc` (`guestU` and the loop helpers' constant parameters). -/
 noncomputable abbrev guestW {κ : ℕ} (L : MemoryImage κ) : Compiler.World κ :=
-  Compiled.guestEnd Compiled.guestFns Compiled.guestSlots L
+  Compiled.guestEnd Compiled.Cpl.guestPlaced Compiled.GuestPiece.slotsG L
 
 /-- **The guest's located call relation** on the memory `L`. -/
 noncomputable abbrev RLg {κ : ℕ} (L : MemoryImage κ) : CallRel := (guestW L).C

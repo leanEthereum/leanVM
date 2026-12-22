@@ -31,6 +31,10 @@ open LeanVM.Extraction.Fast
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- A child's read off the sites, at a dictionary whose lane table holds the powers and whose
 frame map is the replayed one. -/
 theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)

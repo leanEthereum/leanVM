@@ -45,8 +45,11 @@ theorem placesAgree_of
   have htag : v.tag = 0 := congrArg V.tag hvq
   have he : (v.path.isEmpty && v.tag == 0) = true := by simp [hpath, htag]
   simp only [placeVal, he, ↓reduceIte] at h
-  rw [h, coreOf_id h1 h2, Compiled.vf_eq (fns := Compiled.guestFns)
-    (slots := Compiled.guestSlots) (L := L) (U := Compiled.guestUc L.read) j fp]
+  rw [h, coreOf_id h1 h2, Compiled.vf_eq (L := L) (U := Compiled.guestUc L.read) j fp]
+
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
 
 /-- **The decoder's place codes read the guest world's valuation**, on every value of every
 function `1 ≤ j < nFns`. -/

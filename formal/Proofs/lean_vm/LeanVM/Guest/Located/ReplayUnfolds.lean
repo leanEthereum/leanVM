@@ -29,6 +29,10 @@ open LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **The located relation unfolds along the replayed frame map**, on a valid execution: the frame
 the replay finds for a call is one the run entered the callee at, its self test passing and its
 words the call's, so the callee's contract gives its body there. -/
@@ -63,8 +67,8 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     exact hpre.1 rfl
   have hent : (guestW L).ent j = guestEntries.getD j 0 := by
     rw [guestEntries_fnOf hj2]
-    exact ent_fnOf Compiled.guest_compiles hj2
-  have hprog : (guestW L).prog = guestProgram := Compiled.guestWorld_prog Compiled.guest_compiles
+    exact ent_fnOf Compiled.Cpl.guest_compiles hj2
+  have hprog : (guestW L).prog = guestProgram := Compiled.guestWorld_prog Compiled.Cpl.guest_compiles
   rw [hent, hprog] at hn
   have hargs : guestArgCounts.getD j 0 = (coreOf j).params.length := guestArgCounts_coreOf hj2
   have hrets : guestRetCounts.getD j 0 = (infoOf j).2.2.1 := guestRetCounts_eq j hj1 hj2

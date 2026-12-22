@@ -476,7 +476,8 @@ open LeanVM LeanVM.Core LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semanti
 
 /-! ### The statements, as the specification states them -/
 
-example (hD : DecoderObligations) : MemoryGuestKnowledge decode :=
+set_option linter.concreteInstances false in
+example [Compiled.Cpl.GuestChecks] (hD : DecoderObligations) : MemoryGuestKnowledge decode :=
   guest_knowledge hD
 
 /-- The decoder reads the IV and the statement off `main`'s frame, through the index of the
@@ -1720,8 +1721,8 @@ def isOk {α : Type} : Except String α → Bool
 
 /-! ### The compiler's test programs
 
-Every `crates/zkdsl_compiler/tests/programs/*.py` at leanVM `029b584a0d`, which the Rust prover proves and verifies on its
-annotated public input, expands and runs on it; changing the first public word makes every
+Every program of `LeanVMTests.Guest.Programs` expands and runs on its public input; changing the first public word
+makes every
 program that publishes one fail. -/
 
 #guard LeanVMTests.Guest.Programs.all.all fun t => isOk (runTest t (t.publicInput.map wordOf))

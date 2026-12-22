@@ -99,6 +99,10 @@ theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     exact (Located.frameVWith_eq_frameVFast _ L.read).symm
   simp only [decode, Located.readTable_powTable hκ, Located.statesTable_eq hκ, hV]
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **B2 at `main`, read off the table**: on a valid execution, `main`'s body under its row of the
 table of places at `fp = 1`, its calls located, and the public input's cells. -/
 theorem mainBodyP_of {input : PublicInput} {t : Execution guestProgram}

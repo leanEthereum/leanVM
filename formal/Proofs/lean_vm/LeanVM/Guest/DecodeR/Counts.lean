@@ -36,6 +36,10 @@ theorem load_gpow_lt {κ : ℕ} (hκ : κ ≤ 30) (L : MemoryImage κ) {x w : E}
 
 variable {input : PublicInput} {t : Execution guestProgram}
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **The counts on a valid execution**: the claims of both schemes and both regions' slots
 below the memory's size, each scheme's raw signatures too, at most `32` children. -/
 theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
@@ -76,6 +80,7 @@ theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPro
   rw [← lg_eq_gLog, ← lg_eq_gLog, hx, hs]
   refine ⟨by omega, by omega, h2, h5, hk⟩
 
+omit [Compiled.Cpl.GuestChecks] in
 /-- At most `m` indices below `n` map into `m` cells, injectively: `n ≤ m`. -/
 theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m)
     (hinj : ∀ i < n, ∀ j < n, f i = f j → i = j) : n ≤ m := by
@@ -137,6 +142,7 @@ theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestPro
     gLog_gen_pow (by omega), Segs.a_succ]
   omega
 
+omit [Compiled.Cpl.GuestChecks] in
 /-- A word at cell `c` from `main`'s word `k`, its count, off a dictionary holding the lane
 table, is the memory's. -/
 theorem gLogR_cell {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {κ : ℕ}
@@ -147,6 +153,7 @@ theorem gLogR_cell {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2
   rw [mw_eq d L, gLogR_eq (dlR_spec hd hN hdl), wordR, rdR_eq hd hN hκ]
   rfl
 
+omit [Compiled.Cpl.GuestChecks] in
 /-- **`main`'s word `k`'s count off a dictionary holding the lane table** is `main`'s. -/
 theorem gLogR_mw {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {κ : ℕ}
     (hκ : 2 ^ κ ≤ N) {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (L : MemoryImage κ)

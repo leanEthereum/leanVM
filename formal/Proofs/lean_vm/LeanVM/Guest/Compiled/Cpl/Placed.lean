@@ -1,25 +1,34 @@
 /-
   LeanVM.Guest.Compiled.Cpl.Placed
 
-  The guest's world at no memory, and each of its functions placed as the world places it, the
-  placement the per-function checks evaluate.
+  The guest's world on its placed functions, and what is checked of each of them.
 -/
 
 module
 
-public import LeanVM.Guest.Compiled.Cpl.At
-public import LeanVM.Guest.Compiled.Compiled
+public import LeanVM.Compiler.Complete.OfCheck
+public import LeanVM.Compiler.Sound.OfCheck
+public import LeanVM.Guest.Compiled.Piece.Consts
+public import LeanVM.Guest.Compiled.Cpl.ModedAt
 public import LeanVM.Guest.Compiled.Facts
-public import LeanVM.Compiler.Complete.Spec
+public import LeanVM.Guest.Compiled.Placed.All
 
 /-!
-# The guest's placed functions
+# The guest's placed functions, checked
 
-`W0` is the guest's world (`guestWorld`) on the memory of one word: the completeness instance's
-frame words are chosen on it, once for every memory (`Complete.FrameConsistentStmt` chooses them
-before the memory). `placedG i` is entry `i` placed (`placedAt`), and `guest_placed`: it is what
-the world places (`World.PlacedAs`), from the jump tables the entries before it leave, as the
-compiled pieces show (`guest_pieces`).
+Three walks read a placed function beside its core function. `chkBT` (the field `sound`): a run of the placed code
+satisfies the core body. `checkC` (`complete`): a run of the core body gives every cell one word. `modedB` (`moded`):
+each cell is written before it is read, for the executor. The forms on packed numbers are the same checks, made for the
+kernel, and what they accept the walks accept: `chkBT` on places read in windows (`Check/Sound/PiecesSound.lean`),
+`checkF` for `checkC` (`Check/Complete/Fast/`), `wL` for `modedB` (`Check/Moded/`).
+
+`W0` is the guest's world (`guestWorld`) on the memory of one word, its placed functions the generated data: the
+completeness instance's frame words are chosen on it, once for every memory (`FnConds.frame` chooses them before the
+memory).
+
+`GuestChecks` is what is checked of the placed functions, one by one: entry `i` of each field is a theorem about the
+generated `pf{i}` alone. From it and the emission (`GuestPlaced.guest_placed`), `guest_compiles`: the placed functions
+are the guest compiled to the statement's bytecode.
 -/
 
 namespace LeanVM.Guest.Compiled.Cpl
@@ -29,95 +38,122 @@ open LeanVM.Compiler LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 @[expose] public section
 
 /-- **The guest's world on the memory of one word.** -/
-noncomputable def W0 : World 0 := guestWorld guestFns guestSlots (fun _ => 0) (fun _ _ => True)
+noncomputable def W0 : World 0 := guestWorld guestPlaced slotsG (fun _ => 0) (fun _ _ => True)
 
-theorem W0_compiled : W0.Compiled := guestWorld_compiled guest_compiles
+/-- **What is checked of the guest's placed functions**, function by function. -/
+class GuestChecks : Prop where
+  /-- The placed body computes the core body, for soundness, given shared jump tables of the program. -/
+  sound : ∀ i < core_count%, ∃ shared, (∀ p ∈ shared, p ∈ (tablesEnd outsG).shared) ∧
+    CheckT.SoundFn loopsG sigsG shared (placedG i).locs (guestTraced.getD i default).core
+      (guestTraced.getD i default).rets (placedG i).fn.body
+  /-- The placed body computes the core body, for completeness: `checkC`, and the temporaries' cells apart. -/
+  complete : ∀ i < core_count%, Complete.CplChecked loopsG (tablesEnd outsG) (guestTraced.getD i default) (placedG i)
+  /-- The calling convention's cells and one value of the frame runs a cell (`ConventionCells`), the placed statements
+  aligned with the core ones, the path maxima and the arms of the budget's tables, the places the decoder's row, within
+  which is every value the core function names. -/
+  layout : ∀ i < core_count%, LayoutFacts i (placedG i)
+  /-- For the executor's completeness: hints that are the statement's advice and with which it is moded (`modedB`), a
+  loop helper's shape (`loopFnB`), the loop counts of the calls and no call of itself but a loop helper's closing one
+  (`loopB`), the jump tables within the slots (`tablesB`). -/
+  moded : ∀ i < core_count%, ModedFacts i (placedG i)
 
 theorem W0_p : W0.p = guestTraced := guestWorld_p
 
-/-- A placed function of no instruction. -/
-def noPlaced : Placed := ⟨⟨0, [], 0⟩, {}⟩
+/-- The loops of the guest's world are `loopsG`. -/
+theorem W0_loops : loopTable W0.p = loopsG := loopsG_eq
 
-/-- **Entry `i` placed.** -/
-noncomputable def placedG (i : ℕ) : Placed := (placedAt i).getD noPlaced
+theorem guestPlaced_length : guestPlaced.length = guestTraced.length := GuestPlaced.guest_placed.length_eq
 
-/-- The placement of a program compiled from its pieces lists, at `j`, function `j` placed from
-the jump tables the functions before it leave (`placed_locs_of_pieces`). -/
-theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List CompiledFunction}
-    {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout}
-    (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
-    (hos : os.length = p.length) (hcfs : cfs.length = p.length)
-    (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
-    ∃ placed tables pf t', placeProgram p = .ok (placed, tables) ∧ placed[j]? = some pf ∧
-      placeFn loops sigs (tablesAt os j) (p.getD j default) = .ok (pf, t') := by
-  set n := (tablesEnd os).len
-  have hfrs : (framesOf n os).length = p.length := by
-    cases os <;> simp [framesOf] at hos ⊢ <;> omega
-  have hchain : Chain loops sigs l {} n p os (framesOf n os) cfs :=
-    chain_of_forall p os _ cfs {} n hos hfrs hcfs fun j hj => hpieces j hj
-  obtain ⟨placed, hplace, -⟩ := placeFns_of_chain _ _ _ _ _ _ hchain
-  simp only [progChecks, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
-  obtain ⟨⟨⟨hmain, hjtn⟩, hdist⟩, hloopm⟩ := hchecks
-  have hpp : placeProgram p = .ok (placed, tablesEnd os) := by
-    unfold placeProgram
-    simp only [hmain, hjtn, hdist, hloopm, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte, hloops, hsigs]
-    exact hplace
-  have hall : ∀ j < p.length, ∃ pf, placeFn loops sigs ((os.take j).foldl Tables.after {})
-      (p.getD j default) = .ok (pf, (os.take (j + 1)).foldl Tables.after {}) := by
-    intro i hi
-    obtain ⟨pf, hpf, -⟩ := pieceOk_spec (hpieces i hi)
-    refine ⟨pf, ?_⟩
-    rw [tablesAt] at hpf
-    rw [hpf]
-    have hi' : i < os.length := hos ▸ hi
-    rw [List.take_add_one, List.getElem?_eq_getElem hi', Option.toList_some, List.foldl_append]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
-  obtain ⟨pf, hget, hpf⟩ := placeFns_getElem p os {} placed _ hos hplace hall j hj
-  exact ⟨placed, _, pf, _, hpp, hget, hpf⟩
-
-/-- **Function `j` of a world compiled from its pieces lists** is placed as the world places it,
-from the jump tables the functions before it leave. -/
-theorem placedAs_of_pieces {κ : ℕ} (W : World κ) {p : List TracedFn} {os : List FnOut}
-    {cfs : List CompiledFunction} {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
-    (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
-    (hos : os.length = p.length) (hcfs : cfs.length = p.length)
-    (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
-    ∃ pf t', Complete.World.PlacedAs W (p.getD j default) pf ∧
-      placeFn loops sigs (tablesAt os j) (p.getD j default) = .ok (pf, t') := by
-  obtain ⟨placed, tables, pf, t', hpp, hget, hpf⟩ :=
-    placed_of_pieces hloops hsigs hchecks hos hcfs hpieces hj
-  refine ⟨pf, t', ⟨?_, ?_⟩, hpf⟩
-  · unfold World.placed
-    rw [hp, hpp]
-    exact List.mem_of_getElem? hget
-  · obtain ⟨st', -, rfl, -⟩ := Compiler.placeFn_ok hpf
-    rfl
-
-/-- **Entry `i` as the world places it**: placed from the jump tables the entries before it leave,
-the world's placement of its function. -/
-theorem guest_placed {i : ℕ} (hi : i < guestTraced.length) :
-    placedAt i = some (placedG i) ∧ Complete.World.PlacedAs W0 (guestTraced.getD i default) (placedG i) ∧
-      ∃ t', placeFn loopsG sigsG (tablesAt outsG i) (guestTraced.getD i default) = .ok (placedG i, t') := by
-  obtain ⟨pf, t', hpa, hpf⟩ := placedAs_of_pieces W0 W0_p loopsG_eq sigsG_eq checks_ok
-    outs_length cfs_length guest_pieces hi
-  have hat : placedAt i = some pf := placedAt_of hpf
-  have hG : placedG i = pf := by rw [placedG, hat]; rfl
-  rw [hG]
-  exact ⟨hat, hpa, t', hpf⟩
+theorem guestPlaced_get {j : ℕ} (hj : j < guestTraced.length) : guestPlaced[j]? = some (placedG j) := by
+  have h : j < guestPlaced.length := lt_of_lt_of_eq hj guestPlaced_length.symm
+  rw [placedG, List.getD_eq_getElem _ _ h, List.getElem?_eq_getElem h]
 
 theorem tf_mem {i : ℕ} (hi : i < guestTraced.length) : guestTraced.getD i default ∈ W0.p := by
   rw [W0_p, List.getD_eq_getElem _ _ hi]
   exact List.getElem_mem hi
 
-/-- **Entry `i`'s places** are `placedLocs i`. -/
-theorem placedG_locs {i : ℕ} (hi : i < guestTraced.length) : (placedG i).locs = placedLocs i := by
-  obtain ⟨-, -, t', hpf⟩ := guest_placed hi
-  unfold placedLocs placedLocsAt
-  rw [hpf]
+/-- The id of entry `i` placed. -/
+theorem placedG_id {i : ℕ} (hi : i < guestTraced.length) :
+    (placedG i).fn.id = (guestTraced.getD i default).core.id := by
+  have h := congrArg (·[i]?) GuestPlaced.guest_placed.ids
+  simp only [List.getElem?_map, guestPlaced_get hi, List.getElem?_eq_getElem hi, Option.map_some,
+    Option.some.injEq] at h
+  rw [h, List.getD_eq_getElem _ _ hi]
 
-/-- The loops of the guest's world are `loopsG`. -/
-theorem W0_loops : loopTable W0.p = loopsG := loopsG_eq
+/-- **Entry `i` as the world places it.** -/
+theorem guest_placed {i : ℕ} (hi : i < guestTraced.length) : W0.PlacedAs (guestTraced.getD i default) (placedG i) :=
+  ⟨List.mem_of_getElem? (guestPlaced_get hi), placedG_id hi⟩
+
+theorem loc_of_cellP {locs : VMap Loc} {v : V} {n : ℕ} (h : Complete.cellP locs v = some n) :
+    locs[v]? = some (.cell n) := by
+  unfold Complete.cellP at h
+  split at h
+  · next m hm => cases h; exact hm
+  · cases h
+
+set_option maxRecDepth 100000 in
+/-- **The heads of the guest's functions**: their names, frame sizes and closing returns, and no call of `main`. -/
+theorem guest_heads : headsAll loopsG guestTraced guestPlaced = true := by
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **The frame sizes** are the completeness instance's. -/
+theorem guest_frames : guestPlaced.map (·.fn.frameSize) = (List.range core_count%).map fsWant := by
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **A function is a loop helper exactly when named one.** -/
+theorem guest_loopNames : guestTraced.all (fun tf => isLoopName tf.name == tf.core.loop) = true := by
+  decide +kernel
+
+/-- The frame size of entry `i`. -/
+theorem frame_placed {i : ℕ} (hi : i < guestTraced.length) : (placedG i).fn.frameSize = fsWant i := by
+  have h := congrArg (·[i]?) guest_frames
+  have hi' : i < core_count% := lt_of_lt_of_eq hi GuestPiece.guestTraced_length
+  simpa only [List.getElem?_map, guestPlaced_get hi, List.getElem?_range hi', Option.map_some, Option.some.injEq]
+    using h
+
+set_option linter.concreteInstances false
+
+variable [checks : GuestChecks]
+
+/-- **What `GuestChecks.layout` says of entry `i`.** -/
+theorem factsAt {i : ℕ} (hi : i < guestTraced.length) : LayoutFacts i (placedG i) :=
+  checks.layout i (GuestPiece.guestTraced_length ▸ hi)
+
+/-- **Entry `i` is placed as the proofs need.** -/
+theorem guest_placedOk {i : ℕ} (hi : i < guestTraced.length) :
+    PlacedOk loopsG sigsG slotsG (guestTraced.getD i default) (placedG i) := by
+  have S := (factsAt hi).convention
+  obtain ⟨shared, hs, hsound⟩ := checks.sound i (GuestPiece.guestTraced_length ▸ hi)
+  have hget : guestTraced[i]? = some (guestTraced.getD i default) := by
+    rw [List.getD_eq_getElem _ _ hi, List.getElem?_eq_getElem hi]
+  exact .of_head (headsAll_get guest_heads i _ _ hget (guestPlaced_get hi))
+    (PlacedSound.of_soundFn hsound (GuestPlaced.guest_placed.shared.shared hs))
+    (fun k hk => loc_of_cellP (S.params k hk))
+    fun vs hvs k hk => loc_of_cellP (S.rets vs hvs k hk)
+
+/-- **The guest's placed functions are the guest compiled to the statement's bytecode.** -/
+theorem guest_compiles : GuestCompiles guestPlaced slotsG where
+  compiled := by
+    have hP : PlacedProgram guestTraced guestPlaced (tablesEnd outsG) slotsG Data.functions 19 :=
+      GuestPlaced.guest_placed
+    refine PlacedProgram.compiled hP (show ConstsOk (constsOf (loopTable guestTraced)) _ = true from ?_) ?_
+    · rw [loopsG_eq]
+      exact guest_consts
+    · intro i tf pf h1 h2
+      have h1 : guestTraced[i]? = some tf := h1
+      have h2 : guestPlaced[i]? = some pf := h2
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp h1
+      rw [guestPlaced_get hi, Option.some.injEq] at h2
+      have := guest_placedOk hi
+      rw [h2, List.getD_eq_getElem _ _ hi] at this
+      show PlacedOk (loopTable guestTraced) (sigTable guestTraced) slotsG _ _
+      rw [loopsG_eq, sigsG_eq]
+      exact this
+  functions := GuestPlaced.guest_placed.functions
+
+theorem W0_compiled : W0.Compiled := guestWorld_compiled guest_compiles
 
 end
 end LeanVM.Guest.Compiled.Cpl

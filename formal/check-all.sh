@@ -21,8 +21,7 @@
 # The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
 # then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and the early
 # build (every module and executable of the build to come that imports none of the files the regeneration
-# writes, `tools/early.py`): the regeneration builds it between its own Lean builds (`--early`), and `early`,
-# once the regeneration builds with Lake no more, builds what is left of it; the checks run their compiled
+# writes, `tools/early.py`), once the regeneration builds with Lake no more (`early`); the checks run their compiled
 # executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
 # Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
 # which ends before the next build starts.
@@ -145,8 +144,7 @@ regen() {
     touch "$log/regen-lean.ok"
   else
     step "lean_vm: every file derived from the guest (regen-guest.sh)"
-    # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-    Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+    Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
     local pid=$!
     until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
     if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
@@ -179,7 +177,7 @@ rescan() {
 }
 
 # The early build: the modules and executables of `early_of`'s targets that import none of the files the
-# regeneration writes after the export (`tools/early.py`), from lean_vm, below the regeneration's
+# regeneration writes after its first generators (`FIRST` in `tools/early.py`), from lean_vm, below the regeneration's
 # priority. With them, the executables the checks run (`exes`), if they are early.
 early_of=()
 early() {
@@ -421,7 +419,7 @@ lean_sig_asm() {
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
-  leanvm-execute guest-run aggregate-diff test-runs guest-cplframe guest-ptrcheck)
+  leanvm-execute guest-run aggregate-diff test-runs guest-ptrcheck)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
@@ -480,7 +478,9 @@ lean_vm() {
   # The end theorems, and the lean_vm theorems `Proofs/lean_vm/axiom-pins.txt` lists.
   local pins
   pins=$(grep -v '^#' Proofs/lean_vm/axiom-pins.txt)
-  axioms Proofs/lean_vm LeanVM $pins
+  # None may take the checks of the guest's placed functions, and only the generated instance may give them.
+  axioms Proofs/lean_vm LeanVM --closed LeanVM.Guest.Compiled.Cpl.GuestChecks \
+    LeanVM.Guest.Compiled.GuestPlaced.guestChecks $pins
   executables
   fast_check Proofs/lean_vm tests
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the

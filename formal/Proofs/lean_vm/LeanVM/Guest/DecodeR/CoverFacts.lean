@@ -65,6 +65,10 @@ variable {input : PublicInput} {t : Execution guestProgram}
 theorem memOk_valid (hv : ValidExecution guestProgram input t) : MemOk t.memory.read :=
   ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s places), on
 its memory, the decoder's obligations holding. -/
 theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
@@ -92,6 +96,7 @@ theorem cover_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution gues
   obtain ⟨k, hk, h⟩ := cover_gpow (memOk_valid hv) hD.childClaimList MF hs
   exact ⟨k, by omega, h⟩
 
+omit [Compiled.Cpl.GuestChecks] in
 /-- The lane table holds `g^k`, `k` below its size: `dlR`'s table branch. -/
 theorem get_lanes_addressOfIndex {d : Dict} {N k : ℕ} (hd : PowsOK d tagLanes N) (hk : k < N) :
     d.get (tagKey tagLanes (laneCode (addressOfIndex k))) = k + 1 :=

@@ -16,11 +16,11 @@ import LeanVM.Guest.CoreIds
 /-!
 # The guest's world
 
-From the per-function test passing for every entry (`factsG`):
+From what is checked of every entry (`factsG`, `run_placed`):
 
 * `cellB_eq`: the cell of a value of function `i` is its place in the placed function `placedG i`;
 * `runsFitW0`, `runsConsecW0`, `runsInjW0`: every frame run's cells fit its frame, consecutively (the
-  static test's `run`), one value a cell (its `runsFun`), at `W0.cellB`: `deployedRunsW0`;
+  cells `checkC` finds, `run_placed`), one value a cell (`ConventionCells.runsFun`), at `W0.cellB`: `deployedRunsW0`;
 * `W0_agree`: `W0`'s layout agrees with the deployed frame sizes `Deployed.fs`, tail keys included
   (`Complete.fsB_tailKey`, `Deployed.fs_tailKey`), so `guest_world : GuestWorld W0 W0.cellB`;
 * `fnCost_eq`: with `main_loop2`'s arms counted apart (`keyedG`), each function costs the deployed
@@ -40,107 +40,9 @@ open LeanVM.Guest.Budget (GuestWorld deployedBudget)
 
 @[expose] public section
 
-theorem W0_core : W0.core = coreProgram := guestWorld_core
+set_option linter.concreteInstances false
 
-/-- Entry `i` of the back end's input is a function of `W0`, its core core function `i`. -/
-theorem tf_core {i : ℕ} (hi : i < coreProgram.length) :
-    (guestTraced.getD i default).core = coreProgram[i] := traced_core hi
-
-/-- A function of the guest is entry `i` for its index `i + 1`. -/
-theorem idx_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
-    ∃ i, ∃ hi : i < coreProgram.length, Deployed.idxOf f = some (i + 1) ∧ coreProgram[i].id = f ∧
-      fn = coreProgram[i] := by
-  obtain ⟨j, hj⟩ := Deployed.idxOf_of_find h
-  obtain ⟨i, rfl, hi, hid, hf, -⟩ := Deployed.fn_of_idx hj
-  rw [hf] at h
-  exact ⟨i, hi, hj, hid, (Option.some.inj h).symm⟩
-
-/-- **The cell of a value of function `i`** is its place in the placed function. -/
-theorem cellB_eq {i : ℕ} (hi : i < coreProgram.length) (v : V) :
-    W0.cellB coreProgram[i].id v = (Complete.cellP (placedG i).locs v).getD 0 := by
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
-  obtain ⟨-, hpa, -⟩ := guest_placed hi'
-  obtain ⟨pf, hfo, hpa'⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
-  obtain rfl := placedAs_unique W0_compiled hpa' hpa
-  rw [← tf_core hi]
-  unfold World.cellB
-  rw [(Complete.fnOf_spec hfo).2.2.2]
-
-/-- **A frame run's cells**: consecutive from its first, within the frame. -/
-theorem run_cellsW0 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {p r : V} {rs : List V}
-    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body) :
-    W0.cellB f r + (rs.length + 1) ≤ Deployed.fs f ∧
-      ∀ (k : ℕ) (hk : k < (r :: rs).length), W0.cellB f (r :: rs)[k] = W0.cellB f r + k := by
-  obtain ⟨i, hi, hix, hn, rfl⟩ := idx_of_find hf
-  have S := (factsG hi).sfacts
-  obtain ⟨c, hc, hle, hrun⟩ := S.run p r rs (by rw [tf_core hi]; exact ha)
-  have hcr : W0.cellB f r = c := by rw [← hn, cellB_eq hi, hc]; rfl
-  have hfs : Deployed.fs f = fsN (i + 1) := by
-    obtain ⟨i', he, -, -, -, -, hfs, -⟩ := Deployed.fn_of_idx hix
-    obtain rfl : i = i' := by omega
-    exact hfs
-  refine ⟨?_, fun k hk => ?_⟩
-  · rw [hcr, hfs]
-    refine hle.trans ?_
-    rcases i with _ | i
-    · show Deployed.Data.mainCells ≤ Deployed.mainFrame
-      unfold Deployed.mainFrame; omega
-    · show max 2 (Deployed.fsAt (i + 1 + 1)) ≤
-        (bif Nat.beq (i + 1 + 1) 1 then Deployed.mainFrame else max 2 (Deployed.fsAt (i + 1 + 1)))
-      simp
-  · rw [hcr, ← hn, cellB_eq hi, (hrun k hk).1]
-    rfl
-
-/-- **Every frame run fits its frame** at `W0`'s cells. -/
-theorem runsFitW0 : Lift.RunsFit Deployed.fs W0.cellB :=
-  fun _ _ hf _ _ _ ha => (run_cellsW0 hf ha).1
-
-/-- **Every frame run's cells are consecutive** at `W0`'s cells. -/
-theorem runsConsecW0 : B1.RunsConsec W0.cellB :=
-  fun _ _ hf _ _ _ ha k hk => (run_cellsW0 hf ha).2 k hk
-
-/-- **Every frame run's cell holds one value** at `W0`'s cells: the static test's `runsFun`. -/
-theorem runsInjW0 : B1.RunsInj W0.cellB := by
-  intro f fn hf p r rs p' r' rs' ha ha' k hk k' hk' hc
-  obtain ⟨i, hi, -, hn, rfl⟩ := idx_of_find hf
-  have S := (factsG hi).sfacts
-  rw [← tf_core hi] at ha ha'
-  obtain ⟨c, hcr, -, hrun⟩ := S.run p r rs ha
-  obtain ⟨c', hcr', -, hrun'⟩ := S.run p' r' rs' ha'
-  have e : W0.cellB f r = c := by rw [← hn, cellB_eq hi, hcr]; rfl
-  have e' : W0.cellB f r' = c' := by rw [← hn, cellB_eq hi, hcr']; rfl
-  rw [e, e'] at hc
-  exact S.runsFun _ (mem_runVals ha (List.getElem_mem hk)) _ (mem_runVals ha' (List.getElem_mem hk'))
-    (c + k) (hrun k hk).1 (by rw [(hrun' k' hk').1, hc])
-
-/-- **The back end's placement is as the deployed instance reads it**, at `W0`'s cells. -/
-theorem deployedRunsW0 : B1.VerifySub.DeployedRuns W0.cellB :=
-  ⟨runsFitW0, runsConsecW0, runsInjW0⟩
-
-/-- **`W0`'s layout agrees with the deployed frame sizes** on every function, its phantom's frame
-included. -/
-theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.cellB := by
-  intro g fn hf
-  obtain ⟨i, hi, hix, rfl, -⟩ := idx_of_find hf
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
-  refine ⟨fs_eq i hi, ?_, rfl⟩
-  have hnd := (Complete.placed_names W0_compiled).2
-  have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_id_short htf) (tf_mem hi')
-  rw [tf_core hi] at ht
-  rw [Deployed.fs_tailKey hix, ht, World.tailB, tf_core hi, tailN, coreProgram_getElem hi]
-
-/-- `main`'s frame is below `2^23` words. -/
-theorem fsB_main_lt : W0.fsB fn_idx% «main» < 2 ^ 23 := by
-  have h0 : (0 : ℕ) < coreProgram.length := by rw [coreProgram_length]; decide
-  have hn : coreProgram[0].id = fn_idx% «main» := by rw [coreProgram_getElem_id h0]
-  rw [← hn, ← fs_eq 0 h0, hn, Deployed.fs_main]
-  decide +kernel
-
-/-- **The guest's world at its own cells.** -/
-theorem guest_world : GuestWorld W0 W0.cellB :=
-  ⟨W0_core, W0_agree, deployedRunsW0, fsB_main_lt⟩
-
-/-! ## The cost -/
+/-! ## The cost of a list of statements -/
 
 /-- `main_loop2`, whose arms are counted apart (`Deployed.Data.armFn`). -/
 def keyedG (f : FnId) : Bool := f == Deployed.Data.armFn
@@ -182,6 +84,156 @@ theorem keyedG_eq {i : ℕ} (hi : i < coreProgram.length) : keyedG coreProgram[i
   unfold keyedG keyedOf
   rw [coreProgram_getElem_id hi]
 
+/-! ## The atoms of a body -/
+
+mutual
+theorem atomsOfS_eq : ∀ s : Stmt, atomsOfS s = Lift.stmtAtoms s
+  | .atom _ => rfl
+  | .ite _ z n => by rw [atomsOfS, Lift.stmtAtoms, atomsOfL_eq z, atomsOfL_eq n]
+  | .match_ _ arms => by rw [atomsOfS, Lift.stmtAtoms, atomsOfA_eq arms]
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem atomsOfL_eq : ∀ ss : List Stmt, atomsOfL ss = Lift.blockAtoms ss
+  | [] => rfl
+  | s :: ss => by rw [atomsOfL, Lift.blockAtoms, atomsOfS_eq s, atomsOfL_eq ss]
+
+theorem atomsOfA_eq : ∀ as : List (List Stmt), atomsOfA as = Lift.armsAtoms as
+  | [] => rfl
+  | a :: as => by rw [atomsOfA, Lift.armsAtoms, atomsOfL_eq a, atomsOfA_eq as]
+end
+
+/-! ## The world -/
+
+variable [GuestChecks]
+
+omit [GuestChecks] in
+theorem W0_core : W0.core = coreProgram := guestWorld_core
+
+omit [GuestChecks] in
+/-- Entry `i` of the back end's input is a function of `W0`, its core core function `i`. -/
+theorem tf_core {i : ℕ} (hi : i < coreProgram.length) :
+    (guestTraced.getD i default).core = coreProgram[i] := traced_core hi
+
+omit [GuestChecks] in
+/-- A function of the guest is entry `i` for its index `i + 1`. -/
+theorem idx_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
+    ∃ i, ∃ hi : i < coreProgram.length, Deployed.idxOf f = some (i + 1) ∧ coreProgram[i].id = f ∧
+      fn = coreProgram[i] := by
+  obtain ⟨j, hj⟩ := Deployed.idxOf_of_find h
+  obtain ⟨i, rfl, hi, hid, hf, -⟩ := Deployed.fn_of_idx hj
+  rw [hf] at h
+  exact ⟨i, hi, hj, hid, (Option.some.inj h).symm⟩
+
+/-- **The cell of a value of function `i`** is its place in the placed function. -/
+theorem cellB_eq {i : ℕ} (hi : i < coreProgram.length) (v : V) :
+    W0.cellB coreProgram[i].id v = (Complete.cellP (placedG i).locs v).getD 0 := by
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
+  have hpa := guest_placed hi'
+  obtain ⟨pf, hfo, hpa'⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
+  obtain rfl := placedAs_unique W0_compiled hpa' hpa
+  rw [← tf_core hi]
+  unfold World.cellB
+  rw [(Complete.fnOf_spec hfo).2.2.2]
+
+omit [GuestChecks] in
+/-- The arms counted apart have distinct selectors. -/
+theorem arms_nodup : ((Deployed.Data.arms.getD Deployed.Data.armFn []).map (·.1)).Nodup := by decide
+
+omit [GuestChecks] in
+theorem armsOf_eq (i : ℕ) : armsOf i = Deployed.Data.arms.getD (i + 1) [] := by rw [armsOf, led_getD]
+
+/-- **A frame run of entry `i`, placed**: `checkC` finds its cells consecutive, within the frame. -/
+theorem run_placed {i : ℕ} (hi : i < guestTraced.length) {p r : V} {rs : List V}
+    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (guestTraced.getD i default).core.body) :
+    ∃ c, Complete.cellP (placedG i).locs r = some c ∧ c + (rs.length + 1) ≤ fsWant i ∧
+      ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (c + k) := by
+  obtain ⟨-, G, hG, hck⟩ := GuestChecks.complete i (lt_of_lt_of_eq hi GuestPiece.guestTraced_length)
+  obtain ⟨b, -, -, hrun, -⟩ := CheckC.addrPl_of_check hck hG.places (atomsOfL_eq _ ▸ ha)
+  have hc : ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (b + k) :=
+    fun k hk => by rw [Complete.cellP, (hrun k hk).1]
+  have hl := (hrun rs.length (by simp)).2
+  rw [frame_placed hi] at hl
+  exact ⟨b, hc 0 (by simp), Nat.succ_le_of_lt hl, hc⟩
+
+/-- **A frame run's cells**: consecutive from its first, within the frame. -/
+theorem run_cellsW0 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {p r : V} {rs : List V}
+    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body) :
+    W0.cellB f r + (rs.length + 1) ≤ Deployed.fs f ∧
+      ∀ (k : ℕ) (hk : k < (r :: rs).length), W0.cellB f (r :: rs)[k] = W0.cellB f r + k := by
+  obtain ⟨i, hi, hix, hn, rfl⟩ := idx_of_find hf
+  obtain ⟨c, hc, hle, hrun⟩ := run_placed (lt_of_lt_of_eq hi traced_length.symm) (by rw [tf_core hi]; exact ha)
+  have hcr : W0.cellB f r = c := by rw [← hn, cellB_eq hi, hc]; rfl
+  have hfs : Deployed.fs f = fsN (i + 1) := by
+    obtain ⟨i', he, -, -, -, -, hfs, -⟩ := Deployed.fn_of_idx hix
+    obtain rfl : i = i' := by omega
+    exact hfs
+  refine ⟨?_, fun k hk => ?_⟩
+  · rw [hcr, hfs]
+    refine hle.trans ?_
+    rcases i with _ | i
+    · show Deployed.Data.mainCells ≤ Deployed.mainFrame
+      unfold Deployed.mainFrame; omega
+    · show max 2 (Deployed.fsAt (i + 1 + 1)) ≤
+        (bif Nat.beq (i + 1 + 1) 1 then Deployed.mainFrame else max 2 (Deployed.fsAt (i + 1 + 1)))
+      simp
+  · rw [hcr, ← hn, cellB_eq hi, hrun k hk]
+    rfl
+
+/-- **Every frame run fits its frame** at `W0`'s cells. -/
+theorem runsFitW0 : Lift.RunsFit Deployed.fs W0.cellB :=
+  fun _ _ hf _ _ _ ha => (run_cellsW0 hf ha).1
+
+/-- **Every frame run's cells are consecutive** at `W0`'s cells. -/
+theorem runsConsecW0 : B1.RunsConsec W0.cellB :=
+  fun _ _ hf _ _ _ ha k hk => (run_cellsW0 hf ha).2 k hk
+
+/-- **Every frame run's cell holds one value** at `W0`'s cells: `ConventionCells.runsFun`. -/
+theorem runsInjW0 : B1.RunsInj W0.cellB := by
+  intro f fn hf p r rs p' r' rs' ha ha' k hk k' hk' hc
+  obtain ⟨i, hi, -, hn, rfl⟩ := idx_of_find hf
+  have hi' := lt_of_lt_of_eq hi traced_length.symm
+  rw [← tf_core hi] at ha ha'
+  obtain ⟨c, hcr, -, hrun⟩ := run_placed hi' ha
+  obtain ⟨c', hcr', -, hrun'⟩ := run_placed hi' ha'
+  have e : W0.cellB f r = c := by rw [← hn, cellB_eq hi, hcr]; rfl
+  have e' : W0.cellB f r' = c' := by rw [← hn, cellB_eq hi, hcr']; rfl
+  rw [e, e'] at hc
+  exact (factsG hi).convention.runsFun _ (mem_runVals ha (List.getElem_mem hk)) _
+    (mem_runVals ha' (List.getElem_mem hk'))
+    (c + k) (hrun k hk) (by rw [hrun' k' hk', hc])
+
+/-- **The back end's placement is as the deployed instance reads it**, at `W0`'s cells. -/
+theorem deployedRunsW0 : B1.VerifySub.DeployedRuns W0.cellB :=
+  ⟨runsFitW0, runsConsecW0, runsInjW0⟩
+
+/-- **`W0`'s layout agrees with the deployed frame sizes** on every function, its phantom's frame
+included. -/
+theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.cellB := by
+  intro g fn hf
+  obtain ⟨i, hi, hix, rfl, -⟩ := idx_of_find hf
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
+  refine ⟨fs_eq i hi, ?_, rfl⟩
+  have hnd := (Complete.placed_names W0_compiled).2
+  have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_id_short htf) (tf_mem hi')
+  rw [tf_core hi] at ht
+  rw [Deployed.fs_tailKey hix, ht, World.tailB, tf_core hi, tailN, coreProgram_getElem hi]
+
+/-- `main`'s frame is below `2^23` words. -/
+theorem fsB_main_lt : W0.fsB fn_idx% «main» < 2 ^ 23 := by
+  have h0 : (0 : ℕ) < coreProgram.length := by rw [coreProgram_length]; decide
+  have hn : coreProgram[0].id = fn_idx% «main» := by rw [coreProgram_getElem_id h0]
+  rw [← hn, ← fs_eq 0 h0, hn, Deployed.fs_main]
+  decide +kernel
+
+/-- **The guest's world at its own cells.** -/
+theorem guest_world : GuestWorld W0 W0.cellB :=
+  ⟨W0_core, W0_agree, deployedRunsW0, fsB_main_lt⟩
+
+/-! ## The cost of a function -/
+
 /-- **Each function of `W0` costs the deployed count of its path.** -/
 theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
     W0.fnCost keyedG f σ op = Deployed.pathCountN f σ op := by
@@ -205,7 +257,7 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
     have hge : guestTraced.getD i default = tf := by rw [List.getD_eq_getElem _ _ hi']; exact hget
     subst hge
     have hi : i < coreProgram.length := lt_of_lt_of_eq hi' traced_length
-    obtain ⟨-, hpa', -⟩ := guest_placed hi'
+    have hpa' := guest_placed hi'
     obtain rfl := placedAs_unique W0_compiled hpa hpa'
     have F := factsG hi
     have hname : coreProgram[i].id = f := by rw [← tf_core hi]; exact hn
@@ -217,8 +269,8 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
       rw [tf_core hi, keyedG_eq hi]
       cases hko : keyedOf i
       · rfl
-      · have hnd := F.armsNodup
-        rw [hko] at hnd
+      · have hnd := arms_nodup
+        rw [← show i + 1 = Deployed.Data.armFn from beq_iff_eq.mp hko, ← armsOf_eq, ← F.arms, hko] at hnd
         simp only [Bool.true_and, decide_eq_true_eq]
         exact hnd
     have hal : Complete.alL (placedG i).fn.body (guestTraced.getD i default).core.body = true := F.aligned
@@ -229,6 +281,7 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
       getD_ofCnt, F.arms, armsCost_eq, armsOf, tf_core hi, coreProgram_getElem hi]
     rfl
 
+omit [GuestChecks] in
 /-- The guest's jump tables have `Deployed.Data.jtSlots` slots. -/
 theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := slotsG_size_deployed
 

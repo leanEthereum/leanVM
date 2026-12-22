@@ -1,5 +1,6 @@
 # The lean_vm theorems whose axioms check-all.sh checks from outside the build
-# (tools/axiom-footprint.sh), the end theorems among them.
+# (tools/axiom-footprint.sh), the end theorems among them. A theorem that takes the checks of the guest's placed
+# functions (`GuestChecks`) is refused: list its restatement in LeanVM/Checked.lean.
 LeanVM.theorems_hold
 LeanVM.corollaries_hold
 LeanVM.corollaries_of_theorems
@@ -14,7 +15,7 @@ LeanVM.Guest.Batch.batchingSound_holds
 LeanVM.theorems_iff_vcv
 LeanVM.corollaries_iff_vcv
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
-LeanVM.CostMachine.guestWitnessDecoderProgram_sound
+LeanVM.Checked.guestWitnessDecoderProgram_sound
 LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le
 LeanVM.Ram.End.extractor_total_le
@@ -25,13 +26,13 @@ LeanVM.Ram.extractorInput_length_le_at
 LeanVM.Ram.knowledgeSoundness_of_agree_vcv
 LeanVM.CostMachine.encode_decoding_injective
 LeanVM.Semantics.ValidExecution.stepCount_lt
-LeanVM.Guest.End.encode_decode_length_le
+LeanVM.Checked.encode_decode_length_le
 LeanVM.Guest.Batch.batchingSound_holds_vcv
 LeanVM.Guest.Batch.batch_stream_sound_holds
-LeanVM.Guest.End.decode_binds
-LeanVM.Guest.End.guest_sound
+LeanVM.Checked.decode_binds
+LeanVM.Checked.guest_sound
 LeanVM.Guest.Child.acceptableChildren
-LeanVM.Guest.EndExec.guestExecution_complete_holds
+LeanVM.Checked.guestExecution_complete_holds
 LeanVM.verifyDeferredWith_of_leanVmVerifier
 LeanVM.verifyDeferred_of_leanVmVerifier
 LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier
@@ -39,7 +40,7 @@ LeanVM.Prover.Exec.execute_sound
 LeanVM.RpmVcv.completenessRpm
 LeanVM.Prover.prove_eq_honestComp
 LeanVM.Guest.ProverGuest.honestPushes_eq
-LeanVM.Ram.End.guestKnowledge_of_decode
+LeanVM.Checked.guestKnowledge_of_decode
 LeanVM.Guest.End.bytecode_length
 LeanVM.Guest.Child.openingsAgree_of_verifies
 LeanVM.Guest.Child.inRange_deferringProgram
@@ -49,5 +50,5 @@ LeanVM.Ram.End.decoderBudget_le_statement
 LeanVM.Ram.End.decoderProgram_size
 LeanVM.Ram.End.extractorProgram_size
 LeanVM.Ram.End.decoder_total_le
-LeanVM.Ram.Price.Dec.decoderPrice_le
-LeanVM.Guest.DecodeR.counts_valid
+LeanVM.Checked.decoderPrice_le
+LeanVM.Checked.counts_valid

@@ -20,12 +20,10 @@ import LeanVM.Facts.CommittedSize
 /-!
 # The executor on the guest, through the back end
 
-`Complete.program_exec_complete` runs every program the checked back end accepts, on the advice
-it assembles, wherever a core run of `main` meets its hypotheses (`RunHyps`, `ExecHyps`). At the
-guest:
+`Complete.program_exec_complete` runs every checked program with its hints (`World.Checked`, `World.Hoists`), on the
+advice it assembles, wherever a core run of `main` meets its hypotheses (`RunHyps`, `ExecHyps`). At the guest:
 
-* `BackendOk W a`: the back end compiles the guest's traced program to the assembled program
-  `a`, its world `W` accepted by the checked back end; `a`'s program is the statement's
+* `BackendOk W a`: the world `W` of the guest is checked, `a` is its code with hints, `a`'s program is the statement's
   `guestProgram` and its advice the statement's (`Data.adviceMainFrame`, `Data.adviceHints`);
 * `RunOk W keyed`: every node with `NodeRelation`, within `GuestLimits`, its children accepted
   and within the deployed budget has a core run of `main` meeting the executor's hypotheses on
@@ -81,14 +79,14 @@ theorem committedSize_le {t : Execution guestProgram} {words : ℕ} {instrs : Op
 
 /-! ## What the executor theorem needs at the guest -/
 
-/-- **The guest through the back end**: the back end compiles a traced program to `a`, `W`'s
-program its own with the constant parameters, the checked back end accepting it; `a` is of
-`2^logSize` slots, its program the statement's `guestProgram`, its advice the statement's. -/
-def BackendOk {κ₀ : ℕ} (W : World κ₀) (a : Assembled) : Prop :=
-  (∃ p, compileTraced p = .ok a ∧ W.p = withConstTable p) ∧
-    compileChecked W.p = .ok (W.fns, W.slots) ∧ a.size = 2 ^ W.logSize ∧
-    a.program W.logSize W.hl = guestProgram ∧ a.mainFrame = Data.adviceMainFrame ∧
-    a.hints.toList.map (fun q => (q.1, q.2.map execHint)) = Data.adviceHints
+/-- **The guest through the back end**: the world `W` is checked, `a` is its code with hints, `a`'s program is the
+statement's `guestProgram` and its advice the statement's. -/
+structure BackendOk {κ₀ : ℕ} (W : World κ₀) (a : Assembled) : Prop where
+  checked : W.Checked
+  hoists : W.Hoists a
+  program : a.program W.logSize W.hl = guestProgram
+  mainFrame : a.mainFrame = Data.adviceMainFrame
+  hints : a.hints.toList.map (fun q => (q.1, q.2.map execHint)) = Data.adviceHints
 
 /-- **The core runs of the guest's nodes**: on every node with `NodeRelation`, within
 `GuestLimits`, its children accepted and within the deployed budget, a run of `main` meeting the
@@ -118,11 +116,11 @@ theorem execute_guest_of (hB : BackendOk W a) (hR : RunOk W keyed) :
         ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
         t.committedSize ≤ 2 ^ 30 := by
   intro iv s w hrel hlim hok hbs
-  obtain ⟨⟨p, hp, hWp⟩, hW, hs, hprog, hmf, hh⟩ := hB
+  obtain ⟨hW, hp, hprog, hmf, hh⟩ := hB
   obtain ⟨T, M, hRH, hEH, hw, hc⟩ := hR iv s w hrel hlim hok hbs
   have hadv : advOf a (guestStreams bytecode iv s w) = guestAdvice bytecode iv s w := by
     simp only [advOf, guestAdvice, hmf, hh]
-  have key := program_exec_complete p a hp W hWp hW hs keyed _ T M hRH _ hEH
+  have key := program_exec_complete a W hp hW keyed _ T M hRH _ hEH
     (publicInputOf (statementDigest iv s)) rfl rfl
   rw [hadv, hprog] at key
   obtain ⟨ν, t, he, hv, hcnt, hlog⟩ := key

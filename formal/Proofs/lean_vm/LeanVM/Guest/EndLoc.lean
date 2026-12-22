@@ -31,6 +31,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **Every function's contract** on the guest's world, on the run from `(g^0, 1)`, for runs of any
 length (`Compiler.contracts`, with every function's obligations `Compiled.guestEnd_obligations`). -/
 theorem globSpec {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
@@ -38,10 +42,10 @@ theorem globSpec {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ κ) (h32 :
     FunSpecReached guestProgram L ((Located.guestW L).ent g) ((Located.guestW L).Pre g)
       ((Located.guestW L).Post g) := by
   have hW := Compiled.guestWorld_compiled (L := L) (U := Compiled.guestUc L.read)
-    Compiled.guest_compiles
+    Compiled.Cpl.guest_compiles
   have h := Compiler.contracts hW (lt_of_le_of_lt h32 Compiled.maxLogMem_lt) Compiled.guestEnd_constsIn
-    (Compiled.guestEnd_obligations Compiled.guest_compiles ⟨h16, h32⟩) g
-  rw [Compiled.guestWorld_prog Compiled.guest_compiles] at h
+    (Compiled.guestEnd_obligations Compiled.Cpl.guest_compiles ⟨h16, h32⟩) g
+  rw [Compiled.guestWorld_prog Compiled.Cpl.guest_compiles] at h
   exact h
 
 /-- **B2 at `main`, located, for a halting run from `(g^0, 1)`** (`Compiled.guest_main_body`). -/
@@ -49,7 +53,7 @@ theorem mainBodyL_of_safe {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ �
     {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) :
     Stmt.HoldsList (Located.RLg L) L.read (Located.mainVal L) Data.core0.body False
       (fun rs ↦ rs = []) :=
-  Compiled.guest_main_body Compiled.guest_compiles κ L h16 h32 k hs
+  Compiled.guest_main_body Compiled.Cpl.guest_compiles κ L h16 h32 k hs
 
 /-- **B2 at `main`, located, for a valid execution**: `main`'s body under its frame's valuation,
 its calls located, and the public input's cells at `g^0`, `g^1`. -/

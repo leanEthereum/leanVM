@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.Nodes
 public import LeanVM.Guest.B1.Sig.PlacedZeroFns
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.Placed
+public import LeanVM.Guest.Compiled.Cpl.Placed
 public import LeanVM.Guest.Memory.DeadGuest
 public import LeanVM.Compiler.Complete.RetempSteps
 import LeanVM.Compiler.Complete.ExecInv
@@ -44,6 +45,8 @@ open LeanVM.Core.Value.Keccak (SlotTail)
 open LeanVM.Guest.B1.Sig.PlacedZero (badList badNonDead bmOf has)
 
 @[expose] public section
+
+set_option linter.concreteInstances false
 
 /-! ## A write at byte `0` -/
 
@@ -164,7 +167,8 @@ private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : �
     rfl
   | m + 1, l, hl, h => by
     rw [← List.take_append_drop k l, List.all_append, Bool.and_eq_true]
-    refine ⟨by simpa using h 0 (by omega), all_chunks P k m (l.drop k) (by rw [List.length_drop]; rw [Nat.mul_succ] at hl; omega)
+    refine ⟨by simpa using h 0 (by omega), all_chunks P k m (l.drop k)
+      (by rw [List.length_drop]; rw [Nat.mul_succ] at hl; omega)
       fun i hi ↦ ?_⟩
     have := h (i + 1) (by omega)
     rwa [List.drop_drop, show k + k * i = k * (i + 1) by ring]
@@ -197,11 +201,16 @@ theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «ma
 
 /-! ## The reference run -/
 
+variable [GuestChecks]
+
+omit [GuestChecks] in
 /-- A step's event among its node's path events `es`: its events before it, then it, then the rest. -/
-theorem split_of_prefix {s : Step} {es : List Ev} (h : s.pre ++ [s.ev] <+: es) : ∃ post, es = s.pre ++ s.ev :: post := by
+theorem split_of_prefix {s : Step} {es : List Ev} (h : s.pre ++ [s.ev] <+: es) :
+    ∃ post, es = s.pre ++ s.ev :: post := by
   obtain ⟨post, hpost⟩ := h
   exact ⟨post, by rw [← hpost]; simp⟩
 
+omit [GuestChecks] in
 /-- **A reference run whose dead values are canonical has its placed writes' fresh outputs zero past the
 value.** -/
 theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) : r.T.PlacedZero coreProgram := by

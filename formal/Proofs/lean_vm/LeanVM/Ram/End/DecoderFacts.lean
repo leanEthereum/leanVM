@@ -33,6 +33,10 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
   rw [← decoderFlatD_encode hv]
   exact decoderProgram_runs _
 
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
+
 /-- **The decoder's price within the components'**: the input's, the core's, the output's, the
 decoder's obligations holding. -/
 theorem decoder_price_le (hD : DecoderObligations) (input : PublicInput)
@@ -72,8 +76,9 @@ statement's machine. -/
 @[expose] public def guestWitnessDecoderProgram : Program :=
   Ram.compile Ram.End.decoderProgram
 
+set_option linter.concreteInstances false in
 /-- **Knowledge soundness of the guest decoder's program**, its obligations holding. -/
-public theorem guestWitnessDecoderProgram_sound (hD : Guest.End.DecoderObligations) :
+public theorem guestWitnessDecoderProgram_sound [Guest.Compiled.Cpl.GuestChecks] (hD : Guest.End.DecoderObligations) :
     Node.GuestKnowledgeSoundness guestWitnessDecoderProgram :=
   Ram.End.guestKnowledge_of_decode hD (Ram.End.decoderFacts hD)
 

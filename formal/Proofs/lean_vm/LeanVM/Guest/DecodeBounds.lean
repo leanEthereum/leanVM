@@ -561,6 +561,10 @@ theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NF
 
 /-! ## On a valid execution -/
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **The counts are small on a valid execution**: below the memory's size `2^κ`. -/
 theorem valid_counts (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
@@ -662,6 +666,7 @@ public theorem decode_short (hD : DecoderObligations) : ∀ input (t : Execution
     ValidExecution guestProgram input t → DecodingShort t (decode t.memory) :=
   fun _ _ hv ↦ encode_decode_length_le hD hv
 
+omit [Compiled.Cpl.GuestChecks] in
 /-- The guest's flat input: its program (`2^19` instructions, at most `12` numbers each) and the
 execution's `3 · 2^κ + 2` numbers, a word's three limbs each. -/
 public theorem decoderInput_length_le (t : Execution guestProgram) :

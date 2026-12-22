@@ -249,6 +249,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.De
 instructions read, the rest. -/
 def decConst : ℕ := 2 ^ 33 + readersConst + 108 * dlB + 25000 * 140000 + 381600000
 
+set_option linter.concreteInstances false
+
+variable [LeanVM.Guest.Compiled.Cpl.GuestChecks]
+
 /-- **The decoder's price** on a valid execution of the guest, its obligations holding. -/
 theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :

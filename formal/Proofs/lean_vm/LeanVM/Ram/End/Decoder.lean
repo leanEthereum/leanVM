@@ -56,6 +56,10 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
     (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
   exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hn (Nat.le_of_add_right_le hc)
 
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
+
 /-- **`GuestKnowledgeSoundness` of a compiled program computing `decode`**, the decoder's
 obligations holding. -/
 theorem guestKnowledge_of_decode {P : MachineProgram} (hD : DecoderObligations)

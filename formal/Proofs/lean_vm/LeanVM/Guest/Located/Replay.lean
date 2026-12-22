@@ -223,7 +223,7 @@ theorem selfTest_iff {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   have hg : guestRegistered.getD j 0 = 1 ↔
       (Compiler.isLoopName (infoOf j).1 && (infoOf j).2.2.2.1.1) = true := by
     rw [← guestRegistered_eq j h1 h2, beq_iff_eq]
-  have hr := Compiled.registered_tfOf (fns := Compiled.guestFns) (slots := Compiled.guestSlots) (L := L) h1 h2
+  have hr := Compiled.registered_tfOf (placed := Compiled.Cpl.guestPlaced) (slots := Compiled.GuestPiece.slotsG) (L := L) h1 h2
   rw [← hg] at hr
   unfold selfTest
   rw [guestArgCounts_coreOf h2]

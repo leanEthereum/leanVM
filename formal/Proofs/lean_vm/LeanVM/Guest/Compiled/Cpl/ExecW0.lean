@@ -10,6 +10,8 @@
 module
 
 public import LeanVM.Guest.Compiled.Cpl.RunW0
+public import LeanVM.Guest.Compiled.Cpl.WholeChecked
+public import LeanVM.Guest.Compiled.Cpl.Pipeline
 public import LeanVM.Guest.ExecBackend
 public import LeanVM.Guest.ExecExt
 public import LeanVM.Guest.ExecExtCheck
@@ -56,6 +58,10 @@ open LeanVM.Guest.End (bytecode work hdrOf)
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [GuestChecks]
+
 /-! ## The reference run's headers -/
 
 /-- Call `i` of a tree is a loop helper's closing call. -/
@@ -68,11 +74,13 @@ another call gets its caller's frame as second word. -/
 noncomputable def refHdr (P : Core.Program) (I : Memory.Inst) (i : ℕ) : E × E :=
   if ClosingT P I.t i then I.hdr else (0, ofK (addressOfIndex I.fp))
 
+omit [GuestChecks] in
 theorem events_retempT {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
     (hF : P.Fresh) (pos : ℕ × ℕ) : ∀ t : Tree, (t.retemp P fs ν pos).events P = t.events P
   | .node .. => by rw [retemp_node]; exact events_retemp hF
   | .phantom .. => by rw [retemp_phantom]
 
+omit [GuestChecks] in
 theorem refHdr_keeps {κ₀ : ℕ} {W : World κ₀} (hF : W.core.Fresh) : HdrKeeps W (refHdr W.core) := by
   intro ν J J' ht hfp hh _ j
   have hc : ClosingT W.core J'.t j = ClosingT W.core J.t j := by
@@ -153,6 +161,7 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
 
 /-! ## From the instances to the steps -/
 
+omit [GuestChecks] in
 /-- **A property of every honest instance's path events holds at every step** of the run. -/
 theorem ref_steps {r : PRef} (hr : r.Ok) {R : Val → Ev → Prop}
     (hR : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
@@ -173,6 +182,7 @@ theorem ref_steps {r : PRef} (hr : r.Ok) {R : Val → Ev → Prop}
     · intro _ _ _ _ _ _ _ h; cases h
   exact steps_of_allAt (fun c f σ bufs kids fn h hf e he => h f σ bufs kids rfl fn hf e he) () r.T [] hA
 
+omit [GuestChecks] in
 /-- A path event of an honest instance holds on the reference memory. -/
 theorem ref_holds {r : PRef} (hr : r.Ok) {I : Memory.Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
@@ -190,12 +200,14 @@ theorem ref_holds {r : PRef} (hr : r.Ok) {I : Memory.Inst}
 
 /-! ## Dynamic `HeapBuf` sizes -/
 
+omit [GuestChecks] in
 /-- A power of `g` by an exponent below its order. -/
 theorem gpow_mod {w : E} {e : ℕ} (h : w = ofK (addressOfIndex e)) :
     ∃ e' < 2 ^ 64 - 1, w = ofK (g ^ e') := by
   refine ⟨e % (2 ^ 64 - 1), Nat.mod_lt _ (by norm_num), ?_⟩
   rw [h, ← orderOf_g, pow_mod_orderOf]
 
+omit [GuestChecks] in
 /-- **The reference run's dynamic `HeapBuf` sizes are powers of `g`.** -/
 theorem ref_dyn {r : PRef} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
   have key := ref_steps hr (R := fun σ e => ∀ d sz, e = .atom (.hint (.allocDyn d sz)) →
@@ -210,6 +222,7 @@ theorem ref_dyn {r : PRef} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
 
 /-! ## Heap hint runs -/
 
+omit [GuestChecks] in
 /-- A heap run other than a `log2Ceil`'s is the hint's heap destination run. -/
 theorem heapDest_of_run {h : Core.Hint} {x : V × ℕ × ℕ} (hr : hintHeapRun h = some x)
     (hl : heapLog2 (.hint h) = false) : LeanVM.Core.Memory.Hint.heapDest h = some x := by
@@ -218,6 +231,7 @@ theorem heapDest_of_run {h : Core.Hint} {x : V × ℕ × ℕ} (hr : hintHeapRun 
   · simp [heapLog2] at hl
   · exact hr
 
+omit [GuestChecks] in
 /-- A hint's heap destination run starts at the atom's heap destination. -/
 theorem atomHeapDest_of_heapDest {h : Core.Hint} {p : V} {off n : ℕ}
     (hd : LeanVM.Core.Memory.Hint.heapDest h = some (p, off, n)) :
@@ -225,6 +239,7 @@ theorem atomHeapDest_of_heapDest {h : Core.Hint} {p : V} {off n : ℕ}
   unfold LeanVM.Core.Memory.Hint.heapDest at hd
   split at hd <;> simp_all [atomHeapDest?, hintDest?, destHeap?]
 
+omit [GuestChecks] in
 /-- A pointer the spine alone pins, the spine and its branches pin too. -/
 theorem ptrOk_arms {sp : List Atom} {ag : List (List (List Atom))} {p : V} (h : Bridge.ptrOk sp [] p = true) :
     Bridge.ptrOk sp ag p = true := by
@@ -417,19 +432,12 @@ theorem runOk_W0 (hM : ModedGuest) : EndExec.RunOk W0 keyedG := by
 
 /-! ## The guest through the back end -/
 
-/-- **The guest through the back end at `W0`**, from the back end's run on the guest's traced
-program (`compileTraced guestTraced = .ok a`, its constant parameters already found), the checked
-back end accepting `W0`, and `a`'s advice the statement's. -/
-theorem backendOk_W0_of {a : Assembled} (hT : compileTraced guestTraced = .ok a)
-    (hc : withConstTable guestTraced = guestTraced) (hC : compileChecked W0.p = .ok (W0.fns, W0.slots))
-    (hmf : a.mainFrame = Data.adviceMainFrame)
-    (hh : a.hints.toList.map (fun q => (q.1, q.2.map execHint)) = Data.adviceHints) :
-    EndExec.BackendOk W0 a := by
-  have hp : W0.p = withConstTable guestTraced := by rw [W0_p, hc]
-  obtain ⟨hs, hprog⟩ := compileTraced_program hT hp W0_compiled.1
-  refine ⟨⟨guestTraced, hT, hp⟩, hC, hs.trans W0_compiled.2, ?_, hmf, hh⟩
-  rw [hprog]
-  exact guestWorld_prog guest_compiles
+/-- **The guest through the back end at `W0`**: the world checked, the assembled program its code with hints, and its
+advice the statement's. -/
+theorem backendOk_W0 (hmf : guestAssembled.mainFrame = Data.adviceMainFrame)
+    (hh : guestAssembled.hints.toList.map (fun q => (q.1, q.2.map Complete.execHint)) = Data.adviceHints) :
+    EndExec.BackendOk W0 guestAssembled :=
+  ⟨guest_checked, guest_hoists, guestAssembled_program W0.hl, hmf, hh⟩
 
 end
 end LeanVM.Guest.Compiled.Cpl

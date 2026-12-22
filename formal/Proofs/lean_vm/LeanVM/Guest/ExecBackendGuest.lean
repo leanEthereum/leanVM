@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.ExecBackend
 public import LeanVM.Guest.Compiled.Cpl.ExecW0
 public import LeanVM.Guest.Compiled.Cpl.WholeChecked
-public import LeanVM.Guest.Compiled.K.TAll
+public import LeanVM.Guest.Compiled.Cpl.Advice
 public import LeanVM.Guest.CoreMode.Gen.All
 
 /-!
@@ -18,11 +18,8 @@ public import LeanVM.Guest.CoreMode.Gen.All
 
 * `moded_guest`: every reference run of the guest is moded (`CoreMode.moded_ref`, from the heap
   certificates and the families, kernel-checked per function).
-* `backendOk_W0`: the back end compiles the guest's traced program to `guestAssembled`, its
-  constant parameters already found (`KEval.guest_compileTraced_ok`, `KEval.withConstTable_guest`),
-  the checked back end accepts `W0` (`Cpl.guest_compileChecked`), and the assembled program's main
-  frame and hints are the statement's advice (`KEval.guestAssembled_mainFrame_ok`,
-  `KEval.guestAssembled_hints_ok`), each kernel-checked function by function (`Guest/Compiled/K/`).
+* `backendOk_W0`: the guest's world `W0` is checked (`Cpl.guest_checked`), `guestAssembled` is its code with hints
+  (`Cpl.guest_hoists`), and its main frame and hints are the statement's advice.
 * `guestExecution_complete_holds : GuestExecutionComplete`, by `guestExecution_complete_of` at
   `W0` (`Cpl.runOk_W0 moded_guest`).
 -/
@@ -38,11 +35,14 @@ open LeanVM.Guest.Compiled.Cpl (W0 keyedG guestAssembled)
 /-- **Every reference run of the guest is moded.** -/
 theorem moded_guest : Compiled.Cpl.ModedGuest := fun _ hr ↦ CoreMode.moded_ref hr
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 /-- **The guest through the back end at `W0`.** -/
 theorem backendOk_W0 : BackendOk W0 guestAssembled :=
-  Compiled.Cpl.backendOk_W0_of Compiled.KEval.guest_compileTraced_ok Compiled.KEval.withConstTable_guest
-    Compiled.Cpl.guest_compileChecked Compiled.KEval.guestAssembled_mainFrame_ok
-    Compiled.KEval.guestAssembled_hints_ok
+  Compiled.Cpl.backendOk_W0 (Compiled.Cpl.guestAssembled_mainFrame Compiled.Cpl.advice_mainFrame)
+    (Compiled.Cpl.guestAssembled_hints Compiled.Cpl.advice_tables Compiled.Cpl.advice_length)
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Security/`'s
 `GuestExecutionComplete`, the field `guestExecutionComplete` of `Security.Theorems`. -/

@@ -387,6 +387,10 @@ abbrev readersWord : ℕ := 7900000
 /-- The readers' constant price. -/
 abbrev readersConst : ℕ := 70000000000
 
+set_option linter.concreteInstances false
+
+variable [LeanVM.Guest.Compiled.Cpl.GuestChecks]
+
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
 theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
