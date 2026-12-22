@@ -1,13 +1,14 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Facts
+public import ProverAsm.Bus.X64.LayoutTables.Col.Alloc
 
 /-!
 # `clone_subtree`: the copy so far, and the return
 
 `Built`: the runtime at `σ`, the copy so far `t` (a root at height `h`) in memory, the call's new
 live blocks its blocks and the spare blocks `xs` (a key's buffer not yet in the tree). Memory that
-changes off the copy's blocks keeps it (`Built.frame`): a copy's byte was the runtime's or not data
+changes off the tree's blocks keeps it (`Built.frame`): a copy's byte was the runtime's or not data
 memory at the entry, and is not the runtime's now (`built_byte`), so it is none of the frame's, the
 stack's, the result's or the source's (`not_built`).
 
@@ -82,10 +83,33 @@ theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : In
 /-- **The copy across memory that changed off its blocks**, the runtime as it was. -/
 theorem Built.frame (hB : Built rt σ0 m0 σ d h t xs) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ p, R p → ¬InRegions (xs ++ t.blocks) p) : Built rt σ0 m0 σ d' h t xs := by
+    (hR : ∀ p, R p → ¬InRegions t.blocks p) : Built rt σ0 m0 σ d' h t xs := by
   obtain ⟨-, hn, bs, hperm, hl, hnew⟩ := hB
-  exact ⟨hrt, nodeAt_congr h hn (hs.mono fun p hp hin => hR p hp (inRegions_right hin)), bs, hperm,
+  exact ⟨hrt, nodeAt_congr h hn (hs.mono fun p hp hin => hR p hp hin), bs, hperm,
     hl, fun b hb => (hnew b hb).kept hk⟩
+
+/-- **The copy across a call** that keeps data memory, writes off the copy's blocks, owns only what
+the runtime owned or what was not data memory, and adds the new live blocks `ns`. -/
+theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtOk rt σ0 m0 σ' d')
+    (hk : Kept d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ p, R p → ¬InRegions (xs ++ t.blocks) p) {ns : List (BitVec 64 × Nat)}
+    (hl : σ'.live = ns ++ σ.live) (hn : ∀ b ∈ ns, NewBlk σ0 m0 σ' d' b.1 b.2) :
+    Built rt σ0 m0 σ' d' h t (ns ++ xs) := by
+  obtain ⟨-, hnode, bs, hperm, hl0, hnew⟩ := hB
+  refine ⟨hrt, nodeAt_congr h hnode (hs.mono fun p hp hin => hR p hp (inRegions_right hin)), ns ++ bs,
+    by rw [List.append_assoc]; exact hperm.append_left _, by rw [hl, hl0, List.append_assoc],
+    fun b hb => ?_⟩
+  rcases List.mem_append.mp hb with hb | hb
+  · exact hn b hb
+  · exact Col.newBlk_step (hnew b hb) hk hown
+
+/-- A block of the copy or a spare one is live and new. -/
+theorem built_live (hB : Built rt σ0 m0 σ d h t xs) {b : BitVec 64 × Nat} (hb : b ∈ xs ++ t.blocks) :
+    b ∈ σ.live ∧ NewBlk σ0 m0 σ d b.1 b.2 := by
+  obtain ⟨-, -, bs, hperm, hl, hnew⟩ := hB
+  have hb' := hperm.symm.subset hb
+  exact ⟨by rw [hl]; exact List.mem_append_left _ hb', hnew b hb'⟩
 
 /-- The copy's blocks and the spare ones are apart and do not wrap. -/
 theorem built_ok (hB : Built rt σ0 m0 σ d h t xs) : BlocksOk (xs ++ t.blocks) := by
