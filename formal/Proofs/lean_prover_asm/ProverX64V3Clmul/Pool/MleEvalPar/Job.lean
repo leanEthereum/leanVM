@@ -27,11 +27,11 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 /-- **The trampoline's contract** (`mle_eval_par`'s `drain_into_slots` closure): under
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
-its label, and the row evaluation placed at `kE`, with `S'` bytes of stack, `24 ≤ S'` and
-`S' + 152 ≤ S`. -/
+a jump through its GOT slot (`PltJmp`), and the row evaluation placed at `kE`, with `S'` bytes of
+stack, `24 ≤ S'` and `S' + 152 ≤ S`. -/
 theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
