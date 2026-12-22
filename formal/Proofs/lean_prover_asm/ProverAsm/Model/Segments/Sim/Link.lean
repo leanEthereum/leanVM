@@ -587,7 +587,7 @@ theorem slot_event (s : SegMem T) (e : Event) (c : Nat) :
     rw [SegMem.over_eq, SegMem.over_eq, hf, ho, hfr]
     cases s.foreign c <;> cases s.seg.overlay c <;> rfl
 
-theorem slot_next (s : SegMem T) (c : Nat) : (s.slot c).2.seg.next = s.seg.next := by
+private theorem slot_next (s : SegMem T) (c : Nat) : (s.slot c).2.seg.next = s.seg.next := by
   unfold SegMem.slot
   split
   · rfl

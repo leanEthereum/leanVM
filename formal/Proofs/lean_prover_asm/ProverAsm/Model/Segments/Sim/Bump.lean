@@ -219,7 +219,7 @@ theorem bump_slot (hf : ¬ (s.own c = false ∧ s.foreign c = true)) :
     simp [SegMem.ensure]
 
 /-- Entering a cell another segment owns gives up. -/
-theorem slot_foreign (ho : s.own c = false) (hf : s.foreign c = true) :
+private theorem slot_foreign (ho : s.own c = false) (hf : s.foreign c = true) :
     ((s.ensure c).slot c).2.seg.abandoned = true := by
   simp only [SegMem.slot, ensure_own, ho]
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -262,14 +262,14 @@ theorem bump_isWritten {T : Type} {u : Mem T} {c k : Nat} (h : u.isWritten k = t
     exact h
 
 /-- A written cell, and a cell's word. -/
-theorem word_of_isWritten {T : Type} {u : Mem T} {k : Nat} (h : u.isWritten k = true) :
+private theorem word_of_isWritten {T : Type} {u : Mem T} {k : Nat} (h : u.isWritten k = true) :
     u.word k = (u.cells k).word := by
   have hk : k < u.used := by
     by_contra hn
     simp [Mem.isWritten, Mem.covered, hn] at h
   simp [Mem.word, Mem.covered, hk]
 
-theorem state_of_isWritten {T : Type} {u : Mem T} {k : Nat} (h : u.isWritten k = true) :
+private theorem state_of_isWritten {T : Type} {u : Mem T} {k : Nat} (h : u.isWritten k = true) :
     (u.cells k).state = .written := by
   have hk : k < u.used := by
     by_contra hn
@@ -303,7 +303,7 @@ theorem read_eq_bump {T : Type} {u : Mem T} {c : Nat} (h : (u.cells c).state = .
   rfl
 
 /-- `ensure` on the statement's memory keeps what it models, with `used` raised. -/
-theorem models_ensure {m : Exec.Mem} {s : Abs} (h : Models m s) (c : Nat) :
+private theorem models_ensure {m : Exec.Mem} {s : Abs} (h : Models m s) (c : Nat) :
     Models (m.ensure c) { s with used := max s.used (c + 1) } where
   good := ⟨h.good.wf.ensure c, fun x hx ↦ by
     rw [Exec.Mem.ensure_used] at hx
@@ -351,7 +351,7 @@ variable {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T] [Lawfu
 
 omit [SharedGPowTable T] [LawfulSharedGPowTable T] in
 /-- A cell the segment sees written is written serially, with its word. -/
-theorem SegSim.view_written (h : SegSim ctx u y) {k : Nat} (hk : y.own k = false)
+private theorem SegSim.view_written (h : SegSim ctx u y) {k : Nat} (hk : y.own k = false)
     (hw : (y.view k).state = .written) : u.isWritten k = true ∧ u.word k = (y.view k).word := by
   rcases hov : y.seg.overlay k with _ | o
   · have hv : y.view k = y.fresh k := by simp [SegMem.view, hk, hov]
