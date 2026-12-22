@@ -142,7 +142,8 @@ name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
 
-# The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
+# The x86v3clmul tier's Keccak-f through the symbolic executor (`ProverAsm/Keccak/X64`): the 4-way loop's rounds, and the scalar
+# `keccak_f` meeting its contract (`Scalar`).
 [[lean_lib]]
 name = "ProverAsmKeccakX64"
 roots = []
