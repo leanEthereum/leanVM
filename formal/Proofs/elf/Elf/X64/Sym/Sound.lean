@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Sound.Shift
 public import Elf.X64.Sym.Sound.Control
 public import Elf.X64.Sym.Sound.Carry
 public import Elf.X64.Sym.Sound.Bit
+public import Elf.X64.Sym.Sound.Bmi
 public import Elf.X64.Sym.Sound.VecOps
 
 /-!
@@ -57,6 +58,12 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | shld dst src c => exact ok_shld dst src c
   | shrd dst src c => exact ok_shrd dst src c
   | bswap dst => exact ok_bswap dst
+  | shlx dst src cnt => exact ok_shlx dst src cnt
+  | shrx dst src cnt => exact ok_shrx dst src cnt
+  | sarx dst src cnt => exact ok_sarx dst src cnt
+  | rorx dst src imm => exact ok_rorx dst src imm
+  | andn dst src1 src2 => exact ok_andn dst src1 src2
+  | mulx hi lo src => exact ok_mulx hi lo src
   | bt base offset =>
     cases base with
     | reg base => exact ok_bt base offset
