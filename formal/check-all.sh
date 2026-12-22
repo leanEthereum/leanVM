@@ -489,6 +489,9 @@ lean_vm_asm() {
 # `Bridge` (which `lean_sig_asm` and `lean_vm_asm` replay when they run too), and of their Kraken closure, is replayed
 # through the kernel.
 #
+# `field-sites.py --check` and `field-site-gen.py --check-known` read the pinned assembly that `build.sh` writes, so
+# they run after it; they take seconds.
+#
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
 # prover's state that #1205 made and this tree does not have (its crate is `crates/prover/fiat_shamir_prover`); the
@@ -525,6 +528,11 @@ lean_prover_asm() {
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
+  step "lean_prover_asm: the field sites of the pinned assembly (field-sites.py --check, field-site-gen.py --check-known)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-sites.py --check ||
+    fail "lean_prover_asm: FieldLanes64/SITES.md is stale (field-sites.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-site-gen.py --check-known ||
+    fail "lean_prover_asm: a committed module of FieldLanes64/Sites is not what field-site-gen.py writes"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
