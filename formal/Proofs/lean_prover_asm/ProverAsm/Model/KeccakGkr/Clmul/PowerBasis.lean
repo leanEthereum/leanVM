@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Basis
+public import ProverAsm.FieldE.Equiv
+import ProverAsm.Heavy
+public meta import ProverAsm.Model.KeccakGkr.Clmul.Basis
 
 /-!
 # From a field element to a binary polynomial in `s`: `basis::PowerBasis`
@@ -21,6 +24,7 @@ bits.
 namespace ProverAsm.Model.KeccakGkr.Clmul
 
 open Polynomial BinaryField ProverAsm.Field LeanVM.Parameters
+open ProverAsm.FieldE (F192 F192.toE toE_mul)
 
 @[expose] public section
 
@@ -45,6 +49,18 @@ def bitL (v : Limbs) (r : ℕ) : Bool := (v (r / 64)).getLsbD (r % 64)
 
 /-- `[0; 3]` with `[b / 64] = 1 << (b % 64)`: the limbs whose only bit is `b`. -/
 def unitL (b : ℕ) : Limbs := Function.update (fun _ ↦ 0#64) (b / 64) (1#64 <<< (b % 64))
+
+/-- `F192::to_limbs` (`gf2_64x3.rs:61`) on `ProverAsm.FieldE`'s model: `[c0, c1, c2]`. -/
+def toLimbs (a : F192) : Limbs := fun k ↦ if k = 0 then a.c0 else if k = 1 then a.c1 else a.c2
+
+/-- `F192::ONE`. -/
+def oneF : F192 := ⟨1#64, 0#64, 0#64⟩
+
+theorem ofLimbsE_toLimbs (a : F192) : ofLimbsE (toLimbs a) = a.toE := rfl
+
+theorem limbsOf_toE (a : F192) : limbsOf a.toE = toLimbs a := rfl
+
+theorem toE_oneF : oneF.toE = 1 := rfl
 
 theorem ofLimbsE_xorL (v w : Limbs) : ofLimbsE (xorL v w) = ofLimbsE v + ofLimbsE w := rfl
 
@@ -143,11 +159,11 @@ theorem eq_sum_units (a : E) :
 abbrev Column := Limbs × Limbs
 
 /-- The columns before the elimination (`basis.rs:27`): column `b` is `s^b`, its powers bit `b`,
-`power` running over `1, s, s^2, …` by `power *= s`. -/
-def initColumns (s : E) : ℕ → Column :=
-  ((List.range 192).foldl (fun (st : (ℕ → Column) × E) b ↦
-    (Function.update st.1 b (limbsOf st.2, unitL b), st.2 * s))
-    (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), 1)).1
+`power` running over `1, s, s^2, …` by `power *= s` (`FieldE.mul`). -/
+def initColumns (s : F192) : ℕ → Column :=
+  ((List.range 192).foldl (fun (st : (ℕ → Column) × F192) b ↦
+    (Function.update st.1 b (toLimbs st.2, unitL b), FieldE.mul st.2 s))
+    (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), oneF)).1
 
 /-- The pivot of row `r` (`basis.rs:35`): the first column from `r` on whose limbs have bit `r`. -/
 def pivot (cols : ℕ → Column) (r : ℕ) : Option ℕ :=
@@ -181,13 +197,13 @@ def table (cols : ℕ → Column) (k : ℕ) : ℕ → Limbs :=
     fun _ ↦ fun _ ↦ 0#64
 
 /-- **`PowerBasis::new`** (`basis.rs:23`): the 24 tables, or `none` when a row has no pivot. -/
-def PowerBasis.new (s : E) : Option (ℕ → ℕ → Limbs) :=
+def PowerBasis.new (s : F192) : Option (ℕ → ℕ → Limbs) :=
   ((List.range 192).foldl elimStep (some (initColumns s))).map table
 
 /-- **`PowerBasis::to_poly`** (`basis.rs:61`): the tables at the bytes of `a`'s limbs, added. -/
-def PowerBasis.toPoly (tables : ℕ → ℕ → Limbs) (a : E) : Limbs :=
+def PowerBasis.toPoly (tables : ℕ → ℕ → Limbs) (a : F192) : Limbs :=
   (List.range 24).foldl (fun p k ↦
-    xorL p (tables k (((limbsOf a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff))) fun _ ↦ 0#64
+    xorL p (tables k (((toLimbs a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff))) fun _ ↦ 0#64
 
 /-! ## The elimination's invariants -/
 
@@ -203,31 +219,35 @@ def Inv (s : E) (R : ℕ) (cols : ℕ → Column) : Prop :=
   (∀ b < 192, φ s (cols b).2 = ofLimbsE (cols b).1) ∧
     ∀ r < R, ∀ b < 192, bitL (cols b).1 r = decide (b = r)
 
-theorem initColumns_apply (s : E) {b : ℕ} (hb : b < 192) :
-    initColumns s b = (limbsOf (s ^ b), unitL b) := by
-  have h : ∀ n ≤ 192, ((List.range n).foldl (fun (st : (ℕ → Column) × E) b ↦
-      (Function.update st.1 b (limbsOf st.2, unitL b), st.2 * s))
-      (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), 1)).2 = s ^ n ∧
-      ∀ b < n, ((List.range n).foldl (fun (st : (ℕ → Column) × E) b ↦
-        (Function.update st.1 b (limbsOf st.2, unitL b), st.2 * s))
-        (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), 1)).1 b = (limbsOf (s ^ b), unitL b) := by
+theorem initColumns_apply (s : F192) {b : ℕ} (hb : b < 192) :
+    ofLimbsE (initColumns s b).1 = s.toE ^ b ∧ (initColumns s b).2 = unitL b := by
+  have h : ∀ n ≤ 192, ((List.range n).foldl (fun (st : (ℕ → Column) × F192) b ↦
+      (Function.update st.1 b (toLimbs st.2, unitL b), FieldE.mul st.2 s))
+      (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), oneF)).2.toE = s.toE ^ n ∧
+      ∀ b < n, ofLimbsE (((List.range n).foldl (fun (st : (ℕ → Column) × F192) b ↦
+        (Function.update st.1 b (toLimbs st.2, unitL b), FieldE.mul st.2 s))
+        (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), oneF)).1 b).1 = s.toE ^ b ∧
+        (((List.range n).foldl (fun (st : (ℕ → Column) × F192) b ↦
+        (Function.update st.1 b (toLimbs st.2, unitL b), FieldE.mul st.2 s))
+        (fun _ ↦ (fun _ ↦ 0#64, fun _ ↦ 0#64), oneF)).1 b).2 = unitL b := by
     intro n hn
     induction n with
-    | zero => exact ⟨by simp, fun b hb ↦ absurd hb (Nat.not_lt_zero _)⟩
+    | zero => exact ⟨by simp [toE_oneF], fun b hb ↦ absurd hb (Nat.not_lt_zero _)⟩
     | succ n ih =>
       obtain ⟨h1, h2⟩ := ih (by omega)
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-      refine ⟨by rw [h1, pow_succ], fun b hb ↦ ?_⟩
+      refine ⟨by dsimp only; rw [toE_mul, h1, pow_succ], fun b hb ↦ ?_⟩
       dsimp only
       rw [Function.update_apply]
       split_ifs with hbn
-      · rw [hbn, h1]
+      · rw [hbn, ofLimbsE_toLimbs, h1]; exact ⟨rfl, rfl⟩
       · exact h2 b (by omega)
   exact (h 192 le_rfl).2 b hb
 
-theorem inv_init (s : E) : Inv s 0 (initColumns s) := by
+theorem inv_init (s : F192) : Inv s.toE 0 (initColumns s) := by
   refine ⟨fun b hb ↦ ?_, fun r hr ↦ absurd hr (Nat.not_lt_zero _)⟩
-  rw [initColumns_apply s hb, φ, wordsPoly_unitL hb, evalE, eval₂_X_pow, ofLimbsE_limbsOf]
+  rw [(initColumns_apply s hb).2, (initColumns_apply s hb).1, φ, wordsPoly_unitL hb, evalE,
+    eval₂_X_pow]
 
 theorem bitL_xorL (v w : Limbs) (r : ℕ) : bitL (xorL v w) r = (bitL v r ^^ bitL w r) := by
   simp [bitL, xorL]
@@ -297,8 +317,8 @@ theorem inv_step (s : E) {R : ℕ} (hR : R < 192) {cols : ℕ → Column} (h : I
         · simp [hb', hbr]
 
 /-- The elimination keeps the invariants, row by row. -/
-theorem inv_elim (s : E) : ∀ n ≤ 192, ∀ cols,
-    (List.range n).foldl elimStep (some (initColumns s)) = some cols → Inv s n cols := by
+theorem inv_elim (s : F192) : ∀ n ≤ 192, ∀ cols,
+    (List.range n).foldl elimStep (some (initColumns s)) = some cols → Inv s.toE n cols := by
   intro n hn
   induction n with
   | zero => intro cols h; simp only [List.range_zero, List.foldl_nil, Option.some.injEq] at h
@@ -316,7 +336,7 @@ theorem inv_elim (s : E) : ∀ n ≤ 192, ∀ cols,
       | some p =>
         rw [hp, Option.map_some, Option.some.injEq] at h
         subst h
-        exact inv_step s (by omega) (ih (by omega) prev hprev) hp
+        exact inv_step s.toE (by omega) (ih (by omega) prev hprev) hp
 
 /-! ## The tables -/
 
@@ -324,7 +344,7 @@ theorem inv_elim (s : E) : ∀ n ≤ 192, ∀ cols,
 theorem byte_bits : ∀ b < 256, 0 < b → ctz b < 8 ∧ b &&& (b - 1) < b ∧
     (b &&& (b - 1)).testBit (ctz b) = false ∧
     ∀ t < 8, b.testBit t = ((b &&& (b - 1)).testBit t || decide (t = ctz b)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **Table `k`'s entry `b`** sums, at `s`, the powers of the columns `8 k + t` at the set bits `t`
 of `b`. -/
@@ -371,12 +391,12 @@ theorem φ_table (s : E) (cols : ℕ → Column) (k : ℕ) {b : ℕ} (hb : b < 2
 
 /-- **`to_poly` inverts the evaluation at `s`**: when `PowerBasis::new s` succeeds with the
 tables `tb`, the polynomial `to_poly a`, three words, is `a` at `s`. -/
-theorem toPoly_eval {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new s = some tb) (a : E) :
-    evalE s (wordsPoly 3 (PowerBasis.toPoly tb a)) = a := by
+theorem toPoly_eval {s : F192} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new s = some tb) (a : F192) :
+    evalE s.toE (wordsPoly 3 (PowerBasis.toPoly tb a)) = a.toE := by
   obtain ⟨cols, hcols, rfl⟩ := Option.map_eq_some_iff.1 h
   obtain ⟨h1, h2⟩ := inv_elim s 192 le_rfl cols hcols
   -- Each column's powers are its unit at `s`.
-  have hunit : ∀ r < 192, φ s (cols r).2 = ofLimbsE (unitL r) := by
+  have hunit : ∀ r < 192, φ s.toE (cols r).2 = ofLimbsE (unitL r) := by
     intro r hr
     rw [h1 r hr]
     refine ofLimbsE_congr fun q hq ↦ ?_
@@ -386,18 +406,18 @@ theorem toPoly_eval {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new s =
       omega
     · rw [BitVec.getLsbD_zero, decide_eq_false_iff_not]
       omega
-  have hacc := (foldl_range_sum (φ s) (fun p k ↦
-    xorL p (table cols k (((limbsOf a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff)))
-    (fun _ ↦ True) (fun k ↦ φ s (table cols k (((limbsOf a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff)))
-    24 (fun p k _ _ ↦ ⟨trivial, φ_xorL s _ _⟩) 24 le_rfl (fun _ ↦ 0#64) trivial).2
-  change φ s _ = a
-  have hzero : φ s (fun _ ↦ 0#64) = 0 := by rw [φ, wordsPoly_zero, evalE, eval₂_zero]
+  have hacc := (foldl_range_sum (φ s.toE) (fun p k ↦
+    xorL p (table cols k (((toLimbs a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff)))
+    (fun _ ↦ True) (fun k ↦ φ s.toE (table cols k (((toLimbs a (k / 8)) >>> (8 * (k % 8))).toNat &&& 0xff)))
+    24 (fun p k _ _ ↦ ⟨trivial, φ_xorL s.toE _ _⟩) 24 le_rfl (fun _ ↦ 0#64) trivial).2
+  change φ s.toE _ = a.toE
+  have hzero : φ s.toE (fun _ ↦ 0#64) = 0 := by rw [φ, wordsPoly_zero, evalE, eval₂_zero]
   rw [PowerBasis.toPoly, hacc, hzero, zero_add]
-  conv_rhs => rw [eq_sum_units a]
+  conv_rhs => rw [eq_sum_units a.toE, limbsOf_toE]
   rw [show Finset.range 192 = Finset.range (8 * 24) from rfl, sum_range_mul_split]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
   have hk' := Finset.mem_range.1 hk
-  rw [φ_table s cols k (Nat.and_lt_two_pow _ (by norm_num : 0xff < 2 ^ 8))]
+  rw [φ_table s.toE cols k (Nat.and_lt_two_pow _ (by norm_num : 0xff < 2 ^ 8))]
   refine Finset.sum_congr rfl fun t ht ↦ ?_
   have ht' := Finset.mem_range.1 ht
   rw [testBit_byte _ _ ht', hunit _ (by omega), bitL,

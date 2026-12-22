@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Basis
+public import ProverAsm.FieldE.Equiv
+public import ProverAsm.Mle.Eq
 
 /-!
 # The claims' weights: `protocol.rs`
@@ -60,12 +62,12 @@ theorem muAt_eq (s : E) {i : ℕ} (hi : i < 16) :
 /-! ## `chi_weights` -/
 
 /-- **`protocol::chi_weights`** (`protocol.rs:48`): for each position `j`, `eq[j]` added at `j`,
-`β·eq[j]` one column along and `β²·eq[j]` two along (`beta.square()` as `β·β`). -/
-def chiWeights (eq : ℕ → E) (beta : E) : ℕ → E :=
+`β·eq[j]` one column along and `β²·eq[j]` two along, `betaSq` the value of `beta.square()`. -/
+def chiWeights (eq : ℕ → E) (beta betaSq : E) : ℕ → E :=
   (List.range 1600).foldl (fun out j ↦
     let out := Function.update out j (out j + eq j)
     let out := Function.update out (keccakAlong j 1) (out (keccakAlong j 1) + beta * eq j)
-    Function.update out (keccakAlong j 2) (out (keccakAlong j 2) + beta * beta * eq j))
+    Function.update out (keccakAlong j 2) (out (keccakAlong j 2) + betaSq * eq j))
     fun _ ↦ 0
 
 /-- One column along, back by four. -/
@@ -77,13 +79,13 @@ theorem keccakAlong_lt {j : ℕ} (k : ℕ) (hj : j < 1600) : keccakAlong j k < 1
   simp only [keccakAlong]; omega
 
 /-- One step of `chi_weights` at position `j'`, read at `j`. -/
-theorem chiWeights_step (eq : ℕ → E) (beta : E) (f : ℕ → E) (j' j : ℕ) :
+theorem chiWeights_step (eq : ℕ → E) (beta betaSq : E) (f : ℕ → E) (j' j : ℕ) :
     (let out := Function.update f j' (f j' + eq j')
      let out := Function.update out (keccakAlong j' 1) (out (keccakAlong j' 1) + beta * eq j')
-     Function.update out (keccakAlong j' 2) (out (keccakAlong j' 2) + beta * beta * eq j')) j =
+     Function.update out (keccakAlong j' 2) (out (keccakAlong j' 2) + betaSq * eq j')) j =
       f j + (((if j' = j then eq j' else 0) +
         if keccakAlong j' 1 = j then beta * eq j' else 0) +
-        if keccakAlong j' 2 = j then beta * beta * eq j' else 0) := by
+        if keccakAlong j' 2 = j then betaSq * eq j' else 0) := by
   have d1 : keccakAlong j' 1 ≠ j' := by simp only [keccakAlong]; omega
   have d2 : keccakAlong j' 2 ≠ j' := by simp only [keccakAlong]; omega
   have d3 : keccakAlong j' 2 ≠ keccakAlong j' 1 := by simp only [keccakAlong]; omega
@@ -115,34 +117,49 @@ theorem sum_along (g : ℕ → E) {j k : ℕ} (hj : j < 1600) (hk : k < 5) :
   · intro h; exact absurd (Finset.mem_range.2 (keccakAlong_lt (5 - k) hj)) h
 
 /-- **`chi_weights`' entry `j`**: `eq[j] + β·(eq[j - 1 column] + β·eq[j - 2 columns])`. -/
-theorem chiWeights_apply (eq : ℕ → E) (beta : E) {j : ℕ} (hj : j < 1600) :
-    chiWeights eq beta j =
-      eq j + beta * (eq (keccakAlong j 4) + beta * eq (keccakAlong j 3)) := by
+theorem chiWeights_apply (eq : ℕ → E) (beta betaSq : E) {j : ℕ} (hj : j < 1600) :
+    chiWeights eq beta betaSq j =
+      eq j + beta * eq (keccakAlong j 4) + betaSq * eq (keccakAlong j 3) := by
   have h := (foldl_range_sum (fun f : ℕ → E ↦ f j) (fun out j ↦
     let out := Function.update out j (out j + eq j)
     let out := Function.update out (keccakAlong j 1) (out (keccakAlong j 1) + beta * eq j)
-    Function.update out (keccakAlong j 2) (out (keccakAlong j 2) + beta * beta * eq j))
-    (fun _ ↦ True) _ 1600 (fun f j' _ _ ↦ ⟨trivial, chiWeights_step eq beta f j' j⟩) 1600 le_rfl
+    Function.update out (keccakAlong j 2) (out (keccakAlong j 2) + betaSq * eq j))
+    (fun _ ↦ True) _ 1600 (fun f j' _ _ ↦ ⟨trivial, chiWeights_step eq beta betaSq f j' j⟩) 1600 le_rfl
     (fun _ ↦ 0) trivial).2
   rw [chiWeights, h, zero_add, Finset.sum_add_distrib, Finset.sum_add_distrib,
     Finset.sum_ite_eq' (Finset.range 1600) j eq, sum_along (fun j' ↦ beta * eq j') hj (by norm_num),
-    sum_along (fun j' ↦ beta * beta * eq j') hj (by norm_num)]
+    sum_along (fun j' ↦ betaSq * eq j') hj (by norm_num)]
   simp only [Finset.mem_range, hj, ite_true, Nat.reduceSub]
+
+/-- **On an equality table, `chi_weights` is the statement's `batchWeights`**, with
+`betaSq = β·β`. -/
+theorem chiWeights_eqTable (p : List E) (beta : E) {j : ℕ} (hj : j < 1600) :
+    chiWeights (fun j ↦ (eqTable p).getD j 0) beta (beta * beta) j =
+      (batchWeights p beta).getD j 0 := by
+  rw [chiWeights_apply _ _ _ hj, batchWeights, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (by simpa [keccakBits] using hj)]
+  simp only [Option.map_some, Option.getD_some]
   ring
 
-/-- **On an equality table, `chi_weights` is the statement's `batchWeights`.** -/
-theorem chiWeights_eqTable (p : List E) (beta : E) {j : ℕ} (hj : j < 1600) :
-    chiWeights (fun j ↦ (eqTable p).getD j 0) beta j = (batchWeights p beta).getD j 0 := by
-  rw [chiWeights_apply _ _ hj, batchWeights, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (by simpa [keccakBits] using hj)]
-  rfl
+open ProverAsm.FieldE in
+/-- **`chi_weights` on the prover's `F192`**: `beta.square()` (`FieldE.square`, `toE_square`),
+on `eq_table`'s output (`Mle.eqTableM`, `eqTableM_eq`), is `batchWeights`. -/
+theorem chiWeights_F192 (threads : ℕ) (p : List E) (beta : F192) {j : ℕ} (hj : j < 1600) :
+    chiWeights (fun j ↦ (Mle.eqTableM threads p).getD j 0) beta.toE (square beta).toE j =
+      (batchWeights p beta.toE).getD j 0 := by
+  rw [Mle.eqTableM_eq, toE_square, chiWeights_eqTable p _ hj]
 
 /-! ## `first_claim` -/
 
-/-- **`protocol::first_claim`** (`protocol.rs:59`) with the instance weights `mu`, the Rust's
-`eq_table(r_low)`: the claim valued at zero. -/
-def firstClaim (mu : List E) (point weights : List E) : KeccakClaim :=
-  ⟨0, mu, point, weights⟩
+/-- **`protocol::first_claim`** (`protocol.rs:59`): the claim valued at zero, its instance weights
+`eq_table(r_low)` (`Mle.eqTableM` on `threads` workers). -/
+def firstClaim (threads : ℕ) (rLow point weights : List E) : KeccakClaim :=
+  ⟨0, (Mle.eqTableM threads rLow).toList, point, weights⟩
+
+/-- `first_claim`'s instance weights are the statement's `eqTable`. -/
+theorem firstClaim_mu (threads : ℕ) (rLow point weights : List E) :
+    (firstClaim threads rLow point weights).mu = (eqTable rLow).toList := by
+  rw [firstClaim, Mle.eqTableM_eq]
 
 end
 
