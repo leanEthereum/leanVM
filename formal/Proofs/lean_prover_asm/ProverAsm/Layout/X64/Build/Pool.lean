@@ -24,6 +24,7 @@ namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.TranscriptTier (panicCountAddr)
 open ProverAsm.Commit.X64.Keep (RtK)
 
 @[expose] public section
@@ -31,11 +32,11 @@ open ProverAsm.Commit.X64.Keep (RtK)
 section
 variable [Kraken.Labels]
 
-/-- The bytes the fragment reads of what its start set up: what `PoolReady` reads (`PoolReads`), and the
-`tls_index` at `tlsIndex` that `__tls_get_addr` reads. -/
+/-- The bytes the fragment reads of what its start set up: `PoolReads`, the `tls_index` at `tlsIndex` that
+`__tls_get_addr` reads, and the constant `.LCPI325_0` that `g_powers`' dispatch (D1) reads. -/
 def KeptBytes (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches) (tlsIndex : BitVec 64)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  PoolReads pool wp T cell sc.tbs sc.off d q ∨ InRange tlsIndex 16 q
+  PoolReads pool wp T cell sc.tbs sc.off d q ∨ InRange tlsIndex 16 q ∨ InRange (addrOf ".LCPI325_0") 16 q
 
 /-- **The bytes of `KeptBytes` kept since the start `m0`**: each that was data memory then holds its byte in
 `d`. -/
@@ -70,10 +71,10 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
     fun hw hr => hw.of_agree fun i hi => hs _ (hr i hi) (hw.1 i hi)
   have topo : ∀ k n, k + n ≤ topoBytes → ∀ i < n,
       PoolReads pool wp T cell sc.tbs sc.off d (addrOf topologyLabel + BitVec.ofNat 64 k + BitVec.ofNat 64 i) :=
-    fun k n hkn i hi => .inl (.inr (.inl (inR2 _ (by omega))))
+    fun k n hkn i hi => .inl (.inr (.inl (inR2 _ (by unfold topoBytes at *; omega))))
   have pl : ∀ k n, k + n ≤ poolStaticBytes → ∀ i < n,
       PoolReads pool wp T cell sc.tbs sc.off d (addrOf poolLabel + BitVec.ofNat 64 k + BitVec.ofNat 64 i) :=
-    fun k n hkn i hi => .inl (.inr (.inr (.inl (inR2 _ (by omega)))))
+    fun k n hkn i hi => .inl (.inr (.inr (.inl (inR2 _ (by unfold poolStaticBytes at *; omega)))))
   have pm : ∀ k n, k + n ≤ poolBytes → ∀ i < n,
       PoolReads pool wp T cell sc.tbs sc.off d (pool + BitVec.ofNat 64 k + BitVec.ofNat 64 i) :=
     fun k n hkn i hi => .inl (.inl (.inl (inR2 _ (by omega))))
@@ -113,8 +114,8 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
       w hwk (pm _ 8 (by decide)), w hwl (pm _ 8 (by decide)), fun i hi => hk _ (hmw i hi), hnww,
       fun q hq => hk _ (hiso q (hpm q hq)), w hnp fun i hi => .inl (.inr (.inr (.inr (.inr (inR _ hi)))))⟩,
     ⟨w0, w hcell fun i hi => .inl (.inr (.inr (.inr (.inl (inR _ hi)))))⟩, fun i hi => ?_⟩
-  · exact .inl (.inr (.inl (inR _ (Nat.lt_of_lt_of_le hi (by decide)))))
-  · exact .inl (.inr (.inr (.inl (inR _ (Nat.lt_of_lt_of_le hi (by decide))))))
+  · exact .inl (.inr (.inl (inR _ (by unfold topoBytes; omega))))
+  · exact .inl (.inr (.inr (.inl (inR _ (by unfold poolStaticBytes; omega)))))
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
         fun j hj hm hR => hR (hs _ (.inr ⟨i, hi, inR _ hj⟩) hm),
@@ -135,23 +136,29 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **A byte `PoolReady` reads that was data memory at the start** is none of the runtime's then, not on the
-callees' stack and not the frame's. -/
+callees' stack, not the frame's and not `IN_TASK`. -/
 theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {q : BitVec 64}
     (hq : KeptBytes pool wp T cell sc tlsIndex m0.dmem q) :
-    ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q := by
+    ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + dtpoff) 1 q := by
   have hF := h.frame
+  have hIt : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
+      traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hstk := h.rtPre.1
   have hS0 := hstk.1
   have hsub := Fragment.sub_toNat hS0
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-  rcases hq with (hq | ⟨i, hi, hq⟩) | hq
+  rcases hq with (hq | ⟨i, hi, hq⟩) | hq | hq
   · obtain ⟨hret, hown, -, hreg⟩ := hF.sharedApart.2.2.2 q hq
-    exact ⟨hown, hret, fun hfr => hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩⟩
+    exact ⟨hown, hret, fun hfr => hreg ⟨_, List.mem_append_right _ List.mem_cons_self, hfr⟩,
+      fun hin => hreg ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
   · have hreg : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
     exact ⟨((h.2.2.2.2.1).2.2.2 i hi).2.2.2 q hq, fun hs => hF.stackScratch hs hreg,
-      fun hfr => (hF.byte hfr).2 hreg⟩
+      fun hfr => (hF.byte hfr).2 hreg, fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hreg
+        ⟨_, List.mem_append_left _ hIt, hin⟩⟩
   · -- the `tls_index`, one of `BuildPre`'s regions
     have hr : (tlsIndex, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
@@ -161,27 +168,38 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regions.1 _ hr
     have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    refine ⟨hno j hj, fun hs => Fragment.not_apart hnw hnwS hq hs hap, fun hfr => ?_⟩
+    have hIN : Apart (tb + dtpoff) 1 tlsIndex 16 := (List.pairwise_append.mp h.regions.2).2.2 _ hIt _
+      (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
+    have hnwI : NoWrap (tb + dtpoff) 1 := (h.regions.1 _ (List.mem_append_left _ hIt)).1.1
+    refine ⟨hno j hj, fun hs => Fragment.not_apart hnw hnwS hq hs hap, fun hfr => ?_,
+      fun hin => Fragment.not_apart hnwI hnw hin hq hIN⟩
     rw [hF.inFrag_iff] at hfr
     by_cases hlt : (rspOf m0).toNat ≤ (tlsIndex + BitVec.ofNat 64 j).toNat
     · exact h.apartFrame _ ⟨_, List.mem_singleton_self _, (inRange_iff hnwF).mpr ⟨hlt, hfr.2⟩⟩ ⟨_, hr, hq⟩
     · refine Fragment.not_apart hnw hnwS hq ?_ hap
       rw [inRange_iff hnwS, hsub]
       omega
+  · -- `.LCPI325_0`, one of `BuildPre`'s tables
+    obtain ⟨-, -, hap, hby⟩ := lcpi0_ok (σ := σs) h hS
+    obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+    exact ⟨(hby j hj).1, (hby j hj).2, fun hfr => hap _ ⟨_, List.mem_cons_self, hfr⟩
+      ⟨_, List.mem_singleton_self _, hq⟩, fun hin => hap _ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
+      ⟨_, List.mem_singleton_self _, hq⟩⟩
 
 /-- **A step keeps `PoolReady`'s bytes** when it writes only the runtime's memory (at a state owning only what the
-start's owned or what was not data memory then), unmapped bytes, the callees' stack or the frame. -/
+start's owned or what was not data memory then), unmapped bytes, the callees' stack, the frame or `IN_TASK`. -/
 theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {σ : RtState}
     (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q) {d1 d2 : MachineData}
     (hK : ReadyKept pool wp T cell sc tlsIndex m0 d1) (hk : Kept m0.dmem d1.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d1.dmem d2.dmem W)
-    (hW : ∀ q, W q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q) :
+    (hW : ∀ q, W q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q ∨
+      InRange (tb + dtpoff) 1 q) :
     ReadyKept pool wp T cell sc tlsIndex m0 d2 := by
   intro q hq hsm
   rw [hs q fun hw => ?_, hK q hq hsm]
-  obtain ⟨hno, hret, hfr⟩ := ready_off h hS hq
-  rcases hW q hw with ho | hn | hr | hf
+  obtain ⟨hno, hret, hfr, hit⟩ := ready_off h hS hq
+  rcases hW q hw with ho | hn | hr | hf | hi
   · rcases hσ q ho with ho | hu
     · exact hno ho
     · unfold Unm at hu
@@ -192,6 +210,7 @@ theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff 
     cases this
   · exact hret hr
   · exact hfr hf
+  · exact hit hi
 
 /-- **The pool ready along the fragment**: at a state whose runtime keeps the start's live blocks, owns only what
 the start's owned or what was not data memory then, and keeps `PoolReady`'s bytes. -/
@@ -246,7 +265,33 @@ theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     (hw : writesWithin S' lim = true) : RunB rt σs T pool wp cell sc tlsIndex m0 σ st1.data :=
   ⟨RtK.walkB h hS hA hrs hr.1 hm hlim hw, hr.2.1,
     readyKept_step h hS hr.1.2.2.2.1 hr.2.2 hA.kept (hm.sameOutside_within hA.wf hw) fun _ hq =>
-      .inr (.inr (.inr (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq)))⟩
+      .inr (.inr (.inr (.inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq))))⟩
+
+/-- **`RunB` across a walk that writes only frame bytes and `IN_TASK`.** -/
+theorem RunB.walkT (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {σ : RtState}
+    (hr : RunB rt σs T pool wp cell sc tlsIndex m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
+    (hW : ∀ q, InLim (A.envAt k g st.data) lim q → Fragment.InFrag m0 2888 q ∨ InRange (tb + dtpoff) 1 q) :
+    RunB rt σs T pool wp cell sc tlsIndex m0 σ st1.data := by
+  have hF := h.frame
+  have hs := hm.sameOutside_within hA.wf hw
+  have hIt : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] :=
+    List.mem_append_right _ List.mem_cons_self
+  obtain ⟨-, hno, hga, -⟩ := h.read hIt
+  refine ⟨hr.1.frame (hm.kept_ro hA.wf) hs fun p hp => ?_, hr.2.1,
+    readyKept_step h hS hr.1.2.2.2.1 hr.2.2 hA.kept hs fun q hq => .inr (.inr (.inr (hW q hq)))⟩
+  rcases hW p hp with hf | hi
+  · exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ => False) (fun _ h => h.elim)
+      (fun p h => (hr.1.2.2.2.1 p h).elim .inl fun u => .inr (.inl u)) hf,
+      fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
+  · obtain ⟨j, hj, rfl⟩ := inRange_eq hi
+    refine ⟨fun ho => (hr.1.2.2.2.1 _ ho).elim (hno j hj) fun hu => ?_,
+      fun l hl i hi' he => hga l hl i hi' (he ▸ hi)⟩
+    have := h.read_mapped hIt j hj
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
 
 end
 
