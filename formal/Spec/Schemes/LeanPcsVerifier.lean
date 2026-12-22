@@ -532,17 +532,19 @@ A statement is the `40` bytes that stand for an ordered list of claims, each giv
 bytes (`claimBytes`). Both hashes are Keccak-256. -/
 
 /-- The most claims in a statement. -/
-def maxClaimsPerStatement : Nat := 256
+def maxClaimsPerStatement : Nat := 16
 
 section Statement
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **A `40`-byte hash with a tag**, over `π`: the Keccak-256 hash of the tag, `x` and the byte
-`0`, then the first `8` bytes of that of the tag, `x` and the byte `1`. -/
+/-- **A `40`-byte hash with a tag** of at most `32` bytes, over `π`. With `tag32` the tag then zeros
+to `32` bytes: the Keccak-256 hash of `tag32`, `x` and the byte `0`, then the first `8` bytes of
+that of `tag32`, `x` and the byte `1`. -/
 def h40With (tag x : Bytes) : M Bytes := do
-  let low ← keccak256With π (tag ++ x ++ [0])
-  let high ← keccak256With π (tag ++ x ++ [1])
+  let tag32 := tag ++ List.replicate (32 - tag.length) 0
+  let low ← keccak256With π (tag32 ++ x ++ [0])
+  let high ← keccak256With π (tag32 ++ x ++ [1])
   pure (KeccakHash.digestBytes low ++ (KeccakHash.digestBytes high).take 8)
 
 /-- **The statement of a list of claims**, over `π`: the hash, tagged `leanPCS-statement`, of the

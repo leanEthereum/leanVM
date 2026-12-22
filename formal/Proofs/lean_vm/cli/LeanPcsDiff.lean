@@ -106,8 +106,8 @@ def statement (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let lean := Id.run (statementWith (M := Id) keccakF1600 claims)
   report failures "statement: the two claims' statement is the Rust's" (lean == some rust)
   report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
-  report failures "statement: 257 claims have none"
-    (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 257 claims[0]!))).isNone
+  report failures "statement: 17 claims have none"
+    (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 17 claims[0]!))).isNone
 
 def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.eprintln "usage: lean-pcs-diff <dir>"; return 2
