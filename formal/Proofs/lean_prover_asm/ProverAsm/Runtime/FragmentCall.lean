@@ -18,9 +18,10 @@ precondition gives: `FragmentFrame`, `RtPre` and `Regions`.
 - `OutF`: the fragment's outer memory, what code that dispatches may write from `m0` (`DispatchMem`) but `R`.
 - `RtF`: the runtime along the fragment; `rtF_start` at the start, `RtF.walk` across a walk that writes only
   frame bytes, `RtF.post` after a call that gives it nothing.
-- `FreshF`, `freshF_of_handed`, `freshF_of_fresh`: a block a callee hands out.
-- `callee_off`, `call_eff`: a call entered at the frame's base with `Sr + 8 ≤ S` bytes of stack misses `R`, and
-  its `RtPost` is a `CallEff` with the outer memory `OutF`.
+- `FreshF`, `freshF_of_handed`, `freshF_of_fresh`, `FreshF.post`: a block a callee hands out.
+- `callee_off`, `FreshF.callee_off`, `call_eff`: a call entered at the frame's base with `Sr + 8 ≤ S` bytes of
+  stack misses `R` and the blocks handed out along the fragment, and its `RtPost` is a `CallEff` with the outer
+  memory `OutF`.
 -/
 
 namespace ProverAsm.Runtime.Fragment
@@ -192,6 +193,13 @@ theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Na
     (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshF σ0 σ' m0 b d2 :=
   freshF_of_handed hla0 hk hσ hf.1 hf.2.1 hn
 
+omit [Kraken.Labels] in
+/-- A block handed out along the fragment stays one at a later runtime state that keeps it live, its live blocks
+mapped. -/
+theorem FreshF.post {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 64 × Nat} (h : FreshF σ0 σ m0 b d)
+    (hla : LiveApart σ' d'.dmem) (hkl : KeepsLive σ σ') : FreshF σ0 σ' m0 b d' :=
+  ⟨hkl _ h.1, h.2.1, (hla.2.2 _ (hkl _ h.1)).1, h.2.2.2⟩
+
 /-- `GotApart` of a range holds of its sub-ranges. -/
 theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
     GotApart b k := fun l hl i hi hr => h l hl i hi (hs _ hr)
@@ -227,6 +235,34 @@ theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutF S σ0 pool wp T sc m0 R p :=
   ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (hoff p hk).2.2 hp⟩
 
+/-- **A block handed out along the fragment is off a callee's footprint**: live at `σ` (whose live blocks are
+apart from its memory), and not the callee's stack, which was data memory and none of the runtime's at the
+start (entered at the frame's base with `Sr + 8 ≤ S`). -/
+theorem FreshF.callee_off {rt : Runtime} {σ : RtState} {b : BitVec 64 × Nat} {d d1 : MachineData}
+    (h : FreshF σ0 σ m0 b d) (hla : LiveApart σ d1.dmem) (hRt : RtPre rt S σ0 m0) (hSr : Sr + 8 ≤ S)
+    (hd : rspOf d1 = fragBase m0) {i : Nat} (hi : i < b.2) :
+    ¬ σ.own (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratch d1 Sr (b.1 + BitVec.ofNat 64 i) := by
+  refine ⟨hla.1 b h.1 i hi, fun hs => ?_⟩
+  have hb := (callee_scratch hRt.1 hSr hd hs).1
+  have hS0 := hRt.1.1
+  have hsub := sub_toNat hS0
+  have hl := (rspOf m0).isLt
+  have hr : scratchRet m0 S (b.1 + BitVec.ofNat 64 i) := by
+    unfold scratchRet
+    rw [inRange_iff (by rw [hsub]; have := hRt.1.2.1; omega), hsub]
+    rw [inRange_iff (by rw [hsub]; omega), hsub] at hb
+    omega
+  rcases h.2.2.2.2 i hi with ho | hu
+  · exact hRt.2.2.2.1 _ hr ho
+  · unfold scratchRet at hr
+    have hm : Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := hRt.1.2.2
+    obtain ⟨j, hj, he⟩ := off_of_inRange (by unfold NoWrap; rw [hsub]; have := hRt.1.2.1; omega) hr
+    have := hm j hj
+    rw [← he] at this
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+
 end
 
 end
@@ -253,25 +289,25 @@ theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat
     fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
-runtime at `σ` owning only what the start's owned or what was not data memory then, the cut's regions in `R`,
-its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer memory. -/
+runtime at `σ` owning only what the start's owned or what was not data memory then, the cut's regions none of
+its memory nor the callee's stack (`callee_off` for regions in `R`, `FreshF.callee_off` for blocks handed out
+along the fragment), its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the
+fragment's outer memory. -/
 theorem call_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S)
     (hA : At2 k m0 8 (OutF S σ0 pool wp T sc m0 R) H A P g st)
-    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      InRegions R (b + BitVec.ofNat 64 i))
     (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = fragBase m0)
-    {σ σ' : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {G : BitVec 64 → Prop}
-    {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a) {d2 : MachineData}
-    (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    {σ σ' : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ scratch st1.data Sr (b + BitVec.ofNat 64 i))
+    {G : BitVec 64 → Prop} {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a)
+    {d2 : MachineData} (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim
       (fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) st1.data d2 :=
   CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
     (fun a ha => (hσ a ha).imp_left (outF_own hoff))
-    (fun a ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1)) hG
+    (fun _ ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1)) hG
     (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
-    fun r b n hr i hi => by
-      have hk := callee_off hoff hstk hSr hσ hrsp (hreg r b n hr i hi)
-      exact fun hh => hh.elim hk.1 hk.2
+    fun r b n hr i hi hh => hh.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2
 
 end
 
