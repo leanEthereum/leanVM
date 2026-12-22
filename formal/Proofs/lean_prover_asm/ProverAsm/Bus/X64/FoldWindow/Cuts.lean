@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Field.F192Lanes
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Cuts
 public import Bridge.ProverX64V3Clmul.Code.Bus.FoldScalarClosure2
 
 /-!
@@ -255,8 +256,175 @@ def rw : Cut2 where
   born := [9]
   dirty := [(0, 0, 440)]
 
+/-! ## The row's fold
+
+The row `v` (region 12, `v[k]` the words `3 k` to `3 k + 2`) folded as `v[c] + (v[c] + v[4 + c]) · r`:
+two products (`c = 0, 1`, then `c = 2, 3`), each two elements of three limbs in the lanes 0 and 2
+of three vectors, by Karatsuba's six carry-less products, then reduced. The cuts hold what the
+reduction needs as ghosts. -/
+
+/-- The vector register `r` holding the row's words `o` to `o + 3`. -/
+def vrow (r : RegMm) (o : Nat) : RegMm × List Sym := (r, (List.range 4).map fun j => .load 12 (8 * (o + j)) 8)
+
+/-- The challenge's limb `m` in the lanes 0 and 2. -/
+def chalL (m : Nat) : List Sym := [.load 11 (8 * m) 8, .lit 0, .load 11 (8 * m) 8, .lit 0]
+
+/-- The challenge's limbs `a` and `b` summed, in the lanes 0 and 2. -/
+def chalX (a b : Nat) : List Sym :=
+  [.bin .xor .W64 (.load 11 (8 * a) 8) (.load 11 (8 * b) 8), .lit 0,
+    .bin .xor .W64 (.load 11 (8 * a) 8) (.load 11 (8 * b) 8), .lit 0]
+
+/-- The registers while the row is folded: R8 the challenge. -/
+def rowRegs : List (Reg64 × Sym) :=
+  itRegs.filter (fun p => p.1 != .r8 && p.1 != .rsi && p.1 != .rdx) ++
+    [(.r10, .var 45), (.rdi, .var 46), (.rax, .var 48), (.rcx, .load 10 8 8), (.rdx, rdxS), (.r8, .var 42),
+      (.rsi, .var 42)]
+
+/-- A cut of the row's fold at directive `i`, its vector registers `vr`. -/
+def rowCut (i : Nat) (vr : List (RegMm × List Sym)) : Cut2 := { rw with i := i, regs := rowRegs, vregs := vr }
+
+/-- The first product's unreduced coefficients (directive 204): `c0`, `c1`, `c2` in YMM13, YMM7 and
+YMM11 (ghosts 50, 54, 58), the row, the challenge's limbs and their sums. -/
+def q1 : Cut2 :=
+  rowCut 204 [ProductsInto.Kernel.vg .mm13 50, ProductsInto.Kernel.vg .mm7 54,
+    ProductsInto.Kernel.vg .mm11 58, vrow .mm0 0, vrow .mm2 4, vrow .mm1 8, (.mm4, chalL 0), (.mm5, chalL 1),
+    (.mm6, chalL 2), (.mm8, chalX 1 0), (.mm9, chalX 2 0), (.mm10, chalX 2 1)]
+
+/-- The second product's unreduced coefficients (directive 249): in YMM6, YMM8, YMM4 (ghosts 70,
+74, 78); the first's reduced in YMM3 (limbs 0 and 1, ghosts 62) and YMM7 (limb 2, 66); the
+reduction's nibbles in YMM15; the row. -/
+def q2 : Cut2 :=
+  rowCut 249 [ProductsInto.Kernel.vg .mm3 62, ProductsInto.Kernel.vg .mm7 66,
+    ProductsInto.Kernel.vg .mm6 70, ProductsInto.Kernel.vg .mm8 74, ProductsInto.Kernel.vg .mm4 78,
+    (.mm15, tabV4), vrow .mm0 0, vrow .mm2 4, vrow .mm1 8]
+
+/-- Both products reduced (directive 268): the second's in YMM5 (ghosts 82) and YMM4 (86). -/
+def p2 : Cut2 :=
+  rowCut 268 [ProductsInto.Kernel.vg .mm3 62, ProductsInto.Kernel.vg .mm7 66,
+    ProductsInto.Kernel.vg .mm5 82, ProductsInto.Kernel.vg .mm4 86, vrow .mm0 0, vrow .mm2 4, vrow .mm1 8]
+
+/-- The registers from the row's store on: RBX the run's flag (ghost 102). -/
+def stRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 0), (.rbx, .var 102), (.r13, .var 35), (.r14, .var 36), (.rbp, .var 37), (.r15, .var 38),
+    (.r9, .var 39), (.r11, .var 40), (.r12, .var 41), (.r8, .var 42)]
+
+/-- The row's four scalars (directive 281), folded or the identity: YMM0, YMM2, YMM1 (ghosts 90, 94,
+98); RAX the half's scalars (48); `memcpy` returns to 304. -/
+def st : Cut2 where
+  i := 281
+  rs := rs1
+  regs := stRegs ++ [(.r10, .var 45), (.rdi, .var 46), (.rax, .var 48)]
+  vregs := [ProductsInto.Kernel.vg .mm0 90, ProductsInto.Kernel.vg .mm2 94, ProductsInto.Kernel.vg .mm1 98]
+  words := pushW ++ loopW ++ slotW ++ labW
+  labels := labsAt
+  aliases := al1 ++ [(.var 41, 10, 0), (.var 42, 11, 0)]
+  ro := ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+  ret := 304
+
+/-- The registers the half's `memcpy` spills: the stage's next half at 8 (ghost 46), the slot's
+scalars left at 16 (45), the peek's state at 24 (38), the challenge at 32 (42), the rows at 40
+(41). -/
+def spillW : List Write :=
+  [⟨0, 8, 8, .var 46⟩, ⟨0, 16, 8, .var 45⟩, ⟨0, 24, 8, .var 38⟩, ⟨0, 32, 8, .var 42⟩, ⟨0, 40, 8, .var 41⟩]
+
+/-- After the half's `memcpy` (directive 304): R12 the next run's address (ghost 40), R15 the peeked
+run (39), R13 the next row (35). -/
+def c304 : Cut2 where
+  i := 304
+  rs := rs1
+  regs := [(.rsp, .ptr 0 0), (.rbx, .var 102), (.rbp, .var 37), (.r12, .var 40), (.r13, .var 35),
+    (.r14, .var 36), (.r15, .var 39)]
+  words := pushW ++ loopW ++ slotW ++ spillW ++ labW
+  labels := labsAt
+  aliases := al1
+  ro := ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+
+/-- The slot's stream copy (directive 328); its head's `memcpy` returns to 348. -/
+def c328 : Cut2 where
+  i := 328
+  rs := rs1
+  regs := stRegs
+  words := pushW ++ loopW ++ slotW ++ labW
+  labels := labsAt
+  aliases := al1
+  ro := ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+  ret := 348
+
+/-- The registers the stream copy spills: the bytes after the head at 8 (ghost 104), then R9, R11,
+R8, R12. -/
+def copyW : List Write :=
+  [⟨0, 8, 8, .var 104⟩, ⟨0, 16, 8, .var 39⟩, ⟨0, 24, 8, .var 40⟩, ⟨0, 32, 8, .var 42⟩, ⟨0, 40, 8, .var 41⟩]
+
+/-- The callee-saved registers of the stream copy: R12 the head's bytes (ghost 103). -/
+def copyRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 0), (.rbx, .var 102), (.rbp, .var 37), (.r13, .var 35), (.r14, .var 36), (.r15, .var 38),
+    (.r12, .var 103)]
+
+/-- After the head's `memcpy` (directive 348). -/
+def c348 : Cut2 where
+  i := 348
+  rs := rs1
+  regs := copyRegs
+  words := pushW ++ loopW ++ slotW ++ copyW ++ labW
+  labels := labsAt
+  aliases := al1
+  ro := ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+
+/-- The stream copy's loop (directive 360): RDI the offset (ghost 107), RAX the streamed bytes (108),
+RCX, RDX, RSI the destination after the head (109), the stage 32 bytes after it (110), the
+destination 32 bytes after the head (111); the destination's 64 bytes at the offset (region 12,
+born: the output) and the stage's (region 13, read-only); the frame read-only. -/
+def c360 : Cut2 where
+  i := 360
+  rs := rs1 ++ [(105, 64), (106, 64)]
+  regs := copyRegs ++ [(.r9, .var 104), (.rdi, .var 107), (.rax, .var 108), (.rcx, .var 109),
+    (.rdx, .var 110), (.rsi, .var 111)]
+  words := pushW ++ loopW ++ slotW ++ copyW ++ labW
+  labels := labsAt
+  aliases := al1 ++ [(.bin .add .W64 (.var 109) (.var 107), 12, 0), (.bin .add .W64 (.var 111) (.var 107), 12, 32),
+    (.bin .add .W64 (.var 110) (.var 107), 13, 32)]
+  bounds := [alignFact 12 32]
+  ro := 0 :: ro1 ++ [13]
+  born := [9, 12]
+  dirty := [(0, 0, 440)]
+
+/-- The tail (directive 55): RAX the streamed bytes (ghost 108), R9 the bytes after the head
+(104); the frame read-only from here to the slot's end; the tail's `memcpy` returns to 65. -/
+def c55 : Cut2 where
+  i := 55
+  rs := rs1
+  regs := copyRegs ++ [(.rax, .var 108), (.r9, .var 104)]
+  words := pushW ++ loopW ++ slotW ++ copyW ++ labW
+  labels := labsAt
+  aliases := al1
+  ro := 0 :: ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+  ret := 65
+
+/-- After the tail's `memcpy` (directive 65). -/
+def c65 : Cut2 where
+  i := 65
+  rs := rs1
+  regs := copyRegs.take 6
+  words := pushW ++ loopW ++ slotW ++ copyW ++ labW
+  labels := labsAt
+  aliases := al1
+  ro := 0 :: ro1
+  born := [9]
+  dirty := [(0, 0, 440)]
+
 /-- The cuts' directives. -/
-def cuts : List Nat := [11, 21, 33, 38, 74, 94, 109, 125, 151, 166, 281, 304, 328, 348, 360, 55, 65]
+def cuts : List Nat := [11, 21, 33, 38, 74, 94, 109, 125, 151, 166, 204, 249, 268, 281, 304, 328, 348, 360, 55,
+  65, 388]
 
 end
 
