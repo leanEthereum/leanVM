@@ -132,11 +132,11 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
     simp only [List.cons_append, List.tail_cons, List.nil_append] at this
     rw [this]
     exact regionsApart_of _ _ (by decide)
-  · show (wordOf dmL (off progL 16) 8).log2 ≤ 30
+  · show (wordOf dmL (off progL 16) 8).log2 ≤ 32
     have hp2 : HoldsAt dmL progL (z 16 ++ w 1) := holdL 2 (by decide)
     rw [wordOf_at hp2 16 8 (by decide)]
     decide
-  · show (wordOf dmL (off (execAt sL) 24) 8).log2 ≤ 30
+  · show (wordOf dmL (off (execAt sL) 24) 8).log2 ≤ 32
     rw [execAt_sL, wordOf_at h3 24 8 (by decide)]
     decide
   · intro i hi

@@ -151,15 +151,24 @@ def LayoutOfGot [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Pro
 
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX; the loader's GOT slots of `layoutOfGot`, none of
-them the runtime's. The sizes are those of a run in the verifier's window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`,
-`2^30` rows a table): the code computes `1 << log` and the stack's offsets in 64 bits, which the model's natural
-numbers match only when nothing wraps. -/
+them the runtime's. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
+natural numbers (`Bus.X64.LayoutOf.Bounds`):
+
+- `log_bytecode ≤ 32`: `final_pc = (1 << log_bytecode) - 1 as u32` is computed in 32 bits (`andl $31`, `movl $-1`,
+  `shlxl`, `notl`, assembly lines 111093 to 111097), so it is the model's `2^log_bytecode - 1` only below `2^32`;
+  the caller's program has at most `2^32` instructions (its `u32` index, `cpu/hints.rs:160`);
+- `log_mem ≤ 32` and at most `2^30` rows a table: every stacked column's log-size (`kappa`: `log_mem`,
+  `log_bytecode`, a table's height, `q_keccak`'s height plus its `6` slot bits) is then at most `36`, so each
+  `1 << kappa` (`shlxq`, masked mod 64) and the stack's running sums over its `108` blocks stay below `2^43`.
+
+`layout_of` is called before `prove_execution` checks the stack's size against `MAX_STACKED_LOG`, so these are
+wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`). -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
     LayoutOfGot σ S m ∧
-    logBc ≤ 30 ∧ logMem ≤ 30 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
+    logBc ≤ 32 ∧ logMem ≤ 32 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
 buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
