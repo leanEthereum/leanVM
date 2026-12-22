@@ -99,27 +99,30 @@ def RtMem (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataM
     Prop :=
   σ.own p ∨ (d.get? p).isNone ∨ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
-/-- The byte `p` is in a heap block that is live in `σ'` and was not in `σ`: a block handed out
-between the two. -/
-def NewLive (σ σ' : RtState) (p : BitVec 64) : Prop :=
-  ∃ b ∈ σ'.live, b ∉ σ.live ∧ InRange b.1 b.2 p
+/-- The byte `p` is in a heap block that is live in `σ'` and is no worker's scratch line there
+(`lines'`), and that was not live in `σ` or was a scratch line there (`lines`): a block handed out
+between the two and kept, an old line freed and handed out again included. -/
+def NewLive (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat) (p : BitVec 64) :
+    Prop :=
+  ∃ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) ∧
+    (∀ i < T, b ≠ lineBlock (lines' i)) ∧ InRange b.1 b.2 p
 
 /-- **What a call that may call the runtime leaves unstated**, from the runtime at `σ` with the
 workers' scratches holding `lines`, to the runtime at `σ'`: the scratch stack, and the memory the
 runtime may change (`RtMem`) but for the blocks handed out and still live (`NewLive`), whose
 contents are the caller's. -/
-def RtFrame (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+def RtFrame (S : Nat) (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
     (m : MachineData) (p : BitVec 64) : Prop :=
-  scratch m S p ∨ (RtMem σ T lines m.dmem p ∧ ¬ NewLive σ σ' p)
+  scratch m S p ∨ (RtMem σ T lines m.dmem p ∧ ¬ NewLive σ σ' T lines lines' p)
 
 /-- The trampoline's postcondition on a claim from the runtime at `σ` with the workers' scratches
 holding `lines`, to the runtime at `σ'`: memory is the claim's effect `eff c` up to `Same` outside
 `RtFrame` (the scratch stack and the memory the runtime may change, but for the blocks the claim
 allocates and keeps); the callee-saved registers are kept, and the direction flag is clear. -/
 def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (c : Claim) (m m' : MachineData) :
-    Prop :=
-  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (RtFrame S σ σ' T lines m)) ∧
+    (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat) (c : Claim)
+    (m m' : MachineData) : Prop :=
+  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (RtFrame S σ σ' T lines lines' m)) ∧
     Saved m m' ∧ m'.df = false
 
 /-- The byte `p` is off the runtime's state: not the runtime's memory, no byte of its GOT slots,
@@ -163,7 +166,7 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ RtAt rt σ m.dmem ∧
       TlsScratch σ T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines c m m' ∧
+    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m')
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
@@ -320,7 +323,7 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
   (∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
-      (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' q)) ∧
+      (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m m') ∧ Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
@@ -364,7 +367,7 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : C
   (∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ π.Perm cs ∧ Same d (runClaims eff π m.dmem) ∧
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
-      (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' q)) ∧
+      (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
     RtStep rt T tbs off σ lines σ' lines' m m') ∧ Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its

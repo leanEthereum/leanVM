@@ -275,10 +275,10 @@ the segments' words as the dispatch does, outside the scratch stack and the memo
 change. -/
 theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (BitVec 64 × Nat)}
     {cell : BitVec 64} (hf : FixupsApart fx L cell) {σ σ' : RtState} {T : Nat}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (h : ClaimPost S (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq σ σ' T lines
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : ClaimPost S (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq σ σ' T lines lines'
       ⟨0, (L + w - 1) / w, ww⟩ m m') :
-    FixupsBytes fx L (RtFrame S σ σ' T lines m) m.dmem m'.dmem ∧
+    FixupsBytes fx L (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
@@ -498,10 +498,10 @@ the counts serial as the dispatch does, outside the scratch stack and the memory
 change. -/
 theorem finishCounts_inline {S K P ww : Nat} {tot : BitVec 64} {seg : Nat → BitVec 64}
     {cell : BitVec 64} (hc : CountsApart tot seg K P cell) {σ σ' : RtState} {T : Nat}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (h : ClaimPost S (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq σ σ' T lines
-      ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
-    CountsBytes tot seg K P (RtFrame S σ σ' T lines m) m.dmem m'.dmem ∧
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : ClaimPost S (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq σ σ' T
+      lines lines' ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
+    CountsBytes tot seg K P (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
