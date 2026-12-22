@@ -79,6 +79,71 @@ def c3 : Cut2 where
   labels := labs3
   ro := [1, 4, 5, 6, 7, 8]
 
+/-! ## S3's other cuts and D3's start -/
+
+/-- The words of S3's cuts after the windows' copies: `IN_TASK` clear (1559), `232(%rsp)` the `KECCAK` states'
+length `50 · steps` (ghost 62 the shift), `1680(%rsp)` `q_keccak`'s window's buffer (ghost 77, taken at 1752). -/
+def w3L : List Write :=
+  w3 ++ [⟨2, 0, 1, .lit 0⟩, ⟨0, 240, 8, .bin .shl .W64 (.lit 50) (.var 62)⟩, ⟨0, 1688, 8, .var 77⟩]
+
+/-- **The spare slots' loop, past its bound check** (1781): RDI the window's index (ghost 73, below `210`), R8 the
+loop's counter plus `88` (74), RAX what is left of `q_keccak`'s window (75), RCX the next slot's buffer (76), RSI a
+slot's bytes `8 · steps`, RBX the windows, R11 the execution, R12 the `Blocks`' length (29), R13 `steps`, R14
+`N_COLUMNS`. -/
+def c3L : Cut2 where
+  i := 1781
+  rs := rs3
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 75), (.rbx, .ptr 3 0), (.rcx, .var 76),
+    (.rsi, .bin .mul .W64 (.var 63) (.lit 8)), (.rdi, .var 73), (.r8, .var 74), (.r11, .ptr 1 0), (.r12, .var 29),
+    (.r13, .var 63), (.r14, .lit nCols)]
+  words := w3L
+  bounds := frameAligned ++ [(.var 73, nCols)]
+  dirty := c3.dirty
+  born := c3.born
+  labels := labs3
+  ro := c3.ro
+
+/-- `1704(%rsp)`: the execution's word `240` (ghost 78), the `KECCAK` rows, checked equal to the `Blocks`' length. -/
+def wBL : List Write := [⟨0, 1712, 8, .var 78⟩]
+
+/-- The blocks of `512` rows, `⌈rows / 512⌉` (R15 from 1815). -/
+def nBlk : Sym := .bin .shr .W64 (.bin .add .W64 (.var 29) (.lit 511)) (.lit 9)
+
+/-- **After `block_lanes_into`** (1829): RBP the rows rounded up to a power of two, at least `512` (ghost 88), RBX
+its blocks (89), R13 its log (90), R14 `64` less it (91), R15 the blocks; `block_lanes_into`'s result at
+`2192(%rsp)` (ghosts 83 to 85). -/
+def c3B : Cut2 where
+  i := 1829
+  rs := rs3
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 89), (.rbp, .var 88), (.r12, .var 29), (.r13, .var 90), (.r14, .var 91),
+    (.r15, nBlk)]
+  words := w3L ++ wBL ++ [⟨0, 2200, 8, .var 83⟩, ⟨0, 2208, 8, .var 84⟩, ⟨0, 2216, 8, .var 85⟩]
+  bounds := frameAligned
+  dirty := c3.dirty
+  born := c3.born
+  labels := labs3
+  ro := c3.ro
+
+/-- **D3's start** (1856), `write_committed`'s `run`: RAX `&304(%rsp)`, RBX and RBP as at `c3B` (89, 88), R12 the
+rows, R13 the padding block's buffer if any (ghost 87), R15 the blocks; the padding's `Vec` at `160(%rsp)` (its
+capacity, `-1` for none, ghost 81), `848(%rsp)` (buffer or `0`, 82; length, 83), `296(%rsp)` and `2136(%rsp)` the
+rounded rows' log (90), `304(%rsp)` the depth `12`. -/
+def cD3 : Cut2 where
+  i := 1856
+  rs := rs3
+  regs := [(.rsp, .ptr 0 8), (.rax, .ptr 0 312), (.rbx, .var 89), (.rbp, .var 88), (.r12, .var 29), (.r13, .var 87),
+    (.r15, nBlk)]
+  words := w3L ++ wBL ++ [⟨0, 168, 8, .var 81⟩, ⟨0, 304, 8, .var 90⟩, ⟨0, 312, 8, .lit 12⟩, ⟨0, 856, 8, .var 82⟩,
+    ⟨0, 864, 8, .var 83⟩, ⟨0, 2144, 8, .var 90⟩]
+  bounds := frameAligned
+  dirty := c3.dirty
+  born := c3.born
+  labels := labs3
+  ro := c3.ro
+
+/-- S3's cuts' directives. -/
+def cuts3 : List Nat := [1781, 1829, 1856] ++ stopSites
+
 end
 
 end ProverAsm.Layout.X64.Build
