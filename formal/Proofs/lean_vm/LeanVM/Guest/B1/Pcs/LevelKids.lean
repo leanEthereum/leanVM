@@ -15,10 +15,10 @@ import Mathlib.Tactic.IntervalCases
 # `pcs_level`'s callees
 
 `completeAt_flatGRBK` takes the callees complete by trees of one predicate. Here each callee of
-`pcs_level` but its positions' arm is so, at the accepted level `H`, by trees of `LevelKidT`: the
-fold rounds (`levelKid_fold`), the out-of-domain point (`levelKid_ood`), `is_zero`
-(`levelKid_isZero`), the tree (`levelKid_tree`) and `pcs_power` (`levelKid_power`), each within the
-bound of its entry of the level's shape.
+`pcs_level` is so, at the accepted level `H`, by trees of `LevelKidT`: the fold rounds
+(`levelKid_fold`), the out-of-domain point (`levelKid_ood`), the positions (`levelKid_pos`, their
+windows' pointers `levelWinPtrs`), `is_zero` (`levelKid_isZero`), the tree (`levelKid_tree`) and
+`pcs_power` (`levelKid_power`), each within the bound of its entry of the level's shape.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -97,6 +97,48 @@ theorem levelKid_ood {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 <
   rw [← oodArms_eq', ha]
   exact CompleteAtFBT.monoN hc fun rd t rets hn _ hT ↦
     ⟨1, by omega, by rw [hn, ← ha, oodArms_eq']; rfl, hT⟩
+
+/-- **The windows' pointers the positions' arm leaves in the query records**, the arm entered at
+`p` with the helper's loop `loop`: position `k`'s is into the run of squeeze `k / (192 / d)`'s
+decoder. -/
+def levelWinPtrs (n i : ℕ) (loop : FnId) (p : ℕ) : List E :=
+  (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
+    qwPtrAt LeanVM.Guest.B2C.cert (Whir.dqwName (levelDepth n i) (levelCapDepth n i))
+      (lpDecPos LeanVM.Guest.B2C.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
+        (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) p
+        (k / (192 / levelDepth n i)))
+      (levelDepth n i) (levelCapDepth n i) (k % (192 / levelDepth n i))
+
+/-- **The positions' arm**, with `loop` the helper's loop, on words that hold, the arm entered at
+`p`, the run of the query grind's permutation at `rE`, every squeeze's positions at `bufE`, from
+`qWins` the pointers to the arm's decoders' runs, and the tables. -/
+theorem levelKid_pos {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+    (H : LevelHonest) {v : ℕ}
+    (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
+      LeanVM.Guest.B2C.fs = some v) :
+    ∃ loop : FnId, ∀ (rE bufE sqE : ℕ) (L : ℕ → Layout),
+      (∀ p, (rE, cellsList (H.Q (levelVars n i))) ∈ L p) →
+      (∀ p, (bufE, levelPosW H n i) ∈ L p) →
+      (∀ p, (bufE + qWins, levelWinPtrs n i loop p) ∈ L p) →
+      (∀ p, (sqE, expTabAllWords) ∈ L p) →
+      CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+        (positionsArms.getD (levelPair n i) 0) L
+        [challengeOf (H.Q (levelVars n i)), ptr rE, ptr bufE, ptr sqE * gen ^ winTabAt,
+          gen ^ levelSqueezes n i]
+        (fun p rets Lout ↦
+          rets = [lpLast LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+            (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
+            (levelCapDepth n i) p (ptr rE)] ∧
+          Lout = lpRuns LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+            (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
+            (levelCapDepth n i) (H.Q (levelVars n i)) (H.word (levelVars n i)) p)
+        (LevelKidT H n i) v := by
+  obtain ⟨loop, h⟩ := pcs_positions_at h16 h32 hi hv
+  refine ⟨loop, fun rE bufE sqE L hrun hpos hwins hsq ↦ ?_⟩
+  have hc := h (H.Q (levelVars n i)) rE bufE sqE L hrun hpos hwins hsq
+  rw [← positionsArms_eq]
+  exact CompleteAtFBT.monoN hc fun rd t rets hn _ hT ↦
+    ⟨2, by omega, by rw [hn, positionsArms_eq]; rfl, hT⟩
 
 /-- **`is_zero`** of `λ`. -/
 theorem levelKid_isZero {n i : ℕ} (H : LevelHonest) {v : ℕ}
