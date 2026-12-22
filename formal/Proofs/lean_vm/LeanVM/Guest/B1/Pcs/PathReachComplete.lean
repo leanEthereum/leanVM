@@ -128,25 +128,25 @@ theorem ppReach_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd)
       exact mem_ppReachLoads.mpr (Or.inl (List.Mem.tail _ (List.Mem.head _)))
   · -- the tie
     by_cases h0 : c = 0
-    · rw [if_pos h0]
+    · rw [ite_eq_left h0]
       exact blockIn_cons.mpr ⟨stmtIn_atom rfl (hσ.first h0), blockIn_cons.mpr
         ⟨stmtIn_atom rfl (assertEq_holds (by rw [hσ.xi_eq, hfirst h0, hσ.first h0, word_one])),
           blockIn_nil⟩⟩
     · obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := hσ.capTie h0
       have hlt := hpx h0
-      rw [if_neg h0]
+      rw [ite_eq_right h0]
       refine blockIn_cons.mpr ⟨?_, blockIn_cons.mpr ⟨stmtIn_atom rfl t2, blockIn_cons.mpr
         ⟨stmtIn_atom rfl ?_, blockIn_cons.mpr ⟨?_, blockIn_cons.mpr ⟨stmtIn_atom rfl ?_,
           blockIn_nil⟩⟩⟩⟩⟩
       · rw [stmtIn_load, hσ.prev_eq, t1]
         refine mem_ppReachLoads.mpr (Or.inr (Or.inl ?_))
-        rw [if_neg h0]
+        rw [ite_eq_right h0]
         exact List.Mem.head _
       · show σ (.n (ppF + 3)) = σ (.n ppF) * σ (.n (ppF + 2))
         rw [t3, hσ.idx, t2]
       · rw [stmtIn_load, t1, t4]
         refine mem_ppReachLoads.mpr (Or.inr (Or.inl ?_))
-        rw [if_neg h0]
+        rw [ite_eq_right h0]
         exact List.Mem.tail _ (List.Mem.head _)
       · exact rangeCheck_holds hlow hx hlt t4
           (by rw [t3]; exact gen_pow_mul_oqGInv (by omega)) t5 t6 t7
@@ -247,12 +247,12 @@ theorem ppReachVal_at :
   have hwins : ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
       ppWins = wins := by
     have h := val (ppF - 1) (by decide)
-    rw [ppReachF, if_pos (by decide)] at h
+    rw [ppReachF, ite_eq_left (by decide)] at h
     exact h
   have hidx : ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
       (.n ppF) = gen ^ x := by
     have h := val ppF (by omega)
-    rw [ppReachF, if_neg (lt_irrefl _), if_pos rfl] at h
+    rw [ppReachF, ite_eq_right (lt_irrefl _), ite_eq_left rfl] at h
     exact h
   have tie : ∀ k, ppF + 1 + k < ppReachK c →
       ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
@@ -260,7 +260,7 @@ theorem ppReachVal_at :
       (if c = 0 then [word 1 0]
         else [pwins, oqGInv, gen ^ x * oqGInv, gen ^ px, (rcLow rd px x).1, (rcLow rd px x).2.1,
           (rcLow rd px x).2.2]).getD k 0 := fun k hk ↦ by
-    rw [val _ (by omega), ppReachF, if_neg (by omega), if_neg (by omega), if_pos hk,
+    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hk,
       Nat.add_sub_cancel_left]
   have tl : ∀ k,
       ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
@@ -268,8 +268,8 @@ theorem ppReachVal_at :
       [flags * gen ^ x, word 1 0, gen ^ x * gen ^ x, gen ^ x * gen ^ x * gen ^ x,
         cap * gen ^ (3 * x), (digestOdd top).getD 0 0, (digestOdd top).getD 1 0,
         (digestOdd top).getD 2 0, word 1 0, word 0 0].getD k 0 := fun k ↦ by
-    rw [val _ (by omega), ppReachF, if_neg (by omega), if_neg (by omega), if_neg (by omega),
-      if_neg (by omega), Nat.add_sub_cancel_left]
+    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega), Nat.add_sub_cancel_left]
   exact
     { leaf_eq := ppFrame_arg (by decide)
       rec_eq := ppFrame_arg (by decide)
@@ -281,23 +281,23 @@ theorem ppReachVal_at :
       idx := hidx
       first := fun h0 ↦ by
         have h := tie 0 (by omega)
-        rw [if_pos h0] at h
+        rw [ite_eq_left h0] at h
         exact h
       capTie := fun h0 ↦ by
-        have hK8 : ppReachK c = ppF + 8 := if_neg h0
+        have hK8 : ppReachK c = ppF + 8 := ite_eq_right h0
         have t : ∀ k < 7,
             ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
               (.n (ppF + 1 + k)) =
             [pwins, oqGInv, gen ^ x * oqGInv, gen ^ px, (rcLow rd px x).1, (rcLow rd px x).2.1,
               (rcLow rd px x).2.2].getD k 0 := fun k hk ↦ by
           have h := tie k (by omega)
-          rw [if_neg h0] at h
+          rw [ite_eq_right h0] at h
           exact h
         exact ⟨t 0 (by omega), t 1 (by omega), t 2 (by omega), t 3 (by omega), t 4 (by omega),
           t 5 (by omega), t 6 (by omega)⟩
       walk := pwHonest_of fun o ho ↦ by
-        rw [val _ (by omega), ppReachF, if_neg (by omega), if_neg (by omega), if_neg (by omega),
-          if_pos (by omega), Nat.add_sub_cancel_left]
+        rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+          ite_eq_left (by omega), Nat.add_sub_cancel_left]
       flag := tl 0
       one := tl 1
       sq := tl 2
@@ -459,12 +459,12 @@ theorem ppSameVal_at :
   have hwins : ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
       ppWins = wins := by
     have h := val (ppF - 1) (by decide)
-    rw [ppSameF, if_pos (by decide)] at h
+    rw [ppSameF, ite_eq_left (by decide)] at h
     exact h
   have hpw : ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
       (.n ppF) = pwins := by
     have h := val ppF (by omega)
-    rw [ppSameF, if_neg (lt_irrefl _), if_pos rfl] at h
+    rw [ppSameF, ite_eq_right (lt_irrefl _), ite_eq_left rfl] at h
     exact h
   have tl : ∀ k,
       ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
@@ -472,7 +472,7 @@ theorem ppSameVal_at :
       [fold, fold, pleaf, (digestOdd d).getD 0 0, (digestOdd d).getD 0 0,
         (digestOdd d).getD 1 0, (digestOdd d).getD 1 0, (digestOdd d).getD 2 0,
         (digestOdd d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD k 0 := fun k ↦ by
-    rw [val _ (by omega), ppSameF, if_neg (by omega), if_neg (by omega), if_neg (by omega),
+    rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
       Nat.add_sub_cancel_left]
   exact
     { leaf_eq := ppFrame_arg (by decide)
@@ -484,10 +484,10 @@ theorem ppSameVal_at :
         have e1 : (ppF + 1 + 2 * j - (ppF + 1)) / 2 = j := by omega
         have e2 : (ppF + 2 + 2 * j - (ppF + 1)) / 2 = j := by omega
         constructor
-        · rw [val _ (by omega), ppSameF, if_neg (by omega), if_neg (by omega),
-            if_pos (by omega), e1]
-        · rw [val _ (by omega), ppSameF, if_neg (by omega), if_neg (by omega),
-            if_pos (by omega), e2]
+        · rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega),
+            ite_eq_left (by omega), e1]
+        · rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega),
+            ite_eq_left (by omega), e2]
       fold := ⟨tl 0, tl 1⟩
       pleaf := tl 2
       node := fun j hj ↦ by
