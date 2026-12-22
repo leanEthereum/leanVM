@@ -307,7 +307,7 @@ def bsLin (qN b0 pt : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Layout 
 
 /-- `batch_sumcheck__L23`'s body: a straight leaf returning the address of its one frame run. -/
 theorem bs_runLeaf : B1.RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 957 934 958 0 13 :=
-  runLeafOk_of (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl) (by decide +kernel)
+  runLeafOk_of find% «batch_sumcheck__L23» (by decide +kernel)
 
 /-- **`batch_sumcheck__L23`, placed**: from the last row's permutation's run, returning its own run of
 its last state and `bsRun`'s claim. -/

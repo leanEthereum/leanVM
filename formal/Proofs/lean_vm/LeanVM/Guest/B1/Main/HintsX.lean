@@ -133,12 +133,12 @@ def dupPre (f : FnId) : List Stmt := [
 theorem loop0_found : coreProgram.find? (fn_idx% «main_loop0») = some fn% «main_loop0» ∧
     (fn% «main_loop0»).params = [.n (val% «main_loop0» "xd"), .n (val% «main_loop0» "bound"), .n (val% «main_loop0» "lx_table"), .n (val% «main_loop0» "n_lx_g")] ∧
     (fn% «main_loop0»).body = dupPre (fn_idx% «main_loop0») ⧺ [.ret []] :=
-  ⟨coreProgram_find?_at (j := idx% «main_loop0») rfl, rfl, rfl⟩
+  ⟨find% «main_loop0», rfl, rfl⟩
 
 theorem loop1_found : coreProgram.find? (fn_idx% «main_loop1») = some fn% «main_loop1» ∧
     (fn% «main_loop1»).params = [.n (val% «main_loop1» "xd"), .n (val% «main_loop1» "bound"), .n (val% «main_loop1» "lean_sphincs_table"), .n (val% «main_loop1» "n_lean_sphincs_g")] ∧
     (fn% «main_loop1»).body = dupPre (fn_idx% «main_loop1») ⧺ [.ret []] :=
-  ⟨coreProgram_find?_at (j := idx% «main_loop1») rfl, rfl, rfl⟩
+  ⟨find% «main_loop1», rfl, rfl⟩
 
 theorem hintAddrs_ite_call {σ : Val} {p : Prop} [Decidable p] {f : FnId} {a r : List V} :
     Ev.hintAddrs σ (if p then .skip f a else .call f a r) = [] := by
@@ -209,7 +209,7 @@ def l5HPre : List Stmt := l5Pre ++ [l5Tail]
 theorem loop4_found : coreProgram.find? (fn_idx% «main_loop6») = some fn% «main_loop6» ∧
     (fn% «main_loop6»).params = (List.range 14).map V.n ∧
     (fn% «main_loop6»).body = l5HPre ⧺ [.ret []] :=
-  ⟨coreProgram_find?_at (j := idx% «main_loop6») rfl, rfl, rfl⟩
+  ⟨find% «main_loop6», rfl, rfl⟩
 
 /-- **An iteration of the children's loop**: its carried claim's words lie in the table's `24·c`
 words, its DA digest's it loads, and its tail call is the next child's, below `c`. -/

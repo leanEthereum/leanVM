@@ -70,10 +70,10 @@ theorem splicePops_callIf {rd : Reader} {σ : Val} (c : V) (f : FnId) (args : Li
 /-! ## `main_loop4`'s statements -/
 
 theorem find_loop3' : coreProgram.find? fn_idx% «main_loop4» = some fn% «main_loop4» :=
-  coreProgram_find?_at (j := idx% «main_loop4») rfl
+  find% «main_loop4»
 
 theorem find_sp_layer' : coreProgram.find? fn_idx% «sp_layer» = some fn% «sp_layer» :=
-  coreProgram_find?_at (j := idx% «sp_layer») rfl
+  find% «sp_layer»
 
 /-- A loop helper's call from `g^i` to `g^e`, `i < e < 2^64 - 1`, satisfies `LoopPre`. -/
 theorem loopPre_pow {i e : ℕ} (hie : i < e) (he : e < 2 ^ 64 - 1) (rest : List E) :

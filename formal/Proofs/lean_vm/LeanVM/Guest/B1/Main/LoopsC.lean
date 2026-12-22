@@ -55,10 +55,10 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 /-! ## The callees' contracts -/
 
 theorem find_loop2 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
-  coreProgram_find?_at (j := idx% «main_loop3») rfl
+  find% «main_loop3»
 
 theorem find_loop3 : coreProgram.find? fn_idx% «main_loop4» = some fn% «main_loop4» :=
-  coreProgram_find?_at (j := idx% «main_loop4») rfl
+  find% «main_loop4»
 
 /-- **`main_loop3`'s run gives `Loop2Out`**, from the check's statement (`seg` its statements,
 `l2Seg`): its body is the prelude, the check, the epilogue; the prelude's atoms hold first, the check

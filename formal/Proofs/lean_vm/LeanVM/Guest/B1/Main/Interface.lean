@@ -272,11 +272,11 @@ def l3Args (σ : Val) : List E :=
 /-! ## The functions, found -/
 
 theorem find_main : coreProgram.find? fn_idx% «main» = some fn% «main» :=
-  coreProgram_find?_at (j := idx% «main») rfl
+  find% «main»
 
 theorem find_aggregate_claims : coreProgram.find? fn_idx% «aggregate_claims» = some fn% «aggregate_claims»
     :=
-  coreProgram_find?_at (j := idx% «aggregate_claims») rfl
+  find% «aggregate_claims»
 
 end
 end LeanVM.Guest.B1.Main

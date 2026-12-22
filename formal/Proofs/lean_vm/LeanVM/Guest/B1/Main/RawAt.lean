@@ -128,7 +128,7 @@ theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (w
 /-! ## `main_loop3` -/
 
 theorem find_loop2' : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
-  coreProgram_find?_at (j := idx% «main_loop3») rfl
+  find% «main_loop3»
 
 theorem l2_params : (fn% «main_loop3»).params = (List.range 5).map V.n := by decide +kernel
 

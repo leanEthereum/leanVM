@@ -341,7 +341,7 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
 /-! ## The body's shape -/
 
 theorem find_l0 : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some fn% «aggregate_claims_loop0» :=
-  coreProgram_find?_at (j := idx% «aggregate_claims_loop0») rfl
+  find% «aggregate_claims_loop0»
 
 theorem l0_loop : coreProgram.loop fn_idx% «aggregate_claims_loop0» = true := by
   rw [Program.loop_of_find? find_l0]; decide +kernel

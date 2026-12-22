@@ -302,7 +302,7 @@ def LayersOfV (Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop)
       Layers rd σ (layersOf σ V)
 
 theorem find_verify_sub : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify_sub» :=
-  coreProgram_find?_at (j := idx% «verify_sub») rfl
+  find% «verify_sub»
 
 /-- Child `c`'s `verify_sub` valuation, off the frame map. -/
 noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : Val :=
