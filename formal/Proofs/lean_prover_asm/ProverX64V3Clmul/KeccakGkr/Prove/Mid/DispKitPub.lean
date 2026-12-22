@@ -165,14 +165,23 @@ structure AtHead (K : DispSite) (k : Nat) (c : Call) (A : Cut2)
   nLt : n < 2 ^ 64
   away : Away k c A P g st0 W lines bl σc st.data
 
+/-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
+`16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
+callees' stack below the frame. -/
+def DispW [Kraken.Labels] (K : DispSite) (c : Call) (d0 : MachineData) (q : BitVec 64) : Prop :=
+  q = c.X.it ∨ InRange c.base 16 q ∨ (∃ s ∈ K.slots, InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q) ∨
+    (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨ InRange c.lo (c.S - 8) q
+
 /-- **What the publication did to memory** from the head's `d0` to `d`: data memory kept; changed
 only at `IN_TASK`, the frame's bytes, the pool's memory (`PoolMem`, with two threads) and the
-callees' stack below the frame; `IN_TASK` set; the frame's slots `K.slots`. -/
+callees' stack below the frame; the frame but `DispW` kept; `IN_TASK` set; the frame's slots
+`K.slots`. -/
 structure PubKeep (K : DispSite) (c : Call) (d0 : MachineData) (d : DataMem) : Prop where
   kept : Kept d0.dmem d
   same : SameOutside d0.dmem d (fun q ↦ q = c.X.it ∨ InRange c.base 2016 q ∨
     (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨ InRange c.lo (c.S - 8) q)
   it : d.get? c.X.it = some 1
+  frame : ∀ q, ¬ DispW K c d0 q → InRange c.base 2016 q → d.get? q = d0.dmem.get? q
   slots : ∀ s ∈ K.slots, WordAt d (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
 
 /-- **At `drain`'s entry**, from the head's `d0`, `n` tasks, `Sd` bytes of stack for the claims:
@@ -211,6 +220,20 @@ structure AtTramp (K : DispSite) (k : Nat) (c : Call) (n : Nat) (d0 : MachineDat
     st.data.dmem.get? q = d0.dmem.get? q
   regs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c d0
 
+/-- **At the inline path's head** (`K.inl`, fewer than two tasks or threads): RSP region `0`'s
+`16`, the direction flag clear, `PubKeep` with the pool's memory the head's, `nS` still the count,
+`K.callRegs`. A site whose inline path is not a trampoline's call (`fold_reduce`'s) goes on from
+here itself. -/
+structure AtInl (K : DispSite) (k : Nat) (c : Call) (n : Nat) (d0 : MachineData)
+    (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + K.inl)
+  rsp : rspOf st.data = c.base + 16#64
+  df : st.data.df = false
+  keep : PubKeep K c d0 st.data.dmem
+  pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
+    st.data.dmem.get? q = d0.dmem.get? q
+  regs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c d0
+
 /-- **No task**: at `K.clear`, RSP region `0`'s `16`, the direction flag clear, `PubKeep` with the
 pool's memory the head's, `K.outRegs`. -/
 structure AtEmpty (K : DispSite) (k : Nat) (c : Call) (d0 : MachineData) (st : MachineState) :
@@ -224,7 +247,7 @@ structure AtEmpty (K : DispSite) (k : Nat) (c : Call) (d0 : MachineData) (st : M
   regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
 
 /-- **The publication** (the kit's theorem `pub_spec` proves it): from the head, the machine reaches `drain`'s entry (two threads, two
-tasks), the trampoline's entry (fewer, a task at least) or the clear with no task. `Sd`: the claims'
+tasks) or the inline path's head (fewer). `Sd`: the claims'
 stack below `drain`'s frame, within the call's. -/
 def PubSpec {code : List Directive} {K : DispSite} (_D : DispCode code K) (k : Nat) (c : Call)
     (n Sd Sw : Nat) : Prop :=
@@ -233,7 +256,7 @@ def PubSpec {code : List Directive} {K : DispSite} (_D : DispCode code K) (k : N
     (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
     (σc : RtState) (st : MachineState), AtHead K k c A P g st0 W lines bl σc n st →
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
-      AtTramp K k c n st.data st' ∨ AtEmpty K k c st.data st') st
+      AtInl K k c n st.data st') st
 
 end
 
