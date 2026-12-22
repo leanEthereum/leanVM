@@ -305,6 +305,24 @@ omit [DecidableEq A] in
 theorem gOf_none {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
 
+omit [Kraken.Labels] in
+/-- The checks of a list of facts, in two parts (a kernel check per part). -/
+theorem factsOk_split {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)} {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (n : Nat)
+    (h1 : factsOk R σ F (F'.take n) accSpec = true) (h2 : factsOk R σ F (F'.drop n) accSpec = true) :
+    factsOk R σ F F' accSpec = true := by
+  rw [← List.take_append_drop n F']
+  simp only [factsOk, List.all_append, Bool.and_eq_true] at h1 h2 ⊢
+  exact ⟨h1, h2⟩
+
+omit [Kraken.Labels] in
+/-- The checks of the facts from `a` on: the `n` from `a`, then those from `a + n` on. -/
+theorem factsOk_drop {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
+    {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (a n : Nat)
+    (h1 : factsOk R σ F ((F'.drop a).take n) accSpec = true)
+    (h2 : factsOk R σ F (F'.drop (a + n)) accSpec = true) :
+    factsOk R σ F (F'.drop a) accSpec = true :=
+  factsOk_split n h1 (by rw [List.drop_drop]; exact h2)
+
 /-- **The target cut's facts**, from the source's and the checks. -/
 theorem factsOk_inv (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
     {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (hok : factsOk R σ F F' accSpec = true)
