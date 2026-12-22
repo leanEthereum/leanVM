@@ -14,8 +14,8 @@ F` for a list whose positions are `F`'s body's; `--suggest` lists the candidates
 and classifies every integer literal outside comments:
 
 * `value`: the argument of `.n`/`V.n`, a numeral or a sum of numerals: written `val% «f» "name"`,
-  the value's source name (`acc`; `g.acc` through the inlined callee `g`; `acc@2` the second value
-  named `acc`) or, without one, its expansion path (`guest-core --names`); `value (family)`: in a
+  the value's name in `scripts/val-names/names.tsv` (one without a name is flagged: `gen.py --name`
+  gives it one); `value (family)`: in a
   template tied to up to six specializations of one source function (`f__L…`) that all name the
   value alike, `val% «f__L0» «f__L1» "name"`;
 * `stride`: a numeral next to `*` in a parametric index `.n (17 + 7 * j)`, left as it is (the
@@ -52,28 +52,24 @@ import os, re, subprocess, sys
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import coredata  # noqa: E402
 
-SPATH = {}
+import gen  # noqa: E402
+
+SPATH, BODY = {}, {}  # each function's named positions, and its body (`gen.Body`)
 
 
 def load_names(dump):
-    text = open(dump, encoding="utf-8").read() if dump else subprocess.run(
-        [os.path.join(".lake", "build", "bin", "guest-core"), "--names"], check=True,
-        capture_output=True, text=True).stdout
-    vals, src, stmts = {}, {}, {}
-    for line in text.splitlines():
-        f, kind, i, n = line.split("\t")
-        {"v": vals, "n": src, "s": stmts}[kind].setdefault(f, {})[int(i)] = n
-    # a statement by the source name of the first value it names, where that has one (its path kept,
-    # for the citations that spell it)
-    for f, t in stmts.items():
-        SPATH[f] = {n: k for k, n in t.items()}
-        idx = {n: i for i, n in vals.get(f, {}).items()}
-        for k, n in t.items():
-            if n in idx and src.get(f, {}).get(idx[n], "ret") != "ret": t[k] = src[f][idx[n]]
-    # a value's source name where it has one, else its expansion path
-    for f, t in src.items():
-        for i, n in t.items():
-            vals[f][i] = n
+    """The names of `names.tsv` by function: of a value by number, of a statement by position."""
+    rows, vals, stmts = gen.read_rows(), {}, {}
+    BODY.update(gen.bodies(dump))
+    for f, b in BODY.items():
+        # a value of two names by the plainer one, a source name before a path (`s3.u0.s1#0`)
+        named = sorted(((n, v) for n, r in rows.get(f, {}).items() if (v := b.find(r)[0]) is not None),
+                       key=lambda x: ("#" in x[0], x[0]), reverse=True)
+        vals[f] = {v: n for n, v in named}
+        values = {n: v for n, v in named}
+        SPATH[f] = {n: gen.statement(b, values, n) for n in values}
+        stmts[f] = {k: n for n, k in SPATH[f].items()}
+        if b.ret is not None: stmts[f][b.ret] = "ret"
     return vals, stmts
 
 
@@ -413,7 +409,9 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
         ns = set()
         for g in fs:
             t = vals.get(g, {})
-            if k >= len(t): return None, f"{kind} past {g}'s {len(t)}"
+            if k not in t:
+                n = len(BODY[g].at) if g in BODY else 0
+                return None, (f"{kind} past {g}'s {n}" if k >= n else f"{kind} {k} of {g} has no name (gen.py --name)")
             ns.add(t[k])
         if len(ns) > 1: return None, f"{kind}: its names differ in " + ",".join(fs)
         return ns.pop(), None
@@ -574,11 +572,12 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
 
     def pos_name(f, k):
         """Statement `k`'s name; one that names no new value, `NAME+d`: `d` statements past the last
-        named one (`gen.py` checks the ones between name none)."""
+        named one, none of them naming a new value."""
         t = stmts.get(f, {})
         if k in t: return t[k]
         j = max((i for i in t if i < k), default=None)
-        return f"{t[j]}+{k - j}" if j is not None and k - j <= 8 else None
+        if j is None or k - j > 8 or any(i in BODY[f].new for i in range(j + 1, k + 1)): return None
+        return f"{t[j]}+{k - j}"
 
     # positions on an aligned list or a body: `drop k`, `getD k`, `take k`, and a `take` after a
     # `drop` (a length: `take (pos% B - pos% A)`), `take (B - A)`, `NAME_drop k`
@@ -693,7 +692,7 @@ def candidates(p, src, vals, cnames):
         if os.path.exists(q):
             for g in functions(mask_comments(open(q, encoding="utf-8").read())[0], cnames):
                 ev.setdefault(g, set()).add("import " + imp.split(".")[-1])
-    keep = {g: e for g, e in ev.items() if all(k < len(vals.get(g, {})) for k in ks)}
+    keep = {g: e for g, e in ev.items() if all(k < len(BODY[g].at) for k in ks)}
     # a family's specializations as one candidate, `f__L` (`valf%`)
     fam = {}
     for g in keep:

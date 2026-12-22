@@ -22,9 +22,8 @@ keeps `Data.core{j}` and `Data.core{j}.body` as abbreviations of function `j`. I
 constants as data, `LeanVM/Guest/Data/Consts.lean` (`Data.const_NAME`, `Data.arr_NAME`, from
 `Guest/Program/Config.lean`: what the proofs and the generators in `scripts/` read). `lake exe guest-core --check`
 writes nothing and fails when the files differ; `lake exe guest-core --values f` prints the elaboration's
-name of each value of the function `f`, `--show f` the function, renumbered, `--dump FILE` every function so into
-`FILE`, and `--names` every function's value names and its top-level statements by the first value each names
-(`scripts/val-names`). Run it from `lean_vm`.
+name of each value of the function `f`, `--show f` the function, renumbered, and `--dump FILE` every function so into
+`FILE` (what `scripts/val-names/gen.py` reads). Run it from `lean_vm`.
 -/
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Guest
@@ -667,30 +666,6 @@ def existing : IO (List String) := do
             if isCore e.fileName then fns := s!"{top}/{d.fileName}/{e.fileName}" :: fns
   return data.map ("Data/" ++ ·) ++ fns
 
-/-! ## Value names
-
-The guest written in Lean names its values by their elaboration (`#t[k]`, the `t`-th allocation's
-`k`-th cell); the proofs cite the names the zkDSL guest gave them, its source names and expansion
-paths (`val% f "acc"`). `scripts/val-names/names.tsv` keeps those names for the functions the
-proofs cite whose core IR equals the zkDSL guest's (`scripts/val-names/freeze.py`), each function
-with the hash of its renumbered text (`--dump`): a line `key h hash`, then `key kind i name` per
-name, tab-separated. A function whose text has another hash has changed, and `--names` gives it the
-elaboration's names. -/
-
-def namesTsv : System.FilePath := "scripts/val-names/names.tsv"
-
-/-- The recorded names by stable name: the hash of the function's text, and its rows. -/
-def namesTable (p : System.FilePath) : IO (Std.HashMap String (UInt64 × Array String)) := do
-  unless ← p.pathExists do return {}
-  let mut t : Std.HashMap String (UInt64 × Array String) := {}
-  for line in (← IO.FS.readFile p).splitOn "\n" do
-    match line.splitOn "\t" with
-    | [key, "h", h] => t := t.insert key (h.toNat!.toUInt64, #[])
-    | key :: rest@(_ :: _ :: _ :: []) =>
-        if let some (h, rows) := t[key]? then t := t.insert key (h, rows.push ("\t".intercalate rest))
-    | _ => pure ()
-  return t
-
 end GuestCore
 
 open GuestCore in
@@ -708,38 +683,12 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"{n}: {Interp.showV v}"
     return 0
   if let ["--dump", out] := args then
-    -- every function renumbered, after a line `## key name hash` (`hash` of its text), for
-    -- comparing the elaboration's core IR with another's (`scripts/val-names/freeze.py`)
+    -- every function renumbered, after a line `## key name hash` (`hash` of its text)
     let st := stableNames names P
     let text := String.join (P.zipIdx.map fun (f, j) =>
       let shown := Interp.showFn f.renumber
       s!"## {st.getD j ""} {names.getD j ""} {hash shown}\n{shown}\n")
     IO.FS.writeFile out text
-    return 0
-  if args == ["--names"] then
-    -- each function's values by number (`v`) and its top-level statements by the first value each
-    -- names first, the final `ret` as `ret` (`s`), for `scripts/val-names`; a function whose text
-    -- has the hash `scripts/val-names/names.tsv` records gets that file's names instead (`n`,
-    -- source names, and the `v` and `s` names the proofs cite)
-    let st := stableNames names P
-    let table ← namesTable namesTsv
-    for (f, j) in P.zipIdx do
-      let key := st.getD j ""
-      if let some (h, rows) := table[key]? then
-        if h == hash (Interp.showFn f.renumber) then
-          for r in rows do IO.println s!"{key}\t{r}"
-          continue
-      let (_, t) := f.numbering
-      for (v, i) in t.toList.zipIdx do
-        IO.println s!"{key}\tv\t{i}\t{(Interp.showV v).drop 1}"
-      let mut seen : Std.HashSet V := f.params.foldl (·.insert ·) {}
-      for (s, i) in f.body.zipIdx do
-        let new := (Stmt.vals s).filter (!seen.contains ·)
-        if let some v := new.head? then IO.println s!"{key}\ts\t{i}\t{(Interp.showV v).drop 1}"
-        -- the final `ret`, by that name
-        else if let .ret _ := s then
-          if i + 1 == f.body.length then IO.println s!"{key}\ts\t{i}\tret"
-        seen := (Stmt.vals s).foldl (·.insert ·) seen
     return 0
   if let ["--show", name] := args then
     let some f := byName name | do IO.eprintln s!"no function {name}"; return 1
@@ -747,7 +696,7 @@ def main (args : List String) : IO UInt32 := do
     return 0
   let check := args == ["--check"]
   unless args.isEmpty || check do
-    IO.eprintln "usage: guest-core [--check | --values FUNCTION | --show FUNCTION | --dump FILE | --names]"
+    IO.eprintln "usage: guest-core [--check | --values FUNCTION | --show FUNCTION | --dump FILE]"
     return 2
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
