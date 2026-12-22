@@ -44,7 +44,7 @@ theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n =
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The key's bytes `k .. k + n`, in a state of the frame, are the entry's. -/
 theorem key_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (k n : Nat) (hk : k + n ≤ 24) (hn : 0 < n) :

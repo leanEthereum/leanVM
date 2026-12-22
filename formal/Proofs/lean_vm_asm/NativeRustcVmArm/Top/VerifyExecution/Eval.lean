@@ -155,7 +155,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
   have hx1 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 :=
     hm1.regs .X22 (.ptr 1 149928) rfl
   change st1.pc = (if (limbEq 24 151544).not.eval (evalEnv m0 st.data) then
-    Labels.label label_14 else Host.addrOf (k + b21Offset + b21.length)) at hpc1
+    Kraken.Labels.label! label_14 else Host.addrOf (k + b21Offset + b21.length)) at hpc1
   rw [show (limbEq 24 151544).not.eval (evalEnv m0 st.data) = !(c.c0 == v.c0) from
     congrArg Bool.not (limbEq_eval hc0 hv0)] at hpc1
   cases h0 : c.c0 == v.c0 with
@@ -170,7 +170,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
     have hx2 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 :=
       hm2.regs .X22 (.ptr 1 149928) rfl
     change st2.pc = (if (limbEq 32 151552).not.eval (evalEnv m0 st1.data) then
-      Labels.label label_14 else Host.addrOf (k + b22Offset + b22.length)) at hpc2
+      Kraken.Labels.label! label_14 else Host.addrOf (k + b22Offset + b22.length)) at hpc2
     rw [show (limbEq 32 151552).not.eval (evalEnv m0 st1.data) = !(c.c1 == v.c1) from
       congrArg Bool.not (limbEq_eval (hd1 ▸ hc1) (hd1 ▸ hv1))] at hpc2
     cases h1eq : c.c1 == v.c1 with
@@ -320,7 +320,7 @@ private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st
 
 /-- From `b19`, evaluate the bytecode at the bus's point and return its claim's verdict. -/
 theorem callEval (hp : Placed code k)
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b19Offset))

@@ -27,7 +27,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 theorem envA_wf (h : TableTermsPre a s heights forms m0) : (envA m0).WF := by

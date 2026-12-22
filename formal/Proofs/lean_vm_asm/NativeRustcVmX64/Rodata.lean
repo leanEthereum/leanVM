@@ -49,10 +49,10 @@ def itemLabel : Item → Label
   | .keccakVirtual => Vm.Symbols.rodata21Label
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- An item's address: its label's. -/
-def rodataAddr (t : Item) : BitVec 64 := (label (itemLabel t)).toBitVec
+def rodataAddr (t : Item) : BitVec 64 := (Kraken.label! (itemLabel t)).toBitVec
 
 /-- The read-only regions reached by the VM verifier. -/
 def rodataAreas : List (BitVec 64 × Nat) :=
@@ -74,7 +74,7 @@ namespace RodataAt
 
 public section
 
-variable [Labels] {m : MachineData} {n : Nat}
+variable [Kraken.Labels] {m : MachineData} {n : Nat}
 
 theorem bytesAt (h : RodataAt m n) (t : Item) :
     NativeRustcVm.BytesAt m.dmem (rodataAddr t) t.bytes :=

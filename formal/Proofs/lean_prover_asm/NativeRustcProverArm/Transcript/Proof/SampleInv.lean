@@ -37,7 +37,7 @@ open LeanVM.Protocol.KeccakHash
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `transcript_sample`'s precondition. -/
 def SamplePre (m : MachineData) : Prop :=
@@ -87,7 +87,7 @@ def Chg (m0 : MachineData) (p : BitVec 64) : Prop :=
     InRange (stackBelow m0 sampleStackSize) sampleStackSize p
 
 /-- `SamplePre`'s addresses as numbers. -/
-structure Geo [Labels] (m0 : MachineData) : Prop where
+structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   fs : (fsAt m0).toNat + 240 ≤ 2 ^ 64
   o : (oAt m0).toNat + 24 ≤ 2 ^ 64
   s : 224 ≤ (spAt m0).toNat
@@ -126,7 +126,7 @@ public section
 
 /-! ## Addresses -/
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : SamplePre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : SamplePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, ⟨-, hrnw, hrs⟩, -, -, hf, -, ho, hfo, hfs, hos, hfr, hor⟩ := hpre
   have hs' : 224 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 sampleStackSize).toNat = m0.regs.SP.toNat - 224 := toNat_sub_ofNat hs'
@@ -143,7 +143,7 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : SamplePre m0) : Geo m0 := by
     exact hrs.imp id fun h => by omega
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 theorem frAt_toNat (g : Geo m0) : (frAt m0).toNat = (spAt m0).toNat - 32 :=
   toNat_sub_ofNat (by have := g.s; omega)
@@ -182,7 +182,7 @@ theorem wf_regions (hpre : SamplePre m0) {m : MachineData} (hk : Kept m0.dmem m.
         omega
     · exact g.fo
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An address in none of the regions, as numbers. -/
 theorem outside_regions (m : MachineData) {p : BitVec 64}
     (hfr : ¬((frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + 32))
@@ -211,22 +211,22 @@ theorem outside_of (g : Geo m0) (m : MachineData) {p : BitVec 64} (hp : ¬Chg m0
   have := g.s
   exact outside_regions m (by omega) (by omega) (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `keccak_f`'s stack, below the frame, is the rest of the stack below the entry SP. -/
 theorem frAt_sub : frAt m0 - 192#64 = stackBelow m0 sampleStackSize := by
   unfold frAt spAt stackBelow
   rw [sub_sub]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base_fr (m : MachineData) : (Env.ofMachine m (regions m0)).base 0 = frAt m0 :=
   Env.base_ofMachine m _ _ rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base_fs (m : MachineData) : (Env.ofMachine m (regions m0)).base 1 = fsAt m0 :=
   Env.base_ofMachine m _ _ rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem base_o (m : MachineData) : (Env.ofMachine m (regions m0)).base 2 = oAt m0 :=
   Env.base_ofMachine m _ _ rfl
 
@@ -401,10 +401,10 @@ theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + b2Offset) :=
 theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + b3Offset) :=
   b3_in_code.trans hp.1 (by simp [b3])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
 
-theorem lbl_2 (hp : Placed code k) : Labels.label label_2 = Host.addrOf (k + b2Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! label_2 = Host.addrOf (k + b2Offset) :=
   hp.label label_2_at
 
 end

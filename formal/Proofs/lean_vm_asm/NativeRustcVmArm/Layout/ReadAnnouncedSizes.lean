@@ -30,11 +30,11 @@ variable [Host] {k : Nat}
 
 /-- **`read_announced_sizes`' contract.** -/
 theorem readAnnouncedSizes_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hbl : ∀ bc, Spec (Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hbl : ∀ bc, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
     (bc : Nat) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) := by
   intro m0 hpre
   obtain ⟨hst, hrc, -, hts0, htok, -⟩ := id hpre

@@ -16,9 +16,9 @@ open NativeRustcVmX64.Transcript (load4_of_tag)
 
 public section
 
-abbrev TableSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+abbrev TableSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
   (fun d ↦ SubspaceTablePre d ∧ mu d ≤ stackCap) SubspaceTablePost
-abbrev MemSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev MemSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 private theorem tab_le : F + subspaceTableStack ≤ N := by decide
 private theorem mem_le : F + 0 ≤ N := by decide

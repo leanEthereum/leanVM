@@ -74,7 +74,7 @@ private theorem rows_mem {m : MachineData} : rowsR m ∈ openWrites m :=
 private theorem slots_mem {m : MachineData} : slotsR m ∈ openWrites m := by
   simp [openWrites, ewsRegion, NativeVm.Math.Keccak.qkeccakSlotBits_eq]
 
-private theorem slots_rows_apart [Labels] {a : Region} {s : TState} {inst iw : Array EW}
+private theorem slots_rows_apart [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW}
     {first claim : KeccakClaimW} {m : MachineData} (h : PreOk a s inst first claim iw m) :
     Apart (slotsA m) 1536 (inputsA m) 3072 := by
   have hd := h.areas.2.1
@@ -95,7 +95,7 @@ private theorem ews_extract {d : DataMem} {b : BitVec 64} {xs : Array EW}
   simpa only [List.extract] using (h.drop i).take (j - i)
 
 section
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 d d' : MachineData} {x : OpenData}
 
 private abbrev chosen (b : Bool) (first claim : KeccakClaimW) : KeccakClaimW :=
@@ -221,7 +221,7 @@ private theorem row_pre (h : PreOk a s inst first claim iw m0) (b : Bool) (hb : 
     · exact haWp
     · exact haSl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem row_value (b : Bool) (hp : x.pt.size = inst.size + qkeccakSlotBits) :
     NativeRustcVm.KeccakGkr.slotRow (seg b inst first claim) (chosen b first claim).weights
       (sls b x inst) =
@@ -233,7 +233,7 @@ private theorem row_value (b : Bool) (hp : x.pt.size = inst.size + qkeccakSlotBi
   · exact (NativeRustcVm.KeccakGkr.keccakSlotRow_eq inst.size first 1 (keccakSegments - 1) _
       (by rw [hs]; decide)).symm
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem row_apart {r : Region} (b : Bool) (hr : Apart (inputsA m0) 3072 r.addr r.size)
     (hn : NoWrap (inputsA m0) 3072) : Apart (rowRegion m0 b).addr 1536 r.addr r.size := by
   have hb : rowOffset b + 1536 ≤ 3072 := by cases b <;> decide
@@ -244,7 +244,7 @@ private theorem row_apart {r : Region} (b : Bool) (hr : Apart (inputsA m0) 3072 
 private abbrev RowWrite (m : MachineData) (b : Bool) (q : BitVec 64) : Prop :=
   InRange (stackBelow m N) N q ∨ (rowRegion m b).Holds q
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem same_trans {b : Bool} {d'' : MachineData}
     (h₁ : SameOutside d.dmem d'.dmem (RowWrite m0 b))
     (h₂ : SameOutside d'.dmem d''.dmem (RowWrite m0 b)) :
@@ -260,7 +260,7 @@ private theorem call_same {b : Bool} (h : PreOk a s inst first claim iw m0)
   exact hm.mono fun q hq ↦ hq.elim
     (fun hs ↦ Or.inl (inRange_callee hp h.stack.2.1 h.stack.1 (by decide) hs).1) Or.inr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem same_region {R : BitVec 64 → Prop} {r : Region}
     (hm : SameOutside d.dmem d'.dmem R) (hn : NoWrap r.addr r.size)
     (hr : ∀ q, R q → ¬ r.Holds q) : Same d.dmem d'.dmem r.addr r.size := by
@@ -502,7 +502,7 @@ private abbrev FrameKeep (m0 d d' : MachineData) (writes : List Nat) : Prop :=
     (∀ j ∈ writes, j + 8 ≤ o + 8 ∨ o + 16 ≤ j) →
     frameWord m0 d o v → frameWord m0 d' o v
 
-private theorem reg_eq [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+private theorem reg_eq [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     (r : Reg64) (v : Sym) (h : S.reg r = some v) : reg d r = v.eval env :=
   hm.regs r v h
 
@@ -536,7 +536,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW}
   {first claim : KeccakClaimW} {m0 : MachineData} {x : OpenData}
 
 private abbrev SlotSpec :=
-  ∀ sp wt sl, Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel)
+  ∀ sp wt sl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SlotWeights.entryLabel)
     (SlotWeightsPre sp wt sl) (SlotWeightsPost sp wt sl)
 
 private theorem slot_branch {st : MachineState} {b : List Directive} {j : Nat} {S : SState}
@@ -820,7 +820,7 @@ public section
 
 /-- Both slot rows are written, with the live inputs ready for the window loop. -/
 theorem slots_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hsw : ∀ sp wt sl, Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel)
+    (hsw : ∀ sp wt sl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre sp wt sl) (SlotWeightsPost sp wt sl))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SlotsInput a inst x m0 st.data) :

@@ -42,8 +42,8 @@ variable [Host] {k : Nat}
 
 /-- The prologue obtains the specialized table at the entry's bounded message dimension. -/
 theorem entry_a (hp : Placed code k)
-    (htab : Spec (label NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (htab : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost)
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m : MachineData} (hpre : InducedWeightPre m) {R : MachineState → Prop}
     (cont : ∀ s, s.pc = Host.addrOf (k + b3Offset) → AtB3 m s.data → Eventually (step1 Host.exe) R s) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by

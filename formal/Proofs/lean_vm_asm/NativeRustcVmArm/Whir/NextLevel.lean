@@ -24,7 +24,7 @@ variable {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirS
 
 /-- Sample the indices directly into the fresh glued slot, leaving the point and scalar intact. -/
 theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.SampleQueries.entryLabel)
+    (hsq : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
     {st : MachineState} {point : Array EW} {v : EW} {s4 : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hs : AtPoint a w m0 st.data point s4)
@@ -133,24 +133,24 @@ end
 
 /-- Exact callable contract for AArch64 `next_level`. -/
 theorem nextLevel_spec (hp : Placed code k)
-    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
+    (her : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
       (EachRowNextPost rows))
-    (hgl : ∀ s p qs, Spec (Labels.label NativeRustcVmArm.Vm.GlueLevel.entryLabel) (GlueLevelPre s p qs) (GlueLevelPost s p qs))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hsqz : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel) (QueryOpeningsPre a s Q)
+    (hgl : ∀ s p qs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GlueLevel.entryLabel) (GlueLevelPre s p qs) (GlueLevelPost s p qs))
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hsqz : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hgr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel) (QueryOpeningsPre a s Q)
       (QueryOpeningsPost a s Q))
-    (hrc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
+    (hrc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
       (ReadCommitmentPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s)
+    (hsq : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s)
       (SampleQueriesPost a s)) :
-    ∀ a s level w, Spec (Labels.label entryLabel) (NextLevelPre a s level w) (NextLevelPost a s level w) := by
+    ∀ a s level w, Spec (Kraken.Labels.label! entryLabel) (NextLevelPre a s level w) (NextLevelPost a s level w) := by
   intro a s level w m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label (j := entryOffset) entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label (j := entryOffset) entry_at]
   exact entry hp h hrc fun _ _ hpc hf hr harg hw ht hoo hrc' ↦
     head hp h hsc hpc hf hr harg hw ht hoo fun _ _ _ hpc' hs hsc' ↦
       scalar hp h hrs hpc' hs (after_point hrc' hsc') fun _ _ _ hpc'' hs' hv hm ↦

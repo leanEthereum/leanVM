@@ -41,11 +41,11 @@ local macro "a_preserved " r:ident ", " h:ident : tactic => `(tactic|
 
 /-- `ring_target` evaluates the 64 images at the eight successive Frobenius points. -/
 public theorem ringTarget_spec (place : Placed code k)
-    (hpsi : Spec (Labels.label Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
-    (hsq : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) RingTargetPre RingTargetPost := by
+    (hpsi : Spec (Kraken.Labels.label! Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hsq : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hpoly : Spec (Kraken.Labels.label! Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hmul : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) RingTargetPre RingTargetPost := by
   intro m0 hp
   have h := P.intro hp
   rw [place.label entry_at]

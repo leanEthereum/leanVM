@@ -30,12 +30,12 @@ private theorem return_frame {st m' : MachineData} {s o : Nat}
 
 /-- `EW::mul` reads and writes 24-byte values. An output slot may coincide with either operand. -/
 theorem St.mulLocalFrame (h : Pre L rows bl Fm SL m0)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     {o a b : Nat} (ho : o + 24 ≤ 272) (ha : a + 24 ≤ F) (hb : b + 24 ≤ F)
     (hD : D.all (fun loc ↦ callOk o 24 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = frameWord m0 o)
     (h1 : st.data.regs.X1.toBitVec = frameWord m0 a)
     (h2 : st.data.regs.X2.toBitVec = frameWord m0 b)
@@ -59,13 +59,13 @@ theorem St.mulLocalFrame (h : Pre L rows bl Fm SL m0)
 
 /-- A selector call evaluates the suffix selected by a placement and writes it into a local EW. -/
 theorem St.eqLocalFrame (h : Pre L rows bl Fm SL m0)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     {o : Nat} (ho : o + 24 ≤ 272) (p : Placement)
     (hD : D.all (fun loc ↦ callOk o 24 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel ∧
       retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = frameWord m0 o)
     (h1 : st.data.regs.X1.toNat = (stackArg m0 48).toNat - p.variableCount)
@@ -91,13 +91,13 @@ theorem St.eqLocalFrame (h : Pre L rows bl Fm SL m0)
   exact he
 
 theorem St.eqLocal (h : Pre L rows bl Fm SL m0)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     {o : Nat} (ho : o + 24 ≤ 272) (p : Placement)
     (hD : D.all (fun loc ↦ callOk o 24 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel ∧
       retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = frameWord m0 o)
     (h1 : st.data.regs.X1.toNat = (stackArg m0 48).toNat - p.variableCount)
@@ -111,12 +111,12 @@ theorem St.eqLocal (h : Pre L rows bl Fm SL m0)
   St.eqLocalFrame h hs hst ho p hD hpc h0 h1 h2 h3 h4 (fun m' hf hv _ ↦ cont m' hf hv)
 
 theorem St.mulLocal (h : Pre L rows bl Fm SL m0)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     {o a b : Nat} (ho : o + 24 ≤ 272) (ha : a + 24 ≤ F) (hb : b + 24 ≤ F)
     (hD : D.all (fun loc ↦ callOk o 24 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = frameWord m0 o)
     (h1 : st.data.regs.X1.toBitVec = frameWord m0 a)
     (h2 : st.data.regs.X2.toBitVec = frameWord m0 b)
@@ -130,12 +130,12 @@ theorem St.mulLocal (h : Pre L rows bl Fm SL m0)
 
 /-- `block_form` takes the tuple index, the retained weights and beta, and the caller's scratch. -/
 theorem St.blockFormCall (h : Pre L rows bl Fm SL m0)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     {j : Nat} (hj : j < bl.length)
     (hD : D.all (fun loc ↦ callOk 0 0 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BlockForm.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toNat = bl[j].tuple) (h1 : st.data.regs.X1 = stackArg m0 16)
     (h2 : st.data.regs.X2 = stackArg m0 24) (h3 : st.data.regs.X3 = stackArg m0 32)
     (h4 : st.data.regs.X4 = m0.regs.X2)

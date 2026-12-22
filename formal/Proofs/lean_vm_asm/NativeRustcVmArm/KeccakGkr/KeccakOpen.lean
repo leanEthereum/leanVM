@@ -13,16 +13,16 @@ public section
 
 /-- The opening batches the three claims, constructs both slice rows, and checks the sumcheck's terminal value. -/
 theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
-    (hsq : ∀ sp, Spec (label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hmul : Windows.MulSpec) (hkmul : Windows.KmulSpec) (hsc : SumSpec) (hrs : ReadSpec)
-    (hek : Spec (label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hsw : ∀ segment weights slots, Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    (hek : Spec (Kraken.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hsw : ∀ segment weights slots, Spec (Kraken.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre segment weights slots) (SlotWeightsPost segment weights slots))
     (hmle : Check.MleSpec) (heval : Check.EqSpec) (hdot : Check.DotSpec) :
-    ∀ a s inst first claim iw, Spec (label entryLabel) (KeccakOpenPre a s inst first claim iw)
+    ∀ a s inst first claim iw, Spec (Kraken.label! entryLabel) (KeccakOpenPre a s inst first claim iw)
       (KeccakOpenPost a s inst first claim iw) := by
   intro a s inst first claim iw m0 h
-  rw [show label entryLabel = Host.addrOf (k + b0Offset) from hp.label (j := entryOffset) entry_at]
+  rw [show Kraken.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label (j := entryOffset) entry_at]
   refine (squeeze_run hp h hsq).bind fun _ ⟨pc, A⟩ ↦ ?_
   refine (input_product hp h hmul pc A).bind fun _ ⟨pc, B⟩ ↦ ?_
   refine (batch_run hp h hmul pc B).bind fun _ ⟨pc, C⟩ ↦ ?_

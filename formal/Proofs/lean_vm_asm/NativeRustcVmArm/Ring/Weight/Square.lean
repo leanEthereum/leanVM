@@ -15,7 +15,7 @@ set_option linter.concreteInstances false
 
 @[expose] public section
 
-abbrev SquareSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+abbrev SquareSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
 /-- The non-loop registers, including the total and the coefficient index, are preserved. -/
 def Stable (p t : XReg) (m ref : MachineData) : Prop :=
@@ -37,7 +37,7 @@ structure SqCode [Host] (p t : XReg) (a b : Nat) (l : Label) where
   prepAt : prep.IsInfixAt Host.prog a
   storeAt : store.IsInfixAt Host.prog b
   next : Host.addrOf (a+prep.length) = Host.addrOf b
-  loop : Labels.label l = Host.addrOf a
+  loop : Kraken.Labels.label! l = Host.addrOf a
   hprep : exec prep frameS = some (after prep frameS, .call NativeRustcVmArm.Vm.EWSquare.entryLabel)
   hstore : exec store (sqRetS p) = some (after store (sqRetS p),
     .cond (.not (.cmp .eq .W64 (.reg .X25) (.lit 24))) l)

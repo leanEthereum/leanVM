@@ -49,7 +49,7 @@ private theorem advance (p x : BitVec 64) (b s : Nat) :
 
 /-- Advance one complete block, exiting the loop when exactly `nbk rows` blocks have been hashed. -/
 private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} {b : Nat} (hpc : st.pc = Host.addrOf (c0 + b18Offset))
     (h : Whole rows m0 P b st.data) (hb : b < nbk rows) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf
@@ -131,7 +131,7 @@ private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- Execute all complete blocks and reach the slot reloads. -/
 private theorem wholeLoop (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b18Offset))
     (h : Whole rows m0 P 0 st.data) (hn : nbk rows ≠ 0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b25Offset) ∧
@@ -206,7 +206,7 @@ private theorem reload (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- The nonempty whole-block path, ending at the same tail as the short path. -/
 theorem fullPath (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b4Offset))
     (h : Dimensions rows m0 st.data) (hn : nbk rows ≠ 0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (c0 + b28Offset) ∧ At28 rows m0 P s.data) st :=

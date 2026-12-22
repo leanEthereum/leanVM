@@ -19,7 +19,7 @@ variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
 
 /-- b76 resets the point buffer's count, then appends the sumcheck's replacement point. -/
 theorem claim_extend (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hpt : pt.size ≤ 30) {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d) (hbx : reg d .rbx = cA m)

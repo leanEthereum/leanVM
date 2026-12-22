@@ -26,7 +26,7 @@ def sRet : SState := init [8] [(.rsp, .ptr 0 0)]
 and the 8-byte `xmss_verify` GOT slot. -/
 def sCall : SState :=
   (init [24, 8] [(.rsp, .ptr 0 16)]
-    (aliases := [(.gotSlot "xmss_verify", 1, 0)])).withKnownBytes 1 0 8 (.label "xmss_verify")
+    (aliases := [(.label "xmss_verify@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "xmss_verify")
 
 /-- Post-call state: 24-byte frame with `rsp` at offset 8 (return address popped by callee). -/
 def sAfterCall : SState := init [24] [(.rsp, .ptr 0 8)]

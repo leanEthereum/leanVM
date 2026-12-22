@@ -26,7 +26,7 @@ address and stack (`Hasher::update`, `memset` and `memcpy` use less). -/
 def treeFoldStack : Nat := 48 + 536 + 8 + finalizeStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `tree_fold`'s precondition. -/
 def TreeFoldPre (m : MachineData) : Prop :=

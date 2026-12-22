@@ -28,7 +28,7 @@ open NativeRustcArm.Sphincs.SphincsVerify
 
 variable (r : Run)
 
-theorem B0_of_open [Labels] {m : MachineData} (h : r.OpenMem 17 m.dmem) : Facts r m (B0 r) := by
+theorem B0_of_open [Kraken.Labels] {m : MachineData} (h : r.OpenMem 17 m.dmem) : Facts r m (B0 r) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   exact Facts.cons r h1 (Facts.cons r h2 (Facts.cons r h3 (Facts.cons r h4 (Facts.nil r m))))
 

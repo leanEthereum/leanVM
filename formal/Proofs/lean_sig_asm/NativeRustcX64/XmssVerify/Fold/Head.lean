@@ -58,7 +58,7 @@ theorem Regs.of_saved {r : Run} {z : Nat} {m m' : MachineData} (hS : Saved m m')
   ⟨RegIs.of_saved hS rfl h.1, RegIs.of_saved hS rfl h.2.1, RegIs.of_saved hS rfl h.2.2⟩
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **The inputs** after a block that writes none of their bytes. -/
 theorem inputs_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
@@ -96,7 +96,7 @@ theorem kept_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hK : Ke
     r.bytesAt_of_call hpre hc (by omega) hN hout (by simp [length_wordBytes])
       (by simp [length_wordBytes]; omega) hK.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The path's node `z` in the frame. -/
 theorem sibling_at {m : MachineData} (hI : r.Inputs m) {z : Nat} (hz : z < 32) :
     BytesAt m.dmem (r.off (4336 + 20 * z)) (r.sibling z) := by
@@ -113,7 +113,7 @@ theorem eval_r13Sym {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 6
   simp [BitVec.toNat_add, BitVec.toNat_mul]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The node's address as `b53` stores it, piece by piece. -/
 theorem nodeAdrs_eq (z : Nat) :
     r.nodeAdrs z = [0] ++ (List.replicate 8 0 ++ ([2] ++ (be32 0 ++

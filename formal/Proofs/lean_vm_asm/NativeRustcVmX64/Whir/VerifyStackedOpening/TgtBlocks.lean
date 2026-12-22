@@ -10,7 +10,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- The state after processing one column claim, before advancing its pointer. -/
-structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure Done [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   acc : Acc a s layout target cs value m0 (i + 1) st
   place : NativeRustcVm.WordAt st.dmem (off (fb m0) 120) (UInt64.ofBitVec (off (layA m0) 128))
@@ -31,7 +31,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -122,7 +122,7 @@ theorem Acc.blk {i : Nat} {st st' : MachineData} (hc : Acc a s layout target cs 
 end
 
 /-- The symbolic read of a column claim uses the register pointing to its value. -/
-theorem clMatch [Labels] {m0 st : MachineData} {i : Nat} {ret : BitVec 64}
+theorem clMatch [Kraken.Labels] {m0 st : MachineData} {i : Nat} {ret : BitVec 64}
     (hok : Ok m0 st 8) (hr : reg st .r14 = off (clA m0) (8 + 904 * i + 880)) :
     Match (clEnv m0 st i ret) claimS st :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial

@@ -22,7 +22,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Tables.Body
 
 def slots : Slots := [(280, .r15), (272, .r14), (264, .r13), (256, .r12), (248, .rbx)]
 def entryS : SState :=
-  (init [296, 8] [(.rsp, .ptr 0 288)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [296, 8] [(.rsp, .ptr 0 288)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 abbrev frS : SState := NativeRustcVmX64.Field.midS 288
 def layS : SState := init [296, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 0)]

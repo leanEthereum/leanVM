@@ -102,8 +102,8 @@ private theorem startAt {st : MachineState} {pc : Int64} {R : MachineState → P
 
 /-- From the entry to the projection's register setup. -/
 theorem front (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (hpre : VerifyLayerPre a s c m0)
     (hcont : ∀ p s1 d, (readScalars productBits).run s = some (p, s1) →
@@ -123,7 +123,7 @@ theorem front (hp : Placed code k)
   have hm₀ : Match E₀ (gotS frameBytes "memset") m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [E₀, Sym.eval, Env.base, frameEnv] using (pre_got hpre).byte (by simp : "memset" ∈ _) hi
   refine exec_then (blk hp b0_in_code (by decide)) e0 hwf₀ (fun _ _ ↦ rfl) hm₀ fun st₀ hm₀' hpc₀ ↦ ?_

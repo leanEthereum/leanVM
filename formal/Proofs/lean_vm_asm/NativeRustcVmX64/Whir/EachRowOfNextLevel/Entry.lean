@@ -108,7 +108,7 @@ private theorem gotEntry (c : Ctx a q rows m0) (ret : BitVec 64) :
     (fun p hp ↦ by simp only [List.mem_singleton] at hp; subst p; exact ⟨hg.mapped hl, (hg.1 _ hl).2.1⟩)
     (List.pairwise_pair.mpr hap), ?_⟩
   have hm : Match (envAt m0 m0 [(gotAddr "memset", 8)] ret)
-      (init [frameBytes, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]) m0 :=
+      (init [frameBytes, 8] [(.rsp, .ptr 0 F)] [] [] [(.label "memset@GOTPCREL", 1, 0)]) m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨by change rspOf m0 = fb m0 + BitVec.ofInt 64 (F : Int)
           rw [show (F : Int) = ((F + 0 : Nat) : Int) from rfl, NativeRustcVmX64.Field.frame_rsp]
@@ -184,7 +184,7 @@ private theorem inlineInit (hp : Placed code k) (c : Ctx a q rows m0) {d : Machi
 
 /-- The prologue's `memset`, next the inline lane initialization and the zero-query branch. -/
 theorem enter (hp : Placed code k) (c : Ctx a q rows m0)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (cont : ∀ d, FR m0 8 d → Locals m0 d → reg d .r15 = reg m0 .rdx → 0 < count m0 → Acc m0 d (0, 1) →
       Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) (Done rows m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

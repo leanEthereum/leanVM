@@ -193,13 +193,13 @@ theorem hb14 (hp : Placed code k) : b14.IsInfixAt Host.prog (k + b14Offset) :=
   b14_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+    Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label (j := entryOffset) entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label label_1 = Host.addrOf (k + b1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! label_1 = Host.addrOf (k + b1Offset) :=
   hp.label (j := b1Offset) label_1_at
-theorem lbl_6 (hp : Placed code k) : Labels.label label_6 = Host.addrOf (k + b13Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! label_6 = Host.addrOf (k + b13Offset) :=
   hp.label (j := b13Offset) label_6_at
-theorem lbl_7 (hp : Placed code k) : Labels.label label_7 = Host.addrOf (k + b14Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! label_7 = Host.addrOf (k + b14Offset) :=
   hp.label (j := b14Offset) label_7_at
 
 end

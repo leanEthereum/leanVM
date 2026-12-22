@@ -59,13 +59,13 @@ theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
   fun _ _ _ ↦ trivial
 
 /-- A job that keeps no heap block meets `HeapPre`. -/
-theorem heapPre_nil [Labels] {S : Nat} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+theorem heapPre_nil [Kraken.Labels] {S : Nat} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {lines : Nat → BitVec 64 × Nat} {m : MachineData} :
     HeapPre S σ T tbs off lines (fun _ ↦ []) m :=
   ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩
 
 /-- A job that keeps no heap block meets `JobHeap`. -/
-theorem jobHeap_nil [Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem jobHeap_nil [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d : DataMem} : JobHeap σ T tbs off lines (fun _ ↦ []) d :=
   fun _ h ↦ (nomatch h)
 
@@ -92,7 +92,7 @@ theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
 if concurrent claims commute up to it, `drain`'s postcondition holds of the tiling's own order. -/
 theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
-    {Free : BitVec 64 → Prop} [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
+    {Free : BitVec 64 → Prop} [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
     {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
@@ -115,7 +115,7 @@ its value on the claims' run in index order. -/
 theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
-    [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
+    [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
@@ -134,7 +134,7 @@ tiling run in any order, takes the memory that `drain` leaves for a linearizable
 scratch stack, the counter, `Free` and `RtMem`, to its value on the claims' run in index order. -/
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
-    [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
+    [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
     (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →

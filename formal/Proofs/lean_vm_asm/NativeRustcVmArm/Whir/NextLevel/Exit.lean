@@ -14,10 +14,10 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData} {k : Nat}
 
-theorem lbl_10 (hp : Placed code k) : Labels.label label_10 = Host.addrOf (k + b20Offset) :=
+theorem lbl_10 (hp : Placed code k) : Kraken.Labels.label! label_10 = Host.addrOf (k + b20Offset) :=
   hp.label (j := b20Offset) label_10_at
 
-theorem lbl_11 (hp : Placed code k) : Labels.label label_11 = Host.addrOf (k + b21Offset) :=
+theorem lbl_11 (hp : Placed code k) : Kraken.Labels.label! label_11 = Host.addrOf (k + b21Offset) :=
   hp.label (j := b21Offset) label_11_at
 
 /-- The shared epilogue with the result and transcript already established. -/

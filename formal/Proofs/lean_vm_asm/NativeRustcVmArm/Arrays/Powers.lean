@@ -83,7 +83,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hs : StackOk m po
   · intro p hp'; rw [hd]; exact hb.same p hp'
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : PowersPre m) {i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b2Offset)) (h : Inv m i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
@@ -242,8 +242,8 @@ private theorem turn (hp : Placed code k)
 
 /-- `powers` initializes its output slice and meets its exact frame contract. -/
 theorem powers_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hs := hpre.1

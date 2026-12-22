@@ -9,7 +9,7 @@ Each group advances the monomial by `y`; within a group, each window advances it
 namespace NativeRustcVmX64.Field.ScaledFill
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Vm.ScaledFill
-  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcVmX64.Field.Lin
+  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcX64.Sym.Lin
 open NativeRustcVm (WordAt EWsAt EWAt)
 
 public section
@@ -26,7 +26,7 @@ private structure Head (m0 : MachineData) (t : Nat) (m : MachineData) : Prop whe
   sizes : ∀ j < 11 * t, ((done m0 t 0).getD j #[]).size = 64
   tabs : ∀ j < 11 * t, EWsAt m.dmem (tab m0 j) ((done m0 t 0).getD j #[]).toList
 
-private theorem keep_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_frame [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hm : Match (frameEnv m0 st 280) S m) (hwf : (frameEnv m0 st 280).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) {p : BitVec 64}
     (hp : ¬((fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + L)) :
@@ -38,7 +38,7 @@ private theorem keep_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Na
     cases hb
     exact hp ⟨by omega, by omega⟩
 
-private theorem keep_word [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_word [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     {o : Nat} (ho : L ≤ o ∧ o + 8 ≤ 288) {w : UInt64}
@@ -47,7 +47,7 @@ private theorem keep_word [Labels] {m0 st m : MachineData} {S : SState} {L : Nat
   wordAt_congr h fun i hi ↦ keep_frame hm hwf hw
     (by rw [addr_add, fbo_toNat hpre (by omega)]; omega)
 
-private theorem move_body [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem move_body [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hb : B m0 st) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hL : L ≤ 232) (hr : S.reg .rsp = some (.ptr 0 8)) : B m0 m := by
@@ -66,7 +66,7 @@ private theorem move_body [Labels] {m0 st m : MachineData} {S : SState} {L : Nat
       omega
     exact hh
 
-private theorem keep_table [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_table [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hl : L ≤ 288) {j : Nat} (hj : j < 33) {xs : List EW} (hx : xs.length = 64)
@@ -78,7 +78,7 @@ private theorem keep_table [Labels] {m0 st m : MachineData} {S : SState} {L : Na
   rw [toNat_add_ofNat _ _ (by omega), ht]
   omega
 
-private theorem keep_descs [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+private theorem keep_descs [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hpre : ScaledFillPre m0) (hm : Match (frameEnv m0 st 280) S m)
     (hwf : (frameEnv m0 st 280).WF) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L)
     (hL : L ≤ 184) (hd : Descs m0 st.dmem) : Descs m0 m.dmem :=
@@ -319,7 +319,7 @@ private theorem run_groups (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 
 /-- **`Scaled::fill` writes the model's three groups of tables.** -/
 theorem scaledFill_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
   intro m h
   rw [hp.label NativeRustcVmX64.Vm.ScaledFill.entry_at]
   exact Eventually.bind (entry hp h) fun st ⟨hpc, hi⟩ ↦ run_groups hp h 3 0 rfl hpc hi

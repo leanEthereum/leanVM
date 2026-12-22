@@ -21,7 +21,7 @@ variable [Host]
 
 /-- **`wots_leaf` meets its contract**, given the hash step's statement. -/
 theorem wots_leaf_spec_of_step (hstep : StepSpec) {k : Nat} (hp : Placed code k) (hc : Callees) :
-    Spec (Labels.label entryLabel) WotsLeafPre WotsLeafPost :=
+    Spec (Kraken.Labels.label! entryLabel) WotsLeafPre WotsLeafPost :=
   wots_leaf_spec_of (chains_spec hstep) leaf_spec hp hc
 
 end

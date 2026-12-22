@@ -38,7 +38,7 @@ theorem seg_b24 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {m : MachineData} (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (hbp : Run.RegIs m .rbp (BitVec.ofNat 64 22)) (h15 : Run.RegIs m .r15 (BitVec.ofNat 64 22))
     (h13 : Run.RegIs m .r13 (r.off 1336))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h1472 : BytesAt m.dmem (r.off 1472) ((List.range 8).map (byteOf (BitVec.ofNat 64 20))))
     (hZ : BytesAt m.dmem (r.off 1136) (List.replicate 200 0))
     (hBpa : BytesAt m.dmem (r.off 1336) PA) (hval : BytesAt m.dmem (r.off 1104) V)
@@ -107,7 +107,7 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {A V : List UInt8} (hA : A.length = 22) (hV : V.length = 20) {R : MachineState → Prop}
     {m : MachineData} (hK : Keep r x E i m) (hbx : Run.RegIs m .rbx (BitVec.ofNat 64 j))
     (h15 : Run.RegIs m .r15 (r.off 180)) (h13 : Run.RegIs m .r13 (r.off 1336))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (hZ : BytesAt m.dmem (r.off 1136) (List.replicate 344 0))
     (hadr : BytesAt m.dmem (r.off 282) A) (hval : BytesAt m.dmem (r.off 1104) V)
     (cont : StepCont r x E i j (r.pp ++ A ++ V) R) :

@@ -20,17 +20,17 @@ public section
 
 /-- **`Program::evaluate` meets its contract.** -/
 theorem programEvaluate_spec [Host] {k : Nat} (hp : Placed code k)
-    (hks : Spec (Labels.label NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
+    (hks : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost)
-    (hef : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hbv : Spec (Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) ProgramEvaluatePre ProgramEvaluatePost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) ProgramEvaluatePre ProgramEvaluatePost := by
   intro m0 hpre
   have h := P.intro hpre
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine (start5 hp h hks).bind fun s hs ↦ ?_
   rcases hs with g | ⟨h64, hpc, hls, hr⟩
   · exact .done _ g

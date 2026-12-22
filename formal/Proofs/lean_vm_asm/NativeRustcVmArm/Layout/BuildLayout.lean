@@ -100,17 +100,17 @@ variable [Host] {k : Nat}
 
 /-- **`build_layout` meets its contract.** -/
 theorem buildLayout_spec (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
-    (hck : Spec (Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
-    (hpl : Spec (Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
+    (hck : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
+    (hpl : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
     {bc : Nat} :
-    Spec (Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
   have hsz := hF.size
   obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1808) (by decide) (by decide)
-  rw [show Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
   sym_simp at hpc0

@@ -23,7 +23,7 @@ public section
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
 
-private theorem okSym_eval [Labels] {env : Env} {pow : UInt64}
+private theorem okSym_eval [Kraken.Labels] {env : Env} {pow : UInt64}
     (hx : env.regs .X0 = pow.toBitVec) :
     okSym.eval env = (okWord (powOkW 17 pow)).toBitVec := by
   simp only [okSym, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hx]
@@ -38,10 +38,10 @@ variable [Host] {k : Nat}
 
 /-- **`TState::grind` meets its contract.** -/
 theorem grind_spec (hp : Placed code k)
-    (hns : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
-    (han : ∀ sp nonce, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp nonce) (AbsorbNoncePost sp nonce))
+    (hns : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
+    (han : ∀ sp nonce, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp nonce) (AbsorbNoncePost sp nonce))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok⟩
   set t := m0.regs.X0.toBitVec with htdef
   set fb := frameBase m0 80 with hfb

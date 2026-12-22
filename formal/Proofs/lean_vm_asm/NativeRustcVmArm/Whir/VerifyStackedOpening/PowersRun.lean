@@ -11,7 +11,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedO
 @[expose] public section
 
 /-- The first scale is in the multiplication scratch after loading the powers. -/
-structure AtB15 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB15 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   batch : Batch a s layout cs m0 st
   fw : FW st.dmem m0 [(8, m0.regs.X0), (48, m0.regs.X2)]
@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -57,7 +57,7 @@ theorem Parts.scale_env (h : Parts a s layout target coefficients point slices c
       ⟨by show (st.regs.getXReg r).toBitVec = _; rw [hr]; simp [Sym.eval], trivial⟩
       trivial trivial trivial⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Read the three limbs of the scale in region 1. -/
 theorem scale_load {env : Env} {x : BitVec 64} {e : EW} (hx : env.base 1 = x)
     (he : NativeRustcVm.EWAt env.mem0 x e) : env.load 1 0 8 = e.c0.toBitVec ∧
@@ -93,7 +93,7 @@ set_option maxHeartbeats 350000 in
 /-- Store the powers, read the first one, and stage it for the first product. -/
 theorem powers_b11 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hpow : Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
     {R : MachineState → Prop}
     (cont : ∀ st, AtB15 a s layout cs m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b15Offset)⟩)

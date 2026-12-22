@@ -28,18 +28,18 @@ variable [Host] {k : Nat}
 
 /-- The complete rustc-generated function meets its contract. -/
 theorem accumulateSide_spec (hp : Placed code k)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hbf : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
-    (has : ∀ f g, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
-    (hpw : Spec (Labels.label NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hbf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
+    (has : ∀ f g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
+    (hpw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
     {Fm : Array (Array FormW)} {SL : BusLayoutW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel) (AccumulateSidePre L rows bl Fm SL)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel) (AccumulateSidePre L rows bl Fm SL)
       (AccumulateSidePost L rows bl Fm SL) := by
   intro m0 hpre
-  have he : Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.entryOffset) NativeRustcVmArm.Vm.AccumulateSide.entry_at
+  have he : Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.entryOffset) NativeRustcVmArm.Vm.AccumulateSide.entry_at
   rw [he]
   have h := pre_of hpre
   let R := fun st : MachineState ↦ st.pc = retOf m0 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data

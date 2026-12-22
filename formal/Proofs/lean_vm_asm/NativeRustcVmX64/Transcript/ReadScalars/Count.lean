@@ -28,7 +28,7 @@ end
 public section
 
 /-- The prologue's computed limit is the byte size of the output. -/
-theorem initial_eval [Labels] (e : Env) : initial.eval e = offset (e.regs .rdx).toNat := by
+theorem initial_eval [Kraken.Labels] (e : Env) : initial.eval e = offset (e.regs .rdx).toNat := by
   simp only [initial, offset, Sym.eval, BinOp.apply, low_W64, ext_W64]
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
@@ -36,13 +36,13 @@ theorem initial_eval [Labels] (e : Env) : initial.eval e = offset (e.regs .rdx).
   omega
 
 /-- One successful round advances the byte cursor. -/
-theorem next_eval [Labels] {e : Env} {r : Reg64} {i : Nat} (h : e.regs r = offset i) :
+theorem next_eval [Kraken.Labels] {e : Env} {r : Reg64} {i : Nat} (h : e.regs r = offset i) :
     (next r).eval e = offset (i + 1) := by
   simp only [next, Sym.eval, BinOp.apply, low_W64, ext_W64, h, offset, ← BitVec.ofNat_add]
   exact congrArg (BitVec.ofNat 64) (by omega)
 
 /-- The non-wrapping limit makes the branch equivalent to an unfinished iteration. -/
-theorem more_eval [Labels] {e : Env} {limit cursor : Reg64} {n i : Nat}
+theorem more_eval [Kraken.Labels] {e : Env} {limit cursor : Reg64} {n i : Nat}
     (hl : e.regs limit = offset n) (hc : e.regs cursor = offset i)
     (hi : i < n) (hn : 24 * n ≤ 2 ^ 64) : (more limit cursor).eval e = decide (i + 1 ≠ n) := by
   have hn' : 24 * n < 2 ^ 64 := by omega

@@ -38,7 +38,7 @@ private theorem mulTail (h : VerifyLayerPre a s c m) (hb : Body m (outs m) 0 d)
 
 /-- b73–74 evaluate `β * (t₁ + β * t₂)` without touching the old claim. -/
 theorem claim_value (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d) (hk₀ : FrSame m d₀.dmem d.dmem 8 3912)
     {R : MachineState → Prop}

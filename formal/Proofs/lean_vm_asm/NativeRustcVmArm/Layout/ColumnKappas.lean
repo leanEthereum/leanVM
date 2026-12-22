@@ -42,12 +42,12 @@ theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
 
 variable [Host] {k : Nat}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnKappas.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.ColumnKappas.entryOffset) NativeRustcVmArm.Vm.ColumnKappas.entry_at
 
 /-- **`column_kappas` meets its contract.** -/
 theorem columnKappas_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
   rintro m ⟨hro, hrh, hap, hq⟩
   have nt : nTables = 6 := by
     unfold nTables

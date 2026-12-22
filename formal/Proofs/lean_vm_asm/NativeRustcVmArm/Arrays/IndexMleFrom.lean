@@ -52,7 +52,7 @@ private theorem frame_le : 96 ≤ indexMleFromStack := by decide
 private theorem mul_le : 96 + ewMulStack ≤ indexMleFromStack := by decide
 private theorem square_le : 96 + ewSquareStack ≤ indexMleFromStack := by decide
 
-private theorem window [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {A B : SState}
+private theorem window [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {A B : SState}
     (h : Fr m0 m) (hS : StackOk m0 indexMleFromStack)
     (ha : Match (Env.ofMachine m rs) A m) (hb : Match (Env.ofMachine m rs) B m')
     (hwf : (Env.ofMachine m rs).WF) (hbase : rs[0]? = some (fb m0 96, 96))
@@ -118,8 +118,8 @@ private structure Inv (m0 : MachineData) (i : Nat) (m : MachineData) : Prop wher
   gen : EWAt m.dmem (power m0) (st m0 i).2
 
 variable [Host] {k : Nat}
-private abbrev MulSpec := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-private abbrev SquareSpec := Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+private abbrev MulSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+private abbrev SquareSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 private abbrev Post (m0 : MachineData) (s : MachineState) := s.pc = retOf m0 ∧ IndexMleFromPost m0 s.data
 
 private theorem placed (hp : Placed code k) {b : List Directive} {i : Nat}
@@ -384,9 +384,9 @@ private theorem step (hp : Placed code k) (hmul : MulSpec) (hsq : SquareSpec) {m
     · rw [hd, st_succ m0 hi]; exact vg7
 
 public theorem indexMleFrom_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label entryLabel) IndexMleFromPre IndexMleFromPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! entryLabel) IndexMleFromPre IndexMleFromPost := by
   intro m0 hpre
   obtain ⟨hS, hs, ho, hos, hg, hgs, hog, hps, hpg⟩ := id hpre
   rw [hp.label (j := b0Offset) entry_at]

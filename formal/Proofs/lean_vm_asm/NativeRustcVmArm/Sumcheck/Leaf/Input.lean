@@ -32,7 +32,7 @@ end
 
 public section
 
-variable [Labels] {m : MachineData} {a : NativeRustcVm.Region} {r : RowsW} {P : BitVec 64}
+variable [Kraken.Labels] {m : MachineData} {a : NativeRustcVm.Region} {r : RowsW} {P : BitVec 64}
 
 /-- Extract the row bytes' base from the caller's `Rows`. -/
 theorem input {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m) : ∃ P, Input m a r P := by
@@ -40,7 +40,7 @@ theorem input {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m) : ∃ P, Input
   obtain ⟨P, -, hP, hsz, hb, hi⟩ := ha.bytes
   exact ⟨P, ⟨⟨q, ha⟩, hP, hsz, hb, hi, hapA, hapR, hnA, hnR, hk⟩⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Input.len (g : Input m a r P) : r.bytes.length ≤ 115712 := by
   obtain ⟨_, hr⟩ := g.ra
   have hw : r.zeros + r.row ≤ 64 := hr.width_le
@@ -52,13 +52,13 @@ theorem Input.len (g : Input m a r P) : r.bytes.length ≤ 115712 := by
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 (by omega)) hn
     _ = 115712 := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Input.ends (g : Input m a r P) :
     m.regs.X4.toNat * (8 * r.row) + 8 * r.row ≤ r.bytes.length := by
   obtain ⟨_, hr⟩ := g.ra
   simpa only [Nat.add_mul, Nat.one_mul] using rowEnd_le g.klt hr.bytes_len
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Input.rowWord (g : Input m a r P) (h : StackOk m keccak256WordsLeafStack)
     {d : MachineData} (hb : Body m d) {i : Nat} (hL : r.zeros ≤ i) (hU : i < width r) :
     let p := off P (rowStart r m.regs.X4.toNat + 8 * (i - r.zeros))

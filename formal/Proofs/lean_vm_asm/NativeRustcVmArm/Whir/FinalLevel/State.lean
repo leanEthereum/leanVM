@@ -54,18 +54,18 @@ theorem base_cs {st st' : MachineData}
     ∀ r ∈ baseRegs, st'.regs.getXReg r = st.regs.getXReg r :=
   fun r hr ↦ hcs r ((by decide : ∀ r ∈ baseRegs, calleeSaved r = true) r hr)
 
-theorem ev_add [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r : XReg) (n : Nat) :
+theorem ev_add [Kraken.Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r : XReg) (n : Nat) :
     (Sym.bin .add .W64 (.reg r) (.lit n)).eval (Env.ofMachine m rs) =
       (m.regs.getXReg r).toBitVec + BitVec.ofNat 64 n := by
   sym_simp; rfl
 
-theorem ev_add2 [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r r' : XReg) :
+theorem ev_add2 [Kraken.Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r r' : XReg) :
     (Sym.bin .add .W64 (.reg r) (.reg r')).eval (Env.ofMachine m rs) =
       (m.regs.getXReg r).toBitVec + (m.regs.getXReg r').toBitVec := by
   sym_simp; rfl
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {m0 : MachineData}
 
 namespace Ctx

@@ -50,7 +50,7 @@ theorem off_add_ofInt {r : Run} (a : Nat) {c : Int} {b : Nat} (h : (a : Int) + c
 
 theorem off_zero' (r : Run) : r.off 0 = r.base := by simp [Run.off]
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- A frame pointer's value, in an environment whose region 0 is the frame. -/
 theorem eval_ptr0 (m : MachineData) (rest : List (BitVec 64 × Nat)) (n : Nat)
@@ -77,7 +77,7 @@ theorem regIs_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S 
 /-- A register holding a raw indirect-call target. -/
 theorem regIs_label {env : Env} {m : MachineData} {S : SState} (hm : Match env S m)
     {y : Reg64} {l : Label} (h : S.reg y = some (.label l)) :
-    Run.RegIs m y (Labels.label l).toBitVec :=
+    Run.RegIs m y (Kraken.Labels.label! l).toBitVec :=
   hm.regs y _ h
 
 /-- **A register a block keeps.** -/
@@ -88,7 +88,7 @@ theorem regIs_reg {m m' : MachineData} {regions : List (BitVec 64 × Nat)} {vars
   rw [hm.regs y _ h]
   exact hv
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A callee-saved register after a call.** -/
 theorem RegIs.of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64}
     (hy : calleeSaved y = true) {v : BitVec 64} (h : Run.RegIs m y v) : Run.RegIs m' y v := by

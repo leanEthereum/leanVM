@@ -15,7 +15,7 @@ abbrev formSide (m0 : MachineData) := off (reg m0 .rsi) (formBufBytes * (reg m0 
 abbrev formSlot (m0 : MachineData) (o : Nat) :=
   off (reg m0 .rsi) (formBufBytes * (3 * o + (reg m0 .rcx).toNat))
 
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 /-- The word values at table `j`; stack offsets are spelled as in the assembly. -/
@@ -89,24 +89,24 @@ end
 
 public section
 
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 m : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem table_slot (a : BitVec 64) (o s : Nat) :
     off (off a (formBufBytes * s)) (23736 * o) = off a (formBufBytes * (3 * o + s)) := by
   rw [off_off, show formBufBytes = 7912 from rfl]
   congr 1
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stA_succ_fst (j : Nat) : (stA L rows bl Fm SL m0 (j + 1)).1 =
     (stA L rows bl Fm SL m0 j).1.modify (bkA L rows bl j).owner (fun row ↦
       row.modify (reg m0 .rcx).toNat fun f ↦ f.addScaled (fmA L rows bl m0 j) (tsel SL (ptA m0) j)) := by
   unfold stA
   rw [stAt_succ]; rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stA_succ_snd (j : Nat) : (stA L rows bl Fm SL m0 (j + 1)).2 =
     (stA L rows bl Fm SL m0 j).2 +
       tsel SL (ptA m0) j * pwA L rows bl m0 j * (evA L rows bl m0 j + 1) := by
@@ -138,7 +138,7 @@ theorem local_arg (h : Pre L rows bl Fm SL m0) {V D} (hs : St m0 (outs m0) V D 0
     {Nc o : Nat} (hle : F + Nc ≤ N) (ho : o + 8 + 24 ≤ F) : EWArgOk m (localAt m0 o) Nc :=
   hs.slotArg h hle (j := o+8) (by omega) ho
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Unfolding cubic addition at its three stored limbs. -/
 theorem ew_add_words (x y : EW) : x + y = ⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1, x.c2 ^^^ y.c2⟩ := rfl
 
@@ -149,15 +149,15 @@ theorem table_load {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {vs : Nat 
   change (Env.ofMachine m [(fb m0, F + 8)]).load 0 (o+8) 8 = _
   exact h.load (r := 0) hi
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem table_u64 {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
   Nat.mod_eq_of_lt h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem table_add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem table_xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
@@ -177,7 +177,7 @@ theorem table_call_local (h : Pre L rows bl Fm SL m0) {env : Env} {st : MachineS
     {l : Label} {next : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     {D V} {Nc o : Nat} (hst : St m0 (outs m0) V D 0 st.data) (hle : F + Nc ≤ N)
     (ho : o + 8 + 24 ≤ 240) (hD : D.all (fun p ↦ callOk (o + 8) 24 p.1) = true)
-    (hspec : Spec (Labels.label l) P Q) (hpc : PcOk env (.call l) next st) (hpre : P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) (hpc : PcOk env (.call l) next st) (hpre : P st.data)
     (hpost : ∀ m', Q st.data m' → Changes st.data m' Nc (localAt m0 o) 24 ∧ Saved st.data m')
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (outs m0) V D 8 m' → Q st.data m' →

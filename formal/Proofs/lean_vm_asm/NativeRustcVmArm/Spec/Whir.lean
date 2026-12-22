@@ -197,7 +197,7 @@ def GlueLevelPost (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m m' : Ma
     ChangesIn m m' glueLevelStack [⟨w, stateBytes⟩] ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Transcript operations -/
 
@@ -316,7 +316,7 @@ def BasisWEvalPost (b : BasisW) (m m' : MachineData) : Prop :=
     ChangesIn m m' basisWEvalStack [⟨o, 32⟩] ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Level dispatch -/
 

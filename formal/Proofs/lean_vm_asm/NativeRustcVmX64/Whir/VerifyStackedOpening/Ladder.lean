@@ -18,7 +18,7 @@ open LeanVM.Parameters
 def claimW (c : EW) : List (Nat × UInt64) := [(24, c.c0), (32, c.c1), (40, c.c2)]
 
 /-- After accepting the ladder tag, before copying the six physical level slots. -/
-structure AtB45 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB45 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   out : Outs a s layout cs m0 st.dmem
@@ -32,7 +32,7 @@ end
 public section
 
 /-- A word copied by a block from the frame. -/
-theorem fw_copy [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem fw_copy [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') {o o' : Nat} (ho : o + 8 ≤ 568)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.load 0 o' 8, i))
@@ -44,7 +44,7 @@ theorem fw_copy [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Na
   exact hw'
 
 /-- A register stored by a block in the frame. -/
-theorem fw_reg [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem fw_reg [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') {o : Nat} (ho : o + 8 ≤ 568) {r : Reg64}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg r, i)) {x : BitVec 64}
@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 
 /-- `b43` finishes the claim and calls `ladder`; `b44` rejects a zero tag. -/
 theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hlad : Spec (Labels.label NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost)
+    (hp : Placed code k) (hlad : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b43Offset))
     (hA : AtB43 a s layout target cs value m0 st.data)
     (cont : ∀ ls st', st'.pc = Host.addrOf (k + b45Offset) →

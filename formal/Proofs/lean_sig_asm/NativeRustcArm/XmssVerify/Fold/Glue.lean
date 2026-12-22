@@ -104,7 +104,7 @@ theorem ofInt_ofBytes_single (b : UInt8) :
   (List.range 20).all fun i ↦ findWrite 0 (o + i) ws == some (.reg (nodeRegs.getD i .X0), 0)
 
 /-- **The node's bytes written from `nodeRegs`** at `o`. -/
-theorem bytesAt_regs [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
+theorem bytesAt_regs [Kraken.Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
     (hm : Match (r.env m vars) S m') {o : Nat} (ho : o + 20 ≤ 6608) (hw : regsAt S.mem o = true)
     {v : List UInt8} (hv : v.length = 20) (hr : nodeRegs.map m.regs.getXReg = v.map UInt8.toUInt64) :
     BytesAt m'.dmem (r.off o) v := by
@@ -129,7 +129,7 @@ theorem bytesAt_regs [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S
   (List.range 20).all fun i ↦ S.reg (nodeRegs.getD i .X0) == some (.load 0 (o + i) 1)
 
 /-- **The node loaded into `nodeRegs`** from its bytes at `o`. -/
-theorem regs_load [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
+theorem regs_load [Kraken.Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
     (hm : Match (r.env m vars) S m') {o : Nat} (hw : loadsAt S o = true) {v : List UInt8}
     (hv : v.length = 20) (h : BytesAt m.dmem (r.off o) v) :
     nodeRegs.map m'.regs.getXReg = v.map UInt8.toUInt64 := by
@@ -151,7 +151,7 @@ theorem regs_load [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : 
     rfl hb, ofInt_ofBytes_single]
 
 /-- **A symbolic load of a block's own writes**: its bytes are those the block leaves. -/
-theorem bytes_loadSym [Labels] (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
+theorem bytes_loadSym [Kraken.Labels] (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {vars : Nat → BitVec 64} {S : SState} (hm : Match (r.env m vars) S m') {o n : Nat}
     (ho : o + n ≤ 6608) (hn : n ≤ 8) :
     (List.range n).map (byteOf ((Sym.loadSym S.mem 0 o n).eval (r.env m vars))) =
@@ -200,7 +200,7 @@ theorem Keep.of_same {z : Nat} {m m' : MachineData} (h : Keep r z m) (hS : Saved
   h.of_saved hS (h.frame.of_post hS (R := fun _ ↦ False) (fun p _ ↦ by rw [hd]) fun _ h ↦ h.elim)
     ⟨hd ▸ h.inputs.1, hd ▸ h.inputs.2⟩
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`Keep` after a call** changing the frame's bytes `a .. a + n`, above the inputs. -/
 theorem Keep.of_call (hpre : r.Pre) {z : Nat} {m m' : MachineData} (h : Keep r z m)

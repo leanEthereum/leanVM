@@ -77,7 +77,7 @@ end
 public section
 
 /-- **The leaf from its bits**: `comb` of ten values is `bitsVal` of their low bits. -/
-theorem comb_eval [Labels] (env : Env) (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 : Sym) :
+theorem comb_eval [Kraken.Labels] (env : Env) (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 : Sym) :
     (comb a0 a1 a2 a3 a4 a5 a6 a7 a8 a9).eval env = bitsVal fun j ↦
       ([a0, a1, a2, a3, a4, a5, a6, a7, a8, a9].getD j (.lit 0)).eval env &&& 1 := by
   simp only [comb, bitsVal, List.range_succ, List.range_zero, List.nil_append, List.foldl_append,
@@ -130,7 +130,7 @@ theorem lsrv_bit_W64 {L : BitVec 64} {x : UInt8} (hL : L = BitVec.ofNat 64 x.toN
   omega
 
 /-- **Bit `10 c + j` of `h_msg`** (the bytes `h` region 0 holds), turn `c` of the loop. -/
-theorem t_eval [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 17) {j : Nat} (hj : j < 10)
+theorem t_eval [Kraken.Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 17) {j : Nat} (hj : j < 10)
     (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 22, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
     (T j).eval env &&& 1 =
@@ -175,7 +175,7 @@ theorem bitsVal_congr {b b' : Nat → BitVec 64} (h : ∀ j < 10, b j = b' j) : 
 
 /-- **Turn `c` of the loop computes leaf `c`** of `digest_fields` of `h`, the bytes region 0
 holds. -/
-theorem comb_leaf [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 17)
+theorem comb_leaf [Kraken.Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 17)
     (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 22, env.load 0 k 1 = BitVec.ofNat 64 (h.getD k 0).toNat) :
     (comb t0 t1 t2 t3 t4 t5 t6 t7 t8 t9).eval env =

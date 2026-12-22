@@ -26,7 +26,7 @@ open NativeRustcVmX64.Transcript
 
 /-- The function's context: its stack, the round constants, the `TState` and its area apart from
 the stack and each other, a frame of `F ≤ N` bytes. -/
-structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
+structure Ctx [Kraken.Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
   tok : TStateOk m0 t a N
@@ -35,7 +35,7 @@ structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Reg
 
 /-- The state `d` at a call from the frame: RSP at the frame's base, the entry's bytes kept, the
 round constants' bytes the same. -/
-structure At [Labels] (m0 : MachineData) (F : Nat) (d : MachineData) : Prop where
+structure At [Kraken.Labels] (m0 : MachineData) (F : Nat) (d : MachineData) : Prop where
   sp : rspOf d = stackBelow m0 F
   kept : Kept m0.dmem d.dmem
   rc : ∀ i < 192, d.dmem.get? (rcAddr + BitVec.ofNat 64 i) =
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Labels] {m0 d : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
+variable [Kraken.Labels] {m0 d : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
 
 namespace Ctx
 
@@ -209,7 +209,7 @@ theorem At.of_frame {sl : Slots} (hf : Frame m0 F sl 0 d)
       m0.dmem.get? (rcAddr + BitVec.ofNat 64 i)) : At m0 F d :=
   ⟨by rw [hf.sp, off_zero], hf.kept, hrc⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A block's writes are in its regions**, those of `writesIn`. -/
 theorem Written.inRegion {env : Env} {S : SState} (hin : writesIn S = true) {q : BitVec 64}
     (h : Written env S q) (hreg : ∀ (r sz : Nat), S.regions[r]? = some sz →

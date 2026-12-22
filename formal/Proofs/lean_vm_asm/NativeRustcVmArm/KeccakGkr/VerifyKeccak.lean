@@ -18,23 +18,23 @@ variable [Host] {k : Nat}
 
 /-- `verify_keccak`'s verdict and caller frame. -/
 theorem verifyKeccak_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
-    (hfc : ∀ inst seg ow, Spec (Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel)
+    (hfc : ∀ inst seg ow, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FirstClaim.entryLabel)
       (FirstClaimPre inst seg ow) (FirstClaimPost inst seg ow))
     (hcp : V6.Memcpy)
     (hvl : V6.VerifyLayer)
-    (hko : ∀ a s inst first claim iw, Spec (Labels.label NativeRustcVmArm.Vm.KeccakOpen.entryLabel)
+    (hko : ∀ a s inst first claim iw, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakOpen.entryLabel)
       (KeccakOpenPre a s inst first claim iw) (KeccakOpenPost a s inst first claim iw)) :
-    ∀ a s inst values, Spec (Labels.label entryLabel)
+    ∀ a s inst values, Spec (Kraken.Labels.label! entryLabel)
       (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) := by
   intro a s inst values m0 hpre
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine sampleWords hp hpre hms hsc fun m xs sj hb hr hsample hx hxs hts ↦ ?_
   refine wordKernel hp hpre heq hb hr hx hxs hts fun m' hb' hr' h0 h26 he hts' ↦ ?_
   refine batchDots hp hpre hdot hb' hr' h0 h26 hsample hx he hts' fun _ _ _ _ _ dots ↦ ?_

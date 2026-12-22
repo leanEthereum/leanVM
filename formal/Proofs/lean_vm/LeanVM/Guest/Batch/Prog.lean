@@ -12,7 +12,7 @@ import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Bounded
 public import LeanVM.Guest.B1.Common.Bytes
 import LeanVM.Protocol.KeccakHash
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The batching as a verifier program

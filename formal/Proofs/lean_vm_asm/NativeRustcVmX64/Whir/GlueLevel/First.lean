@@ -139,7 +139,7 @@ variable [Host] {k : Nat}
 set_option linter.concreteInstances false in
 /-- Install the pending record and compute λ times the out-of-domain value. -/
 theorem first (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset))
     (c : Ctx s p qs m0) (h : H1 s m0 st.data) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ H2 s p qs m0 st.data) st := by

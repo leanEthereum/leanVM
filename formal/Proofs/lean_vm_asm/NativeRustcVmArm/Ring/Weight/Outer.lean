@@ -120,7 +120,7 @@ theorem addTurn {r a b c : XReg} {ds : List Directive} {head : Nat} {l : Label}
     (hprod : (⟨m.regs.getXReg a,m.regs.getXReg b,m.regs.getXReg c⟩ : EW) =
       prodOf (Acc m0 i).2 (qL m0) ((cL m0).getD i 0))
     {R : MachineState → Prop}
-    (next : ∀ m', Turn m0 r (i+1) m' → i+1 < 64 → Eventually (step1 Host.exe) R ⟨m', Labels.label l⟩)
+    (next : ∀ m', Turn m0 r (i+1) m' → i+1 < 64 → Eventually (step1 Host.exe) R ⟨m', Kraken.Labels.label! l⟩)
     (done : ∀ m', WFr m0 m' → total m' = ringWeight (rL m0) (qL m0) (cL m0) →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (head+ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf head⟩ := by

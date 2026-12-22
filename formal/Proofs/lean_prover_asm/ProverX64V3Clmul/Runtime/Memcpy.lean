@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Calib
 the `call` pushes) to the return address, 88 bytes; region 1 the 24 bytes at `out` (R15); region 2
 `memcpy`'s GOT slot. -/
 def copyS : SState :=
-  (init [88, 24, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)] [] [] [(.gotSlot "memcpy", 2, 0)]).withKnownBytes
+  (init [88, 24, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)] [] [] [(.label "memcpy@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "memcpy")
 
 /-- The state at `memcpy`'s return: region 0 the frame at RSP, 80 bytes up to and with the return
@@ -49,7 +49,7 @@ frame mapped; `out` (R15) apart from the stack; `memcpy`'s GOT slot; the frame's
 `buf` at `RSP + 32`, the saved RBX, R14 and R15 and the return address; `n` (R14) bytes at `buf`
 and at `src` (RBX) data memory that does not wrap around, the buffer apart from the source, the
 stack and `out`, the source apart from the frame; the direction flag clear. -/
-def CopyPre [Labels] (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
+def CopyPre [Kraken.Labels] (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .r15; let src := reg m .rbx; let n := (reg m .r14).toNat
   StackOk m (S + 8) ∧ Mapped m.dmem (r - 8#64) 88 ∧ NoWrap (r - 8#64) 88 ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
@@ -139,7 +139,7 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
     {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre S buf rbx0 r140 r150 ra m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
       rspOf st.data = rspOf m + 80#64 ∧ CopyPost S buf rbx0 r140 r150 m st.data)
-      ⟨m, label label_3⟩ := by
+      ⟨m, Kraken.label! label_3⟩ := by
   obtain ⟨hst, hfm, hfnw, hom, honw, hoap, hgot, hbuf, hrbx, hr14, hr15, hra, hbm, hsm, hbnw, hsnw,
     hbs, hbst, hbo, hsf, hdf⟩ := h
   rw [hp.label label_3_at, label_3_eq]
@@ -181,7 +181,7 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
       (regions := [(rspOf m - 8#64, 88), (reg m .r15, 24), (gotAddr "memcpy", 8)])
       (vars := fun _ ↦ 0) (ret := ret1) (sregions := [88, 24, 8])
       (known := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "memcpy", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "memcpy@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨(sub_add_8 _).symm, (BitVec.add_zero _).symm, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "memcpy")

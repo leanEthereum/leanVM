@@ -93,14 +93,14 @@ def runtimeSyms : List Label :=
     "syscall", "log10", "__cxa_thread_atexit_impl"]
 
 /-- The `n` bytes from `a` hold no byte of the runtime's GOT slots. -/
-def GotApart [Labels] (a : BitVec 64) (n : Nat) : Prop :=
+def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange a n (gotAddr l + BitVec.ofNat 64 i)
 
 /-- **The runtime's GOT slots**: the slot of each of `runtimeSyms` (`gotAddr`) is data memory that
 holds the function's address, does not wrap around, and is neither the runtime's memory nor in a
 live heap block; the slots are pairwise apart (an ELF's GOT has one 8-byte entry per symbol). -/
-def GotSlots [Labels] (σ : RtState) (d : DataMem) : Prop :=
-  (∀ l ∈ runtimeSyms, WordAt d (gotAddr l) 8 (Labels.label l).toBitVec.toNat ∧
+def GotSlots [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
+  (∀ l ∈ runtimeSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧
     NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
     (∀ b ∈ σ.live, GotApart b.1 b.2) ∧
     runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
@@ -109,19 +109,19 @@ def GotSlots [Labels] (σ : RtState) (d : DataMem) : Prop :=
 from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions
 (`GotSlots`). `RtPre` is this with a stack; code that calls no runtime function itself (the pool's
 dispatch) keeps it. -/
-def RtAt [Labels] (rt : Runtime) (σ : RtState) (d : DataMem) : Prop :=
+def RtAt [Kraken.Labels] (rt : Runtime) (σ : RtState) (d : DataMem) : Prop :=
   rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d
 
 /-- The runtime's GOT slots are off the call's stack: the `S` bytes below RSP and the return
 address. -/
-def GotOffStack [Labels] (m : MachineData) (S : Nat) : Prop :=
+def GotOffStack [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ scratchRet m S (gotAddr l + BitVec.ofNat 64 i)
 
 /-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
 apart from the runtime's memory, the runtime's invariant holds for `σ`, the live blocks are apart
 from the runtime's memory and from each other, and mapped, and the runtime's GOT slots hold its
 functions (`GotSlots`), off the stack (`GotOffStack`). -/
-def RtPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def RtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ m.dmem ∧ (∀ p, scratchRet m S p → ¬ σ.own p) ∧
     GotSlots σ m.dmem ∧ GotOffStack m S
 
@@ -131,7 +131,7 @@ runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The in
 `σ'`, the live blocks are apart from the runtime's memory and from each other and mapped, and the
 runtime owns only what it owned, what was unmapped, and `G`. The runtime's GOT slots still hold its
 functions. -/
-def RtPost [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
+def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem
@@ -190,7 +190,7 @@ def stopEntries : List Label := [
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
 
 /-- The machine is at a stop entry. -/
-def AtStop [Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = label l
+def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = Kraken.label! l
 
 /-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with

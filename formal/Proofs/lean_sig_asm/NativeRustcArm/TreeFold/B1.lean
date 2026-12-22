@@ -41,7 +41,7 @@ theorem eval_ite (env : Env) (a b : Sym) :
 /-- `b1` from the loop head. -/
 theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
     (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
     (hg : Geo m0) (hpre : TreeFoldPre m0) (hz : z < m0.regs.X5.toNat) (hcl : cur.length = 20)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset))
     (hc : Ctx m0 st.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z)) (BitVec.ofNat 64 z))

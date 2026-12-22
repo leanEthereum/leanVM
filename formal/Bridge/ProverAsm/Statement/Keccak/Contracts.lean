@@ -140,7 +140,7 @@ scratch stack of `memset` and `memcpy`. -/
 def leafHashStack (S : Nat) : Nat := 48 + 16584 + 8 + max (hashManyStack S) S
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Memory
 
@@ -280,20 +280,20 @@ end
 /-! ## The contracts -/
 
 /-- **`keccak_f`'s contract.** -/
-def KeccakFSpec [Host] : Prop := Spec (label keccakFSym) KeccakFPre KeccakFPost
+def KeccakFSpec [Host] : Prop := Spec (Kraken.label! keccakFSym) KeccakFPre KeccakFPost
 
 /-- **`first_nonce`'s contract.** -/
-def FirstNonceSpec [Host] : Prop := Spec (label firstNonceSym) FirstNoncePre FirstNoncePost
+def FirstNonceSpec [Host] : Prop := Spec (Kraken.label! firstNonceSym) FirstNoncePre FirstNoncePost
 
 /-- **`hash_many_from_state_uninit`'s contract**, with a scratch stack of `S` bytes for `memcpy`. -/
-def HashManySpec [Host] (S : Nat) : Prop := Spec (label hashManySym) (HashManyPre S) (HashManyPost S)
+def HashManySpec [Host] (S : Nat) : Prop := Spec (Kraken.label! hashManySym) (HashManyPre S) (HashManyPost S)
 
 /-- **`linear`'s contract.** -/
-def LinearSpec [Host] : Prop := Spec (label linearSym) LinearPre LinearPost
+def LinearSpec [Host] : Prop := Spec (Kraken.label! linearSym) LinearPre LinearPost
 
 /-- **`LeafHasher::hash`'s contract**, with a scratch stack of `S` bytes for `memset` and
 `memcpy`. -/
-def LeafHashSpec [Host] (S : Nat) : Prop := Spec (label leafHashSym) (LeafHashPre S) (LeafHashPost S)
+def LeafHashSpec [Host] (S : Nat) : Prop := Spec (Kraken.label! leafHashSym) (LeafHashPre S) (LeafHashPost S)
 
 /-- The contracts `hash_many_from_state_uninit` calls. -/
 def HashManyCallees [Host] (S : Nat) : Prop := KeccakFSpec ∧ MemcpySpec S

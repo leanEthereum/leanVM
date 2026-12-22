@@ -502,8 +502,19 @@ lean_prover_asm() {
   lakefiles
   bridge
   statement_scan
+  command -v rustup > /dev/null || fail "lean_prover_asm: the pinned assembly needs rustup (rustc_prover/build.sh)"
+  toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' Bridge/rustc_prover/rust-toolchain.toml)
+  rustup toolchain install "$toolchain" --profile minimal --target x86_64-unknown-linux-gnu
+  step "lean_prover_asm: the pinned assembly reproduces (rustc_prover/build.sh --check)"
+  Bridge/rustc_prover/build.sh --check || fail "lean_prover_asm: the assembly is not the pinned one"
+  Bridge/rustc_prover/build.sh && git diff --quiet -- Bridge/rustc_prover/SHA256SUMS ||
+    fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
+  step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
+  Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
+  step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"
+  Bridge/rustc_prover/ingest/faithful.sh || fail "lean_prover_asm: an ingested prover function is not rustc's (faithful.sh)"
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
     check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"
@@ -625,7 +636,7 @@ public_closure() {
     Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
     Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
-    LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
+    LeanVM.Protocol.Field Common.Generator.MulN LeanVM.Guest.KeccakBytes
 }
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {

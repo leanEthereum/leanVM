@@ -17,9 +17,9 @@ open NativeRustcVm (EWsAt EWAt)
 public section
 
 abbrev ReadTailSpec [Host] := ∀ a s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
 abbrev ReadFirstSpec [Host] := ∀ a s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
 theorem sub_apart {p b : BitVec 64} {n o k m : Nat} (hn : NativeRustcVm.NoWrap p n)
     (ha : Apart p n b m) (hk : o + k ≤ n) (ho : o < n) :
     Apart (off p o) k b m := by
@@ -27,7 +27,7 @@ theorem sub_apart {p b : BitVec 64} {n o k m : Nat} (hn : NativeRustcVm.NoWrap p
   have he : (off p o).toNat = p.toNat + o := toNat_off (by omega)
   exact Apart.symm' (Apart.sub (Apart.symm' ha) (by rw [he]; omega) (by rw [he]; omega))
 
-theorem sub_out [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {p : BitVec 64}
+theorem sub_out [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {p : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a p n N) (hk : o + k ≤ n) (ho : o < n) :
     OutOk m t a (off p o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, sub_apart h.2.1 h.2.2.1 hk ho,
@@ -36,7 +36,7 @@ theorem sub_out [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Re
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {x : EW} {e : Option EW} {m0 : MachineData} {k : Nat}
 
 theorem finish (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineState}
-    (hf : RF m0 8 st.data) (hpc : st.pc = Labels.label label_6) (hal : OkAl st.data (result m0 s x e).isSome)
+    (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_6) (hal : OkAl st.data (result m0 s x e).isSome)
     (hmsg : ∀ xs s', result m0 s x e = some (xs, s') → EWsAt st.data.dmem (msgAt m0) xs.toList)
     (ht : NextAt st.data.dmem (tAt m0) a (result m0 s x e)) : Eventually (step1 Host.exe) (Goal m0 a s x e) st := by
   have hwf := wf_frame h hf (ret := 0)
@@ -54,7 +54,7 @@ theorem finish (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineS
       fun ho ↦ ho.elim .inl (fun ht ↦ .inr (.inl ht))
 
 theorem fail (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineState}
-    (hf : RF m0 8 st.data) (hpc : st.pc = Labels.label label_5) (hr : result m0 s x e = none) :
+    (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_5) (hr : result m0 s x e = none) :
     Eventually (step1 Host.exe) (Goal m0 a s x e) st := by
   obtain ⟨hmid, hmem, hregs⟩ := after_eq run_b12 ▸ ok_b12
   refine local_block h hf (b12_in_code.trans hp.1 (by simp [b12])) run_b12 hmid
@@ -69,7 +69,7 @@ theorem fail (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineSta
 so the ordinary branch can keep its constant coefficient. -/
 theorem readTail (h : RoundPolyPre a s x e m0) (hrs : ReadTailSpec) {si : TState}
     {st : MachineState} (hf : RF m0 0 st.data) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
     {o n : Nat} (hon : o + 24 * n ≤ M) (ho : o < M)
     (ht : reg st.data .rdi = tAt m0) (hp : reg st.data .rsi = off (msgAt m0) o)
     (hn : (reg st.data .rdx).toNat = n) (hs : TStateAt st.data.dmem (tAt m0) a si)
@@ -114,7 +114,7 @@ theorem checkTail (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : Machi
     (hpc : st.pc = Host.addrOf (k + o)) {Q : MachineState → Prop}
     (cont : ∀ st', RF m0 8 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r, r ≠ .rsp → reg st'.data r = reg st.data r) →
-      st'.pc = (if !b then Labels.label label_5 else Host.addrOf (k + o + ds.length)) →
+      st'.pc = (if !b then Kraken.Labels.label! label_5 else Host.addrOf (k + o + ds.length)) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   obtain ⟨S, hr, hmid, hw, hk⟩ := (ok_check ds hh).run
   refine local_block h hf (hin.trans hp.1 hne) hr hmid

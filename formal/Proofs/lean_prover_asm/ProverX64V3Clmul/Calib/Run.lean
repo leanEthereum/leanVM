@@ -118,7 +118,7 @@ end
 variable {env : Env} {m : MachineData} {S : SState}
 
 /-- **Bounds the machine state satisfies** may be added. -/
-theorem Match.withBounds [Labels] {x : Nat → Sym} {B : Nat} {ps : List Nat}
+theorem Match.withBounds [Kraken.Labels] {x : Nat → Sym} {B : Nat} {ps : List Nat}
     (hm : Match env S m) (h : ∀ p ∈ ps, ((x p).eval env).toNat < B) :
     Match env (ProverX64V3Clmul.Calib.withBounds x B ps S) m := by
   induction ps generalizing S with
@@ -149,7 +149,7 @@ theorem frame_add (F j : Nat) :
   rw [stackBelow, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
 
 /-- RSP at entry is the frame's offset `F`. -/
-theorem frame_rsp [Labels] {rest : List (BitVec 64 × Nat)} (F o : Nat) :
+theorem frame_rsp [Kraken.Labels] {rest : List (BitVec 64 × Nat)} (F o : Nat) :
     (Sym.ptr 0 ((F + o : Nat) : Int)).eval (frameEnv m0 m F rest) = rspOf m0 + BitVec.ofNat 64 o := by
   show stackBelow m0 F + BitVec.ofInt 64 ((F + o : Nat) : Int) = _
   rw [BitVec.ofInt_natCast, frame_add]

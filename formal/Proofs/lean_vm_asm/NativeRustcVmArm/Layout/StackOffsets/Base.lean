@@ -270,7 +270,7 @@ theorem stack_eq : stackOffsetsStack = 928 := rfl
 
 /-- **A block writing only into region 0** (`b`, `len`), inside the outputs or the stack and apart
 from the slots, keeps a frame. -/
-theorem Frame.of_region [Labels] {m0 st st' : MachineData} {F S : Nat} {sl : List (Nat × XReg)}
+theorem Frame.of_region [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat} {sl : List (Nat × XReg)}
     {R : BitVec 64 → Prop} {b : BitVec 64} {len : Nat} {rs : List (BitVec 64 × Nat)}
     {S₀ S₁ : SState} (hb : Frame m0 F S sl R st)
     (hm₀ : Match (Env.ofMachine st ((b, len) :: rs)) S₀ st)
@@ -312,7 +312,7 @@ theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 928) : NativeRustcVm.NoWra
 
 /-- **A block writing only into the order array** (`len` bytes from its byte `o`) keeps the
 frame. -/
-theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 928) {o len : Nat}
+theorem Fr.of_ords [Kraken.Labels] {m0 st st' : MachineData} (hS : StackOk m0 928) {o len : Nat}
     (hol : o + len ≤ 864) {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₀ st)
     (hm : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₁ st')
@@ -426,33 +426,33 @@ variable {k : Nat}
 
 open NativeRustcVmArm.Vm.StackOffsets (code)
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.entryOffset) NativeRustcVmArm.Vm.StackOffsets.entry_at
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b2Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b2Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b2Offset) NativeRustcVmArm.Vm.StackOffsets.label_2_at
-theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b6Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b6Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b6Offset) NativeRustcVmArm.Vm.StackOffsets.label_5_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b7Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b7Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b7Offset) NativeRustcVmArm.Vm.StackOffsets.label_6_at
-theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b8Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b8Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b8Offset) NativeRustcVmArm.Vm.StackOffsets.label_7_at
-theorem lbl_9 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b10Offset) :=
+theorem lbl_9 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b10Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b10Offset) NativeRustcVmArm.Vm.StackOffsets.label_9_at
-theorem lbl_10 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset) :=
+theorem lbl_10 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b11Offset) NativeRustcVmArm.Vm.StackOffsets.label_10_at
-theorem lbl_11 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b12Offset) :=
+theorem lbl_11 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b12Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b12Offset) NativeRustcVmArm.Vm.StackOffsets.label_11_at
-theorem lbl_12 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b13Offset) :=
+theorem lbl_12 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b13Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b13Offset) NativeRustcVmArm.Vm.StackOffsets.label_12_at
-theorem lbl_13 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b15Offset) :=
+theorem lbl_13 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b15Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b15Offset) NativeRustcVmArm.Vm.StackOffsets.label_13_at
-theorem lbl_14 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b16Offset) :=
+theorem lbl_14 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b16Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b16Offset) NativeRustcVmArm.Vm.StackOffsets.label_14_at
-theorem lbl_15 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_15 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) :=
+theorem lbl_15 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_15 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b17Offset) NativeRustcVmArm.Vm.StackOffsets.label_15_at
-theorem lbl_19 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_19 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b21Offset) :=
+theorem lbl_19 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_19 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b21Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b21Offset) NativeRustcVmArm.Vm.StackOffsets.label_19_at
-theorem lbl_20 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffsets.label_20 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b22Offset) :=
+theorem lbl_20 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.label_20 = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b22Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b22Offset) NativeRustcVmArm.Vm.StackOffsets.label_20_at
 
 /-- **A block of registers only** from a fresh state keeps the frame and memory. -/

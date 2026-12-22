@@ -90,14 +90,14 @@ private theorem short {words : List UInt64} (h : words.length < 5) (pub : Vector
     (bytes : List UInt8) : Model.verify words pub bytes = false := by
   simp [Model.verify, Program.new, programHeader, show ¬ 5 ≤ words.length by omega]
 
-private theorem cleanSaved [Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+private theorem cleanSaved [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S st) (hwf : (Env.ofMachine m rs).WF)
     (hk : savedRegs.all (fun r ↦ S.reg r == some (.reg r)) = true)
     (hsp : S.sp = .sp) : Saved m st := by
   refine ⟨fun r hr ↦ ?_, UInt64.toBitVec_inj.mp (hm.sp.trans (by rw [hsp]; rfl)), hm.kept hwf⟩
   exact UInt64.toBitVec_inj.mp (hm.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk _ (mem_savedRegs hr))))
 
-private theorem cleanX30 [Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+private theorem cleanX30 [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S st) (hk : S.reg .X30 = some (.reg .X30)) :
     st.regs.X30 = m.regs.X30 := UInt64.toBitVec_inj.mp (hm.regs .X30 _ hk)
 

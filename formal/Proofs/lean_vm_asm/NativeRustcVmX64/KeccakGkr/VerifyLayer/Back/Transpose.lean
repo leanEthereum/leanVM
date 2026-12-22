@@ -87,7 +87,7 @@ private theorem transposePre (h : VerifyLayerPre a s c m)
 
 /-- b72 applies the pinned Keccak transpose with the second scratch region as output. -/
 theorem transpose (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hlt : ∀ ws, Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
+    (hlt : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
     (hi : TailInput m a c ch pt lp t beta s6 d) {R : MachineState → Prop}
     (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' → FrSame m d.dmem d'.dmem 8 3912 →

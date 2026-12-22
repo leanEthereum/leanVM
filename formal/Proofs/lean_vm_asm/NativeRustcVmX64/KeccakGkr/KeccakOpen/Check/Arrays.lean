@@ -34,10 +34,10 @@ theorem CheckArray.slice (h : CheckArray m0 d p n xs) : NativeRustcVmX64.slice d
   unfold NativeRustcVmX64.slice
   rw [h.count, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h.contents, Array.toArray_toList]
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {x : OpenData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem check_output_region :
     (⟨oA m0, outBytes⟩ : Region) ∈ openWrites m0 := .tail _ (.head _)
 
@@ -88,13 +88,13 @@ theorem check_inst (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
     change (reg m0 .rsi).toNat + 24 * inst.size ≤ 2 ^ 64 at hn
     exact inRange_off_self hi (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem check_take (n : Nat) (he : EWsAt d.dmem p xs.toList) :
     EWsAt d.dmem p (xs.extract 0 n).toList := by
   rw [Array.toList_extract]
   simpa [List.extract] using he.take n
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem check_extract (l r : Nat) (he : EWsAt d.dmem p xs.toList) :
     EWsAt d.dmem (off p (24 * l)) (xs.extract l r).toList := by
   rw [Array.toList_extract]
@@ -112,7 +112,7 @@ theorem check_out_slice (h : PreOk a s inst first claim iw m0) (hI : Ready a ins
     exact check_extract l r hI.out.1.2.2
   · rw [toNat_ofNat_lt hn, Array.size_extract, Nat.min_eq_left hr]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem keep_out {p : BitVec 64} {pt sl : Array EW} {os : List Nat}
     (hst : StackOk m0 N) (hn : NativeRustcVm.NoWrap p outBytes) (ha : OffStack m0 p outBytes N)
     (hk : CheckKeep m0 os d d') (hOut : KeccakOutAt d.dmem p pt sl) :

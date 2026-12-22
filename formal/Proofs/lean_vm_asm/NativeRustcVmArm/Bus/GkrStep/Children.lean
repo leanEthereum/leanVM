@@ -34,7 +34,7 @@ private theorem xs_le {m0 : MachineData} {xs : Array EW}
   unfold busPointCap at h
   omega
 
-structure AtProds [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtProds [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (c cl : EW) (xs h0 h1 h2 : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   args : Args m0 xs.size m
@@ -60,19 +60,19 @@ theorem ChildData.keep_before {xs h0 h1 h2 : Array EW} {m m' : MachineData} {o n
   · exact hk.ews (by rw [l2]; omega) (.inl (by rw [l2]; omega)) hd.c2
 
 omit [Host] in
-theorem ClaimRegs.block [Labels] {m m' : MachineData} {cl : EW} {S : SState} {rs : List (BitVec 64 × Nat)}
+theorem ClaimRegs.block [Kraken.Labels] {m m' : MachineData} {cl : EW} {S : SState} {rs : List (BitVec 64 × Nat)}
     (hc : ClaimRegs cl m) (hm : Match (Env.ofMachine m rs) S m')
     (h : [XReg.X26, .X27, .X28].all (fun r ↦ S.reg r == some (.reg r)) = true) : ClaimRegs cl m' :=
   let hk := Bus.KeepRegs.of_block hm h
   ⟨(hk .X28 (by simp)).trans hc.c0, (hk .X27 (by simp)).trans hc.c1, (hk .X26 (by simp)).trans hc.c2⟩
 
 private abbrev ReadSpec (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
     (ReadScalarsPre a s) (ReadScalarsPost a s)
 
 private theorem read_call (h : GkrStepPre a s0 g0 m0) (hrs : ReadSpec a) {s : TState}
     {st : MachineState} {next : Int64} {o : Nat} (ho : o + 96 ≤ 2000)
-    (hf : SFr m0 st.data) (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
+    (hf : SFr m0 st.data) (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
       retOf st.data = next)
     (h0 : st.data.regs.X0 = m0.regs.X0) (h1 : st.data.regs.X1.toBitVec = loc m0 o)
     (h2 : st.data.regs.X2.toNat = arity m0) (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
@@ -170,7 +170,7 @@ private theorem read_step (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hrs 
 
 /-- Read the three child arrays in order, or take the common rejection branch. -/
 theorem reads_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {c cl : EW} {xs : Array EW} {s : TState} {m : MachineData}
     (hprods : ∀ p0 p1 p2 s' m', AtProds a s0 g0 m0 c cl xs p0 p1 p2 s' m' →

@@ -20,7 +20,7 @@ theorem ptrWord (b : BitVec 64) : b.toNat.toUInt64.toBitVec = b := by
   simp [Nat.toUInt64]
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- What the calls from `b44` to `b47` keep besides the frame and `LeafK`: RBX, R15, the ends
 at `528`, the address at `1328`. -/
@@ -44,7 +44,7 @@ theorem Run.seed_bytes (hpre : r.Pre) {d : DataMem} (hs : SameOutside r.m0.dmem 
 end
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 theorem Run.LeafR.of_block (hpre : r.Pre) {x E : List UInt8} {m m' : MachineData}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (h : r.LeafR x E m)

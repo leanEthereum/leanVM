@@ -38,7 +38,7 @@ def R13 : Sym := mx (mx (mx (mx (mx (hS 0) (hS 1)) (hS 2)) (hS 3)) (hS 4)) (hS 5
 /-- The prologue's two read-only regions are the heights and the actual loader GOT slot. -/
 def entryS : SState :=
   (init [1016, 48, 8] [(.rsp, .ptr 0 1008)] [] []
-      [(.reg .rsi, 1, 0), (.gotSlot "memset", 2, 0)]).withKnownBytes 2 0 8
+      [(.reg .rsi, 1, 0), (.label "memset@GOTPCREL", 2, 0)]).withKnownBytes 2 0 8
     (.label NativeRustcVmX64.Vm.Memset.entryLabel)
 def sF : SState := init [1016] [(.rsp, .ptr 0 40)]
 def tS : SState := init [1016] [(.rsp, .ptr 0 8)]

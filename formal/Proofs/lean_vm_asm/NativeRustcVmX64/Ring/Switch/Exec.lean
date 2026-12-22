@@ -28,7 +28,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.RingSwitch NativeRust
 def slots : Slots := [(456, .rbp), (448, .r15), (440, .r14), (432, .r13), (424, .r12), (416, .rbx)]
 
 def entryS : SState :=
-  (init [472, 8] [(.rsp, .ptr 0 464)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [472, 8] [(.rsp, .ptr 0 464)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 
 def setS : SState := init [472] [(.rsp, .ptr 0 8), (.rbp, .label "memset")]

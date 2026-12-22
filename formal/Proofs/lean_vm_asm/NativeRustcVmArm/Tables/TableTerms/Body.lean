@@ -19,12 +19,12 @@ open NativeRustcVm (wordOf ewsOf BufEWAt)
 public section
 
 /-- `add x, #c`. -/
-theorem eval_add_lit [Labels] (env : Env) (x : Sym) (c : Nat) :
+theorem eval_add_lit [Kraken.Labels] (env : Env) (x : Sym) (c : Nat) :
     (Sym.bin .add .W64 x (.lit c)).eval env = x.eval env + BitVec.ofNat 64 c := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 /-- `cmp x, y; csel lo`: the smaller. -/
-theorem eval_min [Labels] (env : Env) (x y : Sym) :
+theorem eval_min [Kraken.Labels] (env : Env) (x y : Sym) :
     (Sym.ite (.cmp .ult .W64 x y) x y).eval env =
       if (x.eval env).toNat < (y.eval env).toNat then x.eval env else y.eval env := by
   show (if (low .W64 (x.eval env)).ult (low .W64 (y.eval env)) = true then x.eval env
@@ -40,7 +40,7 @@ theorem slice_of_ewsAt {m : MachineData} {p n : UInt64} {xs : Array EW}
   rw [hn, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **`It` across a call** using `N'` bytes of stack and writing `X`. -/

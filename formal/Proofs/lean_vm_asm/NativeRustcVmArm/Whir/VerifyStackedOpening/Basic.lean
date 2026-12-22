@@ -64,7 +64,7 @@ theorem stack_eq : verifyStackedOpeningStack = 6160 := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -264,19 +264,19 @@ theorem Parts.in_ok {st : MachineData} (hf : VFr m0 st) {r : NativeRustcVm.Regio
   exact ⟨fun i hi' ↦ hf.kept _ (hi.1.1 i hi'), hi.1.2, NativeRustcVm.Apart.symm
     (Ring.apart_frame h.hN (by rw [stack_eq]; decide) hi.2)⟩
 
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem mem_lay : (⟨m0.regs.X1.toBitVec, NativeRustcVm.Layout.layoutBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem mem_ring : (⟨m0.regs.X3.toBitVec, NativeRustcVm.Ring.ringWBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem mem_kec : (⟨m0.regs.X4.toBitVec, NativeRustcVm.KeccakGkr.outBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem mem_cl : (⟨m0.regs.X5.toBitVec, NativeRustcVm.Layout.claimsBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem mem_ood :
     (⟨m0.regs.X6.toBitVec, NativeRustcVm.Layout.eqClaimBytes⟩ : NativeRustcVm.Region) ∈
       vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]

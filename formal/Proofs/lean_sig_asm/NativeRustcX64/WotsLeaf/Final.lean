@@ -69,7 +69,7 @@ codeword, or reaches `b7` with the codeword. -/
 /-- **`wots_leaf` meets its contract**, given the encoding's and the chains' regions. -/
 theorem wots_leaf_spec_of (hEnc : EncodeExit) (hCh : ChainsSpec) {k : Nat}
     (hp : Placed Sphincs.WotsLeaf.code k) (hc : Callees) :
-    Spec (Labels.label NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
+    Spec (Kraken.Labels.label! NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
   intro m hpre
   let r : Run := ⟨m, k⟩
   have hpre' : r.Pre := hpre
@@ -106,7 +106,7 @@ theorem wots_leaf_spec_keep [h : Host] (hEnc : ∀ [Host], EncodeExit) (hCh : �
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash) :
-    Spec (Labels.label NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre
+    Spec (Kraken.Labels.label! NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre
       (KeepsZmmsDf WotsLeafPost) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h :=
     stripZmmsDfHost_labels h

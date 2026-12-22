@@ -90,7 +90,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
   exact hout
 
 private theorem step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {st : MachineState} (hpre : DotPre m)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Inv m i st.data) :
     Eventually (step1 Host.exe) (fun s ↦ Post m s ∨
@@ -214,8 +214,8 @@ private theorem step (hp : Placed code k)
 
 /-- `dot` computes the dot product of the common prefix of the two cubic slices. -/
 public theorem dot_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hS := hpre.1

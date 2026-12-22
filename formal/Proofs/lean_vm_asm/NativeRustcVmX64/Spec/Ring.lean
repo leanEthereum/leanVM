@@ -120,7 +120,7 @@ def RingPsiPost (m m' : MachineData) : Prop :=
 
 /-- `ring_coefficients`'s precondition: `f` (RDI) and `g` (RSI), 8 elements each, `out` (RDX) 64,
 apart from them. -/
-def RingCoefficientsPre [Labels] (m : MachineData) : Prop :=
+def RingCoefficientsPre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m ringCoefficientsStack ∧ ArrOk m (reg m .rdi) ringWidth ringCoefficientsStack ∧
     ArrOk m (reg m .rsi) ringWidth ringCoefficientsStack ∧
     ArrOk m (reg m .rdx) coeffCount ringCoefficientsStack ∧
@@ -150,7 +150,7 @@ def RingTargetPost (m m' : MachineData) : Prop :=
     Changes m m' ringTargetStack (reg m .rdi) 24 ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `ring_switch`'s precondition: the `TState` at RDI represents `s`; `s`'s 64 slices at RSI,
 apart from the `TState` and from the `RingW` at RDX (`OutOk`). -/
@@ -178,7 +178,7 @@ end
 
 /-- `ring_weight`'s precondition: `r` (RSI, RDX; at most `36`), `r'` (RCX, R8), the 64
 coefficients (R9), the `Option<EW>` at RDI. -/
-def RingWeightPre [Labels] (m : MachineData) : Prop :=
+def RingWeightPre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m ringWeightStack ∧ (reg m .rdx).toNat ≤ 36 ∧
     SliceOk m (reg m .rsi) (reg m .rdx) ringWeightStack ∧
     SliceOk m (reg m .rcx) (reg m .r8) ringWeightStack ∧
@@ -194,7 +194,7 @@ def RingWeightPost (m m' : MachineData) : Prop :=
 
 /-- `ring_claim_weight`'s precondition: `r` (RCX, R8; at most `36`), the 64 coefficients (R9),
 `x` (stack words `0`, `1`; at most `64`), the `Option<EW>` at RDI. -/
-def RingClaimWeightPre [Labels] (m : MachineData) : Prop :=
+def RingClaimWeightPre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m ringClaimWeightStack ∧ ArgsOk m 2 ∧ (reg m .r8).toNat ≤ 36 ∧
     (stackArg m 1).toNat ≤ 64 ∧ SliceOk m (reg m .rcx) (reg m .r8) ringClaimWeightStack ∧
     ArrOk m (reg m .r9) coeffCount ringClaimWeightStack ∧

@@ -22,10 +22,10 @@ theorem byteOf_ofNat0 (l : Nat) : byteOf (BitVec.ofNat 64 l) 0 = l.toUInt8 := by
   exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide))
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
-theorem load_bytes {m0 m : MachineData} [Labels] {o n : Nat} {bs : List UInt8} (hn : n ≤ 8)
+omit [Kraken.Labels] in
+theorem load_bytes {m0 m : MachineData} [Kraken.Labels] {o n : Nat} {bs : List UInt8} (hn : n ≤ 8)
     (h : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 o) bs) (hl : bs.length = n) :
     (List.range n).map (byteOf ((Env.ofMachine m (regsF m0)).load 0 o n)) = bs := by
   rw [bytes_load hn]

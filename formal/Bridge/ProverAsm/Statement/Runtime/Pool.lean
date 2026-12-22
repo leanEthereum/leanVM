@@ -127,7 +127,7 @@ def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem �
 
 /-- The byte `p` is off the runtime's state: not the runtime's memory, no byte of its GOT slots,
 and in no worker's scratch. -/
-def OffRt [Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def OffRt [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
   ¬ σ.own p ∧ GotApart p 1 ∧ ∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) p
 
@@ -137,7 +137,7 @@ workers' scratches are in place with `lines'` (`TlsScratch`), each new line come
 the runtime could change (`RtMem`: the runtime's, the unmapped, or an old line, as `Handed` gives),
 every live block but the scratches' old lines (which a pass may regrow) is still live, and the
 runtime owns only what it owned, what was unmapped, and the old lines. -/
-def RtStep [Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   RtAt rt σ' m'.dmem ∧ TlsScratch σ' T tbs off lines' m'.dmem ∧
@@ -153,7 +153,7 @@ scratches holding `lines`: each block is live, and its bytes are off the runtime
 (`OffRt`), so a claim's frame (`RtFrame`) never leaves them unstated. `H` lists only blocks of at
 least one byte (an empty `Vec`'s dangling pointer is no block, as `VecHdr.block` has it). A job
 that keeps no block takes `fun _ ↦ []`. -/
-def JobHeap [Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def JobHeap [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ∀ b ∈ H d, b ∈ σ.live ∧ ∀ p, InRange b.1 b.2 p → OffRt σ T tbs off lines p
 
@@ -164,13 +164,13 @@ def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
 
 /-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and no byte of its
 blocks is on the stack or the return address. -/
-def HeapPre [Labels] (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def HeapPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   JobHeap σ T tbs off lines H m.dmem ∧ ∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet m S p
 
 /-- `RtStep` to some `σ'` and `lines'`. -/
-def DrainRt [Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def DrainRt [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m'
 
@@ -264,12 +264,12 @@ def topologyLabel : Label := "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY"
 def poolLabel : Label := "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL"
 
 /-- A label's address. -/
-def addrOf [Labels] (l : Label) : BitVec 64 := (label l).toBitVec
+def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
 performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
 is `T`. -/
-def TopologyAt [Labels] (T : Nat) (d : DataMem) : Prop :=
+def TopologyAt [Kraken.Labels] (T : Nat) (d : DataMem) : Prop :=
   ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧
     WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧ WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧
     T = perf + eff ∧ 1 ≤ T
@@ -280,8 +280,16 @@ def poolCounter : Nat := 128
 /-- The offset of `Pool::job`: the environment (`0` for `None`), the vtable, the task count. -/
 def poolJob : Nat := 512
 
-/-- The offset of the `call` method in a `dyn Fn` vtable. -/
+/-- The offset of the `call` method in a `dyn Fn` vtable: after the drop, size and alignment words
+and the `call_once` and `call_mut` methods. -/
 def vtableCall : Nat := 40
+
+/-- The slot at offset `off` of the vtable at `vt` holds the function `entry`, and the vtable up to
+that slot's end does not wrap around. A contract whose code reads a vtable of the pinned
+`.data.rel.ro` states it as `VtableSlotAt d (addrOf vt) off (Kraken.label! f)`, with `vt` the
+vtable's label and `f` the function the code calls through the slot (the rodata gate's `labels`). -/
+def VtableSlotAt (d : DataMem) (vt : BitVec 64) (off : Nat) (entry : Int64) : Prop :=
+  WordAt d (vt + BitVec.ofNat 64 off) 8 entry.toBitVec.toNat ∧ NoWrap vt (off + 8)
 
 /-- The job `job` is published in the pool at `p` (`Pool::job` is `Some`), and the vtable's `call`
 slot holds the trampoline; the vtable's six words do not wrap around. -/
@@ -289,8 +297,7 @@ def JobAt (p : BitVec 64) (job : Job) (d : DataMem) : Prop :=
   job.data ≠ 0 ∧ WordAt d (p + BitVec.ofNat 64 poolJob) 8 job.data.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 job.vtable.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 job.tasks ∧
-    WordAt d (job.vtable + BitVec.ofNat 64 vtableCall) 8 job.entry.toBitVec.toNat ∧
-    NoWrap job.vtable (vtableCall + 8)
+    VtableSlotAt d job.vtable vtableCall job.entry
 
 /-- The byte size of `Pool`. -/
 def poolBytes : Nat := 640
@@ -311,7 +318,7 @@ trampoline it jumps to), `num_threads()` is
 running thread's `WORKER_ID` (at `cell`) holds `w0`, one of the `T` workers (the dispatcher is
 worker `0`, and a joined worker that drains has its own index), and the direction flag is clear
 (the System V ABI). -/
-def DrainPre [Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
+def DrainPre [Kraken.Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
     Prop :=
   let p := reg m .rdi
   StackOk m (S + drainFrame) ∧ (rspOf m).toNat % 16 = 8 ∧ TopologyAt T m.dmem ∧ NoWrap p poolBytes ∧
@@ -338,7 +345,7 @@ memory the runtime may change (`RtMem` of `σ` and `lines`) outside the blocks h
 dispatch and still live (`NewLive`, whose contents are the claims'); the runtime goes from `σ` and
 `lines` to the `σ'` and `lines'` of that frame (`RtStep`), with the job's heap `H` in place there
 (`JobHeap`); the callee-saved registers are kept and the direction flag is clear. -/
-def DrainPost [Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
+def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
     (H : DataMem → List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
@@ -375,7 +382,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
       CommuteUpTo Same eff →
-      SpecOrStop (label drainLabel)
+      SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -388,7 +395,7 @@ among `T` workers and some order of its claims, memory is the claims' effects in
 `Same`, but for the scratch stack, the pool's counter, `Free` and `RtMem` outside `NewLive`; the
 runtime goes to that frame's `σ'` and `lines'` (`RtStep`), with the job's heap in place there
 (`JobHeap`); the callee-saved registers are kept and the direction flag is clear. -/
-def DrainPostAnyOrder [Labels] (S T : Nat) (job : Job) (c : Nat)
+def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
     (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rt : Runtime) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (m m' : MachineData) :
@@ -438,7 +445,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
       Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
-      SpecOrStop (label drainLabel)
+      SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -487,13 +494,13 @@ def globalPanicCountLabel : Label :=
 lock, inlined at every dispatch) reads it, its high bit (`ALWAYS_ABORT`) shifted out, and calls
 `panic_count::is_zero_slow_path` only when it is not `0`; at `0` the guard is not poisoned. A panic
 ends the run at a stop entry (`stopEntries`), so in a run that returns the count stays `0`. -/
-def NoPanic [Labels] (d : DataMem) : Prop := WordAt d (addrOf globalPanicCountLabel) 8 0
+def NoPanic [Kraken.Labels] (d : DataMem) : Prop := WordAt d (addrOf globalPanicCountLabel) 8 0
 
 /-- The pool between two dispatches: `POOL` holds `p` and is initialized, the `Pool` at `p` is data
 memory that does not wrap around, both locks are free and not poisoned, no panic payload is
 pending, the workers' array of `T` workers at `wp` is data memory, each started worker's parker
 word too, and no thread is panicking (`NoPanic`). -/
-def PoolAt [Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+def PoolAt [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
   WordAt d (addrOf poolLabel) 8 p.toNat ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧
     Mapped d p poolBytes ∧ NoWrap p poolBytes ∧
     WordAt d (p + BitVec.ofNat 64 poolDispatchLock) 5 0 ∧
@@ -516,14 +523,14 @@ def poolInitLabel : Label :=
 C library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`; then `num_threads()` is some `T ≥ 1`. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label topologyInitLabel)
+  ∀ σ, Spec (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ GotApart (addrOf topologyLabel) 24)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
 /-- `POOL` is not initialized: its `Once` word, at offset 8, is data memory and not `0`
 (`COMPLETE`), which the dispatch's fast path tests before it calls the setup. -/
-def PoolUninit [Labels] (d : DataMem) : Prop :=
+def PoolUninit [Kraken.Labels] (d : DataMem) : Prop :=
   ∃ s, WordAt d (addrOf poolLabel + 8#64) 4 s ∧ s ≠ 0
 
 /-- **The workers' fresh scratches**: worker `i` of `1` to `T - 1` has its block of thread-local
@@ -547,7 +554,7 @@ worker's thread has its block of thread-local storage with its `SCRATCH` (at `@D
 `.tdata` holds it (`WorkersFresh`: the C library copies `.tdata` into a thread's block when it
 creates the thread). -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, Spec (label poolInitLabel)
+  ∀ σ T, Spec (Kraken.label! poolInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
       GotApart (addrOf poolLabel) 16)
     (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧

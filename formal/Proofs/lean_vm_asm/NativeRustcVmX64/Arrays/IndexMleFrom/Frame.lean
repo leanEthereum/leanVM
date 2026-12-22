@@ -91,16 +91,16 @@ theorem Geo.wfBoth (g : Geo m) (hk : Kept m.dmem d.dmem) {ret : BitVec 64} :
     · exact g.dst.2.2
     · exact g.tmp.2.2
 
-theorem matchMid [Labels] (h : St m 8 d) {ret : BitVec 64} :
+theorem matchMid [Kraken.Labels] (h : St m 8 d) {ret : BitVec 64} :
     Match (frameEnv m d F [] (fun _ ↦ 0) ret) mid d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
-theorem matchGen [Labels] (h : St m 8 d) (hb : reg d .rbx = scratch m) {ret : BitVec 64} :
+theorem matchGen [Kraken.Labels] (h : St m 8 d) (hb : reg d .rbx = scratch m) {ret : BitVec 64} :
     Match (frameEnv m d F [(scratch m, 24)] (fun _ ↦ 0) ret) genS d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨by show reg d .rbx = scratch m + 0#64; rw [hb, BitVec.add_zero], trivial⟩
 
-theorem matchBoth [Labels] (h : St m 8 d) (hh : reg d .r14 = out m) (hb : reg d .rbx = scratch m) {ret : BitVec 64} :
+theorem matchBoth [Kraken.Labels] (h : St m 8 d) (hh : reg d .r14 = out m) (hb : reg d .rbx = scratch m) {ret : BitVec 64} :
     Match (frameEnv m d F [(out m, 24), (scratch m, 24)] (fun _ ↦ 0) ret) storeS d :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨by show reg d .r14 = out m + 0#64; rw [hh, BitVec.add_zero],
@@ -152,7 +152,7 @@ theorem Geo.callee_in (g : Geo m) (fr : St m 0 d) {C : Nat} (hc : F + C ≤ N) {
   exact (inRange_callee hsp g.stack.2.1 g.stack.1 hc hq).1
 
 /-- Setup blocks may write the stack and sret, never the generator or point. -/
-theorem Geo.writtenPair [Labels] (g : Geo m) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem Geo.writtenPair [Kraken.Labels] (g : Geo m) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     (wf : (frameEnv m d F ((out m, 24) :: rs) (fun _ ↦ 0) ret).WF)
     (hw : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24))
     {q : BitVec 64} (hq : Written (frameEnv m d F ((out m, 24) :: rs) (fun _ ↦ 0) ret) S q) :
@@ -178,8 +178,8 @@ variable [Host]
 /-- A cubic call whose output is in the caller's frame, not either external slot. -/
 theorem callLocal (g : Geo m) {st : MachineState} (fr : St m 0 st.data) {C o : Nat}
     (hc : F + C ≤ N) (ho : o + 24 ≤ 64) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    {l : Label} (hspec : Spec (Labels.label l) P Q) {next : Int64}
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hpre : P st.data)
+    {l : Label} (hspec : Spec (Kraken.Labels.label! l) P Q) {next : Int64}
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hpre : P st.data)
     (hpost : ∀ d', Q st.data d' → Changes st.data d' C (off (fb m) o) 24 ∧ Saved st.data d')
     {R : MachineState → Prop}
     (cont : ∀ d', St m 8 d' → Q st.data d' → NativeRustcVm.SameOutside st.data.dmem d'.dmem (stk m) →

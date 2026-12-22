@@ -46,7 +46,7 @@ private theorem evalPtr {e : Env} {n a : BitVec 64} {v : Nat}
 
 /-- **`b13`**: read placement `j`, pass its suffix to `eq_eval_fn`, and save the selector. -/
 theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < bl.length) {m : MachineData} (ht : TableAt h j m)
     {R : MachineState → Prop}

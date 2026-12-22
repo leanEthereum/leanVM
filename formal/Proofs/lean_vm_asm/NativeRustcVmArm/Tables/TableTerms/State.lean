@@ -85,7 +85,7 @@ def preRun (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData
   (((rowsL heights forms m0).take i).foldlM (stp m0) (0, #[])).run s
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `TABLES`' address. -/
 def T : BitVec 64 := rodataAddr .tables
@@ -122,7 +122,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData} (h : TableTermsPre a s heights forms m0)
 include h
 

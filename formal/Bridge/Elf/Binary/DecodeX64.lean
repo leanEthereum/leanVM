@@ -262,7 +262,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
 
   -- Canonical NOP forms first (including 0x66/0x2E-prefixed multi-byte NOPs)
   if let some nopLen := tryDecodeNop bs off then
-    return (.regular .W64 .W64 (.nop nopLen), nopLen)
+    return (.regular .W64 .W64 .nop, nopLen)
 
   -- The operand-size-prefixed forms rustc emits for 16-bit stores and compares.
   if firstByte.toNat == 0x66 then
@@ -348,9 +348,9 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
       match m.rm with
       | .reg baseReg =>
         if op2 == 0xA3 then
-          return (.regular .W64 opW (.bt baseReg (.reg bitReg)), m.nextOff - off)
+          return (.regular .W64 opW (.bt (.reg baseReg) (.regOrMem (.reg bitReg))), m.nextOff - off)
         else
-          return (.regular .W64 opW (.bts baseReg (.reg bitReg)), m.nextOff - off)
+          return (.regular .W64 opW (.bts (.reg baseReg) (.regOrMem (.reg bitReg))), m.nextOff - off)
       | .mem _ => err "memory operand in bt/bts unsupported"
 
     -- SHLD / SHRD (0x0F 0xA4 imm8, 0xA5 %cl, 0xAC imm8, 0xAD %cl)
@@ -607,27 +607,24 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
 
   err s!"unsupported x86-64 opcode {hexNat op}"
 
-/-- Evaluate a Kraken x86-64 `ConstExpr` using label addresses, GOT slot addresses, and instruction span. -/
-def evalX64Const (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat) : ConstExpr → Option Int64
+/-- Evaluate a Kraken x86-64 `ConstExpr` using label addresses (a GOT slot's among them) and instruction span. -/
+def evalX64Const (pc nextPc : Nat) (lookupLabel : Label → Option Nat) : ConstExpr → Option Int64
   | .label l => (lookupLabel l).map Int64.ofNat
-  | .gotSlot l => (lookupGot l).map Int64.ofNat
   | .int64 i => some i
-  | .before_current_instruction => some (Int64.ofNat pc)
   | .after_current_instruction => some (Int64.ofNat nextPc)
-  | .add a b => do pure ((← evalX64Const pc nextPc lookupLabel lookupGot a) + (← evalX64Const pc nextPc lookupLabel lookupGot b))
-  | .sub a b => do pure ((← evalX64Const pc nextPc lookupLabel lookupGot a) - (← evalX64Const pc nextPc lookupLabel lookupGot b))
+  | .add a b => do pure ((← evalX64Const pc nextPc lookupLabel a) + (← evalX64Const pc nextPc lookupLabel b))
+  | .sub a b => do pure ((← evalX64Const pc nextPc lookupLabel a) - (← evalX64Const pc nextPc lookupLabel b))
 
-/-- True iff every `.label l` inside `e` satisfies `allowExt l` and `e` contains no `.gotSlot`. -/
+/-- True iff every `.label l` inside `e` satisfies `allowExt l`. -/
 def x64ConstIsExternal (allowExt : Label → Bool) : ConstExpr → Bool
   | .label l => allowExt l
-  | .gotSlot _ => false
-  | .int64 _ | .before_current_instruction | .after_current_instruction => true
+  | .int64 _ | .after_current_instruction => true
   | .add a b | .sub a b => x64ConstIsExternal allowExt a && x64ConstIsExternal allowExt b
 
 /-- Compare two `ConstExpr`s for width-`w` value equality under concrete `pc`/`nextPc` and tables. -/
-def constMatches (w : Width) (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def constMatches (w : Width) (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (e1 e2 : ConstExpr) : Bool :=
-  match evalX64Const pc nextPc lookupLabel lookupGot e1, evalX64Const pc nextPc lookupLabel lookupGot e2 with
+  match evalX64Const pc nextPc lookupLabel e1, evalX64Const pc nextPc lookupLabel e2 with
   | some v1, some v2 =>
     match w with
     | .W8  => v1.toBitVec.setWidth 8 == v2.toBitVec.setWidth 8
@@ -638,54 +635,54 @@ def constMatches (w : Width) (pc nextPc : Nat) (lookupLabel lookupGot : Label �
   | _, _ => false
 
 /-- Check whether two x86-64 `AddrExpr`s match (handling RIP-relative displacements against labels/GOT). -/
-def addrMatches (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def addrMatches (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (a1 a2 : AddrExpr) : Bool :=
   a1.base == a2.base && a1.idx == a2.idx &&
-  constMatches .W64 pc nextPc lookupLabel lookupGot allowExt a1.disp a2.disp
+  constMatches .W64 pc nextPc lookupLabel allowExt a1.disp a2.disp
 
 /-- Check whether two `RegOrMem w` operands match. -/
-def rmMatches {w : Width} (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def rmMatches {w : Width} (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (x1 x2 : RegOrMem w) : Bool :=
   match x1, x2 with
   | .reg r1, .reg r2 => r1 == r2
-  | .mem a1, .mem a2 => addrMatches pc nextPc lookupLabel lookupGot allowExt a1 a2
+  | .mem a1, .mem a2 => addrMatches pc nextPc lookupLabel allowExt a1 a2
   | _, _ => false
 
 /-- Check whether two `Operand w` values match. -/
-def opMatches {w : Width} (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def opMatches {w : Width} (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (x1 x2 : Operand w) : Bool :=
   match x1, x2 with
-  | .regOrMem a1, .regOrMem a2 => rmMatches pc nextPc lookupLabel lookupGot allowExt a1 a2
-  | .imm e1, .imm e2 => constMatches w pc nextPc lookupLabel lookupGot allowExt e1 e2
+  | .regOrMem a1, .regOrMem a2 => rmMatches pc nextPc lookupLabel allowExt a1 a2
+  | .imm e1, .imm e2 => constMatches w pc nextPc lookupLabel allowExt e1 e2
   | _, _ => false
 
 /-- Check whether two `ShiftCountExpr`s match. -/
-def shiftMatches (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def shiftMatches (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (c1 c2 : ShiftCountExpr) : Bool :=
   match c1, c2 with
   | .cl, .cl => true
-  | .imm8 e1, .imm8 e2 => constMatches .W8 pc nextPc lookupLabel lookupGot allowExt e1 e2
+  | .imm8 e1, .imm8 e2 => constMatches .W8 pc nextPc lookupLabel allowExt e1 e2
   | _, _ => false
 
 /-- Check whether two `RelRegOrMem` branch/call targets match. Notice that `.mem` ONLY matches `.mem`
 (never `.rel`), which guarantees that `callq *sym@GOTPCREL(%rip)` cannot match a relaxed direct `call`. -/
-def targetMatches (pc nextPc : Nat) (lookupLabel lookupGot : Label → Option Nat)
+def targetMatches (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (t1 t2 : RelRegOrMem) : Bool :=
   match t1, t2 with
   | .rel e1, .rel (.int64 target2) =>
     let inner := match e1 with
       | .sub inner .after_current_instruction => inner
       | other => other
-    match evalX64Const pc nextPc lookupLabel lookupGot inner with
+    match evalX64Const pc nextPc lookupLabel inner with
     | some v1 => v1 == target2
     | none => x64ConstIsExternal allowExt inner
   | .reg r1, .reg r2 => r1 == r2
-  | .mem a1, .mem a2 => addrMatches pc nextPc lookupLabel lookupGot allowExt a1 a2
+  | .mem a1, .mem a2 => addrMatches pc nextPc lookupLabel allowExt a1 a2
   | _, _ => false
 
 /-- Check whether a decoded x86-64 `Instr` matches an expected Kraken `Instr` at `[pc, nextPc)`. -/
 def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
-    (lookupLabel lookupGot : Label → Option Nat)
+    (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool := fun _ => false) : Bool :=
   if expected == decoded then true
   else
@@ -695,68 +692,68 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
       else if h : w1 = w2 then
         let op1' : Operation w2 := h ▸ op1
         match op1', op2 with
-        | .mov d1 s1, .mov d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
+        | .mov d1 s1, .mov d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
         | .movzx (w' := u1) d1 s1, .movzx (w' := u2) d2 s2 =>
           if hu : u1 = u2 then
-            rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && rmMatches pc nextPc lookupLabel lookupGot allowExt (hu ▸ s1) s2
+            rmMatches pc nextPc lookupLabel allowExt d1 d2 && rmMatches pc nextPc lookupLabel allowExt (hu ▸ s1) s2
           else false
         | .movsx (w' := u1) d1 s1, .movsx (w' := u2) d2 s2 =>
           if hu : u1 = u2 then
-            rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && rmMatches pc nextPc lookupLabel lookupGot allowExt (hu ▸ s1) s2
+            rmMatches pc nextPc lookupLabel allowExt d1 d2 && rmMatches pc nextPc lookupLabel allowExt (hu ▸ s1) s2
           else false
-        | .push s1, .push s2 => opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .pop d1, .pop d2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .setcc c1 d1, .setcc c2 d2 => c1 == c2 && rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .cmovcc c1 d1 s1, .cmovcc c2 d2 s2 => c1 == c2 && d1 == d2 && rmMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .lea d1 a1, .lea d2 a2 => d1 == d2 && addrMatches pc nextPc lookupLabel lookupGot allowExt a1 a2
-        | .add d1 s1, .add d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .adc d1 s1, .adc d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .sub d1 s1, .sub d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .sbb d1 s1, .sbb d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .cmp a1 b1, .cmp a2 b2 => rmMatches pc nextPc lookupLabel lookupGot allowExt a1 a2 && opMatches pc nextPc lookupLabel lookupGot allowExt b1 b2
-        | .test a1 b1, .test a2 b2 => rmMatches pc nextPc lookupLabel lookupGot allowExt a1 a2 && opMatches pc nextPc lookupLabel lookupGot allowExt b1 b2
-        | .and d1 s1, .and d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .or d1 s1, .or d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .xor d1 s1, .xor d2 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && opMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .not d1, .not d2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .neg d1, .neg d2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .inc d1, .inc d2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .dec d1, .dec d2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2
-        | .mul s1, .mul s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
-        | .imul1 s1, .imul1 s2 => rmMatches pc nextPc lookupLabel lookupGot allowExt s1 s2
+        | .push s1, .push s2 => opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .pop d1, .pop d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .setcc c1 d1, .setcc c2 d2 => c1 == c2 && rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .cmovcc c1 d1 s1, .cmovcc c2 d2 s2 => c1 == c2 && d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .lea d1 a1, .lea d2 a2 => d1 == d2 && addrMatches pc nextPc lookupLabel allowExt a1 a2
+        | .add d1 s1, .add d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .adc d1 s1, .adc d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .sub d1 s1, .sub d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .sbb d1 s1, .sbb d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .cmp a1 b1, .cmp a2 b2 => rmMatches pc nextPc lookupLabel allowExt a1 a2 && opMatches pc nextPc lookupLabel allowExt b1 b2
+        | .test a1 b1, .test a2 b2 => rmMatches pc nextPc lookupLabel allowExt a1 a2 && opMatches pc nextPc lookupLabel allowExt b1 b2
+        | .and d1 s1, .and d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .or d1 s1, .or d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .xor d1 s1, .xor d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && opMatches pc nextPc lookupLabel allowExt s1 s2
+        | .not d1, .not d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .neg d1, .neg d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .inc d1, .inc d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .dec d1, .dec d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
+        | .mul s1, .mul s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .imul1 s1, .imul1 s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .imul od1 s1 t1, .imul od2 s2 t2 =>
           (match od1, od2 with
             | none, none => true
-            | some x1, some x2 => rmMatches pc nextPc lookupLabel lookupGot allowExt x1 x2
+            | some x1, some x2 => rmMatches pc nextPc lookupLabel allowExt x1 x2
             | _, _ => false) &&
-          rmMatches pc nextPc lookupLabel lookupGot allowExt s1 s2 &&
-          opMatches pc nextPc lookupLabel lookupGot allowExt t1 t2
-        | .shl d1 c1, .shl d2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .shr d1 c1, .shr d2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .sar d1 c1, .sar d2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .rol d1 c1, .rol d2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .ror d1 c1, .ror d2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .shld d1 s1 c1, .shld d2 s2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
-        | .shrd d1 s1 c1, .shrd d2 s2 c2 => rmMatches pc nextPc lookupLabel lookupGot allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel lookupGot allowExt c1 c2
+          rmMatches pc nextPc lookupLabel allowExt s1 s2 &&
+          opMatches pc nextPc lookupLabel allowExt t1 t2
+        | .shl d1 c1, .shl d2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .shr d1 c1, .shr d2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .sar d1 c1, .sar d2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .rol d1 c1, .rol d2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .ror d1 c1, .ror d2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .shld d1 s1 c1, .shld d2 s2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
+        | .shrd d1 s1 c1, .shrd d2 s2 c2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && s1 == s2 && shiftMatches pc nextPc lookupLabel allowExt c1 c2
         | .bswap d1, .bswap d2 => d1 == d2
-        | .bt b1 o1, .bt b2 o2 =>
+        | .bt (.reg b1) o1, .bt (.reg b2) o2 =>
           b1 == b2 && match o1, o2 with
-            | .reg r1, .reg r2 => r1 == r2
-            | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel lookupGot allowExt e1 e2
+            | .regOrMem (.reg r1), .regOrMem (.reg r2) => r1 == r2
+            | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel allowExt e1 e2
             | _, _ => false
-        | .bts b1 o1, .bts b2 o2 =>
+        | .bts (.reg b1) o1, .bts (.reg b2) o2 =>
           b1 == b2 && match o1, o2 with
-            | .reg r1, .reg r2 => r1 == r2
-            | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel lookupGot allowExt e1 e2
+            | .regOrMem (.reg r1), .regOrMem (.reg r2) => r1 == r2
+            | .imm e1, .imm e2 => constMatches .W8 pc nextPc lookupLabel allowExt e1 e2
             | _, _ => false
         | .jcc c1 lbl1, .jcc c2 targetHex2 =>
           c1 == c2 && match lookupLabel lbl1 with
             | some a => hexNat a == targetHex2
             | none => allowExt lbl1
-        | .jmp t1, .jmp t2 => targetMatches pc nextPc lookupLabel lookupGot allowExt t1 t2
-        | .call t1, .call t2 => targetMatches pc nextPc lookupLabel lookupGot allowExt t1 t2
+        | .jmp t1, .jmp t2 => targetMatches pc nextPc lookupLabel allowExt t1 t2
+        | .call t1, .call t2 => targetMatches pc nextPc lookupLabel allowExt t1 t2
         | .ret, .ret => true
-        | .nop n1, .nop n2 => n1 == n2
+        | .nop, .nop => true
         | _, _ => false
       else false
     | _, _ => false
@@ -773,14 +770,14 @@ def scanX64Layout (bytes : ByteArray) (vaddr : Nat) (prog : Program) :
       if off == bytes.size then pure (sizesRev.reverse, labelsRev.reverse)
       else throw s!"x86-64 trailing bytes at {hexNat (vaddr + off)} ({bytes.size - off} remaining)"
     | .label l :: ds => go off sizesRev ((l, vaddr + off) :: labelsRev) ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
+    | .align align (some 0x90) :: ds => do
+      if align == 0 then throw "zero alignment"
       let curPc := vaddr + off
       let padLen := (align - (curPc % align)) % align
-      -- `SectionLayout.instrSize_pos` requires every `.instr` directive to have size >= 1;
-      -- rejecting `padLen == 0` prevents silent address desynchronization in `x64CodeSectionLayout`.
+      -- The ingestion drops the alignments that pad zero bytes; one that pads zero bytes here is a
+      -- stale ingestion.
       if padLen == 0 then
-        throw s!"zero-length nopalign at {hexNat curPc} (align {align}); SectionLayout requires size > 0"
+        throw s!"zero-length alignment at {hexNat curPc} (align {align})"
       if !checkNopPadding bytes off padLen then
         throw s!"invalid NOP padding for .align {align} at {hexNat curPc} ({padLen} bytes)"
       go (off + padLen) (padLen :: sizesRev) labelsRev ds
@@ -795,15 +792,15 @@ def scanX64Layout (bytes : ByteArray) (vaddr : Nat) (prog : Program) :
 correspondence with `prog` under complete label and GOT slot tables, returning the verified
 per-instruction byte-size list. -/
 def matchX64Program (bytes : ByteArray) (vaddr : Nat) (prog : Program)
-    (lookupLabel lookupGot : Label → Option Nat)
+    (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool := fun _ => false) : Except String (List Nat) := do
   let rec go (off idx : Nat) (sizesRev : List Nat) : Program → Except String (List Nat)
     | [] =>
       if off == bytes.size then pure sizesRev.reverse
       else throw s!"x86-64 trailing bytes at {hexNat (vaddr + off)}"
     | .label _ :: ds => go off (idx + 1) sizesRev ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
+    | .align align (some 0x90) :: ds => do
+      if align == 0 then throw "zero alignment"
       let curPc := vaddr + off
       let padLen := (align - (curPc % align)) % align
       if padLen == 0 || !checkNopPadding bytes off padLen then
@@ -812,7 +809,7 @@ def matchX64Program (bytes : ByteArray) (vaddr : Nat) (prog : Program)
     | .instr expected :: ds => do
       let (decoded, len) ← decodeX64Instr bytes off (vaddr + off)
       if len == 0 then throw s!"zero-length x86-64 instruction at {hexNat (vaddr + off)}"
-      if !x64InstrMatches expected decoded (vaddr + off) (vaddr + off + len) lookupLabel lookupGot allowExt then
+      if !x64InstrMatches expected decoded (vaddr + off) (vaddr + off + len) lookupLabel allowExt then
         throw s!"x86-64 instruction mismatch at {hexNat (vaddr + off)} (directive #{idx}, len={len})"
       go (off + len) (idx + 1) (len :: sizesRev) ds
     | _ :: _ => throw s!"unexpected data directive in x86-64 code section at {hexNat (vaddr + off)}"

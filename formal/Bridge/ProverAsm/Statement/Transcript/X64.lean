@@ -74,7 +74,7 @@ pushes. -/
 abbrev absorbNonceStackSize : Nat := 24 + keccakFCallSize
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcX64.roundConstantsLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -87,7 +87,7 @@ def ReadOnlyBuf (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (bytes : 
 
 /-- Non-wrapping mapped buffer of `n` bytes at `addr` that the code writes: disjoint from the entry
 stack span and from the round constants. -/
-def WritableBuf [Labels] (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (n : Nat) : Prop :=
+def WritableBuf [Kraken.Labels] (m : MachineData) (stackSize : Nat) (addr : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem addr n ∧ NoWrap addr n ∧
     Apart addr n (stackBottom m stackSize) (stackSize + retAddrSize) ∧
     Apart addr n roundConstsAddr roundConstsSize
@@ -98,7 +98,7 @@ def StateAt (d : DataMem) (addr : BitVec 64) (sponge : Sponge) : Prop :=
 
 /-- The stack, the return address and the round constants of a call with `stackSize` bytes of
 stack. -/
-structure CallHyps [Labels] (m : MachineData) (retAddr : Int64) (stackSize : Nat) : Prop where
+structure CallHyps [Kraken.Labels] (m : MachineData) (retAddr : Int64) (stackSize : Nat) : Prop where
   stackOk : StackOk m stackSize
   retAddr : BytesAt m.dmem (rspOf m) (wordBytes (UInt64.ofBitVec retAddr.toBitVec))
   roundConsts : ReadOnlyBuf m stackSize roundConstsAddr roundConstsBytes
@@ -125,7 +125,7 @@ def Unmapped (m : MachineData) (regions : List (BitVec 64 × Nat)) : Prop :=
 
 /-- The entry state of `transcript_new`: `fs` in RDI writable, the digests at RSI and RDX, the GOT
 slots of `memset` and `memcpy`. -/
-structure NewHyps [Labels] (iv publicInput : Digest256) (m : MachineData) (retAddr : Int64) :
+structure NewHyps [Kraken.Labels] (iv publicInput : Digest256) (m : MachineData) (retAddr : Int64) :
     Prop where
   call : CallHyps m retAddr newStackSize
   state : WritableBuf m newStackSize (reg m .rdi) stateSize
@@ -134,7 +134,7 @@ structure NewHyps [Labels] (iv publicInput : Digest256) (m : MachineData) (retAd
   gotSlots : GotAt m newStackSize [(reg m .rdi, stateSize)] ["memset", "memcpy"]
 
 /-- The regions `transcript_new` may touch. -/
-abbrev newRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev newRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m newStackSize, newStackSize + retAddrSize),
     (reg m .rdi, stateSize), (reg m .rsi, digestSize), (reg m .rdx, digestSize),
     (roundConstsAddr, roundConstsSize),
@@ -145,7 +145,7 @@ def NewRuns [Host] (iv publicInput : Digest256) (m : MachineData) (retAddr : Int
   Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr newStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (seeded iv publicInput)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverX64.Transcript.New.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverX64.Transcript.New.entryLabel⟩
 
 /-- Functional correctness, write framing, and System V ABI preservation of `transcript_new`. -/
 def NewCorrect : Prop :=
@@ -174,7 +174,7 @@ def NewConfined : Prop :=
 
 /-- The entry state of `transcript_observe`: a state of `sponge` at RDI with no grind's challenge
 waiting, and the scalar `x` at RSI, apart from it. -/
-structure ObserveHyps [Labels] (sponge : Sponge) (x : E) (m : MachineData) (retAddr : Int64) :
+structure ObserveHyps [Kraken.Labels] (sponge : Sponge) (x : E) (m : MachineData) (retAddr : Int64) :
     Prop where
   call : CallHyps m retAddr observeStackSize
   state : WritableBuf m observeStackSize (reg m .rdi) stateSize
@@ -184,7 +184,7 @@ structure ObserveHyps [Labels] (sponge : Sponge) (x : E) (m : MachineData) (retA
   apart : Apart (reg m .rdi) stateSize (reg m .rsi) scalarSize
 
 /-- The regions `transcript_observe` may touch. -/
-abbrev observeRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev observeRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m observeStackSize, observeStackSize + retAddrSize),
     (reg m .rdi, stateSize), (reg m .rsi, scalarSize), (roundConstsAddr, roundConstsSize)]
 
@@ -193,7 +193,7 @@ def ObserveRuns [Host] (sponge : Sponge) (x : E) (m : MachineData) (retAddr : In
   Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr observeStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (observed sponge x)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverX64.Transcript.Observe.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverX64.Transcript.Observe.entryLabel⟩
 
 /-- Functional correctness, write framing, and System V ABI preservation of
 `transcript_observe`. -/
@@ -219,7 +219,7 @@ def ObserveConfined : Prop :=
 
 /-- The entry state of `transcript_sample`: a state of `sponge` at RDI, and three writable words at
 RSI, apart from it. -/
-structure SampleHyps [Labels] (sponge : Sponge) (m : MachineData) (retAddr : Int64) : Prop where
+structure SampleHyps [Kraken.Labels] (sponge : Sponge) (m : MachineData) (retAddr : Int64) : Prop where
   call : CallHyps m retAddr sampleStackSize
   state : WritableBuf m sampleStackSize (reg m .rdi) stateSize
   holds : StateAt m.dmem (reg m .rdi) sponge
@@ -227,7 +227,7 @@ structure SampleHyps [Labels] (sponge : Sponge) (m : MachineData) (retAddr : Int
   apart : Apart (reg m .rdi) stateSize (reg m .rsi) scalarSize
 
 /-- The regions `transcript_sample` may touch. -/
-abbrev sampleRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev sampleRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m sampleStackSize, sampleStackSize + retAddrSize),
     (reg m .rdi, stateSize), (reg m .rsi, scalarSize), (roundConstsAddr, roundConstsSize)]
 
@@ -239,7 +239,7 @@ def SampleRuns [Host] (sponge : Sponge) (m : MachineData) (retAddr : Int64) : Pr
       (fun p ↦ InRange (reg m .rdi) stateSize p ∨ InRange (reg m .rsi) scalarSize p)
       (fun m' ↦ BytesAt m'.dmem (reg m .rsi) (sampled sponge).1.toBytes ∧
         StateAt m'.dmem (reg m .rdi) (sampled sponge).2) fin.pc fin.data)
-    ⟨m, label NativeRustcProverX64.Transcript.Sample.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverX64.Transcript.Sample.entryLabel⟩
 
 /-- Functional correctness, write framing, and System V ABI preservation of `transcript_sample`. -/
 def SampleCorrect : Prop :=
@@ -264,7 +264,7 @@ def SampleConfined : Prop :=
 
 /-- The entry state of `transcript_absorb_nonce`: a state of `sponge` at RDI with no grind's
 challenge waiting, and `nonce` in RSI. -/
-structure AbsorbNonceHyps [Labels] (sponge : Sponge) (nonce : UInt64) (m : MachineData)
+structure AbsorbNonceHyps [Kraken.Labels] (sponge : Sponge) (nonce : UInt64) (m : MachineData)
     (retAddr : Int64) : Prop where
   call : CallHyps m retAddr absorbNonceStackSize
   state : WritableBuf m absorbNonceStackSize (reg m .rdi) stateSize
@@ -273,7 +273,7 @@ structure AbsorbNonceHyps [Labels] (sponge : Sponge) (nonce : UInt64) (m : Machi
   nonce : reg m .rsi = nonce.toBitVec
 
 /-- The regions `transcript_absorb_nonce` may touch. -/
-abbrev absorbNonceRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+abbrev absorbNonceRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBottom m absorbNonceStackSize, absorbNonceStackSize + retAddrSize),
     (reg m .rdi, stateSize), (roundConstsAddr, roundConstsSize)]
 
@@ -283,7 +283,7 @@ def AbsorbNonceRuns [Host] (sponge : Sponge) (nonce : UInt64) (m : MachineData) 
   Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr absorbNonceStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (nonceBound sponge nonce)) fin.pc fin.data)
-    ⟨m, label NativeRustcProverX64.Transcript.AbsorbNonce.entryLabel⟩
+    ⟨m, Kraken.label! NativeRustcProverX64.Transcript.AbsorbNonce.entryLabel⟩
 
 /-- Functional correctness, write framing, and System V ABI preservation of
 `transcript_absorb_nonce`. -/

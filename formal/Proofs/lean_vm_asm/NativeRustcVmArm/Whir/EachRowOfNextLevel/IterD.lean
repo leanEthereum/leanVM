@@ -51,7 +51,7 @@ theorem finishRow (hp : Placed code k) (h : Ctx a q rows m0) (hj : j < nr m0)
       UInt64.ofBitVec (e.load 0 2128 8), UInt64.ofBitVec (e.load 0 2136 8)⟩ at hwr
     rw [off_zero, load0, load1, load2] at hwr
     exact hwr
-  have pc1' : st1.pc = if rg d .X27 = 8#64 then Host.addrOf (k + b10Offset) else Labels.label label_2 := by
+  have pc1' : st1.pc = if rg d .X27 = 8#64 then Host.addrOf (k + b10Offset) else Kraken.Labels.label! label_2 := by
     simpa [PcOk, SBool.eval, Sym.eval, CmpOp.apply, Sym.low_W64, Nat.add_assoc, b9_next,
       show e.regs .X27 = rg d .X27 from rfl] using pc1
   have hcount := lastQuery h hj

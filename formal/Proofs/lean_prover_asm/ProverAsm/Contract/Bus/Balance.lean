@@ -155,7 +155,7 @@ read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, th
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked (`PanicFree`); its
 constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. -/
-def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
@@ -175,7 +175,7 @@ specification's leaves, to the `BusProof` the result holds (its moves are `busFa
 `proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
 lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
 write; the direction flag clear. -/
-def BalancePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
@@ -189,7 +189,7 @@ def BalancePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool
 /-- **`prove_balance`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label proveBalanceLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveBalanceLabel)
     (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
@@ -209,14 +209,14 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
 the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
 `1` (it reads no RCX). -/
-def CoarsenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
+def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
 block; the direction flag clear. -/
-def CoarsenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
+def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
@@ -224,7 +224,7 @@ def CoarsenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (N
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ones, SpecOrStop (label coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
+  ∀ σ ones, SpecOrStop (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
 
 /-! ## The theorems -/
 

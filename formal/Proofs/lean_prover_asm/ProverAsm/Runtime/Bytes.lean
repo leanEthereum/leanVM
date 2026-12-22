@@ -93,9 +93,17 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
 /-- The index of each of the 12 `runtimeSyms`. -/
 theorem runtimeSyms_idxOf_lt : ∀ l ∈ runtimeSyms, runtimeSyms.idxOf l < 12 := by decide
 
+/-- The address a witness gives the label `sym@GOTPCREL` of the `j`-th of `runtimeSyms`: `base + 8 j`, as a
+linker lays out a GOT; `0` for a label that is not one's. -/
+def gotSlotAt (base : Nat) (l : Label) : Int64 :=
+  Int64.ofNat (base + 8 * (runtimeSyms.map gotLabel).idxOf l)
+
+/-- A label's `@GOTPCREL` suffix (on character lists, which `decide` reduces). -/
+abbrev isGot (l : Label) : Bool := "@GOTPCREL".toList.isSuffixOf l.toList
+
 /-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
 at `base + 8 j`, as a linker lays out a GOT. -/
-theorem gotPairwise_of [Labels] {base : Nat}
+theorem gotPairwise_of [Kraken.Labels] {base : Nat}
     (h : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = base + 8 * runtimeSyms.idxOf l) :
     runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) := by
   have hp : runtimeSyms.Pairwise (fun l l' ↦ runtimeSyms.idxOf l < runtimeSyms.idxOf l') := by

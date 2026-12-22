@@ -32,9 +32,10 @@ hardware trace (`--trace-bin`). `--callee-batch` runs the same check from the en
 callee, case by case.
 
 The layout JSON gives each function's instruction sizes in address order, one for each
-instruction directive of the proved program. The ingested programs leave out the alignment
-directives that pad zero bytes (`rustc/asm/signatures-x86_64.aligns`), which have no site in the
-linked file, so the two lists pair one to one; `loadLayout` fails if their lengths differ.
+instruction, alignment and `nop` directive of the proved program (`sizedByLayout`). The ingested
+programs leave out the alignment directives that pad zero bytes
+(`rustc/asm/signatures-x86_64.aligns`), which have no site in the linked file, so the two lists
+pair one to one; `loadLayout` fails if they do not (`instrSizesFit`).
 -/
 
 namespace RunElfX64
@@ -87,11 +88,6 @@ def xmss : Scheme where
   msgSize := XmssAsm.Statement.msgSize
   sigSize := XmssAsm.Statement.sigSize
 
-def countInstrs : Program → Nat
-  | [] => 0
-  | .instr _ :: ds => 1 + countInstrs ds
-  | _ :: ds => countInstrs ds
-
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
   else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
@@ -132,27 +128,18 @@ def storeU64LE (d : DataMem) (base : BitVec 64) (v : UInt64) : DataMem := Id.run
     m := m.insert (base + BitVec.ofNat 64 i) (v >>> (8 * i).toUInt64).toUInt8
   return m
 
-def instrSizeArray (prog : Program) (sizes : Array Nat) : Array Nat := Id.run do
-  let mut out : Array Nat := Array.mkEmpty prog.length
-  let mut si := 0
-  for d in prog do
-    match d with
-    | .instr _ =>
-      let sz := if h : si < sizes.size then max 1 sizes[si] else 1
-      si := si + 1
-      out := out.push sz
-    | _ =>
-      out := out.push 1
-  return out
-
-@[instance_reducible]
-def mkFlatLayout (startAddr : Int64) (dirSizes : Array Nat) : Layout :=
+/-- The sizes of the flat program's directives, by index: an instruction's, an alignment's and a
+`nop`'s size are the directive's entry of `dirSizes`. -/
+def mkFlatLayout (startAddr : Int64) (dirSizes : Array Nat) : Sizes :=
+  let size := fun i => if h : i < dirSizes.size then max 1 dirSizes[i] else 1
   { start := startAddr
-    instrSize := fun i => if h : i < dirSizes.size then max 1 dirSizes[i] else 1
+    instrSize := size
     instrSize_pos := fun i => by
+      simp only [size]
       split
       · exact Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _)
-      · decide }
+      · decide
+    alignSize := size }
 
 def mnemonicOf (d : Directive) : Option String :=
   match d with
@@ -166,8 +153,7 @@ def mnemonicOf (d : Directive) : Option String :=
 def isNopSlice (ds : List (Kraken.Sized Directive)) : Bool :=
   ds.any fun sd =>
     match sd.directive with
-    | .instr (.regular _ _ (.nop _)) => true
-    | .instr (.regular _ _ (.nopalign _ _)) => true
+    | .instr (.regular _ _ .nop) | .align _ _ | .nop _ | .nops _ => true
     | _ => false
 
 /-- The element width in bytes of the `rep movs` the slice `ds` holds, if it holds one. -/
@@ -242,7 +228,7 @@ def opFlagKind {w : Width} : Operation w → FlagKind
   | .mov _ _ | .movzx _ _ | .movsx _ _ | .lea _ _ | .push _ | .pop _
   | .not _ | .bswap _ | .mulx _ _ _
   | .jmp _ | .call _ | .ret | .jcc _ _ | .cmovcc _ _ _ | .setcc _ _
-  | .nop _ | .nopalign _ _ => .keep
+  | .nop => .keep
   | .add _ _ | .sub _ _ | .neg _ | .cmp _ _
   | .test _ _ | .and _ _ | .or _ _ | .xor _ _
   | .mul _ | .imul1 _ | .imul _ _ _ => .overwriteAll6
@@ -319,6 +305,10 @@ where
     | .gp_unaligned addr w => .error s!"#GP unaligned {addr} width {w}"
     | .nonmem_load _ addr _ _ => .error s!"nonmem_load at {fmtHex (UInt64.ofBitVec addr)}"
     | .nonmem_store _ addr _ _ => .error s!"nonmem_store at {fmtHex (UInt64.ofBitVec addr)}"
+    | .nonmem_rmw _ addr _ _ _ => .error s!"nonmem_rmw at {fmtHex (UInt64.ofBitVec addr)}"
+    | .divide_error => .error "#DE divide error"
+    | .invalid_opcode => .error "#UD invalid opcode"
+    | .unaligned_sp sp => .error s!"unaligned rsp {fmtHex (UInt64.ofBitVec sp)}"
     | .require_read_access span ok =>
       if spanInsideAny span.lower.val span.upper.val readRegions then
         go (ok ())
@@ -330,7 +320,7 @@ where
       else
         .error s!"write access [{span.lower.val}, {span.upper.val}) outside stack frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
+    | @Kraken.Effects.undefined _ _ t cont => go (cont (t.from_hash undefSeed))
 
 def handleStepEffectsTrack (es : Effects) (undefSeed : UInt64)
     (readRegions : List (UInt64 × Nat)) (writeRegions : List (UInt64 × Nat)) :
@@ -343,6 +333,10 @@ where
     | .gp_unaligned addr w, _ => .error s!"#GP unaligned {addr} width {w}"
     | .nonmem_load _ addr _ _, _ => .error s!"nonmem_load at {fmtHex (UInt64.ofBitVec addr)}"
     | .nonmem_store _ addr _ _, _ => .error s!"nonmem_store at {fmtHex (UInt64.ofBitVec addr)}"
+    | .nonmem_rmw _ addr _ _ _, _ => .error s!"nonmem_rmw at {fmtHex (UInt64.ofBitVec addr)}"
+    | .divide_error, _ => .error "#DE divide error"
+    | .invalid_opcode, _ => .error "#UD invalid opcode"
+    | .unaligned_sp sp, _ => .error s!"unaligned rsp {fmtHex (UInt64.ofBitVec sp)}"
     | .require_read_access span ok, u =>
       if spanInsideAny span.lower.val span.upper.val readRegions then
         go (ok ()) u
@@ -354,7 +348,7 @@ where
       else
         .error s!"write access [{span.lower.val}, {span.upper.val}) outside stack frame"
     | .require_exec_access _ ok, u => go (ok ()) u
-    | @Effects.undefined _ t cont, _ => go (cont (t.from_hash undefSeed)) true
+    | @Kraken.Effects.undefined _ _ t cont, _ => go (cont (t.from_hash undefSeed)) true
 
 def effUndefFlags (eff : Effects) (readRegions : List (UInt64 × Nat))
     (writeRegions : List (UInt64 × Nat)) : Except String UInt64 := do
@@ -364,8 +358,8 @@ def effUndefFlags (eff : Effects) (readRegions : List (UInt64 × Nat))
 
 /-- The status-flag bits left undefined by the step `eff` of the slice `ds` at `pc` from `data`,
 given the bits `undefMask` undefined before it. A bit is undefined when Kraken's two extreme
-`Effects.undefined` seeds disagree on it. -/
-def stepUndefMask (labels : Labels) (ds : List (Kraken.Sized Directive)) (data : MachineData)
+`Kraken.Effects.undefined` seeds disagree on it. -/
+def stepUndefMask (labels : Kraken.Labels) (ds : List (Kraken.Sized Directive)) (data : MachineData)
     (pc : Int64) (kind : FlagKind) (eff : Effects) (hadUndef : Bool) (undefMask : UInt64)
     (readRegions writeRegions : List (UInt64 × Nat)) : Except String UInt64 := do
   match kind with
@@ -426,7 +420,7 @@ structure Loaded where
   pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive))
   flagKind : Std.HashMap Int64 FlagKind
   staticOps : Std.HashSet String
-  labels : Labels
+  labels : Kraken.Labels
   fnAddrs : Std.HashMap String UInt64
   tables : List (UInt64 × List UInt8)
   gotMemcpy : UInt64
@@ -444,10 +438,10 @@ def loadLayout (scheme : Scheme) (layoutPath : String) : IO Loaded := do
     let fobj ← IO.ofExcept (funcsJson.getObjVal? sym)
     let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
     let sizes ← IO.ofExcept (fobj.getObjValAs? (Array Nat) "instr_sizes")
-    if sizes.size != countInstrs prog then
-      throw (IO.userError s!"{sym}: the layout has {sizes.size} instruction sizes, the proved program {countInstrs prog} instruction directives")
+    if !instrSizesFit prog sizes.toList then
+      throw (IO.userError s!"{sym}: the layout's {sizes.size} instruction sizes do not fit the proved program's {(prog.filter sizedByLayout).length} sized directives")
     fnAddrs := fnAddrs.insert sym vaddr
-    let dirSzs := (instrSizeArray prog sizes).toList
+    let dirSzs := instrSizeList prog sizes.toList
     let byteLen := sizes.foldl (· + ·) 0
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := dirSzs, byteLen := byteLen }]
 
@@ -458,28 +452,26 @@ def loadLayout (scheme : Scheme) (layoutPath : String) : IO Loaded := do
     tables := tables ++ [(vaddr, bytes)]
   let gotMemcpy ← IO.ofExcept (parseU64Field gotJson "memcpy")
   let gotMemset ← IO.ofExcept (parseU64Field gotJson "memset")
+  -- Each GOT slot is its label `sym@GOTPCREL`, where Kraken resolves a `sym@GOTPCREL(%rip)`
+  -- operand, and its 8-byte word, as `mkX64Host` places it.
+  for (sym, vaddr) in [("memcpy", gotMemcpy), ("memset", gotMemset)] do
+    rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := [.label (gotLabel sym), .word 8 (.label sym)], dirSizes := [1, 1], byteLen := 8 }]
 
   let sorted := sortByVaddr rawSecs
   let flatProg := flattenProg (.int64 0) sorted
   let flatSizes := (flattenDirSizes sorted).toArray
-  let exe : Executable := Kraken.Layout.apply (mkFlatLayout (flatStartAddr sorted) flatSizes) flatProg
+  let exe : Executable := (mkFlatLayout (flatStartAddr sorted) flatSizes).apply flatProg
   let (pcMap, labelMap, staticOps) := buildPcTable exe
   let mut flagKind : Std.HashMap Int64 FlagKind := {}
   for (pc, ds) in pcMap.toList do
     flagKind := flagKind.insert pc (sliceFlagKind ds)
-  let gotSlotFn (l : Kraken.Label) : Int64 :=
-    if l == "memcpy" then Int64.ofBitVec gotMemcpy.toBitVec
-    else if l == "memset" then Int64.ofBitVec gotMemset.toBitVec
-    else 0
-  let labels : Labels := {
-    label := fun l => labelMap.getD l (-1)
-    gotSlot := gotSlotFn
-  }
+  let labels : Kraken.Labels := { label? := labelMap.get? }
 
-  -- The fast label map must agree with `Executable.labels` on the entries and the rodata.
-  let slowLabels := Executable.labels exe gotSlotFn
-  for l in [scheme.entry, Common.Memcpy.entryLabel, Common.Memset.entryLabel] ++ scheme.tables.map (·.2.1) do
-    if labels.label l != slowLabels.label l then
+  -- The fast label map must agree with `Executable.labels` on the entries, the rodata and the GOT slots.
+  let slowLabels := Kraken.Executable.labels exe
+  for l in [scheme.entry, Common.Memcpy.entryLabel, Common.Memset.entryLabel, gotLabel "memcpy", gotLabel "memset"] ++
+      scheme.tables.map (·.2.1) do
+    if labels.label? l != slowLabels.label? l then
       throw (IO.userError s!"label mismatch for {l}")
   return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, tables, gotMemcpy, gotMemset }
 
@@ -557,7 +549,7 @@ def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option St
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, scheme.stackSize)]
 
   let initDmem := dmem
-  let entryPc := labels.label scheme.entry
+  let entryPc := @Kraken.label! labels scheme.entry
   let mut state : MachineState := ⟨{
     regs := entryRegs
     status := statusOfU64 entryFlagsU64

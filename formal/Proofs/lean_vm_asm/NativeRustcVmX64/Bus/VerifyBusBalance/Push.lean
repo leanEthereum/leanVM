@@ -47,7 +47,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
   have hfp' := NativeRustcVm.Tables.EWsAt.of_same hfP
     (hk.sameIn (n := 72) (by decide : (2168, 2240) ∈ sideIv ++ [(104, 112), (2168, 2240)])
       (by decide) (by decide)) (Nat.le_refl 72)
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = Host.addrOf (k + b44Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b43Offset + b43.length) at hpc
     rwa [Nat.add_assoc, show b43Offset + b43.length = b44Offset by decide +kernel] at hpc
@@ -144,7 +144,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hmC := one (o := 136) (by decide) (by decide) (by decide) (by decide)
   have hbC := one (o := 160) (by decide) (by decide) (by decide) (by decide)
   have hpC : EWAt st.data.dmem (loc m0 112) (gpow 0) := h1
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
       retOf st.data = Host.addrOf (k + b43Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b42Offset + b42.length) at hpc
     rwa [Nat.add_assoc, show b42Offset + b42.length = b43Offset by decide +kernel] at hpc

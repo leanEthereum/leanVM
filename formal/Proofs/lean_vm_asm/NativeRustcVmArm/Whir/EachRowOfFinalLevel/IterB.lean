@@ -19,7 +19,7 @@ variable [Host] {k : Nat} {m d : MachineData} {a : Region} {q : BitVec 64}
 variable {rows : RowsW} {mu j : Nat} {query : UInt64} {ws : Array UInt64} {Q : MachineState → Prop}
 
 private theorem fold (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hfold : Spec (label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
     (h : Live m j query d) (hc : d.regs.X0.toNat = (lanesOf (idx m) ws).size)
     (hlen : (lanesOf (idx m) ws).size ≤ laneCap)
     (hlanes : EWsAt d.dmem (loc m 552) (lanesOf (idx m) ws).toList)
@@ -68,8 +68,8 @@ private theorem fold (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
 
 /-- Read the lane count from `lanes_of`, then pass exactly that many lanes to `fold_row`. -/
 theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hlanes : Spec (label NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hlanes : Spec (Kraken.label! NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
     (h : Live m j query d) (hc : d.regs.X1.toNat = ws.size) (hsize : ws.size ≤ maxLeafWords)
     (hw : WordsAt d.dmem (loc m 40) ws.toList)
     (cont : ∀ d', Live m j query d' → EWAt d'.dmem (loc m 2088) (foldRow (lanesOf (idx m) ws) (al m)) →
@@ -111,7 +111,7 @@ theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
 
 /-- Fetch the actual authenticated row for the indexed query, or take the failure edge. -/
 theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hleaf : Spec (label NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hleaf : Spec (Kraken.label! NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     (h : Stable m d) (hj : j < (qs m).size) (hsrc : d.regs.X22.toBitVec = qp m j)
     (hrem : d.regs.X20.toBitVec = remain m j)
     (no : ∀ d', Live m j (qs m)[j] d' → rows.leaf (qs m)[j] = none →
@@ -171,12 +171,12 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   rw [e1] at ht hread
   simp only [PcOk] at up
   sym_simp at up
-  change u.pc = (if !(t.data.regs.X0.toBitVec == 1#64) then Labels.label label_7
+  change u.pc = (if !(t.data.regs.X0.toBitVec == 1#64) then Kraken.Labels.label! label_7
     else Host.addrOf (k + b4Offset + b4.length)) at up
   cases hl : rows.leaf (qs m)[j] with
   | none =>
     rw [ht] at up
-    have hb : u.pc = Labels.label label_7 := by simpa [hl, okWord] using up
+    have hb : u.pc = Kraken.Labels.label! label_7 := by simpa [hl, okWord] using up
     exact atPC (hb.trans (hp.label label_7_at)) (no _ hU hl)
   | some ws =>
     have hn' : k + b4Offset + b4.length = k + b5Offset := by rw [Nat.add_assoc]; rfl

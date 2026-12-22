@@ -50,7 +50,7 @@ theorem bt_bit (x y : BitVec 64) {t : Nat} (hs : y.toNat % 64 = t) :
   simp only [CmpOp.apply, low_W64, show Width.W64.bits = 64 from rfl, hs,
     BitVec.getLsbD, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
 
-theorem setb_entry [Labels] (env : Env) (z : Sym) {idx : Nat}
+theorem setb_entry [Kraken.Labels] (env : Env) (z : Sym) {idx : Nat}
     (hs : (z.eval env).toNat % 64 = idx) :
     ewArg ((setbSym z).eval env) 0#64 0#64 = EW.ofNat (((env.regs .rdi).toNat >>> idx) % 2) := by
   show ewArg (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
@@ -66,12 +66,12 @@ theorem zero_entry (x : BitVec 64) {idx : Nat} (h : 64 ≤ idx) :
   rfl
 
 /-- The first entry's count: R8. -/
-theorem z9_shift [Labels] (env : Env) (h : (env.regs .r8).toNat < 64) :
+theorem z9_shift [Kraken.Labels] (env : Env) (h : (env.regs .r8).toNat < 64) :
     (z9.eval env).toNat % 64 = (env.regs .r8).toNat :=
   Nat.mod_eq_of_lt h
 
 /-- The second entry's count: R8 + 1. -/
-theorem z11_shift [Labels] (env : Env) (h : (env.regs .r8).toNat < 63) :
+theorem z11_shift [Kraken.Labels] (env : Env) (h : (env.regs .r8).toNat < 63) :
     (z11.eval env).toNat % 64 = (env.regs .r8).toNat + 1 := by
   have hz : (UnOp.apply (.zext .W8) .W32 (UnOp.apply .trunc .W32
       (BinOp.apply .add .W64 (env.regs .r8) (BitVec.ofNat 64 1)))).toNat =
@@ -91,7 +91,7 @@ theorem ult64 (v : BitVec 64) : CmpOp.apply .ult .W64 v (BitVec.ofNat 64 64) = d
 
 /-- **An entry of the pair loop**: bit `idx` of RDI, `idx` the count where R8 < 64; zero (RCX)
 where R8 ≥ 64 and `idx ≥ 64`. -/
-theorem bitSym_entry [Labels] (env : Env) (z : Sym) {idx : Nat} (hcx : env.regs .rcx = 0#64)
+theorem bitSym_entry [Kraken.Labels] (env : Env) (z : Sym) {idx : Nat} (hcx : env.regs .rcx = 0#64)
     (h1 : (env.regs .r8).toNat < 64 → (z.eval env).toNat % 64 = idx ∧ idx < 64)
     (h2 : 64 ≤ (env.regs .r8).toNat → 64 ≤ idx) :
     ewArg ((bitSym z).eval env) 0#64 0#64 = EW.ofNat (((env.regs .rdi).toNat >>> idx) % 2) := by
@@ -107,7 +107,7 @@ theorem bitSym_entry [Labels] (env : Env) (z : Sym) {idx : Nat} (hcx : env.regs 
     exact zero_entry _ (h2 (by omega))
 
 /-- **The last entry for an odd `|out| ≥ 3`** (`b5`): bit R8 of RDI, zero from R8 = 64 on. -/
-theorem odd_entry [Labels] (env : Env) {idx : Nat} (h8 : (env.regs .r8).toNat = idx) :
+theorem odd_entry [Kraken.Labels] (env : Env) {idx : Nat} (h8 : (env.regs .r8).toNat = idx) :
     ewArg ((Sym.ite (.cmp .ult .W64 (.reg .r8) (.lit 64)) (setbSym z9) (.lit 0)).eval env) 0#64 0#64 =
       EW.ofNat (((env.regs .rdi).toNat >>> idx) % 2) := by
   show ewArg (if CmpOp.apply .ult .W64 (env.regs .r8) (BitVec.ofNat 64 64) = true then
@@ -123,7 +123,7 @@ theorem ewArg_mod2 (x : Nat) : ewArg (BitVec.ofNat 64 (x % 2)) 0#64 0#64 = EW.of
   rcases Nat.mod_two_eq_zero_or_one x with h | h <;> rw [h] <;> rfl
 
 /-- **The only entry for `|out| = 1`** (`b6`): bit `0` of RDI. -/
-theorem one_entry [Labels] (env : Env) :
+theorem one_entry [Kraken.Labels] (env : Env) :
     ewArg ((Sym.bin .and .W32 (.reg .rdi) (.lit 1)).eval env) 0#64 0#64 =
       EW.ofNat (((env.regs .rdi).toNat >>> 0) % 2) := by
   show ewArg (BinOp.apply .and .W32 (env.regs .rdi) (BitVec.ofNat 64 1)) 0#64 0#64 = _
@@ -220,7 +220,7 @@ theorem ret_same {m0 s : MachineData} (hpre : SelectorPointPre m0)
   omega
 
 /-- A block of registers only keeps the frame. -/
-theorem Frame.regs_block [Labels] {m0 s s' : MachineData} {S' : SState} {rs : List Reg64}
+theorem Frame.regs_block [Kraken.Labels] {m0 s s' : MachineData} {S' : SState} {rs : List Reg64}
     (hF : Frame m0 s) (hm : Match (Env.ofMachine s []) S' s')
     (hk : keepsAll regsS S' (rs ++ Arrays.calleeRegs) = true) :
     Frame m0 s' ∧ (∀ r ∈ rs, reg s' r = reg s r) ∧ s'.dmem = s.dmem := by
@@ -259,13 +259,13 @@ theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcVmX64.
 theorem hb78 (hp : Placed code k) : (b7 ++ b8).IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SelectorPoint.b7Offset) :=
   isInfixAt_concat (hb7 hp) (hb8 hp)
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b0Offset) :=
   hp.label NativeRustcVmX64.Vm.SelectorPoint.entry_at
-theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.SelectorPoint.label_4 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b4Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.label_4 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b4Offset) :=
   hp.label NativeRustcVmX64.Vm.SelectorPoint.label_4_at
-theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.SelectorPoint.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b7Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b7Offset) :=
   hp.label NativeRustcVmX64.Vm.SelectorPoint.label_7_at
-theorem lbl_8 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.SelectorPoint.label_8 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b8Offset) :=
+theorem lbl_8 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.label_8 = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b8Offset) :=
   hp.label NativeRustcVmX64.Vm.SelectorPoint.label_8_at
 
 /-- The postcondition, reached. -/
@@ -608,7 +608,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0
 
 /-- **`selector_point` meets its contract.** -/
 theorem selectorPoint_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   have hpre' := hpre
@@ -661,11 +661,11 @@ theorem selectorPoint_spec (hp : Placed code k) :
   simp only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by decide] at hpc2
   change s2.pc = (if (((SBool.cmp .ult .W64 spanSym (.lit 23)).not.and
       (SBool.cmp .eq .W64 spanSym (.lit 23)).not).eval e) = true then
-      Labels.label label_3 else Host.addrOf (k + b2Offset)) at hpc2
+      Kraken.Labels.label! label_3 else Host.addrOf (k + b2Offset)) at hpc2
   have hand (a b : SBool) : (a.and b).eval e = (a.eval e && b.eval e) := rfl
   rw [hand, eval_not, eval_not, eval_cmp_eq] at hpc2
   change s2.pc = (if (!(CmpOp.apply .ult .W64 (spanSym.eval e) 23#64) &&
-      !(spanSym.eval e == 23#64)) = true then Labels.label label_3 else Host.addrOf (k + b2Offset)) at hpc2
+      !(spanSym.eval e == 23#64)) = true then Kraken.Labels.label! label_3 else Host.addrOf (k + b2Offset)) at hpc2
   have ht : (BitVec.ofNat 64 (24 * (len m0 - 1))).toNat = 24 * (len m0 - 1) :=
     toNat_ofNat_lt (by omega)
   have he : CmpOp.apply .ult .W64 (BitVec.ofNat 64 (24 * (len m0 - 1))) 23#64 =

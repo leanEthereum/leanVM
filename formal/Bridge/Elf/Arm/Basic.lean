@@ -24,6 +24,8 @@ they hold `bs`; `SameOutside d d' R`, `d'` agrees with `d` outside the addresses
 
 namespace NativeRustcArm
 
+open Kraken (label!)
+
 @[expose] public section
 
 /-- Where `ret` (`RET X30`) goes from `m`. -/
@@ -93,6 +95,9 @@ instance (k j : Nat) : (d : Directive) → Decidable (labelFirst k j d)
   | .instr _ => isTrue trivial
   | .byteArray _ => isTrue trivial
   | .word _ _ => isTrue trivial
+  | .align _ _ => isTrue trivial
+  | .nop _ => isTrue trivial
+  | .nops _ => isTrue trivial
 
 /-- A function's code `F` sits in the program from directive `k`, and each of its labels is the
 first of that name in the program, so that a branch to it lands in `F`. -/
@@ -148,67 +153,20 @@ theorem Eventually.mono {p q : MachineState → Prop} {s : MachineState}
 
 /-! ## Labels -/
 
-theorem withAddresses_directive (i : Nat) :
-    (NativeRustcArm.Host.exe.withAddresses[i]?).map (·.directive) = NativeRustcArm.Host.prog[i]? := by
-  rw [Kraken.Executable.getElem?_withAddresses_eq, NativeRustcArm.Host.exe_getElem?]
-  cases NativeRustcArm.Host.prog[i]? <;> rfl
-
-omit [NativeRustcArm.Host] in
-private theorem findSome?_label {l : Label} :
-    ∀ (L : List (Kraken.Addressable (Kraken.Directive Instr ConstExpr))) (k : Nat),
-      L.findIdx? (·.directive = .label l) = some k →
-      L.findSome? (fun x ↦ if x.directive = .label l then some x.addr else none) =
-        (L[k]?).map (·.addr)
-  | [], k, h => by simp at h
-  | x :: L, k, h => by
-    rw [List.findIdx?_cons] at h
-    by_cases hx : x.directive = .label l
-    · simp only [hx, decide_true] at h
-      cases h
-      simp [hx]
-    · simp only [hx, decide_false] at h
-      cases hj : L.findIdx? (·.directive = .label l) with
-      | none => simp [hj] at h
-      | some j =>
-        simp only [hj, Option.map_some, Bool.false_eq_true, ite_false, Option.some.injEq] at h
-        subst h
-        simp [hx, findSome?_label L j hj]
-
 /-- **A label's address**: the address of the first `.label l` directive. -/
 theorem label_eq_addrOf {l : Label} {k : Nat}
     (h : NativeRustcArm.Host.prog.findIdx? (· = .label l) = some k) :
-    label l = NativeRustcArm.Host.addrOf k := by
-  have hlen : NativeRustcArm.Host.exe.withAddresses.length = NativeRustcArm.Host.prog.length := by
-    have := congrArg List.length
-      (Kraken.Executable.withAddresses_map_snd NativeRustcArm.Host.exe.program NativeRustcArm.Host.exe.startAddr)
-    simpa [NativeRustcArm.Host.exe, Kraken.Layout.apply] using this
-  have hidx : NativeRustcArm.Host.exe.withAddresses.findIdx? (·.directive = .label l) = some k := by
-    rw [List.findIdx?_eq_some_iff_getElem] at h ⊢
-    obtain ⟨hk, hkl, hpre⟩ := h
-    refine ⟨hlen ▸ hk, ?_, fun j hj ↦ ?_⟩
-    · have := withAddresses_directive k
-      rw [List.getElem?_eq_getElem (hlen ▸ hk), List.getElem?_eq_getElem hk] at this
-      simp only [Option.map_some, Option.some.injEq] at this
-      simpa [this] using hkl
-    · have := withAddresses_directive j
-      rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)] at this
-      simp only [Option.map_some, Option.some.injEq] at this
-      simpa [this] using hpre j hj
-  show (NativeRustcArm.Host.exe.withAddresses.findSome?
-    (fun x ↦ if x.directive = .label l then some x.addr else none)).getD (-1) = _
-  have := findSome?_label NativeRustcArm.Host.exe.withAddresses k hidx
-  rw [this, Kraken.Executable.getElem?_withAddresses_eq]
-  have hk : k < NativeRustcArm.Host.exe.program.length := by
-    rw [List.findIdx?_eq_some_iff_getElem] at hidx
-    have := hidx.1
-    rw [hlen] at this
-    simpa [NativeRustcArm.Host.exe, Kraken.Layout.apply] using this
-  rw [List.getElem?_eq_getElem hk]
-  rfl
+    label! l = NativeRustcArm.Host.addrOf k := by
+  have hk : NativeRustcArm.Host.prog.findIdx? (·.isLabel l) = some k := by
+    rw [← h]
+    congr 1
+    funext d
+    exact Bool.eq_iff_iff.mpr (by simp [Kraken.Directive.isLabel_iff])
+  exact Kraken.Labels.label!_of_label? (Kraken.label?_eq_some_addrOf hk)
 
 /-- A label of a placed function is at its directive's address. -/
 theorem Placed.label {F : List Directive} {k : Nat} (h : Placed F k) {j : Nat} {l : Label}
-    (hj : F[j]? = some (.label l)) : label l = NativeRustcArm.Host.addrOf (k + j) := by
+    (hj : F[j]? = some (.label l)) : label! l = NativeRustcArm.Host.addrOf (k + j) := by
   obtain ⟨hjl, hF⟩ := List.getElem?_eq_some_iff.mp hj
   have := h.2 j hjl
   rw [hF] at this

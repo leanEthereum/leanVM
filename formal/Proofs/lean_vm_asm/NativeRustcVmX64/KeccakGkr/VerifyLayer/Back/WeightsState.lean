@@ -152,7 +152,7 @@ theorem wPhase_frame (g : Geo m) {d d' : DataMem} (h : SameOutside d d' (wPhase 
     rw [Sym.inRange_iff (by rw [ha]; omega), ha, off, hq] at hw
     omega
 
-theorem weights_ts [Labels] {a : NativeRustcVm.Region} {s s' : TState} {c : KeccakClaimW}
+theorem weights_ts [Kraken.Labels] {a : NativeRustcVm.Region} {s s' : TState} {c : KeccakClaimW}
     {d d' : DataMem} (hpre : VerifyLayerPre a s c m)
     (h : SameOutside d d' (wPhase m)) (hk : Kept d d')
     (ht : TStateAt d (tA m) a s') : TStateAt d' (tA m) a s' := by

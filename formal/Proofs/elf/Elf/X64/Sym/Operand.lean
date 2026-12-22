@@ -20,7 +20,7 @@ public section
 /-- **An instruction is sound**: from a state `S` describes, Kraken's semantics of `op` (64-bit
 addresses) ends in a state the symbolic step's `S'` describes, at the pc its exit says; a call
 pushes `env.ret`, which must be the address after it. -/
-@[expose] def OpOk [Labels] (env : Env) {w : Width} (op : Operation w) : Prop :=
+@[expose] def OpOk [Kraken.Labels] (env : Env) {w : Width} (op : Operation w) : Prop :=
   ∀ (S S' : SState) (x : Exit) (m : MachineData) (p : Std.Rco Int64), env.WFRo → Match env S m →
     stepOp op S = some (S', x) → (∀ l, x = .call l → env.ret = p.upper.toBitVec) →
     (op.interp p m (fun m' => .done ⟨m', p.upper⟩)
@@ -28,9 +28,9 @@ pushes `env.ret`, which must be the address after it. -/
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st)
 
 /-- A step that falls through to a state matching `m'`. -/
-theorem done_fall [Labels] {env : Env} {S' : SState} {m' : MachineData} {p : Std.Rco Int64}
+theorem done_fall [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData} {p : Std.Rco Int64}
     (h : Match env S' m') :
-    (Effects.done ⟨m', p.upper⟩).All (fun st => Match env S' st.data ∧ PcOk env .fall p.upper st) :=
+    (Kraken.Effects.done ⟨m', p.upper⟩).All (fun st => Match env S' st.data ∧ PcOk env .fall p.upper st) :=
   ⟨h, rfl⟩
 
 /-- A choice Kraken leaves undefined unless `c`: whatever is chosen, the continuation holds. -/
@@ -58,7 +58,7 @@ theorem store_bytes (w : Width) (y : BitVec 64) :
   intro t ht
   cases w <;> exact toBytes_setWidth y _ t ht
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-! ## Registers -/
 
@@ -102,7 +102,7 @@ theorem load_All (hm : Match env S m) (hwf : env.WFRo) {w : Width} {A : BitVec 6
   obtain ⟨hl, hlt⟩ := hm.loadAt hwf hv (bytes_le w)
   rw [hA] at hl
   unfold MachineData.load
-  rw [Effects.All_require_read_access, hl]
+  rw [Kraken.Effects.All_require_read_access, hl]
   show (ret (BitVec.ofInt w.bits ((v.eval env).toNat : Int)) m).All post
   rw [ofInt_toNat_low]
   exact hret hlt
@@ -118,10 +118,10 @@ theorem store_All (hm : Match env S m) (hwf : env.WFRo) {w : Width} {A : BitVec 
   rw [hA] at hl hm'
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hl
   unfold MachineData.store
-  rw [Effects.All_require_write_access, hy]
+  rw [Kraken.Effects.All_require_write_access, hy]
   exact hret _ hm'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- After a store at a constant offset, a load of the same bytes reads the stored value. -/
 theorem SState.storeAt_loadOne {S S' : SState} {a u : Sym} {n : Nat}
     (h : S.storeAt a n u = some S') (hs : S.slots a n = none) (hn : 0 < n) :
@@ -171,7 +171,7 @@ theorem Match.readOp (hm : Match env S m) (hwf : env.WFRo) {w : Width} {o : Oper
   | regOrMem o => exact hm.readRM hwf h p hret
   | imm c =>
     have hc := eval_constSym (env := env) h p
-    show (ret ((c.interp p).toBitVec.truncate _) m).All post
+    show (ret ((c.interp! p).toBitVec.truncate _) m).All post
     rw [← hc]
     exact hret
 
@@ -207,25 +207,29 @@ theorem Match.count (hm : Match env S m) {c : ShiftCountExpr} {n : Sym} (h : S.c
   rw [hv]
   cases w <;> rfl
 
-/-- Bit offsets have Kraken's modulo-width semantics, including low-byte immediates. -/
-theorem Match.bitOffset (hm : Match env S m) {w : Width} {o : BitOffset w} {v : Sym}
+/-- Bit offsets have Kraken's modulo-width semantics: the offset Kraken reads has the symbolic
+offset's value modulo the width, for a register and for an immediate, of which the symbolic offset
+keeps the low byte. -/
+theorem Match.bitOffset (hm : Match env S m) {w : Width} {o : Operand w} {v : Sym}
     (h : S.bitOffset o = some v) (p : Std.Rco Int64)
-    {ret : Nat → Effects} {post : MachineState → Prop}
-    (hret : (ret ((low w (v.eval env)).toNat % w.bits)).All post) :
+    {ret : w.type → MachineData → Effects} {post : MachineState → Prop}
+    (hret : ∀ b : w.type, b.toNat % w.bits = (low w (v.eval env)).toNat % w.bits →
+      (ret b m).All post) :
     (o.interp m p ret).All post := by
   cases o with
-  | reg r =>
-    show (ret ((m.regs.get r).toNat % w.bits)).All post
-    rw [hm.getR h]
-    exact hret
+  | regOrMem o =>
+    cases o with
+    | reg r =>
+      show (ret (m.regs.get r) m).All post
+      exact hret _ (by rw [hm.getR h])
+    | mem a => cases h
   | imm c =>
     obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp h
-    have he : (low w ((truncTo .W8 u).eval env)).toNat =
-        ((c.interp p).toBitVec.take 8).toNat := by
-      rw [eval_truncTo, eval_constSym hu p, take_eq_low .W8]
-      cases w <;> simp only [toNat_low, toNat_ext, Width.bits] <;> omega
-    rw [he] at hret
-    exact hret
+    show (ret ((c.interp! p).toBitVec.truncate _) m).All post
+    refine hret _ ?_
+    rw [eval_truncTo, eval_constSym hu p]
+    cases w <;> simp only [toNat_low, toNat_ext, Width.bits, BitVec.toNat_setWidth,
+      BitVec.truncate_eq_setWidth] <;> omega
 
 end
 

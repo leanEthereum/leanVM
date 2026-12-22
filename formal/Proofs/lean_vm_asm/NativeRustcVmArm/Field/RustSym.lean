@@ -5,10 +5,10 @@ public import NativeRustcVmArm.Field.Norm
 /-!
 # `field.rs`'s products as symbolic values
 
-`Field.clmulLow`, `clmul`, `reduce` and `spread` (`NativeRustcVm.Field.Rust`) built as
-symbolic values of their arguments (`clmulLowS`, …, `spreadS`), each evaluating to the
-transcription of the arguments' values (`eval_clmulLowS`, …, `eval_spreadS`), for `Lin.check` to
-compare with rustc's.
+`Field.clmulLow`, `clmul` (`Common.Clmul.Rust`), `reduce` and `spread`
+(`NativeRustcVm.Field.Rust`) built as symbolic values of their arguments (`clmulLowS`, …,
+`spreadS`), each evaluating to the transcription of the arguments' values (`eval_clmulLowS`, …,
+`eval_spreadS`), for `Lin.check` to compare with rustc's.
 -/
 
 namespace NativeRustcVmArm.Field
@@ -60,7 +60,7 @@ def spreadS (a : Sym) : Sym :=
     spreadStepS 4 0x0F0F0F0F0F0F0F0F <| spreadStepS 8 0x00FF00FF00FF00FF <|
     spreadStepS 16 0x0000FFFF0000FFFF <| andS a 0x00000000FFFFFFFF
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_clmulLowS (a b : Sym) :
     (clmulLowS a b).eval env = NativeRustcVm.Field.clmulLow (a.eval env) (b.eval env) := by

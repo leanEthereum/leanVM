@@ -78,7 +78,7 @@ variable [Host] {k : Nat}
 /-- **A call of `keccak_f` on the lanes**: from a `bl keccak_f` with the lanes' address in X0, the
 lanes are permuted and what every state keeps is kept. -/
 theorem keccak_then
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 : MachineData} (hpre : AbsorbNoncePre m0) (hpro : Pro m0 m1) {env : Env} {next : Int64}
     {st : MachineState} (hpc : PcOk env (.call NativeRustcArm.Common.KeccakF.entryLabel) next st)
     (hfr : Fr m0 m1 st.data)
@@ -187,7 +187,7 @@ theorem pro_of {m0 m1 : MachineData} (g : Geo m0) {S : SState}
 /-- **The prologue and the count**: `.LAbsorbNonce_4` is reached with room for a scalar, four
 waiting ones permuted first. -/
 theorem dispatch_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 : MachineData} (hpre : AbsorbNoncePre m0) {L : KeccakState} {n : UInt64}
     (hent : Entry m0 L n) (hn : n.toNat ≤ 4) :
     Eventually (step1 Host.exe)
@@ -307,7 +307,7 @@ theorem dispatch_spec (hp : Placed code k)
 /-- **The nonce absorbed**: from `.LAbsorbNonce_4` the function returns with the challenge of the
 permuted lanes in `ground`, their rate zeroed and nothing waiting. -/
 theorem finish_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : AbsorbNoncePre m0) (hpro : Pro m0 m1) {A : KeccakState}
     {j : Nat} (hj : j < 4) (hmid : Mid m0 m1 A j m) :
     Eventually (step1 Host.exe)
@@ -546,8 +546,8 @@ variable [Host]
 
 /-- **`transcript_absorb_nonce` meets its contract.** -/
 theorem absorb_nonce_spec {k : Nat} (hp : Placed Transcript.AbsorbNonce.code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label Transcript.AbsorbNonce.entryLabel) AbsorbNoncePre AbsorbNoncePost := by
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! Transcript.AbsorbNonce.entryLabel) AbsorbNoncePre AbsorbNoncePost := by
   intro m0 hpre
   obtain ⟨s, hsb, hg⟩ := hpre.2.2.1
   obtain ⟨spare, hspare, hholds, hB⟩ := holds_of_stateBytes hsb

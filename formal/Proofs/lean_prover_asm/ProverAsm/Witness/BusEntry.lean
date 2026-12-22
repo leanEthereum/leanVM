@@ -63,9 +63,8 @@ def labelTab : List (Label × Int64) :=
 
 /-- The labels of `labelTab`, every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at
 `0x91000 + 8 j`, holding `0x90000`. -/
-instance (priority := high) labelsE : Labels where
-  label l := (labelTab.lookup l).getD 0x90000
-  gotSlot l := Int64.ofNat (0x91000 + 8 * runtimeSyms.idxOf l)
+instance (priority := high) labelsE : Kraken.Labels where
+  label? l := some <| if isGot l then gotSlotAt 0x91000 l else (labelTab.lookup l).getD 0x90000
 
 /-- The GOT's 12 words, each `0x90000`. -/
 def gotE : List UInt8 := (List.replicate 12 (w 0x90000)).flatten
@@ -235,7 +234,7 @@ def entsE : List Ent := [
   -- `GLOBAL_PANIC_COUNT`, the round constants: 8, 9.
   (0x3800, 8, w 0), (0x3900, 192, Keccak.rcBytes),
   -- The scratch's cell, its lines empty: 10 to 14.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0]),
   -- The `ProverState`: 15 to 21.
   (psA, 240, spongeBytes), (off psA 240, 8, w 0), (off psA 248, 8, w 1), (off psA 256, 8, w 0),
   (off psA 264, 8, w 0), (off psA 272, 8, w 8), (off psA 280, 8, w 0),
@@ -408,7 +407,7 @@ theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
 
 theorem gotSlotsE : GotSlots σE dmE := by
   have h := holdM' (0x91000, 96, gotE) (by decide +kernel)
-  exact gotSlots_at (g := 0x91000) (v := 0x90000) (fun _ _ ↦ rfl) (by decide +kernel)
+  exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
     (gotWords_of h (by decide) (by decide +kernel)) (by decide) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
@@ -430,7 +429,7 @@ theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r �
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
     (h3 : ∀ r ∈ rs, 0x91060 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (fun _ _ ↦ rfl) (h1 r hr).1 (by decide)
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩
 
 /-- The scratch: its cell at `sc`, its lines empty. -/
@@ -445,7 +444,14 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
     ⟨0, ⟨mapped_of (holdE 13 (by decide)) 8 (by decide), (word0E 13 (by decide) 8 (by decide)).trans (by decide)⟩,
       le_refl _⟩,
     ⟨0, ⟨mapped_of (holdE 14 (by decide)) 1 (by decide), (word0E 14 (by decide) 1 (by decide)).trans (by decide)⟩,
-      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
+    mapped_cell fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (holdE 10 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 11 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 12 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 13 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 14 (by decide)) 8 (by decide)⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
@@ -526,8 +532,8 @@ theorem psPreE : PsPre σE psA psE dmE := by
 
 /-- Each constant of `ts` is a region, aligned, apart from the stack. -/
 theorem tablesAtE (m : MachineData) (hd : m.dmem = dmE) (ts : List (Label × List UInt8))
-    (h : ∀ t ∈ ts, ((label t.1).toBitVec, t.2.length, t.2) ∈ entsE ∧
-      Apart (label t.1).toBitVec t.2.length (stackOf m 0) 8 ∧ (label t.1).toBitVec.toNat % tableAlign t.1 = 0) :
+    (h : ∀ t ∈ ts, ((Kraken.label! t.1).toBitVec, t.2.length, t.2) ∈ entsE ∧
+      Apart (Kraken.label! t.1).toBitVec t.2.length (stackOf m 0) 8 ∧ (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0) :
     TablesAt m 0 ts := by
   intro t ht
   obtain ⟨hm, hs, hal⟩ := h t ht
@@ -546,7 +552,7 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))))
   have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
-  have ha : (label frobeniusLabel).toBitVec = 0x85000 := by decide
+  have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
   rw [TableAt, BufAt, hd, ha, hl]
   exact ⟨hh, ⟨mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩, by decide⟩
 

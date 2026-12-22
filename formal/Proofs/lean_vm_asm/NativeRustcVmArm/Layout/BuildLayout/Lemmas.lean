@@ -142,7 +142,7 @@ theorem Ws.get {d : Mem 64} {b : BitVec 64} {ws : List (Nat × UInt64)} (h : Ws 
   h (o, v) hp
 
 /-- **Words a block missed**: those of region 0 at offsets its writes miss. -/
-theorem Ws.keep [Labels] {st m : MachineData} {b : BitVec 64} {n : Nat}
+theorem Ws.keep [Kraken.Labels] {st m : MachineData} {b : BitVec 64} {n : Nat}
     {rs : List (BitVec 64 × Nat)} {S : SState} (hm : Match (Env.ofMachine st ((b, n) :: rs)) S m)
     (hwf : (Env.ofMachine st ((b, n) :: rs)).WF) {ws : List (Nat × UInt64)}
     (hin : ∀ p ∈ ws, p.1 + 8 ≤ n) (h : Ws st.dmem b ws) (hmiss : Misses S (ws.map (·.1)) = true) :
@@ -311,7 +311,7 @@ theorem not_top_of_low {m0 : MachineData} {G n : Nat} {a p : BitVec 64}
   exact not_top hG (by omega)
 
 /-- **The read-only data for a callee** using `n'` bytes below a body's frame. -/
-theorem rodataAt_body [Labels] {m0 st : MachineData} {F S n' : Nat} {slots : List (Nat × XReg)}
+theorem rodataAt_body [Kraken.Labels] {m0 st : MachineData} {F S n' : Nat} {slots : List (Nat × XReg)}
     {oa : BitVec 64} {on : Nat} (hS : StackOk m0 S) (h : RodataAt m0 S)
     (hb : Body m0 F S slots oa on st) (hra : RodataApart oa on) (hnw : NoWrap oa on)
     (hle : F + n' ≤ S) : RodataAt st n' :=

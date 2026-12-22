@@ -26,7 +26,7 @@ def fS (k : List (Reg64 × Sym)) (b : List (Sym × Nat) := []) : SState :=
 
 /-- The GOT slots' aliases. -/
 abbrev gotAliases : List (Sym × Nat × Int) :=
-  Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)]
+  Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0)]
 
 /-- At `b0` (entry): frame + below + GOT slots + 40-byte public key at region 4 (`RDI`).
 Regions 2, 3, 4 (GOT slots and `pk`) are read-only. -/

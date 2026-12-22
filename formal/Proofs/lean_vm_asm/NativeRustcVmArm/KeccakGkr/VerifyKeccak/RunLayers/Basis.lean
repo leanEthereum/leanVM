@@ -73,16 +73,16 @@ end
 
 public section
 
-variable [Labels] {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem LayerRegs.mono (h : LayerRegs m0 m)
     (hk : ∀ r ∈ layerRegs, m'.regs.getXReg r = m.regs.getXReg r) : LayerRegs m0 m' :=
   ⟨(hk .X19 (by simp [layerRegs])).trans h.x19, (hk .X20 (by simp [layerRegs])).trans h.x20,
     (hk .X21 (by simp [layerRegs])).trans h.x21, (hk .X22 (by simp [layerRegs])).trans h.x22,
     (hk .X25 (by simp [layerRegs])).trans h.x25⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem layer_callee : ∀ r ∈ layerRegs, calleeSaved r = true := by decide
 
 theorem regs_kept {env : Env} {S S' : SState} (hm : Match env S m) (hm' : Match env S' m')
@@ -93,7 +93,7 @@ theorem regs_kept {env : Env} {S S' : SState} (hm : Match env S m) (hm' : Match 
   obtain ⟨h0, h1⟩ := he
   exact Match.reg_eq hm hm' (beq_iff_eq.mp h0) (beq_iff_eq.mp h1)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keeps_frame {S S' : SState} (h : Keeps S S' = true) :
     ∀ r ∈ keep, S'.reg r = some (.reg r) := by
   intro r hr
@@ -104,7 +104,7 @@ theorem keeps_frame {S S' : SState} (h : Keeps S S' = true) :
   simp only [Bool.and_eq_true, beq_iff_eq] at he
   exact he.2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem loc_apart (hs : StackOk m0 verifyKeccakStack) {x : BitVec 64} {k o n : Nat}
     (hx : Apart x k (stackBelow m0 verifyKeccakStack) verifyKeccakStack) (hon : o + n ≤ 3792) :
     Apart x k (loc m0 o) n := by
@@ -114,7 +114,7 @@ theorem loc_apart (hs : StackOk m0 verifyKeccakStack) {x : BitVec 64} {k o n : N
   rw [base_toNat (frame_le.trans hs.2.1)] at hf
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stack_apart_loc (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
     {n o k : Nat} (hn : 3792 + n ≤ verifyKeccakStack) (hok : o + k ≤ 3792) :
     Apart (stackBelow m n) n (loc m0 o) k := by
@@ -125,7 +125,7 @@ theorem stack_apart_loc (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
   rw [base_toNat (by omega), loc_toNat hs (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem local_same (hs : StackOk m0 verifyKeccakStack) {d d' : DataMem} {dst n o k : Nat}
     (hd : dst + n ≤ 3792) (ho : o + k ≤ 3792) (ha : dst + n ≤ o ∨ o + k ≤ dst)
     (hc : SameOutside d d' (InRange (loc m0 dst) n)) : Same d d' (loc m0 o) k := by

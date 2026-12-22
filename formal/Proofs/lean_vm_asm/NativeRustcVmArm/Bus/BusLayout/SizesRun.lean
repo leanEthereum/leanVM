@@ -121,7 +121,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
 
 /-- **The sizes**: from the entry to `.LBusLayout_8`. -/
 theorem sizes_run (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) {L : LayoutW}
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) {L : LayoutW}
     {bl : List NativeRustcVm.Data.Block} {m0 : MachineData} (hpre : BusLayoutPre L bl m0) :
     Eventually (step1 Host.exe) (Done L bl m0 k) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset)⟩ := by
   have hS := hpre.1

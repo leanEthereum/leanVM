@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`StandardPre` gives `FROBENIUS` at its entry**: its bytes at its label, data memory off the stack, none of
 the runtime's, apart from the result. -/
@@ -53,9 +53,9 @@ theorem StandardPre.frob {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m 
   obtain ⟨-, -, -, -, ht, ⟨hr, hp⟩, -⟩ := h
   have hmem : (frobeniusLabel, frobeniusBytes) ∈ standardTables :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hreg : ((label frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
+  have hreg : ((Kraken.label! frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
     rw [← length_frobeniusBytes]
-    exact List.mem_map_of_mem (f := fun t ↦ ((label t.1).toBitVec, t.2.length)) hmem
+    exact List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) hmem
   obtain ⟨hb, hbuf, -⟩ := ht _ hmem
   rw [length_frobeniusBytes] at hbuf
   exact ⟨hb, hbuf, (hr _ (List.mem_cons_of_mem _ hreg)).2.1, List.rel_of_pairwise_cons hp hreg⟩

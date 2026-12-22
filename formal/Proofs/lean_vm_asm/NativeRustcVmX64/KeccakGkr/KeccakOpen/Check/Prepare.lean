@@ -120,7 +120,7 @@ private theorem claimEnv_match {ret : BitVec 64} (hb : Body m0 d)
 
 /-- The guarded `mu` slice and the opening's first four point coordinates feed the MLE. -/
 theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + b37Offset))

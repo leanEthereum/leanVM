@@ -127,7 +127,7 @@ theorem b78_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
       hfw8⟩ := hok
     refine blk r hp b8_in_code (List.cons_ne_nil _ _) hx8 hwf hm' fun st2 hm2 hpc2 ↦
       .done _ (.inr ⟨hs, ?_, ?_⟩)
-    · have hpc2' : st2.pc = Labels.label label_7 := hpc2
+    · have hpc2' : st2.pc = Kraken.Labels.label! label_7 := hpc2
       rw [hpc2']
       exact labelAt r hp b10_in_code rfl
     refine ⟨Run.Frame.of_match r hpre hF hm2 hwf hsp8 hs29' hfw8,

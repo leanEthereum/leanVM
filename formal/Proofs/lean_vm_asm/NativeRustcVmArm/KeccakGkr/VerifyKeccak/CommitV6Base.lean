@@ -66,7 +66,7 @@ theorem callee_in (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m) {N : Nat}
   omega
 
 /-- A block's writes inhabit one contiguous local. -/
-theorem block_localSame [Labels] (hs : StackOk m0 verifyKeccakStack)
+theorem block_localSame [Kraken.Labels] (hs : StackOk m0 verifyKeccakStack)
     {S : SState} (hm : Match (bodyEnv m0 m) S m') (hwf : (bodyEnv m0 m).WF) {o n : Nat}
     (hn : o + n ≤ 3792) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n) :
     SameOutside m.dmem m'.dmem (InRange (loc m0 o) n) := by
@@ -82,7 +82,7 @@ theorem block_localSame [Labels] (hs : StackOk m0 verifyKeccakStack)
   omega
 
 /-- Local bytes survive a callee writing another local and/or an external output. -/
-theorem local_bytes_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
+theorem local_bytes_keep [Kraken.Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
     {r o n N : Nat} {bs : List UInt8} (hr : r + bs.length ≤ 3792) (ho : o + n ≤ 3792)
     (hN : 3792 + N ≤ verifyKeccakStack) (hap : r + bs.length ≤ o ∨ o + n ≤ r)
     (hx : NativeRustcVm.BytesAt m.dmem (loc m0 r) bs) {R : BitVec 64 → Prop}
@@ -105,7 +105,7 @@ theorem local_bytes_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb 
   · exact body_outside hs (mainAreas hp) hq (NativeRustcVm.InRange.of_sub hq' hn hr)
 
 /-- The extension-word case of `local_bytes_keep`. -/
-theorem local_ew_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
+theorem local_ew_keep [Kraken.Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
     {r o n N : Nat} (hr : r + 24 ≤ 3792) (ho : o + n ≤ 3792)
     (hN : 3792 + N ≤ verifyKeccakStack) (hap : r + 24 ≤ o ∨ o + n ≤ r)
     {x : EW} (hx : EWAt m.dmem (loc m0 r) x) {R : BitVec 64 → Prop}
@@ -115,7 +115,7 @@ theorem local_ew_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : B
     (by simpa only [NativeRustcVm.length_ewBytes] using hap) hx hm hR
 
 /-- A scratch slice survives calls confined to stack locals and the transcript. -/
-theorem scratch_row_keep [Labels] (h : VerifyKeccakPre a s inst values m0) {o : Nat} {xs : Array EW}
+theorem scratch_row_keep [Kraken.Labels] (h : VerifyKeccakPre a s inst values m0) {o : Nat} {xs : Array EW}
     (hle : o + 24 * xs.size ≤ scratchBytes) (hx : EWsAt m.dmem (off (scA m0) o) xs.toList)
     {R : BitVec 64 → Prop} (hm : SameOutside m.dmem m'.dmem R)
     (hR : ∀ q, R q → InRange (stackBelow m0 verifyKeccakStack) verifyKeccakStack q ∨
@@ -136,7 +136,7 @@ theorem scratch_row_keep [Labels] (h : VerifyKeccakPre a s inst values m0) {o : 
       (by simp [outputs]) (by simp [outputs]) (by decide)) hn (KeccakGkr.Areas.ok ha (.inl ht)).2 hp hq
 
 /-- Both sections of the word kernel survive calls that write only to the stack and transcript. -/
-theorem CommitRows.keep [Labels] (h : VerifyKeccakPre a s inst values m0) {ow iw : Array EW}
+theorem CommitRows.keep [Kraken.Labels] (h : VerifyKeccakPre a s inst values m0) {ow iw : Array EW}
     (rows : CommitRows m0 m ow iw) {R : BitVec 64 → Prop} (hm : SameOutside m.dmem m'.dmem R)
     (hR : ∀ q, R q → InRange (stackBelow m0 verifyKeccakStack) verifyKeccakStack q ∨
       InRange (tA m0) tstateBytes q) : CommitRows m0 m' ow iw :=

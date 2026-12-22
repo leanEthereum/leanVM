@@ -54,11 +54,11 @@ private theorem slots_keep {m0 m m' : MachineData} (h : Slots m0 m 64 slots)
   rw [addr_add, hs _ (by omega) (by omega), ← addr_add]
   exact h i (by simp [hi])
 
-private theorem blockReg [Labels] {m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
+private theorem blockReg [Kraken.Labels] {m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
     (h : Match (Env.ofMachine m rs) S m') {r r' : XReg} (hr : S.reg r = some (.reg r')) :
     (m'.regs.getXReg r).toBitVec = (m.regs.getXReg r').toBitVec := h.regs r _ hr
 
-private theorem blockPtr [Labels] {m0 m m' : MachineData} {p : BitVec 64} {S : SState}
+private theorem blockPtr [Kraken.Labels] {m0 m m' : MachineData} {p : BitVec 64} {S : SState}
     (h : Match (dataEnv m0 m 64 p 24) S m') {r : XReg} (hr : S.reg r = some (.ptr 1 0)) :
     (m'.regs.getXReg r).toBitVec = p := by
   have h := h.regs r _ hr
@@ -113,7 +113,7 @@ private theorem finish (hp : Placed code k) {m0 m : MachineData} {x : EW}
     exact (hsame p (fun hc => hp (hc.elim Or.inl (fun h => Or.inr (Or.inr h))))).trans
       (h.same p (fun hc => hp (Or.inr hc)))
 
-private abbrev SquareSpec := Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+private abbrev SquareSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
 /-- The subroutine's stack is below the iterator's frame. Its output is the frame's scratch,
 strictly below the saved slots. -/
@@ -311,7 +311,7 @@ private theorem step (hp : Placed code k) {m0 : MachineData} (hpre : EWSqIterPre
     obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
     rfl
   simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, eq64_lit _ 1 (by decide)] at pc3
-  change st3.pc = (if !decide (m2.regs.X21.toNat = 1) = true then Labels.label label_2 else _) at pc3
+  change st3.pc = (if !decide (m2.regs.X21.toNat = 1) = true then Kraken.Labels.label! label_2 else _) at pc3
   rw [show m2.regs.X21.toNat = j from hc2] at pc3
   by_cases he : j = 1
   · simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ite_false, Nat.add_assoc, b3_next] at pc3
@@ -333,12 +333,12 @@ private theorem step (hp : Placed code k) {m0 : MachineData} (hpre : EWSqIterPre
 
 /-- `EW::sq_iter` squares the argument in place and copies it to the return slot. -/
 public theorem ewSqIter_spec (hp : Placed code k)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
   intro m0 hpre
   have g : Geometry m0 := ⟨hpre.1, rfl, by decide⟩
   have harg := ewAt_readable hpre.2.2.2.1
-  rw [show Labels.label NativeRustcVmArm.Vm.EWSqIter.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.EWSqIter.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine prologue (used := used) (slots := slots) g (hb hp b0_in_code (by decide)) run_b0 rfl
     (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st0 hm0 pc0 f0 sl0 => ?_
@@ -346,7 +346,7 @@ public theorem ewSqIter_spec (hp : Placed code k)
     f0.kept, hm0.regs .X19 _ rfl, hm0.regs .X20 _ rfl⟩
   have harg0 := ewAt_keep harg f0.same (fun _ hp => data_offStack g.ok hpre.2.2.2.1.2 hpre.2.2.2.2 hp)
   simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, eq64_lit _ 0 (by decide)] at pc0
-  change st0.pc = (if decide (m0.regs.X1.toNat = 0) = true then Labels.label label_3 else _) at pc0
+  change st0.pc = (if decide (m0.regs.X1.toNat = 0) = true then Kraken.Labels.label! label_3 else _) at pc0
   obtain ⟨m, pc⟩ := st0
   by_cases hz : m0.regs.X1.toNat = 0
   · simp only [hz, decide_true, ite_true, hp.label label_3_at] at pc0

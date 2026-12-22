@@ -16,22 +16,22 @@ open NativeRustcVm (ewOf wordOf)
 
 public section
 
-variable [Labels] {m m' : MachineData} {p q : BitVec 64}
+variable [Kraken.Labels] {m m' : MachineData} {p q : BitVec 64}
 
 /-- The swap's environment. -/
 abbrev envS (m : MachineData) (p q : BitVec 64) : Env := Env.ofMachine m [(p, 24), (q, 24)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem loadSym_b6_0 (o : Nat) (ho : o = 0 ∨ o = 8 ∨ o = 16) :
     loadSym (Bus.after b6 revS).mem 0 o 8 = .load 1 o 8 := by
   rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem loadSym_b6_1 (o : Nat) (ho : o = 0 ∨ o = 8 ∨ o = 16) :
     loadSym (Bus.after b6 revS).mem 1 o 8 = .load 0 o 8 := by
   rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The swap's environment, well formed. -/
 theorem wf_swap (hp : NativeRustcVm.Mapped m.dmem p 24 ∧ NoWrap p 24)
     (hq : NativeRustcVm.Mapped m.dmem q 24 ∧ NoWrap q 24) (hpq : Apart p 24 q 24) :
@@ -45,7 +45,7 @@ theorem match_swap (h10 : (m.regs.getXReg .X10).toBitVec = p + BitVec.ofNat 64 1
     ⟨rfl, nofun, rfl, nofun, trivial⟩ rfl
     ⟨by simp [Sym.eval, h10], by simp [Sym.eval, h9], trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Where the swap wrote: the two elements. -/
 theorem written_swap {a : BitVec 64} (hwf : (envS m p q).WF)
     (h : Written (envS m p q) (Bus.after b6 revS) a) : InRange p 24 a ∨ InRange q 24 a := by

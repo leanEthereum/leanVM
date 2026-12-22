@@ -17,8 +17,8 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 
 public section
 
-abbrev SumSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SumSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 /-- The three limbs read from the claim. -/
 structure ClaimLanes (d : MachineData) (x : EW) : Prop where
@@ -77,7 +77,7 @@ theorem pure_tstate (h : RoundPolyPre a s x e m0) {d d' : DataMem} {si : TState}
 
 /-- Sum the tail into local offset `16`. The message and the tape are untouched by this call. -/
 theorem callSum (h : RoundPolyPre a s x e m0) (hsum : SumSpec) {st : MachineState} {next : Int64}
-    (hf : RF m0 0 st.data) (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.SumE.entryLabel ∧ retOf st.data = next)
+    (hf : RF m0 0 st.data) (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel ∧ retOf st.data = next)
     {o : Nat} {xs : Array EW} (ho : o < M) (hon : o + 24 * xs.size ≤ M)
     (hd : reg st.data .rdi = off (fb m0) 16) (hi : reg st.data .rsi = off (msgAt m0) o)
     (hn : (reg st.data .rdx).toNat = xs.size) (hx : EWsAt st.data.dmem (off (msgAt m0) o) xs.toList)
@@ -126,7 +126,7 @@ theorem writeCoeff (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : Mach
     (hrx : S.reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)))
     (hwv : storesEW S o (xorAt j .r13) (xorAt (j+8) .rbp) (xorAt (j+16) .r15))
     {Q : MachineState → Prop}
-    (cont : ∀ st', RF m0 8 st'.data → st'.pc = Labels.label label_6 → OkAl st'.data true →
+    (cont : ∀ st', RF m0 8 st'.data → st'.pc = Kraken.Labels.label! label_6 → OkAl st'.data true →
       EWAt st'.data.dmem (off (msgAt m0) o) (x + v) →
       Kept st.data.dmem st'.data.dmem → NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
         (NativeRustcVm.InRange (off (msgAt m0) o) 24) → Eventually (step1 Host.exe) Q st') :

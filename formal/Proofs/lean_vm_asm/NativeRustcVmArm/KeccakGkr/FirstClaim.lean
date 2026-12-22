@@ -29,17 +29,17 @@ variable [NativeRustcArm.Host] {k : Nat}
 
 /-- The native first claim computes all bit weights, both claim buffers, and the cubic value. -/
 theorem firstClaim_spec (hp : Placed code k)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (inst segment output : Array EW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment output)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment output)
       (FirstClaimPost inst segment output) := by
   intro m0 hpre
-  have hl : Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FirstClaim.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.FirstClaim.entryOffset) NativeRustcVmArm.Vm.FirstClaim.entry_at
+  have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FirstClaim.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.FirstClaim.entryOffset) NativeRustcVmArm.Vm.FirstClaim.entry_at
   rw [hl]
   refine (prologue hp hpre).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (w_loop hp hpre hkmul 0 (by decide) (by simpa using hpc) hI).bind

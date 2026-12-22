@@ -36,7 +36,7 @@ open NativeRustcX64.Hasher.Finalize (after after_eq)
 /-- At the entry. -/
 def entryS : SState :=
   (initRo [1, 2, 3] [344, 32, 32, 8] [(.rsp, .ptr 0 336), (.rsi, .ptr 1 0), (.rdx, .ptr 2 0)]
-    (aliases := [(.gotSlot "memset", 3, 0)])).withKnownBytes 3 0 8 (.label "memset")
+    (aliases := [(.label "memset@GOTPCREL", 3, 0)])).withKnownBytes 3 0 8 (.label "memset")
 
 /-- After `memset`. -/
 def seedS : SState := init [344] [(.rsp, .ptr 0 8), (.r14, .ptr 0 112)]
@@ -44,7 +44,7 @@ def seedS : SState := init [344] [(.rsp, .ptr 0 8), (.r14, .ptr 0 112)]
 /-- After `keccak_f`. -/
 def zeroS : SState :=
   (init [344, 8] [(.rsp, .ptr 0 8)]
-    (aliases := [(.gotSlot "memcpy", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
 
 /-- After `memcpy`. -/
 def outS : SState := init [344] [(.rsp, .ptr 0 8)]

@@ -96,9 +96,9 @@ theorem at_pc {P : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
   subst h
   exact c
 
-theorem match_regs [Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS m := match_nil m
+theorem match_regs [Kraken.Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS m := match_nil m
 
-theorem match_frame [Labels] (h : RingWeightPre m0) (hf : WFr m0 m) :
+theorem match_frame [Kraken.Labels] (h : RingWeightPre m0) (hf : WFr m0 m) :
     Match (Env.ofMachine m [(fb m0, 1088)]) frameS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval]) trivial trivial trivial trivial
@@ -118,7 +118,7 @@ theorem wf_three {a b c : BitVec 64} {n p q : Nat}
     · exact hab
     · exact hac, List.pairwise_pair.mpr hbc⟩)
 
-theorem regs_fr [Labels] {S : SState} (hf : WFr m0 m)
+theorem regs_fr [Kraken.Labels] {S : SState} (hf : WFr m0 m)
     (hm : Match (Env.ofMachine m []) S m') (hmem : S.mem = []) (hsp : S.sp = .sp) : WFr m0 m' :=
   hf.ofBlock (match_regs m) hm (Env.wf_nil m) rfl hmem hsp (fun _ h ↦ False.elim (List.not_mem_nil h))
 
@@ -134,7 +134,7 @@ theorem written_in {rs : List (BitVec 64 × Nat)} {S : SState} {r sz : Nat}
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj hb)
   omega
 
-theorem blockSame [Labels] (h : RingWeightPre m0) {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem blockSame [Kraken.Labels] (h : RingWeightPre m0) {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') (hwf : (Env.ofMachine m rs).WF)
     {r lo sz : Nat} (hr : rs[r]? = some (atF m0 lo, sz)) (hle : lo + sz ≤ 1088)
     (hW : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ sz) : FrameSame m0 m.dmem m'.dmem lo (lo+sz) := by
@@ -147,7 +147,7 @@ theorem blockSame [Labels] (h : RingWeightPre m0) {rs : List (BitVec 64 × Nat)}
   rw [hl, hb] at hlo hhi
   omega
 
-theorem blockFr [Labels] (h : RingWeightPre m0) (hf : WFr m0 m) {rs : List (BitVec 64 × Nat)}
+theorem blockFr [Kraken.Labels] (h : RingWeightPre m0) (hf : WFr m0 m) {rs : List (BitVec 64 × Nat)}
     {S T : SState} (hm : Match (Env.ofMachine m rs) S m) (hm' : Match (Env.ofMachine m rs) T m')
     (hwf : (Env.ofMachine m rs).WF) (hsp : T.sp = S.sp) {r lo sz : Nat}
     (hr : rs[r]? = some (atF m0 lo,sz)) (hle : lo + sz ≤ 1088)
@@ -223,7 +223,7 @@ theorem callSame (h : RingWeightPre m0) (hf : WFr m0 m) {o n N : Nat}
   · rw [stackBelow_eq hf.sp hN0, Sym.inRange_iff hsN, base_toNat hN0, hbi] at hwr
     omega
 
-theorem ew_write [Labels] {env : Env} {S : SState} (hm : Match env S m)
+theorem ew_write [Kraken.Labels] {env : Env} {S : SState} (hm : Match env S m)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b,sz)) (hle : o + 24 ≤ sz)
     {x : EW} {s₀ s₁ s₂ : Sym}
     (w0 : ∀ i < 8, findWrite r (o+i) S.mem = some (s₀,i))
@@ -241,7 +241,7 @@ theorem ew_write [Labels] {env : Env} {S : SState} (hm : Match env S m)
   · rw [NativeRustcVm.addr_add_add]; exact h1
   · rw [NativeRustcVm.addr_add_add]; exact h2
 
-theorem ew_copy [Labels] {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem ew_copy [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m rs) S m') {r o sz s p sz' : Nat} {b a : BitVec 64}
     (hb : rs[r]? = some (b,sz)) (ha : rs[s]? = some (a,sz')) (hle : o+24 ≤ sz)
     (w0 : ∀ i < 8, findWrite r (o+i) S.mem = some (.load s p 8,i))

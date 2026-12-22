@@ -94,8 +94,8 @@ theorem output (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
 
 /-- **`linear_transpose` meets its contract**, given `keccak_pi`'s. -/
 theorem linearTranspose_spec (hp : Placed code k)
-    (hpi : Spec (Labels.label NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
   intro m0 hpre
   have h := preOk hpre
   unfold NativeRustcVmX64.Vm.LinearTranspose.entryLabel

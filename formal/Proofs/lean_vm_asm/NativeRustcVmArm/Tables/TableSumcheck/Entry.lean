@@ -18,7 +18,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model NativeRustcVm
 public section
 
 /-- `csel … hi`: the larger. -/
-theorem hmax_toNat [Labels] (env : Env) (a b : Sym) :
+theorem hmax_toNat [Kraken.Labels] (env : Env) (a b : Sym) :
     ((hmax a b).eval env).toNat = max (a.eval env).toNat (b.eval env).toNat := by
   simp only [hmax, Sym.eval, SBool.eval, CmpOp.apply, low_W64]
   by_cases h1 : (b.eval env).toNat < (a.eval env).toNat
@@ -35,7 +35,7 @@ theorem hmax_toNat [Labels] (env : Env) (a b : Sym) :
       omega
 
 /-- `b.hi` after `cmp x, #v`: `x > v`. -/
-theorem hiS_eval [Labels] (env : Env) (x : Sym) {v : Nat} (hv : v < 2 ^ 64)
+theorem hiS_eval [Kraken.Labels] (env : Env) (x : Sym) {v : Nat} (hv : v < 2 ^ 64)
     (h : (x.eval env).toNat ≤ v) : (hiS x v).eval env = false := by
   simp only [hiS, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
   rcases Nat.lt_or_eq_of_le h with h | h
@@ -122,7 +122,7 @@ theorem fail10 (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack) {m : Ma
 
 /-- The prologue, challenge initialization, and heights bound. -/
 theorem start (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : TableSumcheckPre a s heights bus m0)
     (cont : ∀ m : MachineData, Fr m0 1008 tableSumcheckStack slots keep (outs m0) m →
       Regs m0 m (heights.foldl max 0) → m.regs.getXReg .X25 = m0.regs.X4 →

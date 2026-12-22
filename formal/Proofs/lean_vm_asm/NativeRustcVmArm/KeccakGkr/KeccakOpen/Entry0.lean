@@ -42,7 +42,7 @@ public section
 variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 : MachineData}
 /-- The current transcript survives a change confined to the opening's stack. -/
-theorem ts_stack [Labels] (h : KeccakOpenPre a s inst first claim iw m0)
+theorem ts_stack [Kraken.Labels] (h : KeccakOpenPre a s inst first claim iw m0)
     {d d' : DataMem} {t : TState} (ht : TStateAt d (tA m0) a t) (hk : Kept d d')
     (hs : SameOutside d d' (InRange (stackBelow m0 keccakOpenStack) keccakOpenStack)) :
     TStateAt d' (tA m0) a t := by
@@ -56,7 +56,7 @@ variable [Host] {k : Nat}
 
 /-- The prologue calls `squeeze` directly and preserves the three pointer arguments. -/
 theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp)) :
     Eventually (step1 Host.exe) (fun z ↦ z.pc = Host.addrOf (k + b1Offset) ∧ SqueezedAt a m0 s z.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

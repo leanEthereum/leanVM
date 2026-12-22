@@ -25,7 +25,7 @@ open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The fourth loop** at `.L23`: the sizes of the first `j` stacked columns summed. -/
 structure I4 (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
@@ -91,7 +91,7 @@ theorem log2Ceil_sumF_le {κ : Nat → Nat} (hk : ∀ c < 210, κ c ≤ 36) :
   have := sumF_le κ 0 hk
   exact bitLength_le (by omega)
 
-theorem I4.mono [Labels] {m0 st st' : MachineData} {j : Nat} (h : I4 m0 j st) (hb : Bd m0 st')
+theorem I4.mono [Kraken.Labels] {m0 st st' : MachineData} {j : Nat} (h : I4 m0 j st) (hb : Bd m0 st')
     (hd : st'.dmem = st.dmem)
     (e : ∀ r ∈ [XReg.X8, .X9, .X10, .X11, .X12, .X19], st'.regs.getXReg r = st.regs.getXReg r) :
     I4 m0 j st' := by

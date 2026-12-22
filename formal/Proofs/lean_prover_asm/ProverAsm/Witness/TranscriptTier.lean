@@ -113,7 +113,7 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 /-! ## The labels and the memory -/
 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, every
-other label at `0x1800`. -/
+other Kraken.label! at `0x1800`. -/
 def labelAddr (l : Label) : Int64 :=
   if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
@@ -123,7 +123,7 @@ def labelAddr (l : Label) : Int64 :=
 
 /-- The GOT slot of the `j`-th of `runtimeSyms` at `0x1800 + 8 j` (`gotSegs`), holding `0x1800`, every
 runtime symbol's label. -/
-instance labels : Labels := ⟨labelAddr, fun l ↦ Int64.ofNat (0x1800 + 8 * runtimeSyms.idxOf l)⟩
+instance labels : Kraken.Labels := ⟨fun l ↦ some (if isGot l then gotSlotAt 0x1800 l else labelAddr l)⟩
 
 /-- The GOT's 12 words, each `0x1800`. -/
 def gotSegs : List (BitVec 64 × List UInt8) :=
@@ -318,19 +318,23 @@ theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rs
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
+theorem gotAddr_eqT {l : Label} (hl : l ∈ runtimeSyms) :
+    gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) :=
+  (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l)) l hl
+
 /-- The slot of the `j`-th of `runtimeSyms` is the `j`-th word of `gotSegs`. -/
 theorem gotAddr_mem {l : Label} (hl : l ∈ runtimeSyms) :
-    (gotAddr l, wordBytes 0x1800) ∈ gotSegs :=
-  List.mem_map.mpr ⟨_, List.mem_range.mpr (runtimeSyms_idxOf_lt l hl), rfl⟩
+    (gotAddr l, wordBytes 0x1800) ∈ gotSegs := by
+  rw [gotAddr_eqT hl]
+  exact List.mem_map.mpr ⟨_, List.mem_range.mpr (runtimeSyms_idxOf_lt l hl), rfl⟩
 
 theorem toNat_gotAddrT {l : Label} (hl : l ∈ runtimeSyms) :
     (gotAddr l).toNat = 0x1800 + 8 * runtimeSyms.idxOf l := by
   have := runtimeSyms_idxOf_lt l hl
-  show (BitVec.ofNat 64 _).toNat = _
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rw [gotAddr_eqT hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
-  have key : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = 0x1800 := by decide +kernel
+  have key : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0x1800 := by decide +kernel
   refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb,
     gotPairwise_of (base := 0x1800) fun _ hl ↦ toNat_gotAddrT hl⟩
   · rw [key l hl]
@@ -346,7 +350,7 @@ theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m
     ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1], fun _ hb ↦ by simp [σ1] at hb⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots e, fun l hl i hi h ↦ ?_⟩
   have := runtimeSyms_idxOf_lt l hl
-  rw [show gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) from rfl] at h
+  rw [gotAddr_eqT hl] at h
   simp only [scratchRet, InRange, hr] at h
   simp only [stackBytes] at hn
   bv_omega
@@ -441,7 +445,7 @@ theorem mC_rsp : rspOf mC = 0x6FFFFFF8#64 := rfl
 `0x6FFFFFF8`. -/
 theorem tableAt_of {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) {t : Label × List UInt8} {a : BitVec 64}
-    (k : Nat) (hseg : (segsT e)[k]? = some (a, t.2)) (ha : (label t.1).toBitVec = a)
+    (k : Nat) (hseg : (segsT e)[k]? = some (a, t.2)) (ha : (Kraken.label! t.1).toBitVec = a)
     (hno : a.toNat + t.2.length ≤ 2 ^ 64)
     (hap : a.toNat + t.2.length ≤ 0x6FFFFFF8 - stackBytes) (hal : a.toNat % tableAlign t.1 = 0) :
     TableAt m n t := by
@@ -533,7 +537,7 @@ theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by decide +kernel
 theorem panic_eq : panicCountAddr = 0x1700#64 := by decide +kernel
 theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by decide +kernel
 theorem pool_eq : addrOf poolLabel = 0x1780#64 := by decide +kernel
-theorem claim_eq : (label grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
+theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
 
 theorem topologyAt (e : UInt64) : TopologyAt (1 + e.toNat) (dmT e) := by
   unfold TopologyAt; rw [topo_eq]

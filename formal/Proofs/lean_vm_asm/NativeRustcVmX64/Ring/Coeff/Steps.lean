@@ -13,8 +13,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost
 
 structure Product (m : MachineData) (p j : Nat) (d : MachineData) : Prop where
   ctx : Ctx m 8 d

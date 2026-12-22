@@ -4,10 +4,10 @@ public import LeanVM.Parameters.Field
 meta import Fast.FieldCopy
 meta import LeanVM.Parameters.Field
 import Common.FieldBridgeK
-public import LeanVM.Parameters.Generator
-meta import LeanVM.Parameters.Generator
+public import Common.Generator.Generator
+meta import Common.Generator.Generator
 public import LeanVM.Parameters.Isa
-public import LeanVM.Parameters.PowN
+public import Common.Generator.PowN
 
 /-!
 # Tests: the field, the generator and the instruction set

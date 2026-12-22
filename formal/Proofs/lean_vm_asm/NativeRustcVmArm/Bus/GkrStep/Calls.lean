@@ -52,9 +52,9 @@ theorem kept_call (h : GkrStepPre a s0 g0 m0) (hf : SFr m0 m) {N o n : Nat}
 /-- Call a leaf writing just one local array. -/
 theorem local_call (h : GkrStepPre a s0 g0 m0) {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {N o n : Nat} (hle : 2096 + N ≤ gkrStepStack)
-    (hon : o + n ≤ 2000) (hspec : Spec (Labels.label l) P Q)
+    (hon : o + n ≤ 2000) (hspec : Spec (Kraken.Labels.label! l) P Q)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hf : SFr m0 st.data) (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hf : SFr m0 st.data) (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → Changes st.data m' N (loc m0 o) n ∧ Saved st.data m')
     (cont : ∀ m', SFr m0 m' → Q st.data m' →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →

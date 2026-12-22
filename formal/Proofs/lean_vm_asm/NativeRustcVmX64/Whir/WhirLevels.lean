@@ -29,19 +29,19 @@ variable [Host] {k0 : Nat}
 
 /-- **`whir_levels`' contract.** -/
 theorem whirLevels_spec (hp : Placed code k0)
-    (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
+    (hfr : ∀ a s w, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
       (FoldRoundsPost a s w))
-    (hnl : ∀ a s level w alphas, Spec (Labels.label NativeRustcVmX64.Vm.NextLevel.entryLabel)
+    (hnl : ∀ a s level w alphas, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.NextLevel.entryLabel)
       (NextLevelPre a s level w alphas) (NextLevelPost a s level w alphas))
-    (hfl : ∀ a s level ba b w alphas, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
+    (hfl : ∀ a s level ba b w alphas, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FinalLevel.entryLabel)
       (FinalLevelPre a s level ba b w alphas) (FinalLevelPost a s level b w alphas))
     (a : NativeRustcVm.Region) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (claim : EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel) (WhirLevelsPre a s levels ba b claim)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel) (WhirLevelsPre a s levels ba b claim)
       (WhirLevelsPost a s levels b claim) := by
   intro m0 h
   obtain ⟨rate, c⟩ := Ctx.of_pre h
-  rw [show Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b0Offset) from hp.label NativeRustcVmX64.Vm.WhirLevels.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b0Offset) from hp.label NativeRustcVmX64.Vm.WhirLevels.entry_at]
   let I : Nat → MachineState → Prop := fun n st ↦ ∃ kk s' w, n = levels.length - kk ∧
     st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧ Head a s levels b claim m0 kk s' w st.data
   have hloop : ∀ {n : Nat} {st : MachineState}, I n st →

@@ -37,7 +37,7 @@ def cbRegs : List Reg64 := [.r12, .r14, .r15, .rbp, .rbx, .r8]
 def keeps (rs : List Reg64) (S : SState) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 
 /-- **From the prologue to the squeeze.** -/
-structure CB [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (m0 st : MachineData) :
+structure CB [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array ColumnClaimW) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 8
   ts : TStateAt st.dmem (tA m0) a s
@@ -51,7 +51,7 @@ structure CB [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array Column
   lay : NativeRustcVm.WordAt st.dmem (off (fb m0) 48) (UInt64.ofBitVec (layA m0))
 
 /-- **The counting loop's head**, before claims `2j`, `2j + 1`. -/
-structure Head [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Head [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   cb : CB a s cs m0 st
   hj : 2 * j + 2 ≤ cs.size
@@ -65,7 +65,7 @@ structure Head [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layout
 def headRegs : List Reg64 := [.rax, .rdx, .rcx, .rsi, .r13]
 
 /-- **The pair's bits**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_6`. -/
-structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure Mid [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   hd : Head a s layout cs m0 j st
   rdi : (reg st .rdi).toNat = bitAt layout cs (2 * j)
@@ -86,7 +86,7 @@ theorem keeps_spec {rs : List Reg64} {S : SState} (h : keeps rs S = true) {r : R
   exact beq_iff_eq.mp (h r hr)
 
 /-- A register a block keeps. -/
-theorem kept_reg [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem kept_reg [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rs : List Reg64} (h : keeps rs S = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r :=
   hm.regs r _ (keeps_spec h hr)
@@ -107,7 +107,7 @@ theorem bitAt_eq {layout : LayoutW} {cs : Array ColumnClaimW} {i : Nat} (hi : i 
   omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

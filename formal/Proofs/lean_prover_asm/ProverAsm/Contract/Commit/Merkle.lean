@@ -129,7 +129,7 @@ System V ABI: the code moves 16 aligned bytes to its frame, and `keccak_f` needs
 bytes below `2^64` (the code multiplies by 8 in 64 bits: `row_words = 2^61 + 1` would pass the asserts and store
 `row_bytes = 8`); `keccak_f`'s round constants in place, apart from the result, off the stack and none of the
 runtime's. -/
-def NewPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
+def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
     ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Keccak.keccakFTables ∧
@@ -139,7 +139,7 @@ def NewPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords 
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
-def NewPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
+def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
@@ -148,7 +148,7 @@ def NewPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves ro
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (label newLabel)
+  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (Kraken.label! newLabel)
     (NewPre rt S σ numLeaves rowWords dataWords leafWords)
     (NewPost rt S σ lanes numLeaves rowWords dataWords leafWords)
 
@@ -157,7 +157,7 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 /-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI, its flags the blocks `done`;
 `first_leaf` in RSI; the rows' words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the
 stack, none of the runtime's. -/
-def AbsorbPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ FlagsAt m.dmem st fp done ∧
@@ -168,7 +168,7 @@ def AbsorbPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Build
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
 `first / n`); memory changed only in the builder's regions, the new flags, the runtime's memory and the
 stack. -/
-def AbsorbPost [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
   let rows := rowsOf st.leaves.rowBytes xs
@@ -181,7 +181,7 @@ def AbsorbPost [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Buil
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp done first xs, SpecOrStop (label absorbLabel)
+  ∀ σ st np up ups fp done first xs, SpecOrStop (Kraken.label! absorbLabel)
     (AbsorbPre rt S lanes σ st np up ups fp done first xs) (AbsorbPost rt S lanes σ st np up ups fp done first xs)
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
@@ -205,7 +205,7 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
 
 /-- **`complete`'s contract.** -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (label completeLabel)
+  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
@@ -220,7 +220,7 @@ def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
 
 /-- `finish`'s entry state: the runtime at `σ`; the result's 40 bytes at RDI; the builder in state `st` at RSI,
 its buffers live heap blocks of the sizes `builderRegions` gives, which `finish` takes. -/
-def FinishPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
@@ -228,7 +228,7 @@ def FinishPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Build
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
 block; the builder's other blocks are taken back. -/
-def FinishPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
@@ -238,7 +238,7 @@ def FinishPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp, SpecOrStop (label finishLabel)
+  ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel)
     (FinishPre rt S lanes σ st np up ups fp) (FinishPost rt S σ st np up ups fp)
 
 /-- The stacks of the builder's entry points. -/

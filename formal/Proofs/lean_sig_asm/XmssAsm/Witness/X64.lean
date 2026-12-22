@@ -116,13 +116,13 @@ private theorem rcAddr : roundConstsAddr = (0x280 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x9ba8 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 39848 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x9bb0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 39856 (by decide))).trans (by decide)
 
 private theorem gotVerify : gotAddr "xmss_verify" = (0x9ba0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "xmss_verify")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "xmss_verify" 39840 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -141,9 +141,9 @@ private def d3 : DataMem := storeBytes d2 (0x280 : BitVec 64) roundConstsBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def d6 : DataMem := storeBytes d5 sig.toBitVec sigV.toList
-private def d7 : DataMem := storeBytes d6 (0x9ba8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
-private def d8 : DataMem := storeBytes d7 (0x9bb0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d8 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt)
+private def d7 : DataMem := storeBytes d6 (0x9ba8 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt)
+private def d8 : DataMem := storeBytes d7 (0x9bb0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d8 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "xmss_verify").toBitVec.toInt)
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
 private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
@@ -161,13 +161,13 @@ private theorem bytes :
     HoldsAt dm (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
     HoldsAt dm (0x280 : BitVec 64) roundConstsBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧ HoldsAt dm sig.toBitVec sigV.toList ∧
-    HoldsAt dm (0x9ba8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
-    HoldsAt dm (0x9bb0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt) := by
+    HoldsAt dm (0x9ba8 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt) ∧
+    HoldsAt dm (0x9bb0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x9ba0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "xmss_verify").toBitVec.toInt) := by
   have hrcLen := rcLen
-  have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have g3 : (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g1 : (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g2 : (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g3 : (Int.toBytes 8 (Kraken.Labels.label! "xmss_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
@@ -267,7 +267,7 @@ private theorem apart (s : MachineData) (hr : rspOf s = rsp.toBitVec) (a : BitVe
 
 private theorem gotFacts (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) (n : Nat)
     (hn : n ≤ wrapperStackSize) (l : Label) (hl : l = "memcpy" ∨ l = "memset" ∨ l = "xmss_verify") :
-    BytesAt s.dmem (gotAddr l) (Int.toBytes 8 (Labels.label l).toBitVec.toInt) ∧
+    BytesAt s.dmem (gotAddr l) (Int.toBytes 8 (Kraken.Labels.label! l).toBitVec.toInt) ∧
     NoWrap (gotAddr l) 8 ∧ Apart (gotAddr l) 8 (rspOf s - BitVec.ofNat 64 n) (n + 8) ∧
     ∀ a ∈ ([] : List (BitVec 64 × Nat)), Apart (gotAddr l) 8 a.1 a.2 := by
   obtain ⟨-, -, -, -, -, -, g1, g2, g3⟩ := bytes

@@ -47,7 +47,7 @@ private structure Ctx (m0 st : MachineData) : Prop where
   body : Body m0 st
   args : Args m0 st
 
-private theorem Ctx.of_block [Labels] {m0 st st' : MachineData} {env : Env} {S T : SState}
+private theorem Ctx.of_block [Kraken.Labels] {m0 st st' : MachineData} {env : Env} {S T : SState}
     (h : Ctx m0 st) (hm : Match env S st) (hm' : Match env T st') (hwf : env.WF)
     (hd : env.mem0 = st.dmem) (hk : keepsAll S T [] = true) : Ctx m0 st' := by
   refine ⟨h.body.of_block hm hm' hwf hd.symm all_slots hk, ?_⟩
@@ -59,7 +59,7 @@ private theorem Ctx.of_block [Labels] {m0 st st' : MachineData} {env : Env} {S T
   rw [he]
   exact h.args i hi
 
-private structure HeadAfter0 [Labels] (m0 : MachineData) (output : Array EW) (w : Nat) (st : MachineData) : Prop where
+private structure HeadAfter0 [Kraken.Labels] (m0 : MachineData) (output : Array EW) (w : Nat) (st : MachineData) : Prop where
   ctx : Ctx m0 st
   record : WordAt st.dmem (wave m0 64) (UInt64.ofBitVec (recordAddr w))
   next : WordAt st.dmem (wave m0 80) (w + 1).toUInt64

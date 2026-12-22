@@ -39,23 +39,23 @@ variable [Host] {k : Nat}
 
 /-- The callees from the bus on. -/
 structure Rest : Prop where
-  hbb : ∀ a s L, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
+  hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
     (VerifyBusBalancePost a s L)
-  htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
+  htp : ∀ a s layout bus, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
     (TablePhasePost a s layout bus)
-  htc : ∀ evals cs, Spec (Labels.label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
+  htc : ∀ evals cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
     (TableColumnClaimsPost evals cs)
-  hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
+  hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
     (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs)
-  hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
+  hkp : ∀ a s layout evals, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals)
-  hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
+  hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
     (RingSwitchPost a s)
   hvso : ∀ a s layout target coefficients point slices cs z value,
-    Spec (Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
       (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
       (VerifyStackedOpeningPost a s layout target coefficients point cs z value)
-  hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
+  hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
     ProgramEvaluatePre ProgramEvaluatePost
 
 omit [Host] in
@@ -86,7 +86,7 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
 
 /-- **The out-of-domain sample**, from `b4`: the function returns the walk's rest. -/
 theorem call3 (hp : Placed code k) (hR : Rest)
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3) {L : LayoutW}
@@ -166,8 +166,8 @@ theorem call3 (hp : Placed code k) (hR : Rest)
 
 /-- **The stack's commitment**, from `b2`: the function returns the walk's rest. -/
 theorem call2 (hp : Placed code k) (hR : Rest)
-    (hcs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hcs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {rate : Nat} (h1r : st.data.regs.X1.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3) {P : Vector UInt64 4}

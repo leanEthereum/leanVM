@@ -17,9 +17,9 @@ public section
 
 variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 omit [Host] in
-theorem branch_at [Labels] {env : Env} {cond : SBool} {l : Label} {next : Int64} {st : MachineState}
+theorem branch_at [Kraken.Labels] {env : Env} {cond : SBool} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond cond l) next st) :
-    (cond.eval env = true → st.pc = Labels.label l) ∧ (cond.eval env = false → st.pc = next) := by
+    (cond.eval env = true → st.pc = Kraken.Labels.label! l) ∧ (cond.eval env = false → st.pc = next) := by
   simp only [PcOk] at h
   refine ⟨fun hc ↦ ?_, fun hc ↦ ?_⟩ <;> rw [h] <;> simp [hc]
 
@@ -44,9 +44,9 @@ theorem keep_local (h : VerifyLayerPre a s c m0) {m m' : MachineData} (hb : Body
 
 /-- Clear a subrange of the layer frame. -/
 theorem zero_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {o n : Nat} (hon : o + n ≤ localBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
     (hx : st.data.regs.X0.toBitVec = loc m0 o) (hn : st.data.regs.X2.toNat = n)
     {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' →
@@ -68,10 +68,10 @@ theorem zero_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m
 /-- Read scalars into a subrange of the layer frame. -/
 theorem read_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
     {s₁ : TState} (ht : TStateAt st.data.dmem (tA m0) a s₁)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s₁) (ReadScalarsPost a s₁))
     {o n : Nat} (hon : o + 24 * n ≤ localBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = next)
     (hx : st.data.regs.X0.toBitVec = tA m0) (ho : st.data.regs.X1.toBitVec = loc m0 o)
     (hn : st.data.regs.X2.toNat = n) {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' → m'.regs.X0 = okWord ((readScalars n).run s₁).isSome →
@@ -105,9 +105,9 @@ theorem read_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m
 
 /-- Multiply two cubic field values, returning the product in a frame local. -/
 theorem mul_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {o : Nat} (hon : o + 24 ≤ localBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     (hx : st.data.regs.X0.toBitVec = loc m0 o)
     {x y : EW} (h1 : EWAt st.data.dmem st.data.regs.X1.toBitVec x)
     (h2 : EWAt st.data.dmem st.data.regs.X2.toBitVec y)

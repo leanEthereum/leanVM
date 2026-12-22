@@ -39,7 +39,7 @@ variable [Host] {k : Nat}
 
 /-- The bus call and test implement phase 3 of the verifier walk. -/
 theorem callBus (hp : Placed code k)
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)

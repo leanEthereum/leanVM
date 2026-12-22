@@ -21,7 +21,7 @@ open NativeRustcVm (wordOf ewsOf)
 @[expose] public section
 
 /-- The successful plain sumcheck leaves a claim and challenges in their frame slots. -/
-structure Sc [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 : MachineData)
+structure Sc [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 : MachineData)
     (xs : Array EW) (c : EW) (s1 : TState) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
   run : (sumcheckPlain (tgt m0) 4 (nR heights)).run s = some ((xs, c), s1)
@@ -58,7 +58,7 @@ theorem res_none_sc (h : (sumcheckPlain (tgt m0) 4 (nR heights)).run s = none) :
 
 /-- Call the plain sumcheck and dispatch on the returned claim's tag. -/
 theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {d : MachineData} (hb : Bd m0 1008 N slots (outs m0) 40 d) (H : St0 a s heights m0 d)
     (cont : ∀ xs c s1 d', Sc a s heights m0 xs c s1 d' →

@@ -17,7 +17,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The entry block's regions. -/
 abbrev encRegs : List (BitVec 64 × Nat) :=

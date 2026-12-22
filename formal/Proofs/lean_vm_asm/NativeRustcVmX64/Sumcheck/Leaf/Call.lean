@@ -47,7 +47,7 @@ theorem notLanes {j : Nat} (hj : j < 88 ∨ 288 ≤ j) (hj' : j < 344) :
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A callee's stack, below the frame: in the stack the function uses, apart from the lanes,
 the slots, the pushed registers and the return address. -/
@@ -74,7 +74,7 @@ variable [Host] {c0 : Nat}
 
 /-- **`keccak_f` on the lanes**, from a call with RSP at the frame's base. -/
 theorem callKf (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.KeccakF.entryLabel) next st)
     (hc : Cm m0 0 st.data) (hrdi : reg st.data .rdi = off (fb m0) 88) {f : Nat → UInt64}

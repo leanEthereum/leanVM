@@ -27,7 +27,7 @@ abbrev SetupSame (m d d' : MachineData) (n : Nat) :=
   NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (frontBase m) n)
 
 section
-variable [Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 private theorem args_at_open (hpre : VerifyKeccakPre a s inst values m) (hb : FrontBody m 0 d) : ArgsOk d 3 := by
   have hn := frontNoWrap hpre.1
@@ -65,7 +65,7 @@ theorem setup_transcript {tr : TState} (hpre : VerifyKeccakPre a s inst values m
   · intro haq
     exact NativeRustcVm.Apart.not_inRange hapA ha' hn haq (inRange_mono' hq hN)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes in a frame prefix preserve each fully disjoint local. -/
 theorem setup_local (hS : StackOk m verifyKeccakStack) {n : Nat}
     (hs : SetupSame m d d' n) {o k : Nat} (h1 : n ≤ o) (h2 : o + k ≤ frameSize + 8) :
@@ -103,7 +103,7 @@ variable [Host] {k : Nat} {m d : MachineData} {a : Region} {s tr : TState} {inst
 /-- The placed verifier completes by calling `keccak_open` with the two claims and the batched
 input-word evaluation. -/
 theorem combined (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hko : ∀ tr first claim weights, Spec (Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
+    (hko : ∀ tr first claim weights, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
       (KeccakOpenPre a tr inst first claim weights) (KeccakOpenPost a tr inst first claim weights))
     (h : LayerCarry m a tr first claim committed inputs 12 d)
     (hfirst : first.point.size = inst.size - 4 + 1)

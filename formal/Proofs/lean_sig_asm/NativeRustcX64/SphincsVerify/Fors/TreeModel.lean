@@ -139,7 +139,7 @@ theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 17) : leafOf r c < 1024 := by
 theorem sigImage_eq (r : Run) : sigImage r.sig = sigMem (sigOfBytes r.sigB) := rfl
 
 /-- **Tree `c`'s path node `z`** in the signature's image. -/
-theorem Inputs.pathNode [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c z : Nat}
+theorem Inputs.pathNode [Kraken.Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c z : Nat}
     (hc : c < 17) (hz : z < 10) :
     BytesAt m.dmem (r.off (2188 + 220 * c + 20 * z)) (pathNode r c z) := by
   have := BytesAt.slice h.2 (620 + 220 * c + 20 * z) 20
@@ -148,7 +148,7 @@ theorem Inputs.pathNode [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c
   exact this
 
 /-- **Tree `c`'s secret** in the signature's image. -/
-theorem Inputs.secret [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c : Nat}
+theorem Inputs.secret [Kraken.Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c : Nat}
     (hc : c < 17) : BytesAt m.dmem (r.off (2388 + 220 * c)) (openingOf r c).secret := by
   have := BytesAt.slice h.2 (620 + 220 * c + 200) 20
   rw [Run.off_add, show 1568 + (620 + 220 * c + 200) = 2388 + 220 * c by omega,

@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Sound
+public import Elf.X64.Sym.Div
 public import Elf.X64.Sym.Simp
 public import Elf.X64.Sym.Run
 public import Elf.X64.Sym.Tactic

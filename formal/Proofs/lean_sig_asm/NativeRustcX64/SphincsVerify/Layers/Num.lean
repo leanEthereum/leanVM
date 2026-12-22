@@ -37,7 +37,7 @@ theorem toNat_and1048575 (a : UInt64) : (a &&& 1048575).toNat = a.toNat % 104857
   exact Nat.and_two_pow_sub_one_eq_mod a.toNat 20
 
 /-- A word loaded from its bytes. -/
-theorem load_word_eq [Labels] (env : Env) {r o : Nat} {w : UInt64}
+theorem load_word_eq [Kraken.Labels] (env : Env) {r o : Nat} {w : UInt64}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (wordBytes w)) :
     env.load r o 8 = w.toBitVec := by
   rw [Sym.Env.load_of_bytesAt (length_wordBytes w) h]

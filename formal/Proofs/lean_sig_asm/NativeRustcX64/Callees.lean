@@ -29,12 +29,12 @@ namespace NativeRustcX64
 
 /-- **The shared functions' contracts**, each at its entry. -/
 def Callees [Host] : Prop :=
-  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
-    Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
-    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost
+  Spec (Kraken.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
+    Spec (Kraken.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost
 
 /-- `Q`, and the vector registers (`zmms`) and the direction flag (`df`) unchanged. -/
 def KeepsZmmsDf (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
@@ -42,13 +42,13 @@ def KeepsZmmsDf (Q : MachineData → MachineData → Prop) (m m' : MachineData) 
 
 /-- **The shared functions' contracts, keeping `zmms` and `df`**, each at its entry. -/
 def CalleesKeepZmmsDf [Host] : Prop :=
-  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre (KeepsZmmsDf MemcpyPost) ∧
-    Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre (KeepsZmmsDf MemsetPost) ∧
-    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre (KeepsZmmsDf UpdatePost) ∧
-    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre
+  Spec (Kraken.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre (KeepsZmmsDf MemcpyPost) ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre (KeepsZmmsDf MemsetPost) ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre (KeepsZmmsDf UpdatePost) ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Finalize.entryLabel) FinalizePre
       (KeepsZmmsDf FinalizePost) ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost) ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost)
+    Spec (Kraken.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost) ∧
+    Spec (Kraken.label! NativeRustcX64.Common.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost)
 
 end
 

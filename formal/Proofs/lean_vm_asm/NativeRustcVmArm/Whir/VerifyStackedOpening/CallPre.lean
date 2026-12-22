@@ -31,7 +31,7 @@ def basisOf (s : TState) (layout : LayoutW) (target : EW) (point coefficients : 
   ⟨scalesOf s layout cs, stackClaims layout target point coefficients cs z value⟩
 
 /-- **At the call of `whir_levels`.** -/
-structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtCall [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   fr : OFr m0 (outsF m0) st
@@ -54,15 +54,15 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regions_baOf : (baOf layout cs m0).regions =
     ⟨scA m0 + BitVec.ofNat 64 8, 24 * cntOf layout cs⟩ :: vsoInputs m0 := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's words from byte `o`, as words. -/
 theorem wordsAt_of_fw {d : Mem 64} :
     ∀ (ws : List UInt64) (o : Nat), (∀ i (hi : i < ws.length),

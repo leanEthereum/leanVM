@@ -29,7 +29,7 @@ structure WordHead (a : Region) (m : MachineData) (t : TState) (p sl : Array EW)
   x22 : st.regs.X22.toBitVec = eqA m
   row : EWsAt st.dmem (comRowA m) row.toList
 
-structure FirstFactor [Labels] (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (gamma value : EW)
+structure FirstFactor [Kraken.Labels] (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (gamma value : EW)
     (iw slots inputRow row : Array EW) (v : Nat) (st : MachineData) : Prop where
   fixed : Fixed a m t p sl gamma value iw slots inputRow st
   product : EWAt st.dmem (loc m 304) (gamma * iw.getD v 0)
@@ -59,7 +59,7 @@ theorem frame_match (h : KeccakOpenPre a s inst first claim iw m) {st : MachineD
       (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
 
 omit [Host] in
-private theorem record_region [Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 1728⟩ : Region) := by
+private theorem record_region [Kraken.Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 1728⟩ : Region) := by
   change (⟨inputWindowsAddr, (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length⟩ : Region) = _
   rw [tableBytes]
 

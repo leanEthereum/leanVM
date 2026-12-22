@@ -39,10 +39,10 @@ private theorem frame_top {s : BitVec 64} {i : Nat} :
 
 /-- **`transcript_new` meets its contract.** -/
 theorem new_spec [Host] {k : Nat} (hp : Placed New.code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label New.entryLabel) NewPre NewPost := by
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! New.entryLabel) NewPre NewPost := by
   intro m0 hpre
   have g := geo_of hpre
   have hf := frAt_toNat g

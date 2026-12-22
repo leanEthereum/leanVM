@@ -26,7 +26,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **After the loop**: the count, the copy, the epilogue. -/
-theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem finish (hp : Placed code k) (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {st : MachineData} (hD : Done m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ SubspaceAtTablePost m0 s.data)
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset)⟩ := by
@@ -135,18 +135,18 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
 
 /-- **`subspace_at_table`'s contract.** -/
 theorem subspaceAtTable_spec (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hn31, htin, houtin, hap⟩ := hpre'
   have hn : nOf m0 ≤ 31 := hn31
   have hF : 336 ≤ subspaceAtTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  rw [show Labels.label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmArm.Vm.SubspaceAtTable.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmArm.Vm.SubspaceAtTable.entry_at]
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   let fb := fbOf m0
   let env0 := Env.ofMachine m0 [(fb, 336)]
@@ -195,7 +195,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   simp only [PcOk] at hpc3
   sym_simp at hpc3
   simp only [Env.ofMachine_regs] at hpc3
-  have hl3 : Labels.label NativeRustcVmArm.Vm.SubspaceAtTable.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset) NativeRustcVmArm.Vm.SubspaceAtTable.label_3_at
+  have hl3 : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceAtTable.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset) NativeRustcVmArm.Vm.SubspaceAtTable.label_3_at
   have h20 : (s2.data.regs.getXReg .X20).toBitVec.toNat = nOf m0 := by
     show s2.data.regs.X20.toNat = _
     rw [e20]; rfl

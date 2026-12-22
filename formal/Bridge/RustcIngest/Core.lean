@@ -29,7 +29,9 @@ entries they call and the data they refer to, found as for a scheme.
 Each function is split into basic blocks: one starts at each label (unless the block so far holds
 labels only) and after each branch, call or return. A function's module holds its blocks
 `b0`, `b1`, ... (big functions spread their blocks over `Part<i>` modules),
-`code := List.flatten [b0, b1, ...]` and each block's index in it (`b<k>_in_code`). A scheme's module
+`code := List.flatten [b0, b1, ...]` and each block's index in it (`b<k>_in_code`); a function of the prover
+pin (`ingest_x64_prover`) too big for one part is split instead: each `Part<p>` module checks the facts
+within it, and `code := List.flatten [part0, part1, ...]` (`fnModules`). A scheme's module
 holds `traps` (each panic entry the core calls, as its label and the bytes of a trap instruction),
 `rodata` (each data label the core refers to, directly or through data words, in the assembly's
 order, with its bytes and data words as the assembly gives them) and
@@ -415,6 +417,8 @@ variable {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 structure Fn (I C : Type) where
   sym : String
   short : String
+  /-- The prefix of its local labels' names, `short` unless another function of another directory has that name. -/
+  lbl : String
   /-- The assembly of each directive (renamed), aligned with `prog`. -/
   lines : Array String
   prog : Array (Kraken.Directive I C)
@@ -500,12 +504,20 @@ def directiveSrc (env : Environment) : Kraken.Directive I C → Except String St
     let elems := bs.toList.map fun b => s!"({b} : UInt8)"
     pure s!"@Kraken.Directive.byteArray Instr ConstExpr (ByteArray.mk #[{", ".intercalate elems}])"
   | .word n e => return s!"@Kraken.Directive.word Instr ConstExpr ({n} : Nat) {← termSrc env (toExpr e)}"
+  | .align a pad => pure s!"@Kraken.Directive.align Instr ConstExpr ({a} : Nat) ({repr pad} : Option Nat)"
+  | .nop sz => pure s!"@Kraken.Directive.nop Instr ConstExpr ({repr sz} : Option Nat)"
+  | .nops n => pure s!"@Kraken.Directive.nops Instr ConstExpr ({n} : Nat)"
 
-/-- The labels a directive refers to. -/
-def referencedLabels : Kraken.Directive I C → Array String
-  | .instr i => labelsIn (toExpr i)
-  | .word _ e => labelsIn (toExpr e)
-  | _ => #[]
+/-- The labels a directive refers to: a GOT slot's as its symbol. -/
+def referencedLabels (d : Kraken.Directive I C) : Array String :=
+  let ls := match d with
+    | .instr i => labelsIn (toExpr i)
+    | .word _ e => labelsIn (toExpr e)
+    | _ => #[]
+  -- A GOT slot's label `sym@GOTPCREL` refers to `sym`.
+  ls.map fun l => match l.splitOn "@GOTPCREL" with
+    | [sym, ""] => sym
+    | _ => l
 
 /-- The basic blocks of a function: the index of each block's first directive. -/
 def blockStarts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) : Array Nat := Id.run do
@@ -543,13 +555,14 @@ structure Scheme (I C : Type) where
 
 /-- Parse one function using the same representation as whole-program ingestion. -/
 def ingestFunction (arch : Arch I C) (env : Environment) (names : Std.HashMap String String)
-    (f : AsmFn) : IO (Fn I C) := do
+    (f : AsmFn) (lbl? : Option String := none) : IO (Fn I C) := do
   let some short := names[f.name]? <|> shortName f.name
     | throw <| IO.userError s!"no Lean name for {f.name}"
-  let lines ← IO.ofExcept (cleanLines arch f short)
+  let lbl := lbl?.getD short
+  let lines ← IO.ofExcept (cleanLines arch f lbl)
   let prog ← parseLines arch f.name lines
   let srcs ← IO.ofExcept (prog.mapM (directiveSrc env))
-  return { sym := f.name, short, lines, prog, srcs }
+  return { sym := f.name, short, lbl, lines, prog, srcs }
 
 /-- Ingest a scheme's assembly. -/
 def ingestScheme (arch : Arch I C) (env : Environment) (names : Std.HashMap String String)
@@ -654,6 +667,10 @@ def rodataSrc (items : Array (String × String)) : String :=
 /-- Largest number of directives in one module of blocks. -/
 def partSize : Nat := 500
 
+/-- Largest number of blocks in one part of a split function (`fnModules`): `b<k>_in_part<p>` finds a block's
+index in its part by `rfl`, which unfolds the part's list of blocks in the elaborator as deep as the block's index. -/
+def partBlocks : Nat := 100
+
 /-- A file to write: its path relative to the output root and its contents. -/
 abbrev File := String × String
 
@@ -661,7 +678,7 @@ def modPath (mod : String) : String := (mod.replace "." "/") ++ ".lean"
 
 def fnLabelName (f : Fn I C) (l : String) : String :=
   if l == f.sym then "entryLabel" else
-    let pre := s!".L{f.short}_"
+    let pre := s!".L{f.lbl}_"
     let suffix := if l.startsWith pre then (l.drop pre.length).toString
       else if l.startsWith ".L" then (l.drop 2).toString else l
     "label_" ++ String.ofList (suffix.toList.map fun c => if c.isAlphanum then c else '_')
@@ -679,14 +696,43 @@ def labelOffsetName (name : String) : String :=
 def labelFactName (name : String) : String :=
   if name == "entryLabel" then "entry_at" else name ++ "_at"
 
+/-- A function's basic blocks, as the index of each one's first directive and of the directive after
+it, grouped into parts: consecutive blocks of at most `partSize` directives together (a longer block
+alone) and, if `split`, at most `partBlocks` blocks. -/
+def fnParts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) (split : Bool) :
+    Array (Nat × Nat) × Array (Array Nat) := Id.run do
+  let starts := blockStarts arch prog
+  let ends := (starts.toList.drop 1).toArray.push prog.size
+  let blocks := starts.zip ends
+  let mut parts : Array (Array Nat) := #[#[]]
+  let mut size := 0
+  for h : k in [0:blocks.size] do
+    let (s, e) := blocks[k]
+    let full := size + (e - s) > partSize || (split && parts.back!.size ≥ partBlocks)
+    if size > 0 && full then
+      parts := parts.push #[]
+      size := 0
+    parts := parts.modify (parts.size - 1) (·.push k)
+    size := size + (e - s)
+  return (blocks, parts)
+
 /-- The modules of a function in `dir` (`Common`, `Xmss`, ...): its blocks and `code`, with the
-offset lemmas `b<k>_in_code`. Returns the files and the function's namespace. -/
-def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × String := Id.run do
+offset lemmas `b<k>_in_code`. Returns the files and the function's namespace.
+
+A function of more than one part (`fnParts`) spreads its blocks over `Part<p>` modules. Without
+`split` the parts define the blocks only, and the function's module checks every fact against
+`code := List.flatten [b0, b1, ...]`. With `split`, each part also defines `part<p>`, the flattening
+of its blocks, with each block's metadata and the facts within the part, checked there:
+`b<k>_in_part<p>`, `b<k>_length`, `b<k>_end`, `b<k>_next` and, for each label, its index in the part
+(`<label>_at_part`). The function's module defines `code := List.flatten [part0, part1, ...]` and
+derives every fact about `code` from the parts' (`part<p>_in_code`, `List.IsInfixAt.trans_of`,
+`List.IsInfixAt.getElem?_of`), so the parts check in parallel and no check walks the whole
+function more than once. Their index arguments are equations of numbers (`rfl`): the elaborator,
+left to unify `code`'s indices itself, unfolds `code` past its recursion depth. -/
+def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := false) :
+    Array File × String := Id.run do
   let ns := s!"{arch.ns}.{dir}.{f.short}"
   let mod := s!"{arch.ns}.Code.{dir}.{f.short}"
-  let starts := blockStarts arch f.prog
-  let ends := (starts.toList.drop 1).toArray.push f.prog.size
-  let blocks := (starts.zip ends)
   let blockDef (k : Nat) (s e : Nat) : String :=
     let items := (List.range (e - s)).toArray.map fun j =>
       (f.srcs[s + j]!, f.lines[s + j]!)
@@ -694,16 +740,7 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × Stri
       | some (.label l) => s!"Block {k}, at `{l}`."
       | _ => s!"Block {k}, after the branch or call ending block {k - 1}."
     s!"/-- {first} -/\ndef b{k} : List Directive := {listSrc items}\n\n"
-  -- Group blocks into parts.
-  let mut parts : Array (Array Nat) := #[#[]]
-  let mut size := 0
-  for h : k in [0:blocks.size] do
-    let (s, e) := blocks[k]
-    if size > 0 && size + (e - s) > partSize then
-      parts := parts.push #[]
-      size := 0
-    parts := parts.modify (parts.size - 1) (·.push k)
-    size := size + (e - s)
+  let (blocks, parts) := fnParts arch f.prog split
   let docFn := s!"`{f.sym}` as rustc compiles it"
   let labels := fnLabels f
   let namesMod := s!"{mod}.Names"
@@ -712,6 +749,8 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × Stri
   let mut files : Array File := #[(modPath namesMod,
     header "Function symbols derived from committed rustc assembly." [] ++
     s!"namespace {ns}\n\n@[expose] public section\n\n" ++ namesSrc ++ s!"end\n\nend {ns}\n")]
+  if split && parts.size > 1 then
+    return (files ++ splitModules arch f mod ns namesMod docFn blockDef blocks parts labels, ns)
   let mut imports : List String := [namesMod]
   let mut blockSrc := ""
   if parts.size > 1 then
@@ -750,6 +789,66 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × Stri
     s!"/-- The function's code: its blocks in order. -/\ndef code : List Directive := List.flatten [{", ".intercalate names}]\n\n" ++ metadata ++
     s!"end\n\n" ++ sequential ++ lemmas ++ s!"end {ns}\n")
   return (files, ns)
+where
+  /-- The `Part<p>` modules and the function's module of a split function (`fnModules`). -/
+  splitModules (arch : Arch I C) (f : Fn I C) (mod ns namesMod docFn : String)
+      (blockDef : Nat → Nat → Nat → String) (blocks : Array (Nat × Nat)) (parts : Array (Array Nat))
+      (labels : Array (String × String × Nat)) : Array File := Id.run do
+    let mut files : Array File := #[]
+    let mut topLemmas := ""
+    let mut labelDefs := ""
+    let mut labelLemmas := ""
+    for h : p in [0:parts.size] do
+      let ks := parts[p]
+      let first := ks[0]!
+      let last := ks.back!
+      let start := blocks[first]!.1
+      let stop := blocks[last]!.2
+      let mut body := ""
+      let mut metadata := s!"/-- Part {p} of the function's code: its blocks `b{first}` to `b{last}` in order. -/\n" ++
+        s!"def part{p} : List Directive := List.flatten [{", ".intercalate (ks.toList.map (s!"b{·}"))}]\n\n" ++
+        s!"def part{p}Offset : Nat := {start}\n\ndef part{p}Length : Nat := {stop - start}\n\n"
+      let mut lemmas := s!"public theorem part{p}_length : part{p}.length = part{p}Length := by decide +kernel\n\n"
+      for k in ks do
+        let (s, e) := blocks[k]!
+        body := body ++ blockDef k s e
+        metadata := metadata ++ s!"def b{k}Offset : Nat := {s}\n\ndef b{k}Length : Nat := {e - s}\n\ndef b{k}End : Nat := {e}\n\n"
+        lemmas := lemmas ++
+          s!"public theorem b{k}_in_part{p} : b{k}.IsInfixAt part{p} {s - start} :=\n  List.isInfixAt_flatten_of (i := {k - first}) rfl (by decide +kernel)\n\n" ++
+          s!"public theorem b{k}_length : b{k}.length = b{k}Length := by decide +kernel\n\n" ++
+          s!"public theorem b{k}_end : b{k}Offset + b{k}.length = b{k}End := by decide +kernel\n\n"
+        topLemmas := topLemmas ++
+          s!"public theorem b{k}_in_code : b{k}.IsInfixAt code b{k}Offset :=\n  b{k}_in_part{p}.trans_of part{p}_in_code (List.cons_ne_nil _ _) rfl\n\n"
+        if k + 1 < blocks.size then
+          let next := s!"public theorem b{k}_next : b{k}Offset + b{k}.length = b{k + 1}Offset := by decide +kernel\n\n"
+          if k < last then lemmas := lemmas ++ next else topLemmas := topLemmas ++ next
+      for (name, _, offset) in labels do
+        if start ≤ offset && offset < stop then
+          let offsetName := labelOffsetName name
+          let fact := labelFactName name
+          lemmas := lemmas ++
+            s!"public theorem {fact}_part : part{p}[{offset - start}]? = some (.label {name}) := by decide +kernel\n\n"
+          labelDefs := labelDefs ++ s!"def {offsetName} : Nat := {offset}\n\n"
+          labelLemmas := labelLemmas ++
+            s!"public theorem {fact} : code[{offsetName}]? = some (.label {name}) :=\n  part{p}_in_code.getElem?_of {fact}_part rfl\n\n"
+      let doc := s!"# {docFn}, blocks {first} to {last}\n\nThe blocks, their part `part{p}`, and each block's and each label's index in it."
+      files := files.push (modPath s!"{mod}.Part{p}",
+        header doc [namesMod, arch.syntaxModule, arch.infixModule] ++
+        s!"namespace {ns}\n\n@[expose] public section\n\n" ++ body ++ metadata ++
+        s!"end\n\n" ++ sequential ++ lemmas ++ s!"end {ns}\n")
+    let partMods := (List.range parts.size).map (s!"{mod}.Part{·}")
+    let partIn := (List.range parts.size).foldl (fun acc p => acc ++
+      s!"public theorem part{p}_in_code : part{p}.IsInfixAt code part{p}Offset :=\n  List.isInfixAt_flatten_of (i := {p}) rfl (by decide +kernel)\n\n") ""
+    let doc := s!"# {docFn}\n\nIts code `code`, the concatenation of its parts `part0` to `part{parts.size - 1}`, and each part's, block's (`b<k>_in_code`) and label's index in it."
+    files := files.push (modPath mod,
+      header doc ([namesMod] ++ partMods ++ [arch.infixModule]) ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++
+      s!"/-- The function's code: its parts in order, each its blocks in order. -/\n" ++
+      s!"def code : List Directive := List.flatten [{", ".intercalate ((List.range parts.size).map (s!"part{·}"))}]\n\n" ++
+      s!"def codeLength : Nat := {f.prog.size}\n\n" ++ labelDefs ++
+      s!"end\n\n" ++ sequential ++
+      "public theorem code_length : code.length = codeLength := by decide +kernel\n\n" ++
+      partIn ++ topLemmas ++ labelLemmas ++ s!"end {ns}\n")
+    return files
 
 /-- A label as part of a Lean identifier. -/
 def labelIdent (short : Std.HashMap String String) (l : String) : String :=

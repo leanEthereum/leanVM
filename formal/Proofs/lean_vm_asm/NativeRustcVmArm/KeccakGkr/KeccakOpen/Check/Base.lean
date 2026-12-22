@@ -139,7 +139,7 @@ theorem State.call (h : State m orig gamma value st) (hS : StackOk m N)
     NativeRustcVm.SameOutside.trans' h.same (NativeRustcVm.SameOutside.mono hs (fun _ ↦
       Clobber.stack hS h.body hle ho)), fun p hp ↦ hr.2.2 p (h.kept p hp)⟩
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem wsOff (h : KeccakOpenPre a s inst first claim iw m) : WsOff m N (wsOf m) :=
   wsOff_of_areas (pre_areas h) h.1

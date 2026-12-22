@@ -26,7 +26,7 @@ abbrev arrQ (m0 : MachineData) (p : Nat) : BitVec 64 := off (mwQ m0) (1808 + 904
 
 /-- What every level keeps: the frame, its words, the rows, the `MerkleW` and the output's
 addresses in RBX, RCX. -/
-structure CK [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure CK [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -37,7 +37,7 @@ structure CK [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
 
 /-- **The loop's invariant** at `.L17`, `j` levels climbed: their nodes `ns` in array
 `j mod 2`, the `TState` the state after them. -/
-structure CI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure CI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (j : Nat) (d : MachineData) : Prop where
   ck : CK a s Q m0 root d
   run : ∃ ns sj, (climbLevels j (lvQ s Q root)).run (s1Q s Q root) = some (ns, sj) ∧
@@ -50,7 +50,7 @@ structure CI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
   r15 : reg d .r15 = arrQ m0 1
 
 /-- **At `.L24`**: the top level, in array `height mod 2`, R13 the height. -/
-structure TI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure TI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   ck : CK a s Q m0 root d
   run : ∃ ns sj, (climbLevels root.height (lvQ s Q root)).run (s1Q s Q root) = some (ns, sj) ∧
@@ -98,7 +98,7 @@ theorem run_climb_none {s : TState} {Q : Array UInt64} {m0 : MachineData} {root 
   rfl
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 /-- Apart from the stack, as numbers. -/
 theorem apStk (L : Lay m0 a) {x : BitVec 64} {n : Nat}
@@ -121,11 +121,11 @@ theorem chg_area (hpre : QueryOpeningsPre a s Q m0) {q : BitVec 64} (hq : Chg m0
       (pre_mw hpre).2.1, hq⟩
   · exact Or.inl hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem arrQ_zero : arrQ m0 0 = off (mwQ m0) 1808 := by
   rw [arrQ, Nat.mul_zero, Nat.add_zero]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem arrQ_one : arrQ m0 1 = off (mwQ m0) 10848 := by
   rw [arrQ, Nat.mul_one]
 
@@ -156,7 +156,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 /-- **One level climbed**: from `.L17` with `j < height` levels, the exit (a rejection),
 `.L17` with `j + 1`, or `b24` after the last. -/
 theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hcl : ∀ a s ns, Spec (Labels.label NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
+    (hcl : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
     {root : RootW} (hok : RootOk s m0 root) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (hI : CI a s Q m0 root j st.data)
@@ -396,7 +396,7 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
 
 /-- **The levels**: from `.L15`, the exit (a rejection) or `.L24` with the top level. -/
 theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hcl : ∀ a s ns, Spec (Labels.label NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
+    (hcl : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
     {root : RootW} (hok : RootOk s m0 root) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (h : L18 a s Q m0 root st.data) :

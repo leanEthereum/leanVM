@@ -203,7 +203,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 | `rustc` and the musl targets | `formal/Bridge/rustc/rust-toolchain.toml` | pinned |
 | Compiler flags, crate metadata, path remapping, entry crate | `formal/Bridge/rustc/build.sh` | pinned |
 | Assembly | `formal/Bridge/rustc/SHA256SUMS`, checked by `build.sh --check` and by `bindings/proved_sphincs/build.rs` | pinned |
-| Kraken | `formal/Bridge/lakefile.toml`, `formal/Proofs/elf/lakefile.toml`, `formal/Proofs/lean_sig_asm/lakefile.toml` | pinned by commit, on the personal fork `kevaundray/kraken`, not merged upstream |
+| Kraken | `formal/Bridge/lakefile.toml`, `formal/Proofs/elf/lakefile.toml`, `formal/Proofs/lean_sig_asm/lakefile.toml` | pinned by commit, on the fork `codygunton/kraken` (branch `leanvm/union`: upstream `afdb3e72e` and branches not merged upstream, `formal/Proofs/elf/README.md`) |
 | Lean and the Lean libraries | `lean-toolchain`, `lake-manifest.json` | pinned |
 | `formal/Spec` | path dependency | moves with the repository |
 | `formal/Proofs/fast` | path dependency | moves with the repository |
@@ -226,7 +226,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 - No theorem uses the ELF bytes, and the theorems hold at `loadBias = 0`. A proved decoder would close the first part.
 - AArch64: the evidence for Kraken's semantics is a lockstep against an emulator, not hardware.
 - Linked artifacts that may not hold the proved bytes: the Java and .NET AArch64 library (accepted with `--allow-aarch64-adrp-relax`), a plain `go build` with GNU `ld` on x86-64, Zig with `lld` on AArch64, and a Rust crate that depends on `lean-pq` without `-Wl,--no-relax`.
-- The Kraken pin is on a personal fork.
+- The Kraken pin is on a fork, with branches not merged upstream.
 - The proofs follow the block order and frame offsets of one compiler output, and one hash pins one file that also holds `xmss_verify`. `clang`, `llvm` and `gdb` are not pinned.
 - `run/empirical-check.sh --callers python,node` does not run in a workflow.
 - `run/xmss-check.sh` and `run/xmss_witness.py` accept the static leanXMSS test file of each architecture with `run/check-linked-elf.py`, a Python checker that compares the file with the assembled pinned assembly through `clang` and `llvm-objdump`, not with the Lean programs, and that no test plants a file for. The compiled Lean checker also runs on the AArch64 static file and on the shared libraries that `run/xmss-check.sh` links. On x86-64, the Python checker alone accepts the static file.

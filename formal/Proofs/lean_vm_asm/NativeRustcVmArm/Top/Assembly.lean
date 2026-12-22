@@ -26,14 +26,14 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem seed : Spec (label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost :=
+theorem seed : Spec (Kraken.label! NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost :=
   Top.Seed.seed_spec (placed_Seed hP) (memset hP) (keccakF hP) (memcpy hP)
 
-theorem verify : ∀ a bytes, Spec (label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
+theorem verify : ∀ a bytes, Spec (Kraken.label! NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
     (VerifyPost bytes) :=
   Top.Verify.verify_spec (placed_Verify hP) (seed hP) (memcpy hP) (memset hP) (verifyExecution hP)
 
-theorem leanvmVerify : ∀ a bytes words pub, Spec (label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
+theorem leanvmVerify : ∀ a bytes words pub, Spec (Kraken.label! NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
     (LeanvmVerifyPre a bytes words pub) (LeanvmVerifyPost a bytes words pub) :=
   Top.Leanvm.leanvmVerify_spec (placed_LeanvmVerify hP) (verify hP)
 
@@ -67,7 +67,7 @@ theorem asm_correct (hP : VmAsm.Statement.Arm.AllPlaced)
         then verdictWord bytes bytecode pub else 0) ∧
       NativeRustcVm.SameOutside m.dmem st.data.dmem
         (InAny [⟨a.work.toBitVec, workAreaBytes⟩, stackR m leanvmVerifyStack]) ∧
-      Saved m st.data) ⟨m, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩ := by
+      Saved m st.data) ⟨m, Kraken.label! NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩ := by
   refine Eventually.mono (Assembly.leanvmVerify hP a bytes (Model.prepare bytecode) pub m
     ⟨hstack, hrod, hin, hapS, hapR⟩) fun st ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, ?_, h3, h4⟩
   rw [h2, Equiv.verify_eq bytecode pub bytes hbc]

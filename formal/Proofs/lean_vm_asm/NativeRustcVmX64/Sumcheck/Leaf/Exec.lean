@@ -38,7 +38,7 @@ def slots : Slots :=
   [(328, .rbp), (320, .r15), (312, .r14), (304, .r13), (296, .r12), (288, .rbx)]
 
 def entryS : SState :=
-  (init [344, 8] [(.rsp, .ptr 0 336)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [344, 8] [(.rsp, .ptr 0 336)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 def rowsS : SState := init [344, 48] [(.rsp, .ptr 0 8), (.rbp, .ptr 1 0)]
 def bodyS : SState := init [344] [(.rsp, .ptr 0 8)]

@@ -35,7 +35,7 @@ open NativeRustcVmX64.Transcript (Frame frameEnv Slots MidOk)
 
 /-- **The context**: the entry's stack, round constants, the `TState`'s footprint; the outputs
 contain the `TState` and miss the round constants, the decoded area and the frame. -/
-structure TCtx [Labels] (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : NativeRustcVm.Region)
+structure TCtx [Kraken.Labels] (m0 : MachineData) (F N : Nat) (t : BitVec 64) (a : NativeRustcVm.Region)
     (outs : BitVec 64 → Prop) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
@@ -72,7 +72,7 @@ end
 public section
 
 section
-variable [Labels] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
+variable [Kraken.Labels] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
   {outs : BitVec 64 → Prop} {slots : Slots}
 
 theorem TCtx.hN (c : TCtx m0 F N t a outs) : N ≤ (rspOf m0).toNat := c.stack.1
@@ -168,7 +168,7 @@ theorem block_same {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {vars :
     SameOutside d.dmem d'.dmem (fun q ↦ Written (frameEnv m0 d F rest vars ret) S q) :=
   fun _ hq ↦ hm.get?_mem0 hwf hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes all in region `0` below `L`: in the frame's first `L` bytes. -/
 theorem written0 {d : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vars ret).WF) {L : Nat}
@@ -210,13 +210,13 @@ theorem call0 (c : TCtx m0 F N t a outs) {st1 : MachineState} (hf1 : Frame m0 F 
     (hso1 : SameOutside m0.dmem st1.data.dmem (fun q ↦ outs q ∨ InRange (stackBelow m0 N) N q))
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N' : Nat}
-    (hle : F + N' ≤ N) (hspec : Spec (Labels.label l) P Q) {Lf : BitVec 64 → Prop}
+    (hle : F + N' ≤ N) (hspec : Spec (Kraken.Labels.label! l) P Q) {Lf : BitVec 64 → Prop}
     (hQ : ∀ m', Q st1.data m' → Saved st1.data m' ∧ SameOutside st1.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st1.data N') N' q ∨ Lf q ∨ outs q))
     (hLf : ∀ q, Lf q → InRange (stackBelow m0 F) F q)
     (hLs : ∀ p ∈ slots, ∀ i < 8, ¬ Lf (off (stackBelow m0 F) (p.1 + i)))
     {next : Int64} {R : MachineState → Prop}
-    (hpc : st1.pc = Labels.label l ∧ retOf st1.data = next) (hP : P st1.data)
+    (hpc : st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = next) (hP : P st1.data)
     (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
       Q st1.data st2.data →
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦
@@ -265,7 +265,7 @@ theorem WFr.call (c : TCtx m0 F N t a outs) {d : MachineData} (hw : WFr m0 F N s
     (hwr : ∀ q, Written (frameEnv m0 d F rest vars ret) S q →
       InRange (stackBelow m0 F) F q ∨ outs q)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N' : Nat}
-    (hle : F + N' ≤ N) (hspec : Spec (Labels.label l) P Q) {Lf : BitVec 64 → Prop}
+    (hle : F + N' ≤ N) (hspec : Spec (Kraken.Labels.label! l) P Q) {Lf : BitVec 64 → Prop}
     (hQ : ∀ m', Q st1.data m' → Saved st1.data m' ∧ SameOutside st1.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st1.data N') N' q ∨ Lf q ∨ outs q))
     (hLf : ∀ q, Lf q → InRange (stackBelow m0 F) F q)
@@ -337,13 +337,13 @@ theorem off_not_in {b : BitVec 64} {N x o l : Nat} (hN : b.toNat + N ≤ 2 ^ 64)
 tag `0`) there, the next `TState` at `t`, the callee-saved registers kept, memory changed in the
 stack below the frame, the output and the `TState`. -/
 theorem AtCall.readScalar (c : TCtx m0 F N t a outs)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {s : TState} {st1 : MachineState} (h1 : AtCall m0 F N slots outs t a s st1.data)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hle : F + readScalarStack ≤ N) {ob : Nat} (hob8 : 8 ≤ ob)
     (hob : ob + 32 ≤ F) (hobs : ∀ p ∈ slots, ob + 32 ≤ p.1)
     (hrdi : reg st1.data .rdi = off (stackBelow m0 F) ob) (hrsi : reg st1.data .rsi = t)
     {next : Int64} {R : MachineState → Prop}
-    (hpc : st1.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf st1.data = next)
+    (hpc : st1.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf st1.data = next)
     (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
       OptEWAt st2.data.dmem (off (stackBelow m0 F) ob) ((readScalar.run s).map (·.1)) →
       NextAt st2.data.dmem t a (readScalar.run s) →
@@ -391,11 +391,11 @@ theorem AtCall.readScalar (c : TCtx m0 F N t a outs)
 `TState` at `t`, the callee-saved registers kept, memory changed only in the stack below the frame and the
 `TState`. -/
 theorem AtCall.grind (c : TCtx m0 F N t a outs)
-    (hgr : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hgr : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     {s : TState} {st1 : MachineState} (h1 : AtCall m0 F N slots outs t a s st1.data)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hle : F + grindStack ≤ N) (hrdi : reg st1.data .rdi = t)
     {next : Int64} {R : MachineState → Prop}
-    (hpc : st1.pc = Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel ∧ retOf st1.data = next)
+    (hpc : st1.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel ∧ retOf st1.data = next)
     (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
       OkAl st2.data ((NativeVm.Model.grind LeanVM.Parameters.Whir.queryGrindingBits).run s).isSome →
       NextAt st2.data.dmem t a ((NativeVm.Model.grind LeanVM.Parameters.Whir.queryGrindingBits).run s) →
@@ -426,13 +426,13 @@ theorem AtCall.grind (c : TCtx m0 F N t a outs)
 
 /-- The challenge is written to a 24-byte local slot and the transcript's sponge is advanced. -/
 theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {s : TState} {st1 : MachineState} (h1 : AtCall m0 F N slots outs t a s st1.data)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hle : F + squeezeStack ≤ N)
     {ob : Nat} (hob8 : 8 ≤ ob) (hob : ob + 24 ≤ F) (hobs : ∀ p ∈ slots, ob + 24 ≤ p.1)
     (hrdi : reg st1.data .rdi = off (stackBelow m0 F) ob) (hrsi : reg st1.data .rsi = t)
     {next : Int64} {R : MachineState → Prop}
-    (hpc : st1.pc = Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel ∧ retOf st1.data = next)
+    (hpc : st1.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel ∧ retOf st1.data = next)
     (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
       TStateAt st2.data.dmem t a (NativeRustcVm.Whir.sq s).2 →
       NativeRustcVm.EWAt st2.data.dmem (off (stackBelow m0 F) ob) (NativeRustcVm.Whir.sq s).1 →
@@ -503,7 +503,7 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
 and all other caller-frame bytes. -/
 theorem AtCall.ewOut (c : TCtx m0 F N t a outs)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
     {s : TState} {st1 : MachineState} (h1 : AtCall m0 F N slots outs t a s st1.data)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) {N' ob : Nat} (hle : F + N' ≤ N)
     (hob : ob + 24 ≤ F) (hobs : ∀ p ∈ slots, ob + 24 ≤ p.1) {x : EW}
@@ -511,7 +511,7 @@ theorem AtCall.ewOut (c : TCtx m0 F N t a outs)
       SameOutside st1.data.dmem d'.dmem (fun q ↦ InRange (off (stackBelow m0 F) ob) 24 q ∨
         InRange (stackBelow st1.data N') N' q) ∧ Saved st1.data d')
     (hP : P st1.data) {next : Int64} {R : MachineState → Prop}
-    (hpc : st1.pc = Labels.label l ∧ retOf st1.data = next)
+    (hpc : st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = next)
     (cont : ∀ st2 : MachineState, st2.pc = next → WFr m0 F N slots outs st2.data →
       TStateAt st2.data.dmem t a s → NativeRustcVm.EWAt st2.data.dmem (off (stackBelow m0 F) ob) x →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →

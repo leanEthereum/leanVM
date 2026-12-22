@@ -92,7 +92,7 @@ structure Copy (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   copied : EWsAt st.dmem (out m0) ((ptl m0).take i)
 
 /-- A block keeping the copy's registers, writing nothing, keeps the copy. -/
-theorem Copy.of_block [Labels] {m0 st st' : MachineData} {i : Nat} {env : Env} {S₀ S₁ : SState}
+theorem Copy.of_block [Kraken.Labels] {m0 st st' : MachineData} {i : Nat} {env : Env} {S₀ S₁ : SState}
     (hc : Copy m0 i st) (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF)
     (hd : st.dmem = env.mem0) (hk : keepsAll S₀ S₁ (freeRegs slots) = true)
     (hkc : keepsRegs S₀ S₁ keepC = true) : Copy m0 i st' := by
@@ -117,7 +117,7 @@ theorem copied_succ {d : Mem 64} {a : BitVec 64} {xs : List EW} {i : Nat} (hi : 
   exact ⟨h, he⟩
 
 /-- An element, copied by a block from region `2` to region `1` at offset `o`. -/
-theorem copy_el [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copy_el [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hle : o + 24 ≤ sz)
     (h0 : ∀ i < 8, findWrite 1 (o + i) S.mem = some (.load 2 o 8, i))
     (h1 : ∀ i < 8, findWrite 1 (o + 8 + i) S.mem = some (.load 2 (o + 8) 8, i))
@@ -214,7 +214,7 @@ theorem merge_bits (r1 r2 : BitVec 64) (p q : Bool) :
     Bool.false_eq_true, ↓reduceIte] <;> decide
 
 /-- `b0`'s tail length. -/
-theorem tlS_toNat [Labels] (env : Env) :
+theorem tlS_toNat [Kraken.Labels] (env : Env) :
     (tlS.eval env).toNat = (env.regs .r8).toNat - (env.regs .rdi).toNat := by
   simp only [tlS, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
   split
@@ -227,13 +227,13 @@ theorem tlS_toNat [Labels] (env : Env) :
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
 
 /-- `b0`'s length, modulo `2^64`. -/
-theorem nS_toNat [Labels] (env : Env) : (nS.eval env).toNat =
+theorem nS_toNat [Kraken.Labels] (env : Env) : (nS.eval env).toNat =
     ((env.regs .r8).toNat - (env.regs .rdi).toNat + (env.regs .rcx).toNat) % 2 ^ 64 := by
   show (BinOp.apply .add .W64 (tlS.eval env) (env.regs .rcx)).toNat = _
   rw [Arrays.add_eval, BitVec.toNat_add, tlS_toNat]
 
 /-- `b0`'s check: the stack point's length is at most `66` (for a point below `64`). -/
-theorem okS_eval [Labels] (env : Env) (hl : (env.regs .rcx).toNat < 64) :
+theorem okS_eval [Kraken.Labels] (env : Env) (hl : (env.regs .rcx).toNat < 64) :
     okS.eval env = decide ((env.regs .rcx).toNat +
       ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 66) := by
   have hN := nS_toNat env
@@ -252,7 +252,7 @@ theorem okS_eval [Labels] (env : Env) (hl : (env.regs .rcx).toNat < 64) :
     omega
 
 /-- `b1`'s test: `len = 0`. -/
-theorem zero_eval [Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n) :
+theorem zero_eval [Kraken.Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n) :
     SBool.eval env (.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)) =
       decide (n = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
@@ -263,7 +263,7 @@ theorem zero_eval [Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n
     simp [this, h]
 
 /-- `b6`'s test: `len` even. -/
-theorem even_eval [Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n) :
+theorem even_eval [Kraken.Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n) :
     SBool.eval env (.cmp .eq .W8 (.bin .and .W8 (.reg .rcx) (.lit 1)) (.lit 0)) =
       decide (n % 2 = 0) := by
   have hl : low .W8 (BinOp.apply .and .W8 (env.regs .rcx) (BitVec.ofNat 64 1)) =
@@ -503,7 +503,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
 
 /-- **The selector** (`b8`, `selector_point`, `b9`), then the epilogue. -/
 theorem tail (hp : Placed code k)
-    (hsel : Spec (Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
+    (hsel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset))
     (hR : Ready m0 st.data) : Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
@@ -627,7 +627,7 @@ theorem tail (hp : Placed code k)
   rfl
 /-- **The copy** (`b2`-`b7`) from `.L8`'s complement: `len ≥ 1` copied, on to the selector. -/
 theorem copyAll (hp : Placed code k)
-    (hsel : Spec (Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
+    (hsel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
     {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 66) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b2Offset)) (hc : Copy m0 0 st.data) (hl : 1 ≤ len m0) :
     Eventually (step1 Host.exe) (Post m0) st := by
@@ -707,8 +707,8 @@ theorem copyAll (hp : Placed code k)
 
 /-- **`stack_point`'s contract.** -/
 theorem stackPoint_spec (hp : Placed code k)
-    (hsel : Spec (Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost := by
+    (hsel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
@@ -717,7 +717,7 @@ theorem stackPoint_spec (hp : Placed code k)
   have hS48 := stackOk_mono hS h48
   have hwf := frame_wf (m0 := m0) (m := m0) (vars := fun _ ↦ 0) (ret := 0) hS48 fun _ h ↦ h
   have hm : Match (frameEnv m0 m0 48) entryS m0 := match_frame
-  rw [show Labels.label NativeRustcVmX64.Vm.StackPoint.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b0Offset) from hp.label NativeRustcVmX64.Vm.StackPoint.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.StackPoint.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b0Offset) from hp.label NativeRustcVmX64.Vm.StackPoint.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
     fun st0 hm0 hpc0 ↦ ?_
   obtain ⟨hw, hregs, hmem, hsp, hkr, h8, hbx, hax, hzf⟩ := after_eq run_b0 ▸ b0_facts

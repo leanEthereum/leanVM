@@ -102,7 +102,7 @@ theorem frame_noWrap {m : MachineData} {F : Nat} (hF : F ≤ m.regs.SP.toNat) :
   have := m.regs.SP.toNat_lt
   omega
 
-variable [Labels] {m0 d d' : MachineData} {F : Nat} {slots : Slots}
+variable [Kraken.Labels] {m0 d d' : MachineData} {F : Nat} {slots : Slots}
   {rest : List (BitVec 64 × Nat)} {S : SState}
 
 theorem eval_ptr00 (env : Env) (h : env.base 0 = frameBase m0 F) :
@@ -198,7 +198,7 @@ theorem Frame.of_block (hf : Frame m0 F slots d) (hwf : (frameEnv m0 d F rest).W
     rw [Sym.eval, Env.ofMachine_regs] at this
     exact (UInt64.toBitVec_inj.mp this).trans (hf.regs r hr hs)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** keeps the frame where the callee changes none of its bytes. -/
 theorem Frame.call (hf : Frame m0 F slots d) (hs : Saved d d') {R : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem R)
@@ -214,7 +214,7 @@ theorem Frame.call (hf : Frame m0 F slots d) (hs : Saved d d') {R : BitVec 64 �
     exact inRange_off_self (by have := hle p hp; omega) (by omega)
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** keeps the frame where the callee changes none of its slots' bytes (it may write an
 output elsewhere in the frame). -/
 theorem Frame.call_slots (hf : Frame m0 F slots d) (hs : Saved d d') {R : BitVec 64 → Prop}
@@ -228,7 +228,7 @@ theorem Frame.call_slots (hf : Frame m0 F slots d) (hs : Saved d d') {R : BitVec
     exact hso _ (hR p hp i hi')
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An output at offset `o` of the frame, `n` bytes, misses every slot. -/
 theorem not_slot_out (hnw : (frameBase m0 F).toNat + F ≤ 2 ^ 64) {o n : Nat} (hon : o + n ≤ F)
     (hle : ∀ p ∈ slots, p.1 + 8 ≤ F) (hS : ∀ p ∈ slots, o + n ≤ p.1 ∨ p.1 + 8 ≤ o) :

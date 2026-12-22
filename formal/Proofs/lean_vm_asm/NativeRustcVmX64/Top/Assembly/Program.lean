@@ -19,7 +19,7 @@ public section
 variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
-theorem programEvaluate : Spec (label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel)
+theorem programEvaluate : Spec (Kraken.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel)
     ProgramEvaluatePre ProgramEvaluatePost :=
   Program.Evaluate.programEvaluate_spec (placed_ProgramEvaluate hP) (eqKernelScaled hP)
     (eqEvalFn hP) (programBlockValue hP) (ewMul hP)

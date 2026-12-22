@@ -61,7 +61,7 @@ abbrev ev : EW := (gf m0 B j).evaluate (pad B j)
 abbrev pterm : EW := sp1 SL m0 B j * (ev m0 B j + 1)
 
 /-- The computed values a description's indices from `30` name, in turn `j`. -/
-def Tx [Labels] : Nat → UInt64
+def Tx [Kraken.Labels] : Nat → UInt64
   | 30 => (fpv m0 0).c0 | 31 => (fpv m0 0).c1 | 32 => (fpv m0 1).c0 | 33 => (fpv m0 1).c1
   | 34 => (fpv m0 2).c0 | 35 => (fpv m0 2).c1
   | 40 => (sel SL m0 0).c0 | 41 => (sel SL m0 0).c1 | 42 => (sel SL m0 1).c0
@@ -101,10 +101,10 @@ def Tx [Labels] : Nat → UInt64
 
 /-- **The values** a description's indices name, in turn `j` of the table loop: the entry's
 arguments below `30`. -/
-def T0 [Labels] (i : Nat) : UInt64 := if i < 30 then sv m0 i else Tx SL m0 B Fm j i
+def T0 [Kraken.Labels] (i : Nat) : UInt64 := if i < 30 then sv m0 i else Tx SL m0 B Fm j i
 
 /-- The values of turn `j`, and from `190` on turn `j + 1`'s (index less `100`). -/
-def T [Labels] (i : Nat) : UInt64 :=
+def T [Kraken.Labels] (i : Nat) : UInt64 :=
   if 190 ≤ i then T0 SL m0 B Fm (j + 1) (i - 100) else T0 SL m0 B Fm j i
 
 end

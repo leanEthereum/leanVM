@@ -21,14 +21,14 @@ variable [Host] {k : Nat}
 
 /-- `TState::query_openings` meets its contract given those of its three callees. -/
 theorem queryOpenings_spec (hp : Placed code k)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmX64.Vm.TranscriptInsD.entryLabel)
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TranscriptInsD.entryLabel)
       (InsDPre ps) (InsDPost ps))
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
-    (hcl : ∀ a s ns, Spec (Labels.label NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
+    (hcl : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
     (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) :
-    Spec (Labels.label entryLabel) (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) := by
+    Spec (Kraken.Labels.label! entryLabel) (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) := by
   intro m0 hpre
   unfold entryLabel
   rw [hp.label entry_at]

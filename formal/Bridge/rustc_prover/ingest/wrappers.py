@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """The committed wrappers of the prover pin's ingested functions (`wrappers.sh`).
 
-Usage: wrappers.py USES REJECTED DEMANGLER OUT
+Usage: wrappers.py USES REJECTED DEMANGLER OUT [PARTS]
 
-Writes, under OUT (Bridge's directory), `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` for each function of a component
-(`gaps.py`'s rules; not the standard library or the runtime) whose every instruction Kraken parses, and
-`rustc_prover/ingest/prover-names.txt`: each component function's symbol, its Lean name, its directory and whether it
-is ingested.
+Writes, under OUT (Bridge's directory), `rustc_prover/ingest/prover-names.txt`: each component function's symbol (a
+function of `gaps.py`'s rules and closures; not the standard library or the runtime), its Lean name, its directory and
+whether it is ingested (Kraken parses its every instruction). With PARTS (`Parts.lean`'s table of the functions whose
+ingestion splits into `Part<p>` modules), also the wrappers `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested
+functions: one module per function, or for a split function also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so
+that its parts build in parallel.
 """
 
 import collections
@@ -16,10 +18,11 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gaps import RULES, component  # noqa: E402
+from gaps import components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
-        "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool"}
+        "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
+        "C13": "Verifier"}
 TIER = "_x86v3clmul"
 
 
@@ -28,8 +31,8 @@ def camel(word: str) -> str:
 
 
 def owner_path(demangled: str, comp: str) -> str:
-    """The path in `demangled` that assigns it `comp` (`gaps.component`), up to the next generic or separator."""
-    frags = next(f for c, _, f in RULES if c == comp and any(x in demangled for x in f))
+    """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator."""
+    frags = owner_frags(comp)
     start = min(demangled.find(x) for x in frags if x in demangled)
     return re.split(r"[<>, ;\[\]()]", demangled[start:], maxsplit=1)[0]
 
@@ -73,8 +76,39 @@ def plain_segments(demangled: str) -> list[str]:
     return [x for x in re.split(r"::|<| as |>", s) if x and not x.startswith("{")] or ["fn"]
 
 
+def write_wrappers(out: str, sym: str, name: str, d: str, dm: str, parts: int, lbl: str) -> None:
+    """The wrappers of one ingested function, of `parts` parts: each module's imports and its `ingest_x64_prover`."""
+    mod = f"Bridge.ProverX64V3Clmul.Code.{d}.{name}"
+    base = os.path.join(out, "ProverX64V3Clmul", "Code", d, name)
+    if parts == 1:
+        modules = [(base, ["Kraken.X64.Syntax", "Bridge.Elf.Infix"], "", "")]
+    else:
+        names = f"{mod}.Names"
+        modules = [(os.path.join(base, "Names"), [], " \"Names\"", ", its symbols"),
+                   *((os.path.join(base, f"Part{p}"), [names, "Kraken.X64.Syntax", "Bridge.Elf.Infix"], f' "Part{p}"',
+                      f", part {p}") for p in range(parts)),
+                   (base, [names, *(f"{mod}.Part{p}" for p in range(parts)), "Bridge.Elf.Infix"], f' "{name}"',
+                    f", from its {parts} parts")]
+    for path, imports, arg, what in modules:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".lean", "w", encoding="utf-8") as f:
+            f.write(
+                "module\n\n"
+                + "".join(f"public import {i}\n" for i in imports)
+                + "public meta import Bridge.RustcIngest.X64\n\n"
+                "/-!\n"
+                f"# Ingested rustc code: `{dm}`{what}\n\n"
+                "Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates "
+                f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes. "
+                "`wrappers.sh --check` fails when this file is stale.\n"
+                "-/\n\n"
+                f'ingest_x64_prover "{d}" "{sym}" "{name}" "{lbl}"{arg}\n'
+            )
+
+
 def main() -> None:
     uses_path, rejected_path, demangler, out = sys.argv[1:5]
+    parts_path = sys.argv[5] if len(sys.argv) > 5 else None
     rejected = {"  ".join(l.rstrip("\n").split("\t")[:-1]) for l in open(rejected_path, encoding="utf-8")}
     parses = collections.defaultdict(lambda: True)
     for line in open(uses_path, encoding="utf-8"):
@@ -85,11 +119,12 @@ def main() -> None:
     syms = sorted(parses)
     dem = subprocess.run([demangler], input="\n".join(syms), capture_output=True, text=True, check=True).stdout
     demangled = dict(zip(syms, dem.splitlines()))
+    comps = components(syms, demangled, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
 
     taken: dict[tuple[str, str], str] = {}
     rows = []
     for sym in syms:
-        comp = component(demangled[sym])
+        comp = comps[sym]
         if comp not in DIRS:
             continue
         d, base = DIRS[comp], short_name(demangled[sym], comp)
@@ -100,26 +135,22 @@ def main() -> None:
         taken[(d, name)] = sym
         rows.append((sym, name, d, parses[sym], demangled[sym]))
 
-    code = os.path.join(out, "ProverX64V3Clmul", "Code")
-    for sym, name, d, ok, dm in rows:
-        if not ok:
-            continue
-        path = os.path.join(code, d, f"{name}.lean")
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(
-                "module\n\n"
-                "public import Kraken.X64.Syntax\n"
-                "public import Bridge.Elf.Infix\n"
-                "public meta import Bridge.RustcIngest.X64\n\n"
-                "/-!\n"
-                f"# Ingested rustc code: `{dm}`\n\n"
-                "Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates "
-                f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes. "
-                "`wrappers.sh --check` fails when this file is stale.\n"
-                "-/\n\n"
-                f'ingest_x64_prover "{d}" "{sym}" "{name}"\n'
-            )
+    # Local labels are `.L<short>_k`: a short name two directories share would name two functions' labels alike (one of
+    # them could never be placed in the program), so those functions' labels get the directory in front.
+    dirs_of: dict[str, set[str]] = {}
+    for _, name, d, _, _ in rows:
+        dirs_of.setdefault(name, set()).add(d)
+    lbl = {(d, name): (d + name if len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
+    seen: dict[str, str] = {}
+    for sym, name, d, ok, _ in rows:
+        if ok and seen.setdefault(lbl[(d, name)], sym) != sym:
+            sys.exit(f"{sym} and {seen[lbl[(d, name)]]} have the same local label prefix {lbl[(d, name)]}")
+
+    if parts_path is not None:
+        parts = {l.split()[0]: int(l.split()[1]) for l in open(parts_path, encoding="utf-8")}
+        for sym, name, d, ok, dm in rows:
+            if ok:
+                write_wrappers(out, sym, name, d, dm, parts.get(sym, 1), lbl[(d, name)])
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
                 "# instruction of it).\n")

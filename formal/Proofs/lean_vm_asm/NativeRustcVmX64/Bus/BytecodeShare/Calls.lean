@@ -15,13 +15,13 @@ set_option linter.unusedSectionVars false
 public section
 
 abbrev ReadSpec [Host] (a : NativeRustcVm.Region) := ∀ s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
 abbrev ScSpec [Host] (a : NativeRustcVm.Region) := ∀ s x,
-  Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x)
-abbrev EqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SetSpec [Host] := Spec (Labels.label "memset") MemsetPre MemsetPost
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x)
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SetSpec [Host] := Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost
 
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 d d' : MachineData} {k : Nat}
 

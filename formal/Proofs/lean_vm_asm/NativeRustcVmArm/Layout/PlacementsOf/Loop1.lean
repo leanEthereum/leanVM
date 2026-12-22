@@ -22,7 +22,7 @@ public section
 
 /-! ## Addresses and bytes -/
 
-theorem idx_eval [Labels] (env : Env) (p i : XReg) :
+theorem idx_eval [Kraken.Labels] (env : Env) (p i : XReg) :
     (idx p i).eval env = env.regs p + BitVec.ofNat 64 (8 * (env.regs i).toNat) := by
   rw [show idx p i = .bin .add .W64 (.reg p) (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg i)) from rfl]
   sym_simp
@@ -33,7 +33,7 @@ theorem idx_eval [Labels] (env : Env) (p i : XReg) :
     show ((2 : Int) ^ 3) = ((8 : Nat) : Int) from rfl, ← Int.natCast_mul, ← Int.natCast_emod,
     Int.toNat_natCast, Nat.mul_comm]
 
-theorem idxB_eval [Labels] (env : Env) (p i : XReg) :
+theorem idxB_eval [Kraken.Labels] (env : Env) (p i : XReg) :
     (idxB p i).eval env = env.regs p + BitVec.ofNat 64 (env.regs i).toNat := by
   rw [show idxB p i = .bin .add .W64 (.reg p) (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg i))
     from rfl]
@@ -69,7 +69,7 @@ theorem tbv (x : UInt64) : x.toBitVec = BitVec.ofNat 64 x.toNat := by simp
 /-! ## The invariant -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The first loop**: the stacked columns below `c`, their sizes; the counter at `j`. -/
 structure I1 (m0 : MachineData) (c j : Nat) (st : MachineData) : Prop where
@@ -106,36 +106,36 @@ theorem I1.skip {m0 st : MachineData} {c : Nat} (h : I1 m0 c c st) (hc : c < 210
   exact ⟨h.body, by omega, h.x8, h.x9, e ▸ h.x21, h.x20, h.x22, h.x24, h.x25, h.x23, h.x26,
     e ▸ h.cols, e ▸ h.sizes, h.x19⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 210 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_out : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 210 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slot_get {c : Nat} (hc : c < 210) :
     (NativeRustcVm.Data.Item.bytes .keccakSlot)[c]'(by rw [length_slot]; exact hc) =
       NativeRustcVm.Data.slotByte (slotF c) := slot_byte hc
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem out_get {c : Nat} (hc : c < 210) :
     (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_out]; exact hc) =
       if virtualF c then 1 else 0 := out_byte hc
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slotByte_lt {c : Nat} : (NativeRustcVm.Data.slotByte (slotF c)).toNat < 256 :=
   UInt8.toNat_lt _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toUInt64_toNat' {x : UInt64} : x.toNat.toUInt64 = x := by
   apply UInt64.toNat.inj; simp
 
 end
 
 /-- A word of the frame no write of a block touched. -/
-theorem keep_frame [Labels] {m0 : MachineData} (hF : Facts m0) {env : Env} {S : SState}
+theorem keep_frame [Kraken.Labels] {m0 : MachineData} (hF : Facts m0) {env : Env} {S : SState}
     {st m : MachineData} (hm : Match env S m) (hwf : env.WF) (hd : env.mem0 = st.dmem) {o : Nat}
     (ho : o + 8 ≤ 4352)
     (hW : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) → w.off + w.n ≤ sz ∧
@@ -152,7 +152,7 @@ theorem keep_frame [Labels] {m0 : MachineData} (hF : Facts m0) {env : Env} {S : 
 
 variable [Host] {k : Nat}
 
-theorem L1_eq (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.PlacementsOf.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset) :=
+theorem L1_eq (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.PlacementsOf.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b3Offset) NativeRustcVmArm.Vm.PlacementsOf.label_1_at
 
 /-- **`b7`**: column `c` appended. -/

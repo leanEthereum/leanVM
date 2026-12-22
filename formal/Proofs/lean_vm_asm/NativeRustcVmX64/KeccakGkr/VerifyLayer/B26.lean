@@ -43,7 +43,7 @@ theorem segAtA (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
 /-- Both ABI-identical cubic multiplies preserve the live spills. The first call saves the count;
 its successor requires that exact spill, which the second call leaves unchanged. -/
 theorem iotaScale (q : Bool) (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ALive m0 a c p s1 8 d)
     (hcount : if q then WordAt d.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size))
       else reg d .r12 = BitVec.ofNat 64 c.point.size)
@@ -128,7 +128,7 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
 
 /-- Save the first segment product in nonvolatiles, scan the second constant, and scale it. -/
 theorem secondIota (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ALive m0 a c p s1 8 d)
     (hcount : WordAt d.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)))
     (hfirst : EWAt d.dmem (localAddr m0 576) (segTerm false m0 c)) {R : MachineState → Prop}
@@ -198,8 +198,8 @@ theorem secondIota (hp : Placed code k)
 /-- Execute the projection, segment kernel, and both ι sums without consuming a message.
 At `b30` the two segment products are live in nonvolatiles and in the result slot. -/
 theorem firstCheckPrefix (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ProductRead m0 a p s1 d)
     (hsize : p.size = LeanVM.Protocol.Verifier.productBits) {R : MachineState → Prop}
     (cont : ∀ d', ALive m0 a c p s1 8 d' →

@@ -16,7 +16,7 @@ open NativeRustcVm (Region WordAt WordsAt)
 public section
 
 section
-variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
 
 private theorem stack_nw (h : QueryOpeningsPre a s Q m0) :
     NoWrap (stackBelow m0 queryOpeningsStack) queryOpeningsStack := frame_noWrap h.1.2.1
@@ -84,7 +84,7 @@ private theorem apart_t_frame (h : QueryOpeningsPre a s Q m0) :
     Apart (transcript m0) tstateBytes (fb m0) frameBytes :=
   apart_frame (pre_state_ok h).1 h.1.2.1 frame_le
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem sameAt {d d' : DataMem} {x : BitVec 64} {n : Nat} {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hnw : NoWrap x n) (havoid : ∀ q, R q → ¬InRange x n q) :
     NativeRustcVm.Layout.Same d d' x n :=
@@ -131,7 +131,7 @@ variable [Host] {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 /-- Call one level, preserving the root words and the row descriptor and its backing slices. -/
 theorem call_level (hpre : QueryOpeningsPre a s Q m0)
-    (hc : ∀ a s ns, Spec (Labels.label NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
+    (hc : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
     {st : MachineState} {e : Env} {next : Int64} {j : Nat} {rows : RowsW} {D : List UInt64}
     {sr : TState} {ns : List NodeW}

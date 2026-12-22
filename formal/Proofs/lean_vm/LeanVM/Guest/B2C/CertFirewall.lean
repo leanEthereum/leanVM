@@ -25,7 +25,7 @@ imported here (`Emit.EmitK2`, `Emit.CplK`, `Emit.PackOk`, `Emit.ShareK`, `Emit.F
 checks evaluate (of the statement: the ISA, the field and the bytecode), not the guest's
 statement, the program logic, B1's proofs, the protocol's, the verifier's facts, the schemes, LeanDA
 or `common` beyond the fields' laws (`Common.KBits`, `Common.FieldLaws`, `Common.FieldBridgeK`,
-`Common.FieldModulus`): an edit there rebuilds no module importing only them. Only `Emit.Fast` and
+`Common.FieldModulus`) and the generator `g`'s certificate (`Common.Generator.*`): an edit there rebuilds no module importing only them. Only `Emit.Fast` and
 `Emit.WinS` also reach the executor `Spec.Prover.Execute`, through `Emit.Win`'s bridge slices,
 which read its `Hint`. This module checks each base's imports and fails to build if they reach any
 of those. The checks' soundness proofs (`CheckStaticSound`, `Emit.Cpl.Seg`, `B2C.CntWeight`) import
@@ -34,7 +34,9 @@ the guest's statement; the certificates do not import them. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus,
+    `Common.Generator.MulNBits, `Common.Generator.MulNPoly, `Common.Generator.MulN,
+    `Common.Generator.PowN, `Common.Generator.PohligHellman, `Common.Generator.Generator]
   let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
     `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness, `Spec.Guest.Node,
     `Security.GuestSoundness, `Spec.Prover, `Spec.Schemes.LeanXmss, `Spec.Schemes.LeanSphincs, `Spec.Schemes.LeanDa,

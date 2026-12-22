@@ -625,7 +625,6 @@ def decodeArmWord (pc : Nat) (word : UInt32) : Except String Instr := do
 def evalArmConst (pc : Nat) (lookup : Label → Option Nat) : ConstExpr → Option Int64
   | .label l => (lookup l).map Int64.ofNat
   | .int64 i => some i
-  | .before_current_instruction => some (Int64.ofNat pc)
   | .after_current_instruction => some (Int64.ofNat (pc + 4))
   | .add a b => do pure ((← evalArmConst pc lookup a) + (← evalArmConst pc lookup b))
   | .sub a b => do pure ((← evalArmConst pc lookup a) - (← evalArmConst pc lookup b))
@@ -640,7 +639,7 @@ def evalArmConst (pc : Nat) (lookup : Label → Option Nat) : ConstExpr → Opti
 and panic-location strings that proofs show are unreachable). -/
 def armConstIsExternal (allowExt : Label → Bool) : ConstExpr → Bool
   | .label l => allowExt l
-  | .int64 _ | .before_current_instruction | .after_current_instruction => true
+  | .int64 _ | .after_current_instruction => true
   | .add a b | .sub a b => armConstIsExternal allowExt a && armConstIsExternal allowExt b
   | .pg_hi21 e | .lo12 e => armConstIsExternal allowExt e
 
@@ -705,6 +704,9 @@ def armProgramLabels (base : Nat) (prog : Program) : List (Label × Nat) :=
     | .instr _ :: ds => go (pc + 4) acc ds
     | .byteArray bs :: ds => go (pc + bs.size) acc ds
     | .word n _ :: ds => go (pc + n) acc ds
+    | .align _ _ :: ds => go pc acc ds
+    | .nop _ :: ds => go (pc + 4) acc ds
+    | .nops n :: ds => go (pc + n) acc ds
   go base [] prog
 
 /-- Decode every 32-bit word of `bytes` at `vaddr` and verify exact 1-to-1 correspondence with

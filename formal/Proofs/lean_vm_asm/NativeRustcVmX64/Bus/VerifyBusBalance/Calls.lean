@@ -113,7 +113,7 @@ end
 /-! ## A callee's facts -/
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- The entry's context, for a frame of `F'` bytes. -/
 theorem ctxF (h : VerifyBusBalancePre a s0 L m0) {F' : Nat} (hF : F' ≤ NN) :
@@ -198,9 +198,9 @@ theorem callF (h : VerifyBusBalancePre a s0 L m0) {c Nc lo len : Nat} (hc : c �
     (hle : 7168 - c + Nc ≤ NN) (hlo : lo + len ≤ 7120) {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → outs m0 q ∨ NativeRustcVm.InRange (loc m0 lo) len q)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {st : MachineState} {next : Int64}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {st : MachineState} {next : Int64}
     {R : MachineState → Prop} (fr : St m0 c st.data)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → NativeRustcVm.SameOutside st.data.dmem m'.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨ X q) ∧ Saved st.data m')
     (cont : ∀ m2 : MachineData, St m0 (c + 8) m2 → Q st.data m2 →
@@ -272,7 +272,7 @@ theorem W01.reg0 {S : SState} {lo hi lo1 n : Nat} (h : W01 lo hi lo1 n S) :
   · omega
 
 /-- **A block's changes keep the intervals**: its writes in the frame between `lo` and `hi`. -/
-theorem keepIv_block [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem keepIv_block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {d d' : MachineData} (hwf : (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {lo hi : Nat} (hw : ∀ w ∈ S.mem, w.r = 0 → lo ≤ w.off ∧ w.off + w.n ≤ hi)
@@ -287,7 +287,7 @@ theorem keepIv_block [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     omega
 
 /-- **A block's changes keep the intervals**: each of its writes in the frame apart from them. -/
-theorem keepIv_block' [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem keepIv_block' [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {d d' : MachineData} (hwf : (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
@@ -342,7 +342,7 @@ theorem sideOf_eq {L : LayoutW} {rows : Array Nat}
     · exact h2
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 /-- **The layout's bytes** as at the entry. -/
 theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
     (fr : St m0 o d) : Same m0.dmem d.dmem (reg m0 .rsi) layoutBytes :=

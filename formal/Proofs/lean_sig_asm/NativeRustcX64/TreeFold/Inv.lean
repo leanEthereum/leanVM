@@ -60,7 +60,7 @@ def leafOf (m : MachineData) : List UInt8 := bytesOf m.dmem (lAt m) 20
 
 /-- **The loop's state** after `z` levels, `cur` the running value, R13 `w`: the registers, the frame's slots,
 and memory as at the entry but in the stack. -/
-structure Inv [Labels] (m0 : MachineData) (z w : Nat) (cur : List UInt8) (m : MachineData) : Prop where
+structure Inv [Kraken.Labels] (m0 : MachineData) (z w : Nat) (cur : List UInt8) (m : MachineData) : Prop where
   rsp : reg m .rsp = fr m0 + 8#64
   rbp : reg m .rbp = fr m0 + 200#64
   r14 : reg m .r14 = fr m0 + 108#64
@@ -100,7 +100,7 @@ structure Geo (m0 : MachineData) : Prop where
     (rspOf m0).toNat + 8 ≤ (pAt m0).toNat
 
 /-- The round constants' place as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ rcAddr.toNat
 
@@ -117,7 +117,7 @@ theorem sub_add_toNat {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
 theorem stackBelow_add {m : MachineData} {n : Nat} (h : n ≤ (rspOf m).toNat) :
     (stackBelow m n).toNat + n = (rspOf m).toNat := sub_add_toNat h
 
-theorem geo_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : Geo m0 := by
+theorem geo_of [Kraken.Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : Geo m0 := by
   obtain ⟨hn1, hnLe, ⟨hs, hs8, -⟩, -, -, ho, -, hsd, -, hk, -, hl, -, hp, hos, hok, hop, hot, hst,
     hkt, hlt, hpt, -⟩ := hpre
   have hb := stackBelow_add (m := m0) (n := treeFoldStack) hs
@@ -136,7 +136,7 @@ theorem geo_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : Geo m0 := b
     hpt.imp (fun h => (by omega : (reg m0 .r8).toNat + 20 * (reg m0 .r9).toNat + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .r8).toNat))⟩
 
-theorem geoRc_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : GeoRc m0 := by
+theorem geoRc_of [Kraken.Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : GeoRc m0 := by
   obtain ⟨-, -, ⟨hs, -, -⟩, ⟨-, hnw, hrs⟩, -⟩ := hpre
   have hb := stackBelow_add (m := m0) (n := treeFoldStack) hs
   have hu : treeFoldStack = 1264 := rfl
@@ -181,7 +181,7 @@ theorem bytesAt_mono {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
     (hs : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     BytesAt d' a bs := fun i hi => by rw [hs i hi]; exact h i hi
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The loop's state in another memory that keeps the slots. -/
 theorem Inv.mono {m0 m m' : MachineData} {z w w' : Nat} {cur : List UInt8} (g : Geo m0)

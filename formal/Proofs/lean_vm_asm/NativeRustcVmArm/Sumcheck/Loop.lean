@@ -39,7 +39,7 @@ def Rounds (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (sl : BitVec 
 
 /-- A sumcheck's frame: `F` bytes, the callees' stacks below it, the message and `eq` below the
 saved registers' slots. -/
-structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW)
+structure Geo [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW)
     (m0 : MachineData) (t out sl : BitVec 64) (count n N F : Nat)
     (slots : List (Nat × XReg)) (outs : BitVec 64 → Prop) : Prop where
   ok : SumcheckOk a s claim m0 t out sl count n N
@@ -84,7 +84,7 @@ theorem frCallLocal {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat × XR
 
 /-- **A block of the frame without writes**, run from `init [(F, true)] (.ptr 0 0)`: the frame
 and the memory kept. -/
-theorem frBlock [Labels] {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
+theorem frBlock [Kraken.Labels] {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs m)
     (hS : StackOk m0 N) (hF : F ≤ N) (h16 : F % 16 = 0) {S' : SState}
     (hm' : Match (Env.ofMachine m [(base m0 F, F)]) S' m') (hmem : S'.mem = [])
@@ -99,7 +99,7 @@ theorem frBlock [Labels] {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat 
       beq_iff_eq.mp (List.all_eq_true.mp hkeep r hr)⟩, hm'.dmem_eq hwf hmem⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW}
   {m0 m m' : MachineData} {t out sl : BitVec 64} {count n N F : Nat}
   {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
@@ -546,7 +546,7 @@ theorem prefix_keep {d d' : Mem 64} {i : Nat} (hi : i < n)
   rw [Sym.inRange_iff hnw', g.slot_toNat hi, NativeRustcVm.toNat_add_ofNat (by omega)] at hq
   omega
 
-omit [Labels] g in
+omit [Kraken.Labels] g in
 /-- Advancing a cubic array pointer by one element. -/
 theorem add24_off (p : BitVec 64) (i : Nat) :
     p + BitVec.ofNat 64 (24 * i) + 24#64 = p + BitVec.ofNat 64 (24 * (i + 1)) := by

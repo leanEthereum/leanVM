@@ -53,7 +53,7 @@ private theorem keepRowsReady (h : QueryOpeningsPre a s Q m0) (hr : RowsReady a 
 
 /-- The state at `b18`, including the empty-position path that skips hashing. -/
 theorem initNodes_spec (hp : Placed code k)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     (hpre : QueryOpeningsPre a s Q m0) {st : MachineState} (hr : RowsReady a m0 root sr rows st.data)
     (hpc : (st.pc = Host.addrOf (k + b15Offset) ∧ rows.positions.size ≠ 0) ∨

@@ -82,7 +82,7 @@ abbrev res (s0 : TState) (m0 : MachineData) : Option ((EW × Array EW × EW) × 
   (bytecodeShare (wts m0) (slice m0 (bAt m0) (reg m0 .r8))).run s0
 
 /-- What `bytecode_share` reaches. -/
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ BytecodeSharePost a s0 m0 st.data
 
 end
@@ -126,7 +126,7 @@ theorem miss_of_writesF {S : SState} {lo hi : Nat} (h : WritesF S lo hi) {o l : 
   rcases (h w hw).2 with h1 | ⟨h1, h2⟩ <;> omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The precondition's parts. -/
 theorem pre_parts (h : BytecodeSharePre a s0 m0) :
@@ -268,7 +268,7 @@ theorem match_bodyS {O : BitVec 64 → Prop} {d : MachineData} (hf : BF m0 O 8 d
     (ret : BitVec 64) : Match (envB m0 d ret) bodyS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A body block's writes, below the pushed registers' end. -/
 theorem written_fr {d : MachineData} {ret : BitVec 64} {S : SState} (hbr : belowRet 656 S = true)
     (hfnw : NativeRustcVm.NoWrap (fa m0) 664) {q : BitVec 64}

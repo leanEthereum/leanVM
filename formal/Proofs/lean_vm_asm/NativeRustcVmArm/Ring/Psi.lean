@@ -101,9 +101,9 @@ local macro "read_acc " r:ident ", " prod:ident : tactic => `(tactic|
    <;> rfl))
 
 public theorem ringPsi_spec (place : Placed code k)
-    (hmul : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label entryLabel) RingPsiPre RingPsiPost := by
+    (hmul : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! entryLabel) RingPsiPre RingPsiPost := by
   intro m0 hp
   rw [place.label entry_at]
   refine stepEntry hp hmul (hb b0_in_code (by decide) place) fun m hmid hv ht ↦ ?_

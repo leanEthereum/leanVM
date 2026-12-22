@@ -34,18 +34,18 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {k : N
 
 /-- **`gkr_step` meets its contract**, given its callees'. -/
 theorem gkrStep_spec (hp : Placed code k)
-    (hset : Spec (Labels.label "memset") MemsetPre MemsetPost)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hsc : ∀ s x pt n, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.entryLabel)
+    (hset : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsc : ∀ s x pt n, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfGkrStep.entryLabel)
       (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n))
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hpr : Spec (Labels.label NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
-    (hsm : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hsm : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
       MleOfMultilinearEvalPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s0 g0) (GkrStepPost a s0 g0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s0 g0) (GkrStepPost a s0 g0) := by
   intro m0 h
   unfold NativeRustcVmX64.Vm.GkrStep.entryLabel
   rw [hp.label NativeRustcVmX64.Vm.GkrStep.entry_at]

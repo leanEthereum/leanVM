@@ -11,7 +11,7 @@ open NativeRustcArm NativeRustcVm.Transcript NativeRustcVmArm.Transcript
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The read-only data for a callee using `N'` bytes below an `F`-byte frame, memory changed only
 apart from it. -/

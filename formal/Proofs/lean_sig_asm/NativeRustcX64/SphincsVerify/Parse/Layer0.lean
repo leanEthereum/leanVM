@@ -37,9 +37,9 @@ def L1 (r : Run) : List (Nat × Nat × List UInt8) := L0p r ++ [(15288, 800, sli
 
 /-- **At `b12`**: the first layer parsed; R12 `sigPtr`, R13 `0`, RBP `memcpy`, R14 `768`, R15 `16088`,
 RBX `14488`. -/
-def LS1 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS1 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (L1 r) ∧ Run.RegIs m .r12 r.sigPtr ∧ Run.RegIs m .r13 0 ∧
-    Run.RegIs m .rbp (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .r14 (r.off 768) ∧
+    Run.RegIs m .rbp (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs m .r14 (r.off 768) ∧
     Run.RegIs m .r15 (r.off 16088) ∧ Run.RegIs m .rbx (r.off 14488)
 
 end
@@ -83,7 +83,7 @@ theorem layer0_b6 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mach
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b7Offset ∧ r.Frame st.data ∧
       Facts r st.data.dmem (L0c r) ∧ BytesAt st.data.dmem (r.off 8344) (slice r.sigB 3764 800) ∧
       Run.RegIs st.data .r12 r.sigPtr ∧ Run.RegIs st.data .r13 0 ∧
-      Run.RegIs st.data .rbp (Labels.label "memcpy").toBitVec ∧ Run.RegIs st.data .rbx (r.off 8344))
+      Run.RegIs st.data .rbp (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs st.data .rbx (r.off 8344))
       ⟨m, r.pc b6Offset⟩ := by
   obtain ⟨hF, hL, hbp, h12⟩ := h
   have hl : (slice r.sigB 3764 800).length = 800 := sig_len r (by decide)
@@ -113,11 +113,11 @@ theorem layer0_b6 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mach
 
 
 /-- The registers every block of the layers keeps: R12 `sigPtr`, R13 `0`, RBP `memcpy`. -/
-@[expose] def RB (r : Run) [Labels] (m : MachineData) : Prop :=
-  Run.RegIs m .r12 r.sigPtr ∧ Run.RegIs m .r13 0 ∧ Run.RegIs m .rbp (Labels.label "memcpy").toBitVec
+@[expose] def RB (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
+  Run.RegIs m .r12 r.sigPtr ∧ Run.RegIs m .r13 0 ∧ Run.RegIs m .rbp (Kraken.Labels.label! "memcpy").toBitVec
 
 omit [Host] in
-theorem RB.saved {r : Run} [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) (h : RB r m₁) :
+theorem RB.saved {r : Run} [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) (h : RB r m₁) :
     RB r m₂ := ⟨regIs_saved hS rfl h.1, regIs_saved hS rfl h.2.1, regIs_saved hS rfl h.2.2⟩
 
 /-- **`b7`**: the path at `168`, the chain values on to `16088`. -/

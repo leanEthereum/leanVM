@@ -21,7 +21,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedO
 @[expose] public section
 
 /-- The challenge at SP + 56 and the number of powers in X27. -/
-structure AtB11 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB11 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   fr : VFr m0 st
   ts : TStateAt st.dmem (tA m0) a (sq s).2
@@ -68,7 +68,7 @@ def Sampled (a : NativeRustcVm.Region) (s : TState) (m0 st st' : MachineData) : 
 
 private theorem sample_call
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {R : MachineState → Prop} {next : Int64} {st : MachineData} (hb : Base cs m0 st)
     {b : List Directive} {j : Nat} (hk : b.IsInfixAt Host.prog j)
     {S : SState} {x : Exit} (hrun : exec b frameS = some (S, x))
@@ -77,7 +77,7 @@ private theorem sample_call
     (hsaved : ∀ r, calleeSaved r = true → S.reg r = some (.reg r))
     (hpc : ∀ st', PcOk (Env.ofMachine st [(base m0 560, 560)]) x
       (Host.addrOf (j + b.length)) st' →
-      st'.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st'.data = next)
+      st'.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st'.data = next)
     (cont : ∀ st', Sampled a s m0 st st' → Eventually (step1 Host.exe) R ⟨st', next⟩) :
     Eventually (step1 Host.exe) R ⟨st, Host.addrOf j⟩ := by
   obtain ⟨hwf, hm⟩ := h.frame_env hb.fr
@@ -113,7 +113,7 @@ private theorem base_callee (r : XReg) (hr : r ∈ baseRegs) : calleeSaved r = t
 /-- **From `b5`**: the checks, the squeeze, the words. -/
 theorem sample_b5 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {R : MachineState → Prop}
     (cont : ∀ st, AtB11 a s layout cs m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b11Offset)⟩)
@@ -191,7 +191,7 @@ theorem sample_b5 (hp : Placed code k)
 /-- **From `b9`** (no claim): the words, the squeeze, the count `2`. -/
 theorem sample_b9 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {R : MachineState → Prop}
     (cont : ∀ st, AtB11 a s layout cs m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b11Offset)⟩)

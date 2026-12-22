@@ -106,9 +106,9 @@ private theorem afterReturn {st ret : MachineData} (pre : FoldRoundsPre a s w m)
 
 /-- `fold_rounds` implements one level's plain sumcheck and appends its challenges. -/
 theorem foldRounds_spec (hp : Placed code k)
-    (hsc : ∀ a s c, Spec (label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s c, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s c) (SumcheckPlainPost a s c)) :
-    ∀ a s w, Spec (label entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
+    ∀ a s w, Spec (Kraken.label! entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) := by
   intro a s w m pre
   refine (enter hp pre).bind fun u ⟨hm, hpc⟩ ↦ ?_
   have hf := callFrame pre hm

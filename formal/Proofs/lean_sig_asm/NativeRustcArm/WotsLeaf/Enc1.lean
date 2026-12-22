@@ -39,9 +39,9 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sb_eq {m0 m1 : MachineData} (h : m1.regs.SP.toBitVec = frA m0) :
     stackBelow m1 hashStack = stackBelow m0 wotsLeafStack := by
   rw [stackBelow, stackBelow, h, frA, sp0, BitVec.sub_sub]
@@ -128,7 +128,7 @@ theorem hashPre_of {m0 m1 : MachineData} (hpre : WotsLeafPre m0) (hB : B0 m0 m1)
     rw [hx0, hsb, hu, hfr 184 (by omega)]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_encodeInput {s m : List UInt8} {key : Sphincs.OtsKey} {c : UInt32} (hs : s.length = 20) (hm : m.length = 20) :
     (Sphincs.encodeInput s key m c).length = 66 := by
   simp [Sphincs.encodeInput, Sphincs.OtsKey.adrs, Sphincs.adrs, Sphincs.be64, Sphincs.be32, hs, hm]
@@ -141,7 +141,7 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the encoding's hash call.** -/
 theorem enc_hash (hp : Placed code k)
-    (hhash : Spec (Labels.label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost)
+    (hhash : Spec (Kraken.Labels.label! NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost)
     {m0 : MachineData} (hpre : WotsLeafPre m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ H1 m0 st.data) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

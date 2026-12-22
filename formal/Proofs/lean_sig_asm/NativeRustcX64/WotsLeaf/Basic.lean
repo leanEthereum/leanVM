@@ -92,7 +92,7 @@ def counter : UInt32 := UInt32.ofNat (reg r.m0 .r8).toNat
 def sig : List (List UInt8) := digestsOfMem r.m0.dmem r.sigPtr 40
 
 /-- **The precondition**. -/
-def Pre [Labels] : Prop := WotsLeafPre r.m0
+def Pre [Kraken.Labels] : Prop := WotsLeafPre r.m0
 
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
 outside the stack area (the return address kept), every mapped byte still mapped. -/

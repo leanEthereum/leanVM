@@ -115,7 +115,7 @@ theorem envR_wf (h : ColumnWeightPre m0) {m : MachineData} (hk : Kept m0.dmem m.
     (List.pairwise_pair.mpr (out_frame h).symm)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem matchR (h : ColumnWeightPre m0) {m : MachineData} (hM : Mid m0 m) :
     Match (envR m0 m) retS m :=
@@ -146,7 +146,7 @@ theorem hb {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j) (hne : ds �
 
 /-- **The prologue and `stack_point`** (`b0`). -/
 theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
-    (hsp : Spec (Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
+    (hsp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
     {R : MachineState → Prop}
     (cont : ∀ m2, Mid m0 m2 → (if nOf m0 ≤ 66 then m2.regs.X0 = 1 ∧ m2.regs.X1.toNat = nOf m0 ∧
         NativeRustcVm.EWsAt m2.dmem (fb m0) (zOf m0).toList else m2.regs.X0 = 0) →

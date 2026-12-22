@@ -113,7 +113,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
   cases x with
   | none =>
     simp only [tag32 0 (.inl rfl) hx] at pc4
-    change st4.pc = Labels.label label_6 at pc4
+    change st4.pc = Kraken.Labels.label! label_6 at pc4
     rw [hp.label label_6_at] at pc4
     refine exec_at (Transcript.infix_of b6_in_code (by decide) hp) (exec_after run_b4 run_b6)
       hwf (by intro l hh; cases hh) pc4 hm4 fun st6 hm6 pc6 ↦ .done _ ?_

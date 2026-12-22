@@ -61,7 +61,7 @@ def pushSlots : List (Nat × Reg64) :=
   [(64, .rbx), (72, .r12), (80, .r13), (88, .r14), (96, .r15), (104, .rbp)]
 
 /-- What every state after the prologue keeps. -/
-structure Frame [Labels] (m0 m : MachineData) : Prop where
+structure Frame [Kraken.Labels] (m0 m : MachineData) : Prop where
   r14 : reg m .r14 = hAt m0
   r13 : reg m .r13 = hAt m0 + 200#64
   rsp : rspOf m = frm m0 + 8#64
@@ -69,10 +69,10 @@ structure Frame [Labels] (m0 m : MachineData) : Prop where
     WordAt m.dmem (frm m0 + BitVec.ofNat 64 p.1) (reg m0 p.2)) pushSlots
   same : SameOutside m0.dmem m.dmem (Chg m0)
   kept : Kept m0.dmem m.dmem
-  rbp : reg m .rbp = (Labels.label "memcpy").toBitVec
+  rbp : reg m .rbp = (Kraken.Labels.label! "memcpy").toBitVec
 
 /-- **The loop head** `.LUpdate_1`, the input's first `c` bytes absorbed. -/
-structure Inv [Labels] (m0 : MachineData) (c : Nat) (m : MachineData) : Prop where
+structure Inv [Kraken.Labels] (m0 : MachineData) (c : Nat) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c ≤ nOf m0
   rbx : reg m .rbx = BitVec.ofNat 64 (nOf m0 - c)
@@ -81,7 +81,7 @@ structure Inv [Labels] (m0 : MachineData) (c : Nat) (m : MachineData) : Prop whe
   holds : Holds m0 (hasher m0 m) c
 
 /-- **`.LUpdate_5`**, after a turn from `c` absorbed bytes that took `t` more. -/
-structure Mid [Labels] (m0 : MachineData) (c t : Nat) (m : MachineData) : Prop where
+structure Mid [Kraken.Labels] (m0 : MachineData) (c t : Nat) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c + t ≤ nOf m0
   pos : 0 < t ∨ c = nOf m0
@@ -102,7 +102,7 @@ structure Geo (m0 : MachineData) : Prop where
   ds : (dAt m0).toNat + nOf m0 ≤ (spAt m0).toNat - 400 ∨ (spAt m0).toNat + 8 ≤ (dAt m0).toNat
 
 /-- The round constants' place, as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 ≤ (spAt m0).toNat - 400 ∨ (spAt m0).toNat + 8 ≤ rcAddr.toNat
   hr : (hAt m0).toNat + 344 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (hAt m0).toNat
@@ -121,7 +121,7 @@ theorem stackBelow_toNat {m : MachineData} {n : Nat} (h : n ≤ (rspOf m).toNat)
     (stackBelow m n).toNat = (rspOf m).toNat - n :=
   toNat_sub_ofNat h
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, -, -, -, hh, -, hd, hhd, hhs, hds, -⟩ := hpre
   have hu : updateStack = 400 := rfl
   have hb : (stackBelow m0 updateStack).toNat = (rspOf m0).toNat - 400 := stackBelow_toNat hs
@@ -131,7 +131,7 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : Geo m0 := by
   · exact hhs.imp id fun h => by unfold hAt spAt; omega
   · exact hds.imp id fun h => by unfold dAt spAt; omega
 
-theorem geoRc_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : GeoRc m0 := by
+theorem geoRc_of {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) : GeoRc m0 := by
   obtain ⟨⟨hs, -, -⟩, ⟨-, hnw, hrs⟩, -, -, -, -, -, -, -, -, hhr, -⟩ := hpre
   have hu : updateStack = 400 := rfl
   have hb : (stackBelow m0 updateStack).toNat = (rspOf m0).toNat - 400 := stackBelow_toNat hs
@@ -140,7 +140,7 @@ theorem geoRc_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : GeoRc m0 :=
   exact ⟨hnw, hrs.imp id fun h => by unfold spAt; omega, hhr⟩
 
 /-- The loader assumptions at the update entry. -/
-theorem got_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) :
+theorem got_of {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) :
     GotAt m0 updateStack [(hAt m0, 344)] ["memcpy"] :=
   hpre.2.2.2.2.2.2.2.2.2.2.2
 
@@ -177,7 +177,7 @@ theorem stack_frm {m0 : MachineData} (g : Geo m0) {i : Nat} (hi : i < 120) :
   exact BitVec.eq_of_toNat_eq (e1.trans e2.symm)
 
 /-- The frame's mapped bytes: the stack's at the entry. -/
-theorem frm_mapped {m0 : MachineData} [Labels] (hpre : UpdatePre m0) :
+theorem frm_mapped {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) :
     Mapped m0.dmem (frm m0) 120 := fun i hi => by
   have := hpre.1.2.2 (288 + i) (by show 288 + i < 400 + 8; omega)
   rwa [stack_frm (geo_of hpre) hi] at this
@@ -213,10 +213,10 @@ theorem push_not_chgL {m0 : MachineData} (g : Geo m0) {o i : Nat} (ho : 64 ≤ o
 
 /-- `Frame` after a step that keeps the frame pointers and resolved call target, changes memory
 only where the loop does, and unmaps nothing. -/
-theorem Frame.update [Labels] {m0 m m' : MachineData} (g : Geo m0) (hf : Frame m0 m)
+theorem Frame.update [Kraken.Labels] {m0 m m' : MachineData} (g : Geo m0) (hf : Frame m0 m)
     (h13 : reg m' .r13 = reg m .r13) (h14 : reg m' .r14 = reg m .r14) (hsp : rspOf m' = rspOf m)
     (hd : ∀ p, ¬ChgL m0 p → m'.dmem.get? p = m.dmem.get? p) (hk : Kept m.dmem m'.dmem)
-    (hbp : reg m' .rbp = (Labels.label "memcpy").toBitVec) :
+    (hbp : reg m' .rbp = (Kraken.Labels.label! "memcpy").toBitVec) :
     Frame m0 m' where
   r14 := h14.trans hf.r14
   r13 := h13.trans hf.r13
@@ -241,21 +241,21 @@ theorem Frame.update [Labels] {m0 m m' : MachineData} (g : Geo m0) (hf : Frame m
   rbp := hbp
 
 /-- **The input is as at the entry** in any state of the loop. -/
-theorem input_same {m0 m : MachineData} [Labels] (g : Geo m0) (hfr : Frame m0 m) {i : Nat}
+theorem input_same {m0 m : MachineData} [Kraken.Labels] (g : Geo m0) (hfr : Frame m0 m) {i : Nat}
     (hi : i < nOf m0) :
     m.dmem.get? (dAt m0 + BitVec.ofNat 64 i) = m0.dmem.get? (dAt m0 + BitVec.ofNat 64 i) := by
   have ht := toNat_add_ofNat' (a := dAt m0) (i := i) (by have := g.d; omega)
   rw [hfr.same _ (by rw [chg_iff g, ht]; have := g.hd; have := g.ds; omega)]
 
 /-- **The round constants are as at the entry** in any state of the loop. -/
-theorem rc_same {m0 m : MachineData} [Labels] (g : Geo m0) (gr : GeoRc m0) (hfr : Frame m0 m)
+theorem rc_same {m0 m : MachineData} [Kraken.Labels] (g : Geo m0) (gr : GeoRc m0) (hfr : Frame m0 m)
     {i : Nat} (hi : i < 192) :
     m.dmem.get? (rcAddr + BitVec.ofNat 64 i) = m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
   have ht := toNat_add_ofNat' (a := rcAddr) (i := i) (by have := gr.nw; omega)
   rw [hfr.same _ (by rw [chg_iff g, ht]; have := gr.hr; have := gr.rs; omega)]
 
 /-- The loop's frame cannot change the loader's `memcpy` slot. -/
-theorem got_same {m0 m : MachineData} [Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m)
+theorem got_same {m0 m : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m)
     {i : Nat} (hi : i < 8) :
     m.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) =
       m0.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) := by
@@ -278,7 +278,7 @@ theorem got_same {m0 m : MachineData} [Labels] (hpre : UpdatePre m0) (hfr : Fram
   omega
 
 /-- The GOT slot is apart from both symbolic data regions. -/
-theorem got_apart {m0 : MachineData} [Labels] (hpre : UpdatePre m0) :
+theorem got_apart {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) :
     Apart (hAt m0) 344 (gotAddr "memcpy") 8 ∧
       Apart (frm m0) 120 (gotAddr "memcpy") 8 := by
   have g := geo_of hpre
@@ -295,7 +295,7 @@ theorem got_apart {m0 : MachineData} [Labels] (hpre : UpdatePre m0) :
   omega
 
 /-- The loop environment contains the hasher, frame, and read-only loader slot. -/
-theorem wf_head {m0 m : MachineData} [Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m)
+theorem wf_head {m0 m : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m)
     {vs : Nat → BitVec 64} {ret : BitVec 64} :
     (Env.ofMachine m [(hAt m0, 344), (frm m0, 120), (gotAddr "memcpy", 8)] vs ret).WF := by
   have g := geo_of hpre
@@ -324,7 +324,7 @@ theorem wf_head {m0 m : MachineData} [Labels] (hpre : UpdatePre m0) (hfr : Frame
     · exact hhg
 
 /-- `headS` describes a loop state, including the actual loader bytes and RBP target. -/
-theorem match_headS {m0 m : MachineData} [Labels] (hpre : UpdatePre m0)
+theorem match_headS {m0 m : MachineData} [Kraken.Labels] (hpre : UpdatePre m0)
     (hfr : Frame m0 m) {vs : Nat → BitVec 64} {ret : BitVec 64} :
     Match (Env.ofMachine m [(hAt m0, 344), (frm m0, 120), (gotAddr "memcpy", 8)] vs ret)
       headS m := by
@@ -333,7 +333,7 @@ theorem match_headS {m0 m : MachineData} [Labels] (hpre : UpdatePre m0)
     (vars := vs) (ret := ret) (sregions := [344, 120, 8])
     (known := [(.r14, .ptr 0 0), (.r13, .ptr 0 200), (.rsp, .ptr 1 8),
       (.rbp, .label "memcpy")])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])
     ⟨rfl, rfl, rfl, trivial⟩
     ⟨hfr.r14.trans (BitVec.add_zero _).symm, hfr.r13.trans rfl,
       hfr.rsp.trans rfl, hfr.rbp, trivial⟩
@@ -378,19 +378,19 @@ theorem hb9 (hp : Placed code k) :
   b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.entryLabel =
+    Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel =
       Host.addrOf (k + NativeRustcX64.Common.Update.b0Offset) :=
   hp.label NativeRustcX64.Common.Update.entry_at
 theorem lbl_5 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_5 =
+    Kraken.Labels.label! NativeRustcX64.Common.Update.label_5 =
       Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) :=
   hp.label NativeRustcX64.Common.Update.label_5_at
 theorem lbl_1 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_1 =
+    Kraken.Labels.label! NativeRustcX64.Common.Update.label_1 =
       Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) :=
   hp.label NativeRustcX64.Common.Update.label_1_at
 theorem lbl_6 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_6 =
+    Kraken.Labels.label! NativeRustcX64.Common.Update.label_6 =
       Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) :=
   hp.label NativeRustcX64.Common.Update.label_6_at
 

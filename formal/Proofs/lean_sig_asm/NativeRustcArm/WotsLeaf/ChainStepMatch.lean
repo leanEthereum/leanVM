@@ -17,9 +17,9 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem allOf_append {α : Type} {P : α → Prop} {l l' : List α} (h : AllOf P l) (h' : AllOf P l') :
     AllOf P (l ++ l') := by
   induction l with

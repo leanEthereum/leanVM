@@ -1230,7 +1230,7 @@ theorem hash_b63 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
   generalize hS : Keccak.keccakF (xorBlock (List.replicate 200 0) (finalBlock T)) = S at h hS200
   have hfin : r.forsUpTo c (z + 1) = S.take 20 := by
     rw [← hS, ← hT]; exact forsUpTo_state r hc17 hz
-  have hl6 : Labels.label ".LSphincsVerify_6" = r.pc b39Offset :=
+  have hl6 : Kraken.Labels.label! ".LSphincsVerify_6" = r.pc b39Offset :=
     r.label_of_block hp b39_in_code (l := ".LSphincsVerify_6") rfl
   have hc10 : ∀ z : Nat, z < 10 → (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64
       (BitVec.ofNat 64 z) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 10))) = decide (z + 1 ≠ 10) := by
@@ -1500,7 +1500,7 @@ theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineD
     rwa [hlast] at this
   · have hb' : b = true := by simp [hb, hlast]
     subst hb'
-    have hl5 : Labels.label l = r.pc b33Offset := by
+    have hl5 : Kraken.Labels.label! l = r.pc b33Offset := by
       rw [hl]; exact r.label_of_block hp b33_in_code (l := ".LSphincsVerify_5") rfl
     refine Run.frameBrG r hp hpre b64_in_code (j' := b33Offset) (by decide)
       (k := [(.X19, .lit c)]) (bs := []) (ws := []) hx hk h.keep hk0 trivial

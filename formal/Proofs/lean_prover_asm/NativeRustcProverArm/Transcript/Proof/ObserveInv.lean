@@ -31,7 +31,7 @@ open LeanVM.Protocol.KeccakHash
 @[expose] public section
 
 /-- `transcript_observe`'s precondition. -/
-def ObservePre [Labels] (m : MachineData) : Prop :=
+def ObservePre [Kraken.Labels] (m : MachineData) : Prop :=
   let fs := m.regs.X0.toBitVec; let x := m.regs.X1.toBitVec
   StackOk m observeStackSize ∧ RcAt m observeStackSize ∧
     (∃ sponge, StateBytes (bytesOf m.dmem fs 240) sponge ∧ sponge.ground = none) ∧
@@ -242,7 +242,7 @@ def Chg (m0 : MachineData) (p : BitVec 64) : Prop :=
   InRange (fsAt m0) 240 p ∨ InRange (spAt m0 - 240#64) 240 p
 
 /-- `ObservePre`'s addresses as numbers. -/
-structure Geo [Labels] (m0 : MachineData) : Prop where
+structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   f : (fsAt m0).toNat + 240 ≤ 2 ^ 64
   x : (xAt m0).toNat + 24 ≤ 2 ^ 64
   s : 240 ≤ (spAt m0).toNat
@@ -294,7 +294,7 @@ end
 public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem geo_of {m0 : MachineData} (hpre : ObservePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, ⟨-, hr, hrs⟩, -, -, hf, -, hx, hfx, hfs, hxs, hfr⟩ := hpre
@@ -459,11 +459,11 @@ theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + b4Offset) :=
 theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + b5Offset) :=
   b5_in_code.trans hp.1 (by simp [b5])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b4Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b4Offset) :=
   hp.label label_3_at
-theorem lbl_4 (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b5Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b5Offset) :=
   hp.label label_4_at
 
 end

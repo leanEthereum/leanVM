@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import Elf.X64.Sym.Tactic
 public meta import Elf.X64.Sym.Tactic
 
@@ -40,7 +40,7 @@ theorem _root_.List.IsInfixAt.slice {ds P : List Directive} {k : Nat} (h : ds.Is
 
 /-- **A register abstracted**: a register whose value `check` finds equal to `t`'s may be
 replaced by a variable holding `t`'s value. -/
-theorem _root_.NativeRustcX64.Sym.Match.abs [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem _root_.NativeRustcX64.Sym.Match.abs [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Reg64} {fuel i : Nat} {t : Sym}
     (hc : (S.reg r).map (fun v ↦ Lin.check fuel v t) = some true) (ht : t.eval env = env.vars i) :
     Match env (S.setReg r (some (.var i))) m := by
@@ -50,7 +50,7 @@ theorem _root_.NativeRustcX64.Sym.Match.abs [Labels] {env : Env} {S : SState} {m
   rfl
 
 /-- **A register abstracted**, its value the reversal of `t`'s. -/
-theorem _root_.NativeRustcX64.Sym.Match.absRev [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem _root_.NativeRustcX64.Sym.Match.absRev [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Reg64} {fuel i : Nat} {t : Sym}
     (hc : (S.reg r).map (fun v ↦ Lin.checkRev fuel v t) = some true)
     (ht : (t.eval env).reverse = env.vars i) :
@@ -61,7 +61,7 @@ theorem _root_.NativeRustcX64.Sym.Match.absRev [Labels] {env : Env} {S : SState}
   rfl
 
 /-- A register's value, by `check`. -/
-theorem _root_.NativeRustcX64.Sym.Match.reg_check [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem _root_.NativeRustcX64.Sym.Match.reg_check [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Reg64} {fuel : Nat} {t : Sym}
     (hc : (S.reg r).map (fun v ↦ Lin.check fuel v t) = some true) :
     m.regs.get64 r = t.eval env := by

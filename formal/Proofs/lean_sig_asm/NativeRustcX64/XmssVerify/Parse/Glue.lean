@@ -45,7 +45,7 @@ public section
 /-! ## Memory after a block -/
 
 section
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A block's writes in an interval of region `ri`**: memory changed only there. -/
 theorem sameOutside_hull (hm : Match env S m) (hwf : env.WF) {ri : Nat} {B : BitVec 64}
@@ -67,7 +67,7 @@ theorem sameOutside_hull (hm : Match env S m) (hwf : env.WF) {ri : Nat} {B : Bit
     Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem getElem_wordBytes (v : BitVec 64) {i : Nat}
     (hi : i < (wordBytes (UInt64.ofBitVec v)).length) :
     (wordBytes (UInt64.ofBitVec v))[i] = byteOf v i := by
@@ -115,14 +115,14 @@ theorem bytesAt_words {d : DataMem} :
     exact this
 
 /-- A region pointer's value. -/
-theorem eval_ptr [Labels] {env : Env} {i : Nat} {b : BitVec 64} {n : Nat}
+theorem eval_ptr [Kraken.Labels] {env : Env} {i : Nat} {b : BitVec 64} {n : Nat}
     (h : env.regions[i]? = some (b, n)) (o : Int) :
     Sym.eval env (.ptr i o) = b + BitVec.ofInt 64 o := by
   show Env.base env i + _ = _
   rw [Env.base_eq h]
 
 /-- A pointer into the frame, region 0 its base. -/
-theorem eval_base [Labels] (r : Run) {env : Env} {i n : Nat}
+theorem eval_base [Kraken.Labels] (r : Run) {env : Env} {i n : Nat}
     (h : env.regions[i]? = some (r.base, n)) (o : Nat) :
     Sym.eval env (.ptr i (o : Int)) = r.off o := by
   rw [eval_ptr h, BitVec.ofInt_natCast]
@@ -130,7 +130,7 @@ theorem eval_base [Labels] (r : Run) {env : Env} {i n : Nat}
 
 /-! ## Registers kept -/
 
-theorem keepsRegs_regs [Labels] {env : Env} {rs : List Reg64} {S₀ S : SState}
+theorem keepsRegs_regs [Kraken.Labels] {env : Env} {rs : List Reg64} {S₀ S : SState}
     {m m' : MachineData} (hm : Match env S₀ m) (hm' : Match env S m')
     (h : keepsRegs rs S₀ S = true) : ∀ x ∈ rs, m'.regs.get64 x = m.regs.get64 x := by
   simp only [keepsRegs, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
@@ -176,10 +176,10 @@ theorem pc_next (r : Run) [Host] {st : MachineState} {a b : Nat} {ds : List Dire
   rfl
 
 /-- **A loop's exit test**: `X ≠ L` jumps back, `X = L` falls through. -/
-theorem loop_exit [Labels] {env : Env} {X : Sym} {L : Nat} {lab : Label} {next : Int64}
+theorem loop_exit [Kraken.Labels] {env : Env} {X : Sym} {L : Nat} {lab : Label} {next : Int64}
     {st : MachineState} (hpc : PcOk env (.cond (.not (.cmp .eq .W64 X (.lit L))) lab) next st)
     {v : Nat} (hv : X.eval env = BitVec.ofNat 64 v) (hv' : v < 2 ^ 64) (hL : L < 2 ^ 64) :
-    (v ≠ L → st.pc = Labels.label lab) ∧ (v = L → st.pc = next) := by
+    (v ≠ L → st.pc = Kraken.Labels.label! lab) ∧ (v = L → st.pc = next) := by
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, hv] at hpc
   constructor
   · intro h
@@ -197,7 +197,7 @@ theorem loop_exit [Labels] {env : Env} {X : Sym} {L : Nat} {lab : Label} {next :
 /-! ## The frame after a block -/
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}

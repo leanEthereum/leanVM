@@ -16,7 +16,7 @@ variable [Host] {k : Nat} {m : MachineData} {a : NativeRustcVm.Region} {s0 : TSt
 private theorem atQuery (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r i : Nat} {s : TState} {qs : List UInt64}
     (hh : Inner m a j r s qs i st.data) (hlt : i < nOf m r) (htot : qs.length + r = count m)
-    (hpc : st.pc = Labels.label label_7) :
+    (hpc : st.pc = Kraken.Labels.label! label_7) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
       Inner m a j r s qs i st'.data) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0#64) hh.ch.body.fr.kept
@@ -38,7 +38,7 @@ private theorem atQuery (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     rw [Nat.mod_eq_of_lt (by unfold queryCap at h8; omega), Nat.mod_eq_of_lt (by decide)] at he''
     omega
   change st'.pc = (if (reg st.data .r12 == reg st.data .r13) = true then
-    Labels.label label_12 else Host.addrOf (k + b9Offset + b9.length)) at pc
+    Kraken.Labels.label! label_12 else Host.addrOf (k + b9Offset + b9.length)) at pc
   have hp' : st'.pc = Host.addrOf (k + b9Offset + b9.length) := by simpa [hne] using pc
   have hsame : SameOutside st.data.dmem st'.data.dmem (InRange (samplerFrame m) 0) :=
     Transcript.sameOutside_low hwf hm (r := 0) rfl (by decide) (wr0_spec (by decide))
@@ -74,10 +74,10 @@ private theorem neg_step (n : Nat) : 0#64 - u (8 * n) - 8#64 = 0#64 - u (8 * (n 
 /-- The guarded append loop consumes precisely the first `n` disjoint fields of a
 192-bit challenge and leaves the inner loop only once its byte count reaches zero. -/
 theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     {st : MachineState} {j r i : Nat} {s : TState} {qs : List UInt64}
     (hh : Inner m a j r s qs i st.data) (hlt : i < nOf m r) (htot : qs.length + r = count m)
-    (hpc : st.pc = Labels.label label_7) :
+    (hpc : st.pc = Kraken.Labels.label! label_7) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b12Offset) ∧
       Inner m a j r s qs (nOf m r) st'.data) st := by
   let n := nOf m r
@@ -125,7 +125,7 @@ theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hword := NativeRustcVm.wordOf_of_wordAt hlowB
   rw [hsv .r13 rfl, hs0.negative, neg_step, hword] at hp2
   change st2.pc = (if 0#64 - u (8 * (i + 1)) + u (8 * n) = 0#64 then
-    Host.addrOf (k + b12Offset) else Labels.label label_7) at hp2
+    Host.addrOf (k + b12Offset) else Kraken.Labels.label! label_7) at hp2
   by_cases he : i + 1 = n
   · rw [he] at hnext
     refine .done _ ⟨?_, hnext⟩
@@ -140,7 +140,7 @@ theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       simp only [u, BitVec.toNat_ofNat] at hEq'
       rw [Nat.mod_eq_of_lt (by unfold queryCap at hnle; omega), Nat.mod_eq_of_lt (by unfold queryCap at hnle; omega)] at hEq'
       omega
-    have hp' : st2.pc = Labels.label label_7 := by simpa only [hz, ite_false] using hp2
+    have hp' : st2.pc = Kraken.Labels.label! label_7 := by simpa only [hz, ite_false] using hp2
     exact innerLoop hp h hqb hnext (by omega) htot hp'
 termination_by nOf m r - i
 

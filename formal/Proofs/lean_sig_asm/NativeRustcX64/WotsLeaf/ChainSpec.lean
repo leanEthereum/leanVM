@@ -42,13 +42,13 @@ def ChainKeep (x : List UInt8) (m : MachineData) : Prop :=
 
 /-- **At `b7`, chain 0**: the frame, what is kept, RAX zero, RBX `memset`, R12 `memcpy`, R14 the
 hasher. -/
-def AtChains [Labels] (x : List UInt8) (m : MachineData) : Prop :=
+def AtChains [Kraken.Labels] (x : List UInt8) (m : MachineData) : Prop :=
   x.length = 40 ∧ (∀ b ∈ x, b.toNat ≤ 15) ∧ r.Frame m ∧ r.ChainKeep x m ∧ RegIs m .rax 0 ∧
-    RegIs m .rbx (Labels.label "memset").toBitVec ∧
-    RegIs m .r12 (Labels.label "memcpy").toBitVec ∧ RegIs m .r14 (r.off 728)
+    RegIs m .rbx (Kraken.Labels.label! "memset").toBitVec ∧
+    RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧ RegIs m .r14 (r.off 728)
 
 /-- **At `b42`**: the frame, what is kept, the chain ends at `1560`. -/
-def AtEnds [Labels] (x : List UInt8) (m : MachineData) : Prop :=
+def AtEnds [Kraken.Labels] (x : List UInt8) (m : MachineData) : Prop :=
   r.Frame m ∧ r.ChainKeep x m ∧ BytesAt m.dmem (r.off 1560) (r.chainEnds x)
 
 end Run

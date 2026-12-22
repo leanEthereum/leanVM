@@ -49,8 +49,8 @@ private theorem In.cw_wf (h : In m0 ba b v) {d : MachineData} {ret : BitVec 64}
 
 /-- The selected placement calls 'column_weight', then multiplies its successful result. -/
 theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat} {pl : Placement}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat} {pl : Placement}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset)) (ha : A16 m0 ba b v i pl st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b10Offset) →

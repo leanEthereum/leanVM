@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Data.GTab
-public import LeanVM.Parameters.MulN
+public import Common.Generator.MulN
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 

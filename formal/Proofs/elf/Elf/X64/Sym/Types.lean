@@ -32,8 +32,14 @@ inductive BinOp
   8- or 16-bit register); 64-bit. -/
   | merge
   /-- The low and the high 64 bits of the carry-less product of the two 64-bit operands
-  (`Sym.clmul128`, the lanes of `PCLMULQDQ`'s result), truncated to the width. -/
+  (Kraken's `BitVec.clmul`, the lanes of `PCLMULQDQ`'s result), truncated to the width. -/
   | clmul | clmulhi
+  /-- Parallel bit deposit and extract (`PDEP`, `PEXT`; Kraken's `BitVec.pdep`, `BitVec.pext`): the
+  first operand is the source, the second the mask. -/
+  | pdep | pext
+  /-- The low bits of the first operand below the index given by the second's low byte; all of them
+  from the width (`BZHI`). -/
+  | bzhi
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
@@ -51,6 +57,12 @@ inductive UnOp
   | sext (w' : Width)
   /-- The `n` bytes of the value from byte `t`; 64-bit. -/
   | bytes (t n : Nat)
+  /-- The set bits (`POPCNT`) and the leading zeros (`LZCNT`) of the low bits of the width. -/
+  | popcnt | clz
+  /-- The trailing zeros (`TZCNT`) of the low bits of the width. -/
+  | ctz
+  /-- The index of the highest set bit (`BSR`), for a nonzero value. -/
+  | bsr
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/
@@ -89,8 +101,6 @@ inductive Sym
   | ptr (r : Nat) (off : Int)
   /-- A label's address. -/
   | label (l : Label)
-  /-- The address of a label's GOT slot, not the contents of that slot. -/
-  | gotSlot (l : Label)
   /-- The `n` bytes of the environment's memory at `off` in region `r`, little-endian. -/
   | load (r off n : Nat)
   /-- The `n` bytes of the environment's memory at `off` plus the value of `idx` in region `r`

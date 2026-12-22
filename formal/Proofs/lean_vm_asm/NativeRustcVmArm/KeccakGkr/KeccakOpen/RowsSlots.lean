@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 st : MachineData}
 
 /-- The callee's footprints follow from the opening's larger footprints. -/
@@ -162,7 +162,7 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
   exact ⟨hb.stackOk h.1 (by decide) hstack, segSz, rfl, hw.1, slotSz, slotSz.symm ▸ hcases,
     hsegAt, hwpAt, rows_extract he (rowSlotStart b) 50, slotSz.symm ▸ hAreas⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The two row destinations are within the opening's scratch row region. -/
 theorem row_dst_in (b : Bool) {q : BitVec 64}
     (hq : InRange (rowDst b m0) 1536 q) : (rowsR m0).Holds q := by
@@ -171,7 +171,7 @@ theorem row_dst_in (b : Bool) {q : BitVec 64}
   · have e : inRowA m0 + 1536#64 = comRowA m0 := NativeRustcVm.addr_add_add ..
     exact inRange_mono (e.symm ▸ hq) (show 1536 + 1536 ≤ 3072 by decide)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The `slot_weights` implementation computes the appropriate slice of the abstract slot row. -/
 theorem slot_row_model (b : Bool) {sl : Array EW} (h : sl.size = 64) (n : Nat) (c : KeccakClaimW) :
     NativeRustcVm.KeccakGkr.slotRow (rowSegment c n) c.weights (rowSlots b sl) =

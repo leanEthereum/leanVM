@@ -15,7 +15,7 @@ set_option linter.concreteInstances false
 
 public section
 
-abbrev PushClaimSpec [Host] := ∀ xs, Spec (Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel)
+abbrev PushClaimSpec [Host] := ∀ xs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel)
   (PushClaimPre xs) (PushClaimPost xs)
 
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
@@ -24,7 +24,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
     {s : TState} {t : MachineState} {next : Int64} {xs : Array ColumnClaimW} {pt : Array EW}
     {j id o : Nat} {v : EW} (hfr : St m0 80 t.data)
-    (hc : t.pc = Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
+    (hc : t.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
     (hts : TStateAt t.data.dmem (reg m0 .rdi) a s) (hxs : ClaimsWAt t.data.dmem (reg m0 .rcx) xs)
     (hcap : xs.size < claimCap) (hpt : EWsAt t.data.dmem (loc m0 2320) pt.toList) (hp : pt.size ≤ 63)
     (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7168) (hv : EWAt t.data.dmem (loc m0 o) v)

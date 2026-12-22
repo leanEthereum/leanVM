@@ -168,7 +168,7 @@ theorem extIn (hS : StackOk m inducedWeightStack) (hf : Fr m st)
     (hr : WhirIn m p n inducedWeightStack) : WhirIn st p n N :=
   ⟨hf.readable hr.1, hf.offStack hS hN hr.2⟩
 
-theorem frame_env [Labels] (hS : StackOk m inducedWeightStack) (hf : Fr m st) :
+theorem frame_env [Kraken.Labels] (hS : StackOk m inducedWeightStack) (hf : Fr m st) :
     (Env.ofMachine st [(fb m, 1296)]).WF ∧
       Match (Env.ofMachine st [(fb m, 1296)]) frS st := by
   obtain ⟨hm, hn, -⟩ := frame_ok hS stk.1
@@ -210,7 +210,7 @@ theorem call_keep (hS : StackOk m inducedWeightStack) (hf : Fr m st) {N o n lo h
     rw [hf.sp] at hp
     exact not_inRange_below (by omega) hp
 
-theorem block_fr [Labels] {env : Env} {S₀ S₁ : SState} (hS : StackOk m inducedWeightStack)
+theorem block_fr [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hS : StackOk m inducedWeightStack)
     (hf : Fr m st) (hm₀ : Match env S₀ st) (hm₁ : Match env S₁ st') (hwf : env.WF)
     (hd : st.dmem = env.mem0) (hk : keepsRegs S₀ S₁ (freeRegs slots) = true)
     {o n w : Nat} (hr : env.regions[0]? = some (a m o, n)) (hw : w ≤ n) (ho : o + w ≤ 1200)
@@ -220,7 +220,7 @@ theorem block_fr [Labels] {env : Env} {S₀ S₁ : SState} (hS : StackOk m induc
     (fun q hq i hi ↦ not_inRange_slot hS stk.1 (ho.trans (by decide))
       (slots_hi q hq) hi (.inl (ho.trans (slots_lo q hq))))
 
-theorem block_keep [Labels] {env : Env} {S₁ : SState} (hwf : env.WF) (hm : Match env S₁ st')
+theorem block_keep [Kraken.Labels] {env : Env} {S₁ : SState} (hwf : env.WF) (hm : Match env S₁ st')
     (hd : st.dmem = env.mem0) (hS : StackOk m inducedWeightStack)
     {o n lo hi : Nat} (hr : env.regions[0]? = some (a m o, n)) (ho : o < 1296) (hhi : hi ≤ 1296)
     (hmem : ∀ w ∈ S₁.mem, w.r = 0 ∧ (hi ≤ o + w.off ∨ o + w.off + w.n ≤ lo)) : Keep m st st' lo hi := by

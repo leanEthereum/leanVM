@@ -221,7 +221,7 @@ theorem write_payload (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   | i => sv m0 i
 
 omit [Host] in
-private theorem evalSlot [Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)}
+private theorem evalSlot [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (h : Holds rs V D m)
     {s : Sym} {i : Nat} (hi : (s, i) ∈ D) :
     UInt64.ofBitVec (s.eval (Env.ofMachine m rs)) = V i := h _ hi

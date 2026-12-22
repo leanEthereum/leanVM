@@ -20,7 +20,7 @@ theorem bytesOf_eq' {d : DataMem} {a : BitVec 64} {bs : List UInt8} {n : Nat} (h
   subst hl
   exact bytesOf_of_bytesAt h
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `sFr` describes a state of `LF`. -/
 theorem matchF {m0 m : MachineData} (hpre : WotsLeafPre m0) (hsp : m.regs.SP.toBitVec = frA m0)

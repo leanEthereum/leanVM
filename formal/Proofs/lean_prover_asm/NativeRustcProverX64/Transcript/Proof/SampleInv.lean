@@ -38,7 +38,7 @@ open LeanVM.Protocol.KeccakHash NativeProver.Transcript
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `transcript_sample`'s precondition. -/
 def SamplePre (m : MachineData) : Prop :=
@@ -78,7 +78,7 @@ def envAt [Host] (k : Nat) (m0 : MachineData) : Env :=
   Env.ofMachine m0 (regions m0) (fun _ => 0) (Host.addrOf (k + b2Offset + b2.length)).toBitVec
 
 /-- `SamplePre`'s addresses as numbers. -/
-structure Geo [Labels] (m0 : MachineData) : Prop where
+structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   s : 320 ≤ (rspOf m0).toNat
   s8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   f : (reg m0 .rdi).toNat + 240 ≤ 2 ^ 64
@@ -99,7 +99,7 @@ public section
 
 /-! ## Places -/
 
-theorem geo_of [Labels] {m0 : MachineData} (hpre : SamplePre m0) : Geo m0 := by
+theorem geo_of [Kraken.Labels] {m0 : MachineData} (hpre : SamplePre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, ⟨-, hrc, hrcs⟩, -, hf, -, ho, hfo, hfs, hos, hfrc⟩ := hpre
   have hb : (stackBelow m0 sampleStackSize).toNat = (rspOf m0).toNat - 320 :=
     Finalize.stackBelow_toNat hs
@@ -109,7 +109,7 @@ theorem geo_of [Labels] {m0 : MachineData} (hpre : SamplePre m0) : Geo m0 := by
   exact ⟨hs, hs8, hf, ho, hfo, hfs.imp id fun h => by omega, hos.imp id fun h => by omega, hrc,
     hrcs.imp id fun h => by omega, hfrc⟩
 
-theorem frAt_toNat [Labels] {m0 : MachineData} (g : Geo m0) :
+theorem frAt_toNat [Kraken.Labels] {m0 : MachineData} (g : Geo m0) :
     (frAt m0).toNat = (rspOf m0).toNat - 32 :=
   Finalize.toNat_sub_ofNat' (by have := g.s; omega)
 
@@ -130,18 +130,18 @@ theorem frAt_add (m0 : MachineData) (i : Nat) :
   have := (rspOf m0).isLt
   omega
 
-theorem mapped_frame [Labels] {m0 : MachineData} (hpre : SamplePre m0) :
+theorem mapped_frame [Kraken.Labels] {m0 : MachineData} (hpre : SamplePre m0) :
     Mapped m0.dmem (frAt m0) 40 := fun i hi => by
   rw [← stack_add]
   exact hpre.1.2.2 (288 + i) (by show 288 + i < 320 + 8; omega)
 
-theorem mapped_ret [Labels] {m0 : MachineData} (hpre : SamplePre m0) :
+theorem mapped_ret [Kraken.Labels] {m0 : MachineData} (hpre : SamplePre m0) :
     Mapped m0.dmem (rspOf m0) 8 := fun i hi => by
   rw [← frAt_add, ← stack_add]
   exact hpre.1.2.2 (288 + (32 + i)) (by show 288 + (32 + i) < 320 + 8; omega)
 
 /-- **The regions of a state that keeps the entry's bytes mapped** are well formed. -/
-theorem wf_regions [Labels] {m0 m : MachineData} (hpre : SamplePre m0)
+theorem wf_regions [Kraken.Labels] {m0 m : MachineData} (hpre : SamplePre m0)
     (hk : Kept m0.dmem m.dmem) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (Env.ofMachine m (regions m0) vars ret).WF := by
   have g := geo_of hpre
@@ -185,7 +185,7 @@ theorem match_entry [Host] {k : Nat} {m0 : MachineData} (g : Geo m0) :
 
 /-- **The addresses a block's writes cover**: each region's first bytes, as many as `writesIn`
 bounds. -/
-theorem written_regions [Labels] {m m0 : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem written_regions [Kraken.Labels] {m m0 : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {lims : List Nat} (hS : writesIn S.mem lims = true) {p : BitVec 64}
     (hw : Written (Env.ofMachine m (regions m0) vars ret) S p) :
     ((frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + lims.getD 0 0) ∨
@@ -211,7 +211,7 @@ theorem written_regions [Labels] {m m0 : MachineData} {vars : Nat → BitVec 64}
 
 /-- **The bytes a block zeroes**: where the writes into a region are zeros at the offsets `P`,
 its bytes are zero there and the environment's elsewhere. -/
-theorem get?_zeroed [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem get?_zeroed [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {P : Nat → Prop} [DecidablePred P] {f : Nat → Nat}
     (hw : ∀ j < sz, findWrite r j S.mem = if P j then some (.lit 0, f j) else none) {j : Nat}
@@ -295,13 +295,13 @@ theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + b3Offset) :=
 theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + b4Offset) :=
   b4_in_code.trans hp.1 (by simp [b4])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
 
-theorem lbl_2 (hp : Placed code k) : Labels.label label_2 = Host.addrOf (k + b2Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! label_2 = Host.addrOf (k + b2Offset) :=
   hp.label label_2_at
 
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b4Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b4Offset) :=
   hp.label label_3_at
 
 end

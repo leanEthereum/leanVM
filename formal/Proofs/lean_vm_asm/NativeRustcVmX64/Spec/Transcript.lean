@@ -93,7 +93,7 @@ def grindStack : Nat := 8 + 64 + 8 + absorbNonceStack
 def readCommitmentStack : Nat := 32 + 72 + 8 + readDigestStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Footprints -/
 

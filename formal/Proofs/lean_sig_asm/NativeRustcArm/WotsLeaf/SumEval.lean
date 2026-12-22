@@ -29,9 +29,9 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem nib_pure : ∀ n < 256,
     UnOp.apply (.ubfm 4 63) .W64 (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n / 16) ∧
     UnOp.apply (.ubfm 4 31) .W32 (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n / 16) ∧
@@ -40,12 +40,12 @@ theorem nib_pure : ∀ n < 256,
     BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 15) = BitVec.ofNat 64 (n % 16) := by
   decide +kernel
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem uxtb_small : ∀ s < 256,
     UnOp.apply (.extend ⟨.UXTB, .E0⟩) .W64 (BitVec.ofNat 64 s) = BitVec.ofNat 64 s := by
   decide +kernel
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem add32_small (a b : Nat) (h : a + b < 2 ^ 32) :
     BinOp.apply .add .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a + b) := by
   apply BitVec.eq_of_toNat_eq
@@ -56,7 +56,7 @@ theorem add32_small (a b : Nat) (h : a + b < 2 ^ 32) :
   rw [h1, h2, ← Nat.add_mod, Nat.mod_eq_of_lt (a := a + b) (by omega),
     Nat.mod_eq_of_lt (a := a + b) (by omega)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem nibVal_le (env : Env) (n : Nib) : nibVal env n ≤ 15 := by
   unfold nibVal
   have := (envByte env n.1 n.2.1).toNat_lt

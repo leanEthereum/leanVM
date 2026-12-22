@@ -20,7 +20,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **`ladder`'s contract.** -/
-theorem ladder_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost := by
+theorem ladder_spec (hp : Placed code k) : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost := by
   intro m hpre
   unfold NativeRustcVmX64.Vm.Ladder.entryLabel
   rw [hp.label NativeRustcVmX64.Vm.Ladder.entry_at]

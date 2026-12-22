@@ -44,7 +44,7 @@ theorem argOk_frame (g : Geo m0) {d : MachineData} {o : Nat} (ho' : o + 32 ≤ 2
   rw [g.offN (by omega), g.stk]
   omega
 
-theorem argOk_node [Labels] (A : Areas m0 a ns.length) {d : MachineData} {i : Nat}
+theorem argOk_node [Kraken.Labels] (A : Areas m0 a ns.length) {d : MachineData} {i : Nat}
     (hi : i < ns.length) (h : NodeAt d.dmem (off m0.regs.X1.toBitVec (40 * i)) ns[i]) :
     ArgOk m0 d (off m0.regs.X1.toBitVec (40 * i + 8)) ns[i].digest := by
   have hnw := A.nnw
@@ -61,7 +61,7 @@ variable [Host] {k : Nat}
 
 /-- **`hash_pair`** from the frame, its output at `80`. -/
 theorem call_hash
-    (hhp : Spec (Labels.label NativeRustcVmArm.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
+    (hhp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
     (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState} {st : MachineState}
     {env : Env} {nx : Int64} (hpc : PcOk env (.call NativeRustcVmArm.Vm.HashPair.entryLabel) nx st)
     (h : Mem0 m0 a ps s' st.data) (hx0 : st.data.regs.X0.toBitVec = off (fb m0) 80)
@@ -155,7 +155,7 @@ theorem call_hash
 
 /-- **`back_digest`** from the frame, its output at `40`. -/
 theorem call_back
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState} {st : MachineState}
     {env : Env} {nx : Int64}
@@ -238,7 +238,7 @@ theorem wf0 (hst : StackOk m0 climbLevelStack) {d : MachineData} (hf : Frame m0 
 
 omit [Host] in
 /-- `frS` describes the frame. -/
-theorem match_frS [Labels] (hst : StackOk m0 climbLevelStack) {d : MachineData}
+theorem match_frS [Kraken.Labels] (hst : StackOk m0 climbLevelStack) {d : MachineData}
     (hf : Frame m0 208 slots d) : Match (frameEnv m0 d 208 []) frS d :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
     (by rw [hf.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial

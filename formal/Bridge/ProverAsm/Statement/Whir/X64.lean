@@ -204,7 +204,7 @@ calls that allocate or dispatch may write; the vtable holding its `call` slot; t
 thread-local storage at `tb`, the `tls_index` at `tlsIndex` with offset `0` (local-dynamic), the thread's `IN_TASK` at
 `tb + dtpoff` clear; the memory `grind` reads besides its state (`GrindShared`, with the
 `WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's. -/
-def CalleesPre [Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell tlsIndex dtpoff : BitVec 64)
+def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell tlsIndex dtpoff : BitVec 64)
     (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   PanicFree S rs m ∧ TranscriptTier.RcAt m.dmem ∧ TablesAt m S (ts ++ calleeTables) ∧
     (∀ r ∈ rs, ApartTables r.1 r.2 (ts ++ calleeTables)) ∧
@@ -212,7 +212,7 @@ def CalleesPre [Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell tlsI
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize),
         (addrOf TranscriptTier.grindVtableLabel, 48)]) ∧
     WordAt m.dmem (addrOf TranscriptTier.grindVtableLabel + 40#64) 8
-      (label TranscriptTier.grindClaimSym).toBitVec.toNat ∧
+      (Kraken.label! TranscriptTier.grindClaimSym).toBitVec.toNat ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (tb + dtpoff) 1 0 ∧
     ∀ q, TranscriptTier.GrindShared pool wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q
@@ -297,7 +297,7 @@ point of `q_keccak`'s variables, its slices `64`; the layout of `2^μ` cells and
 lanes. The `ProverState`'s blocks and the taken heap blocks, which are `owned`, are live; the
 regions and those blocks are apart, off the stack, none of the runtime's; the scratches are none of
 them and none of the read-only data. -/
-def OpenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
@@ -331,7 +331,7 @@ hold its functions (`GotSlots`) and the workers' scratches some lines (`TlsScrat
 blocks stay live but the taken ones, the `ProverState`'s old buffers and the scratches' lines;
 `IN_TASK` is clear; memory changes only in the `ProverState`, those blocks, `IN_TASK` and where code
 that dispatches may write (`DispatchMem`, the scratches with what they regrow into among it). -/
-def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧ Saved m m' ∧ m'.df = false ∧
@@ -352,7 +352,7 @@ def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp
 and the local-dynamic access to `IN_TASK` through `tlsIndex` and `dtpoff`. -/
 def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
     Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label openLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
     (OpenPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a) (OpenPost rt S σ T pool wp tb dtpoff sc a)
 
 /-! ## The theorems -/

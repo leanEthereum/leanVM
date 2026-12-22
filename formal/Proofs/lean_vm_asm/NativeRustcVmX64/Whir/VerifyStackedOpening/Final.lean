@@ -20,7 +20,7 @@ open LeanVM.Parameters
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -51,7 +51,7 @@ theorem Outs.keepP (h : Parts a s layout target coefficients point slices cs z v
 end
 
 /-- Levels in the frame across a block writing it below their offset. -/
-theorem levels_keep [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem levels_keep [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 st 560 rest vars ret).WF)
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
@@ -79,7 +79,7 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
     (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b49Offset))
     (hA : AtB49 a s layout target cs value ls m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', AtCall a s layout target cs value ls m0 st'.data →
-      st'.pc = Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
+      st'.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st'.data = Host.addrOf (k + b50Offset) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -130,7 +130,7 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
       exact ⟨w0, w8, w16⟩
     · exact absurd hi (by simp)
   have harg := fw_reg hm1 (o := 8) (by omega) (r := .rax) (by decide +kernel) hA.rax
-  have hpc1' : st1.pc = Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
+  have hpc1' : st1.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b50Offset) :=
     ⟨hpc1.1, by rw [hpc1.2, Nat.add_assoc, b49_next]⟩
   refine cont st1 ⟨hok1, hout1, hfw1, hA.lad, hA.len, hlv1, hws, harg, ?_, ?_, ?_, ?_, ?_, ?_⟩ hpc1'
@@ -145,10 +145,10 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
 /-- **From the call of `whir_levels`** to the return. -/
 theorem call_whir (h : Parts a s layout target coefficients point slices cs z value m0)
     (hp : Placed code k)
-    (hwl : ∀ a s levels ba b claim, Spec (Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel)
+    (hwl : ∀ a s levels ba b claim, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel)
       (WhirLevelsPre a s levels ba b claim) (WhirLevelsPost a s levels b claim))
     {st : MachineState} (hc : AtCall a s layout target cs value ls m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st.data = Host.addrOf (k + b50Offset)) :
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hc.ok

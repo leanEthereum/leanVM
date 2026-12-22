@@ -41,7 +41,7 @@ theorem Fr.mono_outs {F N : Nat} {sl : List (Nat × XReg)} {kp : List XReg}
 
 omit [Host] in
 /-- The frame alone, as an environment. -/
-theorem Parts.frame_envO [Labels]
+theorem Parts.frame_envO [Kraken.Labels]
     (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : OFr m0 O st) :
     (Env.ofMachine st [(base m0 560, 560)]).WF ∧
@@ -90,7 +90,7 @@ theorem fail_b37 (hp : Placed code k)
 
 omit [Host] in
 /-- **The postcondition** from the exit. -/
-theorem post_of [Labels] {m' : MachineData}
+theorem post_of [Kraken.Labels] {m' : MachineData}
     (h0 : m'.regs.X0 = okWord ((verifyStackedOpening layout.stackLog m0.regs.X2.toNat
       (stackClaims layout target point coefficients cs z value)).run s).isSome)
     (hn : NextAt m'.dmem (tA m0) a ((verifyStackedOpening layout.stackLog m0.regs.X2.toNat

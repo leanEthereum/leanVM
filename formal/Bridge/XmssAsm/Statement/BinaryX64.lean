@@ -100,7 +100,7 @@ def VerifyConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
 
 /-- The conclusion of `WrapperBoolConfined` on the host `Host`, without its `Placed` hypotheses: the
 confined correctness, write framing and System V ABI preservation of `xmss_verify_bool`. -/
@@ -131,7 +131,7 @@ def WrapperBoolConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedInvalid` on the host `Host`, without its `Placed` hypothesis:
 `xmss_verify_checked` returns the error code of invalid arguments and changes no memory. -/
@@ -153,7 +153,7 @@ def WrapperCheckedInvalidOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedValidConfined` on the host `Host`, without its `Placed`
 hypotheses: the confined correctness, write framing and System V ABI preservation of
@@ -187,7 +187,7 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- The wrapper theorems that a linked ELF of `mode` concludes on the host `Host`: for each wrapper
 that `mode` includes, the conclusions of its confined theorems (`WrapperBoolConfinedOn` for

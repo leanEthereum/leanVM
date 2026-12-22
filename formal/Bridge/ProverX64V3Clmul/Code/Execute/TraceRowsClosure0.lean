@@ -1,0 +1,14 @@
+module
+
+public import Kraken.X64.Syntax
+public import Bridge.Elf.Infix
+public meta import Bridge.RustcIngest.X64
+
+/-!
+# Ingested rustc code: `parallel::for_each::<<lean_vm_core_x86v3clmul::cpu::trace::Rows<lean_vm_core_x86v3clmul::cpu::trace::Drow>>::append<<lean_vm_core_x86v3clmul::cpu::trace::RowSet>::append::{closure#3}>::{closure#2}>::{closure#0}`
+
+Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `ProverX64V3Clmul.Execute.TraceRowsClosure0.code` from the
+assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_x64_prover "Execute" "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvMs_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5traceINtBI_4RowsNtBI_4DrowE6appendNCNvMs0_BI_NtBI_6RowSet6appends1_0Es0_0E0BM_" "TraceRowsClosure0" "TraceRowsClosure0"

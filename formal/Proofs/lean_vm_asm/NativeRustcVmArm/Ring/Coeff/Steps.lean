@@ -36,7 +36,7 @@ theorem copy_window {r dst src : Nat} {w : Write} (h : w ∈ copy3 r dst src) :
   simp only [copy3, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl <;> exact ⟨rfl, by simp, by simp⟩
 
-theorem copy_element [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
+theorem copy_element [Kraken.Labels] {S : SState} (hm : Match (envB m0 p m) S m')
     {r dst src sz : Nat} {a : BitVec 64} {xs ys : List Write}
     (hr : (envB m0 p m).regions[r]? = some (a,sz)) (hd : dst+24 ≤ sz)
     (hw : S.mem = xs ++ copy3 r dst src ++ ys)
@@ -50,7 +50,7 @@ theorem copy_element [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
   have hload := KeccakGkr.load_ew (env := envB m0 p m) (r := 0) (o := src) hv
   simpa [Sym.eval, hload.1, hload.2.1, hload.2.2] using he
 
-theorem body_steady [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+theorem body_steady [Kraken.Labels] (h : P m0) (b : Body m0 p m) {S : SState}
     (hm : Match (envB m0 p m) S m') (hs : steady S) (hf : CFr m0 m') : Body m0 p m' := by
   have hm0 := body_match h b
   obtain ⟨_, h19, h20, h21, h22, _⟩ := hs
@@ -68,7 +68,7 @@ theorem body_call (b : Body m0 p m) (hf : CFr m0 m') (hcs : ∀ r, calleeSaved r
 theorem produced_len (hp : p < 8) (b : Nat) : ((rc m0 p).1.toList ++ prods m0 p b).length = 8*p+b := by
   rw [List.length_append, rc_length1 (by omega), prods_length]
 
-theorem put_product [Labels] (h : P m0) {j : Nat} (hj : j < 8) (d : MulD m0 p j m)
+theorem put_product [Kraken.Labels] (h : P m0) {j : Nat} (hj : j < 8) (d : MulD m0 p j m)
     {S : SState} (hm : Match (envB m0 p m) S m') {xs : List Write}
     (hw : S.mem = xs ++ copy3 1 (24*j) 216)
     (hxs : ∀ w ∈ xs, w.r = 0 ∧ 216 ≤ w.off ∧ w.off+w.n ≤ 240) : Produced m0 p (j+1) m' := by
@@ -92,9 +92,9 @@ theorem put_product [Labels] (h : P m0) {j : Nat} (hj : j < 8) (d : MulD m0 p j 
 variable [Host]
 
 theorem call_mul (h : P m0) (b : Body m0 p m)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} (hj : j < 8) {pc next : Int64}
-    (hpc : pc = Labels.label Vm.EWMul.entryLabel ∧ retOf m = next)
+    (hpc : pc = Kraken.Labels.label! Vm.EWMul.entryLabel ∧ retOf m = next)
     (h0 : m.regs.X0.toBitVec = atF m0 216) (h1 : m.regs.X1.toBitVec = fP m0 p)
     (h2 : m.regs.X2.toBitVec = atF m0 (24*j))
     (hg : GG m0 p 0 m) (ho : Produced m0 p j m) {R : MachineState → Prop}
@@ -125,7 +125,7 @@ theorem call_mul (h : P m0) (b : Body m0 p m)
 
 /-- First product: the previous block is the loop head, so there is no pending store. -/
 theorem step_head (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b2.IsInfixAt Host.prog i)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : Head m0 p m) {R : MachineState → Prop}
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : Head m0 p m) {R : MachineState → Prop}
     (cont : ∀ m', MulD m0 p 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+Vm.RingCoefficients.b2.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   have hwf := body_wf h b.toBody
@@ -144,7 +144,7 @@ theorem step_head (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b2.IsInfixAt Ho
 
 theorem step_mul (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S : SState}
     (hk : ds.IsInfixAt Host.prog i) (hx : exec ds midS = some (S, .call Vm.EWMul.entryLabel))
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : MulD m0 p j m)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : MulD m0 p j m)
     (hb : steady S) (hw : S.mem = copy3 1 (24*j) 216)
     (h0 : S.reg .X0 = some (.ptr 0 216)) (h1 : S.reg .X1 = some (.reg .X19))
     (h2 : S.reg .X2 = some (.ptr 0 (24*(j+1) : Nat))) {R : MachineState → Prop}
@@ -166,9 +166,9 @@ theorem step_mul (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S 
   rw [BitVec.ofInt_natCast]
 
 theorem call_sq (h : P m0) (b : Body m0 p m)
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     {j : Nat} (hj : j < 8) {pc next : Int64}
-    (hpc : pc = Labels.label Vm.EWSqIter.entryLabel ∧ retOf m = next)
+    (hpc : pc = Kraken.Labels.label! Vm.EWSqIter.entryLabel ∧ retOf m = next)
     (h0 : m.regs.X0.toBitVec = atF m0 192) (h1 : m.regs.X1.toNat = 8)
     (h2 : m.regs.X2.toBitVec = atF m0 216)
     (hg : GG m0 p j m) (ho : Produced m0 p 8 m)
@@ -210,7 +210,7 @@ theorem call_sq (h : P m0) (b : Body m0 p m)
     exact q.1 _ (h2 ▸ hv)
 
 omit [Host] in
-theorem commit_g [Labels] (h : P m0) {j : Nat} (hj : j < 8) (b : SqD m0 p j m)
+theorem commit_g [Kraken.Labels] (h : P m0) {j : Nat} (hj : j < 8) (b : SqD m0 p j m)
     {S : SState} (hm : Match (envB m0 p m) S m') {xs : List Write}
     (hw : S.mem = xs ++ copy3 0 (24*j) 192)
     (hxs : ∀ w ∈ xs, w.r = 0 ∧ 216 ≤ w.off ∧ w.off+w.n ≤ 240) : GG m0 p (j+1) m' := by
@@ -232,14 +232,14 @@ theorem commit_g [Labels] (h : P m0) {j : Nat} (hj : j < 8) (b : SqD m0 p j m)
     exact g_block h b.toBody hm hwin (by decide) ha (by omega) (b.g a ha)
 
 omit [Host] in
-theorem sq_regs [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
+theorem sq_regs [Kraken.Labels] {S : SState} (hm : Match (envB m0 p m) S m')
     (h0 : S.reg .X0 = some (.ptr 0 192)) (h1 : S.reg .X1 = some (.lit 8))
     (h2 : S.reg .X2 = some (.ptr 0 216)) :
     m'.regs.X0.toBitVec = atF m0 192 ∧ m'.regs.X1.toNat = 8 ∧ m'.regs.X2.toBitVec = atF m0 216 :=
   ⟨hm.regs .X0 _ h0, congrArg BitVec.toNat (hm.regs .X1 _ h1), hm.regs .X2 _ h2⟩
 
 theorem step_sq0 (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b10.IsInfixAt Host.prog i)
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     (b : MulD m0 p 7 m) {R : MachineState → Prop}
     (cont : ∀ m', SqD m0 p 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+Vm.RingCoefficients.b10.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
@@ -257,7 +257,7 @@ theorem step_sq0 (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b10.IsInfixAt Ho
 
 theorem step_sq (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S : SState}
     (hk : ds.IsInfixAt Host.prog i) (hx : exec ds midS = some (S, .call Vm.EWSqIter.entryLabel))
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost) (b : SqD m0 p j m)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost) (b : SqD m0 p j m)
     (hb : steady S) (hw : S.mem = copy3 0 216 (24*(j+1)) ++ copy3 0 (24*j) 192)
     (h0 : S.reg .X0 = some (.ptr 0 192)) (h1 : S.reg .X1 = some (.lit 8))
     (h2 : S.reg .X2 = some (.ptr 0 216)) {R : MachineState → Prop}

@@ -53,7 +53,7 @@ theorem Loc.keepMul (h : PreOk m0 segment weights slots) (hc : Ctx m0 0 d)
   intro o v ho
   exact fw_mul_keep h hc hp hout ho.bounds.1 (by have := ho.bounds.2; omega) (hl ho)
 
-theorem rowFrame [Labels] (h : PreOk m0 segment weights slots) {f : Nat → EW}
+theorem rowFrame [Kraken.Labels] (h : PreOk m0 segment weights slots) {f : Nat → EW}
     {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
     (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')

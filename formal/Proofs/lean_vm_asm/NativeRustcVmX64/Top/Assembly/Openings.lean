@@ -21,12 +21,12 @@ variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
 theorem keccak256WordsLeaf : ∀ a q rows,
-    Spec (label NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    Spec (Kraken.label! NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows) :=
   Sumcheck.Leaf.keccak256WordsLeaf_spec (placed_Keccak256WordsOfQueryOpenings hP) (memset hP)
     (keccakF hP)
 
-theorem queryOpenings : ∀ a s Q, Spec (label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+theorem queryOpenings : ∀ a s Q, Spec (Kraken.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
     (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) :=
   Sumcheck.QueryOpenings.queryOpenings_spec (placed_TStateQueryOpenings hP) (insD hP)
     (keccak256WordsLeaf hP) (climbLevel hP)

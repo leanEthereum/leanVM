@@ -17,7 +17,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : 
 
 /-- Sample the one or two new point coordinates into the frame at offset `1904`. -/
 theorem coords_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hsm : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsm : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     {xs h0 h1 h2 : Array EW} {s : TState} {m : MachineData}
     (heval : ∀ y s' m', AtEval a s0 g0 m0 xs y h0 h1 h2 s' m' →
@@ -61,11 +61,11 @@ theorem coords_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
 
 /-- The transition from the successful sumcheck to the first child evaluation. -/
 theorem children_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hpr : Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hsm : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsm : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     {c cl : EW} {xs : Array EW} {s : TState} {m : MachineData}
     (heval : ∀ y h0 h1 h2 s' m', AtEval a s0 g0 m0 xs y h0 h1 h2 s' m' →

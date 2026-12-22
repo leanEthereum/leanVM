@@ -53,7 +53,7 @@ theorem keeps_reg_some {Sy : SState} {rs : List Reg64} (h : Keeps Sy rs = true) 
   have := List.all_eq_true.mp h r hr
   simpa using this
 
-theorem keeps_reg [Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem keeps_reg [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -92,7 +92,7 @@ theorem fr_wf1 {o : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {a : BitVe
     intro x hx; rw [List.mem_singleton] at hx; subst hx; exact ⟨hma, hna⟩)
     (List.pairwise_pair.mpr hap)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte a block wrote** is in `R` or the stack: its writes in region 0 below `F`, those in
 the other regions inside `R` or the stack. -/
@@ -216,7 +216,7 @@ theorem Bd.of_read {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {
     Bd m0 F S slots R o' d' :=
   ⟨Frame.of_block hb.fr hwf hm hS hle, by rw [hm.dmem_eq hwf hmem]; exact hb.same⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** keeps a body where the callee changes bytes in `R` or the stack, but not the slots
 or the return address. -/
 theorem Bd.call (hb : Bd m0 F S slots R 0 d) (hs : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64)
@@ -227,12 +227,12 @@ theorem Bd.call (hb : Bd m0 F S slots R 0 d) (hs : Saved d d') (hrsp : rspOf d' 
   ⟨Frame.call_slots hb.fr hs hrsp hso hR hRr,
     fun q hq ↦ (hso q fun h ↦ hq (hRc q h)).trans (hb.same q hq)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- At a call: RSP the frame's base. -/
 theorem Bd.rsp0 (hb : Bd m0 F S slots R 0 d) : rspOf d = stackBelow m0 F := by
   rw [hb.fr.sp, off_zero]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The callee's stack**: inside the stack, apart from the frame. -/
 theorem Bd.callee (hb : Bd m0 F S slots R 0 d) (hst : StackOk m0 S) {n' : Nat}
     (hn' : F + n' ≤ S) {q : BitVec 64}
@@ -241,18 +241,18 @@ theorem Bd.callee (hb : Bd m0 F S slots R 0 d) (hst : StackOk m0 S) {n' : Nat}
       ¬ NativeRustcVm.InRange (stackBelow m0 F) (F + 8) q :=
   inRange_callee hb.rsp0 hst.2.1 hst.1 hn' h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Bd.stackOk (hb : Bd m0 F S slots R 0 d) (hst : StackOk m0 S) {n' : Nat}
     (hn' : F + n' ≤ S) : StackOk d n' :=
   stackOk_callee hst hb.fr.kept hb.rsp0 hn'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte at offset `j` of the frame is in it. -/
 theorem fb_in (hst : StackOk m0 S) (hFS : F ≤ S) {j : Nat} (hj : j < F + 8) :
     NativeRustcVm.InRange (stackBelow m0 F) (F + 8) (off (stackBelow m0 F) j) :=
   inRange_off_self hj (by have := frame_noWrap (F := F) hst hFS; unfold NativeRustcVm.NoWrap at this; omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** whose callee changes only its stack and `Ro`, apart from the frame, keeps a body. -/
 theorem Bd.call_apart (hb : Bd m0 F S slots R 0 d) (hst : StackOk m0 S) (hFS : F ≤ S)
     (hs : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64) {n' : Nat} (hn' : F + n' ≤ S)

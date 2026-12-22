@@ -32,7 +32,7 @@ abbrev acc (m : MachineData) (j : Nat) := indTot (mu m) (qs m) (quantum m) (pt m
 abbrev what (m : MachineData) (q : UInt64) := subspaceAt (mu m) q
 abbrev prod (m : MachineData) (j : Nat) (q : UInt64) (i : Nat) := indProd (pt m) (what m q) (acc m j).2 i
 
-abbrev Pre [Labels] (m : MachineData) := InducedWeightPre m ∧ mu m ≤ stackCap
+abbrev Pre [Kraken.Labels] (m : MachineData) := InducedWeightPre m ∧ mu m ≤ stackCap
 abbrev Goal (m : MachineData) (s : MachineState) :=
   s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ InducedWeightPost m s.data
 
@@ -181,7 +181,7 @@ theorem ProdBase.keep {j : Nat} {q : UInt64} (h : ProdBase m j q d) (hf : Fixed 
   rw [h2.sub (o' := 224) (n' := 248) (by decide) (by decide) i he]
   exact hv i hi
 
-theorem stepWrite [Labels] {e : Env} {s t : SState} (hS : StackOk m N)
+theorem stepWrite [Kraken.Labels] {e : Env} {s t : SState} (hS : StackOk m N)
     (hf : Fr m d) (hm : Match e s d) (hm' : Match e t d') (hwf : e.WF) (hd : d.dmem = e.mem0)
     (hr : e.regions[0]? = some (fb m, F + 8))
     (hregs : NativeRustcVmX64.Arrays.keepsRegs s t (.rsp :: NativeRustcVmX64.Arrays.freeRegs slots) = true)
@@ -195,7 +195,7 @@ theorem stepWrite [Labels] {e : Env} {s t : SState} (hS : StackOk m N)
       have := (slots_ok q hq).2
       omega)
 
-theorem keepBlock [Labels] {e : Env} {s : SState} {o n : Nat}
+theorem keepBlock [Kraken.Labels] {e : Env} {s : SState} {o n : Nat}
     (hm : Match e s d') (hwf : e.WF) {sz : Nat} (hr : e.regions[0]? = some (fb m, sz))
     (hle : o + n ≤ sz) (hw : ∀ w ∈ s.mem, w.r = 0 ∧ (w.off + w.n ≤ o ∨ o + n ≤ w.off)) :
     Keep m e.mem0 d'.dmem o n := fun i hi ↦ by
@@ -216,7 +216,7 @@ theorem keepCall {a n D o l : Nat} (hS : StackOk m N) (hsp : rspOf d = fb m)
   · exact not_inRange_callee hS hsp hD (by omega) hw
 
 theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S₀ S₁ : SState} {s : MachineState} {next : Int64} {R : MachineState → Prop} {D o n : Nat}
     (hfr : Fr m d) (hS : StackOk m N) (hD : F + D ≤ N) (hn : o + n ≤ 1232)
     (hwf : (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret).WF)

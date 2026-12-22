@@ -68,7 +68,7 @@ public section
 variable (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData)
 variable {a q rows m0}
 
-theorem geo [Labels] (h : RowsLeafPre a q rows m0) : Geo a q rows m0 :=
+theorem geo [Kraken.Labels] (h : RowsLeafPre a q rows m0) : Geo a q rows m0 :=
   ⟨h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1,
     h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
 
@@ -114,7 +114,7 @@ theorem rows_mapped (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) :
   rwa [off_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A block** writing only the output keeps `Cm`. -/
 theorem Cm.step {d : MachineData} (hc : Cm m0 d) {rs : List (BitVec 64 × Nat)} {S S' : SState} {d' : MachineData}

@@ -76,7 +76,7 @@ private theorem return_value (hp : Placed code k) (h : In m0 ba b v) {s : Machin
     exact hf.same p fun h ↦ h.elim (fun h ↦ hnot (.inr h)) False.elim
 
 private theorem ood_product (hp : Placed code k) (h : In m0 ba b v)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {s : MachineState} (pc : s.pc = Host.addrOf (k + b25Offset)) (hf : Fr1 m0 s.data)
     (a : EW) (ha0 : s.data.regs.X25 = a.c0) (ha1 : s.data.regs.X26 = a.c1) (ha2 : s.data.regs.X27 = a.c2)
     (sc : EW) (hsc : EWAt s.data.dmem (addr m0 176) sc)
@@ -95,8 +95,8 @@ private theorem ood_product (hp : Placed code k) (h : In m0 ba b v)
     ((hk .X27 rfl).trans ((reg_of ms (r := .X27) rfl rfl).trans ha2)) ht hr
 
 private theorem ood_eq (hp : Placed code k) (h : In m0 ba b v)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {s : MachineState} (pc : s.pc = Host.addrOf (k + b24Offset)) (hf : Fr1 m0 s.data)
     (hx21 : s.data.regs.X21 = m0.regs.X2) (hx22 : s.data.regs.X22 = m0.regs.X1)
     (a : EW) (ha0 : s.data.regs.X25 = a.c0) (ha1 : s.data.regs.X26 = a.c1) (ha2 : s.data.regs.X27 = a.c2)
@@ -164,8 +164,8 @@ private theorem ood_eq (hp : Placed code k) (h : In m0 ba b v)
 
 /-- The selected scale multiplies the OOD equality weight, completing the basis dot product. -/
 theorem finish (hp : Placed code k) (h : In m0 ba b v)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (pc : st.pc = Host.addrOf (k + b21Offset)) (he : End m0 ba b v st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ BasisWEvalPost b m0 s.data) st := by
   let W := ws v (xpt m0) v.cs.size
@@ -190,7 +190,7 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
       ((r .X27 (by simp)).trans he.acc.x27) _ hs hres
   by_cases hj : ba.count ≤ j
   · have p23 : s.pc = Host.addrOf (k + b23Offset) :=
-      (by simpa only [hj, decide_true, ↓reduceIte] using p : s.pc = Labels.label label_18).trans (hp.label label_18_at)
+      (by simpa only [hj, decide_true, ↓reduceIte] using p : s.pc = Kraken.Labels.label! label_18).trans (hp.label label_18_at)
     refine zeroScale hp h b23_in_code (by decide) run_b23 p23 hf (by decide) (o := 176) hj
       (by decide) (by decide +kernel) (next := .reg .X24) (by unfold ScaleWrites; decide +kernel)
       fun t ft pt mt _ hs ↦ run t pt ft (fun r _ ↦ reg_of mt (r := r) (v := .reg r) (by cases r <;> rfl) rfl) hs

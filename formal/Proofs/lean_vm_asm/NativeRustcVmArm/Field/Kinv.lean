@@ -123,13 +123,13 @@ theorem geo {m0 : MachineData} (hpre : KinvPre m0) : Geo m0 32 kinvStack :=
   ⟨hpre, rfl, by decide⟩
 
 omit [Host] in
-theorem keep [Labels] {d : MachineData} {S : SState} {st : MachineData}
+theorem keep [Kraken.Labels] {d : MachineData} {S : SState} {st : MachineData}
     (hm : Match (Env.ofMachine d []) S st) {r r' : XReg} (h : S.reg r = some (.reg r')) :
     st.regs.getXReg r = d.regs.getXReg r' :=
   UInt64.toBitVec_inj.mp (hm.regs r _ h)
 
 /-- **A block calling `kmul`**: X0 times the register `r1` the block moves to X1. -/
-theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) {m0 m1 : MachineData}
+theorem kmul_blk (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) {m0 m1 : MachineData}
     (hpre : KinvPre m0) {ds : List Directive} {j : Nat} {S' : SState} {r1 : XReg}
     (hk : ds.IsInfixAt Host.prog (k + j)) (hrun : exec ds regS = some (S', .call NativeRustcVmArm.Vm.Kmul.entryLabel))
     (hmem : S'.mem = []) (hsp : S'.sp = .sp) (hkeep : keepsExcept used S' = true)
@@ -159,7 +159,7 @@ theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel
 
 /-- **A block calling `kinv::sq`** with the count `c` in W1, after moving X0 or nothing to each of
 X19, X20, X21. -/
-theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmArm.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) {m0 m1 : MachineData}
+theorem sq_blk (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) {m0 m1 : MachineData}
     (hpre : KinvPre m0) {ds : List Directive} {j : Nat} {S' : SState} {c : Nat} {r19 r20 r21 : XReg}
     (hk : ds.IsInfixAt Host.prog (k + j)) (hrun : exec ds regS = some (S', .call NativeRustcVmArm.Vm.KinvSq.entryLabel))
     (hmem : S'.mem = []) (hsp : S'.sp = .sp) (hkeep : keepsExcept used S' = true)
@@ -202,12 +202,12 @@ theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmArm.Vm.KinvSq.entryLabel) 
   · exact (hq.2.2.1 .X21 rfl).trans e21
 
 /-- **`kinv` computes the inverse.** -/
-theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost := by
+theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost := by
   intro m0 hpre
   have g := geo hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.Kinv.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kinv.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.Kinv.entryOffset) NativeRustcVmArm.Vm.Kinv.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.Kinv.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kinv.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.Kinv.entryOffset) NativeRustcVmArm.Vm.Kinv.entry_at]
   refine prologue (used := used) (slots := slots) g (hb0 hp) run_b0 rfl (by decide +kernel)
     (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have e0 : st1.data.regs.X0 = m0.regs.X0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl)

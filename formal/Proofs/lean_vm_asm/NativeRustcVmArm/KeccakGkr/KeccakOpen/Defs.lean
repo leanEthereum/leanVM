@@ -36,7 +36,7 @@ def slots : List (Nat × XReg) :=
 abbrev wsOf (m : MachineData) : List Region :=
   [⟨tA m, tstateBytes⟩, ⟨oA m, outBytes⟩] ++ openScratchWrites (scA m)
 
-abbrev rsOf [Labels] (a : Region) (n : Nat) (m : MachineData) : List Region :=
+abbrev rsOf [Kraken.Labels] (a : Region) (n : Nat) (m : MachineData) : List Region :=
   [a, ewsRegion m.regs.X1.toBitVec n, ⟨m.regs.X3.toBitVec, claimBytes⟩,
     ⟨m.regs.X4.toBitVec, claimBytes⟩, ⟨scA m, weightsBytes⟩,
     ⟨off (scA m) weightsOff, weightsBytes⟩, ewsRegion (iwA m) keccakInputWords,
@@ -100,7 +100,7 @@ theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r
 
 theorem frame_le : 448 ≤ keccakOpenStack := by decide
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 st : MachineData}
 
 /-- The opening's read and write footprints. -/
@@ -113,23 +113,23 @@ theorem pre_areas (h : KeccakOpenPre a s inst first claim iw m0) :
 theorem pre_ts (h : KeccakOpenPre a s inst first claim iw m0) : TStateAt m0.dmem (tA m0) a s :=
   h.2.2.2.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_ts : (⟨tA m0, tstateBytes⟩ : Region) ∈ wsOf m0 := by simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_out : (⟨oA m0, outBytes⟩ : Region) ∈ wsOf m0 := by simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_eq : ewsRegion (eqA m0) 64 ∈ wsOf m0 := by simp [openScratchWrites]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_rows : ewsRegion (inRowA m0) 128 ∈ wsOf m0 := by simp [openScratchWrites]
 
 theorem mem_rc : rcRegion ∈ rsOf a inst.size m0 := by simp
 
 theorem mem_args : (⟨m0.regs.SP.toBitVec, 8⟩ : Region) ∈ rsOf a inst.size m0 := by simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem writes_ts {q : BitVec 64} (h : InRange (tA m0) tstateBytes q) : InAny (wsOf m0) q :=
   ⟨_, mem_ts, h⟩
 

@@ -11,9 +11,9 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 
 public section
 
-abbrev KernelSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev KernelSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 variable [Host] {a : NativeRustcVm.Region} {m0 : MachineData} {s0 : TState} {k : Nat}
 
@@ -23,8 +23,8 @@ abbrev weights (m : MachineData) := (NativeRustcVm.ewsOf m.dmem m.regs.X2.toBitV
 theorem localCall (h : BytecodeSharePre a s0 m0) {N o n : Nat} {st : MachineState} {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {next : Int64}
     {R : MachineState → Prop} (hf : FrameT m0 st.data) (hN : 672 + N ≤ bytecodeShareStack)
-    (hon : o + n ≤ 576) (spec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hon : o + n ≤ 576) (spec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → Changes st.data m' N (loc m0 o) n ∧ Saved st.data m')
     (cont : ∀ m', FrameT m0 m' → Q st.data m' →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →

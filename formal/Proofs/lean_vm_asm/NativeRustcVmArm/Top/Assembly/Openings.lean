@@ -25,25 +25,25 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem insD : ∀ ps, Spec (label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel)
+theorem insD : ∀ ps, Spec (Kraken.label! NativeRustcVmArm.Vm.TranscriptInsD.entryLabel)
     (InsDPre ps) (InsDPost ps) :=
   Sumcheck.InsD.insD_spec (placed_TranscriptInsD hP)
 
-theorem rowsLeaf : ∀ a q rows, Spec (label NativeRustcVmArm.Vm.RowsLeaf.entryLabel)
+theorem rowsLeaf : ∀ a q rows, Spec (Kraken.label! NativeRustcVmArm.Vm.RowsLeaf.entryLabel)
     (RowsLeafPre a q rows) (RowsLeafPost rows) :=
   Sumcheck.RowsLeaf.rowsLeaf_spec (placed_RowsLeaf hP)
 
-theorem climbLevel : ∀ a s ns, Spec (label NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
+theorem climbLevel : ∀ a s ns, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
     (ClimbLevelPre a s ns) (ClimbLevelPost a s ns) :=
   Sumcheck.ClimbLevel.climbLevel_spec (placed_TStateClimbLevel hP) (backDigest hP) (hashPair hP)
 
 theorem keccak256WordsLeaf : ∀ a q rows,
-    Spec (label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    Spec (Kraken.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows) :=
   Sumcheck.Leaf.keccak256WordsLeaf_spec (placed_Keccak256WordsOfQueryOpenings hP) (memset hP)
     (keccakF hP)
 
-theorem queryOpenings : ∀ a s Q, Spec (label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
+theorem queryOpenings : ∀ a s Q, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
     (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) :=
   Sumcheck.QueryOpenings.queryOpenings_spec (placed_TStateQueryOpenings hP) (insD hP)
     (keccak256WordsLeaf hP) (climbLevel hP) (memcpy hP)

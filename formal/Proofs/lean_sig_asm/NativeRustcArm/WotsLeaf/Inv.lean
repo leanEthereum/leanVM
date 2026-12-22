@@ -76,7 +76,7 @@ theorem stackBelow_toNat (m : MachineData) (h : 2928 ≤ m.regs.SP.toNat) :
 end
 public section
 
-theorem geo_of [Labels] {m0 : MachineData} (hpre : WotsLeafPre m0) : Geo m0 := by
+theorem geo_of [Kraken.Labels] {m0 : MachineData} (hpre : WotsLeafPre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, -, -, ho, -, hp, -, hk, -, hx, -, hg, hos, hps, hks, hxs, hgs, hop, hok, hox, hog, hpk, hpx, hkx, -⟩ :=
     hpre
   have hs' : 2928 ≤ m0.regs.SP.toNat := hs
@@ -100,7 +100,7 @@ theorem stk_toNat {m0 : MachineData} (g : Geo m0) :
   stackBelow_toNat m0 g.s
 
 /-- The frame and the stack below it are mapped at the entry. -/
-theorem mapped_frame0 [Labels] {m0 : MachineData} (hpre : WotsLeafPre m0) :
+theorem mapped_frame0 [Kraken.Labels] {m0 : MachineData} (hpre : WotsLeafPre m0) :
     Mapped m0.dmem (frA m0) 2336 := fun i hi => by
   have g := geo_of hpre
   have h := hpre.1.2.2 (592 + i) (by show 592 + i < 2928; omega)

@@ -14,7 +14,7 @@ namespace NativeRustcX64.Sym
 
 public section
 
-variable [Labels] {env : Env} {w : Width}
+variable [Kraken.Labels] {env : Env} {w : Width}
 
 /-- The carry flag as a value is Kraken's coercion of the flag. -/
 theorem low_carryBit (w : Width) (c : SBool) :

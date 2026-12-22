@@ -18,7 +18,7 @@ open NativeRustcVm.Layout (Same)
 
 @[expose] public section
 
-abbrev FirstSpec [Host] := ∀ inst seg ow, Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
+abbrev FirstSpec [Host] := ∀ inst seg ow, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FirstClaim.entryLabel)
   (FirstClaimPre inst seg ow) (FirstClaimPost inst seg ow)
 
 /-- Values live across the three payload copies. The initial weights already reside in scratch. -/

@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcVm.Data
 
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The address of the round constants. -/
 def rcAddr : BitVec 64 := rodataAddr .keccakRC
@@ -36,11 +36,11 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem rcAddr_eq : rcAddr = rodataAddr .keccakRC := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keccakRC_eq : NativeRustcVm.Data.keccakRC = LeanVM.Parameters.keccakRC := rfl
 
 /-- The round-constant region belongs to the verifier's read-only areas. -/

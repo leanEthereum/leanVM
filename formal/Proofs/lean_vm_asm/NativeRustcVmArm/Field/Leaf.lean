@@ -25,12 +25,12 @@ variable [Host]
 
 /-- **A straight-line function** meets its contract. -/
 theorem leaf_spec {l : Label} {k F : Nat} {ds : List Directive} {S' : SState}
-    (hk : ds.IsInfixAt Host.prog k) (hl : Labels.label l = Host.addrOf k) (hF : F % 16 = 0)
+    (hk : ds.IsInfixAt Host.prog k) (hl : Kraken.Labels.label! l = Host.addrOf k) (hF : F % 16 = 0)
     (hrun : exec ds (frameS F) = some (S', .ret)) (hkeep : keeps (frameS F) S' = true)
     (h30 : (S'.reg .X30 == some (.reg .X30)) = true) (hw : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ F)
     {Q : MachineData → MachineData → Prop}
     (hQ : ∀ m m', StackOk m F → Match (Env.ofMachine m [(stackBelow m F, F)]) S' m' → Q m m') :
-    Spec (Labels.label l) (fun m ↦ StackOk m F) (fun m m' ↦ Q m m' ∧
+    Spec (Kraken.Labels.label! l) (fun m ↦ StackOk m F) (fun m m' ↦ Q m m' ∧
       SameOutside m.dmem m'.dmem (InRange (stackBelow m F) F) ∧ Saved m m') := by
   intro m hpre
   obtain ⟨hal, hle, hmap⟩ := hpre

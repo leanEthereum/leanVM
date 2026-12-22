@@ -77,8 +77,8 @@ theorem b9_step (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : MachineS
 
 /-- **The loop**, from `Loop i` at `b10` to `End` at `b21`. -/
 theorem loop_run (hp : Placed code k) (h : In m0 ba b v)
-    (hcw : Spec (Labels.label NativeRustcVmArm.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
     (hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b21Offset) → End m0 ba b v st'.data →
       Eventually (step1 Host.exe) R st') :
     ∀ {d i : Nat} {st : MachineState}, d = v.cs.size - i → st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b10Offset) →

@@ -19,7 +19,7 @@ open NativeRustcVmX64.Tables.ColumnClaims (RegsAre)
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}
 
 /-- The frame's environment of a state of the frame is well formed. -/
 theorem wfF (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)

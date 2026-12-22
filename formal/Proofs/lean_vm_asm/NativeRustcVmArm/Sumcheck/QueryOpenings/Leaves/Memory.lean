@@ -25,9 +25,9 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An interval contained in a non-wrapping region also does not wrap. -/
 theorem leafNwOff {b : BitVec 64} {N o n : Nat} (h : NoWrap b N) (hn : o + n ≤ N) (hp : 0 < n) :
     NoWrap (off b o) n := by
@@ -73,7 +73,7 @@ theorem leafRangeStack (h : QueryOpeningsPre a s Q m0) {p : BitVec 64}
   exact not_frame_of_callee (n := frameBytes + keccak256WordsLeafStack) (F := frameBytes)
     (by omega) (Nat.le_add_right _ _) hp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem leafApartPoint {b c p : BitVec 64} {n k : Nat} (hb : NoWrap b n) (hc : NoWrap c k)
     (ha : Apart b n c k) (hp : InRange b n p) (hq : InRange c k p) : False := by
   rw [inRange_iff hb] at hp

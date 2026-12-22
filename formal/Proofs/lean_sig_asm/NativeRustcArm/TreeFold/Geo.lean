@@ -35,7 +35,7 @@ def OutStack (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   a.toNat + n ≤ sp0 m - 1200 ∨ sp0 m ≤ a.toNat
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `TreeFoldPre`'s addresses as numbers. -/
 structure Geo (m : MachineData) : Prop where

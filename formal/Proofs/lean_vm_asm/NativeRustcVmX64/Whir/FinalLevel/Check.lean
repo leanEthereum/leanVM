@@ -41,7 +41,7 @@ private theorem Keep.quiet {m d e : MachineData} (h : e.dmem = d.dmem) : Keep m 
   ⟨fun _ _ ↦ by rw [h], fun _ _ ↦ by rw [h], fun _ hh ↦ by rw [h]; exact hh⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData}
 
 private theorem blockKeep (c : Ctx a s level ba b w alphas m)
@@ -207,9 +207,9 @@ private theorem gotFrameBounds {sp slot : Nat} (hsp : 5232 ≤ sp)
     · exact .inr hargs
 
 private theorem prepareTable (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (htab : Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+    (htab : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
       (fun d ↦ SubspaceTablePre d ∧ (reg d .rsi).toNat ≤ stackCap) SubspaceTablePost)
-    (hmemcpy : Spec (Labels.label "memcpy") MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! "memcpy") MemcpyPre MemcpyPost)
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {rows : RowsW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (h : Opened a m st.data w folded qs rows t) :
     Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b15Offset) ∧ Ready (level := level) m st.data d.data) st := by
@@ -288,7 +288,7 @@ private theorem prepareTable (hp : Placed code k) (c : Ctx a s level ba b w alph
   have hmatch : Match ev copyS d2.data := by
     have hinit := match_ofMachine (m := d2.data) (regions := [(fa m, 2288), (gotAddr "memcpy", 8)])
       (vars := fun _ ↦ 0) (ret := ret14) (sregions := [2288, 8]) (known := [(.rsp, .ptr 0 8)])
-      (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 1, 0)])
+      (labels := []) (bounds := []) (aliases := [(.label "memcpy@GOTPCREL", 1, 0)])
       ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA (A := 24) (rest := [(gotAddr "memcpy", 8)])
         (vars := fun _ ↦ 0) (ret := ret14) hf2.frame, trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hinit.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "memcpy")
@@ -397,7 +397,7 @@ private theorem modelCheck (index mu lf : Nat) (b : BasisW) (w : WhirStateW)
 
 set_option maxHeartbeats 400000 in
 private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+    (hrow : ∀ a q rows mu, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
     {st e : MachineState} {folded : Array EW} {qs : Array UInt64} {rows : RowsW} {t : TState}
     (hpc : e.pc = Host.addrOf (k + b15Offset)) (h : Opened a m st.data w folded qs rows t)
@@ -602,7 +602,7 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
     change (reg d1.data .rax).toNat % 256 = (okWord checkVal).toNat at hV
     rw [hV]
     cases checkVal <;> rfl
-  change d2.pc = (if cAl.eval (argEnv m d1.data 2256 24 []) then Labels.label label_25
+  change d2.pc = (if cAl.eval (argEnv m d1.data 2256 24 []) then Kraken.Labels.label! label_25
     else Host.addrOf (k + b16Offset + b16.length)) at pc2
   rw [hbb] at pc2
   by_cases hv : checkVal = true
@@ -626,19 +626,19 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
       have hv' : eachRowFinal (reg m .rsi).toNat (mu m) alphas folded qs rows = false := Bool.eq_false_of_not_eq_true hv
       rw [hv']; rfl
     have hfalse : checkVal = false := Bool.eq_false_of_not_eq_true hv
-    have hpcF : d2.pc = Labels.label label_25 := by
+    have hpcF : d2.pc = Kraken.Labels.label! label_25 := by
       simpa only [hfalse, Bool.not_false, ite_true] using pc2
     exact none41 hp c hf2 (hpcF.trans (l25 hp)) hh
 
 /-- Authenticate the sampled rows, compute the residual table, and check the rows using
 the precise closure, α suffix and folded scalar slice from the native call. -/
 public theorem openAndCheck (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hqo : ∀ a s qs, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s qs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s qs) (QueryOpeningsPost a s qs))
-    (htab : Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+    (htab : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
       (fun d ↦ SubspaceTablePre d ∧ (reg d .rsi).toNat ≤ stackCap) SubspaceTablePost)
-    (hmemcpy : Spec (Labels.label "memcpy") MemcpyPre MemcpyPost)
-    (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+    (hmemcpy : Spec (Kraken.Labels.label! "memcpy") MemcpyPre MemcpyPost)
+    (hrow : ∀ a q rows mu, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hq : Queried a m st.data w folded qs t)

@@ -113,7 +113,7 @@ theorem wf1 (hS : StackOk m0 verifyLayerStack) {W : BitVec 64 → Prop} {o : Nat
     (List.pairwise_pair.mpr hap)
 
 /-- **A block keeps the frame's bytes** its writes miss. -/
-theorem frSame_blk [Labels] {d d' : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem frSame_blk [Kraken.Labels] {d d' : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (envB m0 d ex vars ret).WF)
     (hm : Match (envB m0 d ex vars ret) S d') (hin : writesIn S = true) {o n : Nat}
     (hon : o + n ≤ 3928) (hmiss : missB o n S = true) : FrSame m0 d.dmem d'.dmem o n := by
@@ -175,7 +175,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 abbrev pre_stack (h : VerifyLayerPre a s c m0) : StackOk m0 verifyLayerStack := h.1
 abbrev pre_rc (h : VerifyLayerPre a s c m0) : RcAt m0 verifyLayerStack := h.2.1
@@ -305,7 +305,7 @@ theorem Body.keep_ro (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
 /-- The multiplier's read-only second operand is the exact cubic `Y_INV`. -/
 theorem Body.yInv (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d) :
-    NativeRustcVm.EWAt d.dmem (Labels.label yInvL).toBitVec ⟨1, 0, 1⟩ :=
+    NativeRustcVm.EWAt d.dmem (Kraken.Labels.label! yInvL).toBitVec ⟨1, 0, 1⟩ :=
   hb.keep_ro h hWo (r := yInvRegion) (by simp) (pre_yInv h) (by change _ ≤ 24; decide)
 
 /-- The RMFE instance-weight call inherits the full embed table. -/

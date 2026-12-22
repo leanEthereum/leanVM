@@ -61,14 +61,14 @@ theorem LiveApart.of_kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (
 
 /-- The runtime's GOT slots survive a change of memory that keeps mapped memory mapped and writes
 none of their bytes. -/
-theorem GotSlots.of_sameOutside [Labels] {σ : RtState} {d d' : DataMem} {W : BitVec 64 → Prop}
+theorem GotSlots.of_sameOutside [Kraken.Labels] {σ : RtState} {d d' : DataMem} {W : BitVec 64 → Prop}
     (h : GotSlots σ d) (hw : SameOutside d d' W)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : GotSlots σ d' :=
   ⟨fun l hl ↦ ⟨WordAt.of_agree (h.1 l hl).1 fun i hi ↦ hw _ (hgot l hl i hi), (h.1 l hl).2⟩, h.2⟩
 
 /-- **The runtime's precondition after the caller's writes**: RSP unchanged, the mapped bytes
 kept, and memory changed only at bytes `W` that the runtime does not own, none of its GOT slots. -/
-theorem RtPre.of_same [Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     {W : BitVec 64 → Prop} (h : RtPre rt S σ m) (hr : rspOf m' = rspOf m)
     (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
     (hown : ∀ p, W p → ¬ σ.own p)
@@ -81,7 +81,7 @@ theorem RtPre.of_same [Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : M
 
 /-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
 memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
-theorem RtPre.of_push [Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :

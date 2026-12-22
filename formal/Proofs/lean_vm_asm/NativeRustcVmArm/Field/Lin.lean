@@ -189,7 +189,7 @@ def check (fuel : Nat) (a b : Sym) : Bool :=
 /-! ## Meaning -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A key's value: all ones, a register, or a product of `tbl`. -/
 def keyVal (env : Env) (tbl : List Entry) (key : Nat) : BitVec 64 :=

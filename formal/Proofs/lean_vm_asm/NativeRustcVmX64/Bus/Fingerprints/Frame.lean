@@ -16,11 +16,11 @@ set_option linter.concreteInstances false
 abbrev N := fingerprintsStack
 abbrev base (m : MachineData) := stackBelow m F
 abbrev out (m : MachineData) := reg m .rdi
-abbrev env [Labels] (m d : MachineData) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64 := 0) :=
+abbrev env [Kraken.Labels] (m d : MachineData) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64 := 0) :=
   frameEnv m d F rs (fun _ ↦ 0) ret
-abbrev inputEnv [Labels] (m d : MachineData) (a : BitVec 64) (n : Nat) (ret : BitVec 64 := 0) :=
+abbrev inputEnv [Kraken.Labels] (m d : MachineData) (a : BitVec 64) (n : Nat) (ret : BitVec 64 := 0) :=
   env m d [(a, n)] ret
-abbrev argsEnv [Labels] (m d : MachineData) := inputEnv m d (rspOf m + 8#64) 24
+abbrev argsEnv [Kraken.Labels] (m d : MachineData) := inputEnv m d (rspOf m + 8#64) 24
 
 structure BF (m : MachineData) (o : Nat) (d : MachineData) : Prop where
   frame : Frame m F slots o d
@@ -44,20 +44,20 @@ theorem frame_le : F ≤ N := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 theorem dot_le : F + dotStack ≤ N := le_rfl
 
-theorem args_alias [Labels] : AllOf (fun p ↦ p.1.eval (argsEnv m d) =
+theorem args_alias [Kraken.Labels] : AllOf (fun p ↦ p.1.eval (argsEnv m d) =
     (argsEnv m d).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases :=
   ⟨alias_arg 0, alias_arg 1, alias_arg 2, trivial⟩
 
 theorem BF.sp0 (h : BF m 0 d) : rspOf d = base m := by rw [h.frame.sp, off_zero]
 
-theorem input_match [Labels] (h : BF m 8 d) {r : Reg64} {a : BitVec 64} {n : Nat} {ret : BitVec 64}
+theorem input_match [Kraken.Labels] (h : BF m 8 d) {r : Reg64} {a : BitVec 64} {n : Nat} {ret : BitVec 64}
     (hr : reg d r = a) : Match (inputEnv m d a n ret) (inputS r n) d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, known_ptr rfl hr, trivial⟩ trivial trivial trivial
 
-theorem args_match [Labels] (h : BF m 8 d) : Match (argsEnv m d) argsS d :=
+theorem args_match [Kraken.Labels] (h : BF m 8 d) : Match (argsEnv m d) argsS d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial args_alias
 
-theorem BF.advance [Labels] (hst : StackOk m N) (h : BF m o d)
+theorem BF.advance [Kraken.Labels] (hst : StackOk m N) (h : BF m o d)
     {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState} {p : Option Reg64} {o' lo hi : Nat}
     (hwf : (env m d rs ret).WF) (hm : Match (env m d rs ret) s d') (hs : Shape p o' lo hi s)
     (hp : ∀ r, p = some r → (env m d rs ret).base 1 = reg d r) : BF m o' d' := by
@@ -79,13 +79,13 @@ theorem BF.advance [Labels] (hst : StackOk m N) (h : BF m o d)
   exact inRange_frame_stack hst.2.1 hst.1 frame_le
     (written_low hwf (fun w hw ↦ (hs.2.2 w hw).1) (belowRet_of_mid hs.1) hw)
 
-theorem BF.advance_input [Labels] (hst : StackOk m N) (h : BF m o d)
+theorem BF.advance_input [Kraken.Labels] (hst : StackOk m N) (h : BF m o d)
     {a : BitVec 64} {n : Nat} {ret : BitVec 64} {s : SState} {p : Option Reg64} {o' lo hi : Nat}
     (hwf : (inputEnv m d a n ret).WF) (hm : Match (inputEnv m d a n ret) s d') (hs : Shape p o' lo hi s)
     (hp : ∀ r, p = some r → a = reg d r) : BF m o' d' :=
   h.advance hst hwf hm hs hp
 
-theorem BF.keep_arg [Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 3)
+theorem BF.keep_arg [Kraken.Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 3)
     (ho : EWsOk m (out m) 3 N) (hap : NativeRustcVm.Apart (out m) 72 (rspOf m + 8#64) 24)
     {i : Nat} (hi : i < 3) : (argsEnv m d).load 1 (8 * i) 8 = stackArg m i := by
   rw [Arrays.load8_eq]
@@ -110,7 +110,7 @@ theorem BF.keep_slice (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 3
   congrArg List.toArray (NativeRustcVm.ewsOf_congr
     (Arrays.same_of_apart h.change hst ha.1.2 ha.2 (Arrays.apart_symm hap) ho.1.2))
 
-theorem BF.keep_local [Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
+theorem BF.keep_local [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
     {p : Option Reg64} {o' lo hi j : Nat} {x : EW}
     (hwf : (env m d rs ret).WF) (hm : Match (env m d rs ret) s d') (hs : Shape p o' lo hi s)
     (hj : 8 ≤ j) (hend : j + 24 ≤ F) (hsep : j + 24 ≤ lo ∨ hi ≤ j)
@@ -122,7 +122,7 @@ theorem BF.keep_local [Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} 
   exact hm.get?_mem0 hwf (not_written0 hwf hm (writesIn_of_mid hs.1) (by omega) fun w hw _ ↦ by
     rcases (hs.2.2 w hw).2 with hlow | ⟨h1, h2⟩ <;> omega)
 
-theorem write_ew [Labels] {ev : Env} {s : SState} (hm : Match ev s d) {r j n : Nat} {a : BitVec 64}
+theorem write_ew [Kraken.Labels] {ev : Env} {s : SState} (hm : Match ev s d) {r j n : Nat} {a : BitVec 64}
     (ha : ev.regions[r]? = some (a, n)) (hj : j + 24 ≤ n) {ws : List (Nat × Sym)} (hw : Wrote r ws s)
     {x y z : Sym} (hw' : ∀ p ∈ words j x y z, p ∈ ws) :
     EWAt d.dmem (off a j) (ewArg (x.eval ev) (y.eval ev) (z.eval ev)) := by
@@ -131,7 +131,7 @@ theorem write_ew [Labels] {ev : Env} {s : SState} (hm : Match ev s d) {r j n : N
     wordAt_write_eq hm ha (by omega) y (hw.find (hw' _ (by simp [words]))) rfl,
     wordAt_write_eq hm ha (by omega) z (hw.find (hw' _ (by simp [words]))) rfl⟩
 
-theorem copied [Labels] {a : BitVec 64} {n j i : Nat} {ret : BitVec 64} {s : SState}
+theorem copied [Kraken.Labels] {a : BitVec 64} {n j i : Nat} {ret : BitVec 64} {s : SState}
     (hm : Match (inputEnv m d a n ret) s d') {ws : List (Nat × Sym)} (hw : Wrote 0 ws s)
     (hw' : ∀ p ∈ copyWords j i, p ∈ ws) (hj : j + 24 ≤ F + 8) :
     EWAt d'.dmem (off (base m) j) (ewOf d.dmem (off a i)) := by
@@ -141,7 +141,7 @@ theorem copied [Labels] {a : BitVec 64} {n j i : Nat} {ret : BitVec 64} {s : SSt
   exact write_ew (r := 0) (a := base m) (n := F + 8) (j := j)
     (x := .load 1 i 8) (y := .load 1 (i + 8) 8) (z := .load 1 (i + 16) 8) hm rfl hj hw hw'
 
-theorem base_written [Labels] {a : BitVec 64} {n j k : Nat} {ret : BitVec 64} {s : SState}
+theorem base_written [Kraken.Labels] {a : BitVec 64} {n j k : Nat} {ret : BitVec 64} {s : SState}
     (hm : Match (inputEnv m d a n ret) s d') {ws : List (Nat × Sym)} (hw : Wrote 0 ws s)
     (hw' : ∀ p ∈ baseWords j k, p ∈ ws) (hj : j + 24 ≤ F + 8) :
     EWAt d'.dmem (off (base m) j) ⟨UInt64.ofNat k, 0, 0⟩ :=

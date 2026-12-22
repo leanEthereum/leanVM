@@ -38,12 +38,12 @@ open NativeRustcX64
 
 /-- `memcpy`'s contract with the scratch stack. -/
 def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (label "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memset`'s contract with the scratch stack. -/
 def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (label "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false)
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
@@ -63,7 +63,7 @@ def MemmovePost (m m' : MachineData) : Prop :=
 
 /-- `memmove`'s contract with the scratch stack. -/
 def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (label "memmove") (fun m ↦ MemmovePre S m ∧ m.df = false)
+  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ m.df = false)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory
@@ -81,7 +81,7 @@ def BcmpPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `bcmp`'s contract. -/
 def BcmpSpec [Host] (S : Nat) : Prop :=
-  Spec (label "bcmp") (BcmpPre S) (BcmpPost S)
+  Spec (Kraken.label! "bcmp") (BcmpPre S) (BcmpPost S)
 
 /-- A wake on a futex, `syscall(SYS_futex, addr, op, n)` (RDI, RSI, RDX, RCX) with `op` a wake,
 `FUTEX_WAKE` (`1`) with or without `FUTEX_PRIVATE_FLAG` (`128`). -/
@@ -95,30 +95,31 @@ def NoEffectPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `syscall`'s contract on a futex wake. -/
 def FutexWakeSpec [Host] (S : Nat) : Prop :=
-  Spec (label "syscall") (fun m ↦ FutexWakePre S m ∧ m.df = false)
+  Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ m.df = false)
     (fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false)
 
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
 points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
 `tb` plus the offset. The call may allocate the block on the thread's first access, in the
-runtime's memory. -/
+runtime's memory: it becomes the runtime's (`σ'.own`), never a block handed to the program, so the
+live blocks are unchanged. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, Spec (label "__tls_get_addr")
+  ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
       m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
 stated. -/
 def Log10Spec [Host] (S : Nat) : Prop :=
-  Spec (label "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
+  Spec (Kraken.label! "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
 stack. EAX (`0`, or an error that `register` ignores) is not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false)
 
 end

@@ -83,14 +83,14 @@ theorem copy_slice {r : Run} {d d' : DataMem} {o o' n c : Nat} {bs : List UInt8}
 
 /-! ## Writes -/
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The newest write covering each of the `n` bytes at `o` in region `r` is `v`'s, from its byte
 0 (decided on a literal state). -/
 @[expose] def covers (ws : List Write) (r o n : Nat) (v : Sym) : Bool :=
   (List.range n).all fun i ↦ findWrite r (o + i) ws == some (v, i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_of_covers {ws : List Write} {r o n : Nat} {v : Sym}
     (h : covers ws r o n v = true) : ∀ i < n, findWrite r (o + i) ws = some (v, i) := by
   intro i hi
@@ -138,7 +138,7 @@ theorem bytesAt_write_val {env : Env} {S : SState} {m : MachineData} (hm : Match
       | none => false
     | none => false
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `movzwl` then `movw` store a 2-byte load's bytes. -/
 theorem byteOf_movw (x : BitVec 64) {u : Nat} (hu : u < 2) :
     byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)) u = byteOf x u := by
@@ -232,7 +232,7 @@ theorem allOf_append {α : Type} {P : α → Prop} :
   | [], _, _, hb => hb
   | _ :: _, _, ha, hb => ⟨ha.1, allOf_append ha.2 hb⟩
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 theorem eval_ptr0 (m : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) (o : Nat) :
     (Sym.ptr 0 o).eval (r.env m vars ret) = r.off o := by
@@ -256,7 +256,7 @@ theorem regIs_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S 
 /-- A register holding a raw indirect-call target. -/
 theorem regIs_label {env : Env} {m : MachineData} {S : SState} (hm : Match env S m)
     {y : Reg64} {l : Label} (h : S.reg y = some (.label l)) :
-    Run.RegIs m y (Labels.label l).toBitVec :=
+    Run.RegIs m y (Kraken.Labels.label! l).toBitVec :=
   hm.regs y _ h
 
 /-- **A register a block keeps.** -/
@@ -267,7 +267,7 @@ theorem regIs_reg {m m' : MachineData} {regions : List (BitVec 64 × Nat)} {vars
   rw [hm.regs y _ h]
   exact hv
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A callee-saved register after a call.** -/
 theorem RegIs.of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64}
     (hy : calleeSaved y = true) {v : BitVec 64} (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -308,7 +308,7 @@ end
 
 public section
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 theorem frame_write_load {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hm : Match (r.env m vars ret) S m') {o o' n : Nat} (ho : o + n ≤ frameRegion)
@@ -344,20 +344,20 @@ theorem load_word {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
   show Env.load _ 0 o 8 = _
   rw [Env.load_of_bytesAt (NativeRustc.length_wordBytes _) h, ofInt_ofBytes_wordBytes]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toBitVec_toUInt64 {n : Nat} : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
 
 end
 
 public section
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 theorem pc_cond {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Labels.label l else next := h
+    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Kraken.Labels.label! l else next := h
 
 theorem pc_true {env : Env} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Labels.label l := h
+    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Kraken.Labels.label! l := h
 
 theorem pc_false {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond (.lit false) l) next st) : st.pc = next := h
@@ -390,7 +390,7 @@ theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Xmss.XmssVerify.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

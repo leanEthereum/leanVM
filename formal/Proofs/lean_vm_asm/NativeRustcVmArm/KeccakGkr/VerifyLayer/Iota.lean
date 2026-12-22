@@ -21,7 +21,7 @@ open NativeRustcVmArm.Bus.Gkr (reg_of reg_lit)
 public section
 
 /-- The successful first check leaves the transcript and product untouched. -/
-structure AfterIota [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : Array EW)
+structure AfterIota [Kraken.Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : Array EW)
     (s₁ : TState) (m : MachineData) : Prop where
   frame : Body m0 m
   inputs : BeforeLocal m0 m0.dmem m.dmem
@@ -76,7 +76,7 @@ private def BitHead (m : MachineData) (wb : BitVec 64) (rc : UInt64) (i : Nat) :
 
 private def preserved : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
 
-private theorem pair_match [Labels] {m : MachineData} {wb : BitVec 64} {rc : UInt64} {i : Nat}
+private theorem pair_match [Kraken.Labels] {m : MachineData} {wb : BitVec 64} {rc : UInt64} {i : Nat}
     (hh : BitHead m wb rc i) : Match (Env.ofMachine m [(wb, 48)]) bitsS m := by
   unfold bitsS
   refine match_init (fun _ _ ↦ rfl) ?_ rfl rfl ?_ (fun _ _ h ↦ by cases h)
@@ -127,7 +127,7 @@ private def bitTerm (r mask : XReg) (o : Nat) : Sym :=
 
 private theorem bits_step {d : List Directive} {j next : Nat} {l : Label}
     (placed : d.IsInfixAt Host.prog (k + j)) (he : exec d bitsS = some (bitEnd, .cond bitCond l))
-    (hnext : j + d.length = next) (hl : Labels.label l = Host.addrOf (k + j))
+    (hnext : j + d.length = next) (hl : Kraken.Labels.label! l = Host.addrOf (k + j))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) {wb : BitVec 64}
     (hwf : (Env.ofMachine st.data [(wb, 48)]).WF)
     {rc : UInt64} {i : Nat} (hi : i < 32) (hh : BitHead st.data wb rc i)
@@ -209,7 +209,7 @@ private theorem bits_step {d : List Directive} {j next : Nat} {l : Label}
 
 private theorem bits_loop {d : List Directive} {j next : Nat} {l : Label}
     (placed : d.IsInfixAt Host.prog (k + j)) (he : exec d bitsS = some (bitEnd, .cond bitCond l))
-    (hnext : j + d.length = next) (hl : Labels.label l = Host.addrOf (k + j))
+    (hnext : j + d.length = next) (hl : Kraken.Labels.label! l = Host.addrOf (k + j))
     {m : MachineData} {wb : BitVec 64} {ws : Array EW} (hsize : 64 ≤ ws.size)
     (nw : NoWrap wb (24 * ws.size)) (hw : EWsAt m.dmem wb ws.toList) (rc : UInt64)
     {R : MachineState → Prop}
@@ -351,7 +351,7 @@ private theorem match_external {m : MachineData} {b : BitVec 64} {n : Nat} {w : 
       (m.regs.getXReg r).toBitVec = v.eval (Env.ofMachine m [(base m0 frameBytes, frameBytes), (b, n)]))
     (ht : w = true → b.toNat % 16 = 0)
     (hl : ∀ l r, ls.lookup l = some r →
-      (Env.ofMachine m [(base m0 frameBytes, frameBytes), (b, n)]).base r = (Labels.label l).toBitVec)
+      (Env.ofMachine m [(base m0 frameBytes, frameBytes), (b, n)]).base r = (Kraken.Labels.label! l).toBitVec)
     (hd : ∀ x t, (x,t) ∈ bounds →
       (x.eval (Env.ofMachine m [(base m0 frameBytes, frameBytes), (b, n)])).toNat < t)
     (ha : ∀ x r o, as'.lookup x = some (r, o) →
@@ -495,7 +495,7 @@ private theorem first_check (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     have c1 := compare_limb (sz := 24) t1 (NativeRustcVm.ewAt_iff.mp (value h1.inputs)).2.1
       ((reg_of hm1 (r := .X21) (r' := .X21) rfl).trans hproj1)
     have z1 := branch_at hc2
-    have rejoin {u : MachineState} (pc : u.pc = Labels.label label_37) (hb : Body m0 u.data)
+    have rejoin {u : MachineState} (pc : u.pc = Kraken.Labels.label! label_37) (hb : Body m0 u.data)
         (hz : u.data.regs.X0 = 0) (hn : x ≠ c.value) : Eventually (step1 Host.exe) (Goal a s c m0) u := by
       refine exit hp h (pc.trans (hp.label label_37_at)) hb ?_ fun _ _ he ↦ by rw [bad hn] at he; cases he
       rw [bad hn]; exact hz
@@ -581,9 +581,9 @@ private theorem block_ts (h : VerifyLayerPre a s c m0) {m m' : MachineData} {S :
     (hm.sameOutside hwf)
 
 private theorem local_mul (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {o p q : Nat} (ho : o + 24 ≤ localBytes) (hp : p + 24 ≤ frameBytes) (hq : q + 24 ≤ frameBytes)
-    {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = loc m0 o)
     (h1 : st.data.regs.X1.toBitVec = loc m0 p) (h2 : st.data.regs.X2.toBitVec = loc m0 q)
     {x y : EW} (hx : EWAt st.data.dmem (loc m0 p) x) (hy : EWAt st.data.dmem (loc m0 q) y)
@@ -657,8 +657,8 @@ private theorem write_word {m m' : MachineData} {S : SState} {rs : List (BitVec 
 sym_block e26Fr := exec b26 frS
 
 private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hSum : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hSum : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
     {p : Array EW} {s₁ : TState} (hread : (readScalars 47).run s = some (p,s₁))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hi : IotaLive m0 a c p s₁ st.data)
@@ -725,7 +725,7 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       change (cA m0).toNat + claimBytes ≤ (stackBelow st1.data sumEStack).toNat ∨
         (stackBelow st1.data sumEStack).toNat + sumEStack ≤ (cA m0).toNat at ha
       omega
-  have hcall : st1.pc = Labels.label NativeRustcVmArm.Vm.SumE.entryLabel ∧
+  have hcall : st1.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b26Offset) := by simpa only [PcOk, Nat.add_assoc, b25_next] using hc1
   refine sum_call h hb1 hSum (o := 2824) (by decide) hcall (hm1.regs .X0 (.ptr 0 2824) rfl)
     hn hMuSize (h1.symm ▸ hM) hs fun m2 hb2 hsum hg2 hk2 hm2 ↦ ?_
@@ -741,7 +741,7 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     have hsp : st3.data.regs.SP.toBitVec = base m0 frameBytes + BitVec.ofNat 64 0 := hm3.sp
     rw [NativeRustcVm.addr_add_zero] at hsp; exact hsp.trans hb2.sp.symm))
     (Bus.KeepRegs.of_block hm3 rfl)
-  have hc : st3.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st3.data = Host.addrOf (k + b27Offset) :=
+  have hc : st3.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st3.data = Host.addrOf (k + b27Offset) :=
     by simpa only [PcOk, Nat.add_assoc, b26_next] using hc3
   refine local_mul h hb3 hMul (o := 1744) (p := 1328) (q := 2824) (by decide) (by decide) (by decide)
     hc (hm3.regs .X0 (.ptr 0 1744) rfl) (hm3.regs .X1 (.ptr 0 1328) rfl) (hm3.regs .X2 (.ptr 0 2824) rfl)
@@ -803,7 +803,7 @@ private theorem weights_of_live (h : VerifyLayerPre a s c m0) {m : MachineData}
 private def rcIndex (n : Nat) (x : Sym) : Sym := .bin .sub .W64 (.lit n) x
 
 omit [Host] in
-private theorem rc_index [Labels] {env : Env} {x : Sym} {n i : Nat}
+private theorem rc_index [Kraken.Labels] {env : Env} {x : Sym} {n i : Nat}
     (hx : (x.eval env).toNat = i) (hi : i ≤ n) (hn : n < 2 ^ 64) :
     ((rcIndex n x).eval env).toNat = n - i := by
   have hN : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
@@ -834,7 +834,7 @@ private theorem rc_load (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : Bo
   exact load_word (rc_word h hb hi)
 
 private theorem mask_product (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {p : Array EW} {s₁ : TState} (hp : p.size = 47)
     {d : List Directive} {j next o : Nat} {S : SState}
     (placed : d.IsInfixAt Host.prog (k + j))
@@ -886,7 +886,7 @@ private theorem mask_product (h : VerifyLayerPre a s c m0)
     block_keep hm1 (fun i hi ↦ find_none_below (by omega) hlo) (by unfold frameBytes; omega) hb
   have hX1 : EWAt st1.data.dmem (loc m0 o) x :=
     keep1 (by rw [NativeRustcVm.length_ewBytes]; exact ho) hX
-  have hc : st1.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
+  have hc : st1.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧
       retOf st1.data = Host.addrOf (k + next) := by simpa only [PcOk, Nat.add_assoc, hn] using hc1
   have h1 : st1.data.regs.X1.toBitVec = loc m0 o := by
     have h := hm1.regs .X1 (.ptr 0 (Int.ofNat o)) hx1
@@ -926,8 +926,8 @@ private theorem live_preserved {r : XReg}
   tauto
 
 private theorem iota_rc2 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hSum : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hSum : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
     {p : Array EW} {s₁ : TState} (hread : (readScalars 47).run s = some (p,s₁))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b22Offset))
     (hi : IotaLive m0 a c p s₁ st.data)
@@ -1008,8 +1008,8 @@ private theorem iota_rc2 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   rfl
 
 private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hSum : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hSum : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
     {p : Array EW} {s₁ : TState} (hread : (readScalars 47).run s = some (p,s₁))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b19Offset))
     (hi : AtIota m0 a c p s₁ st.data)
@@ -1140,10 +1140,10 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
 
 /-- Run the segment kernel, the two masked round-constant products and the first check. -/
 theorem iota_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hm : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsum : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hm : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
     {p : Array EW} {s₁ : TState} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset))
     (hi : AtIota m0 a c p s₁ st.data) (hread : (readScalars 47).run s = some (p,s₁))
     (cont : ∀ st', st'.pc = Host.addrOf (k + b30Offset) → AfterIota m0 a c p s₁ st'.data →

@@ -23,7 +23,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 def hdigest (r : Run) : List UInt8 := hMsg r.sig.randomizer r.seed r.pk.root r.msgB
 
 /-- After `keccak256::hash`: what the digest keeps, R13 `0`, RBX `9944`, `hdigest` at `768`. -/
-def Hashed (r : Run) [Labels] (m : MachineData) : Prop :=
+def Hashed (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   Keep r m ∧ Run.RegIs m .r13 0 ∧ Run.RegIs m .rbx (r.off 9944) ∧
     BytesAt m.dmem (r.off 768) (hdigest r)
 
@@ -42,7 +42,7 @@ theorem length_hmsgInput (r : Run) : r.hmsgInput.length = 120 := by
 theorem length_hdigest (r : Run) : (hdigest r).length = 32 := length_hMsg _ _ _ _
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`keccak256::hash(o, d, n)`**'s precondition. -/
 theorem hash_pre (r : Run) (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o d n : Nat}
@@ -57,7 +57,7 @@ theorem hash_pre (r : Run) (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o
     r.apart_off_below hpre hc hd hN, r.apart_off_below hpre hc ho hN,
     r.gotAt hpre hc hN (by decide) (by intro l _ a ha; simp at ha)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `keccak256::hash(o, d, n)`**: the 32 bytes at `o` the digest, the rest kept. -/
 theorem hash_out (r : Run) {m m' : MachineData} {o d n : Nat} (h0 : Run.RegIs m .rdi (r.off o))
     (h1 : Run.RegIs m .rsi (r.off d)) (h2 : (reg m .rdx).toNat = n) (h : HashPost m m') :

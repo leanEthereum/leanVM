@@ -35,7 +35,7 @@ def outsG (m0 : MachineData) (n : Nat) (q : BitVec 64) : Prop :=
 abbrev FrG (m0 : MachineData) (n : Nat) (m : MachineData) : Prop :=
   Fr m0 256 sumcheckGkrStack slotsG keepG (outsG m0 n) m
 
-abbrev GPre [Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW)
+abbrev GPre [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) : Prop :=
   SumcheckGkrPre a s claim pt m0 ∧ n = m0.regs.X7.toNat
 
@@ -110,7 +110,7 @@ theorem pt_keep (hpre : GPre a s claim pt n m0) {m : MachineData} (hf : FrG m0 n
 
 omit [Host] in
 /-- Frame, result and claim are pairwise disjoint; all loads in the exit are mapped. -/
-theorem exit_wf [Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW} {m0 m : MachineData}
+theorem exit_wf [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW} {m0 m : MachineData}
     {t out sl : BitVec 64} {count n N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop}
     (g : Geo a s claim m0 t out sl count n N 256 slots outs)
@@ -136,7 +136,7 @@ theorem exit_wf [Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW} {m
 
 omit [Host] in
 /-- A certificate that a block leaves chosen symbolic registers unchanged. -/
-theorem keepRegs [Labels] {env : Env} {S S' : SState} {m m' : MachineData} {rs : List XReg}
+theorem keepRegs [Kraken.Labels] {env : Env} {S S' : SState} {m m' : MachineData} {rs : List XReg}
     (hm : Match env S m) (hm' : Match env S' m')
     (h : rs.all (fun r ↦ (S.reg r).isSome && S'.reg r == S.reg r) = true) :
     ∀ r ∈ rs, m'.regs.getXReg r = m.regs.getXReg r := by
@@ -255,7 +255,7 @@ theorem exit_fail (hp : Placed code k) (hpre : GPre a s claim pt n m0) {m : Mach
 
 /-- Save the caller, clear the message, then enter the loop or return the initial claim. -/
 theorem entry_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : GPre a s claim pt n m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + b11Offset) ∧ Done a s claim pt n m0 st.data) ∨

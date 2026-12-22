@@ -18,9 +18,9 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {b
 
 /-- `query_openings` and the row check, with the original folded polynomial kept live. -/
 theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsub : SubSpec) (hrow : EachSpec)
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {s3 : TState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hl : Live m0 st.data folded)

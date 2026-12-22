@@ -27,9 +27,9 @@ theorem seg_b40 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (h15 : Run.RegIs m .r15 (r.off 304)) (h13 : Run.RegIs m .r13 (r.off 1336))
     (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 62))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (hbx : Run.RegIs m .rbx (r.off 440))
-    (hbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec)
+    (hbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec)
     (hZ : BytesAt m.dmem (r.off 440) (List.replicate 200 0))
     (hK0 : BytesAt m.dmem (r.off 304) (List.replicate 136 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :
@@ -81,7 +81,7 @@ theorem seg_b38 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {T : List UInt8} (hT : T.length = 62) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 62))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h13 : Run.RegIs m .r13 (r.off 1336)) (hbx : Run.RegIs m .rbx (r.off 440))
     (hZ : BytesAt m.dmem (r.off 440) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :
@@ -135,7 +135,7 @@ theorem seg_b33 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hK : Keep r x E i m) (h56 : r.WordAt m 56 (j + 1).toUInt64)
     (hbp : Run.RegIs m .rbp (BitVec.ofNat 64 20)) (h15 : Run.RegIs m .r15 (BitVec.ofNat 64 20))
     (h13 : Run.RegIs m .r13 (r.off 1336))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec)
     (h1472 : BytesAt m.dmem (r.off 1472) ((List.range 8).map (byteOf (BitVec.ofNat 64 42))))
     (hC0 : BytesAt m.dmem (r.off 1136) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 1336) T) (cont : StepCont r x E i j T R) :

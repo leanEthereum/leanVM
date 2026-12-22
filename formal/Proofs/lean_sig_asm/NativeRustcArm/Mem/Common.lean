@@ -24,7 +24,7 @@ theorem mod8_of_bits (x : BitVec 64) (h0 : x.getLsbD 0 = false) (h1 : x.getLsbD 
   omega
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- `memcpy`'s test `orr w8, w1, w0; orr w8, w8, w2; tst x8, #7`: where it is zero, so are the
 third operand's low three bits. -/
@@ -70,7 +70,7 @@ end
 @[expose] def idx (b i : XReg) : Sym :=
   .bin .add .W64 (.reg b) (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg i))
 
-theorem eval_idx [Labels] (env : Env) (b i : XReg) :
+theorem eval_idx [Kraken.Labels] (env : Env) (b i : XReg) :
     (idx b i).eval env = env.regs b + env.regs i := by
   simp [idx, Sym.eval, BinOp.apply, UnOp.apply, BitVec.apply_mem_extend, BitVec.unsigned]
 

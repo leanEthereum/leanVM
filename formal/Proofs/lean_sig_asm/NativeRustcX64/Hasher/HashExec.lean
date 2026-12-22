@@ -39,12 +39,12 @@ def b2b : List Directive := b2.drop 1
 /-- At the entry. -/
 def entryS : SState :=
   (init [376, 8] [(.rsp, .ptr 0 368)]
-    (aliases := [(.gotSlot "memset", 1, 0)])).withKnownBytes 1 0 8 (.label "memset")
+    (aliases := [(.label "memset@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "memset")
 
 /-- After `memset`. -/
 def cpyS : SState :=
   (init [376, 8] [(.rsp, .ptr 0 8)]
-    (aliases := [(.gotSlot "memcpy", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
 
 /-- The address `(%rsp,%r14)`. -/
 def padAddr : Sym := .bin .add .W64 (.reg .rsp) (.reg .r14)

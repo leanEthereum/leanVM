@@ -22,22 +22,22 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem roundPoly : ∀ a s c e, Spec (label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+theorem roundPoly : ∀ a s c e, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
     (RoundPolyPre a s c e) (RoundPolyPost a s c e) :=
   Sumcheck.RoundPoly.roundPoly_spec (placed_TStateSumcheckRoundPoly hP) (readScalar hP)
     (readScalars hP) (sumE hP) (ewMul hP)
 
-theorem sumcheckPlain : ∀ a s c, Spec (label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+theorem sumcheckPlain : ∀ a s c, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
     (SumcheckPlainPre a s c) (SumcheckPlainPost a s c) :=
   Sumcheck.Plain.sumcheckPlain_spec (placed_SumcheckOfSumcheckPlain hP) (roundPoly hP)
     (squeeze hP) (polyEval hP) (memset hP)
 
-theorem sumcheckGkr : ∀ a s c pt, Spec (label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
+theorem sumcheckGkr : ∀ a s c pt, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
     (SumcheckGkrPre a s c pt) (SumcheckGkrPost a s c pt) :=
   Sumcheck.Gkr.sumcheckGkr_spec (placed_SumcheckOfGkrStep hP) (memset hP) (roundPoly hP)
     (squeeze hP) (polyEval hP)
 
-theorem sumcheckLayer : ∀ a s c pt, Spec (label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
+theorem sumcheckLayer : ∀ a s c pt, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
     (SumcheckLayerPre a s c pt) (SumcheckLayerPost a s c pt) :=
   Sumcheck.Layer.sumcheckLayer_spec (placed_SumcheckOfVerifyLayer hP) (memset hP) (roundPoly hP)
     (squeeze hP) (polyEval hP)

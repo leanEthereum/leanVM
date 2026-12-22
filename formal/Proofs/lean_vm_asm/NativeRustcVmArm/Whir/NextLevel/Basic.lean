@@ -34,7 +34,7 @@ abbrev runN (level : Whir.Level) (w : WhirStateW) (m0 : MachineData) (s : TState
     Option (WhirStateW × TState) :=
   (nextLevelM m0.regs.X1.toNat level (nextParams m0) (mu m0) w (alphas m0 w)).run s
 
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ NextLevelPost a s level w m0 st.data
 
@@ -79,7 +79,7 @@ theorem loc_toNat {m0 : MachineData} {o : Nat} (h : 272 ≤ m0.regs.SP.toNat) (h
     NativeRustcVm.toNat_add_ofNat (by rw [base_toNat h]; omega), base_toNat h]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
 /-- Named precondition projections for the prefix and suffix. -/

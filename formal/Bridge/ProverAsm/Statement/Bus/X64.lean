@@ -90,7 +90,7 @@ def PsArgs.proofBlock (t : PsArgs) : List (BitVec 64 × Nat) := t.heap.proof.blo
 
 /-- **The transcript before a call**: the `ProverState` at `ps` holds `t` (`TranscriptTier.ProverStateAt`) with no
 grind's challenge waiting, and the round constants are in place (`RcAt`). -/
-def PsPre [Labels] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : DataMem) : Prop :=
+def PsPre [Kraken.Labels] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : DataMem) : Prop :=
   TranscriptTier.ProverStateAt σ d ps t.sponge t.proof t.openings t.heap ∧ t.sponge.ground = none ∧
     TranscriptTier.RcAt d
 
@@ -104,11 +104,11 @@ def PsPost (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (ps : BitVec 64
 
 /-- The read-only data every entry point here reads besides its constants: `GLOBAL_PANIC_COUNT` and the round
 constants. -/
-def busShared [Labels] : List (BitVec 64 × Nat) :=
+def busShared [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
 /-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`) and from the regions `rs`. -/
-def RodataPre [Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
+def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
@@ -118,7 +118,7 @@ runtime's memory and from each other and mapped, the runtime's GOT slots hold it
 workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
 memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
 `W`. -/
-def FreesPost [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
@@ -159,7 +159,7 @@ depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the 
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. When the push and
 pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
-def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
@@ -175,7 +175,7 @@ values there, which the result holds, its point in a heap block it handed out (`
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
-def ProductsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
@@ -187,7 +187,7 @@ def ProductsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
 `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label proveProductsLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveProductsLabel)
     (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp sc a)
 
 /-! ## `gkr::products_into` -/
@@ -195,7 +195,7 @@ def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Na
 /-- `products_into(current, out)`'s entry state, with `S` bytes of stack: the level `cur` at RDI, RSI; at RDX, RCX
 the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the constant in place; the direction flag
 clear. -/
-def ProductsIntoPre [Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
+def ProductsIntoPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
@@ -214,7 +214,7 @@ def ProductsIntoPost (S : Nat) (cur : List E) (m m' : MachineData) : Prop :=
 
 /-- **`products_into`'s contract.** -/
 def ProductsIntoSpec [Host] (S : Nat) : Prop :=
-  ∀ cur, SpecOrStop (label productsIntoLabel) (ProductsIntoPre S cur) (ProductsIntoPost S cur)
+  ∀ cur, SpecOrStop (Kraken.label! productsIntoLabel) (ProductsIntoPre S cur) (ProductsIntoPost S cur)
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -252,7 +252,7 @@ its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState
 (`RodataPre`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
 runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the
 runtime's. -/
-def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
@@ -271,7 +271,7 @@ rounds bound and the evaluations it sent, which are, in table order, each table'
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
-def TablePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
@@ -289,7 +289,7 @@ def TablePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage
 at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label tableProveLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
     (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)
 
 /-! ## The theorems -/

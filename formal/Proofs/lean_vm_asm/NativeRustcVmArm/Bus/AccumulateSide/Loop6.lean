@@ -17,7 +17,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 theorem tablePaddingMul (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
     (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 248) (tsl SL m0 j))
@@ -49,7 +49,7 @@ theorem tablePaddingMul (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   exact cont m' hst' (tableScratchOnStack h he (hm.symm ▸ hg)) hv (tableFormsOnStack h he (hm.symm ▸ hG))
 
 theorem tableEvaluate (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {j : Nat} (hj : j < bl.length) {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
     (hmul : NativeRustcVm.EWAt m.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j))

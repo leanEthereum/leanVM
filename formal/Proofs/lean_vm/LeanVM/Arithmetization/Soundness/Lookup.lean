@@ -8,7 +8,7 @@
 
 module
 
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.Finset.Card
 public import Spec.Field
 

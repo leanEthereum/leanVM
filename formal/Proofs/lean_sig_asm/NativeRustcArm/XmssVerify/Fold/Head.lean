@@ -48,7 +48,7 @@ public section
 /-! ## The values the loop head computes -/
 
 section
-variable [Labels] {r : Run} {m : MachineData} {z : Nat}
+variable [Kraken.Labels] {r : Run} {m : MachineData} {z : Nat}
 
 theorem eval_pathS : pathS.eval (r.env m (zVars z)) = r.off (512 + 20 * z) := by
   simp only [pathS, Sym.eval, BinOp.apply, low_W64, ext_W64, Run.off]
@@ -75,7 +75,7 @@ theorem eval_index (hz : z < 32) (h23 : Run.RegIs m .X20 r.e.toUInt64.toBitVec) 
   generalize r.e.toNat >>> z >>> 1 = x at *
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The test of bit `z`. -/
 theorem bit_test (x : BitVec 64) {z : Nat} (hz : z < 64) :
     ((1#64 <<< z &&& x) == 0#64) = decide (x.toNat >>> z &&& 1 = 0) := by
@@ -121,7 +121,7 @@ theorem write_eval {m' : MachineData} {S : SState} (hm : Match (r.env m (zVars z
     BytesAt m'.dmem (r.off o) bs :=
   hv ▸ bytesAt_write_val hm (r := 0) (b := r.base) (sz := 6608) rfl ho hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `n ≤ 20` bytes of 20 bytes in the frame. -/
 theorem bytesOf_slice {d : DataMem} {o : Nat} {v : List UInt8} (h : BytesAt d (r.off o) v)
     (k n : Nat) (hk : k + n ≤ v.length) :
@@ -131,7 +131,7 @@ theorem bytesOf_slice {d : DataMem} {o : Nat} {v : List UInt8} (h : BytesAt d (r
   have := bytesOf_of_bytesAt hs
   rwa [List.length_take, List.length_drop, Nat.min_eq_left (by omega)] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- 20 bytes in the frame from their chunks `(0, 8)`, `(8, 8)`, `(16, 4)`. -/
 theorem bytesAt_20 {d : DataMem} {o : Nat} {v : List UInt8} (hv : v.length = 20)
     (h0 : BytesAt d (r.off (o + 0)) ((v.drop 0).take 8))
@@ -189,11 +189,11 @@ theorem bytesAt_child (hpre : r.Pre) (hF : r.Frame m) {m' : MachineData} {S : SS
     (chunk hpre hF hm hz (by decide) (by decide) ho nodeFirst h8 hcur hl hsib hs)
     (chunk hpre hF hm hz (by decide) (by decide) ho nodeFirst h16 hcur hl hsib hs)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_nodeAddr (r : Run) (z : Nat) : (nodeAddr r z).length = 22 :=
   length_adrs _ _ _ _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_children {cur : List UInt8} (hc : cur.length = 20) (hz : z < 32) :
     (children r cur z).length = 40 := by
   unfold children

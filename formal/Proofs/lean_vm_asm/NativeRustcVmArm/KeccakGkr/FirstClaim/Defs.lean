@@ -39,7 +39,7 @@ def slots : List (Nat × XReg) :=
 abbrev wsOf (m0 : MachineData) : List Region := [⟨outA m0, 8 + claimBytes⟩, ⟨wtsA m0, weightsBytes⟩]
 
 /-- The regions `first_claim` reads. -/
-abbrev rsOf [Labels] (m0 : MachineData) (n : Nat) : List Region :=
+abbrev rsOf [Kraken.Labels] (m0 : MachineData) (n : Nat) : List Region :=
   [ewsRegion m0.regs.X1.toBitVec n, ewsRegion m0.regs.X3.toBitVec 1,
     ewsRegion m0.regs.X4.toBitVec LeanVM.Protocol.Verifier.keccakOutputWords, outputWindowsRegion,
     ewsRegion m0.regs.X5.toBitVec 1, ewsRegion m0.regs.X6.toBitVec 1]
@@ -70,7 +70,7 @@ theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r
 
 theorem stack_eq : firstClaimStack = 2064 := rfl
 
-variable [Labels] {inst segment output : Array EW} {m0 st : MachineData}
+variable [Kraken.Labels] {inst segment output : Array EW} {m0 st : MachineData}
 
 theorem pre_areas (hpre : FirstClaimPre inst segment output m0) :
     Areas m0 firstClaimStack (wsOf m0) (rsOf m0 inst.size) :=

@@ -5,7 +5,9 @@ public import Elf.X64.Sym.Sound.Shift
 public import Elf.X64.Sym.Sound.Control
 public import Elf.X64.Sym.Sound.Carry
 public import Elf.X64.Sym.Sound.Bit
-public import Elf.X64.Sym.Sound.Vec
+public import Elf.X64.Sym.Sound.Bmi
+public import Elf.X64.Sym.Sound.Atomic
+public import Elf.X64.Sym.Sound.VecOps
 
 /-!
 # The symbolic executor is sound
@@ -24,7 +26,7 @@ namespace NativeRustcX64.Sym
 public section
 
 /-- Every instruction is sound. -/
-theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env op := by
+theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env op := by
   cases op with
   | mov dst src => exact ok_mov dst src
   | movzx dst src => exact ok_movzx dst src
@@ -57,14 +59,45 @@ theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env
   | shld dst src c => exact ok_shld dst src c
   | shrd dst src c => exact ok_shrd dst src c
   | bswap dst => exact ok_bswap dst
-  | bt base offset => exact ok_bt base offset
-  | bts base offset => exact ok_bts base offset
+  | shlx dst src cnt => exact ok_shlx dst src cnt
+  | shrx dst src cnt => exact ok_shrx dst src cnt
+  | sarx dst src cnt => exact ok_sarx dst src cnt
+  | rorx dst src imm => exact ok_rorx dst src imm
+  | andn dst src1 src2 => exact ok_andn dst src1 src2
+  | bzhi dst src index => exact ok_bzhi dst src index
+  | pdep dst src mask => exact ok_pdep dst src mask
+  | pext dst src mask => exact ok_pext dst src mask
+  | mulx hi lo src => exact ok_mulx hi lo src
+  | popcnt dst src => exact ok_popcnt dst src
+  | lzcnt dst src => exact ok_lzcnt dst src
+  | tzcnt dst src => exact ok_tzcnt dst src
+  | bsr dst src => exact ok_bsr dst src
+  | blsr dst src => exact ok_blsr dst src
+  | bt base offset =>
+    cases base with
+    | reg base => exact ok_bt base offset
+    | mem _ => intro _ _ _ _ _ _ _ h; cases h
+  | bts base offset =>
+    cases base with
+    | reg base => exact ok_bts base offset
+    | mem _ => intro _ _ _ _ _ _ _ h; cases h
   | jcc cc l => exact ok_jcc cc l
   | jmp t => exact ok_jmp t
   | call t => exact ok_call t
   | ret => exact ok_ret
-  | nop n => exact ok_nop n
-  | nopalign a pad => exact ok_nopalign a pad
+  | nop => exact ok_nop
+  | fence k => exact ok_fence k
+  | pause => exact ok_pause
+  | xchg dst src =>
+    cases dst with
+    | reg _ => intro _ _ _ _ _ _ _ h; cases h
+    | mem a => exact ok_xchgMem a src
+  | lock op a =>
+    cases op with
+    | inc => exact ok_lockInc a
+    | dec => exact ok_lockDec a
+    | xadd _ => intro _ _ _ _ _ _ _ h; cases h
+    | cmpxchg src => exact ok_lockCmpxchg src a
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
@@ -92,8 +125,22 @@ theorem stepD_ok_ro {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsIn
       cases aw with
       | W64 => exact stepAvx_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h
       | _ => cases h
-  | byteArray _ => cases h
-  | word _ _ => cases h
+  | byteArray _ | word _ _ | nop _ | nops _ => cases h
+  | align a pad =>
+    obtain ⟨b, rfl⟩ : ∃ b, pad = some b := by
+      cases pad with
+      | none => cases h
+      | some b => exact ⟨b, rfl⟩
+    by_cases hb : b = 0x90
+    · subst hb
+      cases h
+      simp only [Directive.interp]
+      split
+      · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+      · split
+        · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+        · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+    · simp [stepD, hb] at h
 
 theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
@@ -102,6 +149,72 @@ theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
     Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ :=
   stepD_ok_ro hdp hwf.toWFRo hm h hret
+
+/-- **A call through a symbolic target** (`stepCallVal`): the machine reaches the value's address
+with the return address `Host.addrOf k.succ` at RSP, in a state `S'` describes. -/
+theorem stepCallVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S S' : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : stepCallVal d S = some (S', v)) (hret : env.ret = (Host.addrOf k.succ).toBitVec) :
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
+      st.pc = Int64.ofBitVec (v.eval env) ∧ retOf st.data = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hdp
+  cases d with
+  | instr i =>
+    cases i with
+    | regular aw w op =>
+      cases aw with
+      | W64 =>
+        cases op with
+        | call t => exact ok_callVal (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h hret
+        | _ => cases h
+      | _ => cases h
+    | avx _ _ _ => cases h
+  | _ => cases h
+
+/-- **A jump through a symbolic target** (`stepJmpVal`): the machine reaches the value's address. -/
+theorem stepJmpVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : stepJmpVal d S = some v) :
+    Eventually (step1 Host.exe) (fun st => Match env S st.data ∧
+      st.pc = Int64.ofBitVec (v.eval env)) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hdp
+  cases d with
+  | instr i =>
+    cases i with
+    | regular aw w op =>
+      cases aw with
+      | W64 =>
+        cases op with
+        | jmp t => exact ok_jmpVal (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h
+        | _ => cases h
+      | _ => cases h
+    | avx _ _ _ => cases h
+  | _ => cases h
+
+/-- **A `lock cmpxchg` that may fail** (`stepCmpxchg`): the machine reaches the next directive in the state
+where RAX is the word, with the store (`c` true), or in the other (`c` false). -/
+theorem stepCmpxchg_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S St Sf : SState} {c : SBool} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : stepCmpxchg d S = some (St, Sf, c)) :
+    Eventually (step1 Host.exe) (fun st =>
+      ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
+        st.pc = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hdp
+  cases d with
+  | instr i =>
+    cases i with
+    | regular aw w op =>
+      cases aw with
+      | W64 =>
+        cases op with
+        | lock o a =>
+          cases o with
+          | cmpxchg src => exact ok_lockCmpxchgFork (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h
+          | _ => cases h
+        | _ => cases h
+      | _ => cases h
+    | avx _ _ _ => cases h
+  | _ => cases h
 
 /-- **The symbolic executor is sound** under `Env.WFRo`. -/
 theorem exec_sound_ro {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)
@@ -164,7 +277,7 @@ theorem allRegs_map_getElem? (f : Reg64 → Option Sym) (r : Reg64) :
 atoms, whose registers in `known` are their given values, whose flags are the environment's, whose
 memory is the environment's, with regions of the sizes `regions` gives, where the bounds and
 aliases hold. -/
-theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg64 × Sym)}
+theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : List (Reg64 × Sym)}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     {m : MachineData}
     (hregs : ∀ r, known.lookup r = none → m.regs.get64 r = env.regs r)
@@ -172,12 +285,12 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
     (hflags : m.status = env.flags)
     (hregions : ∀ (r n : Nat), regions[r]? = some n →
       ∃ b : BitVec 64, env.regions[r]? = some (b, n))
-    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Labels.label l).toBitVec)
+    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Kraken.Labels.label! l).toBitVec)
     (hbounds : ∀ x n, (x, n) ∈ bounds → (x.eval env).toNat < n)
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)
     (hmem : m.dmem = env.mem0)
-    (hro : env.roRegions = [] := by rfl) :
+    (hro : env.roRegions = [] := by rfl) (hdf : m.df = env.df := by rfl) :
     Match env (init regions known labels bounds aliases) m where
   regs r v h := by
     unfold SState.reg init at h
@@ -205,6 +318,7 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
   known := by intro w h; cases h
   roRegions := hro.symm
   vregs := by intro r ls h; cases h
+  df := hdf
 
 end
 

@@ -15,7 +15,7 @@ set_option linter.concreteInstances false
 
 @[expose] public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 structure Product (m0 : MachineData) (P : Array EW) (c : EW) (ref : MachineData)
     (i : Nat) (m : MachineData) : Prop where

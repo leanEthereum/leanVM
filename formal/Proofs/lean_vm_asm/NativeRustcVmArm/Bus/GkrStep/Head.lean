@@ -68,7 +68,7 @@ private theorem loaded_word {m : MachineData} {o : Nat} {x : UInt64}
   rw [NativeRustcVm.wordOf_of_wordAt hw]
 
 private theorem finish_head (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m : MachineData} (hf : HFr m0 m) (ha : Args m0 g0.point.size m)
     {c : EW} (hξ : EWAt m.dmem (loc m0 1976) c)
     {R : Option ((Array EW × EW) × TState)}
@@ -87,12 +87,12 @@ private theorem finish_head (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     simp only [SBool.eval, Sym.eval, loaded_word (m0 := m0) hz]
     exact Tables.cmp_eq_lit _ _ (by decide)
   change st.pc = if (SBool.cmp .eq .W64 (.load 0 1544 8) (.lit 0)).eval (envF m0 m) then
-    Labels.label label_14 else Host.addrOf (k + b4Offset) at hpc3
+    Kraken.Labels.label! label_14 else Host.addrOf (k + b4Offset) at hpc3
   cases hr : R with
   | none =>
     have h0 : NativeRustcVm.WordAt m.dmem (loc m0 1544) 0 := by simpa [hr, SumcheckOut, OptEWAt] using ho.1
-    have hpc : st.pc = Labels.label label_14 := by simpa [htag 0 h0] using hpc3
-    have hp14 : Labels.label label_14 = Host.addrOf (k + b29Offset) := hp.label label_14_at
+    have hpc : st.pc = Kraken.Labels.label! label_14 := by simpa [htag 0 h0] using hpc3
+    have hp14 : Kraken.Labels.label! label_14 = Host.addrOf (k + b29Offset) := hp.label label_14_at
     exact Bus.Gkr.at_pc (hpc.trans hp14) (fail_spec hp h (HFr.full hf3) (by simp [hR, hr]))
   | some p =>
     obtain ⟨⟨xs, cl⟩, s⟩ := p
@@ -136,9 +136,9 @@ private theorem finish_head (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       by rw [hxsize]; exact pre_size h, hξz, hxs, hts, by rw [hR, hr]; rfl⟩
 
 private theorem sum_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hsc : ∀ s c pt, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
+    (hsc : ∀ s c pt, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
       (SumcheckGkrPre a s c pt) (SumcheckGkrPost a s c pt))
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m : MachineData} (hf : HFr m0 m) (hr : Route m0 m)
     (hξ : EWAt m.dmem (loc m0 1976) s0.sponge.squeeze.1)
     (hi : EWAt m.dmem (loc m0 8) (polyEval g0.values s0.sponge.squeeze.1))
@@ -252,9 +252,9 @@ private theorem sum_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   let W := fun q ↦ InRange m0.regs.X0.toBitVec tstateBytes q ∨ InRange (loc m0 8) 1568 q
   have hblockEnd : b2Offset + b2.length = b3Offset := by decide +kernel
   have hnext : k + b2Offset + b2.length = k + b3Offset := by rw [Nat.add_assoc, hblockEnd]
-  have hpc2' : st.pc = Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel ∧
+  have hpc2' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel ∧
       retOf st.data = Host.addrOf (k + b3Offset) := by
-    change st.pc = Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel ∧
+    change st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel ∧
       retOf st.data = Host.addrOf (k + b2Offset + b2.length) at hpc2
     rwa [hnext] at hpc2
   refine Bus.Gkr.Fr.callLocal (o := 8) (n := 1568) (X := W) hf2 h.1.2.1 le_sc keep_callee
@@ -287,11 +287,11 @@ private theorem sum_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
 
 /-- The prologue and the three initial calls. -/
 theorem head_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hsc : ∀ s c pt, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsc : ∀ s c pt, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
       (SumcheckGkrPre a s c pt) (SumcheckGkrPost a s c pt))
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (cont : ∀ m c cl xs s, AtChildren a s0 g0 m0 c cl xs s m →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k + b5Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

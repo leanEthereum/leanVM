@@ -8,7 +8,7 @@ import Bridge.ProverAsm.Statement.Bus.Layout
 
 `lake exe dump-tables` prints every read-only table list the statement states, one line per table: the list's name, the
 label, `tableAlign` of the label, the byte count and the bytes in hex, tab-separated. `Bridge/rustc_prover/ingest/
-rodata-closure.py --tables` compares them with the pinned assembly's data under each label (`rodata.sh`). The lists are
+rodata-closure.py --tables` compares them with the pinned assembly's data under each Kraken.label! (`rodata.sh`). The lists are
 those `rodata-contracts.json` names; one the config names and this file does not fails the check.
 -/
 

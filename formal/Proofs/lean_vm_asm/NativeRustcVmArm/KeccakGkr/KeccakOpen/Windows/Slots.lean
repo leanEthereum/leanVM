@@ -13,7 +13,7 @@ open NativeRustcVm.KeccakGkr (off)
 
 @[expose] public section
 
-structure WindowSave [Labels] (m : MachineData) (gamma : EW) (iw : Array EW) (v : Nat)
+structure WindowSave [Kraken.Labels] (m : MachineData) (gamma : EW) (iw : Array EW) (v : Nat)
     (st : MachineData) : Prop where
   record : WordAt st.dmem (loc m 80) (UInt64.ofBitVec (recordAddr v))
   next : WordAt st.dmem (loc m 104) (v + 1).toUInt64

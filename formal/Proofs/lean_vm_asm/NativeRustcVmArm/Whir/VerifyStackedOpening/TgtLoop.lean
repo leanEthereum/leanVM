@@ -12,7 +12,7 @@ public section
 abbrev loopRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {cs : Array ColumnClaimW} {value : EW} {m0 : MachineData}
 
 /-- Read-only instructions preserving the accumulation registers. -/
@@ -34,14 +34,14 @@ private theorem Tgt.same {i : Nat} {st st' : MachineData} (ht : Tgt a s layout t
   ⟨ht.toAcc.same hf hd hk, ht.hi, (hk .X28 (by simp [loopRegs])) ▸ ht.x28,
     (hk .X25 (by simp [loopRegs])).trans ht.x25, (hk .X22 (by simp [loopRegs])) ▸ ht.x22⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The immediate successor of a scale address. -/
 theorem scale_next (m0 : MachineData) (i : Nat) : scaleAddr m0 i + 24#64 = scaleAddr m0 (i + 1) := by
   change (scA m0 + BitVec.ofNat 64 (8 + 24 * i)) + BitVec.ofNat 64 24 =
     scA m0 + BitVec.ofNat 64 (8 + 24 * (i + 1))
   rw [NativeRustcVm.addr_add_add, show 8 + 24 * i + 24 = 8 + 24 * (i + 1) by omega]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The remaining scale cannot be at the one-past-end pointer, even at the address space limit. -/
 theorem scale_ne_end (m0 : MachineData) {i j : Nat} (hi : i < j) (hj : j ≤ 162) :
     (scaleAddr m0 i == scaleAddr m0 j) = false := by
@@ -151,7 +151,7 @@ private theorem acc_place {i : Nat} (hi : i < cs.size) (hp : (cs[i].onStack layo
 /-- Prove the executed scale load, field call, and three XOR writes for one placed claim. -/
 private theorem tgt_product (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineData} (ht : Tgt a s layout target cs value m0 i st)
     (hpl : ((cs[i]'ht.hi).onStack layout).isSome = true) {R : MachineState → Prop}
     (cont : ∀ st, Tgt a s layout target cs value m0 (i + 1) st →
@@ -303,7 +303,7 @@ private theorem tgt_product (hp : Placed code k)
 /-- Inspect a column's placement, then execute or skip its contribution. -/
 theorem tgt_step (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineData} (ht : Tgt a s layout target cs value m0 i st) {R : MachineState → Prop}
     (cont : ∀ st, Tgt a s layout target cs value m0 (i + 1) st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b22Offset)⟩)
@@ -424,7 +424,7 @@ theorem tgt_step (hp : Placed code k)
 /-- Accumulate exactly the placed columns in input order. -/
 theorem tgt_run (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {R : MachineState → Prop}
     (fin : ∀ st, AtB27 a s layout target cs value m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b27Offset)⟩) :

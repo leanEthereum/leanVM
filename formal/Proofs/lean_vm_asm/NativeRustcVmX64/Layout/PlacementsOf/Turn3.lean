@@ -29,7 +29,7 @@ theorem shl_eval (x y : BitVec 64) {a b : Nat} (hx : x.toNat = a) (hy : y.toNat 
   rw [hs, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, hx]
   exact Nat.mod_eq_of_lt hlt
 
-theorem addC_eval [Labels] (env : Env) (a b : Sym) :
+theorem addC_eval [Kraken.Labels] (env : Env) (a b : Sym) :
     (SBool.cmp .addC .W64 a b).eval env =
       decide (2 ^ 64 ≤ (a.eval env).toNat + (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.unsigned]

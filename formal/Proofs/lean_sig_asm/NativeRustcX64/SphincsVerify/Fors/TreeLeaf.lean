@@ -21,21 +21,21 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 /-- **The callee-saved registers a tree keeps**: R15 `memcpy`, R12 hasher A (`9944`), RBX the value
 `vb`, R13 the tree counter `c`, R14 the tree word, RBP `memset`. -/
-structure HRx [Labels] (r : Run) (c : Nat) (vb : BitVec 64) (m : MachineData) : Prop where
-  r15 : Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
+structure HRx [Kraken.Labels] (r : Run) (c : Nat) (vb : BitVec 64) (m : MachineData) : Prop where
+  r15 : Run.RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec
   r12 : Run.RegIs m .r12 (r.off 9944)
   rbx : Run.RegIs m .rbx vb
   r13 : Run.RegIs m .r13 (BitVec.ofNat 64 c)
   r14 : wordBytes (UInt64.ofBitVec (reg m .r14)) = be64 (r.key 0).tree
-  rbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec
+  rbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec
 
 /-- The registers within a tree's levels: RBX the hasher's buffer (`10144`). -/
-abbrev HR [Labels] (r : Run) (c : Nat) (m : MachineData) : Prop := HRx r c (r.off 10144) m
+abbrev HR [Kraken.Labels] (r : Run) (c : Nat) (m : MachineData) : Prop := HRx r c (r.off 10144) m
 
 /-- **At a level's head** `b40`: tree `c`, height `z < 10` (R9), the value after `z` steps at
 `13688`, the counter at `136`, the registers, the leaf word in R10 (`be32`, then four zero
 bytes). -/
-structure AtNode [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
+structure AtNode [Kraken.Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep0 r c m
   hz : z < 10
@@ -46,7 +46,7 @@ structure AtNode [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   cur : BytesAt m.dmem (r.off 13688) (forsUpTo r c z)
 
 /-- The callee-saved registers after a block that keeps their values and a call. -/
-theorem HRx.of_eq [Labels] {r : Run} {c : Nat} {vb : BitVec 64} {m m₁ : MachineData}
+theorem HRx.of_eq [Kraken.Labels] {r : Run} {c : Nat} {vb : BitVec 64} {m m₁ : MachineData}
     (h : HRx r c vb m) (e : ∀ y, calleeSaved y = true → reg m₁ y = reg m y) : HRx r c vb m₁ :=
   ⟨(e _ rfl).trans h.r15, (e _ rfl).trans h.r12, (e _ rfl).trans h.rbx, (e _ rfl).trans h.r13,
     by rw [e _ rfl]; exact h.r14, (e _ rfl).trans h.rbp⟩
@@ -58,14 +58,14 @@ theorem six {P : Reg64 → Prop} (h12 : P .r15) (h13 : P .r12) (h14 : P .rbx) (h
   cases y <;> first | exact absurd hy (by decide) | assumption
 
 /-- A register a block keeps. -/
-theorem regEq [Labels] {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem regEq [Kraken.Labels] {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine m regions vars ret) S m') {y : Reg64} (h : S.reg y = some (.reg y)) :
     reg m' y = reg m y :=
   regIs_reg hm h (v := reg m y) rfl
 
 /-- A register a block sets from another register. -/
-theorem regIs_via [Labels] {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem regIs_via [Kraken.Labels] {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine m regions vars ret) S m') {y y' : Reg64}
     (h : S.reg y = some (.reg y')) {v : BitVec 64} (hv : Run.RegIs m y' v) : Run.RegIs m' y v := by
@@ -74,7 +74,7 @@ theorem regIs_via [Labels] {m m' : MachineData} {regions : List (BitVec 64 × Na
   exact hv
 
 /-- The address of tree `c`'s secret computed from `R13`: its opening's address plus `200`. -/
-theorem eval_secAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} (hc : c < 17) (x : BitVec 64)
+theorem eval_secAddr [Kraken.Labels] {r : Run} (hpre : r.Pre) {c : Nat} (hc : c < 17) (x : BitVec 64)
     (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 200) (BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 (2188 : Nat))
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 220))) = r.off (2388 + 220 * c) := by
@@ -99,7 +99,7 @@ theorem HasherAt.of_kept {m m' : MachineData} {S : SState} (hk : KeptBy r S m m'
 
 omit [Host] in
 /-- A callee-saved register a block keeps and a callee keeps. -/
-theorem regKeep [Labels] {m m₁ m₂ : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem regKeep [Kraken.Labels] {m m₁ m₂ : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm₁ : Match (Env.ofMachine m regions vars ret) S m₁) (hS : Saved m₁ m₂) {y : Reg64}
     (hy : calleeSaved y = true) (h : S.reg y = some (.reg y)) {v : BitVec 64}
@@ -108,7 +108,7 @@ theorem regKeep [Labels] {m m₁ m₂ : MachineData} {regions : List (BitVec 64 
 
 omit [Host] in
 /-- A register's word kept: the property of its value. -/
-theorem word_keep [Labels] {m m₂ : MachineData} {y : Reg64} (h : Run.RegIs m₂ y (reg m y))
+theorem word_keep [Kraken.Labels] {m m₂ : MachineData} {y : Reg64} (h : Run.RegIs m₂ y (reg m y))
     {P : BitVec 64 → Prop} (hp : P (reg m y)) : P (reg m₂ y) := by
   unfold Run.RegIs at h
   rw [h]
@@ -116,7 +116,7 @@ theorem word_keep [Labels] {m m₂ : MachineData} {y : Reg64} (h : Run.RegIs m�
 
 omit [Host] in
 /-- A register's 8 bytes stored. -/
-theorem bytesAt_reg8 [Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem bytesAt_reg8 [Kraken.Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hm : Match (r.env m vars ret) S m₁) {o : Nat} {y : Reg64} (ho : o + 8 ≤ frameRegion)
     (hw : covers S.mem 0 o 8 (.reg y) = true) :
     BytesAt m₁.dmem (r.off o) (wordBytes (UInt64.ofBitVec (reg m y))) := by
@@ -125,7 +125,7 @@ theorem bytesAt_reg8 [Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} 
 
 omit [Host] in
 /-- A register's low 4 bytes stored (`movl`), where the register's word is `k` and four zeros. -/
-theorem bytesAt_trunc4 [Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem bytesAt_trunc4 [Kraken.Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hm : Match (r.env m vars ret) S m₁) {o : Nat} {y : Reg64}
     (ho : o + 4 ≤ frameRegion) (hw : covers S.mem 0 o 4 (.un .trunc .W32 (.reg y)) = true)
     {k : List UInt8} (hy : wordBytes (UInt64.ofBitVec (reg m y)) = k ++ [0, 0, 0, 0])
@@ -138,7 +138,7 @@ theorem bytesAt_trunc4 [Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64
 
 omit [Host] in
 /-- A literal's bytes stored. -/
-theorem bytesAt_lit [Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem bytesAt_lit [Kraken.Labels] {m m₁ : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hm : Match (r.env m vars ret) S m₁) {o n v : Nat} (ho : o + n ≤ frameRegion)
     (hw : covers S.mem 0 o n (.lit v) = true) {bs : List UInt8}
     (hb : (List.range n).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by

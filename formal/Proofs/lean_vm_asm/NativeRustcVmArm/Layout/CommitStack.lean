@@ -74,11 +74,11 @@ variable [Host] {k : Nat}
 
 /-- **`commit_stack`'s contract.** -/
 theorem commitStack_spec (hp : Placed code k)
-    (hlad : Spec (Labels.label NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
-    (hrc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
+    (hlad : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
+    (hrc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
       (ReadCommitmentPost a s))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) := by
   intro m0 ⟨hst, hrcA, hro, hts, htok, hroots⟩
   rw [stack_eq] at hst hrcA hro htok
   set t := m0.regs.X0.toBitVec with ht
@@ -108,7 +108,7 @@ theorem commitStack_spec (hp : Placed code k)
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
       (show _ = fb + BitVec.ofInt 64 ((192 : Nat) : Int) from frameBase_add.symm)
       trivial trivial trivial trivial
-  rw [show Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.CommitStack.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.CommitStack.entryOffset) NativeRustcVmArm.Vm.CommitStack.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.CommitStack.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.CommitStack.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.CommitStack.entryOffset) NativeRustcVmArm.Vm.CommitStack.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 hm0 fun st0 hm1 hpc1 ↦ ?_
   obtain ⟨okp, okw, ok0, ok1, ok2, ok19, ok20, ok21⟩ := ok_b0
   rw [← after_eq run_b0] at hm1

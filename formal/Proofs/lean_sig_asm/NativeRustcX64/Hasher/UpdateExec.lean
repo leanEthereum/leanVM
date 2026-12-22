@@ -47,13 +47,13 @@ theorem exec_after {ds ds' : List Directive} {S S₁ : SState} {x : Exit}
 /-- At the entry. -/
 def entryS : SState :=
   (init [120, 344, 8] [(.rsp, .ptr 0 112), (.rdi, .ptr 1 0)]
-    (aliases := [(.gotSlot "memcpy", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
 
 /-- In the loop, RBP keeps the resolved `memcpy` target; absorption reloads it from the GOT. -/
 def headS : SState :=
   (init [344, 120, 8]
     [(.r14, .ptr 0 0), (.r13, .ptr 0 200), (.rsp, .ptr 1 8), (.rbp, .label "memcpy")]
-    (aliases := [(.gotSlot "memcpy", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
 
 /-- At `.LUpdate_5`: registers only. -/
 def regsS : SState := init []

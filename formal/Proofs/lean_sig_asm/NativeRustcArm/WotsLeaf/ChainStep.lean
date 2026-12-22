@@ -38,7 +38,7 @@ theorem chgS_roam {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : ChgS m0 p
   · exact roam_frame g (o := 1816) (n := 416) (Or.inr (Or.inr ⟨by omega, by omega⟩)) h
   · exact roam_below g (k := 192) (by omega) h
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- What the step leaves of `CB` and the chain's cells and bytes. -/
 theorem cb_post {m0 mc m' : MachineData} {i j : Nat} {v : List UInt8} (hpre : WotsLeafPre m0)
     (hi : i < 40) (hcs : CS m0 mc i j v) (hG : SG m0 mc m' (j + 1)) :

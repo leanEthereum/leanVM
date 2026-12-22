@@ -6,7 +6,7 @@ public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.Mode.Frame
 import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
 

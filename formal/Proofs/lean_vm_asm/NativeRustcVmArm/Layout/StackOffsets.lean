@@ -93,7 +93,7 @@ theorem fail (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
 
 /-- **The end** `b22`, `b23`: `bit_length(total - 1)` and the offsets returned. -/
 theorem finish (hp : Placed code k)
-    (hbl : Spec (label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {m0 : MachineData}
+    (hbl : Spec (Kraken.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {m0 : MachineData}
     (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h
@@ -152,7 +152,7 @@ theorem finish (hp : Placed code k)
 
 /-- `b13`, `b14`: the order sorted, the main loop's head. -/
 theorem sorted (hp : Placed code k)
-    (hsort : Spec (label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost)
+    (hsort : Spec (Kraken.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost)
     {m0 : MachineData} (hpre : StackOffsetsPre m0) {st : MachineState} (h : At13 k m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
@@ -239,10 +239,10 @@ theorem sorted (hp : Placed code k)
 
 /-- **`stack_offsets` meets its contract.** -/
 theorem stackOffsets_spec (hp : Placed code k)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsort : Spec (label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost)
-    (hbl : Spec (label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) :
-    Spec (label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost := by
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsort : Spec (Kraken.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost)
+    (hbl : Spec (Kraken.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost := by
   intro m0 hpre
   have hS : StackOk m0 928 := hpre.1
   have hn : n m0 ≤ 108 := hpre.2.1

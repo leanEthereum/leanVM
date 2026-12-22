@@ -144,7 +144,7 @@ theorem pushQuery (hp : Placed code k) {a : NativeRustcVm.Region}
     (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs) (hv : reg st.data .rax = v.toBitVec)
     (hpc : st.pc = Host.addrOf (k + b11Offset)) :
     Eventually (step1 Host.exe) (Pushed m st.data qs v (Host.addrOf (k + b12Offset))
-      (Labels.label label_7)) st := by
+      (Kraken.Labels.label! label_7)) st := by
   have hwf := env_wf hS hO hf qs hlt
   refine exec_at (Transcript.infix_of b11_in_code (by decide) hp) run_b11 hwf
     (by intro l hh; cases hh) hpc (match_push hf hb hi) fun st' hm pc ↦ .done _ ?_

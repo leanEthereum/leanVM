@@ -98,6 +98,12 @@ theorem mapped_at {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d
 theorem mapped_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d a bs) (n : Nat)
     (hn : n ≤ bs.length) : Mapped d a n := fun i hi ↦ by rw [h i (by omega)]; rfl
 
+/-- A scratch's 40-byte cell is data memory when each of its five words is. -/
+theorem mapped_cell {d : DataMem} {a : BitVec 64} (h : ∀ k < 5, Mapped d (a + BitVec.ofNat 64 (8 * k)) 8) :
+    Mapped d a 40 := fun i hi ↦ by
+  have := h (i / 8) (by omega) (i % 8) (by omega)
+  rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
+
 /-- The little-endian number in `n` bytes from `j` of a region. -/
 theorem wordOf_at {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d a bs) (j n : Nat)
     (hn : j + n ≤ bs.length) :
@@ -165,9 +171,8 @@ def commitLabelTab : List (Label × Int64) :=
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the rest
 at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `8 j`. -/
-instance labels : Labels where
-  label l := (commitLabelTab.lookup l).getD 0
-  gotSlot l := Int64.ofNat (8 * runtimeSyms.idxOf l)
+instance labels : Kraken.Labels where
+  label? l := some <| if isGot l then gotSlotAt 0 l else (commitLabelTab.lookup l).getD 0
 
 /-- Each table's region in the memory (`ents`). -/
 def tabIdx (l : Label) : Nat :=
@@ -274,7 +279,7 @@ def ents : List Ent := [
   (off nttP 24, 8, w 1), (off (off nttP 24) 8, 8, w nttTb.toNat), (off (off nttP 24) 16, 8, w 1),
   (nttEv, 8, (nttEvals 1).flatMap K.toBytes), (nttTb, 6144, (nttTables 1).flatMap K.toBytes),
   -- The scratch's cell.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0]),
   -- `twiddle`'s stack.
   (rspTw - BitVec.ofNat 64 twiddleStack, 32, z 32),
   -- `run_layers`: its stack (`num_ntts = 1`, `first = outer = sub = 0`, no `live`) and its buffer.
@@ -335,7 +340,7 @@ def lay : List (BitVec 64 × Nat) := [
   (0x5000, 24), (0x6000, 8),
   (nttP, 8), (off nttP 8, 8), (off nttP 16, 8), (off nttP 24, 8), (off (off nttP 24) 8, 8),
   (off (off nttP 24) 16, 8), (nttEv, 8), (nttTb, 6144),
-  (sc, 8), (off sc 8, 8), (off sc 16, 8), (off sc 24, 8), (off sc 32, 1),
+  (sc, 8), (off sc 8, 8), (off sc 16, 8), (off sc 24, 8), (off sc 32, 8),
   (rspTw - BitVec.ofNat 64 twiddleStack, 32),
   (rspRl, 56), (0x20000, 16),
   (rspTr, 16), (0x36000, 48), (0x30000, 8), (off 0x30000 8, 8), (off 0x30000 16, 8), (off 0x30000 24, 8),
@@ -389,7 +394,7 @@ theorem word0 (i : Nat) (hi : i < ents.length) (n : Nat) (hn : n ≤ ents[i].2.2
 theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
 
 /-- The slot of the `j`-th of `runtimeSyms` at `g + 8 j` is the number `g + 8 j`. -/
-theorem toNat_gotAddr [Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem toNat_gotAddr [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hgn : g + 96 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
     (gotAddr l).toNat = g + 8 * runtimeSyms.idxOf l := by
   have := runtimeSyms_idxOf_lt l hl
@@ -397,7 +402,7 @@ theorem toNat_gotAddr [Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l 
 
 /-- With the runtime's GOT slots the 12 words from `g`, the `n` bytes from `a`, not wrapping around
 and apart from the 96 bytes, hold none of them. -/
-theorem gotApart_at [Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 96 ≤ 2 ^ 64)
     (h : g + 96 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
   intro l hl i hi hr
@@ -416,9 +421,9 @@ theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (
 
 /-- With the runtime's GOT slots the 12 words from `g`, each holding `v`, every runtime symbol's
 label: the slots of a runtime that owns nothing, its live blocks apart from them. -/
-theorem gotSlots_at [Labels] {σ : RtState} {d : DataMem} {g v : Nat}
+theorem gotSlots_at [Kraken.Labels] {σ : RtState} {d : DataMem} {g v : Nat}
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
-    (hv : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = v)
+    (hv : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = v)
     (hw : ∀ j < 12, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 96 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
     (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g + 96 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g)) :
     GotSlots σ d := by
@@ -430,9 +435,9 @@ theorem gotSlots_at [Labels] {σ : RtState} {d : DataMem} {g v : Nat}
 
 /-- The slot of the `j`-th of `runtimeSyms` is at `8 j`. -/
 theorem gotAddr_dm : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
-  fun l _ ↦ by rw [Nat.zero_add]; rfl
+  by decide +kernel
 
-/-- The runtime's GOT slots, the 12 words from `0` (the labels' `gotSlot`), hold `0`, every runtime
+/-- The runtime's GOT slots, the 12 words from `0` (`gotSlotAt`), hold `0`, every runtime
 symbol's label. -/
 theorem gotSlots_dm : GotSlots σ dm :=
   gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
@@ -485,7 +490,14 @@ theorem scratchAt_dm : ScratchAt dm (scratchCell sc 0) (0x40, 0) := by
     ⟨0, ⟨mapped_of (hold 19 (by decide)) 8 (by decide), (word0 19 (by decide) 8 (by decide)).trans (by decide)⟩,
       le_refl _⟩,
     ⟨0, ⟨mapped_of (hold 20 (by decide)) 1 (by decide), (word0 20 (by decide) 1 (by decide)).trans (by decide)⟩,
-      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
+    mapped_cell fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (hold 16 (by decide)) 8 (by decide)
+      · exact mapped_of (hold 17 (by decide)) 8 (by decide)
+      · exact mapped_of (hold 18 (by decide)) 8 (by decide)
+      · exact mapped_of (hold 19 (by decide)) 8 (by decide)
+      · exact mapped_of (hold 20 (by decide)) 8 (by decide)⟩
 
 /-- The one worker's scratch. -/
 theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
@@ -547,9 +559,9 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
 
 /-- The tables `ts` hold, each the region `tabIdx` gives, off the `n` bytes of stack of `m`. -/
 theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (Label × List UInt8))
-    (h : ∀ t ∈ ts, ∃ hi : tabIdx t.1 < ents.length, ents[tabIdx t.1].1 = (label t.1).toBitVec ∧
-      ents[tabIdx t.1].2.2 = t.2 ∧ (label t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
-      OffStackD m n (label t.1).toBitVec t.2.length) :
+    (h : ∀ t ∈ ts, ∃ hi : tabIdx t.1 < ents.length, ents[tabIdx t.1].1 = (Kraken.label! t.1).toBitVec ∧
+      ents[tabIdx t.1].2.2 = t.2 ∧ (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
+      OffStackD m n (Kraken.label! t.1).toBitVec t.2.length) :
     TablesAt m n ts := by
   intro t ht
   obtain ⟨hi, ha, hb, hal, hs⟩ := h t ht
@@ -558,7 +570,7 @@ theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (L
   rw [TableAt, BufAt, hm]
   exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hs.1, hs.2⟩, hal⟩
 
-theorem tablesAt_append [Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
+theorem tablesAt_append [Kraken.Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
     (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
   fun t ht ↦ (List.mem_append.mp ht).elim (h t) (h' t)
 
@@ -568,7 +580,7 @@ theorem frobeniusAt (m : MachineData) (hm : m.dmem = dm) (n : Nat) (hs : OffStac
   intro t ht
   obtain rfl := List.mem_singleton.mp ht
   have hh : HoldsAt dm 0x81000 frobeniusBytes := frobW_eq ▸ hold 105 (by decide)
-  have ha : (label frobeniusLabel).toBitVec = 0x81000 := by decide
+  have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x81000 := by decide
   have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
   rw [TableAt, BufAt, hm, ha, hl]
   exact ⟨hh, ⟨mapped_of hh _ hl.ge, hs.1, hs.2⟩, by decide⟩

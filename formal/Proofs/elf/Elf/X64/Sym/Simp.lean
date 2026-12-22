@@ -16,7 +16,7 @@ namespace NativeRustcX64.Sym
 
 public section
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **The bytes of a region after a block**: the `n ≤ 8` bytes at `o` in region `r` hold the
 symbolic load `Sym.loadSym S.mem r o n` (computed from the literal `S` by `rfl`). -/

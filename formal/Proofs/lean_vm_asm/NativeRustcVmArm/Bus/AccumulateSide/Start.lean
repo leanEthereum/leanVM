@@ -135,7 +135,7 @@ private abbrev fpInitial (j : Nat) : SState :=
 
 /-- Read the fingerprint and call the selector on the already-loaded placement. -/
 private theorem knownSelect (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {m : MachineData} {i j : Nat} {ds : List Directive} {S : SState}
     (hp : ds.IsInfixAt Host.prog i)
@@ -222,7 +222,7 @@ private def betaPlus (o : Nat) (r : XReg) : Sym := .bin .eor .W64 (.load 0 o 8) 
 
 /-- Multiply a selector by its affine fingerprint term, using the three local EWs. -/
 private theorem knownMul (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i j : Nat} {ds : List Directive} {S : SState}
     (hp : ds.IsInfixAt Host.prog i)
     (hr : exec ds sF = some (S, .call NativeRustcVmArm.Vm.EWMul.entryLabel))
@@ -445,9 +445,9 @@ private theorem addThird (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     exact Gkr.at_pc hc (known_restore hp h hf' (keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG) done)
 
 private theorem known_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hj : 2 < cK SL m0)
     (hf : St m0 (knownValues SL m0 2) knownFirstSlots m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
@@ -483,9 +483,9 @@ private theorem known_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   exact addThird hp h hthree hf3 hw hG3 done
 
 private theorem known_second (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hj : 1 < cK SL m0)
     (hf : St m0 (knownValues SL m0 1) knownFirstSlots m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
@@ -521,9 +521,9 @@ private theorem known_second (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- Continue the known sum after placement zero. -/
 theorem known_remainder (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hj : 0 < cK SL m0)
     (hf : St m0 (knownValues SL m0 1) knownFirstSlots m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}

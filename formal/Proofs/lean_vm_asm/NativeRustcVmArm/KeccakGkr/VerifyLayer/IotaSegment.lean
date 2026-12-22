@@ -88,12 +88,12 @@ private theorem AtIota.call [Host] (hpre : VerifyLayerPre a s c m0) {m m' : Mach
     (before_call hpre h.frame hn (by decide) hs') (Bus.KeepRegs.of_call hc rfl)
     (local_same hpre h.frame hn (by decide) (by decide) (.inl (by decide)) hs')
 
-private theorem claim_ts [Labels] (h : VerifyLayerPre a s c m0) : Apart (cA m0) claimBytes (tA m0) tstateBytes := by
+private theorem claim_ts [Kraken.Labels] (h : VerifyLayerPre a s c m0) : Apart (cA m0) claimBytes (tA m0) tstateBytes := by
   have hd := (pre_areas h).2.1
   rw [NativeRustcVm.disjoint_cons_iff, NativeRustcVm.disjoint_cons_iff] at hd
   exact NativeRustcVm.Apart.symm (hd.2.1 ⟨cA m0, claimBytes⟩ (by simp))
 
-private theorem claim_bytes [Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData}
+private theorem claim_bytes [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData}
     (hs : BeforeLocal m0 m0.dmem m.dmem) {o : Nat} {bs : List UInt8} (hn : o + bs.length ≤ claimBytes)
     (hw : NativeRustcVm.BytesAt m0.dmem (off (cA m0) o) bs) : NativeRustcVm.BytesAt m.dmem (off (cA m0) o) bs := by
   have hC := ws_ok hpre (w := ⟨cA m0, claimBytes⟩) (by simp)
@@ -104,7 +104,7 @@ private theorem claim_bytes [Labels] (hpre : VerifyLayerPre a s c m0) {m : Machi
   exact hh.elim (NativeRustcVm.Apart.not_inRange_add hA hC.2 (Bus.stack_noWrap hpre.1) hb)
     (NativeRustcVm.Apart.not_inRange_add (claim_ts hpre) hC.2 (pre_ts hpre).footprint.1.2 hb)
 
-private theorem claim_env [Labels] (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : Body m0 m)
+private theorem claim_env [Kraken.Labels] (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : Body m0 m)
     (hx : (m.regs.getXReg .X22).toBitVec = cA m0) :
     (Env.ofMachine m [(base m0 frameBytes, frameBytes), (cA m0, claimBytes)]).WF ∧
       Match (Env.ofMachine m [(base m0 frameBytes, frameBytes), (cA m0, claimBytes)]) claim22S m := by
@@ -184,7 +184,7 @@ private theorem segment_ready (hp : Placed code k) (hpre : VerifyLayerPre a s c 
   · exact (hm.regs .X29 (.reg .X29) rfl).trans h29
 
 private theorem segment_call (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {m : MachineData} (hi : AtIota m0 a c p s₁ m) (hlen : p.size = 47)
     (h22 : (m.regs.getXReg .X22).toBitVec = cA m0) (h19 : (m.regs.getXReg .X19).toBitVec = pointEnd m0)
     (cont : SegmentCont k a s s₁ m0 c p) :
@@ -303,7 +303,7 @@ private theorem segment_call (hp : Placed code k) (hpre : VerifyLayerPre a s c m
     unfold slice
     rw [x0, x1, ← show (segmentPoint m0 c).toList.length = c.point.size - pack m0 by simp,
       NativeRustcVm.ewsOf_of_ewsAt hsegAt, Array.toArray_toList]
-  have hcpc : st.pc = Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel ∧ retOf st.data = Host.addrOf (k + b18Offset) :=
+  have hcpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel ∧ retOf st.data = Host.addrOf (k + b18Offset) :=
     by simpa only [PcOk, Nat.add_assoc, b17_next] using hpc
   refine call_foot hpre hf hN (o := 1232) (n := 96) (by decide) (fun _ hq ↦ .inr hq) heq hcpc hpre'
     (fun m' hq ↦ ⟨?_, hq.2.2⟩) fun m' hf' hq hr ht ↦ ?_
@@ -318,8 +318,8 @@ private theorem segment_call (hp : Placed code k) (hpre : VerifyLayerPre a s c m
 
 /-- Execute the actual b16–18 calls with the segment suffix and keep the projection live at b19. -/
 theorem iota_segment (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset)) (hi : AtIota m0 a c p s₁ st.data)
     (hread : (readScalars 47).run s = some (p, s₁))
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b19Offset) → AtIota m0 a c p s₁ st'.data →
@@ -338,7 +338,7 @@ theorem iota_segment (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     have load : (Env.ofMachine st.data [(base m0 frameBytes, frameBytes)]).load 0 88 8 = cA m0 := load_word hi.claim
     simp only [Sym.eval, load, BinOp.apply, low_W64, ext_W64]
   have x22 : (st1.data.regs.getXReg .X22).toBitVec = cA m0 := (hm.regs .X22 (.load 0 88 8) rfl).trans (load_word hi.claim)
-  have hcpc : st1.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st1.data = Host.addrOf (k + b17Offset) :=
+  have hcpc : st1.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st1.data = Host.addrOf (k + b17Offset) :=
     by simpa only [PcOk, Nat.add_assoc, b16_next] using hpc1
   refine zero_call hpre hf hz (o := 1232) (n := 96) (by decide) hcpc (hm.regs .X0 (.ptr 0 1232) rfl)
     (congrArg BitVec.toNat (hm.regs .X2 (.lit 96) rfl)) fun m' hf' hr hk hs ↦ ?_

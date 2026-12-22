@@ -38,7 +38,7 @@ theorem front_sp (hf : FrontBody m o d) (ho : o ≤ frameSize) :
     rspOf d = stackBelow m (frameSize - o) := hf.fr.sp.trans (off_stackBelow ho)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem geom (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o d) {n : Nat}
     (ho : o ≤ frameSize) (hn : frameSize - o + n ≤ verifyKeccakStack) :
@@ -119,7 +119,7 @@ theorem matchedReg {E : Env} {T : SState} (hm : Match E T d)
     {r : Reg64} {v : Sym} (h : T.reg r = some v) : reg d r = v.eval E :=
   hm.regs r v h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frameWithin (hst : StackOk m verifyKeccakStack) :
     Within ⟨frontBase m, frameSize + 8⟩ (outerStack m) := by
   have hs := hst.1
@@ -129,7 +129,7 @@ theorem frameWithin (hst : StackOk m verifyKeccakStack) :
   rw [stackBelow_toNat hs, stackBelow_toNat (Nat.le_trans frame_le hs)]
   exact ⟨by omega, by omega⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem localWithin (hst : StackOk m verifyKeccakStack) {j n : Nat} (hj : j < frameSize + 8)
     (hn : j + n ≤ frameSize + 8) : Within (fLocal m j n) (outerStack m) := by
   have h := within_off (frontNoWrap hst) hj hn

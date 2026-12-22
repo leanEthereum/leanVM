@@ -87,20 +87,20 @@ def panicCountLabel : Label :=
   "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
 
 /-- `GLOBAL_PANIC_COUNT`'s address. -/
-abbrev panicCountAddr [Labels] : BitVec 64 := (label panicCountLabel).toBitVec
+abbrev panicCountAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! panicCountLabel).toBitVec
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
-def NoPanics [Labels] (d : DataMem) : Prop :=
+def NoPanics [Kraken.Labels] (d : DataMem) : Prop :=
   ∃ v, ProverAsm.Runtime.WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
 
 /-- Byte length of the Keccak-f[1600] round constants (`Keccak.rcBytes`). -/
 abbrev rcSize : Nat := 192
 
 /-- The round constants' address. -/
-abbrev rcAddr [Labels] : BitVec 64 := (label Keccak.rcLabel).toBitVec
+abbrev rcAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! Keccak.rcLabel).toBitVec
 
 /-- The round constants that `duplex` (`keccak_f` inlined) reads are at their label. -/
-def RcAt [Labels] (d : DataMem) : Prop := BytesAt d rcAddr Keccak.rcBytes
+def RcAt [Kraken.Labels] (d : DataMem) : Prop := BytesAt d rcAddr Keccak.rcBytes
 
 /-! ## Regions -/
 

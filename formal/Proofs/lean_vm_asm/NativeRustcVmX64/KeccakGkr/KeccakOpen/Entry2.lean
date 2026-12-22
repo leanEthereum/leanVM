@@ -161,7 +161,7 @@ theorem frame_miss {m0 : MachineData} (hn : NativeRustcVm.NoWrap (fbA m0) (F + 8
 
 /-- Sumcheck consumes its cubic claim by pointer, returning its verdict and value in an `Option<EW>`. -/
 theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : Batched a s inst claim m0 st.data) :

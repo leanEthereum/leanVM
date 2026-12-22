@@ -55,7 +55,7 @@ theorem Regs.of {m0 d d' : MachineData} (h : Regs m0 d)
 /-! ## Conditions -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem ult_eval (env : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
@@ -87,7 +87,7 @@ theorem addC_eval (env : Env) (a b : Sym) :
   · intro h; omega
   · intro h; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A branch on a condition the executor evaluates to `decide P`. -/
 theorem pc_of {pc a b : Int64} {c : Bool} {P : Prop} [Decidable P]
     (h : pc = if c = true then a else b) (hc : c = decide P) : (P → pc = a) ∧ (¬P → pc = b) := by
@@ -106,7 +106,7 @@ theorem lit_toNat {c : Nat} (h : c < 2 ^ 64) : (BitVec.ofNat 64 c).toNat = c :=
   NativeRustcVm.toNat_ofNat_of_lt h
 
 /-- `p + 8 i`. -/
-theorem idx_eval [Labels] (env : Env) (p i : Reg64) :
+theorem idx_eval [Kraken.Labels] (env : Env) (p i : Reg64) :
     (idx p i).eval env = env.regs p + BitVec.ofNat 64 (8 * (env.regs i).toNat) := by
   simp only [idx, Sym.eval, BinOp.apply, low_W64, ext_W64]
   congr 1

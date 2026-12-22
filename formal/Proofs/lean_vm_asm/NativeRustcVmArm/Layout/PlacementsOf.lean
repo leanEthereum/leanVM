@@ -43,12 +43,12 @@ theorem loop3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
 
 /-- **`placements_of` meets its contract.** -/
 theorem placementsOf_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost := by
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hso : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel = Host.addrOf k from hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.entryOffset) NativeRustcVmArm.Vm.PlacementsOf.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.PlacementsOf.entryLabel = Host.addrOf k from hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.entryOffset) NativeRustcVmArm.Vm.PlacementsOf.entry_at]
   refine Eventually.bind (entry hp hms hF) fun s1 ⟨hpc1, hI1⟩ ↦ ?_
   refine Eventually.bind (loop1 hp hF (by decide) hpc1 hI1) fun s2 ⟨hpc2, hI2⟩ ↦ ?_
   refine Eventually.bind (mid hp hms hso hF hpc2 hI2) fun s3 ⟨hpc3, hI3⟩ ↦ ?_

@@ -75,7 +75,7 @@ def countReg (last : Bool) : XReg := if last then .X22 else .X28
 def PairCode [Host] (last : Bool) (loopPc endPc : Int64) : Prop :=
   ∃ (hd tl : List Directive) (k : Nat) (lb : Label) (S1 S2 : SState),
     hd.IsInfixAt Host.prog k ∧ tl.IsInfixAt Host.prog (k + hd.length) ∧
-    loopPc = Host.addrOf k ∧ Labels.label lb = Host.addrOf k ∧
+    loopPc = Host.addrOf k ∧ Kraken.Labels.label! lb = Host.addrOf k ∧
     endPc = Host.addrOf (k + hd.length + tl.length) ∧
     exec hd (hdS (lowReg last)) = some (S1, .call NativeRustcVmArm.Vm.ScaledMul.entryLabel) ∧
     hdOk (lowReg last) S1 = true ∧
@@ -87,9 +87,9 @@ end
 
 public section
 
-abbrev FillSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.ScaledFill.entryLabel)
+abbrev FillSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledFill.entryLabel)
   ScaledFillPre ScaledFillPost
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel)
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledMul.entryLabel)
   ScaledMulPre ScaledMulPost
 
 variable [Host]
@@ -441,7 +441,7 @@ theorem next_level {m : MachineData} {invert : Bool} {l : Nat} {target : Label} 
     (code : NextCode invert l target pc fallPc) (hpre : EqKernelScaledPre m) (h8 : 8 ≤ l) (hl : l ≤ np m)
     {s : MachineState} (hpc : s.pc = pc) (hL : Later m s.data) (hker : EWsAt s.data.dmem (out m) (KS m l).toList)
     {G : MachineState → Prop}
-    (cont : ∀ s', s'.pc = (if (l = np m) ↔ invert = false then Labels.label target else fallPc) →
+    (cont : ∀ s', s'.pc = (if (l = np m) ↔ invert = false then Kraken.Labels.label! target else fallPc) →
       Later m s'.data → EWsAt s'.data.dmem (out m) (KS m l).toList → Eventually (step1 Host.exe) G s') :
     Eventually (step1 Host.exe) G s := by
   have hn := nums hpre
@@ -460,9 +460,9 @@ theorem next_level {m : MachineData} {invert : Bool} {l : Nat} {target : Label} 
     (he .X25 (by simp [calleeRegs])).trans hL.x25, (he .X26 (by simp [calleeRegs])).trans hL.x26,
     (he .X27 (by simp [calleeRegs])).trans hL.endp⟩ (by rwa [hd])
   cases invert
-  · change s'.pc = (if (nextTest l).eval (fE m s.data) then Labels.label target else fallPc) at hp
+  · change s'.pc = (if (nextTest l).eval (fE m s.data) then Kraken.Labels.label! target else fallPc) at hp
     simpa [hc] using hp
-  · change s'.pc = (if !(nextTest l).eval (fE m s.data) then Labels.label target else fallPc) at hp
+  · change s'.pc = (if !(nextTest l).eval (fE m s.data) then Kraken.Labels.label! target else fallPc) at hp
     rw [hc] at hp
     by_cases h : l = np m <;> simpa [h] using hp
 

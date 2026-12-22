@@ -19,7 +19,7 @@ open NativeRustcVm (wordOf ewsOf)
 public section
 
 /-- A part of an output. -/
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
+theorem outOk_sub [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, apart_sub h.2.1 h.2.2.1 hk,
@@ -29,7 +29,7 @@ theorem okWord_toNat' (b : Bool) : (okWord b).toNat = if b then 1 else 0 := by
   cases b <;> rfl
 
 /-- `test %al, %al` of an `Option<()>` in AL: zero exactly when it is `None`. -/
-theorem cAl_eval [Labels] {env : Env} {b : Bool}
+theorem cAl_eval [Kraken.Labels] {env : Env} {b : Bool}
     (h : (env.regs .rax).toNat % 256 = (okWord b).toNat) :
     cAl.eval env = !b := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .rax) (env.regs .rax))
@@ -45,7 +45,7 @@ theorem offs_of {P : Nat → Prop} [DecidablePred P] {L : List (Nat × UInt64)}
 theorem frame_wd {L : List (Nat × UInt64)} {p : Nat × UInt64} (hp : p ∈ L)
     (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280) : 8 ≤ p.1 ∧ p.1 + 8 ≤ 280 := hL p hp
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **A block of the body**, its writes in the frame and the regions `outs` of outputs. -/
@@ -82,22 +82,22 @@ theorem fw_wrote {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : Bi
     FW m0 d' [(o, w)] := fun p hp ↦ by
   rw [List.mem_singleton] at hp; subst hp; exact wroteW hm hle hw hv
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem FW.append {d : MachineData} {L L' : List (Nat × UInt64)} (h : FW m0 d L)
     (h' : FW m0 d L') : FW m0 d (L ++ L') := fun p hp ↦ by
   rcases List.mem_append.mp hp with hp | hp
   · exact h p hp
   · exact h' p hp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem FW.left {d : MachineData} {L L' : List (Nat × UInt64)} (h : FW m0 d (L ++ L')) :
     FW m0 d L := fun p hp ↦ h p (List.mem_append_left _ hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem FW.right {d : MachineData} {L L' : List (Nat × UInt64)} (h : FW m0 d (L ++ L')) :
     FW m0 d L' := fun p hp ↦ h p (List.mem_append_right _ hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem FW.of_dmem {d d' : MachineData} {L : List (Nat × UInt64)} (hd : d'.dmem = d.dmem)
     (h : FW m0 d L) : FW m0 d' L := fun p hp ↦ by rw [hd]; exact h p hp
 

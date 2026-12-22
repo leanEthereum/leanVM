@@ -40,7 +40,7 @@ end
 
 public section
 
-theorem keeps_reg [Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem keeps_reg [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -68,7 +68,7 @@ theorem frame_wf' {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {r
   frame_wf ⟨Mapped.keeps (frame_mapped hst hFS) hk, frame_noWrap hst hFS⟩
     (fun x hx ↦ ⟨Mapped.keeps (hrest x hx).1 hk, (hrest x hx).2⟩) hap
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A byte a block wrote: in a region, below its write's end. -/
 theorem written_in {env : Env} {Sy : SState} (hwf : env.WF) (hm : Match env Sy d')
@@ -161,7 +161,7 @@ theorem same_block {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {
     · cases h0
     · exact Or.inr (hR _ hmem (b, sz) hb _ (inRange_off_self (by omega) (by omega)))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call at offset `o`** keeps a body where the callee changes bytes in `R` or the stack, but
 not the slots or the return address. -/
 theorem Bd.call_at {o : Nat} (hb : Bd m0 F S slots R o d) (hs : Saved d d')
@@ -180,19 +180,19 @@ theorem Bd.call_at {o : Nat} (hb : Bd m0 F S slots R o d) (hs : Saved d d')
   · rw [hso _ (hRr j hj)]
     exact hb.fr.ret j hj
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- At a call at offset `o`: RSP `F - o` below the entry's. -/
 theorem Bd.rsp_at {o : Nat} (hb : Bd m0 F S slots R o d) (ho : o ≤ F) :
     rspOf d = stackBelow m0 (F - o) := by
   rw [hb.fr.sp, off_frame_eq ho]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The callee's stack is fine. -/
 theorem Bd.stackOk_at {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) (ho : o ≤ F)
     {n' : Nat} (hn : F - o + n' ≤ S) : StackOk d n' :=
   stackOk_callee hst hb.fr.kept (hb.rsp_at ho) hn
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The callee's stack**: inside the function's, apart from the frame from offset `o`. -/
 theorem Bd.callee_in {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) (ho : o ≤ F)
     {n' : Nat} (hn : F - o + n' ≤ S) {q : BitVec 64}
@@ -202,7 +202,7 @@ theorem Bd.callee_in {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S)
   rw [off_frame_eq ho]
   exact inRange_callee (hb.rsp_at ho) hst.2.1 hst.1 hn h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- What is apart from the stack is apart from a callee's at offset `o`. -/
 theorem Bd.apart_at {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) (ho : o ≤ F)
     {n' : Nat} (hn : F - o + n' ≤ S) {x : BitVec 64} {l : Nat}
@@ -210,7 +210,7 @@ theorem Bd.apart_at {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) 
     NativeRustcVm.Apart x l (stackBelow d n') (n' + 8) :=
   apart_callee h (hb.rsp_at ho) hst.1 hn
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame from offset `o + 8`** is apart from a callee's stack entered at offset `o`. -/
 theorem frame_apart_callee {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S)
     (hFS : F ≤ S) (ho : o ≤ F) {n' : Nat} (hn : F - o + n' ≤ S) {j l : Nat} (hj : o + 8 ≤ j)
@@ -226,13 +226,13 @@ theorem frame_apart_callee {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk
   rw [ht, hc]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of the frame from offset `o` is in the function's stack or is its return address. -/
 theorem frame_in {j : Nat} (hst : StackOk m0 S) (hFS : F ≤ S) (hj : j < F + 8) :
     NativeRustcVm.InRange (stackBelow m0 F) (F + 8) (off (stackBelow m0 F) j) :=
   inRange_off_self hj (by have := frame_noWrap (F := F) hst hFS; unfold NativeRustcVm.NoWrap at this; omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call at offset `o`** whose callee changes only its stack and `Ro` apart from the frame. -/
 theorem Bd.call_apart_at {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) (hFS : F ≤ S)
     (ho : o ≤ F) (hs : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64) {n' : Nat}
@@ -257,7 +257,7 @@ theorem Bd.call_apart_at {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m
   · exact hRo q h
   · exact Or.inr (hb.callee_in hst ho hn h).1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A frame word kept by a call** at offset `o`, at an offset from `o + 8`, apart from `Ro`. -/
 theorem keepW_call {o : Nat} (hb : Bd m0 F S slots R o d) (hst : StackOk m0 S) (hFS : F ≤ S)
     (ho : o ≤ F)

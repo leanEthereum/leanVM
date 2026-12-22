@@ -24,13 +24,13 @@ public section
 variable [Host] {k : Nat}
 
 /-- The out-of-line portable carry-less product, returning its low and high words. -/
-theorem clmul_spec (hp : Placed code k) : Spec (Labels.label entryLabel) ClmulPre ClmulPost := by
+theorem clmul_spec (hp : Placed code k) : Spec (Kraken.Labels.label! entryLabel) ClmulPre ClmulPost := by
   intro m hpre
   obtain ⟨hl, hr, hm, hf⟩ := exits
   obtain ⟨ll, lr, lm, lf⟩ := lengths
   have hk : b0.IsInfixAt Host.prog k :=
     b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
-  rw [show Labels.label entryLabel = Host.addrOf k from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf k from hp.label entry_at]
   let env := frameEnv m m 56 (vars (reg m .rdi) (reg m .rsi))
   have hwf : env.WF := frame_wf hpre fun _ h ↦ h
   refine exec_then (hk.slice 0 98 (by omega)) reverseLeft.run hwf (by rw [hl]; nofun)
@@ -48,7 +48,7 @@ theorem clmul_spec (hp : Placed code k) : Spec (Labels.label entryLabel) ClmulPr
   obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done hpre hF pF finish_rsp finish_keeps finish_mem
   refine .done _ ⟨hpc, hsp, (hF.reg_check low_word).trans (eval_clmulLowS env _ _), ?_, hso, hsv⟩
   refine (hF.reg_check high_word).trans ?_
-  rw [eval_shrS env _ (by decide), eval_revS]
+  rw [eval_shrS env _ (by decide), Lin.eval_revS]
   rfl
 
 end

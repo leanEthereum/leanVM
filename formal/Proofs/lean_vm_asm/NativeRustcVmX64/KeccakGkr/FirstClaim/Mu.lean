@@ -64,7 +64,7 @@ theorem gotEnv (h : PreOk inst segment outputWeights m0) {d : MachineData} (hb :
     exact ⟨Mapped.keeps (h.got.mapped hl) hb.frame.kept, hg.2.1⟩
   have hm := match_ofMachine (m := d) (regions := [(fbA m0, 1336), (gotAddr l, 8)])
     (vars := fun _ ↦ 0) (ret := ret) (sregions := [1336, 8]) (known := [(.rsp, .ptr 0 8)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨hb.frame.rsp_eval, trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)
   intro i hi
@@ -97,7 +97,7 @@ theorem setupCall (h : PreOk inst segment outputWeights m0) {st : MachineState} 
       Match (frameEnv m0 st.data 1328 rest (fun _ ↦ 0) (Host.addrOf (kk + D.length)).toBitVec) S' st1.data →
       NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (fun q ↦ Touch (fbA m0) 1336 W q) →
       NativeRustcVm.SameOutside m0.dmem st1.data.dmem (Out m0) →
-      (st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
+      (st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
       Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 hm1 hp1 ↦ ?_
   have hf := Frame.of_block hb.frame hwf hm1 hmid slots_le'
@@ -127,8 +127,8 @@ theorem clearLocal (h : PreOk inst segment outputWeights m0) {st : MachineState}
     (hf : Frame m0 1328 slots 0 st.data) (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (Out m0))
     {o n : Nat} (hlo : 8 ≤ o) (hhi : o + n ≤ 1280)
     (hdi : reg st.data .rdi = off (fbA m0) o) (hsi : reg st.data .rsi = 0#64) (hdx : (reg st.data .rdx).toNat = n)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    {next : Int64} (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → Body m0 st'.data →
       NativeRustcVm.BytesAt st'.data.dmem (off (fbA m0) o) (List.replicate n 0) →
@@ -156,8 +156,8 @@ theorem clearLocal (h : PreOk inst segment outputWeights m0) {st : MachineState}
 
 /-- The initial claim uses the first four instance coordinates. -/
 theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b21Offset)) (hI : WDone m0 outputWeights st.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b25Offset) ∧
       MDone m0 inst outputWeights s'.data) st := by

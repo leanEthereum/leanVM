@@ -48,7 +48,7 @@ structure Rw (P : BitVec 64) : Prop where
   w40 : NativeRustcVm.WordAt m0.dmem (off (rp m0) 40) rows.zeros.toUInt64
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The `Rows`' environment. -/
 theorem rowsEnv (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d)
@@ -58,7 +58,7 @@ theorem rowsEnv (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d)
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
       ⟨known_ptr rfl (by show d.regs.X0.toBitVec = _; rw [h0]), trivial⟩ trivial trivial trivial⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem loadR (g : Geo a q rows m0)
     {d : MachineData} (hc : Cm m0 d) {o : Nat} {w : UInt64}
     (ho : o + 8 ≤ 48) (h : NativeRustcVm.WordAt m0.dmem (off (rp m0) o) w) :
@@ -418,11 +418,11 @@ decreasing_by omega
 
 /-- `Rows::leaf` finds the first matching position and copies its leaf to the output. -/
 theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) :
-    Spec (Labels.label entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows) := by
+    Spec (Kraken.Labels.label! entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows) := by
   intro m0 h
   have g := geo h
   have hn := positions_le g
-  let s : MachineState := ⟨m0, Labels.label entryLabel⟩
+  let s : MachineState := ⟨m0, Kraken.Labels.label! entryLabel⟩
   have hpc : s.pc = Host.addrOf (c + b0Offset) := hp.label entry_at
   have hc : Cm m0 m0 := Cm.entry
   obtain ⟨hf, hm⟩ := rowsEnv g hc rfl

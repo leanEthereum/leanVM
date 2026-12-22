@@ -15,7 +15,7 @@ public section
 theorem roundPoly_spec [Host] {k : Nat} (hp : Placed code k)
     (hrs : ReadFirstSpec) (hrss : ReadTailSpec) (hsum : SumSpec) (hmul : MulSpec)
     (a : NativeRustcVm.Region) (s : TState) (x : EW) (e : Option EW) :
-    Spec (Labels.label entryLabel) (RoundPolyPre a s x e) (RoundPolyPost a s x e) :=
+    Spec (Kraken.Labels.label! entryLabel) (RoundPolyPre a s x e) (RoundPolyPost a s x e) :=
   fun _ h ↦ entry hp h hrs hrss hsum hmul
 
 end

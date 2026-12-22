@@ -75,7 +75,7 @@ def X27Ok (m0 : MachineData) (len k : Nat) (st : MachineData) : Prop :=
   else (st.regs.getXReg .X27).toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 120
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The entry's facts**, the levels the ladder of `logN` at the rate exponent `rate`. -/
 structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
@@ -173,7 +173,7 @@ theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (
     (by show (base m0 N).toNat ≤ _; omega) (by show _ ≤ (base m0 N).toNat + _; omega)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :

@@ -41,7 +41,7 @@ theorem Same.trans {m m' m'' : MachineData} (h : Same m m') (h' : Same m' m'') :
     h'.rsi.trans h.rsi⟩
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A block without writes that keeps RSP, RDI, RSI and the callee-saved registers. -/
 theorem Same.of_block {regions : List (BitVec 64 × Nat)} {S S' : SState} {m m' : MachineData}

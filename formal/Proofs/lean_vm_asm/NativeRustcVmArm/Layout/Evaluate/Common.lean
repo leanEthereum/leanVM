@@ -185,16 +185,16 @@ theorem Facts.rowInfo {f : FormW} {m0 st : MachineData} (h : Facts f m0) (hc : C
   exact ⟨readable_sub h.row.1 hc.fr.kept hsub, ha⟩
 
 /-- A frame-only or frame-and-input symbolic environment. -/
-theorem suffix_wf [Labels] {m0 st : MachineData} (hs : StackOk m0 SS) (hc : Ctx m0 st)
+theorem suffix_wf [Kraken.Labels] {m0 st : MachineData} (hs : StackOk m0 SS) (hc : Ctx m0 st)
     {a : BitVec 64} {n : Nat} (hr : Readable st a n) (ha : OffStack m0 a n SS) :
     (Env.ofMachine st [(fb m0, 192), (a, n)]).WF := by
   exact Env.wf_of ⟨⟨fun i hi ↦ hc.fr.kept _ ((frame_ok hs frame_le).1 i hi), (frame_ok hs frame_le).2.1⟩,
     hr, trivial⟩ (List.pairwise_pair.mpr (Layout.apart_frame hs frame_le ha))
 
-theorem ptr0 [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+theorem ptr0 [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
-theorem frame_match [Labels] {m0 st : MachineData} (hs : StackOk m0 SS) (hc : Ctx m0 st) :
+theorem frame_match [Kraken.Labels] {m0 st : MachineData} (hs : StackOk m0 SS) (hc : Ctx m0 st) :
     (Env.ofMachine st [(fb m0, 192)]).WF ∧ Match (Env.ofMachine st [(fb m0, 192)]) frameS st := by
   have hf := frame_ok hs frame_le
   exact ⟨Arrays.wf_one (fun i hi ↦ hc.fr.kept _ (hf.1 i hi)) hf.2.1,
@@ -202,7 +202,7 @@ theorem frame_match [Labels] {m0 st : MachineData} (hs : StackOk m0 SS) (hc : Ct
       (by rw [hc.fr.sp, ptr0]; rfl) trivial trivial trivial trivial⟩
 
 /-- A block changes only loop locals, not the output-pointer word or saved registers. -/
-theorem Ctx.step [Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S T : SState}
+theorem Ctx.step [Kraken.Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S T : SState}
     (hs : StackOk m0 SS) (hc : Ctx m0 st) (hm : Match (Env.ofMachine st rs) S st)
     (hm' : Match (Env.ofMachine st rs) T st') (hwf : (Env.ofMachine st rs).WF)
     (hr : rs[0]? = some (fb m0, 192)) (hok : localOK S T) : Ctx m0 st' := by
@@ -252,7 +252,7 @@ theorem Regs.mono {f : FormW} {m0 st st' : MachineData} {i : Nat} (h : Regs f m0
     rw [he .X26 (by simp [outer]), he .X25 (by simp [outer]), he .X24 (by simp [outer])]
     exact h.sum
 
-theorem readEW [Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem readEW [Kraken.Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {r o n : Nat} {b : BitVec 64} {x : EW} (hr : rs[r]? = some (b, n))
     (hx : EWAt st.dmem (b + BitVec.ofNat 64 o) x) :
     (Sym.load r o 8).eval (Env.ofMachine st rs) = x.c0.toBitVec ∧
@@ -262,7 +262,7 @@ theorem readEW [Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)}
   rw [addr_add_add] at w1 w2
   exact ⟨Transcript.load_ofMachine hr w0, Transcript.load_ofMachine hr w1, Transcript.load_ofMachine hr w2⟩
 
-theorem storeEW [Labels] {env : Env} {T : SState} {st : MachineData} (hm : Match env T st)
+theorem storeEW [Kraken.Labels] {env : Env} {T : SState} {st : MachineData} (hm : Match env T st)
     {r o n : Nat} {b : BitVec 64} {x : EW} {a c e : Sym} (hr : env.regions[r]? = some (b,n))
     (hn : o + 24 ≤ n) (hw₀ : WordWritten T r o a) (hw₁ : WordWritten T r (o+8) c)
     (hw₂ : WordWritten T r (o+16) e)

@@ -47,11 +47,11 @@ def spec : X64ElfSpec where
 /-- Byte length `lay` gives every instruction. -/
 abbrev instrBytes : Nat := 4
 
-/-- A layout of `spec`: every instruction `instrBytes` bytes, the functions at multiples of
-`0x10000`, the round constants at `0x1000`, the GOT slots at `0x80000` and `0x80008`. -/
+/-- A layout of `spec`: every instruction, alignment and no-op `instrBytes` bytes (`sizedByLayout`),
+the functions at multiples of `0x10000`, the round constants at `0x1000`, the GOT slots at `0x80000` and `0x80008`. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x10000, 0x20000, 0x30000, 0x40000, 0x50000, 0x60000, 0x70000]
-  instrSizes := spec.codeFns.map fun f ↦ f.2.filterMap fun | .instr _ => some instrBytes | _ => none
+  instrSizes := spec.codeFns.map fun f ↦ (f.2.filter ElfWitness.sizedByLayout).map fun _ ↦ instrBytes
   rodataAddrs := [0x1000]
   gotAddrs := [("memset", 0x80000), ("memcpy", 0x80008)]
 
@@ -65,10 +65,10 @@ private theorem rcAddr : roundConstsAddr = (0x1000 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x80000 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 0x80000 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x80008 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 0x80008 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -110,8 +110,8 @@ private def d5 : DataMem := storeBytes d4 ivA.toBitVec (digestBytes ivV)
 private def d6 : DataMem := storeBytes d5 inputA.toBitVec (digestBytes inputV)
 private def d7 : DataMem := storeBytes d6 scalarA.toBitVec scalarV.toBytes
 private def d8 : DataMem := storeBytes d7 outA.toBitVec (List.replicate scalarSize 0)
-private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
+private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt)
 
 /-- Entry state of `transcript_new`. -/
 private def sn : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
@@ -131,11 +131,11 @@ private theorem bytes :
     HoldsAt dm fs.toBitVec stateV ∧
     HoldsAt dm ivA.toBitVec (digestBytes ivV) ∧ HoldsAt dm inputA.toBitVec (digestBytes inputV) ∧
     HoldsAt dm scalarA.toBitVec scalarV.toBytes ∧ HoldsAt dm outA.toBitVec (List.replicate scalarSize 0) ∧
-    HoldsAt dm (0x80000 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x80008 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) := by
+    HoldsAt dm (0x80000 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt) := by
   have hrcLen := rcLen
-  have g1 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have g2 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g1 : (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g2 : (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := length_wordBytes _
   have hstateL := length_stateV
   have hivL : (digestBytes ivV).length = 32 := NativeProver.Transcript.length_digestBytes ivV

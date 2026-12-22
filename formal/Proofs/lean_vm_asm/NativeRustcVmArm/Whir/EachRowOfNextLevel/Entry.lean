@@ -32,7 +32,7 @@ theorem closureLoad (h : Ctx a q rows m0) (f : FR m0 d) (i : Nat) (hi : i < 3) :
 
 /-- The prologue zeros its leaf and lane scratch. It only loads the closure if the input slice
 is nonempty, and enters the loop with one byte-count increment of eight per query. -/
-theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem enter (hp : Placed code k) (hmset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (h : Ctx a q rows m0) {R : MachineState → Prop}
     (empty : ∀ st, FR m0 st → Acc m0 st 0 1 → nr m0 = 0 →
       Eventually (step1 Host.exe) R (atBlock k b10Offset st))
@@ -83,7 +83,7 @@ theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Mems
     have g22 : rg st3.data .X22 = rg m0 .X1 := (m3.regs .X22 _ rfl).trans e22
     have g24 : rg st3.data .X24 = rg m0 .X6 := (m3.regs .X24 _ rfl).trans e24
     have g25 : rg st3.data .X25 = rg m0 .X2 := (m3.regs .X25 _ rfl).trans e25
-    have pc3' : st3.pc = if rg m0 .X2 = 0#64 then Labels.label label_4 else Host.addrOf (k + b2Offset) := by
+    have pc3' : st3.pc = if rg m0 .X2 = 0#64 then Kraken.Labels.label! label_4 else Host.addrOf (k + b2Offset) := by
       simpa only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, Sym.low_W64, show (envAt m0 d2).regs .X25 = rg d2 .X25 from rfl,
         e25, Nat.add_assoc, b1_next, beq_iff_eq] using pc3
     by_cases hz : rg m0 .X2 = 0#64

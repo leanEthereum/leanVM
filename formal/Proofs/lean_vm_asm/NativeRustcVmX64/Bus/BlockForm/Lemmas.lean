@@ -36,7 +36,7 @@ public section
 variable {m0 d d' : MachineData} {F N n : Nat} {b : BitVec 64}
 
 /-- **A block writing its frame** keeps `Same`. -/
-theorem Same.block [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hs : Same m0 N b n d.dmem)
+theorem Same.block [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hs : Same m0 N b n d.dmem)
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 d F rest vars ret).WF) (hm : Match (frameEnv m0 d F rest vars ret) S d')
     (hw : ∀ w ∈ S.mem, w.r = 0) (hbr : belowRet F S = true) : Same m0 N b n d'.dmem :=
@@ -53,7 +53,7 @@ theorem Same.call (hst : StackOk m0 N) (hsp : rspOf d = stackBelow m0 F) {S' : N
 
 /-- **The read-only data for a callee** below the frame, where memory changed only in an output
 apart from the data and in the stack. -/
-theorem rodataAt_callee [Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
+theorem rodataAt_callee [Kraken.Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
     (hs : Same m0 N b n d.dmem) (hA : RodataApart b n) (hnw : NativeRustcVm.NoWrap b n)
     (hsp : rspOf d = stackBelow m0 F) {S' : Nat} (hFS : F + S' ≤ N) : RodataAt d S' := by
   intro t
@@ -69,7 +69,7 @@ theorem rodataAt_callee [Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
 
 /-- An item of the read-only data kept where memory changed only in an output apart from the
 data and in the stack. -/
-theorem rodata_keep [Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
+theorem rodata_keep [Kraken.Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
     (hs : Same m0 N b n d.dmem) (hA : RodataApart b n) (hnw : NativeRustcVm.NoWrap b n)
     (t : NativeRustcVm.Data.Item) : NativeRustcVm.BytesAt d.dmem (rodataAddr t) t.bytes :=
   (hR.bytesAt t).of_sameOutside hs fun i hi hq ↦ hq.elim
@@ -78,7 +78,7 @@ theorem rodata_keep [Labels] (hst : StackOk m0 N) (hR : RodataAt m0 N)
       (inRange_le h (by omega))
 
 /-- **A block writing its frame and the output** (region `1`) keeps `Same`. -/
-theorem Same.block2 [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hs : Same m0 N b n d.dmem)
+theorem Same.block2 [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hs : Same m0 N b n d.dmem)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 d F [(b, n)] vars ret).WF)
     (hm : Match (frameEnv m0 d F [(b, n)] vars ret) S d')
@@ -103,7 +103,7 @@ theorem Same.block2 [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hs : Same m0 N
     exact .inl (inRange_off_self (by omega) (by omega))
 
 /-- **A form kept** by a block writing its frame only. -/
-theorem formBuf_keep [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
+theorem formBuf_keep [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N)
     (hap : NativeRustcVm.Apart b formBufBytes (stackBelow m0 N) (N + 8))
     (hnw : NativeRustcVm.NoWrap b formBufBytes)
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
@@ -120,7 +120,7 @@ theorem formBuf_keep [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
 
 /-- **A form's terms in `TERMS`**: readable, apart from the stack and from what is apart from the
 read-only data. -/
-theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
+theorem terms_ok [Kraken.Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
     {n k : Nat} (hn : 0 < n) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
     (ha : a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k))
     {b : BitVec 64} {nb : Nat} (hb : RodataApart b nb) :
@@ -178,7 +178,7 @@ theorem elem_ok {m : MachineData} {a : BitVec 64} {n j N : Nat} (hr : Readable m
     rw [he]; omega
 
 /-- Transfer a byte from a mapped source through a symbolic load/store. -/
-theorem copyByte [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copyByte [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r r' o o' n i sz sz' : Nat} {b b' : BitVec 64}
     (hb : env.regions[r]? = some (b, sz)) (hb' : env.regions[r']? = some (b', sz'))
     (hi : i < n) (hn : n ≤ 8) (ho : o + n ≤ sz) (ho' : o' + n ≤ sz') {v : Sym}
@@ -196,7 +196,7 @@ theorem copyByte [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match
   | some x => rfl
 
 /-- Three consecutive stores supply the three limbs of a local field element. -/
-theorem ewAt_write_words [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem ewAt_write_words [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {b : BitVec 64} {r sz o : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + 24 ≤ sz) {u v w : Sym}
     (hw : Wrote r [(o, u), (o + 8, v), (o + 16, w)] S)
@@ -211,7 +211,7 @@ theorem ewAt_write_words [Labels] {env : Env} {S : SState} {m : MachineData}
     wordAt_write_eq hm hb (by omega) w (hw.find (by simp)) hw'⟩
 
 /-- Store the three loaded limbs without relying on definitional reduction of the caller state. -/
-theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem ewAt_write_loads [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {b : BitVec 64} {r sz o src s : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + 24 ≤ sz)
     (hw : Wrote r [(o, .load src s 8), (o + 8, .load src (s + 8) 8),
@@ -229,7 +229,7 @@ theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm
     rw [off_off]
 
 /-- The prologue's unaligned stack copy is moved to the packed coefficient field. -/
-theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
+theorem initForm_coeff [Kraken.Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
     (hm : Match env (after initForm initFormS) m) (hwf : env.WF)
     (hb : env.regions[1]? = some (b, 7912)) (hp : env.regions[0]? = some (p, 120))
     {x : EW} (hx : NativeRustcVm.EWAt env.mem0 (off p 18) x) :
@@ -284,7 +284,7 @@ theorem test_al (x : BitVec 64) :
   omega
 
 /-- **A span word of `TUPLES`**, at the tuple RDI below `161`. -/
-theorem eval_spanWord [Labels] {env : Env} {o : Nat}
+theorem eval_spanWord [Kraken.Labels] {env : Env} {o : Nat}
     (hx : (Sym.reg .rdi).eval env = BitVec.ofNat 64 ((Sym.reg .rdi).eval env).toNat)
     (hX : ((Sym.reg .rdi).eval env).toNat < 161) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by

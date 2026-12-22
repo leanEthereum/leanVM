@@ -41,7 +41,7 @@ theorem ClaimCtx.of_dmem (hc : ClaimCtx m0 output st) (hb : Body m0 st')
   ⟨hb, fun p hp => hd.symm ▸ hc.args p hp, hd.symm ▸ hc.weights⟩
 
 /-- Preserve arguments and bit weights across writes above the argument slots and below SP. -/
-theorem ClaimCtx.keep [Labels] (hc : ClaimCtx m0 output st)
+theorem ClaimCtx.keep [Kraken.Labels] (hc : ClaimCtx m0 output st)
     (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st') {n o k : Nat}
     (hn : 1344 + n ≤ firstClaimStack) (hon : o + k ≤ 1344) (ho : 80 ≤ o)
     {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
@@ -55,7 +55,7 @@ theorem ClaimCtx.keep [Labels] (hc : ClaimCtx m0 output st)
       (by decide : 24 * 1600 ≤ weightsBytes) hc.weights hs (fun p h => (hR p h).symm)⟩
 
 /-- A call overwriting one of the local ranges above the arguments and below the saved registers. -/
-theorem ClaimCtx.local_call [Labels] (hc : ClaimCtx m0 output st)
+theorem ClaimCtx.local_call [Kraken.Labels] (hc : ClaimCtx m0 output st)
     (hpre : FirstClaimPre inst segment output m0) {n o k : Nat}
     (hn : 1344 + n ≤ firstClaimStack) (hok : o + k ≤ 1248) (ho : 80 ≤ o)
     {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
@@ -82,8 +82,8 @@ variable [Host] {k : Nat}
 
 /-- **`b20`–`b23`**: initialize the instance buffer and compute its kernel. -/
 theorem mid (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b20Offset)) (hc : ClaimCtx m0 output s.data) :
     Eventually (step1 Host.exe)
       (fun s' => s'.pc = Host.addrOf (k + b24Offset) ∧ MDone m0 inst output s'.data) s := by

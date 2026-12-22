@@ -64,7 +64,7 @@ theorem getElem_wordBytes' (v : BitVec 64) {i : Nat} (hi : i < (wordBytes (UInt6
   simp only [← h, regBytes, List.getElem_map, List.getElem_range]
 
 section
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **Bytes stored from loads**. -/
 theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
@@ -151,26 +151,26 @@ theorem keepsRegs_regs {rs : List Reg64} {S₀ S' : SState} {m m' : MachineData}
 end
 
 /-- A region pointer's value. -/
-theorem eval_ptr [Labels] {env : Env} {i : Nat} {b : BitVec 64} {n : Nat}
+theorem eval_ptr [Kraken.Labels] {env : Env} {i : Nat} {b : BitVec 64} {n : Nat}
     (h : env.regions[i]? = some (b, n)) (o : Int) :
     Sym.eval env (.ptr i o) = b + BitVec.ofInt 64 o := by
   show Env.base env i + _ = _
   rw [Env.base_eq h]
 
 /-- A pointer into the frame. -/
-theorem eval_base [Labels] (r : Run) {env : Env} {i n : Nat} (h : env.regions[i]? = some (r.base, n))
+theorem eval_base [Kraken.Labels] (r : Run) {env : Env} {i n : Nat} (h : env.regions[i]? = some (r.base, n))
     (o : Nat) : Sym.eval env (.ptr i (o : Int)) = r.off o := by
   rw [eval_ptr h, BitVec.ofInt_natCast]
   rfl
 
 /-- A register holding a pointer into the frame after a block. -/
-theorem regIs_ptr0 [Labels] (r : Run) {env : Env} {m' : MachineData} {S : SState} {n : Nat}
+theorem regIs_ptr0 [Kraken.Labels] (r : Run) {env : Env} {m' : MachineData} {S : SState} {n : Nat}
     (hb : env.regions[0]? = some (r.base, n)) (hm : Match env S m') {y : Reg64} {o : Nat}
     (h : S.reg y = some (.ptr 0 o)) : Run.RegIs m' y (r.off o) :=
   (hm.regs y _ h).trans (eval_base r hb o)
 
 /-- A callee-saved register after a call. -/
-theorem regIs_saved [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
+theorem regIs_saved [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
     (hx : calleeSaved x = true) {v : BitVec 64} (h : Run.RegIs m₁ x v) : Run.RegIs m₂ x v :=
   (hS.1 x hx).trans h
 

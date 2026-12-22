@@ -12,7 +12,7 @@ open NativeRustcVm.Transcript (TStateAt)
 
 @[expose] public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 /-- The nonvolatile operands kept across both products of the batched claim. -/
 structure BatchRegs (m0 : MachineData) (c : KeccakClaimW) (st : MachineData) : Prop where

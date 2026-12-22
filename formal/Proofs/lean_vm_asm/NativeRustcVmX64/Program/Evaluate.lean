@@ -68,11 +68,11 @@ theorem tail10 (hp : Placed code k) (h : P m0) {acc : EW × Nat} (hacc : acc.2 �
 
 /-- **The blocks' loop**, from block `b`. -/
 theorem loop (hp : Placed code k) (h : P m0)
-    (hef : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hbv : Spec (Labels.label NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h64 : pN m0 < 64) :
     ∀ n b (acc : EW × Nat) (st : MachineState), 2 ^ hN m0 - b = n → b < 2 ^ hN m0 →
       acc.2 ≤ wN m0 → resE m0 = rest (prg m0) (lowW m0) (hpt m0) b acc →
@@ -96,18 +96,18 @@ theorem loop (hp : Placed code k) (h : P m0)
 
 /-- **`Program::evaluate` meets its contract.** -/
 theorem programEvaluate_spec (hp : Placed code k)
-    (hks : Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
+    (hks : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost)
-    (hef : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hbv : Spec (Labels.label NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost := by
   intro m0 hpre
   have h := P.intro hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label NativeRustcVmX64.Vm.ProgramEvaluate.entry_at]
   refine (start5 hp h hks).bind fun st h5 ↦ ?_
   rcases h5 with g | ⟨h64, hat⟩

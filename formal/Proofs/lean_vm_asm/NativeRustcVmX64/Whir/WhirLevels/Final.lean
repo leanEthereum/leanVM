@@ -16,7 +16,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 /-- The final dispatch passes the alpha start and residual domain in R8/R9;
 its three stack arguments are lane folds, basis and work. It returns through the common epilogue. -/
 theorem final_step (hp : Placed code k0)
-    (hfl : ∀ a s level ba b w alphas, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
+    (hfl : ∀ a s level ba b w alphas, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FinalLevel.entryLabel)
       (FinalLevelPre a s level ba b w alphas) (FinalLevelPost a s level b w alphas))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b8Offset))

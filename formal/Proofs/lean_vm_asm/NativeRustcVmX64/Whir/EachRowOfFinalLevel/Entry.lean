@@ -44,7 +44,7 @@ private theorem entry_env (h : EachRowFinalPre a q rows mu m0) {ret : BitVec 64}
     obtain rfl := List.mem_singleton.mp hp
     exact ⟨hg.mapped hm, hg0.2.1⟩
   · have hm0 : Match (EachRow.envE m0 m0 F A [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
-        (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]) m0 :=
+        (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.label "memset@GOTPCREL", 1, 0)]) m0 :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨by
         show rspOf m0 = stackBelow m0 F + BitVec.ofInt 64 (F : Int)
         simpa using (NativeRustcVmX64.Field.frame_rsp (m0 := m0) F 0).symm, trivial⟩ trivial trivial
@@ -134,7 +134,7 @@ set_option maxHeartbeats 1400000 in
 
 /-- The prologue's only callee clears the leaf array once, before the row loop. -/
 theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
-    (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) {R : MachineState → Prop}
+    (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) {R : MachineState → Prop}
     (cont : ∀ m, Iter rows mu m0 0 m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hl := lay h

@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.Rust
 import NativeRustcVmX64.Field.EWSquare
 
@@ -16,7 +16,7 @@ bit, `sarF`) and the 32-bit mask by a literal below `2 ^ 32`; `linS_sound`: its 
 
 namespace NativeRustcVmX64.Field.LinS
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field.Lin
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Lin
 
 @[expose] public section
 
@@ -56,12 +56,12 @@ end
 
 public section
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_sarF (f : Form) : (sarF f).length = 64 := List.length_replicate
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem getD_sarF (f : Form) {i : Nat} (hi : i < 64) : (sarF f).getD i 0 = f.getD 63 0 := by
   rw [sarF, List.getD_eq_getElem?_getD, List.getElem?_replicate, ite_eq_left hi, Option.getD_some]
 

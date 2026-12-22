@@ -29,9 +29,9 @@ theorem shiftCount_lt {w : Width} (hw : w = .W32 ∨ w = .W64) (y : BitVec 64) :
   unfold shiftCount
   rcases hw with rfl | rfl <;> simp only [shiftMask, Width.bits] at this ⊢ <;> omega
 
-variable [Labels] {env : Env} {w : Width}
+variable [Kraken.Labels] {env : Env} {w : Width}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem msb_shiftLeft_sub {n : Nat} (A : BitVec n) {k : Nat} (h0 : 0 < k) (hk : k < n) :
     (A <<< (n - k)).msb = A.getLsbD (k - 1) := by
   rw [BitVec.msb_eq_getLsbD_last, BitVec.getLsbD_shiftLeft, show n - 1 - (n - k) = k - 1 by omega]
@@ -66,14 +66,14 @@ theorem shiftCF_shr {op : BinOp} (hop : op = .shr ∨ op = .sar) {a : Sym} {k : 
     exact ⟨hk, (eval_msb_shl a (by omega)).trans (msb_shiftLeft_sub _ (by omega) hk)⟩
   · cases h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem getLsbD_sshiftRight_zero {n : Nat} (A : BitVec n) {s : Nat} (hs : s < n) :
     (A.sshiftRight s).getLsbD 0 = A.getLsbD s := by
   have h1 : ¬n ≤ 0 := by omega
   rw [BitVec.getLsbD_sshiftRight, ite_pos (by omega), Nat.add_zero]
   simp [h1]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A choice that, under `c`, is `b`. -/
 theorem all_choice_eq {c : Prop} [Decidable c] {b : Bool} {k : Bool → Effects}
     {post : MachineState → Prop} (h : ∀ v, (c → v = b) → (k v).All post) :
@@ -131,17 +131,17 @@ theorem Match.readReg {S : SState} {m : MachineData} (hm : Match env S m) {r : R
   rw [hm.getR h]
   exact hret
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rotateLeft_zero' {n : Nat} (x : BitVec n) : x.rotateLeft 0 = x := by
   ext i hi
   simp [BitVec.getElem_rotateLeft]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rotateRight_zero' {n : Nat} (x : BitVec n) : x.rotateRight 0 = x := by
   ext i hi
   simp [BitVec.getElem_rotateRight, hi]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The shifts and rotations by a count of zero. -/
 theorem apply_count_zero (op : BinOp) (hop : op = .shl ∨ op = .shr ∨ op = .sar ∨ op = .rol ∨
     op = .ror) (x y : BitVec 64) (h0 : shiftCount w y = 0) :
@@ -153,7 +153,7 @@ theorem apply_count_zero (op : BinOp) (hop : op = .shl ∨ op = .shr ∨ op = .s
   · rw [rotateLeft_zero']
   · rw [rotateRight_zero']
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The step of a shift or rotation, unpacked. -/
 theorem shift_step {op : BinOp} {rot : Bool} {dst : Dst w} {c : ShiftCountExpr} {S S' : SState}
     {x : Exit} (h : Step.shift op rot dst c S = some (S', x)) :
@@ -261,7 +261,7 @@ theorem ok_ror (dst : Dst w) (c : ShiftCountExpr) : OpOk env (.ror dst c) := by
     exact (hm.setFlags _ (shiftFlags_rot hm.flags h0 _ _)).writeDst hwf hS hv p
       fun _ hm' => done_fall hm'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The step of a double-precision shift, unpacked. -/
 theorem shiftD_step {op : TernOp} {dst : Dst w} {src : Reg w} {c : ShiftCountExpr}
     {S S' : SState} {x : Exit} (h : Step.shiftD op dst src c S = some (S', x)) :

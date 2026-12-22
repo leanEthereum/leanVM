@@ -50,7 +50,7 @@ contract (`EntryPre`) for the context at RDI with the program area holding
 `NativeVm.Model.prepare bytecode`; the ABI stack and the return address; the read-only tables at
 their labels; the caller's regions apart from the stack and the tables; the `memcpy` and
 `memset` GOT slots. -/
-structure Pre [Labels] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
+structure Pre [Kraken.Labels] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
     (a : NativeVm.Entry.Areas) (initState : MachineData) (retAddr : Int64) : Prop where
   entry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
     (NativeVm.Model.prepare bytecode) pub
@@ -59,7 +59,7 @@ structure Pre [Labels] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vect
   retAddrAt : BytesAt initState.dmem (rspOf initState)
     (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec))
   tables : ∀ l ∈ NativeRustcVmX64.tableLabels,
-    ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState
+    ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState
   callerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
       (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
     Apart r.1 r.2 (stackBottom initState leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
@@ -70,7 +70,7 @@ structure Pre [Labels] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vect
 
 /-- The regions `leanvm_verify` may read: the caller's, the stack frame and the return address,
 the tables, the two GOT slots. -/
-abbrev allowedRegions [Labels] (bytes : List UInt8) (bytecode : List UInt64)
+abbrev allowedRegions [Kraken.Labels] (bytes : List UInt8) (bytecode : List UInt64)
     (a : NativeVm.Entry.Areas) (initState : MachineData) : List (BitVec 64 × Nat) :=
   callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
     (stackBottom initState leanvmStackSizeX64, leanvmStackSizeX64 + retAddrSize) ::
@@ -81,7 +81,7 @@ end Gathered
 /-- `leanvm_verify`'s contract on every host placing the program's functions. -/
 def LeanvmVerifySpec : Prop :=
   ∀ [Host], AllPlaced → ∀ a bytes words pub,
-    Spec (label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel)
+    Spec (Kraken.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel)
       (NativeRustcVmX64.LeanvmVerifyPre a bytes words pub)
       (NativeRustcVmX64.LeanvmVerifyPost a bytes words pub)
 
@@ -102,7 +102,7 @@ theorem itemLabel_mem (t : Item) : NativeRustcVmX64.itemLabel t ∈ NativeRustcV
   rw [tableLabels_eq]
   exact List.mem_map_of_mem (mem_all t)
 
-theorem tableRegions_eq [Labels] : tableRegions = NativeRustcVmX64.rodataAreas := by
+theorem tableRegions_eq [Kraken.Labels] : tableRegions = NativeRustcVmX64.rodataAreas := by
   simp only [tableRegions, NativeRustcVmX64.rodataAreas, tableLabels_eq, List.map_map]
   congr 1
   funext t
@@ -148,7 +148,7 @@ theorem returns_core (hlv : LeanvmVerifySpec) [Host] (hA : AllPlaced) {bytes : L
       SameOutside s.dmem f.data.dmem (fun p ↦
         InRange a.work.toBitVec (8 * workWords) p ∨
           InRange (stackBottom s leanvmStackSizeX64) leanvmStackSizeX64 p) ∧
-      Saved s f.data) ⟨s, label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩ := by
+      Saved s f.data) ⟨s, Kraken.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩ := by
   have hS := leanvmVerifyStack_eq
   have hcall : ∀ x ∈ NativeRustcVm.Top.entryRegions (ctxOf s) a bytes.length
       (NativeVm.Model.prepare bytecode).length, 0 < x.size →
@@ -223,7 +223,7 @@ theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
   exact Eventually.mono hlifted fun _ ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ ↦ ⟨h1, h2, h3, h4, h5, hz, hd⟩
 
 /-- The premises hold on the entry state restricted to the regions `leanvm_verify` may read. -/
-theorem pre_restrict [Labels] {bytes : List UInt8} {bytecode : List UInt64}
+theorem pre_restrict [Kraken.Labels] {bytes : List UInt8} {bytecode : List UInt64}
     {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas} {s : MachineData} {r : Int64}
     (hpre : Pre bytes bytecode pub a s r) :
     Pre bytes bytecode pub a
@@ -249,7 +249,7 @@ theorem pre_restrict [Labels] {bytes : List UInt8} {bytecode : List UInt64}
     apply List.mem_append_right
     apply List.mem_cons_of_mem
     apply List.mem_append_left
-    exact List.mem_map_of_mem (f := fun l ↦ ((label l).toBitVec, (tableBytes l).length)) hl
+    exact List.mem_map_of_mem (f := fun l ↦ ((Kraken.label! l).toBitVec, (tableBytes l).length)) hl
   · refine ⟨?_, hpre.gotSlots.2⟩
     intro l hl
     obtain ⟨hb, hn, hs, ha⟩ := hpre.gotSlots.1 l hl

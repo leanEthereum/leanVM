@@ -23,13 +23,13 @@ public section
 /-! ## A fresh state -/
 
 theorem eval_ptr0 (r : Run) (m : MachineData) (rest : List (BitVec 64 × Nat)) (n : Nat)
-    (vars : Nat → BitVec 64) (ret : BitVec 64) (o : Nat) [Labels] :
+    (vars : Nat → BitVec 64) (ret : BitVec 64) (o : Nat) [Kraken.Labels] :
     (Sym.ptr 0 (o : Int)).eval (Env.ofMachine m ((r.base, n) :: rest) vars ret) = r.off o := by
   show r.base + BitVec.ofInt 64 (o : Int) = r.base + BitVec.ofNat 64 o
   rw [BitVec.ofInt_natCast]
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 theorem known_ptr {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {y : Reg64} {o : Nat}
     (h : Run.RegIs m y (r.off o)) :
@@ -41,7 +41,7 @@ theorem known_lit {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     m.regs.get64 y = (Sym.lit c).eval (r.env m vars ret) := h
 
 theorem known_label {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {y : Reg64}
-    {l : Label} (h : Run.RegIs m y (Labels.label l).toBitVec) :
+    {l : Label} (h : Run.RegIs m y (Kraken.Labels.label! l).toBitVec) :
     m.regs.get64 y = (Sym.label l).eval (r.env m vars ret) := h
 
 theorem known_reg {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {y : Reg64} :
@@ -92,7 +92,7 @@ theorem testBit_eq (l z : Nat) : l.testBit z = !decide (l >>> z &&& 1 = 0) := by
   cases h : (1 &&& l >>> z) == 0 <;> simp_all
 
 /-- **The bit ordering a node's children**: the carry from `btq`. -/
-theorem bit_eval [Labels] {env : Env} {l z : Nat} (hz : z < 10)
+theorem bit_eval [Kraken.Labels] {env : Env} {l z : Nat} (hz : z < 10)
     (hl : env.load 0 152 8 = BitVec.ofNat 64 l)
     (hc : env.regs .r9 = BitVec.ofNat 64 z) :
     bitC.eval env = !decide (l >>> z &&& 1 = 0) := by
@@ -309,7 +309,7 @@ theorem env_load_word {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
     ofInt_ofBytes_wordBytes]
 
 /-- The address of tree `c`'s opening computed from `R13`: the frame's byte `o` plus `220 c`. -/
-theorem eval_openAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
+theorem eval_openAddr [Kraken.Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
     (ho : o + 220 * c ≤ 16936) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 (o : Int))
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 220)) = r.off (o + 220 * c) := by

@@ -255,7 +255,7 @@ theorem memExtend3 (x : BitVec 64) :
   omega
 
 /-- `[x1, xi, lsl #3]` at index `j`: word `j`. -/
-theorem wIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 61) (h1 : env.regs .X1 = wA m0)
+theorem wIdx_eval [Kraken.Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 61) (h1 : env.regs .X1 = wA m0)
     {i : XReg} (hi : env.regs i = BitVec.ofNat 64 j) :
     (wIdx i).eval env = wA m0 + BitVec.ofNat 64 (8 * j) := by
   simp only [wIdx, Sym.eval, BinOp.apply, UnOp.apply, Sym.low_W64, Sym.ext_W64, h1, hi,
@@ -263,7 +263,7 @@ theorem wIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 61) (h1 : env.reg
     Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega)]
 
 /-- `umaddl` at index `j` computes the address of `low`'s element `j`. -/
-theorem lIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 32) (h4 : env.regs .X4 = lA m0)
+theorem lIdx_eval [Kraken.Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 32) (h4 : env.regs .X4 = lA m0)
     (h13 : env.regs .X13 = BitVec.ofNat 64 j) (h29 : env.regs .X29 = 24#64) :
     lIdx.eval env = lA m0 + BitVec.ofNat 64 (24 * j) := by
   simp only [lIdx, Sym.eval, BinOp.apply, UnOp.apply, Sym.low_W64, Sym.ext_W64, h4, h13, h29,
@@ -278,7 +278,7 @@ theorem lIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 32) (h4 : env.reg
   rw [h64, h32, h64, Nat.mul_comm j 24]
 
 /-- The cursor and word `j` (`rdS`'s regions). -/
-theorem wf_rd [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
+theorem wf_rd [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
     (hj : j < wN m0) :
     (Env.ofMachine st [(cA m0, 8), (wA m0 + BitVec.ofNat 64 (8 * j), 8)]).WF := by
   obtain ⟨-, hw, -, hc, -, -, hcw, -⟩ := pre_parts h
@@ -294,7 +294,7 @@ theorem wf_rd [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : F
   omega
 
 /-- `low`'s element `j` (`lowS`'s region). -/
-theorem wf_low [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
+theorem wf_low [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
     (hj : j < lN m0) : (Env.ofMachine st [(lA m0 + BitVec.ofNat 64 (24 * j), 24)]).WF := by
   obtain ⟨-, -, hl, -⟩ := pre_parts h
   have hj' : j < m0.regs.X5.toNat := hj
@@ -303,26 +303,26 @@ theorem wf_low [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : 
   exact wf_one (hfr.readable hr).1 (hfr.readable hr).2
 
 /-- The cursor (`curS`'s region). -/
-theorem wf_cur [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_cur [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(cA m0, 8)]).WF := by
   obtain ⟨-, -, -, hc, -⟩ := pre_parts h
   exact wf_one (hfr.readable hc.1).1 (hfr.readable hc.1).2
 
 /-- `out` (`outS`'s region). -/
-theorem wf_out [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_out [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(oA m0, 32)]).WF := by
   obtain ⟨-, -, -, -, ho, -⟩ := pre_parts h
   exact wf_one (hfr.readable ho.1).1 (hfr.readable ho.1).2
 
 /-- The frame (`frS`'s region). -/
-theorem wf_fr [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_fr [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(fbOf m0, 144)]).WF := by
   obtain ⟨hS, -⟩ := pre_parts h
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS (show 144 ≤ NB by decide)
   exact wf_one (hfr.readable ⟨hfmap, hfnw⟩).1 hfnw
 
 /-- The frame and `out` (`exitS`'s regions). -/
-theorem wf_exit [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_exit [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(fbOf m0, 144), (oA m0, 32)]).WF := by
   obtain ⟨hS, -, -, -, ho, -⟩ := pre_parts h
   have hF : 144 ≤ NB := by decide
@@ -338,7 +338,7 @@ theorem wf_exit [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr :
   omega
 
 /-- The frame matches `frS`. -/
-theorem match_fr [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem match_fr [Kraken.Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
     Match (Env.ofMachine st [(fbOf m0, 144)]) frS st := by
   obtain ⟨hS, -⟩ := pre_parts h
   exact match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (show 144 ≤ NB by decide) rfl, trivial⟩
@@ -347,7 +347,7 @@ theorem match_fr [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr 
 /-! ## Blocks of the body -/
 
 section
-variable [Labels] {st st' : MachineData}
+variable [Kraken.Labels] {st st' : MachineData}
 
 /-- A register a block kept. -/
 theorem reg_kept {regions : List (BitVec 64 × Nat)} {S₀ S : SState}
@@ -356,7 +356,7 @@ theorem reg_kept {regions : List (BitVec 64 × Nat)} {S₀ S : SState}
     st'.regs.getXReg r = st.regs.getXReg r :=
   Match.reg_eq hm₀ hm h₀ h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A block keeping X0 to X5 keeps a body's arguments. -/
 theorem Base.of_keep (hb : Base m0 st) (hfr : Fr m0 st')
     (h : ∀ r ∈ [XReg.X0, .X1, .X2, .X3, .X4, .X5], st'.regs.getXReg r = st.regs.getXReg r) :

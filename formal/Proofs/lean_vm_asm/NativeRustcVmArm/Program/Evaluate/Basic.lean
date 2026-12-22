@@ -224,24 +224,24 @@ theorem beq_shl {w : UInt64} {n : Nat} (hn : n < 64) :
 /-! ## Environments -/
 
 /-- The frame (`frS`'s region). -/
-theorem wf_fr [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_fr [Kraken.Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(fb m0, 224)]).WF :=
   wf_one (hfr.readable (fb_ok h)).1 (fb_ok h).2
 
-theorem match_fr [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem match_fr [Kraken.Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
     Match (Env.ofMachine st [(fb m0, 224)]) frS st :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st F_le rfl, trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 /-- The frame and `out` (`outS`'s regions). -/
-theorem wf_out [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
+theorem wf_out [Kraken.Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st) :
     (Env.ofMachine st [(fb m0, 224), (oA m0, 32)]).WF := by
   have hf := hfr.readable (fb_ok h)
   have ho := hfr.readable h.o.1
   exact Env.wf_of ⟨⟨hf.1, hf.2⟩, ⟨ho.1, ho.2⟩, trivial⟩
     (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (in_frame h h.o.2)))
 
-theorem match_out [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st)
+theorem match_out [Kraken.Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st)
     (hout : WordAt st.dmem (fb m0 + BitVec.ofNat 64 8) m0.regs.X0) :
     Match (Env.ofMachine st [(fb m0, 224), (oA m0, 32)]) outS st := by
   have hl : (Env.ofMachine st [(fb m0, 224), (oA m0, 32)]).load 0 8 8 = oA m0 :=
@@ -305,7 +305,7 @@ theorem area_not_stack (h : P m0) {st : MachineData} (hfr : Fr m0 st) {N : Nat} 
     (stack_noWrap (hfr.stackOk h.st rfl hN)) hi
 
 /-- **What a frame block changes**: its writes in region 0 (the frame) between `lo` and `hi`. -/
-theorem frame_same [Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem frame_same [Kraken.Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match (Env.ofMachine st ((fb m0, 224) :: rs)) S st')
     (hwf : (Env.ofMachine st ((fb m0, 224) :: rs)).WF) {lo hi : Nat} (hhi : hi ≤ 224)
     (hall : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) :
@@ -327,7 +327,7 @@ theorem frame_same [Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec
   omega
 
 /-- A frame word at `o` kept by a frame block writing between `lo` and `hi`, apart from it. -/
-theorem fword_keep [Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem fword_keep [Kraken.Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match (Env.ofMachine st ((fb m0, 224) :: rs)) S st')
     (hwf : (Env.ofMachine st ((fb m0, 224) :: rs)).WF) {lo hi : Nat} (hlh : lo ≤ hi) (hhi : hi ≤ 224)
     (hall : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) {o : Nat} (ho : o + 8 ≤ 224)
@@ -337,7 +337,7 @@ theorem fword_keep [Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec
     (fun i hi' ↦ fr_not_in h (by omega) (by omega) (by omega)) hw
 
 /-- An entry area apart from the frame kept by a frame block. -/
-theorem area_keep [Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem area_keep [Kraken.Labels] (h : P m0) {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match (Env.ofMachine st ((fb m0, 224) :: rs)) S st')
     (hwf : (Env.ofMachine st ((fb m0, 224) :: rs)).WF)
     (hall : ∀ w ∈ S.mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 224) {a : BitVec 64} {n : Nat}
@@ -390,7 +390,7 @@ theorem low_not_frame (h : P m0) {o n i : Nat} (hon : o + n ≤ 224) (hi : i < n
     (NativeRustcVm.InRange.of_sub hg (fb_ok h).2 hon)
 
 /-- An instruction block writing only below the spilled registers keeps the frame. -/
-theorem frame_write [Labels] (h : P m0) {st st' : MachineData} (hfr : Fr m0 st)
+theorem frame_write [Kraken.Labels] (h : P m0) {st st' : MachineData} (hfr : Fr m0 st)
     {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
     (hm₀ : Match (Env.ofMachine st ((fb m0, 224) :: rs)) S₀ st)
     (hm : Match (Env.ofMachine st ((fb m0, 224) :: rs)) S₁ st')

@@ -22,7 +22,7 @@ private theorem zeroLanes {d : MachineData} (h : LanesAt d.dmem m (fun _ ↦ 0))
   simpa only [wordBlocks, lane_replicate hi] using h i hi
 
 private theorem wholeLoop (hp : Placed code c) (h : Keccak256WordsLeafPre a q r m)
-    (g : Input m a r P) (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (g : Input m a r P) (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {n : Nat} (hn : n < nBlocks r) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b86Offset))
     (s : FullCtx m r P n st.data) (hL : LanesAt st.data.dmem m (Keccak.lane (wordBlocks (word r (k m)) n))) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ Keccak256WordsLeafPost r m s.data) st := by
@@ -40,10 +40,10 @@ decreasing_by omega
 
 /-- `keccak256_words` at the query-opening call site hashes the selected row's leaf. -/
 theorem keccak256WordsLeaf_spec (hp : Placed code c)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     (a : NativeRustcVm.Region) (q : BitVec 64) (r : RowsW) :
-    Spec (Labels.label entryLabel) (Keccak256WordsLeafPre a q r) (Keccak256WordsLeafPost r) := by
+    Spec (Kraken.Labels.label! entryLabel) (Keccak256WordsLeafPre a q r) (Keccak256WordsLeafPost r) := by
   intro m h
   obtain ⟨P, g⟩ := input h
   refine entry hp h.1 hms fun st hpc hb args hL ↦ ?_

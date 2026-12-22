@@ -67,7 +67,7 @@ theorem low_shift (x s : Nat) (hs : s + 4 ≤ 32) : (x % 2 ^ 32) >>> s % 16 = x 
     Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd]
   exact (Nat.pow_dvd_pow_iff_le_right (by decide : 1 < 2)).mpr (by omega : 4 ≤ 32 - s)
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem toNat_shiftS {p : Nat} (hp : p < 16) :
     ((shiftS p).eval env).toNat % 16 = (env.regs .rdi).toNat >>> (4 * p) % 16 := by

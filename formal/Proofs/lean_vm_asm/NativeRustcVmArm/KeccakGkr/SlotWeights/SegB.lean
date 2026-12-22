@@ -97,7 +97,7 @@ private theorem copy_kernel (hp : Placed code k) (h : Context m0 segment weights
     rw [e0, e1, e2]
     exact ⟨ok0.1, ok1.1, ok0.2, ok1.2, (apart_in (frame_ok h hb).2
       (show 80 + 48 ≤ 184 by decide) (by decide : 184 + 48 ≤ 368)).symm⟩
-  have pc' : st.pc = Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel ∧
+  have pc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel ∧
       retOf st.data = Host.addrOf (k + b4Offset) := by
     simpa only [PcOk, Nat.add_assoc, b3_next] using pc
   refine Fr.leafIn hb h.stack.2.1 (N' := 0) (lo := 184) (n := 48) (by simpa using frame_le)
@@ -206,7 +206,7 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
     simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using
       ewsAt_getD q' (i := 0) (by rw [hsz]; decide)
   obtain ⟨sa, so, ss⟩ := slot_input h hb1 (j := lane) (by omega)
-  have next : st1.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
+  have next : st1.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b6Offset) := by simpa only [PcOk, Nat.add_assoc, b5_next] using pc1
   refine mul_call h hb1 hmul next x0 (by rw [x1]; exact qa) (by rw [x2]; exact sa)
     (by rw [x1]; exact local_ok h hb1 (by decide)) (by rw [x2]; exact so)
@@ -273,7 +273,7 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
       rw [NativeRustcVm.addr_add_add, hmem1] at e
       exact NativeRustcVm.Layout.BytesAt.of_same qpart e (by rw [NativeRustcVm.length_ewBytes])
     obtain ⟨sb, so', ss'⟩ := slot_input h hb3 (j := 25 + lane) (by omega)
-    have next' : st3.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
+    have next' : st3.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧
         retOf st3.data = Host.addrOf (k + b8Offset) := by simpa only [PcOk, Nat.add_assoc, b7_next] using pc3
     refine mul_call h hb3 hmul next' y0 (by rw [y1]; exact qb) (by rw [y2]; exact sb)
       (by rw [y1]; exact local_ok h hb3 (by decide)) (by rw [y2]; exact so')

@@ -262,7 +262,7 @@ private theorem tailBounds (c : Ctx a s level ba b w alphas m) :
   omega
 
 omit [Host] in
-private theorem evalTail [Labels] (E : Env) {x p : BitVec 64} {n : Nat}
+private theorem evalTail [Kraken.Labels] (E : Env) {x p : BitVec 64} {n : Nat}
     (hx : E.regs .rax = x) (hp : E.regs .rsi = p) (hn : x.toNat = n) :
     tailExpr.eval E = off p (32 + 24 * n) := by
   simp only [tailExpr, Sym.eval, BinOp.apply, low_W64, ext_W64, hx, hp]
@@ -327,7 +327,7 @@ private theorem preservePoint (c : Ctx a s level ba b w alphas m)
 /-- Sumcheck receives the old cubic claim by mutable pointer, writes challenges in the resized
 alpha suffix, and returns a distinct `Option<EW>` verdict slot. -/
 theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {st : MachineState} {folded : Array EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b17Offset)) (h : RowsChecked a m st.data w folded t)

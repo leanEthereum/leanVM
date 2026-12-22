@@ -112,7 +112,7 @@ private theorem nodes_tail {d : DataMem} {b : BitVec 64} {x : NodeW} {xs : List 
   simpa only [List.getElem_cons_succ, Nat.mul_add, Nat.mul_one, off_off, Nat.add_comm] using hw
 
 private theorem checkNodes (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {root : RootW} {rows : RowsW} {sh : TState} (node : NodeW) (ns : List NodeW) (o : Nat)
     (hlen : (node :: ns).length ≤ queryCap) (hb : o + nodeBytes * (node :: ns).length ≤ merkleBytes)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b30Offset)) (hf : BodyAt m0 st.data)
@@ -156,7 +156,7 @@ private theorem checkNodes (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m
   have x02 := (hm2.regs .X0 (.reg .X0) rfl).trans x01
   have d2 := hd2.trans hd1
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc2
-  change st2.pc = (if !((st1.data.regs.X8.toBitVec) == 40#64) then Labels.label label_26
+  change st2.pc = (if !((st1.data.regs.X8.toBitVec) == 40#64) then Kraken.Labels.label! label_26
       else Host.addrOf (k + b34Offset + b34.length)) at hpc2
   rw [x81'] at hpc2
   cases ns with
@@ -196,7 +196,7 @@ termination_by ns.length
 
 /-- At `.L24`, the final buffer has `top` nodes; all digests must match `root`. -/
 theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {root : RootW} {rows : RowsW} {sh : TState} {top : List NodeW} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (hf : BodyAt m0 st.data)
     (hx0 : st.data.regs.X0.toBitVec = result m0) (hx19 : st.data.regs.X19.toBitVec = merkle m0)
@@ -211,7 +211,7 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   refine readRegs hp b28_in_code (by simp [b28]) run_b28 rfl rfl hf hpc fun st1 hm1 hd1 hf1 hpc1 ↦ ?_
   have x01 := (hm1.regs .X0 (.reg .X0) rfl).trans hx0
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc1
-  change st1.pc = (if st.data.regs.X20.toBitVec == 0#64 then Labels.label label_31
+  change st1.pc = (if st.data.regs.X20.toBitVec == 0#64 then Kraken.Labels.label! label_31
     else Host.addrOf (k + b28Offset + b28.length)) at hpc1
   rw [toBits_eq hx20] at hpc1
   cases top with

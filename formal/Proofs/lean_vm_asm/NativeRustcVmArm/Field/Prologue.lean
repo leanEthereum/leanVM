@@ -90,7 +90,7 @@ theorem prologue (g : Geo m0 F N) {ds : List Directive} {k : Nat} {S' : SState} 
 
 omit [Host] in
 /-- The epilogue's symbolic state describes a state between prologue and epilogue. -/
-theorem match_epi [Labels] (g : Geo m0 F N) {m1 m : MachineData} (hF : Fr m0 m1 F N used m) :
+theorem match_epi [Kraken.Labels] (g : Geo m0 F N) {m1 m : MachineData} (hF : Fr m0 m1 F N used m) :
     Match (frameEnv m0 m F) (epiS F) m :=
   match_ofMachine ⟨rfl, fun _ ↦ by rw [g.base_toNat]; have := g.ok.1; have := g.f16; omega, trivial⟩
     (by
@@ -193,7 +193,7 @@ frame. -/
 theorem call {m1 : MachineData} {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (g : Geo m0 F N) (hF : Fr m0 m1 F N used st.data) (hpc : PcOk env (.call l) next st)
     {S : Nat} (hS : F + S ≤ N) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) (hP : StackOk st.data S → P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) (hP : StackOk st.data S → P st.data)
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m S) S) ∧ Saved m m')
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Q st.data st'.data → Fr m0 m1 F N used st'.data →

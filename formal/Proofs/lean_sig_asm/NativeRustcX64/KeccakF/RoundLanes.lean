@@ -98,11 +98,11 @@ theorem wordAt_eq {m : MachineData} {b : BitVec 64} {o : Nat} {v w : BitVec 64}
   (load_of_wordAt (env := Env.ofMachine m [(b, 296)]) (r := 0) (off := o) hv).symm.trans
     (load_of_wordAt (env := Env.ofMachine m [(b, 296)]) (r := 0) (off := o) hw)
 
-theorem eval_xor [Labels] (env : Env) (x y : Sym) :
+theorem eval_xor [Kraken.Labels] (env : Env) (x y : Sym) :
     (Sym.bin .xor .W64 x y).eval env = x.eval env ^^^ y.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-theorem eval_rol_one [Labels] (env : Env) (x : Sym) :
+theorem eval_rol_one [Kraken.Labels] (env : Env) (x : Sym) :
     (Sym.bin .rol .W64 x (.lit 1)).eval env = (x.eval env).rotateLeft 1 := by
   simp (disch := decide) only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit]
 
@@ -132,7 +132,7 @@ macro_rules
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
-theorem first_reg_rsi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_rsi [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -141,7 +141,7 @@ theorem first_reg_rsi [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .rsi = (roundCL a c rc 15).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_rdi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_rdi [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -150,7 +150,7 @@ theorem first_reg_rdi [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .rdi = (roundCL a c rc 24).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_rbp [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -159,7 +159,7 @@ theorem first_reg_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .rbp = (roundCL a c rc 23).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_r14 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -168,7 +168,7 @@ theorem first_reg_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .r14 = (roundCL a c rc 20).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_r12 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -177,7 +177,7 @@ theorem first_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_232 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -187,7 +187,7 @@ theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 232) (roundCL a c rc 0).toBitVec := by
   first_lane hx hm hregs hslots hpar [hrc] using hb
 
-theorem first_slot_184 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_184 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -196,7 +196,7 @@ theorem first_slot_184 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 184) (roundCL a c rc 1).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_208 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_208 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -205,7 +205,7 @@ theorem first_slot_208 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 208) (roundCL a c rc 2).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_16 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -214,7 +214,7 @@ theorem first_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 3).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_128 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_128 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -223,7 +223,7 @@ theorem first_slot_128 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 128) (roundCL a c rc 4).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_48 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -232,7 +232,7 @@ theorem first_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 5).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_24 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -241,7 +241,7 @@ theorem first_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 6).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_192 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_192 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -250,7 +250,7 @@ theorem first_slot_192 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 192) (roundCL a c rc 7).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_200 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_200 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -259,7 +259,7 @@ theorem first_slot_200 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 200) (roundCL a c rc 8).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_152 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_152 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -268,7 +268,7 @@ theorem first_slot_152 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 152) (roundCL a c rc 9).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_32 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -277,7 +277,7 @@ theorem first_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 10).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_0 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -286,7 +286,7 @@ theorem first_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 11).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_120 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_120 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -295,7 +295,7 @@ theorem first_slot_120 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 120) (roundCL a c rc 12).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_40 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -304,7 +304,7 @@ theorem first_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_88 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -313,7 +313,7 @@ theorem first_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 14).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_96 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -322,7 +322,7 @@ theorem first_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 15).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_80 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -331,7 +331,7 @@ theorem first_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 16).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_56 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -340,7 +340,7 @@ theorem first_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 17).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_8 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -349,7 +349,7 @@ theorem first_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 19).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_136 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_136 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -358,7 +358,7 @@ theorem first_slot_136 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 136) (roundCL a c rc 20).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_144 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_144 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -367,7 +367,7 @@ theorem first_slot_144 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 144) (roundCL a c rc 21).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slot_72 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -376,7 +376,7 @@ theorem first_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 23).toBitVec := by
   first_lane hx hm hregs hslots hpar [] using hb
 
-theorem first_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_rdx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -385,7 +385,7 @@ theorem first_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_r13 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -394,7 +394,7 @@ theorem first_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .r13 = (roundCL a c rc 22).toBitVec := by
   first_lane hx hm hregs hslots hpar []
 
-theorem first_reg_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_reg_rcx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -404,7 +404,7 @@ theorem first_reg_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .rcx = (roundCL a c rc 0).toBitVec := by
   first_lane hx hm hregs hslots hpar [hrc]
 
-theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_parity_rax [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -431,7 +431,7 @@ theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_parity_r10 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -457,7 +457,7 @@ theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_parity_rbx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -483,7 +483,7 @@ theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_parity_r8 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -509,7 +509,7 @@ theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
   simp only [eval_xor]
   ac_rfl
 
-theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_parity_r11 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -535,7 +535,7 @@ theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   simp only [eval_xor]
   ac_rfl
 
-theorem first_rot_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_rot_r9 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -548,7 +548,7 @@ theorem first_rot_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
   rw [← hc, hm.regs .r9 _ rfl, hm.regs .r8 _ rfl]
   exact eval_rol_one env _
 
-theorem first_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_regs [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -566,7 +566,7 @@ theorem first_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
     first_reg_rcx hx hm hregs hslots hpar hrc,
     trivial⟩
 
-theorem first_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_slots [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -599,7 +599,7 @@ theorem first_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
     first_slot_72 hx hm hb hregs hslots hpar,
     trivial⟩
 
-theorem first_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem first_par [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -641,7 +641,7 @@ macro_rules
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
-theorem second_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r13 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -652,7 +652,7 @@ theorem second_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .r13 = (roundCL a c rc 0).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrc, hrot]
 
-theorem second_reg_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r10 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -662,7 +662,7 @@ theorem second_reg_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .r10 = (roundCL a c rc 1).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot]
 
-theorem second_reg_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r8 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -671,7 +671,7 @@ theorem second_reg_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .r8 = (roundCL a c rc 3).toBitVec := by
   second_lane hx hm hregs hslots hpar []
 
-theorem second_reg_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_rbx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -680,7 +680,7 @@ theorem second_reg_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .rbx = (roundCL a c rc 12).toBitVec := by
   second_lane hx hm hregs hslots hpar []
 
-theorem second_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_rdx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -690,7 +690,7 @@ theorem second_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot]
 
-theorem second_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r12 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -700,7 +700,7 @@ theorem second_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot]
 
-theorem second_reg_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r11 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -709,7 +709,7 @@ theorem second_reg_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     m.regs.get64 .r11 = (roundCL a c rc 22).toBitVec := by
   second_lane hx hm hregs hslots hpar []
 
-theorem second_reg_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_reg_r9 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -719,7 +719,7 @@ theorem second_reg_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     m.regs.get64 .r9 = (roundCL a c rc 24).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot]
 
-theorem second_slot_64 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_64 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -729,7 +729,7 @@ theorem second_slot_64 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 64) (roundCL a c rc 2).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_160 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_160 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -738,7 +738,7 @@ theorem second_slot_160 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     WordAt m.dmem (b + BitVec.ofNat 64 160) (roundCL a c rc 4).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_80 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -747,7 +747,7 @@ theorem second_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 5).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_16 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -756,7 +756,7 @@ theorem second_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 6).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_32 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -766,7 +766,7 @@ theorem second_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 7).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_168 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_168 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -776,7 +776,7 @@ theorem second_slot_168 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     WordAt m.dmem (b + BitVec.ofNat 64 168) (roundCL a c rc 8).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_24 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -786,7 +786,7 @@ theorem second_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 9).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_48 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -796,7 +796,7 @@ theorem second_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 10).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_56 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -806,7 +806,7 @@ theorem second_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 11).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_40 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -815,7 +815,7 @@ theorem second_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_112 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_112 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -825,7 +825,7 @@ theorem second_slot_112 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     WordAt m.dmem (b + BitVec.ofNat 64 112) (roundCL a c rc 14).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_72 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -834,7 +834,7 @@ theorem second_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 15).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_8 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -844,7 +844,7 @@ theorem second_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 17).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_0 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -853,7 +853,7 @@ theorem second_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 19).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_88 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -863,7 +863,7 @@ theorem second_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 20).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_slot_104 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_104 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -872,7 +872,7 @@ theorem second_slot_104 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     WordAt m.dmem (b + BitVec.ofNat 64 104) (roundCL a c rc 21).toBitVec := by
   second_lane hx hm hregs hslots hpar [] using hb
 
-theorem second_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slot_96 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -882,7 +882,7 @@ theorem second_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 23).toBitVec := by
   second_lane hx hm hregs hslots hpar [hrot] using hb
 
-theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_parity_rax [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -910,7 +910,7 @@ theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_parity_r14 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -936,7 +936,7 @@ theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   clear hm
   simp only [eval_xor]
 
-theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_parity_r15 [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -963,7 +963,7 @@ theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_parity_rbp [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -990,7 +990,7 @@ theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_parity_rcx [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -1017,7 +1017,7 @@ theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x
   simp only [eval_xor]
   ac_rfl
 
-theorem second_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_regs [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -1036,7 +1036,7 @@ theorem second_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
     second_reg_r9 hx hm hregs hslots hpar hrot,
     trivial⟩
 
-theorem second_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_slots [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
@@ -1064,7 +1064,7 @@ theorem second_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
     second_slot_96 hx hm hb hregs hslots hpar hrot,
     trivial⟩
 
-theorem second_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem second_par [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)

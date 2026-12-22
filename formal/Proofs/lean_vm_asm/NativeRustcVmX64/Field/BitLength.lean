@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.BitLength.Exec
 public import NativeRustcVmX64.Field.Leaf
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.BitLength
 public import Bridge.NativeRustcVmX64.Code.Vm.BitLength.Names
 
@@ -57,7 +57,7 @@ theorem ult_one (v : BitVec 64) :
   rw [e1, e2]
   omega
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_shrS {s : Nat} (hs : s < 64) (v : Sym) :
     (shrS s v).eval env = v.eval env >>> s :=
@@ -74,14 +74,14 @@ theorem eval_bitS {s : Nat} (hs : s < 64) (v : Sym) :
   by_cases h : v.eval env >>> s = 0 <;> simp only [h, decide_true, decide_false, Bool.not_true,
     Bool.not_false, ite_true, ite_false, Bool.false_eq_true] <;> decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem step_eq (s : Nat) (n v : BitVec 64) :
     NativeRustcVm.Field.bitLengthStep s (n, v) =
       (n + (if v >>> s = 0 then 0 else BitVec.ofNat 64 s), asmStep s v) := by
   unfold NativeRustcVm.Field.bitLengthStep asmStep
   by_cases h : v >>> s = 0#64 <;> simp [h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asmB_cases (s : Nat) (v : BitVec 64) :
     (v >>> s = 0 ∧ asmB s v = 0) ∨ (¬v >>> s = 0 ∧ asmB s v = 1) := by
   unfold asmB
@@ -120,9 +120,9 @@ public section
 
 /-- **`bit_length` returns the bit length.** -/
 theorem bitLength_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel = Host.addrOf k from hp.label NativeRustcVmX64.Vm.BitLength.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel = Host.addrOf k from hp.label NativeRustcVmX64.Vm.BitLength.entry_at]
   have hk : b0.IsInfixAt Host.prog k :=
     (b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _) :)
   have hwf := frame_wf (m := m) (vars := fun _ ↦ 0) (ret := 0) hpre fun _ h ↦ h

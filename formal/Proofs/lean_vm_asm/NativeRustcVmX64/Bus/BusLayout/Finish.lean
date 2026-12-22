@@ -57,7 +57,7 @@ theorem busLayoutWAt_transfer {d d' : DataMem} {a b : BitVec 64} {BL : BusLayout
 
 /-- **The layout built** at `8` in the frame: every placement pushed, the framework's count at
 `16`. -/
-theorem built [Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
+theorem built [Kraken.Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) (rows : Array Nat)
     (hp : Part d L bl m0 (nf m0 + bl.length))
     (h16 : NativeRustcVm.WordAt d (off (fb m0) 16) (nf m0).toUInt64) :
@@ -124,7 +124,7 @@ variable [Host] {k : Nat}
 
 /-- **The epilogue**: from `NativeRustcVmX64.Vm.BusLayout.label_26`, every placement pushed, to the return. -/
 theorem finish (hp : Placed code k)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {L : LayoutW}
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {L : LayoutW}
     {bl : List NativeRustcVm.Data.Block} {m0 : MachineData} (hpre : BusLayoutPre L bl m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset)) (hE : PEnd L bl m0 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧

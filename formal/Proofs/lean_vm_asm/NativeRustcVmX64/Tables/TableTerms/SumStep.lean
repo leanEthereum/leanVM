@@ -122,7 +122,7 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         exact ⟨pt', it'.vals⟩
   change st.pc = if !(SBool.cmp .eq .W64
     (.bin .add .W64 (.lit 32) (.load 0 104 8)) (.lit 192)).eval env then
-      Labels.label label_1 else Host.addrOf (k + b11Offset + b11.length) at hpc
+      Kraken.Labels.label! label_1 else Host.addrOf (k + b11Offset + b11.length) at hpc
   have test : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 32) (.load 0 104 8)) (.lit 192)).eval env =
       decide (i + 1 = 6) := by
     change (32#64 + (Sym.load 0 104 8).eval env == 192#64) = _

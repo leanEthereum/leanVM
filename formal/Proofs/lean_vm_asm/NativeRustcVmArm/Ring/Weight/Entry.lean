@@ -14,7 +14,7 @@ set_option linter.concreteInstances false
 
 @[expose] public section
 
-abbrev MemsetSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost
+abbrev MemsetSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost
 
 structure Base (m0 m : MachineData) : Prop where
   fr : WFr m0 m

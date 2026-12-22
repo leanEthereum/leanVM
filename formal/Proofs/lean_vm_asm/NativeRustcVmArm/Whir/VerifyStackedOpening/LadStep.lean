@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
   {m0 : MachineData}
 
 omit [Host] in
-theorem size_claims_le [Labels]
+theorem size_claims_le [Kraken.Labels]
     (h : Parts a s layout target coefficients point slices cs z value m0) :
     (stackClaims layout target point coefficients cs z value).size ≤ 512 := by
   rw [size_stackClaims]
@@ -55,7 +55,7 @@ theorem fail_ladder (hp : Placed code k)
 
 omit [Host] in
 /-- The ladder's tag, as `tbz w8, #0` reads it. -/
-theorem lad_tag [Labels] {st : MachineData} {r : Option (List Whir.Level)}
+theorem lad_tag [Kraken.Labels] {st : MachineData} {r : Option (List Whir.Level)}
     (hl : NativeRustcVm.Layout.LadderAt st.dmem (loc m0 304) r) :
     SBool.eval (Env.ofMachine st [(base m0 560, 560)]) (.not (.bit .W32 (.load 0 304 4) 0)) =
       r.isNone := by
@@ -75,7 +75,7 @@ theorem lad_tag [Labels] {st : MachineData} {r : Option (List Whir.Level)}
 /-- Write the exact claim and the basis, then branch on the checked ladder's result. -/
 theorem ladder_b31 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hlad : Spec (Labels.label NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
+    (hlad : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
     (cont : ∀ st ls, AtB33 a s layout target cs value ls m0 st →
       Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0)
         ⟨st, Host.addrOf (k + b33Offset)⟩)

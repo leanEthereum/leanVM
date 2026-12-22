@@ -68,8 +68,8 @@ private theorem b10_step (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st :
 
 /-- The termination measure is the number of packed claims left to process. -/
 theorem loop_run (hp : Placed code k) (h : In m0 ba b v)
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {R : MachineState → Prop}
     (hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b22Offset) → End m0 ba b v st'.data →
       Eventually (step1 Host.exe) R st') :
     ∀ {n i : Nat} {st : MachineState}, n = v.cs.size - i → st.pc = Host.addrOf (k + b11Offset) →

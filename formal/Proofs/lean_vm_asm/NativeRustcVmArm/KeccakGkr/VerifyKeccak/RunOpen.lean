@@ -33,7 +33,7 @@ private abbrev frameReads (m0 : MachineData) : List Region :=
   [⟨loc m0 248, claimBytes⟩, ⟨loc m0 1392, claimBytes⟩,
     ⟨loc m0 3688, 24⟩, ⟨loc m0 200, 24⟩, ⟨base m0 3792, 8⟩]
 
-private abbrev openR [Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
+private abbrev openR [Kraken.Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
   [a, ewsRegion (instA m0) inst.size, ⟨loc m0 248, claimBytes⟩, ⟨loc m0 1392, claimBytes⟩,
     ⟨scA m0, weightsBytes⟩, subR (scr m0) weightsOff weightsBytes,
     subR (scr m0) wordInputOff wordInputLen, rcRegion, inputWindowsRegion,
@@ -67,7 +67,7 @@ private theorem openWriteCover {m0 : MachineData} (hn : NativeRustcVm.NoWrap (sc
   · exact ⟨scr m0, by simp [outputs], subWithin hn (by decide) (by decide)⟩
   · exact ⟨scr m0, by simp [outputs], subWithin hn (by decide) (by decide)⟩
 
-private theorem openWriteDisjoint [Labels] {a : Region} {inst values : Array EW} {m0 : MachineData}
+private theorem openWriteDisjoint [Kraken.Labels] {a : Region} {inst values : Array EW} {m0 : MachineData}
     (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0))
     (hsn : NativeRustcVm.NoWrap (scA m0) scratchBytes) : NativeRustcVm.Disjoint (openW m0) := by
   have tO : Apart (tA m0) tstateBytes (outA m0) outBytes :=
@@ -90,7 +90,7 @@ private theorem openWriteDisjoint [Labels] {a : Region} {inst values : Array EW}
     NativeRustcVm.apart_of_le (o := eqOff) (n := 1536) (o' := rowsOff) (n' := 3072) hsn
       (by decide) (by decide) (by decide)⟩
 
-private theorem openAreas [Labels] {a : Region} {s : TState} {inst values : Array EW}
+private theorem openAreas [Kraken.Labels] {a : Region} {s : TState} {inst values : Array EW}
     {m0 m : MachineData} (hpre : VerifyKeccakPre a s inst values m0) (hf : Body m0 m) :
     Areas m keccakOpenStack (openW m0) (openR a inst m0) := by
   have hs : StackOk m0 verifyKeccakStack := hpre.1
@@ -209,7 +209,7 @@ variable [Host] {k : Nat}
 theorem runOpen (hp : Placed code k)
     {a : Region} {s : TState} {inst values : Array EW} {m0 m : MachineData}
     (hpre : VerifyKeccakPre a s inst values m0)
-    (hko : ∀ a s inst first claim weights, Spec (Labels.label NativeRustcVmArm.Vm.KeccakOpen.entryLabel)
+    (hko : ∀ a s inst first claim weights, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakOpen.entryLabel)
       (KeccakOpenPre a s inst first claim weights) (KeccakOpenPost a s inst first claim weights))
     {s' : TState} {first claim : KeccakClaimW} {iw : Array EW} {committed input : EW}
     (hl : AfterLayers a inst m0 m s' first claim iw input committed)
@@ -325,7 +325,7 @@ theorem runOpen (hp : Placed code k)
         (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; rfl) hi
     · exact NativeRustcVm.Tables.EWsAt.of_same hl.inputsAt (scm.sub (o := wordInputOff) (k := wordInputLen) (by decide))
         (by rw [Array.length_toList, hl.inputSize])
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.KeccakOpen.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakOpen.entryLabel ∧
       retOf st.data = Host.addrOf (k + b42Offset) := by
     have hnext : k + b41Offset + b41.length = k + b42Offset := by rw [Nat.add_assoc, b41_next]
     simpa only [PcOk, hnext] using hpc

@@ -82,8 +82,8 @@ theorem ood_scale (hp : Placed code k) (h : In m0 ba b v) {st : MachineState}
 
 /-- The OOD equality weight and the product pushed onto the column sum. -/
 theorem finish (hp : Placed code k) (h : In m0 ba b v)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset)) (ha : Ood m0 ba b v st.data)
     (scale : FE m0 st.data 152 (sAt b.scales (ws v (xpt m0) v.cs.size).size)) :
     Eventually (step1 Host.exe) (Goal m0 b) st := by

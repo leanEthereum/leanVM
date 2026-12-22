@@ -81,10 +81,10 @@ structure Runs [Host] (N : Nat) (b0 b1 b2 b3 b4 b5 b6 b7 : List Directive)
   e2 : k1 + b1.length = k2
   e3 : k2 + b2.length = k3
   e4 : k3 + b3.length = k4
-  hl2 : Labels.label l2 = Host.addrOf k2
-  hl3 : Labels.label l3 = Host.addrOf k5
-  hl5 : Labels.label l5 = Host.addrOf k6
-  hl6 : Labels.label l6 = Host.addrOf k7
+  hl2 : Kraken.Labels.label! l2 = Host.addrOf k2
+  hl3 : Kraken.Labels.label! l3 = Host.addrOf k5
+  hl5 : Kraken.Labels.label! l5 = Host.addrOf k6
+  hl6 : Kraken.Labels.label! l6 = Host.addrOf k7
   x0 : exec b0 entryS = some (S0, .cond c0 l6)
   x7a : exec b7 S0 = some (S7a, .ret (.load 0 8 8))
   x1 : exec b1 countS = some (S1, .fall)
@@ -234,7 +234,7 @@ theorem finish {bb : List Directive} {kb : Nat} {S : SState} {v : Sym}
 
 omit [Host] in
 /-- A block of registers only keeps the frame. -/
-theorem Frame.regs_block [Labels] {m0 s s' : MachineData} {S' : SState} {rs : List Reg64}
+theorem Frame.regs_block [Kraken.Labels] {m0 s s' : MachineData} {S' : SState} {rs : List Reg64}
     (hF : Frame N m0 s) (hm : Match (Env.ofMachine s []) S' s')
     (hk : keepsAll regsS S' rs = true) (hrs : ∀ r ∈ others, r ∈ rs) :
     Frame N m0 s' ∧ (∀ r ∈ rs, reg s' r = reg s r) ∧ s'.dmem = s.dmem := by
@@ -476,8 +476,8 @@ theorem step (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3 l5
 /-- **`Buf<EW, N>::extend` meets its contract**, from an instance's runs. -/
 theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3 l5 l6
       S0 S7a S1 S2 S3 S4 S7 S7')
-    {l0 : Label} (hl0 : Labels.label l0 = Host.addrOf k) :
-    Spec (Labels.label l0) (BufEWExtendPre N) (BufEWExtendPost N) := by
+    {l0 : Label} (hl0 : Kraken.Labels.label! l0 = Host.addrOf k) :
+    Spec (Kraken.Labels.label! l0) (BufEWExtendPre N) (BufEWExtendPost N) := by
   intro m0 hpre
   rw [hl0]
   have hpre' := hpre

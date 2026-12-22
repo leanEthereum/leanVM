@@ -80,13 +80,13 @@ theorem inputBytes {m0 m : MachineData} {n : Nat} {p : UInt64}
   Bus.Fr.bytes_eq hf h.stack ha.1.1.2 ha.1.2 fun _ hj ↦
     Bus.not_inRange_of_apart ha.2.symm ha.1.1.2 h.output.1.2 hj
 
-theorem argReg [Labels] {m0 m m' : MachineData} {p : UInt64} {n : Nat} {S : SState} {r : XReg}
+theorem argReg [Kraken.Labels] {m0 m m' : MachineData} {p : UInt64} {n : Nat} {S : SState} {r : XReg}
     (hm : Match (Env.ofMachine m [(fb m0, 400), (p.toBitVec, n)]) S m')
     (h : S.reg r = some (.ptr 1 0)) : m'.regs.getXReg r = p := by
   apply UInt64.toBitVec_inj.mp
   simpa [Sym.eval, Env.base_ofMachine_eq] using hm.regs r (.ptr 1 0) h
 
-theorem inputWord [Labels] {m0 m : MachineData} {p : UInt64} {n o : Nat}
+theorem inputWord [Kraken.Labels] {m0 m : MachineData} {p : UInt64} {n o : Nat}
     (h : Pre m0) (hf : Frame m0 m) (ha : Input m0 p n) (ho : o + 8 ≤ 24 * n) :
     (Sym.load 1 o 8).eval (Env.ofMachine m [(fb m0, 400), (p.toBitVec, 24 * n)]) =
       (wordOf m0.dmem (p.toBitVec + BitVec.ofNat 64 o)).toBitVec := by
@@ -122,13 +122,13 @@ theorem splitBlock [Host] {b : List Directive} {i n : Nat}
   rw [← List.take_append_drop n b] at h
   simpa only [hn] using h.append
 
-theorem writeLoc [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem writeLoc [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((fb m0, 400) :: rs)) S m') (o : Nat) (ho : o + 8 ≤ 400)
     {y : UInt64} {v : Sym} (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i))
     (e : v.eval (Env.ofMachine m ((fb m0, 400) :: rs)) = y.toBitVec) : WordAt m'.dmem (loc m0 o) y := by
   simpa only [e, UInt64.ofBitVec_toBitVec] using Bus.wordAt_write hm rfl ho hw
 
-theorem keepLoc [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem keepLoc [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((fb m0, 400) :: rs)) S m') {o : Nat} {y : UInt64}
     (h : WordAt m.dmem (loc m0 o) y) (ho : o + 8 ≤ 400)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = none) : WordAt m'.dmem (loc m0 o) y :=

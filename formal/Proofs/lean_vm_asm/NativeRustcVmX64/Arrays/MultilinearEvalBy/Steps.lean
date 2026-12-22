@@ -20,13 +20,13 @@ abbrev stored (S : SState) (r o : Nat) (v : Sym) : Prop :=
   ∀ j < 8, findWrite r (o + j) S.mem = some (v, j)
 
 /-- The three limbs stored by a block, with the result assembled in memory order. -/
-theorem triple [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
+theorem triple [Kraken.Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
     {r o len : Nat} {b : BitVec 64} (hr : env.regions[r]? = some (b, len)) (ho : o + 24 ≤ len)
     {u v w : Sym} (h₀ : stored S r o u) (h₁ : stored S r (o + 8) v) (h₂ : stored S r (o + 16) w) :
     EWAt s.dmem (atOff b o) (ewArg (u.eval env) (v.eval env) (w.eval env)) :=
   ewAt_of_writes hm hr ho h₀ h₁ h₂
 
-theorem copy_value [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
+theorem copy_value [Kraken.Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
     {r r' : Nat} {b a : BitVec 64} (hr : env.regions[r]? = some (b, 24))
     (hr' : env.regions[r']? = some (a, 24)) (h₀ : stored S r 0 (.load r' 0 8))
     (h₁ : stored S r 8 (.load r' 8 8)) (h₂ : stored S r 16 (.load r' 16 8)) :
@@ -37,7 +37,7 @@ theorem copy_value [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Mat
   rw [he]
   simpa only [atOff, add_ofNat_zero, eval_load] using hv
 
-theorem body_out [Labels] {m s s' : MachineData} {env : Env} {S : SState} {r : Nat}
+theorem body_out [Kraken.Labels] {m s s' : MachineData} {env : Env} {S : SState} {r : Nat}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hb : MleBody m s)
     (hm : Match env S s') (hwf : env.WF) (hm0 : env.mem0 = s.dmem) (hrsp : rspOf s' = rspOf s)
     (hr : env.regions[r]? = some (out m, 24)) (hw : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ 24) :
@@ -46,7 +46,7 @@ theorem body_out [Labels] {m s s' : MachineData} {env : Env} {S : SState} {r : N
   exact ⟨((out m).toNat, 24), by simp,
     written_window hr hp fun w h ↦ ⟨(hw w h).1, Nat.zero_le _, (hw w h).2⟩⟩
 
-theorem out_frame_keep [Labels] {m s s' : MachineData} {env : Env} {S : SState} {r j : Nat}
+theorem out_frame_keep [Kraken.Labels] {m s s' : MachineData} {env : Env} {S : SState} {r j : Nat}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hm : Match env S s') (hwf : env.WF) (hm0 : env.mem0 = s.dmem)
     (hr : env.regions[r]? = some (out m, 24)) (hw : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ 24)
@@ -57,7 +57,7 @@ theorem out_frame_keep [Labels] {m s s' : MachineData} {env : Env} {S : SState} 
   have h := written_window hr hW (o := 0) (n := 24) fun w h ↦ ⟨(hw w h).1, Nat.zero_le _, (hw w h).2⟩
   exact offStack_frame hS frame_le ho.1.2 ho.2 j hj ((Sym.inRange_iff ho.1.2).2 h)
 
-theorem body_nowrite [Labels] {m s s' : MachineData} {env : Env} {S : SState}
+theorem body_nowrite [Kraken.Labels] {m s s' : MachineData} {env : Env} {S : SState}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hb : MleBody m s)
     (hm : Match env S s') (hwf : env.WF) (hm0 : env.mem0 = s.dmem)
     (hrsp : rspOf s' = rspOf s) (hmem : S.mem = []) : MleBody m s' :=
@@ -75,7 +75,7 @@ theorem eq_count (i : Nat) (x : BitVec 64) (hi : i < 2 ^ 64) :
     ((BitVec.ofNat 64 i) == x) = decide (i = x.toNat) := by
   simpa only [ofNat_toNat] using ofNat_beq hi x.isLt
 
-theorem ptr0 [Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem ptr0 [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (h : env.regions[r]? = some (b, n)) : (Sym.ptr r 0).eval env = b := by
   simpa only [atOff, add_ofNat_zero, Nat.cast_zero] using eval_ptr (o := 0) h
 

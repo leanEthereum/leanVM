@@ -34,7 +34,7 @@ abbrev outA (m : MachineData) := keccakOutArg m
 def outputs (m : MachineData) : List Region :=
   [⟨tA m, tstateBytes⟩, ⟨scA m, scratchBytes⟩, ⟨outA m, outBytes⟩]
 
-def inputs [Labels] (a : Region) (inst values : Array EW) (m : MachineData) : List Region :=
+def inputs [Kraken.Labels] (a : Region) (inst values : Array EW) (m : MachineData) : List Region :=
   [a, ewsRegion (instA m) inst.size, ewsRegion (valuesA m) values.size, rcRegion, projectRegion,
     rhoRegion, embedRegion, yInvRegion, outputWindowsRegion, inputWindowsRegion]
 
@@ -42,7 +42,7 @@ abbrev Body (m0 m : MachineData) := Fr m0 3792 verifyKeccakStack slots keep (InA
 abbrev loc (m : MachineData) (o : Nat) := off (base m 3792) o
 abbrev bodyEnv (m0 m : MachineData) := Env.ofMachine m [(base m0 3792, 3792)]
 
-def Goal [Labels] (a : Region) (s : TState) (inst values : Array EW) (m0 : MachineData)
+def Goal [Kraken.Labels] (a : Region) (s : TState) (inst values : Array EW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ VerifyKeccakPost a s inst values m0 st.data
 
@@ -60,7 +60,7 @@ theorem slots_lower : ∀ p ∈ slots, 3712 ≤ p.1 := by decide
 
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-theorem mainAreas [Labels] (h : VerifyKeccakPre a s inst values m0) :
+theorem mainAreas [Kraken.Labels] (h : VerifyKeccakPre a s inst values m0) :
     Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0) := by
   obtain ⟨_, _, _, _, _, _, _, _, hi, _, _, _, _, hv, _, _, hA⟩ := h
   simpa only [outputs, inputs, hi, hv] using hA
@@ -68,7 +68,7 @@ theorem mainAreas [Labels] (h : VerifyKeccakPre a s inst values m0) :
 theorem body_stack (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {n : Nat}
     (hn : 3792 + n ≤ verifyKeccakStack) : StackOk m n := h.stackOk hs (by decide) hn
 
-theorem body_outside [Labels] (hs : StackOk m0 verifyKeccakStack) (ha : Areas m0 verifyKeccakStack
+theorem body_outside [Kraken.Labels] (hs : StackOk m0 verifyKeccakStack) (ha : Areas m0 verifyKeccakStack
     (outputs m0) (inputs a inst values m0)) {q : BitVec 64} (hq : InAny (outputs m0) q) :
     ¬ InRange (base m0 3792) 3792 q := by
   obtain ⟨w, hw, hq⟩ := hq
@@ -76,7 +76,7 @@ theorem body_outside [Labels] (hs : StackOk m0 verifyKeccakStack) (ha : Areas m0
     (apart_frame hs.2.1 frame_le (KeccakGkr.Areas.apart_stack ha hw))
     (KeccakGkr.Areas.ok ha (.inl hw)).2 (base_noWrap (frame_le.trans hs.2.1)) hq
 
-theorem body_read [Labels] {r : Region} (hs : StackOk m0 verifyKeccakStack)
+theorem body_read [Kraken.Labels] {r : Region} (hs : StackOk m0 verifyKeccakStack)
     (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0))
     (h : Body m0 m) (hr : r ∈ inputs a inst values m0) :
     NativeRustcVm.Layout.Same m0.dmem m.dmem r.addr r.size := by
@@ -102,15 +102,15 @@ theorem body_wf (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) : (bodyEnv m
   Env.wf_of ⟨⟨fun i hi ↦ h.kept _ (frame_mapped hs frame_le i hi),
     base_noWrap (frame_le.trans hs.2.1)⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem body_match [Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) :
+theorem body_match [Kraken.Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) :
     Match (bodyEnv m0 m) bodyS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by decide), trivial⟩
     (by rw [h.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
-theorem body_regs_match [Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS m := match_nil m
+theorem body_regs_match [Kraken.Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS m := match_nil m
 
 /-- A block that writes only locals, keeping the unsaved nonvolatile registers. -/
-theorem body_step [Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {st : MachineData} {S : SState}
+theorem body_step [Kraken.Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {st : MachineData} {S : SState}
     (hwf : (bodyEnv m0 m).WF) (hm : Match (bodyEnv m0 m) S st) (hsp : S.sp = .ptr 0 0)
     (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3712)) = true)
     (hk : ∀ r ∈ keep, S.reg r = some (.reg r)) : Body m0 st := by

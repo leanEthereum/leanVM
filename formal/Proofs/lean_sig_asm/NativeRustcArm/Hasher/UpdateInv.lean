@@ -141,13 +141,13 @@ theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcArm.Co
   b8_in_code.trans hp.1 (by simp [b8])
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcArm.Common.Update.entryLabel = Host.addrOf (k + NativeRustcArm.Common.Update.b0Offset) :=
+    Kraken.Labels.label! NativeRustcArm.Common.Update.entryLabel = Host.addrOf (k + NativeRustcArm.Common.Update.b0Offset) :=
   hp.label NativeRustcArm.Common.Update.entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_1 = Host.addrOf (k + NativeRustcArm.Common.Update.b1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! NativeRustcArm.Common.Update.label_1 = Host.addrOf (k + NativeRustcArm.Common.Update.b1Offset) :=
   hp.label NativeRustcArm.Common.Update.label_1_at
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_2 = Host.addrOf (k + NativeRustcArm.Common.Update.b2Offset) :=
+theorem lbl_2 (hp : Placed code k) : Kraken.Labels.label! NativeRustcArm.Common.Update.label_2 = Host.addrOf (k + NativeRustcArm.Common.Update.b2Offset) :=
   hp.label NativeRustcArm.Common.Update.label_2_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_6 = Host.addrOf (k + NativeRustcArm.Common.Update.b8Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcArm.Common.Update.label_6 = Host.addrOf (k + NativeRustcArm.Common.Update.b8Offset) :=
   hp.label NativeRustcArm.Common.Update.label_6_at
 
 end

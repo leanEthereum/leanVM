@@ -81,8 +81,8 @@ theorem ofNat_eq {a b : Nat} (h : a = b) : BitVec.ofNat 64 a = BitVec.ofNat 64 b
 variable [Host] {k : Nat}
 
 /-- **A turn of the loop.** -/
-theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+theorem step (hp : Placed code k) (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {i : Nat} (hi : i < nOf m0)
     {st : MachineData} (hI : Inv m0 i st) :
     Eventually (step1 Host.exe)
@@ -286,7 +286,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
   sym_simp at hpc7
   simp only [Env.ofMachine_regs] at hpc7
   simp only [e6 .X26 (by simp)] at hpc7
-  have hl2 : Labels.label NativeRustcVmArm.Vm.SubspaceAtTable.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset) NativeRustcVmArm.Vm.SubspaceAtTable.label_2_at
+  have hl2 : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceAtTable.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset) NativeRustcVmArm.Vm.SubspaceAtTable.label_2_at
   have hwhat7 : NativeRustcVm.WordsAt s7.data.dmem (fbOf m0 + BitVec.ofNat 64 8)
       (atAfter (tbOf m0) m0.regs.X3 (i + 1)).1.toList := hd7 ▸ hwhat6
   have x19' : s7.data.regs.X19 = m0.regs.X0 := (e7 .X19 (by simp)).trans hI.x19

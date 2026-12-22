@@ -85,7 +85,7 @@ private theorem sizePending (j : Fin 5) : pendingAt j.val + 24 ≤ F := by
   change 24 + 24 * j.val + 24 ≤ 1728
   omega
 
-private theorem prepFrameByte [Labels] {m s t : MachineData} {a : BitVec 64}
+private theorem prepFrameByte [Kraken.Labels] {m s t : MachineData} {a : BitVec 64}
     (j : Fin 5) (hm : Match (Env.ofMachine s [(fb m, F), (a, 24)]) (prepAfter j) t)
     (hw : (Env.ofMachine s [(fb m, F), (a, 24)]).WF) {o : Nat}
     (ho : o < tmpB) (hne : o ≠ flagAt j) :
@@ -105,7 +105,7 @@ public abbrev PairNext (m : MachineData) (k i : Nat) (j : Fin 5) (t : MachineSta
 
 /-- The arithmetic and memory effects of a carry at any of the five exact call sites. -/
 public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
     {st : MachineState} {i : Nat} (j : Fin 5) (hj : j.val < dim m)
     (hpc : st.pc = Host.addrOf (k + prepOff j)) (hl : Loop m i st.data)
     {v : EW} (hv : EWAt st.data.dmem (out m) v)

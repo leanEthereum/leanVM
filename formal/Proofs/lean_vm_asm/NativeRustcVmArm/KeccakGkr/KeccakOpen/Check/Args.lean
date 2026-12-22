@@ -26,14 +26,14 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m orig st : MachineData} {gamma value : EW} {b : BitVec 64} {xs : Array EW}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem External.sub {n o k : Nat} (h : External m b n) (hle : o + k ≤ n) :
     External m (off b o) k := ⟨sub_ok h.ok hle, Whir.OffStack.sub h.apart h.ok.2 hle⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem External.keep {o : Nat} {n : Nat} {bs : List UInt8}
     (h : External m b n) (hS : StackOk m N) (hs : State m orig gamma value st)
     (hle : o + bs.length ≤ n) (hat : NativeRustcVm.BytesAt orig.dmem (off b o) bs) :
@@ -43,7 +43,7 @@ theorem External.keep {o : Nat} {n : Nat} {bs : List UInt8}
   rw [NativeRustcVm.addr_add_add] at hq
   exact NativeRustcVm.Apart.not_inRange_add h.apart h.ok.2 (noWrap_stackBelow hS) (by omega) hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Source.args {p len : UInt64} {n : Nat} (h : Source m orig b xs)
     (hS : StackOk m N) (hs : State m orig gamma value st) (hle : F + n ≤ N)
     (hp : p.toBitVec = b) (hn : len.toNat = xs.size) : SliceOk st p len n ∧ slice st p len = xs := by
@@ -59,7 +59,7 @@ theorem Source.args {p len : UInt64} {n : Nat} (h : Source m orig b xs)
   · unfold slice
     rw [hp, hn, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hat, Array.toArray_toList]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Source.frameApart (h : Source m orig b xs) (hS : StackOk m N) {o : Nat} (ho : o + 24 ≤ F) :
     Apart (loc m o) 24 b (24 * xs.size) := by
   have ha := (Whir.apart_frame h.ext.apart frame_le hS.2.1).symm
@@ -69,7 +69,7 @@ theorem Source.frameApart (h : Source m orig b xs) (hS : StackOk m N) {o : Nat} 
   rw [Arrays.toNat_add_ofNat' (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ewsAt_extract {d : DataMem} {b : BitVec 64} {xs : Array EW} (h : EWsAt d b xs.toList)
     (lo hi : Nat) : EWsAt d (off b (24 * lo)) (xs.extract lo hi).toList := by
   apply ElemsAt.ewsAt
