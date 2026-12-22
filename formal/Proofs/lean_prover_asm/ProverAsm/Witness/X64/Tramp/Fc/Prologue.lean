@@ -328,7 +328,8 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
     have := hx.fr_toNat.1
     omega
   · refine ⟨⟨e20, e21⟩, ?_⟩
-    have h0 : x.RtNow [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h⟩
+    have h0 : x.RtNow [] x.m0.dmem :=
+      ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h, fun _ hb ↦ by cases hb⟩
     refine h0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
     subst hq
