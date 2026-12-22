@@ -142,10 +142,12 @@ owns. -/
 def Fresh (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   Handed S σ σ' (fun _ ↦ False) m m' p n ∧ (p, n) ∈ σ'.live ∧ (p, n) ∉ σ.live
 
-/-- The live block `old` became `new`: unchanged, or grown by `realloc`, which may reuse `old`'s bytes
-(`ReallocSpec`): `new` is live and handed out from the runtime's memory, unmapped memory or `old`. -/
-def Regrown (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : BitVec 64 × Nat) : Prop :=
-  new = old ∨ (new ∈ σ'.live ∧ Handed S σ σ' (InRange old.1 old.2) m m' new.1 new.2)
+/-- The live block `old` became `new` during code that dispatches: unchanged, or grown by `realloc`, which may
+reuse `old`'s bytes (`ReallocSpec`): `new` is live and handed out from `old` or the memory the runtime could change
+at the start, the workers' old scratch lines (`lines`) included (`TranscriptTier.MovedD`). -/
+def Regrown (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
+    (old new : BitVec 64 × Nat) : Prop :=
+  TranscriptTier.MovedD S σ σ' T lines m m' [old] [new] ∧ (new ≠ old → new ∈ σ'.live)
 
 /-! ### The workers' scratches -/
 
@@ -1085,7 +1087,7 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
     ProofBytesAt m'.dmem (loc.ps m) ptr (proof ++ value.toBytes) ∧ UsizeAt m'.dmem (off (loc.ps m) 240) cap ∧
-    Regrown S σ σ' m m' (buf, cap0) (ptr, cap) ∧
+    Regrown S σ σ' T sc.lines m m' (buf, cap0) (ptr, cap) ∧
     VecAt m'.dmem (loc.claim m) zp z.length ∧ BytesAt m'.dmem zp (z.flatMap E.toBytes) ∧
     UsizeAt m'.dmem (loc.claim m) zcap ∧ Fresh S σ σ' m m' zp (24 * zcap) ∧
     UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
