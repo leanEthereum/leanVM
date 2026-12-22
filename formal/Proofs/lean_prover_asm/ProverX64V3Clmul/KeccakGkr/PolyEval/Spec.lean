@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public import ProverX64V3Clmul.Calib.Run
+public import ProverX64V3Clmul.Field.Powers
 
 /-!
 # `PolyEval::new` on x86-64
@@ -10,6 +11,8 @@ public import ProverX64V3Clmul.Calib.Run
 **`polyEval_spec`**: rustc's `basis::PolyEval::new`, placed anywhere in the program, meets its
 contract (`PolyEvalPre`, `PolyEvalPost`) or stops at a panic entry, given the contracts of the
 functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
+**`polyEval_spec_placed`**: the same with `powers` placed in the program, its contract by
+`powers_spec`.
 
 The run: `prologue` (`b0`, `powers`), `from_b1` (the size check, the allocation), `loop` (the
 chunks), then `epilogue` here: `b19` writes the `Vec` at `out`; for `n_bytes = 0` `b21` returns,
@@ -295,6 +298,13 @@ theorem polyEval_spec (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt 
     (fun st σc buf hpc A ↦ loop hp hdk hset hmove P (fun st hpc E ↦ epilogue hp hdk hfree P hpc E)
       _ 0 st rfl hpc A)
     fun st σc buf cap hpc E ↦ epilogue hp hdk hfree P hpc E
+
+/-- **`PolyEval::new` meets its contract** or stops, with `powers` placed in the program. -/
+theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) (hmal : MallocSpec rt S)
+    (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
+    SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) :=
+  polyEval_spec hp hdk (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
 
 end
 
