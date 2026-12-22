@@ -113,7 +113,7 @@ theorem encode_daClaim (c : DaClaim) :
 theorem encode_matrixWitness (m : Da.MatrixWitness) : encode m = encode m.rows := rfl
 
 theorem encode_nodeClaims (c : NodeClaims) :
-    encode c = encode c.xmss ++ (encode c.sphincs ++ encode c.daDigest) := rfl
+    encode c = encode c.xmss ++ (encode c.sphincs ++ (encode c.pcs ++ encode c.daDigest)) := rfl
 
 theorem encode_nodeStatement (s : NodeStatement) :
     encode s = encode s.claims ++ encode s.deferredClaim := rfl
@@ -126,7 +126,7 @@ theorem encode_batchingHints (h : BatchingHints) :
 
 theorem encode_nodeWitness (w : NodeWitness) :
     encode w = encode w.children ++ (encode w.xmssSignatures ++ (encode w.sphincsSignatures ++
-      (encode w.daMatrix ++ encode w.batchingHints))) := rfl
+      (encode w.pcsStatements ++ (encode w.daMatrix ++ encode w.batchingHints)))) := rfl
 
 theorem encode_decoding (d : Decoding) :
     encode d = encode d.iv ++ (encode d.statement ++ encode d.witness) := rfl

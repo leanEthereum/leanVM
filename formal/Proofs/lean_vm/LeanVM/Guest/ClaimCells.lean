@@ -2,7 +2,7 @@
   LeanVM.Guest.ClaimCells
 
   A claim as the guest holds it: five cells, the `80` bytes its list hashes (`claimBytes`), and the
-  claim read back from them.
+  claim read back from them. A leanPCS statement's `48` bytes.
 -/
 
 module
@@ -24,6 +24,8 @@ claim's exactly when their limbs `2` are zero (`Canonical`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
   bytes or its cells (`ofClaim_toClaim`), both schemes' key `P ‖ root` (`keyOfBytes`).
+* `length_pcsStatementBytes`, `pcsStatementBytes_injective`: the `48` bytes a leanPCS statement's
+  list hashes (`pcsStatementBytes`) determine it.
 -/
 
 namespace LeanVM.Node
@@ -294,6 +296,15 @@ theorem LeanSphincsClaim.bytes_ofClaim {c : Claim} (_ : Canonical c) :
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
+
+/-! ## leanPCS statements -/
+
+/-- A leanPCS statement's bytes in its list's hash are `48`: three cells. -/
+theorem length_pcsStatementBytes (s : LeanPcs.Statement) : (pcsStatementBytes s).length = 48 := by
+  rw [pcsStatementBytes, List.length_append, Vector.length_toList, List.length_replicate]
+
+theorem pcsStatementBytes_injective : Function.Injective pcsStatementBytes := fun _ _ h ↦
+  Vector.toList_inj.mp (List.append_cancel_right h)
 
 end
 

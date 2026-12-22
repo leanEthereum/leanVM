@@ -345,7 +345,8 @@ instance : MachineEncoding Da.MatrixWitness :=
   ⟨fun m ↦ .constructor 0 [encodeValue m.rows]⟩
 
 instance : MachineEncoding NodeClaims :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.xmss, encodeValue c.sphincs, encodeValue c.daDigest]⟩
+  ⟨fun c ↦ .constructor 0 [encodeValue c.xmss, encodeValue c.sphincs, encodeValue c.pcs,
+    encodeValue c.daDigest]⟩
 
 instance : MachineEncoding NodeStatement :=
   ⟨fun s ↦ .constructor 0 [encodeValue s.claims, encodeValue s.deferredClaim]⟩
@@ -358,7 +359,8 @@ instance : MachineEncoding BatchingHints :=
 
 instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
-    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
+    encodeValue w.sphincsSignatures, encodeValue w.pcsStatements, encodeValue w.daMatrix,
+    encodeValue w.batchingHints]⟩
 
 instance : MachineEncoding Decoding :=
   ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.iv, encodeValue decoding.statement,

@@ -9,6 +9,7 @@ module
 import LeanVM.Protocol.Verifier.Defers
 public import Security.GuestSoundness
 import LeanVM.Guest.Start
+import LeanVM.Facts.NodeRelation
 
 @[expose] public section
 
@@ -26,13 +27,6 @@ namespace LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
-/-- `NodeRelation`'s third condition: every child is proven. -/
-theorem childrenProven_of_nodeRelation {bytecode : List K} {iv : Digest256}
-    {statement : NodeStatement} {witness : NodeWitness}
-    (h : NodeRelation bytecode iv statement witness) : ChildrenProven bytecode iv witness := by
-  unfold NodeRelation at h
-  exact h.2.2.1
-
 /-- **A child the deployed verifier accepts has a true fresh claim**, on a node `NodeRelation`
 admits under the deployed IV. -/
 theorem freshClaim_holds_of_leanVmVerifier {statement : NodeStatement} {witness : NodeWitness}
@@ -45,7 +39,7 @@ theorem freshClaim_holds_of_leanVmVerifier {statement : NodeStatement} {witness 
     child.freshClaim.Holds (bytecodeWords guestProgram) := by
   obtain ⟨c, hHolds, -, hUnique⟩ := verifyDeferred_of_leanVmVerifier hAccept
   rw [End.publicDigest_publicInputOf] at hUnique
-  rw [hUnique _ (childrenProven_of_nodeRelation hRelation child hc)]
+  rw [hUnique _ (hRelation.childrenProven child hc)]
   exact hHolds
 
 end LeanVM.Guest.Completeness

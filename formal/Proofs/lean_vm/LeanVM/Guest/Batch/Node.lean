@@ -11,6 +11,7 @@ public import LeanVM.Guest.Batch.Prog
 public import LeanVM.Guest.WithHash
 import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
+import LeanVM.Facts.NodeRelation
 
 /-!
 # A node's batching
@@ -53,6 +54,7 @@ def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (iv : Digest256) (s : NodeSt
   s.deferredClaim.HasBytecodeShape bytecode ∧
   ChildrenProven bytecode iv w ∧
   SignatureClaimsHeld s w ∧
+  PcsStatementsHeld s w ∧
   (match w.daMatrix with
     | some (c, m) => s.claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge
     | none => s.claims.daDigest = zeroDigest ∨ ∃ c ∈ w.children, c.statement.claims.daDigest = s.claims.daDigest) ∧
@@ -86,7 +88,7 @@ theorem _root_.LeanVM.Node.DeferredClaimBatched.hasBytecodeShape {bytecode : Lis
 theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {iv : Digest256}
     {s : NodeStatement} {w : NodeWitness} (h : NodeRelation bytecode iv s w) :
     s.deferredClaim.HasBytecodeShape bytecode :=
-  DeferredClaimBatched.hasBytecodeShape h.2.2.2
+  h.deferredClaimBatched.hasBytecodeShape
 
 /-- A deferred claim that holds of the bytecode has its shape. -/
 theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.Holds.hasBytecodeShape
@@ -99,12 +101,12 @@ theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {iv : Digest256} {s :
     {w : NodeWitness} : NodeRelation bytecode iv s w ↔ NodeRelB bytecode iv s w := by
   constructor
   · intro h
-    have h1 := h.hasBytecodeShape
-    obtain ⟨hsig, hda, h2, hb⟩ := h
+    have hda := h.daDigestHeld
     unfold DaDigestHeld at hda
-    exact ⟨h1, h2, hsig, hda, deferredClaimBatched_iff.mp hb⟩
-  · rintro ⟨-, h2, hsig, hda, hb⟩
-    exact ⟨hsig, hda, h2, deferredClaimBatched_iff.mpr hb⟩
+    exact ⟨h.hasBytecodeShape, h.childrenProven, h.signatureClaimsHeld, h.pcsStatementsHeld, hda,
+      deferredClaimBatched_iff.mp h.deferredClaimBatched⟩
+  · rintro ⟨-, h2, hsig, hpcs, hda, hb⟩
+    exact .intro hsig hpcs hda h2 (deferredClaimBatched_iff.mpr hb)
 
 end
 end LeanVM.Guest.Batch
