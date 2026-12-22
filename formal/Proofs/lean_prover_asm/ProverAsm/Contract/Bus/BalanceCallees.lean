@@ -141,8 +141,8 @@ def TasksIt.rest (shapes : List (Nat × Nat)) (groups : List (List LeafBlock)) (
   (tasks (shapes.drop it.idx) (groups.drop it.idx)).map fun t ↦ (t.1 + it.idx, t.2)
 
 /-- **The tasks iterator at `a`** is `it` over `shapes` and `groups`: the shapes (16 bytes each, `kappa` first) and
-the groups (`Vec<LeafBlock>`s, their lengths at `16`) in their buffers, none past the last group, no back
-iterator. -/
+the groups (`Vec<LeafBlock>`s, their lengths at `16`) in their buffers, none past the last group, the front
+iterator's runs below `2^64`, no back iterator. -/
 def TasksItAt (d : DataMem) (a : BitVec 64) (shapes : List (Nat × Nat)) (groups : List (List LeafBlock))
     (it : TasksIt) : Prop :=
   UsizeAt d a it.sp.toNat ∧ UsizeAt d (off a 16) it.gp.toNat ∧ UsizeAt d (off a 32) it.idx ∧
@@ -151,7 +151,8 @@ def TasksItAt (d : DataMem) (a : BitVec 64) (shapes : List (Nat × Nat)) (groups
       | none => BytesAt d (off a 96) [2]
       | some (g, rows, z, k) =>
         UsizeAt d (off a 56) g ∧ UsizeAt d (off a 64) rows ∧ UsizeAt d (off a 72) z ∧ UsizeAt d (off a 80) k ∧
-          UsizeAt d (off a 88) (rows - 1) ∧ 0 < rows ∧ (BytesAt d (off a 96) [0] ∨ BytesAt d (off a 96) [1])) ∧
+          UsizeAt d (off a 88) (rows - 1) ∧ 0 < rows ∧ z + k * rows < 2 ^ 64 ∧
+          (BytesAt d (off a 96) [0] ∨ BytesAt d (off a 96) [1])) ∧
     BytesAt d (off a 144) [2] ∧ it.sp ≠ 0 ∧ groups.length = shapes.length ∧
     NoWrap it.sp (16 * shapes.length) ∧ NoWrap it.gp (24 * groups.length) ∧
     (∀ i (h : i < shapes.length), UsizeAt d (off it.sp (16 * i)) shapes[i].1) ∧
