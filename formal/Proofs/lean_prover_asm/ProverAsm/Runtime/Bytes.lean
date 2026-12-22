@@ -90,16 +90,12 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
   rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
     (fun i hi ↦ by rw [h i (List.mem_range.mp hi)]; simp), digits_sum, Nat.mod_eq_of_lt hv]
 
-/-- The index of each of the 12 `runtimeSyms`. -/
-theorem runtimeSyms_idxOf_lt : ∀ l ∈ runtimeSyms, runtimeSyms.idxOf l < 12 := by decide
+/-- The labels of the runtime's GOT slots (`gotLabel`). -/
+def gotLabels : List Label := runtimeSyms.map gotLabel
 
-/-- The address a witness gives the label `sym@GOTPCREL` of the `j`-th of `runtimeSyms`: `base + 8 j`, as a
-linker lays out a GOT; `0` for a label that is not one's. -/
-def gotSlotAt (base : Nat) (l : Label) : Int64 :=
-  Int64.ofNat (base + 8 * (runtimeSyms.map gotLabel).idxOf l)
-
-/-- A label's `@GOTPCREL` suffix (on character lists, which `decide` reduces). -/
-abbrev isGot (l : Label) : Bool := "@GOTPCREL".toList.isSuffixOf l.toList
+/-- A runtime symbol's index is below the number of slots. -/
+theorem runtimeSyms_idxOf_lt (l : Label) (h : l ∈ runtimeSyms) : runtimeSyms.idxOf l < 13 :=
+  List.idxOf_lt_length_of_mem h
 
 /-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
 at `base + 8 j`, as a linker lays out a GOT. -/

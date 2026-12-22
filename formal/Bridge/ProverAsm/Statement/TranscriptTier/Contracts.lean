@@ -39,11 +39,11 @@ Each function's stack (`duplexStack`, ...) is its frame, its red zone, and its c
 entered with RSP 8 below a multiple of 16, as the System V ABI has it at a call (`PsCallPre`):
 `add_root` and `grind` move vectors to their frames with aligned moves (`vmovaps`).
 
-`ObserveCorrect` and `AddScalarCorrect` say that the ingested code of the two functions that
-Kraken's pin ingests (`observe`, `add_scalar`), placed on a host, meets its contract given its
-callees' contracts. The others (`duplex`, `add_root`, `into_proof`, the grind closure and `grind`)
-get theirs when the union pin ingests their code; until then their callees' contracts are named
-(`AddRootCallees`, `IntoProofCallees`, `GrindCallees`).
+The `*Correct` statements say that a function's ingested code, placed on a host, meets its contract
+given its callees' contracts (`observe`, `add_scalar`: the code is named; `duplex`, `add_root`,
+`into_proof`, the grind closure and `grind`: a host that `placed` holds of). The callees' contracts
+of `add_root`, `into_proof` and `grind` are also bundled (`AddRootCallees`, `IntoProofCallees`,
+`GrindCallees`).
 -/
 
 @[expose] public section
@@ -238,6 +238,10 @@ def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## The ingested code meets the contracts -/
 
+/-- `duplex`'s code, on a host that `placed` holds of, meets its contract. -/
+def DuplexCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed), DuplexSpec
+
 /-- `observe`'s ingested code, placed, meets its contract given `duplex`'s. -/
 def ObserveCorrect : Prop :=
   ∀ [Host] {k : Nat} (_hPlaced : Placed ProverX64V3Clmul.Transcript.FiatShamirStateObserve.code k)
@@ -253,8 +257,18 @@ def AddScalarCorrect : Prop :=
 /-- The contracts `add_root` calls: `duplex`'s and `do_reserve_and_handle`'s. -/
 def AddRootCallees [Host] (rt : Runtime) (S : Nat) : Prop := DuplexSpec ∧ ReserveSpec rt S
 
+/-- `add_root`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
+def AddRootCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (_hCallees : AddRootCallees rt S),
+    AddRootSpec rt S
+
 /-- The contracts `into_proof` calls: `do_reserve_and_handle`'s and `free`'s. -/
 def IntoProofCallees [Host] (rt : Runtime) (S : Nat) : Prop := ReserveSpec rt S ∧ FreeSpec rt S
+
+/-- `into_proof`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
+def IntoProofCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (_hCallees : IntoProofCallees rt S),
+    IntoProofSpec rt S
 
 end ProverAsm.Statement.TranscriptTier
 

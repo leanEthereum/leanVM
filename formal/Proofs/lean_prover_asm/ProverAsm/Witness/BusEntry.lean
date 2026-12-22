@@ -61,13 +61,19 @@ def labelTab : List (Label × Int64) :=
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
     (".LCPI1167_4", 0x84158)]
 
-/-- The labels of `labelTab`, every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at
-`0x91000 + 8 j`, holding `0x90000`. -/
-instance (priority := high) labelsE : Kraken.Labels where
-  label? l := some <| if isGot l then gotSlotAt 0x91000 l else (labelTab.lookup l).getD 0x90000
+/-- The vtables the entry points read. -/
+def vtE : List (Label × Label) :=
+  gkrVtables ++ tableVtables ++ balanceVtables ++ mleEvalVtables ++ fillEqVtables
 
-/-- The GOT's 12 words, each `0x90000`. -/
-def gotE : List UInt8 := (List.replicate 12 (w 0x90000)).flatten
+/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, every other at `0x90000`; the
+GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, holding `0x90000`. -/
+instance (priority := high) labelsE : Kraken.Labels where
+  label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
+    else if l ∈ vtE.map (·.1) then Int64.ofNat (0x92000 + 0x40 * (vtE.map (·.1)).idxOf l)
+    else (labelTab.lookup l).getD 0x90000
+
+/-- The GOT's 13 words, each `0x90000`. -/
+def gotE : List UInt8 := (List.replicate 13 (w 0x90000)).flatten
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -289,8 +295,10 @@ def entsE : List Ent := [
   (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
-  -- The runtime's 12 GOT slots.
-  (0x91000, 96, gotE)] ++
+  -- The runtime's 13 GOT slots.
+  (0x91000, 104, gotE)] ++
+  -- The vtables' `call` slots.
+  vtEnts 0x92000 vtE ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
   ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
@@ -406,9 +414,23 @@ theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
 theorem gotSlotsE : GotSlots σE dmE := by
-  have h := holdM' (0x91000, 96, gotE) (by decide +kernel)
+  have h := holdM' (0x91000, 104, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
     (gotWords_of h (by decide) (by decide +kernel)) (by decide) (fun _ h ↦ h) (by decide +kernel)
+
+/-- The vtables `vtE` hold their functions. -/
+theorem vtablesAtE_vtE : VtablesAt dmE vtE :=
+  vtablesAt_ents (by decide) (by decide +kernel) fun e he ↦
+    holdM' e (List.mem_append_left _ (List.mem_append_right _ he))
+
+theorem vtablesAtE_products : VtablesAt dmE (gkrVtables ++ fillEqVtables) :=
+  vtablesAt_sub vtablesAtE_vtE fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto
+
+theorem vtablesAtE_table : VtablesAt dmE (tableVtables ++ fillEqVtables) :=
+  vtablesAt_sub vtablesAtE_vtE fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto
+
+theorem vtablesAtE_balance : VtablesAt dmE (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) :=
+  vtablesAt_sub vtablesAtE_vtE fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
     RtPre rt 0 σE m :=
@@ -427,7 +449,7 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 0x91060 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
+    (h3 : ∀ r ∈ rs, 0x91068 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩
@@ -595,6 +617,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
+    vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
 
@@ -653,7 +676,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨tablesAt_append (tablesAtE _ rfl tableConsts (by unfold Apart; decide))
-      (frobeniusAtE _ rfl (by unfold Apart; decide)), regionsApart_of _ _ (by decide)⟩,
+      (frobeniusAtE _ rfl (by unfold Apart; decide)), regionsApart_of _ _ (by decide)⟩, vtablesAtE_table,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
@@ -883,7 +906,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
-    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), ?_⟩
   · intro d hd

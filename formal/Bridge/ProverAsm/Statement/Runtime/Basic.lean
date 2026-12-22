@@ -85,12 +85,16 @@ def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
 def LiveApart (σ : RtState) (d : DataMem) : Prop :=
   (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ ∧ LiveMapped σ d
 
-/-- The runtime's functions that the prover calls through their GOT slots
-(`callq *sym@GOTPCREL(%rip)` in the pinned assembly). `__tls_get_addr` is called through its
-procedure linkage table entry, so it is not one. -/
+/-- The runtime's functions that the prover calls through their GOT slots: directly
+(`callq *sym@GOTPCREL(%rip)` in the pinned assembly), or through the procedure linkage table entry
+that jumps through the slot (`callq __tls_get_addr@PLT`, `PltJmp`). The prover ships as a static
+library and the consumer's link makes the slots: `__tls_get_addr`'s is a `.got.plt` jump slot,
+which the dynamic loader fills lazily, on the first call, unless the final link binds eagerly
+(`-z now`, `DF_BIND_NOW`). The contracts assume a slot holds its function before the program runs,
+so the final link must bind eagerly. -/
 def runtimeSyms : List Label :=
   ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp",
-    "syscall", "log10", "__cxa_thread_atexit_impl"]
+    "syscall", "log10", "__cxa_thread_atexit_impl", "__tls_get_addr"]
 
 /-- The `n` bytes from `a` hold no byte of the runtime's GOT slots. -/
 def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
@@ -104,6 +108,17 @@ def GotSlots [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
     NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
     (∀ b ∈ σ.live, GotApart b.1 b.2) ∧
     runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
+
+/-- **A procedure linkage table entry**: `l@PLT`, the stub that `callq l@PLT` calls, jumps through
+`l`'s GOT slot (`jmpq *slot(%rip)`): from the stub's address, in a state whose slot holds `l`'s
+address, the machine reaches `l` in the same state. The stub is the linker's, not the pinned
+assembly's, so this is a hypothesis on the host, as its placement of the program is. Once the
+prover's ELF host exists, a checked section labelled `l@PLT` that decodes as
+`jmpq *slot(%rip)` will discharge it. -/
+def PltJmp [Host] (l : Label) : Prop :=
+  ∀ m : MachineData, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat →
+    Eventually (step1 Host.exe) (fun st ↦ st = ⟨m, Kraken.label! l⟩)
+      ⟨m, Kraken.label! (l ++ "@PLT")⟩
 
 /-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
 from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions

@@ -5,6 +5,7 @@ public import XmssAsm.Witness.Mem
 public import NativeRustc.Bytes
 public import NativeProver.Transcript.Bytes
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Witness.TranscriptTier
 
 /-!
 # The commitment's preconditions hold together
@@ -150,6 +151,54 @@ theorem length_nttTables (dim : Nat) : (nttTables dim).length = 768 * dim := by
 
 theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, evalRow]
 
+/-! ## Vtables -/
+
+/-- The `call` slots of the vtables `vs`, the `i`-th's vtable at `base + 64 i`: each holds its function's address,
+whatever the labels make it. -/
+def vtEnts [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) : List Ent :=
+  (List.range vs.length).map fun i ↦
+    (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8, wordBytes (Kraken.label! (vs.getD i default).2).toUInt64)
+
+/-- Their regions. -/
+def vtLay (base n : Nat) : List (BitVec 64 × Nat) :=
+  (List.range n).map fun i ↦ (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8)
+
+theorem vtEnts_lay [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
+    (vtEnts base vs).map (fun e ↦ (e.1, e.2.1)) = vtLay base vs.length := by
+  simp only [vtEnts, vtLay, List.map_map]
+  rfl
+
+theorem vtEnts_len [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
+    ∀ e ∈ vtEnts base vs, e.2.2.length = e.2.1 := by
+  intro e he
+  obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
+  exact NativeRustc.length_wordBytes _
+
+/-- **The vtables `vs` hold their functions** in a memory holding `vtEnts base vs`, when the labels put the `i`-th
+vtable at `base + 64 i`. -/
+theorem vtablesAt_ents [Kraken.Labels] {d : DataMem} {base : Nat} {vs : List (Label × Label)}
+    (hb : base + 0x40 * vs.length ≤ 2 ^ 64)
+    (ha : ∀ i < vs.length, addrOf (vs.getD i default).1 = BitVec.ofNat 64 (base + 0x40 * i))
+    (hh : ∀ e ∈ vtEnts base vs, HoldsAt d e.1 e.2.2) : VtablesAt d vs := by
+  intro v hv
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+  have hg : vs.getD i default = vs[i] := by simp [List.getD_eq_getElem?_getD, hi]
+  have h := ProverAsm.Witness.TranscriptTier.wordAt8
+    (hh _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+  rw [hg] at h
+  rw [VtableSlotAt, ← hg, ha i hi, hg, ← BitVec.ofNat_add]
+  refine ⟨h, ?_⟩
+  show (BitVec.ofNat 64 (base + 0x40 * i)).toNat + (vtableCall + 8) ≤ 2 ^ 64
+  rw [BitVec.toNat_ofNat]
+  have := Nat.mod_le (base + 0x40 * i) (2 ^ 64)
+  simp only [vtableCall]
+  omega
+
+/-- Vtables among those `vs` hold. -/
+theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Label)} (h : VtablesAt d vs)
+    (hs : ∀ v ∈ ws, v ∈ vs) : VtablesAt d ws :=
+  fun v hv ↦ h v (hs v hv)
+
 /-! ## The labels, the runtime, the sponge -/
 
 /-- The labels' addresses: `TOPOLOGY`, `POOL`, `FROBENIUS` at `0x81000`, and the other read-only tables from
@@ -169,10 +218,17 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370),
     (ProverAsm.Statement.Keccak.rcLabel, 0x82800)]
 
-/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the rest
-at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `8 j`. -/
+/-- The vtables the entry points read. -/
+def vtC : List (Label × Label) :=
+  commitVtables ++ transformVtables ++ rowsVtables ++ mleEvalVtables ++ fillEqVtables
+
+/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the
+vtables `vtC` from `0x90000`, `64` bytes apart, the rest at `0`; the GOT slot of the `j`-th of `runtimeSyms` at
+`8 j`. -/
 instance labels : Kraken.Labels where
-  label? l := some <| if isGot l then gotSlotAt 0 l else (commitLabelTab.lookup l).getD 0
+  label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
+    else if l ∈ vtC.map (·.1) then Int64.ofNat (0x90000 + 0x40 * (vtC.map (·.1)).idxOf l)
+    else (commitLabelTab.lookup l).getD 0
 
 /-- Each table's region in the memory (`ents`). -/
 def tabIdx (l : Label) : Nat :=
@@ -241,8 +297,8 @@ abbrev rspTw : BitVec 64 := 0x740000
 abbrev rspRl : BitVec 64 := 0x710008
 abbrev rspTr : BitVec 64 := 0x720008
 abbrev rspRo : BitVec 64 := 0x730008
-abbrev rspC : BitVec 64 := 0x750008
-abbrev rspO : BitVec 64 := 0x760008
+abbrev rspC : BitVec 64 := 0x750000
+abbrev rspO : BitVec 64 := 0x760000
 abbrev rspSt : BitVec 64 := 0x770008
 
 /-- `FROBENIUS`'s bytes, irreducible: the deciders on the memory's regions would otherwise compute its 768 words. -/
@@ -305,7 +361,7 @@ def ents : List Ent := [
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
   -- `GLOBAL_PANIC_COUNT`: no thread has panicked; the runtime's 12 GOT slots, each holding `0`.
-  (0, 96, z 96),
+  (0, 104, z 104),
   -- `standard`'s tables, `F64::inv`'s, `run_layers`' closures' and the zero word `transform` takes.
   (0x80060, 32, w 1 ++ w 2 ++ w 4 ++ w 8), (0x80080, 32, w 16 ++ w 32 ++ w 64 ++ w 128),
   (0x800A0, 32, w 256 ++ w 512 ++ w 1024 ++ w 2048), (0x800C0, 32, w 4096 ++ w 8192 ++ w 16384 ++ w 32768),
@@ -332,7 +388,9 @@ def ents : List Ent := [
   -- `FROBENIUS`.
   (0x81000, 6144, frobW),
   -- `keccak_f`'s round constants.
-  (0x82800, 192, rcW)]
+  (0x82800, 192, rcW)] ++
+  -- The vtables' `call` slots.
+  vtEnts 0x90000 vtC
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -351,20 +409,24 @@ def lay : List (BitVec 64 × Nat) := [
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 8), (0x60000, 240), (off 0x60000 240, 8), (off 0x60000 248, 8), (off 0x60000 256, 8),
   (0x62000, 8), (0x63000, 56),
-  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 96),
+  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 104),
   (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
   (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 32), (0x80200, 8),
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
-  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192)]
+  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192)] ++ vtLay 0x90000 vtC.length
 
-theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
+theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
+  rw [ents, List.map_append, vtEnts_lay]
+  rfl
 
 theorem layOk : LayOk lay := by decide +kernel
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
-  simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  rw [ents, List.forall_mem_append]
+  refine ⟨?_, vtEnts_len _ _⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_spongeBytes, length_frobW, length_rcW, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
     List.length_replicate,
@@ -395,16 +457,16 @@ theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWra
 
 /-- The slot of the `j`-th of `runtimeSyms` at `g + 8 j` is the number `g + 8 j`. -/
 theorem toNat_gotAddr [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
-    (hgn : g + 96 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
+    (hgn : g + 104 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
     (gotAddr l).toNat = g + 8 * runtimeSyms.idxOf l := by
   have := runtimeSyms_idxOf_lt l hl
   rw [hg l hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
-/-- With the runtime's GOT slots the 12 words from `g`, the `n` bytes from `a`, not wrapping around
-and apart from the 96 bytes, hold none of them. -/
+/-- With the runtime's GOT slots the 13 words from `g`, the `n` bytes from `a`, not wrapping around
+and apart from the 104 bytes, hold none of them. -/
 theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
-    {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 96 ≤ 2 ^ 64)
-    (h : g + 96 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
+    {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 104 ≤ 2 ^ 64)
+    (h : g + 104 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
   intro l hl i hi hr
   have := runtimeSyms_idxOf_lt l hl
   have hgl := toNat_gotAddr hg hgn hl
@@ -413,19 +475,19 @@ theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAd
 
 /-- The 12 words from `g` of a region at `g` whose bytes give `v` in each word. -/
 theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (BitVec.ofNat 64 g) bs)
-    (hl : 96 ≤ bs.length) (hv : ∀ j < 12, ((List.range 8).map fun i ↦ (bs.getD (8 * j + i) 0).toNat * 256 ^ i).sum = v) :
-    ∀ j < 12, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v := by
+    (hl : 104 ≤ bs.length) (hv : ∀ j < 13, ((List.range 8).map fun i ↦ (bs.getD (8 * j + i) 0).toNat * 256 ^ i).sum = v) :
+    ∀ j < 13, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v := by
   intro j hj
   rw [BitVec.ofNat_add]
   exact ⟨mapped_at h (8 * j) 8 (by omega), (wordOf_at h (8 * j) 8 (by omega)).trans (hv j hj)⟩
 
-/-- With the runtime's GOT slots the 12 words from `g`, each holding `v`, every runtime symbol's
+/-- With the runtime's GOT slots the 13 words from `g`, each holding `v`, every runtime symbol's
 label: the slots of a runtime that owns nothing, its live blocks apart from them. -/
 theorem gotSlots_at [Kraken.Labels] {σ : RtState} {d : DataMem} {g v : Nat}
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hv : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = v)
-    (hw : ∀ j < 12, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 96 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
-    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g + 96 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g)) :
+    (hw : ∀ j < 13, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 104 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
+    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g + 104 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g)) :
     GotSlots σ d := by
   refine ⟨fun l hl' ↦ ⟨?_, ?_, fun _ _ ↦ ho _⟩, fun b hb ↦ gotApart_at hg (hl b hb).1 hgn (hl b hb).2,
     gotPairwise_of (base := g) fun l hl' ↦ toNat_gotAddr hg hgn hl'⟩
@@ -437,12 +499,31 @@ theorem gotSlots_at [Kraken.Labels] {σ : RtState} {d : DataMem} {g v : Nat}
 theorem gotAddr_dm : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
   by decide +kernel
 
-/-- The runtime's GOT slots, the 12 words from `0` (`gotSlotAt`), hold `0`, every runtime
+/-- The runtime's GOT slots, the 13 words from `0` (`gotSlotAt`), hold `0`, every runtime
 symbol's label. -/
 theorem gotSlots_dm : GotSlots σ dm :=
   gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-    (gotWords_of (hold 69 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 96)) (by decide) (by decide))
+    (gotWords_of (hold 69 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
     (by decide) (fun _ h ↦ h) (by decide)
+
+/-- The vtables `vtC` hold their functions. -/
+theorem vtablesAt_vtC : VtablesAt dm vtC :=
+  vtablesAt_ents (by decide) (by decide +kernel) fun e he ↦
+    holdsAt_storeAll ents {} ents_len (lay_eq ▸ layOk) e (List.mem_append_right _ he)
+
+theorem vtablesAt_transform : VtablesAt dm transformVtables := vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
+  simp only [vtC, List.mem_append] at h ⊢; tauto
+
+theorem vtablesAt_rows : VtablesAt dm rowsVtables := vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
+  simp only [vtC, List.mem_append] at h ⊢; tauto
+
+theorem vtablesAt_commit : VtablesAt dm (commitVtables ++ transformVtables) :=
+  vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
+    simp only [vtC, List.mem_append] at h ⊢; tauto
+
+theorem vtablesAt_ood : VtablesAt dm (mleEvalVtables ++ fillEqVtables) :=
+  vtablesAt_sub vtablesAt_vtC fun _ h ↦ by
+    simp only [vtC, List.mem_append] at h ⊢; tauto
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : StackOk m 0) : RtPre rt 0 σ m :=
   ⟨h, trivial,
@@ -465,7 +546,7 @@ abbrev OffStackD (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
 theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, OffStackD m S r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 96 ≤ r.1.toNat) :
+    (h3 : ∀ r ∈ rs, 104 ≤ r.1.toNat) :
     Regions σ m S rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at gotAddr_dm (h1 r hr).1 (by decide)
     (Or.inl (h3 r hr))⟩, h2⟩
@@ -706,7 +787,8 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 theorem transform_pre :
     TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide), nttEv,
+    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
+    vtablesAt_transform, nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
       usizeAt_of (hold 28 (by decide)) (by decide), usizeAt_of (hold 29 (by decide)) (by decide),
@@ -718,7 +800,8 @@ theorem transform_pre :
     ⟨noWrap_of (by decide), hold 36 (by decide)⟩, rfl, by decide, le_refl _, rfl, by decide,
     mapped_at (hold 24 (by decide)) 8 8 (by decide),
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
-    ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
+      noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide), fun _ _ h ↦ h,
     sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
@@ -760,7 +843,7 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
     mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ _ (by decide),
-    rodataSafe _ (by decide), ?_, ?_⟩
+    vtablesAt_rows, rodataSafe _ (by decide), ?_, ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
@@ -772,15 +855,38 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
 /-- The fragment's arguments and result at fixed addresses, no frame, no live register. -/
 def locC : CommitLoc :=
   ⟨fun _ ↦ 0x50000, fun _ ↦ 2, fun _ ↦ 7, fun _ ↦ 1, fun _ ↦ 0x51000, fun _ ↦ 0x52000, fun _ ↦ 0x53000,
-    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ [], fun _ ↦ True⟩
+    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ [], fun _ ↦ True, 8, []⟩
+
+/-- An enclosing frame of 8 bytes, the region at entry `i` of the memory, none of the GOT read through: its
+bytes and the 8 below them none of the runtime's or the pool's and in no scratch, `TOPOLOGY` (at `0x2000`) apart
+from them, none of the runtime's or the pool's. -/
+theorem fragmentFrame8 (m : MachineData) (i : Nat) (hi : i < ents.length) (hr : rspOf m = ents[i].1)
+    (hd : m.dmem = dm) (hl : 8 ≤ ents[i].2.2.length) (h8 : 8 ≤ (rspOf m).toNat)
+    (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64)
+    (hsafe : RodataSafe σ 0x4000 0x5000 1 dm [(rspOf m - BitVec.ofNat 64 8, 16), (0x2000, 20)])
+    (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, 16)] (scr.regions 1))
+    (hap : Apart (rspOf m - BitVec.ofNat 64 8) 16 0x2000 20) :
+    FragmentFrame σ 0x4000 0x5000 1 scr 8 [] m := by
+  refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hd ▸ (hsafe _ (List.mem_cons_self ..) j hj).2,
+      hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩, ?_, fun j hj ↦ ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
+  · rw [hd, hr]; exact mapped_of (hold i hi) 8 hl
+  · simp only [InRange, off]
+    bv_omega
+  · rw [addr_topology]; unfold NoWrap; decide
+  · rw [addr_topology, hd]
+    exact ⟨fun h ↦ h, (hsafe _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) j hj).2⟩
+  · rw [addr_topology]; exact hap
 
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
-  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
+  refine ⟨rfl, by decide,
+    fragmentFrame8 sC 49 (by decide) rfl rfl (by decide) (by decide) (by decide) (rodataSafe _ (by decide))
+      (regionsApart_of _ _ (by decide)) (by unfold Apart; decide),
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
-      (tablesAt_of sC rfl _ _ (by decide)), rcAt_dm,
+      (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide)⟩
@@ -802,15 +908,19 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 
 /-- The fragment's arguments at fixed addresses, `log_n = 1`, no frame, no live register. -/
 def locO : OodLoc :=
-  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], []⟩
+  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], [], 8, []⟩
 
 def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
-  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    tablesAt_of sO rfl _ _ (by decide), rcAt_dm, ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
+  refine ⟨rfl, by decide,
+    fragmentFrame8 sO 56 (by decide) rfl rfl (by decide) (by decide) (by decide) (rodataSafe _ (by decide))
+      (regionsApart_of _ _ (by decide)) (by unfold Apart; decide),
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
+    tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
+    ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
       usizeAt_of (hold 60 (by decide)) (by decide), by decide, by decide, by decide, noWrap_of (by decide),
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,

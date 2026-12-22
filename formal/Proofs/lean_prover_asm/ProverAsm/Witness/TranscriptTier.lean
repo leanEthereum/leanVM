@@ -123,11 +123,11 @@ def labelAddr (l : Label) : Int64 :=
 
 /-- The GOT slot of the `j`-th of `runtimeSyms` at `0x1800 + 8 j` (`gotSegs`), holding `0x1800`, every
 runtime symbol's label. -/
-instance labels : Kraken.Labels := ⟨fun l ↦ some (if isGot l then gotSlotAt 0x1800 l else labelAddr l)⟩
+instance labels : Kraken.Labels := ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x1800 + 8 * gotLabels.idxOf l) else labelAddr l)⟩
 
-/-- The GOT's 12 words, each `0x1800`. -/
+/-- The GOT's 13 words, each `0x1800`. -/
 def gotSegs : List (BitVec 64 × List UInt8) :=
-  (List.range 12).map fun j ↦ (BitVec.ofNat 64 (0x1800 + 8 * j), wordBytes 0x1800)
+  (List.range 13).map fun j ↦ (BitVec.ofNat 64 (0x1800 + 8 * j), wordBytes 0x1800)
 
 /-- RSP at entry, and the stack below it. -/
 abbrev rsp0 : Nat := 0x6FFFFFF8
@@ -239,7 +239,7 @@ theorem segs_lengths (e : UInt64) : (segsT e).map (fun s ↦ (s.1.toNat, s.2.len
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
       (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8),
       (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8), (0x1830, 8),
-      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8) ] := by
+      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8), (0x1860, 8) ] := by
   simp only [segsT, gotSegs, List.range_succ, List.range_zero, List.nil_append,
     List.cons_append, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
@@ -656,7 +656,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
-    by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, tlsMapped, wordIdx 24 rfl rfl,
+    ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
     vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]

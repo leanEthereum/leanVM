@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Run
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # What the runtime's contracts need at a call site
@@ -19,6 +20,8 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
 - `RtPre.of_push`: the runtime's precondition after a push.
 - `df_then`: the direction flag kept along a run, where every step keeps it (`DfKept`).
+- `rtStep_of_offRt`: a job's run that writes only bytes off the runtime's state keeps it and the
+  workers' scratches (`RtStep` to `σ` and `lines`).
 - `inRange_iff`: `InRange` as an interval of `toNat`s.
 - `inRange_add`: the bytes from an address are in its range.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
@@ -117,6 +120,27 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
     r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
 
+/-- **A call through a procedure linkage table entry**: `l@PLT` jumps through `l`'s GOT slot
+(`PltJmp`), which the runtime's precondition holds (`GotSlots`, `l` among `runtimeSyms`), so `l`'s
+contract is the stub's. -/
+theorem Spec.plt [Host] {l : Label} (hplt : PltJmp l) (hl : l ∈ runtimeSyms) {rt : Runtime}
+    {S : Nat} {σ : RtState} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : Spec (Kraken.label! l) P Q) (hP : ∀ m, P m → RtPre rt S σ m) :
+    Spec (Kraken.label! (l ++ "@PLT")) P Q := fun m hm ↦
+  (hplt m ((hP m hm).2.2.2.2.1.1 l hl).1).bind fun _ e ↦ e ▸ h m hm
+
+/-- `__tls_get_addr`'s contract at its procedure linkage table entry, which the prover calls
+(`callq __tls_get_addr@PLT`). -/
+theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
+        m'.df = false) :=
+  Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
+
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
 theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}
@@ -124,6 +148,25 @@ theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineS
     (cont : ∀ st, Q st → st.data.df = s.data.df → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R s :=
   Eventually.bind (h.dfKept hk) fun st hq ↦ cont st hq.1 hq.2
+
+/-- **A job's run keeps the runtime's state**: from the runtime's state `σ` and the workers'
+scratches `lines` in place, a run that keeps mapped memory mapped and writes only bytes `W` off
+them (`OffRt`) leaves both as they were (`RtStep` to `σ` and `lines`). -/
+theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} {W : BitVec 64 → Prop}
+    (hrt : RtAt rt σ m.dmem) (htls : TlsScratch σ T tbs off lines m.dmem)
+    (hk : Kept m.dmem m'.dmem) (hW : SameOutside m.dmem m'.dmem W)
+    (hoff : ∀ p, W p → OffRt σ T tbs off lines p) : RtStep rt T tbs off σ lines σ lines m m' := by
+  have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
+  exact ⟨⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hW p fun h ↦ (hoff p h).1 hp,
+    LiveApart.of_kept hrt.2.1 hk,
+    GotSlots.of_sameOutside hrt.2.2 hW fun l hl i hi h ↦ (hoff _ h).2.1 l hl i hi (hin1 _)⟩,
+    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hW fun j hj _ h ↦ (hoff _ h).2.2 i hi
+      (Or.inl (by
+        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        simp only [scratchCellBytes] at hj ⊢
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 /-- The return address of states with the same RSP and the same bytes there. -/
 theorem retOf_congr {m m' : MachineData} (hr : rspOf m' = rspOf m)
