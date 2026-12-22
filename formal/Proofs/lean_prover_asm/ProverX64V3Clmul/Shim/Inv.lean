@@ -19,6 +19,8 @@ as in the snapshot `dh` (`TodoOk`).
 
 namespace ProverX64V3Clmul.Shim
 
+set_option linter.unusedSectionVars false
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
 
 @[expose] public section

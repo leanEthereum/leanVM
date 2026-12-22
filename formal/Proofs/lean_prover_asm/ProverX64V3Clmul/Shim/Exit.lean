@@ -12,6 +12,8 @@ the status in RAX, the words and the buffer's bytes `W` says.
 
 namespace ProverX64V3Clmul.Shim
 
+set_option linter.unusedSectionVars false
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
