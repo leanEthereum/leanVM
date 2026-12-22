@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.PohligHellman
+  Common.Generator.PohligHellman
 
   The constants of the discrete logarithm in `K^×` (`Fast/DiscreteLog.lean`): for each prime
   factor `p` of `2^64 - 1`, the element `g^((2^64-1)/p)` of order `p`, and the giant-step
@@ -8,7 +8,7 @@
 
 module
 
-import LeanVM.Parameters.PowN
+import Common.Generator.PowN
 public import Spec.Field
 import Mathlib.Tactic.NormNum
 
@@ -25,8 +25,7 @@ by baby steps `phBase p ^ j`, `j < s`, and giant steps by the inverse of `phBase
 
 The nine words are literals, so a run computes none of them; they are checked here by
 `decide +kernel` on the words of the exponentiations by squaring (`powLoopN`, on native operations
-of `ℕ`). This module imports the field and the products on words (`MulN`) only:
-`PohligHellmanFirewall.lean` fails to build if that changes.
+of `ℕ`). This module imports the field and the products on words (`MulN`) only.
 -/
 
 namespace LeanVM.Parameters

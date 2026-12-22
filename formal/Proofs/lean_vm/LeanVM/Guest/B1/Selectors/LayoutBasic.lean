@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Value.Tower

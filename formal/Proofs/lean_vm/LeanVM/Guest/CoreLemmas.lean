@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.Core
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

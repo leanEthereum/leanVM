@@ -16,7 +16,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Algebra.CharP.Two
 import LeanVM.KernelRfl
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.LinearCombination
 
 /-!

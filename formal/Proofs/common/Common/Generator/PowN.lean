@@ -1,12 +1,12 @@
 /-
-  LeanVM.Parameters.PowN
+  Common.Generator.PowN
 
   The power of `K` on words in `ℕ`, for the kernel.
 -/
 
 module
 
-public import LeanVM.Parameters.MulN
+public import Common.Generator.MulN
 
 /-!
 # Powers of `K` on words in `ℕ`

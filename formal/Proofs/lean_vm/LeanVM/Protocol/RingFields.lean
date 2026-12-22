@@ -12,7 +12,7 @@ module
 public import LeanVM.Parameters.Field
 public import Common.FieldBridge
 public import LeanVM.Protocol.ToArkLib.FrobeniusMap
-import LeanVM.Parameters.PowN
+import Common.Generator.PowN
 import Mathlib.Algebra.CharP.Reduced
 import Mathlib.LinearAlgebra.Vandermonde
 

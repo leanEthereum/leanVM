@@ -19,7 +19,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.Bridge.Pair
 import LeanVM.Guest.B2C.CellsHold
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Common.FieldBridge
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop

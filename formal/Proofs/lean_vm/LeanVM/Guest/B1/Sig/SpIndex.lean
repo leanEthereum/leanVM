@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith

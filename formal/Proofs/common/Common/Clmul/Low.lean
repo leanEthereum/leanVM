@@ -1,7 +1,7 @@
 module
 
-public import NativeRustcVm.Field.Rust
-public import NativeRustcVm.Field.Poly
+public import Common.Clmul.Rust
+public import Common.Clmul.Poly
 
 /-!
 # The low word of the carry-less product
