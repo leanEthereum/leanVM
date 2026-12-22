@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Cuts
 public import ProverAsm.Witness.X64.Tramp.RtTrack
+public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverAsm.Runtime.Sites.BlocksLink
 
