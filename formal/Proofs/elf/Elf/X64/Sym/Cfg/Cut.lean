@@ -198,15 +198,26 @@ def baseSub (σ : List (Nat × Sym)) (ex : List Nat) (B : Cut) (r : Nat) : Optio
   | some (v, _) => if ex.contains v then none else some (sv σ v)
   | none => none
 
+/-- A pointer `o > 0` bytes into a region new at the edge whose base is `x - c`, `o ≤ c`: `x` less
+`c - o` (a frame realigned below RSP, RSP `o` bytes into it). -/
+def ptrSub (b : Sym) (o : Int) : Option Sym :=
+  match b with
+  | .bin .sub .W64 x (.lit c) =>
+    if 0 < o ∧ o.toNat ≤ c ∧ c < 2 ^ 64 then
+      some (if o.toNat = c then x else .bin .sub .W64 x (.lit (c - o.toNat)))
+    else none
+  | _ => none
+
 /-- Rewrite `B`'s value by `σ` into `A`'s environment. A pointer into a region of `A` is that
-pointer; a pointer to the base of a region new at the edge is its base ghost's value. -/
+pointer; a pointer into a region new at the edge is its base ghost's value, plus its offset when
+that value is a difference (`ptrSub`). -/
 def tsub (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
   | .lit n => some (.lit n)
   | .var j => if ex.contains j then none else some (sv σ j)
   | .label l => some (.label l)
   | .ptr r o => match rmap σ ex A B r with
     | some r' => some (.ptr r' o)
-    | none => if o = 0 then baseSub σ ex B r else none
+    | none => if o = 0 then baseSub σ ex B r else (baseSub σ ex B r).bind (ptrSub · o)
   | .bin op w a b => match tsub σ ex A B a, tsub σ ex A B b with
     | some a', some b' => some (.bin op w a' b')
     | _, _ => none
@@ -255,7 +266,44 @@ theorem tsub_eval (hv : GOk σ ex (A.env g d ret) g') :
               (by show (B.regions g')[r]? = _; rw [Cut.regions_get, hB]; rfl), hv v (by simpa using hx)]
             exact BitVec.add_zero _
         · cases h
-      · cases h
+      · unfold baseSub at h
+        split at h
+        · rename_i v nB hB
+          split at h
+          · cases h
+          · rename_i hx
+            simp only [Option.bind_some] at h
+            have hbase : (B.env g' d' ret').base r = (sv σ v).eval (A.env g d ret) := by
+              rw [Env.base_eq (env := B.env g' d' ret') (b := g' v) (n := nB)
+                (by show (B.regions g')[r]? = _; rw [Cut.regions_get, hB]; rfl),
+                hv v (by simpa using hx)]
+            show (B.env g' d' ret').base r + BitVec.ofInt 64 o = _
+            rw [hbase]
+            generalize sv σ v = b at h
+            unfold ptrSub at h
+            split at h
+            · rename_i x c
+              split at h
+              · rename_i hoc
+                obtain ⟨ho0, hoc, hc⟩ := hoc
+                have hoi : BitVec.ofInt 64 o = BitVec.ofNat 64 o.toNat := by
+                  rw [← Int.toNat_of_nonneg (show 0 ≤ o by omega), BitVec.ofInt_natCast,
+                    Int.toNat_of_nonneg (show 0 ≤ o by omega)]
+                simp only [Option.some.injEq] at h
+                subst h
+                simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+                rw [hoi]
+                split
+                · rename_i he
+                  rw [he, BitVec.sub_add_cancel]
+                · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+                  apply BitVec.eq_of_toNat_eq
+                  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+                  have := x.eval (A.env g d ret) |>.isLt
+                  omega
+              · cases h
+            · cases h
+        · cases h
     | some r' =>
       rw [hr] at h
       simp only [Option.some.injEq] at h
