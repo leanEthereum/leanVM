@@ -272,6 +272,18 @@ def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
     EsAt m.dmem a [c.2] ∧ OffStack m S a 24 ∧ (∀ r ∈ areas, Apart a 24 r.1 r.2) ∧
       ∀ i < 24, ¬ σ.own (off a i)
 
+/-- **`KECCAK_HEAD` at its label** (`keccakHeadLabel`), relocated data that `Statement.TablesAt` cannot state as
+bytes: for each of `keccakHeadNames`, in order, 16 bytes, the name's label's address and its length; the table
+8-byte aligned (`.p2align 3`), apart from the stack, none of it the runtime's. The names' bytes are
+`tablesRodata`'s. -/
+def KeccakHeadAt [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
+  let a := (Kraken.label! keccakHeadLabel).toBitVec
+  Statement.BufAt m S a (16 * keccakHeadNames.length) ∧ a.toNat % 8 = 0 ∧
+    (∀ i < 16 * keccakHeadNames.length, ¬ σ.own (off a i)) ∧
+    ∀ i (h : i < keccakHeadNames.length),
+      UsizeAt m.dmem (off a (16 * i)) (Kraken.label! keccakHeadNames[i].1).toBitVec.toNat ∧
+        UsizeAt m.dmem (off a (16 * i + 8)) keccakHeadNames[i].2.length
+
 /-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
 of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
 RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
@@ -411,13 +423,15 @@ def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 stack aligned); RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the stack; the return
 address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants, which `col` and
 `<E as Mul>::mul` read, as `ColPre` has them; its own constants (`tablesRodata`), at their labels apart from the
-stack, aligned as `tableAlign` has them, none of them the runtime's. The runtime's GOT slots are `RtPre`'s. -/
+stack, aligned as `tableAlign` has them, none of them the runtime's; `KECCAK_HEAD`, the table of names
+`keccak_columns` reads (`KeccakHeadAt`). The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
     ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
     (∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
-    Statement.TablesAt m S tablesRodata ∧ ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
+    Statement.TablesAt m S tablesRodata ∧
+    (∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧ KeccakHeadAt σ S m
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

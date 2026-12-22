@@ -188,9 +188,36 @@ def clmulRodata : List (Label × List UInt8) :=
     (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
     (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
 
+/-- `KECCAK_HEAD` (`verifier::layout`), the table of 18 `&str`s at `keccakHeadLabel` (`.data.rel.ro`, 288 bytes:
+each name's address, then its length): the names' labels and bytes, in the table's order. -/
+def keccakHeadNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.267", [0x46]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.269", [0x70, 0x61, 0x72, 0x74, 0x5f, 0x62]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.270", [0x70, 0x61, 0x72, 0x74, 0x5f, 0x61]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.271", [0x6f, 0x5f, 0x6d, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.272", [0x6f, 0x5f, 0x6d, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.273", [0x6f, 0x5f, 0x6d, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.274", [0x6f, 0x5f, 0x6d, 0x33]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.275", [0x6f, 0x5f, 0x74, 0x61, 0x69, 0x6c]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.276", [0x6f, 0x5f, 0x62, 0x38]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.277", [0x6f, 0x5f, 0x63, 0x61, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.278", [0x6f, 0x5f, 0x6f, 0x75, 0x74]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.279", [0x6f, 0x5f, 0x78, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.280", [0x6f, 0x5f, 0x78, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.268", [0x66, 0x69, 0x6c, 0x6c]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.281", [0x66, 0x69, 0x6c, 0x6c, 0x5f, 0x62]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.282", [0x66, 0x69, 0x6c, 0x6c, 0x5f, 0x61])]
+
+/-- `KECCAK_HEAD`'s label: relocated data (each pair's first word a name's address), stated as
+`LayoutTables.KeccakHeadAt`, not as bytes. -/
+def keccakHeadLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.283"
+
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
 whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
-leaf), and the one-letter column names it copies (`"o"`, `"b"`, `"w"`, `"F"`). -/
+leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s), and
+`KECCAK_HEAD`'s names (`keccakHeadNames`). -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -217,7 +244,7 @@ def tablesRodata : List (Label × List UInt8) :=
     (".LCPI1172_22", wordsLE [0, 0, 8, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106", wordsLE [8, 0, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", [0x6f]), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.231", [0x62]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77]), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.267", [0x46])]
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77])] ++ keccakHeadNames
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
