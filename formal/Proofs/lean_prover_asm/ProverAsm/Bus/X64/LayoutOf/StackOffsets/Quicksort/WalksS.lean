@@ -135,15 +135,18 @@ theorem okT1Ia : edgeOkF 18 (σIa 1) t1 ia 5 wT1.S2 (writable t1) = true := by
 
 theorem okXR : exitOk 128 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
 
+/-! ## The leaves' writes -/
+
+/-- Below `8` words each leaf copies `v[0]` and `v[n / 2]` to the scratch's words `0` and `n / 2`. -/
+theorem wrT1 : (WritesW wT1.S0 7 0 (.load 5 0 8) ∧ WritesW wT1.S0 8 0 (.load 6 0 8) ∧
+      writesWithin wT1.S0 [(0, 0, 128), (7, 0, 8), (8, 0, 8)] = true) ∧
+    (WritesW wT1.S1 7 0 (.load 5 0 8) ∧ WritesW wT1.S1 8 0 (.load 6 0 8) ∧
+      writesWithin wT1.S1 [(0, 0, 128), (7, 0, 8), (8, 0, 8)] = true) ∧
+    (WritesW wT1.S2 7 0 (.load 5 0 8) ∧ WritesW wT1.S2 8 0 (.load 6 0 8) ∧
+      writesWithin wT1.S2 [(0, 0, 128), (7, 0, 8), (8, 0, 8)] = true) := by
+  decide +kernel
+
 /-! ## The calls' arguments -/
-
-/-- A call's arguments: RSP the frame's base, RDI, RSI, RDX, RCX. -/
-def Args (S : SState) (rdi rsi rdx rcx : Sym) : Prop :=
-  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some rdi ∧ S.reg .rsi = some rsi ∧
-    S.reg .rdx = some rdx ∧ S.reg .rcx = some rcx
-
-instance (S : SState) (rdi rsi rdx rcx : Sym) : Decidable (Args S rdi rsi rdx rcx) :=
-  inferInstanceAs (Decidable (_ ∧ _))
 
 /-- `sizes`' pointer and length, `c`'s words, as `sort4_stable` takes them. -/
 abbrev spL : Sym := .load 4 0 8

@@ -289,7 +289,8 @@ theorem ia_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     have hk' := keeps_leaf hpre hS hA frameCut_ia (hA.p.2.2.1.bornVS) hm (ww_of_edgeOkF okIaIb).1
     refine .done _ ⟨g', next_at hpre hS hA frameCut_ia frameCut_ib (by decide) hm hpc okIaIb hreg' hba'
       (fun q hq => ?_) (fun q hq => by cases hq)
-      ⟨⟨⟨hclo, e22, e23, h2, hN, v_keep' hpre hso hR hS (by omega) hv⟩, h1p, hpH', hp8, e32, e43, e44⟩,
+      ⟨⟨⟨hclo, e22, e23, h2, hN, v_keep' hpre hso
+        (fun a h => (hR a h).imp_left fun h => ⟨i, by omega, h⟩) hS hv⟩, h1p, hpH', hp8, e32, e43, e44⟩,
         hx', hpi, hiH, e30, e31, e28, e29, hL1,
         piece_keep' hpre (w := i) hso hR hS hpH (by rw [length_keySort_W _ _ (by omega)]; omega)
           (by omega) (.inl (by omega))⟩⟩

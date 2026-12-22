@@ -16,7 +16,7 @@ next: the head (`ia`, `ja`) to its bounds checks' panics or after them (`ib`, `j
 the final merge, the other half's insertion, the next word, the hole at the half's first word
 (`z1`, `z2`) or the inner loop (`ic`, `jc`); the inner loop's read to its bounds check's panic or
 after it (`id`, `jd`); from there back, to the hole at the first word, or as from `ib`. Every edge
-check is its own theorem, by the kernel on the walk's states.
+check and every leaf's writes is its own theorem, by the kernel on the walk's states.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
@@ -134,12 +134,6 @@ theorem okJdJa : edgeOkF 18 σJaN jd ja 5 wJd.S2 (writable jd) = true := by
 
 /-! ## The leaves' writes -/
 
-/-- The leaf writes `v` over the word at `off` of region `r`. -/
-def WritesW (S : SState) (r off : Nat) (v : Sym) : Prop := ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)
-
-instance (S : SState) (r off : Nat) (v : Sym) : Decidable (WritesW S r off v) :=
-  inferInstanceAs (Decidable (∀ t < 8, _))
-
 /-- The head stores `v[i]` at the scratch's word `i`. -/
 theorem wrIa : WritesW wIa.S1 6 8 (.load 5 0 8) ∧ writesWithin wIa.S1 [(6, 8, 16)] = true := by
   decide +kernel
@@ -164,6 +158,37 @@ theorem wrId : WritesW wId.S0 5 8 (.var 37) ∧ writesWithin wId.S0 [(5, 8, 16)]
     WritesW wId.S1 5 8 (.var 30) ∧ writesWithin wId.S1 [(0, 0, 128), (5, 8, 16)] = true ∧
     WritesW wId.S2 5 8 (.var 30) ∧ writesWithin wId.S2 [(0, 0, 128), (5, 8, 16)] = true ∧
     WritesW wId.S3 5 8 (.var 30) ∧ writesWithin wId.S3 [(0, 0, 128), (5, 8, 16)] = true := by
+  decide +kernel
+
+/-- The final merge's arguments from the insertions: the scratch, `n`, `v`, `c`. -/
+theorem argsIbX : Args wIb.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsZ1X : Args wZ1.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsIdX : Args wId.S1 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsJbX : Args wJb.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsZ2X : Args wZ2.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsJdX : Args wJd.S1 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+
+/-- The second half's head stores its word at the scratch's word `n / 2 + i`. -/
+theorem wrJa : WritesW wJa.S1 6 8 (.load 5 0 8) ∧ writesWithin wJa.S1 [(6, 8, 16)] = true := by
+  decide +kernel
+
+/-- After the compare: the word before shifted into it; else the frame only. -/
+theorem wrJb : WritesW wJb.S2 6 8 (.var 34) ∧ writesWithin wJb.S2 [(6, 8, 16)] = true ∧
+    writesWithin wJb.S0 [(0, 0, 128)] = true ∧ writesWithin wJb.S1 [(0, 0, 128)] = true := by
+  decide +kernel
+
+/-- The hole at the second half's first word: the word stored there. -/
+theorem wrZ2 : WritesW wZ2.S0 5 0 (.var 33) ∧ writesWithin wZ2.S0 [(0, 0, 128), (5, 0, 8)] = true ∧
+    WritesW wZ2.S1 5 0 (.var 33) ∧ writesWithin wZ2.S1 [(0, 0, 128), (5, 0, 8)] = true := by
+  decide +kernel
+
+/-- The second half's inner read writes nothing. -/
+theorem wrJc : writesWithin wJc.S1 [] = true := by decide +kernel
+
+/-- After the inner compare: the word before the hole shifted into it, or the word stored there. -/
+theorem wrJd : WritesW wJd.S0 5 8 (.var 40) ∧ writesWithin wJd.S0 [(5, 8, 16)] = true ∧
+    WritesW wJd.S1 5 8 (.var 33) ∧ writesWithin wJd.S1 [(0, 0, 128), (5, 8, 16)] = true ∧
+    WritesW wJd.S2 5 8 (.var 33) ∧ writesWithin wJd.S2 [(0, 0, 128), (5, 8, 16)] = true := by
   decide +kernel
 
 

@@ -47,6 +47,41 @@ theorem getD_left {l r : List Nat} {a : Nat} (ha : a < l.length) : (l ++ r).getD
 theorem isLess_eq_keyLt (sizes : List Nat) (x y : Nat) : Sort4.isLess sizes x y = decide (KeyLt sizes x y) :=
   rfl
 
+/-! ## One insertion, on lists -/
+
+/-- The window grown by one word. -/
+theorem W_succ (xs : List Nat) {o i : Nat} (h : o + i < xs.length) :
+    W xs o (i + 1) = W xs o i ++ [xs.getD (o + i) 0] := by
+  rw [W_add]
+  simp only [W, List.drop_eq_getElem_cons h, List.take_succ_cons, List.take_zero, getD_eq h]
+
+/-- **One insertion's result**: the window's sort with `x = xs[o + i]` in the hole at `h`, `x` not
+below the word before the hole and below the words after it, is the sort of the window grown by
+`x`. -/
+theorem ins_done (sizes xs : List Nat) {o i h : Nat} (hi : o + i < xs.length) (hh : h ≤ i)
+    (hlo : 0 < h → ¬KeyLt sizes (xs.getD (o + i) 0) ((keySort sizes (W xs o i)).getD (h - 1) 0))
+    (hhi : ∀ r, h ≤ r → r < i →
+      KeyLt sizes (xs.getD (o + i) 0) ((keySort sizes (W xs o i)).getD r 0)) :
+    holeAt (keySort sizes (W xs o i) ++ [xs.getD (o + i) 0]) h i (xs.getD (o + i) 0) =
+      keySort sizes (W xs o (i + 1)) := by
+  set K := keySort sizes (W xs o i)
+  set x := xs.getD (o + i) 0
+  have hK : K.length = i := length_keySort_W sizes xs (by omega)
+  have hLi : (K ++ [x]).getD i 0 = x := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hK, Nat.sub_self]; rfl
+  have hLr : ∀ r < i, (K ++ [x]).getD r 0 = K.getD r 0 := fun r hr => getD_left (by omega)
+  have hlen : (K ++ [x]).length = i + 1 := by simp [hK]
+  have hp := holeAt_perm (L := K ++ [x]) hh (by omega)
+  have hs := holeAt_sorted (L := K ++ [x]) (sizes := sizes) hh (by omega)
+    (by rw [List.take_left' hK]; exact keySort_sorted _ _)
+    (fun h0 => by rw [hLi, hLr _ (by omega)]; exact hlo h0)
+    (fun r h1 h2 => by rw [hLi, hLr _ h2]; exact hhi r h1 h2)
+  rw [hLi] at hp hs
+  rw [List.take_of_length_le (by rw [holeAt_length hh (by omega), hlen])] at hs
+  refine eq_keySort sizes (hp.trans ?_) hs
+  rw [W_succ xs hi]
+  exact (keySort_perm sizes _).append_right _
+
 section
 variable [Kraken.Labels] {env : Env}
 
@@ -166,16 +201,24 @@ theorem piece_keep' (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {w : Nat}
   · exact (VS.ok hpre (piece_vs hpre (o := o) (m := ys.length) hroom (i := t) ht)).2.1
       ((h.ok hpre hS).1)
 
-/-- `v` is kept by a leaf that changes only a word of the scratch and the frame. -/
-theorem v_keep' (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {w : Nat} {d d' : MachineData}
+/-- `v` is kept by a leaf that changes only words of the scratch and the frame. -/
+theorem v_keep' (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d d' : MachineData}
     {R : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ a, R a → InRange (reg m0 .rdx + BitVec.ofNat 64 (8 * w)) 8 a ∨ FrameByte m0 a)
-    (hS : 128 ≤ S) (hw : w + 1 ≤ (reg m0 .rcx).toNat) (hv : UsizesAt d.dmem (reg m0 .rdi) xs) :
-    UsizesAt d'.dmem (reg m0 .rdi) xs :=
+    (hR : ∀ a, R a → (∃ w, w + 1 ≤ (reg m0 .rcx).toNat ∧
+      InRange (reg m0 .rdx + BitVec.ofNat 64 (8 * w)) 8 a) ∨ FrameByte m0 a)
+    (hS : 128 ≤ S) (hv : UsizesAt d.dmem (reg m0 .rdi) xs) : UsizesAt d'.dmem (reg m0 .rdi) xs :=
   StackOffsets.UsizesAt.of_eq hv fun t ht => hso _ fun h => by
-    rcases hR _ h with h | h
+    rcases hR _ h with ⟨w, hw, h⟩ | h
     · exact v_not_piece hpre (o' := w) (m' := 1) (by decide) hw ht (by simpa using h)
     · exact (VS.ok hpre (v_vs hpre ht)).2.1 (h.ok hpre hS).1
+
+/-- **`v`'s and the scratch's bytes across a leaf that writes the frame only.** -/
+theorem vs_frame (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
+    {d d' : MachineData} {R : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ a, R a → FrameByte m0 a) {b : BitVec 64} {ys : List Nat} (hys : UsizesAt d.dmem b ys)
+    (hvs : ∀ i < 8 * ys.length, VS m0 (b + BitVec.ofNat 64 i)) : UsizesAt d'.dmem b ys :=
+  StackOffsets.UsizesAt.of_eq hys fun i hi => hso _ fun h =>
+    (VS.ok hpre (hvs i hi)).2.1 ((hR _ h).ok hpre hS).1
 
 /-- A byte of a leaf's write `(r, lo, lo + 8)` to a region at the scratch's word `w - lo / 8`. -/
 theorem inLim_word (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {env : Env}

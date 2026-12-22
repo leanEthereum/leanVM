@@ -502,6 +502,20 @@ def σJd : List (Nat × Sym) := [(40, .load 5 0 8), (41, sizeAt (.load 5 0 8))]
 def σJdc : List (Nat × Sym) :=
   [(36, .bin .add .W64 m8 (.var 36)), (37, .bin .add .W64 (.lit 8) (.var 37)), (39, add64 (.var 39) m8)]
 
+/-- A call's arguments: RSP the frame's base, RDI, RSI, RDX, RCX. -/
+def Args (S : SState) (rdi rsi rdx rcx : Sym) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some rdi ∧ S.reg .rsi = some rsi ∧
+    S.reg .rdx = some rdx ∧ S.reg .rcx = some rcx
+
+instance (S : SState) (rdi rsi rdx rcx : Sym) : Decidable (Args S rdi rsi rdx rcx) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- A leaf writes `v` over the word at `off` of region `r`. -/
+def WritesW (S : SState) (r off : Nat) (v : Sym) : Prop := ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)
+
+instance (S : SState) (r off : Nat) (v : Sym) : Decidable (WritesW S r off v) :=
+  inferInstanceAs (Decidable (∀ t < 8, _))
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
