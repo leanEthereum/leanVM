@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Writes the prover pin's ingestion inputs, from the assembly `../build.sh` writes: the alignment table
 # `prover-x86_64.aligns` (generated, not committed), and the committed wrappers `Bridge/ProverX64V3Clmul/Code/` and
-# `prover-names.txt`, for every component function whose instructions the Kraken of Bridge's manifest parses.
+# `prover-names.txt`, for every component function whose instructions the Kraken of Bridge's manifest parses: a
+# module per function, or for a function the ingestion splits (`Parts.lean`) a module per part, its `Names` and its
+# module that joins the parts.
 # Usage, from anywhere: ingest/wrappers.sh [--check]
 # Needs python3, clang, llvm-objdump, llvm-readelf and llvm-cxxfilt (or their -NN names), and Bridge's Lake packages.
 set -euo pipefail
@@ -29,6 +31,11 @@ python3 -B "$here/forms.py" "$asm" "$work"
 (cd "$bridge" && lake build -q Kraken.X64.Parser && lake env lean --run "$here/ParseForms.lean" "$work/forms.txt" "$work/rejected.txt")
 mkdir -p "$work/out/rustc_prover/ingest"
 python3 -B "$here/wrappers.py" "$work/uses.tsv" "$work/rejected.txt" "$(tool llvm-cxxfilt)" "$work/out"
+# The functions whose ingestion splits into parts, each part a module of its own.
+(cd "$bridge" && lake build -q Bridge.RustcIngest.X64 &&
+  lake env lean --run "$here/Parts.lean" "$asm" "$here/prover-x86_64.aligns" \
+    "$work/out/rustc_prover/ingest/prover-names.txt" "$work/parts.txt")
+python3 -B "$here/wrappers.py" "$work/uses.tsv" "$work/rejected.txt" "$(tool llvm-cxxfilt)" "$work/out" "$work/parts.txt"
 
 if [[ ${1:-} == --check ]]; then
   diff -r "$work/out/ProverX64V3Clmul/Code" "$bridge/ProverX64V3Clmul/Code"
