@@ -279,10 +279,11 @@ def setReg (S : SState) (r : Reg64) (v : Option Sym) : SState :=
 /-- The flags set. -/
 def setFlags (S : SState) (f : SFlags) : SState := { S with flags := f }
 
-/-- A register operand; its full 64-bit value. The high byte registers are not followed. -/
+/-- A register operand; its low `w` bits are its value: the full 64-bit register, or for a high
+byte register (`AH`, `BH`, `CH`, `DH`) byte 1 of its base. -/
 def getR (S : SState) {w : Width} : Reg w → Option Sym
   | .low r _ => S.reg r
-  | _ => none
+  | r => (S.reg r.base).map fun v => .un (.bytes 1 1) .W64 v
 
 /-- A write of width `w` to a register of a value already zero-extended: the whole register at 32
 and 64 bits, its low bits at 8 and 16 bits. -/

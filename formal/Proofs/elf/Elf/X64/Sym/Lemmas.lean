@@ -143,7 +143,13 @@ theorem Match.getR (hm : Match env S m) {w : Width} {r : Reg w} {u : Sym}
     (h : S.getR r = some u) : m.regs.get r = low w (u.eval env) := by
   cases r with
   | low r w => rw [get_low, hm.regs r u h]
-  | _ => cases h
+  | _ =>
+    simp only [SState.getR, Option.map_eq_some_iff] at h
+    obtain ⟨v, hv, rfl⟩ := h
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_low]
+    simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Sym.eval, UnOp.apply, bytesOf,
+      ← hm.regs _ v hv, Nat.shiftRight_eq_div_pow]
 
 end
 
