@@ -169,3 +169,89 @@ theorem fill_heapReads (kind : TableKind) (y : FillEnv) (a : FillArgs) :
 end
 
 end ProverAsm.Contract.Layout
+
+/-! ## A block's rows: the trampolines' inlined `cols` closures
+
+Each trampoline runs, for each task `t`, one block of `RUN` rows: it copies the padding row into a buffer of its frame
+(`[[F64; RUN]; N]`, column `c`'s words at `256 c`), runs the table's block closure (`FillCtx::cols`' closure for
+`XOR`, `MUL`, `SET`, `DEREF`, `JumpTable::fill`'s, `KeccakTable::fill`'s, inlined), then streams each column into its
+window. `FillBlockSpec` is the contract of the inlined block closure, a piece of the trampoline's code between two of
+its directives: the buffer becomes the model's block (`blockOut`), the runtime steps as a claim's may (it may build
+`TABLES`), and memory changes only on the stack, in the trampoline's frame but its live slots, in `TABLES`' 56 bytes
+and in the runtime's memory. It is proof-internal: the trusted surface is `FillJobSpec`. -/
+
+section
+open ProverAsm.Model.Witness.Tables (FillCtx Buf colsBlock arithRow setRowOf derefRow jumpBlock keccakBlock)
+
+/-- The table's block closure (`TableKind.fill`'s `f` for `FillCtx.runs`). -/
+def fillBlockFn (kind : TableKind) (ctx : FillCtx) :
+    Nat → Nat → Buf kind.nCommittedColumns → Buf kind.nCommittedColumns :=
+  match kind with
+  | .arith isXor => colsBlock fun x ↦ arithRow ctx ((if isXor then ctx.trace.xor else ctx.trace.mul).getD x default)
+  | .set => colsBlock fun x ↦ setRowOf ctx (ctx.trace.set.getD x default)
+  | .deref => colsBlock fun x ↦ derefRow ctx (ctx.trace.deref.getD x default)
+  | .jump => jumpBlock ctx
+  | .keccak => keccakBlock ctx
+
+/-- The padding block: column `c` the padding row's `c`, `RUN` times (`FillCtx.runs`' `padding`). -/
+def padBuf (kind : TableKind) : Buf kind.nCommittedColumns :=
+  Vector.ofFn fun c ↦ Vector.replicate runRows (kind.padding.getD c.val 0)
+
+/-- **Block `t`'s buffer** as `fillBlock` streams it: the padding block, its trace rows written by the closure. -/
+def blockOut (kind : TableKind) (a : FillArgs) (t : Nat) : Buf kind.nCommittedColumns :=
+  let start := t * runRows
+  let len := min runRows (a.height - start)
+  let nRows := fillRows kind a.trace
+  if start < nRows then fillBlockFn kind (a.ctx kind) start (min len (nRows - start)) (padBuf kind)
+  else padBuf kind
+
+/-- A block's buffer at `b`: column `c`'s `RUN` words at `b + 256 c`. -/
+def BufAt {N : Nat} (d : DataMem) (b : BitVec 64) (buf : Buf N) : Prop :=
+  ∀ c (h : c < N), KsAt d (b + BitVec.ofNat 64 (8 * runRows * c)) buf[c].toList
+
+variable [Kraken.Labels]
+
+/-- What the block closure's piece starts from, at state `m`: the trampoline's frame at RSP (`FrameAt`, the
+kind's live slots: the environment's words, the task), the job's invariant, the padding block in the buffer at
+`bufOff`, a task of the height, `S` bytes of stack below the frame, the direction flag clear, the runtime at `σ`
+with the workers' scratches in place, the job's heap in place and off the stack, the job's bytes, the frame and
+the stack off the runtime's state and the stack apart from the job's bytes. -/
+def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
+    (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (y : FillEnv) (a : FillArgs) (Arena Free : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (t : Nat) (m : MachineData) : Prop :=
+  FrameAt y a t m ∧ FillInv kind y a Arena Free m.dmem ∧
+    BufAt m.dmem (rspOf m + BitVec.ofNat 64 bufOff) (padBuf kind) ∧ t * runRows < a.height ∧
+    StackOk m S ∧ m.df = false ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+    HeapPre S σ T tbs off lines gPowBlocks m ∧
+    (∀ p, FillJ kind y a p ∨ scratchRet m S p ∨ InRange (rspOf m) frameSize p → OffRt σ T tbs off lines p) ∧
+    ∀ p, scratchRet m S p ∨ InRange (rspOf m) frameSize p → ¬ FillJ kind y a p
+
+/-- Where the block closure's piece ends, from `m` to `m'`: RSP and the direction flag as before, memory kept
+mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (offsets and byte counts) as before;
+the runtime stepped (`RtStep`) with the job's heap in place, `TABLES` built or not; memory changed only on the
+stack, in the frame, in `TABLES`' 56 bytes and in the runtime's memory. -/
+def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat × Nat)) (kind : TableKind)
+    (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (a : FillArgs) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (t : Nat) (m m' : MachineData) : Prop :=
+  rspOf m' = rspOf m ∧ m'.df = false ∧ Kept m.dmem m'.dmem ∧
+    BufAt m'.dmem (rspOf m + BitVec.ofNat 64 bufOff) (blockOut kind a t) ∧
+    (∀ o ∈ keep, ∀ i < o.2, m'.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i)) =
+      m.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i))) ∧
+    ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' gPowBlocks m'.dmem ∧
+      GPowTablesMem (fun _ ↦ True) m'.dmem ∧
+      SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨ InRange (rspOf m) frameSize p ∨
+        InRange (addrOf gPowTablesLabel) 56 p ∨ RtMem σ T lines m.dmem p)
+
+/-- **The block closure's contract**, a table's: the piece of its trampoline (placed at `k`) from directive `hd`
+(the buffer just filled with the padding block) to directive `tl` (the streaming of the buffer into the windows),
+with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slots `keep` and the frame's layout
+`FrameAt`, on every job, task and runtime state. -/
+def FillBlockSpec [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
+    (keep : List (Nat × Nat)) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) : Prop :=
+  ∀ T tbs off y a Arena Free σ lines t,
+    ProverAsm.Statement.Commit.X64.FragmentOrStop (Host.addrOf (k + hd)) (Host.addrOf (k + tl))
+      (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Arena Free σ lines t)
+      (FillBlockPost rt S frameSize bufOff keep kind T tbs off a σ lines t)
+
+end
