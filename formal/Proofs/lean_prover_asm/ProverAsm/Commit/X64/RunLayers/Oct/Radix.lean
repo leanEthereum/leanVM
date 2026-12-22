@@ -19,6 +19,9 @@ evaluations (`row_fit`).
 namespace ProverAsm.Commit.X64.RunLayers.Oct
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
@@ -55,7 +58,7 @@ theorem ev_sub (h : OctPre S a m0) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ 8 * 
     show BitVec.ofNat 64 (wordOf m0.dmem (a.self + BitVec.ofNat 64 8) 8) = ev
     rw [wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   obtain ⟨⟨-, hnw, hby⟩, -⟩ := hntt
-  obtain ⟨hoff, hap⟩ := hreg (ev, 8 * (nttEvals a.N).length) (by simp [nttRegionsL])
+  obtain ⟨hoff, hap⟩ := hreg (ev, 8 * (nttEvals a.N).length) (by simp [nttRegions])
   rw [offStack_iff hS0] at hoff
   unfold NoWrap at hnw
   unfold Apart at hap

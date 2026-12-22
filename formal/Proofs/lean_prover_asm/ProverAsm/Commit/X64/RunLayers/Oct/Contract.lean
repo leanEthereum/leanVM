@@ -16,6 +16,9 @@ block's seven twiddles (`OctArgs.tws`), breadth-first, which `radix8_eq` proves 
 namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Model.Ntt
 
 @[expose] public section
@@ -101,21 +104,21 @@ def OctPre (S : Nat) (a : OctArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
   reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
   (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat) ∧
-  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
+  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
   (∃ ev tb, NttAt m.dmem a.self ev tb a.N ∧
-    (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
-  TablesAtL m S (twiddleTablesL ++ [(".LCPI635_0", layersShuffleBytes)]) ∧
-  TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI635_0", layersShuffleBytes)]) ∧
+    (∀ r ∈ nttRegions a.self ev tb a.N, OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
+  TablesAt m S (twiddleTables ++ [(".LCPI635_0", layersShuffleBytes)]) ∧
+  TablesApart a.blk (8 * a.be) (twiddleTables ++ [(".LCPI635_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer + 2 < a.N ∧ a.gb < 2 ^ a.layer ∧
   a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.e < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
-  Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
+  Mapped m.dmem a.blk (8 * a.be) ∧ OffStack m S a.blk (8 * a.be) ∧
   (match a.src with
     | none => True
     | some (p, len) => p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
         Mapped m.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-        OffStackL m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+        OffStack m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
         Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be))
 
 end

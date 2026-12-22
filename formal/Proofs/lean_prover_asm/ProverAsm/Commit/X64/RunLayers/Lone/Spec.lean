@@ -19,6 +19,9 @@ The table's index `i` names a cut: `0` `c22`, `1` `c45`, `2` `c109`, `3` `c125`,
 namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers
 open ProverX64V3Clmul.Ntt.RunLayersClosure4
 
@@ -61,7 +64,7 @@ def fact (S : Nat) (a : LoneArgs) (m0 : MachineData) :
   | 10 => P294 S a m0 | _ => P311 S a m0
 
 /-- **A step of the table**: from cut `i`, the closure's end or a cut of smaller measure. -/
-theorem table_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem table_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (i : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (node i) (fact S a m0 i) g st) :
     Eventually (step1 Host.exe) (fun st' => Fin S a m0 st' ∨ ∃ i' g',
@@ -125,7 +128,7 @@ end
 /-- **The lone-layer closure's contract**, at the code's first label, given `twiddle`'s and
 `memcpy`'s contracts and 400 bytes of stack more than `memcpy` needs. -/
 theorem lone_spec [Host] {k S Sm : Nat} (hp : Placed code k) {lone : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone)) (htw : TwiddleSpecT) (hmc : MemcpySpecDf Sm)
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone)) (htw : TwiddleSpec) (hmc : MemcpySpec Sm)
     (hSm : Sm + 400 ≤ S) : LoneSpec lone S := by
   intro a m0 h
   have hS : 400 ≤ S := by omega

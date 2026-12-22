@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.Lone.Entry
 # The lone-layer closure: the call to `twiddle`
 
 From `c11` the closure calls `twiddle(self, layer, sub · num_blocks + b)` with the frame below RSP;
-`twiddle`'s contract (`TwiddleSpecT`, 24 bytes of stack) returns the block's twiddle in RAX
+`twiddle`'s contract (`TwiddleSpec`, 24 bytes of stack) returns the block's twiddle in RAX
 (ghost `29` at `c22`). Its preconditions: the stack, `twiddle`'s tables and the table of
 `standard(N)` hold as at the entry, being off the stack and apart from the block (`agree_of`); RSP
 is the frame's base, at most 375 bytes below the entry RSP, so `twiddle`'s 24 bytes are the
@@ -16,6 +16,9 @@ closure's outer memory.
 namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure4
 
@@ -52,7 +55,7 @@ theorem w11_regs : w11.S0.reg .rsp = some (.ptr 4 0) ∧ w11.S0.reg .rdi = some 
 
 set_option maxHeartbeats 1000000 in
 /-- **The call to `twiddle`**, from `c11` to `c22`. -/
-theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) (hS : 400 ≤ S)
+theorem c11_step (hp : Placed code k) (htw : TwiddleSpec) (h : LonePre S a m0) (hS : 400 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 296 S m0) NoH c11 (P11 S a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 296 S m0) NoH c22 (P22 S a m0) g st)
@@ -108,9 +111,9 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
     simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq]
     exact blockIdx _ _ _ (by omega) hwb hwnb hwsub
   obtain ⟨ev, tb, hntt, hnreg⟩ : ∃ ev tb, NttAt m0.dmem a.self ev tb a.N ∧
-      (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m0 S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) :=
+      (∀ r ∈ nttRegions a.self ev tb a.N, OffStack m0 S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) :=
     h.2.2.2.2.2.2.2.1
-  have hPc : TwiddlePreT a.N a.layer (a.sub * a.nb + a.b) st1.data :=
+  have hPc : TwiddlePre a.N a.layer (a.sub * a.nb + a.b) st1.data :=
     ⟨stackOk_call h hS hrsp hk1 (by omega),
       fun t ht => table_call h hS hrsp hk1 hb1 (List.mem_append_left _ ht),
       ⟨ev, tb, (by rw [vrdi]; exact hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb1 (hnreg r hr).1 (hnreg r hr).2),

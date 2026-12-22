@@ -2,26 +2,18 @@ module
 
 public import ProverAsm.Model.Ntt.Fused
 public import Bridge.Elf.X64.Spec.Got
-public import Bridge.ProverAsm.Statement.Runtime.Basic
-public import Bridge.ProverAsm.Statement.Commit.Layout
-public import Bridge.ProverAsm.Statement.Commit.Spec
+public import Bridge.ProverAsm.Statement.Commit.X64
 
 /-!
-# The contracts `run_layers`' proof uses, until the statement carries them
+# The contracts of `run_layers`' closures
 
-`prover-fv/a`'s statement (`Bridge/ProverAsm/Statement/Commit/X64.lean`, `Runtime/Libc.lean`) states
-`twiddle`'s contract with its read-only data (`TwiddlePre`'s `TablesAt m twiddleStack twiddleTables`),
-`memcpy`'s with the direction flag clear, and the shuffle table of `run_layers`' closures
-(`layersShuffleBytes`). This base has neither, and its `Statement/Commit/X64.lean` and `Runtime/Libc.lean` do not build on
-the union Kraken (`Runtime/Pool.lean`'s `label`); this module copies what the proof needs on the union
-Kraken (`Kraken.label!`), to be replaced by the statement's at the merge: `TwiddleSpecT` is
-`prover-fv/a`'s `TwiddleSpec` with the direction flag kept, `MemcpySpecDf` its `MemcpySpec`, and `twiddleLabelL`, `OffStackL`,
-`nttRegionsL`, `TableAtL`, `TablesAtL`, `twiddleTablesL` its `twiddleLabel`, `OffStack`,
-`nttRegions`, `TableAt`, `TablesAt`, `twiddleTables`.
+The proof states the closures' contracts itself; their callees' are the statement's (`TwiddleSpec`,
+`MemcpySpec`), and so are the regions and tables they name (`OffStack`, `nttRegions`, `TablesAt`,
+`twiddleTables`, `layersShuffleBytes`). `TableAt.parts`: a table's facts, its stack facts as `OffStack`.
 
-Then the contract of the lone-layer closure (`s2`, `RunLayersClosure4`), which the proof states
-itself: `LoneSpec`, the block `b` of a lone layer's sweep, `butterfly_interleaved_block` with the
-twiddle `twiddle(layer, sub · num_blocks + b)`, on the block copied from `src` when there is one.
+The contract of the lone-layer closure (`s2`, `RunLayersClosure4`): `LoneSpec`, the block `b` of a lone
+layer's sweep, `butterfly_interleaved_block` with the twiddle `twiddle(layer, sub · num_blocks + b)`, on
+the block copied from `src` when there is one.
 And the radix-4 closure's (`s1`, `RunLayersClosure3`): `QuadSpec`, the block `b` of a radix-4
 sweep, `butterfly_interleaved_fused_2layer` with the block's three twiddles (`QuadArgs.tws`), as
 `Model.Ntt.Fused`'s `runSchedule radix4Schedule` on each group of four rows, from `src` when there
@@ -31,79 +23,26 @@ is one.
 namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Model.Ntt LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-! ## `prover-fv/a`'s contracts, copied -/
+/-- A table's facts: its bytes, data memory, off the stack, aligned. -/
+theorem _root_.ProverAsm.Statement.TableAt.parts [Kraken.Labels] {m : MachineData} {n : Nat} {t : Label × List UInt8} (h : TableAt m n t) :
+    BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2 ∧ Mapped m.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
+      OffStack m n (Kraken.label! t.1).toBitVec t.2.length ∧
+      (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 :=
+  ⟨h.1, h.2.1.1, h.2.1.2, h.2.2⟩
 
-/-- `prover-fv/a`'s `twiddleLabel`. -/
-def twiddleLabelL : Label :=
-  "_RNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8twiddlesNtB2_14AdditiveNttF647twiddle"
-
-/-- `prover-fv/a`'s `OffStack`. -/
-def OffStackL (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
-  NoWrap a n ∧ Apart a n (rspOf m - BitVec.ofNat 64 S) (S + 8)
-
-/-- `prover-fv/a`'s `nttRegions`. -/
-def nttRegionsL (p ev tb : BitVec 64) (dim : Nat) : List (BitVec 64 × Nat) :=
-  [(p, nttBytes), (ev, 8 * (nttEvals dim).length), (tb, tableBytes * dim)]
-
-/-- `prover-fv/a`'s `twiddleStack`. -/
-abbrev twiddleStackL : Nat := 24
-
-/-- `prover-fv/a`'s `tableAlign`, on the tables here. -/
-def tableAlignL (l : Label) : Nat := if l ∈ [".LCPI638_0", ".LCPI635_0", ".LCPI636_0", ".LCPI637_0"] then 32 else 1
-
-/-- `prover-fv/a`'s `twiddleTables`. -/
-def twiddleTablesL : List (Label × List UInt8) :=
-  [(".LCPI638_0", [0, 1, 2, 3].flatMap fun n ↦ wordBytes (UInt64.ofNat n)), (".LCPI638_1", wordBytes 4),
-    (".LCPI638_2", wordBytes 8), (".LCPI638_3", wordBytes 12), (".LCPI638_4", wordBytes 63),
-    (".LCPI638_5", wordBytes 16)]
-
-/-- `prover-fv/a`'s `reduceShuffleBytes`. -/
-def reduceShuffleBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
-
-/-- `prover-fv/a`'s `layersShuffleBytes`: the 32 bytes each closure of `run_layers` reads with `vmovdqa`. -/
-def layersShuffleBytes : List UInt8 := reduceShuffleBytes ++ reduceShuffleBytes
-
-section
-variable [Kraken.Labels]
-
-/-- `prover-fv/a`'s `TableAt`: the bytes at the label, apart from the stack, aligned. -/
-def TableAtL (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
-  BytesAt m.dmem (Kraken.Labels.label! t.1).toBitVec t.2 ∧
-    Mapped m.dmem (Kraken.Labels.label! t.1).toBitVec t.2.length ∧
-    OffStackL m n (Kraken.Labels.label! t.1).toBitVec t.2.length ∧
-    (Kraken.Labels.label! t.1).toBitVec.toNat % tableAlignL t.1 = 0
-
-/-- `prover-fv/a`'s `TablesAt`. -/
-def TablesAtL (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop := ∀ t ∈ ts, TableAtL m n t
-
-/-- `prover-fv/a`'s `TwiddlePre`, with `twiddle`'s read-only data. -/
-def TwiddlePreT (dim layer block : Nat) (m : MachineData) : Prop :=
-  StackOk m twiddleStackL ∧ TablesAtL m twiddleStackL twiddleTablesL ∧
-    (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb dim ∧
-      ∀ r ∈ nttRegionsL (reg m .rdi) ev tb dim, OffStackL m twiddleStackL r.1 r.2) ∧
-    dim ≤ 63 ∧ (reg m .rsi).toNat = layer ∧ layer < dim ∧ (reg m .rdx).toNat = block ∧ block < 2 ^ layer
-
-end
-
-/-- `prover-fv/a`'s `TwiddlePost`, with the direction flag kept (`m'.df = m.df`), which
-`prover-fv/a`'s lacks and the closures need: they call `memcpy` after `twiddle`. -/
-def TwiddlePostL (dim layer block : Nat) (m m' : MachineData) : Prop :=
-  reg m' .rax = (twiddleOf dim layer block).lane.toBitVec ∧
-    SameOutside m.dmem m'.dmem (scratch m twiddleStackL) ∧ Saved m m' ∧ m'.df = m.df
-
-/-- `prover-fv/a`'s `TwiddleSpec`. -/
-def TwiddleSpecT [Host] : Prop :=
-  ∀ dim layer block, Spec (Kraken.Labels.label! twiddleLabelL) (TwiddlePreT dim layer block)
-    (TwiddlePostL dim layer block)
-
-/-- `prover-fv/a`'s `MemcpySpec`: the direction flag clear at the call and at the return. -/
-def MemcpySpecDf [Host] (S : Nat) : Prop :=
-  Spec (Kraken.Labels.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
-    (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
+/-- A table from its facts. -/
+theorem _root_.ProverAsm.Statement.TableAt.of_parts [Kraken.Labels] {m : MachineData} {n : Nat} {t : Label × List UInt8}
+    (hb : BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2) (hm : Mapped m.dmem (Kraken.label! t.1).toBitVec t.2.length)
+    (ho : OffStack m n (Kraken.label! t.1).toBitVec t.2.length)
+    (ha : (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0) : TableAt m n t :=
+  ⟨hb, ⟨hm, ho⟩, ha⟩
 
 /-! ## The lone-layer closure -/
 
@@ -189,21 +128,21 @@ def LonePre (S : Nat) (a : LoneArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
   reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
   (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat) ∧
-  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
+  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
   (∃ ev tb, NttAt m.dmem a.self ev tb a.N ∧
-    (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
-  TablesAtL m S (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
-  TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
+    (∀ r ∈ nttRegions a.self ev tb a.N, OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
+  TablesAt m S (twiddleTables ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
+  TablesApart a.blk (8 * a.be) (twiddleTables ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer < a.N ∧ a.sub * a.nb + a.b < 2 ^ a.layer ∧
   a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.half < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
-  Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
+  Mapped m.dmem a.blk (8 * a.be) ∧ OffStack m S a.blk (8 * a.be) ∧
   (match a.src with
     | none => True
     | some (p, len) => p ≠ 0 ∧ len = a.bufLen ∧
         Mapped m.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-        OffStackL m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+        OffStack m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
         Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be))
 
 end
@@ -306,21 +245,21 @@ def QuadPre (S : Nat) (a : QuadArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
   reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
   (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat) ∧
-  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
+  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
   (∃ ev tb, NttAt m.dmem a.self ev tb a.N ∧
-    (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
-  TablesAtL m S (twiddleTablesL ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
-  TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
+    (∀ r ∈ nttRegions a.self ev tb a.N, OffStack m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
+  TablesAt m S (twiddleTables ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
+  TablesApart a.blk (8 * a.be) (twiddleTables ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer + 1 < a.N ∧ a.gb < 2 ^ a.layer ∧
   a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.q < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
-  Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
+  Mapped m.dmem a.blk (8 * a.be) ∧ OffStack m S a.blk (8 * a.be) ∧
   (match a.src with
     | none => True
     | some (p, len) => p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
         Mapped m.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-        OffStackL m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+        OffStack m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
         Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be))
 
 end

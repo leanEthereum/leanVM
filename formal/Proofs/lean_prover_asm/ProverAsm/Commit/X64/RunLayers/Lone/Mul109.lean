@@ -66,7 +66,7 @@ def After109 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul loop's row head.** -/
-theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) :
     Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st := by

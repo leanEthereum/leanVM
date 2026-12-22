@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.RunLayers.Oct.Entry
 
 From `c11`, `c66` and `c71` the closure calls `twiddle(self, layer, gb)`,
 `twiddle(self, layer + 1, 2 gb)` and `twiddle(self, layer + 2, 4 gb)`, `gb = sub · num_blocks + b`,
-with the frame below RSP; `twiddle`'s contract (`TwiddleSpecT`, 24 bytes of stack) returns the
+with the frame below RSP; `twiddle`'s contract (`TwiddleSpec`, 24 bytes of stack) returns the
 twiddle in RAX (ghosts `30`, `31`, `32` at `c66`, `c71`, `c78`); `tw_call` is the call from any of
 them: `RunLayers.tw_call` (`RunLayers/Layout.lean`) with `R14`'s regions, `G11`'s ghosts and the
 aliases `twAl`.
@@ -16,6 +16,9 @@ aliases `twAl`.
 namespace ProverAsm.Commit.X64.RunLayers.Oct
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
@@ -28,11 +31,11 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **A call to `twiddle`** from a cut `A` with `R14`'s regions to `B`, its result RAX in ghost `j`:
 `twiddle(self, L, blk)`, `B`'s facts given. -/
-theorem tw_call (htw : TwiddleSpecT) (h : OctPre S a m0) (hS : 1600 ≤ S)
+theorem tw_call (htw : TwiddleSpec) (h : OctPre S a m0) (hS : 1600 ≤ S)
     {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH A P g st) (hb0 : OctBase S a m0 st.data)
     (hG : G11 a m0 g) (hAR : A.rs = rs14) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call twiddleLabelL B.i))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call twiddleLabel B.i))
     (hBR : B.rs = rs14) (hBal : B.aliases = twAl) (hBbd : B.bounds = bnds) {j : Nat} (hj : 30 ≤ j)
     {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 30 ≤ q.1)
     (hok : callOk2 σ [(.rax, j)] [] A B 14 Sy [(4, 0, 1384)] [] [] = true)

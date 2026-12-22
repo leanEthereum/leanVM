@@ -23,6 +23,9 @@ buffer, `radix8`'s words (`WordG`), and `eighth · num_ntts` nonzero.
 namespace ProverAsm.Commit.X64.RunLayers.Oct
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
@@ -607,7 +610,7 @@ def P2940S (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d
 theorem src_some (h : OctPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
     p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
       Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStack m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
   rw [hs] at hm

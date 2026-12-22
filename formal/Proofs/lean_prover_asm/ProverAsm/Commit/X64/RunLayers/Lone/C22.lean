@@ -18,6 +18,9 @@ nonzero) and `c239`, both without a source, and the `memcpy` of the source's blo
 namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit ProverAsm.Model.Ntt
 open ProverX64V3Clmul.Ntt.RunLayersClosure4 LeanVM.Parameters
 
@@ -105,7 +108,7 @@ theorem shl_word {x s : Nat} (hx : 2 ^ s * x < 2 ^ 64) :
 theorem src_some [Host] {S : Nat} {a : LoneArgs} {m0 : MachineData} (h : LonePre S a m0)
     {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
     p ≠ 0 ∧ len = a.bufLen ∧ Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStack m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
   rw [hs] at hm
@@ -289,7 +292,7 @@ def After22 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c22`.** -/
-theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c22 (P22B S a m0) g st) :
     Eventually (step1 Host.exe) (After22 k S a m0) st := by

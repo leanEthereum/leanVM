@@ -176,7 +176,7 @@ theorem bld_facts (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {Out' : Bit
   · exact al_ld hBrs hL id hch hsrc q hq
 
 /-- **A load's leaf calls `memcpy` for half-row `k'`** into the buffer, on to `cL s k'`. -/
-theorem to_cL {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
+theorem to_cL {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
     (hS : 800 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {s : Bool} {k' : Nat}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
     (hb : QuadBase S a m0 st.data) {L : List (Nat × Nat)}
@@ -265,7 +265,7 @@ def AfterL (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (k' : Nat)
 
 /-- **A load's walk**: its leaves refuted for the counts `R`, or `ldLive`'s: the `memcpy` of the next
 half-row (the counts past `Rn`, `hN`'s facts) or the schedule's inputs (the counts past `Re`, `hE`'s). -/
-theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) {cs : List Nat} {lv : List Leaf}
@@ -388,7 +388,7 @@ theorem regsX (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2} {s : Bool} (hrs :
 
 /-- **A load's walk from `cL s k`, `k` even** (`r < 4`): half-row `k` from the buffer, `k + 1` past
 `n`; then the `memcpy` of half-row `k + 2` (`k < 6`) or the schedule's inputs (`k = 6`). -/
-theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk6 : kk ≤ 6)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
@@ -455,7 +455,7 @@ theorem cLe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
 /-- **A load's walk from `cL s k`, `k` odd** (`r > 4`): half-row `k` from the buffer; then the next
 row's first half loaded whole and the `memcpy` of its second (`k < 7`), or the schedule's inputs
 (`k = 7`). -/
-theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk7 : kk ≤ 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
@@ -538,7 +538,7 @@ theorem cLo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
 /-- **The first whole load's walk** (`c269`, `r ≥ 4`): with `r = 4` the schedule's inputs, the
 first halves loaded whole and the second past `n`; with `r > 4` row `0`'s first half loaded whole
 and the `memcpy` of its second. -/
-theorem c269_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c269_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c269 s) (P269 S a m0 s) g st) {cs : List Nat}
     {lv : List Leaf} (hw : run code (jumpTable code) cs (c269 s).i (c269 s).S = some lv)

@@ -116,7 +116,7 @@ theorem tailG_229 (h : QuadPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVec 
 
 set_option maxHeartbeats 1000000 in
 /-- **The tail's head**: the group's end, or the loads by `memcpy` (`r < 4`) or whole (`r ≥ 4`). -/
-theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c229 s) (P229 S a m0 s) g st) :
     Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st := by

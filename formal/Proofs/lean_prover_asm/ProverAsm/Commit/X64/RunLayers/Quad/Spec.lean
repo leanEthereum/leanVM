@@ -24,6 +24,9 @@ position (`Quad/LoopKit`, "The measure"), the tail's positions `4n + 6` (`c269`)
 namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers
 open ProverX64V3Clmul.Ntt.RunLayersClosure3
 
@@ -157,7 +160,7 @@ theorem nxtL_le {kk : Nat} (hk : kk < 8) : nxtL kk ≤ 8 ∧ kk < nxtL kk := by
   split <;> omega
 
 /-- **A step of the table**: from cut `X`, the closure's end or a cut of smaller measure. -/
-theorem table_step (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {Sm : Nat} (hmc : MemcpySpecDf Sm)
+theorem table_step (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {Sm : Nat} (hmc : MemcpySpec Sm)
     (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0) (X : QN) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (nodeQ X) (factQ S a m0 X) g st) :
     Eventually (step1 Host.exe) (Next k S a m0 (μQ a X g)) st := by
@@ -240,7 +243,7 @@ end
 contracts and 800 bytes of stack more than `memcpy` needs. -/
 theorem quad_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
     {quad : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT) (hmc : MemcpySpecDf Sm)
+    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpec) (hmc : MemcpySpec Sm)
     (hSm : Sm + 800 ≤ S) : QuadSpec quad S := by
   intro a m0 h
   have hS : 800 ≤ S := by omega

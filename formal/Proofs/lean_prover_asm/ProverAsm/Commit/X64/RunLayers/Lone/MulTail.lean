@@ -102,7 +102,7 @@ theorem g56 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its first `memcpy`.** -/
-theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st) :
     Eventually (step1 Host.exe)
@@ -197,7 +197,7 @@ theorem g60 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its second `memcpy`**: the top row's tail's butterfly. -/
-theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c180 (P180 S a m0) g st) :
     Eventually (step1 Host.exe)
@@ -290,7 +290,7 @@ theorem blkAt_same {a : LoneArgs} {d d' : DataMem} {r l : Nat}
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its third `memcpy`**: the bottom row's tail's butterfly; row pair
 `j` done. -/
-theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c203 (P203 S a m0) g st) :
     Eventually (step1 Host.exe)
