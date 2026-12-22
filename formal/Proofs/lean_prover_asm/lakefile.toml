@@ -59,6 +59,8 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusLayoutOf",
+  "ProverAsmRuntimeX64",
 ]
 
 [leanOptions]
@@ -191,6 +193,20 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutOf"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
+# (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmRuntimeX64"
+roots = []
+globs = ["ProverAsm.Runtime.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

@@ -4,11 +4,11 @@
 Usage: wrappers.py USES REJECTED DEMANGLER OUT [PARTS]
 
 Writes, under OUT (Bridge's directory), `rustc_prover/ingest/prover-names.txt`: each component function's symbol (a
-function of `gaps.py`'s rules and closures; not the standard library or the runtime), its Lean name, its directory and
-whether it is ingested (Kraken parses its every instruction). With PARTS (`Parts.lean`'s table of the functions whose
-ingestion splits into `Part<p>` modules), also the wrappers `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested
-functions: one module per function, or for a split function also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so
-that its parts build in parallel; and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
+function of `gaps.py`'s rules and closures; not the standard library or the runtime, and each function of `RUNTIME`),
+its Lean name, its directory and whether it is ingested (Kraken parses its every instruction). With PARTS
+(`Parts.lean`'s table of the functions whose ingestion splits into `Part<p>` modules), also the wrappers
+`ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested functions: one module per function, or for a split function
+also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel; and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
 code calls and does not ingest has a contract of the prover's statement, or is listed as `unproved`.
 """
 
@@ -26,6 +26,19 @@ DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "C
         "C13": "Verifier", "C14": "Isa", "C15": "Std"}
 STD = DIRS["C15"]
 TIER = "_x86v3clmul"
+
+# Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
+# (`ProverAsm/Statement/RawVec.lean`): symbol and Lean name, in `Runtime`.
+RUNTIME = [
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+     "FinishGrowCore"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul", "ReserveFiatShamir"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+     "FinishGrowFiatShamir"),
+]
 
 
 def camel(word: str) -> str:
@@ -138,6 +151,8 @@ def main() -> None:
             name = f"{base}{k}"
         taken[(d, name)] = sym
         rows.append((sym, name, d, parses[sym], demangled[sym]))
+    for sym, name in RUNTIME:
+        rows.append((sym, name, "Runtime", parses[sym], demangled[sym]))
 
     # Local labels are `.L<short>_k`: a short name two directories share would name two functions' labels alike (one of
     # them could never be placed in the program), so those functions' labels get the directory in front. The standard
