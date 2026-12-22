@@ -175,8 +175,8 @@ framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); 
 constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
-stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`) and the tables
-`balanceRodata` are pairwise apart, off the
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the tables
+`balanceRodata` and the round constants, which `duplex` reads, are pairwise apart, off the
 stack, none of the runtime's, and apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
 (`SharedApart`). The
 inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
@@ -192,8 +192,10 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
-    Regions σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata) ∧
-    ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata) ∧
+    Regions σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+    ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
     SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧ PanicFree S (rs ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
     ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧

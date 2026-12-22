@@ -34,12 +34,12 @@ def c61 : Cut2 where
   ret := 76
 
 /-- **Before `layout` of the push side** (75): RDI the layout's place in the frame (`1296(%rsp)`), RSI and RDX the push
-blocks (ghost 4) and their count (3), RBX the count too. -/
+blocks (ghost 4) and their count (3), RBX the count and R12 the blocks too. -/
 def c75 : Cut2 where
   i := 75
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 1304), (.rsi, .var 4), (.rdx, .var 3), (.rbx, .var 3), (.r15, .var 2),
-    (.rbp, .var 8)]
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 1304), (.rsi, .var 4), (.rdx, .var 3), (.rbx, .var 3), (.r12, .var 4),
+    (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW]
   dirty := dirtyF
   labels := labsF

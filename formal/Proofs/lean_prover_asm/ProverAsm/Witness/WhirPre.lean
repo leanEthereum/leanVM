@@ -699,13 +699,25 @@ theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x40
        exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
          hw.2) (by decide))
 
-/-- The pool's memory (`0x4000`, `0x5000`) is none of the statics (`TOPOLOGY` at `0x2000`, `POOL` at
-`0x3000`, `WORKER_ID` at `0x6000`). -/
-theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) : ¬ DispatchStatics 0x6000 q := by
-  rw [DispatchStatics, addr_topology, addr_pool]
+/-- What a dispatch reads is below `0x6500`. -/
+theorem reads_lt {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) : q.toNat < 0x6500 := by
+  unfold DispatchReads PoolMem at h
+  rcases h with ((h | h | ⟨i, hi, hw, -⟩) | h | h | h | h)
+  all_goals first
+    | exact inRange_lt h (by decide)
+    | (obtain rfl : i = 0 := by omega
+       exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
+         hw.2) (by decide))
+
+/-- The pool's memory (`0x4000`, `0x5000`) is none of the statics a dispatch reads (`TOPOLOGY` at `0x2000`,
+`POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6200`). -/
+theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) :
+    ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) := by
+  rw [addr_topology, addr_pool, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
   rcases hp with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
-  · simp only [InRange, poolBytes] at hq ⊢; bv_omega
-  · simp only [InRange, workerBytes] at hq ⊢; bv_omega
+  · simp only [InRange, poolBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
+  · simp only [InRange, workerBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · obtain rfl : j = 0 := by omega
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
       hz) (by decide)
@@ -719,8 +731,9 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
     (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
     SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m := by
   rw [SharedApart, hd]
-  refine ⟨fun _ ↦ pool_not_statics, fun q hq ↦ ?_⟩
-  have hlt := shared_lt (by unfold Statement.TranscriptTier.GrindShared; exact Or.inl hq)
+  refine ⟨fun _ ↦ pool_not_statics, by rw [addr_topology]; unfold NoWrap; decide,
+    by rw [addr_pool]; unfold NoWrap; decide, fun q hq ↦ ?_⟩
+  have hlt := reads_lt hq
   refine ⟨fun h ↦ not_inRegions hlt _ hst ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
     not_inRegions hlt _ hrs⟩
   exact ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by omega) (by decide)

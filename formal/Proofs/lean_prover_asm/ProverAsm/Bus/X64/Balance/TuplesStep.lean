@@ -60,7 +60,7 @@ theorem fresh_win (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     {g' : Nat → BitVec 64} {d : MachineData} (hlen : B.rs.length = 8) (hborn : 7 ∈ B.born)
     (hregs : ∀ r < 7, (B.regions g')[r]? = (startRegions m0)[r]?) {σ1 : RtState} {b : BitVec 64} {n : Nat}
     (hb : (B.regions g')[7]? = some (b, n)) (hn : 0 < n) (hnb : NewBlk σ0 m0 σ1 d b n) :
-    Fresh2 m0 d (Out σ0 S pool wp T sc m0) B g' 7 := by
+    Fresh2 m0 d (Out σ0 S pool wp T sc a m0) B g' 7 := by
   refine fresh2_new hlen hborn hb hnb.1 hnb.2.1 (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
   · have hr2 : r2 < 7 := by
       rcases Nat.lt_or_ge r2 8 with h8 | h8
@@ -138,12 +138,12 @@ theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {c : Cut} {g : Nat →
   rfl
 
 section
-variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {a : BalanceArgs}
   {m0 : MachineData} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A cut after an edge from `A` keeps the start's regions** when `σ` leaves their ghosts unbound. -/
-theorem regions_keep (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st) {restA restB : List (Nat × Nat)}
+theorem regions_keep (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {restA restB : List (Nat × Nat)}
     (hrsA : A.rs = rsF ++ restA) (hl : A.labels = labsF) {B : Cut2} (hrsB : B.rs = rsF ++ restB)
     {σ : List (Nat × Sym)} (hσ : ∀ j ∈ [17, 5, 18, 19, 20, 21, 22], σ.lookup j = none) {d : MachineData}
     {r : Nat} (hr : r < 7) :
@@ -205,7 +205,7 @@ theorem c61_r7 (g : Nat → BitVec 64) : (c61.regions g)[7]? = some (g 34, 16) :
 outside the tuple is not among them; the runtime is as before; tuple `kk` is the column's, the earlier ones kept. -/
 theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n kk : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) {Sy : SState}
     {st' : MachineState} (hm : Match (c61.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy limT = true)
     (hwr : ∀ t < 8, findWrite 7 t Sy.mem = some (.var 39, t) ∧
       findWrite 7 (8 + t) Sy.mem = some (.bin .shr .W64 (.var 27) (.lit 4), t)) {σ1 : RtState}
@@ -309,10 +309,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **Round the loop**: from 61 before tuple `kk`, at 61 before `kk + 1`, or at 75 after the sixteenth. -/
 theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n kk : Nat}
     (hn : 0 < n) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n (kk + 1)) g' st') ∨
-      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
+      (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n (kk + 1)) g' st') ∨
+      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
   obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hlive, hnb⟩, h27, hk, h34, h37, h38, h39, h41, htup⟩ := hA.p
   have hn16 : n * 16 < 2 ^ 64 := h27 ▸ (g 27).isLt
   have hM : n ≤ (16 - kk) * n := Nat.le_mul_of_pos_left n (by omega)
@@ -414,8 +414,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 bytecode's length is sixteen columns, so the loop is entered). -/
 theorem step46 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61
       (P61 rt σ0 m0 (2 ^ a.L.logBytecode) 0) g' st') st := by
   obtain ⟨hdf, hargs, h35, -, σ1, hrt, halt⟩ := hA.p
   have h27 : (g 27).toNat = 2 ^ a.L.logBytecode * 16 := by
@@ -469,9 +469,9 @@ theorem step46 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
 /-- **The loop**: from 61 before tuple `kk`, at 75 with the sixteen tuples. -/
 theorem loop61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n : Nat}
     (hn : 0 < n) : ∀ j kk g st, 16 - kk = j →
-      At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st →
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st →
       Eventually (step1 Host.exe) (fun st' =>
-        ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
+        ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -484,8 +484,8 @@ theorem loop61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a
 /-- **The bytecode's tuples**: from `c46`, at `c75` with the sixteen tuples in the block, or a stop. -/
 theorem tuples_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75
       (P75 rt σ0 m0 (2 ^ a.L.logBytecode)) g' st') st :=
   Eventually.bind (step46 hp h hS hA) fun _ h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun ⟨_, hA1⟩ =>
     (loop61 hp h hS (Nat.two_pow_pos _) _ 0 _ _ rfl hA1).mono fun _ h2 => .inr h2

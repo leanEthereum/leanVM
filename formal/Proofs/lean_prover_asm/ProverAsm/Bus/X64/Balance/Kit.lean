@@ -7,7 +7,7 @@ public import ProverAsm.Contract.Bus.Balance
 /-!
 # `leaf::prove_balance`: what its cuts share
 
-Every cut of `prove_balance` is an `At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c P g st`: the outer memory
+Every cut of `prove_balance` is an `At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c P g st`: the outer memory
 `Out` is the runtime's at the entry, the stack below the frame and what code that dispatches may write
 (`DispatchMem`, which `BalancePost` allows) but the start's regions (`startRegions`); the heap part `Hp` the runtime's
 memory at the entry and what was not data memory then (the blocks the function allocates). Each cut's facts `P` are
@@ -25,7 +25,7 @@ own.
 namespace ProverAsm.Bus.X64.Balance
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Balance
 
 @[expose] public section
 
@@ -33,12 +33,14 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 def startRegions [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) :: (reg m0 .rdi, 120) :: gotSyms.map fun l => (gotAddr l, 8)
 
-/-- The function's outer memory: the runtime's at the entry, the stack below the frame, and what code that
-dispatches may write (`DispatchMem`) but the start's regions. -/
+/-- The function's outer memory: the runtime's at the entry, the stack below the frame, and, but the start's
+regions, what code that dispatches may write (`DispatchMem`) and the transcript's memory (the `ProverState`'s
+regions at the eighth stack word), which `prove_products_with`, `send` and the sumchecks write. -/
 def Out [Kraken.Labels] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
-    (m0 : MachineData) (a : BitVec 64) : Prop :=
-  σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) a ∨
-    (DispatchMem S σ0 pool wp T sc m0 a ∧ ¬InRegions (startRegions m0) a)
+    (a : BalanceArgs) (m0 : MachineData) (p : BitVec 64) : Prop :=
+  σ0.own p ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) p ∨
+    ((DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p) ∧
+      ¬InRegions (startRegions m0) p)
 
 /-- The heap part of the frame: the runtime's memory at the entry and what was not data memory then, where the
 blocks the function allocates lie. -/

@@ -61,7 +61,7 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (h35 : g' 35 = reg m0 .rsi + BitVec.ofNat 64 o) (hmap : Mapped d.dmem (g' 35) 8)
     (hnb : NewBlk σ0 m0 σ d (g' 28) 8) : Fresh2 m0 d (Out σ0 S m0) gq g' 10 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨-, -, hsz, -, -, -, -, ⟨-, hpw⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, hsz, -⟩ := pre_parts hpre
   have hmine : ∀ i < 8, Mine σ0 S m0 (g' 35 + BitVec.ofNat 64 i) := fun i hi => by
     rw [h35, addr_add]; exact sizes_mine hpre (by omega)
   have hnwS := hsz.1
@@ -93,8 +93,7 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
       rw [e, Option.some.injEq, Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       rw [h5, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi, h35]
-      have h1 : Apart (reg m0 .rdi) 32 (reg m0 .rsi) (8 * sizes.length) := by
-        simpa using hpw
+      have h1 := res_sizes_apart hpre (by omega)
       exact apart_symm (apart_sub h1 hnwS ho (by decide))
     iterate 8 · exact absurd (by decide) hro'
     · exact absurd rfl hne
