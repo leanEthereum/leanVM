@@ -36,7 +36,7 @@ structure PRt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     (∀ t : Fin 3, LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)) ∧
     PsPre σ (reg m0 .rdx) a.ps d.dmem ∧
-    ∀ t : Fin 3, LayersAt σ0 m0 σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
+    ∀ t : Fin 3, LayersAt σ0 m0 a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
       (LeanVM.Prover.treeLayers a.D (a.P t))
 
 end
