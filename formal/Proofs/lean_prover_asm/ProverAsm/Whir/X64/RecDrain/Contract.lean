@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Whir.Layout
+public import ProverAsm.Whir.X64.FoldRows.Contract
 
 /-!
 # `recursive_prover_with_prepared_basis`'s pool job, a local contract
@@ -16,10 +17,13 @@ into it (`slotSum`).
 This file states the trampoline's contract in the shape of `prover-fv/a`'s `JobSpec`
 (`Bridge/ProverAsm/Statement/Runtime/Pool.lean` there: `ClaimPre` with RSP's alignment, `ClaimPost`
 and `RtStep` over `RtFrame`), which this branch's runtime statement predates. The copies below
-(`ClaimPreA`, `RtMemA`, `NewLiveA`, `RtFrameA`, `ClaimPostA`, `OffRtA`, `RtStepA`, `JobSpecA`,
-`TlsGetAddrSpecA`) are that file's text over this branch's `RtAt` (`rt.Inv`, `LiveApart`) and without
-the GOT clauses (the trampoline calls no GOT slot); on the merge with `prover-fv/a` they go and the
-proof states `JobSpec`. The job's own definitions (`RecDrainInv`, `recDrainEff`, …) stay.
+(`ClaimPreA`, `RtMemA`, `NewLiveA`, `RtFrameA`, `ClaimPostA`, `InScratchA`, `TlsScratchA`, `OffRtA`,
+`RtStepA`, `JobSpecA`, `TlsGetAddrSpecA`) are that branch's text over this branch's `RtAt`
+(`rt.Inv`, `LiveApart`) and without the GOT clauses (the trampoline calls no GOT slot);
+`TlsScratchA` is `prover-fv/a`'s `TlsScratch`, whose last clause (no byte of a `SCRATCH` cell is the
+runtime's) this branch's lacks; `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
+with `prover-fv/a` they go and the proof states `JobSpec`. The job's own definitions
+(`RecDrainInv`, `recDrainEff`, …) stay.
 -/
 
 namespace ProverAsm.Whir.X64.RecDrain
@@ -64,16 +68,30 @@ def ClaimPostA (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem �
   (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (RtFrameA S σ σ' T lines lines' m)) ∧
     Saved m m' ∧ m'.df = false
 
+/-- `prover-fv/a`'s `InScratch`: `p` is in the scratch at `cell` with the lines `line`. -/
+def InScratchA (cell : BitVec 64) (line : BitVec 64 × Nat) (p : BitVec 64) : Prop :=
+  InRange cell scratchCellBytes p ∨ InRange (lineBlock line).1 (lineBlock line).2 p
+
+/-- `prover-fv/a`'s `TlsScratch`: as this branch's, and no byte of a `SCRATCH` cell is the
+runtime's. -/
+def TlsScratchA (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
+  ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
+    (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
+    (∀ j < T, i ≠ j → ∀ p, InScratchA (scratchCell (tbs i) off) (lines i) p →
+      ¬ InScratchA (scratchCell (tbs j) off) (lines j) p) ∧
+    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p
+
 /-- `prover-fv/a`'s `OffRt` without `GotApart`. -/
 def OffRtA (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
-  ¬ σ.own p ∧ ∀ i < T, ∀ q ∈ scratchRegions (scratchCell (tbs i) off) (lines i), ¬ InRange q.1 q.2 p
+  ¬ σ.own p ∧ ∀ i < T, ¬ InScratchA (scratchCell (tbs i) off) (lines i) p
 
 /-- `prover-fv/a`'s `RtStep` over `RtAtA`. -/
 def RtStepA (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  RtAtA rt σ' m'.dmem ∧ TlsScratch σ' T tbs off lines' m'.dmem ∧
+  RtAtA rt σ' m'.dmem ∧ TlsScratchA σ' T tbs off lines' m'.dmem ∧
     (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       RtMemA σ T lines m.dmem p) ∧
     (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
@@ -87,16 +105,17 @@ def JobSpecA [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : 
     (Same : DataMem → DataMem → Prop) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ ClaimPreA S job cell Inv J Ready c m ∧ RtAtA rt σ m.dmem ∧
-      TlsScratch σ T tbs off lines m.dmem ∧
+      TlsScratchA σ T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRtA σ T tbs off lines p)
     (fun m m' ↦ ∃ σ' lines', ClaimPostA S eff Same σ σ' T lines lines' c m m' ∧
       RtStepA rt T tbs off σ lines σ' lines' m m')
 
-/-- `prover-fv/a`'s `TlsGetAddrSpec` (`Runtime/Libc.lean` there), over this branch's `RtPre`/`RtPost`. -/
+/-- `b-int`'s `TlsGetAddrSpec` (`Runtime/Libc.lean` there, 93fba5fda6: the live blocks kept as they
+were), over this branch's `RtPre`/`RtPost`. -/
 def TlsGetAddrSpecA [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
 
 /-! ## The job -/
@@ -105,9 +124,18 @@ def TlsGetAddrSpecA [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 def recDrainLabel : Label :=
   "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCINvB4_10map_reduceBJ_NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir36recursive_prover_with_prepared_basiss0_0NCB29_s1_0NCB29_s2_0E0Es_0B2d_"
 
-/-- `WORKER_ID`'s `tls_index` (`@TLSLD`, the module's block) and its `@DTPOFF`. -/
+/-- `WORKER_ID`'s thread-local. -/
 def workerIdLabel : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL"
+
+/-- The `tls_index` the access names (`@TLSLD`: the module, offset `0`). -/
+def tlsIdxLabel : Label := workerIdLabel ++ "@TLSLD"
+
+/-- `WORKER_ID`'s offset in the thread's block (`@DTPOFF`). -/
+def dtpoffLabel : Label := workerIdLabel ++ "@DTPOFF"
+
+/-- The byte shuffle `.LCPI677_0` (`.rodata.cst16`, `.p2align 4`), `fold_rows`' table. -/
+def tabLabel : Label := ".LCPI677_0"
 
 /-- `ROUND_CHUNK`. -/
 def roundChunk : Nat := 2048
@@ -162,19 +190,19 @@ def recDrainEff (base : BitVec 64) (p eq : List E) (c : Claim) (d : DataMem) : D
       (optBytes (slotSum p eq (optOf d (slotAddr base c.worker)) c.start c.stop))
   else d
 
-/-- The words the trampoline reads: the environment's two at `data` (the slots' view `v`, the run
-closure `rc`), the view's three, the run closure's map closure `mc`, the map closure's two (the
-vectors `pv`, `ev`), and each vector's pointer and length. -/
-def envWords (data v rc mc pv ev : BitVec 64) : List (BitVec 64) :=
-  [data, data + 8#64, v, v + 8#64, v + 16#64, rc, mc, mc + 8#64, pv + 8#64, pv + 16#64,
-    ev + 8#64, ev + 16#64]
+/-- The ranges of words the trampoline reads: the environment's two at `data` (the slots' view `v`,
+the run closure `rc`), the view's three, the run closure's map closure `mc`, the map closure's two
+(the vectors `pv`, `ev`), each vector's pointer and length; `WORKER_ID` at `cell`. -/
+def envRegions (data v rc mc pv ev cell : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(data, 16), (v, 24), (rc, 8), (mc, 16), (pv + 8#64, 16), (ev + 8#64, 16), (cell, 8)]
 
 /-- **The job's invariant**: the environment's chain (`data → v, rc`; `rc → mc`; `mc → pv, ev`),
 the view of `T` slots at `base`, one per chunk (`1`); the vectors `p` at `pp`, `eq` at `ep`, `eq` at
-least as long; each slot an `Option<F192>`; the words, the slots and the rows not wrapping and
-apart. -/
-def RecDrainInv (T : Nat) (data v rc mc pv ev base pp ep : BitVec 64) (p eq : List E) (d : DataMem) :
-    Prop :=
+least as long; each slot an `Option<F192>` of 32 bytes of data memory; the `tls_index` of
+`WORKER_ID`'s module (`tlsIdxLabel`, offset `0`); the table `.LCPI677_0`, `16`-aligned; the words,
+the table, the slots and the rows not wrapping and apart. -/
+def RecDrainInv [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
+    (d : DataMem) : Prop :=
   WordAt d data 8 v.toNat ∧ WordAt d (data + 8#64) 8 rc.toNat ∧ WordAt d v 8 base.toNat ∧
     WordAt d (v + 8#64) 8 1 ∧ WordAt d (v + 16#64) 8 T ∧ WordAt d rc 8 mc.toNat ∧
     WordAt d mc 8 pv.toNat ∧ WordAt d (mc + 8#64) 8 ev.toNat ∧
@@ -182,14 +210,21 @@ def RecDrainInv (T : Nat) (data v rc mc pv ev base pp ep : BitVec 64) (p eq : Li
     WordAt d (ev + 8#64) 8 ep.toNat ∧ WordAt d (ev + 16#64) 8 eq.length ∧
     p.length ≤ eq.length ∧ EsAt d pp p ∧ EsAt d ep eq ∧
     NoWrap base (slotBytes * T) ∧ base.toNat % slotBytes = 0 ∧
-    (∀ i < T, ∃ o, OptEAt d (slotAddr base i) o) ∧
-    (∀ a ∈ envWords data v rc mc pv ev, NoWrap a 8 ∧ Apart a 8 base (slotBytes * T)) ∧
+    (∀ i < T, (∃ o, OptEAt d (slotAddr base i) o) ∧ Mapped d (slotAddr base i) 32) ∧
+    Mapped d (Kraken.label! tlsIdxLabel).toBitVec 16 ∧ NoWrap (Kraken.label! tlsIdxLabel).toBitVec 16 ∧
+    WordAt d ((Kraken.label! tlsIdxLabel).toBitVec + 8#64) 8 0 ∧
+    BytesAt d (Kraken.label! tabLabel).toBitVec ProverAsm.Whir.X64.FoldRows.shuffleA ∧
+    (Kraken.label! tabLabel).toBitVec.toNat % 16 = 0 ∧ NoWrap (Kraken.label! tabLabel).toBitVec 16 ∧
+    Apart (Kraken.label! tabLabel).toBitVec 16 base (slotBytes * T) ∧
+    (∀ r ∈ envRegions data v rc mc pv ev cell, NoWrap r.1 r.2 ∧ Apart r.1 r.2 base (slotBytes * T)) ∧
     Apart pp (24 * p.length) base (slotBytes * T) ∧ Apart ep (24 * eq.length) base (slotBytes * T)
 
-/-- The job's bytes: the words, the slots, the rows. -/
-def RecDrainJ (T : Nat) (data v rc mc pv ev base pp ep : BitVec 64) (p eq : List E) (a : BitVec 64) :
-    Prop :=
-  (∃ w ∈ envWords data v rc mc pv ev, InRange w 8 a) ∨ InRange base (slotBytes * T) a ∨
+/-- The job's bytes: the words, `WORKER_ID`, the `tls_index`, the table, the slots, the rows. -/
+def RecDrainJ [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
+    (a : BitVec 64) : Prop :=
+  (∃ r ∈ envRegions data v rc mc pv ev cell, InRange r.1 r.2 a) ∨
+    InRange (Kraken.label! tlsIdxLabel).toBitVec 16 a ∨ InRange (Kraken.label! tabLabel).toBitVec 16 a ∨
+    InRange base (slotBytes * T) a ∨
     InRange pp (24 * p.length) a ∨ InRange ep (24 * eq.length) a
 
 /-- The job the dispatch publishes: `⌈n / 2048⌉` tasks. -/
@@ -202,8 +237,8 @@ block of thread-local storage `tb` plus `WORKER_ID`'s `@DTPOFF`), claims not all
 def RecDrainSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell data vt v rc mc pv ev base pp ep : BitVec 64) (p eq : List E) : Prop :=
   JobSpecA rt S T tbs off (recDrainJob data vt p.length) cell
-    (RecDrainInv T data v rc mc pv ev base pp ep p eq) (RecDrainJ T data v rc mc pv ev base pp ep p eq)
-    (fun _ _ ↦ True) (recDrainEff base p eq) Eq
+    (RecDrainInv T data v rc mc pv ev cell base pp ep p eq)
+    (RecDrainJ T data v rc mc pv ev cell base pp ep p eq) (fun _ _ ↦ True) (recDrainEff base p eq) Eq
 
 end
 
