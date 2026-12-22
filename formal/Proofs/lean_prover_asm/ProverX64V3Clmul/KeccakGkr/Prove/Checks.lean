@@ -1,8 +1,12 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Walks
+public import ProverX64V3Clmul.KeccakGkr.Prove.WalksShape
+public import ProverX64V3Clmul.KeccakGkr.Prove.WalksPoint
+public import ProverX64V3Clmul.KeccakGkr.Prove.WalksClaim
 public import ProverAsm.Heavy
-public meta import ProverX64V3Clmul.KeccakGkr.Prove.Walks
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksShape
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksPoint
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksClaim
 public meta import ProverAsm.Heavy
 
 /-!
