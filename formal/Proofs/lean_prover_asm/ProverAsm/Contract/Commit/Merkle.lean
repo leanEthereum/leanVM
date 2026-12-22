@@ -195,9 +195,10 @@ code); RSP `8` modulo `16` (System V; `OnceLock::initialize` needs it); the buil
 328 bytes data memory, its flags the blocks `done`, its leaf hasher one `new` builds
 (`LeafOk`), its buffers live heap blocks of the sizes `builderRegions` gives; `first_leaf` in RSI, at most the
 leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add); the rows' words `xs` at RDX,
-RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place. The builder's
-regions, the rows and the tables are apart, off the stack, none of the runtime's and apart from its GOT slots
-(`Regions`), which `memcpy` and `memset` are called through. -/
+RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place; the `call_mut`
+slot of the vtable `OnceLock::initialize` hands to `Once::call` holding its closure (`ClaimOnceVtableAt`). The
+builder's regions, the rows, the tables and the slot are apart, off the stack, none of the runtime's and apart
+from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -209,8 +210,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     (reg m .rsi).toNat = first ∧ first ≤ st.numLeaves ∧ (reg m .rcx).toNat = xs.length ∧
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
-    ProverAsm.Statement.TablesAt m S absorbTables ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables)
+    ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
@@ -256,14 +257,17 @@ def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : 
       Mapped d f n
 
 /-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
-`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`), off the stack and none of the runtime's; at RSI the
-closure's capture, the flags' count `n > 0`. The word is `3` or `0`, never `1` (running): the sequential view of
-std's `Once::call` (`OnceCallSpec` on lane B's runtime), whose calls on one `Once` linearize, so a claim racing
-another thread's finds the flags initialized by it. -/
+`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`); the `call_mut` slot of the closure's vtable, which
+`Once::call` calls through, holding the closure (`ClaimOnceVtableAt`); the two off the stack, apart, none of the
+runtime's and apart from its GOT slots; at RSI the closure's capture, the flags' count `n > 0`. The word is `3` or
+`0`, never `1` (running): the sequential view of std's `Once::call` (`OnceCallSpec`), whose calls on one `Once`
+linearize at the initializer's store of `0`, so a claim racing another thread's finds the flags initialized by
+it. -/
 def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    OnceLockAt m.dmem (reg m .rdi) fp ∧ Regions σ m S [(reg m .rdi, 24)] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+    OnceLockAt m.dmem (reg m .rdi) fp ∧ ClaimOnceVtableAt m.dmem ∧
+    Regions σ m S [(reg m .rdi, 24), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
@@ -277,8 +281,8 @@ def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Na
     ∀ f, fp = some f → fp' = f
 
 /-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
-completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, to be derived from `OnceCallSpec` and
-the closure's contract. -/
+completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, derived from `OnceCallSpec`, `calloc`'s
+contract and the closure's code. -/
 def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n fp, SpecOrStop (Kraken.label! onceInitLabel) (OnceInitPre rt S σ n fp) (OnceInitPost rt S σ n fp)
 

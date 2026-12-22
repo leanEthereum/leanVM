@@ -294,8 +294,13 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     have hcntU : UsizeAt s1.data.dmem (reg s1.data .rsi) (gOf σO (c8.envAt k g s0.data) 24).toNat := by
       rw [hrsi]; exact usize_leaf hm hb0' (off := 24) (by decide) w8_count
     have hPre : OnceInitPre rt Sr σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none s1.data := by
+      obtain ⟨⟨hsoff, hsown, hsgot⟩, hsap⟩ := slot_regions h
+      have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
+        rw [hrsp, rsp_sub (by rw [hrsp0]; omega), hrsp0]
       refine ⟨callee_rtPre hrt hX hSr hrsp hk0 hσ1, (df_leaf hm).trans hdf, ?_, ?_, ?_,
-        ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩, hcntU, ?_⟩
+        ⟨(apre_vtable h).1.of_agree fun i hi =>
+          mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (slot_mine h hi), (apre_vtable h).2⟩,
+        ⟨fun r hr => ?_, .cons (fun r hr => ?_) (List.pairwise_singleton _ _)⟩, hcntU, ?_⟩
       · rw [hrsp, hrsp0]; have := apre_align h; simp only [fsz] at hS ⊢; omega
       · rw [hrdi]; intro i hi; rw [addr_add]
         exact hk0 _ (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
@@ -305,10 +310,16 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         exact WordAt.of_agree hlast fun i hi => by
           rw [addr_add]
           exact mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (p_mine h (show 304 + i < 328 by omega))
-      · simp only [List.mem_singleton] at hr
-        subst hr
-        have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
-          rw [hrsp, rsp_sub (by rw [hrsp0]; omega), hrsp0]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl
+        swap
+        · refine ⟨⟨hsoff.1, ?_⟩, hsown, hsgot⟩
+          have h2 := hsoff.2
+          unfold Apart at h2 ⊢
+          rw [rsp_sub hS0] at h2
+          rw [hs1]
+          simp only [fsz, claimOnceSlot] at hS hSr h2 ⊢
+          omega
         refine ⟨⟨by unfold NoWrap; dsimp only; rw [hrdi, hq]; omega, by
           unfold Apart; dsimp only; rw [hrdi, hq, hs1]; simp only [fsz] at hS hSr ⊢; omega⟩, fun i hi => ?_, ?_⟩
         · dsimp only
@@ -321,6 +332,15 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
           exact gotApart_off ((apre_regions h).1 _ (List.mem_append_left _
             (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 (by dsimp only [builderBytes]; omega)
             (by dsimp only [builderBytes]; omega)
+      · rw [List.mem_singleton] at hr
+        subst hr
+        have hb := hsap _ (show (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups none xs by
+          simp [aRs, builderRegions])
+        rw [hrdi]
+        unfold Apart at hb ⊢
+        dsimp only [builderBytes, claimOnceSlot] at hb ⊢
+        rw [hq]
+        omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
     have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by

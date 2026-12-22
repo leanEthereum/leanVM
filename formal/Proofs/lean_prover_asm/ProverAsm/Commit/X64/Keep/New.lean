@@ -60,7 +60,7 @@ theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp c
     (startG m0 22).toNat = proveCommitLoc.rate m0 ∧ (startG m0 25).toNat = proveCommitLoc.logN m0 ∧
     (startG m0 24).toNat = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) ∧ 6 ≤ proveCommitLoc.logN m0 ∧
     codeLogOf m0 < 64 ∧ 1 ≤ nLanesOf m0 ∧ nLanesOf m0 ≤ 64 := by
-  obtain ⟨-, -, hF, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, hlen, hL, -, hN, ⟨nl, hmsg, h1, h64⟩, -⟩ := h
   have hmap : Mapped m0.dmem (rspOf m0) 2888 := hF.2.2.1
   have hnl : nLanesOf m0 = nl := by
     unfold nLanesOf
@@ -141,7 +141,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
+  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
@@ -149,7 +149,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
       (inRange_add _ (n := 192) (by omega) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
-    exact h.2.2.2.2.2.2.2.2.1 i hi
+    exact h.2.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
     refine ⟨Fragment.callee_rtPre h.2.2.2.1 hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h,
       hm.df.trans h.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
@@ -182,7 +182,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
           List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩
         exact Fragment.apart_of_disjoint (show 0 < 328 by decide) (show 0 < 192 by decide)
           (hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide)).1 hrcReg.1.1
-          fun p h1 h2 => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p ⟨_, hmemF, h1⟩ ⟨_, hrcR, h2⟩
+          fun p h1 h2 => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p ⟨_, hmemF, h1⟩ ⟨_, hrcR, h2⟩
     · exact (leavesS_eval (env := c0.envAt k (startG m0) m0) h22 h25 hL hN) ▸ congrArg BitVec.toNat (hregs _ _ rsi)
     · rw [show reg st1.data .rdx = _ from hregs _ _ rdx]
       exact rowS_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl64

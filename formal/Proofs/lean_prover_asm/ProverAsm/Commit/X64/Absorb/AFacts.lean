@@ -80,9 +80,19 @@ theorem apre_lenB (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     8 * xs.length < 2 ^ 63 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_tables (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     ProverAsm.Statement.TablesAt m0 S absorbTables := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem apre_vtable (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : ClaimOnceVtableAt m0.dmem :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+/-- The regions, with the `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through. -/
+theorem apre_regionsV (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 theorem apre_regions (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) := by
+  obtain ⟨h1, h2⟩ := apre_regionsV h
+  have hs : (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables).Sublist
+      (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
+    List.sublist_append_left _ _
+  exact ⟨fun r hr => h1 r (hs.subset hr), h2.sublist hs⟩
 
 /-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
 theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st := by
@@ -171,6 +181,23 @@ theorem xa_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {
     (ha : Xa m0 st np up ups fp a) : ¬scratchRet m0 S a := by
   obtain ⟨r, hr, hin⟩ := ha
   exact off_not_scratch (apre_rt h) (aRs_off h (mem_aRs_of_tail hr)).1 hin
+
+/-- The `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through (`claimOnceSlot`): off the stack,
+none of the runtime's, apart from its GOT slots and from `absorb`'s regions. -/
+theorem slot_regions (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    (OffStack m0 S claimOnceSlot.1 8 ∧ (∀ i < 8, ¬σ0.own (off claimOnceSlot.1 i)) ∧ GotApart claimOnceSlot.1 8) ∧
+      ∀ r ∈ aRs m0 st np up ups fp xs, Apart r.1 r.2 claimOnceSlot.1 8 := by
+  obtain ⟨h1, h2⟩ := apre_regionsV h
+  exact ⟨h1 _ (List.mem_append_right _ (List.mem_singleton_self _)), fun r hr =>
+    (List.pairwise_append.mp h2).2.2 r (List.mem_append_left _ hr) _ (List.mem_singleton_self _)⟩
+
+/-- The slot's bytes are the function's to read. -/
+theorem slot_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 8) :
+    MineF σ0 S m0 (Xa m0 st np up ups fp) (claimOnceSlot.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨⟨hoff, hown, -⟩, hap⟩ := slot_regions h
+  exact mineF_of_region (apre_rt h) (apre_vtable h).1.1 hoff hown (fun j hj ⟨x, hx, hin⟩ =>
+    not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1
+      (apart_symm (hap x (mem_aRs_of_tail hx))) hj hin) hi
 
 /-- The pairwise facts of `aRs`: the rows apart from the builder's regions, the builder apart from its
 buffers. -/
