@@ -20,7 +20,8 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Commit.MerkleProgressProgress
-open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept eq64 add64 sub64 df_leaf)
+open ProverAsm.Bus.X64.Coarsen (eq64 add64 sub64 df_leaf)
+open ProverAsm.Bus.X64 (unm_of_kept)
 
 set_option Elab.async false
 
@@ -199,7 +200,7 @@ theorem dfresh (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {g' 
   have hqU := hpw.1 _ (List.mem_cons_self)
   unfold NoWrap at hnwU
   unfold Apart at hapU hqU
-  rw [rsp_sub hS0] at hapU
+  rw [toNat_sub_ofNat hS0] at hapU
   simp only at hnwU hapU hqU
   have hb : (up + BitVec.ofNat 64 (16 * j)).toNat = up.toNat + 16 * j := by
     rw [toNat_add_ofNat _ _ (by omega)]
@@ -223,7 +224,7 @@ theorem dfresh (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {g' 
     obtain ⟨rfl, rfl⟩ := this
     rw [h17]
     unfold Apart
-    rw [hb, rsp_sub (by omega)]
+    rw [hb, toNat_sub_ofNat (by omega)]
     omega
   | 1, hb2 =>
     have : (some (g' 5, 36) : Option (BitVec 64 × Nat)) = some (b2, n2) := hb2

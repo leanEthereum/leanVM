@@ -17,6 +17,8 @@ capacity 4 and length 1 set up on the stack, at the second loop's head.
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -45,7 +47,7 @@ theorem fr_ent (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {c : Cut2}
     (h : (c.regions g)[r]? = some (b, n)) :
     0 < n ∧ ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   match r, hr with
   | 0, _ =>
     rw [Cut.regions_get, hrs0] at h
@@ -125,7 +127,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
         jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, ⟨j, hj, hpos, hout⟩, σ1, hrt, h0, hl, hnb, h16⟩ := hA.p
   have hS0 := (stack_facts hpre).1
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   have hb2 : (blk.envAt k g st.data).regions[2]? = some (g 22, 64) := rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlk ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -138,9 +140,9 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
   have e27 : gOf σB (blk.envAt k g st.data) 27 = BitVec.ofNat 64 4 := rfl
   have hrt' : RtAt rt σ0 m0 σ1 st'.data := by
     refine hrt.frame (hm.sameOutside_within hA.wf (lim := [(0, 0, 96), (2, 0, 64)]) (by decide +kernel))
-      hk (fun a ha => ?_) fun l hl' i hi ha => ?_
-    rotate_left
-    · -- no GOT slot byte in the frame or the new block
+      hk (fun a ha => ?_) fun l hl i' hi' ha => ?_
+    swap
+    · have hg := (got_mine hpre hl hi').1
       obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
@@ -148,18 +150,13 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
         simp only [Option.some.injEq, Prod.mk.injEq] at hb'
         obtain ⟨rfl, rfl⟩ := hb'
         rw [base17 hA, h96] at h1 h2
-        have hS1 := (stack_facts hpre).2
-        refine (pre_rt hpre).2.2.2.2.2 l hl' i hi ?_
-        unfold scratchRet
-        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-        simp only at h1 h2
-        omega
+        exact hg.2.2 (frame_stack hpre hS (by simp only at h1; omega) (by simp only at h2; omega))
       · rw [hb2, Option.some.injEq, Prod.mk.injEq] at hb
         obtain ⟨rfl, rfl⟩ := hb
-        refine hrt.2.2.1.2.1 (g 22, 64) (by rw [hl]; exact List.mem_cons_self) l hl' i hi ?_
-        rw [inRange_iff hnb.2.1]
-        simp only at h1 h2
-        omega
+        obtain ⟨i, hi, he⟩ := addr_of_range (b := g 22) (n := 64) (by simp only at h1; omega)
+          (by simp only at h2; omega)
+        rw [he] at hg
+        exact (hnb.2.2 i hi).1.elim hg.2.1 hg.not_unm
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -179,7 +176,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => cov_blk (σ := σB) (ex := []) (B := h2) (r := 2) (fun _ _ => rfl) (by decide +kernel) (by decide +kernel)
       hb2 (Hb := Hp σ0 m0 (gOf σB (blk.envAt k g st.data))) (fun i hi => (hnb.2.2 i hi).1) h) .inr)
-    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩
+    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩
   · rw [e25, e27]; exact hl
   · rw [e25, e27]; exact hnb'
   · rw [e25, show outOf ones j = [((g 23).toNat, (g 24).toNat)] from hout]
@@ -192,6 +189,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
   · rw [e27]; decide
   · rw [e25]; exact h0
   · rw [e25]; omega
+  · rw [e27]; decide
 
 end
 

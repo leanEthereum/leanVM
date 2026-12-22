@@ -21,7 +21,7 @@ namespace ProverAsm.Commit.X64.Finish
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 
 set_option Elab.async false
 
@@ -62,39 +62,10 @@ theorem stack_ok (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : scratchRet m0 S 
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   refine ⟨?_, hrt.2.2.2.1 a h⟩
   unfold scratchRet at h
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [rsp_sub hS0]; omega) (by rw [rsp_sub hS0]; omega)
+    (by rw [toNat_sub_ofNat hS0]; omega) (by rw [toNat_sub_ofNat hS0]; omega)
   exact hrt.1.2.2 i hi
-
-omit [Kraken.Labels] in
-/-- An 8-byte slot none of whose bytes is in a nonempty range is apart from it. -/
-private theorem slot_apart {g b : BitVec 64} {n : Nat} (hb : NoWrap b n) (hn : 0 < n)
-    (h : ∀ i < 8, ¬InRange b n (g + BitVec.ofNat 64 i)) : Apart g 8 b n := by
-  unfold Apart
-  unfold NoWrap at hb
-  have key : ∀ i < 8, ¬(b.toNat ≤ g.toNat + i ∧ g.toNat + i < b.toNat + n) := fun i hi hc =>
-    h i hi (by rw [inRange_iff hb, toNat_add_ofNat g i (by omega)]; omega)
-  rcases Nat.lt_or_ge g.toNat b.toNat with hlt | hge
-  · have := key (b.toNat - g.toNat); omega
-  · have := key 0; omega
-
-/-- **The GOT slots of runtime functions, as the loader's** (`GotAt`): under `RtPre`, the slots of `syms`,
-in `runtimeSyms`' order, hold their functions (`GotSlots`), off the stack (`GotOffStack`), apart from the
-nonempty regions of `rs` that `Regions` places (`GotApart`), and none of the runtime's. -/
-theorem gotAt_of_regions {syms : List Label} {rs : List (BitVec 64 × Nat)} (hrt : RtPre rt S σ0 m0)
-    (hr : Regions σ0 m0 S rs) (hs : syms.Sublist runtimeSyms) :
-    GotAt m0 S (rs.filter fun r => 0 < r.2) syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  obtain ⟨-, -, -, -, hgs, hgo⟩ := hrt
-  refine ⟨⟨fun l hl => ?_, hgs.2.2.sublist hs⟩, fun l hl i hi => (hgs.1 l (hs.subset hl)).2.2 i hi⟩
-  have hl' := hs.subset hl
-  obtain ⟨hw, hnw, -⟩ := hgs.1 l hl'
-  refine ⟨bytesAt_of_word hw, hnw, slot_apart ?_ (by omega) (hgo l hl'), fun a ha => ?_⟩
-  · unfold NoWrap; rw [rsp_sub hS0]; omega
-  obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
-  obtain ⟨⟨hnwa, -⟩, -, hga⟩ := hr.1 a ha
-  exact slot_apart hnwa (of_decide_eq_true hpos) fun i hi => hga l hl' i hi
 
 /-- A byte of the frame, from `fsz` below the entry's RSP to its return address. -/
 theorem frame_stack (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {a : BitVec 64}
@@ -102,7 +73,7 @@ theorem frame_stack (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {a : BitVec 64}
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- The outer memory is the runtime's at the entry, on the stack, or in `X`. -/
@@ -111,7 +82,7 @@ theorem out_cases (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : OutF σ0 S fsz 
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   refine h.imp id fun h => h.imp (fun h => ?_) id
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- The outer memory is the runtime's at the entry, the scratch stack, or in `X`. -/
@@ -120,7 +91,7 @@ theorem out_scratch (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : OutF σ0 S fs
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   refine h.imp id fun h => h.imp (fun h => ?_) id
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 theorem MineF.not_out (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : MineF σ0 S m0 X a) :
@@ -145,8 +116,8 @@ theorem mineF_of_region (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat}
   unfold scratchRet at hs
   unfold Apart at hap
   unfold NoWrap at hnw
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
-  rw [rsp_sub hS0] at hap
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0, toNat_add_ofNat _ _ (by omega)] at hs
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 /-- A frame byte: data memory at the entry, not the runtime's, not outer memory (when `X` is off
@@ -158,7 +129,7 @@ theorem frame_ok (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hX : ∀ a, X a →
   have hs := frame_stack hrt hS h1 h2
   obtain ⟨hm, ho⟩ := stack_ok hrt hs
   refine ⟨hm, ho, fun h => h.elim ho fun h => h.elim (fun h => ?_) fun h => hX a h hs⟩
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
   omega
 
 /-! ## Along the function -/
@@ -182,8 +153,8 @@ theorem RtIn.frame {d d' : MachineData} (h : RtIn rt σ0 m0 X σ d) {R : BitVec 
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtIn rt σ0 m0 X σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hs hgot, h.2.2.2⟩
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept h.2.1 hk,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ (hgot l hl i hi), h.2.2.2⟩
 
 omit [Kraken.Labels] in
 theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) : scratchRet m S a := by
@@ -194,13 +165,13 @@ theorem callee_stack (hrt : RtPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + fsz ≤ S)
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz + 8 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat =
-      (rspOf m0).toNat - fsz - Sr := by rw [rsp_sub (by omega), hf]
+      (rspOf m0).toNat - fsz - Sr := by rw [toNat_sub_ofNat (by omega), hf]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- A callee's scratch stack is outer memory and below the frame. -/
@@ -208,14 +179,14 @@ theorem callee_out (hrt : RtPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + fsz ≤ S) {
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
     OutF σ0 S fsz m0 X a ∧ a.toNat < (rspOf m0).toNat - fsz := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat =
-      (rspOf m0).toNat - fsz - Sr := by rw [rsp_sub (by omega), hf]
+      (rspOf m0).toNat - fsz - Sr := by rw [toNat_sub_ofNat (by omega), hf]
   rw [inRange_iff (by omega), h3] at ha
   refine ⟨.inr (.inl ?_), by omega⟩
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP. -/
@@ -223,7 +194,7 @@ theorem callee_rtPre (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRe
     (hSr : Sr + fsz ≤ S) {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
     (hk : Kept m0.dmem d.dmem) (hrt : RtIn rt σ0 m0 X σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt0
-  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   refine ⟨⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
     fun a ha => hrt.not_stack hrt0 hX (callee_stack hrt0 hSr hd ha).1, hrt.2.2.1,
     fun l hl i hi ha => hrt0.2.2.2.2.2 l hl i hi (callee_stack hrt0 hSr hd ha).1⟩
@@ -231,8 +202,8 @@ theorem callee_rtPre (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRe
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
       rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
-    rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
-      toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hf]; omega), rsp_sub (by omega), hf]
+    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), hf]; omega), toNat_sub_ofNat (by omega), hf]
     omega
   rwa [he] at this
 
@@ -280,7 +251,7 @@ theorem RtPost.trans [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : 
   have hscr : ∀ a, scratch m1 S' a → scratch m0 S a := fun a h => by
     unfold scratch at h ⊢
     rw [hrsp] at h
-    rw [inRange_iff (by rw [rsp_sub (by omega)]; have := (rspOf m0).isLt; omega), rsp_sub (by omega)]
+    rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; have := (rspOf m0).isLt; omega), toNat_sub_ofNat (by omega)]
       at h ⊢
     omega
   have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
@@ -330,7 +301,7 @@ theorem dirty_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fs
   rw [h0, Cut.regions_get, hrs] at hb'
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
-  rw [base17 hA, rsp_sub (by omega)] at h1 h2
+  rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
   omega
 
 /-- **A byte the function only reads is as at the entry.** -/
@@ -362,7 +333,7 @@ def RegOk (σ0 : RtState) (S : Nat) (m0 : MachineData) (X : BitVec 64 → Prop) 
 theorem frame_byte (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {i : Nat} (hi : i < fsz + 8) :
     (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - fsz + i := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+  rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
 
 /-- A region's bytes are data memory at the entry and none of the outer memory. -/
 theorem RegOk.facts (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hX : ∀ a, X a → ¬scratchRet m0 S a)
@@ -454,9 +425,9 @@ theorem inLim_scratch (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {Out : BitVec 6
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
   have hbase : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base]; bv_omega
-  rw [hbase, rsp_sub (by omega)] at h1 h2
+  rw [hbase, toNat_sub_ofNat (by omega)] at h1 h2
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- No byte of the runtime's GOT slots is in ranges of the frame below its return address
@@ -475,7 +446,7 @@ theorem load_mine (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz 
     (hm : ∀ i < 8, MineF σ0 S m0 X (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) :
     (c.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v :=
   ProverAsm.Bus.X64.Coarsen.load_usize hb
-    (ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hu fun i hi => mineF_kept hrt hS hA hc (hm i hi))
+    (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => mineF_kept hrt hS hA hc (hm i hi))
 
 /-- A GOT slot's base ghost is the slot's address, at a cut that places it. -/
 theorem got_ghost {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -555,7 +526,7 @@ theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
     rw [Env.base_eq hb0] at hkn
     exact hkn
   have hw' : word st'.data.dmem (rspOf st'.data) = g 16 := by
-    rw [hrsp]; exact ProverAsm.Bus.X64.Coarsen.word_of_bytes hra
+    rw [hrsp]; exact ProverAsm.Bus.X64.word_of_bytes hra
   refine ⟨hrsp, ?_, ⟨fun q hq => ?_, hA.kept.trans hk⟩, ?_⟩
   · rw [retOf_eq_word, retOf_eq_word, hw', hA.fixed.ret]
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]
