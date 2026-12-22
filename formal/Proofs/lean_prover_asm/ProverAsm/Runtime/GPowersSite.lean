@@ -26,7 +26,7 @@ concurrent claims do not race and commute (`gPowers_confined`, `gPowers_raceFree
 `gPowers_commute`).
 
 The trampoline's contract assumes the job's invariant (`GPowersInv`: the environment's chain to
-the view through the explicit words `e + 8` and `v`, the buffer mapped, the constant `.LCPI731_0`
+the view through the explicit words `e + 8` and `v`, the buffer mapped, the constant `.LCPI766_0`
 holding its pinned bytes, all apart and not wrapping) and a stack and return address apart from the
 job's bytes (`GPowersJ`); the invariant reads no byte that a claim writes (`gPowers_invFrame`).
 
@@ -71,7 +71,7 @@ and the view's three words at `v`. -/
 def gPowersWords (data e v : BitVec 64) : List (BitVec 64) := [data, e + 8#64, v, v + 8#64, v + 16#64]
 
 /-- The trampoline's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
-def gPowersConst : Label := ".LCPI731_0"
+def gPowersConst : Label := ".LCPI766_0"
 
 /-- The constant's contents in the pinned assembly, little-endian: the bytes `0, 27, 54, 45, 108,
 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153`, byte `i` the carry-less product of `i` and
@@ -295,7 +295,7 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq) :
+      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧ RtAt rt σ m.dmem ∧
@@ -306,12 +306,13 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (GPowersPost gw base n S σ T lines) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl)
     (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (gPowers_raceFree base n)
     (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
+      hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
