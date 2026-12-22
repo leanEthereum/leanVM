@@ -20,9 +20,9 @@ import Mathlib.Tactic.Ring
 # The cap of a leanPCS level
 
 `pcs_cap_hints(depth)` allocates a cap's two buffers, hints its nodes and flags, checks them by
-`pcs_cap(cap, flags, nodes_g)` and returns the cap with the pointers to its leaves and their flags: node
-`x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at the cell `x` of
-`flags`. The loop `pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
+`pcs_cap(cap, flags, nodes_g)` and returns the cap with the pointers to its leaves and their flags:
+node `x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at the cell `x`
+of `flags`. The loop `pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
 leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 
 * `pcs_cap_loop_iff`, `pcs_cap_iff`: the loop's body and the function, from their core IR;
