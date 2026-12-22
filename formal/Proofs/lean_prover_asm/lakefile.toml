@@ -59,6 +59,7 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmContractLayout",
 ]
 
 [leanOptions]
@@ -531,3 +532,9 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# The witness build's fragments of `cpu::prove_execution`: `layout_of` with the `mu` check, and `layout::build`.
+[[lean_lib]]
+name = "ProverAsmContractLayout"
+roots = []
+globs = ["ProverAsm.Contract.Layout.+"]
