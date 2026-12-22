@@ -102,8 +102,7 @@ theorem modelProve_eq_specProve_shim
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program hints
         (input.word0, input.word1) exec)
       (C₀.executeWith program hints (input.word0, input.word1)).2 W steps)
-    (hcount : KeccakStepsCount G plan hints (input.word0, input.word1) t)
-    (hagree : OpCountsAgree t) :
+    (hkec : ReplayKeccaks prog input adv t) :
     let C := withKeccakModels C₀ committed len freshW freshR
     let w := witnessOfRun C program hints (input.word0, input.word1) exec
     let S := proveScript C (C.logBytecode program) program w (input.word0, input.word1) ρ
@@ -114,7 +113,7 @@ theorem modelProve_eq_specProve_shim
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s :=
   modelProve_eq_specProve_all C₀ hM F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
-    (hR.toRunA hW (by exact (hlogB program).trans hlogP) hstack) hB hcount hagree
+    (hR.toRunA hW (by exact (hlogB program).trans hlogP) hstack) hB hkec
 
 end
 
