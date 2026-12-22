@@ -9,6 +9,10 @@ Each is stated against the Rust-shaped model (`FlushesRs`, `Model/Layout/Verifie
 `PairSpec`, the method each ends with: the `Flushes` at RDI with its `push` and `pull` buffers, which gain one
 row each. A row is a `Vec<Form>` (`FormsAt`): the forms the call builds are its new live blocks, the forms it is
 passed (moved in) keep theirs.
+
+Also the contracts of two functions these methods call: `drop_glue::<Form>`, which frees a form's tree
+(`DropFormSpec`), and `Flushes::counted`'s closure `|counter| [&prefix[..], &[counter], suffix].concat()`
+(`CountedClosureSpec`).
 -/
 
 @[expose] public section
@@ -91,6 +95,95 @@ stop entry. -/
 def StateDerivedSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ bP bL lP lL fP fF tP tF, SpecOrStop (Kraken.label! stateDerivedLabel)
     (StateDerivedPre rt S σ bP bL lP lL fP fF tP tF) (StateDerivedPost rt S σ bP bL lP lL fP fF tP tF)
+
+end
+
+/-! ## `drop_glue::<Form>` -/
+
+/-- `core::ptr::drop_glue::<verifier::layout::Form>`. -/
+def dropFormLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs2L9M1WNSt1a_8verifier6layout4FormEBF_"
+
+section
+variable [Kraken.Labels]
+
+/-- `drop_glue::<Form>(form)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RDI the 24 bytes of a
+`Form` holding `f`, its tree `t`; the tree's blocks live; the form, the stack and the blocks pairwise apart, the form
+none of the runtime's; the direction flag clear. -/
+def DropFormPre (rt : Runtime) (S : Nat) (σ : RtState) (f : FormRs) (t : Option Node) (m : MachineData) : Prop :=
+  let a := reg m .rdi
+  RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem a f t ∧ BlocksLive σ m.dmem (formBlocks t) ∧
+    Statement.TranscriptTier.Disjoint ((a, 24) :: stackRegion m S :: formBlocks t) ∧ NotOwned σ [(a, 24)]
+
+/-- `drop_glue::<Form>`'s postcondition: the runtime goes to some `σ'`, memory changes only in the runtime's memory,
+the stack, the tree's blocks and what was unmapped (`RtPost`, the tree's blocks given back); the tree's blocks
+freed, the other live blocks kept; the direction flag clear. -/
+def DropFormPost (rt : Runtime) (S : Nat) (σ : RtState) (t : Option Node) (m m' : MachineData) : Prop :=
+  ∃ σ', RtPost rt S σ σ' (InRegions (formBlocks t)) m m' ∧ σ.live.Perm (formBlocks t ++ σ'.live) ∧ m'.df = false
+
+end
+
+section
+variable [Host]
+
+/-- **`drop_glue::<Form>`'s contract.** -/
+def DropFormSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ f t, Spec (Kraken.label! dropFormLabel) (DropFormPre rt S σ f t) (DropFormPost rt S σ t)
+
+end
+
+/-! ## `Flushes::counted`'s closure -/
+
+/-- `<verifier::layout::Flushes>::counted::{closure#0}`. -/
+def countedClosureLabel : Label := "_RNCNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB7_7Flushes7counted0B9_"
+
+/-- **The forms `fs` side by side from `a`**, 24 bytes each (a `&[Form]`), their trees `ts`. -/
+def FormSliceAt (d : DataMem) (a : BitVec 64) (fs : List FormRs) (ts : List (Option Node)) : Prop :=
+  ts.length = fs.length ∧ ∀ i (h : i < fs.length) (h' : i < ts.length), FormAt d (off a (24 * i)) fs[i] ts[i]
+
+section
+variable [Kraken.Labels]
+
+/-- `counted`'s closure `side(counter)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a
+multiple of 16 (the ABI's; the code stores a vector to its frame aligned), the return address not the runtime's;
+RDI the 24 bytes of the result `Vec<Form>`; RSI the closure's 24 bytes, the captured `prefix: &[Form; 2]` at `p` and
+`suffix: &[Form]` at `s` with `suf.length` forms; the two prefix forms `pre` (trees `tp`) and the suffix forms `suf`
+(trees `ts`) there; RDX the 24 bytes of the form `counter` moved in, holding `fc`, its tree `tc`; every tree's blocks
+live; the result, the closure, the counter, the two slices, the stack and the trees' blocks pairwise apart, the first
+five none of the runtime's and the result apart from the runtime's GOT slots; the direction flag clear. -/
+def CountedClosurePre (rt : Runtime) (S : Nat) (σ : RtState) (p s : BitVec 64) (pre suf : List FormRs)
+    (tp ts : List (Option Node)) (fc : FormRs) (tc : Option Node) (m : MachineData) : Prop :=
+  let c := reg m .rsi
+  let rs := [(reg m .rdi, 24), (c, 24), (reg m .rdx, 24), (p, 48), (s, 24 * suf.length)]
+  let blocks := tp.flatMap formBlocks ++ ts.flatMap formBlocks ++ formBlocks tc
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
+    Mapped m.dmem (reg m .rdi) 24 ∧ UsizeAt m.dmem c p.toNat ∧ UsizeAt m.dmem (off c 8) s.toNat ∧
+    UsizeAt m.dmem (off c 16) suf.length ∧ pre.length = 2 ∧ FormSliceAt m.dmem p pre tp ∧
+    FormSliceAt m.dmem s suf ts ∧ FormAt m.dmem (reg m .rdx) fc tc ∧ BlocksLive σ m.dmem blocks ∧
+    Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧ NotOwned σ rs ∧ GotApart (reg m .rdi) 24
+
+/-- `counted`'s closure's postcondition: the runtime goes to some `σ'`, memory changes only in the result, the
+runtime's memory, the stack, the counter's tree's blocks and what was unmapped (`RtPost`, the counter's tree given
+back); the result a `Vec<Form>` holding `pre ++ fc :: suf` in the blocks `sh` (a copy of each tree, the counter's
+too), the call's new live blocks, handed out of the runtime's memory or unmapped memory and pairwise apart; the
+counter's tree freed (`LiveSwap`); the direction flag clear. -/
+def CountedClosurePost (rt : Runtime) (S : Nat) (σ : RtState) (pre suf : List FormRs) (fc : FormRs)
+    (tc : Option Node) (m m' : MachineData) : Prop :=
+  ∃ σ' sh, RtPost rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a) m m' ∧
+    FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ LiveSwap σ σ' (formBlocks tc) sh.blocks ∧
+    (∀ b ∈ sh.blocks, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
+    sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false
+
+end
+
+section
+variable [Host]
+
+/-- **`counted`'s closure's contract**: a capacity overflow or a failed allocation ends at `raw_vec::handle_error`,
+a stop entry. -/
+def CountedClosureSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ p s pre suf tp ts fc tc, SpecOrStop (Kraken.label! countedClosureLabel)
+    (CountedClosurePre rt S σ p s pre suf tp ts fc tc) (CountedClosurePost rt S σ pre suf fc tc)
 
 end
 
