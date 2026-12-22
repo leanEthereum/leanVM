@@ -536,6 +536,205 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
 
 end
 
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
+  {m0 : MachineData}
+
+omit [Kraken.Labels] in
+/-- A block handed out from `m` to `d` is one to `d'` with the same bytes, `d`'s memory kept. -/
+theorem Handed.keep {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m d d' : MachineData} {p : BitVec 64}
+    {n : Nat} (h : Handed S σ σ' G m d p n) (hk : Kept d.dmem d'.dmem) : Handed S σ σ' G m d' p n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+/-- **`Room` where memory did not change.** -/
+theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp : Nat} {pv : VecHdr}
+    {d d' : MachineData} (h : Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
+    (hk : Kept d.dmem d'.dmem) (hs : ∀ q, d'.dmem.get? q = d.dmem.get? q) :
+    Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
+  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
+  have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
+  refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
+    ProverAsm.Transcript.X64Tier.ProverStateAt.keep hps hk hso (fun _ h => h.elim) fun b hb => ?_, hroom,
+    ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo,
+    ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩⟩
+  rcases List.mem_append.mp hb with hb | hb
+  · rcases List.mem_append.mp hb with hb | hb
+    · exact (hps.2.1.2.1 b hb).1
+    · exact (hps.2.2.2.1 b hb).1
+  · have h0 : ({ heap0 buf cap0 p with proof := pv } : ProverAsm.Statement.TranscriptTier.PsHeap).slots = [] :=
+      List.eq_nil_of_length_eq_zero hps.2.2.2.2.1
+    rw [h0] at hb
+    exact absurd hb List.not_mem_nil
+
+end
+
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
+  {m0 : MachineData}
+
+/-- **A frame word no cut's write reaches** (`o + 8` off region 0's dirty ranges `dirty`): as at the start
+(`frameWord`), at a cut of the fragment whose region 0 is the frame. -/
+theorem load_frameWord {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {rs : List (BitVec 64 × Nat)}
+    (hF : FragmentFrame σ0 pool wp cell T sc S 2888 rs m0)
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) H c P g st) (hrs : c.rs = rsF)
+    (hH : ∀ g a, ¬ H g a) {o : Nat} (ho : o + 8 ≤ 2888)
+    (hdir : c.dirty.all (fun q => q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 16 ≤ q.2.1))) = true) :
+    (c.envAt k g st.data).load 0 (o + 8) 8 = BitVec.ofNat 64 (frameWord m0 o) := by
+  have h0 : (c.envAt k g st.data).regions[0]? = some (Fragment.fragBase m0, 2896) :=
+    Fragment.region0 hA (size := 2888) (by rw [hrs]; rfl) st.data
+  have hb0 : (c.envAt k g st.data).base 0 = Fragment.fragBase m0 := Env.base_eq h0
+  have h8 := hF.1
+  have hnwF : NoWrap (rspOf m0) 2888 := hF.2.1
+  have hfb := Fragment.fragBase_toNat h8
+  have ha : Fragment.fragBase m0 + BitVec.ofNat 64 (o + 8) = off (rspOf m0) o := by
+    rw [Fragment.fragBase_add m0 (j := o + 8) (by omega), Nat.add_sub_cancel]
+  have hbyte : ∀ i < 8, st.data.dmem.get? (off (rspOf m0) o + BitVec.ofNat 64 i) =
+      m0.dmem.get? (off (rspOf m0) o + BitVec.ofNat 64 i) := fun i hi => by
+    have hpN : (off (rspOf m0) o + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + (o + i) := by
+      rw [show off (rspOf m0) o + BitVec.ofNat 64 i = rspOf m0 + BitVec.ofNat 64 (o + i) from off_add _ _ _]
+      exact toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
+    have hfr : InRange (Fragment.fragBase m0) 2896 (off (rspOf m0) o + BitVec.ofNat 64 i) := by
+      unfold NoWrap at hnwF
+      rw [inRange_iff (by rw [hfb]; omega), hfb, hpN]
+      omega
+    refine hA.frame _ fun hw => ?_
+    rcases hw with ⟨q, hq, b, sz, hb, h1, h2⟩ | hw | hw | hw
+    · simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, decide_eq_true_eq] at hdir
+      obtain ⟨hq0, hq'⟩ := hdir q hq
+      rw [hq0, h0, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, -⟩ := hb
+      rw [hfb, hpN] at h1 h2
+      omega
+    · exact hH _ _ hw
+    · exact hw.2 ⟨_, List.mem_singleton_self _, hfr⟩
+    · have := hF.2.2.1 (o + i) (by omega)
+      unfold Unm at hw
+      rw [show off (rspOf m0) o + BitVec.ofNat 64 i = rspOf m0 + BitVec.ofNat 64 (o + i) from off_add _ _ _] at hw
+      rw [Option.isNone_iff_eq_none.mp hw] at this
+      cases this
+  have hw : ProverAsm.Runtime.wordOf st.data.dmem (off (rspOf m0) o) 8 = frameWord m0 o := by
+    unfold frameWord ProverAsm.Runtime.wordOf
+    congr 1
+    exact List.map_congr_left fun i hi => by rw [hbyte i (List.mem_range.mp hi)]
+  have e : (c.envAt k g st.data).mem0 = st.data.dmem := rfl
+  have hl := ((c.envAt k g st.data).load 0 (o + 8) 8).isLt
+  rw [ProverAsm.Transcript.X64Tier.load_toNat_wordOf, hb0, ha, e] at hl
+  apply BitVec.eq_of_toNat_eq
+  rw [ProverAsm.Transcript.X64Tier.load_toNat_wordOf, hb0, ha, e, BitVec.toNat_ofNat, ← hw,
+    Nat.mod_eq_of_lt hl]
+
+/-- The ghosts of the append from `cR`: RBP and R13 reloaded from `1696(%rsp)` and `136(%rsp)`. -/
+abbrev σR : List (Nat × Sym) := σW (.load 0 1704 8) (.load 0 144 8)
+
+/-- **`wR` to the append**: from `cR`, RBP and R13 reloaded, the cut `cW` with `PW`, region 1 in the proof's new
+block. -/
+theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
+      (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+    {R : MachineState → Prop}
+    (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA wR ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hF := h.2.2.1
+  obtain ⟨σ, lines, p, zcap, zp, pv, hroom, hlimbs, hdf⟩ := hA.p
+  have hb0 : (cR.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
+    Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
+  have hok := wR_ok
+  have hw : writesWithin wR.S0 [] = true := by
+    have h2 := hok
+    simp only [edgeOk2, Bool.and_eq_true] at h2
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, _⟩, _⟩, hw⟩, _⟩, _⟩ := h2
+    exact hw
+  have hk := hm.kept_ro hA.wf
+  have hs := hm.sameOutside_within hA.wf hw
+  have hroom' := Room.keep hroom hk fun q => hs q fun hq => not_inLim_nil hq
+  obtain ⟨-, hps, hrm, -, hbo, -⟩ := hroom
+  obtain ⟨-, hptr, hlen⟩ := vec_loads hb0 hps.2.1.1
+  have hpvb : pv.block 1 = [(pv.ptr, 1 * pv.cap.toNat)] :=
+    ProverAsm.Transcript.X64Tier.VecHdr.block_of_lt (n := 0) (by omega)
+  have hbl := hroom'.2.1.2.1.2.1 _ (by rw [hpvb]; exact List.mem_singleton_self _)
+  rw [Nat.one_mul] at hbl
+  have hnwB : NoWrap pv.ptr pv.cap.toNat := hbl.2.2
+  have hapB : Apart pv.ptr pv.cap.toNat (Fragment.fragBase m0) 2896 :=
+    Fragment.apart_of_disjoint (by omega) (by decide) hnwB hF.noWrap fun q h1 h2 =>
+      (byteOk_off h hS8 (hbo q h1).2).1 h2
+  have hslotN : (pv.ptr + BitVec.ofNat 64 proof.length).toNat = pv.ptr.toNat + proof.length :=
+    toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
+  have hapS : Apart (pv.ptr + BitVec.ofNat 64 proof.length) 24 (Fragment.fragBase m0) 2896 :=
+    ProverAsm.Transcript.X64Tier.Apart.sub hapB (by omega) (by omega)
+  have h27 : gOf σR (cR.envAt k g st.data) 27 = pv.ptr + BitVec.ofNat 64 proof.length := by
+    show BinOp.apply .add .W64 ((cR.envAt k g st.data).load 0 1216 8) ((cR.envAt k g st.data).load 0 1224 8) = _
+    rw [hptr, hlen]
+    rfl
+  have h24 : gOf σR (cR.envAt k g st.data) 24 = BitVec.ofNat 64 proof.length := hlen
+  have h17 : gOf σR (cR.envAt k g st.data) 17 = Fragment.fragBase m0 := by
+    show g 17 = _
+    exact Fragment.base17 hA
+  have hfr1 : Fresh2 m0 s.data (OutO S σ0 pool wp T sc buf cap0 m0) cW (gOf σR (cR.envAt k g st.data)) 1 := by
+    intro r hr b n hb
+    have hr1 : r = 1 := by
+      by_contra hne
+      rw [Cut.regions_get, List.getElem?_eq_none (by simp [cW, rsF]; omega)] at hb
+      cases hb
+    subst hr1
+    have hb' : some (gOf σR (cR.envAt k g st.data) 27, 24) = some (b, n) := hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    rw [h27]
+    refine ⟨fun i hi => ?_, by unfold NoWrap at hnwB ⊢; omega, fun r2 b2 n2 hne hb2 _ => ?_,
+      fun hn => absurd (by decide) hn, fun _ i hi => ?_⟩
+    · rw [addr_add]
+      exact hbl.2.1 _ (by omega)
+    · have hr2 : r2 = 0 := by
+        by_contra hne2
+        rw [Cut.regions_get, List.getElem?_eq_none (by simp [cW, rsF]; omega)] at hb2
+        cases hb2
+      subst hr2
+      have hb2' : some (gOf σR (cR.envAt k g st.data) 17, 2896) = some (b2, n2) := hb2
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb2'
+      obtain ⟨rfl, rfl⟩ := hb2'
+      rw [h17]
+      exact hapS
+    · have hq : InRange pv.ptr pv.cap.toNat (pv.ptr + BitVec.ofNat 64 proof.length + BitVec.ofNat 64 i) := by
+        rw [addr_add]
+        exact ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)
+      have hnf : ¬ InRegions (oodRegions m0) (pv.ptr + BitVec.ofNat 64 proof.length + BitVec.ofNat 64 i) :=
+        fun ⟨r, hr, hin⟩ => by
+          rw [oodRegions, List.mem_singleton] at hr
+          subst hr
+          exact (byteOk_off h hS8 (hbo _ hq).2).1 hin
+      rcases (hbo _ hq).2 with ho | hn | hb
+      · exact .inl ⟨.inl (.inr (.inl ho)), hnf⟩
+      · exact .inr (Option.isNone_iff_eq_none.mp hn)
+      · exact .inl ⟨.inr hb, hnf⟩
+  have hb0' : (cW.envAt k (gOf σR (cR.envAt k g st.data)) s.data).base 0 = Fragment.fragBase m0 := h17
+  obtain ⟨-, hptr', -⟩ := vec_loads hb0' hroom'.2.1.2.1.1
+  have hdF : ∀ {o : Nat}, o + 8 ≤ 2888 →
+      cR.dirty.all (fun q => q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 16 ≤ q.2.1))) = true →
+      (cR.envAt k g st.data).load 0 (o + 8) 8 = BitVec.ofNat 64 (frameWord m0 o) :=
+    fun ho hd => load_frameWord hF hA rfl (fun _ _ h => h) ho hd
+  refine hW _ _ (hA.next (B := cW) hm hpc (σ := σR) (p := 1) (lim := []) hok hfr1 (fun q hq => ?_)
+    (fun q hq => absurd hq List.not_mem_nil)
+    (fun a h => .inl (covered_all (fun _ _ => rfl)
+      (by decide +kernel : (cR.dirty ++ []).all (covered σR [] cR cW) = true) (h.resolve_right id)))
+    ⟨σ, lines, p, zcap, zp, pv, hroom', h24, h27, hdF (o := 1696) (by decide) (by decide),
+      hdF (o := 136) (by decide) (by decide), hlimbs, hm.df.trans hdf⟩)
+  simp only [cW, List.mem_singleton] at hq
+  subst hq
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [hptr']
+  show pv.ptr + gOf σR (cR.envAt k g st.data) 24 = gOf σR (cR.envAt k g st.data) 27 + BitVec.ofInt 64 0
+  rw [h24, h27, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+end
+
 end
 
 end ProverAsm.Commit.X64.Ood
