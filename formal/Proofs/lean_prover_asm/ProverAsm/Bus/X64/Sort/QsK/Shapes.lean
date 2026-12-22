@@ -16,9 +16,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- `n / 8`. -/
-def q8 : Sym := .bin .shr .W64 (.var 21) (.lit 3)
-
 /-- RSP, the frame's offset `8`. -/
 def rspR : Reg64 × Sym := (.rsp, .ptr 0 8)
 
@@ -85,8 +82,6 @@ def uu : Shape where
   ltW := [⟨0, 16, 8, .var 23⟩]
   k2 := .var 30
   k2e := .var 30
-  vB := .bin .add .W64 (.var 20) (.bin .shl .W64 q8 (.lit 6))
-  vC := .bin .add .W64 (.var 20) (.bin .mul .W64 q8 (.lit 112))
 
 /-- `quicksort<Range<usize>>`. -/
 def rng : Shape where
@@ -134,8 +129,6 @@ def rng : Shape where
   ltW := []
   k2 := .bin .add .W64 (.var 30) (.var 48)
   k2e := .var 30
-  vB := .bin .add .W64 (.var 20) (.bin .shl .W64 q8 (.lit 6))
-  vC := .bin .add .W64 (.var 20) (.bin .mul .W64 q8 (.lit 112))
 
 end
 

@@ -41,8 +41,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- A monomorph's shape: the frame, the copy's slot, the cuts' directives, the registers each cut keeps its values
-in, the words the partition's cuts know, the count after a turn as the second turn computes it, and the candidates'
-addresses as the head computes them. -/
+in, the words the partition's cuts know, and the count after a turn as the second turn computes it. -/
 structure Shape where
   /-- The frame: the six pushes, the locals and the callee's return slot. -/
   F : Nat
@@ -82,9 +81,15 @@ structure Shape where
   k2 : Sym
   /-- The equal partition's. -/
   k2e : Sym
-  /-- `v[4 (n / 8)]`'s and `v[7 (n / 8)]`'s addresses. -/
-  vB : Sym
-  vC : Sym
+
+/-- `n / 8`. -/
+def q8Of (n : Sym) : Sym := .bin .shr .W64 n (.lit 3)
+
+/-- `v[4 (n / 8)]`'s address, `v + 64 (n / 8)`. -/
+def vBOf (v n : Sym) : Sym := .bin .add .W64 v (.bin .shl .W64 (q8Of n) (.lit 6))
+
+/-- `v[7 (n / 8)]`'s address, `v + 112 (n / 8)`. -/
+def vCOf (v n : Sym) : Sym := .bin .add .W64 v (.bin .mul .W64 (q8Of n) (.lit 112))
 
 variable (s : Shape)
 
@@ -118,7 +123,8 @@ def lp : Cut2 where
   born := [1, 2, 3]
   bounds := bd0 s
   ro := [1, 2, 3]
-  aliases := [(.var 20, 1, 0), (s.vB, 2, 0), (s.vC, 3, 0)]
+  aliases := [(.var 20, 1, 0), (vBOf (.var 20) (.var 21), 2, 0), (vCOf (.var 20) (.var 21), 3, 0)]
+  ret := s.iM3
 
 /-- After `median3_rec`: RAX the pivot's address (ghost 28). -/
 def m3 : Cut2 where
