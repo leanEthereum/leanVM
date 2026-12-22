@@ -530,14 +530,27 @@ theorem proveBytes_ok (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {e : Execution (EntryTypes T
 
 end
 
+/-- `x - 1 < 4`, as `x + (2^64 - 1)`, without `2^64`-sized arithmetic. -/
+theorem dec_lt4 (x : BitVec 64) :
+    (x + BitVec.ofNat 64 18446744073709551615).toNat < 4 ↔ 1 ≤ x.toNat ∧ x.toNat ≤ 4 := by
+  by_cases h0 : x = 0#64
+  · subst h0
+    decide
+  · have hx0 : x.toNat ≠ 0 := fun h ↦ h0 (BitVec.eq_of_toNat_eq (by simp [h]))
+    have h1 : 1#64 ≤ x := by
+      rw [BitVec.le_def, BitVec.toNat_ofNat]
+      omega
+    rw [show BitVec.ofNat 64 18446744073709551615 = -1#64 by decide, ← BitVec.sub_eq_add_neg,
+      BitVec.toNat_sub_of_le h1, BitVec.toNat_ofNat]
+    omega
+
 /-- The rate's test: `rate - 1 < 4`. -/
 theorem rate_spec [Kraken.Labels] {env : Env} :
     (SBool.cmp .ult .W64 (.bin .add .W64 (.var 9) (.lit 18446744073709551615)) (.lit 4)).eval env =
       decide (1 ≤ (env.vars 9).toNat ∧ (env.vars 9).toNat ≤ 4) := by
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits,
-    BitVec.setWidth_eq, BitVec.ult, BitVec.toNat_add]
-  have := (env.vars 9).isLt
-  by_cases h : 1 ≤ (env.vars 9).toNat ∧ (env.vars 9).toNat ≤ 4 <;> simp [h] <;> omega
+  show BitVec.ult (env.vars 9 + BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 4) = _
+  rw [BitVec.ult, show (BitVec.ofNat 64 4).toNat = 4 from rfl]
+  exact decide_eq_decide.mpr (dec_lt4 _)
 
 /-! ## The entry -/
 

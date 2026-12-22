@@ -31,10 +31,12 @@ def intoPcsLabel : Label :=
   "_RNvMNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4openNtB2_7Opening15into_pcs_claims"
 
 /-- The precondition (RDI, RSI, RDX): the runtime's, RSP `8` off a multiple of `16`, the result's
-32 bytes and the `Opening`'s 48 apart from the runtime's memory and the call's stack. -/
+32 bytes and the `Opening`'s 48 apart from each other, from the runtime's memory, from the call's
+stack and from the runtime's GOT slots. -/
 def IntoPcsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-    CallerObjs σ m S [(reg m .rdi, 32), (reg m .rsi, 48)]
+    CallerObjs σ m S [(reg m .rdi, 32), (reg m .rsi, 48)] ∧ Apart (reg m .rdi) 32 (reg m .rsi) 48 ∧
+    GotApart (reg m .rdi) 32 ∧ GotApart (reg m .rsi) 48
 
 /-- The postcondition: a block `b` of 48 bytes handed out and live, holding the `Opening`'s bytes;
 the result `(1, b, 1, offset)`; memory changed in the result, none of whose bytes the runtime owns
