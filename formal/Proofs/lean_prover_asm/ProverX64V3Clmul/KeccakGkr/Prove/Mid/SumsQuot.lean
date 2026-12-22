@@ -32,6 +32,7 @@ theorem shr_val {n j : Nat} (hn : n < 2 ^ 64) (hj : j < 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 j) = BitVec.ofNat 64 (n / 2 ^ j) := by
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount64 hj]
   apply BitVec.eq_of_toNat_eq
+  show ((BitVec.ofNat 64 n) >>> j).toNat = _
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
 
