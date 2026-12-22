@@ -222,10 +222,15 @@ def GrpG (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineD
     | some (p, _) => g 46 = srow a p 0 i ∧ ∀ s, 1 ≤ s → s < 4 →
         wordOf d.dmem (fBase 680 m0 + BitVec.ofNat 64 (584 + 8 * s)) 8 = (srow a p s i).toNat
 
+/-- **The loop's facts**: `P11`, the twiddles, `quarter` and `num_ntts`, which is not zero (the
+setup's division by it). -/
+def QL (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  P11 S a m0 g d ∧ TwG a g ∧ g 55 = BitVec.ofNat 64 a.q ∧ g 56 = BitVec.ofNat 64 a.n ∧ 0 < a.n
+
 /-- **The loop's head** (`c193`): group `i < q` next, the groups before it done. -/
 def P193 (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  P11 S a m0 g d ∧ TwG a g ∧ ∃ i < a.q, GrpG a m0 g d i ∧ QRows a m0.dmem d.dmem i 0
+  QL S a m0 g d ∧ ∃ i < a.q, GrpG a m0 g d i ∧ QRows a m0.dmem d.dmem i 0
 
 /-- **The return's block** (`c1431`): every group done. -/
 def P1431 (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :

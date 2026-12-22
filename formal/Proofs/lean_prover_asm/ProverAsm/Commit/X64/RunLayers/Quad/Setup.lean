@@ -604,7 +604,7 @@ theorem c98_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
 /-- At the loop's head from the setup: group `0` next. -/
 def P193S (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  P11 S a m0 g d ∧ TwG a g ∧ 0 < a.q ∧ GrpG a m0 g d 0
+  QL S a m0 g d ∧ 0 < a.q ∧ GrpG a m0 g d 0
 
 /-- At the return's block from the setup: no group. -/
 def P1431S (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
@@ -679,6 +679,7 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have hrows : ∀ s, (plusSlabs blkS s).eval E = qrow a s 0 := fun s => by
     rw [eval_plus hs8, eblk, qrow_zero]
   have hlow : ∀ j < 29, gOf σ193 E j = g j := fun j hj => gOf_below hj (by simp [σ193])
+  have hn0 : 0 < a.n := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hqn; omega
   have hq0 : CmpOp.apply .eq .W64 (g 55) (BitVec.ofNat 64 0) = true → a.q = 0 := fun hc => by
     rw [eq64, h55] at hc
     exact ofNat_eq_zero hqw hc
@@ -701,7 +702,8 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       | none => rfl
       | some q => exact absurd (beq_iff_eq.mp c1') (srcB_ne h hq hqn)
     refine .done _ (.inl (to_su h hS hA hR hb0 hG hm hpc e117_193n (by decide) c117_193 rfl rfl rfl
-      hlow fun hb' hG' => ⟨⟨hb', hG'⟩, ⟨h29, h30, h31⟩, hq1 c0, rfl, hrows 0, hrows 1, hrows 2, hrows 3,
+      hlow fun hb' hG' => ⟨⟨⟨hb', hG'⟩, ⟨h29, h30, h31⟩, h55, h56, hn0⟩, hq1 c0, rfl, hrows 0, hrows 1,
+        hrows 2, hrows 3,
         ?_⟩))
     rw [hs]
     show g 35 = 0
@@ -723,7 +725,8 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       rw [hR]
       rfl
     refine .done _ (.inl (to_su h hS hA hR hb0 hG hm hpc e117_193s (by decide) c117_193 rfl rfl rfl
-      hlow fun hb' hG' => ⟨⟨hb', hG'⟩, ⟨h29, h30, h31⟩, hq, rfl, hrows 0, hrows 1, hrows 2, hrows 3,
+      hlow fun hb' hG' => ⟨⟨⟨hb', hG'⟩, ⟨h29, h30, h31⟩, h55, h56, hn0⟩, hq, rfl, hrows 0, hrows 1,
+        hrows 2, hrows 3,
         ?_⟩))
     rw [hs]
     refine ⟨?_, fun s h1 h4 => ?_⟩
@@ -748,8 +751,8 @@ theorem to_loop (h : QuadPre S a m0) (hS : 800 ≤ S) {st : MachineState} :
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   rintro (⟨g, hA⟩ | ⟨g, hA⟩)
   · exact .inr (.inl ⟨g, At2.toB h hS hA
-      (rs13_R (B := c193.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.2) rfl
-      fun ⟨hP, htw, hq, hgrp⟩ hrows => ⟨hP, htw, 0, hq, hgrp, hrows⟩⟩)
+      (rs13_R (B := c193.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.1.2) rfl
+      fun ⟨hq, hq0, hgrp⟩ hrows => ⟨hq, 0, hq0, hgrp, hrows⟩⟩)
   · exact .inr (.inr ⟨g, At2.toB h hS hA
       (rs13_R (B := c1431.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.2) rfl
       fun ⟨hP, hq0⟩ _ => ⟨hP, QRows.of_empty (.inl hq0)⟩⟩)

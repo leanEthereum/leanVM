@@ -49,6 +49,12 @@ theorem e432_306ms : edgeOkF 18 σ306 (c432 true) (c306 true) 13 w432s.S1 chunks
   heavy_decide
 theorem c432_306s : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 true) (c306 true)) = true := by
   decide
+theorem e432_229ks : edgeOkF 18 σ306 (c432 true) (c229 true) 13 w432s.S0 chunks = true := by
+  heavy_decide
+theorem e432_229ms : edgeOkF 18 σ306 (c432 true) (c229 true) 13 w432s.S1 chunks = true := by
+  heavy_decide
+theorem c432_229s : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 true) (c229 true)) = true := by
+  decide
 theorem e405_432n : edgeOkF 18 σS2 (c405 false) (c432 false) 13 w405n.S0 [] = true := by heavy_decide
 theorem c405_432n : ((c405 false).dirty ++ []).all (covered σS2 [] (c405 false) (c432 false)) = true := by
   decide
@@ -57,6 +63,12 @@ theorem e432_306kn : edgeOkF 18 σ306 (c432 false) (c306 false) 13 w432n.S0 chun
 theorem e432_306mn : edgeOkF 18 σ306 (c432 false) (c306 false) 13 w432n.S1 chunks = true := by
   heavy_decide
 theorem c432_306n : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 false) (c306 false)) = true := by
+  decide
+theorem e432_229kn : edgeOkF 18 σ306 (c432 false) (c229 false) 13 w432n.S0 chunks = true := by
+  heavy_decide
+theorem e432_229mn : edgeOkF 18 σ306 (c432 false) (c229 false) 13 w432n.S1 chunks = true := by
+  heavy_decide
+theorem c432_229n : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 false) (c229 false)) = true := by
   decide
 
 end

@@ -331,6 +331,18 @@ def vrL : List (RegMm × List Sym) :=
 def c405 (s : Bool) : Cut2 := { c330 with i := 405, vregs := vr306 ++ vrL, words := w306 s }
 def c432 (s : Bool) : Cut2 := { c405 s with i := 432 }
 
+/-! ## The group's last lanes
+
+At the tail's head `c229` (`.LBB636_33`), lane `c` (R13, ghost `58`) next, with fewer than eight
+lanes left: the inner loop's frame words, registers but RDI, RAX and RCX. -/
+
+/-- The tail's registers. -/
+def regs229 : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.r9, .var 30), (.r10, .var 31), (.r12, .var 29), (.r14, nS),
+    (.r11, .var 42), (.r15, .var 44), (.rbx, .var 46), (.r13, .var 58)]
+
+def c229 (s : Bool) : Cut2 := { c306 s with i := 229, regs := regs229 }
+
 /-- The return's block (`.LBB636_183`). -/
 def c1431 : Cut2 where
   i := 1431
