@@ -17,6 +17,7 @@ defaultTargets = [
   "ProverAsmModelRingSwitch",
   "ProverAsmModelBus",
   "ProverAsmModelWhir",
+  "ProverAsmModelGkr",
 ]
 
 [leanOptions]
