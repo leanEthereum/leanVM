@@ -34,6 +34,21 @@ def pcut (i ret : Nat) : Cut :=
 
 end
 
+sym_walk wP109 := run code (jumpTable code) [] 109 (pcut 109 113).S
+sym_walk wP1441 := run code (jumpTable code) [] 1441 (pcut 1441 1447).S
+sym_walk wP1447 := run code (jumpTable code) [] 1447 (pcut 1447 1454).S
+sym_walk wP1454 := run code (jumpTable code) [] 1454 (pcut 1454 1458).S
+sym_walk wP1458 := run code (jumpTable code) [] 1458 (pcut 1458 1464).S
+sym_walk wP1464 := run code (jumpTable code) [] 1464 (pcut 1464 1470).S
+sym_walk wP1470 := run code (jumpTable code) [] 1470 (pcut 1470 1476).S
+sym_walk wP1476 := run code (jumpTable code) [] 1476 (pcut 1476 1482).S
+sym_walk wP1482 := run code (jumpTable code) [] 1482 (pcut 1482 1486).S
+sym_walk wP1486 := run code (jumpTable code) [] 1486 (pcut 1486 1489).S
+sym_walk wP1489 := run code (jumpTable code) [] 1489 (pcut 1489 1496).S
+sym_walk wP1496 := run code (jumpTable code) [] 1496 (pcut 1496 1500).S
+sym_walk wP1500 := run code (jumpTable code) [] 1500 (pcut 1500 1505).S
+sym_walk wP1505 := run code (jumpTable code) [] 1505 (pcut 1505 1509).S
+
 public section
 
 section
