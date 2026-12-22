@@ -844,16 +844,16 @@ def analyse_site(site, consts, rng):
             rest = [k for k in inputs if not known_input(k, f, x4) and not (
                 k[0] == "mem" and any(("mem", key, d + 8 * q) in f for (key, d), w in m.loads.items()
                                       if key == k[1] and d <= k[2] < d + w for q in range(w // 8)))]
-            if len(rest) != 3:
-                continue
-            for perm in itertools.permutations(range(3)):
-                fa = dict(f)
-                sa = dict(side)
-                for k, i in zip(rest, perm):
-                    fa[k], sa[k] = 1 << i, 2
-                res = simulate(site, fa, sa, tables, consts, rng, x4, acc=True)
-                if res is not None:
-                    return finish(site, fa, sa, tables, m, res, x4, consts, acc=True)
+            # Three of them; another is a load the result does not read (a dead load).
+            for three in itertools.combinations(rest, 3):
+                for perm in itertools.permutations(range(3)):
+                    fa = dict(f)
+                    sa = dict(side)
+                    for k, i in zip(three, perm):
+                        fa[k], sa[k] = 1 << i, 2
+                    res = simulate(site, fa, sa, tables, consts, rng, x4, acc=True)
+                    if res is not None:
+                        return finish(site, fa, sa, tables, m, res, x4, consts, acc=True)
     raise Unhandled("the product is added to a value the program reads")
 
 
