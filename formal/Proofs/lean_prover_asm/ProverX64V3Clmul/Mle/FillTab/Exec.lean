@@ -3,12 +3,14 @@ module
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
 public import ProverX64V3Clmul.Pool.Basic
+public import ProverX64V3Clmul.Pool.GPowers.Exec
 public import ProverAsm.Heavy
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
 public meta import ProverX64V3Clmul.Pool.Basic
+public meta import ProverX64V3Clmul.Pool.GPowers.Exec
 public meta import Bridge.ProverAsm.Statement.Runtime.Pool
 public meta import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
 
@@ -31,6 +33,7 @@ namespace ProverX64V3Clmul.Mle.FillTab
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqTable
 open ProverX64V3Clmul.Pool (slice)
+open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
 
 @[expose] public section
@@ -285,6 +288,22 @@ public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
     wExit.S0.reg .r14 = some (.load 0 216 8) ∧ wExit.S0.reg .r15 = some (.load 0 224 8) ∧
     wExit.S0.reg .rbp = some (.load 0 232 8) ∧ wExit.S0.reg .rsp = some (.ptr 0 248) ∧
     wExit.S0.mem = [] := by
+  heavy_decide
+
+/-! ## `IN_TASK`'s test and set -/
+
+/-- `IN_TASK`'s address as the walk has it: RAX plus its `@DTPOFF`. -/
+public abbrev itS : Sym := .bin .add .W64 (.reg .rax) (.label inTaskDtpoff)
+
+/-- After `IN_TASK`'s set, on each path out: RBX `IN_TASK`, the byte set, the frame untouched, the
+callee-saved registers but RBX and R15 kept. -/
+public theorem taskFacts : ∀ S ∈ [wTask.S1, wTask.S2, wTask.S3], S.reg .rbx = some itS ∧
+    S.reg .rsp = some (.ptr 0 8) ∧ S.mem = [⟨2, 0, 1, .lit 1⟩] ∧
+    keepsAll S [.rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- The task walk's leaves. -/
+public theorem taskLeaves : wTask.S0.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
 
 /-! The blocks that call a stop entry, each walked to its call. -/
