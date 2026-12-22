@@ -13,7 +13,8 @@ From the `BitFold`s built (`c883`) to the sums dispatch's head (`c1018`, `IN_TAS
 - `903`–`918`: the buffer at code `48` (ghost `82`), its capacity `n` at `56`; null to
   `.LBB220_440` and `handle_error`; `n < 2` to `.LBB220_170` (`964`, infeasible: `n ≥ 512`);
   `memset(buf, 0, 48 n - 48)` (`918`, returning at `c919`);
-- `919`–`999`: the last entry's `48` zero bytes (`972`, `973`; region `8` of `c919`, ghost `126`);
+- `919`–`999`: the registers back (`919`–`926`), the last entry's `48` zero bytes (`c970`, `972`,
+  `973`; region `8`, ghost `126`);
   `step_sums`' closure at code `576` (`&groups`, `&folds`, `committed`'s pointer and length, `&n`)
   and `&f` at `552`; the chunks' slice at `344` (the buffer, `w = min 512 n` (ghost `122`), `n`);
   `n >> 32` at `528`; `n = 0` to `.LBB220_381` (`2254`, infeasible); then `divq %rcx` (`c1000`) or,
@@ -61,15 +62,21 @@ capacity `n` at `56`. -/
 def words919 : List Write := words883 ++ foldsWords2 ++ [⟨0, 64, 8, .var 82⟩, ⟨0, 72, 8, nS⟩]
 
 /-- **After `memset`** (directive `919`): RBX `48 n`, RBP `n`, R13 table 1's slots' buffer, R14 the
-buffer, R15 `IN_TASK`'s address; region `8` the buffer's last entry (ghost `126`, born), at `lastS`. -/
+buffer, R15 `IN_TASK`'s address. -/
 def c919 : Cut2 :=
-  let c := base 919 [(.rbx, n48S), (.rbp, nS), (.r13, .var 105), (.r14, .var 82), (.r15, .var 112)]
-    words919
+  base 919 [(.rbx, n48S), (.rbp, nS), (.r13, .var 105), (.r14, .var 82), (.r15, .var 112)] words919
+
+/-- **The last entry's stores** (`.LBB220_171`, directive `970`): RAX `n`, RCX the last entry
+(`lastS`, region `8`: ghost `126`, `48` bytes, born), RDX `committed`'s length, R13 `IN_TASK`'s
+address, R14 `n`, R15 `&groups`, RBP table 1's slots' buffer. -/
+def c970 : Cut2 :=
+  let c := base 970 [(.rax, nS), (.rcx, lastS), (.rdx, .var 8), (.r13, .var 112), (.r14, nS),
+    (.r15, .ptr 0 104), (.rbp, .var 105)] words919
   let c' : Cut2 := { c with rs := rs0 ++ [(126, 48)], born := [8] }
   { c' with toCut := { c'.toCut with aliases := [(lastS, 8, 0)] } }
 
-/-- The edge into `c919` at `memset`'s return: the last entry's address. -/
-def σ919 : List (Nat × Sym) := [(126, lastS)]
+/-- The edge into `c970`: the last entry's address. -/
+def σ970 : List (Nat × Sym) := [(126, lastS)]
 
 /-- The words from the closure's stores on (`975`–`996`): `step_sums`' closure at code `576`, `&f`
 at `552`, the chunks' slice at `344`, `n >> 32` at `528`. -/
