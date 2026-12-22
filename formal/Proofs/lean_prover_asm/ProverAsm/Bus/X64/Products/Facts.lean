@@ -760,6 +760,24 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   ones : OnesG a g
   leaves : LeavesIn a m0 d.dmem
 
+/-! ## The layers -/
+
+/-- **A layer's `Vec<F192>`** at `x` (cap, pointer, length) holding `l`, its buffer a live block
+the runtime handed out during the call. -/
+def LayerAt (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (x : BitVec 64)
+    (l : List LeanVM.Parameters.E) : Prop :=
+  ∃ cap q, UsizeAt d.dmem x cap ∧ UsizeAt d.dmem (off x 8) q.toNat ∧ UsizeAt d.dmem (off x 16) l.length ∧
+    l.length ≤ cap ∧ EsAt d.dmem q l ∧ (q, 24 * cap) ∈ σ.live ∧ NewBlk σ0 m0 σ d q (24 * cap)
+
+/-- **A tree's layers' `Vec<Vec<F192>>`** with cap, pointer and length `cap`, `p`, `len` (the words
+at `672 + 24 t`, ghosts `120 + 3 t` on in `R`): `ls`, layer `j` at `p + 24 j`, the buffer a live
+block the runtime handed out during the call. -/
+def LayersAt (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (cap p len : BitVec 64)
+    (ls : List (Array LeanVM.Parameters.E)) : Prop :=
+  len.toNat = ls.length ∧ ls.length ≤ cap.toNat ∧ (p, 24 * cap.toNat) ∈ σ.live ∧
+    NewBlk σ0 m0 σ d p (24 * cap.toNat) ∧
+    ∀ j (h : j < ls.length), LayerAt σ0 m0 σ d (off p (24 * j)) ls[j].toList
+
 end
 
 end ProverAsm.Bus.X64.Products
