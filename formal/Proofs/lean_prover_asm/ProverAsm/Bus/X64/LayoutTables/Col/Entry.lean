@@ -20,7 +20,6 @@ namespace ProverAsm.Bus.X64.LayoutTables.Col
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk unm_of_kept)
 open ProverX64V3Clmul.Verifier.LayoutCol
 
 set_option Elab.async false
@@ -29,8 +28,8 @@ set_option Elab.async false
 
 /-- After the first `malloc`: the runtime at some `σ1`, and RAX (ghost 21) null with the live blocks as
 they were, or the new live block of 8 bytes. -/
-def P1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
+def P1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => d.df = false ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
     (g 21 ≠ 0 ∧ σ1.live = (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 21) 8 ∧ (g 21).toNat % 8 = 0))
 
 /-! ## Constants -/
@@ -87,12 +86,18 @@ theorem apart_frame (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) {b : BitVec 64}
 theorem entry_wf (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨⟨⟨-, -, hmapS⟩, -, -, -⟩, -, -, -, hmapR, ⟨hall, -⟩, hgot, -, hone, hgen⟩ := pre_parts hpre
-  obtain ⟨⟨hnwR, hapR⟩, -⟩ := hall (reg m0 .rdi, 24) (by simp)
-  obtain ⟨-, hnwG, hapG, hareas⟩ := hgot.1 "malloc" (by simp)
-  have hgR := hareas (reg m0 .rdi, 24) (by simp)
-  obtain ⟨-, ⟨hnwO, hapO⟩, hORo, hOG, -⟩ := hone
-  obtain ⟨-, ⟨hnwN, hapN⟩, hNR, hNG, -⟩ := hgen
+  obtain ⟨⟨⟨-, -, hmapS⟩, -, -, -, -, -⟩, -, -, -, hmapR, ⟨hall, -⟩, hgs, hgo, hone, hgen⟩ := pre_parts hpre
+  obtain ⟨⟨hnwR, hapR⟩, -, hgaR⟩ := hall (reg m0 .rdi, 24) (by simp)
+  have hmal : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
+  have hnwG := (hgs.1 _ hmal).2.1
+  have hapG : Apart (gotAddr "malloc") 8 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=
+    apart_of_pt (by decide) (by omega) fun i hi j hj he => hgo _ hmal i hi (by
+      rw [he]; unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
+  have hgR : Apart (gotAddr "malloc") 8 (reg m0 .rdi) 24 :=
+    apart_of_pt (by decide) (by decide) fun i hi j hj he =>
+      blk_not_got hgaR (by norm_num) hj hmal hi he.symm
+  obtain ⟨-, ⟨hnwO, hapO⟩, hORo, -⟩ := hone
+  obtain ⟨-, ⟨hnwN, hapN⟩, hNR, -⟩ := hgen
   have hlo := rsp_sub (x := rspOf m0) (n := 64) (by omega)
   have hfr : NoWrap (rspOf m0 - BitVec.ofNat 64 64) 72 := by unfold NoWrap; rw [hlo]; omega
   have hmapF : Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 64) 72 := fun i hi => by
@@ -119,7 +124,7 @@ theorem entry_wf (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) :
     match r, hb with
     | 0, hb => cases hb; exact hmapF
     | 1, hb => cases hb; exact hmapR
-    | 2, hb => cases hb; exact GotAt.mapped hgot (by simp)
+    | 2, hb => cases hb; exact (hgs.1 _ hmal).1.1
     | 3, hb => cases hb; exact esAt_mapped (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
     | 4, hb => cases hb; exact esAt_mapped (pre_parts hpre).2.2.2.2.2.2.2.2.2.1
   · have hro' : r ∉ [2, 3, 4] := hro
@@ -152,7 +157,7 @@ theorem const_word {a : BitVec 64} {x : E} (hx : EsAt m0.dmem a [x]) {j v : Nat}
 theorem entry_at (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) :
     At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) entry (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨-, hdf, -, -, -, -, hgot, -, hone, hgen⟩ := pre_parts hpre
+  obtain ⟨-, hdf, -, -, -, -, hgs, -, hone, hgen⟩ := pre_parts hpre
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_) hdf
   · have hb2 : ((Cut2.entry 64 [(5, 24)] labs labW 11 [2, 3, 4]).envAt k
         (entryG m0 64 labs) m0).base 2 = gotAddr "malloc" := entry_label_base (j := 0) (by decide)
@@ -164,7 +169,7 @@ theorem entry_at (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) :
       List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only at hi ⊢
     · rw [hb2, Nat.zero_add]
-      exact hgot.byte (by simp) hi
+      exact GotSlots.byte hgs (by simp [runtimeSyms]) hi
     · rw [hb3]; exact const_word hone.1 (j := 0) (by decide) (fun i hi => one_bytes 0 (by decide) i hi) i hi
     · rw [hb3]; exact const_word hone.1 (j := 1) (by decide) (fun i hi => one_bytes 1 (by decide) i hi) i hi
     · rw [hb3]; exact const_word hone.1 (j := 2) (by decide) (fun i hi => one_bytes 2 (by decide) i hi) i hi
@@ -239,23 +244,24 @@ theorem callee_stackOk (hpre : ColPre rt S σ0 m0) (hSr : Sr + 64 ≤ S) {d : Ma
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : ColPre rt S σ0 m0) (hSr : Sr + 64 ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
-    (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
-  refine ⟨callee_stackOk hpre hSr hd hk, hrt.1, hrt.2.1, fun a ha ho => ?_⟩
+    (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  obtain ⟨-, -, -, -, -, -, -, hgo, -⟩ := pre_parts hpre
+  refine ⟨callee_stackOk hpre hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi h => hgo l hl i hi (callee_stack hpre hSr hd h).1⟩
   obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
   obtain ⟨hm, hn⟩ := stack_ok hpre hs
-  rcases hrt.2.2 a ho with h | h
+  rcases hrt.2 a ho with h | h
   · exact hn h
   · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
-omit [Host] in
 /-- The runtime after a `malloc`: its invariant and live blocks, and what it owns, the entry's, what
 was not data memory then. -/
 theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtAt rt σ0 m0 σ d) :
-    RtAt rt σ0 m0 σ' d' := by
-  refine ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩
-  rcases hpost.2.2.2.2 a h with h | h | h
-  · exact hrt.2.2 a h
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) :
+    RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  rcases hpost.2.2.2.2.1 a h with h | h | h
+  · exact hrt.2 a h
   · exact .inr (unm_of_kept hk0 h)
   · exact h.elim
 
@@ -273,7 +279,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64
   have hS : 64 ≤ S := by omega
   have hA := entry_at (k := k) hpre hS
   obtain ⟨hrt0, hdf, -⟩ := pre_parts hpre
-  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, hrt0.2.2.1, fun a h => .inl h⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hstd : Std0 entry = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
@@ -284,17 +290,10 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64
     show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (kept_frame hA hstd)]
     exact BitVec.add_zero _
-  have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
-    hrt.frame (hm.sameOutside_within hA.wf (lim := [(0, 0, 64)]) (by decide +kernel)) fun a ha => by
-      obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
-      simp only [List.mem_singleton] at hq
-      subst hq
-      rw [kept_frame hA hstd, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      have hlo := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-      simp only at h1 h2
-      rw [hlo] at h1 h2
-      exact frame_not_own hpre hS hrt (by omega) (by omega)
+  have hrt1 : RtOk rt σ0 m0 σ0 st1.data :=
+    rtOk_leaf hpre hS hA hstd hm (lim := [(0, 0, 64)]) (by decide +kernel) (by decide +kernel) hrt
+      fun r hr b n hb => absurd (regions_lt (B := entry.toCut) (g' := g0 m0) hb) (by
+        simp [entry, Cut2.entry, Cut.entry, labs, gotLabs]; omega)
   have hPc := callee_rtPre hpre hSr hrsp hk1 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 5) (lim := [(0, 0, 64)])

@@ -1,0 +1,222 @@
+module
+
+public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.Rt
+public import NativeRustcX64.Hasher.Bytes
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverX64V3Clmul.Runtime.Common
+
+/-!
+# Lemmas the cut proofs of `tables`' callees share
+
+Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, the
+bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), and the runtime's
+state along a function that allocates (`RtAt`, `NewBlk`), on the runtime statement whose live blocks
+are mapped and whose GOT slots are the runtime's (`GotSlots`). The generic lemmas are those of
+`ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime statement; both should move to one
+shared module, with lane B's `WordAt.byte` (`Witness/X64/Tramp/Glue.lean`).
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+@[expose] public section
+
+theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
+    (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
+  have : n < 2 ^ 64 := by have := x.isLt; omega
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
+  omega
+
+theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
+    (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
+  rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
+
+/-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
+theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
+    (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
+    (hp : env.regions.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) : env.WFRo where
+  noWrap r b n h := hn _ (List.mem_of_getElem? h)
+  mapped r b n h := hm _ (List.mem_of_getElem? h)
+  disjointOf r r' b b' n n' _ hne h h' := by
+    obtain ⟨hr, hx⟩ := List.getElem?_eq_some_iff.mp h
+    obtain ⟨hr', hx'⟩ := List.getElem?_eq_some_iff.mp h'
+    rw [List.pairwise_iff_getElem] at hp
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+    · have := hp r r' hr hr' hlt
+      rw [hx, hx'] at this
+      exact this
+    · have := hp r' r hr' hr hlt
+      rw [hx, hx'] at this
+      unfold Apart at this
+      simp only at this
+      omega
+
+/-- What is not data memory after the entry was not then. -/
+theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
+    (h : (d.get? a).isNone) : Unm m0 a := by
+  unfold Unm
+  cases h0 : m0.dmem.get? a with
+  | none => rfl
+  | some _ =>
+    have := hk a (by rw [h0]; rfl)
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- The word whose bytes are `x`'s is `x`. -/
+theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
+  unfold word
+  rw [loadInt_of_get? d a 8 (byteOf x) h]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  simp only [Option.getD_some, this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
+
+theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
+
+/-- A `usize` from its bytes. -/
+theorem usizeAt_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : UsizeAt d a x.toNat := by
+  refine ⟨x.isLt, fun i hi => ?_⟩
+  simp only [toUInt64_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi ⊢
+  rw [List.getElem_map, List.getElem_range]
+  exact h i hi
+
+/-- A `usize`'s bytes. -/
+theorem bytes_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 n) i) := by
+  intro i hi
+  have h2 := h.2
+  simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, BytesAt, List.length_map,
+    List.length_range, List.getElem_map, List.getElem_range] at h2
+  exact h2 i hi
+
+/-- A `usize` is its word. -/
+theorem word_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    word d a = BitVec.ofNat 64 n :=
+  word_of_bytes (bytes_of_usizeAt h)
+
+/-- A `usize` in memory that agrees on its bytes. -/
+theorem UsizeAt.of_eq {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
+    (he : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    UsizeAt d' a n :=
+  ⟨h.1, fun i hi => by
+    have hl : i < 8 := by
+      simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map,
+        List.length_range] at hi
+      exact hi
+    rw [he i hl]
+    exact h.2 i hi⟩
+
+/-- A word of a region the leaf's writes give. -/
+theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
+    (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
+    ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
+      some (byteOf (v.eval env) t) := by
+  intro t ht
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
+  unfold memByte
+  rw [hw t ht]
+
+/-- Digit `i` of a little-endian sum of digits below `256`. -/
+theorem digit_sum (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
+    ((List.range n).map fun j ↦ f j * 256 ^ j).sum / 256 ^ i % 256 = f i
+  | 0, _, hi => absurd hi (Nat.not_lt_zero _)
+  | n + 1, i, hi => by
+    have hlt : ∀ n, ((List.range n).map fun j ↦ f j * 256 ^ j).sum < 256 ^ n := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ih =>
+        rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+          List.sum_singleton, Nat.pow_succ]
+        have h1 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
+        generalize 256 ^ n = X at *
+        generalize f n * X = Y at *
+        omega
+    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+    by_cases hin : i = n
+    · subst hin
+      rw [Nat.add_mul_div_right _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)),
+        Nat.div_eq_of_lt (hlt i), Nat.zero_add, Nat.mod_eq_of_lt (hf i)]
+    · have hi' : i < n := by omega
+      have hp : 256 ^ n = 256 ^ i * 256 ^ (n - i) := by
+        rw [← Nat.pow_add]; congr 1; omega
+      obtain ⟨e, he⟩ : ∃ e, n - i = e + 1 := ⟨n - i - 1, by omega⟩
+      have hq : f n * 256 ^ n = 256 ^ i * (256 * (256 ^ e * f n)) := by
+        rw [hp, he, Nat.pow_succ, Nat.mul_comm (256 ^ e) 256, Nat.mul_comm (f n), Nat.mul_assoc, Nat.mul_assoc 256]
+      rw [hq, Nat.add_mul_div_left _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)), Nat.add_mul_mod_self_left]
+      exact digit_sum f hf n i hi'
+
+/-- **A byte of a word**: byte `i` of a word `v` at `a` is digit `i` of `v`. -/
+theorem WordAt.byte {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) {i : Nat}
+    (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (UInt8.ofNat (v / 256 ^ i)) := by
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h.1 i hi)
+  rw [hb]
+  have hsum := h.2
+  unfold wordOf at hsum
+  have hf : ∀ j, ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat < 256 := fun j ↦ UInt8.toNat_lt _
+  have hd := digit_sum (fun j ↦ ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat) hf n i hi
+  rw [hsum, hb] at hd
+  simp only [Option.getD_some] at hd
+  congr 1
+  apply UInt8.toNat_inj.mp
+  rw [← hd]
+  simp
+
+/-- **A GOT slot's bytes**: the runtime's slot of `l` holds `l`'s address. -/
+theorem GotSlots.byte [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    d.get? (gotAddr l + BitVec.ofNat 64 i) = some (byteOf (Kraken.Labels.label! l).toBitVec i) := by
+  rw [WordAt.byte (h.1 l hl).1 hi, byteOf, show 256 ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
+
+/-- Two ranges that do not wrap and share no byte are apart. -/
+theorem apart_of_pt {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
+    (h : ∀ i < n, ∀ j < l, b + BitVec.ofNat 64 i ≠ c + BitVec.ofNat 64 j) : Apart b n c l := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hl hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  exact h i hi j hj hj'
+
+/-! ## The runtime along a function -/
+
+/-- The runtime at `σ` in `d`: its state (`RtAt`), and its memory what it owned at the entry or was
+not data memory then. -/
+def RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop :=
+  RtAt rt σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+
+/-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
+runtime's at the entry or not data memory then, and not the runtime's now. -/
+def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
+    (n : Nat) : Prop :=
+  Mapped d.dmem b n ∧ NoWrap b n ∧
+    ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
+      ¬σ.own (b + BitVec.ofNat 64 i)
+
+variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
+
+/-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots'. -/
+theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
+  ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.2.2 hs hg⟩, h.2⟩
+
+omit [Kraken.Labels] in
+/-- `NewBlk` across writes that keep data memory. -/
+theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
+    (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables

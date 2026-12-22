@@ -19,7 +19,6 @@ namespace ProverAsm.Bus.X64.LayoutTables.Col
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk usizeAt_of_bytes)
 open ProverX64V3Clmul.Verifier.LayoutCol
 
 set_option Elab.async false
@@ -135,7 +134,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
   have hb5 : (blk2.envAt k g st.data).regions[5]? = some (g 21, 8) := rfl
   have hb6 : (blk2.envAt k g st.data).regions[6]? = some (g 22, 544) := rfl
   have hblk : ∀ r, 5 ≤ r → ∀ b n, (blk2.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬σ2.own (b + BitVec.ofNat 64 i) := fun r hr b n hb i hi => by
+      n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ2.own (b + BitVec.ofNat 64 i) := fun r hr b n hb => by
     have hr7 : r < 7 := by
       have := regions_lt (B := blk2.toCut) (g' := g) hb
       have : blk2.rs.length = 7 := rfl
@@ -143,17 +142,17 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     rcases (show r = 5 ∨ r = 6 by omega) with rfl | rfl
     · rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact (hnb1.2.2 i hi).2
+      exact blk_ok hrt (by norm_num) (by rw [hl]; simp) hnb1
     · rw [hb6, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact (hnb2.2.2 i hi).2
+      exact blk_ok hrt (by norm_num) (by rw [hl]; simp) hnb2
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlk2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hrt' : RtAt rt σ0 m0 σ2 st'.data :=
-    hrt.frame (hm.sameOutside_within hA.wf (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel))
-      (lim_not_own hpre hS hA hstd (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) hrt hblk)
+  have hrt' : RtOk rt σ0 m0 σ2 st'.data :=
+    rtOk_leaf hpre hS hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
+      hrt hblk
   -- the result's words
   have r0 := usize_leaf (off := 0) (v := .ptr 6 0) hm hb1 (by decide) (by decide +kernel)
   have r8 := usize_leaf (off := 8) (v := .lit 0) hm hb1 (by decide) (by decide +kernel)
@@ -230,11 +229,11 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
           | ⟨2, _⟩ => show UsizeAt _ (g 22 + BitVec.ofNat 64 272 + BitVec.ofNat 64 16) (g 25).toNat
                       rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact l288
   -- the return
-  refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1, hrt'.2.1,
-    exit_frame hpre hS hA hstd (by decide +kernel) e4, fun a h => ?_⟩,
+  refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
+    exit_frame hpre hS hA hstd (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩,
     (df_leaf hm).trans hdf⟩)
-  · rcases hrt'.2.2 a h with h | h
+  · rcases hrt'.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)
   · rw [leaf_entries]; rfl
@@ -242,7 +241,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨handed_of hpre hnb2 hk, handed_of hpre hnb1 hk⟩
   · rw [leaf_blocks]
-    have hd := hrt'.2.1.2
+    have hd := hrt'.1.2.1.2.1
     unfold LiveDisjoint at hd
     rw [hl, List.pairwise_cons] at hd
     refine List.pairwise_cons.mpr ⟨fun b hb => ?_, List.pairwise_singleton _ _⟩

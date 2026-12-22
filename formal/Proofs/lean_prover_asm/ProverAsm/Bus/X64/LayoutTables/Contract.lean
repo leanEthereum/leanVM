@@ -2,7 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Bus.Layout
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Model.Layout.Verifier.Tables
 
 /-!
@@ -214,10 +214,6 @@ def NewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List (BitV
 section
 variable [Host]
 
-/-- The C functions `tables`'s code calls through their GOT slots: `finish_grow`'s (`LayoutOf.reserveGot`),
-`memset` and `memmove`. -/
-def tablesGot : List Label := LayoutOf.reserveGot ++ ["memset", "memmove"]
-
 /-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: RDI the 24 bytes of the result, RSI
 and RDX the operands `x` and `y`; the three off the stack. -/
 def EMulPre (S : Nat) (x y : E) (m : MachineData) : Prop :=
@@ -255,12 +251,12 @@ def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
 /-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
 of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
 RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
-address not the runtime's; the GOT slot of `malloc`; `E::ONE` and `E::GEN`; the direction flag clear. -/
+address not the runtime's; `E::ONE` and `E::GEN`; the direction flag clear. The runtime's GOT slots, `malloc`'s
+among them, are `RtPre`'s. -/
 def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
     (reg m .rdx).toNat ≤ 1 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
-    LayoutOf.GotOwn σ S [(reg m .rdi, 24)] ["malloc"] m ∧
-    ConstsAt σ S [(reg m .rdi, 24), (gotAddr "malloc", 8)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
@@ -278,10 +274,10 @@ def ColSpec (rt : Runtime) (S : Nat) : Prop :=
 def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
 /-- `tables()`'s precondition: RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the
-stack; the return address not the runtime's; the GOT slots of `tablesGot`; the direction flag clear. -/
+stack; the return address not the runtime's; the direction flag clear. The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    Regions σ m S [(reg m .rdi, 24)] ∧ LayoutOf.GotOwn σ S [(reg m .rdi, 24)] tablesGot m ∧ m.df = false
+    Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

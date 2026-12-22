@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.LayoutTables.Kit
 
 /-!
 # `col`: memory and the entry state
@@ -21,7 +21,6 @@ namespace ProverAsm.Bus.X64.LayoutTables.Col
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
 
 set_option Elab.async false
 
@@ -59,23 +58,20 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A constant's facts. -/
 def ConstOk (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) (x : E) : Prop :=
-  EsAt m0.dmem a [x] ∧ OffStack m0 S a 24 ∧ Apart a 24 (reg m0 .rdi) 24 ∧
-    Apart a 24 (gotAddr "malloc") 8 ∧ ∀ i < 24, ¬ σ0.own (off a i)
+  EsAt m0.dmem a [x] ∧ OffStack m0 S a 24 ∧ Apart a 24 (reg m0 .rdi) 24 ∧ ∀ i < 24, ¬ σ0.own (off a i)
 
 /-- The entry state, unpacked. -/
 theorem pre_parts (hpre : ColPre rt S σ0 m0) :
     RtPre rt S σ0 m0 ∧ m0.df = false ∧ (rspOf m0).toNat % 16 = 8 ∧ (reg m0 .rdx).toNat ≤ 1 ∧
       Mapped m0.dmem (reg m0 .rdi) 24 ∧ Regions σ0 m0 S [(reg m0 .rdi, 24)] ∧
-      GotAt m0 S [(reg m0 .rdi, 24)] ["malloc"] ∧ (∀ i < 8, ¬ σ0.own (off (gotAddr "malloc") i)) ∧
+      GotSlots σ0 m0.dmem ∧ GotOffStack m0 S ∧
       ConstOk σ0 S m0 oneAddr (eNew 1 0 0) ∧ ConstOk σ0 S m0 genAddr eGen := by
-  obtain ⟨h1, hdf, h16, -, hrdx, hmap, hrs, ⟨hgot, hgown⟩, hc⟩ := hpre
+  obtain ⟨h1, hdf, h16, -, hrdx, hmap, hrs, hc⟩ := hpre
   have h1c := hc (oneLabel, eNew 1 0 0) (by simp)
   have h2c := hc (genLabel, eGen) (by simp)
-  exact ⟨h1, hdf, h16, hrdx, hmap, hrs, hgot, hgown "malloc" (by simp),
-    ⟨h1c.1, h1c.2.1, h1c.2.2.1 (reg m0 .rdi, 24) (by simp), h1c.2.2.1 (gotAddr "malloc", 8) (by simp),
-      h1c.2.2.2⟩,
-    ⟨h2c.1, h2c.2.1, h2c.2.2.1 (reg m0 .rdi, 24) (by simp), h2c.2.2.1 (gotAddr "malloc", 8) (by simp),
-      h2c.2.2.2⟩⟩
+  exact ⟨h1, hdf, h16, hrdx, hmap, hrs, h1.2.2.2.2.1, h1.2.2.2.2.2,
+    ⟨h1c.1, h1c.2.1, h1c.2.2.1 (reg m0 .rdi, 24) (by simp), h1c.2.2.2⟩,
+    ⟨h2c.1, h2c.2.1, h2c.2.2.1 (reg m0 .rdi, 24) (by simp), h2c.2.2.2⟩⟩
 
 theorem pre_rt (hpre : ColPre rt S σ0 m0) : RtPre rt S σ0 m0 := (pre_parts hpre).1
 
@@ -89,7 +85,7 @@ theorem stack_ok (hpre : ColPre rt S σ0 m0) {a : BitVec 64} (h : scratchRet m0 
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2 a h⟩
+  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -174,20 +170,20 @@ theorem esAt_mapped {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) : M
 theorem res_mine (hpre : ColPre rt S σ0 m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, hmap, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown⟩ := hall (reg m0 .rdi, 24) (by simp)
+  obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rdi, 24) (by simp)
   exact mine_of_region hpre hmap hoff hown hi
 
 /-- **The GOT slot is the function's to read.** -/
 theorem got_mine (hpre : ColPre rt S σ0 m0) {i : Nat} (hi : i < 8) :
     Mine σ0 S m0 (gotAddr "malloc" + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, hgot, hgown, -⟩ := pre_parts hpre
-  obtain ⟨-, hnw, hap, -⟩ := hgot.1 "malloc" (by simp)
-  exact mine_of_region hpre (GotAt.mapped hgot (by simp)) ⟨hnw, hap⟩ hgown hi
+  obtain ⟨-, -, -, -, -, -, hgs, hgo, -⟩ := pre_parts hpre
+  have hm : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
+  exact ⟨by rw [GotSlots.byte hgs hm hi]; rfl, (hgs.1 _ hm).2.2 i hi, hgo _ hm i hi⟩
 
 /-- **A constant is the function's to read.** -/
 theorem const_mine (hpre : ColPre rt S σ0 m0) {a : BitVec 64} {x : E} (hc : ConstOk σ0 S m0 a x)
     {i : Nat} (hi : i < 24) : Mine σ0 S m0 (a + BitVec.ofNat 64 i) :=
-  mine_of_region hpre (esAt_mapped hc.1) hc.2.1 hc.2.2.2.2 hi
+  mine_of_region hpre (esAt_mapped hc.1) hc.2.1 hc.2.2.2 hi
 
 /-! ## Dirty ranges -/
 
@@ -289,7 +285,7 @@ theorem reg0_cases (hpre : ColPre rt S σ0 m0)
       (0 < i ∧ 0 < n ∧ NoWrap b n ∧ ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) := by
   obtain ⟨h17, h5, h18, h19, h20⟩ := base0 hA hc
   rw [region_get hc hi] at h
-  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, hgot, -, hone, hgen⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, hgs, -, hone, hgen⟩ := pre_parts hpre
   match i, hi with
   | 0, _ =>
     simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
@@ -307,7 +303,7 @@ theorem reg0_cases (hpre : ColPre rt S σ0 m0)
       Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     rw [h18]
-    exact .inr ⟨by decide, by decide, (hgot.1 "malloc" (by simp)).2.1, fun j hj => got_mine hpre hj⟩
+    exact .inr ⟨by decide, by decide, (hgs.1 "malloc" (by simp [runtimeSyms])).2.1, fun j hj => got_mine hpre hj⟩
   | 3, _ =>
     simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at h
@@ -323,26 +319,25 @@ theorem reg0_cases (hpre : ColPre rt S σ0 m0)
 
 /-! ## The runtime along the function -/
 
-omit [Host] in
 /-- The runtime owns no byte the function only reads. -/
-theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
+theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
     (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
-  (hrt.2.2 a ho).elim h.2.1 h.not_unm
+  (hrt.2 a ho).elim h.2.1 h.not_unm
 
 /-- The runtime owns no frame byte. -/
 theorem frame_not_own (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) {σ : RtState}
-    {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
+    {d : MachineData} (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 64 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a :=
   fun ho => by
     obtain ⟨hm, hn, -⟩ := frame_ok hpre hS h1 h2
-    rcases hrt.2.2 a ho with h | h
+    rcases hrt.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- **The regions every cut has are not the runtime's.** -/
 theorem reg0_not_own (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
-    {σ : RtState} {d' : MachineData} (hrt : RtAt rt σ0 m0 σ d') {i : Nat} (hi : i < 5)
+    {σ : RtState} {d' : MachineData} (hrt : RtOk rt σ0 m0 σ d') {i : Nat} (hi : i < 5)
     {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) {j : Nat} (hj : j < n) :
     ¬σ.own (b + BitVec.ofNat 64 j) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -352,6 +347,73 @@ theorem reg0_not_own (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
       by rw [toNat_add_ofNat _ _ (by omega), hlo]
     exact frame_not_own hpre hS hrt (by rw [hfr]; omega) (by rw [hfr]; omega)
   · exact mine_not_own hrt (hmine j hj)
+
+/-- A block apart from the GOT slots holds none of their bytes. -/
+theorem blk_not_got {b : BitVec 64} {n : Nat} (hga : GotApart b n) (hn : n < 2 ^ 64) {j : Nat}
+    (hj : j < n) {l : Label} (hl : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) :
+    b + BitVec.ofNat 64 j ≠ gotAddr l + BitVec.ofNat 64 t := fun he =>
+  hga l hl t ht (by rw [← he]; unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
+
+/-- **The frame and the result hold no GOT slot's byte.** -/
+theorem reg01_not_got (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
+    {i : Nat} (hi : i < 2) {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n))
+    {j : Nat} (hj : j < n) {l : Label} (hl : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) :
+    b + BitVec.ofNat 64 j ≠ gotAddr l + BitVec.ofNat 64 t := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, -, hgo, -⟩ := pre_parts hpre
+  rcases reg0_cases hpre hA hc (by omega) h with ⟨-, rfl, rfl⟩ | ⟨hi0, -, -, -⟩
+  · have hlo := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+    have hfr : (rspOf m0 - BitVec.ofNat 64 64 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - 64 + j :=
+      by rw [toNat_add_ofNat _ _ (by omega), hlo]
+    intro he
+    exact hgo l hl t ht (he ▸ frame_stack hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega))
+  · obtain rfl : i = 1 := by omega
+    rw [region_get hc (by decide)] at h
+    simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    rw [(base0 hA hc).2.1]
+    exact blk_not_got (hall (reg m0 .rdi, 24) (by simp)).2.2 (by norm_num) hj hl ht
+
+/-- **A leaf's ranges, on the frame, the result or a block, hold neither the runtime's memory nor a
+GOT slot's byte.** -/
+theorem lim_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    {lim : List (Nat × Nat × Nat)}
+    (hl : (lim.all fun q => (decide (q.1 < 2) || decide (5 ≤ q.1)) &&
+      decide (q.2.2 ≤ sizeAt c.toCut q.1)) = true)
+    {σ : RtState} {d' : MachineData} (hrt : RtOk rt σ0 m0 σ d')
+    (hblk : ∀ r, 5 ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) →
+      n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i)) :
+    ∀ a, InLim (c.envAt k g st.data) lim a →
+      ¬σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t := by
+  intro a ⟨q, hq, b, sz, hb, h1, h2⟩
+  have hle := List.all_eq_true.mp hl q hq
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hle
+  have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+  rw [sizeAt_of hb'] at hle
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+  rcases hle.1 with h2 | h5
+  · exact ⟨reg0_not_own hpre hS hA hc hrt (by omega) hb hi,
+      fun l hl t ht => reg01_not_got hpre hS hA hc h2 hb hi hl ht⟩
+  · obtain ⟨hn, hga, hown⟩ := hblk q.1 h5 b sz hb
+    exact ⟨hown i hi, fun l hl t ht => blk_not_got hga hn hi hl ht⟩
+
+/-- **The runtime across a leaf** whose writes are on the frame, the result or blocks. -/
+theorem rtOk_leaf (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {Sy : SState}
+    {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : (lim.all fun q => (decide (q.1 < 2) || decide (5 ≤ q.1)) &&
+      decide (q.2.2 ≤ sizeAt c.toCut q.1)) = true)
+    {σ : RtState} (hrt : RtOk rt σ0 m0 σ st.data)
+    (hblk : ∀ r, 5 ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) →
+      n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i)) :
+    RtOk rt σ0 m0 σ st'.data :=
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+    (fun a h => (lim_ok hpre hS hA hc hl hrt hblk a h).1)
+    (fun l hl' t ht h => (lim_ok hpre hS hA hc hl hrt hblk _ h).2 l hl' t ht rfl)
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) :
