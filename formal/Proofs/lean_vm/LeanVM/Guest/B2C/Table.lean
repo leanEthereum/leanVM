@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.CheckSound
 import LeanVM.Guest.CoreIds
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

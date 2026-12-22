@@ -6,10 +6,11 @@ public import NativeRustcVm.Field.Rust
 /-!
 # `field.rs`'s products as symbolic values (x86-64)
 
-`Field.clmulLow`, `reduce` and `spread` (`NativeRustcVm.Field.Rust`) built as symbolic values of
-their arguments (`clmulLowS`, `reduceS`, `spreadS`), and a bit reversal as x86 code computes one
-(`revS`), each evaluating to the transcription of the arguments' values (`eval_clmulLowS`,
-`eval_reduceS`, `eval_spreadS`, `eval_revS`), for `Lin.check` to compare with rustc's.
+`Field.clmulLow` (`Common.Clmul.Rust`), `reduce` and `spread` (`NativeRustcVm.Field.Rust`) built as
+symbolic values of their arguments (`clmulLowS`, `reduceS`, `spreadS`), and a bit reversal as x86
+code computes one (`revS`), each evaluating to the transcription of the arguments' values
+(`eval_clmulLowS`, `eval_reduceS`, `eval_spreadS`, `eval_revS`), for `Lin.check` to compare with
+rustc's.
 -/
 
 namespace NativeRustcVmX64.Field

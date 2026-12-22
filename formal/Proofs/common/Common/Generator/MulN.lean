@@ -1,14 +1,13 @@
 /-
-  LeanVM.Parameters.MulN
+  Common.Generator.MulN
 
   The product of `K` on its words in `ℕ`, for the kernel.
 -/
 
 module
 
-import LeanVM.Parameters.Field
-public import LeanVM.Parameters.MulNBits
-import LeanVM.Parameters.MulNPoly
+public import Common.Generator.MulNBits
+import Common.Generator.MulNPoly
 public import Spec.Field
 public import Common.FieldLaws
 import Common.FieldBridgeK
@@ -112,7 +111,8 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
 `ℕ`, rather than bit by bit through `BitVec`. -/
 theorem K.mul_eq_ofBits_mulN (a b : K) :
     a * b = K.ofBits (mulN a.toBitVec.toNat b.toBitVec.toNat) := by
-  rw [ofBits_mulN, K.ofBits_toNat, K.ofBits_toNat]
+  rw [ofBits_mulN]
+  congr 1 <;> exact K.ext (by simp)
 
 end
 

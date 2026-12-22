@@ -14,7 +14,7 @@ import LeanVM.Guest.Memory.Restrict
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Memory.Size
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases

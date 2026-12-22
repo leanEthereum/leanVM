@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Value.Tower
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring

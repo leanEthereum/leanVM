@@ -12,7 +12,7 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 public import LeanVM.Protocol.EndToEnd.Complete.Small
 import LeanVM.Arithmetization.Completeness.Satisfied
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Facts.CommittedSize
 import Common.Log2Ceil
 

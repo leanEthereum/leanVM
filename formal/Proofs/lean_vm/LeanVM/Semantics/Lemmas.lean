@@ -8,7 +8,7 @@
 module
 
 public import Spec.LeanIsa
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FinCases
