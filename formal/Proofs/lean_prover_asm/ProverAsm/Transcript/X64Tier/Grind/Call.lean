@@ -84,9 +84,9 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   inTask : WordAt c.m0.dmem c.it 1 0
   itReads : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it
   itGot : GotApart c.it 1
-  itVt : Commit.X64.RegionsApart [(c.it, 1)] (vtableRegions grindVtables)
+  itVt : Commit.X64.RegionsApart [(c.it, 1)] (vtableRegions (dispatchVtables grindVtables))
   w0 : ∃ w0, WordAt c.m0.dmem c.cell 8 w0 ∧ w0 < c.T
-  vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions grindVtables)
+  vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions (dispatchVtables grindVtables))
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
 

@@ -169,7 +169,7 @@ writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The cl
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
-/-- The vtable `grind`'s dispatch publishes, with its closure (`vtableRegions`). -/
+/-- The vtable `grind`'s dispatch publishes, with its closure (`dispatchVtables`). -/
 def grindVtables : List (Label × Label) := [(grindVtableLabel, grindClaimSym)]
 
 /-! ## `ProverState::grind` -/
@@ -214,9 +214,10 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ ¬ PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + dtpoff) ∧
-    GotApart (tb + dtpoff) 1 ∧ Commit.X64.RegionsApart [(tb + dtpoff, 1)] (vtableRegions grindVtables) ∧
+    GotApart (tb + dtpoff) 1 ∧
+    Commit.X64.RegionsApart [(tb + dtpoff, 1)] (vtableRegions (dispatchVtables grindVtables)) ∧
     (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T) ∧
-    RodataSafe σ p wp T m.dmem (vtableRegions grindVtables) ∧
+    RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtables)) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
         sc.regions T) q ∧ ¬ σ.own q

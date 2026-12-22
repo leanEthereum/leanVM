@@ -864,8 +864,8 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     fun q ⟨r, hr, hin⟩ hv ↦ by
       rw [List.mem_singleton] at hr
       subst hr
-      rw [show vtableRegions grindVtables = [(0x1500#64, 48)] by
-        simp [vtableRegions, grindVtables, vtable_eq]; rfl] at hv
+      rw [show vtableRegions (dispatchVtables grindVtables) = [(0x1500#64, 48)] by
+        simp [vtableRegions, dispatchVtables, grindVtables, vtable_eq]; rfl] at hv
       exact not_inRegions_of _ hin _ (by decide +kernel) hv,
     ⟨0, wordIdx 26 rfl rfl, by omega⟩,
     fun r hr i hi ↦ by
