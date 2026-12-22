@@ -269,10 +269,17 @@ segment goes into `MergeInvG` (Step.lean), proved at the start and kept by the s
   u.links a → b ∈ t.links a ∨ (own a ∧ b ∈ y.seg.links a) ∨ link a b or link b a ∈ events`.
 - The link events in the strong form: at the walk's end, a link event whose first cell was written
   was followed by a put event on the other cell (not own) or `ownEq` (own).
-Rather than a fourth `SegSim` round (every C lemma again), keep such facts in a second relation
-`SegHist ctx u y` with its own per-operation lemmas, and `Simulates (SegEsc ctx) (SegSim ctx ⊓
-SegHist ctx)` from `segSimulates` and those lemmas (a `Simulates.and` combinator in
-`Simulate.lean`).
+Rather than a fourth `SegSim` round (every C lemma again), such facts go in a second relation,
+`SegHist ctx u y` (`SegHist.lean`: `serialLinks`), with its own per-operation lemmas:
+
+```lean
+theorem segHist_keeps (ctx : SegCtx T) : KeepsWith (SegEsc ctx) (SegSim ctx) (SegHist ctx)
+```
+
+then `(segSimulates ctx).and (segHist_keeps ctx) : Simulates (SegEsc ctx) (fun u y ↦ SegSim ctx
+u y ∧ SegHist ctx u y)` (`Simulates.and`, `Simulate.lean`), and `segWalk_sim` takes any relation.
+At the start `SegHist` holds with `u = t` (`serialLinks` by its first case). `hspec` then follows at
+the walk's end from `SegSim.spec`, `serialLinks`, `hR0e` and the events.
 
 ## Facts to use
 
