@@ -43,7 +43,7 @@ runtime's, none of the outer memory. -/
 theorem frame_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {i : Nat} (hi : i < fsz + 72) :
     (m0.dmem.get? (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i)).isSome ∧
       ¬σ0.own (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) ∧
-      ¬Out σ0 S m0 (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
+      ¬Out σ0 S pool wp T sc m0 (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by
   have hx := (start_facts h hS).1 _ List.mem_cons_self
   exact ⟨hx.2.1 i hi, fun ho => hx.2.2 i hi (.inl ho), hx.2.2 i hi⟩
 
@@ -65,7 +65,7 @@ theorem callee_stack (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr 
 
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem callee_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {p : BitVec 64} (hp : scratch d Sr p) : Out σ0 S m0 p := by
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {p : BitVec 64} (hp : scratch d Sr p) : Out σ0 S pool wp T sc m0 p := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
   have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
@@ -74,7 +74,7 @@ theorem callee_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
     rw [toNat_sub_ofNat (by omega), hf]
   rw [inRange_iff (by omega), h3] at hp
-  refine .inr ?_
+  refine .inr (.inl ?_)
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
@@ -139,22 +139,23 @@ theorem callee_rtPre (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr 
 end
 
 section
-variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+  {m0 : MachineData}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The frame's base**: `fsz` below the entry's RSP. -/
-theorem base17 (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
+theorem base17 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- Region 0 of a cut whose first region is the frame. -/
-theorem region0 (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {d : MachineData} :
+theorem region0 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {d : MachineData} :
     (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, h0, Option.map_some, base17 hA]
 
 /-- **A call leaf's RSP** (the return slot, offset 0 of the frame): the callee's entry, `fsz` below the entry's. -/
-theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
+theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
     {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) (hr : Sy.reg .rsp = some (.ptr 0 0)) :
     rspOf d = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [show rspOf d = _ from hm.regs .rsp _ hr]
@@ -165,18 +166,18 @@ theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = 
 /-- **A call into the runtime from a cut**, entered at the frame's base with `Sr` bytes of stack, the runtime at
 `σ`: its effect (`CallEff`), when each byte of the cut's regions is none of the runtime's and is the frame's or off
 the entry's stack, and the gift `G` is outer memory or was not data memory. -/
-theorem rt_call_eff [Kraken.Labels] {rt : Runtime} {Sr T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem rt_call_eff {rt : Runtime} {Sr : Nat} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
     (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
     {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data) {G : BitVec 64 → Prop} {d2 : MachineData}
-    (hpost : RtPost rt Sr σ σ' G st1.data d2) (hG : ∀ p, G p → Out σ0 S m0 p ∨ Unm m0 p)
+    (hpost : RtPost rt Sr σ σ' G st1.data d2) (hG : ∀ p, G p → Out σ0 S pool wp T sc m0 p ∨ Unm m0 p)
     (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬G (b + BitVec.ofNat 64 i))
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) ∧ (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)} :
-    CallEff (c.envAt k g st.data) (Out σ0 S m0) m0 B g' p clim
+    CallEff (c.envAt k g st.data) (Out σ0 S pool wp T sc m0) m0 B g' p clim
       (fun q => σ.own q ∨ scratch st1.data Sr q ∨ G q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   refine CallEff.of_rtpost hpost hk0 (fun q hq => (hrt.2.2 q hq).imp_left .inl)
@@ -198,9 +199,9 @@ theorem rt_call_eff [Kraken.Labels] {rt : Runtime} {Sr T : Nat} {pool wp cell : 
 
 /-- **A byte of the frame's range below the return address** (`(0, 0, fsz)` of a cut whose region 0 is the frame) is
 the entry's stack and none of the runtime's at the entry. -/
-theorem frame_lim {rt : Runtime} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem frame_lim {rt : Runtime} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {d : MachineData}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {d : MachineData}
     {p : BitVec 64} (hp : InLim (c.envAt k g d) [(0, 0, fsz)] p) :
     scratchRet m0 S p ∧ (m0.dmem.get? p).isSome ∧ ¬σ0.own p := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
@@ -223,9 +224,9 @@ theorem frame_lim {rt : Runtime} {T : Nat} {pool wp cell : BitVec 64} {sc : Scra
   omega
 
 /-- **The runtime across a leaf that writes only the frame below the return address.** -/
-theorem rtAt_leaf {rt : Runtime} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem rtAt_leaf {rt : Runtime} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, fsz)] = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
   hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
@@ -235,7 +236,7 @@ theorem rtAt_leaf {rt : Runtime} {T : Nat} {pool wp cell : BitVec 64} {sc : Scra
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
 /-- The runtime at the entry. -/
-theorem rtAt_entry {rt : Runtime} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem rtAt_entry {rt : Runtime} {cell : BitVec 64}
     {a : BalanceArgs} (h : BalancePre rt S σ0 T pool wp cell sc a m0) : RtAt rt σ0 m0 σ0 m0 :=
   ⟨(pre_rt h).2.1, ⟨(pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun _ h => .inl h⟩
 

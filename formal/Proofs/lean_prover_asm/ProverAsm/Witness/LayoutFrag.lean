@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Layout.X64
 public import ProverAsm.Witness.Commit
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The witness build's fragments' preconditions hold
@@ -94,9 +95,8 @@ theorem gotSlotsL : GotSlots σL dmL :=
 /-- The regions `layout_of`'s call reads and writes, the result and the words read, at `sL`. -/
 theorem regionsL_eq : [(proveLayoutOfLoc.layout sL, 208), (proveLayoutOfLoc.rowsArg sL, 48),
       (proveLayoutOfLoc.result sL, 16)] ++ proveLayoutOfLoc.reads sL =
-    [(0x100980, 208), (0x1001E0, 48), (0x220000, 16), (0x200010, 8), (0x210018, 8), (0x210050, 8),
-      (0x210070, 8), (0x210090, 8), (0x2100B0, 8), (0x2100D0, 8), (0x2100F0, 8)] := by
-  simp only [proveLayoutOfLoc, rowCountAt, execAt_sL, frameAt, off, rsp_sL]
+    [(0x100980, 208), (0x1001E0, 48), (0x220000, 16), (0x200010, 8), (0x210018, 224)] := by
+  simp only [proveLayoutOfLoc, execReads, execAt_sL, frameAt, off, rsp_sL]
   decide
 
 theorem frameL_eq : proveLayoutOfLoc.frame sL = [(0x100000, 144), (0x100098, 40), (0x1000C8, 2688)] := by
@@ -114,27 +114,36 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
         fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ _ h ↦ h, gotSlotsL,
-      by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_⟩
+      by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_, ?_, ?_, ?_⟩
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in) (fun _ ↦ statics_in addr_topology addr_pool)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
   · intro r hr
-    simp only [proveLayoutOfLoc, execAt_sL, List.mem_cons, List.mem_map, List.mem_range] at hr
-    rcases hr with rfl | rfl | ⟨t, ht, rfl⟩
+    simp only [proveLayoutOfLoc, execReads, execAt_sL, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
     · exact mapped_at (holdL 2 (by decide)) 16 8 (by decide)
-    · exact mapped_at h3 24 8 (by decide)
-    · simp only [rowCountAt, execAt_sL, off]
-      exact mapped_at h3 (80 + 32 * t) 8
-        (by simp only [List.length_append, List.length_replicate, NativeRustc.length_wordBytes]; omega)
+    · exact mapped_at h3 24 224 (by decide)
   · rw [regionsL_eq]
     exact regions_of sL 0 _ (by decide) (by decide) (by decide)
-  · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
+  · rw [show proveLayoutOfLoc.result sL = 0x220000 from rfl, rsp_sL]
     have := congrArg List.tail (congrArg List.tail (congrArg List.tail regionsL_eq))
     simp only [List.cons_append, List.tail_cons, List.nil_append] at this
     rw [this]
     exact regionsApart_of _ _ (by decide)
+  · show (wordOf dmL (off progL 16) 8).log2 ≤ 32
+    have hp2 : HoldsAt dmL progL (z 16 ++ w 1) := holdL 2 (by decide)
+    rw [wordOf_at hp2 16 8 (by decide)]
+    decide
+  · show (wordOf dmL (off (execAt sL) 24) 8).log2 ≤ 32
+    rw [execAt_sL, wordOf_at h3 24 8 (by decide)]
+    decide
+  · intro i hi
+    simp only [proveLayoutOfLoc, Vector.getElem_ofFn]
+    show wordOf dmL (off (execAt sL) (80 + 32 * i)) 8 ≤ 2 ^ 30
+    rw [execAt_sL]
+    interval_cases i <;> (rw [wordOf_at h3 _ 8 (by decide)]; decide)
 
 end ProverAsm.Witness.LayoutFrag
 

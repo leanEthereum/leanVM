@@ -41,13 +41,13 @@ theorem scratch_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr 
 /-- An input byte: data memory at the entry, none of the runtime's then, off the entry's stack. -/
 theorem input_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     (m0.dmem.get? p).isSome ∧ ¬σ0.own p ∧ ¬scratchRet m0 S p := by
-  obtain ⟨-, hno, -, hsc, hmp⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
   exact ⟨hmp, hno, hsc⟩
 
 /-- **The state's facts across a leaf** that writes `LimOk` ranges; the blocks' bytes outside them kept. -/
 theorem StateOk.leaf [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
-    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S m0) H A P g st)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
     (hreg : RegOk σ0 S m0 A E g L) (hs : StateOk rt S σ0 m0 a X σ L g st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) {g' : Nat → BitVec 64}

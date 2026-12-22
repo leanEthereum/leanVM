@@ -32,14 +32,14 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- A GOT region's base is its slot's address. -/
-theorem got_base (hA : At2 k m0 fsz (Out σ0 S m0) H A P g st) {l : Label} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem got_base (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st) {l : Label} {r : Nat} {b : BitVec 64} {n : Nat}
     (hl : A.labels.lookup (gotLabel l) = some r) (hb : (A.regions g)[r]? = some (b, n)) : b = gotAddr l := by
   have hb' : (A.envAt k g st.data).regions[r]? = some (b, n) := hb
   rw [← Env.base_eq hb']
   exact hA.m.labels _ _ hl
 
 /-- **`c0`'s regions**, in a cut that starts with them: the frame, or the entry's bytes. -/
-theorem c0_reg (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hA : At2 k m0 fsz (Out σ0 S m0) H A P g st)
+theorem c0_reg (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
     {ext : List (Nat × Nat)} (hrs : A.rs = c0.rs ++ ext) (hlab : A.labels = c0.labels) {r : Nat} (hr : r < 7)
     {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) :
     (r = 0 ∧ b = rspOf m0 - BitVec.ofNat 64 fsz ∧ n = fsz + 72) ∨
@@ -92,7 +92,7 @@ theorem c0_reg (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hA : At2 k m0 f
 
 /-- **A cut's regions are `RegOk`**: `c0`'s, then (if any) the spans (base ghost 29, 96 bytes), then regions within
 blocks of `L`. -/
-theorem regOk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hA : At2 k m0 fsz (Out σ0 S m0) H A P g st)
+theorem regOk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
     {ext : List (Nat × Nat)} (hrs : A.rs = c0.rs ++ ext) (hlab : A.labels = c0.labels)
     (hsp : ∀ x, ext[0]? = some x → x = (29, 96) ∧ g 29 = spansAt m0) {L : List (BitVec 64 × Nat)}
     (hblk : ∀ r b n, 8 ≤ r → (A.regions g)[r]? = some (b, n) →

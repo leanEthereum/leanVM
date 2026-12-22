@@ -42,21 +42,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- The frame slot `o(%rsp)`'s word: offset `o + 8` of region 0. -/
-def slotW (o : Nat) (v : Sym) : Write := ⟨0, o + 8, 8, v⟩
-
-/-- Layout `l`'s words at `1296 + 32 l`: its offsets' capacity, buffer, length, `μ`. -/
-def layW (l : Nat) : List Write :=
-  (List.range 4).map fun j => slotW (1296 + 32 * l + 8 * j) (.var (42 + 4 * l + j))
-
-/-- Side `l`'s words at `1680 + 64 l`: its blocks, their count, its layout's address, its weights' buffer and
-length, `β`. -/
-def sideW (l : Nat) : List Write :=
-  [slotW (1680 + 64 * l) (.var (57 + 7 * l)), slotW (1688 + 64 * l) (.var (58 + 7 * l)),
-    slotW (1696 + 64 * l) (.ptr 0 (1304 + 32 * l)), slotW (1704 + 64 * l) (.var (59 + 7 * l)),
-    slotW (1712 + 64 * l) (.var (60 + 7 * l)), slotW (1720 + 64 * l) (.var (61 + 7 * l)),
-    slotW (1728 + 64 * l) (.var (62 + 7 * l)), slotW (1736 + 64 * l) (.var (63 + 7 * l))]
-
 /-- `forms[l]` at `1888 + 24 l`: capacity `6`, buffer, length `6`. -/
 def formsW (l : Nat) : List Write :=
   [slotW (1888 + 24 * l) (.lit 6), slotW (1896 + 24 * l) (.var (78 + l)), slotW (1904 + 24 * l) (.lit 6)]

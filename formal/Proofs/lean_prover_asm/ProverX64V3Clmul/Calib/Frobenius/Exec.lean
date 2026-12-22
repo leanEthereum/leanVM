@@ -14,7 +14,7 @@ branch to a panic when it is not below the length 256 (`condS p`); `b16` loads t
 them (`raxS`, the odd nibbles' words then the even ones') and returns.
 
 Region 0 is the frame (the 88 bytes below the entry's RSP and the return address), region 1 the
-table at RSI, 2048 bytes. `lookup` runs `b0` to `b15` as a chain (`chainPart`), `finish` runs
+table at RSI, 2048 bytes. `lookup` runs `b0` to `b15` as a chain (`pathPart`), `finish` runs
 `b16` with the 16 indices bounded by 256.
 -/
 
@@ -69,7 +69,7 @@ end
 
 set_option Elab.async false
 
-sym_part lookup := chainPart lookups ((List.range 16).map condS) entryS
+sym_part lookup := pathPart (chain lookups) entryS
 sym_part finish := exec b16 (withBounds idxS 256 (List.range 16) lookup.out)
 
 public section
@@ -78,6 +78,9 @@ theorem lookups_in_code : lookups.flatten.IsInfixAt Gf264Frobenius.code 0 := by
   unfold List.IsInfixAt; decide +kernel
 
 theorem lookups_length : lookups.flatten.length = b16Offset := by decide +kernel
+
+theorem lookup_exit : lookup.exit = .cond (condsB ((List.range 16).map fun p ↦ (condS p, false))) "" := by
+  decide +kernel
 
 theorem finish_rax : finish.out.reg .rax = some raxS := by decide +kernel
 

@@ -41,6 +41,15 @@ def Below (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := InRange (rspOf 
 def InputsKept (a : BalanceArgs) (m0 : MachineData) (d : DataMem) : Prop :=
   ∀ p, a.inputs p → d.get? p = m0.dmem.get? p
 
+/-- The stack arguments' words this part's successors read: 6 the owners' address (ghost 28), 7 the spans' (29). -/
+def ArgsG (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
+  g 28 = BitVec.ofNat 64 (stackArg m0 6) ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7)
+
+/-- The stack arguments' words, across a step that keeps the ghosts the part before reads. -/
+theorem ArgsG.keep {m0 : MachineData} {g g' : Nat → BitVec 64} (h : ArgsG m0 g)
+    (hg : ∀ j, XGhost j → g' j = g j) : ArgsG m0 g' :=
+  ⟨(hg 28 (by unfold XGhost; decide)).trans h.1, (hg 29 (by unfold XGhost; decide)).trans h.2⟩
+
 /-- The byte `p` is in one of the blocks `L`. -/
 def InBlk (L : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop :=
   ∃ x ∈ L, x.1.toNat ≤ p.toNat ∧ p.toNat < x.1.toNat + x.2
@@ -73,13 +82,11 @@ def StateOk (σ : RtState) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
 (newest first, the side's forms' block last) before the older sides' `Lo`, and its own facts `Q` on them. -/
 def Base (Q : List (BitVec 64 × Nat) → List (BitVec 64 × Nat) → (Nat → BitVec 64) → DataMem → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧
-    ∃ σ Lc Lo, StateOk rt S σ0 m0 a X σ (Lc ++ Lo) g d ∧ Q Lc Lo g d.dmem
+  d.df = false ∧ ArgsG m0 g ∧ ∃ σ Lc Lo, StateOk rt S σ0 m0 a X σ (Lc ++ Lo) g d ∧ Q Lc Lo g d.dmem
 
 /-- **The start's facts** (3467), as the part before gives them: `X` on the current state. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ X g σ d.dmem
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG m0 g ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ X g σ d.dmem
 
 end
 

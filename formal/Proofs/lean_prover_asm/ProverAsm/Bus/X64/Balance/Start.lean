@@ -33,10 +33,6 @@ variable [Kraken.Labels]
 def startG (m0 : MachineData) (j : Nat) : BitVec 64 :=
   if 23 ≤ j ∧ j < 31 then word m0.dmem (off (rspOf m0) (8 * (j - 22))) else entryG m0 fsz (gotLabs gotSyms) j
 
-/-- The regions at the start: the frame with the stack arguments, the result, the GOT slots. -/
-def startRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
-  (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) :: (reg m0 .rdi, 120) :: gotSyms.map fun l => (gotAddr l, 8)
-
 theorem c0_regions (m0 : MachineData) : c0.regions (startG m0) = startRegions m0 := rfl
 
 theorem startG_low {m0 : MachineData} {j : Nat} (hj : j < 18) : startG m0 j = fixedG m0 fsz j := by
@@ -91,7 +87,7 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
         a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) := by
-  obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
   exact ⟨hdf, hrt, hmapR, h72, hmapA, hreg⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
@@ -131,7 +127,7 @@ theorem pre_got (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
 apart. -/
 theorem start_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
     (∀ x ∈ startRegions m0, NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧
-      ∀ i < x.2, ¬Out σ0 S m0 (x.1 + BitVec.ofNat 64 i)) ∧
+      ∀ i < x.2, ¬Out σ0 S pool wp T sc m0 (x.1 + BitVec.ofNat 64 i)) ∧
     (startRegions m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨hgot, hgown⟩ := pre_got h
   obtain ⟨-, hrt, hmapR, h72, hmapA, hreg⟩ := pre_frame h
@@ -146,12 +142,26 @@ theorem start_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [hlo] at hapR
   rw [hargs] at hAR
   unfold NoWrap at hnwR
-  -- a byte neither the runtime's nor below the frame is not outer memory
+  -- a byte of a start region, neither the runtime's nor below the frame, is not outer memory
   have hout : ∀ p : BitVec 64, ¬σ0.own p → ¬((rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - fsz) →
-      ¬Out σ0 S m0 p := fun p ho hb hp =>
-    hp.elim ho fun hi => hb (by rw [inRange_iff (by rw [hlo]; omega), hlo] at hi; omega)
+      InRegions (startRegions m0) p → ¬Out σ0 S pool wp T sc m0 p := fun p ho hb hin hp => by
+    rcases hp with hp | hi | ⟨-, hn⟩
+    · exact ho hp
+    · exact hb (by rw [inRange_iff (by rw [hlo]; omega), hlo] at hi; omega)
+    · exact hn hin
   refine ⟨fun x hx => ?_, ?_⟩
-  · simp only [startRegions, List.mem_cons, List.mem_map] at hx
+  · suffices key : NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧ ∀ i < x.2, ¬σ0.own (x.1 + BitVec.ofNat 64 i) ∧
+        ¬((rspOf m0).toNat - S ≤ (x.1 + BitVec.ofNat 64 i).toNat ∧
+          (x.1 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - fsz) by
+      refine ⟨key.1, key.2.1, fun i hi => hout _ (key.2.2 i hi).1 (key.2.2 i hi).2 ⟨x, hx, ?_⟩⟩
+      have := key.1
+      unfold NoWrap at this
+      unfold InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      exact hi
+    have hout : ∀ p : BitVec 64, ¬σ0.own p → ¬((rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - fsz) →
+        ¬σ0.own p ∧ ¬((rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - fsz) := fun _ a b => ⟨a, b⟩
+    simp only [startRegions, List.mem_cons, List.mem_map] at hx
     rcases hx with rfl | rfl | ⟨l, hl, rfl⟩ <;> dsimp only
     · -- the frame
       have hp : ∀ i < fsz + 72, (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat =
@@ -227,6 +237,28 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
+/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
+of the pool's. -/
+theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬Out σ0 S pool wp T sc m0 p := by
+  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>
+    hret (Nat.lt_of_lt_of_le hi hn)
+  rintro (ho | hi | ⟨hd, -⟩)
+  · exact hown ho
+  · exact hS _ (by omega) hi
+  · rcases hd with hs | ho | hu | hpm | (⟨i, hi, hin⟩ | ho | hu)
+    · exact hS _ (by omega) hs
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+    · exact hpool hpm
+    · refine hsc ?_
+      rcases hin with hc | hl
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+
 end
 
 section
@@ -238,7 +270,7 @@ function's address (`c0.i = 0` of code placed at `k`), entered from `m0` with `f
 any facts `P` that hold at the start. -/
 theorem start_at {k : Nat} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG m0) m0) :
-    At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c0 P (startG m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c0 P (startG m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   obtain ⟨hf, hpw⟩ := start_facts h hS
   obtain ⟨hgot, -⟩ := pre_got h
   obtain ⟨-, hrt, -, h72, hmapA, -⟩ := pre_frame h

@@ -98,10 +98,16 @@ theorem spans_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} 
 theorem spans_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (spansAt m0) 96 :=
   h.2.2.2.2.2.2.2.1.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- **An input byte**: none of the runtime's, off the entry's stack, data memory at the entry. -/
+theorem input_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := by
+  obtain ⟨-, hno, -, -, hsc, hmp⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  exact ⟨hno, hsc, hmp⟩
+
 /-- **The spans' bytes** are the entry's. -/
 theorem entry_spans (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 96) :
     EntryByte σ0 S m0 (spansAt m0 + BitVec.ofNat 64 i) := by
-  obtain ⟨hreg, hown, -, hsc, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ (spans_inputs h hi)
+  obtain ⟨hown, hsc, hmap⟩ := input_facts h (spans_inputs h hi)
   exact ⟨hmap, hown, hsc⟩
 
 end

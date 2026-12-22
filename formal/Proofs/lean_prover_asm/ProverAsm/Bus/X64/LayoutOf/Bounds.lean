@@ -13,8 +13,7 @@ stack's running offsets (`stack_offsets`: `total += 1 << size`), the placed word
 (`Σ 1 << kappa`), the stack's log-size and its committed lanes (`div_ceil` by
 `1 << (stack_log - INITIAL_FOLDING_FACTOR)`). The model (`Model.Layout.layoutOf`) computes them in
 natural numbers. They agree when nothing wraps, which these bounds give from `LayoutOfPre`'s
-(`log_bytecode, log_mem ≤ 30`, at most `2^30` rows a table, the verifier's window, as
-`buildLayoutLite` admits):
+(`log_bytecode, log_mem ≤ 32`, at most `2^30` rows a table):
 
 - `tableLogHeightsRs_facts`: six heights, each at most `30`;
 - `columnKappasRs_facts`: `210` columns, each of log-size at most `36` (`q_keccak`'s is its
@@ -23,7 +22,7 @@ natural numbers. They agree when nothing wraps, which these bounds give from `La
   the total, at most `2^s` times the blocks' count, the fold's every step adding `2^size`;
 - `stackRs_facts`: the stack's `108` blocks, every running total and the placed words below
   `2^43`, the stack's log-size at most `43` and at least `16`, so its shifts are below `64`;
-- `finalPc_lt`: the final `pc`, `2^log_bytecode - 1`, fits in a `u32`.
+- `finalPc_lt`: the final `pc`, `2^log_bytecode - 1`, fits in a `u32` (`log_bytecode ≤ 32`).
 -/
 
 @[expose] public section
@@ -74,7 +73,7 @@ theorem sum_widths : (tables.map Table.width).sum = 204 := by
   set_option maxRecDepth 8192 in rfl
 
 /-- **The columns' log-sizes**: `210` columns, each at most `36`. -/
-theorem columnKappasRs_facts {lm lb : Nat} {hs : List Nat} (hm : lm ≤ 30) (hb : lb ≤ 30)
+theorem columnKappasRs_facts {lm lb : Nat} {hs : List Nat} (hm : lm ≤ 36) (hb : lb ≤ 36)
     (hh : ∀ h ∈ hs, h ≤ 30) :
     (columnKappasRs lm lb hs).length = 210 ∧ ∀ k ∈ columnKappasRs lm lb hs, k ≤ 36 := by
   rw [columnKappasRs_eq]
@@ -196,8 +195,8 @@ theorem stackRs_facts {kappas : List Nat} (hl : kappas.length = 210) (hk : ∀ k
     rw [hmin]; exact max_le (by norm_num) hlog
 
 /-- **The final `pc`**, `2^log_bytecode - 1`, fits in a `u32`. -/
-theorem finalPc_lt {lb : Nat} (hb : lb ≤ 30) : 2 ^ lb - 1 < 2 ^ 32 := by
-  have : 2 ^ lb ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hb
+theorem finalPc_lt {lb : Nat} (hb : lb ≤ 32) : 2 ^ lb - 1 < 2 ^ 32 := by
+  have : 2 ^ lb ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) hb
   omega
 
 end ProverAsm.Bus.X64.LayoutOf

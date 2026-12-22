@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
+  "ProverAsmLayoutFragX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -54,6 +55,7 @@ defaultTargets = [
   "ProverX64V3ClmulPool",
   "ProverAsmCommitX64",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulNtt",
   "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
@@ -63,6 +65,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
+  "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
@@ -74,6 +77,7 @@ defaultTargets = [
   "ProverAsmMerkleX64",
   "ProverAsmContractLayout",
   "ProverAsmContractSort",
+  "ProverAsmWhirFoldRows",
 ]
 
 [leanOptions]
@@ -281,6 +285,27 @@ name = "ProverAsmMerkleCompleteX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Complete.+"]
 
+# `gkr::products_into`'s machine code against its contract (`ProverAsm/Bus/X64/ProductsInto*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusProductsInto"
+roots = []
+globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmWhirFoldRows"
+roots = []
+globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
+# (`ProverAsm/Field`).
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
@@ -342,10 +367,24 @@ globs = ["ProverAsm.Contract.Commit.+"]
 
 # `whir::commit_keeping` inlined into `cpu::prove_execution`, its machine code against `CommitSpec`, through the
 # symbolic executor's cuts (`ProverAsm/Commit/X64/Keep/`).
+# The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
+# symbolic executor.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
+
 [[lean_lib]]
 name = "ProverAsmCommitKeepX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Keep.+"]
+
+# `layout_of` and the `mu` check inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Frag*`), the fragment
+# of `Contract.Layout.LayoutOfFragSpec`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutFragX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Frag.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -380,11 +419,6 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtim
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
-[[lean_lib]]
-name = "ProverAsmField"
-roots = []
-globs = ["ProverAsm.Field.+"]
-
 # Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
 # `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
 [[lean_lib]]
@@ -533,6 +567,13 @@ name = "ProverX64V3ClmulField"
 roots = []
 globs = ["ProverX64V3Clmul.Field.+"]
 
+# The `x86v3clmul` prover pin's NTT drivers' callees (`AdditiveNttF64::transform`'s `Stage::fill`, …)
+# against `ProverAsm.Model.Ntt`'s models, with the symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulNtt"
+roots = []
+globs = ["ProverX64V3Clmul.Ntt.+"]
+
 # The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
 # input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
 [[lean_lib]]
@@ -584,11 +625,6 @@ roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
 
 # The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
-[[lean_lib]]
-name = "ProverAsmCommitX64"
-roots = []
-globs = ["ProverAsm.Commit.X64.+"]
-
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
 # model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
 [[lean_lib]]
