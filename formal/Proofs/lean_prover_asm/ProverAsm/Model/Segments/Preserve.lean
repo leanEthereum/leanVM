@@ -121,7 +121,7 @@ theorem writtenS (c : Nat) : PresS P (writtenS c : MachineM M Bool) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.written m c hm
 theorem getS (c : Nat) : PresS P (getS c : MachineM M E) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.get m c hm
-theorem readS (c : Nat) : PresS P (readS c : MachineM M (E × Nat)) := by
+theorem readS (c : Nat) : PresS P (readS c : MachineM M E) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.read m c hm
 theorem putS (c : Nat) (v : E) : PresS P (putS c v : MachineM M Unit) := by
   intro m _ m' hm h
@@ -129,7 +129,7 @@ theorem putS (c : Nat) (v : E) : PresS P (putS c v : MachineM M Unit) := by
   rcases hp : Machine.put m c v with _ | m1
   · rw [hp] at h; cases h
   · rw [hp] at h; rw [snd_eq h]; exact hP.put m c v m1 hm hp
-theorem bumpS (c : Nat) : PresS P (bumpS c : MachineM M Nat) := by
+theorem bumpS (c : Nat) : PresS P (bumpS c : MachineM M Unit) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.bump m c hm
 theorem derefCellS (a b : Nat) : PresS P (derefCellS a b : MachineM M Unit) := by
   intro m _ m' hm h
@@ -181,7 +181,7 @@ local macro_rules | `(tactic| pres_step) => `(tactic| first
 /-- Close a goal `PresS P x` by `x`'s structure. -/
 local macro "pres" : tactic => `(tactic| repeat' pres_step)
 
-theorem putCountedS_pres (c : Nat) (v : E) : PresS P (putCountedS c v : MachineM M Nat) := by
+theorem putCountedS_pres (c : Nat) (v : E) : PresS P (putCountedS c v : MachineM M Unit) := by
   unfold putCountedS; pres
 
 theorem gLogOrS_pres (x : K) (b : Nat) (f : Fault) : PresS P (gLogOrS x b f : MachineM M Nat) := by

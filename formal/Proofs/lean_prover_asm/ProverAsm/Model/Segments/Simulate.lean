@@ -54,13 +54,10 @@ structure Simulates [Machine M] [Machine N] (Esc : N → Prop) (R : M → N → 
   get : ∀ m n c, R m n → Esc (Machine.get n c).2 ∨
     (Machine.get m c).1 = (Machine.get n c).1 ∧ R (Machine.get m c).2 (Machine.get n c).2
   read : ∀ m n c, R m n → Esc (Machine.read n c).2.2 ∨
-    (Machine.read m c).1 = (Machine.read n c).1 ∧
-      (Machine.read m c).2.1 = (Machine.read n c).2.1 ∧
-      R (Machine.read m c).2.2 (Machine.read n c).2.2
+    (Machine.read m c).1 = (Machine.read n c).1 ∧ R (Machine.read m c).2.2 (Machine.read n c).2.2
   put : ∀ m n c v n', R m n → Machine.put n c v = .ok n' →
     Esc n' ∨ ∃ m', Machine.put m c v = .ok m' ∧ R m' n'
-  bump : ∀ m n c, R m n → Esc (Machine.bump n c).2 ∨
-    (Machine.bump m c).1 = (Machine.bump n c).1 ∧ R (Machine.bump m c).2 (Machine.bump n c).2
+  bump : ∀ m n c, R m n → Esc (Machine.bump n c).2 ∨ R (Machine.bump m c).2 (Machine.bump n c).2
   derefCell : ∀ m n a b n', R m n → Machine.derefCell n a b = .ok n' →
     Esc n' ∨ ∃ m', Machine.derefCell m a b = .ok m' ∧ R m' n'
   row : ∀ m n t, R m n → Esc (Machine.row n t) ∨ R (Machine.row m t) (Machine.row n t)
@@ -211,11 +208,10 @@ theorem writtenS (c : Nat) : SimS Esc R Eq (writtenS c : MachineM M Bool) (writt
   of_pure (PresS.writtenS hS.esc c) fun m n h ↦ hS.written m n c h
 theorem getS (c : Nat) : SimS Esc R Eq (getS c : MachineM M E) (getS c) :=
   of_pure (PresS.getS hS.esc c) fun m n h ↦ hS.get m n c h
-theorem readS (c : Nat) : SimS Esc R Eq (readS c : MachineM M (E × Nat)) (readS c) :=
-  of_pure (PresS.readS hS.esc c) fun m n h ↦ (hS.read m n c h).imp id
-    fun ⟨h1, h2, h3⟩ ↦ ⟨Prod.ext h1 h2, h3⟩
-theorem bumpS (c : Nat) : SimS Esc R Eq (bumpS c : MachineM M Nat) (bumpS c) :=
-  of_pure (PresS.bumpS hS.esc c) fun m n h ↦ hS.bump m n c h
+theorem readS (c : Nat) : SimS Esc R Eq (readS c : MachineM M E) (readS c) :=
+  of_pure (PresS.readS hS.esc c) fun m n h ↦ hS.read m n c h
+theorem bumpS (c : Nat) : SimS Esc R Eq (bumpS c : MachineM M Unit) (bumpS c) :=
+  of_pure (PresS.bumpS hS.esc c) fun m n h ↦ (hS.bump m n c h).imp id fun h' ↦ ⟨rfl, h'⟩
 theorem rowS (t : Nat) : SimS Esc R Eq (rowS t : MachineM M Unit) (rowS t) :=
   of_pure (PresS.rowS hS.esc t) fun m n h ↦ (hS.row m n t h).imp id fun h' ↦ ⟨rfl, h'⟩
 theorem gNoteS (k : Nat) : SimS Esc R Eq (gNoteS k : MachineM M Unit) (gNoteS k) :=
@@ -301,7 +297,7 @@ local macro_rules | `(tactic| sim_step) => `(tactic| first
 local macro "sim" : tactic => `(tactic| repeat' sim_step)
 
 theorem putCountedS_sim (c : Nat) (v : E) :
-    SimS Esc R Eq (putCountedS c v : MachineM M Nat) (putCountedS c v) := by
+    SimS Esc R Eq (putCountedS c v : MachineM M Unit) (putCountedS c v) := by
   unfold putCountedS; sim
 
 theorem gLogOrS_sim (x : K) (b : Nat) (f : Fault) :
