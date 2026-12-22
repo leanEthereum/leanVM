@@ -626,9 +626,10 @@ def header (doc : String) (imports : List String) : String :=
   "module\n\n" ++ String.join (imports.map (s!"public import {importName ·}\n")) ++
   s!"\n/-!\n{doc}\n-/\n\n"
 
-/-- Elaborate kernel-checked lemmas sequentially to bound memory use. -/
+/-- Elaborate kernel-checked lemmas sequentially to bound memory use, and with the recursion depth
+that unfolding the list of a function with hundreds of blocks takes. -/
 def sequential : String :=
-  "set_option Elab.async false\n\n"
+  "set_option Elab.async false\n\nset_option maxRecDepth 100000\n\n"
 
 /-- The source of a list literal of directives, one per line with its assembly as a comment. -/
 def listSrc (items : Array (String × String)) : String := Id.run do
