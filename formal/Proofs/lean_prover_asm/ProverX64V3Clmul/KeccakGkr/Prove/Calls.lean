@@ -120,19 +120,19 @@ theorem inLim_mono {env : Env} {l l' : List (Nat × Nat × Nat)} (h : ∀ q ∈ 
 
 /-- **A callee's effect, as `At2.call` takes it**: from the leaf `st1` of a cut `A`, RSP `2000`
 below the entry's, the run at `σc` with blocks `bl`, memory changed only in the runtime's memory,
-the callee's stack, `Wx` and where it was unmapped, `Wx` in the ranges `clim` (with `cstk`) or in
-a block of the run, the callee-saved registers kept. -/
+the callee's stack, `Wx` and where it was unmapped, `Wx` in the ranges `clim` (with `cstk`), in a
+block of the run, or outer memory or unmapped at the entry, the callee-saved registers kept. -/
 theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
     (hreg : ∀ p, InRegs (A.envAt k g st.data) p → ¬Out c p ∧ (c.m0.dmem.get? p).isSome)
     (hk01 : Kept c.m0.dmem st1.data.dmem)
-    {G : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
-    {σc : RtState} (hrun : RunAt c G lines bl sp σc st1.data)
-    (hG : ∀ p, G p → c.σ.own p ∨ Unm c.m0 p)
+    {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
+    {σc : RtState} (hrun : RunAt c lines bl sp σc st1.data)
     (hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000)
     {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim) {Wx : BitVec 64 → Prop}
-    (hWx : ∀ p, Wx p → InLim (A.envAt k g st.data) clim p ∨ ∃ b ∈ bl, InRange b.1 b.2 p)
+    (hWx : ∀ p, Wx p → InLim (A.envAt k g st.data) clim p ∨ (∃ b ∈ bl, InRange b.1 b.2 p) ∨
+      Out c p ∨ Unm c.m0 p)
     (hk : Kept st1.data.dmem st2.data.dmem)
     (hs : SameOutside st1.data.dmem st2.data.dmem
       (fun p ↦ σc.own p ∨ scratch st1.data c.S p ∨ Wx p ∨ (st1.data.dmem.get? p).isNone))
@@ -141,23 +141,23 @@ theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
     CallEff (A.envAt k g st.data) (Out c) c.m0 B g' p clim (RcOf c (A.envAt k g st.data))
       st1.data st2.data := by
   let env := A.envAt k g st.data
+  have hborn : ∀ q, c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q → Out c q ∨ Unm c.m0 q := fun q hq ↦ by
+    rcases hq with h | h | h
+    · exact .inl (.inl h)
+    · exact .inr h
+    · exact .inl (.inr (.inr (.inr (.inr h))))
   -- What the callee may change: in `clim`, or outer memory or unmapped at the entry.
   have hcat : ∀ q, (σc.own q ∨ scratch st1.data c.S q ∨ Wx q ∨ (st1.data.dmem.get? q).isNone) →
       InLim env clim q ∨ Out c q ∨ Unm c.m0 q := fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
-    · rcases hrun.born (.inl hq) with h | h | h
-      · exact .inr (.inl (.inl h))
-      · exact .inr (.inr h)
-      · exact (hG q h).elim (fun h ↦ .inr (.inl (.inl h))) (fun h ↦ .inr (.inr h))
+    · exact .inr (hborn q (hrun.born (.inl hq)))
     · rcases scratch_split he hA hA0 hr1 hq with h | h
-      · exact .inr (.inl (.inr h))
+      · exact .inr (.inl (.inr (.inl h)))
       · exact .inl (inLim_mono (fun q' hq' ↦ by rw [List.mem_singleton] at hq'; rw [hq']; exact hcl) h)
-    · rcases hWx q hq with h | ⟨b, hb, hin⟩
+    · rcases hWx q hq with h | ⟨b, hb, hin⟩ | h
       · exact .inl h
-      · rcases (hrun.blocks b hb).2 q hin with h | h | h
-        · exact .inr (.inl (.inl h))
-        · exact .inr (.inr h)
-        · exact (hG q h).elim (fun h ↦ .inr (.inl (.inl h))) (fun h ↦ .inr (.inr h))
+      · exact .inr (hborn q ((hrun.blocks b hb).2 q hin))
+      · exact .inr h
     · exact .inr (.inr (unm_of_kept hk01 hq))
   refine ⟨fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ hq.1, fun r b n hr i hi hq ↦
     hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩

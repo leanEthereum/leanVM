@@ -147,7 +147,7 @@ structure PK (c : Call) (bl : List Region) (g : Nat → BitVec 64) (d : MachineD
   df : d.df = false
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
-  run : Run c (fun _ ↦ False) c.lines bl (sp1 c) d
+  run : ∃ lines, Run c lines bl (sp1 c) d
   seg : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At (fun _ ↦ True)) d.dmem
     (g 36).toNat (segment c)
   len : g 37 = BitVec.ofNat 64 (segment c).length
@@ -272,12 +272,12 @@ theorem seg_call (he : Entry c)
     · exact .inr (.inl (.inr (.inr h)))
   · rcases h with h | h | h
     · exact .inl (.inl h)
-    · exact .inl (.inr h)
+    · exact .inl (.inr (.inl h))
     · exact .inr (unm_of_kept hk1 h)
   · have hout := hA.outer r b n hr (by rw [hborn]; exact List.not_mem_nil) i hi
     rcases h with h | h | h
     · exact hout (.inl h)
-    · exact hout (.inr h)
+    · exact hout (.inr (.inl h))
     · have := hmap1 r b n hr i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       simp at this
@@ -312,8 +312,8 @@ theorem seg_call (he : Entry c)
     subst hcc hpp
     have hcapLt : cap < 2 ^ 64 := Nat.lt_of_lt_of_le hc'.1 (by norm_num)
     have hptrLt : ptr < 2 ^ 64 := Nat.lt_of_lt_of_le hp'.1 (by norm_num)
-    have hrun1 : RunAt c (fun _ ↦ False) c.lines [] c.sp c.σ st1.data :=
-      (RunAt.entry he).write he (fun _ h ↦ h.elim) hk1 hs1
+    have hrun1 : RunAt c c.lines [] c.sp c.σ st1.data :=
+      (RunAt.entry he).write he hk1 hs1
         fun p hp ↦ .inl (he.frame_stack' hp)
     have hf2 : Frame c.rt c.σ σ' (fun p ↦ scratch st1.data c.S p ∨
         InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) psSize p)
@@ -325,7 +325,7 @@ theorem seg_call (he : Entry c)
       · exact .inr (.inl (.inl h))
       · exact .inr (.inl (.inr h))
       · exact .inr (.inr (.inr h))
-    refine ⟨hdf2, hPS.g30, hPS.g31, ⟨σ', hrun1.call he hf2 (fun p hp ↦ ?_) (fun p h ↦ h.elim)
+    refine ⟨hdf2, hPS.g30, hPS.g31, ⟨c.lines, σ', hrun1.call he hf2 (fun p hp ↦ ?_) (fun p h ↦ h.elim)
         (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_, by
           unfold segBl; split
           · exact List.Pairwise.nil
@@ -351,7 +351,7 @@ theorem seg_call (he : Entry c)
         · exact absurd h0 hn0
         rw [e35, e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapLt]
         refine ⟨by rw [h]; exact List.mem_cons_self, fun q hq ↦ ⟨?_,
-          hrun1.off_of_born he (fun _ h ↦ h.elim) ((hbn q hq).imp id id)⟩⟩
+          hrun1.off_of_born he ((hbn q hq).imp id id)⟩⟩
         exact ((hbn q hq).imp id (unm_of_kept hk1)).imp_right .inl
     · rw [e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hptrLt]
       exact hsl
