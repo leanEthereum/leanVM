@@ -64,7 +64,7 @@ theorem ksAt_agree {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a
 theorem wordOf_usizeAt {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : wordOf d a 8 = n :=
   (wordAt_of_digits (h.1.trans_eq (by decide)) fun i hi ↦ by
     rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
-    simp only [byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
+    simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 /-- A byte of the `n` bytes from `b` is `b` plus its offset. -/
 theorem eq_add_sub (b p : BitVec 64) : p = b + BitVec.ofNat 64 (p - b).toNat := by
@@ -178,6 +178,7 @@ theorem envReg0 {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {i : N
 def ctxRegion (y : FillEnv) : BitVec 64 × Nat := (y.ctx, 88)
 
 /-- **The closure reads its bytes and the context's.** -/
+omit [Kraken.Labels] in
 theorem fillClosureAt_agree (h : FillClosureAt d kind y)
     (hag : ∀ p, InRegions (fillClosureRegions kind y) p → d'.get? p = d.get? p)
     (hctx : ∀ o < 88, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
