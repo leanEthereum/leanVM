@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverAsm.Commit.X64.Absorb.Cuts
+public import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # A dirty range in the builder: `DirtyB`, `mineB_kept`
@@ -94,8 +95,37 @@ theorem load_mineB (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz
 
 end
 
+/-- **A leaf at a cut whose writes may also reach outer memory** (a born region the target drops): `At2.nextF`
+with the frame's bytes covered by the target's dirty ranges, the outer memory or what was not data memory. -/
+theorem nextFO [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {S : SState} (hA : At2 k m0 fsz Out H A P g st)
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {k0 : Nat} {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOkF k0 σ A B p S lim = true)
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g st.data)) a ∨ Out a ∨ Unm m0 a)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have h := hA.nextF (H' := fun g a => H' g a ∨ Out a ∨ Unm m0 a) hm hpc hok hfr hal hbd hcov hP
+  refine { h with frame := h.frame.mono fun a ha => ?_ }
+  rcases ha with h1 | (h1 | h1 | h1) | h1 | h1
+  · exact .inl h1
+  · exact .inr (.inl h1)
+  · exact .inr (.inr (.inl h1))
+  · exact .inr (.inr (.inr h1))
+  · exact .inr (.inr (.inl h1))
+  · exact .inr (.inr (.inr h1))
+
 /-- The cuts from the claim on keep the frame and the builder's `OnceLock` dirty. -/
-theorem dirtyB_cuts : [cO, c13, cX, cU, c28, cH, cL, cI, cK, cM, cC].all (DirtyB fsz 328 288 312) = true := by
+theorem dirtyB_cuts : [cO, c13, cX, cS, cU, c28, cH, cL, cI, cK, cM, cC].all (DirtyB fsz 328 288 312) = true := by
   decide
 
 /-- The cuts before the claim keep the frame dirty. -/
