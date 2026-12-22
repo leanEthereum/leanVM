@@ -30,17 +30,17 @@ written empty, the `OnceLock` setups, the futex's slow paths, the panics) and at
 refute.
 
 A cut's words and registers hold no load (`tsub`): the `Leaves`' words are ghosts 90 to 101
-(`l10`), `E`'s loaded words dropped but the values' length (328, ghost 87).
+(`l10`).
 
-Ghosts (`BL` owns 44 to 119): 44 `layers`' block; 45, 46, 53 to 57 the constants `.LCPI384_0` to
-`_6` (cut-local regions until the entry holds them); 47 a group's base; 48, 49 and 50, 51 the fill
+The constants and statics are `cut2`'s last fourteen regions (`Products.consts`, `kr`).
+
+Ghosts (`BL` owns 44 to 119): 44 `layers`' block; 47 a group's base; 48, 49 and 50, 51 the fill
 loops' header and count; 52 `layers[D]`; 58 the level; 59 `layers[level]`; 60 `next`; 61, 62
-`current`'s pointer and length; 63, 64 `layers[2]`, `layers[4]`; 65 to 69 `IN_TASK`, `TOPOLOGY`,
-`POOL`, `GLOBAL_PANIC_COUNT` (cut-local until the entry holds them) and the pool; 70, 71 the
+`current`'s pointer and length; 63, 64 `layers[2]`, `layers[4]`; 65 `IN_TASK`, 69 the pool; 70, 71 the
 workers and their count; 81 to 83 the wake loop's offset, worker and parker; 84 the tail's flag;
 85 `next`'s length; 88 the fill's first header; 89 a worker's thread; 75 to 80 the tail's and the
-root's regions and the root's length; 102 to 107 the root's two values; 108 to 111 the wait's
-counts.
+root's regions and the root's length; 102 to 107 the root's two values; 108 to 110 and 86 the wait's
+counts; 111 to 119 the layers' `Vec`s at 672 to 736 (`vecsW`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -51,8 +51,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.
 
 /-- The tree's `Leaves`' word at `o`: ghost `90 + o / 8`. -/
 def l10 (o : Nat) : Sym := .var (90 + o / 8)
-/-- `E`'s words without its loads (a cut's words hold no load): the values' length (328) is ghost 87. -/
-def wBc : List Write := (wB.filter fun w => !([328, 1200, 1208, 2304].contains w.off)) ++ [⟨8, 328, 8, .var 87⟩]
 def wLv : List Write :=
   [⟨8, 352, 8, .bin .add .W64 (.lit 96) (.var 42)⟩, ⟨8, 224, 8, l10 0⟩, ⟨8, 96, 8, l10 8⟩, ⟨8, 160, 8, l10 24⟩,
    ⟨8, 40, 8, l10 32⟩, ⟨8, 48, 8, l10 56⟩, ⟨8, 56, 8, l10 64⟩, ⟨8, 512, 8, l10 72⟩, ⟨8, 296, 8, .var 42⟩,
@@ -61,30 +59,36 @@ def wLv : List Write :=
 tree's offset, the `ones`' pointer. -/
 def wLvK : List Write := [⟨8, 352, 8, .bin .add .W64 (.lit 96) (.var 42)⟩, ⟨8, 512, 8, l10 72⟩, ⟨8, 296, 8, .var 42⟩,
    ⟨8, 80, 8, l10 80⟩]
-def lc (j : Nat) : Label := s!".LCPI384_{j}"
-/-- A cut of `BL`: `bl`'s regions and words, the tree's `Leaves` (region 10), the stashed fields, then
-`rs` from 11, the constants `ls`. -/
+/-- The three trees' layers' `Vec`s at `672 + 24 t` (`E`'s clones' `Vec`s before): ghosts 111 to 119. -/
+def vecsW : List Write := (List.range 9).map fun k => ⟨8, 672 + 8 * k, 8, .var (111 + k)⟩
+/-- The constants' contents (`.LCPI384_0` to `_8`, `oneLabel`, `.Lanon.fa7b….153`) as words, from
+region `r0`: cut-local until `cut2` holds them. -/
+def constWBL (r0 : Nat) : List Write :=
+  ((ProverAsm.Statement.Bus.productsRodata.take 11).mapIdx fun j t =>
+    (List.range (t.2.length / 8)).map fun k =>
+      (⟨r0 + j, 8 * k, 8, .lit (((t.2.drop (8 * k)).take 8).foldr (fun b a => b.toNat + 256 * a) 0)⟩ : Write)).flatten
+
+/-- Constant `j`'s region in a cut of `BL` whose own regions from 11 are `rs`. -/
+def kr (rs : List (Nat × Nat)) (j : Nat) : Nat := 11 + rs.length + j
+
+/-- A cut of `BL`: `bl`'s regions and words, the tree's `Leaves` (region 10), the layers' `Vec`s, the
+stashed fields `lv`, the regions `rs` from 11, then the constants (`kr rs`). -/
 def cB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ls : List (Label × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := [])
     (vr : List (RegMm × List Sym) := []) (bd : List (Sym × Nat) := []) (lv : List Write := wLv) : Cut2 :=
-  let c := cut2 i regs (wBc ++ lv ++ words) ((43, 96) :: rs) ((.bin .add .W64 (.ptr 1 0) (.var 42), 10, 0) :: al)
-    (10 :: ro) born
-  { c with labels := c.labels ++ ls, vregs := vr, bounds := c.bounds ++ bd }
-/-- A constant region's words. -/
-def cW (r : Nat) (ws : List Nat) : List Write := ws.mapIdx fun j w => ⟨r, 8 * j, 8, .lit w⟩
+  let c := cut2 i regs (wB ++ vecsW ++ lv ++ words ++ constWBL (kr rs 0)) ((43, 96) :: rs)
+    ((.bin .add .W64 (.ptr 1 0) (.var 42), 10, 0) :: al) (10 :: ro) born
+  { c with vregs := vr, bounds := c.bounds ++ bd }
 def bw : List Write := [⟨8, 464, 8, .var 44⟩]
-/-- After `malloc` of `layers` (44): the `Leaves`' words stashed, `.LCPI384_0` and `_1` (regions 11, 12). -/
+/-- After `malloc` of `layers` (44): the `Leaves`' words stashed. -/
 def c339 : Cut2 :=
   cB 339 [(.rax, .var 44), (.rbx, .lit 576460752303423488), (.r13, l10 48), (.r14, l10 40), (.r15, l10 16)] []
-    (rs := [(45, 32), (46, 32)]) (ro := [11, 12]) (ls := [(lc 0, 11), (lc 1, 12)]) (bd := [alignFact 11 32, alignFact 12 32])
-    |> fun c => { c with words := c.words ++ cW 11 [0, 0, 8, 0] ++ cW 12 [8, 0, 0, 8] }
 def kp : List (Reg64 × Sym) := [(.rbx, .lit 576460752303423488), (.r13, l10 48), (.r14, l10 40), (.r15, l10 16)]
 def v01 : List (RegMm × List Sym) := [(.mm0, [.lit 0, .lit 0, .lit 8, .lit 0]), (.mm1, [.lit 8, .lit 0, .lit 0, .lit 8])]
 def d112 : Sym := .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 112)
 /-- `.LBB384_41`: the first 16 layers' headers, the block's first 384 bytes (region 11). -/
-def c357 : Cut2 := cB 357 ((.rax, .var 26) :: kp) bw (rs := [(44, 384), (53, 16)]) (al := [(.var 44, 11, 0)]) (born := [11])
-  (ro := [12]) (ls := [(lc 2, 12)]) (bd := [alignFact 12 16]) (vr := v01)
-  |> fun c => { c with words := c.words ++ cW 12 [0, 8] }
+def c357 : Cut2 := cB 357 ((.rax, .var 26) :: kp) bw (rs := [(44, 384)]) (al := [(.var 44, 11, 0)]) (born := [11])
+  (vr := v01)
 def v2 : List (RegMm × List Sym) := v01 ++ [(.mm2, [.lit 0, .lit 8])]
 /-- The next groups of 16 headers (`.LBB384_41`'s second and third blocks of stores). -/
 def g41b (i : Nat) (o : Int) : Cut2 :=
@@ -94,10 +98,8 @@ def c375 : Cut2 := g41b 375 (-384)
 def c389 : Cut2 := g41b 389 (-768)
 /-- `.LBB384_46`: past the groups of 16. -/
 def c453 : Cut2 := cB 453 ((.rax, .var 26) :: (.rcx, d112) :: kp) bw (vr := v01)
-/-- `.LBB384_48`: the four-header loop's setup from header RCX (88), `.LCPI384_3` (region 11). -/
-def c460 : Cut2 := cB 460 ((.rcx, .var 88) :: kp) bw (vr := v01) (rs := [(54, 32)]) (ro := [11])
-  (ls := [(lc 3, 11)]) (bd := [alignFact 11 32])
-  |> fun c => { c with words := c.words ++ cW 11 [0, 8, 0, 0] }
+/-- `.LBB384_48`: the four-header loop's setup from header RCX (88). -/
+def c460 : Cut2 := cB 460 ((.rcx, .var 88) :: kp) bw (vr := v01)
 /-- `.LBB384_49`'s body: four headers a turn at RCX (region 11, ghost 48), RAX the count (49). -/
 def c468 : Cut2 := cB 468 ((.rcx, .ptr 11 0) :: (.rax, .var 49) :: kp) bw (rs := [(48, 96)]) (born := [11])
   (vr := v01 ++ [(.mm2, [.lit 0, .lit 8, .lit 0, .lit 0])])
@@ -153,16 +155,12 @@ def nxS : Sym := .var 85
 def lvN : List Write := lvB ++ [⟨8, 160, 8, .var 60⟩]
 /-- After `products_into`. -/
 def c737 : Cut2 := cB 737 [(.rbx, fullS), (.r12, nxS), (.r13, nL), (.r14, .var 44), (.r15, .var 61)] lvN (lv := wLvK)
-def nib0 : Nat := 7815787534036572928
-def nib1 : Nat := 14112292170975327407
 def tailA : Sym := .bin .add .W64 (.var 61) (.bin .mul .W64 (x3 (.bin .and .W64 nL mask)) (.lit 8))
 def outA : Sym := .bin .add .W64 (.var 60) (.bin .mul .W64 (x3 fullS) (.lit 8))
-/-- The tail's cuts: its first `sz / 24` values (region 11), `next[full]` (region 12, born), `.LCPI384_4`
-and `_5` (regions 13, 14). -/
+/-- The tail's cuts: its first `sz / 24` values (region 11), `next[full]` (region 12, born). -/
 def tailC (i sz : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
-  cB i regs lvN (lv := wLvK) (rs := [(75, sz), (76, 24), (55, 32), (56, 32)]) (al := [(tailA, 11, 0), (outA, 12, 0)])
-    (ro := [11, 13, 14]) (born := [12]) (ls := [(lc 4, 13), (lc 5, 14)]) (bd := [alignFact 13 32, alignFact 14 32])
-  |> fun c => { c with words := c.words ++ cW 13 [0, 0, 1, 0] ++ cW 14 [nib0, nib1, nib0, nib1] }
+  cB i regs lvN (lv := wLvK) (rs := [(75, sz), (76, 24)]) (al := [(tailA, 11, 0), (outA, 12, 0)])
+    (ro := [11]) (born := [12])
 def tR : List (Reg64 × Sym) := [(.rbx, fullS), (.r12, nxS), (.r14, .var 44), (.r15, .var 61)]
 def c861 : Cut2 := tailC 861 24 ((.r10, remS) :: (.r13, nL) :: tR)
 def andM : Sym := .bin .and .W64 nL mask
@@ -180,9 +178,7 @@ def c1117 : Cut2 := cB 1117 [(.rax, .var 80), (.r14, .ptr 11 0), (.r15, two59)] 
 /-- After `malloc` of the root (region 11, ghost 77, born), the two values (region 12) stashed. -/
 def c1130 : Cut2 := cB 1130 [(.rax, .var 77), (.r12, two59), (.r14, .var 107), (.r15, .var 104)]
   (bwl ++ lvW ++ [⟨8, 224, 8, .var 102⟩, ⟨8, 232, 8, .var 103⟩, ⟨8, 160, 8, .var 105⟩, ⟨8, 168, 8, .var 106⟩])
-  (lv := wLvK) (rs := [(77, 24), (78, 48), (57, 16)]) (al := [(.var 77, 11, 0)]) (ro := [12, 13]) (born := [11])
-  (ls := [(lc 6, 13)]) (bd := [alignFact 13 16]) |> fun c => { c with words := c.words ++ cW 13 [nib0, nib1] }
-
+  (lv := wLvK) (rs := [(77, 24), (78, 48)]) (al := [(.var 77, 11, 0)]) (ro := [12]) (born := [11])
 /-- `.LBB384_143`: the root (77) to `layers[D]` (region 11). -/
 def c1183 : Cut2 := cB 1183 [(.rbx, .var 77), (.r12, two59)] bwl (lv := wLvK) (rs := [(52, 24)])
   (al := [(.bin .add .W64 (.var 44) (.bin .mul .W64 w576 (.lit 8)), 11, 0)])
@@ -193,35 +189,33 @@ def hW : List Write := [⟨8, 1808, 8, d1⟩, ⟨8, 1816, 8, .var 44⟩, ⟨8, 1
 def c1206 : Cut2 := cB 1206 [(.r15, two59)] (bwl ++ hW) (lv := wLvK)
 /-- `.LBB384_34`: the tree's layers' `Vec` (1808) to store. -/
 def c297 : Cut2 := cB 297 [(.r15, two59)] (bwl ++ hW) (lv := wLvK) (bd := [(x3 (.var 41), 7)])
-def topoL : Label := "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY"
-def poolL : Label := "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL"
-def gpcL : Label := "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
 def inT : Sym := .bin .add .W64 (.var 40) (.label dtp)
 /-- The closure's environment: `992 → 2336`, `2336 → 2944`, `2344 → 1808` (the chunks' view: `next`, 512,
 the full rows), `2944 → 1728` (`current`'s pointer and length). -/
 def envW : List Write :=
   [⟨8, 992, 8, .ptr 8 2336⟩, ⟨8, 2344, 8, .ptr 8 1808⟩, ⟨8, 2336, 8, .ptr 8 2944⟩, ⟨8, 1824, 8, fullS⟩,
     ⟨8, 1816, 8, .lit 512⟩, ⟨8, 1808, 8, .var 60⟩, ⟨8, 2944, 8, .ptr 8 1728⟩, ⟨8, 1736, 8, nL⟩, ⟨8, 1728, 8, .var 61⟩]
-/-- The dispatch's regions: `IN_TASK` (11), `TOPOLOGY` (12), `POOL` (13), `GLOBAL_PANIC_COUNT` (14), the
-pool (15). -/
-def dispC (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) : Cut2 :=
-  cB i regs (lvN ++ envW) (lv := wLvK) (rs := [(65, 1), (66, 20), (67, 12), (68, 8), (69, 640)])
-    (al := [(inT, 11, 0), (.var 69, 15, 0)]) (ro := [12, 13, 14]) (ls := [(topoL, 12), (poolL, 13), (gpcL, 14)])
-  |> fun c => { c with words := c.words ++ ws ++ [⟨13, 0, 8, .var 69⟩] }
+/-- The dispatch's regions: `IN_TASK` (11, ghost 65), the pool (12, ghost 69, `POOL`'s word), a
+worker's bytes `ex` (13); `POOL`'s static is constant 12. -/
+def dispC (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ex : List (Nat × Nat) := [])
+    (exA : List (Sym × Nat × Int) := []) : Cut2 :=
+  let rs := [(65, 1), (69, 640)] ++ ex
+  cB i regs (lvN ++ envW ++ ws ++ [⟨kr rs 12, 0, 8, .var 69⟩]) (lv := wLvK) (rs := rs)
+    (al := [(inT, 11, 0), (.var 69, 12, 0)] ++ exA)
 def c704 : Cut2 := dispC 704 [(.rax, inT), (.r12, nxS), (.r13, nL), (.r14, .var 44)] []
 /-- The pool's workers (70) and their count (71). -/
-def poolW : List Write := [⟨15, 576, 8, .var 70⟩, ⟨15, 584, 8, .var 71⟩]
+def poolW : List Write := [⟨12, 576, 8, .var 70⟩, ⟨12, 584, 8, .var 71⟩]
 def inSet : List Write := [⟨11, 0, 1, .lit 1⟩]
 /-- The wake loop's end: `24 (count - 1)`. -/
 def wEnd : Sym := .bin .add .W64 (.lit 18446744073709551592) (x3 (.bin .shl .W64 (.var 71) (.lit 3)))
 def dW : List Write := [⟨8, 336, 8, .var 69⟩, ⟨8, 384, 8, .bin .add .W64 (.var 69) (.lit 536)⟩, ⟨8, 304, 4, .lit 0⟩]
 def kD : List (Reg64 × Sym) := [(.r12, nxS), (.r13, nL)]
-/-- The wake loop's head (`.LBB384_124`): worker `R14 / 24 + 1` (region 16, ghost 82). -/
+/-- The wake loop's head (`.LBB384_124`): worker `R14 / 24 + 1` (region 13, ghost 82). -/
 def c1013 : Cut2 := dispC 1013 ([(.rbx, .var 70), (.r14, .var 81), (.r15, wEnd)] ++ kD) (inSet ++ poolW ++ dW)
-  |> fun c => { c with rs := c.rs ++ [(82, 17)], aliases := c.aliases ++ [(.bin .add .W64 (.var 70) (.var 81), 16, -24)] }
-/-- A parked, started worker: its thread (89), its parker word (region 16, ghost 83). -/
-def c1021 : Cut2 := dispC 1021 ([(.rbx, .var 70), (.r14, .var 81), (.r15, wEnd), (.rsi, .var 89)] ++ kD) (inSet ++ poolW ++ dW)
-  |> fun c => { c with rs := c.rs ++ [(83, 4)], aliases := c.aliases ++ [(.var 89, 16, -40)] }
+  [(82, 17)] [(.bin .add .W64 (.var 70) (.var 81), 13, -24)]
+/-- A parked, started worker: its thread (89), its parker word (region 13, ghost 83). -/
+def c1021 : Cut2 := dispC 1021 ([(.rbx, .var 70), (.r14, .var 81), (.r15, wEnd), (.rsi, .var 89)] ++ kD)
+  (inSet ++ poolW ++ dW) [(83, 4)] [(.var 89, 13, -40)]
 /-- After the futex wake. -/
 def c1032 : Cut2 := dispC 1032 ([(.rbx, .var 70), (.r14, .var 81), (.r15, wEnd)] ++ kD) (inSet ++ poolW ++ dW)
 /-- After `drain`. -/
@@ -230,8 +224,8 @@ def c787 : Cut2 := dispC 787 ([(.r14, .var 69)] ++ kD) (inSet ++ dW)
 def c723 : Cut2 := dispC 723 ([(.r14, .var 44)] ++ kD) inSet
 /-- The pending count's loop (`.LBB384_100`): RAX its last value (108). -/
 def c790 : Cut2 := dispC 790 ([(.rax, .var 108), (.rdx, two63), (.r14, .var 69)] ++ kD) (inSet ++ dW)
-/-- The wait for the workers (`.LBB384_102`): RAX the claims (111). -/
-def c801 : Cut2 := dispC 801 ([(.rax, .var 111), (.r14, .var 69)] ++ kD) (inSet ++ dW)
+/-- The wait for the workers (`.LBB384_102`): RAX the claims (86). -/
+def c801 : Cut2 := dispC 801 ([(.rax, .var 86), (.r14, .var 69)] ++ kD) (inSet ++ dW)
 /-- After a futex wake of the dispatch lock. -/
 def c1094 : Cut2 := dispC 1094 ([(.rbx, .var 109), (.r14, .var 44), (.r15, .var 110)] ++ kD) (inSet ++ dW)
 /-- `.LBB384_113`: the dispatch done. -/
