@@ -175,11 +175,31 @@ def ro1 : List Nat := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
 born): `free`, `syscall` (the wake loops), `memset` (D2), `memcpy`. -/
 def gotS1 : List Label := ["free", "syscall", "memset", "memcpy"]
 
+/-- The words of `labR`'s regions the fragment reads: `GLOBAL_COLUMN_BASES`' (region 12), each `dyn Table` vtable's
+`n_committed_columns`, `padding` and `fill` slots (regions 13 to 17, `tableVtables`' functions). -/
+def labW : List Write :=
+  [⟨12, 0, 8, .lit 6⟩, ⟨12, 8, 8, .lit 21⟩, ⟨12, 16, 8, .lit 36⟩, ⟨12, 24, 8, .lit 44⟩, ⟨12, 32, 8, .lit 59⟩,
+    ⟨12, 40, 8, .lit 73⟩, ⟨13, 24, 8, .label ProverAsm.Statement.Build.X64.arithVtable.nCommitted⟩,
+    ⟨13, 40, 8, .label ProverAsm.Statement.Build.X64.arithVtable.padding⟩,
+    ⟨13, 48, 8, .label ProverAsm.Statement.Build.X64.arithVtable.fill⟩,
+    ⟨14, 24, 8, .label ProverAsm.Statement.Build.X64.setVtable.nCommitted⟩,
+    ⟨14, 40, 8, .label ProverAsm.Statement.Build.X64.setVtable.padding⟩,
+    ⟨14, 48, 8, .label ProverAsm.Statement.Build.X64.setVtable.fill⟩,
+    ⟨15, 24, 8, .label ProverAsm.Statement.Build.X64.derefVtable.nCommitted⟩,
+    ⟨15, 40, 8, .label ProverAsm.Statement.Build.X64.derefVtable.padding⟩,
+    ⟨15, 48, 8, .label ProverAsm.Statement.Build.X64.derefVtable.fill⟩,
+    ⟨16, 24, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.nCommitted⟩,
+    ⟨16, 40, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.padding⟩,
+    ⟨16, 48, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.fill⟩,
+    ⟨17, 24, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.nCommitted⟩,
+    ⟨17, 40, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.padding⟩,
+    ⟨17, 48, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.fill⟩]
+
 /-- The words every cut of S1 knows: the GOT slots, the execution (`192(%rsp)`), the program's length
-(`112(%rsp)`). -/
+(`112(%rsp)`), `labW`. -/
 def inW : List Write :=
   [⟨3, 0, 8, .label "malloc"⟩, ⟨5, 0, 8, .label "free"⟩, ⟨6, 0, 8, .label "syscall"⟩, ⟨7, 0, 8, .label "memset"⟩,
-    ⟨8, 0, 8, .label "memcpy"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩]
+    ⟨8, 0, 8, .label "memcpy"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩] ++ labW
 
 /-- **The start**: RSP 8 into the frame, RBX the steps' `Blocks`, RBP `log2` of the program's length, R12 the
 program, R13 `log_inv_rate`, R14 the result, R15 the start's; `malloc` returns to 187. -/

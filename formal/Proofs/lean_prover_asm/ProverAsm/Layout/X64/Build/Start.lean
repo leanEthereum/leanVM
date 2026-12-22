@@ -75,6 +75,44 @@ theorem got_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pro
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hgnw h2
     exact hg _ hl i hi h1
 
+/-- **A `dyn Table` vtable's slot** (`TableVtablesAt`): its bytes, the function's address. -/
+theorem vslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (v : TableVtable)
+    (hv : v ∈ tableVtables) (o : Nat) (f : Label)
+    (hf : (o, f) ∈ [(tableNCommitted, v.nCommitted), (tablePadding, v.padding), (tableFill, v.fill)]) {i : Nat}
+    (hi : i < 8) : m.dmem.get? (addrOf v.vtable + BitVec.ofNat 64 (o + i)) =
+      some (NativeRustcX64.Sym.byteOf (Kraken.Labels.label! f).toBitVec i) := by
+  obtain ⟨hn, hp, hfl⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 v hv
+  have hw : ProverAsm.Runtime.WordAt m.dmem (addrOf v.vtable + BitVec.ofNat 64 o) 8
+      (Kraken.Labels.label! f).toBitVec.toNat := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hf
+    rcases hf with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact hn.1
+    · exact hp.1
+    · exact hfl.1
+  rw [BitVec.ofNat_add, ← BitVec.add_assoc, hw.byte hi, byteOf_digit]
+
+/-- **`GLOBAL_COLUMN_BASES`' words** (`TablesAt`): word `k` at `8 k`. -/
+theorem cslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
+    {i : Nat} (hi : i < 8) : m.dmem.get? (addrOf globalColumnBasesLabel + BitVec.ofNat 64 (8 * k + i)) =
+      some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i) := by
+  have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
+      buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
+        tableFillTables ++ keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))
+  have hb := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ht).1
+  have hd : ∀ k < 6, ∀ i < 8, ∀ hj : 8 * k + i < ([6, 21, 36, 44, 59, 73].flatMap
+      LeanVM.Protocol.KeccakHash.wordBytes).length,
+      ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes)[8 * k + i] =
+        NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i := by
+    decide
+  have hl : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
+  have hj : 8 * k + i < ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length := by
+    rw [hl]; omega
+  rw [show addrOf globalColumnBasesLabel = (Kraken.label! globalColumnBasesLabel).toBitVec from rfl, hb _ hj,
+    hd k hk i hi hj]
+
 end
 
 /-! ## The start -/
@@ -220,7 +258,69 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · have slot : ∀ l ∈ "malloc" :: gotS1, ∀ i < 8, m.dmem.get? (gotAddr l + BitVec.ofNat 64 (0 + i)) =
         some (NativeRustcX64.Sym.byteOf (Kraken.Labels.label! l).toBitVec i) := fun l hl i hi => by
       rw [Nat.zero_add, (hgs l hl).1.byte hi, byteOf_digit]
-    simp only [c0, inW, List.mem_cons, List.not_mem_nil, or_false] at hw
+    have hw' : w ∈ inW := hw
+    rcases List.mem_append.mp hw' with hw | hw
+    swap
+    · simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact cslot h 0 (by decide) hi
+      · exact cslot h 1 (by decide) hi
+      · exact cslot h 2 (by decide) hi
+      · exact cslot h 3 (by decide) hi
+      · exact cslot h 4 (by decide) hi
+      · exact cslot h 5 (by decide) hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 24 arithVtable.nCommitted List.mem_cons_self hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 40 arithVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 48 arithVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 24 setVtable.nCommitted List.mem_cons_self hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 40 setVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 48 setVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 24 derefVtable.nCommitted List.mem_cons_self hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 40 derefVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 48 derefVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 24 jumpVtable.nCommitted List.mem_cons_self hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 40 jumpVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 48 jumpVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 24 keccakVtable.nCommitted List.mem_cons_self hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 40 keccakVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 48 keccakVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact slot "malloc" (by decide) i hi
     · exact slot "free" (by decide) i hi
