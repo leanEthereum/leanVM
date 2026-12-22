@@ -10,6 +10,9 @@ public import Elf.X64.Sym.Cfg.At2
 walk's leaves are not named. `At2.walkOk` takes the step on from such a check: each leaf that passes it continues.
 A leaf that passes `leafOkS` or `leafOkB` and is a call returns to the cut's `ret` (`leafOkS_ret`, `leafOkB_ret`),
 the return address the cut's environment pushes.
+
+An edge whose leaf does not hold some of the target's words (the dispatch's statics and `Pool`, which `cDb` leaves out
+of `cD`) reaches the target without them; `At2.withWords` adds them from facts about memory there.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -39,6 +42,15 @@ theorem At2.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List
     exact At2.walk hp hA hr (allOf_of_forall fun lf hl => hret lf (hall lf hl))
       (allOf_of_forall fun lf hl => cont lf (hall lf hl))
   · cases hw
+
+/-- **More words at a cut**: at `A`, words `ws` that memory holds there, at `A` with them. -/
+theorem At2.withWords (hA : At2 k m0 fsz Out H A P g st) {ws : List Write}
+    (hw : ∀ w ∈ ws, ∀ i < w.n, st.data.dmem.get? ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (A.envAt k g st.data)) i)) :
+    At2 k m0 fsz Out H { A with words := A.words ++ ws } P g st :=
+  { hA with
+    m := { hA.m with
+      known := fun w hw' i hi => (List.mem_append.mp hw').elim (fun h => hA.m.known w h i hi) fun h => hw w h i hi } }
 
 end
 
