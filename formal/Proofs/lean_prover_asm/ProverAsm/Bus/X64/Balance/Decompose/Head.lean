@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Balance.Cuts
+public import ProverAsm.Bus.X64.Balance.Kit
 
 /-!
 # `prove_balance`'s sides loop: its head
@@ -45,17 +45,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The frame slot `o(%rsp)`'s word: offset `o + 8` of region 0. -/
 def slotW (o : Nat) (v : Sym) : Write := ⟨0, o + 8, 8, v⟩
 
-/-- The pushed callee-saved registers and the return address, the entry's values. -/
-def pushW : List Write :=
-  [slotW 2408 (.var Reg64.rbx.idx), slotW 2416 (.var Reg64.r12.idx), slotW 2424 (.var Reg64.r13.idx),
-    slotW 2432 (.var Reg64.r14.idx), slotW 2440 (.var Reg64.r15.idx), slotW 2448 (.var Reg64.rbp.idx),
-    slotW 2456 (.var 16)]
-
-/-- The stack arguments the loop and the rest of the function read: `cols`, its length, `owners`, the
-`ProverState`. -/
-def argsW : List Write :=
-  [slotW 2472 (.var 24), slotW 2480 (.var 25), slotW 2504 (.var 28), slotW 2520 (.var 30)]
-
 /-- Layout `l`'s words at `1296 + 32 l`: its offsets' capacity, buffer, length, `μ`. -/
 def layW (l : Nat) : List Write :=
   (List.range 4).map fun j => slotW (1296 + 32 * l + 8 * j) (.var (42 + 4 * l + j))
@@ -80,17 +69,32 @@ def loopW : List Write :=
     slotW 1408 (.var 56)] ++
   layW 0 ++ layW 1 ++ layW 2 ++ sideW 0 ++ sideW 1 ++ sideW 2 ++ formsW 0 ++ formsW 1 ++ formsW 2
 
-/-- The frame below the pushes, where the function writes: offsets `0` to `2416` of region 0. -/
-def dirtyD : List (Nat × Nat × Nat) := [(0, 0, 2416)]
+/-- The frame slots the code moves vectors to or from with an aligned move (`vmovdqa`, `vmovaps`), each 16-aligned
+(`alignFactAt`): the entry's RSP is `8` modulo `16`, so RSP is aligned from the pushes on. -/
+def alignD : List (Sym × Nat) :=
+  [144, 160, 192, 208, 272, 896, 976, 1248, 1872, 2368, 2384].map fun o => alignFactAt 0 (o + 8) 16
 
 /-- **The sides loop's head** (4805) at side `s`; `__rust_alloc` (4915) returns to 4916. -/
 def cD (s : Nat) : Cut2 :=
   { c0 with
     i := 4805
     regs := [(.rsp, .ptr 0 8)]
-    words := gotWords 1 gotSyms ++ pushW ++ argsW ++ loopW ++ [slotW 224 (.lit (64 * s)), slotW 1088 (.lit s)]
-    dirty := dirtyD
+    words := baseW ++ loopW ++ [slotW 224 (.lit (64 * s)), slotW 1088 (.lit s)]
+    dirty := dirtyF
+    bounds := alignD
     ret := 4916 }
+
+/-- **Past the head** (4806): region 7 the `owners` array (`[Vec<Option<(usize, usize)>>; 3]`, 72 bytes at the sixth
+stack argument, read-only, its base the argument's word), new at the edge from `cD s`. -/
+def cO (s : Nat) : Cut2 :=
+  { cD s with
+    i := 4806
+    rs := (cD s).rs ++ [(28, 72)]
+    ro := (cD s).ro ++ [7]
+    aliases := [(.var 28, 7, 0)] }
+
+/-- The cuts of this part's walks: the function's and `cO`'s. -/
+def cutsD : List Nat := cuts ++ [4806]
 
 end
 
