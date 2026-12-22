@@ -177,7 +177,7 @@ theorem gotAt_of_regions [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState
   have hl' := hs.subset hl
   obtain ⟨hw, hnw, -⟩ := hgs.1 l hl'
   refine ⟨bytesAt_of_word hw, hnw, slot_apart ?_ (by omega) (hgo l hl'), fun a ha => ?_⟩
-  · unfold NoWrap; rw [toNat_sub_ofNat hS0]; omega
+  · unfold NoWrap; rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega
   obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
   obtain ⟨⟨hnwa, -⟩, -, hga⟩ := hr.1 a ha
   exact slot_apart hnwa (of_decide_eq_true hpos) fun i hi => hga l hl' i hi
