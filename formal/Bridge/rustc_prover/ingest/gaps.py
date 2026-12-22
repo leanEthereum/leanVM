@@ -11,6 +11,7 @@ direct calls (`forms.py`'s `calls.tsv`).
 
 import collections
 import os
+import re
 import subprocess
 import sys
 
@@ -94,6 +95,73 @@ def owner_frags(comp: str) -> list[str]:
     return [x for c, f in rules if c == comp for x in f]
 
 
+# The contracts of the functions the ingested code calls but does not ingest (`callees.txt`), and the name of an entry
+# that has none yet.
+CALLEES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "callees.txt")
+STATEMENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ProverAsm", "Statement")
+UNPROVED = "unproved"
+
+
+def uncovered_callees(ingested: set[str], calls_path: str) -> dict[str, set[str]]:
+    """Each function an ingested function calls or tail-jumps to (directly or through its GOT slot) that is not
+    ingested itself, with its ingested callers."""
+    out: dict[str, set[str]] = collections.defaultdict(set)
+    for line in open(calls_path, encoding="utf-8"):
+        caller, callee = line.rstrip("\n").split("\t")
+        if caller in ingested and callee not in ingested:
+            out[callee].add(caller)
+    return out
+
+
+def check_callees(ingested: set[str], calls_path: str) -> tuple[list[str], int]:
+    """The errors of `callees.txt` against the callees the ingested code leaves out (`uncovered_callees`), and the
+    number of `unproved` lines. A line is `SYMBOL NAME`, or `SYMBOL unproved CLASS`: NAME a definition of the prover's
+    statement (`Bridge/ProverAsm/Statement`) whose text quotes SYMBOL or takes as its entry a label definition that does;
+    `unproved` a callee with no contract yet, of the kind CLASS (`drop glue`, `libc`, ...). `#` starts a comment line.
+    Each callee must have a line, and a stale line (a symbol ingested or no longer called, a NAME that no longer quotes
+    SYMBOL) fails too, so that the list stays the exact one."""
+    listed: dict[str, str] = {}
+    errors = []
+    for line in open(CALLEES, encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        sym, name, *cls = line.split(None, 2)
+        if (name == UNPROVED) != bool(cls):
+            errors.append(f"{sym}: `{UNPROVED}` takes a class, a contract none")
+        listed[sym] = name
+    # Each definition of the statement and its text, up to the next declaration or doc comment.
+    defs: dict[str, str] = {}
+    for root, _, files in os.walk(STATEMENT):
+        for f in files:
+            if f.endswith(".lean"):
+                text = open(os.path.join(root, f), encoding="utf-8").read()
+                for m in re.finditer(r"^(?:public )?def (\S+)(.*?)(?=^(?:public |private )?(?:def|theorem|lemma|"
+                                     r"structure|abbrev|inductive|instance|namespace|end|section)\b|^/--|\Z)",
+                                     text, re.M | re.S):
+                    defs[m.group(1).rsplit(".", 1)[-1]] = m.group(2)
+
+    def quotes(name: str, sym: str) -> bool:
+        """Whether `name`'s text quotes `sym` (a contract's entry `Kraken.label! "sym"`, a list of entries), or names
+        as its entry a label definition that does (`Kraken.label! symDef`)."""
+        text = defs[name]
+        return f'"{sym}"' in text or any(f'"{sym}"' in defs.get(l.rsplit(".", 1)[-1], "")
+                                         for l in re.findall(r"Kraken\.label! ([A-Za-z_][A-Za-z0-9_.]*)", text))
+    callees = uncovered_callees(ingested, calls_path)
+    for sym in sorted(callees):
+        name = listed.get(sym)
+        if name is None:
+            errors.append(f"{sym}: called by {sorted(callees[sym])[0]} and {len(callees[sym]) - 1} more ingested "
+                          f"functions, neither ingested nor in callees.txt")
+        elif name != UNPROVED:
+            if name not in defs:
+                errors.append(f"{sym}: {name} is not a definition of the prover's statement")
+            elif not quotes(name, sym):
+                errors.append(f"{sym}: {name} does not name it, so it cannot be its contract")
+    for sym in sorted(set(listed) - set(callees)):
+        errors.append(f"{sym}: in callees.txt, but ingested or not called by ingested code")
+    return errors, sum(1 for name in listed.values() if name == UNPROVED)
+
+
 def main() -> None:
     uses_path, rejected_path, demangler, kraken = sys.argv[1:5]
     # A rejected line is the form (mnemonic, tab, operands) then a tab and the error; `uses.tsv` writes the form's
@@ -173,6 +241,22 @@ def main() -> None:
         if len(name) > 140:
             name = name[:137] + "..."
         p(f"| {comp[fn]} | `{name}` | {fn_total[fn]:,} | {fn_gap[fn]:,} | {', '.join(sorted(fn_mnemonics[fn]))} |")
+
+    names = os.path.join(os.path.dirname(CALLEES), "prover-names.txt")
+    ingested = {l.split()[0] for l in open(names, encoding="utf-8") if not l.startswith("#") and l.split()[3] == "1"}
+    errors, _ = check_callees(ingested, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
+    classes = collections.Counter()
+    for l in open(CALLEES, encoding="utf-8"):
+        if not l.startswith("#") and l.strip():
+            sym, name, *cls = l.split(None, 2)
+            classes[cls[0].strip() if cls else "contract of the statement"] += 1
+    p("\n## Callees left out\n")
+    p("The functions the ingested code calls and does not ingest (`callees.txt`), by contract or `unproved` class"
+      f"{'' if not errors else f'; {len(errors)} errors, which `wrappers.sh` reports'}:\n")
+    p("| class | functions |")
+    p("|---|---:|")
+    for c, n in classes.most_common():
+        p(f"| {c} | {n} |")
 
 
 if __name__ == "__main__":
