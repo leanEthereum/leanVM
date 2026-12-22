@@ -68,6 +68,7 @@ structure AtTask [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   words : ∀ w ∈ (layout m0 lo hi R r).words, WordAt st.data.dmem w.1 8 w.2
   lowCap : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 48) 8 1024
   highCap : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 80) 8 (2 ^ (r.length - 10))
+  distinct : lo ≠ hi
 
 end
 
@@ -349,6 +350,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       low := htab h.low
       high := htab h.high
       words := ?_
+      distinct := h.distinct
       lowCap := hw1 (by decide) (by decide) (hold (by decide) (by decide) h.lowCap)
       highCap := by
         have := hw1 (o := 80) (by decide) (by decide) (hfind (v := .reg .r14) (by decide) (by decide))

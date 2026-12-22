@@ -267,6 +267,26 @@ public theorem tlsR15 : wTlsAA.S0.reg .r15 = some (ceilS 2 3) ∧
     wTlsAB.S0.reg .r15 = some (ceil32S 2 3) := by
   heavy_decide
 
+/-! ## The tail's walks' facts -/
+
+/-- `IN_TASK` cleared, `free(high)`: RDI `high`'s pointer at the frame's offset `88`. -/
+public theorem freeFacts : wFree.S1.reg .rdi = some (.load 0 88 8) ∧ wFree.S1.reg .rsp = some (.ptr 0 0) ∧
+    wFree.S1.mem = [⟨0, 0, 8, .retAddr⟩, ⟨1, 0, 1, .lit 0⟩] := by
+  heavy_decide
+
+/-- `free(low)`: RDI `low`'s pointer at the frame's offset `56`. -/
+public theorem free2Facts : wFree2.S1.reg .rdi = some (.load 0 56 8) ∧
+    wFree2.S1.reg .rsp = some (.ptr 0 0) ∧ wFree2.S1.mem = [⟨0, 0, 8, .retAddr⟩] := by
+  heavy_decide
+
+/-- The pops and `ret`. -/
+public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 192 8) ∧
+    wExit.S0.reg .r12 = some (.load 0 200 8) ∧ wExit.S0.reg .r13 = some (.load 0 208 8) ∧
+    wExit.S0.reg .r14 = some (.load 0 216 8) ∧ wExit.S0.reg .r15 = some (.load 0 224 8) ∧
+    wExit.S0.reg .rbp = some (.load 0 232 8) ∧ wExit.S0.reg .rsp = some (.ptr 0 248) ∧
+    wExit.S0.mem = [] := by
+  heavy_decide
+
 /-! The blocks that call a stop entry, each walked to its call. -/
 
 sym_walk wStop55 := run code (jumpTable code) [] 55 stopS

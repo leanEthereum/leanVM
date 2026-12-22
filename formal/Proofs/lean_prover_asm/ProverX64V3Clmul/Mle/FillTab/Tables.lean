@@ -78,6 +78,7 @@ structure AtRows [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   lowCap : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 48) 8 1024
   lowPtr : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 56) 8 lo.toNat
   lowLen : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 64) 8 1024
+  distinct : lo ≠ hi
 
 end
 
@@ -765,7 +766,17 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         out := hword7 (by decide) (by decide) hout4
         lowCap := hword7 (by decide) (by decide) hcap4
         lowPtr := hword7 (by decide) (by decide) hptr4
-        lowLen := hword7 (by decide) (by decide) hlen4 }
+        lowLen := hword7 (by decide) (by decide) hlen4
+        distinct := fun he ↦ by
+          have hd := hmid6.frame.2.2.1.2.1
+          unfold LiveDisjoint at hd
+          rw [hlive2] at hd
+          have hap := (List.pairwise_cons.mp hd).1 _ h.low.live
+          subst he
+          unfold Apart at hap
+          simp only at hap
+          have : 0 < 2 ^ (r.take 10).length := Nat.two_pow_pos _
+          omega }
   · -- `n - 10 > 58`: `handle_error`.
     obtain ⟨hm, -, hpc⟩ := h4
     have hr : reg st4.data .rsp - 8#64 = fb m0 := by
