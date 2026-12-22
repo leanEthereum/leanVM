@@ -239,7 +239,7 @@ theorem segs_lengths (e : UInt64) : (segsT e).map (fun s ↦ (s.1.toNat, s.2.len
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
       (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8),
       (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8), (0x1830, 8),
-      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8) ] := by
+      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8), (0x1860, 8) ] := by
   simp only [segsT, gotSegs, List.range_succ, List.range_zero, List.nil_append,
     List.cons_append, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
