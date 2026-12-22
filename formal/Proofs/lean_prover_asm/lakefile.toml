@@ -28,6 +28,7 @@ defaultTargets = [
   "ProverAsmScript",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrClmul",
+  "ProverAsmModelKeccakGkrCallees",
   "ProverAsmModelKeccakVerifier",
   "ProverAsmModelKeccakGkrStage",
   "ProverAsmModelExecute",
@@ -334,6 +335,13 @@ globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
 name = "ProverAsmModelKeccakGkrClmul"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
+
+# The Keccak GKR layer prover on words: its kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
+# `fold_row`, `quad_sums`) equal to the layer model's callees, and `prove_layer` on words is `layerProve`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrCallees"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Callees.+"]
 
 # The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
 # `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
