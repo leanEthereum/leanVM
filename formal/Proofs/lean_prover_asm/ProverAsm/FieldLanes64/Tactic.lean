@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.FieldLanes64.SeqX4Mul
 public meta import Lean.Elab.Tactic
+import all Kraken.Mem
+import all Kraken.Separation
 
 /-!
 # One tactic for every variant of an inlined field product
@@ -16,6 +18,9 @@ mapping (which register or stack slot holds which coefficient) alone:
   semantics over the program one instruction at a time (`field_loop`), the mapping's hypotheses
   rewriting the reads; discharge the stores to the result slots (`Owned3`, in the order of the
   stores); apply the continuation `hpost`; and close its frame goals and its value goal;
+- `field_x4s` and `field_es` prove a site that also stores vector registers to the stack (spills, or an `E`
+  result): `hmem` owns the stored slots (`OwnedL`) and the table (`Holds`), and a load after a store reads the
+  table through `hmem` (`loadInt_ownedL`) and another slot past the stores (`loadInt_storeInt_lit`);
 - the value goal: the model is unfolded and `canonicalize` brings both sides to one form, each
   product's operands' `xor` summands sorted and a commutative product's operands ordered, each
   product replaced by a variable, then the arguments of the lane operations of the reductions
@@ -54,17 +59,76 @@ theorem OwnedL_rotate (w : Nat) (p : BitVec 64) (ps : List (Nat × BitVec 64)) (
     rw [Std.ExtHashMap.sep_comm_l, ← ih]
     rfl
 
-/-- `vmovdqa` of a `ymm` register to the first of the owned slots, 32-byte aligned. -/
-theorem All_storeAvx_ownedL {s : MachineData} {p : BitVec 64} {ps : List (Nat × BitVec 64)}
-    {R : Mem 64 → Prop} {v : BitVec 256} {ret : MachineData → Effects} {post : MachineState → Prop}
-    (h : OwnedL ((32, p) :: ps) R s.dmem) (ha : isAligned 32 p = true)
-    (hk : OwnedL (ps ++ [(32, p)]) R (Mem.storeInt s.dmem p 32 v.toInt) →
-      (ret { s with dmem := Mem.storeInt s.dmem p 32 v.toInt }).All post) :
-    (s.storeAvx (w := .W256) p v ret true).All post := by
-  have h' : (Owned 32 p ⋆ OwnedL ps R) s.dmem := h
-  refine All_storeAvx' ha (isSome_loadInt_of_owned h') (hk ?_)
+/-- `n` bytes at `q` that read as `v`: a table the program loads, apart from the slots it stores to. -/
+def Holds (n : Nat) (q : BitVec 64) (v : Int) : Mem 64 → Prop :=
+  fun m => ∃ bs : List UInt8, bs.length = n ∧ Int.ofBytes bs = v ∧ Eq (bs.At q) m
+
+/-- A part of the frame moves before the owned slots. -/
+theorem OwnedL_sep (ps : List (Nat × BitVec 64)) (A R : Mem 64 → Prop) :
+    OwnedL ps (A ⋆ R) = A ⋆ OwnedL ps R := by
+  induction ps with
+  | nil => rfl
+  | cons q qs ih =>
+    obtain ⟨w, p⟩ := q
+    show Owned w p ⋆ OwnedL qs (A ⋆ R) = A ⋆ (Owned w p ⋆ OwnedL qs R)
+    rw [ih, Std.ExtHashMap.sep_comm_l]
+
+/-- A load of a table the frame holds, whatever the program stored to the owned slots. -/
+theorem loadInt_ownedL {ps : List (Nat × BitVec 64)} {n : Nat} {q : BitVec 64} {v : Int}
+    {R : Mem 64 → Prop} {m : Mem 64} (h : OwnedL ps (Holds n q v ⋆ R) m)
+    (hn : n ≤ 2 ^ 64 := by decide) :
+    Mem.loadInt m q n = some v := by
+  rw [OwnedL_sep] at h
+  obtain ⟨m1, m2, hu, hd, ⟨bs, hl, rfl, h1⟩, h2⟩ := h
+  exact Mem.loadInt_sep bs q n _ m ⟨m1, m2, hu, hd, h1, h2⟩ hl hn
+
+/-- A load of `k` bytes at `x + a` past a store of `n` bytes at `x + b`, the two ranges apart. -/
+theorem loadInt_storeInt_apart (m : Mem 64) (x : BitVec 64) (a b k n : Nat) (v : Int)
+    (h : a + k ≤ b ∨ b + n ≤ a) (ha : a + k < 2 ^ 64) (hb : b + n < 2 ^ 64) :
+    Mem.loadInt (Mem.storeInt m (x + BitVec.ofNat 64 b) n v) (x + BitVec.ofNat 64 a) k =
+      Mem.loadInt m (x + BitVec.ofNat 64 a) k := by
+  simp only [Mem.loadInt, Mem.storeInt, Mem.storeBytes, Mem.loadBytes]
+  congr 2
+  apply List.map_congr_left
+  intro i hi
+  rw [List.mem_range] at hi
+  have hn : x + BitVec.ofNat 64 a + BitVec.ofNat 64 i ∉ (Int.toBytes n v).At (x + BitVec.ofNat 64 b) := by
+    rw [mem_At_iff, Int.toBytes_length]
+    rintro ⟨j, hj, he⟩
+    rw [BitVec.add_assoc, BitVec.add_assoc, BitVec.add_comm x, BitVec.add_comm x] at he
+    have := congrArg (fun y ↦ (y - x).toNat) he
+    simp only [BitVec.add_sub_cancel, BitVec.toNat_add, BitVec.toNat_ofNat] at this
+    rw [Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show a + i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b + j < 2 ^ 64 by omega)] at this
+    omega
+  simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.union_eq, Std.ExtHashMap.getElem?_union,
+    Std.ExtHashMap.getElem?_eq_none hn, Option.none_or]
+
+/-- `loadInt_storeInt_apart` at literal offsets. -/
+theorem loadInt_storeInt_lit (m : Mem 64) (x : BitVec 64) (a b k n : Nat) [a.AtLeastTwo] [b.AtLeastTwo]
+    (v : Int) (h : a + k ≤ b ∨ b + n ≤ a) (ha : a + k < 2 ^ 64) (hb : b + n < 2 ^ 64) :
+    Mem.loadInt (Mem.storeInt m (x + no_index (OfNat.ofNat b : BitVec 64)) n v)
+        (x + no_index (OfNat.ofNat a : BitVec 64)) k =
+      Mem.loadInt m (x + (OfNat.ofNat a : BitVec 64)) k :=
+  loadInt_storeInt_apart m x a b k n v h ha hb
+
+/-- A store of a vector register (`n` bytes, aligned) to the first of the owned slots. -/
+theorem All_storeAvx_ownedL {w : AvxWidth} {n : Nat} {s : MachineData} {p : BitVec 64}
+    {ps : List (Nat × BitVec 64)} {R : Mem 64 → Prop} {v : w.type} {ret : MachineData → Effects}
+    {post : MachineState → Prop} {ca : Bool}
+    (h : OwnedL ((n, p) :: ps) R s.dmem) (ha : isAligned n p = true)
+    (hk : OwnedL (ps ++ [(n, p)]) R (Mem.storeInt s.dmem p n v.toInt) →
+      (ret { s with dmem := Mem.storeInt s.dmem p n v.toInt }).All post)
+    (hw : w.bytes = n := by rfl) :
+    (s.storeAvx p v ret ca).All post := by
+  subst hw
+  have h' : (Owned w.bytes p ⋆ OwnedL ps R) s.dmem := h
+  obtain ⟨bs, hl, hs⟩ := Owned.elim h'
+  refine Effects.All_storeAvx (fun _ ↦ ha) (Mem.loadInt_sep bs p _ _ _ hs hl (by cases w <;> decide))
+    (hk ?_)
   rw [← OwnedL_rotate]
-  exact owned_storeInt h' _
+  exact Owned.intro (Mem.storeInt_sep p _ bs _ _ ⟨hs, hl⟩ _) (Int.toBytes_length _ _)
 
 /-- `vmovdqa` of a `ymm` register to the first of the three owned slots, 32-byte aligned; the slot
 moves last, so that the stores of a site, in the order of its slots, each find theirs first. -/
@@ -382,14 +446,16 @@ macro_rules
     · field_close_x4
     · field_frame))
 
-/-- `field_x4` for a site that also spills: `hmem` owns the slots of all its stores, in order, and `hpost`
-takes the `k` spilled values after the result. -/
+/-- `field_x4` for a site that also spills: `hmem` owns the slots of all its stores, in order, and the table
+(`Holds`) in its frame; `hpost` takes the `k` spilled values after the result. A load after a store reads the
+table through `hmem`, and a stack slot past the stores to other slots. -/
 syntax "field_x4s" ident ident ident ident num "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| field_x4s $prog $hpost $hmem $hal $k [$hs,*]) => do
     let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ #[← `(isAligned_add_of $hal),
       ← `(isAligned_lit), ← `(isAligned_zero32), ← `(Nat.reducePow), ← `(Nat.reduceMod),
-      ← `(beq_self_eq_true)]
+      ← `(beq_self_eq_true), ← `(loadInt_storeInt_lit), ← `(Nat.reduceAdd),
+      ← `(Nat.reduceLeDiff), ← `(Nat.reduceLT), ← `(or_true), ← `(true_or)]
     let holes : Array Term ← (Array.range k.getNat).mapM fun _ => `(_)
     `(tactic| set_option maxRecDepth 8000 in (
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, addrIdx]
@@ -400,7 +466,7 @@ macro_rules
     field_loop
       (refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of $hal]; decide)
         (fun $hmem ↦ ?_))
-      (field_step [$all,*])
+      (first | field_step [$all,*, loadInt_ownedL $hmem] | field_step [$all,*])
     rw [Directives.interp]
     refine $hpost _ ![_, _, _] ![$holes,*] ?_ ?_
     · field_close_x4
@@ -469,6 +535,39 @@ macro_rules
     field_loop (fail) (field_step_e [$all,*])
     rw [Directives.interp]
     refine $hpost _ _ _ ?_ ?_ ?_
+    · intro r
+      intros
+      cases r <;> first | exact absurd rfl ‹_› | rfl
+    · field_frame
+    · field_close_e))
+
+/-- `field_e` for a site that also stores `xmm` registers to the stack: `hmem` owns the slots of all its stores,
+in order, and the table (`Holds`) in its frame; `hal` is the alignment of `rsp`. `hpost` takes `r` values stored
+as the result's low two coefficients (`0` or `1`) and then the `k` other stored values. A load after a store reads
+the table through `hmem`, and a stack slot past the stores to other slots. -/
+syntax "field_es" ident ident ident ident num num "[" ident,* "]" : tactic
+macro_rules
+  | `(tactic| field_es $prog $hpost $hmem $hal $r $k [$hs,*]) => do
+    let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ #[← `(isAligned_add_of16 $hal),
+      ← `(isAligned_lit16), ← `(isAligned_zero16), ← `(Nat.reducePow), ← `(Nat.reduceMod),
+      ← `(beq_self_eq_true), ← `(zeroExtend_64_self), ← `(loadInt_storeInt_lit),
+      ← `(Nat.reduceAdd), ← `(Nat.reduceLeDiff), ← `(Nat.reduceLT),
+      ← `(or_true), ← `(true_or)]
+    let holes : Array Term ← (Array.range k.getNat).mapM fun _ => `(_)
+    let args : Array Term ← (Array.range r.getNat).mapM fun _ => `(_)
+    let w ← `(![$holes,*])
+    let args := if holes.isEmpty then args else args.push w
+    `(tactic| set_option maxRecDepth 8000 in (
+    simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
+      Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero, addrIdx] at $[$hs:ident]*
+    simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
+      List.zipWith_nil_left]
+    simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
+    field_loop
+      (refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of16 $hal]; decide) (fun $hmem ↦ ?_))
+      (first | field_step_e [$all,*, loadInt_ownedL $hmem] | field_step_e [$all,*])
+    rw [Directives.interp]
+    refine $hpost _ _ _ $args* ?_ ?_ ?_
     · intro r
       intros
       cases r <;> first | exact absurd rfl ‹_› | rfl

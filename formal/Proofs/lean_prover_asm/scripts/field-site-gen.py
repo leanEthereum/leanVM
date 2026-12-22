@@ -18,9 +18,11 @@
 
 A site the pass cannot handle gets a reason. The pass does not handle sites that add the product into a value the
 program reads (an accumulator in a register or in memory), that multiply by constants, that interleave with another
-site, that store an `E` result to memory, that write an address register or store through a pointer, or that run
-through control flow. It handles loads from the stack and through pointers (`Mem.loadInt` hypotheses at the
-initial registers' addresses) and `F192x4` spills (`field_x4s`).
+site, that store a general register or store through a pointer, that write an address register, or that run through
+control flow. It handles loads from the stack and through pointers (`Mem.loadInt` hypotheses at the initial
+registers' addresses), and aligned stores of vector registers to the stack: `F192x4` spills (`field_x4s`), and `E`
+spills and results stored there (`field_es`). A site that stores owns its slots (`OwnedL`) and its table (`Holds`),
+so that a load after a store reads the table or another slot.
 
 The modules go to `FieldLanes64/Sites/Gen/`, which git ignores: run this script before building
 `ProverAsmFieldLanes64Gen`. The modules of `FieldLanes64/Sites/` that are committed (the regression set) are not
@@ -208,6 +210,8 @@ class Machine:
         m = mem(dst)
         if m is None or m[1] != "rsp" or m[2] is not None or not vreg(src):
             raise Unhandled("a store through a pointer")
+        if mn != "vmovdqa":
+            raise Unhandled("an unaligned store")
         n = self.width(src)
         self.stores.append((int(m[0] or 0), n, [self.rv(vreg(src)[1], k) for k in range(n)]))
         self.store_steps.append(self.step)
@@ -716,11 +720,9 @@ def analyse_site(site, consts, rng):
     sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))}, x4)
     if x4 and (len(m.stores) < 3 or any(st[1] != 4 for st in m.stores)):
         raise Unhandled("fewer than three stores")
-    if x4 and any(key == ("rsp", None, 1) and abs(disp - off) < 32 and ls > ss
-                  for (key, disp, ls) in m.load_steps for (off, _, _), ss in zip(m.stores, m.store_steps)):
+    if any(key == ("rsp", None, 1) and disp < off + 8 * n and off < disp + m.loads[(key, disp)] and ls > ss
+           for (key, disp, ls) in m.load_steps for (off, n, _), ss in zip(m.stores, m.store_steps)):
         raise Unhandled("a load of a stored slot")
-    if not x4 and m.stores:
-        raise Unhandled("an E result stored to the stack")
     for side in sides:
         for f in sols:
             res = simulate(site, f, side, tables, consts, rng, x4)
@@ -818,14 +820,26 @@ def partner_value(key, f, side, coef, lane, x4):
 
 
 def e_result(mm, ref):
+    """The result's place: ("v", register) or ("m", index of the store) of its low two coefficients, and the general
+    register of its high one; a register before a store."""
+    offs = [off for off, _, _ in mm.stores]
+    if any(abs(a - b) < 16 for i, a in enumerate(offs) for b in offs[i + 1:]):
+        return None
     best = None
-    for reg in mm.written_v:
-        lanes = mm.vec[reg]
-        for g in mm.written_g:
-            if (lanes.get(0), lanes.get(1), mm.gpr[g]) == ref:
-                score = mm.written_v[reg] + mm.written_g[g]
+    for g in mm.written_g:
+        if mm.gpr[g] != ref[2]:
+            continue
+        for reg in mm.written_v:
+            lanes = mm.vec[reg]
+            if (lanes.get(0), lanes.get(1)) == ref[:2]:
+                score = (1, mm.written_v[reg] + mm.written_g[g])
                 if best is None or score > best[0]:
-                    best = (score, reg, g)
+                    best = (score, ("v", reg), g)
+        for i, (_, n, lanes) in enumerate(mm.stores):
+            if n == 2 and tuple(lanes) == ref[:2]:
+                score = (0, mm.written_g[g])
+                if best is None or score > best[0]:
+                    best = (score, ("m", i), g)
     return None if best is None else (best[1], best[2])
 
 
@@ -877,6 +891,8 @@ def finish(site, f, side, tables, m, res, x4, consts):
         mems = [(f[k], side[k], k) for k in f if k[0] == "mem"]
         regs = [(f[k], side[k], k) for k in order if k in f and k[0] == "in"]
         items = sorted(regs + mems, key=lambda t: (t[1], t[0], order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
+        if any(k is None for _, k in res) and len(rips) > 1:
+            raise Unhandled("a site that stores and loads two tables")
         return dict(x4=True, items=items, dead=dead_loads(m, f, x4), tab_regs=tab_regs, rips=rips, res=res, m=m,
                     consts=consts)
     avec, agpr, bvec, bgpr = [], [], [], []
@@ -919,7 +935,9 @@ def finish(site, f, side, tables, m, res, x4, consts):
         masks = [f.get(q) for q in qs]
         masks = [mk if mk is not None else next(x for x in masks if x is not None) for mk in masks]
         mems.append((key, disp, w, masks, sd))
-    hal = any(key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
+    hal = bool(m.stores) or any(key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
+    if m.stores and len(rips) > 1:
+        raise Unhandled("a site that stores and loads two tables")
     return dict(x4=False, avec=avec, agpr=agpr, bvec=bvec, bgpr=bgpr, mems=mems,
                 dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
 
@@ -1018,14 +1036,21 @@ def render(site, data, ns_prefix):
             add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
+    # A site that spills owns its table in the frame of `hmem`, so that a load of it after a store reads it.
+    spill = any(k is None for _, k in data["res"]) if x4 else bool(data["m"].stores)
+    frame = "R"
     for t, label in enumerate(data["rips"]):
         w = 32 if x4 else 16
         suf = "" if t == 0 else str(t + 1)
         gname = "gSpill256" if x4 else "FieldE.gSpill"
-        hy.append(f"(ht{suf} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec {w} = "
-                  f"some {gname}.toInt)")
+        if spill:
+            frame = f"(Holds {w} (Kraken.label! \"{label}\").toBitVec {gname}.toInt ⋆ R)"
+        else:
+            hy.append(f"(ht{suf} : Mem.loadInt s.dmem (Kraken.label! \"{label}\").toBitVec {w} = "
+                      f"some {gname}.toInt)")
+            hn.append(f"ht{suf}")
         hy.append(f"(htal{suf} : isAligned {w} (Kraken.label! \"{label}\").toBitVec = true)")
-        hn += [f"ht{suf}", f"htal{suf}"]
+        hn.append(f"htal{suf}")
     params = ""
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
@@ -1035,7 +1060,7 @@ def render(site, data, ns_prefix):
     thm.append((f"set_option maxHeartbeats {HEARTBEATS} in\n" if n > LONG else "") + f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
        f"    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) "
        + ("(a b : Fin 3 → BitVec 256)\n    (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)\n"
-          if x4 else "(a b : F192)\n"
+          if x4 else "(a b : F192)\n" + ("    (R : Mem 64 → Prop)\n" if data["m"].stores else "")
           + ("    (hal : s.regs.rsp.toBitVec.toNat % 16 = 0)\n" if data["hal"] else "")) + params)
     for h in hy:
         thm.append(f"    {h}\n")
@@ -1052,7 +1077,7 @@ def render(site, data, ns_prefix):
             dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} {slot(off)} 32 {val}"
         if spills:
             thm.append("    (hmem : OwnedL [" + ", ".join(f"(32, s.regs.rsp.toBitVec + {o})" for o, _ in stores)
-                       + "] R s.dmem)\n")
+                       + f"] {frame} s.dmem)\n")
             thm.append(f"    (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256) (w : Fin {len(spills)} → BitVec 256), "
                        "v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →\n")
         else:
@@ -1064,16 +1089,40 @@ def render(site, data, ns_prefix):
         call = (f"  field_x4s {pname} hpost hmem hal {len(spills)} [{', '.join(hn)}]\n" if spills else
                 f"  {tac} {pname} hpost hmem hal [{', '.join(hn)}]\n")
     else:
-        reg, gp = data["res"]
+        (kind, where), gp = data["res"]
         gl = " → ".join(f"r ≠ .{g}" for g in gs)
-        thm.append("    (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),\n"
+        stores = data["m"].stores
+        binders = "(regs : Reg64s) (z : RegZmms) (st : StatusFlags)"
+        if kind == "v":
+            lo = f"(z.get (⸨reg| %xmm{where} ⸩))"
+        else:
+            lo = "v"
+            binders += " (v : BitVec 128)"
+        k = len(stores) - (kind == "m")
+        if k:
+            binders += f" (w : Fin {k} → BitVec 128)"
+        dm, j = "s.dmem", 0
+        for i, (off, _, _) in enumerate(stores):
+            if kind == "m" and i == where:
+                val = "v.toInt"
+            else:
+                val, j = f"(w {j}).toInt", j + 1
+            dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} (s.regs.rsp.toBitVec + {off}) 16 {val}"
+        if stores:
+            thm.append("    (hmem : OwnedL [" + ", ".join(f"(16, s.regs.rsp.toBitVec + {o})" for o, _, _ in stores)
+                       + f"] {frame} s.dmem)\n")
+        thm.append(f"    (hpost : ∀ {binders},\n"
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
-           f"      F192.toE ⟨(z.get (⸨reg| %xmm{reg} ⸩)).lane 64 0, (z.get (⸨reg| %xmm{reg} ⸩)).lane 64 1,\n"
+           f"      F192.toE ⟨{lo}.lane 64 0, {lo}.lane 64 1,\n"
            f"        regs.get (⸨reg| %{gp} ⸩)⟩ = a.toE * b.toE →\n"
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
-           "        { s with regs, zmms := z, status := st }).All post) :\n")
-        call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
+           "        { s with regs, zmms := z, status := st"
+           + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))
+        if stores:
+            call = f"  field_es {pname} hpost hmem hal {int(kind == 'm')} {k} [{', '.join(hn)}]\n"
+        else:
+            call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
     thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")
     thm.append(call)
     ap("".join(thm))
@@ -1089,11 +1138,6 @@ NS = "ProverAsm.FieldLanes64.Sites"
 
 # Sites the pass handles whose module `Tactic.lean` does not prove yet, with what fails. `--with-gaps` writes them.
 TACTIC_GAPS = {
-    "X4_145162": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
-    "X4_146036": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
-    "X4_149309": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
-    "X4_149528": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
-    "X4_150059": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
 }
 
 # A program over this many instructions needs more than Lean's default heartbeats for the tactic's stepping.
