@@ -94,6 +94,8 @@ sym_walk w2250 := run code jumpTargets cutsB c2250.i c2250.S
 sym_walk w2254 := run code jumpTargets cutsB c2254.i c2254.S
 sym_walk w2255 := run code jumpTargets cutsB c2255.i c2255.S
 sym_walk w2280 := run code jumpTargets cutsB c2280.i c2280.S
+sym_walk w3965 := run code jumpTargets cutsB c3965.i c3965.S
+sym_walk w3966 := run code jumpTargets cutsB c3966.i c3966.S
 
 end
 

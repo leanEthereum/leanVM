@@ -7,7 +7,8 @@ public import ProverAsm.Bus.X64.Balance.Shapes.Cuts
 
 `build_leaves`' groups (directives 1798 to 2280): the shapes copied into the groups' `Vec`, per group its blocks
 (`LeafBlock`, 88 bytes) and their pieces (48 bytes) collected and sorted (`sort_by_key`), the pieces merged by
-`delta` (a `swap_remove` at 2128 to 2155), and the tasks' first `FlatMap::next` (2280). The cuts' conventions are
+`delta` (a `swap_remove` at 2128 to 2155), and the tasks' first `FlatMap::next` (2280). Also the `malloc(88)` (3965)
+that the groups call when the blocks' `Vec` is empty, and its `panic_bounds_check` (3968). The cuts' conventions are
 `Shapes.Cuts`'.
 
 The `swap_remove` reads the last piece (region 8 at 2151) before it overwrites the removed one (region 7 at 2153),
@@ -964,6 +965,27 @@ def c2280 : Cut2 where
   labels := labsF
   ro := roF
   ret := 2281
+  bounds := alignF
+
+def c3965 : Cut2 where
+  i := 3965
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rdi, .var 31)]
+  words := baseW ++ frameW []
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 3966
+  bounds := alignF
+
+def c3966 : Cut2 where
+  i := 3966
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 31)]
+  words := baseW ++ frameW []
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
   bounds := alignF
 
 end

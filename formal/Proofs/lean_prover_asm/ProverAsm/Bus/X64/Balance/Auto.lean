@@ -67,13 +67,18 @@ def sigmaVregs (B : Cut) (S : SState) (skip : List Nat) : List (Nat × Sym) :=
     | none => []
 
 /-- The base ghosts of `B`'s regions that only an alias `(x, r, o)` of `B` places, unbound by `σ`: `x` rewritten by
-`σ` into `A`'s terms, less `o`. -/
+`σ` into `A`'s terms, less `o`; `A`'s region's base ghost when `A` has the same alias. -/
 def sigmaAliases (σ : List (Nat × Sym)) (A B : Cut) (skip : List Nat) : List (Nat × Sym) :=
   B.aliases.flatMap fun a => match B.rs[a.2.1]? with
     | some (j, _) =>
       if 18 ≤ j ∧ !skip.contains j ∧ (σ.lookup j).isNone ∧ 0 ≤ a.2.2 then
         match tsub σ [] A B a.1 with
-        | some v => bindG j (if a.2.2 = 0 then v else .bin .sub .W64 v (.lit a.2.2.toNat))
+        | some v => match A.aliases.lookup v with
+          | some (r', o') => if o' = a.2.2 then match A.rs[r']? with
+              | some (u, _) => bindG j (.var u)
+              | none => []
+            else []
+          | none => bindG j (if a.2.2 = 0 then v else .bin .sub .W64 v (.lit a.2.2.toNat))
         | none => []
       else []
     | none => []
