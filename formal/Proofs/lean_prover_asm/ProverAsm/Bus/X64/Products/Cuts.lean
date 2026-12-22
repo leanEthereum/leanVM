@@ -106,9 +106,11 @@ def roRs : List Nat := [1, 2, 3, 4, 5, 6, 7]
 /-- The local area's alignment. -/
 def alignB : List (Sym × Nat) := [alignFact 8 64, alignFact 8 32, alignFact 8 16]
 
-/-- After the realignment (directive 10): RSP the local area's base. -/
+/-- After the realignment (directive 10): RSP the local area's base; its walk's `malloc` returns to
+49. -/
 def f : Cut2 where
   i := 10
+  ret := 49
   rs := baseRs ++ constRs
   regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rdi, .var 5), (.rsi, .ptr 1 0), (.rdx, .var 3)]
   words := pushW ++ gotW ++ constW 10

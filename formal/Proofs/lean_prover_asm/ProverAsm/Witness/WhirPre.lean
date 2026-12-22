@@ -33,8 +33,9 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverA
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir
 open ProverAsm.Witness.Commit (vtEnts vtLay vtEnts_len vtablesAt_ents vtablesAt_sub Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_cell mapped_inRange
-  usizeAt_of length_flatMap_toBytes length_nttTables noWrap_of regionsApart_of rt sponge
+  usizeAt_of noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
 
 set_option maxRecDepth 100000
@@ -698,13 +699,25 @@ theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x40
        exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
          hw.2) (by decide))
 
-/-- The pool's memory (`0x4000`, `0x5000`) is none of the statics (`TOPOLOGY` at `0x2000`, `POOL` at
-`0x3000`, `WORKER_ID` at `0x6000`). -/
-theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) : ¬ DispatchStatics 0x6000 q := by
-  rw [DispatchStatics, addr_topology, addr_pool]
+/-- What a dispatch reads is below `0x6500`. -/
+theorem reads_lt {q : BitVec 64} (h : DispatchReads 0x4000 0x5000 1 0x6000 dm q) : q.toNat < 0x6500 := by
+  unfold DispatchReads PoolMem at h
+  rcases h with ((h | h | ⟨i, hi, hw, -⟩) | h | h | h | h)
+  all_goals first
+    | exact inRange_lt h (by decide)
+    | (obtain rfl : i = 0 := by omega
+       exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
+         hw.2) (by decide))
+
+/-- The pool's memory (`0x4000`, `0x5000`) is none of the statics a dispatch reads (`TOPOLOGY` at `0x2000`,
+`POOL` at `0x3000`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT` at `0x6200`). -/
+theorem pool_not_statics {q : BitVec 64} (hp : PoolMem 0x4000 0x5000 1 dm q) :
+    ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) := by
+  rw [addr_topology, addr_pool, show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]
   rcases hp with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
-  · simp only [InRange, poolBytes] at hq ⊢; bv_omega
-  · simp only [InRange, workerBytes] at hq ⊢; bv_omega
+  · simp only [InRange, poolBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
+  · simp only [InRange, workerBytes, topoBytes, poolStaticBytes] at hq ⊢; bv_omega
   · obtain rfl : j = 0 := by omega
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
       hz) (by decide)
@@ -718,18 +731,21 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
     (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
     SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m := by
   rw [SharedApart, hd]
-  refine ⟨fun _ ↦ pool_not_statics, fun q hq ↦ ?_⟩
-  have hlt := shared_lt (by unfold Statement.TranscriptTier.GrindShared; exact Or.inl hq)
+  refine ⟨fun _ ↦ pool_not_statics, by rw [addr_topology]; unfold NoWrap; decide,
+    by rw [addr_pool]; unfold NoWrap; decide, fun q hq ↦ ?_⟩
+  have hlt := reads_lt hq
   refine ⟨fun h ↦ not_inRegions hlt _ hst ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_,
     not_inRegions hlt _ hrs⟩
   exact ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by omega) (by decide)
     (Or.inr (by omega))
 
-/-- Regions apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
+/-- Regions of data memory apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
 theorem rodataSafe_of (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σ0 0x4000 0x5000 1 dm rs := by
-  intro r hr i hi
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
+    RodataSafe σ0 0x4000 0x5000 1 dm rs := by
+  intro r hr
+  refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
@@ -772,10 +788,23 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
   have hv := hold 16 (by decide) 0 (by decide)
   have ht := hold 16 (by decide) 2 (by decide)
   have hi := hold 16 (by decide) 3 (by decide)
+  have htab := tablesAt_of m hd hs _ hts
+  have hm : ∀ r ∈ tableRegions (ts ++ calleeTables) ++ [(Statement.TranscriptTier.panicCountAddr, 8),
+      (Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize),
+      (addrOf Statement.TranscriptTier.grindVtableLabel, 48)], Mapped dm r.1 r.2 := by
+    refine ProverAsm.Witness.Commit.mapped_regions_append (hd ▸ ProverAsm.Witness.Commit.mapped_tables htab) ?_
+    intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · rw [show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
+      exact mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide)
+    · exact ProverAsm.Witness.Commit.mapped_rc rcAt
+    · rw [show addrOf Statement.TranscriptTier.grindVtableLabel = (0x6100 : BitVec 64) by decide]
+      exact mapped_of hv 48 (by decide)
   unfold CalleesPre
   rw [hd]
-  refine ⟨⟨?_, ?_⟩, ?_, tablesAt_of m hd hs _ hts, apartTables_of _ hts rs hrs,
-    rodataSafe_of _ hro, ?_, vtablesAt_callees,
+  refine ⟨⟨?_, ?_⟩, ?_, htab, apartTables_of _ hts rs hrs,
+    rodataSafe_of _ hro hm, ?_, vtablesAt_callees,
     mapped_of ht 16 (by decide),
     ⟨ProverAsm.Witness.Commit.mapped_at ht 8 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,

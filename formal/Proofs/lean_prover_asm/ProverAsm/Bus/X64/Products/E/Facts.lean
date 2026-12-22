@@ -11,7 +11,7 @@ public import Spec.Keccak
   length;
 - `CloneOk`: a clone of tree `t`'s `ones` done, the dangling `8` when empty, else a block the runtime
   handed out during the call, live, holding the runs;
-- `PE`: what every cut of `E` after `f` carries, the first `n` clones done;
+- `PE`: what every cut of `E` after `f` carries, the first `n` clones done; `PPm` after a clone's `malloc`;
 - `PBl`: what `E` hands the layers' loop at `bl`.
 -/
 
@@ -62,19 +62,35 @@ def CloneOk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d
   (ones = [] ∧ b = 8#64) ∨
     (ones ≠ [] ∧ (b, 16 * ones.length) ∈ σ.live ∧ NewBlk σ0 m0 σ d b (16 * ones.length) ∧ RangesAt d.dmem b ones)
 
-/-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts, `D` at ghost
-26, the runtime at some `σ` that keeps the entry's live blocks. -/
+/-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
+`Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks, the transcript at `σ` as at the entry. -/
 structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
+  leaves : LeavesIn a m0 d.dmem
   D : (g 26).toNat = a.D
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
     ∀ t : Fin 3, t.val < n → CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones
+
+/-- **After clone `t`'s `malloc`** (`pmC`), its `ones` nonempty: `PE`'s facts with the first `t` clones
+done, and the block (ghost `blkG t`) null, or a block of `16 n` bytes the runtime handed out during
+the call, live. -/
+structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (t : Fin 3)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  base : Base m0 g d
+  ones : OnesG a g
+  leaves : LeavesIn a m0 d.dmem
+  D : (g 26).toNat = a.D
+  ne : (a.leaves t).ones ≠ []
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
+    (∀ t' : Fin 3, t'.val < t.val → CloneOk σ0 m0 σ d (g (blkG t')) (a.leaves t').ones) ∧
+    (g (blkG t) = 0 ∨ ((g (blkG t), 16 * (a.leaves t).ones.length) ∈ σ.live ∧
+      NewBlk σ0 m0 σ d (g (blkG t)) (16 * (a.leaves t).ones.length)))
 
 /-- **At `bl`**, `E`'s exit: `PE` with the three clones done, `D` below `64`, `IN_TASK`'s address (the
 word at `72(%rsp)`, ghost 40 plus its `@DTPOFF`) the dispatcher's, its byte clear, the pool ready and
-the three `Leaves` as at the entry, all at the runtime's `σ`. -/
+the three `Leaves` and the transcript as at the entry, all at the runtime's `σ`. -/
 structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
@@ -82,7 +98,7 @@ structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
   D : (g 26).toNat = a.D
   D64 : a.D < 64
   inTask : g 40 + (Kraken.Labels.label! dtp).toBitVec = sc.tbs 0 + dtpoff ∧ WordAt d.dmem (sc.tbs 0 + dtpoff) 1 0
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ PsPre σ (reg m0 .rdx) a.ps d.dmem ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones) ∧
     ∀ t : Fin 3, LeavesAt d.dmem (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)
 

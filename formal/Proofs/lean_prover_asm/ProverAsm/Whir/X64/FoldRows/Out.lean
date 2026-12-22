@@ -18,7 +18,8 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk cov_blk)
+open ProverAsm.Bus.X64.Coarsen (cov_blk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -98,7 +99,7 @@ section
 variable {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {rows : List E} {w : Nat} {r : E}
 
 /-- **One more output in the `Vec`**: its bytes at the slot past the length, the rest kept. -/
-theorem VInv.snoc {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
+theorem VInv.snoc [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
     (hv : VInv rt σ0 m0 rows w r cap p len d) (hlt : len < cap) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ a, R a → Wr σ0 m0 a ∨ ∃ i < 24, a = p + BitVec.ofNat 64 (24 * len) + BitVec.ofNat 64 i)
@@ -121,7 +122,13 @@ theorem VInv.snoc {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
     obtain ⟨hl', -⟩ := List.getElem?_eq_some_iff.mp hout
     simp only [List.length_take]
     omega
-  refine ⟨σ, hrt.frame hs hnot, hkl, h0, h8, by omega, ?_, fun _ => ⟨hlive, hnb.kept hk⟩⟩
+  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi h => by
+    rcases hR _ h with h | ⟨j, hj, he⟩
+    · exact h.2.2 l hl i hi rfl
+    · refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+      rw [he, hslot j hj]
+      exact ProverAsm.Commit.X64.inRange_add _ (by omega)
+  refine ⟨σ, hrt.frame hs hk hnot hgot, hkl, h0, h8, by omega, ?_, fun _ => ⟨hlive, hnb.kept hk⟩⟩
   rw [htake]
   refine ⟨by unfold NoWrap; rw [List.length_append, hlen]; simp; omega, fun i hi => ?_⟩
   have hi' : i < 24 * len + 24 := by

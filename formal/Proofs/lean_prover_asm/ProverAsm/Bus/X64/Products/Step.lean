@@ -1,0 +1,369 @@
+module
+
+public import ProverAsm.Bus.X64.Products.Entry
+
+/-!
+# `gkr::prove_products_with`: from cut to cut
+
+The cuts from `f` on, as `cut2` builds them (`Std`): the frame, the `Leaves`, the GOT slots, the
+local area, its return slot and the constants first (regions 0 to 23, ghosts below 26 and 400 to
+413), the return slot's alias and the local area's and the constants' alignment first, the frame
+dirty. An edge that keeps those ghosts (`KeepsBase`) keeps those regions.
+
+`pstep`: a leaf of a walk at the next cut, its writes in the frame, the local area, the return slot
+or the heap part (`Hp`); `Base` carried, the next cut's own facts given.
+-/
+
+namespace ProverAsm.Bus.X64.Products
+
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Statement ProverAsm.Statement.Bus.X64
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- A cut as `cut2` builds it. -/
+structure Std (c : Cut2) : Prop where
+  rs : ∃ t, c.rs = baseRs ++ constRs ++ t
+  labels : c.labels = labs ++ constLabs 10
+  aliases : ∃ t, c.aliases = (.ptr 8 (-8), 9, 0) :: t
+  bounds : ∃ t, c.bounds = alignB ++ constAl 10 ++ t
+  dirty : ∃ t, c.dirty = (0, 0, 48) :: t
+
+theorem cut2_std {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)}
+    {al : List (Sym × Nat × Int)} {ro born : List Nat} {ret : Nat} {dirty : List (Nat × Nat × Nat)} :
+    Std (cut2 i regs words rs al ro born ret dirty) :=
+  ⟨⟨_, rfl⟩, rfl, ⟨_, rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨_, rfl⟩⟩
+
+/-- A cut with more bounds and its vector registers set. -/
+theorem Std.with {c : Cut2} (h : Std c) (vr : List (RegMm × List Sym)) (bd : List (Sym × Nat)) :
+    Std { c with vregs := vr, bounds := c.bounds ++ bd } :=
+  ⟨h.rs, h.labels, h.aliases, by obtain ⟨t, ht⟩ := h.bounds; exact ⟨t ++ bd, by simp [ht]⟩, h.dirty⟩
+
+/-- A ghost an edge may set: not a base one (below 26) nor a constant's (400 to 413). -/
+def keyOk (j : Nat) : Bool := decide (26 ≤ j) && (decide (j < 400) || decide (414 ≤ j))
+
+/-- An edge's ghosts leave the base ones and the constants'. -/
+def KeepsBase (σ : List (Nat × Sym)) : Bool := σ.all fun q => keyOk q.1
+
+/-- A base ghost. -/
+def BaseG (j : Nat) : Prop := j < 26 ∨ 400 ≤ j ∧ j < 414
+
+theorem gOf_base [Kraken.Labels] {σ : List (Nat × Sym)} (h : KeepsBase σ = true) {env : Env} {j : Nat}
+    (hj : BaseG j) : gOf σ env j = env.vars j := by
+  have : σ.lookup j = none := by
+    induction σ with
+    | nil => rfl
+    | cons q σ ih =>
+      obtain ⟨a, s⟩ := q
+      simp only [KeepsBase, keyOk, List.all_cons, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+      have ha : (j == a) = false := by simp only [BaseG] at hj; simp only [beq_eq_false_iff_ne]; omega
+      simp only [List.lookup, ha]
+      exact ih h.2
+  simp [gOf, sv, this, Sym.eval]
+
+theorem keyOk_not {j : Nat} (h : keyOk j = true) (hj : BaseG j) : False := by
+  simp only [keyOk, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+  simp only [BaseG] at hj
+  omega
+
+/-- The base ghosts after a call: neither `σ`'s nor a result's. -/
+theorem gC_base [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    (hk : KeepsBase σ = true) (hr : (exOf res resM).all keyOk = true) {env : Env} {d2 : MachineData}
+    {j : Nat} (hj : BaseG j) : gC σ res resM env d2 j = env.vars j := by
+  simp only [exOf, List.all_append, List.all_map, Bool.and_eq_true, List.all_eq_true, Function.comp] at hr
+  have h1 : res.find? (fun q => q.2 == j) = none :=
+    List.find?_eq_none.mpr fun q hq he => keyOk_not (hr.1 q hq) (by rw [beq_iff_eq.mp he]; exact hj)
+  have h2 : resM.find? (fun q => q.2.2 == j) = none :=
+    List.find?_eq_none.mpr fun q hq he => keyOk_not (hr.2 q hq) (by rw [beq_iff_eq.mp he]; exact hj)
+  simp only [gC, h1, h2]
+  exact gOf_base hk hj
+
+theorem baseRs_constRs_length : (baseRs ++ constRs).length = 24 := by
+  simp [baseRs, constRs, consts_length]
+
+/-- The base regions' ghosts are base ghosts. -/
+theorem baseRs_ghosts : ∀ p ∈ baseRs ++ constRs, BaseG p.1 := by
+  intro p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · simp only [baseRs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    unfold BaseG
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  · obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hp
+    rw [consts_length] at hj
+    exact .inr ⟨by simp, by simp; omega⟩
+
+theorem Std.region {c : Cut2} (h : Std c) (g : Nat → BitVec 64) {r : Nat} (hr : r < 24) :
+    (c.regions g)[r]? = ((baseRs ++ constRs)[r]?).map fun p => (g p.1, p.2) := by
+  obtain ⟨t, ht⟩ := h.rs
+  rw [Cut.regions_get, ht, List.getElem?_append_left (by rw [baseRs_constRs_length]; exact hr)]
+
+/-- Two standard cuts' base regions, under ghosts that agree on the base ones. -/
+theorem Std.region_eq {A B : Cut2} (hA : Std A) (hB : Std B) {g g' : Nat → BitVec 64}
+    (hg : ∀ j, BaseG j → g' j = g j) {r : Nat} (hr : r < 24) :
+    (B.regions g')[r]? = (A.regions g)[r]? := by
+  rw [hA.region g hr, hB.region g' hr]
+  cases hp : (baseRs ++ constRs)[r]? with
+  | none => rfl
+  | some p => simp [hg p.1 (baseRs_ghosts p (List.mem_of_getElem? hp))]
+
+/-- The constants' label regions: the `j`th at region `10 + j`. -/
+theorem constLabs_lookup : ∀ j (h : j < consts.length),
+    (labs ++ constLabs 10).lookup consts[j].1 = some (10 + j) := by
+  decide
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+theorem Std.base {c : Cut2} (h : Std c) {g : Nat → BitVec 64} {d : MachineData} {r : Nat}
+    (hr : r < 24) : (c.envAt k g d).base r = (((baseRs ++ constRs)[r]?).map fun p => g p.1).getD 0 := by
+  have e : (c.envAt k g d).regions[r]? = _ := h.region g hr
+  unfold Env.base
+  rw [e]
+  cases (baseRs ++ constRs)[r]? <;> rfl
+
+/-- A standard cut's constants' bases: their labels'. -/
+theorem Std.const_base {c : Cut2} (h : Std c) {g : Nat → BitVec 64} {d : MachineData}
+    {S : SState} (hS : S.labels = c.labels) (hm : Match (c.envAt k g d) S d) :
+    ∀ j (hj : j < consts.length), (c.envAt k g d).base (10 + j) = addrOf consts[j].1 := by
+  intro j hj
+  exact hm.labels _ _ (by rw [hS, h.labels]; exact constLabs_lookup j hj)
+
+/-- A write range of a leaf in the frame (its first 48 bytes), the local area or the return slot. -/
+def StackLim (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 0 && decide (q.2.2 ≤ 48)) || (q.1 == 8 && decide (q.2.2 ≤ 3072)) || (q.1 == 9 && decide (q.2.2 ≤ 8))
+
+/-- A write range of `A`'s own dirty ranges or of `lim` (the stack, `B`'s dirty ranges or the heap
+part): in `B`'s dirty ranges, the heap part or the outer memory, `B` standard over ghosts `g'` that keep
+the base ones. -/
+theorem std_cov (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S) {A B : Cut2}
+    (hAs : Std A) (hBs : Std B) {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g j)
+    {d d' : MachineData} (hb : Base m0 g d) {lim : List (Nat × Nat × Nat)}
+    (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g d) [q] x →
+      InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x) {x : BitVec 64}
+    (h : InLim (A.envAt k g d) (A.dirty ++ lim) x ∨ Hp S σ0 T pool wp sc a m0 g x) :
+    InLim (B.envAt k g' d') B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g' x ∨ Out σ0 S m0 a x := by
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  obtain ⟨hl64, hl1, hl2⟩ := hb.loc
+  have hl8 : (g 24 - BitVec.ofNat 64 8).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  rcases h with h | h
+  · obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
+    obtain ⟨tA, htA⟩ := hAs.dirty
+    obtain ⟨tB, htB⟩ := hBs.dirty
+    have hq0 : q ∈ (0, 0, 48) :: (tA ++ lim) := by rw [htA] at hq; simpa using hq
+    have hlim' : ∀ q ∈ tA ++ lim, _ := fun q hq => hlim q (by rw [htA]; exact hq)
+    have hstack : StackLim q = true → InLim (B.envAt k g' d') B.dirty x ∨ Out σ0 S m0 a x := by
+      intro hq'
+      obtain ⟨r, lo, hi⟩ := q
+      simp only [StackLim, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq' hrb h1 h2
+      rcases hq' with (⟨rfl, hn⟩ | ⟨rfl, hn⟩) | ⟨rfl, hn⟩
+      · refine .inl ⟨(0, 0, 48), by rw [htB]; exact List.mem_cons_self .., b, sz, ?_, ?_, ?_⟩
+        · have e : (B.regions g')[0]? = (A.regions g)[0]? := Std.region_eq hAs hBs hgg (by omega)
+          exact e.trans hrb
+        · show b.toNat + 0 ≤ x.toNat; omega
+        · show x.toNat < b.toNat + 48; omega
+      · have e : (A.regions g)[8]? = some (b, sz) := hrb
+        rw [hAs.region g (by omega)] at e
+        have e' : (g 24, 3072) = (b, sz) := Option.some.inj e
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj e'
+        exact .inr (.inr (.inl ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩)))
+      · have e : (A.regions g)[9]? = some (b, sz) := hrb
+        rw [hAs.region g (by omega)] at e
+        have e' : (g 25, 8) = (b, sz) := Option.some.inj e
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj e'
+        rw [hb.ret, hl8] at h1 h2
+        exact .inr (.inr (.inl ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩)))
+    rcases List.mem_cons.mp hq0 with rfl | hq
+    · exact (hstack rfl).imp_right .inr
+    · rcases hlim' q hq with hq' | hH
+      · exact (hstack hq').imp_right .inr
+      · exact (hH x ⟨q, List.mem_singleton_self _, b, sz, hrb, h1, h2⟩).imp_right .inl
+  · exact .inr (.inl h)
+
+/-- A standard cut's aliases: the return slot's, then `B`'s own. -/
+theorem std_aliases {B : Cut2} (hBs : Std B) {g g' : Nat → BitVec 64}
+    (hgg : ∀ j, BaseG j → g' j = g j) {d d' : MachineData} (hb : Base m0 g d)
+    (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k g' d') = (B.envAt k g' d').base q.2.1 + BitVec.ofInt 64 q.2.2) :
+    ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d') = (B.envAt k g' d').base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  obtain ⟨t, ht⟩ := hBs.aliases
+  intro q hq
+  rw [ht] at hq hal
+  rcases List.mem_cons.mp hq with rfl | hq
+  · show (B.envAt k g' d').base 8 + BitVec.ofInt 64 (-8) = (B.envAt k g' d').base 9 + BitVec.ofInt 64 0
+    rw [hBs.base (by omega), hBs.base (by omega)]
+    show g' 24 + BitVec.ofInt 64 (-8) = g' 25 + BitVec.ofInt 64 0
+    rw [hgg 24 (.inl (by omega)), hgg 25 (.inl (by omega)), hb.ret,
+      show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide,
+      BitVec.sub_eq_add_neg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · exact hal q hq
+
+/-- A standard cut's bounds: the local area's alignment, the constants', then `B`'s own. -/
+theorem std_bounds (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A B : Cut2}
+    (hAs : Std A) (hBs : Std B) {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g j)
+    {d d' : MachineData} (hb : Base m0 g d) (hm : Match (A.envAt k g d) A.S d)
+    (hbd : ∀ q ∈ B.bounds.drop 17, (q.1.eval (B.envAt k g' d')).toNat < q.2) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d')).toNat < q.2 := by
+  have hBb : ∀ r, r < 24 → (B.envAt k g' d').base r = (A.envAt k g d).base r := fun r hr => by
+    unfold Env.base
+    rw [show (B.envAt k g' d').regions[r]? = (A.envAt k g d).regions[r]? from Std.region_eq hAs hBs hgg hr]
+  have hB8 : (B.envAt k g' d').base 8 = g 24 := by
+    rw [hBs.base (by omega)]; exact hgg 24 (.inl (by omega))
+  obtain ⟨hl64, -, -⟩ := hb.loc
+  obtain ⟨t, ht⟩ := hBs.bounds
+  intro q hq
+  have hdrop : B.bounds.drop 17 = t := by
+    rw [ht]; exact List.drop_left' (by simp [alignB, constAl, consts_length])
+  rw [ht] at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · rcases List.mem_append.mp hq with hq | hq
+    · simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
+      have hal : ∀ n, n ≤ 6 → (g 24).toNat % 2 ^ n = 0 →
+          ((Sym.bin .and .W64 (.ptr 8 0) (.lit (2 ^ n - 1))).eval (B.envAt k g' d')).toNat < 1 :=
+        fun n hn hbn => by
+          show (BinOp.apply .and .W64 ((B.envAt k g' d').base 8 + BitVec.ofInt 64 0)
+            (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
+          rw [hB8]
+          exact and_mask_lt hn hbn
+      rcases hq with rfl | rfl | rfl
+      · exact hal 6 le_rfl hl64
+      · exact hal 5 (by omega) (by omega)
+      · exact hal 4 (by omega) (by omega)
+    · refine constAl_ok (fun j hj => ?_) (fun c hc => (consts_ok hpre c hc).align) q hq
+      rw [hBb _ (by rw [consts_length] at hj; omega)]
+      exact hAs.const_base rfl hm j hj
+  · exact hbd q (hdrop ▸ hq)
+
+omit [Host] in
+/-- `Base` at the next cut. -/
+theorem Base.next {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g j) {d d' : MachineData}
+    (hb : Base m0 g d) (hdf : d'.df = false) : Base m0 g' d' :=
+  ⟨hdf, by rw [hgg 24 (.inl (by omega))]; exact hb.loc,
+    by rw [hgg 24 (.inl (by omega)), hgg 25 (.inl (by omega))]; exact hb.ret⟩
+
+/-- **A leaf at the next cut**: `B` under `σ`, its writes and `A`'s own dirty ranges in the stack
+(`StackLim`), `B`'s dirty ranges or the heap part; `Base` carried, `B`'s new regions, extra aliases and bounds and own facts given. -/
+theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds.drop 17,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  have hgg : ∀ j, BaseG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_base hkeys hj
+  have hb := hA.p.1
+  exact hA.next_out hm hpc hok hfr (std_aliases hBs hgg hb hal) (std_bounds hpre hAs hBs hgg hb hA.m hbd)
+    (fun x h => std_cov hpre hS hAs hBs hgg hb hlim h) ⟨hb.next hgg (hm.df.trans hb.df), hQ⟩
+
+/-- **A call leaf at the next cut**: the callee's contract (`hspec`), then `B` under `σ` and the
+results `res` (registers); the leaf's and the callee's ranges in the stack or the heap part;
+`Base` carried from the callee's direction flag; the callee's effect (`CallEff`), `B`'s new regions,
+extra aliases and bounds and own facts given after the call. -/
+theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res [] A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res []).all keyOk = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+        Hp S σ0 T pool wp sc a m0 g x)
+    {Rc : BitVec 64 → Prop}
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases.tail,
+        q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds.drop 17,
+        (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hb := hA.p.1
+  refine At2.call hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
+  obtain ⟨he, hfr, hal, hbd, hdf, hQ⟩ := hB st2 hq
+  have hgg : ∀ j, BaseG j → gC σ res [] (A.envAt k g st.data) st2.data j = g j :=
+    fun j hj => gC_base hkeys hres hj
+  refine ⟨he, fun _ hc => (List.not_mem_nil hc).elim, hfr, std_aliases hBs hgg hb hal,
+    std_bounds hpre hAs hBs hgg hb hA.m hbd, fun x h => ?_, hb.next hgg hdf, hQ⟩
+  have h' : InLim (A.envAt k g st.data) (A.dirty ++ (lim ++ clim)) x ∨ Hp S σ0 T pool wp sc a m0 g x := by
+    rwa [← List.append_assoc]
+  exact (std_cov hpre hS hAs hBs hgg hb (fun q hq => (hlim q hq).imp_right fun h x hx => h x hx st2) h').imp_right
+    fun h => h.imp_right .inl
+
+/-- A runtime call's footprint, entered at `d1` with `Sr` bytes of stack: the runtime's memory, the
+callee's stack and what was not data memory. -/
+abbrev RtFoot (σ : RtState) (Sr : Nat) (d1 : MachineData) (x : BitVec 64) : Prop :=
+  σ.own x ∨ scratch d1 Sr x ∨ (d1.dmem.get? x).isNone
+
+/-- **A runtime call's effect** (`RtPost`), entered from the local area's base with the runtime at
+`σ`: `CallEff` with footprint `RtFoot`, the bytes it is given (`G`) in the leaf's call ranges `clim`;
+the runtime at `σ'` after it, when what it may now own besides was the runtime's or not data memory
+at the entry (`hG'`). The cut's regions apart from the footprint are the caller's (`hap`). -/
+theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
+    {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x)
+    (hG' : ∀ x, G x → σ0.own x ∨ Unm m0 x)
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
+    {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
+      RtAt rt σ0 m0 σ' st2.data := by
+  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
+    unfold Unm
+    cases h0 : m0.dmem.get? x
+    · rfl
+    · have := hk1 x (by rw [h0]; rfl)
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
+  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
+    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
+  · rcases h with h | h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inl (.inr (.inl h)))
+    · exact .inl (hG x h)
+    · exact .inr (.inl (.inr (.inr h)))
+  · rcases h with h | h | h
+    · exact (hrt.2.2 x h).imp_left .inl
+    · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
+    · exact .inr (unm x h)
+  · rcases hown x h with h | h | h
+    · exact hrt.2.2 x h
+    · exact .inr (unm x h)
+    · exact hG' x h
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Products

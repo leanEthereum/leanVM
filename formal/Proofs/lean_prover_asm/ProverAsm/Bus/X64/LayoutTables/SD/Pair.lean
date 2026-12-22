@@ -48,16 +48,6 @@ def Paired (rt : Runtime) (Sr : Nat) (σ0 : RtState) (m0 : MachineData) (bP bL :
 
 end
 
-/-- Two ranges, the bytes of one all `Q` and of the other none, are apart. -/
-theorem apart_of_sep {Q : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
-    (h1 : ∀ i < n, Q (b + BitVec.ofNat 64 i)) (h2 : ∀ i < n2, ¬Q (b2 + BitVec.ofNat 64 i)) :
-    Apart b n b2 n2 :=
-  Classical.byContradiction fun hap => by
-    obtain ⟨a, ⟨h3, h4⟩, h5, h6⟩ := common_of_not_apart hn hn2 hap
-    obtain ⟨i, hi, rfl⟩ := addr_of_range h3 h4
-    obtain ⟨j, hj, hj'⟩ := addr_of_range h5 h6
-    exact h2 j hj (hj' ▸ h1 i hi)
-
 /-- A byte of a region of `rs`. -/
 theorem inRegions_of {rs : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hb : b ∈ rs) (hnw : NoWrap b.1 b.2)
     {i : Nat} (hi : i < b.2) : InRegions rs (b.1 + BitVec.ofNat 64 i) := by
