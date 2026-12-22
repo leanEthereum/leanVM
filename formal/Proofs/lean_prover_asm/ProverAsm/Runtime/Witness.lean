@@ -119,7 +119,7 @@ theorem scratch_lt {p : BitVec 64} (hp : scratchRet m0 16 p) : p.toNat < 0x2000 
 
 /-- A call into the runtime from `m0` meets `RtPre`. -/
 theorem rtPre : RtPre trivialRuntime 16 σ0 m0 :=
-  ⟨stackOk0 (by decide), trivial, fun _ h ↦ by simp [σ0] at h,
+  ⟨stackOk0 (by decide), trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil⟩,
     fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega⟩
 
 /-- `realloc`'s precondition holds with the first buffer a live block, mapped. -/
@@ -127,8 +127,8 @@ theorem reallocPre :
     let σ : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, [(0x1000#64, 4)]⟩
     RtPre trivialRuntime 16 σ m0 ∧ (reg m0 .rdi, 4) ∈ σ.live ∧ Mapped m0.dmem (reg m0 .rdi) 4 ∧
       NoWrap (reg m0 .rdi) 4 ∧ 0 < (reg m0 .rsi).toNat := by
-  refine ⟨⟨stackOk0 (by decide), trivial, ?_, fun _ hp ↦ ?_⟩, by decide, mapped0.1,
-    by unfold NoWrap; decide, by decide⟩
+  refine ⟨⟨stackOk0 (by decide), trivial, ⟨?_, List.pairwise_singleton _ _⟩, fun _ hp ↦ ?_⟩,
+    by decide, mapped0.1, by unfold NoWrap; decide, by decide⟩
   · intro b hb i hi
     simp only [List.mem_singleton] at hb
     subst hb
@@ -208,7 +208,7 @@ not initialized, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
       NoPanic m2.dmem := by
-  refine ⟨⟨?_, trivial, fun _ h ↦ by simp [σ0] at h, fun p hp ↦ ?_⟩,
+  refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil⟩, fun p hp ↦ ?_⟩,
     ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_⟩
   · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
     change (poolMem2.get? _).isSome
