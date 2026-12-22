@@ -3579,10 +3579,7 @@ fn the_guest_refuses_too_many_raw_openings() {
         Some(AggregateError::InvalidInput("the node exceeds the size budget"))
     );
     super::node::OVER_BUDGET.with(|over| over.set(true));
-    let refused = refusal(
-        aggregate_pcs(&[], statements, OutputClaims::All),
-        "17 raw openings",
-    );
+    let refused = refusal(aggregate_pcs(&[], statements, OutputClaims::All), "17 raw openings");
     assert_refused_at(
         &refused,
         "main",
@@ -3693,11 +3690,11 @@ fn pcs_open_accepts_every_size() {
 }
 
 /// The guest refuses an opening of another claim: each value of the claim's record enters a check. An opening of
-/// `2^16` words, and one of `2^20`, whose level 0 walks two windows.
+/// `2^16` words, whose level 0 walks one window, and one of `2^19`, whose level 0 walks two.
 #[test]
 fn pcs_open_refuses_another_claim() {
     let guest = pcs_open_guest();
-    for n in [16, 20] {
+    for n in [16, 19] {
         let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
         let honest = pcs_open_hints(&claim, &proof).unwrap();
         assert!(pcs_open_accepts(&guest, &honest));
@@ -3717,109 +3714,164 @@ fn pcs_open_refuses_another_claim() {
     }
 }
 
-/// The guest refuses a changed opening: every scalar of the transcript, and cells of every row, sibling and cap
-/// node the queries reach, the flags of the cap, a query's slot, every other tie of its path and every other owner
-/// of the level it meets an earlier path at.
-#[test]
-fn forged_pcs_opening_hints_are_rejected() {
-    use super::lean_pcs::{levels, stream_len};
-    let guest = pcs_open_guest();
-    let mut rng = StdRng::seed_from_u64(0x9C5);
-    for n in [16, 20] {
-        let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
-        let honest = pcs_open_hints(&claim, &proof).unwrap();
-        let entries = |name: &str| honest.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
-        let refuses = |what: &str, forge: &dyn Fn(&mut Hints)| {
-            let mut forged = pcs_open_hints(&claim, &proof).unwrap();
-            forge(&mut forged);
-            assert!(!pcs_open_accepts(&guest, &forged), "n = {n}: {what}");
-        };
-        // Every scalar the opening reads; the zero padding past them is not read.
-        for at in 0..stream_len(n) {
-            refuses(&format!("scalar {at}"), &|hints| {
-                hints.entry_mut("pcs_stream", 0)[at] += F192::ONE
-            });
-        }
+/// The guest refuses a changed opening of `2^n` words: every scalar of the transcript, cells of rows, siblings and cap
+/// nodes, the low limb of every cap node under a hashed one, the flags of the cap, a query's slot, every other tie of
+/// its path and other owners of the level it meets an earlier path at. From `2^19` words on, the forged ties and owners
+/// include merges above a path's first window.
+fn pcs_open_refuses_forgeries(guest: &Program, n: usize) {
+    use super::lean_pcs::{levels, stream_cap, stream_len};
+    let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
+    let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+    let honest = pcs_open_hints(&claim, &proof).unwrap();
+    assert!(pcs_open_accepts(guest, &honest), "n = {n}");
+    let entries = |name: &str| honest.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
+    let refuses = |what: &str, forge: &dyn Fn(&mut Hints)| {
+        let mut forged = pcs_open_hints(&claim, &proof).unwrap();
+        forge(&mut forged);
+        assert!(!pcs_open_accepts(guest, &forged), "n = {n}: {what}");
+    };
+    // Every scalar the opening reads; the zero padding past them is not read.
+    for at in 0..stream_len(n) {
+        refuses(&format!("scalar {at}"), &|hints| {
+            hints.entry_mut("pcs_stream", 0)[at] += F192::ONE
+        });
+    }
+    // The size whose opening reads the most scalars has no padding.
+    if stream_len(n) < stream_cap() {
         let mut accepted = pcs_open_hints(&claim, &proof).unwrap();
         accepted.entry_mut("pcs_stream", 0)[stream_len(n)] += F192::ONE;
-        assert!(pcs_open_accepts(&guest, &accepted), "the padding is not read");
-        // Rows and siblings: a changed lane, and a lane outside K.
-        for stream in ["pcs_rows", "pcs_siblings"] {
-            let all = entries(stream);
-            for _ in 0..60 {
-                let at = rand::Rng::random_range(&mut rng, 0..all.len());
-                let cell = rand::Rng::random_range(&mut rng, 0..all[at].len());
-                for delta in [F192::ONE, F192::new(0, 1, 0), F192::new(0, 0, 1)] {
-                    refuses(&format!("{stream}[{at}][{cell}] + {delta:?}"), &|hints| {
-                        hints.entry_mut(stream, at)[cell] += delta;
-                    });
-                }
+        assert!(pcs_open_accepts(guest, &accepted), "the padding is not read");
+    }
+    // Rows and siblings: a changed lane, and a lane outside K.
+    for stream in ["pcs_rows", "pcs_siblings"] {
+        let all = entries(stream);
+        for _ in 0..60 {
+            let at = rand::Rng::random_range(&mut rng, 0..all.len());
+            let cell = rand::Rng::random_range(&mut rng, 0..all[at].len());
+            for delta in [F192::ONE, F192::new(0, 1, 0), F192::new(0, 0, 1)] {
+                refuses(&format!("{stream}[{at}][{cell}] + {delta:?}"), &|hints| {
+                    hints.entry_mut(stream, at)[cell] += delta;
+                });
             }
         }
-        // A level's cap: every flag below the root's, and the cells of every node the queries need, the hashed
-        // nodes' children. A node they do not need is not read.
-        for (level, shape) in levels(n).iter().enumerate() {
-            let (nodes, flags) = (&entries("pcs_caps")[level], &entries("pcs_cap_active")[level]);
-            let flag = |node: usize| node == 1 || flags[node - 2] != F192::ZERO;
-            for node in 2..2 << shape.cap {
-                let leaf = node >= 1 << shape.cap;
-                // A set flag is a hashed node or a reached cap leaf; a clear one under a hashed parent is an
-                // unreached cap leaf, which nothing reads, or a node whose children must then hash to it.
-                if flag(node) || !leaf {
-                    refuses(&format!("level {level} flag {node}"), &|hints| {
-                        let flags = hints.entry_mut("pcs_cap_active", level);
-                        flags[node - 2] = if flags[node - 2] == F192::ZERO {
-                            F192::ONE
-                        } else {
-                            F192::ZERO
-                        };
-                    });
-                }
-                if flag(node / 2) && rand::Rng::random_range(&mut rng, 0..8) == 0 {
-                    let cell = 3 * (node - 1) + rand::Rng::random_range(&mut rng, 0..3);
-                    refuses(&format!("level {level} cap cell {cell}"), &|hints| {
-                        hints.entry_mut("pcs_caps", level)[cell] += F192::new(1, 1, 0);
-                    });
-                }
+    }
+    // A level's cap: every flag below the root's, and the cells of every node the queries need, the hashed
+    // nodes' children. A node they do not need is not read.
+    for (level, shape) in levels(n).iter().enumerate() {
+        let (nodes, flags) = (&entries("pcs_caps")[level], &entries("pcs_cap_active")[level]);
+        let flag = |node: usize| node == 1 || flags[node - 2] != F192::ZERO;
+        for node in 2..2 << shape.cap {
+            let leaf = node >= 1 << shape.cap;
+            // A set flag is a hashed node or a reached cap leaf; a clear one under a hashed parent is an
+            // unreached cap leaf, which nothing reads, or a node whose children must then hash to it.
+            if flag(node) || !leaf {
+                refuses(&format!("level {level} flag {node}"), &|hints| {
+                    let flags = hints.entry_mut("pcs_cap_active", level);
+                    flags[node - 2] = if flags[node - 2] == F192::ZERO {
+                        F192::ONE
+                    } else {
+                        F192::ZERO
+                    };
+                });
             }
-            assert_eq!(nodes.len(), 3 * ((2 << shape.cap) - 1));
-            // The root's first cell holds its first lane in its high limb: a low limb is refused.
-            refuses(&format!("level {level} root's low limb"), &|hints| {
-                hints.entry_mut("pcs_caps", level)[0] += F192::ONE;
-            });
-        }
-        // A query's slot: another query's, one past the level's, and every other tie.
-        let slots = entries("merkle_slots");
-        assert!(
-            slots.iter().any(|slot| slot[1] == count(2)) && slots.iter().any(|slot| slot[1] == count(1)),
-            "the opening has a repeated position and two paths that part in the cap"
-        );
-        // A path that meets an earlier one below the cap names the one path hashed there: no other passes.
-        let owners = entries("pcs_owners");
-        assert!(owners.len() > 12, "paths that part below the cap");
-        for _ in 0..12 {
-            let at = rand::Rng::random_range(&mut rng, 0..owners.len());
-            for owner in 0..40 {
-                if owners[at][0] != count(owner) {
-                    refuses(&format!("the owner {owner} of merge {at}"), &|hints| {
-                        hints.entry_mut("pcs_owners", at)[0] = count(owner);
-                    });
-                }
+            // The parent's hash takes each child's first cell with nothing below its first lane.
+            if flag(node / 2) {
+                refuses(&format!("level {level} node {node}'s low limb"), &|hints| {
+                    hints.entry_mut("pcs_caps", level)[3 * (node - 1)] += F192::ONE;
+                });
+            }
+            if flag(node / 2) && rand::Rng::random_range(&mut rng, 0..8) == 0 {
+                let cell = 3 * (node - 1) + rand::Rng::random_range(&mut rng, 0..3);
+                refuses(&format!("level {level} cap cell {cell}"), &|hints| {
+                    hints.entry_mut("pcs_caps", level)[cell] += F192::new(1, 1, 0);
+                });
             }
         }
-        for _ in 0..12 {
-            let at = rand::Rng::random_range(&mut rng, 0..slots.len());
-            refuses(&format!("slot {at}'s query"), &|hints| {
-                hints.entry_mut("merkle_slots", at)[0] *= F192::new(2, 0, 0);
-            });
-            for tie in 0..=30 {
-                if slots[at][1] != count(tie) {
-                    refuses(&format!("slot {at} with the tie {tie}"), &|hints| {
-                        hints.entry_mut("merkle_slots", at)[1] = count(tie);
-                    });
+        assert_eq!(nodes.len(), 3 * ((2 << shape.cap) - 1));
+        // The root's first cell holds its first lane in its high limb: a low limb is refused.
+        refuses(&format!("level {level} root's low limb"), &|hints| {
+            hints.entry_mut("pcs_caps", level)[0] += F192::ONE;
+        });
+    }
+    // A query's slot: another query's, one past the level's, and every other tie.
+    let slots = entries("merkle_slots");
+    let has = |tie| slots.iter().any(|slot| slot[1] == count(tie));
+    assert!(has(1), "two paths that part in the cap");
+    // The trees of the large openings are too deep for two queries to repeat a position.
+    assert!(n > 19 || has(2), "a repeated position");
+    // Each merge as its slot and its entry of `pcs_owners`. Those of `high` part above the first
+    // window, fewer than `QUERY_WINDOW_BITS * (windows - 1)` levels below the cap's leaves.
+    let owners = entries("pcs_owners");
+    let (mut merges, mut high, mut first) = (Vec::new(), Vec::new(), 0);
+    for shape in levels(n) {
+        for slot in first..first + shape.queries {
+            // A tie of `PCS_TIE_LEVEL + d` or more is a merge `d` levels below the cap's leaves.
+            let walked = QUERY_WINDOW_BITS * shape.windows();
+            if let Some(d) = (0..walked).find(|&d| slots[slot][1] == count(3 + d)) {
+                if d < QUERY_WINDOW_BITS * (shape.windows() - 1) {
+                    high.push((slot, merges.len()));
                 }
+                merges.push((slot, merges.len()));
             }
         }
+        first += shape.queries;
+    }
+    assert_eq!(first, slots.len());
+    assert_eq!(merges.len(), owners.len());
+    assert_eq!(high.is_empty(), n < 19, "n = {n}: merges above the first window");
+    // A path that meets an earlier one below the cap names the one path hashed there: no other passes.
+    assert!(owners.len() > 12, "paths that part below the cap");
+    let pick = |rng: &mut StdRng, from: &[(usize, usize)], k: usize| {
+        let mut picked = Vec::new();
+        if !from.is_empty() {
+            picked.extend((0..k).map(|_| from[rand::Rng::random_range(rng, 0..from.len())]));
+        }
+        picked
+    };
+    let targets = [pick(&mut rng, &merges, 12), pick(&mut rng, &high, 6)].concat();
+    for &(_, at) in &targets {
+        for owner in 0..40 {
+            if owners[at][0] != count(owner) {
+                refuses(&format!("the owner {owner} of merge {at}"), &|hints| {
+                    hints.entry_mut("pcs_owners", at)[0] = count(owner);
+                });
+            }
+        }
+    }
+    let mut targets: Vec<usize> = (0..12)
+        .map(|_| rand::Rng::random_range(&mut rng, 0..slots.len()))
+        .collect();
+    targets.extend(pick(&mut rng, &high, 6).into_iter().map(|(slot, _)| slot));
+    for at in targets {
+        refuses(&format!("slot {at}'s query"), &|hints| {
+            hints.entry_mut("merkle_slots", at)[0] *= F192::new(2, 0, 0);
+        });
+        for tie in 0..=30 {
+            if slots[at][1] != count(tie) {
+                refuses(&format!("slot {at} with the tie {tie}"), &|hints| {
+                    hints.entry_mut("merkle_slots", at)[1] = count(tie);
+                });
+            }
+        }
+    }
+}
+
+/// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk one window and two.
+#[test]
+fn forged_pcs_opening_hints_are_rejected() {
+    let guest = pcs_open_guest();
+    for n in [16, 19] {
+        pcs_open_refuses_forgeries(&guest, n);
+    }
+}
+
+/// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk three windows and four.
+#[test]
+#[ignore = "on the openings cache; proving these openings takes much memory"]
+fn forged_large_pcs_opening_hints_are_rejected() {
+    let guest = pcs_open_guest();
+    for n in [25, 31] {
+        pcs_open_refuses_forgeries(&guest, n);
     }
 }
 
@@ -3976,7 +4028,12 @@ fn pcs_claim_reads_and_hashes_the_claim() {
         let claim = random_pcs_claim(&mut rng, n);
         let hints = pcs_claim_run(&claim, &claim);
         let run = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO]);
-        run.unwrap_or_else(|refused| panic!("n = {n}: {refused}"));
+        let run = run.unwrap_or_else(|refused| panic!("n = {n}: {refused}"));
+        assert!(
+            run.unconstrained_reads.is_empty(),
+            "n = {n}: {:?}",
+            run.unconstrained_reads
+        );
     }
 }
 
@@ -4013,8 +4070,8 @@ fn forged_pcs_claim_hints_are_rejected() {
         for other in changed {
             let against_original = run(pcs_claim_run(&other, &claim));
             assert!(against_original.is_err(), "n = {n}: a changed hint kept the words");
-            let against_itself = run(pcs_claim_run(&other, &other));
-            assert!(against_itself.is_ok(), "n = {n}: a changed hint is its own claim");
+            let against_itself = run(pcs_claim_run(&other, &other)).expect("a changed hint is its own claim");
+            assert!(against_itself.unconstrained_reads.is_empty(), "n = {n}");
         }
         // The claim hash alone moves with every change too.
         let mut other = claim.clone();
@@ -4076,9 +4133,209 @@ fn pcs_statement_is_the_native_statement() {
             }
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
         };
-        run(None).unwrap_or_else(|refused| panic!("k = {k}: {refused}"));
+        let honest = run(None).unwrap_or_else(|refused| panic!("k = {k}: {refused}"));
+        assert!(
+            honest.unconstrained_reads.is_empty(),
+            "k = {k}: {:?}",
+            honest.unconstrained_reads
+        );
         for lane in [0, 4, 5 * k - 1] {
             assert!(run(Some(lane)).is_err(), "k = {k}: lane {lane} is not hashed");
+        }
+    }
+}
+
+// ============================ leanPCS: sizes, counts and whole statements ============================
+
+/// Why the guest refuses a node of the raw statement of `claims` once `forgery` edits its hints: a failed check, not a
+/// witness stream that ran out or does not fit.
+fn pcs_forgery_refusal(claims: &[(PcsClaim, Vec<u8>)], what: &str, forgery: Forgery) -> String {
+    FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+    let refused = refusal(aggregate_pcs(&[], vec![claims.to_vec()], OutputClaims::All), what);
+    assert!(!refused.contains("witness"), "{what}: a check refuses: {refused}");
+    refused
+}
+
+/// Two claims, of `2^16` and `2^17` words.
+fn two_sizes() -> Vec<(PcsClaim, Vec<u8>)> {
+    [16, 17].map(crate::pcs_openings_cache::pcs_opening).to_vec()
+}
+
+/// The guest refuses a claim's size outside leanPCS's, and another size of leanPCS than the claim's, smaller or larger.
+#[test]
+fn forged_lean_pcs_sizes_are_rejected() {
+    let claims = two_sizes();
+    let forge =
+        |claim: usize, size: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("pcs_n", claim)[0] = size) };
+    // The range check of the hinted size, the line after its hint: `pcs_open` repeats it.
+    let lines: Vec<&str> = GUEST_SOURCE.lines().map(str::trim).collect();
+    let hint = lines.iter().position(|&line| line == r#"nsel = hint_witness("pcs_n")"#);
+    let check = hint.expect("the size's hint") + 1;
+    assert_eq!(lines[check], "assert log(nsel) < PCS_N_SIZES");
+    // Past the sizes, zero and a word outside K, which are no powers of the generator.
+    for size in [count(17), count(18), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
+        let refused = pcs_forgery_refusal(&claims, &format!("the size {size:?}"), forge(0, size));
+        let site = format!("(in pcs_claim_opening (line {}))", check + 1);
+        assert!(refused.ends_with(&site), "{size:?}: {refused}");
+    }
+    // The first claim read as larger, with the second's entries behind its own, and the second read as smaller.
+    for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
+        let size = count(n - lean_pcs_verifier::MIN_VARIABLES);
+        let refused = pcs_forgery_refusal(&claims, &format!("claim {claim} read as 2^{n}"), forge(claim, size));
+        // The transcript of another claim fails its first grind.
+        assert_refused_at(&refused, "pcs_fold_rounds", "assert rebuilt * GEN ** nbits == lane");
+    }
+}
+
+/// The guest refuses a statement's claim count outside 1 to 16, and another count than that of the claims it is given:
+/// one claim fewer, or one more with its own witness.
+#[test]
+fn forged_lean_pcs_counts_are_rejected() {
+    let claims = two_sizes();
+    let forge = |last: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("pcs_claims", 0)[0] = last) };
+    // The hint is g^(count - 1).
+    for last in [count(16), count(17), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
+        let refused = pcs_forgery_refusal(&claims, &format!("the count {last:?}"), forge(last));
+        assert_refused_at(
+            &refused,
+            "verify_lean_pcs_statement",
+            "assert log(last) < PCS_MAX_CLAIMS",
+        );
+    }
+    // Another count writes another statement than the one the node publishes.
+    let published = "slot[GEN ** 0] = d0[0]";
+    let refused = pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
+    assert_refused_at(&refused, "pcs_statement", published);
+    // A third claim's witness, so that no stream runs out.
+    let third = super::hints::lean_pcs_hints(&claims[1..]).unwrap();
+    let refused = pcs_forgery_refusal(
+        &claims,
+        "one claim more",
+        Box::new(move |hints| {
+            hints.entry_mut("pcs_claims", 0)[0] = count(2);
+            hints.extend(third.into_iter().filter(|(name, _)| *name != "pcs_claims").collect());
+        }),
+    );
+    assert_refused_at(&refused, "pcs_statement", published);
+}
+
+/// A node of the raw statement of `claims`, which must aggregate, verify and publish that statement alone.
+fn aggregate_pcs_statement(claims: &[(PcsClaim, Vec<u8>)]) {
+    let (published, proof) = aggregate_pcs(&[], vec![claims.to_vec()], OutputClaims::All).expect("a leaf");
+    assert!(proof.verify(&published));
+    assert_eq!(published.lean_pcs, vec![statement_of(claims)]);
+}
+
+/// A statement of claims of different sizes aggregates and verifies.
+#[test]
+fn lean_pcs_claims_of_three_sizes_aggregate() {
+    aggregate_pcs_statement(&[16, 17, 19].map(crate::pcs_openings_cache::pcs_opening));
+}
+
+/// A statement of the most claims, of mixed small sizes, aggregates and verifies.
+#[test]
+#[ignore = "a node of 16 openings, slow to prove"]
+fn the_most_lean_pcs_claims_of_mixed_sizes_aggregate() {
+    let claims: Vec<_> = (0..lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT)
+        .map(|i| crate::pcs_openings_cache::pcs_opening(16 + i % 4))
+        .collect();
+    aggregate_pcs_statement(&claims);
+}
+
+// ============================ leanPCS: the byte decompositions ============================
+
+/// The guest's helpers under `main`, with the byte windows `function` takes as computed advice read from the witness
+/// instead, from the stream `bytes<start>` for those of the bits from `start`.
+fn pcs_forgeable_bytes(function: &str, main: &str, limbs: usize) -> Program {
+    let (helpers, _) = GUEST_SOURCE.split_once("\ndef main():").unwrap();
+    let source = format!("{helpers}\ndef main():\n{main}");
+    let mut compiled = compile(&parse_with_replacements(&source, &placeholder_map(20)).unwrap());
+    let mut replaced = 0;
+    let ranges = compiled.fn_ranges.iter().filter(|(name, ..)| name == function);
+    for pc in ranges.flat_map(|&(_, entry, len)| entry..entry + len) {
+        for hint in compiled.hints.get_mut(&pc).into_iter().flatten() {
+            if let &mut isa::RHint::WindowsExp {
+                dest: isa::BitsDest::Stack(base),
+                at,
+                start,
+                width: 8,
+                count: 8,
+                ..
+            } = hint
+            {
+                *hint = isa::RHint::WitnessStack {
+                    name: format!("bytes{start}"),
+                    base: base + at,
+                    len: 8,
+                };
+                replaced += 1;
+            }
+        }
+    }
+    assert_eq!(replaced, limbs, "one window hint a limb");
+    Program::from(compiled)
+}
+
+/// The guest refuses forged bytes of a value it splits: a changed byte no longer rebuilds the value, and a window past a
+/// byte is refused by `byte_value`. It refuses a value outside K where it splits one of K.
+#[test]
+fn forged_pcs_byte_windows_are_rejected() {
+    // Bytes 0 and 255 included, the two ends of `byte_value`'s range.
+    let lanes = [0x00FF_4567_89AB_CD01_u64, 0xFF00_8040_2010_0804, 0xF1E2_D3C4_B5A6_9788];
+    let cases = [
+        (
+            "pcs_lane",
+            "lane, a, b, c, d = pcs_lane(tabs, x)",
+            1,
+            "assert lane == x",
+        ),
+        ("pcs_reverse", "back = pcs_reverse(tabs, x)", 1, "assert forward == x"),
+        (
+            "pcs_element",
+            "p, q, r, s = pcs_element(tabs, x)",
+            3,
+            "assert limb0 + Y_TOWER * limb1 + Y_SQ * limb2 == x",
+        ),
+    ];
+    for (function, call, limbs, rebuild) in cases {
+        let main = format!(
+            "    tabs = exponent_tables() * GEN ** WIN_TAB_AT\n    x = hint_witness(\"x\")\n    {call}\n    return\n"
+        );
+        let guest = pcs_forgeable_bytes(function, &main, limbs);
+        let mut x = [0; 3];
+        x[..limbs].copy_from_slice(&lanes[..limbs]);
+        let x = F192::new(x[0], x[1], x[2]);
+        let run = |x: F192, forged: Option<(usize, usize, F192)>| {
+            let mut hints = Hints::default();
+            hints.push("x", vec![x]);
+            for (limb, lane) in lanes[..limbs].iter().enumerate() {
+                let mut windows = lane.to_le_bytes().map(|byte| count(byte.into()));
+                if let Some((_, i, window)) = forged.filter(|&(at, ..)| at == limb) {
+                    windows[i] = window;
+                }
+                hints.push(&format!("bytes{}", 64 * limb), windows.to_vec());
+            }
+            execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
+        };
+        let honest = run(x, None).unwrap_or_else(|refused| panic!("{function}: {refused}"));
+        assert!(honest.unconstrained_reads.is_empty(), "{function}");
+        let refused_by = |x: F192, forged, function: &str, check: &str| {
+            let refused = run(x, forged).err().expect("refused").to_string();
+            assert_refused_at(&refused, function, check);
+        };
+        for (limb, lane) in lanes[..limbs].iter().enumerate() {
+            for (i, byte) in lane.to_le_bytes().into_iter().enumerate() {
+                let changed = Some((limb, i, count(usize::from(byte ^ 1))));
+                refused_by(x, changed, function, rebuild);
+                let past = Some((limb, i, count(256)));
+                // `byte_value` is inlined, so its refusal is in the caller.
+                refused_by(x, past, function, "assert log(e) < BYTE_VALUES");
+            }
+        }
+        if limbs == 1 {
+            for outside in [F192::new(0, 1, 0), F192::new(0, 0, 1)] {
+                refused_by(x + outside, None, function, rebuild);
+            }
         }
     }
 }
