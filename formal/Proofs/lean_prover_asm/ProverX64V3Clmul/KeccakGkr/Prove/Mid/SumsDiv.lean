@@ -170,8 +170,8 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ((hlow 31 (by decide)).trans hA.p.1.p.k.g31),
       Env.base_eq (b := g' 126) (n := 48) (by
         show (c970.regions g')[8]? = _
-        rw [c970_regions]; rfl), BitVec.ofInt_ofNat, BitVec.add_zero, h126,
-      hlow 82 (by decide)]
+        rw [c970_regions]; rfl), BitVec.ofInt_ofNat, BitVec.add_zero, h126]
+    exact congrArg (· + BitVec.ofNat 64 (48 * nM c - 48)) (hlow 82 (by decide))
   · simp only [c970, base, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
