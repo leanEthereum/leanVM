@@ -11,10 +11,6 @@ public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Zf
 
 `cut_step` takes each cut of the table (`node`, `fact`) to the return or a cut of smaller measure
 `μ`; `dyingNext_spec` puts it after `entry_step` and closes the loop with `Cfg.spec2`.
-
-No `#print axioms` guard here: the walks' checks are `heavy_decide`, so the default build adds a
-`native_decide` axiom per check. Under `lake-build.py --kernel-checks` the theorem depends on
-`propext`, `Classical.choice` and `Quot.sound` only.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
@@ -90,5 +86,7 @@ theorem dyingNext_spec (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr +
 end
 
 end
+
+#guard_axioms dyingNext_spec
 
 end ProverAsm.Bus.X64.LayoutOf.DyingNext
