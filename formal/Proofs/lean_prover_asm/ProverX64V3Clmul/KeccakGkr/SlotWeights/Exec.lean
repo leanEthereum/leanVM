@@ -22,7 +22,8 @@ slot), then
 - the zeroing of the `64 << slot_log` entries, eight a turn (`zC`), the last sixteen by the
   loop's last turn and the unrolled tail;
 - for each segment below `count` (`oC`, the bound check on `eq`), for each `j < 1600` (`iC`, the
-  bound checks on the weights and on the output), the product `eq[segment] · weights[j]` (`F192`'s
+  bound checks on the weights and on the output; `cC` past them, where `weights[j]` and the
+  output's entry are regions), the product `eq[segment] · weights[j]` (`F192`'s
   product inlined, cut at its two `vpshufb`s, `aC` and `bC`) stored at entry `1600 (first +
   segment) + j`;
 - the `Vec` `(64 << slot_log, buf, 64 << slot_log)` at `out` (`xC`), then `eq`'s buffer freed by a
@@ -157,9 +158,25 @@ def iRegs (r14 : Sym) : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.rbp, .ptr 6 0), (.r13, .var 28), (.r10, .var 29), (.r11, .var 30),
     (.r9, .var 31), (.r8, .var 32), (.rsi, lenS), (.r12, .var 35), (.r14, r14)]
 
-/-- The weights' head: `eq[segment]` (region 6), `weights[j]` (7), the output's entry (8). -/
+/-- The weights' head, before the bound checks on the weights and the output: `eq[segment]`
+(region 6). -/
 def iC : Cut2 where
   i := 115
+  ret := 215
+  rs := baseRs ++ [(33, 24)]
+  born := [6]
+  regs := iRegs (.var 34)
+  vregs := [(.mm0, tableV)]
+  bounds := [alignFact 5 16]
+  words := loopWords
+  dirty := [(0, 0, 128)]
+  labels := labels
+  ro := [2, 3, 4, 5, 6]
+
+/-- Past the bound checks (directive `121`): `eq[segment]` (region 6), `weights[j]` (7), the
+output's entry (8). -/
+def cC : Cut2 where
+  i := 121
   ret := 215
   rs := baseRs ++ [(33, 24), (36, 24), (37, 24)]
   born := [6, 8]
@@ -177,7 +194,7 @@ def zS (h : Sym) : Sym := .bin .xor .W64 (.bin .add .W64 h h) h
 /-- Before the first `vpshufb`: the factors' limbs (38 to 43), `p_0 x_0` (44, 45), `p_1 x_1` (46,
 47), `d_2` (48, 49). -/
 def aC : Cut2 :=
-  { iC with
+  { cC with
     i := 139
     regs := iRegs (.bin .add .W64 (.var 34) (.lit 1)) ++ [(.rdi, .var 40), (.r15, .var 43)]
     vregs := [(.mm8, [.var 56, .var 56]),
@@ -188,7 +205,7 @@ def aC : Cut2 :=
 
 /-- Before the second `vpshufb`: `c_2` (50), `d_0`, `d_1`'s qwords (51 to 54). -/
 def bC : Cut2 :=
-  { iC with
+  { cC with
     i := 167
     regs := iRegs (.bin .add .W64 (.var 34) (.lit 1)) ++ [(.rcx, .var 50)]
     vregs := [(.mm1, [.bin .shr .W64 (.var 53) (.lit 60), .bin .shr .W64 (.var 54) (.lit 60)]),
@@ -215,7 +232,8 @@ sym_walk wD := run code (jumpTable code) [] d1C.i d1C.S
 sym_walk wM := run code (jumpTable code) [51] mC.i mC.S
 sym_walk wZ := run code (jumpTable code) [51, 104, 180] zC.i zC.S
 sym_walk wO := run code (jumpTable code) [115] oC.i oC.S
-sym_walk wI := run code (jumpTable code) [139] iC.i iC.S
+sym_walk wI := run code (jumpTable code) [121] iC.i iC.S
+sym_walk wC := run code (jumpTable code) [139] cC.i cC.S
 sym_walk wA := run code (jumpTable code) [167] aC.i aC.S
 sym_walk wB := run code (jumpTable code) [115, 104, 180] bC.i bC.S
 sym_walk wX := run code (jumpTable code) [] xC.i xC.S
@@ -293,9 +311,9 @@ def σI0 : List (Nat × Sym) :=
 /-- Before the first `vpshufb`. -/
 def σA : List (Nat × Sym) :=
   [(38, .load 6 0 8), (39, .load 6 8 8), (40, .load 6 16 8), (41, .load 7 0 8), (42, .load 7 8 8),
-    (43, .load 7 16 8), (44, laneOf wI.S2 .mm1 0), (45, laneOf wI.S2 .mm1 1),
-    (46, laneOf wI.S2 .mm7 0), (47, laneOf wI.S2 .mm7 1), (48, laneOf wI.S2 .mm6 0),
-    (49, laneOf wI.S2 .mm6 1), (56, laneOf wI.S2 .mm8 0)]
+    (43, .load 7 16 8), (44, laneOf wC.S0 .mm1 0), (45, laneOf wC.S0 .mm1 1),
+    (46, laneOf wC.S0 .mm7 0), (47, laneOf wC.S0 .mm7 1), (48, laneOf wC.S0 .mm6 0),
+    (49, laneOf wC.S0 .mm6 1), (56, laneOf wC.S0 .mm8 0)]
 
 /-- Before the second `vpshufb`. -/
 def σB : List (Nat × Sym) :=
@@ -378,7 +396,9 @@ theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true
 
 theorem ok_wO : edgeOkF 18 σI0 oC iC 6 wO.S1 lim0 = true := by heavy_decide
 
-theorem ok_wI : edgeOkF 18 σA iC aC 9 wI.S2 lim0 = true := by heavy_decide
+theorem ok_wI : edgeOkF 18 [] iC cC 7 wI.S2 lim0 = true := by heavy_decide
+
+theorem ok_wC : edgeOkF 18 σA cC aC 9 wC.S0 lim0 = true := by heavy_decide
 
 theorem ok_wA : edgeOkF 18 σB aC bC 9 wA.S0 lim0 = true := by heavy_decide
 

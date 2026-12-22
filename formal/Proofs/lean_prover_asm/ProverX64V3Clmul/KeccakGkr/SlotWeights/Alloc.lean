@@ -283,7 +283,10 @@ omit [Host] in
 theorem merge24 (x : BitVec 64) :
     UnOp.apply (.zext .W8) .W32 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 24)) = 24#64 := by
   simp only [UnOp.apply, BinOp.apply, low, ext, BitVec.replaceLow]
-  bv_decide
+  apply BitVec.eq_of_toNat_eq
+  simp [Width.bits]
+  rw [show (256 : Nat) = 2 ^ 8 from rfl, Nat.or_mod_two_pow, Nat.shiftLeft_eq, Nat.mul_mod_left,
+    Nat.zero_or]
 
 omit [Host] in
 /-- `slot_log` is `0` for `depth > 24`. -/
