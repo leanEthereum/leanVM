@@ -29,6 +29,10 @@ of the values that `pcs::stack_open` and `pcs::whir` take, in the specification'
 
 Words are little-endian. The predicates name the buffers' addresses, which the contracts'
 footprints use.
+
+`ProverStateAt`, `StackClaimAt`, `RingOpenAt`, `VecEAt`, `EsAt` and `UsizesAt` say what lane B's stage
+boundaries (`ProverAsm.Statement.Stages`: `ProverStateAt`, `StackClaimAt`, `RingSwitchOpenAt`, `VecEAt`)
+say of the same values; the two are to be merged into one at the H2 merge.
 -/
 
 namespace ProverAsm.Statement.Whir
@@ -139,13 +143,23 @@ def RingOpenAt (d : DataMem) (a : BitVec 64) (b : RingBufs) (offset : Nat) (poin
 /-- Bytes of a `WhirConfig`. -/
 abbrev whirConfigBytes : Nat := 64
 
+/-- The buffers of a `WhirConfig`: its rate exponents', its folds' and its query counts'. -/
+structure ConfigBufs where
+  rates : BitVec 64
+  folds : BitVec 64
+  queries : BitVec 64
+
 /-- **The `WhirConfig` at `a`** of the levels `config`: their rate exponents, their folds and their
-query counts. -/
-def WhirConfigAt (d : DataMem) (a : BitVec 64) (config : List Whir.Level) : Prop :=
-  (∃ p, VecUsizesAt d a p (config.map (·.logInvRate))) ∧
-    (∃ p, VecUsizesAt d (off a 24) p (config.map (·.fold))) ∧
-    ∃ q : BitVec 64, UsizeAt d (off a 48) q.toNat ∧ UsizeAt d (off a 56) config.length ∧ q ≠ 0 ∧
-      q.toNat % 8 = 0 ∧ UsizesAt d q (config.map (·.queries))
+query counts, in the buffers `b`. -/
+def WhirConfigAt (d : DataMem) (a : BitVec 64) (b : ConfigBufs) (config : List Whir.Level) : Prop :=
+  VecUsizesAt d a b.rates (config.map (·.logInvRate)) ∧
+    VecUsizesAt d (off a 24) b.folds (config.map (·.fold)) ∧
+    UsizeAt d (off a 48) b.queries.toNat ∧ UsizeAt d (off a 56) config.length ∧ b.queries ≠ 0 ∧
+    b.queries.toNat % 8 = 0 ∧ UsizesAt d b.queries (config.map (·.queries))
+
+/-- The regions of a `WhirConfig`'s buffers. -/
+def ConfigBufs.regions (b : ConfigBufs) (n : Nat) : List (BitVec 64 × Nat) :=
+  [(b.rates, 8 * n), (b.folds, 8 * n), (b.queries, 8 * n)]
 
 /-- Bytes of a `ProverData`. -/
 abbrev proverDataBytes : Nat := 168

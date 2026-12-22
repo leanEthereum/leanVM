@@ -20,9 +20,13 @@ open NativeRustcX64
 /-- The alignment a table's address needs: `32` for the tables the code reads with an aligned 32-byte move
 (`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the machine), which the assembly
 places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_2`, `.LCPI203_0`,
-`.LCPI203_1`, and `twiddle`'s `.LCPI638_0`; `1` for the others. -/
+`.LCPI203_1`, `twiddle`'s `.LCPI638_0`, and the opening's `.LCPI648_2` and `.LCPI660_2`; `16` for those it
+reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`: the
+opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`; `1` for the others. -/
 def tableAlign (l : Label) : Nat :=
-  if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0"] then 32 else 1
+  if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0", ".LCPI648_2",
+    ".LCPI660_2"] then 32
+  else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
