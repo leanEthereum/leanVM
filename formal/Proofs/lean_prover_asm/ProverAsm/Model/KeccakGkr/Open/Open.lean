@@ -83,12 +83,11 @@ theorem vec4_eq {a b c d a' b' c' d' : E} (h1 : a = a') (h2 : b = b') (h3 : c = 
     #v[a, b, c, d] = #v[a', b', c', d'] := by
   subst h1 h2 h3 h4; rfl
 
-/-- **`open::open` is `openProve`**: at the protocol's shape, from a claim on the inputs at a point
-of `P + 1` coordinates, with the claims at the instance point (`AtInstance`) given by the committed
+/-- **`open::open` is `openProve`**: at the protocol's shape, from a claim on the inputs, with the claims at the instance point (`AtInstance`) given by the committed
 outputs' step sums `committedSums` and weights `committedW`, and the block's weights `blockW`
 (whose step sums it holds), the opening draws `gamma` and makes `openProve`'s moves. -/
 theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakClaim)
-    (hpt : claim.point.length = P + 1) (eq : Array E) (heq : eq.size = 2 ^ (P + 4))
+    (eq : Array E) (heq : eq.size = 2 ^ (P + 4))
     (atInstance : AtInstance) (committedSums : Array E) (committedW blockW : ℕ → ℕ → E)
     (hsums0 : ∀ x < 2 ^ (P + 4), atInstance.sums.getD (2 * x) 0 = committedSums.getD x 0)
     (hsums1 : ∀ x < 2 ^ (P + 4), atInstance.sums.getD (2 * x + 1) 0 =

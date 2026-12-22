@@ -29,6 +29,9 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrStage",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 
 [leanOptions]
@@ -195,6 +198,13 @@ name = "ProverAsmField"
 roots = []
 globs = ["ProverAsm.Field.+"]
 
+# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
+# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrWitness"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
+
 # Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
 # `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
 [[lean_lib]]
@@ -271,3 +281,17 @@ globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
 name = "ProverAsmModelKeccakGkrStage"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
+
+# The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
+# `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrTernary"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
+
+# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
+# embeddings of masks and `G`'s coefficients.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrEval"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]

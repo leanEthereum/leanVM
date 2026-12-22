@@ -69,12 +69,13 @@ theorem keccakPhase_eq (layout : LeanVM.Protocol.Verifier.Layout) (ev : List (Li
   rfl
 
 /-- **The stages' contracts, up to the verifier's failure**, for `prove_execution` on the program
-`program` with the witness `w`, against the specification's witness `W` at the rate `ρ`; `busOf`
-gives `leaf::BusProof` of the verifier's bus result. Each stage makes its phase's honest moves
-(`…Moves`) and follows the verifier's phase until it fails (`…Follows`); the claims' shapes are
-facts of what the verifier's phases return. -/
+`program` with the witness `w`, against the specification's witness `W` at the rate `ρ`; `busRel`
+relates the verifier's bus result to the Rust's `leaf::BusProof` (the Rust's forms list a product
+per occurrence where the verifier merges terms, so the proof is no function of the result). Each
+stage makes its phase's honest moves (`…Moves`) and follows the verifier's phase until it fails
+(`…Follows`); the claims' shapes are facts of what the verifier's phases return. -/
 structure Stages (C : Callees T) (logBytecode : Nat) (program : T.Program) (w : Witness T)
-    (W : LeanVM.Prover.Witness) (ρ : Nat) (busOf : BusResult → BusProof) : Prop where
+    (W : LeanVM.Prover.Witness) (ρ : Nat) (busRel : BusResult → BusProof → Prop) : Prop where
   logMem : w.logMem = W.layout.logMemory
   rows : w.layout.rows = W.rows
   placements : PlacementsAgree w.layout W.layout
@@ -84,27 +85,26 @@ structure Stages (C : Callees T) (logBytecode : Nat) (program : T.Program) (w : 
     (oodFast W.layout.stackLog W.stack).map fun ood ↦ ⟨0, ood.1, ood.2⟩
   busMoves : (C.proveBalance w.layout.push w.layout.pull w.layout.count (C.columns w) program
       (busWiring logBytecode w.layout).1 tableSpans).map (fun _ ↦ ()) = busFast W.layout W.cols
-  busFollows : FollowsUpTo (fun a b ↦ b = busOf a) (verifyBusBalance W.layout)
+  busFollows : FollowsUpTo busRel (verifyBusBalance W.layout)
     (C.proveBalance w.layout.push w.layout.pull w.layout.count (C.columns w) program
       (busWiring logBytecode w.layout).1 tableSpans)
-  busClaims : ∀ b, (busOf b).claims = b.claims.map ColumnClaim.ofSpec
-  busShape : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ c ∈ b.claims,
+  busClaims : ∀ a b, busRel a b → b.claims = a.claims.map ColumnClaim.ofSpec ∧ b.point = a.point
+  busShape : ∀ a, VReturns (verifyBusBalance W.layout) a → ∀ c ∈ a.claims,
     c.column < globalColumnCount ∧ c.point.length = (W.layout.placement c.column).variableCount
-  tableMoves : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi,
-    (C.tableSumcheck (tableInputs w.layout.taus (busOf b) (C.columns w) tableSpans xi)
-        (busOf b).point).map (fun _ ↦ ()) = tableFastAfter W.cols W.layout.tableLogHeights b xi
-  tableFollows : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi,
-    FollowsUpTo (fun ev tc ↦ tc = claimsOf ev) (tableVerifier W.layout b xi)
-      (C.tableSumcheck (tableInputs w.layout.taus (busOf b) (C.columns w) tableSpans xi)
-        (busOf b).point)
-  tableShape : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
-    VReturns (tableVerifier W.layout b xi) ev → TableShape W.layout ev
-  keccakMoves : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
-    VReturns (tableVerifier W.layout b xi) ev → ∀ zs,
+  tableMoves : ∀ a b, VReturns (verifyBusBalance W.layout) a → busRel a b → ∀ xi,
+    (C.tableSumcheck (tableInputs w.layout.taus b (C.columns w) tableSpans xi) b.point).map
+      (fun _ ↦ ()) = tableFastAfter W.cols W.layout.tableLogHeights a xi
+  tableFollows : ∀ a b, VReturns (verifyBusBalance W.layout) a → busRel a b → ∀ xi,
+    FollowsUpTo (fun ev tc ↦ tc = claimsOf ev) (tableVerifier W.layout a xi)
+      (C.tableSumcheck (tableInputs w.layout.taus b (C.columns w) tableSpans xi) b.point)
+  tableShape : ∀ a, VReturns (verifyBusBalance W.layout) a → ∀ xi ev,
+    VReturns (tableVerifier W.layout a xi) ev → TableShape W.layout ev
+  keccakMoves : ∀ a, VReturns (verifyBusBalance W.layout) a → ∀ xi ev,
+    VReturns (tableVerifier W.layout a xi) ev → ∀ zs,
       (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev))).map
         (fun _ ↦ ()) = keccakHonest W.layout W.cols ev zs
-  keccakFollows : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
-    VReturns (tableVerifier W.layout b xi) ev → ∀ zs,
+  keccakFollows : ∀ a, VReturns (verifyBusBalance W.layout) a → ∀ xi ev,
+    VReturns (tableVerifier W.layout a xi) ev → ∀ zs,
       FollowsUpTo (fun k o ↦ o = openingOf k) (keccakVerifier W.layout ev zs)
         (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev)))
   openBatch : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
@@ -118,7 +118,7 @@ along `verifyExecution` of a bytecode whose layout at the witness's sizes is the
 rate in `1..=4`, with every stage making its phase's moves until the phase fails (`Stages`). -/
 theorem proveScript_agree_honestScript (C : Callees T) {logBytecode : Nat} {program : T.Program}
     {w : Witness T} {W : LeanVM.Prover.Witness} {ρ : Nat} {publicInput : Digest256}
-    {busOf : BusResult → BusProof} (h : Stages C logBytecode program w W ρ busOf)
+    {busRel : BusResult → BusProof → Prop} (h : Stages C logBytecode program w W ρ busRel)
     (hL : LayoutFacts W.layout) {bytecode : List K}
     (hB : buildLayout bytecode W.layout.logMemory W.rows = some W.layout) (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     (bytecodeValue : List K → List E → E → VerifierProgram Unit) :
@@ -145,17 +145,17 @@ theorem proveScript_agree_honestScript (C : Callees T) {logBytecode : Nat} {prog
   subst ood'
   -- the bus
   rw [show (busWiring logBytecode w.layout).2 = tableSpans from rfl, ← h.busMoves]
-  refine (h.busFollows.sim_alongside _).returns.bind_agree fun b b' b'' hb ↦ ?_
-  obtain ⟨⟨hb', hb''⟩, hb⟩ := hb
-  subst b' b''
+  refine (h.busFollows.sim_alongside _).returns.bind_agree fun b bp b'' hb ↦ ?_
+  obtain ⟨⟨hrel, hb''⟩, hb⟩ := hb
+  subst b''
   -- `ξ` and the table sumcheck
   rw [show Script.alongside (tablePhase W.layout b) (tableFast W.cols W.layout.tableLogHeights b) =
     _ from alongside_tablePhase W.layout W.cols b, Script.bind_assoc]
   refine Agree.sample fun xi ↦ ?_
   simp only [Script.ret_bind, Script.vret_bind]
   unfold tableRest
-  rw [← h.tableMoves b hb xi]
-  refine ((h.tableFollows b hb xi).sim_alongside _).returns.bind_agree fun ev ev' ev'' hev ↦ ?_
+  rw [← h.tableMoves b bp hb hrel xi]
+  refine ((h.tableFollows b bp hb hrel xi).sim_alongside _).returns.bind_agree fun ev ev' ev'' hev ↦ ?_
   obtain ⟨⟨hev', hev''⟩, hev⟩ := hev
   subst ev' ev''
   have hshape := h.tableShape b hb xi ev hev
@@ -175,8 +175,8 @@ theorem proveScript_agree_honestScript (C : Callees T) {logBytecode : Nat} {prog
   obtain ⟨hk', hk''⟩ := hk
   subst k' k''
   -- the stacked opening
-  rw [tail_eq C h.placements hL h.busClaims h.openBatch ood hood b (h.busShape b hb) ev hshape
-    r k]
+  rw [tail_eq C h.placements hL h.openBatch ood hood b bp (h.busClaims b bp hrel).1
+    (h.busShape b hb) ev hshape r k]
   exact Agree.refl _ _
 
 /-- **The specification's prover runs `prove_execution`'s transcript**, from the stages' contracts
@@ -186,8 +186,8 @@ theorem specProve_eq_runScript_upTo (C : Callees T) {m : Type → Type} [Monad m
     (F : KeccakState → m KeccakState) {prog : LeanIsaProgram} {input : PublicInput}
     {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness} {ρ : Nat}
     (hW : witness? prog input t = some W) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {logBytecode : Nat}
-    {program : T.Program} {w : Witness T} {busOf : BusResult → BusProof}
-    (h : Stages C logBytecode program w W ρ busOf) :
+    {program : T.Program} {w : Witness T} {busRel : BusResult → BusProof → Prop}
+    (h : Stages C logBytecode program w W ρ busRel) :
     LeanVM.Prover.prove F prog input t ρ =
       spongeSeedWith F (bytecodeWords prog) (publicInputDigest input) >>= fun s ↦
         runScript F
