@@ -56,7 +56,7 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) :
       (fun st => ∃ g, At2 k m0 0 (Out S m0) (Hs m0 xs.length) h (PH rt σ xs m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (Nat.zero_le S)
-  obtain ⟨hrt, hxs, hrsi, hn2, hend, -, hdf⟩ := pre_parts hpre
+  obtain ⟨hrt, hxs, hrsi, hn2, hend, -, -, hdf⟩ := pre_parts hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hw : writesWithin wEntry.S0 [] = true := by decide +kernel

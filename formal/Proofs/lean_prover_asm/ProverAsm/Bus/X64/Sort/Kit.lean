@@ -154,7 +154,7 @@ variable [Host] {α : Type} {rt : Runtime} {S F sz n0 : Nat} {σ : RtState} {At 
 /-- The precondition, unpacked. -/
 theorem pre_parts (hpre : SortPre rt S σ At sz n0 xs m0) :
     RtPre rt S σ m0 ∧ ElemsAt At sz m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
-      n0 ≤ xs.length ∧ (reg m0 .rdi).toNat + sz * xs.length < 2 ^ 64 ∧
+      n0 ≤ xs.length ∧ (reg m0 .rdi).toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧
       Regions σ m0 S [(reg m0 .rdi, sz * xs.length)] ∧ m0.df = false :=
   hpre
 
@@ -166,7 +166,7 @@ theorem stack_bounds (hpre : SortPre rt S σ At sz n0 xs m0) :
 /-- The slice: off the stack, none of it the runtime's. -/
 theorem slice_facts (hpre : SortPre rt S σ At sz n0 xs m0) :
     OffStack m0 S (reg m0 .rdi) (sz * xs.length) ∧ ∀ i < sz * xs.length, ¬σ.own (off (reg m0 .rdi) i) :=
-  let h := (hpre.2.2.2.2.2.1.1 _ List.mem_cons_self); ⟨h.1, h.2.1⟩
+  let h := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self); ⟨h.1, h.2.1⟩
 
 /-- A slice byte is not the runtime's. -/
 theorem slice_not_own (hpre : SortPre rt S σ At sz n0 xs m0) {i : Nat} (hi : i < sz * xs.length) :
@@ -324,7 +324,7 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h ⊢
       omega
     · exact .inr (.inr (.inr h))
-  have hgot := (hpre.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
+  have hgot := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
   refine ⟨σ, L, ⟨hsv, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
     gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1⟩, rfl,
     fun a ha ho => ?_, hv, hperm, hsort, hdf⟩
@@ -387,7 +387,7 @@ theorem entry_at (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) :
   have hfr : ∀ i < F + 8, (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - F + i :=
     fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hF]
   refine At2.entry2 (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
-    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2
+    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2.2
   · rw [hrs, List.mem_singleton] at hx
     subst hx
     unfold NoWrap; rw [hF]; omega
