@@ -123,7 +123,7 @@ def entry : Cut2 := Cut2.entryGot 2064 [(5, 24)] gotSyms 11
 
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [11, 3566, 3583, 3592, 3594, 4283]
+def cuts : List Nat := [11, 3527, 3531, 3535, 3542, 3546, 3551, 3555, 3562, 3566, 3583, 3592, 3594, 4283]
 
 /-! ## Phase H: the six `Table`s into the result's buffer -/
 
@@ -160,28 +160,53 @@ def cutH (i : Nat) (regs : List (Reg64 × Sym)) (extra : List (Nat × Nat) := []
   born := 6 :: (extra.zipIdx.map fun (_, j) => 7 + j)
   bounds := alignedH
 
-/-- `.LBB1172_343`: the temporaries freed, the six `Table`s on the stack; `malloc` returns to 3583. -/
-def h343 : Cut2 :=
-  cutH 3566 [(.rbp, .var 7), (.rbx, .var 1), (.r12, .var 12), (.r13, .var 13), (.r14, .var 14), (.r15, .var 15)]
-    (ret := 3583)
+/-- `.LBB1172_343`: the temporaries freed, the six `Table`s on the stack; `malloc` returns to 3583. No register
+is live: the rest of the body reloads what it needs from the frame. -/
+def h343 : Cut2 := cutH 3566 [] (ret := 3583)
 
 /-- After `malloc(24 · len)` for JUMP's padding: RAX the block (ghost 23), R15 the length (24), RBX its bytes
 (25); `memset` returns to 3592. -/
-def hMal : Cut2 :=
-  cutH 3583 [(.rax, .var 23), (.r15, .var 24), (.rbx, .var 25), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)]
-    (ret := 3592)
+def hMal : Cut2 := cutH 3583 [(.rax, .var 23), (.r15, .var 24), (.rbx, .var 25)] (ret := 3592)
 
 /-- `.LBB1172_470`: `malloc` failed; `handle_error` (a stop entry) returns to 4287. -/
-def hErr : Cut2 := cutH 4283 [(.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)] (ret := 4287)
+def hErr : Cut2 := cutH 4283 [] (ret := 4287)
 
 /-- After `memset` of the padding's first `len - 1` elements: R14 the block, R15 the length, RBX its bytes. -/
-def hSet : Cut2 :=
-  cutH 3592 [(.r14, .var 23), (.r15, .var 24), (.rbx, .var 25), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)]
+def hSet : Cut2 := cutH 3592 [(.r14, .var 23), (.r15, .var 24), (.rbx, .var 25)]
 
 /-- `.LBB1172_347`: RAX the padding's last element (region 7, 24 bytes, born, base ghost 26). -/
-def h347 : Cut2 :=
-  cutH 3594 [(.rax, .ptr 7 0), (.r14, .var 23), (.r15, .var 24), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)]
-      [(26, 24)]
+def h347 : Cut2 := cutH 3594 [(.rax, .ptr 7 0), (.r14, .var 23), (.r15, .var 24)] [(26, 24)]
+
+/-! ## The drops before `h343`
+
+After `Flushes::pair` (3526) the code drops four temporary `Vec<Form>`s, each `drop_glue::<[Form]>` of its
+elements and, for a capacity other than `0`, `free` of its buffer. Their headers are on the frame at 408, 432, 200
+and 224; the first and the third have one element and their buffers in R12 and R14 (ghosts 27, 28), the others'
+buffers and lengths are reloaded from the frame (ghosts 29, 30 the buffers). -/
+
+/-- After `Flushes::pair`; `drop_glue` returns to 3531. -/
+def dPair : Cut2 := cutH 3527 [(.r12, .var 27), (.r14, .var 28)] (ret := 3531)
+
+/-- After the first `drop_glue`; `free` returns to 3535. -/
+def dD1 : Cut2 := cutH 3531 [(.r12, .var 27), (.r14, .var 28)] (ret := 3535)
+
+/-- `.LBB1172_334`; `drop_glue` returns to 3542. -/
+def dF1 : Cut2 := cutH 3535 [(.r14, .var 28)] (ret := 3542)
+
+/-- After the second `drop_glue`: R12 the second buffer; `free` returns to 3546. -/
+def dD2 : Cut2 := cutH 3542 [(.r12, .var 29), (.r14, .var 28)] (ret := 3546)
+
+/-- `.LBB1172_337`; `drop_glue` returns to 3551. -/
+def dF2 : Cut2 := cutH 3546 [(.r14, .var 28)] (ret := 3551)
+
+/-- After the third `drop_glue`; `free` returns to 3555. -/
+def dD3 : Cut2 := cutH 3551 [(.r14, .var 28)] (ret := 3555)
+
+/-- `.LBB1172_340`; `drop_glue` returns to 3562. -/
+def dF3 : Cut2 := cutH 3555 [] (ret := 3562)
+
+/-- After the fourth `drop_glue`: R14 the fourth buffer; `free` returns to 3566. -/
+def dD4 : Cut2 := cutH 3562 [(.r14, .var 30)] (ret := 3566)
 
 
 sym_walk wEntry := run code jt cuts entry.i entry.S
@@ -195,6 +220,94 @@ sym_walk wHSet := run code jt cuts hSet.i hSet.S
 sym_walk wH347 := run code jt cuts h347.i h347.S
 
 sym_walk wHErr := run code jt cuts hErr.i hErr.S
+
+sym_walk wDPair := run code jt cuts dPair.i dPair.S
+
+sym_walk wDD1 := run code jt cuts dD1.i dD1.S
+
+sym_walk wDF1 := run code jt cuts dF1.i dF1.S
+
+sym_walk wDD2 := run code jt cuts dD2.i dD2.S
+
+sym_walk wDF2 := run code jt cuts dF2.i dF2.S
+
+sym_walk wDD3 := run code jt cuts dD3.i dD3.S
+
+sym_walk wDF3 := run code jt cuts dF3.i dF3.S
+
+sym_walk wDD4 := run code jt cuts dD4.i dD4.S
+
+/-! ## The drops' edges -/
+
+/-- `drop_glue`'s leaf from `dPair`: RSP the frame's base, RDI the first buffer, RSI `1`. -/
+theorem dPair_regs : wDPair.S0.reg .rsp = some (.ptr 0 0) ∧ wDPair.S0.reg .rdi = some (.var 27) ∧
+    wDPair.S0.reg .rsi = some (.lit 1) := by
+  decide +kernel
+
+/-- **The first `drop_glue`**, from `dPair` to `dD1`. -/
+theorem dPair_call : callOk2 [] [] [] dPair dD1 7 wDPair.S0 [(0, 0, 2064)] [] [] = true := by decide +kernel
+
+/-- **The first buffer's capacity `0`**: no `free`, from `dD1` to `dF1`. -/
+theorem dD1_skip : edgeOk2 [] dD1 dF1 7 wDD1.S0 [] = true := by decide +kernel
+
+/-- `free`'s leaf from `dD1`: RSP the frame's base, RDI the first buffer. -/
+theorem dD1_regs : wDD1.S1.reg .rsp = some (.ptr 0 0) ∧ wDD1.S1.reg .rdi = some (.var 27) := by decide +kernel
+
+/-- **`free` of the first buffer**, from `dD1` to `dF1`. -/
+theorem dD1_call : callOk2 [] [] [] dD1 dF1 7 wDD1.S1 [(0, 0, 2064)] [] [] = true := by decide +kernel
+
+/-- `drop_glue`'s leaf from `dF1`: RDI and RSI the second `Vec`'s buffer and length, off the frame. -/
+theorem dF1_regs : wDF1.S0.reg .rsp = some (.ptr 0 0) ∧ wDF1.S0.reg .rdi = some (.load 0 440 8) ∧
+    wDF1.S0.reg .rsi = some (.load 0 448 8) := by
+  decide +kernel
+
+/-- **The second `drop_glue`**, from `dF1` to `dD2`: R12 the second buffer (ghost 29). -/
+theorem dF1_call : callOk2 [(29, .load 0 440 8)] [] [] dF1 dD2 7 wDF1.S0 [(0, 0, 2064)] [] [] = true := by
+  decide +kernel
+
+/-- **The second buffer's capacity `0`**, from `dD2` to `dF2`. -/
+theorem dD2_skip : edgeOk2 [] dD2 dF2 7 wDD2.S0 [] = true := by decide +kernel
+
+/-- `free`'s leaf from `dD2`: RDI the second buffer. -/
+theorem dD2_regs : wDD2.S1.reg .rsp = some (.ptr 0 0) ∧ wDD2.S1.reg .rdi = some (.var 29) := by decide +kernel
+
+/-- **`free` of the second buffer**, from `dD2` to `dF2`. -/
+theorem dD2_call : callOk2 [] [] [] dD2 dF2 7 wDD2.S1 [(0, 0, 2064)] [] [] = true := by decide +kernel
+
+/-- `drop_glue`'s leaf from `dF2`: RDI the third buffer, RSI `1`. -/
+theorem dF2_regs : wDF2.S0.reg .rsp = some (.ptr 0 0) ∧ wDF2.S0.reg .rdi = some (.var 28) ∧
+    wDF2.S0.reg .rsi = some (.lit 1) := by
+  decide +kernel
+
+/-- **The third `drop_glue`**, from `dF2` to `dD3`. -/
+theorem dF2_call : callOk2 [] [] [] dF2 dD3 7 wDF2.S0 [(0, 0, 2064)] [] [] = true := by decide +kernel
+
+/-- **The third buffer's capacity `0`**, from `dD3` to `dF3`. -/
+theorem dD3_skip : edgeOk2 [] dD3 dF3 7 wDD3.S0 [] = true := by decide +kernel
+
+/-- `free`'s leaf from `dD3`: RDI the third buffer. -/
+theorem dD3_regs : wDD3.S1.reg .rsp = some (.ptr 0 0) ∧ wDD3.S1.reg .rdi = some (.var 28) := by decide +kernel
+
+/-- **`free` of the third buffer**, from `dD3` to `dF3`. -/
+theorem dD3_call : callOk2 [] [] [] dD3 dF3 7 wDD3.S1 [(0, 0, 2064)] [] [] = true := by decide +kernel
+
+/-- `drop_glue`'s leaf from `dF3`: RDI and RSI the fourth `Vec`'s buffer and length, off the frame. -/
+theorem dF3_regs : wDF3.S0.reg .rsp = some (.ptr 0 0) ∧ wDF3.S0.reg .rdi = some (.load 0 232 8) ∧
+    wDF3.S0.reg .rsi = some (.load 0 240 8) := by
+  decide +kernel
+
+/-- **The fourth `drop_glue`**, from `dF3` to `dD4`: R14 the fourth buffer (ghost 30). -/
+theorem dF3_call : callOk2 [(30, .load 0 232 8)] [] [] dF3 dD4 7 wDF3.S0 [(0, 0, 2064)] [] [] = true := by
+  decide +kernel
+
+/-- **The fourth buffer's capacity `0`**, from `dD4` to `h343`. -/
+theorem dD4_skip : edgeOk2 [] dD4 h343 7 wDD4.S0 [] = true := by decide +kernel
+
+/-- `free`'s leaf from `dD4`: RDI the fourth buffer. -/
+theorem dD4_regs : wDD4.S1.reg .rsp = some (.ptr 0 0) ∧ wDD4.S1.reg .rdi = some (.var 30) := by decide +kernel
+
+/-- **`free` of the fourth buffer**, from `dD4` to `h343`. -/
+theorem dD4_call : callOk2 [] [] [] dD4 h343 7 wDD4.S1 [(0, 0, 2064)] [] [] = true := by decide +kernel
 
 /-! ## Phase H's edges -/
 
