@@ -86,7 +86,7 @@ theorem null_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (hreg : ∀ L, RegOk σ0 S m0 (cM s) entryRs g L) {Sy : SState}
     (hm : Match ((cM s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) (hnz : g 201 ≠ 0)
     {p : Nat} (hok : edgeChk [(78 + s, .var 201)] (cM s) B p Sy [] = true)
-    (hfr : ∀ σ, NewBlk σ0 m0 σ st.data (g 201) 432 →
+    (hfr : ∀ σ, NewBlk σ0 m0 σ st'.data (g 201) 432 → InputsKept a m0 st'.data.dmem →
       Fresh2 m0 st'.data (Out σ0 S pool wp T sc m0) B (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st'.data) =
       (B.envAt k (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -119,7 +119,7 @@ theorem null_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   have hB := hs.2.2.2.1
   rw [hLc, hgot] at hB hs'
   have hmem : (g 201, 432) ∈ [(g 201, 432)] ++ Lo := List.mem_append_left _ List.mem_cons_self
-  refine hA.next hm hpc he2 (hfr σ (hB.2 _ hmem).2.1) hal (fun q hq => by rw [hbd] at hq; cases hq)
+  refine hA.next hm hpc he2 (hfr σ (hs'.2.2.2.1.2 _ hmem).2.1 hs'.2.2.2.2) hal (fun q hq => by rw [hbd] at hq; cases hq)
     (fun x hx => cov_blk (fun _ _ => rfl) (hreg _) (fun q hq => (blk_byte hB hq).1) hcov x hx)
     ⟨hm.df.trans hdf, ArgsG.keepX hargs hgx, σ, [(gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data) (78 + s), 432)], Lo,
       by rw [hg78]; exact hs', hside.keep (fun x hx => (hB.2 x (List.mem_append_right _ hx)).2.1.2.1)
