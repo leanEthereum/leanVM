@@ -27,17 +27,20 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
 /-! ## Characteristic two -/
 
-theorem mul_two_eq_zero (x : E) : x * 2 = 0 := by rw [mul_two]; exact CharTwo.add_self_eq_zero x
-
 theorem add_self_E (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
 
-/-- `ring` in characteristic two: normalize, drop the terms with an even coefficient, normalize
+/-- A numeral of `E` is its parity. -/
+theorem ofNat_E (n : ℕ) [n.AtLeastTwo] : (OfNat.ofNat n : E) = if n % 2 = 0 then 0 else 1 := rfl
+
+/-- `ring` in characteristic two: normalize, reduce the numerals to their parity, normalize
 again. -/
 macro "ring2" : tactic =>
   `(tactic| first
     | ring1
     | (ring_nf
-       simp only [mul_two_eq_zero, add_zero, zero_add]
+       simp (config := { failIfUnchanged := false }) only [ofNat_E, Nat.reduceMod,
+         Nat.succ_ne_zero, ite_true, ite_false, reduceIte, mul_one, mul_zero, one_mul, zero_mul,
+         add_zero, zero_add]
        try ring_nf))
 
 /-- The loop is the sum. -/

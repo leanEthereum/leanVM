@@ -342,7 +342,7 @@ theorem sum_tasks (W : LayerWitness) (hw : W.written ≤ W.shape.nBlocks) (eq : 
 /-- The witness's blocks hold the statement's masks: `2^(P - 5)` blocks of `512` instances in each
 of the two segments, the first `written` of them written and the others the padding block, and
 pack `q` of block `g` of segment `m`, at the round step `step` claims, holds the statement's pack
-`q + 32·g + 2^P·m` (`layerMasks`). -/
+`q + 32·g + 2^P·m` (`layerMasks`), the padding block's packs all equal. -/
 structure BlocksHold (W : LayerWitness) (step P : ℕ) (masks : Array (Array ℕ)) : Prop where
   nBlocks : W.shape.nBlocks = 2 ^ (P - 5)
   segments : W.shape.segments = 2
@@ -352,6 +352,10 @@ structure BlocksHold (W : LayerWitness) (step P : ℕ) (masks : Array (Array ℕ
     packOf (W.layer (W.shape.round m step) g) j q = (masks.getD (q + 32 * g + 2 ^ P * m) #[]).getD j 0
   padding : ∀ m < 2, ∀ g, W.written ≤ g → g < W.shape.nBlocks →
     W.layer (W.shape.round m step) g = W.layer (W.shape.round m step) W.written
+  /-- The padding block's packs are equal: its instances are all the same input. -/
+  padUniform : W.written < W.shape.nBlocks → ∀ m < 2, ∀ q < 32, ∀ j < 1600,
+    packOf (W.layer (W.shape.round m step) W.written) j q =
+      packOf (W.layer (W.shape.round m step) W.written) j 0
 
 theorem length_rounds (W : LayerWitness) (step : ℕ) : (W.rounds step).length = W.shape.segments := by
   simp [LayerWitness.rounds]
@@ -390,22 +394,15 @@ theorem blockProductSums_eq {W : LayerWitness} {step P : ℕ} {masks : Array (Ar
   have hj := Finset.mem_range.1 hj
   rw [hS j hj, hS _ (along_lt' hj 1), hS _ (along_lt' hj 2), productOf_eq (b := embedAt _ _ _) (embedMask_lt _)]
 
-/-- **The product polynomial**: `pack_products`, summed over the packs at `eq(point[..5])`, is the
-statement's `G` (`gCoeffs`), when the witness's blocks hold the statement's masks. -/
-theorem productCoeffs_eq {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)}
-    (hP : 5 ≤ P) (h : BlocksHold W step P masks) (claim : KeccakClaim)
-    (hlen : claim.point.length = P + 1) :
-    productCoeffs claim (packProducts W step claim) = gCoeffs P masks claim.point claim.weights := by
-  rw [gCoeffs_eq]
-  unfold productCoeffs
-  dsimp only
-  apply List.map_congr_left
-  intro c hc
-  have hc : c < 47 := List.mem_range.1 hc
-  rw [sumRange_eq, sum_packs hP _ hlen, show skipVars + 1 = 5 from rfl]
-  refine Finset.sum_congr rfl fun q hq ↦ ?_
-  have hq := Finset.mem_range.1 hq
-  refine congrArg ((eqTable (List.take 5 claim.point)).getD q 0 * ·) ?_
+/-- **`pack_products`' entry**: pack `q`'s coefficient `c`, the statement's pack `32·y + q`'s share
+of `G` summed over `y` at `eq(point[5..], y)`. -/
+theorem getD_packProducts {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)}
+    (hP : 5 ≤ P) (h : BlocksHold W step P masks) (claim : KeccakClaim) {q c : ℕ} (hq : q < 32)
+    (hc : c < 47) :
+    ((packProducts W step claim).getD q #[]).getD c 0 =
+      ∑ y ∈ Finset.range (2 ^ (P - 4)), (eqTable (claim.point.drop 5)).getD y 0 *
+        (gPack (weightTabs claim.weights.toArray) ((masks.getD (32 * y + q) #[]).map
+          embedMask)).getD c 0 := by
   rw [packProducts, getD_ofFn_lt _ (show q < blockPacks from hq)]
   simp only
   rw [getD_ofFn_lt _ (show c < productBits from hc), sumTasks, sumRange_eq, length_rounds,
@@ -430,6 +427,22 @@ theorem productCoeffs_eq {W : LayerWitness} {step P : ℕ} {masks : Array (Array
     sum_range_mul]
   refine Finset.sum_congr rfl fun m hm ↦ Finset.sum_congr rfl fun g hg ↦ ?_
   rw [blockProductSums_eq hP h _ (Finset.mem_range.1 hm) (Finset.mem_range.1 hg) hq hc]
+
+/-- **The product polynomial**: `pack_products`, summed over the packs at `eq(point[..5])`, is the
+statement's `G` (`gCoeffs`), when the witness's blocks hold the statement's masks. -/
+theorem productCoeffs_eq {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)}
+    (hP : 5 ≤ P) (h : BlocksHold W step P masks) (claim : KeccakClaim)
+    (hlen : claim.point.length = P + 1) :
+    productCoeffs claim (packProducts W step claim) = gCoeffs P masks claim.point claim.weights := by
+  rw [gCoeffs_eq]
+  unfold productCoeffs
+  dsimp only
+  apply List.map_congr_left
+  intro c hc
+  have hc : c < 47 := List.mem_range.1 hc
+  rw [sumRange_eq, sum_packs hP _ hlen, show skipVars + 1 = 5 from rfl]
+  refine Finset.sum_congr rfl fun q hq ↦ ?_
+  rw [getD_packProducts hP h claim (Finset.mem_range.1 hq) hc]
 
 end
 

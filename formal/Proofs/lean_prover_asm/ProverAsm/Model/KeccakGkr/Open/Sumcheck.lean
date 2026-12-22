@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Open.Lemmas
+public import ProverAsm.Script.Basic
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.BigOperators.Pi
 import Mathlib.Tactic.IntervalCases
@@ -28,27 +29,6 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Prover.KeccakGkr LeanVM.Protocol.Ver
 @[expose] public section
 
 /-! ## Scripts -/
-
-theorem Script.bind_assoc {α β γ : Type} (x : Script α) (f : α → Script β) (g : β → Script γ) :
-    (x.bind f).bind g = x.bind fun a ↦ (f a).bind g := by
-  induction x with
-  | ret a => rfl
-  | send x k ih => exact congrArg (Script.send x) ih
-  | sample k ih => exact congrArg Script.sample (funext ih)
-  | grind k ih => exact congrArg Script.grind ih
-  | commit w k ih => exact congrArg (Script.commit w) ih
-  | query k ih => exact congrArg Script.query (funext ih)
-
-theorem Script.ret_bind {α β : Type} (a : α) (f : α → Script β) : (Script.ret a).bind f = f a := rfl
-
-theorem Script.bind_ret_unit (x : Script Unit) : x.bind (fun _ ↦ .ret ()) = x := by
-  induction x with
-  | ret a => rfl
-  | send x k ih => exact congrArg (Script.send x) ih
-  | sample k ih => exact congrArg Script.sample (funext ih)
-  | grind k ih => exact congrArg Script.grind ih
-  | commit w k ih => exact congrArg (Script.commit w) ih
-  | query k ih => exact congrArg Script.query (funext ih)
 
 /-- Two continuations of a sumcheck that agree on its challenges' length agree. -/
 theorem sumcheckBy_bind_congr {σ β : Type} (round : σ → List E) (fold : σ → E → σ) :
