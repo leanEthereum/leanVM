@@ -198,14 +198,22 @@ def DispatchRt [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc :
     (lines' : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   RtAt rt σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧ TlsScratch σ' T sc.tbs sc.off lines' d
 
+/-- **What a dispatch leaves for the next one**: the pool between two dispatches again (`PoolAt`, `NoPanic` in
+it: the join re-establishes it, lane B's `PoolAt.of_join`), `TOPOLOGY` (`TopologyAt`) and the dispatcher's
+`WORKER_ID` word at `cell` (kept: `PubPre.of_join`), and no pool memory that was not the pool's before (the
+workers' array and the parkers' words unchanged), so what was apart from the pool's memory still is. -/
+def DispatchKeepsPool [Kraken.Labels] (pool wp cell : BitVec 64) (T : Nat) (m m' : MachineData) : Prop :=
+  TopologyAt T m'.dmem ∧ PoolAt pool wp T m'.dmem ∧ (∃ w0, ProverAsm.Runtime.WordAt m'.dmem cell 8 w0) ∧
+    ∀ q, PoolMem pool wp T m'.dmem q → PoolMem pool wp T m.dmem q
+
 /-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime after it
-(`DispatchRt`, the scratches holding `lines'`), the callee-saved registers and the mapped memory kept, and memory
-`d` up to `DispatchMem` and `W`, but for the heap blocks handed out during the call and still live, no scratch line
-(`NewLive`, as the pool's `DrainPost`): their bytes are `d`'s, so that the blocks a claim allocates and keeps hold
-what `d` (its effect) says. -/
-def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
+(`DispatchRt`, the scratches holding `lines'`), the pool ready for the next dispatch (`DispatchKeepsPool`), the
+callee-saved registers and the mapped memory kept, and memory `d` up to `DispatchMem` and `W`, but for the heap
+blocks handed out during the call and still live, no scratch line (`NewLive`, as the pool's `DrainPost`): their
+bytes are `d`'s, so that the blocks a claim allocates and keeps hold what `d` (its effect) says. -/
+def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  ∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem ∧ Saved m m' ∧
+  ∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem ∧ DispatchKeepsPool pool wp cell T m m' ∧ Saved m m' ∧
     SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
@@ -728,15 +736,16 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
-what code that dispatches may write. -/
-def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+what code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
+dispatch (`DispatchPost`'s `DispatchKeepsPool`: `commit_keeping` calls `transform` once a window). -/
+def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
   let res := reg m .rdi
   let k := a.blockLog T
   ∃ σ', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
-    DispatchPost rt S σ σ' pool wp T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
+    DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
     UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
@@ -753,7 +762,7 @@ blocks' fit (`SinkJob.Steps`). -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J, sc.tbs 0 = tb → sc.off = off → SinkSpec rt Ss a.sink j →
     j.Steps → SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J)
-      (TransformPost rt S σ T pool wp sc a j)
+      (TransformPost rt S σ T pool wp cell sc a j)
 
 /-! ## `AdditiveNttF64::rows` -/
 
@@ -788,11 +797,11 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
-write. -/
-def RowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+write; the pool ready for the next dispatch (`DispatchKeepsPool`). -/
+def RowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (N start numNtts : Nat) (lane : Nat → Array K) (positions : List Nat) (m m' : MachineData) : Prop :=
   let out := positions.flatMap fun q ↦ (List.range numNtts).map fun l ↦ codewordAt N start lane q l
-  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp T sc (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange ptr (8 * cap) p)
+  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange ptr (8 * cap) p)
       m.dmem m m' ∧
     VecKAt m'.dmem (reg m .rdi) ptr out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap)
@@ -802,7 +811,7 @@ storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
 def RowsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) N start numNtts lane msg positions, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! rowsLabel) (RowsPre rt S σ T pool wp cell sc N start numNtts lane msg positions)
-      (RowsPost rt S σ T pool wp sc N start numNtts lane positions)
+      (RowsPost rt S σ T pool wp cell sc N start numNtts lane positions)
 
 /-! ## The inlined steps: `whir::commit_keeping` and `pcs::ood::ood_sample` -/
 
