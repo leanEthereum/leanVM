@@ -825,11 +825,11 @@ theorem build_pre :
   all_goals try rw [blocks_sB]
   all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
-  · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
-  · exact regionsApart_of _ _ (by decide)
-  · exact scratchPre _ (by decide)
+  · exact regionsB sB 8 _ (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact regionsApart_of _ _ (by heavy_decide)
+  · exact scratchPre _ (by heavy_decide)
   · rw [addr_gpt]
-    exact regionsApart_of _ _ (by decide)
+    exact regionsApart_of _ _ (by heavy_decide)
 
 /-! ## `block_lanes_into` -/
 

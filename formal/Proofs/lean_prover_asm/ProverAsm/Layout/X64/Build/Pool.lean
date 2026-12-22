@@ -179,8 +179,9 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
   · -- the `tls_index`, one of `BuildPre`'s regions
     have hr : (tlsIndex, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
-        (ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) :=
-      List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
+        ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ++
+        buildRod) :=
+      List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
     obtain ⟨⟨hnw, hap⟩, hno, -⟩ := h.regions.1 _ hr
     have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq

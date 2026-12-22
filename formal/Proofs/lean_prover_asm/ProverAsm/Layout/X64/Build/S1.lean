@@ -329,8 +329,9 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   -- the `tls_index`: data memory, not wrapping, its module offset `0`
   have hr : (tlsIndex, 16) ∈ buildReads proveBuildLoc m0 ++ [(tb + dtpoff, 1)] ++ a.taken ++
       traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ++
-      (ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) :=
-    List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
+      ((ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ++
+        buildRod) :=
+    List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hnw : NoWrap tlsIndex 16 := (h.regions.1 _ hr).1.1
   have hmap : Mapped st1.data.dmem tlsIndex 16 := fun i hi => hk1 _ (h.2.2.2.2.2.2.1 i hi)
   have h8 : wordOf st1.data.dmem (tlsIndex + 8#64) 8 = 0 := by

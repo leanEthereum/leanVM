@@ -77,6 +77,14 @@ theorem blocksAt_mapped {d : DataMem} {a buf : BitVec 64} {bs : Array KeccakStat
 
 /-! ## The precondition's parts -/
 
+/-- The tables and the constants the fragment and its callees read, among `BuildPre`'s regions. -/
+def buildRod [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.tableRegions (ProverAsm.Statement.Build.X64.buildTables ++
+    ProverAsm.Statement.Build.X64.blockLanesTables ++ ProverAsm.Statement.Build.X64.runRodata ++
+    ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Build.X64.tableFillTables ++
+    ProverAsm.Statement.Build.X64.keccakPaddingTables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
+
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
   {pool wp cell tb tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
@@ -107,7 +115,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.regions
     Regions σ m S
       (buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex])) :=
+        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex] ++ buildRod)) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The execution, the `Blocks`, the blocks and the vtables are apart from the frame. -/
@@ -116,7 +124,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.apartFrame
     RegionsApart [(rspOf m, 2888)]
       (buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex])) :=
+        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex] ++ buildRod)) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- A region of `buildReads` or `IN_TASK`'s byte: off the stack, none of the runtime's, apart from the GOT slots
@@ -128,7 +136,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
       RegionsApart [(rspOf m, 2888)] [r] := by
   have hr' : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
-        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex]) :=
+        (vtableRegions buildVtables ++ tlsIndexRegions [tlsIndex] ++ buildRod) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
   obtain ⟨h1, h2, h3⟩ := h.regions.1 r hr'
   exact ⟨h1, h2, h3, fun p hp hq => h.apartFrame p hp (by
