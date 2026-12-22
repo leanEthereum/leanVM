@@ -173,7 +173,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         simp [hii]
     · obtain ⟨hc, hfr⟩ := hnone h0
       exact ⟨hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
-  refine .done _ (.inr ⟨_, nextFO hA (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limX) eS_ok
+  refine .done _ (.inr ⟨_, hA.nextFO (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limX) eS_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) (fun a ha => ?_)
     ⟨show done (first >>> (g 25).toNat) = false by rw [← h27]; exact hd, (df_leaf hm).trans hdf, hsh, hbl, hon'⟩⟩)
   rcases ha with ha | ha
