@@ -171,6 +171,32 @@ def ResultAt {T : Types} (pcOf : T.ExecError → Nat) (faultOf : T.ExecError →
   | .error (.witnessOutOfRange _), bl => f 0 = errTag 3 ∧ bl = []
   | .error .grindFailed, bl => f 0 = errTag 4 ∧ bl = []
 
+/-- `ResultAt` reads the result's first 13 words. -/
+theorem resultAt_congr {T : Types} {pcOf : T.ExecError → Nat}
+    {faultOf : T.ExecError → ProverAsm.Model.Execute.Fault} {f f' : Nat → Nat} {d : DataMem}
+    {res : Except (ProveError T) (List UInt8)} {bl : List HeapBlock} (hf : ∀ k < 13, f' k = f k)
+    (h : ResultAt pcOf faultOf f d res bl) : ResultAt pcOf faultOf f' d res bl := by
+  match res, h with
+  | .ok bs, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega), hf 3 (by omega)]
+  | .error (.invalidRate _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error (.execution e), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 3 (by omega), hf 4 (by omega), hf 5 (by omega),
+      hf 12 (by omega)]
+  | .error (.unconstrainedReads _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega)]
+  | .error (.witnessOutOfRange _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error .grindFailed, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+
 /-! ## The contracts -/
 
 open ProverAsm.Statement in
