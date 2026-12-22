@@ -153,8 +153,8 @@ theorem RtIn.frame {d d' : MachineData} (h : RtIn rt σ0 m0 X σ d) {R : BitVec 
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtIn rt σ0 m0 X σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hs hgot, h.2.2.2⟩
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept h.2.1 hk,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ (hgot l hl i hi), h.2.2.2⟩
 
 omit [Kraken.Labels] in
 theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) : scratchRet m S a := by
