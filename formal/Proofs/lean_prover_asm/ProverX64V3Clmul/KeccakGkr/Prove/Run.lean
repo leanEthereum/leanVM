@@ -154,7 +154,8 @@ structure RunAt (c : Call) (G : BitVec 64 → Prop) (lines : Nat → BitVec 64 �
     (bl : List Region) (sp' : Sponge) (σc : RtState) (d : MachineData) : Prop where
   frame : Frame c.rt c.σ σc (Wr c) G c.m0 d
   keep : ∀ b ∈ c.σ.live, b ∈ σc.live
-  bl : ∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → c.σ.own p ∨ Unm c.m0 p ∨ G p
+  blocks : ∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → c.σ.own p ∨ Unm c.m0 p ∨ G p
+  blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p
   disp : DispAt c.X σc lines d.dmem
   stackX : ∀ q, scratchRet c.m0 c.n q ∨ PsBytes c q → ¬ c.X.Shared lines d.dmem q
   ps : ProverStateAt σc d.dmem (reg c.m0 .rdx) sp' c.pf c.os c.h
@@ -246,7 +247,8 @@ theorem not_unm_of_isSome {m : MachineData} {p : BitVec 64} (h : (m.dmem.get? p)
 
 /-- **At the entry**: the run's own state, nothing given, no block. -/
 theorem RunAt.entry (he : Entry c) : RunAt c (fun _ ↦ False) c.lines [] c.sp c.σ c.m0 :=
-  ⟨Frame.refl he.rt, fun _ h ↦ h, fun _ h ↦ absurd h (List.not_mem_nil), he.disp,
+  ⟨Frame.refl he.rt, fun _ h ↦ h, fun _ h ↦ absurd h (List.not_mem_nil),
+    fun _ h ↦ absurd h (List.not_mem_nil), he.disp,
     fun q hq ↦ hq.elim (he.stackX q) fun h ↦ he.objX q (.inr (.inr h)), he.ps⟩
 
 /-- **The runtime's precondition at a call from the frame** (RSP `2000` below the entry's: the
@@ -290,30 +292,30 @@ dispatch's shared bytes and miss the transcript. -/
 theorem RunAt.write (he : Entry c) (h : RunAt c G lines bl sp' σc d)
     (hG : ∀ p, G p → ¬scratchRet c.m0 c.n p) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk)
-    (hW : ∀ p, Wk p → scratchRet c.m0 c.n p ∨ ∃ b ∈ bl, InRange b.1 b.2 p)
-    (hb : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p) :
+    (hW : ∀ p, Wk p → scratchRet c.m0 c.n p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) :
     RunAt c G lines bl sp' σc d' := by
   have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
   have f2 : Frame c.rt σc σc Wk (fun _ ↦ False) d d' := by
     refine Frame.of_same hrt hk hs (fun p hp ↦ ?_) fun l hl i hi hp ↦ ?_
     · rcases hW p hp with hst | ⟨b, hbm, hin⟩
       · exact Frame.not_own he.rt h.frame hG hst
-      · exact (Frame.live_off h.frame (h.bl b hbm).1 hin).1
+      · exact (Frame.live_off h.frame (h.blocks b hbm).1 hin).1
     · rcases hW _ hp with hst | ⟨b, hbm, hin⟩
       · exact he.rt.2.2.2.2.2 l hl i hi hst
-      · exact (Frame.live_off h.frame (h.bl b hbm).1 hin).2 l hl i hi rfl
+      · exact (Frame.live_off h.frame (h.blocks b hbm).1 hin).2 l hl i hi rfl
   -- A shared byte, or a byte of the transcript, is not written.
   have hnW : ∀ q, (c.X.Shared lines d.dmem q ∨ PsBytes c q) → ¬Wk q := fun q hq hw ↦ by
     rcases hW q hw with hst | ⟨b, hbm, hin⟩
     · rcases hq with hq | hq
       · exact h.stackX q (.inl hst) hq
       · exact (he.psBytes_off hq).1 hst
-    · exact hq.elim (hb b hbm q hin).1 (hb b hbm q hin).2
+    · exact hq.elim (h.blOff b hbm q hin).1 (h.blOff b hbm q hin).2
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     ProverX64V3Clmul.Mle.FillTab.Disp.shared_congr fun hT q hq ↦
       hs q (hnW q (.inl (ProverX64V3Clmul.Mle.FillTab.Disp.shared_of_array hT hq)))
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-      fun p hp ↦ ?_, h.keep, h.bl,
+      fun p hp ↦ ?_, h.keep, h.blocks,
+    fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnW q (.inl hq)))
       (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
     fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -321,7 +323,7 @@ theorem RunAt.write (he : Entry c) (h : RunAt c G lines bl sp' σc d)
       fun h1 ↦ hnW p (.inr (.inr h1)) hp⟩) fun b hb ↦ h.keep b (he.psBlocks_live b hb)⟩
   rcases hW p hp with hst | ⟨b, hbm, hin⟩
   · exact .inl (.inl hst)
-  · exact .inr ((h.bl b hbm).2 p hin)
+  · exact .inr ((h.blocks b hbm).2 p hin)
 
 /-- The entry's live blocks stay live across a call that keeps every live block but blocks of the
 run's given back. -/
@@ -354,7 +356,8 @@ theorem RunAt.call (he : Entry c) (h : RunAt c G lines bl sp' σc d) {σ2 : RtSt
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p)))
     {bl' : List Region}
-    (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p → c.σ.own p ∨ Unm c.m0 p ∨ G p)
+    (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ G p) ∧
+      ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
     {sp'' : Sponge} (hps : ProverStateAt σ2 d'.dmem (reg c.m0 .rdx) sp'' c.pf c.os c.h) :
     RunAt c G lines bl' sp'' σ2 d' := by
   -- What the call changes is none of the shared bytes.
@@ -374,7 +377,9 @@ theorem RunAt.call (he : Entry c) (h : RunAt c G lines bl sp' σc d) {σ2 : RtSt
     ProverX64V3Clmul.Mle.FillTab.Disp.shared_congr fun hT q hq ↦
       hsame q fun hc ↦ hnS q hc (ProverX64V3Clmul.Mle.FillTab.Disp.shared_of_array hT hq)
   refine ⟨Frame.drop_gift ((h.frame.trans hf).mono (fun p hp ↦ hp.elim id (hW' p)) fun _ h ↦ h)
-      fun p hp ↦ ?_, h.keep_call he hlive, hbl',
+      fun p hp ↦ ?_, h.keep_call he hlive,
+    fun b hb ↦ ⟨(hbl' b hb).1, fun p hp ↦ ((hbl' b hb).2 p hp).1⟩,
+    fun b hb p hp ↦ by rw [hsh]; exact ((hbl' b hb).2 p hp).2,
     ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1 (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq)
       (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_,
     fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps⟩

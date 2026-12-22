@@ -309,7 +309,7 @@ theorem seg_call (he : Entry c)
     have hptrLt : ptr < 2 ^ 64 := Nat.lt_of_lt_of_le hp'.1 (by norm_num)
     have hrun1 : RunAt c (fun _ ↦ False) c.lines [] c.sp c.σ st1.data :=
       (RunAt.entry he).write he (fun _ h ↦ h.elim) hk1 hs1
-        (fun p hp ↦ .inl (he.frame_stack' hp)) fun b hb ↦ absurd hb List.not_mem_nil
+        fun p hp ↦ .inl (he.frame_stack' hp)
     have hf2 : Frame c.rt c.σ σ' (fun p ↦ scratch st1.data c.S p ∨
         InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) psSize p)
         (fun _ ↦ False) st1.data st2.data := by
@@ -342,7 +342,8 @@ theorem seg_call (he : Entry c)
         rcases hlive with ⟨h0, -⟩ | ⟨-, h, hbn⟩
         · exact absurd h0 hn0
         rw [e35, e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapLt]
-        refine ⟨by rw [h]; exact List.mem_cons_self, fun q hq ↦ ?_⟩
+        refine ⟨by rw [h]; exact List.mem_cons_self, fun q hq ↦ ⟨?_,
+          hrun1.off_of_born he (fun _ h ↦ h.elim) ((hbn q hq).imp id id)⟩⟩
         exact ((hbn q hq).imp id (unm_of_kept hk1)).imp_right .inl
     · rw [e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hptrLt]
       exact hsl
