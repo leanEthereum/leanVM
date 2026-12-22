@@ -13,6 +13,7 @@ through the byte transpose to the loop's head again or past the loop.
 - `ks_window`: the bytes of 64 words of `committed`, as `cols_of_colsOk` reads them.
 - `colsOf_slot`: column `8 i + c` of `colsOf` is column `c` of slot `i`.
 - `fits_of_conds`: a slot's bounds checks passed, its 64 words are inside `committed`.
+- `apart_of_outside`, `off_frame`: the frame apart from the data a walk reads.
 - `stopAt`: a panic's block stops the machine.
 - `memset_leaf`: a walk's call of `memset` on a run of the frame above RSP.
 -/
@@ -114,6 +115,27 @@ theorem fits_of_conds [Kraken.Labels] {env : Env} {a b : Sym} {len idx : Nat}
   simp only [BitVec.toNat_ofNat] at hlt63
   rw [show (63 : Nat) % 2 ^ Width.W64.bits = 63 from rfl] at hlt63
   omega
+
+/-- Two runs, the first not wrapping around, are apart when no byte of the second is in the first. -/
+theorem apart_of_outside {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n')
+    (han : a.toNat + n ≤ 2 ^ 64)
+    (h : ∀ i < n', ¬ (a.toNat ≤ (b + BitVec.ofNat 64 i).toNat ∧
+      (b + BitVec.ofNat 64 i).toNat < a.toNat + n)) : Apart a n b n' :=
+  apart_of_bytes hn hn' fun i hi hin ↦
+    h i hi (by rwa [ProverX64V3Clmul.Runtime.inRange_iff han] at hin)
+
+/-- **A byte off the call's frame**: a byte neither of the call's stack (`scratchRet`) nor of its 16
+bytes of stack arguments is outside the `S` bytes below RSP to 24 above. -/
+theorem off_frame {m : MachineData} {S : Nat} (hst : StackOk m S)
+    (h24 : (rspOf m).toNat + 24 ≤ 2 ^ 64) {p : BitVec 64} (h1 : ¬ scratchRet m S p)
+    (h2 : ¬ InRange (rspOf m + 8#64) 16 p) :
+    ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 24) := by
+  rintro ⟨hlo, hhi⟩
+  by_cases h : p.toNat < (rspOf m).toNat + 8
+  · exact h1 (by rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1]; omega)
+  · exact h2 (by
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [addN (by omega)]; omega), addN (by omega)]
+      omega)
 
 variable [Host]
 
