@@ -819,7 +819,7 @@ theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     refine match_ofMachine_ro ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .r12) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24)
     rw [hr14, hr12, add_apply, wAddr_alias]
-  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (l := .rbx) (r := .r12) hc.t24 ht hrbx hr12
   have done : ∀ {S' : SState} {d : MachineState}, Match env S' d.data → S'.mem = [] →
       d.pc = Kraken.label! ".LRowSetAppend_264" → S'.reg .rsp = some (.reg .rsp) →
       S'.reg .r13 = some (.reg .r13) → WDone F p wp T Sw d1 d := fun hm hmem hpc' hs hs13 ↦ ⟨hpc',
@@ -936,7 +936,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       unfold parkerOf
       rw [BitVec.add_assoc, show BitVec.ofNat 64 threadParker + BitVec.ofInt 64 (-40) = 0#64 by decide,
         BitVec.add_zero]
-  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (l := .rbx) (r := .r12) hc.t24 ht hrbx hr12
   -- The exchange: the parker word written, nothing else.
   have xchg : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
       Woken wp T (wakeSt F Sw) d1 d.dmem := fun hm hwi ↦
@@ -995,7 +995,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       show rspOf st2.data = F
       rw [hrsp2, hrspm, BitVec.sub_add_cancel]
     let env2 : Env := Env.ofMachine st2.data []
-    have c_end2 := end_eval (env := env2) (r := .r12) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
+    have c_end2 := end_eval (env := env2) (l := .rbx) (r := .r12) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
     refine walk_then hp wWoke (Env.wf_nil st2.data).toWFRo ⟨trivial, trivial, trivial⟩ hpc2 (match_nil st2.data)
       ⟨?_, ?_, trivial⟩
     · rintro st3 ⟨hm3, -, hpc3⟩
