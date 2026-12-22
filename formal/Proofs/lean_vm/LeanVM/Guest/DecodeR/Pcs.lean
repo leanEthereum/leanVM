@@ -181,21 +181,29 @@ def marksR (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (full : Ar
     full.getD (gLogR d dl₀ (wordR d L (queries.limb 0 * addressOfIndex (qMark + q)))) default ::
       marksR d L dl₀ full queries n (q + 1)
 
-/-- **The phase of level `i` of `2^n` words off `pcs_tree`'s frame `ft`** (`pcsPhaseOf`). -/
-def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n i : ℕ)
-    (ft : Option K) (queries tabs : E) : List LeanPcs.Opening :=
+/-- **The paths `pcs_queries` walked at level `i` of `2^n` words** (`pcsWalkOf`), off `pcs_tree`'s
+words `tw`: its cap, the cap's flags and its eq table. -/
+def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n i : ℕ)
+    (tw : Array E) (queries tabs : E) : List Walked :=
   let w := levelWindows n i
   let cd := levelCapDepth n i
-  let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 3) 3
   let nG : E := gen ^ levelQueries n i
   let leaves := tw.getD 0 0 * gen ^ (3 * 2 ^ cd)
   let reached := tw.getD 1 0 * gen ^ 2 ^ cd
   let eqw := tw.getD 2 0 * gen ^ (2 ^ levelFolds i - 2)
   let qws := siteWords d L (frR d (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0])
     T.pcsQueriesWords ((lvKind i * 4 + (w - 1)) * 2) 2
-  let ws := walkedsR T d L dl₀ i w (qws.getD 0 0) eqw tabs leaves reached
+  walkedsR T d L dl₀ i w (qws.getD 0 0) eqw tabs leaves reached
     [nG, qws.getD 0 0, queries, qws.getD 1 0, eqw, tabs, leaves, reached] (levelQueries n i) 0
-  marksR d L dl₀ (fullFromP (qw * w) ws (withCapR d L (tw.getD 0 0) (qw * w) cd ws) []).toArray
+
+/-- **The phase of level `i` of `2^n` words off `pcs_tree`'s frame `ft`** (`pcsPhaseOf`). -/
+def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n i : ℕ)
+    (ft : Option K) (queries tabs : E) : List LeanPcs.Opening :=
+  let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 3) 3
+  let ws := pcsWalkR T d L dl₀ n i tw queries tabs
+  marksR d L dl₀
+    (fullFromP (qw * levelWindows n i) ws
+      (withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws) []).toArray
     queries (levelQueries n i) 0
 
 /-- **The phase of level `i` of the opening of `2^n` words** (`pcsLevelOf`), off `pcs_open`'s
@@ -479,7 +487,588 @@ theorem walkFramesR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPat
     exact shakeDataR_eq d L (framesR_cells d L hcan _ _)
       (fun t ht ↦ pcsWindowWords_at hk ht) (le_refl _)
 
+omit hls in
+theorem partLevels_le (a : ℕ) : partLevels a ≤ qw := by
+  unfold partLevels; split_ifs <;> decide
+
+omit hls in
+theorem pcsPathVal_14 (hc3 : 3 ≤ c) (hb : ppB (c - 3) ≠ 0) :
+    pcsPathVal c w 14 = ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) := by
+  unfold pcsPathVal
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    ite_eq_left ⟨hc3, hb⟩, ite_eq_left rfl]
+
+omit hls in
+theorem pcsPathVal_15 (hc3 : 3 ≤ c) (hb : ppB (c - 3) ≠ 0) :
+    pcsPathVal c w 15 = if ppI w (c - 3) = 0 then ppLeaf.idx
+      else ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) + 6 := by
+  unfold pcsPathVal
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    ite_eq_left ⟨hc3, hb⟩, ite_eq_right (by omega), ite_eq_left rfl]
+
+omit hls in
+theorem pcsPathVal_16 (hc3 : 3 ≤ c) (hb : ppB (c - 3) ≠ 0) :
+    pcsPathVal c w 16 = ppRunV (ppI w (c - 3)) (ppB (c - 3)) (ppMergeX (c - 3) w) := by
+  unfold pcsPathVal
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    ite_eq_left ⟨hc3, hb⟩, ite_eq_right (by omega), ite_eq_right (by omega)]
+
+omit hls in
+theorem pcsPathVal_owner (hc3 : 3 ≤ c) : pcsPathVal c w 1 = ppOwner (c - 3) := by
+  unfold pcsPathVal
+  rw [ite_eq_left rfl, ite_eq_left hc3]
+
+omit hls in
+theorem pcsPathVal_leaf {j : ℕ} (hj : j < 3) (hc2 : 2 ≤ c) :
+    pcsPathVal c w (17 + j) =
+      if c = 2 then ppSameA w + 3 + 2 * j else ppMergeY (c - 3) w + 1 + j := by
+  unfold pcsPathVal
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_left (by omega), Nat.add_sub_cancel_left]
+  by_cases h2 : c = 2
+  · rw [ite_eq_left h2, ite_eq_left h2]
+  · rw [ite_eq_right h2, ite_eq_right h2, ite_eq_left (by omega)]
+
+/-- **The part's frame off the sites is the witness's** (`partFrame`). -/
+theorem partFrameR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPathVal c w t)))
+    (hc3 : 3 ≤ c) :
+    partFrameR cellTabs d L pw (c - 3) = (partFrame (framesR d L) σ (c - 3) w).map frameData := by
+  have hR : pcsPathReads = 20 := rfl
+  unfold partFrameR partFrame
+  by_cases hb : ppB (c - 3) = 0
+  · rw [ite_eq_left hb, ite_eq_left hb]; rfl
+  · rw [ite_eq_right hb, ite_eq_right hb]
+    dsimp only
+    rw [hpw 14 (by rw [hR]; omega), hpw 15 (by rw [hR]; omega), hpw 16 (by rw [hR]; omega),
+      pcsPathVal_14 hc3 hb, pcsPathVal_15 hc3 hb, pcsPathVal_16 hc3 hb,
+      hls.logGTR_eq (b := pcsPartArms) (by decide)]
+    have ha := logGTWith_lt gLanes (σ (.n (ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w))))
+      (b := pcsPartArms) (by decide)
+    rw [logGTWith_gLanes] at ha ⊢
+    generalize logGT (σ (.n (ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w)))) pcsPartArms = a at ha ⊢
+    have harg : σ (.n (if ppI w (c - 3) = 0 then ppLeaf.idx
+        else ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) + 6)) =
+        if ppI w (c - 3) = 0 then σ ppLeaf
+          else σ (.n (ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) + 6)) := by
+      split <;> rfl
+    rw [harg, List.map_cons, List.map_nil]
+    refine congrArg (fun x ↦ [x]) ?_
+    exact shakeDataR_eq d L
+      (framesR_cells d L (canon_getD_all witness_lists_canon.2.2.1 (i := a) ha) _ _)
+      (fun t ht ↦ pcsPartWords_at ha ht) (partLevels_le a)
+
+/-- **A walked path off the sites is the witness's** (`pathWitness`), `pcs_path`'s frame read at
+its specialization's cells. -/
+theorem pathWitnessR_eq {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hw1 : 1 ≤ w)
+    (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) (args rets : List E) (q : ℕ) (row : List K) :
+    pathWitnessR cellTabs d L dl₀ c w (frR d (pcsPathName c w) args rets) q row =
+      pathWitness c w (rdR d L) (framesR d L) (framesR d L (pcsPathName c w) args rets) q
+        row := by
+  have hR : pcsPathReads = 20 := rfl
+  generalize hσ' : framesR d L (pcsPathName c w) args rets = σ
+  have hσ : ∀ v, σ (.n v) =
+      fwR d L (frR d (pcsPathName c w) args rets) (cellOf (pcsPathName c w) v) := fun v ↦ by
+    rw [← hσ', framesR_cells d L (canon_pcsPathName hw1 hw4 hc)]
+  have hpw : ∀ t < pcsPathReads,
+      (siteWords d L (frR d (pcsPathName c w) args rets) cellTabs.pcsPathWords
+        (ppPlace c w * pcsPathReads) pcsPathReads).getD t 0 = σ (.n (pcsPathVal c w t)) :=
+    fun t ht ↦ siteWords_getD d L hσ (fun t ht ↦ pcsPathWords_at hw1 hw4 hc ht) ht
+  rw [pathWitness_data]
+  unfold pathWitnessR
+  dsimp only
+  generalize siteWords d L (frR d (pcsPathName c w) args rets) cellTabs.pcsPathWords
+    (ppPlace c w * pcsPathReads) pcsPathReads = pw at hpw ⊢
+  have hI : ppI w (c - 3) ≤ 4 := by
+    unfold ppI
+    exact (Nat.sub_le _ _).trans ((Nat.sub_le _ _).trans hw4)
+  -- the frames
+  have hfs : (if c < 2 then walkFramesR cellTabs d L pw w 0 else if c = 2 then []
+      else walkFramesR cellTabs d L pw (ppI w (c - 3)) 0 ++ partFrameR cellTabs d L pw (c - 3)) =
+      (pathFrames (framesR d L) σ c w).map frameData := by
+    unfold pathFrames
+    by_cases h2 : c < 2
+    · have hn : pathWindows c w = w := ite_eq_left h2
+      have hk : pathK0 c = ppReachK c := ite_eq_left h2
+      rw [ite_eq_left h2, ite_eq_left h2,
+        walkFramesR_eq d hls L hpw (by rw [hn]; exact hw4) w 0 (by rw [hn]; omega), hk, walkFrames,
+        List.range_eq_range']
+    · rw [ite_eq_right h2, ite_eq_right h2]
+      by_cases h3 : c = 2
+      · rw [ite_eq_left h3, ite_eq_left h3]; rfl
+      · have hn : pathWindows c w = ppI w (c - 3) := by
+          unfold pathWindows; rw [ite_eq_right h2, ite_eq_right h3]
+        have hk : pathK0 c = ppMergeK (c - 3) := ite_eq_right h2
+        rw [ite_eq_right h3, ite_eq_right h3, List.map_append,
+          walkFramesR_eq d hls L hpw (by rw [hn]; exact hI) (ppI w (c - 3)) 0 (by rw [hn]; omega),
+          hk, partFrameR_eq d hls L hpw (by omega), walkFrames, List.range_eq_range']
+  -- the owner
+  have ho : (if 3 ≤ c then gLogR d dl₀ (pw.getD 1 0) else 0) =
+      if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0 := by
+    by_cases h3 : 3 ≤ c
+    · rw [ite_eq_left h3, ite_eq_left h3, hpw 1 (by rw [hR]; omega), pcsPathVal_owner h3,
+        gLogR_eq hdl]
+    · rw [ite_eq_right h3, ite_eq_right h3]
+  -- the leaf's node, where no frame is read
+  have hleaf : 2 ≤ c → nodeOfCells (pw.getD 17 0) (pw.getD 18 0) (pw.getD 19 0) =
+      pathLeafNode σ c w := fun h2 ↦ by
+    have l0 := pcsPathVal_leaf (c := c) (w := w) (j := 0) (by omega) h2
+    have l1 := pcsPathVal_leaf (c := c) (w := w) (j := 1) (by omega) h2
+    have l2 := pcsPathVal_leaf (c := c) (w := w) (j := 2) (by omega) h2
+    rw [hpw 17 (by rw [hR]; omega), hpw 18 (by rw [hR]; omega), hpw 19 (by rw [hR]; omega), l0,
+      l1, l2]
+    unfold pathLeafNode
+    by_cases h : c = 2
+    · simp only [ite_eq_left h]
+    · simp only [ite_eq_right h]
+  have hne : c < 2 → (pathFrames (framesR d L) σ c w).map frameData ≠ [] := fun h2 ↦ by
+    unfold pathFrames walkFrames
+    rw [ite_eq_left h2]
+    obtain ⟨w', rfl⟩ : ∃ w', w = w' + 1 := ⟨w - 1, by omega⟩
+    simp [List.range_succ_eq_map]
+  rw [hfs, ho]
+  generalize (pathFrames (framesR d L) σ c w).map frameData = X at hne ⊢
+  rcases X with _ | ⟨f, fs⟩
+  · rw [hleaf (by by_contra h; exact hne (by omega) rfl)]
+  · rfl
+
 end Path
+
+/-! ## A level's walked paths -/
+
+section Level
+
+variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
+  (hdl : DiscreteLogSpec (dlR d dl₀))
+
+/-- **A row off the sites is the witness's** (`leafRow`). -/
+theorem leafRowR_eq (i : ℕ) (args rets : List E) :
+    leafRowR cellTabs d L i (frR d (leafFn i) args rets) =
+      leafRow i (framesR d L (leafFn i) args rets) := by
+  have hσ := fun v ↦ framesR_cells d L (canon_leafFn i) args rets v
+  unfold leafRowR leafRow
+  by_cases hi : i = 0
+  · subst hi
+    rw [ite_eq_left rfl, ite_eq_left rfl, siteRun, fwList_map, List.map_map]
+    refine List.map_congr_left fun t ht ↦ ?_
+    have ht := List.mem_range.mp ht
+    rw [Function.comp_apply, Nat.zero_add, pcsLeaf0Row_at ht, ← hσ]
+  · have e : leafFn i = leafFn 1 := by
+      unfold leafFn; rw [ite_eq_right hi, ite_eq_right (by omega)]
+    have ev : leafRowVal i = leafRowVal 1 := by
+      unfold leafRowVal; rw [ite_eq_right hi, ite_eq_right (by omega)]
+    rw [ite_eq_right hi, ite_eq_right hi, siteRun, fwList_map, rowOfWords, List.flatMap_map]
+    refine congrArg List.flatten (List.map_congr_left fun t ht ↦ ?_)
+    have ht := List.mem_range.mp ht
+    rw [Nat.zero_add, pcsLeaf1Row_at ht, ← e, ← ev, ← hσ]
+
+theorem lvKind_lt (i : ℕ) : lvKind i < 2 := by unfold lvKind; split <;> omega
+
+include hls hdl in
+/-- **The `j`-th walked path off the sites is the witness's** (`walkedAt`). -/
+theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
+    (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) :
+    walkedAtR cellTabs d L dl₀ i w links eqw tabs leaves reached la j =
+      walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la j := by
+  generalize hσ' : framesR d L (queriesLoopFn i w) (gen ^ j :: la) [] = σ
+  have hσ : ∀ v, σ (.n v) = fwR d L (frR d (queriesLoopFn i w) (gen ^ j :: la) [])
+      (cellOf (queriesLoopFn i w) v) := fun v ↦ by
+    rw [← hσ', framesR_cells d L (canon_queriesFn i hw1 hw4).2]
+  have hfn : queriesLoopFn (lvKind i) w = queriesLoopFn i w := by
+    unfold queriesLoopFn lvKind; split <;> simp
+  have hlw : ∀ t < 3,
+      (siteWords d L (frR d (queriesLoopFn i w) (gen ^ j :: la) []) cellTabs.pcsLoopWords
+        ((lvKind i * 4 + (w - 1)) * 3) 3).getD t 0 = σ (.n (pcsLoopVals.getD t 0)) :=
+    fun t ht ↦ siteWords_getD d L hσ
+      (fun t ht ↦ by rw [pcsLoopWords_at (lvKind_lt i) hw1 hw4 ht, hfn]) ht
+  have hT : pcsTies w ≤ 256 := by show 3 + 6 * w ≤ 256; omega
+  unfold walkedAtR walkedAt
+  dsimp only
+  rw [hσ', hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hls.logGTR_eq hT]
+  have htie := logGTWith_lt gLanes (σ (.n (pcsLoopVals.getD 2 0))) (b := pcsTies w)
+    (by show 0 < 3 + 6 * w; omega)
+  rw [logGTWith_gLanes] at htie ⊢
+  simp only [pcsLoopVals, List.getD_cons_zero, List.getD_cons_succ] at htie ⊢
+  generalize logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w) = tie at htie ⊢
+  rw [pathWitnessR_eq d hls L hdl hw1 hw4 (show tie < 3 + 6 * w from htie), leafRowR_eq]
+  rfl
+
+include hls hdl in
+theorem walkedsR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
+    (links eqw tabs leaves reached : E) (la : List E) : ∀ n j,
+    walkedsR cellTabs d L dl₀ i w links eqw tabs leaves reached la n j =
+      (List.range' j n).map (walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la)
+  | 0, _ => rfl
+  | n + 1, j => by
+    rw [walkedsR, walkedsR_eq i hw1 hw4 links eqw tabs leaves reached la n (j + 1),
+      walkedAtR_eq d hls L hdl i hw1 hw4, List.range'_succ, List.map_cons]
+
+include hls hdl in
+/-- **The walked paths off the sites are the witness's** (`pcsWalkOf`), `pcs_tree`'s words read
+at its specialization's cells. -/
+theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindows n i ≤ 4)
+    (args rets : List E) (queries tabs : E) :
+    pcsWalkR cellTabs d L dl₀ n i
+        (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3)
+        queries tabs =
+      pcsWalkOf (rdR d L) (framesR d L) n i (framesR d L (treeFn i) args rets) queries tabs := by
+  generalize hσ' : framesR d L (treeFn i) args rets = σt
+  have hσ : ∀ v, σt (.n v) = fwR d L (frR d (treeFn i) args rets) (cellOf (treeFn i) v) :=
+    fun v ↦ by rw [← hσ', framesR_cells d L (canon_treeFn i)]
+  have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
+  have htw : ∀ t < 3,
+      (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3).getD t
+        0 = σt (.n (pcsTreeVals.getD t 0)) :=
+    fun t ht ↦ siteWords_getD d L hσ
+      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn]) ht
+  unfold pcsWalkR pcsWalkOf
+  dsimp only
+  rw [htw 0 (by omega), htw 1 (by omega), htw 2 (by omega)]
+  simp only [pcsTreeVals, List.getD_cons_zero, List.getD_cons_succ]
+  generalize σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i) = leaves
+  generalize σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i = reached
+  generalize σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2) = eqw
+  generalize hσq' : framesR d L (queriesFn i (levelWindows n i))
+    [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0] = σq
+  have hσq : ∀ v, σq (.n v) = fwR d L (frR d (queriesFn i (levelWindows n i))
+      [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0])
+      (cellOf (queriesFn i (levelWindows n i)) v) := fun v ↦ by
+    rw [← hσq', framesR_cells d L (canon_queriesFn i hw1 hw4).1]
+  have hqn : queriesFn (lvKind i) (levelWindows n i) = queriesFn i (levelWindows n i) := by
+    unfold queriesFn lvKind; split <;> simp
+  have hqw : ∀ t < 2,
+      (siteWords d L (frR d (queriesFn i (levelWindows n i))
+        [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0])
+        cellTabs.pcsQueriesWords ((lvKind i * 4 + (levelWindows n i - 1)) * 2) 2).getD t 0 =
+        σq (.n (pcsQueriesVals.getD t 0)) :=
+    fun t ht ↦ siteWords_getD d L hσq
+      (fun t ht ↦ by rw [pcsQueriesWords_at (lvKind_lt i) hw1 hw4 ht, hqn]) ht
+  rw [hqw 0 (by omega), hqw 1 (by omega), walkedsR_eq d hls L hdl i hw1 hw4,
+    ← List.range_eq_range']
+  rfl
+
+/-! ## The cap's siblings and the rebuilt openings -/
+
+theorem capPathR_eq (cap : E) (pd cd q : ℕ) : ∀ n m,
+    capPathR d L cap pd cd q n m = (List.range' m n).map fun m ↦
+      capLevel (capNode (rdR d L) cap) pd cd (pd + m) (besideAt (q / 2 ^ (pd + m)))
+  | 0, _ => rfl
+  | n + 1, m => by
+    rw [capPathR, capPathR_eq cap pd cd q n (m + 1), List.range'_succ, List.map_cons]
+    rfl
+
+/-- The cap's siblings off the memory are `capPath`'s on the cap in memory. -/
+theorem capPathR_capPath (cap : E) (pd cd q : ℕ) :
+    capPathR d L cap pd cd q cd 0 =
+      capPath (capLevel (capNode (rdR d L) cap) pd cd) pd (pd + cd) q := by
+  rw [capPathR_eq, capPath, Nat.add_sub_cancel_left, List.range_eq_range']
+
+theorem withCapR_fst (cap : E) (pd cd : ℕ) : ∀ ws : List Walked,
+    (withCapR d L cap pd cd ws).map (fun p ↦ p.1) = ws
+  | [] => rfl
+  | w :: ws => by rw [withCapR, List.map_cons, withCapR_fst cap pd cd ws]
+
+theorem withCapR_snd (cap : E) (pd cd : ℕ) : ∀ ws : List Walked,
+    ∀ p ∈ withCapR d L cap pd cd ws, p.1.tie.code < 2 →
+      p.2 = capPath (capLevel (capNode (rdR d L) cap) pd cd) pd (pd + cd) p.1.leafIndex
+  | [], p, hp, _ => by simp [withCapR] at hp
+  | w :: ws, p, hp, h => by
+    rw [withCapR, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · rw [ite_eq_left h, capPathR_capPath]
+    · exact withCapR_snd cap pd cd ws p hp h
+
+end Level
+
+/-- `fullStepP` at the cap's siblings is `fullStep`. -/
+theorem fullStepP_eq (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws : List Walked)
+    (acc : List LeanPcs.Opening) (w : Walked) (cp : List Digest320)
+    (h : w.tie.code < 2 → cp = capPath cap depth height w.leafIndex) :
+    fullStepP depth ws acc w cp w.tie = fullStep cap depth height ws acc w := by
+  unfold fullStep
+  rcases ht : w.tie with _ | _ | _ | t
+  · rw [ht] at h
+    rw [h (by decide)]
+    rfl
+  · rw [ht] at h
+    rw [h (by decide)]
+    rfl
+  · rfl
+  · rfl
+
+/-- **The fold over the walked paths with their caps' siblings is `fullOpenings`.** -/
+theorem fullFromP_eq (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws : List Walked)
+    (cps : List (Walked × List Digest320)) (h1 : cps.map (fun p ↦ p.1) = ws)
+    (h2 : ∀ p ∈ cps, p.1.tie.code < 2 → p.2 = capPath cap depth height p.1.leafIndex) :
+    fullFromP depth ws cps [] = fullOpenings cap depth height ws := by
+  have hlen : cps.length = ws.length := by rw [← h1, List.length_map]
+  have key : ∀ m n, n + m = ws.length →
+      fullFromP depth ws (cps.drop n) (fullUpTo cap depth height ws n) =
+        fullUpTo cap depth height ws ws.length := by
+    intro m
+    induction m with
+    | zero =>
+      intro n hn
+      rw [List.drop_eq_nil_of_le (by omega), fullFromP, show n = ws.length by omega]
+    | succ m ih =>
+      intro n hn
+      have hlt : n < cps.length := by omega
+      have hw : ws.getD n default = cps[n].1 := by
+        rw [List.getD_eq_getElem?_getD, ← h1, List.getElem?_map, List.getElem?_eq_getElem hlt]
+        rfl
+      have e : fullUpTo cap depth height ws (n + 1) = fullUpTo cap depth height ws n ++
+          [fullStepP depth ws (fullUpTo cap depth height ws n) cps[n].1 cps[n].2 cps[n].1.tie] := by
+        show fullUpTo cap depth height ws n ++
+          [fullStep cap depth height ws (fullUpTo cap depth height ws n) (ws.getD n default)] = _
+        rw [hw, fullStepP_eq cap depth height ws _ cps[n].1 cps[n].2 (h2 _ (List.getElem_mem hlt))]
+      rw [List.drop_eq_getElem_cons hlt, fullFromP, ← e]
+      exact ih (n + 1) (by omega)
+  exact key ws.length 0 (by omega)
+
+/-! ## A level's phase -/
+
+section Phase
+
+variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
+  (hdl : DiscreteLogSpec (dlR d dl₀))
+
+include hdl in
+theorem marksR_eq (full : List LeanPcs.Opening) (queries : E) : ∀ n q,
+    marksR d L dl₀ full.toArray queries n q = (List.range' q n).map fun q ↦
+      full.getD (Main.gLog (memRead (rdR d L) queries (qMark + q))) default
+  | 0, _ => rfl
+  | n + 1, q => by
+    rw [marksR, marksR_eq full queries n (q + 1), List.range'_succ, List.map_cons,
+      List.getD_toArray, gLogR_eq hdl]
+    rfl
+
+include hls hdl in
+/-- **A level's phase off the sites is the witness's** (`pcsPhaseOf`). -/
+theorem pcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindows n i ≤ 4)
+    (args rets : List E) (queries tabs : E) :
+    pcsPhaseR cellTabs d L dl₀ n i (frR d (treeFn i) args rets) queries tabs =
+      pcsPhaseOf (rdR d L) (framesR d L) n i (framesR d L (treeFn i) args rets) queries tabs := by
+  have hσ : ∀ v, framesR d L (treeFn i) args rets (.n v) =
+      fwR d L (frR d (treeFn i) args rets) (cellOf (treeFn i) v) :=
+    fun v ↦ framesR_cells d L (canon_treeFn i) args rets v
+  have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
+  have hcap : (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3)
+      3).getD 0 0 = framesR d L (treeFn i) args rets (.n (valf% «pcs_tree» "cap")) :=
+    siteWords_getD d L hσ (vals := fun t ↦ pcsTreeVals.getD t 0)
+      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn]) (t := 0) (by omega)
+  unfold pcsPhaseR pcsPhaseOf
+  dsimp only
+  rw [pcsWalkR_eq d hls L hdl hw1 hw4, hcap, marksR_eq d L hdl,
+    fullFromP_eq (capLevel (capNode (rdR d L)
+      (framesR d L (treeFn i) args rets (.n (valf% «pcs_tree» "cap"))))
+      (qw * levelWindows n i) (levelCapDepth n i)) (qw * levelWindows n i)
+      (qw * levelWindows n i + levelCapDepth n i) _ _ (withCapR_fst d L _ _ _ _)
+      (withCapR_snd d L _ _ _ _), ← List.range_eq_range']
+
+/-- `pcs_open`'s words the levels read: its chain, shape, point and stream, and `pcs_final`'s
+returns. -/
+def OpenWords (ow : Array E) (σo : Val) : Prop :=
+  ow.getD 0 0 = σo (.n (val% «pcs_open» "chain")) ∧
+    ow.getD 1 0 = σo (.n (val% «pcs_open» "shape")) ∧
+    ow.getD 2 0 = σo (.n (val% «pcs_open» "pt")) ∧
+    ow.getD 3 0 = σo (.n (val% «pcs_open» "stream")) ∧
+    ow.getD 4 0 = σo (.n (val% «pcs_open» "claim")) ∧
+    ow.getD 5 0 = σo (.n (val% «pcs_open» "yr_at_tail"))
+
+/-- A run of `pcsWords`' reads of one function, at its cells. -/
+theorem pcsWords_run {f k n : ℕ} (hk : k + n ≤ pcsWordsList.length)
+    (hf : ∀ t < n, (pcsWordsList.getD (k + t) (0, 0)).1 = f) :
+    ∀ t < n, siteAt cellTabs.pcsWords (k + t) = cellOf f (pcsWordsList.getD (k + t) (0, 0)).2 :=
+  fun t ht ↦ by rw [pcsWords_at (by omega), hf t ht]
+
+include hls hdl in
+/-- **A level's phase of an opening off the sites is the witness's** (`pcsLevelOf`). -/
+theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow : Array E}
+    (how : OpenWords ow σo) (tabs : E) {i : ℕ} (hi : i < levelCount n) :
+    pcsLevelR cellTabs d L dl₀ n ow tabs i = pcsLevelOf (rdR d L) (framesR d L) n σo tabs i := by
+  obtain ⟨h0, h1, h2, -, h4, h5⟩ := how
+  have hT := (levelTables h16 h32 hi).2.2.2.2.2.2.2.2.2.2.2
+  have hw1 : 1 ≤ levelWindows n i := hT.1
+  have hw4 : levelWindows n i ≤ 4 := hT.2.1
+  unfold pcsLevelR pcsLevelOf
+  dsimp only
+  rw [h0, h1, h2, h4, h5]
+  generalize levelRecPtr (σo (.n (val% «pcs_open» "chain"))) i = lv
+  generalize levelShapePtr (σo (.n (val% «pcs_open» "shape"))) i = ls
+  generalize (if i = 0 then σo (.n (val% «pcs_open» "pt"))
+    else σo (.n (val% «pcs_open» "pt")) * gen ^ (1 + pcsFold * i)) = pt
+  by_cases hlast : i + 1 < levelCount n
+  · rw [ite_eq_left hlast, ite_eq_left hlast]
+    generalize hσ' : framesR d L (levelFn i) [lv, ls, pt, tabs] [] = σl
+    have hσ : ∀ v, σl (.n v) = fwR d L (frR d (levelFn i) [lv, ls, pt, tabs] [])
+        (cellOf (levelFn i) v) := fun v ↦ by
+      rw [← hσ', framesR_cells d L (canon_levelFn i)]
+    have hfn : levelFn (lvKind i) = levelFn i := by unfold levelFn lvKind; split <;> simp
+    have hlw : ∀ t < 4,
+        (siteWords d L (frR d (levelFn i) [lv, ls, pt, tabs] []) cellTabs.pcsLevelWords
+          (lvKind i * 4) 4).getD t 0 = σl (.n (pcsLevelVals.getD t 0)) :=
+      fun t ht ↦ siteWords_getD d L hσ
+        (fun t ht ↦ by rw [pcsLevelWords_at (lvKind_lt i) ht, hfn]) ht
+    rw [hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hlw 3 (by omega)]
+    simp only [pcsLevelVals, List.getD_cons_zero, List.getD_cons_succ]
+    exact pcsPhaseR_eq d hls L hdl hw1 hw4 _ _ _ _
+  · rw [ite_eq_right hlast, ite_eq_right hlast]
+    generalize hσ' : framesR d L (fn_idx% «pcs_final»)
+      [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+      [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))] = σl
+    have hσ : ∀ v, σl (.n v) = fwR d L (frR d (fn_idx% «pcs_final»)
+        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
+        (cellOf (fn_idx% «pcs_final») v) := fun v ↦ by
+      rw [← hσ', framesR_cells d L witness_lists_canon.2.2.2.2.2.2]
+    have hrun := pcsWords_run (f := fn_idx% «pcs_final») (k := 13) (n := 4) (by decide)
+      (by decide)
+    have q0 : (siteWords d L (frR d (fn_idx% «pcs_final»)
+        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
+        cellTabs.pcsWords 13 4).getD 0 0 = σl (.n (val% «pcs_final» "queries")) :=
+      siteWords_getD d L hσ hrun (t := 0) (by omega)
+    have q1 : (siteWords d L (frR d (fn_idx% «pcs_final»)
+        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
+        cellTabs.pcsWords 13 4).getD 1 0 = σl (.n (val% «pcs_final» "r0")) :=
+      siteWords_getD d L hσ hrun (t := 1) (by omega)
+    have q2 : (siteWords d L (frR d (fn_idx% «pcs_final»)
+        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
+        cellTabs.pcsWords 13 4).getD 2 0 = σl (.n (val% «pcs_final» "r1")) :=
+      siteWords_getD d L hσ hrun (t := 2) (by omega)
+    have q3 : (siteWords d L (frR d (fn_idx% «pcs_final»)
+        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
+        cellTabs.pcsWords 13 4).getD 3 0 = σl (.n (val% «pcs_final» "r2")) :=
+      siteWords_getD d L hσ hrun (t := 3) (by omega)
+    rw [q0, q1, q2, q3]
+    exact pcsPhaseR_eq d hls L hdl hw1 hw4 _ _ _ _
+
+include hls hdl in
+theorem pcsLevelsR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow : Array E}
+    (how : OpenWords ow σo) (tabs : E) : ∀ m i, i + m ≤ levelCount n →
+    pcsLevelsR cellTabs d L dl₀ n ow tabs m i =
+      (List.range' i m).map (pcsLevelOf (rdR d L) (framesR d L) n σo tabs)
+  | 0, _, _ => rfl
+  | m + 1, i, h => by
+    rw [pcsLevelsR, pcsLevelsR_eq h16 h32 how tabs m (i + 1) (by omega),
+      pcsLevelR_eq d hls L hdl h16 h32 how tabs (show i < levelCount n by omega),
+      List.range'_succ, List.map_cons]
+
+/-! ## A claim, a statement -/
+
+/-- A claim's bytes off the memory are `claimBytes` of the commitment and the claim read. -/
+theorem claimBytesL_eq (n : ℕ) (point crec : E) :
+    claimBytesL n (digestAtLanesR d L crec) (wordR d L (crec.limb 0 * addressOfIndex 5))
+        (wordsFromR d L (point.limb 0) n) (wordR d L (crec.limb 0 * addressOfIndex 6)) =
+      claimBytes ⟨n, 1⟩ (commitmentAt (rdR d L) crec) (claimAt (rdR d L) n point crec) := by
+  have hp : (claimAt (rdR d L) n point crec).point.toList = wordsFromR d L (point.limb 0) n := by
+    rw [wordsFromR_eq, ← wordsAt_eq_wordsFrom]
+    refine List.ext_getElem (by simp [claimAt, VerifySub.wordsAt]) fun j h1 h2 ↦ ?_
+    simp [claimAt, VerifySub.wordsAt, memRead]
+  unfold claimBytesL claimBytes Commitment.bytes
+  rw [hp]
+  rfl
+
+include hls hdl in
+/-- **A claim and its opening off the sites are the witness's** (`pcsOpeningOf`). -/
+theorem pcsOpeningR_eq (hl tabs : E) :
+    pcsOpeningR cellTabs d L dl₀ hl tabs = pcsOpeningOf (rdR d L) (framesR d L) hl tabs := by
+  generalize hσc' : framesR d L (fn_idx% «pcs_claim_opening») [hl, tabs] [] = σc
+  have hσc : ∀ v, σc (.n v) = fwR d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] [])
+      (cellOf (fn_idx% «pcs_claim_opening») v) := fun v ↦ by
+    rw [← hσc', framesR_cells d L witness_lists_canon.2.2.2.2.1]
+  have hrun := pcsWords_run (f := fn_idx% «pcs_claim_opening») (k := 3) (n := 4) (by decide)
+    (by decide)
+  have c0 : (siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) cellTabs.pcsWords
+      3 4).getD 0 0 = σc (.n (val% «pcs_claim_opening» "nsel")) :=
+    siteWords_getD d L hσc hrun (t := 0) (by omega)
+  have c1 : (siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) cellTabs.pcsWords
+      3 4).getD 1 0 = σc (.n (val% «pcs_claim_opening» "point")) :=
+    siteWords_getD d L hσc hrun (t := 1) (by omega)
+  have c2 : (siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) cellTabs.pcsWords
+      3 4).getD 2 0 = σc (.n (val% «pcs_claim_opening» "crec")) :=
+    siteWords_getD d L hσc hrun (t := 2) (by omega)
+  have c3 : (siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) cellTabs.pcsWords
+      3 4).getD 3 0 = σc (.n (val% «pcs_claim_opening» "oodp")) :=
+    siteWords_getD d L hσc hrun (t := 3) (by omega)
+  unfold pcsOpeningR pcsOpeningOf
+  dsimp only
+  rw [hσc', c0, c1, c2, c3, hls.logGTR_eq (b := pcsNSizes) (by decide)]
+  have hm := logGTWith_lt gLanes (σc (.n (val% «pcs_claim_opening» "nsel"))) (b := pcsNSizes)
+    (by decide)
+  rw [logGTWith_gLanes] at hm ⊢
+  generalize logGT (σc (.n (val% «pcs_claim_opening» "nsel"))) pcsNSizes = m at hm ⊢
+  have h16 : 16 ≤ pcsMinVars + m := by show 16 ≤ 16 + m; omega
+  have h32 : pcsMinVars + m ≤ 32 := by
+    have : m < 17 := hm
+    show 16 + m ≤ 32; omega
+  generalize hσo' : framesR d L (fn_idx% «pcs_open»)
+    [σc (.n (val% «pcs_claim_opening» "nsel")), σc (.n (val% «pcs_claim_opening» "crec")),
+      σc (.n (val% «pcs_claim_opening» "point")), σc (.n (val% «pcs_claim_opening» "oodp")),
+      tabs] [] = σo
+  have hσo : ∀ v, σo (.n v) = fwR d L (frR d (fn_idx% «pcs_open»)
+      [σc (.n (val% «pcs_claim_opening» "nsel")), σc (.n (val% «pcs_claim_opening» "crec")),
+        σc (.n (val% «pcs_claim_opening» "point")), σc (.n (val% «pcs_claim_opening» "oodp")),
+        tabs] []) (cellOf (fn_idx% «pcs_open») v) := fun v ↦ by
+    rw [← hσo', framesR_cells d L witness_lists_canon.2.2.2.2.2.1]
+  have hrunO := pcsWords_run (f := fn_idx% «pcs_open») (k := 7) (n := 6) (by decide) (by decide)
+  have how : OpenWords (siteWords d L (frR d (fn_idx% «pcs_open»)
+      [σc (.n (val% «pcs_claim_opening» "nsel")), σc (.n (val% «pcs_claim_opening» "crec")),
+        σc (.n (val% «pcs_claim_opening» "point")), σc (.n (val% «pcs_claim_opening» "oodp")),
+        tabs] []) cellTabs.pcsWords 7 6) σo :=
+    ⟨siteWords_getD d L hσo hrunO (t := 0) (by omega),
+      siteWords_getD d L hσo hrunO (t := 1) (by omega),
+      siteWords_getD d L hσo hrunO (t := 2) (by omega),
+      siteWords_getD d L hσo hrunO (t := 3) (by omega),
+      siteWords_getD d L hσo hrunO (t := 4) (by omega),
+      siteWords_getD d L hσo hrunO (t := 5) (by omega)⟩
+  generalize siteWords d L (frR d (fn_idx% «pcs_open»)
+    [σc (.n (val% «pcs_claim_opening» "nsel")), σc (.n (val% «pcs_claim_opening» "crec")),
+      σc (.n (val% «pcs_claim_opening» "point")), σc (.n (val% «pcs_claim_opening» "oodp")),
+      tabs] []) cellTabs.pcsWords 7 6 = ow at how ⊢
+  rw [claimBytesL_eq, pcsLevelsR_eq d hls L hdl h16 h32 how tabs _ 0 (by omega), how.2.2.2.1,
+    wordsFromR_eq, ← wordsAt_eq_wordsFrom, ← List.range_eq_range']
+  rfl
+
+include hls hdl in
+theorem pcsOpeningsR_eq (hl tabs : E) : ∀ m c,
+    pcsOpeningsR cellTabs d L dl₀ hl tabs m c =
+      (List.range' c m).map fun c ↦ pcsOpeningOf (rdR d L) (framesR d L) (hashPtr hl c) tabs
+  | 0, _ => rfl
+  | m + 1, c => by
+    rw [pcsOpeningsR, pcsOpeningsR_eq hl tabs m (c + 1), pcsOpeningR_eq d hls L hdl,
+      List.range'_succ, List.map_cons]
+
+include hls hdl in
+/-- **Off the frame map's frame, the reader is `pcsWitOf`.** -/
+theorem pcsWitR_eq (args rets : List E) :
+    pcsWitR cellTabs d L dl₀ (frR d (fn_idx% «verify_lean_pcs_statement») args rets) =
+      pcsWitOf (rdR d L) (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets)
+        (framesR d L) := by
+  generalize hσ' : framesR d L (fn_idx% «verify_lean_pcs_statement») args rets = σ
+  have hσ : ∀ v, σ (.n v) = fwR d L (frR d (fn_idx% «verify_lean_pcs_statement») args rets)
+      (cellOf (fn_idx% «verify_lean_pcs_statement») v) := fun v ↦ by
+    rw [← hσ', framesR_cells d L witness_lists_canon.2.2.2.1]
+  have hrun := pcsWords_run (f := fn_idx% «verify_lean_pcs_statement») (k := 0) (n := 3)
+    (by decide) (by decide)
+  have v0 : (siteWords d L (frR d (fn_idx% «verify_lean_pcs_statement») args rets)
+      cellTabs.pcsWords 0 3).getD 0 0 = σ (.n (val% «verify_lean_pcs_statement» "hl")) :=
+    siteWords_getD d L hσ hrun (t := 0) (by omega)
+  have v1 : (siteWords d L (frR d (fn_idx% «verify_lean_pcs_statement») args rets)
+      cellTabs.pcsWords 0 3).getD 1 0 = σ (.n (val% «verify_lean_pcs_statement» "tabs")) :=
+    siteWords_getD d L hσ hrun (t := 1) (by omega)
+  have v2 : (siteWords d L (frR d (fn_idx% «verify_lean_pcs_statement») args rets)
+      cellTabs.pcsWords 0 3).getD 2 0 = σ (.n (val% «verify_lean_pcs_statement» "last")) :=
+    siteWords_getD d L hσ hrun (t := 2) (by omega)
+  unfold pcsWitR pcsWitOf
+  dsimp only
+  rw [v0, v1, v2, hls.logGTR_eq (b := pcsMaxClaims) (by decide), pcsOpeningsR_eq d hls L hdl,
+    ← List.range_eq_range']
+  rfl
+
+end Phase
 
 end
 
