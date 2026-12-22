@@ -29,6 +29,10 @@
 /formal/Proofs/lean_vm_asm/ingest/ @codygunton @dhsorens
 /formal/Proofs/lean_vm_asm/gen/ @codygunton @dhsorens
 
+# The proved verifier caller and the build that checks and links the pinned assembly
+/bindings/proved_vm/ @codygunton @dhsorens
+/bindings/proved_build/ @codygunton @dhsorens
+
 # Build configuration of the assembly-route proofs: the dependencies they are checked against
 /formal/Proofs/elf/lakefile.toml @codygunton @dhsorens
 /formal/Proofs/elf/lake-manifest.json @codygunton @dhsorens

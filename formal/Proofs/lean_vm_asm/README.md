@@ -15,7 +15,18 @@ The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proo
 | `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `Theorems` |
 | `BinaryX64.lean`, `BinaryArm.lean` | the linked-ELF specification and `LinkedElfVerifyConfined` |
 
-Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), is what a reader of the statement reads beside `formal/Spec/`: `Bridge.Elf.{X64,Arm}.{Basic,Data,Spec.*}`, `Bridge.Elf.Arm.Host`, `Bridge.Elf.ReadRegions`, `Bridge.Elf.{X64,Arm}.BinaryBridge`, `Bridge.Elf.Binary.*`, `Bridge.Elf.ElfWitness`, `Bridge.Elf.Infix`, `Bridge.NativeVm.Entry` (the caller's contract `EntryPre`) with `Bridge.NativeVm.Entry.Data`, `Bridge.NativeVm.Model.Program.Prepare` (`prepare`), `Bridge.NativeVm.Model.Field.ScaledParams`, `Bridge.NativeVm.Transcript.Layout`, `Bridge.NativeRustcVm.Mem.Basic` (the memory predicates), `Bridge.NativeRustcVm{X64,Arm}.Rodata.Names` (the `.rodata` labels), the ingested programs `Bridge.NativeRustcVm{X64,Arm}.Code.Vm.*` but `Code.Vm.Offsets`, and the ingestion `Bridge.RustcIngest.*` that elaborates them. The proofs and the executables alone read the generated `Bridge.NativeRustcVm{X64,Arm}.Code`, `Code.Vm.Offsets` and `Code.VmAlign`. Everything under `formal/Proofs/lean_vm_asm`, the model `NativeVm/Model/` included, is proof: the end theorems do not depend on reading it.
+Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), is what a reader of the statement reads beside `formal/Spec/`: `Bridge.Elf.{X64,Arm}.{Basic,Data,Spec.*}`, `Bridge.Elf.Arm.Host`, `Bridge.Elf.ReadRegions`, `Bridge.Elf.{X64,Arm}.BinaryBridge`, `Bridge.Elf.Binary.*`, `Bridge.Elf.ElfWitness`, `Bridge.Elf.Infix`, `Bridge.NativeVm.Entry` (the caller's contract `EntryPre`) with `Bridge.NativeVm.Entry.Data`, `Bridge.NativeVm.Model.Program.Prepare` (`prepare`), `Bridge.NativeVm.Model.Field.ScaledParams`, `Bridge.NativeVm.Transcript.Layout`, `Bridge.NativeRustcVm.Mem.Basic` (the memory predicates), `Bridge.NativeRustcVm{X64,Arm}.Rodata.Names` (the `.rodata` labels), the ingested programs `Bridge.NativeRustcVm{X64,Arm}.Code.Vm.*` but `Code.Vm.Offsets`, and the ingestion `Bridge.RustcIngest.*` that elaborates them. The proofs and the executables alone read the generated `Bridge.NativeRustcVm{X64,Arm}.Code`, `Code.Vm.Offsets` and `Code.VmAlign`. The assembly in `vmFunctions`, the read-only data in `tableBytes` and the acceptance predicate `verifyWith` are part of what the theorems state.
+
+## Review boundary
+
+Read the statement and its imports above. Also review what binds the theorems to the statement and what connects the proved code to a running binary:
+
+- `VmAsm/{X64,Arm}.lean` and `VmAsm/Witness/`: the end theorems, axiom checks and witnesses that the premises hold together. `lakefile.toml`, `lake-manifest.json` and `lean-toolchain` select Lean and Kraken's instruction semantics.
+- `cli/`, `ingest/`, `run/` and `gen/`: the linked-ELF checkers, ingestion checks, empirical checks and table generator. Review changes in the shared ELF decoders `formal/Bridge/Elf/Binary/Decode{X64,Arm}.lean` and in `formal/Bridge/RustcIngest/`.
+- `formal/Bridge/rustc_vm/vm/src/program.rs` prepares the program outside the proved assembly; `formal/Bridge/rustc_vm/build.sh` reproduces the pins. `bindings/proved_vm/` and `bindings/proved_build/` construct the call context and build the pinned objects. `bindings/rust/src/aggregate.rs` and `crates/aggregation/src/proof.rs` route the verification call.
+- `.github/workflows/{vm-asm-proofs,bindings-ci,bindings-release}.yml` and `formal/tools/{statement-scan,escape-scan,lakefile-scan}.py` run or define the gates. The release workflow selects the checker flags for the shipped binaries.
+
+For this boundary review, the kernel checks the model and proofs in `NativeVm/`, `NativeRustcVm/`, `NativeRustcVm{X64,Arm}/` and `VmAsm/{X64,Arm}/Of.lean`.
 
 ## Theorems
 
