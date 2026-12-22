@@ -145,9 +145,35 @@ def Pp [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : Mach
   (∃ σ' pv lines', Mid c x σ' pv lines' d ∧ g 41 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧
     g 40 = BitVec.ofNat 64 c.proof.length ∧ g 38 = x.toBitVec
 
-/-- The ghosts at `push` from the ground's walk: the proof's length, the slot after it. -/
+/-- The ghosts at `push` from the ground's and the growth's walks: the proof's length, the slot
+after it. -/
 abbrev σPush : List (Nat × Sym) :=
   [(40, .load 1 256 8), (41, .bin .add .W64 (.load 1 248 8) (.load 1 256 8))]
+
+/-- What the walk from `ground` writes before the call of `do_reserve_and_handle`: the return
+address, the state's tag and ground. -/
+abbrev limR : List (Nat × Nat × Nat) := [(0, 0, 8), (1, 0, 32)]
+
+/-- What `do_reserve_and_handle` writes in the regions: the proof's `RawVecInner`. -/
+abbrev climR : List (Nat × Nat × Nat) := [(1, 240, 256)]
+
+/-- **The proof's `Vec` header** as the walks load it from the state (region 1). -/
+theorem hdr_loads [Kraken.Labels] {c : Call} {σ : RtState} {hv : VecHdr} {E : Env}
+    (h : BytesVecAt σ E.mem0 (c.ps + BitVec.ofNat 64 proofOff) hv c.proof) (hb : E.base 1 = c.ps) :
+    E.load 1 240 8 = hv.cap ∧ E.load 1 248 8 = hv.ptr ∧
+      E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
+  obtain ⟨⟨h0, h8, h16, -⟩, -⟩ := h
+  have e0 : c.ps + BitVec.ofNat 64 proofOff = E.base 1 + BitVec.ofNat 64 240 := by rw [hb]
+  have e8 : c.ps + BitVec.ofNat 64 proofOff + 8#64 = E.base 1 + BitVec.ofNat 64 248 := by
+    rw [hb, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+  have e16 : c.ps + BitVec.ofNat 64 proofOff + 16#64 = E.base 1 + BitVec.ofNat 64 256 := by
+    rw [hb, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
+  rw [e0] at h0
+  rw [e8] at h8
+  rw [e16] at h16
+  refine ⟨?_, ?_, load_of_wordAt h16⟩
+  · rw [load_of_wordAt h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  · rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
 variable [Kraken.Labels] {c : Call} (he : Entry c)
@@ -182,6 +208,80 @@ theorem vec_now {σ' : RtState} {d : MachineData} (ht : TailAt c d) (ho : OldAt 
       show _ ∈ c.h.proof.block 1; rw [hb]; exact List.mem_singleton_self _,
       inRange_add (n := 1 * c.h.proof.cap.toNat) _ (by omega)⟩
 
+/-- **The 24 bytes after the proof's** at `push` (region 2, ghost 41) are fresh: mapped, apart
+from the frame and the state, in the proof's block, the old one or one handed out (`MovedD`), so
+outer memory or unmapped at the entry. -/
+theorem push_fresh {x : UInt64} {σ' : RtState} {pv : VecHdr} {lines' : Nat → BitVec 64 × Nat}
+    {d : MachineData} (mid : Mid c x σ' pv lines' d) {g' : Nat → BitVec 64} (hg5 : g' 5 = c.ps)
+    (hg17 : g' 17 = rspOf c.m0 - BitVec.ofNat 64 672)
+    (h41 : g' 41 = pv.ptr + BitVec.ofNat 64 c.proof.length) :
+    Fresh2 c.m0 d (Out c) push g' 2 := by
+  intro r hr b n hb
+  have hr2 : r = 2 := by
+    rcases Nat.lt_or_ge r 3 with h | h
+    · omega
+    · rw [Cut.regions_get, List.getElem?_eq_none (by simp [push, rsH]; omega)] at hb
+      cases hb
+  subst hr2
+  have hb' : some (g' 41, 24) = some (b, n) := hb
+  simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  rw [h41]
+  have hroom : c.proof.length + 24 ≤ pv.cap.toNat := mid.room
+  have hpvb := VecHdr.block_of_lt (size := 1) (show c.proof.length < pv.cap.toNat by omega)
+  have hpvM : (pv.ptr, 1 * pv.cap.toNat) ∈ pv.block 1 := by rw [hpvb]; exact List.mem_singleton_self _
+  have hpvL := mid.vec.2.1 _ hpvM
+  have nwB : NoWrap pv.ptr pv.cap.toNat := by simpa using hpvL.2.2
+  have aSlot : ∀ {b : BitVec 64} {n : Nat}, Apart pv.ptr pv.cap.toNat b n →
+      Apart (pv.ptr + BitVec.ofNat 64 c.proof.length) 24 b n := fun h =>
+    Apart.sub h (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nwB; omega)]; omega)
+      (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nwB; omega)]; omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; rw [toNat_add_ofNat _ _ (by omega)]; omega,
+    fun r2 b2 n2 hne hb2 _ => ?_, fun h => absurd (by decide) h, fun _ i hi => ?_⟩
+  · rw [addr_add]
+    exact hpvL.2.1 _ (by omega)
+  · have hr2 : r2 < 2 := by
+      rcases Nat.lt_or_ge r2 3 with h | h
+      · omega
+      · rw [Cut.regions_get, List.getElem?_eq_none (by simp [push, rsH]; omega)] at hb2
+        cases hb2
+    interval_cases r2
+    · have hb2' : some (g' 17, 680) = some (b2, n2) := hb2
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb2'
+      obtain ⟨rfl, rfl⟩ := hb2'
+      rw [hg17]
+      have aStk : Apart pv.ptr pv.cap.toNat c.stk.1 c.stk.2 := by
+        simpa only [Nat.one_mul] using Apart.symm (mid.stkApart _ hpvM)
+      refine aSlot (Apart.sub aStk.symm ?_ ?_).symm
+      · show c.stk.1.toNat ≤ _
+        rw [stk_toNat he, base_toNat he]; have := n_S c; omega
+      · rw [stk_toNat he, base_toNat he]; have := he.stack.1; have := n_S c
+        show _ ≤ _ + (c.n + 8); omega
+    · have hb2' : some (g' 5, 288) = some (b2, n2) := hb2
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb2'
+      obtain ⟨rfl, rfl⟩ := hb2'
+      rw [hg5]
+      have hmem : (pv.ptr, 1 * pv.cap.toNat) ∈ ({ c.h with proof := pv } : PsHeap).blocks := by
+        simp only [PsHeap.blocks, List.mem_append]
+        exact .inl (.inl hpvM)
+      have aPs : Apart pv.ptr (1 * pv.cap.toNat) c.ps psSize :=
+        Apart.symm (Disjoint.head_apart mid.disj _ hmem)
+      rw [Nat.one_mul] at aPs
+      exact aSlot aPs
+  · rw [addr_add]
+    rcases mid.moved with e | hh
+    · have hm : (pv.ptr, 1 * pv.cap.toNat) ∈ c.old := by rw [← e]; exact hpvM
+      have hin : InRange pv.ptr (1 * pv.cap.toNat) (pv.ptr + BitVec.ofNat 64 (c.proof.length + i)) :=
+        inRange_add _ (by omega)
+      exact .inl (.inr (.inr (.inr (.inr ⟨_, hm, hin⟩))))
+    · rcases ((hh _ hpvM).2.2 (c.proof.length + i) (by omega)).1 with h | h | h | h | h | ⟨j, hj, h⟩
+      · exact .inl (.inr (.inl h))
+      · exact .inr (Option.isNone_iff_eq_none.mp h)
+      · exact .inl (.inr (.inr (.inr (.inr h))))
+      · exact .inl (.inr (.inl h))
+      · exact .inr (Option.isNone_iff_eq_none.mp h)
+      · exact .inl (.inr (.inr (.inr (.inl (.inl ⟨j, hj, .inr h⟩)))))
+
 end
 
 /-! ## From `ground` -/
@@ -189,6 +289,39 @@ end
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
+
+omit he in
+/-- **The slot's alias at `push`**: region 2 is the proof's pointer plus its length (ghost 40). -/
+theorem push_alias {x : UInt64} {σ' : RtState} {pv : VecHdr} {lines' : Nat → BitVec 64 × Nat}
+    {d : MachineData} (mid : Mid c x σ' pv lines' d) {g' : Nat → BitVec 64} (hg5 : g' 5 = c.ps)
+    (h40 : g' 40 = BitVec.ofNat 64 c.proof.length)
+    (h41 : g' 41 = pv.ptr + BitVec.ofNat 64 c.proof.length) :
+    ∀ q ∈ push.aliases, q.1.eval (push.envAt k g' d) =
+      (push.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  simp only [push, List.mem_singleton] at hq
+  subst hq
+  have hp1 : (push.envAt k g' d).base 1 = c.ps := hg5
+  have h := mid.vec.1.2.1
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, ← hp1] at h
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  show pv.ptr + g' 40 = g' 41 + BitVec.ofInt 64 0
+  rw [h40, h41, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+omit [Host] he in
+/-- **The leaf at the call of `do_reserve_and_handle`**: RDI the `RawVecInner` (the state's offset
+240), RSI the proof's length, RDX `24`, RSP the frame's base; the walk's writes `limR`, the ground's
+store (`groundW`); the call's edge to `grown`. -/
+theorem reserve_leafS :
+    wGround.S0.reg .rdi = some (.ptr 1 240) ∧ wGround.S0.reg .rsi = some (.load 1 256 8) ∧
+      wGround.S0.reg .rdx = some (.lit 24) ∧ wGround.S0.reg .rsp = some (.ptr 0 0) ∧
+      writesWithin wGround.S0 limR = true ∧
+      callOk2 [] [] [] ground grown 2 wGround.S0 limR climR [] = true ∧
+      (ground.dirty ++ limR ++ climR).all (covered [] (exOf [] []) ground grown) = true ∧
+      ∀ j < 240, findWrite 1 j wGround.S0.mem = groundW j :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- **From `ground`**: the challenge kept as the state's ground, then with 24 bytes free in the
 proof's block `push` (`kP`), its old block; else the call of `do_reserve_and_handle` (`kR`). -/
@@ -232,21 +365,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
   have hvec := vec_now he htail' hold' (hA.kept.trans hk1) hlive
   -- The proof's capacity, pointer and length the walk loads.
   have hvec0 := vec_now he htail hold hA.kept hlive
-  have hbase : env.base 1 = c.ps := Env.base_eq hb1
-  have e8 : ∀ o : Nat, c.ps + BitVec.ofNat 64 proofOff + BitVec.ofNat 64 o =
-      env.base 1 + BitVec.ofNat 64 (240 + o) := fun o => by rw [hbase, addr_add]
-  have hcap : env.load 1 240 8 = c.h.proof.cap := by
-    have h := hvec0.1.1
-    rw [show c.ps + BitVec.ofNat 64 proofOff = env.base 1 + BitVec.ofNat 64 240 by rw [hbase]] at h
-    rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hptr : env.load 1 248 8 = c.h.proof.ptr := by
-    have h := hvec0.1.2.1
-    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, e8] at h
-    rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hlen : env.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
-    have h := hvec0.1.2.2.1
-    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, e8] at h
-    exact load_of_wordAt h
+  obtain ⟨hcap, hptr, hlen⟩ := hdr_loads (E := env) hvec0 (Env.base_eq hb1)
   have hle := hvec0.1.2.2.2
   have hcapLt := c.h.proof.cap.isLt
   have hlenN : (BitVec.ofNat 64 c.proof.length).toNat = c.proof.length := by
@@ -269,24 +388,6 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
     · have : c.h.proof.cap - BitVec.ofNat 64 c.proof.length = 23#64 :=
         BitVec.eq_of_toNat_eq (by rw [hd]; simp only [BitVec.toNat_ofNat]; omega)
       simp [this] at hcond
-  have hlenN' := hlenN
-  have hroom24 : c.proof.length + 24 ≤ c.h.proof.cap.toNat := hroom
-  have hob := VecHdr.block_of_lt (size := 1) (show c.proof.length < c.h.proof.cap.toNat by
-    simp only [scalarSize] at hroom; omega)
-  have hoL := he.ps.2.1.2.1 _ (by rw [hob]; exact List.mem_singleton_self _)
-  have nwB : NoWrap c.h.proof.ptr c.h.proof.cap.toNat := by simpa using hoL.2.2
-  have hoM : (c.h.proof.ptr, 1 * c.h.proof.cap.toNat) ∈ c.h.blocks := by
-    simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl (by rw [hob]; exact List.mem_singleton_self _))
-  have aSlot : ∀ {b : BitVec 64} {n : Nat}, Apart c.h.proof.ptr c.h.proof.cap.toNat b n →
-      Apart (c.h.proof.ptr + BitVec.ofNat 64 c.proof.length) scalarSize b n := fun h =>
-    Apart.sub h (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nwB; omega)]; omega)
-      (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nwB; omega)]; unfold scalarSize at hroom ⊢; omega)
-  have aStk : Apart c.h.proof.ptr c.h.proof.cap.toNat c.stk.1 c.stk.2 := by
-    have h := Apart.symm (he.stk_apart _ (List.mem_append_right _ (List.mem_cons_of_mem _ hoM)))
-    simpa only [Nat.one_mul] using h
-  have aPs : Apart c.h.proof.ptr c.h.proof.cap.toNat c.ps psSize := by
-    have h := Apart.symm (Disjoint.head_apart he.ps.2.2.2.2.2.2 _ hoM)
-    simpa only [Nat.one_mul] using h
   have h40 : gOf σPush env 40 = BitVec.ofNat 64 c.proof.length := hlen
   have h41 : gOf σPush env 41 = c.h.proof.ptr + BitVec.ofNat 64 c.proof.length := by
     show BinOp.apply .add .W64 (env.load 1 248 8) (env.load 1 256 8) = _
@@ -300,10 +401,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
       obtain ⟨j, hj, rfl⟩ := InRange.exists (hlim h)
       exact ps_rt he (by unfold psSize; omega) hrt)
       fun l hl i hi h => he.gotPs l hl i hi (InRange.mono (m := psSize) (hlim h) (by decide))
-  refine kP _ _ (hA.next (B := push) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
-    (by decide +kernel) ?fr (fun q hq => ?al) (fun q hq => by cases hq)
-    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨⟨σ', c.h.proof, lines', ⟨hdf', hit', hfd,
+  have mid : Mid c x σ' c.h.proof lines' st'.data := ⟨hdf', hit', hfd,
       hrt''.mono (by simp) fun b hb hns _ => hrt''.2.1 b hb hns (by simp), hfs', hvec, hroom, .inl rfl,
       he.ps.2.2.2.2.2.2, fun b hb => he.stk_apart b (List.mem_append_right _ (List.mem_cons_of_mem _
         (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)))),
@@ -321,63 +419,12 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
           hq⟩ (he.liveApart.1 b hbl.1 j hj) hrt'' (hbl.2.1 j hj) fun ⟨_, h, _⟩ => by cases h).2,
       fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
         show (c.it - c.it).toNat < 1
-        rw [BitVec.sub_self]; decide)⟩, h41⟩, h40, hx⟩)
-  case fr =>
-    intro r hr b n hb
-    have hr2 : r = 2 := by
-      rcases Nat.lt_or_ge r 3 with h | h
-      · omega
-      · rw [Cut.regions_get, List.getElem?_eq_none (by simp [push, rsH]; omega)] at hb
-        cases hb
-    subst hr2
-    have hb' : some (gOf σPush env 41, 24) = some (b, n) := hb
-    simp only [Option.some.injEq, Prod.mk.injEq] at hb'
-    obtain ⟨rfl, rfl⟩ := hb'
-    rw [h41]
-    refine ⟨fun i hi => ?_, by
-        unfold NoWrap at nwB ⊢; rw [toNat_add_ofNat _ _ (by omega)]; unfold scalarSize at hroom; omega,
-      fun r2 b2 n2 hne hb2 _ => ?_,
-      fun h => absurd (by decide) h, fun _ i hi => .inl ?_⟩
-    · rw [addr_add]
-      exact (hA.kept.trans hk1) _ (hoL.2.1 _ (by unfold scalarSize at hroom; omega))
-    · have hr2 : r2 < 2 := by
-        rcases Nat.lt_or_ge r2 3 with h | h
-        · omega
-        · rw [Cut.regions_get, List.getElem?_eq_none (by simp [push, rsH]; omega)] at hb2
-          cases hb2
-      interval_cases r2
-      · have hb2' : some (gOf σPush env 17, 680) = some (b2, n2) := hb2
-        simp only [Option.some.injEq, Prod.mk.injEq] at hb2'
-        obtain ⟨rfl, rfl⟩ := hb2'
-        show Apart _ 24 (g 17) 680
-        rw [hg17]
-        refine aSlot (Apart.sub aStk.symm ?_ ?_).symm
-        · show c.stk.1.toNat ≤ _
-          rw [stk_toNat he, base_toNat he]; have := n_S c; omega
-        · rw [stk_toNat he, base_toNat he]; have := he.stack.1; have := n_S c
-          show _ ≤ _ + (c.n + 8); omega
-      · have hb2' : some (gOf σPush env 5, 288) = some (b2, n2) := hb2
-        simp only [Option.some.injEq, Prod.mk.injEq] at hb2'
-        obtain ⟨rfl, rfl⟩ := hb2'
-        show Apart _ 24 (g 5) 288
-        rw [hg5]
-        exact aSlot aPs
-    · refine .inr (.inr (.inr (.inr ⟨(c.h.proof.ptr, 1 * c.h.proof.cap.toNat), by
-        show _ ∈ c.h.proof.block 1; rw [hob]; exact List.mem_singleton_self _, ?_⟩)))
-      rw [addr_add]
-      exact inRange_add (n := 1 * c.h.proof.cap.toNat) _ (by unfold scalarSize at hroom; omega)
-  case al =>
-    simp only [push, List.mem_singleton] at hq
-    subst hq
-    have hp1 : (push.envAt k (gOf σPush env) st'.data).base 1 = c.ps := by
-      show gOf σPush env 5 = c.ps
-      exact hg5
-    have h := hvec.1.2.1
-    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, ← hp1] at h
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    show c.h.proof.ptr + gOf σPush env 40 = gOf σPush env 41 + BitVec.ofInt 64 0
-    rw [h40, h41, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+        rw [BitVec.sub_self]; decide)⟩
+  exact kP _ _ (hA.next (B := push) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
+    (by decide +kernel) (push_fresh he mid hg5 hg17 h41) (push_alias mid hg5 h40 h41)
+    (fun q hq => by cases hq)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+    ⟨⟨σ', c.h.proof, lines', mid, h41⟩, h40, hx⟩)
 
 end
 

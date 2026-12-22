@@ -236,25 +236,16 @@ theorem callee_frame {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat
   rw [hd, BitVec.toNat_sub, hq, hb] at h
   omega
 
-/-- The runtime's precondition at a call whose RSP is the frame's base, memory as at the entry but
-on the stack. -/
-theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
-    (hk : Kept c.m0.dmem d.dmem) (hs : StackOnly c d) : RtPre c.rt c.S c.σ d := by
+/-- A callee's stack, RSP at the frame's base, memory kept from the entry: `StackOk`. -/
+theorem stackOk_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
+    (hk : Kept c.m0.dmem d.dmem) : StackOk d c.S := by
   have h1 := he.stack.1
   have h2 := he.stack.2.1
   have hB := base_toNat he
   have hst := stk_toNat he
   have hn := n_S c
-  have hown : ∀ q, scratch c.m0 c.n q → ¬c.σ.own q := fun q h =>
-    he.scrRet q (InRange.mono h (by omega))
-  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬scratch c.m0 c.n (gotAddr l + BitVec.ofNat 64 i) :=
-    fun l hl i hi h => he.gotOff l hl i hi (InRange.mono h (by omega))
-  have hrt := ProverX64V3Clmul.Runtime.RtAt.of_same (rt := c.rt) ⟨he.inv, he.liveApart, he.got⟩ hk hs
-    hown hgot
-  refine ⟨⟨by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,
-    by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega, fun i hi => hk _ ?_⟩,
-    hrt.1, hrt.2.1, fun q h => he.scrRet q (callee_stk he hd h), hrt.2.2,
-    fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hd h)⟩
+  refine ⟨by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,
+    by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega, fun i hi => hk _ ?_⟩
   have := he.stack.2.2 (c.n - 672 - c.S + i) (by omega)
   have e : rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (c.n - 672 - c.S + i) =
       rspOf d - BitVec.ofNat 64 c.S + BitVec.ofNat 64 i := by
@@ -266,6 +257,20 @@ theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 
     rw [hd, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hs', hb]
     omega
   rwa [e] at this
+
+/-- The runtime's precondition at a call whose RSP is the frame's base, memory as at the entry but
+on the stack. -/
+theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
+    (hk : Kept c.m0.dmem d.dmem) (hs : StackOnly c d) : RtPre c.rt c.S c.σ d := by
+  have hn := n_S c
+  have hown : ∀ q, scratch c.m0 c.n q → ¬c.σ.own q := fun q h =>
+    he.scrRet q (InRange.mono h (by omega))
+  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬scratch c.m0 c.n (gotAddr l + BitVec.ofNat 64 i) :=
+    fun l hl i hi h => he.gotOff l hl i hi (InRange.mono h (by omega))
+  have hrt := ProverX64V3Clmul.Runtime.RtAt.of_same (rt := c.rt) ⟨he.inv, he.liveApart, he.got⟩ hk hs
+    hown hgot
+  exact ⟨stackOk_at he hd hk, hrt.1, hrt.2.1, fun q h => he.scrRet q (callee_stk he hd h), hrt.2.2,
+    fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hd h)⟩
 
 /-- Shared memory (`GrindShared`) is no byte of the stack and none of the runtime's. -/
 theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q) :

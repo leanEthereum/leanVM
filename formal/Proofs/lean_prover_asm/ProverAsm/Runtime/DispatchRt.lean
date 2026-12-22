@@ -89,8 +89,9 @@ theorem rtMem_trans {rt : Runtime} {σ σ1 : RtState} {p wp cell : BitVec 64} {T
 
 /-- **Two calls that dispatch are one**: from `σ` (with the scratches' lines `sc.lines`) through
 `σ1` (`lines1`) to `σ2` (`lines2`), the blocks either call freed freed, given the first call keeps
-the mapped memory, the runtime and the pool at `σ` in `m`, the blocks the first frees live, and the
-live blocks nonempty (`LivePos`). -/
+the mapped memory, the runtime and the pool at `σ` in `m`, the blocks the first frees live, and each
+block live throughout but not freed by the second call nonempty or kept live by it (`LivePos`, or a
+second call that keeps every block it does not free, as `DispatchRt.of_swap`'s). -/
 theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
     {σ σ1 σ2 : RtState} {p wp cell : BitVec 64} {T : Nat} {sc : Scratches}
     {f1 f2 : List (BitVec 64 × Nat)} {lines1 lines2 : Nat → BitVec 64 × Nat}
@@ -98,7 +99,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
     (h2 : DispatchRt rt σ1 σ2 p wp cell T { sc with lines := lines1 } f2 lines2 m1 m2)
     (hk : Kept m.dmem m1.dmem) (hrt : RtAt rt σ m.dmem)
     (hready : PoolReady σ T p wp cell sc m.dmem) (hf1 : ∀ b ∈ f1, b ∈ σ.live)
-    (hpos : LivePos σ) :
+    (hpos : ∀ b ∈ σ.live, b ∈ σ1.live → b ∉ f2 → 0 < b.2 ∨ b ∈ σ2.live) :
     DispatchRt rt σ σ2 p wp cell T sc (f1 ++ f2) lines2 m m2 := by
   have h1c := h1
   obtain ⟨-, hlive1, -, hpm1, hl1, hn1, ho1⟩ := h1c
@@ -118,17 +119,21 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
   · -- A live block that no call freed stays live: it is no new line of the first call.
     have hnf1 : b ∉ f1 := fun h ↦ hnf (List.mem_append_left _ h)
     have hb1 := hlive1 b hb hns hnf1
-    refine hlive2 b hb1 (fun hl ↦ ?_) (fun h ↦ hnf (List.mem_append_right _ h))
+    have hnf2 : b ∉ f2 := fun h ↦ hnf (List.mem_append_right _ h)
+    rcases hpos b hb hb1 hnf2 with hp | h2
+    swap
+    · exact h2
+    refine hlive2 b hb1 (fun hl ↦ ?_) hnf2
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hl
     have hi' := List.mem_range.mp hi
     have hq : InRange (lineBlock (lines1 i)).1 (lineBlock (lines1 i)).2 (lineBlock (lines1 i)).1 := by
       unfold InRange
       rw [BitVec.sub_self]
-      exact hpos _ hb
-    have hmap := (hla.2.2 _ hb).1 0 (hpos _ hb)
+      exact hp
+    have hmap := (hla.2.2 _ hb).1 0 hp
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hmap
     rcases hl1 i hi' _ hq with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, h⟩
-    · have := hla.1 _ hb 0 (hpos _ hb)
+    · have := hla.1 _ hb 0 hp
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
       exact this h
     · rw [Option.isNone_iff_eq_none] at h
