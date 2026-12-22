@@ -62,6 +62,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
   "ProverAsmRuntimeX64",
+  "ProverAsmBusCoarsen",
 ]
 
 [leanOptions]
@@ -213,6 +214,13 @@ roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
 name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusCoarsen"
+roots = []
+globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
