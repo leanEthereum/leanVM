@@ -19,17 +19,19 @@ import Mathlib.Tactic.Ring
 /-!
 # The cap of a leanPCS level
 
-`pcs_cap_hints(cap, flags, depth)` hints a cap's nodes and flags, and `pcs_cap(cap, flags, nodes_g)`
-checks them: node `x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at
-the cell `x` of `flags`. The loop `pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
+`pcs_cap_hints(depth)` allocates a cap's two buffers, hints its nodes and flags and returns the
+buffers with the count of the cap's leaves, and `pcs_cap(cap, flags, nodes_g)` checks them: node
+`x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at the cell `x` of
+`flags`. The loop `pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
 leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 
-* `MeaningPcsCapHints`, **`pcs_cap_hints_holds`**: the hints constrain nothing;
+* `MeaningPcsCapHints`, **`pcs_cap_hints_holds`**: the hints constrain nothing, the root's flag
+  is `1` and the returned count is the cap's leaves';
 * `pcs_cap_loop_iff`, `pcs_cap_iff`: the loop's body and the function, from their core IR;
 * `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
   (`pcs_cap_node`), and an unflagged one has its children's flags zero;
 * **`pcs_cap_sound`**, `pcs_cap_complete`, **`pcs_cap_holds`**: the function's relation is that
-  every node below `nodes` passes `CapStep` and the root's flag is `1`;
+  every node below `nodes` passes `CapStep`;
 * `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: the
   cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
   so `CapHeap.capOk` gives `LeanPcs.CapOk` of them.
@@ -52,50 +54,64 @@ def capHintsNames : List (FnId × ℕ) :=
     (fn_idx% «pcs_cap_hints__L4», 4), (fn_idx% «pcs_cap_hints__L5», 5),
     (fn_idx% «pcs_cap_hints__L6», 6), (fn_idx% «pcs_cap_hints__L7», 7)]
 
-/-- **`pcs_cap_hints(cap, flags)`**: it returns `0`. Its hints constrain nothing. -/
-def MeaningPcsCapHints : List E → List E → Prop
-  | [_, _], rets => rets = [0]
+/-- **`pcs_cap_hints()`** at a cap of `depth` levels: it returns the cap's buffer, its flags' and
+`g^(2^depth)`, the count of the cap's leaves; the first cell of each buffer is `0` and the root's
+flag is `1`. Its hints constrain nothing. -/
+def MeaningPcsCapHints (depth : ℕ) (rd : Reader) : List E → List E → Prop
+  | [], rets => ∃ cap flags : E, rets = [cap, flags, gen ^ 2 ^ depth] ∧ LoadHolds rd cap 0 0 ∧
+      LoadHolds rd flags 0 0 ∧ LoadHolds rd flags 1 1
   | _, _ => False
 
-private theorem capHints_iff {args rets : List E} :
-    (∃ x0 x1 : E, [x0, x1] = args ∧ [word 0 0] = rets) ↔ MeaningPcsCapHints args rets := by
+private theorem capHints_iff {depth : ℕ} {rd : Reader} {args rets : List E} {w : E}
+    (hw : w = gen ^ 2 ^ depth) :
+    (∃ cap flags : E, [] = args ∧ LoadHolds rd cap 0 (word 0 0) ∧
+        LoadHolds rd flags 0 (word 0 0) ∧ LoadHolds rd flags 1 (word 1 0) ∧
+        [cap, flags, w] = rets) ↔ MeaningPcsCapHints depth rd args rets := by
+  subst hw
+  rw [word_zero, word_one]
   constructor
-  · rintro ⟨a, b, rfl, rfl⟩
-    exact congrArg (fun x ↦ [x]) word_zero
+  · rintro ⟨cap, flags, rfl, h0, h1, h2, rfl⟩
+    exact ⟨cap, flags, rfl, h0, h1, h2⟩
   · intro h
     match args, h with
-    | [a, b], h => exact ⟨a, b, rfl, by rw [h, word_zero]⟩
+    | [], ⟨cap, flags, hr, h0, h1, h2⟩ => exact ⟨cap, flags, rfl, h0, h1, h2, hr.symm⟩
+
+/-- `g^64` as a word: the field's reduction of `x^64`. -/
+private theorem word_g64 : word 27 0 = gen ^ 2 ^ 6 := by decide +kernel
+
+/-- `g^128` as a word. -/
+private theorem word_g128 : word 325 0 = gen ^ 2 ^ 7 := by decide +kernel
 
 /-- **`pcs_cap_hints`' relation is its meaning**, at the deployed cap depths. -/
 theorem pcs_cap_hints_holds : ∀ p ∈ capHintsNames, ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd p.1 args rets ↔ MeaningPcsCapHints args rets := by
+    coreProgram.Rel rd p.1 args rets ↔ MeaningPcsCapHints p.2 rd args rets := by
   intro p hp rd args rets
   simp only [capHintsNames, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L2» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L2»]
     vc
-    exact capHints_iff
+    exact capHints_iff (word_two_pow (a := 2 ^ 2) (by decide))
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L3» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L3»]
     vc
-    exact capHints_iff
+    exact capHints_iff (word_two_pow (a := 2 ^ 3) (by decide))
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L4» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L4»]
     vc
-    exact capHints_iff
+    exact capHints_iff (word_two_pow (a := 2 ^ 4) (by decide))
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L5» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L5»]
     vc
-    exact capHints_iff
+    exact capHints_iff (word_two_pow (a := 2 ^ 5) (by decide))
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L6» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L6»]
     vc
-    exact capHints_iff
+    exact capHints_iff word_g64
   · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L7» args rets ↔ _
     rw [rel_iff_fnSem find% «pcs_cap_hints__L7»]
     vc
-    exact capHints_iff
+    exact capHints_iff word_g128
 
 /-! ## The loop and the function, from their core IR -/
 
@@ -125,21 +141,20 @@ theorem pcs_cap_loop_iff (rd : Reader) (d : ℕ) (x N flags cap : E) (rets : Lis
   · rintro ⟨rfl, ⟨f, hf, hK, hz, hnz⟩, c, e⟩
     exact ⟨f, hf, hK, fun h ↦ ⟨(hz h).1, (hz h).2, c, e, rfl⟩, fun h ↦ ⟨hnz h, c, e, rfl⟩⟩
 
-/-- **`pcs_cap`, from its core IR**: the root's flag is `1`, and the loop runs from `g` unless
-`nodes_g = g`. -/
+/-- **`pcs_cap`, from its core IR**: the loop runs from `g` unless `nodes_g = g`. -/
 theorem pcs_cap_iff (rd : Reader) (cap flags nodesG : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, nodesG] rets ↔
-      rets = [] ∧ LoadHolds rd flags 1 1 ∧ IsInK (gen + nodesG) ∧
+      rets = [] ∧ IsInK (gen + nodesG) ∧
         (gen + nodesG ≠ 0 →
           coreProgram.Rel rd fn_idx% «pcs_cap_loop0» [gen, nodesG, flags, cap] []) := by
   rw [rel_iff_fnSem find% «pcs_cap»]
   vc
-  simp only [word_one, word_gen]
+  simp only [word_gen]
   constructor
-  · rintro ⟨h1, hK, hc, hr⟩
-    exact ⟨hr.symm, h1, hK, hc⟩
-  · rintro ⟨rfl, h1, hK, hc⟩
-    exact ⟨h1, hK, hc, rfl⟩
+  · rintro ⟨hK, hc, hr⟩
+    exact ⟨hr.symm, hK, hc⟩
+  · rintro ⟨rfl, hK, hc⟩
+    exact ⟨hK, hc, rfl⟩
 
 /-! ## What the loop checks of a node -/
 
@@ -180,14 +195,14 @@ theorem capStep_iff {rd : Reader} {R : List E → List E → Prop}
 
 /-! ## Soundness -/
 
-/-- **`pcs_cap` checks every node below `nodes`**: for `nodes_g = g^nodes`, the root's flag is `1`
-and each node `1 ≤ x < nodes` passes `CapStep`. -/
+/-- **`pcs_cap` checks every node below `nodes`**: for `nodes_g = g^nodes`, each node
+`1 ≤ x < nodes` passes `CapStep`. -/
 theorem pcs_cap_sound {rd : Reader} {cap flags nodesG : E} {rets : List E} {nodes : ℕ}
     (hn : nodes < ordG) (hN : nodesG = gen ^ nodes)
     (h : coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, nodesG] rets) :
-    rets = [] ∧ LoadHolds rd flags 1 1 ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x := by
-  obtain ⟨hr, h1, -, hcall⟩ := (pcs_cap_iff rd cap flags nodesG rets).mp h
-  refine ⟨hr, h1, fun x hx1 hx2 ↦ ?_⟩
+    rets = [] ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x := by
+  obtain ⟨hr, -, hcall⟩ := (pcs_cap_iff rd cap flags nodesG rets).mp h
+  refine ⟨hr, fun x hx1 hx2 ↦ ?_⟩
   have hne : gen + nodesG ≠ 0 := fun h0 ↦ by
     have := gen_pow_inj (a := 1) (b := nodes) (by decide) hn
       (by rw [pow_one]; exact hN ▸ e_add_eq_zero_iff.mp h0)
@@ -229,12 +244,12 @@ theorem pcs_cap_loop_complete {rd : Reader} {cap flags : E} {nodes : ℕ}
       rw [gen_pow_mul_gen]
       exact pcs_cap_loop_complete hs t (j + 1) (by omega) (by omega)
 
-/-- **`pcs_cap` holds where the root's flag is `1` and every node below `nodes` passes
-`CapStep`**, for `nodes_g = g^nodes`. -/
+/-- **`pcs_cap` holds where every node below `nodes` passes `CapStep`**, for
+`nodes_g = g^nodes`. -/
 theorem pcs_cap_complete {rd : Reader} {cap flags : E} {nodes : ℕ} (hn : 1 ≤ nodes)
-    (h1 : LoadHolds rd flags 1 1) (hs : ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x) :
+    (hs : ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x) :
     coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ nodes] [] := by
-  refine (pcs_cap_iff rd cap flags _ []).mpr ⟨rfl, h1,
+  refine (pcs_cap_iff rd cap flags _ []).mpr ⟨rfl,
     isInK_add (by simpa using gen_pow_isInK 1) (gen_pow_isInK _), fun hne ↦ ?_⟩
   rcases Nat.eq_or_lt_of_le hn with rfl | hlt
   · exact absurd (by rw [pow_one, e_add_self]) hne
@@ -243,12 +258,12 @@ theorem pcs_cap_complete {rd : Reader} {cap flags : E} {nodes : ℕ} (hn : 1 ≤
     exact ⟨_, this⟩
 
 /-- **`pcs_cap`'s relation is its checks**, for `nodes_g = g^nodes`, `nodes` below the order of
-`g`: it returns nothing, the root's flag is `1` and every node below `nodes` passes `CapStep`. -/
+`g`: it returns nothing and every node below `nodes` passes `CapStep`. -/
 theorem pcs_cap_holds {rd : Reader} {cap flags : E} {rets : List E} {nodes : ℕ} (hn1 : 1 ≤ nodes)
     (hn : nodes < ordG) :
     coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ nodes] rets ↔
-      rets = [] ∧ LoadHolds rd flags 1 1 ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x :=
-  ⟨pcs_cap_sound hn rfl, fun ⟨hr, h1, hs⟩ ↦ hr ▸ pcs_cap_complete hn1 h1 hs⟩
+      rets = [] ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x :=
+  ⟨pcs_cap_sound hn rfl, fun ⟨hr, hs⟩ ↦ hr ▸ pcs_cap_complete hn1 hs⟩
 
 /-! ## The cap's nodes and flags, read off memory -/
 
@@ -310,13 +325,13 @@ theorem capHeap_of_steps {rd : Reader} {cap flags : E} {cd : ℕ} (hcd : 1 ≤ c
       · rw [show 2 * (x / 2) + 1 = x by omega] at hr
         rwa [capNode_of_nodeAt hr]
 
-/-- **`pcs_cap` on a cap of `cd` levels gives `CapHeap`** of the nodes and flags read off
-memory. -/
+/-- **`pcs_cap` on a cap of `cd` levels whose root's flag is `1` gives `CapHeap`** of the nodes
+and flags read off memory. -/
 theorem pcs_cap_capHeap {rd : Reader} {cap flags : E} {rets : List E} {cd : ℕ} (hcd : 1 ≤ cd)
-    (hlt : 2 ^ cd < ordG)
+    (hlt : 2 ^ cd < ordG) (h1 : LoadHolds rd flags 1 1)
     (h : coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ 2 ^ cd] rets) :
     rets = [] ∧ CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags) := by
-  obtain ⟨hr, h1, hs⟩ := pcs_cap_sound hlt rfl h
+  obtain ⟨hr, hs⟩ := pcs_cap_sound hlt rfl h
   exact ⟨hr, capHeap_of_steps hcd h1 hs⟩
 
 end

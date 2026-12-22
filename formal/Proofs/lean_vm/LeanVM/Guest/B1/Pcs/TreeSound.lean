@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Pcs.Level
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L1_L6»
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L0_L5»
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -46,14 +48,14 @@ def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop 
     QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
     SplitTabs rd tabs →
     C (queriesFn i (levelWindows n i))
-      [σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i),
-        σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i,
+      [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
+        σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
         σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
         gen ^ levelQueries n i] [r] →
     MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
       (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
-      [σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i),
-        σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i,
+      [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
+        σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
         σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
         gen ^ levelQueries n i] [r]
 
@@ -61,6 +63,24 @@ def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop 
 theorem treeFn_mem (i : ℕ) : (treeFn i, levelBase i, levelFolds i) ∈ pcsTreeNames := by
   unfold treeFn levelBase levelFolds pcsTreeNames
   split <;> simp
+
+/-- The witness's value of the cap's buffer is the template's. -/
+theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelFolds i) := by
+  unfold treeCapVal levelFolds
+  by_cases h : i = 0
+  · rw [ite_eq_left h, ite_eq_left h]
+    rfl
+  · rw [ite_eq_right h, ite_eq_right h]
+    rfl
+
+/-- The witness's value of the flags' buffer is the template's. -/
+theorem treeFlagsVal_eq (i : ℕ) : treeFlagsVal i = ptCap (levelFolds i) + 1 := by
+  unfold treeFlagsVal levelFolds
+  by_cases h : i = 0
+  · rw [ite_eq_left h, ite_eq_left h]
+    rfl
+  · rw [ite_eq_right h, ite_eq_right h]
+    rfl
 
 /-- The guest's fold rounds of a level are the verifier's. -/
 theorem levelFolds_eq (i : ℕ) : levelFolds i = levelFold i := by
@@ -102,16 +122,18 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
   generalize V (treeFn i) a r = σ at hpar hbody ⊢
   subst hpar
   show MeaningPcsTreeAt n i rd (pcsPhaseOf rd V n i σ (σ (.n 0)) (σ (.n 2)))
-    (σ (.n 0) :: σ (.n 1) :: σ (.n 2) :: [σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6)]) r
+    (σ (.n 0) :: σ (.n 1) :: σ (.n 2) :: [σ (.n 3), σ (.n 4), σ (.n 5)]) r
   intro hrest hG hW hS as positions hal has hpl hrec
   simp only [treeShapeArgs, List.cons.injEq, and_true] at hrest
-  obtain ⟨h3, h4, -, h6⟩ := hrest
+  obtain ⟨h3, h4, h5⟩ := hrest
   obtain ⟨-, hQ, -, -, -, -, -, -, hcd1, hcd2, -, hw1, hw2, hdep, -⟩ := levelTables h16 h32 hi
   have hf : 1 ≤ levelFolds i ∧ 2 ^ levelFolds i - 2 < 64 := by
     unfold levelFolds
     split <;> decide
   obtain ⟨hE, hheap, ⟨hw, r', hcall⟩, hr⟩ :=
-    pt_sound_at hle hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 h4 h6
+    pt_sound_at hle hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 h4 h5
+  rw [← treeFlagsVal_eq, ← treeCapVal_eq] at hheap hcall
+  rw [← treeCapVal_eq] at hr
   rw [pcsQueriesFns_getElem i _ hw1 hw, h3] at hcall
   have hdepth : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
   have hrecs : QueryRecsOk rd (σ (.n 0)) (levelQueries n i) (levelDepth n i)
