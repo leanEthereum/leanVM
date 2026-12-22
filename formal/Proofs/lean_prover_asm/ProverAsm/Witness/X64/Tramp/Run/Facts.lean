@@ -29,6 +29,7 @@ The cut proof's parameters (`ProverAsm.Witness.X64.Tramp.Run.Cuts`):
 namespace ProverAsm.Witness.X64.Tramp.Run
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Witness.X64.Lanes (Table lanesTables TablesIn InTables)
 
 @[expose] public section
 
@@ -99,6 +100,14 @@ def ws : List (BitVec 64 × Nat) :=
 
 end Ctx
 
+/-- The constants the trampoline reads (`runTables`), `lanes` reads (`lanesTables`), and `linear`
+reads with the round constants (`linearTables`, `rcLabel`), with their alignments. -/
+def rdTables : List Table :=
+  runTables ++ lanesTables ++
+    (ProverAsm.Statement.Keccak.linearTables ++
+      [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)]).map
+      fun t ↦ (t.1, t.2, ProverAsm.Statement.Keccak.tableAlign t.1)
+
 section
 variable [Kraken.Labels]
 
@@ -146,6 +155,19 @@ structure Ok (x : Ctx) : Prop where
     WordAt x.m0.dmem (x.pad + BitVec.ofNat 64 (8 * (512 * s + i))) 8
       ((ProverAsm.Model.KeccakGkr.Witness.blockLanesInto x.shape.depth #[] none
         ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (s * 512 + i)).toNat
+  /-- The inputs: `25` words per instance, not wrapping, data memory, off the claim's stack and the
+  runtime, apart from the column. -/
+  inpNoWrap : NoWrap x.inp (200 * x.nInputs)
+  inpMapped : Mapped x.m0.dmem x.inp (200 * x.nInputs)
+  inpOff : ∀ p, InRange x.inp (200 * x.nInputs) p → ¬ scratchRet x.m0 x.S p ∧
+    OffRt x.σ0 x.T x.tbs x.off x.lines p ∧ ¬ InRange x.col (8 * (x.slots * x.n)) p
+  /-- The constants the trampoline and its callees read, at their labels, off the claim's stack, the
+  runtime and the column. -/
+  tables : TablesIn x.m0.dmem rdTables
+  tabOff : ∀ p, InTables rdTables p → ¬ scratchRet x.m0 x.S p ∧
+    OffRt x.σ0 x.T x.tbs x.off x.lines p ∧ ¬ InRange x.col (8 * (x.slots * x.n)) p
+  /-- The callee's stack covers `linear`'s. -/
+  linStack : ProverAsm.Statement.Keccak.linearStack ≤ x.S'
   pdNoWrap : NoWrap x.pd 16
   cpNoWrap : NoWrap x.cp 24
   /-- The model's shape. -/

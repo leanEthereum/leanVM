@@ -86,7 +86,7 @@ theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
     (hm : Match (head.envAt k g st.data) wHead.S0 st'.data)
     (hc : CondsOk (head.envAt k g st.data) [((SBool.cmp .ult .W64 (.var 25) (.load 6 0 8)).not, true)])
     (hpc : st'.pc = Host.addrOf (k + 749)) :
-    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' := by
+    ∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' ∧ g' 25 = g 25 := by
   obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
@@ -117,7 +117,7 @@ theorem head_749 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
     ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt.frame (hm.kept_ro hA.wf) hW
       fun a h ↦ hx.stackOff (hWs a h),
       hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
-        fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩⟩
+        fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, hwr⟩, rfl⟩
   · intro q hq
     simp only [c749, base, baseAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;>
