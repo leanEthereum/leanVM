@@ -21,7 +21,8 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64 ProverAsm.Bus.X64.Coarsen LeanVM.Prover
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64 LeanVM.Prover
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false
 

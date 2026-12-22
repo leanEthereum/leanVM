@@ -20,6 +20,7 @@ namespace ProverAsm.Whir.X64.FoldRows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64 (RtAt NewBlk wfro_of)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false
 
@@ -83,7 +84,7 @@ theorem stack_ok (hpre : FoldRowsPre rt S σ0 rows w r m0) {a : BitVec 64} (h : 
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2 a h⟩
+  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -210,7 +211,7 @@ theorem rows_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, -, hes, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rsi, 24 * rows.length) (by simp)
-  refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
+  refine mine_of_region hpre (fun j hj => ?_) hoff hown.1 hi
   rw [hes.2 j (by rw [flatMap_toBytes_length]; omega)]
   rfl
 
@@ -219,14 +220,14 @@ theorem res_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 2
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, hmap, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rdi, 24) (by simp)
-  exact mine_of_region hpre hmap hoff hown hi
+  exact mine_of_region hpre hmap hoff hown.1 hi
 
 /-- **The challenge is the function's to read.** -/
 theorem chal_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .r8 + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hr, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .r8, 24) (by simp)
-  refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
+  refine mine_of_region hpre (fun j hj => ?_) hoff hown.1 hi
   rw [hr j (by rw [E_toBytes_length]; omega)]
   rfl
 
