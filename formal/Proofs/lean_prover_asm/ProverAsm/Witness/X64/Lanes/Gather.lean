@@ -161,7 +161,8 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
       st.data.regs.get64 .rax = m.regs.get64 .rax ∧ st.data.regs.get64 .r14 = m.regs.get64 .r14 ∧
       st.data.regs.get64 .rsi = m.regs.get64 .rax + 1#64 ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 96 1216))
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 96 1216) ∧
+      Kept m.dmem st.data.dmem ∧ st.data.df = m.df)
       ⟨m, Host.addrOf (k + gatherAt)⟩ := by
   have hn := wG_next
   have he : EndOk wG.S0 96 1216 = true := by
@@ -173,7 +174,7 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
   obtain ⟨hrax, hr14, hrsi, hkeep⟩ := wG_regs
   refine .done _ ⟨hpc, hm, Transpose.stageOk_of_leaf h.frameOk hwf hm hn (forms_ok 960 0), hs,
     fun z hz c hc ↦ gather_bit h hm hz hc, hm.regs _ _ hrax, hm.regs _ _ hr14, ?_,
-    fun r hr ↦ hm.regs r _ (Transpose.keeps_get hkeep hr), hso⟩
+    fun r hr ↦ hm.regs r _ (Transpose.keeps_get hkeep hr), hso, hm.kept_ro hwf, hm.df⟩
   rw [hm.regs _ _ hrsi]
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rfl

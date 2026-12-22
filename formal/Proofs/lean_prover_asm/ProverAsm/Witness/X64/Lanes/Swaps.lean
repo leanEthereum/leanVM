@@ -69,7 +69,8 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
       (∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r) ∧
       st.data.regs.get64 .rcx = word m.dmem (rspOf m + BitVec.ofNat 64 48) ∧
       word st.data.dmem (rspOf m + BitVec.ofNat 64 88) = m.regs.get64 .rsi ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216)) ⟨m, Host.addrOf (k + 257)⟩ := by
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216) ∧
+      Kept m.dmem st.data.dmem ∧ st.data.df = m.df) ⟨m, Host.addrOf (k + 257)⟩ := by
   refine (stage_step hp w8 w8_next h).bind fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, hm1, h1, hs1, hr1, ho1⟩ := hst1
@@ -102,7 +103,11 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
     rw [hs1] at ho2; rw [hs2, hs1] at ho3; rw [hs3, hs2, hs1] at ho4
     exact (((ho1.trans ho2).trans ho3).trans ho4).mono fun a ha ↦ by
       simp only [FrameRange] at ha ⊢; omega
-  refine ⟨hpc5, by rw [hs5, hs4, hs3, hs2, hs1], fun z hz c hc ↦ ?_, hkeep, ?_, ?_, ?_⟩
+  refine ⟨hpc5, by rw [hs5, hs4, hs3, hs2, hs1], fun z hz c hc ↦ ?_, hkeep, ?_, ?_, ?_,
+    ((hm1.kept_ro (Transpose.stage_wf h)).trans (hm2.kept_ro (Transpose.stage_wf h1))).trans
+      (((hm3.kept_ro (Transpose.stage_wf h2)).trans (hm4.kept_ro (Transpose.stage_wf h3))).trans
+        (hm5.kept_ro (Transpose.stage_wf h4))),
+    hm5.df.trans (hm4.df.trans (hm3.df.trans (hm2.df.trans hm1.df)))⟩
   · obtain ⟨-, a1, b1⟩ := srcAll_get wFix_src hz hc
     obtain ⟨-, a2, b2⟩ := srcAll_get w1_src a1 b1
     obtain ⟨-, a3, b3⟩ := srcAll_get w2_src a2 b2
