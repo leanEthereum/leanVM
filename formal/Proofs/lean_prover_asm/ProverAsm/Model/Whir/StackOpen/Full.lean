@@ -14,8 +14,9 @@ its last row, then the recursive prover's levels (`ProverAsm.Model.Whir.Recursiv
 carries the specification's tables beside the lanes, a ghost the prover's moves do not read.
 
 `recursiveOf_eq`: on the opening's basis, it sends what `levelsA` sends from the weight table the
-basis stands for. `stackedOpening_eq`: the stacked opening, with it, sends what `ringFast` followed
-by `openingFast` sends. Both take the projection's meaning (`ProjectSpec`) as a hypothesis.
+basis stands for, given the projection's meaning (`ProjectSpec`). `stackedOpening_eq`: the stacked
+opening, with it, sends what `ringFast` followed by `openingFast` sends; the projection's meaning
+holds on the opening's bases for every thread count (`basisOf_projectSpec`, `feedFinish_spec`).
 -/
 
 @[expose] public section
@@ -162,22 +163,21 @@ theorem recursiveOf_eq (config : List Whir.Level) (μ R threads nLanes : Nat) (c
     (Recursive.fits_of_ladder μ R config hlad), htab]
 
 /-- **The stacked opening is the specification's ring switch and opening**, its recursive prover
-`recursive_prover_with_prepared_basis` (`recursiveOf`), given the projection's meaning on the
-opening's bases. -/
+`recursive_prover_with_prepared_basis` (`recursiveOf`), for every thread count. -/
 theorem stackedOpening_eq (config : List Whir.Level) (μ R threads nLanes : Nat) (chunkOf : Nat → Nat)
     (hlad : Whir.ladder μ R = some config) (h6 : 6 ≤ μ) (stack : Array K) (nL : Nat)
     (hs : stack.size = nL * 2 ^ (μ - 6)) (hnL : nL ≤ 2 ^ 6) (layout : Layout)
     (point slices : List E) (sHat : Array E)
     (hpt : point.length = (layout.placement qkeccak).variableCount)
     (hpv : (layout.placement qkeccak).variableCount ≤ μ)
-    (rest : List ClaimDesc) (hrest : ∀ d ∈ rest, Sliced μ d ∧ isRing d = false)
-    (hproj : ∀ B, BasisOf stack μ layout point rest B → ProjectSpec B.terms threads stack) :
+    (rest : List ClaimDesc) (hrest : ∀ d ∈ rest, Sliced μ d ∧ isRing d = false) :
     openBatchMixedWhirStacked (recursiveOf config μ threads nLanes chunkOf stack) μ Whir.initialFold
         stack (rest.map (toPoint μ)) ⟨ringOffset μ layout, [⟨point, sHat⟩]⟩ =
       (ringFast point slices).bind fun r ↦ openingFast μ R stack (r.claim layout :: rest) :=
   openBatchMixedWhirStacked_eq _ μ R config hlad h6 stack layout point slices sHat hpt hpv rest hrest
     fun B tgt W hB hW hR ↦ recursiveOf_eq config μ R threads nLanes chunkOf hlad h6 stack nL hs hnL
-      layout point hpt rest B hB (hproj B hB) W hW hR tgt
+      layout point hpt rest B hB (basisOf_projectSpec feedFinish_spec stack μ layout point rest B hB
+        threads) W hW hR tgt
 
 end ProverAsm.Model.Whir.StackOpen
 
