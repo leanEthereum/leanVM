@@ -10,6 +10,8 @@ kinds of step between two cuts of `prove`, each from a leaf of a walk:
 
 - `edge_step`: a leaf at a cut, the walk's writes in the frame;
 - `malloc_step`: a call of `malloc`, its result a new block of the run or null;
+- `edge_stepX`, `malloc_stepX`: the same for cuts with regions past the entry's (`rs0 ++ ex`), whose
+  bytes are the entry's or a block of the run (`regByte_pre` for the first eight: `regions_pre`);
 - `memcpy_stepG`: a call of `memcpy`, ghosts set at its return (`memcpy_step`: none).
 
 `PV.write`, `PV.writeB`, `PV.call`: `PV` across the function's writes and a runtime call.
@@ -283,6 +285,248 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         · exact hold b hb
       · -- the new block is apart from the run's: its bytes were the runtime's or unmapped.
         refine apart_of_bytes (by omega) (hP1.pos b hb) fun i hi hin ↦ ?_
+        obtain ⟨hno, hmap⟩ := hrun1.block_off hb (inRange_of_lt _ hi)
+        rcases hnew _ hin with h | h
+        · exact hno h
+        · exact not_isNone_of_isSome hmap h
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · show 0 < n; omega
+        · exact hP1.pos b hb
+
+/-! ## Cuts with regions past the entry's -/
+
+omit [Host] in
+theorem lt_rs0_of_getElem? {r j n : Nat} (h : rs0[r]? = some (j, n)) : r < rs0.length :=
+  (List.getElem?_eq_some_iff.mp h).1
+
+/-- **A cut whose regions start with the entry's** (`A.rs = rs0 ++ ex`, the entry's labels): its
+first eight regions are the entry's. -/
+theorem regions_pre {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hlab : A.labels = entryC.labels) {r : Nat} (hr : r < 8) :
+    (A.envAt k g st.data).regions[r]? = (entryC.regions (gE c))[r]? := by
+  have hlab' : ∀ l r, entryC.labels.lookup l = some r →
+      (A.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec := fun l r h ↦
+    hA.m.labels l r (by show A.labels.lookup l = _; rw [hlab]; exact h)
+  have hreg : (A.envAt k g st.data).regions = A.regions g := rfl
+  have hb : ∀ r j n, rs0[r]? = some (j, n) → (A.envAt k g st.data).base r = g j := fun r j n h ↦ by
+    rw [Env.base_eq (b := g j) (n := n)]
+    rw [hreg, Cut.regions_get, hrs, List.getElem?_append_left (lt_rs0_of_getElem? h), h]
+    rfl
+  have h18 := (hb 5 18 8 rfl).symm.trans (hlab' (gotLabel "malloc") 5 (by rw [entryLabels_eq]; rfl))
+  have h19 := (hb 6 19 8 rfl).symm.trans (hlab' (gotLabel "memcpy") 6 (by rw [entryLabels_eq]; rfl))
+  have h20 := (hb 7 20 8 rfl).symm.trans (hlab' (gotLabel "free") 7 (by rw [entryLabels_eq]; rfl))
+  have hmap : (rs0.map fun p ↦ (g p.1, p.2)) = rs0.map fun p ↦ (gE c p.1, p.2) := by
+    rw [rs0_eq]
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hA.fixed.base_eq]; rfl
+    · rw [hA.fixed.regs]; rfl
+    · rw [hA.fixed.regs]; rfl
+    · rw [hA.fixed.regs]; rfl
+    · rw [hA.fixed.regs]; rfl
+    · rw [h18]; rfl
+    · rw [h19]; rfl
+    · rw [h20]; rfl
+  rw [hreg]
+  show (A.rs.map fun p ↦ (g p.1, p.2))[r]? = (entryC.rs.map fun p ↦ (gE c p.1, p.2))[r]?
+  rw [hrs, show entryC.rs = rs0 from rfl, List.map_append,
+    List.getElem?_append_left (by rw [List.length_map, rs0_eq]; exact hr), hmap]
+
+/-- **A byte of one of the entry's regions** of a cut whose regions start with the entry's: no outer
+memory, data memory at the entry. -/
+theorem regByte_pre (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hlab : A.labels = entryC.labels) {r : Nat} (hr : r < 8) {b : BitVec 64} {n : Nat}
+    (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) {p : BitVec 64} (hp : InRange b n p) :
+    ¬Out c p ∧ (c.m0.dmem.get? p).isSome := by
+  rw [regions_pre hA hrs hlab hr] at hb
+  obtain ⟨-, hmap, hno⟩ := he.regions_clean hb
+  obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+  exact ⟨hno i hi, hmap i hi⟩
+
+/-- **A byte of a cut's regions**, the cut's regions starting with the entry's: the entry's (no outer
+memory, data memory at the entry), or in a region from `8` on. -/
+theorem regByte_split (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hlab : A.labels = entryC.labels) {p : BitVec 64} (hp : InRegs (A.envAt k g st.data) p) :
+    (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨ ∃ r b n, 8 ≤ r ∧
+      (A.envAt k g st.data).regions[r]? = some (b, n) ∧ InRange b n p := by
+  obtain ⟨r, b, n, hb, hin⟩ := hp
+  by_cases hr : r < 8
+  · exact .inl (regByte_pre he hA hrs hlab hr hb hin)
+  · exact .inr ⟨r, b, n, by omega, hb, hin⟩
+
+/-- **A leaf at a cut**, `edge_step` for cuts with regions past the entry's: the leaf's writes in
+the ranges `lim`, `B`'s new regions from `p` on fresh (`hfr`), its aliases and bounds past the
+frame's alignment given; `B`'s facts from memory kept but in `lim`. -/
+theorem edge_stepX (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat}
+    {lim : List (Nat × Nat × Nat)}
+    (hW : writesWithin S lim = true) (hok : edgeOkF 18 σ A B p S lim = true)
+    (hcv : (A.dirty ++ lim).all (covered σ [] A B) = true)
+    (h17 : ∀ q ∈ σ, q.1 ≠ 17) (hB0 : B.rs[0]? = some (17, 2016))
+    (hfr : Fresh2 c.m0 st'.data (Out c) B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    {bnds : List (Sym × Nat)} (hBbd : B.bounds = alignFact 0 16 :: bnds)
+    (hbd : ∀ q ∈ bnds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hP : Kept st.data.dmem st'.data.dmem →
+      SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) →
+      st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+  refine At2.nextF (H' := NoH) hA hm hpc hok hfr hal (fun q hq ↦ ?_)
+    (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h)
+    (hP (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW) hm.df)
+  rw [hBbd] at hq
+  rcases List.mem_cons.mp hq with rfl | hq
+  · refine align0 he ?_
+    show (B.regions (gOf σ (A.envAt k g st.data)))[0]? = _
+    rw [Cut.regions_get, hB0]
+    show some (gOf σ (A.envAt k g st.data) 17, 2016) = _
+    rw [gOf_keep h17]
+    show some (g 17, 2016) = _
+    rw [hA.fixed.base_eq]
+  · exact hbd q hq
+
+/-- **A call of `malloc`**, `malloc_step` for cuts with regions past the entry's: each byte of `A`'s
+regions the entry's or in a block of the run (`hreg`, from `regByte_split`); `B`'s regions from `pB`
+on fresh (none, `hBlen`), its aliases given (`hal`). -/
+theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
+    {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
+    (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
+      ∃ b ∈ bl, InRange b.1 b.2 p)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {σ' : List (Nat × Sym)} {j pB : Nat}
+    (hok : callOk2 σ' [(.rax, j)] [] A B pB S lim0 [cstk] [] = true)
+    (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered σ' (exOf [(.rax, j)] []) A B) = true)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ pB)
+    (hal : ∀ st2 : MachineState, ∀ q ∈ B.aliases,
+      q.1.eval (B.envAt k (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) =
+      (B.envAt k (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+        BitVec.ofInt 64 q.2.2)
+    (hBbd : B.bounds = [alignFact 0 16])
+    (hkeep : ∀ i ∈ [17, 30, 31, 35, 36, 37], i ≠ j ∧ ∀ q ∈ σ', q.1 ≠ i)
+    (hn8 : 8 ≤ (reg st1.data .rdi).toNat)
+    (hPB : ∀ d : MachineData, d.df = false →
+      (∀ b ∈ bl, ∀ i < b.2,
+        d.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)) →
+      (∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
+        d.dmem.get? p = st1.data.dmem.get? p) →
+      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
+          PV c bl vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
+        (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j ≠ 0 ∧
+          (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j).toNat % 8 = 0 ∧
+          PV c ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j, (reg st1.data .rdi).toNat) :: bl)
+            vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
+      PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
+      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
+    show env.base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq hb0]
+    exact sub_add_8 _
+  have hP1 : PV c bl vs g st1.data :=
+    hP.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW)
+      (fun p hp ↦ lim0_stack he hb0 hp) hm.df
+  obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
+  have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
+  refine At2.call hA hm hpc (hmal σc) ⟨hpre, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+    (resM := []) (p := pB) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) hok
+    fun st2 hq ↦ ?_
+  obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
+  set g' := gC σ' [(.rax, j)] [] env st2.data with hgdef
+  have hg : ∀ i ∈ [17, 30, 31, 35, 36, 37], g' i = g i := fun i hi ↦
+    gC_keep (hkeep i hi).2 (fun q hq ↦ by
+      simp only [List.mem_singleton] at hq; subst hq; exact Ne.symm (hkeep i hi).1)
+      fun q hq ↦ by cases hq
+  have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
+    simp [gC]
+  have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
+    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    · exact hb
+    · exact List.mem_cons_of_mem _ hb
+  have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines st1.data.dmem p ∧ ¬PsBytes c p :=
+    fun b hb ↦ ⟨hlive2 b (hrun1.blocks b hb).1, fun p hp ↦
+      ⟨(hrun1.blocks b hb).2 p hp, hrun1.blOff b hb p hp⟩⟩
+  have hPV : ∀ {bl'}, (∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines st1.data.dmem p ∧ ¬PsBytes c p) →
+      (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
+      (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
+    (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
+      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+        hg i (List.mem_cons_of_mem _ hi)
+  have hf2 := Frame.of_post hpost
+  have hagS : ∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
+      st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hp hns ↦
+    hf2.2.2.2.1 p fun hx ↦ by
+      rcases hx with hx | hx | hx | hx
+      · rcases hrun1.frame.2.2.2.2.1 p hx with h | h | h
+        · exact he.rt.2.2.2.1 p hp h
+        · exact not_isNone_of_isSome (he.stack_mapped hp) h
+        · exact (he.oldLine_off h).1 hp
+      · exact hns hx
+      · exact hx
+      · exact not_isNone_of_isSome (hrun1.frame.1 _ (he.stack_mapped hp)) hx
+  have hagB : ∀ b ∈ bl, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
+      st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
+    have hin := inRange_of_lt b.1 hi
+    obtain ⟨hno, hmap⟩ := hrun1.block_off hb hin
+    rw [hf2.2.2.2.1 _ fun hx ↦ ?_]
+    · exact (hm.sameOutside_within hA.wf hW) _ fun hl ↦
+        he.block_not_stack hrun1 hb hin (lim0_stack he hb0 hl)
+    · rcases hx with hx | hx | hx | hx
+      · exact hno hx
+      · exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hx)
+      · exact hx
+      · exact not_isNone_of_isSome hmap hx
+  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1
+      (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim)
+      (fun p hp ↦ (hreg p hp).imp_right fun h ↦ ⟨h, fun h' ↦ h'.elim⟩) hpost.1.2
+      hpost.2.2.2.1 hpost.1.1 _ _,
+    fun q hq ↦ (by cases hq), fresh2_none hBlen, hal st2,
+    fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ' [(.rax, j)] [] env st2.data) hcv
+      (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
+    hPB _ hdf2 hagB hagS ?_⟩
+  · rw [hBbd, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (B.regions g')[0]? = _
+    rw [Cut.regions_get, hB0]
+    show some (g' 17, 2016) = _
+    rw [hg 17 (by simp), hA.fixed.base_eq]
+  · rw [hgj]
+    rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal8, hl⟩
+    · exact .inl ⟨h0, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
+    · set n := (reg st1.data .rdi).toNat
+      have hnew : ∀ p, InRange (reg st2.data .rax) n p →
+          (σc.own p ∨ (st1.data.dmem.get? p).isNone) := fun p hp ↦ by
+        obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+        exact (hh.2.2 i hi).1.imp_right fun h ↦ h.elim id fun h ↦ h.elim
+      refine .inr ⟨hne, by have := hal8 3 (by decide) hn8; simpa using this,
+        hPV (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.pk.disj⟩)
+          (fun b hb ↦ List.mem_cons_of_mem _ hb) (fun b hb ↦ ?_)⟩
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · refine ⟨by rw [hl]; exact List.mem_cons_self, fun p hp ↦ ?_⟩
+          exact ⟨hrun1.born (hnew p hp), hrun1.off_of_born he (hnew p hp)⟩
+        · exact hold b hb
+      · refine apart_of_bytes (by omega) (hP1.pos b hb) fun i hi hin ↦ ?_
         obtain ⟨hno, hmap⟩ := hrun1.block_off hb (inRange_of_lt _ hi)
         rcases hnew _ hin with h | h
         · exact hno h
