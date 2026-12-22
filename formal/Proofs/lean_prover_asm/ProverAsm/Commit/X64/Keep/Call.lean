@@ -95,7 +95,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hmap : Mapped m0.dmem r.1 r.2) {i : Nat} (hi : i < r.2) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -, hro⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -, hro⟩ := id h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
@@ -179,7 +179,7 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have hF := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
   have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
