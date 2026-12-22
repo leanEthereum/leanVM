@@ -217,36 +217,37 @@ section Deref
 
 variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 
-/-- **The cell a `DEREF` names**: the Rust's `derefTarget` is the cell `i < MAX_CELLS` with
-`g^i = p · g^o2`, `p` the pointer in cell `a1`. -/
-theorem derefTarget_eq (hg : GInj) {m : Mem T} (hInv : LawfulGPowTable.Inv m.g) {a1 o2 i : Nat}
-    {p : E} (hw : m.word a1 = p) (hp : IsInK p) (hi : g ^ i = p.limb 0 * g ^ o2)
-    (hi28 : i < maxCells) : derefTarget m a1 o2 = i := by
+/-- **The cell a `DEREF` names**: the Rust's `derefFrom` is the cell `i < MAX_CELLS` with
+`g^i = p · g^o2`. -/
+theorem derefFrom_eq (hg : GInj) {m : Mem T} (hInv : LawfulGPowTable.Inv m.g) {o2 i : Nat}
+    {p : E} (hp : IsInK p) (hi : g ^ i = p.limb 0 * g ^ o2)
+    (hi28 : i < maxCells) : derefFrom m p o2 = i := by
   have hmc : maxCells ≤ maxIndex := by unfold maxCells maxIndex; decide
   have hmc64 : maxCells < 2 ^ 64 - 1 := by unfold maxCells; decide
   have hdl : dlogBelow (p.limb 0 * g ^ o2) maxCells = some i := by
     rw [dlogBelow_of_pow hg hi (by omega) (by omega), ite_eq_left hi28]
-  unfold derefTarget
-  rw [hw, asBase_of_inK hp]
+  unfold derefFrom
+  rw [asBase_of_inK hp]
   dsimp only
   have hfst := Mem.gLogBelow_fst hInv (x := p.limb 0) hmc
+  have hInv' : ∀ {b : Option Nat} {m' : Mem T}, m.gLogBelow (p.limb 0) maxCells = (b, m') →
+      LawfulGPowTable.Inv m'.g := by
+    intro b m' hq
+    have hm' : m' = { m with g := (GPowTable.logBelow m.g (p.limb 0) maxCells).2 } := by
+      have := congrArg Prod.snd hq
+      rw [Mem.gLogBelow_snd] at this
+      exact this.symm
+    rw [hm']; exact LawfulGPowTable.inv_logBelow hInv hmc
   rcases hq : m.gLogBelow (p.limb 0) maxCells with ⟨_ | b, m'⟩
-  · rw [hq] at hfst
-    dsimp only
-    rw [Mem.gLogBelow_fst hInv hmc, hdl]; rfl
+  · dsimp only
+    rw [Mem.gLogBelow_fst (hInv' hq) hmc, hdl]; rfl
   · rw [hq] at hfst
     dsimp only at hfst ⊢
     obtain ⟨hb, hbm⟩ := dlogBelow_some hfst.symm
     split_ifs with hlt
     · have : g ^ (b + o2) = g ^ i := by rw [pow_add, hb, hi]
       exact pow_inj hg (by omega) (by omega) this
-    · have hm' : m' = { m with g := (GPowTable.logBelow m.g (p.limb 0) maxCells).2 } := by
-        have := congrArg Prod.snd hq
-        rw [Mem.gLogBelow_snd] at this
-        exact this.symm
-      have hInv' : LawfulGPowTable.Inv m'.g := by
-        rw [hm']; exact LawfulGPowTable.inv_logBelow hInv hmc
-      rw [Mem.gLogBelow_fst hInv' hmc, hdl]; rfl
+    · rw [Mem.gLogBelow_fst (hInv' hq) hmc, hdl]; rfl
 
 end Deref
 
@@ -473,14 +474,23 @@ theorem emit_deref (hg : GInj) (hf : PartFacts prog C memIdx img u v st) [Lawful
       rw [hj]; rfl
   have hpp : p' = p := by rw [hA'] at hA; cases hA; exact himg
   subst hpp
-  have hword : m.word (r.fp + o1) = p' := by
-    rw [(memFacts T).word hrel.1.mem, hfp, Exec.Mem.peek_eq, hp]; rfl
+  have hrd := (memFacts T).read hrel.1.mem (c := r.fp + o1)
+  have hsr : u.mem.read (r.fp + o1) = .ok p' := by
+    rw [Exec.Mem.read_eq, hfp, hp]
+  rw [hsr] at hrd
+  obtain ⟨hgr, hword, -⟩ := hrd
   obtain ⟨i, hi, hgi⟩ := resolve_any hf (by rw [hD]; rfl)
   have hi28 : i.val < maxCells := by
     have := Nat.pow_le_pow_right (n := 2) (by decide) hf.κle
     unfold maxCells; omega
-  have hT := derefTarget_eq hg hrel.2 hword hK hgi hi28
-  rw [hfp] at hT
+  have hT : derefTarget m (u.fp + o1) o2 = i := by
+    rw [← hfp]
+    unfold derefTarget
+    rcases hq : m.read (r.fp + o1) with ⟨p1, n1, m1⟩
+    rw [hq] at hword hgr
+    dsimp only at hword hgr ⊢
+    subst hword
+    exact derefFrom_eq hg (hgr ▸ hrel.2) hK hgi hi28
   have hlimbs : (limbsIn memIdx img (g ^ u.fp * g ^ o1))[0] = p'.limb 0 := by
     unfold limbsIn; rw [hA', himg]; rfl
   have hfpl : u.fp < Exec.maxCells := by omega

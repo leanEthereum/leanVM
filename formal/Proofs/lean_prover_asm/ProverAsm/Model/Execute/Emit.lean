@@ -35,16 +35,23 @@ section Emit
 
 variable {T : Type} [GPowTable T]
 
-/-- The cell a `DEREF` through the pointer in cell `a1` names at offset `o2`, as the arm computes
-it (`execute.rs:1323`): the pointer's log plus `o2` when it has a log and the sum lies below
-`MAX_CELLS`, else the product's log; `0` where there is none (the arm then fails). -/
-def derefTarget (m : Mem T) (a1 o2 : Nat) : Nat :=
-  match asBase (m.word a1) with
+/-- The cell a `DEREF` through the pointer `p` names at offset `o2`, from the memory `m` past the
+pointer's read, as the arm computes it (`execute.rs:1323`): the pointer's log plus `o2` when it
+has a log and the sum lies below `MAX_CELLS`, else the product's log; `0` where there is none
+(the arm then fails). -/
+def derefFrom (m : Mem T) (p : E) (o2 : Nat) : Nat :=
+  match asBase p with
   | none => 0
   | some p =>
     match m.gLogBelow p maxCells with
     | (some b, m') => if b + o2 < maxCells then b + o2 else ((m'.gLogBelow (p * g ^ o2) maxCells).1).getD 0
-    | (none, _) => ((m.gLogBelow (p * g ^ o2) maxCells).1).getD 0
+    | (none, m') => ((m'.gLogBelow (p * g ^ o2) maxCells).1).getD 0
+
+/-- The cell a `DEREF` through the pointer in cell `a1` names at offset `o2`: `derefFrom` past the
+pointer's read (`execute.rs:1320`). -/
+def derefTarget (m : Mem T) (a1 o2 : Nat) : Nat :=
+  let (p, _, m) := m.read a1
+  derefFrom m p o2
 
 /-- `isa::keccak_input`'s `fill` (`crates/isa/src/keccak.rs:121`): the read limb that holds no lane,
 read `0`'s low limb in the odd layout, read `8`'s high one in the even. -/
