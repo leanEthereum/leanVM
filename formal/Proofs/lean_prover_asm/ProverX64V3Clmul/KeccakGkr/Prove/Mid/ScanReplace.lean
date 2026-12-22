@@ -26,7 +26,7 @@ public section
 variable [Kraken.Labels] {c : Call}
 
 /-- The run's blocks after a call that replaces `ob` by `nb`. -/
-def replBl (bl ob nb : List Region) : List Region := nb ++ bl.filter fun x ↦ x ∉ ob
+@[expose] def replBl (bl ob nb : List Region) : List Region := nb ++ bl.filter fun x ↦ x ∉ ob
 
 omit [Kraken.Labels] in
 theorem mem_replBl {bl ob nb : List Region} {x : Region} :
