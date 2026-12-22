@@ -119,7 +119,7 @@ theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups
       · exact .inr rfl
       · exact .inl (List.mem_of_mem_erase hb))
     hrdi hfp hft ⟨?_, ?_, ?_, ?_, ?_⟩ ?_ hnw h23 (by omega)
-    (fun i hi => (handed_not h (hhand i hi)).1) hapD
+    (fun i hi => (handed_not h (hhand i hi)).1) hhand hapD
   · exact u0
   · exact u8
   · exact u16

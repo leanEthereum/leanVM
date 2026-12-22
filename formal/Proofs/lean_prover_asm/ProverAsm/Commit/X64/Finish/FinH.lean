@@ -213,7 +213,8 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
       rw [Env.base_eq hb2]; rfl
     refine Eventually.mono (ftail_done h hdrop hpc e1 e2 e3 ((df_leaf hm).trans hdf) hso hσ'
       (fun b hb _ => hb) (np_live h) (fun b hb => .inl hb) hrdi hfpf hft ⟨?_, ?_, ?_, ?_, ?_⟩ ?_ hnw hp0
-      hp8 (fun i hi => hX _ (xf_mem hi (nb_lt h))) (fun x hx _ => (dblk h hfpf hx).2.2.1))
+      hp8 (fun i hi => hX _ (xf_mem hi (nb_lt h))) (fun i hi => .inr (.inr (xf_mem hi (nb_lt h))))
+      (fun x hx _ => (dblk h hfpf hx).2.2.1))
       fun _ h => .inl h
     · rwa [Nat.mod_eq_of_lt (by omega)] at u0
     · rwa [Nat.mod_eq_of_lt np.isLt] at u8
