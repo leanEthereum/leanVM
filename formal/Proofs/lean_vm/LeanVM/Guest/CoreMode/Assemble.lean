@@ -256,8 +256,8 @@ reference, `XTrace` the tree track along a node's run) (`EndExecHonest` the theo
 `ExecGaps`, for a node within the deployed limits whose children the guest program accepts, and for
 every node within them `NodeRelation` admits), and `EndExecCore*` the core route at the honest
 instances (`Core` each frame an honest instance, `CoreRes` and `CoreResAll` the residual families,
-then a family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreLk` the linked streams, `CoreFn` the predicates of a function's own
-entries; a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreDa` `da_pad`,
+then a family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreLk` the linked streams, `CoreFn` the predicates of a
+function's own entries; a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreDa` `da_pad`,
 `EndExecCoreMono` `child_claim_list_mono`, are in its `CoreMode/Fn/<f>/`). The rest are named for
 what they prove: `EndExec` the final chain, `EndExecParts` the prologue's and the reference's fields
 discharged, `EndExecPro` the prologue, `EndExecEntry` the entries distinct, `EndExecJumpCells` the
