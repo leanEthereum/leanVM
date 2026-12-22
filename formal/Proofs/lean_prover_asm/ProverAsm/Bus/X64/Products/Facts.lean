@@ -806,6 +806,30 @@ theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex
   rw [inRange_iff hnw] at hxr
   omega
 
+/-- **No constant's byte was the runtime's or unmapped at the entry** (`RodataSafe`): so none is in a block
+the runtime hands out during the call (`NewBlk`), the inputs of `next_level`'s job among them. -/
+theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : σ0.own x ∨ Unm m0 x) : ¬RodataBytes x := by
+  rintro ⟨r, hr, hxr⟩
+  obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  rcases hx with h | h
+  · exact (hno i hi).1 h
+  · have := hm i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **`next_level`'s inputs are none of the constants' bytes** when they lie in blocks the runtime handed out
+during the call: the dispatch site's obligation of `NextLevelJobSpec`. -/
+theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2)
+    {inputs : BitVec 64 → Prop} (hin : ∀ p, inputs p → InRegions bs p) : ∀ p, inputs p → ¬RodataBytes p := by
+  intro p hp
+  obtain ⟨b, hb', hpb⟩ := hin p hp
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hpb
+  exact not_rodata hpre ((hb b hb').2.2 i hi).1
+
 /-- **The transcript across writes to the stack.** -/
 theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hk : Kept d d') {R : BitVec 64 → Prop}
