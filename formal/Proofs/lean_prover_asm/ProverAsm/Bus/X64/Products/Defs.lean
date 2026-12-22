@@ -240,10 +240,12 @@ def FamsSpec [Host] (S : Nat) : Prop :=
 /-! ## `vertical::message`'s task -/
 
 /-- The task's environment at `env`: the word of the groups' count, the `SplitEq`'s address, the
-identity's runs and the rows as slices (an address and a length each). -/
+identity's runs and the rows as slices (an address and a length each); the env block and the count's
+word not wrapping. -/
 def VMessageEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (values : Array E)
     (ones : List (Nat × Nat)) (eq : SplitEq) : Prop :=
   ∃ g e op vp : BitVec 64, PtrAt d env g ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) op ∧
+    NoWrap env 48 ∧ NoWrap g 8 ∧
     UsizeAt d (off env 24) ones.length ∧ PtrAt d (off env 32) vp ∧ UsizeAt d (off env 40) values.size ∧
     UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At R d e eq ∧ RangesAt d op ones ∧
     EsAt d vp values.toList
