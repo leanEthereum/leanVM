@@ -10,7 +10,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Contract
 `Flushes` whose `push` holds one element in a buffer of capacity `1` (full, so `grow_one` runs on it) and whose
 `pull` holds none in a buffer of capacity `2`, both buffers live heap blocks; the moved `Vec`s 24 zero bytes each;
 64 bytes of stack. The runtime is one whose invariant always holds, owning nothing, the two buffers its live
-blocks; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `0`, holding `0`). The memory is
+blocks; the labels are `ProverAsm.Witness.Commit`'s (every runtime GOT slot at `8 j`, holding `0`). The memory is
 the bytes of a list of apart regions (`storeAll`), whose layout is checked once (`layOk`).
 -/
 
@@ -32,7 +32,7 @@ abbrev rsp : BitVec 64 := 0x70000
 /-- The regions: the GOT slot, the stack and the return address, the `Flushes`' six words, the moved `Vec`s, the
 two buffers. -/
 def ents : List Ent := [
-  (0, 8, z 8), (rsp - BitVec.ofNat 64 64, 72, z 72),
+  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72),
   (fl, 8, w 1), (off fl 8, 8, w 0x20000), (off fl 16, 8, w 1),
   (off fl 24, 8, w 2), (off (off fl 24) 8, 8, w 0x21000), (off (off fl 24) 16, 8, w 0),
   (0x11000, 24, z 24), (0x12000, 24, z 24), (0x20000, 24, z 24), (0x21000, 48, z 48)]
@@ -69,13 +69,9 @@ theorem stackOk : StackOk m 64 :=
   ⟨by decide, by decide, mapped_of (hold 1 (by decide)) 72 (by decide)⟩
 
 theorem gotSlots : GotSlots σ dm :=
-  gotSlots_at (g := 0) (v := 0) (by decide +kernel) (by decide +kernel)
-    ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0' 0 (by decide) 8 (by decide)).trans (by decide)⟩
+  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
+    (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
     (by decide) (fun _ h ↦ h) (by decide)
-where
-  word0' (i : Nat) (hi : i < ents.length) (n : Nat) (hn : n ≤ ents[i].2.2.length) :
-      wordOf dm ents[i].1 n = ((List.range n).map fun k ↦ (ents[i].2.2.getD k 0).toNat * 256 ^ k).sum :=
-    wordOf_base (hold i hi) n hn
 
 /-- **`Flushes::pair`'s precondition holds**, with 64 bytes of stack. -/
 theorem pair_pre : PairPre rt 64 σ bP bL 1 0 m := by
@@ -94,12 +90,13 @@ theorem pair_pre : PairPre rt 64 σ bP bL 1 0 m := by
     rcases hb with rfl | rfl
     · exact ⟨mapped_of (hold 10 (by decide)) 24 (by decide), noWrap_of (by decide), by decide⟩
     · exact ⟨mapped_of (hold 11 (by decide)) 48 (by decide), noWrap_of (by decide), by decide⟩
-  · rw [show gotAddr l = 0 from (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = 0) l hl] at h
-    simp only [scratchRet, InRange] at h
+  · rw [gotAddr_dm l hl] at h
+    have hj := runtimeSyms_idxOf_lt l hl
     revert h
+    generalize runtimeSyms.idxOf l = j at hj ⊢
     have : i < 8 := hi
-    show ¬((0#64 + BitVec.ofNat 64 i - (rsp - BitVec.ofNat 64 64)).toNat < 72)
-    interval_cases i <;> decide
+    show ¬((BitVec.ofNat 64 (0 + 8 * j) + BitVec.ofNat 64 i - (rsp - BitVec.ofNat 64 64)).toNat < 72)
+    interval_cases j <;> interval_cases i <;> decide
   · rw [show bP.block 24 ++ bL.block 24 = [(0x20000#64, 24), (0x21000#64, 48)] by decide] at hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl
@@ -111,7 +108,7 @@ theorem pair_pre : PairPre rt 64 σ bP bL 1 0 m := by
     exact ⟨show ∀ r ∈ L, r.1.toNat + r.2 ≤ 2 ^ 64 by decide,
       show List.Pairwise (fun a b : BitVec 64 × Nat ↦ a.1.toNat + a.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ a.1.toNat) L
         by decide⟩
-  · exact gotApart_at (g := 0) (by decide +kernel) (by decide) (by decide) (by decide)
+  · exact gotApart_at gotAddr_dm (by decide) (by decide) (by decide)
 
 end ProverAsm.Witness.Pair
 
