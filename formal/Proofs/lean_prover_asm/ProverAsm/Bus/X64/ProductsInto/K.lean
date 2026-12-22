@@ -172,6 +172,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
     (hBrs : B.rs.take 5 = baseRs) (hBb : B.bounds = alignB)
     (hg19 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 19 = g 19)
     (hg20 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 20 = g 20)
+    (hg22 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 22 = g 22)
     (hP' : ∀ d2 : MachineData, Base S cur m0 g d2 →
       SameOutside st.data.dmem d2.dmem (fun q => scratch m0 S q) →
       (∀ q, ¬InRange (g 20 + BitVec.ofNat 64 ro) 192 q → (g 20).toNat - 8 ≤ q.toNat →
@@ -182,7 +183,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [] [] (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) B P' g' st2) st1 := by
+      (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) B P' g' st2 ∧ g' 22 = g 22) st1 := by
   obtain ⟨-, -, -, h3, -⟩ := regions_base (k := k) (c := A) (by rw [hc]; rfl) g st.data
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -235,7 +236,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
   refine Eventually.mono (At2.call hA hm hpc (hk a b c d) hPc hi (B := B) (H' := Hout cur m0)
     (P' := P') (σ := σ) (res := []) (resM := []) (p := 5) (lim := dirtyB)
     (clim := [(3, ro, ro + 192)]) (cp := []) (Rc := scratch st1.data Sk) hok
-    fun st2 hq => ?_) fun st2 h => ⟨_, h⟩
+    fun st2 hq => ?_) fun st2 h => ⟨_, h, hg22 _⟩
   obtain ⟨hdf2, hx, hso, hsaved⟩ := hq
   have hdst : ∀ {q : BitVec 64}, InRange (reg st1.data .rdi) 192 q →
       (g 20).toNat + ro ≤ q.toNat ∧ q.toNat < (g 20).toNat + ro + 192 := fun h => by
@@ -278,7 +279,8 @@ theorem mc_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g' st' ∧ g' 22 = g 22)
+      st := by
   have hP := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -301,7 +303,7 @@ theorem mc_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
     (hreg .rdi 64 rfl) (hreg .rsi 448 rfl) (hreg .rdx 640 rfl) (hreg .rcx 832 rfl)
     (hreg .r8 1024 rfl) hrsp ⟨hops 0 (by decide), hops 1 (by decide), hops 2 (by decide),
       hops 3 (by decide)⟩ (by decide +kernel) (σ := []) (by decide +kernel) (by decide +kernel) rfl rfl
-    (fun d2 => by rw [hgC]) (fun d2 => by rw [hgC]) fun d2 hB2 hs2 hkeep hx _ => ?_
+    (fun d2 => by rw [hgC]) (fun d2 => by rw [hgC]) (fun d2 => by rw [hgC]) fun d2 hB2 hs2 hkeep hx _ => ?_
   rw [hgC d2]
   refine ⟨fresh2_none (by decide), fun q hq => ?_, ⟨hB2, hP.blk, hP.nbw, hP.r14,
       hP.rows.frame hs2 (fun a h ho => out_not_scratch0 hpre ho h) hpre, fun j hj => ?_, hx⟩⟩
@@ -325,7 +327,8 @@ theorem k1_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g' st' ∧ g' 22 = g 22)
+      st := by
   have hP := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK1 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -365,7 +368,7 @@ theorem k1_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
     (hreg .rdi 256 rfl) (hreg .rsi 448 rfl) (hreg .rdx 640 rfl) (hreg .rcx 832 rfl)
     (hreg .r8 1024 rfl) hrsp ⟨hops 0 (by decide), hops 1 (by decide), hops 2 (by decide),
       hops 3 (by decide)⟩ (by decide +kernel) (σ := [(26, outAt)]) (by decide +kernel)
-    (by decide +kernel) rfl rfl (fun _ => rfl) (fun _ => rfl) fun d2 hB2 hs2 hkeep hx hk02 => ?_
+    (by decide +kernel) rfl rfl (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) fun d2 hB2 hs2 hkeep hx hk02 => ?_
   have hb5 : (k2.regions (gC [(26, outAt)] [] [] (k1.envAt k g st.data) d2))[5]? =
       some (reg m0 .rdx + BitVec.ofNat 64 (384 * (g 22).toNat), 384) := by
     rw [← hout]; rfl

@@ -72,7 +72,8 @@ theorem out_end_beq (hpre : PIPre S cur m0) {i : Nat} (hi : i ≤ cur.length / 4
 theorem t_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st') ∨ Done S cur m0 st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st' ∧ g' 27 = g 27) ∨
+        Done S cur m0 st') st := by
   have hP := hA.p
   have hB := hP.toBase
   obtain ⟨h4, h2, h3r, h5r, hl24⟩ := lens_of hpre hA.fixed
@@ -174,7 +175,7 @@ theorem t_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g
         htal _)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨⟨hM, (hm.df).trans hB.df, hB.loc, hB.ret⟩, hi, hP.r9, hP.rbx, ?_, g34, g35,
-        hP.rows.frame hs (fun a h ho => out_not_scratch0 hpre ho h) hpre⟩⟩)
+        hP.rows.frame hs (fun a h ho => out_not_scratch0 hpre ho h) hpre⟩, rfl⟩)
     · -- the row's tuple and its output, new at the edge
       intro r hr bb n hb
       have hlt : ∀ r2 b2 n2, (b.regions (gOf σT2 (t.envAt k g st.data)))[r2]? = some (b2, n2) →

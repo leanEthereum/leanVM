@@ -266,7 +266,8 @@ or the return. -/
 theorem k2_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g' st') ∨
+      (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g' st' ∧
+        (g' 22).toNat = (g 22).toNat + 1) ∨
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st') ∨
       Done S cur m0 st') st := by
   have hP := hA.p
@@ -334,7 +335,7 @@ theorem k2_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {
     refine .done _ (.inl ⟨_, hA.next (B := o) hm hpc (σ := σO2) (p := 5) (lim := limK2)
       (by decide +kernel) ?_ ?_ (alignB_ok (c := o) (g := gOf σO2 (k2.envAt k g st.data)) rfl hB.loc h19 htal _) ?_
       ⟨⟨hM, (hm.df).trans hB.df, hB.loc, hB.ret⟩, by rw [g22]; omega, hP.nbw, by rw [g24, g22], ?_,
-        by rw [g22]; exact hrw⟩⟩)
+        by rw [g22]; exact hrw⟩, g22⟩)
     · -- the block's inputs
       intro r hr bb n hb
       have hb5 : (o.regions (gOf σO2 (k2.envAt k g st.data)))[5]? = some (reg m0 .rdi + BitVec.ofNat 64 (1536 * ((g 22).toNat + 1)), 1536) := by

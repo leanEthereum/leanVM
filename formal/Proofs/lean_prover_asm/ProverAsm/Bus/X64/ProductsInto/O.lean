@@ -69,7 +69,7 @@ theorem o_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (h
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g' st' ∧ g' 22 = g 22) st := by
   have hP := hA.p
   have hB := hP.toBase
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨rfl, trivial⟩ ?_
@@ -137,7 +137,7 @@ theorem o_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (h
   refine Eventually.mono (At2.call hA hm hpc hcpy hPc rfl (B := mc) (H' := Hout cur m0)
     (P' := Pmc S cur m0) (σ := []) (res := []) (resM := []) (p := 5) (lim := dirtyB)
     (clim := [(3, 1984, 3520)]) (cp := []) (Rc := scratch st1.data Sm) (by decide +kernel)
-    fun st2 hq => ?_) fun st2 h => ⟨_, h⟩
+    fun st2 hq => ?_) fun st2 h => ⟨_, h, rfl⟩
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hscr⟩, hkept⟩, hdf2⟩ := hq
   -- what changed: the destination and `memcpy`'s scratch
   have hch : ∀ a, ¬InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat a → ¬scratch st1.data Sm a →
