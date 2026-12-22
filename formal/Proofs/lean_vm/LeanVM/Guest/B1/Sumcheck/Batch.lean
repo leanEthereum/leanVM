@@ -152,7 +152,7 @@ private theorem meaningBatchSumcheck_iff (n : ℕ) (rd : Reader) (fs0 msgs runni
 /-- **`batch_sumcheck`'s core IR is its meaning.** -/
 theorem batch_sumcheck_holds : batch_sumcheck_Spec := by
   intro rd args rets
-  rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl)]
+  rw [rel_iff_fnSem find% «batch_sumcheck__L23»]
   by_cases h : ∃ fs0 msgs running point, args = [fs0, msgs, running, point]
   · obtain ⟨fs0, msgs, running, point, rfl⟩ := h
     refine Iff.trans ?_ (meaningBatchSumcheck_iff 22 rd fs0 msgs running point rets).symm
