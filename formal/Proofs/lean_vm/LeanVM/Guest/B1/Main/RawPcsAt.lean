@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawPcsData
+public import LeanVM.Guest.B1.Pcs.InterfaceC
 public import LeanVM.Guest.B1.Main.LoopPcs
 public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
 public import LeanVM.Guest.Budget.BoundedL
@@ -24,7 +25,6 @@ import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Digest.CoverComplete
 import LeanVM.Guest.B1.Digest.LoopComplete
-import LeanVM.Guest.ClaimCells
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -361,33 +361,6 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P cv nrx nrs tb op s oj
     · exact ⟨op + j + 0, by rw [hσ, p1, limb0_gen_pow_mul], Or.inr (Or.inl hreg.2.1)⟩
     · exact ⟨op + j + 1, by rw [hσ, p2, limb0_gen_pow_mul], Or.inr (Or.inl hreg.2.2)⟩
 
-/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
-theorem lpChain_complete {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ → List E}
-    {T : ℕ → ℕ → Reader → Tree → Prop} {K : ℕ → ℕ} {nk : ℕ}
-    (hstep : ∀ t c Bt, c + 1 + t = nk →
-      (c + 1 < nk → CompleteAtLR fs cert k g Lin (argsOf (c + 1)) (Returns []) (T t (c + 1)) (· ≤ Bt)) →
-      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c)
-        (· ≤ fs g + (if c + 1 < nk then Bt else fs (tailKey g)) + K c)) :
-    ∀ c < nk, CompleteAtDTBR fs cert k g Lin (argsOf c) (Returns []) (T (nk - c) c)
-      (loopChainB fs g K (nk - c - 1) c) := by
-  have key : ∀ t c, c + 1 + t = nk →
-      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c) (· ≤ loopChainB fs g K t c) := by
-    intro t
-    induction t with
-    | zero =>
-      intro c hc
-      refine (hstep 0 c 0 hc fun h => absurd h (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
-        fun _ _ ht => ht
-      simp only [loopChainB, show ¬ c + 1 < nk by omega, ↓reduceIte]
-    | succ t ih =>
-      intro c hc
-      refine (hstep (t + 1) c _ hc fun _ => ih (c + 1) (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
-        fun _ _ ht => ht
-      simp only [loopChainB, show c + 1 < nk by omega, ↓reduceIte]
-  intro c hc
-  rw [show nk - c = nk - c - 1 + 1 by omega]
-  exact (key (nk - c - 1) c (by omega)).toDTBR
-
 /-- **`main_loop5` is complete within its chain's words, placed, its trees exposed**: each statement's slot marked, its `verify_lean_pcs_statement` within its bound, its claims multiplied into the chain. -/
 theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P cv nrx nrs tb op : ℕ} {tabs : E}
     {slot opened cnt : ℕ → ℕ} {Pps : Reader → ℕ → Tree → Prop} (hnrp : nrp < 2 ^ 34) (hP : P ≤ 2 ^ 23)
@@ -400,7 +373,7 @@ theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P cv nrx nrs tb 
     ∀ j < nrp, CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» Lin (lpArgsAt j nrp P cv nrx nrs tb op tabs)
       (Returns []) (fun rd => LpFrom slot (Pps rd) (nrp - j) j)
       (loopChainB fs fn_idx% «main_loop5» Bp (nrp - j - 1) j) :=
-  lpChain_complete fs cert (argsOf := fun j => lpArgsAt j nrp P cv nrx nrs tb op tabs)
+  loopChain_complete fs cert (argsOf := fun j => lpArgsAt j nrp P cv nrx nrs tb op tabs)
     (T := fun t j rd => LpFrom slot (Pps rd) t j)
     fun _ j _ hj htail => (lp_stepAtTBR fs cert hnrp (by omega) hP (hs j (by omega)) (hmem j (by omega))
       (hreg j (by omega)) htail (hPT j (by omega))).mono (fun _ h => h) fun _ _ ht => ht
@@ -433,11 +406,6 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs cv tb op sq : ℕ} 
   exact h
 
 /-! ## Each statement's call from `verify_lean_pcs_statement`'s completeness -/
-
-/-- A leanPCS statement's cells are three. -/
-theorem pcsStatementCells_length (st : LeanPcs.Statement) :
-    (LeanVM.Guest.Prover.pcsStatementCells st).length = pcsCells := by
-  simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, Node.length_pcsStatementBytes]
 
 variable {fs cert}
 

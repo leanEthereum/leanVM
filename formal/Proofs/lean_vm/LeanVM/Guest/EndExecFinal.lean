@@ -165,7 +165,7 @@ end LeanVM.Guest.EndExec
 
 `execGaps : ExecGaps …` is `ExecGaps.ofR` with every proved part: the core route's certificates (`allCerts`, every
 function's `CoreMode.coreCerts`, closed by `assemble` from `CoreMode.coreFacts`: `assembled`, `CoreMode.mainOk_core`,
-with their residuals and termination facts), `main`'s exactness (`Budget.mainExactHyp`), the deployed alignment
+with their residuals and termination facts), `main`'s exactness (`Budget.mainExactHyp`, from `verify_lean_pcs_statement`'s completeness on a raw statement, the hypothesis `PcsStatementComplete` of everything here), the deployed alignment
 and its jumps (`Bridge.alignA`, `Bridge.progAl`, `Bridge.alignA_main`, `alLayout_alignA`, `jumpCells_at`), the
 the computed, witness and allocation hints (`hintComputed_alignA`,
 `extraRef_alignA`, `hintWitness_alignA`, `witCells_alignA`, `pushShape`, `hintAlloc_alignA` on `allocGaps_guest`),
@@ -222,11 +222,13 @@ theorem assembled :
       ResTop allCerts alignA ∧ TermNode allCerts :=
   assemble (A := alignA) CoreMode.coreFacts
 
-/-- **`ExecGaps`**, every proved part wired in. -/
-theorem execGaps :
+/-- **`ExecGaps`**, every proved part wired in, given `verify_lean_pcs_statement` complete on a raw
+statement (`PcsStatementComplete`). -/
+theorem execGaps (hpcsC : PcsStatementComplete) :
     ExecGaps allCerts Fn.«main».modeCert Mode.guestE0 (XOf YFin) (fun _ ↦ ProAt) :=
   have h := assembled
-  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp refRunExists
+  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core (Budget.mainExactHyp hpcsC)
+    (refRunExists hpcsC)
     (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2)
     (hintWitness_alignA (witCells_alignA witPtrRes_guest) pushShape fun _ _ h ↦ h.1)
     (hintComputed_alignA extraRef_alignA)
@@ -240,8 +242,8 @@ theorem execGaps :
       freshOk_guest))
 
 /-- **The executor runs the guest program to completion on the guest's advice.** -/
-theorem honestAdvice_complete : AdviceComplete honestAdvice :=
-  honestExecution_complete_on_accepted_children execGaps
+theorem honestAdvice_complete (hpcsC : PcsStatementComplete) : AdviceComplete honestAdvice :=
+  honestExecution_complete_on_accepted_children (execGaps hpcsC)
 
 /-! ## The statement's witness generation -/
 
@@ -260,10 +262,12 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
   rw [prover_guestAdvice_eq (bytecode := bytecodeWords guestProgram) End.bytecode_length]
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Security/`'s
-`GuestExecutionComplete`, the field `guestExecutionComplete` of `Security.Theorems`. -/
-theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
+`GuestExecutionComplete`, the field `guestExecutionComplete` of `Security.Theorems`, given
+`verify_lean_pcs_statement` complete on a raw statement (`PcsStatementComplete`). -/
+theorem guestExecution_complete_holds (hpcsC : PcsStatementComplete) :
+    Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦
-    let ⟨t, he, hv, hsz⟩ := honestAdvice_complete s w hrel hlim
+    let ⟨t, he, hv, hsz⟩ := honestAdvice_complete hpcsC s w hrel hlim
     ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩
 
 end LeanVM.Guest.EndExec

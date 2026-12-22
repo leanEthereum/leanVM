@@ -105,6 +105,10 @@ theorem low_read {rd : Reader} (hl : LowDef 23 rd) {e : ℕ} (he : e < 2 ^ 23) :
     LoadHolds rd (gen ^ e) 0 ((rd (addressOfIndex e)).getD 0) := by
   rw [gen_pow_eq_ofK]; exact B1.loadHolds_low hl he
 
+/-- A count's pushed word is the generator's power. -/
+theorem gen_pow_count' {n : ℕ} : gen ^ n = LeanVM.Guest.Prover.count n := by
+  rw [LeanVM.Guest.Prover.count, LeanVM.Protocol.Verifier.gpow]
+
 theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
     decide (gen ^ i * word 2 0 + gen ^ n ≠ 0) = decide (i + 1 ≠ n) := by
   rw [word_gen, gen_pow_mul_gen]

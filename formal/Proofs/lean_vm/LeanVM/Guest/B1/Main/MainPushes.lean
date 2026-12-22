@@ -283,9 +283,6 @@ theorem rawXD_slot {i : ℕ} (hi : i < (hRawX s w).length) :
     (w.children.map (·.statement.claims.xmss)) (k := i) (by simpa using hi)
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
-theorem gen_pow_count' {n : ℕ} : gen ^ n = Hints.count n := by
-  rw [Hints.count, LeanVM.Protocol.Verifier.gpow]
-
 /-- **`main_loop3`'s entries are the honest pushes' raw leanXMSS segment**, stream by stream. -/
 theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (d0 : LeanXmssClaim × LeanXmss.Signature) :

@@ -277,7 +277,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
 /-- **`claim_list_digest` on the leanPCS table's declared statements.** -/
 theorem mainGoalClPTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClPTB fs cert fp iv s w SB SK :=
-  mainGoalClTB fs cert fp iv s w listFns3_mem (i := 3) (by omega) (cells := pCells) pCells_bytes pCells_length
+  mainGoalClTB fs cert fp iv s w listFns3_mem (i := 3) (by omega) (cells := pCells) pCells_bytes pcsStatementCells_length
     (pCells_top _) (dups := (pPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl)
     (declared_lt s w hL).2.2 hS
 

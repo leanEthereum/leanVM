@@ -26,6 +26,8 @@ output layout.
 * `frameAddr_of_readsAt`: the run's address atom holds at the honest frame on a memory that holds
   the words behind the address: `shakeLevels_rel`'s hypothesis.
 * `shakePops sibs`: the call's pops, one `pcs_siblings` entry a level.
+* `shake_pops_of_valid`: a valid tree of such a function, its returned run in memory, pops the
+  run's siblings; `shake_window_pops_of_valid`, `shake_part_pops_of_valid`.
 * **`shakeLevels_placedF`**: a function whose body is the template is complete placed at every
   frame pointer, within its frame, returning the address of its run, its tree popping the siblings
   and exact. `shake_window_placedF`, `shake_part_placedF`: the specializations.
@@ -292,32 +294,72 @@ theorem shRun_cons (k levels : ℕ) :
 /-- **A window's or a part's pops**: one `pcs_siblings` entry a level, the sibling's cells. -/
 def shakePops (sibs : List Digest320) : List Pop := sibs.map fun s ↦ ("pcs_siblings", digestSib s)
 
-/-- **The honest frame pops the siblings.** -/
-theorem popsOf_shakeVal (hlen : sibs.length = levels) :
-    popsOf rd (shakeVal k levels node p d sibs) (shakeLevelsA k levels) = shakePops sibs := by
-  have hl : ∀ σ : Val, popsOf rd σ ([.atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1),
-      .atom (.load (.n 3) (.n 0) 2)] : List Stmt) = [] := fun _ ↦ rfl
-  have ht : ∀ σ : Val, popsOf rd σ ([.atom (.frameAddr (.n (shA k levels)) (shRun k levels)),
-      .atom (.copy (.n (shRet k levels)) (.n (shA k levels)))] : List Stmt) = [] := fun _ ↦ rfl
+/-- The body's pops at any frame: each level's hinted cells. -/
+theorem popsOf_shakeLevelsA (σ : Val) :
+    popsOf rd σ (shakeLevelsA k levels) = (List.range levels).flatMap fun r ↦
+      [("pcs_siblings", [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))])] := by
+  have hl : popsOf rd σ ([.atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1),
+      .atom (.load (.n 3) (.n 0) 2)] : List Stmt) = [] := rfl
+  have ht : popsOf rd σ ([.atom (.frameAddr (.n (shA k levels)) (shRun k levels)),
+      .atom (.copy (.n (shRet k levels)) (.n (shA k levels)))] : List Stmt) = [] := rfl
   unfold shakeLevelsA
   rw [popsOf_append, popsOf_append, popsOf_flatten_map, hl, ht, List.nil_append, List.append_nil]
+  exact flatMap_congr_mem fun r _ ↦ popsOf_shLevelT σ k r
+
+/-- **A frame whose hinted cells are the siblings' pops the siblings.** -/
+theorem popsOf_shake_of_sibs {σ : Val} (hlen : sibs.length = levels)
+    (hs : ∀ r < levels, ∀ j < 3,
+      σ (.n (shC k r + j)) = (digestSib (sibs.getD r default)).getD j 0) :
+    popsOf rd σ (shakeLevelsA k levels) = shakePops sibs := by
   have e : ∀ r ∈ List.range levels,
-      popsOf rd (shakeVal k levels node p d sibs) (shLevelT k r) =
-        [("pcs_siblings", digestSib (sibs.getD r default))] := fun r hr ↦ by
+      ([("pcs_siblings", [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))])] :
+        List Pop) = [("pcs_siblings", digestSib (sibs.getD r default))] := fun r hr ↦ by
     have hr' := List.mem_range.mp hr
-    have s0 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr' (j := 0)
-      (by omega)
-    have s1 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr' (j := 1)
-      (by omega)
-    have s2 := shakeVal_sib (k := k) (node := node) (p := p) (d := d) (sibs := sibs) hr' (j := 2)
-      (by omega)
+    have s0 := hs r hr' 0 (by omega)
+    have s1 := hs r hr' 1 (by omega)
+    have s2 := hs r hr' 2 (by omega)
     rw [Nat.add_zero] at s0
-    rw [popsOf_shLevelT, s0, s1, s2]
+    rw [s0, s1, s2]
     rfl
-  rw [flatMap_congr_mem e,
+  rw [popsOf_shakeLevelsA, flatMap_congr_mem e,
     flatMap_single (fun r ↦ ("pcs_siblings", digestSib (sibs.getD r default))), ← hlen,
     map_range_getD (fun s ↦ ("pcs_siblings", digestSib s)) sibs]
   rfl
+
+/-- **The honest frame pops the siblings.** -/
+theorem popsOf_shakeVal (hlen : sibs.length = levels) :
+    popsOf rd (shakeVal k levels node p d sibs) (shakeLevelsA k levels) = shakePops sibs :=
+  popsOf_shake_of_sibs hlen fun _ hr _ hj ↦ shakeVal_sib hr hj
+
+/-- **A valid tree whose returned run is in memory pops the run's siblings**: for a function whose
+body is the template, valid on `[node] ↦ [run]`, on a memory that holds the words of the run from
+`d` along `sibs` behind `run`. -/
+theorem shake_pops_of_valid {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hb : fn.body = shakeLevelsT k levels) (h6 : levels ≤ 6) {t : Tree} {node run : E}
+    (hn : t.name = f) (hv : t.Valid coreProgram rd [node] [run]) (hlen : sibs.length = levels)
+    (hrun : ReadsAt rd run (shakeRunW k levels d sibs)) :
+    t.pops coreProgram rd = shakePops sibs := by
+  have hbody : fn.body = shakeLevelsA k levels ⧺ [.ret [.n (shRet k levels)]] := by rw [hb]; rfl
+  obtain ⟨σ, hpops, -, hr, hA⟩ :=
+    pops_of_valid_atoms hf hbody (shakeLevelsA_atoms k levels) hn hv
+  have hF := hA (.frameAddr (.n (shA k levels)) (shRun k levels)) (by simp [shakeLevelsA])
+  have hc : σ (.n (shRet k levels)) = σ (.n (shA k levels)) :=
+    hA (.copy (.n (shRet k levels)) (.n (shA k levels))) (by simp [shakeLevelsA])
+  have hret : σ (.n (shRet k levels)) = run := by simpa using hr
+  rw [hpops]
+  refine popsOf_shake_of_sibs hlen fun r hr' j hj ↦ ?_
+  have hi : 20 * r + 13 + j < (shakeRunW k levels d sibs).length := by
+    rw [length_shakeRunW]
+    omega
+  have hi' : 20 * r + 13 + j < (shRun k levels).length := by
+    rw [length_shRun]
+    omega
+  have hw := (hrun _ hi).2
+  rw [← hret, hc] at hw
+  have e := hF.2 _ hi' _ hw
+  rw [getElem_shRun k levels hi', shRunCell_sib k hr' hj, ← List.getD_eq_getElem _ 0 hi,
+    shakeRunW_sib h6 hr' hj] at e
+  exact e.symm
 
 /-! ## The functions, placed -/
 
@@ -414,6 +456,24 @@ theorem shake_part_placedF {a : ℕ} (ha : a < 62) (d : Digest320) {sibs : List 
   have h1 : 1 ≤ partLevels a := by unfold partLevels; split_ifs <;> omega
   have h6 : partLevels a ≤ 6 := by unfold partLevels; split_ifs <;> omega
   exact shakeLevels_placedF hf hp hb h1 h6 d hlen nodeE Lin hnode
+
+/-- **A valid tree of `shake_window__L{k}` whose returned run is in memory pops its siblings.** -/
+theorem shake_window_pops_of_valid {k : ℕ} (hk : k < 64) {t : Tree} {node run : E}
+    (hn : t.name = shakeWindowNames.getD k 0) (hv : t.Valid coreProgram rd [node] [run])
+    {d : Digest320} {sibs : List Digest320} (hlen : sibs.length = qw)
+    (hrun : ReadsAt rd run (shakeRunW k qw d sibs)) : t.pops coreProgram rd = shakePops sibs := by
+  obtain ⟨fn, hf, -, hb⟩ := shake_window_fn hk
+  exact shake_pops_of_valid hf hb (by decide) hn hv hlen hrun
+
+/-- **A valid tree of `shake_part__L{a}` whose returned run is in memory pops its siblings.** -/
+theorem shake_part_pops_of_valid {a : ℕ} (ha : a < 62) {t : Tree} {node run : E}
+    (hn : t.name = shakePartNames.getD a 0) (hv : t.Valid coreProgram rd [node] [run])
+    {d : Digest320} {sibs : List Digest320} (hlen : sibs.length = partLevels a)
+    (hrun : ReadsAt rd run (shakeRunW (partBits a) (partLevels a) d sibs)) :
+    t.pops coreProgram rd = shakePops sibs := by
+  obtain ⟨fn, hf, -, hb⟩ := shake_part_fn ha
+  have h6 : partLevels a ≤ 6 := by unfold partLevels; split_ifs <;> omega
+  exact shake_pops_of_valid hf hb h6 hn hv hlen hrun
 
 end
 end LeanVM.Guest.B1.Pcs

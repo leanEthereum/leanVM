@@ -82,13 +82,13 @@ depth `cd`: `xi = g^j`, the records of the `j` paths `ws` before it lie in `link
 whose windows pointer is `0`, and the path's record at `rec` holds its position's windows, its
 row's fold and its leaf's node. The record with the windows pointer `0` is what makes a path
 before exist under every tie but the first: each of them loads through the previous record's
-windows. A level walks fewer than `2^34` paths (`small`), so the witness reads a hinted owner's
-exponent off the word (`Main.gLog`). -/
+windows. A level walks fewer than `512` paths (`small`), so the witness reads a hinted owner's
+exponent off the word by a logarithm bounded there (`idxLog`). -/
 structure PathPre (w cd : ℕ) (rd : Reader) (leaf rec prev links xi tabs : E) (j : ℕ)
     (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E) : Prop where
   len : ws.length = j
   hxi : xi = gen ^ j
-  small : j < 2 ^ 34
+  small : j < 512
   hrec : rec = pathRecPtr links j
   hprev : prev = links * gen ^ (pcsRec * j)
   first : LoadHolds rd links recWins 0

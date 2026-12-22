@@ -27,6 +27,8 @@ at an address the callee's frame pointer names.
 
 * `atomsOf`, `popsOf`: a block's atoms and the entries they pop, with `popsOf_append`,
   `popsOf_flatten_map`, `popsOf_eq_nil`.
+* `pops_of_valid_atoms`: a valid tree of such a function is one node, which pops its atoms'
+  entries at a valuation satisfying them.
 * `PopsExact ps`: the tree's predicate of these lemmas: it pops `ps` stream by stream and every
   node is exact.
 * **`runLeaf_placedF`**: such a function is complete placed at every frame pointer `fp`, within
@@ -166,6 +168,40 @@ theorem noAlloc_of_all {ss : List Stmt} (h : (atomsOf ss).all (fun a ↦ !atomAl
     {a : Atom} (ha : Stmt.atom a ∈ ss) : atomAllocB a = false := by
   have := List.all_eq_true.mp h a (mem_atomsOf.mpr ha)
   simpa using this
+
+/-! ## A valid tree of a block of atoms -/
+
+/-- **A valid tree of a function whose body is atoms and a return is one node**, at a valuation
+that holds its arguments and results and satisfies its atoms: it pops its atoms' entries. -/
+theorem pops_of_valid_atoms {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    {ss : List Stmt} {vs : List V} (hb : fn.body = ss ⧺ [.ret vs]) (hss : AllAtoms ss) {t : Tree}
+    {rd : Reader} {args rets : List E} (hn : t.name = f)
+    (hv : t.Valid coreProgram rd args rets) :
+    ∃ σ : Val, t.pops coreProgram rd = popsOf rd σ ss ∧ fn.params.map σ = args ∧
+      vs.map σ = rets ∧ ∀ a, Stmt.atom a ∈ ss → a.Holds rd σ := by
+  cases t with
+  | phantom => exact hv.elim
+  | node g σ bufs kids =>
+    obtain ⟨fn', hf', hp, es, vs', hwk, hr, hes, hk⟩ := hv
+    simp only [Tree.name] at hn
+    subst hn
+    rw [hf, Option.some.injEq] at hf'
+    subst hf'
+    have hbody : fn.body = (atomsOf ss).map Stmt.atom ++ [.ret vs] := by rw [map_atomsOf hss, hb]
+    have hw : walk σ fn.body = .ret ((atomsOf ss).map Ev.atom) vs := by
+      rw [hbody]
+      exact Memory.walk_atoms σ _ vs
+    rw [hw, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    obtain ⟨rfl, rfl⟩ := hwk
+    rw [Memory.calls_atoms] at hk
+    cases kids with
+    | cons _ _ => exact hk.elim
+    | nil =>
+      have hk0 : Tree.popsKids coreProgram rd [] = [] := rfl
+      refine ⟨σ, ?_, hp, hr, fun a ha ↦ hes (.atom a) (List.mem_map_of_mem (mem_atomsOf.mpr ha))⟩
+      rw [Tree.pops_node hf hw, hk0, splice_nil_of_calls _ (Memory.calls_atoms _),
+        Digest.vp_evPops_atoms]
+      rfl
 
 /-! ## The tree's predicate -/
 

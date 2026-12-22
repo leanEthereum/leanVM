@@ -26,7 +26,7 @@ is linear in the counts of `work`, each child charged at most at the largest ope
 (`nodeWeight`); the coverage table is `coverageSlots`
 (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le_coverageSlots`, the
 sub-multisets of `SignatureClaimsHeld` and `PcsStatementsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each opcode's instructions at most
-`2^instrLog op` (`words_le`, `instrs_le`: a raw leanPCS statement is charged with its openings, at least one, and an opening's weight `rawPcsWeight` is read by unfolding it, as the other items' are), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
+`2^instrLog op` (`words_le`, `instrs_le`: a raw leanPCS statement is charged with its openings, at least one, and an opening's weight `rawPcsWeight` is read by unfolding it, as the other items' are, and a statement's and an opening's counts by unfolding `Count.pcsStmtW`, `pcsClaimW`, `pcsStmtC`, `pcsClaimC` to their kernel literals), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
 (`steps_le`), what the executor's completeness on the guest needs
 (`EndExec.execute_guest_complete`) with the coverage table below `2^23` (`GuestLimits.of_limits`,
 `Limits.lean`).
@@ -113,7 +113,8 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
-  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, wordsLog] at hb ⊢
+  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, wordsLog, Count.pcsStmtW,
+    Count.pcsBaseW, Count.pcsClaimW] at hb ⊢
   omega
 
 /-- **The deployed budget's instructions of each opcode within the deployed limits**, a child charged
@@ -133,7 +134,8 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (childShape_le_childMax op)
   cases op <;>
     simp only [End.Linear.eval, Count.deployedInstrs, childMax, cmXor, cmMul, cmSet, cmDeref, cmJump, cmKeccak,
-      instrLog] at hb ⊢ <;>
+      instrLog, Count.pcsStmtC, Count.pcsBaseT, Count.pcsClaimC, Count.pcsClaimT, B2C.opIdx,
+      List.getD_cons_zero, List.getD_cons_succ] at hb ⊢ <;>
     omega
 
 /-- **The deployed budget's size within the deployed limits is at most `2^30`.** -/
