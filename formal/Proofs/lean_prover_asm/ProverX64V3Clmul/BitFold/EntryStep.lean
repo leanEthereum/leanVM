@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.BitFold.Glue
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Entry
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `BitFold::new`, x86v3clmul: the entry's step
@@ -61,6 +62,30 @@ public theorem low8_replaceLow (y : BitVec 64) (v : BitVec 8) : low .W8 (y.repla
   rw [show (v.setWidth 64).setWidth 8 = v by simp] at this
   simpa [low, Width.bits] using this
 
+/-- `n_chunks - 8 < 121`, as the code tests it with the literal `-8`: `n_chunks` is `8` to `128`.
+The literal is rewritten to `-8#64` and the cases `n_chunks < 8` are decided, so that no `omega`
+meets `2 ^ 64`. -/
+public theorem nc_range (x : BitVec 64) (hy : (x.ushiftRight 3).toNat = x.toNat / 8)
+    (hr : BitVec.ult (x.ushiftRight 3 + 18446744073709551608#64) 121#64 = true) :
+    8 ≤ x.toNat / 8 ∧ x.toNat / 8 < 129 := by
+  have hneg : (18446744073709551608#64 : BitVec 64) = -8#64 := by decide
+  rw [hneg, ← BitVec.sub_eq_add_neg] at hr
+  generalize x.ushiftRight 3 = y at hr hy
+  by_cases h8 : 8 ≤ y.toNat
+  · have hle : 8#64 ≤ y := by rw [BitVec.le_def]; exact h8
+    have hs : (y - 8#64).toNat = y.toNat - 8 := BitVec.toNat_sub_of_le hle
+    simp only [BitVec.ult, decide_eq_true_eq, hs] at hr
+    have h121 : (121#64).toNat = 121 := rfl
+    rw [h121] at hr
+    omega
+  · exfalso
+    have hy' : y = BitVec.ofNat 64 y.toNat := (BitVec.ofNat_toNat _ _).trans (BitVec.setWidth_eq _)
+      |>.symm
+    generalize hn : y.toNat = n at hy' h8
+    subst hy'
+    revert hr
+    interval_cases n <;> decide
+
 /-- **The row's checks**: a length a multiple of eight, `n_chunks` one of `chunkCounts`. -/
 public theorem rows_of_conds [Kraken.Labels] {env : Env} (h2 : rangeC.eval env = false)
     (h3 : popC.eval env = false) (h4 : alignC.eval env = false) :
@@ -85,10 +110,7 @@ public theorem rows_of_conds [Kraken.Labels] {env : Env} (h2 : rangeC.eval env =
     simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   refine ⟨h8, ?_⟩
   have hlt := x.isLt
-  have hrange : 8 ≤ x.toNat / 8 ∧ x.toNat / 8 < 129 := by
-    simp only [BitVec.ult, decide_eq_true_eq, BitVec.toNat_add, hy] at hr
-    simp only [BitVec.toNat_ofNat] at hr
-    omega
+  have hrange := nc_range x hy hr
   refine rows_of_nc (n := x.toNat / 8) ?_ hrange
   have hx : (x.toNat / 8).toUInt64.toBitVec = x.ushiftRight 3 := by
     apply BitVec.eq_of_toNat_eq
