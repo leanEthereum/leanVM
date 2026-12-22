@@ -112,19 +112,13 @@ def F192x8.mulUnreduced (x y : F192x8) : Prod8 :=
 def F192x8.mulBaseUnreduced (x : F192x8) (k : F64x8) : Prod8 :=
   ⟨fun h ↦ FieldLanes.Mixed4.zero.add (x.half h) (k.half h)⟩
 
-/-- `vpermq` (`_mm256_permute4x64_epi64::<IMM>`, Intel SDM): qword `i` of the result is qword
-`IMM[2i+1:2i]` of `a`. Kraken parses `vpermq` but gives it no semantics yet; this is the
-instruction's lane form. -/
-def permute4x64 (imm : Nat) (a : BitVec 256) : BitVec 256 :=
-  BitVec.ofLanes .W256 .W64 fun i ↦ a.lane 64 ((imm >>> (2 * i.val)) % 4)
-
 /-- `even_odd`'s `split`: per plane, `vpunpcklqdq` (or `vpunpckhqdq`) of the halves' planes, then
-`vpermq` by `0xD8`. -/
+`vpermq` by `0xD8` (Kraken's `BitVec.permuteQwords`). -/
 def F192x8.split (x : F192x8) : FieldLanes.F192x4 × FieldLanes.F192x4 :=
   let lo := (x.half 0).regs
   let hi := (x.half 1).regs
-  (⟨fun k ↦ permute4x64 0xD8 (BitVec.unpack (w := .W256) .W64 false (lo k) (hi k))⟩,
-    ⟨fun k ↦ permute4x64 0xD8 (BitVec.unpack (w := .W256) .W64 true (lo k) (hi k))⟩)
+  (⟨fun k ↦ BitVec.permuteQwords (w := .W256) (BitVec.unpack (w := .W256) .W64 false (lo k) (hi k)) 0xD8#8⟩,
+    ⟨fun k ↦ BitVec.permuteQwords (w := .W256) (BitVec.unpack (w := .W256) .W64 true (lo k) (hi k)) 0xD8#8⟩)
 
 /-- `F192x8::even_odd` (`f192x8.rs:387`): `([a0, a2, a4, a6, b0, b2, b4, b6],
 [a1, a3, a5, a7, b1, b3, b5, b7])`. -/
@@ -292,9 +286,12 @@ theorem Prod8.reduce_eq (p : Prod8) : p.reduce = ∑ j : Fin 8, p.get j := by
   simp only [e]
   abel
 
-theorem lane_permute4x64 (imm : Nat) (a : BitVec 256) (i : Nat) (hi : i < 4) :
-    (permute4x64 imm a).lane 64 i = a.lane 64 ((imm >>> (2 * i)) % 4) := by
-  rw [permute4x64, Lanes.lane_ofLanes .W256 .W64 _ _ i hi]
+/-- Qword `i` of `vpermq` on a `ymm` value: qword `imm[2i+1:2i]` of `a`. -/
+theorem lane_permute4x64 (imm : BitVec 8) (a : BitVec 256) (i : Nat) (hi : i < 4) :
+    (BitVec.permuteQwords (w := .W256) a imm).lane 64 i =
+      a.lane 64 ((imm.toNat >>> (2 * i)) % 4) := by
+  rw [BitVec.permuteQwords, Lanes.lane_ofLanes .W256 .W64 _ _ i hi]
+  simp only [show i / 4 = 0 by omega, show i % 4 = i by omega, Nat.mul_zero, Nat.zero_add]
 
 /-- Qword `i` of a plane of `split`'s first half: lane `2i` of the eight. -/
 theorem lane_split_fst (x : F192x8) (k : Fin 3) (i : Fin 4) :
@@ -302,7 +299,7 @@ theorem lane_split_fst (x : F192x8) (k : Fin 3) (i : Fin 4) :
       ((x.half (hi8 ⟨2 * i.val, by omega⟩)).regs k).lane 64 (lo8 ⟨2 * i.val, by omega⟩) := by
   simp only [F192x8.split]
   rw [lane_permute4x64 _ _ _ i.isLt, Lanes.lane_unpack (w := .W256) _ _ _ _ _ (by
-    show (0xD8 >>> (2 * i.val)) % 4 < 4; omega)]
+    show ((0xD8#8 : BitVec 8).toNat >>> (2 * i.val)) % 4 < 4; omega)]
   fin_cases i <;> rfl
 
 /-- Qword `i` of a plane of `split`'s second half: lane `2i + 1` of the eight. -/
@@ -312,7 +309,7 @@ theorem lane_split_snd (x : F192x8) (k : Fin 3) (i : Fin 4) :
         (lo8 ⟨2 * i.val + 1, by omega⟩) := by
   simp only [F192x8.split]
   rw [lane_permute4x64 _ _ _ i.isLt, Lanes.lane_unpack (w := .W256) _ _ _ _ _ (by
-    show (0xD8 >>> (2 * i.val)) % 4 < 4; omega)]
+    show ((0xD8#8 : BitVec 8).toNat >>> (2 * i.val)) % 4 < 4; omega)]
   fin_cases i <;> rfl
 
 /-- **`even_odd`'s first output**: lane `i` of half `0` is `a`'s lane `2i`, of half `1` `b`'s. -/
