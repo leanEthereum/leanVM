@@ -82,7 +82,10 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     buf ≠ 0 ∧ (buf, 24 * N) ∈ σ'.live ∧
     (∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨
       D (buf + BitVec.ofNat 64 i)) ∧
-    ∃ lines', DispAt X σ' lines' m'.dmem
+    (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+    ∃ lines', DispAt X σ' lines' m'.dmem ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+        σ.own p ∨ (m.dmem.get? p).isNone ∨ D p)
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/
