@@ -31,6 +31,27 @@ def dropWords : List Write :=
   [⟨0, 1048, 8, .var 70⟩, ⟨0, 1056, 8, .var 71⟩, ⟨0, 1072, 8, .var 72⟩, ⟨0, 1080, 8, .var 73⟩,
     ⟨0, 80, 8, .var 39⟩, ⟨0, 168, 8, .var 43⟩, ⟨0, 488, 8, .var 35⟩, ⟨0, 16, 8, .var 36⟩]
 
+/-- `open`'s stack arguments' region (`8`, ghost `75`): the `32` bytes below the frame's region, where
+the code pushes `&at_instance`, `&eq` and `&claim` and the call its return address. A leaf names
+them by RSP's offsets in the frame's region (`ptr 0 (-8)` …), which the aliases place there. -/
+def argAliases : List (Sym × Nat × Int) :=
+  [(.ptr 0 (-8), 8, 24), (.ptr 0 (-16), 8, 16), (.ptr 0 (-24), 8, 8)]
+
+/-- The words `open`'s arguments are loaded from: `&out` (code `536`), `ps` (`232`), `n_log`
+(`216`), `depth` (`160`), `committed`'s pointer (`464`) and length (`312`), the first claim's
+point's buffer (`8`), the span's tag (`88`). -/
+def openWords : List Write :=
+  dropWords ++ [⟨0, 552, 8, .ptr 1 0⟩, ⟨0, 248, 8, .ptr 3 0⟩, ⟨0, 232, 8, .var 31⟩,
+    ⟨0, 176, 8, .var 30⟩, ⟨0, 480, 8, .var 2⟩, ⟨0, 328, 8, .var 8⟩, ⟨0, 24, 8, .var 38⟩,
+    ⟨0, 104, 8, .lit 2⟩]
+
+/-- **Before `open`'s call** (directive `2032`): RBP the moved `AtInstance` (code `576`), RBX the
+last claim (code `1032`); the arguments' region born. -/
+def c2032 : Cut2 :=
+  let c := tbase 2032 [(.rbp, .ptr 0 592), (.rbx, .ptr 0 1048)] openWords 2046
+  let c' : Cut2 := { c with rs := c.rs ++ [(75, 32)], born := [8], dirty := c.dirty ++ [(8, 0, 32)] }
+  { c' with toCut := { c'.toCut with aliases := argAliases } }
+
 /-- **After `open`** (directive `2046`): RSP `32` below the frame's (the stack arguments and their
 padding), R12 the first claim's point's buffer, the span disabled (code offset `88`: the tag
 `2`). -/

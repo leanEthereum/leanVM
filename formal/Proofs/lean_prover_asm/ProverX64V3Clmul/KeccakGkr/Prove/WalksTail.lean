@@ -26,6 +26,7 @@ set_option Elab.async false
 
 public section
 
+sym_walk w2032 := run code jt [2046] c2032.i c2032.S
 sym_walk w2046 := run code jt [2049] c2046.i c2046.S
 sym_walk w2049 := run code jt [2053] c2049.i c2049.S
 sym_walk w2053 := run code jt [2058] c2053.i c2053.S
@@ -38,6 +39,17 @@ end
 
 public section
 
+/-- The writes before `open`'s call: the frame (`push %rbp` at its region's first bytes) and the
+arguments' region above the return address; the callee's stack the region's first `8` bytes. -/
+def limO : List (Nat × Nat × Nat) := [(0, 0, 2008), (8, 8, 32)]
+def climO : List (Nat × Nat × Nat) := [(8, 0, 8), cstk]
+theorem e2046 : callOk2 [] [] [] c2032 c2046 8 w2032.S0 limO climO [] = true := by heavy_decide
+/-- The ranges of `c2032`'s writes outside the arguments' region (born, dropped at `c2046`) are
+covered. -/
+theorem e2046_cov : (c2046.dirty ++ [cstk]).all (covered [] (exOf [] []) c2032 c2046) = true := by
+  heavy_decide
+theorem dirty2032 : c2032.dirty = c2046.dirty ++ [(8, 0, 32)] := by heavy_decide
+theorem ww2032 : writesWithin w2032.S0 limO = true := by heavy_decide
 theorem e2049 : callOk2 [] [] [] c2046 c2049 8 w2046.S0 lim0 [cstk] [] = true := by heavy_decide
 theorem e2049_cov : (c2046.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c2046 c2049) = true := by
   heavy_decide
