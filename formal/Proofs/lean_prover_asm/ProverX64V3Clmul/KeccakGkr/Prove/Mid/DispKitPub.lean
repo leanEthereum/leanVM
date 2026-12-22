@@ -91,6 +91,9 @@ structure DispSite where
   callRegs : List (Reg64 × DVal)
   /-- The registers at the dispatch's end. -/
   outRegs : List (Reg64 × DVal)
+  /-- The registers the site's head cut states, in terms of the head's data (`AtHead.regs`), so
+  that `outRegs` may name a value both paths leave (a frame word one path reloads). -/
+  headRegs : List (Reg64 × DVal)
 
 namespace DVal
 
@@ -164,6 +167,7 @@ structure AtHead (K : DispSite) (k : Nat) (c : Call) (A : Cut2)
   cnt : K.nS.eval (DispSite.headEnv c st.data) = BitVec.ofNat 64 n
   nLt : n < 2 ^ 64
   away : Away k c A P g st0 W lines bl σc st.data
+  regs : ∀ r ∈ K.headRegs, reg st.data r.1 = r.2.eval c st.data
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
