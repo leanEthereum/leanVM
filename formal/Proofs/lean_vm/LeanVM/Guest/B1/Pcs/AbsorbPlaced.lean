@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Digest.ClaimChainPlaced
 public import LeanVM.Guest.Budget.PcsHashWords
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.Fwd.PureIn
+public import LeanVM.Guest.Memory.NoWitness
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Common.Find
@@ -38,8 +39,9 @@ their relations on a memory holding the cells and the chain (`absorbLoop_rel`).
 completeness is at the frame pointer (`CompleteAtFBT`): its output layout is the chain's records
 at `fp + fs pcs_absorb`, the returned record the last of them.
 
-* `CompleteAtDTB.toFBTE`, `flat_exact`: tools, the tree of a function exact on every valid path,
-  and the events of a flat body whose computed hints are pinned by the next atom.
+* `CompleteAtDTB.toFBTE`, `CompleteAtFBT.noPops`, `flat_exact`, `range_of_lowDef`: tools, the
+  tree of a function exact on every valid path or without a witness hint, the events of a flat
+  body whose computed hints are pinned by the next atom, and a range check's reads.
 * `absorbChain`, `absorbChain_rec`: the honest chain and its records.
 * `pcs_absorb_pair_completeAt`, `pcs_absorb_loop_completeAt`: the pair and the loop, placed.
 * **`pcs_absorb_completeAt`**: `pcs_absorb` at `p ≤ PCS_MAX_BLOCK_PAIRS` pairs.
@@ -72,6 +74,18 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.toFBTE {κ : ℕ} {f : FnId} {Lin :
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm ↦
     let ⟨t, ht, _⟩ := hr rd hl hm
     ⟨t, ht, every_exact_of_ok he ht.2.1 ht.1⟩⟩
+
+/-- **A function without a witness hint, complete by exact trees, is complete by trees that pop
+nothing and are exact.** -/
+theorem _root_.LeanVM.Guest.B1.CompleteAtFBT.noPops {κ : ℕ} {f : FnId} {Lin : Layout}
+    {args : List E} {Out : List E → Layout → Prop} {B : ℕ} (hw : NoWitG f)
+    (h : CompleteAtFBT fs cert κ f (fun _ ↦ Lin) args (fun _ ↦ Out) exT B) :
+    CompleteAtDTBR fs cert κ f Lin args Out
+      (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) B := fun fp ↦
+  let ⟨n, Lown, rets, Lout, hn, ho, hwi, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hwi, hd, fun rd hl hm ↦
+    let ⟨t, ht, hE⟩ := hr rd hl hm
+    ⟨t, ht, pops_nil_of_noWitness hw ht.2.1 ht.1 rd, hE⟩⟩
 
 /-- **The events of a flat body whose computed hints are pinned by the next atom are exact**,
 where the body holds. -/
@@ -189,6 +203,19 @@ theorem absorbLoop_rel {msg chain : E} {p : ℕ} {cells : List E} (hp0 : p ≠ 0
   obtain ⟨-, h⟩ := (pcs_absorb_loop_iff rd (gen ^ p) msg chain).mpr
     ⟨p, hp, rfl, pairsAt_of_states hl hrd htop hS⟩
   exact h fun h0 ↦ hp0 ((gen_pow_eq_one_iff hp).mp (e_add_eq_zero_iff.mp h0).symm)
+
+/-- **`pcs_absorb`'s relation on the honest memory**: `p ≤ PCS_MAX_BLOCK_PAIRS` pairs of cells with
+zero top limbs at `g^msgE`, and the honest chain at `g^c`, on a memory defined below `2^16`. -/
+theorem absorb_rel_of_chain {msgE c p : ℕ} {cells : List E} (hlow : LowDef 16 rd)
+    (hp : p ≤ pcsMaxBlockPairs) (hl : cells.length = pairCells * p)
+    (hrd : ReadsAt rd (gen ^ msgE) cells) (htop : ∀ x ∈ cells, x.limb 2 = 0)
+    (hz : ReadsAt rd (gen ^ c) (absorbChain cells (p + 1))) :
+    coreProgram.Rel rd fn_idx% «pcs_absorb» [gen ^ msgE, gen ^ p]
+      [gen ^ (c + keccakState * p), gen ^ (msgE + pairCells * p)] := by
+  have h := (pcs_absorb_iff rd _ _).mpr (absorbM_of_pairs (lt_of_le_of_lt hp (by decide))
+    (range_of_lowDef hlow hp (by decide)) (absorbChain_zero hz (by omega))
+    (pairsAt_of_states hl hrd htop fun j hj ↦ absorbChain_rec hz (by omega)))
+  rwa [← pow_add, ← pow_add] at h
 
 /-- **`pcs_absorb`'s loop from `1` to `g^p` is complete, placed**, by an exact tree: the `17 p`
 cells at `g^msgE` and the honest chain's `p + 1` records at `g^c` among the caller's words. -/
