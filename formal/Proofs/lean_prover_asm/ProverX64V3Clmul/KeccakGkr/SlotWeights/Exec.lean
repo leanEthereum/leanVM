@@ -15,7 +15,7 @@ slot), then
 - `eq_table(&point[pack_vars..])` into the frame at `40` (its `Vec`: capacity, pointer, length),
   after the slice check (`slice_index_fail`);
 - `slot_log`: `0` for `depth > 24`, else `64 - lzcnt(25 (24 / depth) - 1)`, the division by
-  `divb` (directive `30`, which the symbolic executor does not run: `step1_divb`);
+  `divb` (directive `30`, which the symbolic executor does not run: lane A's `step_divb`);
 - `malloc(1536 << slot_log)` through its GOT slot (`handle_error` when it fails);
 - the zeroing of the `64 << slot_log` entries, eight a turn (`zC`), the last sixteen by the
   loop's last turn and the unrolled tail;
@@ -54,6 +54,16 @@ def labWords : List Write :=
 /-- The entry: the frame, `out` (24 bytes), the claim (its point's and weights' `Vec`s). -/
 def entryC : Cut2 :=
   Cut2.entry 128 [(Reg64.rdi.idx, 24), (Reg64.rcx.idx, 48)] labs labWords 23 [2, 3, 4, 5]
+
+/-- The slice check's failure (directive `216`): the frame alone, the walk from it reaching
+`slice_index_fail`, which returns (never) to `222`. -/
+def sC : Cut2 where
+  i := 216
+  ret := 222
+  rs := [(17, 136)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+  dirty := [(0, 0, 128)]
 
 def baseRs : List (Nat × Nat) := [(17, 136), (5, 24), (2, 48), (18, 8), (19, 8), (20, 16)]
 
@@ -130,6 +140,7 @@ def loopWords : List Write :=
 /-- The segments' head. -/
 def oC : Cut2 where
   i := 104
+  ret := 215
   rs := baseRs
   regs := [(.rsp, .ptr 0 8), (.r13, .var 28), (.r10, .var 29), (.r11, .var 30), (.r9, .var 31),
     (.r8, .var 32), (.rsi, lenS)]
@@ -147,6 +158,7 @@ def iRegs (r14 : Sym) : List (Reg64 × Sym) :=
 /-- The weights' head: `eq[segment]` (region 6), `weights[j]` (7), the output's entry (8). -/
 def iC : Cut2 where
   i := 115
+  ret := 215
   rs := baseRs ++ [(33, 24), (36, 24), (37, 24)]
   born := [6, 8]
   regs := iRegs (.var 34)
@@ -194,7 +206,8 @@ def xC : Cut2 where
 
 end
 
-sym_walk wEntry := run code (jumpTable code) [] entryC.i entryC.S
+sym_walk wEntry := run code (jumpTable code) [216] entryC.i entryC.S
+sym_walk wS := run code (jumpTable code) [] sC.i sC.S
 sym_walk wE := run code (jumpTable code) [30] eC.i eC.S
 sym_walk wD := run code (jumpTable code) [] d1C.i d1C.S
 sym_walk wM := run code (jumpTable code) [51] mC.i mC.S
@@ -275,6 +288,8 @@ public section
 
 theorem ok_entry : callOk2 [] [] eqRes entryC eC 6 wEntry.S1 lim0 [(0, 40, 64)] [] = true ∧
     writesWithin wEntry.S1 lim0 = true := by heavy_decide
+
+theorem ok_entry_fail : edgeOkF 18 [] entryC sC 1 wEntry.S0 lim0 = true := by heavy_decide
 
 theorem ok_wE_div : edgeOkF 18 σD eC d0C 6 wE.S0 lim0 = true := by heavy_decide
 
