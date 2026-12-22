@@ -12,6 +12,8 @@ public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanWalks0
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 
 /-!
 # `Witness::prove`'s groups: the walks (x86-64)
@@ -21,6 +23,11 @@ The walks of `ScanCuts` through the groups' loops (`c616` to `c673`), with the c
 cut drops a born region (a block of the run the walk wrote) is checked without that region's range,
 which the step covers by the region's bytes being born. A leaf at a stop site, or at a cut its
 conditions contradict (a growth from capacity `0`, a count of `0` in phase `b`), has no check.
+
+The leaves' facts (`w616_ok` to `w673_ok`): every leaf writes the frame below the first claim's
+`mu` (`limMu`), and a push's walk (`w605s`, `w673s`) the pushed group too (`limG`); RSP at a stop
+(the slice's bounds check, `2086`) and at `grow_one`'s call, whose argument RDI is `&groups`
+(code `88`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -29,6 +36,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 set_option Elab.async false
+
+/-- A group's push writes: the frame below `mu` and the pushed entry (region `8`, `24` bytes). -/
+@[expose] public def limG : List (Nat × Nat × Nat) := limMu ++ [(8, 0, 24)]
 
 public section
 
@@ -95,8 +105,8 @@ theorem e605_702 : edgeOkF 18 [(102, regOf w605s.S0 .r14)] c605 c702 8 w605s.S0 
 theorem e605_702_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S0 .r14)] [] c605 c702) = true := by
   heavy_decide
 
-theorem e605_684 : edgeOkF 18 [(102, regOf w605s.S0 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] c605 c684 8 w605s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
-theorem e605_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S0 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] [] c605 c684) = true := by
+theorem e605_684 : edgeOkF 18 [(102, regOf w605s.S1 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] c605 c684 8 w605s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
+theorem e605_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S1 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] [] c605 c684) = true := by
   heavy_decide
 
 theorem e605_616 : edgeOkF 18 [(102, regOf w605s.S2 .r12), (72, regOf w605s.S2 .r14)] c605 c616 8 w605s.S2 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
@@ -107,8 +117,50 @@ theorem e673_702 : edgeOkF 18 [(102, regOf w673s.S0 .r14)] c673 c702 8 w673s.S0 
 theorem e673_702_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S0 .r14)] [] c673 c702) = true := by
   heavy_decide
 
-theorem e673_684 : edgeOkF 18 [(102, regOf w673s.S0 .r14), (72, regOf w673s.S0 .r13)] c673 c684 8 w673s.S0 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
-theorem e673_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S0 .r14), (72, regOf w673s.S0 .r13)] [] c673 c684) = true := by
+theorem e673_684 : edgeOkF 18 [(102, regOf w673s.S1 .r14), (72, regOf w673s.S1 .r13)] c673 c684 8 w673s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
+theorem e673_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S1 .r14), (72, regOf w673s.S1 .r13)] [] c673 c684) = true := by
+  heavy_decide
+
+
+/-! ## The leaves' facts -/
+
+theorem w616_ok : w616s.S0.reg .rsp = some (.ptr 0 16) ∧ w616s.S3.reg .rsp = some (.ptr 0 16) ∧
+    writesWithin w616s.S1 limMu = true ∧ writesWithin w616s.S1 lim0 = true ∧
+    writesWithin w616s.S4 limMu = true ∧ writesWithin w616s.S4 lim0 = true ∧
+    w616s.S2.reg .rsp = some (.ptr 0 8) ∧ w616s.S2.reg .rdi = some (.ptr 0 104) ∧
+    writesWithin w616s.S2 limMu = true ∧ writesWithin w616s.S2 lim0 = true ∧
+    w616s.S5.reg .rsp = some (.ptr 0 8) ∧ w616s.S5.reg .rdi = some (.ptr 0 104) ∧
+    writesWithin w616s.S5 limMu = true ∧ writesWithin w616s.S5 lim0 = true := by
+  heavy_decide
+
+theorem w684_ok : w684s.S0.reg .rsp = some (.ptr 0 16) ∧ w684s.S3.reg .rsp = some (.ptr 0 16) ∧
+    writesWithin w684s.S1 limMu = true ∧ writesWithin w684s.S1 lim0 = true ∧
+    writesWithin w684s.S4 limMu = true ∧ writesWithin w684s.S4 lim0 = true ∧
+    w684s.S2.reg .rsp = some (.ptr 0 8) ∧ w684s.S2.reg .rdi = some (.ptr 0 104) ∧
+    writesWithin w684s.S2 limMu = true ∧ writesWithin w684s.S2 lim0 = true ∧
+    w684s.S5.reg .rsp = some (.ptr 0 8) ∧ w684s.S5.reg .rdi = some (.ptr 0 104) ∧
+    writesWithin w684s.S5 limMu = true ∧ writesWithin w684s.S5 lim0 = true := by
+  heavy_decide
+
+theorem w632_ok : writesWithin w632s.S0 limMu = true ∧ writesWithin w632s.S0 lim0 = true := by
+  heavy_decide
+
+theorem w699_ok : writesWithin w699s.S0 limMu = true ∧ writesWithin w699s.S0 lim0 = true := by
+  heavy_decide
+
+/-- A push's leaf writes group `(k, 72, 73)`: the table `k` at `0`, the slice's pointer at `8`
+(ghost `72`), its length at `16` (ghost `73`). -/
+@[expose] public def PushW (S : SState) (k : Nat) : Bool :=
+  (List.range 8).all fun t ↦ findWrite 8 t S.mem == some (.lit k, t) &&
+    findWrite 8 (8 + t) S.mem == some (.var 72, t) && findWrite 8 (16 + t) S.mem == some (.var 73, t)
+
+theorem w605_ok : writesWithin w605s.S0 limG = true ∧ writesWithin w605s.S1 limG = true ∧
+    writesWithin w605s.S2 limG = true ∧ PushW w605s.S0 0 = true ∧ PushW w605s.S1 0 = true ∧
+    PushW w605s.S2 0 = true := by
+  heavy_decide
+
+theorem w673_ok : writesWithin w673s.S0 limG = true ∧ writesWithin w673s.S1 limG = true ∧
+    PushW w673s.S0 1 = true ∧ PushW w673s.S1 1 = true := by
   heavy_decide
 
 end
