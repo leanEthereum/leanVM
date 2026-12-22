@@ -204,22 +204,27 @@ def skipBlock (w : Array E) (s : E) (block : Nat → Nat) (half i : Nat) : E :=
     w.getD j 0 * polyAt embedBits (ext (keccakAlong j 1)) s *
       polyAt embedBits (ext (keccakAlong j 2)) s
 
-/-- `Layer::skip_sums`: the summand at every point of `{0, 1, ∞}^SKIP`, summed over the groups at
-`eq(point[SKIP..], group)`: the packs' own sums `binary` at the binary points, the written
-blocks' mixed sums elsewhere. -/
-def skipSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E)
-    (binary : Array E) : Array E :=
+/-- `Layer::skip_sums`'s mixed points: per mixed point `i`, the written blocks' sums at
+`eq(point[SKIP..], group)`; the padding block's vanish. -/
+def mixedSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E) : Array E :=
   let rounds := W.rounds step
   let groups := eqTable (claim.point.drop skipVars)
   let nb := W.shape.nBlocks
   let w := claim.weights.toArray
-  let mixed : Array E := Array.ofFn (n := mixedCount) fun i ↦
+  Array.ofFn (n := mixedCount) fun i ↦
     sumTasks (rounds.length * W.written) fun task ↦
       let segment := task / W.written
       let g := task % W.written
       let row := g + nb * segment
       let block := W.layer (rounds.getD segment 0) g
       sumRange 2 fun half ↦ skipBlock w s block half i.val * groups.getD (2 * row + half) 0
+
+/-- `Layer::skip_sums`: the summand at every point of `{0, 1, ∞}^SKIP`, summed over the groups at
+`eq(point[SKIP..], group)`: the packs' own sums `binary` at the binary points, the mixed sums
+elsewhere. -/
+def skipSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E)
+    (binary : Array E) : Array E :=
+  let mixed := mixedSums W step claim s
   let fromMixed := (List.range mixedCount).foldl
     (fun (acc : Array E) i ↦ acc.setIfInBounds (mixedPoints.getD i 0) (mixed.getD i 0))
     (Array.replicate ternaryPoints 0)
