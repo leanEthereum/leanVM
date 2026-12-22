@@ -197,16 +197,16 @@ def roB : List (BitVec 64 × Nat) :=
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
-  heavy_decide
+  decide +kernel
 
-theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by heavy_decide
+theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by decide +kernel
 
-theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by heavy_decide
-theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by heavy_decide
-theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by heavy_decide
-theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by heavy_decide
-theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by heavy_decide
-theorem addr_gpow : addrOf gPowersConst = (0x82A00 : BitVec 64) := by heavy_decide
+theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide +kernel
+theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide +kernel
+theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by decide +kernel
+theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by decide +kernel
+theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by decide +kernel
+theorem addr_gpow : addrOf gPowersConst = (0x82A00 : BitVec 64) := by decide +kernel
 
 theorem allTables_len : allTables.length = 28 := by decide
 
@@ -214,20 +214,20 @@ theorem allTables_len : allTables.length = 28 := by decide
 theorem tab_ok : ∀ i (h : i < allTables.length),
     (Kraken.label! allTables[i].1).toBitVec = BitVec.ofNat 64 (0x80000 + 0x100 * i) ∧ allTables[i].2.length ≤ 0x100 ∧
       (BitVec.ofNat 64 (0x80000 + 0x100 * i)).toNat % tableAlign allTables[i].1 = 0 := by
-  heavy_decide
+  decide +kernel
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
     addrOf (buildJobVtables.getD i default).1 = BitVec.ofNat 64 (0x90000 + 0x40 * i) := by
-  heavy_decide
+  decide +kernel
 
 theorem tableVt_ok : ∀ v ∈ tableVtables, tableVtLabels.idxOf v.vtable < 5 ∧
     addrOf v.vtable = BitVec.ofNat 64 (0x91000 + 0x40 * tableVtLabels.idxOf v.vtable) ∧
     Kraken.label! v.nCommitted = 0 ∧ Kraken.label! v.padding = 0 ∧ Kraken.label! v.fill = 0 := by
-  heavy_decide
+  decide +kernel
 
 theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x82A10) ∨ (r.1.toNat = 0x1000 ∧ r.2 = 8)) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The memory -/
 
@@ -293,9 +293,9 @@ def tabEnts : List Ent := (List.range allTables.length).map fun i ↦
 /-- The regions. -/
 def entsB : List Ent := baseEnts ++ tvEnts ++ tabEnts ++ vtEnts 0x90000 buildJobVtables
 
-theorem layOkB : LayOk (entsB.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
+theorem layOkB : LayOk (entsB.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
-theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by heavy_decide
+theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by decide +kernel
 
 /-- The memory. -/
 def dmB : DataMem := storeAll {} entsB
@@ -493,7 +493,7 @@ theorem tablesRcB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   obtain rfl := List.mem_singleton.1 ht
   have hn : (0x82800 : BitVec 64).toNat = 0x82800 := rfl
   have ha : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = (0x82800 : BitVec 64) := addr_rc
-  have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by heavy_decide
+  have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by decide +kernel
   show BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
     BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length ∧
     (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
