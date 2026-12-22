@@ -175,6 +175,15 @@ def ulV : Sym := .ite (tst c3Sym) (.var 33) (.ite (tst c4Sym) (.var 32) bVal)
 def σF : List (Nat × Sym) :=
   [(39, urP), (40, ulP), (41, pB), (42, c4Sym), (43, c3Sym), (44, sizeOf ulV), (45, sizeOf urV)]
 
+/-- `c5 = is_less(unknown_right, unknown_left)`, at `f`. -/
+def c5Sym : Sym := lessBit (.load 11 0 8) (.load 12 0 8) (.load 8 0 8) (.load 9 0 8)
+
+/-- The four words `sort4_stable` writes at RSI: the minimum, the two unknowns in order, the
+maximum, at `f`. -/
+def outW : List Sym :=
+  [.ite (tst (.var 43)) (.var 32) (.var 33), .ite (tst c5Sym) (.load 8 0 8) (.load 9 0 8),
+    .ite (tst c5Sym) (.load 9 0 8) (.load 8 0 8), .ite (tst (.var 42)) (.load 10 0 8) (.load 7 0 8)]
+
 /-- The cuts' directives. -/
 def cuts : List Nat := b.i :: c.i :: d.i :: f.i :: panics
 

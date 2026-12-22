@@ -45,6 +45,9 @@ theorem okDF : edgeOkF 18 σF d f 8 wD.S2 [(0, 0, 56)] = true := by decide +kern
 
 theorem okX : exitOk 56 f.toCut wF.S2 (.var 16) [(0, 0, 56), (2, 0, 32)] = true := by decide +kernel
 
+theorem outWrites : ∀ j < 4, ∀ t < 8,
+    findWrite 2 (8 * j + t) wF.S2.mem = some (outW.getD j (.lit 0), t) := by decide +kernel
+
 theorem wwE : writesWithin wEntry.S0 [(0, 0, 56)] = true := by decide +kernel
 
 theorem wwB : writesWithin wB.S4 [(0, 0, 56)] = true := by decide +kernel
