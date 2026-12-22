@@ -114,10 +114,10 @@ theorem rebuildsFromLanes_iff (T N numNtts start : Nat) :
 /-- **`transform`'s precondition gives `BlockLog` of the chosen block size**, on a pool of `T` threads. -/
 theorem blockLog_of_pre [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat} {σ : ProverAsm.Runtime.RtState}
     {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob}
-    {J : BitVec 64 → Prop} {m : MachineData}
-    (h : TransformPre rt S σ T pool wp cell sc a j J m) :
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
+    (h : TransformPre rt S σ T pool wp cell sc a j J H m) :
     BlockFits a (a.blockLog T) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
   rw [blockLog_eq]
   exact blockLog_chosen T a (by omega) hs hsN
     (hwin.imp_right fun h ↦ ⟨h.1, (rebuildsFromLanes_iff _ _ _ _).2 h.2⟩)

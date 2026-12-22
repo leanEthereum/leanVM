@@ -255,11 +255,13 @@ def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (OnceDone p d → Mapped d (flagsPtr p d) (flagsLen p d))
 
 /-- **The Merkle sink's job**, its effect `eff` the absorb's (the deep pass's machine proof gives
-it), its `Same` the renaming of the flags' block. -/
+it), its `Same` the renaming of the flags' block, `Pre` what a call needs beyond `Inv` (its block's
+rows, and memory that represents the dispatch's progress with the block not begun). -/
 def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (Arena Free : BitVec 64 → Prop) (eff : Nat → List K → DataMem → DataMem) : SinkJob :=
+    (Arena Free : BitVec 64 → Prop) (eff : Nat → List K → DataMem → DataMem)
+    (Pre : Nat → List K → DataMem → Prop) : SinkJob :=
   ⟨MerkleInv p base units uptr N cut Arena Free, MerkleDone p, fun k f words d ↦ MerkleFits p k f words d,
-    eff, MerkleSame p Arena Free⟩
+    eff, MerkleSame p Arena Free, Pre⟩
 
 theorem MerkleSame.leaves_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     mbLeaves p a = mbLeaves p b := h.word (by decide) (.inr (by decide))
@@ -290,14 +292,15 @@ theorem MerkleSame.fits_iff {a b : DataMem} (h : MerkleSame p Arena Free a b) (k
   simp only [MerkleFits, h.rows_eq, h.leaves_eq, h.cut_eq, h.len_eq, h.once_iff]
 
 /-- **The renaming keeps the readiness of the transform's claims** (`TransformArgs.claimReady`):
-each block of the claim not done and fitting. -/
+each block of the claim not done, fitting and, when the renaming keeps `Pre`, with its `Pre`. -/
 theorem merkle_readySame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (eff : Nat → List K → DataMem → DataMem) (a : TransformArgs) (k : Nat) :
+    (eff : Nat → List K → DataMem → DataMem) {Pre : Nat → List K → DataMem → Prop}
+    (hPre : ∀ f xs a b, MerkleSame p Arena Free a b → Pre f xs a → Pre f xs b) (a : TransformArgs) (k : Nat) :
     ReadySame (MerkleSame p Arena Free)
-      (a.claimReady (merkleJob p base units uptr N cut Arena Free eff) k) := by
+      (a.claimReady (merkleJob p base units uptr N cut Arena Free eff Pre) k) := by
   intro c d d' h hr i h1 h2
-  obtain ⟨hd, hf⟩ := hr i h1 h2
-  exact ⟨fun h' ↦ hd ((h.done_iff _).mpr h'), (h.fits_iff _ _ _).mp hf⟩
+  obtain ⟨hd, hf, hp⟩ := hr i h1 h2
+  exact ⟨fun h' ↦ hd ((h.done_iff _).mpr h'), (h.fits_iff _ _ _).mp hf, hPre _ _ _ _ h hp⟩
 
 /-- The builder's own bytes read the same. -/
 theorem MerkleSame.own {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {a b : DataMem}
