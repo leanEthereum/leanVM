@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.OpeningPlaced
+public import LeanVM.Guest.B1.Pcs.StatementPlaced
 public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.B1.Common.Find
@@ -34,16 +35,16 @@ claims. On claims whose openings the verifier accepts, its honest memory is a la
 exponent table and the statement's three cells; its own buffer holds the hashes' lanes
 (`hlWords`).
 
-* `PcsStatementPlaced`: what it takes of `pcs_statement`, in the form of `Placed.lean`;
 * `stmtLoopPre`, `stmtLoopTail`, `stmtLoopσ`: the loop's body and honest valuation;
   `stmtLoop_step`: one iteration, placed, given the claim's opening and the rest of the loop;
   **`stmtLoop_placed`**: the loop from its first claim, at the shape `claimsShp` of the claims'
   sizes;
 * `stmtPre`, `stmtVal`, `stmtKids`: `verify_lean_pcs_statement`'s body, honest valuation and two
-  callees; **`verify_lean_pcs_statement_placed`**: `PlacedAt` at the shape `statementShp`, popping
+  callees, the loop and `pcs_statement` (`pcs_statement_placed`);
+  **`verify_lean_pcs_statement_placed`**: `PlacedAt` at the shape `statementShp`, popping
   `Prover.pcsStatementHints`;
 * **`pcsCompleteW_of_callees`**: `PcsCompleteW` at the deployed frame sizes and certificates, from
-  the placed lemmas of `pcs_claim`, `pcs_open` and `pcs_statement`.
+  the placed lemmas of `pcs_claim` and `pcs_open`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -61,20 +62,6 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ)
 open LeanPcs
 
 @[expose] public section
-
-/-! ## What it takes of `pcs_statement` -/
-
-/-- **`pcs_statement` is complete, placed, on `1` to `PCS_MAX_CLAIMS` hashes of `40` bytes**: on a
-layout holding the hashes' lanes at `hl` and the statement's three cells at `slot`, by a tree that
-is its leaf in the statement's shape, pops nothing and is exact at every node. -/
-def PcsStatementPlaced : Prop :=
-  ∀ (hashes : List Bytes), 1 ≤ hashes.length → hashes.length ≤ pcsMaxClaims →
-    (∀ x ∈ hashes, x.length = 40) → ∀ (hlE slotE : ℕ) (Lin : Layout),
-    (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin →
-    (slotE, LeanVM.Guest.Prover.cellsOfBytes
-      (h40 statementTag hashes.flatten ++ List.replicate 8 0)) ∈ Lin →
-    PlacedAt fn_idx% «pcs_statement» Lin [ptr hlE, ptr slotE, gen ^ (hashes.length - 1)]
-      (Returns []) (.leaf fn_idx% «pcs_statement» []) []
 
 /-! ## The claims' hashes and the statement's hints -/
 
@@ -524,7 +511,7 @@ three cells at `slot`, it returns `g^k` for its `k` claims, by a tree of the sha
 of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
 hints (`Prover.pcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
-    (hstmt : PcsStatementPlaced) (st : LeanPcs.Statement) (w : List (Bytes × Proof))
+    (st : LeanPcs.Statement) (w : List (Bytes × Proof))
     (hst : LeanPcs.statement (w.map (·.1)) = some st)
     (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (sqE slotE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin)
@@ -584,7 +571,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
     exact (stmtLoop_placed hclaim hopen hv h1 (by omega) sqE _ _ (List.mem_append_right _ hsq)
       (List.mem_append_left _ (mem_bufL_head _ _ _ _ _))).at hvl
   · -- the statement's hash
-    have h := (hstmt (claimHashes w) (by rw [hlh]; exact h1) (by rw [hlh]; exact h16')
+    have h := (pcs_statement_placed (hashes := claimHashes w) (by rw [hlh]; exact h1)
+      (by rw [hlh]; exact h16')
       (fun x hx ↦ by
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
         exact length_h40 _ _)
@@ -657,11 +645,11 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
 
 /-- **`verify_lean_pcs_statement` is complete on the claims and openings of a statement**, at the
 deployed frame sizes and certificates, by a tree of the statement's shape, popping its honest
-hints, exact at every node, within its shape's words: from the placed lemmas of `pcs_claim`,
-`pcs_open` and `pcs_statement`. -/
-theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
-    (hstmt : PcsStatementPlaced) : PcsCompleteW B2C.fs B2C.cert pcsHints pcsT pcsB :=
-  pcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen hstmt)
+hints, exact at every node, within its shape's words: from the placed lemmas of `pcs_claim` and
+`pcs_open`. -/
+theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced) :
+    PcsCompleteW B2C.fs B2C.cert pcsHints pcsT pcsB :=
+  pcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen)
 
 end
 end LeanVM.Guest.B1.Pcs
