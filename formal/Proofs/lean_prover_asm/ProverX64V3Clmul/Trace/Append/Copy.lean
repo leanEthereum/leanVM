@@ -210,7 +210,8 @@ theorem CState.noWrap {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {p : BitVec 64} {i : Nat} {d : DataMem}
     (h : CState rt S m0 K X σ hc cp p i d) :
     Mapped d p (8 * chunksOf X.E) ∧ NoWrap p (8 * chunksOf X.E) ∧ p ≠ 0 :=
-  h.ast.rs.rt.2.1.2.2 _ h.dst
+  let h' := h.ast.rs.rt.2.1.2.2 _ h.dst
+  ⟨h'.1, h'.2.1, h'.2.2.1⟩
 
 /-- A copying walk's regions: the frame, `n` entries' pointers from entry `i` (read only), `dst`'s
 words `i` to `i + n`. -/
