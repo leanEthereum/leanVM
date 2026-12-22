@@ -52,7 +52,7 @@ theorem rest_facts (hpre : LeafLayoutPre rt S σ0 bs m0) :
   intro rs
   obtain ⟨-, hmap, -⟩ := pre_parts hpre
   obtain ⟨hgot, -⟩ := pre_got hpre
-  obtain ⟨⟨hnwr, -⟩, -⟩ := (pre_regions hpre).1 (reg m0 .rdi, 32) (by simp [leafAreas])
+  obtain ⟨⟨hnwr, -⟩, -⟩ := (pre_regions hpre).1 (reg m0 .rdi, 32) (by simp)
   refine ⟨fun x hx => ?_, ?_⟩
   · simp only [rs, List.mem_cons, gotRs, List.mem_map] at hx
     rcases hx with rfl | ⟨l, hl, rfl⟩
@@ -61,7 +61,7 @@ theorem rest_facts (hpre : LeafLayoutPre rt S σ0 bs m0) :
   · simp only [rs, List.pairwise_cons, gotRs, List.pairwise_map, List.mem_map]
     refine ⟨fun y hy => ?_, hgot.2⟩
     obtain ⟨l, hl, rfl⟩ := hy
-    exact apart_symm ((hgot.1 l hl).2.2.2 (reg m0 .rdi, 32) (by simp [leafAreas]))
+    exact apart_symm ((hgot.1 l hl).2.2.2 (reg m0 .rdi, 32) (by simp))
 
 /-- Each region of the entry: not wrapping, data memory, not outer memory; pairwise apart. -/
 theorem entry_facts (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S) :

@@ -125,10 +125,8 @@ theorem fresh_loop (hpre : LeafLayoutPre rt S σ0 bs m0) (hS : 80 ≤ S)
   obtain ⟨-, -, ⟨hnwp, hmapp, -⟩, -⟩ := pre_parts hpre
   unfold NoWrap at hnwp
   have hap1 : Apart (reg m0 .rdi) 32 (reg m0 .rsi) (40 * bs.length) := by
-    have := (pre_regions hpre).2
-    simp only [leafAreas, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false] at this
-    exact this.1 _ (.inl rfl)
-  have hnwr : NoWrap (reg m0 .rdi) 32 := ((pre_regions hpre).1 (reg m0 .rdi, 32) (by simp [leafAreas])).1.1
+    exact List.rel_of_pairwise_cons (pre_regions hpre).2 (List.mem_singleton_self _)
+  have hnwr : NoWrap (reg m0 .rdi) 32 := ((pre_regions hpre).1 (reg m0 .rdi, 32) (by simp)).1.1
   -- the blocks' part: the function's to read, in the blocks
   have hs : ∀ i < L, Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 (40 * j + o) + BitVec.ofNat 64 i) ∧
       InRange (reg m0 .rsi) (40 * bs.length) (reg m0 .rsi + BitVec.ofNat 64 (40 * j + o) + BitVec.ofNat 64 i) :=

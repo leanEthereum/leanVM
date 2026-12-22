@@ -36,8 +36,8 @@ theorem pre_parts (hpre : LeafLayoutPre rt S σ0 bs m0) :
     RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 32 ∧ KappasAt m0.dmem (reg m0 .rsi) bs ∧
       (reg m0 .rdx).toNat = bs.length ∧ (∀ b ∈ bs, b.kappa < 64) ∧
       (bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64 ∧
-      Regions σ0 m0 S (leafAreas (reg m0 .rdi) (reg m0 .rsi) bs.length) ∧
-      PoolsAt σ0 S (leafAreas (reg m0 .rdi) (reg m0 .rsi) bs.length) m0 ∧ m0.df = false := by
+      Regions σ0 m0 S ([(reg m0 .rdi, 32), (reg m0 .rsi, 40 * bs.length)]) ∧
+      PoolsAt σ0 S ([(reg m0 .rdi, 32), (reg m0 .rsi, 40 * bs.length)]) m0 ∧ m0.df = false := by
   unfold LeafLayoutPre at hpre; exact hpre
 
 /-- The entry state's runtime precondition. -/
@@ -147,15 +147,15 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {bs : List Block} {m0 :
 
 /-- The regions of the entry state. -/
 theorem pre_regions (hpre : LeafLayoutPre rt S σ0 bs m0) :
-    (∀ r ∈ leafAreas (reg m0 .rdi) (reg m0 .rsi) bs.length,
+    (∀ r ∈ [(reg m0 .rdi, 32), (reg m0 .rsi, 40 * bs.length)],
       OffStack m0 S r.1 r.2 ∧ (∀ i < r.2, ¬σ0.own (off r.1 i)) ∧ GotApart r.1 r.2) ∧
-    (leafAreas (reg m0 .rdi) (reg m0 .rsi) bs.length).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
+    ([(reg m0 .rdi, 32), (reg m0 .rsi, 40 * bs.length)]).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
   (pre_parts hpre).2.2.2.2.2.2.1
 
 /-- The GOT slots of `syms`, the runtime's (`RtPre`'s `GotSlots`), apart from the stack and the nonempty areas,
 none of them the runtime's. -/
 theorem pre_got (hpre : LeafLayoutPre rt S σ0 bs m0) :
-    GotAt m0 S ((leafAreas (reg m0 .rdi) (reg m0 .rsi) bs.length).filter fun r => 0 < r.2) syms ∧
+    GotAt m0 S (([(reg m0 .rdi, 32), (reg m0 .rsi, 40 * bs.length)]).filter fun r => 0 < r.2) syms ∧
       ∀ l ∈ syms, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
   gotAt_of_regions (pre_rt hpre) (pre_parts hpre).2.2.2.2.2.2.1 (by decide)
 
@@ -169,14 +169,14 @@ theorem len40 (hpre : LeafLayoutPre rt S σ0 bs m0) : 40 * bs.length ≤ 2 ^ 64 
 theorem blocks_mine (hpre : LeafLayoutPre rt S σ0 bs m0) {i : Nat} (hi : i < 40 * bs.length) :
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
   obtain ⟨hrt, -, ⟨-, hmap, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown, -⟩ := (pre_regions hpre).1 (reg m0 .rsi, 40 * bs.length) (by simp [leafAreas])
+  obtain ⟨hoff, hown, -⟩ := (pre_regions hpre).1 (reg m0 .rsi, 40 * bs.length) (by simp)
   exact mine_of_region hrt hmap hoff hown hi
 
 /-- **The result is the function's** until the exit: its 32 bytes. -/
 theorem res_mine (hpre : LeafLayoutPre rt S σ0 bs m0) {i : Nat} (hi : i < 32) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨hrt, hmap, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown, -⟩ := (pre_regions hpre).1 (reg m0 .rdi, 32) (by simp [leafAreas])
+  obtain ⟨hoff, hown, -⟩ := (pre_regions hpre).1 (reg m0 .rdi, 32) (by simp)
   exact mine_of_region hrt hmap hoff hown hi
 
 /-- **A GOT slot is the function's to read.** -/
