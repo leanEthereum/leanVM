@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Guest.Memory.Eval
 import LeanVM.Guest.CoreLemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 public import Mathlib.Data.Nat.Find
 

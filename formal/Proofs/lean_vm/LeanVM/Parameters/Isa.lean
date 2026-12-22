@@ -33,7 +33,7 @@ The verifier rejects an announcement outside these caps before any reduction run
 `2^64 - 1`, the bound the bus argument needs (specification §6.2). Each cap is a log-2 size, as
 announced, so that `LeanIsaProgram.logSize_le`, `HoldsPublicInput` and `Caps` state the verifier's
 checks by name. The codes are symbolic powers of `g`; the value of `g`
-appears only in `LeanVM.Parameters.Generator`.
+appears only in `Common.Generator.Generator`.
 -/
 
 namespace LeanVM.Parameters

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.XmssRef
 public import LeanVM.Guest.B1.Sig.XmssWots
 public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.ClaimHint
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring

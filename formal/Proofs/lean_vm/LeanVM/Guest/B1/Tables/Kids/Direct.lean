@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Selectors.LayoutBasic
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 
 /-!
