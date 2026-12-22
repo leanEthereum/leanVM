@@ -250,6 +250,135 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     rw [hrdi] at hres
     exact hres
 
+
+/-- **From `c156`**: a null clone stops; otherwise the `memcpy` of the weights, at `c163`. -/
+theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g' st') st := by
+  have hP := hA.p
+  obtain ⟨r0, r1, c2, c3, c4, cW⟩ := w156_ok
+  refine At2.walk hp hA w156 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  let env := c156.envAt k g st.data
+  have hne : g 43 ≠ 0 := by
+    have h0 := hc.1
+    simp only at h0
+    have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 43) (.var 43)) (.lit 0)).eval env =
+        decide ((g 43).toNat = 0) := by
+      rw [zero_cond (x := .var 43) (a := (g 43).toNat)
+        (by show g 43 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (g 43).isLt]
+    rw [hz] at h0
+    simp only [decide_eq_false_iff_not] at h0
+    exact fun h ↦ h0 (by rw [h]; rfl)
+  obtain ⟨-, hal, hV⟩ : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0 ∧
+      PV c ((g 43, 24 * c.output.weights.length) :: ptBl c g) [((g 38).toNat, pointM c)] g
+        st.data := by
+    rcases hP.res with ⟨h0, -⟩ | h
+    · exact absurd h0 hne
+    · exact h
+  have hG := hP.pg
+  have hw63 := (weights_vec he).choose_spec.2.2.2
+  have hwne := hP.ne
+  have hwsl := hP.g45
+  have hb0 := region0 hA (A := c156) rfl
+  have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ r1]
+    show env.base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq hb0]
+    exact sub_add_8 _
+  have hsg : ∀ b ∈ segBl c g, b ∈ (g 43, 24 * c.output.weights.length) :: ptBl c g :=
+    fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)
+  have hV1 := hV.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf cW)
+    (fun p hp ↦ lim0_stack he hb0 hp) hm.df
+  obtain ⟨lines, σc, hrun1⟩ := hV1.pk.run
+  have hwn : 24 * c.output.weights.length < 2 ^ 64 := by have := hwsl.2.2.1; omega
+  have rdi : reg st1.data .rdi = g 43 := hm.regs .rdi _ c2
+  have rsi : reg st1.data .rsi = g 45 := hm.regs .rsi _ c3
+  have hn : (reg st1.data .rdx).toNat = 24 * c.output.weights.length := by
+    rw [show reg st1.data .rdx = _ from hm.regs .rdx _ c4, times24_eval (env := env) (x := .var 44) hP.g44,
+      toNat_ofNat_lt hwn]
+  have hbl : (g 43, 24 * c.output.weights.length) ∈
+      (g 43, 24 * c.output.weights.length) :: ptBl c g := List.mem_cons_self
+  have hnwB := hrun1.blockNw hbl
+  unfold NoWrap at hnwB
+  simp only at hnwB
+  have hdst : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+      InRange (g 43) (24 * c.output.weights.length) p := fun p hp ↦ by
+    rw [rdi, hn] at hp; exact hp
+  -- the weights' bytes: read bytes
+  have hsrc : ∀ i < 24 * c.output.weights.length,
+      (st1.data.dmem.get? (g 45 + BitVec.ofNat 64 i)).isSome ∧
+        (∀ b ∈ (g 43, 24 * c.output.weights.length) :: ptBl c g,
+          ¬InRange b.1 b.2 (g 45 + BitVec.ofNat 64 i)) ∧
+        st1.data.dmem.get? (g 45 + BitVec.ofNat 64 i) =
+          c.m0.dmem.get? (g 45 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have hb := sliceE_byte hwsl hi
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hb
+    obtain ⟨h1, h2⟩ := hrun1.rdByte he hb.2 hb.1
+    exact ⟨h1, h2, hrun1.rd_get he hb.2 hb.1⟩
+  -- the point's bytes: in its block, apart from the clone's
+  have hpt : ∀ p, ValByte [((g 38).toNat, pointM c)] p →
+      InRange (g 38) (24 * ptLen c) p := fun p ⟨v, hv, i, hi, hq⟩ ↦ by
+    rw [List.mem_singleton] at hv
+    subst hv hq
+    rw [pointM_length he] at hi
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    exact inRange_of_lt _ hi
+  have hptB : (g 38, 24 * ptLen c) ∈ ptBl c g := List.mem_cons_self
+  refine (memcpy_step (B := c163) he hmc hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc cW r1
+      (List.mem_singleton_self _) e163 e163_cov rfl (by decide) rfl rfl ?_
+      (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
+        fun b hb ↦ hrun1.headApart hV1.pk.disj (List.mem_cons_of_mem _ hb) (hdst p hp),
+        fun hv ↦ hrun1.headApart hV1.pk.disj hptB (hdst p hp) (hpt p hv)⟩)
+      (fun d hVd hcopy hsame ↦ ⟨hG, hP.g44, ?_⟩)).mono fun _ h ↦ .inr ⟨_, h⟩
+  · -- the precondition
+    refine memcpyPre_mk (hrun1.rtPre he hr1).1 (fun i hi ↦ ?_) (fun i hi ↦ ?_) ?_ ?_
+      (by rw [hn]; omega) (fun i hi hin ↦ ?_) (fun i hi hin ↦ ?_)
+    · exact (hrun1.block_off hbl (hdst _ (inRange_of_lt _ hi))).2
+    · rw [rsi]; rw [hn] at hi; exact (hsrc i hi).1
+    · rw [rdi, hn]; unfold NoWrap; omega
+    · rw [rsi, hn]
+      have := hwsl.2.2.1
+      unfold NoWrap; omega
+    · rw [rsi] at hin; rw [hn] at hi
+      exact (hsrc i hi).2.1 _ hbl (hdst _ hin)
+    · exact hrun1.stackByte he (retByte he hr1 hi) _ hbl (hdst _ hin)
+  · -- `P170`: the clone holds the weights
+    have hwb : wBl c g = [(g 43, 24 * c.output.weights.length)] := by
+      unfold wBl; simp [hP.ne]
+    rw [clBl, hwb, List.singleton_append]
+    refine ⟨hVd.pk, hVd.pos, fun v hv ↦ ?_, fun q hq ↦ ?_⟩
+    · simp only [vs170, List.mem_cons, List.not_mem_nil, or_false] at hv
+      rcases hv with rfl | rfl
+      · exact hVd.vals _ List.mem_cons_self
+      · refine elemsE_copy hwsl.2.2 (by omega)
+          fun i hi ↦ ?_
+        have := hcopy i (by rw [hn]; exact hi)
+        rw [rdi, rsi, (hsrc i hi).2.2] at this
+        simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        exact this
+    · obtain ⟨v, hv, i, hi, rfl⟩ := hq
+      simp only [vs170, List.mem_cons, List.not_mem_nil, or_false] at hv
+      rcases hv with rfl | rfl
+      · exact hVd.inBl _ ⟨_, List.mem_cons_self, i, hi, rfl⟩
+      · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        exact ⟨_, hbl, inRange_of_lt _ hi⟩
+
+/-- **From `c163`**: to `c170`. -/
+theorem c163_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st') st := by
+  obtain ⟨hG, h44, hV⟩ := hA.p
+  refine At2.walk hp hA w163 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  exact .done _ ⟨_, edge_step (B := c170) he hA rfl hm hpc w163_ok e170b e170b_cov
+    (fun q hq ↦ by cases hq) rfl (by decide) rfl rfl fun hk hs hdf ↦
+      ⟨hG, h44, hV.write he (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb))
+        hk hs (fun p hp ↦ hp) hdf⟩⟩
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
