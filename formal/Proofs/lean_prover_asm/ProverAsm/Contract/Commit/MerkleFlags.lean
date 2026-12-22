@@ -62,14 +62,14 @@ theorem flagsAt_finish {d : DataMem} {st : Builder} {fp : Option (BitVec 64 × N
   rw [ite_eq_left hcond]
   rfl
 
-/-- **Claims absorbed whole keep `FlagsAt`**: from flags `fp` (none, or the `n` flags at `f`) of the blocks
+/-- **Claims absorbed whole keep `FlagsAt`**: from flags `fp` (none, or `n` flags) of the blocks
 `done`, the new distinct blocks `l` of `2^b` leaves (`n * 2^b` the tree, a cut tree's block whole leaf
 groups) absorbed one after another, each whole, leave `FlagsAt` of `done` and `l`, in memory `d'` whose
-flags are those blocks. -/
+flags at `f` are those blocks. -/
 theorem flagsAt_absorbAll {π : KeccakState → KeccakState} {d d' : DataMem} {st : Builder}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {f : BitVec 64} {n b h : Nat}
     {rows : Nat → List (List UInt8)} {l : List Nat}
-    (hf : FlagsAt d st fp done) (hfp : ∀ x, fp = some x → x = (f, n))
+    (hf : FlagsAt d st fp done) (hfp : ∀ f0 n0, fp = some (f0, n0) → n0 = n)
     (hN : st.numLeaves = 2 ^ h) (hh : h ≤ 62) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512)
     (hb : n * 2 ^ b = st.numLeaves) (hcb : st.cut ≤ b) (hrows : ∀ k, (rows k).length = 2 ^ b)
     (hnd : l.Nodup) (hnew : ∀ k ∈ l, k < n ∧ done k = false)
@@ -90,7 +90,8 @@ theorem flagsAt_absorbAll {π : KeccakState → KeccakState} {d d' : DataMem} {s
       obtain rfl : done = fun _ ↦ false := funext hd
       exact ⟨fun _ _ ↦ rfl, stage_none hN hl0 hl hu (by omega) (by omega)⟩
     | some x =>
-      obtain rfl := hfp x rfl
+      obtain ⟨f0, n0⟩ := x
+      obtain rfl := hfp f0 n0 rfl
       obtain ⟨b', hnb', -, -, hout, hS⟩ := hrest
       have e : 2 ^ b' = 2 ^ b :=
         Nat.eq_of_mul_eq_mul_left (by rw [hn]; exact Nat.two_pow_pos _) (hnb'.trans hb.symm)
@@ -111,7 +112,7 @@ matter. -/
 theorem flagsAt_absorbAll_perm {π : KeccakState → KeccakState} {d d' : DataMem} {st : Builder}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {f : BitVec 64} {n b h : Nat}
     {rows : Nat → List (List UInt8)} {l l' : List Nat}
-    (hf : FlagsAt d st fp done) (hfp : ∀ x, fp = some x → x = (f, n))
+    (hf : FlagsAt d st fp done) (hfp : ∀ f0 n0, fp = some (f0, n0) → n0 = n)
     (hN : st.numLeaves = 2 ^ h) (hh : h ≤ 62) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512)
     (hb : n * 2 ^ b = st.numLeaves) (hcb : st.cut ≤ b) (hrows : ∀ k, (rows k).length = 2 ^ b)
     (hnd : l.Nodup) (hnew : ∀ k ∈ l, k < n ∧ done k = false)
