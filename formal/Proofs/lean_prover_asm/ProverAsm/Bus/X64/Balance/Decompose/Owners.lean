@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.Fragment
 The head's walk (`cD s`, 4805) is its label, an edge to `cO s` (4806) that writes nothing (`w_cD_ok`). `cO s` adds
 the `owners` array (`[Vec<Option<(usize, usize)>>; 3]`, 72 bytes at the sixth stack argument, ghost 28) as region
 7, read-only. Its bytes are inputs (`owners_inputs`): data memory at the entry and kept since, apart from the frame
-and the result (`owners_apart_frame`, `owners_apart_res`). `cO_step`: from `cD s` to `cO s`, `PDec s` kept.
+and the result (`inputs_apart_frame`, `inputs_apart_res`). `cO_step`: from `cD s` to `cO s`, `PDec s` kept.
 
 The owners' 72 bytes do not wrap (`owners_nowrap`, `OwnersAt`'s), and no input is outer memory (`input_not_out`).
 -/
@@ -46,34 +46,41 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **The owners' 72 bytes are inputs**: the words of their three `Vec`s, which `BalancePre` gives in every memory
-that agrees on the inputs. -/
-theorem owners_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 72) :
-    a.inputs (ownersAt m0 + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, hcl, -⟩ := h
+omit [Kraken.Labels] in
+/-- **Bytes every memory that agrees on the inputs holds a `usize` at are inputs.** -/
+theorem inputs_of_usize {x : BitVec 64}
+    (hU : ∀ d : DataMem, (∀ p, a.inputs p → d.get? p = m0.dmem.get? p) → ∃ v, UsizeAt d x v) {i : Nat}
+    (hi : i < 8) : a.inputs (x + BitVec.ofNat 64 i) := by
   refine Classical.byContradiction fun hn => ?_
-  let q := ownersAt m0 + BitVec.ofNat 64 i
-  have hagree : ∀ p, a.inputs p → (m0.dmem.erase q).get? p = m0.dmem.get? p := fun p hp => by
+  let q := x + BitVec.ofNat 64 i
+  obtain ⟨v, hv⟩ := hU (m0.dmem.erase q) fun p hp => by
     rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_erase, Std.ExtHashMap.get?_eq_getElem?]
     split
     · rename_i he
       exact absurd (show a.inputs q by rw [show q = p from eq_of_beq he]; exact hp) hn
     · rfl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨-, -, hv⟩, -⟩ := hcl _ hagree
-  obtain ⟨p, ⟨cap, h0, h8, h16, -⟩, -⟩ := hv (i / 24) (by omega)
-  have key : ∀ {o x : Nat}, o ≤ i → i < o + 8 → UsizeAt (m0.dmem.erase q) (off (ownersAt m0) o) x → False :=
-    fun {o x} h1 h2 hx => by
-      have hb := bytes_of_usizeAt hx (i - o) (by omega)
-      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show o + (i - o) = i by omega,
-        Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_erase_self] at hb
-      cases hb
-  have e : ∀ j, off (off (ownersAt m0) (24 * (i / 24))) j = off (ownersAt m0) (24 * (i / 24) + j) := fun j => by
+  have hb := bytes_of_usizeAt hv i hi
+  rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_erase_self] at hb
+  cases hb
+
+/-- **The owners' 72 bytes are inputs**: the words of their three `Vec`s, which `BalancePre` gives in every memory
+that agrees on the inputs. -/
+theorem owners_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 72) :
+    a.inputs (ownersAt m0 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, -, -, -, -, hcl, -⟩ := h
+  have e : ∀ x y, off (off (ownersAt m0) x) y = off (ownersAt m0) (x + y) := fun x y => by
     rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have hi8 := e (8 * (i / 8)) (i % 8)
+  rw [show 8 * (i / 8) + i % 8 = i by omega] at hi8
+  rw [show ownersAt m0 + BitVec.ofNat 64 i = off (ownersAt m0) i from rfl, ← hi8]
+  refine inputs_of_usize (m0 := m0) (fun d hd => ?_) (by omega)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨-, -, hv⟩, -⟩ := hcl d hd
+  obtain ⟨p, ⟨cap, h0, h8, h16, -⟩, -⟩ := hv (i / 24) (by omega)
   rw [e] at h8 h16
   rcases (by omega : i % 24 < 8 ∨ 8 ≤ i % 24 ∧ i % 24 < 16 ∨ 16 ≤ i % 24) with hc | hc | hc
-  · exact key (by omega) (by omega) h0
-  · exact key (by omega) (by omega) h8
-  · exact key (by omega) (by omega) h16
+  · exact ⟨_, by rw [show 8 * (i / 8) = 24 * (i / 24) by omega]; exact h0⟩
+  · exact ⟨_, by rw [show 8 * (i / 8) = 24 * (i / 24) + 8 by omega]; exact h8⟩
+  · exact ⟨_, by rw [show 8 * (i / 8) = 24 * (i / 24) + 16 by omega]; exact h16⟩
 
 /-- **The owners' 72 bytes do not wrap.** -/
 theorem owners_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (ownersAt m0) 72 :=
@@ -85,27 +92,25 @@ theorem input_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitV
   (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp).1
 
 omit [Kraken.Labels] in
-/-- A byte in the owners' range is one of them. -/
-theorem owners_byte {p : BitVec 64} (hp : InRange (ownersAt m0) 72 p) :
-    ∃ i < 72, p = ownersAt m0 + BitVec.ofNat 64 i :=
-  ⟨(p - ownersAt m0).toNat, hp, by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+/-- A byte in a range is one of its. -/
+theorem range_byte {x p : BitVec 64} {n : Nat} (hp : InRange x n p) : ∃ i < n, p = x + BitVec.ofNat 64 i :=
+  ⟨(p - x).toNat, hp, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
-/-- **The owners are apart from the frame**: the frame is the stack below the entry's RSP, its return address and
-the stack arguments, none of which is an input. -/
-theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
-    Apart (ownersAt m0) 72 (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) := by
+/-- **Inputs are apart from the frame**: the frame is the stack below the entry's RSP, its return address and the
+stack arguments, none of which is an input. -/
+theorem inputs_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {x : BitVec 64} {n : Nat}
+    (hn : 0 < n) (hnw : NoWrap x n) (hin : ∀ i < n, a.inputs (x + BitVec.ofNat 64 i)) :
+    Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) := by
   obtain ⟨hS0, h72⟩ := stack_facts h
   have hlo : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   have hloS : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
   have h8 : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
-  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) (by unfold NoWrap; rw [hlo]; omega)
-    fun p hp hf => ?_
-  obtain ⟨i, hi, rfl⟩ := owners_byte hp
-  have hreg := input_regions h (owners_inputs h hi)
-  have hsc := (input_facts h (owners_inputs h hi)).2.1
+  refine apart_of_disjoint hn (by decide) hnw (by unfold NoWrap; rw [hlo]; omega) fun p hp hf => ?_
+  obtain ⟨i, hi, rfl⟩ := range_byte hp
+  have hreg := input_regions h (hin i hi)
+  have hsc := (input_facts h (hin i hi)).2.1
   rw [inRange_iff (by rw [hlo]; omega), hlo] at hf
-  by_cases hlt : (ownersAt m0 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8
+  by_cases hlt : (x + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8
   · refine hsc ?_
     unfold scratchRet
     rw [inRange_iff (by rw [hloS]; omega), hloS]
@@ -114,15 +119,14 @@ theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS 
     rw [inRange_iff (by rw [h8]; omega), h8]
     omega
 
-/-- **The owners are apart from the result**, whose bytes no input is. -/
-theorem owners_apart_res (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    Apart (ownersAt m0) 72 (reg m0 .rdi) 120 := by
+/-- **Inputs are apart from the result**, whose bytes no input is. -/
+theorem inputs_apart_res (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hnw : NoWrap x n) (hin : ∀ i < n, a.inputs (x + BitVec.ofNat 64 i)) : Apart x n (reg m0 .rdi) 120 := by
   obtain ⟨-, -, -, -, -, hreg⟩ := pre_frame h
   obtain ⟨⟨hnwR, -⟩, -, -⟩ := res_facts hreg
-  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) hnwR fun p hp hr => ?_
-  obtain ⟨i, hi, rfl⟩ := owners_byte hp
-  exact input_regions h (owners_inputs h hi)
-    ⟨(reg m0 .rdi, 120), List.mem_append_right _ List.mem_cons_self, hr⟩
+  refine apart_of_disjoint hn (by decide) hnw hnwR fun p hp hr => ?_
+  obtain ⟨i, hi, rfl⟩ := range_byte hp
+  exact input_regions h (hin i hi) ⟨(reg m0 .rdi, 120), List.mem_append_right _ List.mem_cons_self, hr⟩
 
 end
 
@@ -162,12 +166,12 @@ theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
           Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         rw [h17]
-        exact owners_apart_frame h hS
+        exact inputs_apart_frame h hS (by decide) (owners_nowrap h) fun i hi => owners_inputs h hi
       · simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
           Option.some.injEq, Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         rw [h5]
-        exact owners_apart_res h
+        exact inputs_apart_res h (by decide) (owners_nowrap h) fun i hi => owners_inputs h hi
     · rcases Nat.lt_or_ge r2 7 with h7 | h7
       · exact absurd (by rw [cO_ro]; exact List.mem_append_left _ (c0_ro_got r2 h7 h2)) hro2
       · rcases Nat.lt_or_ge r2 8 with h8 | h8
