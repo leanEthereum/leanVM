@@ -19,7 +19,8 @@ on the ghosts `g` of `cD 0`, a runtime state `σ` and memory `d`:
   frame's slots enter only through the cut's ghosts, and every buffer is in a live block handed out since the entry
   (`Held`), so the facts hold across a step that keeps those blocks' bytes (`DecStatic.keep`);
 - **the transcript** (`DecTranscript`): the `ProverState` at the eighth stack argument holding `sp` and the proof
-  so far with `bytes`, the proof's block the entry's or handed out since;
+  so far with `bytes`, the proof's block the entry's or handed out since; the `ProverState` and its blocks none of
+  the runtime's and off the entry's stack;
 - **the blocks the drops free** (`DecLive`): the leaves' column pointers (ghost 33), `w` (37), `public` (38), the
   three layouts' offsets (43, 47, 51), each live in `σ` and handed out since the entry.
 
@@ -127,12 +128,15 @@ def DecStatic (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (w : List E) 
     UsizeAt d (off (g 38) (16 * s + 8)) (pubLen a)
 
 /-- **The transcript at the sides loop's head**: the `ProverState` at the eighth stack argument holding `sp` and the
-proof so far with `bytes`, the proof's block the entry's or handed out since. -/
-def DecTranscript (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (sp : Sponge) (bytes : List UInt8)
-    (σ : RtState) (g : Nat → BitVec 64) (md : MachineData) : Prop :=
+proof so far with `bytes`, the proof's block the entry's or handed out since; the `ProverState`'s bytes and its
+blocks' data memory, none of the runtime's and off the entry's `S` bytes of stack. -/
+def DecTranscript (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (sp : Sponge)
+    (bytes : List UInt8) (σ : RtState) (g : Nat → BitVec 64) (md : MachineData) : Prop :=
   ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (a.ps.proof ++ bytes) a.ps.openings
       { a.ps.heap with proof := pv } ∧ sp.ground = none ∧
-    (pv.block 1 = a.ps.proofBlock ∨ ∀ b ∈ pv.block 1, b ∈ σ.live ∧ NewBlk σ0 m0 σ md b.1 b.2)
+    (pv.block 1 = a.ps.proofBlock ∨ ∀ b ∈ pv.block 1, b ∈ σ.live ∧ NewBlk σ0 m0 σ md b.1 b.2) ∧
+    ∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
+      ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome
 
 /-- **The blocks the drops free**: the leaves' column pointers, `w`, `public`, the layouts' offsets, each live and
 handed out since the entry. -/
@@ -140,10 +144,10 @@ def DecLive (σ0 : RtState) (m0 : MachineData) (σ : RtState) (g : Nat → BitVe
   ∀ j ∈ [33, 37, 38, 43, 47, 51], ∃ n, 0 < n ∧ (g j, n) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g j) n
 
 /-- **What the decomposition needs at the sides loop's head**, of the parts before it. -/
-def DecNeed [Kraken.Labels] (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+def DecNeed [Kraken.Labels] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
-    DecTranscript a σ0 m0 sp bytes σ g d ∧ DecLive σ0 m0 σ g d
+    DecTranscript a S σ0 m0 sp bytes σ g d ∧ DecLive σ0 m0 σ g d
 
 /-! ## The data across a step
 
