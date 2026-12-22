@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Orch.LayoutFacts
+public import ProverAsm.Model.Orch.UpTo
 
 /-!
 # The Keccak reduction's contract, from the Keccak GKR stage's
@@ -20,12 +20,17 @@ The Keccak GKR models instantiate the two callees: `Callees.fromCommitted` by
 `ProverAsm.Model.KeccakGkr.Witness.fromCommitted` and `Callees.witnessProve` by
 `ProverAsm.Model.KeccakGkr.Witness.prove` with `ProverAsm.Model.KeccakGkr.Layer.proveLayer` per
 layer, their `Shape`, `OutputClaim` and `Opening` being this model's field for field.
+
+`KeccakStageUpTo` is the end statement up to the verifier's failure, which `Stages` asks: the
+stage makes `keccakProve`'s moves, and follows `verifyKeccak` until it fails, ending in its opening;
+`keccak_upTo_of_stage` gives `Stages.keccakMoves` and `Stages.keccakFollows` from it.
 -/
 
 namespace ProverAsm.Model.Orch
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Protocol.Verifier
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction
+open LeanVM.Prover.Script (FollowsUpTo VReturns)
 
 @[expose] public section
 
@@ -108,6 +113,53 @@ theorem keccak_of_stage {W : LeanVM.Prover.Witness} {w : Witness T} {steps : Nat
   unfold keccakRest
   rw [hτ]
   exact hs
+
+/-! ## Up to the verifier's failure -/
+
+/-- **The Keccak GKR stage's end statement up to the verifier's failure**, on `steps` steps whose
+committed column is `col`, at the `KECCAK` table's point `point` and its claims `claims`: the
+reduction over the witness rebuilt from `col`, its result forgotten, is `keccakProve`, and it makes
+the moves `verifyKeccak` reads until it fails, ending in the verifier's opening. -/
+def KeccakStageUpTo (steps : Nat) (col : Array K) (point : List E)
+    (claims : (List E × E) × (List E × E)) : Prop :=
+  let τ := (shape steps).nLog
+  let M := C.witnessProve (C.fromCommitted (shape steps) steps col) col
+    ⟨point, claims.1.1, claims.1.2, C.inputWeights claims.2.1⟩
+  M.map (fun _ ↦ ()) =
+      KeccakGkr.keccakProve (fun n ↦ col.getD n 0) (τ - 4) point claims.1 claims.2 ∧
+    FollowsUpTo (fun k o ↦ o = openingOf k) (verifyKeccak τ point claims.1 claims.2) M
+
+/-- **`Stages.keccakMoves` and `Stages.keccakFollows` from the Keccak GKR stage's end statement**
+up to the verifier's failure, as `keccak_of_stage`. -/
+theorem keccak_upTo_of_stage {W : LeanVM.Prover.Witness} {w : Witness T} {steps : Nat}
+    (hq : qKeccakOf w = W.cols.getD qkeccak #[])
+    (hr : w.keccakReduction = ⟨shape steps, steps⟩)
+    (hτ : W.layout.tableLogHeights.getD opKeccak 0 = (shape steps).nLog)
+    (hshape : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
+      VReturns (tableVerifier W.layout b xi) ev → TableShape W.layout ev)
+    (hstage : ∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
+      VReturns (tableVerifier W.layout b xi) ev →
+      ∀ zs, KeccakStageUpTo C steps (W.cols.getD qkeccak #[]) (ev.getD opKeccak ([], [])).1
+        (keccakClaimsAt ev zs)) :
+    (∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
+      VReturns (tableVerifier W.layout b xi) ev → ∀ zs,
+        (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev))).map
+          (fun _ ↦ ()) = keccakHonest W.layout W.cols ev zs) ∧
+    (∀ b, VReturns (verifyBusBalance W.layout) b → ∀ xi ev,
+      VReturns (tableVerifier W.layout b xi) ev → ∀ zs,
+        FollowsUpTo (fun k o ↦ o = openingOf k) (keccakVerifier W.layout ev zs)
+          (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev)))) := by
+  constructor
+  all_goals
+    intro b hb xi ev hev zs
+    obtain ⟨hm, hf⟩ := hstage b hb xi ev hev zs
+    rw [outputClaimOf_eq C W.layout ev (hshape b hb xi ev hev) zs, hr, hq]
+  · unfold keccakHonest
+    rw [hτ]
+    exact hm
+  · unfold keccakVerifier
+    rw [hτ]
+    exact hf
 
 end
 

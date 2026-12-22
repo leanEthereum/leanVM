@@ -28,7 +28,7 @@ layer (`stageLayer`).
 namespace ProverAsm.Model.KeccakGkr.Stage
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open ProverAsm.Model.Orch (Callees Types KeccakStageSpec shape openingOf)
+open ProverAsm.Model.Orch (Callees Types KeccakStageSpec KeccakStageUpTo shape openingOf)
 
 @[expose] public section
 
@@ -60,7 +60,7 @@ def gkrOpeningOf (r : List E × List E) : ProverAsm.Model.KeccakGkr.Opening := �
 /-- **What the opening's model owes** at the point `point` and the claims `claims`, the block's
 weights `blockWeights` the statement's (`InputWeightsSpec`): `Witness::prove` over the witness
 rebuilt from `col`, with a layer prover `pl` that makes `layerProve`'s moves, makes
-`keccakProve`'s, and with `stageLayer` it follows `verifyKeccak` and returns its opening. -/
+`keccakProve`'s. -/
 structure OpenEnds (steps : Nat) (col : Array K) (point : List E)
     (claims : (List E × E) × (List E × E)) (blockWeights : Array E) : Prop where
   prove_eq : ∀ pl : ProverAsm.Model.KeccakGkr.Witness → Nat → KeccakClaim → Script KeccakClaim,
@@ -69,11 +69,32 @@ structure OpenEnds (steps : Nat) (col : Array K) (point : List E)
     ((stageWitness steps col).prove pl col ⟨point, claims.1.1, claims.1.2, blockWeights⟩).map
         (fun _ ↦ ()) =
       keccakProve (fun n ↦ col.getD n 0) (packLog steps) point claims.1 claims.2
-  follows : Script.Follows gkrOpeningOf
+
+/-- **The stage's run follows the verifier's reduction until it fails**: `Witness::prove` with
+`stageLayer` makes the moves `verifyKeccak` reads and ends in the opening it returns, wherever
+`verifyKeccak` has not failed. No check of the verifier need pass. -/
+def OpenFollowsUpTo (steps : Nat) (col : Array K) (point : List E)
+    (claims : (List E × E) × (List E × E)) (blockWeights : Array E) : Prop :=
+  Script.FollowsUpTo (fun r o ↦ o = gkrOpeningOf r)
     (verifyKeccak (shape steps).nLog point claims.1 claims.2)
     ((stageWitness steps col).prove stageLayer col ⟨point, claims.1.1, claims.1.2, blockWeights⟩)
 
 variable {T : Types}
+
+/-- A script that follows `P` ending in the stage's opening, its result converted, ends in the
+orchestration's. -/
+theorem map_followsUpTo {P : LeanVM.Protocol.Compile.VerifierProgram (List E × List E)}
+    {M : Script ProverAsm.Model.KeccakGkr.Opening}
+    (h : Script.FollowsUpTo (fun r o ↦ o = gkrOpeningOf r) P M) :
+    Script.FollowsUpTo (fun r o ↦ o = openingOf r) P (M.map ofGkrOpening) := by
+  induction h with
+  | ret h => subst h; exact .ret rfl
+  | fail M => exact .fail _
+  | read x _ ih => exact .read x ih
+  | sample _ ih => exact .sample ih
+  | grind _ ih => exact .grind ih
+  | commit _ ih => exact .commit ih
+  | query _ ih => exact .query ih
 
 /-- **The orchestration's Keccak callees are the stage's models**: `Callees.fromCommitted` then
 `Callees.witnessProve` on `col` is `Witness::prove` over `Witness::from_committed`, `prove_layer`
@@ -89,11 +110,34 @@ theorem stageLayer_eq {steps : Nat} {col : Array K} (hL : LayerEnds steps col) :
         layerProve (fun n ↦ col.getD n 0) (packLog steps) d claim :=
   fun d hd claim hc ↦ hL.layer_eq d hd claim hc _
 
-/-- **The Keccak GKR stage's end statement from its models'**: with the orchestration's callees the
-models, the layer's and the opening's end statements give `KeccakStageSpec`. -/
+/-- **The Keccak GKR stage's end statement up to the verifier's failure, from its models'**: with
+the orchestration's callees the models, the layer's and the opening's end statements give
+`KeccakStageUpTo`. -/
+theorem keccakStageUpTo_of (C : Callees T) {steps : Nat} {col : Array K} {point : List E}
+    {claims : (List E × E) × (List E × E)} (hC : CalleesAreModels C steps col)
+    (hL : LayerEnds steps col) (hO : OpenEnds steps col point claims (C.inputWeights claims.2.1))
+    (hF : OpenFollowsUpTo steps col point claims (C.inputWeights claims.2.1)) :
+    KeccakStageUpTo C steps col point claims := by
+  unfold KeccakStageUpTo
+  dsimp only
+  rw [hC]
+  have hprove := hO.prove_eq stageLayer (stageLayer_eq hL)
+  unfold packLog at hprove
+  refine ⟨?_, ?_⟩
+  · rw [Script.map_map, ← hprove]; rfl
+  · have := hF
+    unfold OpenFollowsUpTo at this
+    exact map_followsUpTo this
+
+/-- **The Keccak GKR stage's end statement, from its models'**, when the stage's run follows the
+verifier's reduction to the end (`Script.Follows`: no check fails), as the reduction's
+completeness gives. -/
 theorem keccakStageSpec_of (C : Callees T) {steps : Nat} {col : Array K} {point : List E}
     {claims : (List E × E) × (List E × E)} (hC : CalleesAreModels C steps col)
-    (hL : LayerEnds steps col) (hO : OpenEnds steps col point claims (C.inputWeights claims.2.1)) :
+    (hL : LayerEnds steps col) (hO : OpenEnds steps col point claims (C.inputWeights claims.2.1))
+    (hF : Script.Follows gkrOpeningOf (verifyKeccak (shape steps).nLog point claims.1 claims.2)
+      ((stageWitness steps col).prove stageLayer col
+        ⟨point, claims.1.1, claims.1.2, C.inputWeights claims.2.1⟩)) :
     KeccakStageSpec C steps col point claims := by
   unfold KeccakStageSpec
   dsimp only
@@ -102,7 +146,7 @@ theorem keccakStageSpec_of (C : Callees T) {steps : Nat} {col : Array K} {point 
   unfold packLog at hprove
   rw [← hprove, show (openingOf : List E × List E → ProverAsm.Model.Orch.Opening) =
       ofGkrOpening ∘ gkrOpeningOf from rfl, ← Script.map_map,
-    Script.map_alongside_of_follows hO.follows]
+    Script.map_alongside_of_follows hF]
   rfl
 
 end
