@@ -104,7 +104,7 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveO
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega
   have hpr := fun (hr : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hready hsp hr
+    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hstk hready hsp hr
   rcases hq with ho | hn | hb
   · refine ⟨fun hfr => (hF.byte hfr).1 ho, fun hs => hRt.2.2.2.1 q hs ho, fun hr => (hpr hr).1 ho,
       fun l hl i hi he => (hRt.2.2.2.2.1.1 l hl).2.2 i hi (he ▸ ho)⟩
@@ -390,7 +390,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       cases this
   -- the runtime and the pool: the call is one that dispatches, freeing the old block
   have hpr0 := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hready hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hstk hready hsp hq
   have hD2 : DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
       st1.data st2.data := by
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
