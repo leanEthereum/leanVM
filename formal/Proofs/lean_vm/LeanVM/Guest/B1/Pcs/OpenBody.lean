@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.LevelBody
+public import LeanVM.Guest.B1.Pcs.ShapeFn
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Fs.Templates
@@ -27,7 +28,8 @@ compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
 * `openBody`, in its parts (`openHead`, `openSeed`, `openRecord`, `openLevels`, `openGlued`,
   `openClose`), `openLoop0Body`, `openLoop1Body`: `pcs_open`, its loop over the levels between the
   first and the final one, and its loop over the glued weights;
-* `shapeFns`, `plusOneArms`: the arms of `pcs_open`'s two dispatches on the size.
+* `plusOneArms`: the arms of `pcs_open`'s dispatch of `plus_one_run` on the size (`shapeFns`, the
+  arms of `pcs_shape`'s, is `ShapeFn.lean`'s).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -39,15 +41,6 @@ open LeanVM.Guest.B1.Whir (FnIs osParams)
 @[expose] public section
 
 /-! ## The dispatches' arms -/
-
-/-- `pcs_shape`'s specializations, by the size from `PCS_MIN_VARIABLES`. -/
-def shapeFns : List FnId :=
-  [fn_idx% «pcs_shape__L0», fn_idx% «pcs_shape__L1», fn_idx% «pcs_shape__L2»,
-    fn_idx% «pcs_shape__L3», fn_idx% «pcs_shape__L4», fn_idx% «pcs_shape__L5»,
-    fn_idx% «pcs_shape__L6», fn_idx% «pcs_shape__L7», fn_idx% «pcs_shape__L8»,
-    fn_idx% «pcs_shape__L9», fn_idx% «pcs_shape__L10», fn_idx% «pcs_shape__L11»,
-    fn_idx% «pcs_shape__L12», fn_idx% «pcs_shape__L13», fn_idx% «pcs_shape__L14»,
-    fn_idx% «pcs_shape__L15», fn_idx% «pcs_shape__L16»]
 
 /-- `plus_one_run`'s specializations of `pcs_open`, by the size from `PCS_MIN_VARIABLES`. -/
 def plusOneArms : List FnId :=
