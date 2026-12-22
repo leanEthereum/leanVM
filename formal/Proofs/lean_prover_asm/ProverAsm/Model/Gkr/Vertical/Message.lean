@@ -106,6 +106,7 @@ theorem message_eq (v : Array E) (ones : List (Nat × Nat)) (vars : List E) (x :
   have hk : 2 ^ vars.length = 8 * 2 ^ (vars.length - 3) := by
     rw [show vars.length = vars.length - 3 + 3 by omega, Nat.pow_add]; simp; ring
   rw [message, sumTasks_eq]
+  simp only [messageTask]
   simp only [Message.finish_eq, Message.value_foldl _ h3' _ (fun g ↦ covered ones (16 * g) (16 * g + 16)),
     Message.value_new, zero_add]
   rw [show (fun task ↦ ((List.range' (task * TASK) (min (task * TASK + TASK) ((v.size + 63) / 64) - task * TASK)).map
