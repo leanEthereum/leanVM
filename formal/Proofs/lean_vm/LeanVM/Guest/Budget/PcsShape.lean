@@ -53,14 +53,15 @@ abbrev resBatch : ℕ := guest_const% RES_BATCH
 
 /-! ## A level -/
 
-/-- **Level `i`'s tree** (`pcs_tree`): its cap's buffers and hints at the cap's depth, the cap's
-`2^depth` nodes, and its queries' paths at its windows. Its `HeapBuf`: the eq table of its
-folds. -/
+/-- **Level `i`'s tree** (`pcs_tree`): its cap at the cap's depth (`pcs_cap_hints`, which
+allocates the cap's buffer and its flags', six words and two a leaf, hints them and checks the
+cap's `2^depth` nodes by `pcs_cap`), and its queries' paths at its windows. Its own `HeapBuf`: the
+eq table of its folds. -/
 def treeShp (n i : ℕ) : Shp :=
   .node (if i = 0 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5»)
     (2 ^ (levelFold i + 1) - 2)
-    [armShp pcsCapHintsArms (levelCapDepth n i - pcsCapMin) [],
-      .leaf fn_idx% «pcs_cap» [(2, 2 ^ levelCapDepth n i)],
+    [.node (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) (8 * 2 ^ levelCapDepth n i)
+        [.leaf fn_idx% «pcs_cap» [(2, 2 ^ levelCapDepth n i)]],
       armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
         [(5, levelQueries n i)]]
 
