@@ -22,28 +22,28 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wkH0 := run code jt cuts4 (cH 0).i (cH 0).S
-sym_walk wkN0 := run code jt cuts4 (cN 0).i (cN 0).S
-sym_walk wkP0 := run code jt cuts4 (cP 0).i (cP 0).S
-sym_walk wkFl0 := run code jt cuts4 (cFl 0).i (cFl 0).S
-sym_walk wkR0 := run code jt cuts4 (cR 0).i (cR 0).S
+sym_walk_shared wkH0 := run code jt cuts4 (cH 0).i (cH 0).S
+sym_walk_shared wkN0 := run code jt cuts4 (cN 0).i (cN 0).S
+sym_walk_shared wkP0 := run code jt cuts4 (cP 0).i (cP 0).S
+sym_walk_shared wkFl0 := run code jt cuts4 (cFl 0).i (cFl 0).S
+sym_walk_shared wkR0 := run code jt cuts4 (cR 0).i (cR 0).S
 
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkH0_ok : leavesOk (run code jt cuts4 (cH 0).i (cH 0).S) (leafS4Ok 0 (cH 0)) = true := by
-  rw [wkH0]; heavy_decide
+  heavy_decide
 
 theorem wkN0_ok : leavesOk (run code jt cuts4 (cN 0).i (cN 0).S) (leafS4Ok 0 (cN 0)) = true := by
-  rw [wkN0]; heavy_decide
+  heavy_decide
 
 theorem wkP0_ok : leavesOk (run code jt cuts4 (cP 0).i (cP 0).S) (leafS4Ok 0 (cP 0)) = true := by
-  rw [wkP0]; heavy_decide
+  heavy_decide
 
 theorem wkFl0_ok : leavesOk (run code jt cuts4 (cFl 0).i (cFl 0).S) (leafS4Ok 0 (cFl 0)) = true := by
-  rw [wkFl0]; heavy_decide
+  heavy_decide
 
 theorem wkR0_ok : leavesOk (run code jt cuts4 (cR 0).i (cR 0).S) (leafS4Ok 0 (cR 0)) = true := by
-  rw [wkR0]; heavy_decide
+  heavy_decide
 
 end
 

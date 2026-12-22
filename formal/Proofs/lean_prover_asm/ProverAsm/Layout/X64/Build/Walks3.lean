@@ -14,8 +14,11 @@ public import ProverAsm.Heavy
 
 - `wk3` from `c3`: `IN_TASK` cleared, the output and input words' windows (literal `N_COLUMNS`), `q_keccak`'s window
   taken, then the spare slots' loop (`c3L`) or straight on to `block_lanes_into` (to `c3B`) or past it (to `cD3`);
-- `wk3L` from `c3L`: the loop again (`c3L`), or past it as `w3`;
-- `wk3B` from `c3B`: `block_lanes_into`'s result read, to `cD3`.
+- `wk3L` from `c3L` (`Walks3L`): the loop again (`c3L`), or past it as `w3`;
+- `wk3B` from `c3B` (`Walks3B`): `block_lanes_into`'s result read, to `cD3`.
+
+Each walk is its own module and its check is decided on the compiled walk; the states are shared
+(`sym_walk_shared`).
 
 Each leaf's edge gives its target's ghosts from the leaf (`σ3L`, `σ3D`): the registers and frame words the target
 names, as the leaf holds them.
@@ -72,9 +75,7 @@ def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
       callOk2 (σ3B lf.S) [] resBL A c3B rs3.length lf.S c3.dirty [(0, 2200, 2224)] []
   | _ => false
 
-sym_walk wk3 := run code jt cuts3 c3.i c3.S
-sym_walk wk3L := run code jt cuts3 c3L.i c3L.S
-sym_walk wk3B := run code jt cuts3 c3B.i c3B.S
+sym_walk_shared wk3 := run code jt cuts3 c3.i c3.S
 
 /-- Every leaf of a walk meets `f`. -/
 def leavesOk (o : Option (List Leaf)) (f : Leaf → Bool) : Bool :=
@@ -85,13 +86,7 @@ def leavesOk (o : Option (List Leaf)) (f : Leaf → Bool) : Bool :=
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk3_ok : leavesOk (run code jt cuts3 c3.i c3.S) (leaf3Ok c3) = true := by
-  rw [wk3]; heavy_decide
-
-theorem wk3L_ok : leavesOk (run code jt cuts3 c3L.i c3L.S) (leaf3Ok c3L) = true := by
-  rw [wk3L]; heavy_decide
-
-theorem wk3B_ok : leavesOk (run code jt cuts3 c3B.i c3B.S) (leaf3Ok c3B) = true := by
-  rw [wk3B]; heavy_decide
+  heavy_decide
 
 end
 

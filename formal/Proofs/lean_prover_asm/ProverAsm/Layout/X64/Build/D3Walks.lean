@@ -86,32 +86,32 @@ def leafD3Ok (A : Cut2) (lf : Leaf) : Bool :=
     else false
   | _ => false
 
-sym_walk wkD3 := run code jt cutsD3 cD3.i cD3.S
-sym_walk wkWH3 := run code jt cutsD3 cWH3.i cWH3.S
-sym_walk wkWP3 := run code jt cutsD3 cWP3.i cWP3.S
-sym_walk wkWF3 := run code jt cutsD3 cWF3.i cWF3.S
-sym_walk wkS3 := run code jt cutsD3 cS3.i cS3.S
-sym_walk wkJ3 := run code jt cutsD3 cJ3.i cJ3.S
+sym_walk_shared wkD3 := run code jt cutsD3 cD3.i cD3.S
+sym_walk_shared wkWH3 := run code jt cutsD3 cWH3.i cWH3.S
+sym_walk_shared wkWP3 := run code jt cutsD3 cWP3.i cWP3.S
+sym_walk_shared wkWF3 := run code jt cutsD3 cWF3.i cWF3.S
+sym_walk_shared wkS3 := run code jt cutsD3 cS3.i cS3.S
+sym_walk_shared wkJ3 := run code jt cutsD3 cJ3.i cJ3.S
 
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkD3_ok : leavesOk (run code jt cutsD3 cD3.i cD3.S) (leafD3Ok cD3) = true := by
-  rw [wkD3]; heavy_decide
+  heavy_decide
 
 theorem wkWH3_ok : leavesOk (run code jt cutsD3 cWH3.i cWH3.S) (leafD3Ok cWH3) = true := by
-  rw [wkWH3]; heavy_decide
+  heavy_decide
 
 theorem wkWP3_ok : leavesOk (run code jt cutsD3 cWP3.i cWP3.S) (leafD3Ok cWP3) = true := by
-  rw [wkWP3]; heavy_decide
+  heavy_decide
 
 theorem wkWF3_ok : leavesOk (run code jt cutsD3 cWF3.i cWF3.S) (leafD3Ok cWF3) = true := by
-  rw [wkWF3]; heavy_decide
+  heavy_decide
 
 theorem wkS3_ok : leavesOk (run code jt cutsD3 cS3.i cS3.S) (leafD3Ok cS3) = true := by
-  rw [wkS3]; heavy_decide
+  heavy_decide
 
 theorem wkJ3_ok : leavesOk (run code jt cutsD3 cJ3.i cJ3.S) (leafD3Ok cJ3) = true := by
-  rw [wkJ3]; heavy_decide
+  heavy_decide
 
 end
 
