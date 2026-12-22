@@ -23,11 +23,11 @@ Each lemma states, for a Rust-shaped model of the task, that every tiling of the
 
 | Site (trampoline) | Dispatch | Schema | A task writes / reads | Lemma |
 | --- | --- | --- | --- | --- |
-| `trace::Rows<Srow>::append` (from `RowSet::append::{closure#2}`) | `for_each(tasks.len())` | disjoint writes, consecutive | writes rows `[at_t, at_t + chunk_t.len())` of the table's chunks (by `SendPtr`); reads its source chunk and its part's offsets | `traceAppend_deterministic` |
-| `trace::Rows<Drow>::append` (from `RowSet::append::{closure#3}`) | same | same | same | `traceAppend_deterministic` |
-| `trace::Rows<Krow>::append` (from `RowSet::append::{closure#5}`) | same | same | same | `traceAppend_deterministic` |
-| `segments::finish::{closure#2}` | `chunks_mut(run.bytecode_count, 4096)` | disjoint writes | writes the totals of pcs `[4096·i, 4096·(i+1))` and every segment's counts at those pcs (by `SendPtr`); reads them | `finishCounts_deterministic`, `scanCounts` |
-| `segments::finish::{closure#0}` | `for_each_mut(outs)`, chunks of `recommended_chunk_size` | disjoint writes | writes its segment's own rows' counts; reads its segment's fixups and overlay | `finishFixups_deterministic` |
+| `trace::Rows<Srow>::append` (from `RowSet::append::{closure#2}`) | `for_each(tasks.len())` | disjoint writes, consecutive | writes rows `[at_t, at_t + chunk_t.len())` of the table's chunks (by `SendPtr`); reads its source chunk and its part's offsets | `traceAppend_deterministic`; on the machine, `append_site` (`ProverAsm.Runtime.TraceAppendSite`), up to the trampoline's `JobSpec` |
+| `trace::Rows<Drow>::append` (from `RowSet::append::{closure#3}`; also `XOR`'s, `MUL`'s and `JUMP`'s, whose trampolines the linker folded into it) | same | same | same | same |
+| `trace::Rows<Krow>::append` (from `RowSet::append::{closure#5}`) | same | same | same | same |
+| `segments::finish::{closure#2}` | `chunks_mut(run.bytecode_count, 4096)` | disjoint writes | writes the totals of pcs `[4096·i, 4096·(i+1))` and every segment's counts at those pcs (by `SendPtr`); reads them | `finishCounts_deterministic`, `scanCounts`; on the machine, `finishCounts_site` and `finishCounts_site_model` (`ProverAsm.Runtime.FinishSite`), up to the trampoline's `JobSpec` |
+| `segments::finish::{closure#0}` | `for_each_mut(outs)`, chunks of `recommended_chunk_size` | disjoint writes | writes its segment's own rows' counts; reads its segment's fixups and overlay | `finishFixups_deterministic`; on the machine, `finishFixups_site` and `finishFixups_site_model` (`ProverAsm.Runtime.FinishSite`), up to the trampoline's `JobSpec` |
 | `execute::Plan::new::{closure#0}` | `map_collect(⌈lists / 1024⌉)` | disjoint writes, a slot per task | writes part `t` (its streams' names, their pops, its marks); reads lists `[1024·t, 1024·(t+1))`; allocates | `planNew_deterministic` |
 | `segments::dispatch::{closure#2}` | `map_collect(segments)` | its own proof (B2.3) | runs segment `c` speculatively: writes the cells it owns (`pred.own`) in the shared pages (by `SendPtr`), allocates its overlay, links and events; reads the pages | none: `segments::merge` equals the serial run (B2.3) |
 
