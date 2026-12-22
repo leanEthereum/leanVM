@@ -36,8 +36,7 @@ def afterDiv (S : SState) : SState :=
 
 /-- `with_scratch`'s thread-local `SCRATCH` (`Contract.scratchSym`). -/
 def scratchLbl : Label :=
-  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023" ++
-    "___RUST_STD_INTERNAL_VAL"
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
 
 /-- `SCRATCH`'s `@DTPOFF`. -/
 def dtpS : Sym := .label (scratchLbl ++ "@DTPOFF")
@@ -165,15 +164,25 @@ sym_walk w15 := run code (jumpTable code) cuts c15.i c15.S
 theorem w15_0 :
     edgeOk2 ([(29, .bin .add .W64 (.var 42) (dtpS))]) c15 c16 4 w15.S0 [] = true := by
   decide +kernel
+theorem w15_cov :
+    (c15.dirty ++ []).all (covered [(29, .bin .add .W64 (.var 42) (dtpS))] [] c15 c16) = true := by
+  decide +kernel
 
 sym_walk w16 := run code (jumpTable code) cuts c16.i c16.S
 theorem w16_0 :
     edgeOk2 ([(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)]) c16 c17 5 w16.S0 [] = true := by
   decide +kernel
+theorem w16_cov :
+    (c16.dirty ++ []).all
+      (covered [(21, .load 4 0 8), (22, .load 4 8 8), (41, v41S)] [] c16 c17) = true := by
+  decide +kernel
 
 sym_walk w17 := run code (jumpTable code) cuts c17.i c17.S
 theorem w17_0 :
     edgeOk2 ([(23, .load 5 0 8), (30, .var 4)]) c17 head 7 w17.S0 [(0, 8, 88)] = true := by
+  decide +kernel
+theorem w17_cov :
+    (c17.dirty ++ [(0, 8, 88)]).all (covered [(23, .load 5 0 8), (30, .var 4)] [] c17 head) = true := by
   decide +kernel
 
 sym_walk wHead := run code (jumpTable code) cuts head.i head.S
