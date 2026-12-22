@@ -20,6 +20,9 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 /-- The entry's label regions. -/
 abbrev klabs : List (Label × Nat) := [(".LCPI311_0", 32)]
 
+/-- No heap part of the frame. -/
+abbrev kH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
+
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 392 klabs
 
@@ -193,6 +196,64 @@ theorem entry_wf (hf : KF Sk m0) : (entry.envAt k (g0 m0) m0).WFRo := by
         cases kregs_zero h'
         rw [h1]; have := hb.2.1; dsimp only at this; omega
       · exact hf.res _ (kregs_drop h' 2 hr')
+
+
+omit [Host] in
+/-- The table's bytes: its words `tab0`, `tab1`, twice. -/
+theorem tab_bytes : ∀ w ∈ tabW, ∀ i < 8,
+    (Bus.reduceNibbles ++ Bus.reduceNibbles)[w.off + i]? =
+      some (byteOf (BitVec.ofNat 64 (match w.v with | .lit n => n | _ => 0)) i) := by
+  decide +kernel
+
+/-- A base 32-aligned: the bound `alignFact`'s. -/
+theorem align_bound {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
+    (h : b.toNat % 32 = 0) : ((alignFact r 32).1.eval env).toNat < (alignFact r 32).2 := by
+  simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [Env.base_eq hr, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_and,
+    show (BitVec.ofNat 64 (32 - 1)).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+/-- **At the entry.** -/
+theorem entry_at (hf : KF Sk m0) (htab : BytesAt m0.dmem ktbl (Bus.reduceNibbles ++ Bus.reduceNibbles))
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (g0 m0) m0) :
+    At2 k m0 392 (fun _ => False) kH entry P (g0 m0) ⟨m0, Host.addrOf k⟩ := by
+  have hr := entry_regions (k := k) (m0 := m0) (g := g0 m0) (fun _ _ => rfl) (d := m0)
+  have h0 := At2.entry2 (k := k) (m0 := m0) (fsz := 392) (rest := [(Reg64.rdi.idx, 192),
+      (Reg64.rsi.idx, 192), (Reg64.rdx.idx, 192), (Reg64.rcx.idx, 192), (Reg64.r8.idx, 192)])
+    (labs := klabs) (lw := tabW) (ret := 0) (ro := [2, 3, 4, 5, 6]) (Out := fun _ => False)
+    (H := kH) (P := P) (entry_wf hf) (fun w hw i hi => ?_) (fun _ _ _ _ _ _ h => h) hP
+  · refine { h0 with m := { h0.m with bounds := fun x n hx => ?_ } }
+    have hx' : (x, n) ∈ alignK := hx
+    simp only [alignK, List.mem_cons, List.not_mem_nil, or_false] at hx'
+    have hb : ∀ r, 1 ≤ r → r < 7 → ∀ b n', (kregs m0)[r]? = some (b, n') →
+        ((alignFact r 32).1.eval (entry.envAt k (g0 m0) m0)).toNat < (alignFact r 32).2 :=
+      fun r h1 _ b n' h => align_bound (by rw [hr]; exact h) (hf.buf _ (kregs_drop h 1 h1)).2.2.2
+    rcases hx' with h | h | h | h | h | h <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj h <;>
+      exact hb _ (by decide) (by decide) _ _ rfl
+  · have hb := entry_label_base (fsz := 392) (rest := [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 192),
+      (Reg64.rdx.idx, 192), (Reg64.rcx.idx, 192), (Reg64.r8.idx, 192)]) (labs := klabs) (lw := tabW)
+      (ret := 0) (ro := [2, 3, 4, 5, 6]) (m0 := m0) (k := k) (j := 0) (by decide)
+    have hw6 : w.r = 6 := by simp only [tabW, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl | rfl | rfl <;> rfl
+    have hn8 : w.n = 8 := by simp only [tabW, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl | rfl | rfl <;> rfl
+    rw [hw6]
+    rw [hn8] at hi
+    have hbyte := tab_bytes w hw i hi
+    have hlen : w.off + i < (Bus.reduceNibbles ++ Bus.reduceNibbles).length := by
+      obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hbyte; exact hlt
+    have hv : w.v.eval ((Cut2.entry 392 [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 192),
+        (Reg64.rdx.idx, 192), (Reg64.rcx.idx, 192), (Reg64.r8.idx, 192)] klabs tabW 0
+        [2, 3, 4, 5, 6]).envAt k (entryG m0 392 klabs) m0) =
+        BitVec.ofNat 64 (match w.v with | .lit n => n | _ => 0) := by
+      simp only [tabW, List.mem_cons, List.not_mem_nil, or_false] at hw
+      rcases hw with rfl | rfl | rfl | rfl <;> rfl
+    rw [hv]
+    have hb6 : ((Cut2.entry 392 [(Reg64.rdi.idx, 192), (Reg64.rsi.idx, 192), (Reg64.rdx.idx, 192),
+        (Reg64.rcx.idx, 192), (Reg64.r8.idx, 192)] klabs tabW 0 [2, 3, 4, 5, 6]).envAt k
+        (entryG m0 392 klabs) m0).base 6 = ktbl := hb
+    rw [hb6]
+    obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hbyte
+    rw [htab _ hlt, heq]
+    rfl
 
 end
 
