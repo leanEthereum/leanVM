@@ -24,21 +24,22 @@ import Mathlib.Tactic.IntervalCases
 
 `pcs_tree(queries, alphas, tabs, n_g, capsel, wsel)`, specialized on the level's base and fold
 rounds, allocates the eq table and writes the eq table of the level's challenges (`eqtree`,
-inline), has the cap allocated and hinted (`pcs_cap_hints`, by the cap's depth, which returns the
-cap, its flags and the count of its leaves) and checked (`pcs_cap`), has the queries opened and
-walked into the cap's leaves (`pcs_queries`, by the windows below the cap), and returns the root's
+inline), has the cap allocated, hinted and checked (`pcs_cap_hints`, by the cap's depth, which
+returns the cap and the pointers to its leaves and their flags), has the queries opened and walked
+into the cap's leaves (`pcs_queries`, by the windows below the cap), and returns the root's
 three cells.
 
 * `ptBody`, `ptCheck_all`: the two deployed specializations are one template, `eqtree`'s the
   shared `eqtreeT`;
-* `ptCap`: the value of the frame that holds the cap's buffer, its flags' the next;
+* `ptCap`: the value of the frame that holds the cap's buffer, the pointers to its leaves and to
+  their flags the next two;
 * **`pt_unfold`**: what the body gives under any call relation, at its valuation: the eq table,
-  the two dispatches' arms, the cap's call and the root's cells;
-* `capHints_arm`: the arm of `pcs_cap_hints` a selector names returns the cap of its depth, the
-  root flagged;
+  the two dispatches' arms and the root's cells;
+* `capHints_arm`: the arm of `pcs_cap_hints` a selector names returns the cap of its depth,
+  checked, with the pointers to its leaves and their flags;
 * **`pt_sound_at`**: under a call relation below the program's, for a cap of `cd` levels and `w`
-  windows below it: the eq table, `CapHeap` of the cap in memory, the `pcs_queries` call on the
-  cap's leaves, and the returned words, the cells of the cap's node `1`;
+  windows below it: the eq table, `CapHeap` of the cap in memory for some flags' buffer, the
+  `pcs_queries` call on the cap's leaves, and the returned words, the cells of the cap's node `1`;
 * `capLeaf_of_flag`, **`treeOpens_of_cap_queries`**: a leaf the walk flags is flagged in the cap
   and has its node, so the cap's checks and the queries' paths (`MeaningPcsQueries`) open the
   level's tree against the cap's root, by the openings rebuilt from the walked paths;
@@ -85,24 +86,19 @@ def ptHead (eqsG : E) : List Stmt :=
     .atom (.const (.n 12) (word 8 0)),
     .atom (.rangeCheck (.n 5) (.n 13) (.n 14) (.n 15) (.n 12))]
 
-/-- `pcs_tree`'s statements after the eq table, from the value `k`: the cap allocated and hinted,
-its three returned words the cap, its flags and the count of its leaves, then checked, the queries
-walked into its leaves, the root's cells returned. -/
+/-- `pcs_tree`'s statements after the eq table, from the value `k`: the cap allocated, hinted and
+checked, its three returned words the cap and the pointers to its leaves and to their flags, the
+queries walked into its leaves, the root's cells returned. -/
 def ptTail (k : ℕ) (eqwG : E) (queries : List FnId) : List Stmt :=
   [.dispatch (.n 4) capHintsFns [] [.n k, .n (k + 1), .n (k + 2)],
-    .call fn_idx% «pcs_cap» [.n k, .n (k + 1), .n (k + 2)] [],
-    .atom (.mul (.n (k + 3)) (.n (k + 2)) (.n (k + 2))),
-    .atom (.mul (.n (k + 4)) (.n (k + 3)) (.n (k + 2))),
-    .atom (.mul (.n (k + 5)) (.n k) (.n (k + 4))),
-    .atom (.mul (.n (k + 6)) (.n (k + 1)) (.n (k + 2))),
-    .atom (.const (.n (k + 7)) eqwG), .atom (.mul (.n (k + 8)) (.n 7) (.n (k + 7))),
-    .dispatch (.n 5) queries [.n (k + 5), .n (k + 6), .n (k + 8), .n 0, .n 2, .n 3] [.n (k + 9)],
-    .atom (.load (.n (k + 10)) (.n k) 3), .atom (.load (.n (k + 11)) (.n k) 4),
-    .atom (.load (.n (k + 12)) (.n k) 5), .ret [.n (k + 10), .n (k + 11), .n (k + 12)]]
+    .atom (.const (.n (k + 3)) eqwG), .atom (.mul (.n (k + 4)) (.n 7) (.n (k + 3))),
+    .dispatch (.n 5) queries [.n (k + 1), .n (k + 2), .n (k + 4), .n 0, .n 2, .n 3] [.n (k + 5)],
+    .atom (.load (.n (k + 6)) (.n k) 3), .atom (.load (.n (k + 7)) (.n k) 4),
+    .atom (.load (.n (k + 8)) (.n k) 5), .ret [.n (k + 6), .n (k + 7), .n (k + 8)]]
 
 /-- The value of `pcs_tree`'s frame that holds the cap's buffer, at `folds` fold rounds: the first
-after the eq table's. The flags' buffer is the next and the count of the cap's leaves the one
-after. -/
+after the eq table's. The pointer to the cap's leaves is the next and the pointer to their flags
+the one after. -/
 def ptCap (folds : ℕ) : ℕ := eqtreeS 16 folds
 
 /-- **`pcs_tree`'s body** at a base and `folds` fold rounds: the eq table is `eqtree` of the
@@ -148,10 +144,9 @@ theorem eqwAt_of_eqtree {rd : Reader} {σ : Val} {p o : V} {b n : ℕ} (hn : 1 �
 
 /-- **`pcs_tree`'s body, unfolded** under a call relation `C` at a valuation `σ`: the eq table of
 the challenges at `alphas`; the arm of `pcs_cap_hints` the cap's selector names, which returns the
-cap, its flags and the count of its leaves; `pcs_cap` on them; the arm of `pcs_queries` the windows'
-selector names, on the cap's leaves `cap · nodes_g³`, their flags `flags · nodes_g`, the eq table,
-the query records, the tables and `n_g`; and the returned words, the three cells of the cap's node
-`1`. -/
+cap and the pointers to its leaves and to their flags; the arm of `pcs_queries` the windows'
+selector names, on those two pointers, the eq table, the query records, the tables and `n_g`; and
+the returned words, the three cells of the cap's node `1`. -/
 theorem pt_unfold {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} {rets : List E}
     (hf : 1 ≤ folds) (hfl : 2 ^ folds - 2 < 64)
     (hb : Stmt.HoldsList C rd σ (ptBody base folds) False (· = rets)) :
@@ -160,13 +155,9 @@ theorem pt_unfold {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} {ret
       (∃ (j : ℕ) (hj : j < capHintsFns.length), σ (.n 4) = gen ^ j ∧
         C capHintsFns[j] []
           [σ (.n (ptCap folds)), σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2))]) ∧
-      C fn_idx% «pcs_cap»
-        [σ (.n (ptCap folds)), σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2))] [] ∧
       (∃ (j : ℕ) (hj : j < (pcsQueriesFns base).length), σ (.n 5) = gen ^ j ∧
         ∃ r, C (pcsQueriesFns base)[j]
-          [σ (.n (ptCap folds)) * (σ (.n (ptCap folds + 2)) * σ (.n (ptCap folds + 2)) *
-              σ (.n (ptCap folds + 2))),
-            σ (.n (ptCap folds + 1)) * σ (.n (ptCap folds + 2)),
+          [σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2)),
             σ (.n 7) * gen ^ (2 ^ folds - 2), σ (.n 0), σ (.n 2), σ (.n 3)] [r]) ∧
       ∃ r0 r1 r2, LoadHolds rd (σ (.n (ptCap folds))) 3 r0 ∧
         LoadHolds rd (σ (.n (ptCap folds))) 4 r1 ∧ LoadHolds rd (σ (.n (ptCap folds))) 5 r2 ∧
@@ -176,44 +167,48 @@ theorem pt_unfold {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} {ret
     holdsList_atoms (eqtreeT_atoms _ _ _ _ _)] at hb
   obtain ⟨-, hE, hT⟩ := hb
   simp only [ptTail, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hT
-  obtain ⟨⟨j, hj, hsel, hhint⟩, hcap, m3, m4, m5, m6, c7, m8, ⟨i, hi, hwsel, hq⟩, l0, l1, l2,
-    hr⟩ := hT
-  rw [word_two_pow hfl] at c7
+  obtain ⟨⟨j, hj, hsel, hhint⟩, c3, m4, ⟨i, hi, hwsel, hq⟩, l0, l1, l2, hr⟩ := hT
+  rw [word_two_pow hfl] at c3
   refine ⟨fun as hl hal ↦ eqwAt_of_eqtree hf hE hl hal,
-    ⟨j, hj, by rw [hsel, gen_pow_eq_ofK], hhint⟩, hcap,
-    ⟨i, hi, by rw [hwsel, gen_pow_eq_ofK], σ (.n (ptCap folds + 9)), ?_⟩, _, _, _, l0, l1, l2,
+    ⟨j, hj, by rw [hsel, gen_pow_eq_ofK], hhint⟩,
+    ⟨i, hi, by rw [hwsel, gen_pow_eq_ofK], σ (.n (ptCap folds + 5)), ?_⟩, _, _, _, l0, l1, l2,
     hr.symm⟩
-  rw [m5, m4, m3, m6, m8, c7] at hq
+  rw [m4, c3] at hq
   exact hq
 
 /-! ## The cap and the root, at a valuation -/
 
-private theorem gen_pow_cube' (N : ℕ) : gen ^ N * gen ^ N * gen ^ N = gen ^ (3 * N) := by ring
-
 /-- **The arm of `pcs_cap_hints` a selector names**: under a call relation below the program's,
-the arm `j` returns a cap's buffer, its flags' and `g^(2^(j + PCS_CAP_MIN))`, the count of the
-leaves of a cap of that depth, and the root's flag is `1`. -/
+the arm `j` returns a cap's buffer and the pointers to its leaves and, in some flags' buffer, to
+their flags, for a cap of `j + PCS_CAP_MIN` levels, and the cap is checked (`CapHeap`). -/
 theorem capHints_arm {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.Rel rd)) {j : ℕ}
-    (hj : j < capHintsFns.length) {cap flags nodesG : E}
-    (h : C capHintsFns[j] [] [cap, flags, nodesG]) :
-    nodesG = gen ^ 2 ^ (j + pcsCapMin) ∧ LoadHolds rd flags 1 1 := by
+    (hj : j < capHintsFns.length) {cap leaves reached : E}
+    (h : C capHintsFns[j] [] [cap, leaves, reached]) :
+    ∃ flags : E, leaves = cap * gen ^ (3 * 2 ^ (j + pcsCapMin)) ∧
+      reached = flags * gen ^ 2 ^ (j + pcsCapMin) ∧
+      CapHeap rd cap flags (j + pcsCapMin) (capNode rd cap) (capFlagAt rd flags) := by
   have hj' : j < capHintsNames.length := by simpa [capHintsFns] using hj
   have hmem : capHintsNames[j] ∈ capHintsNames := List.getElem_mem hj'
+  have hj6 : j < 6 := hj'
   have hd : capHintsNames[j].2 = j + pcsCapMin := by
-    have hj6 : j < 6 := hj'
     interval_cases j <;> rfl
-  have hm := (pcs_cap_hints_holds _ hmem rd [] [cap, flags, nodesG]).mp
-    (hC _ _ _ (by simpa [capHintsFns] using h))
-  obtain ⟨cap', flags', hr, -, -, h1⟩ := hm
+  have hm : MeaningPcsCapHints (j + pcsCapMin) rd [] [cap, leaves, reached] := by
+    rw [← hd]
+    exact (pcs_cap_hints_holds _ hmem rd [] [cap, leaves, reached]).mp
+      (hC _ _ _ (by simpa [capHintsFns] using h))
+  have hmin : pcsCapMin = 2 := rfl
+  obtain ⟨cap', flags', hr, hheap⟩ := capHints_capHeap (by omega)
+    (lt_trans (Nat.pow_lt_pow_right (by decide) (by omega : j + pcsCapMin < 8)) (by decide)) hm
   simp only [List.cons.injEq, and_true] at hr
   obtain ⟨rfl, rfl, rfl⟩ := hr
-  exact ⟨by rw [hd], h1⟩
+  exact ⟨flags', rfl, rfl, hheap⟩
 
 /-- **`pcs_tree`'s body under a call relation below the program's**, at a valuation `σ`, for a cap
 of `cd` levels (`capsel = g^(cd - PCS_CAP_MIN)`) and `w` windows below it (`wsel = g^(w - 1)`): the
-eq table of the challenges at `alphas`; `CapHeap` of the cap and its flags, read off memory; the
-call of `pcs_queries` at `w` windows on the cap's leaves, their flags, the eq table, the query
-records, the tables and `n_g`; and the returned words, the cells of the cap's node `1`. -/
+eq table of the challenges at `alphas`; `CapHeap` of the cap and some flags' buffer, read off
+memory, the two values after the cap's the pointers to its leaves and to their flags; the call of
+`pcs_queries` at `w` windows on those pointers, the eq table, the query records, the tables and
+`n_g`; and the returned words, the cells of the cap's node `1`. -/
 theorem pt_sound_at {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val}
     {base folds : ℕ} {rets : List E} (hf : 1 ≤ folds) (hfl : 2 ^ folds - 2 < 64)
     (hb : Stmt.HoldsList C rd σ (ptBody base folds) False (· = rets)) {cd w : ℕ}
@@ -222,31 +217,28 @@ theorem pt_sound_at {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.
     (hwsel : σ (.n (valf% «pcs_tree» "wsel")) = gen ^ (w - 1)) :
     (∀ as : List E, as.length = folds → ReadsAt rd (σ (.n (valf% «pcs_tree» "alphas"))) as →
         EqwAt rd (σ (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ folds - 2)) as) ∧
-      CapHeap rd (σ (.n (ptCap folds))) (σ (.n (ptCap folds + 1))) cd
-        (capNode rd (σ (.n (ptCap folds)))) (capFlagAt rd (σ (.n (ptCap folds + 1)))) ∧
+      (∃ flags : E, σ (.n (ptCap folds + 1)) = σ (.n (ptCap folds)) * gen ^ (3 * 2 ^ cd) ∧
+        σ (.n (ptCap folds + 2)) = flags * gen ^ 2 ^ cd ∧
+        CapHeap rd (σ (.n (ptCap folds))) flags cd (capNode rd (σ (.n (ptCap folds))))
+          (capFlagAt rd flags)) ∧
       (∃ (hw : w - 1 < (pcsQueriesFns base).length) (r : E), C (pcsQueriesFns base)[w - 1]
-        [σ (.n (ptCap folds)) * gen ^ (3 * 2 ^ cd), σ (.n (ptCap folds + 1)) * gen ^ 2 ^ cd,
+        [σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2)),
           σ (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ folds - 2),
           σ (.n (valf% «pcs_tree» "queries")), σ (.n (valf% «pcs_tree» "tabs")),
           σ (.n (valf% «pcs_tree» "n_g"))] [r]) ∧
       rets = digestOdd (capNode rd (σ (.n (ptCap folds))) 1) := by
-  obtain ⟨hE, ⟨jc, hjc, hjsel, hhint⟩, hcap, ⟨j, hj, hjw, r, hq⟩, r0, r1, r2, l0, l1, l2, rfl⟩ :=
+  obtain ⟨hE, ⟨jc, hjc, hjsel, hhint⟩, ⟨j, hj, hjw, r, hq⟩, r0, r1, r2, l0, l1, l2, rfl⟩ :=
     pt_unfold hf hfl hb
   have hcd8 : cd < 8 := hcd2
-  have hlt : 2 ^ cd < ordG :=
-    lt_trans (Nat.pow_lt_pow_right (by decide) hcd8) (by decide)
   have hjc6 : jc < 6 := by simpa [capHintsFns, capHintsNames] using hjc
   obtain rfl : jc = cd - pcsCapMin :=
     gen_pow_inj (by omega) (by omega) (hjsel.symm.trans hcapsel)
-  obtain ⟨hnodes, h1⟩ := capHints_arm hC hjc hhint
-  rw [Nat.sub_add_cancel hcd1] at hnodes
-  rw [hnodes] at hcap hq
-  obtain ⟨-, hheap⟩ := pcs_cap_capHeap (by have : 2 ≤ cd := hcd1; omega) hlt h1 (hC _ _ _ hcap)
+  obtain ⟨flags, hlv, hre, hheap⟩ := capHints_arm hC hjc hhint
+  rw [Nat.sub_add_cancel hcd1] at hlv hre hheap
   have hj4 : j < 4 := by cases base <;> exact hj
   have hw4 : w ≤ 4 := hw2
   obtain rfl : j = w - 1 := gen_pow_inj (by omega) (by omega) (hjw.symm.trans hwsel)
-  rw [gen_pow_cube'] at hq
-  refine ⟨hE, hheap, ⟨hj, r, hq⟩, ?_⟩
+  refine ⟨hE, ⟨flags, hlv, hre, hheap⟩, ⟨hj, r, hq⟩, ?_⟩
   have hroot := hheap.nodeAt 1 le_rfl (Nat.one_lt_two_pow (by omega)) hheap.root
   refine readsAt_unique (p := σ (.n (ptCap folds)) * gen ^ (3 * 1)) (readsAt_three.mpr
     ⟨(loadHolds_mul_gen_pow rd _ 3 0 r0).mpr l0, (loadHolds_mul_gen_pow rd _ 3 1 r1).mpr l1,
@@ -372,10 +364,10 @@ theorem pcs_tree_sound {p : FnId × ℕ × ℕ} (hp : p ∈ pcsTreeNames)
   generalize V p.1 args rets = σ at hpar hbody
   subst hpar
   intro cd w n as positions hcd1 hcd2 hw1 hw2 hn hnG hcapsel hwsel hpre hal has hpl hp64 hpos
-  obtain ⟨hE, hheap, ⟨hw, r, hcall⟩, hr⟩ :=
+  obtain ⟨hE, ⟨flags, hlv, hre, hheap⟩, ⟨hw, r, hcall⟩, hr⟩ :=
     pt_sound_at hC hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 hcapsel hwsel
   have hnG' : σ (.n 3) = gen ^ n := hnG
-  rw [hnG'] at hcall
+  rw [hnG', hlv, hre] at hcall
   obtain ⟨ws, hm⟩ := hq rd C V hV hC (w - 1) cd n hw _ _ _ _ _ _ hcd1 hcd2 hn
     (by rw [Nat.sub_add_cancel hw1]; exact hpre) hcall
   rw [Nat.sub_add_cancel hw1] at hm

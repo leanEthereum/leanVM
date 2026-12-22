@@ -48,14 +48,14 @@ def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop 
     QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
     SplitTabs rd tabs →
     C (queriesFn i (levelWindows n i))
-      [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
-        σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
+      [σt (.n (treeLeavesVal i)),
+        σt (.n (treeReachedVal i)),
         σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
         gen ^ levelQueries n i] [r] →
     MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
       (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
-      [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
-        σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
+      [σt (.n (treeLeavesVal i)),
+        σt (.n (treeReachedVal i)),
         σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
         gen ^ levelQueries n i] [r]
 
@@ -68,9 +68,18 @@ theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelFolds i) := by
   · rw [ite_eq_right h, ite_eq_right h]
     rfl
 
-/-- The witness's value of the flags' buffer is the template's. -/
-theorem treeFlagsVal_eq (i : ℕ) : treeFlagsVal i = ptCap (levelFolds i) + 1 := by
-  unfold treeFlagsVal levelFolds
+/-- The witness's value of the pointer to the cap's leaves is the template's. -/
+theorem treeLeavesVal_eq (i : ℕ) : treeLeavesVal i = ptCap (levelFolds i) + 1 := by
+  unfold treeLeavesVal levelFolds
+  by_cases h : i = 0
+  · rw [ite_eq_left h, ite_eq_left h]
+    rfl
+  · rw [ite_eq_right h, ite_eq_right h]
+    rfl
+
+/-- The witness's value of the pointer to the leaves' flags is the template's. -/
+theorem treeReachedVal_eq (i : ℕ) : treeReachedVal i = ptCap (levelFolds i) + 2 := by
+  unfold treeReachedVal levelFolds
   by_cases h : i = 0
   · rw [ite_eq_left h, ite_eq_left h]
     rfl
@@ -100,10 +109,12 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
   have hf : 1 ≤ levelFolds i ∧ 2 ^ levelFolds i - 2 < 64 := by
     unfold levelFolds
     split <;> decide
-  obtain ⟨hE, hheap, ⟨hw, r', hcall⟩, hr⟩ :=
+  obtain ⟨hE, ⟨flags, hlv, hre, hheap⟩, ⟨hw, r', hcall⟩, hr⟩ :=
     pt_sound_at hle hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 h4 h5
-  rw [← treeFlagsVal_eq, ← treeCapVal_eq] at hheap hcall
-  rw [← treeCapVal_eq] at hr
+  rw [← treeLeavesVal_eq, ← treeReachedVal_eq] at hcall
+  rw [← treeLeavesVal_eq, ← treeCapVal_eq] at hlv
+  rw [← treeReachedVal_eq] at hre
+  rw [← treeCapVal_eq] at hheap hr
   rw [pcsQueriesFns_getElem i _ hw1 hw, h3] at hcall
   have hdepth : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
   have hrecs : QueryRecsOk rd (σ (.n 0)) (levelQueries n i) (levelDepth n i)
@@ -112,6 +123,7 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
     rw [loadHolds_unique hbp hbp']
     exact ⟨_, hlt, hp, hrun⟩
   have hm := hq σ _ _ r' hG hrecs hS hcall
+  rw [hlv, hre] at hm
   have hd : qw * levelWindows n i + levelCapDepth n i ≤ 64 := by
     have h1 : qw * levelWindows n i ≤ qw * pcsWindows := Nat.mul_le_mul_left _ hw2
     have h2 : qw * pcsWindows + (pcsCapMin + pcsCaps) ≤ 64 := by decide
