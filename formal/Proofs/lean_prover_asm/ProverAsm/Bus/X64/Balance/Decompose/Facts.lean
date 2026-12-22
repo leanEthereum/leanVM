@@ -10,8 +10,8 @@ public import ProverAsm.Bus.X64.Balance.Decompose.Model
 arguments' ghosts (`ArgsG`), the runtime at some `σ`, the entry's data memory kept; the model's `(w, β, ζ)` from
 the prefix (`DecModel`), the data the loop reads (`DecStatic`) and the blocks the drops free (`DecLive`); the sides
 loop's first `s` passes run on the transcript (`sidesRun`) to the forms `fs` and the claims `cs`, the
-`ProverState` holding the proof so far (`DecTranscript`); the claims at ghosts 34 to 36 (`ClaimsAt`); the blocks
-`L` handed out since the entry, side `l < s`'s forms at ghost `78 + l` within them (`FormsIn`), side `l > s`'s
+`ProverState` holding the proof so far (`DecTranscript`); the blocks `L` handed out since the entry, the claims at
+ghosts 34 to 36 within them (`ClaimsIn`), side `l < s`'s forms at ghost `78 + l` within them (`FormsIn`), side `l > s`'s
 still `BusForm::new`'s (Part C1's `SideOk`); and the cut's own facts `Q` on `(w, β, ζ)`, `cs` and `L`.
 
 `PDec s`, at the sides loop's head (`cD s`): side `s`'s forms still `BusForm::new`'s. `PBk s b`, at block `b` of
@@ -30,14 +30,20 @@ open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- **The claims** `cs` in the `Vec` at ghosts 34 (capacity), 35 (buffer), 36 (length). -/
-def ClaimsAt (d : DataMem) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
-  (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧
-    ∀ i (h : i < cs.length), ColumnClaimAt d (off (g 35) (56 * i)) cs[i]
-
 /-- **`n` bytes from `p` within a block of `L`**, or none. -/
 def InBlks (L : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop :=
   n = 0 ∨ ∃ x ∈ L, x.1.toNat ≤ p.toNat ∧ p.toNat + n ≤ x.1.toNat + x.2
+
+/-- **The `ColumnClaim` at `a`** is `c`, its point's buffer within a block of `L`. -/
+def ClaimIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (c : ColumnClaim) : Prop :=
+  (∃ p, VecEAt d a p c.point ∧ InBlks L p (24 * c.point.length)) ∧ UsizeAt d (off a 24) c.column ∧
+    BytesAt d (off a 32) c.value.toBytes
+
+/-- **The claims** `cs` in the `Vec` at ghosts 34 (capacity), 35 (buffer), 36 (length), the buffer and the points'
+within blocks of `L`. -/
+def ClaimsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
+  (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧ InBlks L (g 35) (56 * cs.length) ∧
+    ∀ i (h : i < cs.length), ClaimIn d L (off (g 35) (56 * i)) cs[i]
 
 /-- **The `BusForm` at `a`** is `f`, its coefficients' and its products' buffers within blocks of `L`. -/
 def FormIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (f : BusForm) : Prop :=
@@ -71,8 +77,8 @@ def PSide (s : Nat)
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
         transcriptRun (sidesRun a (w, beta, zeta) s) sp = some ((fs, cs), sp', bytes') ∧
-        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d ∧ ClaimsAt d.dmem g cs ∧
-        ∃ L, Blocks σ0 m0 σ d L ∧ (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
+        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d ∧
+        ∃ L, Blocks σ0 m0 σ d L ∧ ClaimsIn d.dmem L g cs ∧ (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 
 /-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms still `BusForm::new`'s. -/
@@ -121,8 +127,8 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
-    by rwa [List.append_nil], ⟨by rw [h36]; rfl, Nat.zero_le _, fun i h => absurd h (Nat.not_lt_zero _)⟩,
-    Lo, hbl, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, hsd 0 (by decide)⟩
+    by rwa [List.append_nil], Lo, hbl,
+    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, hsd 0 (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
