@@ -17,7 +17,6 @@ defaultTargets = [
   "ProverAsmFieldE",
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
-  "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
@@ -236,12 +235,13 @@ name = "ProverAsmModelSegments"
 roots = []
 globs = ["ProverAsm.Model.Segments.+"]
 
-# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, and the
-# witnesses that the contracts' hypotheses hold together.
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# witnesses that the contracts' hypotheses hold together. It needs Bridge's Kraken (`Kraken.X64.WP`),
+# so it is not a default target until the pin move.
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.+"]
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness"]
 
 # The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
 # models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
