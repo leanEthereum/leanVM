@@ -58,9 +58,11 @@ def tailG (s : Bool) : List Write :=
   [⟨4, 328, 8, .var 110⟩, ⟨4, 296, 8, .var 111⟩, ⟨4, 672, 8, a4⟩, ⟨4, 232, 8, .var 113⟩,
     ⟨4, 360, 8, .var 114⟩, ⟨4, 264, 8, .var 115⟩] ++ if s then [⟨4, 584, 8, .var 116⟩] else []
 
-/-- The frame words with `k` half-rows loaded: `288(%rsp)` holds half-row `14` from `k = 15` on. -/
+/-- The frame words with `k` half-rows loaded: `288(%rsp)` holds half-row `14` from `k = 15` on,
+and the schedule (`k = 16`) takes `576(%rsp)`. -/
 def tailW (s : Bool) (k : Nat) : List Write :=
-  lnW s ++ (tailG s).filter fun w => !(decide (15 ≤ k) && w.off == 296)
+  lnW s ++ (tailG s).filter fun w =>
+    !(decide (15 ≤ k) && w.off == 296 || decide (16 ≤ k) && w.off == 584)
 
 /-- The frame slots of the half-rows as loaded; half-row `15` stays in YMM0. -/
 def hslot : List Nat := [704, 64, 96, 192, 672, 608, 384, 512, 992, 928, 960, 768, 1088, 736, 288]

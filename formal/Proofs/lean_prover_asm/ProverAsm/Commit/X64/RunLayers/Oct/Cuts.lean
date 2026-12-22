@@ -377,7 +377,10 @@ def lnR (s : Bool) : List (Reg64 × Sym) :=
 
 def c492 (s : Bool) : Cut2 := lnCut 492 s (lnR s)
 
-def c367 (s : Bool) : Cut2 := lnCut 367 s [(.r13, .var 76), (.r8, .var 51)]
+/-- The tail's head; its walk calls `memcpy` for half-row `0`, which returns at `1009` (`1040`
+without a source). -/
+def c367 (s : Bool) : Cut2 :=
+  { lnCut 367 s [(.r13, .var 76), (.r8, .var 51)] with ret := if s then 1009 else 1040 }
 
 /-- The group done: RBX, which the tail's stores take and the next group reloads, not kept. -/
 def c287 (s : Bool) : Cut2 :=
