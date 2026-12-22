@@ -327,7 +327,9 @@ asked for an index past `gpow` (a `DEREF`'s `o2`), and reads it after. The predi
 never mid-initialization: the initializing thread writes the tables, then stores `COMPLETE` with release ordering
 (`Once::call`'s state swap), the linearization point, as for the Merkle flags' `OnceLock`
 (`Contract.Commit.Merkle`'s `OnceLock<Box<[AtomicBool]>>`); a thread that reads `0` with acquire ordering sees the
-tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. -/
+tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. So no call sees `RUNNING` or
+`QUEUED`, and the state is `3` or `0`: `Once::call` linearizes (`TCB-runtime.md`, "`Once::call` linearizes";
+`OnceCallSpec`). -/
 def GPowTablesAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   (∀ i < 56, ¬ σ.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) ∧ GPowTablesMem (· ∈ σ.live) d
 
