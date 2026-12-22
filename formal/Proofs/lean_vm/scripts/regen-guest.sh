@@ -195,8 +195,8 @@ part_vt() {
   python3 -I scripts/b1c-vt/all.py ${check[@]+"${check[@]}"}
 }
 
-# The core route's heap certificates (`CoreMode/Gen/`, `GenW/`, `GenWL/`): each function's powers of g, its own routing
-# facts and families registered, the families `EndExecCoreNode` imports, then the certificates in one run
+# The core route's heap certificates (`CoreMode/Gen/`, `GenHL/`, `GenW/`, `GenWL/`): each function's powers of g,
+# its own routing facts and families registered, the families `EndExecCoreNode` imports, then the certificates in one run
 # (`scripts/core-mode/heapall.py --emit`), in that order.
 part_core_mode_pows() {
   step "core-mode: each function's powers of g (scripts/core-mode/pows.py)"

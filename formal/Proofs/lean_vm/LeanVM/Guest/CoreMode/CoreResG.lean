@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Gen.FnFams
+public import LeanVM.Compiler.Kernel.Seq
 meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.CoreMode.Gen.AnyLink
 import LeanVM.Guest.CoreMode.HeapCRun
@@ -154,12 +155,87 @@ theorem vgSub_none {fn : Fn} (h : vgK fn = none) (x : CRes) : vgSub fn x = false
 /-- **A residual of a family**, ghost-free (`resFam`, `resQ`, `rcPts`, `rcTab`, the function's own `ownFam`, its values
 below `GB`), or of a ghost family (`ml`, `st`, `cm`, the function's own over its own parameter words `gwFam`, its
 ghosts values of its body `vgSub`). -/
-noncomputable def resFamG (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
-  ((resFam fn xc r || resQ fn r || rcPts fn r || rcTab fn r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
+noncomputable def resFamG (fn : Fn) (as : List Atom) (xc : List ℕ) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
+  ((resFam fn as xc r || resQ fn as r || rcPts as r || rcTab as r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
     mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r
 
+/-! ## The atoms the residuals need
+
+The families look values up among a function's top-level atoms, one scan a lookup. `slimA` keeps, in one pass, the few
+atoms a chain of lookups from the residuals' values can reach. The families hold of any atoms on the path, so nothing
+is asked of the choice but that they are the function's (`slimA_sub`). -/
+
+/-- Whether bit `i` of `m` is set. -/
+def hasV (m i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m i) 1) 1
+
+/-- `m` with bit `i`, a ghost's left out. -/
+def addV (m i : ℕ) : ℕ := bif Nat.blt i GB then Nat.lor m (Nat.shiftLeft 1 i) else m
+
+/-- `m` with the values `l`. -/
+def addVs (l : List ℕ) (m : ℕ) : ℕ := l.foldl addV m
+
+/-- The values the residuals name. -/
+noncomputable def resVals : List CRes → ℕ → ℕ
+  | [], m => m
+  | r :: l, m => Compiler.natSeqK (addVs r.vals m) (resVals l)
+
+/-- What a lookup that reads an atom looks up next, if one of the values looked up reads it: values by their definition,
+range check or copy (`m`), and as a pointer read or stored through (`t`). A `load`'s pointer is looked up by its
+definition alone, not its other cells. -/
+def atomNeeds (m t : ℕ) : Atom → Option (List ℕ × List ℕ)
+  | .const d _ => bif hasV m d.idx then some ([], []) else none
+  | .add d a b => bif hasV m d.idx then some ([a.idx, b.idx], []) else none
+  | .mul d a b => bif hasV m d.idx then some ([a.idx, b.idx], [a.idx, b.idx]) else none
+  | .copy d a => bif hasV m d.idx then some ([a.idx], []) else none
+  | .rangeCheck x _ _ _ k => bif hasV m x.idx then some ([k.idx], []) else none
+  | .load d p _ => bif hasV m d.idx then some ([p.idx], []) else bif hasV t p.idx then some ([d.idx], []) else none
+  | .touch _ p => bif hasV t p.idx then some ([], []) else none
+  | _ => none
+
+/-- The values looked up and the atoms needed of `as`, from the last atom, given those of the atoms past them. -/
+noncomputable def slimGo : List Atom → ℕ → ℕ → List Atom → (ℕ × ℕ) × List Atom
+  | [], m, t, acc => ((m, t), acc)
+  | a :: as, m, t, acc => match atomNeeds m t a with
+    | some l => Compiler.natSeqK (addVs l.1 m) fun m' ↦ Compiler.natSeqK (addVs l.2 t) fun t' ↦
+        slimGo as m' t' (a :: acc)
+    | none => slimGo as m t acc
+
+/-- **The atoms of `as` needed** for the values `m`: those a second pass keeps, the values the first one found. -/
+noncomputable def slimA (m : ℕ) (as : List Atom) : List Atom :=
+  match slimGo as.reverse m m [] with
+  | ((m', t'), _) => Compiler.natSeqK m' fun m' ↦ Compiler.natSeqK t' fun t' ↦ (slimGo as.reverse m' t' []).2
+
+theorem slimGo_sub : ∀ (as : List Atom) (m t : ℕ) (acc : List Atom), ∀ a ∈ (slimGo as m t acc).2, a ∈ as ∨ a ∈ acc
+  | [], _, _, _, _, h => .inr h
+  | b :: as, m, t, acc, a, h => by
+    unfold slimGo at h
+    split at h
+    · simp only [Compiler.natSeqK_eq] at h
+      rcases slimGo_sub as _ _ _ a h with h | h
+      · exact .inl (List.mem_cons_of_mem _ h)
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact .inl List.mem_cons_self
+        · exact .inr h
+    · exact (slimGo_sub as _ _ _ a h).imp_left (List.mem_cons_of_mem _)
+
+/-- The atoms kept are atoms of `as`. -/
+theorem slimA_sub {m : ℕ} {as : List Atom} {a : Atom} (h : a ∈ slimA m as) : a ∈ as := by
+  unfold slimA at h
+  simp only [Compiler.natSeqK_eq] at h
+  exact List.mem_reverse.mp ((slimGo_sub _ _ _ _ a h).resolve_right List.not_mem_nil)
+
+/-- **The atoms of a function its certificate's residuals need.** -/
+noncomputable def resAtoms (fn : Fn) (H : HCert) : List Atom :=
+  Compiler.natSeqK (resVals H.res 0) fun m ↦ slimA m (Res.topAtoms fn.body)
+
+theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) : a ∈ Res.topAtoms fn.body := by
+  unfold resAtoms at h
+  rw [Compiler.natSeqK_eq] at h
+  exact slimA_sub h
+
 /-- **Every residual of a heap certificate `H` of function `fn` of a family**, its cells `xc` powers of `g`. -/
-noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool := H.res.all (resFamG fn xc H.sig.gw)
+noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
+  H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
 /-- **Every residual of the function's heap certificate of a family.** -/
 noncomputable def resOk (Cf : CFun) : Bool := resOkF Cf.fn Cf.H Cf.xc

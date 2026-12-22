@@ -15,6 +15,8 @@ public import LeanVM.Compiler.StoresNamed
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.HeapView
 public import LeanVM.Guest.CoreMode.FaOrd
+public import LeanVM.Guest.CoreMode.StmtWalk
+public import LeanVM.Compiler.Kernel.Seq
 
 /-!
 # Modedness from the heap certificates
@@ -177,6 +179,50 @@ def calledInB (cs : List (FnId × HSig)) (body : List Stmt) : Bool :=
     | .callIf _ g _ => cs.any (·.1 == g)
     | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
     | _ => true
+
+/-- `calledInB`, `hintsLenB` and `fasInRunB` (`fas`: `HCert.fas`) at one statement. -/
+def walkS (cs : List (FnId × HSig)) (fas : List (ℕ × ℕ)) (s : Stmt) : Bool :=
+  match s with
+  | .atom (.hint h) => hintLenOk h
+  | .atom (.frameAddr p run) => bif fas.isEmpty then true else Compiler.natSeqK run.length fun n ↦
+      fas.all fun q ↦ bif Nat.beq p.idx q.1 then Nat.blt q.2 n else true
+  | .call g _ _ => cs.any (·.1 == g)
+  | .callIf _ g _ => cs.any (·.1 == g)
+  | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
+  | _ => true
+
+/-- **The callees', the hints' and the frame runs' checks of a body**, in one walk by the recursor (`walkB_sound`). -/
+noncomputable def walkB (cs : List (FnId × HSig)) (H : HCert) (fn : Fn) : Bool :=
+  CoreMode.stmtsAll (walkS cs H.fas) fn.body
+
+theorem walkB_sound {cs : List (FnId × HSig)} {H : HCert} {fn : Fn} (h : walkB cs H fn = true) :
+    calledInB cs fn.body = true ∧ hintsLenB fn = true ∧ fasInRunB H fn = true := by
+  rw [walkB, CoreMode.stmtsAll_eq, List.all_eq_true] at h
+  refine ⟨List.all_eq_true.mpr fun s hs ↦ ?_, List.all_eq_true.mpr fun s hs ↦ ?_,
+    List.all_eq_true.mpr fun q hq ↦ List.all_eq_true.mpr fun s hs ↦ ?_⟩
+  · have := h s hs
+    unfold walkS at this
+    split <;> simp_all
+  · have := h s hs
+    unfold walkS at this
+    split <;> simp_all
+  · have h1 := h s hs
+    unfold walkS at h1
+    split
+    · rename_i p run
+      have hne : H.fas.isEmpty = false := by
+        cases e : H.fas with
+        | nil => rw [e] at hq; cases hq
+        | cons => rfl
+      simp only [hne, Bool.cond_false, Compiler.natSeqK_eq, List.all_eq_true] at h1
+      have h2 := h1 q hq
+      by_cases hp : p = V.n q.1
+      · subst hp
+        have h3 : Nat.beq (V.n q.1).idx q.1 = true := Nat.beq_refl q.1
+        rw [h3, Bool.cond_true] at h2
+        simp [h2]
+      · simp [hp]
+    · rfl
 
 /-! ## The semantic contracts -/
 

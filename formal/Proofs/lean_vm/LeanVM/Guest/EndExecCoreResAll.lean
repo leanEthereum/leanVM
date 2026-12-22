@@ -59,11 +59,12 @@ theorem expVQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr
 
 /-- **The `expQ` and `dim` families hold at an honest instance**: the listed facts, each its function's own. -/
 theorem resQ_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.resQ fn x = true) : x.Holds σ := by
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} {as : List Atom}
+    (hsub : ∀ a ∈ as, a ∈ Res.topAtoms fn.body)
+    (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.resQ fn as x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hall : ∀ a ∈ as, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw (hsub a ha))
   exact resQ_sound (expVQ_all hr I hI) (expQ_all hr I hI) (dimQ_all hr I hI) ht hf hall x h
 
 /-- **The stream-cursor family at an honest instance**: its header names its caller's frame `a`, its reads past its
@@ -120,10 +121,10 @@ theorem resOk_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
   have := List.all_eq_true.mp h x hx'
   simp only [CoreMode.resFamG, Bool.or_eq_true, Bool.and_eq_true] at this
   rcases this with ((((⟨((((hf' | hq) | hrc) | htb) | hown), -⟩ | hm) | hs) | hc) | he) | hv
-  · exact resFam_inst hr hI ht hf hx hpar x hf'
-  · exact resQ_inst hr hI ht hf hq
-  · exact rcPts_inst hr hI ht hf hrc
-  · exact rcTab_inst hr hI ht hf x htb
+  · exact resFam_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hx hpar x hf'
+  · exact resQ_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hq
+  · exact rcPts_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hrc
+  · exact rcTab_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf x htb
   · exact ownFam_inst hr hI ht hf hown
   · cases x <;> simp [CoreMode.mlSub, hml] at hm
   · cases x <;> simp [CoreMode.stSub, hst] at hs
@@ -148,10 +149,10 @@ theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram 
   have := List.all_eq_true.mp h x hx'
   simp only [CoreMode.resFamG, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at this
   rcases this with ((((⟨((((hf' | hq) | hrc) | htb) | hown), hv⟩ | hm) | hs) | hc) | he) | hvs
-  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resFam_inst hr hI ht hf hx hpar x hf')
-  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resQ_inst hr hI ht hf hq)
-  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcPts_inst hr hI ht hf hrc)
-  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcTab_inst hr hI ht hf x htb)
+  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resFam_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hx hpar x hf')
+  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resQ_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hq)
+  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcPts_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hrc)
+  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcTab_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf x htb)
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (ownFam_inst hr hI ht hf hown)
   · exact hml x hm
   · exact hst x hs

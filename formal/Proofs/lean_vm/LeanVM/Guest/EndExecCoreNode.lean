@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapModed
 public import LeanVM.Guest.CoreMode.Fam.Nodes
-public import LeanVM.Guest.CoreMode.Fam.MulNzC
+public import LeanVM.Guest.CoreMode.Fam.MulNz
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 public import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.EndExecCoreResAll
@@ -312,20 +312,27 @@ theorem semOf_main : (CoreMode.FnReg.semOf fn_idx% «main»).isNone = true := by
 /-- `main`'s ghost words are not values of its body. -/
 theorem vg_main : (CoreMode.FnReg.vgLoops.lookup fn_idx% «main»).isNone = true := by decide +kernel
 
-/-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`, the runs `mz` its back-solved
-products' check goes by, `Res.mulNzC`, its runs exempt from its callers' view `xp`). -/
-noncomputable def famB (hc : FnId → HCert) (xc : List ℕ) (mz : List (ℕ × List V × List V)) (xp : List CRun × List CRun)
-    (f : FnId) (fn : Fn) : Bool :=
+/-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`, its runs exempt from its callers'
+view `xp`), its back-solved products' (`Res.mulNzB`) apart. -/
+noncomputable def famRest (hc : FnId → HCert) (xc : List ℕ) (xp : List CRun × List CRun) (f : FnId) (fn : Fn) : Bool :=
   resOkF fn (hc f) xc && xcB f fn.params.length xc && paramsN fn.params 0 && kindB (hc f) xp.1 f fn &&
-    termB (hc f) fn && Res.mulNzC (nzOf f) fn mz && linkB hc f fn && semB (hc f) xp.1 xp.2 f fn
+    termB (hc f) fn && linkB hc f fn && semB (hc f) xp.1 xp.2 f fn
 
-/-- **`famB` from its checks**, each decided apart. -/
-theorem famB_of {hc : FnId → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)} {xp : List CRun × List CRun}
-    {f : FnId} {fn : Fn}
+/-- **A function's checks against the certificate data**, its back-solved products' included. -/
+noncomputable def famB (hc : FnId → HCert) (xc : List ℕ) (xp : List CRun × List CRun) (f : FnId) (fn : Fn) : Bool :=
+  famRest hc xc xp f fn && Res.mulNzB (nzOf f) fn
+
+/-- `famRest` from its checks, each decided apart. -/
+theorem famRest_of {hc : FnId → HCert} {xc : List ℕ} {xp : List CRun × List CRun} {f : FnId} {fn : Fn}
     (h1 : resOkF fn (hc f) xc = true) (h2 : xcB f fn.params.length xc = true) (h3 : paramsN fn.params 0 = true)
-    (h4 : kindB (hc f) xp.1 f fn = true) (h5 : termB (hc f) fn = true) (h6 : Res.mulNzC (nzOf f) fn mz = true)
-    (h7 : linkB hc f fn = true) (h8 : semB (hc f) xp.1 xp.2 f fn = true) : famB hc xc mz xp f fn = true := by
-  simp only [famB, h1, h2, h3, h4, h5, h6, h7, h8, Bool.and_self]
+    (h4 : kindB (hc f) xp.1 f fn = true) (h5 : termB (hc f) fn = true) (h6 : linkB hc f fn = true)
+    (h7 : semB (hc f) xp.1 xp.2 f fn = true) : famRest hc xc xp f fn = true := by
+  simp only [famRest, h1, h2, h3, h4, h5, h6, h7, Bool.and_self]
+
+/-- **`famB` from its two parts**: a kernel evaluation, and the pass that checks the stores too (`Res.namePassB`). -/
+theorem famB_of {hc : FnId → HCert} {xc : List ℕ} {xp : List CRun × List CRun} {f : FnId} {fn : Fn}
+    (h : famRest hc xc xp f fn = true) (hm : Res.mulNzB (nzOf f) fn = true) : famB hc xc xp f fn = true :=
+  Bool.and_eq_true_iff.mpr ⟨h, hm⟩
 
 /-! ## One instance -/
 
@@ -403,15 +410,15 @@ theorem self_of {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
 
 /-- **An honest instance's certificate facts** (`HeapModed.InstFacts`) at its ghost words, its function passing
 `famB`, its body naming no ghost (`hng`). -/
-theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)}
+theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ}
     {xpreOf xpostOf : FnId → List CRun} {cs : List (FnId × HSig)} {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hng : CoreMode.noGhost fn = true)
-    (hok : famB hc xc mz (xpreOf f, xpostOf f) f fn = true) :
+    (hok : famB hc xc (xpreOf f, xpostOf f) f fn = true) :
     InstFacts r.img.read hc (semDOf xpreOf xpostOf) cs (ghostsOf r.img hc I) f σ fn := by
-  simp only [famB, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hres, hxc⟩, hpn⟩, hkind⟩, hterm⟩, hmul⟩, -⟩, hsemB⟩ := hok
+  simp only [famB, famRest, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨hres, hxc⟩, hpn⟩, hkind⟩, hterm⟩, -⟩, hsemB⟩, hmul⟩ := hok
   have hname : fn.id = f := Program.id_of_find? hf
   have hκ : r.κ ≤ 28 := hr.log28
   have hpN : fn.params = (List.range fn.params.length).map V.n := by
@@ -469,7 +476,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : Lis
       rw [hend]
       exact rep_const (by unfold capE; omega)
   -- the back-solved products
-  have hmulF := Res.mulNzC_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
+  have hmulF := Res.mulNzB_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
   have hmulL : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre a →
       σ b ≠ 0 := fun pre d a b rest he hn ↦ (hmulF pre d a b rest (hpe ▸ he)).1 hn
   have hmulR : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre b →
@@ -832,15 +839,15 @@ theorem gwArg_val {img : MemoryImage κ} {H : HCert} {fn : Fn} {args : List V} {
 /-- **An entered callee's ghost words are its caller's monomials at the call** (`kidG`), or the values of its body
 the registry lists, every function passing `famB`. -/
 theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List ℕ}
-    {mzOf : FnId → List (ℕ × List V × List V)} {xpOf : FnId → List CRun × List CRun}
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) (xpOf f) f fn = true) :
+    {xpOf : FnId → List CRun × List CRun}
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (xpOf f) f fn = true) :
     Res.KidCtx coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ghostsOf r.img hc)
       (kidG coreProgram hc fun f ↦ CoreMode.FnReg.vgLoops.lookup f) := by
   intro I hI f σ bufs kids hIt fn hf es vs hw hh i c J hci htk hJ hkJ hfp hhdr hname hval
   have hpe : pathEvs σ fn.body = es := by simp [pathEvs, hw]
   have hok' := hok f fn hf
-  simp only [famB, Bool.and_eq_true] at hok'
-  obtain ⟨⟨⟨⟨⟨⟨⟨-, -⟩, hpn⟩, hkind⟩, -⟩, -⟩, hlink⟩, -⟩ := hok'
+  simp only [famB, famRest, Bool.and_eq_true] at hok'
+  obtain ⟨⟨⟨⟨⟨⟨⟨-, -⟩, hpn⟩, hkind⟩, -⟩, hlink⟩, -⟩, -⟩ := hok'
   have hfid : fn.id = f := Program.id_of_find? hf
   have hpN : fn.params = (List.range fn.params.length).map V.n := by
     rw [List.range_eq_range']; exact CoreMode.paramsN_eq _ 0 hpn
@@ -904,7 +911,7 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List �
     rw [hJt] at hval
     obtain ⟨fnJ, hfJ, hparJ, -⟩ := hval
     have hokJ := hok g fnJ hfJ
-    simp only [famB, Bool.and_eq_true] at hokJ
+    simp only [famB, famRest, Bool.and_eq_true] at hokJ
     have hpnJ : fnJ.params = (List.range fnJ.params.length).map V.n := by
       rw [List.range_eq_range']; exact CoreMode.paramsN_eq _ 0 hokJ.1.1.1.1.1.2
     have hσJ : ∀ pp a, c.args[pp]? = some a → σJ (V.n pp) = σ a := fun pp a ha ↦ by
@@ -961,13 +968,13 @@ end
 /-- **Every node of the honest tree has its certificate's facts at its ghost words**, the ghost words passed down
 by the callers' monomials (or a callee's own body values) from `main`'s, none; every function's certificate checked
 (`CertOk`, its heap check naming no ghost) and its families' checks passing (`famB`) against the certificate data
-(`hc`, `xcOf`, `mzOf`, the exempt runs `xpreOf`, `xpostOf`), `main` naming no own parameter word. -/
+(`hc`, `xcOf`, the exempt runs `xpreOf`, `xpostOf`), `main` naming no own parameter word. -/
 theorem nodeFacts_allAt {r : PRef} (hr : r.Ok) {hc : FnId → HCert} {pows : FnId → Exec.PowTree}
-    {csigs : FnId → List (FnId × HSig)} {xcOf : FnId → List ℕ} {mzOf : FnId → List (ℕ × List V × List V)}
+    {csigs : FnId → List (FnId × HSig)} {xcOf : FnId → List ℕ}
     {xpreOf xpostOf : FnId → List CRun}
     (hcert : ∀ f fn, coreProgram.find? f = some fn →
       HeapModed.CertOk (pows f) hc (semDOf xpreOf xpostOf) (csigs f) f fn)
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) (xpreOf f, xpostOf f) f fn = true)
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (xpreOf f, xpostOf f) f fn = true)
     (hmain : (hc fn_idx% «main»).sig.gw = []) :
     r.T.AllAt (kidG coreProgram hc (semDOf xpreOf xpostOf).vg)
       (NodeFacts coreProgram r.img.read hc (semDOf xpreOf xpostOf) csigs) [] := by
@@ -1011,11 +1018,11 @@ theorem root_of_pub {P : Core.Program} {rd : Reader} {hc : FnId → HCert} {D : 
 (`CertOk`, at the guest's semantic data `semDOf`) and its families' checks passing (`famB`), `main` needing only the
 public words and naming no own parameter word. -/
 theorem moded_of_ref {r : PRef} (hr : r.Ok) {hc : FnId → HCert} {pows : FnId → Exec.PowTree}
-    {csigs : FnId → List (FnId × HSig)} {xcOf : FnId → List ℕ} {mzOf : FnId → List (ℕ × List V × List V)}
+    {csigs : FnId → List (FnId × HSig)} {xcOf : FnId → List ℕ}
     {xpreOf xpostOf : FnId → List CRun}
     (hcert : ∀ f fn, coreProgram.find? f = some fn →
       HeapModed.CertOk (pows f) hc (semDOf xpreOf xpostOf) (csigs f) f fn)
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) (xpreOf f, xpostOf f) f fn = true)
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (xpreOf f, xpostOf f) f fn = true)
     (hgw : (hc fn_idx% «main»).sig.gw = []) (h1 : ∀ c ∈ (hc fn_idx% «main»).sig.pre, c.bases = [] ∧ c.off < 2)
     (h2 : (hc fn_idx% «main»).sig.preR = []) (h3 : (hc fn_idx% «main»).sig.preP = [])
     (h4 : (hc fn_idx% «main»).sig.prePR = []) :

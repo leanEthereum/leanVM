@@ -36,7 +36,6 @@ import heapc as C  # noqa: E402
 import fnrules  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-GEN = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'Gen')
 OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heapall.py --emit')
 

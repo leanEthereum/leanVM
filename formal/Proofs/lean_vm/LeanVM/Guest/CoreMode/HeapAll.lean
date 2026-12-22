@@ -105,17 +105,15 @@ theorem certOk_of_local {hc : FnId → HCert} {D : SemD} {P pows : PowTree} {C c
 /-! ## Lookups by id -/
 
 /-- **A function's entry**: its certificate, its powers of `g`, its view of its callees (without
-itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run), and the runs of
-its signature exempt from its callers' view (`HeapModed.SemD.xpre`, `xpost`). -/
+itself), and the runs of its signature exempt from its callers' view (`HeapModed.SemD.xpre`, `xpost`). -/
 structure HcEnt where
   hcert : HCert
   pows : PowTree
   csigs : List (FnId × HSig)
-  mz : List (ℕ × List V × List V)
   xpre : List CRun := []
   xpost : List CRun := []
 
-instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], [], [], []⟩⟩
+instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], [], []⟩⟩
 
 /-- The entry of a function in a trie keyed by its id. -/
 noncomputable def idLook {α : Type} (t : Trie α) (d : α) (f : FnId) : α :=
