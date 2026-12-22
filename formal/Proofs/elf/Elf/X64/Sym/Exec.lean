@@ -1209,6 +1209,17 @@ equal, else zero. -/
 def cmpeqByteSym (a b : List Sym) (p : Nat) : Sym :=
   mkIte (mkCmp .eq .W64 (laneByte a p) (laneByte b p)) (.lit 0xff) (.lit 0)
 
+/-- Byte `p` of `BitVec.alignBytes hi lo imm` (`c` the immediate), zero-extended: within each 16-byte block,
+`hi` above `lo`, shifted right by `c` bytes. -/
+def alignByteSym (hi lo : List Sym) (c : Nat) (p : Nat) : Sym :=
+  if p % 16 + c < 16 then laneByte lo (16 * (p / 16) + (p % 16 + c))
+  else if p % 16 + c < 32 then laneByte hi (16 * (p / 16) + (p % 16 + c) - 16)
+  else .lit 0
+
+/-- The lanes of `VPALIGNR` and `VPSRLDQ` (`BitVec.alignBytes`). -/
+def alignBLanes (k : Nat) (hi lo : List Sym) (c : Nat) : List Sym :=
+  mkLanes k (assembleLane (alignByteSym hi lo c))
+
 /-- The lanes of `VPCMPEQB` of the lanes `a` and `b`. -/
 def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=
   mkLanes k (assembleLane (cmpeqByteSym a b))
@@ -1609,6 +1620,14 @@ def pmovsxdq {sw : AvxWidth} (dst : AvxReg w) (src : AvxRegOrMem sw) (S : SState
     else none
   | .mem _ => none
 
+/-- `VPSRLDQ dst, src, imm`: each 16-byte block shifted right by `imm` bytes, zero from 16 up. -/
+def vsrldq (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readV src
+  let k ← imm8 imm
+  let S' ← S.writeV dst (alignBLanes (vlanes w) [] a k.toNat)
+  fall S'
+
 /-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
 def movq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let ls ← S.vreg src.base
@@ -1875,6 +1894,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .vpermd dst src1 src2, S => VStep.vex2 (permdLanes (vlanes w)) dst src1 src2 S
   | _, .vpsra .W32 dst src count, S => VStep.vsrad dst src count S
   | _, .vpmovsx .W32 .W64 dst src, S => VStep.pmovsxdq dst src S
+  | w, .vpalignr dst src1 src2 imm, S =>
+    VStep.vex2 (fun hi lo => withImm imm fun k => some (alignBLanes (vlanes w) hi lo k.toNat)) dst src1 src2 S
+  | _, .vpsrldq dst src imm, S => VStep.vsrldq dst src imm S
   | w, .vpmull n dst src1 src2, S => VStep.vex2 (mulLanes n (vlanes w)) dst src1 src2 S
   | w, .vpmaxu .W32 dst src1 src2, S =>
     VStep.vex2 (fun a b => some (zip32 (vlanes w) maxuDword a b)) dst src1 src2 S

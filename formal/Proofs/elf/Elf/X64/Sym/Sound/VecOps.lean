@@ -1108,6 +1108,49 @@ theorem ok_pmovsxdq {w : AvxWidth} {sw : AvxWidth} {dst : AvxReg w} {src : AvxRe
       rfl
     · cases h
 
+omit [Kraken.Labels] in
+/-- Byte `p` of `BitVec.alignBytes`. -/
+theorem lane8_alignBytes {w : AvxWidth} (hi lo : BitVec w.bits) (imm : BitVec 8) {p : Nat}
+    (hp : 8 * p + 8 ≤ w.bits) :
+    (BitVec.alignBytes hi lo imm).lane 8 p =
+      if p % 16 + imm.toNat < 16 then lo.lane 8 (16 * (p / 16) + (p % 16 + imm.toNat))
+      else if p % 16 + imm.toNat < 32 then hi.lane 8 (16 * (p / 16) + (p % 16 + imm.toNat) - 16)
+      else 0#8 := by
+  rw [BitVec.alignBytes, lane_ofLanes w .W8 _ (by cases w <;> decide) p
+    (by simp only [LaneWidth.bits]; omega)]
+
+/-- `VPALIGNR`'s and `VPSRLDQ`'s lanes. -/
+theorem vecOk_alignB {w : AvxWidth} {lh ll : List Sym} {hi lo : BitVec w.bits}
+    (hh : VecOk env lh hi) (hl : VecOk env ll lo) (imm : BitVec 8) :
+    VecOk env (alignBLanes (vlanes w) lh ll imm.toNat) (BitVec.alignBytes hi lo imm) := by
+  have hb := bits_eq_lanes w
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  refine vecOk_assemble fun p hp => ?_
+  rw [lane8_alignBytes hi lo imm hp, alignByteSym]
+  by_cases h1 : p % 16 + imm.toNat < 16
+  · simp only [h1, ↓reduceIte]
+    exact eval_laneByte hl (by omega)
+  · by_cases h2 : p % 16 + imm.toNat < 32
+    · simp only [h1, h2, ↓reduceIte]
+      exact eval_laneByte hh (by omega)
+    · simp only [h1, h2, ↓reduceIte]
+      rfl
+
+theorem ok_vsrldq {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w} {imm : ConstExpr}
+    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.vsrldq dst src imm S = some (S', x)) (p : Std.Rco Int64) :
+    (src.interp m p (fun a s =>
+      s.setAvx dst ((0#w.bits).alignBytes a ((imm.interp! p).toBitVec.take 8)) p
+        (fun m' => .done ⟨m', p.upper⟩))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.vsrldq, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨la, ha, k, hk, S₁, hS, h⟩ := h
+  cases h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  exact hm.readV hwf ha p fun a ha' =>
+    hm.writeV hwf hS (vecOk_alignB (hi := 0#w.bits) (lh := []) (fun j hj => by
+      simp [vlaneAt, lane64, Sym.eval]) ha' _) p fun _ hm' => done_fall hm'
+
 theorem ok_vmovq {w : AvxWidth} {dst src : AvxReg w} {S S' : SState} {x : Exit} {m : MachineData}
     (p : Std.Rco Int64) (hm : Match env S m) (h : VStep.movq dst src S = some (S', x)) :
     (Kraken.Effects.done ⟨m.setAvxReg dst (((m.zmms.get src).take 64).zeroExtend _),
@@ -2164,6 +2207,10 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     | _ => cases h
   | @vpmovsx n m sw dst src =>
     cases n <;> cases m <;> first | exact ok_pmovsxdq hm h p | cases h
+  | vpalignr dst src1 src2 imm =>
+    exact vex2i_ok (fun k a b => BitVec.alignBytes a b k)
+      (fun k _ _ _ _ _ hr ha hb => by cases hr; exact vecOk_alignB ha hb k) hwf hm h p
+  | vpsrldq dst src imm => exact ok_vsrldq hwf hm h p
   | vpmull n dst src1 src2 =>
     exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_mulLanes hr ha hb _) hwf hm h p
   | vpmaxu n dst src1 src2 =>

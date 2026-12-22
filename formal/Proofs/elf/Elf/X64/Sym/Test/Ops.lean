@@ -732,4 +732,40 @@ example : ((exec [vins (w := .W128) (.vpmovsx .W32 .W64 (.xmm .mm3) (X .mm0))] s
     (·.1.vreg .mm3)) = some (some [.lit 0xffffffff89abcdef, .lit 0x1234567]) := by
   decide +kernel
 
+/-! ## `VPSRLDQ` and `VPALIGNR` -/
+
+/-- `VPSRLDQ`: each 16-byte block shifted right by the byte count, zero-filled; 16 or more clears it. -/
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 3))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x5432100123456789, .lit 0xfedcba9876, .lit 0x3322110f1e2d3c4b, .lit 0x8877665544]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 8))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0xfedcba9876543210, .lit 0x0, .lit 0x8877665544332211, .lit 0x0]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpsrldq (Y .mm3) (Y .mm0) (.int64 16))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x0, .lit 0x0, .lit 0x0, .lit 0x0]) := by
+  decide +kernel
+
+/-- `VPALIGNR`: `src1` above `src2` in each 16-byte block, shifted right; a count of 16 gives `src1`, of 32 or more zero. -/
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 5))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x3344444444111111, .lit 0x6789abcdef333333, .lit 0x7788888888555555, .lit 0x3c4b5a6978777777]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 16))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x123456789abcdef, .lit 0xfedcba9876543210, .lit 0xf1e2d3c4b5a6978, .lit 0x8877665544332211]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 20))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x7654321001234567, .lit 0xfedcba98, .lit 0x443322110f1e2d3c, .lit 0x88776655]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 32))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x0, .lit 0x0, .lit 0x0, .lit 0x0]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpalignr (X .mm3) (X .mm0) (X .mm1) (.int64 5))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x3344444444111111, .lit 0x6789abcdef333333]) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
