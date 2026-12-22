@@ -15,6 +15,8 @@ return with the `Vec` when no run is left, else the run.
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -68,7 +70,7 @@ theorem wr_of_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {c : Cut2}
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) : Wr S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rcases inLim_fr hpre hS hA hrs0 hrs1 hl h with h | h
-  · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
+  · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
     exact .inr (frame_stack hpre hS (by omega) (by omega))
   · exact .inl h
 

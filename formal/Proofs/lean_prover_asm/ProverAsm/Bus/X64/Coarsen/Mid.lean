@@ -17,6 +17,8 @@ capacity 4 and length 1 set up on the stack, at the second loop's head.
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -45,7 +47,7 @@ theorem fr_ent (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {c : Cut2}
     (h : (c.regions g)[r]? = some (b, n)) :
     0 < n ∧ ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   match r, hr with
   | 0, _ =>
     rw [Cut.regions_get, hrs0] at h
@@ -125,7 +127,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
         jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, ⟨j, hj, hpos, hout⟩, σ1, hrt, h0, hl, hnb, h16⟩ := hA.p
   have hS0 := (stack_facts hpre).1
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   have hb2 : (blk.envAt k g st.data).regions[2]? = some (g 22, 64) := rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlk ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

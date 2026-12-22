@@ -6,6 +6,7 @@ public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Runtime.X64.GotSlots
+public import ProverAsm.Commit.X64.Mem
 
 /-!
 # Lemmas a cut proof of a prover function shares
@@ -21,12 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 @[expose] public section
-
-theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
-    (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
-  have : n < 2 ^ 64 := by have := x.isLt; omega
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
-  omega
 
 theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
     (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by

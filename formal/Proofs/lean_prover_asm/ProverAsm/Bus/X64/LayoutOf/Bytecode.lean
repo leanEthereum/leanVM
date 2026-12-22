@@ -16,6 +16,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
 
 namespace ProverAsm.Bus.X64.LayoutOf.Bytecode
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutOfClosure2
 
@@ -202,8 +204,8 @@ theorem frame_ent {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt
     {a : BitVec 64} (h1 : (rspOf m0).toNat - 64 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     Ent σ0 S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlo64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
   have hai : (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - S + i := by
@@ -243,7 +245,7 @@ theorem arg_ent {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt m
     (hown : ∀ i < n, ¬σ0.own (off b i)) {i : Nat} (hi : i < n) :
     Ent σ0 S m0 (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   refine ⟨hmap i hi, hown i hi, fun ho => ho.elim (hown i hi) fun ho => ?_⟩
   unfold InRange at ho
   unfold Apart at hap
@@ -262,8 +264,8 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlo64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   obtain ⟨hrs, hpw⟩ := hpre.2.2.2.2.2.2.2.2.1
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons] at hrs hpw
@@ -328,11 +330,11 @@ theorem scratch_below {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratch at ha
   rw [hd] at ha
-  have h2 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h2 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 64 - Sr :=
-    by rw [rsp_sub (by omega), h2]
+    by rw [toNat_sub_ofNat (by omega), h2]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 theorem scratch_out {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt m0)
@@ -370,14 +372,14 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       rcases entry_regions hb with ⟨-, -, h⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> simp_all
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hent i hi
-  have h64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   have hscr : ∀ a, scratchRet st1.data Sr a → scratchRet m0 S a := fun a ha => by
     unfold scratchRet at ha ⊢
     rw [hrsp] at ha
     have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat =
-        (rspOf m0).toNat - 64 - Sr := by rw [rsp_sub (by omega), h64]
+        (rspOf m0).toNat - 64 - Sr := by rw [toNat_sub_ofNat (by omega), h64]
     rw [inRange_iff (by omega), h3] at ha
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   -- the walk writes the frame, on the stack, which holds no byte of the runtime's GOT slots
   have hfr : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 64)] a → scratchRet m0 S a := by
@@ -388,10 +390,10 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     rcases entry_regions hb with ⟨-, rfl, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> try cases h
     rw [g0_17, h64] at h1 h2
     unfold scratchRet
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   have hPc : RtPre rt Sr σ0 st1.data :=
-    ⟨⟨by rw [hrsp, rsp_sub (by omega)]; omega, by rw [hrsp, rsp_sub (by omega)]; omega,
+    ⟨⟨by rw [hrsp, toNat_sub_ofNat (by omega)]; omega, by rw [hrsp, toNat_sub_ofNat (by omega)]; omega,
       fun i hi => by
         have := hk1 _ (hpre.1.1.2.2 (S - 64 - Sr + i) (by omega))
         have he : rspOf m0 - 64#64 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
@@ -541,7 +543,7 @@ theorem below_ok {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt 
     {a : BitVec 64} (h : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 64) a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)

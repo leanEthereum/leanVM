@@ -23,6 +23,8 @@ range reaches it (`mine_kept`).
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance
@@ -111,7 +113,7 @@ theorem stack_facts (hpre : CoarsenPre rt S σ0 ones m0) :
 theorem stack_ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
@@ -125,7 +127,7 @@ theorem frame_stack (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : Bi
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
@@ -134,7 +136,7 @@ theorem out_cases (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Out 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- A byte the function only reads is not outer memory. -/
@@ -159,8 +161,8 @@ theorem mine_of_region (hpre : CoarsenPre rt S σ0 ones m0) {b : BitVec 64} {n :
   unfold scratchRet at hs
   unfold Apart at hap
   unfold NoWrap at hnw
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
-  rw [rsp_sub hS0] at hap
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0, toNat_add_ofNat _ _ (by omega)] at hs
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 /-! ## Dirty ranges -/
@@ -191,7 +193,7 @@ theorem dirty_cases (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     rw [Cut.regions_get, hrs] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    rw [base17 hA, rsp_sub (by omega)] at h1 h2
+    rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
     exact .inl (frame_stack hpre hS (by omega) (by omega))
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     rcases hA.born q.1 hborn b sz hb' i hi with h | h

@@ -16,6 +16,8 @@ nothing, else `malloc(64)` through the GOT).
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -109,9 +111,9 @@ theorem run_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {j : Nat}
     List.Pairwise.nil, and_true] at hpw
   unfold NoWrap at hnw
   unfold Apart at hap hpw
-  rw [rsp_sub hS0] at hap
+  rw [toNat_sub_ofNat hS0] at hap
   simp only at hnw hap hpw
-  refine ⟨by unfold NoWrap; omega, by unfold Apart; rw [hb, rsp_sub (by omega)]; omega,
+  refine ⟨by unfold NoWrap; omega, by unfold Apart; rw [hb, toNat_sub_ofNat (by omega)]; omega,
     by unfold Apart; rw [hb]; omega, fun i hi => ?_⟩
   have := ones_mine hpre (i := 16 * j + i) (by omega)
   show Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i)
@@ -289,13 +291,13 @@ theorem callee_stack (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 88 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 96 - Sr :=
-    by rw [rsp_sub (by omega), h96]
+    by rw [toNat_sub_ofNat (by omega), h96]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- A callee's scratch stack is the function's outer memory. -/
@@ -303,14 +305,14 @@ theorem callee_out (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) {d
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 96 - Sr :=
-    by rw [rsp_sub (by omega), h96]
+    by rw [toNat_sub_ofNat (by omega), h96]
   rw [inRange_iff (by omega), h3] at ha
   refine .inr ?_
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- **A callee's runtime precondition**, entered 96 bytes below the entry's RSP. -/
@@ -318,7 +320,7 @@ theorem callee_rtPre (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   refine ⟨⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
     fun a ha ho => ?_, hrt.2.1.2,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
@@ -326,8 +328,8 @@ theorem callee_rtPre (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
-      rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
-        toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h96]; omega), rsp_sub (by omega), h96]
+      rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
+        toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h96]; omega), toNat_sub_ofNat (by omega), h96]
       omega
     rwa [he] at this
   · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
@@ -457,7 +459,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_leaf (lim := [(0, 0, 96)]) hpre hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt
     have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
-    have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+    have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
       (σ := σM) (res := [(.rax, 22)]) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [])
       (cp := [])
@@ -480,14 +482,14 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
           unfold scratch at ha; unfold scratchRet
           rw [hrsp] at ha ⊢
           have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat =
-              (rspOf m0).toNat - 96 - Sr := by rw [rsp_sub (by omega), h96]
+              (rspOf m0).toNat - 96 - Sr := by rw [toNat_sub_ofNat (by omega), h96]
           rw [inRange_iff (by omega), h3] at ha ⊢
           omega
         refine ⟨?_, (callee_stack hpre hSr hrsp hs).1⟩
         unfold scratch at ha
         rw [hrsp] at ha
         have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat =
-            (rspOf m0).toNat - 96 - Sr := by rw [rsp_sub (by omega), h96]
+            (rspOf m0).toNat - 96 - Sr := by rw [toNat_sub_ofNat (by omega), h96]
         rw [inRange_iff (by omega), h3] at ha
         omega
       rcases l1_regions hpre hS hA hr with ⟨rfl, rfl⟩ | hmine

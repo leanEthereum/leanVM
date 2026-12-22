@@ -11,6 +11,8 @@ The entry cut (`Cut2.entryGot`: the frame, the result, `malloc`'s GOT slot) from
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -44,7 +46,7 @@ theorem len16 (hpre : CoarsenPre rt S σ0 ones m0) : 16 * ones.length < 2 ^ 64 :
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [rsp_sub hS0] at hap
+  rw [toNat_sub_ofNat hS0] at hap
   simp only at hnw hap
   omega
 
@@ -55,7 +57,7 @@ theorem frame_ok (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : BitVe
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hm, ho⟩ := stack_ok hpre (frame_stack hpre hS h1 h2)
   refine ⟨hm, ho, fun h => h.elim ho fun h => ?_⟩
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
   omega
 
 /-- The entry's regions. -/
@@ -73,8 +75,8 @@ theorem entry_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
       ¬Out σ0 S m0 (x.1 + BitVec.ofNat 64 i)) ∧ rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  have hlo96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   obtain ⟨-, -, hmap, -, -, ⟨hall, hpw⟩, hgot, -⟩ := pre_parts hpre
   obtain ⟨⟨hnwr, hapr⟩, -⟩ := hall (reg m0 .rdi, 24) (by simp)
   have hml : "malloc" ∈ coarsenGot := by simp [coarsenGot]

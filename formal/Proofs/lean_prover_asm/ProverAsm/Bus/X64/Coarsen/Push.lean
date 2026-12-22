@@ -16,6 +16,8 @@ second loop's head.
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -82,7 +84,7 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
   obtain ⟨hdf, j, hj, hpos, hv, hlt, hout, h32⟩ := hA.p
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
   have hS0 := (stack_facts hpre).1
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   have hb2 : (t.envAt k g st.data).regions[2]? = some (g 32, 16) := rfl
   have hnw := hnb.2.1
   unfold NoWrap at hnw

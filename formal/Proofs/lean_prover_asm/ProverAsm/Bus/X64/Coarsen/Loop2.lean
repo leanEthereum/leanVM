@@ -15,6 +15,8 @@ after its runs (`t`); else `do_reserve_and_handle` (`RawVec.ReserveSpecFor`), wh
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
@@ -108,7 +110,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         jOf m0 g' = jOf m0 g + 1) ∨ AtStop st') st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   obtain ⟨hdf, j, hj, hpos, hv⟩ := hA.p
   obtain ⟨hg20, hceil, hfloor, htest⟩ := l2_facts hpre hS hA hj hpos
   have hstep := coarsen_take_succ ones hj
@@ -222,7 +224,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         unfold scratch at hs
         rw [hrsp] at hs
         have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat =
-            (rspOf m0).toNat - 96 - Sr := by rw [rsp_sub (by omega), h96]
+            (rspOf m0).toNat - 96 - Sr := by rw [toNat_sub_ofNat (by omega), h96]
         rw [inRange_iff (by omega), h3] at hs
         omega
       · exact ⟨hx.1, hx.2.1, fun hs => hx.2.2 (callee_stack hpre hSr hrsp (hscr hs)).1⟩
@@ -249,7 +251,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         · exact ho h
         · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
     have e1 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 96 - Sr := by
-      rw [rsp_sub (by rw [h96]; omega), h96]
+      rw [toNat_sub_ofNat (by rw [h96]; omega), h96]
     have aR : Apart (g 25) (16 * (g 27).toNat) (g 17 + BitVec.ofNat 64 16) 16 :=
       hapS (by decide) fun i hi => frame_stack hpre hS
         (by rw [toNat_add_ofNat _ _ (by rw [hrdin]; omega), hrdin]; omega)

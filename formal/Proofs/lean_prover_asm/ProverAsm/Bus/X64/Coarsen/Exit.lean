@@ -13,6 +13,8 @@ words a `Vec` of the model's runs and the runtime at a state that keeps the entr
 
 namespace ProverAsm.Bus.X64.Coarsen
 
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus.Balance
@@ -78,7 +80,7 @@ theorem out_scratch (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Ou
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- The frame's 96 bytes below RSP are scratch. -/
@@ -86,8 +88,8 @@ theorem frame_scratch (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {a : 
     (h : InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a) : scratch m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- **A block the function allocated is the result's own.** -/
@@ -186,7 +188,7 @@ theorem inLim_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [base17 hA] at h1 h2 hnw
-    have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
+    have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
     dsimp only at h1 h2
     exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
   · rw [Cut.regions_get, hrs1] at hb'
@@ -217,12 +219,12 @@ theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
   refine hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
     fun l hsym i hi ha => ?_
   · rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-    · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
+    · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
       exact frame_not_own hpre hS hrt (by omega) (by omega)
     · exact mine_not_own hrt (res_mine' hpre h)
   · obtain ⟨hg, hgr⟩ := got_mine hpre hsym hi
     rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-    · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
+    · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
       exact hg.2.2 (frame_stack hpre hS (by omega) (by omega))
     · exact hgr h
 
