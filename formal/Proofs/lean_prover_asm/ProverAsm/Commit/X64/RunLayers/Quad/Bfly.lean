@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Model.Ntt LeanVM.Parameters ProverAsm.Field.Lanes
-open ProverAsm.Commit.X64.RunLayers.Lone (hiQ loQ foldQ nibQ eval_red xor64 shl64 kAt_xor)
+open ProverAsm.Commit.X64.RunLayers.Lone (hiQ loQ foldQ nibQ eval_red kAt_xor)
 
 set_option Elab.async false
 

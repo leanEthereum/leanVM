@@ -93,16 +93,6 @@ theorem wordOf_shift {d d' : DataMem} {p p' : BitVec 64} {n : Nat}
   intro i hi
   rw [h i (List.mem_range.mp hi)]
 
-theorem shl64 (x : BitVec 64) (s : Nat) (hs : s < 64) :
-    BinOp.apply .shl .W64 x (BitVec.ofNat 64 s) = x <<< s := by
-  have h8 : (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 s)).toNat = s := by
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
-    rw [Nat.mod_eq_of_lt (by omega : s < 2 ^ 64), Nat.mod_eq_of_lt (by omega : s < 2 ^ 8)]
-  have h63 : s &&& 63 = s := by
-    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)]
-  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
-  rw [h8, h63]
-
 theorem shl_word {x s : Nat} (hx : 2 ^ s * x < 2 ^ 64) :
     BitVec.ofNat 64 x <<< s = BitVec.ofNat 64 (2 ^ s * x) := by
   apply BitVec.eq_of_toNat_eq

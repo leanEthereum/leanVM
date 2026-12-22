@@ -45,9 +45,6 @@ theorem kAt_xor {x y : BitVec 64} :
 
 /-! ## A leaf's xor of two chunks -/
 
-theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
-  simp [BinOp.apply, low, ext]
-
 /-- Word `t` of the add loop's leaves: the bottom chunk's (region `14`) xor the top chunk's
 (`13`). -/
 def xorS (t : Nat) : Sym := .bin .xor .W64 (.load 14 (8 * t) 8) (.load 13 (8 * t) 8)
