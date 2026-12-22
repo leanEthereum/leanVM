@@ -1,0 +1,537 @@
+/-
+  LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
+
+  The shape record at every honest instance of the functions under `pcs_open` (`shapeQ_all`), carried down the
+  honest tree from `pcs_shape`'s call.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
+public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.pcs_open
+import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Tauto
+import Mathlib.Tactic.Ring
+
+/-!
+# The shape record, carried down
+
+`shapeQ_all`: `ShapeQ` at every honest instance, by `Res.insts_down` (`insts_all`). A step from a caller to a
+callee (`shapeQ_step`) reads the callee's parameters off the caller's call site, a check of the caller's body the
+kernel decides (`open_sites`, `loop0_sites`, `loop1_sites`, `level_sites`, `final_sites`):
+
+* `pcs_open` holds the record its dispatch's `pcs_shape` wrote (`open_size`: the callee's relation, from the
+  instance's valid tree, and `ShapeSound`). It passes `shape · g^PCS_HEAD` to level `0` and to its loops, with the
+  bound `shape[SH_MID] · g`, and `levels · last^PCS_LS` with `shape[SH_YR]` to the final level.
+* A loop passes `levels · xl^PCS_LS` to its level, and itself on with its counter one step up, below its bound
+  (`loop_ctr_lt`).
+* A level passes the words it loads from its cells to its tree.
+-/
+
+namespace LeanVM.Guest.EndExec
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Pcs LeanPcs
+open LeanVM.Guest.B1 (loadHolds_unique)
+open LeanVM.Guest.Value (gen_pow_inj)
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+/-! ## The call sites -/
+
+/-- `pcs_open`'s value `shape`, its record's buffer. -/
+abbrev openShape : V := .n (val% «pcs_open» "shape")
+
+/-- The top-level atoms of `pcs_open`. -/
+noncomputable def openAtoms : List Atom := Res.topAtoms (fn% «pcs_open»).body
+
+/-- `pcs_open` passes level `0` the record's cells past its head. -/
+noncomputable def openLevelB (args : List V) : Bool :=
+  match args[param% pcs_level "ls"]? with
+  | some a => prodIs openAtoms a openShape openShape 0 pcsHead
+  | none => false
+
+/-- `pcs_open` enters a loop at the counter `g^j0`, the bound `shape[SH_MID] · g` and the record's cells past its
+head. -/
+noncomputable def openLoopB (j0 : ℕ) (args : List V) : Bool :=
+  match args[0]?, args[1]?, args[3]? with
+  | some a0, some a1, some a3 =>
+    constIs openAtoms a0 j0 && loadMulIs openAtoms a1 openShape shMid 1 &&
+      prodIs openAtoms a3 openShape openShape 0 pcsHead
+  | _, _, _ => false
+
+/-- `pcs_open` passes the final level its cells, `PCS_LS` times `shape[SH_MID] · g` past the head, and
+`shape[SH_YR]`. -/
+noncomputable def openFinalB (args : List V) : Bool :=
+  match args[param% pcs_final "ls"]?, args[param% pcs_final "yrsel"]? with
+  | some a, some y =>
+    prodLoadIs openAtoms a openShape openShape shMid pcsLs (pcsHead + pcsLs) && loadIs openAtoms y openShape shYr
+  | _, _ => false
+
+/-- A loop of `pcs_open` passes its level the cells `levels · xl^PCS_LS`. -/
+noncomputable def loopLevelB (fn : Fn) (k : ℕ) (args : List V) : Bool :=
+  match args[k]? with
+  | some a => prodIs (Res.topAtoms fn.body) a (.n 3) (.n 0) pcsLs 0
+  | none => false
+
+/-- A level passes its tree the queries, the cap's depth and the windows it loads from its cells `ls`. -/
+noncomputable def levelTreeB (fn : Fn) (ls : ℕ) (args : List V) : Bool :=
+  match args[param% pcs_tree "n_g"]?, args[param% pcs_tree "capsel"]?, args[param% pcs_tree "wsel"]? with
+  | some a, some b, some c =>
+    loadIs (Res.topAtoms fn.body) a (.n ls) lsQ && loadIs (Res.topAtoms fn.body) b (.n ls) lsCap &&
+      loadIs (Res.topAtoms fn.body) c (.n ls) lsW
+  | _, _, _ => false
+
+end
+
+public section
+
+theorem open_disp : scanDisp (fun x fs args _ ↦ Memory.vBeq x (.n (param% pcs_open "nsel")) &&
+    decide (fs = shapeFns) && args == [openShape]) (fn% «pcs_open»).body = true := by
+  decide +kernel
+
+theorem open_sites : Res.sitesB (fun f args _ ↦
+    (f != fn_idx% «pcs_level__L1_L6» || openLevelB args) && (f != fn_idx% «pcs_open_loop0» || openLoopB 1 args) &&
+      (f != fn_idx% «pcs_open_loop1» || openLoopB 0 args) && (f != fn_idx% «pcs_final» || openFinalB args))
+    (fn% «pcs_open»).body = true := by
+  decide +kernel
+
+theorem loop0_sites : Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_level__L0_L5» ||
+    loopLevelB (fn% «pcs_open_loop0») (param% pcs_level "ls") args) (fn% «pcs_open_loop0»).body = true := by
+  decide +kernel
+
+theorem loop1_sites : Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_glued» ||
+    loopLevelB (fn% «pcs_open_loop1») (param% pcs_glued "ls") args) (fn% «pcs_open_loop1»).body = true := by
+  decide +kernel
+
+theorem level1_sites : Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L1_L6» ||
+    levelTreeB (fn% «pcs_level__L1_L6») (param% pcs_level "ls") args) (fn% «pcs_level__L1_L6»).body = true := by
+  decide +kernel
+
+theorem level0_sites : Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
+    levelTreeB (fn% «pcs_level__L0_L5») (param% pcs_level "ls") args) (fn% «pcs_level__L0_L5»).body = true := by
+  decide +kernel
+
+theorem final_sites : Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
+    levelTreeB (fn% «pcs_final») (param% pcs_final "ls") args) (fn% «pcs_final»).body = true := by
+  decide +kernel
+
+/-- The callers of the functions the record is carried to (`Own.pcs_shape.glCallers`). -/
+theorem shape_callers :
+    Res.glCallers.lookup fn_idx% «pcs_open_loop0» = some [fn_idx% «pcs_open»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_open_loop1» = some [fn_idx% «pcs_open»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_level__L1_L6» = some [fn_idx% «pcs_open»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_level__L0_L5» = some [fn_idx% «pcs_open_loop0»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_glued» = some [fn_idx% «pcs_open_loop1»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_final» = some [fn_idx% «pcs_open»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_tree__L1_L6» = some [fn_idx% «pcs_level__L1_L6»] ∧
+    Res.glCallers.lookup fn_idx% «pcs_tree__L0_L5» = some [fn_idx% «pcs_level__L0_L5», fn_idx% «pcs_final»] := by
+  decide +kernel
+
+/-- The two loops of `pcs_open`: loop helpers ended by their bound, their parameters, no call of themselves but the
+tail's. -/
+theorem open_loops :
+    ((fn% «pcs_open_loop0»).loop = true ∧ Res.endOfFn fn% «pcs_open_loop0» = some none ∧
+      (fn% «pcs_open_loop0»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5] ∧
+      fn_idx% «pcs_open_loop0» ∉ Stmt.blockCallees (loopBody fn% «pcs_open_loop0»)) ∧
+    ((fn% «pcs_open_loop1»).loop = true ∧ Res.endOfFn fn% «pcs_open_loop1» = some none ∧
+      (fn% «pcs_open_loop1»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
+      fn_idx% «pcs_open_loop1» ∉ Stmt.blockCallees (loopBody fn% «pcs_open_loop1»)) := by
+  decide +kernel
+
+/-- The other functions: no loop helpers, and where the parameters the record is carried at sit. -/
+theorem shape_params :
+    ((fn% «pcs_open»).loop = false ∧ (fn% «pcs_level__L1_L6»).loop = false ∧
+      (fn% «pcs_level__L0_L5»).loop = false ∧ (fn% «pcs_final»).loop = false ∧ (fn% «pcs_glued»).loop = false ∧
+      (fn% «pcs_tree__L1_L6»).loop = false ∧ (fn% «pcs_tree__L0_L5»).loop = false) ∧
+    ((fn% «pcs_level__L1_L6»).params[param% pcs_level "ls"]? = some (.n (param% pcs_level "ls")) ∧
+      (fn% «pcs_level__L0_L5»).params[param% pcs_level "ls"]? = some (.n (param% pcs_level "ls")) ∧
+      (fn% «pcs_glued»).params[param% pcs_glued "ls"]? = some (.n (param% pcs_glued "ls")) ∧
+      (fn% «pcs_final»).params[param% pcs_final "ls"]? = some (.n (param% pcs_final "ls")) ∧
+      (fn% «pcs_final»).params[param% pcs_final "yrsel"]? = some (.n (param% pcs_final "yrsel"))) ∧
+    ((fn% «pcs_tree__L1_L6»).params[param% pcs_tree "n_g"]? = some (.n (param% pcs_tree "n_g")) ∧
+      (fn% «pcs_tree__L1_L6»).params[param% pcs_tree "capsel"]? = some (.n (param% pcs_tree "capsel")) ∧
+      (fn% «pcs_tree__L1_L6»).params[param% pcs_tree "wsel"]? = some (.n (param% pcs_tree "wsel"))) ∧
+    ((fn% «pcs_tree__L0_L5»).params[param% pcs_tree "n_g"]? = some (.n (param% pcs_tree "n_g")) ∧
+      (fn% «pcs_tree__L0_L5»).params[param% pcs_tree "capsel"]? = some (.n (param% pcs_tree "capsel")) ∧
+      (fn% «pcs_tree__L0_L5»).params[param% pcs_tree "wsel"]? = some (.n (param% pcs_tree "wsel"))) := by
+  decide +kernel
+
+/-! ## The record's cells -/
+
+section
+
+variable {rd : Reader}
+
+theorem LevelAt.shape {ls : E} {n l : ℕ} (h : LevelAt rd ls n l) :
+    pcsMinVars ≤ n ∧ n ≤ pcsMaxVars ∧ l < levelCount n ∧ LevelShapeAt rd ls n l := by
+  obtain ⟨shape, ⟨h1, h2, -, h3⟩, hl, rfl⟩ := h
+  exact ⟨h1, h2, hl, h3 l hl⟩
+
+theorem levelShape_q {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
+    LoadHolds rd ls lsQ (gen ^ levelQueries n l) := by
+  unfold LevelShapeAt at h
+  tauto
+
+theorem levelShape_cap {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
+    LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := by
+  unfold LevelShapeAt at h
+  tauto
+
+theorem levelShape_w {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
+    LoadHolds rd ls lsW (gen ^ (levelWindows n l - 1)) := by
+  unfold LevelShapeAt at h
+  tauto
+
+/-- The levels of a size the guest opens: at least two, at most six. -/
+theorem SizeAt.levels {shape : E} {n : ℕ} (h : SizeAt rd shape n) : 2 ≤ levelCount n ∧ levelCount n ≤ 6 := by
+  obtain ⟨h16, h32, -⟩ := h
+  exact levelCount_bounds h16 h32
+
+/-- The head of the record of a size: its levels less two and its final polynomial's variables less one. -/
+theorem SizeAt.head {shape : E} {n : ℕ} (h : SizeAt rd shape n) :
+    LoadHolds rd shape shMid (gen ^ (levelCount n - 2)) ∧ LoadHolds rd shape shYr (gen ^ (residualVars n - 1)) := by
+  obtain ⟨-, -, ⟨h1, h2, -⟩, -⟩ := h
+  exact ⟨h1, h2⟩
+
+end
+
+/-! ## A call of an honest instance -/
+
+/-- **A call of an honest instance**, as a step down the tree gives it: the caller's function and returning path,
+its events holding on the reference memory, the callee's instance at the call. -/
+structure KidCtx (r : Ref) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es : List Ev) (vs : List V) (c : Call) :
+    Prop where
+  hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
+  hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
+  hIt : ∃ bufs kids, I.t = .node fI σI bufs kids
+  hfI : coreProgram.find? fI = some fnI
+  hw : walk σI fnI.body = .ret es vs
+  hh : ∀ e ∈ es, e.Holds r.img.read σI
+  hci : ∃ i, (calls es)[i]? = some c
+  hname : J.t.name = c.f
+  hval : c.taken = true → J.t.Valid coreProgram r.img.read (c.args.map σI) (c.rets.map σI)
+  hph : c.taken = false → ∃ g σ', J.t = .phantom g σ'
+
+section
+
+variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
+
+theorem KidCtx.hc (K : KidCtx r I J fI σI fnI es vs c) : c ∈ calls es := by
+  obtain ⟨i, hi⟩ := K.hci
+  exact List.mem_of_getElem? hi
+
+theorem KidCtx.callee (K : KidCtx r I J fI σI fnI es vs c) {g : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hJt : J.t = .node g σ bufs kids) : c.f = g := by
+  rw [← K.hname, hJt]
+  rfl
+
+/-- The callee's parameter words are the call's argument words. -/
+theorem KidCtx.words (K : KidCtx r I J fI σI fnI es vs c) {g : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hJt : J.t = .node g σ bufs kids) {fn : Fn} (hfn : coreProgram.find? g = some fn) {k : ℕ} {v a : V}
+    (hv : fn.params[k]? = some v) (ha : c.args[k]? = some a) : σ v = σI a := by
+  obtain ⟨fn', hfn', hpar⟩ := kid_fn hJt K.hval K.hph
+  obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
+  have := congrArg (·[k]?) hpar
+  simpa only [List.getElem?_map, hv, ha, Option.map_some, Option.some.injEq] using this
+
+/-- The caller of a callee that is no loop helper and has one caller. -/
+theorem KidCtx.caller (K : KidCtx r I J fI σI fnI es vs c) {g A : FnId} {fnG : Fn}
+    (hcf : c.f = g) (hL : Res.glCallers.lookup g = some [A]) (hg : coreProgram.find? g = some fnG)
+    (hloop : fnG.loop = false) : fI = A := by
+  rcases gl_caller K.hfI K.hw K.hc hL hcf with h | ⟨rfl, hl⟩
+  · exact List.mem_singleton.mp h
+  · obtain rfl := Option.some.inj (K.hfI.symm.trans hg)
+    rw [hloop] at hl
+    cases hl
+
+theorem KidCtx.atoms (K : KidCtx r I J fI σI fnI es vs c) : ∀ a ∈ Res.topAtoms fnI.body, a.Holds r.img.read σI :=
+  atoms_hold K.hw K.hh
+
+end
+
+/-! ## `pcs_open` -/
+
+/-- **`pcs_open` holds the shape record of its size**: its dispatch entered `pcs_shape__L{i}` on `shape`. -/
+theorem open_size (hS : ShapeSound) {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids) : ∃ n, SizeAt r.img.read (σ openShape) n := by
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨fn, hf, -, es, vs, hw, -, -, hk⟩ := hv
+  obtain rfl : fn = fn% «pcs_open» := Option.some.inj (hf.symm.trans (find% «pcs_open»))
+  obtain ⟨x, fs, as, rs, hp, j, hj, -, hev⟩ := scanDisp_sound open_disp hw
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hp
+  obtain ⟨⟨-, rfl⟩, rfl⟩ := hp
+  have hrel := Tree.KidsValid.rel σ kids (calls es) hk _ (mem_calls_of_call hev) rfl
+  have hsh := hS j hj r.img.read (σ openShape) (rs.map σ) (by rw [List.getD_eq_getElem _ _ hj]; exact hrel)
+  have h17 : shapeFns.length = 17 := rfl
+  rw [h17] at hj
+  exact ⟨pcsMinVars + j, Nat.le_add_right _ _, by show 16 + j ≤ 32; omega, hsh⟩
+
+section
+
+variable {r : Ref} {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
+
+/-- The four sites of `pcs_open`, at a call of it. -/
+theorem open_site (K : KidCtx r I J fn_idx% «pcs_open» σI fnI es vs c) :
+    ((c.f != fn_idx% «pcs_level__L1_L6» || openLevelB c.args) = true ∧
+      (c.f != fn_idx% «pcs_open_loop0» || openLoopB 1 c.args) = true) ∧
+    (c.f != fn_idx% «pcs_open_loop1» || openLoopB 0 c.args) = true ∧
+    (c.f != fn_idx% «pcs_final» || openFinalB c.args) = true := by
+  obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (K.hfI.symm.trans (find% «pcs_open»))
+  have hs := Res.calls_sites open_sites K.hw c K.hc
+  simp only [Bool.and_eq_true] at hs
+  exact ⟨⟨hs.1.1.1, hs.1.1.2⟩, hs.1.2, hs.2⟩
+
+/-- `pcs_open`'s atoms, at a call of it. -/
+theorem open_atoms (K : KidCtx r I J fn_idx% «pcs_open» σI fnI es vs c) :
+    ∀ a ∈ openAtoms, a.Holds r.img.read σI := by
+  obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (K.hfI.symm.trans (find% «pcs_open»))
+  exact K.atoms
+
+/-- **`pcs_open` enters a loop** at the counter `g^j0`, on its record. -/
+theorem open_loop (hS : ShapeSound) (hr : r.Ok) (K : KidCtx r I J fn_idx% «pcs_open» σI fnI es vs c) {j0 : ℕ}
+    (hb : openLoopB j0 c.args = true) {g : FnId} {fn : Fn} (hfn : coreProgram.find? g = some fn)
+    {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: .n 2 :: .n 3 :: rest) (hl : fn.loop = true)
+    (he : Res.endOfFn fn = some none) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hJt : J.t = .node g σ bufs kids) : ∃ n, LoopAt r.img.read σ n j0 := by
+  obtain ⟨bufsI, kidsI, hIt⟩ := K.hIt
+  obtain ⟨n, hsz⟩ := open_size hS hr K.hI hIt
+  have hat := open_atoms K
+  have hlv := SizeAt.levels hsz
+  unfold openLoopB at hb
+  split at hb
+  · rename_i a0 a1 a3 e0 e1 e3
+    simp only [Bool.and_eq_true] at hb
+    obtain ⟨⟨hc0, hc1⟩, hc3⟩ := hb
+    obtain ⟨w, hw1, hw2⟩ := loadMulIs_sound hc1 hat
+    have hmid := loadHolds_unique hw1 (SizeAt.head hsz).1
+    have h3 : σ (.n 3) = σI openShape * gen ^ pcsHead := by
+      rw [K.words hJt hfn (by rw [hps]; rfl) e3, prodIs_sound hc3 hat, pow_zero, mul_one]
+    have h0 : σ (.n 0) = gen ^ j0 := by
+      rw [K.words hJt hfn (by rw [hps]; rfl) e0, constIs_sound hc0 hat]
+    have h1 : σ (.n 1) = gen ^ (levelCount n - 1) := by
+      rw [K.words hJt hfn (by rw [hps]; rfl) e1, hw2, hmid, ← pow_add]
+      congr 1
+      omega
+    have hj64 : j0 < 64 := by
+      unfold constIs at hc0
+      rw [Bool.and_eq_true] at hc0
+      simpa only [Nat.blt_eq] using hc0.1
+    obtain ⟨j, hj, hj0⟩ := loop_ctr_lt hr K.hJ hJt hfn hl he (rest := .n 2 :: .n 3 :: rest) hps h1 (by omega)
+    have hjj : j0 = j := gen_pow_inj (by omega) (by omega) (h0.symm.trans hj0)
+    exact ⟨n, σI openShape, hsz, by omega, h0, h1, h3⟩
+  · cases hb
+
+end
+
+/-! ## The steps -/
+
+section
+
+variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
+
+/-- A loop of `pcs_open` enters itself again one level up. -/
+theorem loop_again (hr : r.Ok) (K : KidCtx r I J fI σI fnI es vs c) (hfI : coreProgram.find? fI = some fnI)
+    {rest : List V} (hps : fnI.params = .n 0 :: .n 1 :: .n 2 :: .n 3 :: rest) (hl : fnI.loop = true)
+    (he : Res.endOfFn fnI = some none) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {n l : ℕ}
+    (hQ : LoopAt r.img.read σI n l) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hJt : J.t = .node fI σ bufs kids) : LoopAt r.img.read σ n (l + 1) := by
+  obtain ⟨shape, hsz, hlt, h0, h1, h3⟩ := hQ
+  obtain ⟨i, hci⟩ := K.hci
+  obtain ⟨p0, prest, i0, hps', hargs, hi0, -⟩ := loop_tail hfI hl hnc K.hw K.hh hci (K.callee hJt)
+  rw [hps] at hps'
+  obtain ⟨rfl, rfl⟩ := List.cons.inj hps'
+  have w0 : σ (.n 0) = σI i0 := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have w1 : σ (.n 1) = σI (.n 1) := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have w3 : σ (.n 3) = σI (.n 3) := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have h0' : σ (.n 0) = gen ^ (l + 1) := by
+    rw [w0, hi0, h0, ← Value.gen_pow_eq_ofK, pow_one, pow_succ]
+  have hlv := SizeAt.levels hsz
+  obtain ⟨j, hj, hj0⟩ := loop_ctr_lt hr K.hJ hJt hfI hl he (rest := .n 2 :: .n 3 :: rest) hps (w1.trans h1) (by omega)
+  have hjj : l + 1 = j := gen_pow_inj (by omega) (by omega) (h0'.symm.trans hj0)
+  exact ⟨shape, hsz, by omega, h0', w1.trans h1, w3.trans h3⟩
+
+/-- A loop of `pcs_open` passes its level the level's cells. -/
+theorem loop_level (K : KidCtx r I J fI σI fnI es vs c) {k : ℕ} (hb : loopLevelB fnI k c.args = true) {n l : ℕ}
+    (hQ : LoopAt r.img.read σI n l) {g : FnId} {fn : Fn} (hfn : coreProgram.find? g = some fn)
+    (hv : fn.params[k]? = some (.n k)) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hJt : J.t = .node g σ bufs kids) : LevelAt r.img.read (σ (.n k)) n l := by
+  obtain ⟨shape, hsz, hlt, h0, -, h3⟩ := hQ
+  unfold loopLevelB at hb
+  split at hb
+  · rename_i a ha
+    refine ⟨shape, hsz, by omega, ?_⟩
+    rw [K.words hJt hfn hv ha, prodIs_sound hb K.atoms, h3, h0, levelShapePtr]
+    ring
+  · cases hb
+
+/-- A level passes its tree its row's queries, cap depth and windows. -/
+theorem level_tree (K : KidCtx r I J fI σI fnI es vs c) {ls : ℕ} (hb : levelTreeB fnI ls c.args = true) {n l : ℕ}
+    (hQ : LevelAt r.img.read (σI (.n ls)) n l) {g : FnId} {fn : Fn} (hfn : coreProgram.find? g = some fn)
+    (hv : fn.params[param% pcs_tree "n_g"]? = some (.n (param% pcs_tree "n_g")) ∧
+      fn.params[param% pcs_tree "capsel"]? = some (.n (param% pcs_tree "capsel")) ∧
+      fn.params[param% pcs_tree "wsel"]? = some (.n (param% pcs_tree "wsel")))
+    {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids) : TreeAt σ n l := by
+  obtain ⟨h16, h32, hl, hsh⟩ := hQ.shape
+  unfold levelTreeB at hb
+  split at hb
+  · rename_i a b d ha hb' hd
+    simp only [Bool.and_eq_true] at hb
+    obtain ⟨⟨h1, h2⟩, h3⟩ := hb
+    refine ⟨h16, h32, hl, ?_, ?_, ?_⟩
+    · rw [K.words hJt hfn hv.1 ha]
+      exact loadHolds_unique (loadIs_sound h1 K.atoms) (levelShape_q hsh)
+    · rw [K.words hJt hfn hv.2.1 hb']
+      exact loadHolds_unique (loadIs_sound h2 K.atoms) (levelShape_cap hsh)
+    · rw [K.words hJt hfn hv.2.2 hd]
+      exact loadHolds_unique (loadIs_sound h3 K.atoms) (levelShape_w hsh)
+  · cases hb
+
+end
+
+/-- **The shape record passes down a call.** -/
+theorem shapeQ_step (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ShapeQ r) := by
+  intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
+  have K : KidCtx r I J fI σI fnI es vs c := ⟨hI, hJS, ⟨bufsI, kidsI, hIt⟩, hfI, hw, hh, ⟨i, hci⟩, hname, hval, hph⟩
+  obtain ⟨⟨hl0, he0, hp0, hn0⟩, hl1, he1, hp1, hn1⟩ := open_loops
+  obtain ⟨⟨hno, hnl1, hnl0, hnf, hng, hnt1, hnt0⟩, ⟨hpl1, hpl0, hpg, hpf, hpy⟩, hpt1, hpt0⟩ := shape_params
+  obtain ⟨c0, c1, cl1, cl0, cg, cf, ct1, ct0⟩ := shape_callers
+  obtain ⟨q0, q1, ql1, ql0, qg, qf, qt1, qt0⟩ := hQ
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · -- the levels' loop: entered by `pcs_open` at level `1`, or by itself
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    rcases gl_caller hfI hw K.hc c0 hcf with h | ⟨rfl, -⟩
+    · obtain rfl := List.mem_singleton.mp h
+      have hb := (open_site K).1.2
+      rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+      obtain ⟨n, hq⟩ := open_loop hS hr K hb (find% «pcs_open_loop0») hp0 hl0 he0 hJt
+      exact ⟨n, 1, le_rfl, hq⟩
+    · obtain rfl : fnI = fn% «pcs_open_loop0» := Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
+      obtain ⟨n, l, h1, hq⟩ := q0 σI bufsI kidsI hIt
+      exact ⟨n, l + 1, by omega, loop_again hr K hfI hp0 hl0 he0 hn0 hq hJt⟩
+  · -- the glued weights' loop: entered by `pcs_open` at level `0`, or by itself
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    rcases gl_caller hfI hw K.hc c1 hcf with h | ⟨rfl, -⟩
+    · obtain rfl := List.mem_singleton.mp h
+      have hb := (open_site K).2.1
+      rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+      obtain ⟨n, hq⟩ := open_loop hS hr K hb (find% «pcs_open_loop1») hp1 hl1 he1 hJt
+      exact ⟨n, 0, hq⟩
+    · obtain rfl : fnI = fn% «pcs_open_loop1» := Option.some.inj (hfI.symm.trans (find% «pcs_open_loop1»))
+      obtain ⟨n, l, hq⟩ := q1 σI bufsI kidsI hIt
+      exact ⟨n, l + 1, loop_again hr K hfI hp1 hl1 he1 hn1 hq hJt⟩
+  · -- level `0`, from `pcs_open`
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    obtain rfl := K.caller hcf cl1 (find% «pcs_level__L1_L6») hnl1
+    obtain ⟨n, hsz⟩ := open_size hS hr hI hIt
+    have hb := (open_site K).1.1
+    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    unfold openLevelB at hb
+    split at hb
+    · rename_i a ha
+      refine ⟨n, σI openShape, hsz, by have := (SizeAt.levels hsz).1; omega, ?_⟩
+      rw [K.words hJt (find% «pcs_level__L1_L6») hpl1 ha, prodIs_sound hb (open_atoms K), levelShapePtr]
+      ring
+    · cases hb
+  · -- a level between, from the levels' loop
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    obtain rfl := K.caller hcf cl0 (find% «pcs_level__L0_L5») hnl0
+    obtain rfl : fnI = fn% «pcs_open_loop0» := Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
+    obtain ⟨n, l, h1, hq⟩ := q0 σI bufsI kidsI hIt
+    have hb := Res.calls_sites loop0_sites hw c K.hc
+    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    have hlt : l + 1 < levelCount n := by
+      obtain ⟨-, -, h, -⟩ := hq
+      exact h
+    exact ⟨n, l, by omega, hlt, loop_level K hb hq (find% «pcs_level__L0_L5») hpl0 hJt⟩
+  · -- the glued weights, from their loop
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    obtain rfl := K.caller hcf cg (find% «pcs_glued») hng
+    obtain rfl : fnI = fn% «pcs_open_loop1» := Option.some.inj (hfI.symm.trans (find% «pcs_open_loop1»))
+    obtain ⟨n, l, hq⟩ := q1 σI bufsI kidsI hIt
+    have hb := Res.calls_sites loop1_sites hw c K.hc
+    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    have hlt : l + 1 < levelCount n := by
+      obtain ⟨-, -, h, -⟩ := hq
+      exact h
+    exact ⟨n, l, hlt, loop_level K hb hq (find% «pcs_glued») hpg hJt⟩
+  · -- the final level, from `pcs_open`
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    obtain rfl := K.caller hcf cf (find% «pcs_final») hnf
+    obtain ⟨n, hsz⟩ := open_size hS hr hI hIt
+    have hlv := SizeAt.levels hsz
+    have hat := open_atoms K
+    have hb := (open_site K).2.2
+    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    unfold openFinalB at hb
+    split at hb
+    · rename_i a y ha hy
+      simp only [Bool.and_eq_true] at hb
+      obtain ⟨hb1, hb2⟩ := hb
+      obtain ⟨w, hw1, hw2⟩ := prodLoadIs_sound hb1 hat
+      have hmid := loadHolds_unique hw1 (SizeAt.head hsz).1
+      obtain ⟨m, hm⟩ : ∃ m, levelCount n = m + 2 := ⟨levelCount n - 2, by omega⟩
+      refine ⟨n, ⟨σI openShape, hsz, by omega, ?_⟩, ?_⟩
+      · rw [K.words hJt (find% «pcs_final») hpf ha, hw2, hmid, levelShapePtr, hm]
+        simp only [Nat.add_sub_cancel, show m + 2 - 1 = m + 1 from rfl]
+        ring
+      · rw [K.words hJt (find% «pcs_final») hpy hy]
+        exact loadHolds_unique (loadIs_sound hb2 hat) (SizeAt.head hsz).2
+    · cases hb
+  · -- level `0`'s tree
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    obtain rfl := K.caller hcf ct1 (find% «pcs_tree__L1_L6») hnt1
+    obtain rfl : fnI = fn% «pcs_level__L1_L6» := Option.some.inj (hfI.symm.trans (find% «pcs_level__L1_L6»))
+    obtain ⟨n, hq⟩ := ql1 σI bufsI kidsI hIt
+    have hb := Res.calls_sites level1_sites hw c K.hc
+    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    exact ⟨n, level_tree K hb hq (find% «pcs_tree__L1_L6») hpt1 hJt⟩
+  · -- a later level's tree, from a level between or the final one
+    intro σ bufs kids hJt
+    have hcf := K.callee hJt
+    rcases gl_caller hfI hw K.hc ct0 hcf with h | ⟨rfl, hl⟩
+    · rcases List.mem_cons.mp h with rfl | h
+      · obtain rfl : fnI = fn% «pcs_level__L0_L5» := Option.some.inj (hfI.symm.trans (find% «pcs_level__L0_L5»))
+        obtain ⟨n, l, h1, -, hq⟩ := ql0 σI bufsI kidsI hIt
+        have hb := Res.calls_sites level0_sites hw c K.hc
+        rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+        exact ⟨n, l, h1, level_tree K hb hq (find% «pcs_tree__L0_L5») hpt0 hJt⟩
+      · obtain rfl := List.mem_singleton.mp h
+        obtain rfl : fnI = fn% «pcs_final» := Option.some.inj (hfI.symm.trans (find% «pcs_final»))
+        obtain ⟨n, hq, -⟩ := qf σI bufsI kidsI hIt
+        have hb := Res.calls_sites final_sites hw c K.hc
+        rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+        obtain ⟨h16, h32, -, -⟩ := hq.shape
+        have hlv := (levelCount_bounds h16 h32).1
+        exact ⟨n, levelCount n - 1, by omega, level_tree K hb hq (find% «pcs_tree__L0_L5») hpt0 hJt⟩
+    · obtain rfl := Option.some.inj (hfI.symm.trans (find% «pcs_tree__L0_L5»))
+      rw [hnt0] at hl
+      cases hl
+
+/-- **The shape record at every honest instance**, given `pcs_shape`'s meaning. -/
+theorem shapeQ_all (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ShapeQ r J := by
+  refine insts_all hr (shapeQ_step hS hr) fun J hm ↦ ?_
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro σ bufs kids hJt <;> exact absurd (hm _ _ _ _ hJt) (by decide)
+
+end
+
+end LeanVM.Guest.EndExec
