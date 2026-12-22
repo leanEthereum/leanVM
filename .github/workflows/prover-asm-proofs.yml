@@ -169,7 +169,7 @@ jobs:
           git diff --exit-code -- Bridge/rustc_prover/SHA256SUMS
           Bridge/rustc_prover/ingest/wrappers.sh --check
           (cd Bridge && lake build ProverX64V3ClmulCode)
-          Bridge/rustc_prover/ingest/faithful.sh
+          Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.
