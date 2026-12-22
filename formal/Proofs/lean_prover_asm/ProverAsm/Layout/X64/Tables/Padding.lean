@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Tables.CallocPad
 public meta import ProverAsm.Layout.X64.Tables.CallocPad
+public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding2
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding2
 public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding3
@@ -129,5 +130,7 @@ theorem callocPadding_spec {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k
   · exact absurd rfl hk
 
 end
+
+#guard_axioms callocPadding_spec
 
 end ProverAsm.Layout.X64.Tables
