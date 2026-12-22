@@ -58,22 +58,70 @@ def finishCountsTrampoline : Label :=
 def finishCountsCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutmKj1_NCINvB9_10chunks_mutmNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments6finishs0_0E0E0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTjjEE9call_once6vtableB1G_"
 
-/-- The fixups' environment at `data`: a word `e`, and at `e + 8` the chunk view of the `L`
-outputs at `base`, `w` per chunk. -/
-def FinishFixupsEnvAt (d : DataMem) (data base : BitVec 64) (w L : Nat) : Prop :=
-  ∃ e v : BitVec 64, WordAt d data 8 e.toNat ∧ WordAt d (e + 8#64) 8 v.toNat ∧
-    WordAt d v 8 base.toNat ∧ WordAt d (v + 8#64) 8 w ∧ WordAt d (v + 16#64) 8 L
+/-- What the fixups' dispatch hands its tasks: the environment's chain (`data` to `e`, `e + 8` to
+the chunk view `v` of the `L` outputs at `base`, `w` per chunk), and the further bytes `segBytes`
+the trampoline reads from the outputs (each segment's fixups' buffer and its overlay's table). -/
+structure FixupsLayout where
+  data : BitVec 64
+  e : BitVec 64
+  v : BitVec 64
+  base : BitVec 64
+  w : Nat
+  L : Nat
+  segBytes : BitVec 64 → Prop
 
-/-- The count pass's environment at `data`: a word `e`; at `e` the address of the closure's
-reference to the `Vec` of the `K` segments' count arrays `seg`; at `e + 8` the chunk view of the
-run's `P` counts at `tot`, `4096` per chunk. -/
-def FinishCountsEnvAt (d : DataMem) (data tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) :
-    Prop :=
-  ∃ e r cv sp v : BitVec 64, WordAt d data 8 e.toNat ∧ WordAt d e 8 r.toNat ∧
-    WordAt d r 8 cv.toNat ∧ WordAt d (cv + 8#64) 8 sp.toNat ∧ WordAt d (cv + 16#64) 8 K ∧
-    (∀ k < K, WordAt d (sp + BitVec.ofNat 64 (8 * k)) 8 (seg k).toNat) ∧
-    WordAt d (e + 8#64) 8 v.toNat ∧ WordAt d v 8 tot.toNat ∧ WordAt d (v + 8#64) 8 4096 ∧
-    WordAt d (v + 16#64) 8 P
+/-- The fixups' environment: the chain of words. -/
+structure FinishFixupsEnvAt (F : FixupsLayout) (d : DataMem) : Prop where
+  data : WordAt d F.data 8 F.e.toNat
+  view : WordAt d (F.e + 8#64) 8 F.v.toNat
+  base : WordAt d F.v 8 F.base.toNat
+  width : WordAt d (F.v + 8#64) 8 F.w
+  len : WordAt d (F.v + 16#64) 8 F.L
+
+/-- What the fixups' trampoline reads: the chain's words, the outputs (584 bytes each) and
+`segBytes`. -/
+def FixupsLayout.Reads (F : FixupsLayout) (p : BitVec 64) : Prop :=
+  (∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) ∧
+    InRange a 8 p) ∨ InRange F.base (584 * F.L) p ∨ F.segBytes p
+
+/-- What the count pass hands its tasks: the environment's chain (`data` to `e`, `e` to the
+closure's reference `r` to the `Vec` at `cv` of the `K` segments' count arrays, its buffer `sp`;
+`e + 8` to the chunk view `v` of the run's `P` counts at `tot`, `4096` per chunk), and the arrays
+`seg`. -/
+structure CountsLayout where
+  data : BitVec 64
+  e : BitVec 64
+  r : BitVec 64
+  cv : BitVec 64
+  sp : BitVec 64
+  v : BitVec 64
+  tot : BitVec 64
+  seg : Nat → BitVec 64
+  K : Nat
+  P : Nat
+
+/-- The count pass's environment: the chain of words and the segments' arrays' addresses. -/
+structure FinishCountsEnvAt (C : CountsLayout) (d : DataMem) : Prop where
+  data : WordAt d C.data 8 C.e.toNat
+  ref : WordAt d C.e 8 C.r.toNat
+  vec : WordAt d C.r 8 C.cv.toNat
+  buf : WordAt d (C.cv + 8#64) 8 C.sp.toNat
+  len : WordAt d (C.cv + 16#64) 8 C.K
+  seg : ∀ k < C.K, WordAt d (C.sp + BitVec.ofNat 64 (8 * k)) 8 (C.seg k).toNat
+  view : WordAt d (C.e + 8#64) 8 C.v.toNat
+  tot : WordAt d C.v 8 C.tot.toNat
+  width : WordAt d (C.v + 8#64) 8 4096
+  count : WordAt d (C.v + 16#64) 8 C.P
+
+/-- The 8-byte words the count pass's trampoline reads. -/
+def CountsLayout.words (C : CountsLayout) (a : BitVec 64) : Prop :=
+  a = C.data ∨ a = C.e ∨ a = C.r ∨ a = C.cv + 8#64 ∨ a = C.cv + 16#64 ∨
+    (∃ k < C.K, a = C.sp + BitVec.ofNat 64 (8 * k)) ∨ a = C.e + 8#64 ∨ a = C.v ∨
+    a = C.v + 8#64 ∨ a = C.v + 16#64
+
+/-- What the count pass's trampoline reads besides the counts: its words. -/
+def CountsLayout.Reads (C : CountsLayout) (p : BitVec 64) : Prop :=
+  ∃ a, C.words a ∧ InRange a 8 p
 
 /-- The fixups' job: `⌈L / w⌉` tasks. -/
 def finishFixupsJob [Labels] (data vt : BitVec 64) (w L : Nat) : Job :=
@@ -166,19 +214,37 @@ def fixupsTask (fx : Nat → List (BitVec 64 × Nat)) (w L : Nat) : Nat → Data
 def fixupsW (fx : Nat → List (BitVec 64 × Nat)) (w L : Nat) : Claim → BitVec 64 → Prop :=
   regionsW (rangeReg (segReg fx) L (chunkLo w) (chunkHi w L)) ((L + w - 1) / w)
 
-/-- Memory after the fixups: each segment's words as it alone leaves them, every other byte as it
-was, outside the scratch stack and the counter; the callee-saved registers are kept. -/
+/-- Each segment's words in `d'` as it alone leaves them from `d`, every other byte as in `d`,
+outside `G`. -/
+def FixupsBytes (fx : Nat → List (BitVec 64 × Nat)) (L : Nat) (G : BitVec 64 → Prop)
+    (d d' : DataMem) : Prop :=
+  ∀ p, ¬ G p →
+    (∀ k < L, segReg fx k p → d'.get? p = (segFix fx k d).get? p) ∧
+    ((∀ k < L, ¬ segReg fx k p) → d'.get? p = d.get? p)
+
+/-- Memory after the fixups: each segment's words as it alone leaves them, outside the scratch
+stack and the counter; the callee-saved registers are kept. -/
 def FinishFixupsPost (fx : Nat → List (BitVec 64 × Nat)) (L S : Nat) (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S m p →
-    (∀ k < L, segReg fx k p → m'.dmem.get? p = (segFix fx k m.dmem).get? p) ∧
-    ((∀ k < L, ¬ segReg fx k p) → m'.dmem.get? p = m.dmem.get? p)) ∧ Saved m m'
+  FixupsBytes fx L (DrainFrame S m) m.dmem m'.dmem ∧ Saved m m'
+
+/-- Memory that is the tasks in order outside `G` holds the segments' words there. -/
+theorem fixupsBytes_of_tasksRun {w L : Nat} (hw : 0 < w) {fx : Nat → List (BitVec 64 × Nat)}
+    {cell : BitVec 64} (hf : FixupsApart fx L cell) {G : BitVec 64 → Prop} {d d' : DataMem}
+    (h : ∀ p, ¬ G p → d'.get? p = (tasksRun (fixupsTask fx w L) ((L + w - 1) / w) d).get? p) :
+    FixupsBytes fx L G d d' := by
+  intro p hp
+  rw [h p hp, fixupsTask]
+  obtain ⟨h1, h2⟩ := (segs_taskRegions hf).rangeTasks_get? (chunks_disjoint w L)
+    ((L + w - 1) / w) d p
+  refine ⟨fun k hk hr ↦ ?_, fun hn ↦ h2 fun t _ e _ _ he ↦ hn e he⟩
+  obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered hw k).mpr hk
+  exact h1 t htn k ht1 ht2 hk hr
 
 /-- **`finish`'s fixups**: under the pool's contract for race-free jobs and the trampoline's
 contract (from the job's invariant `Inv`, which reads no segment's words, and a stack apart from the
 job's bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant holding
 and its stack apart from `J`, leaves each segment's words as its fixups leave them
-(`FinishFixupsPost`). The environment (`FinishFixupsEnvAt`), with the segments' overlays, is the
-invariant the trampoline needs. -/
+(`FinishFixupsPost`). `finishFixups_site_env` instantiates the invariant. -/
 theorem finishFixups_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
     {T w0 w L : Nat} (hw : 0 < w) {data vt : BitVec 64} {fx : Nat → List (BitVec 64 × Nat)}
     (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
@@ -193,14 +259,67 @@ theorem finishFixups_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRac
   intro m hP
   refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
   rintro st ⟨hpc, hsp, hpost, hsv⟩
-  refine ⟨hpc, hsp, fun p hp ↦ ?_, hsv⟩
-  rw [hpost p hp, show (finishFixupsJob data vt w L).tasks = (L + w - 1) / w from rfl,
-    fixupsTask]
-  obtain ⟨h1, h2⟩ := (segs_taskRegions hf).rangeTasks_get? (chunks_disjoint w L)
-    ((L + w - 1) / w) m.dmem p
-  refine ⟨fun k hk hr ↦ ?_, fun hn ↦ h2 fun t _ e _ _ he ↦ hn e he⟩
-  obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered hw k).mpr hk
-  exact h1 t htn k ht1 ht2 hk hr
+  exact ⟨hpc, hsp, fixupsBytes_of_tasksRun hw hf hpost, hsv⟩
+
+/-- **The fixups' inline path**: with fewer than two tasks or threads, `for_each_mut` runs the
+closure in the dispatcher; where that run meets the closure's contract on all the tasks, it leaves
+the segments' words as the dispatch does, outside the scratch stack. -/
+theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (BitVec 64 × Nat)}
+    {cell : BitVec 64} (hf : FixupsApart fx L cell) {m m' : MachineData}
+    (h : ClaimPost S (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq
+      ⟨0, (L + w - 1) / w, ww⟩ m m') :
+    FixupsBytes fx L (scratch m S) m.dmem m'.dmem ∧ Saved m m' := by
+  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
+  exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
+
+/-- The fixups' invariant: the environment in place; the segments' words mapped and apart from what
+the trampoline reads. -/
+structure FixupsInv (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (d : DataMem) :
+    Prop where
+  env : FinishFixupsEnvAt F d
+  mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
+  apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
+
+/-- The fixups' bytes, which the trampoline's stack must not hold: what it reads and the segments'
+words. -/
+def FixupsLayout.J (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (p : BitVec 64) : Prop :=
+  F.Reads p ∨ ∃ k < F.L, segReg fx k p
+
+theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + BitVec.ofNat 64 i))
+    {d d' : DataMem} {v : Nat} (hag : ∀ p, R p → d'.get? p = d.get? p) (h : WordAt d a 8 v) :
+    WordAt d' a 8 v :=
+  h.of_agree fun i hi ↦ hag _ (hR i hi)
+
+theorem inRange_add_ofNat (a : BitVec 64) {i n : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
+    InRange a n (a + BitVec.ofNat 64 i) := by
+  simp only [InRange]; rw [toNat_add_ofNat_sub a (by omega)]; exact hi
+
+/-- **The fixups' invariant reads no segment's word.** -/
+theorem fixupsInv_frame (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
+    InvFrame (FixupsInv fx F) (fixupsW fx F.w F.L) := by
+  refine invFrame_of_apart (U := F.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
+  · have hw : ∀ {a v}, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
+        a = F.v + 16#64) → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+      reads8 (fun i hi ↦ .inl ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+    exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.view,
+      hw (.inr (.inr (.inl rfl))) h.env.base, hw (.inr (.inr (.inr (.inl rfl)))) h.env.width,
+      hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
+      fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart⟩
+  · rintro ⟨e, -, -, he, hr⟩
+    exact h.apart p hp e he hr
+
+/-- **`finish`'s fixups, from their environment**: `finishFixups_site` with the job's invariant
+`FixupsInv` and the job's bytes `FixupsLayout.J`. -/
+theorem finishFixups_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+    {T w0 : Nat} {F : FixupsLayout} (hw : 0 < F.w) {vt : BitVec 64}
+    {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
+    (hjob : JobSpec S T (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
+      (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq) :
+    Spec (label drainLabel)
+      (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
+        FixupsInv fx F m.dmem ∧ ∀ p, scratch m (S + drainFrame) p → ¬ F.J fx p)
+      (FinishFixupsPost fx F.L S) :=
+  finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
 
 /-- **The fixups are the model's**: a segment's word after the dispatch is its value after the
 model of `finish`'s fixups (`finishFixups_deterministic`) on any tiling of the chunks, in any
@@ -301,22 +420,40 @@ def countsTask (tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) : Nat →
 def countsW (tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) : Claim → BitVec 64 → Prop :=
   regionsW (rangeReg (slotReg tot seg K) P (chunkLo 4096) (chunkHi 4096 P)) ((P + 4096 - 1) / 4096)
 
-/-- Memory after the count pass: each pc's words the serial counts of the values they held, every
-other byte as it was, outside the scratch stack and the counter; the callee-saved registers are
-kept. -/
+/-- Each pc's words in `d'` the serial counts of the values they held in `d`, every other byte as
+in `d`, outside `G`. -/
+def CountsBytes (tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) (G : BitVec 64 → Prop)
+    (d d' : DataMem) : Prop :=
+  ∀ p, ¬ G p →
+    (∀ j < P, ∀ q < K + 1, InRange (countAddr tot seg j q) 4 p →
+      d'.get? p = some (u32Byte ((slotNew tot seg K j d).getD q 0) (p - countAddr tot seg j q).toNat)) ∧
+    ((∀ j < P, ¬ slotReg tot seg K j p) → d'.get? p = d.get? p)
+
+/-- Memory after the count pass: each pc's counts serial, outside the scratch stack and the counter;
+the callee-saved registers are kept. -/
 def FinishCountsPost (tot : BitVec 64) (seg : Nat → BitVec 64) (K P S : Nat) (m m' : MachineData) :
     Prop :=
-  (∀ p, ¬ DrainFrame S m p →
-    (∀ j < P, ∀ q < K + 1, InRange (countAddr tot seg j q) 4 p →
-      m'.dmem.get? p =
-        some (u32Byte ((slotNew tot seg K j m.dmem).getD q 0) (p - countAddr tot seg j q).toNat)) ∧
-    ((∀ j < P, ¬ slotReg tot seg K j p) → m'.dmem.get? p = m.dmem.get? p)) ∧ Saved m m'
+  CountsBytes tot seg K P (DrainFrame S m) m.dmem m'.dmem ∧ Saved m m'
+
+/-- Memory that is the tasks in order outside `G` holds the serial counts there. -/
+theorem countsBytes_of_tasksRun {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat}
+    {cell : BitVec 64} (hc : CountsApart tot seg K P cell) {G : BitVec 64 → Prop} {d d' : DataMem}
+    (h : ∀ p, ¬ G p →
+      d'.get? p = (tasksRun (countsTask tot seg K P) ((P + 4096 - 1) / 4096) d).get? p) :
+    CountsBytes tot seg K P G d d' := by
+  intro p hp
+  rw [h p hp, countsTask]
+  obtain ⟨h1, h2⟩ := (slots_taskRegions hc).rangeTasks_get? (chunks_disjoint 4096 P)
+    ((P + 4096 - 1) / 4096) d p
+  refine ⟨fun j hj q hq hr ↦ ?_, fun hn ↦ h2 fun t _ e _ _ he ↦ hn e he⟩
+  obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered (w := 4096) (by decide) j).mpr hj
+  rw [h1 t htn j ht1 ht2 hj ⟨q, Nat.zero_le _, by omega, hq, hr⟩, get?_slotScan hc hj _ hq hr]
 
 /-- **`finish`'s count pass**: under the pool's contract for race-free jobs and the trampoline's
 contract (from the job's invariant `Inv`, which reads no count, and a stack apart from the job's
 bytes `J`), `drain`, entered with the job published, the counter at `0`, the invariant holding and
-its stack apart from `J`, makes every pc's counts serial (`FinishCountsPost`). The environment
-(`FinishCountsEnvAt`) is the invariant the trampoline needs. -/
+its stack apart from `J`, makes every pc's counts serial (`FinishCountsPost`).
+`finishCounts_site_env` instantiates the invariant. -/
 theorem finishCounts_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
     {T w0 K P : Nat} {data vt tot : BitVec 64} {seg : Nat → BitVec 64}
     (hc : CountsApart tot seg K P cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
@@ -331,14 +468,60 @@ theorem finishCounts_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRac
   intro m hP
   refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
   rintro st ⟨hpc, hsp, hpost, hsv⟩
-  refine ⟨hpc, hsp, fun p hp ↦ ?_, hsv⟩
-  rw [hpost p hp, show (finishCountsJob data vt P).tasks = (P + 4096 - 1) / 4096 from rfl,
-    countsTask]
-  obtain ⟨h1, h2⟩ := (slots_taskRegions hc).rangeTasks_get? (chunks_disjoint 4096 P)
-    ((P + 4096 - 1) / 4096) m.dmem p
-  refine ⟨fun j hj q hq hr ↦ ?_, fun hn ↦ h2 fun t _ e _ _ he ↦ hn e he⟩
-  obtain ⟨t, htn, ht1, ht2⟩ := (chunks_covered (w := 4096) (by decide) j).mpr hj
-  rw [h1 t htn j ht1 ht2 hj ⟨q, Nat.zero_le _, by omega, hq, hr⟩, get?_slotScan hc hj _ hq hr]
+  exact ⟨hpc, hsp, countsBytes_of_tasksRun hc hpost, hsv⟩
+
+/-- **The count pass's inline path**: with fewer than two tasks or threads, `chunks_mut` runs the
+closure in the dispatcher; where that run meets the closure's contract on all the tasks, it makes
+the counts serial as the dispatch does, outside the scratch stack. -/
+theorem finishCounts_inline {S K P ww : Nat} {tot : BitVec 64} {seg : Nat → BitVec 64}
+    {cell : BitVec 64} (hc : CountsApart tot seg K P cell) {m m' : MachineData}
+    (h : ClaimPost S (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
+      ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
+    CountsBytes tot seg K P (scratch m S) m.dmem m'.dmem ∧ Saved m m' := by
+  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
+  exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
+
+/-- The count pass's invariant: the environment in place; the counts mapped and apart from the
+words the trampoline reads. -/
+structure CountsInv (C : CountsLayout) (d : DataMem) : Prop where
+  env : FinishCountsEnvAt C d
+  mapped : ∀ j < C.P, ∀ q < C.K + 1, Mapped d (countAddr C.tot C.seg j q) 4
+  apart : ∀ p, C.Reads p → ∀ j < C.P, ¬ slotReg C.tot C.seg C.K j p
+
+/-- The count pass's bytes, which the trampoline's stack must not hold: its words and the
+counts. -/
+def CountsLayout.J (C : CountsLayout) (p : BitVec 64) : Prop :=
+  C.Reads p ∨ ∃ j < C.P, slotReg C.tot C.seg C.K j p
+
+/-- **The count pass's invariant reads no count.** -/
+theorem countsInv_frame (C : CountsLayout) :
+    InvFrame (CountsInv C) (countsW C.tot C.seg C.K C.P) := by
+  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
+  · have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+      reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+    refine ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
+      hw (.inr (.inr (.inl rfl))) h.env.vec, hw (.inr (.inr (.inr (.inl rfl)))) h.env.buf,
+      hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.len,
+      fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩)))))) (h.env.seg k hk),
+      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) h.env.view,
+      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.tot,
+      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.width,
+      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl))))))))) h.env.count⟩,
+      fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
+  · rintro ⟨e, -, -, he, hr⟩
+    exact h.apart p hp e he hr
+
+/-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
+`CountsInv` and the job's bytes `CountsLayout.J`. -/
+theorem finishCounts_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+    {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
+    (hjob : JobSpec S T (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
+      (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq) :
+    Spec (label drainLabel)
+      (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
+        ∀ p, scratch m (S + drainFrame) p → ¬ C.J p)
+      (FinishCountsPost C.tot C.seg C.K C.P S) :=
+  finishCounts_site hd hc (countsInv_frame C) hjob
 
 /-- **A count after the pass**: word `q` of pc `j` holds its serial value modulo `2^32`, where its
 bytes are outside the scratch stack and the counter. -/

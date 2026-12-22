@@ -29,13 +29,17 @@ Task `t` copies its source chunk's `len t` rows to the table's rows `pos t` to `
 row `i` at `chunkPtr (i / 2^14) + size · (i mod 2^14)`, each row's `bytecode_read` advanced by its
 part's offset at its pc (`appendTask`; the bytes `bytes i` of row `i`, which the trampoline reads
 from the environment). The rows of different tasks are apart (`RowsApart`), and the tasks' ranges
-follow each other (`Consecutive`): the tasks write disjoint regions (`appendRegions`), so the
-claims are confined, race-free and commute (`TaskRegions`).
+follow each other (`Consecutive`): the tasks write disjoint regions, so the claims are confined,
+race-free and commute (`TaskRegions`).
 
 `append_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the hypothesis
 left), `drain` leaves every row from `pos 0` to `pos n` as its bytes, and every other byte as it
-was, outside the scratch stack and the pool's counter (`AppendPost`); `AppendPost.row` reads a
-row back.
+was, outside the scratch stack and the pool's counter (`AppendPost`); `AppendBytes.row` reads a
+row back. `append_site_env` takes the job's invariant `AppendInv` (the environment, `AppendEnvAt`,
+with the rows mapped and apart from what the trampoline reads, which `appendInv_frame` shows no
+claim writes) and the job's bytes `AppendLayout.J`. With fewer than two tasks or threads,
+`for_each` runs the closure in the dispatcher: `append_inline` gives the same rows from the
+closure's contract on all the tasks.
 -/
 
 namespace ProverAsm.Runtime
@@ -106,30 +110,76 @@ def rowAddr (k : RowKind) (chunkPtr : Nat → BitVec 64) (i : Nat) : BitVec 64 :
 /-- A `u32`'s bytes, little-endian. -/
 def u32Byte (v i : Nat) : UInt8 := UInt8.ofNat (v / 256 ^ i)
 
-/-- The environment at `data`, as the trampoline reads it: `n` tasks, task `t` the source chunk of
-`len t` rows at `src t` with its part's `m t` offsets at `offs t`, starting at row `pos t`; the
-table's `chunks` chunk addresses `chunkPtr`; and the bytes `bytes i` of the table's row `pos t + j`
-are source row `j`'s, its `bytecode_read` advanced by the offset at its pc (a release build's
-wrapping `u32` sum; the trampoline checks the pc against `m t` and panics past it). -/
-def AppendEnvAt (k : RowKind) (d : DataMem) (data : BitVec 64) (n : Nat)
-    (pos len : Nat → Nat) (src offs : Nat → BitVec 64) (m : Nat → Nat) (chunks : Nat)
-    (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat → UInt8) : Prop :=
-  ∃ e tv dv tp dp : BitVec 64, WordAt d data 8 e.toNat ∧ WordAt d e 8 tv.toNat ∧
-    WordAt d (e + 8#64) 8 dv.toNat ∧ WordAt d (tv + 8#64) 8 tp.toNat ∧ WordAt d (tv + 16#64) 8 n ∧
-    WordAt d (dv + 8#64) 8 dp.toNat ∧ WordAt d (dv + 16#64) 8 chunks ∧
-    (∀ c < chunks, WordAt d (dp + BitVec.ofNat 64 (8 * c)) 8 (chunkPtr c).toNat) ∧
-    ∀ t < n, ∃ cv : BitVec 64,
-      let te := tp + BitVec.ofNat 64 (32 * t)
-      WordAt d te 8 cv.toNat ∧ WordAt d (te + 8#64) 8 (offs t).toNat ∧
-      WordAt d (te + 16#64) 8 (m t) ∧ WordAt d (te + 24#64) 8 (pos t) ∧
-      WordAt d (cv + 8#64) 8 (src t).toNat ∧ WordAt d (cv + 16#64) 8 (len t) ∧
-      ∀ j < len t, let row := src t + BitVec.ofNat 64 (k.size * j)
-        ∃ pc br off : Nat, WordAt d (row + BitVec.ofNat 64 k.pcOff) 4 pc ∧
-          WordAt d (row + BitVec.ofNat 64 k.brOff) 4 br ∧ pc < m t ∧
-          WordAt d (offs t + BitVec.ofNat 64 (4 * pc)) 4 off ∧
-          ∀ b < k.size, bytes (pos t + j) b =
-            if k.brOff ≤ b ∧ b < k.brOff + 4 then u32Byte ((br + off) % 2 ^ 32) (b - k.brOff)
-            else (d.get? (row + BitVec.ofNat 64 b)).getD 0
+/-- What a table's dispatch hands its tasks: the environment's chain (`data` to `e`, `e` to the
+tasks' `Vec` at `tv` and the chunk addresses' `Vec` at `dv`, their buffers `tp` and `dp`), `n` tasks,
+task `t` the source chunk's `Vec` at `cv t` of `len t` rows at `src t`, its part's `m t` offsets at
+`offs t`, starting at row `pos t`; the table's `chunks` chunk addresses `chunkPtr`; and the bytes
+`bytes i` that row `i` receives. -/
+structure AppendLayout where
+  data : BitVec 64
+  e : BitVec 64
+  tv : BitVec 64
+  dv : BitVec 64
+  tp : BitVec 64
+  dp : BitVec 64
+  cv : Nat → BitVec 64
+  n : Nat
+  pos : Nat → Nat
+  len : Nat → Nat
+  src : Nat → BitVec 64
+  offs : Nat → BitVec 64
+  m : Nat → Nat
+  chunks : Nat
+  chunkPtr : Nat → BitVec 64
+  bytes : Nat → Nat → UInt8
+
+/-- Task `t`'s entry in the tasks' buffer, 32 bytes. -/
+def AppendLayout.te (L : AppendLayout) (t : Nat) : BitVec 64 := L.tp + BitVec.ofNat 64 (32 * t)
+
+/-- Source row `j` of task `t`. -/
+def AppendLayout.srcRow (k : RowKind) (L : AppendLayout) (t j : Nat) : BitVec 64 :=
+  L.src t + BitVec.ofNat 64 (k.size * j)
+
+/-- The environment as the trampoline reads it: the chain of words; the chunk addresses; task
+`t`'s entry (its source chunk's `Vec`, its part's offsets and their count, its first row) and its
+source chunk's buffer and length; and the bytes row `pos t + j` receives, source row `j`'s with its
+`bytecode_read` advanced by the offset at its pc (a release build's wrapping `u32` sum; the
+trampoline checks the pc against `m t` and panics past it). -/
+structure AppendEnvAt (k : RowKind) (L : AppendLayout) (d : DataMem) : Prop where
+  data : WordAt d L.data 8 L.e.toNat
+  tasks : WordAt d L.e 8 L.tv.toNat
+  dst : WordAt d (L.e + 8#64) 8 L.dv.toNat
+  tasksBuf : WordAt d (L.tv + 8#64) 8 L.tp.toNat
+  tasksLen : WordAt d (L.tv + 16#64) 8 L.n
+  dstBuf : WordAt d (L.dv + 8#64) 8 L.dp.toNat
+  dstLen : WordAt d (L.dv + 16#64) 8 L.chunks
+  chunk : ∀ c < L.chunks, WordAt d (L.dp + BitVec.ofNat 64 (8 * c)) 8 (L.chunkPtr c).toNat
+  taskChunk : ∀ t < L.n, WordAt d (L.te t) 8 (L.cv t).toNat
+  taskOffs : ∀ t < L.n, WordAt d (L.te t + 8#64) 8 (L.offs t).toNat
+  taskM : ∀ t < L.n, WordAt d (L.te t + 16#64) 8 (L.m t)
+  taskPos : ∀ t < L.n, WordAt d (L.te t + 24#64) 8 (L.pos t)
+  srcBuf : ∀ t < L.n, WordAt d (L.cv t + 8#64) 8 (L.src t).toNat
+  srcLen : ∀ t < L.n, WordAt d (L.cv t + 16#64) 8 (L.len t)
+  rows : ∀ t < L.n, ∀ j < L.len t, ∃ pc br off : Nat,
+    WordAt d (L.srcRow k t j + BitVec.ofNat 64 k.pcOff) 4 pc ∧
+    WordAt d (L.srcRow k t j + BitVec.ofNat 64 k.brOff) 4 br ∧ pc < L.m t ∧
+    WordAt d (L.offs t + BitVec.ofNat 64 (4 * pc)) 4 off ∧
+    ∀ b < k.size, L.bytes (L.pos t + j) b =
+      if k.brOff ≤ b ∧ b < k.brOff + 4 then u32Byte ((br + off) % 2 ^ 32) (b - k.brOff)
+      else (d.get? (L.srcRow k t j + BitVec.ofNat 64 b)).getD 0
+
+/-- The 8-byte words of the environment. -/
+def AppendLayout.words (L : AppendLayout) (a : BitVec 64) : Prop :=
+  a = L.data ∨ a = L.e ∨ a = L.e + 8#64 ∨ a = L.tv + 8#64 ∨ a = L.tv + 16#64 ∨ a = L.dv + 8#64 ∨
+    a = L.dv + 16#64 ∨ (∃ c < L.chunks, a = L.dp + BitVec.ofNat 64 (8 * c)) ∨
+    ∃ t < L.n, a = L.te t ∨ a = L.te t + 8#64 ∨ a = L.te t + 16#64 ∨ a = L.te t + 24#64 ∨
+      a = L.cv t + 8#64 ∨ a = L.cv t + 16#64
+
+/-- The bytes the trampoline reads: the environment's words, the source chunks' rows and the
+parts' offsets. -/
+def AppendLayout.Reads (k : RowKind) (L : AppendLayout) (p : BitVec 64) : Prop :=
+  (∃ a, L.words a ∧ InRange a 8 p) ∨
+    ∃ t < L.n, InRange (L.src t) (k.size * L.len t) p ∨ InRange (L.offs t) (4 * L.m t) p
 
 /-- The job of a table's dispatch: its `n` tasks. -/
 def appendJob [Labels] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Job :=
@@ -193,16 +243,20 @@ def appendEff (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat 
     (pos len : Nat → Nat) (n : Nat) : Claim → DataMem → DataMem :=
   regionsEff (appendTask k chunkPtr bytes pos len n) n
 
-/-- The table after the dispatch: every byte of the rows `pos 0` to `pos n` is its row's, every
-other byte as it was, outside the scratch stack and the counter; the callee-saved registers are
-kept. -/
+/-- The table's rows `pos 0` to `pos n` in `d'` are their bytes, every other byte as in `d`,
+outside `F`. -/
+def AppendBytes (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat → UInt8)
+    (pos : Nat → Nat) (n : Nat) (F : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
+  ∀ p, ¬ F p →
+    (∀ i, pos 0 ≤ i → i < pos n → rowReg k chunkPtr i p →
+      d'.get? p = some (bytes i (p - rowAddr k chunkPtr i).toNat)) ∧
+    ((∀ i, pos 0 ≤ i → i < pos n → ¬ rowReg k chunkPtr i p) → d'.get? p = d.get? p)
+
+/-- The table after the dispatch: its rows' bytes, outside the scratch stack and the counter; the
+callee-saved registers are kept. -/
 def AppendPost (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat → UInt8)
     (pos : Nat → Nat) (n S : Nat) (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S m p →
-    (∀ i, pos 0 ≤ i → i < pos n → rowReg k chunkPtr i p →
-      m'.dmem.get? p = some (bytes i (p - rowAddr k chunkPtr i).toNat)) ∧
-    ((∀ i, pos 0 ≤ i → i < pos n → ¬ rowReg k chunkPtr i p) → m'.dmem.get? p = m.dmem.get? p)) ∧
-  Saved m m'
+  AppendBytes k chunkPtr bytes pos n (DrainFrame S m) m.dmem m'.dmem ∧ Saved m m'
 
 theorem Consecutive.pos_zero_le {pos len : Nat → Nat} (hc : Consecutive pos len) (t : Nat) :
     pos 0 ≤ pos t := by
@@ -215,13 +269,27 @@ def appendW (k : RowKind) (chunkPtr : Nat → BitVec 64) (pos len : Nat → Nat)
     Claim → BitVec 64 → Prop :=
   regionsW (rangeReg (rowReg k chunkPtr) (pos n) pos (fun t ↦ pos t + len t)) n
 
+/-- Memory that is the tasks in order outside `F` holds the table's rows there. -/
+theorem appendBytes_of_tasksRun {k : RowKind} {chunkPtr : Nat → BitVec 64} {n : Nat}
+    {cell : BitVec 64} {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat}
+    (hc : Consecutive pos len) (hr : RowsApart k chunkPtr (pos n) cell) {F : BitVec 64 → Prop}
+    {d d' : DataMem}
+    (h : ∀ p, ¬ F p → d'.get? p = (tasksRun (appendTask k chunkPtr bytes pos len n) n d).get? p) :
+    AppendBytes k chunkPtr bytes pos n F d d' := by
+  intro p hp
+  rw [h p hp]
+  obtain ⟨h1, h2⟩ := (rows_taskRegions hr bytes).rangeTasks_get? hc.disjoint n d p
+  refine ⟨fun i hi0 hin hri ↦ ?_, fun hn ↦ ?_⟩
+  · obtain ⟨t, htn, ht1, ht2⟩ := hc.covered n i hi0 hin
+    rw [appendTask, h1 t htn i ht1 ht2 hin hri, get?_rowWrite, ite_eq_left hri]
+  · exact h2 fun t htn e he1 he2 hen ↦ hn e (Nat.le_trans (hc.pos_zero_le t) he1) hen
+
 /-- **A table's `Rows::append` dispatch**: under the pool's contract for race-free jobs and the
 trampoline's contract (from the job's invariant `Inv`, which reads none of the rows the claims
 write, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
 published, the counter at `0`, the invariant holding and its stack apart from `J`, leaves the
 table's rows `pos 0` to `pos n` as their bytes (`AppendPost`), where the tasks' ranges follow each
-other and the rows are apart. The environment (`AppendEnvAt`), its words apart from the rows, is
-the invariant the trampoline needs. -/
+other and the rows are apart. `append_site_env` instantiates the invariant. -/
 theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
     {T w0 n : Nat} {k : RowKind} {data vt : BitVec 64} {chunkPtr : Nat → BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
@@ -237,26 +305,142 @@ theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree 
   intro m hP
   refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
   rintro st ⟨hpc, hsp, hpost, hsv⟩
-  refine ⟨hpc, hsp, fun p hp ↦ ?_, hsv⟩
-  rw [hpost p hp, show (appendJob k data vt n).tasks = n from rfl]
-  obtain ⟨h1, h2⟩ := (rows_taskRegions hr bytes).rangeTasks_get? hc.disjoint n m.dmem p
-  refine ⟨fun i hi0 hin hri ↦ ?_, fun hn ↦ ?_⟩
-  · obtain ⟨t, htn, ht1, ht2⟩ := hc.covered n i hi0 hin
-    rw [appendTask, h1 t htn i ht1 ht2 hin hri, get?_rowWrite, ite_eq_left hri]
-  · exact h2 fun t htn e he1 he2 hen ↦ hn e (Nat.le_trans (hc.pos_zero_le t) he1) hen
+  exact ⟨hpc, hsp, appendBytes_of_tasksRun hc hr hpost, hsv⟩
 
-/-- **A row after the dispatch**: its bytes, where they are outside the scratch stack and the
-counter. -/
-theorem AppendPost.row {k : RowKind} {chunkPtr : Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
-    {pos : Nat → Nat} {n S : Nat} {m m' : MachineData}
-    (h : AppendPost k chunkPtr bytes pos n S m m') {i : Nat} (hi0 : pos 0 ≤ i) (hin : i < pos n)
-    {b : Nat} (hb : b < k.size)
-    (hf : ¬ DrainFrame S m (rowAddr k chunkPtr i + BitVec.ofNat 64 b)) :
-    m'.dmem.get? (rowAddr k chunkPtr i + BitVec.ofNat 64 b) = some (bytes i b) := by
+/-- **The inline path**: with fewer than two tasks or threads, `for_each` runs the closure on all
+the tasks in the dispatcher (`RowSet::append` inlines it); where that run meets the closure's
+contract on the claim `[0, n)` (`ClaimPost`, as `JobSpec`'s), it leaves the table's rows as the
+dispatch does, outside the scratch stack. -/
+theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64} {cell : BitVec 64}
+    {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
+    (hr : RowsApart k chunkPtr (pos n) cell) {m m' : MachineData}
+    (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq ⟨0, n, w⟩ m m') :
+    AppendBytes k chunkPtr bytes pos n (scratch m S) m.dmem m'.dmem ∧ Saved m m' := by
+  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
+  exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
+
+/-- **A row after the dispatch**: its bytes, where they are outside the frame. -/
+theorem AppendBytes.row {k : RowKind} {chunkPtr : Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
+    {pos : Nat → Nat} {n : Nat} {F : BitVec 64 → Prop} {d d' : DataMem}
+    (h : AppendBytes k chunkPtr bytes pos n F d d') {i : Nat} (hi0 : pos 0 ≤ i) (hin : i < pos n)
+    {b : Nat} (hb : b < k.size) (hf : ¬ F (rowAddr k chunkPtr i + BitVec.ofNat 64 b)) :
+    d'.get? (rowAddr k chunkPtr i + BitVec.ofNat 64 b) = some (bytes i b) := by
   have hk : (rowAddr k chunkPtr i + BitVec.ofNat 64 b - rowAddr k chunkPtr i).toNat = b := by
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (by have := k.size_le; cases k <;> simp [RowKind.size] at hb ⊢ <;> omega)
-  rw [(h.1 _ hf).1 i hi0 hin (by simp only [rowReg, InRange]; rw [hk]; exact hb), hk]
+  rw [(h _ hf).1 i hi0 hin (by simp only [rowReg, InRange]; rw [hk]; exact hb), hk]
+
+/-! ## The invariant -/
+
+theorem RowKind.pcOff_add (k : RowKind) : k.pcOff + 4 ≤ k.size := by cases k <;> decide
+theorem RowKind.brOff_add (k : RowKind) : k.brOff + 4 ≤ k.size := by cases k <;> decide
+
+theorem toNat_add_ofNat_sub (a : BitVec 64) {x : Nat} (hx : x < 2 ^ 64) :
+    (a + BitVec.ofNat 64 x - a).toNat = x := by
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hx
+
+theorem add_ofNat_add_ofNat (a : BitVec 64) (x y : Nat) :
+    a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- The job's invariant: the environment in place; the rows `pos 0` to `pos n` mapped and apart
+from what the trampoline reads; the source chunks and the offsets not wrapping around. -/
+structure AppendInv (k : RowKind) (L : AppendLayout) (d : DataMem) : Prop where
+  env : AppendEnvAt k L d
+  mapped : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → Mapped d (rowAddr k L.chunkPtr i) k.size
+  srcFit : ∀ t < L.n, k.size * L.len t < 2 ^ 64
+  offsFit : ∀ t < L.n, 4 * L.m t < 2 ^ 64
+  apart : ∀ p, L.Reads k p → ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ¬ rowReg k L.chunkPtr i p
+
+/-- The job's bytes, which the trampoline's stack must not hold: what it reads and the rows it
+writes. -/
+def AppendLayout.J (k : RowKind) (L : AppendLayout) (p : BitVec 64) : Prop :=
+  L.Reads k p ∨ ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg k L.chunkPtr i p
+
+theorem AppendLayout.reads_word {k : RowKind} {L : AppendLayout} {a : BitVec 64} (ha : L.words a)
+    {i : Nat} (hi : i < 8) : L.Reads k (a + BitVec.ofNat 64 i) :=
+  .inl ⟨a, ha, by simp only [InRange]; rw [toNat_add_ofNat_sub a (by omega)]; exact hi⟩
+
+theorem AppendLayout.reads_src {k : RowKind} {L : AppendLayout} {t j b : Nat} (ht : t < L.n)
+    (hj : j < L.len t) (hb : b < k.size) (hfit : k.size * L.len t < 2 ^ 64) :
+    L.Reads k (L.srcRow k t j + BitVec.ofNat 64 b) := by
+  have hlt : k.size * j + b < k.size * L.len t := by
+    have := Nat.mul_le_mul_left k.size (show j + 1 ≤ L.len t by omega)
+    rw [Nat.mul_succ] at this; omega
+  refine .inr ⟨t, ht, .inl ?_⟩
+  simp only [InRange, AppendLayout.srcRow]
+  rw [add_ofNat_add_ofNat, toNat_add_ofNat_sub _ (by omega)]
+  exact hlt
+
+theorem AppendLayout.reads_offs {k : RowKind} {L : AppendLayout} {t pc i : Nat} (ht : t < L.n)
+    (hpc : pc < L.m t) (hi : i < 4) (hfit : 4 * L.m t < 2 ^ 64) :
+    L.Reads k (L.offs t + BitVec.ofNat 64 (4 * pc) + BitVec.ofNat 64 i) := by
+  refine .inr ⟨t, ht, .inr ?_⟩
+  simp only [InRange]
+  rw [add_ofNat_add_ofNat, toNat_add_ofNat_sub _ (by omega)]
+  omega
+
+/-- **The environment survives** a change of memory that keeps what the trampoline reads. -/
+theorem AppendEnvAt.of_agree {k : RowKind} {L : AppendLayout} {d d' : DataMem}
+    (h : AppendEnvAt k L d) (hs : ∀ t < L.n, k.size * L.len t < 2 ^ 64)
+    (ho : ∀ t < L.n, 4 * L.m t < 2 ^ 64) (hag : ∀ p, L.Reads k p → d'.get? p = d.get? p) :
+    AppendEnvAt k L d' := by
+  have hw : ∀ {a v}, L.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha hv ↦
+    hv.of_agree fun i hi ↦ hag _ (AppendLayout.reads_word ha hi)
+  have hwt : ∀ {t a v}, t < L.n → (a = L.te t ∨ a = L.te t + 8#64 ∨ a = L.te t + 16#64 ∨
+      a = L.te t + 24#64 ∨ a = L.cv t + 8#64 ∨ a = L.cv t + 16#64) →
+      WordAt d a 8 v → WordAt d' a 8 v := fun ht ha ↦
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, ht, ha⟩))))))))
+  refine
+    { data := hw (.inl rfl) h.data
+      tasks := hw (.inr (.inl rfl)) h.tasks
+      dst := hw (.inr (.inr (.inl rfl))) h.dst
+      tasksBuf := hw (.inr (.inr (.inr (.inl rfl)))) h.tasksBuf
+      tasksLen := hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.tasksLen
+      dstBuf := hw (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h.dstBuf
+      dstLen := hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) h.dstLen
+      chunk := fun c hc ↦
+        hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨c, hc, rfl⟩)))))))) (h.chunk c hc)
+      taskChunk := fun t ht ↦ hwt ht (.inl rfl) (h.taskChunk t ht)
+      taskOffs := fun t ht ↦ hwt ht (.inr (.inl rfl)) (h.taskOffs t ht)
+      taskM := fun t ht ↦ hwt ht (.inr (.inr (.inl rfl))) (h.taskM t ht)
+      taskPos := fun t ht ↦ hwt ht (.inr (.inr (.inr (.inl rfl)))) (h.taskPos t ht)
+      srcBuf := fun t ht ↦ hwt ht (.inr (.inr (.inr (.inr (.inl rfl))))) (h.srcBuf t ht)
+      srcLen := fun t ht ↦ hwt ht (.inr (.inr (.inr (.inr (.inr rfl))))) (h.srcLen t ht)
+      rows := fun t ht j hj ↦ ?_ }
+  obtain ⟨pc, br, off, hpc, hbr, hlt, hoff, hb⟩ := h.rows t ht j hj
+  refine ⟨pc, br, off, hpc.of_agree fun i hi ↦ hag _ ?_, hbr.of_agree fun i hi ↦ hag _ ?_, hlt,
+    hoff.of_agree fun i hi ↦ hag _ (AppendLayout.reads_offs ht hlt hi (ho t ht)), fun b hb' ↦ ?_⟩
+  · rw [add_ofNat_add_ofNat]
+    exact AppendLayout.reads_src ht hj (by have := k.pcOff_add; omega) (hs t ht)
+  · rw [add_ofNat_add_ofNat]
+    exact AppendLayout.reads_src ht hj (by have := k.brOff_add; omega) (hs t ht)
+  · rw [hb b hb', hag _ (AppendLayout.reads_src ht hj hb' (hs t ht))]
+
+/-- **The invariant reads no row a claim writes.** -/
+theorem appendInv_frame {k : RowKind} {L : AppendLayout} (hc : Consecutive L.pos L.len) :
+    InvFrame (AppendInv k L) (appendW k L.chunkPtr L.pos L.len L.n) := by
+  refine invFrame_of_apart (U := L.Reads k) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
+  · exact ⟨h.env.of_agree h.srcFit h.offsFit hag,
+      fun i h0 hi j hj ↦ hk _ (h.mapped i h0 hi j hj), h.srcFit, h.offsFit, h.apart⟩
+  · rintro ⟨e, he1, he2, hen, hr⟩
+    exact h.apart p hp e (Nat.le_trans (hc.pos_zero_le t) he1) hen hr
+
+/-- **A table's `Rows::append` dispatch, from its environment**: `append_site` with the job's
+invariant `AppendInv` (the environment in place, the rows mapped and apart from what the trampoline
+reads) and the job's bytes `AppendLayout.J`. -/
+theorem append_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+    {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
+    (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
+    (hjob : JobSpec S T (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
+      (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
+    Spec (label drainLabel)
+      (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
+        ∀ p, scratch m (S + drainFrame) p → ¬ L.J k p)
+      (AppendPost k L.chunkPtr L.bytes L.pos L.n S) :=
+  append_site hd hc hr (appendInv_frame hc) hjob
+
+
 
 end
 
@@ -284,7 +468,7 @@ theorem append_site_model {α β : Type} [Row α] [Inhabited α] (k : RowKind)
       some (enc (Rows.view ((Rows.tasks r.len parts rows).1.foldl Rows.runTask
         (Rows.capacity r.chunks (Rows.tasks r.len parts rows).2)) i) b)
 
-Proof: `AppendPost.row` (with `tasks_consecutive` for `pos 0 = r.len` and `pos n`), then
+Proof: `AppendBytes.row` of `h.1` (with `tasks_consecutive` for `pos 0 = r.len` and `pos n`), then
 `append_pool_capacity r parts rows ht hr` rewrites the in-order view to the tiled run, which
 `traceAppend_deterministic` (with `tasks_consecutive`) evaluates to `rowAt` on `[r.len, pos n)`.
 -/

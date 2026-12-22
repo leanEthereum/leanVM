@@ -299,6 +299,11 @@ theorem bytes_taskRegions {A : Nat → BitVec 64} (B : Nat → Nat → UInt8) {s
   disjoint := hap
   cell := hcell
 
+/-- One claim over all the tasks runs them in order. -/
+theorem regionsEff_whole (f : Nat → DataMem → DataMem) (n w : Nat) (d : DataMem) :
+    regionsEff f n ⟨0, n, w⟩ d = tasksRun f n d := by
+  rw [regionsEff, loopEff, TaskRegions.tasksRun_eq, Nat.sub_zero]
+
 /-- The bytes that `drain`'s postcondition leaves unstated: the scratch stack and the counter. -/
 def DrainFrame (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
@@ -310,12 +315,12 @@ def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (m m' : MachineDat
 
 /-- **An invariant that reads only bytes apart from the tasks' regions** reads no byte that a
 claim writes: it holds of every memory that agrees with one where it holds on the bytes `U` and
-keeps mapped memory mapped, and no byte of `U` is in a task's region. -/
+keeps mapped memory mapped, and, where it holds, no byte of `U` is in a task's region. -/
 theorem invFrame_of_apart {Inv : DataMem → Prop} {U : BitVec 64 → Prop}
     {Reg : Nat → BitVec 64 → Prop} {n : Nat}
     (hu : ∀ d d', Inv d → Kept d d' → (∀ p, U p → d'.get? p = d.get? p) → Inv d')
-    (hap : ∀ t < n, ∀ p, U p → ¬ Reg t p) : InvFrame Inv (regionsW Reg n) :=
-  fun d d' h hk hs ↦ hu d d' h hk fun p hp ↦ hs p fun ⟨_, t, _, _, ht, hr⟩ ↦ hap t ht p hp hr
+    (hap : ∀ d, Inv d → ∀ t < n, ∀ p, U p → ¬ Reg t p) : InvFrame Inv (regionsW Reg n) :=
+  fun d d' h hk hs ↦ hu d d' h hk fun p hp ↦ hs p fun ⟨_, t, _, _, ht, hr⟩ ↦ hap d h t ht p hp hr
 
 /-- **A dispatch of tasks on disjoint regions**: under the pool's contract for race-free jobs and
 the trampoline's contract (`JobSpec`, from the job's invariant `Inv`, which reads none of the tasks'
