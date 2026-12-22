@@ -243,15 +243,17 @@ def blockLanesIntoLabel : Label := "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7
 def blockLanesWords (depth : Nat) : Nat := 25 * (24 / depth) * 512
 
 /-- `block_lanes_into(depth, &[], None)`'s entry state, as the pinned tier specializes it (the inputs constant-folded
-to none, its one caller `padding`'s `block_lanes`), with `S` bytes of stack: RSP `8` modulo `16`, the direction
+to none). It has two call sites: `write_committed`'s padding block (`block_lanes`, slot `None`, assembly line
+102124, in the build fragment, the slot at `1344(%rsp)`, in `prove_execution`'s frame) and `Witness::padding`
+(`Some(slot)`, line 41637); this contract states the first. With `S` bytes of stack: RSP `8` modulo `16`, the direction
 flag clear; the runtime at `σ`; the result's 24 bytes at RDI; `depth` in RSI, dividing `24`; the slot's
-`Option<Slot>` at RDX, `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
+`Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`), `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
 labels, none of the runtime's. -/
 def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
-    depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 8)] ∧
+    depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 24)] ∧
     TablesAt m S (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ∀ r ∈ tableRegions (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ++
