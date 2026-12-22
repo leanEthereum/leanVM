@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Seg
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.EqTab
 public import ProverAsm.Model.KeccakGkr.Open.SlotWeights
+public import ProverAsm.Heavy
 
 /-!
 # `slot_weights` meets its contract
@@ -360,5 +361,7 @@ theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpe
     Eventually.bind (edgeD1 hpre hmal hp h) fun _ ⟨_, h⟩ ↦ hM _ _ h
 
 end
+
+#guard_axioms sw_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotWeights
