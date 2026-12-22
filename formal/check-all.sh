@@ -510,6 +510,9 @@ lean_prover_asm() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
+  step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
+    fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
