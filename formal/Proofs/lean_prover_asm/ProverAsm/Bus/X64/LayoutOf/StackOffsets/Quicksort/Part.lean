@@ -189,12 +189,12 @@ theorem mine_anc (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (h0 : reg m0
     rcases hanc with h | ⟨p, hp, -⟩
     · exact absurd h h0
     · exact ⟨p, hp⟩
-  exact mine_of hpre hoff hown (fun j hj => by rw [Coarsen.bytes_of_usizeAt hu j hj]; rfl) hv hs hi
+  exact mine_of hpre hoff hown.1 (fun j hj => by rw [ProverAsm.Bus.X64.bytes_of_usizeAt hu j hj]; rfl) hv hs hi
 
 /-- The ancestor's word, where the function's own bytes are kept. -/
 theorem anc_of (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (h0 : reg m0 .r9 ≠ 0) {d : DataMem}
     (hk : Keeps σ S m0 d) {a : Nat} (ha : UsizeAt m0.dmem (reg m0 .r9) a) : UsizeAt d (reg m0 .r9) a :=
-  Coarsen.UsizeAt.of_eq ha fun _ hi => hk _ (mine_anc hpre h0 hi)
+  ProverAsm.Bus.X64.UsizeAt.of_eq ha fun _ hi => hk _ (mine_anc hpre h0 hi)
 
 /-- A word of `cur` is a word of `xs`: an index of `sizes`, below `2^64`. -/
 theorem cur_word (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : List Nat}
