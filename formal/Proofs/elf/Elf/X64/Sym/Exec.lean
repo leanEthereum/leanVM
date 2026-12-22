@@ -854,6 +854,16 @@ def bitsX (op : BinOp) (dst src : Reg w) (mask : RegOrMem w) (S : SState) :
   let S' ← S.setR dst (mkBin op w a m)
   fall S'
 
+/-- `BZHI dst, src, index`: CF whether the index's low byte is at least the width, OF clear, ZF and SF
+of the result. -/
+def bzhi (dst : Reg w) (src : RegOrMem w) (index : Reg w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let n ← S.getR index
+  let v := mkBin .bzhi w a n
+  let S' ← (S.setFlags (resultFlags w v (some (mkNot (mkCmp .ult .W8 n (.lit w.bits))))
+    (some (.lit false)))).setR dst v
+  fall S'
+
 /-- `RORX dst, src, imm`; the flags unchanged. -/
 def rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) (S : SState) :
     Option (SState × Exit) := do
@@ -941,6 +951,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
   | _, .sarx dst src cnt, S => Step.shiftX .sar dst src cnt S
   | _, .rorx dst src imm, S => Step.rorx dst src imm S
+  | _, .bzhi dst src index, S => Step.bzhi dst src index S
   | _, .pdep dst src mask, S => Step.bitsX .pdep dst src mask S
   | _, .pext dst src mask, S => Step.bitsX .pext dst src mask S
   | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
@@ -1018,6 +1029,9 @@ def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit 
 
 /-- Lane `x` of `VPSRLVQ` shifted by the whole of the lane `c`: zero from 64. -/
 def srlvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shr .W64 x c) (.lit 0)
+
+/-- Lane `x` of `VPSLLVQ` shifted left by the whole of the lane `c`: zero from 64. -/
+def sllvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shl .W64 x c) (.lit 0)
 
 /-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
 def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
@@ -1513,6 +1527,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .pand dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .and .W64) b a)) dst src S
   | w, .por dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .or .W64) b a)) dst src S
   | w, .pandn dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) andnLane b a)) dst src S
+  | w, .vpsllv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) sllvLane a c)) dst src counts S
   | w, .vpsrlv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) srlvLane a c)) dst src counts S
   | _, .vpmaskmovLoad .W64 dst mask src, S => VStep.maskLoad dst mask src S
   | w, .vpadd n dst src1 src2, S => VStep.vex2 (addLanes n (vlanes w)) dst src1 src2 S

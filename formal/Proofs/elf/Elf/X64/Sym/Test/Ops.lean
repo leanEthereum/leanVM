@@ -227,4 +227,71 @@ example : ((exec [pextrqDir 1] ((init [] []).setVReg .mm0 [.lit 7])).map (·.1.r
     some (some (.lit 0)) := by
   rfl
 
+/-! ## `VPSLLVQ` and `BZHI` -/
+
+def startVar : SState :=
+  (((init [] []).setVReg .mm0 [.lit 1, .lit 0x8000000000000001, .lit 0xff, .lit 0x0123456789abcdef]).setVReg
+    .mm1 [.lit 4, .lit 1, .lit 64, .lit 63]).setVReg .mm2
+    [.lit 4, .lit 1, .lit 64, .lit 0x100000000000003f]
+
+/-- Each lane shifted left by its own count; a count of 64 or more gives zero, and the count is the
+whole lane (`0x100000000000003f`, not its low byte). -/
+example : ((exec [vins (.vpsllv .W64 (Y .mm3) (Y .mm0) (Y .mm1))] startVar).map
+    (·.1.vreg .mm3)) =
+    some (some [.lit 0x10, .lit 2, .lit 0, .lit 0x8000000000000000]) := by
+  rfl
+
+example : ((exec [vins (.vpsllv .W64 (Y .mm3) (Y .mm0) (Y .mm2))] startVar).map
+    (·.1.vreg .mm3)) =
+    some (some [.lit 0x10, .lit 2, .lit 0, .lit 0]) := by
+  rfl
+
+/-- A symbolic count gives a conditional lane; the other lanes stay exact. -/
+example : ((exec [vins (.vpsllv .W64 (Y .mm3) (Y .mm0) (Y .mm4))]
+    (startVar.setVReg .mm4 [.var 0, .lit 1, .lit 64, .lit 63])).map
+    (fun r => ((r.1.vreg .mm3).map (·.length), (r.1.vreg .mm3).map (·.getD 1 (.lit 9))))) =
+    some (some 4, some (.lit 2)) := by
+  rfl
+
+/-- `BZHI %rcx, %rbx, %rax` at width `w`: the index is the low byte of RCX. -/
+def bzhiDir (w : Width) : Directive :=
+  .instr (.regular .W64 w (.bzhi (.low .rax w) (.reg (.low .rbx w)) (.low .rcx w)))
+
+def startBzhi (src idx : Nat) : SState := (init [] [(.rbx, .lit src), (.rcx, .lit idx)])
+
+/-- The low `idx` bits; all of them from the width; none at index 0 (ZF); the index is its low byte. -/
+example : ((exec [bzhiDir .W64] (startBzhi 0x0123456789abcdef 20)).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf, r.1.flags.zf, r.1.flags.sf))) =
+    some (some (.lit 0xbcdef), some (.lit false), some (.lit false), some (.lit false)) := by
+  rfl
+
+example : ((exec [bzhiDir .W64] (startBzhi 0x0123456789abcdef 0x114)).map (·.1.reg .rax)) =
+    some (some (.lit 0xbcdef)) := by
+  rfl
+
+example : ((exec [bzhiDir .W64] (startBzhi 0x0123456789abcdef 64)).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf))) =
+    some (some (.lit 0x0123456789abcdef), some (.lit true)) := by
+  rfl
+
+example : ((exec [bzhiDir .W64] (startBzhi 0x0123456789abcdef 0)).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf, r.1.flags.zf))) =
+    some (some (.lit 0), some (.lit false), some (.lit true)) := by
+  rfl
+
+/-- The sign flag of a result whose top bit is set (the whole source). -/
+example : ((exec [bzhiDir .W64] (startBzhi 0xfedcba9876543210 64)).map (·.1.flags.sf)) =
+    some (some (.lit true)) := by
+  rfl
+
+example : ((exec [bzhiDir .W32] (startBzhi 0x0123456789abcdef 12)).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf))) =
+    some (some (.lit 0xdef), some (.lit false)) := by
+  rfl
+
+example : ((exec [bzhiDir .W32] (startBzhi 0x0123456789abcdef 32)).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf))) =
+    some (some (.lit 0x89abcdef), some (.lit true)) := by
+  rfl
+
 end NativeRustcX64.Sym.Test.Ops
