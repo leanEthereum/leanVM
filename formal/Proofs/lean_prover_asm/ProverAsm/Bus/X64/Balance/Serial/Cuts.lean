@@ -146,12 +146,13 @@ def c2636 (s : Nat) : Cut2 where
 
 def c2662 (s : Nat) : Cut2 where
   i := 2662
-  rs := rsF ++ constRs
-  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rdx, .var 32), (.rsi, .var 33), (.rdi, .var 34), (.rbp, .lit s), (.r8, .var 35), (.r9, .var 36), (.r12, .var 37), (.r14, .var 38), (.r15, .lit (24 * s))]
+  rs := rsF ++ constRs ++ [(150, 88)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 11 0), (.rdx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.rbp, .lit s), (.r8, .var 34), (.r9, .var 35), (.r12, .var 36), (.r14, .var 37), (.r15, .lit (24 * s))]
   words := baseW ++ frameW slotsP0 ++ keepW
-  dirty := dirtyF
+  dirty := dirtyF ++ [(11, 0, 88)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
+  born := [11]
   ret := 2663
   bounds := alignF ++ constB
   aliases := constAl

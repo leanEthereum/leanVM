@@ -190,29 +190,29 @@ theorem w2632_2_ok : (run code jumpTargets cutsB (c2632 2).i (c2632 2).S).all (w
 
 theorem w2636_0_ok : (run code jumpTargets cutsB (c2636 0).i (c2636 0).S).all (walkB (c2636 0)
     [.edge (c2632 0) 11, .edge (c2632 0) 11, .stop,
-    .stop, .edge (c2662 0) 11]) = true := by
+    .stop, .edge (c2662 0) 12]) = true := by
   rw [w2636_0]; heavy_decide
 
 theorem w2636_1_ok : (run code jumpTargets cutsB (c2636 1).i (c2636 1).S).all (walkB (c2636 1)
     [.edge (c2632 1) 11, .edge (c2632 1) 11, .stop,
-    .stop, .edge (c2662 1) 11]) = true := by
+    .stop, .edge (c2662 1) 12]) = true := by
   rw [w2636_1]; heavy_decide
 
 theorem w2636_2_ok : (run code jumpTargets cutsB (c2636 2).i (c2636 2).S).all (walkB (c2636 2)
     [.edge (c2632 2) 11, .edge (c2632 2) 11, .stop,
-    .stop, .edge (c2662 2) 11]) = true := by
+    .stop, .edge (c2662 2) 12]) = true := by
   rw [w2636_2]; heavy_decide
 
 theorem w2662_0_ok : (run code jumpTargets cutsB (c2662 0).i (c2662 0).S).all (walkB (c2662 0)
-    [.call]) = true := by
+    [.callTo { B := (c2663 0), p := 12, res := [] }]) = true := by
   rw [w2662_0]; heavy_decide
 
 theorem w2662_1_ok : (run code jumpTargets cutsB (c2662 1).i (c2662 1).S).all (walkB (c2662 1)
-    [.call]) = true := by
+    [.callTo { B := (c2663 1), p := 12, res := [] }]) = true := by
   rw [w2662_1]; heavy_decide
 
 theorem w2662_2_ok : (run code jumpTargets cutsB (c2662 2).i (c2662 2).S).all (walkB (c2662 2)
-    [.call]) = true := by
+    [.callTo { B := (c2663 2), p := 12, res := [] }]) = true := by
   rw [w2662_2]; heavy_decide
 
 theorem w2663_0_ok : (run code jumpTargets cutsB (c2663 0).i (c2663 0).S).all (walkB (c2663 0)
@@ -261,15 +261,15 @@ theorem w2701_2_ok : (run code jumpTargets cutsB (c2701 2).i (c2701 2).S).all (w
   rw [w2701_2]; heavy_decide
 
 theorem w2727_0_ok : (run code jumpTargets cutsB (c2727 0).i (c2727 0).S).all (walkB (c2727 0)
-    [.call]) = true := by
+    [.callTo { B := (c2728 0), p := 11, res := [] }]) = true := by
   rw [w2727_0]; heavy_decide
 
 theorem w2727_1_ok : (run code jumpTargets cutsB (c2727 1).i (c2727 1).S).all (walkB (c2727 1)
-    [.call]) = true := by
+    [.callTo { B := (c2728 1), p := 11, res := [] }]) = true := by
   rw [w2727_1]; heavy_decide
 
 theorem w2727_2_ok : (run code jumpTargets cutsB (c2727 2).i (c2727 2).S).all (walkB (c2727 2)
-    [.call]) = true := by
+    [.callTo { B := (c2728 2), p := 11, res := [] }]) = true := by
   rw [w2727_2]; heavy_decide
 
 theorem w2728_0_ok : (run code jumpTargets cutsB (c2728 0).i (c2728 0).S).all (walkB (c2728 0)
@@ -351,15 +351,15 @@ theorem w2911_2_ok : (run code jumpTargets cutsB (c2911 2).i (c2911 2).S).all (w
   rw [w2911_2]; heavy_decide
 
 theorem w2923_0_ok : (run code jumpTargets cutsB (c2923 0).i (c2923 0).S).all (walkB (c2923 0)
-    [.call]) = true := by
+    [.callTo { B := (c2924 0), p := 11, res := [] }]) = true := by
   rw [w2923_0]; heavy_decide
 
 theorem w2923_1_ok : (run code jumpTargets cutsB (c2923 1).i (c2923 1).S).all (walkB (c2923 1)
-    [.call]) = true := by
+    [.callTo { B := (c2924 1), p := 11, res := [] }]) = true := by
   rw [w2923_1]; heavy_decide
 
 theorem w2923_2_ok : (run code jumpTargets cutsB (c2923 2).i (c2923 2).S).all (walkB (c2923 2)
-    [.call]) = true := by
+    [.callTo { B := (c2924 2), p := 11, res := [] }]) = true := by
   rw [w2923_2]; heavy_decide
 
 theorem w2924_0_ok : (run code jumpTargets cutsB (c2924 0).i (c2924 0).S).all (walkB (c2924 0)

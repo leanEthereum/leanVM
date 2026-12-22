@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Auto
 public import ProverAsm.Bus.X64.Balance.Cuts
 public import Elf.X64.Sym.Walk
+public import Elf.X64.Sym.Cfg.Call2
 
 /-!
 # `prove_balance`'s part B: what each walk's leaves are
@@ -15,6 +16,9 @@ each leaf `lv[i]` of the walk from `A` is (`es[i]`, `LeafB`), and checks it (`le
   (`coveredB`: a born region's bytes are outer memory or were not data memory at the entry, the heap part);
 - `.stop`: at a panic block, RSP 8 into the frame (`stop_leaf`);
 - `.call`: a call, direct or through a value, which the callee's contract continues;
+- `.callTo c`: a call returning to `c.B`: `callOk2` with the ghosts `sigmaOf` but the results' (`c.res`, `c.resM`),
+  the leaf's writes `limOf` and the callee's ranges `c.clim`, `c.B`'s regions from `c.p` on new (from the callee, or
+  copies `c.cp`), and every range `A`, the leaf or the callee may have dirtied covered as for an edge;
 - `.noTasks`, `.panicked k`: at an infeasible stop, its conditions contradictory (`Infeasible`): the tasks' `Vec`
   of no bytes (`tasksEmpty`, its length at least four), a nonzero `GLOBAL_PANIC_COUNT` (region `k`, `unpanicked` false).
 
@@ -27,11 +31,23 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- What a leaf is: an edge to `B` (its new regions from `p`), a panic, a call, an infeasible stop. -/
+/-- A call's return to `B`: `B`'s regions from `p` on new, the results `res` (registers) and `resM` (words of `A`'s
+regions), the callee's ranges `clim` of `A`'s regions, the copies `cp` (`callOk2`). -/
+structure CallB where
+  B : Cut2
+  p : Nat
+  res : List (Reg64 × Nat)
+  resM : List (Nat × Nat × Nat) := []
+  clim : List (Nat × Nat × Nat) := []
+  cp : List (Nat × Nat × Nat) := []
+
+/-- What a leaf is: an edge to `B` (its new regions from `p`), a panic, a call (unchecked, or returning as `c`), an
+infeasible stop. -/
 inductive LeafB
   | edge (B : Cut2) (p : Nat)
   | stop
   | call
+  | callTo (c : CallB)
   | noTasks
   | panicked (k : Nat)
 
@@ -54,13 +70,20 @@ def unpanicked (k : Nat) : SBool :=
   .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
 
 /-- `A`'s range `q` is covered by `B`'s dirty ranges, or lies in a born region of `A`. -/
-def coveredB (σ : List (Nat × Sym)) (A B : Cut2) (q : Nat × Nat × Nat) : Bool :=
-  covered σ [] A B q || A.born.contains q.1 && decide (q.2.2 ≤ sizeAt A.toCut q.1)
+def coveredB (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (q : Nat × Nat × Nat) : Bool :=
+  covered σ ex A B q || A.born.contains q.1 && decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
 /-- **An edge** from `A` to `B` at the leaf `S`, `B`'s regions from `p` new. -/
 def edgeB (A B : Cut2) (p : Nat) (S : SState) : Bool :=
   let σ := sigmaOf A B S
-  edgeOk2 σ A B p S (limOf S) && (A.dirty ++ limOf S).all (coveredB σ A B)
+  edgeOk2 σ A B p S (limOf S) && (A.dirty ++ limOf S).all (coveredB σ [] A B)
+
+/-- **A call's return** from `A` at the leaf `S` as `c`. -/
+def callB (A : Cut2) (c : CallB) (S : SState) : Bool :=
+  let ex := exOf c.res c.resM
+  let σ := sigmaOf A c.B S ex
+  callOk2 σ c.res c.resM A c.B c.p S (limOf S) c.clim c.cp &&
+    (A.dirty ++ limOf S ++ c.clim).all (coveredB σ ex A c.B)
 
 /-- The leaf `lf` of a walk from `A` is `e`. -/
 def leafOk (A : Cut2) : LeafB → Leaf → Bool
@@ -71,6 +94,10 @@ def leafOk (A : Cut2) : LeafB → Leaf → Bool
     | .call _ _ => true
     | .callAt _ _ => true
     | _ => false
+  | .callTo c, lf => (match lf.stop with
+    | .call _ i => i == c.B.i
+    | .callAt _ i => i == c.B.i
+    | _ => false) && callB A c lf.S
   | .noTasks, lf => lf.stop == .at 2344 && match lf.S.reg .rsi with
     | some R => lf.conds.contains (tasksEmpty R, true) && lf.conds.contains (tasksFit R, true)
     | none => false

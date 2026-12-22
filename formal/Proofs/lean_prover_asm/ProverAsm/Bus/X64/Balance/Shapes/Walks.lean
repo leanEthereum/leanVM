@@ -57,7 +57,7 @@ theorem w1587_ok : (run code jumpTargets cutsB c1587.i c1587.S).all (walkB c1587
   rw [w1587]; heavy_decide
 
 theorem w1595_ok : (run code jumpTargets cutsB c1595.i c1595.S).all (walkB c1595
-    [.call]) = true := by
+    [.callTo { B := c1596, p := 7, res := [(.rax, 31)] }]) = true := by
   rw [w1595]; heavy_decide
 
 theorem w1596_ok : (run code jumpTargets cutsB c1596.i c1596.S).all (walkB c1596
@@ -79,7 +79,7 @@ theorem w1608_ok : (run code jumpTargets cutsB c1608.i c1608.S).all (walkB c1608
   rw [w1608]; heavy_decide
 
 theorem w1620_ok : (run code jumpTargets cutsB c1620.i c1620.S).all (walkB c1620
-    [.call]) = true := by
+    [.callTo { B := c1621, p := 7, res := [] }]) = true := by
   rw [w1620]; heavy_decide
 
 theorem w1621_ok : (run code jumpTargets cutsB c1621.i c1621.S).all (walkB c1621
@@ -95,7 +95,7 @@ theorem w1654_ok : (run code jumpTargets cutsB c1654.i c1654.S).all (walkB c1654
   rw [w1654]; heavy_decide
 
 theorem w1659_ok : (run code jumpTargets cutsB c1659.i c1659.S).all (walkB c1659
-    [.call]) = true := by
+    [.callTo { B := c1660, p := 7, res := [(.rax, 31)] }]) = true := by
   rw [w1659]; heavy_decide
 
 theorem w1660_ok : (run code jumpTargets cutsB c1660.i c1660.S).all (walkB c1660
@@ -104,7 +104,7 @@ theorem w1660_ok : (run code jumpTargets cutsB c1660.i c1660.S).all (walkB c1660
   rw [w1660]; heavy_decide
 
 theorem w1707_ok : (run code jumpTargets cutsB c1707.i c1707.S).all (walkB c1707
-    [.call]) = true := by
+    [.callTo { B := c1708, p := 7, res := [] }]) = true := by
   rw [w1707]; heavy_decide
 
 theorem w1708_ok : (run code jumpTargets cutsB c1708.i c1708.S).all (walkB c1708
@@ -132,7 +132,7 @@ theorem w1739_ok : (run code jumpTargets cutsB c1739.i c1739.S).all (walkB c1739
   rw [w1739]; heavy_decide
 
 theorem w1776_ok : (run code jumpTargets cutsB c1776.i c1776.S).all (walkB c1776
-    [.call]) = true := by
+    [.callTo { B := c1777, p := 7, res := [] }]) = true := by
   rw [w1776]; heavy_decide
 
 theorem w1777_ok : (run code jumpTargets cutsB c1777.i c1777.S).all (walkB c1777

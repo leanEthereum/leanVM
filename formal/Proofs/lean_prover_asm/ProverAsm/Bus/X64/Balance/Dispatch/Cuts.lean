@@ -57,12 +57,6 @@ def slotsD3 : List Nat :=
   832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016,
   1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288, 1392, 1400, 1408]
 
-/-- The frame's live slots from 3529 on. -/
-def slotsD4 : List Nat :=
-  [16, 56, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 816,
-  824, 832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008,
-  1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288, 1392, 1400, 1408]
-
 def c2281 : Cut2 where
   i := 2281
   rs := rsF
@@ -151,26 +145,27 @@ def c2424 : Cut2 where
 
 def c2458 : Cut2 where
   i := 2458
-  rs := rsF
+  rs := rsF ++ [(134, 20)]
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 31), (.rdx, .var 32), (.rdi, .var 33), (.r12, .var 34)]
   words := baseW ++ frameW slotsD3 ++ keepW
   dirty := dirtyF
   labels := labsF
-  ro := roF
+  ro := roF ++ [7]
   ret := 2459
   bounds := alignF
+  aliases := [(.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 7, 0)]
 
 def c2459 : Cut2 where
   i := 2459
-  rs := rsF ++ [(132, 1), (134, 20)]
+  rs := rsF ++ [(134, 20), (132, 1)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 45), (.r12, .var 31)]
   words := baseW ++ frameW slotsD3 ++ keepW
-  dirty := dirtyF ++ [(7, 0, 1)]
+  dirty := dirtyF ++ [(8, 0, 1)]
   labels := labsF
-  ro := roF ++ [8]
-  born := [7]
+  ro := roF ++ [7]
+  born := [8]
   bounds := alignF
-  aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 8, 0)]
+  aliases := [(.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 7, 0), ((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 8, 0)]
 
 def c2466 : Cut2 where
   i := 2466
@@ -355,16 +350,16 @@ def c2569 : Cut2 where
 
 def c2585 : Cut2 where
   i := 2585
-  rs := rsF ++ [(132, 1), (134, 20), (135, 12), (136, 8)]
+  rs := rsF ++ [(132, 1), (134, 20), (135, 12), (136, 8), (140, 16), (141, 16), (142, 4), (143, 24)]
   regs := [(.rsp, .ptr 0 8), (.rdx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.r14, (mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")))]
   words := baseW ++ frameW slotsD3 ++ keepW ++ [⟨7, 0, 1, .lit 1⟩]
   dirty := dirtyF ++ [(7, 0, 1)]
   labels := labsF
-  ro := roF ++ [8, 9, 10]
+  ro := roF ++ [8, 9, 10, 11, 12, 13, 14]
   born := [7]
   ret := 2586
-  bounds := alignF
-  aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 8, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 9, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 10, 0)]
+  bounds := alignF ++ [alignFact 11 16, alignFact 12 16]
+  aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 8, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 9, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 10, 0), (.label ".LCPI332_5", 11, 0), (.label ".LCPI332_6", 12, 0), (.label ".LCPI332_7", 13, 0), (.label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 14, 0)]
 
 def c2586 : Cut2 where
   i := 2586
@@ -416,14 +411,16 @@ def c3520 : Cut2 where
 
 def c3529 : Cut2 where
   i := 3529
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rdx, .var 33), (.rsi, .var 34), (.rdi, .var 35), (.rbp, .var 36), (.r12, .var 37), (.r13, .var 38), (.r14, .var 39), (.r15, .var 40)]
-  words := baseW ++ frameW slotsD4 ++ keepW
-  dirty := dirtyF
+  rs := rsF ++ [(132, 1), (133, 640), (134, 20), (135, 12), (136, 8)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rdx, .var 33), (.rsi, .var 34), (.rdi, .var 35), (.rbp, .var 36), (.r12, .var 37), (.r13, .var 38), (.r14, (mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"))), (.r15, .ptr 8 0)]
+  words := baseW ++ frameW slotsD3 ++ keepW ++ [⟨7, 0, 1, .lit 1⟩, ⟨0, 24, 8, .ptr 8 536⟩]
+  dirty := dirtyF ++ [(7, 0, 1), (8, 0, 640)]
   labels := labsF
-  ro := roF
+  ro := roF ++ [9, 10, 11]
+  born := [7, 8]
   ret := 3530
   bounds := alignF
+  aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 9, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 10, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 11, 0)]
 
 def c3530 : Cut2 where
   i := 3530
