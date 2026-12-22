@@ -111,7 +111,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · rw [hrdi]
       refine regions_slot h hSr hσ hrsp (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide) (by decide)
         ((List.Sublist.map _ (List.sublist_append_left standardTables transformTables)).trans
-          (List.sublist_append_left _ _)) (fun r hr => ?_)
+          ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) (fun r hr => ?_)
         standardTables_pos
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1.1

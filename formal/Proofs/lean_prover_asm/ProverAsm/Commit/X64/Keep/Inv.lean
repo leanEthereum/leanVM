@@ -278,25 +278,59 @@ theorem slotW_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : N
     rw [inRange_iff (by rw [hfa]; omega), hfa]
     omega
 
-/-- **The fragment writes none of its arguments' read-only bytes**: the message, the tables and the round
-constants hold no byte it may write of the frame. -/
+/-- The read-only data `CommitPre` names: the tables, the vtables and the round constants. -/
+abbrev roK : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.tableRegions commitTables ++
+    ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
+/-- `roK` is part of `CommitPre`'s regions. -/
+theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r ∈ roK) :
+    r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+      ProverAsm.Statement.tableRegions commitTables ++
+      ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+  simp only [roK, List.mem_append] at hr ⊢
+  tauto
+
+/-- `roK` is part of `CommitPre`'s read-only data (`RodataSafe`). -/
+theorem roK_ro {r : BitVec 64 × Nat} (hr : r ∈ roK) :
+    r ∈ ProverAsm.Statement.tableRegions commitTables ++
+      ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+      [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
+        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+  simp only [roK, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+  tauto
+
+omit [Kraken.Labels] in
+/-- In a pairwise list `(a :: res) ++ tb ++ vt ++ rc`, a member of `res` and one of `tb ++ vt ++ rc` are related. -/
+theorem pairwise_res {α : Type} {R : α → α → Prop} {a : α} {res tb vt rc : List α}
+    (h : (a :: res ++ tb ++ vt ++ rc).Pairwise R) {q r : α} (hq : q ∈ res) (hr : r ∈ tb ++ vt ++ rc) : R q r := by
+  obtain ⟨hX, -, hXr⟩ := List.pairwise_append.mp h
+  obtain ⟨hY, -, hYv⟩ := List.pairwise_append.mp hX
+  obtain ⟨-, -, hZt⟩ := List.pairwise_append.mp hY
+  have hqZ : q ∈ a :: res := List.mem_cons_of_mem _ hq
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact hZt q hqZ r hr
+    · exact hYv q (List.mem_append_left _ hqZ) r hr
+  · exact hXr q (List.mem_append_left _ (List.mem_append_left _ hqZ)) r hr
+
+/-- **The fragment writes none of its arguments' read-only bytes**: the message, the tables, the vtables and the
+round constants hold no byte it may write of the frame. -/
 theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
-    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨
-      r ∈ ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK)
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+      ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
     rcases hr with rfl | hr
-    · exact List.mem_cons_self
-    · refine List.mem_cons_of_mem _ (List.mem_append.mpr ?_)
-      rcases List.mem_append.mp hr with h | h
-      · exact .inl (List.mem_append_right _ h)
-      · exact .inr h
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
+    · exact roK_rs hr
   have hoff := (hreg r hrs).1
   rintro (hb | hin)
   · -- the callees' return slot is on the stack
@@ -317,17 +351,15 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
   · -- a result's field, apart from `r`
     have hq' : q ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
         ProverAsm.Statement.tableRegions commitTables ++
-          [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
-      List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hq))
+        ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
+      List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hq)))
     refine Fragment.not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
-    have hp2 := List.pairwise_cons.mp hpw
     rcases hr with rfl | hr
-    · exact hp2.1 q (List.mem_append_left _ (List.mem_append_left _ hq))
-    · have hp3 := List.pairwise_append.mp hp2.2
-      have hp4 := List.pairwise_append.mp hp3.1
-      rcases List.mem_append.mp hr with hr | hr
-      · exact (hp4.2.2 q hq r hr).symm
-      · exact (hp3.2.2 q (List.mem_append_left _ hq) r hr).symm
+    · have hp2 := List.pairwise_cons.mp (List.pairwise_append.mp (List.pairwise_append.mp
+        (List.pairwise_append.mp hpw).1).1).1
+      exact hp2.1 q hq
+    · exact (pairwise_res hpw hq hr).symm
 
 /-! ## The bytes the pool reads -/
 
@@ -413,8 +445,8 @@ theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool w
       · refine hPF.2 a ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, ?_, hw⟩
         rcases List.mem_append.mp hr with hr | hr
         · exact List.mem_append_left _ (List.mem_append_right _ hr)
-        · exact List.mem_append_left _ (List.mem_append_left _
-            (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hr))))
+        · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hr)))))
     · have := (hRO _ (List.mem_append_right _ List.mem_cons_self) _ hp).1
       change ¬ σ0.own (addrOf globalPanicCountLabel + BitVec.ofNat 64 (a - addrOf globalPanicCountLabel).toNat)
         at this

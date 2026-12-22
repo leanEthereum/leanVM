@@ -124,11 +124,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
   have hregs := hm.regs
   -- the round constants, as at the start and off the callee's stack
-  have hrcR : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈
-      (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-        ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
-    List.mem_append_right _ (List.mem_singleton_self _)
+  have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
+    ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ (List.mem_singleton_self _))
   have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl

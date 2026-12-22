@@ -961,14 +961,15 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 `16` (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as
 `drain` needs); the enclosing frame (`FragmentFrame`, of `loc.frameBytes` bytes, apart from the runtime's GOT
 slots, with the pool's memory and the statics a dispatch reads apart from it, the message, the result's fields,
-the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up with the workers' scratches `sc`; the message `msg` of
+the tables, the vtables, the round constants and the frame's slots); the runtime at `σ`, the pool set up with the workers' scratches `sc`; the message `msg` of
 `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
 `logN - 6 + ρ ≤ 57`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
 the jobs `transform` publishes (`commitVtables`, `transformVtables`); the round constants, which `keccak_f` reads when the
-fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the round constants and
-the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
-constants are apart, off the stack, none of the runtime's.
+fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the vtables
+(`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
+runtime's or the pool's (`RodataSafe`). The message, the fields, the tables, the vtables and the round constants
+are apart, off the stack, none of the runtime's.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -979,7 +980,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    vtableRegions (commitVtables ++ transformVtables) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
@@ -989,7 +990,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
+    RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++ vtableRegions (commitVtables ++ transformVtables) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
@@ -1076,7 +1077,7 @@ def oodTables : List (Label × List UInt8) :=
 /-- `ood_sample`'s entry state, inlined: with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`
 (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as `drain`
 needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from
-it, the arguments, the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
+it, the arguments, the tables, the vtables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
 with the workers' scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge`
 (`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap block
 of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`; the stack's words `stack`, at most `2^logN`;
