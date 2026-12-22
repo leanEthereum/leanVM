@@ -174,7 +174,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   case groups =>
     have hgA : AgreeOn st.data.dmem m (g 101) (24 * (groupsM c).length) :=
       agreeOn_capBl hg hp883.groupsLen.2
-    refine ⟨hgrM.1, fun i hi ↦ ?_⟩
+    refine ⟨hgrM.1, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
     obtain ⟨sp, o, -, -, u0, u1, u2, u3⟩ := hgrM.2 i hi
     have u1' : UsizeAt st.data.dmem (g 101 + BitVec.ofNat 64 (24 * i + 8)) sp.toNat :=
       usizeAt_keep u1 fun j hj ↦ ((hgA.sub (o := 24 * i + 8) (m := 8) (by omega)) j hj).symm
@@ -203,7 +203,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
   case tns => exact hfl
   case folds =>
-    refine ⟨hfbuf, fun i hi ↦ ?_⟩
+    refine ⟨hfbuf, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
     have hi' : i < tns.length := by rw [hfl]; exact hi
     have hgi : (groupsM c).getD i (0, []) = (groupsM c)[i] := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
