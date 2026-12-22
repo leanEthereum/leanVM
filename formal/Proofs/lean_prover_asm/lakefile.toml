@@ -678,3 +678,11 @@ globs = ["ProverAsm.Contract.Layout.+"]
 name = "ProverAsmBusVFold"
 roots = []
 globs = ["ProverAsm.Bus.X64.VFold.+"]
+
+# The scalar closures of `QuaternaryLayerState` (`fold_scalar`'s window, `round_message_scalar`'s window,
+# `fold_and_message_scalar`'s task) against their contracts (`ProverAsm/Bus/X64/{FoldWindow,Rms,Fams}*`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusScalarClosures"
+roots = []
+globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
