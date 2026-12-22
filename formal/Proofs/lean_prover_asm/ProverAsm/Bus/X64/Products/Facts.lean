@@ -397,9 +397,9 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only at *
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
-      (fun i hi => .inr (.inl (inRange_add_self (by omega)))) (by decide)
+      (fun i hi => .inr (.inl (inRange_add_self (by unfold topoBytes; omega)))) (by decide)
   · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.1.1 hpool.2.1.1)
-      (fun i hi => .inr (.inr (.inl (inRange_add_self (by omega))))) (by decide)
+      (fun i hi => .inr (.inr (.inl (inRange_add_self (by unfold poolStaticBytes; omega))))) (by decide)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra
@@ -615,19 +615,31 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-! ## The `Leaves`' words -/
 
+/-- The three `Leaves` at RSI, tree `t`'s at `96 t`. -/
+def LeavesIn (a : ProductsArgs) (m0 : MachineData) (d : DataMem) : Prop :=
+  ∀ t : Fin 3, LeavesAt d (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)
+
+omit [Host] in
 /-- Tree `t`'s `ones` (its length at `88 + 96 t`, its buffer at `80 + 96 t`) and the first tree's
 values' length (at `16`), as the `Leaves` hold them. -/
-theorem leaves_words (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (t : Fin 3) :
-    UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (88 + 96 * t.val)) (a.leaves t).ones.length ∧
-      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (80 + 96 * t.val)) (a.bufs t).ones.1.toNat ∧
-      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 16) (a.leaves 0).values.length := by
-  obtain ⟨-, -, -, ⟨cap, -, hp, hl, -⟩, -, -⟩ := (hpre.2.2.2.2.2.1 t).1
-  obtain ⟨⟨⟨⟨cap0, -, -, hv, -⟩, -⟩, -⟩, -⟩ := (hpre.2.2.2.2.2.1 0).1
+theorem LeavesIn.words {d : DataMem} (h : LeavesIn a m0 d) (t : Fin 3) :
+    UsizeAt d (reg m0 .rsi + BitVec.ofNat 64 (88 + 96 * t.val)) (a.leaves t).ones.length ∧
+      UsizeAt d (reg m0 .rsi + BitVec.ofNat 64 (80 + 96 * t.val)) (a.bufs t).ones.1.toNat ∧
+      UsizeAt d (reg m0 .rsi + BitVec.ofNat 64 16) (a.leaves 0).values.length := by
+  obtain ⟨-, -, -, ⟨cap, -, hp, hl, -⟩, -, -⟩ := h t
+  obtain ⟨⟨⟨⟨cap0, -, -, hv, -⟩, -⟩, -⟩, -⟩ := h 0
   rw [off_off, off_off] at hp hl
   rw [Fin.val_zero, Nat.mul_zero, off_off, Nat.zero_add] at hv
   refine ⟨?_, ?_, hv⟩
   · rwa [show leavesBytes * t.val + 72 + 16 = 88 + 96 * t.val by unfold leavesBytes; omega] at hl
   · rwa [show leavesBytes * t.val + 72 + 8 = 80 + 96 * t.val by unfold leavesBytes; omega] at hp
+
+/-- The `Leaves`' words at the entry (`LeavesIn.words`). -/
+theorem leaves_words (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (t : Fin 3) :
+    UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (88 + 96 * t.val)) (a.leaves t).ones.length ∧
+      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (80 + 96 * t.val)) (a.bufs t).ones.1.toNat ∧
+      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 16) (a.leaves 0).values.length :=
+  LeavesIn.words (fun t => (hpre.2.2.2.2.2.1 t).1) t
 
 omit [Host] in
 /-- Two `usize`s at one address are one. -/
@@ -717,10 +729,6 @@ theorem leaves_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   · exact toBlk _ 24 _ _ (by simp) (vlen hf.1 hfc) hxr
   · exact toBlk _ 24 _ _ (by simp) (vlen h16.1 hsc) hxr
   · exact toBlk _ 16 _ _ (by simp) (vlen hov hoc) hxr
-
-/-- The three `Leaves` at RSI, tree `t`'s at `96 t`. -/
-def LeavesIn (a : ProductsArgs) (m0 : MachineData) (d : DataMem) : Prop :=
-  ∀ t : Fin 3, LeavesAt d (off (reg m0 .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t)
 
 /-- **The `Leaves` across writes** apart from the arguments' regions. -/
 theorem LeavesIn.keep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {d d' : DataMem}
