@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.Absorb.Exit
 # `MerkleBuilder::absorb`: the return
 
 From `cC` (`absorb_exit`): the epilogue pops the frame and returns, in `AbsorbPost`. The model's `absorb` of
-the block keeps the `Stage` of the blocks with the block done (`absorb_stage`), so the flags are `FlagsAt`
+the block keeps every written node and the `Stage` of the blocks with the block done (`absorb_safe`), so the flags are `FlagsAt`
 with it set; memory changed only in the frame, the builder's `OnceLock`, the bytes the model's `absorb`
 writes and the block's flag (`exit_cases`, `PC`'s frame).
 -/
@@ -102,13 +102,14 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     rw [hnf, hK, Nat.shiftRight_eq_div_pow (2 ^ K), Nat.pow_div hcK (by decide)]; exact hgK
   obtain ⟨hf1, hf2, hf3, -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
   -- the model's `Stage` with the block done
-  have hS' : Builder.Stage st.numLeaves st.lanes 64 st.cut (2 ^ (c - st.cut))
-      (fun x => done x || x == first >>> c) (absorbSt st first xs) := by
+  have hsafe : Builder.Grows st (absorbSt st first xs) ∧ Builder.Stage st.numLeaves st.lanes 64 st.cut
+      (2 ^ (c - st.cut)) (fun x => done x || x == first >>> c) (absorbSt st first xs) := by
     have hS := stage_of_flags (apre_flags h) hK hK62 hcK hcutc (hlanes ▸ hl0) (hlanes ▸ hl)
       fun f hf => by rw [h24f f hf, h24]
-    have := Builder.absorb_stage (π := keccakF1600) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcutc
+    have := Builder.absorb_safe (π := keccakF1600) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcutc
       (apre_flags h).1 hcK hlen hS hd hgK
     rwa [← hfirst] at this
+  obtain ⟨hgrow, hS'⟩ := hsafe
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp', hsv, hfr⟩ := hA.exit hm hpc (lim := limF) eR_ok
@@ -123,7 +124,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     fun q ho => ?_, hkl,
     (df_leaf hm).trans hdf, ?_, ⟨by rw [hf3]; exact (apre_flags h).1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_,
       fun i hi => ?_, ?_⟩, fun q hq => ?_, fun h0 => ?_, hsome,
-    show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow]⟩
+    show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
   · -- `RtPost`'s frame
     rcases exit_cases h hS hA rfl rfl hb1 hq with hq | hq | hq | hq | hq
     · exact .inl hq
