@@ -413,7 +413,7 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   refine ⟨?_, ⟨?_, ?_, ?_⟩, by rw [e 20 (by omega), e 23 (by omega), hndef, hcdef]; exact hkn⟩
   · -- the builder after chunk `kc`
     rw [e 23 (by omega), hcdef]
-    refine PB.of_eq ?_ e
+    refine PB.of_eq ?_ fun j hj => e j (by omega)
     refine ⟨hd, h24f, hdf2, hsh, hbl, ⟨hc0, h32, h30, by rw [hcdef]; exact h31, h36, by rw [hcdef]; exact h37⟩,
       ?_, fun a ha hm0 hno => ?_, fun fp' hol' => ?_⟩
     · -- the flags

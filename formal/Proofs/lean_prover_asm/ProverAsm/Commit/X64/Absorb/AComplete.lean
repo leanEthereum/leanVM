@@ -226,6 +226,16 @@ theorem builderWrites_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done firs
   · rw [builderRegions_congr _ _ _ _ _ hN hc] at hr
     exact ⟨r, List.mem_of_mem_tail hr, hin⟩
 
+omit [Kraken.Labels] in
+/-- **The bytes a model may write grow with its nodes**, for a model with the same leaves' count and cut. -/
+theorem builderWrites_mono {p : BitVec 64} {s s' : Builder} (hg : Builder.Grows s s')
+    (hN : s'.numLeaves = s.numLeaves) (hc : s'.cut = s.cut) {a : BitVec 64}
+    (hw : BuilderWrites p np up ups s a) : BuilderWrites p np up ups s' a := by
+  rcases hw with ⟨j, i, hcj, hjl, hi, hs, hin⟩ | hr
+  · refine .inl ⟨j, i, hc ▸ hcj, hN ▸ hjl, ?_, hg j i hs, by rw [hN, hc]; exact hin⟩
+    simp only [Builder.width, hN] at hi ⊢; exact hi
+  · exact .inr (by rw [builderRegions_congr _ _ _ _ _ hN hc]; exact hr)
+
 /-- **The builder across a change of memory on the stack only**, its model the entry's but its nodes and
 counters, the flags `fl` in its `OnceLock`. -/
 theorem builderAt_of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}

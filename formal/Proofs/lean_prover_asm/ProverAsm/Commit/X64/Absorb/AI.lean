@@ -66,7 +66,7 @@ theorem PH.of_eq {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineDat
     (h : PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d) (he : ∀ j, j ≤ 37 → g' j = g j) :
     PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g' d := by
   obtain ⟨hP, ⟨h33, h34, h35⟩, hkn⟩ := h
-  refine ⟨by rw [he 23 (by omega)]; exact hP.of_eq he, ⟨by rw [he 33 (by omega)]; exact h33,
+  refine ⟨by rw [he 23 (by omega)]; exact hP.of_eq fun j hj => he j (by omega), ⟨by rw [he 33 (by omega)]; exact h33,
     by rw [he 34 (by omega), he 31 (by omega)]; exact h34, by rw [he 35 (by omega), he 31 (by omega)]; exact h35⟩,
     by rw [he 20 (by omega), he 23 (by omega)]; exact hkn⟩
 

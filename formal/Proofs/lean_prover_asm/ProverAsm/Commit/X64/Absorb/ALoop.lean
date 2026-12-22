@@ -307,9 +307,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 omit [Host] in
-/-- `PB` sees the ghosts up to `37`. -/
+/-- `PB` sees the ghosts up to `32`, `36` and `37`, not the chunk's. -/
 theorem PB.of_eq {X Y : BitVec 64 → Prop} {stc : Builder} {g g' : Nat → BitVec 64} {d : MachineData}
-    (h : PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g d) (he : ∀ j, j ≤ 37 → g' j = g j) :
+    (h : PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g d)
+    (he : ∀ j, j ≤ 32 ∨ j = 36 ∨ j = 37 → g' j = g j) :
     PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g' d := by
   obtain ⟨hd, h24f, hdf, hsh, hbl, ⟨hc0, h32, h30, h31, h36, h37⟩, hon, hkx, hB⟩ := h
   unfold PB
@@ -321,12 +322,12 @@ theorem PB.of_eq {X Y : BitVec 64 → Prop} {stc : Builder} {g g' : Nat → BitV
       by rw [he 37 (by omega), he 23 (by omega)]; exact h37⟩,
     by unfold OnceAt at hon ⊢; rw [he 24 (by omega)]; exact hon, hkx, hB⟩
 
-/-- **The loop's facts across a change on the stack only**, the ghosts up to 37 kept. -/
+/-- **The loop's facts across a change on the stack only**, the ghosts up to 32, 36 and 37 kept. -/
 theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
     (hN : stc.numLeaves = st.numLeaves) (hc : stc.cut = st.cut) {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hP : PB rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs stc g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
-    (he : ∀ j, j ≤ 37 → g' j = g j) :
+    (he : ∀ j, j ≤ 32 ∨ j = 36 ∨ j = 37 → g' j = g j) :
     PB rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs stc g' d' := by
   refine PB.of_eq ?_ he
   obtain ⟨hd, h24f, -, hsh, hbl, hL, hon, hkx, hB⟩ := hP
