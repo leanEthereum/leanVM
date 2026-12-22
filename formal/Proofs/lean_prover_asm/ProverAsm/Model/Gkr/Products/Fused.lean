@@ -110,6 +110,49 @@ theorem sumTasks_congr {k : Nat} {f g : Nat → Msg} (h : ∀ i < k, f i = g i) 
   rw [sumTasks_eq, sumTasks_eq]
   exact Finset.sum_congr rfl fun i hi ↦ h i (Finset.mem_range.mp hi)
 
+/-- **A task of `fold_and_message_scalar` publishes its rows' folds**, rows
+`32·index .. min (32·index + 32) rows` of the folded layer. -/
+theorem famsTask_toList {V : VerticalKernels} (r : E) (eq : SplitEq) (st : LayerState V)
+    (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
+    (hn2 : st.logicalRows % 2 = 0) (pairs : Nat) (hpairs : ((st.values.size / 4 + 1) / 2 + 1) / 2 = pairs)
+    (identityPairs : List (Nat × Nat)) (index : Nat) :
+    (LayerState.foldAndMessageTask r eq st.values ((st.values.size / 4 + 1) / 2) pairs
+      (coarsen st.ones 1) identityPairs index).1.toList =
+      (List.range' (32 * index) (min (32 * index + 32) ((st.values.size / 4 + 1) / 2) - 32 * index)).flatMap
+        (foldRowList st.values r) := by
+  generalize hrows : (st.values.size / 4 + 1) / 2 = rows at hpairs ⊢
+  have hendRow : min (2 * min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs) rows =
+      min (32 * index + 32) rows := by simp only [LayerState.pairsPerTask]; omega
+  have hw := written_toList h hs hn2 r (lo := 2 * (index * LayerState.pairsPerTask))
+    (hi := min (2 * min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs) rows)
+    (by omega)
+  simp only [LayerState.foldAndMessageTask]
+  have hsz := congrArg List.length hw
+  rw [Array.length_toList, size_flatMap_rows] at hsz
+  rw [← hsz, Array.extract_append_left, Array.extract_size, hw, hendRow,
+    show 2 * (index * LayerState.pairsPerTask) = 32 * index by simp only [LayerState.pairsPerTask]; omega]
+
+/-- **`fold_and_message_scalar` writes every row's fold, in order**, task by task. -/
+theorem foldAndMessageScalar_toList {V : VerticalKernels} (r : E) (eq : SplitEq) (st : LayerState V)
+    (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
+    (hn2 : st.logicalRows % 2 = 0) :
+    (st.foldAndMessageScalar r eq).1.values.toList =
+      (List.range (4 * ((st.values.size / 4 + 1) / 2))).map
+        fun i ↦ foldValue st.values r (i / 4) (i % 4) := by
+  rw [← flatMap_rows4]
+  simp only [LayerState.foldAndMessageScalar]
+  rw [foldl_append_toList, Array.toList_empty, List.nil_append, List.flatMap_map,
+    show (((st.values.size / 4 + 1) / 2 + 1) / 2 + LayerState.pairsPerTask - 1) / LayerState.pairsPerTask =
+      ((st.values.size / 4 + 1) / 2 + 32 - 1) / 32 by simp only [LayerState.pairsPerTask]; omega]
+  rw [List.flatMap_congr (fun index _ ↦ famsTask_toList r eq st h hs hn2 _ rfl _ index),
+    ← List.flatMap_assoc]
+  rw [show (fun index ↦ List.range' (32 * index)
+      (min (32 * index + 32) ((st.values.size / 4 + 1) / 2) - 32 * index)) =
+      (fun index ↦ List.range' (index * 32)
+        (min (index * 32 + 32) ((st.values.size / 4 + 1) / 2) - index * 32)) from
+      funext fun index ↦ by rw [Nat.mul_comm], windows_range' _ 32 (by omega)]
+  rfl
+
 /-- **`fold_and_message_scalar` folds the layer and returns the folded table's message.** -/
 theorem foldAndMessageScalar_eq {V : VerticalKernels} (r : E) (st : LayerState V) (vars : List E)
     (x : E) (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
@@ -135,22 +178,12 @@ theorem foldAndMessageScalar_eq {V : VerticalKernels} (r : E) (st : LayerState V
   have htask : ∀ index,
       let t := LayerState.foldAndMessageTask r (SplitEq.new vars) st.values rows pairs
         (coarsen st.ones 1) (coarsen (coarsen st.ones 1) 1) index
-      t.1.toList = (List.range' (32 * index) (min (32 * index + 32) rows - 32 * index)).flatMap
-          (foldRowList st.values r) ∧
-        (index * 16 < pairs → t.2 = ((List.range' (index * 16)
-          (min (index * 16 + 16) pairs - index * 16)).map (pairTerm T' vars)).sum) := by
-    intro index t
-    have hendRow : min (2 * min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs) rows =
-        min (32 * index + 32) rows := by simp only [LayerState.pairsPerTask]; omega
+      index * 16 < pairs → t.2 = ((List.range' (index * 16)
+        (min (index * 16 + 16) pairs - index * 16)).map (pairTerm T' vars)).sum := by
+    intro index t hidx
     have hw := written_toList h hs hn2 r (lo := 2 * (index * LayerState.pairsPerTask))
       (hi := min (2 * min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs) rows)
       (by omega)
-    refine ⟨?_, fun hidx ↦ ?_⟩
-    · simp only [t, LayerState.foldAndMessageTask]
-      have hsz := congrArg List.length hw
-      rw [Array.length_toList, size_flatMap_rows] at hsz
-      rw [← hsz, Array.extract_append_left, Array.extract_size, hw, hendRow,
-        show 2 * (index * LayerState.pairsPerTask) = 32 * index by simp only [LayerState.pairsPerTask]; omega]
     · simp only [t, LayerState.foldAndMessageTask, LayerState.pairsPerTask]
       apply sumOpenRuns_eq (sorted_coarsen (sorted_coarsen hs 1) 1) _ _ _
         (fun p hp ↦ pairTerm_covered_of hvalid vars hT'sz hp)
@@ -164,20 +197,9 @@ theorem foldAndMessageScalar_eq {V : VerticalKernels} (r : E) (st : LayerState V
       subst hrows
       exact task_summand h hn4 r _ (index * 16) (min (index * 16 + 16) pairs) p hw _ hp.1 hp.2
         (by omega) w
-  have hnt : (pairs + LayerState.pairsPerTask - 1) / LayerState.pairsPerTask = (rows + 32 - 1) / 32 := by
-    simp only [LayerState.pairsPerTask]; omega
   refine ⟨?_, ?_⟩
   · rw [← hT']
-    apply fullT_folded h hn2 r
-    rw [← flatMap_rows4, hrows]
-    simp only [res, LayerState.foldAndMessageScalar]
-    rw [hrows, hpairs, foldl_append_toList, Array.toList_empty, List.nil_append, List.flatMap_map,
-      hnt]
-    rw [List.flatMap_congr (fun index _ ↦ (htask index).1), ← List.flatMap_assoc]
-    rw [show (fun index ↦ List.range' (32 * index) (min (32 * index + 32) rows - 32 * index)) =
-        (fun index ↦ List.range' (index * 32) (min (index * 32 + 32) rows - index * 32)) from
-        funext fun index ↦ by rw [Nat.mul_comm], windows_range' rows 32 (by omega)]
-    rfl
+    exact fullT_folded h hn2 r _ (foldAndMessageScalar_toList r _ st h hs hn2)
   · rw [msg4_treeRound_list]
     simp only [res, LayerState.foldAndMessageScalar]
     rw [hrows, hpairs, List.length_map, List.length_range]
@@ -185,7 +207,7 @@ theorem foldAndMessageScalar_eq {V : VerticalKernels} (r : E) (st : LayerState V
         (min (index * 16 + 16) pairs - index * 16)).map (pairTerm T' vars)).sum) (fun i hi ↦ by
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi, Option.map_some,
         Option.getD_some]
-      exact (htask i).2 (by simp only [LayerState.pairsPerTask] at hi; omega))]
+      exact htask i (by simp only [LayerState.pairsPerTask] at hi; omega))]
     rw [show LayerState.pairsPerTask = 16 from rfl, sumTasks_windows pairs 16 (by omega)]
     have hsplit := range'_split (a := 0) (b := pairs) (c := 2 ^ vars.length) (by omega) (by omega)
     simp only [Nat.sub_zero] at hsplit
