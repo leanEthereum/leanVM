@@ -68,21 +68,27 @@ structure Runtime where
   Inv : RtState → DataMem → Prop
   inv_frame : ∀ σ d d', Inv σ d → (∀ p, σ.own p → d'.get? p = d.get? p) → Inv σ d'
 
-/-- No live heap block holds a byte that the runtime owns. -/
+/-- The live heap blocks are pairwise apart: two blocks handed out, in one call or in two, share no
+byte. -/
+def LiveDisjoint (σ : RtState) : Prop :=
+  σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
+
+/-- No live heap block holds a byte that the runtime owns, and the live blocks are pairwise apart
+(`LiveDisjoint`). -/
 def LiveApart (σ : RtState) : Prop :=
-  ∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)
+  (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ
 
 /-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
 apart from the runtime's memory, the runtime's invariant holds for `σ`, and the live blocks are
-apart from the runtime's memory. -/
+apart from the runtime's memory and from each other. -/
 def RtPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ ∧ ∀ p, scratchRet m S p → ¬ σ.own p
 
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
-`σ'`, the live blocks are apart from the runtime's memory, and the runtime owns only what it owned,
-what was unmapped, and `G`. -/
+`σ'`, the live blocks are apart from the runtime's memory and from each other, and the runtime owns
+only what it owned, what was unmapped, and `G`. -/
 def RtPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧

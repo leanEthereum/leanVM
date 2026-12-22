@@ -302,14 +302,16 @@ theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
       (GPowersPost gw base n S) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
-    (gPowers_invFrame data e v base n) (readyFrame_true _) (gPowers_raceFree base n)
-    (fun _ h ↦ h.elim) he.upTo m ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
+    (gPowers_invFrame data e v base n) (readyFrame_true _) (freeFrame_none _ _ _)
+    (gPowers_raceFree base n) (fun _ h ↦ h.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p hp, gPowersEff, ht.runClaims_loop, Nat.sub_zero, get?_gPowersTasks gw hb]
+  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), gPowersEff, ht.runClaims_loop,
+    Nat.sub_zero, get?_gPowersTasks gw hb]
   have hc : gLo n ((n + 4096 - 1) / 4096) = n := by
     simp only [gLo]
     have h1 := Nat.div_add_mod (n + 4096 - 1) 4096
