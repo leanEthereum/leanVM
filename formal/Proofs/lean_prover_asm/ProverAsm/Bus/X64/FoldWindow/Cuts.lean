@@ -208,11 +208,11 @@ def h8 : Cut2 where
   born := [9]
   dirty := [(0, 0, 440)]
 
-/-- The next run (directive 109). -/
+/-- The next run (directive 109): RAX the half's scalars (ghost 48). -/
 def n22 : Cut2 where
   i := 109
   rs := rs1
-  regs := itRegs ++ [(.r10, .var 45), (.rdi, .var 46)]
+  regs := itRegs ++ [(.r10, .var 45), (.rdi, .var 46), (.rax, .var 48)]
   words := pushW ++ loopW ++ slotW ++ labW ++ envW
   labels := labsAt
   aliases := al1
@@ -220,11 +220,11 @@ def n22 : Cut2 where
   born := [9]
   dirty := [(0, 0, 440)]
 
-/-- The peeked run (directive 125): R9 its address (region 11, ghost 47). -/
+/-- The peeked run (directive 125): R9 its address (region 12, ghost 47), RAX the half's scalars (48). -/
 def pk : Cut2 where
   i := 125
   rs := rs1 ++ [(47, 16)]
-  regs := itRegs.filter (·.1 != .r9) ++ [(.r9, .ptr 12 0), (.r10, .var 45), (.rdi, .var 46)]
+  regs := itRegs.filter (·.1 != .r9) ++ [(.r9, .ptr 12 0), (.r10, .var 45), (.rdi, .var 46), (.rax, .var 48)]
   words := pushW ++ loopW ++ slotW ++ labW ++ envW
   labels := labsAt
   aliases := al1

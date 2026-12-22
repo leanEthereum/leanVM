@@ -14,7 +14,8 @@ The walks from the cuts of the slots' loop (`j5` to `c65`, but the row's fold, w
 `Row`'s), and the edge check (`edgeOk2`) of each leaf that reaches a cut. An edge's `σ` gives each
 ghost the target holds as it is (in a register, a lane or a word) the leaf's value there (`σE`, from
 `Products.Closure.σAt`), and `extra` the others: the rows' `Vec` and the challenge (25, 26) on the
-edge to `h7`, the peeked run's base (47).
+edge to `h7`, the peeked run's base (47). The leaves a walk cannot reach (a run found empty, the rows
+ended while a slot needs one) have no edge.
 
 - the stream copy's loop (`c360`) and its tail (`c55`, `c65`) hold the frame read-only (its stage,
   region 13, lies in it); the edge from `c65` back to `h7` takes every region as new (`p = 0`), so
@@ -63,19 +64,14 @@ theorem eJ5 : edgeOk2 (σE wJ5.S1 h7 σRows) j5 h7 10 wJ5.S1 limF = true := by d
 theorem eH7 : edgeOk2 (σE wH7.S0 h8 []) h7 h8 12 wH7.S0 limF = true := by decide +kernel
 
 theorem eH8n : edgeOk2 (σE wH8.S0 n22 []) h8 n22 12 wH8.S0 limF = true := by decide +kernel
-theorem eH8c : edgeOk2 (σE wH8.S1 c328 []) h8 c328 12 wH8.S1 limF = true := by decide +kernel
 theorem eH8r : edgeOk2 (σE wH8.S2 r18 []) h8 r18 12 wH8.S2 limF = true := by decide +kernel
-theorem eN22c : edgeOk2 (σE wN22.S0 c328 [(47, (wN22.S0.reg .r9).getD (.lit 0))]) n22 c328 12 wN22.S0 limF = true := by decide +kernel
-theorem eN22n : edgeOk2 (σE wN22.S1 n22 [(47, (wN22.S1.reg .r9).getD (.lit 0))]) n22 n22 12 wN22.S1 limF = true := by decide +kernel
-theorem eN22r : edgeOk2 (σE wN22.S2 r18 [(47, (wN22.S2.reg .r9).getD (.lit 0))]) n22 r18 12 wN22.S2 limF = true := by decide +kernel
-theorem eN22p : edgeOk2 (σE wN22.S3 pk [(47, (wN22.S3.reg .r9).getD (.lit 0))]) n22 pk 12 wN22.S3 limF = true := by decide +kernel
-theorem eN22n' : edgeOk2 (σE wN22.S4 n22 [(47, (wN22.S4.reg .r9).getD (.lit 0))]) n22 n22 12 wN22.S4 limF = true := by decide +kernel
-theorem eN22r' : edgeOk2 (σE wN22.S5 r18 [(47, (wN22.S5.reg .r9).getD (.lit 0))]) n22 r18 12 wN22.S5 limF = true := by decide +kernel
-theorem eN22p' : edgeOk2 (σE wN22.S6 pk [(47, (wN22.S6.reg .r9).getD (.lit 0))]) n22 pk 12 wN22.S6 limF = true := by decide +kernel
-theorem ePkn : edgeOk2 (σE wPk.S0 n22 []) pk n22 12 wPk.S0 limF = true := by decide +kernel
+theorem eN22r : edgeOk2 (σE wN22.S2 r18 []) n22 r18 12 wN22.S2 limF = true := by decide +kernel
+theorem eN22p : edgeOk2 (σE wN22.S3 pk [(47, (wN22.S3.reg .r9).getD (.lit 0))]) n22 pk 12 wN22.S3 limF = true := by
+  decide +kernel
+theorem eN22r' : edgeOk2 (σE wN22.S5 r18 []) n22 r18 12 wN22.S5 limF = true := by decide +kernel
+theorem eN22p' : edgeOk2 (σE wN22.S6 pk [(47, (wN22.S6.reg .r9).getD (.lit 0))]) n22 pk 12 wN22.S6 limF = true := by
+  decide +kernel
 theorem ePkr : edgeOk2 (σE wPk.S1 r18 []) pk r18 12 wPk.S1 limF = true := by decide +kernel
-theorem ePkc : edgeOk2 (σE wPk.S2 c328 []) pk c328 12 wPk.S2 limF = true := by decide +kernel
-theorem ePkn' : edgeOk2 (σE wPk.S3 n22 []) pk n22 12 wPk.S3 limF = true := by decide +kernel
 theorem ePkr' : edgeOk2 (σE wPk.S4 r18 []) pk r18 12 wPk.S4 limF = true := by decide +kernel
 theorem eR18s : edgeOk2 (σE wR18.S0 st []) r18 st 12 wR18.S0 limF = true := by decide +kernel
 theorem eR18w : edgeOk2 (σE wR18.S2 rw []) r18 rw 12 wR18.S2 limF = true := by decide +kernel
