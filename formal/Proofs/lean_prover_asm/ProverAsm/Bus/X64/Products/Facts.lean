@@ -6,6 +6,8 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverAsm.Heavy
+public import ProverAsm.Transcript.X64Tier.Common
+public import ProverAsm.Keccak.X64.ScalarCut
 public meta import Bridge.ProverAsm.Statement.Bus.Layout
 public meta import ProverAsm.Bus.X64.Products.Cuts
 
@@ -757,6 +759,59 @@ theorem LeavesIn.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
     (hR : ∀ x, R x → scratchRet m0 S x) : LeavesIn a m0 d' :=
   h.keep hpre hs fun x hx _ hr => regions_not_stack hpre hx (hR x hr)
 
+/-! ## The transcript -/
+
+/-- **The transcript across writes** that keep the live blocks and memory and miss the arguments'
+regions and the round constants where they are data memory. -/
+theorem psPre_keep {σ σ' : RtState} {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hl : KeepsLive σ σ')
+    (hk : Kept d d') {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
+    (hR : ∀ x, InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x →
+      (d.get? x).isSome → ¬R x) :
+    PsPre σ' (reg m0 .rdx) a.ps d' := by
+  obtain ⟨hP, hg, hrc⟩ := h
+  have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize := ProverAsm.Keccak.X64.Scalar.rcBytes_length
+  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
+    fun i hi => (hs _ (hR _ ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
+      ProverAsm.Transcript.X64Tier.inRange_add _ (hlen ▸ hi)⟩ (by rw [hrc i hi]; rfl))).trans (hrc i hi)⟩
+  obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+  exact hR _ ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)),
+    ProverAsm.Transcript.X64Tier.inRange_add _ hj⟩ (ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP r hr j hj)
+
+/-- An argument's byte or the round constants' is none of the runtime's at the entry. -/
+theorem regionsRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬σ0.own x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  rcases List.mem_append.mp hr with hr | hr
+  · exact regions_not_own hpre ⟨r, hr, hxr⟩
+  obtain ⟨-, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  have e : off r.1 (x - r.1).toNat = x := by
+    rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  exact e ▸ hown _ hxr
+
+/-- An argument's byte or the round constants' is off the stack. -/
+theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬scratchRet m0 S x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  rcases List.mem_append.mp hr with hr | hr
+  · exact regions_not_stack hpre ⟨r, hr, hxr⟩
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  intro h
+  rw [scratchRet_iff hs] at h
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  rw [rsp_sub_toNat hs le_rfl] at hap
+  rw [inRange_iff hnw] at hxr
+  omega
+
+/-- **The transcript across writes to the stack.** -/
+theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PsPre σ (reg m0 .rdx) a.ps d' :=
+  psPre_keep h (fun _ h => h) hk hs fun x hx _ hr => regionsRc_not_stack hpre hx (hR x hr)
+
 end
 
 /-! ## The cuts' common facts -/
@@ -782,6 +837,7 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   rt : RtAt rt σ0 m0 σ0 d
   ones : OnesG a g
   leaves : LeavesIn a m0 d.dmem
+  ps : PsPre σ0 (reg m0 .rdx) a.ps d.dmem
 
 end
 
