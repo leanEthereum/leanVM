@@ -4,6 +4,9 @@ public import ProverAsm.Model.KeccakGkr.Stage.Follows
 public import ProverAsm.Model.KeccakGkr.Stage.Spec
 public import ProverAsm.Model.KeccakGkr.Stage.InputWeights
 public import ProverAsm.Model.KeccakGkr.Open.Prove
+public import ProverAsm.Model.KeccakGkr.Open.Blocks
+public import ProverAsm.Model.KeccakGkr.Layer.Equiv
+import Common.Log2Ceil
 
 /-!
 # The stage's run follows the verifier's reduction until it fails
@@ -163,6 +166,43 @@ theorem keccakStageUpTo_of_models {T : Types} (C : Callees T) {steps : Nat} {col
   have hbw := fun o ho z hz ↦ (show InputWeightsSpec C.inputWeights from hw ▸ inputWeights_spec)
     claims.2.1 o z ho hz
   exact keccakStageUpTo_of C hC hL (openEnds_of hpt hbs hbw) (openFollowsUpTo_of hL hpt hbs hbw)
+
+end
+
+end ProverAsm.Model.KeccakGkr.Stage
+
+namespace ProverAsm.Model.KeccakGkr.Stage
+
+open LeanVM.Parameters LeanVM.Prover LeanVM.Prover.KeccakGkr LeanVM.Protocol.Verifier LeanVM
+open ProverAsm.Model.Orch (shape)
+
+@[expose] public section
+
+/-- The steps fit the reduction's `2^nLog` instances. -/
+theorem steps_le (steps : Nat) : steps ≤ 2 ^ (shape steps).nLog := by
+  have h1 : steps ≤ 2 ^ log2Ceil steps := by
+    rw [LeanVM.log2Ceil_eq_clog]; exact Nat.le_pow_clog (by decide) steps
+  exact h1.trans (Nat.pow_le_pow_right (by decide) (le_max_left _ _))
+
+/-- **The layer's end statement, from the layer model's `proveLayer_eq`**: on a column
+`Witness::write_committed` wrote for `steps` inputs (`WrittenBy`), the witness `from_committed`
+rebuilds holds the statement's masks (`blocksHold_fromCommitted`), so `prove_layer` is
+`layerProve` at every layer, from any padding rows. -/
+theorem layerEnds_of {steps : Nat} {col : Array K} (fresh : Witness.Buf)
+    {inputs : Array LeanVM.Semantics.KeccakState} (hsize : inputs.size = steps)
+    (h : Witness.WrittenBy (packLog steps) inputs col) : LayerEnds steps col fresh where
+  layer_eq d hd claim hc pads := by
+    obtain ⟨hP, hn⟩ := packLog_spec steps
+    have hsh : toGkrShape (shape steps) = ⟨packLog steps + 4, 12⟩ := by
+      show (⟨(shape steps).nLog, 12⟩ : Witness.Shape) = _
+      rw [hn]
+    have hle : inputs.size ≤ 2 ^ (packLog steps + 4) := by rw [hsize, ← hn]; exact steps_le steps
+    have hb := Witness.blocksHold_fromCommitted hP hle (Witness.colOf_of_writtenBy hP h) fresh
+      (step := d) hd
+    rw [Witness.ofLane_colBuf, hsize] at hb
+    unfold stageWitness
+    rw [hsh]
+    exact Layer.proveLayer_eq hP hb claim hc
 
 end
 
