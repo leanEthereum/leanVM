@@ -183,6 +183,7 @@ def cutX : Cut2 where
     (.r8, r8Sym), (.r9, .var 62), (.r10, .bin .add .W64 (.var 48) (.var 48)),
     (.r11, .var 54), (.r12, .var 55), (.r13, .var 51), (.r14, .var 8), (.r15, .var 2)]
   words := xWords
+  ret := 249
   ro := entry.ro
   labels := entry.labels
   dirty := [(0, 0, fsz)]
