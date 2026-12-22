@@ -61,35 +61,34 @@ end ProverAsm.Runtime
 
 namespace ProverAsm.Contract.Layout
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64 ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Commit (off)
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
 @[expose] public section
 
-variable (kind : TableKind) (a : FillArgs)
-
 /-- The addresses of the windows of the height, the ones a fill writes. -/
-def fillAddrs : List (BitVec 64) := (fillCols kind a).map (·.1)
+def fillAddrs (kind : TableKind) (a : FillArgs) : List (BitVec 64) := (fillCols kind a).map (·.1)
 
 /-- The words a fill writes: word `j` of window `c` of the height, the model's column's row `j`. -/
-def fillVal : Nat → Nat → BitVec 64 := fun c j ↦ kWord (((fillCols kind a).getD c default).2.getD j 0)
+def fillVal (kind : TableKind) (a : FillArgs) : Nat → Nat → BitVec 64 := fun c j ↦ kWord (((fillCols kind a).getD c default).2.getD j 0)
 
 /-- **A fill's effect is a chunked word fill** of `RUN` words a chunk. -/
-theorem fillEff_eq : fillEff kind a = wordsEff (fillAddrs kind a) runRows a.height (fillVal kind a) := rfl
+theorem fillEff_eq (kind : TableKind) (a : FillArgs) : fillEff kind a = wordsEff (fillAddrs kind a) runRows a.height (fillVal kind a) := rfl
 
 /-- A claim's footprint: its rows of every window of the height. -/
-def fillW : Claim → BitVec 64 → Prop := wordsW (fillAddrs kind a) runRows a.height
+def fillW (kind : TableKind) (a : FillArgs) : Claim → BitVec 64 → Prop := wordsW (fillAddrs kind a) runRows a.height
 
 /-- The windows of the height's bytes. -/
-def fillWindows : List (BitVec 64 × Nat) := (fillCols kind a).map fun x ↦ (x.1, 8 * a.height)
-
-variable {kind a}
+def fillWindows (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) := (fillCols kind a).map fun x ↦ (x.1, 8 * a.height)
 
 /-- The windows of the height's layout, as `FillInv`'s `ColumnsOut` states it: none wraps around, pairwise
 apart. -/
 structure FillLayout (kind : TableKind) (a : FillArgs) : Prop where
   noWrap : ∀ c ∈ fillAddrs kind a, NoWrap c (8 * a.height)
   apart : ((fillAddrs kind a).map fun c ↦ (c, 8 * a.height)).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+
+variable {kind : TableKind} {a : FillArgs}
 
 theorem FillLayout.of_columnsOut {d : DataMem}
     (h : ColumnsOut d (fillAddrs kind a) a.height []) : FillLayout kind a :=
@@ -124,7 +123,7 @@ theorem fillEff_get?_congr (hl : FillLayout kind a) (c : Claim) {d d' : DataMem}
     (fillEff kind a c d).get? p = (fillEff kind a c d').get? p := by
   by_cases hw : fillW kind a c p
   · obtain ⟨k, hk⟩ := hw
-    rw [fillEff_eq, get?_wordsEff_of hl.noWrap hl.apart c d hk, get?_wordsEff_of hl.noWrap hl.apart c d' hk]
+    rw [fillEff_eq kind a, get?_wordsEff_of hl.noWrap hl.apart c d hk, get?_wordsEff_of hl.noWrap hl.apart c d' hk]
   · rw [fillEff_get?_not hl c d hw, fillEff_get?_not hl c d' hw]
     exact h.resolve_left hw
 
@@ -135,6 +134,7 @@ end
 section
 variable [Kraken.Labels]
 
+omit [Kraken.Labels] in
 /-- Byte `i < n` from `a` is in the `n` bytes from `a`. -/
 theorem inRange_off (a : BitVec 64) {i n : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   simp only [InRange]
