@@ -186,7 +186,7 @@ theorem regions_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
     (hx : InRegions (a.regions m0) x) : ¬scratchRet m0 S x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨⟨hnw, hap⟩, -, -⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -224,13 +224,14 @@ theorem not_both {b c x : BitVec 64} {n m : Nat} (hb : NoWrap b n) (hc : NoWrap 
 theorem region_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ a.regions m0) : NoWrap r.1 r.2 ∧ GotApart r.1 r.2 := by
   obtain ⟨⟨hnw, -⟩, -, hg⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   exact ⟨hnw, hg⟩
 
 /-- The `Leaves` are apart from the blocks the call may free. -/
 theorem leaves_freed (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ freedB a) : Apart (reg m0 .rsi) (3 * leavesBytes) r.1 r.2 := by
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1
+  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
+    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
   simp only [ProductsArgs.regions, List.pairwise_append] at hP
   have hl : (reg m0 .rsi, 3 * leavesBytes) ∈ [(reg m0 .rdi, productsBytes), (reg m0 .rsi, 3 * leavesBytes)] := by simp
   simp only [freedB, List.mem_append] at hr
@@ -357,7 +358,8 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only
     omega
   · have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-        tlsIndexRegions [tlsIndex] ++ tableRegions productsRodata) :=
+        tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+          tableRegions productsRodata) :=
       List.mem_append_right _ (List.mem_append_left _ (by simp [ProductsArgs.regions]))
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hn (by omega) fun i hi h =>
       (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
@@ -388,7 +390,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     unfold NoWrap at hnw
     have htr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata :=
       List.mem_map_of_mem ht'
-    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_left _ htr)) i hi).1, hal,
+    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2 i hi |>.1, hal,
       fun i hi => hRA _ ⟨_, htr, inRange_add_self hi⟩⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hpos (by omega)
       fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
@@ -405,7 +407,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
     refine ⟨hnw, hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, hst, ?_,
-      fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..))) i hi).1,
+      fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi |>.1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _,
       fun i hi ⟨r, hr, hx⟩ => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
         ⟨r, List.mem_append_left _ hr, hx⟩⟩
@@ -701,7 +703,7 @@ theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨-, hown, -⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   have e : off r.1 (x - r.1).toNat = x := by
     rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact e ▸ hown _ hxr
