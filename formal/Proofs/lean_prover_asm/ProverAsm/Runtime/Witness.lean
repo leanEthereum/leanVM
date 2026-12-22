@@ -13,8 +13,9 @@ Checks of `formal-statements`' section 3 on the runtime's contracts, on small co
 - A runtime exists (`trivialRuntime`), and one state meets the preconditions of the memory
   functions (`memPre`), of a call into the runtime with a live block (`rtPre`, `reallocPre`), of
   `drain` with a published job, `TOPOLOGY` and `WORKER_ID` (`drainPre`), and of the pool's setup
-  with `POOL` not initialized (`poolInitPre`). A job's hypotheses (`JobSpec` aside) hold together
-  (`jobHyps`).
+  with `POOL` not initialized and no thread panicking (`poolInitPre`), and one worker's scratch as
+  `.tdata` holds it meets `TlsScratch` (`tlsScratch`). A job's hypotheses (`JobSpec` aside) hold
+  together (`jobHyps`).
 - The postconditions reject: a `bcmp` that reports equal strings that differ (`bcmpPost_rejects`),
   a block handed out from the caller's memory (`handed_rejects`), and a dispatch that changes a byte
   that no claim writes (`drainPost_rejects`).
@@ -184,9 +185,10 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#
   · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame] at hp ⊢
     bv_omega
 
-/-- The memory of `m1` with `TOPOLOGY`'s efficiency workers `1`: with every label at `0x3000`, the
-4 bytes at `POOL + 8` (its `Once` word) are then `1`, not complete. -/
-def poolMem2 : DataMem := store poolMem 0x3008#64 1 8
+/-- The memory of `m1` with `TOPOLOGY`'s performance workers `0` and efficiency workers `1`: with
+every label at `0x3000`, `GLOBAL_PANIC_COUNT` is then `0` and the 4 bytes at `POOL + 8` (its `Once`
+word) `1`, not complete. -/
+def poolMem2 : DataMem := store (store poolMem 0x3008#64 1 8) 0x3000#64 0 8
 
 def m2 : MachineData where
   regs := { rsp := 0x1100, rdi := 0x4000 }
@@ -198,36 +200,59 @@ theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
   have e : (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i - 0x3008#64).toNat = i := by
     rw [addrOf_eq]; bv_omega
-  rw [poolMem2, get?_store_in (by decide) (by rw [e]; omega), e]
+  rw [poolMem2, get?_store_out (by decide) (by rw [addrOf_eq]; bv_omega),
+    get?_store_in (by decide) (by rw [e]; omega), e]
 
-/-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `2`, and `POOL`
-not initialized. -/
+/-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
+not initialized, and no thread panicking. -/
 theorem poolInitPre :
-    RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 2 m2.dmem ∧ PoolUninit m2.dmem := by
+    RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
+      NoPanic m2.dmem := by
   refine ⟨⟨?_, trivial, fun _ h ↦ by simp [σ0] at h, fun p hp ↦ ?_⟩,
-    ⟨1, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩⟩
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_⟩
   · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
     change (poolMem2.get? _).isSome
-    rw [poolMem2, get?_store_out (by decide) (by bv_omega)]
+    rw [poolMem2, get?_store_out (by decide) (by bv_omega),
+      get?_store_out (by decide) (by bv_omega)]
     exact poolMem_stack _ (by bv_omega)
   · change (p - (m2.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 + 8 at hp
     rw [rsp2] at hp
     simp only [σ0]
     bv_omega
-  all_goals simp only [addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem; word_at
+  all_goals simp only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
+  all_goals word_at
+
+/-- A thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the dangling
+`0x40`), its state byte `1`. -/
+def tlsMem : DataMem :=
+  store (store (store (store (store ∅ 0xC000#64 0 8) 0xC008#64 0 8) 0xC010#64 0x40 8)
+    0xC018#64 0 8) 0xC020#64 1 1
+
+/-- One worker's scratch: `TlsScratch` holds, with its block of thread-local storage at `0xC000`
+and `SCRATCH` at offset `0`. -/
+theorem tlsScratch :
+    TlsScratch σ0 1 (fun _ ↦ 0xC000#64) 0 (fun _ ↦ (0x40#64, 0)) tlsMem := by
+  intro i hi
+  dsimp only
+  refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes])⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij⟩ <;>
+    (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
-renaming, as its invariant that the job's environment word is mapped, and no readiness. -/
+renaming, as its invariant that the job's environment word is mapped, and no readiness or
+thread-local memory. -/
 theorem jobHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       InvFrame (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ False) ∧
       ReadyFrame (fun _ _ ↦ True) (fun _ _ ↦ False) ∧
+      FreeFrame (fun _ d ↦ d) (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ True) (fun _ ↦ False) ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
       AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ h hk _ i hi ↦ hk _ (h i hi), readyFrame_true _, fun _ _ _ _ h ↦ h.elim,
-    fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+    fun _ _ h hk _ i hi ↦ hk _ (h i hi), readyFrame_true _, freeFrame_none _ _ _,
+    fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
 
 /-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
 at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
@@ -374,14 +399,14 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
 environment), outside the stack and the counter. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq m1
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) m1
       { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
   subst hd
   have e := hs 0x5000#64 (by
     change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
         16 + drainFrame ∨
-      (0x5000#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8)
+      (0x5000#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8 ∨ False)
     decide)
   rw [runClaims_id] at e
   change (store poolMem 0x5000#64 7 1).get? 0x5000#64 = poolMem.get? 0x5000#64 at e
