@@ -216,7 +216,8 @@ theorem inChunks_tasks {y : ChunksView} (hw : 0 < y.width) (p : BitVec 64) :
 
 /-! ## The site -/
 
-/-- `next_level`'s job's invariant (`ChunksJobSpec`'s, with `NextLevelJobSpec`'s environment). -/
+/-- `next_level`'s job's invariant (`ChunksJobSpec`'s, with `NextLevelJobSpec`'s environment; `reads_esAt` gives
+its `Reads` for the level's bytes). -/
 def NextInv [Kraken.Labels] (y : ChunksView) (cp : BitVec 64) (cur : List E) (inputs : BitVec 64 → Prop)
     (d : DataMem) : Prop :=
   y.Inv d ∧ RodataIn d ∧ Reads inputs (fun d ↦ EsAt d cp cur) d ∧ ∀ p, inputs p ∨ RodataBytes p → ¬ y.Dst p
@@ -224,6 +225,21 @@ def NextInv [Kraken.Labels] (y : ChunksView) (cp : BitVec 64) (cur : List E) (in
 /-- The job's bytes. -/
 def NextJ [Kraken.Labels] (y : ChunksView) (inputs : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
   y.J p ∨ RodataBytes p ∨ inputs p
+
+/-- **The level is read from its bytes**: the job's environment `EsAt d cp cur` with `inputs` the
+level's `24·|cur|` bytes (`Reads`). -/
+theorem reads_esAt {d : DataMem} {cp : BitVec 64} {cur : List E} (h : EsAt d cp cur) :
+    Reads (InRange cp (24 * cur.length)) (fun d ↦ EsAt d cp cur) d := by
+  intro d' hd'
+  refine ⟨h.1, fun i hi ↦ ?_⟩
+  have hl : (cur.flatMap E.toBytes).length = 24 * cur.length := ChunksView.length_flatMap_toBytes cur
+  rw [hd' _ ?_]
+  · exact h.2 i hi
+  · unfold InRange
+    have := h.1
+    unfold NoWrap at this
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
 
 /-- The job the dispatch publishes. -/
 def nextJob [Kraken.Labels] (y : ChunksView) (vt : BitVec 64) : Job :=
