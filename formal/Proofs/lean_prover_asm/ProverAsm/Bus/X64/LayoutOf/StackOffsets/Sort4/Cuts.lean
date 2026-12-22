@@ -13,7 +13,7 @@ bytes; region 1 the four words at RDI, region 2 the 32 bytes at RSI it writes.
 
 The closure reads `sizes` at the four words, at addresses no region of the entry has: the cut
 `b` after the pushes places each as a region of its own (3 to 6, read-only, bases ghosts 24 to 27)
-by its alias `sizes.ptr + 8 v[i]`, the words `v[i]` the ghosts 20 to 23. The panic blocks are cuts
+by its alias `sizes.ptr + 8 v[i]`, `v[i]` read from region 1. The panic blocks are cuts
 (`panics`), so that their paths end before the `call`, refuted by the words' bounds.
 -/
 
@@ -31,17 +31,21 @@ def pushW : List Write :=
   [⟨0, 56, 8, .var 16⟩, ⟨0, 48, 8, .var 7⟩, ⟨0, 40, 8, .var 15⟩, ⟨0, 32, 8, .var 14⟩,
     ⟨0, 24, 8, .var 13⟩, ⟨0, 16, 8, .var 12⟩, ⟨0, 8, 8, .var 1⟩]
 
-/-- The element `v[i]`'s size, at `sizes.ptr + 8 v[i]` (region `3 + i`). -/
-def sizeAlias (i : Nat) : Sym × Nat × Int :=
-  (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var (20 + i)) (.lit 8)), 3 + i, 0)
+/-- `v[i]`, read from region 1. -/
+def wordSym (i : Nat) : Sym := .load 1 (8 * i) 8
 
-/-- After the pushes: the words `v[i]` (ghosts 20 to 23), their sizes (regions 3 to 6). -/
+/-- The address of the size of the element `x`. -/
+def sizeOf (x : Sym) : Sym := .bin .add .W64 (.var 3) (.bin .mul .W64 x (.lit 8))
+
+/-- The element `v[i]`'s size, at `sizes.ptr + 8 v[i]` (region `3 + i`). -/
+def sizeAlias (i : Nat) : Sym × Nat × Int := (sizeOf (wordSym i), 3 + i, 0)
+
+/-- After the pushes: the sizes of the words `v[i]` (regions 3 to 6). -/
 def b : Cut2 where
   i := 8
   rs := [(17, 64), (5, 32), (4, 32), (24, 8), (25, 8), (26, 8), (27, 8)]
   regs := [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rdx, .var 3), (.rcx, .var 2)]
-  words := pushW ++
-    [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 21⟩, ⟨1, 16, 8, .var 22⟩, ⟨1, 24, 8, .var 23⟩]
+  words := pushW
   dirty := [(0, 0, 56)]
   ro := [1, 3, 4, 5, 6]
   aliases := [sizeAlias 0, sizeAlias 1, sizeAlias 2, sizeAlias 3]
@@ -50,8 +54,7 @@ def b : Cut2 where
 def rsB : List (Nat × Nat) := [(17, 64), (5, 32), (4, 32), (24, 8), (25, 8), (26, 8), (27, 8)]
 
 /-- The words every cut after `b` knows. -/
-def wordsB : List Write :=
-  pushW ++ [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 21⟩, ⟨1, 16, 8, .var 22⟩, ⟨1, 24, 8, .var 23⟩]
+def wordsB : List Write := pushW
 
 /-- `c1` as an index: R10's low byte, zero-extended. -/
 def c1x : Sym := .un (.zext .W8) .W32 (.var 30)
@@ -111,6 +114,66 @@ def f : Cut2 where
 
 /-- The panic blocks: `panic_bounds_check` of each bounds check. -/
 def panics : List Nat := [122, 127, 132, 137, 142]
+
+/-! ## The edges' ghosts -/
+
+/-- The edge from the entry to `b`: the words and their sizes' addresses. -/
+def σB : List (Nat × Sym) :=
+  [(24, sizeOf (wordSym 0)), (25, sizeOf (wordSym 1)), (26, sizeOf (wordSym 2)),
+    (27, sizeOf (wordSym 3))]
+
+/-- A comparison's bit, `0` or `1`, as SETB leaves it in a cleared 32-bit register. -/
+def bit32 (c : SBool) : Sym := .un .trunc .W32 (.bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0)))
+
+/-- `is_less(x, y)` of the closure, the sizes `sx`, `sy` of `y` and `x` loaded: `x < y` when the
+sizes are equal, else `sx < sy`. -/
+def lessBit (sx sy x y : Sym) : Sym :=
+  .ite (.cmp .eq .W64 sx sy) (bit32 (.cmp .ult .W64 x y)) (bit32 (.cmp .ult .W64 sx sy))
+
+/-- The edge from `b` to `c`: `c1 = is_less(v[1], v[0])`, `c2 = is_less(v[3], v[2])`. -/
+def σC : List (Nat × Sym) :=
+  [(30, lessBit (.load 3 0 8) (.load 4 0 8) (wordSym 1) (wordSym 0)),
+    (31, .un (.zext .W8) .W32 (lessBit (.load 5 0 8) (.load 6 0 8) (wordSym 3) (wordSym 2)))]
+
+/-- `3 - c2` as an index: `c2 XOR 3`. -/
+def dIdx : Sym := .bin .xor .W32 (.un .trunc .W32 (.var 31)) (.lit 3)
+
+/-- `b = v[!c1]`, at `c`. -/
+def bVal : Sym := .loadx 1 0 (.bin .mul .W64 nc1x (.lit 8)) 8
+
+/-- The edge from `c` to `d`: `c`, `a`, `d`'s address, the sizes' addresses of `a`, `c`, `b`, `d`. -/
+def σD : List (Nat × Sym) :=
+  [(32, .loadx 1 16 (.bin .mul .W64 (.var 31) (.lit 8)) 8),
+    (33, .loadx 1 0 (.bin .mul .W64 c1x (.lit 8)) 8),
+    (34, .bin .add .W64 (.ptr 1 0) (.bin .mul .W64 dIdx (.lit 8))),
+    (35, sizeOf (.loadx 1 0 (.bin .mul .W64 c1x (.lit 8)) 8)),
+    (36, sizeOf (.loadx 1 16 (.bin .mul .W64 (.var 31) (.lit 8)) 8)),
+    (37, sizeOf bVal),
+    (38, sizeOf (.loadx 1 0 (.bin .mul .W64 dIdx (.lit 8)) 8))]
+
+/-- A byte's test: not zero (`TEST r8, r8` then `CMOVNE`). -/
+def tst (v : Sym) : SBool := SBool.not (.cmp .eq .W8 (.bin .and .W8 v v) (.lit 0))
+
+/-- `c3 = is_less(c, a)`, at `d`. -/
+def c3Sym : Sym := lessBit (.load 8 0 8) (.load 9 0 8) (.var 32) (.var 33)
+
+/-- `c4 = is_less(d, b)`, at `d`. -/
+def c4Sym : Sym := lessBit (.load 10 0 8) (.load 11 0 8) (.load 7 0 8) bVal
+
+/-- The addresses of `a`, `b`, `c` at `d`. -/
+def pA : Sym := .bin .add .W64 (.ptr 1 0) (.bin .mul .W64 c1x (.lit 8))
+def pB : Sym := .bin .add .W64 (.ptr 1 0) (.bin .mul .W64 nc1x (.lit 8))
+def pC : Sym := .bin .add .W64 (.bin .add .W64 (.ptr 1 0) (.bin .mul .W64 (.var 31) (.lit 8))) (.lit 16)
+
+/-- `unknown_right`, `unknown_left` and their values, at `d`. -/
+def urP : Sym := .ite (tst c4Sym) (.ptr 7 0) (.ite (tst c3Sym) pB pC)
+def ulP : Sym := .ite (tst c3Sym) pA (.ite (tst c4Sym) pC pB)
+def urV : Sym := .ite (tst c4Sym) (.load 7 0 8) (.ite (tst c3Sym) bVal (.var 32))
+def ulV : Sym := .ite (tst c3Sym) (.var 33) (.ite (tst c4Sym) (.var 32) bVal)
+
+/-- The edge from `d` to `f`. -/
+def σF : List (Nat × Sym) :=
+  [(39, urP), (40, ulP), (41, pB), (42, c4Sym), (43, c3Sym), (44, sizeOf ulV), (45, sizeOf urV)]
 
 /-- The cuts' directives. -/
 def cuts : List Nat := b.i :: c.i :: d.i :: f.i :: panics
