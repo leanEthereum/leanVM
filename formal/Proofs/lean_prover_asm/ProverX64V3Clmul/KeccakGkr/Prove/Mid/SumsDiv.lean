@@ -182,4 +182,6 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c919_step
+
 end ProverX64V3Clmul.KeccakGkr.Prove

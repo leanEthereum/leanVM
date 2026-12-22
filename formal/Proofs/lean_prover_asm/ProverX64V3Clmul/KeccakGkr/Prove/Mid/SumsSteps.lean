@@ -261,4 +261,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c883_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c903_step
+
 end ProverX64V3Clmul.KeccakGkr.Prove

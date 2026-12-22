@@ -381,4 +381,11 @@ theorem to1018 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSp
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.to1018
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c970_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c1000_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c1006_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c1001_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c1007_step
+
 end ProverX64V3Clmul.KeccakGkr.Prove

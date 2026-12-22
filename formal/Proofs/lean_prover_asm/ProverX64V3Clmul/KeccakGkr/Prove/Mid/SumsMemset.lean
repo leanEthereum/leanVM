@@ -225,4 +225,6 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c910_step
+
 end ProverX64V3Clmul.KeccakGkr.Prove
