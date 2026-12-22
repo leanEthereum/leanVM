@@ -284,23 +284,23 @@ def nLogOf (steps : Nat) : Nat := Nat.log2 (max steps 512).nextPowerOfTwo
 def Witness.At (blockFields : T.Block → List Coord × Nat × Nat) (R : BitVec 64 → Prop)
     (d : DataMem) (a : BitVec 64) (w : Witness T) : Prop :=
   WitnessAt R d a w.q.toList (w.virt.1.map Array.toList) (w.virt.2.map Array.toList)
-    (fun d p ↦ w.layout.At blockFields R d p) w.logMem (nLogOf w.keccakReduction.shape.steps)
+    (fun d p ↦ w.layout.At blockFields R d p) w.logMem (nLogOf w.keccakReduction.steps)
     w.keccakReduction.shape.depth w.keccakReduction.steps
 
 theorem Witness.at_iff {blockFields : T.Block → List Coord × Nat × Nat} {w : Witness T} :
     w.At blockFields R d a ↔ WitnessAt R d a w.q.toList (w.virt.1.map Array.toList)
       (w.virt.2.map Array.toList) (fun d p ↦ w.layout.At blockFields R d p) w.logMem
-      (nLogOf w.keccakReduction.shape.steps) w.keccakReduction.shape.depth
+      (nLogOf w.keccakReduction.steps) w.keccakReduction.shape.depth
       w.keccakReduction.steps :=
   Iff.rfl
 
-/-- The bytes determine a witness whose reduction's shape counts its steps, as `Blocks.place`
+/-- The bytes determine a witness whose reduction's shape has the steps' `nLogOf`, as `Blocks.place`
 builds it, if they determine a block. -/
 theorem Witness.At.unique {blockFields : T.Block → List Coord × Nat × Nat}
     (hb : Function.Injective blockFields) {w w' : Witness T} (h : w.At blockFields R d a)
     (h' : w'.At blockFields R d a)
-    (hs : w.keccakReduction.shape.steps = w.keccakReduction.steps)
-    (hs' : w'.keccakReduction.shape.steps = w'.keccakReduction.steps) : w = w' := by
+    (hs : w.keccakReduction.shape.nLog = nLogOf w.keccakReduction.steps)
+    (hs' : w'.keccakReduction.shape.nLog = nLogOf w'.keccakReduction.steps) : w = w' := by
   obtain ⟨q, ⟨vo, vi⟩, l, lm, ⟨⟨ss, dp⟩, st⟩⟩ := w
   obtain ⟨q', ⟨vo', vi'⟩, l', lm', ⟨⟨ss', dp'⟩, st'⟩⟩ := w'
   simp only at hs hs'
@@ -489,10 +489,10 @@ theorem TableClaims.At.unique {c c' : TableClaims} (h : c.At R d a) (h' : c'.At 
 /-- **`keccak_gkr::OutputClaim` in memory.** -/
 def OutputClaim.At (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (c : OutputClaim) :
     Prop :=
-  OutputClaimAt R d a c.inst c.weights c.blockWeights c.value
+  OutputClaimAt R d a c.inst c.weights c.blockWeights.toList c.value
 
 theorem OutputClaim.at_iff {c : OutputClaim} :
-    c.At R d a ↔ OutputClaimAt R d a c.inst c.weights c.blockWeights c.value :=
+    c.At R d a ↔ OutputClaimAt R d a c.inst c.weights c.blockWeights.toList c.value :=
   Iff.rfl
 
 theorem OutputClaim.At.unique {c c' : OutputClaim} (h : c.At R d a) (h' : c'.At R d a) :
@@ -500,7 +500,7 @@ theorem OutputClaim.At.unique {c c' : OutputClaim} (h : c.At R d a) (h' : c'.At 
   obtain ⟨i, w, v, b⟩ := c
   obtain ⟨i', w', v', b'⟩ := c'
   dsimp only [OutputClaim.At, OutputClaimAt] at h h'
-  rw [h.1.unique h'.1, h.2.1.unique h'.2.1, h.2.2.1.unique h'.2.2.1, h.2.2.2.unique h'.2.2.2]
+  rw [h.1.unique h'.1, h.2.1.unique h'.2.1, Array.ext' (h.2.2.1.unique h'.2.2.1), h.2.2.2.unique h'.2.2.2]
 
 /-- **`keccak_gkr::Opening` in memory.** -/
 def Opening.At (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (o : Opening) : Prop :=
