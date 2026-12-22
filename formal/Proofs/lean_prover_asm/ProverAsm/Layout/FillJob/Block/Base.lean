@@ -17,7 +17,8 @@ that the frame slot `o(%rsp)` is offset `o + 8` of region 0, and the callees' re
   regions whether `TABLES` was built before the block or by it (outer memory or the runtime's at `m0`); that the
   block keeps a built `TABLES`' buffers is the runtime invariant's to state.
 - `FrameFacts`: what the block needs of the frame and is not yet in `FillBlockPre` (the frame mapped and not
-  wrapping, RSP 16-aligned, `clmul`'s tables at their labels); the step lemmas take it as a hypothesis.
+  wrapping, RSP 16-aligned, the read-only data `ts` its code and callees read at their labels, aligned: `clmul`'s,
+  and per table its own); the step lemmas take it as a hypothesis.
 - `start_at`: the state at the piece's start is at a cut whose ghosts below 18 are the fixed ones.
 - `outB_frame`, `outB_reads`: a frame byte and a byte the job reads (`FillJ`) are no outer memory.
 -/
@@ -44,13 +45,14 @@ def OutB (S frameSize : Nat) (σ0 : RtState) (T : Nat) (lines0 : Nat → BitVec 
   (scratch m0 S a ∨ RtMem σ0 T lines0 m0.dmem a ∨ InRegions (gPowBlocks m0.dmem) a) ∧ ¬ InFrameB m0 frameSize a
 
 /-- **What the block needs of its frame**, not yet in `FillBlockPre`: the `frameSize` bytes from RSP data memory
-that does not wrap, RSP 16-aligned (a call from the frame enters its callee with RSP `8` modulo `16`), `clmul`'s
-tables at their labels apart from the stack. -/
-structure FrameFacts (S frameSize : Nat) (m0 : MachineData) : Prop where
+that does not wrap, RSP 16-aligned (a call from the frame enters its callee with RSP `8` modulo `16`), the read-only
+data `ts` at their labels, aligned and apart from the stack (`clmul`'s, `ProverAsm.Statement.Bus.clmulRodata`, and
+the table's own). -/
+structure FrameFacts (S frameSize : Nat) (ts : List (Label × List UInt8)) (m0 : MachineData) : Prop where
   mapped : Mapped m0.dmem (rspOf m0) frameSize
   noWrap : NoWrap (rspOf m0) frameSize
   align : (rspOf m0).toNat % 16 = 0
-  tables : ProverAsm.Statement.TablesAt m0 S ProverAsm.Statement.Bus.clmulRodata
+  tables : ProverAsm.Statement.TablesAt m0 S ts
 
 /-- A frame byte is no outer memory. -/
 theorem outB_frame {S frameSize : Nat} {σ0 : RtState} {T : Nat} {lines0 : Nat → BitVec 64 × Nat}
