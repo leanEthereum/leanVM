@@ -194,5 +194,33 @@ public theorem wCL_regs : wCL.S0.reg .rcx = some (.bin .add .W64 (.lit 64) (.var
 
 public theorem wCL_within : writesWithin wCL.S0 [(0, 0, 64)] = true := by decide +kernel
 
+/-- The back edge's leaf to the word loop's head: RAX the frame word `88` (`w + 1`), R13 `512` less,
+the frame word `24` `512` more, YMM9 the mask. -/
+public theorem wC4_S0 : wC4.S0.reg .rax = some (.load 0 96 8) ∧ wC4.S0.reg .rsp = some (.ptr 0 8) ∧
+    wC4.S0.reg .rbp = some (.ptr 1 40) ∧
+    wC4.S0.reg .r13 = some (.bin .add .W64 (.lit 18446744073709551104) (.var 30)) ∧
+    wC4.S0.reg .r14 = some (.reg .r14) ∧
+    wC4.S0.vreg .mm9 = some [.lit mask8, .lit mask8, .lit mask8, .lit mask8] ∧
+    writesWithin wC4.S0 [(0, 32, 40)] = true ∧
+    (∀ i < 8, findWrite 0 (32 + i) wC4.S0.mem = some (.bin .add .W64 (.lit 512) (.load 0 32 8), i)) := by
+  decide +kernel
+
+/-- The back edge's leaf to the lane loop's head: RAX the frame word `40` (`l + 1`), the frame
+words `8`, `16` and `24` stepped, YMM9 the mask. -/
+public theorem wC4_S1 : wC4.S1.reg .rax = some (.load 0 48 8) ∧ wC4.S1.reg .rsp = some (.ptr 0 8) ∧
+    wC4.S1.reg .rbp = some (.ptr 1 40) ∧
+    wC4.S1.vreg .mm9 = some [.lit mask8, .lit mask8, .lit mask8, .lit mask8] ∧
+    writesWithin wC4.S1 [(0, 16, 40)] = true ∧
+    (∀ i < 8, findWrite 0 (16 + i) wC4.S1.mem =
+      some (.bin .add .W64 (.lit 18446744073709551608) (.load 0 16 8), i)) ∧
+    (∀ i < 8, findWrite 0 (24 + i) wC4.S1.mem = some (.bin .add .W64 (.lit 8) (.load 0 24 8), i)) := by
+  decide +kernel
+
+/-- The return's leaf: the pushed registers popped. -/
+public theorem wC4_S2 : wC4.S2.reg .rsp = some (.ptr 1 56) ∧ wC4.S2.reg .rbx = some (.load 1 0 8) ∧
+    wC4.S2.reg .r12 = some (.load 1 8 8) ∧ wC4.S2.reg .r13 = some (.load 1 16 8) ∧
+    wC4.S2.reg .r14 = some (.load 1 24 8) ∧ wC4.S2.reg .r15 = some (.load 1 32 8) ∧
+    wC4.S2.reg .rbp = some (.load 1 40 8) ∧ writesWithin wC4.S2 [(0, 16, 40)] = true := by
+  decide +kernel
 
 end ProverAsm.Witness.X64.Lanes
