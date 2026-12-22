@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Keccak.Spec
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.Elf.X64.Spec.Got
+public import Bridge.ProverAsm.Statement.Tables
 
 /-!
 # The contracts of the prover's Keccak entry points (x86-64, `x86v3clmul`)
@@ -14,11 +15,9 @@ postcondition. Arguments are System V (RDI, RSI, RDX, RCX, R8, R9), a slice two 
 length), a `[u64; 25]` 200 bytes of little-endian lanes (`lanesOf`). Every contract keeps the
 callee-saved registers and the mapped memory (`Saved`) and changes no byte outside its outputs and
 its stack (`stackOf`: its pushes, its frame, its red zone, and its callees' return addresses and
-stacks). Each is entered with the direction flag clear, as the System V ABI asks. `keccak_f`,
-`first_nonce` and `linear`, which call nothing, also return with it clear (`FrameDf`).
-`hash_many_from_state_uninit` and `LeafHasher::hash` do not promise it: they call `memcpy` and
-`memset`, whose runtime contracts (`Runtime/Libc.lean`) do not say that they keep it. None says
-anything of the vector registers, which the System V ABI makes caller-saved.
+stacks). Each is entered with the direction flag clear and returns with it clear (`FrameDf`), as the
+System V ABI asks; the runtime's `memcpy` and `memset` (`Runtime/Libc.lean`) promise the same. None
+says anything of the vector registers, which the System V ABI makes caller-saved.
 
 | contract | symbol | arguments | result |
 | --- | --- | --- | --- |
@@ -124,10 +123,10 @@ def linearTables : List (Label × List UInt8) :=
 /-- `keccak_f`'s stack: 6 pushes, a 104-byte frame and the 128-byte red zone below it. -/
 def keccakFStack : Nat := 48 + 104 + 128
 
-/-- `first_nonce`'s stack: 3 pushes, at most 24 bytes to align RSP to 32, a 2624-byte frame. -/
+/-- `first_nonce`'s stack: 3 pushes, at most 31 bytes to align RSP to 32, a 2624-byte frame. -/
 def firstNonceStack : Nat := 24 + 32 + 2624
 
-/-- `hash_many_from_state_uninit`'s stack: 6 pushes, at most 24 bytes to align RSP to 32, a
+/-- `hash_many_from_state_uninit`'s stack: 6 pushes, at most 31 bytes to align RSP to 32, a
 3136-byte frame, then a callee's return address and the larger of `keccak_f`'s stack and `memcpy`'s
 scratch stack of `S` bytes. -/
 def hashManyStack (S : Nat) : Nat := 48 + 32 + 3136 + 8 + max keccakFStack S
@@ -140,34 +139,12 @@ then a callee's return address and the larger of `hash_many_from_state_uninit`'s
 scratch stack of `memset` and `memcpy`. -/
 def leafHashStack (S : Nat) : Nat := 48 + 16584 + 8 + max (hashManyStack S) S
 
-/-- The lowest address of the `n` bytes below RSP. -/
-def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
-
 section
 variable [Kraken.Labels]
 
-/-! ## Memory -/
+/-! ## Memory
 
-/-- The `len` bytes from `a` are data memory, do not wrap around, and are apart from the `n` bytes
-of stack below RSP and the return address. -/
-def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
-  Mapped m.dmem a len ∧ NoWrap a len ∧ Apart a len (stackOf m n) (n + 8)
-
-/-- The table `t` holds its bytes at its label, apart from the stack. -/
-def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
-  BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2 ∧ BufAt m n (Kraken.label! t.1).toBitVec t.2.length
-
-/-- Each table of `ts` holds its bytes at its label, apart from the stack. -/
-def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
-  ∀ t ∈ ts, TableAt m n t
-
-/-- The tables' regions: each label's address and its byte count. -/
-def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
-  ts.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
-
-/-- The `len` bytes from `a`, written, are apart from each of the tables. -/
-def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
-  ∀ t ∈ ts, Apart a len (Kraken.label! t.1).toBitVec t.2.length
+The tables, `stackOf` and `BufAt` are `Statement/Tables.lean`'s. -/
 
 /-- The return: the bytes outside `written` and the `n` bytes below the entry RSP are as they
 were, and the callee-saved registers and the mapped memory are kept. -/
@@ -232,7 +209,7 @@ def HashManyPost (S : Nat) (m m' : MachineData) : Prop :=
   let st := reg m .rcx; let out := reg m .r8; let outLen := (reg m .r9).toNat
   BytesAt m'.dmem out
       (hashMany (bytesOf m.dmem data dataLen) len (lanesOf (bytesOf m.dmem st 200)) (outLen / 32)) ∧
-    Frame (hashManyStack S) (InRange out outLen) m m'
+    FrameDf (hashManyStack S) (InRange out outLen) m m'
 
 /-! ## `positions::linear(a, out, xor)` on `[u64; 8]` -/
 
@@ -263,17 +240,25 @@ def LeafHasherAt (d : DataMem) (p : BitVec 64) (staged : Bool) (rowBytes image :
 def leafStateAddr (p : BitVec 64) (staged : Bool) : BitVec 64 := if staged then p + 24#64 else p + 16#64
 
 /-- `LeafHasher::hash`'s precondition, with a scratch stack of `S` bytes for `memset` and `memcpy`:
-the hasher at RDI (the Rust's `0 < row_bytes`, and for `Staged` `0 < image ≤ STAGE_TILE_BYTES`, so
-that no division and no chunk size is zero), `rows` (RSI, RDX bytes) `n` rows of `row_bytes`, `out`
+the hasher at RDI, `rows` (RSI, RDX bytes) `n` rows of `row_bytes`, `out`
 (RCX) `n` digests (R8), each slice below `2^63` bytes (`isize::MAX`), `out` writable and apart from what is read; `hash_many_from_state_uninit`'s
-tables, and the GOT slots of `memset` and `memcpy`. -/
+tables, and the GOT slots of `memset` and `memcpy`.
+
+A `Staged` hasher needs more, else the code panics: `0 < image ≤ STAGE_TILE_BYTES` (the Rust's
+assertion, and `STAGE_TILE_BYTES / image` divides by it), `0 < row_bytes` (it divides by it and
+chunks `out` by the rows a tile holds), and `STAGE_TILE_BYTES * row_bytes < 2^64`: the rows are
+chunked by `per_tile * row_bytes` with `per_tile ≤ STAGE_TILE_BYTES / image`, a product that must not
+wrap (a zero chunk size panics, any other wrap fails `hash_many_from_state_uninit`'s `assert_eq!`).
+A `Direct` hasher hashes the rows in place, which `hash_many_from_state_uninit`'s contract covers for
+every `row_bytes`. -/
 def LeafHashPre (S : Nat) (m : MachineData) : Prop :=
   let n := leafHashStack S
   let h := reg m .rdi; let rows := reg m .rsi; let rowsLen := (reg m .rdx).toNat
   let out := reg m .rcx; let count := (reg m .r8).toNat
   m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
-    (∃ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image ∧ 0 < rowBytes ∧
-      (staged → 0 < image ∧ image ≤ stageTileBytes) ∧ rowsLen = count * rowBytes) ∧
+    (∃ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image ∧
+      (staged → 0 < image ∧ image ≤ stageTileBytes ∧ 0 < rowBytes ∧
+        stageTileBytes * rowBytes < 2 ^ 64) ∧ rowsLen = count * rowBytes) ∧
     rowsLen < 2 ^ 63 ∧ 32 * count < 2 ^ 63 ∧
     BufAt m n h 224 ∧ BufAt m n rows rowsLen ∧ BufAt m n out (32 * count) ∧
     Apart out (32 * count) h 224 ∧ Apart out (32 * count) rows rowsLen ∧
@@ -288,7 +273,7 @@ def LeafHashPost (S : Nat) (m m' : MachineData) : Prop :=
   (∀ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image →
     BytesAt m'.dmem out (leafDigests staged rowBytes image
       (lanesOf (bytesOf m.dmem (leafStateAddr h staged) 200)) (bytesOf m.dmem rows rowsLen) count)) ∧
-    Frame (leafHashStack S) (InRange out (32 * count)) m m'
+    FrameDf (leafHashStack S) (InRange out (32 * count)) m m'
 
 end
 

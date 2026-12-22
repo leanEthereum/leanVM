@@ -27,7 +27,7 @@ and each lane's and parity's normal form against the model's round, `NfOk`); `en
 namespace ProverAsm.Keccak.X64.Scalar
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Keccak
-open ProverAsm.Statement.Keccak
+open ProverAsm.Statement ProverAsm.Statement.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
@@ -304,7 +304,7 @@ theorem pre_state (hpre : Statement.Keccak.KeccakFPre m0) :
 theorem pre_table (hpre : Statement.Keccak.KeccakFPre m0) :
     BytesAt m0.dmem rcAt Statement.Keccak.rcBytes ∧ Mapped m0.dmem rcAt 192 ∧ NoWrap rcAt 192 ∧
       Apart rcAt 192 (stackOf m0 280) 288 ∧ Apart (reg m0 .rdi) 200 rcAt 192 := by
-  obtain ⟨hb, hmap, hnw, hap⟩ := hpre.2.2.1 (rcLabel, Statement.Keccak.rcBytes) (List.mem_singleton_self _)
+  obtain ⟨hb, ⟨hmap, hnw, hap⟩, -⟩ := hpre.2.2.1 (rcLabel, Statement.Keccak.rcBytes) (List.mem_singleton_self _)
   exact ⟨hb, hmap, hnw, hap, hpre.2.2.2.2 (rcLabel, Statement.Keccak.rcBytes) (List.mem_singleton_self _)⟩
 
 end
