@@ -19,7 +19,7 @@ same monomorph:
 One shape serves the three element types, as `Specs`' contracts do (`At`, `sz`, the order `Le`):
 
 - `UnstableSpec`: the slice at RDI, its length in RSI, from `n0` to `n1` elements, ending a sorted permutation
-  (`SortPre`, `SortPost`): `heapsort` (`0` to any), `small_sort_general` (`0` to `32`).
+  (`SortPre`, `SortPost`): `heapsort` (`1` to any), `small_sort_general` (`0` to `32`).
 - `QuicksortSpec`: as `UnstableSpec`, with the ancestor pivot at RDX (`AncAt`: none, or an element at most every
   element of the slice, apart from it) and the recursion limit in ECX at most `L`; the stack it needs grows with `L`.
 - `Median3Spec`: three runs of `n ≥ 1` elements (RCX) at RDI, RSI, RDX inside the slice `xs` at `v`; returns in RAX
