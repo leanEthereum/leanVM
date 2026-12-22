@@ -85,4 +85,30 @@ theorem stop_leaf [Host] {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out 
 
 end
 
+public section
+
+/-- The entry's regions. -/
+theorem entry_regions [Host] {k : Nat} {m0 : MachineData} :
+    (entry.envAt k (entryG m0 608 gotLabs) m0).regions =
+      [(rspOf m0 - BitVec.ofNat 64 608, 616), (reg m0 .rdi, 328), (gotAddr "malloc", 8),
+        (gotAddr "calloc", 8), (gotAddr "realloc", 8), (gotAddr "free", 8)] := by
+  rfl
+
+/-- `Apart` from the stack, as numbers. -/
+theorem apart_stack {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat) {a : BitVec 64} {n : Nat} :
+    Apart a n (rspOf m - BitVec.ofNat 64 S) (S + 8) ↔
+      a.toNat + n ≤ (rspOf m).toNat - S ∨ (rspOf m).toNat + 8 ≤ a.toNat := by
+  unfold Apart
+  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; have := (rspOf m).isLt; omega),
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (rspOf m).isLt; omega)]
+  omega
+
+/-- The frame's base, as a number. -/
+theorem toNat_base {m : MachineData} (h : 608 ≤ (rspOf m).toNat) :
+    (rspOf m - BitVec.ofNat 64 608).toNat = (rspOf m).toNat - 608 := by
+  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simpa using h)]
+  rfl
+
+end
+
 end ProverAsm.Commit.X64.Merkle
