@@ -131,19 +131,20 @@ theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 /-- **`main`'s node pops the honest pushes**, its callees' trees popping `q`'s entries, `q` agreeing with the
 honest pushes' segments (`MainSegs`). Stated of a tree `t`: elaborating against `main`'s node itself would evaluate
 its pops (`SameStreams` unfolds to a `∀`). -/
-theorem main_pops_sameStreams {fs SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
+theorem main_pops_sameStreams {fs SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
     {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {rd : Reader} {σ : Val} {bufs : List ℕ}
     {ks : List Tree} {t : Tree} (ht : t = Memory.Tree.node fn_idx% «main» σ bufs ks) (hlim : GuestLimits s w)
     (hv : t.Valid coreProgram rd [] [])
     (hMV : B1.Main.MVals rd σ (hm fs 0 iv s w))
     (hT : KidsT (B1.Main.mCalls σ (hm fs 0 iv s w))
-      ((fun _ => True) :: mTsR (hm fs 0 iv s w) (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact rd) ks)
+      ((fun _ => True) :: mTsR (hm fs 0 iv s w) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact rd) ks)
     (hc : calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 iv s w)) (hg : MainSegs fs iv s w q rd) :
     SameStreams (t.pops coreProgram rd) (Hints.honestPushes bytecode iv s w) := by
   subst ht
-  have e := @main_tree_popsR rd σ (hm fs 0 iv s w) (hData_bounds hlim fs 0) bufs ks hv hMV
-    ((mainPredsH iv s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)) q (B1.Main.kidsT_dropExact hT) hc
-  have e2 := main_pops_honest fs 0 hlim rfl rfl hg.cx hg.cs hg.d0 hg.d1 hg.r2 hg.r3 hg.da hg.kids hg.agg
+  have e := main_tree_popsR (m := hm fs 0 iv s w) (hData_bounds hlim fs 0) hv hMV
+    ((mainPredsH iv s w (hDvNH w) Pws Pvs).withTotal fs (mainBsH fs SB SK Bw Bv s w)) q (B1.Main.kidsT_dropExact hT) hc
+  have e2 := main_pops_honest (bytecode := bytecode) (iv := iv) fs 0 rfl rfl hg.cx hg.cs hg.cp hg.d0 hg.d1 hg.dc
+    hg.r2 hg.r3 hg.rp hg.da hg.kids hg.agg
   -- `SameStreams` unfolds to a `∀`: kept opaque here, `trans` would otherwise evaluate `main`'s pops.
   revert e e2
   generalize (Memory.Tree.node fn_idx% «main» σ bufs ks).pops coreProgram rd = P
@@ -153,62 +154,74 @@ theorem main_pops_sameStreams {fs SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs 
 /-- **`main` is complete within the budget `b`, with its pops, every node exact**: route S's callees in `MainPopsS`,
 route R's in `MainGoalsRR` and those with computed hints also in `MainGoalsRE`. -/
 theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
-    (b : Budget) {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
+    (b : Budget) {SB SK : FnId → ℕ} {Pws : NodeStatement → NodeWitness → ℕ → Tree → Prop}
+    {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
     (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-      MainGoalsRR fs cert 0 iv s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w))
-        (mainBsH fs SB SK (childBv Bvf w) s w))
+      MainGoalsRR fs cert 0 iv s w SK
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w))
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w))
     (hRE : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-      MainGoalsRE fs cert 0 iv s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w))
-        (mainBsH fs SB SK (childBv Bvf w) s w))
+      MainGoalsRE fs cert 0 iv s w SK
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w))
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w))
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
           (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417]
-        (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
-        (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
+        (B1.Returns [])
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ω op) + jt op)
-    (Kx Ks Kd K5 K6 : Opcode → NodeStatement → NodeWitness → ℕ)
+    (Kx Ks Kp Kd Kr K5 K6 : Opcode → NodeStatement → NodeWitness → ℕ)
     (hx : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L5» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      (mainPredsH iv s w (hDvNH w) (Pvs w)).Px t → t.weight (ω op) ≤ Kx op s w)
+      (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Px t → t.weight (ω op) ≤ Kx op s w)
     (hs : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L5» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      (mainPredsH iv s w (hDvNH w) (Pvs w)).Ps t → t.weight (ω op) ≤ Ks op s w)
+      (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Ps t → t.weight (ω op) ≤ Ks op s w)
+    (hp : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L3» →
+      t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
+      (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Pp t → t.weight (ω op) ≤ Kp op s w)
     (hd : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nd = 1 →
       ∀ op (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «da_verify» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      (mainPredsH iv s w (hDvNH w) (Pvs w)).Pd t → t.weight (ω op) ≤ Kd op s w)
+      (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Pd t → t.weight (ω op) ≤ Kd op s w)
+    (hr : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) → t.Valid coreProgram rd args rets →
+      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Tr t →
+        t.weight (ω op) ≤ Kr op s w)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T5 t →
+      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ K5 op s w)
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T6 t →
+      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ K6 op s w)
     (hwords : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
-      Bmain fs SB SK (childBv Bvf w) 0 iv s w ≤ b.words.eval (work s w))
+      Bmain fs SB SK (Bw s w) (childBv Bvf w) 0 iv s w ≤ b.words.eval (work s w))
     (hinstrs : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op,
-      mainCount (H op) (hm fs 0 iv s w) (Kx op s w) (Ks op s w) (Kd op s w) (K5 op s w) (K6 op s w) +
-        jt op ≤ (b.instrs op).eval (work s w)) :
+      mainCount (H op) (hm fs 0 iv s w) (Kx op s w) (Ks op s w) (Kp op s w) (Kd op s w) (Kr op s w) (K5 op s w)
+        (K6 op s w) + jt op ≤ (b.instrs op).eval (work s w)) :
     MainCompletePE fs cert cnt b := by
   refine mainComplete_of_boundsPE fs cert cnt b
     (fun iv s w rd t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧
       B1.Main.MVals rd σ (hm fs 0 iv s w) ∧
       KidsT (B1.Main.mCalls σ (hm fs 0 iv s w))
         ((fun _ => True) :: mTsR (hm fs 0 iv s w)
-          (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w)).withExact rd) ks ∧
+          (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w)).withExact rd) ks ∧
       calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 iv s w) ∧ bufs = B1.Main.mSizes (hData iv s w))
-    (fun iv s w => Bmain fs SB SK (childBv Bvf w) 0 iv s w) hfs ?_ ?_ ?_ ?_ hwords
+    (fun iv s w => Bmain fs SB SK (Bw s w) (childBv Bvf w) 0 iv s w) hfs ?_ ?_ ?_ ?_ hwords
   · intro iv s w hrel hlim hok
     obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim
       hS (hPS iv s w hrel hlim hok) ((hR iv s w hrel hlim hok).withExact (hRE iv s w hrel hlim hok) (hag iv s w hrel hlim))
@@ -216,9 +229,10 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
   · intro iv s w hrel hlim rd t hTt hv hb op
     obtain ⟨σ, bufs, ks, ht, hMV, hT, hc, -⟩ := hTt
     subst ht
-    have hw := main_weight_count (H op) (Kx op s w) (Ks op s w) (Kd op s w) (K5 op s w) (K6 op s w)
-      (hx iv s w hrel hlim op) (hs iv s w hrel hlim op)
-      (fun h1 => hd iv s w hrel hlim h1 op) (h5 iv s w hrel hlim op) (h6 iv s w hrel hlim op) hv hb hc hMV
+    have hw := main_weight_count (H op) (Kx op s w) (Ks op s w) (Kp op s w) (Kd op s w) (Kr op s w) (K5 op s w)
+      (K6 op s w) (hx iv s w hrel hlim op) (hs iv s w hrel hlim op) (hp iv s w hrel hlim op)
+      (fun h1 => hd iv s w hrel hlim h1 op) (hr iv s w hrel hlim op) (h5 iv s w hrel hlim op)
+      (h6 iv s w hrel hlim op) hv hb hc hMV
       (hData_bounds hlim fs 0) (kidsT_imp (B1.Main.kidsT_dropExact hT) (mTsR_imp _ _ _ rd))
     have := hcnt rd _ hv op
     have := hinstrs iv s w hrel hlim op
@@ -230,53 +244,71 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     obtain ⟨σ, bufs, ks, rfl, -, hT, hc, -⟩ := hTt
     exact B1.Main.main_every hv hT hc
 
-/-- **`main` is complete within `mainBudget`, with its pops, every node exact.** -/
+/-- **`main` is complete within `mainBudget`, with its pops, every node exact**: raw leanPCS statement `j`'s
+`verify_lean_pcs_statement` words `Bw s w j` within `pcsW` and `pcsWS` per opening, its tree of the shape of a
+statement at its claims' sizes. -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
-    {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
-    {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
+    {SB SK : FnId → ℕ} {Pws : NodeStatement → NodeWitness → ℕ → Tree → Prop}
+    {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
+    {pcsW pcsWS : ℕ} {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
     (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-      MainGoalsRR fs cert 0 iv s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w))
-        (mainBsH fs SB SK (childBv Bvf w) s w))
+      MainGoalsRR fs cert 0 iv s w SK
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w))
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w))
     (hRE : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-      MainGoalsRE fs cert 0 iv s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w))
-        (mainBsH fs SB SK (childBv Bvf w) s w))
+      MainGoalsRE fs cert 0 iv s w SK
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w))
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w))
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
           (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417]
-        (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
-        (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
+        (B1.Returns [])
+        (mainPredsHP fs SB SK (Bw s w) (childBv Bvf w) (Pws s w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
+        (mainBsH fs SB SK (Bw s w) (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ω op) + jt op) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
+    (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.pcsStatements.length),
+      Bw s w j ≤ pcsW + pcsWS * w.pcsStatements[j].2.length)
+    (hPw : ∀ s w j (hj : j < w.pcsStatements.length) (t : Tree), Pws s w j t →
+      (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T5 t →
+      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ l5Lin (c5 op) (s5 op) (work s w))
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T6 t →
+      t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ l6Lin (v5 op) (work s w)) :
-    MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf ω H c5 s5 v5 jt) :=
+    MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt) :=
   mainComplete_of_mainPE fs cert cnt _ ω jt H hfs hS hPS hR hRE hag hseg hcnt
     (fun op s _ => (H op).clA + (H op).clS * s.claims.xmss.length)
     (fun op s _ => (H op).clA + (H op).clS * s.claims.sphincs.length)
+    (fun op s _ => (H op).clA + (H op).clS * s.claims.pcs.length)
     (fun op s w => (H op).dvA + (H op).dvR * (work s w).rawDaRows +
       (H op).dvP * (work s w).rawDaPad)
+    (fun op s w => (ω op fn_idx% main_loop5 + (H op).pcsA) * (work s w).rawPcs +
+      (H op).pcsS * (work s w).rawPcsOpenings)
     (fun op s w => l5Lin (c5 op) (s5 op) (work s w)) (fun op s w => l6Lin (v5 op) (work s w))
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (n := s.claims.xmss.length) (claims_lt hl).1 rd t args rets
-        hn hv hb hT)
+      clHonest_weight (H op) (i := 0) (W := B1.Digest.listFns5) rfl (n := s.claims.xmss.length) (claims_lt hl).1
+        rd t args rets hn hv hb hT)
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (n := s.claims.sphincs.length) (claims_lt hl).2.1 rd t args
-        rets hn hv hb hT)
+      clHonest_weight (H op) (i := 0) (W := B1.Digest.listFns5) rfl (n := s.claims.sphincs.length)
+        (claims_lt hl).2.1 rd t args rets hn hv hb hT)
+    (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
+      clHonest_weight (H op) (i := 1) (W := B1.Digest.listFns3) rfl (n := s.claims.pcs.length)
+        (claims_lt hl).2.2 rd t args rets hn hv hb hT)
     (fun _ _ _ hr _ hnd op rd t args rets hn hv hb hT =>
-      dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT) h5 h6
-    (fun _ _ _ hr hl => B1.Main.Bmain_le fs SB SK Bvf hS.dv.tk hr hl)
+      dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT)
+    (fun _ s w hr _ op rd t args rets _ hv hb hT =>
+      lpHonest_weight (H op) hr (hPw s w) rd t args rets hv hb hT) h5 h6
+    (fun _ _ _ hr hl => B1.Main.Bmain_le fs SB SK Bvf hS.dv.tk hr hl (hBw _ _ _ hr))
     (fun _ _ _ _ hl op => mainCount_le (H op) (c5 op) (s5 op) (v5 op) (jt op) hl)
 
 end
@@ -285,15 +317,9 @@ end LeanVM.Guest.Budget
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4` and the children's loops complete
-by trees of their predicates whose every node is exact (`MainGoalsRE`).
-`mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the
-other callees exact for free, the children's loops' route R forms their E forms'.
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw leanPCS statements' loop and the children's loops complete by trees of their predicates whose every node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw leanPCS statements' loop's and the children's loops' route R forms their E forms'; a raw statement's words and shape by `deployedPcsB_le` and `deployedPcsT_shape`.
 
-`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`:
-`MainExactHyp` from it, `main_loop3` exact for free (`main_loop3_exactFree`, checked by chunks), `main_loop4` by
-`mainGoalsRE_l4`, the children's loops by `mainGoalsRR_l5E` and `mainGoalsRR_l6E`; `vsExactHyp`: `VsExactHyp` holds
-(`verifySubGoalsTBR_deployedE`).
+`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`Pcs.PcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`main_loop3_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_l4`, the raw leanPCS statements' loop by `mainGoalsRE_lr`, the children's loops by `mainGoalsRR_l5E` and `mainGoalsRR_l6E`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -304,35 +330,71 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.End (bytecode bytecode_length)
 open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS xPlan sPlan MainPops pvH
   verifySubGoalsTBR_deployedE)
+open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
+/-- **A raw leanPCS statement's words at the deployed instance**, within `Count.pcsStmtW` and `Count.pcsClaimW` per
+opening. -/
+theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
+    {j : ℕ} (hj : j < w.pcsStatements.length) :
+    deployedPcsB s w j ≤ Count.pcsStmtW + Count.pcsClaimW * w.pcsStatements[j].2.length := by
+  have hj' : j < (B1.Main.hRawP s w).length := hj
+  have hv : ∀ o ∈ ((B1.Main.hRawP s w)[j]).2, LeanPcs.verify o.1 o.2 = true :=
+    hr.pcsStatementsHeld.raw_verify (List.getElem_mem hj)
+  obtain ⟨v, hev, hle⟩ := Count.statement_words_le (B1.Pcs.pcsSizes_bounds hv)
+  show B1.Pcs.pcsB (B1.Main.hWj s w j) ≤ _
+  rw [B1.Main.hWj_of_lt hj', B1.Pcs.pcsB, hev, Option.getD_some]
+  simp only [B1.Pcs.pcsSizes, claimSizes, List.length_map] at hle
+  exact hle
+
+/-- **A raw leanPCS statement's tree at the deployed instance** is of the shape of a statement at its claims'
+sizes. -/
+theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.pcsStatements.length)
+    {t : Tree} (h : deployedPcsT s w j t) :
+    (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t := by
+  have hj' : j < (B1.Main.hRawP s w).length := hj
+  have h' : B1.Pcs.pcsT (B1.Main.hWj s w j) t := h
+  rw [B1.Main.hWj_of_lt hj'] at h'
+  exact h'
+
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
-`main_loop3`, `main_loop4` and the children's loops (`MainExactHyp`). -/
+`main_loop3`, `main_loop4`, the raw leanPCS statements' loop and the children's loops (`MainExactHyp`). -/
 theorem mainCompletePE_deployed (hE : MainExactHyp) :
     MainCompletePE B2C.fs B2C.cert B2C.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
-  mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := mainPopsD)
-    (B2C.ωArm B2C.xmssArmC) B2C.jtSets Count.mainCounts (B2C.two_le_fs _)
+  mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pws := deployedPcsT) (Bw := deployedPcsB) (Pvs := deployedVsT)
+    (Q := mainPopsD) (B2C.ωArm B2C.xmssArmC) B2C.jtSets Count.mainCounts (B2C.two_le_fs _)
     Count.mainStatics
-    (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl⟩)
+    (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl,
+      B1.Main.mainPopsS_lp hl fun _ => rfl⟩)
     (fun _ _ _ hr hl hok =>
       { clx := B1.Main.mainGoalClXR hl Count.mainStatics fun _ => rfl
         cls := B1.Main.mainGoalClSR hl Count.mainStatics fun _ => rfl
+        clp := B1.Main.mainGoalClPR hl Count.mainStatics fun _ => rfl
         l3 := B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main fun _ => rfl
         l4 := B1.Main.mainGoalsRR_l4 hr hl Count.mainStatics.main fun _ => rfl
+        lr := fun h0 => ((hE _ _ _ hr hl hok).lr h0).mono le_rfl fun _ _ h => h.1
         dv := B1.Main.mainGoalsRR_dv B2C.fs B2C.cert 0 hr B2C.runsFit Count.mainStatics fun _ => rfl
         l5 := fun h0 => ((hE _ _ _ hr hl hok).l5 h0).mono le_rfl fun _ _ h => h.1
         l6 := fun h0 => ((hE _ _ _ hr hl hok).l6 h0).mono le_rfl fun _ _ h => h.1
         ag := B1.Main.mainGoalsRR_ag B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl })
     hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl)
     (fun _ _ _ hr hl rd =>
-      ⟨B1.Main.mainSegs_cx (fun _ => rfl) rd, B1.Main.mainSegs_cs (fun _ => rfl) rd,
-        B1.Main.mainSegs_d0 (fun _ => rfl) rd, B1.Main.mainSegs_d1 (fun _ => rfl) rd,
-        B1.Main.mainSegs_r2 hr (fun _ => rfl) rd, B1.Main.mainSegs_r3 hr (fun _ => rfl) rd,
-        B1.Main.mainSegs_da hr (fun _ => rfl) rd, B1.Main.mainSegs_kids hl (fun _ => rfl) (fun _ => rfl) rd,
-        B1.Main.mainSegs_agg (fun _ => rfl) rd⟩)
+      { cx := B1.Main.mainSegs_cx (fun _ => rfl) rd
+        cs := B1.Main.mainSegs_cs (fun _ => rfl) rd
+        cp := B1.Main.mainSegs_cp (fun _ => rfl) rd
+        d0 := B1.Main.mainSegs_d0 (fun _ => rfl) rd
+        d1 := B1.Main.mainSegs_d1 (fun _ => rfl) rd
+        dc := B1.Main.mainSegs_dp (fun _ => rfl) rd
+        r2 := B1.Main.mainSegs_r2 hr (fun _ => rfl) rd
+        r3 := B1.Main.mainSegs_r3 hr (fun _ => rfl) rd
+        rp := B1.Main.mainSegs_rp (fun _ => rfl) rd
+        da := B1.Main.mainSegs_da hr (fun _ => rfl) rd
+        kids := B1.Main.mainSegs_kids hl (fun _ => rfl) (fun _ => rfl) rd
+        agg := B1.Main.mainSegs_agg (fun _ => rfl) rd })
     (B2C.cnt_le_weight_arm B2C.xmssArmC B2C.xmssArmC_spec) l5C ccS l6V
+    (fun _ _ _ hr _ hj => deployedPcsB_le hr hj) (fun _ _ _ hj _ h => deployedPcsT_shape hj h)
     (fun _ _ _ _ hl op _ _ _ _ _ hv hb hT => l5_honest_weight_le op hl hv hb hT)
     fun _ _ _ _ _ op _ _ _ _ _ hv hb hT =>
       l6_honest_weight_le op (fun _ hc _ _ _ _ hP hv hb => by
@@ -348,12 +410,17 @@ def VsExactHyp : Prop :=
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
-/-- **`MainExactHyp` given each child's `verify_sub` call's trees exact**: `main_loop3` exact for free, `main_loop4` by
-`mainGoalsRE_l4`, the children's statements' loop by `mainGoalsRR_l5E`, their proofs' loop by `mainGoalsRR_l6E`. -/
-theorem mainExactHyp_of_vs (h : VsExactHyp) : MainExactHyp := fun iv s w hr hl hok =>
+/-- **`MainExactHyp` given `verify_lean_pcs_statement` complete on a raw statement and each child's `verify_sub`
+call's trees exact**: `main_loop3` exact for free, `main_loop4` by `mainGoalsRE_l4`, the raw leanPCS statements' loop
+by `mainGoalsRE_lr`, the children's statements' loop by `mainGoalsRR_l5E`, their proofs' loop by
+`mainGoalsRR_l6E`. -/
+theorem mainExactHyp_of_vs
+    (hpcsC : B1.Pcs.PcsCompleteW B2C.fs B2C.cert B1.Pcs.pcsHints B1.Pcs.pcsT B1.Pcs.pcsB) (h : VsExactHyp) :
+    MainExactHyp := fun iv s w hr hl hok =>
   { l3 := fun h0 => (B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
       (B1.everyOn_exact main_loop3_exactFree)
     l4 := B1.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
+    lr := B1.Main.mainGoalsRE_lr (T := B1.Pcs.pcsT) (B := B1.Pcs.pcsB) hpcsC hr hl fun _ => rfl
     l5 := B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (childListPopsHyp _ _ _ hr hl) fun _ => rfl
     l6 := B1.Main.mainGoalsRR_l6E bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }
 
