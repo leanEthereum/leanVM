@@ -310,8 +310,8 @@ name = "ProverAsmModelKeccakGkrWitness"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
 
-# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
-# to `Spec/Prover/KeccakLayer.lean`.
+# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
+# layouts, and its equivalence to the statement's `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
