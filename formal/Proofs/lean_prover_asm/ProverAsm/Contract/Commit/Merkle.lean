@@ -213,16 +213,16 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
-`first / n`); memory changed only in the builder's regions, the new flags, the runtime's memory and the
-stack, and in the builder only in the slots of the nodes the model holds, the counters, the `OnceLock` and
-the block's flag (`BuilderWrites`). -/
+`first / n`); the direction flag clear; memory changed only in the builder's regions, the new flags, the
+runtime's memory and the stack, and in the builder only in the slots of the nodes the model holds, the
+counters, the `OnceLock` and the block's flag (`BuilderWrites`). -/
 def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
   let rows := rowsOf st.leaves.rowBytes xs
   let st' := st.absorb keccakF1600 first rows
   ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
-    KeepsLive σ σ' ∧
+    KeepsLive σ σ' ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st' np up ups (some fp') ∧
     FlagsAt m'.dmem st' (some fp') (fun g ↦ done g || g == first / rows.length) ∧
     SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ (m.dmem.get? q).isNone ∨
