@@ -83,19 +83,20 @@ def cS : Cut2 where
 (`480..520`), the value (`1344..1368`). -/
 def dirtyM : List (Nat × Nat × Nat) := dirtyS ++ [(0, 488, 528), (0, 1352, 1376)]
 
-/-- **After `mle_eval_par`**; `duplex` returns to 3701. -/
-def cM : Cut2 where
-  i := 3690
-  rs := rsF
-  regs := keepR
-  words := inW
-  dirty := dirtyM
-  ret := 3701
-
 /-- The value's limbs in R14, R15, R12 (ghosts 20 to 22), and in the frame at `1344`. -/
 def valR : List (Reg64 × Sym) := [(.r14, .var 20), (.r15, .var 21), (.r12, .var 22)]
 
 def valW : List Write := [⟨0, 1352, 8, .var 20⟩, ⟨0, 1360, 8, .var 21⟩, ⟨0, 1368, 8, .var 22⟩]
+
+/-- **After `mle_eval_par`**, the value's limbs in the frame (`mle_eval_par`'s memory results); `duplex` returns
+to 3701. -/
+def cM : Cut2 where
+  i := 3690
+  rs := rsF
+  regs := keepR
+  words := inW ++ valW
+  dirty := dirtyM
+  ret := 3701
 
 /-- **After `duplex`**. -/
 def cD : Cut2 where

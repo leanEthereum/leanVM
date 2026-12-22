@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
+  "ProverAsmCommitOodX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -337,6 +338,13 @@ globs = ["ProverAsm.Contract.Commit.+"]
 name = "ProverAsmCommitKeepX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Keep.+"]
+
+# `pcs::ood::ood_sample` inlined into `cpu::prove_execution`, its machine code against `OodSpec`, through the
+# symbolic executor's cuts (`ProverAsm/Commit/X64/Ood/`).
+[[lean_lib]]
+name = "ProverAsmCommitOodX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Ood.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
