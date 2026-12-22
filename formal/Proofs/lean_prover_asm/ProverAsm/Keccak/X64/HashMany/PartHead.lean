@@ -263,7 +263,8 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 30 = g 30) st := by
   obtain ⟨hdf, h40, hst, G, hT⟩ := hA.p
   obtain ⟨hG, hGA, hout, h78, hl⟩ := hT
   have hw : wordsN m0 < 17 := by unfold wordsN; omega
@@ -328,7 +329,8 @@ theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
       simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
         List.getElem?_cons_zero, Option.map_some]
       rw [hlow _ (by decide)]
-  refine .done _ ⟨_, hB.next (B := p1C) hm hpc he2 ?_ ?_ ?_ ?_ ?_, hn.of_match hB.wf rfl hm⟩
+  refine .done _ ⟨_, hB.next (B := p1C) hm hpc he2 ?_ ?_ ?_ ?_ ?_, hn.of_match hB.wf rfl hm,
+    hlow 30 (by decide)⟩
   · refine fresh_ret hpre (hB.kept.trans hk1) rfl rfl
       (by rw [hlow 17 (by decide)]; exact hB.fixed.base) h40' h64
       fun r hr0 hr9 b sz h => frame_buf hpre (pw_rsE rfl) (fun j hj => ?_) hr0 hr9 h

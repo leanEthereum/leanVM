@@ -288,8 +288,10 @@ its tail's when `len < 136`. -/
 theorem in_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data) ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data ∧
+          g' 70 = g 70) st := by
   obtain ⟨hdf, h40, i, ⟨hi0, hi, h70, h71⟩, hout⟩ := hA.p
   have hpre' := hpre
   obtain ⟨-, -, -, h32, h63, hdl, -⟩ := hpre'
@@ -376,7 +378,8 @@ theorem in_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       simp only [gOf, sv_st_low j hj]; rfl
     refine .done _ (.inr ⟨_, next_frame (A := iC) (B := tC) (σ := σst) (P := IP m0) (P' := TP m0)
       hA hm hpc in_tail_ok (fun _ _ => rfl) rfl hbd sv_st_low (fun _ _ => rfl) rfl rfl
-      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm⟩)
+      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm,
+      gOf_var sv_st_in.1⟩)
     refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide)]; exact h40, i,
       ⟨hi0, hi, by simp only [gOf, sv_st_in.1]; exact h70, by simp only [gOf, sv_st_in.2]; exact h71⟩,
       bytes_kept hso hout fun j hj => frame_not_out hpre hreg9 (by
@@ -417,7 +420,8 @@ theorem in_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       hA hm hpc in_block_ok (fun _ _ => rfl) rfl hbd sv_b0_low (fun r hr => ?_) rfl rfl
       (fresh_input hpre (hA.kept.trans (hm.kept_ro hA.wf)) (by decide) rfl rfl rfl
         (by rw [hlow 17 (by decide)]; exact hA.fixed.base) (by rw [hlow 40 (by decide)]; exact h40)
-        (o := i * lenN m0 + 136 * 0) (by omega) g73) ?_ ?_, hn.of_match hA.wf rfl hm⟩)
+        (o := i * lenN m0 + 136 * 0) (by omega) g73) ?_ ?_, hn.of_match hA.wf rfl hm,
+      gOf_var s70⟩)
     · show (frameC.rs ++ [(73, 136)])[r]? = _
       rw [List.getElem?_append_left (by simp [frameC_rs, rsE]; omega)]
     · intro q hq

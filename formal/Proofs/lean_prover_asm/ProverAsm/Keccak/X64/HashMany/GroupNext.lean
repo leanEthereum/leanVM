@@ -321,7 +321,8 @@ head (`groupC`, group `G + 1`) while bytes of `out` are left, else the remainder
 theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) (hnn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data) ∨
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 30 = g 30 + 1#64) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf0, h40, -, hst, -⟩ := hA.p
   obtain ⟨G, hG, hGA, hev⟩ := tl_out hp hpre hA
@@ -432,7 +433,7 @@ theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
       rw [hreg r hr]
     refine .inl ⟨gOf σn T, At2.reach_drop hA hpc' tl_rs rfl hborn hg
       (fun j hj => hv j (by omega)) hk hso
-      (cov_next hpre hA hreg (by simp [groupC]) (by simp [groupC]) hGA hG) ?_ ?_, hnn'⟩
+      (cov_next hpre hA hreg (by simp [groupC]) (by simp [groupC]) hGA hG) ?_ ?_, hnn', ?_⟩
     · refine Cut2.match_of ?_ ?_ ?_ (fun p hp => by simp [groupC] at hp)
         (fun p hp => by simp [groupC] at hp) ?_
       · intro p hp
@@ -490,6 +491,8 @@ theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
         simp only [BinOp.apply, low_W64, ext_W64]
       · show BinOp.apply .add .W64 (BitVec.ofNat 64 128) (g 33) = _
         simp only [BinOp.apply, low_W64, ext_W64]
+    · show BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1) = _
+      simp only [BinOp.apply, low_W64, ext_W64]
 
 end
 

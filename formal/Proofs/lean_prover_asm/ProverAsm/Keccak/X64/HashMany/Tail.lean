@@ -28,6 +28,11 @@ theorem sv_bt_low : ∀ j < 200, sv σbt j = .var j := by decide +kernel
 
 theorem sv_bt_lane : ∀ q < 100, sv σbt (200 + q) = laneSym q := by decide +kernel
 
+theorem sv_gb_30 : sv σgb 30 = .var 30 := by decide +kernel
+
+theorem sv_bb_cnt2 : sv σbb 30 = .var 30 ∧ sv σbb 50 = .bin .add .W64 (.var 50) (.lit 1) := by
+  decide +kernel
+
 public section
 
 section
@@ -183,8 +188,10 @@ slice bounds checks hold (`pre_arith`). -/
 theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data) ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 30 = g 30) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data ∧
+          g' 30 = g 30) st := by
   obtain ⟨-, -, -, G, hG, hGA, -⟩ := hA.p
   have ha := pre_arith hpre hG
   have h3 : (g 3).toNat = lenN m0 := by
@@ -237,33 +244,42 @@ theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     have h1 : (!(CmpOp.apply .ult .W64 (g 3) (BitVec.ofNat 64 136))) = true := hc.1
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_true', decide_eq_false_iff_not] at h1
     rw [show (BitVec.ofNat 64 136).toNat = 136 from rfl, h3] at h1
-    exact .done _ (.inl ⟨_, group_block hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm⟩)
+    exact .done _ (.inl ⟨_, group_block hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm,
+      gOf_var sv_gb_30⟩)
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .ult .W64 (g 3) (BitVec.ofNat 64 136))) = false := hc.1
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false', decide_eq_true_eq] at h1
     rw [show (BitVec.ofNat 64 136).toNat = 136 from rfl, h3] at h1
-    exact .done _ (.inr ⟨_, group_tail hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm⟩)
+    exact .done _ (.inr ⟨_, group_tail hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm,
+      gOf_var (sv_gt_low 30 (by decide))⟩)
 
 /-- **From after the 4-way Keccak-f**: to the next whole block, or to the tail's head after the
 last. -/
 theorem back_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data) ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 30 = g 30 ∧ g' 50 = g 50 + 1#64) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data ∧
+          g' 30 = g 30) st := by
   refine At2.walk hp hA wBack (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1))
         (BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)))) = true :=
       hc.1
     simp only [CmpOp.apply, low_W64, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq] at h1
-    exact .done _ (.inl ⟨_, back_block hpre hA hm hpc h1, hn.of_match hA.wf rfl hm⟩)
+    exact .done _ (.inl ⟨_, back_block hpre hA hm hpc h1, hn.of_match hA.wf rfl hm,
+      gOf_var sv_bb_cnt2.1, by
+        simp only [gOf, sv_bb_cnt2.2]
+        show BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1) = _
+        simp only [BinOp.apply, low_W64, ext_W64]⟩)
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1))
         (BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)))) = false :=
       hc.1
     simp only [CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq] at h1
-    exact .done _ (.inr ⟨_, back_tail hpre hA hm hpc h1, hn.of_match hA.wf rfl hm⟩)
+    exact .done _ (.inr ⟨_, back_tail hpre hA hm hpc h1, hn.of_match hA.wf rfl hm,
+      gOf_var (sv_bt_low 30 (by decide))⟩)
 
 end
 

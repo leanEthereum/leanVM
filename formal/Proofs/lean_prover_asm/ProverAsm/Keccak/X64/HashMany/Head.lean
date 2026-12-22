@@ -281,6 +281,11 @@ def RemP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 40 = alignedBase m0 ∧
     BytesAt d.dmem (reg m0 .r8) (groupsOut m0 (outLenN m0 / 128))
 
+/-- A ghost `σ` keeps: the step theorems' counters (`hash_many_spec`'s measure). -/
+theorem gOf_var {σ : List (Nat × Sym)} {E : Env} {j : Nat} (h : sv σ j = .var j) :
+    gOf σ E j = E.vars j := by
+  simp only [gOf, h]; rfl
+
 end
 
 /-! ## The masks of the head -/

@@ -667,7 +667,8 @@ theorem to_pw (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 64)
 theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70 ∧ g' 72 = g 72) st := by
   obtain ⟨hdf, h40, i, b, hIn, hout, hb, h72, h73, hl⟩ := hA.p
   refine At2.walk hp hA wBK (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
@@ -687,7 +688,8 @@ theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   refine .done _ ⟨_, to_pw (B := kP) hpre hA h40 hm hpc bk_ok
     (fun r hr => List.getElem?_append_left (by simp [frameC_rs, rsE]; omega)) rfl rfl
     (fun q hq => by simpa [bC, frameC, Cut2.S, init] using hq) rfl rfl rfl rfl rfl
-    (fun j hj => sv_bk_ne j (by omega) (.inl (by omega))) sv_bk_64 ?_, hn.of_match hA.wf rfl hm⟩
+    (fun j hj => sv_bk_ne j (by omega) (.inl (by omega))) sv_bk_64 ?_, hn.of_match hA.wf rfl hm,
+    hg 70 (by decide) (.inr (.inl (by decide))), hg 72 (by decide) (.inr (.inl (by decide)))⟩
   obtain ⟨hi0, hi, h70, h71⟩ := hIn
   refine ⟨i, b, ⟨hm.df.trans hdf, (hg 40 (by decide) (.inl (by decide))).trans h40, g64,
     ⟨hi0, hi, (hg 70 (by decide) (.inr (.inl (by decide)))).trans h70,
@@ -711,7 +713,8 @@ theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70 ∧ g' 72 = g 72) st := by
   obtain ⟨i, b, ⟨hdf, h40, h64, hIn, hout, hb, h72, h73⟩, hl⟩ := hA.p
   obtain ⟨-, r9, -, -⟩ := pw_regions (c := kP.toCut) rfl g
   have r9' : (kP.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -719,16 +722,18 @@ theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
   refine At2.walk hp hA wKC (allOf_retIs (c := kP) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
-  refine kf_call hpre hkf hA rfl rfl rfl (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc
-    kc_regs.1 kc_regs.2 kc_ok (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
-    (fun d2 hdf2 hlanes hsame => ?_) hn
+  refine (kf_call (B := kC) (P' := fun g' d => KCP m0 g' d ∧ (g' 70 = g 70 ∧ g' 72 = g 72)) hpre
+    hkf hA rfl rfl rfl (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc kc_regs.1 kc_regs.2 kc_ok
+    (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
+    (fun d2 hdf2 hlanes hsame => ?_) hn).mono fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
   have hgk : ∀ j < 100, gC [] [] resL (kP.envAt k g st.data) d2 j = g j :=
     fun j hj => gC_other (.inl hj)
   obtain ⟨hi0, hi, h70, h71⟩ := hIn
-  refine ⟨i, b, ⟨hdf2, (hgk 40 (by decide)).trans h40, (hgk 64 (by decide)).trans h64,
+  refine ⟨⟨i, b, ⟨hdf2, (hgk 40 (by decide)).trans h40, (hgk 64 (by decide)).trans h64,
     ⟨hi0, hi, (hgk 70 (by decide)).trans h70, (hgk 71 (by decide)).trans h71⟩,
     bytes_kept hsame hout fun j hj h => ?_, hb, (hgk 72 (by decide)).trans h72,
-    (hgk 73 (by decide)).trans h73⟩, fun q hq => by rw [hlanes q hq, remSt_succ]⟩
+    (hgk 73 (by decide)).trans h73⟩, fun q hq => by rw [hlanes q hq, remSt_succ]⟩,
+    hgk 70 (by decide), hgk 72 (by decide)⟩
   rw [remOut_length m0 hi0] at hj
   have := out_apart hpre (j := j) (by unfold outLenN at hi ⊢; omega)
   have hK : Keccak.keccakFStack ≤ max Keccak.keccakFStack S := Nat.le_max_left _ _
@@ -739,8 +744,10 @@ theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
 theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data) ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70 ∧ g' 72 = BitVec.ofNat 64 136 + g 72) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data ∧
+          g' 70 = g 70) st := by
   obtain ⟨i, b, ⟨hdf, h40, h64, hIn, hout, hb, h72, h73⟩, hl⟩ := hA.p
   obtain ⟨hi0, hi, h70, h71⟩ := hIn
   have hpre' := hpre
@@ -789,7 +796,10 @@ theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     refine .done _ (.inl ⟨_, pw_frame (B := bC) (σ := σkb) (P' := BP m0) hpre hA hm hpc kb_ok
       (fun a h => by obtain ⟨q, hq, -⟩ := h; cases hq) (fun _ _ => rfl) rfl
       h64 (fun q hq => hq) (fun j hj => sv_kb_ne j (by omega) (by omega) (by omega)) (fun r hr => ?_)
-      rfl rfl ?_ ?_ ?_, hn.of_match hA.wf rfl hm⟩)
+      rfl rfl ?_ ?_ ?_, hn.of_match hA.wf rfl hm, hg 70 (by decide) (by decide) (by decide), by
+        simp only [gOf, sv_kb.1]
+        show BinOp.apply .add .W64 (BitVec.ofNat 64 136) (g 72) = _
+        simp only [BinOp.apply, low_W64, ext_W64]⟩)
     · show (frameC.rs ++ [(73, 136)])[r]? = _
       rw [List.getElem?_append_left (by simp [frameC_rs, rsE]; omega)]
     · exact fresh_input hpre (hA.kept.trans (hm.kept_ro hA.wf)) (by decide) rfl rfl rfl
@@ -827,7 +837,7 @@ theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       h64 (fun q hq => hq) (fun _ _ => rfl) (fun _ _ => rfl) rfl rfl (fresh2_none (by decide))
       (fun q hq => by cases hq) ⟨hm.df.trans hdf, h40, i, ⟨hi0, hi, h70, h71⟩,
         bytes_kept hso hout (fun j hj h => by obtain ⟨q, hq, -⟩ := h; cases hq),
-        fun q hq => by rw [hlen]; exact hl q hq⟩, hn.of_match hA.wf rfl hm⟩)
+        fun q hq => by rw [hlen]; exact hl q hq⟩, hn.of_match hA.wf rfl hm, rfl⟩)
 
 end
 

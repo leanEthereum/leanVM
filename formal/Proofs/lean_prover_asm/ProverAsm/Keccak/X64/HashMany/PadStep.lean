@@ -326,7 +326,8 @@ theorem fresh_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem
 theorem pad_step (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 30 = g 30) st := by
   obtain ⟨G, hb, h90⟩ := hA.p
   have hb' := hb
   obtain ⟨hdf, h40, h64, hst, ⟨hG, hGA, hout, h78, hlanes⟩, h88⟩ := hb'
@@ -374,7 +375,7 @@ theorem pad_step (hp : Placed code k) (hpre : HashManyPre S m0)
   have hbase : ∀ r < 11, (tlC.envAt k (gOf [] ((padW (wordsN m0)).envAt k g st.data)) st'.data).base r =
       ((padW (wordsN m0)).envAt k g st.data).base r := fun r hr => by unfold Env.base; rw [hreg r hr]
   refine .done _ ⟨_, hB.next (B := tlC) (σ := []) hm hpc he2 ?_ ?_ ?_ ?_ ?_,
-    hn.of_match hB.wf rfl hm⟩
+    hn.of_match hB.wf rfl hm, rfl⟩
   · exact fresh_out hpre (hB.kept.trans hk1) rfl rfl hB.fixed.base h40 h64 hfg
       (o := 128 * G) (by decide) (by unfold outLenN at hG ⊢; omega) hGA.2.1
   · intro q hq

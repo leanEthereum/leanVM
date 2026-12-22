@@ -205,7 +205,8 @@ theorem pad_word {A : Cut2} (hArs : A.rs = pwRs) (h40 : g 40 = alignedBase m0)
 theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl, hbuf⟩ := hA.p
   obtain ⟨-, r9, r10, -⟩ := pw_regions (c := pC.toCut) rfl g
   have r9' : (pC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -219,7 +220,7 @@ theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   have hso := hm.sameOutside_within hA.wf (writes_of_edge pf_ok)
   refine .done _ ⟨_, next_pw (B := fP) hA hm hpc pf_ok rfl rfl (fun q hq => hq) rfl rfl rfl rfl
     (fun j hj => sv_pf_ne j (by omega) (.inl (by omega))) (sv_pf_ne 64 (by decide) (.inl (by decide)))
-    (by rw [h40, h64]) ?_, hn.of_match hA.wf rfl hm⟩
+    (by rw [h40, h64]) ?_, hn.of_match hA.wf rfl hm, hg 70 (by decide) (.inl (by decide))⟩
   refine ⟨i, ⟨hm.df.trans hdf, (hg 40 (by decide) (.inl (by decide))).trans h40,
     (hg 64 (by decide) (.inl (by decide))).trans h64,
     ⟨hi0, hi, (hg 70 (by decide) (.inl (by decide))).trans h70,
@@ -241,7 +242,8 @@ theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
   obtain ⟨-, r9, -, -⟩ := pw_regions (c := fP.toCut) rfl g
   have r9' : (fP.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -249,14 +251,16 @@ theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
   refine At2.walk hp hA wFD (allOf_retIs (c := fP) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
-  refine kf_call hpre hkf hA rfl rfl rfl (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc
-    fd_regs.1 fd_regs.2 fd_ok (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
-    (fun d2 hdf2 hlanes hsame => ?_) hn
+  refine (kf_call (B := dC) (P' := fun g' d => DCP m0 g' d ∧ g' 70 = g 70) hpre hkf hA rfl rfl
+    rfl
+    (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc fd_regs.1 fd_regs.2 fd_ok
+    (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
+    (fun d2 hdf2 hlanes hsame => ?_) hn).mono fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
   have hgk : ∀ j < 100, gC [] [] resL (fP.envAt k g st.data) d2 j = g j :=
     fun j hj => gC_other (.inl hj)
-  refine ⟨i, ⟨hdf2, (hgk 40 (by decide)).trans h40, (hgk 64 (by decide)).trans h64,
+  refine ⟨⟨i, ⟨hdf2, (hgk 40 (by decide)).trans h40, (hgk 64 (by decide)).trans h64,
     ⟨hi0, hi, (hgk 70 (by decide)).trans h70, (hgk 71 (by decide)).trans h71⟩,
-    bytes_kept hsame hout fun j hj h => ?_⟩, hlanes⟩
+    bytes_kept hsame hout fun j hj h => ?_⟩, hlanes⟩, hgk 70 (by decide)⟩
   rw [remOut_length m0 hi0] at hj
   have := out_apart hpre (j := j) (by unfold outLenN at hi ⊢; omega)
   have hK : Keccak.keccakFStack ≤ max Keccak.keccakFStack S := Nat.le_max_left _ _
@@ -267,7 +271,8 @@ theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
 theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
   obtain ⟨-, r9, r10, -⟩ := pw_regions (c := dC.toCut) rfl g
   have r9' : (dC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -302,7 +307,8 @@ theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       rw [hg _ (by decide) (by decide)]
   have hbase : ∀ r < 11, (oC.envAt k (gOf σdo (dC.envAt k g st.data)) st'.data).base r =
       (dC.envAt k g st.data).base r := fun r hr => by unfold Env.base; rw [hreg r hr]
-  refine .done _ ⟨_, hA.next (B := oC) (σ := σdo) hm hpc do_ok ?_ ?_ ?_ ?_ ?_, hn.of_match hA.wf rfl hm⟩
+  refine .done _ ⟨_, hA.next (B := oC) (σ := σdo) hm hpc do_ok ?_ ?_ ?_ ?_ ?_, hn.of_match hA.wf rfl hm,
+    gOf_var (sv_do_ne 70 (by decide) (by decide))⟩
   · exact fresh_out hpre (hA.kept.trans hk1) rfl rfl
       (by rw [hg 17 (by decide) (by decide)]; exact hA.fixed.base)
       ((hg 40 (by decide) (by decide)).trans h40) ((hg 64 (by decide) (by decide)).trans h64)
@@ -347,7 +353,8 @@ theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 theorem oi_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' => Done S m0 st' ∨
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70 + 1#64) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, h74, hl⟩ := hA.p
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
   have hpre' := hpre
@@ -442,7 +449,10 @@ theorem oi_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     refine .done _ (.inr ⟨_, pw_frame (B := iC) (σ := σoi) (P' := IP m0) hpre hA hm hpc oi_ok hlimH hArs
       rfl h64 (fun q hq => by simpa [oC, pwCut, Cut2.S, init] using hq)
       (fun j hj => sv_oi_ne j (by omega) (by omega) (by omega)) (fun _ _ => rfl) rfl rfl
-      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm⟩)
+      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm, by
+        simp only [gOf, sv_oi.1]
+        show BinOp.apply .add .W64 (g 70) (BitVec.ofNat 64 1) = _
+        simp only [BinOp.apply, low_W64, ext_W64]⟩)
     have h3 : (g 3).toNat = lenN m0 := by
       rw [show g 3 = m0.regs.get64 .rdx from hA.fixed.regs .rdx]; rfl
     refine ⟨hm.df.trans hdf, (hg 40 (by decide) (by decide) (by decide)).trans h40, i + 1,

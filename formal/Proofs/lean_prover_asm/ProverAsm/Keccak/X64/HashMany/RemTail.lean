@@ -241,7 +241,8 @@ theorem data_kept (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
 theorem tm_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨hdf, h40, i, hIn, hout, hl⟩ := hA.p
   refine At2.walk hp hA wTM (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
@@ -258,7 +259,8 @@ theorem tm_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     simp only [BinOp.apply, low_W64, ext_W64, h40]
   refine .done _ ⟨_, to_pw (B := tM) hpre hA h40 hm hpc tm_ok (fun _ _ => rfl) rfl rfl
     (fun q hq => by simpa [tC, frameC, Cut2.S, init] using hq) rfl rfl rfl rfl rfl
-    (fun j hj => sv_tm_ne j (by omega) (by omega)) sv_tm_64 ?_, hn.of_match hA.wf rfl hm⟩
+    (fun j hj => sv_tm_ne j (by omega) (by omega)) sv_tm_64 ?_, hn.of_match hA.wf rfl hm,
+    hg 70 (by decide) (by decide)⟩
   obtain ⟨hi0, hi, h70, h71⟩ := hIn
   exact ⟨i, ⟨hm.df.trans hdf, (hg 40 (by decide) (by decide)).trans h40, g64,
     ⟨hi0, hi, (hg 70 (by decide) (by decide)).trans h70, (hg 71 (by decide) (by decide)).trans h71⟩,
@@ -270,7 +272,8 @@ theorem tm_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hpre' := hpre
@@ -355,8 +358,8 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     exact this
   refine Eventually.mono (At2.call (l := "memcpy") (σ := []) (res := []) (resM := []) (p := 11)
     (lim := [(10, 0, 8)]) (clim := [(9, 1280, 1416)]) (cp := [])
-    (Rc := ProverAsm.Runtime.scratch st'.data S) (P' := fun g d => MCP m0 g d ∧ NoNew m0 d)
-    hA hm hpc hcpy hPc rfl cp_ok fun st2 hq => ?_) fun st2 h => ⟨_, h.of_and⟩
+    (Rc := ProverAsm.Runtime.scratch st'.data S) (P' := fun g' d => MCP m0 g' d ∧ NoNew m0 d ∧ g' 70 = g 70)
+    hA hm hpc hcpy hPc rfl cp_ok fun st2 hq => ?_) fun st2 h => ⟨_, h.of_and.1, h.of_and.2⟩
   obtain ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hkd⟩, hdf2⟩ := hq
   simp only [erdi, ersi, erdx] at hbytes hsod
   have hsoS : SameOutside st'.data.dmem st2.data.dmem (fun a =>
@@ -390,7 +393,7 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     scratch_apart hpre hA rfl rfl h40 h64 (fun a h => ⟨by have := scratch_bounds hpre ersp h; omega,
       (scratch_bounds hpre ersp h).2⟩), hkd, fun q hq => hsvd.1 q hq⟩,
     fun c (hc : c ∈ ([] : List (Nat × Nat × Nat))) => absurd hc List.not_mem_nil,
-    fresh2_none (B := mC) (p := 11) (by decide), ?_, ?_, ?_, ?_, hnn2⟩
+    fresh2_none (B := mC) (p := 11) (by decide), ?_, ?_, ?_, ?_, hnn2, rfl⟩
   · obtain ⟨x1, x2⟩ := hdst a h
     exact ⟨(9, 1280, 1416), List.mem_singleton_self _, alignedBase m0, 3136, r9', by dsimp only; omega,
       by dsimp only; omega⟩
@@ -458,7 +461,8 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
 theorem mp_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g' st' ∧ NoNew m0 st'.data) st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g' st' ∧ NoNew m0 st'.data ∧
+        g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl, hbuf⟩ := hA.p
   have h3 : (g 3).toNat = lenN m0 := by
     rw [show g 3 = m0.regs.get64 .rdx from hA.fixed.regs .rdx]; rfl
@@ -481,7 +485,7 @@ theorem mp_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   have hso := hm.sameOutside_within hA.wf (writes_of_edge mp_ok)
   refine .done _ ⟨_, next_pw (B := pC) (σ := []) hA hm hpc mp_ok rfl rfl
     (fun q hq => by simp [mC, pwCut, Cut2.S, init, hq]) rfl rfl rfl rfl (fun _ _ => rfl) rfl
-    (by rw [h40, h64]) ?_, hn.of_match hA.wf rfl hm⟩
+    (by rw [h40, h64]) ?_, hn.of_match hA.wf rfl hm, rfl⟩
   refine ⟨i, ⟨hm.df.trans hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, ?_⟩, hl, fun o ho => ?_⟩
   · exact bytes_kept hso hout fun j hj => out_not_pw hpre r9' (.inr (by
       rw [← h64]; exact (pw_regions (c := mC.toCut) rfl g).2.2.1)) (by
