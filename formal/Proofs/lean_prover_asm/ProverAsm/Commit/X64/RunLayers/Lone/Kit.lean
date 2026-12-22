@@ -20,7 +20,8 @@ slot are neither, so they keep their entry bytes (`cell_same`).
 namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers
+open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
+open LeanVM.Parameters
 
 set_option Elab.async false
 
@@ -118,6 +119,60 @@ theorem and31 (x : BitVec 64) : (x &&& BitVec.ofNat 64 31).toNat = x.toNat % 32 
 theorem not_inRange_of {b x : BitVec 64} {n : Nat} (hnw : b.toNat + n ≤ 2 ^ 64)
     (h : x.toNat < b.toNat ∨ b.toNat + n ≤ x.toNat) : ¬InRange b n x := by
   rw [inRange_iff hnw]; omega
+
+
+/-! ## Transport -/
+
+/-- `d'` holds `d`'s `n` bytes from `a`. -/
+def Agree (d d' : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
+  ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
+
+theorem Agree.shift {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Agree d d' a n) {o m : Nat}
+    (hm : o + m ≤ n) : Agree d d' (a + BitVec.ofNat 64 o) m := fun i hi => by
+  rw [addr_add]; exact h (o + i) (by omega)
+
+theorem _root_.NativeRustcX64.BytesAt.agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
+    (ha : Agree d d' a bs.length) : BytesAt d' a bs := fun i hi => (ha i hi).trans (h i hi)
+
+theorem length_wordBytes (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
+  simp [LeanVM.Protocol.KeccakHash.wordBytes]
+
+theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons, K.toBytes,
+      length_wordBytes]
+    omega
+
+theorem length_nttTables (dim : Nat) : (nttTables dim).length = 768 * dim := by
+  simp only [nttTables, nttTable, List.length_flatMap, List.length_map, List.length_range,
+    List.map_const', List.sum_replicate, smul_eq_mul]
+  omega
+
+theorem _root_.ProverAsm.Statement.Commit.UsizeAt.agree {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : UsizeAt d a n) (ha : Agree d d' a 8) : UsizeAt d' a n :=
+  ⟨h.1, BytesAt.agree h.2 (by rw [length_wordBytes]; exact ha)⟩
+
+theorem _root_.ProverAsm.Statement.Commit.VecAt.agree {d d' : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p n)
+    (ha : Agree d d' a 24) : VecAt d' a p n := by
+  obtain ⟨cap, h0, h8, h16, h1, h2, h3, h4⟩ := h
+  exact ⟨cap, h0.agree (fun i hi => ha i (by omega)),
+    h8.agree (ha.shift (by omega)), h16.agree (ha.shift (by omega)), h1, h2, h3, h4⟩
+
+/-- **The NTT's table where memory agrees on its three regions.** -/
+theorem _root_.ProverAsm.Statement.Commit.NttAt.agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttAt d p ev tb dim)
+    (ha : ∀ r ∈ nttRegionsL p ev tb dim, Agree d d' r.1 r.2) : NttAt d' p ev tb dim := by
+  obtain ⟨⟨hv, hk1, hk2⟩, hv2, hk3, hk4⟩ := h
+  have hp := ha (p, nttBytes) (by simp [nttRegionsL])
+  have he := ha (ev, 8 * (nttEvals dim).length) (by simp [nttRegionsL])
+  have ht := ha (tb, tableBytes * dim) (by simp [nttRegionsL])
+  dsimp only [nttBytes] at hp he ht
+  refine ⟨⟨hv.agree (fun i hi => hp i (by omega)), hk1,
+      hk2.agree (by rw [length_flatMap_toBytes]; exact he)⟩,
+    hv2.agree (hp.shift (by omega)), hk3, hk4.agree (by
+      rw [length_flatMap_toBytes, length_nttTables]
+      intro i hi; exact ht i (by simp only [tableBytes]; omega))⟩
 
 /-! ## The facts every cut carries -/
 

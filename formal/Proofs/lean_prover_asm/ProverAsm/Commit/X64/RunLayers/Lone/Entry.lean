@@ -43,8 +43,15 @@ theorem pre_parts (h : LonePre S a m0) :
     TablesAtL m0 S (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
     GotAt m0 S [(a.blk, 8 * a.be)] ["memcpy"] ∧
     Mapped m0.dmem a.blk (8 * a.be) ∧ OffStackL m0 S a.blk (8 * a.be) := by
-  obtain ⟨h1, -, h3, h4, h5, h6, h7, -, h9, -, h11, -, -, -, -, -, h17, h18, -⟩ := h
+  obtain ⟨h1, -, h3, h4, h5, h6, h7, -, h9, -, h11, -, -, -, -, -, -, -, -, -, h17, h18, -⟩ := h
   exact ⟨h1, h3, h4, h5, h6, h7, h9, h11, h17, h18⟩
+
+/-- `LonePre`'s numbers. -/
+theorem pre_nums (h : LonePre S a m0) :
+    a.N ≤ 63 ∧ a.layer < a.N ∧ a.sub * a.nb + a.b < 2 ^ a.layer ∧ a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧
+      a.half < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧ (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (h : LonePre S a m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=

@@ -15,7 +15,7 @@ public import Bridge.ProverAsm.Statement.Commit.Spec
 (`layersShuffleBytes`). This base has neither, and its `Statement/Commit/X64.lean` and `Runtime/Libc.lean` do not build on
 the union Kraken (`Runtime/Pool.lean`'s `label`); this module copies what the proof needs on the union
 Kraken (`Kraken.label!`), to be replaced by the statement's at the merge: `TwiddleSpecT` is
-`prover-fv/a`'s `TwiddleSpec`, `MemcpySpecDf` its `MemcpySpec`, and `twiddleLabelL`, `OffStackL`,
+`prover-fv/a`'s `TwiddleSpec` with the direction flag kept, `MemcpySpecDf` its `MemcpySpec`, and `twiddleLabelL`, `OffStackL`,
 `nttRegionsL`, `TableAtL`, `TablesAtL`, `twiddleTablesL` its `twiddleLabel`, `OffStack`,
 `nttRegions`, `TableAt`, `TablesAt`, `twiddleTables`.
 
@@ -85,10 +85,11 @@ def TwiddlePreT (dim layer block : Nat) (m : MachineData) : Prop :=
 
 end
 
-/-- `prover-fv/a`'s `TwiddlePost`. -/
+/-- `prover-fv/a`'s `TwiddlePost`, with the direction flag kept (`m'.df = m.df`), which
+`prover-fv/a`'s lacks and the closures need: they call `memcpy` after `twiddle`. -/
 def TwiddlePostL (dim layer block : Nat) (m m' : MachineData) : Prop :=
   reg m' .rax = (twiddleOf dim layer block).lane.toBitVec ∧
-    SameOutside m.dmem m'.dmem (scratch m twiddleStackL) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (scratch m twiddleStackL) ∧ Saved m m' ∧ m'.df = m.df
 
 /-- `prover-fv/a`'s `TwiddleSpec`. -/
 def TwiddleSpecT [Host] : Prop :=
@@ -177,7 +178,8 @@ def TablesApart (p : BitVec 64) (n : Nat) (ts : List (Label × List UInt8)) : Pr
 /-- The lone-layer closure's entry, with `S` bytes of stack: the direction flag clear, RSP `8` modulo
 `16`; RDI the captures, RSI the block; the captures' words (`src`'s length only when there is a
 source), their regions off the stack and apart from the block; the table of `standard(N)` and `twiddle`'s data as `twiddle` needs them for
-`twiddle(layer, sub · num_blocks + b)`; the shuffle table; `memcpy`'s GOT slot; the block, of
+`twiddle(layer, sub · num_blocks + b)`; `sub`, `num_blocks`, `block_size_half` and `num_ntts` words;
+the shuffle table; `memcpy`'s GOT slot; the block, of
 `2 · half` rows of `n` words, in the buffer, off the stack; the source's block, apart from it. -/
 def LonePre (S : Nat) (a : LoneArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
@@ -190,6 +192,7 @@ def LonePre (S : Nat) (a : LoneArgs) (m : MachineData) : Prop :=
   TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer < a.N ∧ a.sub * a.nb + a.b < 2 ^ a.layer ∧
+  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.half < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
   Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
   (match a.src with
