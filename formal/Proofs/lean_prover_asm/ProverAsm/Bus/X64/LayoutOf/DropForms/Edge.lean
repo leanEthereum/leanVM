@@ -151,6 +151,34 @@ theorem fresh_node (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' :
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨by rw [hborn]; simp, by rw [hro]; simp, hsz.1, t, ht, 0, by omega, by rw [hx, BitVec.add_zero]⟩
 
+/-- **A node and an entry's key, new at a cut** `B` whose regions 2 and 3 they are (born,
+read-only): the first 544 bytes of the tree block `t`, 24 bytes at `o` of the tree block `u`. -/
+theorem fresh_key (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' : Nat → BitVec 64}
+    {d : MachineData} (hk : Kept m0.dmem d.dmem) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80)
+    (hrs : B.rs = [(17, 88), (18, 8), (19, 544), (30, 24)]) (hborn : B.born = [2, 3])
+    (hro : B.ro = [1, 2, 3]) {t u : BitVec 64 × Nat} (ht : t ∈ treeBlocks ns) (h19 : g' 19 = t.1)
+    (h544 : 544 ≤ t.2) (hu : u ∈ treeBlocks ns) {o : Nat} (h30 : g' 30 = off u.1 o) (ho : o + 24 ≤ u.2)
+    {p : Nat} (hp : 2 ≤ p) : Fresh2 m0 d (Out 80 (treeBlocks ns) σ0 S m0) B g' p := by
+  refine fresh_tree hpre hS hk (by rw [Cut.regions_get, hrs]; simp [h17])
+    (fun r hr hnr => ?_) fun r hr b n hb => ?_
+  · rw [hrs] at hr
+    rw [hro] at hnr
+    simp only [List.length_cons, List.length_nil] at hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnr
+    omega
+  · have hr4 : r < 4 := by have := regions_lt (B := B.toCut) hb; rw [hrs] at this; simpa using this
+    rw [Cut.regions_get, hrs] at hb
+    rcases (show r = 2 ∨ r = 3 by omega) with rfl | rfl
+    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+        Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨by rw [hborn]; simp, by rw [hro]; simp, by decide, t, ht, 0, by omega,
+        by rw [h19, BitVec.add_zero]⟩
+    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+        Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨by rw [hborn]; simp, by rw [hro]; simp, by decide, u, hu, o, ho, h30⟩
+
 end
 
 end

@@ -91,14 +91,15 @@ def PRt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-! ### An entry's key -/
 
-/-- `kl`, `kn`: the entry `k` handed out, its node (19 in a leaf, else 25), its index (24), `3 ·`
-it (31), its key (30, region 3); the front after it at the leaf (19) and the index (28 in a leaf,
-else `0`). -/
+/-- `kl`, `kn`: the entry `k` handed out, its node (19 in a leaf, else 25, a live block of at least
+544 bytes), its index (24), `3 ·` it (31), its key (30, region 3); the front after it at the leaf
+(19) and the index (28 in a leaf, else `0`). -/
 def PKey (inLeaf : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i n h k, TreeAt rt σ0 m0 fs ns i n h (k + 1) k [] g d ∧ Left n k g ∧
     (kvAt n h k).1 = g (if inLeaf then 19 else 25) ∧ (kvAt n h k).2.2 = (g 24).toNat ∧
     (inLeaf = true ↔ (kvAt n h k).2.1 = 0) ∧ (g 31).toNat = 3 * (g 24).toNat ∧
     g 30 = off (g (if inLeaf then 19 else 25)) (8 + 24 * (g 24).toNat) ∧
+    (∃ sz, 544 ≤ sz ∧ (g (if inLeaf then 19 else 25), sz) ∈ restBlocks n (k + 1)) ∧
     frontEdge n (k + 1) = (g 19, if inLeaf then (g 28).toNat else 0)
 
 /-- `kf`: the `free` of the entry `k`'s key's buffer (32); the front at the leaf (19) and the index

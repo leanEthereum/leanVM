@@ -278,6 +278,14 @@ theorem zext16 {v : Nat} (hv : v < 2 ^ 16) :
   simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
+/-- `cmpq %rax, %r` with `jae`/`jb` on a zero-extended key count, loaded from region `r`. -/
+theorem ult_len [Kraken.Labels] {env : Env} {x : Sym} {r len : Nat} (hlen : len ≤ 11)
+    (h : env.load r 538 2 = BitVec.ofNat 64 len) :
+    (SBool.cmp .ult .W64 x (.un (.zext .W16) .W32 (.load r 538 2))).eval env =
+      decide ((x.eval env).toNat < len) := by
+  simp only [SBool.eval, Sym.eval, h, zext16 (show len < 2 ^ 16 by omega), cmp_ult, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show len < 2 ^ 64 by omega)]
+
 /-- `cmpl $1`, the low 32 bits of a `usize`. -/
 theorem cmp32_one (v : Nat) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 (v % 2 ^ 32)) (BitVec.ofNat 64 1) = (v % 2 ^ 32 == 1) := by

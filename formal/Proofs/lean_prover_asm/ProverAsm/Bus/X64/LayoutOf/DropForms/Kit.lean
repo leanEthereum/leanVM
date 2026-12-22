@@ -99,18 +99,88 @@ theorem memL_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
   · rw [← hkeep b hb (List.not_mem_nil) i hi]
     exact hso _ fun h => (hfr _ h).2.2.1 (tree_byte hpre (live_tree hp (.inl hb)) hi)
 
+/-- **A live tree block's bytes** at `o` read as at the entry. -/
+theorem keep_tree {L : List (BitVec 64 × Nat)} {d : MachineData} (hM : MemL rt σ0 m0 ns L d)
+    {b : BitVec 64 × Nat} (hb : b ∈ L) {o w : Nat} (ho : o + w ≤ b.2) :
+    ∀ t < w, d.dmem.get? (off b.1 o + BitVec.ofNat 64 t) = m0.dmem.get? (off b.1 o + BitVec.ofNat 64 t) :=
+  fun t ht => by
+    obtain ⟨F, -, -, -, hkeep⟩ := hM
+    have := hkeep b hb List.not_mem_nil (o + t) (by omega)
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+    exact this
+
+/-- **A word of a live tree block**, loaded at a cut whose region `r` starts `o'` into the block. -/
+theorem load_in {L : List (BitVec 64 × Nat)} (hM : MemL rt σ0 m0 ns L st.data)
+    {b : BitVec 64 × Nat} (hb : b ∈ L) {r n o o' v : Nat} (hr : (c.regions g)[r]? = some (off b.1 o', n))
+    (ho : o' + o + 8 ≤ b.2) (h : UsizeAt m0.dmem (off b.1 (o' + o)) v) :
+    (c.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v := by
+  refine load_usize ?_
+  rw [base_of (env := c.envAt k g st.data) hr, show off b.1 o' + BitVec.ofNat 64 o = off b.1 (o' + o) by
+    rw [off, off, BitVec.ofNat_add, BitVec.add_assoc]]
+  exact UsizeAt.of_eq h (keep_tree hM hb ho)
+
 /-- **A word of a live tree block**, loaded at a cut whose region `r` is the block from `o`. -/
 theorem load_tree {L : List (BitVec 64 × Nat)} (hM : MemL rt σ0 m0 ns L st.data)
     {b : BitVec 64 × Nat} (hb : b ∈ L) {r n o v : Nat} (hr : (c.regions g)[r]? = some (b.1, n))
     (ho : o + 8 ≤ b.2) (h : UsizeAt m0.dmem (off b.1 o) v) :
-    (c.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v := by
-  obtain ⟨F, -, -, -, hkeep⟩ := hM
-  refine load_usize ?_
+    (c.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v :=
+  load_in (o' := 0) hM hb (by rw [off, BitVec.add_zero]; exact hr) (by omega) (by rw [Nat.zero_add]; exact h)
+
+/-- **A node's key count**, a 2-byte word at 538 of a live tree block, region `r` at the cut. -/
+theorem load_len {L : List (BitVec 64 × Nat)} (hM : MemL rt σ0 m0 ns L st.data)
+    {b : BitVec 64 × Nat} (hb : b ∈ L) {r n : Nat} (hr : (c.regions g)[r]? = some (b.1, n))
+    (ho : 540 ≤ b.2) {len : Nat} (hlen : len ≤ 11) (h : WordAt m0.dmem (off b.1 538) 2 len) :
+    (c.envAt k g st.data).load r 538 2 = BitVec.ofNat 64 len := by
+  refine DyingNext.load_word (by decide) ?_ (by omega)
   rw [base_of (env := c.envAt k g st.data) hr]
-  refine UsizeAt.of_eq h fun t ht => ?_
-  have := hkeep b hb List.not_mem_nil (o + t) (by omega)
-  rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
-  exact this
+  exact WordAt.of_agree h (keep_tree hM hb (o := 538) (w := 2) (by omega))
+
+end
+
+/-! ## Values of a leaf -/
+
+/-- `x + 2 · x` (`leaq (%r,%r,2)`) is `3 · x`. -/
+theorem three_of (x : BitVec 64) : x + x * 2#64 = BitVec.ofNat 64 (3 * x.toNat) := by
+  rw [BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.mul_comm (BitVec.ofNat 64 3)]
+  have h3 : x * 3#64 = x * 1#64 + x * 2#64 := by rw [← BitVec.mul_add]; rfl
+  rw [h3, BitVec.mul_one]
+
+/-- **The key at index `X`** of a node at `b`: `8 + (b + 3 · X · 8)`. -/
+theorem key_off (b : BitVec 64) (X : Nat) :
+    8#64 + (b + BitVec.ofNat 64 (3 * X) * 8#64) = off b (8 + 24 * X) := by
+  rw [← BitVec.ofNat_mul, show 3 * X * 8 = 24 * X by omega, off, BitVec.ofNat_add]
+  ac_rfl
+
+section
+variable [Kraken.Labels] {env : Env}
+
+/-- `cmpq $0` with `je`. -/
+theorem c_eq0 {x : Sym} : (SBool.cmp .eq .W64 x (.lit 0)).eval env = decide ((x.eval env).toNat = 0) := by
+  simp only [SBool.eval, Sym.eval, DyingNext.cmp_eq]
+  by_cases h : (x.eval env).toNat = 0
+  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
+  · rw [decide_eq_false h, beq_eq_false_iff_ne]; exact fun he => h (by rw [he]; rfl)
+
+/-- A region's base, through a pointer. -/
+theorem ptr_eval {r : Nat} {b : BitVec 64} {n : Nat} (h : env.regions[r]? = some (b, n)) :
+    (Sym.ptr r 0).eval env = b := by
+  show env.base r + BitVec.ofInt 64 0 = b
+  rw [Env.base_eq h]
+  exact BitVec.add_zero _
+
+/-- **The key region's aliases**, its base 8 past the key's address. -/
+theorem key_alias {node : Sym} (h3 : env.base 3 = 8#64 + (keyAt node).eval env) :
+    ∀ q ∈ keyAl node, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  intro q hq
+  simp only [keyAl, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · dsimp only
+    rw [h3, BitVec.add_comm 8#64, BitVec.add_assoc,
+      show 8#64 + BitVec.ofInt 64 (-8) = 0#64 by decide, BitVec.add_zero]
+  · dsimp only
+    rw [h3]
+    simp only [Sym.eval, DyingNext.add_eq]
+    exact (BitVec.add_zero _).symm
 
 end
 

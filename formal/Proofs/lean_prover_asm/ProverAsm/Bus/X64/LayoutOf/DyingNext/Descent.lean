@@ -18,6 +18,7 @@ Shared by `dying_next` and the drop of a `Form` (`drop_glue::<[Form]>`), which i
 namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
 
 open NativeRustcX64 ProverAsm.Statement.Commit ProverAsm.Bus.X64.LayoutTables
+open ProverAsm.Runtime (WordAt)
 
 /-! ## The path's parts -/
 
@@ -106,6 +107,67 @@ decreasing_by
   refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
   simp only [Node.mk.sizeOf_spec]
   omega
+
+/-! ## The path's split -/
+
+/-- A list split after `pre`: its elements before, then `s`. -/
+theorem split_get {α : Type} {l pre post : List α} {s : α} (h : l = pre ++ s :: post) :
+    l[pre.length]? = some s ∧ ∀ j < pre.length, l[j]? = pre[j]? := by
+  subst h
+  refine ⟨by simp, fun j hj => ?_⟩
+  rw [List.getElem?_append_left hj]
+
+theorem split_len {n : Node} {h kk : Nat} {D : DataMem} {pre post : List Step} {s : Step}
+    (hsp : Split D n h kk pre s post) : (path n kk).length = pre.length + 1 + post.length := by
+  rw [hsp.1]; simp; omega
+
+theorem freedTo_pre {n : Node} {k : Nat} {pre post : List Step} {s : Step}
+    (h : path n k = pre ++ s :: post) : freedTo n k pre.length = pre.map Step.blk := by
+  rw [freedTo, h, List.take_append_of_le_length le_rfl, List.take_length]
+
+theorem stepAt_pre {n : Node} {k : Nat} {pre post : List Step} {s : Step}
+    (h : path n k = pre ++ s :: post) : stepAt n k pre.length = s := by
+  unfold stepAt; rw [List.getD_eq_getElem?_getD, (split_get h).1]; rfl
+
+/-- **The front edge's leaf**: the path's node `0`, a leaf of 544 bytes, its key count a word at 538
+and at most eleven; the split: an entry after the edge is the leaf's, else the front climbs. -/
+theorem leaf_facts {d : DataMem} {n : Node} {h kk : Nat} (hF : FrontAt d h none n kk)
+    {pre : List Step} {s : Step} {post : List Step} (hsp : Split d n h kk pre s post) :
+    (stepAt n kk 0).addr = (frontEdge n kk).1 ∧ (stepAt n kk 0).idx = (frontEdge n kk).2 ∧
+      (stepAt n kk 0).size = 544 ∧ (stepAt n kk 0).len ≤ 11 ∧
+      WordAt d (off (stepAt n kk 0).addr 538) 2 (stepAt n kk 0).len ∧
+      ((stepAt n kk 0).idx < (stepAt n kk 0).len → pre = [] ∧ s = stepAt n kk 0) ∧
+      ((stepAt n kk 0).len ≤ (stepAt n kk 0).idx → pre ≠ []) := by
+  obtain ⟨hc, hl, hh, -⟩ := path_chain n h kk none hF
+  have h0 : 0 < (path n kk).length := by omega
+  obtain ⟨hhead, -, -⟩ := chain_get hc 0 h0
+  rw [← stepAt_eq h0] at hhead
+  have hp0 : (path n kk)[0]? = some (stepAt n kk 0) := by
+    rw [stepAt_eq h0, List.getElem?_eq_getElem h0]
+  have hhd : (path n kk).head? = some (stepAt n kk 0) := by
+    rw [List.head?_eq_getElem?]; exact hp0
+  rw [hhd] at hh
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hh
+  obtain ⟨h1, h2, h3⟩ := hh
+  obtain ⟨hpath, hpre', hsl, -⟩ := hsp
+  refine ⟨h1, h2, h3, hhead.1, hhead.2.1, fun hlt => ?_, fun hle hnil => ?_⟩
+  · cases pre with
+    | nil =>
+      have := (split_get hpath).1
+      simp only [List.length_nil] at this
+      rw [hp0] at this
+      exact ⟨rfl, (Option.some.inj this).symm⟩
+    | cons x t =>
+      have hx : x = stepAt n kk 0 := by
+        have := (split_get hpath).2 0 (by simp)
+        rw [hp0] at this; simpa using this.symm
+      have := hpre' x List.mem_cons_self
+      rw [hx] at this; omega
+  · subst hnil
+    have := (split_get hpath).1
+    simp only [List.length_nil] at this
+    rw [hp0, Option.some.injEq] at this
+    rw [this] at hle; omega
 
 /-! ## Descents' nodes -/
 

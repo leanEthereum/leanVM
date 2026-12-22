@@ -139,6 +139,25 @@ theorem inTree_lt {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 
     (hph : ph' < ph) : inTree g' e ph' < inTree g e ph := by
   unfold inTree; rw [h4, h20]; omega
 
+/-- Fewer entries left in the same tree, the form the same, is below. -/
+theorem inTree_lt_e {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e e' ph ph' : Nat}
+    (he : e' < e) (hph : ph' < entB) : inTree g' e' ph' < inTree g e ph := by
+  have : e' * entB + entB ≤ e * entB := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ he
+  unfold inTree
+  rw [h4, h20]
+  omega
+
+/-- A phase `a` of the eight, its steps below `phB`, is within an entry's block. -/
+theorem phase_lt {a q : Nat} (ha : a < 8) (hq : q < phB) : a * phB + q < entB := by
+  have h1 := phase_ok
+  have h2 : a * phB + phB ≤ 8 * phB := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ ha
+  omega
+
+/-- A climb's phase `a` is within an entry's block. -/
+theorem climbs_lt {a p q : Nat} (ha : a < 8) (hq : q ≤ 3) : a * phB + 4 * (2 ^ 64 - p) + q < entB := by
+  have := phase_lt ha (climb_lt p hq)
+  omega
+
 /-- **A tree cut's measure is below its form's root** (`fo`), at most `2^64` entries left. -/
 theorem tree_lt_fo {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e ph : Nat}
     (he : e ≤ 2 ^ 64) (hph : ph < 8 * phB) :
