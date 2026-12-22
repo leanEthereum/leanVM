@@ -54,6 +54,7 @@ defaultTargets = [
   "ProverX64V3ClmulPool",
   "ProverAsmCommitX64",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulNtt",
   "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
@@ -547,6 +548,13 @@ globs = ["ProverX64V3Clmul.Calib.+"]
 name = "ProverX64V3ClmulField"
 roots = []
 globs = ["ProverX64V3Clmul.Field.+"]
+
+# The `x86v3clmul` prover pin's NTT drivers' callees (`AdditiveNttF64::transform`'s `Stage::fill`, …)
+# against `ProverAsm.Model.Ntt`'s models, with the symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulNtt"
+roots = []
+globs = ["ProverX64V3Clmul.Ntt.+"]
 
 # The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
 # input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
