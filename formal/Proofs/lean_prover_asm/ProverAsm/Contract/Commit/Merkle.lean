@@ -124,7 +124,7 @@ def NewPost (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords da
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (label newLabel)
+  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (Kraken.label! newLabel)
     (NewPre rt S σ numLeaves rowWords dataWords leafWords)
     (NewPost rt S σ lanes numLeaves rowWords dataWords leafWords)
 
@@ -153,7 +153,7 @@ def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np 
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp first xs, SpecOrStop (label absorbLabel)
+  ∀ σ st np up ups fp first xs, SpecOrStop (Kraken.label! absorbLabel)
     (AbsorbPre rt S lanes σ st np up ups fp first xs) (AbsorbPost rt S lanes σ st np up ups fp first xs)
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
@@ -177,7 +177,7 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
 
 /-- **`complete`'s contract.** -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (label completeLabel)
+  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
@@ -210,7 +210,7 @@ def FinishPost (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : B
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp, SpecOrStop (label finishLabel)
+  ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel)
     (FinishPre rt S lanes σ st np up ups fp) (FinishPost rt S σ st np up ups fp)
 
 /-- The stacks of the builder's entry points. -/

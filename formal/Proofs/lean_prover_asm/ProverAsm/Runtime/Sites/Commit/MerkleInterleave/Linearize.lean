@@ -8,9 +8,9 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Run
 The Merkle builder's absorbs run inside the deep pass's claims (`Commit/Merkle.lean`): task `i` of a
 dispatch absorbs block `first + i`, in the atomic steps of `absorbStep` (`claimSteps`, `130` steps a
 task, a finished task's extra steps doing nothing). The claims are not race-free: a unit's last
-arrival climbs nodes the other arrivals wrote. They are linearizable (`Linearizable`, with `Pre`
-the start of a dispatch and `Same` the same builder): every interleaving of the workers' steps ends
-with the builder of the claims run whole in index order (`linearizable`), which is `absorbAll` over
+arrival climbs nodes the other arrivals wrote. Every interleaving of the workers' steps (`modelWorkers`)
+ends with the builder of the claims run whole in index order (`interleaving_eq`; `Sim.lean` states
+it as the pool contract's `Linearizable`, `model_linearizable`), which is `absorbAll` over
 the dispatch's blocks in index order (`interleaved_absorbAll`), so a dispatch over every block of a
 new builder finishes to `buildTreeM`'s tree (`interleaved_finish`). A dispatch's end starts the next,
 its blocks begun and the others untouched (`interleaved_run`), so two dispatches over disjoint halves
@@ -148,6 +148,11 @@ variable (cx : Ctx)
 def claimSteps (first : Nat) (c : Claim) : List (Conf → Conf) :=
   (claimLabels first c).map cx.advStep
 
+/-- Each worker's steps, given the tiling `cs`: its claims' in index order, on the configuration
+(the model's tasks keep their places in it, so they need no claim-local state). -/
+def modelWorkers (first T : Nat) (cs : List Claim) : List (List (Conf → Conf)) :=
+  (List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap (cx.claimSteps first)
+
 variable {cx}
 
 theorem runSteps_map : ∀ (ℓ : List Nat) (x : Conf), runSteps (ℓ.map cx.advStep) x = cx.runLabels ℓ x
@@ -178,12 +183,12 @@ theorem tiling_labels {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs
 
 /-- An interleaving of the claims' steps is the steps of a permutation of their tasks' labels. -/
 theorem interleaving_labels {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs)
-    {ι : List (Conf → Conf)} (hι : Interleaving (workerSteps (cx.claimSteps first) T cs) ι) :
+    {ι : List (Conf → Conf)} (hι : Interleaving (cx.modelWorkers first T cs) ι) :
     ∃ ι' : List Nat, ι = ι'.map cx.advStep ∧ ι'.Perm (cs.flatMap (claimLabels first)) := by
-  have hw : workerSteps (cx.claimSteps first) T cs =
+  have hw : cx.modelWorkers first T cs =
       ((List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap (claimLabels first)).map
         (List.map cx.advStep) := by
-    simp only [workerSteps, List.map_map, Function.comp_def, List.map_flatMap]
+    simp only [modelWorkers, List.map_map, Function.comp_def, List.map_flatMap]
     rfl
   rw [hw] at hι
   obtain ⟨ι', hι', rfl⟩ := Interleaving.of_map _ hι
@@ -198,24 +203,13 @@ theorem interleaving_labels {first T c n : Nat} {cs : List Claim} (ht : Tiles T 
 /-- **Every interleaving ends with the builder of the claims in index order**, from a dispatch's
 start. -/
 theorem interleaving_eq {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs) {ι : List (Conf → Conf)}
-    (hι : Interleaving (workerSteps (cx.claimSteps first) T cs) ι) {x : Conf} (hx : cx.Pre x) :
+    (hι : Interleaving (cx.modelWorkers first T cs) ι) {x : Conf} (hx : cx.Pre x) :
     (runSteps ι x).1 = (cx.runLabels (cs.flatMap (claimLabels first)) x).1 := by
   obtain ⟨ι', rfl, hp⟩ := interleaving_labels ht hι
   rw [runSteps_map]
   refine runLabels_perm hx hp fun t ↦ ?_
   rw [hp.count_eq, tiling_labels ht]
   exact labels_count first (List.nodup_range' 1 (by decide)) t
-
-/-- **The deep pass's absorbs are linearizable**: from a dispatch's start, every interleaving of the
-workers' steps, for every tiling, ends with the builder of the claims run whole in index order. -/
-theorem linearizable (first T : Nat) :
-    Linearizable cx.Pre (fun a b ↦ a.1 = b.1) (cx.claimSteps first)
-      (fun c ↦ runSteps (cx.claimSteps first c)) T := by
-  refine ⟨fun _ _ ↦ rfl, fun c n cs ht ι hι d hd ↦ ⟨cs, List.Perm.refl cs, ?_⟩⟩
-  show (runSteps ι d).1 = _
-  rw [interleaving_eq ht hι hd, ← runSteps_flatMap (fun _ _ ↦ rfl) cs d]
-  show _ = (runSteps (cs.flatMap fun c ↦ (claimLabels first c).map cx.advStep) d).1
-  rw [← List.map_flatMap, runSteps_map]
 
 /-! ## The builder they leave -/
 
@@ -227,7 +221,7 @@ theorem runLabels_runTrace : ∀ (ℓ : List Nat) (st : Builder) (pcs : Nat → 
 /-- **Every interleaving leaves `absorbAll` over the dispatch's blocks in index order**, from a
 dispatch's start whose blocks `first + i`, `c ≤ i < n`, are not absorbed yet. -/
 theorem interleaved_absorbAll {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs)
-    {ι : List (Conf → Conf)} (hι : Interleaving (workerSteps (cx.claimSteps first) T cs) ι)
+    {ι : List (Conf → Conf)} (hι : Interleaving (cx.modelWorkers first T cs) ι)
     {x : Conf} {B0 : Nat → Bool} {φ0 : Nat → Nat → GS} (hR : cx.Run x B0 (fun _ ↦ 0) B0 φ0)
     (hblk : ∀ i, c ≤ i → i < n → first + i < cx.G0 ∧ B0 (first + i) = false) :
     (runSteps ι x).1 =
@@ -252,7 +246,7 @@ interleaving of a dispatch over the tasks `[0, n)` (blocks `first + i`) ends at 
 with those blocks begun too. Steps of a task touch no other task's place, so a block that no task of
 the dispatch absorbs is still unabsorbed. -/
 theorem interleaved_run {first T n : Nat} {cs : List Claim} (ht : Tiles T 0 n cs)
-    {ι : List (Conf → Conf)} (hι : Interleaving (workerSteps (cx.claimSteps first) T cs) ι)
+    {ι : List (Conf → Conf)} (hι : Interleaving (cx.modelWorkers first T cs) ι)
     {x : Conf} {B0 : Nat → Bool} {φ0 : Nat → Nat → GS} (hR : cx.Run x B0 (fun _ ↦ 0) B0 φ0) :
     ∃ φ1, cx.Run (runSteps ι x)
       (fun t ↦ B0 t || (decide (t < cx.G0) && decide (t ∈ (List.range n).map (first + ·))))
@@ -302,8 +296,8 @@ theorem interleaved_finish₂ (rowWords dataWords leafWords : Nat)
       (List.range cx.G0))
     {cs₁ cs₂ : List Claim} (ht₁ : Tiles T₁ 0 n₁ cs₁) (ht₂ : Tiles T₂ 0 n₂ cs₂)
     {ι₁ ι₂ : List (Conf → Conf)}
-    (hι₁ : Interleaving (workerSteps (cx.claimSteps first₁) T₁ cs₁) ι₁)
-    (hι₂ : Interleaving (workerSteps (cx.claimSteps first₂) T₂ cs₂) ι₂) :
+    (hι₁ : Interleaving (cx.modelWorkers first₁ T₁ cs₁) ι₁)
+    (hι₂ : Interleaving (cx.modelWorkers first₂ T₂ cs₂) ι₂) :
     ∃ t, (runSteps ι₂ (runSteps ι₁ (Builder.new (2 ^ cx.sh.h) rowWords dataWords leafWords
         cx.sh.lanes, cx.initPcs))).1.finish = some t ∧
       t.root = (Id.run (buildTreeM (m := Id) cx.π cx.sh.h cx.word)).root ∧
@@ -344,7 +338,7 @@ theorem interleaved_finish (rowWords dataWords leafWords : Nat)
     (hlh : cx.lh = LeafHasher.new (8 * rowWords) (8 * dataWords) (8 * leafWords))
     (hcutb : cutFrom ≤ 2 ^ cx.sh.h → cutLevels ≤ cx.sh.b)
     {T : Nat} {cs : List Claim} (ht : Tiles T 0 cx.G0 cs) {ι : List (Conf → Conf)}
-    (hι : Interleaving (workerSteps (cx.claimSteps 0) T cs) ι) :
+    (hι : Interleaving (cx.modelWorkers 0 T cs) ι) :
     ∃ t, (runSteps ι (Builder.new (2 ^ cx.sh.h) rowWords dataWords leafWords cx.sh.lanes,
         cx.initPcs)).1.finish = some t ∧
       t.root = (Id.run (buildTreeM (m := Id) cx.π cx.sh.h cx.word)).root ∧

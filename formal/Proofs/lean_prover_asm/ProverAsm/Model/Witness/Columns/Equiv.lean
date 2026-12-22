@@ -241,8 +241,9 @@ theorem get_replicate_none (q s n m : Nat) (buf : Buf) (p : Nat) :
 /-- **The witness build is the specification's**: at the verifier's layout `L` of the rows' sizes,
 with every table's column `fill t i` the one `colsOf` holds and the run's data agreeing with the
 rows, `build` succeeds at every chunk size `chunk` of the memory fill's parallel loop, its columns
-(`Witness::columns`) are `colsOf`'s, and the specification's stack is its committed words
-zero-padded to `2^stackLog`. -/
+(`Witness::columns`) are `colsOf`'s, the specification's stack is its committed words
+zero-padded to `2^stackLog`, and those are the layout's `stackLanes` lanes of `2^(stackLog - 6)`
+words. -/
 theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List K) (L : Layout)
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
@@ -252,7 +253,8 @@ theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List
     ∃ w, build chunk fill r (StackLayout.ofLayout L) = some w ∧
       w.columns (StackLayout.ofLayout L) = colsOf img acc L.tableLogHeights ∧
       stackArray L (colsOf img acc L.tableLogHeights) =
-        w.q ++ Array.replicate (2 ^ L.stackLog - w.q.size) 0 := by
+        w.q ++ Array.replicate (2 ^ L.stackLog - w.q.size) 0 ∧
+      w.q.size = L.stackLanes <<< (L.stackLog - 6) := by
   obtain ⟨hκ, hmin, h6, hsteps, hpl, hlog, hsl, hPle, hlanes⟩ := layout_facts hL
   subst hκ
   obtain ⟨hPq, hqle⟩ := committed_bounds _ _ hsl hPle
@@ -596,7 +598,8 @@ theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List
   have hqs : placedTotal (kappasOf L) ≤ (bE.q.map (·.getD 0)).size := by rw [Array.size_map, hqsz]; exact hPq
   refine ⟨_, rfl, columns_eq L acc hpl hlog hmem hbc img _ _ _ hqs hqv' (by simp [hws])
     (fun w hw ↦ ?_) (by simp [his]) (fun v hv ↦ ?_),
-    stack_eq L acc hpl hlog hmem hbc img _ hqs (by rw [Array.size_map, hqsz]; exact hqle) hqv'⟩
+    stack_eq L acc hpl hlog hmem hbc img _ hqs (by rw [Array.size_map, hqsz]; exact hqle) hqv',
+    by rw [Array.size_map, hqsz]⟩
   · rw [Array.getD_eq_getD_getElem?, Array.getElem?_map,
       Array.getElem?_eq_getElem (show w < bE.words.size by rw [hws, keccakOutputWords_eq]; exact hw)]
     rw [← hword w hw, Array.getD_eq_getD_getElem?,
