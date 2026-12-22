@@ -235,6 +235,28 @@ def keccakPlacedRs (place : List Nat) (base : FormRs) (k : Nat) : FormRs :=
     let form := form.add (prod fl (keccakOutRs + k) 0)
     form.add (FormRs.sum ((keccakPlaceLimbRs c k).map (prod fl · 0)))) base
 
+theorem layoutLimbRs_sorted (even odd : Option Nat) (flag : Nat) (missing : Option Nat) :
+    (layoutLimbRs even odd flag missing).Sorted := by
+  unfold layoutLimbRs
+  dsimp only
+  split
+  · split
+    · exact constant_sorted _
+    · exact col_sorted _ _
+  · exact FormRs.sum_sorted _
+
+theorem keccakLimbRs_sorted (cell inOdd val fill : Nat) (e o : Option Nat) (high : Bool) :
+    (keccakLimbRs cell inOdd val fill e o high).Sorted :=
+  FormRs.add_sorted (layoutLimbRs_sorted _ _ _ _) _
+
+theorem keccakPlacedRs_sorted (place : List Nat) {base : FormRs} (hb : base.Sorted) (k : Nat) :
+    (keccakPlacedRs place base k).Sorted := by
+  unfold keccakPlacedRs
+  generalize (place.zipIdx.filter fun (_, c) ↦ k < 2 * placedCellsRs (2 * c)) = l
+  induction l generalizing base with
+  | nil => exact hb
+  | cons x rest ih => exact ih (FormRs.add_sorted (FormRs.add_sorted hb _) _)
+
 def flushesKeccakRs : FlushesRs :=
   let c := colIndex keccakHeadRs
   let pc := c "pc"

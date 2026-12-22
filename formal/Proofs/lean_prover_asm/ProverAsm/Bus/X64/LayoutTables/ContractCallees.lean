@@ -92,14 +92,15 @@ every call reaching it is `<Form as Add>::add` (`crates/verifier/src/layout.rs:5
 and LLVM dropped the argument: the three call sites (`.Ltmp28329` in `Form::add`, `.Ltmp28000` in
 `flushes_keccak`'s closure, `.Ltmp28210` in `flushes_arith`) set RDI and RSI only, and the body multiplies each
 coefficient by `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51` (`E::ONE`). `RtPre`, the direction flag clear; RDI the
-form `self` holding `f` (tree `tf`), RSI the form `other` holding `g` (tree `tg`); the trees' blocks live; `self`,
+form `self` holding `f` (tree `tf`), sorted (`FormRs.Sorted`: the search assumes a search tree; every form the
+model builds is, `FormRs.sum_sorted`), RSI the form `other` holding `g` (tree `tg`); the trees' blocks live; `self`,
 `other`, the stack and the trees' blocks pairwise apart, `self` none of the runtime's and apart from its GOT
 slots, `other`'s bytes not the runtime's; `E::ONE` and `clmul`'s and `E::square`'s constants, apart from `self`. -/
 def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m : MachineData) :
     Prop :=
   let rs := [(reg m .rdi, 24), (reg m .rsi, 24)]
   let blocks := formBlocks tf ++ formBlocks tg
-  RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem (reg m .rdi) f tf ∧ FormAt m.dmem (reg m .rsi) g tg ∧
+  RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem (reg m .rdi) f tf ∧ f.Sorted ∧ FormAt m.dmem (reg m .rsi) g tg ∧
     BlocksLive σ m.dmem blocks ∧
     (∀ r ∈ rs, Mapped m.dmem r.1 r.2) ∧ GotApart (reg m .rdi) 24 ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧
