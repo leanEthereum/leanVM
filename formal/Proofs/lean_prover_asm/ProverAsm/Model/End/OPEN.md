@@ -11,8 +11,12 @@
 | `OpCountsAgree t` | `ProverAsm/Model/End/Count.lean:113` | the specification's replay (`runSteps`) of `t` has `t.opcodeCount .keccak` `KECCAK` steps; proved in `Proofs/lean_vm/LeanVM/Prover/Witness.lean` (`runSteps_eq`, `opCount_traceSteps`), which `lean_prover_asm` does not require | integration (Main) | none |
 | `ModelsA C blk toBal stacked leaves mle threads nLanes chunkOf` | `ProverAsm/Model/OrchA/Stages.lean:33` | the callees are lane A's models; the obligations are `blocks`, `build : BuildKeepsLayout`, `mle : MleSpec` | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `LayoutFits C program exec` | `ProverAsm/Model/End/Prove.lean:67` | `layout_of`'s stack has at most `2^maxLogStack` words | lane A, OrchGlueA | `prover-fv/a-orchglue` |
-| `RunA C stacked leaves threads prog t W program exec w ρ` | `ProverAsm/Model/OrchA/Stages.lean:52` | the run's sizes (`logBytecode`, `logMem`, `rows`), the witness build's columns and stack (`cols`, `stack`), `bytecode`, `ladder`, `aligned`, and the open models of lane A (`leaves`, `busFollows`, `deg`, `tableFollows`, `project`) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
+| `RunARest C leaves threads prog t W exec w ρ` | `ProverAsm/Model/End/Shim.lean` | `RunA` (`ProverAsm/Model/OrchA/Stages.lean:52`) without `logBytecode` and `bytecode`, which `modelProve_eq_specProve_shim` discharges on the shim's program: the run's sizes (`logMem`, `rows`), the witness build's columns and stack (`cols`, `stack`), `ladder`, `aligned`, and the open models of lane A (`leaves`, `busFollows`, `deg`, `tableFollows`, `project`) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:119` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
+
+## The shim's program
+
+`ProverAsm.Model.End.modelProve_eq_specProve_shim` (`ProverAsm/Model/End/Shim.lean`) is the end theorem with the program the shim's (`Shim.Program`), `stacked := shimStacked` (`Program::stacked` as `K` words) and `logBytecode := log2_strict(program.decoded.prog.len())` (hypothesis `hlogB` on the executor's callees). `RunA`'s `logBytecode` and `bytecode` are discharged from the program `start` returns (`hstack`, `hlog`: the two last conjuncts of `Shim.start_inputAt`, from `stackBytecode_map` and `log2Strict_eq`) and the witness's layout (`Bus.Balance.witness_layout`). What stays open is that `program` is the one `start` returns for the input (`hex`'s `program`).
 
 ## The bytes and the failures
 
