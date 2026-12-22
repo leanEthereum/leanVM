@@ -59,6 +59,8 @@ inductive UnOp
   | bytes (t n : Nat)
   /-- The set bits (`POPCNT`) and the leading zeros (`LZCNT`) of the low bits of the width. -/
   | popcnt | clz
+  /-- The trailing zeros (`TZCNT`) of the low bits of the width. -/
+  | ctz
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/
