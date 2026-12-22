@@ -22,7 +22,7 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
-  empty proof, RBP and R13 nonzero frame words;
+  empty proof, RBP and R13 nonzero frame words, the `tls_index` at `0x67000` and `IN_TASK` at `0x37100`;
 - `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar, the `tls_index` at
   `0x67000` and `IN_TASK` at `0x37100`;
 - `mleEval_pre`: `MleEvalPre` of the same table and point, `2 = 2^1` words, the path through `fold_low_k`;
@@ -1086,6 +1086,20 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 
 /-! ## `ood_sample` -/
 
+/-- The `tls_index` at `0x67000`: mapped, its offset word `0`. -/
+theorem tlsIndex_m : Mapped dm 0x67000 16 ∧ WordAt dm (0x67000 + 8#64) 8 0 :=
+  ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
+    mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
+
+/-- `IN_TASK` at `sc + 0x100` is clear. -/
+theorem inTask_m : WordAt dm (scr.tbs 0 + 0x100) 1 0 := by
+  rw [show scr.tbs 0 + (0x100 : BitVec 64) = (0x37100 : BitVec 64) by decide]
+  exact ⟨mapped_of (hold 107 (by decide)) 1 (by decide), (word0 107 (by decide) 1 (by decide)).trans (by decide)⟩
+
+/-- `WORKER_ID` at `0x6000` holds worker `0` of one. -/
+theorem workerId_m : ∃ w0, WordAt dm 0x6000 8 w0 ∧ w0 < 1 :=
+  ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide), (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, by decide⟩
+
 /-- `ood_sample`'s start at `prove_execution`'s frame (`frameO`, at `rspO`): RBP and R13 the live-ins' values, R14
 the stack's length `1`. -/
 def sO : MachineData :=
@@ -1102,8 +1116,9 @@ theorem holdO (j n : Nat) (hn : j + n ≤ 2888) :
 
 /-- **`ood_sample`'s preconditions hold at `prove_execution`'s site** (`proveOodLoc`): a stack of one word,
 `log_n = 1`, a sponge with nothing waiting and an empty proof in the live buffer of 8 bytes at `0x61000`, RBP and
-R13 the frame's words at `1696` and `136` (nonzero). -/
-theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [] 0x61000 8 (zs 1) sO := by
+R13 the frame's words at `1696` and `136` (nonzero), the `tls_index` at `0x67000`, `IN_TASK` at `sc + 0x100`. -/
+theorem ood_pre :
+    OodPre rt 0 σ 1 0x4000 0x5000 0x6000 0x67000 0x100 scr proveOodLoc sponge [] 0x61000 8 (zs 1) sO := by
   have hps : ∀ o, off (proveOodLoc.ps sO) o = rspO + BitVec.ofNat 64 (960 + o) := fun o ↦ by
     show rspO + BitVec.ofNat 64 960 + BitVec.ofNat 64 o = _
     rw [add_ofNat_add]
@@ -1131,7 +1146,8 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [
     ⟨8, ?_, ?_, ?_, by decide, by decide, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     ?_, ?_, ?_, ?_, List.mem_singleton.mpr rfl, by decide, ?_, rfl, by rw [hlog]; decide, by rw [hlog],
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
-    ?_, rodataSafe _ (by decide)⟩
+    ?_, rodataSafe _ (by decide), by unfold OffStack NoWrap Apart; decide, tlsIndex_m.1, tlsIndex_m.2, inTask_m,
+    workerId_m⟩
   · rw [hreg]
     exact fragmentFrame_of 2888 _ sO 56 (by decide) rfl rfl
       (show 2888 ≤ (frameO r13O rbpO).length by rw [length_frameO]) (by decide) (by decide)
@@ -1177,20 +1193,6 @@ theorem mleRegions_m : mleRegions sM (zs 2).length [(0 : E)].length =
 /-- The worker's scratch is off `sM`'s stack and return address. -/
 theorem stackScratch_m : ∀ r ∈ scr.regions 1, OffStack sM 0 r.1 r.2 := by
   unfold OffStack NoWrap Apart; decide
-
-/-- The `tls_index` at `0x67000`: mapped, its offset word `0`. -/
-theorem tlsIndex_m : Mapped dm 0x67000 16 ∧ WordAt dm (0x67000 + 8#64) 8 0 :=
-  ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
-    mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
-
-/-- `IN_TASK` at `sc + 0x100` is clear. -/
-theorem inTask_m : WordAt dm (scr.tbs 0 + 0x100) 1 0 := by
-  rw [show scr.tbs 0 + (0x100 : BitVec 64) = (0x37100 : BitVec 64) by decide]
-  exact ⟨mapped_of (hold 107 (by decide)) 1 (by decide), (word0 107 (by decide) 1 (by decide)).trans (by decide)⟩
-
-/-- `WORKER_ID` at `0x6000` holds worker `0` of one. -/
-theorem workerId_m : ∃ w0, WordAt dm 0x6000 8 w0 ∧ w0 < 1 :=
-  ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide), (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, by decide⟩
 
 open ProverAsm.Contract.Commit.MleEvalPar in
 /-- **`mle_eval_par`'s preconditions hold**: a table of two words, a point of one scalar, `2 ≤ 2^1`; the
