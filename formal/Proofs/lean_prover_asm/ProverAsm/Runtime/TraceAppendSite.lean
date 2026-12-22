@@ -348,13 +348,35 @@ theorem add_ofNat_add_ofNat (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+/-- What the trampoline's accesses need of the layout, none of it memory: the words and buffers it
+reads and the rows it writes do not wrap around, each row's chunk is one of the table's
+(`i / 2^14 < chunks`, else the trampoline's bounds check panics), and the rows' indices fit a
+register. The table's chunk allocation (`Rows::append` makes room before the dispatch) gives
+them. -/
+structure AppendFits (k : RowKind) (L : AppendLayout) : Prop where
+  data : NoWrap L.data 8
+  e : NoWrap L.e 16
+  tv : NoWrap (L.tv + 8#64) 16
+  dv : NoWrap (L.dv + 8#64) 16
+  te : ∀ t < L.n, NoWrap (L.te t) 32
+  cv : ∀ t < L.n, NoWrap (L.cv t + 8#64) 16
+  dp : ∀ c < L.chunks, NoWrap (L.dp + BitVec.ofNat 64 (8 * c)) 8
+  src : ∀ t < L.n, NoWrap (L.src t) (k.size * L.len t)
+  offs : ∀ t < L.n, NoWrap (L.offs t) (4 * L.m t)
+  rows : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → NoWrap (rowAddr k L.chunkPtr i) k.size
+  chunk : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → i / 16384 < L.chunks
+  pos : L.pos L.n < 2 ^ 64
+
 /-- The job's invariant: the environment in place; the rows `pos 0` to `pos n` mapped and apart
-from what the trampoline reads; the source chunks and the offsets not wrapping around. -/
+from what the trampoline reads; the source chunks mapped; the source chunks and the offsets not
+wrapping around (`AppendFits`). -/
 structure AppendInv (k : RowKind) (L : AppendLayout) (d : DataMem) : Prop where
   env : AppendEnvAt k L d
   mapped : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → Mapped d (rowAddr k L.chunkPtr i) k.size
+  srcMapped : ∀ t < L.n, Mapped d (L.src t) (k.size * L.len t)
   srcFit : ∀ t < L.n, k.size * L.len t < 2 ^ 64
   offsFit : ∀ t < L.n, 4 * L.m t < 2 ^ 64
+  fits : AppendFits k L
   apart : ∀ p, L.Reads k p → ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ¬ rowReg k L.chunkPtr i p
 
 /-- The job's bytes, which the trampoline's stack must not hold: what it reads and the rows it
@@ -427,7 +449,8 @@ theorem appendInv_frame {k : RowKind} {L : AppendLayout} (hc : Consecutive L.pos
     InvFrame (AppendInv k L) (appendW k L.chunkPtr L.pos L.len L.n) := by
   refine invFrame_of_apart (U := L.Reads k) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
   · exact ⟨h.env.of_agree h.srcFit h.offsFit hag,
-      fun i h0 hi j hj ↦ hk _ (h.mapped i h0 hi j hj), h.srcFit, h.offsFit, h.apart⟩
+      fun i h0 hi j hj ↦ hk _ (h.mapped i h0 hi j hj),
+      fun t ht j hj ↦ hk _ (h.srcMapped t ht j hj), h.srcFit, h.offsFit, h.fits, h.apart⟩
   · rintro ⟨e, he1, he2, hen, hr⟩
     exact h.apart p hp e (Nat.le_trans (hc.pos_zero_le t) he1) hen hr
 

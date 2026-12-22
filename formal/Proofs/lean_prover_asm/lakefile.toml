@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverX64V3ClmulTrace",
 ]
 
 [leanOptions]
@@ -451,3 +452,11 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proofs of the `Rows::append` trampolines (`Drow`'s, which `Xrow` and `Jrow` share,
+# `Srow`'s and `Krow`'s) on the `x86v3clmul` prover pin, against the runtime's `JobSpec`
+# (`ProverAsm.Runtime.TraceAppendSite`).
+[[lean_lib]]
+name = "ProverX64V3ClmulTrace"
+roots = []
+globs = ["ProverX64V3Clmul.Trace.+"]

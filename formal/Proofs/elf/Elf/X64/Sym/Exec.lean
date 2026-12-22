@@ -1515,6 +1515,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovlhps dst src1 src2, S => VStep.vex2 (unpackLanes false .W64 2) dst src1 src2 S
   | _, .vmovsLoad n dst src, S => VStep.movIn n dst (.mem src) S
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
+  | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
   | w, .vpcmpeq .W32 dst src1 src2, S => VStep.vex2 (fun a b => some (zip32 (vlanes w) cmpeqDword a b)) dst src1 src2 S
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S

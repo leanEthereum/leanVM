@@ -1356,6 +1356,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_unpackLanes hr ha hb _) hwf hm h p
   | vmovsLoad n dst src => exact ok_vmovIn n (src := .mem src) hwf hm h p
   | vmovsStore n dst src => exact ok_vmovOut n (dst := .mem dst) hwf hm h p
+  | vmovlpsStore dst src => exact ok_vmovOut .W64 (dst := .mem dst) hwf hm h p
   | vmovsMerge n dst src1 src2 =>
     cases n with
     | W64 => exact ok_movsMerge p hm h
