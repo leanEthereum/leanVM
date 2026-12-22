@@ -358,7 +358,7 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
       ([ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v)],
         [(mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)]) ∧
       dems.getD v [] = [] := fun v hv ↦ by
-    have ho := outsOk_at kid h4 h5 h6 hok' (v := v) (by omega) (htk v)
+    have ho := outsOk_atR kid h4 h5 h6 hok' (v := v) (by omega) (htk v)
     rcases hcase v (by omega) with h1 | ⟨rfl, h2⟩ | rfl
     · rw [hk1 v h1] at ho
       obtain ⟨a1, b1, c1⟩ := winKid_out ho
@@ -370,7 +370,7 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
       exact ⟨Prod.ext a1 b1, c1⟩
     · exact absurd hv (lt_irrefl _)
   have hlast : outs.getD (X.runs j) ([], []) = ([], []) ∧ dems.getD (X.runs j) [] = [] := by
-    have ho := outsOk_at kid h4 h5 h6 hok' (v := X.runs j) (by omega) (htk _)
+    have ho := outsOk_atR kid h4 h5 h6 hok' (v := X.runs j) (by omega) (htk _)
     rw [hk3] at ho
     exact ⟨Prod.ext ho.1.1 ho.1.2, ho.2⟩
   have hto : takenOuts (atAllO [] [] [] ((List.range (X.runs j + 1)).map kid) fps outs dems) outs =
