@@ -82,8 +82,8 @@ theorem logBytecode_eq {prog : LeanIsaProgram} {κ : Nat} {rows : List Nat} {L :
   rfl
 
 /-- **The witness build gives `witness?`'s columns and stack**: for the prover's data `W` of an
-execution, at `W`'s layout, with every table's column of `W`'s rows (`fill`, the tables' fill)
-and the run's data agreeing with the rows, `build` succeeds at every chunk size, its columns are
+execution, at `W`'s layout, with every table's column of `W`'s rows that has a window (`fill`, the tables'
+fill, `FillsTables`) and the run's data agreeing with the rows, `build` succeeds at every chunk size, its columns are
 `W.cols` and `W.stack` is its committed words zero-padded, `W.layout.stackLanes` whole lanes of
 `2^(stackLog - 6)` words. -/
 theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {W : Witness}
@@ -91,7 +91,7 @@ theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Executi
     ∃ steps : Array Step,
       let acc := rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps
       ∀ (r : Run), RunAgrees t.memory acc r → ∀ (fill : Nat → Nat → Array K),
-        (∀ tb < 6, ∀ i < tableWidths.getD tb 0, fill tb i = tableCol acc W.layout.tableLogHeights tb i) →
+        FillsTables acc W.layout.tableLogHeights fill →
         ∀ chunk, 0 < chunk →
         ∃ w, build chunk fill r (StackLayout.ofLayout W.layout) = some w ∧
           w.columns (StackLayout.ofLayout W.layout) = W.cols ∧

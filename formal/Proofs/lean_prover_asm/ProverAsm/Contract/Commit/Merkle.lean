@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Merkle.Complete.Stage
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -25,7 +26,9 @@ builder in memory in the state the model's step gives, over Keccak-f[1600]. They
 | `288..312` | `progress.blocks` | a `OnceLock<Box<[AtomicBool]>>`: the flags' buffer and length, its `Once` word at `304` |
 | `312`, `320` | `progress.num_leaves`, `cut` | |
 
-A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes.
+A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes,
+which `absorb` and `complete` leave as they were (`BuilderWrites`: they write only the written nodes' slots,
+the counters and, `absorb`, the `OnceLock` and the block's flag).
 The block flags, which the model does not hold, are stated apart from `BuilderAt` (`FlagsAt`): a flag is set
 for exactly the blocks absorbed, and the model's store is the `Stage` of those blocks, so `finish`'s check that
 every flag is set gives the model's `finish` a tree. `absorb` and `finish` panic (a stop entry) on the runs
@@ -102,6 +105,17 @@ def BuilderAt (d : DataMem) (p : BitVec 64) (lanes : Nat) (st : Builder) (np up 
     | some (fp, n) => ProverAsm.Runtime.WordAt d (off p 304) 4 0 ∧ UsizeAt d (off p 288) fp.toNat ∧
         UsizeAt d (off p 296) n ∧ Mapped d fp n
 
+/-- The bytes of the slots of the nodes the model's `st` holds, from the cut up, in the nodes' buffer at `np`. -/
+def NodeSlots (np : BitVec 64) (st : Builder) (q : BitVec 64) : Prop :=
+  ∃ j i, st.cut ≤ j ∧ j ≤ Nat.log2 st.numLeaves ∧ i < st.width j ∧ (st.nodes j i).isSome ∧
+    InRange (off np (32 * (flatStart st.numLeaves j - flatStart st.numLeaves st.cut + i))) 32 q
+
+/-- The bytes of the builder's buffers that `absorb` and `complete` may write when they leave the builder in
+state `st`: the slots of its written nodes and the counters (the outer box and each level's). An unwritten
+node's slot keeps its bytes. -/
+def BuilderWrites (p np up : BitVec 64) (ups : List (BitVec 64)) (st : Builder) (q : BitVec 64) : Prop :=
+  NodeSlots np st q ∨ InRegions (builderRegions p np up ups none st).tail.tail q
+
 /-- **The block flags `fp` are the blocks `done`** (`Progress::blocks`, set by `Progress::claim`). Before the
 first absorb the flags are not initialized, no block is done and every unit's count is `0`. After it, `fp` is
 `n` flags for blocks of `2^b` leaves (the first block's size, which `claim` asserts of every other), flag `g`
@@ -115,6 +129,15 @@ def FlagsAt (d : DataMem) (st : Builder) (fp : Option (BitVec 64 × Nat)) (done 
     | some (f, n) => ∃ b, n * 2 ^ b = st.numLeaves ∧ st.cut ≤ b ∧
         (∀ g < n, d.get? (off f g) = some (if done g then 1 else 0)) ∧ (∀ g, n ≤ g → done g = false) ∧
         Builder.Stage st.numLeaves st.lanes 64 st.cut (2 ^ (b - st.cut)) done st
+
+/-- **The leaf hasher `LeafHasher::new` builds**: a row and an image of at least a byte (`new` asserts
+`0 < data_bytes ≤ row_bytes` and the image holds the data), and a `Staged` image within the staging tile
+(`new`'s assertion), its tile's rows in 64 bits (`LeafHasher::hash` chunks the rows by up to
+`STAGE_TILE_BYTES` rows). -/
+def LeafOk (h : LeafHasher) : Prop :=
+  0 < h.rowBytes ∧ 0 < h.image ∧
+    (h.image ≠ h.rowBytes → h.image ≤ ProverAsm.Statement.Keccak.stageTileBytes ∧
+      ProverAsm.Statement.Keccak.stageTileBytes * h.rowBytes < 2 ^ 64)
 
 /-- The rows of `xs`, `rowBytes` bytes each. -/
 def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
@@ -138,11 +161,13 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
-/-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
+/-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
+flag clear; the result written, not given to the runtime (`NoGift`). -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
-  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
+  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
+    KeepsLive σ σ' ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
     ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
 
@@ -154,54 +179,138 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::absorb(&self, first_leaf, rows)` -/
 
-/-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI, its flags the blocks `done`;
-`first_leaf` in RSI; the rows' words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the
-stack, none of the runtime's. -/
+/-- `ZERO_STATE`, the zero Keccak state whose address `absorb` hands `hash_many_from_state_uninit` for the climb to
+the cut: 200 zero bytes. -/
+def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
+
+/-- The read-only data `absorb` and its callees read: `hash_many_from_state_uninit`'s tables and `ZERO_STATE`. -/
+def absorbTables : List (Label × List UInt8) := zeroStateTable :: ProverAsm.Statement.Keccak.hashManyTables
+
+/-- The nodes' buffer of the builder `st` below `2^63` bytes, a `Vec`'s bound (`isize::MAX`): the uncut tree's
+leaves are hashed into it. A live heap block's bound (`LiveMapped`) for a caller that holds the runtime. -/
+def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1) < 2 ^ 63
+
+/-- `absorb`'s entry state: the runtime at `σ`; the direction flag clear (it calls `memcpy` and the Keccak
+code); RSP `8` modulo `16` (System V; `OnceLock::initialize` needs it); the builder in state `st` at RDI, its
+328 bytes data memory, its flags the blocks `done`, its leaf hasher one `new` builds
+(`LeafOk`), its buffers live heap blocks of the sizes `builderRegions` gives; `first_leaf` in RSI, at most the
+leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add); the rows' words `xs` at RDX,
+RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place. The builder's
+regions, the rows and the tables are apart, off the stack, none of the runtime's and apart from its GOT slots
+(`Regions`), which `memcpy` and `memset` are called through. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ FlagsAt m.dmem st fp done ∧
-    (reg m .rsi).toNat = first ∧ (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧
-    Regions σ m S ((reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st)
+  let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
+    FlagsAt m.dmem st fp done ∧ LeafOk st.leaves ∧
+    (∀ r ∈ (builderRegions (reg m .rdi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
+    (reg m .rsi).toNat = first ∧ first ≤ st.numLeaves ∧ (reg m .rcx).toNat = xs.length ∧
+    KsAt m.dmem (reg m .rdx) xs ∧
+    8 * xs.length < 2 ^ 63 ∧
+    ProverAsm.Statement.TablesAt m S absorbTables ∧
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables)
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
-`first / n`); memory changed only in the builder's regions, the new flags, the runtime's memory and the
-stack. -/
+`first / n`); the direction flag clear; memory changed only in the builder's regions, the new flags, the
+runtime's memory and the stack, and in the builder only in the slots of the nodes the model holds, the
+counters, the `OnceLock` and the block's flag (`BuilderWrites`); the builder's regions written, not given to
+the runtime (`NoGift`); one flag per block, `num_leaves / n`; every node written before still written
+(`Grows`), so a slot `absorb` leaves holds its node. -/
 def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
   let rows := rowsOf st.leaves.rowBytes xs
   let st' := st.absorb keccakF1600 first rows
   ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
-    KeepsLive σ σ' ∧
+    NoGift σ σ' m ∧ KeepsLive σ σ' ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st' np up ups (some fp') ∧
     FlagsAt m'.dmem st' (some fp') (fun g ↦ done g || g == first / rows.length) ∧
-    (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f)
+    SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ (m.dmem.get? q).isNone ∨
+      BuilderWrites (reg m .rdi) np up ups st' q ∨ InRange (off (reg m .rdi) 288) 24 q ∨
+      ∃ f n, fp = some (f, n) ∧ q = off f (first / rows.length)) ∧
+    (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f) ∧
+    fp'.2 = st.numLeaves / rows.length ∧ Builder.Grows st st'
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
   ∀ σ st np up ups fp done first xs, SpecOrStop (Kraken.label! absorbLabel)
     (AbsorbPre rt S lanes σ st np up ups fp done first xs) (AbsorbPost rt S lanes σ st np up ups fp done first xs)
 
+/-! ## `OnceLock<Box<[AtomicBool]>>::initialize` with `Progress::claim`'s closure -/
+
+/-- `OnceLock::<Box<[AtomicBool]>>::initialize::<get_or_init<Progress::claim::{closure#0}>>`, which `absorb`
+calls the first time (`claim`'s `get_or_init`). -/
+def onceInitLabel : Label :=
+  "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockINtNtCsgFX3jaOk65H_5alloc5boxed3BoxSINtNtNtCskADBYZwJmSU_4core4sync6atomic6AtomicbEEE10initializeNCINvB2_11get_or_initNCNvMs0_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2V_8Progress5claim0E0zEB2X_"
+
+/-- **The `OnceLock<Box<[AtomicBool]>>` at `q`** (the box's pointer and length, then the `Once` word at `16`):
+not initialized (`fp = none`, the word `3`) or holding the `n` flags at `f` (`fp = some (f, n)`, the word `0`).
+`BuilderAt`'s last clause, at the builder's `288`. -/
+def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : Prop :=
+  match fp with
+  | none => ProverAsm.Runtime.WordAt d (off q 16) 4 3
+  | some (f, n) => ProverAsm.Runtime.WordAt d (off q 16) 4 0 ∧ UsizeAt d q f.toNat ∧ UsizeAt d (off q 8) n ∧
+      Mapped d f n
+
+/-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
+`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`), off the stack and none of the runtime's; at RSI the
+closure's capture, the flags' count `n > 0`. The word is `3` or `0`, never `1` (running): the sequential view of
+std's `Once::call` (`OnceCallSpec` on lane B's runtime), whose calls on one `Once` linearize, so a claim racing
+another thread's finds the flags initialized by it. -/
+def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    OnceLockAt m.dmem (reg m .rdi) fp ∧ Regions σ m S [(reg m .rdi, 24)] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+
+/-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
+flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
+runtime's memory and the stack; the runtime owns none of the `OnceLock`. -/
+def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+    (m m' : MachineData) : Prop :=
+  ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ (∀ x, InRange (reg m .rdi) 24 x → ¬ σ'.own x) ∧
+    KeepsLive σ σ' ∧ m'.df = false ∧
+    OnceLockAt m'.dmem (reg m .rdi) (some fp') ∧
+    (fp = none → fp'.2 = n ∧ (∀ g < n, m'.dmem.get? (off fp'.1 g) = some 0) ∧ Fresh S σ σ' m m' fp'.1 n) ∧
+    ∀ f, fp = some f → fp' = f
+
+/-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
+completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, to be derived from `OnceCallSpec` and
+the closure's contract. -/
+def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ n fp, SpecOrStop (Kraken.label! onceInitLabel) (OnceInitPre rt S σ n fp) (OnceInitPost rt S σ n fp)
+
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
 
-/-- `complete`'s entry state: the builder in state `st` at RDI, its regions apart and off the stack;
-`level`, `first`, `n` in RSI, RDX, RCX. -/
-def CompletePre (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+/-- `complete`'s entry state: the direction flag clear (it calls the Keccak code); the builder in state `st` at
+RDI, its 328 bytes data memory, its regions apart and off the stack, its nodes' buffer a `Vec`'s size
+(`NodesBound`); `level`, `first`, `n` in RSI, RDX, RCX: an aligned power-of-two group of nodes of a level the
+tree keeps, every group `complete` climbs written and the counts it adds into below `2^64` (`CompleteOk`:
+`complete`'s safety contract, which `absorb` meets from the units' `Stage`); the tables of `absorbTables` in
+place, apart from the builder's regions, and `memcpy`'s GOT slot, which `hash_many_from_state_uninit` reads. -/
+def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
-  StackOk m S ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
-    (∀ r ∈ builderRegions (reg m .rdi) np up ups fp st, OffStack m S r.1 r.2) ∧
-    (builderRegions (reg m .rdi) np up ups fp st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
-    (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n
+  let rs := builderRegions (reg m .rdi) np up ups fp st
+  StackOk m S ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+    Mapped m.dmem (reg m .rdi) builderBytes ∧ NodesBound st ∧
+    (∀ r ∈ rs, OffStack m S r.1 r.2) ∧ rs.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n ∧
+    st.cut ≤ level ∧ (∃ k, n = 2 ^ k) ∧ first % n = 0 ∧ first + n ≤ st.width level ∧
+    Builder.CompleteOk keccakF1600 64 st level first n ∧
+    ProverAsm.Statement.TablesAt m S absorbTables ∧ (∀ r ∈ rs, ProverAsm.Statement.ApartTables r.1 r.2 absorbTables) ∧
+    GotAt m S rs ["memcpy"]
 
-/-- `complete`'s return: the builder in the state of the model's `complete`; memory changed only in the
-builder's nodes and counters and the stack. -/
+/-- `complete`'s return: the builder in the state of the model's `complete`, the direction flag clear; memory
+changed only in the stack and, in the builder's buffers, the slots of the nodes the model's result holds and
+the counters (`BuilderWrites`: not the flags, not an unwritten node). -/
 def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m m' : MachineData) : Prop :=
   BuilderAt m'.dmem (reg m .rdi) lanes (Builder.complete keccakF1600 64 st level first n) np up ups fp ∧
+    m'.df = false ∧
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
-      InRegions (builderRegions (reg m .rdi) np up ups fp st).tail p) ∧ Saved m m'
+      BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
 /-- **`complete`'s contract.** -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
@@ -218,21 +327,27 @@ def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
   VecAt d p np nodes.length ∧ DigestsAt d np nodes ∧ UsizeAt d (off p 24) t.cut ∧
     UsizeAt d (off p 32) t.numLeaves
 
-/-- `finish`'s entry state: the runtime at `σ`; the result's 40 bytes at RDI; the builder in state `st` at RSI,
-its buffers live heap blocks of the sizes `builderRegions` gives, which `finish` takes. -/
+/-- `finish`'s entry state: the runtime at `σ`; the direction flag clear (it calls `realloc` and `free`); the
+result's 40 bytes at RDI; the builder in state `st` at RSI, its 328 bytes data memory, its buffers live heap
+blocks of the sizes `builderRegions` gives, which `finish` takes, its flags some blocks done (`FlagsAt`, which
+`absorb` keeps). The result and the builder's regions are apart, off the stack, none of the runtime's and apart
+from its GOT slots (`Regions`), which `realloc` and `free` are called through. -/
 def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
+  RtPre rt S σ m ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
+    Mapped m.dmem (reg m .rsi) builderBytes ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
-    ∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live
+    (∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
+    ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block; the builder's other blocks are taken back. -/
+block; the builder's other blocks are taken back; the runtime owns none of the result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
+    ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
     ∃ n, (np', n) ∈ σ'.live ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 
