@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "2b46134716f3821155aa299b6fa85d37f18b2718e90b6fe24783f15f42e81ad9"),
+        (14, "b0ef4946766259a8afb3a42a45799b75753ea74f94bb450893b0148137044ba7"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3584,6 +3584,33 @@ fn the_guest_refuses_too_many_raw_openings() {
         &refused,
         "main",
         "assert log(pcs_opened[n_raw_p_g]) < PCS_MAX_OPENINGS + 1",
+    );
+}
+
+/// A statement a child attests enters the node's list from a table slot whose three cells are the witness's: the
+/// guest refuses one whose last cell holds anything past the statement's fifth lane, where it reads the entry for
+/// the child's list.
+#[test]
+fn a_child_statement_with_padding_is_refused() {
+    let statement = openings(0..1);
+    let child = aggregate_pcs(&[], vec![statement], OutputClaims::All).expect("a leaf");
+    // The node's declared leanPCS list is the child's one statement: its entry's last cell.
+    let cell = super::statement::PCS_CELLS - 1;
+    let forgery: Forgery = Box::new(move |hints| {
+        let entry = (hints.stream_mut("claims").iter_mut())
+            .find(|entry| entry.len() == super::statement::PCS_CELLS)
+            .expect("the declared statement");
+        entry[cell] += F192::new(0, 1, 0);
+    });
+    FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+    let refused = refusal(
+        aggregate_pcs(std::slice::from_ref(&child), vec![], OutputClaims::All),
+        "a statement with padding",
+    );
+    assert!(
+        refused_at(&refused, "child_claim", "assert_in_k(padded, padded)")
+            || refused_at(&refused, "child_claim", "assert_in_k(fifth, fifth)"),
+        "refused where the entry is read: {refused}"
     );
 }
 

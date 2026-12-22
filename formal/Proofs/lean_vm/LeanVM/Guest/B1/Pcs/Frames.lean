@@ -23,7 +23,7 @@ loads. So a node or a run behind such an address is stated on what a load reads.
 * `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf` (`NodeAt.nodeIf`, `RunAt.runIf`).
 * `MeaningPcsLeafIf`, `MeaningShakeLevelsIf`, `MeaningPcsWalkIf`: the meanings of the leaves and of
   the window walk (`MeaningPcsLeaf`, `MeaningShakeLevels`, `MeaningPcsWalk`) on `NodeIf` and
-  `RunIf`.
+  `RunIf`; `WalkedIf` is a walk along named siblings.
 -/
 
 @[expose] public section
@@ -112,18 +112,22 @@ def MeaningShakeLevelsIf (levels k : ℕ) (rd : Reader) : List E → List E → 
       ∃ sibs : List Digest320, sibs.length = levels ∧ RunIf rd run d k sibs
   | _, _ => False
 
+/-- **A path's first `w` windows walked along the siblings `sibs`**, from the node `d` at the
+position `q`: there are `QW · w` siblings, window `i`'s run is recorded in `rec`'s cell `i`, and
+the node above the windows is read through `top`. -/
+def WalkedIf (rd : Reader) (w : ℕ) (d : Digest320) (q : ℕ) (rec top : E)
+    (sibs : List Digest320) : Prop :=
+  sibs.length = qw * w ∧ NodeIf rd top (climbNode d q sibs (qw * w)) ∧
+    ∀ i < w, ∃ run : E, LoadHolds rd rec i run ∧
+      RunIf rd run (climbNode d q sibs (qw * i)) (pathWindow q i) ((sibs.drop (qw * i)).take qw)
+
 /-- **`pcs_walk(leaf, wins, rec)`** of `w` windows, on the pointer `top` to the node above them:
-for the node `d` read through `leaf` and a position `q` whose first `w` windows lie at `wins`, there
-are `QW · w` siblings whose window `i`'s run is recorded in `rec`'s cell `i`, and the node above
-them is read through `top`. -/
+for the node `d` read through `leaf` and a position `q` whose first `w` windows lie at `wins`, the
+windows are walked along some siblings (`WalkedIf`). -/
 def MeaningPcsWalkIf (w : ℕ) (rd : Reader) (leaf wins rec top : E) : Prop :=
   ∀ (d : Digest320) (q : ℕ), NodeIf rd leaf d →
     (∀ i < w, LoadHolds rd wins i (gen ^ pathWindow q i)) →
-    ∃ sibs : List Digest320, sibs.length = qw * w ∧
-      NodeIf rd top (climbNode d q sibs (qw * w)) ∧
-      ∀ i < w, ∃ run : E, LoadHolds rd rec i run ∧
-        RunIf rd run (climbNode d q sibs (qw * i)) (pathWindow q i)
-          ((sibs.drop (qw * i)).take qw)
+    ∃ sibs : List Digest320, WalkedIf rd w d q rec top sibs
 
 end LeanVM.Guest.B1.Pcs
 

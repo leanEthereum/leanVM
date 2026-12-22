@@ -582,7 +582,7 @@ PCS_LS = 11
 LS_Q = 0       # g^queries
 LS_QB = 1      # g^(queries // RES_BATCH)
 LS_QR = 2      # g^(queries % RES_BATCH)
-LS_SQZ = 3
+LS_SQZ = 3     # g^(squeezes - 2): a level squeezes two words at least
 LS_GRIND = 4
 LS_PAIR = 5
 LS_NODES = 6   # g^(2^cap depth), the cap's leaves
@@ -4914,7 +4914,7 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     cursor = lv[GEN ** LV_CURSOR]
     claim = lv[GEN ** LV_CLAIM]
     grind_g = ls[GEN ** LS_GRIND]
-    sqz_g = ls[GEN ** LS_SQZ]
+    stored = ls[GEN ** LS_SQZ]
     musel = ls[GEN ** LS_MUSEL]
     pair = ls[GEN ** LS_PAIR]
     n_g = ls[GEN ** LS_Q]
@@ -4925,7 +4925,8 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     assert log(grind_g) < PCS_GRIND_ARMS
     assert log(musel) < PCS_MUS
     assert log(pair) < PCS_PAIRS
-    assert log(sqz_g) < PCS_SQZ_CAP
+    assert log(stored) < PCS_SQZ_CAP - 2
+    sqz_g = stored * GEN ** 2
     assert log(n_g) < PCS_Q_CAP
     assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** folds, b))
@@ -4998,7 +4999,7 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     cursor = lv[GEN ** LV_CURSOR]
     claim = lv[GEN ** LV_CLAIM]
     grind_g = ls[GEN ** LS_GRIND]
-    sqz_g = ls[GEN ** LS_SQZ]
+    stored = ls[GEN ** LS_SQZ]
     pair = ls[GEN ** LS_PAIR]
     n_g = ls[GEN ** LS_Q]
     nodes_g = ls[GEN ** LS_NODES]
@@ -5009,7 +5010,8 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     assert log(grind_g) < PCS_GRIND_ARMS
     assert log(yrsel) < PCS_YR_CAP
     assert log(pair) < PCS_PAIRS
-    assert log(sqz_g) < PCS_SQZ_CAP
+    assert log(stored) < PCS_SQZ_CAP - 2
+    sqz_g = stored * GEN ** 2
     assert log(n_g) < PCS_Q_CAP
     assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** PCS_FOLD, b))
@@ -5107,7 +5109,7 @@ def pcs_shape(shape, i: Const):
         shape[GEN ** (at + LS_Q)] = GEN ** PCS_Q[il]
         shape[GEN ** (at + LS_QB)] = GEN ** (PCS_Q[il] // RES_BATCH)
         shape[GEN ** (at + LS_QR)] = GEN ** (PCS_Q[il] % RES_BATCH)
-        shape[GEN ** (at + LS_SQZ)] = GEN ** PCS_SQZ[il]
+        shape[GEN ** (at + LS_SQZ)] = GEN ** (PCS_SQZ[il] - 2)
         shape[GEN ** (at + LS_GRIND)] = GEN ** PCS_GRIND[il]
         shape[GEN ** (at + LS_PAIR)] = GEN ** PCS_PAIR[il]
         shape[GEN ** (at + LS_NODES)] = GEN ** (2 ** PCS_CAPD[il])
@@ -6012,6 +6014,10 @@ def child_claims(entries_ptr, region, marks, last_g, blk, n: Const, cells: Const
         entry = entries_ptr * (off_hint ** cells)
         for c in unroll(0, cells):
             blk[cells * j + c] = entry[GEN ** c]
+        if const(cells == PCS_CELLS):
+            # A leanPCS statement is 40 bytes: its last cell holds its fifth lane and nothing above it.
+            padded = blk[cells * j + cells - 1]
+            assert_in_k(padded, padded)
     return
 
 
@@ -6084,6 +6090,10 @@ def child_claims_mono(cov, ent, mark, blk, out, n: Const, cells: Const):
         cov[GEN ** j] = mark
         for c in unroll(0, cells):
             blk[cells * j + c] = ent[GEN ** (cells * j + c)]
+        if const(cells == PCS_CELLS):
+            # As in `child_claims`: a leanPCS statement's last cell holds its fifth lane and nothing above it.
+            fifth = blk[cells * j + cells - 1]
+            assert_in_k(fifth, fifth)
     out[0] = cov * GEN ** n
     out[1] = ent * GEN ** (cells * n)
     return

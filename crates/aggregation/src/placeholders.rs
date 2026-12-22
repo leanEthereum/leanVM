@@ -967,6 +967,8 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_CAP_MIN", least_cap);
     ph.set("PCS_CAPS", most(&|l| l.cap) - least_cap + 1);
     ph.set("PCS_Q_BITS", most(&|l| l.queries).ilog2() + 1);
+    // The shape record holds a level's squeezes less two: `level_positions` takes two at least.
+    assert!(shapes.iter().flatten().all(|l| l.squeezes() >= 2));
     ph.set("PCS_SQZ_CAP", most(&lean_pcs::PcsLevel::squeezes) + 1);
     // The message variables of the levels before the final one, each with at least two cap levels above its walk.
     let (least, most_mu) = {
