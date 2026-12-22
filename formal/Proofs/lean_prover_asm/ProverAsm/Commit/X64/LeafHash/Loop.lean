@@ -200,15 +200,30 @@ theorem cond_ne {env : Env} {x y : Sym} {b : Bool}
 end
 
 /-- The slots in pairs: the mask `32766` of a count up to the tile. -/
-theorem and_32766 : ∀ v < 16385,
+theorem and_32766 {v : Nat} (hv : v < 16385) :
     BinOp.apply .and .W32 (BitVec.ofNat 64 v) (BitVec.ofNat 64 32766) = BitVec.ofNat 64 (v / 2 * 2) := by
-  heavy_decide
+  have hm : v &&& 32766 = v / 2 * 2 := mask_eq (n := 15) (m := 1) (by omega) (by decide)
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, ext, low, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat,
+    show Width.W32.bits = 32 from rfl]
+  rw [Nat.mod_eq_of_lt (show v < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show v < 2 ^ 32 by omega), hm]
 
-/-- The low bit of a count up to the tile, `test $1, %r8b`. -/
-theorem even_8 : ∀ v < 16385, CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+/-- The low bit of a count, `test $1, %r8b`. -/
+theorem even_8 {v : Nat} (hv : v < 2 ^ 64) : CmpOp.apply .eq .W8 (BinOp.apply .and .W8
     (UnOp.apply (.bytes 0 1) .W64 (BitVec.ofNat 64 v)) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) =
       decide (v % 2 = 0) := by
-  heavy_decide
+  have hb : (Sym.bytesOf (BitVec.ofNat 64 v) 0 1).toNat = v % 256 := by
+    simp only [Sym.bytesOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
+    omega
+  have e : (low .W8 (BinOp.apply .and .W8 (UnOp.apply (.bytes 0 1) .W64 (BitVec.ofNat 64 v))
+      (BitVec.ofNat 64 1))).toNat = v % 2 := by
+    simp only [BinOp.apply, UnOp.apply, ext, low, BitVec.toNat_setWidth, BitVec.toNat_and,
+      BitVec.toNat_ofNat, hb, show Width.W8.bits = 8 from rfl, Nat.reducePow, Nat.reduceMod]
+    rw [Nat.and_one_is_mod]
+    omega
+  simp only [CmpOp.apply]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, e]
+  simp [low]
 
 /-- A leaf at `cutC` through an edge: `edgeOk2` checks the leaf's writes. -/
 theorem edgeOk2_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
@@ -395,7 +410,7 @@ theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpe
     rw [← hb]
     show _ ↔ CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply (.bytes 0 1) .W64 (g 63))
       (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true
-    rw [hi.n63, even_8 _ (by omega)]
+    rw [hi.n63, even_8 (by omega)]
     simp
   refine At2.walk hp hA wM2 (by simp [AllOf, Stop.RetOk] <;> rfl)
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;>
@@ -531,7 +546,7 @@ theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
     · rw [gOf_some (by rfl)]; exact hM
     · rw [gOf_some (by rfl)]
       show BinOp.apply .and .W32 (mSym.eval _) (BitVec.ofNat 64 32766) = _
-      rw [hM, and_32766 _ (by omega)]
+      rw [hM, and_32766 (by omega)]
     · rw [gOf_some (by rfl)]; rfl
     · rw [gOf_some (by rfl)]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, envAt_vars, Env.base_eq hb0, hgl.kept]

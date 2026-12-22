@@ -3,7 +3,6 @@ module
 public import ProverAsm.Commit.X64.LeafHash.Direct
 public import ProverAsm.Commit.X64.LeafHash.Tile
 public import Elf.X64.Sym.Div
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.LeafHash.Basic
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
@@ -142,8 +141,30 @@ theorem gC_nil [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : Machine
     gC σ [] [] env d j = (sv σ j).eval env := by
   simp [gC]
 
+/-- A mask of bits `m` to `n` of a number below `2 ^ n`: its multiple of `2 ^ m` below it. -/
+theorem mask_eq {v n m : Nat} (hv : v < 2 ^ n) (hmn : m ≤ n) :
+    v &&& (2 ^ n - 2 ^ m) = v / 2 ^ m * 2 ^ m := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  have e1 : 2 ^ n - 2 ^ m = (2 ^ (n - m) - 1) <<< m := by
+    rw [Nat.shiftLeft_eq, Nat.sub_mul, ← Nat.pow_add, Nat.sub_add_cancel hmn, Nat.one_mul]
+  have e2 : v / 2 ^ m * 2 ^ m = (v >>> m) <<< m := by
+    rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+  rw [e1, e2, Nat.testBit_and, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft, Nat.testBit_shiftRight,
+    Nat.testBit_two_pow_sub_one]
+  by_cases h1 : m ≤ i
+  · have : m + (i - m) = i := by omega
+    rw [this]
+    by_cases h2 : i < n
+    · simp [h1, show i - m < n - m by omega]
+    · have : v.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hv
+        (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [h1, this, show ¬ i - m < n - m by omega]
+  · simp [h1]
+
 /-- `per_tile` in whole batches of 4: the mask `32764` of a count up to the tile. -/
-theorem and_32764 : ∀ v < 16385, v &&& 32764 = v / 4 * 4 := by heavy_decide
+theorem and_32764 : ∀ v < 16385, v &&& 32764 = v / 4 * 4 := fun _ hv =>
+  mask_eq (n := 15) (m := 2) (by omega) (by decide)
 
 /-- A product of naturals, as words. -/
 theorem mul_ofNat {a b : Nat} :
