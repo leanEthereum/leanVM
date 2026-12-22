@@ -40,6 +40,9 @@ word), `memcpy`'s GOT slot (read-only but the frame). -/
 def entryS : SState := initRo [1, 2, 3] [72, 8, 40, 8] [(.rsp, .ptr 0 64), (.rdi, .ptr 1 0)]
   [(gotLabel "memcpy", 3)] [] [(.load 1 0 8, 2, 0)]
 
+/-- At the entry, the frame only (no task: `b0` to the epilogue). -/
+def entry0S : SState := init [72] [(.rsp, .ptr 0 64)]
+
 /-- At the task's head: the frame (RSP at its offset 8), the closure (R15), `replicas` (R12),
 `in_place`, `msg_len`, the window's base and the message's address (from the closure's words), RBP
 `memcpy`, R13 the chunk. -/
@@ -139,7 +142,7 @@ end
 
 set_option Elab.async false
 
-sym_part entZ := pathPart [(b0, some ".LReplicateClosure1Closure0_10")] entryS
+sym_part entZ := pathPart [(b0, some ".LReplicateClosure1Closure0_10")] entry0S
 sym_part zret := exec b13 entZ.out
 sym_part ent := pathPart [(b0, none), (b1, some ".LReplicateClosure1Closure0_2")] entryS
 sym_part pre64 := pathPart pre64Path headS
@@ -162,7 +165,7 @@ public section
 theorem entZ_exit : entZ.exit = .cond (condsB [(noTaskC, true)]) "" := by heavy_decide
 theorem zret_exit : zret.exit = .ret (.load 0 64 8) := by heavy_decide
 theorem zret_rsp : zret.out.reg .rsp = some (.ptr 0 ((64 + 8 : Nat) : Int)) := by heavy_decide
-theorem zret_keeps : keeps entryS zret.out = true := by heavy_decide
+theorem zret_keeps : keeps entry0S zret.out = true := by heavy_decide
 theorem zret_mem : ∀ w ∈ zret.out.mem, w.r = 0 ∧ w.off + w.n ≤ 64 := by heavy_decide
 
 theorem ent_exit : ent.exit = .cond (condsB [(noTaskC, false)]) "" := by heavy_decide
@@ -193,6 +196,14 @@ theorem tail_keeps : [Reg64.rbx, .rbp, .r12, .r13, .r15, .rsp].all (fun r ↦ ta
 theorem epi_exit : epi.exit = .ret (.load 0 64 8) := by heavy_decide
 theorem epi_rsp : epi.out.reg .rsp = some (.ptr 0 72) := by heavy_decide
 theorem epi_mem : epi.out.mem = [] := by heavy_decide
+/-- The entry pushes the registers to the frame's offsets 8 to 56. -/
+theorem ent_pushed : ∀ q ∈ [(16, Reg64.rbx), (24, .r12), (32, .r13), (40, .r14), (48, .r15), (56, .rbp)],
+    firstOverlap 0 q.1 8 ent.out.mem = some ⟨0, q.1, 8, .reg q.2⟩ := by heavy_decide
+
+theorem ent_mem : ∀ w ∈ ent.out.mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 64 := by heavy_decide
+
+theorem label10 : label_10Offset = b13Offset := by decide
+
 theorem epi_regs : epi.out.reg .rbx = some (.load 0 16 8) ∧ epi.out.reg .r12 = some (.load 0 24 8) ∧
     epi.out.reg .r13 = some (.load 0 32 8) ∧ epi.out.reg .r14 = some (.load 0 40 8) ∧
     epi.out.reg .r15 = some (.load 0 48 8) ∧ epi.out.reg .rbp = some (.load 0 56 8) := by heavy_decide
