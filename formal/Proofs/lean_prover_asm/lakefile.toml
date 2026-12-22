@@ -26,6 +26,7 @@ defaultTargets = [
   "ProverAsmModelSegments",
   "ProverAsmScript",
   "ProverAsmModelOrch",
+  "ProverAsmModelOrchA",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrStage",
@@ -260,6 +261,13 @@ globs = ["ProverAsm.Script.+"]
 name = "ProverAsmModelOrch"
 roots = []
 globs = ["ProverAsm.Model.Orch.+"]
+
+# The orchestration's stage contracts on lane A's components (`Contracts`' fields), from their
+# models: the glue between the orchestration's types and the models', a module per field group.
+[[lean_lib]]
+name = "ProverAsmModelOrchA"
+roots = []
+globs = ["ProverAsm.Model.OrchA.+"]
 
 # The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
 # to `Spec/Prover/KeccakLayer.lean`.
