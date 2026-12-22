@@ -10,7 +10,7 @@ use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
-use super::hints::{Hints, lean_pcs_hints_stub, lean_sphincs_hints, lean_xmss_hints};
+use super::hints::{Hints, lean_pcs_hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     CLAIM_CELLS, PCS_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split,
@@ -290,8 +290,8 @@ pub fn aggregate(
         }
     }
     let statements = TieredProver::map_collect(raw_lean_pcs.len(), |i| {
-        let (statement, openings) = &raw_lean_pcs[i];
-        lean_pcs_hints_stub(openings, statement)
+        let (_, openings) = &raw_lean_pcs[i];
+        lean_pcs_hints(openings)
     });
     for (&offset, statement) in cover.lean_pcs.raw.iter().zip(statements) {
         hints.push("pcs_raw_index", vec![count(offset)]);

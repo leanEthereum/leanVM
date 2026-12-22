@@ -1,0 +1,206 @@
+//! The guest's shapes and witness for a leanPCS opening (`pcs_open` in `guests/lean_ethereum.py`).
+
+use super::cells::count;
+use super::child::QUERY_WINDOW_BITS;
+use super::error::AggregateError;
+use super::hints::SubHints;
+use lean_pcs_verifier::{LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
+use lean_vm_core::cpu::from_scalar;
+use primitives::field::F192;
+
+/// One level of the opening of `2^n` words, as the guest runs it.
+pub(super) struct PcsLevel {
+    pub(super) queries: usize,
+    /// The bits of the grind before each of its fold challenges.
+    pub(super) grind: u32,
+    pub(super) folds: usize,
+    /// The message's variables after its folds.
+    pub(super) mu: usize,
+    /// Its tree's depth.
+    pub(super) depth: usize,
+    /// The depth of the cap its paths are walked into.
+    pub(super) cap: usize,
+}
+
+impl PcsLevel {
+    /// The windows of [`QUERY_WINDOW_BITS`] levels a path walks below the cap.
+    pub(super) fn windows(&self) -> usize {
+        (self.depth - self.cap) / QUERY_WINDOW_BITS
+    }
+
+    /// The query positions one squeezed word carries.
+    pub(super) fn positions(&self) -> usize {
+        192 / self.depth
+    }
+
+    pub(super) fn squeezes(&self) -> usize {
+        self.queries.div_ceil(self.positions())
+    }
+}
+
+/// The depth of the cap a level's paths are walked into, which leaves the walked part whole windows, one at least.
+/// The more queries a level has, the deeper the cap they reach most of: paths that part inside the cap are not
+/// hashed there twice. The least depth is 5 at level 0, 4 at level 1 and 2 later, or 2 in a tree too shallow.
+fn cap_depth(level: usize, depth: usize) -> usize {
+    let preferred = [5, 4].get(level).copied().unwrap_or(2);
+    let least = if depth >= preferred + QUERY_WINDOW_BITS {
+        preferred
+    } else {
+        2
+    };
+    assert!(depth >= least + QUERY_WINDOW_BITS, "a path walks a window at least");
+    least + (depth - least) % QUERY_WINDOW_BITS
+}
+
+/// The sizes of an opening, `n` from [`MIN_VARIABLES`] to [`MAX_VARIABLES`].
+pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
+    MIN_VARIABLES..=MAX_VARIABLES
+}
+
+/// The levels of the opening of `2^n` words at the rate of leanPCS's version.
+///
+/// # Panics
+///
+/// If `n` is no size of leanPCS.
+pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
+    let config = lean_pcs_verifier::config(n, LOG_INV_RATE).expect("a size of leanPCS");
+    let mut mu = n;
+    (0..config.folds.len())
+        .map(|level| {
+            mu -= config.folds[level];
+            let depth = mu + config.log_inv_rates[level];
+            PcsLevel {
+                queries: config.queries[level],
+                grind: config.fold_grinding_bits[level],
+                folds: config.folds[level],
+                mu,
+                depth,
+                cap: cap_depth(level, depth),
+            }
+        })
+        .collect()
+}
+
+/// The variables of the final polynomial of an opening of `2^n` words.
+pub(super) fn final_variables(n: usize) -> usize {
+    let levels = levels(n);
+    levels[levels.len() - 1].mu
+}
+
+/// The scalars an opening of `2^n` words reads: each fold round's two, and its nonce under a grind; a level's next
+/// root, out-of-domain value and query nonce; the final polynomial, its query nonce and the closing rounds.
+pub(super) fn stream_len(n: usize) -> usize {
+    let levels = levels(n);
+    let rounds: usize = levels.iter().map(|l| l.folds * (2 + usize::from(l.grind > 0))).sum();
+    let yr = final_variables(n);
+    rounds + 4 * (levels.len() - 1) + (1 << yr) + 1 + 2 * yr
+}
+
+/// The most scalars an opening reads, which the guest's stream is padded to.
+pub(super) fn stream_cap() -> usize {
+    sizes().map(stream_len).max().expect("a size")
+}
+
+/// A digest's five lanes.
+fn lanes(digest: &lean_pcs_verifier::Digest) -> [u64; 5] {
+    digest.words()
+}
+
+/// A node of a tree as the guest holds it, in the odd layout: `(0, d0) (d1, d2) (d3, d4)`.
+fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
+    [F192::new(0, d0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
+}
+
+/// A path's sibling as `shake_window` hints it: its cells `(d0, d1) (d2, d3) (d4, 0)`, the last before the second.
+fn sibling_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
+    [F192::new(d0, d1, 0), F192::new(d4, 0, 0), F192::new(d2, d3, 0)]
+}
+
+/// The guest's ties (`PCS_TIE_*`).
+const TIE_FIRST: usize = 0;
+const TIE_CAP: usize = 1;
+const TIE_SAME: usize = 2;
+const TIE_LEVEL: usize = 3;
+
+/// One level's Merkle witness, as the guest walks it (`pcs_tree`): the cap's nodes from the root, zero where no
+/// query reaches, and the flags below the root's of those the queries reach; then every query, in the
+/// order of its position and then of its index, with its path's tie to the one before, its row and its siblings
+/// below the cap.
+fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
+    let (cap, walked) = (shape.cap, shape.depth - shape.cap);
+    let mut nodes = vec![[0u64; 5]; 2 << cap];
+    let mut active = vec![F192::ZERO; 2 << cap];
+    let mut by_position: Vec<usize> = (0..paths.len()).collect();
+    by_position.sort_by_key(|&query| paths[query].leaf_index);
+    let mut before: Option<u64> = None;
+    let mut queries: SubHints = Vec::new();
+    for query in by_position {
+        let path = &paths[query];
+        let tie = match before.map(|before| (path.leaf_index ^ before).checked_ilog2()) {
+            None => TIE_FIRST,
+            Some(None) => TIE_SAME,
+            Some(Some(parted)) if (parted as usize) < walked => TIE_LEVEL + parted as usize,
+            Some(Some(_)) => TIE_CAP,
+        };
+        before = Some(path.leaf_index);
+        queries.push(("merkle_slots", vec![count(query), count(tie)]));
+        let leaf: Vec<u64> = path.leaf.iter().map(|word| word.0).collect();
+        // Level 0's rows are K lanes, a cell each; later ones the leaf's cells, two words each.
+        let row = if level == 0 {
+            leaf.iter().map(|&word| F192::new(word, 0, 0)).collect()
+        } else {
+            (leaf.as_chunks().0.iter())
+                .map(|&[w0, w1]| F192::new(w0, w1, 0))
+                .collect()
+        };
+        queries.push(("pcs_rows", row));
+        for sibling in &path.siblings[..walked] {
+            queries.push(("pcs_siblings", sibling_cells(lanes(sibling)).to_vec()));
+        }
+        let bytes: Vec<u8> = leaf.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let mut node = shake256_320(&bytes);
+        let mut index = (1usize << shape.depth) + path.leaf_index as usize;
+        for (height, sibling) in path.siblings.iter().enumerate() {
+            let (left, right) = if index & 1 == 0 {
+                (&node, sibling)
+            } else {
+                (sibling, &node)
+            };
+            if height >= walked {
+                // Several paths write the same cap node, each with the one value the proof gives it.
+                nodes[index] = lanes(&node);
+                nodes[index ^ 1] = lanes(sibling);
+                active[index] = F192::ONE;
+            }
+            node = shake256_320(&[left.0, right.0].concat());
+            index >>= 1;
+        }
+        nodes[1] = lanes(&node);
+    }
+    hints.push(("pcs_caps", nodes[1..].iter().copied().flat_map(node_cells).collect()));
+    hints.push(("pcs_cap_active", active[2..].to_vec()));
+    hints.extend(queries);
+}
+
+/// The guest's witness of the opening `proof` of `claim` (`pcs_open`): its scalars, zero padded, and each level's
+/// Merkle witness ([`tree_hints`]).
+///
+/// # Errors
+///
+/// [`AggregateError::InvalidOpening`] if `lean_pcs_verifier::verify` rejects the opening.
+pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, AggregateError> {
+    let replay = lean_pcs_verifier::replay(claim, proof).map_err(|_| AggregateError::InvalidOpening)?;
+    let mut stream: Vec<F192> = replay.scalars.iter().copied().map(from_scalar).collect();
+    assert_eq!(
+        stream.len(),
+        stream_len(claim.n()),
+        "the scalars of an opening of this size"
+    );
+    stream.resize(stream_cap(), F192::ZERO);
+    let mut hints: SubHints = vec![("pcs_stream", stream)];
+    let levels = levels(claim.n());
+    for (level, (shape, paths)) in levels.iter().zip(&replay.openings).enumerate() {
+        tree_hints(level, shape, paths, &mut hints);
+    }
+    Ok(hints)
+}

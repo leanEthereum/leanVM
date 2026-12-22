@@ -50,6 +50,7 @@ mod deferred;
 mod error;
 mod guest;
 mod hints;
+mod lean_pcs;
 mod node;
 #[cfg(any(test, feature = "signers-cache"))]
 pub mod pcs_openings_cache;
