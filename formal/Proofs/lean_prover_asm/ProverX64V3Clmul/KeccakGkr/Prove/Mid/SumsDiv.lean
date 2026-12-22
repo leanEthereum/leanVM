@@ -120,6 +120,65 @@ theorem fresh_last (he : Entry c) {g g' : Nat → BitVec 64} {st : MachineState}
     · exact .inl h'
     · exact .inr (Option.isNone_iff_eq_none.mp h')
 
+omit [Host] in
+/-- The last entry's address, `buf + 48 n - 48`. -/
+theorem lastS_val (x : BitVec 64) {n : Nat} (h48 : 48 ≤ n) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551568)
+      (BinOp.apply .add .W64 x (BitVec.ofNat 64 n)) = x + BitVec.ofNat 64 (n - 48) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [show BitVec.ofNat 64 n = BitVec.ofNat 64 (n - 48) + BitVec.ofNat 64 48 by
+      rw [← BitVec.ofNat_add, Nat.sub_add_cancel h48],
+    BitVec.add_comm, BitVec.add_assoc, BitVec.add_assoc,
+    show BitVec.ofNat 64 48 + BitVec.ofNat 64 18446744073709551568 = 0 from by decide,
+    BitVec.add_zero]
+
+/-- `lastS`'s value. -/
+theorem lastS_eval (he : Entry c) {env : Env}
+    (h31 : env.vars 31 = BitVec.ofNat 64 c.w.shape.nLog) :
+    lastS.eval env = env.vars 82 + BitVec.ofNat 64 (48 * nM c - 48) := by
+  show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551568)
+    (BinOp.apply .add .W64 (env.vars 82) (n48S.eval env)) = _
+  rw [n48S_eval he h31, lastS_val _ (by have := nM_ge he; omega)]
+
+/-- **The registers back** (`c919` to `c970`): the last entry a region (ghost `126`). -/
+theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c919 (PZ k919 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g' st')
+      st := by
+  obtain ⟨wl, wm⟩ := w919_ok
+  refine At2.walk hp hA w919 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, ?_⟩, trivial⟩
+  let env := c919.envAt k g st.data
+  have hb0 := region0 hA (A := c919) rfl
+  set g' := gOf σ970 env
+  have hlow : ∀ i < 126, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
+    simp only [σ970, List.mem_singleton] at hq; subst hq; dsimp; omega
+  have h126 : g' 126 = g 82 + BitVec.ofNat 64 (48 * nM c - 48) := lastS_eval he hA.p.1.p.k.g31
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hs1 := hm.sameOutside_within hA.wf wl
+  have hP1 : PZ k919 c g st1.data :=
+    hA.p.write he (by omega) hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp)
+      (agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm)) (hm.df.trans hA.p.1.p.k.df)
+  obtain ⟨-, -, -, tns, -, ⟨lines, σc, hr⟩, -, -⟩ := hP1.1
+  refine At2.nextF (B := c970) (H' := NoH) hA hm hpc e970 (fresh_last he hA hlow h126 hr
+      List.mem_cons_self) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+    (covered_cov (fun _ _ ↦ rfl) e970_cov fun a h ↦ h)
+    ⟨hP1.congr fun i hi ↦ hlow i (by omega), h126⟩
+  · simp only [c970, List.mem_singleton] at hq
+    subst hq
+    show lastS.eval (c970.envAt k g' st1.data) = (c970.envAt k g' st1.data).base 8 + BitVec.ofInt 64 0
+    rw [lastS_eval he (show g' 31 = _ from (hlow 31 (by decide)).trans hA.p.1.p.k.g31),
+      Env.base_eq (b := g' 126) (n := 48) (by
+        show (c970.regions g')[8]? = _
+        rw [c970_regions]; rfl), BitVec.ofInt_ofNat, BitVec.add_zero, h126,
+      hlow 82 (by decide)]
+  · simp only [c970, base, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (c970.regions g')[0]? = _
+    rw [Cut.regions_get]
+    show some (g' 17, 2016) = _
+    rw [hlow 17 (by decide), hA.fixed.base_eq]
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove

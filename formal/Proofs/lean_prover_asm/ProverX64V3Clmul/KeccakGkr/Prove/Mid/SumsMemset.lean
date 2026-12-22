@@ -132,7 +132,8 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
   have hrdx : (reg st1.data .rdx).toNat = n' := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx1]
     show (BinOp.apply .add .W64 (n48S.eval env) (BitVec.ofNat 64 18446744073709551568)).toNat = _
-    rw [n48S_eval he hA.p.p.k.g31, sub48_eval (by have := nM_pos' (c := c); omega) (by omega)]
+    rw [n48S_eval he hA.p.p.k.g31, sub48_eval (by have := nM_pos' (c := c); omega)
+      (by have := nMax_eq; omega)]
   have hbuf : sumsBl c g ∈ sumsBl c g :: blkF c g tns := List.mem_cons_self
   -- The destination: bytes of the buffer's block, none of the call's stack.
   have hdst : ∀ p, InRange (g 82) n' p → InRange (sumsBl c g).1 (sumsBl c g).2 p := fun p hp ↦
@@ -174,7 +175,7 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     rcases hx with hx | hx
     · have hap := (List.pairwise_cons.mp hdj).1 b hb
       exact ProverX64V3Clmul.Runtime.not_inRange_of_apart hap (hr.blockNw hbuf)
-        (hr.blockNw (List.mem_cons_of_mem _ hb)) (hdst _ hx) hin
+        (hr.blockNw (List.mem_cons_of_mem _ hb)) hin (hdst _ hx)
     · exact he.block_not_stack hr (List.mem_cons_of_mem _ hb) hin (he.scratch_call hr1 hx)
   have hW2 : ∀ p, (InRange (g 82) n' p ∨ scratch st1.data c.S p) →
       scratchRet c.m0 c.n p ∨ ∃ b ∈ sumsBl c g :: blkF c g tns, InRange b.1 b.2 p := fun p hp ↦
@@ -217,7 +218,7 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     rw [hA.fixed.base_eq]
   · show PZ k919 c g st2.data
     refine ⟨PSum.keepF hp883 hnle hne hf (hag1.of_sub (fun b hb ↦ List.mem_cons_of_mem _ hb)
-      |>.trans hagB) ⟨⟨lines, σc, hr2⟩, hpos, hdj⟩ hmu (hdf2.trans hdf1), fun i hi ↦ ?_⟩
+      |>.trans hagB) ⟨⟨lines, σc, hr2⟩, hpos, hdj⟩ hmu hdf2, fun i hi ↦ ?_⟩
     have := hset0 i hi (hdstC _ (inRange_of_lt _ hi))
     rw [this, hrsi]
     rfl
