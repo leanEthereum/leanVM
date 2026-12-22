@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Elf.X64.Sym.Bytes
 
 /-!
 # Bytes written to memory
@@ -8,7 +9,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 `writeBytes d a f n` writes the bytes `f 0, …, f (n - 1)` to the `n` addresses from `a`; a read of
 it is `f` at the offset inside them and `d` outside (`get?_writeBytes`). A word written
 little-endian reads back as itself (`digits_sum`, `wordOf_congr`), and byte `i` of a word is its
-digit `i` (`WordAt.byte`).
+digit `i` (`WordAt.byte`), so a GOT slot's word is the loader's bytes (`bytesAt_of_word`).
 -/
 
 namespace ProverAsm.Runtime
@@ -91,13 +92,6 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
   rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
     (fun i hi ↦ by rw [h i (List.mem_range.mp hi)]; simp), digits_sum, Nat.mod_eq_of_lt hv]
 
-/-- The labels of the runtime's GOT slots (`gotLabel`). -/
-def gotLabels : List Label := runtimeSyms.map gotLabel
-
-/-- A runtime symbol's index is below the number of slots. -/
-theorem runtimeSyms_idxOf_lt (l : Label) (h : l ∈ runtimeSyms) : runtimeSyms.idxOf l < 13 :=
-  List.idxOf_lt_length_of_mem h
-
 /-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
 at `base + 8 j`, as a linker lays out a GOT. -/
 theorem gotPairwise_of [Kraken.Labels] {base : Nat}
@@ -155,6 +149,22 @@ theorem WordAt.byte {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n 
   apply UInt8.toNat_inj.mp
   rw [← hd]
   simp
+
+/-- **A GOT slot as the loader's**: the word the runtime's `GotSlots` gives, as `GotAt`'s bytes. -/
+theorem bytesAt_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) :
+    BytesAt d a (Int.toBytes 8 v.toInt) := fun i hi ↦ by
+  have hi' : i < 8 := by simpa only [Int.toBytes_length] using hi
+  have hv := Sym.toBytes_setWidth v 8 i hi'
+  simp only [BitVec.setWidth_eq] at hv
+  rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hv
+  rw [hv, WordAt.byte h hi', Sym.byteOf, Nat.pow_mul]
+
+/-- The labels of the runtime's GOT slots (`gotLabel`). -/
+def gotLabels : List Label := runtimeSyms.map gotLabel
+
+/-- A runtime symbol's index is below the number of slots. -/
+theorem runtimeSyms_idxOf_lt (l : Label) (h : l ∈ runtimeSyms) : runtimeSyms.idxOf l < 13 :=
+  List.idxOf_lt_length_of_mem h
 
 end
 

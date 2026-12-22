@@ -64,6 +64,80 @@ def tableProveLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14t
 /-- `gkr::products_into`. -/
 def productsIntoLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr13products_into"
 
+/-- The vtable of `gkr::vertical::fold`'s `map_reduce` job. -/
+def verticalFoldVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.2"
+
+/-- The vtable of `QuaternaryLayerState::round_message_scalar`'s `sum_tasks` job. -/
+def roundMessageVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.7"
+
+/-- The vtable of `QuaternaryLayerState::fold_and_message_scalar`'s `sum_tasks` job. -/
+def foldMessageVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.8"
+
+/-- The vtable of `gkr::vertical::message`'s `sum_tasks` job. -/
+def verticalMessageVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.9"
+
+/-- The vtable of `QuaternaryLayerState::fold_scalar`'s `for_each_chunks_mut` job. -/
+def foldScalarVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.19"
+
+/-- The vtable of `gkr::next_level`'s `for_each_chunks_mut` job. -/
+def nextLevelVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.20"
+
+/-- The vtables of the jobs `prove_products_with` and its callees publish, with their trampolines. -/
+def gkrVtables : List (Label × Label) :=
+  [(verticalFoldVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsAANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j4_j3_NCINvB4_10map_reduceBJ_NCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr8vertical4folds4_0NCB2h_s2_0NCB2h_s3_0E0Es_0B2n_"),
+   (roundMessageVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j4_NCINvB4_10map_reduceBJ_NCINvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr9sum_tasksNCNvMs0_B2g_NtB2g_20QuaternaryLayerState20round_message_scalars_0E0B39_NvB2g_4add4E0Es_0B2i_"),
+   (foldMessageVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j4_NCINvB4_10map_reduceBJ_NCINvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr9sum_tasksNCNvMs0_B2g_NtB2g_20QuaternaryLayerState23fold_and_message_scalar0E0B39_NvB2g_4add4E0Es_0B2i_"),
+   (verticalMessageVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j4_NCINvB4_10map_reduceBJ_NCINvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr9sum_tasksNCNvNtB2g_8vertical7message0E0B39_NvB2g_4add4E0Es_0B2i_"),
+   (foldScalarVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNvMs0_NtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkrNtB3A_20QuaternaryLayerState11fold_scalars1_0E0E0E0B3C_"),
+   (nextLevelVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr10next_level0E0E0E0B3y_")]
+
+/-- The vtable of `table_sumcheck::expand`'s `map_reduce_with_state` job. -/
+def expandVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.10"
+
+/-- The vtable of `table_sumcheck::fold_and_message`'s `map_reduce_with_state` job. -/
+def tableFoldVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.11"
+
+/-- The vtable of `table_sumcheck::prove`'s `map_collect` job. -/
+def tableCollectVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.15"
+
+/-- The vtable of `message_small`'s first closure, which `array::try_from_fn` calls. -/
+def messageSmallAVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.213"
+
+/-- The vtable of `message_small`'s second closure, which `array::try_from_fn` calls. -/
+def messageSmallBVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.214"
+
+/-- The vtable of `message_small`'s third closure, which `array::try_from_fn` calls. -/
+def messageSmallCVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.355"
+
+/-- The vtables `table_sumcheck::prove` and its callees read: their jobs', with their trampolines, and `message_small`'s closures', with the closures. -/
+def tableVtables : List (Label × Label) :=
+  [(expandVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x84avx25F64x8EANtB1j_5Prod8j3_ENCINvB4_21map_reduce_with_stateBK_B2p_NCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck6expands4_00NCB3k_s_0NCINvB4_21map_reduce_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtB1j_6F192x8EKj2_BK_B2p_B3i_B4v_NCB3k_s0_0INvB3o_3xorKB2C_EE0B6L_E0Es_0B3q_"),
+   (tableFoldVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTuANtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x84avx25Prod8j2_ENCINvB4_21map_reduce_with_stateuBL_NCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck16fold_and_message0NCB2y_s_0NCINvB4_21map_reduce_chunks_mutNtBO_6F192x8Kj4_uBL_B2w_B3O_NCB2y_s0_0INvB2A_3xorKB1T_EE0B54_E0Es_0B2C_"),
+   (tableCollectVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck5proves1_000E0E0B26_"),
+   (messageSmallAVtableLabel,
+    "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls0_00B7_"),
+   (messageSmallBVtableLabel,
+    "_RNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls1_00B7_"),
+   (messageSmallCVtableLabel,
+    "_RNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck13message_smalls2_0B5_")]
+
+/-- The vtable of `leaf::build_leaves`' `for_each` job. -/
+def buildLeavesVtableLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.29"
+
+/-- The vtable of the job `prove_balance` publishes besides its callees', with its trampoline. -/
+def balanceVtables : List (Label × Label) :=
+  [(buildLeavesVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf12build_leavess6_0E0BG_")]
+
 /-! ## What the contracts share -/
 
 /-- The `n` bytes from `p` are the result's own: none (`n = 0`, a `Vec` that never allocated), or within a heap
@@ -155,7 +229,8 @@ def ProductsArgs.freed (a : ProductsArgs) (T : Nat) (sc : Scratches) : BitVec 64
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 96 bytes at RDI mapped; at RSI the
 three `Leaves`, tree
 `t`'s at `96·t`, holding the leaves of the product tree of `P t` (`LeavesOf`), in live heap blocks; `D` the first tree's
-depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); no
+depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); the
+vtables of the jobs it and its callees publish (`gkrVtables`, `fillEqVtables`); no
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. When the push and
 pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
@@ -166,6 +241,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
     (∀ b ∈ a.taken, b ∈ σ.live) ∧ a.D = LeanVM.log2Ceil (a.leaves 0).values.length ∧
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m) m ∧
+    VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared) ∧
     Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
@@ -249,7 +325,8 @@ workers' scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); 
 RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
-(`RodataPre`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
+(`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
+`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
 runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the
 runtime's. -/
 def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -262,6 +339,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
+    VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared) ∧
     Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
