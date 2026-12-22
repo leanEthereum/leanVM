@@ -204,6 +204,7 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
 # Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
 # function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
 [[lean_lib]]
