@@ -7,8 +7,6 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegmentSegment
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowSetRowSet
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsRows
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecutionExecution
-public import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace
-public import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace2
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264F64Vec
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264F64Vec2
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
@@ -36,8 +34,10 @@ table (hashbrown) of `mask + 1` entries of `e` bytes owns, unless `mask` is `0` 
 singleton), the block from `ctrl` less the entries' bytes rounded up to `16`.
 
 `ExecuteRunVec` (the `Vec<Option<Out>>` of `segments::run`) calls the out's drop, whose contract is
-`OutDropSpec` (the segment worker's, `b-segwout`); its contract is stated there. `ExecuteRunShim`
-and `ExecuteRunShim2` are `segments::run`'s jobs' `call_once` shims, not drop glue.
+`OutDropSpec` (the segment worker's, `b-segwout`); its contract is stated there. `Trace`'s two
+instances are `DropTraceSpec`'s (`b-tracedrop`). `ExecuteRunShim` and `ExecuteRunShim2` are not drop
+glue: each is its job vtable's `call_once` (slot `24` of `.Lanon.fa7bb112913a791c48da4d7d7df50f96.13`
+and `.21`), which no code reaches, `drain` calling slot `40`.
 -/
 
 namespace ProverX64V3Clmul.DropGlue
@@ -268,10 +268,6 @@ def ExecResultDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecErrorResu
   (fun _ _ ↦ True) execResultFree fun _ _ ↦ []
 def SegmentDropSpec := GlueSpec ProverX64V3Clmul.Execute.SegmentsSegmentSegment.entryLabel 208
   SegOk segFree segReads
-def TraceDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceTraceTrace.entryLabel 208
-  (fun _ _ ↦ True) traceFree rowSetReads
-def TraceDropSpec2 := GlueSpec ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel 208
-  (fun _ _ ↦ True) traceFree rowSetReads
 def ExecutionDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecutionExecution.entryLabel 264
   (fun _ _ ↦ True) executionFree executionReads
 def VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec.entryLabel 24
