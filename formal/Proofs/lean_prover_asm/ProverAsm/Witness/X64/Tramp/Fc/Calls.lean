@@ -71,13 +71,12 @@ theorem Ok.rtPre (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64)
 
 /-- The ghosts after a call with the one register result `(.rax, j)`: RAX after it, the others
 as before. -/
-theorem gC_rax {env : Env} {d : MachineData} {j i : Nat} :
-    gC [] [(.rax, j)] [] env d i = if i = j then d.regs.get64 .rax else env.vars i := by
+theorem gC_rax {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j i : Nat} :
+    gC σ [(.rax, j)] [] env d i = if i = j then d.regs.get64 .rax else (sv σ i).eval env := by
   unfold gC
   by_cases h : i = j
   · subst h; simp
   · simp only [List.find?, show (j == i) = false from by simp [Ne.symm h], h, ↓reduceIte]
-    rfl
 
 /-- **The aliases and the frame's bound of a cut from the head on**, from the ghosts' meanings. -/
 theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs = rs9)
@@ -124,7 +123,7 @@ def CallocRes [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (m1 m2 : 
 /-- **A call of `calloc(102400, 1)`** from a cut `A` with the head's regions, at the call leaf of a
 walk (`hm`, `hpc`), to the cut `B` after it with RAX the ghost `j`: given the runtime now at the
 call with the trampoline's blocks `bs`, `B`'s facts follow from what the call leaves. -/
-theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
+theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc : List (Nat × Sym)}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st)
     (hArs : A.rs = rs9) (hAl : A.labels = labs) (hb : BaseG x g) {S : SState}
@@ -133,16 +132,16 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
     (hrsp : rspOf st1.data = x.fr - 8#64) (hrdi : reg st1.data .rdi = 102400#64)
     (hrsi : reg st1.data .rsi = 1#64) {bs : List (BitVec 64 × Nat)}
     (hrt : x.RtNow bs st1.data.dmem) (hdf : st1.data.df = false) {j : Nat} {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 [] [(.rax, j)] [] A B 9 S lim [] [] = true) (hBrs : B.rs = rs9)
+    (hok : callOk2 σc [(.rax, j)] [] A B 9 S lim [] [] = true) (hBrs : B.rs = rs9)
     (hBal : B.aliases = baseAliases ++ []) (hBbd : B.bounds = [frameAlign])
-    (hj : 28 < j)
+    (hj : 28 < j) (hσ : ∀ i ≤ 28, σc.lookup i = none)
     (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ H g a →
-      InLim (B.envAt k (gC [] [(.rax, j)] [] (A.envAt k g st.data) d) d) B.dirty a ∨
-        H' (gC [] [(.rax, j)] [] (A.envAt k g st.data) d) a ∨ x.Out a ∨ Unm x.m0 a)
+      InLim (B.envAt k (gC σc [(.rax, j)] [] (A.envAt k g st.data) d) d) B.dirty a ∨
+        H' (gC σc [(.rax, j)] [] (A.envAt k g st.data) d) a ∨ x.Out a ∨ Unm x.m0 a)
     (hP : ∀ st2 : MachineState, CallocRes x bs st1.data st2.data →
-      P' (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
+      P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 48 x.Out H' B P' (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt
   have hk0 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hcell : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
@@ -151,12 +150,12 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
   have fixA : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       FixedByte x (b + BitVec.ofNat 64 i) := fun r b n hr i hi ↦
     regions_fixed hx hA hArs hAl hb hr hi
-  refine At2.call hA hm hpc (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, hdf⟩ rfl
+  refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, hdf⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
   obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq
   have hce := CallEff.of_rtpost (E := A.envAt k g st.data) (Out := x.Out) (B := B)
-    (g' := gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
+    (g' := gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
     hpost hk0 (fun a h ↦ (hown a h).imp_left .inr) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))
     (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk0 _ (hx.fixed_off (fixA r b n hr i hi)).2.2.2)
     (fun r b n hr i hi h ↦ by
@@ -167,9 +166,11 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
         · exact (hx.fixed_off hf).2.1 h'
       · exact hx.fixed_callee hf hrsp h
       · exact h)
-  have e : ∀ i, i ≠ j → gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data i = g i := fun i hi ↦ by
-    simp only [gC_rax, hi, ↓reduceIte]; rfl
-  have hb' : BaseG x (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) := by
+  have e : ∀ i, i ≤ 28 → gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data i = g i :=
+    fun i hi ↦ by
+      simp only [gC_rax, show i ≠ j by omega, ↓reduceIte, sv, hσ i hi, Option.getD_none]
+      rfl
+  have hb' : BaseG x (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) := by
     obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
     exact ⟨⟨(e 20 (by omega)).trans f20, (e 21 (by omega)).trans f21⟩, (e 26 (by omega)).trans f26,
       (e 22 (by omega)).trans f22, (e 23 (by omega)).trans f23, (e 24 (by omega)).trans f24,
@@ -177,7 +178,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
   have hab := base_aliases_bounds (k := k) (d := st2.data) hx hBrs hBal hBbd hb'
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by
     rw [hrdi, hrsi]; rfl
-  have hfr : Fresh2 x.m0 st2.data x.Out B (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
+  have hfr : Fresh2 x.m0 st2.data x.Out B (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
     fresh2_none (by rw [hBrs]; decide)
   refine ⟨hce, (fun c hc ↦ absurd hc List.not_mem_nil), hfr, hab.1, hab.2,
     hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2⟩⟩

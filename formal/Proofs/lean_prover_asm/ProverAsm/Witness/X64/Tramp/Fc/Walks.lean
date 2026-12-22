@@ -41,6 +41,18 @@ theorem w10_edge : edgeOkF 18 σH c10 head0 6 w10.S1 [(4, 0, 1416)] = true := by
 theorem w10_cov : (c10.dirty ++ [(4, 0, 1416)]).all (covered σH [] c10 head0) = true := by
   decide +kernel
 sym_walk wHead := run code (jumpTable code) cuts head.i head.S
+
+/-! The inputs' allocation: the head's walk to the call of `calloc`. -/
+
+theorem wHead_regs : wHead.S0.reg .rsp = some (.ptr 4 0) ∧ wHead.S0.reg .rdi = some (.lit 102400) ∧
+    wHead.S0.reg .rsi = some (.lit 1) := by decide +kernel
+theorem wHead_within : writesWithin wHead.S0 [(4, 0, 8)] = true := by decide +kernel
+theorem wHead_call : callOk2 [] [(.rax, 32)] [] head c49 9 wHead.S0 [(4, 0, 8)] [] [] = true := by
+  decide +kernel
+theorem wHead_cov :
+    (head.dirty ++ [(4, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 32)] []) head c49) = true := by
+  decide +kernel
+
 sym_walk w49 := run code (jumpTable code) cuts c49.i c49.S
 sym_walk w120 := run code (jumpTable code) cuts c120.i c120.S
 sym_walk w141 := run code (jumpTable code) cuts c141.i c141.S
