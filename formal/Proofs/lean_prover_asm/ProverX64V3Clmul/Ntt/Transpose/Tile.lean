@@ -214,34 +214,40 @@ theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG
     rfl
   · simp [c98, base, rsV, rsH, rs0] at hq
 
-/-- The aliases at `.L…_13`. -/
-theorem aliases98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG x g') (hVG : VG x g')
-    (hmo' : MemOk x d.dmem) : ∀ q ∈ c98.aliases,
-      q.1.eval (c98.envAt k g' d) = (c98.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  obtain ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ := hVG
+/-- **The aliases of the values' regions** (`aliasesV`) at a cut whose first fourteen regions are
+`.L…_13`'s. -/
+theorem aliasesV_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g' : Nat → BitVec 64}
+    {d : MachineData} (hHG : HG x g') (hVG : VG x g') (hmo' : MemOk x d.dmem) : ∀ q ∈ aliasesV,
+      q.1.eval (c.envAt k g' d) = (c.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  obtain ⟨e24, e25, e26, e27, e28, -, -, -, -⟩ := hVG
   have hmap := hx.capture
-  have bs : ∀ {r : Nat} {a : BitVec 64} {n : Nat}, (c98.envAt k g' d).regions[r]? = some (a, n) →
-      a = (c98.envAt k g' d).base r + BitVec.ofInt 64 0 := base_at
-  have hb7' : (c98.envAt k g' d).regions[7]? = some (x.c.cap, 56) := by
-    show some (g' 23, 56) = _; rw [show g' 23 = _ from hHG.2.2.2.1]
-  have hb9 : (c98.envAt k g' d).regions[9]? = some (x.c.pTileRows, 8) := by
-    show some (g' 24, 8) = _; rw [e24]
-  have hb10 : (c98.envAt k g' d).regions[10]? = some (x.c.pRowWords, 8) := by
-    show some (g' 25, 8) = _; rw [e25]
-  have hb11 : (c98.envAt k g' d).regions[11]? = some (x.c.pPad, 8) := by
-    show some (g' 26, 8) = _; rw [e26]
-  have hb12 : (c98.envAt k g' d).regions[12]? = some (x.c.pRows, 8) := by
-    show some (g' 27, 8) = _; rw [e27]
-  have hb13 : (c98.envAt k g' d).regions[13]? = some (x.c.pStream, 1) := by
-    show some (g' 28, 1) = _; rw [e28]
+  have bs : ∀ {r : Nat} {a : BitVec 64} {n : Nat}, (c.envAt k g' d).regions[r]? = some (a, n) →
+      a = (c.envAt k g' d).base r + BitVec.ofInt 64 0 := base_at
+  have hr : ∀ r, r < 14 → (c.envAt k g' d).regions[r]? = (rsV[r]?).map fun p ↦ (g' p.1, p.2) :=
+    fun r hr ↦ by
+      show (c.regions g')[r]? = _
+      rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc]
+  have hb7' : (c.envAt k g' d).regions[7]? = some (x.c.cap, 56) := by
+    rw [hr 7 (by decide), ← hHG.2.2.2.1]; rfl
+  have hb9 : (c.envAt k g' d).regions[9]? = some (x.c.pTileRows, 8) := by
+    rw [hr 9 (by decide), ← e24]; rfl
+  have hb10 : (c.envAt k g' d).regions[10]? = some (x.c.pRowWords, 8) := by
+    rw [hr 10 (by decide), ← e25]; rfl
+  have hb11 : (c.envAt k g' d).regions[11]? = some (x.c.pPad, 8) := by
+    rw [hr 11 (by decide), ← e26]; rfl
+  have hb12 : (c.envAt k g' d).regions[12]? = some (x.c.pRows, 8) := by
+    rw [hr 12 (by decide), ← e27]; rfl
+  have hb13 : (c.envAt k g' d).regions[13]? = some (x.c.pStream, 1) := by
+    rw [hr 13 (by decide), ← e28]; rfl
   have cw' : ∀ (o : Nat) (a w : BitVec 64), o + 8 ≤ 56 → x.c.cap + BitVec.ofNat 64 o = a →
-      KeccakF.WordAt x.m0.dmem a w → (Sym.load 7 o 8).eval (c98.envAt k g' d) = w :=
+      KeccakF.WordAt x.m0.dmem a w → (Sym.load 7 o 8).eval (c.envAt k g' d) = w :=
     fun o a w ho ha hw ↦ load_at hb7' ha (hmo'.word hx cap_mem (o := o) ho ha hw)
+  have hc9 : c.rs.take 9 = rsH := by
+    rw [show (9 : Nat) = min 9 14 from rfl, ← List.take_take, hc]; rfl
   intro q hq
-  rw [show c98.aliases = aliasesV from rfl] at hq
   simp only [aliasesV, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with hq | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-  · exact aliasesH_eval (c := c98) hx rfl hHG hmo' q hq
+  · exact aliasesH_eval (c := c) hx hc9 hHG hmo' q hq
   · show g' 24 = _; rw [e24]; exact bs hb9
   · show g' 25 = _; rw [e25]; exact bs hb10
   · show g' 26 = _; rw [e26]; exact bs hb11
@@ -317,7 +323,7 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       hm.df.trans hdf⟩, hVG⟩
   refine hA'.next (S := S) (B := c98) (σ := σ98) (p := 9) (lim := [(0, 24, 120)]) hm hpc hok
     (fresh98 hx ⟨h20, h21, h22, h23, h29, h41⟩ hVG e17 hk')
-    (aliases98 hx ⟨h20, h21, h22, h23, h29, h41⟩ hVG hmo')
+    (fun q hq ↦ aliasesV_eval (c := c98) (g' := g') hx rfl ⟨h20, h21, h22, h23, h29, h41⟩ hVG hmo' q hq)
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) head98_cov (H' := Hh x g') fun a h ↦ by
       unfold Hh at h ⊢; rwa [e30]) hP'

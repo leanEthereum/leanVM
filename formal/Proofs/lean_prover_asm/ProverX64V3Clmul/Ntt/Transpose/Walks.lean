@@ -252,6 +252,15 @@ theorem w98_3 :
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])
       c98 c192 14 w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
   decide +kernel
+/-- The frame's and the borrow flag's writes, in `c192`'s dirty ranges. -/
+theorem w98_3_cov :
+    (c98.dirty ++ [(0, 16, 128), (8, 0, 8)]).all
+      (covered [(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
+        (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)] [] c98 c192) = true := by
+  decide +kernel
+/-- The borrow flag's write: `-1`. -/
+theorem w98_3_flag : (List.range 8).all (fun i ↦ findWrite 8 i w98.S3.mem == some (.lit m1, i)) = true := by
+  decide +kernel
 theorem w98_7 :
     edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S),
       (53, v53S), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)])

@@ -1,0 +1,396 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transpose.Borrow
+public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
+
+/-!
+# `transpose_lane_major`'s task closure: the lane loop's entry
+
+From `.L…_13` (`c98`) with lines enough for the tile (`8 · len ≥` the tile's length), the closure
+takes the borrow (the flag `-1`) and enters the lane loop (`c192`) at lane `0`: `c98_c192`.
+
+At the lane loop's head (`PL`): the tile's facts (`TS`), `tile_rows` and `row_words` (ghosts `36`,
+`37`), the lane `l` (ghost `47`) below `row_words`, its pointers and counters, the scratch borrowed
+with its buffer at ghost `54`, and the tile's words of the lanes before `l` in the buffer (`Filled`).
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transpose
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne inRange_one)
+open ProverAsm.Witness.X64.Tramp (Mapped.append)
+
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+@[expose] public section
+
+/-- **A tile's facts** from `.L…_13` to its end: the regions' and values' ghosts, the tile `t` (ghost
+`30`) in `[lo, hi)`, the tiles before it done, the bytes the closure only reads as at the entry, the
+direction flag clear. -/
+def TS [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  HG x g ∧ VG x g ∧ (reg x.m0 .rsi).toNat ≤ (g 30).toNat ∧ (g 30).toNat < (reg x.m0 .rdx).toNat ∧
+    Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ d.df = false
+
+/-- The buffer at `b` holds tile `t`'s words of the lanes below `lane`. -/
+def Filled [Kraken.Labels] (x : Ctx) (b : BitVec 64) (t lane : Nat) (d : DataMem) : Prop :=
+  ∀ i < x.c.chunk, i % x.c.rowWords < lane →
+    BytesAt d (b + BitVec.ofNat 64 (8 * i)) (x.c.tileBytes x.m0.dmem t i)
+
+/-- The values `.L…_13` reads into the lane loop's ghosts. -/
+def σ192 : List (Nat × Sym) :=
+  [(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, v49S), (52, v52S), (53, v53S),
+    (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)]
+
+/-- **At the lane loop's head** (`c192`). -/
+def PL [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  TS x g d ∧ g 36 = BitVec.ofNat 64 x.c.tileRows ∧ g 37 = BitVec.ofNat 64 x.c.rowWords ∧
+    (g 47).toNat < x.c.rowWords ∧ g 55 = g 54 + BitVec.ofNat 64 (8 * (g 47).toNat) ∧ g 48 = g 55 ∧
+    g 52 = g 55 + BitVec.ofNat 64 (8 * x.c.rowWords) ∧
+    g 49 = BitVec.ofNat 64 (8 * x.c.chunk - 8 - 8 * (g 47).toNat) ∧
+    g 53 = g 49 - BitVec.ofNat 64 (8 * x.c.rowWords) ∧
+    ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
+      Filled x (g 54) (g 30).toNat (g 47).toNat d.dmem
+
+end
+
+public section
+
+theorem ofNat_mul_ofNat (a b : Nat) :
+    BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.ofNat 64 (a * b) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mul_mod, Nat.mod_mod]
+
+/-- `-8 + 8 c` is `8 c - 8` for `c ≥ 1`. -/
+theorem m8_add {c : Nat} (hc : 1 ≤ c) :
+    BitVec.ofNat 64 m8 + BitVec.ofNat 64 (c * 8) = BitVec.ofNat 64 (8 * c - 8) := by
+  rw [← BitVec.ofNat_add]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofNat]
+  rw [show m8 + c * 8 = (8 * c - 8) + 2 ^ 64 by unfold m8; omega, Nat.add_mod_right]
+
+/-- An unsigned comparison of values below `2^64`. -/
+theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) = decide (a < b) := by
+  simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+/-- A byte of a scratch's cell from its base, as a range of the cell's region `8`. -/
+theorem cell_lim_off {env : Env} {c : BitVec 64} (hb8 : env.regions[8]? = some (c, 40))
+    (hnw : NoWrap c scratchCellBytes) {o e i : Nat} (hi : i < 40)
+    (h : InLim env [(8, o, e)] (c + BitVec.ofNat 64 i)) : o ≤ i ∧ i < e := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  rw [List.mem_singleton] at hq
+  subst hq
+  rw [hb8] at hb
+  cases hb
+  unfold NoWrap scratchCellBytes at hnw
+  rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+  dsimp only at h1 h2
+  omega
+
+/-- A byte of a pair of ranges is a byte of one. -/
+theorem inLim_pair {env : Env} {q1 q2 : Nat × Nat × Nat} {a : BitVec 64}
+    (h : InLim env [q1, q2] a) : InLim env [q1] a ∨ InLim env [q2] a := by
+  obtain ⟨q, hq, rest⟩ := h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · exact .inl ⟨q, List.mem_singleton_self _, rest⟩
+  · exact .inr ⟨q, List.mem_singleton_self _, rest⟩
+
+/-- **The borrow flag set**: a scratch whose cell from byte `8` is kept, its flag now `f'`. -/
+theorem ScratchF.setFlag {d d' : DataMem} {c : BitVec 64} {l : BitVec 64 × Nat} {f f' len : Nat}
+    (h : ScratchF d c l f len) (hk : Kept d d') {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
+    (hr : ∀ i, 8 ≤ i → i < scratchCellBytes → ¬ R (c + BitVec.ofNat 64 i))
+    (hf : WordAt d' c 8 f') : ScratchF d' c l f' len := by
+  obtain ⟨-, h8, h16, ⟨h24, hlen⟩, ⟨s, h32, hs32⟩, hal, hnw, hmap, hcm, hcnw⟩ := h
+  have off : ∀ o n, 8 ≤ o → o + n ≤ scratchCellBytes → ∀ i < n,
+      (d.get? (c + BitVec.ofNat 64 o + BitVec.ofNat 64 i)).isSome →
+        ¬ R (c + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o n ho hon i hi _ ↦ by
+    rw [add_ofNat_add]; exact hr _ (by omega) (by omega)
+  exact ⟨hf, h8.of_sameOutside hs (off 8 8 (le_refl _) (by decide)),
+    h16.of_sameOutside hs (off 16 8 (by decide) (by decide)),
+    ⟨h24.of_sameOutside hs (off 24 8 (by decide) (by decide)), hlen⟩,
+    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide) (by decide)), hs32⟩, hal, hnw,
+    fun i hi ↦ hk _ (hmap i hi), fun i hi ↦ hk _ (hcm i hi), hcnw⟩
+
+/-- The flag `-1` written whole. -/
+theorem wordAt_m1 {d : DataMem} {c : BitVec 64}
+    (h : BytesAt d (c + BitVec.ofNat 64 0) ((List.range 8).map (Sym.byteOf (BitVec.ofNat 64 m1)))) :
+    WordAt d c 8 (2 ^ 64 - 1) := by
+  refine wordAt_of_digits (by decide) fun i hi ↦ ?_
+  have h' := h i (by simpa using hi)
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h'
+  rw [h']
+  simp only [List.getElem_map, List.getElem_range]
+  interval_cases i <;> rfl
+
+variable [Kraken.Labels] {x : Ctx}
+
+/-- **The lines are apart from `.L…_13`'s regions**: a byte of the lines of worker `0`'s scratch
+is in none of the first fourteen regions of a cut whose regions those are. -/
+theorem linesNotV (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → BitVec 64}
+    (hHG : HG x g) (hVG : VG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a)
+    (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {d : MachineData}
+    {l : BitVec 64 × Nat} {σ : RtState} (hrt : RtAt x.rt σ d.dmem) (hF : RtFacts x σ l) {r : Nat}
+    (hr : r < 14) {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n)) :
+    0 < n ∧ ∀ i < n, ¬ InRange (lineBlock l).1 (lineBlock l).2 (b + BitVec.ofNat 64 i) := by
+  have h0 := hx.tlsT
+  have hmap := hx.capture
+  have rtm : ∀ {p}, InRange (lineBlock l).1 (lineBlock l).2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p :=
+    fun hp ↦ hF.2.1 0 h0 _ (by rw [lines0_zero]; exact hp)
+  have ro : ∀ {q : BitVec 64 × Nat}, q ∈ tlmRegions x.c x.a → Mapped x.m0.dmem q.1 q.2 →
+      0 < q.2 → 0 < q.2 ∧ ∀ i < q.2, ¬ InRange (lineBlock l).1 (lineBlock l).2 (q.1 + BitVec.ofNat 64 i) :=
+    fun hq hm hn ↦ ⟨hn, fun i hi hp ↦ by
+      have hc := hx.regions _ hq _ (inRange_self hi)
+      rcases rtm hp with h | h | ⟨j, hj, h⟩
+      · exact hc.2.1 h
+      · have := hm i hi
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+      · exact hc.2.2.2 j hj (.inr h)⟩
+  obtain ⟨h20, h21, h22, h23, h29, -⟩ := hHG
+  obtain ⟨e24, e25, e26, e27, e28, -⟩ := hVG
+  rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc] at hb
+  rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | r
+  all_goals simp only [rsV, rsH, rs0, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+    List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e17]
+    refine ⟨by decide, fun i hi hp ↦ ?_⟩
+    have hs := (hx.frameByte hi).2.1
+    rcases rtm hp with h | h | ⟨j, hj, h⟩
+    · exact hx.stackNotOwn hs h
+    · have := hx.stackMapped hs
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · exact hx.scratchOff j hj _ (.inr h) hs
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e5]; exact ro a_mem (mapped8 hmap.1) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e18]
+    exact ⟨by decide, fun i hi hp ↦
+      (RtIn.linesOff hrt hF h0 hp).2.1 _ memcpy_mem i hi (inRange_one.mpr rfl)⟩
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e19]
+    exact ⟨by decide, fun i hi hp ↦
+      (RtIn.linesOff hrt hF h0 hp).2.1 _ memset_mem i hi (inRange_one.mpr rfl)⟩
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h20]
+    exact ro (List.mem_of_mem_tail cl_mem) (Mapped.append (mapped8 hmap.2.1) (mapped8 hmap.2.2.1))
+      (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h21]
+    exact ro (List.mem_of_mem_tail fp_mem) (mapped8 hmap.2.2.2.1) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h22]
+    exact ro (List.mem_of_mem_tail view_mem) (Mapped.append (Mapped.append (mapped8 hmap.2.2.2.2.1)
+      (mapped8 hmap.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.1)) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h23]
+    exact ro (List.mem_of_mem_tail cap_mem) (Mapped.append (Mapped.append (Mapped.append
+      (Mapped.append (Mapped.append (Mapped.append (mapped8 hmap.2.2.2.2.2.2.2.1)
+      (mapped8 hmap.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1)) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h29]
+    exact ⟨by decide, fun i hi hp ↦ ((hF.1 0 h0).2.2 _ (inRange_self hi)).2 (by rw [lines0_zero]; exact hp)⟩
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e24]
+    exact ro (List.mem_of_mem_tail tr_mem) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e25]
+    exact ro (List.mem_of_mem_tail rw_mem) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e26]
+    exact ro (List.mem_of_mem_tail pad_mem) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e27]
+    exact ro (List.mem_of_mem_tail rows_mem) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
+      (Nat.zero_lt_succ _)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [e28]
+    refine ro (List.mem_of_mem_tail st_mem) (fun i hi ↦ ?_) (Nat.zero_lt_succ _)
+    obtain rfl : i = 0 := by omega
+    rw [show x.c.pStream + BitVec.ofNat 64 0 = x.c.pStream from BitVec.add_zero _,
+      hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]
+    rfl
+  · omega
+
+end
+
+public section
+variable [Host] {k : Nat} {x : Ctx}
+
+/-- The scratch's words at a cut whose region `8` is the cell. -/
+theorem cell_loads {c : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) {l : BitVec 64 × Nat} {f len : Nat}
+    (h : ScratchF d.dmem x.cell l f len) :
+    (Sym.load 8 24 8).eval (c.envAt k g d) = BitVec.ofNat 64 len ∧
+      (Sym.load 8 16 8).eval (c.envAt k g d) = l.1 ∧
+      (Sym.load 8 8 8).eval (c.envAt k g d) = BitVec.ofNat 64 l.2 := by
+  have ld : ∀ o, (Sym.load 8 o 8).eval (c.envAt k g d) =
+      BitVec.ofNat 64 (wordOf d.dmem (x.cell + BitVec.ofNat 64 o) 8) := fun o ↦ by
+    show (c.envAt k g d).load 8 o 8 = _
+    rw [ProverX64V3Clmul.Pool.load_eq_wordOf, Env.base_eq hb8]
+    rfl
+  refine ⟨by rw [ld, show x.cell + BitVec.ofNat 64 24 = x.cell + 24#64 from rfl, h.2.2.2.1.1.2],
+    by rw [ld, show x.cell + BitVec.ofNat 64 16 = x.cell + 16#64 from rfl, h.2.2.1.2,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq],
+    by rw [ld, show x.cell + BitVec.ofNat 64 8 = x.cell + 8#64 from rfl, h.2.1.2]⟩
+
+/-- `row_words` and `tile_rows` at a cut whose first fourteen regions are `.L…_13`'s. -/
+theorem val_loads (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → BitVec 64}
+    {d : MachineData} (hVG : VG x g) (hmo : MemOk x d.dmem) :
+    (Sym.load 9 0 8).eval (c.envAt k g d) = BitVec.ofNat 64 x.c.tileRows ∧
+      (Sym.load 10 0 8).eval (c.envAt k g d) = BitVec.ofNat 64 x.c.rowWords := by
+  have hmap := hx.capture
+  have hr : ∀ r, r < 14 → (c.envAt k g d).regions[r]? = (rsV[r]?).map fun p ↦ (g p.1, p.2) :=
+    fun r hr ↦ by
+      show (c.regions g)[r]? = _
+      rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc]
+  have hb9 : (c.envAt k g d).regions[9]? = some (x.c.pTileRows, 8) := by
+    rw [hr 9 (by decide), ← hVG.1]; rfl
+  have hb10 : (c.envAt k g d).regions[10]? = some (x.c.pRowWords, 8) := by
+    rw [hr 10 (by decide), ← hVG.2.1]; rfl
+  exact ⟨load_at hb9 (BitVec.add_zero _) (hmo.word hx tr_mem (o := 0) (by simp) (BitVec.add_zero _)
+      hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1),
+    load_at hb10 (BitVec.add_zero _) (hmo.word hx rw_mem (o := 0) (by simp) (BitVec.add_zero _)
+      hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)⟩
+
+/-- **`.L…_13` to the lane loop**, with lines enough for the tile: the borrow taken. -/
+theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {st' : MachineState}
+    (hm : Match (c98.envAt k g st.data) w98.S3 st'.data)
+    (hc : ((SBool.cmp .ult .W64 (.bin .mul .W64 (.load 8 24 8) (.lit 8)) (.var 43)).not).eval
+      (c98.envAt k g st.data) = true)
+    (hpc : st'.pc = Host.addrOf (k + 192)) :
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' := by
+  obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
+  obtain ⟨l, len, σ, hrtA, hF0, hot, hfacts⟩ := (rtNow_iff hx).mp hrt
+  let env := c98.envAt k g st.data
+  let g' := gOf σ192 env
+  refine ⟨g', ?_⟩
+  have h0 := hx.tlsT
+  have hok := w98_3
+  have hwi : writesWithin w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  have hk := hm.kept_ro hA.wf
+  have hW := hm.sameOutside_within hA.wf hwi
+  have hb8 : env.regions[8]? = some (x.cell, 40) := by
+    show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
+  obtain ⟨hlen, hptr, -⟩ := cell_loads hb8 hF0
+  obtain ⟨htr, hrw⟩ := val_loads (c := c98) hx rfl hVG hmo
+  have hlen' : env.load 8 24 8 = BitVec.ofNat 64 len := hlen
+  have hrw' : env.load 10 0 8 = BitVec.ofNat 64 x.c.rowWords := hrw
+  have h43 : env.vars 43 = BitVec.ofNat 64 x.c.chunk := hVG.2.2.2.2.2.2.2.1
+  have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF0.2.2.2.2.2.2.1
+  have hlenl : len ≤ l.2 := hF0.2.2.2.1.2
+  have hcnw : NoWrap x.cell scratchCellBytes := hF0.2.2.2.2.2.2.2.2.2
+  have hcpos := hx.chunk_pos
+  have hclt := hx.chunk_lt
+  have hgeom := hx.geom
+  -- The lines hold the tile.
+  have hle : x.c.chunk ≤ 8 * len := by
+    have h := hc
+    simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BinOp.apply, ext_W64] at h
+    rw [hlen', h43, ofNat_mul_ofNat, ult_ofNat (show len * 8 < 2 ^ 64 by omega) hclt] at h
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h
+    omega
+  -- The writes: the frame and the borrow flag.
+  have hWf : ∀ a, InLim env [(0, 16, 128), (8, 0, 8)] a →
+      scratchRet x.m0 x.n a ∨ InRange x.cell scratchCellBytes a := fun a h ↦
+    (inLim_pair h).imp (fun h ↦ (hx.frameLim (c := c98) rfl (g17_eq hA) (by decide) h).1)
+      (fun h ↦ cell_lim hb8 (by decide) h)
+  have hfoot : ∀ a, InLim env [(0, 16, 128), (8, 0, 8)] a → Foot x a := fun a h ↦
+    (hWf a h).elim .inl fun h ↦ .inr (.inr (.inr ⟨0, h0, .inl h⟩))
+  have hflag : WordAt st'.data.dmem x.cell 8 (2 ^ 64 - 1) := by
+    refine wordAt_m1 (hm.bytesAt_write hb8 (o := 0) (n := 8) (v := .lit m1) (by decide) fun i hi ↦ ?_)
+    rw [Nat.zero_add]
+    exact beq_iff_eq.mp (List.all_eq_true.mp w98_3_flag i (List.mem_range.mpr hi))
+  have hF1 : ScratchF st'.data.dmem x.cell l (2 ^ 64 - 1) len :=
+    hF0.setFlag hk hW (fun i h8 hi hR ↦ by
+      rcases inLim_pair hR with h | h
+      · exact (hx.linesOff _ (.inl (inRange_self hi))).1
+          (hx.frameLim (c := c98) rfl (g17_eq hA) (by decide) h).1
+      · have := cell_lim_off hb8 hcnw hi h
+        omega) hflag
+  have hIn : RtIn x st'.data l len (2 ^ 64 - 1) :=
+    RtIn.frame' hx ⟨σ, hrtA, hF0, hot, hfacts⟩ hk hW (fun p hp ↦ (hWf p hp).elim .inl (.inr ∘ .inr)) hF1
+  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have e17 : g' 17 = x.fb := (g17_eq hA : g 17 = x.fb)
+  have e5 : g' 5 = x.a := (hA.fixed.regs .rdi : g 5 = _)
+  have e18 : g' 18 = gotAddr "memcpy" :=
+    (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
+  have e19 : g' 19 = gotAddr "memset" :=
+    (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
+  have e30 : g' 30 = g 30 := rfl
+  have e55 : g' 55 = l.1 := hptr
+  have e54 : g' 54 = l.1 := hptr
+  have e47 : g' 47 = 0#64 := rfl
+  have hl1 : 1 ≤ l.2 := by omega
+  have hmo' := hmo.trans hx hW hfoot
+  have hHG' : HG x g' := hHG
+  have hVG' : VG x g' := hVG
+  have hmapL : Mapped st'.data.dmem l.1 (lineBytes * l.2) := hF1.2.2.2.2.2.2.2.1
+  have hP : PL x g' st'.data := by
+    refine ⟨⟨hHG', hVG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo', hm.df.trans hdf⟩,
+      htr, hrw, by rw [e47]; exact Nat.lt_of_le_of_lt (Nat.zero_le _) hgeom.1, ?_, rfl, ?_, ?_, ?_,
+      l, len, hIn, hle, e54, fun i _ h ↦ absurd h (by rw [e47]; exact Nat.not_lt_zero _)⟩
+    · rw [e55, e54, e47]; exact (BitVec.add_zero _).symm
+    · show v52S.eval env = (Sym.load 8 16 8).eval env + _
+      simp only [v52S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
+    · show v49S.eval env = _
+      simp only [v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [h43, ofNat_mul_ofNat, e47, show (0#64).toNat = 0 from rfl, Nat.mul_zero, Nat.sub_zero]
+      exact m8_add hcpos
+    · show v53S.eval env = v49S.eval env - _
+      simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
+  refine hA.next (S := w98.S3) (B := c192) (σ := σ192) (p := 14) (lim := [(0, 16, 128), (8, 0, 8)])
+    hm hpc hok ?_ ?_ (fun q hq ↦ by simp [c192, base] at hq)
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_3_cov (H' := Hh x g') fun a h ↦ by
+      unfold Hh at h ⊢; rwa [e30]) hP
+  · intro r hr b n hb
+    obtain ⟨q, hq, rfl, rfl⟩ := regions_some hb
+    rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
+    iterate 9 exact absurd hr (by decide)
+    rcases r with _ | _ | _ | _ | _ | _ | r
+    iterate 5 exact absurd hr (by decide)
+    · simp [c192, base, rsV, rsH, rs0] at hq
+      subst hq
+      dsimp only
+      rw [show gOf σ192 (c98.envAt k g st.data) 55 = l.1 from e55]
+      have hlb : ∀ i < 8, InRange (lineBlock l).1 (lineBlock l).2 (l.1 + BitVec.ofNat 64 i) :=
+        fun i hi ↦ inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
+      refine ⟨fun i hi ↦ hmapL i (by unfold lineBytes; omega), by unfold NoWrap; omega,
+        fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (by decide) h, fun _ i hi ↦ ?_⟩
+      · obtain ⟨q2, hq2, -, -⟩ := regions_some hb2
+        have hr2 : r2 < 14 := by
+          rcases Nat.lt_or_ge r2 15 with h | h
+          · omega
+          · rw [List.getElem?_eq_none (by simp [c192, base, rsV, rsH, rs0]; omega)] at hq2
+            cases hq2
+        have hb2' : (c192.regions g')[r2]? = some (b2, n2) := hb2
+        obtain ⟨hn2, hnot⟩ := linesNotV hx (c := c192) rfl hHG' hVG' e17 e5 e18 e19 hIn.choose_spec.1
+          hIn.choose_spec.2.2.2 hr2 hb2'
+        exact apart_of_ne (by decide) hn2 fun i hi j hj e ↦ hnot j hj (e ▸ hlb i hi)
+      · obtain ⟨σ1, -, -, -, hF1'⟩ := hIn
+        exact (hF1'.linesOut h0 (hlb i hi)).imp id Option.isNone_iff_eq_none.mp
+    · simp [c192, base, rsV, rsH, rs0] at hq
+  · intro q hq
+    rw [show c192.aliases = aliasesV ++ [lwAlias] from rfl, List.mem_append] at hq
+    rcases hq with hq | hq
+    · exact aliasesV_eval (c := c192) hx rfl hHG' hVG' hmo' q hq
+    · rw [List.mem_singleton] at hq
+      subst hq
+      have hb14 : (c192.envAt k g' st'.data).regions[14]? = some (g' 55, 8) := rfl
+      show g' 54 + g' 47 * BitVec.ofNat 64 8 = (c192.envAt k g' st'.data).base 14 + BitVec.ofInt 64 0
+      rw [Env.base_eq hb14, e47, e54, e55, BitVec.zero_mul, BitVec.add_zero,
+        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+end
+
+end ProverX64V3Clmul.Ntt.Transpose

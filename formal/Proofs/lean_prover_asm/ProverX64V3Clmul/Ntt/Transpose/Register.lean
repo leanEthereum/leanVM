@@ -350,7 +350,8 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     ⟨⟨hHG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo',
       hrt.setAlive hx hk hs32 hb, hm.df.trans hdf⟩, hVG⟩
   exact hA.next (S := w365.S0) (B := c98) (σ := []) (p := 9) (lim := [(8, 32, 33)]) hm hpc hok
-    (fresh98 hx hHG hVG e17 hk') (aliases98 hx hHG hVG hmo')
+    (fresh98 hx hHG hVG e17 hk')
+    (fun q hq ↦ aliasesV_eval (c := c98) hx rfl hHG hVG hmo' q hq)
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w365_cov (H' := Hh x (gOf [] env)) fun _ h ↦ h) hP'
 
