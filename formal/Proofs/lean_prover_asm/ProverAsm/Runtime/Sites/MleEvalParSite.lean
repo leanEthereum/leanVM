@@ -487,68 +487,6 @@ theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S 
   rw [h.2.1 hf, h0, combine, fold_const (commOp_xor 192)]
   exact (commOp_xor 192).e_op _
 
-<<<<<<< HEAD
-||||||| dd734fad7d
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `mle_eval_par` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. With `F192.toBV` the 192-bit word of an `F192`, `ev` is the row
-evaluation's value read from memory,
-
-```text
-ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
-  (FieldE.dotBaseYmm (weights8At d wp W8) (chunksAt d (tp + 8·(i·2^lv)) W8)).reduce)
-```
-
-(`EvLocal` from `wordOf_congr` on the three tables), and the statement is
-
-```text
-theorem mle_site_model … (h : MlePost ev y S m m') (hf : …) (hempty : …)
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
-    (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))
-    (htable : ∀ k < y.tl, wordOf m.dmem (y.tp + 8·k) 8 = (table.getD k 0).lane.toNat)
-    (hL : y.lv = min point.length mleLowVars) (htl : y.tl = table.size) … :
-    (F192.ofBV (combine (· ^^^ ·) 0 y.T (slotVals y m'.dmem))).toE =
-      mleK (padTable table point.length) point
-```
-
-by `mle_site_empty`, `FieldE.toE_mul`, `FieldE.toE_dotBase`, `fold` as `mapReduce` (XOR is `E`'s
-addition: `FieldE.toE_add`), and `mleEvalPar_eq`; under any schedule of the pool,
-`mleEvalPar_sched`.
--/
-
-=======
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `mle_eval_par` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. With `F192.toBV` the 192-bit word of an `F192`, `ev` is the row
-evaluation's value read from memory,
-
-```text
-ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
-  (FieldE.dotBaseYmm (weights8At d wp W8) (chunksAt d (tp + 8·(i·2^lv)) W8)).reduce)
-```
-
-(`EvLocal` from `wordOf_congr` on the three tables), and the statement is
-
-```text
-theorem mle_site_model … (h : MlePost ev y S σ lines m m') (hf : …) (hempty : …)
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
-    (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))
-    (htable : ∀ k < y.tl, wordOf m.dmem (y.tp + 8·k) 8 = (table.getD k 0).lane.toNat)
-    (hL : y.lv = min point.length mleLowVars) (htl : y.tl = table.size) … :
-    (F192.ofBV (combine (· ^^^ ·) 0 y.T (slotVals y m'.dmem))).toE =
-      mleK (padTable table point.length) point
-```
-
-by `mle_site_empty`, `FieldE.toE_mul`, `FieldE.toE_dotBase`, `fold` as `mapReduce` (XOR is `E`'s
-addition: `FieldE.toE_add`), and `mleEvalPar_eq`; under any schedule of the pool,
-`mleEvalPar_sched`.
--/
-
->>>>>>> cody/prover-fv/b-int
 end
 
 end ProverAsm.Runtime
