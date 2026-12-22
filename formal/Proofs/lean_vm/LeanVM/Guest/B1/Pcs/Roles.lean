@@ -463,6 +463,8 @@ def LevelData.batched (d : LevelData) (i : ℕ) : E :=
 part `g`:
 
 * the scalars `d.xs` are at its cursor and its fold challenges at `pt`, and its openings agree;
+* it drew one challenge a fold round, an out-of-domain point of the variables it leaves and the
+  level's count of queries, and its openings are at its queries' positions, in order;
 * from any Spec state whose folds so far leave the level its variables, and any commitments whose
   `i`-th is its tree, the Spec's `levelStep` reads `d.xs` and `d.phase` from `⟨S, []⟩`, commits to
   the next tree, and glues the level's claims onto a state of claim `c` after the folds;
@@ -476,6 +478,8 @@ structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st 
   stream : ReadsAt rd st.cursor d.xs
   alphas : ReadsAt rd pt d.alphas
   agrees : PhaseAgrees treeHash d.phase
+  shape : d.alphas.length = levelFold i ∧ d.oodPoint.length = levelVars n i ∧
+    d.queries.length = levelQueries n i ∧ d.phase.map (·.leafIndex) = d.queries
   run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ c : E,
@@ -491,13 +495,13 @@ structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st 
     g.scale = d.lam * d.lam * d.lam ^ d.queries.length ∧ ReadsAt rd g.ood d.oodPoint ∧
     QueriesAt rd g.queries d.queries (d.folds i)
 
-/-- **`pcs_level(lv, ls, pt, tabs)`** at level `i` of `2^n` words: from its record's start, the
-sponge its pointer names, its shape and the tables, it returns nothing and the level runs
-(`LevelRuns`). -/
+/-- **`pcs_level(lv, ls, pt, tabs)`** at level `i` of `2^n` words: on a memory image
+(`GrindImage`), from its record's start, the sponge its pointer names, its shape and the tables, it
+returns nothing and the level runs (`LevelRuns`). -/
 def MeaningPcsLevel (n i : ℕ) (rd : Reader) : List E → List E → Prop
   | [lv, ls, pt, tabs], rets => rets = [] ∧
-      ∀ (S : KeccakState) (st : LevelStart), LevelStartAt rd lv st → PtrOf rd st.fs S →
-        LevelShapeAt rd ls n i → WinTabs rd tabs → SplitTabs rd tabs →
+      ∀ (S : KeccakState) (st : LevelStart), GrindImage rd → LevelStartAt rd lv st →
+        PtrOf rd st.fs S → LevelShapeAt rd ls n i → WinTabs rd tabs → SplitTabs rd tabs →
         ∃ (d : LevelData) (next : LevelStart) (g : LevelGlue), LevelRuns rd n i lv pt S st d next g
   | _, _ => False
 
@@ -512,39 +516,49 @@ structure FinalData where
   /-- Its queries' openings, in the order they were sampled. -/
   phase : List LeanPcs.Opening
 
+/-- The glued claims' weight at the closing point `point`, every fold and closing challenge in
+order: each claim's scalar times its weight at the coordinates past the folds before its level. -/
+def gluedWeight (glued : List GluedClaim) (point : List E) : E :=
+  glued.foldl (fun weight g ↦ weight + g.scalar * g.weightAt (point.drop g.foldStart)) 0
+
 /-- **The final level, level `i` of `2^n` words, run from its record's start** `st`, the sponge `S`
 its pointer names, with what it read and drew `d`, the closing claim `claim` and the final
 polynomial's value `residual` it returns:
 
 * the scalars `d.xs` are at its cursor, its fold challenges then the closing ones at `pt`, and its
   openings agree;
+* it drew one challenge a fold round and one closing challenge a variable it leaves;
 * from any Spec state whose folds so far leave the level its variables, and any commitments whose
   `i`-th is its tree, the Spec's `finalStep` reads `d.xs` and `d.phase` from `⟨S, []⟩` and returns
   an end whose fold challenges are the state's then `d.alphas`, whose point is every challenge
-  rotated left by level `0`'s folds, whose residual is `residual`, and whose target is `claim`
-  plus the deficit of the claim the level started from times its challenges. -/
+  rotated left by level `0`'s folds, whose inner weight is the state's glued claims' at every
+  challenge (`gluedWeight`), whose residual is `residual`, and whose target is `claim` plus the
+  deficit of the claim the level started from times its challenges. -/
 structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : LevelStart)
     (d : FinalData) (claim residual : E) : Prop where
   stream : ReadsAt rd st.cursor d.xs
   point : ReadsAt rd pt (d.alphas ++ d.tail)
   agrees : PhaseAgrees treeHash d.phase
+  shape : d.alphas.length = levelFold i ∧ d.tail.length = levelVars n i
   run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ (opened : OpenEnd) (s' : Fs),
       RunsWith (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨S, []⟩ d.xs [d.phase] roots opened
         s' roots ∧
       opened.alphas = ws.alphas ++ d.alphas ∧ opened.residual = residual ∧
+      opened.inner = gluedWeight ws.glued (ws.alphas ++ d.alphas ++ d.tail) ∧
       opened.point = (ws.alphas ++ d.alphas ++ d.tail).drop (levelFold 0) ++
         (ws.alphas ++ d.alphas ++ d.tail).take (levelFold 0) ∧
       opened.target - claim = (ws.claim - st.claim) * (d.alphas ++ d.tail).prod
 
-/-- **`pcs_final(lv, ls, pt, tabs, yrsel)`** of `2^n` words: from its record's start, the sponge
-its pointer names, the final level's shape, `yrsel = g^(the final polynomial's variables - 1)` and
-the tables, it returns the closing claim and the final polynomial at the closing point, and the
-final level runs (`FinalRuns`). -/
+/-- **`pcs_final(lv, ls, pt, tabs, yrsel)`** of `2^n` words: on a memory image (`GrindImage`),
+from its record's start, the sponge its pointer names, the final level's shape,
+`yrsel = g^(the final polynomial's variables - 1)` and the tables, it returns the closing claim and
+the final polynomial at the closing point, and the final level runs (`FinalRuns`). -/
 def MeaningPcsFinal (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [lv, ls, pt, tabs, yrsel], rets =>
-      ∀ (S : KeccakState) (st : LevelStart), LevelStartAt rd lv st → PtrOf rd st.fs S →
+      ∀ (S : KeccakState) (st : LevelStart), GrindImage rd → LevelStartAt rd lv st →
+        PtrOf rd st.fs S →
         LevelShapeAt rd ls n (levelCount n - 1) → yrsel = gen ^ (residualVars n - 1) →
         WinTabs rd tabs → SplitTabs rd tabs →
         ∃ (d : FinalData) (claim residual : E), rets = [claim, residual] ∧
@@ -563,15 +577,17 @@ def GluedOut (rd : Reader) (acc : E) (d : LevelData) (i mu : ℕ) (x : List E) :
     LoadHolds rd acc 3 (a1 + d.lam * d.lam * d.batched i * x.prod)
 
 /-- **`pcs_glued(lv, ls, pts, pts1, acc)`** at level `i` of `2^n` words: on the level's glued part
-`g` of what it read and drew `d` (`LevelRuns.glue`), its shape, the closing point's coordinates `x`
-after its folds at `pts` and each plus one at `pts1`, it returns nothing and adds the level's glued
-weights (`GluedOut`). -/
+`g` of what it read and drew `d` (`LevelRuns.glue`), an out-of-domain point of the variables the
+level leaves and the level's count of queries (`LevelRuns.shape`), its shape, the closing point's
+coordinates `x` after its folds at `pts` and each plus one at `pts1`, it returns nothing and adds
+the level's glued weights (`GluedOut`). -/
 def MeaningPcsGlued (n i : ℕ) (rd : Reader) : List E → List E → Prop
   | [lv, ls, pts, pts1, acc], rets => rets = [] ∧
       ∀ (d : LevelData) (g : LevelGlue) (x : List E), LevelGlueAt rd lv g → g.lam = d.lam →
         (d.lam ≠ 0 → g.lamInv = d.lam⁻¹) →
         g.scale = d.lam * d.lam * d.lam ^ d.queries.length → ReadsAt rd g.ood d.oodPoint →
-        QueriesAt rd g.queries d.queries (d.folds i) → LevelShapeAt rd ls n i →
+        QueriesAt rd g.queries d.queries (d.folds i) → d.oodPoint.length = levelVars n i →
+        d.queries.length = levelQueries n i → LevelShapeAt rd ls n i →
         x.length = levelVars n i → ReadsAt rd pts x → ReadsAt rd pts1 (x.map (1 + ·)) →
         GluedOut rd acc d i (levelVars n i) x
   | _, _ => False
