@@ -92,7 +92,7 @@ private theorem loc_ws (h : VerifyKeccakPre a s inst values m) {r : Region} (hr 
   · exact ⟨_, sc_mem, rows_within h⟩
 
 theorem combined_write_cover (h : VerifyKeccakPre a s inst values m) :
-    ∀ r ∈ combinedWs m, Within r (combinedLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p :=
+    ∀ r ∈ combinedWs m, Within r (combinedLocal m 0 3616) ∨ ∃ p ∈ frontWrites m, Within r p :=
   fun _ hr ↦ .inr (loc_ws h hr)
 
 private theorem combined_disjoint (h : VerifyKeccakPre a s inst values m) :

@@ -19,8 +19,8 @@ open NativeRustcVm.KeccakGkr (scratchBytes outBytes)
 
 /-- The prologue's nonvolatile slots and return address. -/
 def slots : List (Nat × XReg) :=
-  [(3712, .X29), (3720, .X30), (3728, .X26), (3736, .X25), (3744, .X24), (3752, .X23),
-    (3760, .X22), (3768, .X21), (3776, .X20), (3784, .X19)]
+  [(3568, .X29), (3576, .X30), (3584, .X26), (3592, .X25), (3600, .X24), (3608, .X23),
+    (3616, .X22), (3624, .X21), (3632, .X20), (3640, .X19)]
 
 /-- The nonvolatile registers not saved in the prologue. -/
 def keep : List XReg := [.X27, .X28]
@@ -38,9 +38,9 @@ def inputs [Labels] (a : Region) (inst values : Array EW) (m : MachineData) : Li
   [a, ewsRegion (instA m) inst.size, ewsRegion (valuesA m) values.size, rcRegion, projectRegion,
     rhoRegion, embedRegion, yInvRegion, outputWindowsRegion, inputWindowsRegion]
 
-abbrev Body (m0 m : MachineData) := Fr m0 3792 verifyKeccakStack slots keep (InAny (outputs m0)) m
-abbrev loc (m : MachineData) (o : Nat) := off (base m 3792) o
-abbrev bodyEnv (m0 m : MachineData) := Env.ofMachine m [(base m0 3792, 3792)]
+abbrev Body (m0 m : MachineData) := Fr m0 3648 verifyKeccakStack slots keep (InAny (outputs m0)) m
+abbrev loc (m : MachineData) (o : Nat) := off (base m 3648) o
+abbrev bodyEnv (m0 m : MachineData) := Env.ofMachine m [(base m0 3648, 3648)]
 
 def Goal [Labels] (a : Region) (s : TState) (inst values : Array EW) (m0 : MachineData)
     (st : MachineState) : Prop :=
@@ -52,11 +52,11 @@ public section
 
 variable {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
-theorem frame_le : 3792 ≤ verifyKeccakStack := Nat.le_add_right _ _
+theorem frame_le : 3648 ≤ verifyKeccakStack := Nat.le_add_right _ _
 
-theorem slots_fit : ∀ p ∈ slots, p.1 + 8 ≤ 3792 := by decide
+theorem slots_fit : ∀ p ∈ slots, p.1 + 8 ≤ 3648 := by decide
 
-theorem slots_lower : ∀ p ∈ slots, 3712 ≤ p.1 := by decide
+theorem slots_lower : ∀ p ∈ slots, 3568 ≤ p.1 := by decide
 
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
@@ -66,11 +66,11 @@ theorem mainAreas [Labels] (h : VerifyKeccakPre a s inst values m0) :
   simpa only [outputs, inputs, hi, hv] using hA
 
 theorem body_stack (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {n : Nat}
-    (hn : 3792 + n ≤ verifyKeccakStack) : StackOk m n := h.stackOk hs (by decide) hn
+    (hn : 3648 + n ≤ verifyKeccakStack) : StackOk m n := h.stackOk hs (by decide) hn
 
 theorem body_outside [Labels] (hs : StackOk m0 verifyKeccakStack) (ha : Areas m0 verifyKeccakStack
     (outputs m0) (inputs a inst values m0)) {q : BitVec 64} (hq : InAny (outputs m0) q) :
-    ¬ InRange (base m0 3792) 3792 q := by
+    ¬ InRange (base m0 3648) 3648 q := by
   obtain ⟨w, hw, hq⟩ := hq
   exact NativeRustcVm.Apart.not_inRange
     (apart_frame hs.2.1 frame_le (KeccakGkr.Areas.apart_stack ha hw))
@@ -91,8 +91,8 @@ theorem body_read [Labels] {r : Region} (hs : StackOk m0 verifyKeccakStack)
       (KeccakGkr.Areas.ok ha (.inl hw')).2 hp hh
 
 /-- A frame offset below the saved registers, as a natural address. -/
-theorem loc_toNat (hs : StackOk m0 verifyKeccakStack) {o : Nat} (ho : o ≤ 3792) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 3792 + o := by
+theorem loc_toNat (hs : StackOk m0 verifyKeccakStack) {o : Nat} (ho : o ≤ 3648) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 3648 + o := by
   have hsp := frame_le.trans hs.2.1
   have hb := base_toNat (m0 := m0) hsp
   have hlt := m0.regs.SP.toNat_lt
@@ -112,7 +112,7 @@ theorem body_regs_match [Labels] (m : MachineData) : Match (Env.ofMachine m []) 
 /-- A block that writes only locals, keeping the unsaved nonvolatile registers. -/
 theorem body_step [Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {st : MachineData} {S : SState}
     (hwf : (bodyEnv m0 m).WF) (hm : Match (bodyEnv m0 m) S st) (hsp : S.sp = .ptr 0 0)
-    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3712)) = true)
+    (hw : S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3568)) = true)
     (hk : ∀ r ∈ keep, S.reg r = some (.reg r)) : Body m0 st := by
   refine h.ofBlockW (body_match hs h) hm hwf rfl hsp (fun r hr ↦ ⟨.reg r, ?_, hk r hr⟩)
     rfl frame_le hs.2.1 slots_fit ?_
@@ -124,13 +124,13 @@ theorem body_step [Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {
     exact .inl ⟨hlim.1, by omega, fun p hp ↦ .inl (hlim.2.trans (slots_lower p hp))⟩
 
 /-- Local bytes may be used as call arguments without overlapping the callee's stack. -/
-theorem loc_ok (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {o n : Nat} (ho : o + n ≤ 3792) :
+theorem loc_ok (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {o n : Nat} (ho : o + n ≤ 3648) :
     (⟨loc m0 o, n⟩ : Region).Ok m.dmem :=
   KeccakGkr.sub_ok ⟨fun i hi ↦ h.kept _ (frame_mapped hs frame_le i hi),
     base_noWrap (frame_le.trans hs.2.1)⟩ ho
 
 theorem loc_offStack (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {o n N : Nat}
-    (ho : o ≤ 3792) (hN : 3792 + N ≤ verifyKeccakStack) : OffStack m (loc m0 o) n N := by
+    (ho : o ≤ 3648) (hN : 3648 + N ≤ verifyKeccakStack) : OffStack m (loc m0 o) n N := by
   have hn := hN.trans hs.2.1
   exact .inr (by rw [stackBelow_eq h.sp hn, base_toNat hn, loc_toNat hs ho]; omega)
 
@@ -139,29 +139,29 @@ theorem runExit [Host] {k : Nat} (hp : Placed code k) (hs : StackOk m0 verifyKec
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = retOf m0 → Saved m0 st.data → st.data.dmem = m.dmem →
       st.data.regs.X0 = m.regs.X0 → R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b45Offset)⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b43Offset)⟩ := by
   have hwf := body_wf hs hf
   have hm := body_match hs hf
-  refine exec_then (b45_in_code.trans hp.1 (by simp [b45])) e45 hwf hm fun st hm' hpc ↦ .done _ ?_
+  refine exec_then (b43_in_code.trans hp.1 (by simp [b43])) e43 hwf hm fun st hm' hpc ↦ .done _ ?_
   obtain ⟨hr, hsv⟩ := hf.exit hm' hwf (by decide)
   exact cont st (hpc.trans hr) hsv (hm'.dmem_eq hwf rfl) (UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl))
 
 /-- The failed guards set X0 to zero before the common epilogue. -/
 theorem runFail [Host] {k : Nat} (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0) (hf : Body m0 m)
     (hn : (verifyKeccakWords m0.regs.X1.toNat inst values).run s = none) :
-    Eventually (step1 Host.exe) (Goal a s inst values m0) ⟨m, Host.addrOf (k + b44Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s inst values m0) ⟨m, Host.addrOf (k + b42Offset)⟩ := by
   have hm := body_regs_match m
   have hwf := Env.wf_nil m
-  refine exec_then (b44_in_code.trans hp.1 (by simp [b44])) e44 hwf hm fun st hm' hpc ↦ ?_
+  refine exec_then (b42_in_code.trans hp.1 (by simp [b42])) e42 hwf hm fun st hm' hpc ↦ ?_
   have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf rfl
   have hr : st.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl)
   have hf' : Body m0 st.data := hf.ofBlock hm hm' hwf rfl rfl rfl (by
     intro r hp
     simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl <;> exact ⟨_, rfl, rfl⟩)
-  rw [Nat.add_assoc, b44_next] at hpc
+  rw [Nat.add_assoc, b42_next] at hpc
   obtain ⟨d, pc⟩ := st
-  have hpc' : pc = Host.addrOf (k + b45Offset) := hpc
+  have hpc' : pc = Host.addrOf (k + b43Offset) := hpc
   subst pc
   refine runExit hp hpre.1 hf' fun st' hret hsv hd' hr' ↦ ?_
   refine ⟨hret, ?_⟩

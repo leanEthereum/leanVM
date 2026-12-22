@@ -3,7 +3,6 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part0
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part1
-public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part2
 public import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.Arm
 

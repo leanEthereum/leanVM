@@ -11,7 +11,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVmX64.Layout.BuildFrame NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model
 open LeanVM.Protocol.Verifier
 open NativeRustcVm (Region EWsAt WordAt EWAt)
-open NativeRustcVm.KeccakGkr (scratchBytes wordEqOff)
+open NativeRustcVm.KeccakGkr (scratchBytes wordWeightsOff)
 open NativeRustcVm.Transcript (off off_add TStateAt OptEWAt)
 open NativeRustcVm.Layout (Same)
 
@@ -21,7 +21,7 @@ abbrev ReadSpec [Host] := ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TState
   (ReadScalarPre a s) (ReadScalarPost a s)
 
 abbrev batchLocals : List (Nat × Nat) := [(logOff, 8), (instOff, 8), (outputValueOff, 24), (inputValueOff, 24)]
-abbrev batchRegs : List Reg64 := [.rbx, .rbp, .r14, .r15]
+abbrev batchRegs : List Reg64 := [.rbx, .rbp, .r14, .r15, .r12]
 
 end
 
@@ -49,12 +49,13 @@ theorem Batched.keep {d' : MachineData} {tr' : TState} (h : Batched m a tr ow ov
     (hr : ∀ r ∈ batchRegs, reg d' r = reg d r) : Batched m a tr' ow ov inputs d' := by
   refine ⟨hb, ht, ⟨NativeRustcVm.Layout.WordAt.of_same h.spill.log (hl (logOff, 8) (by decide)) le_rfl,
     NativeRustcVm.Layout.WordAt.of_same h.spill.instAddr (hl (instOff, 8) (by decide)) le_rfl⟩,
-    NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hsc.sub (o := wordEqOff) (k := 24 * keccakOutputWords) (by decide +kernel)) ?_, h.outLen,
+    NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hsc.sub (o := wordWeightsOff) (k := 24 * keccakOutputWords) (by decide +kernel)) ?_, h.outLen,
     NativeRustcVm.Tables.EWsAt.of_same h.inWeights (hsc.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel)) ?_, h.inLen,
     NativeRustcVm.Layout.EWAt.of_same h.outValue (hl (outputValueOff, 24) (by decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same h.inValue (hl (inputValueOff, 24) (by decide)) le_rfl,
     (hr .rbx (by simp [batchRegs])).trans h.transcriptReg, (hr .rbp (by simp [batchRegs])).trans h.kernelReg,
-    (hr .r14 (by simp [batchRegs])).trans h.scratchReg, (hr .r15 (by simp [batchRegs])).trans h.inputReg⟩
+    (hr .r14 (by simp [batchRegs])).trans h.scratchReg, (hr .r15 (by simp [batchRegs])).trans h.scratchCopy,
+    (hr .r12 (by simp [batchRegs])).trans h.inputReg⟩
   · rw [Array.length_toList, h.outLen]
   · rw [Array.length_toList, h.inLen]
 
@@ -95,16 +96,16 @@ theorem sample_segment (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     (hsc : SampleSpec) (h : Batched m a tr ow ov inputs d)
     (cont : ∀ d' next seg, (sampleChallenges keccakSegmentBits).run tr = some (seg, next) →
       seg.size = keccakSegmentBits → EWsAt d'.dmem (off (frontBase m) segmentOff) seg.toList →
-      Batched m a next ow ov inputs d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b10Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b9Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b10Offset)).toBitVec
+      Batched m a next ow ov inputs d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b7Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b8Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.1
-  refine frontBlock hp hpre.1 h.frame b9_in_code (by decide) front_b9 hwf (frontMatchBody h.frame)
-    (fun _ _ ↦ by rw [b9_next]) (after_eq front_b9 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
-  · rw [← after_eq front_b9] at hw
+  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.1
+  refine frontBlock hp hpre.1 h.frame b7_in_code (by decide) front_b7 hwf (frontMatchBody h.frame)
+    (fun _ _ ↦ by rw [b7_next]) (after_eq front_b7 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
+  · rw [← after_eq front_b7] at hw
     exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
-  rw [← after_eq front_b9] at hm
+  rw [← after_eq front_b7] at hm
   have g : CallGeometry (s := s) m st.data a inst values sampleChallengesStack callOff := geom hpre hb (by decide) (by decide +kernel)
   have hdi := (hm.regs .rdi (.reg .rbx) (by decide +kernel)).trans h.transcriptReg
   have hsi := (hm.regs .rsi (.ptr 0 56) (by decide +kernel)).trans (eval_ptr0 segmentOff)
@@ -112,7 +113,7 @@ theorem sample_segment (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     rw [matchedReg hm (r := .rdx) (v := .lit 1) (by decide +kernel)]; rfl
   have hs := block_prefix hwf hm hmem (by decide)
   have ht := setup_transcript hpre h.transcript (hm.kept hwf) (by decide : 80 ≤ frameSize + 8) hs
-  rw [b9_next] at hpc
+  rw [b7_next] at hpc
   refine sample_local g hsc hpc hdi hsi hdx ht (by decide) (by decide) (by decide)
     fun fin seg next hpc' hrun hf ht' hseg hw hsv ↦ ?_
   have hv := batched_after_tape g h hf ht' hs (by decide) hw (by decide) (by decide) (by decide)
@@ -134,23 +135,23 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     (hrs : ReadSpec) (h : Batched m a tr ow ov inputs d)
     {seg : Array EW} (hl : seg.size = keccakSegmentBits) (hseg : EWsAt d.dmem (off (frontBase m) segmentOff) seg.toList)
     (hfail : ∀ d', FrontBody m bodyOff d' → readScalar.run tr = none →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b43Offset)⟩)
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b42Offset)⟩)
     (cont : ∀ d' next c, readScalar.run tr = some (c, next) →
       Batched m a next ow ov inputs d' → EWsAt d'.dmem (off (frontBase m) segmentOff) seg.toList →
       EWAt d'.dmem (off (frontBase m) (runningOff + 8)) c →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b12Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b10Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b11Offset)).toBitVec
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b10Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b8Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b9Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.2.1
-  refine frontBlock hp hpre.1 h.frame b10_in_code (by decide) front_b10 hwf (frontMatchBody h.frame)
-    (fun _ _ ↦ by rw [b10_next]) (after_eq front_b10 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
-  · rw [← after_eq front_b10] at hw
+  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.1
+  refine frontBlock hp hpre.1 h.frame b8_in_code (by decide) front_b8 hwf (frontMatchBody h.frame)
+    (fun _ _ ↦ by rw [b8_next]) (after_eq front_b8 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
+  · rw [← after_eq front_b8] at hw
     exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
-  rw [← after_eq front_b10] at hm
+  rw [← after_eq front_b8] at hm
   have g : CallGeometry (s := s) m st.data a inst values readScalarStack callOff := geom hpre hb (by decide) (by decide +kernel)
   have hdi : reg st.data .rdi = off (frontBase m) runningOff :=
-    (hm.regs .rdi (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 runningOff)
+    (hm.regs .rdi (.ptr 0 176) (by decide +kernel)).trans (eval_ptr0 runningOff)
   have hsi : reg st.data .rsi = reg m .rdi := (hm.regs .rsi (.reg .rbx) (by decide +kernel)).trans h.transcriptReg
   have hs := block_prefix hwf hm hmem (by decide)
   have ht := setup_transcript hpre h.transcript (hm.kept hwf) (by decide : 40 ≤ frameSize + 8) hs
@@ -159,7 +160,7 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     rw [hdi, hsi]
     exact ⟨g.stack, g.rc, ht, tapeOk g, tapeOut g (j := runningOff) (k := 32) (by decide) (by decide) (by decide),
       tapeOutGot g (by decide) (by decide) (by decide)⟩
-  rw [b10_next] at hpc
+  rw [b8_next] at hpc
   refine call_then hpc (hrs a tr) hP fun fin hpc' hsp hpost ↦ ?_
   unfold ReadScalarPost at hpost
   rw [hdi, hsi] at hpost
@@ -167,7 +168,7 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
   have hw := tape_writes (r := fLocal m runningOff 32) hW
   have hf := frontCallBody g (by decide) (tape_cover_local hpre (j := runningOff) (n := 32) (by decide)) hw hsv hsp
   have hs' := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hf hpre.1 frame_le
-  refine exec_at (infix_of b11_in_code (by decide) hp) front_b11 hs' nofun hpc'
+  refine exec_at (infix_of b9_in_code (by decide) hp) front_b9 hs' nofun hpc'
     (frontMatchBody hf) fun fin' hm' hc' ↦ ?_
   have hf' : FrontBody m bodyOff fin'.data := hf.of_read hs' hm' (by decide +kernel) front_slots_le (by decide +kernel)
   have hd : fin'.data.dmem = fin.data.dmem := hm'.dmem_eq hs' (by decide +kernel)
@@ -175,13 +176,13 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
   | none =>
     rw [e] at hc
     have hl := load4_of_tag (env := frontEnv m fin.data []) (r := 0) (o := runningOff) (Or.inl rfl) hc
-    change (frameEnv m fin.data frameSize [] (fun _ ↦ 0) 0).load 0 152 4 = 0#64 at hl
-    have hl' := label_of_infix hp b43_in_code rfl
-    have htest : (SBool.not (.cmp .eq .W32 (.load 0 152 4) (.lit 1))).eval (frontEnv m fin.data []) = true := by
-      change (!(low .W32 ((frameEnv m fin.data frameSize []).load 0 152 4) == 1#32)) = true
+    change (frameEnv m fin.data frameSize [] (fun _ ↦ 0) 0).load 0 176 4 = 0#64 at hl
+    have hl' := label_of_infix hp b42_in_code rfl
+    have htest : (SBool.not (.cmp .eq .W32 (.load 0 176 4) (.lit 1))).eval (frontEnv m fin.data []) = true := by
+      change (!(low .W32 ((frameEnv m fin.data frameSize []).load 0 176 4) == 1#32)) = true
       rw [hl]
       decide
-    have he : fin'.pc = Host.addrOf (k + b43Offset) := by simpa only [PcOk, htest, ↓reduceIte, hl'] using hc'
+    have he : fin'.pc = Host.addrOf (k + b42Offset) := by simpa only [PcOk, htest, ↓reduceIte, hl'] using hc'
     show Eventually (step1 Host.exe) Q ⟨fin'.data, fin'.pc⟩
     rw [he]
     exact hfail _ hf' e
@@ -189,13 +190,13 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     rcases p with ⟨c, next⟩
     rw [e] at hc ht'
     have hl' := load4_of_tag (env := frontEnv m fin.data []) (r := 0) (o := runningOff) (Or.inr rfl) hc.1
-    change (frameEnv m fin.data frameSize [] (fun _ ↦ 0) 0).load 0 152 4 = 1#64 at hl'
-    have htest : (SBool.not (.cmp .eq .W32 (.load 0 152 4) (.lit 1))).eval (frontEnv m fin.data []) = false := by
-      change (!(low .W32 ((frameEnv m fin.data frameSize []).load 0 152 4) == 1#32)) = false
+    change (frameEnv m fin.data frameSize [] (fun _ ↦ 0) 0).load 0 176 4 = 1#64 at hl'
+    have htest : (SBool.not (.cmp .eq .W32 (.load 0 176 4) (.lit 1))).eval (frontEnv m fin.data []) = false := by
+      change (!(low .W32 ((frameEnv m fin.data frameSize []).load 0 176 4) == 1#32)) = false
       rw [hl']
       decide
-    have he : fin'.pc = Host.addrOf (k + b12Offset) := by
-      simpa only [PcOk, htest, Bool.false_eq_true, ite_false, Nat.add_assoc, b11_next] using hc'
+    have he : fin'.pc = Host.addrOf (k + b10Offset) := by
+      simpa only [PcOk, htest, Bool.false_eq_true, ite_false, Nat.add_assoc, b9_next] using hc'
     have hv := batched_after_tape g h hf (ht' c next rfl) hs (by decide) hw (by decide) (by decide) (by decide)
       (fun p hp ↦ by
         simp only [batchLocals, List.mem_cons, List.not_mem_nil, or_false] at hp

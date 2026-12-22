@@ -546,7 +546,7 @@ private theorem Written.keep_stack [Labels] {endIdx : Nat} (h : VerifyLayerPre a
   intro i hii
   have hsc := ws_ok h (w := scr m0) (by simp)
   have hlim : layerWeightsOff + 24 * i + 24 ≤ NativeRustcVm.KeccakGkr.scratchBytes := by
-    change 76800 + 24 * i + 24 ≤ 168960
+    change 76800 + 24 * i + 24 ≤ 167400
     omega
   have he : off (wAddr m0) (24 * i) = off (sA m0) (layerWeightsOff + 24 * i) :=
     NativeRustcVm.addr_add_add ..
@@ -592,7 +592,7 @@ private theorem Inner.kept {l j : Nat} {w : EW} (h : Inner m0 m l j w)
 
 private theorem sc_cell {i : Nat} (hi : i < 1600) :
     layerWeightsOff + 24 * i + 24 ≤ NativeRustcVm.KeccakGkr.scratchBytes := by
-  change 76800 + 24 * i + 24 ≤ 168960
+  change 76800 + 24 * i + 24 ≤ 167400
   omega
 
 private theorem sc_cell_range [Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi : i < 1600)
@@ -734,7 +734,7 @@ private theorem inner_step [Host] {k l j : Nat} (hp : Placed code k)
     · exact congrArg UInt64.toBitVec hi.x19
   have hy := read_el hl'.live.slice (by rw [hns]; exact hjb)
   have hzlim : eqOff + 24 * j + 24 ≤ NativeRustcVm.KeccakGkr.scratchBytes := by
-    change 161280 + 24 * j + 24 ≤ 168960
+    change 161280 + 24 * j + 24 ≤ 167400
     omega
   have hza : az = off (sA m0) (eqOff + 24 * j) := NativeRustcVm.addr_add_add ..
   have hzn : NoWrap az 24 := hza ▸ NativeRustcVm.NoWrap.sub hsc.2 hzlim

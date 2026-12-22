@@ -3,7 +3,6 @@ module
 public import NativeRustcVmArm.Bus.Fingerprints
 public import NativeRustcVmArm.Bus.BlockForm
 public import NativeRustcVmArm.Bus.BusLayout
-public import NativeRustcVmArm.Bus.BytecodeShare
 public import NativeRustcVmArm.Bus.Gkr
 public import NativeRustcVmArm.Bus.VerifyBusBalance
 public import NativeRustcVmArm.Bus.AccumulateSide
@@ -27,10 +26,6 @@ from its callees' contracts; the guards check they use Lean's three axioms only 
 /-- info: 'NativeRustcVmArm.Bus.BusLayout.busLayout_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Bus.BusLayout.busLayout_spec
-
-/-- info: 'NativeRustcVmArm.Bus.BytecodeShare.bytecodeShare_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Bus.BytecodeShare.bytecodeShare_spec
 
 /--
 info: 'NativeRustcVmArm.Bus.VerifyBusBalance.verifyBusBalance_spec' depends on axioms: [propext, Classical.choice, Quot.sound]

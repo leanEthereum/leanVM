@@ -46,9 +46,9 @@ abbrev workWhirOff : Nat := 336136
 /-- `Work.scratch`. -/
 abbrev workScratchOff : Nat := 371480
 /-- `Work.low`. -/
-abbrev workLowOff : Nat := 540440
+abbrev workLowOff : Nat := 538880
 /-- `Work.scaled`. -/
-abbrev workScaledOff : Nat := 737048
+abbrev workScaledOff : Nat := 735488
 
 /-- The literal offsets are the starts computed from the exact layout. -/
 theorem workOffs_match :
@@ -61,7 +61,7 @@ theorem workOffs_match :
 theorem workOffs_val :
     [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff, workRingOff,
       workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] =
-    [0, 5168, 5920, 159480, 183624, 328272, 330680, 332240, 336136, 371480, 540440, 737048] := rfl
+    [0, 5168, 5920, 159480, 183624, 328272, 330680, 332240, 336136, 371480, 538880, 735488] := rfl
 
 /-- The fields and the reserved words fill the working area. -/
 theorem workOff_end : workOff workRegionWords.length = 8 * workWords := by

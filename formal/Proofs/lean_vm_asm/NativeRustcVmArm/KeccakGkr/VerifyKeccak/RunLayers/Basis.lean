@@ -11,12 +11,12 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.VerifyKeccak
 open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open NativeRustcVm (Region InAny EWAt EWsAt addr_add_add addr_add_zero)
-open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt scratchBytes weightsOff weightsBytes wordEqOff claimBytes)
-open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords)
+open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt scratchBytes weightsOff weightsBytes wordWeightsOff claimBytes)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
 
 @[expose] public section
 
-abbrev iwAddr (m0 : MachineData) := off (scA m0) (wordEqOff + 24 * keccakInputBase)
+abbrev iwAddr (m0 : MachineData) := off (scA m0) (wordWeightsOff + 24 * keccakOutputWords)
 
 /-- The nonvolatile inputs kept across the reductions and opening. -/
 structure LayerRegs (m0 m : MachineData) : Prop where
@@ -32,14 +32,14 @@ structure BeforeCopies (a : Region) (inst : Array EW) (m0 m : MachineData) (sj :
   body : Body m0 m
   regs : LayerRegs m0 m
   ts : TStateAt m.dmem (tA m0) a sj
-  firstAt : ClaimAt m.dmem (loc m0 1400) first
+  firstAt : ClaimAt m.dmem (loc m0 1256) first
   firstWeights : WeightsAt m.dmem (scA m0) first
   inputsAt : EWsAt m.dmem (iwAddr m0) inputWeights.toList
   inputSize : inputWeights.size = keccakInputWords
   firstSize : first.point.size = inst.size - 4 + 1
-  inputAt : EWAt m.dmem (loc m0 200) inputValue
-  committedAt : EWAt m.dmem (loc m0 3688) committed
-  returnPtr : m.regs.X23.toBitVec = loc m0 1392
+  inputAt : EWAt m.dmem (loc m0 56) inputValue
+  committedAt : EWAt m.dmem (loc m0 3544) committed
+  returnPtr : m.regs.X23.toBitVec = loc m0 1248
 
 /-- The first claim remains fixed as the running claim is replaced by each layer. -/
 structure LayerState (a : Region) (inst : Array EW) (m0 m : MachineData) (sj : TState)
@@ -47,15 +47,15 @@ structure LayerState (a : Region) (inst : Array EW) (m0 m : MachineData) (sj : T
   body : Body m0 m
   regs : LayerRegs m0 m
   ts : TStateAt m.dmem (tA m0) a sj
-  firstAt : ClaimAt m.dmem (loc m0 248) first
-  claimAt : ClaimAt m.dmem (loc m0 1392) claim
+  firstAt : ClaimAt m.dmem (loc m0 104) first
+  claimAt : ClaimAt m.dmem (loc m0 1248) claim
   firstWeights : WeightsAt m.dmem (scA m0) first
   inputsAt : EWsAt m.dmem (iwAddr m0) inputWeights.toList
   inputSize : inputWeights.size = keccakInputWords
   firstSize : first.point.size = inst.size - 4 + 1
   claimSize : claim.point.size = inst.size - 4 + 1
-  inputAt : EWAt m.dmem (loc m0 200) inputValue
-  committedAt : EWAt m.dmem (loc m0 3688) committed
+  inputAt : EWAt m.dmem (loc m0 56) inputValue
+  committedAt : EWAt m.dmem (loc m0 3544) committed
 
 structure AfterLayers (a : Region) (inst : Array EW) (m0 m : MachineData) (sj : TState)
     (first claim : KeccakClaimW) (inputWeights : Array EW) (inputValue committed : EW) : Prop
@@ -106,7 +106,7 @@ theorem keeps_frame {S S' : SState} (h : Keeps S S' = true) :
 
 omit [Labels] in
 theorem loc_apart (hs : StackOk m0 verifyKeccakStack) {x : BitVec 64} {k o n : Nat}
-    (hx : Apart x k (stackBelow m0 verifyKeccakStack) verifyKeccakStack) (hon : o + n ≤ 3792) :
+    (hx : Apart x k (stackBelow m0 verifyKeccakStack) verifyKeccakStack) (hon : o + n ≤ 3648) :
     Apart x k (loc m0 o) n := by
   have hf := apart_frame hs.2.1 frame_le hx
   unfold Apart at hf ⊢
@@ -116,7 +116,7 @@ theorem loc_apart (hs : StackOk m0 verifyKeccakStack) {x : BitVec 64} {k o n : N
 
 omit [Labels] in
 theorem stack_apart_loc (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
-    {n o k : Nat} (hn : 3792 + n ≤ verifyKeccakStack) (hok : o + k ≤ 3792) :
+    {n o k : Nat} (hn : 3648 + n ≤ verifyKeccakStack) (hok : o + k ≤ 3648) :
     Apart (stackBelow m n) n (loc m0 o) k := by
   have hN := hs.2.1
   have hl := hn.trans hN
@@ -127,7 +127,7 @@ theorem stack_apart_loc (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
 
 omit [Labels] in
 theorem local_same (hs : StackOk m0 verifyKeccakStack) {d d' : DataMem} {dst n o k : Nat}
-    (hd : dst + n ≤ 3792) (ho : o + k ≤ 3792) (ha : dst + n ≤ o ∨ o + k ≤ dst)
+    (hd : dst + n ≤ 3648) (ho : o + k ≤ 3648) (ha : dst + n ≤ o ∨ o + k ≤ dst)
     (hc : SameOutside d d' (InRange (loc m0 dst) n)) : Same d d' (loc m0 o) k := by
   refine Same.of_sameOutside hc fun j hj hq ↦ ?_
   rw [show loc m0 o + BitVec.ofNat 64 j = loc m0 (o + j) from addr_add_add _ _ _] at hq

@@ -13,10 +13,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyKeccak
 @[expose] public section
 
 /-- The guarded entry, with the frame below SP. -/
-def entryS : SState := init [(3792, true)] (.ptr 0 3792)
+def entryS : SState := init [(3648, true)] (.ptr 0 3648)
 
 /-- At the body's SP: the frame, including the outgoing stack argument of `keccak_open`. -/
-def bodyS : SState := init [(3792, true)] (.ptr 0 0)
+def bodyS : SState := init [(3648, true)] (.ptr 0 0)
 def regsS : SState := init [] .sp
 
 end
@@ -25,11 +25,11 @@ set_option Elab.async false
 
 sym_block e0 := exec b0 entryS
 sym_block e2 := exec b2 bodyS
-sym_block e3 := exec b3 bodyS
-sym_block e4 := exec b4 regsS
+sym_block e3 := exec b3 regsS
+sym_block e4 := exec b4 bodyS
 sym_block e5 := exec b5 regsS
 sym_block e6 := exec b6 bodyS
-sym_block e7 := exec b7 regsS
+sym_block e7 := exec b7 bodyS
 sym_block e8 := exec b8 bodyS
 sym_block e9 := exec b9 bodyS
 sym_block e10 := exec b10 bodyS
@@ -38,7 +38,7 @@ sym_block e12 := exec b12 bodyS
 sym_block e13 := exec b13 bodyS
 sym_block e14 := exec b14 bodyS
 sym_block e15 := exec b15 bodyS
-sym_block e16 := exec b16 bodyS
+sym_block e16 := exec b16 regsS
 sym_block e17 := exec b17 bodyS
 sym_block e18 := exec b18 regsS
 sym_block e19 := exec b19 bodyS
@@ -63,9 +63,7 @@ sym_block e37 := exec b37 bodyS
 sym_block e38 := exec b38 regsS
 sym_block e39 := exec b39 bodyS
 sym_block e40 := exec b40 regsS
-sym_block e41 := exec b41 bodyS
 sym_block e42 := exec b42 regsS
-sym_block e44 := exec b44 regsS
-sym_block e45 := exec b45 bodyS
+sym_block e43 := exec b43 bodyS
 
 end NativeRustcVmArm.KeccakGkr.VerifyKeccak

@@ -15,7 +15,7 @@ The crate's structs of `keccak_gkr.rs` (`#[repr(C)]`, offsets local to the crate
 - `KeccakScratch` (`scratchBytes`): the first claim's bit weights at `0`, the running claim's at
   `38400`, a layer's weights before the transpose at `76800`, `linear_transpose`'s `g` at `115200`
   and columns at `153600`, the local equality kernel at `161280`, two opening rows at `rowsOff`,
-  and the word equality kernel at `wordEqOff`. A claim's bit weights are 1600 elements end to end
+  and the words' weights at `wordWeightsOff`. A claim's bit weights are 1600 elements end to end
   (`WeightsAt`).
 -/
 
@@ -91,11 +91,11 @@ def rowsOff : Nat := 162816
 /-- The bytes of the two opening rows. -/
 def rowsBytes : Nat := 3072
 
-/-- `KeccakScratch.word_eq`. -/
-def wordEqOff : Nat := rowsOff + rowsBytes
+/-- `KeccakScratch.word_weights`: the output words' weights, then the input words'. -/
+def wordWeightsOff : Nat := rowsOff + rowsBytes
 
 /-- `KeccakScratch`'s bytes. -/
-def scratchBytes : Nat := 168960
+def scratchBytes : Nat := 167400
 
 /-- The slot weights' rows end to end. -/
 def rowsFlat (rows : Array (Array EW)) : List EW := rows.toList.flatMap (·.toList)

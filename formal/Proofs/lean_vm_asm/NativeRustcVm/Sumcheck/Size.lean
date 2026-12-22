@@ -1,20 +1,15 @@
 module
 
-public import NativeVm.Model.Bus
 public import NativeRustcVm.Sumcheck.Model
 public import NativeRustcVm.Sumcheck.RoundPoly
 
 /-!
-# `bytecodeShare`'s model, as `bytecode_share` runs it
-
-- `sumcheckFn_size`, `sumcheckPlain_size`: `n` rounds of the sumcheck return `n` challenges.
-- `bytecodeShare_run`: `bytecodeShare` step by step.
+# The sumcheck's point has one challenge per round
 -/
 
-namespace NativeRustcVmX64.Bus.BytecodeShare
+namespace NativeRustcVm.Sumcheck
 
-open NativeVm.Model NativeRustcVm.Sumcheck
-open LeanVM.Protocol.Verifier (busBits)
+open NativeVm.Model
 
 public section
 
@@ -53,30 +48,6 @@ theorem sumcheckPlain_size {claim : EW} {count n : Nat} {s s' : TState} {xs : Ar
   rw [← sumcheckFn_none] at h
   exact sumcheckFn_size _ _ _ n h
 
-/-- **`bytecodeShare` step by step.** -/
-theorem bytecodeShare_run (w bl : Array EW) (s : TState) :
-    (bytecodeShare w bl).run s =
-      (readScalar.run s).bind fun x ↦ ((sumcheckPlain x.1 3 busBits).run x.2).bind fun y ↦
-        (readScalar.run y.2).bind fun z ↦
-          if (y.1.2 == dot (eqKernel y.1.1) w * z.1) = true then
-            some ((x.1, bl ++ y.1.1, z.1), z.2)
-          else none := by
-  simp only [bytecodeShare, StateT.run, bind, StateT.bind, pure, StateT.pure, require]
-  cases readScalar s with
-  | none => rfl
-  | some x =>
-    simp only [Option.bind_some]
-    cases sumcheckPlain x.1 3 busBits x.2 with
-    | none => rfl
-    | some y =>
-      simp only [Option.bind_some]
-      cases readScalar y.2 with
-      | none => rfl
-      | some z =>
-        simp only [Option.bind_some]
-        by_cases hc : (y.1.2 == dot (eqKernel y.1.1) w * z.1) = true <;>
-          simp [hc, StateT.pure, reject]
-
 end
 
-end NativeRustcVmX64.Bus.BytecodeShare
+end NativeRustcVm.Sumcheck

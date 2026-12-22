@@ -229,7 +229,7 @@ theorem Body.got_bytes (hpre : VerifyLayerPre a s c m0)
   · exact (hg.2.2.2 (tA m0, tstateBytes) (by simp)).not_inRange hg.2.1 g.ht hi ht
   · exact (hg.2.2.2 (cA m0, claimBytes) (by simp)).not_inRange hg.2.1 g.hc hi hc
   · have hsc : InRange (sA m0) scratchBytes (gotAddr l + BitVec.ofNat 64 i) :=
-      inRange_of_off g.hs (show 38400 + 124416 ≤ 168960 by decide) hs
+      inRange_of_off g.hs (show 38400 + 124416 ≤ 167400 by decide) hs
     exact (hg.2.2.2 (sA m0, scratchBytes) (by simp)).not_inRange hg.2.1 g.hs hi hsc
 
 /-- A callee's protected subregions inherit the body's preserved loader slot. -/

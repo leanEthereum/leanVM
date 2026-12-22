@@ -124,7 +124,7 @@ theorem call8 (hp : Placed code k)
     rcases hr with rfl | rfl | rfl | rfl
     · exact wr_stk h1 g hN hq
     · exact wr_t g hq
-    · exact wr_w g (o := 371480) (n := 168960) (by omega) (by omega) hq
+    · exact wr_w g (o := 371480) (n := 167400) (by omega) (by omega) hq
     · exact wr_w g (o := 328272) (n := 2408) (by omega) (by omega) hq
   have hsW : ∀ {o n : Nat}, o + n ≤ 328272 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
@@ -135,7 +135,7 @@ theorem call8 (hp : Placed code k)
       rcases hr with rfl | rfl | rfl | rfl
       · have := h1.inStk g hN hq; have := g.wS; omega
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 371480) (n := 168960) (by omega) (by omega) hq; omega
+      · have := g.inW (o := 371480) (n := 167400) (by omega) (by omega) hq; omega
       · have := g.inW (o := 328272) (n := 2408) (by omega) (by omega) hq; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b14Offset + b14.length = k + NativeRustcVmArm.Vm.VerifyExecution.b15Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b14_next]] at hpc2
   rw [walkKeccak, run_bind_eq]

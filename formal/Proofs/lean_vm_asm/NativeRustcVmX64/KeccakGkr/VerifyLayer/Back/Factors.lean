@@ -55,7 +55,7 @@ theorem back_slice {d : MachineData} {b n : BitVec 64} {xs : Array EW}
 /-- The scratch area and the stack do not alias. -/
 theorem scratch_slice_ok [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m q) {d : MachineData} (hb : Body m W 0 d)
-    {N o n : Nat} (hN : 3920 + N ≤ verifyLayerStack) (ho : o < 168960) (hn : o + n ≤ 168960) :
+    {N o n : Nat} (hN : 3920 + N ≤ verifyLayerStack) (ho : o < 167400) (hn : o + n ≤ 167400) :
     Readable d (off (sA m) o) n ∧ OffStack d (off (sA m) o) n N := by
   have g := geo_of hpre
   have hx := areas_ok (pre_areas hpre) (r := ⟨sA m, scratchBytes⟩) (.inl (by simp))
@@ -66,7 +66,7 @@ theorem scratch_slice_ok [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64
   refine ⟨⟨fun i hi ↦ ?_, by change _ ≤ _; rw [g.sa ho]; omega⟩, ?_⟩
   · change (d.dmem.get? (off (off (sA m) o) i)).isSome = true
     rw [off_off]
-    exact hb.fr.kept _ (hx.1 _ (by change o + i < 168960; omega))
+    exact hb.fr.kept _ (hx.1 _ (by change o + i < 167400; omega))
   · refine hc.apart (hb.at_ hpre hW (by decide)) hN ?_
     unfold NativeRustcVm.Apart
 
@@ -74,7 +74,7 @@ theorem scratch_slice_ok [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64
     omega
 
 private theorem scratch_not_stack [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
-    (hq : InRange (sA m) 168960 q) : ¬InRange (stackBelow m verifyLayerStack) verifyLayerStack q := by
+    (hq : InRange (sA m) 167400 q) : ¬InRange (stackBelow m verifyLayerStack) verifyLayerStack q := by
   have g := geo_of hpre
   have hs := g.hss
   have hn := g.hN
@@ -86,7 +86,7 @@ private theorem scratch_not_stack [Labels] (hpre : VerifyLayerPre a s c m) {q : 
 /-- A write restricted to this function's stack preserves any represented scratch subarray. -/
 theorem keep_scratch [Labels] (hpre : VerifyLayerPre a s c m) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hR : ∀ q, R q → InRange (stackBelow m verifyLayerStack) verifyLayerStack q)
-    (hs : SameOutside d d' R) {o : Nat} {xs : Array EW} (hn : o + 24 * xs.size ≤ 168960)
+    (hs : SameOutside d d' R) {o : Nat} {xs : Array EW} (hn : o + 24 * xs.size ≤ 167400)
     (hx : EWsAt d (off (sA m) o) xs.toList) : EWsAt d' (off (sA m) o) xs.toList := by
   refine NativeRustcVm.BytesAt.of_sameOutside hx hs fun i hi hq ↦ ?_
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList] at hi
@@ -95,7 +95,7 @@ theorem keep_scratch [Labels] (hpre : VerifyLayerPre a s c m) {d d' : DataMem}
 
 /-- The slice kernel writes neither the transcript sponge nor any proof byte. -/
 theorem scratch_not_t [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
-    (hq : InRange (sA m) 168960 q) : ¬InRange (tA m) tstateBytes q ∧ ¬InRange a.addr a.size q := by
+    (hq : InRange (sA m) 167400 q) : ¬InRange (tA m) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have g := geo_of hpre
   have hta := pre_apart hpre (w := ⟨sA m, scratchBytes⟩) (by simp) (r := a) (by simp)
   have ha := (pre_ts hpre).footprint.2.1.2
@@ -287,8 +287,8 @@ theorem slice_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hs3 : SameOutside st2.data.dmem st3.data.dmem (fun q ↦
       InRange (stackBelow st2.data eqKernelStack) eqKernelStack q ∨ InRange (sliceAddr m) 1536 q) :=
     NativeRustcVm.SameOutside.mono hx fun _ hq ↦ hq.elim .inr .inl
-  have hscr : ∀ q, InRange (sliceAddr m) 1536 q → InRange (sA m) 168960 q :=
-    fun _ hq ↦ inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 168960) hq
+  have hscr : ∀ q, InRange (sliceAddr m) 1536 q → InRange (sA m) 167400 q :=
+    fun _ hq ↦ inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 167400) hq
   have hb3 := hb2.backCall hpre hW hN hsv hsp3 hs3 fun _ hq ↦ .inl (.inr hq)
   have hts3 := ht2.frame hsv.2 (fun q hq ↦ hq.elim
     (fun hq ↦ cx.stack_not_t (cx.inRange_callee ha2 hN hq).1)

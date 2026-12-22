@@ -50,13 +50,13 @@ structure Geo (m0 : MachineData) : Prop where
   top : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   ht : (tA m0).toNat + 728 ≤ 2 ^ 64
   hc : (cA m0).toNat + 1144 ≤ 2 ^ 64
-  hs : (sA m0).toNat + 168960 ≤ 2 ^ 64
+  hs : (sA m0).toNat + 167400 ≤ 2 ^ 64
   hts : (tA m0).toNat + 728 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 1144 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
-  hss : (sA m0).toNat + 168960 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
+  hss : (sA m0).toNat + 167400 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
   htc : (tA m0).toNat + 728 ≤ (cA m0).toNat ∨ (cA m0).toNat + 1144 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 728 ≤ (sA m0).toNat ∨ (sA m0).toNat + 168960 ≤ (tA m0).toNat
-  hcsc : (cA m0).toNat + 1144 ≤ (sA m0).toNat ∨ (sA m0).toNat + 168960 ≤ (cA m0).toNat
+  htsc : (tA m0).toNat + 728 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (tA m0).toNat
+  hcsc : (cA m0).toNat + 1144 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (cA m0).toNat
 
 theorem stack_eq : verifyLayerStack = 5240 := by decide
 
@@ -89,7 +89,7 @@ theorem Geo.fa (g : Geo m0) {o : Nat} (ho : o < 3928) :
   rw [NativeRustcVm.toNat_add_ofNat (by rw [g.fbN]; omega), g.fbN]
 
 /-- An address of the scratch as a number. -/
-theorem Geo.sa (g : Geo m0) {o : Nat} (ho : o < 168960) :
+theorem Geo.sa (g : Geo m0) {o : Nat} (ho : o < 167400) :
     (sA m0 + BitVec.ofNat 64 o).toNat = (sA m0).toNat + o := by
   have := g.hs
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]

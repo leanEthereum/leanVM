@@ -3,7 +3,6 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BlockForm.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BusLayout.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.BytecodeShare.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Fingerprints.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.GkrLayers.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.GkrStep.Names
@@ -33,9 +32,6 @@ contract says nothing more than the frame.
 - `fingerprints(out, weights, memory, memory_index, bytecode_index, share, pc, memory_count,
   bytecode_count)` (X0 to X7, then the first stack argument): the three fingerprints at `out`.
   The six weights and three memory values are read by pointer, as are all other `EW` arguments.
-- `bytecode_share(out, t, weights, bytecode_low, point)` (X0 to X5; `weights` its `16` elements,
-  `|bytecode_low| ≤ 63`): `bytecodeShare` as the `Option<(EW, usize, EW)>` at `out`, the bytecode
-  point at `point`.
 - `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 3 framework sizes, 1 to
   56 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
   layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
@@ -77,10 +73,6 @@ def gkrLayersStack : Nat := 32 + gkrStepStack
 def verifyGkrStack : Nat := 128 + max readScalarStack gkrLayersStack
 /-- The stack `fingerprints` uses. -/
 def fingerprintsStack : Nat := 400 + dotStack
-/-- The stack `bytecode_share` uses. -/
-def bytecodeShareStack : Nat :=
-  672 + maxOf [readScalarStack, sumcheckPlainStack, eqKernelStack, dotStack, ewMulStack]
-
 section
 variable [Labels]
 
@@ -178,48 +170,6 @@ def FingerprintsPost (m m' : MachineData) : Prop :=
     dot (w 3) #[sepBytecodeW, v m.regs.X4, v (stackArg m 0)] + v m.regs.X5]
   EWsAt m'.dmem o fps ∧ Changes m m' fingerprintsStack o 72 ∧ Saved m m'
 
-/-! ## The bytecode share -/
-
-/-- The bytecode point's slots (`[EW; BUS_POINT_CAP + BUS_BITS]`). -/
-def sharePointSlots : Nat := busPointCap + 4
-
-/-- `Option<(EW, usize, EW)>` at `o` (64 bytes): tag word `0`; or tag word `1`, the share, the
-bytecode point's length, the value. -/
-def OptShareAt (d : Mem 64) (o : BitVec 64) : Option (EW × Array EW × EW) → Prop
-  | none => WordAt d o 0
-  | some (share, p, value) => WordAt d o 1 ∧ EWAt d (off o 8) share ∧
-      WordAt d (off o 32) p.size.toUInt64 ∧ EWAt d (off o 40) value
-
-section
-variable [Labels]
-
-/-- `bytecode_share`'s precondition: `weights` (X2) its 16 elements, `bytecode_low` (X3, X4) at
-most 63, the output (X0, 64 bytes) and the point's 67 slots (X5) outputs, apart. -/
-def BytecodeSharePre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
-  let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let p := m.regs.X5.toBitVec
-  let N := bytecodeShareStack
-  StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
-    EWsOk m m.regs.X2.toBitVec 16 N ∧ m.regs.X4.toNat ≤ busPointCap ∧
-    SliceOk m m.regs.X3 m.regs.X4 N ∧ OutOk m t a o 64 N ∧ OutOk m t a p (24 * sharePointSlots) N ∧
-    Apart o 64 p (24 * sharePointSlots) ∧
-    Apart p (24 * sharePointSlots) m.regs.X3.toBitVec (24 * m.regs.X4.toNat) ∧
-    Apart m.regs.X2.toBitVec (24 * 16) t tstateBytes ∧
-    Apart m.regs.X3.toBitVec (24 * m.regs.X4.toNat) t tstateBytes
-
-/-- `bytecode_share`'s postcondition: `bytecodeShare weights bytecode_low`, the share, the point's
-length and the value at `out`, the bytecode point at `point`. -/
-def BytecodeSharePost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
-  let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let p := m.regs.X5.toBitVec
-  let N := bytecodeShareStack
-  let r := (bytecodeShare (ewsOf m.dmem m.regs.X2.toBitVec 16).toArray
-    (slice m m.regs.X3 m.regs.X4)).run s
-  OptShareAt m'.dmem o (r.map (·.1)) ∧
-    (∀ x s', r = some (x, s') → EWsAt m'.dmem p x.2.1.toList ∧ TStateAt m'.dmem t a s') ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange o 64 q ∨ InRange p (24 * sharePointSlots) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m N) N q) ∧ Saved m m'
-
-end
-
 /-! ## The sides' layouts, forms and totals -/
 
 
@@ -234,8 +184,8 @@ def accumulateSideStack : Nat :=
     paddingWeightStack, evaluateStack]
 /-- The `verify_bus_balance` frame and the largest of its callees' stack requirements. -/
 def verifyBusBalanceStack : Nat :=
-  7168 + maxOf [busLayoutStack, sampleChallengesStack, squeezeStack, verifyGkrStack,
-    readScalarsStack, readScalarStack, pushClaimStack, bytecodeShareStack, bufExtendStack,
+  7072 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
+    verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, bufExtendStack,
     indexMleFromStack, kpowStack, fingerprintsStack, accumulateSideStack]
 
 /-- An `Option<BusLayoutW>`'s bytes. -/

@@ -15,14 +15,14 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 
 structure FpReady (m0 m : MachineData) : Prop where
   x0 : m.regs.X0.toBitVec = loc m0 6784
-  x1 : m.regs.X1.toBitVec = loc m0 3000
-  x2 : m.regs.X2.toBitVec = loc m0 4976
+  x1 : m.regs.X1.toBitVec = loc m0 3096
+  x2 : m.regs.X2.toBitVec = loc m0 6584
   x3 : m.regs.X3.toBitVec = loc m0 6680
   x4 : m.regs.X4.toBitVec = loc m0 6704
   x5 : m.regs.X5.toBitVec = loc m0 6656
-  x6 : m.regs.X6.toBitVec = loc m0 6856
-  x7 : m.regs.X7.toBitVec = loc m0 6880
-  arg : (stackArg m 0).toBitVec = loc m0 6904
+  x6 : m.regs.X6.toBitVec = loc m0 5072
+  x7 : m.regs.X7.toBitVec = loc m0 5096
+  arg : (stackArg m 0).toBitVec = loc m0 5120
 
 end
 
@@ -31,14 +31,14 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 theorem fp_ready {m m' : MachineData} {S : SState} (hm : Match (sideEnv m0 m) S m') (hf : Body m0 m')
-    (hr : RegValues S fpRegs) (hw : WordValues S 0 [(0, .ptr 0 6904)]) : FpReady m0 m' := by
-  refine ⟨reg_ptr (x := .X0) 6784 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X1) 3000 hm (hr.get (by simp [fpRegs])),
-    reg_ptr (x := .X2) 4976 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X3) 6680 hm (hr.get (by simp [fpRegs])),
+    (hr : RegValues S fpRegs) (hw : WordValues S 0 [(0, .ptr 0 5120)]) : FpReady m0 m' := by
+  refine ⟨reg_ptr (x := .X0) 6784 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X1) 3096 hm (hr.get (by simp [fpRegs])),
+    reg_ptr (x := .X2) 6584 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X3) 6680 hm (hr.get (by simp [fpRegs])),
     reg_ptr (x := .X4) 6704 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X5) 6656 hm (hr.get (by simp [fpRegs])),
-    reg_ptr (x := .X6) 6856 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X7) 6880 hm (hr.get (by simp [fpRegs])), ?_⟩
-  rw [write_arg hm hf hw (by decide : (0, Sym.ptr 0 6904) ∈ [(0, Sym.ptr 0 6904)]) (by decide),
+    reg_ptr (x := .X6) 5072 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X7) 5096 hm (hr.get (by simp [fpRegs])), ?_⟩
+  rw [write_arg hm hf hw (by decide : (0, Sym.ptr 0 5120) ∈ [(0, Sym.ptr 0 5120)]) (by decide),
     UInt64.toBitVec_ofBitVec]
-  exact read_ptr 6904
+  exact read_ptr 5120
 
 omit [Host] in
 private theorem weights_prefix {d : Mem 64} {p : BitVec 64} {w : Array EW}
@@ -56,14 +56,14 @@ theorem fp_call (h : VerifyBusBalancePre a s0 L m0)
     (hfp : Spec (Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : Body m0 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
-    (A : FpReady m0 st.data) {w pt tv mem : Array EW} {beta mi bi share pc mc bc mf bf : EW}
-    (I : ClaimInputs m0 L w pt tv beta st.data.dmem) (S : ClaimScalars m0 mem mf bf st.data.dmem)
+    (A : FpReady m0 st.data) {sp w pt tv mem : Array EW} {beta mi bi share pc mc bc mf bf : EW}
+    (I : ClaimInputs m0 L sp w pt tv beta st.data.dmem) (S : ClaimScalars m0 mem mf bf st.data.dmem)
     (hmi : NativeRustcVm.EWAt st.data.dmem (loc m0 6680) mi)
     (hbi : NativeRustcVm.EWAt st.data.dmem (loc m0 6704) bi)
     (hshare : NativeRustcVm.EWAt st.data.dmem (loc m0 6656) share)
-    (hpcV : NativeRustcVm.EWAt st.data.dmem (loc m0 6856) pc)
-    (hmc : NativeRustcVm.EWAt st.data.dmem (loc m0 6880) mc)
-    (hbc : NativeRustcVm.EWAt st.data.dmem (loc m0 6904) bc)
+    (hpcV : NativeRustcVm.EWAt st.data.dmem (loc m0 5072) pc)
+    (hmc : NativeRustcVm.EWAt st.data.dmem (loc m0 5096) mc)
+    (hbc : NativeRustcVm.EWAt st.data.dmem (loc m0 5120) bc)
     (cont : ∀ m', Body m0 m' → NativeRustcVm.EWsAt m'.dmem (loc m0 6784)
         (fingerprintsAtIndices w mem mi bi share pc mc bc).toList →
       Saved st.data m' →
@@ -72,28 +72,28 @@ theorem fp_call (h : VerifyBusBalancePre a s0 L m0)
       Eventually (step1 Host.exe) R ⟨m',next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have localIn : ∀ o n, o+n ≤ 7168 → InOk st.data (loc m0 o) n fingerprintsStack :=
+  have localIn : ∀ o n, o+n ≤ 7072 → InOk st.data (loc m0 o) n fingerprintsStack :=
     fun _ _ hle ↦ loc_inOk h hf le_fp hle
-  have inEW : ∀ o n, o + 24*n ≤ 7168 → (6784+72 ≤ o ∨ o+24*n ≤ 6784) →
+  have inEW : ∀ o n, o + 24*n ≤ 7072 → (6784+72 ≤ o ∨ o+24*n ≤ 6784) →
       EWsOk st.data (loc m0 o) n fingerprintsStack ∧ Apart (loc m0 6784) 72 (loc m0 o) (24*n) :=
     fun _ _ hle hap ↦ ⟨localIn _ _ hle, loc_apart' hS (by decide) hle hap⟩
   have hP : FingerprintsPre st.data := by
     unfold FingerprintsPre
     simp only [A.x0, A.x1, A.x2, A.x3, A.x4, A.x5, A.x6, A.x7, A.arg]
     refine ⟨hf.stackOk hS rfl le_fp, ?_, localIn 6784 72 (by decide), ?_⟩
-    · rw [hf.sp, ← show loc m0 0 = base m0 7168 from Bus.add_zero' _]
+    · rw [hf.sp, ← show loc m0 0 = base m0 7072 from Bus.add_zero' _]
       exact (localIn 0 8 (by decide)).1
     · intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact inEW 3000 6 (by decide) (by decide)
-      · exact inEW 4976 3 (by decide) (by decide)
+      · exact inEW 3096 6 (by decide) (by decide)
+      · exact inEW 6584 3 (by decide) (by decide)
       · exact inEW 6680 1 (by decide) (by decide)
       · exact inEW 6704 1 (by decide) (by decide)
       · exact inEW 6656 1 (by decide) (by decide)
-      · exact inEW 6856 1 (by decide) (by decide)
-      · exact inEW 6880 1 (by decide) (by decide)
-      · exact inEW 6904 1 (by decide) (by decide)
+      · exact inEW 5072 1 (by decide) (by decide)
+      · exact inEW 5096 1 (by decide) (by decide)
+      · exact inEW 5120 1 (by decide) (by decide)
   refine Fr.callLocal (o := 6784) (n := 72) (X := InRange (loc m0 6784) 72)
     hf hS.2.1 le_fp keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
     (fun _ hx ↦ .inr hx) hfp hpc hP ?_ ?_
@@ -104,7 +104,7 @@ theorem fp_call (h : VerifyBusBalancePre a s0 L m0)
   · intro m' hf' hq _ hs
     unfold FingerprintsPost at hq
     simp only [A.x0, A.x1, A.x2, A.x3, A.x4, A.x5, A.x6, A.x7, A.arg] at hq
-    have hm : (NativeRustcVm.ewsOf st.data.dmem (loc m0 4976) 3).toArray = mem := by
+    have hm : (NativeRustcVm.ewsOf st.data.dmem (loc m0 6584) 3).toArray = mem := by
       have hh := NativeRustcVm.ewsOf_of_ewsAt S.memAt
       rw [Array.length_toList, S.mem_size] at hh
       rw [hh]
@@ -135,8 +135,8 @@ theorem front_call (h : VerifyBusBalancePre a s0 L m0)
     {it : NativeRustcVm.Data.Item} (hit : it.bytes = (sideBlocks i).flatMap NativeRustcVm.Data.Block.bytes)
     (hol : ol + busLayoutBytes ≤ 6752) (hlen : (sideBlocks i).length = 56)
     (hr : RegValues Sy (accRegs i 6752 ol it 56))
-    (hw : WordValues Sy 0 (accFrontSlots (3384+24*i))) {w pt tv fps : Array EW} {beta : EW}
-    (B : SideRegs m0 m pt) (I : ClaimInputs m0 L w pt tv beta st.data.dmem)
+    (hw : WordValues Sy 0 (accFrontSlots (3480+24*i))) {sp w pt tv fps : Array EW} {beta : EW}
+    (B : SideRegs m0 m pt) (I : ClaimInputs m0 L sp w pt tv beta st.data.dmem)
     (fp : NativeRustcVm.EWsAt st.data.dmem (loc m0 6784) fps.toList) (hfps : fps.size = 3)
     {F : Array (Array FormW)} {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks i).length)
@@ -153,23 +153,23 @@ theorem front_call (h : VerifyBusBalancePre a s0 L m0)
     rw [write_arg hm hf hw (o := 0) (v := .ptr 0 6784) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
   have n0 : stackArg st.data 8 = 3 := write_arg hm hf hw (o := 8) (v := .lit 3) (by simp [accFrontSlots,accSlots]) (by decide)
-  have p1 : (stackArg st.data 16).toBitVec = loc m0 3000 := by
-    rw [write_arg hm hf hw (o := 16) (v := .ptr 0 3000) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+  have p1 : (stackArg st.data 16).toBitVec = loc m0 3096 := by
+    rw [write_arg hm hf hw (o := 16) (v := .ptr 0 3096) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
   have n1 : stackArg st.data 24 = 16 := write_arg hm hf hw (o := 24) (v := .lit 16) (by simp [accFrontSlots,accSlots]) (by decide)
-  have pb : (stackArg st.data 32).toBitVec = loc m0 7048 := by
-    rw [write_arg hm hf hw (o := 32) (v := .ptr 0 7048) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+  have pb : (stackArg st.data 32).toBitVec = loc m0 6952 := by
+    rw [write_arg hm hf hw (o := 32) (v := .ptr 0 6952) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
-  have pp : (stackArg st.data 40).toBitVec = loc m0 3464 := by
-    rw [write_arg hm hf hw (o := 40) (v := .reg .X22) (by simp [accFrontSlots,accSlots]) (by decide)]
+  have pp : (stackArg st.data 40).toBitVec = loc m0 3560 := by
+    rw [write_arg hm hf hw (o := 40) (v := .reg .X23) (by simp [accFrontSlots,accSlots]) (by decide)]
     exact B.point
   have np : (stackArg st.data 48).toNat = pt.size := by
     rw [write_arg hm hf hw (o := 48) (v := .reg .X21) (by simp [accFrontSlots,accSlots]) (by decide)]
     exact B.count
-  have pr : (stackArg st.data 56).toBitVec = loc m0 (3384+24*i) := by
-    rw [write_arg hm hf hw (o := 56) (v := .ptr 0 (3384+24*(i : Int))) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+  have pr : (stackArg st.data 56).toBitVec = loc m0 (3480+24*i) := by
+    rw [write_arg hm hf hw (o := 56) (v := .ptr 0 (3480+24*(i : Int))) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
     exact (by
-      rw [show (3384+24*(i : Int)) = ((3384+24*i : Nat) : Int) from by push_cast; rfl]
+      rw [show (3480+24*(i : Int)) = ((3480+24*i : Nat) : Int) from by push_cast; rfl]
       exact read_ptr _)
   have hp := I.pt_size
   refine acc_call h hacc hf hpc A (by omega) hit (by decide) hol (by decide) hSL hSLs hF hfit

@@ -161,8 +161,6 @@ def main (args : List String) : IO Unit := do
     s!"pub const KECCAK_INPUT_WINDOWS: [[(usize, usize, usize, usize); 2]; {keccakInputWords}] = [{inputWindows}];",
     s!"pub const KECCAK_OUT: usize = {keccakOut};",
     s!"pub const KECCAK_INW: usize = {keccakInw};",
-    s!"pub const KECCAK_WORD_BITS: usize = {keccakWordBits};",
-    s!"pub const KECCAK_INPUT_BASE: usize = {keccakInputBase};",
     s!"/// `rmfeEmbed`, as words.",
     s!"pub const RMFE_EMBED: [u64; {rmfeEmbed.length}] = [{list (rmfeEmbed.map (hex ∘ Nat.toUInt64))}];",
     s!"/// `rmfeProject`, as words.",

@@ -16,7 +16,7 @@ variable [Host] {m : MachineData} {k : Nat} {lp : Array EW} {b : EW} {before : D
   {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 private theorem scratch24 (hpre : VerifyLayerPre a s c m) (g : Geo m) {o : Nat}
-    (ho : o + 24 ≤ 168960) : Readable m (off (sA m) o) 24 ∧
+    (ho : o + 24 ≤ 167400) : Readable m (off (sA m) o) 24 ∧
       OffStack m (off (sA m) o) 24 verifyLayerStack := by
   have ha := areas_ok (pre_areas hpre) (r := ⟨sA m, scratchBytes⟩) (by simp)
   have ho' : (off (sA m) o).toNat = (sA m).toNat + o := g.sa (by omega)
@@ -26,13 +26,13 @@ private theorem scratch24 (hpre : VerifyLayerPre a s c m) (g : Geo m) {o : Nat}
   refine ⟨⟨fun i hi ↦ ?_, ?_⟩, ?_⟩
   · change (m.dmem.get? (sA m + BitVec.ofNat 64 o + BitVec.ofNat 64 i)).isSome
     rw [NativeRustcVm.addr_add_add]
-    exact ha.1 (o + i) (show o + i < 168960 by omega)
+    exact ha.1 (o + i) (show o + i < 167400 by omega)
   · change (off (sA m) o).toNat + 24 ≤ 2 ^ 64
     omega
   · unfold OffStack Apart
     rw [ho', g.sbN, stack_eq]
     have hn := g.hN
-    change (sA m).toNat + 168960 ≤ (rspOf m).toNat - 5240 ∨
+    change (sA m).toNat + 167400 ≤ (rspOf m).toNat - 5240 ∨
       (rspOf m).toNat + 8 ≤ (sA m).toNat at hs
     omega
 
@@ -52,7 +52,7 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   let p := off (wScratch m) (24 * j)
   let e := envB m d [(p, 24)] (fun _ ↦ 0) 0
   have hj : j < 1600 := by dsimp [j]; omega
-  have hbound : 76800 + 24 * j + 24 ≤ 168960 := by omega
+  have hbound : 76800 + 24 * j + 24 ≤ 167400 := by omega
   have ps : p = off (sA m) (76800 + 24 * j) := by
     change sA m + BitVec.ofNat 64 76800 + BitVec.ofNat 64 (24 * j) = _
     rw [NativeRustcVm.addr_add_add]

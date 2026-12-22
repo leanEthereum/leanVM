@@ -42,11 +42,11 @@ theorem localOk (g : CallGeometry (s := s) m d a inst values n o) {j k : Nat}
   within_ok (g.localRegion hj hk hp).1 (g.parentOk List.mem_cons_self)
 
 omit [Labels] in
-theorem localBelowSlots (h : StackOk m verifyKeccakStack) {j k : Nat} (hk : j + k ≤ 3760) :
-    Within (fLocal m j k) (fLocal m 0 3760) := by
-  have hN : (frontBase m).toNat + 3816 ≤ 2 ^ 64 := frontNoWrap h
+theorem localBelowSlots (h : StackOk m verifyKeccakStack) {j k : Nat} (hk : j + k ≤ 3616) :
+    Within (fLocal m j k) (fLocal m 0 3616) := by
+  have hN : (frontBase m).toNat + 3672 ≤ 2 ^ 64 := frontNoWrap h
   change (off (frontBase m) 0).toNat ≤ (off (frontBase m) j).toNat ∧
-    (off (frontBase m) j).toNat + k ≤ (off (frontBase m) 0).toNat + 3760
+    (off (frontBase m) j).toNat + k ≤ (off (frontBase m) 0).toNat + 3616
   rw [off_zero, toNat_off (by omega)]
   exact ⟨by omega, by omega⟩
 
@@ -111,6 +111,35 @@ theorem tapeKeep (g : CallGeometry (s := s) m d a inst values n o) {tr : TState}
       NativeRustcVm.Apart.not_inRange (extStack g (.inr proof_mem)) hs ha hin⟩
   · obtain ⟨hn, ht', ha'⟩ := hout r hr
     exact ⟨NativeRustcVm.Apart.not_inRange ht' hn ht hq, NativeRustcVm.Apart.not_inRange ha' hn ha hq⟩
+
+/-- A squeeze into the region `r` changes only the transcript's sponge. -/
+theorem tapeSqueeze (g : CallGeometry (s := s) m d a inst values n o) {tr : TState} {r : Region}
+    (htr : TStateAt d.dmem (reg m .rdi) a tr) (hsv : Saved d d')
+    (hw : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦ NativeRustcVm.InRange r.addr r.size q ∨
+      NativeRustcVm.InRange (reg m .rdi) NativeRustcVm.Transcript.spongeBytes q ∨
+        NativeRustcVm.InRange (stackBelow d n) n q))
+    (hout : NativeRustcVm.NoWrap r.addr r.size ∧
+      NativeRustcVm.Apart r.addr r.size (reg m .rdi) tstateBytes ∧ NativeRustcVm.Apart r.addr r.size a.addr a.size)
+    {sp} (hsp : NativeRustcVm.Transcript.SpongeAt d'.dmem (reg m .rdi) sp) :
+    TStateAt d'.dmem (reg m .rdi) a { tr with sponge := sp } := by
+  have ht := (extOk g (.inl transcript_mem)).2
+  have ha := (extOk g (.inr proof_mem)).2
+  refine htr.with_sponge hsv.2 (R := fun q ↦ NativeRustcVm.InRange r.addr r.size q ∨
+      NativeRustcVm.InRange (stackBelow d n) n q) (fun q hq ↦ ?_) (fun q hq ↦ hw q ?_) hsp
+  · rcases hq with hq | hq
+    · exact ⟨NativeRustcVm.Apart.not_inRange hout.2.1 hout.1 ht hq,
+        NativeRustcVm.Apart.not_inRange hout.2.2 hout.1 ha hq⟩
+    · have hs := noWrap_stackBelow g.stack
+      have hin := inRange_mono' hq (show n ≤ n + 8 by omega)
+      exact ⟨NativeRustcVm.Apart.not_inRange (extStack g (.inl transcript_mem)) hs ht hin,
+        NativeRustcVm.Apart.not_inRange (extStack g (.inr proof_mem)) hs ha hin⟩
+  · rintro (h | h | h)
+    · exact hq (.inr (.inl h))
+    · obtain ⟨j, hj, hj', he⟩ := NativeRustcVm.Transcript.touch_of_inRange (o := 0)
+        (n := NativeRustcVm.Transcript.spongeBytes) htr.footprint.1.2 (by change 368 ≤ 728; decide)
+        (by rwa [NativeRustcVm.Transcript.off_zero])
+      exact hq (.inl ⟨j, hj, hj'.2, he⟩)
+    · exact hq (.inr (.inr h))
 
 omit [Labels] in
 /-- Source data as the slice argument passed to an array function. -/

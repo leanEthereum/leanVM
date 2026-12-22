@@ -48,7 +48,7 @@ namespace NativeRustcVmX64
 open NativeRustcX64 NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm.Transcript
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt KeccakOutAt claimBytes scratchBytes weightsBytes
-  firstWeightsOff weightsOff eqOff rowsOff wordEqOff outBytes muCap)
+  firstWeightsOff weightsOff eqOff rowsOff wordWeightsOff outBytes muCap)
 open NativeRustcVm (Region Disjoint InAny)
 
 @[expose] public section
@@ -80,8 +80,9 @@ def verifyLayerStack : Nat :=
         (max (max sumEStack ewSquareStack) (max ewMulStack bufEWExtendStack))))
 /-- The `verify_keccak` frame, accounting for up to 32 bytes of outgoing stack arguments. -/
 def verifyKeccakStack : Nat :=
-  3776 + max (max (16 + firstClaimStack) (32 + keccakOpenStack))
-    (max verifyLayerStack (max (max sampleChallengesStack eqKernelStack) (max dotStack readScalarStack)))
+  3632 + max (max (16 + firstClaimStack) (32 + keccakOpenStack))
+    (max verifyLayerStack (max (max squeezeStack (max powersStack sampleChallengesStack))
+      (max dotStack readScalarStack)))
 /-- `keccak_phase` pushes three words, then two arguments for `verify_keccak`. -/
 def keccakPhaseStack : Nat := 48 + verifyKeccakStack
 
@@ -261,7 +262,7 @@ def KeccakOpenPre (a : Region) (s : TState) (inst : Array EW) (first claim : Kec
     (inputWeights : Array EW) (m : MachineData) : Prop :=
   let t := reg m .rdi; let ip := reg m .rsi; let fp := reg m .rcx; let cp := reg m .r8
   let sc := openScratch m
-  let iw := off sc (wordEqOff + 24 * keccakInputBase)
+  let iw := off sc (wordWeightsOff + 24 * keccakOutputWords)
   let rs := [a, ewsRegion ip inst.size, ⟨fp, claimBytes⟩, ⟨cp, claimBytes⟩,
     ewsRegion (reg m .r9) 1, ewsRegion (stackArg m 0) 1,
     ⟨sc, weightsBytes⟩, ⟨off sc weightsOff, weightsBytes⟩, ewsRegion iw keccakInputWords,

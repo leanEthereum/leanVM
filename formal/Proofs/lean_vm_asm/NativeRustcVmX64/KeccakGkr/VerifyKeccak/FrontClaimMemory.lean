@@ -9,7 +9,7 @@ namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 open NativeRustcX64 NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (Region)
 open NativeRustcVm.Transcript (off toNat_off)
-open NativeRustcVm.KeccakGkr (claimBytes weightsBytes scratchBytes wordEqOff)
+open NativeRustcVm.KeccakGkr (claimBytes weightsBytes scratchBytes wordWeightsOff)
 open NativeVm.Model LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -20,7 +20,7 @@ abbrev claimResult (m : MachineData) : Region := fLocal m runningOff (8 + claimB
 abbrev claimWeights (m : MachineData) : Region := ⟨keccakScratch m, weightsBytes⟩
 abbrev claimWrites (m : MachineData) : List Region := [claimResult m, claimWeights m]
 abbrev claimReads [Labels] (m : MachineData) (inst : Array EW) : List Region :=
-  [claimInst m inst, fLocal m segmentOff 24, scratchSlice m wordEqOff (24 * keccakOutputWords),
+  [claimInst m inst, fLocal m segmentOff 24, scratchSlice m wordWeightsOff (24 * keccakOutputWords),
     fLocal m outputValueOff 24, fLocal m committedOff 24, outputWindowsRegion, fLocal m 24 16]
 
 end
@@ -87,7 +87,7 @@ theorem claimAreas (g : CallGeometry (s := s) m d a inst values firstClaimStack 
     · exact extStack g (.inr (by simp [claimInst, outerReads]))
     · exact (g.localRegion (j := segmentOff) (k := 24) (by decide) (by decide) (by decide)).2
     · exact within_apart (within_self (stackRegion d firstClaimStack))
-        (scratchWithin g.outer (i := wordEqOff) (k := 24 * keccakOutputWords) (by decide +kernel) (by decide +kernel))
+        (scratchWithin g.outer (i := wordWeightsOff) (k := 24 * keccakOutputWords) (by decide +kernel) (by decide +kernel))
         (extStack g (.inl scratch_mem))
     · exact (g.localRegion (j := outputValueOff) (k := 24) (by decide) (by decide) (by decide)).2
     · exact (g.localRegion (j := committedOff) (k := 24) (by decide) (by decide) (by decide)).2
@@ -115,7 +115,7 @@ theorem claimAreas (g : CallGeometry (s := s) m d a inst values firstClaimStack 
     · exact h _ (by simp [claimInst, outerReads])
     · exact hloc (by decide) (by decide)
     · simpa only [scratchSlice, NativeRustcVm.Transcript.off_zero] using
-        (scratchApart g.outer (i := 0) (j := wordEqOff) (k := weightsBytes) (l := 24 * keccakOutputWords)
+        (scratchApart g.outer (i := 0) (j := wordWeightsOff) (k := weightsBytes) (l := 24 * keccakOutputWords)
           (by decide +kernel) (by decide +kernel) (by decide +kernel))
     · exact hloc (by decide) (by decide)
     · exact hloc (by decide) (by decide)

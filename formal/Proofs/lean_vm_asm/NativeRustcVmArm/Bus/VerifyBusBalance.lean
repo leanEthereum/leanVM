@@ -3,7 +3,7 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW63Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BusLayout.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.BytecodeShare.Names
+public import Bridge.NativeRustcVmArm.Code.Vm.EqKernel.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW67Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Kpow.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Memcpy.Names
@@ -18,14 +18,14 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TStateSampleChallenges.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyGkrGrandProducts.Names
 public import NativeRustcVmArm.Bus.VerifyBusBalance.Challenges
-public import NativeRustcVmArm.Bus.VerifyBusBalance.Share
+public import NativeRustcVmArm.Bus.VerifyBusBalance.Value
 public import NativeRustcVmArm.Bus.VerifyBusBalance.Push
 
 /-!
 # `verify_bus_balance`
 
 The three layouts, the transcript challenges and GKR walk, the five claims and
-bytecode share, and the three side accumulations. Every failure returns false;
+bytecode value and point, and the three side accumulations. Every failure returns false;
 success takes the shared epilogue with the modeled transcript and bus result.
 -/
 
@@ -51,8 +51,7 @@ theorem verifyBusBalance_spec (hp : Placed code k)
       (ReadScalarsPost a s))
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
-    (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s)
-      (BytecodeSharePost a s))
+    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hext67 : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
       (BufEWExtendPost 67))
     (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
@@ -65,10 +64,10 @@ theorem verifyBusBalance_spec (hp : Placed code k)
       (VerifyBusBalancePost a s L) := by
   intro a s0 L m0 h
   rw [show Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyBusBalance.entryOffset) NativeRustcVmArm.Vm.VerifyBusBalance.entry_at]
-  refine head_spec hp h hbl hmc (fun _ A ↦ challenges_spec hp h hms hmc hsc hsq hgkr ?_ A)
-  intro w pt tv beta s m A
-  exact claims_spec hp h hms hrss hrs hpcl hbs hext67 hidx hkp
-    (fun _ _ _ _ _ _ _ _ F ↦ sides_spec hp h hfp hacc hext F) A
+  refine head_spec hp h hbl hmc (fun _ A ↦ challenges_spec hp h hms hmc hsc hsq hgkr heq ?_ A)
+  intro sp w pt tv beta s m A
+  exact claims_spec hp h hms hrss hrs hpcl hext67 hidx hkp
+    (fun _ _ _ _ _ _ F ↦ sides_spec hp h hfp hacc hext F) A
 
 end
 

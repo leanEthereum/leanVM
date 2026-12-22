@@ -63,7 +63,7 @@ private theorem copied_options {dm dn : DataMem} {p : BitVec 64}
 private theorem copy_local {st : MachineState} {env : Env} {next : Int64} {src dst : Nat}
     (g : CallGeometry (s := s) m st.data a inst values 0 callOff)
     (hcp : CopySpec) (hpc : PcOk env (.call "memcpy") next st)
-    (hSrc : bodyOff ≤ src) (hDst : bodyOff ≤ dst) (hEnd : src + claimBytes ≤ 3760) (hEnd' : dst + claimBytes ≤ 3760)
+    (hSrc : bodyOff ≤ src) (hDst : bodyOff ≤ dst) (hEnd : src + claimBytes ≤ 3616) (hEnd' : dst + claimBytes ≤ 3616)
     (hap : dst + claimBytes ≤ src ∨ src + claimBytes ≤ dst)
     (hdi : reg st.data .rdi = off (frontBase m) dst) (hsi : reg st.data .rsi = off (frontBase m) src)
     (hn : (reg st.data .rdx).toNat = claimBytes)
@@ -97,10 +97,10 @@ private theorem keep_core {c : MachineData} {dst : Nat}
     (g : CallGeometry (s := s) m c a inst values 0 callOff)
     (h : CopyCore m a tr first committed inputs d) (hs : SetupSame m d c 40) (hk : Kept d.dmem c.dmem)
     (hf : FrontBody m bodyOff d') (hw : Writes c d' 0 [fLocal m dst claimBytes]) (hsv : Saved c d')
-    (hlo : inputValueOff + 24 ≤ dst) (hh : dst + claimBytes ≤ 3760) (hr : reg d' .rbx = reg d .rbx) :
+    (hlo : inputValueOff + 24 ≤ dst) (hh : dst + claimBytes ≤ 3616) (hr : reg d' .rbx = reg d .rbx) :
     CopyCore m a tr first committed inputs d' := by
   have hAbove : bodyOff ≤ dst := (by decide : bodyOff ≤ inputValueOff + 24).trans hlo
-  have hEnd := hh.trans (by decide : 3760 ≤ frameSize + 8)
+  have hEnd := hh.trans (by decide : 3616 ≤ frameSize + 8)
   have ht := setup_transcript g.outer h.transcript hk (by decide : 40 ≤ frameSize + 8) hs
   have hLoc {j n : Nat} (hj : bodyOff ≤ j) (hn : j + n ≤ inputValueOff + 24) (hpos : 0 < n) :=
     (setup_local g.outer.1 hs hj (hn.trans (by decide))).trans
@@ -128,7 +128,7 @@ private theorem copy_block (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
     (hm : Match (frontEnv m d rs (Host.addrOf (k + next)).toBitVec) S d)
     (hmid : MidOk frameSize callOff frontSlots T = true) (hmem : writesBelow T bodyOff)
     (hSrc : bodyOff ≤ src) (hDst : inputValueOff + 24 ≤ dst)
-    (hEnd : src + claimBytes ≤ 3760) (hEnd' : dst + claimBytes ≤ 3760)
+    (hEnd : src + claimBytes ≤ 3616) (hEnd' : dst + claimBytes ≤ 3616)
     (hap : dst + claimBytes ≤ src ∨ src + claimBytes ≤ dst)
     (hx : T.reg .rdi = some (.ptr 0 (Int.ofNat dst))) (hy : T.reg .rsi = some (.ptr 0 (Int.ofNat src)))
     (hz : T.reg .rdx = some (.lit claimBytes)) (hbx : T.reg .rbx = some (.reg .rbx))
@@ -167,11 +167,11 @@ private theorem copy_block (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
 /-- The first copy loads the exact `memcpy` GOT slot. The next two reuse that saved target. -/
 theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hcp : CopySpec)
     (h : CopyCore m a tr first committed inputs d) (hsrc : ClaimAt d.dmem (off (frontBase m) (runningOff + 8)) first)
-    (hinput : reg d .r15 = off (frontBase m) inputValueOff)
+    (hinput : reg d .r12 = off (frontBase m) inputValueOff) (hscratch : reg d .r15 = keccakScratch m)
     (cont : ∀ d', LayerCarry m a tr first first committed inputs 0 d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b17Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b14Offset)⟩ := by
-  let E := frontEnv m d [(gotAddr "memcpy", 8)] (Host.addrOf (k + b15Offset)).toBitVec
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b15Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+  let E := frontEnv m d [(gotAddr "memcpy", 8)] (Host.addrOf (k + b13Offset)).toBitVec
   have hG := outer_got hpre
   have hd := hG.1 "memcpy" (by simp)
   have hwf : E.WF := fr_wf1 h.frame hpre.1 frame_le (hG.mapped (by simp)) hd.2.1
@@ -183,60 +183,59 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     · intro i hi
       have g : CallGeometry (s := s) m d a inst values 0 bodyOff := geom hpre h.frame (by decide) (by decide)
       simpa [E, Sym.eval, Env.base, frameEnv, off] using (g.got [] (by simp)).byte (by simp : "memcpy" ∈ _) hi
-  obtain ⟨h14, hw14⟩ := front_frames.2.2.2.2.2.2.2.2.2.1
-  refine copy_block (src := runningOff + 8) (dst := stageOff) hp hpre hcp h b14_in_code (by decide) front_b14 b14_next hwf hm
-    (after_eq front_b14 ▸ h14) (after_eq front_b14 ▸ hw14) (by decide) (by decide)
+  obtain ⟨h14, hw14⟩ := front_frames.2.2.2.2.2.2.2.1
+  refine copy_block (src := runningOff + 8) (dst := stageOff) hp hpre hcp h b12_in_code (by decide) front_b12 b12_next hwf hm
+    (after_eq front_b12 ▸ h14) (after_eq front_b12 ▸ hw14) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     hsrc fun c fin hM hV hF hStage _ ↦ ?_
-  rw [← after_eq front_b14] at hM
+  rw [← after_eq front_b12] at hM
   have hr14 : reg fin .r14 = off (frontBase m) stageOff :=
-    (hV.1 .r14 rfl).trans ((hM.regs .r14 (.ptr 0 2616) (by decide +kernel)).trans (eval_ptr0 stageOff))
-  have hr12 : reg fin .r12 = (Labels.label "memcpy").toBitVec :=
-    (hV.1 .r12 rfl).trans (hM.regs .r12 (.label "memcpy") (by decide +kernel))
-  have hr13 : reg fin .r13 = off (frontBase m) inputValueOff :=
-    (hV.1 .r13 rfl).trans ((hM.regs .r13 (.reg .r15) (by decide +kernel)).trans hinput)
-  let E' := frontEnv m fin [] (Host.addrOf (k + b16Offset)).toBitVec
+    (hV.1 .r14 rfl).trans ((hM.regs .r14 (.ptr 0 2472) (by decide +kernel)).trans (eval_ptr0 stageOff))
+  have hr13 : reg fin .r13 = (Labels.label "memcpy").toBitVec :=
+    (hV.1 .r13 rfl).trans (hM.regs .r13 (.label "memcpy") (by decide +kernel))
+  have hInput : reg fin .rbp = off (frontBase m) inputValueOff :=
+    (hV.1 .rbp rfl).trans ((hM.regs .rbp (.reg .r12) (by decide +kernel)).trans hinput)
+  have hScratch : reg fin .r15 = keccakScratch m :=
+    (hV.1 .r15 rfl).trans ((hM.regs .r15 (.reg .r15) (by decide +kernel)).trans hscratch)
+  let E' := frontEnv m fin [] (Host.addrOf (k + b14Offset)).toBitVec
   have hwf' : E'.WF := fr_wf0 hF.frame hpre.1 frame_le
   have hm' : Match E' copyAgainS fin := match_ofMachine ⟨rfl, trivial⟩
-    ⟨hF.frame.fr.rsp_eval, hr14.trans (eval_ptr0 stageOff).symm, hr12, trivial⟩ trivial trivial trivial
-  obtain ⟨h15, hw15⟩ := front_frames.2.2.2.2.2.2.2.2.2.2.1
-  refine copy_block (src := stageOff) (dst := firstOff) hp hpre hcp hF b15_in_code (by decide) front_b15 b15_next hwf' hm'
-    (after_eq front_b15 ▸ h15) (after_eq front_b15 ▸ hw15) (by decide) (by decide)
+    ⟨hF.frame.fr.rsp_eval, hr14.trans (eval_ptr0 stageOff).symm, hr13, trivial⟩ trivial trivial trivial
+  obtain ⟨h15, hw15⟩ := front_frames.2.2.2.2.2.2.2.2.1
+  refine copy_block (src := stageOff) (dst := firstOff) hp hpre hcp hF b13_in_code (by decide) front_b13 b13_next hwf' hm'
+    (after_eq front_b13 ▸ h15) (after_eq front_b13 ▸ hw15) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     hStage fun c' fin' hM' hV' hF' hFirst hSame ↦ ?_
-  rw [← after_eq front_b15] at hM'
+  rw [← after_eq front_b13] at hM'
   have hStage' := claim_of_same hStage (hSame stageOff claimBytes (by decide) (by decide) (by decide) (by decide))
   have hr14' : reg fin' .r14 = off (frontBase m) stageOff :=
-    (hV'.1 .r14 rfl).trans ((hM'.regs .r14 (.ptr 0 2616) (by decide +kernel)).trans (eval_ptr0 stageOff))
-  have hr12' : reg fin' .r12 = (Labels.label "memcpy").toBitVec :=
-    (hV'.1 .r12 rfl).trans (hM'.regs .r12 (.label "memcpy") (by decide +kernel))
-  have hr13' : reg fin' .r13 = off (frontBase m) inputValueOff :=
-    (hV'.1 .r13 rfl).trans ((hM'.regs .r13 (.reg .r13) (by decide +kernel)).trans hr13)
-  let E'' := frontEnv m fin' (argRest m) (Host.addrOf (k + b17Offset)).toBitVec
-  have hwf'' : E''.WF := frontWfArgs hpre hF'.frame
-  have hm'' : Match E'' copyLastS fin' := by
-    refine match_ofMachine
-      (regions := [(frontBase m, 3816), ((argsRegion m 2).addr, 16)]) (sregions := [3816, 16])
-      (known := [(.rsp, .ptr 0 40), (.r14, .ptr 0 2616), (.r12, .label "memcpy")])
-      (labels := []) (bounds := []) (aliases := entryArgs)
-      ⟨rfl, rfl, trivial⟩ ⟨hF'.frame.fr.rsp_eval, hr14'.trans (eval_ptr0 stageOff).symm, hr12', trivial⟩
-      trivial trivial ⟨arg_alias 0, arg_alias 1, trivial⟩
-  obtain ⟨h16, hw16⟩ := front_frames.2.2.2.2.2.2.2.2.2.2.2
-  refine copy_block (src := stageOff) (dst := runningOff) hp hpre hcp hF' b16_in_code (by decide) front_b16 b16_next hwf'' hm''
-    (after_eq front_b16 ▸ h16) (after_eq front_b16 ▸ hw16) (by decide) (by decide)
+    (hV'.1 .r14 rfl).trans ((hM'.regs .r14 (.ptr 0 2472) (by decide +kernel)).trans (eval_ptr0 stageOff))
+  have hr13' : reg fin' .r13 = (Labels.label "memcpy").toBitVec :=
+    (hV'.1 .r13 rfl).trans (hM'.regs .r13 (.label "memcpy") (by decide +kernel))
+  have hInput' : reg fin' .rbp = off (frontBase m) inputValueOff :=
+    (hV'.1 .rbp rfl).trans ((hM'.regs .rbp (.reg .rbp) (by decide +kernel)).trans hInput)
+  have hScratch' : reg fin' .r15 = keccakScratch m :=
+    (hV'.1 .r15 rfl).trans ((hM'.regs .r15 (.reg .r15) (by decide +kernel)).trans hScratch)
+  let E'' := frontEnv m fin' [] (Host.addrOf (k + b15Offset)).toBitVec
+  have hwf'' : E''.WF := fr_wf0 hF'.frame hpre.1 frame_le
+  have hm'' : Match E'' copyAgainS fin' := match_ofMachine ⟨rfl, trivial⟩
+    ⟨hF'.frame.fr.rsp_eval, hr14'.trans (eval_ptr0 stageOff).symm, hr13', trivial⟩ trivial trivial trivial
+  obtain ⟨h16, hw16⟩ := front_frames.2.2.2.2.2.2.2.2.2
+  refine copy_block (src := stageOff) (dst := runningOff) hp hpre hcp hF' b14_in_code (by decide) front_b14 b14_next hwf'' hm''
+    (after_eq front_b14 ▸ h16) (after_eq front_b14 ▸ hw16) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     hStage' fun c'' fin'' hM'' hV'' hF'' hRunning hSame' ↦ ?_
-  rw [← after_eq front_b16] at hM''
+  rw [← after_eq front_b14] at hM''
   have hFirst' := claim_of_same hFirst (hSame' firstOff claimBytes (by decide) (by decide) (by decide) (by decide))
-  have hSc : reg fin'' .r14 = keccakScratch m := (hV''.1 .r14 rfl).trans
-    ((hM''.regs .r14 (.load 1 0 8) (by decide +kernel)).trans (frontLoadArg hpre hF'.frame (i := 0) (by decide)))
-  have hR : reg fin'' .r15 = off (frontBase m) runningOff :=
-    (hV''.1 .r15 rfl).trans ((hM''.regs .r15 (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 runningOff))
+  have hSc : reg fin'' .r15 = keccakScratch m :=
+    (hV''.1 .r15 rfl).trans ((hM''.regs .r15 (.reg .r15) (by decide +kernel)).trans hScratch')
+  have hR : reg fin'' .r12 = off (frontBase m) runningOff :=
+    (hV''.1 .r12 rfl).trans ((hM''.regs .r12 (.ptr 0 176) (by decide +kernel)).trans (eval_ptr0 runningOff))
   exact cont _ ⟨hF''.frame, hF''.transcript, hRunning,
     by change WeightsAt _ (off (keccakScratch m) 0) first; simpa only [off_zero] using hF''.initialWeights,
     ⟨hFirst', hF''.initialWeights, hF''.inputWeights, hF''.inputLen, hF''.spill.log, hF''.spill.instAddr,
       hF''.committedAt, hF''.inputAt⟩, rfl, hF''.transcriptReg,
-    (hV''.1 .r13 rfl).trans ((hM''.regs .r13 (.reg .r13) (by decide +kernel)).trans hr13'), hSc, hR⟩
+    (hV''.1 .rbp rfl).trans ((hM''.regs .rbp (.reg .rbp) (by decide +kernel)).trans hInput'), hSc, hR⟩
 
 end
 end NativeRustcVmX64.KeccakGkr.VerifyKeccak

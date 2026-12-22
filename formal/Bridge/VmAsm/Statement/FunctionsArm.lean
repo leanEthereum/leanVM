@@ -6,7 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm
 /-!
 # The functions of the AArch64 leanVM verifier
 
-`vmFunctions`: the 127 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
+`vmFunctions`: the 126 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
 label and its ingested code (`NativeRustcVmArm.Vm.<Fn>.code`, from the committed assembly
 `Bridge/rustc_vm/vm/asm/vm-aarch64.s`), `leanvm_verify` first. `AllPlaced`: each of them is placed somewhere in
 the host's program (`Placed`: its code at an index, each of its labels resolving there).
@@ -80,7 +80,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.BlockForm.entryLabel, NativeRustcVmArm.Vm.BlockForm.code),
     (NativeRustcVmArm.Vm.BusLayout.entryLabel, NativeRustcVmArm.Vm.BusLayout.code),
     (NativeRustcVmArm.Vm.Fingerprints.entryLabel, NativeRustcVmArm.Vm.Fingerprints.code),
-    (NativeRustcVmArm.Vm.BytecodeShare.entryLabel, NativeRustcVmArm.Vm.BytecodeShare.code),
     (NativeRustcVmArm.Vm.AccumulateSide.entryLabel, NativeRustcVmArm.Vm.AccumulateSide.code),
     (NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel, NativeRustcVmArm.Vm.VerifyBusBalance.code),
     (NativeRustcVmArm.Vm.GkrLayers.entryLabel, NativeRustcVmArm.Vm.GkrLayers.code),

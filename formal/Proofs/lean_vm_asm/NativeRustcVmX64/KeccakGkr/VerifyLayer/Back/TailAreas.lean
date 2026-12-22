@@ -19,14 +19,14 @@ variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
 /-- The selected scratch ranges (including the old weights at either position) fit inside the
 same scratch allocation. -/
 theorem scratchOk (h : VerifyLayerPre a s c m) (hk : Kept m.dmem d.dmem) {o n : Nat}
-    (ho : o < 168960) (hn : o + n ≤ 168960) : Region.Ok d.dmem ⟨off (sA m) o, n⟩ := by
+    (ho : o < 167400) (hn : o + n ≤ 167400) : Region.Ok d.dmem ⟨off (sA m) o, n⟩ := by
   have g := geo_of h
   have hs := g.hs
   have hx := areas_ok (pre_areas h) (r := ⟨sA m, scratchBytes⟩) (.inl (by simp))
   refine ⟨fun i hi ↦ ?_, ?_⟩
   · rw [NativeRustcVm.Transcript.off_add]
     change i < n at hi
-    exact hk _ (hx.1 _ (by change o + i < 168960; omega))
+    exact hk _ (hx.1 _ (by change o + i < 167400; omega))
   · change (off (sA m) o).toNat + n ≤ _
     rw [g.sa ho]; omega
 

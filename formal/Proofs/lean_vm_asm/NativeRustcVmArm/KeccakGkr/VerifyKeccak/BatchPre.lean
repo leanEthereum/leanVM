@@ -3,12 +3,12 @@ module
 public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.FrameV6
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyKeccak
 public meta import NativeRustcVmArm.KeccakGkr.VerifyKeccak.Exec
-public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
+public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.TStateSampleChallenges.Names
 public import Bridge.Elf.Arm.Spec.Mem
 public import NativeRustcVm.Transcript.Loop
 
-/-! The entry guard and the seven word-index challenges of `verify_keccak`. -/
+/-! The entry guard and the word-batching challenge of `verify_keccak`. -/
 
 namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak
 
@@ -46,7 +46,7 @@ theorem BatchRegs.kept (h : BatchRegs m0 m) {st : MachineData}
 
 /-- A byte of the frame lies in the entire stack. -/
 theorem frame_in (hs : StackOk m0 verifyKeccakStack) {q : BitVec 64}
-    (hq : InRange (base m0 3792) 3792 q) : InRange (base m0 verifyKeccakStack) verifyKeccakStack q := by
+    (hq : InRange (base m0 3648) 3648 q) : InRange (base m0 verifyKeccakStack) verifyKeccakStack q := by
   have hn := hs.2.1
   have hF := frame_le
   have hf := hF.trans hn
@@ -59,7 +59,7 @@ variable [Labels]
 /-- An operation on frame locals does not change the transcript or its proof bytes. -/
 theorem frame_keeps_t (hpre : VerifyKeccakPre a s inst values m0) {d d' : Mem 64} {t : TState}
     (ht : TStateAt d (tA m0) a t) (hk : Kept d d') {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ q, R q → InRange (base m0 3792) 3792 q) :
+    (hs : SameOutside d d' R) (hR : ∀ q, R q → InRange (base m0 3648) 3648 q) :
     TStateAt d' (tA m0) a t := by
   have ha := mainAreas hpre
   have hn := hpre.1.2.1
@@ -76,18 +76,18 @@ theorem frame_keeps_t (hpre : VerifyKeccakPre a s inst values m0) {d d' : Mem 64
 
 /-- A local output is apart from the transcript, its input proof, and the round constants. -/
 theorem local_out (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {o n N : Nat}
-    (ho : o + n ≤ 3792) (hN : 3792 + N ≤ verifyKeccakStack) :
+    (ho : o + n ≤ 3648) (hN : 3648 + N ≤ verifyKeccakStack) :
     OutOk m (tA m0) a (loc m0 o) n N := by
   have ha := mainAreas hpre
   have hs := hpre.1
   have hn := hs.2.1
   have hf := frame_le.trans hn
-  have hl := loc_toNat hs (by omega : o ≤ 3792)
+  have hl := loc_toNat hs (by omega : o ≤ 3648)
   have hbase := base_toNat hf
   have iT : (⟨tA m0, tstateBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
   have iA : a ∈ inputs a inst values m0 := by simp [inputs]
   have iR : rcRegion ∈ inputs a inst values m0 := by simp [inputs]
-  have get {p : BitVec 64} {k : Nat} (h : Apart p k (base m0 3792) 3792) : Apart (loc m0 o) n p k :=
+  have get {p : BitVec 64} {k : Nat} (h : Apart p k (base m0 3648) 3648) : Apart (loc m0 o) n p k :=
     NativeRustcVm.Apart.mono h.symm (by rw [hl, hbase]; omega) (by rw [hl, hbase]; omega) le_rfl le_rfl
   exact ⟨(loc_ok hs hb ho).1, (loc_ok hs hb ho).2,
     get (apart_frame hn frame_le (Areas.apart_stack ha iT)),
@@ -97,7 +97,7 @@ theorem local_out (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {
 
 /-- Round constants for a transcript call from the verifier frame. -/
 theorem callRc (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {N : Nat}
-    (hle : 3792 + N ≤ verifyKeccakStack) : RcAt m N := by
+    (hle : 3648 + N ≤ verifyKeccakStack) : RcAt m N := by
   have hr : rcRegion ∈ inputs a inst values m0 := by simp [inputs]
   have he := body_read hpre.1 (mainAreas hpre) hb hr
   exact ⟨NativeRustcVm.Tables.WordsAt.of_same hpre.2.1.1 he (by change _ ≤ 192; decide),
@@ -105,7 +105,7 @@ theorem callRc (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {N :
 
 /-- The transcript's footprint for a call from the verifier frame. -/
 theorem callT (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {N : Nat}
-    (hle : 3792 + N ≤ verifyKeccakStack) : TStateOk m (tA m0) a N := by
+    (hle : 3648 + N ≤ verifyKeccakStack) : TStateOk m (tA m0) a N := by
   have ha := mainAreas hpre
   have hn := hpre.1.2.1
   have it : (⟨tA m0, tstateBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
@@ -117,8 +117,8 @@ theorem callT (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {N : 
 end
 
 /-- The first `n` bytes of a local are inside the frame. -/
-theorem local_in (hs : StackOk m0 verifyKeccakStack) {o n : Nat} (hle : o + n ≤ 3792)
-    {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 3792) 3792 q := by
+theorem local_in (hs : StackOk m0 verifyKeccakStack) {o n : Nat} (hle : o + n ≤ 3648)
+    {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 3648) 3648 q := by
   have hn := frame_le.trans hs.2.1
   have hw := base_noWrap hn
   rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub hw hle), loc_toNat hs (by omega)] at hq
@@ -131,7 +131,7 @@ theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s)) {st : MachineState} {next : Int64}
     (hb : Body m0 st.data) (hr : BatchRegs m0 st.data) {t : TState} (ht : TStateAt st.data.dmem (tA m0) a t)
-    {o n : Nat} (hle : o + 24 * n ≤ 3712)
+    {o n : Nat} (hle : o + 24 * n ≤ 3568)
     (e0 : st.data.regs.X0.toBitVec = tA m0) (e1 : st.data.regs.X1.toBitVec = loc m0 o)
     (e2 : st.data.regs.X2.toNat = n)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel ∧ retOf st.data = next)
@@ -143,7 +143,7 @@ theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
       Eventually (step1 Host.exe) R ⟨m, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hs := hpre.1
-  have hn : 3792 + sampleChallengesStack ≤ verifyKeccakStack := by decide
+  have hn : 3648 + sampleChallengesStack ≤ verifyKeccakStack := by decide
   have ha := mainAreas hpre
   refine hb.leafIn hs.2.1 hn (by omega) keep_cs
     (fun p hp ↦ ⟨slots_fit p hp, .inr (hle.trans (slots_lower p hp))⟩)
@@ -165,15 +165,13 @@ theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
     rw [sampleChallenges_eq] at hsz
     exact cont m xs t' hf (hr.kept hcs) hrun (pushes_size hsz) hxs ht' hsv hsame
 
-/-- Enter the frame, initialize the word point, then sample it. -/
-theorem sampleWords (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
-      (SampleChallengesPre a s) (SampleChallengesPost a s)) {R : MachineState → Prop}
-    (cont : ∀ m xs sj, Body m0 m → BatchRegs m0 m →
-      (sampleChallenges 7).run s = some (xs, sj) → xs.size = 7 →
-      EWsAt m.dmem (loc m0 8) xs.toList → TStateAt m.dmem (tA m0) a sj →
-      Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b3Offset)⟩) :
+/-- Enter the frame and squeeze the word-batching challenge into the local at 8. -/
+theorem sampleWord (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
+    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
+      (SqueezePre sp) (SqueezePost sp)) {R : MachineState → Prop}
+    (cont : ∀ m x sj, Body m0 m → BatchRegs m0 m → sampleChallenge.run s = some (x, sj) →
+      NativeRustcVm.EWAt m.dmem (loc m0 8) x → TStateAt m.dmem (tA m0) a sj →
+      Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have ha := mainAreas hpre
   have hpre' := hpre
@@ -201,7 +199,7 @@ theorem sampleWords (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
   have ht : TStateAt st1.data.dmem (tA m0) a s := by
     apply frame_keeps_t hpre hts (hm1.kept hwf) (hm1.sameOutside hwf)
     intro q hq
-    have writes {S : SState} (_ : Match e S st1.data) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 3792) := hw
+    have writes {S : SState} (_ : Match e S st1.data) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 3648) := hw
     obtain ⟨w, hw, b, _, hb, h1, h2⟩ := hq
     obtain ⟨hr, hle⟩ := writes hm1 (by decide) w hw
     rw [hr] at hb
@@ -212,41 +210,53 @@ theorem sampleWords (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
     UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl), UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl),
     UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl), UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)⟩
   have e0 : st1.data.regs.X0.toBitVec = loc m0 8 := hm1.regs .X0 (.ptr 0 8) rfl
-  have e2 : st1.data.regs.X2.toNat = 168 :=
-    congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (hm1.regs .X2 (.lit 168) rfl))
-  have hpc' : st1.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧
+  have e1 : st1.data.regs.X1.toBitVec = tA m0 := hm1.regs .X1 (.reg .X0) rfl
+  have hpc' : st1.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b2Offset) := by
     simpa only [PcOk, Nat.add_assoc, b1_next] using hpc1
-  refine hf.leafIn hn (N' := 0) (lo := 8) (n := 168) frame_le (by decide) keep_cs (by decide)
-    (fun _ q ↦ body_outside hs ha q) hms hpc' ?_ (fun _ q ↦ ⟨?_, q.2.2.2⟩) ?_
-  · unfold MemsetPre
-    rw [e0, e2]
-    exact loc_ok hs hf (by decide)
-  · exact NativeRustcVm.SameOutside.mono q.2.2.1 fun _ hq ↦ .inr (.inl (by rwa [e0, e2] at hq))
-  · intro m hf' q hcs
-    have hr' := hr.kept hcs
-    have ht' := frame_keeps_t hpre ht q.2.2.2.2.2 q.2.2.1 (fun _ hq ↦
-      local_in hs (o := 8) (n := 168) (by decide) (by rwa [e0, e2] at hq))
-    have hwf := body_wf hs hf'
-    refine exec_then (b2_in_code.trans hp.1 (by simp [b2])) VerifyKeccak.e2 hwf (body_match hs hf')
-      fun st hm hpc ↦ ?_
-    have hf'' := body_step hs hf' hwf hm rfl rfl (by decide)
-    have hd := hm.dmem_eq hwf rfl
-    have ex0 : st.data.regs.X0.toBitVec = tA m0 :=
-      (hm.regs .X0 (.reg .X20) rfl).trans (congrArg UInt64.toBitVec hr'.x20)
-    have ex1 : st.data.regs.X1.toBitVec = loc m0 8 := hm.regs .X1 (.ptr 0 8) rfl
-    have ex2 : st.data.regs.X2.toNat = 7 :=
-      congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (hm.regs .X2 (.lit 7) rfl))
-    have hr'' : BatchRegs m0 st.data := ⟨(Match.reg_eq (body_match hs hf') hm (r := .X19) rfl rfl).trans hr'.x19,
-      (Match.reg_eq (body_match hs hf') hm (r := .X20) rfl rfl).trans hr'.x20,
-      (Match.reg_eq (body_match hs hf') hm (r := .X21) rfl rfl).trans hr'.x21,
-      (Match.reg_eq (body_match hs hf') hm (r := .X22) rfl rfl).trans hr'.x22,
-      (Match.reg_eq (body_match hs hf') hm (r := .X23) rfl rfl).trans hr'.x23,
-      (Match.reg_eq (body_match hs hf') hm (r := .X24) rfl rfl).trans hr'.x24,
-      (Match.reg_eq (body_match hs hf') hm (r := .X25) rfl rfl).trans hr'.x25⟩
-    refine sampleLocal hpre hsc hf'' hr'' (by rw [hd]; exact ht') (by decide) ex0 ex1 ex2
-      (by simpa only [PcOk, Nat.add_assoc, b2_next] using hpc) ?_
-    exact fun m xs t hf hr hrun hsz hxs ht _ _ ↦ cont m xs t hf hr hrun hsz hxs ht
+  have hN : 3648 + squeezeStack ≤ verifyKeccakStack := by decide
+  have ho := local_out hpre hf (o := 8) (n := 24) (by decide) hN
+  have hto := callT hpre hf hN
+  have hsl : spongeBytes ≤ tstateBytes := by decide
+  have htn := ht.footprint.1.2
+  have hsn := base_noWrap (body_stack hs hf hN).2.1
+  refine hf.leafIn hn hN (lo := 8) (n := 24) (by decide) keep_cs
+    (fun p hp ↦ ⟨slots_fit p hp, .inr ((by decide : 8 + 24 ≤ 3568).trans (slots_lower p hp))⟩)
+    (fun _ q ↦ body_outside hs ha q) (hsq s.sponge) hpc' ?_ (fun _ q ↦ ⟨?_, q.2.2.2⟩) ?_
+  · unfold SqueezePre
+    rw [e0, e1]
+    exact ⟨body_stack hs hf hN, callRc hpre hf hN,
+      ⟨fun i hi ↦ ht.footprint.1.1 i (Nat.lt_of_lt_of_le hi hsl), NativeRustcVm.NoWrap.mono htn hsl,
+        NativeRustcVm.Apart.mono hto.1 le_rfl (by omega) le_rfl le_rfl,
+        NativeRustcVm.Apart.mono hto.2.2 le_rfl (by omega) le_rfl le_rfl⟩,
+      ht.sponge, ho.1, ho.2.1, NativeRustcVm.Apart.mono_right ho.2.2.1 le_rfl (by omega),
+      ho.2.2.2.2.1, ho.2.2.2.2.2⟩
+  · have hm := q.2.2.1
+    rw [e0, e1] at hm
+    refine NativeRustcVm.SameOutside.mono hm fun p hp ↦ ?_
+    rcases hp with hp | hp | hp
+    · exact .inr (.inl hp)
+    · exact .inr (.inr ⟨⟨tA m0, tstateBytes⟩, by simp [outputs], NativeRustcVm.InRange.mono hp
+        (NativeRustcVm.NoWrap.mono htn hsl) htn (Nat.le_refl _) (by dsimp only; omega)⟩)
+    · exact .inl hp
+  · intro m hf' ⟨hx, hsp, hsame, hsv⟩ hcs
+    rw [e0] at hx hsame
+    rw [e1] at hsp hsame
+    have ht' : TStateAt m.dmem (tA m0) a { s with sponge := s.sponge.squeeze.2 } := by
+      refine ht.with_sponge (R := fun q ↦ InRange (loc m0 8) 24 q ∨
+        InRange (stackBelow st1.data squeezeStack) squeezeStack q) hsv.2.2 ?_ ?_ hsp
+      · rintro q (hq | hq)
+        · exact ⟨NativeRustcVm.Apart.not_inRange ho.2.2.1 ho.2.1 htn hq,
+            NativeRustcVm.Apart.not_inRange ho.2.2.2.1 ho.2.1 ht.footprint.2.1.2 hq⟩
+        · exact ⟨NativeRustcVm.Apart.not_inRange hto.1.symm hsn htn hq,
+            NativeRustcVm.Apart.not_inRange hto.2.1.symm hsn ht.footprint.2.1.2 hq⟩
+      · refine NativeRustcVm.SameOutside.mono hsame fun q hq ↦ ?_
+        rcases hq with hq | hq | hq
+        · exact .inr (.inl hq)
+        · obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
+          exact .inl ⟨i, Nat.lt_of_lt_of_le hi hsl, hi, rfl⟩
+        · exact .inr (.inr hq)
+    exact cont m _ _ hf' (hr.kept hcs) rfl hx ht'
 
 end
 

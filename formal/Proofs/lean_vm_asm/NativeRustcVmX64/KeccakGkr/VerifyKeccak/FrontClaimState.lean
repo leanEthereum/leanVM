@@ -10,14 +10,14 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVmX64.Layout.BuildFrame NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model
 open LeanVM.Protocol.Verifier
 open NativeRustcVm (Region EWsAt EWAt)
-open NativeRustcVm.KeccakGkr (wordEqOff)
+open NativeRustcVm.KeccakGkr (wordWeightsOff)
 open NativeRustcVm.Transcript (off off_add off_zero TStateAt)
 open NativeRustcVm.Layout (Same)
 
 @[expose] public section
 
 abbrev outBatch (w : Array EW) := batchSlice w 0 keccakOutputWords
-abbrev inBatch (w : Array EW) := batchSlice w keccakInputBase keccakInputWords
+abbrev inBatch (w : Array EW) := batchSlice w keccakOutputWords keccakInputWords
 abbrev outDot (w values : Array EW) := dot (outBatch w) (batchSlice values keccakOut keccakOutputWords)
 abbrev inDot (w values : Array EW) := dot (inBatch w) (batchSlice values keccakInw keccakInputWords)
 
@@ -35,7 +35,8 @@ structure Batched (m : MachineData) (a : Region) (tr : TState) (ow : Array EW)
   transcriptReg : reg d .rbx = reg m .rdi
   kernelReg : reg d .rbp = (wordEqRegion m).addr
   scratchReg : reg d .r14 = keccakScratch m
-  inputReg : reg d .r15 = off (frontBase m) inputValueOff
+  scratchCopy : reg d .r15 = keccakScratch m
+  inputReg : reg d .r12 = off (frontBase m) inputValueOff
 
 end
 
@@ -54,10 +55,10 @@ theorem block_prefix {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : 
 
 omit [Host] in
 theorem kernel_same {d d' : DataMem} {w : Array EW}
-    (h : EWsAt d (wordEqRegion m).addr w.toList) (hlen : w.size = 128)
+    (h : EWsAt d (wordEqRegion m).addr w.toList) (hlen : w.size = wordCount)
     (hs : Same d d' (keccakScratch m) NativeRustcVm.KeccakGkr.scratchBytes) :
     EWsAt d' (wordEqRegion m).addr w.toList :=
-  NativeRustcVm.Tables.EWsAt.of_same h (hs.sub (o := wordEqOff) (k := 3072) (by decide +kernel))
+  NativeRustcVm.Tables.EWsAt.of_same h (hs.sub (o := wordWeightsOff) (k := 24 * wordCount) (by decide +kernel))
     (by rw [Array.length_toList, hlen])
 
 private theorem keep_dot {d c d' : MachineData} {tr : TState} {w : Array EW} {i : Nat}
@@ -82,16 +83,16 @@ private theorem keep_dot {d c d' : MachineData} {tr : TState} {w : Array EW} {i 
 private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (cont : ∀ d', WordKernel m a tr w d' → EWAt d'.dmem (off (frontBase m) outputValueOff) (outDot w values) →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b7Offset)).toBitVec
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b5Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.1
-  refine frontBlock hp hpre.1 h.frame b6_in_code (by decide) front_b6 hwf (frontMatchBody h.frame)
-    (fun _ _ ↦ by rw [b6_next]) (after_eq front_b6 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
-  · rw [← after_eq front_b6] at hw
+  obtain ⟨hmid, hmem⟩ := front_frames.2.1
+  refine frontBlock hp hpre.1 h.frame b4_in_code (by decide) front_b4 hwf (frontMatchBody h.frame)
+    (fun _ _ ↦ by rw [b4_next]) (after_eq front_b4 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
+  · rw [← after_eq front_b4] at hw
     exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
-  rw [← after_eq front_b6] at hm
+  rw [← after_eq front_b4] at hm
   have g : CallGeometry (s := s) m st.data a inst values dotStack callOff := geom hpre hb (by decide) (by decide +kernel)
   have hdi : reg st.data .rdi = off (frontBase m) outputValueOff :=
     (hm.regs .rdi (.ptr 0 104) (by decide +kernel)).trans (eval_ptr0 outputValueOff)
@@ -107,23 +108,24 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
     rw [matchedReg hm (r := .r8) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hs := block_prefix hwf hm hmem (by decide)
   have hK := kernel_same h.kernel h.len (setup_outer hpre (by decide) hs (List.mem_append_left _ scratch_mem))
-  rw [b6_next] at hpc
+  rw [b4_next] at hpc
   refine dot_batch g hdot hpc hK h.len (by decide)
     ((show keccakOut + keccakOutputWords ≤ keccakInw + keccakInputWords by decide).trans (valuesLen hpre).2)
     (by decide) (by decide) (by decide) hdi hsi hdx hcx h8 fun fin hpc' hf hv hW hsv ↦ ?_
   obtain ⟨ht, hSp, hw⟩ := keep_dot g h hs (hm.kept hwf) hW hsv (by decide) (by decide) (by decide)
-  have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14, .rbp]) :
+  have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r12, .rbp, .r15]) :
       reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hm (by decide +kernel) hr)
   show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ ⟨hf, ht, hSp, hw, h.len,
     (keep .rbx rfl (by simp)).trans h.transcriptReg, (keep .r13 rfl (by simp)).trans h.valuesReg,
-    (keep .r14 rfl (by simp)).trans h.valuesLen, (keep .rbp rfl (by simp)).trans h.kernelReg⟩ hv
+    (keep .r12 rfl (by simp)).trans h.valuesLen, (keep .rbp rfl (by simp)).trans h.kernelReg,
+    (keep .r15 rfl (by simp)).trans h.scratchReg⟩ hv
 
 omit [Host] in
 private theorem input_window_addr (x : BitVec 64) :
-    x + 167040#64 = off (off x wordEqOff) (24 * keccakInputBase) := by
-  rw [NativeRustcVm.Transcript.off_off, show wordEqOff + 24 * keccakInputBase = 167040 by decide +kernel]
+    x + 166752#64 = off (off x wordWeightsOff) (24 * keccakOutputWords) := by
+  rw [NativeRustcVm.Transcript.off_off, show wordWeightsOff + 24 * keccakOutputWords = 166752 by decide +kernel]
 
 private theorem dot_input_result {d c d' : MachineData} {w : Array EW} {tr : TState}
     (g : CallGeometry (s := s) m c a inst values dotStack callOff)
@@ -132,7 +134,8 @@ private theorem dot_input_result {d c d' : MachineData} {w : Array EW} {tr : TSt
     (hv : EWAt d'.dmem (off (frontBase m) inputValueOff) (inDot w values))
     (hW : Writes c d' dotStack [fLocal m inputValueOff 24]) (hsv : Saved c d')
     (hbx : reg d' .rbx = reg m .rdi) (hbp : reg d' .rbp = (wordEqRegion m).addr)
-    (h14 : reg d' .r14 = keccakScratch m) (h15 : reg d' .r15 = off (frontBase m) inputValueOff) :
+    (h14 : reg d' .r14 = keccakScratch m) (h15 : reg d' .r15 = keccakScratch m)
+    (h12 : reg d' .r12 = off (frontBase m) inputValueOff) :
     Batched m a tr (outBatch w) (outDot w values) (inBatch w, inDot w values) d' := by
   obtain ⟨ht, hSp, hw⟩ := keep_dot g h hs hk hW hsv (by decide) (by decide) (by decide)
   have hO' := NativeRustcVm.Layout.EWAt.of_same hO
@@ -142,74 +145,102 @@ private theorem dot_input_result {d c d' : MachineData} {w : Array EW} {tr : TSt
     have hh := sliceData hw (j := 0) (n := keccakOutputWords) (by rw [h.len]; decide)
     simpa only [Nat.mul_zero, off_zero] using hh
   have hIn : EWsAt d'.dmem (off (keccakScratch m) inputWeightsOff) (inBatch w).toList := by
-    have hh := sliceData hw (j := keccakInputBase) (n := keccakInputWords) (by rw [h.len]; decide)
-    change EWsAt d'.dmem (off (off (keccakScratch m) wordEqOff) _) _ at hh
+    have hh := sliceData hw (j := keccakOutputWords) (n := keccakInputWords) (by rw [h.len])
+    change EWsAt d'.dmem (off (off (keccakScratch m) wordWeightsOff) _) _ at hh
     rwa [NativeRustcVm.Transcript.off_off] at hh
-  exact ⟨hf, ht, hSp, hOut, batchSlice_size .., hIn, batchSlice_size .., hO', hv, hbx, hbp, h14, h15⟩
+  exact ⟨hf, ht, hSp, hOut, batchSlice_size .., hIn, batchSlice_size .., hO', hv, hbx, hbp, h14, h15, h12⟩
+
+omit [Host] in
+private theorem input_dot_registers :
+    let S := after b6 bodyS
+    S.reg .rdi = some (.ptr 0 152) ∧
+    S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)) ∧
+    S.reg .rdx = some (.lit keccakInputWords) ∧
+    S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)) ∧
+    S.reg .r8 = some (.lit keccakInputWords) := by
+  decide +kernel
 
 private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TState} {ret : BitVec 64}
-    (h : WordKernel m a tr w d)
-    (hm : Match (frontEnv m d (argRest m) ret) (after b8 argsS) c)
-    (hArg : (frontEnv m d (argRest m) ret).load 1 0 8 = stackArg m 0) :
+    {S : SState} (h : WordKernel m a tr w d) (hm : Match (frontEnv m d [] ret) S c)
+    (hdi : S.reg .rdi = some (.ptr 0 152))
+    (hsi : S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)))
+    (hdx : S.reg .rdx = some (.lit keccakInputWords))
+    (hcx : S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)))
+    (h8 : S.reg .r8 = some (.lit keccakInputWords)) :
     reg c .rdi = off (frontBase m) inputValueOff ∧
-    reg c .rsi = off (wordEqRegion m).addr (24 * keccakInputBase) ∧
+    reg c .rsi = off (wordEqRegion m).addr (24 * keccakOutputWords) ∧
     (reg c .rdx).toNat = keccakInputWords ∧
     reg c .rcx = off (reg m .r8) (24 * keccakInw) ∧ (reg c .r8).toNat = keccakInputWords := by
-  refine ⟨(hm.regs .rdi (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 inputValueOff), ?_, ?_, ?_, ?_⟩
-  · let z : Sym := .bin .add .W64 (.load 1 0 8) (.lit 167040)
-    have hh := matchedReg hm (r := .rsi) (v := z) (by decide +kernel)
-    have hz : z.eval (frontEnv m d (argRest m) ret) =
-        (frontEnv m d (argRest m) ret).load 1 0 8 + 167040#64 := by
-      dsimp only [z]
-      sym_simp
-    exact hh.trans (hz.trans ((congrArg (· + 167040#64) hArg).trans (input_window_addr _)))
-  · exact congrArg BitVec.toNat (matchedReg hm (r := .rdx) (v := .lit keccakInputWords) (by decide +kernel))
-  · let z : Sym := .bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)
-    have hh := matchedReg hm (r := .rcx) (v := z) (by decide +kernel)
-    have hz : z.eval (frontEnv m d (argRest m) ret) = BitVec.ofNat 64 (24 * keccakInw) + reg d .r13 := rfl
-    exact hh.trans (hz.trans ((BitVec.add_comm _ _).trans (congrArg (· + BitVec.ofNat 64 (24 * keccakInw)) h.valuesReg)))
-  · exact congrArg BitVec.toNat (matchedReg hm (r := .r8) (v := .lit keccakInputWords) (by decide +kernel))
+  refine ⟨(hm.regs .rdi _ hdi).trans (eval_ptr0 inputValueOff), ?_, ?_, ?_, ?_⟩
+  · rw [matchedReg hm hsi, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_reg,
+      NativeRustcVmX64.Arrays.eval_lit, Env.ofMachine_regs]
+    change reg d .r15 + 166752#64 = _
+    rw [h.scratchReg]
+    exact input_window_addr _
+  · exact congrArg BitVec.toNat (matchedReg hm hdx)
+  · rw [matchedReg hm hcx, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_reg,
+      NativeRustcVmX64.Arrays.eval_lit, Env.ofMachine_regs]
+    change BitVec.ofNat 64 (24 * keccakInw) + reg d .r13 = _
+    rw [h.valuesReg, BitVec.add_comm]
+  · exact congrArg BitVec.toNat (matchedReg hm h8)
 
 private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (hO : EWAt d.dmem (off (frontBase m) outputValueOff) (outDot w values))
     (cont : ∀ d', Batched m a tr (outBatch w) (outDot w values) (inBatch w, inDot w values) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b8Offset)⟩ := by
-  let E := frontEnv m d (argRest m) (Host.addrOf (k + b9Offset)).toBitVec
-  have hwf : E.WF := frontWfArgs hpre h.frame
-  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.1
-  refine frontBlock hp hpre.1 h.frame b8_in_code (by decide) front_b8 hwf (frontMatchArgs h.frame)
-    (fun _ _ ↦ by rw [b8_next]) (after_eq front_b8 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
-  · rw [← after_eq front_b8] at hw
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b7Offset)).toBitVec
+  have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
+  obtain ⟨hmid, hmem⟩ := front_frames.2.2.1
+  refine frontBlock hp hpre.1 h.frame b6_in_code (by decide) front_b6 hwf (frontMatchBody h.frame)
+    (fun _ _ ↦ by rw [b6_next]) (after_eq front_b6 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
+  · rw [← after_eq front_b6] at hw
     exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
-  rw [← after_eq front_b8] at hm
+  rw [← after_eq front_b6] at hm
   have g : CallGeometry (s := s) m st.data a inst values dotStack callOff := geom hpre hb (by decide) (by decide +kernel)
-  have hArg : E.load 1 0 8 = stackArg m 0 := frontLoadArg hpre h.frame (i := 0) (by decide)
-  obtain ⟨hdi, hsi, hdx, hcx, h8⟩ := dot_input_arguments h hm hArg
+  obtain ⟨xdi, xsi, xdx, xcx, x8⟩ := input_dot_registers
+  obtain ⟨hdi, hsi, hdx, hcx, h8⟩ := dot_input_arguments h hm xdi xsi xdx xcx x8
   have hs := block_prefix hwf hm hmem (by decide)
   have hK := kernel_same h.kernel h.len (setup_outer hpre (by decide) hs (List.mem_append_left _ scratch_mem))
-  rw [b8_next] at hpc
+  rw [b6_next] at hpc
   refine dot_batch g hdot hpc hK h.len (by decide) (valuesLen hpre).2
     (by decide) (by decide) (by decide) hdi hsi hdx hcx h8 fun fin hpc' hf hv hW hsv ↦ ?_
   show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ (dot_input_result g h hO hs (hm.kept hwf) hf hv hW hsv
-    ((hsv.1 .rbx rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b8 argsS) [.rbx, .rbp]) (by simp)).trans h.transcriptReg))
-    ((hsv.1 .rbp rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b8 argsS) [.rbx, .rbp]) (by simp)).trans h.kernelReg))
-    ((hsv.1 .r14 rfl).trans ((hm.regs .r14 (.load 1 0 8) (by decide +kernel)).trans hArg))
-    ((hsv.1 .r15 rfl).trans ((hm.regs .r15 (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 inputValueOff))))
+    ((hsv.1 .rbx rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b6 bodyS) [.rbx, .rbp, .r15]) (by simp)).trans h.transcriptReg))
+    ((hsv.1 .rbp rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b6 bodyS) [.rbx, .rbp, .r15]) (by simp)).trans h.kernelReg))
+    ((hsv.1 .r14 rfl).trans ((hm.regs .r14 (.reg .r15) (by decide +kernel)).trans h.scratchReg))
+    ((hsv.1 .r15 rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b6 bodyS) [.rbx, .rbp, .r15]) (by simp)).trans h.scratchReg))
+    ((hsv.1 .r12 rfl).trans ((hm.regs .r12 (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 inputValueOff))))
+
+private theorem guard_short {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
+    (SBool.or (.cmp .ult .W64 (.reg .r12) (.lit 78)) (.cmp .eq .W64 (.reg .r12) (.lit 78))).eval
+      (frontEnv m d []) = false := by
+  change (decide ((reg d .r12).toNat < 78) || (reg d .r12 == 78#64)) = false
+  have he : reg d .r12 ≠ 78#64 := fun he ↦ by rw [he] at h; contradiction
+  simp [Nat.not_lt_of_ge (show 78 ≤ (reg d .r12).toNat by omega), he]
+
+private theorem guard_long {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
+    (SBool.cmp .ult .W64 (.reg .r12) (.lit 106)).eval (frontEnv m d []) = false :=
+  decide_eq_false (Nat.not_lt.mpr h)
 
 /-- Run both checked dot calls and leave the exact batches in the frame and scratch. -/
 theorem batch_dots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)
     (cont : ∀ d', Batched m a tr (outBatch w) (outDot w values) (inBatch w, inDot w values) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b5Offset)⟩ := by
-  refine length_guard hp hpre h.frame h.valuesLen b5_in_code (by decide) front_b5 b5_next (by decide)
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+  have hv := (valuesLen hpre).1
+  rw [← h.valuesLen] at hv
+  refine length_guard hp hpre h.frame b3_in_code (by decide) front_b3 b3_next (guard_short hv)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) fun _ hf hd hr ↦ ?_
-  refine dot_output hp hpre hdot (h.of_eq hf hd hr) fun _ h' hOut ↦ ?_
-  refine length_guard hp hpre h'.frame h'.valuesLen b7_in_code (by decide) front_b7 b7_next (by decide)
+  have h1 := h.of_eq hf hd hr
+  refine dot_output hp hpre hdot h1 fun _ h' hOut ↦ ?_
+  have hv' := (valuesLen hpre).1
+  rw [← h'.valuesLen] at hv'
+  refine length_guard hp hpre h'.frame b5_in_code (by decide) front_b5 b5_next (guard_long hv')
     (by decide +kernel) (by decide +kernel) (by decide +kernel) fun _ he hd' hr' ↦ ?_
   exact dot_input hp hpre hdot (h'.of_eq he hd' hr') (hd' ▸ hOut) cont
 

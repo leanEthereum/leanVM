@@ -139,142 +139,140 @@ theorem placed_BusLayout : Placed Vm.BusLayout.code (Classical.choose (hP 58 (by
   Classical.choose_spec (hP 58 (by decide))
 theorem placed_Fingerprints : Placed Vm.Fingerprints.code (Classical.choose (hP 59 (by decide))) :=
   Classical.choose_spec (hP 59 (by decide))
-theorem placed_BytecodeShare : Placed Vm.BytecodeShare.code (Classical.choose (hP 60 (by decide))) :=
+theorem placed_AccumulateSide : Placed Vm.AccumulateSide.code (Classical.choose (hP 60 (by decide))) :=
   Classical.choose_spec (hP 60 (by decide))
-theorem placed_AccumulateSide : Placed Vm.AccumulateSide.code (Classical.choose (hP 61 (by decide))) :=
+theorem placed_VerifyBusBalance : Placed Vm.VerifyBusBalance.code (Classical.choose (hP 61 (by decide))) :=
   Classical.choose_spec (hP 61 (by decide))
-theorem placed_VerifyBusBalance : Placed Vm.VerifyBusBalance.code (Classical.choose (hP 62 (by decide))) :=
+theorem placed_GkrLayers : Placed Vm.GkrLayers.code (Classical.choose (hP 62 (by decide))) :=
   Classical.choose_spec (hP 62 (by decide))
-theorem placed_GkrLayers : Placed Vm.GkrLayers.code (Classical.choose (hP 63 (by decide))) :=
+theorem placed_VerifyGkrGrandProducts : Placed Vm.VerifyGkrGrandProducts.code (Classical.choose (hP 63 (by decide))) :=
   Classical.choose_spec (hP 63 (by decide))
-theorem placed_VerifyGkrGrandProducts : Placed Vm.VerifyGkrGrandProducts.code (Classical.choose (hP 64 (by decide))) :=
+theorem placed_GkrStep : Placed Vm.GkrStep.code (Classical.choose (hP 64 (by decide))) :=
   Classical.choose_spec (hP 64 (by decide))
-theorem placed_GkrStep : Placed Vm.GkrStep.code (Classical.choose (hP 65 (by decide))) :=
+theorem placed_GlueLevel : Placed Vm.GlueLevel.code (Classical.choose (hP 65 (by decide))) :=
   Classical.choose_spec (hP 65 (by decide))
-theorem placed_GlueLevel : Placed Vm.GlueLevel.code (Classical.choose (hP 66 (by decide))) :=
+theorem placed_GluedEval : Placed Vm.GluedEval.code (Classical.choose (hP 66 (by decide))) :=
   Classical.choose_spec (hP 66 (by decide))
-theorem placed_GluedEval : Placed Vm.GluedEval.code (Classical.choose (hP 67 (by decide))) :=
+theorem placed_NextLevel : Placed Vm.NextLevel.code (Classical.choose (hP 67 (by decide))) :=
   Classical.choose_spec (hP 67 (by decide))
-theorem placed_NextLevel : Placed Vm.NextLevel.code (Classical.choose (hP 68 (by decide))) :=
+theorem placed_NovelEval : Placed Vm.NovelEval.code (Classical.choose (hP 68 (by decide))) :=
   Classical.choose_spec (hP 68 (by decide))
-theorem placed_NovelEval : Placed Vm.NovelEval.code (Classical.choose (hP 69 (by decide))) :=
+theorem placed_QueryBits : Placed Vm.QueryBits.code (Classical.choose (hP 69 (by decide))) :=
   Classical.choose_spec (hP 69 (by decide))
-theorem placed_QueryBits : Placed Vm.QueryBits.code (Classical.choose (hP 70 (by decide))) :=
+theorem placed_FinalLevel : Placed Vm.FinalLevel.code (Classical.choose (hP 70 (by decide))) :=
   Classical.choose_spec (hP 70 (by decide))
-theorem placed_FinalLevel : Placed Vm.FinalLevel.code (Classical.choose (hP 71 (by decide))) :=
+theorem placed_FoldRounds : Placed Vm.FoldRounds.code (Classical.choose (hP 71 (by decide))) :=
   Classical.choose_spec (hP 71 (by decide))
-theorem placed_FoldRounds : Placed Vm.FoldRounds.code (Classical.choose (hP 72 (by decide))) :=
+theorem placed_WhirLevels : Placed Vm.WhirLevels.code (Classical.choose (hP 72 (by decide))) :=
   Classical.choose_spec (hP 72 (by decide))
-theorem placed_WhirLevels : Placed Vm.WhirLevels.code (Classical.choose (hP 73 (by decide))) :=
+theorem placed_InducedWeight : Placed Vm.InducedWeight.code (Classical.choose (hP 73 (by decide))) :=
   Classical.choose_spec (hP 73 (by decide))
-theorem placed_InducedWeight : Placed Vm.InducedWeight.code (Classical.choose (hP 74 (by decide))) :=
+theorem placed_SampleQueries : Placed Vm.SampleQueries.code (Classical.choose (hP 74 (by decide))) :=
   Classical.choose_spec (hP 74 (by decide))
-theorem placed_SampleQueries : Placed Vm.SampleQueries.code (Classical.choose (hP 75 (by decide))) :=
+theorem placed_SubspaceTable : Placed Vm.SubspaceTable.code (Classical.choose (hP 75 (by decide))) :=
   Classical.choose_spec (hP 75 (by decide))
-theorem placed_SubspaceTable : Placed Vm.SubspaceTable.code (Classical.choose (hP 76 (by decide))) :=
+theorem placed_SubspaceAtTable : Placed Vm.SubspaceAtTable.code (Classical.choose (hP 76 (by decide))) :=
   Classical.choose_spec (hP 76 (by decide))
-theorem placed_SubspaceAtTable : Placed Vm.SubspaceAtTable.code (Classical.choose (hP 77 (by decide))) :=
+theorem placed_VerifyStackedOpening : Placed Vm.VerifyStackedOpening.code (Classical.choose (hP 77 (by decide))) :=
   Classical.choose_spec (hP 77 (by decide))
-theorem placed_VerifyStackedOpening : Placed Vm.VerifyStackedOpening.code (Classical.choose (hP 78 (by decide))) :=
+theorem placed_Ladder : Placed Vm.Ladder.code (Classical.choose (hP 78 (by decide))) :=
   Classical.choose_spec (hP 78 (by decide))
-theorem placed_Ladder : Placed Vm.Ladder.code (Classical.choose (hP 79 (by decide))) :=
+theorem placed_FoldRow : Placed Vm.FoldRow.code (Classical.choose (hP 79 (by decide))) :=
   Classical.choose_spec (hP 79 (by decide))
-theorem placed_FoldRow : Placed Vm.FoldRow.code (Classical.choose (hP 80 (by decide))) :=
+theorem placed_LanesOf : Placed Vm.LanesOf.code (Classical.choose (hP 80 (by decide))) :=
   Classical.choose_spec (hP 80 (by decide))
-theorem placed_LanesOf : Placed Vm.LanesOf.code (Classical.choose (hP 81 (by decide))) :=
+theorem placed_BitLength : Placed Vm.BitLength.code (Classical.choose (hP 81 (by decide))) :=
   Classical.choose_spec (hP 81 (by decide))
-theorem placed_BitLength : Placed Vm.BitLength.code (Classical.choose (hP 82 (by decide))) :=
+theorem placed_IndexMleFrom : Placed Vm.IndexMleFrom.code (Classical.choose (hP 82 (by decide))) :=
   Classical.choose_spec (hP 82 (by decide))
-theorem placed_IndexMleFrom : Placed Vm.IndexMleFrom.code (Classical.choose (hP 83 (by decide))) :=
+theorem placed_PaddingWeight : Placed Vm.PaddingWeight.code (Classical.choose (hP 83 (by decide))) :=
   Classical.choose_spec (hP 83 (by decide))
-theorem placed_PaddingWeight : Placed Vm.PaddingWeight.code (Classical.choose (hP 84 (by decide))) :=
+theorem placed_SelectorPoint : Placed Vm.SelectorPoint.code (Classical.choose (hP 84 (by decide))) :=
   Classical.choose_spec (hP 84 (by decide))
-theorem placed_SelectorPoint : Placed Vm.SelectorPoint.code (Classical.choose (hP 85 (by decide))) :=
+theorem placed_FieldEqKernelScaled : Placed Vm.FieldEqKernelScaled.code (Classical.choose (hP 85 (by decide))) :=
   Classical.choose_spec (hP 85 (by decide))
-theorem placed_FieldEqKernelScaled : Placed Vm.FieldEqKernelScaled.code (Classical.choose (hP 86 (by decide))) :=
+theorem placed_Dot : Placed Vm.Dot.code (Classical.choose (hP 86 (by decide))) :=
   Classical.choose_spec (hP 86 (by decide))
-theorem placed_Dot : Placed Vm.Dot.code (Classical.choose (hP 87 (by decide))) :=
+theorem placed_Kinv : Placed Vm.Kinv.code (Classical.choose (hP 87 (by decide))) :=
   Classical.choose_spec (hP 87 (by decide))
-theorem placed_Kinv : Placed Vm.Kinv.code (Classical.choose (hP 88 (by decide))) :=
+theorem placed_Kmul : Placed Vm.Kmul.code (Classical.choose (hP 88 (by decide))) :=
   Classical.choose_spec (hP 88 (by decide))
-theorem placed_Kmul : Placed Vm.Kmul.code (Classical.choose (hP 89 (by decide))) :=
+theorem placed_Clmul : Placed Vm.Clmul.code (Classical.choose (hP 89 (by decide))) :=
   Classical.choose_spec (hP 89 (by decide))
-theorem placed_Clmul : Placed Vm.Clmul.code (Classical.choose (hP 90 (by decide))) :=
+theorem placed_Kpow : Placed Vm.Kpow.code (Classical.choose (hP 90 (by decide))) :=
   Classical.choose_spec (hP 90 (by decide))
-theorem placed_Kpow : Placed Vm.Kpow.code (Classical.choose (hP 91 (by decide))) :=
+theorem placed_SumE : Placed Vm.SumE.code (Classical.choose (hP 91 (by decide))) :=
   Classical.choose_spec (hP 91 (by decide))
-theorem placed_SumE : Placed Vm.SumE.code (Classical.choose (hP 92 (by decide))) :=
+theorem placed_Powers : Placed Vm.Powers.code (Classical.choose (hP 92 (by decide))) :=
   Classical.choose_spec (hP 92 (by decide))
-theorem placed_Powers : Placed Vm.Powers.code (Classical.choose (hP 93 (by decide))) :=
+theorem placed_ProdE : Placed Vm.ProdE.code (Classical.choose (hP 93 (by decide))) :=
   Classical.choose_spec (hP 93 (by decide))
-theorem placed_ProdE : Placed Vm.ProdE.code (Classical.choose (hP 94 (by decide))) :=
+theorem placed_EqEval : Placed Vm.EqEval.code (Classical.choose (hP 94 (by decide))) :=
   Classical.choose_spec (hP 94 (by decide))
-theorem placed_EqEval : Placed Vm.EqEval.code (Classical.choose (hP 95 (by decide))) :=
+theorem placed_FieldKsquare : Placed Vm.FieldKsquare.code (Classical.choose (hP 95 (by decide))) :=
   Classical.choose_spec (hP 95 (by decide))
-theorem placed_FieldKsquare : Placed Vm.FieldKsquare.code (Classical.choose (hP 96 (by decide))) :=
+theorem placed_EqKernel : Placed Vm.EqKernel.code (Classical.choose (hP 96 (by decide))) :=
   Classical.choose_spec (hP 96 (by decide))
-theorem placed_EqKernel : Placed Vm.EqKernel.code (Classical.choose (hP 97 (by decide))) :=
+theorem placed_PolyEval : Placed Vm.PolyEval.code (Classical.choose (hP 97 (by decide))) :=
   Classical.choose_spec (hP 97 (by decide))
-theorem placed_PolyEval : Placed Vm.PolyEval.code (Classical.choose (hP 98 (by decide))) :=
+theorem placed_PushClaim : Placed Vm.PushClaim.code (Classical.choose (hP 98 (by decide))) :=
   Classical.choose_spec (hP 98 (by decide))
-theorem placed_PushClaim : Placed Vm.PushClaim.code (Classical.choose (hP 99 (by decide))) :=
+theorem placed_RingWeight : Placed Vm.RingWeight.code (Classical.choose (hP 99 (by decide))) :=
   Classical.choose_spec (hP 99 (by decide))
-theorem placed_RingWeight : Placed Vm.RingWeight.code (Classical.choose (hP 100 (by decide))) :=
+theorem placed_CommitStack : Placed Vm.CommitStack.code (Classical.choose (hP 100 (by decide))) :=
   Classical.choose_spec (hP 100 (by decide))
-theorem placed_CommitStack : Placed Vm.CommitStack.code (Classical.choose (hP 101 (by decide))) :=
+theorem placed_ColumnWeight : Placed Vm.ColumnWeight.code (Classical.choose (hP 101 (by decide))) :=
   Classical.choose_spec (hP 101 (by decide))
-theorem placed_ColumnWeight : Placed Vm.ColumnWeight.code (Classical.choose (hP 102 (by decide))) :=
+theorem placed_RingClaimWeight : Placed Vm.RingClaimWeight.code (Classical.choose (hP 102 (by decide))) :=
   Classical.choose_spec (hP 102 (by decide))
-theorem placed_RingClaimWeight : Placed Vm.RingClaimWeight.code (Classical.choose (hP 103 (by decide))) :=
+theorem placed_ReadOod : Placed Vm.ReadOod.code (Classical.choose (hP 103 (by decide))) :=
   Classical.choose_spec (hP 103 (by decide))
-theorem placed_ReadOod : Placed Vm.ReadOod.code (Classical.choose (hP 104 (by decide))) :=
+theorem placed_KeccakF : Placed Vm.KeccakF.code (Classical.choose (hP 104 (by decide))) :=
   Classical.choose_spec (hP 104 (by decide))
-theorem placed_KeccakF : Placed Vm.KeccakF.code (Classical.choose (hP 105 (by decide))) :=
+theorem placed_HashPair : Placed Vm.HashPair.code (Classical.choose (hP 105 (by decide))) :=
   Classical.choose_spec (hP 105 (by decide))
-theorem placed_HashPair : Placed Vm.HashPair.code (Classical.choose (hP 106 (by decide))) :=
+theorem placed_FormTerms : Placed Vm.FormTerms.code (Classical.choose (hP 106 (by decide))) :=
   Classical.choose_spec (hP 106 (by decide))
-theorem placed_FormTerms : Placed Vm.FormTerms.code (Classical.choose (hP 107 (by decide))) :=
+theorem placed_StackPoint : Placed Vm.StackPoint.code (Classical.choose (hP 107 (by decide))) :=
   Classical.choose_spec (hP 107 (by decide))
-theorem placed_StackPoint : Placed Vm.StackPoint.code (Classical.choose (hP 108 (by decide))) :=
+theorem placed_BuildLayout : Placed Vm.BuildLayout.code (Classical.choose (hP 108 (by decide))) :=
   Classical.choose_spec (hP 108 (by decide))
-theorem placed_BuildLayout : Placed Vm.BuildLayout.code (Classical.choose (hP 109 (by decide))) :=
+theorem placed_ColumnKappas : Placed Vm.ColumnKappas.code (Classical.choose (hP 109 (by decide))) :=
   Classical.choose_spec (hP 109 (by decide))
-theorem placed_ColumnKappas : Placed Vm.ColumnKappas.code (Classical.choose (hP 110 (by decide))) :=
+theorem placed_PlacementsOf : Placed Vm.PlacementsOf.code (Classical.choose (hP 110 (by decide))) :=
   Classical.choose_spec (hP 110 (by decide))
-theorem placed_PlacementsOf : Placed Vm.PlacementsOf.code (Classical.choose (hP 111 (by decide))) :=
+theorem placed_StackOffsets : Placed Vm.StackOffsets.code (Classical.choose (hP 111 (by decide))) :=
   Classical.choose_spec (hP 111 (by decide))
-theorem placed_StackOffsets : Placed Vm.StackOffsets.code (Classical.choose (hP 112 (by decide))) :=
+theorem placed_ReadAnnouncedSizes : Placed Vm.ReadAnnouncedSizes.code (Classical.choose (hP 112 (by decide))) :=
   Classical.choose_spec (hP 112 (by decide))
-theorem placed_ReadAnnouncedSizes : Placed Vm.ReadAnnouncedSizes.code (Classical.choose (hP 113 (by decide))) :=
+theorem placed_Evaluate : Placed Vm.Evaluate.code (Classical.choose (hP 113 (by decide))) :=
   Classical.choose_spec (hP 113 (by decide))
-theorem placed_Evaluate : Placed Vm.Evaluate.code (Classical.choose (hP 114 (by decide))) :=
+theorem placed_TablePhase : Placed Vm.TablePhase.code (Classical.choose (hP 114 (by decide))) :=
   Classical.choose_spec (hP 114 (by decide))
-theorem placed_TablePhase : Placed Vm.TablePhase.code (Classical.choose (hP 115 (by decide))) :=
+theorem placed_TableTerms : Placed Vm.TableTerms.code (Classical.choose (hP 115 (by decide))) :=
   Classical.choose_spec (hP 115 (by decide))
-theorem placed_TableTerms : Placed Vm.TableTerms.code (Classical.choose (hP 116 (by decide))) :=
+theorem placed_TableWeights : Placed Vm.TableWeights.code (Classical.choose (hP 116 (by decide))) :=
   Classical.choose_spec (hP 116 (by decide))
-theorem placed_TableWeights : Placed Vm.TableWeights.code (Classical.choose (hP 117 (by decide))) :=
+theorem placed_TableSumcheck : Placed Vm.TableSumcheck.code (Classical.choose (hP 117 (by decide))) :=
   Classical.choose_spec (hP 117 (by decide))
-theorem placed_TableSumcheck : Placed Vm.TableSumcheck.code (Classical.choose (hP 118 (by decide))) :=
+theorem placed_PublicInputPhase : Placed Vm.PublicInputPhase.code (Classical.choose (hP 118 (by decide))) :=
   Classical.choose_spec (hP 118 (by decide))
-theorem placed_PublicInputPhase : Placed Vm.PublicInputPhase.code (Classical.choose (hP 119 (by decide))) :=
+theorem placed_TableColumnClaims : Placed Vm.TableColumnClaims.code (Classical.choose (hP 119 (by decide))) :=
   Classical.choose_spec (hP 119 (by decide))
-theorem placed_TableColumnClaims : Placed Vm.TableColumnClaims.code (Classical.choose (hP 120 (by decide))) :=
+theorem placed_VerifyExecution : Placed Vm.VerifyExecution.code (Classical.choose (hP 120 (by decide))) :=
   Classical.choose_spec (hP 120 (by decide))
-theorem placed_VerifyExecution : Placed Vm.VerifyExecution.code (Classical.choose (hP 121 (by decide))) :=
+theorem placed_Seed : Placed Vm.Seed.code (Classical.choose (hP 121 (by decide))) :=
   Classical.choose_spec (hP 121 (by decide))
-theorem placed_Seed : Placed Vm.Seed.code (Classical.choose (hP 122 (by decide))) :=
+theorem placed_Verify : Placed Vm.Verify.code (Classical.choose (hP 122 (by decide))) :=
   Classical.choose_spec (hP 122 (by decide))
-theorem placed_Verify : Placed Vm.Verify.code (Classical.choose (hP 123 (by decide))) :=
+theorem placed_KinvSq : Placed Vm.KinvSq.code (Classical.choose (hP 123 (by decide))) :=
   Classical.choose_spec (hP 123 (by decide))
-theorem placed_KinvSq : Placed Vm.KinvSq.code (Classical.choose (hP 124 (by decide))) :=
-  Classical.choose_spec (hP 124 (by decide))
 theorem placed_LeanvmVerify : Placed Vm.LeanvmVerify.code (Classical.choose (hP 0 (by decide))) :=
   Classical.choose_spec (hP 0 (by decide))
-theorem placed_Memcpy : Placed Vm.Memcpy.code (Classical.choose (hP 125 (by decide))) :=
+theorem placed_Memcpy : Placed Vm.Memcpy.code (Classical.choose (hP 124 (by decide))) :=
+  Classical.choose_spec (hP 124 (by decide))
+theorem placed_Memset : Placed Vm.Memset.code (Classical.choose (hP 125 (by decide))) :=
   Classical.choose_spec (hP 125 (by decide))
-theorem placed_Memset : Placed Vm.Memset.code (Classical.choose (hP 126 (by decide))) :=
-  Classical.choose_spec (hP 126 (by decide))
 
 end
 

@@ -194,12 +194,12 @@ theorem LayerGeometry.returnFrame (g : LayerGeometry m d a s inst values) (hs : 
     (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64) : FrontBody m bodyOff d' := by
   have hS := g.outer.1
   have hA := outer_areas g.outer
-  have htop : Same d.dmem d'.dmem (off (frontBase m) 3760) 56 :=
+  have htop : Same d.dmem d'.dmem (off (frontBase m) 3616) 56 :=
     g.sameFrame hs (by decide) (by decide) (by decide) (.inr (by decide))
-  have hft (j : Nat) (hj : 3760 ≤ j) (hk : j < 3816) :
+  have hft (j : Nat) (hj : 3616 ≤ j) (hk : j < 3672) :
       d'.dmem.get? (off (frontBase m) j) = d.dmem.get? (off (frontBase m) j) := by
-    have h := htop (j - 3760) (by omega)
-    rw [show off (frontBase m) 3760 + BitVec.ofNat 64 (j - 3760) = off (frontBase m) j by
+    have h := htop (j - 3616) (by omega)
+    rw [show off (frontBase m) 3616 + BitVec.ofNat 64 (j - 3616) = off (frontBase m) j by
       rw [NativeRustcVm.Transcript.off_add, Nat.add_sub_cancel' hj]] at h
     exact h
   have hfr := g.frame.fr
@@ -208,17 +208,17 @@ theorem LayerGeometry.returnFrame (g : LayerGeometry m d a s inst values) (hs : 
     fun r hr hnot ↦ (hsv.1 r hr).trans (hfr.regs r hr hnot)⟩, ?_⟩
   · intro p hp
     have h1 := front_slots_le p hp
-    have h2 : 3760 ≤ p.1 := by
+    have h2 : 3616 ≤ p.1 := by
       simp only [frontSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
     refine NativeRustcVm.Transcript.bytesAt_congr (hfr.slot p hp) fun i hi ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
     rw [NativeRustcVm.Transcript.off_add]
-    exact hft _ (by omega) (by change p.1 + 8 ≤ 3808 at h1; omega)
+    exact hft _ (by omega) (by change p.1 + 8 ≤ 3664 at h1; omega)
   · intro j hj
-    change d'.dmem.get? (off (frontBase m) (3808 + j)) =
-      m.dmem.get? (off (frontBase m) (3808 + j))
-    exact (hft (3808 + j) (by omega) (by omega)).trans (hfr.ret j hj)
+    change d'.dmem.get? (off (frontBase m) (3664 + j)) =
+      m.dmem.get? (off (frontBase m) (3664 + j))
+    exact (hft (3664 + j) (by omega) (by omega)).trans (hfr.ret j hj)
   · refine g.frame.same.trans' (hs.mono fun q ⟨r, hr, hq⟩ ↦ ?_)
     simp only [layerChanges, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl

@@ -59,7 +59,6 @@ public import Bridge.NativeRustcVmArm.Code.Vm.RingPsi
 public import Bridge.NativeRustcVmArm.Code.Vm.BlockForm
 public import Bridge.NativeRustcVmArm.Code.Vm.BusLayout
 public import Bridge.NativeRustcVmArm.Code.Vm.Fingerprints
-public import Bridge.NativeRustcVmArm.Code.Vm.BytecodeShare
 public import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 public import Bridge.NativeRustcVmArm.Code.Vm.GkrLayers

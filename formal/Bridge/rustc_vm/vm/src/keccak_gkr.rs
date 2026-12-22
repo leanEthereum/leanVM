@@ -3,8 +3,8 @@
 
 use crate::buf::Buf;
 use crate::data::{
-    KECCAK_INPUT_BASE, KECCAK_INPUT_WINDOWS, KECCAK_INW, KECCAK_OUT, KECCAK_OUTPUT_WINDOWS, KECCAK_RC, KECCAK_RHO,
-    KECCAK_WORD_BITS, RMFE_EMBED, RMFE_PROJECT,
+    KECCAK_INPUT_WINDOWS, KECCAK_INW, KECCAK_OUT, KECCAK_OUTPUT_WINDOWS, KECCAK_RC, KECCAK_RHO, RMFE_EMBED,
+    RMFE_PROJECT,
 };
 use crate::field::{EW, Scaled, ZERO, dot, eq_eval, eq_kernel, multilinear_eval, poly_eval, powers, sum_e};
 use crate::layout::{LayoutW, OP_KECCAK, QKECCAK_SLOT_BITS};
@@ -45,7 +45,8 @@ const fn keccak_pi(i: usize) -> usize {
     i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 }
 
-/// The first, running and pre-transpose bit weights, the transpose workspace, and the equality tables and slice weights for the layers and opening.
+/// The first, running and pre-transpose bit weights, the transpose workspace, the equality table and slice weights for
+/// the layers and opening, and the output words' then the input words' weights.
 #[repr(C)]
 pub struct KeccakScratch {
     first_weights: [EW; BITS],
@@ -55,7 +56,7 @@ pub struct KeccakScratch {
     columns: [EW; 5 * 64],
     eq: [EW; K_BITS],
     rows: [[EW; K_BITS]; 2],
-    word_eq: [EW; 1 << KECCAK_WORD_BITS],
+    word_weights: [EW; OUTPUT_WORDS + INPUT_WORDS],
 }
 
 /// `KeccakClaimW` but its bit weights: the value, the instance weights, the point.
@@ -253,7 +254,7 @@ fn keccak_open(
     slot_weights(claim_segment, &scratch.weights, slots.get(..LANES * SEGMENTS)?, inputs_row)?;
     slot_weights(first_segment, &scratch.first_weights, slots.get(LANES..LANES * SEGMENTS)?, committed_row)?;
 
-    let input_weights = &scratch.word_eq[KECCAK_INPUT_BASE..KECCAK_INPUT_BASE + INPUT_WORDS];
+    let input_weights = &scratch.word_weights[OUTPUT_WORDS..];
     for (&weight, windows) in input_weights.iter().zip(&KECCAK_INPUT_WINDOWS) {
         let weight = gamma * weight;
         for &(slot, from, len, to) in windows {
@@ -305,11 +306,9 @@ fn verify_keccak(
     out: &mut KeccakOutW,
 ) -> Option<()> {
     require(inst.len() == log_steps && log_steps >= 4)?;
-    let mut word_point = [ZERO; KECCAK_WORD_BITS];
-    t.sample_challenges(&mut word_point);
-    eq_kernel(&word_point, &mut scratch.word_eq)?;
-    let output_weights = &scratch.word_eq[..OUTPUT_WORDS];
-    let input_weights = &scratch.word_eq[KECCAK_INPUT_BASE..KECCAK_INPUT_BASE + INPUT_WORDS];
+    let r_word = t.sample_challenge();
+    powers(r_word, &mut scratch.word_weights);
+    let (output_weights, input_weights) = scratch.word_weights.split_at(OUTPUT_WORDS);
     let output_value = dot(output_weights, values.get(KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS)?);
     let input_value = dot(input_weights, values.get(KECCAK_INW..KECCAK_INW + INPUT_WORDS)?);
 
