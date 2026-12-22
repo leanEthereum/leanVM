@@ -319,10 +319,11 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 `sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `tlsIndex` and its `IN_TASK` at `tb + dtpoff` clear; the
 table's receiver; one window per committed column, each empty or of the height; the context and the windows'
 slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
-pool's, a scratch's, the GOT's, `IN_TASK`'s or `TABLES`'; the windows and `filled` pairwise apart, off the stack, none
+pool's, a scratch's, the GOT's, `IN_TASK`'s, `TABLES`' or its buffers'; the windows and `filled` pairwise apart, off the stack, none
 of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
-constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too; no thread has panicked;
+constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too (so apart from
+the environment the fill writes in its frame before it dispatches); no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -343,11 +344,13 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
-      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + dtpoff) 1 p ∧ ¬ InRange gt 56 p) ∧
+      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + dtpoff) 1 p ∧ ¬ InRange gt 56 p ∧
+      ¬ InRegions (gPowBlocks m.dmem) p) ∧
     Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     PanicFree S (ws ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
