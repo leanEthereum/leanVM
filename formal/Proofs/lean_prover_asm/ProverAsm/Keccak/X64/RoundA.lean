@@ -85,12 +85,13 @@ public theorem runA : ∀ k < 11, exec blkA (startA k) = some (outA k, .fall) :=
   | 10, _ => exact a10.run
 
 /-- **The second round's start describes the first round's end** over the machine's atoms
-(`rebase`), the output lanes and round constants there, and the run writes only the frame. -/
+(`rebase`), the output lanes and round constants there; the run writes only the loop's spill slots
+(`loopLim`) and keeps the registers of `keepRegs`. -/
 public theorem chainA : ∀ k < 11,
     rebaseOk (outA k) (startB k) = true ∧ (∀ i (h : i < 25), locOk (outA k) outLoc[i] = true) ∧
     (outA k).regions[1]? = some 192 ∧
     (∀ i < 22, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
-    writesWithin (outA k) frameLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
+    writesWithin (outA k) loopLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
   by heavy_decide
 
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),

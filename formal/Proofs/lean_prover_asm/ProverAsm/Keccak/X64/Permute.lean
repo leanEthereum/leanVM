@@ -36,7 +36,7 @@ def LoopAt [Host] (p : Nat) (env₀ : Env) (d₀ : DataMem) (A : Vector (Vector 
     env.WFRo ∧ RcOk 22 env ∧ Match env (startA k) st.data ∧
     st.pc = Host.addrOf (p + if k < 11 then loopOff else postOff) ∧
     lanesV env inLoc = rounds A (2 * k) ∧ parV env parReg = parities avx2Ops (lanesV env inLoc) ∧
-    Kept d₀ st.data.dmem ∧ SameOutside d₀ st.data.dmem (Cfg.InLim env₀ frameLim) ∧
+    Kept d₀ st.data.dmem ∧ SameOutside d₀ st.data.dmem (Cfg.InLim env₀ loopLim) ∧
     st.data.df = env₀.df ∧ ∀ r ∈ keepRegs, st.data.regs.get64 r = env₀.regs r
 
 end
@@ -159,7 +159,7 @@ lanes at `inLoc` (lane `i` of state `j`, `proj j (lanesV env inLoc)` state `j`) 
 parities in `parReg`, the machine runs the loop and the block after it. At the block's end it is what
 the executor computed over the atoms of the machine after the loop (`envOf env d`), and the output
 (region 6) holds lane `i < 4` of `keccakF1600` of state `j` at `32 * j + 8 * i`; the bytes stay
-mapped, only the frame and the output are written, and the direction flag and, at the loop's end
+mapped, only `postLim` (spill slots, the next group's slots and lanes, the output) is written, and the direction flag and, at the loop's end
 (`d`), the registers of `keepRegs` are kept. -/
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 22 env) {m : MachineData} (hm : Match env (startA 0) m)
@@ -198,7 +198,7 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
     refine ⟨hk.trans hk2, (hso.trans hso2).mono fun a h => ?_, hmC.df.trans (hdf.trans hm.df.symm),
       fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm⟩
     rcases h with ⟨q, hq, h⟩ | h
-    · exact ⟨q, by simp only [frameLim, List.mem_singleton] at hq; simp [postLim, hq], h⟩
+    · exact ⟨q, List.mem_append_left _ hq, h⟩
     · exact inLim_regions (env := envOf env d) rfl h
 
 end ProverAsm.Keccak.X64

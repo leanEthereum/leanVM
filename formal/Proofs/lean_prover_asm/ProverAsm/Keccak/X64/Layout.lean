@@ -79,11 +79,16 @@ RDX (the round constants' table). -/
 def keepRegs : List Reg64 :=
   [.rax, .rbx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
-/-- The ranges a run of the loops writes: the frame. -/
-def frameLim : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
+/-- The ranges of the frame a run of the loop writes: its spill slots. -/
+def loopLim : List (Nat × Nat × Nat) :=
+  [(0, 0, 96), (0, 128, 416), (0, 448, 608), (0, 768, 1056), (0, 1248, 1280), (0, 1440, 1472)]
 
-/-- The ranges the block after the loop writes: the frame and the output. -/
-def postLim : List (Nat × Nat × Nat) := [(0, 0, frameSize), (6, 0, 128)]
+/-- The ranges the loop and the block after it write: the loop's, the block's in the frame (the
+spill slots, the next group's slots and lanes) and the output. -/
+def postLim : List (Nat × Nat × Nat) :=
+  loopLim ++ [(0, 0, 96), (0, 128, 416), (0, 424, 432), (0, 448, 512), (0, 576, 608), (0, 672, 704),
+    (0, 736, 760), (0, 768, 800), (0, 832, 928), (0, 960, 1056), (0, 1248, 1280), (0, 1440, 1536),
+    (0, 1568, 1632), (0, 1664, 1728), (0, 1760, 1792), (0, 2080, 2144), (6, 0, 128)]
 
 /-- A vector register whose lanes are its atoms. -/
 def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r))
