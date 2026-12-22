@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Digest.ChildLastRef
 
 `clRef nc k` is `claim_list_last` of `guests/lean_ethereum.py` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`: for `k = 0` the record `state` read (`recLoads`) and
-the padding block continuing its state; else the `CLAIM_CELLS · k` cells read at `blk`, the record,
+the padding block continuing its state; else the `nc · k` cells read at `blk`, the record,
 and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimLastM nc`.
 -/
 
@@ -54,7 +54,7 @@ instance : Coded ClName where
 def clMsg (n : ℕ) : List (Tm ClName) := (List.range n).map fun i => .v (.cell i)
 
 /-- **`claim_list_last(state, blk, k)`.** -/
-def clRef (nc : ℕ) (k : ℕ) : Func ClName where
+def clRef (nc k : ℕ) : Func ClName where
   params := [.st, .blk]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
@@ -67,9 +67,9 @@ def clRef (nc : ℕ) (k : ℕ) : Func ClName where
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- **`claim_list_last(state, blk, k)`'s meaning**: the state `init` of the record `state`, and the
-`CLAIM_CELLS · k` cells at `blk` hashed from it, padded, into the digest's cells (for `k = 0` the
+`nc · k` cells at `blk` hashed from it, padded, into the digest's cells (for `k = 0` the
 padding block alone). -/
-def ClaimLastM (nc : ℕ) (k : ℕ) (rd : Reader) : List E → List E → Prop
+def ClaimLastM (nc k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
       cells.length = nc * k ∧ ReadsAt rd blk cells ∧
       ChainR init (padCells cells (16 * (nc * k))) (blocks (nc * k)) true [d0, d1]

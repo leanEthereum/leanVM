@@ -17,8 +17,8 @@ import Mathlib.Data.List.GetD
 (`mono_frame`) (`CLAIM_BIG`, or `CLAIM_GROUP`). Frame `x` reads the record `rec = chain · x^MONO_REC`: its
 coverage slot `cov0` and table entry `ent0` (cells `g^KECCAK_STATE`, `g^(KECCAK_STATE + 1)`); walks
 `G` claims by hinted gaps (`child_claims_mono`, as `cmlClaim nc`); writes the walk's next slot and
-entry, `covW G · g^G` and `entW nc G · g^(CLAIM_CELLS G)` (the constants `cG`, `cE`), into the next
-record; hashes the `CLAIM_CELLS · G` cells in `nb` whole blocks continuing the record's state
+entry, `covW G · g^G` and `entW nc G · g^(nc G)` (the constants `cG`, `cE`), into the next
+record; hashes the `nc · G` cells in `nb` whole blocks continuing the record's state
 (`recLoads`), the state they end on into the next record; then calls itself at `x · g` while
 `x · g ≠ n`.
 
@@ -81,7 +81,7 @@ def mlEnt (nc : ℕ) : ℕ → Tm MlName
 
 /-- Claim `j` of `child_claims_mono`: its gap read through, its coverage slot marked, its cells
 read. -/
-def mlClaim (nc : ℕ) (j : ℕ) : List (Cmd MlName) :=
+def mlClaim (nc j : ℕ) : List (Cmd MlName) :=
   [.load (.v (.gt j)) (.v (.gap j)) 0, .load (.v .mark) (mlCov (j + 1)) j] ++
     (List.range nc).map fun c =>
       .load (.v (.cell (nc * j + c))) (mlEnt nc (j + 1)) (nc * j + c)
@@ -104,7 +104,7 @@ def mlNext : Tm MlName := .mul (.v .x) (.const (word 2 0))
 
 /-- A frame: the record's slot and entry, the walk, the next record's
 slot and entry, the record's state, the hash, its state stored in the next record. -/
-def mlFrame (nc : ℕ) (G nb : ℕ) (cG cE : E) : List (Cmd MlName) :=
+def mlFrame (nc G nb : ℕ) (cG cE : E) : List (Cmd MlName) :=
   [.load (.v .cov0) mlRec keccakState, .load (.v .ent0) mlRec (keccakState + 1)] ++
     unroll 0 G (mlClaim nc) ++
     [.load (.mul (mlCov G) (.const cG)) mlRec (monoRec + keccakState),
@@ -114,7 +114,7 @@ def mlFrame (nc : ℕ) (G nb : ℕ) (cG cE : E) : List (Cmd MlName) :=
     recLoads .out mlRec monoRec
 
 /-- **A gap walk's frame loop's body**, `G` claims a frame, calling itself (`self`, relation `R`). -/
-def mlpRef (nc : ℕ) (G nb : ℕ) (cG cE : E) (self : FnId) (R : Reader → List E → List E → Prop) : Func MlName where
+def mlpRef (nc G nb : ℕ) (cG cE : E) (self : FnId) (R : Reader → List E → List E → Prop) : Func MlName where
   params := [.x, .n, .chain, .mark]
   body := mlFrame nc G nb cG cE ++
     [.ifNz (.add mlNext (.v .n)) [] [.call self R [mlNext, .v .n, .v .chain, .v .mark] []]]
@@ -124,7 +124,7 @@ def mlpRef (nc : ℕ) (G nb : ℕ) (cG cE : E) (self : FnId) (R : Reader → Lis
 `cov0` and entry `ent0` and the state `init`; `G` claims of gaps `gaps` (`MonoClaimAt`); the next
 record the walk's end `covW G · cG`, `entW G · cE`, and the state the `nb` whole blocks of the
 claims' cells continuing `init` write. -/
-def MonoFrameM (nc : ℕ) (G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x : E) : Prop :=
+def MonoFrameM (nc G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x : E) : Prop :=
   ∃ cov0 ent0 init, LoadHolds rd (chain * x ^ monoRec) keccakState cov0 ∧
     LoadHolds rd (chain * x ^ monoRec) (keccakState + 1) ent0 ∧
     ∃ gaps cells : List E, gaps.length = G ∧ cells.length = nc * G ∧
@@ -248,7 +248,7 @@ private theorem mlFrame_fwd (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlNa
 
 /-- **Frame `x` at its record's slot `cov0`, entry `ent0`, state `init` and the gaps `gaps`**:
 `MonoFrameM`'s. -/
-def MonoFrameAt (nc : ℕ) (G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x cov0 ent0 : E) (init gaps : List E) :
+def MonoFrameAt (nc G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x cov0 ent0 : E) (init gaps : List E) :
     Prop :=
   LoadHolds rd (chain * x ^ monoRec) keccakState cov0 ∧
     LoadHolds rd (chain * x ^ monoRec) (keccakState + 1) ent0 ∧

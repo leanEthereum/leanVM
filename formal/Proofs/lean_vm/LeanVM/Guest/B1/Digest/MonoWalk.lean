@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 Claim `j` of a frame moves the walk's slot `P` on by its hinted gap `g^e`, `e < 2^32` (read
 through: `load_gpow`), and sits at slot `P + e + j`. From an offset `O` the slots `os` strictly
 increase in `[O, O')` (`MonoWalk O os O'`), each marked in the region's coverage slot, its
-`CLAIM_CELLS` cells read at `entries · g^(CLAIM_CELLS o)` (`MonoAt nc`). Record `q` of a chain,
+`nc` cells read at `entries · g^(nc o)` (`MonoAt nc`). Record `q` of a chain,
 `chain · g^(MONO_REC q)` (`monoRecAt`), holds the walk's slot and entry at an offset (`RecOk nc`) and
 the cells of the sponge after the claims before it (`RecState`).
 
@@ -108,7 +108,7 @@ theorem MonoWalk.lt_order {os : List ℕ} {O : ℕ} (hw : MonoWalk 0 os O) (hn :
 variable {rd : Reader}
 
 /-- **The claims of a walk**: claim `j` at slot `os j`, the mark in the region's coverage slot, its
-`CLAIM_CELLS` cells at `entries · g^(CLAIM_CELLS · os j)`. -/
+`nc` cells at `entries · g^(nc · os j)`. -/
 def MonoAt (nc : ℕ) (rd : Reader) (region entries mark : E) (os : List ℕ) (cells : List E) : Prop :=
   cells.length = nc * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
     ∀ c < nc, LoadHolds rd entries (nc * os.getD j 0 + c)
@@ -149,7 +149,7 @@ theorem ne_zero_of_load (hm : MemOk rd) {p v : E} {o : ℕ} (h : LoadHolds rd p 
 /-! ## A frame's claims -/
 
 /-- **A frame's claims walk**: from the slot `region · g^O` and the entry
-`entries · g^(CLAIM_CELLS O)`, `G` claims (`MonoClaimAt`) sit at slots `os` walking from `O` to
+`entries · g^(nc O)`, `G` claims (`MonoClaimAt`) sit at slots `os` walking from `O` to
 `P + G`, the walk's pointers then at `P`. -/
 theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps cells : List E}
     {G O : ℕ} (hl : cells.length = nc * G)
@@ -216,7 +216,7 @@ theorem monoRecAt_add (chain : E) (a q : ℕ) :
   rw [monoRecAt, monoRecAt, monoRecAt, pow_add, mul_pow, mul_assoc]
 
 /-- **A record holds the walk's slot and entry at offset `O`**: `region · g^O` and
-`entries · g^(CLAIM_CELLS O)` in its cells `KECCAK_STATE` and the next. -/
+`entries · g^(nc O)` in its cells `KECCAK_STATE` and the next. -/
 def RecOk (nc : ℕ) (rd : Reader) (rec region entries : E) (O : ℕ) : Prop :=
   LoadHolds rd rec keccakState (region * gen ^ O) ∧
     LoadHolds rd rec (keccakState + 1) (entries * gen ^ (nc * O))
@@ -401,11 +401,6 @@ private theorem loop_steps {k b : ℕ} (hb : b < 2 ^ 32) (hkb : k ≤ b) {P : �
     have := gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp h0)
     omega
 
-private theorem bigB : 16 * (nc * claimBig) = rate * (bigBlocks nc) := by
-  rw [bigBlocks_eq]; simp only [claimBig, rate]; omega
-private theorem groupB : 16 * (nc * claimGroup) = rate * (groupBlocks nc) := by
-  rw [groupBlocks_eq]; simp only [claimGroup, rate]; omega
-
 /-- **`child_claim_list_mono` at its record chain `chain`**, its calls the program's: `bigs = g^a`,
 `groups = g^b`, `rest = g^c`; the `CLAIM_BIG a + CLAIM_GROUP b + c` claims walked from slot `0` to
 `O`, marked `base` in the coverage slots from `region`, their cells from `entries`; their digest;
@@ -440,14 +435,14 @@ theorem monoBody_walk (hW : W ∈ listFnsAll) (hm : MemOk rd) {C : CallRel}
     (child_claim_list_mono_loop0_iff hW rd 0 (gen ^ a) chain base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl0 hne))
   obtain ⟨os2, c2, O2, hlen2, hw2, hat2, htp2, hr2, ht2, hp2, hall2⟩ :=
-    monoFrames hm bigB (by rw [bigBlocks_eq]; omega) cBig_eq (eBig_eq hW) (pre := []) rfl hstep1 hr0 ht0 a (by omega)
+    monoFrames hm (rate_bigBlocks _) (bigBlocks_pos hnc) cBig_eq (eBig_eq hW) (pre := []) rfl hstep1 hr0 ht0 a (by omega)
   rw [Nat.zero_add] at hr2 ht2
   have hstep2 := loop_steps (k := 0) hbb (by omega) fun hne =>
     (child_claim_list_mono_loop1_iff hW rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl1 hne))
   rw [← monoRecAt_zero (monoRecAt chain a)] at hr2 ht2
   obtain ⟨os3, c3, O3, hlen3, hw3, hat3, htp3, hr3, ht3, hp3, hall3⟩ :=
-    monoFrames hm groupB (by rw [groupBlocks_eq]; omega) cGroup_eq (eGroup_eq hW) hp2 hstep2 hr2 ht2 bb (by omega)
+    monoFrames hm (rate_groupBlocks _) (groupBlocks_pos hnc) cGroup_eq (eGroup_eq hW) hp2 hstep2 hr2 ht2 bb (by omega)
   rw [Nat.zero_add] at hr3 ht3
   have hlast' : chain * (gen ^ a) ^ monoRec * (gen ^ bb) ^ monoRec =
       monoRecAt (monoRecAt chain a) bb := rfl

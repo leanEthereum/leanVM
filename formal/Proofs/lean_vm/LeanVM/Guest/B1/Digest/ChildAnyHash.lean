@@ -39,7 +39,7 @@ variable {rd : Reader}
 /-! ## One claim, on a memory image -/
 
 /-- **A claim at a hinted offset**, on a memory image: the offset is `g^oe` for a slot `oe` below
-the region's size `last_g · g`, the slot marked, the claim's cells at `entries · g^(CLAIM_CELLS oe)`. -/
+the region's size `last_g · g`, the slot marked, the claim's cells at `entries · g^(nc oe)`. -/
 theorem claim_global (hm : MemOk rd) {ent reg base lastg lim off : E} {S j : ℕ} {F G : List E}
     (hlim : lim = lastg * gen) (h : ChildClaimAt nc rd ent reg (base * gen ^ S) lastg j off F)
     (hF : ∀ c < nc, G.getD (nc * (S + j) + c) 0 = F.getD (nc * j + c) 0) :
