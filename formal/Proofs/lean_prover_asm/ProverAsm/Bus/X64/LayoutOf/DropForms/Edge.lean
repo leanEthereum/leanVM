@@ -129,13 +129,13 @@ theorem fresh_slice (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' 
     obtain ⟨rfl, rfl⟩ := hb2
     exact hap
 
-/-- **A node of a tree, new at a cut** `B` whose third and last region it is (born, read-only), the
-first `sz` bytes of the tree block `t`. -/
-theorem fresh_node (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' : Nat → BitVec 64}
+/-- **A range of a tree block, new at a cut** `B` whose third and last region it is (born,
+read-only), `sz` bytes at `o` of the tree block `t`. -/
+theorem fresh_in (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' : Nat → BitVec 64}
     {d : MachineData} (hk : Kept m0.dmem d.dmem) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80) {x sz : Nat}
     (hrs : B.rs = [(17, 88), (18, 8), (x, sz)]) (hborn : B.born = [2]) (hro : B.ro = [1, 2])
-    {t : BitVec 64 × Nat} (ht : t ∈ treeBlocks ns) (hx : g' x = t.1) (hsz : 0 < sz ∧ sz ≤ t.2) :
-    Fresh2 m0 d (Out 80 (treeBlocks ns) σ0 S m0) B g' 2 := by
+    {t : BitVec 64 × Nat} (ht : t ∈ treeBlocks ns) {o : Nat} (hx : g' x = t.1 + BitVec.ofNat 64 o)
+    (hsz : 0 < sz ∧ o + sz ≤ t.2) : Fresh2 m0 d (Out 80 (treeBlocks ns) σ0 S m0) B g' 2 := by
   refine fresh_tree hpre hS hk (by rw [Cut.regions_get, hrs]; simp [h17])
     (fun r hr hnr => ?_) fun r hr b n hb => ?_
   · rw [hrs] at hr
@@ -149,7 +149,16 @@ theorem fresh_node (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' :
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨by rw [hborn]; simp, by rw [hro]; simp, hsz.1, t, ht, 0, by omega, by rw [hx, BitVec.add_zero]⟩
+    exact ⟨by rw [hborn]; simp, by rw [hro]; simp, hsz.1, t, ht, o, hsz.2, hx⟩
+
+/-- **A node of a tree, new at a cut** `B` whose third and last region it is (born, read-only), the
+first `sz` bytes of the tree block `t`. -/
+theorem fresh_node (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' : Nat → BitVec 64}
+    {d : MachineData} (hk : Kept m0.dmem d.dmem) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80) {x sz : Nat}
+    (hrs : B.rs = [(17, 88), (18, 8), (x, sz)]) (hborn : B.born = [2]) (hro : B.ro = [1, 2])
+    {t : BitVec 64 × Nat} (ht : t ∈ treeBlocks ns) (hx : g' x = t.1) (hsz : 0 < sz ∧ sz ≤ t.2) :
+    Fresh2 m0 d (Out 80 (treeBlocks ns) σ0 S m0) B g' 2 :=
+  fresh_in hpre hS hk h17 hrs hborn hro ht (o := 0) (by rw [hx, BitVec.add_zero]) ⟨hsz.1, by omega⟩
 
 /-- **A node and an entry's key, new at a cut** `B` whose regions 2 and 3 they are (born,
 read-only): the first 544 bytes of the tree block `t`, 24 bytes at `o` of the tree block `u`. -/

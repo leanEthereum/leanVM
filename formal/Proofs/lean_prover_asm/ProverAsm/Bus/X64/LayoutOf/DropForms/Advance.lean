@@ -53,6 +53,50 @@ theorem kv_live (hpre : DropFormsPre rt S σ0 fs ns m0) (hT : TreeAt rt σ0 m0 f
   · exact absurd hc hnc
   · exact ⟨hr, path_size n k s hs⟩
 
+/-- **The live nodes after the entry `k`** are live now and not climbed. -/
+theorem next_live (hpre : DropFormsPre rt S σ0 fs ns m0) (hT : TreeAt rt σ0 m0 fs ns i n h k j C g d)
+    (hk : k < count n) : ∀ b ∈ restBlocks n (k + 1), b ∈ restBlocks n k ∧ b ∉ climbed n k := by
+  have hp := rest_perm n h k none hT.2.2.2.2.1 hk
+  have hnd : (restBlocks n k).Nodup := by
+    obtain ⟨l, hl, hs⟩ := rest_tree hT.2.2.1 k
+    exact hl.nodup_iff.mp (hs.nodup (nodup_of_apart (tree_apart hpre).1 (tree_apart hpre).2))
+  have hnd' := hp.nodup_iff.mp hnd
+  intro b hb
+  refine ⟨hp.symm.subset (List.mem_append_right _ hb), fun hc => ?_⟩
+  exact (List.nodup_append.mp hnd').2.2 _ hc _ hb rfl
+
+/-- **The edge after the entry**, in the entry's node `s` above the climbed nodes: the descent to the
+next leaf edge starts at its word, which holds the subtree right of the entry. -/
+theorem slot_start (hpre : DropFormsPre rt S σ0 fs ns m0) (hT : TreeAt rt σ0 m0 fs ns i n h k j C g d)
+    (hk : k < count n) {pre : List Step} {s : Step} {post : List Step}
+    (hsp : Split m0.dmem n h k pre s post) (hne : pre ≠ []) :
+    s.blk ∈ restBlocks n k ∧ s.blk ∉ pre.map Step.blk ∧ s.size = 640 ∧ s.idx < s.len ∧ s.len ≤ 11 ∧
+      SlotD m0.dmem (restBlocks n k) (pre.map Step.blk) (frontEdge n (k + 1)) pre.length
+        (s.addr + BitVec.ofNat 64 (544 + 8 * (s.idx + 1))) := by
+  have hl := split_len hsp
+  have hpl : pre.length < (path n k).length := by omega
+  have hpos : 0 < pre.length := List.length_pos_of_ne_nil hne
+  have hsa := stepAt_pre hsp.1
+  obtain ⟨hsb, hsF, -⟩ := freed_split hpre hT hpl
+  rw [hsa] at hsb
+  rw [hsa, freedTo_pre hsp.1] at hsF
+  obtain ⟨-, -, -, -, hch, -⟩ := path_facts hpre hT
+  have hp1 : pre.length - 1 < (path n k).length := by omega
+  obtain ⟨-, -, h640⟩ := chain_get hch (pre.length - 1) hp1
+  have hsz : s.size = 640 := by
+    have := h640 (by omega)
+    rw [← stepAt_eq (show pre.length - 1 + 1 < (path n k).length by omega),
+      show pre.length - 1 + 1 = pre.length by omega, hsa] at this
+    exact this
+  obtain ⟨hhs, -, -⟩ := chain_get hch pre.length hpl
+  rw [← stepAt_eq hpl, hsa] at hhs
+  obtain ⟨-, -, hlt, -, hcl, -, hc⟩ := hsp
+  obtain ⟨c, hcu, hcs, hcf, hcb⟩ := hc hne
+  refine ⟨hsb, hsF, hsz, hlt, hhs.1, hpos, ⟨s.blk, ⟨hsb, hsF⟩, 544 + 8 * (s.idx + 1),
+    by simp only [Step.blk, hsz]; have := hhs.1; omega, rfl⟩, c, _, hcu, hcs, hcf.symm, fun b hb => ?_⟩
+  obtain ⟨h1, h2⟩ := next_live hpre hT hk b (hcb b hb)
+  exact ⟨h1, by rwa [hcl] at h2⟩
+
 end
 
 section
