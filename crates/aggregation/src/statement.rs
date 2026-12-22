@@ -17,7 +17,7 @@ const CLAIM_BIG: usize = CLAIM_GROUP * BIG_GROUPS;
 /// How the guest splits a list of `n` claims: the whole frames of [`CLAIM_BIG`], then
 /// the whole groups of [`CLAIM_GROUP`], then the claims after them. Its own product
 /// identity and range checks pin all three, so this only has to agree with them
-/// (`list_split` in the guest). A list is never empty here: both claim lists are
+/// (`list_split` in the guest). A list is never empty here: every list is
 /// guarded at the call, since the guest hashes an empty one without a split at all.
 pub(super) fn list_split(n: usize) -> Vec<F192> {
     assert!(n > 0, "an empty list has no split");
@@ -131,15 +131,15 @@ fn cell_hash(cells: impl IntoIterator<Item = F192>) -> [F192; 2] {
 /// A node's public statement, hashed to the two words the VM publishes as its public input. The
 /// guest's `statement_digest` computes exactly this, both for itself and when it
 /// rebuilds a child's, which is what forces a whole tree onto one bytecode and
-/// each child's claims, bound by the two list digests, onto its parent's lists.
+/// each child's claims, bound by the three list digests, onto its parent's lists.
 ///
 /// Fixed-length preimage, so a plain hash, with no domain tag of its own: every
 /// field has a fixed width, and the header leads with the environment digest, which
 /// binds this bytecode and the proof system's version and so already separates the
 /// preimage from every other use of the hash here. The header cells, each a digest half
 /// hashed as its two lanes, then the deferred words, 24 bytes each ([`word_bytes`]).
-/// Each claim list's digest binds its own length through the hash's padding, so the pair
-/// binds both lists whole.
+/// Each list's digest binds its own length through the hash's padding, so the three
+/// digests bind the three lists whole.
 pub(super) fn statement_digest(claims: &AggregateClaims, defer: &DeferredBytecodeClaim) -> [F192; 2] {
     let header: [[F192; 2]; STATEMENT_HEADER / 2] = [
         fiat_shamir_iv_scalars(),

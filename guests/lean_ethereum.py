@@ -523,7 +523,7 @@ SP_INDEX_PARTS = 14
 SP_TOP_Q = 21
 
 # --------------------------------------------------------------- node capacities
-# The coverage table's slots, both schemes' declared claims and their duplicates, are
+# The coverage table's slots, the three lists' declared entries and their duplicates, are
 # bounded by the memory itself: each count is a g-power address (`assert_gpow`), so its
 # log is below the announced memory size, at most 2^30, and sums of a few never wrap.
 # MAX_RECURSIONS is the arity of an aggregation tree.
@@ -6158,7 +6158,7 @@ def main():
     #
     # The declared lists are what the node publishes; the duplicate slots absorb claims a
     # child covers that the set does not declare. The coverage table is one region
-    # per scheme, each its declared claims then its own duplicates:
+    # per list, each its declared entries then its own duplicates:
     #
     #   [leanXMSS: declared | dup][leanSPHINCS: declared | dup][leanPCS: declared | dup]
     #
@@ -6192,7 +6192,7 @@ def main():
     assert log(n_direct_da_g) < 2
     lx_slots_g = n_lx_g * n_xdup_g
     lean_sphincs_slots_g = n_lean_sphincs_g * n_sdup_g
-    # The sum of both regions bounds the coverage indices, so it is what has to be a
+    # The sum of the three regions bounds the coverage indices, so it is what has to be a
     # memory address: its log is then below 2^30 and the runtime bounds below mean
     # what they say. An honest node holds its coverage table in memory, so it fits.
     pc_slots_g = n_pc_g * n_pdup_g
@@ -6221,12 +6221,12 @@ def main():
     # ---- the claim lists ----
     g_squares = exponent_tables()
 
-    # One table per scheme: its declared list (strictly sorted, checked by the outer
-    # verifier, which holds it) followed by its own duplicate slots. The coverage
-    # indices below run over one space: leanXMSS, then leanSPHINCS.
+    # One table per list: its declared entries (strictly sorted, checked by the outer
+    # verifier, which holds them) followed by its own duplicate slots. The coverage
+    # indices below run over one space: leanXMSS, then leanSPHINCS, then leanPCS.
     #
-    # Each list's digest is a plain hash of its claims, 80 bytes a claim, its padding
-    # binding its length; the statement carries the two digests side by side.
+    # Each list's digest is a plain hash of its entries, `cells` cells each, its padding
+    # binding its length; the statement carries the three digests side by side.
     lx_table = HeapBuf(lx_table_size)
     lean_sphincs_table = HeapBuf(lean_sphincs_table_size)
     pc_table = HeapBuf(pc_table_size)

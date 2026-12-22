@@ -6,9 +6,9 @@ use super::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim};
 use std::collections::BTreeSet;
 
 /// The coverage slot each write in the guest's coverage walk targets, in walk
-/// order: the raw signatures first, then each child's claim lists.
+/// order: the raw signatures and statements first, then each child's claim lists.
 ///
-/// The table is one contiguous region per scheme, each its declared claims followed
+/// The table is one contiguous region per list, each its declared claims followed
 /// by its own duplicate slots:
 ///
 /// | slots | holds |
@@ -26,16 +26,16 @@ use std::collections::BTreeSet;
 /// memory plus the final count, is what makes every declared claim covered by a real
 /// signature, verified openings, or a verified child.
 ///
-/// Keeping each region contiguous is what binds the scheme: the guest addresses
+/// Keeping each region contiguous is what binds the list: the guest addresses
 /// every writer as an offset into one region, bounded by that region's size, one
-/// range check per write, so no signature can reach a claim of the other scheme.
+/// range check per write, so no writer can reach a claim of another list.
 pub(super) struct Coverage {
     pub(super) lean_xmss: Region<LeanXmssClaim>,
     pub(super) lean_sphincs: Region<LeanSphincsClaim>,
     pub(super) lean_pcs: Region<LeanPcsStatement>,
 }
 
-/// One scheme's region of the coverage table.
+/// One list's region of the coverage table.
 pub(super) struct Region<K> {
     /// The declared claims, strictly sorted.
     pub(super) signers: Vec<K>,
