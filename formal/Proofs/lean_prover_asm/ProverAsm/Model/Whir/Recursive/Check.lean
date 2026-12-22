@@ -1,6 +1,5 @@
 import ProverAsm.Model.Whir.Recursive.Prover
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The WHIR recursive prover's model on concrete inputs
@@ -12,7 +11,7 @@ prover from level-`0` tables of `2^6` entries over a ladder of three levels agai
 specification's and the model's definitions compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover ProverAsm.Model.Whir.Recursive
+fast_copy_modules_complete ProverAsm.Model.Whir.Recursive
 
 namespace ProverAsm.Model.Whir.Recursive.Check
 

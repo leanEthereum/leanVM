@@ -78,6 +78,21 @@ theorem lines_fullT {v : Array E} {n b : Nat} (hb : 8 * b + 8 ≤ v.size) (hle :
     getD_of_lt (show 8 * b + c.1 < v.size by omega) 0 1,
     getD_of_lt (show 8 * b + 4 + c.1 < v.size by omega) 0 1]
 
+/-- **A window of `round_message_scalar`** is the sum of its pairs' terms in the table. -/
+theorem openRuns_sum {V : VerticalKernels} (st : LayerState V) (vars : List E)
+    (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
+    (hn : st.logicalRows = 2 * 2 ^ vars.length) (lo hi : Nat) (hhi : hi ≤ st.values.size / 4 / 2) :
+    sumOpenRuns (lo, hi) (coarsen st.ones 1) (fun run ↦ (SplitEq.new vars).sum run
+        fun pair w ↦ quarticSummand
+          (LayerState.lines st.values pair fun c ↦ st.values.getD (8 * pair + 4 + c) 0) w) =
+      ((List.range' lo (hi - lo)).map (pairTerm (fullT st.values st.logicalRows) vars)).sum := by
+  have hle := h.2.1
+  apply sumOpenRuns_eq (sorted_coarsen hs 1) lo hi _ fun p hp ↦ pairTerm_covered h vars hn hp
+  intro run hrun
+  exact SplitEq.sum_new vars run _ _ fun p h1 h2 ↦
+    ⟨by have := hrun p h1 h2; omega, fun w ↦ by
+      rw [lines_fullT (by have := hrun p h1 h2; omega) hle, quarticSummand_lines]⟩
+
 /-- **`round_message_scalar` is the tree's message.** -/
 theorem roundMessageScalar_eq {V : VerticalKernels} (threads : Nat) (st : LayerState V)
     (vars : List E) (x : E) (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
@@ -87,23 +102,12 @@ theorem roundMessageScalar_eq {V : VerticalKernels} (threads : Nat) (st : LayerS
   have h4 := h.1
   have hle := h.2.1
   generalize hT : fullT st.values st.logicalRows = T
-  have hG0 : ∀ p, Covered (coarsen st.ones 1) p → pairTerm T vars p = 0 :=
-    fun p hp ↦ hT ▸ pairTerm_covered h vars hn hp
-  have hfull : ∀ b, 8 * b + 8 ≤ st.values.size → ∀ w,
-      quarticSummand (LayerState.lines st.values b fun c ↦ st.values.getD (8 * b + 4 + c) 0) w =
-        scale w (msg4 (lineProd 2 T b)) := by
-    intro b hb w
-    rw [lines_fullT hb hle, hT, quarticSummand_lines]
   have hwin : ∀ lo hi, hi ≤ st.values.size / 4 / 2 →
       sumOpenRuns (lo, hi) (coarsen st.ones 1) (fun run ↦ (SplitEq.new vars).sum run
         fun pair w ↦ quarticSummand
           (LayerState.lines st.values pair fun c ↦ st.values.getD (8 * pair + 4 + c) 0) w) =
-        ((List.range' lo (hi - lo)).map (pairTerm T vars)).sum := by
-    intro lo hi hhi
-    apply sumOpenRuns_eq (sorted_coarsen hs 1) lo hi _ hG0
-    intro run hrun
-    exact SplitEq.sum_new vars run _ _ fun p h1 h2 ↦
-      ⟨by have := hrun p h1 h2; omega, hfull p (by have := hrun p h1 h2; omega)⟩
+        ((List.range' lo (hi - lo)).map (pairTerm T vars)).sum :=
+    fun lo hi hhi ↦ hT ▸ openRuns_sum st vars h hs hn lo hi hhi
   rw [msg4_treeRound_list, LayerState.roundMessageScalar]
   generalize hfp : st.values.size / 4 / 2 = fp
   rw [hfp] at hwin

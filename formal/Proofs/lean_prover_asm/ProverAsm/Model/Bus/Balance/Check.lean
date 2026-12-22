@@ -1,6 +1,5 @@
 import ProverAsm.Model.Bus.Balance.Model
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The bus balance on concrete inputs
@@ -11,7 +10,7 @@ one fixed challenge stream, and their messages agree. The claims the model retur
 framework's five, at the GKR point's low coordinates.
 -/
 
-fast_copy_modules_complete Spec.Prover ProverAsm.Model.Bus.Balance
+fast_copy_modules_complete ProverAsm.Model.Bus.Balance
 
 namespace ProverAsm.Model.Bus.Balance.Check
 
