@@ -40,7 +40,36 @@ def node (j : Nat) : Cut2 :=
 
 theorem node_f : node 0 = f := rfl
 theorem node_fo : node 1 = fo := rfl
+theorem node_zc : node 2 = zc := rfl
 theorem node_zr : node 3 = zr := rfl
+theorem node_kl : node 4 = kl := rfl
+theorem node_kn : node 5 = kn := rfl
+theorem node_kf : node 6 = kf := rfl
+theorem node_ka : node 7 = ka := rfl
+theorem node_rd : node 8 = rd := rfl
+theorem node_rt : node 17 = rt := rfl
+theorem node_cl : node 18 = cl := rfl
+theorem node_cc : node 19 = cc := rfl
+theorem node_ca : node 20 = ca := rfl
+theorem node_nr : node 21 = nr := rfl
+theorem node_zd : node 30 = zd := rfl
+theorem node_z : node 39 = z := rfl
+theorem node_zl : node 40 = zl := rfl
+theorem node_za : node 41 = za := rfl
+
+theorem node_rx {j : Nat} (hj : j < 8) : node (9 + j) = rx j := by
+  unfold node
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem node_nx {j : Nat} (hj : j < 8) : node (22 + j) = nx j := by
+  unfold node
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem node_zx {j : Nat} (hj : j < 8) : node (31 + j) = zx j := by
+  unfold node
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 /-- The form `i`'s tree (a leaf with no keys if none). -/
 def treeOf (ns : List (Option Node)) (i : Nat) : Node := ((ns[i]?).bind id).getD (.mk 0 [] [])
@@ -89,6 +118,80 @@ def μ (ns : List (Option Node)) (j : Nat) (g : Nat → BitVec 64) (_ : MachineD
   else if j = 40 then inTree g 0 (2 * phB + 4 * (2 ^ 64 - endIdx ns (g 20).toNat (g 19)) + 2)
   else inTree g 0 (2 * phB + 4 * (2 ^ 64 - endIdx ns (g 20).toNat (g 25)) + 3)
 
+/-- The blocks of the measure fit: `2^64` entries' blocks and a phase below a form's. -/
+theorem blocks_ok : 2 ^ 64 * entB + 8 * phB + 2 ≤ formB := by unfold entB phB formB; decide
+
+/-- A phase is within an entry's block. -/
+theorem phase_ok : 8 * phB ≤ entB := by unfold entB phB; decide
+
+/-- A descent's measure is within a phase. -/
+theorem desc_lt {x ph : Nat} (hx : x ≤ 2 ^ 64) (hph : ph ≤ 9) : desc x ph < phB := by
+  have : desc x ph ≤ 16 * 2 ^ 64 + 9 := by unfold desc; omega
+  exact Nat.lt_of_le_of_lt this (by unfold phB; decide)
+
+/-- A climb's measure is within a phase. -/
+theorem climb_lt (p : Nat) {q : Nat} (hq : q ≤ 3) : 4 * (2 ^ 64 - p) + q < phB := by
+  have : 4 * (2 ^ 64 - p) + q ≤ 4 * 2 ^ 64 + 3 := by omega
+  exact Nat.lt_of_le_of_lt this (by unfold phB; decide)
+
+/-- **A tree cut's measure is below its form's root** (`fo`), at most `2^64` entries left. -/
+theorem tree_lt_fo {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e ph : Nat}
+    (he : e ≤ 2 ^ 64) (hph : ph < 8 * phB) :
+    inTree g' e ph < ((g 4).toNat - (g 20).toNat) * formB + (formB - 2) := by
+  have h1 := Nat.mul_le_mul_right entB he
+  have h2 := blocks_ok
+  unfold inTree
+  rw [h4, h20]
+  omega
+
+section
+variable {ns : List (Option Node)} {g : Nat → BitVec 64} {d : MachineData}
+
+theorem μ_fo : μ ns 1 g d = ((g 4).toNat - (g 20).toNat) * formB + (formB - 2) := by simp [μ]
+theorem μ_zc : μ ns 2 g d = inTree g 0 (phB + 1) := by simp [μ]
+theorem μ_kl : μ ns 4 g d = inTree g ((g 23).toNat + 1) (2 * phB + 2) := by simp [μ]
+theorem μ_kn : μ ns 5 g d = inTree g ((g 23).toNat + 1) (2 * phB + 2) := by simp [μ]
+theorem μ_kf : μ ns 6 g d = inTree g ((g 23).toNat + 1) (2 * phB + 1) := by simp [μ]
+theorem μ_ka : μ ns 7 g d = inTree g ((g 23).toNat + 1) (2 * phB) := by simp [μ]
+theorem μ_rd : μ ns 8 g d = inTree g ((g 23).toNat + 1) (7 * phB + desc ((g 22).toNat - (g 27).toNat) 9) := by
+  simp [μ]
+theorem μ_rt : μ ns 17 g d = inTree g ((g 23).toNat + 1) (6 * phB) := by simp [μ]
+theorem μ_cl : μ ns 18 g d = inTree g ((g 23).toNat + 1) (4 * phB + 4 * (2 ^ 64 - (g 22).toNat)) := by
+  simp [μ]
+theorem μ_cc : μ ns 19 g d = inTree g ((g 23).toNat + 1) (4 * phB + 4 * (2 ^ 64 - (g 22).toNat) + 2) := by
+  simp [μ]
+theorem μ_ca : μ ns 20 g d = inTree g ((g 23).toNat + 1) (4 * phB + 4 * (2 ^ 64 - (g 22).toNat) + 1) := by
+  simp [μ]
+theorem μ_nr : μ ns 21 g d = inTree g ((g 23).toNat + 1) (3 * phB + desc ((g 22).toNat - (g 27).toNat) 9) := by
+  simp [μ]
+theorem μ_zd : μ ns 30 g d = inTree g 0 (3 * phB + desc ((g 22).toNat - (g 27).toNat) 9) := by simp [μ]
+theorem μ_z : μ ns 39 g d = inTree g 0 (2 * phB + 4 * (2 ^ 64 - endIdx ns (g 20).toNat (g 19)) + 3) := by
+  simp [μ]
+theorem μ_zl : μ ns 40 g d = inTree g 0 (2 * phB + 4 * (2 ^ 64 - endIdx ns (g 20).toNat (g 19)) + 2) := by
+  simp [μ]
+theorem μ_za : μ ns 41 g d = inTree g 0 (2 * phB + 4 * (2 ^ 64 - endIdx ns (g 20).toNat (g 25)) + 3) := by
+  simp [μ]
+
+theorem μ_rx {j : Nat} (hj : j < 8) :
+    μ ns (9 + j) g d = inTree g ((g 23).toNat + 1) (7 * phB + desc ((g 29).toNat - j) (8 - j)) := by
+  unfold μ
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem μ_nx {j : Nat} (hj : j < 8) :
+    μ ns (22 + j) g d = inTree g ((g 23).toNat + 1) (3 * phB + desc ((g 29).toNat - j) (8 - j)) := by
+  unfold μ
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem μ_zx {j : Nat} (hj : j < 8) :
+    μ ns (31 + j) g d = inTree g 0 (3 * phB + desc ((g 29).toNat - j) (8 - j)) := by
+  unfold μ
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+end
+
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs)
   (ns : List (Option Node))
@@ -120,7 +223,36 @@ theorem at_node [Host] {k : Nat} {S : Nat} {j : Nat} {c : Cut2} {P : (Nat → Bi
 
 theorem fact_f : fact rt σ0 m0 fs ns 0 = PF rt σ0 m0 fs ns := rfl
 theorem fact_fo : fact rt σ0 m0 fs ns 1 = PFo rt σ0 m0 fs ns := rfl
+theorem fact_zc : fact rt σ0 m0 fs ns 2 = PZc rt σ0 m0 fs ns := rfl
 theorem fact_zr : fact rt σ0 m0 fs ns 3 = PZr rt σ0 m0 fs ns := rfl
+theorem fact_kl : fact rt σ0 m0 fs ns 4 = PKey rt σ0 m0 fs ns true := rfl
+theorem fact_kn : fact rt σ0 m0 fs ns 5 = PKey rt σ0 m0 fs ns false := rfl
+theorem fact_kf : fact rt σ0 m0 fs ns 6 = PKf rt σ0 m0 fs ns := rfl
+theorem fact_ka : fact rt σ0 m0 fs ns 7 = PKa rt σ0 m0 fs ns := rfl
+theorem fact_rd : fact rt σ0 m0 fs ns 8 = PRd rt σ0 m0 fs ns := rfl
+theorem fact_rt : fact rt σ0 m0 fs ns 17 = PRt rt σ0 m0 fs ns := rfl
+theorem fact_cl : fact rt σ0 m0 fs ns 18 = PCl rt σ0 m0 fs ns := rfl
+theorem fact_cc : fact rt σ0 m0 fs ns 19 = PCc rt σ0 m0 fs ns := rfl
+theorem fact_ca : fact rt σ0 m0 fs ns 20 = PCa rt σ0 m0 fs ns := rfl
+theorem fact_nr : fact rt σ0 m0 fs ns 21 = PNr rt σ0 m0 fs ns := rfl
+theorem fact_zd : fact rt σ0 m0 fs ns 30 = PZd rt σ0 m0 fs ns := rfl
+theorem fact_z : fact rt σ0 m0 fs ns 39 = PZ rt σ0 m0 fs ns := rfl
+theorem fact_zl : fact rt σ0 m0 fs ns 40 = PZl rt σ0 m0 fs ns := rfl
+theorem fact_za : fact rt σ0 m0 fs ns 41 = PZa rt σ0 m0 fs ns := rfl
+
+theorem fact_rx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fs ns (9 + j) = PRx rt σ0 m0 fs ns j := by
+  unfold fact
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem fact_nx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fs ns (22 + j) = PNx rt σ0 m0 fs ns j := by
+  unfold fact
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem fact_zx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fs ns (31 + j) = PZx rt σ0 m0 fs ns j := by
+  unfold fact
+  repeat rw [ite_eq_right (by omega)]
+  rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 /-- Past the table, no cut holds. -/
 theorem fact_past {j : Nat} (hj : 42 ≤ j) (g : Nat → BitVec 64) (d : MachineData) :

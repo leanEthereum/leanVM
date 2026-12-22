@@ -112,6 +112,16 @@ theorem gOf_ptr [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j r : Nat}
   rw [Env.base_eq hr]
   exact BitVec.add_zero _
 
+/-- A ghost `σ` does not give. -/
+theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) : σ.lookup j = none := by
+  induction σ with
+  | nil => rfl
+  | cons q t ih =>
+    obtain ⟨a, b⟩ := q
+    have ha : a ≠ j := h _ List.mem_cons_self
+    simp only [List.lookup_cons, show (j == a) = false from beq_eq_false_iff_ne.mpr ha.symm]
+    exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
+
 /-- A `usize`'s bytes are data memory. -/
 theorem usize_mapped {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) : Mapped d a 8 :=
   fun i hi => by rw [bytes_of_usizeAt h i hi]; rfl

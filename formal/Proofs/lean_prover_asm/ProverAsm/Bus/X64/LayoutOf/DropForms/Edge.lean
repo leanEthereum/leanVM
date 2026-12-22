@@ -129,6 +129,28 @@ theorem fresh_slice (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' 
     obtain ⟨rfl, rfl⟩ := hb2
     exact hap
 
+/-- **A node of a tree, new at a cut** `B` whose third and last region it is (born, read-only), the
+first `sz` bytes of the tree block `t`. -/
+theorem fresh_node (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {g' : Nat → BitVec 64}
+    {d : MachineData} (hk : Kept m0.dmem d.dmem) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80) {x sz : Nat}
+    (hrs : B.rs = [(17, 88), (18, 8), (x, sz)]) (hborn : B.born = [2]) (hro : B.ro = [1, 2])
+    {t : BitVec 64 × Nat} (ht : t ∈ treeBlocks ns) (hx : g' x = t.1) (hsz : 0 < sz ∧ sz ≤ t.2) :
+    Fresh2 m0 d (Out 80 (treeBlocks ns) σ0 S m0) B g' 2 := by
+  refine fresh_tree hpre hS hk (by rw [Cut.regions_get, hrs]; simp [h17])
+    (fun r hr hnr => ?_) fun r hr b n hb => ?_
+  · rw [hrs] at hr
+    rw [hro] at hnr
+    simp only [List.length_cons, List.length_nil] at hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnr
+    omega
+  · have hr2 : r = 2 := by have := regions_lt (B := B.toCut) hb; rw [hrs] at this; simp at this; omega
+    subst hr2
+    rw [Cut.regions_get, hrs] at hb
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨by rw [hborn]; simp, by rw [hro]; simp, hsz.1, t, ht, 0, by omega, by rw [hx, BitVec.add_zero]⟩
+
 end
 
 end
