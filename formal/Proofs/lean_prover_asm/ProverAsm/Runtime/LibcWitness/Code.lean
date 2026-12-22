@@ -307,15 +307,28 @@ free:
 
 /-! ## The thread pool -/
 
-/-- `POOL`'s setup: the pool at `poolArea`, its one worker's array right after it (`poolBytes`),
-the worker's `Once` word not `0` (its thread never started), both locks free, no panic pending;
-then `POOL` holds the pool, initialized. -/
+/-- `POOL`'s setup: aborts unless `TOPOLOGY` holds one performance worker and no efficiency
+worker and the pool's area (at `0x9000`) is unused (its flag, the word at `0x9400`, is `0`); else
+the pool in the area, its one worker's array right after it (`poolBytes`), the worker's `Once` word
+not `0` (its thread never started), both locks free, no panic pending; then the flag `1`, and
+`POOL` holds the pool, initialized. -/
 def pl : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_:
+  movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rdx
+  movq (%rdx), %rsi
+  subq $1, %rsi
+  movq 8(%rdx), %rdi
+  orq %rdi, %rsi
+  movq $0x9400, %rdx
+  movq (%rdx), %rdi
+  orq %rdi, %rsi
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
-  movq $0x9000, %rax ⸩
+  movq $0x9000, %rax
+  testq %rsi, %rsi
+  jne abort ⸩
 
 def pl1 : List Directive := ⸨prog|
+  movq $1, (%rdx)
   movq $0, 536(%rax)
   movq $0, 544(%rax)
   movq $0, 552(%rax)
@@ -385,12 +398,17 @@ def tlsp : List Directive :=
   .label "__tls_get_addr@PLT" :: ⸨prog|
   jmpq *__tls_get_addr@GOTPCREL(%rip) ⸩
 
+/-- `abort`: a stop entry (`stopEntries`), never stepped. -/
+def ab : List Directive := ⸨prog|
+abort:
+  retq ⸩
+
 /-! ## The program -/
 
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
   [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa,
-    oc0, oc1, oc2, dr3, oc4, tlsp]
+    oc0, oc1, oc2, dr3, oc4, tlsp, ab]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten

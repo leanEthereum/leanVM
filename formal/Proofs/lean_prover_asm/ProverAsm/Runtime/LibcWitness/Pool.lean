@@ -8,16 +8,13 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 # The thread pool's setup and dispatch meet their contracts
 
 `topologyInit_spec`: `TOPOLOGY`'s setup writes one performance worker and no efficiency worker,
-initialized; the runtime's invariant then says so (`ExtInv.topoVal`). With it, `num_threads()` is
-`1` wherever `TOPOLOGY` is initialized (`topologyAt_one`).
+initialized. `TOPOLOGY` is the program's static, not the runtime's memory: the setup's
+precondition maps it and keeps it off the stack.
 
-`poolInit_spec`: `POOL`'s setup lays the pool out in the area the runtime keeps for it while `POOL`
-is not initialized (`areaW`): both locks free, no panic pending, one worker whose thread never
-started; then `POOL` holds the pool, initialized, and the runtime gives the area up.
-
-`drain_spec`: with the counter `c` below the task count `n`, `drain` makes the one claim of
-`[c, n)` by the running worker, a tail call of the trampoline (`jmp_reg`, stepped by Kraken's
-semantics), and the trampoline's contract gives the rest; else it makes none.
+`poolInit_spec`: `POOL`'s setup aborts unless `TOPOLOGY` says one worker and the area the runtime
+keeps for the pool (`areaW`) is unused (its flag `flagW` is `0`). Else it lays the pool out in the
+area: both locks free, no panic pending, one worker whose thread never started; then it sets the
+flag, `POOL` holds the pool, initialized, and the runtime gives the area up.
 
 `wordAt_of_write`: the word a block's write leaves.
 -/
@@ -71,55 +68,81 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   bv_omega
 
-/-- The heap's state survives a change of the reserved bytes alone, the runtime keeping its bytes
-outside them, that keeps them as `ExtInv` says. -/
+/-- The heap's state survives a change below the bump word alone, the runtime keeping its bytes
+from the bump word on, if the reserved bytes are as `ExtInv` says. -/
 theorem HeapInv.ofExt {σ σ' : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h)
-    (hx : ExtInv σ' d') (hown : ∀ p, ¬ Rsv p → σ.own p → σ'.own p) (hl : σ'.live = σ.live)
-    (he : ∀ p, ¬ Rsv p → d'.get? p = d.get? p) : HeapInv σ' d' h := by
+    (hx : ExtInv σ' d') (hown : ∀ p : BitVec 64, 0x10000000 ≤ p.toNat → σ.own p → σ'.own p)
+    (hl : σ'.live = σ.live) (he : ∀ p : BitVec 64, 0x10000000 ≤ p.toNat → d'.get? p = d.get? p) :
+    HeapInv σ' d' h := by
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhi : h ≤ 0x20000000 := hi.hi
   have hb : bumpW.toNat = 0x10000000 := rfl
-  have hbr : ∀ i < 8, ¬ Rsv (bumpW + BitVec.ofNat 64 i) := fun i hi' => by
-    unfold Rsv
+  have hbr : ∀ i < 8, 0x10000000 ≤ (bumpW + BitVec.ofNat 64 i).toNat := fun i hi' => by
     rw [toNat_add_ofNat _ _ (by rw [hb]; omega), hb]
     omega
   refine ⟨hi.bump.of_agree fun i hi' => he _ (hbr i hi'), hi.lo, hi.hi, hi.al,
     fun i hi' => hown _ (hbr i hi') (hi.ownBump i hi'), fun p h1 h2 => ?_, fun b hb' => ?_, hx⟩
-  · have hr : ¬ Rsv p := by unfold Rsv; omega
+  · have hr : 0x10000000 ≤ p.toNat := by omega
     obtain ⟨ho, hm⟩ := hi.free p h1 h2
     exact ⟨hown p hr ho, by rw [he p hr]; exact hm⟩
   · rw [hl] at hb'
     obtain ⟨a1, a2, a3, a4⟩ := hi.live b hb'
     have a1' : 0x10000010 + 16 ≤ b.1.toNat := a1
-    have hr : ∀ i < 8, ¬ Rsv (b.1 - 8#64 + BitVec.ofNat 64 i) := fun i hi' => by
-      unfold Rsv
+    have hr : ∀ i < 8, 0x10000000 ≤ (b.1 - 8#64 + BitVec.ofNat 64 i).toNat := fun i hi' => by
       rw [BitVec.toNat_add, BitVec.toNat_sub]
       simp only [BitVec.toNat_ofNat]
       omega
     exact ⟨a1, a2, a3.of_agree fun i hi' => he _ (hr i hi'), fun i hi' => hown _ (hr i hi') (a4 i hi')⟩
 
+/-- A word of 8 bytes is below `2 ^ 64`. -/
+theorem WordAt.lt64 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
+  rw [← h.2]
+  unfold wordOf
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons,
+    List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, Nat.reducePow]
+  have hb := fun i => UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 i)).getD 0)
+  have := hb 0; have := hb 1; have := hb 2; have := hb 3
+  have := hb 4; have := hb 5; have := hb 6; have := hb 7
+  omega
+
+theorem eq_of_ofNat64 {v c : Nat} (hv : v < 2 ^ 64) (hc : c < 2 ^ 64)
+    (h : BitVec.ofNat 64 v = BitVec.ofNat 64 c) : v = c := by
+  have := congrArg BitVec.toNat h
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, Nat.mod_eq_of_lt hc] at this
+
+/-- `POOL`'s setup's test: `perf - 1`, `eff` and the flag or'ed together are `0` exactly when
+`perf` is `1` and the others `0`. -/
+theorem or3_eq_zero (a b c : BitVec 64) :
+    ((a - 1#64 ||| b) ||| c) = 0#64 ↔ a = 1#64 ∧ b = 0#64 ∧ c = 0#64 := by
+  rw [BitVec.or_eq_zero_iff, BitVec.or_eq_zero_iff]
+  constructor
+  · rintro ⟨⟨h1, h2⟩, h3⟩; exact ⟨by bv_omega, h2, h3⟩
+  · rintro ⟨h1, h2, h3⟩; exact ⟨⟨by bv_omega, h2⟩, h3⟩
+
+/-- The reserved bytes are none of the `n` bytes from `a`, below `0x9000`. -/
+theorem not_inRange_rsv {a p : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 0x9000) (hr : Rsv p) :
+    ¬ InRange a n p := fun hin => by
+  rw [inRange_iff (by omega)] at hin
+  unfold Rsv at hr
+  omega
+
+/-- Bytes from the bump word on are none of the `n` bytes from `a`, below it. -/
+theorem not_inRange_heap {a p : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 0x10000000)
+    (hp : 0x10000000 ≤ p.toNat) : ¬ InRange a n p := fun hin => by
+  rw [inRange_iff (by omega)] at hin
+  omega
+
 section
 variable [Host] {k S : Nat}
-
-/-- `num_threads()` is `1` wherever the runtime's invariant holds and `TOPOLOGY` is
-initialized. -/
-theorem topologyAt_one {σ : RtState} {d : DataMem} {T : Nat} (hi : wrt.Inv σ d)
-    (htopo : addrOf topologyLabel = topoW) (h : TopologyAt T d) : T = 1 := by
-  obtain ⟨_, hi⟩ := hi
-  obtain ⟨perf, eff, h1, h2, h3, rfl, -⟩ := h
-  rw [htopo] at h1 h2 h3
-  rcases hi.ext.topoVal with ⟨s, hs, hs0⟩ | ⟨g1, g2⟩
-  · exact absurd (WordAt.eq hs h3) hs0
-  · rw [WordAt.eq h1 g1, WordAt.eq h2 g2]
 
 /-- **`TOPOLOGY`'s setup meets its contract**, for the witness's runtime, with `TOPOLOGY` at
 `topoW`. -/
 theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
     TopologyInitSpec wrt S := by
-  intro σ m ⟨hpre, _, _, _, hga⟩
+  rintro σ m ⟨hpre, hmap, -, hstk, hga⟩
+  rw [htopo] at hmap hstk hga
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
   obtain ⟨h, hi⟩ := hpre.2.1
-  have hmap : Mapped m.dmem topoW 24 := fun i hi' => (hi.ext.topo i hi').2
   let env := Env.ofMachine m [(topoW, 24)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, by unfold NoWrap; decide⟩, trivial⟩
     (List.pairwise_singleton _ _)
@@ -145,49 +168,22 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
     rcases hw' with rfl | rfl | rfl <;> cases hb <;>
       exact hp' ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega, by simp at hb2 ⊢; omega⟩)
   have hk1 : Kept m.dmem st1.data.dmem := hm1.kept hwf
-  have hrsv : ∀ p, InRange topoW 24 p → σ.own p := fun p hp' => by
-    obtain ⟨e, hl⟩ := eq_add_of_inRange hp'
-    rw [e]
-    exact (hi.ext.topo _ hl).1
   have hslot : ∀ i < 8, st1.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi' =>
-    hout _ fun hr => slot_not_own hpre i hi' (hrsv _ hr)
+    hout _ fun hr => hstk _ hr (slot_scratchRet hpre.1 hi')
   refine Eventually.mono (ret1 hp (i := 21) rfl (by simp [topor]) e_topor rfl rfl rfl (by decide)
     hpc1 (stackOk_zero hpre.1) (Match.reg_eq hm hm1 rfl rfl) hslot)
     fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_⟩
-  · have hntopo : ∀ p, Rsv p → ¬ InRange topoW 24 p → st2.data.dmem.get? p = m.dmem.get? p :=
-      fun p _ hn => by rw [h3, hout p hn]
-    have hx : ExtInv σ st2.data.dmem := by
-      have rp8 : ∀ i < 4, poolW + 8#64 + BitVec.ofNat 64 i = poolW + BitVec.ofNat 64 (8 + i) :=
-        fun i _ => addr_add _ 8 i
-      have hnp : ∀ i < 16, ¬ InRange topoW 24 (poolW + BitVec.ofNat 64 i) := fun i hi' => by
-        rw [inRange_iff (by decide), toNat_add_ofNat _ _ (by simp; omega)]
-        simp
-        omega
-      have hna : ∀ i < areaBytes, ¬ InRange topoW 24 (areaW + BitVec.ofNat 64 i) := fun i hi' => by
-        have : i < 664 := hi'
-        rw [inRange_iff (by decide), toNat_add_ofNat _ _ (by simp; omega)]
-        simp
-        omega
-      refine ⟨fun i hi' => ⟨(hi.ext.topo i hi').1, by rw [h3]; exact hk1 _ (hi.ext.topo i hi').2⟩,
-        .inr ⟨by rw [h3]; exact w1, by rw [h3]; exact w2⟩, fun i hi' => ?_, fun hu i hi' => ?_⟩
-      · obtain ⟨o1, o2⟩ := hi.ext.pool i hi'
-        exact ⟨o1, by rw [h3, hout _ (hnp i hi')]; exact o2⟩
-      · obtain ⟨o1, o2⟩ := hi.ext.area (uninit_congr (fun j hj => by
-          rw [rp8 j hj, h3, hout _ (hnp _ (by omega))]) hu) i hi'
-        exact ⟨o1, by rw [h3, hout _ (hna i hi')]; exact o2⟩
-    refine ⟨(Match.saved hm hm1 hwf rfl (by decide)).trans h5, ⟨h, hi.ofExt hx (fun _ _ h => h) rfl fun p hp' => ?_⟩,
+  · have hx : ExtInv σ st2.data.dmem := hi.ext.mono (fun _ _ h => h) fun p hr => by
+      rw [h3, hout p (not_inRange_rsv (by decide) hr)]
+    refine ⟨(Match.saved hm hm1 hwf rfl (by decide)).trans h5,
+      ⟨h, hi.ofExt hx (fun _ _ h => h) rfl fun p hp' => by
+        rw [h3, hout p (not_inRange_heap (by decide) hp')]⟩,
       LiveApart.kept hpre.2.2.1 fun p hp' => by rw [h3]; exact hk1 p hp', fun p hp' => ?_,
       fun _ h => .inl h, GotSlots.frame hpre.2.2.2.2.1 fun l hl i hi' => by
-        rw [h3]; exact hout _ (by rw [← htopo]; exact hga l hl i hi')⟩
-    · rw [h3]
-      refine hout p fun hr => hp' ?_
-      rw [inRange_iff (by decide)] at hr
-      unfold Rsv
-      simp at hr
-      omega
-    · rw [h3]
-      exact hout p fun hr => hp' (.inr (.inr (.inl (by rw [htopo]; exact hr))))
+        rw [h3]; exact hout _ (hga l hl i hi')⟩
+    rw [h3]
+    exact hout p fun hr => hp' (.inr (.inr (.inl (by rw [htopo]; exact hr))))
   · unfold TopologyAt
     rw [htopo]
     refine ⟨1, 0, ?_, ?_, ?_, rfl, Nat.le_refl _⟩ <;> rw [h3]
@@ -208,44 +204,117 @@ theorem inRange_area {q : BitVec 64} (h : InRange areaW 640 q ∨ InRange (areaW
     simp at h ⊢
     omega
 
+/-- `POOL`'s setup's test, when `TOPOLOGY` holds `perf` and `eff` and the area's flag `fl`: it
+aborts unless `perf` is `1` and `eff` and `fl` are `0`; else it reaches its stores with RCX `POOL`,
+RAX the area and RDX the flag, memory unchanged. -/
+theorem poolTest (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
+    (hpool : addrOf poolLabel = poolW) {m : MachineData} {perf eff fl : Nat}
+    (hperf : WordAt m.dmem topoW 8 perf) (heff : WordAt m.dmem (topoW + 8#64) 8 eff)
+    (hfl : WordAt m.dmem flagW 8 fl) {R : MachineState → Prop}
+    (hstop : ∀ st, AtStop st → R st)
+    (cont : ∀ st, st.pc = Host.addrOf (k + off 49) → perf = 1 → eff = 0 → fl = 0 →
+      st.data.dmem = m.dmem → Saved m st.data → reg st.data .rsp = reg m .rsp →
+      reg st.data .rcx = poolW → reg st.data .rax = areaW → reg st.data .rdx = flagW →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + off 48)⟩ := by
+  have hmapT : Mapped m.dmem topoW 16 := fun i hi' => by
+    by_cases h8 : i < 8
+    · exact hperf.1 i h8
+    · have := heff.1 (i - 8) (by omega)
+      rwa [addr_add, show 8 + (i - 8) = i by omega] at this
+  let env := Env.ofMachine m [(topoW, 16), (flagW, 8)]
+  have hwf : env.WF := Env.wf_of ⟨⟨hmapT, by unfold NoWrap; decide⟩,
+      ⟨hfl.1, by unfold NoWrap; decide⟩, trivial⟩ (List.pairwise_pair.mpr (by unfold Apart; decide))
+  have hm : Match env sPl m := match_ofMachine ⟨rfl, rfl, trivial⟩ trivial
+    ⟨by simp only [Env.base_ofMachine_eq]; exact htopo.symm, trivial⟩ trivial
+    ⟨by simp [Sym.eval, Env.base_ofMachine_eq], trivial⟩
+  refine exec_then (blk hp rfl (by simp [pl])) e_pl hwf (fun _ h => nomatch h) hm
+    fun st1 hm1 hpc1 => ?_
+  have lp : env.load 0 0 8 = BitVec.ofNat 64 perf := load_of_wordAt (by
+    rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, BitVec.add_zero]; exact hperf)
+  have le : env.load 0 8 8 = BitVec.ofNat 64 eff := load_of_wordAt (by
+    rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0]; exact heff)
+  have lf : env.load 1 0 8 = BitVec.ofNat 64 fl := load_of_wordAt (by
+    rw [Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0, BitVec.add_zero]; exact hfl)
+  have hpc1 := pc_cond (P := ¬ (BitVec.ofNat 64 perf = 1#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧
+    BitVec.ofNat 64 fl = 0#64)) hpc1 (by
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+        lp, le, lf]
+      by_cases hz : (BitVec.ofNat 64 perf - 1#64 ||| BitVec.ofNat 64 eff ||| BitVec.ofNat 64 fl) = 0#64
+      · have := (or3_eq_zero _ _ _).mp hz
+        simp [this]
+      · have : ¬ (BitVec.ofNat 64 perf = 1#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧
+            BitVec.ofNat 64 fl = 0#64) := fun h => hz ((or3_eq_zero _ _ _).mpr h)
+        simp [hz, this])
+  by_cases hab : ¬ (BitVec.ofNat 64 perf = 1#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧
+    BitVec.ofNat 64 fl = 0#64)
+  · rw [ite_eq_left hab] at hpc1
+    exact .done _ (hstop _ ⟨"abort", by simp [stopEntries], hpc1⟩)
+  rw [ite_eq_right hab, nxt (i := 48) rfl] at hpc1
+  obtain ⟨h1, h2, h3⟩ := Classical.not_not.mp hab
+  refine cont st1 hpc1 (eq_of_ofNat64 (WordAt.lt64 hperf) (by decide) h1)
+    (eq_of_ofNat64 (WordAt.lt64 heff) (by decide) h2) (eq_of_ofNat64 (WordAt.lt64 hfl) (by decide) h3)
+    (hm1.dmem_eq hwf rfl) (Match.saved hm hm1 hwf rfl (by decide)) (Match.reg_eq hm hm1 rfl rfl)
+    ?_ ?_ ?_
+  · show st1.data.regs.get64 .rcx = _
+    rw [hm1.regs .rcx _ rfl]
+    simp only [Sym.eval]
+    exact hpool
+  · show st1.data.regs.get64 .rax = _
+    rw [hm1.regs .rax _ rfl]
+    simp [Sym.eval]
+  · show st1.data.regs.get64 .rdx = _
+    rw [hm1.regs .rdx _ rfl]
+    simp [Sym.eval]
+
 set_option maxHeartbeats 1000000 in
 /-- **`POOL`'s setup meets its contract**, for the witness's runtime, with `TOPOLOGY` at `topoW`
 and `POOL` at `poolW`. -/
 theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hpool : addrOf poolLabel = poolW) (hpanic : addrOf globalPanicCountLabel = panicW) :
     PoolInitSpec wrt S dtpoff := by
-  intro σ T m ⟨hpre, htop, hun, hnp, _, _, _, hga⟩
-  have hT : T = 1 := topologyAt_one hpre.2.1 htopo htop
-  subst hT
+  rintro σ T m ⟨hpre, htop, -, hnp, hmapP, -, hstkP, hga⟩
+  rw [hpool] at hmapP hstkP
+  obtain ⟨perf, eff, hperf, heff, -, hT, -⟩ := htop
+  rw [htopo] at hperf heff
   obtain ⟨h, hi⟩ := hpre.2.1
-  have harea := hi.ext.area (by unfold PoolUninit at hun; rw [hpool] at hun; exact hun)
+  have hfm : Mapped m.dmem flagW 8 := fun i hi' => (hi.ext.flag i hi').2
+  have hfown : ∀ q, InRange flagW 8 q → σ.own q := fun q hq => by
+    obtain ⟨e, hl⟩ := eq_add_of_inRange hq
+    rw [e]
+    exact (hi.ext.flag _ hl).1
+  rw [show Kraken.label! poolInitLabel = Host.addrOf (k + off 48) from lbl hp rfl]
+  refine poolTest hp htopo hpool hperf heff ⟨hfm, rfl⟩ (fun _ h => .inr h)
+    fun st1 hpc1 hp1 he0 hf0 hd1 hs1 hsp1 hrcx hrax hrdx => ?_
+  subst hp1 he0
+  obtain rfl : T = 1 := hT
+  have harea := hi.ext.area ⟨hfm, hf0⟩
   have hown : ∀ q, InRange areaW areaBytes q → σ.own q := fun q hq => by
     obtain ⟨e, hl⟩ := eq_add_of_inRange hq
     rw [e]
     exact (harea _ hl).1
-  rw [show Kraken.label! poolInitLabel = Host.addrOf (k + off 48) from lbl hp rfl]
-  refine run0 hp rfl (by simp [pl]) e_pl (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
-  simp only [PcOk] at hpc1
-  have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
-  have hs1 : Saved m st1.data := Match.saved (match_nil _) hm1 (Env.wf_nil _) rfl (by decide)
-  let env := Env.ofMachine st1.data [(poolW, 16), (areaW, areaBytes)]
-  have hwf : env.WF := Env.wf_of ⟨⟨fun i hi' => by rw [Env.ofMachine_mem0, hd1]; exact (hi.ext.pool i hi').2,
+  let env := Env.ofMachine st1.data [(poolW, 16), (areaW, areaBytes), (flagW, 8)]
+  have hwf : env.WF := Env.wf_of ⟨⟨fun i hi' => by rw [Env.ofMachine_mem0, hd1]; exact hmapP i hi',
       by unfold NoWrap; decide⟩, ⟨fun i hi' => by rw [Env.ofMachine_mem0, hd1]; exact (harea i hi').2,
-      by unfold NoWrap; decide⟩, trivial⟩ (List.pairwise_pair.mpr (by unfold Apart; decide))
-  have hm : Match env sPool st1.data := match_ofMachine ⟨rfl, rfl, trivial⟩
-    ⟨by
-      show st1.data.regs.get64 .rcx = _
-      rw [hm1.regs .rcx _ rfl]
-      simp only [Sym.eval, Env.base_ofMachine_eq]
-      exact hpool,
-     by
-      show st1.data.regs.get64 .rax = _
-      rw [hm1.regs .rax _ rfl]
-      simp [Sym.eval, Env.base_ofMachine_eq], trivial⟩ trivial trivial trivial
+      by unfold NoWrap; decide⟩, ⟨fun i hi' => by rw [Env.ofMachine_mem0, hd1]; exact hfm i hi',
+      by unfold NoWrap; decide⟩, trivial⟩
+    (List.pairwise_cons.mpr ⟨by
+      intro b hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl <;> (unfold Apart; decide),
+      List.pairwise_pair.mpr (by unfold Apart; decide)⟩)
+  have hm : Match env sPool st1.data := match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
+    ⟨by simpa [Sym.eval, Env.base_ofMachine_eq] using hrcx,
+     by simpa [Sym.eval, Env.base_ofMachine_eq] using hrax,
+     by simpa [Sym.eval, Env.base_ofMachine_eq] using hrdx, trivial⟩ trivial trivial trivial
   refine exec_at (blk hp rfl (by simp [pl1])) e_pl1 hwf (fun _ h => nomatch h) hpc1 hm
     fun st2 hm2 hpc2 => ?_
   simp only [PcOk] at hpc2
   rw [nxt (i := 49) rfl] at hpc2
+  have bf : WordAt st2.data.dmem flagW 8 1 := by
+    have := wordAt_of_write hm2 (r := 2) (o := 0) (n := 8) (v := .lit 1) rfl (by decide)
+      (by find_write) (x := 1) (by simp [Sym.eval])
+    simpa using this
   have bp : WordAt st2.data.dmem poolW 8 areaW.toNat := by
     have := wordAt_of_write hm2 (r := 0) (o := 0) (n := 8) (v := .ptr 1 0) rfl (by decide)
       (by find_write) (x := areaW.toNat) (by simp [Sym.eval, env, Env.base_ofMachine_eq])
@@ -271,60 +340,47 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
   have b648 : WordAt st2.data.dmem (areaW + BitVec.ofNat 64 648) 4 1 :=
     wordAt_of_write hm2 (r := 1) (o := 648) (n := 4) (v := .lit 1) rfl (by decide) (by find_write)
       (by simp [Sym.eval])
-  have hout : ∀ q, ¬ InRange poolW 16 q → ¬ InRange areaW areaBytes q →
+  -- Memory changes only in `POOL`, the area and the flag.
+  have hout : ∀ q, ¬ InRange poolW 16 q → ¬ InRange areaW areaBytes q → ¬ InRange flagW 8 q →
       st2.data.dmem.get? q = m.dmem.get? q := by
-    intro q h1 h2
+    intro q h1 h2 h3
     rw [hm2.get?_mem0 hwf, Env.ofMachine_mem0, hd1]
     rintro ⟨w, hw', b, sz, hb, hb1, hb2⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
-    rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hb
-    · exact h1 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega, by simp at hb2 ⊢; omega⟩)
-    · exact h1 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega, by simp at hb2 ⊢; omega⟩)
-    all_goals
+    rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hb <;>
       dsimp only at hb1 hb2
-      exact h2 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega,
-        by simp only [areaBytes]; simp at hb2 ⊢; omega⟩)
-  have hk2 : Kept m.dmem st2.data.dmem := fun q hq => hm2.kept hwf q (by rw [Env.ofMachine_mem0, hd1]; exact hq)
-  have hpown : ∀ q, InRange poolW 16 q → σ.own q := fun q hq => by
-    obtain ⟨e, hl⟩ := eq_add_of_inRange hq
-    rw [e]
-    exact (hi.ext.pool _ hl).1
+    all_goals first
+      | exact h1 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega, by simp at hb2 ⊢; omega⟩)
+      | exact h2 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega,
+          by simp only [areaBytes]; simp at hb2 ⊢; omega⟩)
+      | exact h3 ((inRange_iff (by decide)).mpr ⟨by simp at hb1 ⊢; omega, by simp at hb2 ⊢; omega⟩)
+  have hk2 : Kept m.dmem st2.data.dmem := fun q hq =>
+    hm2.kept hwf q (by rw [Env.ofMachine_mem0, hd1]; exact hq)
+  -- What the setup writes is neither the return address nor a GOT slot.
+  have hnotW : ∀ q, (scratchRet m S q ∨ ∃ l ∈ runtimeSyms, ∃ i < 8, q = gotAddr l + BitVec.ofNat 64 i) →
+      st2.data.dmem.get? q = m.dmem.get? q := by
+    intro q hq
+    have hno : ¬ σ.own q := by
+      rcases hq with hq | ⟨l, hl, i, hi', rfl⟩
+      · exact hpre.2.2.2.1 q hq
+      · exact (hpre.2.2.2.2.1.1 l hl).2.2 i hi'
+    refine hout q (fun hr => ?_) (fun hr => hno (hown q hr)) (fun hr => hno (hfown q hr))
+    rcases hq with hq | ⟨l, hl, i, hi', rfl⟩
+    · exact hstkP q hr hq
+    · exact hga l hl i hi' (by rw [hpool]; exact hr)
   have hslot : ∀ i < 8, st2.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi' =>
-    hout _ (fun hr => slot_not_own hpre i hi' (hpown _ hr))
-      (fun hr => slot_not_own hpre i hi' (hown _ hr))
+    hnotW _ (.inl (slot_scratchRet hpre.1 hi'))
   refine Eventually.mono (ret1 hp (i := 50) rfl (by simp [plr]) e_plr rfl rfl rfl (by decide) hpc2
-    (stackOk_zero hpre.1) ((Match.reg_eq hm hm2 rfl rfl).trans
-      (Match.reg_eq (match_nil _) hm1 rfl rfl)) hslot) fun st3 ⟨h1, h2, h3, _, h5⟩ => .inl ⟨h1, h2, ?_⟩
+    (stackOk_zero hpre.1) ((Match.reg_eq hm hm2 rfl rfl).trans hsp1) hslot)
+    fun st3 ⟨h1, h2, h3, _, h5⟩ => .inl ⟨h1, h2, ?_⟩
   have hs3 : Saved m st3.data := hs1.trans ((Match.saved hm hm2 hwf rfl (by decide)).trans h5)
-  have hR : ∀ q, InRange poolW 16 q ∨ InRange areaW areaBytes q → Rsv q := fun q hq => by
-    unfold Rsv
-    have e1 : poolW.toNat = 0x8800 := rfl
-    have e2 : areaW.toNat = 0x9000 := rfl
-    rcases hq with hq | hq <;> rw [inRange_iff (by decide)] at hq
-    · omega
-    · have : q.toNat < areaW.toNat + 664 := hq.2
-      omega
-  have hnotA : ∀ q, q.toNat < 0x9000 → ¬ InRange areaW areaBytes q := fun q hq hr => by
+  have hnotA : ∀ q : BitVec 64, (q.toNat < 0x9000 ∨ 0x9298 ≤ q.toNat) →
+      ¬ InRange areaW areaBytes q := fun q hq hr => by
     rw [inRange_iff (by decide)] at hr
-    simp at hr
+    simp [areaBytes] at hr
     omega
-  have hnotP : ∀ q, q.toNat < 0x8800 → ¬ InRange poolW 16 q := fun q hq hr => by
-    rw [inRange_iff (by decide)] at hr
-    simp at hr
-    omega
-  have htopoA : ∀ i < 24, (topoW + BitVec.ofNat 64 i).toNat < 0x8800 := fun i hi' => by
-    rw [toNat_add_ofNat _ _ (by simp; omega)]
-    simp
-    omega
-  have htopoS : ∀ i < 24, st3.data.dmem.get? (topoW + BitVec.ofNat 64 i) =
-      m.dmem.get? (topoW + BitVec.ofNat 64 i) := fun i hi' => by
-    rw [h3, hout _ (hnotP _ (htopoA i hi')) (hnotA _ (by have := htopoA i hi'; omega))]
-  have hpoolA : ∀ i < 16, (poolW + BitVec.ofNat 64 i).toNat < 0x9000 := fun i hi' => by
-    rw [toNat_add_ofNat _ _ (by simp; omega)]
-    simp
-    omega
-  -- `GLOBAL_PANIC_COUNT` is outside `POOL` and the pool's area.
+  -- `GLOBAL_PANIC_COUNT` is outside `POOL`, the pool's area and the flag.
   have hpanicS : ∀ i < 8, st3.data.dmem.get? (panicW + BitVec.ofNat 64 i) =
       m.dmem.get? (panicW + BitVec.ofNat 64 i) := fun i hi' => by
     have e : (panicW + BitVec.ofNat 64 i).toNat = 0x9800 + i := by
@@ -332,20 +388,13 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
       simp
     rw [h3]
     exact hout _ (fun hr => by rw [inRange_iff (by decide), e] at hr; simp at hr; omega)
-      (fun hr => by rw [inRange_iff (by decide), e] at hr; simp [areaBytes] at hr; omega)
+      (hnotA _ (by omega)) (fun hr => by rw [inRange_iff (by decide), e] at hr; simp at hr; omega)
   let σ' : RtState := ⟨fun x => σ.own x ∧ ¬ InRange areaW areaBytes x, σ.live⟩
   have hx : ExtInv σ' st3.data.dmem := by
-    refine ⟨fun i hi' => ⟨⟨(hi.ext.topo i hi').1, hnotA _ (by have := htopoA i hi'; omega)⟩,
-      by rw [htopoS i hi']; exact (hi.ext.topo i hi').2⟩, ?_,
-      fun i hi' => ⟨⟨(hi.ext.pool i hi').1, hnotA _ (hpoolA i hi')⟩,
-        by rw [h3]; exact hk2 _ (hi.ext.pool i hi').2⟩, fun hu => ?_⟩
-    · rcases hi.ext.topoVal with ⟨s0, hs0, hs00⟩ | ⟨g1, g2⟩
-      · exact .inl ⟨s0, hs0.of_agree fun i hi' => by
-          rw [addr_add, htopoS _ (by omega)], hs00⟩
-      · exact .inr ⟨g1.of_agree fun i hi' => htopoS _ (by omega),
-          g2.of_agree fun i hi' => by rw [addr_add, htopoS _ (by omega)]⟩
-    · obtain ⟨s0, hs0, hs00⟩ := hu
-      exact absurd (WordAt.eq hs0 (by rw [h3]; exact bo)) hs00
+    refine ⟨fun i hi' => ⟨⟨(hi.ext.flag i hi').1, hnotA _ (by
+      rw [toNat_add_ofNat _ _ (by simp; omega)]; simp; omega)⟩,
+      by rw [h3]; exact hk2 _ (hfm i hi')⟩, fun hu => ?_⟩
+    exact absurd (WordAt.eq hu (by rw [h3]; exact bf)) (by decide)
   have hin : ∀ q, PoolMem areaW (areaW + 640#64) 1 st3.data.dmem q → InRange areaW areaBytes q := by
     intro q hq
     rcases hq with hq | hq | ⟨i, hi', hw0, -⟩
@@ -356,16 +405,19 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
           areaW + BitVec.ofNat 64 648 := by decide
       rw [e, h3] at hw0
       exact absurd (WordAt.eq hw0 b648) (by decide)
-  -- The GOT slots are neither `POOL` (`hga`) nor the pool's area (the runtime's).
   have hgot : GotSlots σ' st3.data.dmem := by
     obtain ⟨hg1, hg2⟩ := hpre.2.2.2.2.1
     refine GotSlots.frame ⟨fun l hl => ⟨(hg1 l hl).1, (hg1 l hl).2.1,
       fun i hi' ho => (hg1 l hl).2.2 i hi' ho.1⟩, hg2⟩ fun l hl i hi' => ?_
     rw [h3]
-    exact hout _ (by rw [← hpool]; exact hga l hl i hi')
-      fun hr => (hg1 l hl).2.2 i hi' (hown _ hr)
-  refine ⟨σ', areaW, areaW + 640#64, fun _ => 0, ⟨hs3, ⟨h, hi.ofExt hx (fun p hp' ho => ⟨ho, fun hr => hp' (hR p (.inr hr))⟩)
-    rfl fun p hp' => by rw [h3]; exact hout p (fun hr => hp' (hR p (.inl hr))) (fun hr => hp' (hR p (.inr hr)))⟩,
+    exact hnotW _ (.inr ⟨l, hl, i, hi', rfl⟩)
+  have hheap : ∀ p : BitVec 64, 0x10000000 ≤ p.toNat → st3.data.dmem.get? p = m.dmem.get? p :=
+    fun p hp' => by
+      rw [h3]
+      exact hout p (not_inRange_heap (by decide) hp') (not_inRange_heap (by decide) hp')
+        (not_inRange_heap (by decide) hp')
+  refine ⟨σ', areaW, areaW + 640#64, fun _ => 0, ⟨hs3, ⟨h, hi.ofExt hx
+      (fun p hp' ho => ⟨ho, not_inRange_heap (by decide) hp'⟩) rfl hheap⟩,
     LiveApart.kept (σ := σ') ⟨fun b hb i hi' ⟨ho, _⟩ => hpre.2.2.1.1 b hb i hi' ho,
       hpre.2.2.1.2.1, hpre.2.2.1.2.2⟩ (fun p hp' => by rw [h3]; exact hk2 p hp'), fun p hp' => ?_,
     fun _ h => .inl h.1, hgot⟩,
@@ -373,7 +425,7 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
   · have hno : ¬ σ.own p := fun h => hp' (.inl h)
     rw [h3]
     exact hout p (fun hr => hp' (.inr (.inr (.inl (by rw [hpool]; exact hr)))))
-      (fun hr => hno (hown p hr))
+      (fun hr => hno (hown p hr)) (fun hr => hno (hfown p hr))
   · unfold PoolAt
     rw [hpool]
     refine ⟨by rw [h3]; exact bp, by rw [h3]; exact bo, fun i hi' => ?_, by unfold NoWrap; decide,
