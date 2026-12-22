@@ -86,20 +86,6 @@ def Pe (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
 def Ph (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g _ => Slice m0 g ∧ (g 18).toNat < (g 3).toNat ∧ g 20 = g 5 + g 18 ∧ g 21 = g 4 + g 18
 
-/-- **An element of a slice**: the byte at `i < len` is data memory, does not wrap and is apart from
-the frame. -/
-theorem elem_ok {m0 d : MachineData} {base g17 : BitVec 64} {len i : Nat}
-    (hm : Mapped m0.dmem base len) (hk : Kept m0.dmem d.dmem) (nw : NoWrap base len)
-    (ap : Apart g17 8 base len) (hi : i < len) :
-    Mapped d.dmem (base + BitVec.ofNat 64 i) 1 ∧ NoWrap (base + BitVec.ofNat 64 i) 1 ∧
-      Apart (base + BitVec.ofNat 64 i) 1 g17 8 := by
-  refine ⟨(hm.shift (o := i) (n' := 1) (by omega)).of_kept hk,
-    NoWrap.shift nw (by omega) (by omega), ?_⟩
-  unfold Apart at ap ⊢
-  unfold NoWrap at nw
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
-
 /-- **The next elements are new regions.** -/
 theorem fresh_elems {m0 d : MachineData} {g' : Nat → BitVec 64} (hs : Slice m0 g')
     (hk : Kept m0.dmem d.dmem) (hlt : (g' 18).toNat < (g' 3).toNat)

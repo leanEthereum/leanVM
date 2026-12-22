@@ -89,6 +89,21 @@ theorem _root_.NativeRustcX64.NoWrap.shift {a : BitVec 64} {n : Nat} (h : NoWrap
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
+/-- **An element of a slice**: the byte at `i < len` of data memory that was data memory at `m0`
+is data memory later, does not wrap and is apart from a range `g17` apart from the slice. Slices of
+runtime length are not regions; their elements are. -/
+theorem elem_ok {m0 d : MachineData} {base g17 : BitVec 64} {len i m : Nat}
+    (hm : Mapped m0.dmem base len) (hk : Kept m0.dmem d.dmem) (nw : NoWrap base len)
+    (ap : Apart g17 m base len) (hi : i < len) :
+    Mapped d.dmem (base + BitVec.ofNat 64 i) 1 ∧ NoWrap (base + BitVec.ofNat 64 i) 1 ∧
+      Apart (base + BitVec.ofNat 64 i) 1 g17 m := by
+  refine ⟨(hm.shift (o := i) (n' := 1) (by omega)).of_kept hk,
+    NoWrap.shift nw (by omega) (by omega), ?_⟩
+  unfold Apart at ap ⊢
+  unfold NoWrap at nw
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
 variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A pointer's value**: the region's base and the offset. -/
