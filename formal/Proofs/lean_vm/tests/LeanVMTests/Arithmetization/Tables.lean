@@ -10,7 +10,7 @@ import LeanVM.Arithmetization.Tables.Deref
 import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
-import LeanVM.Parameters.MulN
+import Common.Generator.MulN
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.GetElemDecide
 import LeanVM.Parameters.Field

@@ -12,6 +12,7 @@ The sliced buffers of `block` hold, bit `b` of word `8j + w`, position `j` of in
 * `sliceIn_sliced`: the input state, sliced;
 * `linear_at`: `positions::linear` at a position, θ's sum of the source and two column parities;
 * `linearB_sliced`, `chiIota_sliced`: the linear map and χ then ι of a round, on sliced states;
+* `linearB_congr`, `chi_congr`, `iota_congr`: a round reads only the buffers' `12800` words;
 * `states_sliced`, `image_sliced`: round `r`'s state is `r` rounds of Keccak-f of each instance,
   its stored image the state χ is applied to (the input for `r = 0`);
 * `commitRows_eq`: a commit's rows are lanes of a segment's starting state.
@@ -219,6 +220,35 @@ theorem iota_at (round : Nat) (st : Buf) {j w : Nat} (hw : w < 8) :
   by_cases hj : j < 64
   · rw [rcBit_eq _ hj]
   · simp [hj]
+
+/-! ## A round reads only the buffers' `12800` words -/
+
+theorem eq_slice {k : Nat} (hk : k < 12800) : ∃ j w, j < 1600 ∧ w < 8 ∧ k = 8 * j + w :=
+  ⟨k / 8, k % 8, by omega, by omega, by omega⟩
+
+/-- The linear map's words are those of the state's first `12800` words, whatever `u` holds. -/
+theorem linearB_congr {st st' : Buf} (h : ∀ k < 12800, st k = st' k) (u u' : Buf) {k : Nat}
+    (hk : k < 12800) : linearB st u k = linearB st' u' k := by
+  obtain ⟨j, w, hj, hw, rfl⟩ := eq_slice hk
+  have hs := @rhoPiSrc_lt j
+  simp only [linearB, show (8 * j + w) / 8 = j by omega, show (8 * j + w) % 8 = w by omega]
+  rw [linear_at _ _ _ _ hj, linear_at _ _ _ _ hj]
+  simp (disch := omega) only [xorW, colXor_xorW, words, h]
+
+/-- χ's words are those of `u`'s first `12800` words, whatever the state holds. -/
+theorem chi_congr {u u' : Buf} (h : ∀ k < 12800, u k = u' k) (st st' : Buf) {k : Nat}
+    (hk : k < 12800) : chi u st k = chi u' st' k := by
+  obtain ⟨j, w, hj, hw, rfl⟩ := eq_slice hk
+  have h1 := keccakAlong_lt 1 hj
+  have h2 := keccakAlong_lt 2 hj
+  rw [chi_at _ _ hj hw, chi_at _ _ hj hw]
+  simp (disch := omega) only [h]
+
+/-- ι's words are those of the state's first `12800` words. -/
+theorem iota_congr {st st' : Buf} (h : ∀ k < 12800, st k = st' k) (round : Nat) {k : Nat}
+    (hk : k < 12800) : iota round st k = iota round st' k := by
+  obtain ⟨j, w, hj, hw, rfl⟩ := eq_slice hk
+  rw [iota_at _ _ hw, iota_at _ _ hw, h _ hk]
 
 /-- **χ then ι of a round on sliced states.** -/
 theorem chiIota_sliced {u st : Buf} {a : Nat → KeccakState}

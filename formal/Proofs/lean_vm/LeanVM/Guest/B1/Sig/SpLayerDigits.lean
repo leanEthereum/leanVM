@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.SharedSpl
 public import LeanVM.Guest.B1.Sig.SpRows
 import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.CoreLemmas
 import Mathlib.Tactic.IntervalCases

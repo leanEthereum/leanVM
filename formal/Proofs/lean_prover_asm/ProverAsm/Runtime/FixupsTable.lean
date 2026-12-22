@@ -87,12 +87,14 @@ the fixups' `Vec` (its buffer `fp` at `o + 320`, its length at `o + 328`) holds 
 overlay's table at `o + 408` holds `s.overlay` (`RawTable.Rep`); table `tb`'s `Rows` has its
 chunks' buffer `cp tb` at `o + 56 + 32·tb` and their count `nch tb` at `o + 64 + 32·tb`; fixup `i`'s
 count is at `addr i` and its cell is in the overlay; and `l` lists, in the fixups' order, each
-count's address and its cell's delta. -/
+count's address and its cell's delta. The fixups' buffer lies below `2 ^ 63` (an allocation of at
+most `isize::MAX` bytes at a user address). -/
 structure SegFixupsAt (d : DataMem) (o : BitVec 64) (s : Segment) (fp ctrl : BitVec 64)
     (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat) (addr : Nat → BitVec 64)
     (l : List (BitVec 64 × Nat)) : Prop where
   vecPtr : WordAt d (o + 320#64) 8 fp.toNat
   vecLen : WordAt d (o + 328#64) 8 s.fixups.size
+  fpLow : fp.toNat + 12 * s.fixups.size < 2 ^ 63
   fixup : ∀ i (h : i < s.fixups.size), FixupAt d (fp + BitVec.ofNat 64 (12 * i)) s.fixups[i]
   table : RawTableAt d (o + 408#64) ctrl t
   rep : t.Rep s.overlay
@@ -152,7 +154,7 @@ theorem SegFixupsAt.of_agree {d d' : DataMem} {o : BitVec 64} {s : Segment} {fp 
     fun p hp ↦ hag p (.inl hp)
   have htab : ∀ p, InRange (o + 408#64) 32 p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (.inr (.inl hp))
-  refine ⟨h.vecPtr.agree_in0 (by omega) (by decide) hvec, ?_, fun i hi ↦ ?_, ⟨?_, ?_, ?_,
+  refine ⟨h.vecPtr.agree_in0 (by omega) (by decide) hvec, ?_, h.fpLow, fun i hi ↦ ?_, ⟨?_, ?_, ?_,
     fun j hj ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_⟩, h.rep, fun tb htb ↦ ?_, fun i hi ↦ ?_, h.cell,
     h.list⟩
   · have := WordAt.agree_in (off := 8) (by

@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Protocol.Extraction.Defs
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The halting search, proved

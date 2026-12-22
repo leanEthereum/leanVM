@@ -1,5 +1,5 @@
 /-
-  Common.Generator.Generator (a copy of lean_vm's `LeanVM.Parameters.Generator`)
+  Common.Generator.Generator
 
   The order of the generator `g = x` of `K^×` (`Spec.Field`): a kernel-checked
   certificate, and what exponent addressing needs of it.

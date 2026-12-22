@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Bits.GPower
 import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.CoreData
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.ValRef

@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Field" "_RNvXs1g_NtCskADBYZwJmSU_4core3fmtRNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NtB6_5Debug3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" "Gf264x3F192Fmt"
+ingest_x64_prover "Field" "_RNvXs1g_NtCskADBYZwJmSU_4core3fmtRNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NtB6_5Debug3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" "Gf264x3F192Fmt" "Gf264x3F192Fmt"

@@ -1,5 +1,5 @@
 /-
-  Common.Generator.PowN (a copy of lean_vm's `LeanVM.Parameters.PowN`)
+  Common.Generator.PowN
 
   The power of `K` on words in `ℕ`, for the kernel.
 -/

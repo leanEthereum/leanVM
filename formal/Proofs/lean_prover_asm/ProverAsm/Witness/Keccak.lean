@@ -25,7 +25,7 @@ meets them: that is the machine proofs' witness.
 
 namespace ProverAsm.Witness.Keccak
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Keccak XmssAsm.Witness
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Keccak XmssAsm.Witness
 open ProverAsm.Runtime.Witness (store get?_store get?_store_in get?_store_out wordAt_store_self
   wordAt_store_other)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash

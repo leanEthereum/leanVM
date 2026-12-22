@@ -3,7 +3,7 @@ module
 public import LeanVM.Prover.Witness
 public import LeanVM.Prover.ExecuteSound
 import LeanVM.Protocol.Extraction.Run
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # What the executor's execution gives the prover's replay

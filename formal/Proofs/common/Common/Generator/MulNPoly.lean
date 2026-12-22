@@ -1,5 +1,5 @@
 /-
-  Common.Generator.MulNPoly (a copy of lean_vm's `LeanVM.Parameters.MulNPoly`)
+  Common.Generator.MulNPoly
 
   Integers as polynomials over `ℕ` evaluated at `256`, and the carry-less product's bits as their
   columns' parities.

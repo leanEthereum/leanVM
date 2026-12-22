@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Execute" "_RNvMs1_NtCs3BTM885nGDo_9hashbrown3mapINtB5_7HashMapymINtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE6insertB1I_" "ExecuteFoldInsert"
+ingest_x64_prover "Execute" "_RNvMs1_NtCs3BTM885nGDo_9hashbrown3mapINtB5_7HashMapymINtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4FoldEE6insertB1I_" "ExecuteFoldInsert" "ExecuteFoldInsert"

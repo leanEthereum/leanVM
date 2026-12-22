@@ -44,7 +44,8 @@ namespace ProverAsm.Witness.X64.Tramp
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Witness.X64.Lanes
 open ProverAsm.Model.KeccakGkr.Witness (sliceIn linearB chi iota)
-open ProverAsm.Statement.Keccak (linearStack linearTables rcLabel rcBytes tableAlign)
+open ProverAsm.Statement.Keccak (linearStack linearTables rcLabel rcBytes)
+open ProverAsm.Statement (tableAlign)
 
 @[expose] public section
 

@@ -124,8 +124,8 @@ theorem ofNat_eq_iff {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 theorem elemA_eval [Kraken.Labels] (env : Env) : elemA.eval env = env.vars 21 + env.vars 40 * 48#64 := by
   show env.vars 21 + (env.vars 40 + env.vars 40 * 2#64) <<< shiftCount .W64 4#64 = _
   have : shiftCount .W64 4#64 = 4 := by decide
-  rw [this, BitVec.shiftLeft_eq_mul_twoPow, BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add]
-  rfl
+  rw [this, BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 4 = 16#64 by decide,
+    BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add, show 16#64 + 2#64 * 16#64 = 48#64 by decide]
 
 theorem ofNat_mul48 (i : Nat) : BitVec.ofNat 64 (48 * i) = BitVec.ofNat 64 i * 48#64 := by
   apply BitVec.eq_of_toNat_eq

@@ -41,17 +41,22 @@ def check (h cut rowW leafW r : Nat) (positions : List Nat) (bad : List (List UI
 -- A wrong row of an opened group (leaf `8`, the sibling of position `9`) changes the opening.
 #guard !check 6 2 2 4 2 [9, 1, 10, 3, 33, 9] fun rows ↦ rows.set 4 ((rows.getD 4 []).set 0 1)
 
+/-- A permutation for the large tree, Keccak's first round only: the builder and the opening are
+generic in the permutation, which the trees above run in full, and a tree of `2^12` leaves hashes
+it `2^13` times over, twice. -/
+def round1 (a : KeccakState) : KeccakState := Keccak.round a (keccakRC.getD 0 0)
+
 /-- The tree of `2^12` one-word leaves built from blocks of `2^10` absorbed out of order, cut at
-`CUT`, opened at `positions`: whether it is `openingBytes`. -/
+`CUT`, opened at `positions`: whether it is `openingBytes`, for the permutation `round1`. -/
 def checkBuilt (positions : List Nat) : Bool :=
   let rows := fun k ↦ (List.range (2 ^ 10)).map fun i ↦ (rowK 1 (k * 2 ^ 10 + i)).flatMap K.toBytes
-  let st := Builder.absorbAll keccakF1600 10 rows [3, 1, 0, 2] (Builder.new (2 ^ 12) 1 1 1 4)
+  let st := Builder.absorbAll round1 10 rows [3, 1, 0, 2] (Builder.new (2 ^ 12) 1 1 1 4)
   match st.finish with
   | none => false
   | some t =>
     let groupRows := (t.groupPositions positions).map fun q ↦ (rowK 1 q).flatMap K.toBytes
-    t.cut == 4 && t.opening keccakF1600 positions 1 1 groupRows (rowK 1) ==
-      (Id.run (buildTreeM (m := Id) keccakF1600 12 (word 1 1))).openingBytes 1 positions
+    t.cut == 4 && t.opening round1 positions 1 1 groupRows (rowK 1) ==
+      (Id.run (buildTreeM (m := Id) round1 12 (word 1 1))).openingBytes 1 positions
 
 #guard checkBuilt [4095, 7, 2048, 7, 15, 16]
 
