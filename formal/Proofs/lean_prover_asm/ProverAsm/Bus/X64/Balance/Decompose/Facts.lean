@@ -81,9 +81,9 @@ def PSide (s : Nat)
         ∃ L, Blocks σ0 m0 σ d L ∧ ClaimsIn d.dmem L g cs ∧ (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 
-/-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms still `BusForm::new`'s. -/
+/-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms, if a side, still `BusForm::new`'s. -/
 def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun _ _ L g d => SideOk d.dmem L (g (78 + s))
+  PSide rt S σ0 m0 a s fun _ _ L g d => s < 3 → SideOk d.dmem L (g (78 + s))
 
 /-- **The blocks loop's facts at block `b` of side `s`**: `b` a block (ghost 81), its address (85) `b` blocks
 into the side's (57 + 7 s); `ζ`'s length the layout's `μ`; `owners[s]`' buffer and length (88, 89), its entries
@@ -128,7 +128,7 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
     by rwa [List.append_nil], Lo, hbl,
-    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, hsd 0 (by decide)⟩
+    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
