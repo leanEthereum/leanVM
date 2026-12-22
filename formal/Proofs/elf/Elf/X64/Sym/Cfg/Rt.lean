@@ -78,7 +78,7 @@ theorem fresh2_handed {S : Nat} {σ σ' : RtState} {d1 d2 m0 : MachineData}
       (B.regions g')[r2]? = some (b2, n2) →
       0 < n2 ∧ Mapped d1.dmem b2 n2 ∧ ∀ j < n2, ¬σ.own (b2 + BitVec.ofNat 64 j)) :
     Fresh2 m0 d2 Out B g' p := by
-  refine fresh2_new hlen hborn hb hH.1 hH.2.1 (fun r2 b2 n2 hne hb2 => ?_) (fun i hi => ?_)
+  refine fresh2_new hlen hborn hb hH.1 hH.2.1 (fun r2 b2 n2 hne hb2 _ => ?_) (fun i hi => ?_)
   · obtain ⟨hn2, hmap2, hnotown⟩ := hreg r2 b2 n2 hne hb2
     refine Classical.byContradiction fun hap => ?_
     obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap

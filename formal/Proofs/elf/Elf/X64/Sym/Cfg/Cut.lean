@@ -45,17 +45,21 @@ structure Cut where
   aliases : List (Sym × Nat × Int) := []
   /-- The directive after the call that walks from the cut reach. -/
   ret : Nat := 0
+  /-- The read-only regions (indices): the walks from the cut never write them, and they may
+  overlap each other. -/
+  ro : List Nat := []
 
 /-- The cut's symbolic state. -/
 def Cut.S (c : Cut) : SState :=
-  { init (c.rs.map (·.2)) c.regs [] c.bounds c.aliases with known := c.words, vregs := c.vregs }
+  { init (c.rs.map (·.2)) c.regs [] c.bounds c.aliases with
+    known := c.words, vregs := c.vregs, roRegions := c.ro }
 
 def Cut.regions (c : Cut) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
   c.rs.map fun p => (g p.1, p.2)
 
 /-- The cut's environment at `d`, ghosts `g`. -/
 def Cut.env (c : Cut) (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
-  Env.ofMachine d (c.regions g) g ret
+  { Env.ofMachine d (c.regions g) g ret with roRegions := c.ro }
 
 def sizeAt (c : Cut) (r : Nat) : Nat := ((c.rs[r]?).map (·.2)).getD 0
 
@@ -110,7 +114,7 @@ theorem Cut.match_of [Kraken.Labels] {c : Cut} {g : Nat → BitVec 64} {d : Mach
     (hv : ∀ p ∈ c.vregs, VecOk (c.env g d ret) p.2 (d.zmms.get512 p.1))
     (hb : ∀ p ∈ c.bounds, (p.1.eval (c.env g d ret)).toNat < p.2) :
     Match (c.env g d ret) c.S d :=
-  { match_ofMachine (labels := []) (regionsOk_map c.rs g) (allOf_of_forall hr)
+  { match_ofMachine_ro (ro := c.ro) (labels := []) (regionsOk_map c.rs g) (allOf_of_forall hr)
       trivial (allOf_of_forall hb) (allOf_of_forall ha) with
     known := hk
     vregs := fun r ls h => hv (r, ls) (vlookup_mem h) }
@@ -347,12 +351,19 @@ def inherits (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) : Bo
   (List.range p).all fun r1 => (List.range p).all fun r2 =>
     r1 == r2 || rmap σ ex A B r1 != rmap σ ex A B r2
 
+/-- `B`'s read-only regions include those `A`'s inherited ones are. -/
+def roOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) : Bool :=
+  (List.range p).all fun r => match rmap σ ex A B r with
+    | some r' => !A.ro.contains r' || B.ro.contains r
+    | none => false
+
 /-- `B`'s regions from `p` on, its fresh ones, are mapped in `m0`, do not wrap and are apart from
-the others. -/
+the others unless both are read-only. -/
 def Fresh (m0 : MachineData) (B : Cut) (g' : Nat → BitVec 64) (p : Nat) : Prop :=
   ∀ r, p ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) →
     Mapped m0.dmem b n ∧ NoWrap b n ∧
-    ∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2
+    ∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) →
+      Apart b n b2 n2
 
 theorem fresh_none {m0 : MachineData} {B : Cut} {g' : Nat → BitVec 64} {p : Nat}
     (h : B.rs.length ≤ p) : Fresh m0 B g' p := by
@@ -434,11 +445,22 @@ theorem inherits_spec {p : Nat} (h : inherits σ ex A B p = true) :
     simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at this
     exact this.resolve_left hne
 
+omit [Kraken.Labels] in
+theorem roOk_spec {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut} {p r r' : Nat}
+    (h : roOk σ ex A B p = true) (hr : r < p) (hm : rmap σ ex A B r = some r') (hB : r ∉ B.ro) :
+    r' ∉ A.ro := by
+  have := List.all_eq_true.mp h r (List.mem_range.mpr hr)
+  rw [hm] at this
+  simp only [Bool.or_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not,
+    decide_eq_true_eq] at this
+  exact this.resolve_right hB
+
 /-- **The regions of `B` are well formed**: the inherited ones as `A`'s, the fresh ones by
-`Fresh`. -/
-theorem wf_inherit (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WF)
+`Fresh`; the regions that are not read-only are apart from all others. -/
+theorem wf_inherit (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WFRo)
     {m0 : MachineData} (hk : Kept d.dmem d'.dmem) (hk0 : Kept m0.dmem d'.dmem) {p : Nat}
-    (hinh : inherits σ ex A B p = true) (hf : Fresh m0 B g' p) : (B.env g' d' ret').WF := by
+    (hinh : inherits σ ex A B p = true) (hro : roOk σ ex A B p = true) (hf : Fresh m0 B g' p) :
+    (B.env g' d' ret').WFRo := by
   obtain ⟨h1, h2⟩ := inherits_spec hinh
   have inh : ∀ r b n, r < p → (B.regions g')[r]? = some (b, n) →
       ∃ r' nA, rmap σ ex A B r = some r' ∧ (A.regions g)[r']? = some (b, nA) ∧ n ≤ nA := by
@@ -449,7 +471,8 @@ theorem wf_inherit (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WF
     obtain ⟨rfl, rfl⟩ := hb
     rw [sizeAt_of hB, sizeAt_of hA] at hs
     exact ⟨r', nA, hr', hA, hs⟩
-  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_, fun r1 r2 b1 b2 n1 n2 hne hb1 hb2 => ?_⟩
+  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_,
+    fun r r' b b' n n' hr hne hb hb' => ?_⟩
   · by_cases hr : r < p
     · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
       have := hwf.noWrap r' b nA hA
@@ -459,17 +482,19 @@ theorem wf_inherit (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WF
     · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
       exact hk _ (hwf.mapped r' b nA hA i (by omega))
     · exact hk0 _ ((hf r (by omega) b n hb).1 i hi)
-  · by_cases hr1 : r1 < p
-    · by_cases hr2 : r2 < p
-      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inh r1 b1 n1 hr1 hb1
-        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inh r2 b2 n2 hr2 hb2
-        have hne' : r1' ≠ r2' := fun he => h2 r1 hr1 r2 hr2 hne (by rw [hm1, hm2, he])
-        have := hwf.disjoint r1' r2' b1 b2 nA1 nA2 hne' hA1 hA2
+  · have hr : r ∉ B.ro := hr
+    by_cases hr1 : r < p
+    · by_cases hr2 : r' < p
+      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inh r b n hr1 hb
+        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inh r' b' n' hr2 hb'
+        have hne' : r1' ≠ r2' := fun he => h2 r hr1 r' hr2 hne (by rw [hm1, hm2, he])
+        have := hwf.disjointOf r1' r2' b b' nA1 nA2 (roOk_spec hro hr1 hm1 hr) hne' hA1 hA2
         omega
-      · have := (hf r2 (by omega) b2 n2 hb2).2.2 r1 b1 n1 hne hb1
+      · have := (hf r' (by omega) b' n' hb').2.2 r b n hne hb (.inr hr)
         unfold Apart at this
         omega
-    · exact (hf r1 (by omega) b1 n1 hb1).2.2 r2 b2 n2 (Ne.symm hne) hb2
+    · have := (hf r (by omega) b n hb).2.2 r' b' n' (Ne.symm hne) hb' (.inl hr)
+      exact this
 
 end
 

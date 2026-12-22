@@ -127,7 +127,7 @@ theorem head_step {k : Nat} {m0 : MachineData} (hp : Placed code k) {g : Nat →
 
 /-- **`bcmp` at `n = 4`**: from the entry, with RDX 4, the machine reaches the exit. -/
 theorem bcmp_spec {k : Nat} {m0 : MachineData} (hp : Placed code k)
-    (hwf : (entry.envAt k (fixedG m0 0) m0).WF) (hn : m0.regs.get64 .rdx = 4) :
+    (hwf : (entry.envAt k (fixedG m0 0) m0).WFRo) (hn : m0.regs.get64 .rdx = 4) :
     Eventually (step1 Host.exe) (Done m0) ⟨m0, Host.addrOf k⟩ := by
   have hA : At k m0 0 entry X Pe (fixedG m0 0) ⟨m0, Host.addrOf k⟩ :=
     At.entry hwf ((fixedG_reg m0 0 .rdx).trans hn)

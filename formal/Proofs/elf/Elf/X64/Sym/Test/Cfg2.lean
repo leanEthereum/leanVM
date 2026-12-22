@@ -73,6 +73,9 @@ sym_walk wPost := run code (jumpTable code) [5] post.i post.S
 
 /-! ## The facts -/
 
+/-- No heap memory is dirty. -/
+abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
+
 /-- The squaring `n` times. -/
 def iter (sq : BitVec 64 → BitVec 64) : Nat → BitVec 64 → BitVec 64
   | 0, x => x
@@ -134,8 +137,8 @@ variable {k : Nat} {m0 : MachineData} {sq : BitVec 64 → BitVec 64}
 it was. -/
 theorem head_call (hp : Placed code k) (hspec : Spec (Kraken.Labels.label! ksq) (fun _ => True) (KPost sq))
     (hlow : 80 ≤ (rspOf m0).toNat) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 (Out m0) head (Ph sq m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 16 (Out m0) post (Pc sq m0) g' st' ∧
+    (hA : At2 k m0 16 (Out m0) NoH head (Ph sq m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 16 (Out m0) NoH post (Pc sq m0) g' st' ∧
       g' 19 = g 19) st := by
   refine At2.walk hp hA (cuts := [5]) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
@@ -149,13 +152,15 @@ theorem head_call (hp : Placed code k) (hspec : Spec (Kraken.Labels.label! ksq) 
     rw [BitVec.add_zero]
   have hrdi : st1.data.regs.get64 .rdi = g 18 := hm.regs .rdi (.var 18) rfl
   refine Eventually.mono (At2.call hA hm hpc hspec trivial rfl (σ := []) (res := [(.rax, 20)])
-    (resM := []) (p := 1) (lim := [(0, 0, 8)]) (clim := []) (drop := []) (cp := [])
+    (resM := []) (p := 1) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := InRange (rspOf st1.data - BitVec.ofNat 64 64) 64) (by decide +kernel) ?_)
     fun st2 h => ⟨_, h, rfl⟩
   intro st2 ⟨hsv, hso, hrax⟩
   refine ⟨⟨hso.mono fun a h => .inr (.inl h), fun a h => ?_, fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 1),
-    (fun q hq => by cases hq), (fun q hq => by cases hq), ?_⟩
+    (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _) (by decide +kernel)
+      (h.elim id False.elim)), ?_⟩
   · refine .inl ?_
     unfold Out
     rw [hrsp] at h
@@ -188,7 +193,7 @@ def Done (sq : BitVec 64 → BitVec 64) (m0 : MachineData) (st : MachineState) :
 
 /-- The dirty range is the frame's 16 bytes. -/
 theorem dirty_inrange {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 16 (Out m0) post P g st) {a : BitVec 64}
+    {st : MachineState} (hA : At2 k m0 16 (Out m0) NoH post P g st) {a : BitVec 64}
     (h : InLim (post.envAt k g st.data) (post.dirty ++ []) a) :
     InRange (rspOf m0 - BitVec.ofNat 64 16) 16 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -232,9 +237,9 @@ def σ2 : List (Nat × Sym) := [(18, .var 20), (19, .bin .sub .W32 (.var 19) (.l
 
 /-- **After the call**: the head again with a smaller count, or the exit. -/
 theorem post_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 (Out m0) post (Pc sq m0) g st) :
+    (hA : At2 k m0 16 (Out m0) NoH post (Pc sq m0) g st) :
     Eventually (step1 Host.exe) (fun st' => Done sq m0 st' ∨ ∃ g',
-      At2 k m0 16 (Out m0) head (Ph sq m0) g' st' ∧ (g' 19).toNat < (g 19).toNat) st := by
+      At2 k m0 16 (Out m0) NoH head (Ph sq m0) g' st' ∧ (g' 19).toNat < (g 19).toNat) st := by
   obtain ⟨hlt, i, hi, h19, h20⟩ := hA.p
   refine At2.walk hp hA (cuts := [5]) (jt := jumpTable code) wPost ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
@@ -252,7 +257,8 @@ theorem post_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
     have hnext := hA.next (B := head) hm hpc (σ := σ2) (p := 1) (lim := [])
       (by decide +kernel) (fresh2_none (by decide : head.rs.length ≤ 1)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
-      (P' := Ph sq m0) ⟨by rw [hE, hEn]; omega, i + 1, by omega, by rw [hE, hEn]; omega, h20⟩
+      (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) (h.elim id False.elim)))
+      (H' := NoH) (P' := Ph sq m0) ⟨by rw [hE, hEn]; omega, i + 1, by omega, by rw [hE, hEn]; omega, h20⟩
     exact .done _ (.inr ⟨_, hnext, by rw [hE, hEn]; omega⟩)
   · intro st' ⟨hm, hc, hpc⟩
     have hc1 : (!(low .W32 (ext .W32 (low .W32 (g 19) - low .W32 1#64)) ==
@@ -261,7 +267,7 @@ theorem post_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
     have hc0 : (g 19).toNat = 1 := (count_zero hlt).mp hc1
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := []) (by decide +kernel)
     refine .done _ (.inl ⟨h1, h2, h3, h4.mono fun q h => ?_, ?_⟩)
-    · exact h.elim (fun h => .inl (dirty_inrange hA h)) .inr
+    · exact h.elim (fun h => .inl (dirty_inrange hA h)) fun h => h.elim False.elim .inr
     · rw [hm.regs .rax (.var 20) rfl]
       show g 20 = _
       rw [h20, show cnt m0 = i + 1 by omega]
@@ -274,13 +280,13 @@ does not wrap, the machine reaches the exit, RAX the value after `n` squarings. 
 theorem kinv2sq_spec (hp : Placed code k)
     (hspec : Spec (Kraken.Labels.label! ksq) (fun _ => True) (KPost sq))
     (hlow : 80 ≤ (rspOf m0).toNat) (hn : cnt m0 ≠ 0)
-    (hwf : (entry.envAt k (entryG m0 16 []) m0).WF) :
+    (hwf : (entry.envAt k (entryG m0 16 []) m0).WFRo) :
     Eventually (step1 Host.exe) (Done sq m0) ⟨m0, Host.addrOf k⟩ := by
   have hlowg : ∀ j < 18, entryG m0 16 [] j = fixedG m0 16 j := fun j hj => entryG_low hj
   have hg17 : entryG m0 16 [] 17 = rspOf m0 - BitVec.ofNat 64 16 := by
     rw [hlowg 17 (by decide)]
     rfl
-  have hA := At2.entry2 (Out := Out m0) (P := Pe m0) (rest := []) (labs := []) (lw := []) (ret := 0)
+  have hA := At2.entry2 (Out := Out m0) (H := NoH) (P := Pe m0) (rest := []) (labs := []) (lw := []) (ret := 0)
     hwf (fun w hw => by cases hw) (fun r b n hr i hi => by
       have hr' : b = rspOf m0 - BitVec.ofNat 64 16 ∧ n = 24 := by
         rcases r with _ | r
@@ -304,7 +310,8 @@ theorem kinv2sq_spec (hp : Placed code k)
   have hnext := hA.next (B := head) hm hpc (σ := σ0) (p := 1) (lim := [(0, 8, 16)])
     (by decide +kernel) (fresh2_none (by decide : head.rs.length ≤ 1)) (fun q hq => by cases hq)
     (fun q hq => by cases hq)
-    (P' := Ph sq m0) ⟨by
+    (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) (h.elim id False.elim)))
+    (H' := NoH) (P' := Ph sq m0) ⟨by
         show (gOf σ0 (entry.envAt k (entryG m0 16 []) m0) 19).toNat < 2 ^ 32
         rw [hE, hEn]
         exact Nat.mod_lt _ (by decide), 0, Nat.pos_of_ne_zero hn, by
@@ -314,7 +321,7 @@ theorem kinv2sq_spec (hp : Placed code k)
         show entryG m0 16 [] 5 = _
         rw [hlowg 5 (by decide), show fixedG m0 16 5 = m0.regs.get64 .rdi from fixedG_reg m0 16 .rdi]
         rfl⟩
-  exact Cfg.spec2 node (fact sq m0) μ (j := 0) (fun j g st h => by
+  exact Cfg.spec2 node (fun _ => NoH) (fact sq m0) μ (j := 0) (fun j g st h => by
     rcases j with _ | j
     · exact Eventually.mono (head_call hp hspec hlow h) fun st' ⟨g', hA', h19⟩ =>
         .inr ⟨1, g', hA', by simp only [μ]; rw [h19]; omega⟩

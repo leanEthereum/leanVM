@@ -24,9 +24,11 @@ namespace NativeRustcX64.Sym.Cfg
 def InLim (env : Env) (lim : List (Nat × Nat × Nat)) (a : BitVec 64) : Prop :=
   ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + q.2.2
 
-/-- The bytes `[lo, hi)` of `A`'s region `r` miss the ranges of `lim`, each inside its region. -/
+/-- The bytes `[lo, hi)` of `A`'s region `r` miss the ranges of `lim`, each inside its region, which is
+not read-only. -/
 def avoid (A : Cut) (r lo hi : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q => (q.1 != r || decide (hi ≤ q.2.1) || decide (q.2.2 ≤ lo)) && decide (q.2.2 ≤ sizeAt A q.1)
+  lim.all fun q => !A.ro.contains q.1 &&
+    ((q.1 != r || decide (hi ≤ q.2.1) || decide (q.2.2 ≤ lo)) && decide (q.2.2 ≤ sizeAt A q.1))
 
 /-- The entry's cut: the frame (region 0, RSP at `fsz`, the return address above it), the regions `rest` (bases among
 the fixed ghosts), every register its caller's value, a region's base as a pointer. -/
@@ -50,7 +52,8 @@ def fixedG (m0 : MachineData) (fsz : Nat) (j : Nat) : BitVec 64 :=
 the writes lie in `lim`. -/
 def edgeOk (σ : List (Nat × Sym)) (A B : Cut) (p : Nat) (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
   σ.all (fun q => decide (18 ≤ q.1)) && B.regs.all (regOk σ [] A B S) && B.vregs.all (vregOk σ [] A B S) &&
-    B.words.all (wordOk σ [] A B S) && inherits σ [] A B p && writesWithin S lim
+    B.words.all (wordOk σ [] A B S) && inherits σ [] A B p && roOk σ [] A B p &&
+    writesWithin S lim
 
 /-- A `ret` leaf: to the return address, RSP past it, the callee-saved registers the caller's, the writes in `lim`. -/
 def exitOk (fsz : Nat) (A : Cut) (S : SState) (a : Sym) (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -87,7 +90,8 @@ def cwordOk (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut) (S 
 def callOk (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut) (p : Nat) (S : SState)
     (lim clim : List (Nat × Nat × Nat)) : Bool :=
   σ.all (fun q => decide (18 ≤ q.1)) && res.all (fun q => decide (18 ≤ q.2)) && B.regs.all (cregOk σ res A B S) && B.vregs.isEmpty &&
-    B.words.all (cwordOk σ res A B S clim) && inherits σ (res.map (·.2)) A B p && writesWithin S lim
+    B.words.all (cwordOk σ res A B S clim) && inherits σ (res.map (·.2)) A B p &&
+    roOk σ (res.map (·.2)) A B p && writesWithin S lim
 
 section
 variable [Host]
@@ -107,7 +111,7 @@ structure At (k : Nat) (m0 : MachineData) (fsz : Nat) (c : Cut) (X : (Nat → Bi
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + c.i)
   fixed : Fixed m0 fsz g
-  wf : (c.envAt k g st.data).WF
+  wf : (c.envAt k g st.data).WFRo
   m : Match (c.envAt k g st.data) c.S st.data
   kept : Kept m0.dmem st.data.dmem
   frame : SameOutside m0.dmem st.data.dmem (X g)
@@ -120,7 +124,7 @@ theorem fixedG_reg (m0 : MachineData) (fsz : Nat) (r : Reg64) : fixedG m0 fsz r.
 /-- **The entry**: the caller's state at the function's address is at its entry cut. -/
 theorem At.entry {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)} {ret : Nat}
     {X : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hwf : ((Cut.entry fsz rest ret).envAt k (fixedG m0 fsz) m0).WF) (hP : P (fixedG m0 fsz) m0) :
+    (hwf : ((Cut.entry fsz rest ret).envAt k (fixedG m0 fsz) m0).WFRo) (hP : P (fixedG m0 fsz) m0) :
     At k m0 fsz (Cut.entry fsz rest ret) X P (fixedG m0 fsz) ⟨m0, Host.addrOf k⟩ := by
   have hb : fixedG m0 fsz 17 + BitVec.ofNat 64 fsz = rspOf m0 := BitVec.sub_add_cancel _ _
   have hmap : Mapped m0.dmem (rspOf m0) 8 := fun i hi => by
@@ -193,11 +197,11 @@ theorem At.next (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
     (hX : ∀ a, X g a ∨ InLim (A.envAt k g st.data) lim a → X' (gOf σ (A.envAt k g st.data)) a)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) : At k m0 fsz B X' P' (gOf σ (A.envAt k g st.data)) st' := by
   simp only [edgeOk, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hlim⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hro⟩, hlim⟩ := hok
   have hv : GOk σ [] (A.envAt k g st.data) (gOf σ (A.envAt k g st.data)) := fun _ _ => rfl
-  have hk := hm.kept hA.wf
+  have hk := hm.kept_ro hA.wf
   exact ⟨hpc, hA.fixed.of_low fun j hj => by simp only [gOf, fixed_sv hfx hj]; rfl,
-    wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hfr, match_edge hv hm hr hvr hw hal hbd, hA.kept.trans hk,
+    wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hro hfr, match_edge hv hm hr hvr hw hal hbd, hA.kept.trans hk,
     (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono hX, hP⟩
 
 /-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
@@ -208,7 +212,7 @@ theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
       SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
   simp only [exitOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨⟨rfl, hsp⟩, hcs⟩, hlim⟩ := hok
-  have hk := hm.kept hA.wf
+  have hk := hm.kept_ro hA.wf
   refine ⟨hpc.trans (by rw [show (Sym.var 16).eval _ = g 16 from rfl, hA.fixed.ret]; rfl), ?_,
     ⟨fun q hq => ?_, hA.kept.trans hk⟩, hA.frame.trans (hm.sameOutside_within hA.wf hlim)⟩
   · split at hsp
@@ -240,7 +244,7 @@ theorem Fixed.base_eq {g : Nat → BitVec 64} (hf : Fixed m0 fsz g) : g 17 = rsp
 theorem At.leaf (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st'.data)
     {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true) :
     Kept m0.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) :=
-  ⟨hA.kept.trans (hm.kept hA.wf), hm.sameOutside_within hA.wf hlim⟩
+  ⟨hA.kept.trans (hm.kept_ro hA.wf), hm.sameOutside_within hA.wf hlim⟩
 
 omit [Host] in
 theorem not_inLim_nil {env : Env} {a : BitVec 64} : ¬InLim env [] a := by
@@ -271,14 +275,17 @@ theorem inLim_of_inRange {env : Env} {r hi : Nat} {b : BitVec 64} {sz : Nat} (hb
 
 omit [Host] in
 /-- An address in `A`'s region `r'` at `[lo, hi)` is outside the ranges `avoid` checks. -/
-theorem not_inLim {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (hwf : (A.env g d ret).WF) {r' : Nat}
+theorem not_inLim {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (hwf : (A.env g d ret).WFRo) {r' : Nat}
     {b : BitVec 64} {nA lo hi : Nat} (hA : (A.regions g)[r']? = some (b, nA)) (hhi : hi ≤ nA)
     {lim : List (Nat × Nat × Nat)} (hav : avoid A r' lo hi lim = true) {j : Nat} (hj1 : lo ≤ j) (hj2 : j < hi) :
     ¬InLim (A.env g d ret) lim (b + BitVec.ofNat 64 j) := by
   rintro ⟨q, hq, bq, sq, hbq, h1, h2⟩
   have hnw := hwf.noWrap r' b nA hA
   have hq' := List.all_eq_true.mp hav q hq
-  simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at hq'
+  simp only [Bool.and_eq_true] at hq'
+  obtain ⟨hro, hq'⟩ := hq'
+  have hro' : q.1 ∉ A.ro := by simpa using hro
+  simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at hq'
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
   have hsq := sizeAt_of (c := A) hbq
   by_cases hqr : q.1 = r'
@@ -287,7 +294,7 @@ theorem not_inLim {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h
     have := hq'.1
     simp only [hqr, not_true_eq_false, false_or] at this
     omega
-  · have := hwf.disjoint q.1 r' bq b sq nA hqr hbq hA
+  · have := hwf.disjointOf q.1 r' bq b sq nA hro' hqr hbq hA
     omega
 
 /-- **A call leaf**: the callee's contract, then `B` under `σ`, the results `res` as ghosts. -/
@@ -310,7 +317,7 @@ theorem At.call (hA : At k m0 fsz A X P g st) {st1 : MachineState} (hm : Match (
     Eventually (step1 Host.exe) (fun st2 => At k m0 fsz B X' P' (gCall σ res (A.envAt k g st.data) st2.data) st2)
       st1 := by
   simp only [callOk, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hlim⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hro⟩, hlim⟩ := hok
   refine call_leaf hpc hspec hPc fun st2 hpc2 hsp2 hq => .done _ ?_
   obtain ⟨hfr, hal, hbd, hX, hP⟩ := hB st2 hq
   obtain ⟨hso, hsv⟩ := hQ _ hq
@@ -327,9 +334,9 @@ theorem At.call (hA : At k m0 fsz A X P g st) {st1 : MachineState} (hm : Match (
     show gCall σ res E st2.data j = _
     unfold gCall
     rw [hnone j hj]
-  have hk1 := hm.kept hA.wf
+  have hk1 := hm.kept_ro hA.wf
   have hk := hk1.trans hsv.2
-  refine ⟨by rw [hi]; exact hpc2, hA.fixed.of_low fun j hj => ?_, wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hfr,
+  refine ⟨by rw [hi]; exact hpc2, hA.fixed.of_low fun j hj => ?_, wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hro hfr,
     Cut.match_of (fun q hq => ?_) (fun w hw' j hj => ?_) hal
       (fun p hp => by simp [List.isEmpty_iff.mp hve] at hp) hbd, hA.kept.trans hk,
     ((hA.frame.trans (hm.sameOutside_within hA.wf hlim)).trans hso).mono fun a h =>
