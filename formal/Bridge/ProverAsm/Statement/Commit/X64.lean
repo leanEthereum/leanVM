@@ -723,9 +723,9 @@ is framed by the dispatch's `NewLive`, so it is the sink's effect's).
 and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
 the sink write (`PanicFree`); the tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
-The pool's memory and the statics a dispatch reads are apart from what the call and the sink write
-(`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the stack and none of
-the runtime's. -/
+The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
+the sink write (`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the
+stack and none of the runtime's. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
@@ -754,7 +754,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
-    (∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell m.dmem p → ¬ J p) ∧
+    (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
