@@ -53,7 +53,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List Nat} {m0 
 theorem pre_parts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
     RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 32 ∧ UsizesAt m0.dmem (reg m0 .rsi) sizes ∧
       (reg m0 .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
-      (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧
+      (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧
       Regions σ0 m0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] ∧
       GotOwn σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] stackOffsetsGot m0 ∧
       PoolsAt σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] m0 ∧ m0.df = false := by
@@ -167,21 +167,21 @@ theorem usizes_mapped {d : DataMem} {a : BitVec 64} {ns : List Nat} (h : UsizesA
 /-- **`sizes` is the function's to read**: its bytes. -/
 theorem sizes_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {i : Nat} (hi : i < 8 * sizes.length) :
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, hs, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, hs, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rsi, 8 * sizes.length) (by simp)
   exact mine_of_region hpre (usizes_mapped hs) hoff hown hi
 
 /-- **The result is the function's** until the exit: its 32 bytes. -/
 theorem res_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {i : Nat} (hi : i < 32) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
-  obtain ⟨-, hmap, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, hmap, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rdi, 32) (by simp)
   exact mine_of_region hpre hmap hoff hown hi
 
 /-- **A GOT slot is the function's to read.** -/
 theorem got_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {l : Label} (hl : l ∈ stackOffsetsGot)
     {i : Nat} (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, ⟨hgot, hgown⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, ⟨hgot, hgown⟩, -⟩ := pre_parts hpre
   obtain ⟨-, hnw, hap, -⟩ := hgot.1 l hl
   exact mine_of_region hpre (GotAt.mapped hgot hl) ⟨hnw, hap⟩ (hgown l hl) hi
 
@@ -189,13 +189,13 @@ theorem got_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {l : Label} (hl : l 
 theorem pool_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {p : Label × List Nat}
     (hp : p ∈ poolWords) {i : Nat} (hi : i < 8 * p.2.length) :
     Mine σ0 S m0 (labelAddr p.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hw, hoff, -, -, hown⟩ := hpools p hp
   exact mine_of_region hpre (usizes_mapped hw) hoff hown hi
 
 /-- The `8 n` bytes of `sizes` fit below `2^64`. -/
 theorem len8 (hpre : StackOffsetsPre rt S σ0 sizes m0) : 8 * sizes.length < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨⟨hnw, hap⟩, -⟩ := hall (reg m0 .rsi, 8 * sizes.length) (by simp)
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold NoWrap at hnw

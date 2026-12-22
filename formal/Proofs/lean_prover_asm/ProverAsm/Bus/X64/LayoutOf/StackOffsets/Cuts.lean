@@ -21,7 +21,7 @@ address (`aliases`), its facts saying what the rest holds.
 The cuts, with their directives:
 
 - `entry` (0): the regions above; `malloc` returns to 16;
-- `pm` (16): after `malloc`, RAX its result (ghost 26);
+- `pm` (16): after `malloc`, RAX its result (ghost 26); `handle_error` returns to 166;
 - `v` (45): the fill's vector loop, the 128 bytes it stores (region 10) at RBX + RSI;
 - `t4` (71): the fill's four-lane loop, the 32 bytes it stores (region 10) at RBX + 8 RDX;
 - `t1` (94): the fill's scalar loop, the word it stores (region 10) at RBX + 8 RAX; `calloc`
@@ -29,8 +29,9 @@ The cuts, with their directives:
 - `si` (87), `sd` (151): the calls of `insertion_sort_shift_left` and `driftsort_main`, which return
   to 92 and 156;
 - `ri` (92), `rd` (156): after the sort; `calloc` returns to 110;
-- `pc` (110): after `calloc`, RAX its result (ghost 32);
+- `pc` (110): after `calloc`, RAX its result (ghost 32); `handle_error` returns to 170;
 - `f` (116): the fold's head, the order's word it reads (region 10, read-only) at RBX + RDX;
+  `panic_bounds_check` returns to 161;
 - `gq` (120): the fold's body, the size (region 10, read-only) at R13 + 8 RDI and the offset it
   stores (region 11) at RBP + 8 RDI; `free` returns to 137;
 - `x` (137): after `free`: the result's words and the return.
@@ -107,6 +108,7 @@ def pm : Cut2 where
   dirty := [(0, 0, 80)]
   labels := labels0
   ro := roL
+  ret := 166
 
 /-- The registers the fill keeps: the order's buffer. -/
 def fillR : List (Reg64 × Sym) := keep ++ [(.rbx, .var 26), (.rbp, .var 7)]
@@ -186,6 +188,7 @@ def pc : Cut2 where
   dirty := [(0, 0, 80)]
   labels := labels0
   ro := roL
+  ret := 170
 
 /-- The registers the fold keeps: the offsets' buffer, its position (33) and running total (34). -/
 def foldR : List (Reg64 × Sym) :=
@@ -201,6 +204,7 @@ def f : Cut2 where
   born := [10]
   labels := labels0
   ro := roL ++ [10]
+  ret := 161
   aliases := [(.bin .add .W64 (.var 26) (.var 33), 10, 0)]
 
 /-- The fold's body: RDI the index (36), its size at R13 + 8 RDI (region 10, read-only), its offset
