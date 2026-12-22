@@ -309,9 +309,9 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
 ## Bodies checked arm by arm at a dispatch's selector: meanings
 
 * **A dispatch split** (`okSel x Ts`, `n = |Ts|` arms, the certificate `H` shared). Pinned (`selOk`): `0 < n ≤ 2^32`;
-  every `match` and `dispatch` on `V.n x` of at most `n` arms (`armLeL`); a top-level `dispatch` on `V.n x` with no
-  `ret` at any depth in a statement before it (`selRuns`); arm `r` checked by `okArm` with `Ts[r]`. Sound: on a
-  returning walk the dispatch runs, so `σ (V.n x) = g^i` for an `i` below its arm count, at most `n`; `exists_sel` gives
+  every `match` and `dispatch` on `V.n x` of at most `n` arms (`armLeL`); a top-level `match` or `dispatch` on `V.n x`
+  with no `ret` at any depth in a statement before it (`selRuns`); arm `r` checked by `okArm` with `Ts[r]`. Sound: on a
+  returning walk it runs, so `σ (V.n x) = g^i` for an `i` below its arm count, at most `n`; `exists_sel` gives
   the `r < n` that is the only such index below `n`, so `i = r`; the body at arm `r` walks as the body (`walk_sel`), and
   its reads are `H`'s.
 * **An arm's walk** (`okArm`): `okBody` of `selF x r f` by `H`, the walk's path holding `arm x r` from the root
@@ -394,8 +394,9 @@ a chunk's end (`walkOk_chunkNext`). A split's arm reads `F` of them, `F = selL x
 
 A body split at a selector (`HCert.arms`) is `okSplit`: HeapC's shared checks (`splitOk`), and each arm an `okBody`
 certificate of its own, of the function at that arm (`selF`) by the arm's certificate (`armsGo`, chained by
-`armsGo_cons`). A body checked arm by arm at a dispatch's selector is `okSel`: the selector's checks (`selOk`), and
-each arm an `okArm` certificate of the shared `H` (`okArms`, chained by `okArms_cons`), read at the arm as a split's.
+`armsGo_cons`), each arm from the empty path (`HCert.rooted` is `heapOkC`'s). A body checked arm by arm at a
+dispatch's selector is `okSel`: the selector's checks (`selOk`), and each arm an `okArm` certificate of the shared `H`
+(`okArms`, chained by `okArms_cons`), read at the arm as a split's.
 
 Each test is written with few kernel reduction steps: a statement's dispatch made once per position, a row's
 counter set from the row its item names (a small term), states and frames destructured rather than projected,
@@ -2778,14 +2779,6 @@ theorem armsGo_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert
 
 /-! ## Bodies checked arm by arm at a dispatch's selector -/
 
-/-- **The dispatch on `V.n x` runs on every returning walk**: a top-level `dispatch` on it, every statement before it
-without a `ret` at any depth (`Memory.Stmt.noRet`). -/
-def selRuns (x : ℕ) (ss : List Stmt) : Bool :=
-  List.rec (motive := fun _ => Bool) false
-    (fun s _ r => match s with
-      | .dispatch y .. => selIs x y || r
-      | s => Memory.Stmt.noRet s && r) ss
-
 /-- **`okArm` but its items**: `preBody` of the function at arm `r` of the selector `V.n x` (`selF`) and the walk of its
 body, the path holding `arm x r` from the root (`gArm`). -/
 def okArmW (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
@@ -2805,7 +2798,7 @@ def okArms (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x : �
   | r, (T, n, ends, I) :: Ts => okArm T pows sigOf f H x r n ends I && okArms pows sigOf f H x (r + 1) Ts
 
 /-- **A body's selector `V.n x` of `n` arms**: `0 < n ≤ 2^32`, every `match` and `dispatch` on it of at most `n` arms,
-its dispatch run on every returning walk (`selRuns`). -/
+the selector read on every returning walk (`selRuns`). -/
 def selOk (f : Fn) (x n : ℕ) : Bool :=
   Nat.blt 0 n && Nat.ble n 4294967296 && armLeL x n f.body && selRuns x f.body
 

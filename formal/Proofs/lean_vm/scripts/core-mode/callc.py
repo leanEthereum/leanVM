@@ -894,7 +894,8 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
         certs, fac_hit, far_hit = [], set(), set()
         for r in (range(sp[1]) if sp else [None]):
             with I.at_arm(k, (sp[0], r) if sp else None), \
-                    (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
+                    (EM.C.at_sel(sp[0], r) if sel else EM.C.at_root(sp[0], r, arm_root(k)) if sp
+                     else contextlib.nullcontext()):
                 G0 = own.clone()
                 I.SIGS[k] = G0
                 P = I.Pass(k, G0).run()
@@ -967,6 +968,14 @@ def split_of(k):
     return fnrules.first('split', k)
 
 
+def arm_root(k):
+    """Whether each arm of `k`'s split starts on the path holding the arm's condition (`HCert.rooted`,
+    `heapc.at_root`; its rule file's `arm_root` hook): the path's facts on the selector are used and the residuals are
+    stated under the arm. Else the arms start on the empty path and share the residuals, which hold in every arm."""
+    import fnrules
+    return fnrules.some('arm_root', k)
+
+
 def arm_cert(H, r):
     """`HCert.arm`: arm `r`'s certificate of a split, its per-arm parts, the shared ones `H`'s."""
     A = H.arms[r]
@@ -1009,7 +1018,10 @@ def split_merge(k, certs, x):
         if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
     H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
-    H.sel, H.arms = x, arms
+    H.sel, H.arms, H.rooted = x, arms, arm_root(k)
+    # `CoreMode.selRuns`: where each arm's check starts on the path holding its condition
+    if H.rooted and not EM.C.selRuns(x, CORE[k][1]):
+        raise No('split: the selector not read on every returning path')
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):
         for s in I.stmts(I.sel_body(CORE[k][1], x, r)):
@@ -1021,12 +1033,12 @@ def split_merge(k, certs, x):
 
 
 def split_check(k, H, sigOf):
-    """`emitc.check`, of each arm of a split at its arm."""
+    """`emitc.check`, of each arm of a split at its arm, from the path `CoreMode.armRoot` (`heapc.at_root`)."""
     EM = _em()
     if not getattr(H, 'arms', None):
         return EM.check(k, H, sigOf)
     for r in range(len(H.arms)):
-        with I.at_arm(k, (H.sel, r)):
+        with I.at_arm(k, (H.sel, r)), EM.C.at_root(H.sel, r, H.rooted):
             e = EM.check(k, arm_cert(H, r), sigOf)
         if e is not None:
             return ('arm', r, e)
@@ -1338,16 +1350,17 @@ def windows_of(k, r, po, epo, shared):
     sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)
     if getattr(H, 'arms', None):
         # a split: each arm one kernel evaluation (`core.heap_proof`), or its windows (`GenW/<fn>/A<r>/`), its
-        # namespace `Fn.«fn».Arm<r>` where `core` and `hcert` are the arm's (`Def.lean`)
+        # namespace `Fn.«fn».Arm<r>` where `core` and `hcert` are the arm's (`Def.lean`), from the path
+        # `CoreMode.armRoot` (`heapc.at_root`)
         for a in range(len(H.arms)):
-            with I.at_arm(k, (H.sel, a)):
+            with I.at_arm(k, (H.sel, a)), heapwin.C.at_root(H.sel, a, H.rooted):
                 Ha = arm_cert(H, a)
                 if heapwin.fn_cost(k, Ha, sigOf) <= heapwin.BUDGET:
                     continue
                 base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, a)
                 ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, a)
                 gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
-                           lpre='a%d_' % a, one=True,
+                           lpre='a%d_' % a, one=True, **({'path': '[.arm %d %d]' % (H.sel, a)} if H.rooted else {}),
                            pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
                            data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0]), base + '.Def'],
                            names=sorted(r['cs']))
