@@ -13,13 +13,10 @@ public import LeanVM.Core.Memory.Fresh
 /-!
 # The words of a path, the callees of a block
 
-An instance of `f` allocates its frame `fs f`, its `HeapBuf`s and, for each `callIf` it does
-not take, a phantom of the callee's tail: what its path's events add to the frame is
-`Ev.words`. `CallsIn P S`: the paths of the functions of `S` call only functions of `S`;
-`Stmt.blockCallees` lists the functions a block can call, so `CallsIn` follows from the syntax
-(`callsIn_of_callees`). `Stmt.blockWords` bounds the words of a block's paths by
-`c + Σ fs (tailKey gs)`, independently of `fs`: a `HeapBuf(n)` costs `n`, a `callIf` its callee's
-tail, a branch both sides; a dynamic `HeapBuf` has no bound (`none`).
+An instance of `f` allocates its frame `fs f`, its `HeapBuf`s and, for each `callIf` it does not
+take, a phantom of the callee's tail: what its path's events add to the frame is `Ev.words`.
+`CallsIn P S`: the paths of the functions of `S` call only functions of `S`; `Stmt.blockCallees`
+lists the functions a block can call, so `CallsIn` follows from the syntax (`callsIn_of_callees`).
 -/
 
 namespace LeanVM.Core.Memory
@@ -47,38 +44,6 @@ def TotalLeOn (P : Core.Program) (fs : FnId → ℕ) (f : FnId) (Pre : List E �
     t.BufsOk P → t.total fs ≤ B args
 
 /-! ## From the syntax -/
-
-/-- The words an atom's event adds; `none` for a dynamic `HeapBuf`. -/
-def atomWords? : Atom → Option ℕ
-  | .hint (.alloc _ n) => some n
-  | .hint (.allocDyn _ _) => none
-  | _ => some 0
-
-/-- Words `c + Σ fs gs` as `(c, gs)`: added, `none` if either is. -/
-def Option.addW : Option (ℕ × List FnId) → Option (ℕ × List FnId) → Option (ℕ × List FnId)
-  | some a, some b => some (a.1 + b.1, a.2 ++ b.2)
-  | _, _ => none
-
-mutual
-/-- A bound `(c, gs)` on the words of a statement's paths, `c + Σ fs gs`: the `HeapBuf`s'
-sizes, the `callIf`s' callees, both sides of a branch. -/
-def Stmt.words : Stmt → Option (ℕ × List FnId)
-  | .atom a => (atomWords? a).map fun n => (n, [])
-  | .ite _ z n => Option.addW (Stmt.blockWords z) (Stmt.blockWords n)
-  | .match_ _ arms => Stmt.armsWords arms
-  | .callIf _ f _ => some (0, [f])
-  | _ => some (0, [])
-
-/-- A bound on the words of a block's paths. -/
-def Stmt.blockWords : List Stmt → Option (ℕ × List FnId)
-  | [] => some (0, [])
-  | s :: ss => Option.addW (Stmt.words s) (Stmt.blockWords ss)
-
-/-- A bound on the words of any arm's paths. -/
-def Stmt.armsWords : List (List Stmt) → Option (ℕ × List FnId)
-  | [] => some (0, [])
-  | a :: as => Option.addW (Stmt.blockWords a) (Stmt.armsWords as)
-end
 
 mutual
 /-- The functions a statement can call. -/

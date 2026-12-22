@@ -18,8 +18,8 @@ import LeanVM.Guest.Data.ValNames.exponent_tables
 meta import LeanVM.KernelRfl
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Bridge.AlignDefs
-import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
@@ -126,8 +126,6 @@ theorem getElem_nibRuns {R : Type} [Monoid R] (b : R) (J j u : ℕ) (hj : j < J)
       ring
 
 /-! ## The table's words -/
-
-private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by decide +kernel
 
 /-- A bus block group's side (`SIDE_GROUP_START`, `[0, 9, 18, 24]`). -/
 def groupSide (gi : ℕ) : ℕ := if gi < 9 then 0 else if gi < 18 then 1 else 2

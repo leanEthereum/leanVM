@@ -14,7 +14,7 @@ import Fast.Keccak
 /-!
 # The canonical text of the core IR
 
-`coreText` writes a program's functions one after another, each renumbered (`Fn.renumber`:
+A program's text is its functions' one after another, each renumbered (`Fn.renumber`:
 parameters first, then values in order of first occurrence), so two programs equal up to the
 numbering of their values have the same text. A function is named by its index (`FnId`), as a call names it.
 `coreDigest` is the Keccak-256 of the digests of its
@@ -97,9 +97,6 @@ end
 def fnText (f : Fn) : String :=
   let f := f.renumber
   String.join ((s!"def {f.id} {ctVs f.params}" :: ctStmts "  " f.body).map (· ++ "\n"))
-
-/-- A program in the canonical text: each function renumbered, one after another. -/
-def coreText (P : Program) : String := String.join (P.map fnText)
 
 /-- The digest of a program: Keccak-256 of its functions' digests, each the Keccak-256 of its
 canonical text, in order. -/

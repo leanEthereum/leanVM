@@ -51,8 +51,6 @@ theorem sh_take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
     rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
       Nat.mul_succ k n, List.take_add]
 
-theorem word_limb2 (n k : ℕ) : (word n k).limb 2 = 0 := rfl
-
 theorem shIsInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
 
 theorem isInK_getD' {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
@@ -101,10 +99,6 @@ theorem y_word_limb2 (e : ℕ) : (yW * word e 0).limb 2 = 0 := by
   rfl
 
 /-! ## The hint's words -/
-
-theorem shH_word {k : ℕ} (hk : k < 13) : ∃ n, shHintE pk m k = word n 0 := by
-  rw [shHintE_get]
-  interval_cases k <;> exact ⟨_, rfl⟩
 
 theorem shH_inK (k : ℕ) : IsInK (shHintE pk m k) := by
   rw [shHintE_get]
@@ -202,8 +196,6 @@ theorem spare_placed (r : ℕ) :
     placedBytes 0 [sphHonest pk m σ rd bb p (.spare r 0), sphHonest pk m σ rd bb p (.spare r 1)] =
       shSpareV pk m σ r :=
   length_slotCell_placed _ (length_outputValue _)
-
-theorem word_limb2' (n : ℕ) : ((word n 0 : E)).limb 2 = 0 := rfl
 
 /-- **The range rows hold.** -/
 theorem spRangeRows_holds : Cmd.SatList rd (sphHonest pk m σ rd bb p) spRangeRows := by
@@ -375,7 +367,6 @@ theorem shd_dig_ins (ρ : SphName → E) :
   simp only [spDg1, spDg2, spDg3, spDg5, spDg6, spDg7, gdg1, gdg2, gdg3, gdg5, gdg6, gdg7, gq, spQ, spH, sv, Tm.eval]
   simp only [yW_eq, show (word 1 0 : E) = 1 from rfl, mul_one]
 
-
 /-! ## The ranges -/
 
 theorem sh_bound32 : bound32W = ofK (addressOfIndex 31) := by decide +kernel
@@ -509,7 +500,6 @@ theorem spStores_holds (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSp
   rw [← hg] at this
   rw [shRawTms_eval k (by omega)]
   exact this
-
 
 /-! ## `H_msg`'s row -/
 

@@ -42,7 +42,7 @@ namespace LeanVM.Guest.B1.Digest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
+open LeanVM.Guest.B1 (LowDef CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
   disj_append within_append)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append spliceS)
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds)

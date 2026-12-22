@@ -36,11 +36,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-private theorem exists_length_succ {α : Type} {n : ℕ} {P : List α → Prop} :
-    (∃ l : List α, l.length = n + 1 ∧ P l) ↔ ∃ x l, l.length = n ∧ P (x :: l) :=
-  ⟨fun ⟨_ :: l, hl, h⟩ => ⟨_, l, by simpa using hl, h⟩,
-    fun ⟨x, l, hl, h⟩ => ⟨x :: l, by simpa using hl, h⟩⟩
-
 /-- `n` rounds of `batch_sumcheck` from round `k` on the claim `claim` and the source `st`,
 returning `rets`: each round's words read at `msgs`, its permutation (`PermFrom`), its challenge
 stored at `point`, the round folded at it; then the returned run. -/

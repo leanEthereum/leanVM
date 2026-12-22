@@ -59,48 +59,6 @@ open scoped ENNReal
 
 /-! ## The returns of the Keccak reduction -/
 
-/-- A sumcheck returns one challenge per round. -/
-theorem retOK_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E),
-    RetOK (fun r : List E × E ↦ r.1.length = eqs.length) (Verifier.sumcheck claim count eqs)
-  | [], _ => RetOK.ret rfl
-  | _ :: eqs, _ => RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-      (retOK_sumcheck count eqs _).bind fun r hr ↦ RetOK.ret (by simp [hr])
-
-/-- `sampleN n` returns `n` challenges. -/
-theorem retOK_sampleN : ∀ n : ℕ, RetOK (fun xs : List E ↦ xs.length = n)
-    (VerifierProgram.sampleChallenges n)
-  | 0 => RetOK.ret rfl
-  | n + 1 => RetOK.bind_true fun _ ↦ (retOK_sampleN n).bind fun xs hxs ↦
-      RetOK.ret (by simp [hxs])
-
-/-- The pack rounds return one challenge per coordinate of the point. -/
-theorem retOK_keccakPackRounds : ∀ (rs : List E) (value : E),
-    RetOK (fun r : E × List E ↦ r.2.length = rs.length) (keccakPackRounds rs value)
-  | [], _ => RetOK.ret rfl
-  | _ :: rs, _ => RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-      (retOK_keccakPackRounds rs _).bind fun r hr ↦ RetOK.ret (by simp [hr])
-
-/-- A layer keeps the length of the claim's point. -/
-theorem retOK_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
-    RetOK (fun c : KeccakClaim ↦ c.point.length = claim.point.length)
-      (verifyKeccakLayer logSteps step claim) := by
-  rw [verifyKeccakLayer_packed]
-  unfold verifyKeccakLayerPacked
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  refine (retOK_keccakPackRounds _ _).bind fun r hr ↦ ?_
-  obtain ⟨value, point⟩ := r
-  refine RetOK.bind_true fun r ↦ ?_
-  obtain ⟨localPoint, value'⟩ := r
-  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret hr
-
-/-- The layers keep the length of the claim's point. -/
-theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim),
-    RetOK (fun c : KeccakClaim ↦ c.point.length = claim.point.length)
-      (keccakLayers logSteps steps claim)
-  | [], _ => RetOK.ret rfl
-  | _ :: steps, _ => (retOK_verifyKeccakLayer _ _ _).bind fun c hc ↦
-      (retOK_keccakLayers logSteps steps c).mono fun _ h ↦ h.trans hc
-
 /-- A specification from a precondition that never holds. -/
 def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (h : ∀ h, Pre h → False) :

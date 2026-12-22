@@ -64,12 +64,6 @@ noncomputable def topSels : List Stmt → List (V × ℕ)
       | some p => [p]
       | none => []) ++ (if Memory.noRetR s then topSels ss else [])
 
-/-- **A family's witness**: atoms and selectors of a function's own code it reads, each on every
-returning path, so a family's check scans them, not the whole body. -/
-structure Wit where
-  as : List Atom
-  ss : List (V × ℕ)
-
 end
 
 end LeanVM.Guest.Res

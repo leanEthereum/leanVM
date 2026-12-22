@@ -19,15 +19,14 @@ moves cells:
 
 * a value no statement names (a `StackBuf` cell never read, the destination of an `@inline` call
   whose return aliases a run or an address, the site of an `@inline` call): the trace marks it
-  `Kind.unnamed` (`markUnnamed`) and it takes no cell;
+  `Kind.unnamed` and it takes no cell;
 * which values are no cell at all: an `addr` pointer, the return area;
-* which constants, sums, products and loads placement takes from a pool, and which it writes
-  into a cell of their own (an operand's against a stored value, a message's padding byte, an anchor);
-  a constant set into a cell of its own that every other statement only reads as one cell, in
-  its block, is taken from the pool too (`markPooled`);
-* which values share a cell with a value they are copied from, into, or asserted equal to: the
-  trace marks them `Kind.joined` and moves their allocation to the statement where they are first
-  named (`markJoined`);
+* which constants, sums, products and loads placement takes from a pool, and which it writes into a
+  cell of their own (an operand's against a stored value, a message's padding byte, an anchor); a
+  constant set into a cell of its own that every other statement only reads as one cell, in its block,
+  is taken from the pool too;
+* which values share a cell with a value they are copied from, into, or asserted equal to: the trace
+  marks them `Kind.joined` and moves their allocation to the statement where they are first named;
 * when a cell is taken relative to the cells a statement takes for its own plumbing (a pooled
   `1`, a callee's frame pointer, a jump target);
 * an `else` block that emits nothing, which placement still jumps over; two `match`es chained;
@@ -56,7 +55,7 @@ open LeanVM.Core (V)
 inductive Kind where
   /-- Its cells are the next free ones, taken now. -/
   | cell
-  /-- The result of a constant, a sum or product, or a cached load, or a constant `markPooled` pools: the
+  /-- The result of a constant, a sum or product, or a cached load, or a constant `markPooledLines` pools: the
   pool's cell if the scope holds one, else the next free one, written by the statement that
   follows. -/
   | pooled
@@ -71,7 +70,7 @@ inductive Kind where
   | padRun
   /-- Cells shared with values already placed: the cells of the values the next statements,
   reached through atoms only, equate with it (a copy either way round, an `assert ==`), when they
-  are consecutive; else the next free ones (`markJoined`). -/
+  are consecutive; else the next free ones (`markJoinedLines`). -/
   | joined
   deriving DecidableEq, Repr, Inhabited
 

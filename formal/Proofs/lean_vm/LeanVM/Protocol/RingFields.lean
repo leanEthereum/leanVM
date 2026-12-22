@@ -33,11 +33,10 @@ soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)`
   Frobenius, so each limb family satisfies the same equations in `K`), and
   `eq_zero_of_frob_sums_K` (the polynomial `Σ_i d_i X^i`, of degree below 64, vanishes at the 64
   conjugates `x^(2^m)` of `x = g`, distinct by `g_conj_injective`, a kernel check on `K` words).
-* **Soundness of the drawn map** (§A.4), `card_ringSwitch_zero_le`: for a nonzero error family
-  `δ`, `Σ_i x^i Φ(δ_i) = 0` holds at no more than `2·|E|^15` of the `|E|^16` challenges
-  `(f, g) ∈ E^8 × E^8`, `Φ = frobPhi 8 f g` (`ToArkLib/FrobeniusMap.lean`); as a fraction,
-  `2/|E|` (`ringSwitch_zero_ratio_le`). Injectivity gives a nonzero `π_k`, `k = 8p + b < 64`,
-  and each stage is linear in its own challenges.
+* **Soundness of the drawn map** (§A.4), `card_ringSwitch_zero_le`: for a nonzero error family `δ`,
+  `Σ_i x^i Φ(δ_i) = 0` holds at no more than `2·|E|^15` of the `|E|^16` challenges `(f, g) ∈ E^8 ×
+  E^8`, `Φ = frobPhi 8 f g` (`ToArkLib/FrobeniusMap.lean`); as a fraction, `2/|E|`. Injectivity
+  gives a nonzero `π_k`, `k = 8p + b < 64`, and each stage is linear in its own challenges.
 
 The declarations live in `LeanVM.Protocol.Ring`.
 -/
@@ -48,9 +47,6 @@ open LeanVM.Parameters Finset
 open scoped ENNReal
 
 @[expose] public section
-
-/-- `|E| = 2^192`, counted with `Nat.card`. -/
-theorem natCard_E : Nat.card E = 2 ^ 192 := E.nat_card
 
 /-! ## Packing bits into `K` -/
 
@@ -238,25 +234,6 @@ theorem card_ringSwitch_zero_le {δ : Fin 64 → E} (hδ : δ ≠ 0) :
   let := Fintype.ofFinite E
   rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Nat.card_eq_fintype_card]
   exact card_frobPhi_zero_le univ ringW δ 8 (exists_frobPair_ne hδ)
-
-/-- **Ring switching's soundness**: for a nonzero error family, the fraction of the challenges
-`(f, g) ∈ E^8 × E^8` at which `Σ_i x^i Φ(δ_i) = 0` is at most `2/|E|`. -/
-theorem ringSwitch_zero_ratio_le {δ : Fin 64 → E} (hδ : δ ≠ 0) :
-    (Nat.card {fg : (Fin 8 → E) × (Fin 8 → E) //
-        ∑ i, ringW i * frobPhi 8 fg.1 fg.2 (δ i) = 0} : ℝ≥0∞) /
-      (Nat.card ((Fin 8 → E) × (Fin 8 → E)) : ℝ≥0∞) ≤ 2 / (Nat.card E : ℝ≥0∞) := by
-  have hc : Nat.card ((Fin 8 → E) × (Fin 8 → E)) = Nat.card E * Nat.card E ^ 15 := by
-    simp only [Nat.card_prod, Nat.card_fun, Nat.card_fin]
-    rw [← pow_add, ← pow_succ']
-  have hE : (Nat.card E : ℝ≥0∞) ≠ 0 := by rw [natCard_E]; positivity
-  have hE' : (Nat.card E : ℝ≥0∞) ^ 15 ≠ 0 := pow_ne_zero _ hE
-  have hT : (Nat.card E : ℝ≥0∞) ^ 15 ≠ ⊤ := ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)
-  rw [hc, Nat.cast_mul, Nat.cast_pow]
-  calc _ ≤ ((2 * Nat.card E ^ 15 : ℕ) : ℝ≥0∞) / ((Nat.card E : ℝ≥0∞) * (Nat.card E : ℝ≥0∞) ^ 15) := by
-        gcongr
-        exact_mod_cast card_ringSwitch_zero_le hδ
-    _ = 2 / (Nat.card E : ℝ≥0∞) := by
-        rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ hE' hT]
 
 end
 end LeanVM.Protocol.Ring

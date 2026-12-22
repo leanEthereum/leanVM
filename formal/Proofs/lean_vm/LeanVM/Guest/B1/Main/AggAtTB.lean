@@ -174,10 +174,6 @@ theorem limb0_genPow (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = address
 theorem memL_sub {rd : Reader} {L L' : Layout} (h : MemL rd L') (hs : ∀ q ∈ L, q ∈ L') : MemL rd L :=
   fun q hq => h q (hs q hq)
 
-theorem regionL_sub {L L' : Layout} (hs : ∀ q ∈ L, q ∈ L') {i : ℕ} (h : RegionL L i) : RegionL L' i := by
-  obtain ⟨q, hq, h1, h2⟩ := h
-  exact ⟨q, hs q hq, h1, h2⟩
-
 /-! ## The callees, placed -/
 
 /-- `aggregate_claims`' callees that place nothing. -/

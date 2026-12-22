@@ -22,8 +22,8 @@ import Mathlib.Tactic.Ring
 A row's first `42` input bytes are `thPre c0 t a`: the claim's cell `EP0` (`P`'s first sixteen
 bytes), the T cell (`P`'s last four bytes, the layer, the tree, the type, the key pair's first two
 bytes) and the address word's low limb and its high limb's first two bytes (the key pair's last two
-bytes, `w2`, `w3`, big endian). Given those bytes they are `P ‖ address` (`thPre_address`, FIPS
-205's `HashSig.address`; `thPre_xmss`, at layer and tree zero, leanXMSS's addresses).
+bytes, `w2`, `w3`, big endian). Given those bytes they are `P ‖ address` (`thPre_address`, FIPS 205's
+`HashSig.address`; leanXMSS's addresses at layer and tree zero).
 
 The guest's cells, as numbers (`wordN n`, the word whose low two limbs spell `n`): the T cells
 (`tcell_bytes`), the address word of a chain step (`chainAddr_bytes`) and of a node
@@ -63,16 +63,6 @@ theorem thPre_address {c0 t a : E} {P : List UInt8} {layer tree type keyPair w2 
   rw [← this]
   simp only [List.append_assoc]
   rw [List.take_append_drop]
-
-/-- **A leanXMSS row's prefix**: `thPre_address` at layer and tree zero. -/
-theorem thPre_xmss {c0 t a : E} {P : HashSig.PublicParameter} {type keyPair w2 w3 : ℕ}
-    (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
-    (h1 : cellBytes t = (HashSig.littleEndianBytes 20 P).drop 16 ++ HashSig.bigEndian 1 0 ++
-      HashSig.bigEndian 8 0 ++ HashSig.bigEndian 1 type ++ (HashSig.bigEndian 4 keyPair).take 2)
-    (h2 : addrBytes a =
-      (HashSig.bigEndian 4 keyPair).drop 2 ++ HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
-    thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 type keyPair w2 w3 :=
-  thPre_address h0 h1 h2
 
 /-! ## Numbers as words and bytes -/
 
@@ -141,9 +131,6 @@ theorem bigEndian_four (x : ℕ) : HashSig.bigEndian 4 x =
   rfl
 
 theorem bigEndian_eight_zero : HashSig.bigEndian 8 0 = List.replicate 8 0 := by decide
-
-theorem bigEndian_zero_nine : HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 0 = List.replicate 9 0 := by
-  decide
 
 theorem bigEndian_four_take {e : ℕ} :
     (HashSig.bigEndian 4 e).take 2 = [UInt8.ofNat (e / 2 ^ 24 % 256), UInt8.ofNat (e / 2 ^ 16 % 256)] := by
@@ -538,11 +525,6 @@ theorem chainAddr_shr16 {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
   rw [ha, wordN_add, hn]
   exact wordN_limb1_shr16 (by unfold kpNum; omega)
 
-/-- **The high limb condition** of a node's address word. -/
-theorem nodeAddr_shr16 {z v : ℕ} (hz : z < 256) {a : E} (ha : a = wordN (adrsW z v)) :
-    (a.limb 1).lane >>> 16 = 0 := by
-  rw [ha]; exact wordN_limb1_shr16 (node_lt hz v)
-
 /-- **The key pair's cell as an address word** (the one-time key's hash): `w2 = w3 = 0`. -/
 theorem kpAddr_bytes {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) :
     addrBytes a = (HashSig.bigEndian 4 e).drop 2 ++ HashSig.bigEndian 4 0 ++ HashSig.bigEndian 4 0 :=
@@ -552,36 +534,6 @@ theorem kpAddr_bytes {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) :
 /-- **The high limb condition** of the key pair's cell. -/
 theorem kpAddr_shr16 {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) : (a.limb 1).lane >>> 16 = 0 := by
   rw [ha]; exact wordN_limb1_shr16 (by unfold kpNum; omega)
-
-/-! ### A leanXMSS row's prefix -/
-
-/-- **A chain step's row prefix**: `P ‖ address 0 0 ty e i j`, `ty` the chain type (the cell's
-type byte, zero in the guest's `tc`). -/
-theorem thPre_xmss_step {c0 t a : E} {P : HashSig.PublicParameter} {p4 e ty i j : ℕ}
-    (hP : (HashSig.littleEndianBytes 20 P).drop 16 = leBytes p4 4) (hp : p4 < 2 ^ 32)
-    (hty : ty < 256) (hi : i < 256) (hj : j < 256)
-    (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
-    (ht : t = wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)))
-    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) :
-    thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 ty e i j :=
-  thPre_xmss h0 (tcell_thPre hP hp hty ht) (chainAddr_bytes hi hj ha)
-
-/-- **The one-time key's row prefix**: `P ‖ address 0 0 ty e 0 0`. -/
-theorem thPre_xmss_key {c0 t a : E} {P : HashSig.PublicParameter} {p4 e ty : ℕ}
-    (hP : (HashSig.littleEndianBytes 20 P).drop 16 = leBytes p4 4) (hp : p4 < 2 ^ 32)
-    (hty : ty < 256) (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
-    (ht : t = wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)))
-    (ha : a = wordN (kpNum e)) :
-    thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 ty e 0 0 :=
-  thPre_xmss h0 (tcell_thPre hP hp hty ht) (kpAddr_bytes ha)
-
-/-- **A node's row prefix**: `P ‖ address 0 0 ty 0 z v`, `t = h4 + LX_NODE_TYPE`. -/
-theorem thPre_xmss_node {c0 t a : E} {P : HashSig.PublicParameter} {p4 ty z v : ℕ}
-    (hP : (HashSig.littleEndianBytes 20 P).drop 16 = leBytes p4 4) (hp : p4 < 2 ^ 32)
-    (hty : ty < 256) (hz : z < 256) (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
-    (ht : t = wordN (p4 + 2 ^ 104 * ty)) (ha : a = wordN (adrsW z v)) :
-    thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 ty 0 z v :=
-  thPre_xmss h0 (tcell_thPre (e := 0) hP hp hty (by rw [ht]; simp)) (by rw [ha]; exact nodeAddr_bytes hz)
 
 end
 end LeanVM.Guest.B1.Sig

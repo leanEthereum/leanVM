@@ -14,9 +14,8 @@ public import LeanVM.Core.Lemmas
 
 `Program.Rel` relates a callee's argument and return words when *some* valuation of its values
 satisfies its body. The located relation `Program.RelL rd vf A` asks instead for the valuation
-`vf f fp` of a frame `fp` with `A f fp args rets`. That is what the walk of the guest's run gives
-(`Check.frameVal`: each value is the word of its certificate cell), so whatever a proof reads off
-a callee's valuation is a function of the memory and of the callee's frame.
+`vf f fp` of a frame `fp` with `A f fp args rets`. Each value then is the word of its frame cell, so whatever
+a proof reads off a callee's valuation is a function of the memory and of the callee's frame.
 
 * `relL_le_rel`: the located relation implies the relation;
 * `relL_iff`: it is a fixed point, a call holding exactly when the callee's body does at some

@@ -147,20 +147,6 @@ theorem TmpsApart.apart (h : TmpsApart tf pf) {v : V}
   rw [this] at hc
   exact Bool.false_ne_true hc
 
-/-- **The placed body's instructions name a temporary's cell exactly once.** -/
-theorem TmpsApart.count (h : TmpsApart tf pf) {t : V} (ht : t ∈ Stmt.tmpsList tf.core.body)
-    {n : ℕ} (hn : cellP pf.locs t = some n) :
-    ((blockOps pf.fn.body 0).flatMap opCells).count n = 1 := by
-  have hw := h.with
-  simp only [apartWith, Bool.and_eq_true, List.all_eq_true] at hw
-  have := hw.2 t ht
-  rw [hn] at this
-  have hs := (tmpCellSet_contains pf.locs (Stmt.tmpsList tf.core.body) n).mpr ⟨t, ht, hn⟩
-  have hg := cellCounts_get (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body))
-    (blockOps pf.fn.body 0) n
-  rw [beq_iff_eq.mp this, hs] at hg
-  simpa using hg.symm
-
 theorem distinctCells_spec (locs : VMap Loc) : ∀ (ts : List V) (m : NMap Unit),
     distinctCells locs ts m = true →
       (∀ t ∈ ts, ∀ n, cellP locs t = some n → m.contains n = false) ∧

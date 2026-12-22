@@ -88,7 +88,6 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1 (CompleteAtDT)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
 
 @[expose] public section
@@ -110,8 +109,7 @@ namespace LeanVM.Guest.B1.Da
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDT CompleteAtDTB Returns disj_nil
-  completeAt_of_rel_pureBat)
+open LeanVM.Guest.B1 (LowDef CompleteAtDTB Returns disj_nil completeAt_of_rel_pureBat)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
 
 @[expose] public section

@@ -36,11 +36,10 @@ function (`firstEntered`), and B1's `gLog` searches the `2^34` powers. Here:
   (`Extraction.Fast.SortedMap`, the extractor's) built in one pass over the states.
   `entryTable_get?`: with `pre = selfTest rd` it answers as `firstEntered`. `frameVFast`, the frame
   map reading the table, and **`frameVWith_eq_frameVFast`**: it is `frameVWith`.
-* **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`,
-  `n < 2^64 − 1` (the order of `g`). Given one, `∃ e < n, g^e = x` is `dl x < n`
-  (`exists_lt_gpow_iff`), so `gLogWith dl` (`Fast/LogReaders.lean`, `gLogWith_eq`) is
-  `B1.Main.gLog`. The proved `discreteLog` plugs in by this equation
-  (`Guest/Fast/DiscreteLog.lean`).
+* **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`, `n < 2^64
+  − 1` (the order of `g`). Given one, `∃ e < n, g^e = x` is `dl x < n`, so `gLogWith dl`
+  (`Fast/LogReaders.lean`, `gLogWith_eq`) is `B1.Main.gLog`. The proved `discreteLog` plugs in by
+  this equation (`Guest/Fast/DiscreteLog.lean`).
 -/
 
 namespace LeanVM.Guest.Located
@@ -100,59 +99,9 @@ order `2^64 − 1` of `g`. -/
 def DiscreteLogSpec (dl : K → Option ℕ) : Prop :=
   ∀ x n, dl x = some n ↔ addressOfIndex n = x ∧ n < 2 ^ 64 - 1
 
-theorem gpow_mod_order (e : ℕ) : addressOfIndex (e % (2 ^ 64 - 1)) = addressOfIndex e := by
-  show Parameters.g ^ _ = Parameters.g ^ _
-  rw [← orderOf_g, pow_mod_orderOf]
-
 section Log
 
 variable {dl : K → Option ℕ}
-
-/-- With a discrete logarithm, `x` is a power `g^e` with `e < n` exactly when its logarithm is
-below `n`. -/
-theorem exists_lt_gpow_iff (hdl : DiscreteLogSpec dl) (x : K) (n : ℕ) :
-    (∃ e < n, addressOfIndex e = x) ↔ ∃ m, dl x = some m ∧ m < n := by
-  constructor
-  · rintro ⟨e, he, rfl⟩
-    exact ⟨e % (2 ^ 64 - 1), (hdl _ _).mpr ⟨gpow_mod_order e, Nat.mod_lt _ (by norm_num)⟩,
-      lt_of_le_of_lt (Nat.mod_le _ _) he⟩
-  · rintro ⟨m, hm, hmn⟩
-    exact ⟨m, hmn, ((hdl _ _).mp hm).1⟩
-
-/-- `w` is the word `g^e` of some `e < n`, by the logarithm. -/
-def isPowBelow (dl : K → Option ℕ) (w : E) (n : ℕ) : Bool :=
-  decide (IsInK w) && match dl (w.limb 0) with
-    | some m => decide (m < n)
-    | none => false
-
-theorem isPowBelow_iff (hdl : DiscreteLogSpec dl) (w : E) (n : ℕ) :
-    isPowBelow dl w n = true ↔ ∃ e < n, w = ofK (addressOfIndex e) := by
-  unfold isPowBelow
-  rw [Bool.and_eq_true, decide_eq_true_iff]
-  constructor
-  · rintro ⟨hK, h⟩
-    rcases hm : dl (w.limb 0) with _ | m
-    · rw [hm] at h; cases h
-    · rw [hm, decide_eq_true_iff] at h
-      refine ⟨m, h, ?_⟩
-      rw [eq_ofK_limb hK, ((hdl _ _).mp hm).1]
-  · rintro ⟨e, he, rfl⟩
-    refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
-    obtain ⟨m, hm, hmn⟩ := (exists_lt_gpow_iff hdl (addressOfIndex e) n).mp ⟨e, he, rfl⟩
-    have h0 : (ofK (addressOfIndex e)).limb 0 = addressOfIndex e := by simp [limb_ofK]
-    rw [h0, hm]
-    exact decide_eq_true hmn
-
-theorem any_range_pow_iff (hdl : DiscreteLogSpec dl) (o : Option E) (n : ℕ) :
-    ((List.range n).any fun e ↦ decide (o = some (ofK (addressOfIndex e)))) =
-      match o with
-      | some w => isPowBelow dl w n
-      | none => false := by
-  rcases o with _ | w
-  · simp
-  · apply Bool.eq_iff_iff.mpr
-    rw [isPowBelow_iff hdl, List.any_eq_true]
-    simp only [List.mem_range, decide_eq_true_eq, Option.some.injEq]
 
 /-- **By the logarithm, the exponent is `B1.Main.gLog`.** -/
 theorem gLogWith_eq (hdl : DiscreteLogSpec dl) : gLogWith dl = B1.Main.gLog := by

@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.ClaimCells
-import LeanVM.Protocol.Verifier.Load
 
 /-!
 # `main`'s honest run
@@ -41,7 +40,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Prover (daPick)
 open LeanVM.Core.Value.Keccak (cellsBytes)
-
 
 @[expose] public section
 
@@ -200,7 +198,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.B1 (Returns bufL)
 
 @[expose] public section
 

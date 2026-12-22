@@ -623,7 +623,7 @@ where
   (`Ram/Price/Decoder`). The names are not checked: a renamed one is unfolded again, and those
   prices fail. -/
   alwaysOutlined : List Name :=
-    [`LeanVM.Guest.Fast.readIs, `LeanVM.Guest.B1.Main.deferOfCells,
+    [`LeanVM.Guest.B1.Main.deferOfCells,
       `LeanVM.Guest.B1.Main.fixedOfCells]
   outlineSize : Nat := 40
   exprSize (e : Expr) : Nat := Id.run do

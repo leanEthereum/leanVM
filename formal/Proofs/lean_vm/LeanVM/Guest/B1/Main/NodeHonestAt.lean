@@ -14,7 +14,7 @@ public import LeanVM.Guest.Budget.Kids
 
 `relAtInCT_nodeHonest`: the tree `relAtInWT_of_walk_loop` (with `Ts ++ [Tt]`) builds is
 `NodeHonest P f Q cs bs Ts` when `Q σ`, the walk's
-calls are `cs σ` and its `HeapBuf`s `bs σ`. `RelAtInT.mono`, `RelAtInCT.mono`: a weaker predicate.
+calls are `cs σ` and its `HeapBuf`s `bs σ`. `RelAtInCT.mono`: a weaker predicate.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -25,12 +25,6 @@ open LeanVM.Guest.Budget (NodeHonest)
 @[expose] public section
 
 variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
-
-theorem RelAtInT.mono {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
-    {T T' : Tree → Prop} (h : RelAtInT P fs cert rd R D fp n f args rets T) (hT : ∀ t, T t → T' t) :
-    RelAtInT P fs cert rd R D fp n f args rets T' :=
-  let ⟨t, ht, hT'⟩ := h
-  ⟨t, ht, hT t hT'⟩
 
 theorem RelAtInCT.mono {R D : ℕ → Prop} {fp c B n : ℕ} {f : FnId} {args rets : List E}
     {T T' : Tree → Prop} (h : RelAtInCT P fs cert rd R D fp c B n f args rets T)

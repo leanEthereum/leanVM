@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Ring.WeightComplete
 
-  `ring_switch_weight` is complete in the uniform placed form (`CompleteAtD`): it reads the last
-  row of the chain `rs_eq_run` returns.
+  `ring_switch_weight` is complete in the uniform placed form: it reads the last row of the chain
+  `rs_eq_run` returns.
 -/
 
 module

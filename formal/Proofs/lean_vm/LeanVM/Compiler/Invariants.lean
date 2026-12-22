@@ -129,10 +129,5 @@ def invariants (p : List TracedFn) : Except String (List (String × Bool)) := do
     ("every jump table slot is filled once", tablesFilled lowered tables.len fills tables.entries),
     ("the functions are laid out one after another", a.laidOut)]
 
-/-- Every compiled program passes every check. -/
-def InvariantsHold : Prop :=
-  ∀ (p : List TracedFn) (checks : List (String × Bool)), invariants p = .ok checks →
-    ∀ c ∈ checks, c.2 = true
-
 end
 end LeanVM.Compiler

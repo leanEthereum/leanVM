@@ -169,16 +169,6 @@ theorem spTopArm_q {w b : ℕ} (hw : w ≠ 0) (h : Cmd.SatList rd ρ (spTopArm w
   rw [h1, show adrsW 0 (b * 2 ^ (spTopLo w - z)) = spBeWord (b * 2 ^ (spTopLo w - z)) from
     by simp only [adrsW, spBeWord, Nat.zero_mul, Nat.zero_add]]
 
-/-- **A top window's pins on the index's words**: its arm `b` sets `hx[2 + 4 w..6 + 4 w]`. -/
-theorem spTopArm_hx {w b : ℕ} (h : Cmd.SatList rd ρ (spTopArm w b)) :
-    ρ (.hx (2 + 4 * w)) = word (spBeTree (b * 2 ^ (spTopLo w + 5))) 0 ∧
-    ρ (.hx (3 + 4 * w)) = word (spBeTree (b * 2 ^ spTopLo w)) 0 ∧
-    ρ (.hx (4 + 4 * w)) = word (b * 2 ^ spTopLo w / 2 ^ 16 % 256 * 2 ^ 56) 0 ∧
-    ρ (.hx (5 + 4 * w)) = word (b * 2 ^ spTopLo w / 2 ^ 8 % 256 + b * 2 ^ spTopLo w % 256 * 2 ^ 8) 0 := by
-  simp only [spTopArm, spTopWindow, Cmd.satList_append, Cmd.satList_unroll] at h
-  have := h.1.1.2
-  simpa [Cmd.satList_cons, Cmd.satList_nil, Cmd.Sat, Tm.eval] using this
-
 /-- **A top window's node row**: node `zz + 1`, `zz = 7 w + r`, is the step over the prefix of the
 node and the two values, the path's node `zz` and the sibling `zz`, in the order of the index's bit
 `zz`, when the arm's address word is the node's; the top node's output is `top`. -/

@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
@@ -25,7 +24,7 @@ import Mathlib.Tactic.Ring
 leanXMSS's digest is 20 bytes, and a group is one byte: its four digits, most significant first
 (`byteDigit`). A group's dispatch takes the arm of its byte, its selector's exponent (`logG`, the
 unique exponent below the arm count). The guest folds the groups' digit sums into a product of
-powers of `g` (`digit_product_iff`: the product is `g ^ 160` exactly when the digits sum to the
+powers of `g` (the product is `g ^ 160` exactly when the digits sum to the
 target) and the bytes into two cells, groups `0` to `15` at byte `g` of the first, groups `16` to
 `19` at bytes `0` to `3` of the second (`digest_bytes`: the slot they make holds the digest's 20
 bytes).
@@ -70,43 +69,11 @@ theorem logG_lt (x : E) {bound : Nat} (hb : 0 < bound) : logG x bound < bound :=
   | none => simpa using hb
   | some k => simpa using List.mem_range.mp (List.mem_of_find?_eq_some hf)
 
-/-! ## The groups of a codeword -/
-
 /-! ## Sums of digits -/
 
 theorem eOfNat192_add_shift {S k s : Nat} (hS : S < 2 ^ s) :
     eOfNat192 S + eOfNat192 (2 ^ s * k) = eOfNat192 (S + 2 ^ s * k) := by
   rw [← eOfNat192_xor, Nat.xor_comm, two_pow_mul_xor hS, add_comm]
-
-/-! ## The digit sum in the exponent -/
-
-/-- The product of `g` to the digit sums of `n` groups' bytes is `g` to their sum. -/
-theorem prod_gen_pow (v : Nat → Nat) (n : Nat) :
-    ∏ g ∈ Finset.range n, gen ^ digitSum4 (v g) = gen ^ ∑ g ∈ Finset.range n, digitSum4 (v g) :=
-  Finset.prod_pow_eq_pow_sum _ _ _
-
-/-- **The product of the groups' `g ^ digitSum` is `g ^ 160` exactly when the digit sum is `160`**
-(`digit_product == GEN ** LX_TARGET_SUM`), for the `20` bytes `v g`. -/
-theorem digit_product_iff (v : Nat → Nat) :
-    ∏ g ∈ Finset.range 20, gen ^ digitSum4 (v g) = gen ^ 160 ↔
-      ∑ g ∈ Finset.range 20, digitSum4 (v g) = 160 := by
-  rw [prod_gen_pow]
-  have hle : ∑ g ∈ Finset.range 20, digitSum4 (v g) ≤ 20 * 12 := by
-    calc ∑ g ∈ Finset.range 20, digitSum4 (v g) ≤ ∑ _g ∈ Finset.range 20, 12 :=
-          Finset.sum_le_sum fun g _ => digitSum4_le _
-      _ = 20 * 12 := by simp
-  constructor
-  · exact fun h => gen_pow_inj (by omega) (by norm_num) h
-  · exact fun h => by rw [h]
-
-/-- **The running product**: from `1`, each group's step multiplies in `g ^ digitSum`, so after
-`n` groups it is `g` to their sum (`digit_product` after `lx_group`). -/
-theorem digit_product_fold (v : Nat → Nat) (P : Nat → E) (h0 : P 0 = 1)
-    (hs : ∀ g, P (g + 1) = P g * gen ^ digitSum4 (v g)) (n : Nat) :
-    P n = ∏ g ∈ Finset.range n, gen ^ digitSum4 (v g) := by
-  induction n with
-  | zero => simp [h0]
-  | succ n ih => rw [hs, ih, Finset.prod_range_succ]
 
 /-! ## The digest's bytes in two cells -/
 
@@ -235,20 +202,6 @@ theorem digest_bytes {v : Nat → Nat} (hv : ∀ g < 20, v g < 256) {lo hi : E}
     rw [sumPow_byte (fun g => v (16 + g)) (n := 4) (fun g hg => hv _ (by omega))]
     simp only [show k - 16 < 4 by omega, ↓reduceIte, show 16 + (k - 16) = k by omega]
     exact (Nat.mod_eq_of_lt (by have := hv k hk; omega)).symm
-
-/-- **The slot is the digest** when the bytes `v g` are the `20` bytes of `D`. -/
-theorem digest_bytes_eq {v : Nat → Nat} {D : List UInt8} (hD : D.length = 20)
-    (hv : ∀ g < 20, v g = (D.getD g 0).toNat) {lo hi : E}
-    (hlo : lo = ∑ g ∈ Finset.range 16, eOfNat192 (v g * 2 ^ (8 * (g % 16))))
-    (hhi : hi = ∑ g ∈ Finset.range 4, eOfNat192 (v (16 + g) * 2 ^ (8 * ((16 + g) % 16)))) :
-    slotValue lo hi = D := by
-  rw [digest_bytes (fun g hg => by rw [hv g hg]; exact UInt8.toNat_lt _) hlo hhi]
-  apply List.ext_getElem (by simp [hD])
-  intro k h1 h2
-  simp only [List.length_map, List.length_range] at h1
-  simp only [List.getElem_map, List.getElem_range, hv k h1]
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
-  simp
 
 end
 end LeanVM.Guest.B1.Sig

@@ -225,11 +225,7 @@ def allFile (mods : List Nat) (jts : Nat) : System.FilePath × String :=
     "  exact placed_assembles xsG_ok xsG_cf xsG_fills xsG_heads (fun cf h => hw cf (List.mem_cons_of_mem _ h))\n" ++
     "    (fun cf h => Nat.le_of_ble_eq_true (List.all_eq_true.mp functions_pos cf h)) loopsG_eq layG_eq checks_ok \
       outs_length\n" ++
-    "    cfs_length slots_ok slots_ne jt size_ok (by norm_num)\n\n" ++
-    "/-- The program they assemble to is the statement's. -/\n" ++
-    "theorem guest_placed_program :\n    (Compiler.assemble (placedG.map fun pf => (emitFn pf.fn).1) slotsG).program \
-      19 (by decide) = guestProgram := by\n" ++
-    "  simp only [Assembled.program, guest_placed.functions]\n  exact guestProgram_eq.symm\n\n"
+    "    cfs_length slots_ok slots_ne jt size_ok (by norm_num)\n\n"
 
 /-- The rows of functions. -/
 def rowsFile (data : Nat → Nat) (k : Nat) (fs : List FnData) : System.FilePath × String :=

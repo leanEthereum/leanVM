@@ -18,14 +18,12 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `verify_keccak` within its words
 
-`VkCompleteAtBK fs cert κ Bvk`: on an accepting run of `verifyKeccak` from the sponge whose state
-`S` the pointer `fs0` names (nothing waiting), `verify_keccak` is complete, placed, by trees of at
-most `Bvk` words; `VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run
-of `S`'s thirteen cells at `fsE` (a permutation's output run), the stream at `curE`, the instance
-coordinates at `rhoE` (with the segment the function stores after them), the output and input
-words' weights at `wtsE`, the opening's point at `zvE` and the slices at `slE`. It returns a pointer
-to the run of the state the slices' full queue is permuted to, a run in its own words (`Lout`), the
-cursor past the words read and that permutation's challenge, the ring map's first.
+`VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run of `S`'s thirteen
+cells at `fsE` (a permutation's output run), the stream at `curE`, the instance coordinates at
+`rhoE` (with the segment the function stores after them), the output and input words' weights at
+`wtsE`, the opening's point at `zvE` and the slices at `slE`. It returns a pointer to the run of the
+state the slices' full queue is permuted to, a run in its own words (`Lout`), the cursor past the
+words read and that permutation's challenge, the ring map's first.
 
 At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + 431 + 56704`:
 the frame, the buffers (`vkBufW τ`: the claims' records, the instance's equality table, the
@@ -60,19 +58,6 @@ def vkLin (τ : ℕ) (S : KeccakState) (chis cs es xs pt slices : List E)
 /-- The arguments of `verify_keccak`. -/
 noncomputable def vkArgs (τ : ℕ) (outv inv stream : E) (fsE curE rhoE wtsE zvE slE : ℕ) : List E :=
   [ptr fsE, ptr curE, gen ^ τ, ptr rhoE, ptr wtsE, inv, outv, ptr zvE, ptr slE, stream]
-
-/-- **`verify_keccak`, placed, within `Bvk` words.** -/
-def VkCompleteAtBK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=
-  ∀ (τ : ℕ) (S : KeccakState) (chis cs es xs pt slices : List E) (outv inv stream : E)
-    (s' : Fs) (fsE curE rhoE wtsE zvE slE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length →
-    cs.length = keccakOutputWords → es.length = keccakInputWords →
-    (∃ sp, (⟨S, []⟩ : Fs).Carries sp) →
-    RunsTo (verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, outv) (es, inv))
-      ⟨S, []⟩ xs (pt, slices) s' →
-    CompleteAtB fs cert κ fn_idx% «verify_keccak»
-      (vkLin τ S chis cs es xs pt slices fsE curE rhoE wtsE zvE slE)
-      (vkArgs τ outv inv stream fsE curE rhoE wtsE zvE slE)
-      (VkOut s'.squeeze.2.state (ptr curE * gen ^ xs.length) s'.squeeze.1) Bvk
 
 /-- **`verify_keccak`, placed, within `Bvk` words, by a tree exact at every node.** -/
 def VkCompleteAtBKE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=

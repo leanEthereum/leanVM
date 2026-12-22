@@ -28,13 +28,12 @@ decides at compile time is Lean evaluation here:
 * a compile-time integer or field constant is a Lean `Nat` or `E`, folded by Lean, so nothing is
   bound virtually and no `+` means an integer sum in one place and `XOR` in another.
 
-A runtime value is a core value `V`, carried as `Var τ`, whose type `τ` names the fact the
-program logic (`LeanVM.Dsl.Logic`) proves of it from the statements emitted: a word, a bit, a
-power of `g` with a bounded log, an element of `K`. A hint's outputs are `Hinted`: no primitive
-takes them as a typed value until a check turns them into one (`assertBit`), so an unchecked hint
-cannot reach a use that needs a fact. Runtime control is the core IR's: `match` and fused
-`dispatch` on a selector, calls, and `mul_range` loops lifted to helper functions (`loopConst`,
-`loopRt`) that take their captured values explicitly.
+A runtime value is a core value `V`, carried as `Var τ`, whose type `τ` names the fact the program
+logic proves of it from the statements emitted: a word, a bit, a power of `g` with a bounded log, an
+element of `K`. A hint's outputs are `Hinted`: no primitive takes them as a typed value until a
+check turns them into one, so an unchecked hint cannot reach a use that needs a fact. Runtime
+control is the core IR's: `match` and fused `dispatch` on a selector, calls, and `mul_range` loops
+lifted to helper functions (`loopConst`) that take their captured values explicitly.
 
 Each fresh value is `⟨[], t, k⟩` for the `t`-th allocation (`t ≥ 1`), so it never meets a
 parameter (`V.param k = ⟨[], 0, k⟩`). The trace records each allocation with the `Kind` the
@@ -94,7 +93,7 @@ structure St where
   loopCtr : Nat := 0
   /-- The Keccak padding run set in this scope (the zkDSL lowering's `keccakPad`). -/
   keccakPad : Option (List V) := none
-  /-- The constants set in this scope by `const` and `gconst` (the zkDSL lowering's `consts`). -/
+  /-- The constants set in this scope by `const` (the zkDSL lowering's `consts`). -/
   consts : List E := []
   /-- The constants whose pooled cell a `keccak_row` tail run took (the zkDSL lowering's `runConsts`, its copy
   pass's Retarget): the first copy of a constant into a tail run moves the constant into the run's cell, which a
@@ -155,20 +154,6 @@ inductive Ret where
   | load (p : V) (off : Nat)
   | into (w : V → B Unit)
   deriving Inhabited
-
-/-- The word a returned value holds (`into` holds no word the logic reads). -/
-def Ret.eval (rd : Reader) (σ : Val) : Ret → E
-  | .v x => σ x
-  | .c e => e
-  | .add a b => σ a + σ b
-  | .mul a b => σ a * σ b
-  | .load p off => (rd ((σ p).limb 0 * addressOfIndex off)).getD 0
-  | .into _ => 0
-
-/-- A returned value the logic reads: not `into`. -/
-def Ret.isPure : Ret → Bool
-  | .into _ => false
-  | _ => true
 
 namespace B
 
@@ -238,13 +223,6 @@ def const (c : E) : B Word := do
   poolConst c
   return ⟨o⟩
 
-/-- `g^e`. -/
-def gconst (e : Nat) : B (Var (.gpow (e + 1))) := do
-  let o ← fresh .pooled
-  atom (.const o (gen ^ e))
-  poolConst (gen ^ e)
-  return ⟨o⟩
-
 /-- `d = c` for a cell `d` (the zkDSL's lowering of a constant). -/
 def constInto {ρ : Ty} (d : Var ρ) (c : E) : B Unit := atom (.const d.v c)
 
@@ -272,30 +250,11 @@ def mul {σ τ : Ty} (a : Var σ) (b : Var τ) : B Word := do
   atom (.mul o a.v b.v)
   return ⟨o⟩
 
-/-- The product of two powers of `g`: its log is below the sum of theirs, which the logic proves
-from the factors' facts, so no check is emitted. -/
-def mulG {m n : Nat} (a : Var (.gpow m)) (b : Var (.gpow n)) : B (Var (.gpow (m + n))) := do
-  let o ← fresh .pooled
-  atom (.mul o a.v b.v)
-  return ⟨o⟩
-
-/-- `a + b` written into a cell of its own, which a later write into the same
-cell asserts against. -/
-def addCell {σ τ : Ty} (a : Var σ) (b : Var τ) : B Word := do
-  let o ← fresh
-  atom (.add o a.v b.v)
-  return ⟨o⟩
-
 /-- `d = a · b` for a value `d` already written: the write-once memory makes it an assertion. -/
 def mulInto {ρ σ τ : Ty} (d : Var ρ) (a : Var σ) (b : Var τ) : B Unit := atom (.mul d.v a.v b.v)
 
 /-- `assert a == b`. -/
 def assertEq {σ τ : Ty} (a : Var σ) (b : Var τ) : B Unit := atom (.assertEq a.v b.v)
-
-/-- `b · b = b`, written into the hinted cell itself (`nb[k] = b * b`): the hint's value is a bit. -/
-def assertBit (h : Hinted) : B (Var .bit) := do
-  atom (.mul h.v h.v h.v)
-  return ⟨h.v⟩
 
 /-- `x ** k` by square-and-multiply, `k ≥ 1`. -/
 def pow {τ : Ty} (x : Var τ) (k : Nat) : B Word := do
@@ -316,9 +275,6 @@ def load {τ : Ty} (p : Var τ) (off : Nat) : B Word := do
 
 /-- Store `v` at `p·g^off`: the same `DEREF`, the write-once memory making it a write or a check. -/
 def store {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := atom (.load v.v p.v off)
-
-/-- `d = [p·g^off]` for a cell `d` (the zkDSL's lowering of a heap read): the `DEREF` of `store`. -/
-def loadInto {ρ σ : Ty} (d : Var ρ) (p : Var σ) (off : Nat) : B Unit := atom (.load d.v p.v off)
 
 /-- The run an `addr` pointer names, if `p` is one. -/
 def addrRun? (p : V) : B (Option (List V)) :=
@@ -341,7 +297,7 @@ def loadVia {τ : Ty} (p : Var τ) (off : Nat) : B Word := do
 /-- `store` through any pointer (`deref`). -/
 def storeVia {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := deref v.v p.v off
 
-/-- `loadInto` through any pointer (`deref`). -/
+/-- A load into a given cell through any pointer (`deref`). -/
 def loadIntoVia {ρ σ : Ty} (d : Var ρ) (p : Var σ) (off : Nat) : B Unit := deref d.v p.v off
 
 /-- A fresh heap buffer of `size` words (`HeapBuf(size)`). -/
@@ -355,12 +311,6 @@ def stackBuf (n : Nat) : B (List V) := freshRun n
 
 /-! ## Hints and checks -/
 
-/-- The `n` low bits of `log x`, hinted into a fresh run (`hint_decompose_bits_exponent`). -/
-def hintBitsExp {τ : Ty} (x : Var τ) (n : Nat) : B (List Hinted) := do
-  let run ← freshRun n
-  hint (.bitsExp x.v n (.stack run))
-  return run.map Hinted.mk
-
 /-- `assert log x < log (g·k)`, `k` holding the bound less one in the exponent: a `DEREF` through
 `x`, `k = x·y`, a `DEREF` through `y` (the zkDSL's lowering after its bound). -/
 def rangeCheckK {τ ρ : Ty} (x : Var τ) (k : Var ρ) : B Word := do
@@ -369,13 +319,6 @@ def rangeCheckK {τ ρ : Ty} (x : Var τ) (k : Var ρ) : B Word := do
   let t2 ← fresh
   atom (.rangeCheck x.v y t1 t2 k.v)
   return ⟨x.v⟩
-
-/-- `assert log x < n` (the zkDSL's lowering at a constant bound): `x` is `g^k`, `k < n`,
-in a memory of at least `n` words. -/
-def rangeCheck {τ : Ty} (x : Var τ) (n : Nat) : B (Var (.gpow n)) := do
-  let k ← const (gpowE (n - 1))
-  let r ← rangeCheckK x k
-  return ⟨r.v⟩
 
 /-! ## Control -/
 
@@ -427,22 +370,6 @@ def finish (name : String) (core : Core.Fn) (trace : Array Event) (lines : Array
   let (joined, l3) := markJoinedLines core pooled l2
   (⟨core, joined, rets, loop, [], name⟩, l3)
 
-/-- The shape of a parameter or a returned value: one cell, or a `StackBuf(n)` run of `n`. -/
-inductive Shape where
-  | scalar
-  | buf (n : Nat)
-  deriving DecidableEq, Repr, Inhabited
-
-/-- The cells of a shape. -/
-def Shape.cells : Shape → Nat
-  | .scalar => 1
-  | .buf n => n
-
-/-- Cells cut into consecutive runs, one per shape (a function's parameters, flattened). -/
-def splitRuns : List Shape → List V → List (List V)
-  | [], _ => []
-  | s :: ss, vs => vs.take s.cells :: splitRuns ss (vs.drop s.cells)
-
 /-- A guest function: its name, its number of argument and return cells, and its body, from the
 parameters' values to the returned ones; `faithful` as `St.faithful`. -/
 structure GFn where
@@ -490,46 +417,6 @@ def loopName : B String := do
   set { st with loopCtr := st.loopCtr + 1 }
   return s!"__loop{st.loopCtr}_{st.name}"
 
-/-- `for x in mul_range(g^lo, g^hi)` at compile-time bounds `lo < hi`: the helper takes the counter
-and the captured values `caps`, steps the counter by `g`, and calls itself until it reaches the
-constant exit `g^hi`; the caller calls it once, unconditionally. -/
-def loopConst (lo hi : Nat) (caps : List V) (body : Var (.gpow hi) → List V → B Unit) :
-    B Unit := do
-  let name ← loopName
-  helper name (caps.length + 1) (fun ps => do
-    let x : Var (.gpow hi) := ⟨ps.head!⟩
-    body x ps.tail
-    let gc ← gconst 1
-    let nx ← mul x gc
-    let ex ← gconst hi
-    let c ← add nx ex
-    emit (.callIf c.v (fnCode name) (nx.v :: ps.tail))) (some hi)
-  let x0 ← gconst lo
-  emit (.call (fnCode name) (x0.v :: caps) [])
-
-/-- `for x in mul_range(g^lo, hi)` at a runtime bound, as the zkDSL lowers it:
-the exit is a parameter, the first call is conditional on `g^lo ≠ hi`, and `hi` (an expression,
-so an action) and the stepped counter `x·g` are evaluated once per use. -/
-def loopRt {τ : Ty} (lo : Nat) (hi : B (Var τ)) (caps : List V) (body : Word → List V → B Unit) :
-    B Unit := do
-  let name ← loopName
-  helper name (caps.length + 2) (fun ps => do
-    let x : Word := ⟨ps.head!⟩
-    let bnd : Word := ⟨ps[1]!⟩
-    body x (ps.drop 2)
-    let g1 ← gconst 1
-    let nx ← mul x g1
-    let c ← add nx bnd
-    let g2 ← gconst 1
-    let nx2 ← mul x g2
-    emit (.callIf c.v (fnCode name) (nx2.v :: bnd.v :: ps.drop 2))) none
-  let x0 ← gconst lo
-  let h0 ← hi
-  let c ← add x0 h0
-  let x1 ← gconst lo
-  let h1 ← hi
-  emit (.callIf c.v (fnCode name) (x1.v :: h1.v :: caps))
-
 /-- The value `x · g` the step of a faithful loop passes on: as the zkDSL's lowering makes the
 shifted counter, a product with `g`, the second one in a scope reusing the first's base. -/
 def stepOf (x : Word) : B Word := do
@@ -567,8 +454,8 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     let cs ← caps
     emit (.call (fnCode name) (x0.v :: cs) [])
 
-/-- `for x in mul_range(g^lo, hi)` at a runtime bound as the zkDSL lowers it (`.runtime`): `loopRt` with the stepped counter made by `stepOf` and the captures an action lowered
-after the entry test, at the call. -/
+/-- `for x in mul_range(g^lo, hi)` at a runtime bound as the zkDSL lowers it (`.runtime`): a helper's loop,
+the stepped counter made by `stepOf` and the captures an action lowered after the entry test, at the call. -/
 def loopRtF {τ : Ty} (lo : Nat) (hi : B (Var τ)) (ncaps : Nat) (caps : B (List V))
     (body : Word → List V → B Unit) : B Unit := do
   let name ← loopName

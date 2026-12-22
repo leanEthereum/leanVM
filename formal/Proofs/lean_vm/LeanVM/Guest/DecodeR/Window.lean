@@ -120,16 +120,6 @@ def siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
   | 0, _ => []
   | n + 1, j => fwR d L fo (siteAt a j) :: siteWordsR d L fo a n (j + 1)
 
-theorem siteWordsR_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ∀ n j,
-    siteWordsR d L fo a n j = (List.range' j n).map fun j ↦ fwR d L fo (siteAt a j)
-  | 0, _ => rfl
-  | n + 1, j => by rw [siteWordsR, siteWordsR_eq d L fo a n (j + 1), List.range'_succ, List.map_cons]
-
-@[simp] theorem length_siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
-    ∀ n j, (siteWordsR d L fo a n j).length = n
-  | 0, _ => rfl
-  | n + 1, j => by rw [siteWordsR, List.length_cons, length_siteWordsR d L fo a n (j + 1)]
-
 end
 
 end LeanVM.Guest.DecodeR

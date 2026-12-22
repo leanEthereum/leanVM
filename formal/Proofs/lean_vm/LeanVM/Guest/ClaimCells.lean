@@ -106,21 +106,10 @@ private theorem cellBytes_eq (c : Claim) : cellBytes c = lanesBytes (claimLanes 
 theorem length_cellBytes (c : Claim) : (cellBytes c).length = 80 := by
   rw [cellBytes_eq, length_lanesBytes]; rfl
 
-theorem claimOfBytes_cellBytes {c : Claim} (h : Canonical c) : claimOfBytes (cellBytes c) = c := by
-  refine Vector.ext fun i hi ↦ ?_
-  have h2 : c[i].limb 2 = 0 := h ⟨i, hi⟩
-  rw [cellBytes_eq, claimOfBytes, Vector.getElem_ofFn, leLane_lanesBytes _ _ (by simp [claimLanes]; omega),
-    leLane_lanesBytes _ _ (by simp [claimLanes]; omega), ← h2]
-  interval_cases i <;> exact ofLimbs_limb _
-
 theorem cellBytes_claimOfBytes {b : List UInt8} (h : b.length = 80) : cellBytes (claimOfBytes b) = b := by
   rw [cellBytes_eq]
   refine Eq.trans ?_ (lanesBytes_ofFn_leLane b 10 h)
   simp [claimLanes, claimOfBytes, List.ofFn_succ, E.limb]
-
-theorem cellBytes_injective {c c' : Claim} (hc : Canonical c) (hc' : Canonical c')
-    (h : cellBytes c = cellBytes c') : c = c' := by
-  rw [← claimOfBytes_cellBytes hc, h, claimOfBytes_cellBytes hc']
 
 theorem canonical_claimOfBytes (b : List UInt8) : Canonical (claimOfBytes b) := fun i ↦ by
   simp [claimOfBytes]

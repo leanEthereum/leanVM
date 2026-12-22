@@ -21,10 +21,8 @@ For functions with distinct names:
   gives `resolveOp l entry_f frameSize_f` of instruction `i` of `f`, for every layout `l` that
   gives `f` its entry, and `assemble_fetch` for the layout `assemble` computes;
 * `gpowTable_getElem?`, `Layout.ofBits_pow`: the layout's limb of `g^k` is `g^k`'s, for
-  `k < 2^128`. `GpowTableSpec` as `Assemble` states it, for every `k`, is false past `2^128`,
-  where `gpowK` reads the low 128 bits of its exponent: `gpowTable_spec` is the true form;
-* `le_nextPow2`, `nextPow2_isPow`: the padded size is a power of two past the code, so the
-  halting slot is past every function.
+  `k < 2^128`. `gpowTable_spec` is stated below `2^128` because past it `gpowK` reads the low 128 bits of its exponent;
+* `le_nextPow2`: the padded size is past the code, so the halting slot is past every function.
 -/
 
 namespace LeanVM.Compiler
@@ -58,7 +56,7 @@ theorem gpowTable_getElem? {n k : ℕ} (h : k < n) :
   rw [← Array.getElem?_toList, gpowTable_toList]
   simp [h]
 
-/-- `GpowTableSpec` for exponents below `2^128`, where `gpowK` is `g^k`. -/
+/-- The table's word for an exponent below `2^128`, where `gpowK` is `g^k`. -/
 theorem gpowTable_spec {n k : ℕ} (h : k < n) (hk : k < u128Bound) :
     (gpowTable n)[k]? = some (gpowK k).toBitVec.toNat := by
   rw [gpowTable_getElem? h, gpowK_eq hk]
@@ -105,19 +103,6 @@ theorem nextPow2_go_le (n : ℕ) : ∀ (fuel p : ℕ), n ≤ p * 2 ^ fuel → n 
 /-- The padded size is at least what it pads. -/
 theorem le_nextPow2 (n : ℕ) : n ≤ nextPow2 n :=
   nextPow2_go_le n n 1 (by simpa using Nat.lt_two_pow_self.le)
-
-theorem nextPow2_go_pow (n : ℕ) : ∀ (fuel i : ℕ), ∃ e, nextPow2.go n fuel (2 ^ i) = 2 ^ e
-  | 0, i => ⟨i, rfl⟩
-  | fuel + 1, i => by
-      rw [nextPow2.go]
-      split
-      · exact ⟨i, rfl⟩
-      · have := nextPow2_go_pow n fuel (i + 1)
-        rwa [pow_succ'] at this
-
-/-- The padded size is a power of two. -/
-theorem nextPow2_isPow (n : ℕ) : ∃ e, nextPow2 n = 2 ^ e := by
-  simpa [nextPow2] using nextPow2_go_pow n n 0
 
 /-! ## Layout -/
 
@@ -435,12 +420,6 @@ theorem assemble_size_gt (fns : List Lowered) (slots : Array KVal) :
     totalSize (withTables fns slots).1 < (assemble fns slots).size := by
   rw [assemble_def, assembleAt_size, layout_size]
   exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (le_nextPow2 _)
-
-/-- The padded size is a power of two: some `logSize` has `2 ^ logSize` slots. -/
-theorem assemble_size_isPow (fns : List Lowered) (slots : Array KVal) :
-    ∃ e, (assemble fns slots).size = 2 ^ e := by
-  rw [assemble_def, assembleAt_size, layout_size]
-  exact nextPow2_isPow _
 
 /-- **The fetch lemma of the back end's assembly**: for functions with distinct names, the
 assembled program, as the statement's `LeanVM.Core.assemble` reads it, holds at `entry + i`

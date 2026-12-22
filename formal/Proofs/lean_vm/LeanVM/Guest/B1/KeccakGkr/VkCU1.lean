@@ -81,10 +81,6 @@ theorem mem_stepT0 {st : Stmt} (h : st ∈ stepT0) : st ∈ vkStepsT := by
   iterate 11 apply List.mem_append_left
   exact h
 
-theorem take_succ_dropLast {l : List ℕ} {k : ℕ} (hk : k < l.length) :
-    (l.take (k + 1)).dropLast = l.take k := by
-  rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.dropLast_concat]
-
 theorem getD_take_lt {l : List ℕ} {n k : ℕ} (h : k < n) : (l.take n).getD k 0 = l.getD k 0 := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_take, h, ↓reduceIte]
 

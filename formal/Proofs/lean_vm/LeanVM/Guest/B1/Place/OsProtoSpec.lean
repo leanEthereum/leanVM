@@ -683,12 +683,6 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
         OsLoadsIn c b own cur tabs xs (Sp.withP P) σ' ∧ WinEx (osBodyA c) σ' ∧
         OsNamedA c b own cur xs (Sp.withP P) σ' ∧ OsAddrA c (Sp.withP P) σ')
 
-/-- Level `l`'s helpers' data of the honest data at the pointers `P`. -/
-abbrev OsHonestA.D {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
-    {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (P : OsPtrs) (l : ℕ) :
-    OsLvData :=
-  osLvDA c (H.Sp.withP P) l
-
 /-- The state after round `j + 1` is round `j`'s, run through pair `j`. -/
 theorem osRndStA_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :
     osRndStA pairs S (j + 1) = tailState (osRndStA pairs S j) (pairs.getD j (0, 0)) := by

@@ -13,12 +13,11 @@ public import LeanVM.Core.Memory.Regions
 # Restricted readers
 
 `restrict rd S` reads `rd` at the addresses `g^i` with `S i` and nothing elsewhere. A tree valid on
-a reader that reads nothing outside `R` loads from `R` only (`loadsR_of_supp`), so a relation
-proved on the restriction of a memory to the regions a function's honest words lie in is a
-relation loading from those regions (`relIn_of_rel_supp`). A pure function's valid tree reads what
-its memory holds (`eqns_read_pure`), so its relation on such a reader is placed anywhere, of one
-size, on every memory extending it (`relAtIn_uniform_of_supp`). Also the `filterMap`s of events
-over appends (`calls_append`, `allocs_append`, ...).
+a reader that reads nothing outside `R` loads from `R` only (`loadsR_of_supp`), so a relation proved
+on the restriction of a memory to the regions a function's honest words lie in is a relation loading
+from those regions (`relIn_of_rel_supp`). A pure function's valid tree reads what its memory holds,
+so its relation on such a reader is placed anywhere, of one size, on every memory extending it. Also
+the `filterMap`s of events over appends (`calls_append`, `allocs_append`, ...).
 -/
 
 namespace LeanVM.Core.Memory
@@ -98,81 +97,6 @@ theorem restrict_supp' (rd : Reader) (S : ℕ → Prop) :
   fun _ _ h => restrict_supp h
 
 end Supp
-
-/-! ## Pure functions -/
-
-section Uniform
-
-variable {P : Core.Program} {rd0 : Reader} {S : List FnId}
-
-theorem atomEqns_read_pure {σ : Val} : ∀ (a : Atom), atomUnplaced a = true → a.Holds rd0 σ →
-    ∀ q ∈ atomEqns σ a, rd0 q.1 = some q.2
-  | .load .., _, h, q, hq => by rw [List.mem_singleton.mp hq]; exact h.2
-  | .rangeCheck .., _, h, q, hq => by
-      simp only [atomEqns, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl
-      · exact h.1.2
-      · exact h.2.2.2
-  | .touch .., _, h, q, hq => by rw [List.mem_singleton.mp hq]; exact h.2
-  | .frameAddr .., hu, _, _, _ => by simp [atomUnplaced] at hu
-  | .const .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .add .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .mul .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .copy .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .assertEq .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .assertNe .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .assertInK .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .keccak .., _, _, _, hq => (List.not_mem_nil hq).elim
-  | .hint _, _, _, _, hq => (List.not_mem_nil hq).elim
-
-mutual
-/-- **A valid tree of a pure function reads what its memory holds**, every equation. -/
-theorem eqns_read_pure (hS : P.PureIn S) : ∀ (t : Tree) {args rets : List E},
-    t.Valid P rd0 args rets → t.name ∈ S → ∀ q ∈ t.eqns P, rd0 q.1 = some q.2
-  | .node f σ bufs kids, _, _, ⟨fn, hf, _, es, vs, hw, _, hes, hk⟩, hn, q, hq => by
-      have hpure : ∀ e ∈ es, e.pure S := by
-        have := walk_pure (σ := σ) fn.body (hS f hn fn hf)
-        rwa [hw] at this
-      rw [eqns_node hf hw] at hq
-      rcases List.mem_append.mp hq with hq | hq
-      · obtain ⟨e, he, hqe⟩ := List.mem_flatMap.mp hq
-        match e, he, hqe with
-        | .atom a, he, hqe => exact atomEqns_read_pure a (hpure _ he) (hes _ he) q hqe
-      · exact eqnsKids_read_pure hS kids σ (calls es) hk (calls_pure hpure) q hq
-  | .phantom .., _, _, h, _, _, _ => h.elim
-
-/-- `eqns_read_pure` for the callees. -/
-theorem eqnsKids_read_pure (hS : P.PureIn S) : ∀ (ks : List Tree) (σ : Val) (cs : List Call),
-    Tree.KidsValid P rd0 σ cs ks → (∀ c ∈ cs, c.f ∈ S) → ∀ q ∈ Tree.eqnsKids P ks, rd0 q.1 = some q.2
-  | [], _, _, _, _, q, hq => by simp [Tree.eqnsKids] at hq
-  | k :: ks, σ, c :: cs, ⟨hn, hc, hks⟩, hS', q, hq => by
-      rw [Tree.eqnsKids] at hq
-      rcases List.mem_append.mp hq with hq | hq
-      · by_cases ht : c.taken = true
-        · rw [ite_eq_left ht] at hc
-          exact eqns_read_pure hS k hc (hn ▸ hS' c List.mem_cons_self) q hq
-        · rw [ite_eq_right ht] at hc
-          obtain ⟨⟨f, σ', rfl⟩, -⟩ := hc
-          simp [Tree.eqns] at hq
-      · exact eqnsKids_read_pure hS ks σ cs hks (fun c' h => hS' c' (List.mem_cons_of_mem _ h)) q hq
-  | _ :: _, _, [], h, _, _, _ => h.elim
-end
-
-/-- **A pure function's relation on a reader reading nothing outside `R`, uniformly**: one size,
-placed anywhere, on every memory extending that reader. -/
-theorem relAtIn_uniform_of_supp (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hP : P.Wf)
-    (hS : P.PureIn S) {g : FnId} (hg : g ∈ S) {R : ℕ → Prop}
-    (hR : ∀ A v, rd0 A = some v → ∃ i, A = addressOfIndex i ∧ R i) {args rets : List E}
-    (h : P.Rel rd0 g args rets) :
-    ∃ n, ∀ fp (rd : Reader), (∀ A v, rd0 A = some v → rd A = some v) →
-      RelAtIn P fs cert rd R (fun _ => False) fp n g args rets := by
-  obtain ⟨t, hn, hv, hb⟩ := Program.Rel.tree hP h
-  refine ⟨t.total fs, fun fp rd hext => ?_⟩
-  have hv' := hv.transfer t fun q hq => hext _ _ (eqns_read_pure hS t hv (hn ▸ hg) q hq)
-  exact ⟨t, hn, hv', hb, placed_of_pure hS t hv hb (hn ▸ hg) _, rfl,
-    loadsIn_of_loadsR t R _ (loadsR_of_supp hR t hv), fun _ h => h.elim⟩
-
-end Uniform
 
 /-! ## Events -/
 

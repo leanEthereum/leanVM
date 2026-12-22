@@ -14,8 +14,7 @@ import LeanVM.Guest.CoreMode.Fam.LoopTree
 
 `KidRel P rd fs T`: a call relation of trees, a valid tree of the callee within `T` words.
 `holds_of_valid`: a valid node's body holds at the node's valuation, its calls of `KidRel` within
-the node's words (`Tree.Valid.rel` keeps no valuation). `insts_total`: each callee's words are
-below its caller's, so every instance's words are at most the root's (`insts_down`).
+the node's words (`Tree.Valid.rel` keeps no valuation).
 -/
 
 namespace LeanVM.Guest.Res
@@ -68,14 +67,6 @@ theorem KidRel.rel {T : ℕ} {g : FnId} {args rets : List E} (h : KidRel P rd fs
   exact Tree.Valid.rel t hv
 
 variable {H : Inst → ℕ → E × E}
-
-/-- **Each callee's words are below its caller's.** -/
-theorem insts_total (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (S : List Inst) (T0 : ℕ) :
-    KidStep P rd H S (fun J ↦ J.t.total fs ≤ T0) := by
-  intro I _ f σ bufs kids hIt _ hf _ _ _ _ i c J _ _ hk _ _ _ _ _ hQ
-  have := kid_total_lt (σ := σ) (bufs := bufs) hfs hf (List.mem_of_getElem? hk)
-  rw [hIt] at hQ
-  omega
 
 end
 

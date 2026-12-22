@@ -486,14 +486,6 @@ theorem bufHints_mem {es : List Ev} {k : ℕ} {h : Core.Hint} (hk : (bufHints es
       · cases hfe
   · cases hfe
 
-theorem bufsOf_cons_buf {lh : LHint} {rh : RHint} (h : bufHint? lh = some rh) (hs : List LHint) :
-    IW.bufsOf (lh :: hs) = rh :: IW.bufsOf hs := by
-  simp [IW.bufsOf, h]
-
-theorem bufsOf_cons_nobuf {lh : LHint} (h : bufHint? lh = none) (hs : List LHint) :
-    IW.bufsOf (lh :: hs) = IW.bufsOf hs := by
-  simp [IW.bufsOf, h]
-
 theorem sum_take_succ' (l : List ℕ) (n : ℕ) (hn : n < l.length) :
     (l.take (n + 1)).sum = (l.take n).sum + l[n] := by
   rw [List.take_add_one, List.sum_append, List.getElem?_eq_getElem hn]
@@ -813,7 +805,6 @@ theorem Ok.fire_bits (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a
   unfold Memory.cellAt
   rw [hσ, hb]
   simp [pow_add]
-
 
 theorem leadAtoms_append (as : List Atom) (cs : List Stmt) :
     IW.leadAtoms (as.map Stmt.atom ++ cs) = as ++ IW.leadAtoms cs := by

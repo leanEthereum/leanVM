@@ -11,7 +11,7 @@ public import LeanVM.Core.Logic
 public import LeanVM.Guest.Compiled.World
 public import Mathlib.Data.List.GetD
 import all LeanVM.Guest.Data.Functions
-import LeanVM.Guest.CheckSound
+import LeanVM.Guest.Check
 import LeanVM.Guest.CoreIds
 import LeanVM.Semantics.Lemmas
 
@@ -21,8 +21,6 @@ import LeanVM.Semantics.Lemmas
 Function `j` of the bytecode (`fnOf j`, `Data.functions`) is the back end's function of index `j`
 (`FnId`): `__jump_tables` at `0`, then `coreOf j`, of index `j` (`coreOf_id`), for `1 ≤ j < nFns`.
 
-* `safe_of_reach`, `safe_of_reach_back`: the run is deterministic, so a state reached from one
-  where the run halts halts, and so does one that reaches it.
 * `ent_eq`: given `GuestCompiles`, the back end's entry of function `j` is the entry pc of `fnOf j`:
   the back end lays out the jump tables' function and then its input's, in order, of indices
   `0, 1, …` (`layout_ids`).
@@ -47,47 +45,12 @@ noncomputable def infoOf (j : ℕ) :
     String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E) :=
   GuestData.guestInfo.getD (j - 1) default
 
-/-! ## Halting runs -/
-
-section Run
-
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-
-/-- **A state reached from one where the run halts halts.** -/
-theorem safe_of_reach {k : ℕ} {s t : Registers K} (hs : Safe prog L k s) (hr : Reach prog L s t) :
-    ∃ k', Safe prog L k' t := by
-  obtain ⟨n, hn⟩ := hr
-  unfold Safe at hs ⊢
-  rcases Nat.lt_or_ge k n with h | h
-  · obtain ⟨m, rfl⟩ : ∃ m, n = k + (m + 1) := ⟨n - k - 1, by omega⟩
-    rw [run_add, hs] at hn
-    simp [run_succ_of_eq rfl] at hn
-  · obtain ⟨m, rfl⟩ : ∃ m, k = n + m := ⟨k - n, by omega⟩
-    rw [run_add, hn] at hs
-    exact ⟨m, hs⟩
-
-/-- **A state that reaches one where the run halts halts.** -/
-theorem safe_of_reach_back {k : ℕ} {s t : Registers K} (hr : Reach prog L s t) (hs : Safe prog L k t) :
-    ∃ k', Safe prog L k' s := by
-  obtain ⟨n, hn⟩ := hr
-  refine ⟨n + k, ?_⟩
-  unfold Safe at hs ⊢
-  rw [run_add, hn]
-  exact hs
-
-end Run
-
 /-! ## Function `j` -/
 
 theorem functions_length : Data.functions.length = nFns := by decide +kernel
 
 theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by
   rw [coreProgram_length]; rfl
-
-theorem fnOf_mem {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
-  unfold fnOf
-  rw [Check.nth_eq (functions_length ▸ h)]
-  exact List.getElem_mem _
 
 theorem coreOf_eq {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
     coreOf j = coreProgram[j - 1]'(by have := coreProgram_length_succ; omega) := by
@@ -311,12 +274,6 @@ theorem ent_fnOf (h : GuestCompiles placed slots) {j : ℕ} (hj : j < nFns) :
   show (layoutOf (emitted placed) slots).entry.getD j 0 = 0 + totalSize (wt.take j)
   rw [KMap.getD_eq_getD_getElem?, layoutOf, hwt, he, Nat.zero_add]
   rfl
-
-/-- **The back end's entry of `coreOf j` is `fnOf j`'s entry pc**, `1 ≤ j < nFns`. -/
-theorem ent_eq (h : GuestCompiles placed slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (guestWorld placed slots L U).ent (coreOf j).id = (fnOf j).entryPc := by
-  rw [coreOf_id h1 h2]
-  exact ent_fnOf h h2
 
 end
 end LeanVM.Guest

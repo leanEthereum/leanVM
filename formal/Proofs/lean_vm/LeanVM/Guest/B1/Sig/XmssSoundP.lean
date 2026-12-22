@@ -68,11 +68,7 @@ theorem lt_of_shift {g : ℕ} (hg : g < 2 ^ 64) (h : (K.ofBits g).lane >>> 16 = 
   · simp at h
   · exact h
 
-
 /-! ## The prologue -/
-
-/-- The hint's numbers from the words' ones. -/
-def hintOf (p : ℕ → ℕ) (rt l0 l1 : ℕ) (m : ℕ → ℕ) : Hint := ⟨p, rt, l0, l1, m⟩
 
 /-- **The prologue**: `h[6..13]` and `edge` are in `K`, the four range rows read `h[0..6]` and
 `rnd[1]` as slots' second cells, which bounds them below `2^32`, and `edge[1]` below `2^16`, and the
@@ -134,7 +130,6 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
   rw [← hs]
   interval_cases i
   exacts [c0, c1, c2, c3, c4]
-
 
 /-! ## The digest -/
 

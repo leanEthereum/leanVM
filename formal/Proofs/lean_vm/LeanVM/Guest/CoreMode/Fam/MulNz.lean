@@ -153,13 +153,6 @@ theorem NInv.nameAll' {N : VMap Unit} {pre : List Ev} (h : NInv N params pre) {v
   · exact hvs v hv
   · exact h v hv
 
-theorem kInv_nameAll {K : VMap Unit} (hK : KInv σ K) {vs : List V} (h : ∀ v ∈ vs, σ v ≠ 0) :
-    KInv σ (nameAll K vs) := by
-  intro v hv
-  rcases (contains_nameAll vs K v).mp hv with hv | hv
-  · exact h v hv
-  · exact hK v hv
-
 theorem kInv_insert {K : VMap Unit} (hK : KInv σ K) {v : V} (h : σ v ≠ 0) : KInv σ (K.insert v ()) := by
   intro w hw
   rcases (contains_insert K v w).mp hw with rfl | hw

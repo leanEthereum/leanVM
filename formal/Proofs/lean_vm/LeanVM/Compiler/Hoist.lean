@@ -14,14 +14,13 @@ public import LeanVM.Compiler.Place
 /-!
 # Hoisting `HeapBuf` reservations
 
-The memory model of an honest run (`Core.Memory.Alloc`, `kidPos`) places each call instance's
-frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. The
-executors reserve with a bump pointer in execution order, so a `HeapBuf` some run allocates after
-a call would land past that callee's subtree. `hoistFn` moves its hint to just before the
-function's first call: before the first call's frame reservation when the call is at depth `0`,
-else right after the hints queued before the statement at depth `0` that holds it (a branch, or
-a chain of `match`es). No instruction changes, since a `HeapBuf` pointer is a fresh cell only its
-hint writes (`hoistFn_ops`).
+The memory model of an honest run (`Core.Memory.Alloc`, `kidPos`) places each call instance's frame,
+then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. The executors
+reserve with a bump pointer in execution order, so a `HeapBuf` some run allocates after a call would
+land past that callee's subtree. `hoistFn` moves its hint to just before the function's first call:
+before the first call's frame reservation when the call is at depth `0`, else right after the hints
+queued before the statement at depth `0` that holds it (a branch, or a chain of `match`es). No
+instruction changes, since a `HeapBuf` pointer is a fresh cell only its hint writes.
 
 A `HeapBuf` that cannot move fails the function:
 
@@ -346,30 +345,6 @@ def hoistFns (sigs : FMap (Nat × Nat)) : List PFn → Except String (List Lower
 
 /-- A function's code with its hints dropped: its name, its operations, its frame size. -/
 def opsKey (l : Lowered) : FnId × Array LOp × Nat := (l.id, l.code.map (·.op), l.frameSize)
-
-/-- **Only hints move**: the code with its hints dropped is `emitFn`'s. -/
-theorem hoistFn_ops {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l) :
-    opsKey l = opsKey (emitFn pf).1 := by
-  unfold hoistFn at h
-  split at h
-  · cases h
-  · cases h
-    simp only [opsKey, withHints_ops]
-
-theorem hoistFns_ops {sigs : FMap (Nat × Nat)} :
-    ∀ {pfs : List PFn} {fns : List Lowered}, hoistFns sigs pfs = .ok fns →
-      fns.map opsKey = pfs.map fun pf => opsKey (emitFn pf).1
-  | [], fns, h => by cases h; rfl
-  | pf :: pfs, fns, h => by
-      unfold hoistFns at h
-      split at h
-      · cases h
-      · next l hl =>
-        split at h
-        · cases h
-        · next ls hls =>
-          cases h
-          simp only [List.map_cons, hoistFn_ops hl, hoistFns_ops hls]
 
 /-- The witness streams a hint pops. -/
 def streamsOf : LHint → List String

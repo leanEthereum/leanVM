@@ -18,13 +18,12 @@ builds the same trie top down (`trieFrom_eq_listTrie`): key `0` at the root, key
 trie of the tail's entries at even or at odd positions (`alts`), `d` levels deep as `setF` drops
 the keys below them.
 
-`bfsTrie d l` builds it breadth first, a level of `w` keys at a time (`bfsTrie_eq`): for `j < w`
-the subtree of key `w - 1 + j` is the trie of the entries at the positions `w - 1 + j`,
-`2w - 1 + j`, `3w - 1 + j`, … (`everyW`), its root's children the subtrees of keys `2w - 1 + j`
-and `3w - 1 + j` (`getD_bfs`). The kernel evaluates it
-in fewer steps than `trieFrom` or `listTrie`, so a generated equation between a list's trie and
-its literal (`resT_eq`, `fasT_eq`) is checked on `bfsTrie` (`trieFrom_of_bfsTrie`), and so are the
-kernel's forms of the heap checks (`trieFrom_eq_bfsTrie`).
+`bfsTrie d l` builds it breadth first, a level of `w` keys at a time (`bfsTrie_eq`): for `j < w` the
+subtree of key `w - 1 + j` is the trie of the entries at the positions `w - 1 + j`, `2w - 1 + j`,
+`3w - 1 + j`, … (`everyW`), its root's children the subtrees of keys `2w - 1 + j` and `3w - 1 + j`
+(`getD_bfs`). The kernel evaluates it in fewer steps than `trieFrom` or `listTrie`, so a generated
+equation between a list's trie and its literal (`resT_eq`, `fasT_eq`) is checked on `bfsTrie`
+(`trieFrom_of_bfsTrie`), and so are the kernel's forms of the heap checks.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -116,7 +115,6 @@ theorem trieFromD_eq_listTrie : ∀ (d : ℕ) (l : List α), trieFromD d l 0 .ni
 /-- **`trieFrom`'s trie, level by level.** -/
 theorem trieFrom_eq_listTrie (l : List α) : trieFrom l 0 .nil = listTrie Exec.indexDepth l := by
   rw [trieFrom_eq_D, trieFromD_eq_listTrie]
-
 
 /-! ## Level by level, breadth first -/
 
@@ -245,11 +243,6 @@ theorem bfsTrie_eq (d : ℕ) (l : List α) : bfsTrie d l = listTrie d l := by
 theorem trieFrom_of_bfsTrie {l : List α} {t : Trie α} (h : bfsTrie Exec.indexDepth l = t) :
     trieFrom l 0 .nil = t := by
   rw [trieFrom_eq_listTrie, ← bfsTrie_eq, h]
-
-/-- A list's trie from key `0`, built breadth first: the form the kernel's checks evaluate (`heapOkK`
-and `postOkK`). -/
-theorem trieFrom_eq_bfsTrie (l : List α) : trieFrom l 0 .nil = bfsTrie Exec.indexDepth l :=
-  trieFrom_of_bfsTrie rfl
 
 end
 

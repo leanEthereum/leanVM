@@ -74,11 +74,6 @@ theorem own_spec {rd : Reader} {f : FnId} {a : List E} {s : XSpec} (h : guestU r
     (he : (guestTab.sig f).ext = true) (hs : xSpecOf f = some s) : s.Holds rd a :=
   h.2 he s hs
 
-theorem getD_range_map {σ : Val} {n k : ℕ} (h : k < n) :
-    (((List.range n).map V.n).map σ).getD k 0 = σ (.n k) := by
-  rw [List.getD_eq_getElem _ _ (by simpa using h)]
-  simp
-
 /-- A statement of a body holds, the statements before a later one holding and returning nowhere. -/
 theorem holds_at {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {body : List Stmt}
     {k n : ℕ} {s : Stmt} {ss : List Stmt} (hk : k < n) (hnr : Stmt.noRetList (body.take n) = true)

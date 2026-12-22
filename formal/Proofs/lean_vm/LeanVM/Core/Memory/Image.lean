@@ -96,9 +96,6 @@ theorem le_two_pow_logMem (n : ℕ) : n ≤ 2 ^ logMem n :=
 
 theorem twentyThree_le_logMem (n : ℕ) : 23 ≤ logMem n := le_max_left _ _
 
-theorem minLogMem_le_logMem (n : ℕ) : minLogMem ≤ logMem n :=
-  le_trans (by decide) (twentyThree_le_logMem n)
-
 /-- The memory size is the least power of two at least `2^23` holding the words. -/
 theorem logMem_le_iff {n k : ℕ} : logMem n ≤ k ↔ 23 ≤ k ∧ n ≤ 2 ^ k := by
   rw [logMem, max_le_iff, Nat.clog_le_iff_le_pow (by decide)]

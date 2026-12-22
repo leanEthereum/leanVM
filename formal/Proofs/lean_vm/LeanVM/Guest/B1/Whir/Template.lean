@@ -100,7 +100,7 @@ def hsScale (v bits c init : ℕ) : ℕ :=
 
 /-! ## Materialized pointers -/
 
-/-- A shifted pointer the body materialized (`Mat`, `Guest/Expand.lean`): `out = base·g^exp`,
+/-- A shifted pointer the body materialized: `out = base·g^exp`,
 made as `src·g^dist`. -/
 structure OsMat where
   base : ℕ

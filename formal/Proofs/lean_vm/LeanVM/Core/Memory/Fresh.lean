@@ -186,9 +186,9 @@ theorem fn_fresh_of_freshB {fn : Fn} (h : fn.freshB = true) : fn.Fresh := by
 
 /-! ## Freshness by ranges
 
-A body too large for one kernel check is cut into ranges of its statements: each range's
-temporaries have the indices `ts` and none of the function's temporaries `all` is among its uses
-(`RangeFresh`); the ranges concatenate (`RangeFresh.append`). -/
+A body too large for one kernel check is cut into ranges of its statements: each range's temporaries
+have the indices `ts` and none of the function's temporaries `all` is among its uses; the ranges
+concatenate. -/
 
 theorem usesList_append : ∀ (ss ss' : List Stmt),
     Stmt.usesList (ss ++ ss') = Stmt.usesList ss ++ Stmt.usesList ss'
@@ -201,27 +201,6 @@ theorem tmpsList_append : ∀ (ss ss' : List Stmt),
   | [], _ => by rw [List.nil_append, Stmt.tmpsList, List.nil_append]
   | s :: ss, ss' => by
       rw [List.cons_append, Stmt.tmpsList, Stmt.tmpsList, tmpsList_append ss ss', List.append_assoc]
-
-theorem idxMask_append : ∀ (l l' : List V), idxMask (l ++ l') = idxMask l ||| idxMask l'
-  | [], l' => by rw [List.nil_append, idxMask, Nat.zero_or]
-  | v :: vs, l' => by
-      rw [List.cons_append, idxMask, idxMask, idxMask_append vs l', Nat.or_assoc,
-        Nat.or_comm (idxMask l'), ← Nat.or_assoc]
-
-/-- A range of statements whose temporaries have the indices `ts`, its uses avoiding `all`. -/
-def RangeFresh (ss : List Stmt) (ts all : List ℕ) : Prop :=
-  (Stmt.tmpsList ss).map V.idx = ts ∧
-    (all.all fun t => !(idxMask (Stmt.usesList ss)).testBit t) = true
-
-theorem RangeFresh.append {ss ss' : List Stmt} {ts ts' all : List ℕ} (h : RangeFresh ss ts all)
-    (h' : RangeFresh ss' ts' all) : RangeFresh (ss ++ ss') (ts ++ ts') all := by
-  refine ⟨by rw [tmpsList_append, List.map_append, h.1, h'.1], ?_⟩
-  have h1 := h.2
-  have h2 := h'.2
-  simp only [List.all_eq_true, Bool.not_eq_true'] at h1 h2 ⊢
-  intro t ht
-  rw [usesList_append, idxMask_append, Nat.testBit_or, h1 t ht, h2 t ht]
-  rfl
 
 /-! ## Paths -/
 

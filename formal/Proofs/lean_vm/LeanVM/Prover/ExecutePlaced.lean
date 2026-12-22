@@ -51,15 +51,6 @@ theorem placedWrite_limb_two (c : Fin 8) (cells : List E) (value : List UInt8) :
 
 theorem lowBytes_length (x : E) : (lowBytes x).length = 16 := rfl
 
-/-- Bytes `m` to `m + n - 1` of `l`, read one by one. -/
-theorem rangeMap_getD (l : List UInt8) (m n : ℕ) (h : m + n ≤ l.length) :
-    (List.range n).map (fun k ↦ l.getD (m + k) 0) = (l.drop m).take n := by
-  refine List.ext_getElem (by simp; omega) fun i h1 h2 ↦ ?_
-  simp only [List.length_map, List.length_range] at h1
-  simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop,
-    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show m + i < l.length by omega),
-    Option.getD_some]
-
 theorem flatMap_lowBytes_length (cells : List E) :
     (cells.flatMap lowBytes).length = 16 * cells.length := by
   induction cells with

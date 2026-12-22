@@ -40,7 +40,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.B1 (Returns bufL)
 
 @[expose] public section
 
@@ -290,7 +290,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Returns)
+open LeanVM.Guest.B1 (LowDef DisjL Within Kid Returns)
 
 @[expose] public section
 

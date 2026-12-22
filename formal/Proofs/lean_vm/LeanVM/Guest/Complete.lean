@@ -12,7 +12,6 @@ public import LeanVM.Guest.CoreData
 public import Security.GuestSoundness
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
-public import LeanVM.Guest.JumpTable
 public import LeanVM.Core.Memory
 import LeanVM.Facts.CommittedSize
 import Mathlib.Tactic.NormNum
@@ -23,8 +22,8 @@ import Mathlib.Tactic.NormNum
 The deployed budget is linear in the node's work (`Budget`: the words a run allocates and the instructions of each
 opcode it executes, each a constant plus a coefficient per declared claim, coverage slot, raw signature or blob,
 blob row, child and child's claim, and a function of each child's announced stack log and rate, the opening arm its
-`verify_sub` takes, `work s w`), at `Execution.committedSize`'s formula (`Budget.size`, `sizeOf`;
-`committedSize_eq_sizeOf`). The memory is `2^23` words at least (`Memory.logMem`).
+`verify_sub` takes, `work s w`), at `Execution.committedSize`'s formula (`Budget.size`, `sizeOf`). The memory
+is `2^23` words at least (`Memory.logMem`).
 -/
 
 namespace LeanVM.Guest.End
@@ -104,12 +103,6 @@ theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
   have : 4 * 2 ^ Memory.logMem (b.words.eval u) ≤ b.size u := by
     unfold Budget.size; dsimp only [sizeOf]; simp only [Nat.add_assoc]; exact Nat.le_add_right _ _
   omega
-
-/-- The committed size of a run on `2^logMem n` words is `sizeOf n` at its counts. -/
-theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ) :
-    (⟨_, L, steps⟩ : Execution guestProgram).committedSize =
-      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := by
-  simp only [Execution.committedSize_eq_clog, sizeOf]
 
 end
 end LeanVM.Guest.End

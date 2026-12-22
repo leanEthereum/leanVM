@@ -60,9 +60,6 @@ inductive Msg where
   | cell (v : V)
   deriving Inhabited
 
-/-- A value as a message cell. -/
-def Msg.of {τ : Ty} (x : Var τ) : Msg := .cell x.v
-
 /-- Whether a message cell is a literal zero. -/
 def Msg.isZero : Msg → Bool
   | .zero => true
@@ -81,12 +78,6 @@ inductive Operand where
   | words (ws : List Msg)
   | cells (c : Cells)
   deriving Inhabited
-
-/-- A frame run as an operand. -/
-abbrev Operand.frame (vs : List V) : Operand := .cells (.frame vs)
-
-/-- A heap slice as an operand. -/
-abbrev Operand.heap (ptr : V) (lo len : Nat) : Operand := .cells (.heap ptr lo len)
 
 /-- A word of a `keccak_row` list, as the zkDSL reads it where the list is lowered: a literal zero, a constant,
 or a value an action computes. -/
@@ -135,12 +126,6 @@ def setPadRun : B (List V) := do
 def padRun : B (List V) := do
   if let some o := (← get).keccakPad then return o
   setPadRun
-
-/-- What the zkDSL sets above a `match` whose arms are all `@inline` calls and which no earlier
-`match` enters: the padding run and a two-to-one hash's closing lane. -/
-def inlineArms : B Unit := do
-  discard padRun
-  discard <| B.const twoToOneClose
 
 /-- A value holding a message cell. -/
 def spongeCell : Msg → B V

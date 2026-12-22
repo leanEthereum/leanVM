@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.KeyStream
-public import LeanVM.Guest.B1.Sig.ByteValue
 public import LeanVM.Guest.B1.Sig.SphNames
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -50,6 +49,9 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
+
+/-- `g^255`, the bound of a range check below `256`. -/
+def bound256W : E := word 9223372036854810629 0
 
 /-! ## Constants -/
 

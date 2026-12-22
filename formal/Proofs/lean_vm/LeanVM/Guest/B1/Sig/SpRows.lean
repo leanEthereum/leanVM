@@ -21,8 +21,8 @@ import Mathlib.Tactic.Linarith
 Every leanSPHINCS hash the check makes in one row is `Th(P, ADRS, x)` of a short `x`: Keccak-256 of
 `P ‖ ADRS ‖ x`, one block, whose first 20 bytes are the output value of the padded block's
 permutation (`sp_th_kstep`). So a chain is `kWalk` over its steps' prefixes (`sp_chain_kWalk`), a
-tree node and a FORS node are one `kstep` (`sp_treeNode_kstep`, `sp_forsNode_kstep`), and the
-encoding's digits are the nibbles of the encoding row's output value (`sp_digits_nibbles`).
+tree node and a FORS node are one `kstep`, and the encoding's digits are the nibbles of the encoding
+row's output value (`sp_digits_nibbles`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -78,20 +78,6 @@ theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
     ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp
-
-/-- A tree node, over two children's 40 bytes. -/
-theorem sp_treeNode_kstep {P : HashInput} (hP : P.length = 20) (layer tree z i : ℕ) {x : HashInput}
-    (hx : x.length = 40) :
-    Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
-  sp_th_kstep (by simp [hP, hx])
-
-/-- A FORS node or leaf, over at most 40 bytes. -/
-theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : HashInput}
-    (hx : x.length ≤ 40) :
-    Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
-      kstep (P ++ address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x :=
-  sp_th_kstep (by simp [hP]; omega)
 
 /-! ## The digits -/
 

@@ -13,7 +13,8 @@ import LeanVM.Parameters.Field
 /-!
 # Covered events and statements
 
-What a path's events write (`EW`, `Cov`), and each statement's pass sound on its events: an atom, a call, a conditional call, a dispatch, a return.
+What a path's events write (`EW`), and each statement's pass sound on its events: an atom, a call, a
+conditional call, a dispatch, a return.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -461,7 +462,7 @@ theorem instRM_ok {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW 
     rw [List.getElem?_map, hr, Option.map_some, Option.some.injEq] at h1
     rw [h1, instC_ok hms hi]
 
-/-- A `mul`, not a division: `heapOk`'s. -/
+/-- A `mul`, not a division. -/
 theorem atomH_part (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} {st1 : HSt}
     {a : Atom} (h1 : atomH X.toH st.toH a = some st1) (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
     (∀ x, Reads H σ a x → W x ∨ FaR σ H.far a x) ∧ StOk rd (fun x ↦ W x ∨ AtW H.far σ a x) σ (st.ofH st1) := by

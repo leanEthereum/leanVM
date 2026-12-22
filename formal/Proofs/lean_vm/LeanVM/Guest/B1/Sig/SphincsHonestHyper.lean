@@ -76,9 +76,6 @@ theorem shLeafL_lt {l : ℕ} (hl : l < 3) : shLeafL pk m σ l < 2 ^ 20 := by
   · rw [shLeafL_one]; omega
   · rw [shLeafL_two]; omega
 
-theorem shWin_zero : shWin pk m σ 0 = shL0 pk m σ := rfl
-theorem shWin_one : shWin pk m σ 1 = shL1 pk m σ := rfl
-
 theorem shWin_low {l : ℕ} (hl : l < 2) : shWin pk m σ l = shLeafL pk m σ l := by
   interval_cases l
   · rw [shLeafL_zero]; rfl

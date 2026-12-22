@@ -37,12 +37,6 @@ abbrev exT (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem kidsBoundL_map (bd : Kid → ℕ) : ∀ ks : List Kid, kidsBoundL fs ks (ks.map bd) = kidsBound fs bd ks
-  | [] => rfl
-  | k :: ks => by
-    simp only [kidsBoundL, List.map_cons, List.headD_cons, List.tail_cons, kidsBoundL_map bd ks, kidsBound,
-      List.sum_cons]
-
 /-- A node whose path is exact, its callees' trees of `exT`, is of `exT`. -/
 theorem every_node_of_exact {rd : Reader} {f : FnId} {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
     {bufs : List ℕ} {ks : List Tree} {Ts : List (Tree → Prop)} {args rets : List E}

@@ -14,8 +14,6 @@ of `l` limbs.
 * `pathBytesM k`: `k` ancestors, each read once (three entries) and its block's bytes off the
   packed states (`blockBytesPM`). A lookup of `len` bytes walks at most `len / 136 + 1` of them
   (the path's length is `136` per ancestor, at most `len + 136`).
-* `unpadLenPM`: the block unpadded on its number, a scan of `17` lanes, then `8` bytes, no list
-  of bytes.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -48,29 +46,6 @@ def entryM : ℕ := nodeKeyM + dget
 /-- `blockBytesP s x`: the `xor`, per rate lane its word and its bytes appended. -/
 def blockBytesPM : ℕ :=
   call 2 + bigOp + letIn + range 17 + loop 17 (lam + laneOfM + wordBytesM + nth 8) + body
-
-/-! ## Unpadding a block -/
-
-/-- `topLane V n`, `n` rounds: a shift, a test. -/
-def topLaneM : ℕ → ℕ
-  | 0 => natCase + body
-  | n + 1 => topLaneM n + (natCase + word + bigOp + num + case + call 2 + ctor 1 + body)
-
-/-- `topByte u n`, `n` rounds: a shift, a test. -/
-def topByteM : ℕ → ℕ
-  | 0 => natCase + body
-  | n + 1 => topByteM n + (natCase + word + bigOp + num + case + call 2 + ctor 1 + body)
-
-/-- `topLen V`: the lane, its shift, its byte, the length. -/
-def topLenM : ℕ :=
-  call 1 + call 2 + topLaneM 17 + opt + word + bigOp + call 2 + topByteM 8 + opt + 2 * word +
-    ctor 1 + body
-
-/-- `unpadLenP s x`: the block's number (a remainder by `2^1088`, `18` limbs), its top bit, the
-rest scanned. -/
-def unpadLenPM : ℕ :=
-  call 2 + 2 * bigOp + bigMod 18 + letIn + bigOp + num + case + 2 * bigOp + bigMod 18 + call 1 +
-    topLenM + body
 
 /-! ## The index -/
 

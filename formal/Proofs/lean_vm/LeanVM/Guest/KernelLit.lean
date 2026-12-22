@@ -46,21 +46,18 @@ Every family has the same five parts.
    data-free module that no program's data reaches (`GenericFirewall.lean` fails the build
    otherwise). It is written for the kernel, not for the
    interpreter (below).
-2. **Its soundness, proved once**: `check data = true → P data` for any data (`okBody_spec`,
-   `heapOkC_spec`, `CheckSound`'s `atomOk_sound`). Nothing about a particular function is proved by hand.
-3. **A generator** that writes each function's data and one theorem per piece, `theorem … : check
-   data = true := by decide +kernel`: `lake exe guest-placed` (the placed functions,
-   `Compiled/Placed/`), `scripts/core-mode/heapall.py` (the heap certificates, `CoreMode/Gen*`),
-   `scripts/count/` (the completeness budget), `lake exe guest-memory` (the memory checks). The
-   generator only proposes: a wrong datum fails the kernel's check, never soundness. A piece is what
-   one module can hold under the memory cap: a function's body cut into windows or slices from named
-   states, each its own theorem, chained by a lemma of the family.
-4. **Glue**, generated too, that turns the pieces into the family's statement about function `j` of
-   the whole program, through a view of its callees.
-5. **An interface**, the only thing the proofs read, so that a family's checker can change without
-   touching its consumers:
+2. **Its soundness, proved once**: `check data = true → P data` for any data (`okBody_spec`, `heapOkC_spec`).
+Nothing about a particular function is proved by hand. 3. **A generator** that writes each function's data and
+one theorem per piece, `theorem … : check data = true := by decide +kernel`: `lake exe guest-placed` (the
+placed functions, `Compiled/Placed/`), `scripts/core-mode/heapall.py` (the heap certificates,
+`CoreMode/Gen*`), `scripts/count/` (the completeness budget), `lake exe guest-memory` (the memory checks). The
+generator only proposes: a wrong datum fails the kernel's check, never soundness. A piece is what one module
+can hold under the memory cap: a function's body cut into windows or slices from named states, each its own
+theorem, chained by a lemma of the family. 4. **Glue**, generated too, that turns the pieces into the family's
+statement about function `j` of the whole program, through a view of its callees. 5. **An interface**, the
+only thing the proofs read, so that a family's checker can change without touching its consumers:
    * `HeapCSpec` (`CoreMode/HeapCSpec.lean`): the heap check of a function with calls and loops,
-     given by the lean items (`okBody_spec`, `okLoop_spec`, `okSplit_spec`, `okSel_spec`) or by
+     given by the lean items (`okBody_spec`, `okLoop_spec`) or by
      `heapOkC` (`heapOkC_spec`);
    * `GuestChecks` (`Compiled/Cpl/Placed.lean`): what is checked of the placed functions, one by
      one, from which `guest_compiles` follows.
@@ -73,10 +70,6 @@ then the interface its consumers need; then the generator and the glue.
 The heap's lean items read a function's statements by position rather than walking the code:
 `Local/Pos.lean` numbers the body's statements in pre-order (a statement's subtree is an interval of
 positions), and `Local/Fold.lean`'s `foldL` walks positions in pre-order with a state.
-
-`Packed/Lanes.lean` holds a vector of `n` lanes of `w` bits in one `ℕ` and checks it against a list
-in one pass of big-number operations (`lanesEq`), its meaning lane by lane proved once
-(`lanesEq_getD`): the heap's tables (`HeapLoc.lean`'s `LT`) are such vectors.
 
 ## How the kernel evaluates
 
@@ -134,7 +127,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **Read a big number in place, or chunk it.** A shift or remainder of a big number copies it, and
   the kernel keeps every intermediate number of a declaration in its caches, so reading a long
   vector lane by lane is quadratic in time and memory. Keep leaves of a few kilobits (`HLoc.chunk`),
-  and check a whole vector against its list in one pass rather than lane by lane (`Packed.lanesEq`).
+  and check a whole vector against its list in one pass rather than lane by lane.
 
 ### Walks and state
 
@@ -169,14 +162,13 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **Evaluate a shared check's arguments first.** The caches key a term, not its value: an argument
   handed on unevaluated (`s.args.length` of each call site) is a different term at each use, so a
   check every use shares is evaluated again each time. Force such arguments (`natSeq`) so equal
-  values meet one cached result (`dspPc`, `jumpCallOk`).
+  values meet one cached result.
 * **Substitution is the cost.** Each forced value (`natSeq … fun v => body`) substitutes into the
   rest of its body: a long chain of forced values over a large body costs the body once per value.
   Give the part after the forced values a definition of its own, called with them (`HLoc.witRuns`).
-* **Look up where the result is read.** A per-offset lookup whose result only some instructions read
-  is done after the dispatch on the instruction, not before it (`tgtGo` reads the frame walk's
-  tables at the jumps only); a search over a whole table at every element is a trie built once per
-  check (`CoreMode/Core.lean`'s `tgtT`).
+* **Look up where the result is read.** A per-offset lookup whose result only some instructions read is done after the
+  dispatch on the instruction, not before it; a search over a whole table at every element is a trie built once per
+  check.
 * **Test the cheap fields first.** A disjunction the kernel evaluates left to right walks the body
   for a first disjunct that a field of the certificate would have settled (`faNeedK`, `armExpB`
   before the spine's scan in `open_stacked`'s family); state the fast order as its own definition
@@ -217,8 +209,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   list instead (`prodsOk`'s cursors), and a table read in every module is written as a trie literal
   by the generator.
 * **Carry a cursor, not an index.** A walk that reads `gs[i]?` at its `i`-th step walks `gs` from
-  its head each time, quadratic in its length (`allAnyPos`, a callee's guarantees against its mode
-  signature's); hand the next step the tail.
+  its head each time, quadratic in its length; hand the next step the tail.
 * **Read the n-th entry through a drop by the count.** `getR l n` as the head of `dropC l n`
   (`Nat.rec` on the count, a tail a step) makes the term at `n + 1` the tail of the term at `n`, so
   the kernel's cache evaluates each prefix once for all the indices a check reads (a window's
@@ -246,7 +237,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **Walk a join by the recursor.** `List.flatten` and `++` reduce through their structural
   encodings, several times the steps of the same join by `List.rec` (`Core.flatR`, `Core.appR`), and
   a walk of a list by structural recursion (`Exec.listSeq`) costs several times one by `List.rec`: a
-  list a check walks whole, such as a certificate's cells (`Check.Cert.locs`) or a function's code
+  list a check walks whole, such as a certificate's cells or a function's code
   (`CompiledFunction.code`), is cheaper joined by `flatR`.
 
 ### Checks over the statement's definitions

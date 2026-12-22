@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.B1.Main.MainGoals
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Da.AtBase
-import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 import Common.LeanXmss.Codec
 import Common.LeanXmss.Bridge
@@ -259,7 +258,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Coverage (coveragePlan)
-open LeanVM.Guest.B1 (CompleteAtD Returns)
+open LeanVM.Guest.B1 (Returns)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 open LeanVM.Guest.B1.Digest (claimCells)
 

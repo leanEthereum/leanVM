@@ -235,27 +235,6 @@ theorem holds_atoms {rd : Reader} {σ : Val} {as : List Atom} (h : ∀ a ∈ as,
 theorem gpow_add' (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by
   simp [Parameters.addressOfIndex, pow_add]
 
-/-! ## Straight bodies with calls -/
-
-/-- A statement's load: its pointer and offset. -/
-def stmtLoad? : Stmt → Option (V × ℕ)
-  | .atom (.load _ p off) => some (p, off)
-  | _ => none
-
-theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Stmt.straight = true →
-    loadAddrs σ (pre.flatMap (slEvs σ)) = (pre.filterMap stmtLoad?).map fun q => (σ q.1).limb 0 * addressOfIndex q.2
-  | [], _ => rfl
-  | s :: pre, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at h
-    have ih := loadAddrs_straight σ pre h.2
-    simp only [loadAddrs, List.flatMap_cons, List.filterMap_append] at ih ⊢
-    rw [ih]
-    match s, h.1 with
-    | .atom a, _ => cases a <;> rfl
-    | .call f args rets, _ => rfl
-    | .callIf c f args, _ => by_cases hc : σ c = 0 <;>
-      simp [slEvs, hc, Ev.loadAddr?, stmtLoad?, List.filterMap_cons, List.filterMap_nil]
-
 /-! ## A fused dispatch between straight runs -/
 
 theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (j i : ℕ),

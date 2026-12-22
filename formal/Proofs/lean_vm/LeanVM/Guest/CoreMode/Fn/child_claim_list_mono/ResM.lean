@@ -131,19 +131,6 @@ section
 
 variable {r : PRef}
 
-/-- Every honest instance's subtree within `2^28` words. -/
-theorem inst_total (hr : r.Ok) :
-    ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, I.t.total r.fs ≤ 2 ^ 28 := by
-  have h28 : r.T.total r.fs ≤ 2 ^ 28 := hr.total.trans (Nat.pow_le_pow_right (by decide) hr.log28)
-  refine Res.insts_down (Res.insts_total hr.fs_pos _ _) r.T _ r.hdr hr.valid (fun J h ↦ h) (fun J rest he ↦ ?_)
-  obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := r.fs) (lp := coreProgram.loop) (H := r.H) r.T
-    (0, r.T.block r.fs coreProgram.loop) r.hdr
-  rw [he'] at he
-  obtain ⟨rfl, -⟩ := List.cons.inj he
-  rw [ht]
-  omega
-
-
 /-- **`child_claim_list_digest`'s call of `child_claim_list_mono`**: on its nonempty list's branch, its
 arguments the digest's and `list_split`'s counts, not all `g^0`. -/
 theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)

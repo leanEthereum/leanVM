@@ -83,11 +83,6 @@ theorem eqLowT_holds {C : CallRel} {b : ℕ} {rs zs : List E} (hrs : 4 ≤ rs.le
     | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
   simp [eqEval]
 
-theorem foldl_mul_one (l : List E) (a : E) : l.foldl (· * ·) a = a * l.foldl (· * ·) 1 := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x l ih => simp only [List.foldl_cons]; rw [ih, ih (1 * x)]; ring
-
 /-- **The opening up to the slices**, from the pointer `651` naming `S2` (the layers' end), the
 padding run at `62`, the last claim `c` at `claims·g^264`: `gamma` (`673`) squeezed from the five
 words loaded through it, then the plain rounds `ms` over the step and the slot from the batch, their

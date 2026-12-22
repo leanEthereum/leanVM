@@ -26,9 +26,9 @@ import Mathlib.Algebra.Order.Group.Nat
 holding, given its entry facts (`EntryF`: its preconditions' runs' exponents, its termination facts) and its
 residuals (`ResF`): every event's needs are written before it (`ReadsOkP`) and, each entered call's callee
 guarantees' runs having their exponents, its guarantees at return are written (`PostOkC`); `heapOkC_spec`, the
-route's interface (`HeapCSpec`), whose `sound_all` and `soundW` state it as the route takes it.
+route's interface (`HeapCSpec`).
 
-The proof follows `heapOk_sound`'s (`HeapSound.lean`): the pass's state is valid on the path
+The proof follows the pass along the path: the pass's state is valid on the path
 (`StOk rd W`: the environment's monomials are the values' words, the scope's cells and runs written in
 `W`, the runs' exponents existing), `W` the preconditions and the writes so far; a witness of a cell
 or a run gives it written (`ptOk_ok`, `rnOk_ok`, by `ptRun_ok` and `runRun_ok` from the run's

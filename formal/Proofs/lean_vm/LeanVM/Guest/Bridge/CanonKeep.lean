@@ -31,9 +31,6 @@ public section
 def EvAgreeNoK (σ σ' : Val) (es : List Ev) : Prop :=
   ∀ e ∈ es, (∀ ins outs fl, e ≠ .atom (.keccak ins outs fl)) → ∀ v ∈ e.uses, σ' v = σ v
 
-theorem EvAgreeNoK.of_evAgree {σ σ' : Val} {es : List Ev} (h : EvAgree σ σ' es) : EvAgreeNoK σ σ' es :=
-  fun e he _ v hv ↦ h e he v hv
-
 /-! ## Exactness -/
 
 theorem Ev.Exact.congrK {rd : Reader} {σ σ' : Val} {e : Ev}

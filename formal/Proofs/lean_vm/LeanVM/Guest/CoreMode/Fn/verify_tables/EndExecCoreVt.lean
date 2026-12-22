@@ -64,6 +64,10 @@ structure VtExps (σ : Core.Val) (μ lm n : ℕ) (τ : ℕ → ℕ) : Prop where
 
 variable {r : PRef}
 
+private theorem limb_mul_ofK (x : E) (a : K) (l : Fin 3) : (x * ofK a).limb l = x.limb l * a := by
+  rw [← ofLimbs_limb x, ofK_eq_ofLimbs, mul_limbs]
+  fin_cases l <;> simp [ofLimbs_limb]
+
 /-- **`verify_tables`' exponents at an honest instance**, given its precondition (`VtPQAll`). -/
 theorem vt_exps_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
@@ -697,7 +701,7 @@ theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIn
     simp only [CoreMode.vw] at e1
     rw [e1]
     simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, CoreMode.vw, pow_one, mul_one,
-      Mode.limb_mul_ofK, hag (V.n (val% «verify_tables» "dims_g")) (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
+      limb_mul_ofK, hag (V.n (val% «verify_tables» "dims_g")) (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
   have hb := vtS_box hE
   have hbase := fun x F (hx : vtBaseN x = some F) ↦ vtBaseN_sound hE hag hg hx
   exact vtExpR_sound hb (fun _ _ hx ↦ vtF_sound hall' hbase hb _ _ _ (CoreMode.vtF_of_formAt CoreMode.vtForms_ok hx))

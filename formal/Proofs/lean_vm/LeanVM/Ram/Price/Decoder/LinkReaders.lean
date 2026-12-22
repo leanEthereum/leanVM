@@ -7,7 +7,6 @@ public import LeanVM.Ram.Price.Decoder.LinkReplay
 public import LeanVM.Ram.Price.Decoder.LinkWalk
 import LeanVM.Guest.DecodeR.Counts
 public import LeanVM.Guest.EndFinal
-public import LeanVM.Guest.CheckSound
 import LeanVM.Guest.DecodeR.KidRead
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main

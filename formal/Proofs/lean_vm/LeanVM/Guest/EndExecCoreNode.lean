@@ -23,7 +23,6 @@ public import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Semantics.Lemmas
 import LeanVM.Guest.CoreMode.Fam.ResExp
 import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.CoreMode.CoreLink
 
 /-!
 # The certificates' facts at every node
@@ -33,12 +32,12 @@ words at its cells), or the words at the cells `ghostDs` of the frame its header
 cursor loop's stream, a frame loop's entries and bound, a ghost family's entries table).
 
 The certificate data: the heap certificates `hc`, and for each function the frame cells `xc` its
-entry knows to hold powers of `g`. `famB hc xc f fn`, per function: its residuals of families
-(`resOk`), `xc` among its parameters whose bounds every call site carries (`xcB`), its parameters
-`V.n 0, V.n 1, …`, its ghost kind (`kindB`), its termination facts its loop counter's (`termB`),
-its back-solved products' other factors nonzero (`Res.mulNzB` from `nzOf`), and each call site's
-ghost monomials (`linkB`: a loop's tail call its own ghosts, another call its parameter `d - 2` for
-the callee's caller cell `d`).
+entry knows to hold powers of `g`. `famB hc xc f fn`, per function: its residuals of families, `xc`
+among its parameters whose bounds every call site carries (`xcB`), its parameters `V.n 0, V.n 1, …`,
+its ghost kind (`kindB`), its termination facts its loop counter's (`termB`), its back-solved
+products' other factors nonzero (`Res.mulNzB` from `nzOf`), and each call site's ghost monomials
+(`linkB`: a loop's tail call its own ghosts, another call its parameter `d - 2` for the callee's
+caller cell `d`).
 
 `instFacts_of`: at an honest instance of a function passing `famB`, every field of
 `HeapModed.InstFacts` at its ghost words. `kidCtx_ghosts`: an entered callee's ghost words are its
@@ -98,8 +97,6 @@ theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a d : ℕ} (h : a + d
   rw [hdrW_ofK, show addressOfIndex a * addressOfIndex d = addressOfIndex (a + d) by simp [pow_add]]
   exact getD_read hκ img (by unfold maxCells at h; omega)
 
-theorem withGhosts_eq_setG (σ : Val) (g : List E) : withGhosts σ g = setG σ g := rfl
-
 /-- A loop's tail call passes its own ghost words: the monomials of its ghost values. -/
 theorem ownGhosts (σ : Val) (g : List E) :
     ((List.range g.length).map fun j ↦ (⟨[(GB + j, 1)], 0⟩ : CCell)).map (fun c ↦ c.valW (vw (withGhosts σ g))) = g := by
@@ -145,7 +142,7 @@ noncomputable def xcB (f : FnId) (np : ℕ) (xc : List ℕ) : Bool :=
 /-- **The ghost kind**: ghost words that are values of the body (`CoreMode.vgK`): one per value, each below `GB`, no
 own parameter word nor caller cell family, and its callers' view of its preconditions (its exempt runs `xpre` left
 out) naming no ghost slot (`HeapModed.preFreeB`); otherwise no own parameter words and one ghost per caller cell
-(`ghostDs`), or own parameter words as the ghosts (`gwSlots`) and no caller cell family. -/
+(`ghostDs`), or own parameter words as the ghosts and no caller cell family. -/
 noncomputable def kindB (H : HCert) (xpre : List CRun) (f : FnId) (fn : Fn) : Bool :=
   match CoreMode.vgK fn with
   | some vs => H.sig.gw.isEmpty && Nat.beq H.sig.ghosts vs.length && vs.all (Nat.blt · GB) &&

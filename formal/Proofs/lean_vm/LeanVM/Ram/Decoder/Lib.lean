@@ -33,7 +33,6 @@ open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
-ram_enc LeanVM.Guest.Exec.Sym
 ram_enc LeanVM.Guest.Fast.OsCall
 ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq

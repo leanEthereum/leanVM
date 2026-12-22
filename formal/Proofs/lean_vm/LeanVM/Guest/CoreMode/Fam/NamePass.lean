@@ -173,7 +173,7 @@ noncomputable def nmA : List (List Stmt) → NSt → ℕ → Option ℕ → Opti
 
 end Walk
 
-/-- **The check**: `Compiler.storesNamedB isRead fn` (`namePassB_stores`) and `mulNzB nz fn` for any `nz` with the
+/-- **The check**: that the stores' values are named (`namePassB_stores`) and `mulNzB nz fn` for any `nz` with the
 values `V.n i`, `i ∈ K` (`namePassB_mulNz`), in one walk. The window `[w0, w1)` and the list `ks` are hints. -/
 noncomputable def namePassB (isRead : V → V → ℕ → Bool) (w0 w1 : ℕ) (ks K : List ℕ) (fn : Fn) : Bool :=
   natSeqK (ks.foldr (fun i m ↦ Nat.lor (Nat.shiftLeft 1 i) m) 0) fun ks ↦

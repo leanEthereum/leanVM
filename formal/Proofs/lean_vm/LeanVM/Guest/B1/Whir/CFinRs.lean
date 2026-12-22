@@ -24,12 +24,6 @@ open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
-/-- A level's residual's static facts. -/
-structure ResStatic (lv : OsLv) : Prop where
-  cols : 1 ≤ lv.logCols
-  nbu : lv.queries / resBatch < u128Bound
-  nb64 : 2 * (lv.queries / resBatch + 1) < 2 ^ 64 - 1
-
 /-- A level's sums into the inner chain, from the chains `h`, `hh` and the slow sum `sl`, at
 `a`. -/
 def resB (c : OsCfg) (ich ls la lvl h hh sl a : ℕ) : List Stmt :=

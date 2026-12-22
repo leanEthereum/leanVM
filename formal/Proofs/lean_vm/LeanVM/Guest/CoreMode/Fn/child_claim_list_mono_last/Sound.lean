@@ -11,7 +11,6 @@ public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
 import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
-import LeanVM.Guest.EndExecCoreLink
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 

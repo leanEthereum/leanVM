@@ -130,15 +130,6 @@ def dispatchInto {τ : Ty} (x : Var τ) (fs : List String) (args rets : List V) 
 /-- A call returning into the cells `dsts`. -/
 def callInto (f : String) (args dsts : List V) : B Unit := emit (.call (fnCode f) args dsts)
 
-/-- A call whose returned values have the shapes `shapes`: a fresh cell for each scalar, a fresh
-run for each `StackBuf`; the cells per value. -/
-def callShaped (f : String) (args : List V) (shapes : List Shape) : B (List (List V)) := do
-  let rets ← shapes.mapM fun
-    | .scalar => do return [← fresh]
-    | .buf n => freshRun n
-  emit (.call (fnCode f) args rets.flatten)
-  return rets
-
 /-! ## The faithful mode -/
 
 /-- The body of an `@inline` call to `f`: with `St.faithful`, the site value the zkDSL's lowering

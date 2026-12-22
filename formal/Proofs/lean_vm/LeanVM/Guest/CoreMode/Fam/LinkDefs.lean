@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fam.LinkDefs
 
-  The checks behind a callee's table reads: its entries and bound parameters linked to its
-  caller's frame, and the residual a read inside that table leaves.
+  The check that a listed callee is called by its callers alone, and a whole-program check from its ranges.
 -/
 
 module
@@ -14,20 +13,10 @@ public import LeanVM.Guest.Memory.StaticRun
 public import LeanVM.Core.Memory.SizeTotal
 
 /-!
-# Linking a callee's parameters to its caller's frame
+# A callee's callers
 
-A callee reads `[pE]·[x]^4`, `x` range-checked against its parameter `pL`, and the residual asks
-that this lie inside its caller's table: the run of four cells from `[[1]·g^2]·g^(4j)`, `j` below the
-exponent of `[[1]·g^5]`, header cell `1` naming the caller's frame. A `Link` names the
-callees (`fams`: function, the indices of `pE` and `pL` among its parameters) and their caller `o`,
-whose parameters `0` and `3` (its frame's cells `2` and `5`) are its entries `uE` and its bound `uL = w · c`,
-`c = g`; the callees get `uE` and `w`. A loop callee passes them on along its tail calls.
-
-The checks: `originB` (the caller: its parameters, the bound's atoms on every path, its call sites of the
-callees passing `uE` and `w`); `calleeB` (each callee: `pE` and `pL` no
-loop counter, a loop not calling itself before its tail); `callersB` (a function calling a callee
-is the caller, or the callee itself, a loop); `callersG`, `callersM` the same against `(callee, caller)` and
-`(callee, callers)` pairs.
+`callersG`, `callersM`: a function calling a listed callee is one of its callers, `(callee, caller)` and
+`(callee, callers)` pairs, or the callee itself, a loop. `rangeOk_all`: a check of every function, by ranges.
 -/
 
 namespace LeanVM.Guest.Res
@@ -35,46 +24,6 @@ namespace LeanVM.Guest.Res
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
-
-/-- **Callees linked to a caller's frame.** -/
-structure Link where
-  /-- The callees: function, the indices of the entries and bound parameters. -/
-  fams : List (FnId × ℕ × ℕ)
-  /-- The caller. -/
-  o : FnId
-  /-- The caller's entries and bound parameters, the bound's quotient by `c`, and `c = g`. -/
-  uE : V
-  uL : V
-  w : V
-  c : V
-
-/-- `d = a · b`. -/
-def isMulAt (d a b : V) : Atom → Bool
-  | .mul d' a' b' => decide (d' = d) && decide (a' = a) && decide (b' = b)
-  | _ => false
-
-/-- **The caller's check**: a function other than a loop helper whose parameters `0` and `3` (its frame's cells `2`,
-`5`) are the entries and the bound, the bound `w·c` with `c = g`, passing the entries and `w` at every call of a
-callee. -/
-noncomputable def originB (L : Link) : Bool :=
-  match coreProgram.find? L.o with
-  | some fn => !fn.loop && fn.params[0]? == some L.uE && fn.params[3]? == some L.uL &&
-      scanAt (isMulAt L.uL L.w L.c) fn.body && scanAt (B1.Digest.isConstAt L.c 2 0) fn.body &&
-      sitesB (fun f args _ => L.fams.all fun F => F.1 != f ||
-        (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w)) fn.body
-  | none => false
-
-/-- **A callee's check.** -/
-noncomputable def calleeB (F : FnId × ℕ × ℕ) : Bool :=
-  match coreProgram.find? F.1 with
-  | some fn => Nat.ble 1 F.2.1 && Nat.ble 1 F.2.2 && Nat.blt F.2.1 fn.params.length &&
-      Nat.blt F.2.2 fn.params.length && (!fn.loop || !(Stmt.blockCallees (loopBody fn)).contains F.1)
-  | none => false
-
-/-- **The callers' check of one function**: a call of a callee is the caller's, or the callee's, a
-loop. -/
-noncomputable def callersB (L : Link) (fn : Fn) : Bool :=
-  sitesB (fun f _ _ => !(L.fams.any (·.1 == f)) || fn.id == L.o || (fn.id == f && fn.loop)) fn.body
 
 /-- **The callers' check of one function** against `(callee, caller)` pairs: a call of a listed
 callee is its caller's, or its own, a loop. -/

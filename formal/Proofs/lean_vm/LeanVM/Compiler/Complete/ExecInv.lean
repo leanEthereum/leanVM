@@ -79,11 +79,6 @@ theorem weave_mem_atoms (id : List ℕ) (σ : Val) (ps : List V) :
       · obtain ⟨h1, h2, h3, h4⟩ := weave_mem_atoms id σ ps ys (pre ++ [.atom y]) kss s h
         exact ⟨h1, h2, h3, by simpa using h4⟩
 
-theorem calls_atoms (ys : List Atom) : calls (ys.map .atom) = [] := by
-  induction ys with
-  | nil => rfl
-  | cons y ys ih => simp [calls, Ev.call?]
-
 namespace IW
 
 variable {X : IW}
@@ -112,23 +107,6 @@ theorem vcell_eq (locs : VMap Loc) (v : V) : vcell locs v = cellP locs v := rfl
 theorem Ok.mem_reads_uses (_hX : X.Ok) {e : Ev} (he : e ∈ X.es) {v : V} (hv : v ∈ e.uses) : v ∈ X.reads := by
   simp only [reads, readsP, List.mem_append, List.mem_flatMap]
   exact Or.inl (Or.inl (Or.inl (Or.inr ⟨e, he, hv⟩)))
-
-theorem names_sub_uses : ∀ (e : Ev) (v : V), v ∈ e.names → v ∈ e.uses
-  | .atom (.frameAddr p run), v, h => by
-      simp only [Ev.names, atomNames, List.mem_singleton] at h
-      subst h; simp [Ev.uses, atomUses]
-  | .atom (.hint h), v, hv => by
-      cases h <;> simp_all [Ev.names, Ev.uses, atomNames, atomUses, hintUses]
-  | .atom (.const ..), _, h | .atom (.add ..), _, h | .atom (.mul ..), _, h | .atom (.copy ..), _, h
-  | .atom (.load ..), _, h | .atom (.assertEq ..), _, h | .atom (.assertNe ..), _, h
-  | .atom (.rangeCheck ..), _, h | .atom (.assertInK ..), _, h | .atom (.keccak ..), _, h
-  | .atom (.touch ..), _, h => h
-  | .inK _, _, h | .call .., _, h | .skip .., _, h => h
-
-/-- A value the path names held in a cell is in a frame cell. -/
-theorem Ok.cell_lt (hX : X.Ok) {e : Ev} (he : e ∈ X.es) {v : V} (hv : v ∈ e.names) {c : ℕ}
-    (hc : vcell X.pf.locs v = some c) : c < X.frame :=
-  (hX.cell v (hX.mem_reads_uses he (names_sub_uses e v hv)) c hc).1
 
 /-- A `HeapBuf` atom of the path, by its place among them. -/
 theorem bufHints_at {pre : List Ev} {h : Core.Hint} {es : List Ev} (hb : isHeapBufB h = true)

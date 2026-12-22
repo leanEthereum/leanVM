@@ -69,15 +69,6 @@ theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat
     show (b.take 8).getD k 0 = b.getD k 0 by
       simp [List.getD_eq_getElem?_getD, hk]]
 
-theorem lane_toNat (b : List UInt8) : (littleEndianLane b 0).toNat = leNat (b.take 8) := by
-  have hl : leNat (b.take 8) < 2 ^ 64 := by
-    have := leNat_lt (b.take 8)
-    have h8 : (b.take 8).length ≤ 8 := by simp
-    calc _ < 256 ^ (b.take 8).length := this
-      _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
-      _ = 2 ^ 64 := by norm_num
-  rw [lane_leNat, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
-
 /-- A hint's `K` word of up to eight bytes is the word of their number. -/
 theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
   rw [Prover.lowBytesWord, lane_leNat]

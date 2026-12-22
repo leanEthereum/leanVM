@@ -194,14 +194,6 @@ theorem wordBytes_valLanes_append {a p q r u v w n : UInt64} (ha : a >>> 16 = 0)
   simpa only [List.append_assoc] using
     congrArg (· ++ rest) (wordBytes_valLanes ha hr hw hn)
 
-/-- A `KECCAK` that holds reads cells with zero top limbs. -/
-theorem keccakHolds_tops {f : KeccakFlags} {ins outs : List E} (h : KeccakHolds f ins outs) :
-    TopsZero (cellsOf ins) := by
-  obtain ⟨s, hs, -⟩ := h
-  cases hv : f.val
-  · exact ((keccakInput_noVal hv _ _).mp hs).1
-  · exact ((keccakInput_val hv _ _).mp hs).1
-
 /-! ## Value slots -/
 
 /-- The bytes a placed write holds: the cells' bytes from byte `2 c`. -/

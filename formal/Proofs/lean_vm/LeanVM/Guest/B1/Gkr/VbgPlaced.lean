@@ -373,9 +373,6 @@ theorem vprm_val {σ : Val} {args : List E} (h : (fn% «verify_bus_gkr»).params
     (hi : i < (fn% «verify_bus_gkr»).params.length) : σ (vprm i) = args.getD i 0 := by
   rw [← h, List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, vprm, List.getD_eq_getElem _ _ hi]
 
-private theorem regionL_of_mem' {L : Main.Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {k : ℕ}
-    (hk : k < xs.length) : RegionL L (b + k) := ⟨(b, xs), hq, by simp, by simp; omega⟩
-
 /-- `g^k` as the word of its number. -/
 private theorem word_gpowK {k : ℕ} (hk : k < u128Bound) : word (gpowK k).toBitVec.toNat 0 = gen ^ k := by
   rw [word_eOfNat, eOfNat, show K.ofBits (gpowK k).toBitVec.toNat = gpowK k from K.ofBits_toNat _,

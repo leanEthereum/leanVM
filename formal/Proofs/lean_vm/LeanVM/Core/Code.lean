@@ -32,9 +32,9 @@ after another from pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
 A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
-`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `keccakOuts` (`out + k`,
-`k` below `keccakOutCount`); `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
-addresses into these offsets.
+`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `out + k`, `k` below
+`keccakOutCount`; `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's addresses
+into these offsets.
 -/
 
 namespace LeanVM.Core
@@ -56,9 +56,6 @@ def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
 /-- The frame offsets of the seventeen cells a `KECCAK` reads, in order. -/
 def keccakIns (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : List ℕ :=
   (List.range 17).map (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1)
-
-/-- The frame offsets of the `n` cells of a `KECCAK`'s output run, `out + k` (`k < n`). -/
-def keccakOuts (out n : ℕ) : List ℕ := (List.range n).map (out + ·)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
 def OffsetInstruction.isJump : OffsetInstruction → Bool
@@ -115,12 +112,6 @@ theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) {c : ℕ} (hc : c <
     (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).getD c 0 =
       keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
   simp [keccakIns, hc]
-
-theorem keccakOuts_getD (out n : ℕ) {k : ℕ} (hk : k < n) : (keccakOuts out n).getD k 0 = out + k := by
-  simp [keccakOuts, hk]
-
-theorem keccakOuts_length (out n : ℕ) : (keccakOuts out n).length = n := by
-  simp [keccakOuts]
 
 /-- Instruction `i` of code in chunks of `chunkLength`, the padding past the end:
 `CompiledFunction.instructionAt` at any chunk length. -/

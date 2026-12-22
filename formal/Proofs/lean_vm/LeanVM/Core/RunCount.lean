@@ -68,10 +68,6 @@ theorem RunC.trans {s t u : Registers K} {c₁ c₂ : Opcode → ℕ} (h₁ : Ru
   refine ⟨m + n, by rw [run_add, hm]; exact hn, fun op ↦ ?_⟩
   rw [runCount_add_of_run hm, hcm, hcn, Pi.add_apply]
 
-theorem RunC.reach {s t : Registers K} {c : Opcode → ℕ} (h : RunC prog L s t c) : Reach prog L s t :=
-  let ⟨n, hn, _⟩ := h
-  ⟨n, hn⟩
-
 /-! ## Counted steps -/
 
 /-- One step from a fetched instruction away from the last slot, counting its opcode. -/

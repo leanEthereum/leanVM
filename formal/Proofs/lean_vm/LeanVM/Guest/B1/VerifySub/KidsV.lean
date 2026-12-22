@@ -42,10 +42,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- A tree exact at every node on the memory. -/
 def ExE (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
-theorem KidOk.mono {κ : ℕ} {k : KidD} {b b' : ℕ} {P P' : Reader → Tree → Prop}
-    (h : KidOk fs cert κ k b P) (hb : b ≤ b') (hP : ∀ rd t, P rd t → P' rd t) : KidOk fs cert κ k b' P' :=
-  fun pv ↦ ⟨fun ht ↦ ((h pv).1 ht).mono hb hP, fun hf ↦ ((h pv).2 hf).trans hb⟩
-
 /-- **A callee whose function is exact on every valid tree is `KidOk` by exact trees.** -/
 theorem KidOk.exact {κ : ℕ} {k : KidD} {b : ℕ} {P : Reader → Tree → Prop} (h : KidOk fs cert κ k b P)
     (hg : ∀ pv, ExactOk (k pv).f) : KidOk fs cert κ k b fun rd t ↦ ExE rd t :=

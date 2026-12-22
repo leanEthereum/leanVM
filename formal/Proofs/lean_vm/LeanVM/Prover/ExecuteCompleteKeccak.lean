@@ -54,10 +54,6 @@ theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 17 → K} 
         exact ih rest hrest c' (by simpa [hc] using hc')
   exact key _ f h c (List.mem_finRange c)
 
-theorem Agree.written_lt {m : Mem} {M : ℕ → E} (h : Agree m M) {c : ℕ} (hw : m.written c = true) :
-    c < maxCells :=
-  lt_of_lt_of_le (h.wf.get_lt (Mem.get_of_written hw).choose_spec) h.used
-
 /-- **A `KECCAK` completes** where its cells are written and its placed write keeps `M`'s
 bytes. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}

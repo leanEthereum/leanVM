@@ -82,9 +82,6 @@ theorem words_heap (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) (off len :
       (List.range len).map fun c => (rd (addressOfIndex (a + (off + c)))).getD 0 := by
   simp only [Dest.words, hp, gen_pow_eq_ofK, Main.addr_ofK]
 
-/-- A claim's hint at `p`, its cells from `CLAIM_CELLS k`. -/
-def claimHint (p : V) (k : ℕ) : Option (String × Dest) := some ("claims", .heap p (claimCells * k) claimCells)
-
 /-- An atom, a call or a branch with empty arms. -/
 def flatNE : Stmt → Bool
   | .atom _ => true

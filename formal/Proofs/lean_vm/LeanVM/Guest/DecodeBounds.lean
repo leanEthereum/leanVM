@@ -86,12 +86,6 @@ theorem length_encode_list_eq {α : Type} [Encode α] (l : List α) (c : ℕ)
     (h : ∀ a ∈ l, (encode a).length = c) : (encode l).length = 1 + l.length * c := by
   rw [length_encode_list, List.map_congr_left h, List.map_const', List.sum_replicate_nat]
 
-theorem length_encode_fin {α : Type} [Encode α] {n : ℕ} (f : Fin n → α) (c : ℕ)
-    (h : ∀ i, (encode (f i)).length = c) : (encode f).length = n * c := by
-  rw [encode_fin, List.length_flatten, List.map_ofFn]
-  have : ((fun l : List ℕ ↦ l.length) ∘ fun i ↦ encode (f i)) = fun _ ↦ c := funext h
-  rw [this, List.ofFn_const, List.sum_replicate_nat]
-
 theorem length_encode_E (x : E) : (encode x).length = 3 := rfl
 
 theorem length_encode_digest (d : Digest256) : (encode d).length = 4 := by

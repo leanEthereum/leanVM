@@ -22,7 +22,7 @@ selector of a `match` or `dispatch`: a path that passes one takes an arm, so its
 returns passes every top-level statement once those before it have no `ret`.
 
 `splits`: the frame's splits `[n] = [s]^S·[r]`, `[s]` and `[r]` powers of `g`. `allV p t`: every value stored in
-`t` satisfies `p` (`allV_get`).
+`t` satisfies `p`.
 -/
 
 namespace LeanVM.Guest.Res
@@ -32,33 +32,6 @@ open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section
 
-/-! ## Tries -/
-
-/-- Every value stored in a trie satisfies `p`. -/
-noncomputable def allV {α : Type} (p : α → Bool) (t : Trie α) : Bool :=
-  Trie.rec (motive := fun _ ↦ Bool) true
-    (fun v _ _ al ar ↦ (match v with | some a => p a | none => true) && al && ar) t
-
-theorem allV_get {α : Type} {p : α → Bool} :
-    ∀ {t : Trie α}, allV p t = true → ∀ {n : ℕ} {a : α}, t.get n = some a → p a = true
-  | .nil, _, _, _, h => by simp [Trie.get] at h
-  | .node v l r, hv, n, a, h => by
-    simp only [allV, Bool.and_eq_true] at hv
-    obtain ⟨⟨h0, hl⟩, hr⟩ := hv
-    have hg : (Trie.node v l r).get n =
-        bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1) := by
-      rw [Trie.get_node]; simp only [Bool.cond_eq_ite, beq_iff_eq]
-    rw [hg] at h
-    rcases Nat.eq_zero_or_pos n with rfl | hpos
-    · simp only [beq_self_eq_true, Bool.cond_true] at h
-      subst h
-      exact h0
-    · have hne : (n == 0) = false := by simp only [beq_eq_false_iff_ne]; omega
-      rw [hne, Bool.cond_false] at h
-      cases hm : n % 2 == 1
-      · rw [hm, Bool.cond_false] at h; exact allV_get hr h
-      · rw [hm, Bool.cond_true] at h; exact allV_get hl h
-
 /-! ## The scans -/
 
 /-- A selector statement's value and its count of arms or callees. -/
@@ -66,14 +39,6 @@ def selOf : Stmt → Option (V × ℕ)
   | .match_ x arms => some (x, arms.length)
   | .dispatch x fs _ _ => some (x, fs.length)
   | _ => none
-
-/-- **Value `v` is named before any `ret`**: a top-level atom of the block before its first
-statement that may return uses it. -/
-noncomputable def topUses (v : V) : List Stmt → Bool
-  | [] => false
-  | s :: ss => (match s with
-      | .atom a => decide (v ∈ atomUses a)
-      | _ => false) || (Memory.Stmt.noRet s && topUses v ss)
 
 /-- **Exponent facts at listed parameters**: function, parameter, offset (`none`: its word; `some k`: the word read at
 `[parameter]·g^k`), bound; each function's own (`FnReg.expFacts`, `CoreMode/Fn/<f>/Data.lean`). -/
@@ -143,26 +108,6 @@ theorem walk1_ne_stuck {s : Stmt} {ss : List Stmt} {es : List Ev} {vs : List V}
   intro h1
   rw [walk, h1] at h
   simp [Out.seq] at h
-
-/-- **A value `topUses` names is named on every returning path.** -/
-theorem topUses_sound {v : V} :
-    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, topUses v ss = true → walk σ ss = .ret es vs →
-      ∃ a, Ev.atom a ∈ es ∧ v ∈ atomUses a
-  | [], _, _, h, _ => by simp [topUses] at h
-  | s :: ss, es, vs, h, hw => by
-    simp only [topUses, Bool.or_eq_true, Bool.and_eq_true] at h
-    rcases h with h | ⟨hn, h⟩
-    · cases s with
-      | atom a =>
-        simp only [decide_eq_true_eq] at h
-        obtain ⟨es1, es2, h1, -, rfl⟩ := walk_cons_noRet (s := .atom a) rfl hw
-        simp only [walk1, Out.fall.injEq] at h1
-        subst h1
-        exact ⟨a, List.mem_cons_self, h⟩
-      | _ => simp at h
-    · obtain ⟨es1, es2, -, h2, rfl⟩ := walk_cons_noRet hn hw
-      obtain ⟨a, ha, hv⟩ := topUses_sound h h2
-      exact ⟨a, List.mem_append_right _ ha, hv⟩
 
 end
 

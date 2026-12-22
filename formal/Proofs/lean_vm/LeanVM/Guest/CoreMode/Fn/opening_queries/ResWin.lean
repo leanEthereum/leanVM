@@ -14,6 +14,7 @@ import LeanVM.Core.Memory.StaticSound
 import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.Exec
 
 /-!
 # The opening families on a path

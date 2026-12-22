@@ -104,34 +104,6 @@ theorem vt_rate_words {σ : Val} {bs : List ℕ} (hl : bs.length ≤ 4) (h3 : bs
       exact vtCells_map hp hc)
   simpa only [List.length_map] using e
 
-/-- **The rate a permutation reads** of three words packed by `fs_pack`: the third one's cells
-copied into the tail run `t` (`tail3T`), zeros past them, its cells `KECCAK` cells. -/
-theorem vt_rate_words_three {σ : Val} {bs : List ℕ} (hl : bs.length = 3) {t : ℕ}
-    (ht : Tail3Ok σ ((vtCells bs).getD 4 default) ((vtCells bs).getD 5 default) t)
-    (hp : ∀ b ∈ bs, FsPackOk σ (.n b) (b + 1) dsObserve)
-    (hk : ∀ v ∈ rateIns 3 (vtCells bs) t, (σ v).limb 2 = 0) :
-    (rateIns 3 (vtCells bs) t).map σ = rateOf (bs.map fun b ↦ (σ (.n b), dsObserve)) := by
-  have hc : ∀ v ∈ vtCells bs, (σ v).limb 2 = 0 := by
-    match bs, hl with
-    | [b0, b1, b2], _ =>
-      have h4 := hk (.n t) (by simp [rateIns])
-      have h5 := hk (.n (t + 1)) (by simp [rateIns])
-      rw [ht.1] at h4
-      rw [ht.2.1] at h5
-      intro v hv
-      simp only [vtCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
-        List.mem_cons, List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl
-      · exact hk _ (by simp [rateIns, vtCells])
-      · exact hk _ (by simp [rateIns, vtCells])
-      · exact hk _ (by simp [rateIns, vtCells])
-      · exact hk _ (by simp [rateIns, vtCells])
-      · exact h4
-      · exact h5
-  exact rateIns_words_three (by simpa using hl) ht (by
-    rw [List.take_of_length_le (by rw [length_vtCells, hl])]
-    simpa [hl] using vtCells_map hp hc)
-
 /-! ## The first words -/
 
 /-- The eight words, in their stream order: the memory's three values, the final memory and

@@ -42,10 +42,6 @@ where
     | 0, _, acc => acc
     | k + 1, x, acc => go k (x * g) (acc.push x.toBitVec.toNat)
 
-/-- `gpowTable` holds the powers of `g`: the table is `gpowK` computed once. -/
-def GpowTableSpec : Prop :=
-  ∀ (n k : Nat), k < n → (gpowTable n)[k]? = some (gpowK k).toBitVec.toNat
-
 /-- The layout of a program: each function's entry and frame size, the tables' base in `main`'s
 frame, the halting pc. -/
 structure Layout where

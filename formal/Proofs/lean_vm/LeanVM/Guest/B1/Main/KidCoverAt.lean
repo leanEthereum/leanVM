@@ -23,7 +23,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtD Returns completeAt_of_rel_pureD)
+open LeanVM.Guest.B1 (Returns)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
 open LeanVM.Core.Value.Keccak (cellsBytes)
 

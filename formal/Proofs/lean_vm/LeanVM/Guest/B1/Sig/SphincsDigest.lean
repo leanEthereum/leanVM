@@ -115,11 +115,6 @@ theorem spRangeRow_facts {a0 a1 b0 b1 c2 : Tm SphName} {outs : List (Tm SphName)
   obtain ⟨t1, t2, s, z1, z2, -⟩ := rangeRow_sat h
   exact ⟨t1, t2, z1, z2, s⟩
 
-theorem wnum_lt32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : wnum x < 2 ^ 32 := by
-  obtain ⟨n, hn, e⟩ := slotTail_word hx h2
-  rw [e, wnum_word (by omega)]
-  exact hn
-
 theorem wnum_word32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : x = word (wnum x) 0 ∧ wnum x < 2 ^ 32 := by
   obtain ⟨n, hn, e⟩ := slotTail_word hx h2
   rw [e, wnum_word (by omega)]

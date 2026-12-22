@@ -25,9 +25,8 @@ depth `pd = d - cd`, each read through the record's pointer. `QWins` is what tho
 need of the records: the functions on the way from `open_stacked` assume it of their `queries`
 and `n_last` (`qwTag`, `lqTag`).
 
-They are defined here so that the check context (`Glob`), and with it the kernel-checked
-certificates and the decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean`
-re-exports them).
+They are defined here so that the check context, and with it the kernel-checked certificates and the
+decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean` re-exports them).
 -/
 
 namespace LeanVM.Guest.B1

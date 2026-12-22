@@ -12,7 +12,7 @@ import Mathlib.Data.Nat.Basic
 
 `ramSize P`: the size of `compile P` (`CostMachine.Program.size`, the limbs of the numbers its
 instructions are written with), and `ramLength P` its length, computed per node without building
-the instruction list (`compile_size`, `compile_length_eq`), so that the kernel evaluates them on
+the instruction list (`compile_size`), so that the kernel evaluates them on
 the compiled extractor and decoder.
 
 The code's own constants (registers, pool cells, tag records, a literal's records, labels, code
@@ -1040,10 +1040,6 @@ theorem ramLength_eq (P : MachineProgram) : ramLength P = compileLength P := by
   simp only [ramLength, ramLengthOf, lengthCore, compileLength, preludeLen, jtSizeOf, e]
   rw [← layoutOf_jtSize]
   omega
-
-/-- **The length of `compile P`** is `ramLength P`. -/
-theorem compile_length_eq (P : MachineProgram) : (compile P).length = ramLength P := by
-  rw [compile_length, ramLength_eq]
 
 /-! ## `ofList` as a list -/
 

@@ -28,10 +28,10 @@ The `63` virtual columns of `KECCAK` (`derivedCol k`, global column `116 + k`) h
 (`virtCell`): output word `k` of twelve rounds from the committed middle state (`k < 36`), and
 input word `k - 36`, over the input lanes, `F`, `part_b` and `part_a` (`derived_getD`). So a virtual claim
 holds of a candidate exactly when the extension of `virtCell k` over the steps is its value
-(`virtHolds_iff`), and a claim on `QKECCAK` exactly when it is the extension of `q_keccak`
-(`qkHolds_iff`, with `keccakCol_getD`). The instance's Keccak predicate is `RegionValid`, every
-step's committed middle state twelve rounds of its input (`aux_iff_regionValid`); along a point it
-is `midAgree` at the point's low `τ_KECCAK` coordinates (`auxAt_iff_midAgree`).
+(`virtHolds_iff`), and a claim on `QKECCAK` exactly when it is the extension of `q_keccak`. The instance's
+Keccak predicate is `RegionValid`, every step's committed middle state twelve rounds of its input
+(`aux_iff_regionValid`); along a point it is `midAgree` at the point's low `τ_KECCAK` coordinates
+(`auxAt_iff_midAgree`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -309,32 +309,6 @@ theorem keccakCol_getD (q : Column (verifierLayout prog s).stackLog) {n : ℕ}
   congr 1
   rw [Nat.add_comm]
   rfl
-
-/-- **A claim on `QKECCAK` is the Keccak reduction's column claim**: at `τ_KECCAK + 6`
-coordinates, the program's claim on `QKECCAK` holds of a candidate on the stack exactly when its
-value is the extension of `q_keccak`'s words at its point. -/
-theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.ColumnClaim)
-    (hc : c.column = qkeccak) (hl : c.point.length = s.τ 5 + 6) :
-    StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q ↔
-      c.value = ∑ n ∈ range (2 ^ (s.τ 5 + 6)),
-        KeccakGkr.eqAt c.point n * ofK (qkOf (verifierLayout prog s) q n) := by
-  obtain ⟨col, pt, v⟩ := c
-  simp only at hc hl ⊢
-  subst hc
-  let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hl⟩
-  have hnm : refCol keccakCol ∉ keccakVirtualColumns := by rw [refCol_keccakCol]; decide +kernel
-  have h := wireHolds_iff prog s keccakCol z v q
-  rw [refCol_keccakCol, wireHolds_of_not_mem prog s hnm] at h
-  refine (show StackClaim.Holds _ ((⟨qkeccak, pt, v⟩ : Verifier.ColumnClaim).stackClaim _) q ↔ _
-    from h).trans ?_
-  have hs : ∀ n ∈ range (2 ^ (s.τ 5 + 6)), KeccakGkr.eqAt pt n *
-      ofK (((leanIsaInstance prog s).column (toI prog s q) keccakCol).values.getD n 0) =
-      KeccakGkr.eqAt pt n * ofK (qkOf (verifierLayout prog s) q n) :=
-    fun n hn ↦ by rw [keccakCol_getD prog s q (Finset.mem_range.1 hn)]
-  have hsum := (eval₂Mle_eq_sum_eqAt
-    (((leanIsaInstance prog s).column (toI prog s q) keccakCol).values) z).trans
-    (Finset.sum_congr rfl hs)
-  exact ⟨fun h' ↦ h'.symm.trans hsum, fun h' ↦ hsum.trans h'.symm⟩
 
 end Reading
 

@@ -24,7 +24,12 @@ Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Place
 * **`match`.** `vm_match log x into t = [_, c] with | 0 => … | 1 => …` (or `for j < n => body`) is `B.matchPlaced x [none, some c]` with arm `j` the `j`-th block: the targets (`_` a fresh cell, `c` an existing cell written again, so asserted) bound as the run `t`, which the arms write. The placement (chaining from a `match` just before, the Keccak constants set before arms that hash) is `Dsl/Placement`'s.
 * **Dispatch.** `let (a, b) ← vm_dispatch log x with j < n => f j (u, v)` is a fused `match` of the calls `f j` on `(u, v)` (`B.dispatchInto`): the return cells (`f.Out`'s), then the arguments, then the dispatch. `vm_dispatch log x into t = [c, _] with j < n => f j (u, v)` writes existing cells among the targets and binds the run `t`.
 * **Calls by name** (a recursive or forward reference): `call f [a, b]`, `call1 f [a, b]`, `callN f [a, b] n`, `call_into f [a] cells`, `f` a name or a `GFn`.
-* **Arithmetic** is `Ex` (`LeanVM.Dsl.Fold`): `a + b`, `a * b`, `a ^ k` (`k` a `Nat`) and `a / b` build an expression that `val` lowers (`Ex.lower`), `fold` binds as an `FW` (`Ex.bind`), and a store writes into its cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (the source's integer, a `g`-power when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a `Shifted` pointer `.sh`, a `GPow` its `g`-power, a `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW` is also written as a number (`NatCast`, `OfNat`) or a word.
+* **Arithmetic** is `Ex` (`LeanVM.Dsl.Fold`): `a + b`, `a * b`, `a ^ k` (`k` a `Nat`) and `a / b` build an
+  expression that `val` lowers (`Ex.lower`), `fold` binds as an `FW` (`Ex.bind`), and a store writes into its
+  cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (the source's
+  integer, a `g`-power when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a
+  `Shifted` pointer `.sh`, a `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k`
+  (`.g k`) and `GEN` is `g`. An `FW` is also written as a number (`NatCast`, `OfNat`) or a word.
 * **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
 * **Keccak.** `keccak a b out (tail := t) (len := n) (pad_tail := true)` is `B.keccak`, `keccak_duplex a b out (cap := c) (tail := t)` `B.keccakDuplex`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
 * **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
@@ -35,14 +40,6 @@ namespace LeanVM.Dsl
 open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
-
-/-- A constant `g^exp` bound to a name: no value until it is used. -/
-structure GPow where
-  exp : Nat
-  deriving Inhabited
-
-/-- Its value. -/
-def GPow.fe (g : GPow) : E := gpowE g.exp
 
 /-- A shifted pointer `base·g^exp` bound to a name: materialized where it is used (`B.shifted`). -/
 structure Shifted where
@@ -62,7 +59,6 @@ instance {τ : Ty} : CoeOut (Var τ) Ex := ⟨fun x => .w ⟨x.v⟩⟩
 instance : Coe FW Ex := ⟨FW.ex⟩
 instance : Coe E Ex := ⟨Ex.c⟩
 instance : Coe Shifted Ex := ⟨fun p => .sh p.base p.exp⟩
-instance : Coe GPow Ex := ⟨fun g => .g g.exp⟩
 instance : Coe (B Word) Ex := ⟨Ex.act⟩
 
 /-- Field division (`B.fdiv`), the operands lowered left to right where the quotient is. -/
@@ -173,7 +169,6 @@ instance {α ι : Type} [HeapPtr α] [HeapIdx ι] : Store α ι := ⟨fun p i e 
   let (q, off) ← HeapPtr.addr p (HeapIdx.ex i)
   B.storeVia q off (← e.lower)⟩
 
-
 instance {n : Nat} : CoeOut (HeapBuf n) Ex := ⟨fun b => .w b.p⟩
 instance : NatCast FW := ⟨fun n => .c (natWord n)⟩
 instance {n : Nat} : OfNat FW n := ⟨.c (natWord n)⟩
@@ -209,25 +204,12 @@ class CallTarget (α : Type) where
 instance : CallTarget String := ⟨id⟩
 instance : CallTarget GFn := ⟨GFn.name⟩
 
-/-- A call of `f` returning values of the shapes `shapes`: their cells allocated first, a fresh cell per scalar and a fresh run per `StackBuf`, then the arguments `as` computes, then the call; the cells per value. -/
-def callShapedWith (f : String) (as : B (List V)) (shapes : List Shape) : B (List (List V)) := do
-  let rets ← shapes.mapM fun
-    | .scalar => do return [← B.fresh]
-    | .buf n => B.freshRun n
-  let vs ← as
-  B.emit (.call (fnCode f) vs rets.flatten)
-  return rets
-
 /-- A call of `f` returning `n` values: their cells allocated first, then the arguments `as` computes, then the call. -/
 def callWith (f : String) (as : B (List V)) (n : Nat) : B (List Word) := do
   let rets ← (List.range n).mapM fun _ => B.fresh
   let vs ← as
   B.emit (.call (fnCode f) vs rets)
   return rets.map Var.mk
-
-/-- A call of `f` returning nothing, on the expressions `as`. -/
-def call {α : Type} [CallTarget α] (f : α) (as : List Ex) : B Unit := do
-  let _ ← callWith (CallTarget.name f) (args as) 0
 
 /-- A call of `f` returning one value, on the expressions `as`. -/
 def call1 {α : Type} [CallTarget α] (f : α) (as : List Ex) : B Word := do

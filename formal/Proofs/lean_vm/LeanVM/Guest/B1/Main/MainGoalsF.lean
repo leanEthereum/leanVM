@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Main.MainGoals
-import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.B1.Digest.LoopComplete
@@ -74,7 +73,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL completeAt_of_rel_pureD)
+open LeanVM.Guest.B1 (Returns bufL)
 
 @[expose] public section
 

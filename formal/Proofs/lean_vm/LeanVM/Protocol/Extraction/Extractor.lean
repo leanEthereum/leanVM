@@ -13,24 +13,21 @@ the statement (the program, its bytecode and the public input), the proof and th
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.
 
-1. **The announced sizes and the stack's root** (`afterRoot`): read off the proof as the
-   verifier's steps 1 and 2 read them (`crates/verifier/src/lib.rs`), with every hash and
-   permutation answered by a constant (`runPure`): what they read does not depend on the sponge.
-2. **A committed word** (`committedLeaves`, `leafAt`): the Merkle tree under a root inverted
-   through the evaluations, top down: a node's children are the two digests its unique answered
-   64-byte preimage holds, a leaf the words of its unique answered preimage; an unanswered node
-   gives zero leaves.
-3. **The subspace polynomials** (`subspacePoly`).
-4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
-   Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
-   lanes' low parts.
-5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
-   for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
-   repeats a state and each of its steps takes a row of its own, so a valid execution a stack
-   represents halts within the cap, proved), kept if it halts with the public input at its
-   boundary.
-6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
-   byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
+1. **The announced sizes and the stack's root**: read off the proof as the verifier's steps 1 and 2
+read them (`crates/verifier/src/lib.rs`), with every hash and permutation answered by a constant
+(`runPure`): what they read does not depend on the sponge. 2. **A committed word**
+(`committedLeaves`, `leafAt`): the Merkle tree under a root inverted through the evaluations, top
+down: a node's children are the two digests its unique answered 64-byte preimage holds, a leaf the
+words of its unique answered preimage; an unanswered node gives zero leaves. 3. **The subspace
+polynomials** (`subspacePoly`). 4. **Novel-basis coefficients from evaluations** (`novelInv`): the
+inverse additive NTT of Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ`
+words of `64` lanes' low parts. 5. **The execution** (`candidateExecutionIn`): a stack's memory
+image run from the initial state for at most as many steps as the announced tables have rows
+(`stepCap`; a halting run never repeats a state and each of its steps takes a row of its own, so a
+valid execution a stack represents halts within the cap, proved), kept if it halts with the public
+input at its boundary. 6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`,
+`lookupEvaluation`): the byte strings whose whole padded sponge path the transcript holds as a chain
+of forward queries.
 
 **Not the statement.** The end statement takes the extractor as a cost-machine program within a
 size bound and a budget (`LeanVM.extractorComputedBy`, `Security/CostMachine.lean`). The address
@@ -52,21 +49,6 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-/-! ### 1. The announced sizes and the stack's root -/
-
-/-- `verify_execution`'s steps 1 and 2 (`lib.rs`): read the announced sizes, then
-the stack's root; the layout and the WHIR rate exponent. -/
-def announceSizesAndRoot (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
-  let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate layout.stackLanes
-  return (layout, logInverseRate)
-
-/-- The verifier's state after its steps 1 and 2 on the proof `π`: the announced layout and rate
-exponent, and the state, whose first root is the stack's; `none` if the steps reject. The layout
-and the rate are the ones the proof announces (`announced`, which the statement's budget reads):
-`LeanVM.Extraction.Fast.announced_of_afterRoot`. -/
-def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
-  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π, [], {}⟩
 
 /-! ### 2. The committed word -/
 
@@ -165,11 +147,6 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-/-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane
-`⌊i / 2^κ⌋`, `κ = μ − 6` (of a decoded lane's `2^(κ+1)` coefficients, its low part). -/
-def stackOf (μ : ℕ) (cs : List (Array K)) : Vector K (2 ^ μ) :=
-  Vector.ofFn fun i ↦
-    (cs.getD (i.val / 2 ^ (μ - initialFold)) #[]).getD (i.val % 2 ^ (μ - initialFold)) 0
 
 /-! ### 5. The execution -/
 

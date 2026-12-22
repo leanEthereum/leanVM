@@ -18,11 +18,10 @@ import Mathlib.Data.List.GetD
 # Blocks, their pops, and the signatures' pushes
 
 An atom pops an item (`atomItem`): a witness hint its stream and destination. A block of top-level
-atoms, `match`es whose arms are atoms popping the same items (`armsAlike`), and calls (`topOkC`)
-falls through, under a valuation taking an arm at each `match`, popping its items with each call's
-entries spliced in. Where a `match`'s arms are atoms popping items of their
-own (`topOkV`), the block pops, at each `match`, the items of the arm it takes (`topPopsV`,
-`topOkV_splicePops`).
+atoms, `match`es whose arms are atoms popping the same items, and calls falls through, under a
+valuation taking an arm at each `match`, popping its items with each call's entries spliced in.
+Where a `match`'s arms are atoms popping items of their own (`topOkV`), the block pops, at each
+`match`, the items of the arm it takes (`topPopsV`, `topOkV_splicePops`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -48,44 +47,11 @@ def armItems : List Stmt → Option (List (String × Dest))
   | .atom a :: ss => (armItems ss).map ((atomItem a).toList ++ ·)
   | _ :: _ => none
 
-/-- Arms of atoms only, popping the same items. -/
-def armsAlike : List (List Stmt) → Bool
-  | [] => true
-  | a :: as => (armItems a).isSome && as.all fun b => armItems b == armItems a
-
-/-- Top-level atoms, `match`es of arms popping alike, and calls. -/
-def topOkC : List Stmt → Bool
-  | [] => true
-  | .atom _ :: ss => topOkC ss
-  | .match_ _ arms :: ss => armsAlike arms && topOkC ss
-  | .call .. :: ss => topOkC ss
-  | _ :: _ => false
-
-/-- The top-level items, a `match`'s its first arm's, and the calls (`none`), in order. -/
-def topItems : List Stmt → List (Option (String × Dest))
-  | [] => []
-  | .atom a :: ss => (atomItem a).toList.map some ++ topItems ss
-  | .match_ _ arms :: ss => ((armItems (arms.headD [])).getD []).map some ++ topItems ss
-  | .call .. :: ss => none :: topItems ss
-  | _ :: ss => topItems ss
-
 /-- The top-level `match`es: their scrutinees and arm counts. -/
 def topMatchesC : List Stmt → List (V × Nat)
   | [] => []
   | .match_ x arms :: ss => (x, arms.length) :: topMatchesC ss
   | _ :: ss => topMatchesC ss
-
-/-- The calls among the items. -/
-def nCalls : List (Option (String × Dest)) → Nat
-  | [] => 0
-  | none :: is => nCalls is + 1
-  | some _ :: is => nCalls is
-
-/-- The items' pops, each call's entries from `ks` in turn. -/
-def itemPops (rd : Reader) (σ : Val) : List (Option (String × Dest)) → List (List Pop) → List Pop
-  | [], _ => []
-  | some p :: is, ks => itemPop rd σ p :: itemPops rd σ is ks
-  | none :: is, ks => ks.headD [] ++ itemPops rd σ is ks.tail
 
 variable {rd : Reader} {σ : Val}
 
@@ -111,10 +77,6 @@ theorem fallPops_of_splicePops {ss : List Stmt} {ps : List Pop} (h : SplicePops 
   obtain ⟨es, hw, hc, rfl⟩ := h
   have hc' : calls es = [] := List.eq_nil_of_length_eq_zero hc
   exact ⟨es, hw, hc', (splice_nil_of_calls es hc').symm⟩
-
-/-- Every entry's term is the map's. -/
-def termsOk {X : Type} [DecidableEq X] (m : Map X) (l : List (ℕ × Tm X)) : Bool :=
-  l.all fun p => (m.e p.1).1.eqb p.2
 
 /-! ## Arms popping items of their own -/
 

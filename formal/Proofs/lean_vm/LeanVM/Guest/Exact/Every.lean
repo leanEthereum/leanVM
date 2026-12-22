@@ -14,8 +14,8 @@ public import LeanVM.Core.Memory.SizeTotal
 # Every node
 
 `Tree.Every Q t`: every node `node f σ _ _` of `t` satisfies `Q f σ`, phantoms nothing. It carries what the
-executor needs of the honest tree's valuations, node by node: exactness (`ExactAt`) and the
-residual facts of the mode walk, as one conjunction (`Tree.Every.and`).
+executor needs of the honest tree's valuations, node by node: exactness (`ExactAt`) and the residual facts
+of the mode walk, as one conjunction.
 
 `Program.EveryIn P rd Q S`: every function of `S` calls only functions of `S`, and each of its paths holding on `rd`
 satisfies `Q`. Then every valid tree of a function of `S` satisfies `Every Q` (`every_of_everyIn`), with no
@@ -66,21 +66,6 @@ theorem _root_.LeanVM.Core.Memory.Tree.EveryKids.mono (hQ : ∀ f σ, Q f σ →
   | _ :: _, h => by
       rw [Tree.EveryKids] at h ⊢
       exact ⟨LeanVM.Core.Memory.Tree.Every.mono hQ h.1, LeanVM.Core.Memory.Tree.EveryKids.mono hQ h.2⟩
-end
-
-mutual
-theorem _root_.LeanVM.Core.Memory.Tree.Every.and : ∀ {t : Tree}, t.Every Q → t.Every Q' → t.Every fun f σ => Q f σ ∧ Q' f σ
-  | .node .., h, h' => by
-      rw [Tree.every_node] at h h' ⊢
-      exact ⟨⟨h.1, h'.1⟩, LeanVM.Core.Memory.Tree.EveryKids.and h.2 h'.2⟩
-  | .phantom .., _, _ => Tree.every_phantom
-
-theorem _root_.LeanVM.Core.Memory.Tree.EveryKids.and : ∀ {ks : List Tree}, Tree.EveryKids Q ks → Tree.EveryKids Q' ks →
-    Tree.EveryKids (fun f σ => Q f σ ∧ Q' f σ) ks
-  | [], _, _ => by rw [Tree.EveryKids]; trivial
-  | _ :: _, h, h' => by
-      rw [Tree.EveryKids] at h h' ⊢
-      exact ⟨LeanVM.Core.Memory.Tree.Every.and h.1 h'.1, LeanVM.Core.Memory.Tree.EveryKids.and h.2 h'.2⟩
 end
 
 mutual

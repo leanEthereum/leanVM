@@ -26,7 +26,6 @@ public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.B1.Place.OsKidsB
 public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Fs.SqueezePointC
@@ -127,7 +126,6 @@ theorem completeAtDem_of_runLeafOk {f : FnId} {spec : List (ℕ × ℕ)} {P R D 
     simp [RegionL]
   rw [e]
   exact h
-
 
 private theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
   | 0, _ => rfl

@@ -9,7 +9,6 @@ module
 import LeanVM.Guest.CoreMode.Fn.opening_first.Sem
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemAt
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
-import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes

@@ -814,12 +814,6 @@ theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : �
   · exact h6
   · exact (h7 i).mpr (hD i hi)
 
-theorem RelAtIn.mono {R R' D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
-    (h : RelAtIn P fs cert rd R D fp n f args rets) (hR : ∀ i, R i → R' i) :
-    RelAtIn P fs cert rd R' D fp n f args rets :=
-  let ⟨t, hn, hv, hb, hp, ht, hl, hd⟩ := h
-  ⟨t, hn, hv, hb, hp, ht, loadsIn_mono t _ hR hl, hd⟩
-
 /-! ### Pure functions on every reader -/
 
 section Pure

@@ -29,8 +29,7 @@ kernel evaluation (`stmtsEqb_sound`).
   and `b + 1 = y·t`; `fsPackCellT_cells`.
 * `fsNextT cur off b` (`fs_next`): the word at `cur·g^off` into `b`, then `fsPackT (.n b) (b + 1)
   dsObserve`: its cells `b + 6`, `b + 8`. `fsNextCellT` (`fs_next_cell`): the same with
-  `fsPackCellT`, its cells `b + 1`, `b + 2`. `fsNonceT cur off b` (`fs_absorb_nonce`'s
-  `fs_pack`): `fsNextT` with the tag `dsPowNonce`.
+  `fsPackCellT`, its cells `b + 1`, `b + 2`.
 * `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose zeros every permutation's
   missing rate cells and value slots read;
   `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` the
@@ -199,11 +198,6 @@ theorem holds_fsNextCellT (cur : V) (off b : ℕ) (next : Prop) (kret : List E �
     Stmt.HoldsList C rd σ (fsNextCellT cur off b) next kret ↔
       (LoadHolds rd (σ cur) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve) ∧ next := by
   rw [fsNextCellT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, holds_fsPackCellT, and_assoc]
-
-/-- `fs_absorb_nonce`'s `fs_pack` of the nonce `cursor[GEN ** 0]`, from the value `b`: the
-nonce loaded into `b`, its cells `b + 6`, `b + 8` with the tag `DS_POW_NONCE = 4`. -/
-def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
-  .atom (.load (.n b) cur off) :: fsPackT (.n b) (b + 1) dsPowNonce
 
 /-! ## The padding run and the rate -/
 

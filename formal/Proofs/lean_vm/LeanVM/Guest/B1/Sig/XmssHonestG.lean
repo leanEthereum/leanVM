@@ -153,8 +153,6 @@ theorem xh_encTerm {g : ℕ} (hg : g < 20) :
 /-- The address term of chain `i`'s step `j` (`wots_chain`'s). -/
 abbrev xaTm (i j : ℕ) : Tm XName := chainStepAddr xKp i j
 
-theorem wordN_zero' : wordN 0 = (0 : E) := rfl
-
 theorem limb2_wordN (n : ℕ) : (wordN n).limb 2 = 0 := rfl
 
 section Chain

@@ -276,32 +276,6 @@ end Keep
 /-! ## The dead values of the canonical tree -/
 
 variable (D) in
-mutual
-/-- **Every instance's dead values are canonical words**, hence slots (`slotTail_canonE`). -/
-def Tree.DeadCanon : Tree → Prop
-  | .node f σ _ kids => (∀ v ∈ D f, ∃ w, σ v = canonE w) ∧ Tree.DeadCanonKids kids
-  | .phantom .. => True
-
-/-- `Tree.DeadCanon` of the callees. -/
-def Tree.DeadCanonKids : List Tree → Prop
-  | [] => True
-  | k :: ks => k.DeadCanon ∧ Tree.DeadCanonKids ks
-end
-
-mutual
-/-- **The canonical tree's dead values are canonical.** -/
-theorem deadCanon_canon : ∀ t : Tree, (t.canon D).DeadCanon D
-  | .node f σ bufs kids => by
-      rw [canon_node, Tree.DeadCanon]
-      exact ⟨fun v hv => ⟨σ v, by simp [canonVal, hv]⟩, deadCanonKids_canon kids⟩
-  | .phantom .. => by rw [canon_phantom, Tree.DeadCanon]; trivial
-
-theorem deadCanonKids_canon : ∀ ks : List Tree, Tree.DeadCanonKids D (Tree.canonKids D ks)
-  | [] => by rw [canonKids_nil, Tree.DeadCanonKids]; trivial
-  | k :: ks => by
-      rw [canonKids_cons, Tree.DeadCanonKids]
-      exact ⟨deadCanon_canon k, deadCanonKids_canon ks⟩
-end
 
 end
 

@@ -21,6 +21,7 @@ import Clean.Circuit.Basic
 import Mathlib.RingTheory.SimpleRing.Principal
 import Std.Tactic.BVDecide.Normalize.Prop
 import Std.Tactic.BVDecide.Normalize.BitVec
+import LeanVM.Guest.Exec
 
 /-!
 # The residual families, sound
@@ -38,9 +39,8 @@ dereferences, has `e < 2^28`.
 `pathRc_sound` (`path`): a range check among the atoms of the path the branch conditions name, from those atoms
 being the path's events (`Res.pathAtoms_evs`).
 
-`resFam_inst`: at an honest instance (a `node` of the honest tree), in a frame holding its parameters
-whose entry runs' exponent cells are powers, every residual of a family holds at its valuation; `resOk_inst`: every residual of a heap certificate whose residuals are of families
-(`CoreMode.resOk`), which `HonF.res` asks of the core route's honest valuations.
+`resFam_inst`: at an honest instance (a `node` of the honest tree), in a frame holding its parameters whose entry runs'
+exponent cells are powers, every residual of a family holds at its valuation.
 -/
 
 namespace LeanVM.Guest.EndExec

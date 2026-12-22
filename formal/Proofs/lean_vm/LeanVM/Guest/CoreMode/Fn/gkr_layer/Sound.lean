@@ -22,7 +22,6 @@ public import LeanVM.Guest.B1.Sumcheck.Gkr
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
@@ -108,7 +107,7 @@ end LeanVM.Guest.EndExec
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
+open LeanVM.Guest.CoreMode (CFun CRes stK stSub setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique)

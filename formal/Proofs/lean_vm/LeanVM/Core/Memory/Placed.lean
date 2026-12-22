@@ -100,12 +100,6 @@ def RelAt (rd : Reader) (fp n : ℕ) (f : FnId) (args rets : List E) : Prop :=
 
 variable {P fs cert}
 
-/-- A placed relation is a relation. -/
-theorem RelAt.rel {rd : Reader} {fp n : ℕ} {f : FnId} {args rets : List E}
-    (h : RelAt P fs cert rd fp n f args rets) : P.Rel rd f args rets :=
-  let ⟨t, hn, hv, _⟩ := h
-  hn ▸ hv.rel t
-
 theorem placed_node {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).Placed P fs cert p ↔
       NodeAt cert p f σ bufs ((Tree.node f σ bufs kids).events P) ∧

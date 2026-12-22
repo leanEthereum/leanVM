@@ -62,11 +62,6 @@ export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup l
 
 @[expose] public section
 
-/-! ## Encodings -/
-
-/-- A bit as a word. -/
-def bit (b : Bool) : E := if b then 1 else 0
-
 /-! ## A child (`gen_verify`, `aggregation/child.rs`) -/
 
 /-- One opened query's pushes, the position before it `before`: the query and its path's tie

@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.Memory.LiftPure
 
-  Pure functions complete in the uniform placed form (`CompleteAtD`) from their relation on every
-  memory defined below `2^κ` and holding the caller's words, by trees loading those words; and leaf
-  bodies (no call), whose loads a predicate on atoms bounds.
+  Pure functions complete in the uniform placed form from their relation on every memory defined
+  below `2^κ` and holding the caller's words, by trees loading those words; and leaf bodies (no
+  call), whose loads a predicate on atoms bounds.
 -/
 
 module
@@ -30,7 +30,7 @@ loads from `R` when the walks' loads do (`relIn_of_leaf`, on the walks that hold
 namespace LeanVM.Guest.Lift
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.B1 (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
+open LeanVM.Guest.B1 (LowDef Within Returns disj_nil relAtIn_dmono)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

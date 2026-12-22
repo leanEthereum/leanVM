@@ -432,15 +432,5 @@ theorem memL_qbp_slice {rd : Reader} {c : OsCfg} {ws : ℕ → List E} {e : ℕ}
   rw [hv, hoff] at h
   exact (loadHolds_ofK_iff (by ring)).mp h
 
-/-! ## The named callees -/
-
-/-- `σ'` agrees with `σ` on every call statement's condition, selector, arguments and returns. -/
-def CallAg (pre : List Stmt) (σ' σ : Val) : Prop :=
-  ∀ s ∈ pre, ∀ vs, Stmt.callVarsS s = some vs → vs.map σ' = vs.map σ
-
-theorem callAg_v {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) {s : Stmt} (hs : s ∈ pre) {vs : List V}
-    (hv : Stmt.callVarsS s = some vs) {v : V} (hvv : v ∈ vs) : σ' v = σ v :=
-  List.map_inj_left.mp (h s hs vs hv) v hvv
-
 end
 end LeanVM.Guest.B1.Arm

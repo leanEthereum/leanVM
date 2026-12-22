@@ -252,8 +252,6 @@ section Facts
 
 variable {pk m σ}
 
-theorem length_pkBytes : pk.bytes.toList.length = 40 := by simp
-
 theorem length_shP : (shP pk).length = 20 := by simp [shP, HashSig.valueBytes]
 theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, HashSig.valueBytes]
 theorem length_shMsg : (shMsg m).length = 40 := by simp [shMsg]
@@ -305,8 +303,6 @@ theorem shRndE_one : shRndE σ 1 = word (leNat ((shR σ).drop 16)) 0 := by
   have hR := length_shR (σ := σ)
   simp [shRndE, Prover.randomizerHint, Prover.bytesCells, sph_lowBytesWord_eq, hR, List.take_of_length_le]
 
-theorem shRndE_zero : shRndE σ 0 = Prover.cellOfBytes ((shR σ).take 16) := rfl
-
 /-- **The hint's words are its numbers'.** -/
 theorem shHint_words : (shHint pk m).Words (shHintE pk m) (shRndE σ 1) (leNat ((shR σ).drop 16)) where
   p i hi := by rw [shHintE_get]; interval_cases i <;> rfl
@@ -351,16 +347,6 @@ theorem shPn_lt (i : ℕ) : shPn pk i < 2 ^ 32 := by
 def sig0 : Sphincs.Signature := Sphincs.Signature.ofBytes []
 
 variable {rd : Reader} {bb p : E}
-
-theorem p_sum_lt :
-    shPn pk 0 + 2 ^ 32 * (shPn pk 1 + 2 ^ 32 * (shPn pk 2 + 2 ^ 32 * (shPn pk 3 + 2 ^ 32 * shPn pk 4))) <
-      2 ^ 192 := by
-  have h0 := shPn_lt (pk := pk) 0
-  have h1 := shPn_lt (pk := pk) 1
-  have h2 := shPn_lt (pk := pk) 2
-  have h3 := shPn_lt (pk := pk) 3
-  have h4 := shPn_lt (pk := pk) 4
-  omega
 
 /-- **`P`'s first sixteen bytes** are the cell `c0` the guest builds from the hint. -/
 theorem spC0_eval {ρ : SphName → E} (hh : ∀ i < 13, ρ (.h i) = shHintE pk m i) :

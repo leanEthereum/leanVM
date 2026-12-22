@@ -14,9 +14,9 @@ public import LeanVM.Guest.CoreData
 # Chains over loaded cells
 
 A straight-line body (`splitBody`: atoms, then a `ret`) that loads its message cells through a
-pointer (`loadsOk`), hashes them by a padded chain (`ChainSpec.check`) and returns copies of the
-digest's cells (`retOk`): the checks of such a body. `find_of_idx`:
-function `j` (from `0`) found at its index `j + 1`; `find_run`: a run of them.
+pointer, hashes them by a padded chain (`ChainSpec.check`) and returns copies of the digest's cells:
+the checks of such a body. `find_of_idx`: function `j` (from `0`) found at its index `j + 1`;
+`find_run`: a run of them.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -77,18 +77,7 @@ theorem load_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V} {o : �
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hp
   exact ha
 
-/-- Every message cell `i` is a value loaded through `p` at offset `i`. -/
-def loadsOk (atoms : List Atom) (p : V) (msg : List (Option V)) : Bool :=
-  (List.range msg.length).all fun i => match msg.getD i none with
-    | some v => atoms.any (isLoadAt v p i)
-    | none => false
-
 /-! ## Straight-line digests -/
-
-/-- The returned values are copies of the chain's digest cells. -/
-noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
-  atoms.any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
-    atoms.any (isCopyAt r1 (s.lastOuts.getD 1 default))
 
 theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
     coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by

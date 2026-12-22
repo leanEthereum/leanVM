@@ -609,14 +609,6 @@ theorem RunsTo.carries {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : Li
   obtain ⟨sp', hc', -⟩ := h sp hsp [] [] []
   exact ⟨sp', hc'⟩
 
-/-- The sponge after a run between grounds is carried. -/
-theorem RunsG.carries {α : Type} {p : VerifierProgram α} {s s' : Fs} {g g' : Option E}
-    {xs : List E} {a : α} (h : RunsG p s g xs a s' g') (hc : ∃ sp, TCar s g sp) :
-    ∃ sp, TCar s' g' sp := by
-  obtain ⟨sp, hsp⟩ := hc
-  obtain ⟨sp', hc', -⟩ := h sp hsp [] [] []
-  exact ⟨sp', hc'⟩
-
 /-- **An accepting run of a sequence splits**, at a sponge carried with some ground challenge. -/
 theorem RunsG.unbind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {s s'' : Fs} {g g'' : Option E} {xs : List E} {b : β}

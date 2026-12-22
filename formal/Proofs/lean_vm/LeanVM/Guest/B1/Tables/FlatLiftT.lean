@@ -42,18 +42,6 @@ theorem flatCalls_length (pre : List Stmt) (σ : Val) :
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- The callees' words, call by call: an entered call's bound, another's tail. -/
-def callsBound (fs : FnId → ℕ) : List Call → List ℕ → ℕ
-  | c :: cs, Bs => (if c.taken then Bs.headD 0 else fs (tailKey c.f)) + callsBound fs cs Bs.tail
-  | [], _ => 0
-
-theorem kidsBoundL_map {σS : Val} {L : Layout} :
-    ∀ (cs : List Call) (Bs : List ℕ), kidsBoundL fs (cs.map (kidOf σS L)) Bs = callsBound fs cs Bs
-  | [], _ => rfl
-  | c :: cs, Bs => by
-    simp only [List.map_cons, kidsBoundL, callsBound, kidsBoundL_map cs Bs.tail]
-    rfl
-
 /-- The tails of a body's conditional calls (the only calls a walk may skip). -/
 def ifFrames (fs : FnId → ℕ) (pre : List Stmt) : ℕ :=
   (pre.filterMap fun s ↦ match s with

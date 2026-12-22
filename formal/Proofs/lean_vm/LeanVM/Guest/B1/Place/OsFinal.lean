@@ -21,7 +21,7 @@ import Mathlib.Data.List.GetD
 
 `lr_size_le`: placed after a fresh copy of its words (the positions and their folds, the basis row, all zero),
 `level_residual` holds on a fresh memory, so a words bound of its trees is at least its frame and
-buffers. `level_residual_completeAtB`: each entry is `LrAtO` at `some B`: on an instance whose
+buffers. `level_residual_completeAtB`: each entry is complete, placed, within `B`: on an instance whose
 buffers and caller's words some memory holds, the placed tree's words are at most `B`
 (`relAtIn_leOn`); on any other, its frame and buffers alone, the relation vacuous.
 -/

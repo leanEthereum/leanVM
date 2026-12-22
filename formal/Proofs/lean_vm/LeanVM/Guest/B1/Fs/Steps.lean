@@ -24,8 +24,7 @@ the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
   (`none`: the five words loaded through `fs0`; `some S`: the state `S`), its thirteen words
   `KECCAK` cells (`topsZero`, top limbs zero), `k` of its state;
 * `scalarRate xs ls t`: the rate words of the scalars `xs` packed by `fs_pack` on the hinted top
-  limbs `ls`, zeros past them; `PackedFrom rd xs t k`: the hints `∃ l, IsInK l ∧ IsInK l ∧ …` of
-  `fs_pack` around `k` of the rate;
+  limbs `ls`, zeros past them;
 * `StartOf rd fs0 st k`: the same source as a sponge, `k` of the state it continues
   (`ofCap` of the loaded words, `CapAt`); `permFrom_iff`: a permutation of up to four scalars is
   `Fs.perm` of that sponge with them waiting;
@@ -111,12 +110,6 @@ theorem permFrom_iff {rd : Reader} {fs0 : E} {pend : List (E × ℕ)} (hl : pend
 def scalarRate : List E → List E → ℕ → List E
   | x :: xs, l :: ls, t => (x + y * y * l) :: (l + word 0 t) :: scalarRate xs ls t
   | _, _, _ => []
-
-/-- `fs_pack`'s hints around `k`, as `vc` writes them: for each scalar of `xs`, `∃ l, IsInK l ∧
-IsInK l ∧ …`, then `k` of the hinted top limbs. -/
-def PackedFrom : List E → (List E → Prop) → Prop
-  | [], k => k []
-  | _ :: xs, k => ∃ l, IsInK l ∧ IsInK l ∧ PackedFrom xs fun ls ↦ k (l :: ls)
 
 /-- The honest top limbs. -/
 def topsOf (xs : List E) : List E := xs.map fun x ↦ ofK (x.limb 2)

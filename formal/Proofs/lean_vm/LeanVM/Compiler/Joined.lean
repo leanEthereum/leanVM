@@ -21,7 +21,7 @@ own. When one of them, the mover, is named only from one statement `F` on, by st
 block of `F` and blocks inside it, and the statements of that block from `F` to the copy are all
 atoms, the mover needs no cell of its own: placed right before `F`, it takes the cell of the other
 value (its partner) if that one is placed already, and the copy, its two values in one cell,
-emits nothing. `markJoined` rewrites the trace so that placement does this:
+emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
 
 * **run splitting**: a `Kind.cell` run is cut into the segments some statement needs in
   consecutive cells (a KECCAK's tail, cap and output runs, an `addr` run, a hint's destination);
@@ -523,26 +523,18 @@ def parts (I : Info) (P : PSt) : List (List Event) := Id.run do
 end Joined
 
 open Joined in
-/-- The events replacing each event of a function's trace under `markJoined`. -/
+/-- The events replacing each event of a function's trace under `markJoinedLines`. -/
 def markJoinedParts (f : Fn) (trace : Array Event) (o : Opts := {}) : List (List Event) :=
   match plan o f trace with
   | some (I, P) => parts I P
   | none => trace.toList.map ([·])
 
-/-- A function's trace with its copies' and `assert ==`s' movers made `Kind.joined` at the
-statement first naming them, their partners made first where needed. -/
-def markJoined (f : Fn) (trace : Array Event) : Array Event :=
-  (markJoinedParts f trace).flatten.toArray
-
-/-- `markJoined f trace`, and the source lines of the function's statements, `(n, line)` with `n`
+/-- `markJoinedLines f trace`, and the source lines of the function's statements, `(n, line)` with `n`
 the events of the trace before the statement, moved to its positions: the pass run once. -/
 def markJoinedLines (f : Fn) (trace : Array Event) (lines : Array (Nat × SrcLine)) :
     Array Event × Array (Nat × SrcLine) :=
   let parts := markJoinedParts f trace
   (parts.flatten.toArray, partsLines parts lines)
-
-theorem markJoinedLines_fst (f : Fn) (trace : Array Event) (lines : Array (Nat × SrcLine)) :
-    (markJoinedLines f trace lines).1 = markJoined f trace := rfl
 
 end
 end LeanVM.Compiler

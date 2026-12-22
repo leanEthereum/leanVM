@@ -18,7 +18,6 @@ public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
 import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.ResA

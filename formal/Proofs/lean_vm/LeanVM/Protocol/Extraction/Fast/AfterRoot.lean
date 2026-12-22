@@ -4,28 +4,20 @@ public import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.Verifier.Phases
 
 /-!
-# The stack's root, without the verifier's free monad
+# The announced sizes, without the verifier's free monad
 
-The extractor starts from `afterRoot` (`Extraction/Extractor.lean`): the verifier's steps 1 and 2,
-`announceSizesAndRoot`, a `VerifierProgram` run by `runPure` (every permutation answered by
-`default`).
-`VerifierProgram`'s constructors hold continuations
+The extractor runs the verifier's first step, a `VerifierProgram`, by `runPure` (every permutation answered by
+`default`). `VerifierProgram`'s constructors hold continuations
 (`read : (E → VerifierProgram α) → VerifierProgram α`, …), which the cost compiler does not take.
-Here the same steps are plain state-passing functions in `Option`:
+Here the same step is made of plain state-passing functions in `Option`:
 
 * `absorbPure`: the sponge's `absorb` with every permutation `default`; `readPure n`: read and
-  absorb `n` scalars (`runPure_readScalars`); `commitPure`: read a root (`runPure_readCommitment`);
-* `readSizesPure`, `commitStackPure`: `readAnnouncedSizes` and `commitStack` (`runPure_readSizes`,
-  `runPure_commitStack`);
-* **`afterRootDirect_eq`**: `afterRootDirect` is `afterRoot`;
-* **`announced_of_afterRoot`**: the layout and the rate `afterRoot` returns are the ones the proof
-  announces (`announced`, which the statement's budget reads).
+  absorb `n` scalars (`runPure_readScalars`);
+* `readSizesPure`: `readAnnouncedSizes` (`runPure_readSizes`);
 
-The lighter layout: the extractor reads of the layout only `logMemory`, `logBytecode`,
-`placements`, `stackLog`, `stackLanes` and `tableLogHeights`. `buildLayoutLite` computes only these (no bus
-blocks, no forms, no bytecode copy), and is `buildLayout` followed by `layoutLite`
-(`buildLayoutLite_eq`); `afterRootLite` is `afterRoot` with its layout so cut
-(`afterRootLite_eq`).
+The lighter layout: the extractor reads of the layout only `logMemory`, `logBytecode`, `placements`,
+`stackLog`, `stackLanes` and `tableLogHeights`. `buildLayoutLite` computes only these (no bus blocks, no
+forms, no bytecode copy), and is `buildLayout` followed by `layoutLite` (`buildLayoutLite_eq`).
 
 The run's algebra: `runPure_bind` (a sequence runs as its first program, then the continuation),
 `runPure_readScalars_bind`.
@@ -143,32 +135,6 @@ theorem runPure_readScalars_bind {β : Type} (n : ℕ) (f : List E → VerifierP
         r.2 := by
   rw [runPure_bind, runPure_readScalars]
 
-/-- Read a root (`VerifierProgram.readCommitment height width row`): its 32 bytes, its two halves
-absorbed and recorded; the root is kept with its shape. -/
-@[expose] def commitPure (height width row : ℕ) (s : VerifierProgramState) : Option (Unit ×
-    VerifierProgramState) :=
-  match takeDigest s.proof, s.sponge.ground with
-  | some (root, rest), none =>
-    some ((), { s with
-      sponge := absorbPure (absorbPure s.sponge (digestHalves root).1 dsObserve)
-        (digestHalves root).2 dsObserve
-      proof := rest
-      roots := s.roots ++ [(root, height, width, row)]
-      read := { s.read with
-        scalars := s.read.scalars ++ [(digestHalves root).1, (digestHalves root).2] } })
-  | _, _ => none
-
-theorem runPure_readCommitment (height width row : ℕ) (s : VerifierProgramState) :
-    runPure (VerifierProgram.readCommitment height width row) s = commitPure height width row s := by
-  simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure]
-  rcases takeDigest s.proof with _ | ⟨root, rest⟩ <;> rcases s.sponge.ground with _ | g
-  · rfl
-  · rfl
-  · simp only [Compile.absorb, Compile.duplex, absorbPure]
-    simp only [Id.run, bind, pure]
-    split_ifs <;> simp_all
-  · rfl
-
 /-! ## Steps 1 and 2 -/
 
 /-- `readAnnouncedSizes bytecode` (`Spec/Verifier/Lib.lean`), run: the announced sizes, read and
@@ -180,66 +146,6 @@ checked (`sizesOf`), and the layout they give. -/
 theorem runPure_readSizes (bytecode : List K) (s : VerifierProgramState) :
     runPure (readAnnouncedSizes bytecode) s = readSizesPure bytecode s := by
   simp only [readAnnouncedSizes_eq, readSizesPure, runPure_readScalars_bind, runPure_liftOption]
-
-/-- `commitStack logN logInvRate lanes`, run: the stack's root, at the shape of the ladder's first
-level, `lanes` words a leaf carried. -/
-@[expose] def commitStackPure (logN logInvRate lanes : ℕ) (s : VerifierProgramState) :
-    Option (Unit × VerifierProgramState) :=
-  match Whir.ladder logN logInvRate with
-  | some (level :: _) => commitPure (logN - level.fold + level.logInvRate) (2 ^ level.fold) lanes s
-  | _ => none
-
-theorem runPure_commitStack (logN logInvRate lanes : ℕ) (s : VerifierProgramState) :
-    runPure (commitStack logN logInvRate lanes) s = commitStackPure logN logInvRate lanes s := by
-  unfold commitStack commitStackPure
-  cases Whir.ladder logN logInvRate with
-  | none => rfl
-  | some config =>
-    cases config with
-    | nil => rfl
-    | cons level _ =>
-      exact runPure_readCommitment (logN - level.fold + level.logInvRate) (2 ^ level.fold) lanes s
-
-/-- The verifier's state at the start: the sponge's default state, the proof unread, no root. -/
-@[expose] def initialState (π : Proof) : VerifierProgramState := ⟨⟨default, [], none⟩, π, [], {}⟩
-
-/-- **`afterRoot`, direct**: the announced sizes, then the stack's root. -/
-@[expose] def afterRootDirect (bytecode : List K) (π : Proof) :
-    Option ((Layout × ℕ) × VerifierProgramState) :=
-  (readSizesPure bytecode (initialState π)).bind fun r ↦
-    (commitStackPure r.1.1.stackLog r.1.2 r.1.1.stackLanes r.2).map fun t ↦ (r.1, t.2)
-
-/-- **`afterRootDirect` is `afterRoot`.** -/
-theorem afterRootDirect_eq (bytecode : List K) (π : Proof) :
-    afterRootDirect bytecode π = afterRoot bytecode π := by
-  show _ = runPure (announceSizesAndRoot bytecode) (initialState π)
-  unfold announceSizesAndRoot afterRootDirect
-  rw [runPure_bind, runPure_readSizes]
-  cases readSizesPure bytecode (initialState π) with
-  | none => rfl
-  | some r =>
-    obtain ⟨⟨layout, R⟩, s1⟩ := r
-    show (commitStackPure layout.stackLog R layout.stackLanes s1).map (fun t ↦ ((layout, R), t.2)) =
-      runPure (commitStack layout.stackLog R layout.stackLanes >>= fun _ ↦ pure (layout, R)) s1
-    rw [runPure_bind, runPure_commitStack]
-    cases commitStackPure layout.stackLog R layout.stackLanes s1 <;> rfl
-
-/-! ## The announced shape -/
-
-/-- **The shape `afterRoot` reads is the one the proof announces** (`announced`, which the
-statement's budget reads). -/
-theorem announced_of_afterRoot {bytecode : List K} {π : Proof} {layout : Layout} {R : ℕ}
-    {st : VerifierProgramState} (h : afterRoot bytecode π = some ((layout, R), st)) :
-    announcedLayoutAndRate bytecode π = some (layout, R) := by
-  rw [← afterRootDirect_eq] at h
-  unfold afterRootDirect at h
-  obtain ⟨r, hr, hc⟩ := Option.bind_eq_some_iff.1 h
-  obtain ⟨t, -, ht⟩ := Option.map_eq_some_iff.1 hc
-  have h1 : r.1 = (layout, R) := congrArg Prod.fst ht
-  unfold announcedLayoutAndRate
-  rw [runPure_readSizes, show (⟨⟨default, [], none⟩, π, [], {}⟩ : VerifierProgramState) =
-    initialState π from rfl, hr]
-  exact congrArg some h1
 
 /-! ## The lighter layout -/
 
@@ -287,77 +193,6 @@ theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : Li
   | some logLength =>
     dsimp only
     split_ifs <;> rfl
-
-/-- An `afterRoot` result with its layout cut to the fields the extractor reads. -/
-@[expose] def liteResult (r : (Layout × ℕ) × VerifierProgramState) : (LayoutLite × ℕ) ×
-    VerifierProgramState :=
-  ((layoutLite r.1.1, r.1.2), r.2)
-
-/-- `readSizesPure` with the lighter layout. -/
-@[expose] def readSizesLite (bytecode : List K) (s : VerifierProgramState) :
-    Option ((LayoutLite × ℕ) × VerifierProgramState) :=
-  (readPure (2 + tables.length) s).bind fun r ↦
-    if (r.1.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0) then
-      let logMemory := kToNat ((r.1.headD 0).limb 0)
-      let tableRows := ((r.1.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
-      let logInverseRate := kToNat ((r.1.getLastD 0).limb 0)
-      if 1 ≤ logInverseRate ∧ logInverseRate ≤ 4 then
-        (buildLayoutLite bytecode logMemory tableRows).bind fun layout ↦
-          if Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack then
-            some ((layout, logInverseRate), r.2)
-          else none
-      else none
-    else none
-
-theorem bind_map_layoutLite (o : Option Layout) (R : ℕ) (st : VerifierProgramState) :
-    (o.map layoutLite).bind (fun layout ↦
-        if Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack then
-          some ((layout, R), st)
-        else none) =
-      Option.map liteResult ((o.bind fun layout ↦
-        if Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack then
-          some (layout, R)
-        else none).map fun x ↦ (x, st)) := by
-  cases o with
-  | none => rfl
-  | some layout =>
-    show (if Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack then
-        some ((layoutLite layout, R), st) else none) =
-      Option.map liteResult ((if Whir.minLogStack ≤ layout.stackLog ∧
-        layout.stackLog ≤ Whir.maxLogStack then some (layout, R) else none).map fun x ↦ (x, st))
-    split_ifs <;> rfl
-
-theorem readSizesLite_eq (bytecode : List K) (s : VerifierProgramState) :
-    readSizesLite bytecode s = (readSizesPure bytecode s).map liteResult := by
-  unfold readSizesLite readSizesPure sizesOf
-  cases readPure (2 + tables.length) s with
-  | none => rfl
-  | some r =>
-    simp only [Option.bind_some]
-    split_ifs <;>
-      first
-      | (rw [buildLayoutLite_eq]; exact bind_map_layoutLite _ _ _)
-      | rfl
-
-/-- `afterRootDirect` with the lighter layout. -/
-@[expose] def afterRootLite (bytecode : List K) (π : Proof) :
-    Option ((LayoutLite × ℕ) × VerifierProgramState) :=
-  (readSizesLite bytecode (initialState π)).bind fun r ↦
-    (commitStackPure r.1.1.stackLog r.1.2 r.1.1.stackLanes r.2).map fun t ↦ (r.1, t.2)
-
-/-- **`afterRootLite` is `afterRoot`, its layout cut to the fields the extractor reads.** -/
-theorem afterRootLite_eq (bytecode : List K) (π : Proof) :
-    afterRootLite bytecode π = (afterRoot bytecode π).map liteResult := by
-  rw [← afterRootDirect_eq]
-  unfold afterRootLite afterRootDirect
-  rw [readSizesLite_eq]
-  cases readSizesPure bytecode (initialState π) with
-  | none => rfl
-  | some r =>
-    show Option.map _ (commitStackPure r.1.1.stackLog r.1.2 r.1.1.stackLanes r.2) =
-      Option.map liteResult
-        (Option.map _ (commitStackPure r.1.1.stackLog r.1.2 r.1.1.stackLanes r.2))
-    cases commitStackPure r.1.1.stackLog r.1.2 r.1.1.stackLanes r.2 <;> rfl
 
 end
 

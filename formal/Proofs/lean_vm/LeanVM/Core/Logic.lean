@@ -30,11 +30,9 @@ loop's tail call to the next frame (`FunSpecLt.call`, `FunSpecLt.tail`) happens 
 step, so it uses the contracts at a smaller bound. A run of the program starts at `(g^0, 1)`
 (`safe_of_validExecution`).
 
-**Completeness.** `Reach prog L s t` says some run goes from `s` to `t`; it is transitive, and
-the same instruction shapes extend it (`reach_fallThrough`, `reach_jump`, `reach_ret`). A
-function returns from frame `fp` (`Returns`) when it reaches the registers `retRegs L fp`.
-`validExecution_of_reach` closes a run
-from `(g^0, 1)` to the final registers.
+**Completeness.** `Reach prog L s t` says some run goes from `s` to `t`; it is transitive, and the
+same instruction shapes extend it (`reach_fallThrough`, `reach_jump`, `reach_ret`). A function
+returns from frame `fp` (`Returns`) when it reaches the registers `retRegs L fp`.
 
 A contract's `P` and `Q` are any predicates on the frame over the fixed memory, so a
 precondition or a callee's postcondition can carry what a later step needs, such as a selector
@@ -259,9 +257,6 @@ theorem gpow_ne_pcFinal {pc : ℕ} (hpc : pc < 2 ^ prog.logSize - 1) : addressOf
 theorem derefSource_pc (pc : ℕ) (fp : K) (v : E) :
     derefSource .pc ⟨addressOfIndex pc, fp⟩ v = ofK (addressOfIndex (pc + 2)) := by
   rw [derefSource, addressOfIndex, addressOfIndex, pow_add, mul_comm]
-
-/-- `DEREF … [Fp]` stores the frame pointer. -/
-theorem derefSource_fp (r : Registers K) (v : E) : derefSource .fp r v = ofK r.fp := rfl
 
 /-- `retRegs` reads `fp[0]` and `fp[1]`. -/
 theorem retRegs_eq_some_iff {fp : K} {r : Registers K} :
@@ -488,18 +483,6 @@ theorem Returns.reach {entry : ℕ} {fp' : K} {r : Registers K} (h : Returns pro
   obtain rfl : r' = r := Option.some.inj (hr'.symm.trans hret)
   exact hreach
 
-/-- A run from `(g^0, 1)` to the final registers on a memory holding the public input is a valid
-execution. -/
-theorem validExecution_of_reach {input : PublicInput}
-    (hb : HoldsPublicInput input (⟨κ, L, 0⟩ : Execution prog))
-    (h : Reach prog L ⟨addressOfIndex 0, 1⟩ (Registers.final prog)) :
-    ∃ n, ValidExecution prog input ⟨κ, L, n⟩ := by
-  obtain ⟨n, hn⟩ := h
-  have : (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial :=
-      by rw [addressOfIndex, pow_zero]; rfl
-  rw [this] at hn
-  exact ⟨n, hb, hn⟩
-
 end
 
 /-! ## Soundness on the run from the initial state
@@ -562,10 +545,6 @@ theorem FunSpecReached.of_lt (h : ∀ n, FunSpecLtReached prog L n entry P Q) :
     FunSpecReached prog L entry P Q :=
   fun fp k hP hs ↦ h (k + 1) fp k (Nat.lt_succ_self k) hP hs
 
-theorem FunSpecLtReached.mono {m n : ℕ} (hmn : m ≤ n) (h : FunSpecLtReached prog L n entry P Q) :
-    FunSpecLtReached prog L m entry P Q :=
-  fun fp k hk hP hs ↦ h fp k (Nat.lt_of_lt_of_le hk hmn) hP hs
-
 /-- **Strong induction on the steps left**, for a family of contracts on the run from
 `(g^0, 1)` proved together. -/
 theorem funSpecReached_induction {ι : Type} {entry : ι → ℕ} {P Q : ι → K → Prop}
@@ -578,25 +557,6 @@ theorem funSpecReached_induction {ι : Type} {entry : ι → ℕ} {P Q : ι → 
     | zero => exact fun _ _ _ hk ↦ absurd hk (Nat.not_lt_zero _)
     | succ n ih => exact h n ih
   exact FunSpecReached.of_lt (fun n ↦ hall n i)
-
-/-- **A call**: a halting run entering a function at frame `fp'` after the caller stored the
-return registers `r` in `fp'[0]`, `fp'[1]` comes back to `r`, in fewer steps, with `Q fp'`. -/
-theorem FunSpecLtReached.call {n k : ℕ} {fp' : K} {r : Registers K}
-    (hS : FunSpecLtReached prog L n entry P Q) (hk : k < n) (hP : P fp')
-    (hret : retRegs L fp' = some r) (h : SafeReached prog L k ⟨addressOfIndex entry, fp'⟩) :
-    ∃ k' < k, Q fp' ∧ SafeReached prog L k' r := by
-  obtain ⟨k', hk', r', hr', hQ, hs⟩ := hS fp' k hk hP h
-  obtain rfl : r' = r := Option.some.inj (hr'.symm.trans hret)
-  exact ⟨k', hk', hQ, hs⟩
-
-/-- **A tail call**: a loop iteration at frame `fp` jumping to the loop's entry at the next
-frame `fp'`, which returns where `fp` does, returns where `fp` does. -/
-theorem FunSpecLtReached.tail {n k : ℕ} {fp fp' : K} (hS : FunSpecLtReached prog L n entry P Q)
-    (hk : k < n) (hP : P fp') (hret : retRegs L fp' = retRegs L fp)
-    (h : SafeReached prog L k ⟨addressOfIndex entry, fp'⟩) :
-    ∃ k' < k, ∃ r, retRegs L fp = some r ∧ Q fp' ∧ SafeReached prog L k' r := by
-  obtain ⟨k', hk', r, hr, hQ, hs⟩ := hS fp' k hk hP h
-  exact ⟨k', hk', r, hret ▸ hr, hQ, hs⟩
 
 end
 

@@ -1,20 +1,21 @@
 /-
   LeanVM.Guest.Budget.FinalP
 
-  `MainComplete` with the tree's pops: `main`'s tree within the budget also pops the honest pushes, stream by stream.
+  The entries of `main`'s callees against the honest pushes.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Main.MainPushes
-public import LeanVM.Guest.EndComplete
+public import LeanVM.Guest.Complete
+public import LeanVM.Guest.Memory.HonestMain
 public import LeanVM.Guest.B1.Main.MainHonestBR
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` within the budget, with its pops
 
-`MainCompleteP`: `MainComplete`, the tree popping `Hints.honestPushes`, stream by stream (`SameStreams`). `MainSegs`: `main`'s callees' entries against their segments of the honest pushes (`main_pops_honest`'s hypotheses).
+`MainSegs`: `main`'s callees' entries against their segments of the honest pushes (`main_pops_honest`'s hypotheses).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -22,26 +23,11 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Core LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode)
+open LeanVM.Guest.End (Budget work hdrOf bytecode)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (hm MainPops childSeg daSeg LConsistent Layout MemL)
 
 @[expose] public section
-
-/-- **`MainComplete` with the pops**: the tree also pops `Hints.honestPushes`, stream by stream. -/
-def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
-  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    b.size (work s w) ≤ 2 ^ 30 →
-    ∃ (N : ℕ) (L : Layout), LConsistent L ∧ (∀ q ∈ L, 2 ≤ q.1 ∧ q.1 + q.2.length ≤ N) ∧
-      N ≤ 2 ^ 30 ∧ N ≤ b.words.eval (work s w) ∧
-      ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest iv s)).1 →
-        rd g = some (hdrOf (statementDigest iv s)).2 →
-          ∃ t : Tree, t.name = fn_idx% «main» ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
-            t.Placed coreProgram fs cert (0, t.block fs coreProgram.loop) ∧ t.total fs = N ∧
-            t.LoadsIn coreProgram fs cert (fun i => i < 2) (0, t.block fs coreProgram.loop) ∧
-            (∀ op, cnt t op ≤ (b.instrs op).eval (work s w)) ∧
-            SameStreams (t.pops coreProgram rd)
-              (Hints.honestPushes bytecode iv s w)
 
 /-- **`main`'s callees' entries against their segments of the honest pushes** on the memory `rd`, a loop not
 entered popping `[]`. -/

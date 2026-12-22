@@ -186,24 +186,6 @@ theorem TOut.bind {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj :
   · exact ⟨n, pc', fp', a', hs, hg, Or.inr (Or.inr (Or.inl ⟨hr, hk⟩))⟩
   · exact ⟨n, pc', fp', a', hs, hg, Or.inr (Or.inr (Or.inr ⟨hf, hk⟩))⟩
 
-/-- **One piece, then another entered by its jump**. -/
-theorem TOut.bindJ {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj : E → E → Track → Prop}
-    {kr kh : Track → Prop} (h1 : X.TOut pc a e1 N1 kj1 kr kh) (hn : ∀ a1, N1 a1 → False)
-    (h2 : ∀ d f a1 pc1 fp1, kj1 d f a1 → g ^ pc1 = d.limb 0 → g ^ fp1 = f.limb 0 →
-      ∃ n pc' fp' a', TSeg X.prog X.L X.C n pc1 fp1 a1 pc' fp' a' ∧ LeanVM.Compiler.Grows a1 a' ∧
-        ((pc' = X.pc0 + e2 ∧ fp' = X.fp ∧ N a') ∨
-          (∃ d fv, g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧ kj d fv a') ∨
-          (retRegs X.L (addressOfIndex X.fp) = some ⟨g ^ pc', g ^ fp'⟩ ∧ kr a') ∨
-          ((⟨g ^ pc', g ^ fp'⟩ : Registers K) = Registers.final X.prog ∧ kh a'))) :
-    X.TOut pc a e2 N kj kr kh := by
-  obtain ⟨n, pc', fp', a', hs, hg, hx⟩ := h1
-  rcases hx with ⟨-, -, hn'⟩ | ⟨d, f, e1', e2', hk⟩ | ⟨hr, hk⟩ | ⟨hf, hk⟩
-  · exact (hn a' hn').elim
-  · obtain ⟨m, pc'', fp'', a'', hs2, hg2, hx2⟩ := h2 d f a' pc' fp' hk e1' e2'
-    exact ⟨n + m, pc'', fp'', a'', hs.trans hs2, grows_trans hg hg2, hx2⟩
-  · exact ⟨n, pc', fp', a', hs, hg, Or.inr (Or.inr (Or.inl ⟨hr, hk⟩))⟩
-  · exact ⟨n, pc', fp', a', hs, hg, Or.inr (Or.inr (Or.inr ⟨hf, hk⟩))⟩
-
 /-- Weaker exits. -/
 theorem TOut.mono {pc e : ℕ} {a : Track} {N N' : Track → Prop} {kj kj' : E → E → Track → Prop}
     {kr kr' kh kh' : Track → Prop} (h : X.TOut pc a e N kj kr kh) (hN : ∀ a, N a → N' a)

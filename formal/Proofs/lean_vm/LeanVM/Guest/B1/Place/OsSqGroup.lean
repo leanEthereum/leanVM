@@ -16,7 +16,6 @@ import LeanVM.Core.Value.Bits
 /-!
 # Callees in sequence, per level a placed group
 
-`OsLvKP`: a level's frames, the calls before the group, the group, the calls after it.
 -/
 
 namespace LeanVM.Guest.B1
@@ -24,20 +23,6 @@ namespace LeanVM.Guest.B1
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
-@[expose] public section
-
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- A level's frames: the calls before the group, the group, the calls after it. -/
-structure OsLvKP where
-  A : List Call
-  P : List Call
-  B : List Call
-
-/-- A level's frames in order. -/
-def OsLvKP.calls (k : OsLvKP) : List Call := k.A ++ (k.P ++ k.B)
-
-end
 end LeanVM.Guest.B1
 
 /-!

@@ -278,10 +278,6 @@ theorem keccak_block {S : KeccakState} {inOdd : Bool} {blk : List E} {I : Fin 13
 /-- The zero state. -/
 abbrev zeroState : KeccakState := Vector.replicate 25 0
 
-/-- The zero state's lanes are zero. -/
-@[simp] theorem lane_zeroState (l : ℕ) : Keccak.lane zeroState l = 0 := by
-  unfold Keccak.lane zeroState; simp [Array.getD]
-
 /-- The zero state's cells are zero. -/
 theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
     cellsOfState (Vector.replicate 25 0) odd c = 0 := by

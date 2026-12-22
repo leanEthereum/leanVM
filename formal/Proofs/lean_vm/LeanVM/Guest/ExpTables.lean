@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.ExpTables
 
-  The exponent table `exponent_tables` fills (`B1.ExpTables`), for the guest's shared check
-  context (`Glob`) and B1's meaning of `exponent_tables` (`B1/Bits/Meaning.lean`).
+  The exponent table `exponent_tables` fills (`B1.ExpTables`), for the guest's shared check context
+  and B1's meaning of `exponent_tables` (`B1/Bits/Meaning.lean`).
 -/
 
 module
@@ -54,7 +54,7 @@ abbrev rankStride : ℕ := guest_const% RANK_STRIDE
 /-- `SIDE_TAB_AT = RANK_KEYS_AT + SIZE_BITS` (`Guest/Program`). -/
 abbrev sideTabAt : ℕ := guest_const% SIDE_TAB_AT
 
-/-- `SIDE_GROUP_START` (deployed, `B1.sideGroupStart_eq` checks it against the source): side `s`'s first bus
+/-- `SIDE_GROUP_START` (deployed): side `s`'s first bus
 block group, then `N_BLOCK_GROUPS`. -/
 def sideGroupStart : List ℕ := [0, 9, 18, 24]
 

@@ -79,13 +79,5 @@ theorem CompleteAtEP.toOP {Bd : Option ℕ} (h : CompleteAtEP fs cert k f Lin ar
   let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩
 
-/-- The entered callees are `CompleteAtEP` at `ns k` words and their entries, a skipped one's are `[]`. -/
-def KidsEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (ns : Kid → ℕ) :
-    List Kid → List (Reader → List Pop) → Prop
-  | k :: ks, p :: pss => (k.taken = true → CompleteAtEP fs cert κ k.f k.Lin k.args k.Out (ns k) p) ∧
-      (k.taken = false → ∀ rd, p rd = []) ∧ KidsEP fs cert κ ns ks pss
-  | [], [] => True
-  | _, _ => False
-
 end
 end LeanVM.Guest.B1

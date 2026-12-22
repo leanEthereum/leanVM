@@ -95,9 +95,6 @@ theorem keyQ_getD_407 : (keyQ pk m σ).getD 407 0 = 128 := by
   rw [keyQ_eq, getD_append_right' (by rw [length_shKeyInput]; omega), length_shKeyInput]
   rfl
 
-theorem keyQ_getD_late {j : ℕ} (h : 408 ≤ j) : (keyQ pk m σ).getD j 0 = 0 :=
-  getD_of_length_le (by rw [length_keyQ]; exact h)
-
 /-! ## The stream's cells -/
 
 theorem spRootsLast_eq : spRootsLast = 23 := rfl

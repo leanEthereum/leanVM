@@ -25,9 +25,9 @@ constant offset is the run's cell (`B.deref`), and it is made a value, shifted o
 from that cell on, once per scope (`B.matAddr`).
 
 A `HeapBuf n` carries its size in its type: a slice or an element at a compile-time offset takes a
-proof that it lies inside, the whole span of a slice at once, as the zkDSL's lowering checks it
-at compile time (main's b18e7d3c). A runtime-start slice `buf[i:i + k]` is the product `buf · i`
-with the constant offset folded (`B.sliceRt`), unchecked at compile time as in the zkDSL.
+proof that it lies inside, the whole span of a slice at once, as the zkDSL's lowering checks it at
+compile time (main's b18e7d3c). A runtime-start slice `buf[i:i + k]` is the product `buf · i` with
+the constant offset folded, unchecked at compile time as in the zkDSL.
 -/
 
 namespace LeanVM.Dsl
@@ -43,10 +43,6 @@ def foldMax : Nat := 2 ^ 16
 structure HeapBuf (n : Nat) where
   p : Word
   deriving Inhabited
-
-/-- Frame cells `lo ..< lo + len` of a `StackBuf`, as a hint's destination. -/
-def stackSlice (run : List V) (lo len : Nat) (_h : lo + len ≤ run.length := by decide) : Dest :=
-  .stack ((run.drop lo).take len)
 
 /-- Element `i` of a constant array, as a field word: its three limbs. -/
 def arrWord (a : List (Nat × Nat × Nat)) (i : Nat) : E :=
@@ -121,12 +117,6 @@ def heapBufDyn {τ : Ty} (size : Var τ) : B Word := do
   hint (.allocDyn p size.v)
   return ⟨p⟩
 
-/-- A runtime-start heap slice `buf[i:i + len]`: the pointer `p · i`, `off` the constant exponent
-folded with it. -/
-def sliceRt {σ τ : Ty} (p : Var σ) (i : Var τ) (off len : Nat) : B Dest := do
-  let q ← mul p i
-  return .heap q.v off len
-
 end B
 
 namespace HeapBuf
@@ -137,16 +127,6 @@ variable {n : Nat}
 def slice (b : HeapBuf n) (lo len : Nat) (_h : lo + len ≤ n := by decide) : B Dest := do
   let (q, o) ← B.ptrAt b.p lo
   return .heap q.v o len
-
-/-- Word `k` of the buffer. -/
-def get (b : HeapBuf n) (k : Nat) (_h : k < n := by decide) : B Word := do
-  let (q, o) ← B.ptrAt b.p k
-  B.load q o
-
-/-- Store `v` at word `k` of the buffer. -/
-def put {τ : Ty} (b : HeapBuf n) (k : Nat) (v : Var τ) (_h : k < n := by decide) : B Unit := do
-  let (q, o) ← B.ptrAt b.p k
-  B.store q o v
 
 end HeapBuf
 

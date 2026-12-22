@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.Budget.ClosedP
 
-  `main` within the deployed budget with its tree's pops (`MainCompleteP`), every family's pops instantiated:
-  each child's claim lists' digests popping their slots' pushes. The deployed instance's trees and pops are in
-  `ClosedDefs.lean`.
+  `main` within the deployed budget with its tree's pops, every family's pops instantiated: each child's claim
+  lists' digests popping their slots' pushes. The deployed instance's trees and pops are in `ClosedDefs.lean`.
 -/
 
 module
@@ -33,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Gue
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (DeployedLimits ChildrenOk)
 open LeanVM.Guest.B1 (CompleteAtDTBR Returns RunsConsec)
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vsTsAny vkBound vsExpLin vsArgs VsWordsOs VkCompleteAtBK)
+open LeanVM.Guest.B1.VerifySub (vsBoundAt vsTsAny vkBound vsExpLin vsArgs VsWordsOs)
 open LeanVM.Guest.End (bytecode bytecode_length)
 open LeanVM.Guest.Budget (deployedVsT)
 

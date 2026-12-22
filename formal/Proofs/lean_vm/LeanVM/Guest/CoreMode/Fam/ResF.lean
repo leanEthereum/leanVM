@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Exec
 import Clean.Circuit.Basic
 
 /-!
@@ -25,7 +26,7 @@ most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e <
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.Res (Wit topAtoms topSels selOf powOf constOf rcBound)
+open LeanVM.Guest.Res (topAtoms topSels selOf powOf constOf rcBound)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 

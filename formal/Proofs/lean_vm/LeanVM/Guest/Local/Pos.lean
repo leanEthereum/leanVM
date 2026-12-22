@@ -36,8 +36,7 @@ interval).
 the statements before it in its block fall through, and each branch around it takes its arm. The
 facts that matter to a certificate:
 
-* `walk_evs`, `walk_ret`: each event of `walk σ ss`, and its `ret`, comes from a run position
-  whose statement makes it (`EvOf`), so every value a path names is named by a run statement.
+* `walk_ret`: the `ret` of `walk σ ss` comes from a run position whose statement makes it.
 * `runs_dom` (**dominance**): if `q` runs and `q'` is a top-level statement of a block with
   `q' ≤ q < e` (`e` the block's end), then `q'` runs: a position runs whenever a later position
   of its block's range does.
@@ -266,15 +265,6 @@ theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : 
     | next h => exact atA_unique h1 h
 termination_by structural _ _ bs => bs
 end
-
-theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + sizeL l2
-  | [], l2 => by simp [sizeL]
-  | s :: l1, l2 => by simp only [List.cons_append, sizeL, sizeL_append l1 l2]; omega
-
-theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
-    l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
-  conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
-  rw [List.drop_drop, Nat.add_sub_cancel' h]
 
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
@@ -653,35 +643,6 @@ end
 
 /-! ## Events -/
 
-/-- The events statement `s` makes at its own position. -/
-def EvOf : Stmt → Ev → Prop
-  | .atom a, e => e = .atom a
-  | .ite c _ _, e => e = .inK c
-  | .call f args rets, e => e = .call f args rets
-  | .callIf c f args, e => e = .inK c ∨ e = .skip f args ∨ e = .call f args []
-  | .dispatch _ fs args rets, e => ∃ f ∈ fs, e = .call f args rets
-  | _, _ => False
-
-/-- The values statement `s` names at its own position (its blocks' apart). -/
-def names : Stmt → List V
-  | .atom a => atomUses a
-  | .ite c _ _ => [c]
-  | .match_ x _ => [x]
-  | .call _ args rets => args ++ rets
-  | .callIf c _ args => c :: args
-  | .dispatch x _ args rets => x :: (args ++ rets)
-  | .ret vs => vs
-
-theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {e : Ev},
-    e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
-  | [], _, _, h => by simp [pick, Out.evs] at h
-  | f :: fs, j, e, h => by
-      unfold pick at h
-      split_ifs at h
-      · simp only [Out.evs, List.mem_singleton] at h; exact ⟨f, List.mem_cons_self, h⟩
-      · obtain ⟨g, hg, rfl⟩ := pick_evs fs (j + 1) h
-        exact ⟨g, List.mem_cons_of_mem _ hg, rfl⟩
-
 theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev}
     {vs : List V}, pick σ x args rets j fs ≠ .ret es vs
   | [], _, _, _, h => by simp [pick] at h
@@ -689,79 +650,6 @@ theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {
       unfold pick at h
       split_ifs at h
       exact pick_ret fs (j + 1) h
-
-theorem evs_pre {es : List Ev} {o : Out} {e : Ev} (h : e ∈ (o.pre es).evs) : e ∈ es ∨ e ∈ o.evs := by
-  cases o <;> simp_all [Out.pre, Out.evs]
-
-theorem evs_seq {o k : Out} {e : Ev} (h : e ∈ (o.seq k).evs) :
-    e ∈ o.evs ∨ (Falls o ∧ e ∈ k.evs) := by
-  cases o with
-  | fall es =>
-    simp only [Out.seq] at h
-    rcases evs_pre h with h | h
-    · exact .inl h
-    · exact .inr ⟨⟨es, rfl⟩, h⟩
-  | ret es vs => exact .inl h
-  | stuck => simp [Out.seq, Out.evs] at h
-
-mutual
-/-- **Every event of a path is made by a run statement.** -/
-theorem walk1_evs : ∀ (p : ℕ) (s : Stmt) {e : Ev}, e ∈ (walk1 σ s).evs →
-    EvOf s e ∨ ∃ q s' c', AtS p s q s' c' ∧ RunsS σ p s q ∧ EvOf s' e
-  | p, .atom a, e, h => by simp only [walk1, Out.evs, List.mem_singleton] at h; exact .inl h
-  | p, .ite c z n, e, h => by
-      simp only [walk1] at h
-      rcases evs_pre h with h | h
-      · simp only [List.mem_singleton] at h; exact .inl h
-      · right
-        split_ifs at h with h0
-        · obtain ⟨q, s', c', h1, h2, h3⟩ := walk_evs ⟨p + 1 + sizeL z, p, p + 1⟩ (p + 1) z h
-          exact ⟨q, s', c', .zero h1, by simp only [RunsS]; exact .inr (.inl ⟨h0, h2⟩), h3⟩
-        · obtain ⟨q, s', c', h1, h2, h3⟩ :=
-            walk_evs ⟨p + 1 + sizeL z + sizeL n, p, p + 1 + sizeL z⟩ (p + 1 + sizeL z) n h
-          exact ⟨q, s', c', .nonzero h1, by simp only [RunsS]; exact .inr (.inr ⟨h0, h2⟩), h3⟩
-  | p, .match_ x arms, e, h => by
-      simp only [walk1] at h
-      obtain ⟨q, s', c', h1, h2, h3⟩ := walkArms_evs p x arms 0 (p + 1) h
-      exact .inr ⟨q, s', c', .arm h1, by simp only [RunsS]; exact .inr h2, h3⟩
-  | p, .call f args rets, e, h => by
-      simp only [walk1, Out.evs, List.mem_singleton] at h; exact .inl h
-  | p, .callIf c f args, e, h => by
-      simp only [walk1, Out.evs] at h
-      left
-      simp only [EvOf]
-      split_ifs at h <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at h <;> tauto
-  | p, .dispatch x fs args rets, e, h => by
-      simp only [walk1] at h
-      exact .inl (pick_evs fs 0 h)
-  | p, .ret vs, e, h => by simp [walk1, Out.evs] at h
-termination_by structural _ s => s
-
-theorem walk_evs : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {e : Ev}, e ∈ (walk σ ss).evs →
-    ∃ q s c', AtL c p ss q s c' ∧ RunsL σ p ss q ∧ EvOf s e
-  | c, p, [], e, h => by simp [walk, Out.evs] at h
-  | c, p, s :: ss, e, h => by
-      simp only [walk] at h
-      rcases evs_seq h with h | ⟨hf, h⟩
-      · rcases walk1_evs p s h with h | ⟨q, s', c', h1, h2, h3⟩
-        · exact ⟨p, s, c, .head c p s ss, .inl (runsS_self σ p s), h⟩
-        · exact ⟨q, s', c', .inside h1, .inl h2, h3⟩
-      · obtain ⟨q, s', c', h1, h2, h3⟩ := walk_evs c (p + size s) ss h
-        exact ⟨q, s', c', .tail h1, .inr ⟨hf, h2⟩, h3⟩
-termination_by structural _ _ ss => ss
-
-theorem walkArms_evs : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ) {e : Ev},
-    e ∈ (walkArms σ x j bs).evs → ∃ q s c', AtA t a bs q s c' ∧ RunsA σ x j a bs q ∧ EvOf s e
-  | t, x, [], j, a, e, h => by simp [walkArms, Out.evs] at h
-  | t, x, b :: bs, j, a, e, h => by
-      unfold walkArms at h
-      split_ifs at h with h0
-      · obtain ⟨q, s, c', h1, h2, h3⟩ := walk_evs ⟨a + sizeL b, t, a⟩ a b h
-        exact ⟨q, s, c', .here h1, by simp only [RunsA]; exact .inl ⟨h0, h2⟩, h3⟩
-      · obtain ⟨q, s, c', h1, h2, h3⟩ := walkArms_evs t x bs (j + 1) (a + sizeL b) h
-        exact ⟨q, s, c', .next h1, by simp only [RunsA]; exact .inr ⟨h0, h2⟩, h3⟩
-termination_by structural _ _ bs => bs
-end
 
 mutual
 /-- **A path's `ret` is a run statement.** -/

@@ -190,9 +190,6 @@ memory image of at most `2^32` words). -/
 def RangeChecked (rd : K → Option E) (x k : E) : Prop :=
   ∃ y t1 t2 : E, LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
 
-theorem WinTabs.lt {rd : K → Option E} {tabs : E} (h : WinTabs rd tabs) {n : ℕ} (hn : n < 2 ^ 11) :
-    LoadHolds rd tabs n (eOfNat n) := h n hn
-
 /-! ## Building valuations -/
 
 theorem ite_pos' {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := by
@@ -457,7 +454,6 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
   rw [holds_noRet (.ite c z n) (by simp [Stmt.noRet, hz, hn]) next kret]
   rfl
 
-
 /-- **Function `f` of `P` has parameters `ps` and body `b`**, the body compared by `stmtsEqb`: the
 check that ties a function to its template, decided by the kernel. -/
 def fnIs (P : Program) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
@@ -476,4 +472,3 @@ theorem fnIs_sound {P : Program} {f : FnId} {ps : List V} {b : List Stmt} (h : f
 
 end
 end LeanVM.Guest.B1
-

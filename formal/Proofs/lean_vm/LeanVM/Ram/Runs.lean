@@ -69,15 +69,6 @@ theorem dictAddr_injective : Function.Injective dictAddr := by
   have := Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos _) h
   omega
 
-/-- The memory never written holds the empty dictionary. -/
-theorem DictOK.empty : DictOK (fun _ ↦ 0) Dict.empty := fun _ ↦ rfl
-
-/-- A write below `heapCap` keeps the dictionary. -/
-theorem DictOK.update {m : ℕ → ℕ} {d : Dict} (h : DictOK m d) {x : ℕ} (hx : x < heapCap)
-    (w : ℕ) : DictOK (Function.update m x w) d := fun k ↦ by
-  rw [Function.update_of_ne (Nat.ne_of_gt (Nat.lt_of_lt_of_le hx (heapCap_le_dictAddr k)))]
-  exact h k
-
 /-- `dictSet`'s write. -/
 theorem DictOK.set {m : ℕ → ℕ} {d : Dict} (h : DictOK m d) (k w : ℕ) :
     DictOK (Function.update m (dictAddr k) w) (d.set k w) := fun j ↦ by
@@ -104,7 +95,6 @@ def scalarResult : PrimitiveOperation → ℕ → ℕ → Option MachineValue
   | .modulo, a, b => some (.nat (a % b))
   | .carrylessMultiply, a, b => some (.nat (CostMachine.carryless a b))
   | _, _, _ => none
-
 
 /-! ## The end of a run -/
 
@@ -269,31 +259,6 @@ theorem RunsS.mono {t : Term} {v : MachineValue} (h : RunsS P env d t v d' c) (h
 theorem Runs.mono {t : Term} {v : MachineValue} (h : Runs P env t v c) (hc : c ≤ c') :
     Runs P env t v c' := fun d ↦ (h d).mono hc
 
-theorem RunsListS.mono {ts : List Term} {vs : List MachineValue}
-    (h : RunsListS P env d ts vs d' c) (hc : c ≤ c') : RunsListS P env d ts vs d' c' :=
-  fun hP hin _ _ _ _ _ _ _ hcode hpc hle hI hF hE hops hd hH ↦
-    (h hP hin hcode hpc hle hI hF hE hops hd (room_mono hc hH)).imp fun _ ↦
-      .imp fun _ h ↦ ⟨h.1.mono hc, h.2⟩
-
-theorem RunsList.mono {ts : List Term} {vs : List MachineValue} (h : RunsList P env ts vs c)
-    (hc : c ≤ c') : RunsList P env ts vs c' := fun d ↦ (h d).mono hc
-
-theorem RunsBodyS.mono {f : ℕ} {vs : List MachineValue} {v : MachineValue}
-    (h : RunsBodyS P f d vs v d' c) (hc : c ≤ c') : RunsBodyS P f d vs v d' c' :=
-  fun hP _ _ _ _ hpc hI hCF hd hH ↦
-    (h hP hpc hI hCF hd (room_mono hc hH)).imp fun _ ↦ .imp fun _ h ↦ ⟨h.1.mono hc, h.2⟩
-
-theorem RunsBody.mono {f : ℕ} {vs : List MachineValue} {v : MachineValue}
-    (h : RunsBody P f vs v c) (hc : c ≤ c') : RunsBody P f vs v c' := fun d ↦ (h d).mono hc
-
-theorem RunsAppS.mono {g w : MachineValue} {vs : List MachineValue}
-    (h : RunsAppS P d g vs w d' c) (hc : c ≤ c') : RunsAppS P d g vs w d' c' :=
-  let ⟨f, us, e, hg, hb, he⟩ := h
-  ⟨f, us, e, hg, hb, Nat.le_trans he hc⟩
-
-theorem RunsApp.mono {g w : MachineValue} {vs : List MachineValue} (h : RunsApp P g vs w c)
-    (hc : c ≤ c') : RunsApp P g vs w c' := fun d ↦ (h d).mono hc
-
 theorem RunsS.of_eq {t : Term} {v : MachineValue} (h : RunsS P env d t v d' c) (hc : c = c') :
     RunsS P env d t v d' c' := hc ▸ h
 
@@ -311,7 +276,6 @@ theorem RunsBody.of_eq {f : ℕ} {vs : List MachineValue} {v : MachineValue}
     (h : RunsBody P f vs v c) (hc : c = c') : RunsBody P f vs v c' := hc ▸ h
 
 end Mono
-
 
 /-! ## Specs by strong induction
 

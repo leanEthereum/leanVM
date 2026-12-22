@@ -6,10 +6,10 @@ public import LeanVM.Guest.Fast.LogG
 /-!
 # Owner tables
 
-A decoder reads a name of a check's reference (`LeanVM.Guest.Ref`) off a frame `σ` at the value
-that owns it in the link's map (`OwnsIn`): `owns_rho`, and a dispatch's arm off a word's lanes
-(`logGTWith_owns`); a term reads only its names (`tmEval_congr`). A table of owners is checked by
-one pass (`ownsFrom`, `ownsFrom_array`).
+A decoder reads a name of a check's reference (`LeanVM.Guest.Ref`) off a frame `σ` at the value that
+owns it in the link's map (`OwnsIn`): `owns_rho`, and a dispatch's arm off a word's lanes; a term
+reads only its names (`tmEval_congr`). A table of owners is checked by one pass (`ownsFrom`,
+`ownsFrom_array`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -31,12 +31,6 @@ include hd
 
 theorem owns_rho {k : ℕ} {x : X} (h : OwnsIn m k x) : m.rho σ x = σ (.n k) :=
   Map.rho_owner hd σ h
-
-/-- A word's arm off the lanes is `logG` of its owner's name. -/
-theorem logGTWith_owns {k : ℕ} {x : X} (h : OwnsIn m k x) :
-    logGTWith gLanes (σ (.n k)) 256 = logG (m.rho σ x) 256 := by
-  rw [owns_rho hd σ h, logG_eq_logGT _ le_rfl]
-  rfl
 
 end Eq
 

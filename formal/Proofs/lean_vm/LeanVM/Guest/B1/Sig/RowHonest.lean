@@ -13,15 +13,14 @@ public import Spec.Guest.Prover
 import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ProverGuest
 public import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.Verifier.Load
 import Mathlib.Data.List.GetD
 
 /-!
 # Commands, honestly
 
-A load holds of the word memory holds there (`memWord`, `loadHolds_memWord`); a range check of
-`g^a` under `g^n` holds with its witnesses read from memory (`range_honest`); a `KECCAK` command
-holds when its words do (`keccak_sat`).
+A load holds of the word memory holds there (`memWord`, `loadHolds_memWord`); a range check of `g^a`
+under `g^n` holds with its witnesses read from memory (`range_honest`); a `KECCAK` command holds
+when its words do.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -63,12 +62,6 @@ theorem loadHolds_mul_gen {p d : E} {v : ℕ} (h : LoadHolds rd p v d) :
   refine ⟨(isInK_iff _).mpr ⟨a * addressOfIndex v, (ofK_mul _ _).symm⟩, ?_⟩
   rw [← ofK_mul]
   simpa using hr
-
-/-- **A `KECCAK` command holds** when its seventeen words do, with its output run's length. -/
-theorem keccak_sat {ins outs : List (Tm X)} {f : KeccakFlags} (hi : ins.length = 17)
-    (ho : outs.length = keccakOutCount f) (h : KeccakHolds f (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ))) :
-    Cmd.Sat rd ρ (.keccak ins outs f) :=
-  ⟨by simpa using hi, by simpa using ho, h⟩
 
 end
 end LeanVM.Guest.B1.Sig

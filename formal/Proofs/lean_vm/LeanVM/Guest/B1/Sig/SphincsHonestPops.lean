@@ -118,9 +118,6 @@ theorem shForsKeyRaw_eq : shForsKeyRaw pk m σ = shSigned pk m σ 0 := by
   rw [shRoots_flatten]
   rfl
 
-/-- A layer's read of `Prover.sphincsHints`. -/
-abbrev ShRead : Type := (List ℕ × (List E × List E) × List (List UInt8)) × List UInt8
-
 /-- The layers as `Prover.sphincsHints` folds them. -/
 def shLayersRaw (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) :
     List (((List ℕ × (List E × List E) × List (List UInt8))) × List UInt8) :=

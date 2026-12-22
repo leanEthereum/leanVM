@@ -67,10 +67,6 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
-/-- A flag word. -/
-def flagOf? (c : K) : Option Bool :=
-  if c = 0 then some false else if c = 1 then some true else none
-
 /-- The `DEREF` mode of its two flags. -/
 def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   if fpc = 0 ∧ ffp = 0 then some .cell

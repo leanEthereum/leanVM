@@ -137,11 +137,6 @@ theorem armsHints_length : ∀ (as : List (List PStmt)), (armsHints as).length =
   | [] => rfl
   | a :: as => by rw [armsHints, armsSize, List.length_append, blockHints_length, armsHints_length as]
 
-theorem stagesHints_length : ∀ (ss : List (List (List PStmt))), (stagesHints ss).length = stagesSize ss
-  | [] => rfl
-  | s :: ss => by
-      rw [stagesHints, stagesSize, List.length_append, armsHints_length, stagesHints_length ss]
-
 /-! ## Where a statement's hints are -/
 
 theorem stmtHints_call (h : List LHint) (c : CallSite) :

@@ -11,7 +11,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Deployed
 public import LeanVM.Guest.Deployed.ArmBound
 public import LeanVM.Core.Memory.Size
-import LeanVM.Guest.CheckSound
+import LeanVM.Guest.Check
 import Mathlib.Algebra.Group.Nat.Defs
 
 /-!

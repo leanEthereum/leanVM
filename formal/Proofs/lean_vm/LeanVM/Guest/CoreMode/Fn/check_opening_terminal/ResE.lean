@@ -65,8 +65,7 @@ end LeanVM.Guest.Res
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.Res (Wit expFacts dimFacts
-  claimPairs busPairs tabPairs TermFront)
+open LeanVM.Guest.Res (expFacts dimFacts claimPairs busPairs tabPairs TermFront)
 open LeanVM.Protocol.Verifier (gen Layout BusResult ColumnClaim)
 open LeanVM.Prover.Exec
 
@@ -219,7 +218,6 @@ end
 variable {r : PRef}
 
 /-! ## At the honest frames -/
-
 
 
 end

@@ -49,7 +49,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR Returns bufL)
+open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR Returns bufL)
 open LeanVM.Guest.B1.Digest (ccBM mStart mStart_succ mGap gapPops idxPops ccPopsW ChildDigestAny ChildDigestMono)
 
 @[expose] public section

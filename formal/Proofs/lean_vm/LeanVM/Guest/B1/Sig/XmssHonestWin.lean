@@ -265,8 +265,6 @@ theorem xh_dg23 (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
   · simp only [xDg3, xh, Tm.eval]
     rw [hf, h5, show ρ (.h 7) = word h.l1 0 from hw.l1, ← y_word, pack_y]
 
-theorem xh_cellOf_limb2 (a b : ℕ) : (cellOf a b).limb 2 = 0 := rfl
-
 /-- **The root**: the placed write at byte `8` of `dg[2]`, `dg[3]` holds the claim's root. -/
 theorem xh_root (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
     placedBytes 4 [(xDg2).eval ρ, (xDg3).eval ρ] = h.rootBytes := by

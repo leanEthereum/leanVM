@@ -15,12 +15,11 @@ public import LeanVM.Guest.Memory.HintsCheck
 /-!
 # Hint regions
 
-A hint with a heap destination (`Dest.heap p off len`; a witness entry, or a computed decomposition) writes the words `σ p · g^(off + k)`,
-`k < len`, read later or not (`heapHintAddrs`). `Tree.HintsIn P fs cert R p t`: every such word
-of an instance is in its subtree's data or the region `R` its caller hands it, a callee getting
-its caller's subtree's data and `R`, as `Tree.LoadsIn`. At the root (`hints_insts`), every heap
-hint word of a node instance is in the tree's data or `R`. `hintWords` lists them over the
-placed instances, and does not see the temporaries' values (`heapHintAddrs_congr`).
+A hint with a heap destination (`Dest.heap p off len`; a witness entry, or a computed decomposition) writes the words `σ
+p · g^(off + k)`, `k < len`, read later or not (`heapHintAddrs`). `Tree.HintsIn P fs cert R p t`: every such word of an
+instance is in its subtree's data or the region `R` its caller hands it, a callee getting its caller's subtree's data
+and `R`, as `Tree.LoadsIn`. At the root (`hints_insts`), every heap hint word of a node instance is in the tree's data
+or `R`. `hintWords` lists them over the placed instances, and does not see the temporaries' values.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -93,7 +92,6 @@ theorem hintsInKids_nil {R : ℕ → Prop} {ps : List (ℕ × ℕ)} :
     Tree.HintsInKids P fs cert R ps [] := by
   cases ps <;> (rw [Tree.HintsInKids]; trivial)
 
-
 section Root
 
 variable {H : Inst → ℕ → E × E}
@@ -148,23 +146,6 @@ theorem mem_hintUses {h : Hint} {p : V} {off len : ℕ}
     | stack _ => simp [destHeap?] at hd
   cases h <;> simp only [hintDest?, Option.bind_some, Option.bind_none, reduceCtorEq] at hp <;>
     simp [hintUses, hd _ hp]
-
-/-- **An event's heap hint words do not see what its uses do not**: a hint's pointer is a use. -/
-theorem _root_.LeanVM.Core.Memory.Ev.hintAddrs_congr {σ σ' : Val} (e : Ev) (h : ∀ v ∈ e.uses, σ' v = σ v) :
-    e.hintAddrs σ' = e.hintAddrs σ := by
-  unfold Ev.hintAddrs
-  split
-  · rename_i hh
-    split
-    · rename_i p off len hp
-      rw [h p (by simpa [Ev.uses, atomUses] using mem_hintUses hp)]
-    · rfl
-  · rfl
-
-/-- **The heap hint words do not see what the uses do not.** -/
-theorem heapHintAddrs_congr {σ σ' : Val} {es : List Ev} (h : ∀ e ∈ es, ∀ v ∈ e.uses, σ' v = σ v) :
-    heapHintAddrs σ' es = heapHintAddrs σ es :=
-  List.flatMap_congr fun e he => e.hintAddrs_congr (h e he)
 
 end
 end LeanVM.Guest.Memory

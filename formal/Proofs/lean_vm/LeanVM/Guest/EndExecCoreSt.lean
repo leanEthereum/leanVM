@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.CoreRes
 import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fam.PRef
-import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import Clean.Circuit.Explicit
 
@@ -18,17 +17,17 @@ import Clean.Circuit.Explicit
 # The stream-cursor family, sound
 
 At an honest instance of a stream-cursor loop (`stK`, each its function's own, `FnReg.stLoops`) its header names its
-caller's frame `a`, whose cell `D` holds the proof stream, and the cursor the body loads from its record is
-`M (a + D)·g^q` with room for an iteration's words (`EndExec.StOk`, proved by the loop's function); with its ghost words
-that stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of the family (`stSub`) lies in the stream,
-`q + c < 8192` (`stSub_holds`; `st_inst`, `EndExecCore`). `stGlF`: its linked cells hold. `stK_mlK`, `cmK_mlK`,
-`cmK_stK`: the ghost families' functions are distinct, by their registries.
+caller's frame `a`, whose cell `D` holds the proof stream, and the cursor the body loads from its record is `M (a +
+D)·g^q` with room for an iteration's words (`EndExec.StOk`, proved by the loop's function); with its ghost words that
+stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of the family (`stSub`) lies in the stream, `q + c
+< 8192` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families' functions are
+distinct, by their registries.
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
+open LeanVM.Guest.CoreMode (CFun CRes stK stSub setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique)
@@ -37,13 +36,6 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
 public section
-
-theorem setG_ghosts2 (σ : Val) (u w : E) :
-    setG σ [u, w] (V.n CoreMode.GB) = u ∧ setG σ [u, w] (V.n (CoreMode.GB + 1)) = w := by
-  have h := ownG_setG (G := ({ ghosts := 2 } : CoreMode.HSig)) (σ := σ) (gw := [u, w]) rfl
-  simpa [CoreMode.ownG, CoreMode.vw, List.range_succ] using h
-
-theorem setG_ghost0' (σ : Val) (u w : E) : setG σ [u, w] (V.n CoreMode.GB) = u := (setG_ghosts2 σ u w).1
 
 /-- **A read past a stream cursor holds** at the valuation whose first ghost is the stream `M`, the cursor
 `σ v = M·g^q` with room for `S` words. -/
@@ -87,31 +79,6 @@ theorem cmK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreM
 theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.stK fn = none := by
   have hm : ∀ n ∈ CoreMode.FnReg.cmLoops.map (·.1), CoreMode.stLoops.lookup n = none := by decide +kernel
   exact hm _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
-
-/-- **A stream-cursor loop's linked cells** at its frame: the caller's cell `D` its first ghost word, the caller's
-frame its second. -/
-theorem stGlF {r : PRef} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
-    (hgh : Cf.H.sig.ghosts = 2) (hD : D ≠ 0) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
-    (haD : a + D < maxCells) :
-    GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++
-      ownG Cf.H.sig (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)])) := by
-  rw [ownG_setG (by rw [hgh]; rfl), hgl]
-  intro d b k hm
-  simp only [CoreMode.loopGl, List.length_singleton, List.range_one, List.map_cons, List.map_nil, List.getD_cons_zero,
-    add_zero, List.singleton_append, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
-  have hsl : ∀ j, CoreMode.slotW (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++
-      [refMem r.img (a + D), ofK (Parameters.g ^ a)]) (Cf.fn.params.length + j) =
-      [refMem r.img (a + D), ofK (Parameters.g ^ a)].getD j 0 := fun j ↦ by
-    simp [CoreMode.slotW, List.getD_eq_getElem?_getD, List.getElem?_append_right]
-  rcases hm with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-  · refine ⟨a, hRd, haD, ?_⟩
-    simp only [CoreMode.LinkW, hD, ↓reduceIte]
-    rw [show Cf.fn.params.length = Cf.fn.params.length + 0 from rfl, hsl 0]
-    simp
-  · refine ⟨a, hRd, by omega, ?_⟩
-    simp only [CoreMode.LinkW, ↓reduceIte]
-    rw [hsl 1]
-    simp
 
 end
 

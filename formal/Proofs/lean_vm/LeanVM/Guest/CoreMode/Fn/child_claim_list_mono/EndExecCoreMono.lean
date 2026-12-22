@@ -19,7 +19,6 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
 import LeanVM.Guest.CoreMode.Fam.ResA
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Digest.Range
 import Clean.Circuit.Explicit
@@ -32,13 +31,13 @@ import Mathlib.RingTheory.SimpleRing.Principal
 cells `2` and `5` hold the entries table and `limit = g^L`; with its ghost words those two and the frame's address,
 each read of the family (`cmSub`) is a cell of the run `entries · g^(CLAIM_CELLS j + d)`, `j < L` (`cm_reads`).
 `ml_inst`: the same for the last claims (`mlK`), their one ghost word the entries table, `L` their parameter `limit_g`
-(`ml_read`). `cmGlF`, `mlGlF`: their linked cells hold.
+(`ml_read`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
+open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC claimStride)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride cmLoops)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride mlShape)
@@ -208,69 +207,6 @@ theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     obtain ⟨⟨hjj, rfl⟩, hcb⟩ := hx
     exact gapSub hg0 hlim hrdw hjj hcb
   | .lt _ _, hx | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx => simp [mlSub] at hx
-
-/-- **A frame loop's linked cells** at its frame: the caller's cells `2` and `5` its first two ghost words, the
-caller's frame its third. -/
-theorem cmGlF {r : PRef} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × List ℕ}
-    (hk : CoreMode.cmK Cf.fn = some p) (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length p.2.2.2.2)
-    (hgh : Cf.H.sig.ghosts = 3) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
-    (ha5 : a + 5 < maxCells) :
-    GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
-      ofK (Parameters.g ^ a)]) ++ ownG Cf.H.sig (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
-      ofK (Parameters.g ^ a)])) := by
-  obtain ⟨m, rfl⟩ : ∃ m, p = (m, cmEnt, cmGap, cmStride, [2, 5]) := by
-    have hm := cmK_spec hk
-    simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
-    rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> exact ⟨_, rfl⟩
-  dsimp only at hgl
-  rw [ownG_setG (by rw [hgh]; rfl), hgl]
-  intro d b k hm
-  simp only [CoreMode.loopGl, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton,
-    Prod.mk.injEq] at hm
-  set gs := [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]
-  have hsl : ∀ j, CoreMode.slotW (Cf.fn.params.map (setG σ gs) ++ gs) (Cf.fn.params.length + j) = gs.getD j 0 :=
-    fun j ↦ by simp [CoreMode.slotW, List.getD_eq_getElem?_getD, List.getElem?_append_right]
-  rcases hm with ⟨j, hj, hjd⟩ | ⟨rfl, rfl, rfl⟩
-  · obtain ⟨rfl, rfl, rfl⟩ := hjd
-    have hj' : j = 0 ∨ j = 1 := by simp at hj; omega
-    rcases hj' with rfl | rfl
-    · refine ⟨a, hRd, by simp; omega, ?_⟩
-      simp only [CoreMode.LinkW, List.getD_cons_zero, show (2 : ℕ) ≠ 0 by omega, ↓reduceIte]
-      rw [hsl 0]
-      simp [gs]
-    · refine ⟨a, hRd, by simp; omega, ?_⟩
-      simp only [CoreMode.LinkW, List.getD_cons_succ, List.getD_cons_zero, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte]
-      rw [hsl 1]
-      simp [gs]
-  · refine ⟨a, hRd, by omega, ?_⟩
-    simp only [CoreMode.LinkW, ↓reduceIte, List.length_cons, List.length_nil]
-    rw [hsl 2]
-    simp [gs]
-
-/-- **The last claims' linked cells** at their frame: the caller's cell `2` their ghost word, cell `5` their
-parameter `limit_g`. -/
-theorem mlGlF {r : PRef} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)}
-    (hk : mlK Cf.fn = some p) (hgl : Cf.gl = p.2.2.2.2.2) (hgh : Cf.H.sig.ghosts = 1)
-    (hpar : Cf.fn.params.length = 4 ∧ Cf.fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g")))
-    (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a))) (h5 : a + 5 < maxCells)
-    (hm5 : refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g"))) :
-    GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + 2)]) ++
-      ownG Cf.H.sig (setG σ [refMem r.img (a + 2)])) := by
-  obtain ⟨k, rfl, -⟩ := mlK_spec hk
-  dsimp only [mlShape] at hgl
-  rw [ownG_setG (by rw [hgh]; rfl), hgl]
-  obtain ⟨hlen, hp3⟩ := hpar
-  intro d b k hm
-  simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
-  rcases hm with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-  · refine ⟨a, hRd, by omega, ?_⟩
-    simp [CoreMode.LinkW, CoreMode.slotW, List.getD_eq_getElem?_getD, hlen]
-  · refine ⟨a, hRd, h5, ?_⟩
-    simp only [CoreMode.LinkW, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte, CoreMode.slotW, pow_zero]
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp [hlen]), List.getElem?_map, hp3]
-    simp only [Option.map_some, Option.getD_some]
-    rw [hm5, setG_eq (show (V.n (valf% «child_claim_list_mono_last» "limit_g")).idx < CoreMode.GB by decide)]
-    simp
 
 end
 

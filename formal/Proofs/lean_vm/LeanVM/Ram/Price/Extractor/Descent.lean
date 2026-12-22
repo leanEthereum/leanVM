@@ -12,10 +12,10 @@ prefix folds (`foldStep`, `foldsRev`), per round the agreement set (`agreeF`) an
 decoder, and the step up (`msgA`, `novelInvE`, `upAtF`, with `Ŵ` by additivity: `hatDom`,
 `novelDom`, `polyDom`).
 
-A model reads the trace's shape only: the rounds' count, the final polynomial's length, and
-`wd i`, the width of the rows of level `i`'s word (`2^ℓ_i`). The decoder is an argument; its
-model `pd N d m` bounds it on `2^N` columns at degree `d` and `2^(m+1)` lanes, whatever the
-agreement set the descent passes: `pdE` for `erasureDecWith` (`erasureDecWithM_le_pdE`).
+A model reads the trace's shape only: the rounds' count, the final polynomial's length, and `wd i`,
+the width of the rows of level `i`'s word (`2^ℓ_i`). The decoder is an argument; its model `pd N d
+m` bounds it on `2^N` columns at degree `d` and `2^(m+1)` lanes, whatever the agreement set the
+descent passes: `pdE` for `erasureDecWith`.
 
 **`descTraceFM_le`**: on a trace of the shape's levels (`Shaped`), the levels' closed-form bounds
 (`levelB`); on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`) they and the tables
@@ -145,13 +145,6 @@ def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → �
 the locator's values by the transforms. -/
 def pdE (N d m : ℕ) : ℕ :=
   erasureDecB N m (d + 1) (2 ^ N) + apply 5 + capture cap
-
-/-- **The decoder's model bounds it** on at most `2^N` columns. -/
-theorem erasureDecWithM_le_pdE {N d m s : ℕ} (hs : s ≤ 2 ^ N) :
-    erasureDecWithM N d m s ≤ pdE N d m := by
-  have := (erasureDecWithM_le N d m s).trans (erasureDecB_mono hs)
-  unfold pdE
-  omega
 
 /-! ## Closed forms -/
 
@@ -382,14 +375,6 @@ theorem stackLanesM_le {μ : ℕ} (h : 16 ≤ μ) : stackLanesM μ ≤ 2500 * μ
   rw [e, Nat.add_sub_cancel]
   price_norm
   nlinarith
-
-/-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
-
-abbrev _root_.LeanVM.Protocol.Whir.Fast.polyDom.priceModel := @polyDomM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.foldsRev.priceModel := @foldsRevM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.agreeF.priceModel := @agreeFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descRevF.priceModel := @descRevFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.upAtF.priceModel := @upAtFM
 
 end
 

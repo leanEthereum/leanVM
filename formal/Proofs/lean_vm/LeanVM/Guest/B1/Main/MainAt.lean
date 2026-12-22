@@ -33,7 +33,7 @@ import Mathlib.Tactic.IntervalCases
 `main_relAtInT_core`: at `fp`, with `main`'s honest valuation (`main_core`) on a memory holding its
 buffers, `exponent_tables`' tables, its callees' layouts and its header (words `0` and `1`), `main`
 holds by a tree placed at `fp` loading outside its own data only its header; its callees are
-`exponent_tables` (`et_at`) and the `CompleteAtD` callees `mKids` (hypothesis `hok`, whichever are
+`exponent_tables` (`et_at`) and the callees `mKids` (hypothesis `hok`, whichever are
 entered). The walk takes the direct DA check when `n_direct_da = 1` (else stores the zero
 digest) and the batching when `n_children ≠ 0`.
 -/
@@ -43,8 +43,9 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT KidsDT KidsDTB kidsFromInT_of_kidsDTB kidsBoundL Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within LowDef
-  disj_append kidsFromIn_of_kidsD regionsOk_of within_append bufL bufL_within bufL_disj bufL_region)
+open LeanVM.Guest.B1 (KidsDTB kidsFromInT_of_kidsDTB kidsBoundL Returns Kid OutsOk CallsMatch
+  RegionsOk outRegion DisjL Within LowDef disj_append regionsOk_of within_append bufL bufL_within
+  bufL_disj bufL_region)
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
 
 @[expose] public section

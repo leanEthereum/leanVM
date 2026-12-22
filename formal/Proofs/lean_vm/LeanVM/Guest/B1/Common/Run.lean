@@ -241,12 +241,6 @@ theorem Fs.Sim.nonceState {s t : Fs} (h : s.Sim t) (n : E) : s.nonceState n = t.
 theorem sim_ofWords (S : KeccakState) : (Fs.ofWords (capOf S)).Sim ⟨S, []⟩ :=
   ⟨capOf_ofCap_capOf S, rfl⟩
 
-/-- A pointer names a sponge through its capacity alone. -/
-theorem PtrOf.congr {rd : Reader} {p : E} {S S' : KeccakState} (h : PtrOf rd p S)
-    (hc : capOf S = capOf S') : PtrOf rd p S' := by
-  rw [PtrOf, ← hc]
-  exact h
-
 /-! ## Composing runs -/
 
 theorem prog_bind_eq {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) : p >>= f =

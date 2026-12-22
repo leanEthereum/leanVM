@@ -23,6 +23,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.B1.Whir.Flatness
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.Exec
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 

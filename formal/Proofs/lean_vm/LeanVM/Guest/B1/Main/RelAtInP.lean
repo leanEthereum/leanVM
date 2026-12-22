@@ -63,10 +63,6 @@ theorem KidsPopsOk.snoc {c : Call} {p : List Pop} (hp : c.taken = false → p = 
   | _ :: _, _ :: _, h => ⟨h.1, h.2.snoc hp⟩
   | [], [], _ => ⟨hp, trivial⟩
 
-theorem RelAtInP.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
-    {ps : List Pop} (h : RelAtInP P fs cert rd R D fp n f args rets ps) : RelAtIn P fs cert rd R D fp n f args rets :=
-  RelAtInT.relAtIn h
-
 /-- **A loop entered fresh**, with its pops. -/
 theorem RelAtInCP.relAtInP {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId} {args rets : List E}
     {ps : List Pop} (h : RelAtInCP P fs cert rd R D fp (fp + B) B n f args rets ps) :

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Heap
 
-  The core route's heap check of a function with no call and no loop: one pass over its body,
-  each read's cell recomputed from the defining atoms and matched with its witness.
+  The heap check's monomials, and its state on atoms: environment, scope and serial.
 -/
 
 module
@@ -10,19 +9,15 @@ module
 public import LeanVM.Guest.CoreMode.Defs
 
 /-!
-# The heap check
+# The heap check's state
 
-`heapOk pows sigOf f H`: the core route's heap check for a function with no call and no loop. One pass over the body in statement order (`chkL`), its state (`HSt`) three things:
+A walk of a body in statement order keeps (`HSt`) three things:
 
 * the **environment**, a value number's monomial (`CCell`): the first of its defining atoms on the way, a constant power of `g` (`powOf`, by the powers' table `pows`), a product (`CCell.mul`, bases merged), a copy or an `assert ==` either way; a value without one is its own base (`baseC`);
 * the **scope**, the cells of the write events on the way by serial: every `load` (a store writes its cell, a read finds it written) and each cell of a heap hint's destination;
 * the next serial.
 
-A `load` the certificate names as a read (`HCert.readWit`) must have the cell of its witness: the write event of that serial in scope, or the precondition of that index; the cells are compared as data, so the monomials must agree exactly. An `ite` or a `match` checks each block from the state before it, the serials running on through them, and goes on with the state before it and the last serial: what a block learns stays in it. A `ret` ends its block's pass (nothing after it runs). A call, a conditional call, a dispatch or a `log2Ceil` hint reading heap bits fails the check.
-
-`heapOk` also asks the parameters to be `V.n 0, V.n 1, …`, the preconditions over them, and the rest of the signature empty: the facts a caller translates.
-
-It is kept beside `heapOkC` (`HeapC.lean`, `HeapK.c`) for the functions with no call and no loop: their guarantees are cells their own loads witness (`postOk`, `CFun.post`), which `heapOkC`'s route does not take, and its pass keeps three tries where `heapOkC`'s keeps fifteen.
+A `load` the certificate names as a read (`HCert.readWit`) must have the cell of its witness: the write event of that serial in scope, or the precondition of that index; the cells are compared as data, so the monomials must agree exactly. The pass over calls, branches, returns and loops is `HeapC.lean`'s.
 
 Written for the kernel: tries keyed by `ℕ` (`Check.getF`, `setF`), every state and cell handed on evaluated (`HSt.seq`, `CCell.seq`).
 -/
@@ -112,9 +107,6 @@ def HSt.seq {β : Type} (st : HSt) (k : HSt → β) : β :=
 theorem HSt.seq_eq {β : Type} (st : HSt) (k : HSt → β) : st.seq k = k st := by
   rw [HSt.seq, Trie.seq_eq, Trie.seq_eq, Exec.natSeq_eq]
 
-/-- The state with another next serial. -/
-def HSt.withN (st : HSt) (n : ℕ) : HSt := ⟨st.env, st.sc, n⟩
-
 /-- What the pass reads: the powers' table, the reads by word, the preconditions by index. -/
 structure HX where
   pows : PowTree
@@ -203,32 +195,6 @@ noncomputable def atomH (X : HX) (st : HSt) : Atom → Option HSt
     | none => bif heapRead h then none else some st
   | _ => some st
 
-mutual
-/-- **The pass over a block**: the state at its end, or at its `ret`. -/
-noncomputable def chkL (X : HX) : List Stmt → HSt → Option HSt
-  | [], st => some st
-  | .atom a :: ss, st => match atomH X st a with
-    | some st' => st'.seq fun st' ↦ chkL X ss st'
-    | none => none
-  | .ite _ z n :: ss, st => match chkL X z st with
-    | some s1 => match chkL X n (st.withN s1.n) with
-      | some s2 => (st.withN s2.n).seq fun st' ↦ chkL X ss st'
-      | none => none
-    | none => none
-  | .match_ _ arms :: ss, st => match chkArms X arms st with
-    | some n => (st.withN n).seq fun st' ↦ chkL X ss st'
-    | none => none
-  | .ret _ :: _, st => some st
-  | _ :: _, _ => none
-
-/-- The pass over each arm, from the state before the `match`: the last serial. -/
-noncomputable def chkArms (X : HX) : List (List Stmt) → HSt → Option ℕ
-  | [], st => some st.n
-  | a :: as, st => match chkL X a st with
-    | some s1 => chkArms X as (st.withN s1.n)
-    | none => none
-end
-
 /-! ## The check -/
 
 /-- The parameters are `V.n i`, `i` from `i0`. -/
@@ -241,18 +207,6 @@ def paramsN : List V → ℕ → Bool
 /-- The cells are over the first `m` value numbers. -/
 def preOver (m : ℕ) (cs : List CCell) : Bool :=
   cs.all fun c ↦ c.bases.all fun b ↦ Nat.blt b.1 m
-
-/-- `heapOk`'s signature: preconditions only. -/
-def HSig.pointsOnly (G : HSig) : Bool :=
-  G.post.isEmpty && G.preR.isEmpty && G.postR.isEmpty && G.term.isEmpty
-
-/-- **The heap check** of a function with no call and no loop: its parameters `V.n i`, its
-preconditions over them and nothing else in its signature, and the pass over its body. Callees'
-signatures (`sigOf`) are for the check with calls (`heapOkC`). -/
-noncomputable def heapOk (pows : PowTree) (_sigOf : FnId → HSig) (f : Fn) (H : HCert) : Bool :=
-  paramsN f.params 0 && preOver f.params.length H.sig.pre && H.sig.pointsOnly &&
-    H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦
-      (chkL ⟨pows, R, P⟩ f.body ⟨.nil, .nil, 0⟩).isSome
 
 end
 

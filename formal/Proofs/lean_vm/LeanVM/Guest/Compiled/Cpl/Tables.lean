@@ -25,7 +25,7 @@ What `GuestChecks.layout` says of every entry against the back end's generated t
 
 * `fsB_eq`, `fs_eq`: the layout's frame size of each function is `Deployed.Data`'s (`main`'s with
   the jump tables' slots), `Deployed.fs`;
-* `pmax_eq`, `arms_eq`: the counts of each placed function are `Deployed.Data.pmax`, and the arms
+* `arms_eq`: the arms
   of function `Deployed.Data.armFn` counted apart are `Deployed.Data.arms`;
 * `places_val`: reading a value through the decoder's place codes (`placeVal`) is the valuation by
   the back end's places (`valP`, `gLocs`), for every value.
@@ -100,30 +100,11 @@ theorem fs_eq : ∀ i (hi : i < coreProgram.length), Deployed.fs coreProgram[i].
   · rw [ite_eq_right (show ¬(i + 1 = 0) by omega)]
     rfl
 
-/-- **Each placed function's path maxima are the back end's table's** (`Deployed.Data.pmax`). -/
-theorem pmax_eq : ∀ i < coreProgram.length,
-    Complete.ofCnt (Complete.pmaxP (keyedOf i) (placedG i)) = Deployed.Data.pmax.getD (i + 1) [] :=
-  fun _ hi => (factsG hi).pmax
-
-/-- The entry of function `Deployed.Data.armFn`, whose `match`es count their arms apart. -/
-abbrev armIdx : ℕ := Deployed.Data.armFn - 1
-
 omit checks in
 theorem led_getD {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementOrDefault l n d = l.getD n d
   | [], _, _ => rfl
   | _ :: _, 0, _ => rfl
   | _ :: as, n + 1, d => led_getD as n d
-
-/-- **The arms counted apart are the back end's table's** (`Deployed.Data.arms`). -/
-theorem arms_eq :
-    Complete.armsP true (guestTraced.getD armIdx default) (placedG armIdx) =
-      Deployed.Data.arms.getD Deployed.Data.armFn [] := by
-  have h := (factsG (i := armIdx) (by rw [coreProgram_length]; decide)).arms
-  have hk : keyedOf armIdx = true := by decide
-  have ha : armsOf armIdx = Deployed.Data.arms.getD Deployed.Data.armFn [] := by
-    rw [armsOf, led_getD, show armIdx + 1 = Deployed.Data.armFn by decide]
-  rw [hk, ha] at h
-  exact h
 
 /-! ## The places -/
 

@@ -376,8 +376,6 @@ theorem osKVAt_otr {name : FnId} {fp : ℕ} {fps : List ℕ} {j : ℕ} (hj : j <
 
 end FsValues
 
-theorem sqStates_succ (S : KeccakState) (n : ℕ) : sqStates S (n + 1) = (⟨sqStates S n, []⟩ : Fs).perm := rfl
-
 theorem sqStates_eq : ∀ (n : ℕ) (S : KeccakState), sqStates S n = ((⟨S, []⟩ : Fs).squeezeN n).2.state
   | 0, _ => rfl
   | n + 1, S => by
@@ -398,7 +396,6 @@ private theorem lpLast_held {rd : Reader} {name loop : FnId} {S d cd fp : ℕ} {
       ⟨t, List.mem_range.mpr (by omega), ?_⟩)))
     simp only [Nat.zero_add]
     rfl
-
 
 /-- The memory of a call's words holds the cursor's words and the buffers. -/
 theorem kidL_memC (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) {name : FnId} {fp k : ℕ} {ps : List ℕ}

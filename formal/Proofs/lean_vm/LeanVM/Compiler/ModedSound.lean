@@ -31,8 +31,6 @@ pointer cell at that offset names), and every cell it says holds `1` does.
   is nonzero or the solved factor's cell already written (`hsolve`).
 * `lhintIn_sound`: likewise for a hint, given the executor's `HintAt` for it.
 * `joinAll_sound`: a join's state holds of a track every way's state holds of.
-* `finish_names`: once the check is done with a core atom, the cells of the values it names are
-  written (the names invariant that turns `Step.Named` into written cells).
 -/
 
 namespace LeanVM.Compiler
@@ -556,15 +554,6 @@ theorem lhintIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired :
       obtain ⟨-, -, -, -, rfl⟩ := hat
       exact hI.add (grows_add _ _) (Or.inr rfl)
 
-/-- **A load done has its heap slot written**: a store wrote it, or the read found it written. -/
-theorem finish_slot {cx : MCx} {d p : V} {off : ℕ} (h : finish cx st = some st')
-    (hc : st.cur = some (.load d p off)) : ∃ x, slotOf cx p off = some x ∧ st.hasH x.1 x.2 = true := by
-  unfold finish at h
-  rw [hc] at h
-  have hb := ((Bool.and_eq_true _ _).mp (need_some h).1).2
-  rw [Option.any_eq_true] at hb
-  exact hb
-
 /-- **The inputs a hint the check accepts reads are on the track**: what `HintAt` needs written,
 given the check's state holds. For a `log2Ceil` over heap bits: written slots, or a core
 `log2Ceil` firing with it on the same pointer cell (then (a) gives the bits). -/
@@ -720,86 +709,6 @@ theorem joinAll_sound {base w : MSt} {ws : List MSt} (hb : MInv M fp base a) (hw
           exact hwI.ones c (hc.2 w hw)
         · exact hb.ones c hc
 
-/-- **The names invariant**: once the check is done with a core atom but a hint, every value the
-atom names held in a cell has that cell written. -/
-theorem finish_names {cx : MCx} {at' : Atom} (h : finish cx st = some st') (hc : st.cur = some at')
-    (hh : ∀ x, at' ≠ .hint x) : ∀ v ∈ Memory.atomNames at', ∀ c, vcell cx.locs v = some c → st.has c = true := by
-  intro v hv c hvc
-  unfold finish at h
-  rw [hc] at h
-  have hn : namesIn cx st (Memory.atomNames at') = true := by
-    cases at' with
-    | hint x => exact absurd rfl (hh x)
-    | load d p off => exact ((Bool.and_eq_true _ _).mp (need_some h).1).1
-    | _ => exact (need_some h).1
-  simp only [namesIn, List.all_eq_true] at hn
-  have := hn v hv
-  rw [hvc] at this
-  exact this
-
-/-- **The names invariant at a hint**: the core hints firing with an instruction have their
-values' cells written once they fired, each placed as the hint pairing with it (`firedOk`), and
-the `HeapBuf` hints fired join their queue, paired. -/
-theorem fire_names {cx : MCx} {hs : List LHint} (h : fire cx st hs = some st') :
-    ∃ st1, hs.foldlM (lhintIn cx (st.hq.take (hs.countP isCoreHint))) st = some st1 ∧
-      pairBufs cx (firedSt st st1 hs) = some st' ∧
-      firedOk cx hs (st.hq.take (hs.countP isCoreHint)) = true ∧
-      ∀ x ∈ st.hq.take (hs.countP isCoreHint), ∀ v ∈ Memory.hintUses x, ∀ c,
-        vcell cx.locs v = some c → st1.has c = true := by
-  dsimp only [fire] at h
-  split at h
-  · cases h
-  split at h
-  · next st1 hf =>
-    split at h
-    · next hok =>
-      simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
-      refine ⟨st1, hf, h, hok.2, fun x hx v hv c hvc => ?_⟩
-      have := hok.1.2 x hx
-      simp only [namesIn, List.all_eq_true] at this
-      have := this v hv
-      rw [hvc] at this
-      exact this
-    · cases h
-  · cases h
-
-/-! ## The cells of the atom an instruction is of -/
-
-/-- A `DEREF` the check ties to a core load: the load's destination is in its destination cell,
-its pointer in its pointer cell (or shifted from it) and its offset the instruction's. -/
-theorem loadOk_cells {cx : MCx} {c : Atom} {o1 o2 o3 : Cell} (h : loadOk cx (some c) o1 o2 o3 = true) :
-    ∃ d p off, c = .load d p off ∧ vcell cx.locs d = some o3 ∧
-      ((cx.locs[p]? = some (.cell o1) ∧ o2 = off) ∨
-        ∃ ex, cx.locs[p]? = some (.shifted o1 ex) ∧ o2 = ex + off) := by
-  cases c with
-  | load d p off =>
-      simp only [loadOk, isCell, Bool.and_eq_true, beq_iff_eq] at h
-      refine ⟨d, p, off, rfl, h.1, ?_⟩
-      have h2 := h.2
-      split at h2
-      · next n e => simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact Or.inl ⟨by rw [e, h2.1], h2.2⟩
-      · next n ex e => simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact Or.inr ⟨ex, by rw [e, h2.1], h2.2⟩
-      · cases h2
-  | _ => simp [loadOk] at h
-
-/-- A `MUL x · y = z` the check solves through a core atom: a `mul d a b` on `z = d`, `x = a`,
-`y = b`, or (solving `y`) a range check's `k = x · y`. -/
-theorem solveAtom_cells {cx : MCx} {left : Bool} {x y z : Cell} {c : Atom}
-    (h : solveAtom cx left x y z c = true) :
-    (∃ d a b, c = .mul d a b ∧ vcell cx.locs d = some z ∧ vcell cx.locs a = some x ∧
-      vcell cx.locs b = some y) ∨
-    (left = false ∧ ∃ xv yv t1 t2 k, c = .rangeCheck xv yv t1 t2 k ∧ vcell cx.locs xv = some x ∧
-      vcell cx.locs yv = some y ∧ vcell cx.locs k = some z) := by
-  cases c with
-  | mul d a b =>
-      simp only [solveAtom, isCell, Bool.and_eq_true, beq_iff_eq] at h
-      exact Or.inl ⟨d, a, b, rfl, h.1.1, h.1.2, h.2⟩
-  | rangeCheck xv yv t1 t2 k =>
-      simp only [solveAtom, isCell, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
-        Bool.not_true] at h
-      exact Or.inr ⟨h.1.1.1, xv, yv, t1, t2, k, rfl, h.1.1.2, h.1.2, h.2⟩
-  | _ => simp [solveAtom] at h
-
 /-! ## `HeapBuf` pairs -/
 
 open LeanVM.Core.Memory in
@@ -856,25 +765,6 @@ theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
             obtain ⟨rfl, rfl⟩ := hw
             exact (hnot e es1 hwi.1 he hv).elim
         | stuck => simp [hw1, Out.seq] at hw
-
-/-- The pairs `pairQ` accepted: each `HeapBuf` hint fired with the core `HeapBuf` atom it is
-paired with, by position, both queues' leftovers after them. -/
-theorem pairQ_pairs {locs : VMap Loc} {pk : V → ℕ → Bool} :
-    ∀ {bq : List RHint} {cq : List Core.Hint} {q}, pairQ locs pk bq cq = some q →
-      ∀ i, i < bq.length → i < cq.length → ∀ rh ch, bq[i]? = some rh → cq[i]? = some ch →
-        bufForB locs pk ch rh = true
-  | [], _, _, _, i, h1, _, _, _, _, _ => absurd h1 (by simp)
-  | _ :: _, [], _, _, i, _, h2, _, _, _, _ => absurd h2 (by simp)
-  | rh' :: bq, ch' :: cq, q, h, i, h1, h2, rh, ch, hr, hc => by
-      simp only [pairQ] at h
-      split at h
-      · next hf =>
-        cases i with
-        | zero => simp at hr hc; subst hr; subst hc; exact hf
-        | succ i =>
-            exact pairQ_pairs h i (by simp at h1; omega) (by simp at h2; omega) rh ch
-              (by simpa using hr) (by simpa using hc)
-      · cases h
 
 /-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in

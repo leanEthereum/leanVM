@@ -257,9 +257,6 @@ structure IdxHx (ρ : SphName → E) (l0 l1 top : ℕ) : Prop where
 
 variable {ρ : SphName → E}
 
-theorem topPart_lt {top : ℕ} (w : ℕ) (hw : w < 3) : topPart top w < 2 ^ 21 := by
-  interval_cases w <;> unfold topPart <;> omega
-
 /-- **The bottom tree's number**: the windows' parts and the middle leaf make `32 top + l1`. -/
 theorem tree_xor {top l1 : ℕ} (ht : top < 2 ^ 20) (hl : l1 < 32) :
     2 ^ 8 * be4 (32 * topPart top 0) ^^^ 2 ^ 8 * be4 (32 * topPart top 1) ^^^ 2 ^ 8 * be4 (32 * topPart top 2) ^^^

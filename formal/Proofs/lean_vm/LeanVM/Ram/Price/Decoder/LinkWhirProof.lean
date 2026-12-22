@@ -33,12 +33,6 @@ structure WhirOK (W : Guest.Fast.WhirTabs) (B₀ B₁ : ℕ) : Prop where
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
-theorem fwList_siteList_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
-    (ha : Small a) (n : ℕ) :
-    Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fo (siteList a n) ≤ n * (cW + 1400) + 60 := by
-  have := fwList_le h fo (siteList a n) fun c hc ↦ mem_siteList_lt ha hc
-  rwa [siteList, List.length_map, List.length_range] at this
-
 theorem fwList_siteList_le_s (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
     (ha : SmallS a) (n : ℕ) :
     Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fo (siteList a n) ≤ n * (cW + 5800) + 60 := by

@@ -14,8 +14,7 @@ import LeanVM.Guest.B1.Main.CompleteP
 /-!
 # Exact trees with their pops, every node satisfying `Q`
 
-* `CompleteAtEPE … n ps Q`: `CompleteAtEP … n ps` by a tree satisfying `Tree.Every Q` too; `CompleteAtOPE`
-  likewise for `CompleteAtOP`;
+* `CompleteAtEPE … n ps Q`: `CompleteAtEP … n ps` by a tree satisfying `Tree.Every Q` too;
 * `CompleteAtEP.withEvery`: a callee every valid tree of which satisfies `Every Q` on the memories it serves;
 * `kidsFromInPE_of_kidsEPE`: callees each `CompleteAtEPE` at `ns k` words, placed in sequence (`KidsFromInPE`).
 -/
@@ -36,15 +35,6 @@ def CompleteAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f :
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInPE coreProgram fs cert rd Q (RegionL Lin) (RegionL Lout) fp n f args rets (ps rd)
 
-/-- **`CompleteAtOP … Bd ps` by a tree satisfying `Every Q`.** -/
-def CompleteAtOPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
-    (args : List E) (Out : List E → Layout → Prop) (Bd : Option ℕ) (ps : Reader → List Pop)
-    (Q : FnId → Val → Prop) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
-    Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
-      MemL rd (Lout ++ Lown ++ Lin) →
-      RelAtInPE coreProgram fs cert rd Q (RegionL Lin) (RegionL Lout) fp n f args rets (ps rd)
-
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
   {Out : List E → Layout → Prop} {n : ℕ} {ps : Reader → List Pop} {Q : FnId → Val → Prop}
 
@@ -52,11 +42,6 @@ theorem CompleteAtEPE.toEP (h : CompleteAtEPE fs cert k f Lin args Out n ps Q) :
     CompleteAtEP fs cert k f Lin args Out n ps := fun fp =>
   let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
   ⟨Lown, rets, Lout, ho, hw, hd, fun rd hl hm => (hr rd hl hm).toP⟩
-
-theorem CompleteAtOPE.toOP {Bd : Option ℕ} (h : CompleteAtOPE fs cert k f Lin args Out Bd ps Q) :
-    CompleteAtOP fs cert k f Lin args Out Bd ps := fun fp =>
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hn, fun rd hl hm => (hr rd hl hm).toP⟩
 
 /-- `CompleteAtEPE` from a tree whose size is shown equal to `B`. -/
 theorem CompleteAtEPE.of_eq {B : ℕ}

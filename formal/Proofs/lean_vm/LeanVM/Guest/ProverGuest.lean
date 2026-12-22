@@ -10,7 +10,6 @@ module
 public import Spec.Guest.Prover
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
-import LeanVM.Protocol.Verifier.Load
 import LeanVM.Facts.Lanes
 
 /-!
@@ -29,20 +28,6 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Proto
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 public section
-
-/-! ## Cells -/
-
-theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = laneOfBytes b := by
-  have hb : b = wordBytes (laneOfBytes b) ++ b.drop 8 := by
-    rw [wordBytes_laneOfBytes h, List.take_append_drop]
-  conv_lhs => rw [hb]
-  exact littleEndianLane_wordBytes_append _ _
-
-/-- A cell of 16 bytes or more, its low limbs read by `kOfBytes`, its top limb zero. -/
-theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
-    Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) 0 := by
-  rw [Prover.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
-    littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 
 /-! ## Coverage -/
 

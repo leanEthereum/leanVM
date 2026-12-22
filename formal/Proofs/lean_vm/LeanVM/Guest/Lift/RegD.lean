@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Lift.RegD
 
-  Leaf callees complete in the uniform placed form, on the regions they load: `CompleteRelRegD`,
-  from a callee's `Rel`-level meaning and a kernel check of its body.
+  A leaf callee's loads, bounded by a kernel check of its body.
 -/
 
 module
@@ -10,12 +9,9 @@ module
 public import LeanVM.Guest.Memory.LiftPure
 
 /-!
-# Leaf callees, placed on their regions
+# Leaf callees' loads
 
-**The form.** `CompleteRelRegD fs cert k f Pre Reg`: for arguments whose loaded words lie in the
-caller's words (`Reg args (RegionL Lin)`), and a precondition `Pre` on every memory defined below
-`2^k` holding them, `f` is complete placed (`CompleteAtD`) returning `rets`. `RegPtrs spec`: for
-each `(j, n) ∈ spec`, the `n` words from argument `j`'s pointer lie in the region.
+`RegPtrs spec`: for each `(j, n) ∈ spec`, the `n` words from argument `j`'s pointer lie in the region.
 
 **The check** (`LeafSpecOk`, a kernel check: `leafSpecB`): a function whose body is a leaf (atoms,
 branches, arms; nothing placed) loading only `param j` at offsets below `n`, `(j, n) ∈ spec`
@@ -30,12 +26,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.Lift (anyAtom)
 
 @[expose] public section
-
-/-- **Complete placed, on the regions the arguments' pointers load.** -/
-def CompleteRelRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Pre : Reader → List E → List E → Prop) (Reg : List E → (ℕ → Prop) → Prop) : Prop :=
-  ∀ args rets Lin, Reg args (RegionL Lin) → (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
-    CompleteAtD fs cert k f Lin args (Returns rets)
 
 /-- The callee's loads: from argument `j`'s pointer, offsets below `n`, for each `(j, n) ∈ spec`. -/
 def RegPtrs (spec : List (ℕ × ℕ)) (args : List E) (R : ℕ → Prop) : Prop :=

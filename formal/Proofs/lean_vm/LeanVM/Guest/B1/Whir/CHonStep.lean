@@ -145,12 +145,6 @@ theorem allocsAt_nil {σ : Val} {ss : List Stmt} (hf : ss.filterMap Stmt.allocSz
     AllocsAt σ ss = [] := by
   simp [AllocsAt, hf]
 
-/-! ## The sponge's memory -/
-
-/-- The parameter pointer names the state entering level `0`. -/
-theorem OsSpMemA.fs0 {rd : Reader} {c : OsCfg} {Sp : OsSpD} (h : OsSpMemA rd c Sp) :
-    PtrAt rd Sp.fs0 Sp.S0 := h.1
-
 /-! ## A non-final level -/
 
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop}

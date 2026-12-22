@@ -22,9 +22,9 @@ A word of the data is a `HeapBuf` word, in no frame (`frameWrites_not_buf`), or 
 (`DischargeHyps.data_cases`). So a frame write at a hint word reads back from `M`
 (`DischargeHyps.frame_read`), as every equation does, and no hint word is a temporary's cell
 (`DischargeHyps.temp_not_data`): the hint words agree with the fixed words and join them in the
-re-choice of the temporaries (`honestAt_retempW`), which keeps the heap hint words
-(`heapHintAddrs_congr`: a hint's pointer is a use). It admits hint words in the
-header too, which the memory holds as the root's frame does (`DischargeHyps.fixed_hdr`).
+re-choice of the temporaries (`honestAt_retempW`), which keeps the heap hint words (a hint's pointer is a
+use). It admits hint words in the header too, which the memory holds as the root's frame does
+(`DischargeHyps.fixed_hdr`).
 -/
 
 namespace LeanVM.Guest.Memory

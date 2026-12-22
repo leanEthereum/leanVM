@@ -10,14 +10,13 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.CoreMode.CoreGhost
-public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
 public import LeanVM.Guest.CoreMode.Fam.PathDefs
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.CoreMode.HeapCRun
+public import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # Residual families on core names
@@ -59,16 +58,14 @@ function's own code whose soundness at its honest instances is proved once, in `
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
 ghost words (`CRes.holds_congr`). One family names a ghost:
 * `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
-  its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the caller's
-  cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
+  its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the
+  caller's cell `2`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
+  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame)
   (`EndExecCoreSt`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
-`FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`); `resOk Cf` (`CoreResG.lean`): every residual of `Cf`'s heap
-certificate of a family (`resFamG`). `CfOk` asks it, so the core route's honest valuations (`HonF.res`) make the
-residuals true.
+`FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -271,11 +268,11 @@ def pathRc (fn : Fn) (cs : List CCond) : CRes → Bool
       | none => false
   | _ => false
 
-/-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of `g` (`CFun.xc`), of `np`
-parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its word times a
-constant power of `g`) on every
-returning path, of a parameter an entry run bounds and the quotient of two addresses the path
-dereferences (`exp`, a bound `≥ 2^28`), or such a residual under branch conditions. -/
+/-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of
+`g`, of `np` parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its
+word times a constant power of `g`) on every returning path, of a parameter an entry run bounds and the
+quotient of two addresses the path dereferences (`exp`, a bound `≥ 2^28`), or such a residual under branch
+conditions. -/
 noncomputable def resFam (fn : Fn) (as : List Atom) (xc : List ℕ) : CRes → Bool
   | .lt (.val x) (.num n) => decide (n < capE) &&
       ((match Res.rcBound as (V.n x) with
@@ -417,12 +414,6 @@ def stSub (fn : Fn) : CRes → Bool
       decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
-/-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
-second (`loopGl`); it names no ghost value. -/
-noncomputable def stGl (Cf : CFun) : Bool :=
-  (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
-    ngB Cf.fn
-
 /-! ## The gap walk's frame loops -/
 
 /-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
@@ -439,12 +430,6 @@ def cmSub (fn : Fn) : CRes → Bool
         (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
-
-/-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
-caller's frame address to its third (`loopGl`); it names no ghost value. -/
-noncomputable def cmGl (Cf : CFun) : Bool :=
-  (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
-    ngB Cf.fn
 
 theorem cmSub_none {fn : Fn} (h : cmK fn = none) (x : CRes) : cmSub fn x = false := by
   unfold cmSub

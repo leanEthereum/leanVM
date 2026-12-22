@@ -46,11 +46,6 @@ open LeanVM.Guest.B1.Digest
 
 variable {rd : Reader} {σ : Val} {atoms : List Atom}
 
-/-! ## Templates as atoms -/
-
-/-- Every atom of `as` is in the list. -/
-def allIn (atoms as : List Atom) : Bool := as.all fun a => atoms.any (atomEqb a)
-
 /-! ## `aggregate_claims_loop1`: the powers of `λ` and the running claim -/
 
 /-- **`aggregate_claims_loop1`'s body, checked.** -/

@@ -82,9 +82,6 @@ theorem valid : r.T.Valid coreProgram r.img.read [] [] := by
   obtain ⟨rd, hH⟩ := hr.honest
   exact Covers.valid hH.toHonest hr.covers
 
-/-- The memory has fewer than `2^64` words. -/
-theorem lt_64 : r.κ < 64 := by have := hr.log28; omega
-
 /-- Every function's frame has a word. -/
 theorem fs_pos : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ r.fs f :=
   fun f fn hf ↦ le_trans (by norm_num) (hr.fs2 f fn hf)
@@ -96,13 +93,6 @@ theorem param_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr
     r.img.read (addressOfIndex I.fp * addressOfIndex (2 + k)) = some (σ fn.params[k]) := by
   obtain ⟨rd, hH⟩ := hr.honest
   exact hr.covers.read_C hH.toHonest hI (hr.params I hI f σ bufs kids ht fn hf k hk)
-
-/-- **An instance's header reads back** in its frame's cells `0`, `1`. -/
-theorem hdr_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) :
-    r.img.read (addressOfIndex I.fp * addressOfIndex 0) = some I.hdr.1 ∧
-      r.img.read (addressOfIndex I.fp * addressOfIndex 1) = some I.hdr.2 := by
-  obtain ⟨rd, hH⟩ := hr.honest
-  exact hr.covers.read_hdr hH.toHonest hI
 
 /-- **A node's frame is within the memory.** -/
 theorem frame_le {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val}

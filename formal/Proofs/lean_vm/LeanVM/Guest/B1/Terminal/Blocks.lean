@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Terminal.Template
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 public import Spec.Schemes.LeanDa
 import Mathlib.Tactic.Ring

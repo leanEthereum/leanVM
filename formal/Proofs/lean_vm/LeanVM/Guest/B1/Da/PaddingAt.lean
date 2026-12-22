@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.Da
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (LowDef CompleteAtD Returns disj_nil)
+open LeanVM.Guest.B1 (LowDef Returns disj_nil)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

@@ -271,18 +271,4 @@ theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
 
 end LeanVM.RpmVcv
 
-namespace LeanVM
-
-/-! ## The statements of `Security/LeanVmSoundness.lean` -/
-
-/-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
-Keccak-256 sponge over it, read on bytes. -/
-theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
-    Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
-      Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
-        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (RpmVcv.KState.ofRpm x))) data) :=
-  ⟨RpmVcv.keccak256With_keccakF data, RpmVcv.keccak256_eq_rpm data⟩
-
-end LeanVM
-
 end

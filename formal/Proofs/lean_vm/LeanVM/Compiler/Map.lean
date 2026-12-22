@@ -23,9 +23,8 @@ linear), and comparing two strings decodes both.
   which the kernel reduces fastest; compiled code runs their structural twins (`getC`, `setC`,
   `@[csimp]`). `set` keeps its result evaluated (`seq`), the kernel sharing no evaluation between
   the copies of a term.
-* `NMap α` (keys `ℕ`), `PMap α` (keys `ℕ × ℕ`, a trie of tries), and the bucketed `VMap α` (keys
-  `Core.V`, by `vKey`) and `SMap α` (keys `String`, by `nameKey`): a bucket holds the keys of
-  one number, the last inserted first.
+* `NMap α` (keys `ℕ`), `PMap α` (keys `ℕ × ℕ`, a trie of tries), and the bucketed `VMap α` (keys `Core.V`, by
+  `vKey`): a bucket holds the keys of one number, the last inserted first.
 * `Rev α`: a sequence built at its end, as a reversed list with its length.
 
 Each map's lemmas are its reads after a write (`get?_insert`, `get?_insertIfNew`), which is all the
@@ -257,26 +256,11 @@ def insert (m : NMap α) (k : ℕ) (a : α) : NMap α := ⟨m.t.set k a⟩
 /-- Whether key `k` has a value. -/
 def contains (m : NMap α) (k : ℕ) : Bool := (m.get? k).isSome
 
-/-- Store `a` at key `k` unless it has a value. -/
-def insertIfNew (m : NMap α) (k : ℕ) (a : α) : NMap α :=
-  match m.get? k with
-  | some _ => m
-  | none => m.insert k a
-
 @[simp] theorem get?_empty (k : ℕ) : ({} : NMap α).get? k = none := rfl
 
 theorem get?_insert (m : NMap α) (k : ℕ) (a : α) (k' : ℕ) :
     (m.insert k a).get? k' = if k' = k then some a else m.get? k' :=
   Trie.get_set _ _ _ _
-
-theorem get?_insertIfNew (m : NMap α) (k : ℕ) (a : α) (k' : ℕ) :
-    (m.insertIfNew k a).get? k' = if k' = k ∧ m.get? k = none then some a else m.get? k' := by
-  unfold insertIfNew
-  split
-  · next h => simp [h]
-  · next h =>
-    rw [get?_insert]
-    by_cases e : k' = k <;> simp [e, h]
 
 end NMap
 
@@ -428,9 +412,6 @@ def nameKey (s : String) : ℕ :=
 
 instance : Keyed String := ⟨nameKey⟩
 
-/-- A map keyed by names. -/
-abbrev SMap (α : Type) := KMap String α
-
 /-- A function's number is its index (`FnId`). -/
 instance : Keyed ℕ := ⟨id⟩
 
@@ -463,9 +444,6 @@ def back? (r : Rev α) : Option α := r.rev.head?
 /-- Without its last element. -/
 def pop (r : Rev α) : Rev α := ⟨r.rev.tail, r.size - 1, by rw [r.size_eq, List.length_tail]⟩
 
-/-- Whether it is empty. -/
-def isEmpty (r : Rev α) : Bool := r.rev.isEmpty
-
 /-- Add the elements of `l` at the end, in order. -/
 def appendList (r : Rev α) (l : List α) : Rev α := l.foldl push r
 
@@ -488,9 +466,6 @@ def appendList (r : Rev α) (l : List α) : Rev α := l.foldl push r
 
 theorem size_eq_length (r : Rev α) : r.size = r.toList.length := by
   rw [r.size_eq, toList, List.length_reverse]
-
-theorem isEmpty_eq (r : Rev α) : r.isEmpty = r.toList.isEmpty := by
-  simp [isEmpty, toList]
 
 end Rev
 

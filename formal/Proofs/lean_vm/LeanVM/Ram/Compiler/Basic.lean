@@ -30,8 +30,6 @@ namespace LeanVM.Ram.Compiler
 open Lean Meta Elab
 open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
-initialize registerTraceClass `ram.compile
-
 /-- The rules (`LeanVM.Ram.Rule`), by the head constant of the Lean expressions they translate. -/
 def rules : List (Name × Name) := [
   (``Option.none, ``Rule.none), (``Option.some, ``Rule.some), (``List.nil, ``Rule.nil),

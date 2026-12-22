@@ -20,7 +20,7 @@ hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bou
   `cW + 1000`; at a shifted place code (`fwR_le_code`) `cW + 5400`; lists of them (`fwList_le`,
   `fwList_le_code`), `main`'s (`mw_le`, `mwList_le`);
 * `n` words from an address (`wordsFromR_le`): `cW + 600` a word;
-* the logarithms (`gLogR_le`, `gLogList_le`, `cursorLenR_le`);
+* the logarithms (`gLogR_le`, `cursorLenR_le`);
 * the IV (`decIvR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`).
 -/
 
@@ -192,11 +192,6 @@ theorem gLogList_le_of {c : ℕ} :
     rw [Nat.succ_mul]
     link_norm
     link_omega
-
-/-- **Each word's `gLogR`**: `cL + 520` a word. -/
-theorem gLogList_le (h : ReadOK d L dl₀ pdl₀ cW cL) (xs : List E) :
-    Auto.LeanVM.Guest.DecodeR.gLogList.c0.price d dl₀ pdl₀ xs ≤ xs.length * (cL + 520) + 60 :=
-  gLogList_le_of xs fun x _ ↦ h.dl (x.limb 0)
 
 /-- **The cursor's length**: a limb's inverse, the logarithm, its check. -/
 theorem cursorLenR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p q : E) :

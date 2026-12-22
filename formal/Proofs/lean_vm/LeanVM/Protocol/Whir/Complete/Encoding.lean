@@ -79,9 +79,6 @@ theorem sum_cube (κ : ℕ) (F : (Fin κ → Bool) → E) :
   exact sum_congr rfl fun j _ ↦ by
     congr 1; funext k; exact bitsEquiv_symm_apply j k
 
-/-- A message read from a table: `u ↦ t[⟨u⟩]`. -/
-def msgOf (κ : ℕ) (t : List E) : (Fin κ → Bool) → E := fun u ↦ t.getD (bitsToNat u) 0
-
 /-! ## Lanes -/
 
 /-- Lane `j` of a table cut along its first `k` variables: `x ↦ t[j + 2^k·⟨x⟩]`. -/

@@ -120,51 +120,6 @@ inductive Term where
 /-- A program: the function bodies; function `0` is the entry. -/
 abbrev MachineProgram := Array Term
 
-/-! ## Size
-
-A tag, a position, a field index, a function index and a `case`'s arities count one with their
-node, whatever their number: the machine only looks them up (in the environment, the fields, a
-`case`'s alternatives, the program) or compares a tag with a constant (`nil`, `cons`); no
-primitive reads one as a number. -/
-
-mutual
-
-/-- A value's size: one per constructor, array and closure, and a natural number's limbs. -/
-def MachineValue.size : MachineValue → ℕ
-  | .nat n => limbCount n
-  | .constructor _ fs => MachineValue.sizeList fs + 1
-  | .array xs => MachineValue.sizeList xs.toList + 1
-  | .closure _ us => MachineValue.sizeList us + 1
-
-/-- The sizes of the values. -/
-def MachineValue.sizeList : List MachineValue → ℕ
-  | [] => 0
-  | v :: vs => v.size + MachineValue.sizeList vs
-
-end
-
-mutual
-
-/-- A term's size: one per node, and literals by their size. -/
-def Term.size : Term → ℕ
-  | .position _ => 1
-  | .literal v => v.size + 1
-  | .primitive _ ts | .constructor _ ts | .call _ ts | .closure _ ts => Term.sizeList ts + 1
-  | .field _ t => t.size + 1
-  | .case t alts _ => t.size + Term.sizeList alts + 1
-  | .letIn t b => t.size + b.size + 1
-  | .applyClosure t ts => t.size + Term.sizeList ts + 1
-
-/-- The sizes of the terms. -/
-def Term.sizeList : List Term → ℕ
-  | [] => 0
-  | t :: ts => t.size + Term.sizeList ts
-
-end
-
-/-- A program's size: the sizes of its bodies. -/
-def MachineProgram.size (program : MachineProgram) : ℕ := (program.toList.map Term.size).sum
-
 /-! ## Programs from lists of bodies -/
 
 /-- The program holds the bodies `l` at their indices. -/
@@ -363,12 +318,6 @@ instance : MachineEncoding NodeWitness :=
 instance : MachineEncoding Decoding :=
   ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.iv, encodeValue decoding.statement,
     encodeValue decoding.witness]⟩
-
-/-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
-words, the steps). -/
-def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue execution]
 
 end
 

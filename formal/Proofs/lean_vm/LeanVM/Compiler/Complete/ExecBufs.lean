@@ -174,17 +174,9 @@ theorem BQ.close {s1 s2 : MSt} {F1 F2 : List RHint} {A1 A2 : List Core.Hint}
   · obtain ⟨e1, r2⟩ := h.2 hr
     simp [e1, h'.2 r2]
 
-theorem BQ.qeq_left {s0 s1 s2 : MSt} {F : List RHint} {A : List Core.Hint} (h0 : QEq s0 s1)
-    (h : BQ locs pk s1 s2 F A) : BQ locs pk s0 s2 F A := by
-  simpa using (BQ.of_qeq (locs := locs) (pk := pk) h0).trans h
-
 theorem BQ.qeq_right {s0 s1 s2 : MSt} {F : List RHint} {A : List Core.Hint} (h : BQ locs pk s0 s1 F A)
     (h1 : QEq s1 s2) : BQ locs pk s0 s2 F A := by
   simpa using h.trans (BQ.of_qeq (locs := locs) (pk := pk) h1)
-
-theorem CQ.qeq_left {s0 s1 : MSt} {F : List RHint} {A : List Core.Hint} (h0 : QEq s0 s1)
-    (h : CQ locs pk s1 F A) : CQ locs pk s0 F A := by
-  simpa using (BQ.of_qeq (locs := locs) (pk := pk) h0).close h
 
 /-- Hints firing: the queues pair beyond the `HeapBuf` hints among them. -/
 theorem BQ.of_pair {st st' : MSt} {F : List RHint} (h : pairQ locs pk (st.bq ++ F) st.cq = some (st'.bq, st'.cq))
@@ -204,8 +196,6 @@ variable {cx : MCx}
 theorem qeq_add (st : MSt) (c : Cell) : QEq st (st.add c) := ⟨rfl, rfl, rfl⟩
 
 theorem qeq_addH (st : MSt) (o k : ℕ) : QEq st (st.addH o k) := ⟨rfl, rfl, rfl⟩
-
-theorem qeq_addOne (st : MSt) (c : Cell) : QEq st (st.addOne c) := ⟨rfl, rfl, rfl⟩
 
 theorem qeq_fresh (st : MSt) : QEq st st.fresh := ⟨rfl, rfl, rfl⟩
 
@@ -722,23 +712,6 @@ theorem pathSels_atoms : ∀ (as : List Atom) (cs : List Stmt), pathSels σ (as.
         pathSels_atoms as cs]
       simp [sels1]
 
-/-- The selectors of a block are those from its first control statement on. -/
-theorem pathSels_split : ∀ cs : List Stmt, pathSels σ cs = match ctrlSplit cs with
-    | some (c, r) => pathSels σ (c :: r)
-    | none => []
-  | [] => by simp [pathSels, ctrlSplit]
-  | s :: cs => by
-      by_cases hs : ∃ a, s = .atom a
-      · obtain ⟨a, rfl⟩ := hs
-        have := pathSels_atoms σ [a] cs
-        simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append] at this
-        rw [this, pathSels_split cs]
-        rfl
-      · rw [ctrlSplit_ctl (fun a h => hs ⟨a, h⟩)]
-
-theorem pathSels_ctrl {cs cs' : List Stmt} (h : ctrlSplit cs = ctrlSplit cs') : pathSels σ cs = pathSels σ cs' := by
-  rw [pathSels_split σ cs, pathSels_split σ cs', h]
-
 /-- The selectors after a control statement the path falls through are the block's. -/
 theorem sels_tail {as : List Atom} {s : Stmt} {rest : List Stmt} {E : List Ev} (h : walk1 σ s = .fall E) :
     ∀ v ∈ pathSels σ rest, v ∈ pathSels σ (as.map Stmt.atom ++ s :: rest) := fun v hv => by
@@ -803,11 +776,6 @@ theorem opsL_ctrl (cx : MCx) : ∀ (ps : List PStmt) {cs₁ cs₂ : List Stmt}, 
 
 @[simp] theorem bufHints_skip_cons (f : FnId) (args : List V) (l : List Ev) :
     bufHints (.skip f args :: l) = bufHints l := rfl
-
-theorem bufHints_call (f : FnId) (args rets : List V) : bufHints [.call f args rets] = [] := rfl
-
-theorem bufHints_inK (c : V) (e : Ev) (he : bufHints [e] = []) : bufHints [.inK c, e] = [] := by
-  rw [bufHints_cons, he]; rfl
 
 theorem pick_bufs : ∀ (x : V) (args rets : List V) (fs : List FnId) (j : ℕ) (es : List Ev),
     pick σ x args rets j fs = .fall es → bufHints es = []

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Eq.RsPlaced
 
-  `rs_eq_run` is complete in the uniform placed form (`CompleteAtD`), its chain at the bump
-  allocator's position and returned, and within a bound (`CompleteAtB`).
+  `rs_eq_run` is complete in the uniform placed form, its chain at the bump allocator's position and
+  returned, and within a bound (`CompleteAtB`).
 -/
 
 module

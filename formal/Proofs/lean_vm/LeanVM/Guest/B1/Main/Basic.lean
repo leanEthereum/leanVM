@@ -27,10 +27,6 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
-/-! ## Bytes of cells -/
-
-theorem length_kBytes (a : K) : (K.toBytes a).length = 8 := by simp [K.toBytes, wordBytes]
-
 /-! ## Memory reads -/
 
 theorem cellAt_eq_memAt : cellAt = memAt := rfl

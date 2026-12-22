@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Ring.TargetComplete
 
-  `ring_switch_target` is complete in the uniform placed form (`CompleteAtD`): its chain at the
-  bump allocator's position, its loop loading the slices, the challenges and the chain.
+  `ring_switch_target` is complete in the uniform placed form: its chain at the bump allocator's
+  position, its loop loading the slices, the challenges and the chain.
 -/
 
 module

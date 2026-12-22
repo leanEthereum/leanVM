@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Budget.BoundedE
 
-  The tree-predicate forms (`CompleteAtDT`, `CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
+  The tree-predicate forms (`CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
   `Tree.Every` for a callee all of whose valid trees satisfy it, such as one exact for free.
 -/
 

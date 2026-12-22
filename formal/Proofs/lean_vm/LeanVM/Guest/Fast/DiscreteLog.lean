@@ -20,7 +20,6 @@ import LeanVM.Parameters.Generator
 **`discreteLog_discreteLogSpec`**: `DiscreteLogSpec discreteLog` (`Located/ReplayFast.lean`).
 Plugged into the readers written over a logarithm:
 
-* `gLog_eq_discreteLog`: `B1.Main.gLog = gLogWith discreteLog`;
 * `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` (`LogReaders.lean`)
   divides `q` by `p` on `p`'s first nonzero limb (`limbQuot`), takes `dl` of the quotient and
   checks `n ≤ 2^32` and `q = p · g^n` limb by limb; `cursorLenWith_eq`: given any
@@ -44,11 +43,6 @@ open LeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 
 theorem discreteLog_discreteLogSpec : DiscreteLogSpec discreteLog :=
   fun _ _ ↦ discreteLog_eq_some_iff
-
-/-! ## `gLog` -/
-
-theorem gLog_eq_discreteLog : B1.Main.gLog = gLogWith discreteLog :=
-  (gLogWith_eq discreteLog_discreteLogSpec).symm
 
 /-! ## `cursorLen` -/
 

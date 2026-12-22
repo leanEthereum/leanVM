@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Complete.Count
 public import LeanVM.Guest.Data.NameStrings
 public import Mathlib.Algebra.Group.Pi.Basic
 import all LeanVM.Guest.Data.Functions
-import LeanVM.Guest.CheckSound
+import LeanVM.Guest.Check
 import LeanVM.Guest.CoreIds
 import Mathlib.Tactic.NormNum
 
@@ -38,7 +38,7 @@ index `j` (`coreOf j`, `Fn.id`). From them:
 
 The counted arms (`Deployed/ArmBound.lean`), the counts as weights (`Deployed/CntWeight.lean`), the
 counts off the temporaries (`Deployed/KRetemp.lean`), a path's atoms (`Deployed/Atoms.lean`) and
-`main`'s jump table (`Deployed/TableCells.lean`) are the modules below.
+`main`'s jump table are the modules below.
 -/
 
 -- One kernel check at a time: `tailN_le_all`'s ranges would otherwise run at once.
@@ -63,12 +63,6 @@ theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 
   split at h
   · exact ⟨(Option.some.inj h).symm, ‹_›⟩
   · cases h
-
-theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
-  unfold idxOf at h
-  split at h
-  · cases h
-  · omega
 
 theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
   simp only [idxOf, h1, h2, and_self, ↓reduceIte]
@@ -101,12 +95,6 @@ noncomputable def fs (f : FnId) : ℕ :=
   match idxOf f with
   | some j => fsN j
   | none => tailFs f
-
-/-- The entry pc of a function. -/
-noncomputable def entryOf (f : FnId) : ℕ :=
-  match idxOf f with
-  | some j => (fnOf j).entryPc
-  | none => 0
 
 /-! ## Instruction counts -/
 
@@ -194,16 +182,6 @@ theorem idxOf_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
   have := coreProgram_length_succ
   exact ⟨f, idxOf_of_lt (by omega) (by omega)⟩
 
-theorem find?_none {f : FnId} (h : idxOf f = none) : coreProgram.find? f = none := by
-  unfold Program.find?
-  rw [List.find?_eq_none]
-  intro g hg
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hg
-  rw [coreProgram_getElem_id hi]
-  have := coreProgram_length_succ
-  have := idxOf_eq_none h
-  simp only [beq_iff_eq]; omega
-
 /-- What the index of core function `i` gives: its compiled function `i + 1` and its frame size. -/
 theorem fn_of_idx {f : FnId} {j : ℕ} (h : idxOf f = some j) :
     ∃ i, j = i + 1 ∧ ∃ hi : i < coreProgram.length, coreProgram[i].id = f ∧
@@ -217,19 +195,6 @@ theorem fn_of_idx {f : FnId} {j : ℕ} (h : idxOf f = some j) :
     h1, h2⟩
   · rw [← coreProgram_find_succ hlt, hf]
   · unfold coreOf; exact Check.nth_eq hlt
-
-theorem functions_length : Data.functions.length = nFns := by decide +kernel
-
-theorem fnOf_mem {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
-  unfold fnOf
-  rw [Check.nth_eq (functions_length ▸ h)]
-  exact List.getElem_mem _
-
-theorem idxOf_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j).id = some j := by
-  have hl : j - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
-  have hc : coreOf j = coreProgram[j - 1] := by unfold coreOf; exact Check.nth_eq hl
-  rw [hc, coreProgram_getElem_id hl, Nat.sub_add_cancel h1]
-  exact idxOf_of_lt h1 h2
 
 theorem tailKey_sub (f : FnId) : Memory.tailKey f - 2048 = f := by unfold Memory.tailKey; omega
 
@@ -350,18 +315,7 @@ theorem fs_tailKey_le (f : FnId) : fs (Memory.tailKey f) ≤ fs f := by
     rw [hfs]
     exact tailN_le h1 h2
 
-theorem two_le_fsz (t : Tree) : 2 ≤ t.fsz fs := by
-  cases t with
-  | node f _ _ _ => simp only [Tree.fsz]; exact two_le_fs f
-  | phantom f _ => simp only [Tree.fsz]; exact two_le_fs (Memory.tailKey f)
-
-theorem main_idx : idxOf fn_idx% «main» = some 1 := by decide +kernel
-
 theorem fs_main : fs fn_idx% «main» = mainFrame := by decide +kernel
-
-theorem find_main : coreProgram.find? fn_idx% «main» = some Data.core0 := by
-  obtain ⟨hl, he⟩ := List.getElem?_eq_some_iff.mp (rfl : coreProgram[0]? = some Data.core0)
-  exact (coreProgram_find_succ hl).trans (by rw [he])
 
 end Lookup
 

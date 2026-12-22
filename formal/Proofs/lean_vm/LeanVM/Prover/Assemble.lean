@@ -947,9 +947,6 @@ theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
 def ShareInv (w z pre : List E) (st : Array E × Array E) : Prop :=
   st.1.toList = foldAll w pre ∧ st.2.toList = foldAll (slotList prog z) pre
 
-theorem polyEval_three (c0 c1 c2 x : E) : polyEval [c0, c1, c2] x = c0 + x * c1 + x * x * c2 := by
-  simp only [polyEval, List.foldr]; ring
-
 /-- **The share's round polynomial** evaluates as the next claim. -/
 theorem share_prodRound_eval (w z pre : List E) (hw : w.length = 16) (st : Array E × Array E)
     (h : ShareInv prog w z pre st) (hpre : pre.length < 4) :
@@ -2314,21 +2311,6 @@ open Air.Flat (EnsembleWitness)
 open OracleComp
 
 /-! ### Scripts: associativity, results -/
-
-namespace Script
-
-variable {α β γ : Type}
-
-theorem AllRet.mono {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
-    ∀ H : Script α, Script.AllRet P H → Script.AllRet Q H
-  | .ret a, h => hPQ a h
-  | .send _ k, h => AllRet.mono hPQ k h
-  | .sample k, h => fun c ↦ AllRet.mono hPQ (k c) (h c)
-  | .grind k, h => AllRet.mono hPQ k h
-  | .commit _ k, h => AllRet.mono hPQ k h
-  | .query k, h => fun rows ↦ AllRet.mono hPQ (k rows) (h rows)
-
-end Script
 
 /-- A script with no opening. -/
 def Script.NoQuery {α : Type} : Script α → Prop

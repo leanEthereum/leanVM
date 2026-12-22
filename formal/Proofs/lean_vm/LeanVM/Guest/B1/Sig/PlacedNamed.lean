@@ -128,10 +128,6 @@ variable {Bm : ℕ} {params : List V} {σ : Val}
 /-- Every value of `S` is named by the parameters or the events `pre`. -/
 def NmInv (S : ℕ) (params : List V) (pre : List Ev) : Prop := ∀ v, has S v = true → NamedBy params pre v
 
-theorem NmInv.append {S : ℕ} {pre : List Ev} (h : NmInv S params pre) (more : List Ev) :
-    NmInv S params (pre ++ more) := fun v hv ↦
-  Compiler.namedBy_append (h v hv) more
-
 theorem NmInv.land_left {a : ℕ} {pre : List Ev} (h : NmInv a params pre) (b : ℕ) : NmInv (a &&& b) params pre :=
   fun v hv ↦ h v (has_land hv).1
 

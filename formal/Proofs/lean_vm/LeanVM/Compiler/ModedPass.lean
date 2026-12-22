@@ -121,7 +121,6 @@ theorem S (h : Pass cx st st1 as fl) : st1.S = st.S := by rw [h.eq]
 theorem H (h : Pass cx st st1 as fl) : st1.H = st.H := by rw [h.eq]
 theorem ones (h : Pass cx st st1 as fl) : st1.ones = st.ones := by rw [h.eq]
 theorem bq (h : Pass cx st st1 as fl) : st1.bq = st.bq := by rw [h.eq]
-theorem res (h : Pass cx st st1 as fl) : st1.res = st.res := by rw [h.eq]
 theorem hq (h : Pass cx st st1 as fl) : st1.hq = st.hq ++ as.flatMap qOf := by rw [h.eq]
 theorem cq (h : Pass cx st st1 as fl) : st1.cq = st.cq ++ as.flatMap cOf := by rw [h.eq]
 

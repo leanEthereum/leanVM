@@ -81,11 +81,6 @@ theorem Site.Ok.rows {n K : ℕ} {r : ℕ → Row} {c : ℕ → ℕ → ℕ} (h 
     (hq : q < n) (hk : k < K) : cellOf (r q).fn ((r q).val k) = c q k :=
   h q hq k hk
 
-/-- A read of a site of arms is at its cell. -/
-theorem Site.Ok.arms {n K : ℕ} {r : ℕ → Row} {c : ℕ → ℕ → ℕ} (h : (Site.arms n K r).Ok c) {q k : ℕ}
-    (hq : q < n) (hk : k < K) : cellOf (r q).fn ((r q).val k) = c q k :=
-  h q hq k hk
-
 /-- A value of a whole function is at its cell. -/
 theorem Site.Ok.whole {j : ℕ} {c : ℕ → ℕ → ℕ} (h : (Site.whole j).Ok c) {v : ℕ}
     (hv : v < (guestPlaces.getD j #[]).size) : cellOf j v = c 0 v :=

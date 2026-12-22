@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.FaCall
+public import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Core.Memory.ModedCompose
 public import LeanVM.Compiler.StoresNamed

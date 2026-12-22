@@ -16,7 +16,6 @@ import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Guest.B1.Sig.Decide
 import LeanVM.Guest.B1.Sig.Frame
 import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.B1.Sig.Shapes
 import LeanVM.Guest.B1.Sig.SpLayerRef
 import LeanVM.Guest.B1.Sig.SpLayerLinks
 import LeanVM.Guest.B1.Sig.SpLayerLinks0

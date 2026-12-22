@@ -14,11 +14,11 @@ public import LeanVM.Guest.Memory.Uniform
 
 `open_stacked`'s arm calls three helpers by a dispatch on the rate's selector: `level_positions`,
 `level_queries` and `level_residual` (`Whir/HelperT.lean`). Each one's placed completeness
-(`Place/Lp.lean`, `Lq.lean`, `Lr.lean`) takes an optional words bound `Bd`: with `none` it is
-`CompleteAtD`, with `some B`, a bound of every valid tree of the helper (`TotalLe`, what
-`OsLeafBounds` gives the arm), it is `CompleteAtB … B`.
+(`Place/Lp.lean`, `Lq.lean`, `Lr.lean`) takes an optional words bound `Bd`: with `none` the tree has no bound,
+with `some B`, a bound of every valid tree of the helper (`TotalLe`, what `OsLeafBounds` gives the arm), it is
+`CompleteAtB … B`.
 
-* `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB`).
+* `CompleteAtO … Bd`: `CompleteAtB`, its bound dropped at `Bd = none` (`toB`).
 * `CompleteAtE … n`: complete by a tree of exactly `n` words.
 -/
 
@@ -29,8 +29,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-/-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree within `Bd` when
-given**: `CompleteAtD` at `none`, `CompleteAtB … B` at `some B`. -/
+/-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree within `Bd` when given**:
+`CompleteAtB … B` at `some B`. -/
 def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧

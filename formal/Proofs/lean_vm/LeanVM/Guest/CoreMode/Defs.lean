@@ -15,13 +15,13 @@ import Mathlib.Util.CompileInductive
 /-!
 # The core route's heap data
 
-Modedness splits in two: frame cells stay at the ISA (a data-free walk), heap cells move to the core IR, where each read of a function is proved written by an earlier event of its path or by a precondition. This file holds the data both halves and their composition share.
+Heap cells are followed on the core IR, where each read of a function is proved written by an earlier event of its path or by a precondition. This file holds the data of that check.
 
 **Cells.** A heap cell over core names (`CCell`) is a monomial `∏ σ(.n b)^e` over value numbers (the guest's core values are `V.n b`, `Fn.renumber`), sorted by `b`, times `g^off`: `CCell.val σ c`, a word; its address `CCell.addr σ c` is the word's first limb, the cell a `DEREF` through a pointer of that word names at offset `0`. A `DEREF` through `p` at offset `off` names `cellAt σ p off`, as `LoadHolds` reads it.
 
-**Events, in order.** The core semantics is relational over a final memory, so "written before" is read off the path: `walk σ body` (`Memory/Eval.lean`) is the sequence of events a valuation's path runs, in statement order, branches decided by `σ`; the tree track (`Bridge/Track.lean`) splits it at every frame's position into the events run (`pre`) and left. An atom of the path writes (`Writes`): a `load`, its cell (a store writes it, a read finds it written; `load`s the certificate does not name as reads are stores, which the frame walk confirms by the frame side being written), and a hint with a heap destination, each cell of it. An atom reads (`Reads`): a `load` the certificate names as a read (`HCert.readWit`, keyed by the atom's word, pointer and offset, so a store of a read word elsewhere is not a read), and a `log2Ceil` hint whose bits are on the heap, each bit. `Written H σ es x`: `x` is a precondition's address or written by an atom of `es`. What the route proves of a function (`CoreMode/HeapSound.lean`): on a path, every address an atom reads is `Written` by the events before it.
+**Events, in order.** The core semantics is relational over a final memory, so "written before" is read off the path: `walk σ body` (`Memory/Eval.lean`) is the sequence of events a valuation's path runs, in statement order, branches decided by `σ`; the tree track (`Bridge/Track.lean`) splits it at every frame's position into the events run (`pre`) and left. An atom of the path writes (`Writes`): a `load`, its cell (a store writes it, a read finds it written; `load`s the certificate does not name as reads are stores), and a hint with a heap destination, each cell of it. An atom reads (`Reads`): a `load` the certificate names as a read (`HCert.readWit`, keyed by the atom's word, pointer and offset, so a store of a read word elsewhere is not a read), and a `log2Ceil` hint whose bits are on the heap, each bit. `Written H σ es x`: `x` is a precondition's address or written by an atom of `es`. What the route proves of a function (`CoreMode/HeapSound.lean`): on a path, every address an atom reads is `Written` by the events before it.
 
-**Certificates.** `HSig` is the calling convention (the check without calls, `CoreMode/Heap.lean`, uses `pre`, point cells over the parameter numbers, whose addresses the caller guarantees written; calls and loops, `CoreMode/HeapC.lean`, use all of it, over slots: the parameters, then the returned words). `HCert` adds the reads with their witnesses (`Wit`: a write event of the pass in scope, by its serial, a precondition, or a run), the residuals, and the witnesses of the calls' callee preconditions and of the returns' guarantees.
+**Certificates.** `HSig` is the calling convention, over slots: the parameters, then the returned words. `HCert` adds the reads with their witnesses (`Wit`: a write event of the pass in scope, by its serial, a precondition, or a run), the residuals, and the witnesses of the calls' callee preconditions and of the returns' guarantees.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -261,7 +261,7 @@ inductive Wit where
 returned words' monomials over the parameters (`retM`: `(k, c)`, returned word `k` is `c`'s word),
 and pointer facts (`preP`, `postP`: `(c, offs)`, the word at `c` points to written cells at the
 offsets `offs`), runs of them (`prePR`, `postPR`: every cell of the run holds such a pointer).
-The check without calls (`heapOk`) uses `pre` only. Every field defaults to `[]`: write a signature as a structure
+ Every field defaults to `[]`: write a signature as a structure
 instance naming the fields it uses. -/
 structure HSig where
   pre : List CCell := []
@@ -288,7 +288,7 @@ structure HSig where
   /-- Own parameter words: `(c, j)`, ghost slot `j`'s word is the word at the cell `c` (over the parameters), where
   there is one (`GwOk`); in the own pass a `load` of `c` names it (`gwDef`). -/
   gw : List (CCell × ℕ) := []
-  /-- Guarantees over its own values, for its mode contract only (`sigOk`), not in its callers' heap view
+  /-- Guarantees over its own values, not in its callers' heap view
   (`EvW`): at return, the cells `postN` and runs `postRN` over slots, slot `i` the value `V.n nv[i]`. -/
   nv : List ℕ := []
   postN : List CCell := []
@@ -323,8 +323,7 @@ each read `load (.n d) (.n p) off` as `(p, off, w)` with its witness `w`; its re
 check with calls and loops (`CoreMode/HeapC.lean`), the witnesses of each call statement's callee
 preconditions (`calls`, by call serial: the callee's `pre` cells then its `preR` runs) and of the own
 guarantees at each `ret` (`rets`, by ret serial: `post` then `postR`), and the value numbers of
-the quotients the check divides out (`divs`: `q` of a `mul d q b`, `b` a constant). The check without calls
-(`heapOk`) reads none of them. -/
+the quotients the check divides out (`divs`: `q` of a `mul d q b`, `b` a constant). -/
 structure HCert where
   sig : HSig
   reads : List (ℕ × List (ℕ × ℕ × Wit))
@@ -344,12 +343,10 @@ structure HCert where
   top-level atoms before the body's first `ret`, `run[i]` defined by one of them (`HeapC.lean`, `faOk`). -/
   fas : List (ℕ × ℕ) := []
   /-- Frame run cells at calls, `(ks, kp, k)`: at a call on the values numbered `ks` (a `call`, `callIf` or
-  `dispatch`), cell `k` of a `frameAddr (V.n kp) run`, written by then (`HeapC.lean`, `facCells`; the frame walk's
-  state at the call's `JUMP` has it, `faCallOk`). -/
+  `dispatch`), cell `k` of a `frameAddr (V.n kp) run`, written by then (`HeapC.lean`, `facCells`). -/
   fac : List (List ℕ × ℕ × ℕ) := []
   /-- Frame run cells at reads, `(d, kp, k)`: a `load (V.n d) p off` may read cell `k` of a `frameAddr (V.n kp) run`,
-  written by then (`HeapC.lean`, `farCells`; the read is consumed at its own `DEREF`, `stopS`, where the frame walk's
-  state has it, `faCallOk`). -/
+  written by then (`HeapC.lean`, `farCells`). -/
   far : List (ℕ × ℕ × ℕ) := []
   /-- Words at cells (`HeapC.lean`, `DB`): value `DB + k` is the word at the cell `ders[k]`, over this
   function's values; callees' ghost monomials (`gargs`) may name it. -/
@@ -379,9 +376,6 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
 
 /-- The reads by word, as a trie. -/
 noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
-
-/-- The values read at frame run cells (`HCert.far`), by number. -/
-def HCert.farK (H : HCert) : List ℕ := H.far.map (·.1)
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
 noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=
@@ -417,16 +411,6 @@ def Reads (H : HCert) (σ : Val) : Atom → K → Prop
   | .load d p off, x => (H.readWit d p off).isSome ∧ x = cellAt σ p off
   | .hint (.log2Ceil (.heap p off len) nbits _ _), x => ∃ k < min nbits len, x = cellAt σ p (off + k)
   | _, _ => False
-
-/-- **Written after the events `es`**: a precondition's address, or an address an atom of `es`
-writes. -/
-def Written (H : HCert) (σ : Val) (es : List Ev) (x : K) : Prop :=
-  (∃ c ∈ H.sig.pre, c.addr σ = x) ∨ ∃ a, Ev.atom a ∈ es ∧ Writes σ a x
-
-/-- **Every read of a path is written before it**: each address an atom of `es` reads is written
-by the preconditions or the atoms before it. -/
-def ReadsWritten (H : HCert) (σ : Val) (es : List Ev) : Prop :=
-  ∀ es1 a es2 x, es = es1 ++ Ev.atom a :: es2 → Reads H σ a x → Written H σ es1 x
 
 end
 

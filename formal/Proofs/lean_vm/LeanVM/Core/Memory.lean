@@ -27,8 +27,8 @@ checker's completeness consumes.
 (the certificate's); the header of each callee, `H I i` (`fp[0]`, `fp[1]`: the return pc and
 the caller's frame, or the caller's own header for a tail call); and the cells of each frame,
 `C I` (offset, word): the certificate's cell of each value with its word, and
-whatever plumbing the compiled code writes (callee frame pointers, jump targets, a loop's next
-frame, `main`'s jump table, `tableCells`).
+whatever plumbing the compiled code writes (callee frame pointers, jump targets, a loop's next frame, `main`'s
+jump table).
 
 **The memory** (`honest`): the bump allocator places `T` from word `0` (`Tree.insts`, `main`'s
 frame at `fp = g^0 = 1`, its header the public input), and the image holds every frame's header
@@ -44,12 +44,11 @@ they do on any memory the evaluation is valid on), and agree with the frames whe
 a `StackBuf` read through `frameAddr` or a range check landing there, reads what the frame
 holds).
 
-**Conclusions.** The image is consistent (`Honest.consistent`); every frame's header, cells
-and certificate values read back at `fp · g^o` (`Honest.read_hdr`, `read_C`); a callee is the instance at its caller's
-callee frame (`honest_kid`), a loop helper's tail call at `fp + fs f` (`honest_kidFps_getLast?`); the
-public input is in words `0`, `1` and `minLogMem ≤ κ ≤ maxLogMem` (`Honest.publicBoundary`).
-`Execution.committedSize ≤ 2^30` is the end theorem's: `logMem_le_iff` bounds `2^κ` by the words
-allocated.
+**Conclusions.** The image is consistent (`Honest.consistent`); every frame's header, cells and certificate values
+read back at `fp · g^o` (`read_C`); a callee is the instance at its caller's callee frame
+(`honest_kid`), a loop helper's tail call at `fp + fs f` (`honest_kidFps_getLast?`); the public input is in words `0`,
+`1` and `minLogMem ≤ κ ≤ maxLogMem`. `Execution.committedSize ≤ 2^30` is the end theorem's: `logMem_le_iff` bounds
+`2^κ` by the words allocated.
 -/
 
 namespace LeanVM.Core.Memory
@@ -196,49 +195,11 @@ theorem Honest.consistent (h : Honest P fs H C hdr T rd args rets) :
     have := h.size
     omega).append h.eqns h.cross
 
-/-- **Every frame cell reads back**: header and cells, at `fp · g^o`. -/
-theorem Honest.read_cell (h : Honest P fs H C hdr T rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts P fs H hdr T) {q : ℕ × E} (hq : q ∈ I.cells C) :
-    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex q.1) = some q.2 := by
-  have hlt := h.cells.cell_lt hI hq
-  have hw := honest_within hI (by omega)
-  have hle := le_two_pow_logMem (T.total fs)
-  rw [← pow_add]
-  exact image_read h.lt_64 h.consistent (q := (addressOfIndex (I.fp + q.1), q.2))
-    (List.mem_append_left _ (List.mem_flatMap.mpr ⟨I, hI, List.mem_map.mpr ⟨q, hq, rfl⟩⟩))
-    ⟨⟨I.fp + q.1, by omega⟩, rfl⟩
-
-/-- The header: `fp[0]`, `fp[1]`. -/
-theorem Honest.read_hdr (h : Honest P fs H C hdr T rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts P fs H hdr T) :
-    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex 0) = some I.hdr.1 ∧
-      (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex 1) = some I.hdr.2 :=
-  ⟨h.read_cell hI (q := (0, I.hdr.1)) List.mem_cons_self,
-    h.read_cell hI (q := (1, I.hdr.2)) (List.mem_cons_of_mem _ List.mem_cons_self)⟩
-
-/-- A cell of `C`. -/
-theorem Honest.read_C (h : Honest P fs H C hdr T rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts P fs H hdr T) {o : ℕ} {w : E} (hq : (o, w) ∈ C I) :
-    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex o) = some w :=
-  h.read_cell hI (q := (o, w)) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hq))
-
 /-- `main`'s instance: the root, at frame `g^0`, with the header `hdr`. -/
 theorem root_inst : ∃ I ∈ honestInsts P fs H hdr T, I.t = T ∧ I.fp = 0 ∧ I.hdr = hdr := by
   obtain ⟨I, rest, he, ht, hfp, -, hh⟩ :=
     head_insts (fs := fs) (lp := P.loop) (H := H) T (0, T.block fs P.loop) hdr
   exact ⟨I, by rw [honestInsts, he]; exact List.mem_cons_self, ht, hfp, hh⟩
-
-/-- **The public boundary**: with the public input as `main`'s header, the honest memory holds
-it in words `0`, `1`, and has between `2^16` and `2^32` words. -/
-theorem Honest.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
-    (h : Honest P fs H C (input.word0, input.word1) T rd args rets) :
-    HoldsPublicInput input
-      (⟨logMem (T.total fs), honest P fs H C (input.word0, input.word1) T, 0⟩ : Execution prog) := by
-  obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (fs := fs) (H := H) (hdr := (input.word0, input.word1))
-    (T := T)
-  obtain ⟨h0, h1⟩ := h.read_hdr hI
-  rw [hfp, hh, addressOfIndex, pow_zero, one_mul] at h0 h1
-  exact ⟨minLogMem_le_logMem _, h.logMem_le, h0, h1⟩
 
 /-- **The callees of an instance**: its `i`-th callee is an instance at its `i`-th callee frame,
 with the header `H I i`. -/
@@ -296,22 +257,6 @@ theorem HonestAt.nodeAt {cert : FnId → V → ℕ} (h : HonestAt P fs H C hdr T
     (allocDsts (I.t.events P)).map σ = I.bufBases.map (fun b => ofK (addressOfIndex b)) ∧
       ∀ q ∈ addrs (I.t.events P), σ q.1 = ofK (addressOfIndex (I.fp + cert f q.2)) :=
   Inst.nodeAt (insts_placedAt T _ hdr h.placed I hI) (insts_placed T _ hdr (Nat.zero_add _).le I hI) ht
-
-/-! ## Certificates -/
-
-/-- Cells from two sources, agreeing where they meet. -/
-theorem CellsOk.append {Is : List Inst} {C₁ C₂ : Inst → List (ℕ × E)} (h₁ : CellsOk fs C₁ Is)
-    (h₂ : CellsOk fs C₂ Is)
-    (hx : ∀ I ∈ Is, ∀ q ∈ C₁ I, ∀ q' ∈ C₂ I, q.1 = q'.1 → q.2 = q'.2) :
-    CellsOk fs (fun I => C₁ I ++ C₂ I) Is where
-  two_le := h₁.two_le
-  off I hI q hq := (List.mem_append.mp hq).elim (h₁.off I hI q) (h₂.off I hI q)
-  agree I hI q hq q' hq' he := by
-    rcases List.mem_append.mp hq with hq | hq <;> rcases List.mem_append.mp hq' with hq' | hq'
-    · exact h₁.agree I hI q hq q' hq' he
-    · exact hx I hI q hq q' hq' he
-    · exact (hx I hI q' hq' q hq he.symm).symm
-    · exact h₂.agree I hI q hq q' hq' he
 
 end Honest
 

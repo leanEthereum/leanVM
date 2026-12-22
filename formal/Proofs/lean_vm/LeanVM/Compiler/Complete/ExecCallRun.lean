@@ -172,10 +172,6 @@ theorem hintsAt_append {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ}
   | [], _, a, a1, a2, h1, h2 => by cases h1; exact h2
   | _ :: l1, l2, a, a1, a2, ⟨b, hb, h1⟩, h2 => ⟨b, hb, hintsAt_append l1 l2 b a1 a2 h1 h2⟩
 
-theorem opSem_of_holds {κ : ℕ} {Γ : Site κ} {fp : K} {o : LOp} {pos : ℕ} {KJ : E → E → Prop}
-    (hj : o.isJump = false) (h : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o)) : OpSem Γ fp o pos True KJ := by
-  cases o <;> first | exact ⟨h, trivial⟩ | simp [LOp.isJump] at hj
-
 theorem MInv.mono_st {M : ℕ → E} {fp : ℕ} {st st' : MSt} {a : Track} (h : MInv M fp st a)
     (hS : ∀ c, st'.has c = true → st.has c = true) (hH : ∀ o k, st'.hasH o k = true → st.hasH o k = true)
     (hO : ∀ c, st'.ones.contains c = true → st.ones.contains c = true) : MInv M fp st' a :=

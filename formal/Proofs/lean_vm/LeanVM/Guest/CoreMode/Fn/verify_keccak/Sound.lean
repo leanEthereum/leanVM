@@ -16,7 +16,6 @@ import LeanVM.Guest.CoreMode.Fn.verify_sub.Calls
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak

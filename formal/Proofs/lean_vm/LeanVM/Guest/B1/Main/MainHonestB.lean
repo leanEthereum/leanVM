@@ -44,8 +44,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Gue
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Da (relAtIn_atoms RunIn SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
-  completeAt_of_rel_pureD completeAt_of_rel_pureBat completeAtDTB_of_relIn)
+open LeanVM.Guest.B1 (CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
+  completeAt_of_rel_pureBat completeAtDTB_of_relIn)
 
 @[expose] public section
 
@@ -84,7 +84,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.Hints (cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
+open LeanVM.Guest.B1 (CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
@@ -214,8 +214,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB Returns
-  kidsBoundL)
+open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtDTB KidsDTB Returns kidsBoundL)
 
 @[expose] public section
 

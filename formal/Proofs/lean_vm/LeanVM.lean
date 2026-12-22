@@ -11,7 +11,6 @@ public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.ExecBackendGuest
 public import Security.Theorems

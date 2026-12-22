@@ -206,12 +206,6 @@ def selfTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
     if guestRegistered.getD j 0 = 1 then decide (wordWith rd fp (2 + guestArgCounts.getD j 0) = ofK fp)
     else true
 
-/-- A passing self test names a function `2 ≤ j < nFns`. -/
-theorem selfTest_range {rd : K → Option E} {j : ℕ} {fp : K} (h : selfTest rd j fp = true) :
-    2 ≤ j ∧ j < nFns := by
-  simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1
-
 section Tests
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}

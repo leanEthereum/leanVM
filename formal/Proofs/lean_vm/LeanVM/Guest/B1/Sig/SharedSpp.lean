@@ -52,11 +52,6 @@ structure SpTCell (c0 t : E) (P : List UInt8) (layer tree : ℕ) : Prop where
   t : cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
     HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ [0, 0]
 
-/-- The number a word of a number below `2^128` holds. -/
-theorem cellNat_wordN {n : ℕ} (h : n < 2 ^ 128) : cellNat (wordN n) = n := by
-  simp only [cellNat, wordN, word, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
-  omega
-
 /-- A word's first ten bytes: its low limb and the first two bytes of its high limb. -/
 theorem lane_take {n : ℕ} (h : n < 2 ^ 128) :
     K.toBytes ((wordN n).limb 0) ++ (K.toBytes ((wordN n).limb 1)).take 2 = leBytes n 10 := by

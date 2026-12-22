@@ -34,8 +34,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-/-- **`CompleteAtDT` within `B` words**: at every frame pointer, a size at most `B`, before the
-memory. -/
+/-- **Complete, placed, by a tree satisfying `T` within `B` words**: at every frame pointer, a size at most
+`B`, before the memory. -/
 def CompleteAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out rets Lout ∧

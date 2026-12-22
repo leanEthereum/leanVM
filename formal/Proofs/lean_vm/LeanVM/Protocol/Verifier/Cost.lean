@@ -444,7 +444,6 @@ theorem pushDepth_le {layout : Layout} (h : LayoutBounds layout) :
 /-- The GKR walk over at most `36` levels costs at most `gkrBound`. -/
 theorem gkrCost_le : ∀ D ≤ 36, gkrCost D 0 ≤ gkrBound := by decide
 
-
 /-- **The bus phase** on a built layout. -/
 theorem costs_verifyBusBalance_le {height : ℕ} {layout : Layout} (h : LayoutBounds layout) :
     VerifierProgram.Costs height (verifyBusBalance layout) busCost
@@ -457,20 +456,6 @@ theorem costs_verifyBusBalance_le {height : ℕ} {layout : Layout} (h : LayoutBo
 section Phases2
 
 variable {height : ℕ}
-
-/-- A list's `mapM` over calls of cost at most `1` costs its length, and returns as many values. -/
-theorem costs_mapM {γ β : Type} (f : γ → VerifierProgram β)
-    (hf : ∀ a, VerifierProgram.Costs height (f a) 1 fun _ ↦ True) :
-    ∀ l : List γ, VerifierProgram.Costs height (l.mapM f) l.length fun r ↦ r.length = l.length
-  | [] => rfl
-  | a :: l => by
-    rw [List.mapM_cons]
-    have h := VerifierProgram.Costs.bind' (hf a) fun b (_ : True) ↦ VerifierProgram.Costs.bind'
-      (m := 0) (costs_mapM f hf l) fun r (hr : r.length = l.length) ↦
-        (show VerifierProgram.Costs height (pure (b :: r)) 0 fun ys ↦ ys.length = l.length + 1 by
-          show (b :: r).length = l.length + 1
-          simp [hr])
-    exact h.mono (by simp; omega) fun _ h ↦ h
 
 /-- The tables' row evaluations: each table's columns read once; the claims at points of at most
 the rows' heights. -/

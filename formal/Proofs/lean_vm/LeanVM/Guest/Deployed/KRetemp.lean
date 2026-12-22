@@ -13,7 +13,7 @@ public import LeanVM.Guest.Deployed
 /-!
 # Re-choosing the temporaries
 
-`cnt_retemp`, `cntRetemp`: the counts are per instance (`Tree.weight`), and a path's count reads only the values
+`cnt_retemp`: the counts are per instance (`Tree.weight`), and a path's count reads only the values
 its statements use (`costW_congr`), which are no temporaries (`coreProgram.Fresh`, the hypothesis
 `hfr`, `Memory.GuestFresh`'s), so re-choosing the temporaries keeps them.
 -/
@@ -100,12 +100,6 @@ theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : FnId → ℕ) (ν : ℕ �
     (t : Tree) (pos : ℕ × ℕ) : cnt (t.retemp coreProgram fs₀ ν pos) = cnt t := by
   funext op
   simp only [cnt, weightV_retemp hfr]
-
-/-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
-theorem cntRetemp (hfr : coreProgram.Fresh) :
-    ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree),
-      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t :=
-  fun ν t => cnt_retemp hfr fs ν t _
 
 end
 end LeanVM.Guest.Deployed

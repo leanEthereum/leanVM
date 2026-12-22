@@ -469,41 +469,6 @@ theorem relIn_of_walk (hP : P.Wf) {R : ℕ → Prop} {f : FnId} {args rets : Lis
   · rw [Tree.LoadsR, events_node hf hw]
     exact ⟨hload, hkl⟩
 
-/-! ### Subtrees without loads -/
-
-/-- Neither a `HeapBuf` hint, nor a `frameAddr`, nor a load. -/
-def atomQuiet (a : Atom) : Bool :=
-  atomUnplaced a && match a with
-    | .load .. => false
-    | _ => true
-
-mutual
-/-- A statement with quiet atoms, calling only functions of `S`. -/
-def Stmt.quiet (S : List FnId) : Stmt → Bool
-  | .atom a => atomQuiet a
-  | .ite _ z n => Stmt.quietList S z && Stmt.quietList S n
-  | .match_ _ arms => Stmt.quietArms S arms
-  | .call f _ _ => decide (f ∈ S)
-  | .callIf _ f _ => decide (f ∈ S)
-  | .dispatch _ fs _ _ => fs.all fun f => decide (f ∈ S)
-  | .ret _ => true
-
-/-- `Stmt.quiet` of a block. -/
-def Stmt.quietList (S : List FnId) : List Stmt → Bool
-  | [] => true
-  | s :: ss => Stmt.quiet S s && Stmt.quietList S ss
-
-/-- `Stmt.quiet` of arms. -/
-def Stmt.quietArms (S : List FnId) : List (List Stmt) → Bool
-  | [] => true
-  | a :: as => Stmt.quietList S a && Stmt.quietArms S as
-end
-
-/-- An event with a quiet atom. -/
-def Ev.quiet : Ev → Prop
-  | .atom a => atomQuiet a = true
-  | _ => True
-
 end Pure
 
 /-! ## At the root -/

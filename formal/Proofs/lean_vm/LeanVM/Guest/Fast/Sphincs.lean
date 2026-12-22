@@ -29,9 +29,9 @@ owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slW
   and the chains' hinted starts `start 0..79` (`97` to `176`, chain `i`'s at `2 i` and `2 i + 1`).
 
 `spNameA T σ` is the names' valuation off the table (`0` for a name it does not hold); the claim and
-the signature are read off it (`spClaimA`, `spSigOfA`), and are those of the maps' names
-(`spClaimA_eq`, `spSigOfA_eq`); the reader reads layer `l`'s frame at its call's words off `σ`
-(`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at the names read, `spLayerArgsA_eq`).
+the signature are read off it (`spSigOfA`), and are those of the maps' names (`spSigOfA_eq`); the reader reads
+layer `l`'s frame at its call's words off `σ` (`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at
+the names read, `spLayerArgsA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -195,10 +195,6 @@ def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
 /-- **The claim's pointer** the check's five cells lie at. -/
 def spSignerA (T : SpTabs) (σ : Val) : E := spWordA T σ spSignerIdx
 
-/-- **The hint's numbers** (`spHint`), off the names. -/
-def spClaimA (T : SpTabs) (σ : Val) : Sphincs.PublicKey × HashSig.Message :=
-  (spPk (spHint (spNameA T σ)), spMsg (spHint (spNameA T σ)))
-
 /-- Layer `l`'s call's arguments, which with its returns name its frame. -/
 def spLayerArgsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerArgs l).map (Tm.eval (spNameA T σ))
 
@@ -284,21 +280,6 @@ theorem spNameA_eq {x : SphName} (hx : (spNameIdx x).isSome) : spNameA T σ x = 
   obtain ⟨hl, hn⟩ := spNameIdx_spec hj
   rw [spNameA, hj]
   exact (owns_rho hd σ (hT.words j hl x hn)).symm
-
-/-- **The claim reader is the names'.** -/
-theorem spClaimA_eq :
-    spClaimA T σ = (spPk (spHint (m.rho σ)), spMsg (spHint (m.rho σ))) := by
-  have hh : ∀ i < 13, wnum (spNameA T σ (.h i)) = wnum (m.rho σ (.h i)) := fun i hi ↦ by
-    rw [spNameA_eq hd hT σ (by simp [spNameIdx, hi])]
-  have hp : (spHint (spNameA T σ)).pBytes = (spHint (m.rho σ)).pBytes := by
-    simp only [Hint.pBytes, spHint, hh 0 (by omega), hh 1 (by omega), hh 2 (by omega),
-      hh 3 (by omega), hh 4 (by omega)]
-  have hr : (spHint (spNameA T σ)).rootBytes = (spHint (m.rho σ)).rootBytes := by
-    simp only [Hint.rootBytes, spHint, hh 5 (by omega), hh 6 (by omega), hh 7 (by omega)]
-  have hm : (spHint (spNameA T σ)).msgBytes = (spHint (m.rho σ)).msgBytes := by
-    simp only [Hint.msgBytes, spHint, hh 8 (by omega), hh 9 (by omega), hh 10 (by omega),
-      hh 11 (by omega), hh 12 (by omega)]
-  simp only [spClaimA, spPk, spMsg, hp, hr, hm]
 
 /-- **Layer `l`'s call's words are the names'.** -/
 theorem spLayerArgsA_eq {l : ℕ} (hl : l < 3) :

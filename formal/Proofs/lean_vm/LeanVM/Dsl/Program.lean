@@ -101,9 +101,5 @@ def assemble (prog : List (String × List GFn)) (from_ : Option String := none) 
 def traced (prog : List (String × List GFn)) : Except String (List TracedFn) :=
   (assemble prog).map (·.map (·.1))
 
-/-- The program `prog` lists, its core functions. -/
-def core (prog : List (String × List GFn)) : Except String Core.Program :=
-  (traced prog).map (·.map (·.core))
-
 end
 end LeanVM.Dsl.Program

@@ -281,19 +281,6 @@ theorem novelDerivM_eq (m : ℕ) : novelDerivM m = (1434 * m + 962) * 2 ^ m + 36
   price_norm
   ring
 
-/-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
-
-abbrev _root_.LeanVM.Prover.vanRow.priceModel := @vanRowM
-abbrev _root_.LeanVM.Prover.hatTable.priceModel := @hatTableM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.derivConsts.priceModel := @derivConstsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.spanArr.priceModel := @spanArrM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.nttTwiddlesF.priceModel := @nttTwiddlesFM
-abbrev _root_.LeanVM.Prover.ntt.priceModel := @nttM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.evalOn.priceModel := @evalOnM
-abbrev _root_.LeanVM.Extraction.novelInv.priceModel := @novelInvM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.interp.priceModel := @interpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.novelDeriv.priceModel := @novelDerivM
-
 end
 
 end LeanVM.Ram.Price.Ext

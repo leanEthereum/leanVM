@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
+public import LeanVM.Core.Memory.Alloc
 
 /-!
 # Walks of a body's statements, for the kernel
@@ -14,10 +14,76 @@ public import LeanVM.Guest.Bridge.JumpCellsDefs
 A check `(stmtsOf body).all p` builds the list of a body's statements, nested ones included, by `++`
 and the compiled form of structural recursion, then walks it; the kernel reduces both slowly, and a
 core certificate runs such a check on a long body several times. `stmtsFold g body acc` is
-`(stmtsOf body).foldr g acc` in one pass of the recursor, `stmtsFold_eq` the equality. The checks
-`stmtsAll` (`(stmtsOf body).all p`), `subAll` (`(stmtsSub s).all p`) and `stmtsFM`
-(`(stmtsOf body).filterMap f`) are its instances.
+`(stmtsOf body).foldr g acc` in one pass of the recursor, `stmtsFold_eq` the equality. The check `stmtsAll`
+(`(stmtsOf body).all p`) is its instance. `stmtsOf body` lists every statement of a body, nested ones
+included.
 -/
+
+namespace LeanVM.Guest.Bridge
+
+open LeanVM.Core
+
+@[expose] public section
+
+mutual
+/-- Every statement of a block, nested ones included. -/
+def stmtsOf : List Stmt → List Stmt
+  | [] => []
+  | s :: ss => s :: (stmtsSub s ++ stmtsOf ss)
+
+/-- The statements nested in a statement. -/
+def stmtsSub : Stmt → List Stmt
+  | .ite _ z n => stmtsOf z ++ stmtsOf n
+  | .match_ _ arms => stmtsArms arms
+  | _ => []
+
+/-- The statements of arms. -/
+def stmtsArms : List (List Stmt) → List Stmt
+  | [] => []
+  | a :: as => stmtsOf a ++ stmtsArms as
+end
+
+end
+
+public section
+
+theorem mem_stmtsOf {s : Stmt} : ∀ {ss : List Stmt}, s ∈ ss → s ∈ stmtsOf ss
+  | _ :: _, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (List.mem_append_right _ (mem_stmtsOf h))
+
+mutual
+theorem sub_stmtsOf {s t : Stmt} : ∀ {ss : List Stmt}, s ∈ stmtsOf ss → t ∈ stmtsSub s → t ∈ stmtsOf ss
+  | s' :: ss, hs, ht => by
+    rw [stmtsOf, List.mem_cons, List.mem_append] at hs
+    rcases hs with rfl | hs | hs
+    · exact List.mem_cons_of_mem _ (List.mem_append_left _ ht)
+    · exact List.mem_cons_of_mem _ (List.mem_append_left _ (sub_stmtsSub hs ht))
+    · exact List.mem_cons_of_mem _ (List.mem_append_right _ (sub_stmtsOf hs ht))
+
+theorem sub_stmtsSub {s t : Stmt} : ∀ {s' : Stmt}, s ∈ stmtsSub s' → t ∈ stmtsSub s → t ∈ stmtsSub s'
+  | .ite _ z n, hs, ht => by
+    rw [stmtsSub, List.mem_append] at hs ⊢
+    rcases hs with hs | hs
+    · exact Or.inl (sub_stmtsOf hs ht)
+    · exact Or.inr (sub_stmtsOf hs ht)
+  | .match_ _ arms, hs, ht => sub_stmtsArms hs ht
+  | .atom _, hs, _ | .call .., hs, _ | .callIf .., hs, _ | .dispatch .., hs, _ | .ret _, hs, _ => by
+    simp [stmtsSub] at hs
+
+theorem sub_stmtsArms {s t : Stmt} : ∀ {arms : List (List Stmt)}, s ∈ stmtsArms arms → t ∈ stmtsSub s →
+    t ∈ stmtsArms arms
+  | a :: as, hs, ht => by
+    rw [stmtsArms, List.mem_append] at hs ⊢
+    rcases hs with hs | hs
+    · exact Or.inl (sub_stmtsOf hs ht)
+    · exact Or.inr (sub_stmtsArms hs ht)
+end
+
+end
+
+end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.CoreMode
 
@@ -43,19 +109,6 @@ noncomputable def subFold (g : Stmt → γ → γ) : Stmt → γ → γ := stmt_
 
 /-- `(stmtsOf l).all p`, by the recursor. -/
 noncomputable def stmtsAll (p : Stmt → Bool) (l : List Stmt) : Bool := stmtsFold (fun s acc ↦ p s && acc) l true
-
-/-- `(stmtsSub s).all p`, by the recursor. -/
-noncomputable def subAll (p : Stmt → Bool) (s : Stmt) : Bool := subFold (fun s acc ↦ p s && acc) s true
-
-/-- `(stmtsArms as).all p`, by the recursor. -/
-noncomputable def armsAll (p : Stmt → Bool) (as : List (List Stmt)) : Bool :=
-  (stmt_fold% Stmt.rec_2 Bool (fun s acc ↦ p s && acc)) as true
-
-/-- `(stmtsOf l).filterMap f`, by the recursor. -/
-noncomputable def stmtsFM {β : Type} (f : Stmt → Option β) (l : List Stmt) : List β :=
-  stmtsFold (fun s acc ↦ match f s with
-    | some b => b :: acc
-    | none => acc) l []
 
 end
 
@@ -96,15 +149,6 @@ private theorem foldr_and (p : Stmt → Bool) : ∀ L : List Stmt, L.foldr (fun 
   | [] => rfl
   | _ :: L => by rw [List.foldr_cons, foldr_and p L, List.all_cons]
 
-private theorem foldr_fm {β : Type} (f : Stmt → Option β) : ∀ L : List Stmt,
-    L.foldr (fun s acc ↦ match f s with
-      | some b => b :: acc
-      | none => acc) [] = L.filterMap f
-  | [] => rfl
-  | s :: L => by
-    rw [List.foldr_cons, foldr_fm f L, List.filterMap_cons]
-    cases f s <;> rfl
-
 end
 
 public section
@@ -114,20 +158,6 @@ theorem stmtsFold_eq (g : Stmt → γ → γ) (l : List Stmt) (acc : γ) : stmts
 
 theorem stmtsAll_eq (p : Stmt → Bool) (l : List Stmt) : stmtsAll p l = (stmtsOf l).all p := by
   rw [stmtsAll, stmtsFold_eq, foldr_and]
-
-theorem subAll_eq (p : Stmt → Bool) (s : Stmt) : subAll p s = (stmtsSub s).all p := by
-  rw [subAll, subFold_eq', foldr_and]
-
-theorem armsAll_eq (p : Stmt → Bool) (as : List (List Stmt)) : armsAll p as = (stmtsArms as).all p := by
-  change armsFold (fun s acc ↦ p s && acc) as true = _
-  rw [armsFold_eq, foldr_and]
-
-theorem stmtsFM_eq {β : Type} (f : Stmt → Option β) (l : List Stmt) : stmtsFM f l = (stmtsOf l).filterMap f := by
-  rw [stmtsFM, stmtsFold_eq, foldr_fm]
-
-/-- A check of every statement of a body, by the recursor, from each statement's. -/
-theorem stmtsAll_of {p : Stmt → Bool} {l : List Stmt} (h : ∀ s ∈ stmtsOf l, p s = true) : stmtsAll p l = true :=
-  (stmtsAll_eq p l).trans (List.all_eq_true.mpr h)
 
 end
 

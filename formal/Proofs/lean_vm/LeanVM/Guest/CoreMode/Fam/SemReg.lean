@@ -63,9 +63,6 @@ theorem lookup_isSome_eq {β : Type} (l : List (ℕ × β)) (f : ℕ) : (l.looku
 /-- The functions with a semantic contract, as bits (`FnReg.sems`). -/
 kernel_lit semsBits : ℕ := keyBits (FnReg.sems.map (·.1))
 
-/-- The functions whose semantic obligations are proved by hand, as bits (`FnReg.semFns`). -/
-kernel_lit semFnsBits : ℕ := keyBits (FnReg.semFns.map (·.1))
-
 theorem semOf_isNone (f : FnId) : (FnReg.semOf f).isNone = !semsBits.testBit f := by
   rw [← semsBits_eq, testBit_keyBits, ← lookup_isSome_eq, FnReg.semOf]
   cases FnReg.sems.lookup f <;> rfl

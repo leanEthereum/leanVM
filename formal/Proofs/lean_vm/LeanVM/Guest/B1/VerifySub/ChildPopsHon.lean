@@ -178,14 +178,6 @@ theorem slotFree_spf (μ : ℕ) : slotFree (spfName μ) = true := by
   · rw [spfName, h]; decide +kernel
   · rw [spfName, h]; exact hS e he
 
-theorem getD_mem_or {α : Type} (l : List α) (i : ℕ) (d : α) : l.getD i d = d ∨ l.getD i d ∈ l := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : l[i]? with
-  | none => exact .inl rfl
-  | some x =>
-    obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.1 h
-    exact .inr (List.getElem_mem hi)
-
 theorem openName_ne (μ : ℕ) :
     Whir.openName μ ≠ fn_idx% «certify_placement» ∧ Whir.openName μ ≠ fn_idx% «verify_tables» := by
   have hS : ∀ e ∈ openStackedS, e.2 ≠ fn_idx% «certify_placement» ∧ e.2 ≠ fn_idx% «verify_tables» := by

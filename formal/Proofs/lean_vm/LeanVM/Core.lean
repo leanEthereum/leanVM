@@ -161,10 +161,9 @@ inductive Atom where
   | assertInK (a b : V)
   /-- `KECCAK`, one instruction: the seventeen values `ins` it reads (cells `m0, …, m3`, the tail
   run's four, `b8`, the capacity run's four, the value slots' two and two, in the instruction's
-  order, `LeanVM.Core.keccakIns`), the values `outs` of its output run (cell `out + k`,
-  `LeanVM.Core.keccakOuts`, `keccakOutCount flags` of them) and the flags (`Atom.Holds`:
-  `KeccakHolds`). An atom with `ins` not seventeen long or `outs` not `keccakOutCount flags` long
-  holds of no valuation. -/
+  order, `LeanVM.Core.keccakIns`), the values `outs` of its output run (cell `out + k`, `keccakOutCount flags`
+  of them) and the flags (`Atom.Holds`: `KeccakHolds`). An atom with `ins` not seventeen long or `outs` not
+  `keccakOutCount flags` long holds of no valuation. -/
   | keccak (ins outs : List V) (flags : KeccakFlags)
   /-- `addr(run)`: `p` is the address of the frame run. -/
   | frameAddr (p : V) (run : List V)

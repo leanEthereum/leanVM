@@ -4,7 +4,7 @@
   `main` within the deployed budget with its tree's pops and every node exact (`MainCompletePE`), given the E forms
   of the families still open.
 
-  `MainCompleteP` with every node of `main`'s tree exact on the memory.
+  `main` within the deployed budget, its tree's pops the honest pushes and every node of it exact on the memory.
 -/
 
 module
@@ -31,12 +31,12 @@ import Clean.Circuit.Basic
 /-!
 # `main` within the budget, with its pops, every node exact
 
-`MainCompletePE`: `MainCompleteP`, the tree also `Every (ExactAt …)` on the memory; `MainCompletePE.toP`.
-`mainComplete_of_boundsPE`: `MainCompletePE` from `main`'s completeness within a words bound, its tree's counts, pops
-and exactness. `mainComplete_of_mainPE`: from `main_honest_budgetBRE` (route S `MainPopsS`, route R `MainGoalsRR`, the
-callees with computed hints also in their E forms, `MainGoalsRE` and `aggregate_claims`'), the callees' entries
-against their segments (`MainSegs`), `main`'s node exact by `main_every`. `mainComplete_budgetPE`: within
-`mainBudget`.
+`MainCompletePE`: `main` complete within the budget by a tree popping `Hints.honestPushes`, stream by stream
+(`SameStreams`), and `Every (ExactAt …)` on the memory. `mainComplete_of_boundsPE`: `MainCompletePE` from
+`main`'s completeness within a words bound, its tree's counts, pops and exactness. `mainComplete_of_mainPE`:
+from `main_honest_budgetBRE` (route S `MainPopsS`, route R `MainGoalsRR`, the callees with computed hints also
+in their E forms, `MainGoalsRE` and `aggregate_claims`'), the callees' entries against their segments
+(`MainSegs`), `main`'s node exact by `main_every`. `mainComplete_budgetPE`: within `mainBudget`.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -44,7 +44,7 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Core LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode bytecode_length words_le_of_size)
+open LeanVM.Guest.End (Budget work hdrOf bytecode bytecode_length words_le_of_size)
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR)
 open LeanVM.Guest.B1.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv
   MainPops MainPopsS MainGoalsRR MainGoalsRE mainPredsHP main_honest_budgetBRE main_tree_popsR kidsT_imp mTsR_imp mTsR
@@ -53,7 +53,8 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **`MainCompleteP`, every node exact**: the tree also exact at every node on the memory. -/
+/-- **`main` complete within the budget**: by a tree that pops the honest pushes, stream by stream, and is
+exact at every node on the memory. -/
 def MainCompletePE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     b.size (work s w) ≤ 2 ^ 30 →
@@ -68,13 +69,6 @@ def MainCompletePE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
             SameStreams (t.pops coreProgram rd)
               (Hints.honestPushes bytecode iv s w) ∧
             t.Every (ExactAt coreProgram rd)
-
-theorem MainCompletePE.toP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {cnt : Tree → Opcode → ℕ}
-    {b : Budget} (h : MainCompletePE fs cert cnt b) : MainCompleteP fs cert cnt b := fun iv s w h1 h2 h3 h4 =>
-  let ⟨N, L, a1, a2, a3, a4, hr⟩ := h iv s w h1 h2 h3 h4
-  ⟨N, L, a1, a2, a3, a4, fun rd hl hL h0 h1 =>
-    let ⟨t, b1, b2, b3, b4, b5, b6, b7, b8, _⟩ := hr rd hl hL h0 h1
-    ⟨t, b1, b2, b3, b4, b5, b6, b7, b8⟩⟩
 
 theorem loadHolds_one {rd : Reader} {x : E} (h : rd 1 = some x) : LoadHolds rd 1 0 x := by
   rw [one_eq_ofK]

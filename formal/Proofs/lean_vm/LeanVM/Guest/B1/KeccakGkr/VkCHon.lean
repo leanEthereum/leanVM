@@ -46,9 +46,6 @@ theorem runsTo_toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E
   rw [hc'.2.2] at hr hT
   exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
 
-theorem vi_ret {α : Type} {a b : α} {st st' : TSt}
-    (h : runT (VerifierProgram.ret a) st = some (b, st')) : b = a ∧ st' = st := Tables.runT_pure_some h
-
 theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
     {st' : TSt} {x : E} (h : runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ = some (x, st')) :
     x = s.squeeze.1 ∧ st' = ⟨s.squeeze.2, none, zs, os, R⟩ := by

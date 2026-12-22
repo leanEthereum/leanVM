@@ -627,9 +627,6 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       simp only [qwOpt]
       rw [e2, e1, e0, hlo, cbWord_eq', coordBasis_mul_eOfNat hb1 hm]
 
-theorem gw_eq {n : ℕ} (h : n < 2 ^ 64) : E.ofLimbs (gpowK n) 0 0 = gen ^ n := by
-  rw [gpowK_eq (by unfold u128Bound; omega), ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
-
 theorem qwPtr_sound {rd : Reader} {σ : Val} {j k n : ℕ} {run : List V} (hn : n ≤ run.length)
     (h : qwAH rd σ (qwPtr j k run).1) :
     LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + j) (σ (.n (qwPtr j k run).2.2)) ∧

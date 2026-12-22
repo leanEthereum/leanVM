@@ -85,13 +85,6 @@ def announce (s : Sizes) (ρ : ℕ) : List E := (s.logMem :: List.ofFn s.rows ++
 /-- A program with no event: a return or a rejection. -/
 def IsPure {α : Type} (p : VerifierProgram α) : Prop := (∃ a, p = .ret a) ∨ p = .fail
 
-/-- Sequencing programs with no event. -/
-theorem IsPure.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} (hp : IsPure p)
-    (hf : ∀ a, IsPure (f a)) : IsPure (p.bind f) := by
-  rcases hp with ⟨a, rfl⟩ | rfl
-  · exact hf a
-  · exact .inr rfl
-
 /-- `liftOption` has no event. -/
 theorem isPure_liftOption {α : Type} (o : Option α) : IsPure (Verifier.liftOption o) := by
   cases o

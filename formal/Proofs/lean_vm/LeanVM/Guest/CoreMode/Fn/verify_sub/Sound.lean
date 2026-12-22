@@ -15,7 +15,6 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.VerifySub.Body
 import LeanVM.Guest.B1.Sig.Decide

@@ -202,30 +202,6 @@ theorem HFact.env_base (k : ℕ) : (HFact.env k (baseC k)).Holds rd W σ := HFac
 theorem HFact.env_const {k n : ℕ} (h : σ (V.n k) = ofK (addressOfIndex n)) : (HFact.env k ⟨[], n⟩).Holds rd W σ :=
   HFact.env_of_valW (by rw [valW_const]; exact h)
 
-/-! ## A callee's signature at a site -/
-
-/-- **A signature cell written at the slots' words gives its instance written** (a callee's `post`). -/
-theorem HFact.w_of_inst {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell}
-    (hi : instC ms c = some c') (hw : W (c.addrW (slotW ws))) : (HFact.w c').Holds rd W σ := by
-  show W (c'.addr σ)
-  rwa [addr_eq, CCell.addrW, instC_ok hms hi]
-
-/-- **An instance written gives the signature cell written at the slots' words** (a callee's `pre`). -/
-theorem HFact.inst_of_w {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell}
-    (hi : instC ms c = some c') (hw : (HFact.w c').Holds rd W σ) : W (c.addrW (slotW ws)) := by
-  have hw' : W (c'.addr σ) := hw
-  rwa [addr_eq, CCell.addrW, instC_ok hms hi] at hw'
-
-/-- **A signature run written at the slots' words gives its instance written.** -/
-theorem HFact.run_of_inst {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {q : PRun}
-    (hi : instR ms r = some q) (hw : r.F W (slotW ws)) : (HFact.run q).Holds rd W σ :=
-  (instR_runF hms hi).mpr hw
-
-/-- **An instance run written gives the signature run written at the slots' words.** -/
-theorem HFact.inst_of_run {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {q : PRun}
-    (hi : instR ms r = some q) (hw : (HFact.run q).Holds rd W σ) : r.F W (slotW ws) :=
-  (instR_runF hms hi).mp hw
-
 end
 
 end

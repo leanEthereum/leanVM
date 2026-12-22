@@ -20,7 +20,6 @@ public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Core.Value.Bits
 import Spec.Verifier.Layout
-import LeanVM.Guest.Source
 
 /-!
 # `decode_query_windows`, placed (`LeanVM/Guest/Program/`)

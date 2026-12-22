@@ -87,8 +87,6 @@ theorem pos : ∀ l < c.levels.length, (c.levels.getD l default).posOff +
     (if l + 1 < c.levels.length then (c.levels.getD (l + 1) default).posOff
       else osPosTotal c) := hS.2.2.2.1
 
-theorem per {l : ℕ} (hl : l < c.levels.length) : 1 ≤ sqPer (c.levels.getD l default) := hS.2.2.2.2.1 l hl
-
 theorem mid {l : ℕ} (hl : l < c.yrLevel) : (c.levels.getD l default).logCols ≤ ligColsCap :=
   hS.2.2.2.2.2.1 l hl
 

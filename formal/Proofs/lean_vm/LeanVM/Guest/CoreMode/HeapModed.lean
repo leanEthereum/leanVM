@@ -325,26 +325,13 @@ theorem preFree_of {rd : Reader} {np : ℕ} {G : HSig} (h : preFreeB np G = true
   · exact .inr (.inl ⟨p, hp, by rwa [← addrW_free (List.all_eq_true.mp h3 p hp)]⟩)
   · exact .inr (.inr ⟨p, hp, a, (runSet_free (List.all_eq_true.mp h4 p hp)).mp ha, hx⟩)
 
-/-- The frame walk's data, which no semantic obligation reads. -/
-def ffun0 : FFun :=
-  ⟨{}, 0, 0, ⟨0, [], none, [], [], [], [], [], [], [], [], [], [], [], [], []⟩, .nil, 0, [], .nil, .nil, .nil, .nil,
-    .nil, [], .nil, 1, .nil, 0⟩
-
 /-- **The core data the semantic obligations read** (`SemF`): the function, its certificate, its view of its
 callees, the semantic data, and callees of its body by any key (`ents`, which `SemF.call` speaks of). -/
 def semCf (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) (D : SemD) (ents : Exec.Trie FnId) : CFun where
-  frame := ffun0
-  X := ⟨.nil, true, [], 0, false, .nil, .nil, .nil, .leaf, .nil, ents, 0, 0, 0, []⟩
-  H := H
   fn := fn
-  d := (0, 0, [])
-  pows := .leaf
-  post := []
+  H := H
   cs := cs
-  dsp := []
-  hc := true
-  hcs := []
-  gl := []
+  ents := ents
   sm := D.sm
   xpost := D.xpost fn.id
   xpre := D.xpre fn.id
@@ -528,27 +515,6 @@ theorem postSet_sub {rd : Reader} {W : K → Prop} {G : HSig} {ws : List E}
   · exact h3 x hx
 
 /-! ## Kids of a valid node -/
-
-theorem kidsValid_get {P : Core.Program} {rd : Reader} {σ : Val} :
-    ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks → ∀ {i : ℕ} {c : Call}, cs[i]? = some c →
-      ∃ k, ks[i]? = some k ∧ k.name = c.f ∧
-        (c.taken = true → k.Valid P rd (c.args.map σ) (c.rets.map σ)) ∧
-        (c.taken = false → ∃ f σ', k = .phantom f σ')
-  | [], _, _, _, _, h => by simp at h
-  | _ :: _, [], h, _, _, _ => by simp [Tree.KidsValid] at h
-  | c :: cs, k :: ks, h, i, c', hc => by
-    simp only [Tree.KidsValid] at h
-    obtain ⟨hn, hv, hr⟩ := h
-    cases i with
-    | zero =>
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
-      subst hc
-      refine ⟨k, rfl, hn, fun ht ↦ ?_, fun ht ↦ ?_⟩
-      · rw [ite_eq_left ht] at hv; exact hv
-      · rw [ite_eq_right (by simp [ht])] at hv; exact hv.1
-    | succ i =>
-      simp only [List.getElem?_cons_succ] at hc ⊢
-      exact kidsValid_get hr hc
 
 theorem calls_at {pre rest : List Ev} {e : Ev} {c : Call} (h : e.call? = some c) :
     (calls (pre ++ e :: rest))[(calls pre).length]? = some c := by
@@ -984,17 +950,6 @@ theorem moded_of_certs (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f
     (hT : T.AllAt (kidG P hc D.vg) (NodeFacts P rd hc D csigs) [])
     (hroot : ∀ x, (certSpec P rd hc D).Pre [] T x → Memory.Written [] x) : T.Moded P :=
   Tree.moded_of_nodeOk (tree_ok hcert [] T hv hT).1 hroot
-
-/-- **A root without preconditions needs nothing**: its signature names no precondition cell, run,
-pointer fact or pointer run, and it has no semantic contract. -/
-theorem root_of_noPre {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (h1 : (hc f).sig.pre = []) (h2 : (hc f).sig.preR = []) (h3 : (hc f).sig.preP = [])
-    (h4 : (hc f).sig.prePR = []) (h5 : D.sm f = none) :
-    ∀ x, (certSpec P rd hc D).Pre [] (.node f σ bufs kids) x → Memory.Written [] x := by
-  rintro x ⟨fn, -, hx | ⟨S, hS, -⟩⟩
-  · simp [PreSet, SigSet, PtrSigSet, viewOf, viewS, h1, h2, h3, h4] at hx
-  · rw [h5] at hS
-    cases hS
 
 end Tree
 

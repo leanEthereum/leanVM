@@ -179,10 +179,6 @@ def logGTList (d : Dict) (b : ℕ) : List E → List ℕ
   | [] => []
   | x :: xs => logGTR d x b :: logGTList d b xs
 
-theorem logGTList_eq (d : Dict) (b : ℕ) : ∀ l, logGTList d b l = l.map (logGTR d · b)
-  | [] => rfl
-  | _ :: l => congrArg (_ :: ·) (logGTList_eq d b l)
-
 /-- **The lane table holds the first `256` powers** (or more): every bound of the readers'
 `logGTR`. -/
 def Lanes256 (d : Dict) : Prop := ∃ N, PowsOK d tagLanes N ∧ N ≤ 2 ^ 64 - 1 ∧ 256 ≤ N
@@ -191,7 +187,6 @@ theorem Lanes256.logGTR_eq {d : Dict} (hl : Lanes256 d) {b : ℕ} (hb : b ≤ 25
     logGTR d x b = logGTWith gLanes x b :=
   let ⟨_, hd, hN, h256⟩ := hl
   DecodeR.logGTR_eq hd hN (hb.trans h256) hb x
-
 
 /-- `B1.Main.gLog` off the table's logarithm: the exponent below `2^34`, `0` if none. -/
 def gLogR (d : Dict) (dl₀ : K → Option ℕ) (x : E) : ℕ :=

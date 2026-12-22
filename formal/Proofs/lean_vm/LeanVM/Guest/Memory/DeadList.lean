@@ -308,11 +308,6 @@ end
 
 end Canon
 
-/-- **A dead value's index is below `2^30`.** -/
-theorem deadList_idx (f : FnId) : ∀ v ∈ deadList f, v.idx < 2 ^ 30 := by
-  unfold deadList xDeadIdx lDeadIdx
-  split_ifs <;> simp
-
 section Retemp
 
 variable {D : FnId → List V}

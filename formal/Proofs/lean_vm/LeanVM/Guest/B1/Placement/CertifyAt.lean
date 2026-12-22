@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Placement.CertifyAt
 
-  `certify_placement` is complete in the uniform placed form (`CompleteAtD`): its five buffers
-  at the bump allocator's positions, the offsets' returned.
+  `certify_placement` is complete in the uniform placed form: its five buffers at the bump
+  allocator's positions, the offsets' returned.
 -/
 
 module
