@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Compares the functions of an object file assembled from an ingested program with rustc's object file.
 
-Usage: compare.py [--entry NAME]... RUSTC.o INGESTED.o
+Usage: compare.py [--entry NAME]... [--no-panic-skip] RUSTC.o INGESTED.o
 
 Both files are ELF relocatable files for AArch64 or x86-64. Every function of INGESTED.o (a symbol at the
 start of a `.text.<name>` section), other than the traps (the panic entries of `core`, which the ingested
-program replaces with a trap: `PANIC_SUFFIXES`), must be a function of RUSTC.o of the same size whose
+program replaces with a trap: `PANIC_SUFFIXES`; with `--no-panic-skip` these too, for a program that ingests their
+code), must be a function of RUSTC.o of the same size whose
 bytes and relocations are the same. Every symbol named with `--entry` must be present in INGESTED.o;
 without `--entry`, every `*_verify` entry function present in RUSTC.o must be present. A relocation is
 compared as its offset, its type, its target and its addend: a target is a function by name, or a data item
@@ -164,9 +165,13 @@ def main():
     entries = []
     allow_extern = set()
     pos = []
+    skip_panics = True
     i = 0
     while i < len(args):
-        if args[i] == "--entry" and i + 1 < len(args):
+        if args[i] == "--no-panic-skip":
+            skip_panics = False
+            i += 1
+        elif args[i] == "--entry" and i + 1 < len(args):
             entries.append(args[i + 1])
             i += 2
         elif args[i].startswith("--entry="):
@@ -198,7 +203,7 @@ def main():
     reached = set()
     compared = 0
     for name, shndx in sorted(mine_fns.items()):
-        if name.endswith(PANIC_SUFFIXES):
+        if skip_panics and name.endswith(PANIC_SUFFIXES):
             continue
         if name not in ref_fns:
             errors.append(f"{name}: not a function of {ref.path}")
