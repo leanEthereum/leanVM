@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Model.Segments.E1
-public import ProverAsm.Model.Segments.E3
+public import ProverAsm.Model.Segments.E3Facts
+public import ProverAsm.Model.Segments.Sim.Esc
 
 /-!
 # E3's links and later cells (Group L of `STEP.md`, E3-discharge)
@@ -981,19 +981,6 @@ theorem segInit_linkSym {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {
 
 /-! ## The cells a segment reaches -/
 
-omit [SharedGPowTable T] in
-/-- A predicted cell is written or unwritten, never linked: the arguments are written. -/
-theorem predCell_state {plan : Plan} {threads : Nat} {s v : WalkState T} {p : Prediction Arg}
-    {n : Nat} (hq : prep (execDriver plan) threads s (.ready p n v)) (b k : Nat) :
-    (predCell p b k).state = .written ∨ (predCell p b k).state = .unwritten := by
-  unfold predCell
-  generalize hf : List.find? _ (predArgs p b) = f
-  rcases f with _ | x
-  · exact .inr rfl
-  · left
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 (List.mem_of_find?_eq_some hf)
-    exact (prep_args hq a ha).2
-
 section Reach
 
 variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v si si' : WalkState T}
@@ -1032,18 +1019,6 @@ theorem later_facts {k : Nat} (h : Later p (bounds n (segmentCount n threads)) (
   rw [bounds_length] at hj'
   have hown := segCells_owns hq (by omega) hk
   exact ⟨owns_low hown, parLo_le (by omega) hown, by omega⟩
-
-omit [SharedGPowTable T] in
-/-- Segment `c`'s own cell is no later segment's. -/
-theorem own_not_later (Ar : Arms T) (hc : c < segmentCount n threads) {k : Nat}
-    (ho : ownIn (segOwn p (bounds n (segmentCount n threads)) c) k = true) :
-    ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k := by
-  rintro ⟨j, hj, hj', hk⟩
-  rw [bounds_length] at hj'
-  have h1 := (ownIn_segOwn hc).1 ho
-  have h2 := segCells_owns hq (by omega) hk
-  have := owns_unique Ar hq hc (by omega) h1 h2
-  omega
 
 omit [LawfulGPowTable T] in
 /-- **`hovG`**: a cell the segment entered is no later segment's, or the next segment's first
@@ -1096,7 +1071,7 @@ theorem linkEnd_not_later (Ar : Arms T)
     · exact (hlk a e he).2
   rcases hend with ho | ⟨hk, hv⟩
   · left
-    refine own_not_later hq Ar hc ?_
+    refine ownIn_not_later Ar hq hc e ?_
     have : ownIn g.2.1.own e = true := ho
     rwa [hown] at this
   · rcases overlay_not_later hq hw hab hk with h | h
@@ -1135,11 +1110,143 @@ theorem linkEnd_not_later (Ar : Arms T)
         rw [ho]; rfl
       rw [ho] at hpe
       have hpc : predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) e = o.cell := hpe.symm
-      rcases predCell_state hq ((bounds n (segmentCount n threads)).getD (c + 1) 0) e with h1 | h1
-      · exact h1
-      · rw [hpc, ← hvo] at h1; exact absurd h1 hv
+      have hnl := predCell_not_linked hq ((bounds n (segmentCount n threads)).getD (c + 1) 0) e
+      rw [hpc] at hnl ⊢
+      rw [← hvo] at hnl ⊢
+      revert hv hnl
+      cases ((toSegMem (si', g)).view e).state <;> simp
 
 end Reach
+
+/-! ## Segment `c + 1`'s predicted cells -/
+
+namespace SegMem
+
+variable {T : Type}
+
+/-- **A predicate `EscGrows` keeps is kept by every segment operation.** -/
+theorem escGrows_preserves [GPowTable T] [SharedGPowTable T] {P : SegMem T → Prop}
+    (hP : ∀ s t, s.EscGrows t → P s → P t) : Preserves (M := SegMem T) P where
+  ensure s c h := hP _ _ (ensure_escGrows s c) h
+  written s c h := by
+    show P (match s.observe c with | (x, s) => (x.state == CellState.written, s)).2
+    have := hP _ _ (observe_escGrows s c) h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  get s c h := by
+    show P (match s.observe c with | (x, s) => (x.word, s)).2
+    have := hP _ _ (observe_escGrows s c) h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  read s c h := hP _ _ (read_escGrows s c) h
+  put s c v m' h e := by cases e; exact hP _ _ (put_escGrows s c v) h
+  bump s c h := hP _ _ (bump_escGrows s c) h
+  derefCell s a b m' h e := by cases e; exact hP _ _ (derefCell_escGrows s a b) h
+  row s t h := hP _ _ (row_escGrows s t) h
+  gNote s k h := hP _ _ (gNote_escGrows s k) h
+  gGrow s k h := hP _ _ (gGrow_escGrows s k) h
+  gPow s k h := hP _ _ (gPow_escGrows s k) h
+  gLogBelow s x b h := hP _ _ (gLogBelow_escGrows s x b) h
+
+end SegMem
+
+section Held
+
+variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v s' m t si si' : WalkState T}
+  {p : Prediction Arg} {n c : Nat} {g : SegOut} {gs : List SegOut}
+
+/-- **`hheldM`**: a cell of the next segment's first frame predicted written is written in the
+merged memory with the predicted word: segment `c + 1` started with it there, its own cell,
+and kept it. -/
+theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
+      (dispatchStart plan v p n) (some (s', gs)))
+    (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
+    (hc : c < segmentCount n threads)
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g)))) {k : Nat}
+    (hk : mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true)
+    (hP : (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) k).state = .written) :
+    (m.1.cells k).state = .written ∧
+      (m.1.cells k).word = (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) k).word := by
+  set segs := segmentCount n threads with hsegs
+  set bs := bounds n segs with hbs
+  obtain ⟨hc1, hin⟩ := mergeSkip_next hc hw hk
+  have hb : bs.getD (c + 1) 0 = bound n segs (c + 1) := bounds_getD (by omega)
+  have h2 : 2 ≤ bound n segs (c + 1) := by
+    have := firstIter_le_bound n segs (c + 1)
+    simp only [firstIter] at this
+    omega
+  have hown1 : p.Owns (bound n segs (c + 1)) (bound n segs (c + 1 + 1)) k :=
+    Prediction.next_owned p h2 (bound_lt_succ (segmentCount_le n threads) hc1) hin
+  -- The predicted argument at `k`.
+  have hfind : ∃ x ∈ predArgs p (bs.getD (c + 1) 0), x.1 = k ∧
+      predCell p (bs.getD (c + 1) 0) k = x.2 := by
+    unfold predCell at hP ⊢
+    rcases hf : (predArgs p (bs.getD (c + 1) 0)).find? (·.1 == k) with _ | x
+    · rw [hf] at hP; cases hP
+    · exact ⟨x, List.mem_of_find?_eq_some hf, by simpa using List.find?_some hf, by rw [hf]; rfl⟩
+  obtain ⟨x, hx, hxk, hpx⟩ := hfind
+  rw [hpx]
+  -- Memory's cell is segment `c + 1`'s at its end.
+  have hlen : gs.length = segs := by
+    have := RunSegs.length hr
+    rw [hbs, bounds_length] at this
+    omega
+  obtain ⟨g1, hg1⟩ : ∃ g1, gs[c + 1]? = some g1 :=
+    ⟨gs[c + 1]'(by omega), List.getElem?_eq_getElem (by omega)⟩
+  obtain ⟨-, -, hget⟩ := runSegs_get hr
+  obtain ⟨si1, si1', hw1, -, -, -, -, hoff1, -⟩ := hget (c + 1) g1 hg1
+  simp only [Nat.zero_add] at hw1 hoff1
+  have hlater : Later p bs c k := ⟨c + 1, Nat.le_succ c, by rw [hbs, bounds_length]; omega,
+    .inl ((ownIn_segOwn hc1).2 hown1)⟩
+  have hm : m.1.cells k = si1'.1.cells k := by
+    rw [hrel.cellsLater k hlater]
+    refine hoff1.1 k ?_
+    rintro ⟨j, hj, hj', hkj⟩
+    have hjs : j < segs := by rw [hbs, bounds_length] at hj'; omega
+    have := owns_unique Ar hq hjs hc1 (segCells_owns hq hjs hkj) hown1
+    omega
+  rw [hm]
+  -- Segment `c + 1` started with the argument there and kept it, written.
+  have hnd : ((predArgs p (bs.getD (c + 1) 0)).map (·.1)).Nodup := by
+    have heq : (predArgs p (bs.getD (c + 1) 0)).map (·.1) =
+        (p.args.map (·.1)).map ((p.start (bs.getD (c + 1) 0)).fp + ·) := by
+      simp [predArgs, Function.comp_def]
+    rw [heq]
+    exact (prep_args_nodup hq).map fun _ _ h ↦ Nat.add_left_cancel h
+  have hlow : low ≤ x.1 := by rw [hxk]; unfold Prediction.InNext at hin; omega
+  have hstart : (segInit si1 p bs (c + 1)).1.1.cells k = x.2 := by
+    simp only [segInit, Nat.add_one_ne_zero, ↓reduceIte]
+    rw [← hxk]
+    exact foldl_setArgs_mem _ _ hnd x hx hlow
+  have hxw : x.2.state = .written := by rw [← hpx]; exact hP
+  have hkeep := segWalk_pres (P := fun y ↦ (y.mem.cells k).state = .written ∧
+      (y.mem.cells k).word = x.2.word)
+    (SegMem.escGrows_preserves fun _ _ h hp ↦
+      ⟨(h.cells k hp.1).1, (h.cells k hp.1).2.trans hp.2⟩) hw1
+    (show ((segInit si1 p bs (c + 1)).1.1.cells k).state = .written ∧
+        ((segInit si1 p bs (c + 1)).1.1.cells k).word = x.2.word from
+      by rw [hstart]; exact ⟨hxw, rfl⟩)
+  exact hkeep
+
+end Held
+
+/-! ## E2c's own links -/
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **E2c's `hl` and `hr` for the own links**: at a segment's end with `LinkSym`, an own cell with
+a link to an own cell is linked, so is the other, and the link goes back. -/
+theorem ownLinks_of_linkSym {y : SegMem T} (h : y.LinkSym) {x z : Nat}
+    (hx : y.own x = true) (hz : y.own z = true) (hxz : z ∈ y.seg.links x) :
+    (y.mem.cells x).state = .linked ∧ (y.mem.cells z).state = .linked ∧ x ∈ y.seg.links z := by
+  have hzx := h.2.2 x z hxz
+  have h1 := h.2.1 x (List.ne_nil_of_mem hxz)
+  have h2 := h.2.1 z (List.ne_nil_of_mem hzx)
+  simp only [SegMem.view, hx, hz, ↓reduceIte] at h1 h2
+  exact ⟨h1, h2, hzx⟩
 
 end
 
