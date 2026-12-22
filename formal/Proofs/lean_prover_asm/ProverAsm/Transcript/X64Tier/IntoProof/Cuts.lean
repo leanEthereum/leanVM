@@ -2,10 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.WalkCmd
-public meta import Elf.X64.Sym.Cfg.Got
-public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
-public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
 
 /-!
 # `ProverState::into_proof`'s cuts and walks
@@ -16,7 +13,8 @@ the proof's `Vec<u8>` one byte at a time, growing it through `do_reserve_and_han
 full; the second frees each opening's block through `free`'s GOT slot; a tail jump through the slot
 frees the openings' block.
 
-The cuts' regions:
+The walks from the cuts (`sym_walk`) are in the modules whose proofs read their leaves, so that
+the checks reduce the leaves' states. The cuts' regions:
 
 - 0: the frame, `fsz = 80` (the pushes, the 24-byte frame, the return slot of a call) and the
   return address; its words the saved registers, `out` at 24 and `ps` at 16;
@@ -50,9 +48,6 @@ namespace ProverAsm.Transcript.X64Tier.IntoProof
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Transcript.ProverStateIntoProof
-
--- One declaration at a time, to bound the memory of this module's kernel checks.
-set_option Elab.async false
 
 @[expose] public section
 
@@ -192,17 +187,6 @@ def c12r : Cut2 where
 
 /-- The cuts. -/
 def cuts : List Nat := [25, 31, 34, 40, 56, 19, 58, 77, 82]
-
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk w1 := run code (jumpTable code) cuts c1.i c1.S
-sym_walk w3 := run code (jumpTable code) cuts c3.i c3.S
-sym_walk w3b := run code (jumpTable code) cuts c3b.i c3b.S
-sym_walk w6 := run code (jumpTable code) cuts c6.i c6.S
-sym_walk wr := run code (jumpTable code) cuts cr.i cr.S
-sym_walk w8 := run code (jumpTable code) cuts c8.i c8.S
-sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
-sym_walk w12 := run code (jumpTable code) cuts c12.i c12.S
-sym_walk w12r := run code (jumpTable code) cuts c12r.i c12r.S
 
 end
 
