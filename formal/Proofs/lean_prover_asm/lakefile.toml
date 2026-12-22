@@ -13,6 +13,7 @@ defaultTargets = [
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
+  "ProverAsmCommitX64",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
@@ -147,6 +148,12 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `LeafHasher::hash` of the x86v3clmul tier through the cut framework (`ProverAsm/Commit/X64`).
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

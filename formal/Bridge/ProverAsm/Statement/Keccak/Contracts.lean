@@ -144,7 +144,7 @@ def leafHashStack (S : Nat) : Nat := 48 + 16584 + 8 + max (hashManyStack S) S
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Memory -/
 
@@ -155,7 +155,7 @@ def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
 
 /-- The table `t` holds its bytes at its label, apart from the stack. -/
 def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
-  BytesAt m.dmem (label t.1).toBitVec t.2 ∧ BufAt m n (label t.1).toBitVec t.2.length
+  BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2 ∧ BufAt m n (Kraken.label! t.1).toBitVec t.2.length
 
 /-- Each table of `ts` holds its bytes at its label, apart from the stack. -/
 def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
@@ -163,11 +163,11 @@ def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Pro
 
 /-- The tables' regions: each label's address and its byte count. -/
 def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
-  ts.map fun t ↦ ((label t.1).toBitVec, t.2.length)
+  ts.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
 
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
-  ∀ t ∈ ts, Apart a len (label t.1).toBitVec t.2.length
+  ∀ t ∈ ts, Apart a len (Kraken.label! t.1).toBitVec t.2.length
 
 /-- The return: the bytes outside `written` and the `n` bytes below the entry RSP are as they
 were, and the callee-saved registers and the mapped memory are kept. -/
@@ -295,20 +295,20 @@ end
 /-! ## The contracts -/
 
 /-- **`keccak_f`'s contract.** -/
-def KeccakFSpec [Host] : Prop := Spec (label keccakFSym) KeccakFPre KeccakFPost
+def KeccakFSpec [Host] : Prop := Spec (Kraken.label! keccakFSym) KeccakFPre KeccakFPost
 
 /-- **`first_nonce`'s contract.** -/
-def FirstNonceSpec [Host] : Prop := Spec (label firstNonceSym) FirstNoncePre FirstNoncePost
+def FirstNonceSpec [Host] : Prop := Spec (Kraken.label! firstNonceSym) FirstNoncePre FirstNoncePost
 
 /-- **`hash_many_from_state_uninit`'s contract**, with a scratch stack of `S` bytes for `memcpy`. -/
-def HashManySpec [Host] (S : Nat) : Prop := Spec (label hashManySym) (HashManyPre S) (HashManyPost S)
+def HashManySpec [Host] (S : Nat) : Prop := Spec (Kraken.label! hashManySym) (HashManyPre S) (HashManyPost S)
 
 /-- **`linear`'s contract.** -/
-def LinearSpec [Host] : Prop := Spec (label linearSym) LinearPre LinearPost
+def LinearSpec [Host] : Prop := Spec (Kraken.label! linearSym) LinearPre LinearPost
 
 /-- **`LeafHasher::hash`'s contract**, with a scratch stack of `S` bytes for `memset` and
 `memcpy`. -/
-def LeafHashSpec [Host] (S : Nat) : Prop := Spec (label leafHashSym) (LeafHashPre S) (LeafHashPost S)
+def LeafHashSpec [Host] (S : Nat) : Prop := Spec (Kraken.label! leafHashSym) (LeafHashPre S) (LeafHashPost S)
 
 /-- The contracts `hash_many_from_state_uninit` calls. -/
 def HashManyCallees [Host] (S : Nat) : Prop := KeccakFSpec ∧ MemcpySpec S
