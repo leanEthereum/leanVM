@@ -31,7 +31,7 @@ and `.LCPI336_5`; `1` for the others. -/
 def tableAlign (l : Label) : Nat :=
   if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0", ".LCPI648_2",
       ".LCPI660_2", ".LCPI384_0", ".LCPI384_1", ".LCPI384_3", ".LCPI384_5", ".LCPI384_7", ".LCPI336_0",
-      ".LCPI336_6", ".LCPI308_0"] then 32
+      ".LCPI336_6", ".LCPI308_0", ".LCPI311_0"] then 32
   else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5"] then 16 else 1
 

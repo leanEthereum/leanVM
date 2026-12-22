@@ -166,6 +166,13 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
+# `gkr::products_into`'s machine code against its contract (`ProverAsm/Bus/X64/ProductsInto*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusProductsInto"
+roots = []
+globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
