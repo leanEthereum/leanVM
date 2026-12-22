@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Paths
+public import LeanVM.Guest.B1.Pcs.PathT
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Pcs.Counts
 public import LeanVM.Guest.Fast.LogG
@@ -26,7 +27,6 @@ import LeanVM.Guest.Data.ValNames.«pcs_queries__L»
 import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
 import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
-import LeanVM.Guest.Data.ValNames.«pcs_path__L3_L1»
 
 /-!
 # The witness of a raw leanPCS statement, off the frames
@@ -51,13 +51,18 @@ From the statement down, each frame by its callee's index and its call's words:
   paths (`pcsWalkOf`), their openings rebuilt against the cap in memory
   (`LeanPcs.fullOpenings`, `capNode`), one a sampled query, by the query's mark (`qMark`);
 * `pcsWalkOf`, `walkedAt`: the `j`-th walked path, off the loop's frame at `g^j`: its tie, its
-  query's position, its row off its leaf's call's frame (`leafRow`), its owner off `pcs_path`'s
-  frame under a tie below the cap, and its siblings and nodes off its record's runs
-  (`walkedOf`, `recSibling`, `recNodeAbove`: `PathRecAt`, `RunAt`).
+  query's position, its row off its leaf's call's frame (`leafRow`), and the path read at its
+  `pcs_path` call's frame (`pathWitness`);
+* `pathWitness c w rd V σ q row`: the walked path of tie `c` and `w` windows at `pcs_path`'s frame
+  `σ`, in the numbering of its template (`PathT.lean`, `WalkT.lean`, `ShakeT.lean`): its owner the
+  hinted exponent under a tie below the cap's leaves, and, off the frames of the `shake_window`
+  and `shake_part` calls it made (`pathFrames`), each level's hinted sibling (`frameSibs`) and
+  the node above it (`frameNodes`), after the leaf's node. Nothing is read through a run's
+  pointer: a frame's cells are read as its values.
 
 The specializations are functions of their constants: `levelFn`, `treeFn`, `leafFn`, `queriesFn`,
-`queriesLoopFn`, `pathFn`, and the owner's value `ownerVal`; `witnessFns_canon`: each is a
-function's index.
+`queriesLoopFn`, with `pcsPathName`, `shakeWindowNames` and `shakePartNames` of the templates;
+`witnessFns_canon`: each is a function's index.
 -/
 
 @[expose] public section
@@ -112,23 +117,14 @@ def queriesLoopFn (i w : ℕ) : ℕ :=
   (if i = 0 then fn_idx% «pcs_queries__L1_L1_loop0» else fn_idx% «pcs_queries__L0_L1_loop0») +
     (w - 1)
 
-/-- `pcs_path`'s specialization at `w` windows and the tie `c`. -/
-def pathFn (w c : ℕ) : ℕ :=
-  [fn_idx% «pcs_path__L0_L1», fn_idx% «pcs_path__L0_L2», fn_idx% «pcs_path__L0_L3»,
-    fn_idx% «pcs_path__L0_L4»].getD (w - 1) 1 + c
-
-/-- The value of the hinted owner in `pcs_path`'s specialization at the tie `c`: the checks before
-its hint grow by two values a window above the one the paths part in. -/
-def ownerVal (c : ℕ) : ℕ := val% «pcs_path__L3_L1» "owner" + 2 * ((c - pcsTieLevel) / qw)
-
 /-- **The specializations the witness names are functions' indices.** -/
 theorem witnessFns_canon :
     ((List.range 2).all fun i ↦ isFunctionIndex (levelFn i) && isFunctionIndex (treeFn i) &&
         isFunctionIndex (leafFn i) &&
         (List.range' 1 pcsWindows).all fun w ↦
           isFunctionIndex (queriesFn i w) && isFunctionIndex (queriesLoopFn i w)) &&
-      ((List.range' 1 pcsWindows).all fun w ↦
-        (List.range (pcsTieLevel + qw * w)).all fun c ↦ isFunctionIndex (pathFn w c)) &&
+      pcsPathNames.all isFunctionIndex && shakeWindowNames.all isFunctionIndex &&
+      shakePartNames.all isFunctionIndex &&
       isFunctionIndex (fn_idx% «verify_lean_pcs_statement») &&
       isFunctionIndex (fn_idx% «pcs_claim_opening») && isFunctionIndex (fn_idx% «pcs_open») &&
       isFunctionIndex (fn_idx% «pcs_final») = true := by
@@ -163,32 +159,76 @@ def digestAtLanes (rd : Reader) (p : E) : Digest320 :=
 /-- Node `x` of the cap at `cap`, numbered from the root (`CapHeap`). -/
 def capNode (rd : Reader) (cap : E) (x : ℕ) : Digest320 := nodeAtOff rd cap (3 * x)
 
-/-! ## A walked path off its record -/
+/-! ## A walked path at `pcs_path`'s frame -/
 
-/-- Level `k`'s hinted sibling of the path whose record is at `rec`: block `k % QW` of the run of
-its window `k / QW` (`RunAt`). -/
-def recSibling (rd : Reader) (rec : E) (k : ℕ) : Digest320 :=
-  let run := memRead rd rec (k / qw)
-  let off := pcsBlk * (k % qw) + pcsSib
-  sibOfCells (memRead rd run off) (memRead rd run (off + 1)) (memRead rd run (off + 2))
+/-- The hinted siblings of the first `levels` levels of a `shake_window` or `shake_part` frame `σ`
+of order bits `k`: three values a level, from `shC k r` (`digestSib`). -/
+def frameSibs (k levels : ℕ) (σ : Val) : List Digest320 :=
+  (List.range levels).map fun r ↦
+    sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))
 
-/-- The node above level `k` of the path whose record is at `rec`: the block after level `k`'s in
-the run of its window (`RunAt`). -/
-def recNodeAbove (rd : Reader) (rec : E) (k : ℕ) : Digest320 :=
-  nodeAtOff rd (memRead rd rec (k / qw)) (pcsBlk * (k % qw + 1))
+/-- The node above each of those levels: the first three of the cells its `KECCAK` writes, from
+`shO k r` (`digestOdd`). -/
+def frameNodes (k levels : ℕ) (σ : Val) : List Digest320 :=
+  (List.range levels).map fun r ↦
+    nodeOfCells (σ (.n (shO k r))) (σ (.n (shO k r + 1))) (σ (.n (shO k r + 2)))
 
-/-- **A walked path of `w` windows off its record at `rec`**, its position, row, tie's number and
-owner given: the siblings of the levels its tie hashes, and its nodes, its leaf's then the node
-above each of those levels. -/
-def walkedOf (rd : Reader) (w : ℕ) (rec : E) (position : ℕ) (row : List K) (tie owner : ℕ) :
-    Walked :=
-  let hashed := (Tie.ofCode tie).hashed (qw * w)
-  { leafIndex := position
+/-- The node such a frame starts from: the three cells loaded through its parameter. -/
+def frameNodeIn (σ : Val) : Digest320 := nodeOfCells (σ (.n 1)) (σ (.n 2)) (σ (.n 3))
+
+/-- **The windows a walk from the value `k0` hashed**, `n` of them, off `pcs_path`'s frame `σ`:
+each one's order bits, the exponent of the word it dispatches on, its `QW` levels, and the frame of
+its `shake_window` call, on the leaf's node or the node above the window before, returning its
+run. -/
+def walkFrames (V : FrameMap) (σ : Val) (k0 n : ℕ) : List (ℕ × ℕ × Val) :=
+  (List.range n).map fun v ↦
+    let k := logGT (σ (.n (pwAt k0 v))) (2 ^ qw)
+    (k, qw, V (shakeWindowNames.getD k 0) [σ (pwUp ppLeaf k0 v)] [σ (.n (pwRun k0 v))])
+
+/-- **The part of a window a merged path hashed**, `d` levels below the cap's leaves, none at bit
+`0`: the selector's exponent `a`, its bits and its levels, and the frame of its `shake_part`
+call. -/
+def partFrame (V : FrameMap) (σ : Val) (d w : ℕ) : List (ℕ × ℕ × Val) :=
+  if ppB d = 0 then [] else
+    let x := ppPartV (ppB d) (ppMergeX d w)
+    let a := logGT (σ (.n x)) pcsPartArms
+    [(partBits a, partLevels a,
+      V (shakePartNames.getD a 0) [if ppI w d = 0 then σ ppLeaf else σ (.n (x + 6))]
+        [σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w)))])]
+
+/-- **The `shake_window` and `shake_part` calls of a path of tie `c` and `w` windows**, from its
+leaf up, off `pcs_path`'s frame `σ`: all its windows under the first and the cap tie, none at the
+position of the path before, else the windows below the one the paths part in and that window's
+part. -/
+def pathFrames (V : FrameMap) (σ : Val) (c w : ℕ) : List (ℕ × ℕ × Val) :=
+  if c < 2 then walkFrames V σ (ppReachK c) w
+  else if c = 2 then []
+  else walkFrames V σ (ppMergeK (c - 3)) (ppI w (c - 3)) ++ partFrame V σ (c - 3) w
+
+/-- The leaf's node as `pcs_path`'s frame `σ` holds it where the path hashes no level: the three
+cells `pcs_same` loads, or those `pcs_merge` loads at the parting level. -/
+def pathLeafNode (σ : Val) (c w : ℕ) : Digest320 :=
+  if c = 2 then
+    nodeOfCells (σ (.n (ppSameA w + 3))) (σ (.n (ppSameA w + 5))) (σ (.n (ppSameA w + 7)))
+  else
+    nodeOfCells (σ (.n (ppMergeY (c - 3) w + 1))) (σ (.n (ppMergeY (c - 3) w + 2)))
+      (σ (.n (ppMergeY (c - 3) w + 3)))
+
+/-- **The walked path of tie `c` and `w` windows at `pcs_path`'s frame `σ`**, its position `q` and
+its row given: its owner the hinted exponent under a tie below the cap's leaves, its siblings those
+its `shake_window` and `shake_part` calls were hinted, and its nodes, its leaf's then the node
+above each level it hashes. The memory is not read. -/
+noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Val) (q : ℕ)
+    (row : List K) : Walked :=
+  let fs := pathFrames V σ c w
+  { leafIndex := q
     leaf := row
-    tie := Tie.ofCode tie
-    owner := owner
-    siblings := (List.range hashed).map (recSibling rd rec)
-    nodes := nodeAtOff rd (memRead rd rec recLeaf) 0 :: (List.range hashed).map (recNodeAbove rd rec) }
+    tie := Tie.ofCode c
+    owner := if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0
+    siblings := fs.flatMap fun f ↦ frameSibs f.1 f.2.1 f.2.2
+    nodes := (match fs with
+        | [] => pathLeafNode σ c w
+        | f :: _ => frameNodeIn f.2.2) :: fs.flatMap fun f ↦ frameNodes f.1 f.2.1 f.2.2 }
 
 /-! ## A walked path off the frames -/
 
@@ -203,22 +243,19 @@ def leafRow (i : ℕ) (σ : Val) : List K :=
 
 /-- **The `j`-th walked path of level `i`, of `w` windows**, off the frames: the loop's frame at
 `g^j` on its other arguments `la`, the tie it dispatches on, its query's position, its row off its
-leaf's call's frame, its owner off its `pcs_path` call's frame under a tie below the cap's leaves,
-and its record in `links` (`walkedOf`). -/
+leaf's call's frame, and the path at its `pcs_path` call's frame (`pathWitness`), on its leaf, its
+record and the one before in `links`, and the cap's leaves. -/
 noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ) (links eqw tabs leaves reached : E)
     (la : List E) (j : ℕ) : Walked :=
   let σ := V (queriesLoopFn i w) (gen ^ j :: la) []
   let query := σ (.n (valf% «pcs_queries» «_loop0» "query"))
   let leaf := σ (.n (valf% «pcs_queries» «_loop0» "leaf"))
   let tie := logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies
-  let prec := pathRecPtr links j
-  let owner := if pcsTieLevel ≤ tie then
-      Main.gLog (V (pathFn w tie)
-        [leaf, prec, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves, reached] [0]
-        (.n (ownerVal tie)))
-    else 0
-  walkedOf rd w prec (kToNat ((memRead rd query 0).limb 0)) (leafRow i (V (leafFn i) [eqw, query] [leaf]))
-    tie owner
+  pathWitness tie w rd V
+    (V (pcsPathName tie w)
+      [leaf, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves, reached]
+      [0])
+    (kToNat ((memRead rd query 0).limb 0)) (leafRow i (V (leafFn i) [eqw, query] [leaf]))
 
 /-! ## A level's phase -/
 
