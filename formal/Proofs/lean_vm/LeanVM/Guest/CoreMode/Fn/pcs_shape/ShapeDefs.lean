@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Records
+public import LeanVM.Guest.B1.Pcs.ShapeFn
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.Data.NameStrings
 public meta import LeanVM.Guest.CoreRef
@@ -37,16 +38,9 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- `pcs_shape`'s specializations, by `n - PCS_MIN_VARIABLES`, as `pcs_open` dispatches on them. -/
-def shapeFns : List FnId :=
-  [fn_idx% «pcs_shape__L0», fn_idx% «pcs_shape__L1», fn_idx% «pcs_shape__L2», fn_idx% «pcs_shape__L3»,
-    fn_idx% «pcs_shape__L4», fn_idx% «pcs_shape__L5», fn_idx% «pcs_shape__L6», fn_idx% «pcs_shape__L7»,
-    fn_idx% «pcs_shape__L8», fn_idx% «pcs_shape__L9», fn_idx% «pcs_shape__L10», fn_idx% «pcs_shape__L11»,
-    fn_idx% «pcs_shape__L12», fn_idx% «pcs_shape__L13», fn_idx% «pcs_shape__L14», fn_idx% «pcs_shape__L15»,
-    fn_idx% «pcs_shape__L16»]
-
 /-- **`pcs_shape`'s meaning**: specialization `i` leaves the record of `2^(PCS_MIN_VARIABLES + i)` words at its
-argument. The base of the family, proved with `pcs_shape`'s body (`B1/Pcs/ShapeFn.lean`'s `pcs_shape_sound`). -/
+argument (`B1.Pcs.shapeFns`, by `n - PCS_MIN_VARIABLES`, as `pcs_open` dispatches on them). The base of the
+family: `B1/Pcs/ShapeFn.lean`'s `pcs_shape_sound` (`Sound.lean`'s `shapeSound`). -/
 def ShapeSound : Prop :=
   ∀ i < shapeFns.length, ∀ (rd : Reader) (shape : E) (rets : List E),
     coreProgram.Rel rd (shapeFns.getD i 0) [shape] rets → ShapeAt rd shape (pcsMinVars + i)

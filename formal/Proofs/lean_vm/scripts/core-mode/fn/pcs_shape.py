@@ -163,3 +163,9 @@ def row_fam(k, r):
         if all(eval_res([(v, _at(row_fields(n, l), c)) for v, c in vals], r) for n, l in rows_of(kind)):
             return True
     return False
+
+
+def fam(k, r):
+    """A residual of the rows family of `k` (`CoreMode.Own.pcs_shape.fams`): the function is one of `RowData.lean`'s
+    `rows`, and `r` holds at every row of its kind."""
+    return row_fam(k, r)
