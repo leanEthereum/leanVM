@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUni
 /-!
 # The second round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
 
-The last 251 instructions of `.LBB169_66` (`blkB`): the column parities of the first round's
+The loop's last 251 instructions (`blkB`): the column parities of the first round's
 output, θ, ρ and π, χ and ι with the round constant at offset `16 * k + 8`, the parities of its own
 output into `parReg` for the next iteration, then `RCX += 16` and the loop's branch. `startB k`
 has the lanes where the first round leaves them (`outLoc`); the registers that also hold a stored
@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 @[expose] public section
 
 /-- The loop's second round: its instructions after the first 191. -/
-def blkB : List Directive := b51.drop 191
+def blkB : List Directive := loopBlk.drop 191
 
 /-- The second round's start in iteration `k`. -/
 def startB (k : Nat) : SState :=
@@ -42,7 +42,7 @@ def startB (k : Nat) : SState :=
     |>.setVReg .mm11 (slotL 0) |>.setVReg .mm5 (slotL 512)
 
 /-- The loop's branch after iteration `k`: back to its head unless `k = 10`. -/
-def exitB (k : Nat) : Exit := .cond (.lit (k != 10)) ".LLanesHashManyFromStateUninit_66"
+def exitB (k : Nat) : Exit := .cond (.lit (k != 10)) loopLabel
 
 end
 
@@ -159,17 +159,17 @@ executor computed, and branches as `exitB k`. -/
 public theorem specB [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 11) {env : Env}
     (hwf : env.WFRo) {m : MachineData} (hm : Match env (startB k) m) :
     Eventually (step1 Host.exe) (fun st => Match env (outB k) st.data ∧
-      PcOk env (exitB k) (Host.addrOf (p + b51Offset + 191 + blkB.length)) st)
-      ⟨m, Host.addrOf (p + b51Offset + 191)⟩ := by
-  have hb : blkB.IsInfixAt code (b51Offset + 191) := by
-    have := b51_in_code
-    rw [← List.take_append_drop 191 b51] at this
+      PcOk env (exitB k) (Host.addrOf (p + loopOff + 191 + blkB.length)) st)
+      ⟨m, Host.addrOf (p + loopOff + 191)⟩ := by
+  have hb : blkB.IsInfixAt code (loopOff + 191) := by
+    have := loopBlk_in_code
+    rw [← List.take_append_drop 191 loopBlk] at this
     have h2 := this.append.2
-    rwa [List.length_take, Nat.min_eq_left (by rw [b51_length]; decide)] at h2
+    rwa [List.length_take, Nat.min_eq_left (by rw [loopBlk_length]; decide)] at h2
   have hne : blkB ≠ [] := by
     intro h
     have h' := congrArg List.length h
-    rw [blkB, List.length_drop, b51_length] at h'
+    rw [blkB, List.length_drop, loopBlk_length] at h'
     exact absurd h' (by decide)
   have := exec_sound_ro (hb.trans hp.1 hne) (runB k hk) hwf (fun _ h => nomatch h) hm
   simpa only [Nat.add_assoc] using this

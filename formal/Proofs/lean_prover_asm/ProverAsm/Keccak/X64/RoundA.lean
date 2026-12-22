@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUni
 /-!
 # The first round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
 
-The first 191 instructions of `.LBB169_66` (`blkA`): θ from the column parities in `parReg`, ρ
+The loop's first 191 instructions (`blkA`): θ from the column parities in `parReg`, ρ
 and π, χ and ι, the round constant broadcast from offset `16 * k` of rustc's table. `startA k` is
 the loop's head in iteration `k < 11` (`Layout.base`), the lanes at `inLoc`.
 
@@ -29,8 +29,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
 
-/-- The loop's first round: the first 191 instructions of `.LBB169_66`. -/
-def blkA : List Directive := b51.take 191
+/-- The loop's first round: the loop's first 191 instructions. -/
+def blkA : List Directive := loopBlk.take 191
 
 /-- The loop's head in iteration `k`. -/
 def startA (k : Nat) : SState :=
@@ -114,10 +114,10 @@ executor computed, at the block's end. -/
 public theorem specA [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 11) {env : Env}
     (hwf : env.WFRo) {m : MachineData} (hm : Match env (startA k) m) :
     Eventually (step1 Host.exe) (fun st => Match env (outA k) st.data ∧
-      st.pc = Host.addrOf (p + b51Offset + blkA.length)) ⟨m, Host.addrOf (p + b51Offset)⟩ := by
-  have hb : blkA.IsInfixAt code b51Offset := by
-    have := b51_in_code
-    rw [← List.take_append_drop 191 b51] at this
+      st.pc = Host.addrOf (p + loopOff + blkA.length)) ⟨m, Host.addrOf (p + loopOff)⟩ := by
+  have hb : blkA.IsInfixAt code loopOff := by
+    have := loopBlk_in_code
+    rw [← List.take_append_drop 191 loopBlk] at this
     exact this.append.1
   exact NativeRustcX64.Eventually.mono
     (exec_sound_ro (hb.trans hp.1 (by decide)) (runA k hk) hwf (fun _ h => nomatch h) hm)
