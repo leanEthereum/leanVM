@@ -142,7 +142,8 @@ theorem levelVal_lanes (rd : Reader) (W : LevelWords) :
     challengeLanesOk_of_vals (by rw [H 103 (by omega)]; rfl) fun i hi ↦ by
       rw [H (115 + i) (by omega), H 102 (by omega), H 103 (by omega)]
       interval_cases i <;> rfl
-  exact challengeLanesT_values (S := W.Q) hcl ((H 102 (by omega)).trans rfl) ((H 103 (by omega)).trans rfl)
+  exact challengeLanesT_values (S := W.Q) hcl ((H 102 (by omega)).trans rfl)
+    ((H 103 (by omega)).trans rfl)
 
 /-- **The honest valuation's values.** -/
 theorem levelVal_at (rd : Reader) (W : LevelWords) : LevelValAt (levelVal rd W) W where
