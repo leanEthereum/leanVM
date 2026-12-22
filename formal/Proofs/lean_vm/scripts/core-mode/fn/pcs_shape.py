@@ -69,7 +69,8 @@ def rows_of(kind):
     out = []
     for n in range(_C('PCS_MIN_VARIABLES'), _C('PCS_MAX_VARIABLES') + 1):
         L = levels_of(n)
-        ls = [[0], list(range(L)), list(range(_sub(L, 1))), [_sub(L, 1)], [0], list(range(1, 1 + _sub(L, 2)))]
+        ls = [[0], list(range(L)), list(range(_sub(L, 1))), [_sub(L, 1)], [0], list(range(1, 1 + _sub(L, 2))),
+              list(range(1, 1 + _sub(L, 1)))]
         out += [(n, l) for l in (ls[kind] if kind < len(ls) else [])]
     return out
 

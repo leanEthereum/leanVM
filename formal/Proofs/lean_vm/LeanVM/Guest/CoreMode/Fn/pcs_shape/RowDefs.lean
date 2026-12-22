@@ -22,7 +22,7 @@ holds at every honest instance when it holds at every row.
 
 * `rowFields n l`: the fields of row `(n, l)`, by code (the list's index), read from the tables.
 * `rowsOf kind`: the rows a function can be at, by kind: `0` a size alone (level `0`), `1` every level, `2` the
-  levels before the final one, `3` the final level, `4` level `0`, `5` the levels between the first and the final.
+  levels before the final one, `3` the final level, `4` level `0`, `5` the levels between the first and the final, `6` the levels after the first.
 * `evalRes env r`: a residual `r` at an assignment `env` of exponents to value numbers. An index is a number, a
   listed value or a monomial of listed values. A cell is compared with a run's base through the listed values'
   exponents, the other bases equal.
@@ -91,7 +91,7 @@ noncomputable def field (n l code : ℕ) : ℕ := elemR (rowFields n l) code 0
 /-- The levels of size `n` a function of kind `kind` can be at. -/
 noncomputable def levelsAt (kind n : ℕ) : List ℕ :=
   elemR [[0], List.range (levelsOf n), List.range (Nat.sub (levelsOf n) 1), [Nat.sub (levelsOf n) 1], [0],
-    List.range' 1 (Nat.sub (levelsOf n) 2)] kind []
+    List.range' 1 (Nat.sub (levelsOf n) 2), List.range' 1 (Nat.sub (levelsOf n) 1)] kind []
 
 /-- **The rows of a kind**, over the sizes from `PCS_MIN_VARIABLES` to `PCS_MAX_VARIABLES`. -/
 noncomputable def rowsOf (kind : ℕ) : List (ℕ × ℕ) :=

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
+public import LeanVM.Guest.CoreMode.Fam.TermDefs
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.EndExecW
@@ -18,7 +20,6 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
 import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Value.Bits
-import Mathlib.Tactic.Tauto
 import Mathlib.Tactic.Ring
 
 /-!
@@ -179,18 +180,23 @@ theorem LevelAt.shape {ls : E} {n l : ℕ} (h : LevelAt rd ls n l) :
 
 theorem levelShape_q {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
     LoadHolds rd ls lsQ (gen ^ levelQueries n l) := by
-  unfold LevelShapeAt at h
-  tauto
+  obtain ⟨h, -⟩ := h
+  exact h
+
+/-- The cells of a level past its pair, whose count the guest's record fixes. -/
+theorem levelShape_rest {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
+    LoadHolds rd ls lsW (gen ^ (levelWindows n l - 1)) ∧
+      LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := by
+  obtain ⟨-, -, -, -, -, -, h⟩ := h
+  first
+    | exact ⟨h.1, h.2.1⟩
+    | exact ⟨h.2.1, h.2.2.1⟩
 
 theorem levelShape_cap {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
-    LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := by
-  unfold LevelShapeAt at h
-  tauto
+    LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := (levelShape_rest h).2
 
 theorem levelShape_w {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
-    LoadHolds rd ls lsW (gen ^ (levelWindows n l - 1)) := by
-  unfold LevelShapeAt at h
-  tauto
+    LoadHolds rd ls lsW (gen ^ (levelWindows n l - 1)) := (levelShape_rest h).1
 
 /-- The levels of a size the guest opens: at least two, at most six. -/
 theorem SizeAt.levels {shape : E} {n : ℕ} (h : SizeAt rd shape n) : 2 ≤ levelCount n ∧ levelCount n ≤ 6 := by
@@ -217,7 +223,7 @@ structure KidCtx (r : Ref) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es :
   hfI : coreProgram.find? fI = some fnI
   hw : walk σI fnI.body = .ret es vs
   hh : ∀ e ∈ es, e.Holds r.img.read σI
-  hci : ∃ i, (calls es)[i]? = some c
+  hci : ∃ i : ℕ, (calls es)[i]? = some c
   hname : J.t.name = c.f
   hval : c.taken = true → J.t.Valid coreProgram r.img.read (c.args.map σI) (c.rets.map σI)
   hph : c.taken = false → ∃ g σ', J.t = .phantom g σ'
