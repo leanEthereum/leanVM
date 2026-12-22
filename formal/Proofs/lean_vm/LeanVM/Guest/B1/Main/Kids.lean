@@ -492,7 +492,8 @@ structure KidRec where
 /-- **A child's list rebuilt in a region**: `n` entries of `nc` cells, entry `j` at slot `o j`
 of the table at `table`, below the region's size `limit`, its coverage slot `region · g^(o j)`
 holding the list's first mark `base` along a gap walk (`mono`, the slots increasing), else
-`base · g^j`; the entries' cells `cells`, their digest `(d0, d1)`, their top limbs zero. -/
+`base · g^j`; the entries' cells `cells`, their digest `(d0, d1)`, their top limbs zero, and a
+leanPCS entry's padding lane zero (`EntryPadZero`). -/
 structure KidList (nc : ℕ) (rd : Reader) (table region base limit : E) (n : ℕ) (mono : Bool)
     (o : ℕ → ℕ) (cells : List E) (d0 d1 : E) : Prop where
   len : cells.length = nc * n
@@ -502,6 +503,8 @@ structure KidList (nc : ℕ) (rd : Reader) (table region base limit : E) (n : �
   mono : mono = true → ∀ i j, i < j → j < n → o i < o j
   dig : [d0, d1] = digestCells (keccak256 (cellsBytes cells))
   tops : ∀ x ∈ cells, x.limb 2 = 0
+  /-- A leanPCS list's entries hold nothing past their fifth lane (`child_claims`' check). -/
+  pad : EntryPadZero nc n cells
 
 /-- **What child `c` establishes.** -/
 structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : Prop where
@@ -542,8 +545,8 @@ theorem kidList_of_out {nc : ℕ} {rd : Reader} {table region base limit d0 d1 :
     (h : ChildListOut nc rd table region base limit n [d0, d1]) :
     ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E),
       KidList nc rd table region base limit n mono o cells d0 d1 := by
-  obtain ⟨mono, o, cells, hl, hmono, hrec, hdig, htop⟩ := h
-  exact ⟨mono, o, cells, hl, hrec, hmono, hdig, htop⟩
+  obtain ⟨mono, o, cells, hl, hmono, hrec, hdig, htop, hpad⟩ := h
+  exact ⟨mono, o, cells, hl, hrec, hmono, hdig, htop, hpad⟩
 
 /-- **Each child's records**, given `child_claim_list_digest`'s statement. -/
 theorem kid_rec {rd : Reader} (hm : MemOk rd)

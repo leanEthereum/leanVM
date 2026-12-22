@@ -28,9 +28,12 @@ The final level of leanPCS's opening checks every query's row against the final 
 * `pcs_final_scaled(msg, hs, yr)` writes at `hs` the polynomial's `2^yr` coefficients, coefficient
   `c` times the normalizers of the basis elements whose bits `c` has (`hsNorm`), a product of the
   table's inverses folded into one constant. `scaledBody yr` is its body, a template over `yr`
-  (`scaledTable_ok`); `MeaningFinalScaled yr`; **`pcs_final_scaled_sound`**.
+  (`scaledTable_ok`); `MeaningFinalScaled yr`; **`pcs_final_scaled_sound`**, and its converse
+  **`pcs_final_scaled_complete`** on a memory that holds both copies (`scaledVals`, the honest
+  values): together `pcs_final_scaled_holds`.
 * `pcs_final_folds(queries, hs, n_g, yr)` calls `final_folds__L{yr}`: every query's fold is the
-  scaled polynomial's value at its position (`MeaningFinalFolds`). **`pcs_final_folds_sound`**.
+  scaled polynomial's value at its position (`MeaningFinalFolds`). **`pcs_final_folds_sound`**;
+  `pcs_final_folds_complete`: it holds where its `final_folds` does.
 * **`final_check`**: together, on the polynomial `fold` at `msg`, a query at the position `q` has
   the fold `novelEval fold (subspaceAt yr (K.ofBits q))`, what the verifier requires.
 -/
@@ -140,6 +143,89 @@ theorem pcs_final_scaled_sound : ∀ e ∈ scaledTable, ∀ (rd : Reader) (args 
   rwa [word0_ofK, ofBits_hsScale_norm (vanish_cols e.1 (by have := (scaledTable_yr e he).2; omega))
     (Nat.le_succ _), show K.ofBits 1 = 1 from rfl, one_mul] at hs
 
+/-- The honest values of the steps from the coefficient `c`, `f` of them left: the coefficient
+`v c`, and where its scale is not `1` the scale and their product; then the returned `0`. -/
+def scaledVals (vo yr : ℕ) (v : ℕ → E) : ℕ → ℕ → List E
+  | 0, _ => [0]
+  | f + 1, c =>
+    if hsScale vo yr c 1 = 1 then v c :: scaledVals vo yr v f (c + 1)
+    else v c :: word (hsScale vo yr c 1) 0 :: v c * word (hsScale vo yr c 1) 0 ::
+      scaledVals vo yr v f (c + 1)
+
+/-- **The steps hold on an honest memory**: where each coefficient `v j` from `c` on is at the
+first parameter and its scaled copy at the second, at a valuation holding the honest values from
+`k` on, and `0` is returned. -/
+theorem scaledSteps_complete {C : CallRel} {rd : Reader} (vo yr : ℕ) (v : ℕ → E) {σ : Val} :
+    ∀ (f c k : ℕ),
+      (∀ j, c ≤ j → j < c + f → LoadHolds rd (σ (.n 0)) j (v j) ∧
+        LoadHolds rd (σ (.n 1)) j (v j * word (hsScale vo yr j 1) 0)) →
+      (∀ i < (scaledVals vo yr v f c).length,
+        σ (.n (k + i)) = (scaledVals vo yr v f c).getD i 0) →
+      Stmt.HoldsList C rd σ (scaledSteps vo yr f c k) False fun rs ↦ rs = [0]
+  | 0, c, k, _, hσ => by
+    have h0 : σ (.n k) = 0 := hσ 0 (by simp [scaledVals])
+    simp only [scaledSteps, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
+    exact ⟨by rw [h0, word_zero], by rw [h0]⟩
+  | f + 1, c, k, hl, hσ => by
+    obtain ⟨la, lb⟩ := hl c le_rfl (by omega)
+    have hrest : ∀ j, c + 1 ≤ j → j < c + 1 + f → LoadHolds rd (σ (.n 0)) j (v j) ∧
+        LoadHolds rd (σ (.n 1)) j (v j * word (hsScale vo yr j 1) 0) :=
+      fun j h1 h2 ↦ hl j (by omega) (by omega)
+    unfold scaledSteps
+    unfold scaledVals at hσ
+    by_cases hone : hsScale vo yr c 1 = 1
+    · simp only [hone, ↓reduceIte, List.length_cons] at hσ ⊢
+      have h0 : σ (.n k) = v c := hσ 0 (by omega)
+      rw [hone, word_one, mul_one] at lb
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+      refine ⟨by rw [h0]; exact la, by rw [h0]; exact lb,
+        scaledSteps_complete vo yr v f (c + 1) (k + 1) hrest fun i hi ↦ ?_⟩
+      have := hσ (i + 1) (by omega)
+      rwa [List.getD_cons_succ, show k + (i + 1) = k + 1 + i by omega] at this
+    · simp only [hone, ↓reduceIte, List.length_cons] at hσ ⊢
+      have h0 : σ (.n k) = v c := hσ 0 (by omega)
+      have h1 : σ (.n (k + 1)) = word (hsScale vo yr c 1) 0 := hσ 1 (by omega)
+      have h2 : σ (.n (k + 2)) = v c * word (hsScale vo yr c 1) 0 := hσ 2 (by omega)
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+      refine ⟨by rw [h0]; exact la, h1, by rw [h2, h0, h1], by rw [h2]; exact lb,
+        scaledSteps_complete vo yr v f (c + 1) (k + 3) hrest fun i hi ↦ ?_⟩
+      have := hσ (i + 3) (by omega)
+      rwa [List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ,
+        show k + (i + 3) = k + 3 + i by omega] at this
+
+/-- **`pcs_final_scaled` is complete**, at every specialization: on a memory holding the
+coefficients `v c` at `msg` and each times its normalizer at `hs`, it returns `0`. -/
+theorem pcs_final_scaled_complete : ∀ e ∈ scaledTable, ∀ (rd : Reader) {msg hs : E} (v : ℕ → E),
+    (∀ c < 2 ^ e.1, LoadHolds rd msg c (v c) ∧
+      LoadHolds rd hs c (v c * ofK (hsNorm e.1 e.1 c))) →
+    coreProgram.Rel rd e.2 [msg, hs] [0] := by
+  intro e he rd msg hs v hl
+  obtain ⟨fn, hfind, hps, hbody⟩ := scaledTable_ok e he
+  have hvan := vanish_cols e.1 (by have := (scaledTable_yr e he).2; omega)
+  rw [rel_iff_fnSem hfind]
+  refine ⟨Val.ofArgs (msg :: hs :: scaledVals (lrVo e.1) e.1 v (2 ^ e.1) 0), by rw [hps]; rfl, ?_⟩
+  rw [hbody, scaledBody]
+  refine scaledSteps_complete (lrVo e.1) e.1 v (2 ^ e.1) 0 2 (fun j _ hj ↦ ?_) fun i _ ↦ ?_
+  · obtain ⟨la, lb⟩ := hl j (by omega)
+    refine ⟨la, ?_⟩
+    rw [word0_ofK, ofBits_hsScale_norm hvan (Nat.le_succ _), show K.ofBits 1 = 1 from rfl,
+      one_mul]
+    exact lb
+  · rw [ofArgs_n, Nat.add_comm, List.getD_cons_succ, List.getD_cons_succ]
+
+open Classical in
+/-- **`pcs_final_scaled`'s core IR is its meaning**, at every specialization. -/
+theorem pcs_final_scaled_holds : ∀ e ∈ scaledTable, ∀ (rd : Reader) (args rets : List E),
+    coreProgram.Rel rd e.2 args rets ↔ MeaningFinalScaled e.1 rd args rets := by
+  intro e he rd args rets
+  refine ⟨pcs_final_scaled_sound e he rd args rets, fun h ↦ ?_⟩
+  rcases args with _ | ⟨msg, _ | ⟨hs, _ | ⟨_, _⟩⟩⟩ <;> try exact h.elim
+  obtain ⟨rfl, hc⟩ := h
+  exact pcs_final_scaled_complete e he rd
+    (fun c ↦ if h : c < 2 ^ e.1 then (hc c h).choose else 0) fun c h ↦ by
+      rw [dite_eq_left h]
+      exact (hc c h).choose_spec
+
 /-! ## `pcs_final_folds` -/
 
 /-- **`pcs_final_folds`'s body**: `final_folds` at its variables, then `0` returned. -/
@@ -190,6 +276,19 @@ theorem pcs_final_folds_sound : ∀ e ∈ finalFoldsTable, ∀ (rd : Reader) (ar
   rw [← ht1] at hcall
   have := ff_sound (ffTable_ok t ht).1 (ffTable_ok t ht).2 (by rw [ht2]; exact hyr) hcall
   rwa [ht2] at this
+
+/-- **`pcs_final_folds` is complete**, at every specialization: it holds where its `final_folds`
+does, and returns `0`. -/
+theorem pcs_final_folds_complete : ∀ e ∈ finalFoldsTable, ∀ (rd : Reader) {queries hs ng : E},
+    coreProgram.Rel rd e.2.2 [queries, hs, ng] [] →
+    coreProgram.Rel rd e.2.1 [queries, hs, ng] [0] := by
+  intro e he rd queries hs ng h
+  obtain ⟨fn, hfind, hps, hbody⟩ := finalFoldsTable_ok e he
+  rw [rel_iff_fnSem hfind]
+  refine ⟨Val.ofArgs [queries, hs, ng, 0], by rw [hps]; rfl, ?_⟩
+  rw [hbody]
+  simp only [finalFoldsBody, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
+  exact ⟨h, word_zero.symm, rfl⟩
 
 /-! ## The final check -/
 

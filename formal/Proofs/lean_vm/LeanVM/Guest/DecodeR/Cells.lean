@@ -85,6 +85,16 @@ structure CellTabs where
   l0Row : Array ℕ
   l0Rows : Array ℕ
   oqFnFirst : Array ℕ
+  pcsWords : Array ℕ
+  pcsLevelWords : Array ℕ
+  pcsTreeWords : Array ℕ
+  pcsQueriesWords : Array ℕ
+  pcsLoopWords : Array ℕ
+  pcsLeaf0Row : Array ℕ
+  pcsLeaf1Row : Array ℕ
+  pcsPathWords : Array ℕ
+  pcsWindowWords : Array ℕ
+  pcsPartWords : Array ℕ
 
 /-- **The sites' packed cells**, built from the literals. -/
 def cellTabs : CellTabs :=
@@ -94,7 +104,10 @@ def cellTabs : CellTabs :=
     osCallWordsCells.toArray, lqWordsCells.toArray, oqFnOddCells.toArray, oqFnSibsCells.toArray,
     oqFnArgsCells.toArray, oqLoopL0Cells.toArray, oqLoopHeadsCells.toArray,
     oqLoopRowsCells.toArray, oqLoopSibsCells.toArray, l0RowCellsCells.toArray,
-    l0RowsCellsCells.toArray, oqFnFirstCells.toArray⟩
+    l0RowsCellsCells.toArray, oqFnFirstCells.toArray, pcsWordsCells.toArray,
+    pcsLevelWordsCells.toArray, pcsTreeWordsCells.toArray, pcsQueriesWordsCells.toArray,
+    pcsLoopWordsCells.toArray, pcsLeaf0RowCells.toArray, pcsLeaf1RowCells.toArray,
+    pcsPathWordsCells.toArray, pcsWindowWordsCells.toArray, pcsPartWordsCells.toArray⟩
 
 /-- **A site's cell `k`**: its number `k / 4`, shifted and masked (`Sites.cell`). -/
 def siteAt (a : Array ℕ) (k : ℕ) : ℕ := a.getD (k / 4) 0 >>> (16 * (k % 4)) &&& 65535
@@ -363,6 +376,89 @@ theorem l0Rows_at {z q j : ℕ} (hz : z < 64) (hq : q < 2) (hj : j < 64) :
   simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 end Whir
+
+/-! ## leanPCS's sites -/
+
+section Pcs
+
+open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
+
+/-- Read `t` of `pcsWordsList`, at its cell. -/
+theorem pcsWords_at {t : ℕ} (ht : t < pcsWordsList.length) :
+    siteAt cellTabs.pcsWords t =
+      cellOf (pcsWordsList.getD t (0, 0)).1 (pcsWordsList.getD t (0, 0)).2 := by
+  refine (siteAt_pts (pcsWords_ok conts) ht).trans ?_
+  rw [getN_eq]
+
+/-- Word `t` of `pcs_level`'s specialization of level `i`. -/
+theorem pcsLevelWords_at {i t : ℕ} (hi : i < 2) (ht : t < 4) :
+    siteAt cellTabs.pcsLevelWords (i * 4 + t) = cellOf (levelFn i) (pcsLevelVals.getD t 0) := by
+  refine (siteAt_rows (pcsLevelWords_ok conts) hi ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
+/-- Word `t` of `pcs_tree`'s specialization of level `i`. -/
+theorem pcsTreeWords_at {i t : ℕ} (hi : i < 2) (ht : t < 3) :
+    siteAt cellTabs.pcsTreeWords (i * 3 + t) = cellOf (treeFn i) (pcsTreeVals.getD t 0) := by
+  refine (siteAt_rows (pcsTreeWords_ok conts) hi ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
+/-- Word `t` of `pcs_queries`' specialization of level `i` at `w` windows. -/
+theorem pcsQueriesWords_at {i w t : ℕ} (hi : i < 2) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (ht : t < 2) :
+    siteAt cellTabs.pcsQueriesWords ((i * 4 + (w - 1)) * 2 + t) =
+      cellOf (queriesFn i w) (pcsQueriesVals.getD t 0) := by
+  obtain ⟨h3, h4⟩ := key_div (j := i) (ci := w - 1) (M := 4) (by omega)
+  refine (siteAt_rows (pcsQueriesWords_ok conts) (key_lt hi (by omega)) ht).trans ?_
+  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  rw [show w - 1 + 1 = w by omega]
+
+/-- Word `t` of the loop of `pcs_queries`' specialization of level `i` at `w` windows. -/
+theorem pcsLoopWords_at {i w t : ℕ} (hi : i < 2) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (ht : t < 3) :
+    siteAt cellTabs.pcsLoopWords ((i * 4 + (w - 1)) * 3 + t) =
+      cellOf (queriesLoopFn i w) (pcsLoopVals.getD t 0) := by
+  obtain ⟨h3, h4⟩ := key_div (j := i) (ci := w - 1) (M := 4) (by omega)
+  refine (siteAt_rows (pcsLoopWords_ok conts) (key_lt hi (by omega)) ht).trans ?_
+  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  rw [show w - 1 + 1 = w by omega]
+
+/-- Word `t` of the row in `pcs_leaf0`'s frame. -/
+theorem pcsLeaf0Row_at {t : ℕ} (ht : t < pcsLanes0) :
+    siteAt cellTabs.pcsLeaf0Row t = cellOf (leafFn 0) (leafRowVal 0 + t) :=
+  siteAt_line (pcsLeaf0Row_ok conts) ht
+
+/-- Cell `t` of the row in `pcs_leaf1`'s frame. -/
+theorem pcsLeaf1Row_at {t : ℕ} (ht : t < pcsRowCells) :
+    siteAt cellTabs.pcsLeaf1Row t = cellOf (leafFn 1) (leafRowVal 1 + t) :=
+  siteAt_line (pcsLeaf1Row_ok conts) ht
+
+/-- Word `t` of `pcs_path`'s specialization at the tie `c` and `w` windows (`pcsPathVal`). -/
+theorem pcsPathWords_at {c w t : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
+    (ht : t < pcsPathReads) :
+    siteAt cellTabs.pcsPathWords (ppPlace c w * pcsPathReads + t) =
+      cellOf (pcsPathName c w) (pcsPathVal c w t) := by
+  obtain ⟨hi, hs⟩ := ppPlace_shape w hw1 hw4 c hc
+  refine (siteAt_rows (pcsPathWords_ok conts) (show ppPlace c w < pcsPathNames.length from hi)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, hs, pcsPathVals,
+    List.getD_map_range _ ht]
+  rfl
+
+/-- Word `t` of `shake_window__L{k}`'s frame (`pcsShakeVal`). -/
+theorem pcsWindowWords_at {k t : ℕ} (hk : k < 64) (ht : t < pcsShakeReads) :
+    siteAt cellTabs.pcsWindowWords (k * pcsShakeReads + t) =
+      cellOf (shakeWindowNames.getD k 0) (pcsShakeVal k qw t) := by
+  refine (siteAt_rows (pcsWindowWords_ok conts) (show k < shakeWindowNames.length from hk)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, pcsShakeVals, List.getD_map_range _ ht]
+
+/-- Word `t` of `shake_part__L{a}`'s frame (`pcsShakeVal`). -/
+theorem pcsPartWords_at {a t : ℕ} (ha : a < 62) (ht : t < pcsShakeReads) :
+    siteAt cellTabs.pcsPartWords (a * pcsShakeReads + t) =
+      cellOf (shakePartNames.getD a 0) (pcsShakeVal (partBits a) (partLevels a) t) := by
+  refine (siteAt_rows (pcsPartWords_ok conts) (show a < shakePartNames.length from ha)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, pcsShakeVals, List.getD_map_range _ ht]
+
+end Pcs
 
 end
 

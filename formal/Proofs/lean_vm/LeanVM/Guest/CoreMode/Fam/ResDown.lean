@@ -265,6 +265,30 @@ theorem rcExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp,
   rw [Bool.and_eq_true] at he ⊢
   exact ⟨he.1, any_sub hs he.2⟩
 
+/-- `mulExpS` over a sub-spine holds over the spine. -/
+theorem mulExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.mulExpS v lo hi sp = true) : CoreMode.mulExpS v lo hi sp' = true := by
+  unfold CoreMode.mulExpS at h ⊢
+  refine any_imp hs (fun e he ↦ ?_) h
+  rcases e with ⟨a⟩ | _ | _ | _
+  all_goals try exact he
+  cases a
+  all_goals try exact he
+  rw [Bool.and_eq_true] at he ⊢
+  refine ⟨he.1, any_imp hs (fun z hz ↦ ?_) he.2⟩
+  rcases z with ⟨c⟩ | _ | _ | _
+  all_goals try exact hz
+  cases c
+  all_goals try exact hz
+  rename_i k w
+  dsimp only at hz ⊢
+  cases hp : powOf1 w with
+  | none => simp [hp] at hz
+  | some c =>
+    rw [hp] at hz
+    simp only [Option.any_some, Bool.or_eq_true, Bool.and_eq_true] at hz ⊢
+    exact hz.imp (fun h ↦ ⟨h.1, h.2.1, rcExpS_mono hs h.2.2⟩) (fun h ↦ ⟨h.1, h.2.1, rcExpS_mono hs h.2.2⟩)
+
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true) {sp : List Ev}
     (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
@@ -279,8 +303,8 @@ theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ 
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
       | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
-          CoreMode.rcExpS a lo hi sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) &&
-            Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
+          CoreMode.rcExpS a lo hi sp || CoreMode.mulExpS a lo hi sp ||
+          (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
       | none => false) = true →
     (match args[i]? with
       | some a => CoreMode.valExpRB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
@@ -292,10 +316,11 @@ theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ 
     unfold CoreMode.valExpRB CoreMode.valExpB
     unfold CoreMode.constExpS at h ⊢
     simp only [Bool.or_eq_true] at h ⊢
-    rcases h with ((h | h) | h) | h
-    · exact .inl (.inl (.inl (any_sub hs h)))
-    · exact .inl (.inl (.inr h))
-    · exact .inl (.inr (rcExpS_mono hs h))
+    rcases h with (((h | h) | h) | h) | h
+    · exact .inl (.inl (.inl (.inl (any_sub hs h))))
+    · exact .inl (.inl (.inl (.inr h)))
+    · exact .inl (.inl (.inr (rcExpS_mono hs h)))
+    · exact .inl (.inr (mulExpS_mono hs h))
     · -- a parameter of `fn` whose own bound the table carries
       obtain ⟨e', he', hb⟩ := List.any_eq_true.mp h
       obtain ⟨c, hc, h1, h2⟩ := tabOk.mem hT he'

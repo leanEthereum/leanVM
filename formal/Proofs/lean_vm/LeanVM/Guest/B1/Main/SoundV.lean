@@ -30,8 +30,7 @@ mentions no hash and no verifier.
 
 `main_sound_V bytecode piOf pcsOf`: under any call relation `C` that unfolds at `V`, lies below
 `coreProgram.Rel` and has `sp_layer`'s calls in its relation (`LayerAt`), a run of `main`'s body
-whose hashed leanPCS entries have zero padding lanes (`PcsPadZero`) gives the statement of the
-public input's digest, held by `decWitV σ rd V piOf pcsOf`. `main_sound_V_of_sub`: it holds given
+gives the statement of the public input's digest, held by `decWitV σ rd V piOf pcsOf`. `main_sound_V_of_sub`: it holds given
 the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
 `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
 checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
@@ -52,12 +51,11 @@ noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap) (piOf : Reader
   decWitVX (fun τ => Sig.xClaimOf (Sig.xMap.rho τ)) (fun τ => Sig.xSigOf (Sig.xMap.rho τ)) (fun τ ρl => Sig.spSigOf (Sig.sphMap.rho τ) ρl)
     Sig.spLayersOf σ rd V piOf pcsOf
 
-/-- **`main`, soundly, its witness decoded from the frame map**, at a run whose hashed leanPCS
-entries have zero padding lanes (`PcsPadZero`). -/
+/-- **`main`, soundly, its witness decoded from the frame map.** -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
     (pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
-      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val), PcsPadZero rd σ →
+      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
       LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
       Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
         statementDigest (decIv σ) (decStmt σ rd) = D ∧
@@ -83,20 +81,6 @@ theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → Frame
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
           RawPcsCapped pcsMaxOpenings (decWitV σ rd V piOf pcsOf) :=
   main_rawPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
-    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
-
-/-- **The hashed leanPCS entries' padding lanes are zero when the children's lists' entries'
-are** (`pcsPadZero_VX`), at the checks' proofs. -/
-theorem pcsPadZero_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
-    (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
-    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
-      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
-        Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-        (∀ c < nKids σ, ∀ s ∈ kidPcsSlots rd σ c,
-          PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s) → PcsPadZero rd σ :=
-  pcsPadZero_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
 /-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the checks' proofs. -/

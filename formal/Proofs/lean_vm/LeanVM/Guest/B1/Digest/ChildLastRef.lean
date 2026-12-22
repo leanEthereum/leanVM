@@ -74,7 +74,7 @@ read. -/
 def cclClaim (nc j : ℕ) : List (Cmd CcName) :=
   [.range (.v (.off j)) (.v (.ry j)) (.v (.rt1 j)) (.v (.rt2 j)) (.v .lastg),
     .load (cclMark j) (.mul (.v .reg) (.v (.off j))) 0] ++
-    unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (cclEntry nc j) c]
+    (unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (cclEntry nc j) c]) ++ padCmds CcName.cell nc j
 
 /-- The `n` claim cells. -/
 def cclMsg (n : ℕ) : List (Tm CcName) := (List.range n).map fun i => .v (.cell i)
@@ -97,7 +97,7 @@ the coverage slot `region · o` holds `marks · g^j`, and the claim's `nc` cells
 words at `entries · o^nc`. -/
 def ChildClaimAt (nc : ℕ) (rd : Reader) (ent reg marks lastg : E) (j : ℕ) (o : E) (cells : List E) : Prop :=
   RangeChecked rd o lastg ∧ LoadHolds rd (reg * o) 0 (marks * gen ^ j) ∧
-    ∀ c < nc, LoadHolds rd (ent * o ^ nc) c (cells.getD (nc * j + c) 0)
+    (∀ c < nc, LoadHolds rd (ent * o ^ nc) c (cells.getD (nc * j + c) 0)) ∧ PadAt nc j cells
 
 /-- **`child_claim_list_last(state, entries, region, marks, last_g, k)`'s meaning**: the state
 `init` of the record `state`, `k` claims at offsets `offs` (`ChildClaimAt`) whose
@@ -142,16 +142,18 @@ theorem cclMark_eval (ρ : CcName → E) (j : ℕ) : (cclMark j).eval ρ = ρ .m
 
 theorem cclClaim_iff (hnc : 1 ≤ nc) (ρ : CcName → E) (j : ℕ) :
     Cmd.SatList rd ρ (cclClaim nc j) ↔
-      (LoadHolds rd (ρ (.off j)) 0 (ρ (.rt1 j)) ∧ ρ .lastg = ρ (.off j) * ρ (.ry j) ∧
+      ((LoadHolds rd (ρ (.off j)) 0 (ρ (.rt1 j)) ∧ ρ .lastg = ρ (.off j) * ρ (.ry j) ∧
         LoadHolds rd (ρ (.ry j)) 0 (ρ (.rt2 j))) ∧
       LoadHolds rd (ρ .reg * ρ (.off j)) 0 (ρ .marks * gen ^ j) ∧
       ∀ c < nc, LoadHolds rd (ρ .ent * ρ (.off j) ^ nc) c
-        (ρ (.cell (nc * j + c))) := by
-  rw [cclClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
-    Cmd.satList_cons, Cmd.satList_unroll]
+        (ρ (.cell (nc * j + c)))) ∧
+      (nc = pcsCells → IsInK (ρ (.cell (nc * j + (nc - 1))))) := by
+  rw [cclClaim, Cmd.satList_append, padCmds_iff, List.cons_append, List.cons_append, List.nil_append,
+    Cmd.satList_cons, Cmd.satList_cons, Cmd.satList_unroll]
   simp only [Cmd.Sat, Tm.eval, cclMark_eval, cclEntry, Tm.powC_eval ρ _ hnc,
     Cmd.satList_cons, Cmd.satList_nil, and_true]
-  exact and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)
+  exact and_congr (and_congr Iff.rfl
+    (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)) Iff.rfl
 
 private theorem rec_iff (ρ : CcName → E) :
     Cmd.SatList rd ρ (recLoads .rc (.v .st) 0) ↔ RecAt rd (ρ .st) ((recTms .rc).map (Tm.eval ρ)) := by
@@ -165,15 +167,13 @@ private theorem claims_fwd (hnc : 1 ≤ nc) {ρ : CcName → E} {k : ℕ}
       ((List.range (nc * k)).map fun i => ρ (.cell i)) := by
   intro j hj
   rw [Cmd.satList_unroll] at h
-  obtain ⟨hr, hm, hc⟩ := (cclClaim_iff hnc ρ j).mp (h j (Nat.zero_le j) hj)
+  obtain ⟨⟨hr, hm, hc⟩, hpad⟩ := (cclClaim_iff hnc ρ j).mp (h j (Nat.zero_le j) hj)
   have ho : ((List.range k).map fun j => ρ (.off j)).getD j 0 = ρ (.off j) := by
     simp [List.getD_eq_getElem?_getD, hj]
   rw [ho]
-  refine ⟨⟨ρ (.ry j), ρ (.rt1 j), ρ (.rt2 j), hr⟩, hm, fun c hc4 => ?_⟩
-  have hlt : nc * j + c < nc * k := by
-    have : nc * (j + 1) ≤ nc * k := Nat.mul_le_mul_left _ hj
-    rw [Nat.mul_succ] at this; omega
-  simpa [List.getD_eq_getElem?_getD, hlt] using hc c hc4
+  refine ⟨⟨ρ (.ry j), ρ (.rt1 j), ρ (.rt2 j), hr⟩, hm, fun c hc4 => ?_, fun e => ?_⟩
+  · rw [getD_map_range _ (cell_lt hj hc4)]; exact hc c hc4
+  · rw [getD_map_range _ (last_cell_lt hnc hj)]; exact hpad e
 
 /-- **`child_claim_list_last`'s reference function gives its meaning.** -/
 theorem cclRef_fwd (hnc : 1 ≤ nc) {k : ℕ} {args rets : List E} (h : (cclRef nc k).Sem rd args rets) :
@@ -250,8 +250,8 @@ theorem cclRef_bwdAt (hnc : 1 ≤ nc) {k : ℕ} {offs cells args rets : List E} 
     rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, rec_iff, hT]
     refine ⟨⟨fun j _ hj => ?_, hst⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
     · rw [cclClaim_iff hnc]
-      obtain ⟨-, hmark, hcell⟩ := hcl j hj
-      refine ⟨?_, hmark, fun c hc => hcell c hc⟩
+      obtain ⟨-, hmark, hcell, hpad⟩ := hcl j hj
+      refine ⟨⟨?_, hmark, fun c hc => hcell c hc⟩, hpad⟩
       simp only [ρ, ry, rt1, rt2, dite_eq_left hj]
       exact hy j hj
     · rw [cclPad_eval]

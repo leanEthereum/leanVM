@@ -960,9 +960,20 @@ def val_exp(body, v, lo, hi):
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
 
 
+def mul_exp(v, lo, hi, sp):
+    """`CoreMode.mulExpS`: `v` the product, in either order, of a constant `g^c` of the spine, `lo <= c`, and a value the
+    spine range checks below `g^(hi - c)`."""
+    return any(a[0] == 'mul' and a[1] == v and
+               any(c[0] == 'const' and c[1] == k and pow1(c[2]) is not None and lo <= pow1(c[2]) and
+                   rc_exp(x, 0, max(0, hi - pow1(c[2])), sp) for x, k in ((a[2], a[3]), (a[3], a[2])) for c in sp)
+               for a in sp)
+
+
 def val_exp_r(body, v, lo, hi):
-    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`)."""
-    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body))
+    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`), or a product of the spine
+    (`mul_exp`)."""
+    sp = spine_atoms(body)
+    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, sp) or mul_exp(v, lo, hi, sp)
 
 
 def param_exp(L, k, params, v, lo, hi):

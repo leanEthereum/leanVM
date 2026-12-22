@@ -104,7 +104,7 @@ LeanVM/Guest/B1/Da/Weights.lean da_weights
 LeanVM/Guest/B1/Da/WeightsAt.lean da_weights
 LeanVM/Guest/B1/Da/Offsets.lean@da_column_offsets_val da_column_offsets
 # Digest: each function's own declarations; the generic frame and loop walks (anyOk, grpOk, monoOk, loop steps) stay parametric; a proof over every `*_last__L{k}` by its family
-LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest
+LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest__L
 LeanVM/Guest/B1/Digest/Range.lean list_split
 # Selectors: each specialization family by its file
 LeanVM/Guest/B1/Selectors/BlockSelector.lean block_selector__L
