@@ -86,10 +86,12 @@ def SortPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m'
     (∀ x, InRange v (8 * xs.length) x → ¬ σ'.own x) ∧ σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
     m'.df = false
 
-/-- **`insertion_sort_shift_left`'s contract**: the closure at RDX is the captured `sizes` (16 bytes). -/
+/-- **`insertion_sort_shift_left`'s contract**, for the offset `1` `sort_by_key` gives it: the closure
+at RDX is the captured `sizes` (16 bytes); the slice has at least two elements (the compiled loop
+reads the second before its first test). -/
 def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp, SpecOrStop (Kraken.label! insertionLabel)
-    (SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 [] sizes xs sp)
+    (fun m ↦ SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 [] sizes xs sp m ∧ 2 ≤ xs.length)
     (SortPost rt S σ sizes xs)
 
 /-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`

@@ -341,6 +341,10 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
     have hx := hexit hc.2.2.1
     have h21 : sizes.length < 21 := by simpa [SBool.eval, Sym.eval, ult64, h3] using hc.1
+    have hn1 : sizes.length ≠ 1 := fun h => by
+      have : (g 3 == BitVec.ofNat 64 1) = false := by simpa [SBool.eval, Sym.eval, eqW] using hc.2.1
+      simp only [beq_eq_false_iff_ne, ne_eq] at this
+      exact this (BitVec.eq_of_toNat_eq (by rw [h3, h]; rfl))
     refine .done _ (.inr (.inl ⟨_, hA.next (B := si) hm hpc (σ := []) (p := 10)
       (lim := [(0, 0, 80), (10, 0, 8)]) (by decide +kernel) (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)

@@ -76,11 +76,11 @@ def PT1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
   d.df = false ∧ (g 27).toNat = 8 * n ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧ ∃ j, j < n ∧
     (g 29).toNat = j ∧ g 28 = g 26 + g 29 * BitVec.ofNat 64 8 ∧ Filled d.dmem (g 26) j
 
-/-- At a call of the sort: the order's buffer filled, `n` below `21` (`lo`) or not. -/
+/-- At a call of the sort: the order's buffer filled, `n` from `2`, below `21` (`lo`) or not. -/
 def PS (lo : Bool) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
-  d.df = false ∧ (g 27).toNat = 8 * n ∧ (decide (n < 21) = lo) ∧ 0 < n ∧
+  d.df = false ∧ (g 27).toNat = 8 * n ∧ (decide (n < 21) = lo) ∧ 1 < n ∧
     ∃ σ, BufAt rt σ0 m0 n σ g d ∧ Filled d.dmem (g 26) n
 
 /-- After the sort: the order's buffer holds the model's order. -/

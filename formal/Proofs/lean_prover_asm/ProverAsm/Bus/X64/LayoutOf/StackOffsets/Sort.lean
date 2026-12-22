@@ -250,7 +250,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       ⟨by simp [GotAt], by simp⟩, (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
-    (hins σ1 sizes (List.range sizes.length) (reg m0 .rsi)) hPc rfl
+    (hins σ1 sizes (List.range sizes.length) (reg m0 .rsi)) ⟨hPc, by rw [List.length_range]; omega⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨
@@ -271,7 +271,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, h27, hnpos, σ2, ⟨⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := si.toCut) hb) hb)
