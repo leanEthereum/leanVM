@@ -24,10 +24,11 @@ open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
 
 @[expose] public section
 
-/-- The word a leaf `S` has at byte `8 k` of region `r`. -/
+/-- The word a leaf `S` wrote at byte `8 k` of region `r`, all 8 bytes of it. -/
 def wordIn (S : SState) (r k : Nat) : Option Sym :=
-  match findWrite r (8 * k) (S.mem ++ S.known) with
-  | some (v, 0) => some v
+  match findWrite r (8 * k) S.mem with
+  | some (v, 0) =>
+    if (List.range 8).all (fun t => findWrite r (8 * k + t) S.mem == some (v, t)) then some v else none
   | _ => none
 
 /-- A product's stage: per coefficient `m` of half `h`, its reduced lanes' ghosts or words from
