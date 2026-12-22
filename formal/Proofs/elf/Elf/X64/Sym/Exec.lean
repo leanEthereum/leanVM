@@ -618,6 +618,13 @@ def target (S : SState) : RelRegOrMem → Option Label
     let v ← S.readRM (.mem a : RegOrMem .W64)
     asLabel v
 
+/-- The value of an indirect control target: a register's, or the 8 bytes at an address
+(`RelRegOrMem.interp` of `.reg` and `.mem`), as a symbolic value; none for a relative target. -/
+def targetVal (S : SState) : RelRegOrMem → Option Sym
+  | .rel _ => none
+  | .reg r => S.getR r
+  | .mem a => S.readRM (.mem a : RegOrMem .W64)
+
 end SState
 
 /-- An 8-bit immediate (`(imm.interp p).toBitVec.take 8`). -/
@@ -854,6 +861,16 @@ def bitsX (op : BinOp) (dst src : Reg w) (mask : RegOrMem w) (S : SState) :
   let S' ← S.setR dst (mkBin op w a m)
   fall S'
 
+/-- `BZHI dst, src, index`: CF whether the index's low byte is at least the width, OF clear, ZF and SF
+of the result. -/
+def bzhi (dst : Reg w) (src : RegOrMem w) (index : Reg w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let n ← S.getR index
+  let v := mkBin .bzhi w a n
+  let S' ← (S.setFlags (resultFlags w v (some (mkNot (mkCmp .ult .W8 n (.lit w.bits))))
+    (some (.lit false)))).setR dst v
+  fall S'
+
 /-- `RORX dst, src, imm`; the flags unchanged. -/
 def rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) (S : SState) :
     Option (SState × Exit) := do
@@ -892,6 +909,18 @@ def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let sp' := mkSub64 sp (.lit 8)
   let S' ← (S.setReg .rsp (some sp')).storeAt sp' 8 .retAddr
   some (S', .call l)
+
+/-- `CALL` to a target that is a symbolic value `v` (not a label): the return address pushed, `v`
+the address called. -/
+def callVal (t : RelRegOrMem) (S : SState) : Option (SState × Sym) := do
+  let v ← S.targetVal t
+  let sp ← S.reg .rsp
+  let sp' := mkSub64 sp (.lit 8)
+  let S' ← (S.setReg .rsp (some sp')).storeAt sp' 8 .retAddr
+  some (S', v)
+
+/-- `JMP` to a target that is a symbolic value. -/
+def jmpVal (t : RelRegOrMem) (S : SState) : Option Sym := S.targetVal t
 
 /-- `RET`: to the address popped. -/
 def ret (S : SState) : Option (SState × Exit) := do
@@ -941,6 +970,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
   | _, .sarx dst src cnt, S => Step.shiftX .sar dst src cnt S
   | _, .rorx dst src imm, S => Step.rorx dst src imm S
+  | _, .bzhi dst src index, S => Step.bzhi dst src index S
   | _, .pdep dst src mask, S => Step.bitsX .pdep dst src mask S
   | _, .pext dst src mask, S => Step.bitsX .pext dst src mask S
   | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
@@ -1018,6 +1048,9 @@ def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit 
 
 /-- Lane `x` of `VPSRLVQ` shifted by the whole of the lane `c`: zero from 64. -/
 def srlvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shr .W64 x c) (.lit 0)
+
+/-- Lane `x` of `VPSLLVQ` shifted left by the whole of the lane `c`: zero from 64. -/
+def sllvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shl .W64 x c) (.lit 0)
 
 /-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
 def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
@@ -1513,6 +1546,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .pand dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .and .W64) b a)) dst src S
   | w, .por dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .or .W64) b a)) dst src S
   | w, .pandn dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) andnLane b a)) dst src S
+  | w, .vpsllv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) sllvLane a c)) dst src counts S
   | w, .vpsrlv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) srlvLane a c)) dst src counts S
   | _, .vpmaskmovLoad .W64 dst mask src, S => VStep.maskLoad dst mask src S
   | w, .vpadd n dst src1 src2, S => VStep.vex2 (addLanes n (vlanes w)) dst src1 src2 S
@@ -1569,6 +1603,17 @@ def stepD : Directive → SState → Option (SState × Exit)
   | .align _ (some 0x90), S => some (S, .fall)
   | .instr (.regular .W64 _ op), S => stepOp op S
   | .instr (.avx .W64 _ op), S => stepAvx op S
+  | _, _ => none
+
+/-- A `call` through a symbolic target (`callq *40(%r8)`), which `stepD` does not follow: the state
+after it and the address it calls. -/
+def stepCallVal : Directive → SState → Option (SState × Sym)
+  | .instr (.regular .W64 _ (.call t)), S => Step.callVal t S
+  | _, _ => none
+
+/-- A `jmp` through a symbolic target (a tail call `jmpq *40(%r8)`): the address it goes to. -/
+def stepJmpVal : Directive → SState → Option Sym
+  | .instr (.regular .W64 _ (.jmp t)), S => Step.jmpVal t S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive
