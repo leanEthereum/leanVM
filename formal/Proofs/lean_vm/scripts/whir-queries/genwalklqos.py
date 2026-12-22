@@ -1,7 +1,9 @@
-"""Write `Guest/WalkLqAll.lean`, `WalkLqOk{0..3}.lean` (`level_queries`' specializations) and
-`Guest/WalkOsAll.lean`, `WalkOsOk{0..3}.lean` (`open_stacked`'s arms) from the core IR: each function's
+"""Write `Guest/WalkLqAll.lean`, `WalkLqOk{0..3}.lean` (`level_queries`' specializations),
+`Guest/WalkOsAll.lean`, `WalkOsOk{0..3}.lean` (`open_stacked`'s arms) and `Guest/WalkPcsAll.lean`, `WalkPcsOk.lean`
+(the functions that pass the window table on, the leanPCS opening's) from the core IR: each function's
 cut obligations `walk_{j}`, one module a family, and the kernel checks they rest on, function `j` being core
-function `j - 1`, in core order over four modules a family."""
+function `j - 1`, in core order over four modules a family (one for the last). The last family is every other
+function of `Checked.oblFns` (`Guest/Checked/Static.lean`, by `guest-cert`) but `main` and `verify_sub`."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
@@ -99,3 +101,20 @@ write('WalkOsAll',
       "The cut obligations (`CutsKnown`) of `open_stacked`'s arms\n  (`os_cutsKnown`, `WalkOsOk{0..3}.lean`'s checks).",
       '\n'.join(['public import LeanVM.Guest.WalkOs'] + ['public import LeanVM.Guest.WalkOsOk%d' % k for k in range(4)]),
       os_)
+
+# every other function with obligations, but `main` and `verify_sub` (`Sound.lean`'s): it hands on what it assumes
+obl = [int(x) for x in re.search(r'def oblFns : List ℕ := \[(.*?)\]', open(
+    D + 'Checked/Static.lean', encoding='utf-8').read()).group(1).split(',')]
+WALKS = re.compile(r'(__loop\d+_)?opening_queries__L|opening_first__L|level_queries__L|open_stacked__L|'
+                   r'main$|verify_sub$')
+ps = [(j, gen.names[j - 1]) for j in obl if not WALKS.match(gen.names[j - 1])]
+write('WalkPcsOk',
+      "The certificates of the functions that pass the window table on hand on, at each cut, only tuples\n"
+      "  they assume themselves (`passOk`), by kernel evaluation.",
+      'public import LeanVM.Guest.WalkKnownDefs',
+      ['/-- `%s`. -/\ntheorem passOk_%d : passOk %d = true := by decide +kernel\n' % (n, j, j) for j, n in ps])
+write('WalkPcsAll',
+      "The cut obligations (`CutsKnown`) of the functions that pass the window table on, the leanPCS\n"
+      "  opening's (`pass_cutsKnown`, `WalkPcsOk.lean`'s checks).",
+      'public import LeanVM.Guest.WalkKnown\npublic import LeanVM.Guest.WalkPcsOk',
+      ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := pass_cutsKnown passOk_%d\n' % (n, j, j, j) for j, n in ps])

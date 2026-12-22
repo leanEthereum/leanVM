@@ -28,7 +28,7 @@ import Mathlib.Data.Nat.Basic
 What `Sound.lean` reads off the program and the certificates that does not need the kernel's
 checks of the windows (`SoundFacts`, which imports `Checked`): so a module that needs only these,
 such as the core route's glue, builds beside the checks. The windows hand nothing on but in `main`
-(after `exponent_tables`, `main_cut`), `verify_sub` (from its calls of `verify_tables`, `vs_cut1`,
+(after `exponent_tables` and at its call of the raw leanPCS loop, `main_cut`), `verify_sub` (from its calls of `verify_tables`, `vs_cut1`,
 and `check_opening_terminal`, `vs_cut`) and the walks (`Checked.oblFns`), and `main`'s certificate
 (`main_facts`).
 -/
@@ -180,13 +180,18 @@ theorem vs_sem : (certOf (fn_idx% «verify_sub»)).sem = [(0, [6])] := by decide
 
 theorem coreOf_verify_sub : coreOf (fn_idx% «verify_sub») = fn% «verify_sub» := by kernel_rfl
 
-/-! ## `main`'s window -/
+/-! ## `main`'s windows -/
 
-/-- `main`'s one cut, after its call of `exponent_tables` (`main_call`), takes the exponent
-table's relation (tag `0`) on that call's return cell. -/
-theorem main_cut : (certOf 1).cuts.length = 1 ∧ ((certOf 1).cutAt 1).known = [] ∧
-    ((certOf 1).cutAt 1).knownIf = [] ∧
-    ((certOf 1).cutAt 1).sems = [(0, [(certOf 1).locs.getD (val% «main» "g_squares") 0])] := by
+/-- `main`'s two cuts take tuples alone. The first, after its call of `exponent_tables`
+(`main_call`), takes the exponent table's relation (tag `0`) on that call's return cell. The
+second, at its call of the raw leanPCS loop, takes also the window table's (`tagTabs`) on that
+call's `tabs` (the value `mainTabs`). -/
+theorem main_cut : (certOf 1).cuts.length = 2 ∧
+    (((certOf 1).cutAt 1).known = [] ∧ ((certOf 1).cutAt 1).knownIf = [] ∧
+      ((certOf 1).cutAt 1).sems = [(0, [(certOf 1).locs.getD (val% «main» "g_squares") 0])]) ∧
+    ((certOf 1).cutAt 2).known = [] ∧ ((certOf 1).cutAt 2).knownIf = [] ∧
+    ((certOf 1).cutAt 2).sems = [(0, [(certOf 1).locs.getD (val% «main» "g_squares") 0]),
+      (tagTabs, [(certOf 1).locs.getD mainTabs 0])] := by
   decide +kernel
 
 /-- `main`'s statement `g_squares` is its call of `exponent_tables`, before its cut, after no `ret`. -/
@@ -194,16 +199,19 @@ theorem main_exp : (coreOf 1).body[pos% «main» "g_squares"]? = some (.call fn_
 
 theorem main_exp_lt : pos% «main» "g_squares" < ((certOf 1).cutAt 1).start := by decide +kernel
 
+/-- `main`'s second cut is at or after its call of the raw leanPCS loop (statement `mainTabsAt`),
+which is after its call of `exponent_tables`. -/
+theorem main_tabs_le : pos% «main» "g_squares" < mainTabsAt ∧ mainTabsAt ≤ ((certOf 1).cutAt 2).start := by
+  decide +kernel
+
 theorem main_exp_noRet : Stmt.noRetList ((coreOf 1).body.take (pos% «main» "g_squares")) = true := by decide +kernel
 
-/-- The statements before `main`'s cut, at its call of `exponent_tables` (wherever the cut is). -/
-theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
+/-- `main`'s statements before statement `n`, past its call of `exponent_tables`, at that call. -/
+theorem main_call {n : ℕ} (h2 : pos% «main» "g_squares" < n) : (coreOf 1).body.take n =
     (coreOf 1).body.take (pos% «main» "g_squares") ++ .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")] ::
-      ((coreOf 1).body.take ((certOf 1).cutAt 1).start).drop (pos% «main» "g_squares" + 1) := by
+      ((coreOf 1).body.take n).drop (pos% «main» "g_squares" + 1) := by
   have h1 := main_exp
-  have h2 := main_exp_lt
   generalize (coreOf 1).body = l at h1 ⊢
-  generalize ((certOf 1).cutAt 1).start = n at h2 ⊢
   have h : (l.take n)[pos% «main» "g_squares"]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := by
     rw [List.getElem?_take_of_lt h2, h1]
   have hl : pos% «main» "g_squares" < (l.take n).length := (List.getElem?_eq_some_iff.mp h).1

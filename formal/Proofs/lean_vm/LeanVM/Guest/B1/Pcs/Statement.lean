@@ -168,8 +168,8 @@ theorem pcs_pack_iff (rd : Reader) (lanes cells ng : E) (rets : List E) :
       PackM rd [lanes, cells, ng] rets := by
   have hloop : (IsInK (1 + ng) ∧
       (1 + ng ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_pack_loop0» [1, ng, cells, lanes] [])) ↔
-        ∃ m < ordG, ng = gen ^ m ∧ ∀ j < m, PackAt rd lanes cells (gen ^ j) :=
-    guarded_loop_rel_iff (B := fun x => PackAt rd lanes cells x)
+        ∃ m < ordG, ng = gen ^ m ∧ ∀ j < m, PackWordAt rd lanes cells (gen ^ j) :=
+    guarded_loop_rel_iff (B := fun x => PackWordAt rd lanes cells x)
       (fun d x h => (pkRef_semC _ _ x ng cells lanes).mp
         ((Map.checkC_semC_iff pk_linked _ _).mp
           ((relN_succ_iff find% «pcs_pack_loop0» d _ _).mp h)))

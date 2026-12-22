@@ -1055,6 +1055,17 @@ def loopsOf (body : List Core.Stmt) : List String :=
     | .callIf _ g _ => if (fnName g).startsWith "__loop" then some (fnName g) else none
     | _ => none
 
+/-- The cell of the parameter a function passes on as a callee's window table: an argument of a top-level call,
+loop or dispatch that is a parameter itself, at the cell where the callee assumes the table (`tagTabs`, in `m`). -/
+def tabsParam (m : Std.HashMap String (List (ℕ × List ℕ))) (cf : Core.Fn) : Option ℕ :=
+  cf.body.findSome? fun s =>
+    let call : Option (FnId × List Core.V) := match s with
+      | .call g args _ | .callIf _ g args | .dispatch _ (g :: _) args _ => some (g, args)
+      | _ => none
+    call.bind fun (g, args) => (m.getD (fnName g) []).findSome? fun (t, os) =>
+      if t == tagTabs then os.head?.bind fun o => (args[o - 2]?).bind fun v => (cf.params.idxOf? v).map (2 + ·)
+      else none
+
 /-- The tagged tuples of frame cells each function assumes in the semantic relations
 (`Glob.sem`, `WalkTags.lean`): the exponent table (tag `0`) at `verify_sub`'s argument 4 and at
 `__loop7_main`'s argument 5, which passes it on; the query records whose windows a walk dispatches on,
@@ -1062,7 +1073,10 @@ keyed by its path depth `pd` (`qwTag`), on `[queries, n_last]`: `opening_queries
 loop (arguments 3 and 4) and `opening_first` (arguments 3 and 6); `level_queries`' records (argument 3,
 `lqTag`), `n_last` its constant `g^(n_queries - 1)`, which it hands `opening_queries`; the window table
 `tabs` of `open_stacked` (argument 7, `tagTabs`) and of `level_positions` (argument 3), whose decodes and
-grinds read it. -/
+grinds read it. The window table's other entries are derived (`tabsParam`): a function that passes one of its
+parameters, unchanged, as the argument a callee assumes the table of, assumes the table of that parameter, and so
+do its callers in turn. They are the leanPCS opening's functions, from `main`'s raw loop down to `pcs_level` and
+`pcs_final`, which dispatch into `level_positions`. -/
 def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := Id.run do
   let mut m : Std.HashMap String (List (ℕ × List ℕ)) := {}
   m := m.insert "verify_sub" [(0, [6])]
@@ -1085,6 +1099,17 @@ def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := I
       m := m.insert name [(tagTabs, [5])]
     if let some (q, _, d, cd) := lqParams name then
       m := m.insert name [(lqTag (q - 1) (d - cd), [5])]
+  -- the window table goes down from parameter to parameter (`tabsParam`), to a fixed point: the chain ends at
+  -- the function that computes the table (`main`, `verify_sub`), whose cut hands it on
+  for _ in [0:P.length] do
+    let mut grew := false
+    for cf in P do
+      let name := fnName cf.id
+      if (m.getD name []).isEmpty then
+        if let some c := tabsParam m cf then
+          m := m.insert name [(tagTabs, [c])]
+          grew := true
+    unless grew do break
   return m
 
 /-- The semantic tuples a function learns from a top-level call, `(statement after it, value)`:
@@ -3152,7 +3177,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
     "/-- The functions whose windows take obligations (`Cut.known`, `Cut.knownIf`, `Cut.sems`): `main`,\n" ++
     "`verify_sub`, the windowed Merkle walk's (`opening_queries`, its loops, `walk_path`, `level_queries`,\n" ++
-    "`open_stacked`) and the GKR layers' (`verify_bus_gkr`, its layer loop). -/\n" ++
+    "`open_stacked`), the GKR layers' (`verify_bus_gkr`, its layer loop) and the leanPCS opening's, which\n" ++
+    "pass the window table on. -/\n" ++
     s!"def oblFns : List ℕ := {listText (obl.map toString)}\n\n" ++
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
       "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
