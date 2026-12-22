@@ -78,7 +78,7 @@ theorem sst_pathExact : PathExactFn fn% «shared_selector_tables» := by
   exact bitsExp_exact_of_prod (fun j => σ (.n (6 + j))) rfl hb hv
 
 theorem find_sst : coreProgram.find? fn_idx% «shared_selector_tables» = some fn% «shared_selector_tables» :=
-  coreProgram_find?_at (j := idx% «shared_selector_tables») rfl
+  find% «shared_selector_tables»
 
 theorem sst_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «shared_selector_tables»).body, ExactFreeG g := by
   intro g hg

@@ -85,7 +85,7 @@ theorem rs_exactOk : ExactOk fn_idx% «rs_eq_run» :=
   .node find_rs_eq_run rs_pathExact fun g hg _ => .free (rs_callees_free g hg)
 
 theorem find_rsw : coreProgram.find? fn_idx% «ring_switch_weight» = some fn% «ring_switch_weight» :=
-  coreProgram_find?_at (j := idx% «ring_switch_weight») rfl
+  find% «ring_switch_weight»
 
 /-- **`ring_switch_weight` is exact on every valid tree**: its body has no computed hint, its callee is
 `rs_eq_run`. -/
