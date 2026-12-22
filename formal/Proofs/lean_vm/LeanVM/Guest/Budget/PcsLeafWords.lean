@@ -25,7 +25,7 @@ adds its entry to the list and reads that.
 
 The entries: `pcs_fold_rounds__L{bits}` (`foldEntry`, with `foldRounds_words_le` in the form of
 its frames), `pcs_closing__L{yr}` (`closingEntry`, `closing_words_le`), `pcs_power`
-(`power_words_le`), `pcs_cap_hints__L{depth}` (`capHintsEntry`, `capHints_words_le`).
+(`power_words_le`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -57,16 +57,10 @@ noncomputable def closingEntry (fs : FnId → ℕ) (i : ℕ) : LeafWords :=
 noncomputable def powerEntry (fs : FnId → ℕ) : LeafWords :=
   ⟨fn_idx% «pcs_power», none, 0, fs fn_idx% «pcs_power», 0⟩
 
-/-- **The cap's buffers and hints at the depth `j + PCS_CAP_MIN`**, the arm `j` of
-`pcsCapHintsArms`: its frame, and the cap's and its flags' buffers, six words and two a leaf. -/
-noncomputable def capHintsEntry (fs : FnId → ℕ) (j : ℕ) : LeafWords :=
-  ⟨pcsCapHintsArms.getD j 0, none, 0,
-    fs (pcsCapHintsArms.getD j 0) + 8 * 2 ^ (j + B1.Pcs.pcsCapMin), 0⟩
-
 /-- **The leaves' exact words** over the frame sizes `fs`. -/
 noncomputable def leafWordsOf (fs : FnId → ℕ) : List LeafWords :=
   (List.range 17).map (foldEntry fs) ++ ((List.range 5).map (closingEntry fs) ++
-    (powerEntry fs :: (List.range 6).map (capHintsEntry fs)))
+    [powerEntry fs])
 
 /-- Every entry's constant and slope are at most its words certificate's. -/
 theorem leafWords_ok : (leafWordsOf fsFast).all (LeafWords.ok wcertFast) = true := by
@@ -119,15 +113,6 @@ theorem power_words_le :
     (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)) (n := 0)
     (Nat.le_refl _) (by decide)
   exact ⟨v, hv, by simpa only [powerEntry, Nat.zero_mul, Nat.add_zero] using hle⟩
-
-/-- **The cap's buffers and hints within their leaf's bound**, at the depth `j + PCS_CAP_MIN`. -/
-theorem capHints_words_le {j : ℕ} (hj : j < 6) :
-    ∃ v, (Shp.leaf (pcsCapHintsArms.getD j 0) []).eval true wcertOf B2C.fs = some v ∧
-      B2C.fs (pcsCapHintsArms.getD j 0) + 8 * 2 ^ (j + B1.Pcs.pcsCapMin) ≤ v := by
-  obtain ⟨v, hv, hle⟩ := leafWords_le (e := capHintsEntry B2C.fs j)
-    (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _
-      (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)))) (n := 0) (Nat.le_refl _) (by decide)
-  exact ⟨v, hv, by simpa only [capHintsEntry, Nat.zero_mul, Nat.add_zero] using hle⟩
 
 end
 end LeanVM.Guest.Count
