@@ -266,13 +266,15 @@ to none). It has two call sites: `write_committed`'s padding block (`block_lanes
 (`Some(slot)`, line 41637); this contract states the first. With `S` bytes of stack: RSP `8` modulo `16`, the direction
 flag clear; the runtime at `σ`; the result's 24 bytes at RDI; `depth` in RSI, dividing `24`; the slot's
 `Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`), `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
-labels, none of the runtime's. -/
+labels (`TablesAt`: off the stack and not wrapping, as `ι` reads `RC[r - 1]` across the rounds while the stack is
+written), none of the runtime's. -/
 def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
     depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 24)] ∧
-    TablesAt m S (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ∧
+    TablesAt m S (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
+      ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ∀ r ∈ tableRegions (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)],
@@ -348,7 +350,7 @@ trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leave
 the stack, none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that
 at `stop` the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s
 `Regions` holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
-round constants, `g_powers`' trampoline's constant); the vtables of the jobs it publishes and of the tables;
+round constants, `keccakFTables`, off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the jobs it publishes and of the tables;
 no thread has panicked (`PanicFree`), the read-only data and the counter none of the runtime's or the pool's. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
@@ -369,7 +371,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       ¬ InRange (tb + dtpoff) 1 p) ∧
     (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S (a.taken ++ tbs) ∧
     RegionsApart [(rspOf m, loc.frameBytes)] (a.taken ++ tbs) ∧ ScratchPre T sc (a.taken ++ tbs) ∧
-    TablesAt m S ts ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
+    TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧
     PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro

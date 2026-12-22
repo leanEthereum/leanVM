@@ -38,7 +38,7 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
-  vtablesAt_ents rcW rcW_eq usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
+  vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
   sharedApart_regions regionsApart_of scratchPre)
 open ProverAsm.Witness.TranscriptTier (wordAt8 wordAt1)
 
@@ -481,6 +481,27 @@ theorem tablesAtB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   · unfold NoWrap; rw [hn]; omega
   · unfold Apart; rw [hn]; omega
 
+/-- The tables among `allTables` and the round constants hold, apart from a stack below `0x80000` or from
+`0x82A10`. -/
+theorem tablesRcB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (Label × List UInt8))
+    (hts : ∀ t ∈ ts, t ∈ allTables)
+    (hst : 0x82A10 ≤ (stackOf m S).toNat ∨ (stackOf m S).toNat + (S + 8) ≤ 0x80000) :
+    TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) := by
+  intro t ht
+  rcases List.mem_append.1 ht with ht | ht
+  · exact tablesAtB m hm S ts hts (hst.imp (fun h ↦ by omega) id) t ht
+  obtain rfl := List.mem_singleton.1 ht
+  have hn : (0x82800 : BitVec 64).toNat = 0x82800 := rfl
+  have ha : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = (0x82800 : BitVec 64) := addr_rc
+  have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by heavy_decide
+  show BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
+    BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length ∧
+    (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
+  rw [ha, hm, ← rcW_eq, length_rcW, BufAt]
+  refine ⟨h_rc, ⟨hm ▸ mapped_of h_rc 192 (by rw [length_rcW]), ?_, ?_⟩, hal⟩
+  · unfold NoWrap; rw [hn]; omega
+  · unfold Apart; rw [hn]; omega
+
 /-- The round constants at `0x82800`. -/
 theorem rcAtB : ProverAsm.Statement.TranscriptTier.RcAt dmB := by
   unfold ProverAsm.Statement.TranscriptTier.RcAt
@@ -737,7 +758,7 @@ theorem build_pre :
       (agreeB hd h_bc 8 (List.length_replicate ..) (by decide))
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, tablesAtB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, panicB, rodataB⟩
   all_goals rw [show argsB.taken ++ traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) = [(bc, 4)] by
     rw [traceBlocksB, show argsB.taken = [] by simp [BuildArgs.taken, argsB], List.nil_append]]
@@ -760,7 +781,7 @@ theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by
     by decide, rfl, by decide, by decide, by decide, usizeAt_of h_slot (by decide),
     mapped_append (mapped_of h_slot 8 (by decide)) (mapped_of h_slot2 16 (by decide)), mapped_of h_res 24 (by decide),
     regionsB sBL 0 _ (by decide) (by decide) (by decide),
-    tablesAtB sBL rfl 0 _ (fun t ht ↦ ?_) (Or.inl (by decide)), rcAtB, fun _ _ _ _ h ↦ h⟩
+    tablesRcB sBL rfl 0 _ (fun t ht ↦ ?_) (Or.inl (by decide)), rcAtB, fun _ _ _ _ h ↦ h⟩
   · rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
     exact mapped_of h_stBL 8 (by decide)
   · simp only [allTables, List.mem_append] at ht ⊢
