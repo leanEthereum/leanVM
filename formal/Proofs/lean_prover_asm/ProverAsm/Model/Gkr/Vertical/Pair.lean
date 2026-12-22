@@ -46,7 +46,7 @@ def laneMsg (g : Fin 8 → E) (eq : E) : Msg :=
 /-- **`addMessage` adds its four lanes' terms.** -/
 theorem addMessage_eq (g : Fin 8 → F192x4) (eq : F192x4) (acc : Msg) :
     addMessage g eq acc = acc + ∑ p : Fin 4, laneMsg (fun j ↦ g j p) (eq p) := by
-  simp only [addMessage, memo_eq, vmul_eq]
+  simp only [addMessage, vmul_eq]
   funext i
   simp only [Pi.add_apply, laneMsg, Fin.sum_univ_four]
   fin_cases i <;> simp [mulSum] <;> abel
