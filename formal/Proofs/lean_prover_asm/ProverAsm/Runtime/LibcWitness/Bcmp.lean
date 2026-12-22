@@ -140,11 +140,11 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
 function's GOT slot: the label, then `jmpq *__tls_get_addr@GOTPCREL(%rip)`, which reads the slot. -/
 theorem tlsGetAddr_plt (hp : Placed libc k) : PltJmp "__tls_get_addr" := by
   intro m hw
-  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 57) := lbl hp rfl
-  have hk : tlsp.IsInfixAt Host.prog (k + off 57) := blk hp rfl (by simp [tlsp])
+  have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp rfl
+  have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp rfl (by simp [tlsp])
   rw [hl]
   refine (Host.eventually_of_interp (p := tlsp.tail) hk
-    (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 57 + 1)⟩) ?_).bind fun st e ↦ ?_
+    (post := fun st ↦ st = ⟨m, Host.addrOf (k + off 62 + 1)⟩) ?_).bind fun st e ↦ ?_
   · simp [Directive.interp, Kraken.Effects.All]
   · subst e
     refine Host.eventually_of_interp (p := []) hk.cons.2 ?_
