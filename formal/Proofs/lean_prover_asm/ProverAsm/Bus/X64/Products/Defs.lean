@@ -181,12 +181,14 @@ def RmsEnvAt (d : DataMem) (env : BitVec 64) (R fullPairs : Nat) (identity : Lis
     PtrAt d (off env 24) e ∧ PtrAt d (off env 32) w ∧ UsizeAt d a R ∧ UsizeAt d b fullPairs ∧
     RangesVecAt d c identity ∧ SplitEqAt d e eq ∧ PtrAt d w v ∧ EVecAt d v values
 
-/-- The window's entry state: the window `index` in RDX, its first pair at most the full pairs. -/
+/-- The window's entry state: the window `index` in RDX, its first pair at most the full pairs; the
+identity's runs sorted (`runs` finds the first by `partition_point`). -/
 def RmsPre [Kraken.Labels] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
     (values : Array E) (index : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ RmsEnvAt d (reg m .rsi) R fullPairs identity eq values)
       [(reg m .rdi, 96)] m ∧
-    (reg m .rdx).toNat = index ∧ 0 < R ∧ R ≤ 2 ^ 10 ∧ index * R ≤ fullPairs ∧ 24 * values.size < 2 ^ 63
+    (reg m .rdx).toNat = index ∧ 0 < R ∧ R ≤ 2 ^ 10 ∧ index * R ≤ fullPairs ∧ 24 * values.size < 2 ^ 63 ∧
+    Sorted identity
 
 /-- **`round_message_scalar`'s window's contract**: its message at RDI. -/
 def RmsSpec [Host] (S : Nat) : Prop :=
@@ -214,13 +216,16 @@ def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pa
   (off dst (3072 * index),
     24 * (LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs index).1.size)
 
-/-- The task's entry state: the task `index` in RDX, its first pair below the pairs. -/
+/-- The task's entry state: the task `index` in RDX, its first pair below the pairs; both runs
+sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed blocks as
+`rest & 56`). -/
 def FamsPre [Kraken.Labels] (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FamsEnvAt d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
       [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m ∧
-    (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63
+    (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63 ∧ Sorted identity ∧
+    Sorted identityPairs ∧ dst.toNat % 8 = 0
 
 /-- **`fold_and_message_scalar`'s task's contract**: its rows at the output, its message at RDI. -/
 def FamsSpec [Host] (S : Nat) : Prop :=
@@ -322,13 +327,15 @@ def FoldWindowEnvAt (d : DataMem) (env : BitVec 64) (identity : List (Nat × Nat
   ∃ c f v x : BitVec 64, PtrAt d env c ∧ PtrAt d (off env 8) f ∧ PtrAt d f v ∧ PtrAt d (off f 8) x ∧
     RangesVecAt d c identity ∧ EVecAt d v values ∧ BytesAt d x r.toBytes
 
-/-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX. -/
+/-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX; the
+identity's runs sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed
+blocks as `rest & 56`). -/
 def FoldWindowPre [Kraken.Labels] (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (base n : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FoldWindowEnvAt d (reg m .rdi) identity values r)
       [(reg m .rdx, 24 * (4 * n))] m ∧
     (reg m .rsi).toNat = base ∧ (reg m .rcx).toNat = 4 * n ∧ 2 * (base + n) ≤ values.size / 4 ∧
-    24 * values.size < 2 ^ 63
+    24 * values.size < 2 ^ 63 ∧ Sorted identity ∧ (reg m .rdx).toNat % 8 = 0
 
 /-- **`fold_scalar`'s window's contract**: the folded rows `base .. base + n` at the output. -/
 def FoldWindowSpec [Host] (S : Nat) : Prop :=
@@ -437,7 +444,8 @@ def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 
 /-- **`round_message_scalar`'s job** (trampoline `1`): windows of `R` pairs, slots of 128 bytes
 holding an `Option<[F192; 4]>`. -/
 def RmsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
-  ∀ (y : SlotView) vt R fullPairs identity eq values inputs, y.stride = 128 → y.k = 4 → 0 < R →
+  ∀ (y : SlotView) vt R fullPairs identity eq values inputs, y.stride = 128 → y.k = 4 →
+    Sorted identity → 0 < R →
     R ≤ 2 ^ 10 → 24 * values.size < 2 ^ 63 →
     SlotJobSpec rt S dtp cell 1 y vt ((fullPairs + R - 1) / R)
       (fun d ↦ RmsEnvAt d y.env R fullPairs identity eq values) inputs
@@ -450,6 +458,7 @@ def famsRows (dst : BitVec 64) (rows : Nat) (p : BitVec 64) : Prop := InRange ds
 its rows into the output and adding its message to its slot (128 bytes, an `Option<[F192; 4]>`). -/
 def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt pairs rows identity values r identityPairs eq dst inputs, y.stride = 128 → y.k = 4 →
+    Sorted identity → Sorted identityPairs → dst.toNat % 8 = 0 →
     pairs = (rows + 1) / 2 → rows = (values.size / 4 + 1) / 2 → 24 * values.size < 2 ^ 63 →
     NoWrap dst (24 * (4 * rows)) →
     let task := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
@@ -544,8 +553,8 @@ window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`,
 def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : ChunksView) vt (a b c e : BitVec 64) R fullRows identity values r inputs,
     y.chain = [(y.w0, a.toNat), (a, b.toNat), (off a 8, c.toNat), (c, R), (b, e.toNat)] →
-    y.width = 4 * R → y.len = 4 * fullRows → 0 < R → 2 * fullRows ≤ values.size / 4 →
-    24 * values.size < 2 ^ 63 →
+    y.width = 4 * R → y.len = 4 * fullRows → y.dst.toNat % 8 = 0 → Sorted identity → 0 < R →
+    2 * fullRows ≤ values.size / 4 → 24 * values.size < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt d e identity values r) inputs
       fun t ↦ (LayerState.foldedRows values r identity (t * R) (min R (fullRows - t * R))).toList
 
@@ -555,7 +564,7 @@ four-tuples of its chunk (`products_into` through a stage, then `memcpy` and str
 def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : ChunksView) vt (a h cp : BitVec 64) (cur : List E) inputs,
     y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)] →
-    y.width = 512 → 4 * y.len ≤ cur.length → 24 * cur.length < 2 ^ 63 →
+    y.width = 512 → y.dst.toNat % 8 = 0 → 4 * y.len ≤ cur.length → 24 * cur.length < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 5 y vt (fun d ↦ EsAt d cp cur) inputs fun t ↦
       (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA
         (cur.toArray.extract (4 * (y.chunk t).1) (4 * ((y.chunk t).1 + (y.chunk t).2))))).toList
