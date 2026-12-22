@@ -61,16 +61,20 @@ private theorem lr_mem : (List.range 21).all (fun i ↦ lrTable.any fun e ↦
     e.1 == lrNames.getD i 0 && e.2.1 == i + 6) = true := by
   decide +kernel
 
+/-- `level_residual__L{m + 6}`, in the residual family's table. -/
+theorem lr_table {m : ℕ} (hm : m < 21) : ∃ e ∈ lrTable, e.1 = lrNames.getD m 0 ∧ e.2.1 = m + 6 := by
+  obtain ⟨e, he, hE⟩ := List.any_eq_true.mp
+    (List.all_eq_true.mp lr_mem m (List.mem_range.mpr hm))
+  simp only [Bool.and_eq_true, beq_iff_eq] at hE
+  exact ⟨e, he, hE.1, hE.2⟩
+
 /-- **`level_residual__L{m + 6}`, soundly**, at `Q` queries: `MeaningLevelResidual`. -/
 theorem levelResidual_sound {m : ℕ} (hm : m < 21) {rd : Reader} {Q : ℕ} (hQ8 : resBatch ≤ Q)
     (hQo : Q < ordG) {args rets : List E} (h3 : args.getD 3 0 = gen ^ (Q / resBatch))
     (h4 : args.getD 4 0 = gen ^ (Q % resBatch))
     (h : coreProgram.Rel rd (lrNames.getD m 0) args rets) :
     MeaningLevelResidual Q (m + 6) rd args rets := by
-  obtain ⟨e, he, hE⟩ := List.any_eq_true.mp
-    (List.all_eq_true.mp lr_mem m (List.mem_range.mpr hm))
-  simp only [Bool.and_eq_true, beq_iff_eq] at hE
-  obtain ⟨e1, e2⟩ := hE
+  obtain ⟨e, he, e1, e2⟩ := lr_table hm
   obtain ⟨hf, hl1, hl2⟩ := lrTable_ok e he
   rw [e2] at hl1 hl2
   rw [← e1] at h
