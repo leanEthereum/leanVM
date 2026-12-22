@@ -8,8 +8,9 @@ function of `gaps.py`'s rules and closures; not the standard library or the runt
 its Lean name, its directory and whether it is ingested (Kraken parses its every instruction). With PARTS
 (`Parts.lean`'s table of the functions whose ingestion splits into `Part<p>` modules), also the wrappers
 `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested functions: one module per function, or for a split function
-also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel; and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
-code calls and does not ingest has a contract of the prover's statement, or is listed as `unproved`.
+also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel; and then checks
+`callees.txt` (`gaps.check_callees`): every function the ingested code calls and does not ingest has a contract of the
+prover's statement, or is listed as `unproved`.
 """
 
 import collections

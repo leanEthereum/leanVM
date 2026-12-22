@@ -46,7 +46,7 @@ The bits of an `F192x4` (three `__m256i`) and of an unreduced `Sum4` are the fie
 them take their meaning as `LaneReps`, which lane B's four-lane `F192` lemmas (H12) supply.
 -/
 
-public section
+@[expose] public section
 
 namespace ProverAsm.Contract.Bus.Callees
 
@@ -139,34 +139,32 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     UsizeAt d (off a 96) L.shape.mu ∧ UsizeAt d (off a 104) L.shape.nLanes ∧
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
-/-- The C functions `layout_of` and its callees call through their GOT slots. -/
-def layoutOfGot : List Label :=
-  ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset"]
-
-/-- The loader's GOT slots of `layoutOfGot` hold their functions' addresses, apart from the stack, the result and
-the row counts, none of them the runtime's. (To go once the runtime's contracts state the slots.) -/
-def LayoutOfGot [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
-  GotAt m S [(reg m .rdi, 208), (reg m .rcx, 48)] layoutOfGot ∧
-    ∀ l ∈ layoutOfGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
-
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
-`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX; the loader's GOT slots of `layoutOfGot`, none of
-them the runtime's. The sizes are those of a run in the verifier's window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`,
-`2^30` rows a table): the code computes `1 << log` and the stack's offsets in 64 bits, which the model's natural
-numbers match only when nothing wraps. -/
+`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are those of a run in the verifier's
+window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`, `2^30` rows a table): the code computes `1 << log` and the stack's
+offsets in 64 bits, which the model's natural numbers match only when nothing wraps. -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
-    LayoutOfGot σ S m ∧
     logBc ≤ 30 ∧ logMem ≤ 30 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
 
-/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks handed out during the call; memory
-changed only in the result, the runtime's memory and the stack; the runtime given nothing (`NoGift`). -/
+/-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
+buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
+there. -/
+def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) :
+    Prop :=
+  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) → LayoutAt d' a L
+
+/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
+fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
+take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
+stack; the runtime given nothing (`NoGift`). -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
-    LayoutAt m'.dmem (reg m .rdi) (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+  ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
+    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
