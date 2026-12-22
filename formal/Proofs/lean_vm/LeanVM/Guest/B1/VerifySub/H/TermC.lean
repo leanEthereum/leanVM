@@ -116,7 +116,7 @@ theorem stackLog_eq' (hbl : bytecode.length = 2 ^ 23) :
 
 /-- The terminal's bases at `certify_placement`'s offsets `e` and `open_stacked`'s points. -/
 def termBases (bs : List ℕ) (sqE e pb pb1 : ℕ) : TermBases :=
-  ⟨sqE, vb bs 5, vb bs 8, vb bs 4, e, vb bs 11, vb bs 16, pb, pb1, vb bs 6⟩
+  ⟨sqE, vb bs 5, vb bs 9, vb bs 4, e, vb bs 11, vb bs 16, pb, pb1, vb bs 6⟩
 
 /-- The terminal's arguments at its bases. -/
 noncomputable def termArgsH (B : TermBases) : List E :=
@@ -138,7 +138,7 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
       (S.termArgsH (termBases bs sqE e291 pb pb1)) := by
   have hm : ∀ q ∈ S.termLin bs sqE, ReadsAt rd (ptr q.1) q.2 := ht
   have mZ := hm (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])
-  have mC := hm (vb bs 8, S.H.chiW) (by simp [ChildSegs.termLin])
+  have mC := hm (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])
   have mK := hm (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)) (by simp [ChildSegs.termLin])
   have mE := hm (sqE, expTabAllWords) (by simp [ChildSegs.termLin])
   have mV := hm (vb bs 11, S.kc.2.1) (by simp [ChildSegs.termLin])
@@ -235,7 +235,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a
     rcases hi with h | h | h | h | h | h | h | h | h | h
     · exact regionL_of (hT (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])) h.1
         (by simp only [hpl]; omega)
-    · exact regionL_of (hT (vb bs 8, S.H.chiW) (by simp [ChildSegs.termLin])) h.1
+    · exact regionL_of (hT (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])) h.1
         (by simp [hcl]; omega)
     · exact regionL_of (hT (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·))
         (by simp [ChildSegs.termLin])) h.1

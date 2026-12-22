@@ -7,6 +7,7 @@ public import LeanVM.Protocol.EndToEnd.Front.BusSpec
 public import LeanVM.Protocol.EndToEnd.Front.BusShare
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.BusSecurity
+import LeanVM.Protocol.Verifier.EqKernel
 public import LeanVM.Protocol.EndToEnd.Front.BusGkr
 
 /-!
@@ -177,9 +178,10 @@ end
 ## The bus phase on doom
 
 `verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's `busPhase`
-(`LeanVM.Protocol.Bus`) on the wire, with a part the protocol does not have: the bytecode share's
-sumcheck (`BusShare`), which returns only the true share, the
-fingerprint's part the protocol computes from the public bytecode. Its parts are specified
+(`LeanVM.Protocol.Bus`) on the wire, with a part the protocol does not have: the bytecode's value
+at the slot point, which its evaluation (`computedBytecodeValue`) makes the true share of a
+bytecode leaf (`BusShare`), the fingerprint's part the protocol computes from the public
+bytecode. Its parts are specified
 on the protocol's relations, in the calculus of verifier programs:
 
 * `alwaysSpec`: a sub-program from a fact that already decides its postcondition (the count root
@@ -311,13 +313,13 @@ theorem SampleOnly.not_isMove {α : Type} {q : VerifierProgram α} (hq : SampleO
     q.IsMove := by
   cases hq <;> simp [VerifierProgram.IsMove]
 
-/-- The fingerprint challenges `(α, β)` as the wire draws them: sixteen slot weights, then
-`β`. -/
+/-- The fingerprint challenges `(a, β)` as the wire draws them: the slot point `a`, `busBits`
+challenges, then `β`. -/
 def abProg : VerifierProgram (List E × E) :=
-  (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun as ↦
+  (VerifierProgram.sampleChallenges busBits).bind fun as ↦
     VerifierProgram.sampleChallenge.bind fun b ↦ VerifierProgram.ret (as, b)
 
-/-- The wire's sixteen weights as the protocol's. -/
+/-- The wire's sixteen slot weights as the protocol's. -/
 def toAlpha (as : List E) : Fin 16 → E := fun i ↦ as.getD i 0
 
 /-- Challenges, then a program of challenges, make a program of challenges. -/
@@ -333,9 +335,16 @@ theorem sampleOnly_sampleN_bind {β : Type} :
 theorem sampleOnly_abProg : SampleOnly abProg :=
   sampleOnly_sampleN_bind _ _ fun _ ↦ .sample fun _ ↦ .ret _
 
-theorem toAlpha_ofFn (v : Fin 16 → E) : toAlpha (List.ofFn v) = v := by
+/-- The wire's slot weights `eq_kernel(a)` are the protocol's `eq(a, ·)`. -/
+theorem toAlpha_eqKernel (a : Fin 4 → E) : toAlpha (eqKernel (List.ofFn a)) = eqWeights a := by
   funext i
-  fin_cases i <;> rfl
+  have hl : (List.ofFn a).length = 4 := List.length_ofFn
+  have hv : Vector.ofFn a = Vector.ofFn fun j : Fin 4 ↦ (List.ofFn a).getD j 0 :=
+    congrArg Vector.ofFn (funext fun j ↦ by
+      rw [List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn])
+  rw [toAlpha, eqWeights, hv, Vector.get_eq_getElem,
+    List.getD_eq_getElem _ _ (by rw [eqKernel_length, hl]; exact i.isLt)]
+  exact (lagrangeBasis_ofFn_getD hl i).symm
 
 /-! ### The fingerprint challenges -/
 
@@ -344,21 +353,21 @@ section Challenges
 variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i)) (input : I.Stmt)
 
 /-- The error of the fingerprint challenges over at most `L₀` candidates:
-`L₀ · 2^{μ_bus} / |E|` (Theorem 5.1). -/
-noncomputable def abError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞)
+`L₀ · 2^{μ_bus + 2} / |E|` (Theorem 5.1). -/
+noncomputable def abError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (overE (2 ^ (I.μBus + 2)) : ℝ≥0∞)
 
 open Classical in
 /-- From a stack outside `M3Holds`, the fingerprint challenges that satisfy the relation after
-them are at most a fraction `2^{μ_bus} / |E|` (`Bus.challengeSecurity`). -/
+them are at most a fraction `2^{μ_bus + 2} / |E|` (`Bus.challengeSecurity`). -/
 theorem ab_card_le (hI : Bus.Conditions I) (o : ∀ i, TheOracle I i)
     (ho : ((input, o), ()) ∉ Seam.commit I) :
-    (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab ↦
-      (((input, ab), o), ()) ∈ Bus.afterChallenge I).card : ℝ≥0∞) ≤
-        (overE (2 ^ I.μBus) : ℝ≥0∞) := by
+    (Fintype.card ((Fin 4 → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab : (Fin 4 → E) × E ↦
+      (((input, (eqWeights ab.1, ab.2)), o), ()) ∈ Bus.afterChallenge I).card : ℝ≥0∞) ≤
+        (overE (2 ^ (I.μBus + 2)) : ℝ≥0∞) := by
   have h := Typed.sample_escape (Bus.challengeSecurity hI) input o
     (fun w hw ↦ by cases w; exact ho hw) rfl
-  have h : Pr{let c ← $ᵗ ((Fin 16 → E) × E)}[(((input, c), o), ()) ∈ Bus.afterChallenge I] ≤
-      (overE (2 ^ I.μBus) : ℝ≥0∞) :=
+  have h : Pr{let c ← $ᵗ ((Fin 4 → E) × E)}[(((input, (eqWeights c.1, c.2)), o), ()) ∈
+      Bus.afterChallenge I] ≤ (overE (2 ^ (I.μBus + 2)) : ℝ≥0∞) :=
     le_trans (prEvent_mono _ _ _ fun c hc ↦ ⟨(), hc⟩) h
   rw [SampleableType.prEvent_uniformSample, div_eq_mul_inv, mul_comm] at h
   exact h
@@ -366,47 +375,51 @@ theorem ab_card_le (hI : Bus.Conditions I) (o : ∀ i, TheOracle I i)
 variable {εmax : ℝ≥0∞}
 
 open Classical in
-/-- **The fingerprint challenges** (`weights = samples(2^BUS_BITS)`, `beta = sample()`,
-`bus.rs`): one group of seventeen challenges, the protocol's one challenge `(α, β)`,
-escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|`. -/
+/-- **The fingerprint challenges** (`slot_point = samples(BUS_BITS)`, `beta = sample()`,
+`bus.rs`): one group of five challenges, the protocol's one challenge `(a, β)`, the wire's slot
+weights `eq_kernel(a)`, escaping the commitment's doom with probability at most
+`L₀ · 2^{μ_bus + 2} / |E|`. -/
 noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) {T : ℝ≥0∞} :
     Spec abProg (HDoom cands (Seam.commit I) input)
-      (fun ab h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
-      (abError I L₀ + T) T :=
+      (fun ab h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha (eqKernel ab.1), ab.2)) h)
+      εmax (abError I L₀ + T) T :=
   Spec.ofNoMove (fun _ ha ↦ (sampleOnly_abProg.after ha).not_isMove) hlt fun h₀ hp ↦ by
     obtain ⟨W, hW, hR⟩ := hp
     let bad : (Fin 16 → E) × E → Prop := fun ab ↦
       ∃ o ∈ cands W, (((input, ab), o), ()) ∈ Bus.afterChallenge I
     unfold VerifierProgram.escRet abProg
-    refine le_trans (retExp_sampleN_bind_le _ h₀ 16 _
-      (fun as ↦ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, if bad (toAlpha as, b) then 1 else 0)
+    refine le_trans (retExp_sampleN_bind_le _ h₀ busBits _
+      (fun as ↦ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E,
+        if bad (toAlpha (eqKernel as), b) then 1 else 0)
       (fun as l ↦ ?_) []) ?_
     · show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, (if HDoom cands (Bus.afterChallenge I)
-          (input, (toAlpha as, b)) (h₀ ++ (l ++ [Ev.sample b])) then 0 else 1) ≤ _
+          (input, (toAlpha (eqKernel as), b)) (h₀ ++ (l ++ [Ev.sample b])) then 0 else 1) ≤ _
       gcongr with b
-      by_cases h1 : HDoom cands (Bus.afterChallenge I) (input, (toAlpha as, b))
+      by_cases h1 : HDoom cands (Bus.afterChallenge I) (input, (toAlpha (eqKernel as), b))
           (h₀ ++ (l ++ [Ev.sample b]))
       · simp [h1]
-      · have h2 : bad (toAlpha as, b) := by
+      · have h2 : bad (toAlpha (eqKernel as), b) := by
           by_contra h2
           exact h1 ⟨W, firstWord_append hW _, fun o ho hin ↦ h2 ⟨o, ho, hin⟩⟩
         simp [h1, h2]
-    · simp only [toAlpha_ofFn]
-      have hcardT : (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞) =
-          (Fintype.card E : ℝ≥0∞) ^ 16 * Fintype.card E := by
+    · simp only [busBits, toAlpha_eqKernel]
+      have hcardT : (Fintype.card ((Fin 4 → E) × E) : ℝ≥0∞) =
+          (Fintype.card E : ℝ≥0∞) ^ 4 * Fintype.card E := by
         rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin]
         push_cast
         ring
-      calc ((Fintype.card E : ℝ≥0∞) ^ 16)⁻¹ * ∑ v : Fin 16 → E, (Fintype.card E : ℝ≥0∞)⁻¹ *
-            ∑ b : E, (if bad (v, b) then 1 else 0)
-          = (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ *
-              ((Finset.univ.filter fun ab ↦ bad ab).card : ℝ≥0∞) := by
+      calc ((Fintype.card E : ℝ≥0∞) ^ 4)⁻¹ * ∑ v : Fin 4 → E, (Fintype.card E : ℝ≥0∞)⁻¹ *
+            ∑ b : E, (if bad (eqWeights v, b) then 1 else 0)
+          = (Fintype.card ((Fin 4 → E) × E) : ℝ≥0∞)⁻¹ *
+              ((Finset.univ.filter fun ab : (Fin 4 → E) × E ↦
+                bad (eqWeights ab.1, ab.2)).card : ℝ≥0∞) := by
             rw [← Finset.mul_sum, ← mul_assoc, ← ENNReal.mul_inv (by simp) (by simp), ← hcardT,
               ← Fintype.sum_prod_type', Finset.sum_boole]
-        _ ≤ L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞) :=
+        _ ≤ L₀ * (overE (2 ^ (I.μBus + 2)) : ℝ≥0∞) :=
             card_exists_le (hfin W) (hcard W)
-              (fun o ab ↦ (((input, ab), o), ()) ∈ Bus.afterChallenge I)
+              (fun o (ab : (Fin 4 → E) × E) ↦
+                (((input, (eqWeights ab.1, ab.2)), o), ()) ∈ Bus.afterChallenge I)
               fun o ho ↦ ab_card_le I input hI o (hR o ho)
 
 end Challenges
@@ -494,7 +507,7 @@ section Phase
 the grand product's point and values, the boundary values, and the bytecode's share, point and
 claimed value. -/
 structure BusWit where
-  /-- The sixteen slot weights. -/
+  /-- The sixteen slot weights, `eq_kernel` of the slot point. -/
   alphas : List E
   /-- `β`. -/
   beta : E
@@ -510,7 +523,7 @@ structure BusWit where
   bf : E
   /-- The bytecode's share of a bytecode leaf. -/
   share : E
-  /-- The point the share's sumcheck leaves the bytecode at. -/
+  /-- The bytecode's point: the instructions' coordinates, then the slot point. -/
   bytecodePoint : List E
   /-- The bytecode's value there, as the proof claims it. -/
   value : E
@@ -520,28 +533,19 @@ def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
   Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
     w.bytecodePoint w.value
 
-/-- The bus phase after the grand product, followed by `k`: the count root's check, the boundary
-values, the bytecode's share and its evaluation (`shareProg`), and `k` of what was read. -/
+/-- The bus phase after the grand product at the slot point `slot`, followed by `k`: the count
+root's check, the boundary values, the bytecode's value at `(low, slot)`, which is the share, and
+its evaluation, and `k` of what was read. -/
 def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProgram β)
-    (alphas : List E) (beta : E) (r : E × List E × List E) : VerifierProgram β := do
+    (slot : List E) (beta : E) (r : E × List E × List E) : VerifierProgram β := do
   VerifierProgram.require (r.1 ≠ 0)
   let memory ← VerifierProgram.readScalars 3
   let mf ← VerifierProgram.readScalar
   let bf ← VerifierProgram.readScalar
-  let (share, bytecodePoint, value) ← bytecodeShare alphas (r.2.1.take layout.logBytecode)
-  computedBytecodeValue layout.bytecode bytecodePoint value
-  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩
-
-/-- The share and its evaluation, the share's triple taken apart, are `shareProg`. -/
-theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
-    (k : E → List E → E → VerifierProgram β) :
-    (bytecodeShare weights low >>= fun x ↦ match x with
-      | (share, bytecodePoint, value) =>
-        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint value) =
-      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 r.2.2 := by
-  unfold shareProg
-  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
-  congr 1
+  let value ← VerifierProgram.readScalar
+  computedBytecodeValue layout.bytecode (r.2.1.take layout.logBytecode ++ slot) value
+  k ⟨eqKernel slot, beta, r.2.1, r.2.2, memory, mf, bf, value,
+    r.2.1.take layout.logBytecode ++ slot, value⟩
 
 /-- **The bus phase followed by `f`** is the fingerprint challenges, the grand product at the push
 side's depth, and the tail followed by `f` of the result. -/
@@ -569,11 +573,11 @@ theorem sampleN_bind_congr {β : Type} : ∀ (n : ℕ) (k k' : List E → Verifi
     exact congrArg (VerifierProgram.sampleChallenge.bind ·) (funext fun x ↦
       sampleN_bind_congr n _ _ fun as has ↦ h (x :: as) (by simp [has]))
 
-/-- The guard that the slot weights are sixteen. -/
+/-- The guard that the slot point has `busBits` coordinates. -/
 def abGuard (ab : List E × E) : VerifierProgram (List E × E) :=
-  if ab.1.length = 2 ^ busBits then VerifierProgram.ret ab else VerifierProgram.fail
+  if ab.1.length = busBits then VerifierProgram.ret ab else VerifierProgram.fail
 
-/-- The wire's slot weights are sixteen: guarding them changes nothing. -/
+/-- The wire's slot point has `busBits` coordinates: guarding them changes nothing. -/
 theorem abProg_bind_guard : abProg.bind abGuard = abProg := by
   unfold abProg
   rw [VerifierProgram.bind_assoc]
@@ -582,19 +586,20 @@ theorem abProg_bind_guard : abProg.bind abGuard = abProg := by
   refine congrArg (VerifierProgram.sampleChallenge.bind ·) (funext fun b ↦ ?_)
   simp [abGuard, has]
 
-/-- **The fingerprint challenges, with the slot weights' count**: `abSpec` with the length of the
-weights recorded. -/
-noncomputable def abSpec16 {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
+/-- **The fingerprint challenges, with the slot point's length**: `abSpec` with the length of the
+slot point recorded. -/
+noncomputable def abSpecSized {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) :
     Spec abProg (HDoom cands (Seam.commit I) input)
-      (fun ab h ↦ ab.1.length = 2 ^ busBits ∧
-        HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
+      (fun ab h ↦ ab.1.length = busBits ∧
+        HDoom cands (Bus.afterChallenge I) (input, (toAlpha (eqKernel ab.1), ab.2)) h) εmax
       (abError I L₀ + 0) 0 :=
-  let P : List E × E → List Ev → Prop := fun ab h ↦ ab.1.length = 2 ^ busBits ∧
-    HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h
+  let P : List E × E → List Ev → Prop := fun ab h ↦ ab.1.length = busBits ∧
+    HDoom cands (Bus.afterChallenge I) (input, (toAlpha (eqKernel ab.1), ab.2)) h
   let G : ∀ ab : List E × E, Spec (abGuard ab)
-      (fun h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) P εmax 0 0 :=
-    fun ab ↦ if h : ab.1.length = 2 ^ busBits then
+      (fun h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha (eqKernel ab.1), ab.2)) h) P
+      εmax 0 0 :=
+    fun ab ↦ if h : ab.1.length = busBits then
       Spec.congr (p := VerifierProgram.ret ab) (by simp [abGuard, h])
         ((Spec.ret (Post := P) ab).mono (fun _ hp ↦ ⟨h, hp⟩) (fun _ _ hq ↦ hq) le_rfl le_rfl
           le_rfl)
@@ -642,23 +647,22 @@ variable {εmax : ℝ≥0∞}
 open Classical in
 /-- **The bus phase's tail, then a continuation** specified from the bus seam at what was read:
 the count root's check (which rejects the root `0`), the boundary values (the protocol's last
-message), the bytecode's share (`shareCheckSpec`, through one candidate oracle `o₀`; each of its
-rounds' challenges at `2/|E|`), then `k`. The bytecode has `2 ^ (logBytecode + busBits)` words and
-its log-size is within the push side's depth, as `build_layout` makes them. -/
+message), the bytecode's value at `(low, slot)`, which its evaluation makes the true share, then
+`k`. The bytecode has `2 ^ (logBytecode + busBits)` words and its log-size is within the push
+side's depth, as `build_layout` makes them. -/
 noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
-    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax) (o₀ : ∀ i, TheOracle I i)
-    (he : roundError 1 2 + 0 ≤ εmax)
+    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus)
     (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
       Spec (k w) (BusAt I hI cands input layout w) Q εmax Lk T)
-    (alphas : List E) (halpha : alphas.length = 2 ^ busBits) (beta : E)
+    (slot : List E) (hslot : slot.length = busBits) (beta : E)
     (r : E × List E × List E) :
-    Spec (busTailK layout k alphas beta r) (GkrPost I cands (input, (toAlpha alphas, beta)) r) Q
-      εmax 0 T :=
+    Spec (busTailK layout k slot beta r)
+      (GkrPost I cands (input, (toAlpha (eqKernel slot), beta)) r) Q εmax 0 T :=
   let P : List Ev → Prop := fun h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
     HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.linesHold I))
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
+      (layerStmtOf (input, (toAlpha (eqKernel slot), beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
   have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append _⟩
   (Spec.require (Post := fun _ h ↦ P h) fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
   (readNSuccSpec P hP zero_le 2).bind' fun memory ↦
@@ -667,7 +671,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
   let P' : E → List Ev → Prop := fun bf h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
     memory.length = 3 ∧
     HDoom cands (Seam.bus I) (input, Bus.busOut hI
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩)
+      (layerStmtOf (input, (toAlpha (eqKernel slot), beta)) I.μBus ⟨r.2.2, r.2.1⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h
   (Spec.readE (Post := P')
     (fun _ bf hp ↦ by
@@ -675,25 +679,25 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
       exact ⟨hl, hv, hm, W, firstWord_append hW _, values_keep I hI hR _⟩) zero_le).bind'
     fun bf ↦
   if hl : r.2.1.length = I.μBus then
-    Spec.congr (shareProg_bind alphas (r.2.1.take layout.logBytecode) layout.bytecode
-      fun share bytecodePoint value ↦
-        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩).symm <|
-    ((shareCheckSpec (T := Lk) I o₀
-      (by rw [hbc, List.length_take, hl, Nat.min_eq_left hlb]; rfl) (P' bf)
-      (fun _ l hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append l⟩)
-      (fun _ hp ↦ by obtain ⟨W, hW, -⟩ := hp.2.2.2; exact ⟨W, hW⟩) hLk he).bind' fun s ↦
-      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1, s.2.2⟩ halpha).mono
-        (fun _ hp ↦ busAt_of I hI cands input layout hp.1.1 hp.1.2.1 hp.1.2.2.1 hp.2 hp.1.2.2.2)
-        (fun _ _ h ↦ h) le_rfl
-        le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+    (Spec.readE (Post := fun _ h ↦ P' bf h)
+      (fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append _⟩) hLk).bind' fun value ↦
+    (Spec.require (Post := fun _ h ↦ P' bf h ∧ value = shareTotal (vecOf (2 ^ 4) (eqKernel slot))
+        (slotValues layout.bytecode (r.2.1.take layout.logBytecode)))
+      fun _ hp hc ↦ ⟨hp, by
+        rw [← hc, multilinearEval_eq_shareTotal (by
+          rw [hbc, List.length_take, hl, Nat.min_eq_left hlb]; rfl) hslot]⟩).bind' fun _ ↦
+    (K ⟨eqKernel slot, beta, r.2.1, r.2.2, memory, mf, bf, value,
+        r.2.1.take layout.logBytecode ++ slot, value⟩ (by rw [eqKernel_length, hslot])).mono
+      (fun _ hp ↦ busAt_of I hI cands input layout hp.1.1 hp.1.2.1 hp.1.2.2.1 hp.2 hp.1.2.2.2)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   else specOfFalse fun _ hp ↦ hl hp.1
 
 /-- **The bus phase, then a continuation** (`verify_bus_balance`, `bus.rs`): from the
 commitment's doom (no candidate satisfies `M3Holds`, `Seam.commit`) to the bus seam at what was
 read, then `f` of the result, specified from there by `K`, at the depth `μ_bus` of the push side.
-The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, the phase's lead; every later group of challenges (a
-sumcheck round's, the descendants' combination challenges with the next combiner, the bytecode
-share's rounds) at most `L₀ · 4 / |E|`. -/
+The fingerprint challenges are charged `L₀ · 2^{μ_bus + 2} / |E|`, the phase's lead; every later
+group of challenges (a sumcheck round's, the descendants' combination challenges with the next
+combiner) at most `L₀ · 4 / |E|`. -/
 noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax)
     (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
@@ -702,17 +706,18 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0)
     (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
-    (hlb : layout.logBytecode ≤ I.μBus) (o₀ : ∀ i, TheOracle I i)
+    (hlb : layout.logBytecode ≤ I.μBus)
     (hlt : abError I L₀ < 1)
     (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
-    (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) :
+    (hlam : lambdaError L₀ + 0 ≤ εmax) :
     Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
       (HDoom cands (Seam.commit I) input) Q εmax (abError I L₀ + 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
-    (abSpec16 I hI cands input hfin hcard hlt).bind' fun ab ↦
-      if h : ab.1.length = 2 ^ busBits then
-        ((gkrSpec I cands (input, (toAlpha ab.1, ab.2)) hfin hcard hμ he hT hlam).bind'
-          fun r ↦ busTailSpec I hI cands input layout hLk o₀ hs hbc hlb K ab.1 h ab.2 r).mono
+    (abSpecSized I hI cands input hfin hcard hlt).bind' fun ab ↦
+      if h : ab.1.length = busBits then
+        ((gkrSpec I cands (input, (toAlpha (eqKernel ab.1), ab.2)) hfin hcard hμ he hT
+            hlam).bind'
+          fun r ↦ busTailSpec I hI cands input layout hLk hbc hlb K ab.1 h ab.2 r).mono
           (fun _ hp ↦ hp.2) (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl
       else specOfFalse fun _ hp ↦ h hp.1
 

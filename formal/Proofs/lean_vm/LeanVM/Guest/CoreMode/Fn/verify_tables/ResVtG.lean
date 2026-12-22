@@ -230,15 +230,15 @@ variable {r : Ref}
 at every honest instance (`VtPQAll`). -/
 theorem vt_inst_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
-    VtH r.img.read σ ∧ ∃ pi lm weights point values,
-      TablesPre pi lm weights point values r.img.read ((List.range 17).map fun k ↦ σ (.n k)) := by
+    VtH r.img.read σ ∧ ∃ pi lm slotPoint point values,
+      TablesPre pi lm slotPoint point values r.img.read ((List.range 16).map fun k ↦ σ (.n k)) := by
   obtain ⟨args, rets, hv⟩ := hr.instValid hJ hJt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv vt_find
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   exact ⟨hH, hP r hr J hJ σ bufs kids hJt⟩
 
 /-- `verify_tables`' arguments, named. -/
-theorem vt_args (σ : Core.Val) : (List.range 17).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] := rfl
+theorem vt_args (σ : Core.Val) : (List.range 16).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "stream"))] := rfl
 
 /-- **`verify_tables`' groups at an honest instance**, given its precondition (`VtPQAll`). -/
 theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}

@@ -60,7 +60,7 @@ structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
   htl : ∀ f, fs (Memory.tailKey f) ≤ fs f
 
 /-- `verify_sub`'s own buffers' words, `vsSizes`' sum. -/
-abbrev vsOwnBufs : ℕ := 8858
+abbrev vsOwnBufs : ℕ := 8872
 
 /-- The buffers `verify_sub` hands `ring_switch_target`, beside its frame. -/
 abbrev rstBufs : ℕ := 72

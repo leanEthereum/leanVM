@@ -27,6 +27,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 public import Spec.Prover.Prove
 public import LeanVM.Prover.Witness
 import LeanVM.Prover.Ntt
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The executable prover is the specification's honest prover
@@ -943,63 +944,14 @@ theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
     List.getElem?_drop, List.toList_toArray,
     show y + 2 ^ prog.logSize * x = x * 2 ^ prog.logSize + y by ring]
 
-/-- The state of the share's sumcheck after the challenges `pre`: both tables folded at them. -/
-def ShareInv (w z pre : List E) (st : Array E × Array E) : Prop :=
-  st.1.toList = foldAll w pre ∧ st.2.toList = foldAll (slotList prog z) pre
-
-theorem polyEval_three (c0 c1 c2 x : E) : polyEval [c0, c1, c2] x = c0 + x * c1 + x * x * c2 := by
-  simp only [polyEval, List.foldr]; ring
-
-/-- **The share's round polynomial** evaluates as the next claim. -/
-theorem share_prodRound_eval (w z pre : List E) (hw : w.length = 16) (st : Array E × Array E)
-    (h : ShareInv prog w z pre st) (hpre : pre.length < 4) :
-    (prodRound st).length = 3 ∧
-      ∀ x, polyEval (prodRound st) x = shareClaim prog w z (pre ++ [x]) := by
-  obtain ⟨h1, h2⟩ := h
-  refine ⟨length_prodRound _, fun x ↦ ?_⟩
-  have hs1 : st.1.size = 2 ^ (4 - pre.length) := by
-    rw [← Array.length_toList, h1]
-    exact length_foldAll pre w _ (by rw [hw, show pre.length + (4 - pre.length) = 4 by omega]; rfl)
-  have hm : st.1.size / 2 = 2 ^ (4 - (pre.length + 1)) := by
-    rw [hs1, show 4 - pre.length = 4 - (pre.length + 1) + 1 by omega, pow_succ]; omega
-  rw [shareClaim_snoc prog w z pre x hw hpre, polyEval_prodRound, hm]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  simp only [getD_toList st.1, getD_toList st.2, h1, h2]
-  ring
-
-theorem shareInv_fold (w z pre : List E) (st : Array E × Array E) (c : E)
-    (h : ShareInv prog w z pre st) : ShareInv prog w z (pre ++ [c]) (prodFold st c) := by
-  obtain ⟨h1, h2⟩ := h
-  exact ⟨by rw [prodFold, toList_foldPairsA, h1, foldAll_concat],
-    by rw [prodFold, toList_foldPairsA, h2, foldAll_concat]⟩
-
 /-- **The bytecode's share makes the specification's moves.** -/
 theorem corr_bytecodeShareA (w z : List E) (hw : w.length = 16) (hz : z.length = prog.logSize) :
     Corr (fun _ _ ↦ True)
       (bytecodeShareA w (bytecodeSlotsA (bytecodeWords prog).toArray prog.logSize z))
-      (hShare prog w z) := by
-  have hsl := toList_bytecodeSlotsA prog z hz
-  have hdot : dot w (bytecodeSlotsA (bytecodeWords prog).toArray prog.logSize z).toList =
-      bcShare prog w z := by
-    rw [hsl, LeanVM.Protocol.KeccakGkr.dot_eq _ _ (by rw [hw, length_slotList]), hw, bcShare]
-    exact Finset.sum_congr rfl fun k hk ↦ by
-      rw [getD_slotList prog z (Finset.mem_range.mp hk)]
-  unfold bytecodeShareA hShare
-  rw [hdot]
-  refine Corr.bind_same _ fun _ ↦ ?_
-  have hinit : ShareInv prog w z [] (w.toArray, bytecodeSlotsA (bytecodeWords prog).toArray
-      prog.logSize z) := ⟨by simp, by rw [hsl]; rfl⟩
-  refine Corr.bind (fun a b hab ↦ ?_) _ _
-    (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num) (shareClaim prog w z) prodRound prodFold
-      (ShareInv prog w z) 4 (fun pre st h hlt ↦ share_prodRound_eval prog w z pre hw st h hlt)
-      (fun pre st c h _ ↦ shareInv_fold prog w z pre st c h) (List.replicate busBits none) []
-      _ hinit (by simp [busBits]))
-  obtain ⟨h1, -, h3⟩ := hab
-  have hfin : (a.2.2.getD 0 0) = multilinearEval (slotList prog z) b.1 := by
-    rw [List.nil_append] at h3
-    rw [multilinearEval_eq_foldAll, List.headD_eq_getD, ← h1, ← h3.2, getD_toList]
-  rw [hfin]
-  exact ⟨rfl, trivial⟩
+      (Script.sendE (bcShare prog w z)) := by
+  unfold bytecodeShareA
+  rw [toList_bytecodeSlotsA prog z hz, dot_slotList prog w z hw]
+  exact (Corr.refl _).mono fun _ _ _ ↦ trivial
 
 end Share
 
@@ -1013,13 +965,14 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
   unfold busFast hBus
   dsimp only
   rw [busLayout_depth_verifier]
-  refine Corr.bind (fun w w' hw ↦ ?_) _ _ (corr_sampleN _)
-  obtain ⟨rfl, hlen⟩ := hw
-  have hw16 : w.length = 16 := hlen
+  refine Corr.bind (fun a a' ha ↦ ?_) _ _ (corr_sampleN _)
+  obtain ⟨rfl, hlen⟩ := ha
+  have hw16 : (eqKernel a).length = 16 := by rw [eqKernel_length, hlen]; rfl
   refine Corr.bind_same _ fun beta ↦ ?_
   have hD : 0 < busDepth prog s := lt_of_lt_of_le s.logMem_pos (logMem_le_busDepth prog s)
   refine Corr.bind (fun g g' hg ↦ ?_) _ _
-    (corr_gkrA hD (length_pushLeaves prog s q w beta) (length_pullLeaves prog s q w beta)
+    (corr_gkrA hD (length_pushLeaves prog s q (eqKernel a) beta)
+      (length_pullLeaves prog s q (eqKernel a) beta)
       (length_countLeaves prog s q)
       (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pushLeaves hcols])
       (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pullLeaves hcols])
@@ -1046,7 +999,7 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
     length_take_of_le (hpl ▸ logSize_le_busDepth prog s)
   rw [← Script.bind_ret (bytecodeShareA _ _)]
   exact Corr.bind (fun _ _ _ ↦ Corr.ret_ret trivial) _ _
-    (corr_bytecodeShareA prog w _ hw16 hz)
+    (corr_bytecodeShareA prog (eqKernel a) _ hw16 hz)
 
 end
 
@@ -2273,11 +2226,10 @@ theorem corr_keccakPhase (cols : Array (Array K))
     rw [e]
     unfold hClaims
     simp only [Script.bind_eq]
-    exact Corr.bind (fun a b h ↦ by
-      obtain ⟨rfl, -⟩ := h
+    exact Corr.bind_same _ fun _ ↦ by
       refine Corr.ret_ret ⟨rfl, ?_⟩
       dsimp only
-      exact keccakOutputWeights_length _) _ _ (corr_sampleN keccakWordBits)
+      exact keccakOutputWeights_length _
   refine Corr.bind (fun r r' h ↦ ?_) _ _ (hc _ _)
   obtain ⟨rfl, hw⟩ := h
   rw [← Script.bind_ret (keccakProve _ _ _ _ _)]
@@ -2426,17 +2378,10 @@ theorem noQuery_hGkr (D : ℕ) (L₀ L₁ L₂ : List E) : Script.NoQuery (hGkr 
 
 attribute [local irreducible] hGkr EndToEnd.Complete.hLayers
 
-theorem noQuery_hShare (prog : LeanIsaProgram) (w z : List E) :
-    Script.NoQuery (hShare prog w z) := by
-  unfold hShare
-  repeat' (first | exact noQuery_hSumcheck _ _ _ _ | nqstep)
-
-attribute [local irreducible] hShare
-
 theorem noQuery_hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
     Script.NoQuery (hBus prog s q) := by
   unfold hBus
-  repeat' (first | exact noQuery_hGkr _ _ _ _ | exact noQuery_hShare _ _ _ | nqstep)
+  repeat' (first | exact noQuery_hGkr _ _ _ _ | nqstep)
 
 theorem noQuery_hTable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
     (bus : BusResult) : Script.NoQuery (hTable prog s q bus) := by
@@ -2489,7 +2434,7 @@ theorem noQuery_hKeccakPhase (prog : LeanIsaProgram) (s : Sizes) (q : Column (le
     (claims : List ColumnClaim) : Script.NoQuery (hKeccakPhase prog s q claims) := by
   unfold hKeccakPhase
   unfold hClaims
-  repeat' (first | exact noQuery_hKeccak _ _ _ _ _ | exact noQuery_sampleN _ | nqstep)
+  repeat' (first | exact noQuery_hKeccak _ _ _ _ _ | nqstep)
 
 end KeccakNoQuery
 

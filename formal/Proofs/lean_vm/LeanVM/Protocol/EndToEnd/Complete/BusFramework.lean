@@ -241,7 +241,7 @@ def bcSlot (k : ℕ) (z : List E) : E :=
       eqEval (boolPoint prog.logSize y) z
 
 /-- **The program's share of the bytecode leaf** at `z`: the slot weights against the stacked
-bytecode's slots there, `Σ_k w_k P(z, k)`, what the bytecode sumcheck proves. -/
+bytecode's slots there, `Σ_k w_k P(z, k)`, which is `P(z, a)` for the weights `w = eq(a, ·)`. -/
 def bcShare (w z : List E) : E := ∑ k ∈ range 16, w.getD k 0 * bcSlot prog k z
 
 /-- The bytecode's slots against the fingerprint weights extend to the share. -/

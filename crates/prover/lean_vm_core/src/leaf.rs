@@ -2,8 +2,8 @@
 //! interaction wires a table's columns into width-`m` tuples and flushes them in a
 //! direction; the bus balances when pushed and pulled tuples form the same
 //! multiset, proven by grand products over the leaf vectors `β − π_α(σ)` under one
-//! fingerprint `(α⃗, β)`, `α⃗` a weight per tuple slot, plus the count tree. One
-//! batched GKR reduces the three trees to leaf claims `Ṽ₀(ζ)` at one point,
+//! fingerprint `(α, β)`, `α` a point of `BUS_BITS` challenges and slot `x` weighing
+//! `eq(α, x)`, plus the count tree. One batched GKR reduces the three trees to leaf claims `Ṽ₀(ζ)` at one point,
 //! decomposed into evaluation claims on the committed columns. Tuple coordinates
 //! `σ_i` are `K`-valued (column entries, g-powers, separators); the fingerprint
 //! challenges `α, β` are `E`-valued, so a leaf accumulates via the mixed `mul_base`
@@ -13,7 +13,7 @@ use crate::gkr;
 use fiat_shamir_prover::ProverState;
 use primitives::cast_slice;
 use primitives::field::{F64, F192, F192Unreduced, g_pow};
-use primitives::multilinear::{eq_eval, interp, mle_eval_par};
+use primitives::multilinear::{eq_eval, eq_table, mle_eval_par};
 use std::mem::MaybeUninit;
 use std::ops::Range;
 use verifier::N_BUS_TREES;
@@ -680,35 +680,21 @@ fn sides<'a>(
     ]
 }
 
-/// The program's share of a bytecode leaf, `S = Σ_x α_x·P(ζ_lo, x)` over the slots `x` of the
-/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a
-/// sumcheck of [`BUS_BITS`] degree-two rounds over `x`, the low bit bound first, ending at
-/// `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier checks against the last round.
+/// The program's share of a bytecode leaf, `Σ_x eq(α, x)·P(ζ_lo, x)` over the slots `x` of the stacked
+/// bytecode `P` (§sec:e2e-bc), is `P(ζ_lo, α)`: the one value the proof carries.
 fn prove_bytecode_share(push: &[Block], zeta: &[F192], w: &[F192], public: &[&[F64]], ps: &mut ProverState) {
     let block = push
         .iter()
         .find(|blk| blk.coords.iter().any(|c| matches!(c, Coord::Public(_))))
         .expect("the push side seeds the bytecode");
     let zeta_lo = &zeta[..block.kappa];
-    let mut slots: Vec<F192> = (0..1 << BUS_BITS)
-        .map(|x| match block.coords.get(x) {
-            Some(Coord::Public(s)) => mle_eval_par(public[*s], zeta_lo),
-            _ => F192::ZERO,
+    let share = (0..1 << BUS_BITS)
+        .filter_map(|x| match block.coords.get(x) {
+            Some(Coord::Public(s)) => Some(w[x] * mle_eval_par(public[*s], zeta_lo)),
+            _ => None,
         })
-        .collect();
-    let mut weights = w.to_vec();
-    ps.add_scalar(weights.iter().zip(&slots).map(|(&a, &p)| a * p).sum());
-    for _ in 0..BUS_BITS {
-        let pairs = || weights.as_chunks::<2>().0.iter().zip(slots.as_chunks::<2>().0);
-        let c0: F192 = pairs().map(|(a, p)| a[0] * p[0]).sum();
-        let c2: F192 = pairs().map(|(a, p)| (a[0] + a[1]) * (p[0] + p[1])).sum();
-        let c1: F192 = pairs().map(|(a, p)| a[0] * (p[0] + p[1]) + (a[0] + a[1]) * p[0]).sum();
-        ps.add_round_poly(&[c0, c1, c2], false);
-        let r = ps.sample();
-        let fold = |v: &[F192]| -> Vec<F192> { v.as_chunks::<2>().0.iter().map(|h| interp(h[0], h[1], r)).collect() };
-        (weights, slots) = (fold(&weights), fold(&slots));
-    }
-    ps.add_scalar(slots[0]);
+        .sum();
+    ps.add_scalar(share);
 }
 
 /// Everything the bus hands on: the framework blocks' column claims,
@@ -747,7 +733,8 @@ pub(crate) fn prove_balance(
     let pull_lay = layout(pull);
     let mut count_lay = layout(count);
     check_bus_shape(push, pull, &push_lay, &pull_lay, &count_lay);
-    let w = ps.sample_vec(1 << BUS_BITS);
+    // The slot weights `eq(α, x)`.
+    let w = eq_table(&ps.sample_vec(BUS_BITS));
     let beta = ps.sample();
     let count_w = count_weights();
     // The leaves keep the all-one padding implicit; decomposition uses the full logical depth.

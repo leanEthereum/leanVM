@@ -88,16 +88,12 @@ end
 
 /-! ## The honest valuation's facts -/
 
-theorem vtAllocVars_range : ∀ j < 130,
-    vtAllocVars.getD j 0 < (val% «verify_tables» "bfs0@1") ∨ (val% «verify_tables» "x@9") ≤ vtAllocVars.getD j 0 := by
-  decide
-
 theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
     vtAllocVars.getD 1 0 = val% «verify_tables» "group_size" ∧ vtAllocVars.getD 2 0 = val% «verify_tables» "group_base" ∧
     vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by decide
 
 /-- The allocations hold the oracle's words. -/
-theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
+theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
     ∀ x ∈ vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
   intro x hx
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
@@ -117,7 +113,7 @@ theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.
     | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
   | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
 
-theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : ℕ}
+theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) {v : ℕ}
     (hv : v ∈ vtAllocVars) : vtσ rd w args (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
     rw [vt_allocs]; exact List.mem_map.mpr ⟨v, hv, rfl⟩
@@ -133,22 +129,20 @@ section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
   {fps : List ℕ} {rd : Reader} {σ : Val}
 
-theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 17) : σ (.n i) = (H.args B).getD i 0 := by
+theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 16) : σ (.n i) = (H.args B).getD i 0 := by
   rw [hq.1]; exact vt_param rfl hi
 
 /-- **An allocation is the allocator's pointer.** -/
 theorem vtQ_alloc (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 130) :
     σ (.n (vtAllocVars.getD j 0)) = ptr (H.ownJ fs fp j) := by
   rw [hq.1, vt_alloc_varT rfl (vtAllocVars_mem hj)]
-  rcases vtAllocVars_range j hj with h | h
-  · rw [vtWo_lt H B cert fs fp fps h, vtWo_alloc H cert fs fp hj]
-  · rw [vtWo_ge H B cert fs fp fps h, vtWo_alloc H cert fs fp hj]
+  rw [vtWb_alloc H cert fs fp hj]
 
 /-- **The memory holds own buffer `j`'s words.** -/
 theorem vtQ_own (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 130) :
     ReadsAt rd (ptr (H.ownJ fs fp j)) ((H.ownF B cert fs fp fps).getD j []) := by
   have hl : (H.ownF B cert fs fp fps).length = 130 := by
-    have := congrArg List.length (H.ownW_lengths B (vtTr fs cert fp (fps.getD 126 0)))
+    have := congrArg List.length (H.ownW_lengths B (vtTr fs cert fp (fps.getD 123 0)))
     rw [List.length_map, H.sizes_length] at this
     exact this
   have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 130 := by
@@ -171,21 +165,21 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
       (∀ x < 49, σ (.n (vtBoffV (118 + x))) = gen ^ H.offC.getD x 0) := by
   have hq' := hq
   obtain ⟨rfl, hlow, -, -, -, -⟩ := hq'
-  have hl : (H.args B).length = 17 := rfl
-  have p : ∀ i < 17, (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) (.n i) = (H.args B).getD i 0 :=
+  have hl : (H.args B).length = 16 := rfl
+  have p : ∀ i < 16, (vtσ rd (vtWb H cert fs fp) (H.args B)) (.n i) = (H.args B).getD i 0 :=
     fun i hi ↦ vt_param hl hi
   have mDims : ReadsAt rd (ptr B.dims) H.dimsW := vtQ_lin hq (q := (B.dims, H.dimsW)) (by simp [VtHonest.linL])
   have mSq : ReadsAt rd (ptr B.sq) expTableWordsW := vtQ_lin hq (q := (B.sq, expTableWordsW)) (by simp [VtHonest.linL])
   obtain ⟨a0, a1, a2, a3⟩ := vtAllocVars_head4
-  have ow : ∀ j < 4, ReadsAt rd (vtWo H B cert fs fp fps (vtAllocVars.getD j 0))
+  have ow : ∀ j < 4, ReadsAt rd (vtWb H cert fs fp (vtAllocVars.getD j 0))
       ([vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ].getD j []) := fun j hj ↦ by
     have e := vtQ_alloc hq (j := j) (by omega)
     rw [hq.1, vt_alloc_varT hl (vtAllocVars_mem (by omega))] at e
-    rw [e, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 126 0)) hj]
+    rw [e, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 123 0)) hj]
     exact vtQ_own hq (by omega)
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ by have := hs.hτ31 t ht; simp only [VtHonest.τ]; omega
   obtain ⟨-, hkb, -, hP, hC⟩ :=
-    vtS_sort (rd := rd) (w := vtWo H B cert fs fp fps) (args := H.args B) hl (fun i hi ↦ hlow i hi) hs.hlm hτ33
+    vtS_sort (rd := rd) (w := vtWb H cert fs fp) (args := H.args B) hl (fun i hi ↦ hlow i hi) hs.hlm hτ33
       (by rw [p _ (by decide)]; exact mDims) (by rw [p _ (by decide)]; exact vt_expTablesAt mSq)
       (by have := ow 0 (by norm_num); rw [a0] at this; exact this) (by have := ow 1 (by norm_num); rw [a1] at this; exact this)
       (by have := ow 2 (by norm_num); rw [a2] at this; exact this) (by have := ow 3 (by norm_num); rw [a3] at this; exact this)
@@ -273,7 +267,7 @@ theorem bitsExp_exactT {rd : Reader} {σ : Val} {v p : V} {off : ℕ} {P : E} (h
 
 set_option maxRecDepth 20000 in
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
-theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
+theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
   have g1 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") (.atom (.hint (.limbs (.n
       (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by decide +kernel)
@@ -296,7 +290,7 @@ theorem vt_sites_exactT {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : Fn
     {S₀ : KeccakState} {fp : ℕ} {fps : List ℕ} {rd : Reader} {σ : Val} (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
     ∀ a ∈ vtTSites, a.Exact rd σ := by
   obtain ⟨hkb, hP, hC⟩ := vtQ_sort hs hq
-  set tr := vtTr fs cert fp (fps.getD 126 0)
+  set tr := vtTr fs cert fp (fps.getD 123 0)
   have hμ := hs.hμ33
   have hfP : ∀ x < 59, H.offP.getD x 0 < 2 ^ 34 := fun x hx ↦
     lt_of_lt_of_le (vtB_stack_lt _ (by rw [vtSizesP_length]; exact hx) hs.hfitP)
