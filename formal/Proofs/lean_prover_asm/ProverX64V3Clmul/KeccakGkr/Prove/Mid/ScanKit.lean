@@ -1173,4 +1173,68 @@ theorem PAi.zero (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat →
 
 end
 
+/-! ## Writes into the scans' blocks -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
+
+/-- Two blocks of the run, one among the scans' kept and `committed_weights`' blocks, the other
+among `ex`, share no byte. -/
+theorem MidRun.off_ex {lines : Nat → BitVec 64 × Nat} {σc : RtState}
+    (hr : RunAt c lines (scanBl c g ex) (sp1 c) σc d) (hdj : (scanBl c g ex).Pairwise
+      fun a b ↦ Apart a.1 a.2 b.1 b.2) {b : Region} (hb : b ∈ keptBl c g ++ [(g 61, 24 * (g 60).toNat)])
+    {x : Region} (hx : x ∈ ex) {p : BitVec 64} (hpx : InRange x.1 x.2 p) : ¬InRange b.1 b.2 p := by
+  have hl : scanBl c g ex = (keptBl c g ++ [(g 61, 24 * (g 60).toNat)]) ++ ex := by simp [scanBl]
+  have hd := hdj
+  rw [hl, List.pairwise_append] at hd
+  have hbm : b ∈ scanBl c g ex := by rw [hl]; exact List.mem_append_left _ hb
+  have hxm : x ∈ scanBl c g ex := by rw [hl]; exact List.mem_append_right _ hx
+  exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (hd.2.2 b hb x hx) (hr.blockNw hbm)
+    (hr.blockNw hxm) hpx
+
+/-- **`ScanK` across the function's writes on the stack and into the blocks `ex`**, missing the
+first claim's `mu`. -/
+theorem ScanK.writeEx (he : Entry c) (h : ScanK c ex g d) (hk : Kept d.dmem d'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ ∃ x ∈ ex, InRange x.1 x.2 p)
+    (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
+    (hdf : d'.df = false) : ScanK c ex g d' := by
+  obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h.run
+  have hag : AgreeBl (keptBl c g ++ [(g 61, 24 * (g 60).toNat)]) d.dmem d'.dmem :=
+    fun b hb i hi ↦ hs _ fun hw ↦ by
+      have hbm : b ∈ scanBl c g ex := by
+        simp only [List.mem_append, List.mem_singleton] at hb
+        rcases hb with hb | rfl
+        · exact keptBl_sub_scanBl b hb
+        · exact cw_scanBl
+      rcases hW _ hw with hst | ⟨x, hx, hpx⟩
+      · exact he.block_not_stack hr hbm (inRange_of_lt _ hi) hst
+      · exact MidRun.off_ex hr hdj hb hx hpx (inRange_of_lt _ hi)
+  exact { h with
+    k := h.k.keep (hag.of_sub fun _ hb ↦ List.mem_append_left _ hb) hmu hdf
+    run := ⟨⟨lines, σc, hr.write he hk hs fun p hp ↦ (hW p hp).imp_right fun ⟨x, hx, h⟩ ↦
+      ⟨x, ex_scanBl x hx, h⟩⟩, hpos, hdj⟩
+    cw := sliceE_keepCap h.cw (by simpa using h.cwLen.2.1)
+      (hag (g 61, 24 * (g 60).toNat) (List.mem_append_right _ (List.mem_singleton_self _))) }
+
+/-- **A `usize` a leaf wrote**: the leaf's writes give the `8` bytes at `off` of region `r`. -/
+theorem leaf_usize {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
+    {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n)
+    (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
+    ProverAsm.Statement.Commit.UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat := by
+  refine ⟨(v.eval env).isLt, fun i hi ↦ ?_⟩
+  have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+  rw [add_add_ofNat, hm.mem r b n hb (off + i) (by omega)]
+  unfold memByte
+  rw [hw i hi8]
+  simp only [LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_map, List.getElem_range,
+    Option.some.injEq, Sym.byteOf]
+  apply UInt8.toNat_inj.mp
+  rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
+    UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (v.eval env).isLt,
+    Nat.toUInt64_eq, UInt64.toNat_ofNat', show 8 * i % 2 ^ 64 % 64 = 8 * i by omega]
+
+end
+
 end ProverX64V3Clmul.KeccakGkr.Prove
