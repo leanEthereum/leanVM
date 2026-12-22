@@ -97,7 +97,8 @@ end
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
 cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the children, the
-raw leanXMSS and leanSPHINCS signatures, the direct DA check, the batching's hints).
+raw leanXMSS and leanSPHINCS signatures, the raw leanPCS statements, the direct DA check, the
+batching's hints).
 
 A child's walk is computed once (`kidOutR`: what its `verify_sub` frame read, `vsPiR`, then the
 walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are the child's proof
@@ -145,33 +146,38 @@ def kidOutsR (T : CellTabs) (W : WhirTabs) (bytecode : List K) (d : Dict) (L : M
 /-- **Child `c`** (`decKid`): its statement, its proof's claim, its proof the bytes of its walk
 `o`. -/
 def decKidR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tx ts : Array ℕ × Array ℕ) (o : Bytes) (c : ℕ) : Child :=
-  ⟨kidStmtR T d L dl₀ tx ts c,
+    (tx ts tp : Array ℕ × Array ℕ) (o : Bytes) (c : ℕ) : Child :=
+  ⟨kidStmtR T d L dl₀ tx ts tp c,
     fixedOfCells (wordsFromR d L
       ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24),
     o⟩
 
 /-- The children of the walks `os`, the first one child `c`. -/
 def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tx ts : Array ℕ × Array ℕ) : List Bytes → ℕ → List Child
+    (tx ts tp : Array ℕ × Array ℕ) : List Bytes → ℕ → List Child
   | [], _ => []
-  | o :: os, c => decKidR T d L dl₀ tx ts o c :: kidsR T d L dl₀ tx ts os (c + 1)
+  | o :: os, c => decKidR T d L dl₀ tx ts tp o c :: kidsR T d L dl₀ tx ts tp os (c + 1)
 
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`, the raw checks (`rawXmssR`, `rawSphincsR`). -/
+`outs`, the raw checks (`rawXmssR`, `rawSphincsR`), the raw leanPCS statements
+(`rawPcsListR`, their marks after the raw signatures'). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
-  { children := kidsR T d L dl₀ rg.1 rg.2 outs 0
+  { children := kidsR T d L dl₀ rg.1 rg.2.1 rg.2.2 outs 0
     xmssSignatures := rawXmssR T d L (l2ArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1
     sphincsSignatures := rawSphincsR T d L (l3ArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1
+    pcsStatements := rawPcsListR T d L dl₀ rg.2.2
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[8]"))) 0
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
-      (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
+      (mwList T d L [val% «main» "meta[9]", val% «main» "child_pi", val% «main» "child_fresh",
         val% «main» "child_carried", val% «main» "defer_stmt"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
@@ -199,8 +205,8 @@ variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl�
 include hdl hls
 
 theorem decKidR_eq (bytecode : List K) (c : ℕ) :
-    decKidR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2
-        (kidOutR cellTabs whirTabs bytecode d L dl₀ c) c =
+    decKidR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2.1
+        (regionsR cellTabs d L dl₀).2.2 (kidOutR cellTabs whirTabs bytecode d L dl₀ c) c =
       decKid (rdR d L) (End.mainValWith (rdR d L))
         (fun args ↦ kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub) args [])
           (framesR d L) (cursorLenWith (dlR d dl₀))) c := by
@@ -213,8 +219,8 @@ theorem decKidR_eq (bytecode : List K) (c : ℕ) :
   rw [decKidR, decKid, kidStmtR_eq hdl L, hp, readCells_eq d L, limb0_mul_gen_pow, mw_eq d L]
 
 theorem kidsR_eq (bytecode : List K) : ∀ n c,
-    kidsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2
-        (kidOutsR cellTabs whirTabs bytecode d L dl₀ n c) c =
+    kidsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2.1
+        (regionsR cellTabs d L dl₀).2.2 (kidOutsR cellTabs whirTabs bytecode d L dl₀ n c) c =
       (List.range' c n).map (decKid (rdR d L) (End.mainValWith (rdR d L))
         (fun args ↦ kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub) args [])
           (framesR d L) (cursorLenWith (dlR d dl₀))))
@@ -239,10 +245,36 @@ theorem rawSphincsR_eq (la : List E) : ∀ n k,
   | n + 1, k => by
     rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
+/-- **A raw leanPCS statement off the sites is `rawPcs`'s** at the frame map `framesR`. -/
+theorem rawPcsR_eq (j : ℕ) :
+    rawPcsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
+          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) j =
+      rawPcs (rdR d L) (End.mainValWith (rdR d L))
+        (fun args rets ↦ Pcs.pcsWitOf (rdR d L)
+          (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets) (framesR d L)) j := by
+  rw [regionsR_eq hdl L]
+  simp only [rawPcsR, rawPcs, rawPcsSlot, pcsArgs, rawPcsRets, pcsOpened, tabsR, tabsW, nRawX,
+    nRawS, slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsAt_eq,
+    pcsWitR_eq d hls L hdl]
+  rfl
+
+theorem rawPcsListR_eq : ∀ n j,
+    rawPcsListR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
+          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) n j =
+      (List.range' j n).map (rawPcs (rdR d L) (End.mainValWith (rdR d L))
+        (fun args rets ↦ Pcs.pcsWitOf (rdR d L)
+          (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets) (framesR d L)))
+  | 0, _ => rfl
+  | n + 1, j => by
+    rw [rawPcsListR, rawPcsListR_eq n (j + 1), rawPcsR_eq hdl hls, List.range'_succ,
+      List.map_cons]
+
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :
     decWitR cellTabs d L dl₀ (kidOutsR cellTabs whirTabs bytecode d L dl₀
-        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0) =
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[9]"))) 0) =
       decWitN bytecode (End.mainValWith (rdR d L)) (rdR d L) (framesR d L)
         (cursorLenWith (dlR d dl₀)) := by
   have h1 : (1 : E) = gen ^ 0 := (pow_zero _).symm
@@ -252,12 +284,14 @@ theorem decWitR_eq (bytecode : List K) :
   simp only [xmssCheckR_eq]
   simp only [sphincsCheckR_eq hls]
   rw [NodeWitness.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
   · simp only [l2ArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
+    rfl
+  · rw [rawPcsListR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
   · unfold daOptR
     simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
@@ -275,7 +309,7 @@ noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : Lean
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   let outs := kidOutsR cellTabs whirTabs (bytecodeWords prog) d L dl₀
-    (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0
+    (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[9]"))) 0
   ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs d L dl₀ outs⟩
 
 /-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/

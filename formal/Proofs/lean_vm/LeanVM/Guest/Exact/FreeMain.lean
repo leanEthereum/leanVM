@@ -14,8 +14,8 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `main`'s free callees
 
-`exponent_tables`, `statement_digest`, `claim_list_digest` at each entry size, `da_verify`, `main_loop0` and
-`main_loop1` pass `exactFree`, so every valid tree of one is exact on every reader: the limbs `statement_digest` hints (`pack_pair`) are
+`exponent_tables`, `statement_digest`, `claim_list_digest` at each entry size, `da_verify`, `main_loop0`,
+`main_loop1` and `main_loop2` pass `exactFree`, so every valid tree of one is exact on every reader: the limbs `statement_digest` hints (`pack_pair`) are
 read by a `KECCAK` (`pinsPairTop`, `pinsPairLow`). `main`'s own computed hints pass `pinsAll` (`main_pinned`: its
 `top_limb`, `pinsTop`).
 -/
@@ -44,6 +44,9 @@ theorem main_loop0_exactFree : ExactFreeG fn_idx% «main_loop0» :=
 
 theorem main_loop1_exactFree : ExactFreeG fn_idx% «main_loop1» :=
   exactFreeG_of (j := idx% «main_loop1») (by decide +kernel)
+
+theorem main_loop2_exactFree : ExactFreeG fn_idx% «main_loop2» :=
+  exactFreeG_of (j := idx% «main_loop2») (by decide +kernel)
 
 /-- `main`'s own computed hints pass `pinsAll`. -/
 theorem main_pinned : Stmt.blockPinOk isComputed pinsAll [] (fn% «main»).body = true := by
