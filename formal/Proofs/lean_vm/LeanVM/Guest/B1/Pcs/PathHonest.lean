@@ -78,7 +78,8 @@ theorem pcsPathT_eq (c w : ℕ) :
     pcsPathT c w = (pcsPathA c w ⧺ [.atom (.const (.n (ppRet c w)) (word 0 0))]) ⧺
       [.ret [.n (ppRet c w)]] := by
   unfold pcsPathT
-  exact (List.append_assoc _ _ _).symm
+  exact (List.append_assoc (pcsPathA c w) [Stmt.atom (Atom.const (V.n (ppRet c w)) (word 0 0))]
+    [Stmt.ret [V.n (ppRet c w)]]).symm
 
 /-- The statements before the return, their loads entries of the list. -/
 theorem pcsPathPre_in {c w : ℕ} (hB : BlockIn C rd σ L (pcsPathA c w))
@@ -94,7 +95,7 @@ def ppFrame (args : List E) (f : ℕ → E) : Val := fun x ↦
 theorem ppFrame_val {args : List E} {f : ℕ → E} {i : ℕ} (h : ppF ≤ i + 1) :
     ppFrame args f (.n i) = f i := by
   unfold ppFrame
-  exact if_pos ⟨rfl, rfl, h⟩
+  exact ite_eq_left ⟨rfl, rfl, h⟩
 
 theorem ppFrame_arg {args : List E} {f : ℕ → E} {i : ℕ} (h : i + 1 < ppF) :
     ppFrame args f (.n i) = args.getD i 0 := by
@@ -140,9 +141,9 @@ theorem gen_pow_mul_oqGInv {n : ℕ} (hn : 0 < n) : gen ^ n * oqGInv = gen ^ (n 
 
 /-! ## The walk's honest values -/
 
-theorem pwAt_zero (c : ℕ) : pwAt c 0 = c := if_pos rfl
+theorem pwAt_zero (c : ℕ) : pwAt c 0 = c := ite_eq_left rfl
 
-theorem pwAt_pos (c : ℕ) {v : ℕ} (hv : v ≠ 0) : pwAt c v = c + 8 * v - 2 := if_neg hv
+theorem pwAt_pos (c : ℕ) {v : ℕ} (hv : v ≠ 0) : pwAt c v = c + 8 * v - 2 := ite_eq_right hv
 
 theorem pwRun_zero (c : ℕ) : pwRun c 0 = pwAt c 0 + 5 := by
   have := pwAt_zero c
@@ -193,15 +194,15 @@ theorem pwHonest_of {c w q : ℕ} {run : ℕ → E}
   by_cases hv0 : v = 0
   · subst hv0
     have hk6 := h0 rfl
-    have h1 := h k (by unfold pwLen; rw [if_neg hw]; omega)
-    rw [pwAt_zero, h1, pwV, if_pos hk6]
+    have h1 := h k (by unfold pwLen; rw [ite_eq_right hw]; omega)
+    rw [pwAt_zero, h1, pwV, ite_eq_left hk6]
   · have e : pwAt c v + k = c + (8 * v - 2 + k) := by
       rw [pwAt_pos c hv0]
       omega
-    have h1 := h (8 * v - 2 + k) (by unfold pwLen; rw [if_neg hw]; omega)
+    have h1 := h (8 * v - 2 + k) (by unfold pwLen; rw [ite_eq_right hw]; omega)
     have e1 : (8 * v - 2 + k + 2) / 8 = v := by omega
     have e2 : (8 * v - 2 + k + 2) % 8 = k := by omega
-    rw [e, h1, pwV, if_neg (by omega), e1, e2]
+    rw [e, h1, pwV, ite_eq_right (by omega), e1, e2]
 
 section Walk
 
@@ -218,7 +219,7 @@ theorem PwHonest.run_eq (h : PwHonest rd σ c w q run) {v : ℕ} (hv : v < w) :
   by_cases h0 : v = 0
   · subst h0
     rw [pwRun_zero]
-    exact (h 0 hv 5 (by omega) (fun _ ↦ by omega)).trans (if_pos rfl)
+    exact (h 0 hv 5 (by omega) (fun _ ↦ by omega)).trans (ite_eq_left rfl)
   · rw [pwRun_pos c h0]
     exact h v hv 7 (by omega) (fun h' ↦ absurd h' h0)
 
@@ -228,8 +229,8 @@ theorem PwHonest.up_eq (h : PwHonest rd σ c w q run) (leaf : V) {v : ℕ} (hv :
     σ (pwUp leaf c v) = if v = 0 then σ leaf else run (v - 1) * gen ^ pcsTop := by
   unfold pwUp
   by_cases h0 : v = 0
-  · rw [if_pos h0, if_pos h0]
-  · rw [if_neg h0, if_neg h0]
+  · rw [ite_eq_left h0, ite_eq_left h0]
+  · rw [ite_eq_right h0, ite_eq_right h0]
     exact h v hv 6 (by omega) (fun h' ↦ absurd h' h0)
 
 /-- **The pointer to the node above the walked windows.** -/
@@ -237,8 +238,8 @@ theorem PwHonest.top_eq (h : PwHonest rd σ c w q run) (leaf : V) :
     pwTop σ leaf c w = if w = 0 then σ leaf else run (w - 1) * gen ^ pcsTop := by
   unfold pwTop
   by_cases h0 : w = 0
-  · rw [if_pos h0, if_pos h0]
-  · rw [if_neg h0, if_neg h0, h.run_eq (by omega)]
+  · rw [ite_eq_left h0, ite_eq_left h0]
+  · rw [ite_eq_right h0, ite_eq_right h0, h.run_eq (by omega)]
 
 /-- The value through which the node above the walked windows is loaded: the leaf's pointer for
 no window, else the last window's run. -/
@@ -246,8 +247,8 @@ theorem PwHonest.topV_eq (h : PwHonest rd σ c w q run) (leaf : V) :
     σ (pwTopV leaf c w) = if w = 0 then σ leaf else run (w - 1) := by
   unfold pwTopV
   by_cases h0 : w = 0
-  · rw [if_pos h0, if_pos h0]
-  · rw [if_neg h0, if_neg h0, h.run_eq (by omega)]
+  · rw [ite_eq_left h0, ite_eq_left h0]
+  · rw [ite_eq_right h0, ite_eq_right h0, h.run_eq (by omega)]
 
 /-- **The walk's loads**: each window's order bits through the windows pointer, and its run
 stored in the record. -/
@@ -311,13 +312,13 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
     · exact stmtIn_atom rfl (rangeCheck_holds hlow h64 hk64 w0
         (by rw [w1]; exact word_two_pow (by decide)) w2 w3 w4)
   · by_cases h0 : v = 0
-    · rw [if_pos h0]
+    · rw [ite_eq_left h0]
       exact blockIn_nil
     · have c5 : σ (.n (pwAt c v + 5)) = pcsTopW :=
-        (hσ v hv 5 (by omega) (fun h' ↦ absurd h' h0)).trans (if_neg h0)
+        (hσ v hv 5 (by omega) (fun h' ↦ absurd h' h0)).trans (ite_eq_right h0)
       have c6 : σ (.n (pwAt c v + 6)) = run (v - 1) * gen ^ pcsTop :=
         hσ v hv 6 (by omega) (fun h' ↦ absurd h' h0)
-      rw [if_neg h0]
+      rw [ite_eq_right h0]
       refine blockIn_cons.mpr ⟨stmtIn_atom rfl c5, blockIn_cons.mpr ⟨stmtIn_atom rfl ?_,
         blockIn_nil⟩⟩
       show σ (.n (pwAt c v + 6)) = σ (.n (pwRun c (v - 1))) * σ (.n (pwAt c v + 5))
