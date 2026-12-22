@@ -1,0 +1,67 @@
+module
+
+public import ProverAsm.Bus.X64.Sort.Kit
+
+/-!
+# Elements moved in memory
+
+An element is its bytes: `Moves At sz` says `At` holds at any address whose `sz` bytes are the bytes of an address
+where it held. `UsizeAt`, `PairAt` and `TripleAt` move. Two elements of a slice whose bytes are swapped
+(`ElemsAt.swap`), each element kept elsewhere, are the slice's list with the two swapped.
+-/
+
+namespace ProverAsm.Bus.X64.Sort
+
+open NativeRustcX64 NativeRustcX64.Sym
+open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
+
+@[expose] public section
+
+/-- `At` reads only an element's `sz` bytes, wherever they are. -/
+def Moves {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) : Prop :=
+  ∀ d d' a a' x, At d a x → (∀ i < sz, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → At d' a' x
+
+theorem usizeAt_moves : Moves UsizeAt 8 := fun _ _ _ _ _ h he =>
+  ⟨h.1, fun i hi => by
+    have hl : i < 8 := by
+      simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi
+      exact hi
+    rw [he i hl]
+    exact h.2 i hi⟩
+
+theorem pairAt_moves : Moves PairAt 16 := fun _ _ a a' _ h he =>
+  ⟨usizeAt_moves _ _ _ _ _ h.1 fun i hi => he i (by omega),
+    usizeAt_moves _ _ _ _ _ h.2 fun i hi => by simp only [off, addr_add]; exact he _ (by omega)⟩
+
+theorem tripleAt_moves : Moves TripleAt 24 := fun _ _ a a' _ h he =>
+  ⟨usizeAt_moves _ _ _ _ _ h.1 fun i hi => he i (by omega),
+    usizeAt_moves _ _ _ _ _ h.2.1 fun i hi => by simp only [off, addr_add]; exact he _ (by omega),
+    usizeAt_moves _ _ _ _ _ h.2.2 fun i hi => by simp only [off, addr_add]; exact he _ (by omega)⟩
+
+/-- **Two elements swapped in memory**: the bytes of elements `i` and `j` exchanged, every other element's kept. -/
+theorem ElemsAt.swap {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (hm : Moves At sz)
+    {d d' : DataMem} {v : BitVec 64} {L : List α} {i j : Nat} (hi : i < L.length) (hj : j < L.length)
+    (h : ElemsAt At sz d v L)
+    (hij : ∀ t < sz, d'.get? (v + BitVec.ofNat 64 (sz * i + t)) = d.get? (v + BitVec.ofNat 64 (sz * j + t)))
+    (hji : ∀ t < sz, d'.get? (v + BitVec.ofNat 64 (sz * j + t)) = d.get? (v + BitVec.ofNat 64 (sz * i + t)))
+    (hrest : ∀ r < L.length, r ≠ i → r ≠ j → ∀ t < sz,
+      d'.get? (v + BitVec.ofNat 64 (sz * r + t)) = d.get? (v + BitVec.ofNat 64 (sz * r + t))) :
+    ElemsAt At sz d' v ((L.set i L[j]).set j L[i]) := fun r hr => by
+  simp only [List.length_set] at hr
+  simp only [List.getElem_set]
+  by_cases hrj : j = r
+  · subst hrj
+    simp only [↓reduceIte]
+    exact hm _ _ _ _ _ (h i hi) fun t ht => by simp only [off, addr_add]; exact hji t ht
+  · simp only [hrj, ↓reduceIte]
+    by_cases hri : i = r
+    · subst hri
+      simp only [↓reduceIte]
+      exact hm _ _ _ _ _ (h j hj) fun t ht => by simp only [off, addr_add]; exact hij t ht
+    · simp only [hri, ↓reduceIte]
+      exact hm _ _ _ _ _ (h r hr) fun t ht => by
+        simp only [off, addr_add]; exact hrest r hr (Ne.symm hri) (Ne.symm hrj) t ht
+
+end
+
+end ProverAsm.Bus.X64.Sort
