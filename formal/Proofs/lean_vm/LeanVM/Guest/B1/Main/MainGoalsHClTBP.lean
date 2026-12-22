@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHClTBP
 
-  Each child's claim lists' digests on `main`'s honest run by trees of honest shape popping the child's slots'
-  pushes (`Hints.childSlotPushes`), on either walk.
+  Each child's three claim lists' digests on `main`'s honest run by trees of honest shape popping the child's slots' pushes (`Hints.childSlotPushes`), on either walk.
 -/
 
 module
