@@ -23,6 +23,12 @@ claim's run (`run_claim`) returns with `RunPost`: the claim's blocks of the colu
 memory changed only on the scratch stack, in the claim's blocks, in the runtime's memory and where
 there was no data memory, and the runtime as at the entry, its live blocks the entry's. That is
 `ClaimPost` with `d := blocksEff … m` and `RtStep` with the scratches' lines unchanged.
+
+Only the job without an extent (`runWords … none`, the capacity word `-1`) is proved. The prover
+calls `run` through `Witness::write_committed` alone (`lean_vm_core`'s `keccak.rs`), which passes
+`None`. `Witness::generate`, which passes an extent, is called only from tests and benches. The
+trampoline's extent path (directives `514` to `549` and `594` to `638`, the rounds' stores into the
+slots) is therefore never reached from the prover.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
