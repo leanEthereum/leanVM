@@ -282,10 +282,10 @@ def PcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
 
 /-- **The leanPCS entries the lists hash have zero padding lanes**: the slots of the declared list
 and of every child's list. A list's hash absorbs a slot's `48` bytes as the memory holds them, and
-a slot is read as its first `40` (`pcsAt`), so the two agree only on a zero padding lane. `main`'s
-soundness takes it as a hypothesis: a slot a raw check wrote has it (`Pcs.PcsStatementOut`), and a
-slot a child's list reads has it once `child_claim_list_digest` checks that entry's last cell
-(`SoundVX.lean`'s `pcsPadZero_of_children` derives the declared slots' from the children's). -/
+a slot is read as its first `40` (`pcsAt`), so the two agree only on a zero padding lane. A run
+of `main` has it (`Holders.lean`'s `pcsPadZero`): a slot a raw check wrote holds a statement's
+cells (`Pcs.PcsStatementOut`), and `child_claim_list_digest` checks the last cell of each entry a
+child's list reads. -/
 def PcsPadZero (rd : Reader) (σ : Val) : Prop :=
   ∀ s, (s < gLog (σ (.n (val% «main» "meta[6]"))) ∨ ∃ c < nKids σ, s ∈ kidPcsSlots rd σ c) →
     PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
@@ -362,10 +362,10 @@ call's returned word multiplied in, and `main` asserts its last cell's log at mo
 def pcsOpened (σ : Val) : E := σ (.n (val% «main» "pcs_opened"))
 
 /-- **What the raw leanPCS statement `j`'s call returns**: the word `main` multiplies into its
-chain, the quotient of the chain's cells `j + 1` and `j` (`Pcs.pcsRets`: `g^k` for its `k`
-claims). -/
+chain, `g^k` for its `k` claims (`Pcs.pcsRets`), `k` the difference of the exponents of the chain's
+cells `j + 1` and `j`. -/
 noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
-  [cellAt rd (pcsOpened σ) (j + 1) * (cellAt rd (pcsOpened σ) j)⁻¹]
+  [gen ^ (gLog (cellAt rd (pcsOpened σ) (j + 1)) - gLog (cellAt rd (pcsOpened σ) j))]
 
 /-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
 together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its chain

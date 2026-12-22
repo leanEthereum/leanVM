@@ -494,14 +494,14 @@ theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
       QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
       SplitTabs rd tabs →
       C (queriesFn i (levelWindows n i))
-        [σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i),
-          σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i,
+        [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
+          σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
           σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
           gen ^ levelQueries n i] [r] →
       MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
         (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
-        [σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i),
-          σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i,
+        [σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i),
+          σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i,
           σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
           gen ^ levelQueries n i] [r] := by
   intro σt queries tabs r hG hrecs hT hc

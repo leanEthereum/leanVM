@@ -48,15 +48,19 @@ def padCellsWith (sfx : ℕ) (cells : List E) (len : ℕ) : List E :=
   xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len sfx)
     (rate * (len / rate + 1) - 1) 0x80
 
-/-- The bytes `0`, `1`, `0x1F` and `0x80` in a cell, where `byteCell` puts them. -/
-theorem cellByte_byteCell {v : ℕ} (hv : v = 0 ∨ v = 1 ∨ v = 0x1F ∨ v = 0x80) {p b : ℕ}
-    (hp : p < 16) (hb : b < 16) : cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h : ∀ v ∈ [0, 1, 0x1F, 0x80], ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide
-  exact h v (by simpa using hv) p hp b hb
+/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the counter bytes, the
+paddings' `0x01`, `0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
+theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
+    cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
+  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
+      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
+  refine h v ?_ p hp b hb
+  rcases hv with hv | rfl
+  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
+  · exact List.mem_cons_self
 
-/-- `xorByte` of one of those bytes: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v = 0 ∨ v = 1 ∨ v = 0x1F ∨ v = 0x80)
+/-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
+theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
     (hpos : pos / 16 < cs.length) (j : ℕ) :
     (cellsBytes (xorByte cs pos v)).getD j 0 =
       (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
@@ -109,8 +113,8 @@ theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : Li
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
       ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
       padCellsWith,
-      getD_xorByte_byte _ (Or.inr (Or.inr (Or.inr rfl))) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_byte _ (hs.elim (fun h => Or.inr (Or.inl h)) fun h => Or.inr (Or.inr (Or.inl h)))
+      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
+      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
         (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
     rfl
 
@@ -352,9 +356,9 @@ theorem tail_absorb {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) {pre : Bytes} {cs 
 theorem byteCell_congr {a b : ℕ} (v : ℕ) (h : a % 16 = b % 16) : byteCell a v = byteCell b v := by
   rw [← byteCell_mod a, ← byteCell_mod b, h]
 
-/-- **Cells that hold a message, with a byte `0` or `1` after it**, hold the message and the
+/-- **Cells that hold a message, with a byte below `32` after it**, hold the message and the
 byte. -/
-theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c = 0 ∨ c = 1)
+theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 32)
     (hM : cellsBytes cs = M ++ List.replicate (16 * cs.length - M.length) 0)
     (hlt : M.length < 16 * cs.length) :
     cellsBytes (xorByte cs M.length c) =
@@ -364,7 +368,7 @@ theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c = 0 ∨ c
       List.length_cons, List.length_nil]
     omega
   · intro i hi
-    rw [getD_xorByte_byte cs (hc.elim Or.inl fun h => Or.inr (Or.inl h)) (by omega), hM]
+    rw [getD_xorByte_byte cs (Or.inl hc) (by omega), hM]
     rcases Nat.lt_trichotomy i M.length with h | h | h
     · rw [getD_append_left' h, List.append_assoc, getD_append_left' h, ite_neg' (by omega),
         UInt8.xor_zero]
@@ -432,7 +436,8 @@ theorem tail_keccak {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} {c 
   rw [byteCell_congr c (show data.length % 16 = M0.length % 16 by rw [hM0l, hr]; omega),
     byteCell_congr 1 (show (data.length + 1) % 16 = (M0.length + 1) % 16 by rw [hM0l, hr]; omega),
     tailState_counter _ c M0.length hcl hM16 hodd, hpre]
-  have hx := cellsBytes_xorByte hc hcs (by rw [hcl]; omega)
+  have hx := cellsBytes_xorByte (c := c) (by rcases hc with rfl | rfl <;> decide) hcs
+    (by rw [hcl]; omega)
   have hml : (M0 ++ [c.toUInt8]).length = M0.length + 1 := by simp
   rw [← length_xorByte cs M0.length c] at hx hcl
   have hBm : (M0 ++ [c.toUInt8]).length / rate = if odd then 1 else 0 := by

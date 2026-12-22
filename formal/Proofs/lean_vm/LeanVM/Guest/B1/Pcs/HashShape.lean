@@ -9,9 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Pcs.HashBytes
 public import LeanVM.Guest.B1.Pcs.AbsorbRef
+public import LeanVM.Guest.Pow
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -157,11 +159,16 @@ def statementOff (k : ℕ) : ℕ := 8 * (k % 2)
 def statementSel (k : ℕ) : ℕ :=
   2 + statementHalf k - 17 * statementWhole k / 2 + 9 * (statementWhole k % 2)
 
+/-- The word of `g^e`, by its bits (`Pow.gpowM`): the form of a power the kernel reads past
+`g^63`. -/
+theorem word_gpowM {e : ℕ} (he : e < 2 ^ 20) : word (Pow.gpowM e) 0 = gen ^ e := by
+  rw [word_eOfNat, Verifier.eOfNat, Pow.ofBits_gpowM he, gen_pow_eq_ofK]
+
 /-- **`pcs_statement_shape(k)`**: `g` to the whole cells of the hashes, `k`'s parity, `g` to the
 last lane, the block pairs and the tail of the two Keccak-256 hashes, and what each adds to the
 cell after the whole cells. -/
 def statementShape (k : ℕ) : List E :=
-  [word (2 ^ statementHalf k) 0, word (k % 2) 0, word (2 ^ (5 * k - 1)) 0,
+  [word (2 ^ statementHalf k) 0, word (k % 2) 0, word (Pow.gpowM (5 * k - 1)) 0,
     word (2 ^ (statementWhole k / 2)) 0, word (2 ^ statementSel k) 0,
     litField (2 ^ (8 * statementOff k + 8)),
     litField (2 ^ (8 * statementOff k) + 2 ^ (8 * statementOff k + 8))]

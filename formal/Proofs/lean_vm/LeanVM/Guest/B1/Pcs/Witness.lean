@@ -23,6 +23,8 @@ import LeanVM.Guest.Data.ValNames.«pcs_open»
 import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.Data.ValNames.«pcs_final»
 import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L1_L6»
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L0_L5»
 import LeanVM.Guest.Data.ValNames.«pcs_queries__L»
 import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
@@ -263,6 +265,16 @@ noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ) (links eqw t
 
 /-! ## A level's phase -/
 
+/-- The value of `pcs_tree`'s frame that holds its cap's buffer, at level `i`'s specialization: the
+first word its `pcs_cap_hints` call returns. -/
+def treeCapVal (i : ℕ) : ℕ :=
+  if i = 0 then val% «pcs_tree__L1_L6» "cap" else val% «pcs_tree__L0_L5» "cap"
+
+/-- The value of `pcs_tree`'s frame that holds its cap's flags' buffer, at level `i`'s
+specialization: the second word its `pcs_cap_hints` call returns. -/
+def treeFlagsVal (i : ℕ) : ℕ :=
+  if i = 0 then val% «pcs_tree__L1_L6» "flags" else val% «pcs_tree__L0_L5» "flags"
+
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words**, in the order of the walk, off
 `pcs_tree`'s frame `σt`, its queries at `queries`: the `pcs_queries` call on the cap's leaves and
 their flags and the eq table's last row, then its loop's iterations (`walkedAt`). -/
@@ -271,8 +283,8 @@ noncomputable def pcsWalkOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt : Val)
   let w := levelWindows n i
   let cd := levelCapDepth n i
   let nG : E := gen ^ levelQueries n i
-  let leaves := σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ cd)
-  let reached := σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ cd
+  let leaves := σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ cd)
+  let reached := σt (.n (treeFlagsVal i)) * gen ^ 2 ^ cd
   let eqw := σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2)
   let σq := V (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0]
   let links := σq (.n (valf% «pcs_queries» "links"))
@@ -287,17 +299,16 @@ noncomputable def pcsPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt : Val
     List LeanPcs.Opening :=
   let w := levelWindows n i
   let cd := levelCapDepth n i
-  let full := fullOpenings (capLevel (capNode rd (σt (.n (valf% «pcs_tree» "cap")))) (qw * w) cd)
+  let full := fullOpenings (capLevel (capNode rd (σt (.n (treeCapVal i)))) (qw * w) cd)
     (qw * w) (qw * w + cd) (pcsWalkOf rd V n i σt queries tabs)
   (List.range (levelQueries n i)).map fun q ↦
     full.getD (Main.gLog (memRead rd queries (qMark + q))) default
 
 /-- The arguments of level `i`'s `pcs_tree` call after its queries, its point and the tables: its
-queries' count, its cap's leaves, its cap's depth from `PCS_CAP_MIN` and its windows less one, each
-in the exponent (`LevelShapeAt`). -/
+queries' count, its cap's depth from `PCS_CAP_MIN` and its windows less one, each in the exponent
+(`LevelShapeAt`). -/
 def treeShapeArgs (n i : ℕ) : List E :=
-  [gen ^ levelQueries n i, gen ^ 2 ^ levelCapDepth n i, gen ^ (levelCapDepth n i - pcsCapMin),
-    gen ^ (levelWindows n i - 1)]
+  [gen ^ levelQueries n i, gen ^ (levelCapDepth n i - pcsCapMin), gen ^ (levelWindows n i - 1)]
 
 /-- **The phase of level `i` of the opening of `2^n` words**, off `pcs_open`'s frame `σo`: the
 level's record, shape and point, its `pcs_level` call's frame, or `pcs_final`'s at the last level,
