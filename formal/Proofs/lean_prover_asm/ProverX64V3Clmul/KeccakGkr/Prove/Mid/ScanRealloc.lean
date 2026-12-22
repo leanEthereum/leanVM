@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushB
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanLoopG
 
 /-!
 # `Witness::prove`'s slot scans: phase `b`'s growth by `realloc` (x86-64)
@@ -324,6 +325,117 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
         usizesAt_moved hu1 hcp (by unfold NoWrap at hnwq; omega)
       exact hPre (.inr ⟨by rw [hg77]; exact hne, by rw [hsc]; exact hrk,
         by rw [hg77, hsO]; exact hu2⟩) hkr
+
+/-- **After `realloc`, the new block** (`c398` to `c414`, `c564` to `c584`): the `Vec` at the new
+buffer (ghost `77`, capacity `78`), room in it; region `9` the push's entry. The edge sets the
+table's buffer `b` and capacity `cp` (`hpre`: the tables before `t` read neither). -/
+theorem regrow_push (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PRe c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8)]) (hAlab : A.labels = entryC.labels)
+    (hAal : A.aliases = [reAlias]) {b n cp : Nat}
+    (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
+    (hcV : ∀ g, slotsCap g t = g cp) (hb : 76 < b) (hcp : 76 < cp) (hbcp : b ≠ cp)
+    (hn : n ∉ [75, b, cp])
+    (hpre : ∀ g' : Nat → BitVec 64, (∀ i, i ∉ [75, b, cp] → g' i = g i) →
+      preBl g' t = preBl g t ∧ ∀ j < t, slotsBuf g' j = slotsBuf g j ∧
+        slotsCap g' j = slotsCap g j ∧ slotsCnt g' j = slotsCnt g j)
+    (hBrs : B.rs = rs0 ++ [(76, 8), (75, 8)]) (hBal : B.aliases = reAlias :: [(pushAt b n, 9, 0)])
+    (hBbd : B.bounds = [alignFact 0 16]) (hBro : B.ro = entryC.ro ++ [8]) (hBborn : B.born = [9])
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hWm : writesWithin S limMu = true)
+    (hok : edgeOkF 18 [(75, pushAt 77 n), (b, .var 77), (cp, .var 78)] A B 9 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered [(75, pushAt 77 n), (b, .var 77), (cp, .var 78)] [] A B)
+      = true)
+    (hne : g 77 ≠ 0) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PPush c t) g' st' ∧ sOf g' = sOf g := by
+  have hP := hA.p
+  have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hs := hm.sameOutside_within hA.wf hWm
+  have hk1 := hm.kept_ro hA.wf
+  obtain ⟨-, hrun, hu⟩ := hP.res.resolve_left hne
+  set L := (slotsUpto (wM c t) (sOf g)).length with hL
+  have hcap4 := hP.cap4
+  have hfull : L = (slotsCap g t).toNat := hP.full
+  obtain ⟨h78, h78lt⟩ := hP.ncap
+  set nb : Region := (g 77, 8 * (g 78).toNat) with hnbD
+  have hsk0 : ScanK c (preBl g t ++ [nb]) g st.data := { hP.sk with run := hrun }
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hsk0.run
+  have hnbm : nb ∈ scanBl c g (preBl g t ++ [nb]) := ex_scanBl _ (by simp)
+  let σ : List (Nat × Sym) := [(75, pushAt 77 n), (b, .var 77), (cp, .var 78)]
+  have hkeep : ∀ i, i ∉ [75, b, cp] → gOf σ env i = g i := fun i hi ↦ gOf_keep fun q hq h ↦ hi (by
+    simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> simp [← h])
+  set g' := gOf σ env with hg'
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ hkeep i (by simp; omega)
+  have e64' : g' 64 = g 64 := hkeep 64 (by simp; omega)
+  have hgb : g' b = g 77 := gOf_get (show List.lookup b [(75, pushAt 77 n), (b, Sym.var 77),
+    (cp, Sym.var 78)] = some (.var 77) by
+      have h1 : (b == 75) = false := by simp; omega
+      simp [List.lookup, h1])
+  have hgcp : g' cp = g 78 := gOf_get (show List.lookup cp [(75, pushAt 77 n), (b, Sym.var 77),
+    (cp, Sym.var 78)] = some (.var 78) by
+      have h1 : (cp == 75) = false := by simp; omega
+      have h2 : (cp == b) = false := by simp; omega
+      simp [List.lookup, h1, h2])
+  have hgn : g' n = g n := hkeep n hn
+  have h76 : g' 76 = gotAddr "realloc" := (hkeep 76 (by simp; omega)).trans (g76_eq hA hArs hAal)
+  have hsO : sOf g' = sOf g := by simp only [sOf, e64']
+  have hsb : slotsBuf g' t = g 77 := by rw [hbV]; exact hgb
+  have hsc : slotsCap g' t = g 78 := by rw [hcV]; exact hgcp
+  have hsn : slotsCnt g' t = slotsCnt g t := by rw [hnV, hnV]; exact hgn
+  have h78ne : g 78 ≠ 0 := fun h0 ↦ by rw [h0] at h78; simp at h78; omega
+  have htb : tblBl g' t = [nb] := by rw [tblBl, hsb, hsc, capBl_of_ne h78ne]
+  obtain ⟨hpre', hprj⟩ := hpre g' hkeep
+  -- the entry: `77 + 8 L`, in the new block
+  have hcnt : g n = BitVec.ofNat 64 L := by rw [← hnV g]; exact hP.cnt
+  have h75 : g' 75 = g 77 + BitVec.ofNat 64 (8 * L) := by
+    rw [hg', gOf_get (x := pushAt 77 n) (by simp [σ, List.lookup]),
+      pushAt_eval (show env.vars n = _ from hcnt)]
+    rfl
+  obtain ⟨hmap, hnw, hown⟩ := hr.sub_owned hnbm (o := 8 * L) (n := 8)
+    (show 8 * L + 8 ≤ 8 * (g 78).toNat by omega)
+  have hfr : Fresh2 c.m0 st'.data (Out c) B g' 8 :=
+    fresh_scan he le_rfl (hA.kept.trans hk1) (regions_pre_of hA hArs hAlab hBrs e64)
+      (by rw [hBro]; exact fun r hr ↦ List.mem_append_left _ hr)
+      (by simp [Cut.regions, hBrs, rs0_eq]) (by rw [regions8 hBrs, h76])
+      (by rw [hBro]; simp) (by rw [hBborn]; decide) (regions9 hBrs) (by decide)
+      (by rw [h75]; exact fun i hi ↦ hk1 _ (hmap i hi)) (by rw [h75]; exact hnw)
+      (.inl ⟨by rw [hBborn]; simp, by rw [h75]; exact hown⟩)
+  refine ⟨g', edge_stepX (B := B) (σ := σ) he hA hm hpc (writesWithin_of_edgeOkF hok) hok hcv
+    (fun q hq ↦ by
+      simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl <;> simp only <;> omega)
+    (by rw [hBrs]; rfl) (fun r hr ↦ hfr r (by omega))
+    (reAlias_at (hBrs.trans rfl) h76 hBal fun q hq ↦ ?_) (bnds := []) hBbd
+    (fun q hq ↦ by cases hq) fun hk _ hdf ↦ ?_, hsO⟩
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    show (pushAt b n).eval (B.envAt k g' st'.data) = (B.envAt k g' st'.data).base 9 + _
+    rw [Env.base_eq (n := 8) (regions9 hBrs), show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl,
+      BitVec.add_zero, pushAt_eval (show g' n = _ by rw [hgn, hcnt]), h75]
+    show g' b + _ = _
+    rw [hgb]
+  · have hsk2 : ScanK c (preBl g t ++ [nb]) g st'.data := hsk0.write he hk hs
+      (fun _ ↦ limMu_stack he hb0) (agree_muWalk he hb0 hs) (hdf.trans hP.sk.k.df)
+    have hag2 := hsk0.run.agree_stack he hs fun _ ↦ limMu_stack he hb0
+    have hpr2 : Prior c t g st'.data := hP.prior.keep fun _ hj ↦ hag2.of_sub fun x hx ↦
+      ex_scanBl x (List.mem_append_left _ (prior_mem ht hj x hx))
+    have hu2 : UsizesAt st'.data.dmem (g 77) (slotsUpto (wM c t) (sOf g)) :=
+      usizesAt_keepCap hu (show L ≤ (g 78).toNat by omega)
+        (by
+          rw [capBl_of_ne h78ne]
+          exact hag2.of_sub fun x hx ↦ by
+            rw [List.mem_singleton] at hx
+            rw [hx]
+            exact hnbm)
+    refine ⟨by rw [hpre', htb]; exact hsk2.congr e64,
+      fun j hj ↦ (hpr2 j hj).congr' (hprj j hj).1 (hprj j hj).2.1 (hprj j hj).2.2,
+      by rw [hsO]; exact hP.lt, by rw [hsO]; exact hP.w,
+      ⟨by rw [hsO, hsb]; exact hu2, by rw [hsO, hsn]; exact hP.cnt, by rw [hsO]; omega,
+        by rw [hsO, hsc]; omega, by rw [hsc]; omega, by rw [hsc]; exact h78lt⟩,
+      by rw [hsO, hsc]; omega⟩
 
 end
 
