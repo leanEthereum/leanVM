@@ -7,7 +7,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 
 `writeBytes d a f n` writes the bytes `f 0, …, f (n - 1)` to the `n` addresses from `a`; a read of
 it is `f` at the offset inside them and `d` outside (`get?_writeBytes`). A word written
-little-endian reads back as itself (`digits_sum`, `wordOf_congr`).
+little-endian reads back as itself (`digits_sum`, `wordOf_congr`), and byte `i` of a word is its
+digit `i` (`WordAt.byte`).
 -/
 
 namespace ProverAsm.Runtime
@@ -100,6 +101,53 @@ theorem gotPairwise_of [Kraken.Labels] {base : Nat}
   refine hp.imp_of_mem fun {l l'} hl hl' hlt ↦ .inl ?_
   rw [h l hl, h l' hl']
   omega
+
+
+/-- Digit `i` of a little-endian sum of digits below `256`. -/
+theorem digit_sum (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
+    ((List.range n).map fun j ↦ f j * 256 ^ j).sum / 256 ^ i % 256 = f i
+  | 0, _, hi => absurd hi (Nat.not_lt_zero _)
+  | n + 1, i, hi => by
+    have hlt : ∀ n, ((List.range n).map fun j ↦ f j * 256 ^ j).sum < 256 ^ n := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ih =>
+        rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+          List.sum_singleton, Nat.pow_succ]
+        have h1 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
+        generalize 256 ^ n = X at *
+        generalize f n * X = Y at *
+        omega
+    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+    by_cases hin : i = n
+    · subst hin
+      rw [Nat.add_mul_div_right _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)),
+        Nat.div_eq_of_lt (hlt i), Nat.zero_add, Nat.mod_eq_of_lt (hf i)]
+    · have hi' : i < n := by omega
+      have hp : 256 ^ n = 256 ^ i * 256 ^ (n - i) := by
+        rw [← Nat.pow_add]; congr 1; omega
+      obtain ⟨e, he⟩ : ∃ e, n - i = e + 1 := ⟨n - i - 1, by omega⟩
+      have hq : f n * 256 ^ n = 256 ^ i * (256 * (256 ^ e * f n)) := by
+        rw [hp, he, Nat.pow_succ, Nat.mul_comm (256 ^ e) 256, Nat.mul_comm (f n), Nat.mul_assoc, Nat.mul_assoc 256]
+      rw [hq, Nat.add_mul_div_left _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)), Nat.add_mul_mod_self_left]
+      exact digit_sum f hf n i hi'
+
+/-- **A byte of a word**: byte `i` of a word `v` at `a` is digit `i` of `v`. -/
+theorem WordAt.byte {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) {i : Nat}
+    (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (UInt8.ofNat (v / 256 ^ i)) := by
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h.1 i hi)
+  rw [hb]
+  have hsum := h.2
+  unfold wordOf at hsum
+  have hf : ∀ j, ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat < 256 := fun j ↦ UInt8.toNat_lt _
+  have hd := digit_sum (fun j ↦ ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat) hf n i hi
+  rw [hsum, hb] at hd
+  simp only [Option.getD_some] at hd
+  congr 1
+  apply UInt8.toNat_inj.mp
+  rw [← hd]
+  simp
 
 end
 
