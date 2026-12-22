@@ -333,6 +333,8 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
+  # Bridge's default targets read the prover pin's generated assembly and alignment table, which git ignores.
+  once prover-pin && { step "Bridge: the prover pin's generated inputs (rustc_prover/pin.sh)"; Bridge/rustc_prover/pin.sh || fail "Bridge: the prover pin's assembly or alignment table"; }
   build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|VmAsm|ProverAsm|Elf|RustcIngest|Native)'
 }
 elf() {

@@ -325,8 +325,8 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
-      (FillJ y) Ready (fillEff fieldMul y) Eq := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
@@ -337,7 +337,8 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
     rw [hso p fun h ↦ hp (Or.inr (by
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
-  exact ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff
+  exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
+    fun _ h ↦ (nomatch h)⟩
 
 end
 

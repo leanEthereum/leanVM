@@ -106,7 +106,7 @@ theorem gotSlots_post [Kraken.Labels] {σ σ' : RtState} {m m' : MachineData} {S
     (hlive : ∀ b ∈ σ'.live, GotApart b.1 b.2) : GotSlots σ' m'.dmem := by
   have hnn : ∀ o : Option UInt8, o.isSome = true → ¬ o.isNone = true := by
     intro o; cases o <;> simp
-  refine ⟨fun l hl => ?_, hlive⟩
+  refine ⟨fun l hl => ?_, hlive, hg.2.2⟩
   obtain ⟨hw, hnw, hno⟩ := hg.1 l hl
   refine ⟨hw.of_agree fun i hi => hsame _ ?_, hnw, fun i hi ho => ?_⟩
   · rintro (h | h | h | h)
