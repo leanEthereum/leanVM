@@ -72,6 +72,36 @@ structure VerticalKernels where
   /-- `vertical::to_rows(groups, ones)`. -/
   toRows : Array Grp → List (Nat × Nat) → Array E
 
+/-- The rows an input of the vertical fold holds: its row table, or the rows of its groups. -/
+def VerticalKernels.rowsOf (V : VerticalKernels) (d : Array E ⊕ Array V.Grp)
+    (ones : List (Nat × Nat)) : Array E :=
+  match d with
+  | .inl v => v
+  | .inr g => V.toRows g ones
+
+/-- **The vertical kernels' contract**, what this model assumes of its callee:
+* `products_into` writes a prefix of the products of the four-tuples;
+* `message` on a row table that represents `T` (`Rep`) is `T`'s message;
+* `fold` on three inputs that represent `Tₜ` writes groups whose rows represent the folded tables,
+  their identity runs coarsened, and returns the folded tables' messages;
+* `to_rows` of no groups is no rows (`leave_groups` reads no groups as the row table).
+The layer has `2^(|vars| + 1)` pairs for `message` and `2^(|vars| + 2)` for `fold`, and at least
+three variables weight a pair (the kernels run from `VERTICAL_ROWS` logical rows). -/
+structure VerticalKernels.Sound (V : VerticalKernels) : Prop where
+  productsInto : ∀ c : Array E, (V.productsInto c).size ≤ c.size / 4 ∧
+    ∀ i < (V.productsInto c).size, (V.productsInto c).getD i 0 = prod4 c i
+  message : ∀ (v : Array E) (ones : List (Nat × Nat)) (vars : List E) (x : E),
+    Rep v ones (2 * 2 ^ vars.length) → Sorted ones → 3 ≤ vars.length →
+    V.message v ones (SplitEq.new vars) = msg4 (treeRound (fullT v (2 * 2 ^ vars.length)) (x :: vars))
+  toRows_empty : ∀ ones, V.toRows #[] ones = #[]
+  fold : ∀ (inputs : Fin 3 → (Array E ⊕ Array V.Grp) × List (Nat × Nat)) (r : E) (vars : List E)
+    (x : E), (∀ t, Rep (V.rowsOf (inputs t).1 (inputs t).2) (inputs t).2 (4 * 2 ^ vars.length) ∧
+      Sorted (inputs t).2) → 3 ≤ vars.length → ∀ t,
+    let T := foldStride 2 r (fullT (V.rowsOf (inputs t).1 (inputs t).2) (4 * 2 ^ vars.length))
+    let R := V.toRows ((V.fold inputs r (SplitEq.new vars)).2 t) (coarsen (inputs t).2 1)
+    Rep R (coarsen (inputs t).2 1) (2 * 2 ^ vars.length) ∧ fullT R (2 * 2 ^ vars.length) = T ∧
+      (V.fold inputs r (SplitEq.new vars)).1 t = msg4 (treeRound T (x :: vars))
+
 /-- `products_into`: the vertical kernel's leading products, the rest one row at a time. -/
 def productsInto (V : VerticalKernels) (current : Array E) : Array E :=
   let done := V.productsInto current
@@ -142,13 +172,13 @@ def runsFrom (stop : Nat) : Nat → Nat → List (Nat × Nat) → List ((Nat × 
         else ((pos, min r.1 stop), false) :: runsFrom stop fuel (min r.1 stop) (r :: rs)
       | [] => [((pos, stop), false)]
 
-/-- `runs(range, ones)`: `range` split pos the edges of `ones` into maximal runs, each tagged with
+/-- `runs(range, ones)`: `range` split at the edges of `ones` into maximal runs, each tagged with
 whether `ones` covers it; the runs of `ones` ending before the range skipped
 (`partition_point`). The fuel bounds the iterations: each passes a run of `ones` or reaches the
 next one's start. -/
 def runs (range : Nat × Nat) (ones : List (Nat × Nat)) : List ((Nat × Nat) × Bool) :=
   let ones := ones.dropWhile fun r ↦ r.2 ≤ range.1
-  runsFrom range.2 (ones.length + range.2 - range.1 + 1) range.1 ones
+  runsFrom range.2 (ones.length + (range.2 - range.1) + 1) range.1 ones
 
 /-- `Σ` of `f` over the runs `ones` does not cover. -/
 def sumOpenRuns (range : Nat × Nat) (ones : List (Nat × Nat)) (f : Nat × Nat → Msg) : Msg :=
@@ -177,7 +207,7 @@ def SplitEq.sum (eq : SplitEq) (range : Nat × Nat) (term : Nat → E → Msg) :
 /-! ## A pair's message terms -/
 
 /-- `quartic_summand(lines, equality)`: the `eq`-weighted message terms of a pair of rows, from
-each child's line `(value pos 0, slope)`; the weight scales child 0's line. -/
+each child's line `(value at 0, slope)`; the weight scales child 0's line. -/
 def quarticSummand (lines : Fin 4 → E × E) (equality : E) : Msg :=
   let g0 := (lines 0).1; let s0 := (lines 0).2; let g1 := (lines 1).1; let s1 := (lines 1).2
   let g2 := (lines 2).1; let s2 := (lines 2).2; let g3 := (lines 3).1; let s3 := (lines 3).2
@@ -213,7 +243,7 @@ namespace LayerState
 variable {V : VerticalKernels}
 
 /-- `QuaternaryLayerState::new`: the incomplete last four-tuple padded with the identity (one row
-pos least). -/
+at least). -/
 def new (values : Array E) (width : Nat) : LayerState V :=
   ⟨values ++ Array.replicate (4 * ((max values.size 1 + 3) / 4) - values.size) 1, width, #[], []⟩
 
@@ -221,7 +251,7 @@ def new (values : Array E) (width : Nat) : LayerState V :=
 def leaveGroups (st : LayerState V) : LayerState V :=
   if st.groups.isEmpty then st else { st with values := V.toRows st.groups st.ones, groups := #[] }
 
-/-- The children lines of pair `pair`: `(value pos 0, slope)` of each of its two rows' children,
+/-- The children lines of pair `pair`: `(value at 0, slope)` of each of its two rows' children,
 the second row read by `hi`. -/
 def lines (v : Array E) (pair : Nat) (hi : Nat → E) : Fin 4 → E × E :=
   fun c ↦ let g := v.getD (8 * pair + c.1) 0; (g, g + hi c.1)
@@ -255,14 +285,19 @@ def foldRow (v : Array E) (r : E) (row : Nat) (one : Bool) : Array E :=
   else Array.ofFn (n := 4) fun c ↦
     v.getD (8 * row + c) 0 + (v.getD (8 * row + c) 0 + v.getD (8 * row + 4 + c) 0) * r
 
-/-- The folded rows `base .. base + n`, the identity's runs found in one walk (`runs`). -/
+/-- The rows `f row one` of `range`, in order, `one` whether a run of `identity` holds `row`: the
+runs of `identity` found in one walk (`runs`), each run's rows written to its slice in turn. -/
+def rowsOfRuns (f : Nat → Bool → Array E) (range : Nat × Nat) (identity : List (Nat × Nat)) :
+    Array E :=
+  (runs range identity).foldl (fun acc run ↦
+    (List.range' run.1.1 (run.1.2 - run.1.1)).foldl (fun acc row ↦ acc ++ f row run.2) acc) #[]
+
+/-- The folded rows `base .. base + n`. -/
 def foldedRows (v : Array E) (r : E) (identity : List (Nat × Nat)) (base n : Nat) : Array E :=
-  (runs (base, base + n) identity).foldl (fun acc run ↦
-    (List.range' run.1.1 (run.1.2 - run.1.1)).foldl (fun acc row ↦ acc ++ foldRow v r row run.2) acc)
-    #[]
+  rowsOfRuns (foldRow v r) (base, base + n) identity
 
 /-- `fold_scalar`: the full pairs of rows folded, from `PAR_THRESHOLD` of them in windows of
-`window_rows` rows (`parallel::chunks_mut`; each window staged two rows pos a time and published by
+`window_rows` rows (`parallel::chunks_mut`; each window staged two rows at a time and published by
 streaming stores), then an odd last row against the identity. -/
 def foldScalar (threads : Nat) (r : E) (st : LayerState V) : LayerState V :=
   let v := st.values
@@ -288,26 +323,27 @@ def fold (threads : Nat) (r : E) (st : LayerState V) : LayerState V :=
 /-- `fold_and_message_scalar`'s pairs per task. -/
 def pairsPerTask : Nat := 16
 
-/-- A task of `fold_and_message_scalar`: its rows `2·first .. end_row` folded into a stage (the
-identity's runs filled with ones; a last odd row against the identity), then the next round's
-summands of its pairs `first .. end` read from the stage, the identity pairs skipped. The rows it
-publishes, and its message. -/
+/-- Row `row` folded by `r` into the stage: its second row the identity past the stored rows; the
+identity in a run of `ones`. -/
+def foldRowStaged (v : Array E) (r : E) (row : Nat) (one : Bool) : Array E :=
+  if one then #[1, 1, 1, 1]
+  else Array.ofFn (n := 4) fun c ↦
+    let left := v.getD (8 * row + c) 0
+    let right := if 8 * row + 8 ≤ v.size then v.getD (8 * row + 4 + c) 0 else 1
+    left + (left + right) * r
+
+/-- A task of `fold_and_message_scalar`: its rows `2·first .. end_row` folded into a stage of
+sixteen pairs (each run of the identity written as its slice in turn, so the rows land in order
+from the stage's start; the rest of the stage zero), then the next round's summands of its pairs
+`first .. end` read from the stage, the identity pairs skipped. The rows it publishes, and its
+message. -/
 def foldAndMessageTask (r : E) (eq : SplitEq) (v : Array E) (rows pairs : Nat)
     (identity identityPairs : List (Nat × Nat)) (index : Nat) : Array E × Msg :=
   let first := index * pairsPerTask
   let stop := min (first + pairsPerTask) pairs
   let endRow := min (2 * stop) rows
-  let stage := (runs (2 * first, endRow) identity).foldl (fun stage run ↦
-    (List.range' run.1.1 (run.1.2 - run.1.1)).foldl (fun stage row ↦
-      let out : Fin 4 → E := fun c ↦
-        if run.2 then 1
-        else
-          let left := v.getD (8 * row + c) 0
-          let right := if 8 * row + 8 ≤ v.size then v.getD (8 * row + 4 + c) 0 else 1
-          left + (left + right) * r
-      (List.finRange 4).foldl (fun stage c ↦ stage.set! (4 * (row - 2 * first) + c.1) (out c)) stage)
-      stage)
-    (Array.replicate (8 * pairsPerTask) 0)
+  let written := rowsOfRuns (foldRowStaged v r) (2 * first, endRow) identity
+  let stage := written ++ Array.replicate (8 * pairsPerTask - written.size) 0
   let summand := fun pair w ↦
     let lo := 8 * (pair - first)
     quarticSummand (lines stage (pair - first) fun c ↦
@@ -335,16 +371,19 @@ def children (st : LayerState V) : Fin 4 → E := fun c ↦ st.values.getD c.1 1
 
 end LayerState
 
+/-- `split`: the vertical fold's view of the trees' rows, a row table or the groups the previous
+fold wrote, with their runs of identity rows. -/
+def verticalInputs {V : VerticalKernels} (trees : Fin 3 → LayerState V) :
+    Fin 3 → (Array E ⊕ Array V.Grp) × List (Nat × Nat) := fun t ↦
+  ((if (trees t).groups.isEmpty then .inl (trees t).values else .inr (trees t).groups), (trees t).ones)
+
 /-- `fold_and_message`: the vertical fold of the three trees from `VERTICAL_ROWS` logical rows
 (the first tree's), their rows left in groups; otherwise out of the groups and the scalar kernels,
 tree by tree. -/
 def foldAndMessage (V : VerticalKernels) (trees : Fin 3 → LayerState V) (r : E)
     (eq : SplitEq) : (Fin 3 → LayerState V) × (Fin 3 → Msg) :=
   if verticalRows ≤ (trees 0).logicalRows then
-    let inputs := fun t ↦
-      ((if (trees t).groups.isEmpty then .inl (trees t).values else .inr (trees t).groups),
-        (trees t).ones)
-    let out := V.fold inputs r eq
+    let out := V.fold (verticalInputs trees) r eq
     (fun t ↦ ⟨#[], (trees t).logicalRows / 2, out.2 t, coarsen (trees t).ones 1⟩, out.1)
   else
     let res := fun t ↦ ((trees t).leaveGroups).foldAndMessageScalar r eq
@@ -415,7 +454,7 @@ def quaternaryLayer (V : VerticalKernels) (threads mu : Nat)
     fun t ↦ interp (interp (ch t 0) (ch t 1) low) (interp (ch t 2) (ch t 3) low) high)
 
 /-- The loop over layers from `layer` down: a binary layer first when `layer` is odd, radix-four
-layers after; the point and the values pos the end. -/
+layers after; the point and the values at the end. -/
 def layersFrom (V : VerticalKernels) (threads mu : Nat) (identities : Fin 3 → List (Nat × Nat))
     (layers : Fin 3 → Array (Array E)) : Nat → List E → (Fin 3 → E) → Script Products
   | 0, point, values => .ret ⟨point, values⟩

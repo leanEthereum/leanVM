@@ -1,4 +1,6 @@
 import ProverAsm.Model.Gkr.Products.Model
+import Fast.FieldCopy
+import Fast.Copy
 
 /-!
 # The products' prover on concrete trees
@@ -6,8 +8,11 @@ import ProverAsm.Model.Gkr.Products.Model
 `proveProducts` against the specification's `gkrA` on the padded trees, with the vertical kernels
 played by the scalar ones (`scalarV`), at depths `0` to `7` with runs of identity leaves; and the
 kernels' parallel arms, which the prover reaches only on large levels, against the
-specification's fold and round on their own.
+specification's fold and round on their own. The checks run on the copies of the specification
+and the model compiled with the fields' fast forms.
 -/
+
+fast_copy_modules_complete Spec.Prover.Mle Spec.Prover.Gkr ProverAsm.Model.Gkr
 
 namespace ProverAsm.Model.Gkr.Check
 
