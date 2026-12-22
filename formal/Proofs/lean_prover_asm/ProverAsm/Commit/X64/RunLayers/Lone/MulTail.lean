@@ -195,15 +195,6 @@ theorem g60 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
   rcases (by omega : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3) with rfl | rfl | rfl | rfl <;>
     exact ⟨rfl, rfl⟩
 
-omit [Host] in
-/-- A word as `K`, from its value. -/
-theorem kAt_of_word {d : DataMem} {p v : BitVec 64} (h : wordOf d p 8 = v.toNat) :
-    kAt d p = K.ofLane (UInt64.ofBitVec v) := by
-  unfold kAt
-  rw [h]
-  apply K.ext
-  simp
-
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its second `memcpy`**: the top row's tail's butterfly. -/
 theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)

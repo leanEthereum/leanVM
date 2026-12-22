@@ -249,7 +249,8 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
   refine memcpy_to_blk hmc (by omega) h hS (bo := 72) (by decide) hA hb (by rw [hR]; rfl)
-    (fun r b n hr i hi => R13_outB h hS (by rw [← hR]; exact hr) hi) hm hpc hBi hok
+    (fun r b n hr i hi => have H := R13_outB h hS (by rw [← hR]; exact hr) hi
+      ⟨fun hx => H (.inl hx), fun hx => H (.inr (inRange_dst h hL0 hoL hx))⟩) hm hpc hBi hok
     (lim_frames h hS (by show (A.regions g)[0]? = _; rw [hR]; rfl)
       (by show (A.regions g)[4]? = _; rw [hR]; rfl) _ hl)
     (fun d2 x hx => covered_all (gC_gok _ _ _ _ _) hcov hx) (fun d2 hb2 _ => ?_) hrsp hrdi hrsi hrdx

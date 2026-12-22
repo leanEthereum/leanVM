@@ -173,7 +173,7 @@ theorem bld_facts (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {Out' : Bit
   rw [hBal] at hq
   rcases List.mem_append.mp hq with hq | hq
   · exact cellAl_ok h hR2 hb2.2 q hq
-  · exact al_ld hBrs hL hch hsrc q hq
+  · exact al_ld hBrs hL id hch hsrc q hq
 
 /-- **A load's leaf calls `memcpy` for half-row `k'`** into the buffer, on to `cL s k'`. -/
 theorem to_cL {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)

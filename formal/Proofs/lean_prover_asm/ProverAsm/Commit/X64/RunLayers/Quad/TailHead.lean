@@ -206,7 +206,7 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) (v229_269 s) hx))
       hBrs rfl (ldAl_eq s) (fun j hj => hlow j (by omega)) fun hb' _ hR' =>
         ⟨fresh_ld h hS (hA.kept.trans (hm.kept_ro hA.wf)) hBrs hR' (by cases s <;> decide) rfl rfl hi
-          (by omega) hch hsrc, al_ld hBrs hL' hch hsrc,
+          (by omega) hch hsrc, al_ld hBrs hL' id hch hsrc,
           ⟨⟨i, c, tailG_229 h rfl hq hi hcn hnc hL hv hnz (σ269_keys s)
               (List.all_eq_true.mp (rd269 s) _ (List.mem_range.mpr hr8)) hb',
             by omega, hch, hsrc, rows_of_scr h hA.wf hm (writes_of_edgeOkF hok) hscr hrows⟩,
