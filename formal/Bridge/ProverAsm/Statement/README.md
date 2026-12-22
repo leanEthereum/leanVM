@@ -49,6 +49,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
 - `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, proved from the C library's, not assumed.
+- `OnceCallSpec`, `OnceCallback`, `OnceReturn`: std's `Once::call` for a closure meeting its own contract, linearizable.
 - `DrainSpec`, `TopologyInitSpec`, `PoolInitSpec` and the pool's layout (`PoolAt`, `PoolMem`, `TopologyAt`, `JobAt`, `VtableSlotAt`, the offsets and labels): the thread pool's contracts.
 - `Claim`, `Tiles`, `Reorder`, `runClaims`, `Job`, `ClaimPre`, `ClaimPost`, `JobSpec`, `Confined`, `Concurrent`, `RaceFree`, `AtomicWords`, `Commute`: a dispatch's claims and the conditions under which its effect is the sequential one.
 
