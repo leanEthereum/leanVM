@@ -419,7 +419,11 @@ theorem poolInitPre :
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) (.inr rsp2)⟩,
     ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
-    fun i hi ↦ by rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2; mapped_byte,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
     by rw [hp0]; unfold NoWrap; decide,
     fun p hp h ↦ by
       rw [hp0] at hp

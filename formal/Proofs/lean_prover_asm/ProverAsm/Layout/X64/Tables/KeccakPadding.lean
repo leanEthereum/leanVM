@@ -379,7 +379,7 @@ theorem stageD (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 512) {s
   have hb1 : env.regions[1]? = some (o, 24) := rfl
   have hw : ∀ off (v : Sym), off + 8 ≤ 24 → (∀ i < 8, findWrite 1 (off + i) wD.S0.mem = some (v, i)) →
       UsizeAt st'.data.dmem (o + BitVec.ofNat 64 off) (v.eval env).toNat :=
-    fun off v ho h ↦ ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes fun i hi ↦ by
+    fun off v ho h ↦ ProverAsm.Bus.X64.usizeAt_of_bytes fun i hi ↦ by
       have := hm1.bytesAt_write hb1 ho h i (by simpa using hi)
       simpa only [List.getElem_map, List.getElem_range] using this
   refine ⟨?_, (hm1.regs _ _ hrsp).trans (frame_rsp 512 8), (hm1.regs _ _ hrax).trans (BitVec.add_zero _),
@@ -416,7 +416,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   obtain ⟨htabs, hnown⟩ := htabs rfl
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := hreg.1 _ List.mem_cons_self
   dsimp only at hnw hap
-  obtain ⟨hgot, -⟩ := Commit.X64.Finish.gotAt_of_regions (syms := ["calloc"]) hrt hreg (by decide)
+  obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hreg (by decide)
   have hst := hrt.1
   have hS0 := hst.1
   have hr := (rspOf m).isLt

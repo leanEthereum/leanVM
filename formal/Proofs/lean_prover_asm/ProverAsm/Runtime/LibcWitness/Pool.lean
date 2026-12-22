@@ -116,7 +116,7 @@ theorem topologyAt_one {σ : RtState} {d : DataMem} {T : Nat} (hi : wrt.Inv σ d
 `topoW`. -/
 theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
     TopologyInitSpec wrt S := by
-  intro σ m ⟨hpre, -, -, -, hga⟩
+  intro σ m ⟨hpre, _, _, _, hga⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
   obtain ⟨h, hi⟩ := hpre.2.1
   have hmap : Mapped m.dmem topoW 24 := fun i hi' => (hi.ext.topo i hi').2
@@ -214,7 +214,7 @@ and `POOL` at `poolW`. -/
 theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hpool : addrOf poolLabel = poolW) (hpanic : addrOf globalPanicCountLabel = panicW) :
     PoolInitSpec wrt S dtpoff := by
-  intro σ T m ⟨hpre, htop, hun, hnp, -, -, -, hga⟩
+  intro σ T m ⟨hpre, htop, hun, hnp, _, _, _, hga⟩
   have hT : T = 1 := topologyAt_one hpre.2.1 htopo htop
   subst hT
   obtain ⟨h, hi⟩ := hpre.2.1

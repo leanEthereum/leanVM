@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Contract.Layout.BuildCallees
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
@@ -330,7 +330,7 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
     have hw : ∀ o (v : Sym), o + 8 ≤ 24 →
         (∀ i < 8, findWrite 1 (o + i) S2.mem = some (v, i)) →
         UsizeAt st3.data.dmem (reg m .rdi + BitVec.ofNat 64 o) (v.eval env2).toNat :=
-      fun o v ho h ↦ ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes fun i hi ↦ by
+      fun o v ho h ↦ ProverAsm.Bus.X64.usizeAt_of_bytes fun i hi ↦ by
         have := hm4.bytesAt_write hb1 ho h i (by simpa using hi)
         simpa only [List.getElem_map, List.getElem_range] using this
     have hlit : ∀ c : Nat, c < 2 ^ 64 → ((Sym.lit c).eval env2).toNat = c := fun c hc ↦ by
@@ -555,7 +555,7 @@ theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Dir
   intro m hpre
   have hrt := hpre.1
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self
-  obtain ⟨hgot, -⟩ := Commit.X64.Finish.gotAt_of_regions (syms := ["calloc"]) hrt hpre.2.2.2.2.1 (by decide)
+  obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hpre.2.2.2.2.1 (by decide)
   refine (pad_run hc hcal hS σ m ⟨hrt, hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot⟩).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [hpad, Array.size_replicate]; exact hn)
       (by rw [hpad, Array.size_replicate]; exact hc.bound)
