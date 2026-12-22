@@ -63,60 +63,94 @@ theorem rep_rowW {s : E} {L : Layer.Rows} {A pads : Array WRow} {B padsE : Array
 
 /-! ## A quad's sums and a pass -/
 
-theorem quadW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
-    (rd : RoundData) {t : Fin 4 → WRow} {T : Fin 4 → Row} (hT : ∀ i, Rep s (t i) (T i)) :
-    quadW tb s rd t = Layer.quadSums rd T :=
-  funext fun m ↦ quadSums_eq_round h rd (fun i ↦ (hT i).words) T
-    (fun i j hj ↦ ((hT i).get j hj).symm) m
+/-- Sums on words stand for sums in `E`: `u64` words whose value at `s` is the sum. -/
+def SumsRep (s : E) (w : SumsW) (e : Sums) : Prop := ∀ m, Words 9 (w m) ∧ wordsAt 9 (w m) s = e m
 
-theorem addQuadW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
-    (rd : RoundData) (sums : Sums) {t : Fin 4 → WRow} {T : Fin 4 → Row}
-    (hT : ∀ i, Rep s (t i) (T i)) (e : E) :
-    addQuadW tb s rd sums t e = Layer.addQuad rd sums T e := by
-  show (fun k ↦ sums k + e * quadW tb s rd t k) = _
-  rw [quadW_eq h rd hT]
-  rfl
+theorem sumsRep_zero (s : E) : SumsRep s zeroSums fun _ ↦ 0 :=
+  fun _ ↦ ⟨words_zero 9, wordsAt_zero_words 9 s⟩
 
-/-- **A pass's sums on words are the model's**, its written and padding rows standing for the
-model's. -/
-theorem passSumsW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
+/-- `Round::add`'s sources lie within a row. -/
+theorem roundSources_le : ∀ idx < keccakBits / 64,
+    (roundSources idx).1 + 64 ≤ keccakBits ∧ (roundSources idx).2 + 64 ≤ keccakBits := by
+  intro idx hidx
+  simp only [roundSources, keccakAlong, keccakBits] at hidx ⊢
+  omega
+
+/-- **`quad_sums`' terms are `u64` words, at `s` the model's quad sums.** -/
+theorem termsW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
+    (rd : RoundData) {t : Fin 4 → WRow} {T : Fin 4 → Row} (hT : ∀ i, Rep s (t i) (T i)) (m : Fin 8) :
+    Words 6 (termsW tb s rd t m) ∧ wordsAt 6 (termsW tb s rd t m) s = Layer.quadSums rd T m :=
+  ⟨(fieldOf tb s).words_quadSumsPortable (valid_fieldOf h) (words_rowWords tb _)
+      (words_rowWords tb _) (fun i ↦ (hT i).words) roundSources_le m,
+    quadSums_eq_round h rd (fun i ↦ (hT i).words) T (fun i j hj ↦ ((hT i).get j hj).symm) m⟩
+
+/-- **`Round::add` on words adds the model's quad**, `add_mul` by `to_poly(eq)`. -/
+theorem addQuadW_rep {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
+    (rd : RoundData) {w : SumsW} {e : Sums} (hwe : SumsRep s w e) {t : Fin 4 → WRow}
+    {T : Fin 4 → Row} (hT : ∀ i, Rep s (t i) (T i)) (c : E) :
+    SumsRep s (addQuadW tb s rd w t c) (Layer.addQuad rd e T c) := fun m ↦ by
+  obtain ⟨h1, h2⟩ := termsW_eq h rd hT m
+  refine ⟨words_addMul h1 (words_toPolyWords tb c) (hwe m).1, ?_⟩
+  show wordsAt 9 (addMul 6 3 (termsW tb s rd t m) (toPolyWords tb c) (w m)) s =
+    e m + c * Layer.quadSums rd T m
+  rw [wordsAt_addMul (by norm_num) h1 (words_toPolyWords tb c), (hwe m).2, h2,
+    wordsAt_toPolyWords h, mul_comm]
+
+/-- **`PolyEval::eval` of nine `u64` words is their value at `s`.** -/
+theorem evalSums_eq (s : E) {w : ℕ → ℕ} (hw : Words 9 w) : evalSums s w = wordsAt 9 w s := by
+  rw [evalSums, eval_eq, ← wordsAt_toNat]
+  exact wordsAt_congr (fun k hk ↦ by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hw k hk)]) s
+
+/-- A loop on both sides keeps a relation each step keeps. -/
+theorem foldl_sim {α β γ : Type} (R : α → β → Prop) (f : α → γ → α) (g : β → γ → β)
+    (hstep : ∀ a b x, R a b → R (f a x) (g b x)) :
+    ∀ (l : List γ) (a : α) (b : β), R a b → R (l.foldl f a) (l.foldl g b)
+  | [], _, _, h => h
+  | x :: l, a, b, h => foldl_sim R f g hstep l _ _ (hstep a b x h)
+
+/-- **A pass's sums on words stand for the model's**, its written and padding rows standing for
+the model's. -/
+theorem passSumsW_rep {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
     (rd : RoundData) (L : Layer.Rows) {padsW : Array WRow} {pads : Array Row}
     (hp : RepArr s padsW pads) (point : List E) {writeW : ℕ → ℕ → WRow} {write : ℕ → ℕ → Row}
     (hw : ∀ seg r, Rep s (writeW seg r) (write seg r)) :
-    passSumsW tb s rd L padsW point writeW = Layer.passSums rd L pads point write := by
+    SumsRep s (passSumsW tb s rd L padsW point writeW) (Layer.passSums rd L pads point write) := by
   unfold passSumsW Layer.passSums
   dsimp only
-  have hinner : ∀ (sums : Sums) (task : ℕ),
-      addQuadW tb s rd sums (fun k : Fin 4 ↦
-        if k.val % min L.m 4 < min (L.live - min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)))
-            (min L.m 4) then
-          writeW (task / ((L.live + min L.m 4 - 1) / min L.m 4))
-            (min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)) + k.val % min L.m 4)
-        else padsW.getD (task / ((L.live + min L.m 4 - 1) / min L.m 4)) zeroRow)
-        ((eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
-          (L.m / min L.m 4 * (task / ((L.live + min L.m 4 - 1) / min L.m 4)) +
-            task % ((L.live + min L.m 4 - 1) / min L.m 4)) 0) =
-      Layer.addQuad rd sums (fun k : Fin 4 ↦
-        if k.val % min L.m 4 < min (L.live - min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)))
-            (min L.m 4) then
-          write (task / ((L.live + min L.m 4 - 1) / min L.m 4))
-            (min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)) + k.val % min L.m 4)
-        else pads.getD (task / ((L.live + min L.m 4 - 1) / min L.m 4)) #[])
-        ((eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
-          (L.m / min L.m 4 * (task / ((L.live + min L.m 4 - 1) / min L.m 4)) +
-            task % ((L.live + min L.m 4 - 1) / min L.m 4)) 0) := fun sums task ↦
-    addQuadW_eq h rd sums (fun k ↦ by split_ifs; exacts [hw _ _, hp _]) _
-  have hpad : ∀ (sums : Sums) (segment : ℕ),
-      addQuadW tb s rd sums (fun _ ↦ padsW.getD segment zeroRow)
-        (sumRange (L.m / min L.m 4 - (L.live + min L.m 4 - 1) / min L.m 4) fun k ↦
-          (eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
-            (L.m / min L.m 4 * segment + (L.live + min L.m 4 - 1) / min L.m 4 + k) 0) =
-      Layer.addQuad rd sums (fun _ ↦ pads.getD segment #[])
-        (sumRange (L.m / min L.m 4 - (L.live + min L.m 4 - 1) / min L.m 4) fun k ↦
-          (eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
-            (L.m / min L.m 4 * segment + (L.live + min L.m 4 - 1) / min L.m 4 + k) 0) :=
-    fun sums segment ↦ addQuadW_eq h rd sums (fun _ ↦ hp _) _
-  simp only [hinner, hpad]
+  have hstep : ∀ (a : SumsW) (b : Sums) (task : ℕ), SumsRep s a b →
+      SumsRep s
+        (addQuadW tb s rd a (fun k : Fin 4 ↦
+          if k.val % min L.m 4 < min (L.live - min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)))
+              (min L.m 4) then
+            writeW (task / ((L.live + min L.m 4 - 1) / min L.m 4))
+              (min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)) + k.val % min L.m 4)
+          else padsW.getD (task / ((L.live + min L.m 4 - 1) / min L.m 4)) zeroRow)
+          ((eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
+            (L.m / min L.m 4 * (task / ((L.live + min L.m 4 - 1) / min L.m 4)) +
+              task % ((L.live + min L.m 4 - 1) / min L.m 4)) 0))
+        (Layer.addQuad rd b (fun k : Fin 4 ↦
+          if k.val % min L.m 4 < min (L.live - min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)))
+              (min L.m 4) then
+            write (task / ((L.live + min L.m 4 - 1) / min L.m 4))
+              (min L.m 4 * (task % ((L.live + min L.m 4 - 1) / min L.m 4)) + k.val % min L.m 4)
+          else pads.getD (task / ((L.live + min L.m 4 - 1) / min L.m 4)) #[])
+          ((eqTable (if min L.m 4 = 4 then point.drop 1 else point)).getD
+            (L.m / min L.m 4 * (task / ((L.live + min L.m 4 - 1) / min L.m 4)) +
+              task % ((L.live + min L.m 4 - 1) / min L.m 4)) 0)) := by
+    intro a b task hab
+    refine addQuadW_rep h rd hab (fun k ↦ ?_) _
+    split_ifs
+    · exact hw _ _
+    · exact hp _
+  have hin := foldl_sim (SumsRep s) _ _ hstep
+    (List.range (L.segments * ((L.live + min L.m 4 - 1) / min L.m 4))) zeroSums (fun _ ↦ 0)
+    (sumsRep_zero s)
+  by_cases hc : (L.live + min L.m 4 - 1) / min L.m 4 < L.m / min L.m 4
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true hc), ite_eq_left_of_eq_true _ _ (eq_true hc)]
+    refine foldl_sim (SumsRep s) _ _ (fun a b seg hab ↦ ?_) _ _ _ hin
+    exact addQuadW_rep h rd hab (fun _ ↦ hp seg) _
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false hc), ite_eq_right_of_eq_false _ _ (eq_false hc)]
+    exact hin
 
 /-- **A pass's values on words are the model's.** -/
 theorem passW_values {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
@@ -124,9 +158,13 @@ theorem passW_values {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (t
     (hp : RepArr s padsW pads) (point : List E) {writeW : ℕ → ℕ → WRow} {write : ℕ → ℕ → Row}
     (hw : ∀ seg r, Rep s (writeW seg r) (write seg r)) :
     (passW tb s rd L padsW point writeW).2 = (Layer.pass rd L pads point write).2 := by
+  have hS : ∀ m, evalSums s (passSumsW tb s rd L padsW point writeW m) =
+      Layer.passSums rd L pads point write m := fun m ↦ by
+    have := passSumsW_rep h rd L hp point hw m
+    rw [evalSums_eq s this.1, this.2]
   unfold passW Layer.pass
   dsimp only
-  rw [passSumsW_eq h rd L hp point hw]
+  simp only [hS]
   split_ifs <;> rfl
 
 /-- **A pass's table on words stands for the model's.** -/
@@ -179,9 +217,23 @@ theorem valueAtOneW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new 
     valueAtOneW tb s rd tableW rows padsW point = Layer.valueAtOne rd table rows pads point := by
   unfold valueAtOneW Layer.valueAtOne
   dsimp only
-  rw [Layer.sumRange_eq, Layer.sumRange_eq]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [quadW_eq h rd fun _ ↦ rep_rowW hs hp _ _]
+  have hl := foldl_range_at (fun w : SumsW ↦ ∀ m, Words 9 (w m)) (fun w ↦ wordsAt 9 (w 0) s)
+    (fun sums k ↦ addQuadW tb s rd sums
+      (fun _ ↦ rowW rows tableW padsW (k / (rows.m / 2)) (2 * (k % (rows.m / 2)) + 1))
+      ((eqTable point).getD k 0))
+    (fun k ↦ (eqTable point).getD k 0 * Layer.quadSums rd
+      (fun _ ↦ rows.row table pads (k / (rows.m / 2)) (2 * (k % (rows.m / 2)) + 1)) 0)
+    (eqTable point).size (fun w k _ hw ↦ by
+      have hr := addQuadW_rep h rd (e := fun m ↦ wordsAt 9 (w m) s) (fun m ↦ ⟨hw m, rfl⟩)
+        (t := fun _ ↦ rowW rows tableW padsW (k / (rows.m / 2)) (2 * (k % (rows.m / 2)) + 1))
+        (T := fun _ ↦ rows.row table pads (k / (rows.m / 2)) (2 * (k % (rows.m / 2)) + 1))
+        (fun _ ↦ rep_rowW hs hp _ _) ((eqTable point).getD k 0)
+      refine ⟨fun m ↦ (hr m).1, ?_⟩
+      rw [(hr 0).2, Layer.addQuad, mul_comm])
+    zeroSums (fun _ ↦ words_zero 9)
+  rw [evalSums_eq s (hl.1 0), hl.2]
+  show wordsAt 9 (fun _ ↦ 0) s + _ = _
+  rw [wordsAt_zero_words, zero_add]
 
 /-! ## The table -/
 

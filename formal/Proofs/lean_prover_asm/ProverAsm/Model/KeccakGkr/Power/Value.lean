@@ -231,19 +231,23 @@ private theorem quadTerms_at {b y : Fin 4 → Nat → Nat} {c : Nat → Nat}
 /-- **`quad_sums` at `s`**: sum `m` is the sum over the runs and their entries `j = run·idx + o`
 of `quad_terms`' product `m`, with `b_i = w_j·T_i[s1 + o]`, `y_i = T_i[s2 + o]` and `c_j`, the
 first argument the split constants of the row `w`. -/
-theorem quadSumsPortable_at (hv : F.Valid s) {w c : Nat → Nat} {t : Fin 4 → Nat → Nat}
+theorem quadSumsPortable_words_at (hv : F.Valid s) {w c : Nat → Nat} {t : Fin 4 → Nat → Nat}
     {width run : Nat} {src : Nat → Nat × Nat} (hw : Words (3 * width) w)
     (hc : Words (3 * width) c) (ht : ∀ i, Words (3 * width) (t i))
     (hsrc : ∀ idx < width / run, (src idx).1 + run ≤ width ∧ (src idx).2 + run ≤ width)
     (m : Fin 8) :
+    (∀ m', Words 6 (F.quadSumsPortable (F.splitRow w width) c t width run src m')) ∧
     wordsAt 6 (F.quadSumsPortable (F.splitRow w width) c t width run src m) s =
       sumRange (width / run) fun idx ↦ sumRange run fun o ↦
         quadTermAt (fun i ↦ entryAt w width (run * idx + o) s * entryAt (t i) width ((src idx).1 + o) s)
           (fun i ↦ entryAt (t i) width ((src idx).2 + o) s) (entryAt c width (run * idx + o) s) m := by
   let P : (Fin 8 → Nat → Nat) → Prop := fun sums ↦ ∀ m', Words 6 (sums m')
   rw [quadSumsPortable]
-  refine (foldl_range_at P (fun sums ↦ wordsAt 6 (sums m) s) _ _ (width / run) ?_ _
-    (fun _ ↦ words_zero 6)).2.trans (by rw [wordsAt_zero_words, zero_add])
+  refine And.imp id (fun h ↦ h.trans (by rw [wordsAt_zero_words, zero_add]))
+    (foldl_range_at P (fun sums ↦ wordsAt 6 (sums m) s) _ (fun idx ↦ sumRange run fun o ↦
+      quadTermAt (fun i ↦ entryAt w width (run * idx + o) s * entryAt (t i) width ((src idx).1 + o) s)
+        (fun i ↦ entryAt (t i) width ((src idx).2 + o) s) (entryAt c width (run * idx + o) s) m)
+    (width / run) ?_ _ (fun _ ↦ words_zero 6))
   intro sums idx hidx hP
   refine foldl_range_at P (fun sums ↦ wordsAt 6 (sums m) s) _ _ run ?_ sums hP
   intro sums o ho hP
@@ -270,6 +274,26 @@ theorem quadSumsPortable_at (hv : F.Valid s) {w c : Nat → Nat} {t : Fin 4 → 
   funext i
   rw [(mulSplit_at hv (words_get hs1 (ht i)) hwj).2, mul_comm]
   rfl
+
+/-- **`quad_sums` at `s`**: `quadSumsPortable_words_at`'s value. -/
+theorem quadSumsPortable_at (hv : F.Valid s) {w c : Nat → Nat} {t : Fin 4 → Nat → Nat}
+    {width run : Nat} {src : Nat → Nat × Nat} (hw : Words (3 * width) w)
+    (hc : Words (3 * width) c) (ht : ∀ i, Words (3 * width) (t i))
+    (hsrc : ∀ idx < width / run, (src idx).1 + run ≤ width ∧ (src idx).2 + run ≤ width)
+    (m : Fin 8) :
+    wordsAt 6 (F.quadSumsPortable (F.splitRow w width) c t width run src m) s =
+      sumRange (width / run) fun idx ↦ sumRange run fun o ↦
+        quadTermAt (fun i ↦ entryAt w width (run * idx + o) s * entryAt (t i) width ((src idx).1 + o) s)
+          (fun i ↦ entryAt (t i) width ((src idx).2 + o) s) (entryAt c width (run * idx + o) s) m :=
+  (F.quadSumsPortable_words_at hv hw hc ht hsrc m).2
+
+/-- `quad_sums` writes `u64` words. -/
+theorem words_quadSumsPortable (hv : F.Valid s) {w c : Nat → Nat} {t : Fin 4 → Nat → Nat}
+    {width run : Nat} {src : Nat → Nat × Nat} (hw : Words (3 * width) w)
+    (hc : Words (3 * width) c) (ht : ∀ i, Words (3 * width) (t i))
+    (hsrc : ∀ idx < width / run, (src idx).1 + run ≤ width ∧ (src idx).2 + run ≤ width)
+    (m : Fin 8) : Words 6 (F.quadSumsPortable (F.splitRow w width) c t width run src m) :=
+  (F.quadSumsPortable_words_at hv hw hc ht hsrc 0).1 m
 
 /-- A row whose entries are three words is `3·width` words. -/
 theorem words_setRow {width : Nat} {dst : Nat → Nat} {f : Nat → Nat → Nat}

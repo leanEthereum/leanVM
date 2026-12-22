@@ -9,11 +9,11 @@ public import ProverAsm.Model.KeccakGkr.Layer.Model
 The layer model (`Layer.Model`) keeps the table's rows in `E`. `prove_layer` keeps them in the power
 basis of the layer point `s`: a row is `3·BITS` words, word `k` of entry `j` at `k·BITS + j`
 (`WRow`), written by `RowMaps::rows` (`mapRow`) and `fold_row` (`foldRowPortable`), and read by
-`Round::add`'s `quad_sums` (`quadW`) and, for the last row, `to_field` (`entryAt`). This module is
-that model: the layer model with its table on words, from `PowerField::new(s)` and its basis
-(`basisAt`), the mixed points' sums from `skip_sums`' loop (`mixedTotals`). A pass's sums are
-taken at `s` quad by quad, which `Round::add`'s `add_mul` by `to_poly(eq)` and the final
-`PolyEval::eval` are at `s`.
+`Round::add`'s `quad_sums` (`termsW`) and, for the last row, `to_field` (`entryAt`). A pass's sums
+are words too (`SumsW`, nine words each): `Round::add` adds each quad's terms times `to_poly(eq)`
+(`add_mul`), and `PolyEval::new(s, 72)` evaluates them once the pass is done (`evalSums`). This
+module is that model: the layer model with its table and sums on words, from `PowerField::new(s)`
+and its basis (`basisAt`), the mixed points' sums from `skip_sums`' loop (`mixedTotals`).
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Callees
@@ -40,16 +40,27 @@ def blocksOf (W : LayerWitness) : ℕ → ℕ → ℕ → BitVec 64 := fun r g k
 
 /-! ## A round on words -/
 
-/-- `Round::add`'s `quad_sums` at `s`, at `Round::new`'s split weights and constants. -/
-def quadW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (t : Fin 4 → WRow) : Sums := fun m ↦
-  wordsAt 6 ((fieldOf tb s).quadSumsPortable
+/-- `Round::add`'s `quad_sums`, at `Round::new`'s split weights and constants: eight terms of six
+words. -/
+def termsW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (t : Fin 4 → WRow) : Fin 8 → ℕ → ℕ :=
+  (fieldOf tb s).quadSumsPortable
     ((fieldOf tb s).splitRow (rowWords tb fun j ↦ rd.weights.getD j 0) keccakBits)
-    (rowWords tb rd.constant) t keccakBits 64 roundSources m) s
+    (rowWords tb rd.constant) t keccakBits 64 roundSources
 
-/-- `Round::add`: a quad's sums at the weight `eq`. -/
-def addQuadW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (sums : Sums) (t : Fin 4 → WRow)
-    (eq : E) : Sums :=
-  fun k ↦ sums k + eq * quadW tb s rd t k
+/-- `Sums`: the eight sums a pass accumulates, nine words each. -/
+abbrev SumsW := Fin 8 → ℕ → ℕ
+
+/-- `Sums::default`. -/
+def zeroSums : SumsW := fun _ _ ↦ 0
+
+/-- `Round::add`: a quad's terms times the weight `to_poly(eq)`, added into the sums. -/
+def addQuadW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (sums : SumsW) (t : Fin 4 → WRow)
+    (eq : E) : SumsW :=
+  fun m ↦ addMul 6 3 (termsW tb s rd t m) (toPolyWords tb eq) (sums m)
+
+/-- `Round`'s `eval`, `PolyEval::new(s, 72)`, on a sum's nine words. -/
+def evalSums (s : E) (w : ℕ → ℕ) : E :=
+  PolyEval.eval (PolyEval.new s (8 * 9)) (8 * 9) fun k ↦ BitVec.ofNat 64 (w k)
 
 /-- `Rows::row` on words. -/
 def rowW (rows : Layer.Rows) (table pads : Array WRow) (segment r : ℕ) : WRow :=
@@ -57,12 +68,12 @@ def rowW (rows : Layer.Rows) (table pads : Array WRow) (segment r : ℕ) : WRow 
 
 /-- `Round::pass`'s sums on words. -/
 def passSumsW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (dst : Layer.Rows) (pads : Array WRow)
-    (point : List E) (write : ℕ → ℕ → WRow) : Sums :=
+    (point : List E) (write : ℕ → ℕ → WRow) : SumsW :=
   let group := min dst.m 4
   let eq := eqTable (if group = 4 then point.drop 1 else point)
   let tasks := (dst.live + group - 1) / group
   let groups := dst.m / group
-  let sums : Sums := (List.range (dst.segments * tasks)).foldl (fun sums task ↦
+  let sums : SumsW := (List.range (dst.segments * tasks)).foldl (fun sums task ↦
       let segment := task / tasks
       let t := task % tasks
       let n := min (dst.live - group * t) group
@@ -70,7 +81,7 @@ def passSumsW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (dst : Layer
         if k.val % group < n then write segment (group * t + k.val % group)
         else pads.getD segment zeroRow
       addQuadW tb s rd sums row (eq.getD (groups * segment + t) 0))
-    fun _ ↦ 0
+    zeroSums
   if tasks < groups then
     (List.range dst.segments).foldl (fun sums segment ↦
       addQuadW tb s rd sums (fun _ ↦ pads.getD segment zeroRow)
@@ -83,7 +94,7 @@ def passW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (dst : Layer.Row
     (point : List E) (write : ℕ → ℕ → WRow) : Array WRow × PassValues :=
   let table : Array WRow := Array.ofFn (n := dst.len) fun idx ↦
     write (idx.val / dst.live) (idx.val % dst.live)
-  let sums := passSumsW tb s rd dst pads point write
+  let sums : Sums := fun m ↦ evalSums s (passSumsW tb s rd dst pads point write m)
   if min dst.m 4 < 4 then (table, ((sums 0, sums 1), none))
   else (table, ((Layer.interp (sums 0) (sums 2) (point.headD 0),
       Layer.interp (sums 1) (sums 3) (point.headD 0)),
@@ -113,9 +124,10 @@ def foldPassW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (src : Array
 def valueAtOneW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData) (table : Array WRow) (rows : Layer.Rows)
     (pads : Array WRow) (point : List E) : E :=
   let eq := eqTable point
-  sumRange eq.size fun k ↦
+  let sums := (List.range eq.size).foldl (fun sums k ↦
     let high := rowW rows table pads (k / (rows.m / 2)) (2 * (k % (rows.m / 2)) + 1)
-    eq.getD k 0 * quadW tb s rd (fun _ ↦ high) 0
+    addQuadW tb s rd sums (fun _ ↦ high) (eq.getD k 0)) zeroSums
+  evalSums s (sums 0)
 
 /-- `Layer::table`'s rows written: `RowMaps::rows` of a block's group. -/
 def tableWriteW (tb : ℕ → ℕ → Limbs) (s : E) (W : LayerWitness) (rounds : List ℕ)
