@@ -17,11 +17,12 @@ into it (`slotSum`).
 This file states the trampoline's contract in the shape of `prover-fv/a`'s `JobSpec`
 (`Bridge/ProverAsm/Statement/Runtime/Pool.lean` there: `ClaimPre` with RSP's alignment, `ClaimPost`
 and `RtStep` over `RtFrame`), which this branch's runtime statement predates. The copies below
-(`ClaimPreA`, `RtMemA`, `NewLiveA`, `RtFrameA`, `ClaimPostA`, `InScratchA`, `TlsScratchA`, `OffRtA`,
+(`ClaimPreA`, `RtMemA`, `NewLiveA`, `RtFrameA`, `ClaimPostA`, `InScratchA`, `ScratchAtA`, `TlsScratchA`, `OffRtA`,
 `RtStepA`, `JobSpecA`, `TlsGetAddrSpecA`) are that branch's text over this branch's `RtAt`
 (`rt.Inv`, `LiveApart`) and without the GOT clauses (the trampoline calls no GOT slot);
 `TlsScratchA` is `prover-fv/a`'s `TlsScratch`, whose last clause (no byte of a `SCRATCH` cell is the
-runtime's) this branch's lacks; `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
+runtime's) this branch's lacks; `ScratchAtA` is `b-int`'s `ScratchAt` (46d500c929: the whole cell
+mapped); `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
 with `prover-fv/a` they go and the proof states `JobSpec`. The job's own definitions
 (`RecDrainInv`, `recDrainEff`, …) stay.
 -/
@@ -72,11 +73,15 @@ def ClaimPostA (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem �
 def InScratchA (cell : BitVec 64) (line : BitVec 64 × Nat) (p : BitVec 64) : Prop :=
   InRange cell scratchCellBytes p ∨ InRange (lineBlock line).1 (lineBlock line).2 p
 
-/-- `prover-fv/a`'s `TlsScratch`: as this branch's, and no byte of a `SCRATCH` cell is the
-runtime's. -/
+/-- `b-int`'s `ScratchAt`: as this branch's, and the cell's `scratchCellBytes` bytes data memory. -/
+def ScratchAtA (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
+  ScratchAt d cell line ∧ Mapped d cell scratchCellBytes
+
+/-- `prover-fv/a`'s `TlsScratch` over `ScratchAtA`: as this branch's, and no byte of a `SCRATCH`
+cell is the runtime's. -/
 def TlsScratchA (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
-  ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
+  ∀ i < T, ScratchAtA d (scratchCell (tbs i) off) (lines i) ∧
     (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
     (∀ j < T, i ≠ j → ∀ p, InScratchA (scratchCell (tbs i) off) (lines i) p →
       ¬ InScratchA (scratchCell (tbs j) off) (lines j) p) ∧

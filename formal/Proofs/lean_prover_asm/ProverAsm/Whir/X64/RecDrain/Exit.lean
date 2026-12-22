@@ -114,7 +114,7 @@ theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      Saved m0 st'.data ∧ st'.data.df = false ∧
+      Saved m0 st'.data ∧ st'.data.df = false ∧ Kept m0.dmem st'.data.dmem ∧
       (∃ σ1, RtAt rt σ0 m0 σ1 st'.data ∧ σ1.live = σ0.live) ∧
       SameOutside (recDrainEff P.base P.p P.eq c m0.dmem) st'.data.dmem
         (fun a => scratch m0 S a ∨ σ0.own a ∨ Unm m0 a)) st := by
@@ -156,7 +156,7 @@ theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
              rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 (8 * ((2 : Fin 3) : Nat)) =
                BitVec.ofNat 64 24 by decide]
              exact this
-  refine .done _ ⟨hpc', hrsp, hsv, (df_leaf hm).trans hdf,
+  refine .done _ ⟨hpc', hrsp, hsv, (df_leaf hm).trans hdf, hA.kept.trans (hm.kept_ro hA.wf),
     ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := [(9, 0, 32)]) (by decide +kernel) (by decide) hrt, hlive⟩,
     fun a ha => ?_⟩
   have heff : recDrainEff P.base P.p P.eq c m0.dmem =
