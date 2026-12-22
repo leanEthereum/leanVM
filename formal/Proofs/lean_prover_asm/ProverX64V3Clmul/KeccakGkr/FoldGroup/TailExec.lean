@@ -48,7 +48,7 @@ def epOk (blk : List Directive) (N : Nat) : Bool :=
       | none => false) &&
     (List.range (pushed N).length).all (fun i ↦ S.reg ((pushed N).getD i .rax) ==
       some (.load 0 (8 * ((pushed N).length - 1 - i)) 8)) &&
-    allRegs.all fun r ↦ r == .rsp || (pushed N).contains r || S.reg r == some (.reg r)
+    allRegs.all fun r ↦ r == .rsp || decide (r ∈ pushed N) || S.reg r == some (.reg r)
   | none => false
 
 end
@@ -160,7 +160,7 @@ theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.p
     · rw [NativeRustcX64.reg, hm'.regs _ _ (hpu i hi), hld]
     · rcases hr r (mem_allRegs r) with (h | h) | h
       · exact absurd (Reg64.eq_of_beq h) h1
-      · exact absurd (List.contains_iff_mem.mp h) h2
+      · exact absurd (of_decide_eq_true h) h2
       · exact hm'.regs r _ h
 
 end
