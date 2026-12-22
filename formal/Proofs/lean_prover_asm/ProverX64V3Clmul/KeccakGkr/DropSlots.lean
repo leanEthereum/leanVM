@@ -72,14 +72,15 @@ def SlotOk (σ : RtState) (d : DataMem) (p : BitVec 64) (i : Nat) (s : SlotV) : 
       VecWords d (s.box + 30016#64) s.v1 0 ∧ VecWords d (s.box + 30016#64) s.v2 24 ∧
       VecWords d (s.box + 30016#64) s.v3 48 ∧ ∀ b ∈ s.blocks, b ∈ σ.live)
 
-/-- **The slots**, `len` of them at `p` in the live block `(p, nOut)`, for a drop whose stack is
+/-- **The slots**, `len` of them at `p` in the live block `(buf, nOut)`, for a drop whose stack is
 the `T` bytes below RSP and the return address: each `SlotOk`; the blocks their drops free distinct
 and other than the slots' buffer; every live block apart from the stack. -/
-structure SlotsPre (σ : RtState) (m : MachineData) (T : Nat) (p : BitVec 64) (len nOut : Nat)
+structure SlotsPre (σ : RtState) (m : MachineData) (T : Nat) (buf p : BitVec 64) (len nOut : Nat)
     (slots : Nat → SlotV) : Prop where
   ok : ∀ i < len, SlotOk σ m.dmem p i (slots i)
   nodup : (upTo slots len).Nodup
-  out : 0 < len → (p, nOut) ∈ σ.live ∧ 128 * len ≤ nOut ∧ (p, nOut) ∉ upTo slots len
+  out : 0 < len → (buf, nOut) ∈ σ.live ∧ buf.toNat ≤ p.toNat ∧ p.toNat + 128 * len ≤ buf.toNat + nOut ∧
+    (buf, nOut) ∉ upTo slots len
   stack : ∀ b ∈ σ.live, Apart b.1 b.2 (rspOf m - BitVec.ofNat 64 T) (T + 8)
 
 end
@@ -128,8 +129,8 @@ theorem bufl_ne {s : SlotV} (h : s.cap ≠ 0) : s.bufl = [(s.buf, s.n)] := by
   · rfl
 
 /-- The blocks the drops free are live. -/
-theorem SlotsPre.live {σ : RtState} {m : MachineData} {T : Nat} {p : BitVec 64} {len nOut : Nat}
-    {slots : Nat → SlotV} (P : SlotsPre σ m T p len nOut slots) {b : BitVec 64 × Nat}
+theorem SlotsPre.live {σ : RtState} {m : MachineData} {T : Nat} {buf p : BitVec 64} {len nOut : Nat}
+    {slots : Nat → SlotV} (P : SlotsPre σ m T buf p len nOut slots) {b : BitVec 64 × Nat}
     (hb : b ∈ upTo slots len) : b ∈ σ.live := by
   obtain ⟨i, hi, hb⟩ := mem_upTo hb
   have hc : (slots i).cap ≠ noneCap := fun h ↦ by rw [SlotV.blocks_none h] at hb; cases hb

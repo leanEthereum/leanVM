@@ -56,7 +56,7 @@ structure VecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p
   wcap : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 0) cap0
   wptr : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 8) p
   wlen : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 16) lenBV
-  sp : SlotsPre σ m (S + 64) p lenBV.toNat nOut slots
+  sp : SlotsPre σ m (S + 64) p p lenBV.toNat nOut slots
   outLive : cap0 ≠ 0 → (p, nOut) ∈ σ.live
   outCap : 0 < lenBV.toNat → cap0 ≠ 0
   hdrApart : ∀ b ∈ upTo slots lenBV.toNat, Apart b.1 b.2 (reg m .rdi) 24
@@ -486,7 +486,7 @@ theorem VecPre.out (hi : i < lenBV.toNat) :
     (p, nOut) ∈ σ.live ∧ 128 * lenBV.toNat ≤ nOut ∧ p.toNat + nOut ≤ 2 ^ 64 ∧
       Apart p nOut (rspOf m0 - BitVec.ofNat 64 (S + 64)) (S + 72) :=
   let h := V.sp.out (by omega)
-  ⟨h.1, h.2.1, (V.pre.2.2.1.2.2 _ h.1).2.1, V.sp.stack _ h.1⟩
+  ⟨h.1, by have := h.2.2.1; omega, (V.pre.2.2.1.2.2 _ h.1).2.1, V.sp.stack _ h.1⟩
 
 theorem VecPre.sb_toNat (hi : i < lenBV.toNat) : (sb p i).toNat = p.toNat + 128 * i := by
   obtain ⟨-, h1, h2, -⟩ := V.out hi
@@ -633,7 +633,7 @@ theorem Body.load_slot (B : Body rt S σ p lenBV.toNat slots m0 mp i d st) {o : 
     {w : BitVec 64} (hw : KeccakF.WordAt m0.dmem (sb p i + BitVec.ofNat 64 o) w)
     {env : Env} (henv : env.mem0 = st.data.dmem) (hb : env.base 1 = sb p i) : env.load 1 o 8 = w := by
   obtain ⟨hO, -, -, -⟩ := V.out B.il
-  have hOd : (p, nOut) ∉ d := fun h ↦ (V.sp.out (by have := B.il; omega)).2.2 (B.pfx.subset h)
+  have hOd : (p, nOut) ∉ d := fun h ↦ (V.sp.out (by have := B.il; omega)).2.2.2 (B.pfx.subset h)
   refine KeccakF.load_of_wordAt ?_
   rw [henv, hb]
   refine BytesAt.of_same hw fun j hj ↦ ?_
@@ -861,7 +861,7 @@ theorem full_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
   have hLL := hU ▸ hL
   have hnd := V.sp.nodup
   have hBin : (s.box, s.nBox) ∈ upTo slots lenBV.toNat := hL.subset (by rw [hU]; simp)
-  have hB : BoxOk σ p nOut s := ⟨hBl, hbig, fun e ↦ (V.sp.out (by omega)).2.2 (e ▸ hBin)⟩
+  have hB : BoxOk σ p nOut s := ⟨hBl, hbig, fun e ↦ (V.sp.out (by omega)).2.2.2 (e ▸ hBin)⟩
   -- `b4`: the box from the slot, its first vector's test.
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hbox : (bEnv m0 p i s.box st.data 0).load 1 0 8 = s.box :=
@@ -1229,7 +1229,7 @@ theorem tail_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     have hOd : (p, nOut) ∉ upTo slots lenBV.toNat := by
       rcases Nat.eq_zero_or_pos lenBV.toNat with h0 | h0
       · simp [h0, upTo]
-      · exact (V.sp.out h0).2.2
+      · exact (V.sp.out h0).2.2.2
     refine free_call (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
       (by rw [erdi, hl0]; exact mem_eraseAll (V.outLive hc) hOd)
       fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
