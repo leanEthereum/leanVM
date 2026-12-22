@@ -344,17 +344,28 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
 def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(loc.exec m, 296), (loc.blocks m, 24)]
 
+/-- The vtables the fragment and its callees read after a call that allocates or dispatches, as read-only regions
+(`vtableRegions`' convention): the jobs' it and the tables' fills publish (`vtableRegions`, 48 bytes each), the
+five distinct `dyn Table` vtables of `tables()` (`Arith`'s serves `XOR` and `MUL`; 56 bytes each, the pinned
+assembly's `.size …, 56`, the `fill` slot at `48`), and `TABLES`' initializer's (40 bytes, `.size …, 40`, read by
+`Once::call`). -/
+def buildVtables [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  vtableRegions (buildJobVtables ++ tableFillVtables) ++
+    ([arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map
+      fun l ↦ (addrOf l, ProverAsm.Statement.Build.X64.tableFill + 8)) ++
+    [(addrOf gPowInitVtableLabel, 40)]
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
-writes: the execution's 296 bytes, the steps' `Blocks` and the vtables the dispatches read); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
+writes: the execution's 296 bytes, the steps' `Blocks` and the vtables (`buildVtables`)); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
 thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at `tb + dtpoff` clear; the
 live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
 none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
 trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live; they, the execution's
-296 bytes and the steps' `Blocks` (`buildReads`), and the vtables of the jobs it and the tables' fills publish
-(`vtableRegions`, read after the fragment's allocations and dispatches) pairwise apart, off the stack,
+296 bytes and the steps' `Blocks` (`buildReads`), and the vtables (`buildVtables`, read after the fragment's
+allocations and dispatches) pairwise apart, off the stack,
 none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that at `stop`
 the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
 holds; `buildReads` and the vtables apart from `IN_TASK`; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
@@ -368,7 +379,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
     keccakPaddingTables
-  let vt := vtableRegions (buildJobVtables ++ tableFillVtables)
+  let vt := buildVtables
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
