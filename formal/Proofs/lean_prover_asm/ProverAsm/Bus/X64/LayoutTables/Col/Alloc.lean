@@ -219,9 +219,9 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
       omega
     have hro := pre_clmul hpre0
     have htab := callee_tables hpre hSr hA (by decide) hm (lim := [(0, 0, 32), (5, 0, 8)]) (by decide +kernel)
-      (by decide) hrsp hro.1 hro.2.2
+      (by decide) hrsp hro.1 hro.2
     have hPc : EMulPre Sr (eNew 1 0 0) eGen st1.data :=
-      ⟨callee_stackOk hpre hSr hrsp hk0, htab, hro.2.1, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy,
+      ⟨callee_stackOk hpre hSr hrsp hk0, htab, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy,
         by rw [hrdi]; exact frame_mapped hA hstd hk1 (by decide),
         by rw [hrdi]; exact frame_offStack hpre hSr hrsp (by decide) (by decide) (by decide),
         by rw [hrsi]; exact hoffc hone.2.1, by rw [hrdx']; exact hoffc hgen.2.1⟩

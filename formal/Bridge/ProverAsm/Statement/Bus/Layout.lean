@@ -188,9 +188,6 @@ def clmulRodata : List (Label × List UInt8) :=
     (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
     (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
 
-/-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
-def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
-
 /-- `<verifier::field::E>::square`'s constant `.LCPI1161_0`, as the pinned assembly holds it: the even bits of two
 words (`.zero 16,85`), which mask the spread limbs. -/
 def squareRodata : List (Label × List UInt8) := [(".LCPI1161_0", List.replicate 16 0x55)]

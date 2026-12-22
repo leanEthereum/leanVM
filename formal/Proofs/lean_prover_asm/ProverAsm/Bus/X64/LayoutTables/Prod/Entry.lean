@@ -27,11 +27,10 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- `clmul`'s and `E::square`'s constants at the entry: at their labels apart from the stack, `clmul`'s
-aligned, none the runtime's. -/
+/-- `clmul`'s and `E::square`'s constants at the entry: at their labels apart from the stack, none the
+runtime's. -/
 theorem pre_tabs (hpre : ProdPre rt S σ0 m0) :
     Statement.TablesAt m0 S (clmulRodata ++ squareRodata) ∧
-      (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
       ∀ t ∈ clmulRodata ++ squareRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   hpre.2.2.2.2.2.2.2
 

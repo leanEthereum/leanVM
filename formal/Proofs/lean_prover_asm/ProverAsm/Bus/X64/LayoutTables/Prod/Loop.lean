@@ -52,13 +52,13 @@ theorem tabs_left (hpre0 : ProdPre rt S σ0 m0) :
     Statement.TablesAt m0 S clmulRodata ∧
       ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   ⟨fun t ht => (pre_tabs hpre0).1 t (List.mem_append_left _ ht),
-    fun t ht => (pre_tabs hpre0).2.2 t (List.mem_append_left _ ht)⟩
+    fun t ht => (pre_tabs hpre0).2 t (List.mem_append_left _ ht)⟩
 
 theorem tabs_right (hpre0 : ProdPre rt S σ0 m0) :
     Statement.TablesAt m0 S squareRodata ∧
       ∀ t ∈ squareRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   ⟨fun t ht => (pre_tabs hpre0).1 t (List.mem_append_right _ ht),
-    fun t ht => (pre_tabs hpre0).2.2 t (List.mem_append_right _ ht)⟩
+    fun t ht => (pre_tabs hpre0).2 t (List.mem_append_right _ ht)⟩
 
 /-! ## The head -/
 
@@ -118,7 +118,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
     have htab := callee_tables hpre hSr hA (by decide) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       hrsp (tabs_left hpre0).1 (tabs_left hpre0).2
     have hPc : EMulPre Sr (accOf g) (baseOf g) st1.data :=
-      ⟨callee_stackOk hpre hSr hrsp hk0, htab, (pre_tabs hpre0).2.1, by rw [hrsi]; exact hx,
+      ⟨callee_stackOk hpre hSr hrsp hk0, htab, by rw [hrsi]; exact hx,
         by rw [hrdx]; exact hy, by rw [hrdi]; exact frame_mapped hA hstd hk1 (by decide),
         by rw [hrdi]; exact frame_offStack hpre hSr hrsp (by decide) (by decide) (by decide),
         by rw [hrsi]; exact frame_offStack hpre hSr hrsp (by decide) (by decide) (by decide),

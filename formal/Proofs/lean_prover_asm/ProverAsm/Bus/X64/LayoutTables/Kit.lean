@@ -326,6 +326,49 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
+of data memory at the entry none the runtime's. -/
+theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
+    (hb : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i))
+    (hn2 : 0 < n2) (he : ∀ i < n2, (m0.dmem.get? (b2 + BitVec.ofNat 64 i)).isSome ∧
+      ¬σ0.own (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  have hE := he j hj
+  rw [← hj'] at hE
+  rcases hb i hi with h | h
+  · exact hE.2 h
+  · have := hE.1
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-! ## A cut's words -/
+
+section
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
+theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
+    (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
+    (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
+    ∀ i < w.n, d'.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (c.envAt k g st.data)) i) := by
+  intro i hi
+  rw [hm.mem w.r b n hb (w.off + i) (by omega)]
+  unfold memByte
+  rw [hnone i hi]
+  have := hA.m.known w hw i hi
+  rwa [Env.base_eq hb] at this
+
+end
+
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots'. -/

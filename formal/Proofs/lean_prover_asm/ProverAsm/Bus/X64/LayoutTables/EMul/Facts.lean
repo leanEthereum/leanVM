@@ -192,7 +192,7 @@ theorem callee_pre (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S) {d : MachineD
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h128 := rsp_sub (x := rspOf m0) (n := 128) (by omega)
   refine ⟨⟨by rw [hd, h128]; omega, by rw [hd, h128]; omega, fun i hi => ?_⟩,
-    tablesAt_below hpre.2.1 hS0 hS hd htab, hpre.2.2.1⟩
+    tablesAt_below hpre.2.1 hS0 hS hd htab⟩
   have := hk _ (hpre.1.2.2 (S - 128 - Sc + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 128 - Sc + i) =
       rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i := by

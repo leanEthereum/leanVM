@@ -89,7 +89,7 @@ theorem entry_region {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat}
 /-- **The entry is well formed**: the frame is the stack's and apart from each constant, which are
 read-only. -/
 theorem entry_wf (hpre : ClmulPre S m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
-  obtain ⟨⟨hS0, hS1, hmap⟩, htab, -⟩ := hpre
+  obtain ⟨⟨hS0, hS1, hmap⟩, htab⟩ := hpre
   have hlo := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   have htab' : ∀ j t, clmulRodata[j]? = some t → Statement.TableAt m0 S t :=
     fun j t ht => htab t (List.mem_of_getElem? ht)
@@ -158,14 +158,15 @@ theorem entry_words (hpre : ClmulPre S m0) :
     rw [show 1 + ([] : List (Nat × Nat)).length + (w.r - 1) = w.r by simp; omega, hl] at hbase
     obtain ⟨hlt, hbyte⟩ := List.getElem?_eq_some_iff.mp hbi
     rw [show entry = Cut2.entry 48 [] labs labW 0 ((List.range 13).map (1 + ·)) alignW from rfl, hbase,
-      (hpre.2.1 t (List.mem_of_getElem? ht)).1 (w.off + i) hlt, hbyte, hv]
+      (hpre.2 t (List.mem_of_getElem? ht)).1 (w.off + i) hlt, hbyte, hv]
     rfl
 
 /-- **The three aligned constants are aligned.** -/
 theorem entry_bounds (hpre : ClmulPre S m0) :
     ∀ q ∈ alignW, (q.1.eval (entry.envAt k (g0 m0) m0)).toNat < q.2 := by
   intro q hq
-  have hal := hpre.2.2
+  have hal : ∀ l b, (l, b) ∈ clmulRodata → Statement.tableAlign l = 16 →
+      (Kraken.label! l).toBitVec.toNat % 16 = 0 := fun l b ht h => h ▸ (hpre.2 _ ht).2.2
   have hbase : ∀ j (hj : j < labs.length), (entry.envAt k (g0 m0) m0).base (1 + j) =
       (Kraken.label! labs[j].1).toBitVec := fun j hj => by
     have := entry_label_base (fsz := 48) (rest := []) (labs := labs) (lw := labW) (ret := 0)
@@ -177,9 +178,9 @@ theorem entry_bounds (hpre : ClmulPre S m0) :
   have h2 := hbase 2 (by decide)
   have h3 := hbase 3 (by decide)
   simp only [Nat.reduceAdd] at h1 h2 h3
-  have a1 := hal labs[1].1 (by decide)
-  have a2 := hal labs[2].1 (by decide)
-  have a3 := hal labs[3].1 (by decide)
+  have a1 := hal labs[1].1 clmulRodata[1].2 (List.getElem_mem (n := 1) (by decide)) (by decide)
+  have a2 := hal labs[2].1 clmulRodata[2].2 (List.getElem_mem (n := 2) (by decide)) (by decide)
+  have a3 := hal labs[3].1 clmulRodata[3].2 (List.getElem_mem (n := 3) (by decide)) (by decide)
   rcases hq with rfl | rfl | rfl <;>
   · show (BinOp.apply .and .W64 ((entry.envAt k (g0 m0) m0).base _ + BitVec.ofInt 64 0)
       (BitVec.ofNat 64 15)).toNat < 1
