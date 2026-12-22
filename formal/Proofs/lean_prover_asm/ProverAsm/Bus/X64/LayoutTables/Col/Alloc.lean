@@ -112,27 +112,6 @@ theorem esAt_const {d : DataMem} {a : BitVec 64} {x : E} {v : Nat}
 
 /-! ## Regions -/
 
-omit [Host] in
-/-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
-of data memory at the entry none the runtime's. -/
-theorem apart_of_new {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
-    (hb : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i))
-    (hn2 : 0 < n2) (he : ∀ i < n2, (m0.dmem.get? (b2 + BitVec.ofNat 64 i)).isSome ∧
-      ¬σ0.own (b2 + BitVec.ofNat 64 i)) :
-    Apart b n b2 n2 := by
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  have hE := he j hj
-  rw [← hj'] at hE
-  rcases hb i hi with h | h
-  · exact hE.2 h
-  · have := hE.1
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
 /-- **The regions every cut has are data memory at the entry, none the runtime's.** -/
 theorem reg0_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
@@ -153,20 +132,6 @@ theorem reg0_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
 theorem region_same {c' : Cut2} (hc : Std0 c = true) (hc' : Std0 c' = true) {d d' : MachineData}
     {i : Nat} (hi : i < 5) : (c'.envAt k g d').regions[i]? = (c.envAt k g d).regions[i]? := by
   rw [region_get hc' hi, region_get hc hi]
-
-/-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
-    (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
-    (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
-    (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
-    ∀ i < w.n, d'.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval (c.envAt k g st.data)) i) := by
-  intro i hi
-  rw [hm.mem w.r b n hb (w.off + i) (by omega)]
-  unfold memByte
-  rw [hnone i hi]
-  have := hA.m.known w hw i hi
-  rwa [Env.base_eq hb] at this
 
 /-- RSP at a `Std0` cut, 8 bytes into the frame, is 16-byte aligned. -/
 theorem align_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) {c : Cut2} (hc : Std0 c = true)

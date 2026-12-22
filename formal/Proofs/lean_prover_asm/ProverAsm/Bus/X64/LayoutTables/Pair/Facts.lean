@@ -9,9 +9,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Kit
 `grow_one` may take back the old blocks (`realloc` regrows a block in place or frees it), so to the
 function the old blocks are the runtime's: `σX` is the runtime's memory at the entry with the old
 blocks. The function's outer memory `Out` is `σX`'s and the stack below the frame; its heap part `Hp`
-`σX`'s and what was not data memory at the entry, where every buffer the run uses lies. A byte the
-function only reads (`Mine`: the moved `Vec`s) or writes itself (the `Flushes`) is data memory at the
-entry, not `σX`'s and not on the stack.
+`σX`'s and what was not data memory at the entry, where every buffer the run uses lies. A byte of the
+function's own (`Mine`: the frame, the `Flushes`, the moved `Vec`s) is data memory at the entry and not
+outer memory.
 
 Along the run each `Vec`'s buffer is `BufOk`: below `2^63` bytes, its pointer nonzero and 8-aligned,
 its block live and handed out of `σX`'s memory or unmapped memory, holding the bytes the run has put
@@ -45,9 +45,10 @@ def Out (σ0 : RtState) (bP bL : Buf) (S : Nat) (m0 : MachineData) (a : BitVec 6
 def Hp (σ0 : RtState) (bP bL : Buf) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ a => (σX σ0 bP bL).own a ∨ Unm m0 a
 
-/-- A byte of the function's own: data memory at the entry, not `σX`'s, not the stack's. -/
+/-- A byte of the function's own (the frame, the `Flushes`, the moved `Vec`s): data memory at the entry,
+not outer memory. -/
 def Mine (σ0 : RtState) (bP bL : Buf) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  (m0.dmem.get? a).isSome ∧ ¬(σX σ0 bP bL).own a ∧ ¬scratchRet m0 S a
+  (m0.dmem.get? a).isSome ∧ ¬Out σ0 bP bL S m0 a
 
 /-- A `Vec`'s buffer along the run, the runtime at `σ` in `d`: below `2^63` bytes, its pointer nonzero and
 8-aligned; its block live and handed out of `σX`'s memory or unmapped memory (`NewBlk`); `bytes` from its
