@@ -125,12 +125,12 @@ structure MemoryImageEnv where
   pb : BitVec 64
   cols : List (BitVec 64)
 
-/-- What the memory image's closure reads: the environment's 32 bytes, the page log's byte, the pair, the columns'
-addresses, the memory's pages' `Vec` (its buffer and length), each page, `gpow`'s buffer and length, and the
-unwritten cell (`unwrittenCellTables`). -/
+/-- What the memory image's closure reads, every byte its invariant states: the environment's 32 bytes, the page
+log's byte, the pair, the columns' addresses, the memory's 32 bytes (its pages' `Vec` and its length, `CellsAt`), the
+pages' buffer, each page, `gpow`'s `Vec`'s 24 bytes and its buffer, and the unwritten cell (`unwrittenCellTables`). -/
 def memoryImageReads [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
     (gpow : Array K) : List (BitVec 64 × Nat) :=
-  [(y.data, 32), (y.pl, 1), (y.q, 16), (y.cp, 32), (y.x + 8#64, 16), (y.pb, 8 * mem.pages.size), (y.gp + 8#64, 16),
+  [(y.data, 32), (y.pl, 1), (y.q, 16), (y.cp, 32), (y.x, 32), (y.pb, 8 * mem.pages.size), (y.gp, 24),
     (y.gb, 8 * gpow.size), (addrOf unwrittenCellLabel, 32)] ++
     (List.range mem.pages.size).map fun p ↦ (y.pages p, 32 * 2 ^ pageLog)
 
@@ -189,11 +189,12 @@ structure CountersEnv where
   bb : BitVec 64
   base : BitVec 64
 
-/-- What the bytecode counters' trampoline reads: the environment's chain, the view, `gpow`'s buffer and length,
-`bytecode_count`'s buffer and length. -/
+/-- What the bytecode counters' trampoline reads, every byte its invariant states: the environment's chain, the
+view, `gpow`'s `Vec`'s 24 bytes and its buffer, `bytecode_count`'s `Vec`'s 24 bytes (at `192` in the trace) and its
+buffer. -/
 def countersReads (y : CountersEnv) (gpow : Array K) (bc : Array Nat) : List (BitVec 64 × Nat) :=
-  [(y.data, 8), (y.e, 16), (y.e0, 8), (y.f, 16), (y.g, 8), (y.h, 8), (y.k, 16), (y.v, 24), (y.gp + 8#64, 16),
-    (y.gb, 8 * gpow.size), (y.tr + 200#64, 16), (y.bb, 4 * bc.size)]
+  [(y.data, 8), (y.e, 16), (y.e0, 8), (y.f, 16), (y.g, 8), (y.h, 8), (y.k, 16), (y.v, 24), (y.gp, 24),
+    (y.gb, 8 * gpow.size), (off y.tr 192, 24), (y.bb, 4 * bc.size)]
 
 /-- The bytecode counters' invariant: the environment's chain; the view of the `n` slots at `base`, `w > 0` a chunk,
 and `w` at `h`; `gpow`; the trace's `bytecode_count` (`u32`s); the column out of what the trampoline reads. -/
