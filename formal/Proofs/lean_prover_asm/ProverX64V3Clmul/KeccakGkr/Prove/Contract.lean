@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Bridge.ProverAsm.Statement.Transcript.Spec
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Model.KeccakGkr.Open.Reduction
+public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Contract
 
 /-!
 # `Witness::prove`'s contract on x86-64
@@ -33,7 +34,10 @@ script on a sponge and the proof's bytes, as the code does.
 - `ProvePre`: the runtime's precondition with the function's frame (`proveFrame`) and `S` bytes for
   its callees, the transcript at RDX, the witness at RSI, `committed`, the output claim at R9, the
   read objects' bytes in `Rd`, which is apart from the stack, the opening, the transcript and its
-  blocks, and the runtime's memory; the round constants; the pool between two dispatches;
+  blocks, and the runtime's memory; the round constants; the pool between two dispatches, the
+  dispatch's shared memory (`FillTab.DispAt`, parameters `X`) apart from the stack, the objects and
+  the read bytes; the constants `fill_eq_doubling` and `slot_weights` read, read bytes; the stack for
+  `eq_table`'s and `slot_weights`' dispatches (`Sc` for the dispatch's callees);
 - `ProvePost`: the opening at RDI and the transcript after `drive` of the model's script, memory
   changed only in the opening, the transcript and its proof's block, the runtime's memory, the
   stack and where it was unmapped; the runtime owning only what it owned, what was unmapped and the
@@ -44,12 +48,16 @@ script on a sponge and the proof's bytes, as the code does.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open NativeRustcX64 hiding rcAddr
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   RcAt rcAddr rcSize)
 open ProverAsm.Model.KeccakGkr (OutputClaim Opening)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open LeanVM.Protocol.Verifier (KeccakClaim)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
+open ProverX64V3Clmul.Mle.EqEval (spillWord)
 
 @[expose] public section
 
@@ -101,11 +109,18 @@ def gotSyms : List Label := ["malloc", "realloc", "posix_memalign", "free", "mem
 section
 variable [Kraken.Labels]
 
+/-- A constant of `n` bytes the function's callees read, holding `v`: read bytes (`Rd`), not
+wrapping around. -/
+def ConstAt (Rd : BitVec 64 → Prop) (d : DataMem) (l : Label) (n v : Nat) : Prop :=
+  ProverAsm.Runtime.WordAt d (ProverAsm.Runtime.addrOf l) n v ∧ NoWrap (ProverAsm.Runtime.addrOf l) n ∧
+    ∀ i < n, Rd (ProverAsm.Runtime.addrOf l + BitVec.ofNat 64 i)
+
 /-- **`Witness::prove`'s precondition**: the model's witness `w`, `committed`, `output`, the
 transcript's sponge `sp`, proof `pf` and openings `os` in the heap `h`; `Rd` holds the bytes the
-function only reads. -/
-structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
-    (off : Nat) (lines : Nat → BitVec 64 × Nat) (Rd : BitVec 64 → Prop)
+function only reads; the dispatch's parameters `X`, its workers' scratches `lines`, `Sc` bytes of
+stack for the dispatch's callees. -/
+structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
+    (lines : Nat → BitVec 64 × Nat) (Rd : BitVec 64 → Prop)
     (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (committed : Array K) (output : OutputClaim)
     (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m : MachineData) :
     Prop where
@@ -143,9 +158,29 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat 
     InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
-  /-- The pool between two dispatches, its workers' scratches at `tbs`. -/
-  pool : ∃ p wp, PoolAt p wp T m.dmem
-  tls : TlsScratch σ T tbs off lines m.dmem
+  /-- The pool between two dispatches. -/
+  pool : ∃ p wp, PoolAt p wp X.T m.dmem
+  /-- The dispatch's shared memory, none of it on the stack, in the opening, the round constants,
+  the transcript and its blocks, or a read byte; the read bytes no GOT slot's. -/
+  disp : DispAt X σ lines m.dmem
+  stackX : ∀ q, scratchRet m (S + proveFrame) q → ¬ X.Shared lines m.dmem q
+  objX : ∀ q, InRange (reg m .rdi) 48 q ∨ InRange rcAddr rcSize q ∨ InRange (reg m .rdx) psSize q ∨
+    InRegions h.blocks q → ¬ X.Shared lines m.dmem q
+  rdX : ∀ q, Rd q → ¬ X.Shared lines m.dmem q ∧ GotApart q 1
+  /-- `fill_eq_doubling`'s constants and `slot_weights`' reduction table. -/
+  one : ConstAt Rd m.dmem oneConst 16 1
+  s32 : ConstAt Rd m.dmem spill32 32 spill32Word ∧
+    (ProverAsm.Runtime.addrOf spill32).toNat % 32 = 0
+  s16 : ConstAt Rd m.dmem spill16 16 spillWord ∧
+    (ProverAsm.Runtime.addrOf spill16).toNat % 16 = 0
+  table : ConstAt Rd m.dmem SlotWeights.tableLabel 16 spillWord ∧
+    (ProverAsm.Runtime.addrOf SlotWeights.tableLabel).toNat % 16 = 0
+  /-- The callees' stack: `slot_weights`' frame and `eq_table`'s dispatch on the instance's
+  variables (the most any callee takes), `Sc` for the dispatch's callees. -/
+  eqStack : SlotWeights.frameBytes + Mle.EqTab.frameSize + Mle.FillTab.stackFor w.shape.nLog Sc ≤ S
+  hSc : 160 ≤ Sc
+  /-- `eq_table`'s variables: the instance's, below `59`. -/
+  nLog59 : w.shape.nLog < 59
 
 /-- **`Witness::prove`'s postcondition**: `drive` of the model's script, with the layer prover
 `pl`, returns the opening `o` and the transcript `sp'`, `pf'`; the opening at RDI, the transcript at
@@ -172,11 +207,11 @@ end
 def proveSym : Label := "_RNvMs_CsgcXrHLfkoV6_21keccak_gkr_x86v3clmulNtNtB4_7witness7Witness5prove"
 
 /-- **`Witness::prove`'s contract**, for the layer prover `pl` that `prove_layer` realizes. -/
-def ProveSpec [Host] (rt : Runtime) (S : Nat) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+def ProveSpec [Host] (rt : Runtime) (S : Nat) (X : Disp) (Sc : Nat)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
     Prop :=
   ∀ σ lines Rd w committed output sp pf os h, SpecOrStop (Kraken.label! proveSym)
-    (ProvePre rt S σ T tbs off lines Rd w committed output sp pf os h)
+    (ProvePre rt S σ X Sc lines Rd w committed output sp pf os h)
     (ProvePost rt S σ pl w committed output sp pf os h)
 
 end

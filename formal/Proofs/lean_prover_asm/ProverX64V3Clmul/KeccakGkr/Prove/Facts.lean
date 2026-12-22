@@ -31,9 +31,8 @@ structure Call where
   rt : Runtime
   S : Nat
   σ : RtState
-  T : Nat
-  tbs : Nat → BitVec 64
-  off : Nat
+  X : ProverX64V3Clmul.Mle.FillTab.Disp
+  Sc : Nat
   lines : Nat → BitVec 64 × Nat
   Rd : BitVec 64 → Prop
   w : ProverAsm.Model.KeccakGkr.Witness.WitnessM
@@ -68,7 +67,7 @@ def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
 
 /-- **The entry's facts**: `ProvePre`. -/
 abbrev Entry [Kraken.Labels] (c : Call) : Prop :=
-  ProvePre c.rt c.S c.σ c.T c.tbs c.off c.lines c.Rd c.w c.committed c.output c.sp c.pf c.os c.h
+  ProvePre c.rt c.S c.σ c.X c.Sc c.lines c.Rd c.w c.committed c.output c.sp c.pf c.os c.h
     c.m0
 
 /-- The entry's ghosts. -/
@@ -126,10 +125,10 @@ theorem rsp_toNat : c.n ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 
   have hr := (rspOf c.m0).isLt
   refine ⟨h1, h2, ?_, ?_, hn, hS⟩
   · show (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = _
-    rw [toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat,
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
   · show (rspOf c.m0 - BitVec.ofNat 64 2008).toNat = _
-    rw [toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
 
 /-- A byte of the call's stack, by its address. -/
 theorem stack_iff {p : BitVec 64} : scratchRet c.m0 c.n p ↔

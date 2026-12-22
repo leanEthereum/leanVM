@@ -255,7 +255,7 @@ theorem keep_leaf (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop
     SameOutside c.m0.dmem st'.data.dmem (InFrame c) := by
   obtain ⟨r1, r2, -, r4, rn, rS⟩ := he.rsp_toNat
   have hsub : (rspOf c.m0 - BitVec.ofNat 64 2000).toNat = (rspOf c.m0).toNat - 2000 := by
-    rw [toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
   have hb0 := region0 hA h0
   refine (hk.trans (hm.sameOutside_within hA.wf hW)).mono fun a h ↦ h.elim id fun h ↦ ?_
   obtain ⟨q, hq, b, sz, hb, hl, hu⟩ := h

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Shape
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
+public import ProverX64V3Clmul.KeccakGkr.Prove.Run
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeProver.Transcript.Bytes
 
@@ -21,97 +22,9 @@ The segment's challenges, `ps.sample_vec(shape.seg_log())`, called from `c33` (`
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 hiding rcAddr
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
-
-/-! ## Memory that survives writes -/
-
-public section
-
-theorem bytesAt_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
-    (hag : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    BytesAt d' a bs := fun i hi ↦ (hag i hi).trans (h i hi)
-
-theorem blocksLive_keep {σ : RtState} {d d' : DataMem} {bs : List Region} (h : BlocksLive σ d bs)
-    (hk : Kept d d') : BlocksLive σ d' bs :=
-  fun b hb ↦ ⟨(h b hb).1, fun i hi ↦ hk _ ((h b hb).2.1 i hi), (h b hb).2.2⟩
-
-theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
-    ∃ j < n, p = a + BitVec.ofNat 64 j :=
-  ⟨(p - a).toNat, h, by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-
-theorem add_add_ofNat (a : BitVec 64) (o i : Nat) :
-    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
-theorem vecHdrAt_agree {d d' : DataMem} {a : BitVec 64} {hh : VecHdr} {len : Nat}
-    (h : VecHdrAt d a hh len)
-    (hag : ∀ i < 24, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
-    VecHdrAt d' a hh len :=
-  ⟨WordAt.of_agree h.1 fun i hi ↦ hag i (by omega),
-    WordAt.of_agree h.2.1 fun i hi ↦ by
-      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
-      exact hag _ (by omega),
-    WordAt.of_agree h.2.2.1 fun i hi ↦ by
-      rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_add_ofNat]
-      exact hag _ (by omega),
-    h.2.2.2⟩
-
-theorem bytesVecAt_keep {σ : RtState} {d d' : DataMem} {a : BitVec 64} {hh : VecHdr}
-    {bs : List UInt8} (h : BytesVecAt σ d a hh bs) (hk : Kept d d')
-    (hag : ∀ i < 24, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
-    (hblk : ∀ b ∈ hh.block 1, ∀ i < b.2,
-      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
-    BytesVecAt σ d' a hh bs := by
-  refine ⟨vecHdrAt_agree h.1 hag, blocksLive_keep h.2.1 hk, bytesAt_agree h.2.2 fun i hi ↦ ?_⟩
-  have hle := h.1.2.2.2
-  have hcap : hh.cap ≠ 0 := fun h0 ↦ by
-    rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at hle; omega
-  have hb1 : hh.block 1 = [(hh.ptr, 1 * hh.cap.toNat)] := by
-    unfold VecHdr.block; split
-    · exact absurd ‹_› hcap
-    · rfl
-  exact hblk (hh.ptr, 1 * hh.cap.toNat) (by rw [hb1]; exact List.mem_singleton_self _) i
-    (by simp only; omega)
-
-/-- **A transcript survives writes** that keep data memory mapped and miss it and its blocks. -/
-theorem psAt_keep {σ : RtState} {d d' : DataMem} {a : BitVec 64} {sp : Sponge}
-    {pf : List UInt8} {os : List (List UInt8)} {h : PsHeap} (hp : ProverStateAt σ d a sp pf os h)
-    (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬InRange a psSize p ∧ ¬InRegions h.blocks p) :
-    ProverStateAt σ d' a sp pf os h := by
-  obtain ⟨⟨bytes, hsb, hb⟩, hpv, hov, hobl, hsl, hslots, hdis⟩ := hp
-  have agA : ∀ i < psSize, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) :=
-    fun i hi ↦ hs _ fun hw ↦ (hW _ hw).1 (inRange_of_lt _ hi)
-  have agB : ∀ b ∈ h.blocks, ∀ i < b.2,
-      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) :=
-    fun b hb i hi ↦ hs _ fun hw ↦ (hW _ hw).2 ⟨b, hb, inRange_of_lt _ hi⟩
-  have hlen := NativeProver.Transcript.length_stateBytes hsb
-  refine ⟨⟨bytes, hsb, bytesAt_agree hb fun i hi ↦ agA i (by
-      rw [hlen] at hi; exact Nat.lt_of_lt_of_le hi (by decide))⟩,
-    bytesVecAt_keep hpv hk (fun i hi ↦ by
-        rw [add_add_ofNat]; exact agA _ (by simp only [proofOff, psSize]; omega))
-      fun b hb ↦ agB b (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)),
-    vecHdrAt_agree hov fun i hi ↦ by
-      rw [add_add_ofNat]; exact agA _ (by simp only [openingsOff, psSize]; omega),
-    blocksLive_keep hobl hk, hsl, fun i hi hs' ↦ ?_, hdis⟩
-  have hle := hov.2.2.2
-  have hcap : h.openings.cap ≠ 0 := fun h0 ↦ by
-    rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at hle; omega
-  have hb1 : h.openings.block vecSize = [(h.openings.ptr, vecSize * h.openings.cap.toNat)] := by
-    unfold VecHdr.block; split
-    · exact absurd ‹_› hcap
-    · rfl
-  have hob : (h.openings.ptr, vecSize * h.openings.cap.toNat) ∈ h.blocks := by
-    simp [PsHeap.blocks, hb1]
-  refine bytesVecAt_keep (hslots i hi hs') hk (fun j hj ↦ ?_) fun b hb ↦ agB b ?_
-  · rw [add_add_ofNat]
-    exact agB _ hob _ (by simp only [vecSize] at *; omega)
-  · simp only [PsHeap.blocks, List.mem_append, List.mem_flatMap]
-    exact .inr ⟨_, List.getElem_mem hs', hb⟩
-
-end
 
 /-! ## `sample_vec`'s precondition -/
 
@@ -133,24 +46,11 @@ include he
 theorem frame_stack' {p : BitVec 64} (hp : InFrame c p) : scratchRet c.m0 c.n p := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hsub : (rspOf c.m0 - BitVec.ofNat 64 2000).toNat = (rspOf c.m0).toNat - 2000 := by
-    rw [toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
   unfold InFrame at hp
   rw [inRange_iff (by rw [hsub]; omega), hsub] at hp
   rw [he.stack_iff]
   omega
-
-/-- The pairwise facts of `ProvePre.apart` past the opening: the round constants, the transcript
-and its blocks. -/
-theorem apartRest :
-    let L := (rcAddr, rcSize) :: (reg c.m0 .rdx, psSize) :: c.h.blocks
-    (∀ r ∈ L, NoWrap r.1 r.2) ∧ (∀ r ∈ L, Apart c.lo (c.n + 8) r.1 r.2) ∧
-      (∀ r ∈ L, Apart (reg c.m0 .rdi) 48 r.1 r.2) ∧ L.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := by
-  intro L
-  obtain ⟨hnw, hpw⟩ := he.apart
-  rw [stackRegion_eq] at hnw hpw
-  have h1 := List.pairwise_cons.mp hpw
-  have h2 := List.pairwise_cons.mp h1.2
-  exact ⟨fun r hr ↦ hnw r (.tail _ (.tail _ hr)), fun r hr ↦ h1.1 r (.tail _ hr), h2.1, h2.2⟩
 
 /-- A byte of a region apart from the call's stack is no frame byte. -/
 theorem notFrame {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (ha : Apart c.lo (c.n + 8) b n)
@@ -182,9 +82,9 @@ theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
   refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, hdf, ?_, ?_, hdx,
     ?_, ?_⟩
   · rw [hsi]
-    exact psAt_keep he.ps hk hs fun p hp ↦
+    exact psAt_keep he.ps hk hs (fun p hp ↦
       ⟨fun hin ↦ hnotF _ (.tail _ (.head _)) p hin hp,
-        fun ⟨r, hr, hin⟩ ↦ hnotF r (.tail _ (.tail _ hr)) p hin hp⟩
+        fun ⟨r, hr, hin⟩ ↦ hnotF r (.tail _ (.tail _ hr)) p hin hp⟩) he.psBlocks_live
   · exact bytesAt_agree he.rc fun i hi ↦ hs _
       (hnotF _ (.head _) _ (inRange_of_lt _ (by rw [rcBytes_length] at hi; exact hi)))
   · rw [hdi, hsi]
@@ -221,22 +121,37 @@ end ProvePre
 def segN (c : Call) : Nat :=
   (⟨c.w.shape.nLog, c.w.shape.depth⟩ : ProverAsm.Model.KeccakGkr.Shape).segLog
 
-/-- **After `sample_vec`** (`c64`): the direction flag clear, `depth` and `n_log`; the runtime at
-some `σ'` owning only what it owned or what was not data memory at the entry, its live blocks the
-entry's and maybe the segment's; the transcript after `segN c` samples; the segment's `Vec` at
-code offset `472`. -/
+/-- The segment's challenges. -/
+abbrev segment (c : Call) : List LeanVM.Parameters.E :=
+  (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)).1
+
+/-- The transcript's sponge after the segment's challenges. -/
+abbrev sp1 (c : Call) : Sponge := (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)).2
+
+/-- The segment's block (pointer ghost `36`, capacity `35`): none for no challenge. -/
+def segBl (c : Call) (g : Nat → BitVec 64) : List Region :=
+  if segN c = 0 then [] else [(g 36, 24 * (g 35).toNat)]
+
+omit [Kraken.Labels] in
+theorem length_sampledN (sp : Sponge) :
+    ∀ n, (ProverAsm.Statement.Commit.X64.sampledN sp n).1.length = n
+  | 0 => rfl
+  | n + 1 => by
+    simp only [ProverAsm.Statement.Commit.X64.sampledN, List.length_cons]
+    rw [length_sampledN _ n]
+
+/-- **After `sample_vec`** (`c64`): the direction flag clear, `depth` and `n_log`; the run with the
+segment's block, the transcript after `segN c` samples; the segment's `Vec` (ghosts `35` to `37`)
+holding its challenges. -/
 structure P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
-  rt : ∃ σ', RtAt c.rt σ' d.dmem ∧ (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧
-    (σ'.live = c.σ.live ∨ ∃ b : Region, σ'.live = b :: c.σ.live ∧
-      ∀ i < b.2, c.σ.own (b.1 + BitVec.ofNat 64 i) ∨ Unm c.m0 (b.1 + BitVec.ofNat 64 i)) ∧
-    ProverStateAt σ' d.dmem (reg c.m0 .rdx)
-      (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)).2
-      c.pf c.os c.h
-  seg : ProverAsm.Statement.VecEAt (fun _ ↦ True) d.dmem (c.base + BitVec.ofNat 64 488)
-    (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)).1
+  run : Run c (fun _ ↦ False) c.lines (segBl c g) (sp1 c) d
+  seg : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At (fun _ ↦ True)) d.dmem
+    (g 36).toNat (segment c)
+  len : g 37 = BitVec.ofNat 64 (segment c).length
+  cap : (segment c).length ≤ (g 35).toNat ∧ (g 35).toNat < 2 ^ 63
 
 omit [Kraken.Labels] in
 theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64}
@@ -315,7 +230,7 @@ theorem seg_call (he : Entry c)
     (hsv c.σ c.sp c.pf c.os c.h) hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
     (lim := lim0) (clim := segClim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono
     fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, -, -, hlive⟩ := hpost
+  obtain ⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩ := hpost
   rw [hsi1, hdx] at hps2
   rw [hdi1, hdx] at hvec
   have hlo : rspOf st1.data - BitVec.ofNat 64 c.S = c.lo := by
@@ -368,13 +283,71 @@ theorem seg_call (he : Entry c)
     rw [Cut.regions_get]
     show some (g 17, 2016) = _
     rw [hA.fixed.base_eq]
-  · refine ⟨hdf2, hPS.g30, hPS.g31, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun p ho ↦ ?_, ?_,
-      hps2⟩, hvec⟩
-    · exact (hno p ho).imp id (unm_of_kept hk1)
-    · rcases hlive with ⟨-, h⟩ | ⟨-, h, hb⟩
+  · -- `P64`: the run with the segment's block, the segment's `Vec`.
+    rw [hdi1] at hcapW hptrW
+    simp only [hdx] at hlive
+    have hb0' : env.base 0 = c.base := Env.base_eq hb0
+    obtain ⟨cap', ptr', hc', hp', hl', hle, hcap63, hsl⟩ := hvec
+    have e35 : gC [] [] segRes env st2.data 35 = BitVec.ofNat 64 cap := by
+      show word st2.data.dmem (env.base 0 + BitVec.ofNat 64 488) = _
+      rw [hb0']
+      exact word_of_wordAt hcapW
+    have e36 : gC [] [] segRes env st2.data 36 = BitVec.ofNat 64 ptr := by
+      show word st2.data.dmem (env.base 0 + BitVec.ofNat 64 496) = _
+      rw [hb0', show c.base + BitVec.ofNat 64 496 = c.base + BitVec.ofNat 64 488 + 8#64 by
+        rw [BitVec.add_assoc]; rfl]
+      exact word_of_wordAt hptrW
+    have e37 : gC [] [] segRes env st2.data 37 = BitVec.ofNat 64 (segment c).length := by
+      show word st2.data.dmem (env.base 0 + BitVec.ofNat 64 504) = _
+      rw [hb0', show c.base + BitVec.ofNat 64 504 = c.base + BitVec.ofNat 64 488 +
+        BitVec.ofNat 64 16 by rw [BitVec.add_assoc]; rfl]
+      exact word_of_wordAt (wordAt_of_natAt hl')
+    have hcc : cap = cap' := hcapW.2.symm.trans (wordAt_of_natAt hc').2
+    have hpp : ptr = ptr' := hptrW.2.symm.trans (wordAt_of_natAt hp').2
+    subst hcc hpp
+    have hcapLt : cap < 2 ^ 64 := Nat.lt_of_lt_of_le hc'.1 (by norm_num)
+    have hptrLt : ptr < 2 ^ 64 := Nat.lt_of_lt_of_le hp'.1 (by norm_num)
+    have hrun1 : RunAt c (fun _ ↦ False) c.lines [] c.sp c.σ st1.data :=
+      (RunAt.entry he).write he (fun _ h ↦ h.elim) hk1 hs1
+        (fun p hp ↦ .inl (he.frame_stack' hp)) fun b hb ↦ absurd hb List.not_mem_nil
+    have hf2 : Frame c.rt c.σ σ' (fun p ↦ scratch st1.data c.S p ∨
+        InRange (reg st1.data .rdi) 24 p ∨ InRange (reg st1.data .rsi) psSize p)
+        (fun _ ↦ False) st1.data st2.data := by
+      refine ⟨hrp.1.2, hrp.2.1, hrp.2.2.1, fun p hp ↦ hrp.2.2.2.1 p fun h ↦ hp ?_,
+        fun p ho ↦ (hno p ho).elim .inl fun h ↦ .inr (.inl h), hrp.2.2.2.2.2⟩
+      rcases h with h | h | h | h
       · exact .inl h
-      · exact .inr ⟨_, h, fun i hi ↦ (hb _ (inRange_of_lt _ hi)).imp id (unm_of_kept hk1)⟩
-
+      · exact .inr (.inl (.inl h))
+      · exact .inr (.inl (.inr h))
+      · exact .inr (.inr (.inr h))
+    refine ⟨hdf2, hPS.g30, hPS.g31, ⟨σ', hrun1.call he hf2 (fun p hp ↦ ?_) (fun p h ↦ h.elim)
+        (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_⟩
+    · rcases hp with hp | hp | hp
+      · exact .inl (he.scratch_call hr1 hp)
+      · rw [hdi1] at hp
+        obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
+        rw [add_add_ofNat]
+        exact .inl (he.frame_stack (by omega))
+      · rw [hsi1] at hp
+        exact .inr hp
+    · rcases hlive with ⟨-, h⟩ | ⟨-, h, -⟩ <;> rw [h]
+      · exact hb
+      · exact List.mem_cons_of_mem _ hb
+    · unfold segBl at hb
+      split at hb
+      · exact absurd hb List.not_mem_nil
+      · rename_i hn0
+        rw [List.mem_singleton] at hb
+        subst hb
+        rcases hlive with ⟨h0, -⟩ | ⟨-, h, hbn⟩
+        · exact absurd h0 hn0
+        rw [e35, e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapLt]
+        refine ⟨by rw [h]; exact List.mem_cons_self, fun q hq ↦ ?_⟩
+        exact ((hbn q hq).imp id (unm_of_kept hk1)).imp_right .inl
+    · rw [e36, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hptrLt]
+      exact hsl
+    · rw [e35, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapLt]
+      exact ⟨hle, hcap63⟩
 
 omit [Host] in
 theorem segN_24 (h : c.w.shape.depth = 24) : segN c = 0 := by
