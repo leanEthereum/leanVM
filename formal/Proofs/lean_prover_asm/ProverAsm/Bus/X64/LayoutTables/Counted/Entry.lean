@@ -88,7 +88,7 @@ theorem entry_regions {d : MachineData} :
 
 /-- **The entry's environment is well formed**; the closure, the counter and the GOT slot read-only. -/
 theorem entry_wf (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) : (entry.envAt k (g0 m0) m0).WFRo := by
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) : (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
   have hgs := (pre_rt h).2.2.2.2.1
@@ -156,7 +156,7 @@ theorem entry_wf (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
 
 /-- **At the entry**, no block allocated. -/
 theorem entry_at (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) :
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) :
     At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) entry
       (Allocd rt σ0 m0 (formBlocks tc) [] []) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hrt0 := pre_rt h
@@ -262,7 +262,7 @@ sym_walk wChk := run code (jumpTable code) cuts chk.i chk.S
 
 /-- **From `chk` to `post`**: `malloc(24·(n+3))` for the result's buffer (a size of zero is not one). -/
 theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hcap : suf.length + 3 ≤ 384307168202282325)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk

@@ -91,7 +91,7 @@ theorem apart_of_new {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
     cases this
 
 /-- **The regions every cut has are data memory at the entry, none the runtime's.** -/
-theorem reg0_ok (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
+theorem reg0_ok (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
     {i : Nat} (hi : i < N) {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) :
     0 < n ∧ ∀ j < n, (m0.dmem.get? (b + BitVec.ofNat 64 j)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 j) := by
   rcases hstd.cases hi h with ⟨-, rfl, rfl⟩ | ⟨-, hn, -, hmine⟩
@@ -121,7 +121,7 @@ theorem known_byte (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) {S
 
 /-- **The frame's offsets `os` at a cut are 16-byte aligned**, each 8 past a multiple of 16 in a frame of a
 multiple of 16 bytes, RSP 8 past a multiple of 16 at the entry, the cut's region 0 the frame. -/
-theorem align_ok (hC : Ctx rt F S xs σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hF : F % 16 = 0)
+theorem align_ok (hC : Ctx F S xs σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hF : F % 16 = 0)
     {os : List Nat} (hos : ∀ o ∈ os, o % 16 = 8 ∧ o ≤ F)
     (hfr : (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8))
     {d : MachineData} : ∀ q ∈ alignAt os, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
@@ -144,7 +144,7 @@ theorem blk_ok {σ : RtState} {d d' : MachineData} (hrt : RtOk rt σ0 m0 σ d) {
   ⟨hn, hrt.1.2.2.2 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
 
 /-- A new block's byte is not on the stack. -/
-theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
+theorem newBlk_not_stack (hC : Ctx F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
     ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := fun hs => by
   obtain ⟨hm, ho⟩ := stack_ok hC hs
@@ -154,7 +154,7 @@ theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : Machine
 
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the bytes `R`
 of the regions of `W`, `xs`, and what was not data memory. -/
-theorem exit_frame (hC : Ctx rt F S xs σ0 m0)
+theorem exit_frame (hC : Ctx F S xs σ0 m0)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
     {R : BitVec 64 → Prop}
     (hR : ∀ i ∈ W, ∀ b n, (c.regions g)[i]? = some (b, n) → ∀ j < n, R (b + BitVec.ofNat 64 j))
@@ -198,7 +198,7 @@ theorem exit_frame (hC : Ctx rt F S xs σ0 m0)
 
 /-- **The exit's frame at a `Std0` cut**: memory changes only on the runtime's memory, the scratch stack,
 the result and what was not data memory. -/
-theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0)
+theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0)
     (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true)
     {lim : List (Nat × Nat × Nat)} (hx : ExOk F [1] c lim = true)
     (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
@@ -222,7 +222,7 @@ theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0)
   exact hj
 
 /-- A block the call allocated, handed out as `NewBlocks` says. -/
-theorem handed_of (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
+theorem handed_of (hC : Ctx F S xs σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem m'.dmem) :
     Handed S σ0 σ (fun _ => False) m0 m' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi =>

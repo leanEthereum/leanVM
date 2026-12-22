@@ -64,7 +64,7 @@ variable [Host] {rt : Runtime} {S S' H : Nat} {σ0 σ : RtState} {tc : Option No
   {fs fs2 : List FormRs} {ts2 : List (Option Node)} {hs : List Nat} {sh : FormsShape}
 
 /-- A range off the entry's stack is off a callee's below the frame. -/
-theorem apart_callee (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S) {b : BitVec 64} {n : Nat}
+theorem apart_callee (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S) {b : BitVec 64} {n : Nat}
     (h : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 144 - BitVec.ofNat 64 S') (S' + 8) := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -74,7 +74,7 @@ theorem apart_callee (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 
   omega
 
 /-- A range off the entry's stack is apart from the `Vec` on the frame. -/
-theorem apart_vec (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {b : BitVec 64} {n : Nat}
+theorem apart_vec (hC : Ctx 144 S (formBlocks tc) σ0 m0) {b : BitVec 64} {n : Nat}
     (h : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) : Apart (frAt m0 16) 24 b n := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have := hC.hS
@@ -84,7 +84,7 @@ theorem apart_vec (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {b : BitVec 64} {n 
   omega
 
 /-- A frame byte: on the stack, data memory at the entry and none of the runtime's. -/
-theorem frame_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {o i : Nat} (h : o + i < 152) :
+theorem frame_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0) {o i : Nat} (h : o + i < 152) :
     scratchRet m0 S (frAt m0 o + BitVec.ofNat 64 i) ∧
       (m0.dmem.get? (frAt m0 o + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (frAt m0 o + BitVec.ofNat 64 i) := by
   rw [frAt, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -92,13 +92,13 @@ theorem frame_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {o i : Nat} (h : o
   exact ⟨frame_stack hC hin.1 hin.2, (frame_ok hC hin.1 hin.2).1, (frame_ok hC hin.1 hin.2).2.1⟩
 
 /-- A frame range's address. -/
-theorem frAt_toNat (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {o : Nat} (h : o < 152) :
+theorem frAt_toNat (hC : Ctx 144 S (formBlocks tc) σ0 m0) {o : Nat} (h : o < 152) :
     (frAt m0 o).toNat = (rspOf m0).toNat - 144 + o :=
   frame_toNat hC h
 
 /-- **A callee's stack byte**, entered at the frame's base: on the entry's stack, data memory then and none of
 the runtime's. -/
-theorem callee_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
+theorem callee_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 144) {i : Nat} (hi : i < S' + 8) :
     (m0.dmem.get? (rspOf d1 - BitVec.ofNat 64 S' + BitVec.ofNat 64 i)).isSome ∧
       ¬σ0.own (rspOf d1 - BitVec.ofNat 64 S' + BitVec.ofNat 64 i) := by
@@ -112,7 +112,7 @@ theorem callee_byte (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 �
 the slice's forms `fs2`, their trees `ts2` (live at the entry, off its stack, pairwise apart) and heights `hs`;
 a nonempty slice data memory at the entry, none of the runtime's, apart from the `Vec`, the callee's stack and
 the trees. -/
-theorem pass_pre (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
+theorem pass_pre (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + 144 ≤ S)
     (h16 : (rspOf m0).toNat % 16 = 8) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 144)
     (hk0 : Kept m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
     (hB : Built σ0 m0 σ d1 (frAt m0 16) fs sh) (hrdi : reg d1 .rdi = frAt m0 16)
@@ -133,7 +133,6 @@ theorem pass_pre (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ 
   have hS := hC.hS
   obtain ⟨⟨hvec, hlen, -⟩, hcap, hsw, hnb, hpw⟩ := hB
   have hlo := rsp_sub (x := rspOf m0) (n := 144) (by omega)
-  have hL := hC.pre.2.2.1
   -- the trees: live at the entry, so data memory then, none of the runtime's
   have htsM : ∀ x ∈ ts2.flatMap formBlocks, Mapped m0.dmem x.1 x.2 ∧ NoWrap x.1 x.2 :=
     fun x hx => ⟨(hL.2.2 x (htsL x hx)).1, (hL.2.2 x (htsL x hx)).2.1⟩
@@ -222,7 +221,7 @@ theorem pass_pre (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ 
   · -- the `Vec` is none of the GOT slots
     intro l hl i hi hin
     rw [hrdi, inRange_iff hvnw, hfr16] at hin
-    exact hC.pre.2.2.2.2.2 l hl i hi (frame_stack hC (by omega) (by omega))
+    exact hC.got l hl i hi (frame_stack hC (by omega) (by omega))
   · -- pairwise apart
     rw [hrdi]
     by_cases hne : fs2 = []

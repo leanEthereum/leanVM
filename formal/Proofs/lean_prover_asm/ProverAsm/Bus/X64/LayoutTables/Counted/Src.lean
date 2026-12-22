@@ -83,7 +83,7 @@ theorem src_mine (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
 
 /-- **A slice the function only reads, at a cut after a leaf** that writes the frame or born regions: as at the
 entry. -/
-theorem slice_at (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+theorem slice_at (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk 144 c = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {q : BitVec 64} {fs : List FormRs}
@@ -99,7 +99,7 @@ theorem slice_at (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
       (ht x (List.mem_flatMap.mpr ⟨_, List.getElem_mem _, hx⟩) j hj)
 
 /-- **A slice's heights at a cut after a leaf**, as at the entry. -/
-theorem heights_at (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+theorem heights_at (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk 144 c = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {q : BitVec 64} {n : Nat}

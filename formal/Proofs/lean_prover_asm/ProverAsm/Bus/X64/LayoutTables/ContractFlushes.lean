@@ -177,7 +177,8 @@ block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Ve
 fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
 none for an empty form); the new buffer the old one or handed out of the runtime's memory, unmapped memory or the
 old block; the live blocks the old ones with the old buffer replaced by the new and the clones' blocks added, those
-handed out of the runtime's memory or unmapped memory; the new buffer and the clones' blocks pairwise apart; the
+handed out of the runtime's memory, unmapped memory or the old block (which the runtime may take back when the
+buffer grows); the new buffer and the clones' blocks pairwise apart; the
 `Vec` not the runtime's; the direction flag clear. -/
 def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (m m' : MachineData) : Prop :=
@@ -187,7 +188,7 @@ def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (
     BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
     BlocksLive σ' m'.dmem (b'.block 24) ∧ LiveSwap σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
     (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
-    (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (fun _ ↦ False) m m' x.1 x.2) ∧
+    (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
     (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ NotOwned σ' [(v, 24)] ∧
     m'.df = false
 

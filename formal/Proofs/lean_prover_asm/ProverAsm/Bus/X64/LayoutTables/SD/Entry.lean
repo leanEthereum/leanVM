@@ -57,7 +57,7 @@ theorem entry_regions {d : MachineData} :
   rw [h17, h5, h2, h8, h18, h19, h20]
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0) :
+theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
@@ -204,7 +204,7 @@ theorem entry_words (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
   · rw [hb6]; exact lcpi_word h (j := 3) (by decide) i hi
 
 /-- **At the entry**, no block allocated. -/
-theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0) :
+theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0) :
     At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) entry (Allocd rt σ0 m0 (old bP bL) [] []) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt0 := pre_rt h

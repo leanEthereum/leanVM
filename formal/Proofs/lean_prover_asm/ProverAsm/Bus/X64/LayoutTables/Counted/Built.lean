@@ -256,7 +256,9 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
     · rcases ((hcl x h).2.2 i hi).1 with h' | h' | h'
       · exact hrt.2 _ h'
       · exact .inr (unm_of_kept hk0 h')
-      · exact h'.elim
+      · obtain ⟨y, hy, j, hj, he⟩ := InRegions.cases h'
+        rw [he]
+        exact ((hnb y (List.mem_append_left _ hy)).2.2 j hj).1
   · -- pairwise apart
     simp only [FormsShape.blocks, List.flatMap_append]
     have hpos : ∀ {ts : List (Option Node)}, ∀ x ∈ ts.flatMap formBlocks, 0 < x.2 := fun x hx => by
@@ -279,11 +281,7 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
           · rw [Option.isNone_iff_eq_none.mp h] at hq; exact absurd hq.1 (by simp)
           · exact hq.2.2 h)
     have hcl' : ∀ y ∈ ts'.flatMap formBlocks, ∀ x ∈ sh.forms.flatMap formBlocks, Apart y.1 y.2 x.1 x.2 :=
-      fun y hy x hx => hsep (hpos y hy) hx fun i hi => by
-        rcases ((hcl y hy).2.2 i hi).1 with h | h | h
-        · exact .inl h
-        · exact .inr (.inl h)
-        · exact h.elim
+      fun y hy x hx => hsep (hpos y hy) hx fun i hi => ((hcl y hy).2.2 i hi).1
     have hbts : ∀ y ∈ b'.block 24, ∀ x ∈ sh.forms.flatMap formBlocks, Apart y.1 y.2 x.1 x.2 := by
       intro y hy x hx
       rcases hb' with rfl | hH

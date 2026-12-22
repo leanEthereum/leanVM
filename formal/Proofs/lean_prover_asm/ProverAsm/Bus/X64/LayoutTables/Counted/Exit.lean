@@ -51,7 +51,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr H : Nat} {σ0 : RtState} {p s : B
   {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A byte a leaf writes** on a `Std` cut's regions: data memory at the entry, none of the runtime's. -/
-theorem inlim_fixed (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+theorem inlim_fixed (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g) (hc : Std c = true) {lim : List (Nat × Nat × Nat)}
     (hl : WriteOk 5 [1] c lim = true) {d : MachineData} {a : BitVec 64} (ha : InLim (c.envAt k g d) lim a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
@@ -71,7 +71,7 @@ sym_walk wHead3 := run code (jumpTable code) cuts (head 3).i (head 3).S
 /-- **The drop**: the `Vec` copied to RDI, then `drop_glue::<[Form]>(copy, 1)`, which gives the counter's tree
 back. -/
 theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 144 ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 3)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
@@ -257,7 +257,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     have hnt : ∀ x ∈ sh.blocks, x ∉ formBlocks tc := fun x hx ht => by
       have hp := formBlocks_pos x ht
       obtain ⟨hm0, hno⟩ : (m0.dmem.get? (x.1 + BitVec.ofNat 64 0)).isSome ∧ ¬σ0.own (x.1 + BitVec.ofNat 64 0) :=
-        ⟨(pre_blk h (htc x ht)).2.1 0 hp, hC.pre.2.2.1.1 x (htcL x ht) 0 hp⟩
+        ⟨(pre_blk h (htc x ht)).2.1 0 hp, (pre_rt h).2.2.1.1 x (htcL x ht) 0 hp⟩
       rcases ((hnb x hx).2.2 0 hp).1 with h' | h'
       · exact hno h'
       · unfold Unm at h'
@@ -292,7 +292,7 @@ sym_walk wRetD := run code (jumpTable code) cuts retD.i retD.S
 
 /-- **The return**: `CountedClosurePost`. -/
 theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ AtStop st') st := by

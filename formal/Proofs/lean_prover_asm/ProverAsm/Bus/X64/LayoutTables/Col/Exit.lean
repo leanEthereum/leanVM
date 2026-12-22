@@ -40,7 +40,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
   have hstd0 : Std0 64 blk2 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0

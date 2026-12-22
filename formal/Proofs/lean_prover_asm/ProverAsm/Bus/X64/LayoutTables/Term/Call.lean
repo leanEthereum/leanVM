@@ -88,7 +88,7 @@ theorem esAt_known (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) {S
 
 /-- **A callee's scratch stack misses the cut's regions**, entered `F` below the entry's RSP, when the
 regions from `N` on are not on the stack. -/
-theorem scratch_miss (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCut F N W xs σ0 S m0 c g)
+theorem scratch_miss (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     (hns : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
@@ -106,7 +106,7 @@ theorem scratch_miss (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : St
 
 /-- **A local is off a callee's stack**: the frame's bytes from offset `8`, a callee entered `F` below
 the entry's RSP. -/
-theorem frame_offStack (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d1 : MachineData}
+theorem frame_offStack (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d1 : MachineData}
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {o n : Nat} (ho : 8 ≤ o) (hn : 0 < n)
     (hon : o + n ≤ F + 8) :
     OffStack d1 Sr (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o) n := by
@@ -126,7 +126,7 @@ theorem frame_mapped (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
   exact hk _ (hA.wf.mapped 0 _ _ hstd.frame' (o + i) (by omega))
 
 /-- **A local is apart from the tables** the entry has apart from its stack. -/
-theorem apartTables_frame (hC : Ctx rt F S xs σ0 m0) {ts : List (Label × List UInt8)}
+theorem apartTables_frame (hC : Ctx F S xs σ0 m0) {ts : List (Label × List UInt8)}
     (hts : Statement.TablesAt m0 S ts) {o : Nat} (ho : o + 24 ≤ F + 8) :
     Statement.ApartTables (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o) 24 ts := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -141,7 +141,7 @@ theorem apartTables_frame (hC : Ctx rt F S xs σ0 m0) {ts : List (Label × List 
 
 /-- **The tables for a callee** entered `F` below the entry's RSP after a leaf that writes the frame or
 born regions: the entry's tables, none of them the runtime's. -/
-theorem callee_tables (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S)
+theorem callee_tables (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {Sy : SState}
     {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true)
@@ -158,7 +158,7 @@ theorem callee_tables (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S)
 
 /-- **A call of `malloc` from a leaf** whose RSP is `F` below the entry's: its effect on the cut's
 regions, and the runtime after it. -/
-theorem malloc_eff (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S)
+theorem malloc_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
@@ -195,7 +195,7 @@ theorem newBlk_of_handed {σ1 σ2 : RtState} {d1 d2 : MachineData} (hk0 : Kept m
 
 /-- **A call of `E::square` or `<E as Mul>::mul` from a leaf** whose RSP is `F` below the entry's, its
 result at the frame's offset `o`: its effect on the cut's regions, and the runtime after it. -/
-theorem ecall_eff (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCut F N W xs σ0 S m0 c g)
+theorem ecall_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {o : Nat} (ho : o + 24 ≤ F) (hrdi : reg d1 .rdi = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o)
     {σ : RtState} (hrt1 : RtOk rt σ0 m0 σ d1)
@@ -207,7 +207,7 @@ theorem ecall_eff (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCu
     RtOk rt σ0 m0 σ d2 := by
   have hS := hC.hS
   obtain ⟨hS0, hS1⟩ := hC.stack
-  have hgo := hC.pre.2.2.2.2.2
+  have hgo := hC.got
   have hlo := rsp_sub (x := rspOf m0) (n := F) (by omega)
   have hb0 := hstd.frame' (k := k) (d := st.data)
   -- the result's bytes are the frame's

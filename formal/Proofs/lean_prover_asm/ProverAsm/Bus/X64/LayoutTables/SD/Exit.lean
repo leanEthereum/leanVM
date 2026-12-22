@@ -61,7 +61,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : B
 
 /-- What `pair` may give: the `Flushes` and the old buffers, data memory at the entry, none of the
 runtime's, off the stack. -/
-theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {a : BitVec 64} (ha : InRange (reg m0 .rdi) 48 a ∨ InRegions (old bP bL) a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a := by
   rcases ha with ha | ha
@@ -73,7 +73,7 @@ theorem gift_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC 
 
 /-- **A moved form's tree**: none of its blocks is the runtime's, the stack, the `Flushes`, an old buffer
 or unmapped, so a memory that differs from the entry's only there agrees on it. -/
-theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem tree_same (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {d : DataMem}
     (hs : SameOutside m0.dmem d (fun a => σ0.own a ∨ scratch m0 S a ∨ InRange (reg m0 .rdi) 48 a ∨
       InRegions (old bP bL) a ∨ (m0.dmem.get? a).isNone))
@@ -123,7 +123,7 @@ theorem bytesOf_kept (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {
 
 /-- **A block `pair` handed out**, lifted to the entry: each byte the runtime's at the entry, unmapped then
 or what the caller gave, none of the stack. -/
-theorem handed_lift (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 d d' : MachineData}
+theorem handed_lift (hC : Ctx 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 d d' : MachineData}
     (hrt1 : RtOk rt σ0 m0 σ1 d1) (hk0 : Kept m0.dmem d1.dmem) (hdd : ∀ a, d'.dmem.get? a = d.dmem.get? a)
     {G : BitVec 64 → Prop} (hG : ∀ a, G a → ¬scratchRet m0 S a) {b : BitVec 64} {n : Nat}
     (hH : Handed Sr σ1 σ2 G d1 d b n) : Handed S σ0 σ2 G m0 d' b n := by
@@ -144,7 +144,7 @@ theorem handed_lift (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {
 
 /-- **A block the function allocated, after `pair`**: still none of the runtime's. -/
 theorem newBlk_pair (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 : MachineData}
+    (hC : Ctx 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 : MachineData}
     (hown : ∀ a, σ2.own a → σ1.own a ∨ (d1.dmem.get? a).isNone ∨
       (InRange (reg m0 .rdi) 48 a ∨ InRegions (old bP bL) a))
     {b : BitVec 64} {n : Nat} (hb : NewBlk σ0 m0 σ1 d1 b n) : NewBlk σ0 m0 σ2 d1 b n :=
@@ -220,7 +220,7 @@ theorem leaf_of_cut (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0
 
 /-- **From `retp` to the return**: `StateDerivedPost`. -/
 theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
+    (hC : Ctx 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) retp (Paired rt Sr σ0 m0 bP bL lP lL) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
   have hc : Std retp = true := by decide +kernel

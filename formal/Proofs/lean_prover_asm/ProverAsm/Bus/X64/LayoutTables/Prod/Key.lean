@@ -75,7 +75,7 @@ theorem rs1_blk {c : Cut2} (hrs : c.rs = rs1) {σ1 : RtState} {d d' : MachineDat
   exact blk_ok hrt (by norm_num) (by rw [hl]; exact List.mem_cons_self ..) hnb
 
 /-- The key's buffer is not on the stack. -/
-theorem rs1_ns {c : Cut2} (hrs : c.rs = rs1) (hC : Ctx rt 144 S [] σ0 m0) {σ1 : RtState} {d d' : MachineData}
+theorem rs1_ns {c : Cut2} (hrs : c.rs = rs1) (hC : Ctx 144 S [] σ0 m0) {σ1 : RtState} {d d' : MachineData}
     (hnb : NewBlk σ0 m0 σ1 d (g 21) 16) :
     ∀ r, 5 ≤ r → ∀ b n, (c.envAt k g d').regions[r]? = some (b, n) → ∀ i < n,
       ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := fun r hr b n hb i hi => by
@@ -90,7 +90,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
   have hstd0 : Std0 144 post1 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
@@ -137,7 +137,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
   obtain ⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩ := hA.p
   have hstd0 : Std0 144 blk1 = true := by decide +kernel

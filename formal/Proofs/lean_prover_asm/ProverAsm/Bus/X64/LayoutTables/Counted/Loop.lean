@@ -54,7 +54,7 @@ sym_walk wPost := run code (jumpTable code) cuts post.i post.S
 /-- **After `malloc`**: null ends at `handle_error`; a block is the result's buffer, the `Vec` on the frame with
 capacity `n + 3` and no form. -/
 theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hcap : suf.length + 3 ≤ 384307168202282325)
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hcap : suf.length + 3 ≤ 384307168202282325)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0)
@@ -117,7 +117,7 @@ theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
 
 /-- The prefix's and the suffix's facts for `pass_call`, from the precondition. -/
 theorem src_hq (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) (hSr : specExtendStack Sr H + 144 ≤ S)
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : specExtendStack Sr H + 144 ≤ S)
     {q : BitVec 64} {fs : List FormRs} {tq : List (Option Node)} (hr : (q, 24 * fs.length) ∈ rsP m0 p s suf.length)
     (hsub : ∀ x ∈ tq.flatMap formBlocks, x ∈ blks tp ts tc)
     (hmine : ∀ i < 24 * fs.length, Mine (formBlocks tc) σ0 S m0 (q + BitVec.ofNat 64 i)) :
@@ -135,7 +135,7 @@ sym_walk wHead0 := run code (jumpTable code) cuts (head 0).i (head 0).S
 
 /-- **Pass 0**: `spec_extend` from the prefix. -/
 theorem head0_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 0)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
@@ -180,7 +180,7 @@ sym_walk wHead2 := run code (jumpTable code) cuts (head 2).i (head 2).S
 
 /-- **Pass 2**: `spec_extend` from the suffix. -/
 theorem head2_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 2)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
@@ -259,7 +259,7 @@ sym_walk wHead1 := run code (jumpTable code) cuts (head 1).i (head 1).S
 
 /-- **Pass 1**: `spec_extend` from the counter's copy on the frame. -/
 theorem head1_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
-    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 1)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
@@ -344,7 +344,7 @@ sym_walk wRet2 := run code (jumpTable code) cuts (ret 2).i (ret 2).S
 
 /-- From `ret j` the leaf back to `head (j + 1)`, writing nothing. -/
 theorem ret_next {j : Nat} {fs : List FormRs} (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0)
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret j)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st)
     (hc : Std (ret j) = true) {Sy : SState} {st' : MachineState} (hm : Match ((ret j).envAt k g st.data) Sy st'.data)
@@ -359,7 +359,7 @@ theorem ret_next {j : Nat} {fs : List FormRs} (h : CountedClosurePre rt S H σ0 
     (inv_leaf h hC hA hc hm (edgeOk2_within hok) hl (by decide))
 
 theorem ret0_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 0)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
@@ -369,7 +369,7 @@ theorem ret0_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     (by decide +kernel) (by decide +kernel)⟩, trivial⟩
 
 theorem ret1_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 1)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
@@ -379,7 +379,7 @@ theorem ret1_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     (by decide +kernel) (by decide +kernel)⟩, trivial⟩
 
 theorem ret2_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hC : Ctx rt 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
+    (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 2)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)

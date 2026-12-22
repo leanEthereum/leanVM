@@ -63,13 +63,13 @@ omit [Host] in
 theorem flushes_rsA : (reg m0 .rdi, 48) ∈ rsA m0 := List.mem_cons_self ..
 
 /-- A frame byte: on the stack. -/
-theorem frAt_stack (hC : Ctx rt 128 S (old bP bL) σ0 m0) {o i : Nat} (h : o + i < 136) :
+theorem frAt_stack (hC : Ctx 128 S (old bP bL) σ0 m0) {o i : Nat} (h : o + i < 136) :
     scratchRet m0 S (frAt m0 o + BitVec.ofNat 64 i) := by
   rw [frAt, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact frame_stack hC (frame_in hC h).1 (frame_in hC h).2
 
 /-- An old buffer's byte: in the old buffers, off the stack. -/
-theorem old_byte (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem old_byte (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {b : BitVec 64 × Nat} (hb : b ∈ old bP bL) {i : Nat} (hi : i < b.2) :
     InRegions (old bP bL) (b.1 + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i) := by
   have hx := inRegions_of hb (pre_blk h (List.mem_append_left _ (List.mem_append_left _ hb))).2.2.1 hi
@@ -77,13 +77,13 @@ theorem old_byte (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
 
 /-- The `Flushes`' bytes: the function's to read. -/
 theorem flushes_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0) {i : Nat} (hi : i < 48) :
+    (hC : Ctx 128 S (old bP bL) σ0 m0) {i : Nat} (hi : i < 48) :
     Mine (old bP bL) σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
   (rsA_mine h hC flushes_rsA hi).2
 
 /-- **`pair`'s precondition at its call**: RSP the frame's base, RDI the `Flushes` as at the entry, RSI and
 RDX the rows' `Vec`s on the frame. -/
-theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hSr : Sr + 128 ≤ S) (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st)
     (hstd : StdCut 128 7 [1] (old bP bL) σ0 S m0 c g) {σ1 : RtState} {d1 : MachineData}
     (hk1 : Kept st.data.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ1 d1) (hl1 : ∀ b ∈ old bP bL, b ∈ σ1.live)
@@ -174,7 +174,7 @@ abbrev limP : List (Nat × Nat × Nat) := [(0, 0, 128), (9, 0, 72), (14, 0, 544)
 
 /-- **From `blk8` to `retp`**: `Flushes::pair(self, &push, &pull)`; a failed allocation in it stops. -/
 theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
       (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
