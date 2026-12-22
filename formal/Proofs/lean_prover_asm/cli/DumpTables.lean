@@ -39,4 +39,5 @@ def main : IO UInt32 := do
   dump "productsIntoRodata" Bus.productsIntoRodata
   dump "clmulRodata" Bus.clmulRodata
   dump "layoutConsts" Bus.layoutConsts
+  dump "squareRodata" Bus.squareRodata
   return 0

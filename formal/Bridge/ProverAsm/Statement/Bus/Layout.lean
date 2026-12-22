@@ -20,8 +20,8 @@ and the table sumcheck take and return:
 - `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
 - `productsRodata`, `tableRodata`, `productsIntoRodata`: the read-only constants each function loads
   (`.rodata.cst*`), as `TablesAt` (`Statement/Tables.lean`) takes them, their alignments in `tableAlign`.
-- `clmulRodata`, `layoutConsts`: the verifier's `field::clmul`'s constants and its `E::ONE`, `E::GEN`, which
-  `verifier::layout::tables` and its callees read.
+- `clmulRodata`, `squareRodata`, `layoutConsts`: the verifier's `field::clmul`'s and `E::square`'s constants and
+  its `E::ONE`, `E::GEN`, which `verifier::layout::tables` and its callees read.
 
 The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
 (`add_scalar`, `FiatShamirState::duplex`).
@@ -190,6 +190,10 @@ def clmulRodata : List (Label × List UInt8) :=
 
 /-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
 def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
+
+/-- `<verifier::field::E>::square`'s constant `.LCPI1161_0`, as the pinned assembly holds it: the even bits of two
+words (`.zero 16,85`), which mask the spread limbs. -/
+def squareRodata : List (Label × List UInt8) := [(".LCPI1161_0", List.replicate 16 0x55)]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]

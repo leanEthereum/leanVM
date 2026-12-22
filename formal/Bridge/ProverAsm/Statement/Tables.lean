@@ -45,7 +45,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4", ".LCPI664_5", ".LCPI664_6", ".LCPI664_7",
       ".LCPI664_8", ".LCPI668_0", ".LCPI669_0", ".LCPI685_0", ".LCPI688_0", ".LCPI688_6", ".LCPI690_0",
       ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0"] then 32
-  else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
+  else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1161_0", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
       ".LCPI751_0", ".LCPI756_0", ".LCPI758_1", ".LCPI761_0", ".LCPI763_1",
