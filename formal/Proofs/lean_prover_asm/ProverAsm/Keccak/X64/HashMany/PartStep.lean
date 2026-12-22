@@ -176,9 +176,10 @@ theorem pw_call_step (hp : Placed code k) (hpre : HashManyPre S m0)
       [(9, 1280, 1288)] [] = true)
     (hargs : argsOk j (leafSt l (.call "memcpy" r)) = true)
     (hσ : ∀ i, (i < 84 ∨ 87 < i) → sv σ i = .var i)
-    (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i)) :
-    Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2) st := by
+    (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i))
+    (hn : NoNew m0 st.data) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2 ∧ NoNew m0 st2.data) st := by
   refine At2.walk hp hA hwk (allOf_retIs hret) (allOf_of_forall fun lf hlf st' hh => ?_)
   have hi := List.all_eq_true.mp hlv lf hlf
   simp only [pwLeaf, Bool.or_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
@@ -189,15 +190,15 @@ theorem pw_call_step (hp : Placed code k) (hpre : HashManyPre S m0)
     rw [hS] at hm
     rw [hs] at hpc
     exact pw_call (B := B) (r := r) hpre hcpy hj hA hb hl hw hArs hAd hbd hlab hBrs hBd hBb hBal hBi hm hpc
-      (callOk2_of_callOkF hok) hargs hσ h4
+      (callOk2_of_callOkF hok) hargs hσ h4 hn
 
 /-- **After lane `w`'s load**: to the padding's head when the tail has no partial word, else
 through the first call. -/
 theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC 1) (McP 1 m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC 1) (McP 1 m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨G, hb, hl⟩ := hA.p
   have hb' := hb
   obtain ⟨hdf, h40, h64, hst, ⟨hG, hGA, hout, h78, hlanes⟩, h88⟩ := hb'
@@ -237,7 +238,8 @@ theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     have hg : ∀ i, (i < 90 ∨ 93 < i) → gOf σpz (p1C.envAt k g st.data) i = g i := fun i h => by
       simp only [gOf, sv_pz_ne h]; rfl
     refine .done _ (.inl ⟨_, next_pw (B := padC) hA hm hpc he2 rfl rfl (fun q hq => hq) rfl rfl rfl rfl
-      (fun j hj => sv_pz_ne (by omega)) (sv_pz_ne (by omega)) (by rw [h64, h40]) ?_⟩)
+      (fun j hj => sv_pz_ne (by omega)) (sv_pz_ne (by omega)) (by rw [h64, h40]) ?_,
+      hn.of_match hA.wf rfl hm⟩)
     refine ⟨G, pwBase_of hb (fun i hi => hg i (by omega)) (hm.df.trans hdf)
       (out_kept hpre hA rfl h40 h64 hG hm (writes_of_edge he2) hout), fun j hj => ?_⟩
     have hw25 : wordsN m0 < 25 := by unfold wordsN; omega
@@ -252,14 +254,15 @@ theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     rw [hs] at hpc
     exact Eventually.mono (pw_call (j := 0) (B := mcC 1) (r := 308) hpre hcpy (by decide) hA hb hl (fun i hi => absurd hi
       (Nat.not_lt_zero _)) rfl rfl (fun q hq => hq) rfl rfl rfl rfl rfl rfl hm hpc
-      (callOk2_of_callOkF hc) hargs (fun i _ => rfl) (fun h => absurd h (by decide))) fun _ h => .inr h
+      (callOk2_of_callOkF hc) hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn) fun _ h => .inr h
 
 /-- **After call `j`** (1 to 3): to after call `j + 1`. -/
 theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
     {j : Nat} (hj1 : 1 ≤ j) (hj : j < 4)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC j) (McP j m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC j) (McP j m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC (j + 1)) (McP (j + 1) m0) g' st') st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC (j + 1)) (McP (j + 1) m0) g' st' ∧
+        NoNew m0 st'.data) st := by
   obtain ⟨G, hb, hl, hw, -⟩ := hA.p
   match j, hj1, hj with
   | 1, _, _ =>
@@ -267,19 +270,19 @@ theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
     exact pw_call_step (A := mcC 1) (B := mcC 2) (r := 321) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
-      rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide))
+      rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn
   | 2, _, _ =>
     obtain ⟨l, hwk, hok⟩ := mc2_ok
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
     exact pw_call_step (A := mcC 2) (B := mcC 3) (r := 335) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
-      rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide))
+      rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn
   | 3, _, _ =>
     obtain ⟨l, hwk, hok, h3⟩ := mc3_ok
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
     refine pw_call_step (A := mcC 3) (B := mcC 4) (r := 352) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
-      rfl rfl hwk hret hlv hc hargs (fun i h => sv_σ4_ne _ h) fun _ i hi => ?_
+      rfl rfl hwk hret hlv hc hargs (fun i h => sv_σ4_ne _ h) (fun _ i hi => ?_) hn
     have := List.all_eq_true.mp h3 i (List.mem_range.mpr hi)
     rw [beq_iff_eq] at this
     rw [← eval_unblend, this]
@@ -287,9 +290,9 @@ theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
 
 /-- **After the last call**: to the padding's head, the partial words XORed into the lanes. -/
 theorem mc4_step (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC 4) (McP 4 m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC 4) (McP 4 m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st') st := by
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨G, hb, hl, hw, h84⟩ := hA.p
   have hb' := hb
   obtain ⟨hdf, h40, h64, hst, ⟨hG, hGA, hout, h78, hlanes⟩, h88⟩ := hb'
@@ -310,7 +313,8 @@ theorem mc4_step (hp : Placed code k) (hpre : HashManyPre S m0)
         gOf (σpd (leafSt l (.at 994))) ((mcC 4).envAt k g st.data) i = g i := fun i h => by
       simp only [gOf, sv_pd_ne _ h]; rfl
     refine .done _ ⟨_, next_pw (B := padC) hA hm hpc he2 rfl rfl (fun q hq => hq) rfl rfl rfl rfl
-      (fun j hj => sv_pd_ne _ (by omega)) (sv_pd_ne _ (by omega)) (by rw [h64, h40]) ?_⟩
+      (fun j hj => sv_pd_ne _ (by omega)) (sv_pd_ne _ (by omega)) (by rw [h64, h40]) ?_,
+      hn.of_match hA.wf rfl hm⟩
     refine ⟨G, pwBase_of hb (fun i hi => hg i (by omega)) (hm.df.trans hdf)
       (out_kept hpre hA rfl h40 h64 hG hm (writes_of_edge he2) hout), fun j hj => ?_⟩
     have hw25 : wordsN m0 < 25 := by unfold wordsN; omega

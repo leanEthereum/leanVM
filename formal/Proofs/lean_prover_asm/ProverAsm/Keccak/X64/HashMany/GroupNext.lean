@@ -319,14 +319,19 @@ theorem cov_next (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0
 /-- **After the last block**: from `tlC`, the loop and the block after it, then the next group's
 head (`groupC`, group `G + 1`) while bytes of `out` are left, else the remainder's (`remC`). -/
 theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) (hnn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf0, h40, -, hst, -⟩ := hA.p
   obtain ⟨G, hG, hGA, hev⟩ := tl_out hp hpre hA
   refine hev.mono fun st' h => ?_
   obtain ⟨d, hw, hm, hpc, hout, hk, hso, hdf, hkr, hsoD⟩ := h
+  -- The loop and the block after it write in the frame and the group's bytes of `out`.
+  have hnn' : NoNew m0 st'.data := hnn.of_regions hA.wf rfl hso fun a h => by
+    rcases post_cases h with ⟨q, -, -, hsz, h1, h2⟩ | ⟨h1, h2⟩
+    · exact ⟨9, g 40, 3136, rfl, by omega, by omega⟩
+    · exact ⟨11, g 33, 128, rfl, h1, h2⟩
   obtain ⟨hrsp, hr11, hkeep, -, -, hexit⟩ := outC_next
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have hn := (reg m0 .r9).isLt
@@ -383,7 +388,7 @@ theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
     refine .inr ⟨g, At2.reach_drop hA hpc' (by rw [rem_rs]; exact tl_rs) rfl hborn
       (fun _ _ => rfl) (fun _ _ => rfl) hk hso
       (cov_next hpre hA hregR (by simp [remC]) (by simp [remC]) hGA hG) ?_
-      ⟨hdf.trans hdf0, h40, by rwa [show outLenN m0 / 128 = G + 1 by omega]⟩⟩
+      ⟨hdf.trans hdf0, h40, by rwa [show outLenN m0 / 128 = G + 1 by omega]⟩, hnn'⟩
     refine Cut2.match_of ?_ ?_ ?_ (fun p hp => by simp [remC] at hp)
       (fun p hp => by simp [remC] at hp) ?_
     · intro p hp
@@ -427,7 +432,7 @@ theorem tl_next (hp : Placed code k) (hpre : HashManyPre S m0)
       rw [hreg r hr]
     refine .inl ⟨gOf σn T, At2.reach_drop hA hpc' tl_rs rfl hborn hg
       (fun j hj => hv j (by omega)) hk hso
-      (cov_next hpre hA hreg (by simp [groupC]) (by simp [groupC]) hGA hG) ?_ ?_⟩
+      (cov_next hpre hA hreg (by simp [groupC]) (by simp [groupC]) hGA hG) ?_ ?_, hnn'⟩
     · refine Cut2.match_of ?_ ?_ ?_ (fun p hp => by simp [groupC] at hp)
         (fun p hp => by simp [groupC] at hp) ?_
       · intro p hp

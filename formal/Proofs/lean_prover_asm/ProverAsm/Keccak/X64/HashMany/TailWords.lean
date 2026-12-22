@@ -57,27 +57,28 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 /-- From word `c` of the tail's loop, the partial word's head. -/
 theorem words_from (hp : Placed code k) (hpre : HashManyPre S m0) :
     ∀ n c, wordsN m0 - c = n → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st →
+      At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st → NoNew m0 st.data →
       Eventually (step1 Host.exe) (fun st' =>
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st
-  | n, c, hn, g, st, hA => by
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data) st
+  | n, c, hn, g, st, hA, hnn => by
     have hcw : c < wordsN m0 := hA.p.2.2.2.choose_spec.2.1
     have hc16 : c < 16 := by unfold wordsN at hcw; omega
     obtain ⟨lv, hw, hok⟩ := iter_ok c hc16
-    refine (word_step hp hpre hw hok hA).bind fun st' h => ?_
-    rcases h with ⟨g', h⟩ | h
+    refine (word_step hp hpre hw hok hA hnn).bind fun st' h => ?_
+    rcases h with ⟨g', h, hn'⟩ | h
     · match n, hn with
       | 0, hn => exact absurd hn (by omega)
-      | n + 1, hn => exact words_from hp hpre n (c + 1) (by omega) h
+      | n + 1, hn => exact words_from hp hpre n (c + 1) (by omega) h hn'
     · exact .done _ h
 
 /-- **The tail's whole words**: from the tail's head, the partial word's head. -/
 theorem words_spec (hp : Placed code k) (hpre : HashManyPre S m0) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st)
+    (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st :=
-  (tail_spec hp hpre hA).bind fun _ h => h.elim
-    (fun ⟨_, h⟩ => words_from hp hpre _ 0 rfl h) (fun h => .done _ h)
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data) st :=
+  (tail_spec hp hpre hA hn).bind fun _ h => h.elim
+    (fun ⟨_, h, hn'⟩ => words_from hp hpre _ 0 rfl h hn') (fun h => .done _ h)
 
 end
 

@@ -592,9 +592,10 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
     (hpc : Stop.Ok (A.envAt k g st.data) k st' (.call "memcpy" r)) {σ : List (Nat × Sym)}
     (hok : callOk2 σ [] [(9, 1280, 80 + j)] A B 11 S' pwLim [(9, 1280, 1288)] [] = true)
     (hargs : argsOk j S' = true) (hσ : ∀ i, (i < 84 ∨ 87 < i) → sv σ i = .var i)
-    (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i)) :
-    Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2) st' := by
+    (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i))
+    (hnn : NoNew m0 st.data) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2 ∧ NoNew m0 st2.data) st' := by
   obtain ⟨hdf, h40, h64, hst, ⟨hG, hGA, hout, h78, hlanes⟩, h88⟩ := hb
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hpre' := hpre
@@ -681,14 +682,21 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
     exact this
   refine Eventually.mono (At2.call (l := "memcpy") (σ := σ) (res := []) (resM := [(9, 1280, 80 + j)])
     (p := 11) (lim := pwLim) (clim := [(9, 1280, 1288)]) (cp := [])
-    (Rc := ProverAsm.Runtime.scratch st'.data S) hA hm hpc hcpy hPc hBi hok fun st2 hq => ?_)
-    fun st2 h => ⟨_, h⟩
+    (Rc := ProverAsm.Runtime.scratch st'.data S) (P' := fun g d => McP (j + 1) m0 g d ∧ NoNew m0 d)
+    hA hm hpc hcpy hPc hBi hok fun st2 hq => ?_)
+    fun st2 h => ⟨_, h.of_and⟩
   obtain ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hkd⟩, hdf2⟩ := hq
   simp only [erdi, ersi, erdx] at hbytes hsod
   have hsoS : SameOutside st'.data.dmem st2.data.dmem (fun a =>
       InRange (alignedBase m0 + BitVec.ofNat 64 1280) (partN m0) a ∨
         ProverAsm.Runtime.scratch st'.data S a) :=
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
+  have hnn2 : NoNew m0 st2.data := (hnn.of_match hA.wf rfl hm).of_sameOutside hsoS fun a h => by
+    have hb : (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
+      rcases h with h | h
+      · have := hdst a h; omega
+      · have := scratch_bounds hpre ersp h; omega
+    exact hk1 a (stack_byte hpre hb.1 hb.2)
   -- The ghosts after the call.
   have hgk0 : ∀ i, i ≠ 80 + j → gC σ [] [(9, 1280, 80 + j)] (A.envAt k g st.data) st2.data i =
       (sv σ i).eval (A.envAt k g st.data) := fun i h1 => by
@@ -778,7 +786,8 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
       · exact hd (10, 0, 8) (by rw [hBd]; simp) rfl (Nat.le_refl _) (Nat.le_refl _)
       · exact hd (9, 0, 3136) (by rw [hBd]; simp) rfl (by decide) (by decide)
     · exact .inr (.inl h)
-  · refine ⟨G, ⟨hdf2, by rw [hgk 40 (by omega) (by omega)]; exact h40,
+  · refine ⟨?_, hnn2⟩
+    refine ⟨G, ⟨hdf2, by rw [hgk 40 (by omega) (by omega)]; exact h40,
       by rw [hgk 64 (by omega) (by omega)]; exact h64,
       fun i hi => by rw [hgk _ (by omega) (by omega)]; exact hst i hi,
       ⟨hG, groupAt_of_low (fun i hi => hgk i (by omega) (by omega)) hGA, hout2,

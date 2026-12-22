@@ -156,9 +156,10 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **From the 4-way Keccak-f's head to after it.** -/
 theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe)
-      (fun st' => At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st') st := by
+      (fun st' => At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st' ∧ NoNew m0 st'.data)
+      st := by
   obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl, hpar⟩ := hA.p
   have h9 : (fullC.envAt k g st.data).base 9 = g 40 :=
     Env.base_eq (env := fullC.envAt k g st.data) (block_region9 (g := g))
@@ -210,6 +211,10 @@ theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
   refine (full_edge hp hA rfl full_ren hrc hP).mono fun st' h => ?_
   obtain ⟨-, hm', hpc, hL', hk, hso, hdf', hkr⟩ := h
   have hEb : (backC.envAt k g st'.data).regions = (fullC.envAt k g st.data).regions := rfl
+  refine ⟨?_, hn.of_regions hwf rfl hso fun a h => by
+    obtain ⟨q, hq, h1, h2⟩ := hlim a h
+    have := hfl q hq
+    exact ⟨9, g 40, 3136, hr9, by omega, by omega⟩⟩
   refine At2.reach hA (by rw [hpc]; rfl) rfl rfl rfl (fun _ _ => rfl) (fun _ _ => rfl) hk hso ?_ ?_ ?_
   · rintro a (h | h | h)
     · exact .inl (inLim_of_regions hEb h)

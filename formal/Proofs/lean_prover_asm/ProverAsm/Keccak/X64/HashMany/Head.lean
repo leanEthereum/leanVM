@@ -361,10 +361,10 @@ theorem inLim_of_regions {E E' : Env} {lim : List (Nat × Nat × Nat)} {a : BitV
 /-- **The head**: from `frameC`, with `HashManyPre`, the first group's head, or the remainder's
 when there is no group. -/
 theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨-, -, -, h32, h63, hdl, -, hbs, -⟩ := hpre
   have hv : ∀ r : Reg64, g r.idx = m0.regs.get64 r := hA.fixed.regs
   have h9 : g 9 = reg m0 .r9 := hv .r9
@@ -404,7 +404,8 @@ theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     have hreg : (remC.envAt k (gOf [] (frameC.envAt k g st.data)) st'.data).regions =
         (frameC.envAt k g st.data).regions := rfl
     refine .done _ (.inr ⟨_, hA.next (B := remC) hm hpc (σ := []) (p := 10) (lim := [(9, 0, 3136)])
-      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) ?_ ?_ ?_⟩)
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) ?_ ?_ ?_,
+      hn.of_match hA.wf rfl hm⟩)
     · intro q hq
       simp only [remC, frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl <;> exact At2.bounds_align hA (by simp [frameC]) hreg
@@ -429,7 +430,8 @@ theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     have hreg : (groupC.envAt k (gOf σg (frameC.envAt k g st.data)) st'.data).regions =
         (frameC.envAt k g st.data).regions := rfl
     refine .done _ (.inl ⟨_, hA.next (B := groupC) hm hpc (σ := σg) (p := 10) (lim := [(9, 0, 3136)])
-      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) ?_ ?_ ?_⟩)
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) ?_ ?_ ?_,
+      hn.of_match hA.wf rfl hm⟩)
     · intro q hq
       simp only [groupC, frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl <;> exact At2.bounds_align hA (by simp [frameC]) hreg

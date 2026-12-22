@@ -181,10 +181,10 @@ theorem group_tail (hpre : HashManyPre S m0)
 /-- **From a group's head**: to its first whole block, or to the tail's head when `len < 136`; the
 slice bounds checks hold (`pre_arith`). -/
 theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨-, -, -, G, hG, hGA, -⟩ := hA.p
   have ha := pre_arith hpre hG
   have h3 : (g 3).toNat = lenN m0 := by
@@ -237,33 +237,33 @@ theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     have h1 : (!(CmpOp.apply .ult .W64 (g 3) (BitVec.ofNat 64 136))) = true := hc.1
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_true', decide_eq_false_iff_not] at h1
     rw [show (BitVec.ofNat 64 136).toNat = 136 from rfl, h3] at h1
-    exact .done _ (.inl ⟨_, group_block hpre hA hm hpc (by omega)⟩)
+    exact .done _ (.inl ⟨_, group_block hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm⟩)
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .ult .W64 (g 3) (BitVec.ofNat 64 136))) = false := hc.1
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false', decide_eq_true_eq] at h1
     rw [show (BitVec.ofNat 64 136).toNat = 136 from rfl, h3] at h1
-    exact .done _ (.inr ⟨_, group_tail hpre hA hm hpc (by omega)⟩)
+    exact .done _ (.inr ⟨_, group_tail hpre hA hm hpc (by omega), hn.of_match hA.wf rfl hm⟩)
 
 /-- **From after the 4-way Keccak-f**: to the next whole block, or to the tail's head after the
 last. -/
 theorem back_spec (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data) st := by
   refine At2.walk hp hA wBack (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1))
         (BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)))) = true :=
       hc.1
     simp only [CmpOp.apply, low_W64, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq] at h1
-    exact .done _ (.inl ⟨_, back_block hpre hA hm hpc h1⟩)
+    exact .done _ (.inl ⟨_, back_block hpre hA hm hpc h1, hn.of_match hA.wf rfl hm⟩)
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1))
         (BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)))) = false :=
       hc.1
     simp only [CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq] at h1
-    exact .done _ (.inr ⟨_, back_tail hpre hA hm hpc h1⟩)
+    exact .done _ (.inr ⟨_, back_tail hpre hA hm hpc h1, hn.of_match hA.wf rfl hm⟩)
 
 end
 

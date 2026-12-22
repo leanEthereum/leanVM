@@ -410,10 +410,10 @@ theorem len_facts (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128
 /-- **From the tail's head**: to word 0 of the tail's loop, or to the partial word's head when the
 tail has no whole word. -/
 theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC 0) (TwP 0 m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC 0) (TwP 0 m0) g' st' ∧ NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf, h40, hst, G, hG, hGA, hout, hl⟩ := hA.p
   obtain ⟨h4, hwl⟩ := len_facts hpre hG
   have h3 : ((tailC.envAt k g st.data).vars 3).toNat = lenN m0 := by
@@ -445,7 +445,7 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     refine .done _ (.inr ⟨_, next_frame (A := tailC) (B := partC) (σ := σtp) (P := TailP m0)
       (P' := PartP m0) (S' := wTail.S0) hA hm hpc tail_part_ok (fun _ _ => rfl) rfl hbd
       (fun j hj => sv_tp_low j (by omega) (by omega)) (fun _ _ => rfl) rfl rfl
-      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_⟩)
+      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm⟩)
     refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide) (by decide)]; exact h40,
       fun i hi => by rw [hlow _ (by omega) (by omega)]; exact hst i hi, G, hG,
       groupAt_of_low (fun j hj => hlow j (by omega) (by omega)) hGA,
@@ -485,7 +485,7 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       (fun j hj => sv_tw_low j (by omega) (by omega)) (twC_rs 0) rfl rfl
       (fresh_inputs hpre (hk hm) (n := 8) (by decide) rfl rfl rfl
         (by rw [hg17]; exact hA.fixed.base) (by rw [hg40]; exact h40) hG (o := blkN m0 + 8 * 0)
-        (by omega) hbase) ?_ ?_⟩)
+        (by omega) hbase) ?_ ?_, hn.of_match hA.wf rfl hm⟩)
     · intro q hq
       simp only [twC, twAl, List.mem_cons, List.not_mem_nil, or_false] at hq
       have hb : ∀ j < 4, ((twC 0).envAt k (gOf σtw (tailC.envAt k g st.data)) st'.data).base (10 + j) =
@@ -600,10 +600,11 @@ theorem word_lane {c : Nat} (hpre : HashManyPre S m0)
 partial word's head after the last. -/
 theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv : List Leaf}
     (hw : walkC c = some lv) (hok : iterOk c lv = true)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) :
+    (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) (hn : NoNew m0 st.data) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC (c + 1)) (TwP (c + 1) m0) g' st') ∨
-        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st := by
+      (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC (c + 1)) (TwP (c + 1) m0) g' st' ∧
+        NoNew m0 st'.data) ∨
+        ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf, h40, hst, G, ⟨hG, hGA, hout, h78, hl⟩, hcw, h71, h72, h73, h74, h75, h76, h77, h6x⟩ :=
     hA.p
   obtain ⟨h4, hwl⟩ := len_facts hpre hG
@@ -682,7 +683,8 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
       (twC_bounds c) (fun j hj => sv_σnx_ne c _ (by omega) (by omega)) (twC_rs (c + 1)) rfl rfl
       (fresh_inputs hpre (hA.kept.trans (hm.kept_ro hA.wf)) (n := 8) (by decide) rfl rfl rfl
         (by rw [hg 17 (by omega) (by omega)]; exact hA.fixed.base)
-        (by rw [hg 40 (by omega) (by omega)]; exact h40) hG (by omega) hbase) ?_ ?_⟩)
+        (by rw [hg 40 (by omega) (by omega)]; exact h40) hG (by omega) hbase) ?_ ?_,
+      hn.of_match hA.wf rfl hm⟩)
     · intro q hq
       simp only [twC, twAl, List.mem_cons, List.not_mem_nil, or_false] at hq
       have hb : ∀ j < 4, ((twC (c + 1)).envAt k (gOf (σnx c (leafAt lv 247))
@@ -765,7 +767,7 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
     refine .done _ (.inr ⟨_, next_frame (A := twC c) (B := partC) (σ := laneσ c (leafAt lv 285))
       (P := TwP c m0) (P' := PartP m0) (S' := leafAt lv 285) hA hm hpc he2 (twC_rs c) rfl
       (twC_bounds c) (fun j hj => sv_laneσ_ne c _ (by omega)) (fun _ _ => rfl) rfl rfl
-      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_⟩)
+      (fresh2_none (by decide)) (fun q hq => by cases hq) ?_, hn.of_match hA.wf rfl hm⟩)
     refine ⟨hm.df.trans hdf, by rw [hg 40 (by omega)]; exact h40,
       fun i hi => by rw [hg _ (by omega)]; exact hst i hi,
       G, hG, groupAt_of_low (fun j hj => hg j (by omega)) hGA,

@@ -236,9 +236,9 @@ theorem block_atoms (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g 
 
 /-- **From a whole block's head to the 4-way Keccak-f's head.** -/
 theorem block_spec (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st')
-      st := by
+    (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) (hn : NoNew m0 st.data) :
+    Eventually (step1 Host.exe) (fun st' =>
+      At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨-, -, -, G, b, hG, -, -, hb, hBA, -⟩ := hA.p
   have h4 : 4 * lenN m0 < 2 ^ 64 := by
     have := pre_arith hpre hG
@@ -247,7 +247,8 @@ theorem block_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   exact At2.walk hp hA wBlock (allOf_retOk (by decide +kernel))
     (allOf_refute (block_atoms hA hBA hb h4) (by omega) h4 (m := 136) (S := wBlock.S136)
       (stop := .at 490) rfl
-      (by decide +kernel) fun st' hm hpc => .done _ (block_full hpre hA hm hpc))
+      (by decide +kernel) fun st' hm hpc =>
+        .done _ ⟨block_full hpre hA hm hpc, hn.of_match hA.wf rfl hm⟩)
 
 end
 

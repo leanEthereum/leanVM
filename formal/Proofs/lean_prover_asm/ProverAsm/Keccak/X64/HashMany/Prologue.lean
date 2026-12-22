@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.At2
 public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.NoNew
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.At2
 public meta import Elf.X64.Sym.WalkCmd
@@ -336,8 +337,8 @@ theorem align_of {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hreg : E.regions
 /-- **The prologue**: from the entry, with `HashManyPre`, the machine reaches the cut after the
 prologue, the aligned frame's base its ghost 40. -/
 theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st)
-      ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st ∧
+      NoNew m0 st.data) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hdf0, hst, htab, -, -, -, -, hbs, -, -, -, -, hgot⟩ := hpre
   have hst' := hst
   obtain ⟨hnR, hR8, hmap⟩ := hst'
@@ -486,7 +487,8 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
       subst hq
       exact .inl ⟨rfl, hval, rfl⟩
   refine .done _ ⟨_, hA.next (B := frameC) hm hpc (σ := σf) (p := 9) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans hdf0, hval⟩⟩
+    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans hdf0, hval⟩,
+    (NoNew.refl m0).of_match hA.wf rfl hm⟩
   · intro r hr b sz h
     rcases hfr9 r b sz h with ⟨rfl, rfl, rfl⟩ | ⟨hr', -⟩
     · refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun r2 b2 n2 hne h2 _ => ?_,
