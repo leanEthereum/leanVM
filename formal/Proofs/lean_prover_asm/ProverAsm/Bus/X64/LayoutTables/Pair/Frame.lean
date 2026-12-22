@@ -46,19 +46,42 @@ theorem Mine.not_own [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : MachineD
     (h : Mine σ0 bP bL S m0 a) (hrt : RtOk rt (σX σ0 bP bL) m0 σ d) : ¬σ.own a :=
   fun ho => (hrt.2 a ho).elim h.not_x h.not_unm
 
+/-- A byte of a buffer's block is `σX`'s or was not data memory at the entry, not the runtime's, and
+the block live. -/
+theorem BufOk.blk {σ : RtState} {d : MachineData} {b : Buf} {xs : List UInt8}
+    (h : BufOk σ0 bP bL m0 σ d b xs) {i : Nat} (hi : i < 24 * b.cap) :
+    ((σX σ0 bP bL).own (b.ptr + BitVec.ofNat 64 i) ∨ Unm m0 (b.ptr + BitVec.ofNat 64 i)) ∧
+      ¬σ.own (b.ptr + BitVec.ofNat 64 i) ∧ (b.ptr, 24 * b.cap) ∈ σ.live ∧
+      InRange b.ptr (24 * b.cap) (b.ptr + BitVec.ofNat 64 i) ∧ b.ptr.toNat + 24 * b.cap ≤ 2 ^ 64 ∧
+      (d.dmem.get? (b.ptr + BitVec.ofNat 64 i)).isSome := by
+  have hb : (b.ptr, 24 * b.cap) ∈ b.block 24 := by unfold Buf.block; simp [show b.cap ≠ 0 by omega]
+  obtain ⟨hl, hn⟩ := h.2.2.2.2.1 _ hb
+  have hnw : b.ptr.toNat + 24 * b.cap ≤ 2 ^ 64 := hn.2.1
+  have hin : InRange b.ptr (24 * b.cap) (b.ptr + BitVec.ofNat 64 i) := by
+    rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
+    omega
+  exact ⟨(newBlk_byte hn hin).1, (newBlk_byte hn hin).2, hl, hin, hnw, hn.1 i hi⟩
+
 /-- A byte of a buffer is `σX`'s or was not data memory at the entry, and is not the runtime's. -/
 theorem BufOk.byte {σ : RtState} {d : MachineData} {b : Buf} {xs : List UInt8}
     (h : BufOk σ0 bP bL m0 σ d b xs) {i : Nat} (hi : i < xs.length) :
     ((σX σ0 bP bL).own (b.ptr + BitVec.ofNat 64 i) ∨ Unm m0 (b.ptr + BitVec.ofNat 64 i)) ∧
-      ¬σ.own (b.ptr + BitVec.ofNat 64 i) := by
-  have hcap : 0 < b.cap := by have := h.2.2.2.1; omega
-  have hb : (b.ptr, 24 * b.cap) ∈ b.block 24 := by unfold Buf.block; simp [show b.cap ≠ 0 by omega]
-  have hn := (h.2.2.2.2.1 _ hb).2
-  have hnw : b.ptr.toNat + 24 * b.cap ≤ 2 ^ 64 := hn.2.1
-  exact newBlk_byte hn (by
-    rw [inRange_iff hnw, toNat_add_ofNat _ _ (by have := h.2.2.2.1; omega)]
-    have := h.2.2.2.1
-    omega)
+      ¬σ.own (b.ptr + BitVec.ofNat 64 i) :=
+  have := h.blk (i := i) (by have := h.2.2.2.1; omega)
+  ⟨this.1, this.2.1⟩
+
+/-! ## Lists of blocks -/
+
+/-- An element of a list less the elements `ys`, which it holds at most once each. -/
+theorem mem_foldl_erase {R : BitVec 64 × Nat → BitVec 64 × Nat → Prop} :
+    ∀ {ys l : List (BitVec 64 × Nat)}, l.Pairwise R → (∀ y ∈ ys, ¬R y y) → ∀ {x},
+      x ∈ ys.foldl List.erase l ↔ x ∈ l ∧ x ∉ ys
+  | [], l, _, _, x => by simp
+  | y :: ys, l, hl, hy, x => by
+    rw [List.foldl_cons, mem_foldl_erase (hl.erase y) fun z hz => hy z (List.mem_cons_of_mem _ hz),
+      mem_erase_iff hl (hy y List.mem_cons_self)]
+    simp only [List.mem_cons, not_or]
+    tauto
 
 end
 
@@ -554,6 +577,143 @@ theorem callEff_grow (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤
       cases this
   kept := hpost.1.2
   saved := hpost.1.1
+
+/-! ## A push -/
+
+/-- **A buffer grown by a store** of `ys` after its bytes, the writes `R` on the function's bytes (none a
+GOT slot's) or on the stored range: the heap with the bytes `xP ++ ys`. -/
+theorem Heap.push {cP cL : Buf} {xP xL ys : List UInt8} {d d' : MachineData}
+    (h : Heap rt σ0 bP bL m0 cP cL xP xL d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ a, R a → ((¬(σX σ0 bP bL).own a ∧ ¬Unm m0 a) ∧
+      ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t) ∨
+        InRange (cP.ptr + BitVec.ofNat 64 xP.length) ys.length a)
+    (hlen : xP.length + ys.length ≤ 24 * cP.cap)
+    (hy : BytesAt d'.dmem (cP.ptr + BitVec.ofNat 64 xP.length) ys) :
+    Heap rt σ0 bP bL m0 cP cL (xP ++ ys) xL d' := by
+  obtain ⟨σ, hrt, hperm, hP, hL⟩ := h
+  -- a byte of the stored range: in `cP`'s block
+  have hslot : ∀ a, InRange (cP.ptr + BitVec.ofNat 64 xP.length) ys.length a →
+      ∃ j, xP.length ≤ j ∧ j < xP.length + ys.length ∧ a = cP.ptr + BitVec.ofNat 64 j := fun a ha => by
+    have hys : 0 < ys.length := by unfold InRange at ha; omega
+    have hc : 0 < 24 * cP.cap := by omega
+    have hnw := (hP.blk (i := 0) hc).2.2.2.2.1
+    rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at ha
+    obtain ⟨j, hj, rfl⟩ := addr_of_range (b := cP.ptr) (a := a) (n := xP.length + ys.length)
+      (by omega) (by omega)
+    exact ⟨j, by rw [toNat_add_ofNat _ _ (by omega)] at ha; omega, hj, rfl⟩
+  have hpw : (cP.block 24 ++ cL.block 24 ++ (old bP bL).foldl List.erase σ0.live).Pairwise
+      fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
+    (hperm.pairwise_iff fun {a b} h ↦ by unfold Apart at h ⊢; omega).mp hrt.1.2.1.2.1
+  refine ⟨σ, hrt.frame hs hk (fun a ha ho => ?_) (fun l hl t ht ha => ?_), hperm,
+    (hP.frame hs hk fun i hi hr => ?_).store hlen hy, hL.frame hs hk fun i hi hr => ?_⟩
+  · rcases hR a ha with ⟨⟨h1, h2⟩, -⟩ | h
+    · exact (hrt.2 a ho).elim h1 h2
+    · obtain ⟨j, -, hj, rfl⟩ := hslot a h
+      exact (hP.blk (i := j) (by omega)).2.1 ho
+  · rcases hR _ ha with ⟨-, hg⟩ | h
+    · exact hg l hl t ht rfl
+    · obtain ⟨j, -, hj, he⟩ := hslot _ h
+      have hb := hP.blk (i := j) (by omega)
+      rw [← he] at hb
+      exact hrt.1.2.2.2 _ hb.2.2.1 l hl t ht hb.2.2.2.1
+  · rcases hR _ hr with ⟨⟨h1, h2⟩, -⟩ | h
+    · exact (hP.byte hi).1.elim h1 h2
+    · obtain ⟨j, hj1, hj, he⟩ := hslot _ h
+      have hb1 := hP.blk (i := i) (by have := hP.2.2.2.1; omega)
+      have hb2 := hP.blk (i := j) (by omega)
+      have h1 := (inRange_iff hb1.2.2.2.2.1).mp hb1.2.2.2.1
+      have h2 := (inRange_iff hb2.2.2.2.2.1).mp hb2.2.2.2.1
+      have := congrArg BitVec.toNat he
+      rw [toNat_add_ofNat _ _ (by have := hP.2.2.2.1; omega), toNat_add_ofNat _ _ (by omega)] at this
+      omega
+  · rcases hR _ hr with ⟨⟨h1, h2⟩, -⟩ | h
+    · exact (hL.byte hi).1.elim h1 h2
+    · obtain ⟨j, -, hj, he⟩ := hslot _ h
+      have hbL := hL.blk (i := i) (by have := hL.2.2.2.1; omega)
+      have hbP := hP.blk (i := j) (by omega)
+      have hcL : 0 < cL.cap := by have := hL.2.2.2.1; omega
+      have hcP : 0 < cP.cap := by omega
+      have hap := (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).2.2 (cP.ptr, 24 * cP.cap)
+        (by unfold Buf.block; simp [show cP.cap ≠ 0 by omega]) (cL.ptr, 24 * cL.cap)
+        (by unfold Buf.block; simp [show cL.cap ≠ 0 by omega])
+      have h1 := (inRange_iff hbL.2.2.2.2.1).mp hbL.2.2.2.1
+      have h2 := (inRange_iff hbP.2.2.2.2.1).mp hbP.2.2.2.1
+      rw [← he] at h2
+      unfold Apart at hap
+      simp only at hap
+      omega
+
+/-- **A slot after a buffer's bytes is a new region** of `B` (its last, born), apart from the regions every
+cut has. -/
+theorem slot_fresh (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
+    {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) (hfx : Fixed m0 48 g')
+    (hrs : ∀ r < p, ∀ q, B.rs[r]? = some q → q ∈ fixedRs) {σ : RtState} {d : MachineData} {c : Buf}
+    {xs : List UInt8} (hc : BufOk σ0 bP bL m0 σ d c xs) (hl : xs.length + 24 ≤ 24 * c.cap)
+    (hb : (B.regions g')[p]? = some (c.ptr + BitVec.ofNat 64 xs.length, 24)) :
+    Fresh2 m0 d (Out σ0 bP bL S m0) B g' p := by
+  have hb0 := hc.blk (i := 0) (by omega)
+  have hnw := hb0.2.2.2.2.1
+  have hbyte : ∀ i < 24, ((σX σ0 bP bL).own (c.ptr + BitVec.ofNat 64 xs.length + BitVec.ofNat 64 i) ∨
+      Unm m0 (c.ptr + BitVec.ofNat 64 xs.length + BitVec.ofNat 64 i)) ∧
+      (d.dmem.get? (c.ptr + BitVec.ofNat 64 xs.length + BitVec.ofNat 64 i)).isSome := fun i hi => by
+    rw [addr_add]
+    have := hc.blk (i := xs.length + i) (by omega)
+    exact ⟨this.1, this.2.2.2.2.2⟩
+  refine fresh2_new hlen hborn hb (fun i hi => (hbyte i hi).2)
+    (by show _ + 24 ≤ 2 ^ 64; rw [toNat_add_ofNat _ _ (by omega)]; omega) (fun r2 b2 n2 hne hb2 _ => ?_)
+    fun i hi => ?_
+  · have hr2 : r2 < p := by
+      have := regions_lt (B := B.toCut) hb2
+      omega
+    have hb2' := hb2
+    rw [Cut.regions_get] at hb2'
+    obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hb2'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    have hqf := hrs r2 hr2 q hq
+    have hn2 : 0 < q.2 := by
+      simp only [fixedRs, List.mem_cons, List.not_mem_nil, or_false] at hqf
+      rcases hqf with rfl | rfl | rfl | rfl <;> decide
+    exact apart_of_new (by decide) (fun i hi => (hbyte i hi).1) hn2 fun i hi =>
+      let hm := region_mine (k := 0) (c := B) (d := d) hpre hS hfx hb2 (fun q' hq' => hrs r2 hr2 q' hq') hi
+      ⟨hm.1, hm.not_x⟩
+  · rcases (hbyte i hi).1 with h | h
+    · exact .inl (.inl h)
+    · exact .inr (Option.isNone_iff_eq_none.mp h)
+
+/-- A byte of a region every cut has, which the cut's dirty ranges miss, is as at the entry. -/
+theorem fixed_kept (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {k : Nat} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) c P g st) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hb : (c.regions g)[r]? = some (b, n)) (hq : ∀ q, c.rs[r]? = some q → q ∈ fixedRs)
+    (hav : avoid c.toCut r 0 n c.dirty = true) {i : Nat} (hi : i < n) :
+    st.data.dmem.get? (b + BitVec.ofNat 64 i) = m0.dmem.get? (b + BitVec.ofNat 64 i) := by
+  have hm := region_mine (k := k) (c := c) (d := st.data) hpre hS hA.fixed hb hq hi
+  refine hA.frame _ fun h => ?_
+  rcases h with h | h | h | h
+  · exact not_inLim hA.wf hb le_rfl hav (Nat.zero_le _) hi h
+  · exact hm.not_hp h
+  · exact hm.2 h
+  · exact hm.not_unm h
+
+omit [Host] in
+/-- **A leaf's copy**: the 24 bytes of region `rd` hold the words loaded from region `rs`, whose bytes
+are those at `a` in `d0`. -/
+theorem moved_bytes [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {rs rd : Nat} {b : BitVec 64} (hb : env.regions[rd]? = some (b, 24))
+    (hw : ∀ j < 3, ∀ t < 8, findWrite rd (8 * j + t) Sy.mem = some (.load rs (8 * j) 8, t))
+    {d0 : DataMem} {a : BitVec 64}
+    (hsrc : ∀ i < 24, env.mem0.get? (env.base rs + BitVec.ofNat 64 i) = d0.get? (a + BitVec.ofNat 64 i)) :
+    BytesAt m.dmem b (NativeRustcX64.bytesOf d0 a 24) := by
+  intro i hi
+  simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hi
+  rw [hm.mem rd b 24 hb i hi]
+  unfold memByte
+  obtain ⟨j, t, ht, rfl⟩ : ∃ j t, t < 8 ∧ i = 8 * j + t := ⟨i / 8, i % 8, by omega, by omega⟩
+  rw [hw j (by omega) t ht]
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, Sym.eval]
+  rw [byteOf_load ht le_rfl, hsrc _ hi]
+
 
 end
 
