@@ -53,7 +53,7 @@ def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
     (∃ cs : List Claim, Tiles T c job.tasks cs ∧ ∃ d σ' lines', Same d (runClaims eff cs m.dmem) ∧
       SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
         InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
-        (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' q)) ∧
+        (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
       RtStep rt T tbs dtpoff σ lines σ' lines' m st.data) ∧
     Saved m st.data ∧ st.data.df = false
 
@@ -293,7 +293,7 @@ theorem drainDone_post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
       ((∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ O cs π ∧ Same d (runClaims eff π m.dmem) ∧
         SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
           InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
-          (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' q)) ∧
+          (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
         RtStep rt T tbs dtpoff σ lines σ' lines' m st.data) ∧
       Saved m st.data ∧ st.data.df = false) :=
   let ⟨g1, g2, ⟨cs, ht, d, σ', lines', hs, hso, hst⟩, g4, g5⟩ := h
