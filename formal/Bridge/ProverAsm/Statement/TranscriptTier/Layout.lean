@@ -86,6 +86,13 @@ def reserveSym : Label :=
 def panicCountLabel : Label :=
   "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
 
+/-- `GLOBAL_PANIC_COUNT`'s address. -/
+abbrev panicCountAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! panicCountLabel).toBitVec
+
+/-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
+def NoPanics [Kraken.Labels] (d : DataMem) : Prop :=
+  ∃ v, ProverAsm.Runtime.WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
+
 /-- Byte length of the Keccak-f[1600] round constants (`Keccak.rcBytes`). -/
 abbrev rcSize : Nat := 192
 

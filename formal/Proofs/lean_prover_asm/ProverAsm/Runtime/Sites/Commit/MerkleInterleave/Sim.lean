@@ -8,8 +8,9 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Linearize
 The machine instance of the Merkle sink. A claim's steps run on the shared memory and the claim's
 own state (its registers and stack across an atomic: the task's place in its absorb, the
 `fetch_add`'s result), `steps c : List (D × L → D × L)` from `l0 c`; an interleaving runs each step
-on the memory and its own claim's state (`runLocal`). `LinearizableL` is `Linearizable` in that
-shape (the pool contract's claim-local form, stated here until it lands in `Claims.lean`).
+on the memory and its own claim's state (`liftStep`, `workerSteps`), as the pool contract's
+`Linearizable` states. The model itself, with no claim-local state, is linearizable up to
+equality (`model_linearizable`).
 
 The machine's step of task `t` of claim `c` (`cstep c t`) is the code of an absorb from one atomic
 to the next, a contract of the absorb's machine proof. `Rep (d, ls) x` represents the model's
@@ -30,89 +31,6 @@ namespace ProverAsm.Runtime
 
 @[expose] public section
 
-/-! ## The claim-local form of the pool's contract -/
-
-deriving instance DecidableEq for Claim
-
-section Local
-
-variable {D L : Type}
-
-/-- Claim `c`'s step on the memory and the claims' states: its own state only. -/
-def liftL (c : Claim) (f : D × L → D × L) (m : D × (Claim → L)) : D × (Claim → L) :=
-  ((f (m.1, m.2 c)).1, fun c' ↦ if c' = c then (f (m.1, m.2 c)).2 else m.2 c')
-
-/-- An interleaving's run: each step on the memory and its claim's state. -/
-def runLocal : List (Claim × (D × L → D × L)) → D × (Claim → L) → D × (Claim → L)
-  | [], m => m
-  | (c, f) :: ι, m => runLocal ι (liftL c f m)
-
-/-- The steps of each of `T` workers, given the tiling `cs`, each with its claim. -/
-def workerStepsL (steps : Claim → List (D × L → D × L)) (T : Nat) (cs : List Claim) :
-    List (List (Claim × (D × L → D × L))) :=
-  (List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap fun c ↦ (steps c).map (c, ·)
-
-/-- **A linearizable job, with claim-local state**: each claim's steps from its initial state are
-its effect on memory, and every interleaving of the workers' steps, for every tiling, ends, up to
-`Same`, where the whole claims in some order end. -/
-def LinearizableL (Pre : D → Prop) (Same : D → D → Prop) (steps : Claim → List (D × L → D × L))
-    (l0 : Claim → L) (eff : Claim → D → D) (T : Nat) : Prop :=
-  (∀ c d, (runSteps (steps c) (d, l0 c)).1 = eff c d) ∧
-    ∀ c n cs, Tiles T c n cs → ∀ ι, Interleaving (workerStepsL steps T cs) ι → ∀ d, Pre d →
-      ∃ π, π.Perm cs ∧ Same (runLocal ι (d, l0)).1 (runClaims eff π d)
-
-theorem runLocal_append (ι ι' : List (Claim × (D × L → D × L))) (m : D × (Claim → L)) :
-    runLocal (ι ++ ι') m = runLocal ι' (runLocal ι m) := by
-  induction ι generalizing m with
-  | nil => rfl
-  | cons p ι ih => obtain ⟨c, f⟩ := p; exact ih _
-
-/-- A claim's lifted steps run its steps on its own state and leave the others'. -/
-theorem runLocal_claim (c : Claim) : ∀ (fs : List (D × L → D × L)) (m : D × (Claim → L)),
-    runLocal (fs.map (c, ·)) m =
-      ((runSteps fs (m.1, m.2 c)).1, fun c' ↦ if c' = c then (runSteps fs (m.1, m.2 c)).2 else m.2 c')
-  | [], m => by
-    refine Prod.ext rfl (funext fun c' ↦ ?_)
-    show m.2 c' = _
-    by_cases h : c' = c
-    · subst h; simp [runSteps]
-    · simp [h]
-  | f :: fs, m => by
-    rw [List.map_cons, runLocal, runLocal_claim c fs (liftL c f m)]
-    have e : ((liftL c f m).1, (liftL c f m).2 c) = f (m.1, m.2 c) := by simp [liftL]
-    refine Prod.ext (by simp only [runSteps, e]) (funext fun c' ↦ ?_)
-    by_cases h : c' = c
-    · subst h; simp only [ite_true, runSteps, e]
-    · simp [liftL, h]
-
-/-- Distinct claims run whole from their initial states are their effects. -/
-theorem runLocal_claims {steps : Claim → List (D × L → D × L)} {l0 : Claim → L}
-    {eff : Claim → D → D} (h : ∀ c d, (runSteps (steps c) (d, l0 c)).1 = eff c d) :
-    ∀ (π : List Claim) (d : D) (ls : Claim → L), π.Nodup → (∀ c ∈ π, ls c = l0 c) →
-      (runLocal (π.flatMap fun c ↦ (steps c).map (c, ·)) (d, ls)).1 = runClaims eff π d
-  | [], _, _, _, _ => rfl
-  | c :: π, d, ls, hnd, hls => by
-    rw [List.flatMap_cons, runLocal_append, runLocal_claim]
-    obtain ⟨hc, hnd⟩ := List.nodup_cons.mp hnd
-    dsimp only
-    rw [show ls c = l0 c from hls c List.mem_cons_self, h, runClaims]
-    refine runLocal_claims h π _ _ hnd fun c' hc' ↦ ?_
-    have hne : c' ≠ c := fun e ↦ hc (e ▸ hc')
-    simp only [hne, ite_false]
-    exact hls c' (List.mem_cons_of_mem _ hc')
-
-/-- The claims of a tiling are distinct. -/
-theorem Tiles.nodup {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) : cs.Nodup := by
-  induction cs generalizing c with
-  | nil => exact List.nodup_nil
-  | cons k ks ih =>
-    obtain ⟨hs, hlt, -, -, ht⟩ := h
-    refine List.nodup_cons.mpr ⟨fun hk ↦ ?_, ih ht⟩
-    have := ht.start_le k hk
-    omega
-
-end Local
-
 /-- The labels of an interleaving: the map of an interleaving is an interleaving of the maps. -/
 theorem Interleaving.map_of {α β : Type} {f : α → β} {ls : List (List α)} {ι : List α}
     (h : Interleaving ls ι) : Interleaving (ls.map (List.map f)) (ι.map f) := by
@@ -131,10 +49,10 @@ namespace Ctx
 variable {cx : Ctx}
 
 /-- A linearizable job stays linearizable up to a weaker relation. -/
-theorem LinearizableL.mono {D L : Type} {Pre : D → Prop} {Same Same' : D → D → Prop}
+theorem linearizable_mono {D L : Type} {Pre : D → Prop} {Same Same' : D → D → Prop}
     {steps : Claim → List (D × L → D × L)} {l0 : Claim → L} {eff : Claim → D → D} {T : Nat}
-    (h : LinearizableL Pre Same steps l0 eff T) (hs : ∀ a b, Same a b → Same' a b) :
-    LinearizableL Pre Same' steps l0 eff T :=
+    (h : Linearizable Pre Same steps l0 eff T) (hs : ∀ a b, Same a b → Same' a b) :
+    Linearizable Pre Same' steps l0 eff T :=
   ⟨h.1, fun c n cs ht ι hι d hd ↦ by
     obtain ⟨π, hp, h'⟩ := h.2 c n cs ht ι hι d hd
     exact ⟨π, hp, hs _ _ h'⟩⟩
@@ -189,7 +107,7 @@ def mStepsL (cstep : Claim → Nat → D × L → D × L) (first : Nat) (c : Cla
 /-- Each machine step simulates the model's, under `Rep` of the memory and the claims' states. -/
 def SimulatesL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop)
     (cstep : Claim → Nat → D × L → D × L) : Prop :=
-  Simulates cx Rep (fun a : Claim × Nat ↦ a.2) fun a ↦ liftL a.1 (cstep a.1 a.2)
+  Simulates cx Rep (fun a : Claim × Nat ↦ a.2) fun a ↦ liftStep a.1 (cstep a.1 a.2)
 
 /-- A dispatch's start, on the machine: the memory, with the claims' initial states, represents
 one. -/
@@ -210,18 +128,19 @@ theorem ReadsConfL.same {A : Type} {Rep : D × (Claim → L) → Conf → Prop} 
   exact h a b la lb x hx hy
 
 /-- An interleaving's run is the lifted steps' fold. -/
-theorem runLocal_eq_foldl (cstep : Claim → Nat → D × L → D × L) :
+theorem runSteps_eq_foldl (cstep : Claim → Nat → D × L → D × L) :
     ∀ (ι : List (Claim × Nat)) (m : D × (Claim → L)),
-      runLocal (ι.map fun a ↦ (a.1, cstep a.1 a.2)) m =
-        ι.foldl (fun m a ↦ liftL a.1 (cstep a.1 a.2) m) m
+      runSteps (ι.map fun a ↦ liftStep a.1 (cstep a.1 a.2)) m =
+        ι.foldl (fun m a ↦ liftStep a.1 (cstep a.1 a.2) m) m
   | [], _ => rfl
-  | _ :: ι, _ => runLocal_eq_foldl cstep ι _
+  | _ :: ι, _ => runSteps_eq_foldl cstep ι _
 
 /-- The claims' labels, each with its claim. -/
 def claimPairs (first : Nat) (c : Claim) : List (Claim × Nat) := (claimLabels first c).map (c, ·)
 
 theorem claimPairs_map (cstep : Claim → Nat → D × L → D × L) (first : Nat) (c : Claim) :
-    (claimPairs first c).map (fun a ↦ (a.1, cstep a.1 a.2)) = (mStepsL cstep first c).map (c, ·) := by
+    (claimPairs first c).map (fun a ↦ liftStep a.1 (cstep a.1 a.2)) =
+      (mStepsL cstep first c).map (liftStep c) := by
   simp [claimPairs, mStepsL, Function.comp_def]
 
 theorem claimPairs_snd (first : Nat) (c : Claim) : (claimPairs first c).map Prod.snd = claimLabels first c := by
@@ -231,8 +150,8 @@ theorem claimPairs_snd (first : Nat) (c : Claim) : (claimPairs first c).map Prod
 theorem runClaims_mStepsL {cstep : Claim → Nat → D × L → D × L}
     {l0 : Claim → L} (first : Nat) {cs : List Claim} (hnd : cs.Nodup) (d : D) :
     runClaims (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) cs d =
-      ((cs.flatMap (claimPairs first)).foldl (fun m a ↦ liftL a.1 (cstep a.1 a.2) m) (d, l0)).1 := by
-  rw [← runLocal_claims (fun _ _ ↦ rfl) cs d l0 hnd fun _ _ ↦ rfl, ← runLocal_eq_foldl,
+      ((cs.flatMap (claimPairs first)).foldl (fun m a ↦ liftStep a.1 (cstep a.1 a.2) m) (d, l0)).1 := by
+  rw [← runSteps_flatMap (fun _ _ ↦ rfl) cs d l0 hnd fun _ _ ↦ rfl, ← runSteps_eq_foldl,
     List.map_flatMap]
   simp only [claimPairs_map]
 
@@ -242,13 +161,13 @@ memory that represents the same configuration as the claims run whole in index o
 theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
     {cstep : Claim → Nat → D × L → D × L} (hs : SimulatesL cx Rep cstep) (l0 : Claim → L)
     (first T : Nat) :
-    LinearizableL (MPreL cx Rep l0) (SameConfL Rep) (mStepsL cstep first) l0
+    Linearizable (MPreL cx Rep l0) (SameConfL Rep) (mStepsL cstep first) l0
       (fun c d ↦ (runSteps (mStepsL cstep first c) (d, l0 c)).1) T := by
   refine ⟨fun _ _ ↦ rfl, fun c n cs ht ι hι d ⟨x, hx, hpre⟩ ↦ ⟨cs, List.Perm.refl cs, ?_⟩⟩
-  have hw : workerStepsL (mStepsL cstep first) T cs =
+  have hw : workerSteps (mStepsL cstep first) T cs =
       ((List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap (claimPairs first)).map
-        (List.map fun a ↦ (a.1, cstep a.1 a.2)) := by
-    simp only [workerStepsL, List.map_map, Function.comp_def, List.map_flatMap, claimPairs_map]
+        (List.map fun a ↦ liftStep a.1 (cstep a.1 a.2)) := by
+    simp only [workerSteps, List.map_map, Function.comp_def, List.map_flatMap, claimPairs_map]
   rw [hw] at hι
   obtain ⟨ι', hι', rfl⟩ := Interleaving.of_map _ hι
   -- The labels of the interleaving are an interleaving of the workers' labels.
@@ -259,7 +178,7 @@ theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop}
     simp only [List.map_map, Function.comp_def, List.map_flatMap, claimPairs_snd]
   rw [hw2] at hι2
   have hp := labels_interleaving_perm ht hι2
-  rw [runLocal_eq_foldl, runClaims_mStepsL first ht.nodup]
+  rw [runSteps_eq_foldl, runClaims_mStepsL first ht.nodup]
   have h1 := sim_run hs ι' (d, l0) x hx
   have h2 := sim_run hs (cs.flatMap (claimPairs first)) (d, l0) x hx
   rw [List.map_flatMap] at h2
@@ -285,6 +204,28 @@ theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop}
   simp only [claimPairs_snd] at h1 h2
   rw [runLabels_perm_conf hpre hp' fun t ↦ by rw [hp'.count_eq]; exact tiling_count ht t] at h1
   exact habs _ _ _ _ _ h1 h2
+
+/-- **The deep pass's absorbs are linearizable** (`Linearize.lean`'s `interleaving_eq` as the pool
+contract states it): the model's steps, with no claim-local state, from a dispatch's start, every
+interleaving ending in the configuration of the claims run whole in index order. -/
+theorem model_linearizable (first T : Nat) :
+    Linearizable (fun x : Conf ↦ cx.Pre x) Eq
+      (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first) (fun _ ↦ ())
+      (fun c d ↦ (runSteps (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first c)
+        (d, ())).1) T := by
+  have hs : SimulatesL cx (fun m x ↦ m.1 = x) fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2) :=
+    fun _ _ _ h ↦ by subst h; rfl
+  -- `MPreL` of this representation is `Pre`.
+  have hP : MPreL cx (fun m x ↦ m.1 = x) (fun _ : Claim ↦ ()) = fun x ↦ cx.Pre x := by
+    funext x; apply propext
+    constructor
+    · rintro ⟨y, h, hy⟩
+      have e : x = y := h
+      subst e; exact hy
+    · intro h; exact ⟨x, rfl, h⟩
+  have h := sim_linearizableL hs (fun _ ↦ ()) first T
+  rw [hP] at h
+  exact linearizable_mono h fun _ _ ⟨_, _, _, ha, hb⟩ ↦ ha.trans hb.symm
 
 end Local
 
