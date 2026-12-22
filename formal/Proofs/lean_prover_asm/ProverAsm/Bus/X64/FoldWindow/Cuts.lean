@@ -165,8 +165,8 @@ def alignC : List (Sym × Nat) := [alignFact 3 32, alignFact 4 32, alignFact 5 3
 /-- The words every cut of the loops keeps: the next slot's address at 48 (ghost 32), the fold's
 environment at 56, the rows' end at 64, the scalars left at 80 (33), the runs' end at 88. -/
 def loopW : List Write :=
-  [⟨0, 48, 8, .var 32⟩, ⟨0, 56, 8, .ptr 8 0⟩, ⟨0, 64, 8, .bin .add .W64 (.bin .shr .W64 (.var 2) (.lit 2)) (.var 4)⟩,
-    ⟨0, 88, 8, .bin .add .W64 (.bin .shl .W64 onesN (.lit 4)) onesP⟩]
+  [⟨0, 48, 8, .var 32⟩, ⟨0, 56, 8, .ptr 8 0⟩, ⟨0, 64, 8, .bin .add .W64 (.var 4) (.bin .shr .W64 (.var 2) (.lit 2))⟩,
+    ⟨0, 88, 8, .bin .add .W64 onesP (.bin .shl .W64 onesN (.lit 4))⟩]
 
 /-- The rows' end. -/
 def endS : Sym := .bin .add .W64 (.bin .shr .W64 (.var 2) (.lit 2)) (.var 4)
