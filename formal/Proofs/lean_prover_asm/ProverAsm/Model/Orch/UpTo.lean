@@ -77,7 +77,7 @@ structure Stages (C : Callees T) (logBytecode : Nat) (program : T.Program) (w : 
     (W : LeanVM.Prover.Witness) (ρ : Nat) (busOf : BusResult → BusProof) : Prop where
   logMem : w.logMem = W.layout.logMemory
   rows : w.layout.rows = W.rows
-  placements : w.layout.placements = W.layout.placements
+  placements : PlacementsAgree w.layout W.layout
   mu : w.layout.shape.mu = W.layout.stackLog
   whirCommit : C.whirCommit w.q W.layout.stackLog ρ = stackWordFast W.layout.stackLog ρ W.stack
   oodSample : C.oodSample w.q W.layout.stackLog =

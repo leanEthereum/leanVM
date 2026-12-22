@@ -11,7 +11,7 @@ transcript (`proveScript`) from a witness `w` is `honestScript` of the specifica
 
 The contracts say what each callee computes, against the honest script's phase it stands for:
 
-* the witness build: the memory's log-size, the rows and the placements of `W.layout`, the stack's
+* the witness build: the memory's log-size, the rows and the placements of `W.layout` but the `q_keccak` slots' (`PlacementsAgree`), the stack's
   `2^stackLog` words;
 * `pcs::commit`'s callees: the committed matrix is `stackWordFast` of `W.stack`, and the
   out-of-domain sample `oodFast`;
@@ -73,7 +73,7 @@ structure Contracts (logBytecode : Nat) (program : T.Program) (w : Witness T)
     (W : LeanVM.Prover.Witness) (ρ : Nat) (busOf : BusResult → BusProof) : Prop where
   logMem : w.logMem = W.layout.logMemory
   rows : w.layout.rows = W.rows
-  placements : w.layout.placements = W.layout.placements
+  placements : PlacementsAgree w.layout W.layout
   mu : w.layout.shape.mu = W.layout.stackLog
   whirCommit : C.whirCommit w.q W.layout.stackLog ρ = stackWordFast W.layout.stackLog ρ W.stack
   oodSample : C.oodSample w.q W.layout.stackLog =
@@ -178,7 +178,7 @@ private theorem claimOk_public (layout : LeanVM.Protocol.Verifier.Layout) (hL : 
   · exact hok memory2 (by decide) hL.mem2
 
 private theorem forall₂_slotClaims (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
-    (μ : Nat) (hl : l.placements = layout.placements) (cs : List LeanVM.Protocol.Verifier.ColumnClaim)
+    (μ : Nat) (hl : PlacementsAgree l layout) (cs : List LeanVM.Protocol.Verifier.ColumnClaim)
     (hcs : ∀ c ∈ cs, ClaimOk layout c.column c.point) {tl : List StackClaim} {tl' : List ClaimDesc}
     (htl : List.Forall₂ (StackRel layout μ) tl tl') :
     List.Forall₂ (StackRel layout μ) (slotClaims l (cs.map ColumnClaim.ofSpec) ++ tl)
@@ -194,7 +194,7 @@ orchestration's claims (`finish_claims`) is ring switching then the WHIR opening
 script's claim descriptions. -/
 theorem tail_eq {w : Witness T}
     {W : LeanVM.Prover.Witness} {ρ : Nat} {publicInput : Digest256} {busOf : BusResult → BusProof}
-    (hpl : w.layout.placements = W.layout.placements) (hL : LayoutFacts W.layout)
+    (hpl : PlacementsAgree w.layout W.layout) (hL : LayoutFacts W.layout)
     (hbc : ∀ b, (busOf b).claims = b.claims.map ColumnClaim.ofSpec)
     (hopen : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
       ∀ point slices, C.openBatch W.layout.stackLog ρ w.q points
@@ -235,7 +235,7 @@ theorem tail_eq {w : Witness T}
   unfold pcsOpen Opening.intoPcsClaims openingOf finishClaims
   rw [hbc, tableColumnClaimsOf_eq W.layout ev hshape,
     bindPiClaim_eq w.layout W.layout hpl hL.mem, ← List.map_append,
-    ← List.map_append, window_eq w.layout W.layout hpl, hfilter]
+    ← List.map_append, window_eq w.layout W.layout hpl (keccakSlot_framework (by decide) : keccakSlot qkeccak = none), hfilter]
   dsimp only
   simp only [List.cons_append]
   refine hopen _ _ ?_ k.1 k.2
