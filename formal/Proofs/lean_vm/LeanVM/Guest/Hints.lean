@@ -59,7 +59,8 @@ export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup l
   randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
   sphincsLayer spTopWindows sphincsHints pcsStatementCells pcsStreamCap pcsCapMin pcsRead
   pcsClaimHints pcsNodeCells pcsSiblingCells pcsCapDepth pcsOpenedQueries PcsTie PcsTie.code
-  PcsTie.hashed pcsTieOf pcsTieAt pcsOwnerAt pcsQueryPushes pcsClimbSteps pcsCapPushes pcsLevelHints pcsMerkleHints pcsOpeningHints
+  PcsTie.hashed pcsTieOf pcsTieAt pcsOwnerAt pcsQueryPushes pcsOwnAt pcsCapNode pcsCapFlag
+  pcsCapPushes pcsLevelHints pcsMerkleHints pcsOpeningHints
   pcsStatementHints daHints climbSteps leafCells queryWindowBits capDepthOf
   openedQueries pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)

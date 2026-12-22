@@ -612,35 +612,39 @@ def pcsQueryPushes (first : Bool) (walked : Nat) (positions : List Nat) (place :
       | _ => []) ++
     (p.1.path.take hashed).map ("pcs_siblings", pcsSiblingCells ·)
 
-/-- An opening's climb in a tree of SHAKE256-320 from tree index `index` (the root `1`, a leaf of
-a depth-`d` tree at `2^d` plus its position): per level, the node's index, the node and its
-sibling; and the root. -/
-def pcsClimbSteps : Nat → LeanPcs.Digest320 → List LeanPcs.Digest320 →
-    List (Nat × LeanPcs.Digest320 × LeanPcs.Digest320) × LeanPcs.Digest320
-  | _, node, [] => ([], node)
-  | index, node, s :: ss =>
-    let parent := Id.run (if index % 2 = 0 then LeanPcs.hashPairWith (M := Id) keccakF1600 node s
-      else LeanPcs.hashPairWith (M := Id) keccakF1600 s node)
-    let (steps, root) := pcsClimbSteps (index / 2) parent ss
-    ((index, node, s) :: steps, root)
+/-- An opening's node `k` levels above its leaf, in the tree of SHAKE256-320: its leaf's digest,
+then each parent's, the node beside its sibling by the position's bit. -/
+def pcsOwnAt (o : LeanPcs.Opening) : Nat → LeanPcs.Digest320
+  | 0 => Id.run (LeanPcs.hashLeafWith (M := Id) keccakF1600 o.leaf)
+  | k + 1 =>
+    Id.run (if o.leafIndex / 2 ^ k % 2 = 0
+      then LeanPcs.hashPairWith (M := Id) keccakF1600 (pcsOwnAt o k) (o.path.getD k default)
+      else LeanPcs.hashPairWith (M := Id) keccakF1600 (o.path.getD k default) (pcsOwnAt o k))
+
+/-- **The cap's node** `i` of the level `k` above the leaves, of a tree of `depth` levels, as the
+openings `opened` determine it: from the first opening whose path passes through its parent, that
+opening's own node there or its sibling; zero if no path does; the root at the top. -/
+def pcsCapNode (depth : Nat) (opened : List LeanPcs.Opening) (k i : Nat) : LeanPcs.Digest320 :=
+  match opened.find? fun o ↦ o.leafIndex / 2 ^ (k + 1) = i / 2 with
+  | some o =>
+    if k < depth then (if o.leafIndex / 2 ^ k = i then pcsOwnAt o k else o.path.getD k default)
+    else pcsOwnAt o depth
+  | none => default
+
+/-- **The cap's flag** of node `i` of the level `k` above the leaves: a path passes through it. -/
+def pcsCapFlag (opened : List LeanPcs.Opening) (k i : Nat) : Bool :=
+  opened.any fun o ↦ o.leafIndex / 2 ^ k == i
 
 /-- A level's cap pushes, from its tree's depth and its opened queries' openings
-(`pcs_cap_hints`): the cap's nodes by index from the root's, zero where no path reaches
-(`pcs_caps`), and a flag per index below the root's, `1` at each node a path climbs through
-(`pcs_cap_active`). -/
+(`pcs_cap_hints`): the cap's nodes (`pcsCapNode`), the root then each level below it down to the
+cap's depth, a level's nodes by index (`pcs_caps`), and the flags of the levels below the root, in
+the same order (`pcs_cap_active`, `pcsCapFlag`). -/
 def pcsCapPushes (depth : Nat) (opened : List LeanPcs.Opening) : List (String × Entry) :=
   let capDepth := pcsCapDepth depth
-  let climbs := opened.map fun o ↦ pcsClimbSteps (2 ^ depth + o.leafIndex)
-    (Id.run (LeanPcs.hashLeafWith (M := Id) keccakF1600 o.leaf)) o.path
-  let capSteps := climbs.flatMap fun c ↦ c.1.drop (depth - capDepth)
-  let nodes := capSteps.foldl (fun (a : Array LeanPcs.Digest320) step ↦
-      (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
-    (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 5 0))
-  let nodes := climbs.foldl (fun (a : Array LeanPcs.Digest320) c ↦ a.set! 1 c.2) nodes
-  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! step.1 1)
-    (Array.replicate (2 * 2 ^ capDepth) 0)
-  [("pcs_caps", (nodes.toList.drop 1).flatMap pcsNodeCells),
-    ("pcs_cap_active", active.toList.drop 2)]
+  [("pcs_caps", (List.range (capDepth + 1)).flatMap fun c ↦
+      (List.range (2 ^ c)).flatMap fun i ↦ pcsNodeCells (pcsCapNode depth opened (depth - c) i)),
+    ("pcs_cap_active", (List.range' 1 capDepth).flatMap fun c ↦
+      (List.range (2 ^ c)).map fun i ↦ if pcsCapFlag opened (depth - c) i then 1 else 0)]
 
 /-- One level's Merkle hints, from whether it is level `0` and its queries' openings, as the guest
 walks them (`pcs_tree`): the cap's pushes (`pcsCapPushes`), then each query's in position order
