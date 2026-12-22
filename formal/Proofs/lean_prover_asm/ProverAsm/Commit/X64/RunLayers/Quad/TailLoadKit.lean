@@ -260,7 +260,7 @@ theorem to_1043 (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
 /-- What a load's step reaches. -/
 def AfterL (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (k' : Nat)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  (∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k') (PL S a m0 s k') g' st ∧ g' 41 = g 41) ∨
+  (k' < 8 ∧ ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k') (PL S a m0 s k') g' st ∧ g' 41 = g 41) ∨
     (∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c1043 s) (P1043 S a m0 s) g' st ∧ g' 41 = g 41)
 
 /-- **A load's walk**: its leaves refuted for the counts `R`, or `ldLive`'s: the `memcpy` of the next
@@ -314,7 +314,7 @@ theorem ld_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
     obtain ⟨hk8, hev, hodd, hlanes, hsrc, hlen, hpos, hle⟩ := hN (hnot hdn)
     refine (to_cL hmc hSm h hS hA hb hR hnout hd' hm hpc hok (List.all_eq_true.mpr hcov) hkN
       (hB (hnot hdn)) hrsp hrdi hrsi hrdx (fun t ht u hu => hz t ht u hu) ht hrows hk8 hev hodd
-      hlanes hsrc hlen hpos hle).mono fun _ h => .inl h
+      hlanes hsrc hlen hpos hle).mono fun _ h => .inl ⟨hk8, h⟩
   · rw [hst] at hpc
     obtain ⟨hcn, hlanes⟩ := hE (hnot hde)
     exact .done _ (.inr (to_1043 h hS hA hb hG hR hd hm hpc hok (List.all_eq_true.mpr hcov) hkE ht
