@@ -323,8 +323,8 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
     (hc : CountsApart C.tot C.seg C.K C.P cell) (hnw : CountsNoWrap C) (vt : BitVec 64)
     (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C)
-      C.J Ready (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq := by
-  intro c ⟨hcs, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+      C.J Ready (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq (fun _ ↦ []) := by
+  intro c ⟨hcs, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   refine (trampoline_run hp hc hnw hS hcs hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
       ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
@@ -335,7 +335,8 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
     simp only [regionsEff, ProverAsm.Runtime.loopEff]
     exact (tasks_regions hc).foldl_writes c.start _ m.dmem p fun ⟨_, _, _, hr⟩ ↦
       hp (Or.inl (J_of_region hr))
-  exact ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff
+  exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
+    fun _ h ↦ (nomatch h)⟩
 
 end
 
