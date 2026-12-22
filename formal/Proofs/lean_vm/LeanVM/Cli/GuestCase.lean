@@ -205,8 +205,9 @@ def caseR : R Case := do
 
 /-! ## The streams of raw leanPCS statements
 
-`honestPushes` pushes a stub (`pcs_statement_stub`) for a raw leanPCS statement, not the hints of its
-openings' verification, so those streams are not compared yet. -/
+`honestPushes` pushes the hints of a raw leanPCS statement's openings (`pcsStatementHints`) in the
+order of the guest's `pcs_*` functions, which are not final, so those streams are not compared
+yet. -/
 
 /-- Whether the case's raw leanPCS statements' streams are left uncompared. -/
 def Case.pcsStreamsPending (c : Case) : Bool :=
@@ -216,7 +217,7 @@ def Case.pcsStreamsPending (c : Case) : Bool :=
 /-- The streams only a raw leanPCS statement's verification pops, in `honestPushes` and in the Rust
 (`lean_pcs_hints`). `merkle_slots` is also a child's: the cases with raw statements have no child. -/
 def pcsStreams : List String :=
-  ["pcs_statement_stub", "pcs_claims", "pcs_n", "pcs_root", "pcs_elem", "pcs_stream", "pcs_rows",
+  ["pcs_claims", "pcs_n", "pcs_root", "pcs_elem", "pcs_stream", "pcs_rows", "pcs_owners",
     "pcs_siblings", "pcs_caps", "pcs_cap_active", "merkle_slots"]
 
 /-- The streams of `c` to compare: all, but those of its raw leanPCS statements while pending. -/

@@ -1546,6 +1546,16 @@ bakes as `AGG_SEED_*`. -/
 #guard claimListDigest LeanSphincsClaim.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard claimListDigest pcsStatementBytes NodeVectors.pcs = NodeVectors.pcsListDigest
 #guard NodeVectors.pcs.head?.map LeanVM.Guest.Prover.pcsStatementCells = some NodeVectors.pcsCells
+
+/- A leanPCS level's walk, six levels below the cap, at the positions `5, 5, 6, 40, 300, 301`: the
+ties' numbers, the hashed levels, and the owners of the three paths that part below the cap. -/
+#guard (List.range 6).map (fun j ↦ (LeanVM.Guest.Prover.pcsTieAt 6 [5, 5, 6, 40, 300, 301] j).code) =
+  [0, 2, 7, 3, 1, 8]
+#guard (List.range 6).map (fun j ↦
+    (LeanVM.Guest.Prover.pcsTieAt 6 [5, 5, 6, 40, 300, 301] j).hashed 6) = [6, 0, 1, 5, 6, 0]
+#guard [(1, 2), (5, 3), (0, 5)].map (fun (t, j) ↦
+    LeanVM.Guest.Prover.pcsOwnerAt 6 [5, 5, 6, 40, 300, 301] t j) = [0, 0, 4]
+#guard (List.range 12).map LeanVM.Guest.Prover.pcsCapDepth = [2, 2, 2, 3, 4, 5, 6, 7, 2, 3, 4, 5]
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 

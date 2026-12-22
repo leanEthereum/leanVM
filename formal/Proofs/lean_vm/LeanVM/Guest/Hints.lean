@@ -57,7 +57,10 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup lxWindow count
   cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
   randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
-  sphincsLayer spTopWindows sphincsHints pcsStatementCells pcsStatementHints daHints climbSteps leafCells queryWindowBits capDepthOf
+  sphincsLayer spTopWindows sphincsHints pcsStatementCells pcsStreamCap pcsCapMin pcsRead
+  pcsClaimHints pcsNodeCells pcsSiblingCells pcsCapDepth pcsOpenedQueries PcsTie PcsTie.code
+  PcsTie.hashed pcsTieOf pcsTieAt pcsOwnerAt pcsQueryPushes pcsClimbSteps pcsCapPushes pcsLevelHints pcsMerkleHints pcsOpeningHints
+  pcsStatementHints daHints climbSteps leafCells queryWindowBits capDepthOf
   openedQueries pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)
 
@@ -161,7 +164,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.1) ++
+    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.2) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,

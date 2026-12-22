@@ -21,7 +21,8 @@ blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA di
 (`daPick`). The raw signatures and the raw leanPCS statements are taken in the witness's order,
 repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
 prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
-scheme's own definitions over Keccak-f[1600].
+scheme's own definitions over Keccak-f[1600], and an opening's are what leanPCS's verifier reads of
+it (`pcsRead`).
 -/
 
 @[expose] public section
@@ -325,17 +326,6 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
     [("sp_top_q", (spTopWindows.drop 1).flatMap fun w ↦
       (List.range' 1 w.1).map fun z ↦ indexWord (spTopBits top w / 2 ^ z))]
 
-/-! ## A raw leanPCS statement -/
-
-/-- A leanPCS statement's cells in a list, `16` bytes a cell (`pcsStatementBytes`): its five 8-byte
-words as two pairs, then the last beside a zero. -/
-def pcsStatementCells (statement : LeanPcs.Statement) : Entry :=
-  cellsOfBytes (pcsStatementBytes statement)
-
-/-- A raw leanPCS statement's hints: its cells (`pcs_statement_stub`). -/
-def pcsStatementHints (statement : LeanPcs.Statement) : List (String × Entry) :=
-  [("pcs_statement_stub", pcsStatementCells statement)]
-
 /-! ## LeanDA -/
 
 /-- A blob matrix's hints: the claim's membership challenge (`da_challenge`), the blob count
@@ -504,6 +494,189 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
       queries
   | _, _ => []
 
+/-! ## A raw leanPCS statement -/
+
+/-- A leanPCS statement's cells in a list, `16` bytes a cell (`pcsStatementBytes`): its five 8-byte
+words as two pairs, then the last beside a zero. -/
+def pcsStatementCells (statement : LeanPcs.Statement) : Entry :=
+  cellsOfBytes (pcsStatementBytes statement)
+
+/-- The guest's `PCS_STREAM_CAP`: the scalars an opening sends are zero-padded to it. -/
+def pcsStreamCap : Nat := 137
+
+/-- The guest's `PCS_CAP_MIN`: the least depth of the cap of a leanPCS tree. -/
+def pcsCapMin : Nat := 2
+
+/-- **What the verifier of version 1 reads of the opening** `proof` of the claim that `bytes`
+encode: the claim's number of variables, and what its run read (`LeanPcs.verifyReadWith` over
+Keccak-f[1600], at the rate exponent `LeanPcs.versionLogInvRate`); none where `LeanPcs.verify`
+rejects. -/
+def pcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) :=
+  match LeanPcs.decodeClaim LeanPcs.versionLogInvRate bytes with
+  | none => none
+  | some ⟨shape, commitment, claim⟩ =>
+    (Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 shape commitment claim proof)).map
+      fun r ↦ (shape.n, r.2)
+
+/-- A claim's hints, from its number of variables `n` and its bytes (`LeanPcs.claimBytes`), as the
+guest reads them (`pcs_claim`): the root's five 8-byte words, each in a cell's low limb
+(`pcs_root`), then the out-of-domain value, the point's `n` coordinates and the value, an entry
+each (`pcs_elem`). -/
+def pcsClaimHints (n : Nat) (bytes : Bytes) : List (String × Entry) :=
+  ("pcs_root", (List.range 5).map fun i ↦ lowBytesWord ((bytes.drop (2 + 8 * i)).take 8)) ::
+    (List.range (n + 2)).map fun k ↦
+      ("pcs_elem", [LeanPcs.elementOfBytes ((bytes.drop (42 + 24 * k)).take 24)])
+
+/-- A node `d` of a leanPCS tree as the guest's cap holds it: `(0, d₀)`, `(d₁, d₂)`, `(d₃, d₄)`,
+each pair a cell's limbs `0` and `1`. -/
+def pcsNodeCells (d : LeanPcs.Digest320) : Entry :=
+  [E.ofLimbs 0 (K.ofLane d[0]) 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
+    E.ofLimbs (K.ofLane d[3]) (K.ofLane d[4]) 0]
+
+/-- A sibling `d` of a path as the guest hashes it (`shake_levels`): `(d₀, d₁)`, `(d₄, 0)`,
+`(d₂, d₃)`, each pair a cell's limbs `0` and `1`. -/
+def pcsSiblingCells (d : LeanPcs.Digest320) : Entry :=
+  [E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0, E.ofLimbs (K.ofLane d[4]) 0 0,
+    E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0]
+
+/-- A leanPCS level's cap depth, from its tree's depth: the least from `pcsCapMin` that leaves whole
+windows of `queryWindowBits` levels below the cap. -/
+def pcsCapDepth (depth : Nat) : Nat := pcsCapMin + (depth - pcsCapMin) % queryWindowBits
+
+/-- A level's queries with their openings, in the order of their positions, a position's queries
+in the order of their indices (a stable sort). -/
+def pcsOpenedQueries (openings : List LeanPcs.Opening) : List (LeanPcs.Opening × Nat) :=
+  openings.zipIdx.mergeSort fun a b ↦ a.1.leafIndex ≤ b.1.leafIndex
+
+/-- A walked path's tie to the path walked before it (`pcs_path`). -/
+inductive PcsTie where
+  /-- No path before it. -/
+  | first
+  /-- It parts from the path before it inside the cap. -/
+  | cap
+  /-- It is at the position of the path before it. -/
+  | same
+  /-- It parts from the path before it `d` levels below the cap's leaves. -/
+  | level (d : Nat)
+  deriving DecidableEq, Inhabited
+
+/-- The guest's number of a tie (`PCS_TIE_FIRST`, `PCS_TIE_CAP`, `PCS_TIE_SAME`,
+`PCS_TIE_LEVEL + d`). -/
+def PcsTie.code : PcsTie → Nat
+  | .first => 0
+  | .cap => 1
+  | .same => 2
+  | .level d => d + 3
+
+/-- The levels a path is hashed through from its leaf, of the `walked` levels below the cap: all
+of them, none at the position of the path before it, and up to the level where it parts from the
+path before it. -/
+def PcsTie.hashed (walked : Nat) : PcsTie → Nat
+  | .first => walked
+  | .cap => walked
+  | .same => 0
+  | .level d => walked - 1 - d
+
+/-- The tie of a path at position `q` to the path before it, at position `p ≤ q`, by the highest
+bit their positions differ in. -/
+def pcsTieOf (walked p q : Nat) : PcsTie :=
+  if p = q then .same
+  else if Nat.log2 (p ^^^ q) < walked then .level (walked - 1 - Nat.log2 (p ^^^ q))
+  else .cap
+
+/-- The tie of the path at place `j` of a level's walk, the walked paths at the positions
+`positions`, ascending. -/
+def pcsTieAt (walked : Nat) (positions : List Nat) : Nat → PcsTie
+  | 0 => .first
+  | j + 1 => pcsTieOf walked (positions.getD j 0) (positions.getD (j + 1) 0)
+
+/-- The owner of level `t` for the path at place `j` of a level's walk (`pcs_merge`): the last path
+before it hashed through more than `t` levels, as its place in the walk, `0` if none. -/
+def pcsOwnerAt (walked : Nat) (positions : List Nat) (t : Nat) : Nat → Nat
+  | 0 => 0
+  | j + 1 =>
+    if t < (pcsTieAt walked positions j).hashed walked then j else pcsOwnerAt walked positions t j
+
+/-- The pushes of the opened query at place `place` of a level's walk, at level `0` or not, the
+walked paths at the positions `positions`: the query and its tie's number (`merkle_slots`), its
+leaf's cells (`pcs_rows`), under a tie `level` the owner of the level where its hashes stop
+(`pcs_owners`), and its path's siblings through its hashed levels, an entry each
+(`pcs_siblings`). -/
+def pcsQueryPushes (first : Bool) (walked : Nat) (positions : List Nat) (place : Nat)
+    (p : LeanPcs.Opening × Nat) : List (String × Entry) :=
+  let tie := pcsTieAt walked positions place
+  let hashed := tie.hashed walked
+  [("merkle_slots", [count p.2, count tie.code]), ("pcs_rows", leafCells first p.1.leaf)] ++
+    (match tie with
+      | .level _ => [("pcs_owners", [count (pcsOwnerAt walked positions hashed place)])]
+      | _ => []) ++
+    (p.1.path.take hashed).map ("pcs_siblings", pcsSiblingCells ·)
+
+/-- An opening's climb in a tree of SHAKE256-320 from tree index `index` (the root `1`, a leaf of
+a depth-`d` tree at `2^d` plus its position): per level, the node's index, the node and its
+sibling; and the root. -/
+def pcsClimbSteps : Nat → LeanPcs.Digest320 → List LeanPcs.Digest320 →
+    List (Nat × LeanPcs.Digest320 × LeanPcs.Digest320) × LeanPcs.Digest320
+  | _, node, [] => ([], node)
+  | index, node, s :: ss =>
+    let parent := Id.run (if index % 2 = 0 then LeanPcs.hashPairWith (M := Id) keccakF1600 node s
+      else LeanPcs.hashPairWith (M := Id) keccakF1600 s node)
+    let (steps, root) := pcsClimbSteps (index / 2) parent ss
+    ((index, node, s) :: steps, root)
+
+/-- A level's cap pushes, from its tree's depth and its opened queries' openings
+(`pcs_cap_hints`): the cap's nodes by index from the root's, zero where no path reaches
+(`pcs_caps`), and a flag per index below the root's, `1` at each node a path climbs through
+(`pcs_cap_active`). -/
+def pcsCapPushes (depth : Nat) (opened : List LeanPcs.Opening) : List (String × Entry) :=
+  let capDepth := pcsCapDepth depth
+  let climbs := opened.map fun o ↦ pcsClimbSteps (2 ^ depth + o.leafIndex)
+    (Id.run (LeanPcs.hashLeafWith (M := Id) keccakF1600 o.leaf)) o.path
+  let capSteps := climbs.flatMap fun c ↦ c.1.drop (depth - capDepth)
+  let nodes := capSteps.foldl (fun (a : Array LeanPcs.Digest320) step ↦
+      (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
+    (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 5 0))
+  let nodes := climbs.foldl (fun (a : Array LeanPcs.Digest320) c ↦ a.set! 1 c.2) nodes
+  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! step.1 1)
+    (Array.replicate (2 * 2 ^ capDepth) 0)
+  [("pcs_caps", (nodes.toList.drop 1).flatMap pcsNodeCells),
+    ("pcs_cap_active", active.toList.drop 2)]
+
+/-- One level's Merkle hints, from whether it is level `0` and its queries' openings, as the guest
+walks them (`pcs_tree`): the cap's pushes (`pcsCapPushes`), then each query's in position order
+(`pcsOpenedQueries`, `pcsQueryPushes`). -/
+def pcsLevelHints (first : Bool) (openings : List LeanPcs.Opening) : List (String × Entry) :=
+  let depth := (openings.head?.map (·.path.length)).getD 0
+  let walked := depth - pcsCapDepth depth
+  let opened := pcsOpenedQueries openings
+  let positions := opened.map (·.1.leafIndex)
+  pcsCapPushes depth (opened.map (·.1)) ++
+    opened.zipIdx.flatMap fun (p, place) ↦ pcsQueryPushes first walked positions place p
+
+/-- Every level's Merkle hints of an opening, the first `first`. -/
+def pcsMerkleHints (first : Bool) : List (List LeanPcs.Opening) → List (String × Entry)
+  | openings :: rest => pcsLevelHints first openings ++ pcsMerkleHints false rest
+  | [] => []
+
+/-- One claim's hints, from its bytes and its opening (`pcs_claim_opening`): its number of variables
+above `LeanPcs.minVariables` (`pcs_n`), the claim's hints (`pcsClaimHints`), the scalars the
+verifier reads of the opening, zero-padded to `pcsStreamCap` (`pcs_stream`), and every level's
+Merkle hints (`pcsMerkleHints`). Nothing for an opening the verifier rejects. -/
+def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
+  match pcsRead bytes proof with
+  | some (n, read) =>
+    ("pcs_n", [count (n - LeanPcs.minVariables)]) :: pcsClaimHints n bytes ++
+      [("pcs_stream", read.scalars ++ List.replicate (pcsStreamCap - read.scalars.length) 0)] ++
+      pcsMerkleHints true read.openings
+  | none => []
+
+/-- A raw leanPCS statement's hints, from its claims' bytes with their openings
+(`verify_lean_pcs_statement`): the claims' count less one (`pcs_claims`), then each claim's hints
+(`pcsOpeningHints`). -/
+def pcsStatementHints (openings : List (Bytes × Proof)) : List (String × Entry) :=
+  ("pcs_claims", [count (openings.length - 1)]) ::
+    openings.flatMap fun (bytes, proof) ↦ pcsOpeningHints bytes proof
+
 /-! ## The node -/
 
 def increasing : List Nat → Bool
@@ -572,7 +745,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.1) ++
+    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.2) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta",
