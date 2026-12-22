@@ -154,6 +154,9 @@ def gE (c : Call) (j : Nat) : BitVec 64 :=
 theorem gE_low {j : Nat} (h : j < 40) : gE c j = entryG c.m0 fsz (gotLabs syms) j := by
   simp [gE, show ¬40 ≤ j by omega]
 
+theorem gE_quot {j : Nat} (h : 40 ≤ j) : gE c j = c.quots.getD (j - 40) 0 := by
+  simp [gE, h]
+
 /-- A register's ghost: the register at the entry. -/
 theorem gE_reg (r : Reg64) : gE c r.idx = reg c.m0 r :=
   (gE_low (by cases r <;> decide)).trans ((entryG_low (by cases r <;> decide)).trans

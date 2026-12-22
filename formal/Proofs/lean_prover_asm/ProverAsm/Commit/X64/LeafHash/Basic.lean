@@ -100,6 +100,176 @@ def afterMemset : Cut2 where
   labels := entry.labels
   dirty := [(0, 0, fsz)]
 
+/-- `div`'s results in RAX and RDX: ghosts `i` and `j`, the flags unknown (`step_div`). -/
+def dvS (S : SState) (i j : Nat) : SState :=
+  ((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags
+
+/-- `kept`, `min image row_bytes`: the bytes of a row a slot holds. -/
+def keptSym : Sym := .ite (.cmp .ult .W64 (.var 48) (.var 49)) (.var 48) (.var 49)
+
+/-- The rows' bytes per tile, `pt * row_bytes`. -/
+def cbSym : Sym := .bin .mul .W64 (.var 50) (.var 49)
+
+/-- The tiles: the lesser of the tiles of rows (ghosts 44 and 45, rounded up) and the tiles of
+digests (ghost 56). -/
+def ntSym : Sym :=
+  let a : Sym := .bin .sub .W64 (.bin .sub .W64 (.var 44) (.lit 18446744073709551615))
+    (.ite (.cmp .ult .W64 (.var 45) (.lit 1)) (.lit 1) (.lit 0))
+  .ite (.not (.cmp .ult .W64 a (.var 56))) (.var 56) a
+
+/-- The digests of tile `t`: `min (count - t * pt) pt`. -/
+def nrSym (t : Sym) : Sym :=
+  let d : Sym := .bin .sub .W64 (.var 8) (.bin .mul .W64 t (.var 50))
+  .ite (.cmp .ult .W64 (.var 50) d) (.var 50) d
+
+/-- The first digest of tile `t` (ghost 53). -/
+def r8Sym : Sym := .bin .mul .W64 (.var 53) (.var 50)
+
+/-- After the rows' `div`: RAX and RDX its results (ghosts 44, 45), RCX the tiles of digests
+(ghost 56), RDI the rows' bytes per tile. -/
+def cutY : Cut2 where
+  i := 106
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 44), (.rcx, .var 56), (.rdx, .var 45), (.rbx, .var 3),
+    (.rbp, .ptr 1 0), (.rsi, .var 50), (.rdi, cbSym), (.r12, .un .trunc .W32 (.var 40)),
+    (.r13, .var 50), (.r14, .var 8), (.r15, .var 2)]
+  words := ⟨0, 8, 8, .var 48⟩ :: ⟨0, 32, 8, cbSym⟩ :: ⟨0, 168, 8, .un .trunc .W32 (.var 40)⟩ ::
+    stagedWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- The words of the loop: what the code saved below `200(%rsp)` before it, the frame's, the GOT
+slots'. -/
+def loopWords : List Write :=
+  [⟨0, 8, 8, .var 48⟩, ⟨0, 32, 8, cbSym⟩, ⟨0, 56, 8, .bin .sub .W64 (.ptr 0 208) (.var 51)⟩,
+    ⟨0, 64, 8, .ptr 1 24⟩, ⟨0, 72, 8, .var 2⟩, ⟨0, 80, 8, .var 8⟩, ⟨0, 88, 8, .var 51⟩,
+    ⟨0, 96, 8, .bin .add .W64 (.lit 200)
+      (.bin .add .W64 (.ptr 0 8) (.bin .sub .W64 (.var 48) (.var 51)))⟩,
+    ⟨0, 104, 8, .bin .add .W64 (.var 4) (.bin .sub .W64 (.var 49) (.var 51))⟩,
+    ⟨0, 136, 8, .bin .add .W64 (.var 48) (.var 48)⟩, ⟨0, 144, 8, .var 50⟩, ⟨0, 152, 8, .var 3⟩,
+    ⟨0, 160, 8, .var 52⟩, ⟨0, 168, 8, .un .trunc .W32 (.var 40)⟩,
+    ⟨0, 192, 8, .bin .add .W64 (.var 49) (.var 49)⟩, ⟨0, 16, 8, .var 49⟩] ++
+    frameWords ++ gotWords 1 syms
+
+/-- **The outer loop's head**: tile `t` (ghost 53), its rows' first tails (ghosts 54, 55). -/
+def cutL : Cut2 where
+  i := 152
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rcx, cbSym), (.rdx, .var 53), (.rbx, .var 3), (.rbp, .ptr 1 24),
+    (.rsi, .var 50), (.rdi, .label "memcpy"), (.r10, .bin .add .W64 (.var 48) (.var 48)),
+    (.r11, .var 54), (.r12, .var 55), (.r13, .var 51), (.r14, .var 8), (.r15, .var 2)]
+  words := loopWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- The words of tile `t`: `t * pt * row_bytes` and `t`. -/
+def xWords : List Write :=
+  loopWords ++ [⟨0, 176, 8, .bin .mul .W64 (.var 53) cbSym⟩, ⟨0, 184, 8, .var 53⟩]
+
+/-- After the `div` of the tile's rows: RSI their count (ghost 58), R9 the tile's digests
+(ghost 62). -/
+def cutX : Cut2 where
+  i := 180
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rsi, .var 58), (.rbp, .ptr 1 24), (.rdi, .label "memcpy"),
+    (.r8, r8Sym), (.r9, .var 62), (.r10, .bin .add .W64 (.var 48) (.var 48)),
+    (.r11, .var 54), (.r12, .var 55), (.r13, .var 51), (.r14, .var 8), (.r15, .var 2)]
+  words := xWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- The tile's words once its copies start: the first row's tail, the rows' count. -/
+def rWords : List Write := ⟨0, 24, 8, .var 54⟩ :: ⟨0, 40, 8, .var 58⟩ :: xWords
+
+/-- The inner loop's words: the second row's tail, the slots in pairs (ghost 64), the slots
+(ghost 63), R8 and R9. -/
+def iWords : List Write := ⟨0, 48, 8, .var 55⟩ :: ⟨0, 200, 8, .var 64⟩ :: ⟨0, 112, 8, .var 63⟩ ::
+  ⟨0, 128, 8, r8Sym⟩ :: ⟨0, 120, 8, .var 62⟩ :: rWords
+
+/-- **The inner loop's head**: slot `2j` (RBX, ghost 61), its destination less `image` (RBP,
+ghost 59), its row's offset (R15, ghost 60). -/
+def cutI : Cut2 where
+  i := 207
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rdx, .var 48), (.rbx, .var 61), (.rbp, .var 59), (.r11, .var 54),
+    (.r12, .bin .add .W64 (.var 48) (.var 48)), (.r13, .var 51), (.r14, .label "memcpy"),
+    (.r15, .var 60)]
+  words := iWords
+  ret := 212
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- After the copy of slot `2j`. -/
+def cutM1 : Cut2 where
+  i := 212
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 61), (.rbp, .var 59),
+    (.r12, .bin .add .W64 (.var 48) (.var 48)), (.r13, .var 51), (.r14, .label "memcpy"),
+    (.r15, .var 60)]
+  words := iWords
+  ret := 219
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- After the copy of slot `2j + 1`. -/
+def cutM2 : Cut2 where
+  i := 219
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rbx, .bin .add .W64 (.lit 2) (.var 61)),
+    (.rbp, .bin .add .W64 (.bin .add .W64 (.var 48) (.var 48)) (.var 59)),
+    (.r12, .bin .add .W64 (.var 48) (.var 48)), (.r13, .var 51), (.r14, .label "memcpy"),
+    (.r15, .var 60)]
+  words := iWords
+  ret := 249
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- After the copy of the last slot, of an odd count. -/
+def cutR : Cut2 where
+  i := 249
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rbx, r8Sym), (.rbp, .var 8), (.r12, .var 55), (.r13, .ptr 1 24),
+    (.r14, .var 2), (.r15, .var 62)]
+  words := rWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- **The tile's slots filled**: the call of `hash_many_from_state_uninit` returns to 269. -/
+def cutC : Cut2 where
+  i := 257
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rsi, .var 58), (.rdx, .var 48), (.r8, r8Sym), (.r9, .var 62),
+    (.rbp, .ptr 1 24), (.r12, .var 55), (.r13, .var 51), (.r14, .var 8), (.r15, .var 2)]
+  words := rWords
+  ret := 269
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- After the tile's digests. -/
+def cutH : Cut2 where
+  i := 269
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rbx, .bin .add .W64 (.var 53) (.lit 1)), (.rbp, .ptr 1 24),
+    (.r12, .var 55), (.r13, .var 51), (.r14, .var 8), (.r15, .var 2)]
+  words := rWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- What `memcpy` may write: the tile. -/
+abbrev tileLim : List (Nat × Nat × Nat) := [(0, 208, 208 + 16384)]
+
+/-- What a walk of the loop writes: the words below the tile. -/
+abbrev wLim : List (Nat × Nat × Nat) := [(0, 0, 208)]
+
 /-! ## The call -/
 
 /-- A call of `LeafHasher::hash`: the scratch stack of `memset` and `memcpy`, the entry state. -/
