@@ -140,6 +140,10 @@ theorem Within.apart' {a b c : BitVec 64} {n m k : Nat} (h : Within a n b m) (ha
     Apart c k a n := by
   unfold Within at h; unfold Apart at *; omega
 
+theorem Within.trans {a b c : BitVec 64} {n m p : Nat} (h : Within a n b m) (h' : Within b m c p) :
+    Within a n c p := by
+  unfold Within at *; omega
+
 theorem Within.noWrap {a b : BitVec 64} {n m : Nat} (h : Within a n b m) (hb : NoWrap b m) :
     NoWrap a n := by
   unfold Within at h; unfold NoWrap at *; omega
@@ -221,12 +225,12 @@ structure Tail (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk)
 
 /-- **Each callee-saved register at the end**: pushed, or untouched since the entry and left as it
 is by the epilogue `Sx`. -/
-def Cover (F : Fr) (m0 : MachineData) (st : MachineState) (Sx : SState) : Prop :=
+@[expose] def Cover (F : Fr) (m0 : MachineData) (st : MachineState) (Sx : SState) : Prop :=
   ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ F.saved) ∨
     (st.data.regs.get64 r = m0.regs.get64 r ∧ Sx.reg r = some (.reg r))
 
 /-- The drop's end: back at the entry's return address, RSP 8 above, `Post`. -/
-def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
+@[expose] def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data
 
@@ -933,17 +937,30 @@ theorem Tail.frame_words (B : Tail F rt S σ all m0 mp d st) :
       (by rw [toNat_add_of_lt (by omega), hF]; omega)
 
 include P in
-/-- The callee-saved registers of a state that loads each pushed register from its frame slot. -/
-theorem Tail.saved_of (B : Tail F rt S σ all m0 mp d st) {rest : List Blk} {Sx : SState} {m : MachineData}
-    (hmx : Match (frameEnv m0 st.data (F.P + 8) rest) Sx m)
+/-- The callee-saved registers of a state that loads each pushed register from its frame slot, in
+the environment of a machine `mx` with the run's memory. -/
+theorem Tail.saved_of_mem (B : Tail F rt S σ all m0 mp d st) {mx : MachineData}
+    (hd : mx.dmem = st.data.dmem) {rest : List Blk} {Sx : SState} {m : MachineData}
+    (hmx : Match (frameEnv m0 mx (F.P + 8) rest) Sx m)
     (hx : ∀ x ∈ F.saved, Sx.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st Sx) :
     ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r := by
   intro r hr
   rcases hcov r hr with ⟨o, ho⟩ | ⟨hk, hs⟩
   · rw [hmx.regs _ _ (hx _ ho)]
-    exact KeccakF.load_of_wordAt ((B.frame_words V P).2 _ ho)
+    exact KeccakF.load_of_wordAt (env := frameEnv m0 mx (F.P + 8) rest) (by
+      show KeccakF.WordAt mx.dmem _ _
+      rw [hd]
+      exact (B.frame_words V P).2 _ ho)
   · rw [hmx.regs _ _ hs]
     exact hk
+
+include P in
+/-- The callee-saved registers of a state that loads each pushed register from its frame slot. -/
+theorem Tail.saved_of (B : Tail F rt S σ all m0 mp d st) {rest : List Blk} {Sx : SState} {m : MachineData}
+    (hmx : Match (frameEnv m0 st.data (F.P + 8) rest) Sx m)
+    (hx : ∀ x ∈ F.saved, Sx.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st Sx) :
+    ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r :=
+  B.saved_of_mem V P rfl hmx hx hcov
 
 include P in
 /-- **The epilogue's return**, the blocks all given back: `Done`. -/
@@ -975,16 +992,18 @@ theorem ret_done (hdk : DfKept) (B : Tail F rt S σ all m0 mp all st) {rest : Li
     exact frame_rsp (rest := rest) (F.P + 8) 8
 
 include P in
-/-- **The epilogue's tail call of `free` on the last block `b`**: `Done`. -/
-theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
-    {b : Blk} (hall : d ++ [b] = all) (B : Tail F rt S σ all m0 mp d st) {rest : List Blk}
+/-- **The epilogue's tail call of `free` on the last block `b`**, its block run in the environment of
+a machine `mx` with the run's memory: `Done`. -/
+theorem free_done_mem (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+    {b : Blk} (hall : d ++ [b] = all) (B : Tail F rt S σ all m0 mp d st) {mx : MachineData}
+    (hdx : mx.dmem = st.data.dmem) {rest : List Blk}
     {S0 SC : SState} {bC : List Directive} {kC : Nat} {e : Sym}
     (hk : bC.IsInfixAt Host.prog kC) (hx : exec bC S0 = some (SC, .jump "free"))
-    (hwf : (frameEnv m0 st.data (F.P + 8) rest).WF) (hm : Match (frameEnv m0 st.data (F.P + 8) rest) S0 st.data)
+    (hwf : (frameEnv m0 mx (F.P + 8) rest).WF) (hm : Match (frameEnv m0 mx (F.P + 8) rest) S0 st.data)
     (hmem : SC.mem = []) (hrsp : SC.reg .rsp = some (.ptr 0 ((F.P + 8 + 0 : Nat) : Int)))
     (hsv : ∀ x ∈ F.saved, SC.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st SC)
     (hrdi : SC.reg .rdi = some e)
-    (he : e.eval (frameEnv m0 st.data (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
+    (he : e.eval (frameEnv m0 mx (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
     Eventually (step1 Host.exe) (Done F rt S σ all m0) st := by
   have := V.T; have := V.top
   have hpfx : d <+: all := B.pfx
@@ -995,11 +1014,11 @@ theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
     exact fun h ↦ this.2.2 b h b List.mem_cons_self rfl
   obtain ⟨hret, -⟩ := B.frame_words V P
   obtain ⟨σ', hf0, hl0⟩ := B.frame0 V P
-  refine df_then hdk (exec_at (R := fun st' ↦ Match (frameEnv m0 st.data (F.P + 8) rest) SC st'.data ∧
-      PcOk (frameEnv m0 st.data (F.P + 8) rest) (.jump "free") (Host.addrOf (kC + bC.length)) st')
+  refine df_then hdk (exec_at (R := fun st' ↦ Match (frameEnv m0 mx (F.P + 8) rest) SC st'.data ∧
+      PcOk (frameEnv m0 mx (F.P + 8) rest) (.jump "free") (Host.addrOf (kC + bC.length)) st')
     hk hx hwf (fun _ h ↦ by cases h) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
-  have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf hmem
+  have hd2 : st2.data.dmem = st.data.dmem := (hm2.dmem_eq hwf hmem).trans hdx
   have ersp : rspOf st2.data = rspOf m0 := by
     show st2.data.regs.get64 .rsp = _
     rw [hm2.regs .rsp _ hrsp]
@@ -1014,7 +1033,7 @@ theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
   refine free_call (n := b.2) hfree hpc2 hpre (hdf2.trans B.df)
     (by rw [erdi, hl0]; exact mem_eraseAll (V.live b hb) hbd)
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
-      (fun r hr ↦ (hsv3.1 r hr).trans (B.saved_of V P hm2 hsv hcov r hr))
+      (fun r hr ↦ (hsv3.1 r hr).trans (B.saved_of_mem V P hdx hm2 hsv hcov r hr))
       ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
   · rw [hpc3]
     exact retOf_congr ersp fun j hj ↦ by rw [hd2]; exact hret j hj
@@ -1030,6 +1049,20 @@ theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec r
     · rw [erdi] at hq
       exact ⟨b, List.mem_append_right _ List.mem_cons_self, hq⟩
   · rw [hl3, erdi, hl0, ← hall, eraseAll_concat]
+
+include P in
+/-- **The epilogue's tail call of `free` on the last block `b`**: `Done`. -/
+theorem free_done (hdk : DfKept) {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
+    {b : Blk} (hall : d ++ [b] = all) (B : Tail F rt S σ all m0 mp d st) {rest : List Blk}
+    {S0 SC : SState} {bC : List Directive} {kC : Nat} {e : Sym}
+    (hk : bC.IsInfixAt Host.prog kC) (hx : exec bC S0 = some (SC, .jump "free"))
+    (hwf : (frameEnv m0 st.data (F.P + 8) rest).WF) (hm : Match (frameEnv m0 st.data (F.P + 8) rest) S0 st.data)
+    (hmem : SC.mem = []) (hrsp : SC.reg .rsp = some (.ptr 0 ((F.P + 8 + 0 : Nat) : Int)))
+    (hsv : ∀ x ∈ F.saved, SC.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st SC)
+    (hrdi : SC.reg .rdi = some e)
+    (he : e.eval (frameEnv m0 st.data (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
+    Eventually (step1 Host.exe) (Done F rt S σ all m0) st :=
+  free_done_mem V P hdk hSf hfree hall B rfl hk hx hwf hm hmem hrsp hsv hcov hrdi he hpc
 
 end
 
