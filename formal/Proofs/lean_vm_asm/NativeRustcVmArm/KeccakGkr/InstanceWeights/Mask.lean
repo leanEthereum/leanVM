@@ -77,7 +77,7 @@ private theorem single_bit (w : BitVec 64) {b : Nat} (hb : b < 24) :
     · simp_all
   · split <;> simp [h, hl]
 
-private theorem selected_eval {L : Labels} (env : Env) (d : Nat) {b : Nat} (hb : b < 24) :
+private theorem selected_eval {L : Kraken.Labels} (env : Env) (d : Nat) {b : Nat} (hb : b < 24) :
     (selected d b).eval env =
       (if ((maskLoad.eval env).toNat % 2 ^ 24).testBit b then env.load 0 (powOff + 24 * b + d) 8 else 0) := by
   have hpow : 2 ^ b < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
@@ -91,7 +91,7 @@ private theorem selected_eval {L : Labels} (env : Env) (d : Nat) {b : Nat} (hb :
   · simp
   · simp [hne]
 
-private theorem parity_eval {L : Labels} (env : Env) (d : Nat) {n : Nat} (hn : n ≤ 12) :
+private theorem parity_eval {L : Kraken.Labels} (env : Env) (d : Nat) {n : Nat} (hn : n ≤ 12) :
     (parityExpr d 1 n).eval env ^^^ (parityExpr d 0 n).eval env =
       xorN (fun b ↦ env.load 0 (powOff + 24 * b + d) 8) ((maskLoad.eval env).toNat % 2 ^ 24) (2 * n) := by
   induction n with
@@ -102,7 +102,7 @@ private theorem parity_eval {L : Labels} (env : Env) (d : Nat) {n : Nat} (hn : n
       show 2 * (n + 1) = (2 * n + 1) + 1 by omega, xorN, xorN, ← ih (by omega)]
     ac_rfl
 
-theorem outExpr_eval {L : Labels} (env : Env) (d : Nat) :
+theorem outExpr_eval {L : Kraken.Labels} (env : Env) (d : Nat) :
     (outExpr d).eval env =
       xorOf (fun b ↦ env.load 0 (powOff + 24 * b + d) 8) ((maskLoad.eval env).toNat % 2 ^ 24) :=
   by simpa only [outExpr, Sym.eval, BinOp.apply, low_W64, ext] using parity_eval env d (Nat.le_refl 12)

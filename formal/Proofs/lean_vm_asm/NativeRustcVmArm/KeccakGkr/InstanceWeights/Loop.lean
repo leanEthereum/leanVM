@@ -19,7 +19,7 @@ abbrev input (m0 : MachineData) : BitVec 64 := m0.regs.X1.toBitVec
 abbrev result (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 abbrev scalar (m0 : MachineData) : EW := NativeRustcVm.ewOf m0.dmem (input m0)
 abbrev outs (m0 : MachineData) : List Region := [⟨result m0, 392⟩]
-abbrev ins {L : Labels} (m0 : MachineData) : List Region := [ewsRegion (input m0) 1, embedRegion]
+abbrev ins {L : Kraken.Labels} (m0 : MachineData) : List Region := [ewsRegion (input m0) 1, embedRegion]
 
 /-- The prologue's seven saved words above the locals. -/
 def slots : List (Nat × XReg) :=
@@ -50,7 +50,7 @@ end
 
 public section
 
-variable {L : Labels} {m0 st : MachineData}
+variable {L : Kraken.Labels} {m0 st : MachineData}
 
 theorem slots_le : ∀ p ∈ slots, 976 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide
 
