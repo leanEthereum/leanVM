@@ -493,6 +493,48 @@ theorem leaf0_sponge :
       rcases hx with rfl | rfl <;> rfl))
     leaf0Val_zeros (fun o ho ↦ leaf0Val_sp (by omega))
 
+private theorem leaf0_k162 :
+    (Atom.const (.n 162) (word 31 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 0) (by omega) word_padLo.symm
+
+private theorem leaf0_k163 :
+    (Atom.const (.n 163) (word 0 (2 ^ 63))).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 1) (by omega) word_closeHi.symm
+
+private theorem leaf0_k164 :
+    (Atom.const (.n 164) (word 1 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 2) (by omega) word_one.symm
+
+private theorem leaf0_k165 :
+    (Atom.const (.n 165) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 3) (by omega) word_zero.symm
+
+private theorem leaf0_k166 :
+    (Atom.const (.n 166) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 4) (by omega) word_zero.symm
+
+private theorem leaf0_k167 :
+    (Atom.const (.n 167) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 5) (by omega) word_zero.symm
+
+private theorem leaf0_k168 :
+    (Atom.const (.n 168) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
+  leaf0Val_padAt (i := 6) (by omega) word_zero.symm
+
+/-- The returned value is the address: each side evaluated alone, as the kernel compares the two
+if-chains slowly. -/
+private theorem leaf0_copy :
+    (Atom.copy (.n 440) (.n 439)).Holds rd (leaf0Val eqw query p row ws) := by
+  have h1 : leaf0Val eqw query p row ws (.n 440) = p := rfl
+  have h2 : leaf0Val eqw query p row ws (.n 439) = p := rfl
+  exact h1.trans h2.symm
+
+private theorem leaf0_dot (hws : ws.length = 64) (heqw : WordsAt rd eqw ws) :
+    ∀ a, Stmt.atom a ∈ l0DotT 0 248 (.n 0) 2 → a.Holds rd (leaf0Val eqw query p row ws) :=
+  dot_honest (eqw := .n 0) (D := 248) (n := 64) (e := fun l ↦ ws.getD l 0)
+    (ln := fun l ↦ ofK (row.getD (63 - l) 0)) (fun l hl ↦ heqw l (by omega))
+    (fun l hl ↦ leaf0Val_row (j := 63 - l) (by omega)) (fun o ho ↦ leaf0Val_dot (by omega))
+
 /-- **`pcs_leaf0`'s atoms hold at the honest frame**, where the table's words, the query's fold
 cell and the returned address do. -/
 theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
@@ -506,23 +548,20 @@ theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
   rcases ha with (((((rfl | ha) | rfl | rfl) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
   · exact leaf0_packs a ha
-  · exact leaf0Val_padAt (i := 0) (by omega) word_padLo.symm
-  · exact leaf0Val_padAt (i := 1) (by omega) word_closeHi.symm
+  · exact leaf0_k162
+  · exact leaf0_k163
   · simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact leaf0Val_padAt (i := 2) (by omega) word_one.symm
-    · exact leaf0Val_padAt (i := 3) (by omega) word_zero.symm
-    · exact leaf0Val_padAt (i := 4) (by omega) word_zero.symm
-    · exact leaf0Val_padAt (i := 5) (by omega) word_zero.symm
-    · exact leaf0Val_padAt (i := 6) (by omega) word_zero.symm
+    · exact leaf0_k164
+    · exact leaf0_k165
+    · exact leaf0_k166
+    · exact leaf0_k167
+    · exact leaf0_k168
   · exact leaf0_sponge a ha
-  · exact dot_honest (eqw := .n 0) (D := 248) (n := 64) (e := fun l ↦ ws.getD l 0)
-      (ln := fun l ↦ ofK (row.getD (63 - l) 0)) (fun l hl ↦ heqw l (by omega))
-      (fun l hl ↦ leaf0Val_row (j := 63 - l) (by omega)) (fun o ho ↦ leaf0Val_dot (by omega))
-      a ha
+  · exact leaf0_dot hws heqw a ha
   · exact hfold
   · exact hF
-  · rfl
+  · exact leaf0_copy
 
 /-- `pcs_leaf0`'s atoms are exact: its one hint is a witness. -/
 theorem leaf0A_exact {σ : Val} : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Exact rd σ := by
@@ -748,6 +787,53 @@ theorem leaf1_sponge :
       rcases hx with rfl | rfl | rfl <;> rfl))
     leaf1Val_zeros (fun o ho ↦ leaf1Val_sp (by omega))
 
+private theorem leaf1_k50 :
+    (Atom.const (.n 50) (word 31 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 0) (by omega) word_padLo.symm
+
+private theorem leaf1_k51 :
+    (Atom.const (.n 51) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 1) (by omega) word_zero.symm
+
+private theorem leaf1_k52 :
+    (Atom.const (.n 52) (word 0 (2 ^ 63))).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 2) (by omega) word_closeHi.symm
+
+private theorem leaf1_k53 :
+    (Atom.const (.n 53) (word 1 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 3) (by omega) word_one.symm
+
+private theorem leaf1_k54 :
+    (Atom.const (.n 54) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 4) (by omega) word_zero.symm
+
+private theorem leaf1_k55 :
+    (Atom.const (.n 55) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 5) (by omega) word_zero.symm
+
+private theorem leaf1_k56 :
+    (Atom.const (.n 56) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 6) (by omega) word_zero.symm
+
+private theorem leaf1_k57 :
+    (Atom.const (.n 57) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+  leaf1Val_padAt (i := 7) (by omega) word_zero.symm
+
+/-- The returned value is the address: each side evaluated alone, as the kernel compares the two
+if-chains slowly. -/
+private theorem leaf1_copy :
+    (Atom.copy (.n 437) (.n 436)).Holds rd (leaf1Val eqw query p row ws) := by
+  have h1 : leaf1Val eqw query p row ws (.n 437) = p := rfl
+  have h2 : leaf1Val eqw query p row ws (.n 436) = p := rfl
+  exact h1.trans h2.symm
+
+private theorem leaf1_dot (hws : ws.length = 32) (heqw : WordsAt rd eqw ws) :
+    ∀ a, Stmt.atom a ∈ dotT (.n 0) 341 (oqLane 181) 32 →
+      a.Holds rd (leaf1Val eqw query p row ws) :=
+  dot_honest (eqw := .n 0) (D := 341) (n := 32) (e := fun l ↦ ws.getD l 0)
+    (ln := laneW row) (fun l hl ↦ heqw l (by omega)) (fun l hl ↦ leaf1Val_lane hl)
+    (fun o ho ↦ leaf1Val_dot (by omega))
+
 /-- **`pcs_leaf1`'s atoms hold at the honest frame**, where the table's words, the query's fold
 cell and the returned address do. -/
 theorem leaf1A_honest (hws : ws.length = 32) (heqw : WordsAt rd eqw ws)
@@ -760,24 +846,22 @@ theorem leaf1A_honest (hws : ws.length = 32) (heqw : WordsAt rd eqw ws)
     Stmt.atom.injEq] at ha
   rcases ha with (((((rfl | rfl | rfl | rfl) | ha) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
-  · exact leaf1Val_padAt (i := 0) (by omega) word_padLo.symm
-  · exact leaf1Val_padAt (i := 1) (by omega) word_zero.symm
-  · exact leaf1Val_padAt (i := 2) (by omega) word_closeHi.symm
+  · exact leaf1_k50
+  · exact leaf1_k51
+  · exact leaf1_k52
   · simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact leaf1Val_padAt (i := 3) (by omega) word_one.symm
-    · exact leaf1Val_padAt (i := 4) (by omega) word_zero.symm
-    · exact leaf1Val_padAt (i := 5) (by omega) word_zero.symm
-    · exact leaf1Val_padAt (i := 6) (by omega) word_zero.symm
-    · exact leaf1Val_padAt (i := 7) (by omega) word_zero.symm
+    · exact leaf1_k53
+    · exact leaf1_k54
+    · exact leaf1_k55
+    · exact leaf1_k56
+    · exact leaf1_k57
   · exact leaf1_sponge a ha
   · exact leaf1_splits a ha
-  · exact dot_honest (eqw := .n 0) (D := 341) (n := 32) (e := fun l ↦ ws.getD l 0)
-      (ln := laneW row) (fun l hl ↦ heqw l (by omega)) (fun l hl ↦ leaf1Val_lane hl)
-      (fun o ho ↦ leaf1Val_dot (by omega)) a ha
+  · exact leaf1_dot hws heqw a ha
   · exact hfold
   · exact hF
-  · rfl
+  · exact leaf1_copy
 
 /-- `pcs_leaf1`'s atoms are exact at the honest frame. -/
 theorem leaf1A_exact :
