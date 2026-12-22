@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.FieldE.Equiv
+public import Common.Clmul
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Algebra.CharP.Lemmas
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -23,10 +24,10 @@ Each is the statement's `K` operation (`kOf_mul64`, `kOf_square64`, `kOf_pow64`,
 `kOf_mulByG`, `kOf_divByG`); `kOf_inv64` discharges the hypothesis of `toE_inv` (`toE_inv64`).
 
 `FROBENIUS` is a static that `frobenius_table` fills at compile time: the model builds it by that
-`const fn` (`frobeniusTable`), with `software::clmul` (the verifier's `clmul`, by integer
-multiplication) read as the carry-less product `BitVec.clmul`. Its entries are proved to be the
-`2^k`-th powers of their nibbles symbolically, by the additivity of the Frobenius in
-characteristic two; no table entry is evaluated.
+`const fn` (`frobeniusTable`), with `software::clmul`, the verifier's `clmul` by integer
+multiplication (`softClmul`, on `Common.Clmul`'s transcription), proved the carry-less product
+(`softClmul_eq`). Its entries are proved to be the `2^k`-th powers of their nibbles symbolically,
+by the additivity of the Frobenius in characteristic two; no table entry is evaluated.
 -/
 
 namespace ProverAsm.FieldE
@@ -49,8 +50,14 @@ def square64 (a : BitVec 64) : BitVec 64 := ProverAsm.Field.reduce (spread a)
 /-- `F64::inv`'s closure `sq`: `n` squarings. -/
 def sqN (v : BitVec 64) (n : Nat) : BitVec 64 := (List.range n).foldl (fun v _ ↦ square64 v) v
 
+/-- `software::clmul` (`verifier::clmul`, `crates/verifier/src/field.rs:25`): the low word
+`clmul_low(a, b)` and the high word by bit reversal, as `(high as u128) << 64 | low as u128`. -/
+def softClmul (a b : BitVec 64) : BitVec 128 :=
+  let p := NativeRustcVm.Field.clmul a b
+  (p.2.setWidth 128 <<< 64) ||| p.1.setWidth 128
+
 /-- `frobenius_table`'s squaring, `reduce(software::clmul(v, v))`. -/
-def tableSquare (v : BitVec 64) : BitVec 64 := ProverAsm.Field.reduce (BitVec.clmul v v)
+def tableSquare (v : BitVec 64) : BitVec 64 := ProverAsm.Field.reduce (softClmul v v)
 
 /-- `frobenius_table`'s `basis[i]`: `x^i` squared `k` times. -/
 def frobeniusBasis (k i : Nat) : BitVec 64 :=
@@ -130,9 +137,25 @@ theorem kOf_sqN (v : BitVec 64) (n : Nat) : kOf (sqN v n) = kOf v ^ 2 ^ n := by
 
 /-! ## The Frobenius tables -/
 
+/-- **`software::clmul` is the carry-less product**: its words are CompPoly's `carryLessMul`
+(`NativeRustcVm.Field.wide_ofBitVec_clmul`), which is Kraken's. -/
+theorem softClmul_eq (a b : BitVec 64) : softClmul a b = BitVec.clmul a b := by
+  have hw : softClmul a b =
+      LeanVM.Fast.Field.wide (UInt64.ofBitVec (NativeRustcVm.Field.clmul a b).2)
+        (UInt64.ofBitVec (NativeRustcVm.Field.clmul a b).1) := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [softClmul, LeanVM.Fast.Field.getLsbD_wide]
+    simp only [BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth]
+    split
+    · simp [*]
+    · simp [hi, show 64 ≤ i by omega, show ¬ i < 64 by omega]
+      omega
+  rw [hw, NativeRustcVm.Field.wide_ofBitVec_clmul, ProverAsm.Field.clmul_eq_carryLessMul_64]
+
 /-- `frobenius_table`'s squaring is the square in `K`. -/
 theorem kOf_tableSquare (v : BitVec 64) : kOf (tableSquare v) = kOf v ^ 2 := by
-  rw [tableSquare, kOf_reduce_clmul, sq]
+  rw [tableSquare, softClmul_eq, kOf_reduce_clmul, sq]
 
 /-- `basis[i]` is `(x^i)^(2^k)`. -/
 theorem kOf_frobeniusBasis (k i : Nat) :
