@@ -34,12 +34,11 @@ open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Guest.Value.Keccak
 
 /-- **SHAKE256-320** over Keccak-f[1600]. -/
-def shake256_320 (data : Bytes) : Digest320 :=
-  Id.run (shake256_320With (fun s ↦ pure (keccakF1600 s)) data)
+def shake256_320 (data : Bytes) : Digest320 := shake256_320With (M := Id) keccakF1600 data
 
 /-- `absorbChunksWith` over Keccak-f[1600] in `Id` is `absorbChunks`. -/
 theorem absorbChunksWith_keccakF : ∀ (n : ℕ) (state : KeccakState) (bytes : Bytes),
-    absorbChunksWith (m := Id) (fun s ↦ pure (keccakF1600 s)) n state bytes =
+    absorbChunksWith (m := Id) keccakF1600 n state bytes =
       absorbChunks n state bytes
   | 0, _, _ => rfl
   | n + 1, _, _ => absorbChunksWith_keccakF n _ _
@@ -82,7 +81,7 @@ theorem shake_chain {cells : List E} {pre data : Bytes} {n : ℕ} {O : ℕ → K
 theorem shake256_320_pair (left right : Digest320) :
     shake256_320 (digestBytes left ++ digestBytes right) =
       digest320Of (keccakF1600 (pairBlock left right)) :=
-  hashPairWith_eq (M := Id) (fun s ↦ pure (keccakF1600 s)) left right
+  hashPairWith_eq (M := Id) keccakF1600 left right
 
 /-- **A digest's five words in a state's cells**, in the even layout: the two limbs of cells `0`
 and `1`, and limb `0` of cell `2`. -/

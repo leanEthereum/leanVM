@@ -30,8 +30,11 @@ from the byte that follows the message: `0x01` or `0x1F` (`padBlockWith`, `absor
   after a prefix of whole blocks (`padBytesWith_append`), and written out where two bytes are left
   in the last block (`padBlockWith_of_lt`).
 * By lanes: a message of whole 64-bit words is absorbed seventeen lanes at a time
-  (`absorbLanesWith`, `absorbChunksWith_flatMap_wordBytes`), SHAKE's padded message of words `ws`
-  being the lanes `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**).
+  (`absorbLanesWith`, `absorbChunksWith_flatMap_wordBytes`; its last block apart,
+  `absorbLanesWith_succ_last`, the blocks before it reading the lanes before it,
+  `absorbLanesWith_append_of_le`). SHAKE's padded message of words `ws` is the lanes
+  `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**), and Keccak-256's of words and a
+  counter byte `0` or `1` the words then `counterPadLanes` (**`keccak256With_words_counter`**).
 * leanPCS's two shapes: a node, one permutation of `LeanPcs.pairBlock` (`LeanPcs.hashPairWith_eq`),
   and a leaf (`LeanPcs.hashLeafWith_eq`), four permutations for `64` words and six for `96`
   (`LeanPcs.hashLeafWith_of_length_64`, `LeanPcs.hashLeafWith_of_length_96`).
@@ -331,6 +334,133 @@ theorem absorbChunksWith_flatMap_wordBytes : ∀ (n : ℕ) (state : KeccakState)
       absorbBlockWith_flatMap_wordBytes, show rate = 8 * 17 from rfl, drop_flatMap_wordBytes]
     simp only [absorbChunksWith_flatMap_wordBytes n]
 
+/-- The last of `n + 1` blocks of lanes. -/
+theorem absorbLanesWith_succ_last [LawfulMonad m] : ∀ (n : ℕ) (state : KeccakState)
+    (lanes : List UInt64),
+    absorbLanesWith π (n + 1) state lanes =
+      absorbLanesWith π n state lanes >>= fun state ↦
+        absorbLanesBlockWith π state (lanes.drop (17 * n))
+  | 0, state, lanes => by simp [absorbLanesWith]
+  | n + 1, state, lanes => by
+    show (absorbLanesBlockWith π state lanes >>= fun s ↦
+        absorbLanesWith π (n + 1) s (lanes.drop 17)) =
+      (absorbLanesBlockWith π state lanes >>= fun s ↦ absorbLanesWith π n s (lanes.drop 17)) >>=
+        fun s ↦ absorbLanesBlockWith π s (lanes.drop (17 * (n + 1)))
+    rw [bind_assoc]
+    refine bind_congr fun s ↦ ?_
+    rw [absorbLanesWith_succ_last n, List.drop_drop, show 17 + 17 * n = 17 * (n + 1) by ring]
+
+omit [Monad m] in
+/-- A block reads its first `17` lanes. -/
+theorem absorbLanesBlockWith_append (state : KeccakState) (a b : List UInt64)
+    (h : 17 ≤ a.length) :
+    absorbLanesBlockWith π state (a ++ b) = absorbLanesBlockWith π state a := by
+  unfold absorbLanesBlockWith
+  refine congrArg π (congrArg Vector.ofFn (funext fun i ↦ ?_))
+  split
+  · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+      List.getElem?_append_left (by omega)]
+  · rfl
+
+/-- The first `n` blocks read the first `17 n` lanes. -/
+theorem absorbLanesWith_append_of_le : ∀ (n : ℕ) (state : KeccakState) (a b : List UInt64),
+    17 * n ≤ a.length → absorbLanesWith π n state (a ++ b) = absorbLanesWith π n state a
+  | 0, _, _, _, _ => rfl
+  | n + 1, state, a, b, h => by
+    show (absorbLanesBlockWith π state (a ++ b) >>= fun s ↦
+        absorbLanesWith π n s ((a ++ b).drop 17)) =
+      (absorbLanesBlockWith π state a >>= fun s ↦ absorbLanesWith π n s (a.drop 17))
+    rw [absorbLanesBlockWith_append π state a b (by omega),
+      List.drop_append_of_le_length (by omega)]
+    refine bind_congr fun s ↦ ?_
+    exact absorbLanesWith_append_of_le n s _ b (by rw [List.length_drop]; omega)
+
+/-! ## Keccak-256 of whole words and a counter byte, by lanes -/
+
+/-- The bytes of zero words are zeros. -/
+theorem flatMap_wordBytes_replicate_zero (k : ℕ) :
+    (List.replicate k (0 : UInt64)).flatMap wordBytes = List.replicate (8 * k) 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [List.replicate_succ, List.flatMap_cons, ih, show wordBytes 0 = List.replicate 8 0 by decide,
+      List.replicate_append_replicate]
+    congr 1
+    ring
+
+/-- The lanes that end the last block of whole words and a counter `c`, after `r` words: the lane
+of the counter and the first padding byte, zeros, and `0x80` in the top byte of the block's last
+lane. -/
+def counterPadLanes (r : ℕ) (c : UInt64) : List UInt64 :=
+  if r = 16 then [0x8000000000000100 + c]
+  else (0x100 + c) :: (List.replicate (15 - r) 0 ++ [0x8000000000000000])
+
+/-- **Keccak-256's last block of whole words and a counter `0` or `1`, by lanes.** -/
+theorem padBlock_words_counter (words : List UInt64) (hr : words.length ≤ 16) (c : UInt8)
+    (hc : c = 0 ∨ c = 1) :
+    padBlock (words.flatMap wordBytes ++ [c]) =
+      (words ++ counterPadLanes words.length c.toUInt64).flatMap wordBytes := by
+  have h100 : wordBytes (0x100 + c.toUInt64) = c :: 1 :: List.replicate 6 0 := by
+    rcases hc with rfl | rfl <;> decide
+  have h8100 : wordBytes (0x8000000000000100 + c.toUInt64) =
+      c :: 1 :: (List.replicate 5 0 ++ [padLast]) := by
+    rcases hc with rfl | rfl <;> decide
+  have h80 : wordBytes 0x8000000000000000 = List.replicate 7 0 ++ [padLast] := by decide
+  have hlen : (words.flatMap wordBytes ++ [c]).length = 8 * words.length + 1 := by
+    rw [List.length_append, length_flatMap_wordBytes, List.length_singleton]
+  rw [padBlock_eq_padBlockWith, padBlockWith_of_lt _ _ (by rw [hlen]; simp only [rate]; omega),
+    hlen, counterPadLanes]
+  by_cases h16 : words.length = 16
+  · rw [ite_eq_left h16, h16]
+    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, h8100,
+      List.append_assoc, List.cons_append, List.nil_append, padFirst, rate, Nat.reduceMul,
+      Nat.reduceAdd, Nat.reduceSub]
+  · rw [ite_eq_right h16]
+    have e : rate - 2 - (8 * words.length + 1) = 6 + 8 * (15 - words.length) + 7 := by
+      simp only [rate]
+      omega
+    rw [e, ← List.replicate_append_replicate, ← List.replicate_append_replicate]
+    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      flatMap_wordBytes_replicate_zero, h100, h80, List.append_assoc, List.cons_append,
+      List.nil_append, padFirst]
+
+/-- **Keccak-256's padded message of whole words and a counter `0` or `1`, by lanes.** -/
+theorem padBytes_words_counter (words : List UInt64) (c : UInt8) (hc : c = 0 ∨ c = 1) :
+    padBytesWith padFirst (words.flatMap wordBytes ++ [c]) =
+      (words ++ counterPadLanes (words.length % 17) c.toUInt64).flatMap wordBytes := by
+  have hr : words.length % 17 < 17 := Nat.mod_lt _ (by norm_num)
+  have hb : (words.drop (17 * (words.length / 17))).length = words.length % 17 := by
+    rw [List.length_drop]
+    omega
+  have hsplit : words.flatMap wordBytes ++ [c] =
+      (words.take (17 * (words.length / 17))).flatMap wordBytes ++
+        ((words.drop (17 * (words.length / 17))).flatMap wordBytes ++ [c]) := by
+    rw [← List.append_assoc, ← List.flatMap_append, List.take_append_drop]
+  rw [hsplit, padBytesWith_append _ _ _ (words.length / 17)
+      (by rw [length_flatMap_wordBytes, List.length_take]; simp only [rate]; omega),
+    padBytesWith_of_lt _ _ (by
+      rw [List.length_append, length_flatMap_wordBytes, hb, List.length_singleton]
+      simp only [rate]
+      omega),
+    ← padBlock_eq_padBlockWith, padBlock_words_counter _ (by omega) c hc, hb,
+    ← List.flatMap_append, ← List.append_assoc, List.take_append_drop]
+
+/-- **Keccak-256 of whole words and a counter `0` or `1`, by lanes**: the words, then
+`counterPadLanes`, absorbed seventeen at a time from the zero state. -/
+theorem keccak256With_words_counter [LawfulMonad m] (words : List UInt64) (c : UInt8)
+    (hc : c = 0 ∨ c = 1) :
+    keccak256With π (words.flatMap wordBytes ++ [c]) =
+      (fun state ↦ #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2,
+          Keccak.lane state 3]) <$>
+        absorbLanesWith π (words.length / 17 + 1) (Vector.replicate 25 0)
+          (words ++ counterPadLanes (words.length % 17) c.toUInt64) := by
+  have hlen : (words.flatMap wordBytes ++ [c]).length / rate = words.length / 17 := by
+    rw [List.length_append, length_flatMap_wordBytes, List.length_singleton]
+    simp only [rate]
+    omega
+  rw [keccak256With_eq_absorbChunksWith, hlen, padBytes_words_counter _ _ hc,
+    absorbChunksWith_flatMap_wordBytes]
+
 end With
 
 end LeanVM.Protocol.KeccakHash
@@ -381,16 +511,6 @@ before a block's end: the words, `0x1F`, zeros, and `0x80` in the top byte of th
 lane. -/
 def shakePadLanes (words : List UInt64) : List UInt64 :=
   words ++ 0x1F :: (List.replicate (15 - words.length % 17) 0 ++ [0x8000000000000000])
-
-private theorem flatMap_wordBytes_replicate_zero (k : ℕ) :
-    (List.replicate k (0 : UInt64)).flatMap wordBytes = List.replicate (8 * k) 0 := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    rw [List.replicate_succ, List.flatMap_cons, ih, show wordBytes 0 = List.replicate 8 0 by decide,
-      List.replicate_append_replicate]
-    congr 1
-    ring
 
 private theorem shakePadBytes_append (a b : List UInt64) (q : ℕ) (ha : a.length = 17 * q)
     (hb : b.length < 16) :
