@@ -857,7 +857,7 @@ theorem rtStep_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T :
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
 
 end
 

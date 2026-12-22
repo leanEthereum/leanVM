@@ -24,6 +24,8 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
   workers' scratches (`RtStep` to `σ` and `lines`).
 - `inRange_iff`: `InRange` as an interval of `toNat`s.
 - `inRange_add`: the bytes from an address are in its range.
+- `GotApart.mono`, `RtPre.gotApart_live`, `GotOffStack.gotApart`: no byte of the runtime's GOT slots in a part of a
+  region apart from them, of a live heap block, or of the call's stack and return address.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
 -/
 
@@ -166,7 +168,25 @@ theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat 
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
+
+/-- A part of a region apart from the runtime's GOT slots is apart from them. -/
+theorem GotApart.mono [Kraken.Labels] {a b : BitVec 64} {n k : Nat} (h : GotApart a n)
+    (hsub : ∀ p, InRange b k p → InRange a n p) : GotApart b k :=
+  fun l hl i hi hp ↦ h l hl i hi (hsub _ hp)
+
+/-- **A part of a live heap block holds no byte of the runtime's GOT slots**: the runtime's
+precondition keeps every live block apart from them (`GotSlots`). -/
+theorem RtPre.gotApart_live [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+    (h : RtPre rt S σ m) {blk : BitVec 64 × Nat} (hb : blk ∈ σ.live) {a : BitVec 64} {n : Nat}
+    (hsub : ∀ p, InRange a n p → InRange blk.1 blk.2 p) : GotApart a n :=
+  GotApart.mono (h.2.2.2.2.1.2.1 blk hb) hsub
+
+/-- **A part of the call's stack holds no byte of the runtime's GOT slots**: the `S` bytes below
+RSP and the return address are apart from them (`GotOffStack`). -/
+theorem GotOffStack.gotApart [Kraken.Labels] {m : MachineData} {S : Nat} (h : GotOffStack m S)
+    {a : BitVec 64} {n : Nat} (hsub : ∀ p, InRange a n p → scratchRet m S p) : GotApart a n :=
+  fun l hl i hi hp ↦ h l hl i hi (hsub _ hp)
 
 /-- The return address of states with the same RSP and the same bytes there. -/
 theorem retOf_congr {m m' : MachineData} (hr : rspOf m' = rspOf m)
