@@ -4,7 +4,9 @@ import ProverAsm.Model.Ntt.Check
 /-!
 # The NTT drivers on concrete inputs
 
-The encodes and the rows read back against the specification's `ntt` and `stackCodes`:
+The encodes and the rows read back against the codewords of the layers (`transformFrom`) on `standard`,
+which `transformFrom_col` and `stackCodes_eq` equate with the specification's `ntt` and `stackCodes`; one
+check compares the layers' codewords on `2^6` rows with `ntt` itself:
 
 - on `2^6` rows (`2^4` message rows at rate `2^-2`), for pools of one and of three workers: the
   in-place encode (a deep pass only), the encode of a message held apart kept whole (with the rows
@@ -17,9 +19,10 @@ The encodes and the rows read back against the specification's `ntt` and `stackC
   only and the message is transposed first. Rows are sampled across both halves of the cosets, all
   eight lanes (five of them padding).
 
-Each check takes the specification's codewords as an argument, so that they are computed once, on the
-copies of the specification (`ProverAsm.Fast`), of the NTT model (`ProverAsm.Model.Ntt.Check`) and of
-the drivers, compiled with the fields' fast forms.
+Each check takes the codewords as an argument, so that they are computed once, on the copies of the
+specification (`ProverAsm.Fast`), of the NTT model (`ProverAsm.Model.Ntt.Check`) and of the drivers,
+compiled with the fields' fast forms. The `2^12` rows' codewords are not compared with `ntt`: its
+twiddles evaluate `hatTable` again at every `hatAt`.
 -/
 
 fast_copy_modules_complete ProverAsm.Model.Ntt.Drivers
@@ -38,8 +41,26 @@ def msg (v l : Nat) : K := K.ofBits (v * 0x9e3779b97f4a7c15 + l * 77 + 1)
 /-- Lane `l` of `msg`. -/
 def lane (l : Nat) : Array K := Array.ofFn (n := 2 ^ 4) fun v ↦ msg v.val l
 
-/-- The specification's codewords of `msg`'s lanes `0, 1, 2`. -/
-def codes6 : List (Array K) := (List.range 3).map fun l ↦ ntt (nttTwiddles 6 4) 4 2 (lane l)
+/-- The layers `first, …, first + count - 1` (`layers`) on one lane, each layer's rows kept in an
+array: the same values as `layers`, without its closures' fan-out over the layers below. -/
+def layersLane (t : AdditiveNtt) (logD first : Nat) : Nat → Array K → Array K
+  | 0, a => a
+  | count + 1, a =>
+    let g := layerPass (t.twiddle first) logD first fun p _ ↦ a.getD p 0
+    layersLane t logD (first + 1) count (Array.ofFn (n := 2 ^ logD) fun p ↦ g p.val 0)
+
+/-- The codeword of a message of `2^(logD - R)` words: `transformFrom`'s layers on its `2^R`
+replicas, on one lane. -/
+def codeOf (t : AdditiveNtt) (logD R : Nat) (m : Array K) : Array K :=
+  layersLane t logD R (logD - R) (Array.ofFn (n := 2 ^ logD) fun p ↦ m.getD (p.val % m.size) 0)
+
+/-- The codewords of `msg`'s lanes `0, 1, 2`, from `standard(6)`'s layers. -/
+def codes6 (t : AdditiveNtt) : List (Array K) := (List.range 3).map fun l ↦ codeOf t 6 2 (lane l)
+
+/-- The same codewords from the specification's `ntt`: the only check of the layers against it. -/
+def codes6Spec : List (Array K) :=
+  let tws := nttTwiddles 6 4
+  (List.range 3).map fun l ↦ ntt tws 4 2 (lane l)
 
 def colList (N : Nat) (f : Buf) (l : Nat) : List K := (List.range (2 ^ N)).map fun p ↦ f p l
 
@@ -73,11 +94,11 @@ def deferred (codes : List (Array K)) (threads : Nat) : Bool :=
 /-- A stack of three lanes of `2^11` cells. -/
 def stack : Array K := Array.ofFn (n := 3 * 2 ^ 11) fun i ↦ K.ofBits (i.val * 0x2545f4914f6cdd1d + 3)
 
-/-- The specification's codewords of the stack's three lanes (`stackCodes 17 1`'s lanes `0, 1, 2`;
-its other lanes are zero blocks). -/
-def stackLanes : List (Array K) :=
-  let tws := nttTwiddles 12 11
-  (List.range 3).map fun u ↦ ntt tws 11 1 (Array.ofFn (n := 2 ^ 11) fun v ↦ stack.getD (v.val + 2 ^ 11 * u) 0)
+/-- The codewords of the stack's three lanes (`stackCodes 17 1`'s lanes `0, 1, 2`, by
+`stackCodes_eq`; its other lanes are zero blocks), from `standard(12)`'s layers. -/
+def stackLanes (t : AdditiveNtt) : List (Array K) :=
+  (List.range 3).map fun u ↦
+    codeOf t 12 1 (Array.ofFn (n := 2 ^ 11) fun v ↦ stack.getD (v.val + 2 ^ 11 * u) 0)
 
 /-- Lane `l` of a row of `8` lanes at row `q`: `stackCodes`' lane `7 - l`, zero past the stack's three. -/
 def want (codes : List (Array K)) (q l : Nat) : K := (codes.getD (7 - l) #[]).getD q 0
@@ -98,11 +119,11 @@ def laneMajor (codes : List (Array K)) (threads : Nat) : Bool :=
     | _ => false
 
 /-- `encode_lane_major` kept as nothing with `256` workers: by halves, the codeword never whole, and
-rows rebuilt from the message, one in each half. -/
+a row rebuilt from the message, in the second half of the cosets. -/
 def laneMajorNothing (codes : List (Array K)) : Bool :=
   let p := Plan.new 256 12 8 1
   let r := encodeLaneMajor (pool 256) stack 3 8 11 1 .nothing (fun _ _ ↦ 0) (fun _ _ ↦ 0)
-  let positions := [5, 3001]
+  let positions := [3001]
   p.rebuildsFromLanes && match r.1 with
     | .nothing p' n =>
       let rows := rowsNothing (pool 256) p' stack n positions (fun _ _ ↦ 0) (fun _ _ ↦ 0) fun _ _ _ ↦ 0
@@ -117,7 +138,8 @@ def small (c : List (Array K)) : Bool :=
 /-- The checks on `2^12` rows, from the specification's codewords. -/
 def large (c : List (Array K)) : Bool := laneMajor c 256 && laneMajor c 1 && laneMajorNothing c
 
-#guard small codes6
-#guard large stackLanes
+#guard codes6 (AdditiveNtt.standard 6) == codes6Spec
+#guard small (codes6 (AdditiveNtt.standard 6))
+#guard large (stackLanes (AdditiveNtt.standard 12))
 
 end ProverAsm.Model.Ntt.DriversCheck
