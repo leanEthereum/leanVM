@@ -249,6 +249,51 @@ theorem WalkOk.congr {cap cap' : ℕ → ℕ → Digest320} {flag flag' : ℕ �
   · rw [htie] at ht
     exact ht
 
+/-- **A path's checks read the paths before it only**: they pass among any paths that start with
+the path and those before it. -/
+theorem Walked.Ok.of_take {cap : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop} {depth height : ℕ}
+    {ws : List Walked} {j : ℕ} {w : Walked}
+    (h : w.Ok H cap flag depth height (ws.take (j + 1)) j) : w.Ok H cap flag depth height ws j := by
+  obtain ⟨hlt, hs, hn, ht⟩ := h
+  have hbefore : ∀ p, walkedBefore (ws.take (j + 1)) j = some p → walkedBefore ws j = some p := by
+    intro p hp
+    rcases j with _ | k
+    · cases hp
+    · have hp' : (ws.take (k + 1 + 1))[k]? = some p := hp
+      rwa [List.getElem?_take_of_lt (by omega)] at hp'
+  have howner : ∀ i o, i < j → (ws.take (j + 1))[i]? = some o → ws[i]? = some o := fun i o hi ho ↦ by
+    rwa [List.getElem?_take_of_lt (by omega)] at ho
+  refine ⟨hlt, hs, hn, ?_⟩
+  rcases htie : w.tie with _ | _ | _ | d
+  · rw [htie] at ht
+    exact ht
+  · rw [htie] at ht
+    have ht' : (∃ p, walkedBefore (ws.take (j + 1)) j = some p ∧
+        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap flag depth := ht
+    obtain ⟨⟨p, hp, hlt'⟩, hr⟩ := ht'
+    exact (show (∃ p, walkedBefore ws j = some p ∧
+        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap flag depth from
+      ⟨⟨p, hbefore p hp, hlt'⟩, hr⟩)
+  · rw [htie] at ht
+    have ht' : ∃ p, walkedBefore (ws.take (j + 1)) j = some p ∧ p.leafIndex = w.leafIndex ∧
+        p.nodes.getD 0 default = w.nodes.getD 0 default := ht
+    obtain ⟨p, hp, h1, h2⟩ := ht'
+    exact (show ∃ p, walkedBefore ws j = some p ∧ p.leafIndex = w.leafIndex ∧
+        p.nodes.getD 0 default = w.nodes.getD 0 default from ⟨p, hbefore p hp, h1, h2⟩)
+  · rw [htie] at ht
+    have ht' : d < depth ∧ ∃ p o, walkedBefore (ws.take (j + 1)) j = some p ∧
+        PartsAt (depth - 1 - d) p.leafIndex w.leafIndex ∧
+        w.owner < j ∧ (ws.take (j + 1))[w.owner]? = some o ∧ depth - 1 - d < o.tie.hashed depth ∧
+        PartsAt (depth - 1 - d) o.leafIndex w.leafIndex ∧
+        o.siblings.getD (depth - 1 - d) default = w.nodes.getD (depth - 1 - d) default := ht
+    obtain ⟨hd, p, o, hp, h1, h2, h3, h4, h5, h6⟩ := ht'
+    exact (show d < depth ∧ ∃ p o, walkedBefore ws j = some p ∧
+        PartsAt (depth - 1 - d) p.leafIndex w.leafIndex ∧
+        w.owner < j ∧ ws[w.owner]? = some o ∧ depth - 1 - d < o.tie.hashed depth ∧
+        PartsAt (depth - 1 - d) o.leafIndex w.leafIndex ∧
+        o.siblings.getD (depth - 1 - d) default = w.nodes.getD (depth - 1 - d) default from
+      ⟨hd, p, o, hbefore p hp, h1, h2, howner _ o h2 h3, h4, h5, h6⟩)
+
 /-! ## The openings rebuilt -/
 
 /-- The siblings of position `q` inside the cap, from the cap's leaves up. -/
