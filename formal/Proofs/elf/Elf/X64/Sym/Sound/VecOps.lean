@@ -1303,13 +1303,36 @@ def rep8bv (y : BitVec 8) : BitVec 64 :=
   v ||| v <<< 32
 
 omit [Kraken.Labels] in
+/-- Doubling a pattern of period 8 that fills the low `t` bits: it fills the low `2 t`. -/
+theorem rep_step (y : BitVec 8) (t : Nat) (z : BitVec 64) (ht : t % 8 = 0) (ht2 : 2 * t ≤ 64)
+    (h1 : ∀ i, i < t → z.getLsbD i = y.getLsbD (i % 8))
+    (h2 : ∀ i, t ≤ i → z.getLsbD i = false) :
+    (∀ i, i < 2 * t → (z ||| z <<< t).getLsbD i = y.getLsbD (i % 8)) ∧
+    (∀ i, 2 * t ≤ i → (z ||| z <<< t).getLsbD i = false) := by
+  have hb : ∀ i, (z ||| z <<< t).getLsbD i = (z.getLsbD i || (decide (i < 64) && !decide (i < t) &&
+      z.getLsbD (i - t))) := fun i => by
+    rw [BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft]
+  refine ⟨fun i hi => ?_, fun i hi => ?_⟩
+  · rw [hb]
+    by_cases h : i < t
+    · simp [h1 i h, h]
+    · have e : (i - t) % 8 = i % 8 := by omega
+      rw [h2 i (by omega)]
+      simp [h, h1 (i - t) (by omega), e, show i < 64 by omega]
+  · rw [hb, h2 i (by omega), h2 (i - t) (by omega)]
+    simp
+
+omit [Kraken.Labels] in
 theorem getLsbD_rep8bv (y : BitVec 8) (i : Nat) (hi : i < 64) :
     (rep8bv y).getLsbD i = y.getLsbD (i % 8) := by
-  have key : ∀ n, n < 256 → ∀ i, i < 64 →
-      (rep8bv (BitVec.ofNat 8 n)).getLsbD i = (BitVec.ofNat 8 n).getLsbD (i % 8) := by
-    decide +kernel
-  have := key y.toNat y.isLt i hi
-  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  have z0 : ∀ i, i < 8 → (y.setWidth 64).getLsbD i = y.getLsbD (i % 8) := fun i hi => by
+    simp [Nat.mod_eq_of_lt hi, hi, show i < 64 by omega]
+  have z1 : ∀ i, 8 ≤ i → (y.setWidth 64).getLsbD i = false := fun i hi => by
+    simp [BitVec.getLsbD_setWidth, BitVec.getLsbD_of_ge y i hi]
+  obtain ⟨a1, a2⟩ := rep_step y 8 _ (by omega) (by omega) z0 z1
+  obtain ⟨b1, b2⟩ := rep_step y 16 _ (by omega) (by omega) a1 a2
+  obtain ⟨c1, c2⟩ := rep_step y 32 _ (by omega) (by omega) b1 b2
+  exact c1 i (by omega)
 
 theorem eval_rep8 (u : Sym) :
     (rep8 (mkUn .trunc .W8 u)).eval env = rep8bv (low .W8 (u.eval env)) := by
@@ -1522,8 +1545,8 @@ theorem vecOk_ones {w : AvxWidth} {n : Width} (a : BitVec w.bits)
     show _ = (BitVec.ofNat 64 18446744073709551615).getLsbD i
     rw [BitVec.getLsbD_ofNat]
     simp [hi]
-    have : ∀ i, i < 64 → Nat.testBit 18446744073709551615 i = true := by decide +kernel
-    exact this i hi
+    rw [show (18446744073709551615 : Nat) = 2 ^ 64 - 1 from rfl, Nat.testBit_two_pow_sub_one]
+    simp [hi]
 
 theorem onesSelf_ok {w : AvxWidth} {n : Width} {dst : AvxDst w} {src1 src2 : AvxRegOrMem w}
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
