@@ -143,6 +143,16 @@ theorem red1_out : red1.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 
       red1.out.reg r = some ((red1S.reg r).getD (.reg r)) := by
   decide +kernel
 
+/-- The initial states' registers: RSP the stack, the others themselves. -/
+theorem chk0S_reg : chk0S.reg .rsp = some (.ptr 0 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → chk0S.reg r = some (.reg r) := by decide +kernel
+theorem chk1S_reg : chk1S.reg .rsp = some (.ptr 0 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → chk1S.reg r = some (.reg r) := by decide +kernel
+theorem red0S_reg : red0S.reg .rsp = some (.ptr 1 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → red0S.reg r = some (.reg r) := by decide +kernel
+theorem red1S_reg : red1S.reg .rsp = some (.ptr 1 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → red1S.reg r = some (.reg r) := by decide +kernel
+
 /-- The stores' words: total word `t`, byte `j`. -/
 theorem amMem_find : ∀ t < 7, ∀ j < 8,
     findWrite 4 (8 * t + j) (amMem 3 4) = some ((amWords 3 4).getD (6 - t) AM.z, j) := by
