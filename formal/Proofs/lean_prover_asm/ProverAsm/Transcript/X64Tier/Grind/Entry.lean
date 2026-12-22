@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Transcript.X64Tier.Grind.Cuts
 public import ProverAsm.Transcript.X64Tier.Grind.Call
+public import ProverAsm.Transcript.X64Tier.Grind.DispatchIface
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Transcript.X64Tier.Grind.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -21,6 +22,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open ProverAsm.Statement.Keccak (firstNonceStack firstNonceTables)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript NativeRustcProverX64.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
@@ -183,6 +185,76 @@ theorem frame_rest {r : Region} (hr : r ∈ c.rest) :
   have hst : c.stk.2 = c.n + 8 := rfl
   rw [hst] at ha
   refine Apart.sub ha (by rw [hs, hg]; omega) (by rw [hs, hg]; omega)
+
+/-- The window's dispatch area, at `F` the entry's RSP less 664 (RSP after the prologue), lies in the
+call's stack. -/
+theorem area_stk {q : BitVec 64}
+    (h : InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
+      (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) :
+    InRange c.stk.1 c.stk.2 q := by
+  have h1 := he.stack.1
+  have h2 := he.stack.2.1
+  have hs := stk_toNat he
+  have hn : 672 + c.S + drainFrame ≤ c.n := by
+    show 672 + c.S + drainFrame ≤ grindStack c.S
+    unfold grindStack
+    have := Nat.le_max_right (max duplexStack firstNonceStack) (c.S + drainFrame)
+    omega
+  have hst : c.stk.2 = c.n + 8 := rfl
+  have hF : (rspOf c.m0 - BitVec.ofNat 64 664).toNat = (rspOf c.m0).toNat - 664 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have hA : (rspOf c.m0 - BitVec.ofNat 64 664 - BitVec.ofNat 64 (dispatchStack c.S)).toNat =
+      (rspOf c.m0).toNat - 664 - dispatchStack c.S := by
+    rw [BitVec.toNat_sub, hF, BitVec.toNat_ofNat]
+    have : dispatchStack c.S = c.S + drainFrame + 8 := rfl
+    omega
+  have : dispatchStack c.S = c.S + drainFrame + 8 := rfl
+  refine inRange_sub h ?_ ?_
+  · show c.stk.1.toNat ≤ (rspOf c.m0 - BitVec.ofNat 64 664 - BitVec.ofNat 64 (dispatchStack c.S)).toNat
+    rw [hA, hs]; omega
+  · show (rspOf c.m0 - BitVec.ofNat 64 664 - BitVec.ofNat 64 (dispatchStack c.S)).toNat +
+      (dispatchStack c.S + frameBytes) ≤ c.stk.1.toNat + c.stk.2
+    rw [hA, hs, hst]
+    show _ + (dispatchStack c.S + 672) ≤ _
+    omega
+
+/-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
+`tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
+bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
+apartness); the shared memory apart from the scratches, the tables and that area, and not the
+runtime's (`GrindShared`'s clause). -/
+theorem dispatchPre_of_grindPre :
+    VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
+    (∀ i < 48, ¬ PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
+    (∀ q, InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
+        (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q →
+      ¬ InRegions (tableRegions firstNonceTables) q) ∧
+    (∀ q, DispatchShared c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange panicCountAddr 8 q ∨
+        InRange (addrOf grindVtableLabel) 48 q ∨ InRange c.it 1 q →
+      ¬ InRegions (c.sc.regions c.T ++ tableRegions firstNonceTables) q ∧ ¬ c.σ.own q ∧
+        ¬ InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
+          (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) := by
+  have hrest : ∀ q, InRegions (tableRegions firstNonceTables) q → InRegions c.rest q :=
+    fun q ⟨r, hr, h⟩ => ⟨r, List.mem_append_left _ hr, h⟩
+  refine ⟨he.vt, he.vtPool, fun q hq ⟨r, hr, hin⟩ => ?_, fun q hq => ?_⟩
+  · have hs := area_stk he hq
+    have hr' : r ∈ c.rest := List.mem_append_left _ hr
+    have hnw : NoWrap r.1 r.2 :=
+      Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
+  · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
+      rcases hq with h | h | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inr h)))
+    obtain ⟨hreg, hown⟩ := he.shared q hg
+    refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_append_right _ hr
+      · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
+    · exact List.mem_append_left _ (List.mem_cons_self ..)
 
 omit [Kraken.Labels] he in
 theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by

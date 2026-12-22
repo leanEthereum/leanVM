@@ -832,7 +832,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
     ⟨topologyAt e, poolAt he, ⟨0, wordIdx 26 rfl rfl⟩, tlsScratch_w he⟩, fun _ ↦ poolPre_w he,
-    by unfold NoWrap; decide, by rw [topo_eq]; unfold NoWrap topoBytes; decide,
+    by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
     ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,

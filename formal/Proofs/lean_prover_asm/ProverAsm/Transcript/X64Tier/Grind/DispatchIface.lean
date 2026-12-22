@@ -27,7 +27,9 @@ and the return address at `F + 664`):
 - `F + 88`: the closure's environment `[&best, &ctx]`;
 - `F + 136`: `ctx = [&inner, &w]`; `F + 152`: `inner = [&template, &lane, &bits]`;
 - `F + 12` and `F + 16`: the dispatch lock's guard (its "was panicking" flag and the lock's
-  address), which the dispatch writes.
+  address), which the dispatch writes (directives 170 and 160);
+- `F + 56`: `IN_TASK`'s address, stored at directive 81, which the dispatch reloads into R14 after
+  `drain` (directive 218).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -52,6 +54,11 @@ abbrev frameBytes : Nat := 672
 its callees' `S` bytes, which also hold the futex wake's. -/
 abbrev dispatchStack (S : Nat) : Nat := S + drainFrame + 8
 
+/-- The stack a window's dispatch may touch, from `dispatchStack S` below the frame at `F` up to the
+frame's end. -/
+def dispatchArea (S : Nat) (F : BitVec 64) : Region :=
+  (F - BitVec.ofNat 64 (dispatchStack S), dispatchStack S + frameBytes)
+
 /-- The frame's bytes the dispatch writes: the lock guard's two slots and `best`. -/
 def dispatchFrameW (F : BitVec 64) (q : BitVec 64) : Prop :=
   InRange (F + 12#64) 12 q ∨ InRange (F + 80#64) 8 q
@@ -66,9 +73,14 @@ direction flag clear. `T ≥ 2` threads, the pool ready (`PoolReady`, the scratc
 and the pool's memory apart from the statics, `IN_TASK`, `WORKER_ID` at `cell`, the runtime's
 memory and the GOT (`PoolPre`), the statics not wrapping around. The runtime at `σ` (`RtAt`). The
 job's invariant on the frame (`GrindInv`, `frameEnv`) with `best` `usize::MAX`, and `w` at
-`F + 128`. The stack below `F` (`dispatchStack S` bytes) is data memory. The frame, that stack and
+`F + 128`, `IN_TASK`'s address at `F + 56` (the dispatch reloads R14 from it after `drain`). The
+closure's vtable holds its `call` slot (`drain`'s `JobAt`), and its 48 bytes are none of the pool's
+memory. The stack below `F` (`dispatchStack S` bytes) is data memory. The frame, that stack and
 `first_nonce`'s tables are off the runtime's state (`OffRt`) and none of the pool's memory, the
-statics, `IN_TASK` or `WORKER_ID`. -/
+statics, `IN_TASK` or `WORKER_ID`. The tables are apart from the frame and that stack
+(`dispatchArea`), which the dispatch writes; the memory the dispatch shares (the pool's, the statics, `GLOBAL_PANIC_COUNT`, the
+vtable, `IN_TASK`) is apart from the scratches, the tables and `dispatchArea`, and not the
+runtime's. -/
 structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st : MachineState) : Prop where
@@ -83,7 +95,6 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   pool : PoolPre p wp T it cell σ st.data.dmem
   w0 : ∃ w0, WordAt st.data.dmem cell 8 w0 ∧ w0 < T
   inTask : WordAt st.data.dmem it 1 1
-  itNw : NoWrap it 1
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
@@ -94,13 +105,23 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   stack : StackOk st.data (dispatchStack S)
   frameNw : NoWrap (rspOf st.data) frameBytes
   frameMapped : Mapped st.data.dmem (rspOf st.data) frameBytes
-  off : ∀ q, (InRange (rspOf st.data - BitVec.ofNat 64 (dispatchStack S)) (dispatchStack S + frameBytes) q ∨
+  itSlot : WordAt st.data.dmem (rspOf st.data + 56#64) 8 it.toNat
+  vt : VtableSlotAt st.data.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym)
+  vtPool : ∀ i < 48, ¬ PoolMem p wp T st.data.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
+  tablesOff : ∀ q, InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q →
+    ¬ InRegions (tableRegions firstNonceTables) q
+  shared : ∀ q, DispatchShared p wp T cell st.data.dmem q ∨ InRange panicCountAddr 8 q ∨
+      InRange (addrOf grindVtableLabel) 48 q ∨ InRange it 1 q →
+    ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
+      ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
+  off : ∀ q, (InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∨
       InRegions (tableRegions firstNonceTables) q) →
     OffRt σ T sc.tbs sc.off sc.lines q ∧ ¬ PoolMem p wp T st.data.dmem q ∧ ¬ Statics q ∧
       ¬ InRange it 1 q ∧ ¬ InRange cell 8 q
 
 /-- **After the window's dispatch** (directive 259), from `st`: RSP, R15, R14, RBP as at the dispatch,
-the direction flag clear, `IN_TASK` still set. `best` holds `find_first`'s word for some tiling of the
+the direction flag clear, `IN_TASK` still set; the join reads no other register (RBX, R12 and R13 are
+restored from the frame at the return). `best` holds `find_first`'s word for some tiling of the
 window's `512` tasks among the `T` workers and some order that keeps each worker's claims in order:
 the scan of the claims by `findClaim` from `usize::MAX`. The runtime and the pool as after a call
 that dispatches (`DispatchRt`, nothing freed); memory changed only where code that dispatches may

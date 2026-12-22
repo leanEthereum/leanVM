@@ -47,7 +47,9 @@ The cuts:
 - `push` (428): RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's bytes
   (ghost 41); the nonce sent, AL `0`, the return.
 
-Each cut's registers are the callee-saved ones at their entry values (`saved`) but those it names.
+Each cut's registers are the callee-saved ones at their entry values (`saved`) but those it names;
+from `win` on, none but those it names (`setRegsW`): the window changes them, the code after it reads
+none it does not name, and the epilogue pops them from the frame.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -66,6 +68,12 @@ def saved : List (Reg64 × Sym) :=
 /-- `saved` with the registers of `ov` replaced, and RSP after the prologue. -/
 def setRegs (ov : List (Reg64 × Sym)) : List (Reg64 × Sym) :=
   (.rsp, .ptr 0 8) :: ov ++ saved.filter fun p => !ov.any (·.1 == p.1)
+
+/-- The registers `ov` and RSP after the prologue, no callee-saved register at its entry value: from
+the window head on, the scan and the dispatch change RBX, R12 and R13, the window loop holds its own
+values in RBP, R14 and R15, and the hit path reads none of them but those it sets; the epilogue pops
+all six from the frame. -/
+def setRegsW (ov : List (Reg64 × Sym)) : List (Reg64 × Sym) := (.rsp, .ptr 0 8) :: ov
 
 /-- The frame's words every cut knows: the pushed registers and the return address. -/
 def pushWords : List Write :=
@@ -134,7 +142,7 @@ def win : Cut2 where
   ro := [1, 3]
   dirty := [(0, 0, 672), (2, 0, 1)]
   words := loopWords
-  regs := setRegs [(.rax, .var 32), (.r15, .var 33), (.r14, .ptr 2 0),
+  regs := setRegsW [(.rax, .var 32), (.r15, .var 33), (.r14, .ptr 2 0),
     (.rbp, .lit 9223372036854775808)]
 
 /-- The words in a window: the loop's, the closure's environment and its context, the window's
@@ -152,7 +160,7 @@ def scan : Cut2 where
   ro := [1, 3]
   dirty := [(0, 0, 672), (2, 0, 1)]
   words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨2, 0, 1, .lit 1⟩]
-  regs := setRegs [(.rcx, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144), (.r15, .var 33),
+  regs := setRegsW [(.rcx, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144), (.r15, .var 33),
     (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
   ret := 140
 
@@ -164,7 +172,7 @@ def afterScan : Cut2 where
   ro := [1, 3]
   dirty := [(0, 0, 672), (2, 0, 1)]
   words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨2, 0, 1, .lit 1⟩]
-  regs := setRegs [(.rax, .var 37), (.r12, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144),
+  regs := setRegsW [(.rax, .var 37), (.r12, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144),
     (.r15, .var 33), (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
 
 /-- The join (259): the window's dispatch or scan done, `IN_TASK` set; `first_nonce` returns to
@@ -176,7 +184,7 @@ def joinW : Cut2 where
   ro := [1, 3]
   dirty := [(0, 0, 672), (2, 0, 1)]
   words := winWords
-  regs := setRegs [(.r15, .var 33), (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
+  regs := setRegsW [(.r15, .var 33), (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
   ret := 275
 
 /-- After the batch's `first_nonce` (275): RAX its tag (ghost 37), RDX its nonce (ghost 38). -/
@@ -187,7 +195,7 @@ def afterBatch : Cut2 where
   ro := [1, 3]
   dirty := [(0, 0, 672), (2, 0, 1)]
   words := winWords
-  regs := setRegs [(.rax, .var 37), (.rdx, .var 38), (.r15, .var 33), (.r14, .ptr 2 0),
+  regs := setRegsW [(.rax, .var 37), (.rdx, .var 38), (.r15, .var 33), (.r14, .ptr 2 0),
     (.rbp, .lit 9223372036854775808)]
 
 /-- The words of the hit path: the pushes, the state's address. -/
@@ -199,7 +207,7 @@ def hit : Cut2 where
   rs := rs0
   dirty := [(0, 0, 672)]
   words := hitWords
-  regs := setRegs [(.rdx, .var 38)]
+  regs := setRegsW [(.rdx, .var 38)]
   ret := 402
 
 /-- After the state's `duplex` (402): RBX the nonce, R14 the state. -/
@@ -208,7 +216,7 @@ def afterDup1 : Cut2 where
   rs := rs0
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
-  regs := setRegs [(.rbx, .var 38), (.r14, .ptr 1 0)]
+  regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0)]
 
 /-- `.LBB151_85` (404): RDI the count `p` (ghost 39), below four; RDX the nonce, R14 the state;
 the last `duplex` returns to 418. -/
@@ -217,7 +225,7 @@ def join1 : Cut2 where
   rs := rs0
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
-  regs := setRegs [(.rdi, .var 39), (.rdx, .var 38), (.r14, .ptr 1 0)]
+  regs := setRegsW [(.rdi, .var 39), (.rdx, .var 38), (.r14, .ptr 1 0)]
   bounds := [(.var 39, 4)]
   ret := 418
 
@@ -228,7 +236,7 @@ def ground : Cut2 where
   rs := rs0
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
-  regs := setRegs [(.rbx, .var 38), (.r14, .ptr 1 0)]
+  regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0)]
   ret := 499
 
 /-- After `do_reserve_and_handle` (499): RBX the nonce, R14 the state. -/
@@ -241,7 +249,7 @@ def push : Cut2 where
   rs := rs0 ++ [(41, 24)]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
-  regs := setRegs [(.rbx, .var 38), (.r14, .ptr 1 0), (.rsi, .var 40)]
+  regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0), (.rsi, .var 40)]
   aliases := [(.bin .add .W64 (.load 1 248 8) (.var 40), 2, 0)]
 
 /-- The walks' cuts, and the labels of the infeasible paths: `TOPOLOGY`'s initialization (310),

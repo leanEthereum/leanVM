@@ -73,7 +73,6 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   noPanics : NoPanics c.m0.dmem
   ready : PoolReady c.σ c.T c.p c.wp c.cell c.sc c.m0.dmem
   poolPre : 2 ≤ c.T → PoolPre c.p c.wp c.T c.it c.cell c.σ c.m0.dmem
-  itNw : NoWrap c.it 1
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
@@ -98,9 +97,9 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell tlsIndex dtpoff : BitVec 64} {�
     (hpre : GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, tlsIndex, dtpoff, T, p, wp, sc⟩ := by
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
-    hready, hpp, hinw, htnw, hpnw, hgnw, hscr, hvt, htm, hto, hit, hw0, hvp, hsh⟩ := hpre
+    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, hto, hit, hw0, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
-    hpp, hinw, htnw, hpnw, hgnw, hscr, hvt, htm, hto, hit, hw0, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, hto, hit, hw0, hvp, hsh⟩
 
 variable {c : Call} (he : Entry c)
 include he
