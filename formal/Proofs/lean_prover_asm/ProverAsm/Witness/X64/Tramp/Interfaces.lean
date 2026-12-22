@@ -22,7 +22,7 @@ the 1312 bytes from `f` are the frame (`FrameOk`). Its words (offsets from `f`):
 `8` `u` (both `calloc`'d, 102400 bytes), `16` the slot's base, `24` `depth`, `32` the last round,
 `40` the extent's capacity word (`-1` for none), `64` the state plus `32`, `88` `4096·t + 63`, `96`
 `-4096·t`, `104` `102400·t`, `112` and `136` `t`, `120` `&column`, `128` the slot's stride, `144`
-the environment's closure, `152` the claim's end. Bytes `256` to `1312` are the transpose's rows.
+the environment's closure, `152` the claim's end. Bytes `160` to `1312` are the transpose's (its rows from `256`).
 
 The pieces (directive indices of `RunClosure1Closure0.code`):
 
@@ -130,13 +130,13 @@ def SlicePre (m : MachineData) : Prop :=
 
 /-- **After the first loop** (directive `507`): the state is the block's inputs sliced (`sliceIn`
 of the `RBX` instances at `sliceInputs`, `decodeInputs`); memory changed only in the state and in
-the frame's bytes from `256`; RSP, RBP and R13 kept, the direction flag kept. -/
+the frame's bytes from `160`; RSP, RBP and R13 kept, the direction flag kept. -/
 def SlicePost (m m' : MachineData) : Prop :=
   let f := rspOf m; let st := reg m .r13
   rspOf m' = f ∧ reg m' .rbp = reg m .rbp ∧ reg m' .r13 = st ∧ m'.df = m.df ∧
     BufIs m'.dmem st 12800 (sliceIn (decodeInputs (sliceInputs m) (reg m .rbx).toNat m.dmem)) ∧
     SameOutside m.dmem m'.dmem
-      (fun p ↦ InRange st stateBytes p ∨ InRange (f + 256#64) (frameBytes - 256) p) ∧
+      (fun p ↦ InRange st stateBytes p ∨ InRange (f + 160#64) (frameBytes - 160) p) ∧
     Kept m.dmem m'.dmem
 
 end
@@ -233,6 +233,10 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
       ¬ InRange (BitVec.ofNat 64 pad) (8 * padLen) p) ∧
     GotAt m (padStack S) [(BitVec.ofNat 64 col, 8 * (slots * n)), (BitVec.ofNat 64 pad, 8 * padLen),
       (f, frameBytes)] ["memcpy"] ∧
+    NoWrap (BitVec.ofNat 64 c + 40#64) 16 ∧ NoWrap (BitVec.ofNat 64 pd) 16 ∧
+    NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 (f - 8#64) (frameBytes + 8) ∧
+    Apart (BitVec.ofNat 64 pd) 16 (f - 8#64) (frameBytes + 8) ∧
+    Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
     m.df = false
 
 /-- **After the task** (directive `34`, `.LBB213_3`): word `512·s + i` of the padding lanes is
