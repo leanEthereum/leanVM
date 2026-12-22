@@ -15,7 +15,9 @@ holds (`keccakFPre`, `firstNoncePre`, `hashManyPre`, `linearPre`, `leafHashPre`)
 stack of `16` bytes where the contract has one: on four rows of 8 bytes for the hashes, a batch of
 64 nonces for the search, and two apart sets of 1600 positions for `linear`.
 
-The contracts themselves need a host whose code meets them: that is the machine proofs' witness.
+`firstNoncePost_rejects`: `first_nonce`'s postcondition rejects a return that reports a nonce on an
+empty range, so it is not met by every final state. The contracts themselves need a host whose code
+meets them: that is the machine proofs' witness.
 -/
 
 @[expose] public section
@@ -240,7 +242,7 @@ theorem hashManyTables_at : ∀ t ∈ hashManyTables, HoldsAt mem (label t.1).to
 /-- **`keccak_f`'s precondition holds**, on the state at `0x2010`. -/
 theorem keccakFPre : KeccakFPre (entry 0x2010 0 0 0 0 0) := by
   have hrc : HoldsAt mem (label rcLabel).toBitVec rcBytes := by labs; holds
-  refine ⟨stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), fun t ht ↦ ?_⟩ <;>
     simp only [keccakFTables, List.mem_singleton] at ht <;> subst ht
   · exact tableAt_entry _ _ _ _ _ _ (by decide) hrc (by labs; lens)
@@ -248,7 +250,7 @@ theorem keccakFPre : KeccakFPre (entry 0x2010 0 0 0 0 0) := by
 
 /-- **`first_nonce`'s precondition holds**, on the template at `0x2010` and the nonces `0..64`. -/
 theorem firstNoncePre : FirstNoncePre (entry 0x2010 0 0 64 0xf 0) := by
-  refine ⟨stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by decide⟩
   simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl <;>
@@ -286,7 +288,7 @@ theorem apartTables {out : BitVec 64} {len : Nat} (h : 0x2000 ≤ out.toNat) :
 /-- **`hash_many_from_state_uninit`'s precondition holds**, on four inputs of 8 bytes at `0x3000`,
 the state at `0x2010` and four digests at `0x4000`. -/
 theorem hashManyPre : HashManyPre 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
-  refine ⟨stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_, by decide, by decide, by decide,
+  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_, by decide, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,
     by unfold Apart; decide, apartTables (by decide),
@@ -297,7 +299,7 @@ theorem hashManyPre : HashManyPre 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
 /-- **`linear`'s precondition holds**, on two apart sets of 1600 positions at `0x100000` and
 `0x200000`. -/
 theorem linearPre : LinearPre (entry 0x100000 0x200000 0 0 0 0) := by
-  refine ⟨stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     by unfold Apart positionsBytes; decide, fun t ht ↦ ?_⟩
   all_goals simp only [linearTables, List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -317,7 +319,7 @@ theorem leafHasherAt : LeafHasherAt mem 0x2000#64 false 8 0 := by
 /-- **`LeafHasher::hash`'s precondition holds**, on that hasher, four rows of 8 bytes at `0x3000`
 and four digests at `0x4000`. -/
 theorem leafHashPre : LeafHashPre 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
-  refine ⟨stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     ⟨false, 8, 0, ⟨leafHasherAt, by decide, ⟨(fun h ↦ nomatch h), by decide⟩⟩⟩, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,
@@ -325,6 +327,25 @@ theorem leafHashPre : LeafHashPre 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
     gotAt_entry _ _ _ _ _ _ (by decide) (by decide)⟩
   have := hashManyTables_at t ht
   exact tableAt_entry _ _ _ _ _ _ (by decide) this.1 (by omega)
+
+/-! ## A postcondition rejects -/
+
+/-- On an empty range of nonces, `firstPassing` finds none. -/
+theorem firstPassing_empty (template : KeccakState) (pos : Nat) (s mask : UInt64) :
+    firstPassing template pos s s mask = none := by
+  simp [firstPassing]
+
+/-- `first_nonce` from the template at `0x2010` on the empty range `0..0`. -/
+def emptyRange : MachineData := entry 0x2010 0 0 0 0xf 0
+
+/-- **`first_nonce`'s postcondition rejects a return that reports a nonce on an empty range.** -/
+theorem firstNoncePost_rejects :
+    ¬ FirstNoncePost emptyRange { emptyRange with regs := { emptyRange.regs with rax := 1 } } := by
+  intro hp
+  have h := hp.1
+  rw [show UInt64.ofBitVec (reg emptyRange .rcx) = UInt64.ofBitVec (reg emptyRange .rdx) from rfl,
+    firstPassing_empty] at h
+  exact absurd h (by decide)
 
 end ProverAsm.Witness.Keccak
 

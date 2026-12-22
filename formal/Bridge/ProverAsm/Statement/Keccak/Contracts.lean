@@ -14,7 +14,11 @@ postcondition. Arguments are System V (RDI, RSI, RDX, RCX, R8, R9), a slice two 
 length), a `[u64; 25]` 200 bytes of little-endian lanes (`lanesOf`). Every contract keeps the
 callee-saved registers and the mapped memory (`Saved`) and changes no byte outside its outputs and
 its stack (`stackOf`: its pushes, its frame, its red zone, and its callees' return addresses and
-stacks). None says anything of the vector registers: the functions end with `vzeroupper`.
+stacks). Each is entered with the direction flag clear, as the System V ABI asks. `keccak_f`,
+`first_nonce` and `linear`, which call nothing, also return with it clear (`FrameDf`).
+`hash_many_from_state_uninit` and `LeafHasher::hash` do not promise it: they call `memcpy` and
+`memset`, whose runtime contracts (`Runtime/Libc.lean`) do not say that they keep it. None says
+anything of the vector registers, which the System V ABI makes caller-saved.
 
 | contract | symbol | arguments | result |
 | --- | --- | --- | --- |
@@ -170,25 +174,29 @@ were, and the callee-saved registers and the mapped memory are kept. -/
 def Frame (n : Nat) (written : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   SameOutside m.dmem m'.dmem (fun p ↦ written p ∨ InRange (stackOf m n) n p) ∧ Saved m m'
 
+/-- `Frame`, and the direction flag clear on return, as the System V ABI asks. -/
+def FrameDf (n : Nat) (written : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+  Frame n written m m' ∧ m'.df = false
+
 /-! ## `keccak_f(a)` -/
 
 /-- `keccak_f`'s precondition: the stack, the round constants, the state at RDI writable. -/
 def KeccakFPre (m : MachineData) : Prop :=
   let a := reg m .rdi
-  StackOk m keccakFStack ∧ TablesAt m keccakFStack keccakFTables ∧
+  m.df = false ∧ StackOk m keccakFStack ∧ TablesAt m keccakFStack keccakFTables ∧
     BufAt m keccakFStack a 200 ∧ ApartTables a 200 keccakFTables
 
 /-- `keccak_f`'s postcondition: the 200 bytes at RDI are the lanes of `keccakF1600` of theirs. -/
 def KeccakFPost (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   BytesAt m'.dmem a (lanesBytes (keccakF1600 (lanesOf (bytesOf m.dmem a 200)))) ∧
-    Frame keccakFStack (InRange a 200) m m'
+    FrameDf keccakFStack (InRange a 200) m m'
 
 /-! ## `first_nonce(template, at, start..stop, 3, mask)` -/
 
 /-- `first_nonce`'s precondition: the stack, its tables, the template at RDI, and `at < 25`. -/
 def FirstNoncePre (m : MachineData) : Prop :=
-  StackOk m firstNonceStack ∧ TablesAt m firstNonceStack firstNonceTables ∧
+  m.df = false ∧ StackOk m firstNonceStack ∧ TablesAt m firstNonceStack firstNonceTables ∧
     BufAt m firstNonceStack (reg m .rdi) 200 ∧ (reg m .rsi).toNat < 25
 
 /-- `first_nonce`'s postcondition: the `Option<u64>` in RAX (its tag) and RDX (its value) is
@@ -198,7 +206,7 @@ def FirstNoncePost (m m' : MachineData) : Prop :=
       (UInt64.ofBitVec (reg m .rdx)) (UInt64.ofBitVec (reg m .rcx)) (UInt64.ofBitVec (reg m .r8)) with
     | none => reg m' .rax = 0
     | some nonce => reg m' .rax = 1 ∧ reg m' .rdx = nonce.toBitVec) ∧
-    Frame firstNonceStack (fun _ ↦ False) m m'
+    FrameDf firstNonceStack (fun _ ↦ False) m m'
 
 /-! ## `hash_many_from_state_uninit(data, len, state, out)` -/
 
@@ -211,7 +219,7 @@ def HashManyPre (S : Nat) (m : MachineData) : Prop :=
   let n := hashManyStack S
   let data := reg m .rdi; let dataLen := (reg m .rsi).toNat; let len := (reg m .rdx).toNat
   let st := reg m .rcx; let out := reg m .r8; let outLen := (reg m .r9).toNat
-  StackOk m n ∧ TablesAt m n hashManyTables ∧
+  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     outLen % 32 = 0 ∧ outLen < 2 ^ 63 ∧ dataLen = outLen / 32 * len ∧
     BufAt m n data dataLen ∧ BufAt m n st 200 ∧ BufAt m n out outLen ∧
     Apart out outLen data dataLen ∧ Apart out outLen st 200 ∧ ApartTables out outLen hashManyTables ∧
@@ -232,7 +240,7 @@ def HashManyPost (S : Nat) (m m' : MachineData) : Prop :=
 `out` writable; `PI` and `RHO`. -/
 def LinearPre (m : MachineData) : Prop :=
   let a := reg m .rdi; let out := reg m .rsi
-  StackOk m linearStack ∧ TablesAt m linearStack linearTables ∧
+  m.df = false ∧ StackOk m linearStack ∧ TablesAt m linearStack linearTables ∧
     BufAt m linearStack a positionsBytes ∧ BufAt m linearStack out positionsBytes ∧
     Apart out positionsBytes a positionsBytes ∧ ApartTables out positionsBytes linearTables
 
@@ -240,7 +248,7 @@ def LinearPre (m : MachineData) : Prop :=
 def LinearPost (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let out := reg m .rsi
   BytesAt m'.dmem out (linearSliced (bytesOf m.dmem a positionsBytes)) ∧
-    Frame linearStack (InRange out positionsBytes) m m'
+    FrameDf linearStack (InRange out positionsBytes) m m'
 
 /-! ## `LeafHasher::hash(rows, out)` -/
 
@@ -263,7 +271,7 @@ def LeafHashPre (S : Nat) (m : MachineData) : Prop :=
   let n := leafHashStack S
   let h := reg m .rdi; let rows := reg m .rsi; let rowsLen := (reg m .rdx).toNat
   let out := reg m .rcx; let count := (reg m .r8).toNat
-  StackOk m n ∧ TablesAt m n hashManyTables ∧
+  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     (∃ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image ∧ 0 < rowBytes ∧
       (staged → 0 < image ∧ image ≤ stageTileBytes) ∧ rowsLen = count * rowBytes) ∧
     rowsLen < 2 ^ 63 ∧ 32 * count < 2 ^ 63 ∧
