@@ -10,14 +10,16 @@ public import Bridge.Elf.X64.Spec.Got
 `core::slice::sort::stable::driftsort_main` is monomorphized for each element type and comparison,
 so each instance has its own machine code and proof; their contracts share one shape here. A slice
 of `n` elements of `w` words each (`ElemsAt`), compared by a Boolean order `le` on elements, ends as
-`xs.mergeSort le`: Lean's `mergeSort` is stable, and a stable sort's result is unique, so the
-contract fixes the slice even when `le` is not antisymmetric (`sort_by` on a key with ties).
+`xs.mergeSort le`: Lean's `mergeSort` is stable, and for a total preorder (`SortOrder le`) a stable
+sort's result is unique, so the contract fixes the slice even when `le` is not antisymmetric
+(`sort_by` on a key with ties). The return takes a proof of `SortOrder le`: an instance proves it
+for its order.
 
 - `StableSortPre`: the slice at RDI, its length in RSI, the closure at RDX as `Env` says, the slice and
   the caller's `areas` apart, off the stack, none the runtime's; the GOT slots of `got`, none the
   runtime's; the direction flag clear.
 - `StableSortPost`: memory changes only in the slice (`RtPost`), which the runtime does not take; the
-  live blocks as they were; the slice holds `xs.mergeSort le`.
+  live blocks as they were; the slice holds `xs.mergeSort le`, `le` a total preorder.
 
 Instances: `BTreeMap<usize, u64>::from_iter`'s `driftsort_main` (`PairDriftsortSpec`: pairs, by their
 first word). `stack_offsets`' (`StackOffsets.DriftsortSpec`) is `w = 1`, by `KeyLe sizes`, a total
@@ -52,10 +54,15 @@ def StableSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (w : N
     Regions σ m S ((v, 8 * w * xs.length) :: areas) ∧
     SlotsOwn σ S ((v, 8 * w * xs.length) :: areas) got m ∧ m.df = false
 
-/-- A stable sort's return: memory changes only in the slice, which the runtime does not take and
+/-- `le` is a total preorder: of two elements one is before the other, and it is transitive. -/
+structure SortOrder (le : List Nat → List Nat → Bool) : Prop where
+  total : ∀ a b, le a b || le b a
+  trans : ∀ a b c, le a b → le b c → le a c
+
+/-- A stable sort's return, `le` a total preorder: memory changes only in the slice, which the runtime does not take and
 which holds `xs.mergeSort le`; the live blocks as they were; the direction flag clear. -/
 def StableSortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (w : Nat)
-    (le : List Nat → List Nat → Bool) (xs : List (List Nat)) (m m' : MachineData) : Prop :=
+    (le : List Nat → List Nat → Bool) (_ : SortOrder le) (xs : List (List Nat)) (m m' : MachineData) : Prop :=
   let v := reg m .rdi; let n := 8 * w * xs.length
   ∃ σ' : RtState, RtPost rt S σ σ' (InRange v n) m m' ∧ (∀ x, InRange v n x → ¬ σ'.own x) ∧
     σ'.live = σ.live ∧ ElemsAt m'.dmem v w (xs.mergeSort le) ∧ m'.df = false
@@ -75,12 +82,17 @@ def pairDriftsortGot : List Label := ["malloc", "free", "memcpy"]
 `sort_by` with `a.0.cmp(&b.0)` is stable, so equal keys keep their order). -/
 def pairLe (a b : List Nat) : Bool := decide (a.headD 0 ≤ b.headD 0)
 
+/-- `pairLe` is a total preorder. -/
+theorem pairLe_order : SortOrder pairLe where
+  total a b := by simp only [pairLe, Bool.or_eq_true, decide_eq_true_eq]; omega
+  trans a b c hab hbc := by simp only [pairLe, decide_eq_true_eq] at hab hbc ⊢; omega
+
 /-- **The pair sort's contract**: `xs`, pairs, sorted stably by their first word. The closure is
 zero-sized: RDX is not read. -/
 def PairDriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ xs, SpecOrStop (Kraken.label! pairDriftsortLabel)
     (StableSortPre rt S σ 2 (fun _ _ ↦ True) [] pairDriftsortGot xs)
-    (StableSortPost rt S σ 2 pairLe xs)
+    (StableSortPost rt S σ 2 pairLe pairLe_order xs)
 
 end ProverAsm.Bus.X64.LayoutOf
 
