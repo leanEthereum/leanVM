@@ -254,7 +254,6 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
-<<<<<<< HEAD
 # The machine code of `leaf::prove_balance`'s small callees against their contracts
 # (`ProverAsm/Bus/X64/BalanceCallees*`, `Contract.Bus.BalanceCallees`), through the symbolic executor's cuts.
 [[lean_lib]]
