@@ -187,7 +187,7 @@ theorem eq_prefix_run_holds : eq_prefix_run_Spec := fun n hn ↦
 /-! ## `eq_prefix_chain` -/
 
 theorem find_eq_prefix_chain : coreProgram.find? fn_idx% «eq_prefix_chain» = some fn% «eq_prefix_chain» :=
-  coreProgram_find?_at (j := idx% «eq_prefix_chain») rfl
+  find% «eq_prefix_chain»
 
 theorem eq_prefix_chain_body : Fn.body fn% «eq_prefix_chain» =
     [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 40) 0)),

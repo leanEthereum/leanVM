@@ -435,7 +435,7 @@ theorem rr_iff {name : FnId} {f : Fn} (n : ℕ) (hn : 0 < n)
 
 theorem rr0_iff (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd fn_idx% «rs_eq_rows__L0» args rets ↔ MeaningRsEqRows 0 rd args rets := by
-  rw [rel_iff_sem (coreProgram_find?_at (j := idx% «rs_eq_rows__L0») rfl), rs_eq_rows_L0_body,
+  rw [rel_iff_sem find% «rs_eq_rows__L0», rs_eq_rows_L0_body,
     show Fn.params fn% «rs_eq_rows__L0» = [.n (val% «rs_eq_rows__L0» "row"), .n (val% «rs_eq_rows__L0» "zs"), .n (val% «rs_eq_rows__L0» "ps")] from rfl]
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
   constructor

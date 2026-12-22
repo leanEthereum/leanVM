@@ -151,7 +151,7 @@ theorem guarded_loop_rel_iff {P : Core.Program} {rd : Reader} {f : FnId} {ps : L
 /-! ## `rs_eq_run_loop0` -/
 
 theorem find_loop5 : coreProgram.find? fn_idx% «rs_eq_run_loop0» = some fn% «rs_eq_run_loop0» :=
-  coreProgram_find?_at (j := idx% «rs_eq_run_loop0») rfl
+  find% «rs_eq_run_loop0»
 
 /-- The loop's body at `x`: one row from `chain·x^64`, the coordinates from `z·x^8`, `p·x^8`. -/
 def L5Body (rd : Reader) (chain z p x : E) : Prop :=
@@ -261,7 +261,7 @@ def rsBody : List Stmt := rsA ⧺ (rsAlloc ++ (rsInits ++ (rsT ⧺ [.ret [.n (va
 theorem rs_eq_run_body : Fn.body fn% «rs_eq_run» = rsBody := by kernel_rfl
 
 theorem find_rs_eq_run : coreProgram.find? fn_idx% «rs_eq_run» = some fn% «rs_eq_run» :=
-  coreProgram_find?_at (j := idx% «rs_eq_run») rfl
+  find% «rs_eq_run»
 
 theorem rs_consts : word 3 0 = gen ^ 2 ^ 0 + 1 ∧ word 5 0 = gen ^ 2 ^ 1 + 1 ∧
     word 17 0 = gen ^ 2 ^ 2 + 1 :=
