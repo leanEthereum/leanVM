@@ -101,7 +101,7 @@ theorem shapeArm_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 abbrev shapeLen : ℕ := pcsHead + pcsLs * pcsMaxLevels
 
 /-- Every specialization's body is a leaf that loads through `shape`, inside the record. -/
-theorem shape_dload : (shapeFns.all fun g ↦ Tables.dloadCheck g [shapeLen]) = true := by
+private theorem shape_dload : (shapeFns.all fun g ↦ Tables.dloadCheck g [shapeLen]) = true := by
   decide +kernel
 
 /-- **`pcs_shape` places nothing.** -/
