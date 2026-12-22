@@ -126,10 +126,11 @@ end
 /-- The entry's cut: `Cut.entry`'s regions `rest`, then label regions `(l, size)` (the `j`th's base
 ghost `18 + j`), their words `lw`. -/
 def Cut2.entry (fsz : Nat) (rest : List (Nat × Nat)) (labs : List (Label × Nat))
-    (lw : List Write) (ret : Nat := 0) : Cut2 :=
+    (lw : List Write) (ret : Nat := 0) (ro : List Nat := []) : Cut2 :=
   { Cut.entry fsz (rest ++ labs.mapIdx fun j q => (18 + j, q.2)) ret with
     words := ⟨0, fsz, 8, .var 16⟩ :: lw
-    labels := labs.mapIdx fun j q => (q.1, 1 + rest.length + j) }
+    labels := labs.mapIdx fun j q => (q.1, 1 + rest.length + j)
+    ro := ro }
 
 /-- The entry's ghosts: the fixed ones, label `j`'s base (ghost `18 + j`) its label. -/
 def entryG [Kraken.Labels] (m0 : MachineData) (fsz : Nat) (labs : List (Label × Nat))
@@ -149,21 +150,21 @@ theorem entryG_low {m0 : MachineData} {fsz : Nat} {labs : List (Label × Nat)} {
 environment's well-formedness, the label words' bytes, the regions apart from the outer memory and
 the function's facts. -/
 theorem At2.entry2 {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)}
-    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {Out : BitVec 64 → Prop}
+    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hwf : ((Cut2.entry fsz rest labs lw ret).envAt k (entryG m0 fsz labs) m0).WFRo)
+    (hwf : ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).WFRo)
     (hk : ∀ w ∈ lw, ∀ i < w.n,
-      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret).envAt k (entryG m0 fsz labs) m0).base
+      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).base
         w.r + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret).envAt k (entryG m0 fsz labs) m0))
+      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0))
         i))
     (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-      ((Cut2.entry fsz rest labs lw ret).regions (entryG m0 fsz labs))[r]? = some (b, n) →
+      ((Cut2.entry fsz rest labs lw ret ro).regions (entryG m0 fsz labs))[r]? = some (b, n) →
       ∀ i < n, ¬Out (b + BitVec.ofNat 64 i))
     (hP : P (entryG m0 fsz labs) m0) :
-    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret) P (entryG m0 fsz labs)
+    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret ro) P (entryG m0 fsz labs)
       ⟨m0, Host.addrOf k⟩ := by
-  let c := Cut2.entry fsz rest labs lw ret
+  let c := Cut2.entry fsz rest labs lw ret ro
   let g := entryG m0 fsz labs
   have hlow : ∀ j < 18, g j = fixedG m0 fsz j := fun j hj => entryG_low hj
   have hb : g 17 + BitVec.ofNat 64 fsz = rspOf m0 := by
