@@ -19,7 +19,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 /-! ## `do_reserve_and_handle`, the verifier's copy -/
 
@@ -113,7 +113,7 @@ def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : O
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tf
   ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions gone p) m m' ∧
-    FormAt m'.dmem (reg m .rdi) (f.addScaled g w) n ∧ LiveSwap σ σ' gone (formBlocks n) ∧
+    FormAt m'.dmem (reg m .rdi) (f.addScaled g w) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false
 

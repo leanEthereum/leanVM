@@ -41,7 +41,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 /-! ## `Vec` -/
 
@@ -215,6 +215,43 @@ and frees temporaries leaves the runtime's list of live blocks in an order of it
 def NewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List (BitVec 64 × Nat)) : Prop :=
   (∀ b ∈ bs, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
     bs.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ σ'.live.Perm (bs ++ σ.live)
+
+/-- The live blocks across a call that frees or reuses the blocks `old` and hands out `new`: `old` among the
+live blocks before, `new` in their place after, the other blocks kept with their multiplicities. (`LiveSwap`
+states membership only, which loses the multiplicity of a block of zero bytes.) -/
+def SwapLive (σ σ' : RtState) (old new : List (BitVec 64 × Nat)) : Prop :=
+  ∃ rest, σ.live.Perm (old ++ rest) ∧ σ'.live.Perm (new ++ rest)
+
+theorem count_foldl_erase {α : Type} [BEq α] [LawfulBEq α] (a : α) :
+    ∀ (ys l : List α), (ys.foldl List.erase l).count a = l.count a - ys.count a
+  | [], l => by simp
+  | y :: ys, l => by
+    rw [List.foldl_cons, count_foldl_erase a ys, List.count_erase, List.count_cons]
+    omega
+
+/-- **`SwapLive` from counts**: each block as often after as before, less `old`, plus `new`; `old` among the
+blocks before. -/
+theorem SwapLive.of_count {σ σ' : RtState} {old new : List (BitVec 64 × Nat)}
+    (hc : ∀ b, σ'.live.count b + old.count b = σ.live.count b + new.count b)
+    (hle : ∀ b, old.count b ≤ σ.live.count b) : SwapLive σ σ' old new :=
+  ⟨old.foldl List.erase σ.live,
+    List.perm_iff_count.mpr fun b => by
+      rw [List.count_append, count_foldl_erase]
+      have := hle b
+      omega,
+    List.perm_iff_count.mpr fun b => by
+      rw [List.count_append, count_foldl_erase]
+      have := hc b
+      have := hle b
+      omega⟩
+
+/-- **`SwapLive`'s counts.** -/
+theorem SwapLive.count {σ σ' : RtState} {old new : List (BitVec 64 × Nat)} (h : SwapLive σ σ' old new)
+    (b : BitVec 64 × Nat) :
+    σ'.live.count b + old.count b = σ.live.count b + new.count b ∧ old.count b ≤ σ.live.count b := by
+  obtain ⟨rest, h1, h2⟩ := h
+  rw [h1.count_eq, h2.count_eq, List.count_append, List.count_append]
+  omega
 
 /-! ## The contracts -/
 
@@ -427,7 +464,7 @@ def PairPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) 
 old blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); `push` has buffer `bP'` and `lP + 1`
 elements, the old elements' bytes then the 24 bytes RSI pointed at, and `pull` likewise with RDX's; each new
 buffer's block below `2^63` bytes and live, the old blocks among the live ones replaced by the new
-(`LiveSwap`); each new buffer the old one or handed out of the runtime's memory, unmapped memory or either old
+(`SwapLive`); each new buffer the old one or handed out of the runtime's memory, unmapped memory or either old
 block (the second `grow_one` may reuse what the first freed); the `Flushes` not the runtime's; the direction flag
 clear. The forms the moved bytes describe are not restated: what they own is apart from everything written. -/
 def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m m' : MachineData) : Prop :=
@@ -438,7 +475,7 @@ def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat)
     24 * bP'.cap < 2 ^ 63 ∧ 24 * bL'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem bP'.ptr (bytesOf m.dmem bP.ptr (24 * lP) ++ bytesOf m.dmem (reg m .rsi) 24) ∧
     BytesAt m'.dmem bL'.ptr (bytesOf m.dmem bL.ptr (24 * lL) ++ bytesOf m.dmem (reg m .rdx) 24) ∧
-    BlocksLive σ' m'.dmem (bP'.block 24 ++ bL'.block 24) ∧ LiveSwap σ σ' old (bP'.block 24 ++ bL'.block 24) ∧
+    BlocksLive σ' m'.dmem (bP'.block 24 ++ bL'.block 24) ∧ SwapLive σ σ' old (bP'.block 24 ++ bL'.block 24) ∧
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     NotOwned σ' [(a, 48)] ∧ m'.df = false
