@@ -155,7 +155,6 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
   obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq
-  rw [hrdi, hrsi] at hres
   have hce := CallEff.of_rtpost (E := A.envAt k g st.data) (Out := x.Out) (B := B)
     (g' := gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
     hpost hk0 (fun a h ↦ (hown a h).imp_left .inr) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))
@@ -169,7 +168,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
       · exact hx.fixed_callee hf hrsp h
       · exact h)
   have e : ∀ i, i ≠ j → gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data i = g i := fun i hi ↦ by
-    rw [gC_rax, if_neg hi]; rfl
+    simp only [gC_rax, hi, ↓reduceIte]; rfl
   have hb' : BaseG x (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) := by
     obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
     exact ⟨⟨(e 20 (by omega)).trans f20, (e 21 (by omega)).trans f21⟩, (e 26 (by omega)).trans f26,
@@ -178,7 +177,9 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2}
   have hab := base_aliases_bounds (k := k) (d := st2.data) hx hBrs hBal hBbd hb'
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by
     rw [hrdi, hrsi]; rfl
-  refine ⟨hce, fun c hc ↦ by cases hc, fresh2_none (by rw [hBrs]; decide), hab.1, hab.2,
+  have hfr : Fresh2 x.m0 st2.data x.Out B (gC [] [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
+    fresh2_none (by rw [hBrs]; decide)
+  refine ⟨hce, (fun c hc ↦ absurd hc List.not_mem_nil), hfr, hab.1, hab.2,
     hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2⟩⟩
   · simp only [hn] at hres
     rcases hres with ⟨h0, hr⟩ | ⟨hne, hh, -, hz, hr⟩
