@@ -567,23 +567,23 @@ def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Pr
 
 In B's glue form (`ProverX64V3Clmul.DropGlue.GlueSpec`): a glue's value names the addresses its drop
 frees, in order, and the caller names the blocks there with their sizes. The two drops of `Vec`s of
-`Vec`s are B's `VecVecDropSpec` and `VecVec3DropSpec`; the slices' drops take the slice at RDI and its
-length at RSI (`SliceGlueSpec`). -/
+`Vec`s are B's `VecVecDropSpec` and `VecVec3DropSpec`; the slices' drops (`[Leaves]`,
+`[QuaternaryLayerState]`, `array::Guard<Vec<Range<usize>>>`) take the slice at RDI and its length at
+RSI (`SliceGlueSpec`). -/
 
 open ProverX64V3Clmul.DropGlue (GlueSpec GluePre GluePost arrayFree fieldsFree vecFree)
 
-/-- **The contract of a slice's drop glue at `entry`**: the slice at RDI of RSI values of `stride`
-bytes, each freeing the addresses `rec`, frees them in order; it reads nothing in the blocks. -/
-def SliceGlueSpec [Host] (entry : Label) (stride : Nat) (rec : DataMem → BitVec 64 → List (BitVec 64))
-    (rt : Runtime) (S : Nat) : Prop :=
+/-- **The contract of a slice's drop glue at `entry`**: the slice at RDI of RSI records of `stride`
+bytes, each with `V` `Vec`s at `0`, `24`, …, frees their buffers in order; it reads nothing in the
+blocks. A glue that does not test for an empty slice (`emptyOk = false`) needs a record. -/
+def SliceGlueSpec [Host] (entry : Label) (stride V : Nat) (emptyOk : Bool) (rt : Runtime) (S : Nat) :
+    Prop :=
   ∀ σ bl, Spec (Kraken.label! entry)
-    (fun m ↦ GluePre rt S σ [(reg m .rdi, stride * (reg m .rsi).toNat)]
-      (arrayFree stride (reg m .rdi) (reg m .rsi).toNat (rec m.dmem)) [] bl m)
+    (fun m ↦ (emptyOk = false → 0 < (reg m .rsi).toNat) ∧
+      GluePre rt S σ [(reg m .rdi, stride * (reg m .rsi).toNat)]
+        (arrayFree stride (reg m .rdi) (reg m .rsi).toNat fun e ↦ fieldsFree 24 V e (vecFree m.dmem)) []
+        bl m)
     (GluePost rt S σ bl)
-
-/-- The buffers of the four `Vec`s at `0`, `24`, `48` and `72` of a `Leaves` (`values`, `fours`,
-`sixteens`, `ones`) or a `QuaternaryLayerState` (`values`, `groups`, `spare`, `ones`). -/
-def fourVecsFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) := fieldsFree 24 4 a (vecFree d)
 
 /-- The buffers of a `SplitEq`'s `lo`, `hi` and `lo8` (`Vec`s at `0`, `24`, `48`). -/
 def splitEqFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) := fieldsFree 24 3 a (vecFree d)
@@ -627,11 +627,11 @@ structure Callees [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (F : F
   growOne : RawVec.GrowOneSpecFor growOneLabel 24 8 rt F.growOne
   reserveCore : RawVec.ReserveSpecFor RawVec.coreReserveSym 24 8 true rt F.reserve
   reserveFs : TranscriptTier.ReserveSpec rt F.reserve
-  dropLeaves : SliceGlueSpec dropLeavesLabel 96 fourVecsFree rt F.drop
-  dropLayers : SliceGlueSpec dropLayersLabel 104 fourVecsFree rt F.drop
+  dropLeaves : SliceGlueSpec dropLeavesLabel 96 4 true rt F.drop
+  dropLayers : SliceGlueSpec dropLayersLabel 104 4 false rt F.drop
   dropSplitEq : GlueSpec dropSplitEqLabel 64 (fun _ _ ↦ True) splitEqFree (fun _ _ ↦ []) rt F.drop
   dropLayerVecs : ProverX64V3Clmul.DropGlue.VecVec3DropSpec rt F.drop
-  dropGuard : SliceGlueSpec dropGuardLabel 24 vecFree rt F.drop
+  dropGuard : SliceGlueSpec dropGuardLabel 24 1 true rt F.drop
   dropVecVec : ProverX64V3Clmul.DropGlue.VecVecDropSpec rt F.drop
 
 end
