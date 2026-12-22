@@ -22,6 +22,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -49,6 +50,25 @@ whose nonce's absorption is the state's, with `p < 4` scalars waiting (ghost 30)
 def Pj0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P0 c g d ∧ (g 30).toNat < 4 ∧ ∃ s, FsAt d.dmem (g 17 + BitVec.ofNat 64 184) s ∧
     s.pending.length = (g 30).toNat ∧ nonced s = nonced c.sponge
+
+/-! ## The copy -/
+
+/-- **The state's copy**: a walk that wrote, at the frame's offset `184 + j`, byte `j % 8` of the
+state's word at `8 (j / 8)` for each `j < 240`, leaves there a state of the sponge. -/
+theorem fsAt_copy [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+    {b0 : BitVec 64} (hb0 : env.regions[0]? = some (b0, 680)) {s : Sponge}
+    (hfs : FsAt env.mem0 (env.base 1) s)
+    (hfw : ∀ j < 240, findWrite 0 (184 + j) S.mem = some (.load 1 (8 * (j / 8)) 8, j % 8)) :
+    FsAt d.dmem (b0 + BitVec.ofNat 64 184) s := by
+  obtain ⟨B, hB, hat⟩ := hfs
+  have hBl : B.length = 240 := length_stateBytes hB
+  refine ⟨B, hB, fun i hi => ?_⟩
+  rw [addr_add, hm.mem 0 b0 680 hb0 (184 + i) (by omega), memByte, hfw i (by omega)]
+  have h := byteOf_load_bytes (env := env) (r := 1) (o := 8 * (i / 8)) (t := i % 8) hat
+    (Nat.mod_lt _ (by decide)) (by omega)
+  rw [show 8 * (i / 8) + i % 8 = i from Nat.div_add_mod i 8, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem hi, Option.getD_some] at h
+  exact congrArg some h
 
 /-! ## The frame -/
 
@@ -181,6 +201,73 @@ theorem entry_at {P : (Nat → BitVec 64) → MachineData → Prop}
       show c.n - 672 ≤ c.n + 8; omega))
     exact not_inRange_of_apart he.stk_ps he.stk_nw he.ps_nw hj (e ▸ hin)
   | r + 2, hr => simp [Cut2.entry, Cut.entry, Cut.regions] at hr
+
+/-- **From the entry to `join0`, fewer than four scalars waiting**: the ground is empty, so no panic,
+and the copy is the state's. (With four, the copy's `duplex` comes first: not yet proved.) -/
+theorem entry_join_lt (hp : Placed code k) (h4 : c.sponge.pending.length ≠ 4) {R : MachineState → Prop}
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ := by
+  have hg5 : entryG c.m0 672 [] 5 = c.ps := by
+    rw [entryG_low (by decide)]; exact fixedG_reg c.m0 672 .rdi
+  have hA : At2 k c.m0 672 (Out c) NoH entry (P0 c) (entryG c.m0 672 []) ⟨c.m0, Host.addrOf k⟩ :=
+    entry_at he ⟨by rw [hg5]; exact he.fs, he.df⟩
+  have hfsE : FsAt (entry.envAt k (entryG c.m0 672 []) c.m0).mem0
+      ((entry.envAt k (entryG c.m0 672 []) c.m0).base 1) c.sponge := by
+    show FsAt c.m0.dmem (entryG c.m0 672 [] 5) c.sponge
+    rw [hg5]; exact he.fs
+  have htag := load_tag hfsE he.ground
+  have hcount := load_count hfsE
+  refine At2.walk hp hA wEntry (by simp [AllOf, Stop.RetOk]; rfl)
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- The ground taken: unreachable.
+    exfalso
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag] at hc
+    exact absurd hc.1 (by decide)
+  · -- Fewer than four scalars wait: `join0`, the copy the state's.
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag, hcount] at hc
+    have h4 := FsAt.count_le he.fs
+    have hlt : c.sponge.pending.length < 4 := by
+      rcases Nat.lt_or_ge c.sponge.pending.length 4 with h | h
+      · exact h
+      · exfalso
+        have h' : c.sponge.pending.length = 4 := by omega
+        rw [h'] at hc
+        exact absurd hc (by decide)
+    have hcN : (BitVec.ofNat 64 c.sponge.pending.length).toNat = c.sponge.pending.length := by
+      rw [BitVec.toNat_ofNat]; omega
+    have hsame := hm.sameOutside_within hA.wf (lim := [(0, 0, 672)]) (by decide +kernel)
+    refine kJ _ _ (hA.next (B := join0) hm hpc (σ := [(30, .load 1 232 8)]) (p := 2)
+      (lim := [(0, 0, 672)]) (by decide +kernel) (fresh2_none (by decide : join0.rs.length ≤ 2))
+      (fun q hq => by cases hq) (fun q hq => ?_)
+      (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
+        (h.elim id False.elim)))
+      ⟨⟨?_, hm.df.trans he.df⟩, ?_, c.sponge, ?_, ?_, rfl⟩)
+    · simp only [join0, List.mem_singleton] at hq
+      subst hq
+      show ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat < 4
+      rw [hcount, hcN]; exact hlt
+    · show FsAt st'.data.dmem (entryG c.m0 672 [] 5) c.sponge
+      rw [hg5]
+      refine FsAt.keep he.fs hsame fun i hj => ?_
+      have := not_inLim hA.wf (r' := 1) (hi := 240) (lim := [(0, 0, 672)]) rfl (by decide)
+        (by decide +kernel) (Nat.zero_le _) hj
+      have e : entryG c.m0 672 [] (Reg64.rdi.idx, 288).1 = c.ps := hg5
+      rw [e] at this
+      exact this
+    · show ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat < 4
+      rw [hcount, hcN]; exact hlt
+    · exact fsAt_copy hm rfl hfsE (by decide +kernel)
+    · show _ = ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat
+      rw [hcount, hcN]
+  · -- Four scalars wait: excluded.
+    exfalso
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag, hcount] at hc
+    have hlt : c.sponge.pending.length < 2 ^ 64 := by have := FsAt.count_le he.fs; omega
+    have e := hc.1
+    simp only [Bool.not_eq_false', beq_iff_eq] at e
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this
+    exact h4 this
 
 end
 
