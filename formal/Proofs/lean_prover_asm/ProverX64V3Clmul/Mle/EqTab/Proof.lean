@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.Mle.EqTab.Exec
 public import ProverX64V3Clmul.Mle.FillTab.Mid
@@ -664,5 +665,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     exact (c45 q fun hin ↦ (hout_q q hin).2.2.1 hs).trans (harr40 hT q hq)
 
 end
+
+#guard_axioms ProverX64V3Clmul.Mle.EqTab.eq_table_spec
 
 end ProverX64V3Clmul.Mle.EqTab
