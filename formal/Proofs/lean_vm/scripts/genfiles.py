@@ -66,8 +66,9 @@ def nat_array(name, doc, xs, nat='ℕ'):
 
 GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
 # A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
-# side: a pack's group there is within its group of the other families, whose imports stay the same.
-FAMILY_GROUPS = {'CoreMode.GenPair': 8}
+# side: a pack's group there is within its group of the other families, whose imports stay the same. The contracts
+# (`CoreMode/Sig/`) are tracked files: by four groups each stays under the repository's limit on a file's size.
+FAMILY_GROUPS = {'CoreMode.GenPair': 8, 'CoreMode.Sig': 4}
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
