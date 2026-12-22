@@ -90,7 +90,8 @@ theorem climbLevels_label : ∀ (height : ℕ)
     ∀ i d, (i, d) ∈ nodes →
       (∀ l ≤ height, climbWithHash (m := Id) H d i ((siblingsOf levels i).take l) =
         labelAt levels top l (i / 2 ^ l)) ∧
-      ∀ l < height, (siblingsOf levels i).getD l default = labelAt levels top l (besideAt (i / 2 ^ l))
+      ∀ l < height, (siblingsOf levels i).getD l default =
+          labelAt levels top l (besideAt (i / 2 ^ l))
   | 0, nodes, bytes, levels, top, rest, hasc, h, i, d, hm => by
     obtain ⟨rfl, h'⟩ := Prod.mk.inj (Option.some.inj h)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h'
@@ -153,7 +154,8 @@ theorem openWithHash_parts {root : Digest320} {height width row : ℕ} {ps : Lis
       readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
       climbLevelsWithHash (m := Id) H height
         (leaves.map fun p ↦ (p.1, H (p.2.flatMap K.toBytes))) b0 = some (levels, top, b1) ∧
-      ops = ps.map fun q ↦ ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
+      ops = ps.map fun q ↦
+          ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
   rw [openWithHash_id_eq] at h
   rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · rw [hl] at h

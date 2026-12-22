@@ -141,7 +141,8 @@ theorem tail_total_le {tails : List FnId} (hsub : ∀ g ∈ tails, g ∈ ktailFn
   rw [wcertFast_eq] at h
   have hc := List.all_eq_true.mp h _ (hsub _ hmem)
   refine (Shp.leaf_total_le (es := []) B2C.fs_tailKey_le w_checked w_handOk
-    (by rw [Shp.eval]; exact leafEval_const hc) hn hv hb fun _ hq ↦ absurd hq List.not_mem_nil).trans
+    (by rw [Shp.eval]; exact leafEval_const hc) hn hv hb fun _ hq ↦
+        absurd hq List.not_mem_nil).trans
     (B1.le_lmax (List.mem_map.mpr ⟨_, hmem, rfl⟩))
 
 /-- **`pcs_pack` on `m ≥ 1` cells.** -/
@@ -195,7 +196,8 @@ theorem pcsStatement_words_le :
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LeafWords.le (e := statementEntry B2C.fs wcertOf)
     (List.all_eq_true.mp h _ (by simp)) true B2C.fs (n := 0) (Nat.le_refl _) (by decide)
-  exact ⟨v, hv, by simpa only [statementEntry, hashEntry_eq, packC, packS, Nat.zero_mul, Nat.add_zero] using hle⟩
+  exact ⟨v, hv, by simpa only [statementEntry, hashEntry_eq, packC, packS, Nat.zero_mul,
+      Nat.add_zero] using hle⟩
 
 end
 end LeanVM.Guest.Count

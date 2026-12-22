@@ -299,7 +299,8 @@ the sizes `ns` is at most `pcsStmtW` and `pcsClaimW` per claim. -/
 theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32) :
     ∃ v, (statementShp ns).eval true wcertOf B2C.fs = some v ∧
       v ≤ pcsStmtW + pcsClaimW * ns.length := by
-  refine ⟨_, statement_eval statementShp_nil_words fun n hn ↦ openingShp_words (hns n hn).1 (hns n hn).2,
+  refine ⟨_, statement_eval statementShp_nil_words fun n hn ↦
+      openingShp_words (hns n hn).1 (hns n hn).2,
     Nat.add_le_add_left ?_ _⟩
   rw [← pcsClaimW_eq]
   refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)

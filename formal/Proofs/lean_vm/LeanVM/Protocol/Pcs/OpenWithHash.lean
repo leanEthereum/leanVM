@@ -247,7 +247,8 @@ private theorem parents_eq_some {pairs : List (ℕ × Digest320 × Digest320)}
     (h : (pairs.mapM fun (i, l, r) ↦ do pure (i, ← H (digestBytes l ++ digestBytes r))) =
       some up) :
     up.map (·.1) = pairs.map (·.1) ∧
-      ∀ i l r, (i, l, r) ∈ pairs → ∃ d, H (digestBytes l ++ digestBytes r) = some d ∧ (i, d) ∈ up := by
+      ∀ i l r, (i, l, r) ∈ pairs → ∃ d, H (digestBytes l ++ digestBytes r) = some d ∧
+          (i, d) ∈ up := by
   have hf := mapM_eq_some _ pairs h
   clear h
   induction hf with
