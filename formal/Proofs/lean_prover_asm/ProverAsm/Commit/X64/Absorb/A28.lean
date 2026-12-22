@@ -38,7 +38,7 @@ theorem and63_apply {c : Nat} (hc : c ≤ 8) :
   interval_cases c <;> rfl
 
 /-- `PS` sees the ghosts up to `25`. -/
-theorem PS.of_eq {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
+theorem PS.of_eq [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
     {st : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt S σ0 m0 X Y st fp done first xs g d)
     (he : ∀ j, j ≤ 25 → g' j = g j) : PS rt S σ0 m0 X Y st fp done first xs g' d := by

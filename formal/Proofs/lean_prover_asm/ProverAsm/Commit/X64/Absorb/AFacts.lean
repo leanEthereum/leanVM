@@ -86,14 +86,15 @@ theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   unfold NodesBound
   rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
   · rw [h0]; decide
-  · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h _ (by simp [builderRegions]) hpos)).2.2.2
+  · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
+      (by simp [builderRegions]) hpos)).2.2.2
 
 /-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
 theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
   obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
-    (by simp [absorbGot, runtimeSyms])
+    (by decide)
   refine ⟨hg.areas fun a ha => ?_, ho⟩
   obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
   exact List.mem_filter.mpr ⟨List.mem_append_left _ ha, hpos⟩
@@ -123,13 +124,24 @@ theorem mem_aRs_of_tail {r : BitVec 64 × Nat} (hr : r ∈ (builderRegions (reg 
     r ∈ aRs m0 st np up ups fp xs :=
   List.mem_cons_of_mem _ (List.mem_of_mem_tail hr)
 
+/-- Bytes `o` to `o + m` of a region apart from the GOT slots are apart from them. -/
+theorem gotApart_off [Kraken.Labels] {a : BitVec 64} {n o m : Nat} (h : GotApart a n) (hom : o + m ≤ n)
+    (hn : n ≤ 2 ^ 64) : GotApart (off a o) m := fun l hl i hi hin => h l hl i hi (by
+  unfold InRange at hin ⊢
+  have e : gotAddr l + BitVec.ofNat 64 i - a =
+      (gotAddr l + BitVec.ofNat 64 i - off a o) + BitVec.ofNat 64 o := by
+    rw [off]; abel
+  rw [e, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o) (by omega)]
+  rw [Nat.mod_eq_of_lt (by omega)]
+  omega)
+
 /-- A nonempty region of `aRs` is one of `aRsP`. -/
 theorem mem_aRsP {r : BitVec 64 × Nat} (hr : r ∈ aRs m0 st np up ups fp xs) (hpos : 0 < r.2) :
     r ∈ aRsP m0 st np up ups fp xs :=
   List.mem_filter.mpr ⟨hr, decide_eq_true hpos⟩
 
 /-- A byte of a region off the stack is not the stack's. -/
-theorem off_not_scratch (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hoff : OffStack m0 S b n)
+theorem off_not_scratch [Kraken.Labels] (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hoff : OffStack m0 S b n)
     {a : BitVec 64} (ha : InRange b n a) : ¬scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hnw, hap⟩ := hoff
@@ -148,7 +160,8 @@ variable [Kraken.Labels]
 /-- Each region of `aRs` is off the stack and none of the runtime's. -/
 theorem aRs_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
     (hr : r ∈ aRs m0 st np up ups fp xs) : OffStack m0 S r.1 r.2 ∧ ∀ i < r.2, ¬ σ0.own (off r.1 i) :=
-  (apre_regions h).1 r (List.mem_append_left _ hr)
+  let h' := (apre_regions h).1 r (List.mem_append_left _ hr)
+  ⟨h'.1, h'.2.1⟩
 
 /-- The builder's buffers are off the stack. -/
 theorem xa_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
@@ -205,6 +218,13 @@ theorem xn_not_own (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   rw [he]
   exact (aRs_off h (mem_aRs_of_tail (xs := xs) (mem_tail_of_none hr))).2 _ hin
 
+/-- A byte of the nodes or the counters is none of the runtime's GOT slots. -/
+theorem xn_not_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : ¬Xn m0 st np up ups (gotAddr l + BitVec.ofNat 64 i) := by
+  rintro ⟨r, hr, hin⟩
+  exact ((apre_regions h).1 r (List.mem_append_left _
+    (mem_aRs_of_tail (xs := xs) (mem_tail_of_none (fp := fp) hr)))).2.2 l hl i hi hin
+
 /-- A byte of the flags `fp` is not one of the nodes or the counters. -/
 theorem xn_not_fp (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {f : BitVec 64} {n i : Nat}
     (hf : fp = some (f, n)) (hi : i < n) : ¬Xn m0 st np up ups (off f i) := by
@@ -238,15 +258,18 @@ theorem xn_not_flag (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
   · obtain rfl := hsome _ hfp
     exact xn_not_fp h hfp hi ha
 
-/-- A GOT slot of `absorbGot` is the function's to read. -/
+/-- A GOT slot of the runtime's is the function's to read. -/
 theorem got_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
-    (hl : l ∈ absorbGot) {i : Nat} (hi : i < 8) :
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨hgot, hown⟩ := apre_got h
-  obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl
-  exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl) ⟨hnw, hap⟩ (hown l hl)
+  obtain ⟨hgot, hown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := [l]) (apre_rt h) (apre_regions h)
+    (List.singleton_sublist.mpr hl)
+  have hl' : l ∈ [l] := List.mem_singleton_self _
+  obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl'
+  exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl') ⟨hnw, hap⟩ (hown l hl')
     (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (aRs_off h (mem_aRs_of_tail hx)).1.1
-      (hareas x (mem_aRsP (mem_aRs_of_tail hx) (Nat.lt_of_le_of_lt (Nat.zero_le _) hin))) hj hin) hi
+      (hareas x (List.mem_filter.mpr ⟨List.mem_append_left _ (mem_aRs_of_tail hx),
+        decide_eq_true (Nat.lt_of_le_of_lt (Nat.zero_le _) hin)⟩)) hj hin) hi
 
 end
 

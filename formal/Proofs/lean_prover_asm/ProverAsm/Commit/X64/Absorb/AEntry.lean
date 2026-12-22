@@ -72,7 +72,7 @@ theorem aregs_ok (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   rcases hb with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · exact .inl ⟨rfl, rfl⟩
   · exact .inr fun i hi => p_mine h hi
-  · exact .inr fun i hi => got_mine h (by simp [absorbGot]) hi
+  · exact .inr fun i hi => got_mine h (by decide) hi
 
 /-- **The entry's environment is well formed.** -/
 theorem aentry_wf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
@@ -112,7 +112,7 @@ theorem aentry_at (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) entry (fun _ d => d.df = false) (ag0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hgot, -⟩ := apre_got h
-  have hg : GotAt m0 S (aRs m0 st np up ups fp xs) ["memcpy"] := hgot.symbols (by simp [absorbGot])
+  have hg : GotAt m0 S (aRsP m0 st np up ups fp xs) ["memcpy"] := hgot.symbols (by decide)
   exact At2.entry2 (aentry_wf h hS)
     (entryGot_words (rest := [(5, 328)]) (syms := ["memcpy"]) (ret := 0)
       (fun _ hl _ hi => hg.byte hl hi))
@@ -212,7 +212,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
       P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs
         (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0)) s.data :=
     fun hm hw h22 h21 h20 => ⟨(df_leaf (st := ⟨m0, Host.addrOf k⟩) hm).trans (apre_df h),
-      rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
+      rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) (got_not_frame hrt hS hA rfl (by decide)) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
       h22, h21, h20, xa_leaf h hS hA rfl hm hw fun _ _ => rfl⟩
   have g22 : ∀ σ : List (Nat × Sym), sv σ 22 = .load 1 8 8 →
       (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 22).toNat =

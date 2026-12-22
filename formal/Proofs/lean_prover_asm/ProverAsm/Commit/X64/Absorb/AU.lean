@@ -55,7 +55,7 @@ theorem rmine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r
     (hr : r ∈ aRs m0 st np up ups fp xs ++ tableRegions absorbTables) (hmap : Mapped m0.dmem r.1 r.2)
     (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
     (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hown⟩ := (apre_regions h).1 r hr
+  obtain ⟨hoff, hown, -⟩ := (apre_regions h).1 r hr
   exact mineF_of_region (apre_rt h) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
@@ -70,7 +70,6 @@ theorem not_once (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   refine not_inRange_of_apart hnw (by unfold NoWrap; rw [ho]; omega) ?_ hi
   unfold Apart at hap ⊢; rw [ho]; omega
 
-omit [Kraken.Labels] in
 /-- A buffer off the entry's stack is apart from a callee's stack of `n` bytes `fsz` below the entry's RSP. -/
 theorem bufAt_callee (hrt : RtPre rt S σ0 m0) {n : Nat} (hn : n + fsz ≤ S) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} {len : Nat}
@@ -199,11 +198,12 @@ theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     rw [hrcx, hr8]
     obtain ⟨hgot, -⟩ := apre_got h
     have hl : ∀ l ∈ ["memset", "memcpy"], l ∈ absorbGot := by simp [absorbGot]
+    have hlr : ∀ l ∈ ["memset", "memcpy"], l ∈ runtimeSyms := by decide
     refine ⟨fun l hl' => ?_, ?_⟩
     · obtain ⟨hb, hnw, hap, har⟩ := hgot.1 l (hl l hl')
       refine ⟨fun i hi => ?_, hnw, ?_, fun a ha => ?_⟩
       · rw [Int.toBytes_length] at hi
-        rw [hmine _ (got_mine h (hl l hl') hi) (not_once h hnw (har _ hPmem) hi)]
+        rw [hmine _ (got_mine h (hlr l hl') hi) (not_once h hnw (har _ (mem_aRsP hPmem (by dsimp only [builderBytes]; omega))) hi)]
         exact hb i (by rw [Int.toBytes_length]; exact hi)
       · have := hst1; unfold stackOf at this
         unfold Apart at hap ⊢
@@ -212,7 +212,7 @@ theorem leafPre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
         omega
       · simp only [List.mem_singleton] at ha
         subst ha
-        exact apart_symm (hsubN (apart_symm (har _ (mem_aRs_of_tail hNmem))))
+        exact apart_symm (hsubN (apart_symm (har _ (mem_aRsP (mem_aRs_of_tail hNmem) (by dsimp only; omega)))))
     · have hpw2 := hgot.2
       simp only [absorbGot, List.pairwise_cons, List.mem_singleton, forall_eq, List.not_mem_nil] at hpw2 ⊢
       exact ⟨apart_symm hpw2.1, by simp⟩
@@ -404,8 +404,8 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     exact aregs_ok h (List.mem_of_getElem? hr)
   obtain ⟨σ, fpp, hσ, hkl, hol, hnwf, hfl, hnone, hsome⟩ := id hon
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
-    rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide)
-      ⟨hσ.1, hσ.2.1, fun a ho => (hσ.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
+    rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
+      ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
@@ -438,6 +438,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
       hsv.2 (fun i hi => ⟨once_off h i hi, by
         simp only [off]; rw [addr_add]; exact hnotB _ (by omega)⟩)
       (fun a ha => ⟨(hO a ha).2.2.1, (hO a ha).2.2.2.1⟩)
+      (fun l hl i hi hr => xn_not_got h hl hi (hO _ hr).2.1)
       (fun σ' fl hn hs i hi hr => xn_not_flag h hn hs (hO _ hr).2.1 (hO _ hr).2.2.2.1 hi rfl) rfl
   · -- the nodes and the counters but the leaves' slots
     rw [hout'] at hno

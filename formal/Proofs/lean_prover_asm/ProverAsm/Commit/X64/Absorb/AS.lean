@@ -153,7 +153,8 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   -- the flags at `cS`
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
-    refine ⟨σ, (f, nf), hσ.frame hso fun a ha => ?_, hkl,
+    refine ⟨σ, (f, nf), hσ.frame hso hk (fun a ha => ?_) (fun l hl i hi hx =>
+        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))), hkl,
       onceLockAt_of_agree hol (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)) hk, hnw,
       fun i hi => ?_, fun h0 => ?_, hsome⟩
     · rcases hR a ha with h1 | rfl
