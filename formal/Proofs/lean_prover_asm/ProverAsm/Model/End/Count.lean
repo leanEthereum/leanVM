@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.End.Keccak
+public import ProverAsm.Model.Execute.Count
 
 /-!
 # The run's Keccak lanes, one per `KECCAK` row
@@ -11,8 +12,8 @@ the run, are as many as the specification's `KECCAK` table has rows.
 * `rows_keccak_of_witness`: the specification's `KECCAK` row count is the count of `KECCAK` steps
   in its replay of the trace (`runSteps`, `rowsOf`, `opCount`);
 * `lanes_length_of`: the lanes are as many, from the executor's count of the lanes it pushes
-  (`KeccakStepsCount`, ExecModel) and the replay's count against the trace's
-  (`OpCountsAgree`, proved in `Proofs/lean_vm`);
+  (`Execute.executeOnce_keccaks`: `execKeccaks`, the `KECCAK` steps of the statement's loop) and
+  the replay's count against the loop's (`ReplayKeccaks`, proved in `Proofs/lean_vm`);
 * `keccakBuildEnds_of`: `KeccakBuildEnds` from lane A's part (`KeccakBuildA`) and the count.
 -/
 
@@ -98,21 +99,15 @@ theorem rows_keccak_of_witness {prog : LeanIsaProgram} {input : PublicInput}
 
 /-! ## The open work -/
 
-/-- **The executor pushes one lane state per `KECCAK` step** (owner: ExecModel, `execute_once`'s
-`keccak_steps`; `executeOnce_spec`'s relation extended by the lanes it pushes): the serial run's
-lanes are as many as the trace's `KECCAK` steps. -/
-def KeccakStepsCount (G : Type) [Execute.GPowTable G] (plan : Execute.Plan)
-    (hints : List (String × List (List E))) (pi : E × E) {prog : LeanIsaProgram}
+/-- **The replay's `KECCAK` steps are the statement's loop's** (proved in `Proofs/lean_vm` as
+`LeanVM.Prover.opCount_keccak_eq_execKeccaks`, `LeanVM/Prover/ReplayFacts.lean`, branch
+`prover-fv/b-replay-facts`, on a copy of `execKeccaks`; owner: the integration, which has
+`lean_prover_asm` reach it): on the execution `t` that `Exec.execute prog input adv` gives, the
+specification's replay of `t` has `execKeccaks prog input adv` `KECCAK` steps. -/
+def ReplayKeccaks (prog : LeanIsaProgram) (input : PublicInput) (adv : Exec.Advice)
     (t : LeanVM.Semantics.Execution prog) : Prop :=
-  ∀ x, Execute.executeOnce G plan hints pi = .ok x → x.keccakSteps.size = t.opcodeCount .keccak
-
-/-- **The replay's counts are the trace's** (proved in `Proofs/lean_vm` as `runSteps_eq` and
-`opCount_traceSteps`, `LeanVM/Prover/Witness.lean`; owner: the integration, which has
-`lean_prover_asm` reach them): the specification's replay of `t` has as many `KECCAK` steps as
-`t`. -/
-def OpCountsAgree {prog : LeanIsaProgram} (t : LeanVM.Semantics.Execution prog) : Prop :=
   ∀ steps, runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps →
-    opCount steps .keccak = t.opcodeCount .keccak
+    opCount steps .keccak = Execute.execKeccaks prog input adv
 
 /-- **`cpu::build`'s Keccak data, lane A's part** (owner: lane A, `cpu::build`): `KeccakBuildEnds`
 but the lanes' count. -/
@@ -127,23 +122,29 @@ structure KeccakBuildA {T : Types} (C : Callees T) (w : Orch.Witness T) (blocks 
 
 variable {Program Trace Block KeccakWitness : Type}
 
-/-- **The run's lanes are as many as the `KECCAK` rows**: with `execute_with` the serial run, the
-lanes it returns, one per `KECCAK` step, are as many as the specification's `KECCAK` table has
-rows. -/
+/-- **The run's lanes are as many as the `KECCAK` rows**: on a valid input whose `execute_with` is
+`execute_once`'s serial run, the lanes it returns, one per `KECCAK` step, are as many as the
+specification's `KECCAK` table has rows. -/
 theorem lanes_length_of (C : Callees (ExecTypes Program Trace Block KeccakWitness))
-    {G : Type} [Execute.GPowTable G] {plan : Execute.Plan}
-    {hints : List (String × List (List E))} {pi : E × E} {program : Program}
-    {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
-    {W : LeanVM.Prover.Witness} {x : Execute.Execution}
-    (hx : Execute.executeOnce G plan hints pi = .ok x)
-    (hex : ExecutesAs C program hints pi (Execute.executeOnce G plan hints pi))
-    (hW : witness? prog input t = some W) (hcount : KeccakStepsCount G plan hints pi t)
-    (hagree : OpCountsAgree t) :
-    (C.executeWith program hints pi).2.lanes.length = W.rows.getD opKeccak 0 := by
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
+    {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
+    {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
+    (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
+    {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness} {x : Execute.Execution}
+    (hx : Execute.executeOnce G plan hints (input.word0, input.word1) = .ok x)
+    (hex : ExecutesAs C program hints (input.word0, input.word1)
+      (Execute.executeOnce G plan hints (input.word0, input.word1)))
+    (he : Exec.execute prog input adv = .ok t) (hW : witness? prog input t = some W)
+    (hkec : ReplayKeccaks prog input adv t) :
+    (C.executeWith program hints (input.word0, input.word1)).2.lanes.length =
+      W.rows.getD opKeccak 0 := by
   obtain ⟨steps, hs, hr⟩ := rows_keccak_of_witness hW
   rw [hx] at hex
   obtain ⟨tr, htr⟩ := hex
-  rw [htr, hr, hagree steps hs, ← hcount x hx]
+  rw [htr, hr, hkec steps hs,
+    ← Execute.executeOnce_keccaks (T := G) hlog hC hP hstr hmf hw hx he]
   simp [blocksOf]
 
 /-- **`cpu::build`'s Keccak data**, from lane A's part and the lanes' count. -/

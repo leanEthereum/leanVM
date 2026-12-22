@@ -102,8 +102,7 @@ theorem modelProve_eq_specProve_shim
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program hints
         (input.word0, input.word1) exec)
       (C₀.executeWith program hints (input.word0, input.word1)).2 W steps)
-    (hcount : KeccakStepsCount G plan hints (input.word0, input.word1) t)
-    (hagree : OpCountsAgree t) :
+    (hkec : ReplayKeccaks prog input adv t) :
     let C := withKeccakModels C₀ committed len freshW freshR
     let w := witnessOfRun C program hints (input.word0, input.word1) exec
     let S := proveScript C (C.logBytecode program) program w (input.word0, input.word1) ρ
@@ -114,7 +113,95 @@ theorem modelProve_eq_specProve_shim
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s :=
   modelProve_eq_specProve_all C₀ hM F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
-    (hR.toRunA hW (by exact (hlogB program).trans hlogP) hstack) hB hcount hagree
+    (hR.toRunA hW (by exact (hlogB program).trans hlogP) hstack) hB hkec
+
+/-- **The end theorem for the program `start` returns.** The input `x`'s words (`Encodes x A`, the
+areas' counts and pointers) are valid (`ValidInput`), `start` on them returns `program` (some
+allocation oracle `o`), and the executor's callee `execute_with` on that program is the serial run
+of the plan `Plan::new` builds from it (`hex`: the compiled program `program.decoded.compiled σ`,
+its hint map in any iteration order `σ`, and the witness `start` decoded). The plan's relation to
+the statement's tabulated program (`PlanRel`, `StreamRel`), the executor's context, the program's
+bytecode and log-size are then derived (`Shim.start_okOr`, `Execute.planNew_rel`): where
+`modelProve_eq_specProve_shim` takes them as hypotheses on an arbitrary `plan`, `hints` and
+`program`, here the program is `start`'s output, `hints` its witness and `plan` is `Plan::new`'s.
+
+What stays open, as `ProgramIsStart`, is that `cpu::prove` is called on this program: that the
+shim's entry hands `Orch.prove` the value `start` returns, which is a fact about the entry's
+machine code (`leanvm_prover_prove`), not about the model. -/
+theorem modelProve_eq_specProve_start
+    (C₀ : Callees (ModelTypes ProverAsm.Model.Shim.Program Trace Block))
+    (hlogB : ∀ p, C₀.logBytecode p = ProverAsm.Model.Shim.log2Strict p.decoded.prog.length)
+    {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
+    {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
+    {blk : Layout.Block → Block} {toBal : Block → Bus.Balance.Block}
+    {leaves : Leaves} {mle : Array K → List E → E}
+    {threads nLanes : Nat} {chunkOf : Nat → Nat}
+    (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked leaves
+      mle threads nLanes chunkOf)
+    {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {x : ProverAsm.Statement.Input} {A : ProverAsm.Statement.Areas}
+    (hv : ProverAsm.Statement.ValidInput x) (henc : ProverAsm.Statement.Encodes x A)
+    (hmfr : x.adv.mainFrame < 2 ^ 32) {pI pH pA pNB pNL pS pE pV : Nat}
+    (hI : ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8)
+    (hH : ProverAsm.Model.Shim.AreaOk pH A.hints.length 8)
+    (hA : ProverAsm.Model.Shim.AreaOk pA A.armSizes.length 8)
+    (hNB : ProverAsm.Model.Shim.AreaOk pNB (ProverAsm.Statement.nameBytes A.names).length 1)
+    (hNL : ProverAsm.Model.Shim.AreaOk pNL A.names.length 8)
+    (hS : ProverAsm.Model.Shim.AreaOk pS A.streams.length 8)
+    (hE : ProverAsm.Model.Shim.AreaOk pE A.entries.length 8)
+    (hV : ProverAsm.Model.Shim.AreaOk pV A.values.length 8)
+    {o o' : List Bool} {program : ProverAsm.Model.Shim.Program}
+    (hd : ProverAsm.Model.Shim.start
+      (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
+      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o'))
+    {σ : List (Nat × List Execute.RHint)} (hσ : σ.Perm program.decoded.hints)
+    (hex : ExecutesAs C₀ program program.decoded.witness (x.input.word0, x.input.word1)
+      (Execute.executeOnce G
+        (Execute.planNew (program.decoded.compiled σ) program.decoded.witness).1
+        program.decoded.witness (x.input.word0, x.input.word1)))
+    {t : LeanVM.Semantics.Execution x.prog} (he : Exec.execute x.prog x.input x.adv = .ok t)
+    {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? x.prog x.input t = some W)
+    (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
+    {exec : Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block)}
+    (hrun : (C₀.executeWith program program.decoded.witness
+      (x.input.word0, x.input.word1)).1 = .ok exec)
+    (hfit : LayoutFits (withKeccakModels C₀ committed len freshW freshR) program exec)
+    (hR : RunARest (withKeccakModels C₀ committed len freshW freshR) leaves threads x.prog t W exec
+      (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program
+        program.decoded.witness (x.input.word0, x.input.word1) exec) ρ)
+    {steps : Nat}
+    (hB : KeccakBuildA (withKeccakModels C₀ committed len freshW freshR)
+      (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program
+        program.decoded.witness (x.input.word0, x.input.word1) exec)
+      (C₀.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).2 W steps)
+    (hkec : ReplayKeccaks x.prog x.input
+      ((program.decoded.compiled σ).advice program.decoded.witness) t) :
+    let C := withKeccakModels C₀ committed len freshW freshR
+    let w := witnessOfRun C program program.decoded.witness (x.input.word0, x.input.word1) exec
+    let S := proveScript C (C.logBytecode program) program w (x.input.word0, x.input.word1) ρ
+    (∃ stats, Orch.prove C program program.decoded.witness (x.input.word0, x.input.word1) ρ =
+        .ok (S, stats)) ∧
+      LeanVM.Prover.prove F x.prog x.input t ρ =
+        spongeSeedWith F (bytecodeWords x.prog) (publicInputDigest x.input) >>= fun s ↦
+          runScript F
+            (verifyExecution computedBytecodeValue (bytecodeWords x.prog)
+              (publicInputDigest x.input)) S s := by
+  obtain ⟨p, hok, -, hwit, -, hb, hl, hall⟩ :=
+    ProverAsm.Model.Shim.start_okOr hv henc hmfr hI hH hA hNB hNL hS hE hV
+  have hpp : program = p := by
+    rcases hok o with ⟨o'', h⟩ | h
+    · rw [hd] at h; exact (congrArg Prod.fst (Except.ok.inj h))
+    · rw [hd] at h; cases h
+  subst hpp
+  obtain ⟨hgood, hencp, hexe⟩ := hall σ hσ
+  have hw : (program.decoded.witness.map (·.1)).Nodup := by rw [hwit]; exact hv.2.2.2.2
+  obtain ⟨Cx, hC⟩ := Execute.ctxOf_ok Execute.gInj hgood hencp program.decoded.witness
+  obtain ⟨hP, hS', hmf⟩ := Execute.planNew_rel Execute.gInj hgood hencp hw hC
+  rw [← hexe] at he
+  exact modelProve_eq_specProve_shim C₀ hlogB hM F hv.1 hC hP hS' hmf hw hb hl hex he hW hρ hrun
+    hfit hR hB hkec
+
 
 end
 

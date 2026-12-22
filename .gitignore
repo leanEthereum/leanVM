@@ -28,6 +28,9 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/
+
+# What `formal/Proofs/lean_prover_asm/scripts/field-site-gen.py` writes from the pinned assembly: never committed, regenerated before a build
+/formal/Proofs/lean_prover_asm/ProverAsm/FieldLanes64/Sites/Gen/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/

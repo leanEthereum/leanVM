@@ -3,7 +3,8 @@
 
 Reads `formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s` (built by `rustc_prover/build.sh`, checked
 against its `SHA256SUMS`), groups its `vpclmulqdq` instructions into product sites by data flow, classifies
-each site by the products it holds, and finds the Kraken programs of `ProverAsm/FieldLanes64/Seq*.lean` in
+each site by the products it holds, and finds the Kraken programs of `ProverAsm/FieldLanes64/Seq*.lean`
+and `ProverAsm/FieldLanes64/Sites/*.lean` in
 the assembly. Writes `ProverAsm/FieldLanes64/SITES.md`; with `--check`, fails unless that file is what this
 script writes.
 
@@ -389,6 +390,7 @@ class Sites:
         self.lookups = collections.defaultdict(list)  # root -> [(line, table)]
         self.lines = collections.defaultdict(set)     # root -> lines written by the site
         self.karatsuba = set()                        # roots holding a Karatsuba product
+        self.sums = set()                             # lines that only add reduced values
 
     def new(self):
         self.parent.append(len(self.parent))
@@ -489,6 +491,7 @@ def analyse(funcs, consts):
             if ins:
                 # Reduced values only: a sum of field elements, not of products.
                 if all(r for _, r in ins):
+                    sites.sums.add(no)
                     taint[dst] = ins[-1]
                 else:
                     site = sites.union([s for s, _ in ins])
@@ -550,10 +553,10 @@ def norm(ins):
 
 
 def find_specs(lines):
-    """Each Kraken program of the `Seq*.lean` files, with the asm lines it matches."""
+    """Each Kraken program of the `Seq*.lean` and `Sites/*.lean` files, with the asm lines it matches."""
     text = [norm(l.split("#")[0]) for l in lines]
     specs = []
-    for path in sorted(SPECS.glob("Seq*.lean")):
+    for path in sorted(SPECS.glob("Seq*.lean")) + sorted(SPECS.glob("Sites/*.lean")):
         src = path.read_text()
         ns = re.search(r"namespace ([\w.]+)", src).group(1)
         for m in PROG.finditer(src):
@@ -562,7 +565,8 @@ def find_specs(lines):
             hits = [k + 1 for k in first if text[k:k + len(prog)] == prog]
             if len(hits) != 1:
                 raise SystemExit(f"{path.name}: {m.group(1)} matches the assembly {len(hits)} times")
-            specs.append((f"{ns}.{m.group(1)}", path.name, hits[0], hits[0] + len(prog) - 1))
+            specs.append((f"{ns}.{m.group(1)}", str(path.relative_to(SPECS)), hits[0],
+                          hits[0] + len(prog) - 1))
     return specs
 
 
@@ -628,8 +632,8 @@ def render(rows, specs, digest):
            "(`G_SPILL_256` for `E`; `SPILL` and the fold by `0x1B` for `K`); the others are reduced",
            "elsewhere, or summed into an accumulator. A *variant* is a site's instruction sequence up to",
            "register names, memory operands and constants' labels. *Spec'd* sites hold a product of a",
-           "program of `Seq*.lean`; *same variant* counts the sites whose variant is a spec'd site's, which",
-           "that spec covers after renaming. Line numbers are the assembly's.", "",
+           "program of `Seq*.lean` or `Sites/*.lean`; *same variant* counts the sites whose variant is a",
+           "spec'd site's, which that spec covers after renaming. Line numbers are the assembly's.", "",
            SQUARE_NOTE, "", "## Summary", "",
            "| Shape | Sites | Reduced | Sums (`×n`) | Products | Variants | Functions | Spec'd "
            "| Same variant |",
