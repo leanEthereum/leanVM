@@ -848,16 +848,22 @@ def fam_facts(EM):
     return base, fact
 
 
+@_by_fn
+def has_xpre(k):
+    """`k` has exempt precondition runs, over ghosts that are values of its body (`sem.xpre`)."""
+    import sem
+    return bool(sem.xpre(k)[1])
+
+
 def fam_runs(EM):
     """With `fam`, the solver's needed runs, after every other witness, also inside a run in scope by a residual
-    `subR Q R` of the function's own families (its rule file's `fam`), stated under the site's path."""
+    `subR Q R` of the function's own families (its rule file's `fam`; over a ghost, its `ghost`), stated under the
+    site's path. A function with exempt runs (`has_xpre`) takes such a run before a witness citing a residual no family
+    takes; its run over ghosts, the same run (`CoreMode.vgRunOk`), holds on every path and is stated alone."""
     base = EM.Solver.run1
     C = EM.C
 
-    def run1(self, st, Q):
-        w = base(self, st, Q)
-        if w is not None or 'fam' not in I.F:
-            return w
+    def fam1(self, st, Q):
         q = (Q[0], Q[1], self.idx(st, Q[2]), self.idx(st, Q[3]))
         if C.runF(st.env, q) != Q:
             return None
@@ -870,16 +876,47 @@ def fam_runs(EM):
             res = ('subR', q, Rr)
             wr = ('under', g, res) if g else res
             if not all(v < I.GB for v in vals(res)):
-                # over a ghost: a linked stream's family (`CoreMode.lkSub`, its rule file's `ghost`)
+                # over a ghost: a linked stream's family (`CoreMode.lkSub`), or the same run over ghosts that are body
+                # values (`CoreMode.vgSub`), by its rule file's `ghost`
                 import sem
-                if sem.lk_len(self.k) is None or not R.some('ghost', self.k, wr):
+                if has_xpre(self.k):
+                    gg, wg = (), res
+                elif sem.lk_len(self.k) is not None:
+                    gg, wg = g, wr
+                else:
+                    continue
+                if not R.some('ghost', self.k, wg):
                     continue
                 self.stats['famR'] += 1
-                return [('run', r, [self.use(('famR', q, Rr, g), wr)])]
+                return [('run', r, [self.use(('famR', q, Rr, gg), wg)])]
             if R.some('fam', self.k, wr):
                 self.stats['famR'] += 1
                 return [('run', r, [self.use(('famR', q, Rr, g), wr)])]
         return None
+
+    def run1(self, st, Q):
+        if 'fam' not in I.F:
+            return base(self, st, Q)
+        if not has_xpre(self.k):
+            w = base(self, st, Q)
+            return w if w is not None else fam1(self, st, Q)
+        s0 = self.snap()
+        w = base(self, st, Q)
+        if w is None:
+            return fam1(self, st, Q)
+        cited = []
+        for x in w:
+            EM.wit_res(x, lambda i: cited.append(i) or i)
+        if self.taken(cited):
+            return w
+        # the family's run first, the residuals of the witness set aside
+        s1 = self.snap()
+        self.restore(s0)
+        w2 = fam1(self, st, Q)
+        if w2 is None:
+            self.restore(s1)
+            return w
+        return w2
     return base, run1
 
 

@@ -40,8 +40,9 @@ theorem gwFam_nil (fn : Fn) (r : CRes) : gwFam fn [] r = false := rfl
 /-! ## Ghost words that are values of the body
 
 A function the registry lists (`vgK`) has ghost words that are values of its own body: ghost `j` the value `vs[j]`. A
-residual of its family (`vgSub`) says a cell is in a run that, with each ghost named by its value, starts at that cell:
-true whatever the valuation (`vgSub_holds`). -/
+residual of its family (`vgSub`) says a cell is in a run that, with each ghost named by its value, starts at that cell,
+or that a run is in the run that, with each ghost named by its value, is that run: true whatever the valuation
+(`vgSub_holds`). -/
 
 /-- The value a slot stands for: ghost `j` the body value `vs[j]`, any other slot itself. -/
 def vgV (vs : List ℕ) (b : ℕ) : ℕ := bif Nat.ble GB b then vs.getD (b - GB) b else b
@@ -60,10 +61,25 @@ def vgSubOk (vs : List ℕ) (g : List CCond) (c : CCell) (r : CRun) : Bool :=
         | _ => false
     | .mono _ => false
 
+/-- An index, each ghost named by the body value it is. -/
+def vgI (vs : List ℕ) : CIdx → CIdx
+  | .num n => .num n
+  | .val b => .val (vgV vs b)
+  | .mono c => .mono (vgC vs c)
+
+/-- A run, each ghost named by the body value it is. -/
+def vgR (vs : List ℕ) (r : CRun) : CRun := ⟨vgC vs r.base, r.stride, vgI vs r.lo, vgI vs r.hi⟩
+
+/-- **A run in the same run over ghosts**, the ghosts the body values `vs`: `r`, each ghost named by its value, is
+`q`. -/
+def vgRunOk (vs : List ℕ) (q r : CRun) : Bool := (vgR vs r).eqK q
+
 /-- A residual of the family, at the ghosts' values `vs`. -/
 def vgRes (vs : List ℕ) : CRes → Bool
   | .sub c r => vgSubOk vs [] c r
+  | .subR q r => vgRunOk vs q r
   | .under g (.sub c r) => vgSubOk vs g c r
+  | .under _ (.subR q r) => vgRunOk vs q r
   | _ => false
 
 /-- **A residual of the family of ghost words that are body values** (`vgK`). -/
@@ -130,6 +146,25 @@ theorem vgSubOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v 
   · rw [Nat.mul_zero, hval]
     simp [CCell.addrW, addressOfIndex]
 
+theorem vgI_valW {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ i : CIdx, (idxC (vgI vs i)).valW (vw σ) = (idxC i).valW (vw σ)
+  | .num _ => rfl
+  | .val b => by
+    show (baseC (vgV vs b)).valW (vw σ) = (baseC b).valW (vw σ)
+    rw [valW_baseC, valW_baseC, vgV_w hg]
+  | .mono c => vgC_valW hg c
+
+/-- A run's cells are those of the run with each ghost named by its value. -/
+theorem vgR_set {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (r : CRun)
+    {x : K} : (vgR vs r).Set (vw σ) x ↔ r.Set (vw σ) x :=
+  runSet_congr (vgC_valW hg r.base) (vgI_valW hg r.lo) (vgI_valW hg r.hi)
+
+theorem vgRunOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v))
+    {q r : CRun} (h : vgRunOk vs q r = true) : ∀ x, q.Set (vw σ) x → r.Set (vw σ) x := by
+  rw [vgRunOk, CRun.eqK_iff] at h
+  subst h
+  exact fun x hx ↦ (vgR_set hg r).mp hx
+
 /-- **A residual of the family holds** at a valuation whose ghost words are the listed body values. -/
 theorem vgSub_holds {fn : Fn} {σ : Val}
     (hg : ∀ vs, vgK fn = some vs → ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
@@ -142,9 +177,11 @@ theorem vgSub_holds {fn : Fn} {σ : Val}
     rw [hk, Option.any_some] at hx
     cases x with
     | sub c r => exact vgSubOk_holds (hg vs hk) hx fun _ h ↦ by cases h
+    | subR q r => exact vgRunOk_holds (hg vs hk) hx
     | under g r =>
       cases r with
       | sub c r => exact fun hc ↦ vgSubOk_holds (hg vs hk) hx hc
+      | subR q r => exact fun _ ↦ vgRunOk_holds (hg vs hk) hx
       | _ => simp [vgRes] at hx
     | _ => simp [vgRes] at hx
 
