@@ -52,6 +52,8 @@ structure AtM [Host] (k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slots : 
     (start : Nat) (out nib : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop where
   pre : FoldGroupPre 8 S ws cs n slots start out m0
   nibAt : FoldBitFoldAt m0.dmem 8 (reg m0 .rdi) nib ws
+  readNib : ∀ p, ReadFp 8 (reg m0 .rdi) nib (reg m0 .rsi) cs.length m0 p →
+    ¬ scratchRet m0 S p ∧ ¬ InRange out outBytes p
   pc : st.pc = Host.addrOf (k + 138)
   rsp : rspOf st.data = base8 m0 + 8#64
   cols : ∀ j < 8, ∀ q < 64, st.data.dmem.get? (base8 m0 + BitVec.ofNat 64 (160 + 64 * j + q)) =
@@ -334,7 +336,7 @@ theorem stepC (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
   have hrsp1 : rspOf st1.data = base8 m0 + 8#64 := (rsp_ptr8 hm1 hrsp3).trans rfl
   have hreg : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg st1.data r = reg st.data r :=
     fun r hr ↦ Match.reg_kept hm1 hkeep3 hr
-  refine ⟨h.pre, by simp only [frame]; omega, h.nibAt, hpc1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨h.pre, by simp only [frame]; omega, h.nibAt, h.readNib, hpc1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, by rw [hdf1]; exact h.df⟩
   · rw [hrsp1]
     apply BitVec.eq_of_toNat_eq

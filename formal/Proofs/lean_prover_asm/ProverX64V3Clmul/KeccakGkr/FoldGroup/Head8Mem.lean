@@ -260,7 +260,7 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
   have hkeepS : ∀ r ∈ [Reg64.rbp, .r13], reg st3.data r = reg m0 r := fun r hr ↦ by
     rw [hsv r (by simp at hr; rcases hr with rfl | rfl <;> rfl), Match.reg_kept hm1 hkeep2 hr]
     exact h.regs r (by simp at hr ⊢; tauto)
-  refine ⟨h.pre, ⟨h32, h40, h48, hfN, hnibN, hnib⟩, hpc3, by rw [hrsp3, hrspB], ?_, ?_, ?_, ?_, ?_,
+  refine ⟨h.pre, ⟨h32, h40, h48, hfN, hnibN, hnib⟩, hrd, hpc3, by rw [hrsp3, hrspB], ?_, ?_, ?_, ?_, ?_,
     ?_, hkeepS .rbp (by simp), hkeepS .r13 (by simp), ?_, ?_, ?_, hdf3⟩
   · -- the columns
     intro j hj q hq
