@@ -331,7 +331,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
       reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ st.data.df = false ∧
       ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
-        KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
+        σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
       ⟨m, Kraken.label! mleTrampoline⟩ := by
   have hS152 : 152 ≤ S := by omega
   have hr1 := hst.1
@@ -456,7 +456,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hspec : Spec (Kraken.label! "__tls_get_addr@PLT")
       (fun m ↦ RtPre rt S' σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
         m.df = false)
-      (fun m m' ↦ (∃ σ', RtPost rt S' σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
+      (fun m m' ↦ (∃ σ', RtPost rt S' σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false) := by
     rw [hplt]
     exact htls σ
