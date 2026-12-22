@@ -1282,16 +1282,37 @@ def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
     decide (alignFactAt r o n ∈ S.bounds)
   | none => false
 
+/-- The address `a` with every index of it replaced by `c ? index : 0`: where `c` holds it has the same
+value (`eval_guardIdx`), and a bound the proof gives on the guarded index (`(ite c x 0, B)`, "where the lane is
+selected `x` is below `B`") places the access. The pointers and literals of `a` are kept; its multiples
+and shifts by a literal have their multiplicand guarded, any other leaf is guarded itself. -/
+def guardIdx (c : SBool) : Sym → Sym
+  | .bin op w x y =>
+    match op, w, y with
+    | .add, .W64, _ => .bin .add .W64 (guardIdx c x) (guardIdx c y)
+    | .mul, .W64, .lit s => .bin .mul .W64 (.ite c x (.lit 0)) (.lit s)
+    | .shl, .W64, .lit s => .bin .shl .W64 (.ite c x (.lit 0)) (.lit s)
+    | _, _, _ => .ite c (.bin op w x y) (.lit 0)
+  | .lit n => .lit n
+  | .ptr r o => .ptr r o
+  | x => .ite c x (.lit 0)
+
 /-- Lane `j` of a masked load of qwords at `a` with the mask lanes `ms` (`MachineData.loadMasked`),
 which reads only the lanes whose mask's top bit is set. A literal mask lane gives a load where the
 bit is set and zero, with no read, where it is clear. Any other mask lane gives the conditional of
-its top bit between the lane's load, which must be known, and zero. -/
+its top bit between the lane's load and zero. The load must be placed; where it is not placed as it
+stands (an unselected lane past the end of its region), it is placed with the index guarded by the
+lane's condition (`guardIdx`), which the proof's bounds on the guarded index make a load in a region:
+the memory of a lane that is not selected is never read, so only its selected case needs the bound. -/
 def maskLane (S : SState) (a : Sym) (ms : List Sym) (j : Nat) : Option Sym :=
   match (vlaneAt ms j).asLit with
   | some x => if (BitVec.ofNat 64 x).msb then S.loadAt (mkAdd64 a (.lit (8 * j))) 8 else some (.lit 0)
-  | none => do
-    let v ← S.loadAt (mkAdd64 a (.lit (8 * j))) 8
-    some (mkIte (mkMsb .W64 (vlaneAt ms j)) v (.lit 0))
+  | none =>
+    let c := mkMsb .W64 (vlaneAt ms j)
+    let aj := mkAdd64 a (.lit (8 * j))
+    match S.loadAt aj 8 with
+    | some v => some (mkIte c v (.lit 0))
+    | none => (S.loadAt (guardIdx c aj) 8).map fun v => mkIte c v (.lit 0)
 
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
 register, all it holds, of which the instruction reads the low `w`. With `ca`, a memory operand

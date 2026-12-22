@@ -954,6 +954,21 @@ theorem lane64_or_shift {W : Nat} (v : BitVec W) (y : BitVec 64) {i : Nat} (hi :
       have hy := BitVec.getLsbD_of_ge y (64 * j + k - 64 * i) (by omega)
       simp [hj, hk, h1, hy]
 
+/-- Where `c` holds, the guarded address has the address's value. -/
+theorem eval_guardIdx (c : SBool) (hc : c.eval env = true) :
+    ∀ a : Sym, (SState.guardIdx c a).eval env = a.eval env
+  | .bin op w x y => by
+    unfold SState.guardIdx
+    split
+    · simp only [Sym.eval, BinOp.apply, eval_guardIdx c hc x, eval_guardIdx c hc y]
+    · simp only [Sym.eval, hc, ite_true]
+    · simp only [Sym.eval, hc, ite_true]
+    · simp only [Sym.eval, hc, ite_true]
+  | .lit n => rfl
+  | .ptr r o => rfl
+  | .reg _ | .var _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr | .vreg _ _ | .un _ _ _
+  | .tern _ _ _ _ _ | .ite _ _ _ => by simp only [SState.guardIdx, Sym.eval, hc, ite_true]
+
 /-- Kraken's masked load of qwords, folded over lanes `i`, ..., `i + n - 1` that the executor's
 lanes `T` give. -/
 theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A : BitVec 64}
@@ -988,18 +1003,39 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
     have hmsb : (mask.lane 64 i).msb = ((vlaneAt ms i).eval env).msb := by
       rw [← lane64_eq_lane, hmi]
     have key : ((mask.lane 64 i).msb = true →
-          ∃ v, S.loadAt (mkAdd64 a (.lit (8 * i))) 8 = some v ∧ (T i).eval env = v.eval env) ∧
+          ∃ a2 v, S.loadAt a2 8 = some v ∧ a2.eval env = (mkAdd64 a (.lit (8 * i))).eval env ∧
+            (T i).eval env = v.eval env) ∧
         ((mask.lane 64 i).msb = false → (T i).eval env = 0) := by
       cases hl : (vlaneAt ms i).asLit with
       | none =>
-        simp only [hl, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at hTi
-        obtain ⟨v, hv, hT'⟩ := hTi
-        refine ⟨fun hb => ⟨v, hv, ?_⟩, fun hb => ?_⟩
-        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
-          simp
-        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
-          simp
-          rfl
+        simp only [hl] at hTi
+        have hcz : ∀ (v : Sym), (mkIte (mkMsb .W64 (vlaneAt ms i)) v (.lit 0)).eval env =
+            if (mask.lane 64 i).msb = true then v.eval env else 0 := by
+          intro v
+          rw [eval_mkIte, eval_mkMsb, low_W64, ← hmsb]
+          split <;> rfl
+        refine ⟨fun hb => ?_, fun hb => ?_⟩
+        · cases hp : S.loadAt (mkAdd64 a (.lit (8 * i))) 8 with
+          | some v =>
+            simp only [hp, Option.some.injEq] at hTi
+            exact ⟨_, v, hp, rfl, by rw [← hTi, hcz, ite_pos hb]⟩
+          | none =>
+            simp only [hp, Option.map_eq_some_iff] at hTi
+            obtain ⟨v, hv, hT'⟩ := hTi
+            refine ⟨_, v, hv, ?_, by rw [← hT', hcz, ite_pos hb]⟩
+            apply eval_guardIdx
+            rw [eval_mkMsb, low_W64, ← hmsb]
+            exact hb
+        · have : (T i).eval env = (mkIte (mkMsb .W64 (vlaneAt ms i)) (Sym.lit 0) (.lit 0)).eval env ∨ True :=
+            Or.inr trivial
+          cases hp : S.loadAt (mkAdd64 a (.lit (8 * i))) 8 with
+          | some v =>
+            simp only [hp, Option.some.injEq] at hTi
+            rw [← hTi, hcz, ite_neg (by simp [hb])]
+          | none =>
+            simp only [hp, Option.map_eq_some_iff] at hTi
+            obtain ⟨v, hv, hT'⟩ := hTi
+            rw [← hT', hcz, ite_neg (by simp [hb])]
       | some x =>
         have hev : (vlaneAt ms i).eval env = BitVec.ofNat 64 x := by
           cases hl' : vlaneAt ms i <;> simp [Sym.asLit, hl'] at hl
@@ -1009,7 +1045,7 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
         simp only [hl] at hTi
         by_cases hb : (BitVec.ofNat 64 x).msb = true
         · simp only [hb, ↓reduceIte] at hTi
-          exact ⟨fun _ => ⟨T i, hTi, rfl⟩, fun h => by rw [hmsb'] at h; simp [hb] at h⟩
+          exact ⟨fun _ => ⟨_, T i, hTi, rfl, rfl⟩, fun h => by rw [hmsb'] at h; simp [hb] at h⟩
         · have hb' : (BitVec.ofNat 64 x).msb = false := by simpa using hb
           simp only [hb', Bool.false_eq_true, ↓reduceIte] at hTi
           exact ⟨fun h => by rw [hmsb'] at h; simp [hb'] at h,
@@ -1026,11 +1062,11 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
         · simp [h1, h2, show j < i + 1 by omega]
         · simp [h1, h2, show ¬ j < i + 1 by omega]
     by_cases hb : (mask.lane 64 i).msb = true
-    · obtain ⟨v', hv', hTv⟩ := key.1 hb
+    · obtain ⟨a2, v', hv', hA2, hTv⟩ := key.1 hb
       simp only [hb, ↓reduceIte]
       have hA' := eval_mkAdd64 (env := env) a (.lit (8 * i))
-      refine load_All hm hwf (w := Width.W64) (a := mkAdd64 a (.lit (8 * i))) (by
-        rw [hA', hA]; rfl) hv' fun _ => ?_
+      refine load_All hm hwf (w := Width.W64) (a := a2) (by
+        rw [hA2, hA', hA]; rfl) hv' fun _ => ?_
       refine ih (i + 1) _ (by omega) (hnext _ ?_)
       rw [low_W64, hTv]
     · have hb' : (mask.lane 64 i).msb = false := by simpa using hb

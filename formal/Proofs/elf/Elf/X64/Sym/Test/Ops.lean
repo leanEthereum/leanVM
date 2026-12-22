@@ -556,4 +556,36 @@ example : ((exec [bsrDir .W64] ((init [] [(.rbx, .var 0), (.rax, .lit 99)])))).m
     (fun r => r.1.flags.zf) = some (some (.cmp .eq .W64 (.var 0) (.lit 0))) := by
   decide +kernel
 
+/-! ## `vpmaskmovq` load with a mask from the bits of a subset, lanes past the region
+
+The span loops of the standard proof build the mask as `(subset >>> (k + j)) <<< 63`, a symbolic
+lane `j` for each lane, and load at `8 + 8 * (i + j)`, which for the lanes not selected is past the
+end of the region. Only the selected lanes are read, so the proof gives a bound on the index
+guarded by each lane's condition (`ite c i 0 < B`), and the load is placed with that. -/
+
+/-- The mask lane `j`: bit `j` of the subset `var 0` at the shift `var 2 + j`, in the top bit. -/
+def subsetLane (j : Nat) : Sym :=
+  mkBin .shl .W64 (mkIte (mkCmp .ult .W64 (.var (2 + j)) (.lit 64))
+    (mkBin .shr .W64 (.var 0) (.var (2 + j))) (.lit 0)) (.lit 63)
+
+def subsetLd : AddrExpr := ⟨some (.reg .r15), some ⟨.r12, .W64⟩, .int64 8⟩
+
+def subsetSt (bounds : List (Sym × Nat)) : SState :=
+  (init [200] [(.r15, .ptr 0 0), (.r12, .var 1)] [] bounds).setVReg .mm10
+    (mkLanes 4 subsetLane)
+
+def subsetGuards : List (Sym × Nat) :=
+  (List.range 4).map fun j => (.ite (mkMsb .W64 (subsetLane j)) (.var 1) (.lit 0), 20)
+
+def subsetLoad : Directive := vins (.vpmaskmovLoad .W64 (.ymm .mm10) (.ymm .mm10) subsetLd)
+
+/-- With the guarded bounds the load is placed, every lane the conditional of its top bit. -/
+example : ((exec [subsetLoad] (subsetSt subsetGuards)).map fun r => (r.1.vreg .mm10).map (·.length)) =
+    some (some 4) := by
+  decide +kernel
+
+/-- With no bound on the index it is not (the lanes may be read). -/
+example : (exec [subsetLoad] (subsetSt [])).isNone := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
