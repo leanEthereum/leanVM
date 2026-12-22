@@ -280,8 +280,16 @@ def poolCounter : Nat := 128
 /-- The offset of `Pool::job`: the environment (`0` for `None`), the vtable, the task count. -/
 def poolJob : Nat := 512
 
-/-- The offset of the `call` method in a `dyn Fn` vtable. -/
+/-- The offset of the `call` method in a `dyn Fn` vtable: after the drop, size and alignment words
+and the `call_once` and `call_mut` methods. -/
 def vtableCall : Nat := 40
+
+/-- The slot at offset `off` of the vtable at `vt` holds the function `entry`, and the vtable up to
+that slot's end does not wrap around. A contract whose code reads a vtable of the pinned
+`.data.rel.ro` states it as `VtableSlotAt d (addrOf vt) off (Kraken.label! f)`, with `vt` the
+vtable's label and `f` the function the code calls through the slot (the rodata gate's `labels`). -/
+def VtableSlotAt (d : DataMem) (vt : BitVec 64) (off : Nat) (entry : Int64) : Prop :=
+  WordAt d (vt + BitVec.ofNat 64 off) 8 entry.toBitVec.toNat ∧ NoWrap vt (off + 8)
 
 /-- The job `job` is published in the pool at `p` (`Pool::job` is `Some`), and the vtable's `call`
 slot holds the trampoline; the vtable's six words do not wrap around. -/
@@ -289,8 +297,7 @@ def JobAt (p : BitVec 64) (job : Job) (d : DataMem) : Prop :=
   job.data ≠ 0 ∧ WordAt d (p + BitVec.ofNat 64 poolJob) 8 job.data.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 job.vtable.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 job.tasks ∧
-    WordAt d (job.vtable + BitVec.ofNat 64 vtableCall) 8 job.entry.toBitVec.toNat ∧
-    NoWrap job.vtable (vtableCall + 8)
+    VtableSlotAt d job.vtable vtableCall job.entry
 
 /-- The byte size of `Pool`. -/
 def poolBytes : Nat := 640
