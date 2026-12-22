@@ -263,7 +263,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc heq hPc rfl ok_entry.1
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ D a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
-  obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, hlive, hown, hkeep, l', hdisp, hnew,
+  obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, -, hlive, hown, hkeep, l', hdisp, hnew,
     hnb, harr⟩ := hq
   rw [hrdi1] at hw0 hw8 hw16 hf2
   have hg : ∀ j, j ≠ 21 → j ≠ 22 → j ≠ 23 →
