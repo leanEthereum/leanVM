@@ -51,15 +51,15 @@ def xsD (v : D → BitVec 64) (l : List D) : BitVec 64 := l.foldr (fun d acc => 
 /-- The products of two operands' leaves. -/
 def prodsD (hi : Bool) (a b : List D) : List (TermD D) := a.flatMap fun x => b.map fun y => .prod hi x y
 
-/-- An operand's leaves: a XOR of leaves `leaf` names. -/
-def opsD (leaf : Sym → Option D) : Sym → Option (List D)
+/-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves. -/
+def opsD (leaf : Sym → Option (List D)) : Sym → Option (List D)
   | .bin .xor .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (l ++ l')
     | _, _ => none
-  | s => (leaf s).map ([·])
+  | s => leaf s
 
 /-- A network's terms: XORs of leaves and of carry-less products of operands. -/
-def termsD (leaf : Sym → Option D) : Sym → Option (List (TermD D))
+def termsD (leaf : Sym → Option (List D)) : Sym → Option (List (TermD D))
   | .bin .xor .W64 a b => match termsD leaf a, termsD leaf b with
     | some l, some l' => some (l ++ l')
     | _, _ => none
@@ -69,7 +69,7 @@ def termsD (leaf : Sym → Option D) : Sym → Option (List (TermD D))
   | .bin .clmulhi .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (prodsD true l l')
     | _, _ => none
-  | s => (leaf s).map fun d => [.lin d]
+  | s => (leaf s).map fun l => l.map .lin
 
 /-- Coefficient `k` of the product of operands whose limb `m` is the XOR of the leaves `x m`,
 `y m` (`mul_c0`, `mul_c1`, `mul_c2`'s networks), low words or high (`hi`). -/
@@ -146,10 +146,15 @@ theorem denD_prodsD (hi : Bool) (lb : List D) : ∀ la : List D,
     rw [denD_append, ih, denD_row hi x lb]
     cases hi <;> simp [xsD, pl_xor_left, ph_xor_left]
 
-section
-variable [Kraken.Labels] {env : Env} {leaf : Sym → Option D}
+theorem denD_map_lin (l : List D) : denD v (l.map TermD.lin) = xsD v l := by
+  induction l with
+  | nil => rfl
+  | cons d l ih => simp only [List.map_cons, denD, List.foldr_cons, xsD] at ih ⊢; rw [ih]; rfl
 
-theorem opsD_eval (hl : ∀ s d, leaf s = some d → s.eval env = v d) :
+section
+variable [Kraken.Labels] {env : Env} {leaf : Sym → Option (List D)}
+
+theorem opsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
     ∀ {s : Sym} {l : List D}, opsD leaf s = some l → s.eval env = xsD v l
   | .bin op w a b, l, h => by
     by_cases hx : op = .xor ∧ w = .W64
@@ -160,19 +165,17 @@ theorem opsD_eval (hl : ∀ s d, leaf s = some d → s.eval env = v d) :
         cases h
         simp only [Sym.eval, xor64, xsD_append, opsD_eval hl ha, opsD_eval hl hb]
       · cases h
-    · have h' : (leaf (.bin op w a b)).map ([·]) = some l := by
+    · have h' : leaf (.bin op w a b) = some l := by
         rcases op <;> rcases w <;> simp_all [opsD]
-      obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h'
-      simp [xsD, hl _ _ hd]
+      exact hl _ _ h'
   | .lit _, l, h | .reg _, l, h | .var _, l, h | .ptr _ _, l, h | .label _, l, h | .load _ _ _, l, h
   | .loadx _ _ _ _, l, h | .retAddr, l, h | .vreg _ _, l, h | .un _ _ _, l, h | .tern _ _ _ _ _, l, h
   | .ite _ _ _, l, h => by
-    simp only [opsD, Option.map_eq_some_iff] at h
-    obtain ⟨d, hd, rfl⟩ := h
-    simp [xsD, hl _ _ hd]
+    simp only [opsD] at h
+    exact hl _ _ h
 
 /-- **A network's value is its terms'.** -/
-theorem termsD_eval (hl : ∀ s d, leaf s = some d → s.eval env = v d) :
+theorem termsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
     ∀ {s : Sym} {l : List (TermD D)}, termsD leaf s = some l → s.eval env = denD v l
   | .bin op w a b, l, h => by
     by_cases hw : w = .W64
@@ -203,20 +206,20 @@ theorem termsD_eval (hl : ∀ s d, leaf s = some d → s.eval env = v d) :
               simp only [Sym.eval, clmulhi64, denD_prodsD, opsD_eval hl ha, opsD_eval hl hb]
               rfl
             · cases h
-          · have h' : (leaf (.bin op .W64 a b)).map (fun d => [TermD.lin d]) = some l := by
+          · have h' : (leaf (.bin op .W64 a b)).map (fun l => l.map TermD.lin) = some l := by
               rcases op <;> simp_all [termsD]
             obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h'
-            simp [denD, TermD.val, hl _ _ hd]
-    · have h' : (leaf (.bin op w a b)).map (fun d => [TermD.lin d]) = some l := by
+            rw [denD_map_lin, hl _ _ hd]
+    · have h' : (leaf (.bin op w a b)).map (fun l => l.map TermD.lin) = some l := by
         rcases op <;> rcases w <;> simp_all [termsD]
       obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h'
-      simp [denD, TermD.val, hl _ _ hd]
+      rw [denD_map_lin, hl _ _ hd]
   | .lit _, l, h | .reg _, l, h | .var _, l, h | .ptr _ _, l, h | .label _, l, h | .load _ _ _, l, h
   | .loadx _ _ _ _, l, h | .retAddr, l, h | .vreg _ _, l, h | .un _ _ _, l, h | .tern _ _ _ _ _, l, h
   | .ite _ _ _, l, h => by
     simp only [termsD, Option.map_eq_some_iff] at h
     obtain ⟨d, hd, rfl⟩ := h
-    simp [denD, TermD.val, hl _ _ hd]
+    rw [denD_map_lin, hl _ _ hd]
 
 end
 
