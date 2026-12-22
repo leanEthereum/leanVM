@@ -22,7 +22,7 @@ open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
-public section
+@[expose] public section
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S

@@ -23,7 +23,7 @@ cuts (`Cut2`), each a template at a directive. The regions, common to all from t
 
 The other ghosts: `25` the task, `28` the claim's end, `29`, `30`, `31` the task's frame words
 `4096·t + 63`, `-4096·t`, `102400·t`; `32` the state, `38` `u` (the two allocations); `33` the
-block's instances; `34` the inputs; `35` `depth`; `36` the capacity word; `37` `&column`.
+block's instances; `34` the inputs; `35` `depth`; `37` `&column`.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -80,6 +80,18 @@ def σ10 : List (Nat × Sym) :=
 def headAliases : List (Sym × Nat × Int) :=
   [(.var 26, 5, 0), (.load 5 0 8, 6, 0), (.load 5 24 8, 7, 0), (.load 5 32 8, 8, 0)]
 
+/-- The capacity word of no extent: `-1`. -/
+def noCap : Nat := 2 ^ 64 - 1
+
+/-- The closure's words `0`, `24`, `32` (pointers to `written`, `depth` and the capacity word), and
+the capacity word `-1`: no extent. -/
+def envWords : List Write :=
+  [⟨5, 0, 8, .var 22⟩, ⟨5, 24, 8, .var 23⟩, ⟨5, 32, 8, .var 24⟩, ⟨8, 0, 8, .lit noCap⟩]
+
+/-- The closure's address and its pointers, as ghosts: each its region's base. -/
+def baseAliases : List (Sym × Nat × Int) :=
+  [(.var 26, 5, 0), (.var 22, 6, 0), (.var 23, 7, 0), (.var 24, 8, 0)]
+
 /-- The frame's words the task loop keeps (region offsets: the code's plus 8). -/
 def loopWords : List Write :=
   [⟨4, 160, 8, .var 28⟩, ⟨4, 152, 8, .var 26⟩, ⟨4, 96, 8, .var 29⟩, ⟨4, 104, 8, .var 30⟩,
@@ -90,9 +102,9 @@ def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat 
   i := i
   rs := rs9
   regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40)] ++ regs
-  words := savedWords ++ gotWords2 ++ loopWords ++ words
+  words := savedWords ++ gotWords2 ++ envWords ++ loopWords ++ words
   bounds := [frameAlign]
-  aliases := headAliases
+  aliases := baseAliases
   dirty := [(0, 0, 48), (4, 0, 1320)]
   labels := labs
   ro := [1, 2, 3, 5, 6, 7, 8]
@@ -100,6 +112,11 @@ def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat 
 
 /-- **The task loop's head** (directive `44`): RCX the task, RSI the closure. -/
 def head : Cut2 := base 44 [(.rcx, .var 25), (.rsi, .var 26)] [] 88
+
+/-- **The head, first reached** from `c10`: the closure's words not yet known, its pointers
+reached by the aliases of the loads. `head` adds the words (`At2.addWords`). -/
+def head0 : Cut2 :=
+  { head with words := savedWords ++ gotWords2 ++ loopWords, aliases := headAliases }
 
 /-- The edge to the head from `c10`. -/
 def σH : List (Nat × Sym) :=
@@ -110,7 +127,7 @@ def σH : List (Nat × Sym) :=
 
 /-- The task's frame words before the allocations. -/
 def taskWords : List Write :=
-  [⟨4, 144, 8, .var 25⟩, ⟨4, 120, 8, .var 25⟩, ⟨4, 32, 8, .var 35⟩, ⟨4, 48, 8, .var 36⟩,
+  [⟨4, 144, 8, .var 25⟩, ⟨4, 120, 8, .var 25⟩, ⟨4, 32, 8, .var 35⟩, ⟨4, 48, 8, .lit noCap⟩,
     ⟨4, 128, 8, .var 37⟩]
 
 /-- After the first allocation (directive `88`): RAX its result, RBX the block's instances, R14 the
