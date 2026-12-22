@@ -14,7 +14,7 @@ totals: the loops `b129`/`b130` (`half = 0`, slot `i < 64 ? i : 128`) and `b132`
 (`half = 1`, slot `i < 64 ? 64 + i : 129`). `b129` and `b132` check the group's index against
 `groups.len()`; `b130` and `b133` are one total each (`AddMulExec.lean`).
 
-- `red0_iter`: one total of the first loop.
+- `red0_iter`, `red1_iter`: one total of each loop.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -59,6 +59,9 @@ structure RedIn (m : MachineData) (sb : SkipBlock) (box buf gv gp : BitVec 64) (
   apStk : Apart buf 3640 (reg m .rsp) 40
   apGv : Apart buf 3640 gv 24
   apG : Apart buf 3640 (gp + BitVec.ofNat 64 (24 * n)) 24
+  stkBox : Apart (reg m .rsp) 40 box 16640
+  stkGv : Apart (reg m .rsp) 40 gv 24
+  stkG : Apart (reg m .rsp) 40 (gp + BitVec.ofNat 64 (24 * n)) 24
 
 end
 
@@ -122,6 +125,16 @@ theorem slot1S_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 65)
   · simp [hc, slot, h64, shiftCount, shiftMask, ext, low, Width.bits]
     apply BitVec.eq_of_toNat_eq; simp [Nat.shiftLeft_eq]; omega
   · simp [hc, slot, h64, shiftCount, shiftMask, ext, low, Width.bits]
+
+theorem b132_at (hp : Placed code k) : b132.IsInfixAt Host.prog (k + b132Offset) :=
+  b132_in_code.trans hp.1 (by decide)
+
+theorem b133_at (hp : Placed code k) : b133.IsInfixAt Host.prog (k + b133Offset) :=
+  b133_in_code.trans hp.1 (by decide)
+
+theorem label_152_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_152" = Host.addrOf (k + b132Offset) :=
+  hp.label (j := b132Offset) (by decide +kernel)
 
 theorem label_56_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_56" = Host.addrOf (k + b129Offset) :=
@@ -351,6 +364,254 @@ theorem red0_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     unfold InRange
     rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by omega))]
     omega
+
+/-- **One total of the second reduction**: from `b132` at total `i` (RDX), the totals' cursor at
+`RSP + 16` on `buf + 56 i` and their end R13 at `buf + 56 · 65`, the group's index `n` in R12 and
+`&groups` in RAX, the machine reaches `b132` again (or `b134` after the last total) with RDX and
+the cursor one total on, total `i` `add_mul` of slot `slot 1 i`'s `get` and the group's weight,
+every other byte kept. -/
+theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 64} {n : Nat}
+    {gw tot : ℕ → BitVec 64} {i : Nat} (hi : i < 65) (st : MachineState)
+    (hpc : st.pc = Host.addrOf (k + b132Offset)) (hin : RedIn st.data sb box buf gv gp n gw)
+    (hr15 : reg st.data .r15 = box) (hr12 : reg st.data .r12 = BitVec.ofNat 64 n)
+    (hrax : reg st.data .rax = gv)
+    (hrdx : reg st.data .rdx = BitVec.ofNat 64 i)
+    (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * i)).toNat)
+    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      st'.pc = (if i + 1 = 65 then Host.addrOf (k + b134Offset) else Host.addrOf (k + b132Offset)) ∧
+      reg st'.data .rdx = BitVec.ofNat 64 (i + 1) ∧
+      WordAt st'.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * (i + 1))).toNat ∧
+      (∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) ∧
+      TotAt st'.data.dmem buf i (addMul 4 3 tot (getW sb (slot 1 i)) gw) ∧
+      ∀ a, ¬ InRange (buf + BitVec.ofNat 64 (56 * i)) 56 a → ¬ InRange (reg st.data .rsp + 16#64) 8 a →
+        st'.data.dmem.get? a = st.data.dmem.get? a)
+      st := by
+  set m := st.data with hm
+  obtain ⟨nG, hnG, hnlt⟩ := hin.gvn
+  have hnG64 : nG < 2 ^ 64 := hnG.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
+  -- The bound check, `b129`.
+  let env1 : Env := { Env.ofMachine m [(reg m .rsp, 40), (gv, 24)] with roRegions := [0, 1] }
+  have hwf1 : env1.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hin.stkMap, hin.stkNw⟩, ⟨hin.gvMap, hin.gvNw⟩, trivial⟩ ?_
+    intro r r' _ _ _ _ hr _ h1 _
+    have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    exact absurd (by simp only [env1, List.mem_cons, List.not_mem_nil]; omega) hr
+  have hm1 : Match env1 chk1S m := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    · show reg m .rsp = reg m .rsp + BitVec.ofInt 64 0
+      simp
+    · show reg m .rax = gv + BitVec.ofInt 64 0
+      rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero, hrax]
+  obtain ⟨hx1, hmem1, hregs1⟩ := chk1_out
+  refine exec_at_ro (b132_at hp) chk1.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc hm1
+    fun st1 hm1' hpc1 ↦ ?_
+  -- It falls through: the group's index is below `groups.len()`.
+  have hpc1 : st1.pc = Host.addrOf (k + b133Offset) := by
+    rw [hx1] at hpc1
+    refine (pc_cond_false hpc1 ?_).trans (by rw [Nat.add_assoc, b132_next])
+    have hl : env1.load 1 16 8 = BitVec.ofNat 64 nG := by
+      rw [load_of_wordAt (env := env1) (x := BitVec.ofNat 64 nG) rfl
+        (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64]; exact hnG)]
+    have hr : env1.regs .r12 = BitVec.ofNat 64 n := hr12
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, hl, hr, low_W64]
+    simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnG64,
+      Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), hnlt, decide_true, Bool.not_true]
+  -- Memory and the registers but RSI as they were.
+  have hmem1 : ∀ a, st1.data.dmem.get? a = m.dmem.get? a := fun a ↦
+    hm1'.get?_mem0_ro hwf1 fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
+  have hreg1 : ∀ r, r ≠ .rsi → reg st1.data r = reg m r := by
+    intro r hr
+    have h := hm1'.regs r _ (hregs1 r (mem_allRegs r) hr)
+    by_cases hs : r = .rsp
+    · subst hs
+      rw [chk1S_reg.1] at h
+      refine h.trans ?_
+      show env1.base 0 + BitVec.ofInt 64 0 = _
+      simp [Env.base, env1, Env.ofMachine]
+    · rw [chk1S_reg.2 r (mem_allRegs r) hs] at h
+      exact h
+  -- The total, `b133`, on slot `slot 1 i`.
+  set s := slot 1 i with hs
+  have hs130 : s < 130 := slot_lt (by omega) hi
+  have hrsp1 := hreg1 .rsp (by decide)
+  set d1 := st1.data with hd1
+  have hw1 : ∀ {a : BitVec 64} {l x : Nat}, WordAt m.dmem a l x → WordAt d1.dmem a l x :=
+    fun h ↦ wordAt_congr (fun i _ ↦ hmem1 _) h
+  have hmap1 : ∀ {a : BitVec 64} {l : Nat}, Mapped m.dmem a l → Mapped d1.dmem a l :=
+    fun h ↦ mapped_congr (fun i _ ↦ hmem1 _) h
+  let gb := gp + BitVec.ofNat 64 (24 * n)
+  let tb := buf + BitVec.ofNat 64 (56 * i)
+  let ab := box + BitVec.ofNat 64 (128 * s)
+  let env2 : Env := { Env.ofMachine d1 [(ab, 128), (reg m .rsp, 24), (gv, 24), (gb, 24), (tb, 56)]
+    with roRegions := [0, 2, 3] }
+  have hab : 128 * s + 128 ≤ 16640 := by omega
+  have htb : 56 * i + 56 ≤ 3640 := by omega
+  have hstk24 : Mapped m.dmem (reg m .rsp) 24 := fun j hj ↦ hin.stkMap j (by omega)
+  have hstkNw24 : NoWrap (reg m .rsp) 24 := by have := hin.stkNw; unfold NoWrap at this ⊢; omega
+  have hwf2 : env2.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hmap1 (mapped_sub hin.boxMap hab), noWrap_sub hin.boxNw hab (by omega)⟩,
+      ⟨hmap1 hstk24, hstkNw24⟩, ⟨hmap1 hin.gvMap, hin.gvNw⟩, ⟨hmap1 hin.gMap, hin.gNw⟩,
+      ⟨hmap1 (mapped_sub hin.bufMap htb), noWrap_sub hin.bufNw htb (by omega)⟩, trivial⟩ ?_
+    -- The stack's and the total's regions are apart from the others.
+    have hS : ∀ {b : BitVec 64} {l o o' l' : Nat}, Apart (reg m .rsp) 40 b l → NoWrap b l →
+        o' + l' ≤ l → 0 < l' → Apart (reg m .rsp) 24 (b + BitVec.ofNat 64 o') l' := by
+      intro b l o o' l' h hb hl hl'
+      have := apart_sub (o := 0) (l := 24) h hin.stkNw hb (by omega) hl (by omega) hl'
+      rwa [BitVec.add_zero] at this
+    have hT : ∀ {b : BitVec 64} {l o' l' : Nat}, Apart buf 3640 b l → NoWrap b l →
+        o' + l' ≤ l → 0 < l' → Apart tb 56 (b + BitVec.ofNat 64 o') l' := fun h hb hl hl' ↦
+      apart_sub h hin.bufNw hb htb hl (by omega) hl'
+    intro r r' b b' l l' hr hne h1 h2
+    have hr5 : r < 5 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr5' : r' < 5 := (List.getElem?_eq_some_iff.mp h2).1
+    have hr14 : r = 1 ∨ r = 4 := by simp only [env2, List.mem_cons, List.not_mem_nil] at hr; omega
+    simp only [env2, Env.ofMachine] at h1 h2
+    rcases hr14 with rfl | rfl <;> obtain ⟨rfl, rfl⟩ := Option.some.inj h1 |> Prod.mk.inj <;>
+      interval_cases r' <;> obtain ⟨rfl, rfl⟩ := Option.some.inj h2 |> Prod.mk.inj
+    · exact hS (o := 0) (l := 16640) hin.stkBox hin.boxNw hab (by omega)
+    · exact absurd rfl hne
+    · have h := hS (o := 0) (l := 24) (o' := 0) (l' := 24) hin.stkGv hin.gvNw (by omega) (by omega)
+      rwa [BitVec.add_zero] at h
+    · have h := hS (o := 0) (l := 24) (o' := 0) (l' := 24) hin.stkG hin.gNw (by omega) (by omega)
+      rwa [BitVec.add_zero] at h
+    · exact Or.symm (hT (l := 40) (o' := 0) (l' := 24) hin.apStk hin.stkNw (by omega) (by omega) |> fun h ↦ by
+        rwa [BitVec.add_zero] at h)
+    · exact hT (l := 16640) hin.apBox hin.boxNw hab (by omega)
+    · exact hT (l := 40) (o' := 0) (l' := 24) hin.apStk hin.stkNw (by omega) (by omega) |> fun h ↦ by
+        rwa [BitVec.add_zero] at h
+    · exact hT (l := 24) (o' := 0) (l' := 24) hin.apGv hin.gvNw (by omega) (by omega) |> fun h ↦ by
+        rwa [BitVec.add_zero] at h
+    · exact hT (l := 24) (o' := 0) (l' := 24) hin.apG hin.gNw (by omega) (by omega) |> fun h ↦ by
+        rwa [BitVec.add_zero] at h
+    · exact absurd rfl hne
+  have hz : BitVec.ofInt 64 0 = 0#64 := by decide
+  have hcur1 : env2.load 1 16 8 = tb := load_of_wordAt (env := env2) rfl (hw1 hcur)
+  have hm2 : Match env2 red1S d1 := by
+    refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial
+      ⟨?_, ?_, ?_, ?_, trivial⟩
+    · show reg d1 .rsp = reg m .rsp + BitVec.ofInt 64 0
+      rw [hz, BitVec.add_zero, hrsp1]
+    · show acc1S.eval env2 = ab + BitVec.ofInt 64 0
+      rw [hz, BitVec.add_zero, acc1S, eval_mkAdd64, eval_mkBin,
+        slot1S_eval hi (show reg d1 .rdx = _ from (hreg1 .rdx (by decide)).trans hrdx)]
+      show reg d1 .r15 + BinOp.apply .mul .W64 _ (BitVec.ofNat 64 1) = _
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.mul_one, hreg1 .r15 (by decide), hr15]
+      rfl
+    · show reg d1 .rax = gv + BitVec.ofInt 64 0
+      rw [hz, BitVec.add_zero, hreg1 .rax (by decide), hrax]
+    · show grp1S.eval env2 = gb + BitVec.ofInt 64 0
+      have hgp : env2.load 2 8 8 = gp := load_of_wordAt (env := env2) rfl (hw1 hin.gvp)
+      have hr : env2.regs .r12 = BitVec.ofNat 64 n := (hreg1 .r12 (by decide)).trans hr12
+      rw [hz, BitVec.add_zero, grp1S, eval_mkAdd64, eval_mkBin]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hgp, hr, gb]
+      bv_omega
+    · show env2.load 1 16 8 = tb + BitVec.ofInt 64 0
+      rw [hz, BitVec.add_zero, hcur1]
+  -- What the run reads: the slot's sums, the group's weight, the total.
+  have hld : ∀ kk < 4, ∀ j : Fin 4, env2.load 0 (32 * kk + 8 * j) 8 = sb.acc s kk j := by
+    intro kk hk j
+    refine load_of_wordAt (env := env2) rfl ?_
+    have := hw1 (hin.acc s hs130 kk hk j)
+    rwa [show box + BitVec.ofNat 64 (128 * s + 32 * kk + 8 * j) =
+      ab + BitVec.ofNat 64 (32 * kk + 8 * j) by
+        simp only [ab]; rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]] at this
+  have hgw : ∀ kk < 3, env2.load 3 (8 * kk) 8 = gw kk := by
+    intro kk hk
+    refine load_of_wordAt (env := env2) rfl ?_
+    have := hw1 (hin.grp kk hk)
+    rwa [show gp + BitVec.ofNat 64 (24 * n + 8 * kk) = gb + BitVec.ofNat 64 (8 * kk) by
+      simp only [gb]; rw [BitVec.add_assoc, ← BitVec.ofNat_add]] at this
+  have htt : ∀ t < 7, env2.load 4 (8 * t) 8 = tot t := by
+    intro t ht
+    refine load_of_wordAt (env := env2) rfl ?_
+    have := hw1 (htot t ht)
+    rwa [show buf + BitVec.ofNat 64 (56 * i + 8 * t) = tb + BitVec.ofNat 64 (8 * t) by
+      simp only [tb]; rw [BitVec.add_assoc, ← BitVec.ofNat_add]] at this
+  have hr132 : env2.regs .r13 = buf + BitVec.ofNat 64 (56 * 65) := (hreg1 .r13 (by decide)).trans hr13
+  have e1 : BitVec.ofNat 64 56 + tb = buf + BitVec.ofNat 64 (56 * (i + 1)) := by
+    simp only [tb]
+    rw [show 56 * (i + 1) = 56 * i + 56 by ring, BitVec.ofNat_add]
+    ac_rfl
+  -- The run.
+  obtain ⟨hx2, hmem2, hrdx2, -, hkeep2⟩ := red1_out
+  refine exec_at_ro (b133_at hp) red1.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) hpc1 hm2
+    fun st2 hm2' hpc2 ↦ .done _ ⟨?_, ?_, ?_, fun r hr ↦ ?_, fun t ht ↦ ?_, fun a ha ha' ↦ ?_⟩
+  -- Back to `b132`, or on to `b134` after the last total.
+  · rw [hx2] at hpc2
+    have hc : (BitVec.ofNat 64 56 + tb == buf + BitVec.ofNat 64 (56 * 65)) = decide (i + 1 = 65) := by
+      rw [e1]
+      by_cases h65 : i + 1 = 65
+      · simp only [h65, decide_true, beq_iff_eq]
+      · simp only [h65, decide_false, beq_eq_false_iff_ne, ne_eq]
+        intro h
+        have := congrArg BitVec.toNat (add_left_cancel h)
+        simp only [BitVec.toNat_ofNat] at this
+        omega
+    by_cases h65 : i + 1 = 65
+    · simp only [h65, ↓reduceIte]
+      refine (pc_cond_false hpc2 ?_).trans (by rw [Nat.add_assoc, b133_next])
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, hcur1, hr132]
+      rw [hc]; simp [h65]
+    · simp only [h65, ↓reduceIte]; rw [← label_152_eq hp]
+      refine pc_cond_true hpc2 ?_
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, hcur1, hr132]
+      rw [hc]; simp [h65]
+  -- RDX one total on.
+  · rw [NativeRustcX64.reg, hm2'.regs .rdx _ hrdx2]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rw [show env2.regs .rdx = BitVec.ofNat 64 i from (hreg1 .rdx (by decide)).trans hrdx,
+      BitVec.ofNat_add]
+  -- The cursor one total on.
+  · have hb := hm2'.bytesAt_write (r := 1) (o := 16) (n := 8) rfl (by omega) red1_findStk
+    have := wordAt_of_bytesAt hb
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hcur1, e1] at this
+    rwa [show reg m .rsp + BitVec.ofNat 64 16 = reg m .rsp + 16#64 from rfl] at this
+  -- The kept registers.
+  · have h := hm2'.regs r _ (hkeep2 r hr)
+    by_cases hs : r = .rsp
+    · subst hs
+      rw [red1S_reg.1] at h
+      refine h.trans ?_
+      show env2.base 1 + BitVec.ofInt 64 0 = _
+      simp [Env.base, env2, Env.ofMachine, m]
+    · rw [red1S_reg.2 r (mem_allRegs r) hs] at h
+      exact h.trans (hreg1 r (by rintro rfl; simp at hr))
+  -- Total `i`: `add_mul`.
+  · have hb := hm2'.bytesAt_write (r := 4) (o := 8 * t) (n := 8) rfl (by omega)
+      (fun j hj ↦ red1_find t ht j hj)
+    rw [amWords_get (env := env2) sb s hld hgw htt t ht] at hb
+    have := wordAt_of_bytesAt hb
+    rwa [show tb + BitVec.ofNat 64 (8 * t) = buf + BitVec.ofNat 64 (56 * i + 8 * t) by
+      simp only [tb]; rw [BitVec.add_assoc, ← BitVec.ofNat_add]] at this
+  -- Every other byte kept.
+  · rw [hm2'.get?_mem0_ro hwf2 ?_]
+    · exact hmem1 a
+    rintro ⟨w, hw, b, sz, hb, h1, h2⟩
+    have hbnw := hin.bufNw
+    unfold NoWrap at hbnw
+    have hsnw := hin.stkNw
+    unfold NoWrap at hsnw
+    rcases red1_written w hw with ⟨hr4, hle⟩ | ⟨hr1, ho, hn⟩
+    · rw [hr4] at hb
+      simp only [env2, Env.ofMachine] at hb
+      obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+      have htbn : (buf + BitVec.ofNat 64 (56 * i)).toNat = buf.toNat + 56 * i :=
+        toNat_add_ofNat _ _ (by omega)
+      have htbn' : tb.toNat = buf.toNat + 56 * i := htbn
+      refine ha ?_
+      unfold InRange
+      rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by omega))]
+      omega
+    · rw [hr1] at hb
+      simp only [env2, Env.ofMachine] at hb
+      obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
+      have h16 : (reg m .rsp + 16#64).toNat = (reg m .rsp).toNat + 16 :=
+        toNat_add_ofNat _ 16 (by omega)
+      refine ha' ?_
+      unfold InRange
+      rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by omega))]
+      omega
 
 end
 

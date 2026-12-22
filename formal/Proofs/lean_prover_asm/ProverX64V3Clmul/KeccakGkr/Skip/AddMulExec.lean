@@ -162,6 +162,15 @@ theorem red1_find : ∀ t < 7, ∀ j < 8,
     findWrite 4 (8 * t + j) red1.out.mem = some ((amWords 3 4).getD (6 - t) AM.z, j) := by
   rw [red1_out.2.1]; decide +kernel
 
+/-- `b133`'s store of the totals' cursor at `RSP + 16`. -/
+theorem red1_findStk : ∀ j < 8,
+    findWrite 1 (16 + j) red1.out.mem = some (.bin .add .W64 (.lit 56) (.load 1 16 8), j) := by
+  rw [red1_out.2.1]; decide +kernel
+
+theorem red1_written : ∀ w ∈ red1.out.mem,
+    (w.r = 4 ∧ w.off + w.n ≤ 56) ∨ (w.r = 1 ∧ w.off = 16 ∧ w.n = 8) := by
+  rw [red1_out.2.1]; decide +kernel
+
 /-- The stores: the totals' 56 bytes. -/
 theorem amMem_written : ∀ w ∈ amMem 3 4, w.r = 4 ∧ w.off + w.n ≤ 56 := by decide +kernel
 
