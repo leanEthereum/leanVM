@@ -480,6 +480,25 @@ theorem start_executeOnce_inputAt {T : Type} [GPowTable T] [LawfulGPowTable T]
     (AreaOk.of_wordArea hV)
   exact ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, d, hd, h⟩
 
+/-- **A valid input never gets `BAD_INPUT` or `BAD_PROGRAM`**: for every allocation oracle `start`
+fails only with `ALLOC_FAILED`. -/
+theorem start_error_allocFailed {x : Input} {A : Areas} (hv : ValidInput x) (he : Encodes x A)
+    (hmf : x.adv.mainFrame < 2 ^ 32) {pI pH pA pNB pNL pS pE pV : Nat}
+    (hI : AreaOk pI A.instructions.length 8) (hH : AreaOk pH A.hints.length 8)
+    (hA : AreaOk pA A.armSizes.length 8)
+    (hNB : AreaOk pNB (ProverAsm.Statement.nameBytes A.names).length 1)
+    (hNL : AreaOk pNL A.names.length 8) (hS : AreaOk pS A.streams.length 8)
+    (hE : AreaOk pE A.entries.length 8) (hV : AreaOk pV A.values.length 8)
+    (o : List Bool) (s : Nat)
+    (h : start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A) o = .error s) :
+    s = allocFailed := by
+  obtain ⟨d, hd, -⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
+  rcases hd o with ⟨o', hv'⟩ | hv'
+  · have := hv'.symm.trans h
+    exact absurd this (by simp)
+  · have := hv'.symm.trans h
+    exact (Except.error.inj this).symm
+
 end
 
 end ProverAsm.Model.Shim
