@@ -74,6 +74,13 @@ theorem qblkAt_congr {a : QuadArgs} {d d' : DataMem}
   unfold qblkAt kAt
   rw [he]
 
+/-- **The block where its bytes are as in `d`.** -/
+theorem QRows.frame {a : QuadArgs} {d0 d d' : DataMem} {j c : Nat} (h : QRows a d0 d j c)
+    (hs : ∀ i < 8 * a.be, d'.get? (a.blk + BitVec.ofNat 64 i) = d.get? (a.blk + BitVec.ofNat 64 i)) :
+    QRows a d0 d' j c := fun r hr l hl i hi => by
+  rw [qblkAt_congr hs (slab_row_lt hi hr) hl]
+  exact h r hr l hl i hi
+
 /-- **Nothing done**: the block as at the entry. -/
 theorem QRows.init {a : QuadArgs} {d0 d : DataMem}
     (h : ∀ i < 8 * a.be, d.get? (a.blk + BitVec.ofNat 64 i) = d0.get? (a.blk + BitVec.ofNat 64 i)) :
