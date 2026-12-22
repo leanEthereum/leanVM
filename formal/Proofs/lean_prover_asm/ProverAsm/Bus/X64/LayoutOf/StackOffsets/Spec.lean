@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ret
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsSpec
 
 /-!
 # `stack_offsets`' contract
@@ -9,7 +10,8 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ret
 contracts of `malloc`, `calloc`, `free` and of the sort's two entry points (`InsertionSpec`,
 `DriftsortSpec`, hypotheses until their proofs land) with `Sr` bytes of stack, and `Sr + 80` bytes for
 `stack_offsets`. The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the cut's
-rank along the function, then a loop's progress (`prog`).
+rank along the function, then a loop's progress (`prog`). `stackOffsets_spec'`: the same with
+`insertion_sort_shift_left`'s contract discharged by its proof (`Ins.insertion_spec`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
@@ -159,6 +161,14 @@ theorem stackOffsets_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcal :
   · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 sizes) μ hcut (j := 12) hA
   · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 sizes) μ hcut (j := 0) hA
 
+/-- **`stack_offsets` meets its contract**, `insertion_sort_shift_left` placed at `ki` and proved
+(`Ins.insertion_spec`), with `Sr ≥ 48` bytes of stack for the callees. -/
+theorem stackOffsets_spec' {ki : Nat} (hp : Placed code k)
+    (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki)
+    (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+    (hdrift : DriftsortSpec rt Sr) (hSr48 : 48 ≤ Sr) (hSr : Sr + 80 ≤ S) : StackOffsetsSpec rt S :=
+  stackOffsets_spec hp hmal hcal hfree (Ins.insertion_spec hpi hSr48) hdrift hSr
+
 end
 
 end
@@ -166,5 +176,9 @@ end
 /-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.stackOffsets_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms stackOffsets_spec
+
+/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.stackOffsets_spec'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stackOffsets_spec'
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets
