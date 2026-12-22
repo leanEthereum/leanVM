@@ -44,6 +44,8 @@ open LeanVM.Guest.B1.Main (Layout MemL iterK)
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 variable {rd : Reader}
 
 /-! ## The memory -/
@@ -65,42 +67,42 @@ group. -/
 def recClaims (a q : ℕ) : ℕ := claimBig * min q a + claimGroup * (q - min q a)
 
 /-- The whole blocks before record `q`: `bigBlocks` a big frame, `groupBlocks` a group. -/
-def recBlocks (a q : ℕ) : ℕ := bigBlocks * min q a + groupBlocks * (q - min q a)
+def recBlocks (nc : ℕ) (a q : ℕ) : ℕ := (bigBlocks nc) * min q a + (groupBlocks nc) * (q - min q a)
 
 theorem recClaims_le {a q : ℕ} (h : q ≤ a) : recClaims a q = claimBig * q := by
   simp [recClaims, Nat.min_eq_left h]
 
-theorem recBlocks_le {a q : ℕ} (h : q ≤ a) : recBlocks a q = bigBlocks * q := by
+theorem recBlocks_le {a q : ℕ} (h : q ≤ a) : recBlocks nc a q = (bigBlocks nc) * q := by
   simp [recBlocks, Nat.min_eq_left h]
 
 theorem recClaims_add (a q : ℕ) : recClaims a (a + q) = claimBig * a + claimGroup * q := by
   simp [recClaims]
 
-theorem recBlocks_add (a q : ℕ) : recBlocks a (a + q) = bigBlocks * a + groupBlocks * q := by
+theorem recBlocks_add (a q : ℕ) : recBlocks nc a (a + q) = (bigBlocks nc) * a + (groupBlocks nc) * q := by
   simp [recBlocks]
 
 /-- **Record `q` of the honest chain** over `cells` with `a` big frames: the state after the claims before it. -/
-noncomputable def honestRec (cells : List E) (a q : ℕ) : List E :=
-  stateCells (absorbChunks (recBlocks a q) zeroState (cellsBytes (cells.take (claimCells * recClaims a q))))
+noncomputable def honestRec (nc : ℕ) (cells : List E) (a q : ℕ) : List E :=
+  stateCells (absorbChunks (recBlocks nc a q) zeroState (cellsBytes (cells.take (nc * recClaims a q))))
 
 /-- **The honest chain buffer**: its first `R` records. -/
-noncomputable def chainBuf (cells : List E) (a R : ℕ) : List E :=
-  (List.range (keccakState * R)).map fun i => (honestRec cells a (i / keccakState)).getD (i % keccakState) 0
+noncomputable def chainBuf (nc : ℕ) (cells : List E) (a R : ℕ) : List E :=
+  (List.range (keccakState * R)).map fun i => (honestRec nc cells a (i / keccakState)).getD (i % keccakState) 0
 
-theorem length_chainBuf (cells : List E) (a R : ℕ) : (chainBuf cells a R).length = keccakState * R := by
+theorem length_chainBuf (cells : List E) (a R : ℕ) : (chainBuf nc cells a R).length = keccakState * R := by
   simp [chainBuf]
 
 /-- The honest chain's first record is the zero state. -/
-theorem honestRec_zero (cells : List E) (a : ℕ) : honestRec cells a 0 = zeroRec := by
-  rw [honestRec, show recBlocks a 0 = 0 by simp [recBlocks], absorbChunks]
+theorem honestRec_zero (cells : List E) (a : ℕ) : honestRec nc cells a 0 = zeroRec := by
+  rw [honestRec, show recBlocks nc a 0 = 0 by simp [recBlocks], absorbChunks]
   exact (InitR.eq_stateCells (by simp) InitR.zeroRec).symm
 
 /-- **Record `q` of the honest chain buffer at `g^c0`.** -/
-theorem chainBuf_rec {c0 a R q : ℕ} {cells : List E} (h : ReadsAt rd (gen ^ c0) (chainBuf cells a R)) (hq : q < R) :
-    RecAt rd (gen ^ (c0 + keccakState * q)) (honestRec cells a q) := by
+theorem chainBuf_rec {c0 a R q : ℕ} {cells : List E} (h : ReadsAt rd (gen ^ c0) (chainBuf nc cells a R)) (hq : q < R) :
+    RecAt rd (gen ^ (c0 + keccakState * q)) (honestRec nc cells a q) := by
   refine ⟨length_stateCells _, fun k hk => ?_⟩
   have hk' : k < keccakState := by rw [honestRec, length_stateCells] at hk; exact hk
-  have hi : keccakState * q + k < (chainBuf cells a R).length := by
+  have hi : keccakState * q + k < (chainBuf nc cells a R).length := by
     rw [length_chainBuf]
     have : keccakState * (q + 1) ≤ keccakState * R := Nat.mul_le_mul_left _ hq
     rw [Nat.mul_succ] at this; omega
@@ -115,29 +117,29 @@ theorem chainBuf_rec {c0 a R q : ℕ} {cells : List E} (h : ReadsAt rd (gen ^ c0
   exact this
 
 /-- The blocks before frame `j` of a loop of `G`-claim frames from `S0` claims. -/
-theorem frameBlocks_eq {G nb S0 B0 : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (hSB : 16 * (claimCells * S0) = rate * B0)
-    (j : ℕ) : 16 * (claimCells * (S0 + G * j)) = rate * (B0 + nb * j) := by
-  rw [Nat.mul_add claimCells, Nat.mul_add 16, hSB, ← Nat.mul_assoc claimCells G j, ← Nat.mul_assoc 16, hB,
+theorem frameBlocks_eq {G nb S0 B0 : ℕ} (hB : 16 * (nc * G) = rate * nb) (hSB : 16 * (nc * S0) = rate * B0)
+    (j : ℕ) : 16 * (nc * (S0 + G * j)) = rate * (B0 + nb * j) := by
+  rw [Nat.mul_add nc, Nat.mul_add 16, hSB, ← Nat.mul_assoc nc G j, ← Nat.mul_assoc 16, hB,
     Nat.mul_add rate, Nat.mul_assoc]
 
 /-- **Frame `j` of a claim-list loop on the honest memory**: `G` claims in `nb` blocks a frame, the records of
 `g^c` from `j` holding the states after `S0 + G j` claims (`B0 + nb j` blocks) of the cells at `g^eP`, the loop's
 claims at `g^e`, `CLAIM_CELLS · (S0 + G j)` cells past `g^eP`. -/
-theorem loopFrame_buf {G nb c e eP S0 B0 j : ℕ} {cells : List E} (hB : 16 * (claimCells * G) = rate * nb)
-    (hnb : 0 < nb) (hSB : 16 * (claimCells * S0) = rate * B0)
+theorem loopFrame_buf {G nb c e eP S0 B0 j : ℕ} {cells : List E} (hB : 16 * (nc * G) = rate * nb)
+    (hnb : 0 < nb) (hSB : 16 * (nc * S0) = rate * B0)
     (hin : RecState rd (gen ^ (c + keccakState * j))
-      (absorbChunks (B0 + nb * j) zeroState (cellsBytes (cells.take (claimCells * (S0 + G * j))))))
+      (absorbChunks (B0 + nb * j) zeroState (cellsBytes (cells.take (nc * (S0 + G * j))))))
     (hout : RecState rd (gen ^ (c + keccakState * (j + 1)))
-      (absorbChunks (B0 + nb * (j + 1)) zeroState (cellsBytes (cells.take (claimCells * (S0 + G * (j + 1)))))))
-    (hx : claimCells * (S0 + G * (j + 1)) ≤ cells.length)
-    (heq : e + claimCells * G * j = eP + claimCells * (S0 + G * j)) (hr : ReadsAt rd (gen ^ eP) cells)
+      (absorbChunks (B0 + nb * (j + 1)) zeroState (cellsBytes (cells.take (nc * (S0 + G * (j + 1)))))))
+    (hx : nc * (S0 + G * (j + 1)) ≤ cells.length)
+    (heq : e + nc * G * j = eP + nc * (S0 + G * j)) (hr : ReadsAt rd (gen ^ eP) cells)
     (hc : ∀ x ∈ cells, x.limb 2 = 0) :
-    LoopFrameM G nb rd (gen ^ c) (gen ^ e) (gen ^ j) := by
-  have hx' : claimCells * (S0 + G * j) + claimCells * G ≤ cells.length := by
+    LoopFrameM nc G nb rd (gen ^ c) (gen ^ e) (gen ^ j) := by
+  have hx' : nc * (S0 + G * j) + nc * G ≤ cells.length := by
     rw [Nat.mul_succ, Nat.mul_add, Nat.mul_add] at hx; rw [Nat.mul_add]; omega
   have e := frameBlocks_eq hB hSB j
-  refine loopFrame_honest hB hnb (n := B0 + nb * j) (pre := cellsBytes (cells.take (claimCells * (S0 + G * j))))
-    (cells := (cells.drop (claimCells * (S0 + G * j))).take (claimCells * G)) ?_ ?_ ?_ ?_
+  refine loopFrame_honest hB hnb (n := B0 + nb * j) (pre := cellsBytes (cells.take (nc * (S0 + G * j))))
+    (cells := (cells.drop (nc * (S0 + G * j))).take (nc * G)) ?_ ?_ ?_ ?_
     (fun x hx => hc x (List.mem_of_mem_drop (List.mem_of_mem_take hx))) ?_
   · rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega), e]
   · rw [← pow_mul, ← pow_add, Nat.mul_comm j]; exact hin
@@ -147,7 +149,7 @@ theorem loopFrame_buf {G nb c e eP S0 B0 j : ℕ} {cells : List E} (hB : 16 * (c
   · rw [← pow_mul, ← pow_add, ← pow_add, ← cellsBytes_append, ← List.take_add, Nat.add_assoc,
       show j * keccakState + keccakState = keccakState * (j + 1) by ring,
       show B0 + nb * j + nb = B0 + nb * (j + 1) by ring,
-      show claimCells * (S0 + G * j) + claimCells * G = claimCells * (S0 + G * (j + 1)) by ring]
+      show nc * (S0 + G * j) + nc * G = nc * (S0 + G * (j + 1)) by ring]
     exact hout
 
 /-- The `k` cells from `s`, by index, are a slice. -/
@@ -159,18 +161,18 @@ theorem map_getD_slice {cells : List E} {s k : ℕ} (h : s + k ≤ cells.length)
 
 /-- **A frame's hash on the honest memory**: from the state after the first `S` claims of `cells` (`B` blocks), the
 frame's cells, by index, chain in `nb` blocks to the state after `S + G`, which the record at `p` holds. -/
-theorem frame_honest {G nb S B : ℕ} {cells : List E} (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
-    (hSB : 16 * (claimCells * S) = rate * B) {p : E}
-    (hout : RecState rd p (absorbChunks (B + nb) zeroState (cellsBytes (cells.take (claimCells * (S + G))))))
-    (hx : claimCells * (S + G) ≤ cells.length) (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
-    ∃ out, ChainR (stateCells (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))))
-      ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * S + i) 0) nb false out ∧
+theorem frame_honest {G nb S B : ℕ} {cells : List E} (hB : 16 * (nc * G) = rate * nb) (hnb : 0 < nb)
+    (hSB : 16 * (nc * S) = rate * B) {p : E}
+    (hout : RecState rd p (absorbChunks (B + nb) zeroState (cellsBytes (cells.take (nc * (S + G))))))
+    (hx : nc * (S + G) ≤ cells.length) (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
+    ∃ out, ChainR (stateCells (absorbChunks B zeroState (cellsBytes (cells.take (nc * S)))))
+      ((List.range (nc * G)).map fun i => cells.getD (nc * S + i) 0) nb false out ∧
       RecAt rd p out := by
-  have hx' : claimCells * S + claimCells * G ≤ cells.length := by rw [Nat.mul_add] at hx; exact hx
+  have hx' : nc * S + nc * G ≤ cells.length := by rw [Nat.mul_add] at hx; exact hx
   rw [map_getD_slice hx']
-  have hl : 16 * ((cells.drop (claimCells * S)).take (claimCells * G)).length = rate * nb := by
+  have hl : 16 * ((cells.drop (nc * S)).take (nc * G)).length = rate * nb := by
     rw [List.length_take, List.length_drop, Nat.min_eq_left (by omega)]; exact hB
-  have hp : (cellsBytes (cells.take (claimCells * S))).length = rate * B := by
+  have hp : (cellsBytes (cells.take (nc * S))).length = rate * B := by
     rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega), hSB]
   have hc := ChainR.honest_state hp (InitR.stateCells _)
     (fun x hx => hcs x (List.mem_of_mem_drop (List.mem_of_mem_take hx))) hl hnb
@@ -180,21 +182,21 @@ theorem frame_honest {G nb S B : ℕ} {cells : List E} (hB : 16 * (claimCells * 
 /-- **The last claims on the honest memory**: the record at `g^c` holds the state after the first `S` claims
 (`B` blocks), the `k` claims after them at `g^e`, the rest of the cells at `g^eP`; the digest is the cells'. -/
 theorem tail_honest {c e eP S B k : ℕ} {cells : List E} (hk : k < claimGroup)
-    (hSB : 16 * (claimCells * S) = rate * B)
-    (hin : RecState rd (gen ^ c) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))))
-    (hl : cells.length = claimCells * (S + k)) (he : e = eP + claimCells * S) (hr : ReadsAt rd (gen ^ eP) cells)
+    (hSB : 16 * (nc * S) = rate * B)
+    (hin : RecState rd (gen ^ c) (absorbChunks B zeroState (cellsBytes (cells.take (nc * S)))))
+    (hl : cells.length = nc * (S + k)) (he : e = eP + nc * S) (hr : ReadsAt rd (gen ^ eP) cells)
     (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
-    ClaimTailM rd [gen ^ c, gen ^ e, gen ^ k] (digestCells (keccak256 (cellsBytes cells))) := by
+    ClaimTailM nc rd [gen ^ c, gen ^ e, gen ^ k] (digestCells (keccak256 (cellsBytes cells))) := by
   refine ⟨k, hk, gen_pow_eq_ofK k, ?_⟩
-  show ClaimLastM k rd _ [(digestHalves _).1, (digestHalves _).2]
-  have hle : claimCells * S ≤ cells.length := by rw [hl]; exact Nat.mul_le_mul_left _ (by omega)
-  refine claimLast_honest (n := B) (pre := cellsBytes (cells.take (claimCells * S)))
-    (cells := cells.drop (claimCells * S)) ?_ hin (InitR.stateCells _) ?_ ?_
+  show ClaimLastM nc k rd _ [(digestHalves _).1, (digestHalves _).2]
+  have hle : nc * S ≤ cells.length := by rw [hl]; exact Nat.mul_le_mul_left _ (by omega)
+  refine claimLast_honest (n := B) (pre := cellsBytes (cells.take (nc * S)))
+    (cells := cells.drop (nc * S)) ?_ hin (InitR.stateCells _) ?_ ?_
     (fun x hx => hcs x (List.mem_of_mem_drop hx)) ?_
   · rw [length_cellsBytes, List.length_take, Nat.min_eq_left hle, hSB]
   · rw [List.length_drop, hl, Nat.mul_add]; omega
   · rw [he]
-    have := readsAt_slice hr (claimCells * S) (cells.length - claimCells * S) (by omega)
+    have := readsAt_slice hr (nc * S) (cells.length - nc * S) (by omega)
     rwa [List.take_of_length_le (by simp)] at this
   · rw [← cellsBytes_append, List.take_append_drop]; rfl
 
@@ -202,14 +204,17 @@ theorem tail_honest {c e eP S B k : ℕ} {cells : List E} (hk : k < claimGroup)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem loop0_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+theorem loop0_pure (hW : W ∈ listFnsAll) : coreProgram.PureIn [W.chainLoop0] :=
+  forall_listFnsAll (p := fun W => coreProgram.PureIn [W.chainLoop0])
+    (Tables.pureIn_of_pureInB (by decide +kernel)) (Tables.pureIn_of_pureInB (by decide +kernel)) W hW
 
-theorem loop1_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop1»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+theorem loop1_pure (hW : W ∈ listFnsAll) : coreProgram.PureIn [W.chainLoop1] :=
+  forall_listFnsAll (p := fun W => coreProgram.PureIn [W.chainLoop1])
+    (Tables.pureIn_of_pureInB (by decide +kernel)) (Tables.pureIn_of_pureInB (by decide +kernel)) W hW
 
-theorem tail_pure : coreProgram.PureIn (fn_idx% «claim_list_tail» :: clNames) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+theorem tail_pure (hW : W ∈ listFnsAll) : coreProgram.PureIn (W.tail :: W.last) :=
+  forall_listFnsAll (p := fun W => coreProgram.PureIn (W.tail :: W.last))
+    (Tables.pureIn_of_pureInB (by decide +kernel)) (Tables.pureIn_of_pureInB (by decide +kernel)) W hW
 
 /-- A loop's static bound at `g^m` iterations from `g^k`. -/
 theorem loopB_of {f : FnId} {SK : FnId → ℕ} {k m : ℕ} (hm : k < m) (hm' : m < 2 ^ 64 - 1)
@@ -222,21 +227,21 @@ theorem loopB_of {f : FnId} {SK : FnId → ℕ} {k m : ℕ} (hm : k < m) (hm' : 
 
 /-- The honest records of a loop's frames `k … m` at `g^c`: record `j` holds the state after the first
 `S0 + G j` claims of `cells`, `B0 + nb j` blocks. -/
-def LoopRecs (rd : Reader) (G nb c S0 B0 k m : ℕ) (cells : List E) : Prop :=
+def LoopRecs (nc : ℕ) (rd : Reader) (G nb c S0 B0 k m : ℕ) (cells : List E) : Prop :=
   ∀ j, k ≤ j → j ≤ m → RecState rd (gen ^ (c + keccakState * j))
-    (absorbChunks (B0 + nb * j) zeroState (cellsBytes (cells.take (claimCells * (S0 + G * j)))))
+    (absorbChunks (B0 + nb * j) zeroState (cellsBytes (cells.take (nc * (S0 + G * j)))))
 
 /-- **A claim-list loop from `g^k` to `g^m` on the honest memory**: the cells at `g^eP`, the loop's claims from
 `CLAIM_CELLS · S0` cells past them, its records the honest ones (`LoopRecs`). -/
 theorem loop_rel {f : FnId} {G nb : ℕ}
     (hiff : ∀ rd k n e c, coreProgram.Rel rd f [gen ^ k, n, e, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → LoopFrameM G nb rd c e (gen ^ j))
-    (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb) {c eP S0 B0 k m : ℕ} {cells : List E}
-    (hSB : 16 * (claimCells * S0) = rate * B0) (hkm : k < m) (hm : m < 2 ^ 64 - 1)
-    (hrec : LoopRecs rd G nb c S0 B0 k m cells) (hx : claimCells * (S0 + G * m) ≤ cells.length)
+        ∀ j, k ≤ j → j < m → LoopFrameM nc G nb rd c e (gen ^ j))
+    (hB : 16 * (nc * G) = rate * nb) (hnb : 0 < nb) {c eP S0 B0 k m : ℕ} {cells : List E}
+    (hSB : 16 * (nc * S0) = rate * B0) (hkm : k < m) (hm : m < 2 ^ 64 - 1)
+    (hrec : LoopRecs nc rd G nb c S0 B0 k m cells) (hx : nc * (S0 + G * m) ≤ cells.length)
     (hr : ReadsAt rd (gen ^ eP) cells) (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
-    coreProgram.Rel rd f [gen ^ k, gen ^ m, gen ^ (eP + claimCells * S0), gen ^ c] [] :=
+    coreProgram.Rel rd f [gen ^ k, gen ^ m, gen ^ (eP + nc * S0), gen ^ c] [] :=
   (hiff rd k _ _ _).mpr ⟨m, hkm, rfl, fun j h1 h2 h => absurd (gen_pow_inj (by omega) hm h) (by omega),
     fun j hkj hj => loopFrame_buf hB hnb hSB (hrec j hkj (by omega)) (hrec (j + 1) (by omega) hj)
       (le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ hj) _)) hx) (by ring) hr hcs⟩
@@ -245,31 +250,31 @@ theorem loop_rel {f : FnId} {G nb : ℕ}
 theorem loop_completeAt {f : FnId} {G nb : ℕ} (hpure : coreProgram.PureIn [f])
     (hiff : ∀ rd k n e c, coreProgram.Rel rd f [gen ^ k, n, e, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → LoopFrameM G nb rd c e (gen ^ j))
-    (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb) {Lin : Layout} {c eP S0 B0 k m : ℕ}
-    {cells : List E} (hSB : 16 * (claimCells * S0) = rate * B0) (hkm : k < m) (hm : m < 2 ^ 64 - 1)
-    (hx : claimCells * (S0 + G * m) ≤ cells.length) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
-    (hmem : ∀ rd, MemL rd Lin → LoopRecs rd G nb c S0 B0 k m cells ∧ ReadsAt rd (gen ^ eP) cells)
+        ∀ j, k ≤ j → j < m → LoopFrameM nc G nb rd c e (gen ^ j))
+    (hB : 16 * (nc * G) = rate * nb) (hnb : 0 < nb) {Lin : Layout} {c eP S0 B0 k m : ℕ}
+    {cells : List E} (hSB : 16 * (nc * S0) = rate * B0) (hkm : k < m) (hm : m < 2 ^ 64 - 1)
+    (hx : nc * (S0 + G * m) ≤ cells.length) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hmem : ∀ rd, MemL rd Lin → LoopRecs nc rd G nb c S0 B0 k m cells ∧ ReadsAt rd (gen ^ eP) cells)
     {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs f LoopPre (fun a => logG (a.getD 1 0) * iterK fs SK f + fs f))
     (κ : ℕ) :
-    CompleteAtDTB fs cert κ f Lin [gen ^ k, gen ^ m, gen ^ (eP + claimCells * S0), gen ^ c] (Returns [])
+    CompleteAtDTB fs cert κ f Lin [gen ^ k, gen ^ m, gen ^ (eP + nc * S0), gen ^ c] (Returns [])
       (fun _ => True) (m * iterK fs SK f + fs f) :=
   (completeAt_of_rel_pureBat hpure (List.mem_singleton_self _) (fun rd hL' =>
     loop_rel hiff hB hnb hSB hkm hm (hmem rd hL').1 hx (hmem rd hL').2 hcs) κ (loopB_of hkm hm hT _ _)).toDTB
 
 /-- **`claim_list_tail` placed, within its static bound**: the record at `g^c` holding the state after the first
 `S` claims, the last `k` claims after them; the digest is the cells'. -/
-theorem tail_completeAt {Lin : Layout} {c eP S B k : ℕ} {cells : List E} (hk : k < claimGroup)
-    (hSB : 16 * (claimCells * S) = rate * B) (hl : cells.length = claimCells * (S + k))
+theorem tail_completeAt (hW : W ∈ listFnsAll) {Lin : Layout} {c eP S B k : ℕ} {cells : List E} (hk : k < claimGroup)
+    (hSB : 16 * (W.cells * S) = rate * B) (hl : cells.length = W.cells * (S + k))
     (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ c)
-      (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))) ∧ ReadsAt rd (gen ^ eP) cells)
-    {Bt : ℕ} (hT : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => Bt)) (κ : ℕ) :
-    CompleteAtDTB fs cert κ fn_idx% «claim_list_tail» Lin [gen ^ c, gen ^ (eP + claimCells * S), gen ^ k]
+      (absorbChunks B zeroState (cellsBytes (cells.take (W.cells * S)))) ∧ ReadsAt rd (gen ^ eP) cells)
+    {Bt : ℕ} (hT : TotalLe coreProgram fs W.tail (fun _ => Bt)) (κ : ℕ) :
+    CompleteAtDTB fs cert κ W.tail Lin [gen ^ c, gen ^ (eP + W.cells * S), gen ^ k]
       (Returns (digestCells (keccak256 (cellsBytes cells)))) (fun _ => True) Bt :=
-  (completeAt_of_rel_pureBat tail_pure List.mem_cons_self (fun rd hL' =>
-    (claim_list_tail_iff rd _ _).mpr (tail_honest hk hSB (hmem rd hL').1 hl rfl (hmem rd hL').2 hcs)) κ
+  (completeAt_of_rel_pureBat (tail_pure hW) List.mem_cons_self (fun rd hL' =>
+    (claim_list_tail_iff hW rd _ _).mpr (tail_honest hk hSB (hmem rd hL').1 hl rfl (hmem rd hL').2 hcs)) κ
     fun rd t hn hv hb => hT rd t _ _ hn hv hb).toDTB
 
 /-- `list_split` within its static bound. -/

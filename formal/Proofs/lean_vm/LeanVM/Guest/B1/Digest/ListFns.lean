@@ -157,6 +157,11 @@ def listFns3 : ListFns where
       fn_idx% «child_claim_list_mono_last__L14_L3», fn_idx% «child_claim_list_mono_last__L15_L3»,
       fn_idx% «child_claim_list_mono_last__L16_L3»]
 
+/-- A value that depends on the entry size: `a5` at a signature claim's cells, `a3` at a leanPCS statement's. A
+compiled function's own data (its core function, its link map, a value's number that the size moves) is picked by
+it. -/
+def ListFns.pick.{u} {α : Sort u} (W : ListFns) (a5 a3 : α) : α := if W.cells = pcsCells then a3 else a5
+
 /-- The compiled entry sizes. -/
 def listFnsAll : List ListFns := [listFns5, listFns3]
 
@@ -165,6 +170,14 @@ theorem listFns5_mem : listFns5 ∈ listFnsAll := List.mem_cons_self
 
 /-- leanPCS statements' size is compiled. -/
 theorem listFns3_mem : listFns3 ∈ listFnsAll := List.mem_cons_of_mem _ List.mem_cons_self
+
+/-- A compiled size is one of the two. -/
+theorem ListFns.eq_of_mem {W : ListFns} (hW : W ∈ listFnsAll) : W = listFns5 ∨ W = listFns3 := by
+  rcases List.mem_cons.mp hW with rfl | hW
+  · exact Or.inl rfl
+  · rcases List.mem_cons.mp hW with rfl | hW
+    · exact Or.inr rfl
+    · exact absurd hW List.not_mem_nil
 
 /-- A fact of both compiled sizes holds at each. -/
 theorem forall_listFnsAll {p : ListFns → Prop} (h5 : p listFns5) (h3 : p listFns3) : ∀ W ∈ listFnsAll, p W := by

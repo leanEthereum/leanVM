@@ -401,11 +401,6 @@ private theorem loop_steps {k b : ℕ} (hb : b < 2 ^ 32) (hkb : k ≤ b) {P : �
     have := gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp h0)
     omega
 
-private theorem bigB : 16 * (nc * claimBig) = rate * (bigBlocks nc) := by
-  rw [bigBlocks_eq]; simp only [claimBig, rate]; omega
-private theorem groupB : 16 * (nc * claimGroup) = rate * (groupBlocks nc) := by
-  rw [groupBlocks_eq]; simp only [claimGroup, rate]; omega
-
 /-- **`child_claim_list_mono` at its record chain `chain`**, its calls the program's: `bigs = g^a`,
 `groups = g^b`, `rest = g^c`; the `CLAIM_BIG a + CLAIM_GROUP b + c` claims walked from slot `0` to
 `O`, marked `base` in the coverage slots from `region`, their cells from `entries`; their digest;
@@ -440,14 +435,14 @@ theorem monoBody_walk (hW : W ∈ listFnsAll) (hm : MemOk rd) {C : CallRel}
     (child_claim_list_mono_loop0_iff hW rd 0 (gen ^ a) chain base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl0 hne))
   obtain ⟨os2, c2, O2, hlen2, hw2, hat2, htp2, hr2, ht2, hp2, hall2⟩ :=
-    monoFrames hm bigB (by rw [bigBlocks_eq]; omega) cBig_eq (eBig_eq hW) (pre := []) rfl hstep1 hr0 ht0 a (by omega)
+    monoFrames hm (rate_bigBlocks _) (bigBlocks_pos hnc) cBig_eq (eBig_eq hW) (pre := []) rfl hstep1 hr0 ht0 a (by omega)
   rw [Nat.zero_add] at hr2 ht2
   have hstep2 := loop_steps (k := 0) hbb (by omega) fun hne =>
     (child_claim_list_mono_loop1_iff hW rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl1 hne))
   rw [← monoRecAt_zero (monoRecAt chain a)] at hr2 ht2
   obtain ⟨os3, c3, O3, hlen3, hw3, hat3, htp3, hr3, ht3, hp3, hall3⟩ :=
-    monoFrames hm groupB (by rw [groupBlocks_eq]; omega) cGroup_eq (eGroup_eq hW) hp2 hstep2 hr2 ht2 bb (by omega)
+    monoFrames hm (rate_groupBlocks _) (groupBlocks_pos hnc) cGroup_eq (eGroup_eq hW) hp2 hstep2 hr2 ht2 bb (by omega)
   rw [Nat.zero_add] at hr3 ht3
   have hlast' : chain * (gen ^ a) ^ monoRec * (gen ^ bb) ^ monoRec =
       monoRecAt (monoRecAt chain a) bb := rfl

@@ -51,6 +51,28 @@ theorem bigBlocks_eq (nc : ℕ) : bigBlocks nc = 16 * nc := by
 theorem groupBlocks_eq (nc : ℕ) : groupBlocks nc = 2 * nc := by
   simp only [groupBlocks, claimGroup, rate]; omega
 
+/-- A big frame's cells fill its blocks. -/
+theorem rate_bigBlocks (nc : ℕ) : 16 * (nc * claimBig) = rate * bigBlocks nc := by
+  rw [bigBlocks_eq]; simp only [claimBig, rate]; omega
+
+/-- A group frame's cells fill its blocks. -/
+theorem rate_groupBlocks (nc : ℕ) : 16 * (nc * claimGroup) = rate * groupBlocks nc := by
+  rw [groupBlocks_eq]; simp only [claimGroup, rate]; omega
+
+/-- A big frame has a block. -/
+theorem bigBlocks_pos {nc : ℕ} (hnc : 1 ≤ nc) : 0 < bigBlocks nc := by rw [bigBlocks_eq]; omega
+
+/-- A group frame has a block. -/
+theorem groupBlocks_pos {nc : ℕ} (hnc : 1 ≤ nc) : 0 < groupBlocks nc := by rw [groupBlocks_eq]; omega
+
+/-- The frames' cells fill their blocks. -/
+theorem rate_frames (nc a b : ℕ) :
+    16 * (nc * (claimBig * a + claimGroup * b)) = rate * (bigBlocks nc * a + groupBlocks nc * b) := by
+  rw [bigBlocks_eq, groupBlocks_eq]; simp only [claimBig, claimGroup, rate]
+  rw [Nat.mul_add, Nat.mul_left_comm nc 136 a, Nat.mul_left_comm nc 17 b, Nat.mul_assoc 16 nc a,
+    Nat.mul_assoc 2 nc b]
+  omega
+
 /-- Cell `c` of entry `j` among `n` entries of `nc` cells is one of their `nc · n` cells. -/
 theorem cell_lt {nc j n c : ℕ} (hj : j < n) (hc : c < nc) : nc * j + c < nc * n :=
   calc nc * j + c < nc * j + nc := Nat.add_lt_add_left hc _

@@ -42,6 +42,8 @@ open LeanVM.Guest.B1.Da (RunIn)
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 /-! ## Leaves of atoms -/
 
 /-- **A leaf of atoms, placed, by a tree popping its atoms' entries.** -/
@@ -259,26 +261,26 @@ variable {X : Type} [DecidableEq X]
 
 /-- `q`, a load of claim `j < k`: its coverage slot `reg · off j` at `0`, or its cells at
 `ent · (off j)^CLAIM_CELLS`. -/
-noncomputable def claimLoadB (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (q : V × ℕ) : Bool :=
+noncomputable def claimLoadB (nc : ℕ) (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (q : V × ℕ) : Bool :=
   (List.range k).any fun j =>
     (Tm.eqb (m.h q.1) (.mul (.v reg) (.v (off j))) && q.2 == 0) ||
-      (Tm.eqb (m.h q.1) (.mul (.v ent) ((Tm.v (off j)).powC claimCells)) && decide (q.2 < claimCells))
+      (Tm.eqb (m.h q.1) (.mul (.v ent) ((Tm.v (off j)).powC nc)) && decide (q.2 < nc))
 
 /-- **Loads of `k` claims or at given bases**: each a claim's (`claimLoadB`) or one of `bs`, a term
 and an offset. -/
-noncomputable def loadsB (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (bs : List (Tm X × ℕ))
+noncomputable def loadsB (nc : ℕ) (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (bs : List (Tm X × ℕ))
     (ls : List (V × ℕ)) : Bool :=
-  ls.all fun q => claimLoadB m reg ent off k q || bs.any fun b => Tm.eqb (m.h q.1) b.1 && q.2 == b.2
+  ls.all fun q => claimLoadB nc m reg ent off k q || bs.any fun b => Tm.eqb (m.h q.1) b.1 && q.2 == b.2
 
 /-- **The loads' addresses** at a valuation of the names: claim `j`'s slot `g^(rg + o (s + j))`, its
 cells from `g^(eP + CLAIM_CELLS · o (s + j))`, or a base's. -/
-theorem loadsB_sound {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs : List (Tm X × ℕ)}
-    {ls : List (V × ℕ)} (h : loadsB m reg ent off k bs ls = true) {ρ : X → E} {rg eP s : ℕ}
+theorem loadsB_sound (hnc : 1 ≤ nc) {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs : List (Tm X × ℕ)}
+    {ls : List (V × ℕ)} (h : loadsB nc m reg ent off k bs ls = true) {ρ : X → E} {rg eP s : ℕ}
     {o : ℕ → ℕ} (hreg : ρ reg = gen ^ rg) (hent : ρ ent = gen ^ eP)
     (hoff : ∀ j < k, ρ (off j) = gen ^ o (s + j)) {q : V × ℕ} (hq : q ∈ ls) :
     (∃ j < k, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + j))) ∨
-      (∃ j < k, ∃ c < claimCells, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 =
-        addressOfIndex (eP + claimCells * o (s + j) + c)) ∨
+      (∃ j < k, ∃ c < nc, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 =
+        addressOfIndex (eP + nc * o (s + j) + c)) ∨
       ∃ b ∈ bs, m.sig ρ q.1 = b.1.eval ρ ∧ q.2 = b.2 := by
   have hq' := List.all_eq_true.mp h q hq
   simp only [claimLoadB, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -288,7 +290,7 @@ theorem loadsB_sound {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs :
     rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.eval, Tm.eval, hreg, hoff j hj, ← pow_add, h0,
       Da.limb0_gen_pow_mul, Nat.add_zero]
   · refine Or.inr (Or.inl ⟨j, hj, q.2, hc, ?_⟩)
-    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.powC_eval ρ _ (by decide), Tm.eval, Tm.eval, hent, hoff j hj,
+    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.powC_eval ρ _ hnc, Tm.eval, Tm.eval, hent, hoff j hj,
       ← pow_mul, ← pow_add, Da.limb0_gen_pow_mul]
     congr 1
     ring
