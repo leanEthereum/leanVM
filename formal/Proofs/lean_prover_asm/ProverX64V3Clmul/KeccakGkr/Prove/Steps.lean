@@ -1,0 +1,361 @@
+module
+
+public import ProverX64V3Clmul.KeccakGkr.Prove.Copy
+
+/-!
+# `Witness::prove`'s steps, in general (x86-64)
+
+The facts from the segment on with the values the run keeps in its blocks (`PV`), and the three
+kinds of step between two cuts of `prove`, each from a leaf of a walk:
+
+- `edge_step`: a leaf at a cut, the walk's writes in the frame;
+- `malloc_step`: a call of `malloc`, its result a new block of the run or null;
+- `memcpy_step`: a call of `memcpy`.
+
+`PV.write`, `PV.writeB`, `PV.call`: `PV` across the function's writes and a runtime call.
+-/
+
+namespace ProverX64V3Clmul.KeccakGkr.Prove
+
+open NativeRustcX64 hiding rcAddr
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
+open ProverAsm.Statement (ElemsAt F192At)
+
+@[expose] public section
+
+variable [Kraken.Labels]
+
+/-- The bytes of the values `vs`: `24` per element from each one's address. -/
+def ValByte (vs : List (Nat × List LeanVM.Parameters.E)) (p : BitVec 64) : Prop :=
+  ∃ v ∈ vs, ∃ i < 24 * v.2.length, p = BitVec.ofNat 64 v.1 + BitVec.ofNat 64 i
+
+/-- **The facts from the segment on, with values**: `PK` with the run's blocks `bl`, each of
+positive size, and the values `vs` (an address and the elements there), in the blocks. -/
+structure PV (c : Call) (bl : List Region) (vs : List (Nat × List LeanVM.Parameters.E))
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  pk : PK c bl g d
+  pos : ∀ b ∈ bl, 0 < b.2
+  vals : ∀ v ∈ vs, ElemsAt 24 (F192At fun _ ↦ True) d.dmem v.1 v.2
+  inBl : ∀ p, ValByte vs p → ∃ b ∈ bl, InRange b.1 b.2 p
+
+end
+
+public section
+
+variable [Kraken.Labels] {c : Call}
+
+omit [Kraken.Labels] in
+/-- Values whose bytes are kept. -/
+theorem vals_agree {vs : List (Nat × List LeanVM.Parameters.E)} {d d' : DataMem}
+    (h : ∀ v ∈ vs, ElemsAt 24 (F192At fun _ ↦ True) d v.1 v.2)
+    (hag : ∀ p, ValByte vs p → d'.get? p = d.get? p) :
+    ∀ v ∈ vs, ElemsAt 24 (F192At fun _ ↦ True) d' v.1 v.2 := fun v hv ↦
+  elemsE_copy (h v hv) (h v hv).1 fun i hi ↦ hag _ ⟨v, hv, i, hi, rfl⟩
+
+/-- `PV` with other ghosts, the same at `30`, `31` and `35` to `37`. -/
+theorem PV.congr {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    {g g' : Nat → BitVec 64} {d : MachineData} (h : PV c bl vs g d)
+    (hk : ∀ i ∈ [30, 31, 35, 36, 37], g' i = g i) : PV c bl vs g' d :=
+  ⟨h.pk.congr (hk 30 (by simp)) (hk 31 (by simp)) (hk 35 (by simp)) (hk 36 (by simp))
+    (hk 37 (by simp)), h.pos, h.vals, h.inBl⟩
+
+/-- **`PV` survives writes on the stack or in the run's blocks** that miss the segment and the
+values. -/
+theorem PV.writeB (he : Entry c) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PV c bl vs g d) (hk : Kept d.dmem d'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ ∃ b ∈ bl, InRange b.1 b.2 p)
+    (hseg : ∀ p, W p → (∀ b ∈ segBl c g, ¬InRange b.1 b.2 p) ∧ ¬ValByte vs p)
+    (hdf : d'.df = d.df) : PV c bl vs g d' :=
+  ⟨h.pk.writeB he hk hs hW (fun p hp ↦ (hseg p hp).1) hdf, h.pos,
+    vals_agree h.vals fun p hp ↦ hs p fun hw ↦ (hseg p hw).2 hp, h.inBl⟩
+
+/-- **`PV` survives writes on the stack.** -/
+theorem PV.write (he : Entry c) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PV c bl vs g d)
+    (hsg : ∀ b ∈ segBl c g, b ∈ bl) (hk : Kept d.dmem d'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → scratchRet c.m0 c.n p) (hdf : d'.df = d.df) : PV c bl vs g d' := by
+  obtain ⟨lines, σc, hr⟩ := h.pk.run
+  refine h.writeB he hk hs (fun p hp ↦ .inl (hW p hp)) (fun p hp ↦ ⟨fun b hb hin ↦
+    he.block_not_stack hr (hsg b hb) hin (hW p hp), fun hv ↦ ?_⟩) hdf
+  obtain ⟨b, hb, hin⟩ := h.inBl p hv
+  exact he.block_not_stack hr hb hin (hW p hp)
+
+/-- **`PV` survives a runtime call** from the frame that gives none of the run's blocks: `PK.call`,
+the values kept, the run's blocks among the new ones. -/
+theorem PV.call (he : Entry c) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PV c bl vs g d)
+    {lines : Nat → BitVec 64 × Nat} {σc : RtState} (hr : RunAt c lines bl (sp1 c) σc d)
+    (hsg : ∀ b ∈ segBl c g, b ∈ bl) (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000)
+    {σ2 : RtState} {G' : BitVec 64 → Prop} (hf : Frame c.rt σc σ2 (scratch d c.S) G' d d')
+    (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧
+      ¬PsBytes c p)
+    (hGb : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬G' p)
+    (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    {bl' : List Region}
+    (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
+    (hdisj : bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) (hdf : d'.df = false)
+    (hsub : ∀ b ∈ bl, b ∈ bl') (hpos : ∀ b ∈ bl', 0 < b.2) : PV c bl' vs g d' := by
+  refine ⟨h.pk.call he hr hsg hr1 hf hG' (fun b hb ↦ hGb b (hsg b hb)) hlive hbl' hdisj hdf, hpos,
+    vals_agree h.vals fun p hv ↦ ?_, fun p hv ↦ ?_⟩
+  · obtain ⟨b, hb, hin⟩ := h.inBl p hv
+    obtain ⟨hno, hmap⟩ := hr.block_off hb hin
+    refine hf.2.2.2.1 p fun hx ↦ ?_
+    rcases hx with hx | hx | hx | hx
+    · exact hno hx
+    · exact he.block_not_stack hr hb hin (he.scratch_call hr1 hx)
+    · exact hGb b hb p hin hx
+    · exact not_isNone_of_isSome hmap hx
+  · obtain ⟨b, hb, hin⟩ := h.inBl p hv
+    exact ⟨b, hsub b hb, hin⟩
+
+end
+
+/-! ## The steps -/
+
+public section
+
+variable [Host] {k : Nat} {c : Call}
+
+/-- **A leaf at a cut** of a walk from a cut `A` over the entry's frame, its writes in the frame:
+`B`'s facts from memory kept but on the stack. -/
+theorem edge_step (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
+    (hW : writesWithin S lim0 = true) (hok : edgeOkF 18 σ A B 8 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered σ [] A B) = true)
+    (h17 : ∀ q ∈ σ, q.1 ≠ 17)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
+    (hBbd : B.bounds = [alignFact 0 16])
+    (hP : Kept st.data.dmem st'.data.dmem →
+      SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratchRet c.m0 c.n p) →
+      st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+  have hb0 := region0 hA hA0
+  refine At2.nextF (H' := NoH) hA hm hpc hok (fresh2_none hBlen)
+    (fun q hq ↦ by rw [hBal] at hq; cases hq) (fun q hq ↦ ?_)
+    (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h)
+    (hP (hm.kept_ro hA.wf) ((hm.sameOutside_within hA.wf hW).mono fun p hp ↦
+      lim0_stack he hb0 hp) hm.df)
+  rw [hBbd, List.mem_singleton] at hq
+  subst hq
+  refine align0 he ?_
+  show (B.regions (gOf σ (A.envAt k g st.data)))[0]? = _
+  rw [Cut.regions_get, hB0]
+  show some (gOf σ (A.envAt k g st.data) 17, 2016) = _
+  rw [gOf_keep h17]
+  show some (g 17, 2016) = _
+  rw [hA.fixed.base_eq]
+
+/-- **A call of `malloc`** of `n ≥ 8` bytes from a leaf of a walk from a cut `A` over the entry's
+regions, with `PV`: at `B`, with the result in ghost `j`, null and `PV` as before, or a new block
+of the run, `8`-aligned, and `PV` with it. -/
+theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
+    {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hE : OnEntry A) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {σ' : List (Nat × Sym)} {j : Nat}
+    (hok : callOk2 σ' [(.rax, j)] [] A B 8 S lim0 [cstk] [] = true)
+    (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered σ' (exOf [(.rax, j)] []) A B) = true)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
+    (hBbd : B.bounds = [alignFact 0 16])
+    (hkeep : ∀ i ∈ [17, 30, 31, 35, 36, 37], i ≠ j ∧ ∀ q ∈ σ', q.1 ≠ i)
+    (hn8 : 8 ≤ (reg st1.data .rdi).toNat)
+    (hPB : ∀ d : MachineData, d.df = false →
+      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
+          PV c bl vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
+        (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j ≠ 0 ∧
+          (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j).toNat % 8 = 0 ∧
+          PV c ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j, (reg st1.data .rdi).toNat) :: bl)
+            vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
+      PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
+      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
+    show env.base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq hb0]
+    exact sub_add_8 _
+  have hP1 : PV c bl vs g st1.data :=
+    hP.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW)
+      (fun p hp ↦ lim0_stack he hb0 hp) hm.df
+  obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
+  have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
+  refine At2.call hA hm hpc (hmal σc) ⟨hpre, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+    (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) hok
+    fun st2 hq ↦ ?_
+  obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
+  set g' := gC σ' [(.rax, j)] [] env st2.data with hgdef
+  have hg : ∀ i ∈ [17, 30, 31, 35, 36, 37], g' i = g i := fun i hi ↦
+    gC_keep (hkeep i hi).2 (fun q hq ↦ by
+      simp only [List.mem_singleton] at hq; subst hq; exact Ne.symm (hkeep i hi).1)
+      fun q hq ↦ by cases hq
+  have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
+    simp [gC]
+  have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
+    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    · exact hb
+    · exact List.mem_cons_of_mem _ hb
+  have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines st1.data.dmem p ∧ ¬PsBytes c p :=
+    fun b hb ↦ ⟨hlive2 b (hrun1.blocks b hb).1, fun p hp ↦
+      ⟨(hrun1.blocks b hb).2 p hp, hrun1.blOff b hb p hp⟩⟩
+  have hPV : ∀ {bl'}, (∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines st1.data.dmem p ∧ ¬PsBytes c p) →
+      (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
+      (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
+    (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
+      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+        hg i (List.mem_cons_of_mem _ hi)
+  refine ⟨callEff_rt he hA hA0 (fun p hp ↦ regByte he hA hE hp) hk01 hrun1 hr1
+      (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim) hpost.1.2
+      hpost.2.2.2.1 hpost.1.1 _ _,
+    fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
+    fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ' [(.rax, j)] [] env st2.data) hcv
+      (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), hPB _ hdf2 ?_⟩
+  · rw [hBbd, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (B.regions g')[0]? = _
+    rw [Cut.regions_get, hB0]
+    show some (g' 17, 2016) = _
+    rw [hg 17 (by simp), hA.fixed.base_eq]
+  · rw [hgj]
+    rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
+    · exact .inl ⟨h0, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
+    · set n := (reg st1.data .rdi).toNat
+      have hnew : ∀ p, InRange (reg st2.data .rax) n p →
+          (σc.own p ∨ (st1.data.dmem.get? p).isNone) := fun p hp ↦ by
+        obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+        exact (hh.2.2 i hi).1.imp_right fun h ↦ h.elim id fun h ↦ h.elim
+      refine .inr ⟨hne, by have := hal 3 (by decide) hn8; simpa using this,
+        hPV (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.pk.disj⟩)
+          (fun b hb ↦ List.mem_cons_of_mem _ hb) (fun b hb ↦ ?_)⟩
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · refine ⟨by rw [hl]; exact List.mem_cons_self, fun p hp ↦ ?_⟩
+          exact ⟨hrun1.born (hnew p hp), hrun1.off_of_born he (hnew p hp)⟩
+        · exact hold b hb
+      · -- the new block is apart from the run's: its bytes were the runtime's or unmapped.
+        refine apart_of_bytes (by omega) (hP1.pos b hb) fun i hi hin ↦ ?_
+        obtain ⟨hno, hmap⟩ := hrun1.block_off hb (inRange_of_lt _ hi)
+        rcases hnew _ hin with h | h
+        · exact hno h
+        · exact not_isNone_of_isSome hmap h
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · show 0 < n; omega
+        · exact hP1.pos b hb
+
+/-- **A call of `memcpy`** from a leaf `st1` of a cut `A` over the entry's regions (RSP `2000`
+below the entry's, the walk's writes in the frame), with `PK` at `A`: the destination's bytes in the
+frame above the callee's stack and in the ranges `clim`, or in a block of the run off the segment
+and the values; to `B`, the cut of `memcpy`'s return, with `PB`, given `PV` after the call and the
+copy. -/
+theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
+    {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hE : OnEntry A) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
+    (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
+    (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim)
+    (hok : callOk2 [] [] [] A B 8 S lim0 clim [] = true)
+    (hcv : (A.dirty ++ lim0 ++ clim).all (covered [] (exOf [] []) A B) = true)
+    (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
+    (hBbd : B.bounds = [alignFact 0 16]) (hpre : MemcpyPre st1.data)
+    (hD : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+      (InLim (A.envAt k g st.data) clim p ∧ InRange (c.base + BitVec.ofNat 64 16) 2000 p) ∨
+      ((∃ b ∈ bl, InRange b.1 b.2 p) ∧ (∀ b ∈ segBl c g, ¬InRange b.1 b.2 p) ∧ ¬ValByte vs p))
+    (hPB : ∀ d : MachineData, PV c bl vs g d →
+      (∀ i < (reg st1.data .rdx).toNat, d.dmem.get? (reg st1.data .rdi + BitVec.ofNat 64 i) =
+        st1.data.dmem.get? (reg st1.data .rsi + BitVec.ofNat 64 i)) →
+      SameOutside st1.data.dmem d.dmem
+        (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
+      PB g d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2) st1 := by
+  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
+    show env.base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq hb0]
+    exact sub_add_8 _
+  have hP1 : PV c bl vs g st1.data :=
+    hP.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW)
+      (fun p hp ↦ lim0_stack he hb0 hp) hm.df
+  obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
+  have hg : ∀ d2, gC [] [] [] env d2 = g := fun _ ↦ funext fun _ ↦ rfl
+  have hrs1 : (rspOf st1.data).toNat = (rspOf c.m0).toNat - 2000 := by
+    rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
+      BitVec.toNat_ofNat]
+  have hb16 : (c.base + BitVec.ofNat 64 16).toNat = c.base.toNat + 16 :=
+    toNat_add_ofNat _ _ (by omega)
+  -- The destination: on the call's stack above the callee's, or in a block of the run.
+  have hdst : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+      (scratchRet c.m0 c.n p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) ∧
+        ((∀ b ∈ segBl c g, ¬InRange b.1 b.2 p) ∧ ¬ValByte vs p) ∧ ¬scratch st1.data c.S p :=
+      fun p hp ↦ by
+    rcases hD p hp with ⟨-, hf⟩ | ⟨⟨b, hb, hin⟩, hseg⟩
+    · rw [inRange_iff (by rw [hb16]; omega), hb16] at hf
+      have hst : scratchRet c.m0 c.n p := by rw [he.stack_iff]; omega
+      refine ⟨.inl hst, ⟨fun b hb hin ↦ he.block_not_stack hrun1 (hsg b hb) hin hst, fun hv ↦ ?_⟩,
+        fun hs ↦ ?_⟩
+      · obtain ⟨b, hb, hin⟩ := hP1.inBl p hv
+        exact he.block_not_stack hrun1 hb hin hst
+      rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by omega)] at hs
+      omega
+    · exact ⟨.inr ⟨b, hb, hin⟩, hseg, fun hs ↦
+        he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hs)⟩
+  refine (At2.call hA hm hpc hmc ⟨hpre, (hrun1.rtPre he hr1).1, hP1.pk.df⟩ rfl (σ := [])
+    (res := []) (resM := []) (p := 8) (lim := lim0) (clim := clim) (cp := []) (Rc := RcOf c env)
+    hok fun st2 hq ↦ ?_).mono fun st2 h ↦ by rwa [hg] at h
+  obtain ⟨hpost, hdf2⟩ := hq
+  obtain ⟨hsame, hcopy, hsv, hk⟩ := memcpy_post hpost
+  refine ⟨callEff_rt he hA hA0 (fun p hp ↦ regByte he hA hE hp) hk01 hrun1 hr1 hcl
+      (Wx := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) (fun p hp ↦ ?_) hk
+      (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
+    fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
+    fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcv
+      (H' := NoH (gC [] [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
+    ?_⟩
+  · rcases hD p hp with h | h
+    · exact .inl h.1
+    · exact .inr (.inl h.1)
+  · rw [hBbd, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (B.regions (gC [] [] [] env st2.data))[0]? = _
+    rw [hg, Cut.regions_get, hB0]
+    simp only [Option.map_some, hA.fixed.base_eq]
+  · rw [hg]
+    refine hPB st2.data (hP1.writeB he hk hsame (fun p hp ↦ ?_) (fun p hp ↦ ?_)
+      (hdf2.trans hP1.pk.df.symm)) (fun i hi ↦ hcopy i hi (hdst _ (inRange_of_lt _ hi)).2.2
+        (hpre.2.2.1 i hi)) hsame
+    · rcases hp with hp | hp
+      · exact (hdst p hp).1
+      · exact .inl (he.scratch_call hr1 hp)
+    · rcases hp with hp | hp
+      · exact (hdst p hp).2.1
+      · refine ⟨fun b hb hin ↦ he.block_not_stack hrun1 (hsg b hb) hin (he.scratch_call hr1 hp),
+          fun hv ↦ ?_⟩
+        obtain ⟨b, hb, hin⟩ := hP1.inBl p hv
+        exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hp)
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.Prove

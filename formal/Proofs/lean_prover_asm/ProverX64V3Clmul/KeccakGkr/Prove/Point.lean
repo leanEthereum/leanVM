@@ -35,7 +35,7 @@ structure P94 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   inst : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At c.Rd) c.m0.dmem
     (g 41).toNat c.output.instance
   res : (g 38 = 0 ∧ PK c (segBl c g) g d) ∨
-    (g 38 ≠ 0 ∧ PK c ((g 38, 24 * ptLen c) :: segBl c g) g d)
+    (g 38 ≠ 0 ∧ (g 38).toNat % 8 = 0 ∧ PK c ((g 38, 24 * ptLen c) :: segBl c g) g d)
 
 end
 
@@ -428,9 +428,11 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       show some (g' 17, 2016) = _
       rw [hg 17 (by decide) (by decide) (by decide), hA.fixed.base_eq]
     · rw [hsegc, hg38]
-      rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
+      rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
       · exact .inl ⟨h0, hPK hseg hP1.disj⟩
-      · refine .inr ⟨hne, hPK (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.disj⟩)⟩
+      · refine .inr ⟨hne, by
+          have := hal 3 (by decide) (by rw [hn]; omega)
+          simpa using this, hPK (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.disj⟩)⟩
         swap
         · -- the new block is apart from the segment's: its bytes were the runtime's or unmapped.
           rw [← hn]
@@ -477,6 +479,7 @@ structure P104 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   inst : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At c.Rd) c.m0.dmem
     (g 41).toNat c.output.instance
   ne : g 38 ≠ 0
+  al : (g 38).toNat % 8 = 0
   pk : PK c ((g 38, 24 * ptLen c) :: segBl c g) g d
 
 end
@@ -502,14 +505,14 @@ theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
     simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
       Bool.not_eq_true', beq_eq_false_iff_ne] at hz
     exact hz
-  have hpk : PK c ((g 38, 24 * ptLen c) :: segBl c g) g st.data := by
+  have hpk : (g 38).toNat % 8 = 0 ∧ PK c ((g 38, 24 * ptLen c) :: segBl c g) g st.data := by
     rcases hP.res with ⟨h0, -⟩ | ⟨-, h⟩
     · exact absurd h0 hne
     · exact h
   have hb0 := region0 hA (A := c94) rfl
   have hk : ∀ j, j ≠ 39 → gOf [(39, .var 40)] env j = g j := fun j hj ↦
     gOf_keep fun q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; exact Ne.symm hj
-  have hpk' := (hpk.write he (fun b hb ↦ List.mem_cons_of_mem _ hb) (hm.kept_ro hA.wf)
+  have hpk' := (hpk.2.write he (fun b hb ↦ List.mem_cons_of_mem _ hb) (hm.kept_ro hA.wf)
     (hm.sameOutside_within hA.wf (w94_leaf0)) (fun p hp ↦ lim0_stack he hb0 hp)
     hm.df).congr (hk 30 (by decide)) (hk 31 (by decide)) (hk 35 (by decide)) (hk 36 (by decide))
     (hk 37 (by decide))
@@ -517,7 +520,7 @@ theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
     (fresh2_none (Nat.le_refl _)) (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) e104_cov fun a h ↦ h)
     ⟨hP.g40, by rw [hk 40 (by decide)]; exact hP.g40, by rw [hk 41 (by decide)]; exact hP.inst,
-      by rw [hk 38 (by decide)]; exact hne, ?_⟩⟩)
+      by rw [hk 38 (by decide)]; exact hne, by rw [hk 38 (by decide)]; exact hpk.1, ?_⟩⟩)
   · simp only [c104, base, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
