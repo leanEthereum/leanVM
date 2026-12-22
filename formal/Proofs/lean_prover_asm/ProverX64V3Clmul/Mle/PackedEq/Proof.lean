@@ -121,10 +121,11 @@ theorem shr3_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (c / 8) := by
   simp only [BinOp.apply, low_W64, ext_W64, FillDbl.shiftCount_ofNat (show 3 < 64 by omega)]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow,
-    Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (by omega)]
-  rfl
+  show (BitVec.ofNat 64 c >>> 3).toNat = _
+  simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow, Width.bits]
+  omega
 
+set_option maxHeartbeats 3000000 in
 /-- **`packed_eq` meets its contract**, or stops. -/
 theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hfill : FillTabSpec rt Sc X) :
@@ -230,7 +231,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have hrsp1' : rspOf m1 = rspOf m0 - BitVec.ofNat 64 64 := hrsp1
   have hpre1 : RtPre rt Sc σ m1 ∧ m1.df = false :=
     ⟨EqTab.RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hdf1⟩
-  refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
+  refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 hpost2 ↦ ?_
+  obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
   -- Back from `malloc` in `m2`.
   set m2 := st2.data with hm2def
   have F12 : Frame rt σ σ1 (scratch m1 Sc) (fun _ ↦ False) m1 m2 := Frame.of_post hal.1
@@ -514,7 +516,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       exact hbne _ (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 j hj rfl
   have harr40 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m4.dmem.get? q = m0.dmem.get? q :=
     fun hT q hq ↦ (harr4 hT q hq).trans (harr3 hT q hq)
-  have hout := hpre.out
+  have hout : Area S σ X lines m0 out 24 := hpre.out
   have hout_q : ∀ q, InRange out 24 q →
       (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ X.Shared lines m0.dmem q ∧ GotApart q 1 := fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
@@ -572,7 +574,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     exact s01 _ fun h ↦ by have := hFin (by omega) h; omega
   have hpush1 : ∀ j < 5, WordAt m1.dmem (F + BitVec.ofNat 64 (24 + 8 * j)) 8
       (reg m0 (pushedAt j)).toNat := fun j hj ↦
-    wordAt_of_find (q := 0) (o := 24 + 8 * j) hm1 rfl (by omega) fun t ht ↦ by
+    wordAt_of_find (q := 0) (o := 24 + 8 * j) (v := .reg (pushedAt j)) hm1 rfl (by omega) fun t ht ↦ by
       rw [hmem1]; exact entryWrites_pushed j hj t ht
   -- **The exit** (directive 80): the `Vec`'s stores, the pops, and the tail call of `free(buf)`.
   have exit : ∀ (st : MachineState) (σc : RtState) (p : BitVec 64) (lc : Nat → BitVec 64 × Nat),
@@ -657,8 +659,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     obtain ⟨hmem', hsp', hdi', hkeep', hpop'⟩ := exitFree
     set m' := st'.data with hm'def
     have hrsp' : rspOf m' = rspOf m0 := by
-      show reg m' .rsp = _
-      rw [hm'.regs _ _ hsp']
+      refine (hm'.regs _ _ hsp').trans ?_
       show F + BitVec.ofInt 64 64 = _
       rw [show BitVec.ofInt 64 64 = BitVec.ofNat 64 64 from rfl]
       exact BitVec.sub_add_cancel _ _
@@ -695,7 +696,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       · exact h'
     have hpreF : RtPre rt Sc σc m' :=
       EqTab.RtPre.of_frame_below (d := 0) hpre.rt (Fx.trans Fw)
-        (by rw [hrsp', BitVec.ofNat_zero, BitVec.sub_zero]) (by omega) hstkG
+        (by rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega) hstkG
     have hrdi' : reg m' .rdi = buf := (hm'.regs _ _ hdi').trans hrbxx
     refine free_call (n := N) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hbufx)
       fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf ↦ ?_
@@ -704,11 +705,13 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     -- The run's last two steps write only `out` and the free's stack, and give back `buf`.
     have hscr' : ∀ q, scratch m' Sc q → scratchRet m0 S q := fun q hq ↦ by
       unfold scratch at hq
-      rw [hrsp', Runtime.inRange_iff (by omega), toNat_sub_of (by omega)] at hq
+      have e1 : (rspOf m0 - BitVec.ofNat 64 Sc).toNat = R - Sc := toNat_sub_of (by omega)
+      rw [hrsp', Runtime.inRange_iff (by rw [e1]; omega), e1] at hq
       exact hsr.mpr ⟨by omega, by omega⟩
     have hscr'' : ∀ q, scratch m' Sc q → scratch m0 S q := fun q hq ↦ by
       unfold scratch at hq
-      rw [hrsp', Runtime.inRange_iff (by omega), toNat_sub_of (by omega)] at hq
+      have e1 : (rspOf m0 - BitVec.ofNat 64 Sc).toNat = R - Sc := toNat_sub_of (by omega)
+      rw [hrsp', Runtime.inRange_iff (by rw [e1]; omega), e1] at hq
       exact hscr.mpr ⟨by omega, by omega⟩
     -- A byte that neither step touches.
     have keepLast : ∀ q, ¬ InRange out 24 q → ¬ σc.own q → ¬ scratchRet m0 S q → ¬ InRange buf N q →
@@ -762,6 +765,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     have hblk'' : ∀ c < Wn, blockAt m''.dmem p c = blockOf r c := fun c hc ↦ by
       obtain ⟨hp0, -, hpl, hpb, hpprov⟩ := hpx (by omega)
       obtain ⟨hpm, hpnw, -, -⟩ := (rtAt_of_frame Fx).2.1.2.2 _ hpl
+      change Mapped m.dmem p (192 * Wn) at hpm
+      change NoWrap p (192 * Wn) at hpnw
       rw [← hblkx c hc]
       refine blockAt_congr (by unfold NoWrap at hpnw ⊢; omega) fun q hq ↦ ?_
       have hq' : InRange p (192 * Wn) q := by
@@ -792,7 +797,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     · rw [hpc'']
       exact retOf_congr hrsp' hretx
     · -- The effect from the entry.
-      refine ProverX64V3Clmul.Mle.FillTab.Frame.drop_born (((Fx.trans Fw).trans Ff).mono'
+      refine ProverX64V3Clmul.Mle.FillTab.Frame.drop_born (Frame.mono' ((Fx.trans Fw).trans Ff)
         (fun q hq ↦ ?_) fun q hq ↦ ?_)
       · rcases hq with ((h' | h' | h' | h') | h') | h'
         · exact .inl (.inl (.inl h'))
@@ -872,13 +877,14 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     ProverX64V3Clmul.Mle.FillTab.Frame.not_own Ffill (k23 _ (hh.1 i hi)) (hh.2.2 i hi).2.1
       fun ⟨l, hl, hin⟩ ↦ by
         have hs : X.Shared lines m0.dmem (buf + BitVec.ofNat 64 i) := .inl (.inr (.inr ⟨l, hl, hin⟩))
-        exact hbne _ (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 i hi rfl
+        exact hbne (buf + BitVec.ofNat 64 i) (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 i hi rfl
   have hGstk : ∀ q, Ln q ∨ Born σ m0 q → ¬ scratchRet m0 S q := fun q hq hs ↦ by
     rcases hq with ⟨i, hi, hl⟩ | h' | h'
     · exact hpre.stack q hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
     · exact hsown q hs h'
     · exact not_isNone_of_isSome (hsmap' q hs) h'
   set Wn := 2 ^ r.length / 8 with hWn
+  clear_value Wn
   have hW64 : Wn < 2 ^ 56 := by omega
   have hWnat : (BitVec.ofNat 64 Wn).toNat = Wn := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -916,7 +922,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
   have hWS : wS.eval env4 = BitVec.ofNat 64 Wn := by
     show BinOp.apply .shr .W64 (reg m4 .r15) (BitVec.ofNat 64 3) = _
-    rw [hr154, shr3_ofNat (by omega)]
+    rw [hr154, shr3_ofNat (by omega), hWn]
   have hWtest : (SBool.cmp .eq .W64 wS (.lit 0)).eval env4 = decide (Wn = 0) := by
     simp only [SBool.eval, CmpOp.apply, low_W64]
     rw [hWS]
@@ -930,8 +936,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   refine walk_then hp wFill hwf4 (by simp [AllOf, Stop.RetOk, env4]) hpc4 hm4
     ⟨fun st5 h ↦ ?_, fun st5 h ↦ ?_, trivial⟩
   · -- `W = 0`: no weights; the pointer `64`.
-    obtain ⟨hm5, hc5, hpc5⟩ := h
-    simp only [CondsOk, AllOf, and_true] at hc5
+    obtain ⟨hm5, hc5', hpc5⟩ := h
+    have hc5 : (SBool.cmp .eq .W64 wS (.lit 0)).eval env4 = true := hc5'.1
     rw [hWtest] at hc5
     have hW0 : Wn = 0 := of_decide_eq_true hc5
     obtain ⟨hmem5, hsp5, hax5, hr155, hkeep5⟩ := fillNone
@@ -947,10 +953,10 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       (fun i hi q hq h ↦ by rw [hW0] at h; unfold InRange at h; omega)
       (fun hT q hq ↦ by rw [hd5]; exact harr40 hT q hq)
   -- `W > 0`: `posix_memalign(&slot, 64, 192 W)` from `m5`.
-  obtain ⟨hm5, hc5, hpc5⟩ := h
-  simp only [CondsOk, AllOf, and_true] at hc5
+  obtain ⟨hm5, hc5', hpc5⟩ := h
+  have hc5 : (SBool.cmp .eq .W64 wS (.lit 0)).eval env4 = false := hc5'.1
   rw [hWtest] at hc5
-  have hW0 : Wn ≠ 0 := of_decide_eq_false hc5
+  have hWpos : 0 < Wn := Nat.pos_of_ne_zero (of_decide_eq_false hc5)
   obtain ⟨hmem5, hsp5, hdi5, hsi5, hdx5, hr125, hr155, hkeep5⟩ := fillCall
   set m5 := st5.data with hm5def
   have hk5 : ∀ q ∈ [Reg64.rbx, .rbp, .r14], reg m5 q = reg m4 q := fun q hq ↦
@@ -965,9 +971,10 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     congr 1
     ring
   have hrdx5 : (reg m5 .rdx).toNat = 192 * Wn := by
-    rw [hm5.regs _ _ hdx5, hBytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    rw [show reg m5 .rdx = bytesS.eval env4 from hm5.regs _ _ hdx5, hBytes, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show 192 * Wn < 2 ^ 64 by omega)]
   have hrsi5 : (reg m5 .rsi).toNat = 64 := by
-    rw [hm5.regs _ _ hsi5]; rfl
+    rw [show reg m5 .rsi = (Sym.lit 64).eval env4 from hm5.regs _ _ hsi5]; rfl
   set slot := F + BitVec.ofNat 64 16 with hslot
   have hrdi5 : reg m5 .rdi = slot := hm5.regs _ _ hdi5
   have hslotF : ∀ q, InRange slot 8 q → InRange F 24 q := fun q hq ↦ by
@@ -997,11 +1004,11 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have hpre5 : RtPre rt Sc σ2 m5 :=
     EqTab.RtPre.of_frame_below hpre.rt F05 hrsp5 (by omega) hGstk
   have hslotStk : ∀ i < 8, scratchRet m0 S (slot + BitVec.ofNat 64 i) := fun i hi ↦ by
-    refine hFstk (n := 24) (by omega) ?_
+    refine hFstk (n := 72) le_rfl ?_
     rw [addr_ofNat_add]
     exact inRange_add hFnw (by omega)
-  refine call_leaf hpc5 (hpm σ2) ⟨hpre5, ⟨6, by omega, by rw [hrsi5]; rfl⟩, ?_, ?_, ?_, ?_,
-    hm5.df.trans hdf4⟩ fun st6 hpc6 hrsp6 ⟨⟨σ3, hpost⟩, hdf6⟩ ↦ ?_
+  refine call_leaf hpc5 (hpm σ2) ⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
+    hm5.df.trans hdf4⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   · rw [hrdi5]
     intro i hi
     rw [addr_ofNat_add]
@@ -1018,6 +1025,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     have : scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) := hFstk (n := 24) (by omega) (hslotF _ hin)
     exact hgoff l hl i hi this
   -- Back from `posix_memalign` in `m6`.
+  obtain ⟨⟨σ3, hpost⟩, hdf6⟩ := hpost6
   set m6 := st6.data with hm6def
   rw [hrdi5, hrdx5, hrsi5] at hpost
   have k56 : Kept m5.dmem m6.dmem := by
@@ -1058,37 +1066,27 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   obtain ⟨hm7, hc7, hpc7⟩ := h
   obtain ⟨hmem7, hsp7, hax7, hcx7, hkeep7⟩ := postLoop
   set m7 := st7.data with hm7def
-  simp only [CondsOk, AllOf, and_true] at hc7
-  obtain ⟨hcq, hceax⟩ := hc7
+  have hcq := hc7.1
+  have hceax := hc7.2.1
   have heax : (reg m6 .rax).setWidth 32 = 0 := by
-    simp only [SBool.eval, Bool.not_eq_false', CmpOp.apply, BinOp.apply, Sym.eval, beq_iff_eq]
-      at hceax
-    have := congrArg BitVec.toNat hceax
-    simp only [low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and, Nat.and_self,
-      BitVec.toNat_ofNat] at this
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-    show (reg m6 .rax).toNat % 2 ^ 32 = 0
-    have h2 : (reg m6 .rax).toNat % 2 ^ 32 % 2 ^ 64 = (reg m6 .rax).toNat % 2 ^ 32 :=
-      Nat.mod_eq_of_lt (by omega)
-    omega
+    simp only [SBool.eval, Bool.not_eq_false', CmpOp.apply, BinOp.apply, Sym.eval, low, ext,
+      Width.bits, BitVec.and_self, beq_iff_eq] at hceax
+    rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq] at hceax
+    exact hceax.trans (by decide)
   rcases hpost with ⟨-, q, hrt3, hng3, hwq, hhq, hal3, hlive3⟩ | ⟨hne, -⟩
   swap
   · exact absurd heax hne
-  have hq7 : reg m7 .rax = q := by
-    rw [hm7.regs _ _ hax7]
-    show env6.load 0 16 8 = q
+  have hl6 : env6.load 0 16 8 = q := by
     rw [load_of_wordAt' (show WordAt env6.mem0 (env6.base 0 + BitVec.ofNat 64 16) 8 q.toNat from hwq),
       ofNat_toNat_eq]
+  have hq7 : reg m7 .rax = q := (hm7.regs _ _ hax7).trans hl6
   have hq0 : q ≠ 0 := by
-    simp only [SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
-      beq_eq_false_iff_ne] at hcq
     intro h
-    apply hcq
-    show env6.load 0 16 8 = _
-    rw [load_of_wordAt' (show WordAt env6.mem0 (env6.base 0 + BitVec.ofNat 64 16) 8 q.toNat from hwq),
-      ofNat_toNat_eq, h]
-    rfl
+    have := hcq
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hl6, h,
+      BitVec.and_self] at this
+    revert this
+    decide
   have hd7 : m7.dmem = m6.dmem := hm7.dmem_eq_ro hwf6 hmem7
   have hk7 : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r14, .r15], reg m7 q = reg m6 q := fun q hq ↦
     reg_of_keepsAll (fun r v h ↦ hm7.regs r v h) hkeep7 hq
@@ -1138,9 +1136,9 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
             exact hsr.mpr ⟨by omega, by omega⟩)
         · exact hns (hFstk (by omega) (hslotF _ h'))
   have ok : LoopOk buf q Wn r m7 := {
-    pos := Nat.pos_of_ne_zero hW0
+    pos := hWpos
     len := hlen
-    al := by rw [← hrsi5]; exact hal3
+    al := hal3
     pm := by rw [hd7]; exact hhq.1
     pnw := hhq.2.1
     bm := by
@@ -1171,7 +1169,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     kept := fun _ h ↦ h
     same := fun _ _ ↦ rfl
     done := fun c hc ↦ absurd hc (Nat.not_lt_zero _) }
-  refine loop_run hp ok (fun st8 hpc8 L8 ↦ ?_) Wn 0 st7 (by omega) (Nat.pos_of_ne_zero hW0) hpc7 L0
+  refine loop_run hp ok (fun st8 hpc8 L8 ↦ ?_) Wn 0 st7 (by omega) hWpos hpc7 L0
   set m8 := st8.data with hm8def
   -- A byte mapped at `m4`, not `σ2`'s, off the frame's first 24 bytes and `posix_memalign`'s stack.
   have agree48 : ∀ x, (m4.dmem.get? x).isSome → ¬ σ2.own x → ¬ InRange F 24 x → ¬ scratch m5 Sc x →
@@ -1225,7 +1223,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have hGo : ¬ σ2.own (gotAddr l + BitVec.ofNat 64 i) := ((rtAt_of_frame F04).2.2.1 l hl).2.2 i hi
       exact hqNot _ hGm hGo hx
   refine exit st8 σ3 q lines' hpc8 L8.rsp L8.r14 L8.rbx L8.rax L8.r15 L8.rbp L8.df ?_ ?_ ?_ L8.done
-    (fun _ ↦ ⟨hq0, by rw [← hrsi5]; exact hal3, by rw [hlive3]; exact List.mem_cons_self, ?_, hqprov⟩)
+    (fun _ ↦ ⟨hq0, hal3, by rw [hlive3]; exact List.mem_cons_self, ?_, hqprov⟩)
     (hlive3' _ hbufLive2) (fun b hb hpos hne ↦ hlive3' _ (hlive02 b hb hpos hne)) ?_ ?_ hnl0 ?_ ?_
   · -- The effect from the entry.
     refine ((F05.trans F56).trans F68).mono (fun x hx ↦ ?_) fun x hx ↦ ?_
@@ -1246,7 +1244,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     have hst : scratchRet m0 S x := hsr.mpr ⟨by omega, h2⟩
     rw [L8.same x fun hx ↦ by
         obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
-        exact hGstk _ (hqprov j hj) hst, hd7,
+        exact hGstk _ (hqprov j hj).symm hst, hd7,
       ProverX64V3Clmul.KeccakGkr.Frame.get_eq F56 (hnown2 x hst) (fun hw ↦ ?_) id
         (k45 x (k04 x (hsmap' x hst))),
       s45 x fun h ↦ by have := hFin (by omega) h; omega]
