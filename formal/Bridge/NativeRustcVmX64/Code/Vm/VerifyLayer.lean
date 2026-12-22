@@ -4,6 +4,10 @@ public import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Part0
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Part1
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Part0
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyLayer.Part1
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 
 /-!

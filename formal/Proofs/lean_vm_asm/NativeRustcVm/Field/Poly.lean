@@ -2,6 +2,7 @@ module
 
 public import CompPoly.Fields.Binary.Common
 public import Mathlib.Algebra.Polynomial.Expand
+public meta import Mathlib.Data.ZMod.Defs
 
 /-!
 # Words as polynomials, by classes of bit positions mod 4

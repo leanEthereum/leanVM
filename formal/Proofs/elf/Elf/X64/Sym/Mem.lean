@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Smart
 public import Elf.X64.Sym.Bytes
+public meta import Elf.X64.Sym.Basic
 
 /-!
 # Symbolic memory accesses are sound

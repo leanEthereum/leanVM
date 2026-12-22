@@ -123,7 +123,8 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let some last := schemes.back? | throw <| IO.userError "expected a scheme"
   for (path, source) in ← emit arch env schemes do
     let imports := (source.splitOn "\n").filter (·.startsWith "public import ")
-    let wrapper := "module\n\n" ++ String.join (imports.map (· ++ "\n")) ++
+    let metaImports := imports.map (·.replace "public import " "public meta import ")
+    let wrapper := "module\n\n" ++ String.join ((imports ++ metaImports).map (· ++ "\n")) ++
       s!"public meta import Bridge.RustcIngest.{adapter}\n\n" ++
       s!"/-!\n# Ingested rustc code: `{path}`\n\n" ++
       s!"Written by `{script}`. `{command}` elaborates this module's declarations from\n" ++

@@ -1,6 +1,10 @@
 module
 
 public import Bridge.Elf.Arm.BinaryBridge
+public meta import Bridge.Elf.Arm.BinaryBridge
+public meta import Bridge.Elf.Binary.DecodeArm
+public meta import Bridge.Elf.Binary.Elf64
+public meta import Kraken.AArch64.Syntax
 
 /-!
 # Kernel-checked ELF64 binary bridge tests for AArch64

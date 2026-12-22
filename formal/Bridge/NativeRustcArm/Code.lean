@@ -5,6 +5,11 @@ public import Bridge.NativeRustcArm.Code.Xmss.Offsets
 public import Bridge.NativeRustcArm.Code.Xmss.Labels
 public import Bridge.NativeRustcArm.Code.Sphincs.Offsets
 public import Bridge.NativeRustcArm.Code.Sphincs.Labels
+public meta import Bridge.NativeRustcArm.Code.Common.Program
+public meta import Bridge.NativeRustcArm.Code.Xmss.Offsets
+public meta import Bridge.NativeRustcArm.Code.Xmss.Labels
+public meta import Bridge.NativeRustcArm.Code.Sphincs.Offsets
+public meta import Bridge.NativeRustcArm.Code.Sphincs.Labels
 public meta import Bridge.RustcIngest.Arm
 
 /-!

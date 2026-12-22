@@ -4,6 +4,10 @@ public import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Names
 public import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Part0
 public import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Part1
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Names
+public meta import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Part0
+public meta import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf.Part1
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 
 /-!

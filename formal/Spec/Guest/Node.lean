@@ -5,6 +5,7 @@ public import Spec.Schemes.LeanXmss
 public import Spec.Schemes.LeanSphincs
 public import Spec.Schemes.LeanDa
 public import Spec.Data.Bytecode
+public meta import Spec.LeanIsa
 
 /-!
 # The leanISA guest program: a node's statement and witness

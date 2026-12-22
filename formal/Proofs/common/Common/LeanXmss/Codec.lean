@@ -2,6 +2,7 @@ module
 
 public import Common.Codec
 public import Common.LeanXmss.Fields
+public meta import Spec.Schemes.LeanXmss
 
 /-!
 # leanXMSS's byte codecs

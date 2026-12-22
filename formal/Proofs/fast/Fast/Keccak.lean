@@ -9,6 +9,7 @@
 module
 
 public import Spec.Keccak
+public meta import Spec.Keccak
 
 /-!
 # The compiled Keccak

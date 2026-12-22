@@ -1,6 +1,7 @@
 module
 
 public import Kraken.X64.Syntax
+public meta import Kraken.X64.Syntax
 public meta import Bridge.RustcIngest.X64
 
 /-!

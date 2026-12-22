@@ -6,6 +6,12 @@ public import Bridge.NativeRustcX64.Code.Common.KeccakF
 public import Bridge.NativeRustcX64.Code.Common.Hash
 public import Bridge.NativeRustcX64.Code.Common.Update
 public import Bridge.NativeRustcX64.Code.Common.Finalize
+public meta import Bridge.NativeRustcX64.Code.Common.Memcpy
+public meta import Bridge.NativeRustcX64.Code.Common.Memset
+public meta import Bridge.NativeRustcX64.Code.Common.KeccakF
+public meta import Bridge.NativeRustcX64.Code.Common.Hash
+public meta import Bridge.NativeRustcX64.Code.Common.Update
+public meta import Bridge.NativeRustcX64.Code.Common.Finalize
 public meta import Bridge.RustcIngest.X64
 
 /-!

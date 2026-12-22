@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Exec
+public meta import Kraken.X64.Syntax
 
 /-!
 # Registers and flags of symbolic states

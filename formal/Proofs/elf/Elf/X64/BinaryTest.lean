@@ -2,6 +2,10 @@ module
 
 public import Bridge.Elf.X64.BinaryBridge
 import Kraken.X64.Parser
+public meta import Bridge.Elf.X64.BinaryBridge
+public meta import Bridge.Elf.Binary.DecodeX64
+public meta import Bridge.Elf.Binary.Elf64
+public meta import Kraken.X64.Syntax
 
 /-!
 # Kernel-checked ELF64 binary bridge tests for x86-64

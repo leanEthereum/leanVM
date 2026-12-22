@@ -1,6 +1,7 @@
 module
 
 public import Bridge.NativeRustcArm.Code.Sphincs
+public meta import Bridge.NativeRustcArm.Code.Sphincs
 public meta import Bridge.RustcIngest.Arm
 
 /-!

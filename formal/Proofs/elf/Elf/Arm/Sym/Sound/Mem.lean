@@ -1,6 +1,7 @@
 module
 
 public import Elf.Arm.Sym.Operand
+public meta import Kraken.AArch64.Syntax
 
 /-!
 # Loads and stores are sound

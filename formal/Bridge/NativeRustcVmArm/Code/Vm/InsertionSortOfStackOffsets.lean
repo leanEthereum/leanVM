@@ -3,6 +3,9 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.InsertionSortOfStackOffsets.Names
 public import Kraken.AArch64.Syntax
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcVmArm.Code.Vm.InsertionSortOfStackOffsets.Names
+public meta import Kraken.AArch64.Syntax
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.Arm
 
 /-!

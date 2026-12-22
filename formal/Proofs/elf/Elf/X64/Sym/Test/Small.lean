@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym
 public import Elf.X64.RepMovs
 public import Elf.X64.Frame
+meta import Elf.NativeExperimentAxioms
 
 /-!
 # Small checks of the x86-64 symbolic executor
@@ -18,13 +19,8 @@ namespace NativeRustcX64.Sym.Test.Small
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-/-- info: 'NativeRustcX64.Sym.exec_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms exec_sound
-
-/-- info: 'NativeRustcX64.Sym.match_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms match_init
+#guard_native_experiment_axioms exec_sound
+#guard_native_experiment_axioms match_init
 
 /-- An instruction of 64-bit addresses. -/
 abbrev ins {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
@@ -102,16 +98,8 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
   rw [blk2_exec]
   rfl
 
-/-- info: 'NativeRustcX64.Sym.step1_rep_movsq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms step1_rep_movsq
-
-/-- info: 'NativeRustcX64.dfKept_stripZmmsDf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms NativeRustcX64.dfKept_stripZmmsDf
-
-/-- info: 'NativeRustcX64.Eventually.dfKept' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms NativeRustcX64.Eventually.dfKept
+#guard_native_experiment_axioms step1_rep_movsq
+#guard_native_experiment_axioms NativeRustcX64.dfKept_stripZmmsDf
+#guard_native_experiment_axioms NativeRustcX64.Eventually.dfKept
 
 end NativeRustcX64.Sym.Test.Small
