@@ -185,12 +185,12 @@ def cN : Cut2 where
   ro := [1, 2, 3, 4]
   ret := 3317
 
-/-- **After `standard`**: the builder's address at `296` (`304` in the frame). -/
+/-- **After `standard`**; `malloc` returns to 3497. -/
 def cS : Cut2 where
   i := 3317
   rs := rsF
   regs := savedR
-  words := fixedW ++ inW ++ setupW ++ [⟨0, 304, 8, .ptr 0 1352⟩]
+  words := fixedW ++ inW ++ setupW
   dirty := dirtyF
   labels := labsF
   ro := [1, 2, 3, 4]

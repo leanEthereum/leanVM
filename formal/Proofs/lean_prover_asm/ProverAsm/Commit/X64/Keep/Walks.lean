@@ -96,6 +96,19 @@ theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = 
     (limN ++ [(0, 1352, 1680)]).all (covered σN [] c0 cN) = true ∧ writesWithin w0.S5 limN = true := by
   decide +kernel
 
+/-- `wN`'s one leaf, `standard`'s call: the table at `1712` (RDI), `dim` the codeword's log (RSI, ghost 29), RSP
+the callees' return slot. -/
+theorem wN_std_regs : wN.S0.reg .rdi = some (.ptr 0 1720) ∧ wN.S0.reg .rsi = some (.var 29) ∧
+    wN.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- **`standard`'s call to `cS`**: no result, `standard` writing the table (`1712`, `1720` in the frame); the
+leaf's and the callee's ranges in `cS`'s dirty ones, the walk's writes the return slot. -/
+theorem wN_std_ok : callOk2 [] [] [] cN cS 5 wN.S0 [(0, 0, 8)] [(0, 1720, 1768)] [] = true ∧
+    ([(0, 0, 8), (0, 1720, 1768)] : List (Nat × Nat × Nat)).all (covered [] [] cN cS) = true ∧
+    writesWithin wN.S0 [(0, 0, 8)] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep
