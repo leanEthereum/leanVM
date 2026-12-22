@@ -90,6 +90,25 @@ theorem ok_rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) : OpOk env (.
   simp only [BinOp.apply, shiftCount, Sym.eval, hk']
   cases w <;> rfl
 
+/-- `PDEP`/`PEXT`: the value is `F` of the source and the mask. -/
+theorem bitsX_ok (op : BinOp) (F : w.type → w.type → w.type)
+    (hF : ∀ x y, op.apply w x y = ext w (F (low w x) (low w y))) {dst src : Reg w}
+    {mask : RegOrMem w} {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo)
+    (hm : Match env S m) (h : Step.bitsX op dst src mask S = some (S', x)) (p : Std.Rco Int64) :
+    (mask.interp m p (fun y s => Kraken.Effects.done ⟨s.setReg dst (F (s.regs.get src) y), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [Step.bitsX, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨y, hy, a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  refine hm.readRM hwf hy p (done_fall (hm.setR hS ?_))
+  rw [eval_mkBin, hF, hm.getR ha]
+
+theorem ok_pdep (dst src : Reg w) (mask : RegOrMem w) : OpOk env (.pdep dst src mask) :=
+  fun _ _ _ _ p hwf hm h _ => bitsX_ok .pdep (·.pdep ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_pext (dst src : Reg w) (mask : RegOrMem w) : OpOk env (.pext dst src mask) :=
+  fun _ _ _ _ p hwf hm h _ => bitsX_ok .pext (·.pext ·) (fun _ _ => rfl) hwf hm h p
+
 theorem ok_andn (dst src1 : Reg w) (src2 : RegOrMem w) : OpOk env (.andn dst src1 src2) := by
   intro S S' x m p hwf hm h _
   change Step.andn dst src1 src2 S = some (S', x) at h
