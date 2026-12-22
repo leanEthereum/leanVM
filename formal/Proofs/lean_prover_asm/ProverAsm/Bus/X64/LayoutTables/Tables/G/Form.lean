@@ -126,6 +126,57 @@ theorem inline_form (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Machi
 
 end
 
+/-! ## The tree a one-term form's bytes fix -/
+
+/-- Two `usize`s at one address are equal. -/
+theorem UsizeAt.unique {d : DataMem} {a : BitVec 64} {n n' : Nat} (h : UsizeAt d a n) (h' : UsizeAt d a n') :
+    n = n' := by
+  have e := (word_of_usizeAt h).symm.trans (word_of_usizeAt h')
+  have := congrArg BitVec.toNat e
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.mod_eq_of_lt h'.1] at this
+  exact this
+
+/-- **A form whose bytes are a one-term leaf's** (at a nonzero address, its key's buffer of nonzero capacity):
+any tree `t` the form's bytes hold has the leaf's bytes and its key buffer's among its blocks. -/
+theorem FormAt.leaf_bytes {d : DataMem} {a bl : BitVec 64} {f : FormRs} {cap : Nat} {p : BitVec 64}
+    {ks : List Nat} {v : E} (h0 : FormAt d a f (some (.mk bl [(⟨cap, p⟩, ks, v)] []))) (hbl : bl ≠ 0)
+    (hc : cap ≠ 0) {t : Option Node} (h : FormAt d a f t) :
+    ∀ x ∈ [(bl, 544), (p, 8 * cap)], ∀ i < x.2, InRegions (formBlocks t) (x.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨_, hr0, -, -, hn0, -⟩ := h0
+  unfold NodeAt at hn0
+  obtain ⟨-, hlen0, -, hk0, -, -⟩ := hn0
+  obtain ⟨hcap0, hptr0, -⟩ := (hk0 0 (by simp)).1.1
+  match t, h with
+  | none, h =>
+    have : 0 = bl.toNat := UsizeAt.unique h.1 hr0
+    exact absurd (BitVec.eq_of_toNat_eq (by rw [← this]; rfl)) hbl
+  | some (.mk a' keys edges), ⟨_, hr, _, _, hn, _⟩ =>
+    have ha : a' = bl := BitVec.eq_of_toNat_eq (UsizeAt.unique (n' := bl.toNat) hr hr0)
+    subst ha
+    unfold NodeAt at hn
+    obtain ⟨hkl, hlen, -, hk, -, -⟩ := hn
+    -- one key, as the length's first byte says
+    have hl1 : keys.length = 1 := by
+      have e := (WordAt.byte hlen (i := 0) (by decide)).symm.trans (WordAt.byte hlen0 (i := 0) (by decide))
+      have := congrArg (fun o => (Option.getD o 0).toNat) e
+      simp only [Option.getD_some, Nat.pow_zero, Nat.div_one, List.length_singleton, UInt8.toNat_ofNat',
+        Nat.reducePow] at this
+      omega
+    obtain ⟨k, rfl⟩ := List.length_eq_one_iff.mp hl1
+    obtain ⟨hcap, hptr, -⟩ := (hk 0 (by simp)).1.1
+    simp only [List.getElem_cons_zero] at hcap hptr hcap0 hptr0
+    have ecap : k.1.cap = cap := UsizeAt.unique hcap hcap0
+    have eptr : k.1.ptr = p := BitVec.eq_of_toNat_eq (UsizeAt.unique hptr hptr0)
+    intro x hx i hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl
+    · refine ⟨(a', Node.size edges), by simp [formBlocks, Node.blocks], inRange_add ?_⟩
+      unfold Node.size
+      split <;> simp only at hi ⊢ <;> omega
+    · refine ⟨(p, 8 * cap), ?_, inRange_add hi⟩
+      have hb : k.1.block 8 = [(p, 8 * cap)] := by simp [Buf.block, ecap, eptr, hc]
+      simp [formBlocks, Node.blocks, hb]
+
 /-! ## A form on the frame, a record of G -/
 
 section

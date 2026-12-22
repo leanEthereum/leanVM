@@ -163,9 +163,16 @@ theorem gB2_regs : wGB2.S0.reg .rsp = some (.ptr 0 0) ∧ wGB2.S0.reg .rdi = som
     wGB2.S0.reg .rsi = some (.var 39) ∧ wGB2.S0.reg .rdx = some (.var 31) ∧ wGB2.S0.reg .rcx = some (.lit 1) := by
   decide +kernel
 
-/-- **`prod(b, pc, 1)`**, from `gB2` to `gP`. -/
-theorem gB2_call : callOk2 [] [] [] gB2 gP 12 wGB2.S0 [(0, 0, 2064), (11, 0, 544)] [(0, 408, 432)] [] = true := by
+/-- **`prod(b, pc, 1)`**, from `gB2` to `gP`, which drops the inline form's two regions. -/
+theorem gB2_call : callOk2 [] [] [] gB2 gP 10 wGB2.S0 [(0, 0, 2064), (11, 0, 544)] [(0, 408, 432)] [] = true := by
   decide +kernel
+
+/-- `prod(b, v_pc, 0)`, inline: its `Form` at the frame's 200, its leaf (region 11) and its key (region 10). -/
+theorem gB2_inline :
+    (formW 200 11 ++ (leafW 11 10 2).take 7 ++ keyW 10 [.var 50, .var 51]).all (hasWord gB2 wGB2.S0) = true := by
+  decide +kernel
+
+theorem gB2_len : wroteLen wGB2.S0 11 = true := by decide +kernel
 
 theorem gB2_writes : ((recsT ++ [(872, 24), (280, 48)]).all fun q => untouched wGB2.S0 0 q.1 q.2) = true := by
   decide +kernel

@@ -91,7 +91,7 @@ theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
   refine Eventually.mono (g_call (Sr := namedStack Sr) (l := namedLabel) (B := gN) (padF := fun _ => [])
     (Pc := fun σ => NamedPre rt (namedStack Sr) σ jumpColumnsRs jumpPtrs)
     (Qc := fun σ => NamedPost rt (namedStack Sr) σ jumpColumnsRs) (fun σ => hnamed _ σ _ _ le_rfl) hSr hpre
-    hA0 (by decide) rfl rfl rfl rfl rfl (by decide) hA hm hpc
+    hA0 (by decide) rfl (p := 10) (by decide) rfl rfl rfl rfl (by decide) hA hm hpc
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun (by decide))
     (fun s _ j hj b sz hb i hi => ?_) (o := 872) (by omega) gF_call (by decide) hr1 hr2 (by decide) (by decide)
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
