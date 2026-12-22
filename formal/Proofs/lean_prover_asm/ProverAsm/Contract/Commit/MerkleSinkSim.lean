@@ -136,6 +136,24 @@ theorem sinkAbsorbs_sim
         simp only [Bool.or_eq_false_iff] at this
         exact this.1
 
+/-! ## The site's representation under its `Same` and its `Inv` -/
+
+/-- **The renaming keeps the represented builder**: memory that represents `st` (`RepMem`) and meets the
+sink's invariant represents it after the site's `Same`, whose renaming leaves the nodes and counters
+(`MerkleOwn`, off `Arena`, `Free` and the flags' pointer) alone. -/
+theorem RepMem.same {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+    {tabs : List (BitVec 64 × List UInt8)} {d0 a b : DataMem} {st : Builder}
+    (h : MerkleSame p Arena Free a b) (hi : MerkleInv p base units uptr N cut lh tabs Arena Free a)
+    (hr : RepMem base uptr N cut d0 a st) : RepMem base uptr N cut d0 b st where
+  numLeaves_eq := hr.numLeaves_eq
+  cut_eq := hr.cut_eq
+  nodes_eq j i hin k hk := by
+    rw [← h.own hi (.inr (.inr (.inr (.inl (.inl ⟨j, i, hin, inRange_add hk⟩)))))]
+    exact hr.nodes_eq j i hin k hk
+  units_eq j u hin k hk := by
+    rw [← h.own hi (.inr (.inr (.inr (.inl (.inr ⟨j, u, hin, inRange_add hk⟩)))))]
+    exact hr.units_eq j u hin k hk
+
 /-! ## The other blocks after a call -/
 
 /-- **A call keeps memory mapped** on the memories `Rep` represents: the site's instantiation's obligation
