@@ -42,7 +42,7 @@ theorem got_kept (hpre : SortPre rt S σ At sz n0 xs m0) (hso : SameOutside m0.d
   have hw := (hpre.1.2.2.2.2.1.1 l hl).1
   rcases h with h | h | h
   · exact hpre.1.2.2.2.2.2 l hl i hi (ProverAsm.Runtime.LibcWitness.scratch_scratchRet h)
-  · exact (hpre.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2 l hl i hi h
+  · exact (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2 l hl i hi h
   · have := hw.1 i hi
     revert h this
     cases m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) <;> simp
@@ -52,7 +52,7 @@ theorem tail_pre (hpre : SortPre rt S σ At sz n0 xs m0) (hrsp : rspOf d1 = rspO
     (hso : SameOutside m0.dmem d1.dmem (Before S sz xs.length m0)) (hinv : rt.Inv σ d1.dmem)
     (hv : ElemsAt At sz d1.dmem (reg m0 .rdi) xs) (hrdi : reg d1 .rdi = reg m0 .rdi)
     (hrsi : reg d1 .rsi = reg m0 .rsi) (hdf : d1.df = false) : SortPre rt S σ At sz n0 xs d1 := by
-  obtain ⟨⟨⟨hs1, hs2, hs3⟩, -, hla, hsr, hg, hgo⟩, -, hn, hn0, hend, hrg, -⟩ := hpre
+  obtain ⟨⟨⟨hs1, hs2, hs3⟩, -, hla, hsr, hg, hgo⟩, -, hn, hn0, hend, h63, hrg, -⟩ := hpre
   have hsr' : ∀ p, scratchRet d1 S p ↔ scratchRet m0 S p := fun p => by unfold scratchRet; rw [hrsp]
   have hsc' : ∀ p, scratch d1 S p ↔ scratch m0 S p := fun p => by unfold scratch; rw [hrsp]
   refine ⟨⟨⟨by rw [hrsp]; exact hs1, by rw [hrsp]; exact hs2, by rw [hrsp]; exact hs3.of_kept hk⟩, hinv,
@@ -64,7 +64,7 @@ theorem tail_pre (hpre : SortPre rt S σ At sz n0 xs m0) (hrsp : rspOf d1 = rspO
         revert h this
         cases m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) <;> simp),
     fun l hl i hi h => hgo l hl i hi ((hsr' _).1 h)⟩,
-    by rw [hrdi]; exact hv, by rw [hrsi]; exact hn, hn0, by rw [hrdi]; exact hend, ?_, hdf⟩
+    by rw [hrdi]; exact hv, by rw [hrsi]; exact hn, hn0, by rw [hrdi]; exact hend, h63, ?_, hdf⟩
   obtain ⟨hall, hpw⟩ := hrg
   rw [hrdi]
   refine ⟨fun r hr => ?_, hpw⟩

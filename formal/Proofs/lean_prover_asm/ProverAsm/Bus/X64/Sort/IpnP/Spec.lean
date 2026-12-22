@@ -59,16 +59,16 @@ theorem μ_scan (down : Bool) (g : Nat → BitVec 64) (d : MachineData) :
 /-- **Each cut's step.** -/
 theorem cut_step (hq : QuicksortSpec quicksortLabel rt S TripleAt 24 elem.Le 127) (hp : Placed code k)
     (hpre : Pre elem rt S σ xs m0) (n : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : AtP elem k S xs m0 (node n) (fact rt σ xs m0 n) g st) :
+    (hA : AtP 24 k S xs m0 (node n) (fact rt σ xs m0 n) g st) :
     Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨ ∃ n' g',
-      AtP elem k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g st.data) st := by
+      AtP 24 k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g st.data) st := by
   have h20 : ∀ g' : Nat → BitVec 64, (g' 20).toNat < 2 ^ 64 := fun g' => (g' 20).isLt
   have h24 : ∀ g' : Nat → BitVec 64, (g' 24).toNat < 2 ^ 64 := fun g' => (g' 24).isLt
-  have scan : ∀ down, AtP elem k S xs m0 (scanCut down) (PScan elem rt σ xs m0 down) g st →
+  have scan : ∀ down, AtP 24 k S xs m0 (scanCut down) (PScan elem rt σ xs m0 down) g st →
       Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨ ∃ n' g',
-        AtP elem k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧
+        AtP 24 k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧
           μ n' g' st'.data < 2 ^ 69 + (2 ^ 64 - (g 20).toNat)) st := fun down hA =>
-    Eventually.mono (scan_step (C := scanCode) hq hp hpre hA) fun st' h => by
+    Eventually.mono (scan_step (K := elem) (C := scanCode) hq hp hpre hA) fun st' h => by
       rcases h with h | ⟨g', h, hl⟩ | ⟨g', h⟩
       · exact .inl h
       · refine .inr ⟨scanNode down, g', ?_, ?_⟩
@@ -78,7 +78,7 @@ theorem cut_step (hq : QuicksortSpec quicksortLabel rt S TripleAt 24 elem.Le 127
       · exact .inr ⟨3, g', h, by show 2 ^ 65 < _; have := h20 g; omega⟩
   match n, hA with
   | 0, hA =>
-    exact Eventually.mono (c0_step (C := scanCode) hp hpre hA) fun st' ⟨down, g', h⟩ => .inr ⟨scanNode down, g', by
+    exact Eventually.mono (c0_step (K := elem) (C := scanCode) hp hpre hA) fun st' ⟨down, g', h⟩ => .inr ⟨scanNode down, g', by
       rw [(scan_node (rt := rt) (σ := σ) (xs := xs) (m0 := m0) down).1,
           (scan_node (rt := rt) (σ := σ) (xs := xs) (m0 := m0) down).2]; exact h, by rw [μ_scan]; show _ < 2 ^ 70; have := h20 g'; omega⟩
   | 1, hA => exact scan true hA
@@ -96,7 +96,7 @@ theorem ipnsort_spec (hp : Placed code k) (hq : QuicksortSpec quicksortLabel rt 
   intro σ xs m0 hpre
   have hl : Kraken.label! ipnsortLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step (C := scanCode) hp hpre) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (entry_step (K := elem) (C := scanCode) hp hpre) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 node (fun _ => Hs m0 24 xs.length) (fact rt σ xs m0) μ
     (fun n g st hA => cut_step hq hp hpre n g st hA) (j := 0) hA
 

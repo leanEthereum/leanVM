@@ -20,6 +20,7 @@ scan's cuts are `IpnKey`'s (`code`, a `ScanCode`); the reverse's, one swap a ste
 namespace ProverAsm.Bus.X64.Sort.IpnP
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Bus.X64.Sort.IpnKey
 open ProverX64V3Clmul.Witness.SplitStackClosure1Closure0
 
@@ -28,12 +29,9 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The elements: `(usize, Placement)`, by `index`. -/
-def elem : KeyElem where
-  α := Nat × Nat × Nat
+def elem : KeyElem (Nat × Nat × Nat) 24 16 where
   dflt := (0, 0, 0)
   At := TripleAt
-  sz := 24
-  ko := 16
   key x := x.2.2
   moves := tripleAt_moves
   keyAt _ _ _ h := h.2.2

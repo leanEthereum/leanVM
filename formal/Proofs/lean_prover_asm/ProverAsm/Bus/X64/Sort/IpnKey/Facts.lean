@@ -30,26 +30,25 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Elements of `sz` bytes compared by the word at `ko`, their key. -/
-structure KeyElem where
-  α : Type
+structure KeyElem (α : Type) (sz ko : Nat) where
   dflt : α
   At : DataMem → BitVec 64 → α → Prop
-  sz : Nat
-  ko : Nat
   key : α → Nat
   moves : Moves At sz
   keyAt : ∀ d a x, At d a x → UsizeAt d (off a ko) (key x)
   mapped : ∀ d a x, At d a x → Mapped d a sz
   hko : ko + 8 ≤ sz
 
-/-- The order, by the key. -/
-abbrev KeyElem.Le (K : KeyElem) (x y : K.α) : Prop := K.key x ≤ K.key y
+variable {α : Type} {sz ko : Nat}
 
-theorem KeyElem.local (K : KeyElem) : Local K.At K.sz := fun d d' a x h he => K.moves d d' a a x h he
+/-- The order, by the key. -/
+abbrev KeyElem.Le (K : KeyElem α sz ko) (x y : α) : Prop := K.key x ≤ K.key y
+
+theorem KeyElem.local (K : KeyElem α sz ko) : Local K.At sz := fun d d' a x h he => K.moves d d' a a x h he
 
 /-- Element `i < n`'s key lies in the first `n` elements. -/
-theorem KeyElem.key_le (K : KeyElem) {i n : Nat} (hi : i < n) : K.sz * i + K.ko + 8 ≤ K.sz * n := by
-  have := Nat.mul_le_mul_left K.sz hi
+theorem KeyElem.key_le (K : KeyElem α sz ko) {i n : Nat} (hi : i < n) : sz * i + ko + 8 ≤ sz * n := by
+  have := Nat.mul_le_mul_left sz hi
   rw [Nat.mul_succ] at this
   have := K.hko
   omega
@@ -61,7 +60,9 @@ def brk : SBool := .cmp .ult .W64 (.load 1 0 8) (.var 21)
 
 /-- The scan's break condition with its value: `cur < prev` for a non-descending run, its negation for a strictly
 descending one. -/
-def brkC (down b : Bool) : SBool × Bool := if down then (brk.not, b) else (brk, b)
+def brkC : Bool → Bool → SBool × Bool
+  | true, b => (brk.not, b)
+  | false, b => (brk, b)
 
 /-- The first comparison, of the second key with the first. -/
 def c0C (sz ko : Nat) : SBool := (SBool.cmp .ult .W64 (.load 1 (sz + ko) 8) (.load 1 ko 8)).not
@@ -100,25 +101,25 @@ structure ScanCode (sz ko : Nat) where
 /-! ## The facts -/
 
 section
-variable (K : KeyElem)
+variable (K : KeyElem α sz ko)
 
 /-- Element `i`'s key. -/
-def kw (xs : List K.α) (i : Nat) : Nat := K.key (xs.getD i K.dflt)
+def kw (xs : List α) (i : Nat) : Nat := K.key (xs.getD i K.dflt)
 
 /-- Element `i`'s key, as the code reads it. -/
-def kb (xs : List K.α) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (kw K xs i)
+def kb (xs : List α) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (kw K xs i)
 
 /-- A strictly descending run. -/
-def Desc (xs : List K.α) (i : Nat) : Prop := Adj (fun a b => K.key b < K.key a) xs i
+def Desc (xs : List α) (i : Nat) : Prop := Adj (fun a b => K.key b < K.key a) xs i
 
 /-- A non-descending run. -/
-def Asc (xs : List K.α) (i : Nat) : Prop := Adj (fun a b => K.key a ≤ K.key b) xs i
+def Asc (xs : List α) (i : Nat) : Prop := Adj (fun a b => K.key a ≤ K.key b) xs i
 
-variable (rt : Runtime) (σ : RtState) (xs : List K.α) (m0 : MachineData)
+variable (rt : Runtime) (σ : RtState) (xs : List α) (m0 : MachineData)
 
 /-- What the scan's cuts keep: the direction flag, the runtime's invariant, the slice. -/
 def Base (d : MachineData) : Prop :=
-  d.df = false ∧ rt.Inv σ d.dmem ∧ ElemsAt K.At K.sz d.dmem (reg m0 .rdi) xs
+  d.df = false ∧ rt.Inv σ d.dmem ∧ ElemsAt K.At sz d.dmem (reg m0 .rdi) xs
 
 /-- `c0`'s facts. -/
 def PC0 (_ : Nat → BitVec 64) (d : MachineData) : Prop := Base K rt σ xs m0 d
@@ -127,7 +128,7 @@ def PC0 (_ : Nat → BitVec 64) (d : MachineData) : Prop := Base K rt σ xs m0 d
 (22); the run so far. -/
 def PScan (down : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base K rt σ xs m0 d ∧ ∃ i, 2 ≤ i ∧ i < xs.length ∧ g 20 = BitVec.ofNat 64 i ∧ g 18 = kb K xs 0 ∧
-    g 19 = kb K xs 1 ∧ g 21 = kb K xs (i - 1) ∧ g 22 = reg m0 .rdi + BitVec.ofNat 64 (K.sz * i + K.ko) ∧
+    g 19 = kb K xs 1 ∧ g 21 = kb K xs (i - 1) ∧ g 22 = reg m0 .rdi + BitVec.ofNat 64 (sz * i + ko) ∧
     down = decide (kw K xs 1 < kw K xs 0) ∧ (if down then Desc K xs i else Asc K xs i)
 
 /-- The run is the whole slice. -/
@@ -140,24 +141,24 @@ end
 /-! ## Keys -/
 
 section
-variable {K : KeyElem}
+variable {K : KeyElem α sz ko}
 
-theorem kw_eq {xs : List K.α} {i : Nat} (hi : i < xs.length) : kw K xs i = K.key xs[i] := by
+theorem kw_eq {xs : List α} {i : Nat} (hi : i < xs.length) : kw K xs i = K.key xs[i] := by
   rw [kw, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
 
 /-- A key is a `usize`. -/
-theorem kw_lt {d : DataMem} {v : BitVec 64} {xs : List K.α} (hv : ElemsAt K.At K.sz d v xs) {i : Nat}
+theorem kw_lt {d : DataMem} {v : BitVec 64} {xs : List α} (hv : ElemsAt K.At sz d v xs) {i : Nat}
     (hi : i < xs.length) : kw K xs i < 2 ^ 64 := by
   rw [kw_eq hi]; exact (K.keyAt _ _ _ (hv i hi)).1
 
-theorem kb_toNat {d : DataMem} {v : BitVec 64} {xs : List K.α} (hv : ElemsAt K.At K.sz d v xs) {i : Nat}
+theorem kb_toNat {d : DataMem} {v : BitVec 64} {xs : List α} (hv : ElemsAt K.At sz d v xs) {i : Nat}
     (hi : i < xs.length) : (kb K xs i).toNat = kw K xs i := by
   rw [kb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (kw_lt hv hi)]
 
 /-- **A key's load**: from a region at it, the slice in the environment's memory. -/
-theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {xs : List K.α}
-    (hb : env.regions[r]? = some (b, nr)) (hv : ElemsAt K.At K.sz env.mem0 v xs) {i : Nat}
-    (hi : i < xs.length) (ho : b + BitVec.ofNat 64 o = v + BitVec.ofNat 64 (K.sz * i + K.ko)) :
+theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {xs : List α}
+    (hb : env.regions[r]? = some (b, nr)) (hv : ElemsAt K.At sz env.mem0 v xs) {i : Nat}
+    (hi : i < xs.length) (ho : b + BitVec.ofNat 64 o = v + BitVec.ofNat 64 (sz * i + ko)) :
     env.load r o 8 = kb K xs i := by
   rw [kb, kw_eq hi]
   refine Coarsen.load_usize hb ?_
@@ -167,12 +168,12 @@ theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {x
   exact this
 
 /-- The slice's bytes are data memory. -/
-theorem elems_mapped {d : DataMem} {v : BitVec 64} {xs : List K.α} (hv : ElemsAt K.At K.sz d v xs) :
-    Mapped d v (K.sz * xs.length) := fun a ha => by
-  have hsz : 0 < K.sz := by have := K.hko; omega
-  have hi : a / K.sz < xs.length := by
+theorem elems_mapped {d : DataMem} {v : BitVec 64} {xs : List α} (hv : ElemsAt K.At sz d v xs) :
+    Mapped d v (sz * xs.length) := fun a ha => by
+  have hsz : 0 < sz := by have := K.hko; omega
+  have hi : a / sz < xs.length := by
     rw [Nat.div_lt_iff_lt_mul hsz]; rw [Nat.mul_comm] at ha; exact ha
-  have := K.mapped _ _ _ (hv (a / K.sz) hi) (a % K.sz) (Nat.mod_lt _ hsz)
+  have := K.mapped _ _ _ (hv (a / sz) hi) (a % sz) (Nat.mod_lt _ hsz)
   simp only [off, addr_add] at this
   rwa [Nat.div_add_mod] at this
 
