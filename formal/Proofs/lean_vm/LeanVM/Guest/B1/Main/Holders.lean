@@ -335,11 +335,13 @@ of each declared claim's slot are canonical and the claim's bytes are its slot's
 
 `pcs_held`: the same argument on the third region. The `j`-th raw leanPCS statement is the one in
 the slot holding the mark `n_raw_x + n_raw_s + j` (`rawPcsSlot`, `rawPcsSlot_eq`); its check's
-contract (`CalleesWC.pcs`) is read at the words the decoder names, the returned word being the
-quotient of two cells of the chain `pcs_opened` (`pcs_raw_step`), so the cells in that slot hold
-the statement of its claims and every opening is accepted (`pcs_raw_out`, `pcs_raw_verify`). The
-chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_eq`), and its last cell
-is range-checked, so the node's raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
+contract (`CalleesWC.pcs`) holds at the word the call returned (`pcs_raw_call`), `g^(its claims)`,
+so the chain `pcs_opened`'s cells are powers of `g` (`opened_pow`), each at most the last, which is
+range-checked (`opened_le`). The decoder names the returned word by the exponents of two cells of
+the chain (`rawPcsRets`), which is that word (`pcs_raw_step`), so the cells in the statement's slot
+hold the statement of its claims and every opening is accepted (`pcs_raw_out`, `pcs_raw_verify`).
+The chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_eq`), so the node's
+raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
 A slot of the third region has its writer, a raw statement or an entry of a child's list
 (`pcs_writer`, `pcs_covered`). A list's hash absorbs a slot's `48` bytes, so the digests are the
 decoded statements' on zero padding lanes (`PcsPadZero`, a hypothesis of `own_digest` and
@@ -606,40 +608,105 @@ theorem rawPcsSlot_eq {j s : ℕ} (hj : j < lg σ 8) (hs : s < LPS σ)
     slotOf_raw hW (by omega) (by omega) (by omega) le_rfl]
   omega
 
-/-- **A raw leanPCS statement's check, given the chain's cell before it**: the three cells at its
-slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
-`CalleesWC.pcs` at the words `rawPcs` reads: the call's returned word is the quotient of the
-chain's cells), and the chain's next cell counts its claims in. -/
-theorem pcs_raw_step (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j A : ℕ}
+/-- **A raw leanPCS statement's call, at the word it returned**, given the chain's cell before it:
+the three cells at its slot hold the statement of the claims `wP` names at the call's words, every
+opening accepted (`CalleesWC.pcs`), the returned word is `g^(their number)`, and the chain's next
+cell is the cell before times it. -/
+theorem pcs_raw_call (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j A : ℕ}
     (hj : j < lg σ 8) (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
-    Pcs.PcsStatementOut rd
+    ∃ nc : E, Pcs.PcsStatementOut rd
         (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
-        (rawPcs rd σ wP j).2 ∧
-      LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ (A + (rawPcs rd σ wP j).2.length)) := by
+        (wP (pcsArgs rd σ j) [nc]) ∧
+      nc = gen ^ (wP (pcsArgs rd σ j) [nc]).length ∧
+      LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ A * nc) := by
   have hT := total_lt MF
   have hR := regions_eq σ
   obtain ⟨s, nc, base, hbl, hl, hcall, hb0, hb1⟩ := MF.rawp j hj
   have hs := belowLog_lt (by omega) MF.pcs hbl
-  have hslot : rawPcsSlot rd σ j = s := rawPcsSlot_eq MF hW hj hs hl
+  have hslot : rawPcsSlot rd σ j = s := rawPcsSlot_eq MF hW hj (by omega) hl
   rw [loadHolds_gen_pow_iff, Nat.add_zero] at hb0
   rw [loadHolds_gen_pow_iff] at hb1
   rw [loadHolds_unique hb0 hA] at hb1
-  have hrets : rawPcsRets rd σ j = [nc] := by
-    unfold rawPcsRets
-    rw [cellAt_eq_memAt, memAt_of_load hb1, memAt_of_load hA, mul_comm (gen ^ A) nc, mul_assoc,
-      mul_inv_cancel₀ (gen_pow_ne_zero A), mul_one]
-  have hw : (rawPcs rd σ wP j).2 =
-      wP [σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * s), tabsW σ] [nc] := by
-    show wP (pcsArgs rd σ j) (rawPcsRets rd σ j) = _
-    rw [hrets, pcsArgs, hslot]
   have hpre : Pcs.PcsPre rd [σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * s), tabsW σ] := by
     rw [tabsW, word_winTab]; exact Pcs.pcsPre_of_exp MF.win MF.split
   obtain ⟨hr, hout⟩ := cw.pcs _ _ hcall hpre
-  rw [hslot, hw]
-  refine ⟨hout, ?_⟩
   unfold Pcs.pcsRets at hr
-  rw [pow_add, ← (List.cons.inj hr).1]
-  exact hb1
+  refine ⟨nc, ?_, ?_, hb1⟩
+  · rw [pcsArgs, hslot]; exact hout
+  · rw [pcsArgs, hslot]; exact (List.cons.inj hr).1
+
+/-- **The chain `pcs_opened`'s cells are powers of `g`**: cell `j`'s exponent is at most
+`LeanPcs.maxClaimsPerStatement · j`. -/
+theorem opened_pow (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    ∀ j ≤ lg σ 8, ∃ A ≤ LeanPcs.maxClaimsPerStatement * j,
+      LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
+  intro j
+  induction j with
+  | zero => intro _; exact ⟨0, Nat.le_refl _, by rw [pow_zero]; exact MF.opened0⟩
+  | succ j ih =>
+    intro hj
+    obtain ⟨A, hA, hl⟩ := ih (by omega)
+    obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hW cw (by omega) hl
+    have := hout.length.2
+    rw [hnc, ← pow_add] at hnext
+    exact ⟨_, by rw [Nat.mul_succ]; omega, hnext⟩
+
+/-- **Every cell of the chain holds at most `g^PCS_MAX_OPENINGS`**: its exponent is at most the
+last cell's, which `main` range-checks. -/
+theorem opened_le (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    ∀ d j, j + d = lg σ 8 → ∀ A ≤ LeanPcs.maxClaimsPerStatement * j,
+      LoadHolds rd (pcsOpened σ) j (gen ^ A) → A ≤ pcsMaxOpenings := by
+  have h8 := (MF.counts 8 (by simp)).2
+  have hM : LeanPcs.maxClaimsPerStatement ≤ 2 ^ 16 := by decide
+  have hcap : pcsMaxOpenings < 2 ^ 32 := by decide
+  have hsmall : ∀ j ≤ lg σ 8, ∀ A ≤ LeanPcs.maxClaimsPerStatement * j, A < 2 ^ 64 - 1 := by
+    intro j hj A hA
+    have : LeanPcs.maxClaimsPerStatement * j ≤ 2 ^ 16 * 2 ^ 32 := Nat.mul_le_mul hM (by omega)
+    omega
+  intro d
+  induction d with
+  | zero =>
+    intro j hj A hA hl
+    obtain rfl : j = lg σ 8 := by omega
+    obtain ⟨e, he, hN⟩ := MF.openedN
+    rw [gen_pow_inj (hsmall _ le_rfl A hA) (by omega) (loadHolds_unique hl hN)]
+    exact he
+  | succ d ih =>
+    intro j hj A hA hl
+    obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hW cw (by omega) hl
+    have := hout.length.2
+    rw [hnc, ← pow_add] at hnext
+    have := ih (j + 1) (by omega) _ (by rw [Nat.mul_succ]; omega) hnext
+    omega
+
+/-- **A raw leanPCS statement's check, given the chain's cell before it**: the three cells at its
+slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
+`CalleesWC.pcs` at the words `rawPcs` reads: the call's returned word is `g` to the difference of
+the exponents of the chain's cells), and the chain's next cell counts its claims in. -/
+theorem pcs_raw_step (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j A : ℕ}
+    (hj : j < lg σ 8) (hAle : A ≤ LeanPcs.maxClaimsPerStatement * j)
+    (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
+    Pcs.PcsStatementOut rd
+        (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
+        (rawPcs rd σ wP j).2 ∧
+      LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ (A + (rawPcs rd σ wP j).2.length)) := by
+  obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hW cw hj hA
+  have hlen := hout.length.2
+  have hnext' := hnext
+  rw [hnc, ← pow_add] at hnext'
+  have hcap : pcsMaxOpenings < 2 ^ 34 := by decide
+  have h0 := opened_le MF hW cw (lg σ 8 - j) j (by omega) A hAle hA
+  have h1 := opened_le MF hW cw (lg σ 8 - (j + 1)) (j + 1) (by omega) _
+    (by rw [Nat.mul_succ]; omega) hnext'
+  have hrets : rawPcsRets rd σ j = [nc] := by
+    unfold rawPcsRets
+    rw [cellAt_eq_memAt, memAt_of_load hnext', memAt_of_load hA, gLog_gen_pow (by omega),
+      gLog_gen_pow (by omega), Nat.add_sub_cancel_left, ← hnc]
+  have hw : (rawPcs rd σ wP j).2 = wP (pcsArgs rd σ j) [nc] := by
+    show wP (pcsArgs rd σ j) (rawPcsRets rd σ j) = _
+    rw [hrets]
+  rw [hw]
+  exact ⟨hout, hnext'⟩
 
 /-- The claims the raw leanPCS statements before the `j`-th open. -/
 noncomputable def openedBefore (rd : Reader) (σ : Val)
@@ -654,17 +721,22 @@ theorem openedBefore_succ (j : ℕ) :
 
 /-- **The chain `pcs_opened`**: its cell `j` holds `g^(the claims opened before statement j)`. -/
 theorem opened_eq (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
-    ∀ j ≤ lg σ 8, LoadHolds rd (pcsOpened σ) j (gen ^ openedBefore rd σ wP j) := by
+    ∀ j ≤ lg σ 8, openedBefore rd σ wP j ≤ LeanPcs.maxClaimsPerStatement * j ∧
+      LoadHolds rd (pcsOpened σ) j (gen ^ openedBefore rd σ wP j) := by
   intro j
   induction j with
   | zero =>
     intro _
     have := MF.opened0
-    rwa [show openedBefore rd σ wP 0 = 0 by simp [openedBefore], pow_zero]
+    rw [show openedBefore rd σ wP 0 = 0 by simp [openedBefore], pow_zero]
+    exact ⟨Nat.le_refl _, this⟩
   | succ j ih =>
     intro hj
+    obtain ⟨hle, hl⟩ := ih (by omega)
+    obtain ⟨hout, hnext⟩ := pcs_raw_step MF hW cw (by omega) hle hl
+    have := hout.length.2
     rw [openedBefore_succ]
-    exact (pcs_raw_step MF hW cw (by omega) (ih (by omega))).2
+    exact ⟨by rw [Nat.mul_succ]; omega, hnext⟩
 
 /-- **Every raw leanPCS statement's check**: the cells at its slot hold the statement of its
 claims, every opening accepted. -/
@@ -673,7 +745,8 @@ theorem pcs_raw_out (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) 
     Pcs.PcsStatementOut rd
       (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
       (rawPcs rd σ wP j).2 :=
-  (pcs_raw_step MF hW cw hj (opened_eq MF hW cw j (by omega))).1
+  (pcs_raw_step MF hW cw hj (opened_eq MF hW cw j (by omega)).1
+    (opened_eq MF hW cw j (by omega)).2).1
 
 /-- **Every raw leanPCS statement is the statement of its claims, each opening accepted.** -/
 theorem pcs_raw_verify (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
@@ -690,31 +763,14 @@ theorem pcs_raw_verify (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV w
 `g^(their number)`, and `main` range-checks it. -/
 theorem raw_pcs_capped (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
     RawPcsCapped pcsMaxOpenings (decWit σ rd wX wS wP wD wV wA) := by
-  obtain ⟨e, he, hN⟩ := MF.openedN
-  have h8 := (MF.counts 8 (by simp)).2
-  have hle : ∀ j ≤ lg σ 8, openedBefore rd σ wP j ≤ LeanPcs.maxClaimsPerStatement * j := by
-    intro j
-    induction j with
-    | zero => intro _; simp [openedBefore]
-    | succ j ih =>
-      intro hj
-      have := (pcs_raw_out MF hW cw (show j < lg σ 8 by omega)).length.2
-      have := ih (by omega)
-      rw [openedBefore_succ, Nat.mul_succ]
-      omega
-  have hM : LeanPcs.maxClaimsPerStatement * lg σ 8 ≤ 2 ^ 16 * 2 ^ 32 :=
-    Nat.mul_le_mul (by decide) (by omega)
-  have hcap : pcsMaxOpenings < 2 ^ 32 := by decide
-  have hsum := gen_pow_inj (a := openedBefore rd σ wP (lg σ 8)) (b := e)
-    (by have := hle _ le_rfl; omega) (by omega)
-    (loadHolds_unique (opened_eq MF hW cw (lg σ 8) le_rfl) hN)
+  obtain ⟨hle, hl⟩ := opened_eq MF hW cw (lg σ 8) le_rfl
   have e1 : ((decWit σ rd wX wS wP wD wV wA).pcsStatements.map (·.2.length)).sum =
       openedBefore rd σ wP (lg σ 8) := by
     show (((List.range (nRawP σ)).map (rawPcs rd σ wP)).map (·.2.length)).sum = _
-    rw [nRawP_eq, List.map_map]
+    rw [nRawP_eq, List.map_map, openedBefore]
     rfl
-  rw [RawPcsCapped, e1, hsum]
-  exact he
+  rw [RawPcsCapped, e1]
+  exact opened_le MF hW cw 0 (lg σ 8) (Nat.add_zero _) _ hle hl
 
 include hK
 

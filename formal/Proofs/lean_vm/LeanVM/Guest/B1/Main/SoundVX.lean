@@ -170,6 +170,120 @@ theorem main_world (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (cor
   obtain ⟨rx, rs, rp, hrx, hrs, hrp⟩ := raw_slots MF
   exact ⟨MF, Kr, rx, rs, rp, hK, writers MF hK hrx hrs hrp⟩
 
+/-- **The decoded DA digest is held** (`DaDigestHeld`, from `da_rel`). -/
+theorem da_held {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+    {wP : List E → List E → List (Bytes × Proof)}
+    {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ) :
+    DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
+  obtain ⟨hsome, hnone⟩ := da_rel MF cw
+  unfold DaDigestHeld
+  cases hd : (decWit σ rd wX wS wP wD wV wA).daMatrix with
+  | none => exact hnone hd
+  | some p => exact hsome p.1 p.2 hd
+
+/-- **Every decoded child is proven** (`ChildrenProven`, from `kid_sub`). -/
+theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+    {wP : List E → List E → List (Bytes × Proof)}
+    {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
+    (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
+    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ Kr) (LXS σ) (LSS σ) (LPS σ)
+      (slOf σ Kr rx rs rp))
+    (hpad : PcsPadZero rd σ) :
+    ChildrenProven bytecode (decIv σ) (decWit σ rd wX wS wP wD wV wA) := by
+  intro ch hch
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hch
+  rw [List.mem_range, nKids_eq] at hc
+  rw [decKid_statement]
+  exact (kid_sub cw MF hK hW hpad hc).2.2
+
+/-- **The decoded deferred claim batches the decoded children's** (`DeferredClaimBatched`): the
+leaf's zero point, or the batching of the children's claims (`aggregate_claims`' contract). -/
+theorem deferred_batched {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
+    {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+    {wP : List E → List E → List (Bytes × Proof)}
+    {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
+    (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
+    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ Kr) (LXS σ) (LSS σ) (LPS σ)
+      (slOf σ Kr rx rs rp))
+    (hpad : PcsPadZero rd σ) :
+    DeferredClaimBatched bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
+  have hlog := log2_bytecode hbl
+  rw [deferredClaimBatched_iff]
+  by_cases h6 : lg σ 9 = 0
+  · have hnil : (decWit σ rd wX wS wP wD wV wA).children = [] := by
+      show (List.range (nKids σ)).map _ = []
+      rw [nKids_eq, h6]; rfl
+    rw [ite_pos' hnil]
+    show (deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)).bytecodePoint = _
+    rw [hlog]
+    unfold deferOfCells
+    simp only
+    apply List.ext_getElem (by simp [length_readCells, bytecodeVars])
+    intro i h1 h2
+    simp only [List.getElem_take, List.getElem_replicate]
+    simp only [List.length_replicate] at h2
+    simp only [readCells, List.getElem_map, List.getElem_range]
+    exact memAt_of_load (MF.leaf h6 i (by simp [bytecodeVars] at h2; omega))
+  · have hne : (decWit σ rd wX wS wP wD wV wA).children ≠ [] := by
+      show (List.range (nKids σ)).map _ ≠ []
+      rw [nKids_eq]
+      simp only [ne_eq, List.map_eq_nil_iff, List.range_eq_nil]
+      exact h6
+    rw [ite_neg' hne]
+    obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ (MF.agg h6) (lg σ 9) (by omega) MF.kids.2 MF.kids.1
+    have hdef : (decStmt σ rd).deferredClaim = out := by
+      show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
+      rw [readCells_of_readsAt hor (by simp [BytecodeClaim.toWords, hol, bytecodeVars]),
+        deferOfCells_of hol]
+    have hch : (decWit σ rd wX wS wP wD wV wA).children = (List.range (lg σ 9)).map (decKid rd σ wV) := by
+      show (List.range (nKids σ)).map _ = _
+      rw [nKids_eq]
+    rw [hdef]
+    have hcs : (decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ) =
+        ((List.range (lg σ 9)).map (decKid rd σ wV)).map fun c ↦
+          ⟨statementDigest (decIv σ) c.statement, c.freshClaim, c.statement.deferredClaim⟩ := by
+      unfold NodeWitness.childClaims
+      rw [hch]
+    have hcore : Batch.batchCore ((decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ))
+        (decWit σ rd wX wS wP wD wV wA).batchingHints = some out := by
+      rw [hcs]
+      refine hb _ (by simp) fun c hc => ?_
+      simp only [List.length_map, List.length_range] at hc
+      simp only [List.getElem_map, List.getElem_range]
+      obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hW hpad hc
+      have k := hK c hc
+      have hkd := kid_digest MF hK hW hpad hc
+      simp only [digestCells, List.cons.injEq, and_true] at hkd
+      refine ⟨hfl, ?_, ?_, ?_, hfr, ?_⟩
+      · show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
+        exact deferOfCells_point (length_readCells _ _ _)
+      · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c)
+          (digestHalves (statementDigest (decIv σ) (kidStmt rd σ c))).1
+        rw [← hkd.1]; exact k.pi0
+      · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1)
+          (digestHalves (statementDigest (decIv σ) (kidStmt rd σ c))).2
+        rw [← hkd.2]; exact k.pi1
+      · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).toWords
+        rw [readCells_of_readsAt k.defreads k.deflen, deferOfCells_cells k.deflen]
+        exact k.defreads
+    refine ⟨⟨?_, ?_, ?_⟩, hcore⟩
+    · rw [hcs]
+      simp only [List.length_map, List.length_range]
+      exact MF.kids.2
+    · rw [hlog, ← Batch.batch_point_length hcore, hol]
+    · rw [hcs]
+      intro c hc
+      obtain ⟨ch, hch', rfl⟩ := List.mem_map.mp hc
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hch'
+      rw [List.mem_range] at hi
+      have hv := (kid_sub cw MF hK hW hpad hi).2.2
+      refine ⟨verifyDeferred_shaped hv, ?_⟩
+      show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * i)) 24)).bytecodePoint.length = _
+      rw [deferOfCells_point (length_readCells _ _ _), hlog]
+
 /-- **`main`, soundly, its witness decoded, under a call relation `C`** that unfolds and lies
 below `coreProgram.Rel`, given the callees' contracts on `C`'s calls: the witness holds the
 statement, given the claim lists' statements and the zero padding lanes of the leanPCS entries the
@@ -190,97 +304,13 @@ theorem main_sound_C {bytecode : List K}
   obtain ⟨MF, Kr, rx, rs, rp, hK, hW⟩ := main_world hm hCu hle hcld hccl
     (fun _ h => ⟨_, _, cw.xmss _ h⟩) (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
   have hown := own_digest MF hpad
-  have hlog := log2_bytecode hbl
   -- the statement's digest
   have hdig : statementDigest (decIv σ) (decStmt σ rd) = D := by
     apply digestCells_inj
     rw [← hown, loadHolds_unique MF.pub.1 hp0, loadHolds_unique MF.pub.2 hp1]
     rfl
-  refine ⟨hdig, NodeRelation.intro (signatures_held MF hK hW hm cw) (pcs_held MF hK hW cw) ?_ ?_
-    (deferredClaimBatched_iff.mpr ?_)⟩
-  · -- the DA digest
-    obtain ⟨hsome, hnone⟩ := da_rel MF cw
-    unfold DaDigestHeld
-    cases hd : (decWit σ rd wX wS wP wD wV wA).daMatrix with
-    | none => exact hnone hd
-    | some p => exact hsome p.1 p.2 hd
-  · -- the children
-    intro ch hch
-    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hch
-    rw [List.mem_range, nKids_eq] at hc
-    exact (kid_sub cw MF hK hW hpad hc).2.2
-  · -- the deferred claim
-    by_cases h6 : lg σ 9 = 0
-    · have hnil : (decWit σ rd wX wS wP wD wV wA).children = [] := by
-        show (List.range (nKids σ)).map _ = []
-        rw [nKids_eq, h6]; rfl
-      rw [ite_pos' hnil]
-      show (deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)).bytecodePoint = _
-      rw [hlog]
-      unfold deferOfCells
-      simp only
-      apply List.ext_getElem (by simp [length_readCells, bytecodeVars])
-      intro i h1 h2
-      simp only [List.getElem_take, List.getElem_replicate]
-      simp only [List.length_replicate] at h2
-      simp only [readCells, List.getElem_map, List.getElem_range]
-      exact memAt_of_load (MF.leaf h6 i (by simp [bytecodeVars] at h2; omega))
-    · have hne : (decWit σ rd wX wS wP wD wV wA).children ≠ [] := by
-        show (List.range (nKids σ)).map _ ≠ []
-        rw [nKids_eq]
-        simp only [ne_eq, List.map_eq_nil_iff, List.range_eq_nil]
-        exact h6
-      rw [ite_neg' hne]
-      obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ (MF.agg h6) (lg σ 9) (by omega) MF.kids.2 MF.kids.1
-      have hdef : (decStmt σ rd).deferredClaim = out := by
-        show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
-        rw [readCells_of_readsAt hor (by simp [BytecodeClaim.toWords, hol, bytecodeVars]),
-          deferOfCells_of hol]
-      have hch : (decWit σ rd wX wS wP wD wV wA).children = (List.range (lg σ 9)).map (decKid rd σ wV) := by
-        show (List.range (nKids σ)).map _ = _
-        rw [nKids_eq]
-      rw [hdef]
-      have hcs : (decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ) =
-          ((List.range (lg σ 9)).map (decKid rd σ wV)).map fun c ↦
-            ⟨statementDigest (decIv σ) c.statement, c.freshClaim, c.statement.deferredClaim⟩ := by
-        unfold NodeWitness.childClaims
-        rw [hch]
-      have hcore : Batch.batchCore ((decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ))
-          (decWit σ rd wX wS wP wD wV wA).batchingHints = some out := by
-        rw [hcs]
-        refine hb _ (by simp) fun c hc => ?_
-        simp only [List.length_map, List.length_range] at hc
-        simp only [List.getElem_map, List.getElem_range]
-        obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hW hpad hc
-        have k := hK c hc
-        have hkd := kid_digest MF hK hW hpad hc
-        simp only [digestCells, List.cons.injEq, and_true] at hkd
-        refine ⟨hfl, ?_, ?_, ?_, hfr, ?_⟩
-        · show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
-          exact deferOfCells_point (length_readCells _ _ _)
-        · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c)
-            (digestHalves (statementDigest (decIv σ) (kidStmt rd σ c))).1
-          rw [← hkd.1]; exact k.pi0
-        · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1)
-            (digestHalves (statementDigest (decIv σ) (kidStmt rd σ c))).2
-          rw [← hkd.2]; exact k.pi1
-        · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).toWords
-          rw [readCells_of_readsAt k.defreads k.deflen, deferOfCells_cells k.deflen]
-          exact k.defreads
-      refine ⟨⟨?_, ?_, ?_⟩, hcore⟩
-      · rw [hcs]
-        simp only [List.length_map, List.length_range]
-        exact MF.kids.2
-      · rw [hlog, ← Batch.batch_point_length hcore, hol]
-      · rw [hcs]
-        intro c hc
-        obtain ⟨ch, hch', rfl⟩ := List.mem_map.mp hc
-        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hch'
-        rw [List.mem_range] at hi
-        have hv := (kid_sub cw MF hK hW hpad hi).2.2
-        refine ⟨verifyDeferred_shaped hv, ?_⟩
-        show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * i)) 24)).bytecodePoint.length = _
-        rw [deferOfCells_point (length_readCells _ _ _), hlog]
+  exact ⟨hdig, NodeRelation.intro (signatures_held MF hK hW hm cw) (pcs_held MF hK hW cw)
+    (da_held cw MF) (children_proven cw MF hK hW hpad) (deferred_batched hbl cw MF hK hW hpad)⟩
 
 /-- **`main` caps the node's raw leanPCS openings**: the claims of the decoded witness's raw
 statements are together at most `PCS_MAX_OPENINGS`, under `main_sound_C`'s hypotheses on the

@@ -362,10 +362,10 @@ call's returned word multiplied in, and `main` asserts its last cell's log at mo
 def pcsOpened (σ : Val) : E := σ (.n (val% «main» "pcs_opened"))
 
 /-- **What the raw leanPCS statement `j`'s call returns**: the word `main` multiplies into its
-chain, the quotient of the chain's cells `j + 1` and `j` (`Pcs.pcsRets`: `g^k` for its `k`
-claims). -/
+chain, `g^k` for its `k` claims (`Pcs.pcsRets`), `k` the difference of the exponents of the chain's
+cells `j + 1` and `j`. -/
 noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
-  [cellAt rd (pcsOpened σ) (j + 1) * (cellAt rd (pcsOpened σ) j)⁻¹]
+  [gen ^ (gLog (cellAt rd (pcsOpened σ) (j + 1)) - gLog (cellAt rd (pcsOpened σ) j))]
 
 /-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
 together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its chain
