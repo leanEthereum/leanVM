@@ -67,10 +67,10 @@ theorem e903_cov :
   heavy_decide
 
 /-- `w903`: the null buffer's stop, `n < 2`, to `c910X0`. -/
-theorem w903_ok : w903.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w903.S2 lim0 = true ∧
-    writesWithin w903.S2 [(0, 8, 1576)] = true := by
+theorem w903_ok : w903.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w903.S1 lim0 = true ∧
+    writesWithin w903.S1 [(0, 8, 1576)] = true := by
   heavy_decide
-theorem e910 : edgeOkF 18 σ910 c903 c910X0 8 w903.S2 lim0 = true := by heavy_decide
+theorem e910 : edgeOkF 18 σ910 c903 c910X0 8 w903.S1 lim0 = true := by heavy_decide
 theorem e910_cov : (c903.dirty ++ lim0).all (covered σ910 [] c903 c910X0) = true := by
   heavy_decide
 
