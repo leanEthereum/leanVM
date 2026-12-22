@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.StandardTablesLoop
-public import ProverAsm.Contract.Commit.Standard
+public import ProverAsm.Commit.X64.StandardFrob
 
 /-!
 # `standard`'s contract, from its parts
@@ -11,10 +11,8 @@ public import ProverAsm.Contract.Commit.Standard
 (`tables_loop`), `epilogue_ok`. `standard_spec`: `StandardSpec` from it.
 
 What is taken as hypotheses: the callees' contracts (`malloc`, `memcpy`, `memset` and `F64::inv` with `Sc` bytes of
-stack, `free` with the entry's), and that `FROBENIUS`'s bytes as the statement states them (`frobeniusBytes`, which
-`rodata.sh --check` compares with the assembly's data) are the words `F64::inv`'s contract reads (`FrobWords`, a
-closed fact about two lists). The rest of the entry's facts (`EntryFacts`) come from `StandardPre`
-(`entryFacts_of_pre`).
+stack, `free` with the entry's). The entry's facts (`EntryFacts`) come from `StandardPre` (`entryFacts_of_pre`),
+`FROBENIUS`'s words from its bytes (`frobeniusAt_of_bytes`).
 -/
 
 namespace ProverAsm.Commit.X64.Standard
@@ -32,17 +30,13 @@ entry, as the System V ABI has them, and `FROBENIUS` (`FrobEntry`). -/
 def EntryFacts (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ FrobEntry σ S m
 
-/-- **`FROBENIUS`'s bytes are its words**: memory holding the statement's `frobeniusBytes` at `a` holds there the
-three tables of words `F64::inv`'s contract reads (`FrobeniusAt`). -/
-def FrobWords : Prop := ∀ (d : DataMem) (a : BitVec 64),
-  BytesAt d a ProverAsm.Statement.Commit.X64.frobeniusBytes → FrobeniusAt d a
-
 /-- **The entry's facts from `StandardPre`**: its direction flag and RSP's alignment, and `FROBENIUS` at its label,
-off the stack, none of the runtime's and apart from the result (`StandardPre.frob`), its words by `FrobWords`. -/
-theorem entryFacts_of_pre (hw : FrobWords) {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m : MachineData}
+off the stack, none of the runtime's and apart from the result (`StandardPre.frob`), its words from its bytes
+(`frobeniusAt_of_bytes`). -/
+theorem entryFacts_of_pre {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m : MachineData}
     (h : StandardPre rt S σ dim m) : EntryFacts σ S m := by
   obtain ⟨hb, hbuf, hown, hap⟩ := ProverAsm.Contract.Commit.Standard.StandardPre.frob h
-  exact ⟨h.1, h.2.1, hw _ _ hb, hbuf, hown, hap⟩
+  exact ⟨h.1, h.2.1, frobeniusAt_of_bytes hb, hbuf, hown, hap⟩
 
 variable [Host]
 
@@ -90,13 +84,12 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`standard`'s contract**, from the callees' contracts and `FROBENIUS`'s words (`FrobWords`). -/
+/-- **`standard`'s contract**, from the callees' contracts. -/
 theorem standard_spec (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
     (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
-    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) (hw : FrobWords) :
-    StandardSpec rt S := by
+    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpec rt S := by
   intro σ dim m hpre
-  obtain ⟨hdf, hal, hf⟩ := entryFacts_of_pre hw hpre
+  obtain ⟨hdf, hal, hf⟩ := entryFacts_of_pre hpre
   exact standard_run hp ⟨StdPre.of_pre hpre, hdf, hal, by omega⟩ hSc hSi hmal hmc hms hinv hfree hf
 
 end
