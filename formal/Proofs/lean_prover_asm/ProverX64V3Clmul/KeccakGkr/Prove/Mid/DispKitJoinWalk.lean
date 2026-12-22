@@ -33,7 +33,7 @@ def j0Ok (pR : Reg64) (kr : List Reg64) (cl : Nat) : List Leaf → Bool
   | [lf] => decide (lf.conds = []) && decide (lf.stop = .at cl) &&
       decide (lf.S.reg .rax = some (.load 0 256 8)) &&
       decide (lf.S.reg .rdx = some (.lit 9223372036854775808)) && decide (lf.S.mem = []) &&
-      keepsAll lf.S (.rsp :: pR :: kr)
+      decide (lf.S.reg pR = some (.ptr 0 0)) && keepsAll lf.S (.rsp :: kr)
   | _ => false
 
 /-- **The `CLOSED` loop's way out**, at `un`: `entry` written with `CLOSED`, nothing else; RSP,
@@ -41,7 +41,7 @@ def j0Ok (pR : Reg64) (kr : List Reg64) (cl : Nat) : List Leaf → Bool
 def closeGood (pR : Reg64) (kr : List Reg64) (un : Nat) (lf : Leaf) : Bool :=
   decide (lf.stop = .at un) &&
     decide (lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .rdx)⟩]) && writesIn [0] lf.S &&
-    keepsAll lf.S (.rsp :: pR :: kr)
+    decide (lf.S.reg pR = some (.ptr 0 0)) && keepsAll lf.S (.rsp :: kr)
 
 /-- The locks' release's state: the frame, `IN_TASK` (aliased by the frame word at `itO`), the
 `Pool` (`pR`, and the frame word at `lockO` its dispatch lock), `GLOBAL_PANIC_COUNT`. -/
@@ -206,7 +206,7 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     | [], h' => simp [j0Ok] at h'
     | _ :: _ :: _, h' => simp [j0Ok] at h'
   simp only [j0Ok, Bool.and_eq_true, decide_eq_true_eq] at okJ
-  obtain ⟨⟨⟨⟨⟨-, hstJ⟩, hraxJ⟩, hrdxJ⟩, hmemJ⟩, hkJ⟩ := okJ
+  obtain ⟨⟨⟨⟨⟨⟨-, hstJ⟩, hraxJ⟩, hrdxJ⟩, hmemJ⟩, hpJ⟩, hkJ⟩ := okJ
   refine walk_cases hp hJ (hwfP st.data rfl) (fun lf' hlf ↦ by
       rw [List.mem_singleton] at hlf; subst hlf; rw [hstJ]; trivial) hpc
     (hmP st.data hpR) fun lf' hlf st4 h4 ↦ ?_
@@ -215,8 +215,14 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
   obtain ⟨hm4, -, hpc4⟩ := h4
   rw [hstJ] at hpc4
   have hd4 : st4.data.dmem = st.data.dmem := hm4.dmem_eq_ro (hwfP st.data rfl) hmemJ
-  have kp4 : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st4.data r = reg st.data r :=
-    fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hkJ hr
+  have hpR4 : reg st4.data pR = p := (hm4.regs _ _ hpJ).trans (by
+    show p + BitVec.ofInt 64 0 = p; rw [ProverX64V3Clmul.Trace.add_ofInt_zero])
+  have kp4 : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st4.data r = reg st.data r := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hkJ (by simp)
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact hpR4.trans hpR.symm
+    · exact reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hkJ (List.mem_cons_of_mem _ hr)
   set env4 := Env.ofMachine st4.data [(p, poolBytes)] with henv4
   have hL : ∀ {o v : Nat}, WordAt st.data.dmem (p + BitVec.ofNat 64 o) 8 v →
       env4.load 0 o 8 = BitVec.ofNat 64 v := fun hw ↦
@@ -231,15 +237,21 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     rcases hcc with rfl | rfl
     · exact cCas_eval hrax4 (hL hJ2.entry)
     · exact cExitJ_eval hrax4 hrdx4 (hL hJ2.exited)
-  have hpR4 : reg st4.data pR = p := (kp4 pR (by simp)).trans hpR
   have hwf4 := hwfP st4.data hd4
   refine walk_cases hp hC hwf4 (leavesOk_retOk okC) hpc4 (hmP st4.data hpR4) fun lf hlf st5 h5 ↦ ?_
   obtain ⟨hm5, hcs5, hpc5⟩ := h5
   have hg := leaf_good okC hbadC hlf hcs5
   simp only [closeGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨hst5, hmem5⟩, hwi5⟩, hk5⟩ := hg
+  obtain ⟨⟨⟨⟨hst5, hmem5⟩, hwi5⟩, hp5⟩, hk5⟩ := hg
   rw [hst5] at hpc5
-  refine .done _ ⟨hpc5, fun r hr ↦ (reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hk5 hr).trans (kp4 r hr),
+  have kp5 : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st5.data r = reg st4.data r := fun r hr ↦ by
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hk5 (by simp)
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact ((hm5.regs _ _ hp5).trans (by
+        show p + BitVec.ofInt 64 0 = p; rw [ProverX64V3Clmul.Trace.add_ofInt_zero])).trans hpR4.symm
+    · exact reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hk5 (List.mem_cons_of_mem _ hr)
+  refine .done _ ⟨hpc5, fun r hr ↦ (kp5 r hr).trans (kp4 r hr),
     (hm5.df.trans hm4.df), fun q hq ↦ hm5.kept_ro hwf4 q (by
       show (st4.data.dmem.get? q).isSome; rw [hd4]; exact hq), fun q hq ↦ ?_, fun i hi hi' ↦ ?_⟩
   · rw [get?_of_unwritten hm5 hwf4 hwi5 fun r hr b sz hb hin ↦ by

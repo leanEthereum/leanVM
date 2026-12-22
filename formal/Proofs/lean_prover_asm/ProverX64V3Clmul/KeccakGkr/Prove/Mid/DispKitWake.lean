@@ -41,7 +41,8 @@ def setupOk (R : WakeRegs) (pR lim : Reg64) (kr : List Reg64) (sysR : Bool) (hea
   | [lf] => decide (lf.conds = []) && decide (lf.stop = .at head) &&
       decide (lf.S.reg R.ctr = some (.lit 0)) && decide (lf.S.reg R.wp = some (.load 0 576 8)) &&
       decide (lf.S.reg R.lim = some (.bin .add .W64 (.lit 18446744073709551592) (.reg lim))) &&
-      decide (lf.S.mem = []) && keepsAll lf.S (.rsp :: pR :: kr) &&
+      decide (lf.S.mem = []) && decide (lf.S.reg pR = some (.ptr 0 0)) &&
+      keepsAll lf.S (.rsp :: kr) &&
       (!sysR || decide (lf.S.reg R.sys = some (.label "syscall")))
   | _ => false
 
@@ -272,7 +273,7 @@ theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g 
     | [], h' => simp [setupOk] at h'
     | _ :: _ :: _, h' => simp [setupOk] at h'
   simp only [setupOk, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true'] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨-, hstop⟩, hctr⟩, hwp⟩, hlim⟩, hmem⟩, hkeep⟩, hsys'⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hstop⟩, hctr⟩, hwp⟩, hlim⟩, hmem⟩, hpS⟩, hkeep⟩, hsys'⟩ := hok
   refine walk_cases hp hw hwf (fun lf' hlf ↦ by
       rw [List.mem_singleton] at hlf; subst hlf; rw [hstop]; trivial) h.pc hm0
     fun lf' hlf st' h' ↦ ?_
@@ -281,13 +282,15 @@ theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g 
   obtain ⟨hm', -, hpc'⟩ := h'
   rw [hstop] at hpc'
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
-  have kp : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st'.data r = reg st.data r :=
+  have kp : ∀ r ∈ Reg64.rsp :: kr, reg st'.data r = reg st.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
+  have hpR' : reg st'.data pR = c.X.p := (hm'.regs _ _ hpS).trans (by
+    show c.X.p + BitVec.ofInt 64 0 = c.X.p; rw [ProverX64V3Clmul.Trace.add_ofInt_zero])
   have h24 : 24 * c.X.T < 2 ^ 64 := ProverX64V3Clmul.Runtime.mul24_lt (by
     have := (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)
   refine .done _ ⟨hpc', (kp .rsp (by simp)).trans h.rsp, hm'.df.trans h.df,
-    (kp pR (by simp)).trans h.pool, hm'.regs _ _ hctr, ?_, ?_, fun hs ↦ ?_,
-    fun r hr ↦ (kp r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans (h.kept r hr), hd⟩
+    hpR', hm'.regs _ _ hctr, ?_, ?_, fun hs ↦ ?_,
+    fun r hr ↦ (kp r (List.mem_cons_of_mem _ hr)).trans (h.kept r hr), hd⟩
   · refine (hm'.regs _ _ hlim).trans ?_
     show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) (reg st.data lim) = _
     rw [h.lim, ProverX64V3Clmul.Trace.add_apply]
