@@ -23,6 +23,8 @@ inlined); each window of the height streamed (`memcpy` of the unaligned head, `v
 
 namespace ProverAsm.Contract.Layout.FillJobArith
 
+open ProverAsm.Contract.Layout
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
@@ -58,7 +60,7 @@ def FrameAt (isXor : Bool) (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineDa
 
 /-- **`Arith`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece, for both tables. -/
 def ArithBlockSpec [Host] [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed code k → ∀ isXor, FillBlockSpec rt S (.arith isXor) k arithHd arithTl frameSize bufOff keep (FrameAt isXor)
+  ∀ k, Placed code k → ∀ isXor, ProverAsm.Contract.Layout.FillBlockSpec rt S (.arith isXor) k arithHd arithTl frameSize bufOff keep (FrameAt isXor)
 
 end
 
