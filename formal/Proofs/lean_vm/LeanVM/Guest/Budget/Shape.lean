@@ -33,6 +33,10 @@ shapes in call order (`node`, with the words of its own `HeapBuf`s), and a call 
   checked at `ω`.
 * `Shp.leaf_total_le`, `Shp.loop_total_le`: a leaf's and a loop's words within their bounds, from
   certificates checked counting words. A node's words are its completeness's, callee by callee.
+* `LeafWords`, `LeafWords.ok`, `LeafWords.le`: a leaf's exact words, constant or affine in one
+  argument's exponent, are at most its bound in a shape when its constant and slope are at most
+  its certificate's. A placed completeness bounds its words before a memory exists, by its exact
+  count: this moves that bound to the leaf's.
 
 The module is about any program and reads no data.
 -/
@@ -198,6 +202,122 @@ theorem loopEval_spec {c : Cert} {a e n : ℕ} (h : loopEval c a e = some n) :
         · simp [loopEval] at h
       · simp [loopEval] at h
     · simp [loopEval] at h
+
+/-! ## A leaf's exact words within its certificate's -/
+
+/-- A certificate whose slopes and preconditions all read argument `k`, its preconditions met from
+the exponent `lo` on. -/
+def affAt (c : Cert) (k lo : ℕ) : Bool :=
+  match c with
+  | .stat pre b _ =>
+    pre.all (fun q ↦ Nat.beq q.1 k && preLt q.2 lo) && b.cs.all (fun q ↦ Nat.beq q.1 k)
+  | _ => false
+
+/-- A constant certificate. -/
+def constCert (c : Cert) : Bool :=
+  match c with
+  | .stat pre b _ => pre.isEmpty && b.cs.isEmpty
+  | _ => false
+
+/-- A certificate's constant and the sum of its slopes. -/
+def affOf (c : Cert) : ℕ × ℕ :=
+  match c with
+  | .stat _ b _ => (b.c, (b.cs.map (·.2)).sum)
+  | _ => (0, 0)
+
+theorem preLt_mono {a b b' : ℕ} (h : preLt a b = true) (hb : b ≤ b') : preLt a b' = true := by
+  unfold preLt at h ⊢
+  cases hg : Nat.ble gT a
+  · rw [hg, Bool.cond_false, Nat.blt_eq] at h
+    rw [Bool.cond_false, Nat.blt_eq]
+    omega
+  · rw [hg, Bool.cond_true, Nat.ble_eq] at h
+    rw [Bool.cond_true, Nat.ble_eq]
+    omega
+
+theorem expAt_singleton {k n j : ℕ} (hj : j = k) : expAt [(k, n)] j = some n := by
+  subst hj
+  rw [expAt]
+  show (bif Nat.beq j j then some n else expAt [] j) = some n
+  rw [Nat.beq_refl, Bool.cond_true]
+
+theorem sum_slopes {k n : ℕ} : ∀ (cs : List (ℕ × ℕ)), (∀ q ∈ cs, q.1 = k) →
+    (cs.map fun q ↦ q.2 * (expAt [(k, n)] q.1).getD 0).sum = (cs.map (·.2)).sum * n
+  | [], _ => by simp
+  | q :: cs, h => by
+    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
+      expAt_singleton (h q List.mem_cons_self), Option.getD_some,
+      sum_slopes cs fun p hp ↦ h p (List.mem_cons_of_mem _ hp), Nat.add_mul]
+
+/-- **A leaf affine in one argument**: at the exponent `n` of argument `k`, from `lo` on, its
+bound is its certificate's constant and `n` times its slopes. -/
+theorem leafEval_affAt {c : Cert} {k lo n : ℕ} (h : affAt c k lo = true) (hlo : lo ≤ n)
+    (hn : n < 2 ^ 64 - 1) : leafEval c [(k, n)] = some ((affOf c).1 + (affOf c).2 * n) := by
+  rcases c with _ | ⟨pre, b, ks⟩ | _
+  · simp [affAt] at h
+  · simp only [affAt, Bool.and_eq_true, List.all_eq_true] at h
+    have hpre : ∀ q ∈ pre, q.1 = k ∧ preLt q.2 lo = true := fun q hq ↦
+      ⟨Nat.eq_of_beq_eq_true (h.1 q hq).1, (h.1 q hq).2⟩
+    have hcs : ∀ q ∈ b.cs, q.1 = k := fun q hq ↦ Nat.eq_of_beq_eq_true (h.2 q hq)
+    have key : ∀ (X : Bool) (A : ℕ), X = true → (bif X then some A else none) = some A :=
+      fun X A hX ↦ by rw [hX, Bool.cond_true]
+    rw [leafEval]
+    refine (key _ _ ?_).trans ?_
+    · simp only [Bool.and_eq_true, List.all_eq_true]
+      refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+      · rw [List.mem_singleton.mp hq]; exact Nat.blt_eq.mpr hn
+      · rw [expAt_singleton (hpre q hq).1]; exact preLt_mono (hpre q hq).2 hlo
+      · rw [expAt_singleton (hcs q hq)]; rfl
+    · rw [sum_slopes b.cs hcs]; rfl
+  · simp [affAt] at h
+
+/-- **A constant leaf's bound** is its certificate's constant. -/
+theorem leafEval_const {c : Cert} (h : constCert c = true) : leafEval c [] = some (affOf c).1 := by
+  rcases c with _ | ⟨pre, ⟨B, cs⟩, ks⟩ | _
+  · simp [constCert] at h
+  · simp only [constCert, Bool.and_eq_true, List.isEmpty_iff] at h
+    obtain ⟨rfl, rfl⟩ := h
+    rfl
+  · simp [constCert] at h
+
+/-- **A leaf's exact words**, to compare with its certificate's: the function, the argument its
+count grows with (none for a constant count) from the exponent `lo` on, and the count's constant
+`c` and slope `s`. -/
+structure LeafWords where
+  f : FnId
+  arg : Option ℕ
+  lo : ℕ
+  c : ℕ
+  s : ℕ
+
+/-- The leaf at the exponent `n` of its argument. -/
+def LeafWords.shp (e : LeafWords) (n : ℕ) : Shp :=
+  match e.arg with
+  | some k => .leaf e.f [(k, n)]
+  | none => .leaf e.f []
+
+/-- The exact count is within the certificate's: constant within constant, slope within slope. -/
+def LeafWords.ok (cert : FnId → Cert) (e : LeafWords) : Bool :=
+  match e.arg with
+  | some k => affAt (cert e.f) k e.lo &&
+      (Nat.ble e.c (affOf (cert e.f)).1 && Nat.ble e.s (affOf (cert e.f)).2)
+  | none => constCert (cert e.f) && (Nat.ble e.c (affOf (cert e.f)).1 && Nat.beq e.s 0)
+
+/-- **A leaf's exact words are at most its bound in a shape**, at every exponent from `lo`. -/
+theorem LeafWords.le {cert : FnId → Cert} {e : LeafWords} (h : e.ok cert = true) (α : Bool)
+    (ω : FnId → ℕ) {n : ℕ} (hlo : e.lo ≤ n) (hn : n < 2 ^ 64 - 1) :
+    ∃ v, (e.shp n).eval α cert ω = some v ∧ e.c + e.s * n ≤ v := by
+  rcases e with ⟨f, _ | k, lo, c, s⟩
+  · simp only [LeafWords.ok, Bool.and_eq_true, Nat.ble_eq] at h
+    obtain ⟨hc, hle, hs⟩ := h
+    obtain rfl := Nat.eq_of_beq_eq_true hs
+    refine ⟨_, by rw [LeafWords.shp, Shp.eval]; exact leafEval_const hc, ?_⟩
+    rw [Nat.zero_mul, Nat.add_zero]
+    exact hle
+  · simp only [LeafWords.ok, Bool.and_eq_true, Nat.ble_eq] at h
+    obtain ⟨ha, hle, hs⟩ := h
+    exact ⟨_, by rw [LeafWords.shp, Shp.eval]; exact leafEval_affAt ha hlo hn,
+      Nat.add_le_add hle (Nat.mul_le_mul_right n hs)⟩
 
 section Weight
 

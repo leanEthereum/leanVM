@@ -12,17 +12,18 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Main.MainCChk
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
+public import LeanVM.Guest.B1.Main.Interface
 import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s honest valuation
 
-`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the IV, the exponent table's
-pointer, its `HeapBuf`s, the digests its callees return, the picked DA slot, the leaf's deferred
-value); `mσ rd m` is `mFlatE` evaluated on it (`Fwd.ev`). `main_core`: on a memory defined below
+`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the claims of the raw leanPCS statements, the
+IV, the exponent table's pointer, its `HeapBuf`s, the digests its callees return, the picked DA slot, the leaf's
+deferred value); `mσ rd m` is `mFlatE` evaluated on it (`Fwd.ev`). `main_core`: on a memory defined below
 `M` words (the range checks, `assert_gpow`) holding `main`'s stored and read words (`MainMem`: the
-first and last running counts, the own and the published DA digests, the leaf's deferred claim,
-the header), for counts within their bounds (`MainBounds`), every atom of the executed blocks
+first and last running counts, the first and last cells of the chain of the claims opened, the own and the
+published DA digests, the leaf's deferred claim, the header), for counts within their bounds (`MainBounds`), every atom of the executed blocks
 holds and the words `main` passes to its callees are the honest ones (`MVals`).
 -/
 
@@ -36,7 +37,12 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 
 /-! ## The oracle -/
 
-/-- **What `main`'s oracle supplies.** -/
+/-- **What `main`'s oracle supplies.** The counts: the declared claims of each list (`nlx`, `nls`, `npc`), its
+duplicate slots (`nxd`, `nsd`, `npd`), the raw signatures and raw leanPCS statements (`nrx`, `nrs`, `nrp`), the
+children (`nc`), the direct DA check (`nd`); `opened` is the claims of the raw leanPCS statements together. The
+pointers: `a77`, `a80`, `aPc` the three claim tables, `a117` the coverage table, `aOp` the chain of the claims
+opened, `aDa` the DA digests, `a394`, `a400`, `a406` the children's statements' digests, fresh and carried claims,
+`a409` the running counts, `a417` the deferred claim. -/
 structure MainIn where
   nlx : ℕ
   nxd : ℕ
@@ -44,14 +50,20 @@ structure MainIn where
   nls : ℕ
   nsd : ℕ
   nrs : ℕ
+  npc : ℕ
+  npd : ℕ
+  nrp : ℕ
   nc : ℕ
   nd : ℕ
   pick : ℕ
+  opened : ℕ
   iv : Digest256
   et : E
   a77 : E
   a80 : E
+  aPc : E
   a117 : E
+  aOp : E
   aDa : E
   a394 : E
   a400 : E
@@ -60,6 +72,7 @@ structure MainIn where
   a417 : E
   xd : Digest256
   sd : Digest256
+  pd : Digest256
   sdg : Digest256
   daR : List E
   dap : Digest256
@@ -69,16 +82,29 @@ structure MainIn where
 def MainIn.tabsW (m : MainIn) : E := m.et * word 133823759239872512 0
 
 /-- The counts of `meta`. -/
-def MainIn.cnt (m : MainIn) : List ℕ := [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.nrs, m.nc, m.nd]
+def MainIn.cnt (m : MainIn) : List ℕ :=
+  [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.nrs, m.npc, m.npd, m.nrp, m.nc, m.nd]
 
-/-- The coverage table's slots. -/
-def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
+/-- The coverage table's slots: the three regions'. -/
+def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd) + (m.npc + m.npd)
 
-/-- `main_loop6`'s arguments, its counter `x` first: the children's count, the claim lists'
-pointers and sizes, the claim pools, the DA digests, the IV's halves and the statements' digests. -/
+/-- The leanSPHINCS region of the coverage table. -/
+def MainIn.spCover (m : MainIn) : E := m.a117 * gen ^ (m.nlx + m.nxd)
+
+/-- The leanPCS region of the coverage table. -/
+def MainIn.pcCover (m : MainIn) : E := m.spCover * gen ^ (m.nls + m.nsd)
+
+/-- `main_loop5`'s arguments, its counter `x` first: the raw leanPCS statements' count, the leanPCS region's
+slots and its coverage words, the raw signatures' counts, the leanPCS table, the window table and the chain of the
+claims opened. -/
+def MainIn.lpArgs (m : MainIn) (x : E) : List E :=
+  [x, gen ^ m.nrp, gen ^ (m.npc + m.npd), m.pcCover, gen ^ m.nrx, gen ^ m.nrs, m.aPc, m.tabsW, m.aOp]
+
+/-- `main_loop6`'s arguments, its counter `x` first: the children's count, the running counts, each list's table,
+coverage words and slots, the carried claims, the DA digests, the IV's halves and the statements' digests. -/
 def MainIn.l5Args (m : MainIn) (x : E) : List E :=
-  [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.a117 * gen ^ (m.nlx + m.nxd),
-    gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394]
+  [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.spCover, gen ^ (m.nls + m.nsd),
+    m.aPc, m.pcCover, gen ^ (m.npc + m.npd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394]
 
 /-- `main_loop7`'s arguments, its counter `x` first: the children's count, the statements' digests,
 the IV's halves, the window tables and the fresh claims. -/
@@ -96,15 +122,17 @@ noncomputable def MainIn.ownDa (m : MainIn) : List E :=
 
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
-  if j < 8 then gen ^ m.cnt.getD j 0
-  else if j = 26 then (digestHalves m.iv).1 else if j = 27 then (digestHalves m.iv).2
+  if j < 11 then gen ^ m.cnt.getD j 0
+  else if j = (val% «main» "fiat_shamir_iv[0]") then (digestHalves m.iv).1 else if j = (val% «main» "fiat_shamir_iv[1]") then (digestHalves m.iv).2
+  else if j = (val% «main» "pcs_opened") then m.aOp
   else if j = (val% «main» "g_squares") then m.et
-  else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80
+  else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80 else if j = (val% «main» "pc_table") then m.aPc
   else if j = (val% «main» "xd_0") then (digestHalves m.xd).1 else if j = (val% «main» "xd_1") then (digestHalves m.xd).2
   else if j = (val% «main» "sd_0") then (digestHalves m.sd).1 else if j = (val% «main» "sd_1") then (digestHalves m.sd).2
+  else if j = (val% «main» "pd_0") then (digestHalves m.pd).1 else if j = (val% «main» "pd_1") then (digestHalves m.pd).2
   else if j = (val% «main» "cover") then m.a117
   else if j = (val% «main» "da_digests") then m.aDa
-  else if (val% «main» "root_0") ≤ j ∧ j < (val% «main» "s47.t.s1.i0:top_limb.s1#0") then m.daR.getD (j - (val% «main» "root_0")) 0
+  else if (val% «main» "root_0") ≤ j ∧ j < (val% «main» "s63.t.s1.i0:top_limb.s1#0") then m.daR.getD (j - (val% «main» "root_0")) 0
   else if j = (val% «main» "child_pi") then m.a394 else if j = (val% «main» "child_fresh") then m.a400 else if j = (val% «main» "child_carried") then m.a406
   else if j = (val% «main» "written") then m.a409 else if j = (val% «main» "da_pick") then gen ^ m.pick else if j = (val% «main» "defer_stmt") then m.a417
   else if j = (val% «main» "leaf_value") then m.leaf
@@ -115,7 +143,8 @@ noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
 noncomputable def mσ (rd : Reader) (m : MainIn) : Val := B1.Val.ofArgs (ev rd (mOrc m) [] mFlatE)
 
 /-- The counts' bounds (`assert_gpow`'s, below the `M` words the memory defines, and the range
-checks'), the picked DA slot, the checked claim's cells, its root's cells' zero top limbs. -/
+checks'), the claims of the raw leanPCS statements within the cap, the picked DA slot, the checked claim's
+cells, its root's cells' zero top limbs. -/
 structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   lx : m.nlx < M
   xd : m.nxd < M
@@ -123,18 +152,26 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   ls : m.nls < M
   sd : m.nsd < M
   rs : m.nrs < M
+  pc : m.npc < M
+  pd : m.npd < M
+  rp : m.nrp < M
   nc : m.nc ≤ 32
   nd : m.nd ≤ 1
   total : m.total < M
+  opened : m.opened ≤ pcsMaxOpenings
   pick : m.pick ≤ m.nc
   pickD : m.nd = 1 → m.pick = m.nc
   daR : m.nd = 1 → m.daR.length = 3
   daTop : (m.daR.getD 0 0).limb 2 = 0 ∧ (m.daR.getD 1 0).limb 2 = 0
 
-/-- **The words `main` stores or reads in its buffers and its header.** -/
+/-- **The words `main` stores or reads in its buffers and its header**: the first and last running counts, the
+first and last cells of the chain of the claims opened, the own and the published DA digests, the leaf's deferred
+claim, the header. -/
 structure MainMem (rd : Reader) (m : MainIn) : Prop where
-  w0 : LoadHolds rd m.a409 0 (gen ^ (m.nrx + m.nrs))
+  w0 : LoadHolds rd m.a409 0 (gen ^ (m.nrx + m.nrs + m.nrp))
   wN : LoadHolds rd (m.a409 * gen ^ m.nc) 0 (gen ^ m.total)
+  o0 : LoadHolds rd m.aOp 0 1
+  oN : LoadHolds rd (m.aOp * gen ^ m.nrp) 0 (gen ^ m.opened)
   own : ReadsAt rd (m.aDa * gen ^ (2 * m.nc)) m.ownDa
   dap : ReadsAt rd (m.aDa * gen ^ (2 * m.pick)) (digestCells m.dap)
   leaf : m.nc = 0 → ReadsAt rd m.a417 (List.replicate 23 0 ++ [m.leaf])
@@ -142,13 +179,15 @@ structure MainMem (rd : Reader) (m : MainIn) : Prop where
   h1 : LoadHolds rd gen 0 (digestHalves m.sdg).2
 
 /-- The oracle's values, as `MVals.orc` lists them. -/
-def mOrcIdx : List ℕ := (List.range 8).map ((val% «main» "meta[0]") + ·) ++
-  [(val% «main» "fiat_shamir_iv[0]"), (val% «main» "fiat_shamir_iv[1]"), (val% «main» "g_squares"),
-  (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "xd_0"), (val% «main» "xd_1"),
-  (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "cover"), (val% «main» "da_digests"),
+def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) ++
+  [(val% «main» "fiat_shamir_iv[0]"), (val% «main» "fiat_shamir_iv[1]"), (val% «main» "pcs_opened"), (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "pc_table"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "pd_0"), (val% «main» "pd_1"), (val% «main» "cover"), (val% «main» "da_digests"),
   (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
-/-- **What holds of `main`'s honest valuation.** -/
+/-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
+read: each region's slots and its table's size, the loops' guards (`g0` to `g7`, by loop) and first counters (`c0`
+to `c7`), the coverage regions, the window table at each use, the buffers' sizes, the first running count, the
+addresses of the last running count and of the last cell of the chain of the claims opened, the own and the
+published DA digests and the header. -/
 structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   pre : ∀ a ∈ atomsIn mPre, a.Holds rd σ
   mid : ∀ a ∈ atomsIn mMid, a.Holds rd σ
@@ -158,41 +197,51 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   leaf : m.nc = 0 → ∀ a ∈ atomsIn mLeaf, a.Holds rd σ
   agg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ
   orc : ∀ j ∈ mOrcIdx, σ (.n j) = mOrc m j
-  v40 : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd)
-  v41 : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd)
-  v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total
-  v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd))
-  v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd))
-  g61 : σ (.n (val% «main» "s38#1")) = 1 + gen ^ m.nxd
-  g62 : σ (.n (val% «main» "s38#2")) = 1
-  g64 : σ (.n (val% «main» "s39#1")) = 1 + gen ^ m.nsd
-  g65 : σ (.n (val% «main» "s39#2")) = 1
-  v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd)
-  g377 : σ (.n (val% «main» "s43#1")) = 1 + gen ^ m.nrx
-  g378 : σ (.n (val% «main» "s43#2")) = 1
-  g380 : σ (.n (val% «main» "s44#1")) = 1 + gen ^ m.nrs
-  g381 : σ (.n (val% «main» "s44#2")) = 1
-  w44 : σ (.n (val% «main» "s44#4")) = m.tabsW
-  wDa : σ (.n (val% «main» "s47.t.s0#4")) = m.tabsW
-  v384 : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1))
-  v387 : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc)
-  v389 : σ (.n (val% «main» "s47#1")) = gen ^ m.nd + gen
-  v415 : σ (.n (val% «main» "child_pi_size")) = gen ^ (2 * m.nc)
-  v421 : σ (.n (val% «main» "child_fresh_size")) = gen ^ (24 * m.nc)
-  v427 : σ (.n (val% «main» "child_carried_size")) = gen ^ (24 * m.nc)
-  v430 : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1)
-  v432 : σ (.n (val% «main» "s52#0")) = gen ^ (m.nrx + m.nrs)
-  g434 : σ (.n (val% «main» "s53#1")) = 1 + gen ^ m.nc
-  g435 : σ (.n (val% «main» "s53#2")) = 1
-  g106 : σ (.n (val% «main» "s55#1")) = 1 + gen ^ m.nc
-  g107 : σ (.n (val% «main» "s55#2")) = 1
-  v436 : σ (.n (val% «main» "s54#0")) = m.a409 * gen ^ m.nc
-  v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)
-  v451 : σ (.n (val% «main» "s61#1")) = gen ^ m.nc + 1
-  r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1
-  r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2
-  v480 : σ (.n (val% «main» "s64#0")) = 1
-  v484 : σ (.n (val% «main» "s65#0")) = gen
+  xSlots : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd)
+  sSlots : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd)
+  pSlots : σ (.n (val% «main» "pc_slots_g")) = gen ^ (m.npc + m.npd)
+  total : σ (.n (val% «main» "n_total_g")) = gen ^ m.total
+  xSize : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd))
+  sSize : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd))
+  pSize : σ (.n (val% «main» "pc_table_size")) = gen ^ (pcsCells * (m.npc + m.npd))
+  oSize : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1)
+  g0 : σ (.n (val% «main» "s49#1")) = 1 + gen ^ m.nxd
+  c0 : σ (.n (val% «main» "s49#2")) = 1
+  g1 : σ (.n (val% «main» "s50#1")) = 1 + gen ^ m.nsd
+  c1 : σ (.n (val% «main» "s50#2")) = 1
+  g2 : σ (.n (val% «main» "s51#1")) = 1 + gen ^ m.npd
+  c2 : σ (.n (val% «main» "s51#2")) = 1
+  spCover : σ (.n (val% «main» "sp_cover")) = m.spCover
+  pcCover : σ (.n (val% «main» "pc_cover")) = m.pcCover
+  g3 : σ (.n (val% «main» "s56#1")) = 1 + gen ^ m.nrx
+  c3 : σ (.n (val% «main» "s56#2")) = 1
+  g4 : σ (.n (val% «main» "s57#1")) = 1 + gen ^ m.nrs
+  c4 : σ (.n (val% «main» "s57#2")) = 1
+  tabs4 : σ (.n (val% «main» "s57#4")) = m.tabsW
+  g5 : σ (.n (val% «main» "s59#1")) = 1 + gen ^ m.nrp
+  c5 : σ (.n (val% «main» "s59#2")) = 1
+  tabs5 : σ (.n (val% «main» "s59#4")) = m.tabsW
+  oN : σ (.n (val% «main» "s60#1")) = m.aOp * gen ^ m.nrp
+  tabsDa : σ (.n (val% «main» "root_0~4")) = m.tabsW
+  daSize : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1))
+  ownDa : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc)
+  gDa : σ (.n (val% «main» "s63#1")) = gen ^ m.nd + gen
+  piSize : σ (.n (val% «main» "child_pi_size")) = gen ^ (2 * m.nc)
+  freshSize : σ (.n (val% «main» "child_fresh_size")) = gen ^ (24 * m.nc)
+  carriedSize : σ (.n (val% «main» "child_carried_size")) = gen ^ (24 * m.nc)
+  wSize : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1)
+  w0 : σ (.n (val% «main» "s68#1")) = gen ^ (m.nrx + m.nrs + m.nrp)
+  g6 : σ (.n (val% «main» "s69#1")) = 1 + gen ^ m.nc
+  c6 : σ (.n (val% «main» "s69#2")) = 1
+  wN : σ (.n (val% «main» "s70#0")) = m.a409 * gen ^ m.nc
+  g7 : σ (.n (val% «main» "s71#1")) = 1 + gen ^ m.nc
+  c7 : σ (.n (val% «main» "s71#2")) = 1
+  daPtr : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)
+  gLeaf : σ (.n (val% «main» "s77#1")) = gen ^ m.nc + 1
+  dap0 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1
+  dap1 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2
+  h0 : σ (.n (val% «main» "s80#0")) = 1
+  h1 : σ (.n (val% «main» "s81#0")) = gen
 
 /-! ## Helpers -/
 

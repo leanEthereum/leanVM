@@ -296,23 +296,6 @@ open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Re
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **The predicates on `main`'s callees' trees**: on its claim lists' digests (`Px`, `Ps`),
-`da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the children's statements' loop's (`T5`) and proofs' loop's
-(`T6`). -/
-structure MainPreds where
-  Px : Tree → Prop
-  Ps : Tree → Prop
-  Pd : Tree → Prop
-  Pa : Tree → Prop
-  T5 : Tree → Prop
-  T6 : Tree → Prop
-
-/-- **The predicates on `main`'s callees' trees**, aligned with `mKids`. -/
-def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
-  [p.Px, p.Ps, fun _ => True, fun _ => True, fun _ => True, fun _ => True] ++
-    (if m.nd = 1 then [p.Pd] else []) ++ [p.T5, p.T6] ++
-    (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
-
 variable {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
 
 end

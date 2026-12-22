@@ -168,8 +168,7 @@ def fnData(D, n, cuts):
     BYENTRY.clear(); BYENTRY.update(byentry); CUR[:] = [entry, ln, n]
     ops = f['ops']
     TABQ.clear()
-    TABQ.update((a[0], a[1]) for i, (op, a) in enumerate(ops[:-1])
-                if op == 'deref' and a[3] == '.cell' and ops[i + 1][0] == 'jump' and ops[i + 1][1][1] == a[2])
+    TABQ.update((a[0], a[1]) for i, (op, a) in enumerate(ops[:-1]) if MG.table_jump(ops, i + 1))
     JT0[0] = jt0Of(D['fns'][n]['ns'])
     CALLEES.clear(); CALLEES.update(w.used); CALLEES.update(pc for ps in tgt[2].values() for pc in ps)
     sigs = {pc: byentry[pc] for pc in sorted(w.used)}

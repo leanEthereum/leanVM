@@ -24,8 +24,8 @@ SHAKE256 after eighty bytes. Its output's first three cells, in the odd layout, 
 
 * `pairCells`, `stateOfCells_pairCells`: the cells of that `KECCAK` hold `pairBlock`, the state a
   node's hash permutes;
-* `MeaningPcsCapNode`, **`pcs_cap_node_holds`**: the function's relation is that the two children
-  are nodes at `kid` and the node at `node` is their hash.
+* `MeaningPcsCapNode`, `pcs_cap_node_relN`, **`pcs_cap_node_holds`**: the function's relation, at
+  any depth, is that the two children are nodes at `kid` and the node at `node` is their hash.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -157,10 +157,11 @@ theorem treeHash_pair (l r : Digest320) :
     treeHash (digestBytes l ++ digestBytes r) = digest320Of (keccakF1600 (pairBlock l r)) :=
   shake256_320_pair l r
 
-/-- **`pcs_cap_node`'s relation is its meaning.** -/
-theorem pcs_cap_node_holds (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd fn_idx% «pcs_cap_node» args rets ↔ MeaningPcsCapNode rd args rets := by
-  rw [rel_iff_fnSem find% «pcs_cap_node»]
+/-- **`pcs_cap_node`'s relation of any depth is its meaning**: it calls nothing. -/
+theorem pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
+    coreProgram.relN rd (d + 1) fn_idx% «pcs_cap_node» args rets ↔
+      MeaningPcsCapNode rd args rets := by
+  rw [relN_succ_iff_fnSem find% «pcs_cap_node»]
   vc
   constructor
   · rintro ⟨node, kid, rfl, k0, hk0, k3, hk3, hi0, hi3, k4, hk4, lo4, hlo4, hhi4, k5, hk5, lo5, hlo5,
@@ -212,6 +213,16 @@ theorem pcs_cap_node_holds (rd : Reader) (args rets : List E) :
     · rw [hc, stateOfCells_pairCells]
     · rw [hc, stateOfCells_pairCells]
     · rw [hc, stateOfCells_pairCells]
+
+/-- **`pcs_cap_node`'s relation is its meaning.** -/
+theorem pcs_cap_node_holds (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd fn_idx% «pcs_cap_node» args rets ↔ MeaningPcsCapNode rd args rets := by
+  constructor
+  · rintro ⟨n, hn⟩
+    cases n with
+    | zero => exact hn.elim
+    | succ d => exact (pcs_cap_node_relN rd d args rets).mp hn
+  · exact fun h ↦ ⟨1, (pcs_cap_node_relN rd 0 args rets).mpr h⟩
 
 end
 end LeanVM.Guest.B1.Pcs

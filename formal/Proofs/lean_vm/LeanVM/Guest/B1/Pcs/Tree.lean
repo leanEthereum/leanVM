@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Cap
+public import LeanVM.Guest.B1.Pcs.PathSlots
 public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.StmtsAppend
@@ -36,6 +37,8 @@ below the cap), and returns the root's three cells.
 * `capLeaf_of_flag`, **`treeOpens_of_cap_queries`**: a leaf the walk flags is flagged in the cap
   and has its node, so the cap's checks and the queries' paths (`MeaningPcsQueries`) open the
   level's tree against the cap's root, by the openings rebuilt from the walked paths;
+  **`treeOpens_of_cap_queries_marks`**: with each query's path the one its mark names, the phase
+  the witness reads;
 * `PcsQueriesSound`: what this module takes of `pcs_queries`, the paths' package, under that
   package's precondition `Pre` on the query records and the tables;
 * `MeaningPcsTreeP`, **`pcs_tree_sound`**: the function's meaning, from a call of it.
@@ -251,6 +254,27 @@ theorem treeOpens_of_cap_queries {rd : Reader} {cap flags eqw queries tabs : E}
   obtain ⟨slots, hp⟩ := pathsOut_of_queries hm hok
     (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hpl hp64 hpos hal hE
   exact ⟨slots, treeOpens_of_paths hok (Nat.le_add_right _ _) hp⟩
+
+/-- **A level's tree, its phase read off the marks**, of a level of fewer than `2^34` queries: the
+phase is the rebuilt opening, for each sampled query, of the walked path its mark names, as the
+witness of an opening reads it (`pcsPhaseOf`). -/
+theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs : E}
+    {base folds w cd n : ℕ} {ws : List Walked} {rets : List E}
+    (hcap : CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags))
+    (hm : MeaningPcsQueries base folds w cd n rd ws
+      [cap * gen ^ (3 * 2 ^ cd), flags * gen ^ 2 ^ cd, eqw, queries, tabs, gen ^ n] rets)
+    (hd : qw * w + cd ≤ 64) (hn : n < 2 ^ 34) {positions : List ℕ} (hpl : positions.length = n)
+    (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
+    (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
+    {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
+    TreeOpens rd queries base alphas (capNode rd cap 1) (qw * w + cd) (rowLen base folds) positions
+      ((List.range n).map fun q ↦
+        (fullOpenings (capLevel (capNode rd cap) (qw * w) cd) (qw * w) (qw * w + cd) ws).getD
+          (Main.gLog (memRead rd queries (qMark + q))) default) := by
+  have hok := hcap.capOk (qw * w)
+  have h := treeOpens_of_paths hok (Nat.le_add_right _ _) (pathsOut_of_queries_marks hm hok
+    (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hpl hp64 hpos hal hE)
+  rwa [phaseOf, List.map_map] at h
 
 /-! ## The function -/
 

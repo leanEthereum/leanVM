@@ -44,24 +44,13 @@ def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ →
     (jt : Opcode → ℕ) : Budget :=
   ⟨B1.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
 
-/-- The declared claims of each scheme are a sub-multiset of the raw signatures' and the
-children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
+/-- The declared claims of each list are at most the coverage slots (`declared_le_coverageSlots`),
+below `2^23`. -/
 theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
-    s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 := by
-  have hx := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.1).length_le
-  have hs := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2).length_le
+    s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 ∧
+      s.claims.pcs.length < 2 ^ 23 := by
+  have hd := declared_le_coverageSlots hl.signatureClaimsHeld hl.pcsStatementsHeld
   have hc := hl.coverageSlotsBelow2Pow23
-  have hx' := List.sum_le_sum (l := w.children)
-    (f := fun ch ↦ ch.statement.claims.xmss.length)
-    (g := fun ch ↦ ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length)
-    fun _ _ ↦ Nat.le_add_right _ _
-  have hs' := List.sum_le_sum (l := w.children)
-    (f := fun ch ↦ ch.statement.claims.sphincs.length)
-    (g := fun ch ↦ ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length)
-    fun _ _ ↦ Nat.le_add_left _ _
-  simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
-    Function.comp_def] at hx hs
-  unfold coverageSlots at hc
   omega
 
 /-- **`main`'s claim lists' instructions** on their honest trees: `clA + clS · n` on `n` claims. -/

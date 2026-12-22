@@ -21,6 +21,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.NormNum
 public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.Budget.PcsShape
 public import LeanVM.Guest.B1.Main.MainAt
 import LeanVM.Guest.B1.Main.Interface
 
@@ -77,6 +78,8 @@ instructions per frame, `B2C.ωArm`):
 * `claim_list_digest`: affine in its claims' count on a tree of its honest shape (`clHonest n`);
 * `da_verify`: affine in its rows and its padded rows `2^L` on a tree of its honest shape
   (`Da.dvNH r L`);
+* `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
+  whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/PcsShape.lean`);
 * the claim lists, `da_verify` and the children's loops `main_loop6` and `main_loop7`, in `main`:
   bounds `Kx`, `Ks`, `Kd`, `K5`, `K6` on every valid tree of their predicates (`Final` gives the
   first three from the above, `L5Count` the last two per child, at the child's announced shape).
@@ -123,6 +126,12 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   dv : ∀ (rd : Reader) (t : Tree) (args rets : List E) (r L : ℕ), t.name = fn_idx% «da_verify» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Da.dvNH r L t → 1 ≤ r →
     r ≤ LeanDa.maxRows → 2 ^ L = LeanDa.maxRows → t.weight ω ≤ dvA + dvR * r + dvP * 2 ^ L
+  pcsA : ℕ
+  pcsS : ℕ
+  pcs : ∀ (rd : Reader) (t : Tree) (args rets : List E) (ns : List ℕ),
+    t.name = fn_idx% «verify_lean_pcs_statement» → t.Valid coreProgram rd args rets →
+    t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t → (∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32) →
+    t.weight ω ≤ pcsA + pcsS * ns.length
 
 variable {ω fs : FnId → ℕ}
 

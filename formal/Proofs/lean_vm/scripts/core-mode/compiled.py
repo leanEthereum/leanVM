@@ -81,9 +81,10 @@ def conv(op, a):
 
 
 def table_jump(c, i):
-    """Operation `i` a table call's `JUMP` through the cell the `DEREF` before it loaded."""
+    """Operation `i` a table call's `JUMP` through the cell the `DEREF` before it loaded, its frame another cell (an
+    `assert_in_k(v, v)` of a value just loaded jumps nowhere, through `v`'s cell twice; `GuestCert.tableJump`)."""
     a, b = c[i - 1], c[i]
-    return a[0] == 'deref' and b[0] == 'jump' and a[1][3] == '.cell' and a[1][2] == b[1][1]
+    return a[0] == 'deref' and b[0] == 'jump' and a[1][3] == '.cell' and a[1][2] == b[1][1] and b[1][1] != b[1][2]
 
 
 def derive(P):

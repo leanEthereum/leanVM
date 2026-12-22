@@ -35,9 +35,9 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader}
 
 /-- Unpacking a checked loop's parameters. -/
-theorem loopShape_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
-    {n : ℕ} (hlen : (coreProgram.getD j default).params.length = n) :
-    (coreProgram.getD j default).params = (List.range n).map V.n := by
+theorem loopShape_params {fn : Fn} {f : FnId} (hshape : loopShapeF fn f = true)
+    {n : ℕ} (hlen : fn.params.length = n) :
+    fn.params = (List.range n).map V.n := by
   have hs := hshape
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
   rw [hs.1.2, hlen]

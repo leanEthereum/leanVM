@@ -111,6 +111,12 @@ noncomputable def rawPcs (rd : Reader) (σ : Val) (wP : List E → List E → Li
   (pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j),
     wP (pcsArgs rd σ j) (rawPcsRets rd σ j))
 
+/-- A raw leanPCS statement is the one in its slot. An equation to rewrite with, so that the kernel
+never unfolds `pcsAt`. -/
+theorem rawPcs_fst (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes × Proof)) (j : ℕ) :
+    (rawPcs rd σ wP j).1 = pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j) :=
+  rfl
+
 /-- **The witness**: the children, the raw checks by their marks as signatures, the raw leanPCS
 statements by their marks, the matrix `da_verify` checks with the claim it returns, the batching's
 hints. -/

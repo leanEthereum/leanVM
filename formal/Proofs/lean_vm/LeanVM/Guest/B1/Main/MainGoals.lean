@@ -21,15 +21,16 @@ import LeanVM.Protocol.Verifier.Load
 For a statement `s` held by a witness `w` under the IV `iv`:
 
 * the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`,
-  `sPlan`), the raw signatures, the children, whether a DA matrix is checked; `da_pick` the slot
+  `sPlan`, `pPlan`), the raw signatures and raw leanPCS statements, the children, whether a DA matrix is checked; `da_pick` the slot
   of `da_digests` the node publishes (`daPick`);
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
-  (its leanXMSS, leanSPHINCS claims);
+  (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements); `hOpened j`: the claims the first `j`
+  raw leanPCS statements open;
 * the coverage table's word at each slot is `g` to the global index of the claim that takes it
-  (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
-  then child by child;
+  (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
+  the raw leanPCS statements, then child by child;
 * the tables hold the declared claims then the duplicates, a claim its five cells
-  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), `da_digests` the children's DA digests
+  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), a leanPCS statement its three (`pcsStatementCells`), `da_digests` the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
 * a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`).
@@ -40,6 +41,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Prover (daPick)
+open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.Value.Keccak (cellsBytes)
 
 
@@ -56,14 +58,23 @@ def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXms
 def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
   w.sphincsSignatures
 
+/-- The raw leanPCS statements, each with its claims' bytes and openings. -/
+def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List (Bytes × Proof)) :=
+  w.pcsStatements
+
+/-- **The claims of the first `j` raw leanPCS statements together**: the exponent of cell `j` of the chain
+`pcs_opened`. -/
+def hOpened (j : ℕ) : ℕ := (((hRawP s w).take j).map (·.2.length)).sum
+
 /-- Child `c`'s claims' counts. -/
 def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
 def hEs (c : ℕ) : ℕ := (w.children.map (·.statement.claims.sphincs.length)).getD c 0
+def hEp (c : ℕ) : ℕ := (w.children.map (·.statement.claims.pcs.length)).getD c 0
 
 /-- **The running count before child `c`.** -/
 def hW : ℕ → ℕ
-  | 0 => (hRawX s w).length + (hRawS s w).length
-  | c + 1 => hW c + (hEx w c + hEs w c)
+  | 0 => (hRawX s w).length + (hRawS s w).length + (hRawP s w).length
+  | c + 1 => hW c + (hEx w c + hEs w c + hEp w c)
 
 /-! ## Marks -/
 
@@ -79,6 +90,9 @@ def hMonoX (c : ℕ) : Bool := Hints.increasing ((xPlan s w).childSlots.getD c [
 /-- Whether child `c`'s leanSPHINCS list takes the gap walk. -/
 def hMonoS (c : ℕ) : Bool := Hints.increasing ((sPlan s w).childSlots.getD c [])
 
+/-- Whether child `c`'s leanPCS list takes the gap walk. -/
+def hMonoP (c : ℕ) : Bool := Hints.increasing ((pPlan s w).childSlots.getD c [])
+
 /-- The global index of the leanXMSS region's taker `k` (raw first, then the children's): a
 child's claim on the gap walk marks its list's first count, on the other its own. -/
 def hMarkX (k : ℕ) : ℕ :=
@@ -92,12 +106,21 @@ def hMarkS (k : ℕ) : ℕ :=
   else let p := segOf (w.children.map (·.statement.claims.sphincs.length)) (k - (hRawS s w).length)
     hW s w p.1 + hEx w p.1 + (if hMonoS s w p.1 then 0 else p.2)
 
+/-- The leanPCS region's: the raw statements after the raw signatures, a child's after its leanXMSS and
+leanSPHINCS claims. -/
+def hMarkP (k : ℕ) : ℕ :=
+  if k < (hRawP s w).length then (hRawX s w).length + (hRawS s w).length + k
+  else let p := segOf (w.children.map (·.statement.claims.pcs.length)) (k - (hRawP s w).length)
+    hW s w p.1 + hEx w p.1 + hEs w p.1 + (if hMonoP s w p.1 then 0 else p.2)
+
 /-- **The coverage table's words**: each slot's taker's mark, region by region. -/
 def hCover : List E :=
   ((List.range (s.claims.xmss ++ (xPlan s w).duplicates).length).map fun t =>
       gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)) ++
     ((List.range (s.claims.sphincs ++ (sPlan s w).duplicates).length).map fun t =>
-      gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t))
+      gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t)) ++
+    ((List.range (s.claims.pcs ++ (pPlan s w).duplicates).length).map fun t =>
+      gen ^ hMarkP s w ((slotsOf (pPlan s w)).idxOf t))
 
 /-! ## The oracle and the buffers -/
 
@@ -118,12 +141,17 @@ def hData : MainData where
   nls := s.claims.sphincs.length
   nsd := (sPlan s w).duplicates.length
   nrs := (hRawS s w).length
+  npc := s.claims.pcs.length
+  npd := (pPlan s w).duplicates.length
+  nrp := (hRawP s w).length
   nc := w.children.length
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
+  opened := hOpened s w (hRawP s w).length
   iv := iv
   xd := claimListDigest LeanXmssClaim.bytes s.claims.xmss
   sd := claimListDigest LeanSphincsClaim.bytes s.claims.sphincs
+  pd := claimListDigest pcsStatementBytes s.claims.pcs
   sdg := statementDigest iv s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
@@ -131,8 +159,10 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
+  [(List.range ((hRawP s w).length + 1)).map (fun j => gen ^ hOpened s w j),
+    (s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
     (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList),
+    (s.claims.pcs ++ (pPlan s w).duplicates).flatMap LeanVM.Guest.Prover.pcsStatementCells,
     hCover s w,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
@@ -148,6 +178,9 @@ abbrev xCells (c : LeanXmssClaim) : List E := Hints.cellsOfBytes c.bytes
 
 /-- A leanSPHINCS claim's cells as the honest prover pushes them (`honestPushes`' `sCells`). -/
 abbrev sCells (c : LeanSphincsClaim) : List E := Hints.cellsOfBytes c.bytes
+
+/-- A leanPCS statement's cells as the honest prover pushes them (`honestPushes`' `pcsStatementCells`). -/
+abbrev pCells (c : LeanPcs.Statement) : List E := LeanVM.Guest.Prover.pcsStatementCells c
 
 /-- **The pushed cells of a leanXMSS claim are its five cells.** -/
 theorem xCells_toClaim : xCells = (·.toClaim.toList) :=

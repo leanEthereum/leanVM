@@ -568,11 +568,10 @@ PCS_YR_CAP = PCS_YR_CAP_PLACEHOLDER
 PCS_STREAM_CAP = PCS_STREAM_CAP_PLACEHOLDER  # the scalars of an opening, zero padded to it
 PCS_Q_BITS = PCS_Q_BITS_PLACEHOLDER      # a query count is below 2^PCS_Q_BITS
 # What bounds the counts a level's code reads from its shape, each range checked where it is read: its queries, their
-# batches of RES_BATCH, the words its positions are squeezed from, and its cap's leaves.
+# batches of RES_BATCH, and the words its positions are squeezed from.
 PCS_Q_CAP = 2 ** PCS_Q_BITS
 PCS_QB_CAP = PCS_Q_CAP // RES_BATCH
 PCS_SQZ_CAP = PCS_SQZ_CAP_PLACEHOLDER
-PCS_NODES_CAP = 2 ** (PCS_CAP_MIN + PCS_CAPS - 1) + 1
 # The shape record: its head, then a level's cells.
 PCS_HEAD = 3
 SH_MID = 0     # g^(levels - 2), the levels between the first and the final
@@ -585,8 +584,7 @@ LS_QR = 2      # g^(queries % RES_BATCH)
 LS_SQZ = 3     # g^(squeezes - 2): a level squeezes two words at least
 LS_GRIND = 4
 LS_PAIR = 5
-LS_NODES = 6   # g^(2^cap depth), the cap's leaves
-LS_W = 7       # g^(windows - 1)
+LS_W = 7       # g^(windows - 1); cell 6 is unused
 LS_MUSEL = 8   # g^(mu - PCS_MU_MIN)
 LS_MU = 9      # g^mu
 LS_CAP = 10    # g^(cap depth - PCS_CAP_MIN)
@@ -4773,19 +4771,26 @@ def pcs_cap_node(node, kid):
     return
 
 
-def pcs_cap_hints(cap, flags, depth: Const):
-    # A cap of `depth` levels below the root: every node's digest, from the root's, and every flag below the root's.
+def pcs_cap_hints(depth: Const):
+    # A cap of `depth` levels below the root, in two buffers: node x's digest at cells 3 x to 3 x + 3 of cap, the
+    # root x = 1, and its flag at cell x of flags. Every digest and every flag below the root's are hinted, and the
+    # root's flag is 1: it is always hashed. Nothing reads the cells below the root's, which are 0. Returns cap,
+    # flags and g^(2^depth), the cap's leaves.
+    cap = HeapBuf(GEN ** (3 * 2 ** (depth + 1)))
+    flags = HeapBuf(GEN ** (2 ** (depth + 1)))
+    cap[GEN ** 0] = 0
+    flags[GEN ** 0] = 0
+    flags[GEN] = 1
     hint_witness(cap[3:3 * 2 ** (depth + 1)], "pcs_caps")
     hint_witness(flags[2:2 ** (depth + 1)], "pcs_cap_active")
-    return 0
+    return cap, flags, GEN ** (2 ** depth)
 
 
 def pcs_cap(cap, flags, nodes_g):
     # A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves: node x's digest at cells 3 x to 3 x + 3 of
-    # cap, the root x = 1, and its flag at cell x of flags, all hinted (`pcs_cap_hints`). A flagged node is the hash
-    # of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too,
-    # up to the root, which is always hashed. The queries flag the cap leaves they reach (`pcs_reach`).
-    flags[GEN] = 1
+    # cap, the root x = 1, and its flag at cell x of flags (`pcs_cap_hints`). A flagged node is the hash of its
+    # children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too, up to
+    # the root, which is always hashed. The queries flag the cap leaves they reach (`pcs_reach`).
     for xn in mul_range(GEN, nodes_g):
         kids = xn * xn
         if flags[xn] != 0:
@@ -4832,18 +4837,16 @@ def pcs_queries(cap, flags, eqw, queries, tabs, n_g, base: Const, w: Const):
     return 0
 
 
-def pcs_tree(queries, alphas, tabs, n_g, nodes_g, capsel, wsel, base: Const, folds: Const):
+def pcs_tree(queries, alphas, tabs, n_g, capsel, wsel, base: Const, folds: Const):
     # A level's tree: its cap hinted and checked up to its root, and its queries opened and walked into it, which
     # leaves every query's fold in its cell. Every opened row folds by the eq table of the level's challenges.
-    # nodes_g = g^(2^depth) is the cap's leaves, capsel = g^(depth - PCS_CAP_MIN). Returns the root's node.
+    # capsel = g^(depth - PCS_CAP_MIN), for a cap of nodes_g = g^(2^depth) leaves. Returns the root's node.
     eqs = HeapBuf(GEN ** (2 ** (folds + 1) - 2))
-    cap = HeapBuf(nodes_g ** 6)
-    flags = HeapBuf(nodes_g ** 2)
     assert log(capsel) < PCS_CAPS
     assert log(wsel) < PCS_WINDOWS
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
-    hinted = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(cap, flags, c + PCS_CAP_MIN))
+    cap, flags, nodes_g = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(c + PCS_CAP_MIN))
     pcs_cap(cap, flags, nodes_g)
     leaves = cap * nodes_g ** 3
     reached = flags * nodes_g
@@ -4918,7 +4921,6 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     musel = ls[GEN ** LS_MUSEL]
     pair = ls[GEN ** LS_PAIR]
     n_g = ls[GEN ** LS_Q]
-    nodes_g = ls[GEN ** LS_NODES]
     wsel = ls[GEN ** LS_W]
     ood = HeapBuf(PCS_MU_CAP)
     queries = HeapBuf(4 * LIG_POS_CAP)
@@ -4928,7 +4930,6 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     assert log(stored) < PCS_SQZ_CAP - 2
     sqz_g = stored * GEN ** 2
     assert log(n_g) < PCS_Q_CAP
-    assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** folds, b))
     rate = StackBuf(8)
     root_lo, cursor = fs_next(rate, 0, cursor)
@@ -4947,7 +4948,7 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     no_rate = StackBuf(8)
     sl, lam = squeeze(fs0, no_rate, 0)
     lam_inv = 1 / (lam + is_zero(lam))  # any value at lam = 0, which scales every use
-    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, nodes_g, ls[GEN ** LS_CAP], wsel, base, folds)
+    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_CAP], wsel, base, folds)
     assert lv[GEN ** LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
     assert lv[GEN ** LV_ROOT_HI] == r2
     lv[GEN ** LV_QUERIES] = queries
@@ -5002,7 +5003,6 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     stored = ls[GEN ** LS_SQZ]
     pair = ls[GEN ** LS_PAIR]
     n_g = ls[GEN ** LS_Q]
-    nodes_g = ls[GEN ** LS_NODES]
     wsel = ls[GEN ** LS_W]
     final_msg = HeapBuf(2 ** PCS_YR_CAP)
     hs = HeapBuf(2 ** PCS_YR_CAP)
@@ -5013,13 +5013,12 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     assert log(stored) < PCS_SQZ_CAP - 2
     sqz_g = stored * GEN ** 2
     assert log(n_g) < PCS_Q_CAP
-    assert log(nodes_g) < PCS_NODES_CAP
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** PCS_FOLD, b))
     word0, pow0, fs0, cursor = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: opening_message(fs0, cursor, final_msg, 2 ** (y + 1), 1))
     grind_check(pow0, tabs, QUERY_GRIND_BITS)
     fs0 = match(log(pair), range(0, PCS_PAIRS), lambda p: level_positions(word0, fs0, queries, tabs, sqz_g, PCS_PAIR_DEPTH[p], PCS_PAIR_CAP[p]))
     scaled = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: pcs_final_scaled(final_msg, hs, y + 1))
-    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, nodes_g, ls[GEN ** LS_CAP], wsel, 0, PCS_FOLD)
+    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_CAP], wsel, 0, PCS_FOLD)
     assert lv[GEN ** LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
     assert lv[GEN ** LV_ROOT_HI] == r2
     checked = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: pcs_final_folds(queries, hs, n_g, y + 1))
@@ -5112,7 +5111,6 @@ def pcs_shape(shape, i: Const):
         shape[GEN ** (at + LS_SQZ)] = GEN ** (PCS_SQZ[il] - 2)
         shape[GEN ** (at + LS_GRIND)] = GEN ** PCS_GRIND[il]
         shape[GEN ** (at + LS_PAIR)] = GEN ** PCS_PAIR[il]
-        shape[GEN ** (at + LS_NODES)] = GEN ** (2 ** PCS_CAPD[il])
         shape[GEN ** (at + LS_W)] = GEN ** (PCS_W[il] - 1)
         shape[GEN ** (at + LS_CAP)] = GEN ** (PCS_CAPD[il] - PCS_CAP_MIN)
         if const(l + 1 != levels):
