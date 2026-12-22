@@ -550,15 +550,17 @@ def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
 /-- `tables()`'s precondition: RSP 8 past a multiple of 16 (the ABI's; the body moves 16-byte values to the
 stack aligned); RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the stack; the return
-address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants, which `col` and
-`<E as Mul>::mul` read, as `ColPre` has them; its own constants (`tablesRodata`), at their labels apart from the
-stack, aligned as `tableAlign` has them, none of them the runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables
-of names `keccak_columns` and `flushes_jump` read (`RefTableAt`). The runtime's GOT slots are `RtPre`'s. -/
+address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN`, `clmul`'s and `E::square`'s constants,
+which `col`, `prod`, `<E as Mul>::mul` and `E::square` read, as `ProdPre` has them; its own constants
+(`tablesRodata`), at their labels apart from the stack, aligned as `tableAlign` has them, none of them the
+runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns` and `flushes_jump` read
+(`RefTableAt`). The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
-    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
-    (∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
+    Statement.TablesAt m S (clmulRodata ++ squareRodata) ∧
+    (∀ t ∈ clmulRodata ++ squareRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     Statement.TablesAt m S tablesRodata ∧
     (∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
