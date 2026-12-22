@@ -38,6 +38,10 @@ inductive Stop
   | at (i : Nat)
   /-- `call l`, returning to directive `i`. -/
   | call (l : Label) (i : Nat)
+  /-- `call` through a target that is the value `t` (`callq *40(%r8)`), returning to directive `i`. -/
+  | callAt (t : Sym) (i : Nat)
+  /-- `jmp` through a target that is the value `t` (a tail call `jmpq *40(%r8)`). -/
+  | jmpAt (t : Sym)
   /-- `ret` to the address `a` it popped. -/
   | ret (a : Sym)
   /-- A jump to `l`, a label outside the jump table. -/
@@ -89,7 +93,19 @@ def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
       some (a ++ b)
     | some (S', .call l) => some [⟨cs, S', .call l (i + 1)⟩]
     | some (S', .ret a) => some [⟨cs, S', .ret a⟩]
-    | none => some [⟨cs, S, .stuck i⟩]
+    | none =>
+      match stepCmpxchg d S with
+      | some (St, Sf, c) => do
+        let a ← goOn cuts (walk code jt cuts fuel) ((c, true) :: cs) (i + 1) ds St
+        let b ← goOn cuts (walk code jt cuts fuel) ((c, false) :: cs) (i + 1) ds Sf
+        some (a ++ b)
+      | none =>
+      match stepCallVal d S with
+      | some (S', t) => some [⟨cs, S', .callAt t (i + 1)⟩]
+      | none =>
+        match stepJmpVal d S with
+        | some t => some [⟨cs, S, .jmpAt t⟩]
+        | none => some [⟨cs, S, .stuck i⟩]
 
 /-- **The walk** from directive `i` of `code` to the cuts, at most `fuel` directives along a path:
 a branch whose condition the executor folds to a constant takes one side, so loops of constant
@@ -119,6 +135,8 @@ variable [Host]
 def Stop.Ok (env : Env) (k : Nat) (st : MachineState) : Stop → Prop
   | .at i => st.pc = Host.addrOf (k + i)
   | .call l i => st.pc = Kraken.Labels.label! l ∧ retOf st.data = Host.addrOf (k + i)
+  | .callAt t i => st.pc = Int64.ofBitVec (t.eval env) ∧ retOf st.data = Host.addrOf (k + i)
+  | .jmpAt t => st.pc = Int64.ofBitVec (t.eval env)
   | .ret a => st.pc = Int64.ofBitVec (a.eval env)
   | .out l => st.pc = Kraken.Labels.label! l
   | .stuck i => st.pc = Host.addrOf (k + i)
@@ -126,6 +144,7 @@ def Stop.Ok (env : Env) (k : Nat) (st : MachineState) : Stop → Prop
 /-- A call pushes the environment's return address, which must be the one after it. -/
 def Stop.RetOk (env : Env) (k : Nat) : Stop → Prop
   | .call _ i => env.ret = (Host.addrOf (k + i)).toBitVec
+  | .callAt _ i => env.ret = (Host.addrOf (k + i)).toBitVec
   | _ => True
 
 /-- The machine state is at the leaf: its state describes it, its conditions hold, at its stop. -/
@@ -245,8 +264,51 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
         cases h
         exact Eventually.mono (stepD_ok_ro hk hwf hm hd nofun)
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
-      · cases h
-        exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
+      · rename_i hd
+        cases hx : stepCmpxchg d S with
+        | some r =>
+          obtain ⟨St, Sf, c⟩ := r
+          simp only [hx] at h
+          cases ha : goOn cuts (walk code jt cuts fuel) ((c, true) :: cs) (i + 1) ds St with
+          | none => simp [ha] at h
+          | some a =>
+            cases hb : goOn cuts (walk code jt cuts fuel) ((c, false) :: cs) (i + 1) ds Sf with
+            | none => simp [ha, hb] at h
+            | some b =>
+              simp only [ha, hb] at h
+              cases h
+              refine eventually_trans _ _ _ _ (stepCmpxchg_ok hk hwf hm hx) fun st ⟨hmm, hpc⟩ => ?_
+              obtain ⟨m1, pc⟩ := st
+              simp only at hpc
+              subst hpc
+              rcases hmm with ⟨hm1, hc⟩ | ⟨hm1, hc⟩
+              · exact Eventually.mono (goOn_ok ih ha hds'
+                  (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1)
+                  fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
+              · exact Eventually.mono (goOn_ok ih hb hds'
+                  (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
+                  fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
+        | none =>
+        simp only [hx] at h
+        cases hc : stepCallVal d S with
+        | some r =>
+          obtain ⟨S', t⟩ := r
+          simp only [hc] at h
+          cases h
+          exact Eventually.mono (stepCallVal_ok hk hwf hm hc
+              (hret _ (List.mem_singleton_self _)))
+            fun st ⟨hm1, hpc, hr⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc, hr⟩
+        | none =>
+          cases hj : stepJmpVal d S with
+          | some t =>
+            simp only [hc, hj] at h
+            cases h
+            exact Eventually.mono (stepJmpVal_ok hk hwf hm hj)
+              fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
+          | none =>
+            simp only [hc, hj] at h
+            cases h
+            exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
 
 /-- **A walk's leaves, reached**: from a state `S` describes at directive `i`, the machine reaches
 one of them. -/
@@ -294,6 +356,68 @@ theorem call_leaf {l : Label} {i : Nat} {st : MachineState} {P : MachineData →
       Q st.data st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   call_then (env := env) hpc hspec hP cont
+
+/-- **A call leaf whose callee may stop**: its contract takes the machine to the directive after the
+call with RSP 8 above, or to a state of `Stp` (a panic or abort entry); `cont` from the return,
+`hstop` from a stop. -/
+theorem call_leafS {l : Label} {i : Nat} {st : MachineState} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} {R Stp : MachineState → Prop}
+    (hpc : Stop.Ok env k st (.call l i))
+    (hspec : ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', Stp st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  have h1 : pc = Kraken.Labels.label! l := hpc.1
+  subst h1
+  exact Eventually.bind (hspec m hP) fun st' h =>
+    h.elim (fun h => cont st' (h.1.trans hpc.2) h.2.1 h.2.2) (hstop st')
+
+/-- **A call leaf through a symbolic target**: the target's value `t.eval env` is a callee whose
+contract is `hspec`, given the fact that the value is the label's address (`ht`, typically a word of
+the precondition, a vtable slot). The contract takes the machine to the directive after the call,
+with RSP 8 above, and `cont` from there. -/
+theorem callAt_leaf {t : Sym} {l : Label} {i : Nat} {st : MachineState} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
+    (hpc : Stop.Ok env k st (.callAt t i)) (ht : Int64.ofBitVec (t.eval env) = Kraken.Labels.label! l)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  call_leaf (env := env) (l := l) (i := i) ⟨hpc.1.trans ht, hpc.2⟩ hspec hP cont
+
+/-- **A call leaf through a symbolic target, the contract for the value**: `hspec` is the contract
+of whatever address the target has (`Spec (Int64.ofBitVec (t.eval env))`). -/
+theorem callAt_leaf' {t : Sym} {i : Nat} {st : MachineState} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
+    (hpc : Stop.Ok env k st (.callAt t i)) (hspec : Spec (Int64.ofBitVec (t.eval env)) P Q)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  Eventually.bind (Spec.apply hspec hpc.1 hP) fun st' h => cont st' (h.1.trans hpc.2) h.2.1 h.2.2
+
+/-- **A jump leaf through a symbolic target** (a tail call): the value is the label's address, and
+the callee's contract holds for the caller's return. -/
+theorem Stop.Ok.jmpAt_pc {env : Env} {k : Nat} {st : MachineState} {t : Sym} {l : Label}
+    (hpc : Stop.Ok env k st (.jmpAt t)) (ht : Int64.ofBitVec (t.eval env) = Kraken.Labels.label! l) :
+    st.pc = Kraken.Labels.label! l := hpc.trans ht
+
+/-- **A leaf that calls a stop entry** ends the path at a stop: the machine is at the label. -/
+theorem Stop.Ok.call_stop {env : Env} {k : Nat} {st : MachineState} {l : Label} {i : Nat}
+    (hpc : Stop.Ok env k st (.call l i)) {Stp : MachineState → Prop}
+    (h : ∀ st, st.pc = Kraken.Labels.label! l → Stp st) : Stp st :=
+  h st hpc.1
+
+/-- **A leaf that jumps to a stop entry** (a tail call) ends the path at a stop. -/
+theorem Stop.Ok.out_stop {env : Env} {k : Nat} {st : MachineState} {l : Label}
+    (hpc : Stop.Ok env k st (.out l)) {Stp : MachineState → Prop}
+    (h : ∀ st, st.pc = Kraken.Labels.label! l → Stp st) : Stp st :=
+  h st hpc
 
 end
 

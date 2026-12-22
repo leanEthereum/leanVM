@@ -170,15 +170,16 @@ theorem regions_lt {B : Cut} {g' : Nat → BitVec 64} {r : Nat} {x : BitVec 64 �
     rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at h
     cases h
 
-/-- **A call leaf**: the callee's contract, then `B` under `σ` and the results `res` and `resM`. -/
-theorem At2.call (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
-    (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
-    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
-    {resM : List (Nat × Nat × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
-    {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+/-- **After a call's return**: a state `st2` that the callee's contract relates to `st1`, at the
+return address with RSP 8 above, is at `B` under `σ` and the results `res` and `resM`. -/
+theorem At2.call_result (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop} (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
     (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    {st2 : MachineState} (hpc2 : st2.pc = Host.addrOf (k + i))
+    (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : Qc st1.data st2.data)
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
@@ -198,12 +199,9 @@ theorem At2.call (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
         InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
-      (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2)
-      st1 := by
+    At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 := by
   simp only [callOk2, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hro⟩, hlim⟩, hbo⟩, hlo⟩, hnd⟩, hnr⟩ := hok
-  refine call_leaf hpc hspec hPc fun st2 hpc2 hsp2 hq => .done _ ?_
   obtain ⟨he, hcp, hfr, hal, hbd, hcov, hP⟩ := hB st2 hq
   let E := A.envAt k g st.data
   let ex := exOf res resM
@@ -402,6 +400,113 @@ theorem At2.call (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
         ((hf2 a fun h => hX' (.inr (.inl h))).trans
         (hf1 a fun h => h.elim (fun h => hX' (.inl h)) fun h => h.elim
           (fun h => hX' (.inr (.inr (.inr h)))) fun h => ha (.inr (.inr h))))
+
+
+/-- **A call leaf**: the callee's contract, then `B` under `σ` and the results `res` and `resM`. -/
+theorem At2.call (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
+  call_leaf hpc hspec hPc fun _ hpc2 hsp2 hq =>
+    .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
+
+/-- **A call leaf through a symbolic target** (`Stop.callAt t`, `callq *40(%r8)`): the target's value
+is the address of the label `l` (`ht`: usually a word of the precondition, a vtable slot, equal to a
+function's address), and the callee's contract `Spec (label! l)` is as for a direct call. -/
+theorem At2.callAt (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {t : Sym} {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.callAt t i))
+    (ht : Int64.ofBitVec (t.eval (A.envAt k g st.data)) = Kraken.Labels.label! l)
+    {Pc : MachineData → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
+  callAt_leaf hpc ht hspec hPc fun _ hpc2 hsp2 hq =>
+    .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
+
+/-- **A call leaf, the callee's run may stop**: its contract is `Qc` on a return or `Stp` (a stop
+entry, a panic or an abort), and the proof is then at `Stp` instead of at `B`. -/
+theorem At2.callS {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 :=
+  call_leafS hpc hspec hPc (fun _ hpc2 hsp2 hq =>
+    .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
 
 end
 

@@ -106,6 +106,23 @@ theorem Match.target {S : SState} {m : MachineData} (hm : Match env S m) (hwf : 
     obtain rfl := asLabel_eq hl
     exact hm.readRM hwf hv p hret
 
+/-- An indirect target given as a symbolic value is Kraken's: the target operand's value is the
+value's. -/
+theorem Match.targetVal {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo)
+    {t : RelRegOrMem} {v : Sym} (h : S.targetVal t = some v) (p : Std.Rco Int64)
+    {ret : BitVec 64 → MachineData → Effects} {post : MachineState → Prop}
+    (hret : (ret (v.eval env) m).All post) : (t.interp m p ret).All post := by
+  cases t with
+  | rel c => cases h
+  | reg r =>
+    simp only [SState.targetVal] at h
+    show (ret (m.regs.get r) m).All post
+    rw [hm.getR h, low_W64]
+    exact hret
+  | mem a =>
+    simp only [SState.targetVal] at h
+    exact hm.readRM hwf h p (by rw [low_W64]; exact hret)
+
 theorem ok_push (src : Operand w) : OpOk env (.push src) := by
   intro S S' x m p hwf hm h _
   change Step.push src S = some (S', x) at h
@@ -186,6 +203,49 @@ theorem ok_call (t : RelRegOrMem) : OpOk env (.call t : Operation w) := by
   rw [hb] at hl8
   rw [retOf_of_loadInt hl8, hr, Int64.ofBitVec_toBitVec]
 
+/-- `call` through a symbolic target: the machine goes to the value's address, the return address
+pushed. -/
+theorem ok_callVal {t : RelRegOrMem} {S S' : SState} {v : Sym} {m : MachineData} {p : Std.Rco Int64}
+    (hwf : env.WFRo) (hm : Match env S m) (h : Step.callVal t S = some (S', v))
+    (hr : env.ret = p.upper.toBitVec) :
+    ((Operation.call t : Operation w).interp p m (fun m' => .done ⟨m', p.upper⟩)
+      (fun a m' => .done ⟨m', a⟩)).All
+      (fun st => Match env S' st.data ∧ st.pc = Int64.ofBitVec (v.eval env) ∧
+        retOf st.data = p.upper) := by
+  simp only [Step.callVal, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨tv, htv, sp, hsp, S₁, hS, rfl, rfl⟩ := h
+  have hsp' : (mkSub64 sp (.lit 8)).eval env = m.regs.get64 .rsp - Width.W64.bytesv := by
+    rw [eval_mkSub64, ← hm.regs .rsp sp hsp]
+    rfl
+  unfold Operation.interp
+  refine hm.targetVal hwf htv p ?_
+  refine store_All (hm.set64 .rsp fun _ h => by cases h; exact hsp') hwf hsp' hS
+    (x := p.upper.toBitVec) (by rw [low_W64]; exact hr) fun m₂ hm₂ => ?_
+  refine ⟨hm₂, rfl, ?_⟩
+  have hreg : S₁.reg .rsp = some (mkSub64 sp (.lit 8)) := by
+    rw [SState.storeAt_reg hS, SState.reg_setReg_of hsp]
+  have hb : bytesOf env.ret 0 8 = env.ret := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+    have := env.ret.isLt
+    omega
+  obtain ⟨hl8, -⟩ := hm₂.loadOne hwf
+    (SState.storeAt_loadOne hS (slots_mkSub64 _ _ _ _) (by decide)) (by decide)
+  rw [← hm₂.regs .rsp _ hreg, eval_mkBytes] at hl8
+  change _ = some ((bytesOf env.ret 0 8).toNat : Int) at hl8
+  rw [hb] at hl8
+  rw [retOf_of_loadInt hl8, hr, Int64.ofBitVec_toBitVec]
+
+/-- `jmp` through a symbolic target: the machine goes to the value's address. -/
+theorem ok_jmpVal {t : RelRegOrMem} {S : SState} {v : Sym} {m : MachineData} {p : Std.Rco Int64}
+    (hwf : env.WFRo) (hm : Match env S m) (h : Step.jmpVal t S = some v) :
+    ((Operation.jmp t : Operation w).interp p m (fun m' => .done ⟨m', p.upper⟩)
+      (fun a m' => .done ⟨m', a⟩)).All
+      (fun st => Match env S st.data ∧ st.pc = Int64.ofBitVec (v.eval env)) := by
+  unfold Operation.interp
+  exact hm.targetVal hwf h p ⟨hm, rfl⟩
+
 theorem ok_ret : OpOk env (.ret : Operation w) := by
   intro S S' x m p hwf hm h _
   change Step.ret S = some (S', x) at h
@@ -202,6 +262,12 @@ theorem ok_ret : OpOk env (.ret : Operation w) := by
     rw [low_W64]
 
 theorem ok_nop : OpOk env (.nop : Operation w) := by
+  intro S S' x m p _ hm h _
+  cases h
+  exact done_fall hm
+
+/-- A fence orders nothing on a single thread. -/
+theorem ok_fence (k : FenceKind) : OpOk env (.fence k : Operation w) := by
   intro S S' x m p _ hm h _
   cases h
   exact done_fall hm
