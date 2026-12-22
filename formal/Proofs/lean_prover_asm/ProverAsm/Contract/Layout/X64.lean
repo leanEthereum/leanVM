@@ -88,16 +88,18 @@ enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispa
 the result); the runtime at `σ`; the bytes read (`reads`) mapped; the `Layout`'s and the row
 counts' slots, the result and the bytes read apart, off the stack, none of the runtime's
 (`layout_of`'s `Regions`); the result and the bytes read apart from the frame (the program, the execution and
-the caller's result are not `prove_execution`'s locals). The pool's
-parameters only place `FragmentFrame`'s frame and keep the pool apart from the fragment's writes: the fragment
-does not dispatch. -/
+the caller's result are not `prove_execution`'s locals); the sizes in the verifier's window, as `layout_of`'s
+contract asks (`LayoutOfPre`: `log2` of each length at most `MAX_LOG_BYTECODE` and `MAX_LOG_MEMORY`, `30`, each
+table at most `2^30` rows; the executor's run stays in it). The pool's parameters only place `FragmentFrame`'s
+frame and keep the pool apart from the fragment's writes: the fragment does not dispatch. -/
 def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (loc : LayoutOfLoc) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes ((loc.result m, 16) :: loc.frame m) m ∧
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
-    RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)]
+    RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)] ∧
+    (loc.progLen m).log2 ≤ 30 ∧ (loc.memLen m).log2 ≤ 30 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
 from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none

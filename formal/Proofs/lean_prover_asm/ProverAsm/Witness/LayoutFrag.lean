@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Layout.X64
 public import ProverAsm.Witness.Commit
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The witness build's fragments' preconditions hold
@@ -113,7 +114,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
         (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
         fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ _ h ↦ h, gotSlotsL,
-      by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_⟩
+      by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_, ?_, ?_, ?_⟩
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in) (fun _ ↦ statics_in addr_topology addr_pool)
@@ -131,6 +132,18 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
     simp only [List.cons_append, List.tail_cons, List.nil_append] at this
     rw [this]
     exact regionsApart_of _ _ (by decide)
+  · show (wordOf dmL (off progL 16) 8).log2 ≤ 30
+    have hp2 : HoldsAt dmL progL (z 16 ++ w 1) := holdL 2 (by decide)
+    rw [wordOf_at hp2 16 8 (by decide)]
+    decide
+  · show (wordOf dmL (off (execAt sL) 24) 8).log2 ≤ 30
+    rw [execAt_sL, wordOf_at h3 24 8 (by decide)]
+    decide
+  · intro i hi
+    simp only [proveLayoutOfLoc, Vector.getElem_ofFn]
+    show wordOf dmL (off (execAt sL) (80 + 32 * i)) 8 ≤ 2 ^ 30
+    rw [execAt_sL]
+    interval_cases i <;> (rw [wordOf_at h3 _ 8 (by decide)]; decide)
 
 end ProverAsm.Witness.LayoutFrag
 
