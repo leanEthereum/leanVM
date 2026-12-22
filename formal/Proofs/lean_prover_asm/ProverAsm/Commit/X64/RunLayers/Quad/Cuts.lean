@@ -155,7 +155,7 @@ def c36 : Cut2 where
 def panics : List Nat := []
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 11, 24, 30, 36] ++ panics
+def cuts : List Nat := [10, 11, 24, 30, 36, 78, 79, 97, 98, 102, 103, 116, 117, 193, 1431] ++ panics
 
 end
 
