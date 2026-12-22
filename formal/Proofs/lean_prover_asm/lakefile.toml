@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmContractCommit",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusLayoutOf",
 ]
 
 [leanOptions]
@@ -149,6 +150,13 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutOf"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
