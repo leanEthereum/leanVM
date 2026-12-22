@@ -19,11 +19,11 @@ table's weights `wM c k`.
 | `PBi` | `c361`, `c523` | `preBl`, `tblBl` | and the inner loop |
 | `PPush` | `c337`, `c414`, `c584` | `preBl`, `tblBl` | slot `s` weighted, room in the `Vec` |
 | `PRe` | `c398`, `c564` | `preBl` | the `Vec` full, `realloc`'s result `77` null or the new block, `78` its capacity |
-| `PG` | `c616`, `c684` | `tblBl 0`, `tblBl 1`, `grpBl` | the groups' loop: `GrpDone`, `71` the slots left |
-| `PGm` | `c632`, `c605`, `c699`, `c673` | as `PG` | a group's push: `73` its size, `71` the slots left after it, room |
+| `PGl` | `c616`, `c684` | `tblBl 0`, `tblBl 1`, `grpBl` | the groups' loop: `GrpDone`, `71` the slots left |
+| `PGp` | `c632`, `c605`, `c699`, `c673` | as `PGl` | a group's push: `73` its size, `71` the slots left after it, room |
 
 Every predicate has the tables before `k` scanned (`Prior`). The edges' ghosts (`ScanCuts`) carry
-each predicate to the next; `P702.of_scan` gives `P702` from `PG`'s facts with every group done.
+each predicate to the next; `P702.of_scan` gives `P702` from `PGl`'s facts with every group done.
 
 `GrpDone c k j gs`: table `k`'s first `j` slots grouped, the groups so far `gs` at `101` (its
 length `102`, at most its capacity `100`), the slots left from `72`; `groupsM c` is `gs`, then the
@@ -156,7 +156,7 @@ def grpsBl (g : Nat → BitVec 64) : List Region := tblBl g 0 ++ tblBl g 1 ++ gr
 
 /-- **Table `k`'s groups' loop** (`c616`, `c684`): `j` of its slots grouped, some left, their
 count `71`. -/
-structure PG (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure PGl (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   sk : ScanK c (grpsBl g) g d
   prior : Prior c 2 g d
   head : ∃ j gs, GrpDone c k j gs g d ∧ j < (slotsM c k).length ∧
@@ -165,7 +165,7 @@ structure PG (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Pr
 /-- **A group's push** (`c632` after `grow_one`, `c605`; `c699`, `c673`): its size `73`
 (`grpSize` of the slots left), the slots left after it `71`, room in the groups' `Vec`; at `c605`,
 `c673` region `8` the entry (ghost `74`, `101 + 24 · 102`). -/
-structure PGm (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure PGp (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   sk : ScanK c (grpsBl g) g d
   prior : Prior c 2 g d
   mid : ∃ j gs, GrpDone c k j gs g d ∧ j < (slotsM c k).length ∧
@@ -192,12 +192,12 @@ abbrev P507 (c : Call) := PB c 1
 abbrev P523 (c : Call) := PBi c 1
 abbrev P584 (c : Call) := PPush c 1
 abbrev P564 (c : Call) := PRe c 1
-abbrev P616 (c : Call) := PG c 0
-abbrev P632 (c : Call) := PGm c 0
-abbrev P605 (c : Call) := PGm c 0
-abbrev P684 (c : Call) := PG c 1
-abbrev P699 (c : Call) := PGm c 1
-abbrev P673 (c : Call) := PGm c 1
+abbrev P616 (c : Call) := PGl c 0
+abbrev P632 (c : Call) := PGp c 0
+abbrev P605 (c : Call) := PGp c 0
+abbrev P684 (c : Call) := PGl c 1
+abbrev P699 (c : Call) := PGp c 1
+abbrev P673 (c : Call) := PGp c 1
 
 end
 
@@ -224,6 +224,15 @@ theorem Prior.keep {n : Nat} (h : Prior c n g d) (hag : ∀ j < n, AgreeBl (tblB
 theorem Prior.congr {n : Nat} (h : Prior c n g d)
     (e : ∀ i ∈ [67, 70, 103, 104, 105, 106], g' i = g i) : Prior c n g' d :=
   fun j hj ↦ (h j hj).congr e
+
+/-- `GrpDone` reads only the groups' ghosts (`72`, `100` to `102`) and the slots' buffers (`103`,
+`105`). -/
+theorem GrpDone.congr {j : Nat} {gs : List (Nat × List Nat)} (h : GrpDone c k j gs g d)
+    (e : ∀ i ∈ [72, 100, 101, 102, 103, 105], g' i = g i) : GrpDone c k j gs g' d := by
+  have hsb : slotsBuf g' = slotsBuf g := by
+    funext k; simp only [slotsBuf, e 103 (by simp), e 105 (by simp)]
+  exact ⟨h.le, h.split, by rw [e 101 (by simp), hsb]; exact h.grp, (e 102 (by simp)).trans h.len,
+    by rw [e 100 (by simp)]; exact h.cap, by rw [e 72 (by simp), hsb]; exact h.start⟩
 
 /-- **A group's push in the model**: the group of the slots left from `j`, its first `grpSize`. -/
 theorem GrpDone.split_next {j : Nat} {gs : List (Nat × List Nat)} (h : GrpDone c k j gs g d)
