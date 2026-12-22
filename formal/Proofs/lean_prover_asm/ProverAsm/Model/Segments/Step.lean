@@ -16,7 +16,8 @@ start past an unwritten read gives a merged state past one.
 namespace ProverAsm.Model.Segments
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
-open ProverAsm.Model.Execute (WalkState Plan Run Mem GPowTable LawfulGPowTable StRelG)
+open ProverAsm.Model.Execute (WalkState Plan Run Mem GPowTable LawfulGPowTable StRelG MemRel
+  CellState)
 open ProverAsm.Model.Execute.Mem (reads_put reads_ensure reads_setCell linkTo_reads)
 
 @[expose] public section
@@ -136,6 +137,20 @@ theorem dispatch_reads {plan : Plan} {p : Prediction Arg} {bs : List Nat} {v w :
       have hs' := congrArg Mem.unwrittenReads hrest
       exact (mergeAll_reads hm).trans hs'
 
+/-- A cell no segment from `c` on writes, written at the dispatch's start `s0`, is written in `t`
+with its word: the serial run and the merges only write. -/
+def StartKept (s0 : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat)
+    (t : WalkState T) : Prop :=
+  ∀ k, ¬ Later p bs c k → (s0.1.cells k).state = .written →
+    (t.1.cells k).state = .written ∧ (t.1.cells k).word = (s0.1.cells k).word
+
+/-- **The merge's invariant at a related start**: `MergeInv`, the serial memory related to a
+statement's, and the dispatch start's written cells outside the later segments kept serially. -/
+def MergeInvG (plan : Plan) (threads : Nat) (v : WalkState T) (p : Prediction Arg) (n : Nat)
+    (gs : List SegOut) (c : Nat) (m t : WalkState T) : Prop :=
+  MergeInv plan threads v p n gs c m t ∧ (∃ σ, MemRel t.1 σ) ∧
+    StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) c t
+
 variable [LawfulGPowTable T]
 
 /-- **The merge's claim from the invariant's step**: where each merge from a dispatch start
@@ -144,19 +159,20 @@ segment's iterations, a merged dispatch is sound. -/
 theorem dispatchSoundRel_of_step {names : Array String} {C : Exec.Ctx} {plan : Plan}
     {threads : Nat}
     (step : ∀ v p n gs c m t g m' σ, StRelG names C v.1 v.2.1 σ →
-      MergeInv plan threads v p n gs c m t → gs[c]? = some g →
+      MergeInvG plan threads v p n gs c m t → gs[c]? = some g →
       segMerge m g p (bound n (segmentCount n threads) (c + 1))
         (Nat.beq (c + 1) (segmentCount n threads)) = some m' →
       ∃ t', Walk (execDriver (T := T) plan).toInterp (p.stop (bound n (segmentCount n threads) (c + 1))) t
-        (.ok (true, t')) ∧ MergeInv plan threads v p n gs (c + 1) m' t') :
+        (.ok (true, t')) ∧ MergeInvG plan threads v p n gs (c + 1) m' t') :
     DispatchSoundRel names C plan (segMachine (T := T) plan) threads := by
   have hs := dispatchSound_of_merges_of (D := execDriver (T := T) plan) (M := segMachine plan)
     (threads := threads)
     (R := fun v w t ↦ ∀ σ, StRelG names C v.1 v.2.1 σ → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g)
-    (fun v ↦ ∃ σ, StRelG names C v.1 v.2.1 σ) (MergeInv plan threads)
-    (fun _ _ _ _ _ _ _ hq hr ↦ mergeInv_start hq hr)
+    (fun v ↦ ∃ σ, StRelG names C v.1 v.2.1 σ) (MergeInvG plan threads)
+    (fun _ _ _ _ _ _ ⟨σ, hσ⟩ hq hr ↦
+      ⟨mergeInv_start hq hr, ⟨σ.mem, hσ.1.mem⟩, fun _ _ h ↦ ⟨h, rfl⟩⟩)
     (fun v p n gs c m t g m' ⟨σ, hσ⟩ ↦ step v p n gs c m t g m' σ hσ)
-    (fun _ _ _ _ _ _ _ hi σ hσ ↦ (mergeInv_fin hi).imp_right fun h ↦ h hσ.2)
+    (fun _ _ _ _ _ _ _ hi σ hσ ↦ (mergeInv_fin hi.1).imp_right fun h ↦ h hσ.2)
   intro s p n v w hq hd
   obtain ⟨t, ht, hr⟩ := hs s p n v w hq hd
   by_cases hg : ∃ σ, StRelG names C v.1 v.2.1 σ
