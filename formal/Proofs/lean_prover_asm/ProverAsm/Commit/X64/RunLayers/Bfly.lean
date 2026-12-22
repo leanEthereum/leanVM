@@ -10,8 +10,8 @@ The fused sweeps (`butterfly_regs`) test each twiddle once: nonzero, the top row
 row's `v` that plus `v`; zero, the top row's is kept and the bottom row's is `v + u`. Either way the
 pair is `bfly t u v` (`bfly_mul`, `bfly_skip`).
 
-The code xors the reduction's words in varying orders: `XorEq` compares two words as xors of the
-same leaves, in any order (`kOf_xorEq`).
+The code xors a reduction's words, and the words it multiplies, in varying orders: `xeq` compares
+two words as the same tree up to the order of each xor's leaves (`xeq_eval`).
 
 The lanes as `K`: `kOf s E`, the word `s` evaluates to; `kg g j`, ghost `j`.
 -/
@@ -41,8 +41,43 @@ def xorLeaves : Sym → List Sym
   | .bin .xor .W64 a b => xorLeaves a ++ xorLeaves b
   | s => [s]
 
-/-- Two words are xors of the same leaves. -/
-def XorEq (s s' : Sym) : Bool := (xorLeaves s).isPerm (xorLeaves s')
+/-- The first word of `l` that `p` accepts, and the others. -/
+def takeBy (p : Sym → Bool) : List Sym → Option (Sym × List Sym)
+  | [] => none
+  | y :: l => if p y then some (y, l) else (takeBy p l).map fun q => (q.1, y :: q.2)
+
+/-- `l` and `l'` are the same words up to order, each pair equal by `eq`. -/
+def permBy (eq : Sym → Sym → Bool) : List Sym → List Sym → Bool
+  | [], l' => l'.isEmpty
+  | x :: l, l' =>
+    match takeBy (eq x) l' with
+    | some q => permBy eq l q.2
+    | none => false
+
+mutual
+/-- **Two words, the same tree up to the order of each xor's leaves**, `n` levels deep. -/
+def xeq : Nat → Sym → Sym → Bool
+  | 0, a, b => decide (a = b)
+  | n + 1, a, b =>
+    decide (a = b) ||
+      match a, b with
+      | .bin .xor .W64 _ _, .bin .xor .W64 _ _ => permBy (xeq n) (xorLeaves a) (xorLeaves b)
+      | .bin o w a1 a2, .bin o' w' b1 b2 => decide (o = o') && decide (w = w') && xeq n a1 b1 && xeq n a2 b2
+      | .un o w a1, .un o' w' b1 => decide (o = o') && decide (w = w') && xeq n a1 b1
+      | .ite c a1 a2, .ite c' b1 b2 => xeqB n c c' && xeq n a1 b1 && xeq n a2 b2
+      | _, _ => false
+
+/-- `xeq` on conditions. -/
+def xeqB : Nat → SBool → SBool → Bool
+  | 0, a, b => decide (a = b)
+  | n + 1, a, b =>
+    decide (a = b) ||
+      match a, b with
+      | .cmp o w a1 a2, .cmp o' w' b1 b2 => decide (o = o') && decide (w = w') && xeq n a1 b1 && xeq n a2 b2
+      | .not a1, .not b1 => xeqB n a1 b1
+      | .and a1 a2, .and b1 b2 => xeqB n a1 b1 && xeqB n a2 b2
+      | _, _ => false
+end
 
 section
 variable [Kraken.Labels] {E : Env}
@@ -74,15 +109,6 @@ theorem xorF_append (l l' : List Sym) : xorF E (l ++ l') = xorF E l ^^^ xorF E l
     simp only [xorF, List.cons_append, List.foldr_cons] at ih ⊢
     rw [ih, BitVec.xor_assoc]
 
-theorem xorF_perm {l l' : List Sym} (h : l.Perm l') : xorF E l = xorF E l' := by
-  induction h with
-  | nil => rfl
-  | cons x _ ih => simp only [xorF, List.foldr_cons] at ih ⊢; rw [ih]
-  | swap x y l =>
-    simp only [xorF, List.foldr_cons]
-    rw [← BitVec.xor_assoc, ← BitVec.xor_assoc, BitVec.xor_comm (x.eval E)]
-  | trans _ _ ih1 ih2 => exact ih1.trans ih2
-
 theorem eval_xorLeaves (s : Sym) : s.eval E = xorF E (xorLeaves s) := by
   fun_induction xorLeaves s with
   | case1 a b iha ihb =>
@@ -90,10 +116,81 @@ theorem eval_xorLeaves (s : Sym) : s.eval E = xorF E (xorLeaves s) := by
     exact xor64 _ _
   | case2 s _ => simp [xorF]
 
-/-- **Words with the same xor leaves** are the same lane. -/
-theorem kOf_xorEq {s s' : Sym} (h : XorEq s s' = true) : kOf s E = kOf s' E := by
+theorem takeBy_spec {p : Sym → Bool} : ∀ {l : List Sym} {z : Sym} {r : List Sym},
+    takeBy p l = some (z, r) → p z = true ∧ xorF E l = z.eval E ^^^ xorF E r
+  | [], _, _, h => nomatch h
+  | y :: l, z, r, h => by
+    unfold takeBy at h
+    split at h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      exact ⟨by assumption, rfl⟩
+    · obtain ⟨⟨z', r'⟩, hq, he⟩ := Option.map_eq_some_iff.mp h
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+      obtain ⟨hp, hx⟩ := takeBy_spec hq
+      refine ⟨hp, ?_⟩
+      simp only [xorF, List.foldr_cons] at hx ⊢
+      rw [hx, ← BitVec.xor_assoc, ← BitVec.xor_assoc, BitVec.xor_comm (y.eval E)]
+
+theorem permBy_spec {eq : Sym → Sym → Bool} (heq : ∀ x y, eq x y = true → x.eval E = y.eval E) :
+    ∀ {l l' : List Sym}, permBy eq l l' = true → xorF E l = xorF E l'
+  | [], l', h => by
+    unfold permBy at h
+    rw [List.isEmpty_iff.mp h]
+  | x :: l, l', h => by
+    unfold permBy at h
+    split at h
+    · rename_i q hq
+      obtain ⟨hp, hx⟩ := takeBy_spec hq
+      rw [hx, ← permBy_spec heq h, ← heq _ _ hp]
+      rfl
+    · cases h
+
+/-- **`xeq` words are the same.** -/
+theorem xeq_eval : ∀ n, (∀ a b, xeq n a b = true → a.eval E = b.eval E) ∧
+    (∀ c d, xeqB n c d = true → c.eval E = d.eval E)
+  | 0 => ⟨fun a b h => by simp only [xeq, decide_eq_true_eq] at h; rw [h],
+      fun c d h => by simp only [xeqB, decide_eq_true_eq] at h; rw [h]⟩
+  | n + 1 => by
+    obtain ⟨ih, ihB⟩ := xeq_eval n
+    refine ⟨fun a b h => ?_, fun c d h => ?_⟩
+    · simp only [xeq, Bool.or_eq_true, decide_eq_true_eq] at h
+      rcases h with rfl | h
+      · rfl
+      split at h
+      · rw [eval_xorLeaves, eval_xorLeaves]
+        exact permBy_spec ih h
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
+        simp only [Sym.eval]
+        rw [ih _ _ h1, ih _ _ h2]
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨rfl, rfl⟩, h1⟩ := h
+        simp only [Sym.eval]
+        rw [ih _ _ h1]
+      · simp only [Bool.and_eq_true] at h
+        obtain ⟨⟨h0, h1⟩, h2⟩ := h
+        simp only [Sym.eval]
+        rw [ihB _ _ h0, ih _ _ h1, ih _ _ h2]
+      · cases h
+    · simp only [xeqB, Bool.or_eq_true, decide_eq_true_eq] at h
+      rcases h with rfl | h
+      · rfl
+      split at h
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := h
+        simp only [SBool.eval]
+        rw [ih _ _ h1, ih _ _ h2]
+      · simp only [SBool.eval]
+        rw [ihB _ _ h]
+      · simp only [Bool.and_eq_true] at h
+        simp only [SBool.eval]
+        rw [ihB _ _ h.1, ihB _ _ h.2]
+      · cases h
+
+/-- **`xeq` words are the same lane.** -/
+theorem kOf_xeq {n : Nat} {s s' : Sym} (h : xeq n s s' = true) : kOf s E = kOf s' E := by
   unfold kOf
-  rw [eval_xorLeaves s, eval_xorLeaves s', xorF_perm (List.isPerm_iff.mp h)]
+  rw [(xeq_eval n).1 _ _ h]
 
 /-- **A multiplied butterfly's top lane** is `u + t · v`. -/
 theorem kOf_mulQ {T : Sym} {us vs : Nat → Sym} {t : Nat} (ht : t < 4) :

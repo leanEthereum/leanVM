@@ -31,6 +31,7 @@ sym_walk wP3030 := run code (jumpTable code) [] 3030 (pcut 3030 3035).S
 sym_walk wP2988 := run code (jumpTable code) [] 2988 (pcut 2988 2991).S
 sym_walk wP3013 := run code (jumpTable code) [] 3013 (pcut 3013 3018).S
 sym_walk wP174 := run code (jumpTable code) [] 174 (pcut 174 178).S
+sym_walk wP2950 := run code (jumpTable code) [] 2950 (pcut 2950 2955).S
 sym_walk wP2955 := run code (jumpTable code) [] 2955 (pcut 2955 2960).S
 sym_walk wP2960 := run code (jumpTable code) [] 2960 (pcut 2960 2964).S
 sym_walk wP2964 := run code (jumpTable code) [] 2964 (pcut 2964 2970).S

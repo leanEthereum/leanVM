@@ -12,12 +12,12 @@ bottom row's `v + u'` is often taken when it is stored). Between two cuts some b
 multiplied or skipped by their twiddle's test.
 
 - `Shape.val`: row `j`'s word of lane `l` of group `r` after the schedule's first `m` butterflies;
-  `val_succ_top`, `val_succ_bot`, `val_skip` step it, `val_out` is the schedule's result.
+  `val_succ_top`, `val_succ_bot`, `val_succ_other` step it, `val_out` is the schedule's result.
 - `LanesAt`: the words `src (m, j, h) t` (lane `t` of half `h`) are those of the list `L`; `LanesG`,
   the same of ghosts `gh b m j h t`.
-- `entryOk`, `lanes_step`: an edge's ghosts `σ` carry `LanesAt` to `LanesG`: each entry of the new
-  cut's list kept, or the top or the bottom of the butterfly that made it, from the current words of
-  its two rows, as xors of the same leaves (`XorEq`).
+- `expS`, `entryOk`, `lanes_step`: an edge's ghosts `σ` carry `LanesAt` to `LanesG`: each entry of
+  the new cut's list the lanes the butterflies since the old cut's make from its words, up to the
+  order of xors (`xeq`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers
@@ -47,12 +47,6 @@ theorem runSchedule_take_succ {sch : List (Nat × Nat × Nat)} {m tp bt k : Nat}
       (y.set tp o.1).set bt o.2 := by
   simp only [runSchedule, List.take_add_one, hm, Option.toList_some, List.foldl_append, List.foldl_cons,
     List.foldl_nil]
-
-/-- Rows `j` untouched by the butterflies from `a` to `b`. -/
-def noTouch (sch : List (Nat × Nat × Nat)) (j a b : Nat) : Bool :=
-  (List.range' a (b - a)).all fun m => match sch[m]? with
-    | some x => x.1 != j && x.2.1 != j
-    | none => true
 
 namespace Shape
 
@@ -106,21 +100,43 @@ theorem val_succ_other {m j : Nat} (hm : ∀ x, s.sched[m]? = some x → x.1 ≠
     simp only [val, runSchedule_take_succ h, List.getD_eq_getElem?_getD, List.getElem?_set,
       h1, h2, ↓reduceIte]
 
-/-- **A row untouched from `a` to `b`.** -/
-theorem val_skip {j a b : Nat} (h : noTouch s.sched j a b = true) (hab : a ≤ b) :
-    s.val d0 r l b j = s.val d0 r l a j := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hab
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    have hn : noTouch s.sched j a (a + n) = true := by
-      simp only [noTouch, List.all_eq_true, List.mem_range'_1] at h ⊢
-      exact fun m hm => h m ⟨hm.1, by omega⟩
-    rw [← Nat.add_assoc, val_succ_other fun x hx => ?_, ih hn (by omega)]
-    simp only [noTouch, List.all_eq_true, List.mem_range'_1] at h
-    have := h (a + n) ⟨by omega, by omega⟩
-    rw [hx] at this
-    simpa using this
+/-- **A word of a block's row's chunk at lane `c`** (region `nR + j`, `8w` bytes), not yet done,
+the block where the closure reads it: the input's. -/
+theorem ld_blk [Kraken.Labels] {E : Env} {i c w nR : Nat}
+    (hin : s.inPtr + BitVec.ofNat 64 (8 * s.start) = s.blk)
+    (hrows : s.Rows d0 E.mem0 i c) (hi : i < s.q) (hc : c + w ≤ s.n) {j o : Nat} (hj : j < s.k)
+    (hreg : E.regions[nR + j]? = some (s.row j i + BitVec.ofNat 64 (8 * c), 8 * w)) (ho : o < w) :
+    K.ofLane (UInt64.ofBitVec (E.load (nR + j) (8 * o) 8)) = s.inAt d0 (j * s.q + i) (c + o) := by
+  rw [load_eq, Env.base_eq hreg]
+  show kAt E.mem0 _ = _
+  rw [row_chunk, addr_add,
+    show 8 * ((j * s.q + i) * s.n + c) + 8 * o = 8 * ((j * s.q + i) * s.n + (c + o)) by ring]
+  have he := (hrows i hi (c + o) (by omega) j hj).2 (by unfold Done; omega)
+  unfold blkAt at he
+  rw [he, inAt, ← hin, addr_add]
+  congr 2
+  ring
+
+/-- **A word of the source's row's chunk at lane `c`** (region `nR + j`, `8w` bytes), the source's
+block as at the entry `d0`, the closure reading it: the input's. -/
+theorem ld_src [Kraken.Labels] {E : Env} {i c w nR : Nat} {p : BitVec 64} (hin : s.inPtr = p)
+    (hsame : ∀ x < 8 * s.be, E.mem0.get? (s.srcBlk p + BitVec.ofNat 64 x) =
+      d0.get? (s.srcBlk p + BitVec.ofNat 64 x))
+    (hi : i < s.q) (hc : c + w ≤ s.n) {j o : Nat} (hj : j < s.k)
+    (hreg : E.regions[nR + j]? = some (s.srow p j i + BitVec.ofNat 64 (8 * c), 8 * w)) (ho : o < w) :
+    K.ofLane (UInt64.ofBitVec (E.load (nR + j) (8 * o) 8)) = s.inAt d0 (j * s.q + i) (c + o) := by
+  rw [load_eq, Env.base_eq hreg]
+  show kAt E.mem0 _ = _
+  rw [srow_chunk, addr_add,
+    show 8 * ((j * s.q + i) * s.n + c) + 8 * o = 8 * ((j * s.q + i) * s.n + (c + o)) by ring]
+  have hw := word_in (s := s) (r := j * s.q + i) (l := c + o) (slab_row_lt hj hi) (by omega)
+  unfold kAt
+  rw [wordOf_congr (d := d0) fun x hx => by
+    rw [addr_add]
+    exact hsame _ (by omega)]
+  rw [inAt, hin, srcBlk, addr_add]
+  congr 3
+  ring
 
 end Shape
 
@@ -152,51 +168,150 @@ theorem LanesG.at {s : Shape} {d0 : DataMem} {r c lim b : Nat} {E : Env} {L : Li
 
 end
 
-/-- The current word of row `j`, half `h`, before butterfly `p`: an entry of `L` no butterfly since
-touched. -/
-def cur (sch : List (Nat × Nat × Nat)) (L : List (Nat × Nat × Nat)) (j h p : Nat) :
-    Option (Nat × Nat × Nat) :=
-  L.find? fun e => e.2.1 == j && e.2.2 == h && decide (e.1 ≤ p) && noTouch sch j e.1 p
+/-- Four lanes' words. -/
+def srcL (src : Nat → Nat → Nat → Nat → Sym) (m j h : Nat) : List Sym := (List.range 4).map (src m j h)
 
-theorem cur_spec {sch : List (Nat × Nat × Nat)} {L : List (Nat × Nat × Nat)} {j h p : Nat}
-    {e : Nat × Nat × Nat} (he : cur sch L j h p = some e) :
-    e ∈ L ∧ e.2.1 = j ∧ e.2.2 = h ∧ e.1 ≤ p ∧ noTouch sch j e.1 p = true := by
-  have h1 := List.find?_some he
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1
-  exact ⟨List.mem_of_find?_eq_some he, h1.1.1.1, h1.1.1.2, h1.1.2, h1.2⟩
+/-- A butterfly's top lanes: multiplied by the twiddle `T` (`mul`) or kept, from the rows' lanes
+`u`, `v`. -/
+def topL (T : Sym) (mul : Bool) (u v : List Sym) : List Sym :=
+  (List.range 4).map fun t =>
+    if mul then mulQ T (u.getD · (.lit 0)) (v.getD · (.lit 0)) t else u.getD t (.lit 0)
 
-/-- A butterfly's top lane `t`: multiplied by the twiddle `T k` (`f k`) or kept, from the rows'
-words `eu`, `ev`. -/
-def topS (T : Nat → Sym) (f : Nat → Bool) (src : Nat → Nat → Nat → Nat → Sym)
-    (eu ev : Nat × Nat × Nat) (k t : Nat) : Sym :=
-  if f k then mulQ (T k) (src eu.1 eu.2.1 eu.2.2) (src ev.1 ev.2.1 ev.2.2) t else src eu.1 eu.2.1 eu.2.2 t
+/-- A butterfly's bottom lanes: its top's plus `v`. -/
+def botL (top v : List Sym) : List Sym :=
+  (List.range 4).map fun t => .bin .xor .W64 (top.getD t (.lit 0)) (v.getD t (.lit 0))
 
-/-- **An entry `(m, j, h)` of the new cut's list under the edge `σ`**: kept, or made by butterfly
-`m - 1`, its top or its bottom (from the top inline, or from the top's word in the old list). -/
-def entryOk (b : Nat) (s : Shape) (LA : List (Nat × Nat × Nat)) (src : Nat → Nat → Nat → Nat → Sym)
-    (σ : List (Nat × Sym)) (T : Nat → Sym) (f : Nat → Bool) : Nat × Nat × Nat → Bool
+/-- **Row `j`'s lanes `c + 4h …` after `m` butterflies, as the edge makes them** from the old cut's
+words `src` of the entries `LA`: an entry, or made by butterfly `m - 1` (its twiddle `T k`,
+multiplied when `f k`) from its rows' lanes, or, a row it does not touch, as before it. A bottom
+takes its top from `LA` when it is there. -/
+def expS (sch : List (Nat × Nat × Nat)) (kk : Nat) (LA : List (Nat × Nat × Nat))
+    (src : Nat → Nat → Nat → Nat → Sym) (T : Nat → Sym) (f : Nat → Bool) :
+    Nat → Nat → Nat → Option (List Sym)
+  | 0, j, h => if LA.contains (0, j, h) then some (srcL src 0 j h) else none
+  | p + 1, j, h =>
+    if LA.contains (p + 1, j, h) then some (srcL src (p + 1) j h) else
+    match sch[p]? with
+    | none => none
+    | some (tp, bt, k) =>
+      if j = tp ∨ j = bt then
+        if tp < kk ∧ bt < kk ∧ tp ≠ bt then
+          match expS sch kk LA src T f p bt h with
+          | some v =>
+            match (if LA.contains (p + 1, tp, h) then some (srcL src (p + 1) tp h)
+                else (expS sch kk LA src T f p tp h).map fun u => topL (T k) (f k) u v) with
+            | some top => some (if j = tp then top else botL top v)
+            | none => none
+          | none => none
+        else none
+      else expS sch kk LA src T f p j h
+
+/-- **An entry `(m, j, h)` of the new cut's list under the edge `σ`**: its ghosts the lanes `expS`
+makes, up to the order of xors (`xeq`, `1000` levels deep). -/
+def entryOk (b : Nat) (sch : List (Nat × Nat × Nat)) (kk : Nat) (LA : List (Nat × Nat × Nat))
+    (src : Nat → Nat → Nat → Nat → Sym) (σ : List (Nat × Sym)) (T : Nat → Sym) (f : Nat → Bool) :
+    Nat × Nat × Nat → Bool
   | (m, j, h) =>
-    (LA.contains (m, j, h) && (List.range 4).all fun t => sv σ (gh b m j h t) == src m j h t) ||
-    match m with
-    | 0 => false
-    | p + 1 =>
-      match s.sched[p]? with
-      | some (tp, bt, k) =>
-        match cur s.sched LA tp h p, cur s.sched LA bt h p with
-        | some eu, some ev =>
-          decide (tp < s.k) && decide (bt < s.k) && tp != bt &&
-            ((j == tp && (List.range 4).all fun t =>
-                XorEq (sv σ (gh b (p + 1) j h t)) (topS T f src eu ev k t)) ||
-              (j == bt && (List.range 4).all fun t =>
-                XorEq (sv σ (gh b (p + 1) j h t))
-                    (.bin .xor .W64 (topS T f src eu ev k t) (src ev.1 ev.2.1 ev.2.2 t)) ||
-                  (LA.contains (p + 1, tp, h) && XorEq (sv σ (gh b (p + 1) j h t))
-                    (.bin .xor .W64 (src (p + 1) tp h t) (src ev.1 ev.2.1 ev.2.2 t)))))
-        | _, _ => false
-      | none => false
+    match expS sch kk LA src T f m j h with
+    | some l => (List.range 4).all fun t => xeq 1000 (sv σ (gh b m j h t)) (l.getD t (.lit 0))
+    | none => false
+
+/-- **The stores of the lanes after the schedule**: the leaf `Sy` writes to region `nR + j`, at
+`32h + 8t`, a word whose lane is the one `expS` makes for the schedule's end, up to the order of
+xors. -/
+def storesOk (sch : List (Nat × Nat × Nat)) (kk nR : Nat) (LA : List (Nat × Nat × Nat))
+    (src : Nat → Nat → Nat → Nat → Sym) (T : Nat → Sym) (f : Nat → Bool) (Sy : SState) : Bool :=
+  (List.range kk).all fun j => (List.range 2).all fun h =>
+    match expS sch kk LA src T f sch.length j h with
+    | some l => (List.range 4).all fun t =>
+        match findWrite (nR + j) (32 * h + 8 * t) Sy.mem with
+        | some (w, 0) => xeq 1000 w (l.getD t (.lit 0)) &&
+            (List.range 8).all fun u => decide (findWrite (nR + j) (32 * h + 8 * t + u) Sy.mem = some (w, u))
+        | _ => false
+    | none => false
+
+theorem getD_range4 {g : Nat → Sym} {t : Nat} (ht : t < 4) {d : Sym} :
+    ((List.range 4).map g).getD t d = g t := by
+  simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht]
 
 section
 variable [Kraken.Labels]
+
+/-- **`expS`'s lanes are the schedule's.** -/
+theorem expS_sound {s : Shape} {d0 : DataMem} {r c lim : Nat} {src : Nat → Nat → Nat → Nat → Sym}
+    {E : Env} {LA : List (Nat × Nat × Nat)} {T : Nat → Sym} {f : Nat → Bool}
+    (hA : LanesAt s d0 r c lim src E LA)
+    (hT : ∀ k, f k = true → K.ofLane (UInt64.ofBitVec ((T k).eval E)) = s.tws.getD k 0)
+    (hz : ∀ k, f k = false → s.tws.getD k 0 = 0) {sch : List (Nat × Nat × Nat)} {kk : Nat}
+    (hsch : s.sched = sch) (hkk : s.k = kk) :
+    ∀ m j h l, expS sch kk LA src T f m j h = some l → ∀ t < 4, c + 4 * h + t < lim →
+      kOf (l.getD t (.lit 0)) E = s.val d0 r (c + 4 * h + t) m j := by
+  have hsrc : ∀ m j h, (m, j, h) ∈ LA → ∀ t < 4, c + 4 * h + t < lim →
+      kOf ((srcL src m j h).getD t (.lit 0)) E = s.val d0 r (c + 4 * h + t) m j :=
+    fun m j h he t ht hl => by rw [srcL, getD_range4 ht]; exact hA _ he t ht hl
+  intro m
+  induction m with
+  | zero =>
+    intro j h l hl t ht hlim
+    simp only [expS] at hl
+    split at hl
+    · cases hl
+      exact hsrc 0 j h (List.contains_iff_mem.mp (by assumption)) t ht hlim
+    · cases hl
+  | succ p ih =>
+    intro j h l hl t ht hlim
+    simp only [expS] at hl
+    split at hl
+    · cases hl
+      exact hsrc _ j h (List.contains_iff_mem.mp (by assumption)) t ht hlim
+    split at hl
+    · cases hl
+    rename_i tp bt k hs
+    rw [← hsch] at hs
+    split at hl
+    · rename_i hj
+      split at hl
+      · rename_i hk
+        obtain ⟨htp, hbt, hne⟩ := hk
+        rw [← hkk] at htp hbt
+        split at hl
+        · rename_i v hv
+          have eV := ih bt h v hv t ht hlim
+          split at hl
+          · rename_i top htop
+            -- the top's lanes
+            have eT : kOf (top.getD t (.lit 0)) E = s.val d0 r (c + 4 * h + t) (p + 1) tp := by
+              split at htop
+              · cases htop
+                exact hsrc _ tp h (List.contains_iff_mem.mp (by assumption)) t ht hlim
+              · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp htop
+                have eU := ih tp h u hu t ht hlim
+                rw [topL, getD_range4 ht, Shape.val_succ_top hs htp hne]
+                cases hf : f k
+                · simp only [Bool.false_eq_true, ↓reduceIte]
+                  rw [eU, hz k hf, bfly_fst, zero_mul, add_zero]
+                · simp only [↓reduceIte]
+                  rw [(bfly_mul (us := (u.getD · (.lit 0))) (vs := (v.getD · (.lit 0))) ht (hT k hf)).1,
+                    eU, eV]
+            cases hl
+            split
+            · rename_i hjt
+              subst hjt
+              exact eT
+            · rename_i hjt
+              have hjb : j = bt := hj.resolve_left hjt
+              subst hjb
+              rw [botL, getD_range4 ht, kOf_bxor, eT, eV, Shape.val_succ_bot hs hbt,
+                Shape.val_succ_top hs htp hne, bfly_snd, bfly_fst]
+          · cases hl
+        · cases hl
+      · cases hl
+    · rename_i hj
+      rw [Shape.val_succ_other fun x hx => ?_]
+      · exact ih j h l hl t ht hlim
+      · rw [hs] at hx
+        cases hx
+        exact ⟨fun e => hj (.inl e.symm), fun e => hj (.inr e.symm)⟩
 
 /-- **An edge's lanes**: the old cut's words `LanesAt`, the new cut's ghosts `LanesG`, each entry
 `entryOk`; the twiddles `T k` where the edge multiplies (`f k`), zero where it skips. -/
@@ -204,57 +319,43 @@ theorem lanes_step {s : Shape} {d0 : DataMem} {r c lim b : Nat} {src : Nat → N
     {E : Env} {LA LB : List (Nat × Nat × Nat)} {σ : List (Nat × Sym)} {T : Nat → Sym}
     {f : Nat → Bool} (hA : LanesAt s d0 r c lim src E LA)
     (hT : ∀ k, f k = true → K.ofLane (UInt64.ofBitVec ((T k).eval E)) = s.tws.getD k 0)
-    (hz : ∀ k, f k = false → s.tws.getD k 0 = 0) (hchk : LB.all (entryOk b s LA src σ T f) = true) :
+    (hz : ∀ k, f k = false → s.tws.getD k 0 = 0) {sch : List (Nat × Nat × Nat)} {kk : Nat}
+    (hsch : s.sched = sch) (hkk : s.k = kk) (hchk : LB.all (entryOk b sch kk LA src σ T f) = true) :
     LanesG s d0 r c lim b (gOf σ E) LB := by
   rintro ⟨m, j, h⟩ he t ht hlim
   have hok := List.all_eq_true.mp hchk _ he
   show kOf (sv σ (gh b m j h t)) E = _
-  simp only [entryOk, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true,
-    List.mem_range, beq_iff_eq] at hok
-  rcases hok with ⟨hm, hk⟩ | hok
-  · rw [hk t ht]
-    exact hA _ hm t ht hlim
-  obtain _ | p := m
-  · simp at hok
-  simp only at hok
+  simp only [entryOk] at hok
   split at hok
-  · rename_i tp bt k hs
-    split at hok
-    · rename_i eu ev hu hv
-      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq, beq_iff_eq,
-        List.all_eq_true, List.mem_range, List.contains_iff_mem] at hok
-      obtain ⟨⟨⟨htp, hbt⟩, hne⟩, hok⟩ := hok
-      obtain ⟨hu1, hu2, hu3, hu4, hu5⟩ := cur_spec hu
-      obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := cur_spec hv
-      -- the rows' words before the butterfly
-      have eU : kOf (src eu.1 eu.2.1 eu.2.2 t) E = s.val d0 r (c + 4 * h + t) p tp := by
-        have := hA _ hu1 t ht (by rw [hu3]; exact hlim)
-        rw [show s.val d0 r (c + 4 * eu.2.2 + t) eu.1 eu.2.1 = s.val d0 r (c + 4 * h + t) eu.1 tp by
-          rw [hu2, hu3]] at this
-        exact this.trans (Shape.val_skip hu5 hu4).symm
-      have eV : kOf (src ev.1 ev.2.1 ev.2.2 t) E = s.val d0 r (c + 4 * h + t) p bt := by
-        have := hA _ hv1 t ht (by rw [hv3]; exact hlim)
-        rw [show s.val d0 r (c + 4 * ev.2.2 + t) ev.1 ev.2.1 = s.val d0 r (c + 4 * h + t) ev.1 bt by
-          rw [hv2, hv3]] at this
-        exact this.trans (Shape.val_skip hv5 hv4).symm
-      have eT : kOf (topS T f src eu ev k t) E =
-          (bfly (s.tws.getD k 0) (s.val d0 r (c + 4 * h + t) p tp)
-            (s.val d0 r (c + 4 * h + t) p bt)).1 := by
-        unfold topS
-        cases hf : f k
-        · simp only [Bool.false_eq_true, ↓reduceIte]
-          rw [eU, hz k hf, bfly_fst, zero_mul, add_zero]
-        · simp only [↓reduceIte]
-          rw [(bfly_mul (us := src eu.1 eu.2.1 eu.2.2) (vs := src ev.1 ev.2.1 ev.2.2) ht (hT k hf)).1,
-            eU, eV]
-      rcases hok with ⟨rfl, hx⟩ | ⟨rfl, hx⟩
-      · rw [kOf_xorEq (hx t ht), eT, Shape.val_succ_top hs htp hne]
-      · rw [Shape.val_succ_bot hs hbt, bfly_snd, ← bfly_fst]
-        rcases hx t ht with hx | ⟨hm, hx⟩
-        · rw [kOf_xorEq hx, kOf_bxor, eT, eV]
-        · rw [kOf_xorEq hx, kOf_bxor, eV, hA _ hm t ht hlim, Shape.val_succ_top hs htp hne]
-    · simp at hok
-  · simp at hok
+  · rename_i l hl
+    have hx := List.all_eq_true.mp hok t (List.mem_range.mpr ht)
+    rw [kOf_xeq hx]
+    exact expS_sound hA hT hz hsch hkk m j h l hl t ht hlim
+  · cases hok
+
+/-- **The stored words** are the schedule's outputs. -/
+theorem stores_sound {s : Shape} {d0 : DataMem} {r c lim : Nat} {src : Nat → Nat → Nat → Nat → Sym}
+    {E : Env} {LA : List (Nat × Nat × Nat)} {T : Nat → Sym} {f : Nat → Bool}
+    (hA : LanesAt s d0 r c lim src E LA)
+    (hT : ∀ k, f k = true → K.ofLane (UInt64.ofBitVec ((T k).eval E)) = s.tws.getD k 0)
+    (hz : ∀ k, f k = false → s.tws.getD k 0 = 0) {sch : List (Nat × Nat × Nat)} {kk nR : Nat}
+    (hsch : s.sched = sch) (hkk : s.k = kk) {Sy : SState}
+    (hst : storesOk sch kk nR LA src T f Sy = true) :
+    ∀ j < kk, ∀ h < 2, ∀ t < 4, ∃ w, (∀ u < 8, findWrite (nR + j) (32 * h + 8 * t + u) Sy.mem = some (w, u)) ∧
+      (c + 4 * h + t < lim → kOf w E = (s.out d0 r (c + 4 * h + t)).getD j 0) := by
+  intro j hj h hh t ht
+  have h1 := List.all_eq_true.mp hst j (List.mem_range.mpr hj)
+  have h2 := List.all_eq_true.mp h1 h (List.mem_range.mpr hh)
+  split at h2
+  · rename_i l hl
+    have h3 := List.all_eq_true.mp h2 t (List.mem_range.mpr ht)
+    split at h3
+    · rename_i w hw
+      simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range, decide_eq_true_eq] at h3
+      refine ⟨w, h3.2, fun hlim => ?_⟩
+      rw [kOf_xeq h3.1, expS_sound hA hT hz hsch hkk _ j h l hl t ht hlim, ← hsch, Shape.val_out]
+    · cases h3
+  · cases h2
 
 end
 
