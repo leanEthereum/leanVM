@@ -117,17 +117,12 @@ theorem ppSame_sound (hrd : rd = L.read) {w cd : ℕ} (hw4 : w ≤ 4) (hcd8 : cd
   rw [r0, word_two_pow (by rw [qw_eq]; omega)] at r1
   have hnode0 : (pathOf w 2 o q row []).nodes.getD 0 default = leafDigest row :=
     pathOf_node (Nat.zero_le _) (Nat.zero_le _)
-  refine ⟨pathOf_ok hpre.pos rfl ⟨ws[k], hbef, hpos, hnode.trans hnode0.symm⟩,
-    ⟨⟨[], wins, fold, σ ppLeaf, qw * w⟩,
-      ⟨Nat.zero_le _, fun i hi ↦ absurd hi (Nat.not_lt_zero i), hpre.winsAt, hpre.foldAt,
-        hpre.leafAt, r1⟩,
-      rfl, rfl, hpre.winsRun, ?_, ?_, Nat.zero_le _, fun i hi ↦ absurd hi (Nat.not_lt_zero i),
-      rfl⟩,
+  exact ⟨pathOf_ok hpre.pos rfl ⟨ws[k], hbef, hpos, hnode.trans hnode0.symm⟩,
+    PathRecOf.of_runs (n := 0) (fun _ ↦ 0) (Nat.zero_le _)
+      (fun i hi ↦ absurd hi (Nat.not_lt_zero i)) hpre.winsAt hpre.foldAt hpre.leafAt r1 rfl
+      hpre.winsRun (by rw [hnode0]; exact hpre.node) (by show 0 * qw < 0 + qw; decide)
+      (Nat.zero_le _) rfl,
     fun _ ↦ ⟨k, hj, hfold⟩⟩
-  · rw [hnode0]
-    exact hpre.node
-  · show 0 * qw < 0 + qw
-    decide
 
 /-- `pcs_reach`'s walk, and the windows it reads at the path's windows pointer. -/
 theorem ppReach_walk {c w cd : ℕ} (hB : BlockOkC C rd σ (ppReachT c w)) {j : ℕ}
@@ -256,28 +251,18 @@ theorem ppReach_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hc :
     hrest.atom (a := .load (.n (ppReachE c w + 8)) ppRec recRest) (by simp)
   rw [r0, word_one, ← pow_zero gen] at r1
   refine ⟨pathOf_ok hpre.pos hsl htieOk,
-    ⟨⟨List.ofFn fun i : Fin w ↦ run i i.2, wins, fold, σ ppLeaf, 0⟩,
-      ⟨by rw [List.length_ofFn]; exact hw4, fun i hi ↦ ?_, hpre.winsAt, hpre.foldAt, hpre.leafAt,
-        r1⟩,
-      rfl, ?_, hpre.winsRun, ?_, ?_, ?_, fun i hi ↦ ?_, ?_⟩,
+    PathRecOf.of_runs (n := w) (fun i ↦ if h : i < w then run i h else 0) hw4 (fun i hi ↦ ?_)
+      hpre.winsAt hpre.foldAt hpre.leafAt r1
+      (by show 0 = qw * w - (Tie.ofCode c).hashed (qw * w); rw [hh, Nat.sub_self])
+      hpre.winsRun
+      (by rw [pathOf_node (Nat.zero_le _) (Nat.zero_le _), climbNode_zero']; exact hpre.node)
+      (by show w * qw < (Tie.ofCode c).hashed (qw * w) + qw; rw [hh, qw_eq]; omega)
+      (by show (Tie.ofCode c).hashed (qw * w) ≤ w * qw; rw [hh, Nat.mul_comm])
+      (by rw [pathOf_siblings hsl]; exact hsl),
     fun h ↦ ?_⟩
-  · rw [List.getElem_ofFn]
-    exact hrunL i _
-  · show 0 = qw * w - (Tie.ofCode c).hashed (qw * w)
-    rw [hh, Nat.sub_self]
-  · rw [pathOf_node (Nat.zero_le _) (Nat.zero_le _), climbNode_zero']
-    exact hpre.node
-  · show (List.ofFn fun i : Fin w ↦ run i i.2).length * qw < (Tie.ofCode c).hashed (qw * w) + qw
-    rw [List.length_ofFn, hh, qw_eq]
-    omega
-  · show (Tie.ofCode c).hashed (qw * w) ≤ (List.ofFn fun i : Fin w ↦ run i i.2).length * qw
-    rw [List.length_ofFn, hh, Nat.mul_comm]
-  · have hi' : i < w := by rwa [List.length_ofFn] at hi
-    rw [List.getElem_ofFn, pathOf_node (by rw [hh]; exact Nat.mul_le_mul_left _ hi'.le)
-      (by rw [hlen]; exact Nat.mul_le_mul_left _ hi'.le), pathOf_siblings hsl]
-    exact hrunR i hi'
-  · rw [pathOf_siblings hsl]
-    exact hsl
+  · rw [dite_eq_left hi, pathOf_node (by rw [hh]; exact Nat.mul_le_mul_left _ hi.le)
+      (by rw [hlen]; exact Nat.mul_le_mul_left _ hi.le), pathOf_siblings hsl]
+    exact ⟨hrunL i hi, hrunR i hi⟩
   · have h' : Tie.ofCode c = .same := h
     interval_cases c <;> exact absurd h' (by decide)
 
