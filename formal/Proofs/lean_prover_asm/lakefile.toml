@@ -594,8 +594,3 @@ globs = ["ProverAsm.Contract.Bus.+"]
 
 # The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
 # symbolic executor.
-[[lean_lib]]
-name = "ProverAsmCommitX64"
-roots = []
-globs = ["ProverAsm.Commit.X64.+"]
-
