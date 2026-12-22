@@ -253,11 +253,11 @@ theorem pcsWalkR_le (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
 /-! ## A level's phase -/
 
 /-- **The bound on a level's phase, its part in the queries**: for each of the level's queries a
-walked path, the cap's siblings at the cap's depth, an opening rebuilt (and `fullAccM` for each
+walked path, the cap's siblings at the cap's depth and above it, an opening rebuilt (and `fullAccM` for each
 opening before it), a mark. -/
 def phaseM (cW n i : ℕ) : ℕ :=
   levelQueries n i * Pcs.walkedM cW +
-    levelQueries n i * (levelCapDepth n i * Pcs.capNodeM cW + 3000) +
+    levelQueries n i * (levelCapDepth n i * Pcs.capNodeM cW + Pcs.capTopM) +
     levelQueries n i * (Pcs.fullStepM + Pcs.fullAccM * levelQueries n i) +
     levelQueries n i * Pcs.markM cW
 
@@ -467,7 +467,8 @@ theorem pcsLevelsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 /-- A query's part of an opening's price: a walked path, the cap's siblings at the deepest cap,
 an opening rebuilt, a mark. -/
 def perQM (cW : ℕ) : ℕ :=
-  Pcs.walkedM cW + (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + 3000 + Pcs.fullStepM +
+  Pcs.walkedM cW + (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + Pcs.capTopM +
+    Pcs.fullStepM +
     Pcs.markM cW
 
 /-- A level's part in its queries: `perQM` a query and `fullAccM` a pair of queries. -/
@@ -477,12 +478,12 @@ theorem phaseM_le {n i : ℕ} (hf : LevelFit n i) (cW : ℕ) :
   have h1 : levelCapDepth n i * Pcs.capNodeM cW ≤
       (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW :=
     Nat.mul_le_mul_right _ hf.capDepth.le
-  have h2 := Nat.mul_le_mul_left (levelQueries n i) (Nat.add_le_add_right h1 3000)
+  have h2 := Nat.mul_le_mul_left (levelQueries n i) (Nat.add_le_add_right h1 Pcs.capTopM)
   have e : levelQueries n i * (Pcs.fullStepM + Pcs.fullAccM * levelQueries n i) =
       levelQueries n i * Pcs.fullStepM + Pcs.fullAccM * (levelQueries n i * levelQueries n i) := by
     ring
   have e2 : levelQueries n i * perQM cW = levelQueries n i * Pcs.walkedM cW +
-      levelQueries n i * ((pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + 3000) +
+      levelQueries n i * ((pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + Pcs.capTopM) +
       levelQueries n i * Pcs.fullStepM + levelQueries n i * Pcs.markM cW := by
     unfold perQM
     ring
