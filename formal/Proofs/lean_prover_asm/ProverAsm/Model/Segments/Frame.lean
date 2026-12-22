@@ -73,8 +73,7 @@ theorem row_grows (s : SegMem T) (t : Nat) : Grows s (s.row t) := .of_eq rfl rfl
 theorem over_grows (s : SegMem T) (c : Nat) : Grows s (s.over c).2 := by
   unfold over
   dsimp only
-  generalize hs : (if (!inRange s.seg.next c && Nat.ble low c && Nat.ble s.seg.parLo c) = true
-    then s.abandon else s) = s1
+  generalize hs : (if s.foreign c = true then s.abandon else s) = s1
   have h1 : Grows s s1 := by
     subst hs; split
     · exact abandon_grows s
