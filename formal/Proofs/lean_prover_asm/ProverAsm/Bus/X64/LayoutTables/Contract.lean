@@ -219,25 +219,6 @@ variable [Host]
 /-- `verifier::field::clmul`. -/
 def clmulLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier5field5clmul"
 
-/-- `clmul`'s constants `.LCPI1155_*`, as the pinned assembly holds them: the byte reversal of each
-word (`_0`), the low nibble mask (`_1`), the reversals of a nibble into the high and the low nibble
-(`_2`, `_3`), and the bit classes mod 4 its vector products mask with (`_4` to `_12`). -/
-def clmulRodata : List (Label × List UInt8) :=
-  let c0 := 0x1111111111111111; let c1 := 0x2222222222222222; let c2 := 0x4444444444444444
-  let c3 := 0x8888888888888888
-  [(".LCPI1155_0", [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]),
-    (".LCPI1155_1", List.replicate 16 15),
-    (".LCPI1155_2", [0, 128, 64, 192, 32, 160, 96, 224, 16, 144, 80, 208, 48, 176, 112, 240]),
-    (".LCPI1155_3", [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]),
-    (".LCPI1155_4", wordsLE [c1, c1, c1, c0]), (".LCPI1155_5", wordsLE [c0, c0, c0, c2]),
-    (".LCPI1155_6", wordsLE [c1, c0, c2, c1]), (".LCPI1155_7", wordsLE [c2, c2, c0, c2]),
-    (".LCPI1155_8", wordsLE [c2, c1, c3, c0]), (".LCPI1155_9", wordsLE [c0, c3, c1, c3]),
-    (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
-    (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
-
-/-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
-def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
-
 /-- `clmul(a, b)`'s precondition, with `S` bytes of stack: RDI and RSI the words `a` and `b`; its
 constants at their labels, apart from the stack, those of `clmulAligned` 16-byte aligned. -/
 def ClmulPre (S : Nat) (m : MachineData) : Prop :=
@@ -280,10 +261,6 @@ def EMulSpec (S : Nat) : Prop :=
 /-- `verifier::layout::col`. -/
 def colLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout3col"
 
-/-- The read-only data `E::ONE` and `E::GEN` that `col` reads, at their labels. -/
-def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
-def genLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.56"
-
 /-- The constants `consts` (a label and its value), 24 bytes each, at their labels: data memory apart from the
 stack and from `areas`, none of it the runtime's. -/
 def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (consts : List (Label × E))
@@ -321,10 +298,14 @@ def ColSpec (rt : Runtime) (S : Nat) : Prop :=
 def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
 /-- `tables()`'s precondition: RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the
-stack; the return address not the runtime's; the direction flag clear. The runtime's GOT slots are `RtPre`'s. -/
+stack; the return address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants,
+which `col` and `<E as Mul>::mul` read, as `ColPre` has them. The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false
+    Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
+    Statement.TablesAt m S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

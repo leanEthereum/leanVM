@@ -16,6 +16,7 @@ loads are 16-byte aligned (`entry_bounds`).
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Statement.Commit.X64 ProverAsm.Runtime
+open ProverAsm.Statement.Bus
 
 @[expose] public section
 

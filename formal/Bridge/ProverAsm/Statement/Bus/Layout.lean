@@ -20,6 +20,8 @@ and the table sumcheck take and return:
 - `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
 - `productsRodata`, `tableRodata`, `productsIntoRodata`: the read-only constants each function loads
   (`.rodata.cst*`), as `TablesAt` (`Statement/Tables.lean`) takes them, their alignments in `tableAlign`.
+- `clmulRodata`, `layoutConsts`: the verifier's `field::clmul`'s constants and its `E::ONE`, `E::GEN`, which
+  `verifier::layout::tables` and its callees read.
 
 The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
 (`add_scalar`, `FiatShamirState::duplex`).
@@ -161,6 +163,33 @@ def reduceNibbles : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 13
 /-- `F192::ONE`'s 24 bytes, which `prove_products_with` and `table_sumcheck::prove` load (unaligned moves), as the
 pinned assembly places them (`.p2align 3`). -/
 def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+
+/-- `verifier::field::E::GEN`'s 24 bytes, which `verifier::layout::col` and `prod` read, as the pinned assembly
+places them. -/
+def genLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.56"
+
+/-- The verifier's `E::ONE` and `E::GEN`, at `oneLabel` and `genLabel` (the verifier's and the prover's field share
+them): what `verifier::layout::col` reads (`ColPre` states them as `ConstsAt`). -/
+def layoutConsts : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0, 0]), (genLabel, wordsLE [2, 0, 0])]
+
+/-- `clmul`'s constants `.LCPI1155_*`, as the pinned assembly holds them: the byte reversal of each
+word (`_0`), the low nibble mask (`_1`), the reversals of a nibble into the high and the low nibble
+(`_2`, `_3`), and the bit classes mod 4 its vector products mask with (`_4` to `_12`). -/
+def clmulRodata : List (Label × List UInt8) :=
+  let c0 := 0x1111111111111111; let c1 := 0x2222222222222222; let c2 := 0x4444444444444444
+  let c3 := 0x8888888888888888
+  [(".LCPI1155_0", [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]),
+    (".LCPI1155_1", List.replicate 16 15),
+    (".LCPI1155_2", [0, 128, 64, 192, 32, 160, 96, 224, 16, 144, 80, 208, 48, 176, 112, 240]),
+    (".LCPI1155_3", [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]),
+    (".LCPI1155_4", wordsLE [c1, c1, c1, c0]), (".LCPI1155_5", wordsLE [c0, c0, c0, c2]),
+    (".LCPI1155_6", wordsLE [c1, c0, c2, c1]), (".LCPI1155_7", wordsLE [c2, c2, c0, c2]),
+    (".LCPI1155_8", wordsLE [c2, c1, c3, c0]), (".LCPI1155_9", wordsLE [c0, c3, c1, c3]),
+    (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
+    (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
+
+/-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
+def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
