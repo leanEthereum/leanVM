@@ -40,6 +40,19 @@ theorem isWritten_ensure {m : Mem T} {k : Nat} (c : Nat) (h : m.isWritten k = tr
   rw [covered_ensure c hk]
   exact ⟨h, rfl⟩
 
+/-- On a clean memory, `ensure` writes no cell. -/
+theorem isWritten_ensure_false {m : Mem T} {k : Nat} (hm : m.Clean) (c : Nat)
+    (h : m.isWritten k = false) : (m.ensure c).isWritten k = false := by
+  by_cases hk : k < m.used
+  · unfold Mem.isWritten at h ⊢
+    rw [covered_ensure c hk]
+    exact h
+  · have hc : (m.ensure c).cells k = Cell.unwritten := by
+      rw [Mem.cells_ensure]; exact hm k (Nat.le_of_not_lt hk)
+    unfold Mem.isWritten Mem.covered
+    rw [hc]
+    split_ifs <;> rfl
+
 theorem counts_ensure (m : Mem T) (c : Nat) : (m.ensure c).counts = m.counts := by
   unfold Mem.ensure Mem.grow Mem.reserve; split <;> rfl
 
@@ -64,7 +77,7 @@ theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable
     SegEsc ctx (Machine.ensure y c) ∨ SegSim ctx (Machine.ensure u c) (Machine.ensure y c) := by
   refine .inr ?_
   show SegSim ctx (u.ensure c) (y.ensure c)
-  obtain ⟨σ, s, hσ, hs, hsub, hl⟩ := h.spec
+  obtain ⟨σ, s, hσ, hs, hsub, hl, hst, hpe, hle⟩ := h.spec
   exact
   { ownEq := fun k hk hne ↦ by rw [Mem.cells_ensure]; exact h.ownEq k hk hne
     ownCount := fun k hk ↦ by rw [Mem.cells_ensure]; exact h.ownCount k hk
@@ -73,6 +86,10 @@ theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable
       obtain ⟨h3, h4⟩ := isWritten_ensure c h1
       exact ⟨h3, by unfold Mem.word at h2 ⊢; rw [← h2]; exact h4⟩
     unwrittenZero := h.unwrittenZero
+    heldUnwritten := fun k hk ho hv ↦
+      isWritten_ensure_false h.cleanU c (h.heldUnwritten k hk ho hv)
+    heldLinks := fun k j hk ho hv ↦ by rw [Mem.links_ensure]; exact h.heldLinks k j hk ho hv
+    overOwn := h.overOwn
     overMono := h.overMono
     overKeys := h.overKeys
     overCount := fun k o hk ho ↦ by rw [Mem.cells_ensure]; exact h.overCount k o hk ho
@@ -87,7 +104,7 @@ theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable
       omega
     counts := by rw [counts_ensure]; exact h.counts
     reads := by rw [Mem.reads_ensure]; exact h.reads
-    spec := ⟨σ.ensure c, absEnsure s c, hσ.ensure c, models_ensure hs c, hsub, hl⟩
+    spec := ⟨σ.ensure c, absEnsure s c, hσ.ensure c, models_ensure hs c, hsub, hl, hst, hpe, hle⟩
     own := h.own
     cleanU := h.cleanU.ensure c
     cleanY := h.cleanY.ensure c
