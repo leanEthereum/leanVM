@@ -197,6 +197,7 @@ def GrindPre [Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec
     WordAt m.dmem (addrOf grindVtableLabel + 40#64) 8 (label grindClaimSym).toBitVec.toNat ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ Mapped m.dmem cell 8 ∧
+    (∀ i < 48, ¬ PoolMem p wp T m.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) q ∧
         ¬ σ.own q
