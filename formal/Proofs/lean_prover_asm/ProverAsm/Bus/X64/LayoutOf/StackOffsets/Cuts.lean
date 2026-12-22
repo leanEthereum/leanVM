@@ -33,7 +33,8 @@ The cuts, with their directives:
 - `f` (116): the fold's head, the order's word it reads (region 10, read-only) at RBX + RDX;
   `panic_bounds_check` returns to 161;
 - `gq` (120): the fold's body, the size (region 10, read-only) at R13 + 8 RDI and the offset it
-  stores (region 11) at RBP + 8 RDI; `free` returns to 137;
+  stores (region 11) at RBP + 8 RDI;
+- `e` (128): the fold's end, RAX the total; `free` returns to 137;
 - `x` (137): after `free`: the result's words and the return.
 
 Ghosts: 0 to 16 the entry's registers and return address, 17 the frame's base, 18 to 25 the label
@@ -208,7 +209,7 @@ def f : Cut2 where
   aliases := [(.bin .add .W64 (.var 26) (.var 33), 10, 0)]
 
 /-- The fold's body: RDI the index (36), its size at R13 + 8 RDI (region 10, read-only), its offset
-at RBP + 8 RDI (region 11, born); `free` returns to 137. -/
+at RBP + 8 RDI (region 11, born). -/
 def gq : Cut2 where
   i := 120
   rs := rs0 ++ [(35, 8), (28, 8)]
@@ -220,6 +221,17 @@ def gq : Cut2 where
   ro := roL ++ [10]
   aliases := [(.bin .add .W64 (.var 4) (.bin .mul .W64 (.var 36) (.lit 8)), 10, 0),
     (.bin .add .W64 (.var 32) (.bin .mul .W64 (.var 36) (.lit 8)), 11, 0)]
+
+/-- The fold's end: RAX the total (34); the log-size, then `free` of the order's buffer, which
+returns to 137. -/
+def e : Cut2 where
+  i := 128
+  rs := rs0
+  regs := keep ++ [(.rbx, .var 26), (.rbp, .var 32), (.rax, .var 34)]
+  words := words0
+  dirty := [(0, 0, 80)]
+  labels := labels0
+  ro := roL
   ret := 137
 
 /-- After `free` (and for no sizes, from the entry): R12 the log-size (37), RBP the offsets'
@@ -234,7 +246,7 @@ def x : Cut2 where
   ro := roL
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [16, 45, 71, 94, 87, 151, 92, 156, 110, 116, 120, 137]
+def cuts : List Nat := [16, 45, 71, 94, 87, 151, 92, 156, 110, 116, 120, 128, 137]
 
 end
 

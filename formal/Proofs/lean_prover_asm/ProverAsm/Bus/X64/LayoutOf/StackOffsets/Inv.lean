@@ -12,8 +12,8 @@ whose live blocks are the entry's and the buffers (`RtAt`, `NewBlk`).
 - the fill (`PV`, `PT4`, `PT1`): the order's buffer holds `0, …, j - 1` (`Filled`);
 - the sort (`PS`): it holds `0, …, n - 1`; after it (`PR`) the model's order `offsetsOrder sizes`
   (`sorted_eq_order`);
-- the fold (`PF`, `PG`): the offsets' buffer holds the fold's first `j` steps (`foldAt`), RAX its
-  running total;
+- the fold (`PF`, `PG`, `PE`): the offsets' buffer holds the fold's first `j` steps (`foldAt`), RAX
+  its running total;
 - the end (`PX`): the offsets' buffer holds the model's offsets, R12 their log-size.
 -/
 
@@ -127,6 +127,12 @@ def PG (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g 33).toNat = 8 * j ∧ (g 36).toNat = (offsetsOrder sizes)[j]'(by simpa using h) ∧
     g 35 = reg m0 .rsi + g 36 * BitVec.ofNat 64 8 ∧ g 28 = g 32 + g 36 * BitVec.ofNat 64 8 ∧
     Bufs rt σ0 m0 sizes j g d
+
+/-- The fold's end: all `n` steps done, ghost 34 the total. -/
+def PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ 0 < sizes.length ∧
+    Bufs rt σ0 m0 sizes sizes.length g d
 
 /-- After `free`: the offsets' buffer (ghost 32) holds the model's offsets, a block handed out during
 the call and the only new live one, R12 (ghost 37) their log-size; or no sizes, the dangling
