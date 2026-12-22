@@ -95,7 +95,7 @@ theorem RegionOk.cls (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 12
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rcases h with ⟨rfl, -, -, rfl, rfl⟩ | ⟨h1, h2, hn, hnw, hm⟩ | ⟨h1, h2, hn, hnw, hv⟩
   · have hb : (rspOf m0 - BitVec.ofNat 64 128).toNat = (rspOf m0).toNat - 128 :=
-      Coarsen.rsp_sub (by omega)
+      ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
     refine ⟨by decide, by unfold NoWrap; rw [hb]; omega, fun i hi => .inl ⟨rfl, ?_⟩⟩
     have ht : (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 128 + i :=
       by rw [toNat_add_ofNat _ _ (by omega), hb]
@@ -151,7 +151,7 @@ theorem frameByte_dirty (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS :
     InLim (B.envAt k g' d) B.dirty a := by
   obtain ⟨hS0, -⟩ := stack_facts hpre
   have hb : (rspOf m0 - BitVec.ofNat 64 128).toNat = (rspOf m0).toNat - 128 :=
-    Coarsen.rsp_sub (by omega)
+    ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   refine ⟨(0, 0, 128), hdB, g' 17, 136, ?_, ?_, ?_⟩
   · show (B.regions g')[0]? = _
     rw [Cut.regions_get, hcB.1]; rfl

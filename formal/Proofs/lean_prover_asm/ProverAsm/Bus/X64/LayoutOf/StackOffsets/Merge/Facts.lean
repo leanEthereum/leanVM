@@ -82,13 +82,13 @@ theorem frame_ok (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hsr : scratchRet m0 S a := by
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
   unfold scratchRet at hsr
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hsr
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [Coarsen.rsp_sub hS0]; omega) (by rw [Coarsen.rsp_sub hS0]; omega)
+    (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
 omit [Host] in
@@ -98,8 +98,8 @@ theorem apart_frame (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {b
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
   unfold Apart at h2 ⊢
-  rw [Coarsen.rsp_sub hS0] at h2
-  rw [Coarsen.rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 omit [Host] in
@@ -133,17 +133,17 @@ theorem mine_pre (hpre : MergePre rt S σ sizes l r sp m0) {x : BitVec 64 × Nat
     · exact StackOffsets.usizes_mapped hv i hi
     · exact StackOffsets.usizes_mapped hsz i hi
     · rcases Nat.lt_or_ge i 8 with h | h
-      · rw [Coarsen.bytes_of_usizeAt hcs i h]; rfl
-      · have := Coarsen.bytes_of_usizeAt hcl (i - 8) (by simp only at hi; omega)
+      · rw [ProverAsm.Bus.X64.bytes_of_usizeAt hcs i h]; rfl
+      · have := ProverAsm.Bus.X64.bytes_of_usizeAt hcl (i - 8) (by simp only at hi; omega)
         rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at this
         rw [this]; rfl
   refine ⟨hmap, hown i hi, fun hs => ?_, not_dst hnw hD (List.rel_of_pairwise_cons hpw hx) hi⟩
   unfold scratchRet at hs
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [inRange_iff (by rw [Coarsen.rsp_sub S0]; omega), Coarsen.rsp_sub S0,
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat S0,
     toNat_add_ofNat _ _ (by omega)] at hs
-  rw [Coarsen.rsp_sub S0] at hap
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0] at hap
   omega
 
 omit [Host] in
@@ -158,7 +158,7 @@ theorem Mine.not_out (hpre : MergePre rt S σ sizes l r sp m0) {n : Nat} {a : Bi
   · exact h.2.1 h'
   · refine h.2.2.1 ?_
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h' ⊢
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h' ⊢
     omega
 
 /-- The bytes `[lo, hi)` of the frame's region at a cut: its first, from 72 below the entry's RSP. -/
@@ -179,7 +179,7 @@ theorem frame_region' {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2
     have := (hA.wf.noWrap 0 _ _ hb')
     rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
     omega
-  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat hlo] at h1 h2
   exact ⟨hlo, h1, h2⟩
 
 /-- The frame's region at a cut: its first, from 72 below the entry's RSP. -/
@@ -225,8 +225,8 @@ theorem ref_of (hpre : MergePre rt S σ sizes l r sp m0) {d : DataMem}
   have hk' := fun (x : BitVec 64 × Nat)
     (hx : x ∈ rsPre (l ++ r).length sizes.length (reg m0 .rdi) sp (reg m0 .rcx)) i (hi : i < x.2) =>
     hk _ (mine_pre hpre hx hi)
-  refine ⟨Coarsen.UsizeAt.of_eq hcs fun i hi => hk' (reg m0 .rcx, 16) (by simp [rsPre]) i (by omega),
-    Coarsen.UsizeAt.of_eq hcl fun i hi => ?_,
+  refine ⟨ProverAsm.Bus.X64.UsizeAt.of_eq hcs fun i hi => hk' (reg m0 .rcx, 16) (by simp [rsPre]) i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq hcl fun i hi => ?_,
     StackOffsets.UsizesAt.of_eq hsz fun i hi => hk' (sp, 8 * sizes.length) (by simp [rsPre]) i hi⟩
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hk' (reg m0 .rcx, 16) (by simp [rsPre]) (8 + i) (by omega)
@@ -253,8 +253,8 @@ theorem dstWord_ok (hpre : MergePre rt S σ sizes l r sp m0) {b : BitVec 64}
   · intro hs
     unfold scratchRet at hs
     unfold Apart at hap
-    rw [inRange_iff (by rw [Coarsen.rsp_sub S0]; omega), Coarsen.rsp_sub S0, ht i hi] at hs
-    rw [Coarsen.rsp_sub S0] at hap
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat S0, ht i hi] at hs
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat S0] at hap
     omega
 
 omit [Host] in
@@ -292,7 +292,7 @@ theorem fresh_of (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : 
   -- the bytes of the frame's region are the stack's
   have frame_byte : ∀ {a : BitVec 64}, (rspOf m0 - BitVec.ofNat 64 72).toNat ≤ a.toNat →
       a.toNat < (rspOf m0 - BitVec.ofNat 64 72).toNat + 80 → scratchRet m0 S a := fun h1 h2 => by
-    rw [Coarsen.rsp_sub (by omega)] at h1 h2
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
     exact (frame_ok hpre hS (by omega) (by omega)).1
   -- two ranges whose bytes a predicate tells apart
   have sep : ∀ {b b2 : BitVec 64} {n n2 : Nat} (Q : BitVec 64 → Prop), 0 < n → 0 < n2 →
@@ -336,7 +336,7 @@ theorem fresh_of (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {B : 
       · exact (hd i hi).1 h
       · refine (hd i hi).2.2 ?_
         unfold scratchRet
-        rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h ⊢
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
         omega
 
 end

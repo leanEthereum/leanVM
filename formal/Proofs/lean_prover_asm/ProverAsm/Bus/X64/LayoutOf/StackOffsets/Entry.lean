@@ -103,8 +103,8 @@ theorem apart_frame_of_mine (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S)
   rw [← hj'] at this
   apply this
   unfold scratchRet
-  rw [inRange_iff (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
-  rw [Coarsen.rsp_sub (by omega)] at h1 h2
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
   omega
 
 /-- Each region of the entry: not wrapping, data memory, not outer memory; pairwise apart. -/
@@ -115,7 +115,7 @@ theorem entry_facts (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) :
       ¬Out σ0 S m0 (x.1 + BitVec.ofNat 64 i)) ∧ rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   obtain ⟨hr1, hr2⟩ := rest_facts hpre
   have hfr : ∀ i < 88, (rspOf m0 - BitVec.ofNat 64 80 + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - 80 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), h80]
@@ -141,7 +141,7 @@ theorem entry_wf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨h1, h2⟩ := entry_facts hpre hS
   rw [← entry_regions (k := k) (d := m0)] at h1 h2
-  exact Coarsen.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
+  exact ProverAsm.Bus.X64.wfro_of (fun x hx => (h1 x hx).1) (fun x hx => (h1 x hx).2.1) h2
 
 /-- The base of label region `2 + j` of the entry. -/
 theorem entry_base_lab {j : Nat} (hj : j < labs.length) :
@@ -154,7 +154,7 @@ theorem pool_byte (hpre : StackOffsetsPre rt S σ0 sizes m0) {p : Label × List 
     m0.dmem.get? (labelAddr p.1 + BitVec.ofNat 64 (8 * t + i)) =
       some (byteOf (BitVec.ofNat 64 p.2[t]) i) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
-  have := Coarsen.bytes_of_usizeAt ((hpools p hp).1.2 t ht) i hi
+  have := ProverAsm.Bus.X64.bytes_of_usizeAt ((hpools p hp).1.2 t ht) i hi
   rwa [off, addr_add] at this
 
 /-- **The entry's words**: the GOT slots' and the pools'. -/

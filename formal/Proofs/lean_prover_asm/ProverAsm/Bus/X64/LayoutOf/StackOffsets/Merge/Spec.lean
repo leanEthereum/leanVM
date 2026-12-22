@@ -118,7 +118,7 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
         dsimp only at h3 h4
         refine .inr (.inl ?_)
         unfold scratch
-        rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
         omega
       · exact .inr (.inr (.inl (hlim a h)))
     · exact .inr (.inr (.inl h))
@@ -126,7 +126,7 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
       · exact .inl h
       · refine .inr (.inl ?_)
         unfold scratch
-        rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h ⊢
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
         omega
     · exact .inr (.inr (.inr h))
   · rw [mergeM_length]; exact hnw
@@ -202,7 +202,7 @@ theorem x_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ siz
     fun {st'} {Sy} hm hw => by
       have hso := hm.sameOutside_within hA.wf hw
       refine ⟨inv_leaf hpre hS hinv hso (fun a h => (hnone a h).elim), fun j hj hjj => ?_⟩
-      exact Coarsen.UsizeAt.of_eq (hW j (by rw [mergeM_length]; exact hj)
+      exact ProverAsm.Bus.X64.UsizeAt.of_eq (hW j (by rw [mergeM_length]; exact hj)
         (by rw [mergeM_length]; exact hjj)) fun t ht => hso _ (hnone _)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_

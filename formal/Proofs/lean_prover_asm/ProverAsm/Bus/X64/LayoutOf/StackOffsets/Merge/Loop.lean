@@ -104,12 +104,12 @@ theorem entry_regions {d : MachineData} :
 theorem entry_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) :
     At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) entry (PE rt σ) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hfr : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := Coarsen.rsp_sub (by omega)
+  have hfr : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have ht : ∀ i < 80, (rspOf m0 - BitVec.ofNat 64 72 + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - 72 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hfr]
   obtain ⟨hnwC, hmC⟩ := ref_mine hpre
   have hwf : (entry.envAt k (g0 m0) m0).WFRo := by
-    refine Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+    refine ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · unfold NoWrap; rw [hfr]; omega
@@ -132,7 +132,7 @@ theorem entry_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) :
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hq').symm
     rintro (h | h)
     · exact (frame_ok hpre hS (by rw [ht i hi]; omega) (by rw [ht i hi]; omega)).2.2 h
-    · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, ht i hi] at h
+    · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ht i hi] at h
       omega
   | 1, hq' =>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hq').symm
@@ -405,7 +405,7 @@ theorem lh_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ si
         .inr)
       ⟨hi, a, b, a', b', ⟨(Coarsen.df_leaf hm).trans hdf,
         inv_leaf hpre hS hinv hso (fun a h => (hnone a h).elim), hF, hB, e19, e20, e21, e22, e23,
-        fun j hj hjj => Coarsen.UsizeAt.of_eq (hW j hj hjj) fun t ht => hso _ (hnone _)⟩,
+        fun j hj hjj => ProverAsm.Bus.X64.UsizeAt.of_eq (hW j hj hjj) fun t ht => hso _ (hnone _)⟩,
         ⟨e24, e25, e26, e31⟩, ?_, ?_, e27, e28, e29, e30⟩⟩
     · simp only [lb, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -487,7 +487,7 @@ theorem dst_kept (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R :
     (hu : UsizeAt d (off (reg m0 .rdx) (8 * j)) v) : UsizeAt d' (off (reg m0 .rdx) (8 * j)) v := by
   have hnw := (dst_ok hpre).1.1
   unfold NoWrap at hnw
-  refine Coarsen.UsizeAt.of_eq hu fun t ht => hso _ fun hr => ?_
+  refine ProverAsm.Bus.X64.UsizeAt.of_eq hu fun t ht => hso _ fun hr => ?_
   obtain ⟨j', hj', hj'n, h1, h2⟩ := hR _ hr
   rw [off, addr_add, toNat_add_ofNat _ _ (by omega)] at h1 h2
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2

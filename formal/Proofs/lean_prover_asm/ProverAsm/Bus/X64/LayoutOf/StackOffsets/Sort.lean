@@ -87,17 +87,17 @@ theorem kind_offStack (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hn : 0 < n) (hnw : NoWrap b n) (hk : ∀ i < n, Kind σ0 S m0 σ (b + BitVec.ofNat 64 i) p) :
     OffStack d Sr b n ∧ ∀ i < n, ¬σ.own (off b i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   refine ⟨⟨hnw, ?_⟩, fun i hi ho => ?_⟩
   · have hsr : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 80 - Sr := by
-      rw [hrsp, Coarsen.rsp_sub (by rw [h80]; omega), h80]
+      rw [hrsp, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h80]; omega), h80]
     refine apart_of_disj (P := fun a => Kind σ0 S m0 σ a p) (Q := fun a => scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 72) hn
       (by omega) hk (fun i hi => ?_) fun a h1 h2 => ?_
     · have ht : (rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i).toNat =
           (rspOf m0).toNat - 80 - Sr + i := by rw [toNat_add_ofNat _ _ (by omega), hsr]
       refine ⟨?_, by rw [ht]; omega⟩
       unfold scratchRet
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, ht]
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ht]
       omega
     · match p, hp, h1 with
       | 0, _, h => have h : FrHi m0 a := h; unfold FrHi at h; omega
@@ -149,7 +149,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   have h3 : (g 3).toNat = sizes.length := by
     rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]; exact (pre_parts hpre).2.2.2.1
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
@@ -189,7 +189,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     refine ⟨by have := hnb1.2.1; simpa using this, fun i hi => ?_⟩
     simp only [List.length_range] at hi
     rw [List.getElem_range]
-    refine Coarsen.UsizeAt.of_eq (hF i hi) fun t ht => ?_
+    refine ProverAsm.Bus.X64.UsizeAt.of_eq (hF i hi) fun t ht => ?_
     rw [addr_add]; exact hbufk _ (by omega)
   -- `sizes`, read only
   have hsz : UsizesAt st1.data.dmem (reg m0 .rsi) sizes := by
@@ -205,7 +205,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     (by decide +kernel)
   have e8 : g 17 + BitVec.ofNat 64 8 = rspOf m0 - BitVec.ofNat 64 72 := by
     rw [h17]; apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, Coarsen.rsp_sub (by omega)]; omega
+    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
   have hrdx : reg st1.data .rdx = g 17 + BitVec.ofNat 64 8 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx (.ptr 0 8) rfl]
     show (si.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
@@ -221,7 +221,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
   have hcl : ∀ i < 16, FrHi m0 (reg st1.data .rdx + BitVec.ofNat 64 i) := fun i hi => by
     rw [hrdx, e8]
     unfold FrHi
-    rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
+    rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
     omega
   have hmine : ∀ i < 8 * sizes.length, Kind σ0 S m0 σ1 (reg m0 .rsi + BitVec.ofNat 64 i) 1 :=
     fun i hi => sizes_mine hpre hi
@@ -230,7 +230,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
   have hnwS : NoWrap (reg m0 .rsi) (8 * sizes.length) := (pre_parts hpre).2.2.1.1
   have hnwB : NoWrap (reg st1.data .rdi) (8 * sizes.length) := by rw [hrdi]; exact hnb1.2.1
   have hnwC : NoWrap (reg st1.data .rdx) 16 := by
-    unfold NoWrap; rw [hrdx, e8, Coarsen.rsp_sub (by omega)]; omega
+    unfold NoWrap; rw [hrdx, e8, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
   have hreg : Regions σ1 st1.data Sr [(reg st1.data .rdi, 8 * sizes.length),
       (reg m0 .rsi, 8 * sizes.length), (reg st1.data .rdx, 16)] := by
     refine kind_regions hpre hS hSr hrt1 hrsp (fun x hx => ?_) ?_
@@ -284,7 +284,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (Coarsen.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact hbufG a h
   · rw [hlive]; exact hbuf.2.1
   · refine ⟨fun i hi => hpost.1.2 _ (hnb1.1 i hi), hnb1.2.1, fun i hi => ⟨(hnb1.2.2 i hi).1, ?_⟩⟩

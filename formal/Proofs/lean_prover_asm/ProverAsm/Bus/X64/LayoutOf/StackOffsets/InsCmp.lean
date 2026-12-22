@@ -122,17 +122,17 @@ theorem post_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
       rw [Cut.regions_get, hrs0] at hb'
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
-      rw [base17 hA, Coarsen.rsp_sub (by omega)] at h1 h2
+      rw [base17 hA, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
       refine .inr (.inl ?_)
       unfold scratch
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
       simp only at h1 h2
       omega
     · exact .inr (.inr (.inl h))
     · refine .inr (.inl ?_)
       unfold Out at h
       unfold scratch
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at h ⊢
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h ⊢
       omega
     · exact .inr (.inr (.inr h))
   · obtain ⟨i, hi, rfl⟩ := inRange_elim' ha

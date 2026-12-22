@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- A `usize` of zero bytes is `0`. -/
 theorem usizeAt_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some 0) :
     UsizeAt d a 0 := by
-  have := Coarsen.usizeAt_of_bytes (d := d) (a := a) (x := 0#64) fun i hi => by
+  have := ProverAsm.Bus.X64.usizeAt_of_bytes (d := d) (a := a) (x := 0#64) fun i hi => by
     rw [h i hi]; congr 1; simp [byteOf]
   simpa using this
 
@@ -61,7 +61,7 @@ theorem call_apart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) (h
     ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d1 Sr (b + BitVec.ofNat 64 i) ∨ G (b + BitVec.ofNat 64 i)) := by
   have hr' : (c.regions g)[r]? = some (b, n) := hr
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   rintro (h | h | h)
   · by_cases hr10 : r < 10
     · rcases List.mem_cons.mp (std_mem hA hrs hcl hr10 hr') with he | hmem
@@ -100,7 +100,7 @@ omit [Host] in
 theorem UsizesAt.of_eq {d d' : DataMem} {p : BitVec 64} {ns : List Nat} (h : UsizesAt d p ns)
     (he : ∀ i < 8 * ns.length, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
     UsizesAt d' p ns :=
-  ⟨h.1, fun i hi => Coarsen.UsizeAt.of_eq (h.2 i hi) fun t ht => by
+  ⟨h.1, fun i hi => ProverAsm.Bus.X64.UsizeAt.of_eq (h.2 i hi) fun t ht => by
     rw [off, addr_add]; exact he _ (by omega)⟩
 
 omit [Host] in
@@ -117,7 +117,7 @@ theorem UsizesAt.set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
     rw [List.getElem_set_self]
     exact hw
   · rw [List.getElem_set_ne (fun h => hii h.symm)]
-    refine Coarsen.UsizeAt.of_eq (h.2 i' hi') fun t ht => ?_
+    refine ProverAsm.Bus.X64.UsizeAt.of_eq (h.2 i' hi') fun t ht => ?_
     rw [off, addr_add]
     exact he _ (by omega) (by omega)
 
@@ -147,7 +147,7 @@ theorem calloc_pc {σ1 : RtState} {d1 d2 : MachineData} {g' : Nat → BitVec 64}
   have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, hp.2.2.1, fun a h => by
     rcases hp.2.2.2.2 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (Coarsen.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact h.elim⟩
   have hord2 : UsizesAt d2.dmem (g' 26) (offsetsOrder sizes) := UsizesAt.of_eq hord fun i hi => by
     rw [hlen] at hi
@@ -168,7 +168,7 @@ theorem calloc_pc {σ1 : RtState} {d1 d2 : MachineData} {g' : Nat → BitVec 64}
       hal8 3 (by decide) (by omega), usizesAt_zeros hH.2.1 hzb⟩
     rcases (hH.2.2 i hi).1 with h | h | h
     · exact hrt1.2.2 _ h
-    · exact .inr (Coarsen.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact h.elim
 
 end

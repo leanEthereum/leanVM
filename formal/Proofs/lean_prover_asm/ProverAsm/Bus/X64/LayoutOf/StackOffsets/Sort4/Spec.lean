@@ -174,7 +174,7 @@ theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 
       · rcases hlim a h with ⟨h1, h2⟩ | h
         · refine .inr (.inl ?_)
           unfold scratch
-          rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+          rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
           omega
         · exact .inr (.inr (.inl h))
       · exact h.elim

@@ -52,6 +52,12 @@ def stackOffsetsGot : List Label := ["malloc", "calloc", "free", "memcpy"]
 (above `512` elements), `memcpy` in its callees `quicksort` and `drift::sort`. -/
 def driftsortGot : List Label := ["malloc", "free", "memcpy"]
 
+/-- The GOT slots of `syms` hold their functions' addresses, apart from the stack and the areas, none
+of them the runtime's. -/
+def GotOwn [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat))
+    (syms : List Label) (m : MachineData) : Prop :=
+  GotAt m S areas syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
+
 /-! ## The sort -/
 
 /-- The sort's order: index `i` before `j` when its block is larger, or as large and `i ≤ j`; the key
@@ -78,7 +84,7 @@ def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataM
 /-- The sort's return: memory changes only in the slice (`RtPost`), which the runtime does not take
 and which holds a permutation of `xs` sorted by `KeyLe sizes`; the live blocks as they were; the
 direction flag clear. -/
-def SortPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
+def SortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   let v := reg m .rdi
   ∃ (σ' : RtState) (ys : List Nat), RtPost rt S σ σ' (InRange v (8 * xs.length)) m m' ∧
@@ -143,7 +149,7 @@ def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (siz
 model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
 during the call and the one new live block (none for no sizes), then the model's log-size; the
 direction flag clear. -/
-def StackOffsetsPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
+def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := sizes.length
   ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧

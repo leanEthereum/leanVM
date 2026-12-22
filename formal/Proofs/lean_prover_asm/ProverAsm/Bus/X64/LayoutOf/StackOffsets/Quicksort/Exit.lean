@@ -60,7 +60,7 @@ theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S �
   have hnone : ∀ a, ¬InLim (x.envAt k g st.data) [] a := fun a ⟨q, hq, _⟩ => by cases hq
   have hsc : ∀ {a : BitVec 64}, FrameByte m0 a → scratch m0 S a := fun {a} ha => by
     unfold scratch
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     have := ha.1; have := ha.2; omega
   refine ⟨e1, e2, ⟨⟨e3, rt.inv_frame σ _ _ hinv fun a _ => hso a (hnone a), hpre.1.2.2.1,
     e4.mono fun a h => ?_, fun a h => .inl h⟩,
@@ -77,7 +77,7 @@ theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S �
     · exact .inl h
     · refine .inr (.inl ?_)
       unfold scratch
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h ⊢
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
       omega
     · exact .inr (.inr (.inl (hG h)))
   · exact .inr (.inr (.inr h))

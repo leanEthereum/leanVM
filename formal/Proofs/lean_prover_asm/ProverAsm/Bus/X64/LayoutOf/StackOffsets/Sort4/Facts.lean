@@ -57,13 +57,13 @@ theorem frame_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitV
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hsr : scratchRet m0 S a := by
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
   unfold scratchRet at hsr
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hsr
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [Coarsen.rsp_sub hS0]; omega) (by rw [Coarsen.rsp_sub hS0]; omega)
+    (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
 omit [Host] in
@@ -73,8 +73,8 @@ theorem apart_frame (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {b : B
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
   unfold Apart at h2 ⊢
-  rw [Coarsen.rsp_sub hS0] at h2
-  rw [Coarsen.rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 /-- The entry's regions. -/
@@ -96,20 +96,20 @@ theorem entry_wf (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     simp only [List.pairwise_cons] at hpw; exact hpw.1 (reg m0 .rdi, 32) (by simp)
   have hv32 : Mapped m0.dmem (reg m0 .rdi) 32 := by
     have := usizes_mapped hv; rwa [hlen] at this
-  refine Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+  refine ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
-    · unfold NoWrap; rw [Coarsen.rsp_sub (by omega)]; omega
+    · unfold NoWrap; rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
     · exact hoffV.1
     · exact hoffD.1
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
     · intro i hi
       have hfr := frame_ok hpre hS (a := rspOf m0 - BitVec.ofNat 64 56 + BitVec.ofNat 64 i)
-        (by rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega),
-          Coarsen.rsp_sub (by omega)]; omega)
-        (by rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega),
-          Coarsen.rsp_sub (by omega)]; omega)
+        (by rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega)
+        (by rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega)
       exact hfr.2.1
     · exact hv32
     · exact hdst
@@ -154,7 +154,7 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     have := (hA.wf.noWrap 0 _ _ hb')
     rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
     omega
-  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat hlo] at h1 h2
   omega
 
 /-- **Memory at a cut** that dirties the frame only: as at the entry but in `Fr`. -/
@@ -194,7 +194,7 @@ theorem src_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMe
   · have hnw : (reg m0 .rdi).toNat + 32 ≤ 2 ^ 64 := hoffV.1
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     unfold Apart at hap
-    rw [Coarsen.rsp_sub (by omega)] at hap
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at hap
     omega
   · have := usizes_mapped hv i (by rw [hlen]; exact hi)
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
@@ -214,7 +214,7 @@ theorem sizes_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : Data
   · have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     unfold Apart at hap
-    rw [Coarsen.rsp_sub (by omega)] at hap
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at hap
     omega
   · have := usizes_mapped hsz i hi
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
@@ -270,7 +270,7 @@ theorem elem_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVe
   have hFV := apart_frame hpre hS hoffV
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : (rspOf m0 - BitVec.ofNat 64 56).toNat = (rspOf m0).toNat - 56 :=
-    Coarsen.rsp_sub (by omega)
+    ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   rcases h with ⟨x, hx, rfl⟩ | ⟨i, hi, rfl⟩
   · have hnw : (reg m0 .rdx).toNat + 8 * sizes.length ≤ 2 ^ 64 := hoffS.1
     have ht : (reg m0 .rdx + BitVec.ofNat 64 (8 * x)).toNat = (reg m0 .rdx).toNat + 8 * x :=

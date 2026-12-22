@@ -100,7 +100,7 @@ theorem load_byte {env : Env} {r off : Nat} {b : BitVec 64} {n v : Nat}
     have hi0 : i = 0 := by omega
     subst hi0
     rw [hbase]
-    simpa using Coarsen.bytes_of_usizeAt h 0 (by decide)
+    simpa using ProverAsm.Bus.X64.bytes_of_usizeAt h 0 (by decide)
   rw [Env.load_of_bytesAt (by simp) hbs, ofBytes_byteOf]
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ofInt, BitVec.toNat_ofNat]

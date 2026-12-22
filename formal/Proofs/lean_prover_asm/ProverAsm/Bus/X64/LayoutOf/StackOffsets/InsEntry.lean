@@ -65,13 +65,13 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
   unfold NoWrap at hnwc
   unfold Apart at hapc
   simp only at hnwc hapc
-  rw [Coarsen.rsp_sub hS0] at hapc
-  have h48 := Coarsen.rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hapc
+  have h48 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 48) (by omega)
   have hfr : ∀ i < 56, (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - 48 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), h48]
   have hrs : ((Cut2.entry 48 [(3, 16)] [] [] 0 [1]).envAt k (entryG m0 48 []) m0).regions =
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rdx, 16)] := entry_regions
-  refine At2.entry2 (Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
+  refine At2.entry2 (ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
     (fun r b n hr i hi hout => ?_) hdf
   · rw [hrs] at hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -86,7 +86,7 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
       have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 + i) =
           rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 i := by
         apply BitVec.eq_of_toNat_eq
-        rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, hfr i hi]
+        rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, hfr i hi]
         omega
       rwa [he] at this
     · exact closure_mapped hpre
@@ -98,7 +98,7 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
         some (b, n) := hr
     rw [hrs] at hr'
     unfold Out at hout
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hout
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hout
     match r, hr' with
     | 0, hr' =>
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hr'

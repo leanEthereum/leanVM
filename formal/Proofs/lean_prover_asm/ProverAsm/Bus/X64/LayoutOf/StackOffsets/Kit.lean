@@ -87,7 +87,7 @@ theorem std_ok (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {b : B
     (h : (b, n) ∈ stdRs m0) :
     0 < n ∧ ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   rcases List.mem_cons.mp h with he | hmem
   · simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
@@ -134,7 +134,7 @@ end
 theorem Filled.of_eq {d d' : DataMem} {b : BitVec 64} {j : Nat} (h : Filled d b j)
     (he : ∀ i < j, ∀ t < 8, d'.get? (b + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 t) =
       d.get? (b + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 t)) : Filled d' b j :=
-  fun i hi => Coarsen.UsizeAt.of_eq (h i hi) (he i hi)
+  fun i hi => ProverAsm.Bus.X64.UsizeAt.of_eq (h i hi) (he i hi)
 
 /-- `Filled` one word further. -/
 theorem Filled.push {d : DataMem} {b : BitVec 64} {j : Nat} (h : Filled d b j)

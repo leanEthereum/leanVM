@@ -151,7 +151,7 @@ theorem fresh_ins (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {B : Cut2}
   have hmapx := area_mapped hpre hxm
   unfold NoWrap at hnw
   unfold Apart at hapS
-  rw [Coarsen.rsp_sub hS0] at hapS
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hapS
   have hb' : (x.1 + BitVec.ofNat 64 o).toNat = x.1.toNat + o := toNat_add_ofNat _ _ (by omega)
   refine ⟨fun i hi => hk _ (by rw [addr_add]; exact hmapx _ (by omega)),
     by unfold NoWrap; rw [hb']; omega, fun r2 b2 n2 hne hb2 hro' => ?_, fun _ i hi hout => ?_,
@@ -164,7 +164,7 @@ theorem fresh_ins (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {B : Cut2}
       · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         unfold Apart
-        rw [hb', Coarsen.rsp_sub (by omega)]
+        rw [hb', ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
         omega
       · rw [h1, Option.some.injEq, Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
@@ -173,7 +173,7 @@ theorem fresh_ins (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {B : Cut2}
         rw [hb']
         omega
   · unfold Out at hout
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, addr_add,
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, addr_add,
       toNat_add_ofNat _ _ (by omega)] at hout
     omega
 
@@ -182,8 +182,8 @@ theorem closure_mapped (hpre : Pre rt S σ sizes xs sp m0) : Mapped m0.dmem (reg
   obtain ⟨-, -, -, -, ⟨h1, h2, -⟩, -⟩ := pre_parts hpre
   intro i hi
   by_cases h8 : i < 8
-  · rw [Coarsen.bytes_of_usizeAt h1 i h8]; rfl
-  · have := Coarsen.bytes_of_usizeAt h2 (i - 8) (by omega)
+  · rw [ProverAsm.Bus.X64.bytes_of_usizeAt h1 i h8]; rfl
+  · have := ProverAsm.Bus.X64.bytes_of_usizeAt h2 (i - 8) (by omega)
     rw [off, addr_add, show 8 + (i - 8) = i by omega] at this
     rw [this]; rfl
 
@@ -193,7 +193,7 @@ theorem frame_not_own (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {a : B
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
   refine (pre_parts hpre).1.2.2.2 a ?_
   unfold scratchRet
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 /-- A slice byte is not the runtime's. -/
@@ -228,7 +228,7 @@ theorem other_kept (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
   have hnwv := slice_nw hpre
   unfold NoWrap at hnw hnwv
   unfold Apart at hap hapv
-  rw [Coarsen.rsp_sub hS0] at hap
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
   have ha : (x.1 + BitVec.ofNat 64 i).toNat = x.1.toNat + i := toNat_add_ofNat _ _ (by omega)
   refine hA.frame _ fun h => ?_
   rcases h with h | h | h | h
@@ -239,14 +239,14 @@ theorem other_kept (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     rw [Cut.regions_get, hrs0] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    rw [base17 hA, Coarsen.rsp_sub (by omega)] at h1 h2
+    rw [base17 hA, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
     simp only at h1 h2
     omega
   · unfold Hs at h
     rw [inRange_iff hnwv, ha] at h
     omega
   · unfold Out at h
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, ha] at h
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ha] at h
     omega
   · have hm : (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome := by
       rcases hx with rfl | rfl
@@ -263,7 +263,7 @@ theorem closure_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     UsizeAt st.data.dmem (reg m0 .rdx) sp.toNat ∧
       UsizeAt st.data.dmem (reg m0 .rdx + BitVec.ofNat 64 8) sizes.length := by
   obtain ⟨-, -, -, -, ⟨h1, h2, -⟩, -⟩ := pre_parts hpre
-  refine ⟨Coarsen.UsizeAt.of_eq h1 fun i hi => ?_, Coarsen.UsizeAt.of_eq h2 fun i hi => ?_⟩
+  refine ⟨ProverAsm.Bus.X64.UsizeAt.of_eq h1 fun i hi => ?_, ProverAsm.Bus.X64.UsizeAt.of_eq h2 fun i hi => ?_⟩
   · exact other_kept (x := (reg m0 .rdx, 16)) hpre hS hA hrs0 hd (.inr rfl) (by simp; omega)
   · rw [addr_add]
     exact other_kept (x := (reg m0 .rdx, 16)) hpre hS hA hrs0 hd (.inr rfl) (by simp; omega)
@@ -285,7 +285,7 @@ theorem inLim_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
   rw [hq0, Cut.regions_get, hrs0] at hb'
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
-  rw [base17 hA, Coarsen.rsp_sub (by omega)] at h1 h2
+  rw [base17 hA, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
   exact ⟨by omega, by omega⟩
 
 /-- A slice byte is off the frame. -/
@@ -297,7 +297,7 @@ theorem slice_off_frame (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {i :
   obtain ⟨⟨hnw, hap⟩, -⟩ := (area_facts hpre).1 (reg m0 .rdi, 8 * xs.length) (by simp)
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [Coarsen.rsp_sub hS0] at hap
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
   rw [toNat_add_ofNat _ _ (by simp only at hnw; omega)]
   simp only at hnw hap
   omega

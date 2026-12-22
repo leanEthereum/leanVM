@@ -76,13 +76,13 @@ theorem frame_ok (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hsr : scratchRet m0 S a := by
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
   unfold scratchRet at hsr
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at hsr
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
-    (by rw [Coarsen.rsp_sub hS0]; omega) (by rw [Coarsen.rsp_sub hS0]; omega)
+    (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
 omit [Host] in
@@ -92,8 +92,8 @@ theorem apart_frame (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
   unfold Apart at h2 ⊢
-  rw [Coarsen.rsp_sub hS0] at h2
-  rw [Coarsen.rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 omit [Host] in
@@ -105,10 +105,10 @@ theorem mine_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {b : BitVec 64} {
   refine ⟨hm i hi, hown i hi, fun hs => ?_⟩
   obtain ⟨hnw, hap⟩ := hoff
   unfold scratchRet at hs
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0,
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
     toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)] at hs
   unfold Apart at hap
-  rw [Coarsen.rsp_sub hS0] at hap
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
   unfold NoWrap at hnw
   omega
 
@@ -125,11 +125,11 @@ theorem mine_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) {x : BitVec 64 �
   rcases hx with rfl | rfl | rfl | rfl
   · exact StackOffsets.usizes_mapped hv
   · exact StackOffsets.usizes_mapped hsz
-  · exact fun j hj => by rw [Coarsen.bytes_of_usizeAt he j hj]; rfl
+  · exact fun j hj => by rw [ProverAsm.Bus.X64.bytes_of_usizeAt he j hj]; rfl
   · intro j hj
     rcases Nat.lt_or_ge j 8 with h | h
-    · rw [Coarsen.bytes_of_usizeAt hcs j h]; rfl
-    · have := Coarsen.bytes_of_usizeAt hcl (j - 8) (by omega)
+    · rw [ProverAsm.Bus.X64.bytes_of_usizeAt hcs j h]; rfl
+    · have := ProverAsm.Bus.X64.bytes_of_usizeAt hcl (j - 8) (by omega)
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
       rw [this]; rfl
 
@@ -145,7 +145,7 @@ theorem Mine.not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) {a : BitVec 
   · exact h.2.1 h'
   · refine h.2.2 ?_
     unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h' ⊢
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h' ⊢
     omega
 
 /-- The frame's region at a cut: its first, from 64 below the entry's RSP. -/
@@ -165,7 +165,7 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     have := (hA.wf.noWrap 0 _ _ hb')
     rw [e17, BitVec.toNat_sub, BitVec.toNat_ofNat] at this
     omega
-  rw [e17, Coarsen.rsp_sub hlo] at h1 h2
+  rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat hlo] at h1 h2
   omega
 
 /-- Memory that holds the function's own bytes as at the entry. -/
@@ -218,9 +218,9 @@ theorem clos_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
   obtain ⟨-, -, -, -, -, ⟨he, hcs, hcl, -⟩, -, -, -⟩ := pre_parts hpre
   have hk' := fun (x : BitVec 64 × Nat) (hx : x ∈ rsPre xs sizes v sp (reg m0 .r8) c) i
     (hi : i < x.2) => hk _ (mine_pre hpre hx hi)
-  refine ⟨Coarsen.UsizeAt.of_eq he fun i hi => hk' (reg m0 .r8, 8) (by simp [rsPre]) i hi,
-    Coarsen.UsizeAt.of_eq hcs fun i hi => hk' (c, 16) (by simp [rsPre]) i (by omega),
-    Coarsen.UsizeAt.of_eq hcl fun i hi => ?_, sizes_of hpre hk⟩
+  refine ⟨ProverAsm.Bus.X64.UsizeAt.of_eq he fun i hi => hk' (reg m0 .r8, 8) (by simp [rsPre]) i hi,
+    ProverAsm.Bus.X64.UsizeAt.of_eq hcs fun i hi => hk' (c, 16) (by simp [rsPre]) i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq hcl fun i hi => ?_, sizes_of hpre hk⟩
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hk' (c, 16) (by simp [rsPre]) (8 + i) (by omega)
 

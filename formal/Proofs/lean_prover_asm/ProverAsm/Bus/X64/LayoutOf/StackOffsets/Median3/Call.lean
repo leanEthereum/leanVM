@@ -57,7 +57,7 @@ theorem frame_not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 �
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rintro (h | h)
   · exact (frame_ok hpre hS h1 h2).2.2 h
-  · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0] at h
+  · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h
     omega
 
 omit [Host] in
@@ -76,16 +76,16 @@ theorem entry_wf (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hoffE := clos_offStack hpre
-  refine Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+  refine ProverAsm.Bus.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
-    · unfold NoWrap; rw [Coarsen.rsp_sub (by omega)]; omega
+    · unfold NoWrap; rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
     · exact hoffE.1
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
     · intro i hi
       have ht : (rspOf m0 - BitVec.ofNat 64 64 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 64 + i := by
-        rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
+        rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
       exact (frame_ok hpre hS (by rw [ht]; omega) (by rw [ht]; omega)).2.1
     · exact fun i hi => (clos_mine hpre hi).1
   · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq,
@@ -105,7 +105,7 @@ theorem entry_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
   | 0, hr' =>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr').symm
     have ht : (rspOf m0 - BitVec.ofNat 64 64 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 64 + i := by
-      rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
+      rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
     exact frame_not_out hpre hS (by rw [ht]; omega) (by rw [ht]; omega)
   | 1, hr' =>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr').symm
@@ -120,13 +120,13 @@ theorem callee_stack (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) {a : BitVec 64}
     (ha : scratchRet d S' a) : scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 56 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h64 := Coarsen.rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 S').toNat = (rspOf m0).toNat - 64 - S' :=
-    by rw [Coarsen.rsp_sub (by omega), h64]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 omit [Host] in
@@ -136,17 +136,17 @@ theorem callee_scratch (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' 
     (ha : scratch d S' a) :
     Out σ S m0 a ∧ a.toNat < (rspOf m0).toNat - 64 ∧ scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h64 := Coarsen.rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 S').toNat = (rspOf m0).toNat - 64 - S' :=
-    by rw [Coarsen.rsp_sub (by omega), h64]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]
   rw [inRange_iff (by omega), h3] at ha
   refine ⟨.inr ?_, by omega, ?_⟩
-  · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   · unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
 
 omit [Host] in
@@ -155,16 +155,16 @@ theorem callee_rtPre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h64 := Coarsen.rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv, hpre.1.2.2.1,
     fun a ha => hpre.1.2.2.2 a (callee_stack hpre hS' hd ha).1⟩
   have := hk _ (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
-    rw [hd, toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0,
-      toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega), h64]; omega),
-      Coarsen.rsp_sub (by omega), h64]
+    rw [hd, toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]; omega),
+      ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]
     omega
   rwa [he] at this
 
@@ -174,15 +174,15 @@ theorem callee_regions (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) :
     Regions σ d S' (rsPre xs sizes v sp (reg m0 .r8) c) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h64 := Coarsen.rsp_sub (x := rspOf m0) (n := 64) (by omega)
+  have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   obtain ⟨hreg, hpw⟩ := (pre_parts hpre).2.2.2.2.2.2.2.1
   refine ⟨fun x hx => ⟨⟨(hreg x hx).1.1, ?_⟩, (hreg x hx).2⟩, hpw⟩
   have hap := (hreg x hx).1.2
   have hnw := (hreg x hx).1.1
   unfold Apart at hap ⊢
   unfold NoWrap at hnw
-  rw [Coarsen.rsp_sub hS0] at hap
-  rw [hd, Coarsen.rsp_sub (by rw [h64]; omega), h64]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
+  rw [hd, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h64]; omega), h64]
   omega
 
 omit [Host] in
@@ -219,8 +219,8 @@ theorem call_eff (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr').symm
     have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; simp
     have ht : (g 17 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 64 + i := by
-      rw [e17, toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega),
-        Coarsen.rsp_sub (by omega)]
+      rw [e17, toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+        ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
     rcases h with h | h | h
     · exact (frame_ok hpre hS (by rw [ht]; omega) (by rw [ht]; omega)).2.2 h
     · have := (callee_scratch hpre hS' hd h).2.1

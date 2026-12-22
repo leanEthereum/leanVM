@@ -46,7 +46,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   have h3 : (g 3).toNat = sizes.length := by
     rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]; exact (pre_parts hpre).2.2.2.1
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
@@ -90,7 +90,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     refine ⟨by have := hnb1.2.1; simpa using this, fun i hi => ?_⟩
     simp only [List.length_range] at hi
     rw [List.getElem_range]
-    refine Coarsen.UsizeAt.of_eq (hF i hi) fun t ht => ?_
+    refine ProverAsm.Bus.X64.UsizeAt.of_eq (hF i hi) fun t ht => ?_
     rw [addr_add]; exact hbufk _ (by omega)
   -- `sizes`, read only
   have hsz : UsizesAt st1.data.dmem (reg m0 .rsi) sizes :=
@@ -104,12 +104,12 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     (by decide +kernel)
   have e8 : g 17 + BitVec.ofNat 64 8 = rspOf m0 - BitVec.ofNat 64 72 := by
     rw [h17]; apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, Coarsen.rsp_sub (by omega)]; omega
+    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
   have e24 : g 17 + BitVec.ofNat 64 24 = rspOf m0 - BitVec.ofNat 64 56 := by
     rw [h17]; apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, Coarsen.rsp_sub (by omega)]; omega
-  have h72 : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := Coarsen.rsp_sub (by omega)
-  have h56 : (rspOf m0 - BitVec.ofNat 64 56).toNat = (rspOf m0).toNat - 56 := Coarsen.rsp_sub (by omega)
+    rw [toNat_add_ofNat _ _ (by rw [h80]; omega), h80, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega
+  have h72 : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  have h56 : (rspOf m0 - BitVec.ofNat 64 56).toNat = (rspOf m0).toNat - 56 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have hrdx : reg st1.data .rdx = rspOf m0 - BitVec.ofNat 64 56 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx (.ptr 0 24) rfl, ← e24]
     show (sd.envAt k g st.data).base 0 + BitVec.ofInt 64 24 = _
@@ -242,7 +242,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (Coarsen.unm_of_kept hk0 h)
+    · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact hbufG a h
   · rw [hlive]; exact hbuf.2.1
   · refine ⟨fun i hi => hpost.1.2 _ (hnb1.1 i hi), hnb1.2.1, fun i hi => ⟨(hnb1.2.2 i hi).1, ?_⟩⟩

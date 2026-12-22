@@ -54,9 +54,9 @@ theorem ret_post (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S)
         b.toNat + 0 ≤ a.toNat → a.toNat < b.toNat + 64 → scratch m0 S a := fun hb h1 h2 => by
       have hb' : (ms.regions g)[0]? = some (g 17, 72) := rfl
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hb.symm.trans hb'))
-      rw [e17, Coarsen.rsp_sub (by omega)] at h1 h2
+      rw [e17, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
       unfold scratch
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
       omega
     rcases hq with rfl | rfl <;> exact .inr (.inl (key hb h1 h2))
   · exact h.elim
@@ -64,7 +64,7 @@ theorem ret_post (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S)
     · exact .inl h
     · refine .inr (.inl ?_)
       unfold scratch
-      rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h ⊢
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
       omega
   · exact .inr (.inr (.inr h))
 

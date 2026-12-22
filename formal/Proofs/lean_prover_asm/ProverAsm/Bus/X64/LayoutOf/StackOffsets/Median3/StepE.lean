@@ -121,7 +121,7 @@ theorem fresh_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S
   refine Classical.byContradiction fun hap => ?_
   obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn (by decide) hap
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  rw [Coarsen.rsp_sub (by omega)] at h3 h4
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h3 h4
   exact (hmine i hi).2.2 (frame_ok hpre hS h3 (by omega)).1
 
 omit [Host] in

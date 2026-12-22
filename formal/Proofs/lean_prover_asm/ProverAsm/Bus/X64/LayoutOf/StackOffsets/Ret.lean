@@ -41,7 +41,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
   obtain ⟨-, -, -, h3n, -, -, hn63, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨⟨hnwr, -⟩, -⟩ := hall (reg m0 .rdi, 32) (by simp)
   unfold NoWrap at hnwr
-  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   have h3 : (g 3).toNat = sizes.length := by
     rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]; exact h3n

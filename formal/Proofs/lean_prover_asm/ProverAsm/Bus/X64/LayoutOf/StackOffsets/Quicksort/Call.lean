@@ -69,13 +69,13 @@ theorem callee_stack (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) {a : BitVec 64}
     (ha : scratchRet d S' a) : scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 120 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
+  have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 128 - BitVec.ofNat 64 S').toNat =
-      (rspOf m0).toNat - 128 - S' := by rw [Coarsen.rsp_sub (by omega), h128]
+      (rspOf m0).toNat - 128 - S' := by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h128]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 /-- A callee's scratch stack: below the frame, the function's outer memory. -/
@@ -84,17 +84,17 @@ theorem callee_scratch (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' :
     (ha : scratch d S' a) :
     Out σ S m0 a ∧ a.toNat < (rspOf m0).toNat - 128 ∧ scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
+  have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 128 - BitVec.ofNat 64 S').toNat =
-      (rspOf m0).toNat - 128 - S' := by rw [Coarsen.rsp_sub (by omega), h128]
+      (rspOf m0).toNat - 128 - S' := by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h128]
   rw [inRange_iff (by omega), h3] at ha
   refine ⟨.inr (.inl ?_), by omega, ?_⟩
-  · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   · unfold scratchRet
-    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
@@ -102,16 +102,16 @@ theorem callee_rtPre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
+  have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   refine ⟨⟨by rw [hd, h128]; omega, by rw [hd, h128]; omega, fun i hi => ?_⟩, hinv, hpre.1.2.2.1,
     fun a ha => hpre.1.2.2.2 a (callee_stack hpre hS' hd ha).1⟩
   have := hk _ (hpre.1.1.2.2 (S - 128 - S' + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 128 - S' + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
-    rw [hd, toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0,
-      toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega), h128]; omega),
-      Coarsen.rsp_sub (by omega), h128]
+    rw [hd, toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h128]; omega),
+      ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h128]
     omega
   rwa [he] at this
 
@@ -121,14 +121,14 @@ theorem callee_regions (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' :
     (hrs : ∀ x ∈ rs, RangeOk σ S m0 x) (hpw : rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) :
     Regions σ d S' rs := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
+  have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   refine ⟨fun x hx => ⟨⟨(hrs x hx).1.1, ?_⟩, (hrs x hx).2⟩, hpw⟩
   have hap := (hrs x hx).1.2
   have hnw := (hrs x hx).1.1
   unfold Apart at hap ⊢
   unfold NoWrap at hnw
-  rw [Coarsen.rsp_sub hS0] at hap
-  rw [hd, Coarsen.rsp_sub (by rw [h128]; omega), h128]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
+  rw [hd, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h128]; omega), h128]
   omega
 
 /-- A byte of a cut's region is not the runtime's, not on a callee's stack, and, when not born, not
@@ -143,7 +143,7 @@ theorem RegionOk.not_callee (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (
   rcases h with ⟨-, -, -, rfl, rfl⟩ | ⟨-, -, -, -, hm⟩ | ⟨-, hb, -, -, hv⟩
   · have ht : (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 i).toNat =
         (rspOf m0).toNat - 128 + i := by
-      rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
+      rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
     have h1 : (rspOf m0).toNat - 128 ≤ (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 i).toNat := by
       rw [ht]; omega
     have h2 : (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8 := by
