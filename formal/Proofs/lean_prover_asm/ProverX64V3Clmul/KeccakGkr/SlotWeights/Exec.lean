@@ -403,6 +403,17 @@ theorem ok_wI : edgeOkF 18 [] iC cC 7 wI.S2 lim0 = true ∧
 theorem ok_wC : edgeOkF 18 σA cC aC 9 wC.S0 lim0 = true ∧
     (cC.dirty ++ lim0).all (covered σA [] cC aC) = true := by heavy_decide
 
+/-- The segment's increment and `eq[segment]`'s address. -/
+theorem ok_wO_regs : regOf wO.S1 .r13 = .bin .add .W64 (.var 28) (.lit 1) ∧
+    regOf wO.S1 .rbp = .bin .add .W64 (.var 22)
+      (.bin .mul .W64 (.bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))) (.lit 8)) := by
+  heavy_decide
+
+/-- The weight's and the segment's next offsets. -/
+theorem ok_wB_regs : regOf wB.S0 .r12 = .bin .add .W64 (.lit 24) (.var 35) ∧
+    regOf wB.S1 .r10 = .bin .add .W64 (.lit 1600) (.var 29) ∧
+    regOf wB.S1 .r11 = .bin .add .W64 (.lit 38400) (.var 30) := by heavy_decide
+
 theorem ok_wA : edgeOkF 18 σB aC bC 9 wA.S0 lim0 = true ∧
     (aC.dirty ++ lim0).all (covered σB [] aC bC) = true := by heavy_decide
 

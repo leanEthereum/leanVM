@@ -12,7 +12,7 @@ product inlined. At the weights' head the factors are loads (`ldP`, `ldX`); the 
 their limbs (ghosts 38 to 43), the products `p_0 x_0` and `p_1 x_1` (44 to 47), `d_2`'s qwords (48,
 49) and the lookup's operand (56) (`σA_eq`); the edge to `bC` names `c_2` reduced (50) and `d_0`'s,
 `d_1`'s qwords (51 to 54) (`σB_eq`); the walk to the weights' next head stores `c_0`, `c_1` and `c_2`
-(`wB_mem`).
+(`wB_store`).
 
 `eval_*`: each is the qword of `mulUnreduced p x`, or the limb of `mul p x`, that it stands for, by
 `mulUnreduced_eq` and `Powers.reduce_asm`.
@@ -80,10 +80,10 @@ theorem σA_eq : σA = σAx := by heavy_decide
 
 theorem σB_eq : σB = σBx := by heavy_decide
 
-theorem wB_mem : wB.S0.mem.take 3 = [⟨8, 16, 8, .var 50⟩, ⟨8, 8, 8, cB 1⟩, ⟨8, 0, 8, cB 0⟩] := by
-  heavy_decide
-
-theorem wB_mem1 : wB.S1.mem.take 3 = [⟨8, 16, 8, .var 50⟩, ⟨8, 8, 8, cB 1⟩, ⟨8, 0, 8, cB 0⟩] := by
+/-- **The product's stores**: the output's entry (region 8), its limbs `cB 0`, `cB 1`, `c_2`. -/
+theorem wB_store : ∀ o < 24,
+    findWrite 8 o wB.S0.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8) ∧
+      findWrite 8 o wB.S1.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8) := by
   heavy_decide
 
 end
@@ -156,6 +156,20 @@ theorem eval_tq (h : AVals env) :
   rw [vlaneAt_mkLanes, ite_eq_left (by simp [vlanes])] at hv
   rw [← hv, shuffleBytes_gSpill _ _ (toNat_shr60_lt _) (toNat_shr60_lt _)]
   exact lane64_pair_zero _ _
+
+/-- The lookup's operand: the top nibble. -/
+theorem eval_maskOf (h : Sym) : (maskOf h).eval env = h.eval env >>> 60 := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := rfl
+  simp only [maskOf, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, hs]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 60) = 60 from rfl]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [ext, low, BitVec.getLsbD_or, BitVec.getLsbD_setWidth, BitVec.getLsbD_shiftLeft,
+    Width.bits]
+  by_cases h : i < 32
+  · simp [h, hi]
+  · simp only [h, hi]
+    simp [show 92 + (i - 32) = 60 + i by omega]
 
 theorem eval_zS (x : Sym) : (zS x).eval env = x.eval env + x.eval env ^^^ x.eval env := by
   simp only [zS, Sym.eval, BinOp.apply, low_W64, ext_W64]
