@@ -27,13 +27,13 @@ mod params;
 mod statement;
 pub mod zk;
 
-pub use hash::{DIGEST_BYTES, Digest, shake256_320};
+pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 pub use statement::{MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, Statement, h40, statement};
 
-use hash::ShakeTree;
+use hash::{RecordedTree, ShakeTree};
 use verifier::{
-    E, INITIAL_FOLDING_FACTOR, Transcript, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
+    E, INITIAL_FOLDING_FACTOR, Transcript, Tree, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
 };
 
 /// The bytes of an element of `E` in a claim.
@@ -144,9 +144,14 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// Verifies the opening on `config`: one WHIR opening of the claim and of the commitment's out-of-domain claim,
-/// batched by a challenge `epsilon`, every lane of level 0 committed. Returns the fold challenges, level 0's first.
-fn verify_folds(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<Vec<E>, VerifierError> {
+/// Verifies the opening on `config`, in the trees `T`: one WHIR opening of the claim and of the commitment's
+/// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the fold challenges,
+/// level 0's first, and the scalars read.
+fn verify_folds<T: Tree<Root = Digest>>(
+    claim: &PcsClaim,
+    config: &WhirConfig,
+    proof: &[u8],
+) -> Result<(Vec<E>, Vec<E>), VerifierError> {
     require(config.log_n == claim.n(), VerifierError::WhirShape)?;
     let commitment = &claim.commitment;
     let ood_point = ood_point(claim.n() as u8, &commitment.root);
@@ -156,9 +161,8 @@ fn verify_folds(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<V
     let target = claim.value + epsilon * commitment.ood;
     let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    let folds = verify_whir::<ShakeTree>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
-    transcript.finish()?;
-    Ok(folds)
+    let folds = verify_whir::<T>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
+    Ok((folds, transcript.finish()?.scalars))
 }
 
 /// Verifies the opening on `config`.
@@ -168,7 +172,30 @@ fn verify_folds(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<V
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
-    verify_folds(claim, config, proof).map(drop)
+    verify_folds::<ShakeTree>(claim, config, proof).map(drop)
+}
+
+/// What [`verify`] reads of an opening it accepts: the scalars, nonces included, in transcript order, and each level's
+/// paths, one for each query, in the order sampled.
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replay {
+    pub scalars: Vec<E>,
+    pub openings: Vec<Vec<ShakePath>>,
+}
+
+/// Verifies the opening as [`verify`] does, and returns what it read.
+///
+/// # Errors
+///
+/// Returns the error of the first check that fails.
+#[doc(hidden)]
+pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
+    let config = config(claim.n(), LOG_INV_RATE).ok_or(VerifierError::WhirShape)?;
+    drop(hash::take_opened());
+    let read = verify_folds::<RecordedTree>(claim, &config, proof);
+    let openings = hash::take_opened();
+    read.map(|(_, scalars)| Replay { scalars, openings })
 }
 
 /// Verifies the opening at the rate exponent `log_inv_rate`.

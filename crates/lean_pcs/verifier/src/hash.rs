@@ -72,12 +72,8 @@ impl Tree for ShakeTree {
         Ok(Digest(words.as_flattened().try_into().expect("five words")))
     }
 
-    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`, one for each query: each
-    /// leaf is `leaf_words - row_words` zeros, then the row the proof carries.
-    ///
-    /// The proof holds the opening at its end, read from the back a token at a time: the rows at the distinct
-    /// positions, ascending, their words little-endian, then each sibling no path gives, bottom level first, left to
-    /// right. Every query is below `2^height`, as sampling makes it, and there is at least one, as every level has.
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`, one for each query
+    /// ([`open_levels`]).
     fn open(
         transcript: &mut Transcript,
         root: Digest,
@@ -86,42 +82,125 @@ impl Tree for ShakeTree {
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let mut positions = queries.to_vec();
-        positions.sort_unstable();
-        positions.dedup();
-        let mut leaves: Vec<Vec<K>> = Vec::with_capacity(positions.len());
-        for _ in &positions {
-            let mut leaf = vec![K::ZERO; leaf_words - row_words];
-            let (row, _) = transcript.back(8 * row_words)?.as_chunks();
-            leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
-            leaves.push(leaf);
-        }
-        let mut nodes: Vec<(u64, Digest)> = (positions.iter().zip(&leaves))
-            .map(|(&position, leaf)| (position, hash_leaf(leaf)))
-            .collect();
-        for _ in 0..height {
-            let mut parents = Vec::with_capacity(nodes.len());
-            let mut rest = nodes.iter().peekable();
-            while let Some(&(index, node)) = rest.next() {
-                let sibling = match rest.next_if(|&&(next, _)| next == index ^ 1) {
-                    Some(&(_, sibling)) => sibling,
-                    None => Digest(transcript.back(DIGEST_BYTES)?.try_into().expect("a digest")),
-                };
-                let (left, right) = if index % 2 == 0 {
-                    (node, sibling)
-                } else {
-                    (sibling, node)
-                };
-                parents.push((index >> 1, hash_pair(&left, &right)));
-            }
-            nodes = parents;
-        }
-        require(
-            nodes.iter().all(|&(_, node)| node == root),
-            VerifierError::MerkleRootMismatch,
-        )?;
+        let (positions, leaves, _) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
         let leaf_at = |query: &u64| leaves[positions.binary_search(query).expect("a queried position")].clone();
         Ok(queries.iter().map(leaf_at).collect())
+    }
+}
+
+/// A level of an opening: every node the paths climb through and its sibling, by index, ascending.
+type Level = Vec<(u64, Digest)>;
+
+/// An opening's distinct positions, their leaves and its levels.
+type Opened = (Vec<u64>, Vec<Vec<K>>, Vec<Level>);
+
+/// Reads and checks the opening at `queries` in a tree of `2^height` leaves against `root`: the distinct positions,
+/// ascending, their leaves, and each level's nodes, the bottom level first. Each leaf is `leaf_words - row_words`
+/// zeros, then the row the proof carries.
+///
+/// The proof holds the opening at its end, read from the back a token at a time: the rows at the distinct
+/// positions, ascending, their words little-endian, then each sibling no path gives, bottom level first, left to
+/// right. Every query is below `2^height`, as sampling makes it, and there is at least one, as every level has.
+fn open_levels(
+    transcript: &mut Transcript,
+    root: Digest,
+    height: usize,
+    queries: &[u64],
+    row_words: usize,
+    leaf_words: usize,
+) -> Result<Opened, VerifierError> {
+    let mut positions = queries.to_vec();
+    positions.sort_unstable();
+    positions.dedup();
+    let mut leaves: Vec<Vec<K>> = Vec::with_capacity(positions.len());
+    for _ in &positions {
+        let mut leaf = vec![K::ZERO; leaf_words - row_words];
+        let (row, _) = transcript.back(8 * row_words)?.as_chunks();
+        leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
+        leaves.push(leaf);
+    }
+    let mut nodes: Vec<(u64, Digest)> = (positions.iter().zip(&leaves))
+        .map(|(&position, leaf)| (position, hash_leaf(leaf)))
+        .collect();
+    let mut levels = Vec::with_capacity(height);
+    for _ in 0..height {
+        let mut level: Level = Vec::with_capacity(2 * nodes.len());
+        let mut parents = Vec::with_capacity(nodes.len());
+        let mut rest = nodes.iter().peekable();
+        while let Some(&(index, node)) = rest.next() {
+            let sibling = match rest.next_if(|&&(next, _)| next == index ^ 1) {
+                Some(&(_, sibling)) => sibling,
+                None => Digest(transcript.back(DIGEST_BYTES)?.try_into().expect("a digest")),
+            };
+            let (left, right) = if index % 2 == 0 {
+                (node, sibling)
+            } else {
+                (sibling, node)
+            };
+            level.extend([(index & !1, left), (index | 1, right)]);
+            parents.push((index >> 1, hash_pair(&left, &right)));
+        }
+        nodes = parents;
+        levels.push(level);
+    }
+    require(
+        nodes.iter().all(|&(_, node)| node == root),
+        VerifierError::MerkleRootMismatch,
+    )?;
+    Ok((positions, leaves, levels))
+}
+
+/// One query's path: its position, its whole leaf and its siblings, the bottom level first.
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShakePath {
+    pub leaf_index: u64,
+    pub leaf: Vec<K>,
+    pub siblings: Vec<Digest>,
+}
+
+thread_local! {
+    /// What [`RecordedTree`] opened on this thread: a level's paths, one for each query, in the order sampled.
+    static OPENED: std::cell::RefCell<Vec<Vec<ShakePath>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The paths [`RecordedTree`] opened on this thread since the last call.
+pub(crate) fn take_opened() -> Vec<Vec<ShakePath>> {
+    OPENED.with(|opened| opened.take())
+}
+
+/// [`ShakeTree`], which also keeps every path it opens ([`take_opened`]).
+pub(crate) struct RecordedTree;
+
+impl Tree for RecordedTree {
+    type Root = Digest;
+
+    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+        ShakeTree::next_root(transcript)
+    }
+
+    fn open(
+        transcript: &mut Transcript,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        let (positions, leaves, levels) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
+        let at = |query: u64| positions.binary_search(&query).expect("a queried position");
+        let sibling = |level: &Level, index: u64| level[level.binary_search_by_key(&index, |node| node.0).unwrap()].1;
+        let path = |&query: &u64| ShakePath {
+            leaf_index: query,
+            leaf: leaves[at(query)].clone(),
+            siblings: (levels.iter().enumerate())
+                .map(|(height, level)| sibling(level, query >> height ^ 1))
+                .collect(),
+        };
+        let paths: Vec<ShakePath> = queries.iter().map(path).collect();
+        let rows = paths.iter().map(|path| path.leaf.clone()).collect();
+        OPENED.with(|opened| opened.borrow_mut().push(paths));
+        Ok(rows)
     }
 }
 
@@ -139,7 +218,8 @@ mod tests {
     }
 
     /// Every query set of trees of up to 8 leaves, a leaf a zero word then its row of two: the opening reads back, and
-    /// a changed, short or long one fails.
+    /// a changed, short or long one fails. [`RecordedTree`] returns the same rows and errors, and records each query's
+    /// path of the tree only when the opening passes.
     #[test]
     fn open_reads_the_opening_the_doc_gives() {
         let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
@@ -173,11 +253,29 @@ mod tests {
                     transcript.finish().map(|_| rows)
                 };
                 let rows: Vec<Vec<K>> = queries.iter().map(|&q| leaf(q)).collect();
-                assert_eq!(open(&proof), Ok(rows));
+                assert_eq!(open(&proof), Ok(rows.clone()));
+                let record = |proof: &[u8]| {
+                    let mut transcript = transcript(proof);
+                    let rows = RecordedTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
+                    transcript.finish().map(|_| rows)
+                };
+                take_opened();
+                assert_eq!(record(&proof), Ok(rows));
+                let paths: Vec<ShakePath> = queries
+                    .iter()
+                    .map(|&q| ShakePath {
+                        leaf_index: q,
+                        leaf: leaf(q),
+                        siblings: (0..height).map(|h| levels[h][(q >> h ^ 1) as usize]).collect(),
+                    })
+                    .collect();
+                assert_eq!(take_opened(), [paths]);
                 for at in 0..proof.len() {
                     let mut bad = proof.clone();
                     bad[at] ^= 1;
                     assert_eq!(open(&bad), Err(VerifierError::MerkleRootMismatch));
+                    assert_eq!(record(&bad), Err(VerifierError::MerkleRootMismatch));
+                    assert!(take_opened().is_empty());
                 }
                 assert_eq!(open(&proof[1..]), Err(VerifierError::ProofExhausted));
                 assert_eq!(open(&[&[0], &proof[..]].concat()), Err(VerifierError::ProofNotConsumed));

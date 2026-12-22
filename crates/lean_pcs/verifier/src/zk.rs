@@ -11,6 +11,7 @@
 
 use verifier::{E, INITIAL_FOLDING_FACTOR, VerifierError};
 
+use crate::hash::ShakeTree;
 use crate::{Digest, LOG_INV_RATE, PcsClaim, config, ood_point, verify_folds};
 
 /// The least number of variables `n` of a table in the layout.
@@ -54,6 +55,6 @@ pub fn good_commitment(n: usize, root: &Digest) -> bool {
 /// Returns the error of the first check of the opening that fails.
 pub fn good_opening(claim: &PcsClaim, proof: &[u8]) -> Result<bool, VerifierError> {
     let config = config(claim.n(), LOG_INV_RATE).ok_or(VerifierError::WhirShape)?;
-    let folds = verify_folds(claim, &config, proof)?;
+    let (folds, _) = verify_folds::<ShakeTree>(claim, &config, proof)?;
     Ok(!folds[..INITIAL_FOLDING_FACTOR].iter().copied().any(in_k))
 }
