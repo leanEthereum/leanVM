@@ -8,8 +8,8 @@ public import ProverAsm.Model.Segments.Step
 # The merge's step: the prediction and frame facts (Group P)
 
 The hypotheses of `mergeRel_of_merge` (`E3.lean`) that follow from the prediction, the dispatch's
-tests and the segment's walk, at segment `c` of a dispatch from `v` (`STEP.md`, E3-discharge,
-Group P). Each lemma takes only what it needs of `mergeInv_step`'s context.
+tests and the segment's walk, at segment `c` of a dispatch from `v`. Each lemma takes only what
+it needs of `mergeInv_step`'s context.
 
 Along the way: a pass of the loop keeps the streams' entries over any machine
 (`walkStepM_entries`), so the serial run and a segment's walk do.

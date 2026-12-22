@@ -49,7 +49,8 @@ def PutW (s : SegMem T) (X : List Event) : Prop :=
     (s.seg.overlay c).isSome ∧ (s.view c).state = .written ∧ (s.view c).word = v)) ∧
   ∀ c, Event.unwritten c ∈ X → s.own c = true ∨ (s.seg.overlay c).isSome
 
-theorem PutW.nil (s : SegMem T) : PutW s [] := ⟨fun _ _ h ↦ by cases h, fun _ h ↦ by cases h⟩
+theorem PutW.nil (s : SegMem T) : PutW s [] :=
+  ⟨fun _ _ h ↦ (by cases h), fun _ h ↦ (by cases h)⟩
 
 /-- **What a segment's operations keep**: its own ranges, `used` only grows, memory changes only
 below `used`, the overlay only grows, a written cell keeps its word, a cell written anew is below
@@ -151,8 +152,8 @@ theorem keep_event (s : SegMem T) (e : Event) (he : ∀ c v, e ≠ .put c v)
     (hu : ∀ c, e = .unwritten c → s.own c = true ∨ (s.seg.overlay c).isSome) :
     Keep s (s.event e) :=
   .of_same rfl le_rfl rfl (fun _ ↦ id) rfl
-    ⟨[e], by simp [event], fun c v h ↦ by simp only [List.mem_singleton] at h; exact absurd h.symm
-      (he c v), fun c h ↦ by simp only [List.mem_singleton] at h; exact hu c h.symm⟩
+    ⟨[e], by simp [event], ⟨fun c v h ↦ absurd (List.mem_singleton.1 h).symm (he c v),
+      fun c h ↦ hu c (List.mem_singleton.1 h).symm⟩⟩
 
 theorem keep_over (s : SegMem T) (c : Nat) : Keep s (s.over c).2 := by
   refine .of_same (over_own s c) (le_of_eq (over_seg_used s c).symm)

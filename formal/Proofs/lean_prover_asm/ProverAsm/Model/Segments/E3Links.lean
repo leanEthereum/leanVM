@@ -4,7 +4,7 @@ public import ProverAsm.Model.Segments.E3Facts
 public import ProverAsm.Model.Segments.Sim.Esc
 
 /-!
-# E3's links and later cells (Group L of `STEP.md`, E3-discharge)
+# E3's links and later cells
 
 The hypotheses of `mergeRel_of_merge` on links, events and the overlay, from a segment's walk.
 

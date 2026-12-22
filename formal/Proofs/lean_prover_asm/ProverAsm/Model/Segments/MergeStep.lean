@@ -9,6 +9,7 @@ public import ProverAsm.Model.Segments.Spec
 public import ProverAsm.Model.Segments.Sim.Assemble
 public import ProverAsm.Model.Segments.E2Links
 public import ProverAsm.Model.Segments.SerialKeep
+public import ProverAsm.Model.Segments.MergeHypsOf
 
 /-!
 # The merge's step
@@ -21,9 +22,8 @@ serial run there has `t`'s steps and counts on top.
 start is in the lockstep relations with the serial memory (`segSim_init`, `segHist_init`) under
 the merge's view (`mergeView`), the serial run goes through the segment's iterations with it
 (`segWalk_sim`), and its end gives the invariant at `c + 1` (`segSpec`, `mergeRel_of_merge`).
-`dispatchSoundRel_segMachine` is the segment executor's dispatch, sound; it still takes the merged
-memory clean (`hcP`, for E2c's `mergeView` only: off the later cells it holds,
-`merged_clean_off`) and the replay against the merge's record (`hE2P`).
+E2b's hypotheses come from `MergeHypsOf.lean`. `dispatchSoundRel_segMachine` is the segment
+executor's dispatch, sound; `dispatchSoundRel_segMachine_gpow` at the `G^k` table.
 -/
 
 namespace ProverAsm.Model.Segments
@@ -119,77 +119,16 @@ variable [LawfulGPowTable T] [LawfulSharedGPowTable T] {names : Array String} {C
   {plan : Plan}
   {threads : Nat}
 
-omit [LawfulSharedGPowTable T] in
-/-- **The merged memory is clean off the later segments' cells**, past its `used` and segment
-`c`'s: a cell out of the segments from `c` on is `t`'s (`cellsOut`); one of segment `c`'s is as the
-segment ended, which changed cells only below its `used` (`segWalk_keep`), the others being `t`'s
-(`cellsNow`). -/
-theorem merged_clean_off (Ar : Arms T) {v s s' m t si si' : WalkState T} {p : Prediction Arg}
-    {n : Nat} {gs : List SegOut} {c : Nat} {g : SegOut}
-    (hq : prep (execDriver plan) threads s (.ready p n v))
-    (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
-    (htc : t.1.Clean) (hc : c < segmentCount n threads)
-    (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
-      SegCells p (bounds n (segmentCount n threads)) j k) (dispatchStart plan v p n).1 si.1)
-    {stop : Stop} {b : Bool}
-    (hw : Walk (segInterp plan) stop (segInit si p (bounds n (segmentCount n threads)) c)
-      (.ok (b, (si', g))))
-    (hoff : MemOff (Later p (bounds n (segmentCount n threads)) (c + 1)) si'.1 s'.1) :
-    ∀ k, max m.1.used g.2.1.used ≤ k →
-      ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k →
-      (m.1.cells k).state = .unwritten := by
-  set bs := bounds n (segmentCount n threads) with hbs
-  intro k hk hL
-  have htu : m.1.used = t.1.used := hrel.used
-  by_cases hLc : Later p bs c k
-  · -- One of segment `c`'s cells.
-    obtain ⟨j, hj, hjl, hkj⟩ := hLc
-    have hjc : j = c := by
-      rcases Nat.eq_or_lt_of_le hj with h | h
-      · exact h.symm
-      · exact absurd ⟨j, h, hjl, hkj⟩ hL
-    subst hjc
-    rw [hrel.cellsLater k ⟨j, le_rfl, hjl, hkj⟩, hoff.1 k hL]
-    have hK := segWalk_keep hw (segInit_LB si bs j)
-    have hgu : g.2.1.used = (toSegMem (si', g)).seg.used := rfl
-    by_cases e : si'.1.cells k = (segInit si p bs j).1.1.cells k
-    · -- Unchanged: `t`'s, unwritten past `t`'s `used`.
-      have hsi' : si.1.cells k = (dispatchStart plan v p n).1.cells k := by
-        refine hsi.1 k fun ⟨j', _, hj', hjk⟩ ↦ ?_
-        have hjs : j' < segmentCount n threads := by omega
-        have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hkj)
-        omega
-      have hlen : j + 1 < bs.length := hjl
-      rw [e, ← segInit_cells_congr hsi'.symm, ← hrel.cellsNow hlen k hkj,
-        htc k (by omega)]
-      rfl
-    · have := hK.cells k e
-      have : k < g.2.1.used := lt_of_lt_of_le this (le_of_eq hgu.symm)
-      omega
-  · rw [hrel.cellsOut k hLc, htc k (by omega)]
-    rfl
-
 /-- **The merge's step**, for one merge: from the merge's invariant at segment `c` and the merge
 of segment `c`'s out `g`, the serial run goes through segment `c`'s iterations, in lockstep with
-the segment (`segWalk_sim`), and the invariant holds at `c + 1`. Two hypotheses are left: the
-merged memory clean (`hcP`, which only E2c's `mergeView` takes) and the replay's result against
-the merge's record (`hE2P`). -/
+the segment (`segWalk_sim`), and the invariant holds at `c + 1`. -/
 theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
     {v : WalkState T} {p : Prediction Arg} {n : Nat} {gs : List SegOut} {c : Nat}
     {m t : WalkState T} {g : SegOut} {m' : WalkState T} {σ : Exec.St}
     (hσ : Execute.StRelG names C v.1 v.2.1 σ) (hvok : v.1.SerialOk)
     (hinv : MergeInvG plan threads v p n gs c m t) (hgc : gs[c]? = some g)
     (hm : segMerge m g p (bound n (segmentCount n threads) (c + 1))
-      (Nat.beq (c + 1) (segmentCount n threads)) = some m')
-    (hcP : m.1.Clean)
-    (hE2P : ∀ m1, g.2.1.events.toList.foldlM
-        (replay (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads))))
-        (mergeMem0 m.1 g.2.1) = some m1 →
-      RecRel m1 (mergeRecord m.1 g.2.1 g.2.1.events.toList)
-        (fun k ↦ ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k) ∧
-      (∀ k, Later p (bounds n (segmentCount n threads)) (c + 1) k → m1.cells k = m.1.cells k) ∧
-      (∀ x y, y ∈ m1.links x → ¬ Later p (bounds n (segmentCount n threads)) (c + 1) x) ∧
-      m1.used = max m.1.used g.2.1.used) :
+      (Nat.beq (c + 1) (segmentCount n threads)) = some m') :
     ∃ t', Walk (execDriver (T := T) plan).toInterp
         (p.stop (bound n (segmentCount n threads) (c + 1))) t (.ok (true, t')) ∧
       MergeInvG plan threads v p n gs (c + 1) m' t' := by
@@ -220,11 +159,10 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
   -- The merge's view.
   have hclean := segInit_cleanY Ar hq hvok.1 hc hsi
   obtain ⟨m1, hrep, hnsteps, -⟩ := segMerge_some hm'
+  obtain ⟨H, hunX, hlk, hU0, hUput, hz⟩ :=
+    mergeHyps_of Ar hq hvok.1 hvok.2.2 hr hrel hσt htc hc hsi hw hab hoff' hm hm'
   let view := mergeView (held := if last then (0, 0) else g.2.1.next)
-    (ownEnd := si'.1.cells) hcP (hl_of Ar hq hvok.2.2 hrel hσt hc hw hclean hoff')
-    (hr_of hq hvok.2.2 hrel hσt hc hw hclean)
-    (held_put_written Ar hq hr hrel hc hw hm) hrep
-    (ownEnd_mergeMem0' Ar hq hrel htc hc hsi hw hoff)
+    (ownEnd := si'.1.cells) H hunX hrep (ownEnd_mergeMem0' Ar hq hrel htc hc hsi hw hoff)
   let ctx : SegCtx T := ⟨t.1, σt, g.2.1.events.toList, ownIn g.2.1.own, si'.1.cells, g.2.1.links,
     if last then (0, 0) else g.2.1.next, view, s0.1.g⟩
   have hrec : ∀ evs, ctx.view.record evs = mergeRecord m.1 g.2.1 evs := fun _ ↦ rfl
@@ -233,6 +171,20 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
     segSim_init Ar hq hrel (fun k hk hw0 ↦ hkept k hk hw0) hσt htab htc hσv hgv hvok.1 hc hsi hw hm
       view (by rw [hrec]; exact memAbs_sub_mergeRecord Ar hq hr hrel hσt htc hc hsi hw hoff)
   have hH0 : SegHist ctx t.1 (toSegMem (segInit si p bs c)) := segHist_init ctx
+  -- The replay's result against the merge's record (E2b).
+  have hfw : ∀ k, (toSegMem (segInit si p bs c)).own k = false →
+      ((toSegMem (segInit si p bs c)).fresh k).state = .written → t.1.isWritten k = true :=
+    fun k ho hf ↦ (hS0.freshWritten k ho rfl hf).1
+  have hE2 : ∀ m1, g.2.1.events.toList.foldlM (replay (mergeSkip g.2.1 last))
+      (mergeMem0 m.1 g.2.1) = some m1 →
+      RecRel m1 (mergeRecord m.1 g.2.1 g.2.1.events.toList) (fun k ↦ ¬ Later p bs (c + 1) k) ∧
+      (∀ k, Later p bs (c + 1) k → m1.cells k = m.1.cells k) ∧
+      (∀ x y, y ∈ m1.links x → ¬ Later p bs (c + 1) x) ∧ m1.used = max m.1.used g.2.1.used := by
+    intro m1 h
+    obtain ⟨h1, h2, h3, h4⟩ := replay_recRel H (segWalk_comp hw) hlk hU0 hUput
+      (fun a b hab _ _ ↦ hUlink_of Ar hq hrel htc hc hsi hw hfw a b hab) hz h
+      (hm1Linked_of Ar hq hvok.2.2 hrel htLL hc hsi hw hoff' m1 h)
+    exact ⟨h1, fun k hk ↦ h2 k (not_not_intro hk), h3, h4⟩
   -- The serial run through the segment's iterations.
   have hrun0 := segInit_run_shift hq hrel htpc hent hsi2
   have hesc : ¬ SegEsc ctx (toSegMem (si', g)) := not_segEsc_end hab rfl rfl rfl
@@ -251,7 +203,7 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
   have hrel' : MergeRel p bs gs (c + 1) s0 s' m' t' := by
     refine mergeRel_of_merge (ctx := ctx) (last := last) hrel htc hσt hclen hgc hoff hkeep rfl rfl
       hS hrun hks (segWalk_pc hw) htpc (segWalk_entries_eq hq hw hsi2 hent) hspec htLL hok'.2.2 hm'
-      (fun _ _ ↦ Iff.rfl) (fun a w ↦ ?_) (by rw [hrec]; exact hE2P)
+      (fun _ _ ↦ Iff.rfl) (fun a w ↦ ?_) (by rw [hrec]; exact hE2)
       (predArgs_count_le hq hvok.2.1 hcnt hrel.counts _) (segCells_ownIn hq hc)
       (ownIn_not_later Ar hq hc) (held_later hc hw) (held_segCells hc hw) segCells_later
       (predCell_not_linked hq _) (fun k hk hP _ ↦ (held_merged Ar hq hr hrel hc hw hk hP).2)
@@ -278,29 +230,8 @@ theorem mergeInv_step (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
   obtain ⟨h3, h4⟩ := walk_written_kept hwalk k h1
   exact ⟨h3, h4.trans h2⟩
 
-/-- The replay's result against the merge's record outside the later segments, as
-`mergeRel_of_merge` takes it (E3's `hE2`). -/
-def ReplayRec (p : Prediction Arg) (n threads c : Nat) (m : WalkState T) (g : SegOut) : Prop :=
-  ∀ m1, g.2.1.events.toList.foldlM
-      (replay (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads))))
-      (mergeMem0 m.1 g.2.1) = some m1 →
-    RecRel m1 (mergeRecord m.1 g.2.1 g.2.1.events.toList)
-      (fun k ↦ ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k) ∧
-    (∀ k, Later p (bounds n (segmentCount n threads)) (c + 1) k → m1.cells k = m.1.cells k) ∧
-    (∀ x y, y ∈ m1.links x → ¬ Later p (bounds n (segmentCount n threads)) (c + 1) x) ∧
-    m1.used = max m.1.used g.2.1.used
-
-/-- **The merge's step**, in `dispatchSoundRel_of_step`'s form, given for every merge the merged
-memory clean (`hcP`) and the replay's result against the merge's record (`hE2P`). -/
-theorem mergeInv_step_all (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
-    (hcP : ∀ (v : WalkState T) p n gs c m t g m', MergeInvG plan threads v p n gs c m t →
-      gs[c]? = some g →
-      segMerge m g p (bound n (segmentCount n threads) (c + 1))
-        (Nat.beq (c + 1) (segmentCount n threads)) = some m' → m.1.Clean)
-    (hE2P : ∀ (v : WalkState T) p n gs c m t g m', MergeInvG plan threads v p n gs c m t →
-      gs[c]? = some g →
-      segMerge m g p (bound n (segmentCount n threads) (c + 1))
-        (Nat.beq (c + 1) (segmentCount n threads)) = some m' → ReplayRec p n threads c m g) :
+/-- **The merge's step**, in `dispatchSoundRel_of_step`'s form. -/
+theorem mergeInv_step_all (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex) :
     ∀ v p n gs c m t g m' σ, Execute.StRelG names C v.1 v.2.1 σ → v.1.SerialOk →
       MergeInvG plan threads v p n gs c m t → gs[c]? = some g →
       segMerge m g p (bound n (segmentCount n threads) (c + 1))
@@ -308,24 +239,20 @@ theorem mergeInv_step_all (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
       ∃ t', Walk (execDriver (T := T) plan).toInterp
           (p.stop (bound n (segmentCount n threads) (c + 1))) t (.ok (true, t')) ∧
         MergeInvG plan threads v p n gs (c + 1) m' t' :=
-  fun _ _ _ _ _ _ _ _ _ _ hσ hvok hinv hgc hm ↦
-    mergeInv_step Ar hsz hσ hvok hinv hgc hm (hcP _ _ _ _ _ _ _ _ _ hinv hgc hm)
-      (hE2P _ _ _ _ _ _ _ _ _ hinv hgc hm)
+  fun _ _ _ _ _ _ _ _ _ _ hσ hvok hinv hgc hm ↦ mergeInv_step Ar hsz hσ hvok hinv hgc hm
 
-/-- **The segment executor's dispatch is sound**, given `hcP` and `hE2P`. -/
-theorem dispatchSoundRel_segMachine (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex)
-    (hcP : ∀ (v : WalkState T) p n gs c m t g m', MergeInvG plan threads v p n gs c m t →
-      gs[c]? = some g →
-      segMerge m g p (bound n (segmentCount n threads) (c + 1))
-        (Nat.beq (c + 1) (segmentCount n threads)) = some m' → m.1.Clean)
-    (hE2P : ∀ (v : WalkState T) p n gs c m t g m', MergeInvG plan threads v p n gs c m t →
-      gs[c]? = some g →
-      segMerge m g p (bound n (segmentCount n threads) (c + 1))
-        (Nat.beq (c + 1) (segmentCount n threads)) = some m' → ReplayRec p n threads c m g) :
+/-- **The segment executor's dispatch is sound.** -/
+theorem dispatchSoundRel_segMachine (Ar : Arms T) (hsz : plan.prog.size ≤ maxIndex) :
     DispatchSoundRel names C plan (segMachine (T := T) plan) threads :=
-  dispatchSoundRel_of_step (mergeInv_step_all Ar hsz hcP hE2P)
+  dispatchSoundRel_of_step (mergeInv_step_all Ar hsz)
 
 end Step
+
+/-- **The segment executor's dispatch is sound** at the `G^k` table. -/
+theorem dispatchSoundRel_segMachine_gpow {names : Array String} {C : Exec.Ctx} {plan : Plan}
+    {threads : Nat} (Ar : Arms Hints.GPow) (hsz : plan.prog.size ≤ maxIndex) :
+    DispatchSoundRel names C plan (segMachine (T := Hints.GPow) plan) threads :=
+  dispatchSoundRel_segMachine Ar hsz
 
 end
 

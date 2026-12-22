@@ -8,7 +8,7 @@ public import ProverAsm.Model.Segments.E2b
 /-!
 # The merge's invariant at the next segment (E3)
 
-`Segments/STEP.md`, E3: from the lockstep at the end of segment `c`'s walk (`SegSim`, `segWalk_sim`)
+From the lockstep at the end of segment `c`'s walk (`SegSim`, `segWalk_sim`)
 and the merge's success, `MergeRel` at segment `c + 1`.
 -/
 

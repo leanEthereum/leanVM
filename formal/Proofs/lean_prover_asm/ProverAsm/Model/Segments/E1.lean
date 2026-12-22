@@ -7,7 +7,7 @@ public import ProverAsm.Model.Segments.Ready
 /-!
 # E1: the lockstep relation at a segment's start
 
-`segSim_init` (`STEP.md`, E1): segment `c`'s machine at its start, `segInit si`, is in the lockstep
+`segSim_init` (E1): segment `c`'s machine at its start, `segInit si`, is in the lockstep
 relation `SegSim` with the serial memory `t` at the segment's first iteration, under the merge's
 invariant. Its own cells are `t`'s (`MergeRel.cellsNow`; no earlier segment owns them,
 `ready_owns_disjoint`); its seeds are `t`'s (the merge's seed check and `MergeRel.cellsOut`:
