@@ -62,6 +62,10 @@ def σL : List (Nat × Sym) :=
 theorem okFJ0 : edgeOk2 (σL ++ [(26, dS), (28, .lit 8)]) f j0 24 wkF.S3 [(8, 0, 3072)] = true := by
   heavy_decide
 
+/-- At `f`'s `malloc` leaf: RSP 8 below the local area's base, RDI `16 n0`. -/
+theorem wkF_S4_rsp : wkF.S4.reg .rsp = some (.ptr 8 (-8)) := by decide +kernel
+theorem wkF_S4_rdi : wkF.S4.reg .rdi = some (shl4 (onesLen 0)) := by decide +kernel
+
 /-- `f → c0.pmC`: `malloc(16 n0)`, its block (ghost 28) in RAX. -/
 theorem okFPm0 :
     callOk2 (σL ++ [(26, dS)]) [(.rax, 28)] [] f c0.pmC 24 wkF.S4 [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
