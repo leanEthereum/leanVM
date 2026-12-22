@@ -94,7 +94,8 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `posix_memalign(out, align, n)` (RDI, RSI, RDX), with `align` a power of two and a multiple of
 `8`, and the 8 bytes at `out` the caller's, apart from the scratch stack and the return address
 (`scratchRet`) and from the runtime's GOT slots. On success (EAX is `0`) `out` holds a handed-out
-block of `n` bytes aligned to `align`, now live. On failure memory is as `RtPost` allows and the live
+block of `n` bytes aligned to `align`, now live; the call writes `out` but does not give it to the
+runtime (`NoGift`). On failure memory is as `RtPost` allows and the live
 blocks are unchanged. -/
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
@@ -104,7 +105,7 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         GotApart out 8 ∧ m.df = false)
     (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
       (∃ σ', ((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
-          RtPost rt S σ σ' (InRange out 8) m m' ∧ WordAt m'.dmem out 8 q.toNat ∧
+          RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧ WordAt m'.dmem out 8 q.toNat ∧
           Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
           σ'.live = (q, n) :: σ.live) ∨
         ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
@@ -142,12 +143,13 @@ def rustReallocLabel : Label := "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc"
 def PowTwo (a : Nat) : Prop := ∃ k, a = 2 ^ k
 
 /-- `__rust_alloc(size, align)` (RDI, RSI), `GlobalAlloc::alloc` of a layout of nonzero size: a
-failure or a live block of `size` bytes aligned to `align`. -/
+failure or a live block of `size` bytes aligned to `align`. The direction flag is clear at the call
+and at the return, as the System V ABI requires and the C library's contracts take it. -/
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
-    (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0))
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
 
 /-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
