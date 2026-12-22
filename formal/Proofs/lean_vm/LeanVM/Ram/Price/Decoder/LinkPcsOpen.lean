@@ -96,7 +96,8 @@ theorem queriesFn_price_le {i w : ℕ} (hi : i < 2 ^ 64) (hw : w < 2 ^ 64) :
   split_ifs <;> (bound_ops; link_norm; link_omega)
 
 /-- A level's cap's depth, from the ladder. -/
-theorem levelCapDepth_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hd : levelDepth n i ≤ 27) :
+theorem levelCapDepth_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8)
+    (hd : levelDepth n i ≤ 27) :
     Auto.LeanVM.Guest.B1.Pcs.levelCapDepth.c0.price n i ≤ 600 := by
   have e1 := Pcs.levelVars_price_le (n := n) (i := i) (by omega) (by omega)
   have e2 := Pcs.levelRate_price_le (i := i) (by omega)
@@ -125,7 +126,8 @@ theorem levelWindows_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : L
   link_omega
 
 /-- The shape arguments of a level's `pcs_tree` call: three powers of `g`. -/
-theorem treeShapeArgs_price_le (hpow : PowSqLe) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : LevelFit n i) :
+theorem treeShapeArgs_price_le (hpow : PowSqLe) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8)
+    (hf : LevelFit n i) :
     Auto.LeanVM.Guest.B1.Pcs.treeShapeArgs.c0.price n i ≤ 128000 := by
   have hd := hf.depth
   have hcap := hf.cap
@@ -243,6 +245,15 @@ theorem pcsWalkR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ p
 
 /-! ## A level's phase -/
 
+/-- **The bound on a level's phase, its part in the queries**: for each of the level's queries a
+walked path, the cap's siblings at the cap's depth, an opening rebuilt (and `fullAccM` for each
+opening before it), a mark. -/
+def phaseM (cW n i : ℕ) : ℕ :=
+  levelQueries n i * Pcs.walkedM cW +
+    levelQueries n i * (levelCapDepth n i * Pcs.capNodeM cW + 3000) +
+    levelQueries n i * (Pcs.fullStepM + Pcs.fullAccM * levelQueries n i) +
+    levelQueries n i * Pcs.markM cW
+
 /-- **A level's phase has its queries' openings, each fitting the walk of the proof.** -/
 theorem pcsPhaseR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (hf : LevelFit n i)
     (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ft : Option K) (queries tabs : E) :
@@ -273,10 +284,8 @@ theorem pcsPhaseR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32)
     (hi : i ≤ 8) (hf : LevelFit n i) (ft : Option K) (queries tabs : E) :
     pcsPhaseRC.price T d L n i ft queries tabs ≤
-      levelQueries n i * Pcs.walkedM cW +
-        levelQueries n i * (levelCapDepth n i * Pcs.capNodeM cW + 3000) +
-        levelQueries n i * (Pcs.fullStepM + Pcs.fullAccM * levelQueries n i) +
-        levelQueries n i * Pcs.markM cW + 6 * cW + 360000 := by
+      phaseM cW n i + 6 * cW + 360000 := by
+  unfold phaseM
   have hq := hf.queries
   have hw4 := hf.windows4
   have hcap := hf.cap
@@ -314,6 +323,81 @@ theorem pcsPhaseR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   bound_ops
   link_norm
   link_omega
+
+/-! ## A level off `pcs_open`'s words -/
+
+theorem residualVars_price_le {n : ℕ} (hn : n ≤ 32) :
+    Auto.LeanPcs.residualVars.c0.price n ≤ 300 := by
+  rw [Auto.LeanPcs.residualVars.c0.price_eq]
+  bound_ops
+  link_norm
+  link_omega
+
+/-- **The phase of a level of an opening** off `pcs_open`'s words: the level's record and shape
+cells, its `pcs_level` call's frame (`pcs_final`'s at the last level) and four words, its
+`pcs_tree` call's frame, then the phase. -/
+theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n) (ow : Array E) (tabs : E) :
+    pcsLevelRC.price T d L n ow tabs i ≤ phaseM cW n i + 10 * cW + 1200000 := by
+  have hf := levelFit h16 h32 hi
+  have hc := (LeanPcs.levelCount_bounds h16 h32).2
+  have hi8 : i ≤ 8 := by omega
+  have hk := lvKind_lt i
+  have hpf : Guest.B1.Pcs.pcsFold ≤ 8 := by decide
+  have hpi : Guest.B1.Pcs.pcsFold * i ≤ 8 * 8 := Nat.mul_le_mul hpf hi8
+  have hr : LeanPcs.residualVars n ≤ 5 := by unfold LeanPcs.residualVars; omega
+  have e1 := levelRecPtr_price_le hpow (ow.getD 0 0) hi8
+  have e2 := levelShapePtr_price_le hpow (ow.getD 1 0) hi8
+  have e3 := Pcs.levelCount_price_le (n := n) (by omega)
+  have e4 := levelFn_price_le (i := i) (by omega)
+  have e5 := treeFn_price_le (i := i) (by omega)
+  have e6 := lvKind_price_le (i := i) (by omega)
+  have e7 := treeShapeArgs_price_le hpow h32 hi8 hf
+  have e8 := residualVars_price_le h32
+  have p1 := hpow Protocol.Verifier.gen 10 (1 + Guest.B1.Pcs.pcsFold * i) (by omega) (by omega)
+  have p2 := hpow Protocol.Verifier.gen 3 (LeanPcs.residualVars n - 1) (by omega) (by omega)
+  have hs : Pcs.siteWordM = 2800 := rfl
+  rw [pcsLevelRC.price_eq]
+  by_cases hlast : i + 1 < levelCount n
+  · simp only [hlast, ↓reduceIte]
+    generalize hA : frRC.price d (Guest.B1.Pcs.levelFn i) _ _ = A
+    have eA : A ≤ 20 * (4 * 4) + 4000 * 4 + 5000 := by
+      rw [← hA]
+      exact fr_le h _ _ _ (by rfl) (by omega)
+    generalize frR d (Guest.B1.Pcs.levelFn i) _ _ = fl
+    generalize hS : siteWordsC.price d L fl T.pcsLevelWords _ 4 = S
+    have eS : S ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
+      rw [← hS]
+      exact hP.siteWords h _ hT.pcsLevelWords (by omega)
+    generalize siteWords d L fl T.pcsLevelWords (lvKind i * 4) 4 = lw
+    generalize hB : frRC.price d (Guest.B1.Pcs.treeFn i) _ _ = B
+    have eB : B ≤ 20 * (9 * 9) + 4000 * 9 + 5000 := by
+      rw [← hB]
+      exact fr_le h _ _ _ (by rfl) (by omega)
+    generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
+    have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
+      rw [← hC]
+      exact pcsPhaseR_le hpow hP hF h hT h32 hi8 hf _ _ _
+    split_ifs <;> (bound_ops; link_norm; link_omega)
+  · simp only [hlast, ↓reduceIte]
+    generalize hB : frRC.price d (Guest.B1.Pcs.treeFn i) _ _ = B
+    have eB : B ≤ 20 * (9 * 9) + 4000 * 9 + 5000 := by
+      rw [← hB]
+      exact fr_le h _ _ _ (by rfl) (by omega)
+    generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
+    have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
+      rw [← hC]
+      exact pcsPhaseR_le hpow hP hF h hT h32 hi8 hf _ _ _
+    generalize hA : frRC.price d _ _ _ = A
+    have eA : A ≤ 20 * (7 * 7) + 4000 * 7 + 5000 := by
+      rw [← hA]
+      exact fr_le h _ _ _ (by rfl) (by omega)
+    generalize hS : siteWordsC.price d L _ T.pcsWords 13 4 = S
+    have eS : S ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
+      rw [← hS]
+      exact hP.siteWords h _ hT.pcsWords (by omega)
+    split_ifs <;> (bound_ops; link_norm; link_omega)
 
 end
 
