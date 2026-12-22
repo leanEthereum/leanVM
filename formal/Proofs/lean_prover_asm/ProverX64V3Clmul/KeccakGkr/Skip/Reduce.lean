@@ -69,6 +69,70 @@ public section
 
 variable [Host] {k : Nat}
 
+omit [Host] in
+/-- A byte of a range apart from `[c, c + L)` is outside it. -/
+theorem not_inRange_of_apart {c b : BitVec 64} {L l j : Nat} (hc : NoWrap c L) (hb : NoWrap b l)
+    (hap : Apart c L b l) (hj : j < l) : ¬ InRange c L (b + BitVec.ofNat 64 j) := by
+  unfold NoWrap at hc hb
+  unfold Apart at hap
+  unfold InRange
+  rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+omit [Host] in
+/-- Word `t` of total `j` is outside total `i ≠ j`. -/
+theorem row_out {buf : BitVec 64} (hb : NoWrap buf 3640) {i j t x : Nat} (hi : i < 65) (hj : j < 65)
+    (hij : j ≠ i) (ht : t < 7) (hx : x < 8) :
+    ¬ InRange (buf + BitVec.ofNat 64 (56 * i)) 56 (buf + BitVec.ofNat 64 (56 * j + 8 * t) + BitVec.ofNat 64 x) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  unfold NoWrap at hb
+  unfold InRange
+  rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+  have : 56 * j + 8 * t + x < 56 * i ∨ 56 * i + 56 ≤ 56 * j + 8 * t + x := by omega
+  omega
+
+omit [Host] in
+/-- Total `j`'s words where memory keeps them. -/
+theorem TotAt.congr {d d' : DataMem} {buf : BitVec 64} {j : Nat} {tot : ℕ → BitVec 64}
+    (h : TotAt d buf j tot)
+    (hk : ∀ t < 7, ∀ x < 8, d'.get? (buf + BitVec.ofNat 64 (56 * j + 8 * t) + BitVec.ofNat 64 x) =
+      d.get? (buf + BitVec.ofNat 64 (56 * j + 8 * t) + BitVec.ofNat 64 x)) :
+    TotAt d' buf j tot := fun t ht ↦ wordAt_congr (hk t ht) (h t ht)
+
+omit [Host] in
+/-- What a reduction reads, in a later memory equal outside the totals and the stack, the stack as
+it was and still mapped. -/
+theorem RedIn.congr {m m' : MachineData} {sb : SkipBlock} {box buf gv gp : BitVec 64} {n : Nat}
+    {gw : ℕ → BitVec 64} (h : RedIn m sb box buf gv gp n gw) (hrsp : reg m' .rsp = reg m .rsp)
+    (hout : ∀ a, ¬ InRange buf 3640 a → ¬ InRange (reg m .rsp) 40 a → m'.dmem.get? a = m.dmem.get? a)
+    (hmap : Mapped m'.dmem buf 3640) (hsmap : Mapped m'.dmem (reg m .rsp) 40) :
+    RedIn m' sb box buf gv gp n gw := by
+  have hk : ∀ {b : BitVec 64} {l : Nat}, NoWrap b l → Apart buf 3640 b l →
+      Apart (reg m .rsp) 40 b l → ∀ x < l,
+      m'.dmem.get? (b + BitVec.ofNat 64 x) = m.dmem.get? (b + BitVec.ofNat 64 x) :=
+    fun hb hap hap' x hx ↦ hout _ (not_inRange_of_apart h.bufNw hb hap hx)
+      (not_inRange_of_apart h.stkNw hb hap' hx)
+  have hB := hk h.boxNw h.apBox h.stkBox
+  have hV := hk h.gvNw h.apGv h.stkGv
+  have hG := hk h.gNw h.apG h.stkG
+  -- A word inside a region apart from the totals and the stack.
+  have hw : ∀ {b : BitVec 64} {l o x : Nat}, (∀ y < l, m'.dmem.get? (b + BitVec.ofNat 64 y) =
+      m.dmem.get? (b + BitVec.ofNat 64 y)) → o + 8 ≤ l →
+      WordAt m.dmem (b + BitVec.ofNat 64 o) 8 x → WordAt m'.dmem (b + BitVec.ofNat 64 o) 8 x :=
+    fun hr ho hx ↦ wordAt_congr (fun y hy ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hr _ (by omega)) hx
+  obtain ⟨nG, hnG, hlt⟩ := h.gvn
+  refine ⟨fun s hs k hk j ↦ hw hB (by have := j.isLt; omega) (h.acc s hs k hk j), ?_,
+    ⟨nG, ?_, hlt⟩, fun k hk ↦ ?_, mapped_congr hB h.boxMap, h.boxNw, hmap, h.bufNw,
+    mapped_congr hV h.gvMap, h.gvNw, mapped_congr hG h.gMap, h.gNw, by rw [hrsp]; exact hsmap,
+    by rw [hrsp]; exact h.stkNw, h.apBox, by rw [hrsp]; exact h.apStk, h.apGv, h.apG,
+    by rw [hrsp]; exact h.stkBox, by rw [hrsp]; exact h.stkGv, by rw [hrsp]; exact h.stkG⟩
+  · exact hw hV (by omega) h.gvp
+  · exact hw hV (by omega) hnG
+  · have := hw hG (o := 8 * k) (by omega)
+      (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.grp k hk)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
+
 theorem b129_at (hp : Placed code k) : b129.IsInfixAt Host.prog (k + b129Offset) :=
   b129_in_code.trans hp.1 (by decide)
 
@@ -612,6 +676,90 @@ theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
       unfold InRange
       rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by omega))]
       omega
+
+/-- **The first reduction**: from `b129` at total `0`, the totals' cursor RDX at `buf`, their end R13
+at `buf + 56 · 65`, the group's index `n` in RAX and `&groups` at `RSP + 32`, the machine reaches
+`b131` with every total `i < 65` `add_mul` of slot `slot 0 i`'s `get` and the group's weight, RAX,
+RSP, RBP, R13 and R15 kept, every byte outside the totals kept. -/
+theorem red0_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 64} {n : Nat}
+    {gw : ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} (st : MachineState)
+    (hpc : st.pc = Host.addrOf (k + b129Offset)) (hin : RedIn st.data sb box buf gv gp n gw)
+    (hr15 : reg st.data .r15 = box) (hrax : reg st.data .rax = BitVec.ofNat 64 n)
+    (hstk : WordAt st.data.dmem (reg st.data .rsp + 32#64) 8 gv.toNat)
+    (hrdi : reg st.data .rdi = 0#64) (hrdx : reg st.data .rdx = buf)
+    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
+    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b131Offset) ∧
+      (∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg st'.data r = reg st.data r) ∧
+      (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 0 i)) gw)) ∧
+      ∀ a, ¬ InRange buf 3640 a → st'.data.dmem.get? a = st.data.dmem.get? a) st := by
+  set m0 := st.data with hm0
+  have hbnw := hin.bufNw
+  let new := fun i ↦ addMul 4 3 (tot i) (getW sb (slot 0 i)) gw
+  -- After `i` totals: those below `i` added.
+  let I : Nat → MachineState → Prop := fun t s ↦ ∃ i, t = 65 - i ∧ i < 65 ∧
+    s.pc = Host.addrOf (k + b129Offset) ∧ reg s.data .rdi = BitVec.ofNat 64 i ∧
+    reg s.data .rdx = buf + BitVec.ofNat 64 (56 * i) ∧
+    (∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg s.data r = reg m0 r) ∧
+    (∀ j < 65, TotAt s.data.dmem buf j (if j < i then new j else tot j)) ∧
+    (∀ a, ¬ InRange buf 3640 a → s.data.dmem.get? a = m0.dmem.get? a) ∧
+    Mapped s.data.dmem buf 3640
+  refine loop I (fun t s ⟨i, ht, hi, hpc, hrdi, hrdx, hkeep, htot, hout, hmap⟩ ↦ ?_)
+    ⟨0, rfl, by omega, hpc, hrdi, by rw [hrdx]; simp, fun _ _ ↦ rfl,
+      fun j hj ↦ by simpa using htot j hj, fun _ _ ↦ rfl, hin.bufMap⟩
+  have hk : ∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg s.data r = reg m0 r := hkeep
+  have hrsp : reg s.data .rsp = reg m0 .rsp := hk .rsp (by simp)
+  have hin' : RedIn s.data sb box buf gv gp n gw :=
+    hin.congr hrsp (fun a ha _ ↦ hout a ha) hmap (mapped_congr (fun x hx ↦
+      hout _ (not_inRange_of_apart hbnw hin.stkNw hin.apStk hx)) hin.stkMap)
+  have hstk' : WordAt s.data.dmem (reg s.data .rsp + 32#64) 8 gv.toNat := by
+    rw [hrsp]
+    refine wordAt_congr (fun x hx ↦ ?_) hstk
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have := not_inRange_of_apart hbnw hin.stkNw hin.apStk (j := 32 + x) (by omega)
+    exact hout _ this
+  have hti : TotAt s.data.dmem buf i (tot i) := by
+    have := htot i hi
+    simpa using this
+  refine (red0_iter hp hi s hpc hin' (by rw [hk .r15 (by simp), hr15])
+    (by rw [hk .rax (by simp), hrax]) hstk' hrdi hrdx (by rw [hk .r13 (by simp), hr13]) hti).mono
+    fun s' ⟨hpc', hrdi', hrdx', hkeep', htot', hout'⟩ ↦ ?_
+  have hkeep'' : ∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg s'.data r = reg m0 r :=
+    fun r hr ↦ (hkeep' r hr).trans (hk r hr)
+  -- The totals: `i` added, the others kept.
+  have htot'' : ∀ j < 65, TotAt s'.data.dmem buf j (if j < i + 1 then new j else tot j) := by
+    intro j hj
+    by_cases hji : j = i
+    · subst hji
+      simpa using htot'
+    · have := (htot j hj).congr (d' := s'.data.dmem) fun t ht x hx ↦
+        hout' _ (row_out hbnw hi hj hji ht hx)
+      have hc : (if j < i + 1 then new j else tot j) = (if j < i then new j else tot j) := by
+        split_ifs <;> first | rfl | omega
+      rwa [hc]
+  have hrow : ∀ a, ¬ InRange buf 3640 a → ¬ InRange (buf + BitVec.ofNat 64 (56 * i)) 56 a := by
+    intro a ha hr
+    refine ha ?_
+    unfold InRange at hr ⊢
+    have e : a - buf = (a - (buf + BitVec.ofNat 64 (56 * i))) + BitVec.ofNat 64 (56 * i) := by ring
+    rw [e, toNat_add_ofNat _ _ (by omega)]
+    omega
+  have hout'' : ∀ a, ¬ InRange buf 3640 a → s'.data.dmem.get? a = m0.dmem.get? a :=
+    fun a ha ↦ (hout' a (hrow a ha)).trans (hout a ha)
+  by_cases h65 : i + 1 = 65
+  · refine .inl ⟨by rw [hpc']; simp only [h65, ↓reduceIte], hkeep'', fun j hj ↦ ?_, hout''⟩
+    simpa [show j < i + 1 by omega] using htot'' j hj
+  · refine .inr ⟨t - 1, by omega, i + 1, by omega, by omega,
+      by rw [hpc']; simp only [h65, ↓reduceIte], hrdi', hrdx', hkeep'', htot'', hout'', fun x hx ↦ ?_⟩
+    -- The totals stay mapped: total `i` written, the rest kept.
+    by_cases hr : 56 * i ≤ x ∧ x < 56 * i + 56
+    · have := (htot' ((x - 56 * i) / 8) (by omega)).1 ((x - 56 * i) % 8) (by omega)
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add,
+        show 56 * i + 8 * ((x - 56 * i) / 8) + (x - 56 * i) % 8 = x by omega] at this
+    · rw [hout' _ ?_]
+      · exact hmap x hx
+      unfold InRange NoWrap at *
+      bv_omega
 
 end
 
