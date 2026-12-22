@@ -190,13 +190,32 @@ def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
   VecAt d p np nodes.length ∧ DigestsAt d np nodes ∧ UsizeAt d (off p 24) t.cut ∧
     UsizeAt d (off p 32) t.numLeaves
 
-/-- `finish`'s entry state: the runtime at `σ`; the result's 40 bytes at RDI; the builder in state `st` at RSI,
-its buffers live heap blocks of the sizes `builderRegions` gives, which `finish` takes. -/
-def FinishPre (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+/-- The functions `finish` and its tail callee `drop_in_place::<Progress>` call through the GOT. -/
+def finishGot : List Label := ["realloc", "free"]
+
+/-- The loader's GOT slots of `finishGot` hold their functions' addresses, apart from the stack and the regions
+`rs`, none of them the runtime's. (To go once the runtime's contracts state the slots.) -/
+def FinishGot [Kraken.Labels] (σ : RtState) (S : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  GotAt m S rs finishGot ∧ ∀ l ∈ finishGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
+
+/-- The block flags `finish` checks cover the model's nodes: once the flags are initialized and each is set, every
+node from the cut up is written, and the model's `finish` gives a tree. The model holds no flags, and `absorb`'s
+contract says nothing of them; this clause goes once it does. -/
+def FinishFlags (d : DataMem) (st : Builder) (fp : Option (BitVec 64 × Nat)) : Prop :=
+  ∀ f n, fp = some (f, n) → (∀ i < n, d.get? (off f i) ≠ some 0) → st.finish.isSome
+
+/-- `finish`'s entry state: the runtime at `σ`; the direction flag clear (it calls `realloc` and `free`); the
+result's 40 bytes at RDI; the builder in state `st` at RSI, its 328 bytes data memory, its buffers live heap blocks of the sizes
+`builderRegions` gives, which `finish` takes; the GOT slots of `finishGot` (`FinishGot`); the flags covering the
+nodes (`FinishFlags`). -/
+def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
+  RtPre rt S σ m ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
+    Mapped m.dmem (reg m .rsi) builderBytes ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
-    ∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live
+    (∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
+    FinishGot σ S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) m ∧
+    FinishFlags m.dmem st fp
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
 block; the builder's other blocks are taken back. -/

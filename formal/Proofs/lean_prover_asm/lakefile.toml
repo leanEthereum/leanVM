@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
+  "ProverAsmMerkleFinishX64",
 ]
 
 [leanOptions]
@@ -165,6 +166,13 @@ globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
 name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# `MerkleBuilder::finish`'s machine code and its tail callee `drop_in_place::<Progress>` against their
+# contracts (`ProverAsm/Commit/X64/Finish*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmMerkleFinishX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Finish.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
