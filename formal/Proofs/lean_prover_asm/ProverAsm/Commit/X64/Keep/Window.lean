@@ -79,7 +79,7 @@ def PM (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
   d.df = false ∧ GhostN m0 g ∧ g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) ∧ FlagOk T m0 g ∧
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
     ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d ∧
-      (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d)
+      (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ (g 42).toNat % 8 = 0)
 
 theorem PM.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PM rt σ0 T pool wp cell sc lanes m0 g d) (he : ∀ j, j < 44 → g' j = g j) :
@@ -110,7 +110,7 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     0 < (g 48).toNat ∧ (g 48).toNat ≤ 2 ^ (g 38).toNat ∧
     ∃ σ lines, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧ NttL σ0 m0 σ T lines d ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      J (2 ^ (g 38).toNat - (g 48).toNat) σ lines d
+      (g 42).toNat % 8 = 0 ∧ J (2 ^ (g 38).toNat - (g 48).toNat) σ lines d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
 def aboveB (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
@@ -370,11 +370,12 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     · exact .inr ⟨(look 38 (by omega)).trans e, hr⟩
   · -- the block: null, or handed out with the window's bytes
     rw [e38]
-    show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data
-    rcases hal with ⟨hz, -⟩ | ⟨-, hH, -, hl⟩
+    show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data ∧
+      (reg st2.data .rax).toNat % 8 = 0
+    rcases hal with ⟨hz, -⟩ | ⟨-, hH, hali, hl⟩
     · exact .inl hz
-    · refine .inr (freshK_of_fresh (b := (reg st2.data .rax, 8 * winWords m0 b)) hRt.2.2.1 hk1 hσ
-        ⟨hH, by rw [hl]; exact List.mem_cons_self, fun hin => ?_⟩ (by omega))
+    · refine .inr ⟨freshK_of_fresh (b := (reg st2.data .rax, 8 * winWords m0 b)) hRt.2.2.1 hk1 hσ
+        ⟨hH, by rw [hl]; exact List.mem_cons_self, fun hin => ?_⟩ (by omega), hali 3 (by decide) (show 8 ≤ _ by omega)⟩
       have hd := hpost.2.2.1.2.1
       unfold LiveDisjoint at hd
       rw [hl, List.pairwise_cons] at hd
@@ -441,7 +442,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have l38 : (gOf σL (cM.envAt k g1 st.data) 38).toNat = b := by rw [look 38 (by omega), hb38]
     have hk := hm.kept_ro hA1.wf
     have hs1 := hm.sameOutside_within hA1.wf hw
-    have hfr : FreshK σ0 σ m0 (g 42, 8 * winWords m0 b) st.data := hbuf.resolve_left h42
+    have hfr : FreshK σ0 σ m0 (g 42, 8 * winWords m0 b) st.data := (hbuf.resolve_left h42).1
     have hfr1 := hfr.keep hfr.1 hk
     have hready := h.2.2.2.2.1
     have hla0 := h.2.2.2.1.2.2.1
@@ -455,7 +456,8 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       ?_, ?_, ?_, ?_, ?_, σ, sc.lines, rtK_dispatch (RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw),
       NttK.lines hready hla0 (hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
         fun a ha => writes_lim h h0 (by decide) (by decide) ha),
-      by rw [look 42 (by omega)]; exact hfr1, by rw [look 42 (by omega)]; exact offLines_start hready hla0 hfr1, ?_⟩
+      by rw [look 42 (by omega)]; exact hfr1, by rw [look 42 (by omega)]; exact offLines_start hready hla0 hfr1,
+      by rw [look 42 (by omega)]; exact (hbuf.resolve_left h42).2, ?_⟩
     · show winRowsS.eval _ = _
       rw [winRows_eval env34 env22 env38 (by omega) (by omega), hLρ]
     · show UnOp.apply (.zext .W8) .W32 ((cM.envAt k g1 st.data).vars 38) = _
