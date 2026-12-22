@@ -48,7 +48,8 @@ theorem prove_spec_of {prog : LeanIsaProgram} {pi : PublicInput} {adv : Exec.Adv
     {r : Except Execute.ExecError Execute.Execution}
     (hex : ExecutesAs C program witness (pi.word0, pi.word1) r)
     (hspec : Execute.Outcome (fun x e ↦ x.unconstrainedReads = #[] ∧ x.cycles = e.stepCount ∧
-        x.mem.len = 2 ^ e.logMemorySize ∧ ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
+        x.mem.len = 2 ^ e.logMemorySize ∧
+          ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
       (fun x ↦ x.unconstrainedReads ≠ #[]) r (Exec.execute prog pi adv))
     {ρ : Nat} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
     match Exec.execute prog pi adv with
@@ -58,7 +59,8 @@ theorem prove_spec_of {prog : LeanIsaProgram} {pi : PublicInput} {adv : Exec.Adv
     | .error _ =>
       (∃ err, Orch.prove C program witness (pi.word0, pi.word1) ρ = .error (.execution err)) ∨
       (∃ cells, cells ≠ [] ∧
-        Orch.prove C program witness (pi.word0, pi.word1) ρ = .error (.unconstrainedReads cells)) := by
+        Orch.prove C program witness (pi.word0, pi.word1) ρ =
+          .error (.unconstrainedReads cells)) := by
   cases hS : Exec.execute prog pi adv with
   | ok e =>
     rw [hS] at hspec
@@ -111,7 +113,8 @@ theorem prove_spec_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.l
     | .error _ =>
       (∃ err, Orch.prove C program witness (pi.word0, pi.word1) ρ = .error (.execution err)) ∨
       (∃ cells, cells ≠ [] ∧
-        Orch.prove C program witness (pi.word0, pi.word1) ρ = .error (.unconstrainedReads cells)) := by
+        Orch.prove C program witness (pi.word0, pi.word1) ρ =
+          .error (.unconstrainedReads cells)) := by
   obtain ⟨res, hres, hex⟩ := hex
   have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
   have hspec := Segments.executeAsSeg_eq Execute.gInj (Execute.arms T) hC hP hstr hmf
