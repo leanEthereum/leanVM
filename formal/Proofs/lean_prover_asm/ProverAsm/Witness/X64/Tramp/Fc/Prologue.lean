@@ -3,7 +3,6 @@ module
 public import ProverAsm.Witness.X64.Tramp.Fc.Facts
 public import ProverAsm.Witness.X64.Tramp.Fc.Walks
 public import ProverAsm.Witness.X64.Tramp.Run.Kit
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 
 /-!
@@ -33,12 +32,13 @@ abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLa
 
 /-- At `c10`: the frame's ghosts, the runtime as at the entry. -/
 def P10 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FrameG x g ∧ x.RtNow [] d.dmem
+  FrameG x g ∧ x.RtNow [] d.dmem ∧ d.df = false
 
 /-- At the head: the ghosts, the runtime as at the entry, the column's blocks of the claim's tasks
 before the current one. -/
 def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ TaskG x g ∧ x.RtNow [] d.dmem ∧ ExtDone x x.start (g 25).toNat d.dmem
+  BaseG x g ∧ TaskG x g ∧ x.RtNow [] d.dmem ∧ ExtDone x x.start (g 25).toNat d.dmem ∧
+    d.df = false
 
 /-- The heap part at the head: the column's blocks of the claim's tasks before the current one. -/
 def Hh (x : Ctx) (g : Nat → BitVec 64) : BitVec 64 → Prop := x.Exts x.start (g 25).toNat
@@ -259,7 +259,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by heavy_decide)
+  have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) wEntry_within
   have e20 := g10_20 (k := k) (x := x) (d := x.m0)
   have e21 := g10_21 (k := k) hx
   have e17 : gOf σ10 (entry.envAt k (g0 x) x.m0) 17 = x.rsp0 - 48#64 := g0_17 (x := x)
@@ -274,9 +274,9 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       obtain ⟨q, hq, i, hi, e⟩ := closureByte (x := x) hj
       rw [e]
       exact ⟨(hx.wordByte hq hi).2.1, (hx.wordByte hq hi).1, (hx.wordByte hq hi).2.2.2⟩
-  refine .done _ ⟨_, hA.next hm hpc (B := c10) (σ := σ10) (p := 4) (lim := [(0, 0, 48)])
-    (by heavy_decide) ?_ (fun q hq ↦ by cases hq) ?_
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (fun _ h ↦ h)) ?_⟩
+  refine .done _ ⟨_, hA.nextF hm hpc (B := c10) (σ := σ10) (p := 4) (lim := [(0, 0, 48)])
+    wEntry_edge ?_ (fun q hq ↦ by cases hq) ?_
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) wEntry_cov (fun _ h ↦ h)) ?_⟩
   · intro r hr b n hb
     rcases regions_rs6 rfl hb with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
         ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
@@ -327,7 +327,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       show (BitVec.ofNat 64 31).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     have := hx.fr_toNat.1
     omega
-  · refine ⟨⟨e20, e21⟩, ?_⟩
+  · refine ⟨⟨e20, e21⟩, ?_, hm.df.trans hx.df⟩
     have h0 : x.RtNow [] x.m0.dmem :=
       ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h, fun _ hb ↦ by cases hb⟩
     refine h0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
@@ -416,7 +416,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st') st := by
-  obtain ⟨⟨f20, f21⟩, hrt⟩ := hA.p
+  obtain ⟨⟨f20, f21⟩, hrt, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
     simp only [Ctx.rsp0] at *
@@ -455,7 +455,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
     have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1416)]) (by heavy_decide)
+    have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1416)]) w10_within
     have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1416 : Nat))], ∃ b sz,
         (c10.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
           a.toNat < b.toNat + p.2.2) → scratchRet x.m0 x.S a := fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
@@ -549,16 +549,17 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     have wc : ∀ o v, (x.c + BitVec.ofNat 64 o, v) ∈ x.ws →
         (head0.envAt k (gOf σH env) st'.data).load 5 o 8 = BitVec.ofNat 64 v := fun o v hq ↦
       load_word (by show gOf σH env 21 + _ = _; rw [e21]) (hws' _ hq)
-    have hnext := hA.next hm hpc (B := head0) (σ := σH) (p := 6) (lim := [(4, 0, 1416)])
-      (by heavy_decide) hfr ?_ ?_
-      (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (H' := Hh x (gOf σH env))
+    have hnext := hA.nextF hm hpc (B := head0) (σ := σH) (p := 6) (lim := [(4, 0, 1416)])
+      w10_edge hfr ?_ ?_
+      (covered_cov (ex := []) (fun _ _ ↦ rfl) w10_cov (H' := Hh x (gOf σH env))
         (fun _ h ↦ h.elim)) (P' := fun _ _ ↦ True) trivial
     · have t0 : (gOf σH env 25).toNat = x.start := by rw [e25, g4]; exact hx.rsi
       have hb : BaseG x (gOf σH env) := ⟨⟨e20, e21⟩, e26, e22, e23, e24, by
         rw [e28, g3, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
       refine .done _ ⟨_, head_of_head0 hnext hb ⟨hb, ⟨Nat.le_of_eq t0.symm,
         by rw [t0]; exact hx.claim, by rw [e29, e25]⟩, hrt.frame (hm.kept_ro hA.wf) hW
-          fun a h ↦ hx.stackOff (hWs a h), fun t h1 h2 ↦ by rw [t0] at h2; omega⟩ hws'⟩
+          fun a h ↦ hx.stackOff (hWs a h), fun t h1 h2 ↦ by rw [t0] at h2; omega,
+          hm.df.trans hdf⟩ hws'⟩
     · intro q hq
       simp only [head0, head, base, headAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;>

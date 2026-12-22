@@ -78,6 +78,71 @@ theorem Ok.fixed_callee (hx : Ok x) {p : BitVec 64} (hp : FixedByte x p) {m : Ma
   · exact hx.wordsOff q hq i hi hs
   · exact hx.gotOffStack hl hi hs rfl
 
+/-- A byte of the pushes and the return address is fixed. -/
+theorem Ok.pushFixed (hx : Ok x) {i : Nat} (hi : i < 56) :
+    FixedByte x (x.rsp0 - 48#64 + BitVec.ofNat 64 i) := by
+  refine .inl ⟨(hx.pushByte hi).2, ?_⟩
+  rw [(hx.pushByte hi).1]
+  have hfr := hx.fr_toNat
+  have hlo := hx.lo_toNat
+  have hst := hx.stack
+  unfold StackOk at hst
+  have hb := hx.big
+  intro h
+  simp only [InRange] at h
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat] at h
+  have : (x.fr - 8#64 - x.lo).toNat = x.fr.toNat - 8 - x.lo.toNat := by
+    simp only [Ctx.lo, Ctx.rsp0] at *; bv_omega
+  simp only [Ctx.rsp0] at *
+  omega
+
+/-- The base ghosts of the entry's regions at a cut: the pushes', the data word's and the GOT
+slots'. -/
+theorem base_ghosts {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs.take 4 = rs6.take 4)
+    (hl : c.labels = labs) :
+    g 17 = x.rsp0 - 48#64 ∧ g 5 = x.data ∧ g 18 = gotAddr "calloc" ∧ g 19 = gotAddr "free" := by
+  have b2 : (c.envAt k g st.data).base 2 = g 18 := Env.base_eq (b := g 18) (n := 8) (by
+    show (c.regions g)[2]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 4) (by decide), hc]; rfl)
+  have b3 : (c.envAt k g st.data).base 3 = g 19 := Env.base_eq (b := g 19) (n := 8) (by
+    show (c.regions g)[3]? = _
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 4) (by decide), hc]; rfl)
+  refine ⟨?_, (hA.fixed.regs .rdi).trans hx.rdi, ?_, ?_⟩
+  · have := hA.fixed.base
+    simp only [Ctx.rsp0] at *
+    rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
+  · rw [← b2]; exact hA.m.labels "calloc@GOTPCREL" 2 (by simp only [Cut2.S, init, hl, labs]; decide)
+  · rw [← b3]; exact hA.m.labels "free@GOTPCREL" 3 (by simp only [Cut2.S, init, hl, labs]; decide)
+
+/-- **Every byte of a region from the head on is fixed**, at a cut with the head's regions and
+labels and the base ghosts' meanings. -/
+theorem regions_fixed {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs = rs9) (hl : c.labels = labs)
+    (hb : BaseG x g) {r : Nat} {b : BitVec 64} {n : Nat} (hr : (c.regions g)[r]? = some (b, n))
+    {i : Nat} (hi : i < n) : FixedByte x (b + BitVec.ofNat 64 i) := by
+  obtain ⟨g17, g5, g18, g19⟩ := base_ghosts hx hA (by rw [hc]; rfl) hl
+  obtain ⟨⟨g20, g21⟩, -, g22, g23, g24, -⟩ := hb
+  have word : ∀ q ∈ x.ws, ∀ i < 8, FixedByte x (q.1 + BitVec.ofNat 64 i) :=
+    fun q hq i hi ↦ .inr (.inl ⟨q, hq, i, hi, rfl⟩)
+  rcases regions_rs9 hc hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
+      ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
+  · rw [g17]; exact hx.pushFixed hi
+  · rw [g5]; exact word _ data_mem i hi
+  · rw [g18]; exact .inr (.inr ⟨_, calloc_mem, i, hi, rfl⟩)
+  · rw [g19]; exact .inr (.inr ⟨_, free_mem, i, hi, rfl⟩)
+  · rw [g20]; exact .inl ⟨(hx.frameByte hi).2.1, (hx.frameByte hi).2.2⟩
+  · rw [g21]
+    obtain ⟨q, hq, j, hj, e⟩ := closureByte (x := x) hi
+    rw [e]; exact word q hq j hj
+  · rw [g22]; exact word _ np_mem i hi
+  · rw [g23]; exact word _ dp_mem i hi
+  · rw [g24]
+    obtain ⟨q, hq, j, hj, e⟩ := slByte (x := x) hi
+    rw [e]; exact word q hq j hj
+
 end
 
 end
