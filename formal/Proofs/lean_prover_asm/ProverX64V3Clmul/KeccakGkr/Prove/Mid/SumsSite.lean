@@ -53,8 +53,8 @@ def K2 : DispSite where
   callRegs := [(.r13, .it), (.rbp, .word 16)]
   outRegs := [(.rbp, .word 16)]
 
-/-- The site's code: the dispatch's cuts (the slow paths' blocks are `stopSites`). -/
-def D2 : DispCode WitnessProve.code K2 := ⟨WitnessProve.jt, [1018, 1143, 1072, 1151, 1152, 1153]⟩
+/-- The site's code: the dispatch's cuts (the kit adds the walks). -/
+def D2 : DispCode WitnessProve.code K2 := ⟨[], [1018, 1143, 1072, 1151, 1152, 1153]⟩
 
 /-- The task count, `⌈n / 512⌉ = n / 512`. -/
 abbrev n2 (c : Call) : Nat := nM c / 512
@@ -74,7 +74,7 @@ theorem head_of_c1018 (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
   have hP := hA.p
   have hb0 := region0 hA (A := c1018) rfl
   have hlt := nM_lt he
-  refine ⟨hA.pc, ?_, ?_, ?_, by omega, Away.of_at2 hA hrun hP.p.1.p.k.df, fun r hr ↦ ?_⟩
+  refine ⟨hA.pc, ?_, ?_, ?_, by show nM c / 512 < 2 ^ 64; omega, Away.of_at2 hA hrun hP.p.1.p.k.df, fun r hr ↦ ?_⟩
   · rw [show rspOf st.data = _ from hA.m.regs .rsp (.ptr 0 16) rfl]
     show (c1018.envAt k g st.data).base 0 + BitVec.ofInt 64 16 = _
     rw [Env.base_eq hb0]
