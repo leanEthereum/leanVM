@@ -26,7 +26,10 @@ values are the honest ones and every other computed hint is pinned.
   hints but the window hints are pinned, where it holds at a valuation with the grind's honest
   values, are exact.
 * `gcLoadOk`, **`gc_loadAt`**: a load of the inlined grind reads the exponent table.
-* `dispOk_pow`: a dispatch on `g^j` with `j` one of its arms is in range.
+* `dispOk_pow`, `dispS`, `dispOk_of_dispS`: a dispatch on `g^j` with `j` one of its arms is in
+  range; a run whose dispatches are so.
+* `readsAt_left`, `regionL_in`, `list_six`: a run's first words, an address inside an entry, a
+  list of six.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -147,6 +150,40 @@ theorem dispOk_pow {σ : Val} {x : V} {fs : List FnId} {args rets : List V} {j :
     (hx : σ x = gen ^ j) (hj : j < fs.length) (h64 : j < 2 ^ 64 - 1) :
     DispOk σ (.dispatch x fs args rets) :=
   ⟨j, hj, h64, by rw [hx, gen_pow_eq_ofK]⟩
+
+/-- A dispatch's selector and arms. -/
+def dispS : Stmt → Option (V × List FnId)
+  | .dispatch x fs _ _ => some (x, fs)
+  | _ => none
+
+/-- **A run's dispatches are in range** when each one's selector is `g^j`, `j` one of its arms. -/
+theorem dispOk_of_dispS {σ : Val} {l : List Stmt}
+    (h : ∀ q ∈ l.filterMap dispS, ∃ j < q.2.length, j < 2 ^ 64 - 1 ∧ σ q.1 = gen ^ j) :
+    ∀ t ∈ l, DispOk σ t := by
+  intro t ht
+  cases t with
+  | dispatch y fs a r =>
+    obtain ⟨j, hj, h64, hx⟩ := h (y, fs) (List.mem_filterMap.mpr ⟨_, ht, rfl⟩)
+    exact ⟨j, hj, h64, by rw [hx, gen_pow_eq_ofK]⟩
+  | _ => trivial
+
+/-- A memory that holds a run holds its first words. -/
+theorem readsAt_left {rd : Reader} {p : E} {xs ys : List E} (h : ReadsAt rd p (xs ++ ys)) :
+    ReadsAt rd p xs := fun k hk ↦ by
+  have := h k (by rw [List.length_append]; omega)
+  rwa [List.getElem_append_left hk] at this
+
+/-- An address inside a run within an entry of a layout is in the layout's region. -/
+theorem regionL_in {L : Main.Layout} {a : ℕ} {xs : List E} (hm : (a, xs) ∈ L) {b len j : ℕ}
+    (h1 : b ≤ j) (h2 : j < b + len) (ha : a ≤ b) (hb : b + len ≤ a + xs.length) : RegionL L j :=
+  ⟨_, hm, by dsimp only; omega, by dsimp only; omega⟩
+
+/-- Six words of a list of length six. -/
+theorem list_six {α : Type} {l : List α} (h : l.length = 6) :
+    ∃ a b c d e f, l = [a, b, c, d, e, f] := by
+  rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | ⟨g, l⟩⟩⟩⟩⟩⟩⟩ <;>
+    try (simp only [List.length_cons, List.length_nil] at h; omega)
+  exact ⟨a, b, c, d, e, f, rfl⟩
 
 end
 end LeanVM.Guest.B1.Pcs
