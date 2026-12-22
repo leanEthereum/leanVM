@@ -15,7 +15,10 @@ at `m0` or what was not data memory then).
 - `b_callee`: a byte of the start's regions (`buildRegions`) is off a callee's footprint;
 - `RtK.walkB`: a walk that writes only frame bytes keeps the runtime along the fragment;
 - `call_effB`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges, is a
-  `CallEff` with the fragment's outer memory `OutB`.
+  `CallEff` with the fragment's outer memory `OutB`;
+- `freshK_of_handed`: a block an allocator handed out is one along the fragment;
+- `aligned_at`: the frame's aligned slots at the cut after an edge;
+- `writes_of_callOk2`: a call leaf's checked writes.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -58,6 +61,25 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
+/-- **The frame's aligned slots at the cut `B` after an edge** from a cut of the fragment, `B`'s region 0 the frame
+and its facts `frameAligned`, the ghost 17 kept. -/
+theorem aligned_at (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896)) (hb : B.bounds = frameAligned)
+    {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (d : MachineData) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
+  rw [hb]
+  refine frameAligned_ok h.frame.1 h.frame.2.1 h.2.1 ?_
+  show (B.regions g')[0]? = _
+  rw [Cut.regions_get, hrs, Option.map_some, h17, Fragment.base17 hA]
+
+omit [Host] in
+/-- A call leaf's check bounds its writes. -/
+theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {B : Cut2} {p : Nat} {lim clim cp : List (Nat × Nat × Nat)}
+    (h : callOk2 σ res resM A B p S' lim clim cp = true) : writesWithin S' lim = true := by
+  simp only [callOk2, Bool.and_eq_true] at h
+  exact h.1.1.1.1.2
+
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walkB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
@@ -93,6 +115,26 @@ theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
     fun r b n hr i hi => by
       have hk := b_callee h hSr hσ hrsp (hreg r b n hr i hi)
       exact fun hh => hh.elim hk.1 hk.2
+
+omit [Host] in
+/-- **A block an allocator handed out along the fragment**: `Handed` from a runtime state that owns only what the
+start's owned or what was not data memory then, live after the call, of some bytes. -/
+theorem freshK_of_handed {σ σ' : RtState} {d1 d2 : MachineData} {Sr : Nat} {p : BitVec 64} {n : Nat}
+    (hla0 : LiveApart σ0 m0.dmem) (hk : Kept m0.dmem d1.dmem) (hσ : ∀ q, σ.own q → σ0.own q ∨ Unm m0 q)
+    (hH : Handed Sr σ σ' (fun _ => False) d1 d2 p n) (hl : (p, n) ∈ σ'.live) (hn : 0 < n) :
+    ProverAsm.Commit.X64.Keep.FreshK σ0 σ' m0 (p, n) d2 := by
+  have hby : ∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ Unm m0 (p + BitVec.ofNat 64 i) := fun i hi => by
+    rcases (hH.2.2 i hi).1 with h | h | h
+    · exact hσ _ h
+    · exact .inr (unm_of_kept hk h)
+    · exact h.elim
+  refine ⟨hl, fun h0 => ?_, hH.1, hH.2.1, hby⟩
+  rcases hby 0 hn with h | h
+  · exact hla0.1 _ h0 0 hn h
+  · have := (hla0.2.2 _ h0).1 0 hn
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
 
 /-- **A byte of S1's cuts' regions** (the frame, `buildReads`, the GOT slots, `IN_TASK`'s byte, over the start's
 ghosts 17 to 20 and 56) is one of the start's. -/
