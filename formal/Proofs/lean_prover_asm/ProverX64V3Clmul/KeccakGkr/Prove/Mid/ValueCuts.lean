@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- The words at `1239`. -/
-def w1239 : List Write :=
+def words1239 : List Write :=
   seamWords ++ tlsWords ++ atWords ++
     [⟨0, 320, 8, .var 83⟩, ⟨0, 544, 8, .bin .shr .W64 (.var 83) (.lit 32)⟩]
 
@@ -32,7 +32,7 @@ def w1239 : List Write :=
 def chunkS : Sym := .ite (.cmp .ult .W64 (.var 83) (.lit 512)) (.var 83) (.lit 512)
 
 /-- The words from the chunk's store on: the chunk at code `168`. -/
-def wChunk : List Write := w1239 ++ [⟨0, 184, 8, .var 122⟩]
+def wChunk : List Write := words1239 ++ [⟨0, 184, 8, .var 122⟩]
 
 /-- **At the division** (`divq` at `1250`, `divl` at `1254`): RAX `n`, RDI the chunk, RDX `0`, RCX
 and RSI `eq`'s buffer and length (`1239`, `1240`). -/
