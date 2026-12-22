@@ -30,6 +30,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Transcript.X64Tier ProverAsm.C
 open ProverX64V3Clmul.Transcript.ProverStateSend (code)
 open NativeRustcX64.Hasher (ite_pos' ite_neg')
 open ProverAsm.Statement.Transcript
+open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists wfro_of)
 
 set_option Elab.async false
 

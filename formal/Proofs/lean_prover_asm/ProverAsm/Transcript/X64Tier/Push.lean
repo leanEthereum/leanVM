@@ -23,6 +23,7 @@ namespace ProverAsm.Transcript.X64Tier
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.Hasher ProverAsm.Runtime
 open NativeProver.Transcript LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 
 @[expose] public section
 
