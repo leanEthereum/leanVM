@@ -225,6 +225,8 @@ end
 
 sym_walk wHead := run code (jumpTable code) [167, 1840] frameC.i frameC.S
 
+@[expose] public section
+
 /-! ## The facts at the cuts -/
 
 section
@@ -493,6 +495,8 @@ theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
           rw [BitVec.toNat_ofNat]
           unfold outLenN
           omega
+
+end
 
 end
 
