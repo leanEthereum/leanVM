@@ -308,6 +308,49 @@ theorem ofNat_ne {n : Nat} (hn : n < 2 ^ 64) (h0 : 0 < n) : low .W64 (BitVec.ofN
   change n % 2 ^ 64 = 0 at this
   omega
 
+/-! ## The shape checks' arithmetic -/
+
+/-- A 64-bit `==`. -/
+theorem eq_apply (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = decide (x.toNat = y.toNat) := by
+  simp only [CmpOp.apply, low_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_inj]
+
+/-- `test x, x`'s operand. -/
+theorem and_self_apply (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
+  simp [BinOp.apply]
+
+/-- A 64-bit product that does not wrap. -/
+theorem mul_apply_toNat {a b : BitVec 64} (h : a.toNat * b.toNat < 2 ^ 64) :
+    (BinOp.apply .mul .W64 a b).toNat = a.toNat * b.toNat := by
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul]
+  exact Nat.mod_eq_of_lt h
+
+/-- A 64-bit logical right shift by a count below 64. -/
+theorem shr_apply_toNat (x : BitVec 64) {c : Nat} (hc : c < 64) :
+    (BinOp.apply .shr .W64 x (BitVec.ofNat 64 c)).toNat = x.toNat >>> c := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 c) = c := by
+    unfold shiftCount shiftMask
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    simp only [low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+    omega
+  simp only [BinOp.apply, low_W64, ext_W64, hs]
+  exact BitVec.toNat_ushiftRight x c
+
+/-- `min(x, 256)` by a compare and a `cmov`. -/
+theorem min256_toNat (x : BitVec 64) :
+    (if CmpOp.apply .ult .W64 x (BitVec.ofNat 64 256) = true then x else BitVec.ofNat 64 256).toNat =
+      min x.toNat 256 := by
+  by_cases hx : x.toNat < 256
+  · rw [ite_eq_left (by simpa [CmpOp.apply, BitVec.ult] using hx)]
+    omega
+  · rw [ite_eq_right (by simpa [CmpOp.apply, BitVec.ult] using hx)]
+    simp only [BitVec.toNat_ofNat]
+    omega
+
+/-- A value is the literal of its number. -/
+theorem eq_ofNat_toNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
+  subst h; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 /-- The ghosts `g` with ghost `j` set to `x`. -/
 def setG (g : Nat → BitVec 64) (j : Nat) (x : BitVec 64) (i : Nat) : BitVec 64 := if i = j then x else g i
 

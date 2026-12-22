@@ -233,6 +233,9 @@ def panics : List Nat := [147, 274, 279, 286, 296, 303, 308, 313, 318, 321]
 /-- The cuts' directives and the panic blocks'. -/
 def cuts : List Nat := [35, 61, 83, 96, 136, 156, 208, 215, 224, 232, 246, 266, 295] ++ panics
 
+/-- A walk's writes: the frame below the return address. -/
+def limF : List (Nat × Nat × Nat) := [(0, 0, fsz)]
+
 /-- The state after a division: RAX and RDX the ghosts `40` and `41`, the flags unknown. -/
 def afterDiv (S : SState) : SState :=
   ((S.setReg .rax (some (.var 40))).setReg .rdx (some (.var 41))).setFlags unknownFlags

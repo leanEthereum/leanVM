@@ -48,9 +48,6 @@ theorem code33 : code[33]? = some (divDir .W32 .r8) := by decide +kernel
 theorem entry_free40 : stFree (some 40) entry.S = true := by decide +kernel
 theorem entry_free41 : stFree (some 41) entry.S = true := by decide +kernel
 
-/-- The entry's writes: the frame below the return address. -/
-def limE : List (Nat × Nat × Nat) := [(0, 0, fsz)]
-
 /-- The ghosts at `c4` after the 64-bit division: `n` the quotient (ghost 40), the rows' bytes, the row's. -/
 def σ27 : List (Nat × Sym) := [(20, .var 40), (21, .bin .shl .W64 (.var 2) (.lit 3)), (22, .load 1 8 8)]
 
@@ -58,12 +55,12 @@ def σ27 : List (Nat × Sym) := [(20, .var 40), (21, .bin .shl .W64 (.var 2) (.l
 def σ33 : List (Nat × Sym) :=
   [(20, .un .trunc .W32 (.var 40)), (21, .bin .shl .W64 (.var 2) (.lit 3)), (22, .load 1 8 8)]
 
-theorem e27_ok : edgeOkF 18 σ27 entry c4 3 wD27.S0 limE = true := by decide +kernel
-theorem e27_cov : (entry.dirty ++ limE).all (covered σ27 [] entry c4) = true := by decide +kernel
-theorem e27_ww : writesWithin wD27.S0 limE = true := by decide +kernel
-theorem e33_ok : edgeOkF 18 σ33 entry c4 3 wD33.S0 limE = true := by decide +kernel
-theorem e33_cov : (entry.dirty ++ limE).all (covered σ33 [] entry c4) = true := by decide +kernel
-theorem e33_ww : writesWithin wD33.S0 limE = true := by decide +kernel
+theorem e27_ok : edgeOkF 18 σ27 entry c4 3 wD27.S0 limF = true := by decide +kernel
+theorem e27_cov : (entry.dirty ++ limF).all (covered σ27 [] entry c4) = true := by decide +kernel
+theorem e27_ww : writesWithin wD27.S0 limF = true := by decide +kernel
+theorem e33_ok : edgeOkF 18 σ33 entry c4 3 wD33.S0 limF = true := by decide +kernel
+theorem e33_cov : (entry.dirty ++ limF).all (covered σ33 [] entry c4) = true := by decide +kernel
+theorem e33_ww : writesWithin wD33.S0 limF = true := by decide +kernel
 
 end
 

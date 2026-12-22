@@ -116,6 +116,18 @@ theorem aentry_at (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
       exact ((aregs_ok h (List.mem_of_getElem? hr')).facts (apre_rt h) hS (fun a => xa_off h) hi).2)
     (apre_df h)
 
+/-- The regions of a cut before the claim (`rs3`): the frame, the builder, `memcpy`'s slot. -/
+theorem rs3_regions {X : BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtF k m0 fsz σ0 S X c P g s) (hrs : c.rs = rs3)
+    (hl : c.S.labels.lookup (gotLabel "memcpy") = some 2) {d : MachineData} :
+    (c.envAt k g d).regions =
+      [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] := by
+  show c.rs.map (fun p => (g p.1, p.2)) = _
+  rw [hrs, show rs3 = [(17, fsz + 8), (5, 328), (18, 8)] from rfl]
+  simp only [List.map_cons, List.map_nil]
+  rw [base17 hA, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi,
+    got_ghost hA (r := 2) (by rw [hrs]; rfl) hl]
+
 /-- The ghosts of the entry with the quotient and the remainder of `a` by `b`. -/
 abbrev ag1 (m0 : MachineData) (a b : Nat) : Nat → BitVec 64 :=
   setG (setG (ag0 m0) 40 (BitVec.ofNat 64 (a / b))) 41 (BitVec.ofNat 64 (a % b))
@@ -175,7 +187,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
   -- the edge's facts at `c4`, for either path
   have hP4 : ∀ {σ : List (Nat × Sym)} {Sy : SState} {s : MachineState},
       Match (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) Sy s.data →
-      writesWithin Sy limE = true →
+      writesWithin Sy limF = true →
       (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 22).toNat =
         st.leaves.rowBytes →
       (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 21).toNat = 8 * xs.length →
@@ -228,7 +240,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
       show (UnOp.apply .trunc .W32 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40)).toNat = _
       rw [v40, trunc32_apply (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h32.1), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limE)
+    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limF)
       e33_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e33_cov h)) .inr)
       (hP4 hm' e33_ww (g22 σ33 rfl) (g21 σ33 rfl) h20)⟩)
@@ -251,7 +263,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
         8 * xs.length / st.leaves.rowBytes := by
       show (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40).toNat = _
       rw [v40, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limE)
+    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limF)
       e27_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e27_cov h)) .inr)
       (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩)
