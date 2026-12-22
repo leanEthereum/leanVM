@@ -368,7 +368,7 @@ public theorem wake0Facts : wWake0.S0.reg .rbx = some (.lit 0) ∧
   heavy_decide
 
 /-- **The dispatch's wake loop.** -/
-public def fillWake : ProverX64V3Clmul.Runtime.WakeLoop.WakeCode code fillWakeRegs where
+@[expose] public def fillWake : ProverX64V3Clmul.Runtime.WakeLoop.WakeCode code fillWakeRegs where
   jt := jumpTable code
   cuts := cuts
   head := 309

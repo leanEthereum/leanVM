@@ -147,7 +147,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
   have hown' : ∀ q, (dz.get? q).isSome → ¬ σc.own q →
       ¬ (∃ j < X.T, InRange (lineBlock (linesc j)).1 (lineBlock (linesc j)).2 q) → ¬ σ'.own q :=
     fun q hm ho hl hq ↦ by
-      rcases hstep.2.2.2.2 q hq with h' | h' | h'
+      rcases hstep.2.2.2.2.1 q hq with h' | h' | h'
       · exact ho h'
       · exact KeccakGkr.not_isNone_of_isSome (hk1 _ hm) h'
       · exact hl h'

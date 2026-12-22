@@ -61,7 +61,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz'.get? q = m0.dmem.get? q) :
     Mid rt S σ X lines r m0 σ' lines' m' := by
   subst hdz hdz'
-  obtain ⟨hrt', -, hnl, hlv, hown⟩ := hst
+  obtain ⟨hrt', -, hnl, hlv, hown, -⟩ := hst
   have hitS : ∀ {d : DataMem} {ls : Nat → BitVec 64 × Nat}, X.Shared ls d X.it := fun {d ls} ↦
     .inr (.inl (.inr (.inl (inRange_self _))))
   have hitW : Wf S σ X lines r m0 X.it := .inr (.inr (.inl (.inr (.inl (inRange_self _)))))
