@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.RawVec
 
 /-!
 # The contracts `Witness::prove` takes of its callees
@@ -12,6 +13,13 @@ Hypotheses of `prove`'s proof for its callees that no contract of the repository
 - `ProverState::sample_vec(out, ps, n)` (RDI, RSI, RDX): `n` challenges drawn one after the other
   (`Commit.X64.sampledN`), in a `Vec<F192>` at `out` in a new block (none for `n = 0`); the proof and the
   openings unchanged (`SampleVecSpec`). It allocates, so it may stop.
+- `keccak_gkr`'s `RawVec<(usize, &[usize])>::grow_one` (`kgGrowOneSym`) and
+  `do_reserve_and_handle` (`kgReserveSym`): their copies are specialized to elements of 24 bytes
+  aligned to 8 (the size in their code, no layout argument), and call `keccak_gkr`'s own
+  `finish_grow`, so no proved copy covers them. Their contracts are the repository's shapes,
+  `GrowOneSpecFor kgGrowOneSym 24 8` and `ReserveSpecFor kgReserveSym 24 8 false` (`KgRawVecSpecs`).
+- The transcript's `do_reserve_and_handle` (`add_scalar`'s): `TranscriptTier.ReserveSpec`.
+- `eq_table`: `Mle.EqTab.EqTableSpec` (`ProverX64V3Clmul.Mle.EqTab.Contract`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -63,6 +71,20 @@ end
 def SampleVecSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
   ∀ σ sp pf os h, SpecOrStop (Kraken.label! sampleVecSym) (SampleVecPre rt N σ sp pf os h)
     (SampleVecPost rt N σ sp pf os h)
+
+/-- `RawVec<(usize, &[usize])>::grow_one`, `keccak_gkr`'s copy: elements of 24 bytes. -/
+def kgGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecTjRSjEE8grow_oneCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul"
+
+/-- `RawVecInner::reserve::do_reserve_and_handle::<Global>`, `keccak_gkr`'s copy: elements of 24
+bytes, no layout argument. -/
+def kgReserveSym : Label :=
+  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsgcXrHLfkoV6_21keccak_gkr_x86v3clmul"
+
+/-- **`keccak_gkr`'s `Vec` growth**, with `N` bytes of stack: `grow_one`'s and
+`do_reserve_and_handle`'s contracts for elements of 24 bytes aligned to 8. -/
+def KgRawVecSpecs [Host] (rt : Runtime) (N : Nat) : Prop :=
+  RawVec.GrowOneSpecFor kgGrowOneSym 24 8 rt N ∧ RawVec.ReserveSpecFor kgReserveSym 24 8 false rt N
 
 end
 
