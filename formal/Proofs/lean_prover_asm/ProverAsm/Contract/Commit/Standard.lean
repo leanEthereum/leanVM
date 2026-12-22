@@ -6,7 +6,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 # What `StandardPre` gives of `FROBENIUS`
 
 `standard` calls `F64::inv`, which reads `gf2_64::FROBENIUS`. `StandardPre` (`Statement/Commit/X64.lean`) states
-it through `standardTables`, which holds `frobeniusTables`: the table's bytes at its label off the stack
+it through `standardTables`, which holds `frobeniusTables`: the table's bytes at its Kraken.label! off the stack
 (`TablesAt`), and the table among the regions apart from the result, none of the runtime's (`Regions`).
 `StandardPre.frob` reads these four facts off it, the shape `standard`'s proof takes `FROBENIUS` in at its entry
 (`FrobEntry`, which states the bytes as `FrobeniusAt`, the words of `frobenius_table(6, 12, 24)`; `frobeniusBytes`
@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`StandardPre` gives `FROBENIUS` at its entry**: its bytes at its label, data memory off the stack, none of
 the runtime's, apart from the result. -/
@@ -53,9 +53,9 @@ theorem StandardPre.frob {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m 
   obtain ⟨-, -, -, -, ht, ⟨hr, hp⟩, -⟩ := h
   have hmem : (frobeniusLabel, frobeniusBytes) ∈ standardTables :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hreg : ((label frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
+  have hreg : ((Kraken.label! frobeniusLabel).toBitVec, 6144) ∈ tableRegions standardTables := by
     rw [← length_frobeniusBytes]
-    exact List.mem_map_of_mem (f := fun t ↦ ((label t.1).toBitVec, t.2.length)) hmem
+    exact List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) hmem
   obtain ⟨hb, hbuf, -⟩ := ht _ hmem
   rw [length_frobeniusBytes] at hbuf
   exact ⟨hb, hbuf, (hr _ (List.mem_cons_of_mem _ hreg)).2.1, List.rel_of_pairwise_cons hp hreg⟩

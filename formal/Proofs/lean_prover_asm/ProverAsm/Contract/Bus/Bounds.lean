@@ -24,7 +24,7 @@ theorem lt_of_live {σ : RtState} {d : DataMem} (hl : LiveMapped σ d) {b : BitV
   omega
 
 /-- **`products_into`'s level, inside a live block, has fewer than `2 ^ 63` bytes.** -/
-theorem productsInto_len [Labels] {σ : RtState} {S : Nat} {cur : List E} {m : MachineData} (hl : LiveMapped σ m.dmem)
+theorem productsInto_len [Kraken.Labels] {σ : RtState} {S : Nat} {cur : List E} {m : MachineData} (hl : LiveMapped σ m.dmem)
     {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hlo : b.1.toNat ≤ (reg m .rdi).toNat)
     (hhi : (reg m .rdi).toNat + 24 * cur.length ≤ b.1.toNat + b.2) (_h : ProductsIntoPre S cur m) :
     24 * cur.length < 2 ^ 63 :=
