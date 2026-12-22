@@ -23,7 +23,7 @@ memory, its GOT and the dispatch's shared bytes (`FillTab.Area`); the dispatch's
 `EqTabPost rt S σ X lines D r`: the callee-saved registers and mapped memory kept, the direction
 flag clear; `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Mle.eqWeight r x`);
 the run's effect a `Frame` that writes the stack, `out` and `D`, and hands the runtime only the
-workers' scratches' lines (which a pass may regrow); `buf`'s
+workers' scratches' lines (which a pass may regrow); `buf` nonzero and `8`-aligned, its
 block live, its bytes the runtime's, unmapped or `D`'s at the entry; the dispatch's shared memory
 again.
 -/
@@ -79,7 +79,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     WordAt m'.dmem out 8 N ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
     WordAt m'.dmem (out + 16#64) 8 N ∧
     (∀ x < N, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
-    buf ≠ 0 ∧ (buf, 24 * N) ∈ σ'.live ∧
+    buf ≠ 0 ∧ buf.toNat % 8 = 0 ∧ (buf, 24 * N) ∈ σ'.live ∧
     (∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
