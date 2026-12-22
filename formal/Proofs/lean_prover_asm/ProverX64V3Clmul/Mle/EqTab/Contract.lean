@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Contract
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTable
 
 /-!
 # `eq_table`'s contract (x86-64)
@@ -35,9 +36,6 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 
 @[expose] public section
-
-/-- The label of `eq_table`. -/
-def entryLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear8eq_table"
 
 /-- The function's frame: six pushes, `push %rax`, and the return slot of its calls. -/
 def frameSize : Nat := 64
@@ -86,8 +84,8 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/
 def EqTableSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrStop (Kraken.label! entryLabel) (EqTabPre rt S Sc σ X lines D r)
-    (EqTabPost rt S σ X D r)
+  ∀ S σ lines D r, SpecOrStop (Kraken.label! Field.MultilinearEqTable.entryLabel)
+    (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X D r)
 
 end
 

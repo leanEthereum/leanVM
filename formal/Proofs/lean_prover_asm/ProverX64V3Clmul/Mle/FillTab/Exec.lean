@@ -44,13 +44,10 @@ def inTaskDtpoff : Label :=
 /-- The dispatch closure's vtable. -/
 def vtLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.8"
 
-/-- A GOT slot's label. -/
-def gotL (l : Label) : Label := l ++ "@GOTPCREL"
-
 /-- At the entry: region 0 the frame, RSP its offset `240`; region 1 `malloc`'s GOT slot. -/
 def entryS : SState :=
   (initRo [1] [frameBytes, 8] [(.rsp, .ptr 0 240)]
-    (aliases := [(.label (gotL "malloc"), 1, 0)])).withKnownBytes 1 0 8 (.label "malloc")
+    (aliases := [(.label "malloc@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "malloc")
 
 /-- After a call: region 0 the frame, RSP its offset `8`. -/
 def frS : SState := init [frameBytes] [(.rsp, .ptr 0 8)]
@@ -58,7 +55,7 @@ def frS : SState := init [frameBytes] [(.rsp, .ptr 0 8)]
 /-- After a call, with region 1 `malloc`'s GOT slot. -/
 def mallocS : SState :=
   (initRo [1] [frameBytes, 8] [(.rsp, .ptr 0 8)]
-    (aliases := [(.label (gotL "malloc"), 1, 0)])).withKnownBytes 1 0 8 (.label "malloc")
+    (aliases := [(.label "malloc@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "malloc")
 
 /-- After the recursive call: region 1 `TOPOLOGY`'s 20 bytes. -/
 def topoS : SState := initRo [1] [frameBytes, 20] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)]
@@ -74,7 +71,7 @@ def lockS : SState := initRo [1, 2] [frameBytes, 12, 8, 640] [(.rsp, .ptr 0 8)]
 
 /-- The wake loop's setup: region 0 the `Pool` (R14), region 1 `syscall`'s GOT slot. -/
 def wake0S : SState :=
-  (initRo [1] [640, 8] [(.r14, .ptr 0 0)] (aliases := [(.label (gotL "syscall"), 1, 0)])).withKnownBytes
+  (initRo [1] [640, 8] [(.r14, .ptr 0 0)] (aliases := [(.label "syscall@GOTPCREL", 1, 0)])).withKnownBytes
     1 0 8 (.label "syscall")
 
 /-- A worker's head, RBX `24 (j - 1)`: region 0 worker `j` (R13 the workers' array). -/
@@ -96,12 +93,15 @@ def unlockS : SState := initRo [2] [frameBytes, 640, 8] [(.rsp, .ptr 0 8), (.r14
 /-- After the dispatch: region 1 `IN_TASK` (RBX), region 2 `free`'s GOT slot. -/
 def freeS : SState :=
   (initRo [2] [frameBytes, 1, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
-    (aliases := [(.label (gotL "free"), 2, 0)])).withKnownBytes 2 0 8 (.label "free")
+    (aliases := [(.label "free@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "free")
 
 /-- After `free(high)`: region 1 `free`'s GOT slot. -/
 def free2S : SState :=
   (initRo [1] [frameBytes, 8] [(.rsp, .ptr 0 8)]
-    (aliases := [(.label (gotL "free"), 1, 0)])).withKnownBytes 1 0 8 (.label "free")
+    (aliases := [(.label "free@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "free")
+
+/-- Before a call of a stop entry: region 0 the return slot, RSP its end. -/
+def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
 
 /-- After a `div`: RAX and RDX the environment's variables `i` (quotient) and `j` (remainder). -/
 def divS (i j : Nat) (S : SState) : SState :=
@@ -113,10 +113,13 @@ set_option Elab.async false
 
 /-- The cuts of the dispatch: the inline path (271), `drain`'s call (199), the wake loop's head
 (309) and a parked started worker (316), the join's loops (204, 215) and their end (220), the frees
-(278, 284, 289), `POOL` (159). -/
-abbrev cuts : List Nat := [159, 199, 204, 215, 220, 271, 278, 284, 289, 298, 309, 316]
+(278, 284, 289), `POOL` (159), and the blocks that call a stop entry or a slow path, which the
+walks end at (each stop's own walk, `stopWalks`, calls it). -/
+public abbrev cuts : List Nat := [55, 159, 199, 204, 215, 220, 266, 271, 278, 284, 289, 298, 309, 316,
+  328, 335, 340, 343, 348, 355, 358, 361, 368, 374, 384, 391, 398, 404, 414, 424, 433, 439, 445, 449,
+  452]
 
-sym_walk wEntry := run code (jumpTable code) cuts 1 entryS
+sym_walk wEntry := run code (jumpTable code) cuts 0 entryS
 sym_walk wLow := run code (jumpTable code) cuts 36 frS
 sym_walk wHighA := run code (jumpTable code) cuts 44 mallocS
 sym_walk wHigh := run code (jumpTable code) cuts 62 frS
@@ -142,5 +145,18 @@ sym_walk wInline := run code (jumpTable code) cuts 271 frS
 sym_walk wFree := run code (jumpTable code) cuts 278 freeS
 sym_walk wFree2 := run code (jumpTable code) cuts 284 free2S
 sym_walk wExit := run code (jumpTable code) cuts 289 frS
+
+/-! The blocks that call a stop entry, each walked to its call. -/
+
+sym_walk wStop55 := run code (jumpTable code) [] 55 stopS
+sym_walk wStop266 := run code (jumpTable code) [] 266 stopS
+sym_walk wStop328 := run code (jumpTable code) [] 328 stopS
+sym_walk wStop335 := run code (jumpTable code) [] 335 stopS
+sym_walk wStop343 := run code (jumpTable code) [] 343 stopS
+sym_walk wStop348 := run code (jumpTable code) [] 348 stopS
+sym_walk wStop384 := run code (jumpTable code) [] 384 stopS
+sym_walk wStop445 := run code (jumpTable code) [] 445 stopS
+sym_walk wStop449 := run code (jumpTable code) [] 449 stopS
+sym_walk wStop452 := run code (jumpTable code) [] 452 stopS
 
 end ProverX64V3Clmul.Mle.FillTab

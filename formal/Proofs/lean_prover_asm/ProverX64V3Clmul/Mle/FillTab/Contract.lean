@@ -42,15 +42,13 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 
 @[expose] public section
 
-/-- The label of `fill_eq_table`. -/
-def entryLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear13fill_eq_table"
-
 /-- A level's stack: six pushes, `184` bytes of locals, the return address. -/
 def levelBytes : Nat := 240
 
 /-- The stack below the entry's RSP that `fill_eq_table` on `n` coordinates uses, its callees
-`Sc`: `240` per level of the recursion, then the callees' (`fill_eq_doubling`'s `160` among them). -/
-def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10) + Sc
+`Sc`: `240` per level (the frame is pushed before the size is tested), then the callees'
+(`fill_eq_doubling`'s `160` among them). -/
+def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10 + 1) + Sc
 
 /-- **The dispatch's parameters**, the same at every level: `T` threads, the pool at `p` with its
 workers at `wp`, the dispatching thread's block of thread-local storage `tb` with `IN_TASK` at
@@ -91,8 +89,8 @@ end Disp
 
 /-- **The dispatch's shared memory** in `d`, the runtime at `σ`, the workers' scratches holding
 `lines`: the thread's (`PubPre`), with two threads the pool's (`PoolPre`), the workers' scratches,
-`IN_TASK`'s `tls_index`, the vtable and the trampoline's constant, none of it the runtime's or a GOT
-slot's but the scratches' lines, which are live blocks. -/
+`IN_TASK`'s `tls_index`, the vtable and the trampoline's constant, all of it data memory, none of it
+the runtime's or a GOT slot's. -/
 structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (d : DataMem) : Prop where
   pub : PubPre X.T X.it X.cell X.w0 σ d
@@ -104,6 +102,7 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   const : WordAt d (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 ∧
     NoWrap (addrOf fillConst) 32
   own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧ GotApart q 1
+  mapped : ∀ q, X.Shared lines d q → (d.get? q).isSome
   /-- The static bytes are apart from what the dispatch writes. -/
   apart : ∀ q, X.W lines d q → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
     ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧
@@ -161,8 +160,8 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines r, SpecOrStop (Kraken.label! entryLabel) (FillTabPre rt S Sc σ X lines r)
-    (FillTabPost rt S σ X lines r)
+  ∀ S σ lines r, SpecOrStop (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+    (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
 
 end
 
