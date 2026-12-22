@@ -33,6 +33,8 @@ Ghosts: the fixed ones (4 the entry's RSI, 5 its RDI); 18 the nibbles' base, 19 
 scalars' count (RSI), 63 the pair's scalars' address plus 184 (RBX); 70 to 79 the accumulators
 in registers, 80 to 85 in the locals, 90 to 97 in vector lanes; 120 to 131 the totals, 132 to 143
 the run's sums; the body's from 200 on.
+
+`jt` is the code's jump table, as a literal (`jumpTable code`; a walk checks every target it takes).
 -/
 
 namespace ProverAsm.Bus.X64.Rms
@@ -135,6 +137,12 @@ def b0 : Cut2 :=
     ([(.rdx, .var 60), (.r9, .var 61), (.rsi, .var 62), (.rbx, .var 63), (.r10, idxS)] ++
       accRegs.filter fun p => p.1 != .r11 && p.1 != .rax)
     accV (accW ++ [⟨0, 272, 8, .var 70⟩, ⟨0, 280, 8, .var 73⟩]) pairAl
+
+/-- The code's jump table. -/
+def jt : List (Nat × Nat) :=
+  [(22, 50), (24, 28), (27, 44), (43, 32), (55, 923), (82, 103), (102, 923), (115, 121), (118, 84),
+    (125, 89), (156, 703), (185, 942), (187, 948), (191, 937), (194, 937), (197, 937), (200, 937),
+    (700, 180), (701, 715), (719, 953), (912, 142), (922, 89)]
 
 /-- The accumulators' places: ghost `j` is word `q` of coefficient `c` of accumulator `k`. -/
 def accAt : List (Nat × Nat × Nat × Nat) :=

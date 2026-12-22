@@ -1,13 +1,16 @@
 module
 
 public import ProverAsm.Bus.X64.Rms.Body.Defs
+public import ProverAsm.Bus.X64.Rms.Ctl
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Body.Defs
+public meta import ProverAsm.Bus.X64.Rms.Ctl
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.RoundMessageScalarClosure1
 
-/-! # `round_message_scalar`'s window: the pair's body, walk 9, from `c474` to `h0` -/
+/-! # `round_message_scalar`'s window: the pair's body, walk 9, from `c474` to `h0` or, the block's last pair, to
+its end (`e715`) -/
 
 namespace ProverAsm.Bus.X64.Rms
 
@@ -23,6 +26,10 @@ public section
 theorem edge9 : edgeOk2 (σAt w9.S0 h0 60) c474 h0 5 w9.S0 dirtyB = true := by heavy_decide
 
 theorem facts9 : factsOk R0 (σAt w9.S0 h0 60) Fc474 Fh0 (accSpec R0) = true := by heavy_decide
+
+theorem edge9e : edgeOk2 (σAt w9.S0 e715 60) c474 e715 5 w9.S0 dirtyB = true := by heavy_decide
+
+theorem facts9e : factsOk R0 (σAt w9.S0 e715 60) Fc474 Fh0 (accSpec R0) = true := by heavy_decide
 
 end
 

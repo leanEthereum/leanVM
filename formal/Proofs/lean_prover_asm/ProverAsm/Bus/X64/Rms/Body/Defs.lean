@@ -13,7 +13,6 @@ reduction (308, 369, 435, 474). Generated from the walks' leaves (`Closure.absCu
 `Closure.deriveFacts`): each cut's new ghosts from the number its walk's module names, and its facts
 (`Fc271` …). Each walk's module (`Body.W1` … `W9`) checks its edge and its facts.
 
-`jt` is the code's jump table, as a literal (`jumpTable code`; a walk checks every target it takes).
 `R0` is a pair's arithmetic with every atom zero: the checks read only its products' operands and
 its loads.
 -/
@@ -23,12 +22,6 @@ namespace ProverAsm.Bus.X64.Rms
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
 
 @[expose] public section
-
-/-- The code's jump table. -/
-def jt : List (Nat × Nat) :=
-  [(22, 50), (24, 28), (27, 44), (43, 32), (55, 923), (82, 103), (102, 923), (115, 121), (118, 84),
-    (125, 89), (156, 703), (185, 942), (187, 948), (191, 937), (194, 937), (197, 937), (200, 937),
-    (700, 180), (701, 715), (719, 953), (912, 142), (922, 89)]
 
 /-- A pair's arithmetic, every atom zero. -/
 def R0 : Arith RD := arith 5 6 (fun _ => 0) 0
