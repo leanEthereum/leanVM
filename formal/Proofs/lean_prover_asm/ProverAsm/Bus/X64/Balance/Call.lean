@@ -242,6 +242,116 @@ theorem rtAt_entry {rt : Runtime} {cell : BitVec 64}
 
 end
 
+theorem rsF_eq : rsF = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := by decide
+
+theorem labsF_eq : labsF = [(gotLabel "malloc", 2), (gotLabel "free", 3), (gotLabel "memcpy", 4),
+    (gotLabel "memset", 5), (gotLabel "syscall", 6)] := by decide
+
+section
+variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+  {m0 : MachineData} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A cut's first seven regions are the start's**, when its regions begin with `rsF` and its labels are
+`labsF`: the frame's base is fixed, the result's is the entry's RDI, the GOT slots' their labels. -/
+theorem regions_rsF (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) {rest : List (Nat × Nat)}
+    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF) {r : Nat} (hr : r < 7) :
+    (c.regions g)[r]? = (startRegions m0)[r]? := by
+  have hlab : ∀ l j, labsF.lookup l = some j → (c.envAt k g st.data).base j = (Kraken.Labels.label! l).toBitVec :=
+    fun l j h => hA.m.labels l j (by show c.labels.lookup l = _; rw [hl]; exact h)
+  have hreg : ∀ j < 7, (c.regions g)[j]? = rsF[j]?.map fun p => (g p.1, p.2) := fun j hj => by
+    rw [Cut.regions_get, hrs, List.getElem?_append_left (by rw [rsF_eq]; simp; omega)]
+  have hbase : ∀ j < 7, ∀ q, rsF[j]? = some q → (c.envAt k g st.data).base j = g q.1 := fun j hj q hq => by
+    show ((c.regions g)[j]?.map (·.1)).getD 0 = _
+    rw [hreg j hj, hq]
+    rfl
+  rw [hreg r hr]
+  rw [rsF_eq] at hbase ⊢
+  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 := by omega
+  · show some (g 17, fsz + 72) = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72)
+    rw [base17 hA]
+  · show some (g 5, 120) = some (reg m0 .rdi, 120)
+    rw [show g 5 = g Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
+  · show some (g 18, 8) = _
+    rw [show g 18 = _ from (hbase 2 (by decide) (18, 8) rfl).symm.trans (hlab (gotLabel "malloc") 2 rfl)]
+    rfl
+  · show some (g 19, 8) = _
+    rw [show g 19 = _ from (hbase 3 (by decide) (19, 8) rfl).symm.trans (hlab (gotLabel "free") 3 rfl)]
+    rfl
+  · show some (g 20, 8) = _
+    rw [show g 20 = _ from (hbase 4 (by decide) (20, 8) rfl).symm.trans (hlab (gotLabel "memcpy") 4 rfl)]
+    rfl
+  · show some (g 21, 8) = _
+    rw [show g 21 = _ from (hbase 5 (by decide) (21, 8) rfl).symm.trans (hlab (gotLabel "memset") 5 rfl)]
+    rfl
+  · show some (g 22, 8) = _
+    rw [show g 22 = _ from (hbase 6 (by decide) (22, 8) rfl).symm.trans (hlab (gotLabel "syscall") 6 rfl)]
+    rfl
+
+
+
+
+/-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
+frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
+theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
+    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
+    (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
+      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
+    st.data.dmem.get? p = m0.dmem.get? p := by
+  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  have hnu : ¬Unm m0 p := fun hu => by
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none] at hu
+    rw [hu] at hmap
+    cases hmap
+  have hout := input_not_out h hp
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  refine hA.frame p fun hx => ?_
+  rcases hx with ⟨q, hq, b, sz, hb, h1, h2⟩ | hx | hx | hx
+  · rcases hd q hq with ⟨h0, hq2⟩ | ⟨h0, hq2⟩ | ⟨hborn, j, n, hj, hq2⟩
+    · rw [show (c.envAt k g st.data).regions = c.regions g from rfl, h0, regions_rsF hA hrs hl (by decide)] at hb
+      simp only [startRegions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
+      by_cases hlt : p.toNat < (rspOf m0).toNat + 8
+      · refine hret ?_
+        unfold scratchRet
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
+        omega
+      · refine hreg ⟨_, List.mem_cons_self, ?_⟩
+        rw [inRange_iff (by unfold off; rw [toNat_add_ofNat _ _ (by omega)]; omega)]
+        unfold off
+        rw [toNat_add_ofNat _ _ (by omega)]
+        omega
+    · rw [show (c.envAt k g st.data).regions = c.regions g from rfl, h0, regions_rsF hA hrs hl (by decide)] at hb
+      simp only [startRegions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      refine hreg ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ?_⟩
+      have := hA.wf.noWrap 1 _ _ (by rw [show (c.envAt k g st.data).regions = c.regions g from rfl,
+        regions_rsF hA hrs hl (by decide)]; rfl)
+      rw [inRange_iff this]
+      omega
+    · have hb' : (c.regions g)[q.1]? = some (g j, n) := by rw [Cut.regions_get, hj]; rfl
+      rw [show (c.envAt k g st.data).regions = c.regions g from rfl, hb'] at hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := g j) (a := p) (n := n) (by omega) (by omega)
+      rcases hA.born q.1 hborn _ _ hb' i hi with ho | hu
+      · exact hout ho
+      · exact hnu (by unfold Unm; rw [hu]; rfl)
+  · rcases hx with ho | hu
+    · exact hown ho
+    · exact hnu hu
+  · exact hout hx
+  · exact hnu hx
+
+end
+
 end
 
 end ProverAsm.Bus.X64.Balance

@@ -26,55 +26,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-theorem rsF_eq : rsF = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8)] := by decide
-
-theorem labsF_eq : labsF = [(gotLabel "malloc", 2), (gotLabel "free", 3), (gotLabel "memcpy", 4),
-    (gotLabel "memset", 5), (gotLabel "syscall", 6)] := by decide
-
-section
-variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
-  {m0 : MachineData} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
-  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-
-/-- **A cut's first seven regions are the start's**, when its regions begin with `rsF` and its labels are
-`labsF`: the frame's base is fixed, the result's is the entry's RDI, the GOT slots' their labels. -/
-theorem regions_rsF (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) {rest : List (Nat × Nat)}
-    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF) {r : Nat} (hr : r < 7) :
-    (c.regions g)[r]? = (startRegions m0)[r]? := by
-  have hlab : ∀ l j, labsF.lookup l = some j → (c.envAt k g st.data).base j = (Kraken.Labels.label! l).toBitVec :=
-    fun l j h => hA.m.labels l j (by show c.labels.lookup l = _; rw [hl]; exact h)
-  have hreg : ∀ j < 7, (c.regions g)[j]? = rsF[j]?.map fun p => (g p.1, p.2) := fun j hj => by
-    rw [Cut.regions_get, hrs, List.getElem?_append_left (by rw [rsF_eq]; simp; omega)]
-  have hbase : ∀ j < 7, ∀ q, rsF[j]? = some q → (c.envAt k g st.data).base j = g q.1 := fun j hj q hq => by
-    show ((c.regions g)[j]?.map (·.1)).getD 0 = _
-    rw [hreg j hj, hq]
-    rfl
-  rw [hreg r hr]
-  rw [rsF_eq] at hbase ⊢
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 := by omega
-  · show some (g 17, fsz + 72) = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72)
-    rw [base17 hA]
-  · show some (g 5, 120) = some (reg m0 .rdi, 120)
-    rw [show g 5 = g Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
-  · show some (g 18, 8) = _
-    rw [show g 18 = _ from (hbase 2 (by decide) (18, 8) rfl).symm.trans (hlab (gotLabel "malloc") 2 rfl)]
-    rfl
-  · show some (g 19, 8) = _
-    rw [show g 19 = _ from (hbase 3 (by decide) (19, 8) rfl).symm.trans (hlab (gotLabel "free") 3 rfl)]
-    rfl
-  · show some (g 20, 8) = _
-    rw [show g 20 = _ from (hbase 4 (by decide) (20, 8) rfl).symm.trans (hlab (gotLabel "memcpy") 4 rfl)]
-    rfl
-  · show some (g 21, 8) = _
-    rw [show g 21 = _ from (hbase 5 (by decide) (21, 8) rfl).symm.trans (hlab (gotLabel "memset") 5 rfl)]
-    rfl
-  · show some (g 22, 8) = _
-    rw [show g 22 = _ from (hbase 6 (by decide) (22, 8) rfl).symm.trans (hlab (gotLabel "syscall") 6 rfl)]
-    rfl
-
-end
-
-
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
