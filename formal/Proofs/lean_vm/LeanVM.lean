@@ -44,14 +44,12 @@ checks the `lean_vm` theorems `axiom-pins.txt` lists. -/
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
 programs of the statement's machine (`Ram.compile`): from their facts
 (`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`, the decoder's obligations
-`Ram/End/DecoderObligations.lean`) by `Ram.End.theorems_hold_of`, and from the completeness of
-`verify_lean_pcs_statement` on a raw statement (`Guest.EndExec.PcsStatementComplete`), a hypothesis
-until its proof is assembled. -/
-theorem LeanVM.theorems_hold (hpcsC : LeanVM.Guest.EndExec.PcsStatementComplete) :
+`Ram/End/DecoderObligations.lean`) by `Ram.End.theorems_hold_of`. -/
+theorem LeanVM.theorems_hold :
     Security.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
-    (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold) hpcsC
+    (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold)
 
 /-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -59,10 +57,10 @@ theorem LeanVM.theorems_hold (hpcsC : LeanVM.Guest.EndExec.PcsStatementComplete)
 
 /-- **Every corollary**, `Security/Corollaries.lean`, for the compiled extractor and decoder
 programs. -/
-theorem LeanVM.corollaries_hold (hpcsC : LeanVM.Guest.EndExec.PcsStatementComplete) :
+theorem LeanVM.corollaries_hold :
     Security.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  LeanVM.corollaries_of_theorems (LeanVM.theorems_hold hpcsC)
+  LeanVM.corollaries_of_theorems LeanVM.theorems_hold
 
 /-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
