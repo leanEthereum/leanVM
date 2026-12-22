@@ -820,7 +820,7 @@ variable {d : DataMem} (hI : ∀ i (h : i < inEnts.length), HoldsAt d inEnts[i].
 include hI
 
 theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
-  intro i hi
+  refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
   · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide)
@@ -831,7 +831,7 @@ theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
       (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
 
 theorem pullBlocksAt : BlocksAt d pullA (sidesOf Lb).2.1 := by
-  intro i hi
+  refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
   · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide)
@@ -878,7 +878,7 @@ theorem spansAtB : PairsAt d spanA tableSpans := by
 /-- **The inputs in memory**, from the bytes of the regions `inEnts` alone. -/
 theorem inputsAt_of : aB.InputsAt sB d := by
   unfold BalanceArgs.InputsAt
-  refine ⟨pushBlocksAt hI, by decide, pullBlocksAt hI, by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+  refine ⟨pushBlocksAt hI, by decide, pullBlocksAt hI, by decide, ⟨noWrap_of (by decide), fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [stackArg1]; rfl
   · rw [stackArg2]; exact colsAtB hI

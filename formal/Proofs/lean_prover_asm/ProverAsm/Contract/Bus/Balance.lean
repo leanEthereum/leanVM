@@ -78,9 +78,9 @@ def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
   (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
     UsizeAt d (off a 32) b.rows
 
-/-- The `Block`s `bs` from `p`, 40 bytes each. -/
+/-- The `Block`s `bs` from `p`, 40 bytes each, not wrapping. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
-  ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
+  NoWrap p (40 * bs.length) ∧ ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
 
 /-- An `Option<(usize, usize)>` at `a`. -/
 def OptPairAt (d : DataMem) (a : BitVec 64) : Option (Nat × Nat) → Prop
