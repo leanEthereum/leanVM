@@ -122,10 +122,9 @@ theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
   have e5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   let E := (sf s).envAt k g st.data
   have hmn : min i xs.length ≤ xs.length := Nat.min_le_right _ _
-  have e2 : (Sym.bin .add .W64 (.lit 2) (.var 24)).eval E = BitVec.ofNat 64 (2 * nd + 2) := by
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 2) (g 24) = _
-    rw [Coarsen.add64, h24, ← BitVec.ofNat_add]; congr 1; omega
-  have ge2 : (geC (.bin .add .W64 (.lit 2) (.var 24)) (.var 21)).eval E =
+  have e2 : s.k2.eval E = BitVec.ofNat 64 (2 * nd + 2) := by
+    rw [C.hk2, show E.vars 24 = g 24 from rfl, h24, ← BitVec.ofNat_add]; congr 1; omega
+  have ge2 : (geC s.k2 (.var 21)).eval E =
       decide (min i xs.length ≤ 2 * nd + 2) := geC_of (by omega) (by omega) e2 h21
   have hel : ElemRegs s xs m0 (sf s) g := elemRegs0 rfl
   have hd := dirty_fr (c := sf s) rfl
@@ -135,7 +134,7 @@ theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
   refine At2.walk h.hp hA (cuts := cuts s) (jt := C.jt) hw ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the left child alone
-    have c1 : (geC (.bin .add .W64 (.lit 2) (.var 24)) (.var 21)).eval E = true := hc.1
+    have c1 : (geC s.k2 (.var 21)).eval E = true := hc.1
     rw [ge2, decide_eq_true_eq] at c1
     have hp : pick le (min i xs.length) L nd = 2 * nd + 1 := pick_left (by omega)
     have e28 : (s.elemAt (.var 23)).eval E = ea s m0 (2 * nd + 1) := elem_of C e5 (by omega) h23
@@ -154,11 +153,11 @@ theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
         some (ea s m0 (2 * nd + 1), s.sz) by show some ((s.elemAt (.var 23)).eval E, s.sz) = _; rw [e28])
         (elem_of C e5 (by omega) h23)
   · -- both children
-    have c1 : (geC (.bin .add .W64 (.lit 2) (.var 24)) (.var 21)).eval E = false := hc.1
+    have c1 : (geC s.k2 (.var 21)).eval E = false := hc.1
     rw [ge2, decide_eq_false_iff_not] at c1
     have e25 : gOf (σF2 s) E 25 = BitVec.ofNat 64 (2 * nd + 2) := e2
     have e27' : (s.elemAt (.var 23)).eval E = ea s m0 (2 * nd + 1) := elem_of C e5 (by omega) h23
-    have e28 : (s.elemAt (.bin .add .W64 (.lit 2) (.var 24))).eval E = ea s m0 (2 * nd + 2) :=
+    have e28 : (s.elemAt s.k2).eval E = ea s m0 (2 * nd + 2) :=
       elem_of C e5 (by omega) e2
     have hne : ea s m0 (2 * nd + 1) ≠ ea s m0 (2 * nd + 2) := fun he => by
       have := ea_inj h.pre C.sz_pos (by omega) (by omega) he; omega
@@ -172,10 +171,11 @@ theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
     · exact alias_at (show ((sf2 s).envAt k (gOf (σF2 s) E) st'.data).regions[1]? =
         some (ea s m0 (2 * nd + 1), s.sz) by show some ((s.elemAt (.var 23)).eval E, s.sz) = _; rw [e27'])
         (elem_of C e5 (by omega) h23)
-    · exact alias_at (show ((sf2 s).envAt k (gOf (σF2 s) E) st'.data).regions[2]? =
+    · exact alias_off (show ((sf2 s).envAt k (gOf (σF2 s) E) st'.data).regions[2]? =
         some (ea s m0 (2 * nd + 2), s.sz) by
-          show some ((s.elemAt (.bin .add .W64 (.lit 2) (.var 24))).eval E, s.sz) = _; rw [e28])
-        (elem_of C e5 (by omega) e25)
+          show some ((s.elemAt s.k2).eval E, s.sz) = _; rw [e28])
+        (by rw [C.hal2 ((sf2 s).envAt k (gOf (σF2 s) E) st'.data) nd h24 e25]
+            exact congrArg (· + BitVec.ofInt 64 s.al2.2) (elem_of C e5 (by omega) e25))
 
 /-- **The pick of a child of two.** -/
 theorem sf2_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}

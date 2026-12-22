@@ -156,6 +156,8 @@ def C : Code shape PairAt LexLe where
   sz_pos := by decide
   F_al := by decide
   helem := helem
+  hk2 E := Coarsen.add64 (BitVec.ofNat 64 2) (E.vars 24)
+  hal2 _ _ _ _ := (BitVec.add_zero _).symm
   hlt := hlt
   hpick := hpick
   wE := ⟨_, wE, okE⟩

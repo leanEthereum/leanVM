@@ -62,8 +62,7 @@ def σWS : List (Nat × Sym) := [(21, minS (.var 18)), (22, .lit 0), (23, .lit 1
 
 /-- From `sf` to `sf2`: the right child and the two children's addresses. -/
 def σF2 (s : Shape) : List (Nat × Sym) :=
-  [(25, .bin .add .W64 (.lit 2) (.var 24)), (27, s.elemAt (.var 23)),
-    (28, s.elemAt (.bin .add .W64 (.lit 2) (.var 24)))]
+  [(25, s.k2), (27, s.elemAt (.var 23)), (28, s.elemAt s.k2)]
 
 /-- From `sf` or `sf2` to `c7`: the child picked `p` and the addresses of the node and of `p`. -/
 def σ7 (s : Shape) (p : Sym) : List (Nat × Sym) := [(26, p), (27, s.elemAt (.var 22)), (28, s.elemAt p)]
@@ -113,6 +112,12 @@ structure Code (s : Shape) {α : Type} (At : DataMem → BitVec 64 → α → Pr
   F_al : s.F % 16 = 8
   helem : ∀ [Kraken.Labels] (E : Env) (x : Sym),
     (s.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (s.sz * (x.eval E).toNat)
+  /-- At `sf`, the right child `2 node + 2` as the code forms it from `2 node` (ghost 24). -/
+  hk2 : ∀ [Kraken.Labels] (E : Env), s.k2.eval E = BitVec.ofNat 64 2 + E.vars 24
+  /-- At `sf2`, region 2's alias is the right child `2 node + 2` (ghost 25), `2 node` ghost 24. -/
+  hal2 : ∀ [Kraken.Labels] (E : Env) (n : Nat), E.vars 24 = BitVec.ofNat 64 (2 * n) →
+    E.vars 25 = BitVec.ofNat 64 (2 * n + 2) →
+    s.al2.1.eval E = (s.elemAt (.var 25)).eval E + BitVec.ofInt 64 s.al2.2
   hlt : ∀ [Kraken.Labels] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
     E.regions[2]? = some (b2, n2) → At E.mem0 b1 x → At E.mem0 b2 y → ltC.eval E = decide (¬le y x)
   hpick : ∀ [Kraken.Labels] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
@@ -148,8 +153,8 @@ structure Code (s : Shape) {α : Type} (At : DataMem → BitVec 64 → α → Pr
     swap0Ok s.sz S2 = true
   /-- `sf`: the left child alone, or both. -/
   wSf : ∃ S0 S1, run code jt (cuts s) s.iSf (sf s).S = some
-      [⟨[(geC (.bin .add .W64 (.lit 2) (.var 24)) (.var 21), true)], S0, .at s.iC7⟩,
-        ⟨[(geC (.bin .add .W64 (.lit 2) (.var 24)) (.var 21), false)], S1, .at s.iSf2⟩] ∧
+      [⟨[(geC s.k2 (.var 21), true)], S0, .at s.iC7⟩,
+        ⟨[(geC s.k2 (.var 21), false)], S1, .at s.iSf2⟩] ∧
     edgeOk2 (σ7 s (.var 23)) (sf s) (c7 s) 1 S0 (frW s) = true ∧
     edgeOk2 (σF2 s) (sf s) (sf2 s) 1 S1 (frW s) = true
   /-- `sf2`: the child picked. -/

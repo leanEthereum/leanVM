@@ -58,6 +58,14 @@ theorem tripleAt_local : Local TripleAt 24 := fun _ _ a _ h he =>
     UsizeAt.of_eq h.2.1 fun i hi => by rw [off, addr_add]; exact he _ (by omega),
     UsizeAt.of_eq h.2.2 fun i hi => by rw [off, addr_add]; exact he _ (by omega)⟩
 
+theorem usizeEAt_local : Local UsizeEAt 32 := fun _ _ a _ h he =>
+  ⟨UsizeAt.of_eq h.1 fun i hi => he i (by omega), fun i hi => by
+    have hi' : i < 24 := by rw [LayoutTables.E_toBytes_length] at hi; exact hi
+    have := h.2 i hi
+    rw [off, addr_add] at this ⊢
+    rw [he _ (by omega)]
+    exact this⟩
+
 /-- Elements in memory that agrees on their bytes. -/
 theorem ElemsAt.of_eq {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (hl : Local At sz)
     {d d' : DataMem} {v : BitVec 64} {xs : List α} (h : ElemsAt At sz d v xs)

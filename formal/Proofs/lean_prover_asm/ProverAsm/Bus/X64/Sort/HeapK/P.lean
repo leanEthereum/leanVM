@@ -105,9 +105,6 @@ theorem swC2 : swapOk shape.sz wC7.S2 = true := by decide +kernel
 theorem swC3 : swapOk shape.sz wC7.S3 = true := by decide +kernel
 theorem swC4 : swapOk shape.sz wC7.S4 = true := by decide +kernel
 
-theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
-  simp [BinOp.apply, low, ext]
-
 /-- Element `x`'s address, `v + 8 (x + 2 x)`. -/
 theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
@@ -149,6 +146,8 @@ def C : Code shape TripleAt LeP where
   sz_pos := by decide
   F_al := by decide
   helem := helem
+  hk2 E := Coarsen.add64 (BitVec.ofNat 64 2) (E.vars 24)
+  hal2 _ _ _ _ := (BitVec.add_zero _).symm
   hlt := hlt
   hpick := hpick
   wE := ⟨_, wE, okE⟩

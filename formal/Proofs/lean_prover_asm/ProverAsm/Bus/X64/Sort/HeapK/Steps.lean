@@ -196,6 +196,12 @@ theorem alias_at {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {x : Sym}
     x.eval (B.envAt k g' d) = (B.envAt k g' d).base r + BitVec.ofInt 64 0 := by
   rw [Env.base_eq hr, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hx
 
+/-- An alias at offset `o` of region `r`. -/
+theorem alias_off {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {x : Sym} {r : Nat} {b : BitVec 64} {n : Nat}
+    {o : Int} (hr : (B.envAt k g' d).regions[r]? = some (b, n)) (hx : x.eval (B.envAt k g' d) = b + BitVec.ofInt 64 o) :
+    x.eval (B.envAt k g' d) = (B.envAt k g' d).base r + BitVec.ofInt 64 o := by
+  rw [Env.base_eq hr]; exact hx
+
 /-- The swap's slot is 16-byte aligned. -/
 theorem align_sw (h : Hyp C rt S σ xs m0 k) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
     (hB0 : B.rs[0]? = some (17, s.F + 8)) (hB : B.bounds = alignSw) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 s.F) :

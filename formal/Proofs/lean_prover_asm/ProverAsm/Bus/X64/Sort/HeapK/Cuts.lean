@@ -36,11 +36,14 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- A monomorph's shape: the element's size, the frame, the kept registers, the registers of the node, the heap's
-length and the child picked, element `x`'s address as the code computes it, the cuts' directives. -/
+/-- A monomorph's shape: the element's size, the frame, RSP's offset in it, the kept registers, the registers of the
+node, the heap's length and the child picked, element `x`'s address as the code computes it, the cuts' directives;
+at `sf` the register of `2 node`, at `sf2` the further registers and the right child's address as the code forms it
+(an alias of region 2). -/
 structure Shape where
   sz : Nat
   F : Nat
+  sp : Nat := 24
   pushW : List Write
   saved : List (Reg64 × Sym)
   rN : Reg64
@@ -52,6 +55,10 @@ structure Shape where
   iSf : Nat
   iSf2 : Nat
   iC7 : Nat
+  rT : Reg64 := .r10
+  k2 : Sym := .bin .add .W64 (.lit 2) (.var 24)
+  sf2R : List (Reg64 × Sym) := [(.r10, .var 25)]
+  al2 : Sym × Int := (elemAt (.var 25), 0)
 
 variable (s : Shape)
 
@@ -68,7 +75,7 @@ def rs0 : List (Nat × Nat) := [(17, s.F + 8)]
 def frD : List (Nat × Nat × Nat) := [(0, 0, s.F)]
 
 /-- The registers every cut has: RSP, the slice, its length, RAX the turns (ghost 18). -/
-def base : List (Reg64 × Sym) := [(.rsp, .ptr 0 24), (.rdi, .var 5), (.rsi, .var 4), (.rax, .var 18)] ++ s.saved
+def base : List (Reg64 × Sym) := [(.rsp, .ptr 0 s.sp), (.rdi, .var 5), (.rsi, .var 4), (.rax, .var 18)] ++ s.saved
 
 /-- The loop's head. -/
 def top : Cut2 where
@@ -108,7 +115,7 @@ def sfR : List (Reg64 × Sym) := base s ++ [(s.rM, .var 21), (s.rN, .var 22), (.
 def sf : Cut2 where
   i := s.iSf
   rs := rs0 s
-  regs := sfR s ++ [(.r10, .var 24)]
+  regs := sfR s ++ [(s.rT, .var 24)]
   words := words s
   dirty := frD s
 
@@ -116,11 +123,11 @@ def sf : Cut2 where
 def sf2 : Cut2 where
   i := s.iSf2
   rs := rs0 s ++ [(27, s.sz), (28, s.sz)]
-  regs := sfR s ++ [(.r10, .var 25)]
+  regs := sfR s ++ s.sf2R
   words := words s
   dirty := frD s
   ro := [1, 2]
-  aliases := [(s.elemAt (.var 23), 1, 0), (s.elemAt (.var 25), 2, 0)]
+  aliases := [(s.elemAt (.var 23), 1, 0), (s.al2.1, 2, s.al2.2)]
 
 /-- The node and the child picked. -/
 def c7 : Cut2 where
