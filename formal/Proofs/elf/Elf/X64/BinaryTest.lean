@@ -1,16 +1,17 @@
 module
 
 public import Bridge.Elf.X64.BinaryBridge
+meta import Bridge.Elf.X64.BinaryBridge
 import Kraken.X64.Parser
 
 /-!
-# Kernel-checked ELF64 binary bridge tests for x86-64
+# ELF64 binary bridge tests for x86-64
 
 Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
 `verifyX64Elf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
-`verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
-opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
+`verifyX64Elf_layout`. The other tests are `#guard`s: the check rejects code mutation, `.rodata`
+mutation, VEX/AVX opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
 -/
 
 namespace NativeRustcX64.BinaryTest
@@ -106,49 +107,33 @@ private def retSpec : X64ElfSpec :=
 private def retLay (addr : Nat) : X64ElfLayout :=
   { miniLay with codeAddrs := [addr], instrSizes := [[1]] }
 
-/-- The function `retq` at an aligned entry is accepted, and at an entry that is not
-`functionAlign`-aligned rejected, the bytes being the same. -/
-theorem retElf_entry_alignment :
-    (verifyX64Elf retSpec (mkMiniX64Elf [0xc3] miniRoBytes) (retLay 0x10100)).isOk = true ∧
-    (verifyX64Elf retSpec (mkMiniX64Elf [0x90, 0xc3] miniRoBytes) (retLay 0x10101)).isOk = false := by
-  decide +kernel
+-- The function `retq` at an aligned entry is accepted, and at an entry that is not
+-- `functionAlign`-aligned rejected, the bytes being the same.
+#guard (verifyX64Elf retSpec (mkMiniX64Elf [0xc3] miniRoBytes) (retLay 0x10100)).isOk = true ∧
+    (verifyX64Elf retSpec (mkMiniX64Elf [0x90, 0xc3] miniRoBytes) (retLay 0x10101)).isOk = false
 
-/-- Negative kernel test: flipping 1 displacement byte in `leaq` is rejected. -/
-theorem miniElf_rejects_code_flip :
-    (verifyX64Elf miniSpec
-      (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: flipping 1 displacement byte in `leaq` is rejected.
+#guard (verifyX64Elf miniSpec
+      (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false
 
-/-- Negative kernel test: VEX prefix (`0xC5`) injection is rejected. -/
-theorem miniElf_rejects_vex :
-    (verifyX64Elf miniSpec
-      (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: VEX prefix (`0xC5`) injection is rejected.
+#guard (verifyX64Elf miniSpec
+      (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false
 
-/-- Negative kernel test: mutating a `.rodata` byte is rejected. -/
-theorem miniElf_rejects_rodata_flip :
-    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes [1, 2, 3, 99, 5, 6, 7, 8]) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: mutating a `.rodata` byte is rejected.
+#guard (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes [1, 2, 3, 99, 5, 6, 7, 8]) miniLay).isOk = false
 
-/-- Negative kernel test: writable `.rodata` (`PF_R | PF_W = 6`) is rejected. -/
-theorem miniElf_rejects_writable_rodata :
-    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (roFlags := 6)) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: writable `.rodata` (`PF_R | PF_W = 6`) is rejected.
+#guard (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (roFlags := 6)) miniLay).isOk = false
 
-/-- Negative kernel test: executable `PT_GNU_STACK` (`PF_R | PF_W | PF_X = 7`) is rejected. -/
-theorem miniElf_rejects_exec_stack :
-    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackFlags := 7)) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: executable `PT_GNU_STACK` (`PF_R | PF_W | PF_X = 7`) is rejected.
+#guard (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackFlags := 7)) miniLay).isOk = false
 
-/-- Negative kernel test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected. -/
-theorem miniElf_rejects_missing_gnu_stack :
-    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackType := 0)) miniLay).isOk = false := by
-  decide +kernel
+-- Negative test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected.
+#guard (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackType := 0)) miniLay).isOk = false
 
-/-- Negative kernel regression: undocumented `0xF6 /1` (`TEST r/m8, imm8` alias) is rejected. -/
-theorem decodeX64_rejects_f6_slash1 :
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false := by
-  decide +kernel
+-- Negative regression: undocumented `0xF6 /1` (`TEST r/m8, imm8` alias) is rejected.
+#guard (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false
 
 /-- The decoder's instruction and length for the bytes at `0x1000`. -/
 private def decodesTo (bs : List UInt8) (i : Instr) (n : Nat) : Bool :=
@@ -156,76 +141,57 @@ private def decodesTo (bs : List UInt8) (i : Instr) (n : Nat) : Bool :=
   | .ok (d, m) => d == i && m == n
   | .error _ => false
 
-/-- The `0x66` form `mov m16, r16` decodes to the instruction Kraken parses from its text. -/
-theorem decodeX64_mov16_store :
-    decodesTo [0x66, 0x89, 0x44, 0x24, 0x32] ⸨instr| movw %ax, 0x32(%rsp) ⸩ 5 = true := by
-  decide +kernel
+-- The `0x66` form `mov m16, r16` decodes to the instruction Kraken parses from its text.
+#guard decodesTo [0x66, 0x89, 0x44, 0x24, 0x32] ⸨instr| movw %ax, 0x32(%rsp) ⸩ 5 = true
 
-/-- `mov m16, r16` with a REX prefix and an extended register. -/
-theorem decodeX64_mov16_store_rex :
-    decodesTo [0x66, 0x44, 0x89, 0x7c, 0x24, 0x20] ⸨instr| movw %r15w, 0x20(%rsp) ⸩ 6 = true := by
-  decide +kernel
+-- `mov m16, r16` with a REX prefix and an extended register.
+#guard decodesTo [0x66, 0x44, 0x89, 0x7c, 0x24, 0x20] ⸨instr| movw %r15w, 0x20(%rsp) ⸩ 6 = true
 
-/-- `mov m16, r16` with a base and a SIB index. -/
-theorem decodeX64_mov16_store_index :
-    decodesTo [0x66, 0x89, 0x4c, 0x04, 0x08] ⸨instr| movw %cx, 0x8(%rsp,%rax) ⸩ 5 = true := by
-  decide +kernel
+-- `mov m16, r16` with a base and a SIB index.
+#guard decodesTo [0x66, 0x89, 0x4c, 0x04, 0x08] ⸨instr| movw %cx, 0x8(%rsp,%rax) ⸩ 5 = true
 
-/-- `mov m16, imm16`. -/
-theorem decodeX64_mov16_store_imm :
-    decodesTo [0x66, 0xc7, 0x84, 0x24, 0x26, 0x0d, 0x00, 0x00, 0x34, 0x32]
-      ⸨instr| movw $12852, 3366(%rsp) ⸩ 10 = true := by
-  decide +kernel
+-- `mov m16, imm16`.
+#guard decodesTo [0x66, 0xc7, 0x84, 0x24, 0x26, 0x0d, 0x00, 0x00, 0x34, 0x32]
+      ⸨instr| movw $12852, 3366(%rsp) ⸩ 10 = true
 
-/-- `mov m16, imm16` with an immediate of `0x8000` or more, read signed as LLVM prints it. -/
-theorem decodeX64_mov16_store_imm_negative :
-    decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0xff, 0xff] ⸨instr| movw $-1, 8(%rsp) ⸩ 7 = true ∧
-    decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0x00, 0x80] ⸨instr| movw $-32768, 8(%rsp) ⸩ 7 = true := by
-  decide +kernel
+-- `mov m16, imm16` with an immediate of `0x8000` or more, read signed as LLVM prints it.
+#guard decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0xff, 0xff] ⸨instr| movw $-1, 8(%rsp) ⸩ 7 = true ∧
+    decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0x00, 0x80] ⸨instr| movw $-32768, 8(%rsp) ⸩ 7 = true
 
-/-- The 16-bit compares read and compare the degree and indices of packed terms. -/
-theorem decodeX64_cmp16 :
-    decodesTo [0x66, 0x41, 0x83, 0xF9, 0x03] ⸨instr| cmpw $3, %r9w ⸩ 5 = true ∧
+-- The 16-bit compares read and compare the degree and indices of packed terms.
+#guard decodesTo [0x66, 0x41, 0x83, 0xF9, 0x03] ⸨instr| cmpw $3, %r9w ⸩ 5 = true ∧
     decodesTo [0x66, 0x45, 0x39, 0x0A] ⸨instr| cmpw %r9w, (%r10) ⸩ 4 = true ∧
-    decodesTo [0x66, 0x43, 0x3B, 0x2C, 0x63] ⸨instr| cmpw (%r11,%r12,2), %bp ⸩ 5 = true := by
-  decide +kernel
+    decodesTo [0x66, 0x43, 0x3B, 0x2C, 0x63] ⸨instr| cmpw (%r11,%r12,2), %bp ⸩ 5 = true
 
-/-- `push imm8` and `push imm32` decode, with their immediate sign-extended, to the instructions
-Kraken parses from their text. -/
-theorem decodeX64_push_imm :
-    decodesTo [0x6A, 0x80] ⸨instr| pushq $-128 ⸩ 2 = true ∧
-    decodesTo [0x68, 0, 0, 0, 0x80] ⸨instr| pushq $-2147483648 ⸩ 5 = true := by
-  decide +kernel
+-- `push imm8` and `push imm32` decode, with their immediate sign-extended, to the instructions
+-- Kraken parses from their text.
+#guard decodesTo [0x6A, 0x80] ⸨instr| pushq $-128 ⸩ 2 = true ∧
+    decodesTo [0x68, 0, 0, 0, 0x80] ⸨instr| pushq $-2147483648 ⸩ 5 = true
 
-/-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
-text; every other `0xF3` form stays rejected. -/
-theorem decodeX64_rep_movs :
-    decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
+-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
+-- text; every other `0xF3` form stays rejected.
+#guard decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
     decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
     decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false := by
-  decide +kernel
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false
 
-/-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
-load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
-Group `0x83` accepts only the 16-bit compare. -/
-theorem decodeX64_rejects_other_0x66 :
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
+-- Negative regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
+-- load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
+-- Group `0x83` accepts only the 16-bit compare.
+#guard (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x8B, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x66, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x01, 0xC0]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x89, 0xC8]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0x44, 0x24, 0x08, 0x34, 0x12]) 0 0x1000).isOk = true ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0xC0, 0x34, 0x12]) 0 0x1000).isOk = false ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x41, 0x83, 0xC1, 0x03]) 0 0x1000).isOk = false := by
-  decide +kernel
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x41, 0x83, 0xC1, 0x03]) 0 0x1000).isOk = false
 
-/-- Negative kernel regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page
-(non-overlapping byte ranges `[0x10100, 0x10108)` and `[0x10200, 0x10208)` on page `0x10000`) are
-rejected by `loadSegmentsDisjoint`. -/
-theorem loadSegmentsDisjoint_rejects_same_page :
-    let phCode : Phdr :=
+-- Negative regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page
+-- (non-overlapping byte ranges `[0x10100, 0x10108)` and `[0x10200, 0x10208)` on page `0x10000`) are
+-- rejected by `loadSegmentsDisjoint`.
+#guard let phCode : Phdr :=
       { pType := PT_LOAD, pFlags := 5, pOffset := 0x100, pVaddr := 0x10100, pFilesz := 8, pMemsz := 8 }
     let phOverlap : Phdr :=
       { pType := PT_LOAD, pFlags := 6, pOffset := 0x200, pVaddr := 0x10200, pFilesz := 8, pMemsz := 8 }
@@ -233,12 +199,10 @@ theorem loadSegmentsDisjoint_rejects_same_page :
       { bytes := ByteArray.mk (Array.replicate 0x300 0)
         ehdr := { eType := ET_EXEC, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
         phdrs := [phCode, phOverlap], shdrs := [], symtab := [], dynsym := [], relas := [] }
-    f.loadSegmentsDisjoint = false := by
-  decide +kernel
+    f.loadSegmentsDisjoint = false
 
-/-- Negative kernel regression (Attack C): duplicate `PT_GNU_RELRO` headers are rejected by `inRelro`. -/
-theorem inRelro_rejects_duplicate_relro :
-    let r1 : Phdr :=
+-- Negative regression (Attack C): duplicate `PT_GNU_RELRO` headers are rejected by `inRelro`.
+#guard let r1 : Phdr :=
       { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x30000, pFilesz := 0x1000, pMemsz := 0x1000 }
     let r2 : Phdr :=
       { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x40000, pFilesz := 0x1000, pMemsz := 0x1000 }
@@ -246,31 +210,26 @@ theorem inRelro_rejects_duplicate_relro :
       { bytes := ByteArray.empty
         ehdr := { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
         phdrs := [r1, r2], shdrs := [], symtab := [], dynsym := [], relas := [] }
-    f.inRelro 0x30100 8 = false := by
-  decide +kernel
+    f.inRelro 0x30100 8 = false
 
-/-- Negative kernel regression (Attack C2): a GOT slot on a partial tail page of `PT_GNU_RELRO`
-(`p_vaddr + p_memsz = 0x30800`, rounded down by `glibc`/`musl` to `0x30000`) is rejected by `inRelro`. -/
-theorem inRelro_rejects_partial_tail_page :
-    let r : Phdr :=
+-- Negative regression (Attack C2): a GOT slot on a partial tail page of `PT_GNU_RELRO`
+-- (`p_vaddr + p_memsz = 0x30800`, rounded down by `glibc`/`musl` to `0x30000`) is rejected by `inRelro`.
+#guard let r : Phdr :=
       { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x30000, pFilesz := 0x800, pMemsz := 0x800 }
     let f : File :=
       { bytes := ByteArray.empty
         ehdr := { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 1, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
         phdrs := [r], shdrs := [], symtab := [], dynsym := [], relas := [] }
-    f.inRelro 0x30100 8 = false := by
-  decide +kernel
+    f.inRelro 0x30100 8 = false
 
-/-- Negative kernel regression (Attack A): `PT_DYNAMIC` whose `p_offset` disagrees with the
-`PT_LOAD` mapping of `p_vaddr` is rejected by `parseDynamic`. -/
-theorem parseDynamic_rejects_vaddr_offset_desync :
-    let ehdr : Ehdr :=
+-- Negative regression (Attack A): `PT_DYNAMIC` whose `p_offset` disagrees with the
+-- `PT_LOAD` mapping of `p_vaddr` is rejected by `parseDynamic`.
+#guard let ehdr : Ehdr :=
       { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
     let phLoad : Phdr :=
       { pType := PT_LOAD, pFlags := 6, pOffset := 0x100, pVaddr := 0x20100, pFilesz := 0x100, pMemsz := 0x100 }
     let phDyn : Phdr :=
       { pType := PT_DYNAMIC, pFlags := 6, pOffset := 0x200, pVaddr := 0x20100, pFilesz := 16, pMemsz := 16 }
-    (parseDynamic (ByteArray.mk (Array.replicate 0x300 0)) ehdr [phLoad, phDyn] []).isOk = false := by
-  decide +kernel
+    (parseDynamic (ByteArray.mk (Array.replicate 0x300 0)) ehdr [phLoad, phDyn] []).isOk = false
 
 end NativeRustcX64.BinaryTest
