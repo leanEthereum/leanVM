@@ -32,6 +32,9 @@ set_option Elab.async false
 /-- The table's address. -/
 abbrev tblAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI308_0").toBitVec
 
+/-- The kernel's table's address. -/
+abbrev ktblAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! kernelTable.1).toBitVec
+
 /-- The table's word `i` at the entry. -/
 def tblWord [Kraken.Labels] (m0 : MachineData) (i : Nat) : BitVec 64 :=
   BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map fun j =>
@@ -437,6 +440,71 @@ theorem tbl_facts (hpre : PIPre S cur m0) :
   exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,
     reduceNibbles], h⟩
 
+/-- The kernel's table: its bytes, 32-aligned, apart from the stack and the slices. -/
+theorem ktbl_facts (hpre : PIPre S cur m0) :
+    TableAt m0 S kernelTable ∧
+      RegionsApart [(ktblAddr, 32)]
+        [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
+  obtain ⟨-, -, ⟨ht, hap⟩, -⟩ := pre_parts hpre
+  refine ⟨ht _ (by simp [productsIntoRodata, kernelTable]), fun p hp => hap p ?_⟩
+  obtain ⟨x, hx, h⟩ := hp
+  exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,
+    reduceNibbles, ktblAddr, kernelTable], h⟩
+
+/-- The kernel's table's facts, unpacked. -/
+theorem ktbl_parts (hpre : PIPre S cur m0) :
+    NoWrap ktblAddr 32 ∧ Apart ktblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
+      Mapped m0.dmem ktblAddr 32 ∧ ktblAddr.toNat % 32 = 0 := by
+  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := ktbl_facts hpre
+  simp only [kernelTable, List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
+  exact ⟨hnw, hap, hm, by simpa [tableAlign, kernelTable, ktblAddr] using hal⟩
+
+/-- The kernel's table is not memory the function may change. -/
+theorem ktbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
+    ¬W S cur m0 (ktblAddr + BitVec.ofNat 64 i) := by
+  obtain ⟨htn, hta, -, -⟩ := ktbl_parts hpre
+  have hsf := stack_facts hpre
+  unfold NoWrap at htn
+  unfold Apart at hta
+  rw [rsp_sub_toNat hpre le_rfl] at hta
+  have ht : (ktblAddr + BitVec.ofNat 64 i).toNat = ktblAddr.toNat + i := toNat_add_ofNat _ _ (by omega)
+  rintro (hw | hw)
+  · rw [scratch_iff hpre, ht] at hw; omega
+  · exact (ktbl_facts hpre).2 _ ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr (by rw [ht]; omega)⟩
+      ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, hw⟩
+
+/-- The kernel's table at a callee's entry `d` with `Sk` bytes of stack below the frame's. -/
+theorem ktbl_at (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
+    (hk : Kept m0.dmem d.dmem) {Sk : Nat} (h1 : (rspOf m0).toNat - S + Sk ≤ (rspOf d).toNat)
+    (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) : TableAt d Sk kernelTable := by
+  obtain ⟨⟨hb, -, hal⟩, -⟩ := ktbl_facts hpre
+  obtain ⟨htn, hta, htm, -⟩ := ktbl_parts hpre
+  have hsf := stack_facts hpre
+  have hlen : (kernelTable.2).length = 32 := by simp [kernelTable, reduceNibbles]
+  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := rsp_sub (by omega)
+  unfold NoWrap at htn
+  unfold Apart at hta
+  rw [rsp_sub_toNat hpre le_rfl] at hta
+  refine ⟨fun i hi => ?_, ⟨?_, ?_, ?_⟩, hal⟩
+  · rw [hM _ (ktbl_not_W hpre (by rw [hlen] at hi; exact hi))]
+    exact hb i hi
+  · rw [hlen]; exact fun i hi => hk _ (htm i hi)
+  · rw [hlen]; exact htn
+  · rw [hlen]; change Apart ktblAddr 32 (stackOf d Sk) (Sk + 8); unfold Apart; rw [e]; omega
+
+/-- The table is apart from the output slice, when that is not empty. -/
+theorem tbl_apart_out (hpre : PIPre S cur m0) (h0 : 0 < cur.length / 4) :
+    Apart tblAddr 32 (reg m0 .rdx) (24 * (cur.length / 4)) := by
+  have htn : NoWrap tblAddr 32 := by
+    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    simpa [reduceNibbles] using hnw
+  have hnw := (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
+  unfold NoWrap at htn hnw
+  by_contra h
+  obtain ⟨a, ha1, ha2⟩ := common_of_not_apart (by decide) (by omega) h
+  exact (tbl_facts hpre).2 a ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr ha1⟩
+    ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, (inRange_iff hnw).mpr ha2⟩
+
 /-- The table's facts, unpacked. -/
 theorem tbl_parts (hpre : PIPre S cur m0) :
     NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
@@ -494,6 +562,29 @@ theorem bshr (x : BitVec 64) {n : Nat} (hn : n < 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, show (2 : Nat) ^ Width.W8.bits = 256 from rfl]
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   exact Nat.and_two_pow_sub_one_of_lt_two_pow (show n < 2 ^ 6 by omega)
+
+theorem bshl (x : BitVec 64) {n : Nat} (hn : n < 64) :
+    BinOp.apply .shl .W64 x (BitVec.ofNat 64 n) = x <<< n := by
+  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
+  congr 1
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, show (2 : Nat) ^ Width.W8.bits = 256 from rfl]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  exact Nat.and_two_pow_sub_one_of_lt_two_pow (show n < 2 ^ 6 by omega)
+
+/-- `(x + 2x) << 7`, the store-back's offset of block `x`: `384 x`. -/
+theorem shl7_m3 (x : BitVec 64) (h : 384 * x.toNat < 2 ^ 64) :
+    (x + x * BitVec.ofNat 64 2) <<< 7 = BitVec.ofNat 64 (384 * x.toNat) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  have e2 : (2 : Nat) % 2 ^ 64 = 2 := rfl
+  rw [e2, Nat.mod_eq_of_lt (show x.toNat * 2 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show x.toNat + x.toNat * 2 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show (x.toNat + x.toNat * 2) * 2 ^ 7 < 2 ^ 64 by
+      have : (x.toNat + x.toNat * 2) * 2 ^ 7 = 384 * x.toNat := by ring
+      omega),
+    Nat.mod_eq_of_lt (show 384 * x.toNat < 2 ^ 64 by omega)]
+  ring
 
 theorem bult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp [CmpOp.apply, low, BitVec.ult]
@@ -568,6 +659,21 @@ theorem loc_range (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {l : BitVec 64} (hl 
   obtain ⟨_, h2, h3⟩ := hl
   omega
 
+/-- A callee's scratch stack, entered from the local area: the stack below the frame. -/
+theorem below_loc (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {Sm : Nat} (hSm : Sm + 3704 ≤ S)
+    {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hrsp : rspOf d = l - BitVec.ofNat 64 8)
+    {a : BitVec 64} (h : scratch d Sm a) : (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < l.toNat - 8 := by
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
+  obtain ⟨-, -, hl3⟩ := id hl
+  have hsf := stack_facts hpre
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
+  unfold scratch at h
+  rw [hrsp] at h
+  have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
+    rw [rsp_sub (by rw [l8]; omega), l8]
+  rw [inRange_iff (by rw [e]; omega), e] at h
+  omega
+
 /-- A range of the stack below the frame: data memory, apart from the frame, the GOT slot and the
 table, outer memory. -/
 theorem stack_fresh (hpre : PIPre S cur m0) (hS : 48 ≤ S) {d : MachineData}
@@ -631,6 +737,34 @@ structure Pmc [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : N
   r14 : g 23 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat) + BitVec.ofNat 64 1360
   rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
   tr : ∀ j < 8, X8At d.dmem (g 20 + BitVec.ofNat 64 (1984 + 192 * j)) (grp cur (g 22).toNat j)
+
+/-- After the kernel's first call: the products of groups 0 to 3 at local 64, groups 4 to 7 still
+at 2752. -/
+structure Pk1 [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  blk : (g 22).toNat < cur.length / 64
+  nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
+  r14 : g 23 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat) + BitVec.ofNat 64 1360
+  rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
+  hi : ∀ j < 4, X8At d.dmem (g 20 + BitVec.ofNat 64 (2752 + 192 * j)) (grp cur (g 22).toNat (4 + j))
+  p0 : X8At d.dmem (g 20 + BitVec.ofNat 64 64)
+    (prodX8 (grp cur (g 22).toNat 0) (grp cur (g 22).toNat 1) (grp cur (g 22).toNat 2)
+      (grp cur (g 22).toNat 3))
+
+/-- After the kernel's second call: the products of groups 0 to 3 at local 64, of groups 4 to 7 at
+256. -/
+structure Pk2 [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  blk : (g 22).toNat < cur.length / 64
+  nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
+  r14 : g 23 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat) + BitVec.ofNat 64 1360
+  rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
+  p0 : X8At d.dmem (g 20 + BitVec.ofNat 64 64)
+    (prodX8 (grp cur (g 22).toNat 0) (grp cur (g 22).toNat 1) (grp cur (g 22).toNat 2)
+      (grp cur (g 22).toNat 3))
+  p1 : X8At d.dmem (g 20 + BitVec.ofNat 64 256)
+    (prodX8 (grp cur (g 22).toNat 4) (grp cur (g 22).toNat 5) (grp cur (g 22).toNat 6)
+      (grp cur (g 22).toNat 7))
 
 /-! ## The transpose -/
 
@@ -784,6 +918,12 @@ theorem apart_of_stack (hpre : PIPre S cur m0) {b b2 : BitVec 64} {n n2 : Nat}
     (h2 : b2.toNat + n2 ≤ (rspOf m0).toNat + 8) : Apart b n b2 n2 := by
   unfold Apart at hap ⊢
   rw [rsp_sub_toNat hpre le_rfl] at hap
+  omega
+
+/-- A block's offset in the output, `384 B`, does not wrap. -/
+theorem blk_bound (hpre : PIPre S cur m0) {B : Nat} (h : B < cur.length / 64) : 384 * B < 2 ^ 64 := by
+  have := (pre_parts hpre).2.2.2.2.1.1
+  unfold NoWrap at this
   omega
 
 /-- A part of the input: data memory, not wrapping, apart from the stack, not `W`. -/

@@ -64,21 +64,6 @@ theorem tr_at (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} 
   rw [List.getElem?_eq_getElem hl]
   rfl
 
-/-- `memcpy`'s footprint below the local area: the stack below the frame. -/
-theorem below_loc (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hSm : Sm + 3704 ≤ S) {l : BitVec 64}
-    (hl : LocOk m0 l) {d : MachineData} (hrsp : rspOf d = l - BitVec.ofNat 64 8) {a : BitVec 64}
-    (h : scratch d Sm a) : (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < l.toNat - 8 := by
-  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  obtain ⟨-, -, hl3⟩ := id hl
-  have hsf := stack_facts hpre
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
-  unfold scratch at h
-  rw [hrsp] at h
-  have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
-    rw [rsp_sub (by rw [l8]; omega), l8]
-  rw [inRange_iff (by rw [e]; omega), e] at h
-  omega
-
 /-- **The vertical loop's head**: the transpose, then `memcpy`, to `mc`. -/
 theorem o_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec Sm)
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
