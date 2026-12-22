@@ -133,7 +133,7 @@ every live block, the live blocks are apart from the runtime's memory, the calle
 mapped memory are kept, and memory is `d` up to `DispatchMem` and `W`. -/
 def DispatchPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
     (tls W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ' ∧ Saved m m' ∧
+  rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ KeepsLive σ σ' ∧ Saved m m' ∧
     SameOutside d m'.dmem (fun p ↦ DispatchMem S σ pool wp T tls m p ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
@@ -162,13 +162,13 @@ def TwiddleSpec [Host] : Prop :=
 
 /-- `standard(dim)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the result's 48 bytes at RDI
 mapped, off the stack and not the runtime's, `1 ≤ dim ≤ 63` in RSI. -/
-def StandardPre (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
+def StandardPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ Regions σ m S [(reg m .rdi, nttBytes)] ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
 memory changed only in the result, the runtime's memory, what was unmapped and the stack. -/
-def StandardPost (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
+def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ KeepsLive σ σ' ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
     Fresh S σ σ' m m' tb (tableBytes * dim)
@@ -478,7 +478,7 @@ def CommitPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitV
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := rowWordsOf nLanes
   let word := committedWord logN ρ msg
   ∃ σ' ev tb np, rspOf m' = rspOf m ∧
-    rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
+    rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T tls m p ∨
       InRegions [(loc.root m, 32), (loc.ntt m, nttBytes), (loc.codeword m, codewordBytes),
         (loc.rowWords m, 8), (loc.tree m, cutTreeBytes)] p) ∧
@@ -551,7 +551,7 @@ def OodPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 
   let z := (sampledN sponge (loc.logN m)).1
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧
-    rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Kept m.dmem m'.dmem ∧
+    rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ Kept m.dmem m'.dmem ∧
     (∀ b ∈ σ.live, b ≠ (buf, cap0) → b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T tls m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p) ∧
@@ -591,18 +591,18 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `twiddle` is the specification's twiddle. -/
   twiddle : ∀ [Host], placed → TwiddleSpec
   /-- `standard` builds the table of `standard(dim)`. -/
-  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → StandardSpec rt F.standard
+  standard : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → RunLayersSpec F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
-  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → TransformSpec rt F.transform F.sink
+  transform : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → TransformSpec rt F.transform F.sink
   /-- `rows` reads the codeword's rows. -/
-  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RowsSpec rt F.rows
+  rows : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → RowsSpec rt F.rows
   /-- `commit_keeping` commits to the stack. -/
-  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  commit : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off →
     CommitSpec rt F.commit commitAt.1 commitAt.2 commitLoc
   /-- `ood_sample` takes the commitment's out-of-domain sample. -/
-  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → OodSpec rt F.ood oodAt.1 oodAt.2 oodLoc
+  ood : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → OodSpec rt F.ood oodAt.1 oodAt.2 oodLoc
 
 end
 

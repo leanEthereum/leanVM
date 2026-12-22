@@ -113,7 +113,8 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 /-! ## The labels and the memory -/
 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, every
-other label at `0x1800`. -/
+other label at `0x1800`: the runtime's functions and their GOT slots, one 8-byte word holding
+`0x1800`. -/
 def labelAddr (l : Label) : Int64 :=
   if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
@@ -199,7 +200,8 @@ def segs : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 laneA, wordBytes 0),
     (BitVec.ofNat 64 bitsA, [17]),
     (BitVec.ofNat 64 bestA, wordBytes 0),
-    (BitVec.ofNat 64 wpA, wordBytes 0x30000000) ]
+    (BitVec.ofNat 64 wpA, wordBytes 0x30000000),
+    (0x1800#64, wordBytes 0x1800) ]
 
 /-- The memory. -/
 def dm : DataMem := storeAll ∅ segs
@@ -213,7 +215,7 @@ theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
       (psA + 280, 8), (outA, 24), (xA, 24), (rootA, 32), (tlsA, 8), (tlsA + 8, 8), (tbA, 1), (cellA, 8),
       (dataA, 8), (dataA + 8, 8), (ctxA, 8), (ctxA + 8, 8), (innerA, 8), (innerA + 8, 8),
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
-      (wpA, 8) ] := by
+      (wpA, 8), (0x1800, 8) ] := by
   simp only [segs, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
     NativeProver.Transcript.length_digestBytes, NativeProver.Transcript.length_lanesBytes,
@@ -289,9 +291,38 @@ theorem stackOk_dm (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x700000
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
+/-- Every runtime function and its GOT slot are at `0x1800`. -/
+theorem got_labels : ∀ l ∈ runtimeSyms, labelAddr (gotLabel l) = 0x1800 ∧ labelAddr l = 0x1800 := by
+  decide
+
+theorem gotAddr_eq {l : Label} (hl : l ∈ runtimeSyms) : gotAddr l = 0x1800#64 := by
+  rw [gotAddr, Kraken.Labels.label!_of_label? (a := labelAddr (gotLabel l)) rfl,
+    (got_labels l hl).1]
+  rfl
+
+theorem label_eq {l : Label} (hl : l ∈ runtimeSyms) : Kraken.label! l = 0x1800 :=
+  (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans (got_labels l hl).2
+
+/-- The runtime's GOT slots hold its functions: the word at `0x1800`. -/
+theorem gotSlots : GotSlots σ1 dm :=
+  ⟨fun l hl ↦ by
+    rw [gotAddr_eq hl, label_eq hl]
+    exact ⟨wordIdx 40 rfl rfl, by unfold NoWrap; decide, fun _ _ h ↦ h⟩, fun _ hb ↦ nomatch hb⟩
+
+/-- The GOT is off the stack below `0x70000000`. -/
+theorem gotOffStack (m : MachineData) (hr : rspOf m = 0x70000000#64) {n : Nat}
+    (hn : n ≤ stackBytes) : GotOffStack m n := fun _ hl i hi h ↦ by
+  rw [gotAddr_eq hl] at h
+  change ((0x1800#64 + BitVec.ofNat 64 i) - (rspOf m - BitVec.ofNat 64 n)).toNat < n + 8 at h
+  rw [hr] at h
+  have : n ≤ 4096 := hn
+  bv_omega
+
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
-  ⟨stackOk_dm m hd hr hn, trivial, ⟨fun _ hb ↦ by simp [σ1] at hb, List.Pairwise.nil⟩, fun _ _ h ↦ h⟩
+  ⟨stackOk_dm m hd hr hn, trivial,
+    ⟨fun _ hb ↦ by simp [σ1] at hb, List.Pairwise.nil, fun _ hb ↦ by simp [σ1] at hb⟩,
+    fun _ _ h ↦ h, hd ▸ gotSlots, gotOffStack m hr hn⟩
 
 theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by

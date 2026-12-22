@@ -325,21 +325,27 @@ theorem invFrame_of_apart {Inv : DataMem → Prop} {U : BitVec 64 → Prop}
 /-- **A dispatch of tasks on disjoint regions**: under the pool's contract for race-free jobs and
 the trampoline's contract (`JobSpec`, from the job's invariant `Inv`, which reads none of the tasks'
 regions, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
-published, the counter at `0`, the invariant holding and its stack apart from `J`, leaves memory as
-the tasks run in order leave it (`RegionsPost`). -/
-theorem regions_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
+in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves
+memory as the tasks run in order leave it (`RegionsPost`). -/
+theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
     {T w0 n : Nat} {job : Job} (hn : job.tasks = n) {f : Nat → DataMem → DataMem}
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
-    (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq) :
+    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq) :
     Spec (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
+      (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
+        TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (RegionsPost f n S) := by
   have he := regions_commute h
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (regions_confined h) hinv
-    (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob
+    (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
+    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

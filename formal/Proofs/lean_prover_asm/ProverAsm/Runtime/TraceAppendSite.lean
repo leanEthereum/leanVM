@@ -189,9 +189,9 @@ def appendJob [Kraken.Labels] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Jo
 theorem append_jobAt [Kraken.Labels] {k : RowKind} {d : DataMem} {p data vt : BitVec 64} {n : Nat}
     (h0 : data ≠ 0) (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
-    (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n) (hvt : AppendVtableAt k d vt) :
-    JobAt p (appendJob k data vt n) d :=
-  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2⟩
+    (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n) (hvt : AppendVtableAt k d vt)
+    (hnw : NoWrap vt (vtableCall + 8)) : JobAt p (appendJob k data vt n) d :=
+  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2, hnw⟩
 
 /-! ## The claims' effect -/
 
@@ -287,18 +287,23 @@ theorem appendBytes_of_tasksRun {k : RowKind} {chunkPtr : Nat → BitVec 64} {n 
 /-- **A table's `Rows::append` dispatch**: under the pool's contract for race-free jobs and the
 trampoline's contract (from the job's invariant `Inv`, which reads none of the rows the claims
 write, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
-published, the counter at `0`, the invariant holding and its stack apart from `J`, leaves the
+published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
+in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves the
 table's rows `pos 0` to `pos n` as their bytes (`AppendPost`), where the tasks' ranges follow each
 other and the rows are apart. `append_site_env` instantiates the invariant. -/
-theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
     {T w0 n : Nat} {k : RowKind} {data vt : BitVec 64} {chunkPtr : Nat → BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
-    (hjob : JobSpec S T (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
+    (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
       Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
+        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (AppendPost k chunkPtr bytes pos n S) := by
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
@@ -429,13 +434,17 @@ theorem appendInv_frame {k : RowKind} {L : AppendLayout} (hc : Consecutive L.pos
 /-- **A table's `Rows::append` dispatch, from its environment**: `append_site` with the job's
 invariant `AppendInv` (the environment in place, the rows mapped and apart from what the trampoline
 reads) and the job's bytes `AppendLayout.J`. -/
-theorem append_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
-    (hjob : JobSpec S T (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
+    (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
       (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
+        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S) :=
   append_site hd hc hr (appendInv_frame hc) hjob

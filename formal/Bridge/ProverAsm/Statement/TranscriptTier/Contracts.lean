@@ -120,7 +120,8 @@ def ObserveSpec [Host] : Prop :=
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
 structure the runtime's. -/
-def PsCallPre (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
+def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64)
+    (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
     (m : MachineData) : Prop :=
   RtPre rt n σ m ∧ ProverStateAt σ m.dmem ps sponge proof openings h ∧
@@ -131,7 +132,8 @@ def PsCallPre (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge :
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
 only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
 one or a new one that replaces it among the live blocks. -/
-def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
+def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64)
+    (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
   ∃ σ' pv, RtPost rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
@@ -152,7 +154,8 @@ def AddScalarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge
 
 /-- `add_scalar`'s postcondition: the state `observed`, the scalar's bytes appended to the proof
 (`addScalar_fs`, `addScalar_proof`). -/
-def AddScalarPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddScalarPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+    (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (m m' : MachineData) : Prop :=
   ProofGrown rt (addScalarStack S) σ (reg m .rdi) h (fun _ ↦ False) (observed sponge x)
     (proof ++ x.toBytes) openings m m'
@@ -180,7 +183,8 @@ def AddRootPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge :
 
 /-- `add_root`'s postcondition: the root's halves observed, its bytes appended to the proof
 (`addRoot_fs`, `addRoot_proof`). -/
-def AddRootPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddRootPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+    (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) (m m' : MachineData) : Prop :=
   ProofGrown rt (addRootStack S) σ (reg m .rdi) h (fun _ ↦ False) (rootObserved sponge root)
     (proof ++ digestBytes root) openings m m'
@@ -195,7 +199,8 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `into_proof(out, ps)`'s precondition: a call on the `ProverState` at RSI, which it consumes, and
 24 bytes at RDI for the result. -/
-def IntoProofPre (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+    (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
   PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
@@ -205,7 +210,7 @@ def IntoProofPre (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proo
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
 other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
 (`RtPost`). -/
-def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
+def IntoProofPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
   ∃ σ' v, RtPost rt n σ σ'

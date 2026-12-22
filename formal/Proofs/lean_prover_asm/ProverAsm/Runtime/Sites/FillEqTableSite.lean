@@ -27,7 +27,7 @@ it reads `high` and `low`, which no claim writes, so concurrent claims do not ra
 (`fill_confined`, `fill_raceFree`).
 
 The job's invariant (`FillInv`) is the environment's fifteen words, the three tables mapped, apart
-and not wrapping around, and the trampoline's 32-byte constant `.LCPI724_0`; the job's bytes
+and not wrapping around, and the trampoline's 32-byte constant `.LCPI759_0`; the job's bytes
 (`FillJ`) are those words, the tables and the constant. The invariant reads no byte that a claim
 writes (`fill_invFrame`).
 
@@ -55,7 +55,7 @@ def fillCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB9_10chunks_mutB18_NCNvNtB29_11multilinear13fill_eq_tables_0E0E0E0INtNtNtB1f_3ops8function6FnOnceTjjEE9call_once6vtableB29_"
 
 /-- The trampoline's 32-byte constant (`.rodata.cst32`), which it reads by `vmovdqa`. -/
-def fillConst : Label := ".LCPI724_0"
+def fillConst : Label := ".LCPI759_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def FillVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
@@ -150,8 +150,9 @@ theorem fill_jobAt [Kraken.Labels] {d : DataMem} {p vt : BitVec 64} {y : FillLay
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 y.data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 y.tasks)
-    (hvt : FillVtableAt d vt) : JobAt p (fillJob y vt) d :=
-  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2⟩
+    (hvt : FillVtableAt d vt) (hnw : NoWrap vt (vtableCall + 8)) :
+    JobAt p (fillJob y vt) d :=
+  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2, hnw⟩
 
 /-! ## The claims' effect -/
 
@@ -384,20 +385,25 @@ theorem fLo_tasks {y : FillLayout} (hok : FillOk y) : fLo y y.tasks = y.n := by
 
 /-- **`fill_eq_table`'s dispatch**: under the pool's contract for race-free jobs and the
 trampoline's contract, `drain`, entered with the job published, the counter at `0`, the job's
-invariant (`FillInv`) and its stack apart from the job's bytes, leaves the output's entries
+invariant (`FillInv`), the runtime's state and the workers' scratches in place, the job's bytes and
+its stack off them (`OffRt`), and its stack apart from the job's bytes, leaves the output's entries
 `fillEntry` (`FillPost`). -/
-theorem fill_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {vt : BitVec 64} (mul : BitVec 192 → BitVec 192 → BitVec 192) {y : FillLayout}
     (hok : FillOk y)
     (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec S T (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq) :
+    (hjob : JobSpec rt S T tbs off (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
+        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, FillJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p)
       (FillPost mul y S) := by
   have he := fill_commute mul hok hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (fill_confined mul hok hcell)
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (fill_confined mul hok hcell)
     (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_

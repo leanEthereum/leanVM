@@ -21,7 +21,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart.
 - `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
-- `RuntimeOk`: some runtime, stack budget and thread-local block for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
+- `RuntimeOk`: some runtime, stack budget, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
 - `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
 
