@@ -223,15 +223,15 @@ theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       hsg.step hP (n := 1) (by omega)
         (fun m hm p hp ↦ by
           obtain rfl : m = 0 := by omega
-          rw [hin1 p hp, u32Byte_mod32 _ (by exact hp)]
-          simp [csum])
+          rw [hin1 p hp, u32Byte_mod32 _ (by exact hp), csum_zero]
+          simp only [Nat.add_zero])
         fun p hp ↦ hout1 p (hp 0 (by decide))
     have hrbx1' : reg st1.data .rbx = sp + BitVec.ofNat 64 (8 * (s + 1)) := by
       rw [hrbx1, BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
         ← BitVec.ofNat_add, Nat.mul_succ]
     have hrbp1' : reg st1.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 (s + 1) % 2 ^ 32) := by
-      rw [hrbp1, Nat.mod_add_mod, pre_add tot seg j d0 s 1]
-      simp [csum]
+      rw [hrbp1, Nat.mod_add_mod, pre_add tot seg j d0 s 1, csum_succ, csum_zero, Nat.zero_add,
+        Nat.add_zero]
     have hsub : reg st.data .r12 - 8#64 = BitVec.ofNat 64 (8 * n) := by
       rw [hr12]
       apply BitVec.eq_of_toNat_eq

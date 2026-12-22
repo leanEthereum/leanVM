@@ -41,6 +41,15 @@ public section
 theorem csum_succ (c : Nat → Nat) (m : Nat) : csum c (m + 1) = csum c m + c m := by
   simp [csum, List.range_succ]
 
+theorem csum_zero (c : Nat → Nat) : csum c 0 = 0 := rfl
+
+/-- The running totals of four counts. -/
+theorem csum_four (c : Nat → Nat) (x : Nat) :
+    x + csum c 0 = x ∧ x + csum c 1 = x + c 0 ∧ x + csum c 2 = x + c 0 + c 1 ∧
+      x + csum c 3 = x + c 0 + c 1 + c 2 ∧ x + csum c 4 = x + c 0 + c 1 + c 2 + c 3 := by
+  simp only [csum_succ, csum_zero]
+  omega
+
 /-! ## `u32` arithmetic -/
 
 theorem trunc32_ofNat (a : Nat) :
@@ -285,10 +294,12 @@ theorem seg4_spec (hp : Placed code k) {st : MachineState}
   refine exec_at_ro (at_code hp b22_in_code (by decide)) p22.run hwf
     (fun _ h ↦ by rw [hx22] at h; cases h) hpc hm fun st' hm' hp' ↦ ?_
   rw [hx22] at hp'
-  let c : Nat → Nat := fun m ↦ wordOf st.data.dmem (A m) 4
+  obtain ⟨c, hcd⟩ : ∃ c : Nat → Nat, c = fun m ↦ wordOf st.data.dmem (A m) 4 := ⟨_, rfl⟩
+  rw [← hcd] at cont
   have hc : ∀ m < 4, env.load (m + 1) 0 4 = BitVec.ofNat 64 (c m) := fun m hm ↦ by
-    rw [load_eq_wordOf, BitVec.add_zero]
+    rw [load_eq_wordOf, BitVec.add_zero, hcd]
     interval_cases m <;> rfl
+  obtain ⟨s0, s1, s2, s3, s4⟩ := csum_four c x
   have v0 : (Sym.un .trunc .W32 (.reg .rbp)).eval env = BitVec.ofNat 64 ((x + c 0 * 0) % 2 ^ 32) := by
     show UnOp.apply .trunc .W32 (reg st.data .rbp) = _
     rw [hrbp, trunc32_ofNat, Nat.mul_zero, Nat.add_zero]
@@ -313,22 +324,18 @@ theorem seg4_spec (hp : Placed code k) {st : MachineState}
     show a + BitVec.ofInt 64 32 = a + 32#64
     rfl
   · refine (hm'.regs .rbp _ hrbp').trans ?_
-    rw [v4]
-    simp [csum, List.range_succ, c, Nat.add_assoc]
+    rw [v4, s4]
   · have hi : (p - A m).toNat < 4 := hp
     interval_cases m
     · rw [get?_written hm' (r := 1) (v := .un .trunc .W32 (.reg .rbp)) rfl
-        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v0, byteOf_mod32 _ hi]
-      simp [csum]
+        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v0, byteOf_mod32 _ hi, s0,
+        Nat.mul_zero, Nat.add_zero]
     · rw [get?_written hm' (r := 2) (v := sumS (.reg .rbp) 1) rfl
-        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v1, byteOf_mod32 _ hi]
-      simp [csum, c]
+        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v1, byteOf_mod32 _ hi, s1]
     · rw [get?_written hm' (r := 3) (v := sumS (sumS (.reg .rbp) 1) 2) rfl
-        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v2, byteOf_mod32 _ hi]
-      simp [csum, List.range_succ, c, Nat.add_assoc]
+        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v2, byteOf_mod32 _ hi, s2]
     · rw [get?_written hm' (r := 4) (v := sumS (sumS (sumS (.reg .rbp) 1) 2) 3) rfl
-        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v3, byteOf_mod32 _ hi]
-      simp [csum, List.range_succ, c, Nat.add_assoc]
+        (by rw [hmem]; intro i hi; simp [findWrite, hi]) hp, v3, byteOf_mod32 _ hi, s3]
   · refine hm'.get?_mem0_ro hwf fun ⟨w, hw', b, sz, hb, h1, h2⟩ ↦ ?_
     simp only [hmem, List.mem_cons, List.not_mem_nil, or_false] at hw'
     rcases hw' with rfl | rfl | rfl | rfl <;> simp only [env] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;>
