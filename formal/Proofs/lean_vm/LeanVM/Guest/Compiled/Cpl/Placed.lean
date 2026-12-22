@@ -18,9 +18,10 @@ public import LeanVM.Guest.Compiled.Placed.All
 
 Three walks read a placed function beside its core function. `chkBT` (the field `sound`): a run of the placed code
 satisfies the core body. `checkC` (`complete`): a run of the core body gives every cell one word. `modedB` (`moded`):
-each cell is written before it is read, for the executor. Two have a form made for the kernel, and
-what it accepts the walk accepts: `chkBT` on places read in windows (`Check/Sound/PiecesSound.lean`), `wL` for `modedB`
-(`Check/Moded/`). `checkC` has one form (`Check/Complete/`).
+each cell is written before it is read, for the executor. The kernel evaluates `chkBT` on places read in windows
+(`Check/Sound/PiecesSound.lean`), and `wL` for `modedB` (`Check/Moded/`): what they accept, the walk accepts. The field
+`complete` asks for what `checkC` proves (`CheckC.Checked`): one evaluation gives it (`CheckC.checked_of_check`), or for
+a long function the pieces of its walk (`CheckC.check_of`).
 
 `W0` is the guest's world (`guestWorld`) on the memory of one word, its placed functions the generated data: the
 completeness instance's frame words are chosen on it, once for every memory (`FnConds.frame` chooses them before the
@@ -46,7 +47,8 @@ class GuestChecks : Prop where
   sound : ∀ i < core_count%, ∃ shared, (∀ p ∈ shared, p ∈ (tablesEnd outsG).shared) ∧
     CheckT.SoundFn loopsG sigsG shared (placedG i).locs (guestTraced.getD i default).core
       (guestTraced.getD i default).rets (placedG i).fn.body
-  /-- The placed body computes the core body, for completeness: `checkC`, and the temporaries' cells apart. -/
+  /-- The placed body computes the core body, for completeness: the walk accepts it (`CheckC.Checked`), and the
+  temporaries' cells are apart. -/
   complete : ∀ i < core_count%, Complete.CplChecked loopsG (tablesEnd outsG) (guestTraced.getD i default) (placedG i)
   /-- The calling convention's cells and one value of the frame runs a cell (`ConventionCells`), the placed statements
   aligned with the core ones, the path maxima and the arms of the budget's tables, the places the decoder's row, within

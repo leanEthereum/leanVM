@@ -17,15 +17,11 @@ set_option maxRecDepth 20000
 namespace LeanVMTests.Compiler.Check.Walks
 
 open LeanVM LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled.Cpl
-open Functions (n one self1 self2 ret base places add mul rt xo mu st ld)
+open Functions (n one self1 self2 ret base table add mul rt xo mu st ld)
 
 /-- Function `9` with this body, its trace empty. -/
 def fn (body : List Stmt) : TracedFn :=
   { core := ⟨9, [n 2, n 3], body⟩, trace := #[], rets := 1, loop := (false, none) }
-
-/-- The places `l` as a packed table. -/
-noncomputable def table (l : List (Nat × Loc)) : PlaceTable :=
-  .ofRow 1 ((List.range 40).map fun i => packLoc (places l (n i)))
 
 /-! ## Modedness -/
 

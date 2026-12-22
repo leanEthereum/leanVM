@@ -6,7 +6,7 @@ import LeanVM.Core.Word
 
 Every line is evaluated by the kernel. Each group has a function accepted, then the same with one thing wrong. A verdict
 is given with three tables of instructions, the function's own, an empty one and a false one, and is `none` if they
-differ: the table changes no verdict here.
+differ. "The table read" has a function whose verdict the table changes.
 
 Function `9` has the parameters `2` and `3`, in the cells `2` and `3`, and returns one word, in the cell `4`. The cell
 `5` holds `1`, the cell `7` the frame's own pointer.
@@ -65,9 +65,13 @@ def empty : Tabs := ⟨.leaf 0, .leaf 0⟩
 /-- Every cell holds the constant `1`. -/
 def wrong : Tabs := ⟨codes fun _ => 9, .leaf 0⟩
 
-/-- The verdict on function `9`, of parameters `2` and `3`, if it is the same with each table. -/
+/-- The verdict on function `9`, of parameters `2` and `3`, with the table `tb`. -/
+noncomputable def verdictBy (l : List (Nat × Loc)) (body : List Stmt) (pb : List PStmt) (size : Nat) (tb : Tabs) :
+    Bool := checkC { P := table l, tb } ⟨9, [n 2, n 3], body⟩ ⟨9, pb, size⟩
+
+/-- The verdict if it is the same with each table. -/
 noncomputable def verdict (l : List (Nat × Loc)) (body : List Stmt) (pb : List PStmt) (size : Nat) : Option Bool :=
-  let r tb := checkC { P := table l, tb } ⟨9, [n 2, n 3], body⟩ ⟨9, pb, size⟩
+  let r := verdictBy l body pb size
   bif r (own (blockOps pb 0)) == r empty && r empty == r wrong then some (r empty) else none
 
 /-! ## The functions -/
@@ -197,6 +201,22 @@ example : ck [(11, .cell 20)] [load 10 2 3, load 11 3 3, mul 9 10 11, rt]
 /-- The wrong offset, the wrong pointer. -/
 example : ck [] [load 10 2 3, mul 9 10 2, rt] [ld 2 4 20, mu 20 2 4, ret] = some false := by decide +kernel
 example : ck [] [load 10 2 3, mul 9 10 2, rt] [ld 3 3 20, mu 20 2 4, ret] = some false := by decide +kernel
+
+/-! ## The table read
+
+The cell `20` gets its word from a call. The load `11` asserts it, by an instruction on a written cell, which the walk
+does not list, and the load `12` repeats `11` without an instruction: only the table says what the cell holds. -/
+
+noncomputable def again (tb : Tabs) : Bool :=
+  verdictBy ([(11, .cell 20), (12, .cell 20)] ++ base)
+    [.call 11 [n 2] [n 10], load 11 2 3, load 12 2 3, eq 10 11, mul 9 10 12, rt]
+    [one, self1, self2, .call [] ⟨11, 26, 27, 5, [2], [20], none, false⟩, ld 2 3 20, mu 20 20 4, ret] 40 tb
+
+example : again (own [.deref 2 3 20 .cell]) = true := by decide +kernel
+/-- An empty table, a false one, the load at another offset. -/
+example : again empty = false := by decide +kernel
+example : again wrong = false := by decide +kernel
+example : again (own [.deref 2 4 20 .cell]) = false := by decide +kernel
 
 /-! ## Shifted places
 
