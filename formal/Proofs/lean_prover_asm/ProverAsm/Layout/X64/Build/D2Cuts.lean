@@ -15,10 +15,10 @@ D2 runs from `c1038` (`.LBB325_164`, `split_stack`'s placements' end, `Build.S2B
 task count by a 64- or 32-bit `div`, 1198 and 1207); else it publishes the job in the pool, wakes the workers (1227
 to 1256), calls `drain` (1107) and joins (1108 to 1171), as D1 does.
 
-Its cuts have the placements' regions (`rsB rsWin`, 0 to 23: the dispatch's, the output and input words, `.LCPI325_1`,
-the windows). The wake loop's worker `t + 1` (region 24, ghost 88) and parked worker's parker word (region 25,
-ghost 91) are D1's (`Build.D1Cuts`), as are its ghosts 89, 90 and 92. Ghosts from 230: the inline loop's task
-(230), a `div`'s quotient and remainder (231, 232).
+Its cuts have the placements' regions (`rsB rsWin`, 0 to `rD + 3`: the dispatch's, the output and input words,
+`.LCPI325_1`, the windows). The wake loop's worker `t + 1` (region `rD + 4`, ghost 88) and parked worker's parker word
+(region `rD + 5`, ghost 91) are D1's (`Build.D1Cuts`), as are its ghosts 89, 90 and 92. Ghosts from 230: the inline
+loop's task (230), a `div`'s quotient and remainder (231, 232).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -55,18 +55,19 @@ def wJoin2 : List Write := ovr wT2 ([⟨0, 168, 4, .lit 0⟩] ++ wJoin.filter fu
 
 /-! ## The cuts -/
 
-/-- A cut of D2: directive, regions past 23, registers, words, those regions born and read-only, aliases, dirty
+/-- A cut of D2: directive, regions past `rD + 3`, registers, words, those regions born and read-only, aliases, dirty
 ranges, `ret`. -/
 def cutD2 (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (born ro : List Nat := []) (al : List (Sym × Nat × Int) := []) (dirty : List (Nat × Nat × Nat) := [])
     (ret : Nat := 0) : Cut2 :=
-  cutB i (rsWin ++ xs) regs words (born := [23] ++ born) (ro := [22] ++ ro) (dirty := [(23, 0, 3360)] ++ dirty)
+  cutB i (rsWin ++ xs) regs words (born := [rD + 3] ++ born) (ro := [rD + 2] ++ ro)
+    (dirty := [(rD + 3, 0, 3360)] ++ dirty)
     (al := alC ++ al) (ret := ret)
 
 /-- **The inline loop's head** (`.LBB325_193`, 1186) at task `t` (ghost 230): RBX the task count, R14 the job's
 pair, RBP `memset`, R12 the output words. -/
 def cMS : Cut2 :=
-  cutD2 1186 [] [(.rbx, tasks2), (.r14, .ptr 0 2200), (.r15, .var 230), (.rbp, .label "memset"), (.r12, .ptr 20 0)]
+  cutD2 1186 [] [(.rbx, tasks2), (.r14, .ptr 0 2200), (.r15, .var 230), (.rbp, .label "memset"), (.r12, .ptr rD 0)]
     wT2 (ret := 1226)
 
 /-- **After a chunk's `memset`** (1226). -/
@@ -82,17 +83,17 @@ def cJ2 : Cut2 := cutD2 1108 [] [(.rbp, .var 83)] wJoin2
 def regsW2 : List (Reg64 × Sym) :=
   [(.rbx, .var 90), (.r12, .var 89), (.r15, .label "syscall"), (.rbp, .var 83), (.r14, .var 86)]
 
-/-- Worker `t + 1` at the counter (region 24). -/
-def alW2 : List (Sym × Nat × Int) := [(.bin .add .W64 (.var 86) (.var 89), 24, -24)]
+/-- Worker `t + 1` at the counter (region `rD + 4`). -/
+def alW2 : List (Sym × Nat × Int) := [(.bin .add .W64 (.var 86) (.var 89), rD + 4, -24)]
 
-/-- **The wake loop's head** (`.LBB325_201`, 1237): worker `t + 1` (region 24). -/
-def cWH2 : Cut2 := cutD2 1237 [(88, 24)] regsW2 wPub2 (born := [24]) (ro := [24]) (al := alW2)
+/-- **The wake loop's head** (`.LBB325_201`, 1237): worker `t + 1` (region `rD + 4`). -/
+def cWH2 : Cut2 := cutD2 1237 [(88, 24)] regsW2 wPub2 (born := [rD + 4]) (ro := [rD + 4]) (al := alW2)
 
-/-- **A parked started worker** (1245): RSI its thread's handle (ghost 92), its parker word (region 25, outer memory,
-written). -/
+/-- **A parked started worker** (1245): RSI its thread's handle (ghost 92), its parker word (region `rD + 5`, outer
+memory, written). -/
 def cWP2 : Cut2 :=
-  cutD2 1245 [(88, 24), (91, 4)] (regsW2 ++ [(.rsi, .var 92)]) wPub2 (born := [24, 25]) (ro := [24])
-    (al := alW2 ++ [(.var 92, 25, -40)]) (dirty := [(25, 0, 4)]) (ret := 1256)
+  cutD2 1245 [(88, 24), (91, 4)] (regsW2 ++ [(.rsi, .var 92)]) wPub2 (born := [rD + 4, rD + 5]) (ro := [rD + 4])
+    (al := alW2 ++ [(.var 92, rD + 5, -40)]) (dirty := [(rD + 5, 0, 4)]) (ret := 1256)
 
 /-- **After the futex wake** (1256). -/
 def cWF2 : Cut2 := cutD2 1256 [] regsW2 wPub2
@@ -100,7 +101,7 @@ def cWF2 : Cut2 := cutD2 1256 [] regsW2 wPub2
 /-- **S3's start** (`.LBB325_250`, 1552), as D2 leaves it: R12 the output words, `IN_TASK` set, the `Pool` between
 two dispatches. -/
 def c1552 : Cut2 :=
-  cutD2 1552 [] [(.r12, .ptr 20 0)] ((ovr wT2 wPool).filter fun w => w.r != 0 || w.off != 168)
+  cutD2 1552 [] [(.r12, .ptr rD 0)] ((ovr wT2 wPool).filter fun w => w.r != 0 || w.off != 168)
 
 /-! ## The walks' targets -/
 
@@ -149,7 +150,8 @@ def tgtJ2 : Nat → Option EdgeB
 def tgtWH2 : Nat → Option EdgeB
   | 1104 => some { B := cS2 }
   | 1237 => some eWW2
-  | 1245 => some { B := cWP2, extra := fun _ => [(92, .load 24 0 8), (91, .bin .add .W64 (.load 24 0 8) (.lit 40))] }
+  | 1245 => some { B := cWP2, extra := fun _ =>
+      [(92, .load (rD + 4) 0 8), (91, .bin .add .W64 (.load (rD + 4) 0 8) (.lit 40))] }
   | _ => none
 
 def tgtWP2 : Nat → Option EdgeB
