@@ -89,20 +89,29 @@ theorem ok_of_sub (h : Sub s t) (ht : t.Ok) : s.Ok :=
 
 /-! ### The serial side -/
 
-theorem counts_linkTo (m : Mem T) (x y : Nat) : Store.Counts m (m.linkTo x y) := by
+/-- The counts a serial step keeps: every cell's and the highest (`Store.Counts` but the links,
+which a link adds to). -/
+def CountKeep (m m' : Mem T) : Prop :=
+  (∀ i, (m'.cells i).count = (m.cells i).count) ∧ m'.counts = m.counts
+
+theorem CountKeep.trans {m1 m2 m3 : Mem T} (h1 : CountKeep m1 m2) (h2 : CountKeep m2 m3) :
+    CountKeep m1 m3 :=
+  ⟨fun i ↦ (h2.1 i).trans (h1.1 i), h2.2.trans h1.2⟩
+
+theorem countKeep_linkTo (m : Mem T) (x y : Nat) : CountKeep m (m.linkTo x y) := by
   refine ⟨fun k ↦ ?_, ?_⟩
   · rw [Mem.linkTo_cells]; split <;> simp_all
   · unfold Mem.linkTo; dsimp only; split <;> exact Store.counts_ensure m x
 
-theorem counts_derefCell {m m' : Mem T} {a b : Nat} (h : m.derefCell a b = .ok m') :
-    Store.Counts m m' := by
+theorem countKeep_derefCell {m m' : Mem T} {a b : Nat} (h : m.derefCell a b = .ok m') :
+    CountKeep m m' := by
   unfold Mem.derefCell at h
   split at h
-  · exact Store.counts_put h
+  · exact ⟨(Store.counts_put h).1, (Store.counts_put h).2.1⟩
   · split at h
-    · exact Store.counts_put h
+    · exact ⟨(Store.counts_put h).1, (Store.counts_put h).2.1⟩
     · cases h
-      exact (counts_linkTo m a b).trans (counts_linkTo _ b a)
+      exact (countKeep_linkTo m a b).trans (countKeep_linkTo _ b a)
 
 theorem reads_derefCell {m m' : Mem T} {a b : Nat} (h : m.derefCell a b = .ok m') :
     m'.unwrittenReads = m.unwrittenReads := by
@@ -254,63 +263,14 @@ theorem held_link (hσ : MemRel u σ) (hσ' : MemRel u' σ') (hs : Models σ s)
 
 end Spec
 
-theorem links_store {m : Mem T} {c : Nat} {v : E} {p : Bool × Mem T} (h : m.store c v = .ok p) :
-    p.2.links = m.links := by
-  rw [Execute.store_eq] at h
-  split at h
-  · cases h
-  · cases h
-    simp
-
-theorem links_spreadTo {v : E} : ∀ {ps : List Nat} {p q : List Nat × Mem T},
-    Mem.spreadTo v ps p = .ok q → ∀ j k, k ∈ q.2.links j → k ∈ p.2.links j
-  | [], p, q, h => by cases h; exact fun _ _ ↦ id
-  | c :: ps, (todo, m), q, h => by
-    simp only [Mem.spreadTo, bind, Except.bind] at h
-    split at h
-    · cases h
-    · rename_i r hr
-      intro j k hk
-      have := links_spreadTo h j k hk
-      rwa [links_store hr] at this
-
-theorem links_spreadLoop {v : E} : ∀ {n : Nat} {todo : List Nat} {m m' : Mem T},
-    Mem.spreadLoop v n todo m = .ok m' → ∀ j k, k ∈ m'.links j → k ∈ m.links j
-  | 0, _, _, _, h => by cases h; exact fun _ _ ↦ id
-  | _ + 1, [], _, _, h => by cases h; exact fun _ _ ↦ id
-  | n + 1, c :: todo, m, m', h => by
-    simp only [Mem.spreadLoop, bind, Except.bind] at h
-    split at h
-    · cases h
-    · rename_i r hr
-      intro j k hk
-      have := links_spreadTo hr j k (links_spreadLoop h j k hk)
-      simp only [Mem.links_setLinks] at this
-      split at this
-      · cases this
-      · exact this
-
-theorem links_put {m m' : Mem T} {c : Nat} {v : E} (h : m.put c v = .ok m') :
-    ∀ j k, k ∈ m'.links j → k ∈ m.links j := by
-  simp only [Mem.put, bind, Except.bind] at h
-  split at h
-  · cases h
-  · rename_i q hq
-    intro j k hk
-    split at h
-    · have := links_spreadLoop h j k hk
-      rwa [links_store hq] at this
-    · cases h
-      rwa [links_store hq] at hk
-
 /-- The serial `deref_cell` adds at most its own link. -/
 theorem links_derefCell {m m' : Mem T} {a b : Nat} (h : m.derefCell a b = .ok m') {j k : Nat}
     (hk : k ∈ m'.links j) : k ∈ m.links j ∨ (j = a ∧ k = b) ∨ (j = b ∧ k = a) := by
   unfold Mem.derefCell at h
   split at h
-  · exact .inl (links_put h j k hk)
+  · exact .inl ((Store.counts_put h).2.2 j k hk)
   · split at h
-    · exact .inl (links_put h j k hk)
+    · exact .inl ((Store.counts_put h).2.2 j k hk)
     · cases h
       exact Execute.Mem.mem_link_links.1 hk
 
@@ -673,7 +633,7 @@ theorem sim_link {z0 w : SegMem T} {a b : Nat} (h : SegSim ctx u z0)
   have hsub' := sub_add_link hsubw hR hab
   obtain ⟨u', σ', hu', hσ', hg, hs'⟩ := serial_derefCell hσ hs hsub' hR
   have hle : s.Le (s.add (.link a b)) := le_add s _
-  have hck := counts_derefCell hu'
+  have hck := countKeep_derefCell hu'
   have hnw : ∀ k, (k = a ∨ k = b) → (z0.view k).state ≠ .written := by
     rintro k (rfl | rfl)
     · exact hwa
@@ -1066,10 +1026,10 @@ theorem sim_derefCell {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTa
   swap
   · refine .inl (.inr (.inl fun hp' ↦ hp ?_))
     split at hp'
-    · obtain ⟨X, hX⟩ := (SegMem.wrote_put z hcl b _).1.events
+    · obtain ⟨X, hX, -⟩ := (SegMem.wrote_put z hcl b _).1.events
       exact List.IsPrefix.trans ⟨X, hX.symm⟩ hp'
     · split at hp'
-      · obtain ⟨X, hX⟩ := (SegMem.wrote_put z hcl a _).1.events
+      · obtain ⟨X, hX, -⟩ := (SegMem.wrote_put z hcl a _).1.events
         exact List.IsPrefix.trans ⟨X, hX.symm⟩ hp'
       · rwa [(link_events z a b).1] at hp'
   have hev : (!(y.own a && y.own b)) = true →
