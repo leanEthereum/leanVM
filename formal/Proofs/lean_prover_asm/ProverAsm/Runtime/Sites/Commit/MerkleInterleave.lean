@@ -3,7 +3,7 @@ module
 public import ProverAsm.Runtime.Sites.Commit.Merkle
 
 /-!
-# The Merkle builder's concurrent absorbs, as atomic steps
+# The Merkle builder's absorbs, as atomic steps
 
 The deep pass's tasks absorb their blocks concurrently (`Commit/Merkle.lean`). An absorb is a
 sequence of atomic steps (`AbsorbPc`, `absorbStep`), cut where `Builder.absorb` and `complete` touch
@@ -18,22 +18,12 @@ memory another task can see:
   other arrivals wrote.
 
 The claim (`Progress::claim`) is not a step: the model's builder has no block flags, and the claims'
-`swap`s only assert distinct blocks, which the start states give.
+`swap`s only assert distinct blocks, which the dispatch's tiling gives.
 
-**The memory-model assumption (DRF-SC).** An execution of the concurrent absorbs is a run of these
-steps one at a time on one store, in some interleaving that keeps each task's steps in order
-(`runTrace`). It holds because the absorbs are data-race-free under the C++/Rust memory model: a
-node's write precedes its task's arrival (program order), the arrival's `AcqRel` `fetch_add`
-precedes the unit's last arrival in the counter's modification order, so it happens before the last
-arrival's climb, which alone reads it; every other pair of node accesses is to different nodes. A
-data-race-free program has only sequentially consistent executions, and steps that touch no node or
-counter another step touches concurrently may be taken as atomic.
-
-A one-task trace is `Builder.absorb` (`runAbsorb_start`), and the blocks' tasks run one after the
-other are `absorbAll` (`runTrace_sequential`), so every sequential order is an allowed interleaving.
-`AbsorbsLinearize` states the converse, the linearization: every allowed interleaving that runs every
-task to its end leaves the builder as `absorbAll` over some permutation of the blocks. With it, the
-tree is `buildTreeM`'s whatever the interleaving (`interleaved_finish`, from `absorbAll_finish`).
+`runTrace` runs the steps of the tasks a list names, one at a time on one store. A task's steps
+alone are `Builder.absorb` (`runAbsorb_start`), and the blocks' tasks one after the other are
+`absorbAll` (`runTrace_sequential`). `MerkleInterleave/Linearize.lean` proves every interleaving the
+same as the sequential run.
 -/
 
 namespace ProverAsm.Runtime
@@ -153,11 +143,6 @@ theorem runTrace_replicate (i : Nat) : ∀ (k : Nat) (pcs : Nat → AbsorbPc) (s
     · simp [h]
     · simp [h]
 
-/-- The blocks' tasks: task `k` absorbs block `k`, its rows at leaf `k · 2^b`; the others have
-nothing to do. -/
-def startPcs (b : Nat) (rows : Nat → List (List UInt8)) (blocks : List Nat) : Nat → AbsorbPc :=
-  fun k ↦ if k ∈ blocks then .start (k * 2 ^ b) (rows k) else .done
-
 /-- **The blocks' tasks one after the other are `absorbAll`**: 130 steps of each block of `l` in
 turn, the blocks distinct. Every sequential order is an allowed interleaving. -/
 theorem runTrace_sequential (b : Nat) (rows : Nat → List (List UInt8)) :
@@ -173,40 +158,6 @@ theorem runTrace_sequential (b : Nat) (rows : Nat → List (List UInt8)) :
     have hne : k' ≠ k := fun e ↦ (List.nodup_cons.mp hnd).1 (e ▸ hk')
     simp only [ite_eq_right hne]
     exact hpcs k' (List.mem_cons_of_mem _ hk')
-
-/-- **The linearization of the concurrent absorbs**: every allowed interleaving of the tasks of the
-`N` blocks from `st0` that runs every task to its end leaves the store as `absorbAll` over some
-permutation of the blocks. -/
-def AbsorbsLinearize (b : Nat) (rows : Nat → List (List UInt8)) (N : Nat) (st0 : Builder) : Prop :=
-  ∀ tr : List Nat, (∀ k, (runTrace π tr (startPcs b rows (List.range N)) st0).2 k = .done) →
-    ∃ order : List Nat, order.Perm (List.range N) ∧
-      (runTrace π tr (startPcs b rows (List.range N)) st0).1 = absorbAll π b rows order st0
-
-/-- **The tree is `buildTreeM`'s whatever the interleaving**, given the linearization: every allowed
-interleaving that runs every block's task to its end leaves a builder whose `finish` returns
-`buildTreeM`'s root and nodes. The conditions on the tree and the blocks are `absorbAll_finish`'s. -/
-theorem interleaved_finish {h b lanes : Nat} (rowWords dataWords leafWords : Nat)
-    (rows : Nat → List (List UInt8)) (word : Word) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    (hh : h ≤ 62) (hb : b ≤ h) (hcut : cutFrom ≤ 2 ^ h → cutLevels ≤ b)
-    (hrows : ∀ k, (rows k).length = 2 ^ b)
-    (hleaf : ∀ k < 2 ^ (h - b), ∀ i < 2 ^ b,
-      (LeafHasher.new (8 * rowWords) (8 * dataWords) (8 * leafWords)).hash π ((rows k).getD i []) =
-        specNode π word 0 (k * 2 ^ b + i))
-    (hlin : AbsorbsLinearize π b rows (2 ^ (h - b))
-      (Builder.new (2 ^ h) rowWords dataWords leafWords lanes))
-    (tr : List Nat)
-    (hdone : ∀ k, (runTrace π tr (startPcs b rows (List.range (2 ^ (h - b))))
-      (Builder.new (2 ^ h) rowWords dataWords leafWords lanes)).2 k = .done) :
-    ∃ t, (runTrace π tr (startPcs b rows (List.range (2 ^ (h - b))))
-        (Builder.new (2 ^ h) rowWords dataWords leafWords lanes)).1.finish = some t ∧
-      t.root = (Id.run (buildTreeM (m := Id) π h word)).root ∧
-      ∀ j i, (Builder.new (2 ^ h) rowWords dataWords leafWords lanes).cut ≤ j → j ≤ h →
-        i < 2 ^ (h - j) →
-        t.node j i = ((Id.run (buildTreeM (m := Id) π h word)).levels.getD j #[]).getD i default := by
-  obtain ⟨order, hperm, he⟩ := hlin tr hdone
-  rw [he]
-  exact absorbAll_finish (π := π) rowWords dataWords leafWords rows order word hl0 hl hh hb hcut
-    hperm hrows fun k hk i hi ↦ hleaf k (List.mem_range.mp (hperm.subset hk)) i hi
 
 end
 
