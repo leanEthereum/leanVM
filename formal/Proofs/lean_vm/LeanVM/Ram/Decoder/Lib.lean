@@ -309,6 +309,21 @@ theorem sphincsOfCells_eq (cells : List E) : Node.LeanSphincsClaim.ofCells cells
 ram_rewrite xmssOfCells_eq
 ram_rewrite sphincsOfCells_eq
 
+/-- **A leanPCS statement of cells**, their bytes read once (`pcsOfCells_eq`): their first `40`
+bytes. -/
+def pcsOfCells (cells : List E) : LeanPcs.Statement :=
+  vec40Of (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray 40 0 0
+
+theorem pcsOfCells_eq (cells : List E) : Node.pcsStatementOfCells cells = pcsOfCells cells := by
+  refine Vector.ext fun i hi ↦ ?_
+  have h := getD_cellsBytesRange (cells := cells) (a := 0) (b := 40) (i := i) (by omega)
+  rw [Nat.zero_add] at h
+  simp only [Node.pcsStatementOfCells, Node.bytesVector, pcsOfCells, vec40Of, Vector.getElem_ofFn,
+    List.getD_toArray, hi, ↓reduceIte, Nat.zero_add]
+  exact h
+
+ram_rewrite pcsOfCells_eq
+
 /-! ## A statement's claims from their five cells (`Guest/ClaimCells.lean`), the bytes read once -/
 
 /-- A claim's five cells' `80` bytes, as an array. -/
