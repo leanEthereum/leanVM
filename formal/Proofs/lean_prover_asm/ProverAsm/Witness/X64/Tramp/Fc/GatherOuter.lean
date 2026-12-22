@@ -250,7 +250,7 @@ variable [Host] {k : Nat}
 
 omit [Host] in
 /-- A byte of lane `l`'s cell of input `i` is in no other lane's cell. -/
-theorem cell_not_region {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64) {l l0 i b : Nat}
+public theorem cell_not_region {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64) {l l0 i b : Nat}
     (hl : l < l0) (hi : i < 512) (hb : b < 8) :
     ¬ GRegion inp l0 (inp + BitVec.ofNat 64 (8 * (25 * i + l) + b)) := by
   rintro ⟨l', hl1, hl2, i', hi', hin⟩
@@ -259,7 +259,7 @@ theorem cell_not_region {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64) {
   omega
 
 omit [Host] in
-theorem region_inp {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64) {l : Nat} {p : BitVec 64}
+public theorem region_inp {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64) {l : Nat} {p : BitVec 64}
     (h : GRegion inp l p) : InRange inp 102400 p := by
   obtain ⟨l', -, hl2, i, hi, hin⟩ := h
   rw [inRange_iff (by rw [toNat_off (n := 102400) hw (by omega)]; omega),
