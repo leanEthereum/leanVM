@@ -36,6 +36,7 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (VerifierProgram dsObserve powOk challengeOf)
+open LeanVM.Guest.Core (Reader)
 
 /-- A fold round's words: `c0`, `c2`, then its nonce when the level grinds. -/
 def roundWords (bits : ℕ) (r : E × E × E) : List E :=
@@ -129,6 +130,26 @@ theorem length_foldRun {bits : ℕ} :
   | r :: rest, _, _, _, h => by
     obtain ⟨c, S', t, -, ht, rfl⟩ := foldRun_cons_eq_some h
     simp [length_foldRun ht]
+
+/-! ## `plain_round` on an honest memory -/
+
+variable {rd : Reader}
+
+/-- `plain_round`'s meaning on an honest memory: the two words at the cursor, the capacity of `S`
+at `fs0` and a run of the state after the squeeze at `p`. -/
+theorem meaningPlainRound_of {fs0 cur claim p c0 c2 : E} {S : KeccakState}
+    (hcur : ReadsAt rd cur [c0, c2]) (hfs : PtrAt rd fs0 S)
+    (hp : StateAt rd p ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state) :
+    MeaningPlainRound rd [fs0, cur, claim]
+      [p, cur * gen ^ 2,
+        c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
+          (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2),
+        ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1] := by
+  have e := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
+  refine ⟨c0, c2, hcur, capOf S, hfs.capAt, ?_⟩
+  dsimp only
+  rw [e]
+  exact ⟨p, hp, rfl⟩
 
 /-! ## The verifier's programs -/
 
