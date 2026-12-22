@@ -44,29 +44,6 @@ def P0 (S : Nat) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Pr
 def PAt (S : Nat) (m0 : MachineData) (x y : E) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => P0 S m0 g d ∧ Limbs x y g ∧ ∀ j < n, ProdOk g j
 
-/-- A word's value from its eight bytes. -/
-theorem ofNat_toNat (u : UInt64) : BitVec.ofNat 64 u.toNat = u.toBitVec := by
-  apply BitVec.eq_of_toNat_eq
-  simp
-
-/-- **The environment's load of a word's bytes** is the word. -/
-theorem load_of_bytes {env : Env} {r off : Nat} {x : BitVec 64}
-    (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i) = some (byteOf x i)) :
-    env.load r off 8 = x := by
-  unfold Env.load
-  have hl : ((List.range 8).map fun i => (env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i))).getD 0) =
-      (List.range 8).map (byteOf x) := by
-    apply List.map_congr_left
-    intro i hi
-    rw [BitVec.ofNat_add, ← BitVec.add_assoc, h i (List.mem_range.mp hi)]
-    rfl
-  rw [hl]
-  have := ofBytes_byteOf x 0 8
-  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
-  rw [this]
-  apply BitVec.eq_of_toNat_eq
-  simp [Nat.mod_eq_of_lt x.isLt]
-
 /-- A product's ghosts outside the call's results are the leaf's. -/
 theorem gC_old [Kraken.Labels] {res : List (Reg64 × Nat)} {env : Env} {d : MachineData} {j : Nat}
     (hj : (exOf res []).contains j = false) : gC [] res [] env d j = env.vars j :=
@@ -92,14 +69,6 @@ theorem prodOk_new [Host] {Sc : Nat} {g' : Nat → BitVec 64} {j : Nat} {d1 d2 :
     (hq : ClmulPost Sc d1 d2) (hlo : g' (24 + 2 * j) = reg d2 .rax) (hhi : g' (25 + 2 * j) = reg d2 .rdx)
     (ha : reg d1 .rdi = opA g' j) (hb : reg d1 .rsi = opB g' j) : ProdOk g' j :=
   ⟨hlo.trans (hq.2.1.trans (by rw [ha, hb])), hhi.trans (hq.2.2.1.trans (by rw [ha, hb]))⟩
-
-/-- **A limb's load**: limb `j` of the `E` at region `r`'s base. -/
-theorem load_limb {env : Env} {r : Nat} {a : BitVec 64} {x : E} (hb : env.base r = a)
-    (hx : EsAt env.mem0 a [x]) (j : Fin 3) : env.load r (8 * j.val) 8 = (x.limb j).lane.toBitVec := by
-  rw [← ofNat_toNat]
-  refine load_of_bytes fun i hi => ?_
-  rw [hb]
-  exact bytes_of_usizeAt (esAt_limb hx j) i hi
 
 /-- The limbs, with ghosts 18 to 23 unchanged. -/
 theorem limbs_of {x y : E} {g g' : Nat → BitVec 64} (h : ∀ i, 18 ≤ i → i < 24 → g' i = g i)

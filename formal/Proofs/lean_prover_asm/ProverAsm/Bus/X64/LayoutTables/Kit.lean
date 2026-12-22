@@ -13,8 +13,9 @@ public import Bridge.ProverAsm.Statement.Bus.Layout
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, the
 bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), tables a callee's
-frame leaves alone (`tablesAt_below`), an `E`'s limbs in memory (`esAt_limb`, `esAt_of_limbs`),
-and the runtime's state along a function that allocates (`RtAt`, `NewBlk`), on the runtime
+frame leaves alone (`tablesAt_below`), an `E`'s limbs in memory (`esAt_limb`, `esAt_of_limbs`), a limb
+a walk loads (`load_limb`) or stores (`limb_at`), and the runtime's state along a function that
+allocates (`RtAt`, `NewBlk`), on the runtime
 statement whose live blocks are mapped and whose GOT slots are the runtime's (`GotSlots`). The
 generic lemmas are those of `ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime
 statement; both should move to one shared module, with lane B's `WordAt.byte`
@@ -267,6 +268,47 @@ theorem esAt_limb {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) (j : 
   have := hb (8 * j.val + i) (by rw [E_toBytes_length]; omega)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, this, E_limb_bytes x j i hi8]
   simp
+
+/-! ## Words through the symbolic executor -/
+
+/-- A word's value from its eight bytes. -/
+theorem ofNat_toNat (u : UInt64) : BitVec.ofNat 64 u.toNat = u.toBitVec := by
+  apply BitVec.eq_of_toNat_eq
+  simp
+
+/-- **The environment's load of a word's bytes** is the word. -/
+theorem load_of_bytes [Kraken.Labels] {env : Env} {r off : Nat} {x : BitVec 64}
+    (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i) = some (byteOf x i)) :
+    env.load r off 8 = x := by
+  unfold Env.load
+  have hl : ((List.range 8).map fun i => (env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i))).getD 0) =
+      (List.range 8).map (byteOf x) := by
+    apply List.map_congr_left
+    intro i hi
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc, h i (List.mem_range.mp hi)]
+    rfl
+  rw [hl]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  rw [this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
+
+/-- **A limb's load**: limb `j` of the `E` at region `r`'s base. -/
+theorem load_limb [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : E} (hb : env.base r = a)
+    (hx : EsAt env.mem0 a [x]) (j : Fin 3) : env.load r (8 * j.val) 8 = (x.limb j).lane.toBitVec := by
+  rw [← ofNat_toNat]
+  refine load_of_bytes fun i hi => ?_
+  rw [hb]
+  exact bytes_of_usizeAt (esAt_limb hx j) i hi
+
+/-- A stored limb: its eight bytes at offset `8j` of region 1, at `a`. -/
+theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : MachineData}
+    (hm : Match env Sy d) (hr1 : env.regions[1]? = some (a, 24)) {j : Fin 3} {v : Sym} {w : BitVec 64}
+    (hw : ∀ t < 8, findWrite 1 (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
+    UsizeAt d.dmem (a + BitVec.ofNat 64 (8 * j.val)) w.toNat := by
+  refine usizeAt_of_bytes fun t ht => ?_
+  rw [word_at hm hr1 (by omega) hw t ht, hv]
 
 /-! ## The runtime along a function -/
 

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.EMul.Calls
 public import Elf.X64.Sym.LinSpec
+public import ProverAsm.Bus.X64.LayoutTables.FieldSym
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.EMul.Cuts
@@ -29,16 +30,6 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk w6 := run code (jumpTable code) cuts c6.i c6.S
-
-/-- `a ^^^ b`. -/
-def xorS (a b : Sym) : Sym := .bin .xor .W64 a b
-
-/-- `reduce lo hi` for `hi` with its top bit clear: `v = hi + (hi >> 61) + (hi >> 60)`, then
-`lo + v + (v << 1) + (v << 3) + (v << 4)`. -/
-def redS (lo hi : Sym) : Sym :=
-  let v := xorS hi (xorS (.bin .shr .W64 hi (.lit 61)) (.bin .shr .W64 hi (.lit 60)))
-  xorS (xorS (xorS (xorS lo v) (.bin .shl .W64 v (.lit 1))) (.bin .shl .W64 v (.lit 3)))
-    (.bin .shl .W64 v (.lit 4))
 
 /-- The word the walk stores at `out`'s offset `off`. -/
 def storeT (off : Nat) : Sym := ((findWrite 1 off w6.S0.mem).map (·.1)).getD (.lit 0)
@@ -70,24 +61,8 @@ theorem limb2_check :
 /-- The return: to the return address, the callee-saved registers restored, the writes `out`'s. -/
 theorem exit_ok : exitOk 128 c6.toCut w6.S0 (.var 16) [(1, 0, 24)] = true := by decide +kernel
 
-/-- `redS` is `reduce` when the high word's top bit is clear. -/
-theorem eval_redS [Kraken.Labels] (env : Env) (lo hi : Sym) (h : hi.eval env >>> 63 = 0#64) :
-    (redS lo hi).eval env = reduce (lo.eval env) (hi.eval env) := by
-  simp only [redS, xorS, Sym.eval, Lin.xor_apply, Lin.shr_apply _ (show 61 < 64 by decide),
-    Lin.shr_apply _ (show 60 < 64 by decide), Lin.shl_apply _ (show 1 < 64 by decide),
-    Lin.shl_apply _ (show 3 < 64 by decide), Lin.shl_apply _ (show 4 < 64 by decide), reduce, h,
-    BitVec.zero_xor]
-
 section
 variable [Host] {k S Sc : Nat} {m0 : MachineData} {x y : E}
-
-/-- A stored limb: its eight bytes at `out`'s offset `8j`. -/
-theorem limb_at {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
-    (hr1 : env.regions[1]? = some (reg m0 .rdi, 24)) {j : Fin 3} {v : Sym} {w : BitVec 64}
-    (hw : ∀ t < 8, findWrite 1 (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
-    UsizeAt d.dmem (reg m0 .rdi + BitVec.ofNat 64 (8 * j.val)) w.toNat := by
-  refine usizeAt_of_bytes fun t ht => ?_
-  rw [word_at hm hr1 (by omega) hw t ht, hv]
 
 /-- **From `c6` to the return**: `x * y` at `out`. -/
 theorem c6_step (hp : Placed code k) (hpre : EMulPre S x y m0) {g : Nat → BitVec 64}
