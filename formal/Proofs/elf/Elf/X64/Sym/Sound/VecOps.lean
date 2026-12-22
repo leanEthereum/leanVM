@@ -704,6 +704,27 @@ theorem ok_vmovOut {w : AvxWidth} (n : Width) {dst : Dst n} {src : AvxReg w} {S 
     BitVec.getLsbD_extractLsb', hi, decide_true, Bool.true_and, Nat.mul_zero, Nat.zero_add,
     show i < 64 by omega]
 
+theorem ok_pextrq {dst : Dst .W64} {src : AvxReg .W128} {imm : ConstExpr} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.pextrq dst src imm S = some (S', x)) (p : Std.Rco Int64) :
+    (m.set dst (((m.zmms.get src).lane 64
+        (((imm.interp! p).toBitVec.take 8).toNat % (128 / Width.W64.bits))).zeroExtend _) p
+      (fun m' => .done ⟨m', p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.pextrq, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨ls, hls, k, hk, S₁, hS, h⟩ := h
+  cases h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  have hi : ((i : ConstExpr).interp! p) = i := rfl
+  have h0 := hm.getV hls ((i.toBitVec.take 8).toNat % 2)
+    (by have : (i.toBitVec.take 8).toNat % 2 < 2 := Nat.mod_lt _ (by decide)
+        simp only [AvxWidth.bits]; omega)
+  refine hm.writeDst hwf hS ?_ p fun _ hm' => done_fall hm'
+  rw [hi, ← lane64_eq_lane]
+  show _ = ext .W64 (BitVec.zeroExtend 64 _)
+  simp only [ext_W64, BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq]
+  exact h0.symm
+
 theorem ok_vmovq {w : AvxWidth} {dst src : AvxReg w} {S S' : SState} {x : Exit} {m : MachineData}
     (p : Std.Rco Int64) (hm : Match env S m) (h : VStep.movq dst src S = some (S', x)) :
     (Kraken.Effects.done ⟨m.setAvxReg dst (((m.zmms.get src).take 64).zeroExtend _),
@@ -1256,6 +1277,8 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | movIn n dst src => exact ok_vmovInL n hwf hm h p
   | vmovOut n dst src | movOut n dst src => exact ok_vmovOut n hwf hm h p
   | vmovq dst src => exact ok_vmovq p hm h
+  | @vpextr n dw dst src imm =>
+    cases n <;> cases dw <;> first | exact ok_pextrq hwf hm h p | cases h
   | vzeroupper =>
     cases h
     exact done_fall hm.zeroUpper

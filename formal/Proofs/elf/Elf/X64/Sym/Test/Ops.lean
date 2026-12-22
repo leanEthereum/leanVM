@@ -204,4 +204,27 @@ example : ((exec [vins (.vpshufb (Y .mm2) (Y .mm0) (Y .mm1))] startShuf).map
     some (some 4, some (.lit 0x0eb76e82f0be3939)) := by
   rfl
 
+/-! ## `VPEXTRQ` -/
+
+/-- `vpextrq $imm, %xmm0, %rax`: lane `imm` modulo 2 of the source, to a register. -/
+def pextrqDir (k : Int64) : Directive :=
+  vins (w := .W128) (.vpextr .W64 (dw := .W64) (.reg (.low .rax .W64)) (.xmm .mm0) (.int64 k))
+
+def startPextr : SState := (init [] []).setVReg .mm0 [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210]
+
+example : ((exec [pextrqDir 0] startPextr).map (·.1.reg .rax)) = some (some (.lit 0x0123456789abcdef)) := by
+  rfl
+
+example : ((exec [pextrqDir 1] startPextr).map (·.1.reg .rax)) = some (some (.lit 0xfedcba9876543210)) := by
+  rfl
+
+/-- Only the low bit of the immediate counts. -/
+example : ((exec [pextrqDir 3] startPextr).map (·.1.reg .rax)) = some (some (.lit 0xfedcba9876543210)) := by
+  rfl
+
+/-- A lane past the register's list is zero. -/
+example : ((exec [pextrqDir 1] ((init [] []).setVReg .mm0 [.lit 7])).map (·.1.reg .rax)) =
+    some (some (.lit 0)) := by
+  rfl
+
 end NativeRustcX64.Sym.Test.Ops

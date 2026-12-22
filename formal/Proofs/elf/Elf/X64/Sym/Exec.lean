@@ -1338,6 +1338,14 @@ def movOut (n : Width) (dst : Dst n) (src : AvxReg w) (S : SState) : Option (SSt
   let S' ← S.writeDst dst (truncTo n (vlaneAt ls 0))
   fall S'
 
+/-- `VPEXTRQ dst, src, imm` to a 64-bit register or memory: lane `imm` modulo 2 of `src`. -/
+def pextrq (dst : Dst .W64) (src : AvxReg .W128) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  let k ← imm8 imm
+  let S' ← S.writeDst dst (vlaneAt ls (k.toNat % 2))
+  fall S'
+
 /-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
 def movq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let ls ← S.vreg src.base
@@ -1492,6 +1500,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .movIn n dst src, S => VStep.movInL n dst src S
   | _, .vmovOut n dst src, S | _, .movOut n dst src, S => VStep.movOut n dst src S
   | _, .vmovq dst src, S => VStep.movq dst src S
+  | _, .vpextr .W64 (dw := .W64) dst src imm, S => VStep.pextrq dst src imm S
   | _, .vzeroupper, S => fall S.zeroUpper
   | w, .vpxor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
   | w, .vxorp _ dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
