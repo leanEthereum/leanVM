@@ -1,0 +1,40 @@
+"""`pcs_level`'s contracts (`sigc.py`): its specializations `pcs_level__L{base}_L{folds}`, `pcs_level(lv, ls, pt, tabs)`.
+
+The inference's draft (`sigdraft.py`) at its callees' contracts: the record's start and root read through `lv`, the
+shape's counts through `ls`, the window tables' runs at `tabs`; the level's `folds` challenges written at `pt`, the
+record's glue cells and the next record's start written through `lv`, and the thirteen cells of the sponge the next
+record's pointer names. What a contract cannot state is left to the shape record's family (`CoreMode/Fn/pcs_shape/`)
+and to the stream's: the queries `level_positions` writes against the `n_g` that `pcs_tree` reads, the out-of-domain
+point's cells, and every read through the cursor loaded from `lv`."""
+import fnrules
+from sigseed import cell, num, run, sig
+
+_LV = [fnrules.guest_const(k) for k in ('LV_FS', 'LV_CURSOR', 'LV_CLAIM')]
+_LS = [fnrules.guest_const(k) for k in ('LS_GRIND', 'LS_SQZ', 'LS_MUSEL', 'LS_PAIR', 'LS_Q', 'LS_W', 'LS_CAP')]
+_ROOT = [fnrules.guest_const(k) for k in ('LV_ROOT_LO', 'LV_ROOT_HI')]
+_PCS_LV = fnrules.guest_const('PCS_LV')
+# the record's glue cells, then the next record's start
+_OUT = list(range(fnrules.guest_const('LV_QUERIES'), _PCS_LV + fnrules.guest_const('LV_ROOT_HI') + 1))
+# the runs of the window tables an inline `grind_check` and the callees read through `tabs`
+TABS = (4, 64, 2, 8, 16, 32, 128)
+
+
+def _state(k):
+    """Cell `k` of the sponge behind the next record's pointer, the heap word `lv·g^(PCS_LV + LV_FS)`."""
+    return '⟨0, %d, [((.hp 2 %d), 1)]⟩' % (k, _PCS_LV + fnrules.guest_const('LV_FS'))
+
+
+def _contract(base, folds):
+    return sig(range(6), None, [],
+               pre=[cell(k, [(2, 1)]) for k in _LV] + [cell(k, [(3, 1)]) for k in _LS] +
+               [cell(k, [(2, 1)]) for k in _ROOT],
+               preR=[run(cell(0, [(5, 1)]), num(0), num(n), 1, 0) for n in TABS],
+               post=[cell(k, [(2, 1)]) for k in _OUT] + [_state(k) for k in range(13)],
+               postR=[run(cell(0, [(4, 1)]), num(0), num(folds), 1, 0)])
+
+
+CONTRACTS = {k: _contract(*s) for k, s in fnrules.shapes('pcs_level').items()}
+
+# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# it alone may change, by hand
+OWN = []
