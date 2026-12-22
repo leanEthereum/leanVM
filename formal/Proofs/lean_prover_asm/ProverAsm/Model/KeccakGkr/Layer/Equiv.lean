@@ -83,14 +83,14 @@ theorem finishLayer_eq (claim : KeccakClaim) (s : E) (point : List E) (row : ℕ
   unfold finishLayer
   dsimp only
   rw [muAt_eq, localRounds_eq _ _ _ _ _ (localInv_start claim.weights row), Script.bind_assoc]
-  refine Script.bind_congr fun ps ↦ ?_
+  refine Script.bind_congr fun ps _ ↦ ?_
   rw [Script.ret_bind]
   simp only [Array.size_ofFn, halfUp_iterate_1600, List.nil_append]
   have he : (truncTables 1 ps.2).getD 0 ⟨0, 0, 0, 0⟩ = entryOf ps.2 0 := by
     rw [truncTables, getD_ofFn_lt _ (show 0 < 1 by omega)]
   rw [he]
   simp only [entryOf]
-  refine Script.bind_congr fun _ ↦ ?_
+  refine Script.bind_congr fun _ _ ↦ ?_
   refine congrArg Script.sample (funext fun b ↦ ?_)
   simp only [Script.ret_bind]
   rw [chiWeights_eq, linearTranspose_eq, List.toList_toArray]
@@ -106,13 +106,13 @@ theorem proveLayer_eq {W : LayerWitness} {padsIn : Array Row} {step P d : ℕ} {
   unfold proveLayer layerProve
   dsimp only
   rw [productCoeffs_eq hP h claim hlen]
-  refine Script.bind_congr fun _ ↦ ?_
+  refine Script.bind_congr fun _ _ ↦ ?_
   refine congrArg Script.sample (funext fun t ↦ ?_)
   simp only [Script.ret_bind]
   have hp := hpack t
   rw [productCoeffs_eq hP h claim hlen] at hp
   rw [hp, packRoundsSpec, Script.bind_assoc]
-  refine Script.bind_congr fun pk ↦ ?_
+  refine Script.bind_congr fun pk _ ↦ ?_
   rw [Script.ret_bind]
   dsimp only
   rw [finishLayer_eq claim _ pk.1 (pk.2.get 0)]
