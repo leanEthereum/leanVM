@@ -75,6 +75,19 @@ def byteOk (k : RowKind) (ws : List Write) (b : Nat) : Bool :=
 /-- Every byte of the row is `byteOk`. -/
 def rowOk (k : RowKind) (ws : List Write) : Bool := (List.range k.size).all (byteOk k ws)
 
+/-- A row step's regions, row `pos t + j` of task `t`, `pc` its source row's pc: 0 the source row,
+1 the chunk addresses' `Vec`'s buffer and length, 2 the offset at `pc`, 3 the row's chunk's
+address, 4 the row. -/
+def rowRegs (k : RowKind) (L : AppendLayout) (t j pc : Nat) : List (BitVec 64 × Nat) :=
+  [(L.srcRow k t j, k.size), (L.dv + 8#64, 16), (L.offs t + BitVec.ofNat 64 (4 * pc), 4),
+    (L.dp + BitVec.ofNat 64 (8 * ((L.pos t + j) / 16384)), 8),
+    (rowAddr k L.chunkPtr (L.pos t + j), k.size)]
+
+/-- A row step's environment: `rowRegs`, the first four read-only, then the regions `extra`. -/
+def rowEnv (k : RowKind) (L : AppendLayout) (m : MachineData) (t j pc : Nat)
+    (extra : List (BitVec 64 × Nat)) : Env :=
+  { Env.ofMachine m (rowRegs k L t j pc ++ extra) with roRegions := [0, 1, 2, 3] }
+
 end
 
 public section
@@ -562,6 +575,213 @@ theorem written_in [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     rw [BitVec.toNat_sub]
     omega
   · cases hn
+
+/-! ## A row step -/
+
+theorem _root_.ProverAsm.Runtime.RowKind.size_pos (k : RowKind) : 0 < k.size := by cases k <;> decide
+
+theorem apart_symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b n' a n := by
+  unfold Apart at *
+  omega
+
+/-- **The row is apart from what its step reads.** -/
+theorem row_aparts {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht : t < L.n)
+    (hj : j < L.len t) (hlt : pc < L.m t) (he0 : L.pos 0 ≤ L.pos t + j)
+    (he : L.pos t + j < L.pos L.n) (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    ∀ y ∈ (rowRegs k L t j pc).take 4,
+      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size y.1 y.2 := by
+  have hap : ∀ (b : BitVec 64) (n : Nat), 0 < n → (∀ i < n, L.Reads k (b + BitVec.ofNat 64 i)) →
+      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size b n := fun b n hn hr ↦
+    apart_of_not_inRange k.size_pos hn fun i hi hin ↦ hinv.apart _ (hr i hi) _ he0 he hin
+  intro y hy
+  simp only [rowRegs, List.take_succ_cons, List.take_zero, List.mem_cons, List.not_mem_nil,
+    or_false] at hy
+  rcases hy with rfl | rfl | rfl | rfl
+  · exact hap _ _ k.size_pos fun i hi ↦ AppendLayout.reads_src ht hj hi (hinv.srcFit t ht)
+  · refine hap _ _ (Nat.succ_pos _) fun i hi ↦ ?_
+    rcases Nat.lt_or_ge i 8 with h8 | h8
+    · exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h8
+    · rw [show L.dv + 8#64 + BitVec.ofNat 64 i = L.dv + 16#64 + BitVec.ofNat 64 (i - 8) by
+        rw [BitVec.add_assoc, BitVec.add_assoc]
+        congr 1
+        apply BitVec.eq_of_toNat_eq
+        simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+        omega]
+      exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) (by omega)
+  · exact hap _ _ (Nat.succ_pos _) fun i hi ↦ AppendLayout.reads_offs ht hlt hi (hinv.offsFit t ht)
+  · exact hap _ _ (Nat.succ_pos _) fun i hi ↦
+      AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, hcf, rfl⟩))))))))
+        hi
+
+/-- **A row step's regions are mapped and do not wrap**, in the loop's memory. -/
+theorem rowRegs_ok (hc : Consecutive L.pos L.len) {d0 : DataMem} (hinv : AppendInv k L d0)
+    {m0 : MachineData} {S : Nat} (hJ : ∀ p, scratchRet m0 S p → ¬ L.J k p) {s t j : Nat}
+    {d : DataMem} (hm : MemAt m0 S (doneTo k L s t j d0) d) (ht : t < L.n) (hj : j < L.len t)
+    {pc off : Nat} (hoffw : WordAt d (L.offs t + BitVec.ofNat 64 (4 * pc)) 4 off)
+    (hlt : pc < L.m t) (he0 : L.pos 0 ≤ L.pos t + j) (he : L.pos t + j < L.pos L.n)
+    (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    ∀ y ∈ rowRegs k L t j pc, Mapped d y.1 y.2 ∧ NoWrap y.1 y.2 := by
+  have hd := envAt_of_memAt hc hinv hJ hm
+  have hf := hinv.fits
+  have hsj : k.size * j + k.size ≤ k.size * L.len t := by
+    have := Nat.mul_le_mul_left k.size (show j + 1 ≤ L.len t by omega)
+    rwa [Nat.mul_succ] at this
+  have hsrc := hf.src t ht
+  have hk := k.size_pos
+  unfold NoWrap at hsrc
+  have hoffNW := hf.offs t ht
+  unfold NoWrap at hoffNW
+  intro y hy
+  simp only [rowRegs, List.mem_cons, List.not_mem_nil, or_false] at hy
+  rcases hy with rfl | rfl | rfl | rfl | rfl
+  · refine ⟨mapped_sub' (src_mapped hc hinv hJ hm ht) hsj, ?_⟩
+    unfold NoWrap AppendLayout.srcRow
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+  · exact ⟨mapped16 hd.dstBuf.1 (by rw [BitVec.add_assoc]; exact hd.dstLen.1), hf.dv⟩
+  · refine ⟨hoffw.1, ?_⟩
+    unfold NoWrap
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+  · exact ⟨(hd.chunk _ hcf).1, hf.dp _ hcf⟩
+  · exact ⟨rows_mapped hinv hJ hm he0 he, hf.rows _ he0 he⟩
+
+/-- **A row step's environment is well formed**: its regions mapped and not wrapping, the row
+apart from the four it reads, and an extra region (the stack's spill slot) apart from them all. -/
+theorem rowEnv_wf {m : MachineData} {t j pc : Nat}
+    (hok : ∀ y ∈ rowRegs k L t j pc, Mapped m.dmem y.1 y.2 ∧ NoWrap y.1 y.2)
+    (hap : ∀ y ∈ (rowRegs k L t j pc).take 4,
+      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size y.1 y.2)
+    {extra : List (BitVec 64 × Nat)}
+    (hx : extra = [] ∨ ∃ x, extra = [x] ∧ Mapped m.dmem x.1 x.2 ∧ NoWrap x.1 x.2 ∧
+      ∀ y ∈ rowRegs k L t j pc, Apart x.1 x.2 y.1 y.2) :
+    (rowEnv k L m t j pc extra).WFRo := by
+  have hall : ∀ y ∈ rowRegs k L t j pc ++ extra, Mapped m.dmem y.1 y.2 ∧ NoWrap y.1 y.2 := by
+    intro y hy
+    rcases List.mem_append.mp hy with h | h
+    · exact hok y h
+    · rcases hx with rfl | ⟨x, rfl, hxm, hxn, -⟩
+      · cases h
+      · rw [List.mem_singleton] at h
+        subst h
+        exact ⟨hxm, hxn⟩
+  have hlen : (rowRegs k L t j pc).length = 5 := rfl
+  refine ⟨fun r b n h ↦ (hall _ (List.mem_of_getElem? h)).2,
+    fun r b n h ↦ (hall _ (List.mem_of_getElem? h)).1, ?_⟩
+  intro r r' b b' n n' hr hne h1 h2
+  change (rowRegs k L t j pc ++ extra)[r]? = some (b, n) at h1
+  change (rowRegs k L t j pc ++ extra)[r']? = some (b', n') at h2
+  change r ∉ [0, 1, 2, 3] at hr
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  -- A region before the extra one is in `rowRegs`, one of the first four read.
+  have hin : ∀ {i : Nat} {y : BitVec 64 × Nat}, i < 5 → (rowRegs k L t j pc ++ extra)[i]? = some y →
+      y ∈ rowRegs k L t j pc ∧ (i < 4 → y ∈ (rowRegs k L t j pc).take 4) := fun hi h ↦ by
+    rw [List.getElem?_append_left (by rw [hlen]; exact hi)] at h
+    refine ⟨List.mem_of_getElem? h, fun h4 ↦ ?_⟩
+    rw [← List.getElem?_take_of_lt h4] at h
+    exact List.mem_of_getElem? h
+  have hext : ∀ {i : Nat} {y : BitVec 64 × Nat}, 5 ≤ i → (rowRegs k L t j pc ++ extra)[i]? = some y →
+      i = 5 ∧ ∃ x, extra = [x] ∧ y = x := by
+    intro i y hi h
+    rw [List.getElem?_append_right (by rw [hlen]; exact hi), hlen] at h
+    rcases hx with rfl | ⟨x, rfl, -⟩
+    · simp at h
+    · have : i - 5 = 0 := by
+        have := (List.getElem?_eq_some_iff.mp h).1
+        simp only [List.length_singleton] at this
+        omega
+      rw [this] at h
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      exact ⟨by omega, x, rfl, h.symm⟩
+  by_cases h5 : r < 5
+  · have hr4 : r = 4 := by omega
+    subst hr4
+    have hrow : (b, n) = (rowAddr k L.chunkPtr (L.pos t + j), k.size) := by
+      rw [List.getElem?_append_left (by rw [hlen]; decide)] at h1
+      exact (Option.some.inj h1).symm
+    simp only [Prod.mk.injEq] at hrow
+    obtain ⟨rfl, rfl⟩ := hrow
+    by_cases h5' : r' < 5
+    · exact hap _ ((hin h5' h2).2 (by omega))
+    · obtain ⟨-, x, rfl, rfl⟩ := hext (by omega) h2
+      rcases hx with h | ⟨x', hx', -, -, hxa⟩
+      · cases h
+      · simp only [List.cons.injEq, and_true] at hx'
+        subst hx'
+        exact apart_symm (hxa (rowAddr k L.chunkPtr (L.pos t + j), k.size) (by simp [rowRegs]))
+  · obtain ⟨rfl, x, rfl, rfl⟩ := hext (by omega) h1
+    rcases hx with h | ⟨x', hx', -, -, hxa⟩
+    · cases h
+    · simp only [List.cons.injEq, and_true] at hx'
+      subst hx'
+      by_cases h5' : r' < 5
+      · exact hxa _ (hin h5' h2).1
+      · exact absurd (hext (by omega) h2).1 hne.symm
+
+/-- **A row step's writes**: where its environment's memory is the loop's, the writes pass `rowOk`
+in the row and go elsewhere only into regions in the scratch stack, the loop's memory gains the
+row. -/
+theorem row_post [Kraken.Labels] {m0 : MachineData} {S s t j pc : Nat} {m m' : MachineData}
+    {extra : List (BitVec 64 × Nat)} {S' : SState}
+    (hm' : Match (rowEnv k L m t j pc extra) S' m') (hwf : (rowEnv k L m t j pc extra).WFRo)
+    (he : L.pos t + j < L.pos L.n) (hm : MemAt m0 S (doneTo k L s t j m0.dmem) m.dmem)
+    (hok : rowOk k S'.mem = true) {rs : List Nat} (hwi : writesIn rs S' = true)
+    (hrs : ∀ r ∈ rs, r ≠ 4 → ∀ b sz, (rowRegs k L t j pc ++ extra)[r]? = some (b, sz) →
+      ∀ q, InRange b sz q → scratch m0 S q)
+    {br off : Nat} (hbrw : WordAt m.dmem (L.srcRow k t j + BitVec.ofNat 64 k.brOff) 4 br)
+    (hoffw : WordAt m.dmem (L.offs t + BitVec.ofNat 64 (4 * pc)) 4 off)
+    (hbytes : ∀ b < k.size, L.bytes (L.pos t + j) b =
+      if k.brOff ≤ b ∧ b < k.brOff + 4 then u32Byte ((br + off) % 2 ^ 32) (b - k.brOff)
+      else (m.dmem.get? (L.srcRow k t j + BitVec.ofNat 64 b)).getD 0) :
+    MemAt m0 S (doneTo k L s t (j + 1) m0.dmem) m'.dmem := by
+  have hw2 : wordOf (rowEnv k L m t j pc extra).mem0
+      ((rowEnv k L m t j pc extra).base 2 + BitVec.ofNat 64 0) 4 = off := by
+    rw [add_ofNat_zero]; exact hoffw.2
+  have hrow := row_bytes (k := k) hm' hok (row := rowAddr k L.chunkPtr (L.pos t + j)) rfl
+    (bytes := L.bytes (L.pos t + j)) (fun b hb hn ↦ by rw [hbytes b hb, ite_eq_right hn]; rfl)
+    (fun i hi ↦ by
+      rw [hbytes _ (by have := k.brOff_add; omega),
+        ite_eq_left ⟨Nat.le_add_right _ _, by omega⟩, Nat.add_sub_cancel_left]
+      exact congrArg (u32Byte · i) (by rw [← hbrw.2, ← hw2]; rfl))
+  rw [doneTo_succ he]
+  refine memAt_row hm hrow fun q hq hs ↦ hm'.get?_mem0_ro hwf fun hw ↦ ?_
+  obtain ⟨r, hr, b, sz, hb, hin⟩ := written_in hm' hwi hw
+  by_cases h4 : r = 4
+  · subst h4
+    change (rowRegs k L t j pc ++ extra)[4]? = some (b, sz) at hb
+    rw [List.getElem?_append_left (by rw [show (rowRegs k L t j pc).length = 5 from rfl]; decide)]
+      at hb
+    simp only [rowRegs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact hq hin
+  · exact hs (hrs r hr h4 b sz hb q hin)
+
+/-- **What a row step loads** from the chunk addresses. -/
+theorem rowEnv_loads [Kraken.Labels] {m : MachineData} (hd : AppendEnvAt k L m.dmem) {t j pc : Nat}
+    {extra : List (BitVec 64 × Nat)} (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    (rowEnv k L m t j pc extra).load 1 0 8 = L.dp ∧
+      (rowEnv k L m t j pc extra).load 1 8 8 = BitVec.ofNat 64 L.chunks ∧
+      (rowEnv k L m t j pc extra).load 3 0 8 = L.chunkPtr ((L.pos t + j) / 16384) := by
+  refine ⟨?_, eval_load (by
+    show WordAt m.dmem (L.dv + 8#64 + 8#64) 8 _
+    rw [BitVec.add_assoc]; exact hd.dstLen), ?_⟩
+  · rw [eval_load (v := L.dp.toNat) (by
+      show WordAt m.dmem (L.dv + 8#64 + BitVec.ofNat 64 0) 8 _
+      rw [add_ofNat_zero]; exact hd.dstBuf), ofNat_toNat']
+  · rw [eval_load (v := (L.chunkPtr _).toNat) (by
+      show WordAt m.dmem (L.dp + BitVec.ofNat 64 (8 * ((L.pos t + j) / 16384)) +
+        BitVec.ofNat 64 0) 8 _
+      rw [add_ofNat_zero]; exact hd.chunk _ hcf), ofNat_toNat']
+
+/-- A byte that no region a block writes holds keeps its value. -/
+theorem get?_of_unwritten [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData}
+    (hm' : Match env S' m') (hwf : env.WFRo) {rs : List Nat} (hwi : writesIn rs S' = true)
+    {q : BitVec 64} (hq : ∀ r ∈ rs, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) :
+    m'.dmem.get? q = env.mem0.get? q :=
+  hm'.get?_mem0_ro hwf fun hw ↦ by
+    obtain ⟨r, hr, b, sz, hb, hin⟩ := written_in hm' hwi hw
+    exact hq r hr b sz hb hin
 
 /-! ## The runtime's state -/
 

@@ -387,79 +387,13 @@ theorem row_spec (hp : Placed code K) (hc : Consecutive L.pos L.len)
   have hch64 : L.chunks < 2 ^ 64 := lt_of_wordAt hd.dstLen
   have hpc32 : pc < 2 ^ 32 := by rw [← hpcw.2]; exact wordOf_lt' _ _ 4
   have hsrcNW : (L.src t).toNat + 16 * L.len t ≤ 2 ^ 64 := hf.src t ht
-  have hsj : (L.srcRow .srow t j).toNat = (L.src t).toNat + 16 * j := by
-    show (L.src t + BitVec.ofNat 64 (16 * j)).toNat = _
-    rw [toNat_add_ofNat _ _ (by omega)]
-  have hoffNW : (L.offs t).toNat + 4 * L.m t ≤ 2 ^ 64 := hf.offs t ht
-  have e8 : ∀ a : BitVec 64, a + 8#64 + 8#64 = a + 16#64 := fun a ↦ by
-    rw [BitVec.add_assoc]; rfl
   let e := L.pos t + j
   let c := e / 16384
-  let env : Env := { Env.ofMachine st.data [(L.srcRow .srow t j, 16), (L.dv + 8#64, 16),
-    (L.offs t + BitVec.ofNat 64 (4 * pc), 4), (L.dp + BitVec.ofNat 64 (8 * c), 8),
-    (rowAddr .srow L.chunkPtr e, 16)] with roRegions := [0, 1, 2, 3] }
-  -- The row is apart from the four regions the step reads.
-  have hap : ∀ (b : BitVec 64) (n : Nat), 0 < n → (∀ i < n, L.Reads .srow (b + BitVec.ofNat 64 i)) →
-      Apart (rowAddr .srow L.chunkPtr e) 16 b n := fun b n hn hr ↦
-    apart_of_not_inRange (by decide) hn fun i hi hin ↦ hinv.apart _ (hr i hi) e he0 he hin
-  have ha0 := hap (L.srcRow .srow t j) 16 (by decide) fun i hi ↦
-    AppendLayout.reads_src ht hj hi (hinv.srcFit t ht)
-  have ha1 := hap (L.dv + 8#64) 16 (by decide) fun i hi ↦ by
-    rcases Nat.lt_or_ge i 8 with h8 | h8
-    · exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h8
-    · rw [show L.dv + 8#64 + BitVec.ofNat 64 i = L.dv + 16#64 + BitVec.ofNat 64 (i - 8) by
-        rw [BitVec.add_assoc, BitVec.add_assoc]
-        congr 1
-        apply BitVec.eq_of_toNat_eq
-        simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-        omega]
-      exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) (by omega)
-  have ha2 := hap (L.offs t + BitVec.ofNat 64 (4 * pc)) 4 (by decide) fun i hi ↦
-    AppendLayout.reads_offs ht hlt hi (hinv.offsFit t ht)
-  have ha3 := hap (L.dp + BitVec.ofNat 64 (8 * c)) 8 (by decide) fun i hi ↦
-    AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨c, hcf, rfl⟩)))))))) hi
-  have hwf : env.WFRo := by
-    refine Env.wf_of_ro (env := env)
-      ⟨⟨mapped_sub' (a := 16 * j) (n := 16) (src_mapped hc hinv hJ hm ht) (by
-          show 16 * j + 16 ≤ 16 * L.len t
-          omega), by unfold NoWrap; rw [hsj]; omega⟩,
-        ⟨mapped16 hd.dstBuf.1 (by rw [e8]; exact hd.dstLen.1), hf.dv⟩,
-        ⟨hoffw.1, by
-          unfold NoWrap
-          rw [toNat_add_ofNat _ _ (by omega)]
-          omega⟩,
-        ⟨(hd.chunk c hcf).1, hf.dp c hcf⟩, ⟨rows_mapped hinv hJ hm he0 he, hf.rows e he0 he⟩,
-        trivial⟩ ?_
-    intro r r' b b' n n' hr hne h1 h2
-    have hr5 : r < 5 := (List.getElem?_eq_some_iff.mp h1).1
-    have hr4 : r = 4 := by
-      simp only [env, List.mem_cons, List.not_mem_nil, or_false] at hr
-      omega
-    subst hr4
-    simp only [env, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.some.injEq, Prod.mk.injEq] at h1
-    obtain ⟨rfl, rfl⟩ := h1
-    rcases r' with _ | _ | _ | _ | _ | r'
-    all_goals simp only [env, Env.ofMachine_regions, List.getElem?_cons_succ,
-      List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq, List.getElem?_nil,
-      reduceCtorEq] at h2
-    · obtain ⟨rfl, rfl⟩ := h2; exact ha0
-    · obtain ⟨rfl, rfl⟩ := h2; exact ha1
-    · obtain ⟨rfl, rfl⟩ := h2; exact ha2
-    · obtain ⟨rfl, rfl⟩ := h2; exact ha3
-    · exact absurd rfl hne
+  let env : Env := rowEnv .srow L st.data t j pc []
+  have hwf : env.WFRo := rowEnv_wf (rowRegs_ok hc hinv hJ hm ht hj hoffw hlt he0 he hcf)
+    (row_aparts hinv ht hj hlt he0 he hcf) (.inl rfl)
+  obtain ⟨hdp, hchunks, hcp⟩ := rowEnv_loads (L := L) (pc := pc) (extra := []) hd hcf
   have hl0 : env.load 0 0 4 = BitVec.ofNat 64 pc := eval_load hpcw
-  have hdp : env.load 1 0 8 = L.dp := by
-    rw [eval_load (v := L.dp.toNat) (by
-      show WordAt st.data.dmem (L.dv + 8#64 + BitVec.ofNat 64 0) 8 _
-      rw [add_ofNat_zero]; exact hd.dstBuf), ofNat_toNat']
-  have hchunks : env.load 1 8 8 = BitVec.ofNat 64 L.chunks := eval_load (by
-    show WordAt st.data.dmem (L.dv + 8#64 + 8#64) 8 _
-    rw [e8]; exact hd.dstLen)
-  have hcp : env.load 3 0 8 = L.chunkPtr c := by
-    rw [eval_load (v := (L.chunkPtr c).toNat) (by
-      show WordAt st.data.dmem (L.dp + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 0) 8 _
-      rw [add_ofNat_zero]; exact hd.chunk c hcf), ofNat_toNat']
   have hrbx' : env.regs .rbx = L.offs t := hrbx
   have hrax' : env.regs .rax = BitVec.ofNat 64 (L.m t) := hrax
   have hr15' : env.regs .r15 = BitVec.ofNat 64 e := hr15
@@ -494,37 +428,28 @@ theorem row_spec (hp : Placed code K) (hc : Consecutive L.pos L.len)
       Ctx m0 L stop t st'.data ∧
         MemAt m0 S (doneTo .srow L s t (j + 1) m0.dmem) st'.data.dmem := by
     intro S' st' hm' hok hwi hkeep
-    have hnw : ∀ q, ¬ rowReg .srow L.chunkPtr e q → st'.data.dmem.get? q = st.data.dmem.get? q :=
-      fun q hq ↦ hm'.get?_mem0_ro hwf fun hw ↦ by
-        obtain ⟨r, hr, b, sz, hb, hin⟩ := written_in hm' hwi hw
-        simp only [List.mem_singleton] at hr
-        subst hr
-        simp only [env, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
-          Option.some.injEq, Prod.mk.injEq] at hb
-        obtain ⟨rfl, rfl⟩ := hb
-        exact hq hin
-    have hw0 : wordOf env.mem0 (env.base 0 + BitVec.ofNat 64 (RowKind.brOff .srow)) 4 = br := hbrw.2
-    have hw2 : wordOf env.mem0 (env.base 2 + BitVec.ofNat 64 0) 4 = off := by
-      rw [add_ofNat_zero]; exact hoffw.2
-    have hrow := row_bytes (k := .srow) hm' hok (row := rowAddr .srow L.chunkPtr e) rfl
-      (bytes := L.bytes e) (fun b hb hn ↦ by rw [hbytes b hb, ite_eq_right hn]; rfl) (fun i hi ↦ by
-        rw [hbytes _ (by show 12 + i < 16; omega), ite_eq_left ⟨Nat.le_add_right _ _, by omega⟩,
-          hw0, hw2, Nat.add_sub_cancel_left])
     have hk : ∀ r ∈ [Reg64.rsi, .rdx, .r9, .rsp], reg st'.data r = reg st.data r :=
       fun r hr ↦ hm'.regs r (.reg r) (hkeep r hr)
     refine ⟨⟨(hk .rsi (by simp)).trans hx.rsi, (hk .rdx (by simp)).trans hx.rdx,
       (hk .r9 (by simp)).trans hx.r9, (hk .rsp (by simp)).trans hx.rsp, fun x hx' ↦ ?_,
-      fun p hp ↦ hm'.kept_ro hwf p (hx.kept p hp), hm'.df.trans hx.df⟩, ?_⟩
-    · refine (hx.saves x hx').of_agree fun i hi ↦ hnw _ fun hr ↦
-        offRows_of_scratch hJ (scratch_of_frame hst hS ?_) e he0 he hr
-      have hx8 : x.1 + 8 ≤ 56 := by
-        simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx'
-        rcases hx' with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-      simp only [InRange]
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat_sub _ (by omega)]
-      omega
-    · rw [doneTo_succ he]
-      exact memAt_row hm hrow fun q hq _ ↦ hnw q hq
+      fun p hp ↦ hm'.kept_ro hwf p (hx.kept p hp), hm'.df.trans hx.df⟩,
+      row_post hm' hwf he hm hok hwi (fun r hr h4 ↦ absurd (List.mem_singleton.mp hr) h4) hbrw
+        hoffw hbytes⟩
+    have hx8 : x.1 + 8 ≤ 56 := by
+      simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx'
+      rcases hx' with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    refine (hx.saves x hx').of_agree fun i hi ↦ get?_of_unwritten hm' hwf hwi
+      fun r hr b sz hb hin ↦ ?_
+    rw [List.mem_singleton] at hr
+    subst hr
+    change (rowRegs .srow L t j pc ++ [])[4]? = some (b, sz) at hb
+    simp only [rowRegs, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+      List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    refine offRows_of_scratch hJ (scratch_of_frame hst hS ?_) e he0 he hin
+    simp only [InRange]
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat_sub _ (by omega)]
+    omega
   have hsrc1 : L.srcRow .srow t j + BitVec.ofInt 64 16 = L.src t + BitVec.ofNat 64 (16 * (j + 1)) := by
     show L.src t + BitVec.ofNat 64 (16 * j) + BitVec.ofInt 64 16 = _
     rw [show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 by decide, BitVec.add_assoc,
