@@ -128,10 +128,28 @@ Virtual columns:
 
 (The middle state of the GKR for Keccak, after $12$ rounds, $\kmid{\ell}$, is also committed, see Annex~\ref{annex:keccak}).
 
-\paragraph{Cells read.} A read limb holding lane $a$ in the even layout and $b$ in the odd one is $\kin{a}+\kflag{odd}\,(\kin{a}+\kin{b})$, a missing lane being the column $\mathit{fill}$. Under $\kflag{val}$, so in the even layout, the message limbs that hold input bytes $42$ to $81$ add those bytes, so that memory holds zero there: cell $2$'s high limb adds $\kflag{val}\,\mathrm{hi}_6(\kin{5})$, cell $3$'s limbs $\kflag{val}\,\kin{6}$ and $\kflag{val}\,\kin{7}$, cell $4$'s $\kflag{val}\,\kin{8}$ and $\kflag{val}\,\kin{9}$, cell $5$'s low limb $\kflag{val}\,(\kin{10}\bmod x^{16})$. Capacity cell $k$ is $(\kin{17+2k},\kin{18+2k})$. Cell $i$ of the value slot $x_j$ has the low and high limbs $X_{j,i}$:
+\paragraph{Cells read.} The permutation's input is the $25$ lanes $\kin{\ell}$. A read sends the bus a cell's limbs as memory holds them, written here in terms of the lanes.
+\begin{itemize}
+\item \emph{Message cells} ($c<9$). A limb holds one lane, by the layout table of \S\ref{sec:vm}: lane $a$ in the even layout and lane $b$ in the odd one, so it is $\kin{a}+\kflag{odd}\,(\kin{a}+\kin{b})$. A fill limb is the column $\mathit{fill}$.
+\item \emph{Value read.} Under $\kflag{val}$ (even layout), input bytes $42$ to $81$ are the two values, and memory holds zero there. The limbs over these bytes are thus their lanes with the bytes cleared, the lane plus $\kflag{val}$ times them (characteristic $2$):
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\hline
+cell & limb & lane (input bytes) & limb read & under $\kflag{val}$ \\
+\hline
+$2$ & high & $\kin{5}$ ($40$ to $47$) & $\kin{5}+\kflag{val}\,\mathrm{hi}_6(\kin{5})$ & $\mathrm{lo}_2(\kin{5})$ \\
+$3$, $4$ & both & $\kin{\ell}$, $6\le\ell\le9$ ($48$ to $79$) & $\kin{\ell}+\kflag{val}\,\kin{\ell}$ & $0$ \\
+$5$ & low & $\kin{10}$ ($80$ to $87$) & $\kin{10}+\kflag{val}\,\mathrm{lo}_2(\kin{10})$ & $\mathrm{hi}_6(\kin{10})$ \\
+\hline
+\end{tabular}
+\end{center}
+The values are read from the slots instead: the slot $x_j$ holds input bytes $42+20j$ to $61+20j$, so its cells $i=0,1$ have the limbs
 \[
-  X_{j,0}=\kflag{val}\,\bigl(\kiwin{42+20j},\kiwin{50+20j}\bigr),\qquad X_{j,1}=\kflag{val}\,\bigl(\kiwin{58+20j}\bmod x^{32},0\bigr).
+  X_{j,0}=\kflag{val}\,\bigl(\kiwin{42+20j},\kiwin{50+20j}\bigr),\qquad X_{j,1}=\kflag{val}\,\bigl(\kiwin{58+20j}\bmod x^{32},0\bigr),
 \]
+zero without $\kflag{val}$.
+\item \emph{Capacity cells.} Cell $9+k$, $k<4$, is $(\kin{17+2k},\kin{18+2k})$.
+\end{itemize}
 
 \paragraph{Cells written.} Written cell $k<9$ has the limbs of a read cell on the output lanes, $\kout{a}+\kflag{odd}_{\mathrm{out}}\,(\kout{a}+\kout{b})$, a missing lane being zero, and cell $k\ge9$ is $(\kout{2k-1},\kout{2k})$. Write $(U_k,V_k)$ for cell $k$'s limbs. The placed write $\kflag{place}_{o}$, $o=2c$, writes the $2n_c$ low and high limbs of cells $0$ to $n_c-1$, where $n_c=2$ for $c<7$ and $n_7=3$. Its limb $k<2n_c$ holds the cells' bytes $8k$ to $8k+7$ (\S\ref{sec:vm}), and is
 \[
