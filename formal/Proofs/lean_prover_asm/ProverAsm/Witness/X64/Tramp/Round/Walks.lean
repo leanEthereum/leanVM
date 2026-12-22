@@ -78,7 +78,7 @@ def bT : Tpl where
   sizes := [frameSize]
   ro := [0]
   regs := [(.rsp, .ptr 0 8)]
-  known := [⟨0, 48, 8, .lit (2 ^ 64 - 1)⟩, ⟨0, 72, 8, .var 24⟩]
+  known := [⟨0, 48, 8, .lit 18446744073709551615⟩, ⟨0, 72, 8, .var 24⟩]
 
 def hT (L : Nat) : Tpl where
   sizes := [102400]
@@ -100,7 +100,7 @@ def r0T : Tpl where
 
 /-- The round constant's address: `RC + 8·r - 8`. -/
 def rcAddr : Sym :=
-  .bin .add .W64 (.bin .add .W64 (.label rcLabel) (.bin .mul .W64 (.var 41) (.lit 8))) (.lit (2 ^ 64 - 8))
+  .bin .add .W64 (.bin .add .W64 (.label rcLabel) (.bin .mul .W64 (.var 41) (.lit 8))) (.lit 18446744073709551608)
 
 /-- The address of the state's position RAX: `state + 64·RAX`. -/
 def posAddr : Sym := .bin .add .W64 (.var 50) (.bin .shl .W64 (.var 40) (.lit 6))

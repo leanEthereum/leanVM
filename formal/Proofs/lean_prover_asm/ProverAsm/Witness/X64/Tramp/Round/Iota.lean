@@ -212,8 +212,14 @@ theorem rl_rcAddr (m : MachineData) (st f : BitVec 64) {r : Nat} (a : Nat) (hr1 
     BitVec.add_zero]
   rw [show (rlEnv m st f r a).vars 41 = BitVec.ofNat 64 r from rfl]
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat,
-    show Width.W64.bits = 64 from rfl]
+  -- Rewrites only: a `simp` with `BitVec.toNat_ofNat` here makes the kernel's check run out of memory.
+  have h8 : (8#64).toNat = 8 := rfl
+  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat r 64,
+    BitVec.toNat_ofNat 18446744073709551608 64, BitVec.toNat_add, BitVec.toNat_ofNat (8 * (r - 1)) 64,
+    h8]
+  show (((Kraken.label! rcLabel).toBitVec.toNat + r % 2 ^ 64 * 8 % 2 ^ 64) % 2 ^ 64 +
+      18446744073709551608 % 2 ^ 64) % 2 ^ 64 =
+    ((Kraken.label! rcLabel).toBitVec.toNat + 8 * (r - 1) % 2 ^ 64) % 2 ^ 64
   have := (Kraken.label! rcLabel).toBitVec.isLt
   omega
 
