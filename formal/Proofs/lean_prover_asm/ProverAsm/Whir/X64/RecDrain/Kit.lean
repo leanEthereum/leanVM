@@ -443,6 +443,70 @@ theorem regs0_apart (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {r r2 : Nat} (
       · exact sl h9 h0 hb
     · omega
 
+/-! ## The environment's words -/
+
+/-- Memory as at the entry on the bytes the function reads but the slot's. -/
+def KeptR (σ0 : RtState) (S : Nat) (m0 : MachineData) (P : Prm) (c : Claim) (d : DataMem) : Prop :=
+  ∀ a, Mine σ0 S m0 a → (∀ j < 32, a ≠ P.slot c.worker + BitVec.ofNat 64 j) → d.get? a = m0.dmem.get? a
+
+theorem keptR (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hd : OnFS cu.dirty = true) : KeptR σ0 S m0 P c st.data.dmem :=
+  fun _ ha hs => mine_kept hpre hS hA hc hb hd ha hs
+
+omit [Host] in
+theorem ne_of_apart {b b2 : BitVec 64} {n n2 : Nat} (hap : Apart b n b2 n2) (hnw : NoWrap b n)
+    (hnw2 : NoWrap b2 n2) {i j : Nat} (hi : i < n) (hj : j < n2) :
+    b + BitVec.ofNat 64 i ≠ b2 + BitVec.ofNat 64 j := fun h => by
+  have := congrArg BitVec.toNat h
+  unfold NoWrap at hnw hnw2
+  unfold Apart at hap
+  rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
+  omega
+
+/-- **A word of the environment, the table or `WORKER_ID`** as a walk loads it. -/
+theorem region_word (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g 5 = P.data)
+    (h18 : g 18 = tabA) (hb : Bases P c g) (hd : KeptR σ0 S m0 P c d.dmem) {i : Nat} (hi0 : 0 < i)
+    (hi : i < 9) {b : BitVec 64} {n off v : Nat} (hbi : (regs0 m0 P c)[i]? = some (b, n))
+    (hoff : off + 8 ≤ n) (hw : WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v) :
+    (cu.envAt k g d).load i off 8 = BitVec.ofNat 64 v := by
+  have hr : (cu.envAt k g d).regions[i]? = some (b, n) := by
+    show (cu.regions g)[i]? = _; rw [regions_eq hc h17 h5 h18 hb (by omega), hbi]
+  obtain ⟨-, hnw, hm⟩ := (regs0_cases hpre (by omega) hbi).resolve_left (by omega)
+  have hsl := regs0_apart hpre hS (r := i) (r2 := 9) (by omega) (by decide) (by omega)
+    (by simp only [ro0, List.mem_cons, List.not_mem_nil, or_false]; omega) hbi rfl
+  have hnw9 := (regs0_cases (i := 9) hpre (by decide) rfl).resolve_left (by omega) |>.2.1
+  refine load_word hr (WordAt.of_agree hw fun j hj => ?_)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hd _ (hm _ (by omega)) fun j' hj' => ne_of_apart hsl hnw hnw9 (by omega) hj'
+
+/-- **The environment's pointers** as `alEnv` names them. -/
+theorem alEnv_ok (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g 5 = P.data)
+    (h18 : g 18 = tabA) (hb : Bases P c g) (hd : KeptR σ0 S m0 P c d.dmem) :
+    ∀ q ∈ alEnv, q.1.eval (cu.envAt k g d) = (cu.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  obtain ⟨h0, h1, -, -, -, h5w, h6, h7, -⟩ := hpre.2.2.2.2.2.2.1
+  have hbase : ∀ {i : Nat} {b : BitVec 64} {n : Nat}, i < 10 → (regs0 m0 P c)[i]? = some (b, n) →
+      (cu.envAt k g d).base i = b := fun {i b n} hi h =>
+    Env.base_eq (n := n) (show (cu.regions g)[i]? = _ by rw [regions_eq hc h17 h5 h18 hb hi, h])
+  have ofNat_toNat : ∀ x : BitVec 64, BitVec.ofNat 64 x.toNat = x := fun x => by simp
+  intro q hq
+  simp only [alEnv, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl <;> show (cu.envAt k g d).load _ _ 8 = _
+  · rw [region_word hpre hS hc h17 h5 h18 hb hd (i := 1) (off := 0) (by decide) (by decide) rfl (by decide)
+      (by simpa using h0), hbase (i := 3) (by decide) rfl, ofNat_toNat]; show _ = _ + BitVec.ofInt 64 0; simp
+  · rw [region_word hpre hS hc h17 h5 h18 hb hd (i := 1) (off := 8) (by decide) (by decide) rfl (by decide) h1,
+      hbase (i := 4) (by decide) rfl, ofNat_toNat]; show _ = _ + BitVec.ofInt 64 0; simp
+  · rw [region_word hpre hS hc h17 h5 h18 hb hd (i := 4) (off := 0) (by decide) (by decide) rfl (by decide)
+      (by simpa using h5w), hbase (i := 5) (by decide) rfl, ofNat_toNat]; show _ = _ + BitVec.ofInt 64 0; simp
+  · rw [region_word hpre hS hc h17 h5 h18 hb hd (i := 5) (off := 0) (by decide) (by decide) rfl (by decide)
+      (by simpa using h6), hbase (i := 6) (by decide) rfl, ofNat_toNat]
+    show _ = _ + BitVec.ofInt 64 (-8); bv_omega
+  · rw [region_word hpre hS hc h17 h5 h18 hb hd (i := 5) (off := 8) (by decide) (by decide) rfl (by decide) h7,
+      hbase (i := 7) (by decide) rfl, ofNat_toNat]
+    show _ = _ + BitVec.ofInt 64 (-8); bv_omega
+
 end
 
 end
