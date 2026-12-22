@@ -12,9 +12,9 @@ public meta import ProverX64V3Clmul.Shim.Heap
 
 `QCall`: the facts before the call (`callProve`): the run's blocks to give back as `start` left
 them, the program's copy (ghosts `100` on), the witness's `Vec`, the public input's words (`60` on)
-and the rate (`23`), the rate and the buffer checked. `cpu_pre`: `cpu::prove`'s precondition there;
-`prove_final`: the call (`CpuProveSpec`), past it `PF` (the result's words the call's memory
-results), then `post_final`.
+and the rate (`23`), the rate and the buffer checked. The helpers for `cpu::prove`'s precondition there (`prog_at'`,
+`frame_field`, `witness_frame`, `callerObjs_frame`) and for `PF` past it (`word_eq`,
+`resultAt_congr`, `resM13`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -39,7 +39,7 @@ structure QCall [Kraken.Labels] (c : Ctx) (x : Input) (r : Run) (g : Nat → Bit
   g23 : g 23 = BitVec.ofNat 64 x.rho
   buf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)
   outp : g 22 = c.outp
-  pub : ∀ j < 6, g (60 + j) = BitVec.ofNat 64 ((publicInputWords x.input).getD j 0)
+  pub : ∀ j < 6, (g (60 + j)).toNat = (publicInputWords x.input).getD j 0
 
 /-- A mapped word is the word `wordOf` reads. -/
 theorem word_eq {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) :
@@ -122,6 +122,47 @@ theorem callerObjs_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
     CallerObjs σ d c.S L := fun q hq ↦ by
   obtain ⟨o, n, rfl, h1, h2, h3⟩ := hL q hq
   exact callerObj_frame he hn hk hrsp h1 h2 h3 _ (List.mem_singleton_self _)
+
+/-- `ResultAt` reads the result's first 13 words. -/
+theorem resultAt_congr {T : Types} {pcOf : T.ExecError → Nat}
+    {faultOf : T.ExecError → ProverAsm.Model.Execute.Fault} {f f' : Nat → Nat} {d : DataMem}
+    {res : Except (ProveError T) (List UInt8)} {bl : List HeapBlock} (hf : ∀ k < 13, f' k = f k)
+    (h : ResultAt pcOf faultOf f d res bl) : ResultAt pcOf faultOf f' d res bl := by
+  match res, h with
+  | .ok bs, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega), hf 3 (by omega)]
+  | .error (.invalidRate _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error (.execution e), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 3 (by omega), hf 4 (by omega), hf 5 (by omega),
+      hf 12 (by omega)]
+  | .error (.unconstrainedReads _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega)]
+  | .error (.witnessOutOfRange _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error .grindFailed, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+
+/-- The result's words as `cpu::prove`'s call's memory results. -/
+def resM13 : List (Nat × Nat × Nat) := (List.range 13).map fun k ↦ (0, 48 + 8 * k, 70 + k)
+
+theorem resM13_find {k : Nat} (hk : k < 13) :
+    resM13.find? (fun q ↦ q.2.2 == 70 + k) = some (0, 48 + 8 * k, 70 + k) := by
+  interval_cases k <;> rfl
+
+theorem resM13_none {j : Nat} (hj : j < 70 ∨ 83 ≤ j) : resM13.find? (fun q ↦ q.2.2 == j) = none := by
+  rw [List.find?_eq_none]
+  intro q hq
+  simp only [resM13, List.mem_map, List.mem_range] at hq
+  obtain ⟨k, hk, rfl⟩ := hq
+  simp only [beq_iff_eq]
+  omega
 
 end
 
