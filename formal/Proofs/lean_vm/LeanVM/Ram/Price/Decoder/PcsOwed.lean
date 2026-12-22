@@ -33,8 +33,11 @@ open LeanPcs (Walked Opening Digest320)
 /-- A frame's word at a site, above the memory word. -/
 def siteWordM : ℕ := 2800
 
-/-- A walked path: at most `280` frame words and its frames' lookups. -/
-def walkedM (cW : ℕ) : ℕ := 280 * (cW + siteWordM) + 250000
+/-- A walked path: at most `244` frame words and its frames' lookups. -/
+def walkedM (cW : ℕ) : ℕ := 244 * (cW + siteWordM) + 352700
+
+/-- A level's walked paths, apart from the paths: the powers of `g` its recursion starts from. -/
+def walkTopM : ℕ := 136000
 
 /-- A sibling inside the cap: a node of three memory words. -/
 def capNodeM (cW : ℕ) : ℕ := 3 * cW + 6000
@@ -65,10 +68,11 @@ structure PathOwed : Prop where
   /-- The walked paths `j, j + 1, …` of a level of `w ≤ 4` windows, `n` of them. -/
   walkeds : ∀ {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ}
     {cW cL : ℕ}, ReadOK d L dl₀ pdl₀ cW cL → ∀ {T : CellTabs}, TabsSmall T →
-    ∀ (i : ℕ) {w : ℕ}, 1 ≤ w → w ≤ 4 → ∀ (links eqw tabs leaves reached : E) {la : List E},
-    la.length = 8 → ∀ (n j : ℕ), j + n < 2 ^ 34 →
+    ∀ (i : ℕ), i < 2 ^ 64 → ∀ {w : ℕ}, 1 ≤ w → w ≤ 4 →
+    ∀ (links eqw tabs leaves reached : E) {la : List E}, la.length = 8 →
+    ∀ (n j : ℕ), j + n ≤ 512 →
       Auto.LeanVM.Guest.DecodeR.walkedsR.c0.price T d L i w links eqw tabs leaves reached la n j ≤
-        n * walkedM cW + 500
+        n * walkedM cW + walkTopM
   /-- As many walked paths as asked. -/
   length : ∀ {κ : ℕ} (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
     (links eqw tabs leaves reached : E) (la : List E) (n j : ℕ),
