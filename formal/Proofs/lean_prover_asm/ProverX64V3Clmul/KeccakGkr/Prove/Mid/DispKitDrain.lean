@@ -148,7 +148,7 @@ theorem call_step (hp : Placed code k) (he : Entry c)
   subst hlf
   obtain ⟨hm', -, hpc'⟩ := h'
   rw [hstop] at hpc'
-  obtain ⟨hpc1, -⟩ := hpc'
+  obtain ⟨hpc1, hret1⟩ := hpc'
   have hb0 : env.regions[0]? = some (c.base, 2016) := rfl
   -- Memory: the return address at region `0`'s `8`, else as before.
   have hs : SameOutside st.data.dmem st'.data.dmem (InRange c.base 16) := fun q hq ↦ by
@@ -235,7 +235,7 @@ theorem call_step (hp : Placed code k) (he : Entry c)
     JoinAt.of_lock hpa hM'.keep.kept hM'.pool
       (fun i hi ↦ hstat _ (.inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))))
       hdisp.pub.panicNw hM'.entry hM'.exited hM'.lock
-  refine .done _ ⟨hpc1, hrspm, hret, hT, hpre, hrdim, hjoin, hM'.pool, hM'.keep,
+  refine .done _ ⟨hpc1, hrspm, hret, hret1, hT, hpre, hrdim, hjoin, hM'.pool, hM'.keep,
     fun r hr ↦ ?_⟩
   have hc := List.all_eq_true.mp hcr r hr
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hc
