@@ -30,7 +30,7 @@ def Median3SpecLt [Host] (rt : Runtime) (S N : Nat) : Prop :=
     (fun m => Median3Pre rt S σ sizes xs v c sp m ∧ (reg m .rcx).toNat < N) (Median3Post rt S σ xs v)
 
 /-- The facts at the entry: the direction flag clear, the runtime's invariant. -/
-def PE (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Kraken.Labels] (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ rt.Inv σ d.dmem
 
 section
@@ -51,7 +51,7 @@ theorem entry_regions {d : MachineData} :
 
 omit [Host] in
 /-- A byte of the frame, from 64 below the entry's RSP, is not outer memory. -/
-theorem frame_not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
+theorem frame_not_out [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 64 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     ¬Out σ S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -62,12 +62,12 @@ theorem frame_not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 �
 
 omit [Host] in
 /-- The closure's 8 bytes at R8. -/
-theorem clos_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < 8) :
+theorem clos_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < 8) :
     Mine σ S m0 (reg m0 .r8 + BitVec.ofNat 64 i) :=
   mine_pre hpre (x := (reg m0 .r8, 8)) (by simp [rsPre]) hi
 
 omit [Host] in
-theorem clos_offStack (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
+theorem clos_offStack [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
     OffStack m0 S (reg m0 .r8) 8 :=
   ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .r8, 8) (by simp [rsPre])).1
 
@@ -116,7 +116,7 @@ theorem entry_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
 
 omit [Host] in
 /-- A callee's stack, entered 64 bytes below the entry's RSP with `S'` bytes, is the function's. -/
-theorem callee_stack (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_stack [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) {a : BitVec 64}
     (ha : scratchRet d S' a) : scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 56 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -131,7 +131,7 @@ theorem callee_stack (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 
 
 omit [Host] in
 /-- A callee's scratch stack: below the frame, the function's outer memory. -/
-theorem callee_scratch (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_scratch [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) {a : BitVec 64}
     (ha : scratch d S' a) :
     Out σ S m0 a ∧ a.toNat < (rspOf m0).toNat - 64 ∧ scratchRet m0 S a := by
@@ -151,13 +151,16 @@ theorem callee_scratch (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' 
 
 omit [Host] in
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
-theorem callee_rtPre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_rtPre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
-    (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
+    (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
-  refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv, hpre.1.2.2.1,
-    fun a ha => hpre.1.2.2.2 a (callee_stack hpre hS' hd ha).1⟩
+  refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv,
+    LibcWitness.LiveApart.kept hpre.1.2.2.1 hk,
+    fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha).1,
+    LibcWitness.GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ (got_mine hpre hl hi),
+    fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hS' hd h).1⟩
   have := hk _ (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
@@ -170,7 +173,7 @@ theorem callee_rtPre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 
 
 omit [Host] in
 /-- **A callee's regions**: the function's, off the callee's stack. -/
-theorem callee_regions (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_regions [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) :
     Regions σ d S' (rsPre xs sizes v sp (reg m0 .r8) c) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -188,13 +191,13 @@ theorem callee_regions (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' 
 omit [Host] in
 /-- **A callee's precondition**: the run's three starts in RDI, RSI, RDX, its length in RCX, the
 closure in R8, the runtime and the function's own bytes as at the entry. -/
-theorem callee_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : Kept m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) (hdf : d.df = false)
     (hq : 1 ≤ (reg d .rcx).toNat)
     (hruns : ∀ p ∈ [reg d .rdi, reg d .rsi, reg d .rdx], RunAt v xs.length (reg d .rcx).toNat p)
     (hr8 : reg d .r8 = reg m0 .r8) : Median3Pre rt S' σ sizes xs v c sp d := by
-  refine ⟨callee_rtPre hpre hS' hd hk0 hinv, src_of hpre hkeep, (pre_parts hpre).2.2.1, hq, hruns,
+  refine ⟨callee_rtPre hpre hS' hd hk0 hkeep hinv, src_of hpre hkeep, (pre_parts hpre).2.2.1, hq, hruns,
     ?_, sizes_of hpre hkeep, ?_, hdf⟩
   · rw [hr8]; exact clos_of hpre hkeep
   · rw [hr8]; exact callee_regions hpre hS' hd

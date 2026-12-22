@@ -26,7 +26,7 @@ set_option Elab.async false
 /-- The facts at an odd `len`'s middle word: `len / 2` steps made, RDI, RBX `left`, `right`
 (regions 1, 2), R10, R11 the runs' ends `left_end`, `right_end` (ghosts 21, 22), RDX the middle
 word (region 3). -/
-def PO (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
+def PO [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (l ++ r).length % 2 = 1 ∧ d.df = false ∧ rt.Inv σ d.dmem ∧ ∃ a b a' b',
     Front sizes l r l.length a b ∧ Back sizes l r l.length a' b' ∧
@@ -84,7 +84,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- Two words of `v`, compared as addresses. -/
-theorem off_lt (hpre : MergePre rt S σ sizes l r sp m0) {j j' : Nat} (hj : j < (l ++ r).length)
+theorem off_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j j' : Nat} (hj : j < (l ++ r).length)
     (hj' : j' < (l ++ r).length) :
     CmpOp.apply .ult .W64 (off (reg m0 .rdi) (8 * j)) (off (reg m0 .rdi) (8 * j')) = decide (j < j') := by
   have hnw := (pre_parts hpre).2.1.1
@@ -109,8 +109,10 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
   have hnw := (dst_ok hpre).1.1
-  refine ⟨e1, e2, ⟨e3, hinv, hpre.1.2.2.1, e4.mono fun a h => ?_, fun a h => .inl h⟩, ⟨?_, fun j hj => ?_⟩,
-    hdf⟩
+  refine ⟨e1, e2, LibcWitness.rtPost_frame hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf)) hinv
+    (e4.mono fun a h => ?_) (fun l hl i hi h =>
+      ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).2.2 l hl i hi h),
+    ⟨?_, fun j hj => ?_⟩, hdf⟩
   · rcases h with h | h | h | h
     · rcases inLim_append.mp h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
       · obtain rfl := hc.2 q hq
@@ -135,7 +137,7 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
 
 omit [Host] in
 /-- **The middle word's regions**: the frame, `left` and `right` (read only), the middle word. -/
-theorem o_regions (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64} {a b : Nat}
+theorem o_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64} {a b : Nat}
     (ha : a < (l ++ r).length) (hb : l.length + b < (l ++ r).length)
     (hh : l.length < (l ++ r).length) (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))

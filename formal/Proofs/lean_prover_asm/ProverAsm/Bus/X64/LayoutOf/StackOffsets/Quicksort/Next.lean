@@ -41,7 +41,7 @@ def BornApart (B : Cut2) (g : Nat → BitVec 64) : Prop :=
 
 /-- A cut's facts: the direction flag clear, the runtime's invariant, the regions, the cut's own
 facts `Q`. -/
-def Pq (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+def Pq [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ RegsOk σ S m0 B g ∧ BornApart B g ∧ Q g d
 

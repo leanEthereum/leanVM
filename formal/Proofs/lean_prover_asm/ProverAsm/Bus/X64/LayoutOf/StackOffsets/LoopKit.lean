@@ -15,7 +15,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 
 set_option Elab.async false
 
@@ -103,12 +103,17 @@ theorem BufAt.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : FsOnly sz lim = true) {σ : RtState}
     (hbuf : BufAt rt σ0 m0 sizes.length σ g st.data) : BufAt rt σ0 m0 sizes.length σ g st'.data := by
-  refine ⟨hbuf.1.frame (hm.sameOutside_within hA.wf hw) fun a ha => ?_, hbuf.2.1,
-    hbuf.2.2.1.kept (hm.kept_ro hA.wf), hbuf.2.2.2⟩
-  rcases inLim_fs hpre hS hA hrs0 hb hl ha with ⟨h1, h2⟩ | ⟨i, hi, rfl⟩
-  · exact frame_not_own hpre hS hbuf.1 h1 h2
-  · rw [hbo, addr_add]
-    exact (hbuf.2.2.1.2.2 (o + i) (by omega)).2
+  refine ⟨hbuf.1.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+    (fun l hl' i hi ha => ?_), hbuf.2.1, hbuf.2.2.1.kept (hm.kept_ro hA.wf), hbuf.2.2.2⟩
+  · rcases inLim_fs hpre hS hA hrs0 hb hl ha with ⟨h1, h2⟩ | ⟨i, hi, rfl⟩
+    · exact frame_not_own hpre hS hbuf.1 h1 h2
+    · rw [hbo, addr_add]
+      exact (hbuf.2.2.1.2.2 (o + i) (by omega)).2
+  · rcases inLim_fs hpre hS hA hrs0 hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
+    · exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS h1 h2)
+    · refine hbuf.1.2.1.2.2.1 _ (by rw [hbuf.2.1]; exact List.mem_cons_self ..) l hl' i hi ?_
+      rw [he, hbo, addr_add]
+      exact ProverAsm.Commit.X64.inRange_add _ (by omega)
 
 /-- **The filled words across a fill leaf** whose region 10 is after them. -/
 theorem Filled.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)

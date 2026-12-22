@@ -263,7 +263,7 @@ theorem t_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(2, 0, 8)]) (by decide +kernel)
     rw [hlast, ← hlen', List.take_of_length_le le_rfl] at hsort'
     exact .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS hA rfl rfl hlim e3
-      ((Coarsen.df_leaf hm).trans hdf) e4 hinv' hv' hperm' hsort'⟩))
+      (hA.kept.trans (hm.kept_ro hA.wf)) ((Coarsen.df_leaf hm).trans hdf) e4 hinv' hv' hperm' hsort'⟩))
   · -- the next step
     obtain ⟨hinv', hv'⟩ := leaf_store (v := 22) hpre hA hb2 (by rw [hlenH]; omega) hlenH hm
       (by decide +kernel) (by decide +kernel) hinv hv

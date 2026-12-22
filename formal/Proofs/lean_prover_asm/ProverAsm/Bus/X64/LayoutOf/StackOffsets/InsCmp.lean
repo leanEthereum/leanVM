@@ -101,14 +101,15 @@ theorem post_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
     (hd : c.dirty = [(0, 0, 48)]) {lim : List (Nat × Nat × Nat)}
     (hlim : ∀ a, InLim (c.envAt k g st.data) lim a → InRange (reg m0 .rdi) (8 * xs.length) a)
-    {d : MachineData} (hsv : Saved m0 d) (hdf : d.df = false)
+    {d : MachineData} (hsv : Saved m0 d) (hk : Kept m0.dmem d.dmem) (hdf : d.df = false)
     (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hs m0 xs.length g q ∨ Out S m0 q ∨ Unm m0 q))
     (hinv : rt.Inv σ d.dmem) {L : List Nat} (hv : UsizesAt d.dmem (reg m0 .rdi) L)
     (hperm : L.Perm xs) (hsort : L.Pairwise (KeyLe sizes)) : SortPost rt S σ sizes xs m0 d := by
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
   have hrt := (pre_parts hpre).1
-  refine ⟨σ, L, ⟨hsv, hinv, hrt.2.2.1, hso.mono fun a h => ?_, fun a h => .inl h⟩,
+  refine ⟨σ, L, LibcWitness.rtPost_frame hrt hsv hk hinv (hso.mono fun a h => ?_) fun l hl i hi =>
+      ((pre_parts hpre).2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).2.2 l hl i hi,
     fun a ha ho => ?_, rfl, hv, hperm, hsort, hdf⟩
   · rcases h with h | h | h | h
     · rw [hd] at h
@@ -205,7 +206,7 @@ theorem c_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     have hs := hdone hn
     rw [hlast, ← hlen, List.take_of_length_le le_rfl] at hs
     exact .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS hA rfl rfl (lim := [])
-      (fun a ⟨_, hq, _⟩ => by cases hq) e3 ((Coarsen.df_leaf hm).trans hdf)
+      (fun a ⟨_, hq, _⟩ => by cases hq) e3 (hA.kept.trans (hm.kept_ro hA.wf)) ((Coarsen.df_leaf hm).trans hdf)
       e4 hinv' hv' hperm hs⟩))
   · -- the next step
     have hw : writesWithin wC.S1 [] = true := by decide +kernel

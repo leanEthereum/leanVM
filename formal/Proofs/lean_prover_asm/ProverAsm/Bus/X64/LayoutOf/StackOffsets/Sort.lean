@@ -19,7 +19,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -122,20 +122,46 @@ theorem inRange_elim {b a : BitVec 64} {n : Nat} (h : InRange b n a) :
     ∃ i < n, a = b + BitVec.ofNat 64 i :=
   ⟨(a - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
+/-- **A range of frame or buffer bytes holds no byte of the runtime's GOT slots.** -/
+theorem kind_gotApart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {σ : RtState}
+    {b : BitVec 64} {n p : Nat} (hp : p < 3) (hp1 : p ≠ 1)
+    (hk : ∀ i < n, Kind σ0 S m0 σ (b + BitVec.ofNat 64 i) p) : GotApart b n := by
+  intro l hl i hi hin
+  obtain ⟨j, hj, he⟩ := inRange_elim hin
+  have hgs := (pre_rt hpre).2.2.2.2.1.1 l hl
+  match p, hp, hp1, hk j hj with
+  | 0, _, _, h =>
+    have h : FrHi m0 _ := h
+    rw [← he] at h
+    exact (pre_rt hpre).2.2.2.2.2 l hl i hi (frame_stack hpre hS (by unfold FrHi at h; omega) h.2)
+  | 1, _, hp1, _ => exact hp1 rfl
+  | 2, _, _, h =>
+    have h : InBuf σ0 m0 σ _ := h
+    rw [← he] at h
+    rcases h.1 with h' | h'
+    · exact hgs.2.2 i hi h'
+    · have hm := hgs.1.1 i hi
+      unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
 /-- **A callee's regions**: three of kinds `p`, `q`, `r`, pairwise different, off its stack,
 none the runtime's, pairwise apart. -/
 theorem kind_regions (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) (hSr : Sr + 80 ≤ S)
     {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {rs : List (BitVec 64 × Nat)}
-    (hk : ∀ x ∈ rs, 0 < x.2 ∧ NoWrap x.1 x.2 ∧ ∃ p < 3, ∀ i < x.2, Kind σ0 S m0 σ (x.1 + BitVec.ofNat 64 i) p)
+    (hk : ∀ x ∈ rs, 0 < x.2 ∧ NoWrap x.1 x.2 ∧ ∃ p < 3,
+      (∀ i < x.2, Kind σ0 S m0 σ (x.1 + BitVec.ofNat 64 i) p) ∧ (p = 1 → GotApart x.1 x.2))
     (hpw : rs.Pairwise fun x y => 0 < x.2 ∧ 0 < y.2 ∧ ∃ p < 3, ∃ q < 3, p ≠ q ∧
       (∀ i < x.2, Kind σ0 S m0 σ (x.1 + BitVec.ofNat 64 i) p) ∧
       ∀ i < y.2, Kind σ0 S m0 σ (y.1 + BitVec.ofNat 64 i) q) :
     Regions σ d Sr rs := by
   refine ⟨fun x hx => ?_, hpw.imp fun {x y} ⟨hx, hy, p, hp, q, hq, hpq, h1, h2⟩ =>
     apart_of_disj hx hy h1 h2 (kind_disj hpre hS hpq hp hq)⟩
-  obtain ⟨hn, hnw, p, hp, h⟩ := hk x hx
-  exact kind_offStack hpre hS hSr hrt hrsp hp hn hnw h
+  obtain ⟨hn, hnw, p, hp, h, hg⟩ := hk x hx
+  obtain ⟨h1, h2⟩ := kind_offStack hpre hS hSr hrt hrsp hp hn hnw h
+  refine ⟨h1, h2, ?_⟩
+  by_cases hp1 : p = 1
+  · exact hg hp1
+  · exact kind_gotApart hpre hS hp hp1 h
 
 
 /-- **The call of `insertion_sort_shift_left`**: the order's buffer becomes the model's order, at
@@ -236,19 +262,20 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     refine kind_regions hpre hS hSr hrt1 hrsp (fun x hx => ?_) ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl
-      · exact ⟨by omega, hnwB, 2, by decide, hbk⟩
-      · exact ⟨by omega, hnwS, 1, by decide, hmine⟩
-      · exact ⟨Nat.lt_of_sub_eq_succ rfl, hnwC, 0, by decide, hcl⟩
+      · exact ⟨by omega, hnwB, 2, by decide, hbk, by intro h; cases h⟩
+      · exact ⟨by omega, hnwS, 1, by decide, hmine, fun _ =>
+          ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rsi, 8 * sizes.length) (by simp)).2.2⟩
+      · exact ⟨Nat.lt_of_sub_eq_succ rfl, hnwC, 0, by decide, hcl, by intro h; cases h⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
         forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
       exact ⟨⟨⟨by omega, by omega, 2, by decide, 1, by decide, by decide, hbk, hmine⟩,
         ⟨by omega, Nat.lt_of_sub_eq_succ rfl, 2, by decide, 0, by decide, by decide, hbk, hcl⟩⟩,
         ⟨by omega, Nat.lt_of_sub_eq_succ rfl, 1, by decide, 0, by decide, by decide, hmine, hcl⟩⟩
-  have hPc : SortPre rt Sr σ1 (fun d e ↦ SizesRefAt d e (reg m0 .rsi) sizes) 16 [] sizes
+  have hPc : SortPre rt Sr σ1 (fun d e ↦ SizesRefAt d e (reg m0 .rsi) sizes) 16 sizes
       (List.range sizes.length) (reg m0 .rsi) st1.data := by
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
-      ⟨by simp [GotAt], by simp⟩, (Coarsen.df_leaf hm).trans hdf⟩
+      (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hins σ1 sizes (List.range sizes.length) (reg m0 .rsi)) ⟨hPc, by rw [List.length_range]; omega⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
@@ -271,7 +298,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := si.toCut) hb) hb)
@@ -282,7 +309,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     rcases (hbufb j hj).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
-  · rcases hpost.2.2.2.2 a h with h | h | h
+  · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
     · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact hbufG a h

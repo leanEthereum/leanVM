@@ -77,9 +77,15 @@ theorem pre_parts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
       UsizeAt m0.dmem (rspOf m0 + 8#64) e.toNat ∧ ClosAt m0.dmem e c sp sizes ∧
       AncAt m0.dmem (reg m0 .r9) sizes xs ∧
       Regions σ m0 S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
-        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧
-      GotOwn σ S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
-        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) sortGot m0 ∧ m0.df = false := hpre
+        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧ m0.df = false := hpre
+
+/-- `memcpy`'s GOT slot, the runtime's (`RtPre`'s `GotSlots`): apart from the stack, not the
+runtime's. -/
+theorem pre_got (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
+    GotAt m0 S (((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
+        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))).filter fun r => 0 < r.2) syms ∧
+      ∀ l ∈ syms, ∀ i < 8, ¬σ.own (off (gotAddr l) i) :=
+  gotAt_of_regions hpre.1 (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.2.1 (by decide)
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
@@ -96,7 +102,7 @@ theorem frame_ok (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     unfold scratchRet
     rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
-  refine ⟨hsr, ?_, hpre.1.2.2.2 a hsr⟩
+  refine ⟨hsr, ?_, hpre.1.2.2.2.1 a hsr⟩
   unfold scratchRet at hsr
   rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hsr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -109,14 +115,14 @@ theorem v_region (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
       ∀ i < 8 * (reg m0 .rsi).toNat, ¬σ.own (off (reg m0 .rdi) i) := by
   obtain ⟨-, -, hn, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := pre_parts hpre
   rw [hn]
-  exact hreg _ (List.mem_cons_self ..)
+  exact (hreg _ (List.mem_cons_self ..)).imp_right And.left
 
 /-- The scratch: off the stack, none of its bytes the runtime's. -/
 theorem s_region (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
     OffStack m0 S (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) ∧
       ∀ i < 8 * (reg m0 .rcx).toNat, ¬σ.own (off (reg m0 .rdx) i) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := pre_parts hpre
-  exact hreg _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  exact (hreg _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).imp_right And.left
 
 /-- A byte of a range off the stack, none of whose bytes the runtime's: not the runtime's, not the
 stack's. -/
@@ -178,7 +184,7 @@ theorem mine_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {x : BitVec 
   obtain ⟨-, -, hn, -, -, -, -, -, -, hsa, ⟨he, hcs, hcl, hsz⟩, -, ⟨hreg, hpw⟩, -⟩ := pre_parts hpre
   have hmem : x ∈ (reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
       (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9)) := by simp [hx]
-  obtain ⟨hoff, hown⟩ := hreg x hmem
+  obtain ⟨hoff, hown, -⟩ := hreg x hmem
   have hpw' := List.pairwise_cons.mp hpw
   have hpw'' := List.pairwise_cons.mp hpw'.2
   have hv : Apart x.1 x.2 (reg m0 .rdi) (8 * (reg m0 .rsi).toNat) := by
@@ -198,16 +204,15 @@ theorem mine_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {x : BitVec 
       rw [this]; rfl
   · exact fun j hj => by rw [ProverAsm.Bus.X64.bytes_of_usizeAt hsa j hj]; rfl
 
-/-- **`memcpy`'s GOT slot is the function's own.** -/
-theorem got_mine (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {i : Nat} (hi : i < 8) :
-    Mine σ S m0 (gotAddr "memcpy" + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, hn, -, -, -, -, -, -, -, -, -, -, ⟨hgot, hgown⟩, -⟩ := pre_parts hpre
-  have hl : "memcpy" ∈ sortGot := by simp [sortGot]
-  obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 "memcpy" hl
-  have hv := hareas (reg m0 .rdi, 8 * xs.length) (by simp)
-  have hs := hareas (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) (by simp)
+/-- **The runtime's GOT slots are the function's own.** -/
+theorem got_mine (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {l : Label} (hl : l ∈ runtimeSyms)
+    {i : Nat} (hi : i < 8) : Mine σ S m0 (gotAddr l + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, hn, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := pre_parts hpre
+  have hv := (hreg _ (List.mem_cons_self ..)).2.2 l hl i hi
+  have hs := (hreg _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).2.2 l hl i hi
   rw [← hn] at hv
-  exact mine_of hpre ⟨hnw, hap⟩ (hgown "memcpy" hl) (GotAt.mapped hgot hl) hv hs hi
+  exact ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi, (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi,
+    hpre.1.2.2.2.2.2 l hl i hi, fun h => h.elim hv hs⟩
 
 omit [Host] in
 theorem Mine.not_unm {a : BitVec 64} (h : Mine σ S m0 a) : ¬Unm m0 a := fun hu => by

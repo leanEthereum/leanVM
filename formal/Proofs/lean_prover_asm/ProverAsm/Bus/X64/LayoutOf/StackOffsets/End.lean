@@ -14,7 +14,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -136,7 +136,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
   have hnw26 := hnb26.2.1
   unfold NoWrap at hnw32 hnw26
   have hap : Apart (g 32) (8 * sizes.length) (g 26) (8 * sizes.length) := by
-    have := hrt.2.1.2
+    have := hrt.2.1.1.2.1
     unfold LiveDisjoint at this
     rw [hlive] at this
     exact (List.pairwise_cons.mp this).1 _ List.mem_cons_self
@@ -195,7 +195,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, .inr ⟨hnpos, σ2, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
+    hdf2, .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := e.toCut) hb) hb)
@@ -206,7 +206,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     rcases (hnb1.2.2 j hj).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
-  · rcases hpost.2.2.2.2 a h with h | h | h
+  · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
     · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact hbufG a h
@@ -217,7 +217,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     rfl
   · refine ⟨fun i hi => hpost.1.2 _ (hnb2.1 i hi), hnb2.2.1, fun i hi => ⟨(hnb2.2.2 i hi).1, ?_⟩⟩
     intro ho
-    rcases hpost.2.2.2.2 _ ho with h | h | h
+    rcases hpost.2.2.2.2.1 _ ho with h | h | h
     · exact (hnb2.2.2 i hi).2 h
     · exact hnot i hi (.inr (.inr (.inr h)))
     · exact hnot i hi (.inr (.inr (.inl h)))

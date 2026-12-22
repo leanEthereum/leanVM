@@ -62,8 +62,11 @@ theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S �
     unfold scratch
     rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     have := ha.1; have := ha.2; omega
-  refine ⟨e1, e2, ⟨⟨e3, rt.inv_frame σ _ _ hinv fun a _ => hso a (hnone a), hpre.1.2.2.1,
-    e4.mono fun a h => ?_, fun a h => .inl h⟩,
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨hR, -⟩, -⟩ := pre_parts hpre
+  refine ⟨e1, e2, ⟨LibcWitness.rtPost_frame hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf))
+    (rt.inv_frame σ _ _ hinv fun a _ => hso a (hnone a)) (e4.mono fun a h => ?_) fun l hl i hi h =>
+      h.elim (fun h => (hR _ (List.mem_cons_self ..)).2.2 l hl i hi h)
+        fun h => (hR _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).2.2 l hl i hi h,
     StackOffsets.UsizesAt.of_eq hv fun i _ => hso _ (hnone _), (Coarsen.df_leaf hm).trans hdf⟩⟩
   have hG : ∀ {a}, VS m0 a → InRange (reg m0 .rdi) (8 * xs.length) a ∨
       InRange (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) a := fun {a} h => by rwa [VS, hn] at h

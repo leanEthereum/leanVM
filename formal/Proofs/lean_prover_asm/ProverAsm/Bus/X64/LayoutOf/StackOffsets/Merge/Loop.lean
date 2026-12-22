@@ -33,7 +33,7 @@ def Wr (m0 : MachineData) (n : Nat) (a : BitVec 64) : Prop :=
     InRange (reg m0 .rdx) (8 * n) a
 
 /-- The facts at the entry: the direction flag clear, the runtime's invariant. -/
-def PE (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Kraken.Labels] (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ rt.Inv σ d.dmem
 
 theorem frameCut_entry : FrameCut entry := ⟨rfl, fun q hq => by cases hq⟩
@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- A byte a leaf may write is not the runtime's, and not one the function reads. -/
-theorem Wr.ok (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
+theorem Wr.ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
     (h : Wr m0 (l ++ r).length a) : ¬σ.own a ∧ ¬Mine σ S m0 (l ++ r).length a := by
   rcases h with ⟨h1, h2⟩ | h
   · obtain ⟨hs, -, ho⟩ := frame_ok hpre hS h1 h2
@@ -76,14 +76,14 @@ theorem lim_wr {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 
 omit [Host] in
 /-- **The function's own bytes after a leaf** that writes where it may. -/
-theorem keeps_leaf (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
+theorem keeps_leaf [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hk : Keeps σ S m0 (l ++ r).length d) (hso : SameOutside d d' R)
     (hR : ∀ a, R a → Wr m0 (l ++ r).length a) : Keeps σ S m0 (l ++ r).length d' :=
   fun a ha => (hso a fun h => (Wr.ok hpre hS (hR a h)).2 ha).trans (hk a ha)
 
 omit [Host] in
 /-- **The runtime's invariant after a leaf** that writes where it may. -/
-theorem inv_leaf (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
+theorem inv_leaf [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hinv : rt.Inv σ d) (hso : SameOutside d d' R)
     (hR : ∀ a, R a → Wr m0 (l ++ r).length a) : rt.Inv σ d' :=
   rt.inv_frame σ _ _ hinv fun a ha => hso a fun h => (Wr.ok hpre hS (hR a h)).1 ha
@@ -249,7 +249,7 @@ theorem RegionOk.of_ro {n : Nat} {B B' : Cut2} {q : Nat} {bb : BitVec 64} {sz : 
 
 omit [Host] in
 /-- **The loop body's regions**: the head's and the four sizes, read only. -/
-theorem lb_regions (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
+theorem lb_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
     {i a b a' b' : Nat} (hi : i < l.length) (hF : Front sizes l r i a b) (hB : Back sizes l r i a' b')
     (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72) (e2 : g 2 = reg m0 .rcx)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))
@@ -479,7 +479,7 @@ theorem lim_dst {c : Cut2} {g : Nat → BitVec 64}
 
 omit [Host] in
 /-- **A word of the destination a leaf does not write** keeps its value. -/
-theorem dst_kept (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R : BitVec 64 → Prop}
+theorem dst_kept [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R : BitVec 64 → Prop}
     (hso : SameOutside d d' R) {js : List Nat}
     (hR : ∀ a, R a → ∃ j ∈ js, j < (l ++ r).length ∧
       (off (reg m0 .rdx) (8 * j)).toNat ≤ a.toNat ∧ a.toNat < (off (reg m0 .rdx) (8 * j)).toNat + 8)

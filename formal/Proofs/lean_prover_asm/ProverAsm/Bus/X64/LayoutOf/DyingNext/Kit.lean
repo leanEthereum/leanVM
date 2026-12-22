@@ -47,7 +47,7 @@ theorem load_word [Kraken.Labels] {env : Env} {r off n v : Nat} (hn : n ≤ 8)
     env.load r off n = BitVec.ofNat 64 v := by
   have hv64 : v < 2 ^ 64 := Nat.lt_of_lt_of_le hv (Nat.pow_le_pow_right (by decide) (by omega))
   rw [load_bytes (x := BitVec.ofNat 64 v) fun i hi => by
-    rw [WordAt.byte h hi, byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64, Nat.pow_mul]]
+    rw [ProverAsm.Runtime.WordAt.byte h hi, byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64, Nat.pow_mul]]
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64, Nat.mod_eq_of_lt hv]
 
 /-- A region's base is its ghost. -/

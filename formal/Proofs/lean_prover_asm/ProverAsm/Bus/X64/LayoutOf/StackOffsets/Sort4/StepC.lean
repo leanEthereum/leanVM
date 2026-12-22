@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The facts at `c` and after: `b`'s, and the first two comparisons. -/
-def PC (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
+def PC [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   PB rt σ xs g d ∧ g 30 = bitv (isLess sizes (xs.getD 1 0) (xs.getD 0 0)) ∧
     g 31 = bitv (isLess sizes (xs.getD 3 0) (xs.getD 2 0))
@@ -55,7 +55,7 @@ theorem reads_b (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {c : Cut2}
 
 omit [Host] in
 /-- Each size is a word. -/
-theorem sizes_lt (hpre : Sort4Pre rt S σ sizes xs m0) (j : Nat) : sizes.getD j 0 < 2 ^ 64 := by
+theorem sizes_lt [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (j : Nat) : sizes.getD j 0 < 2 ^ 64 := by
   by_cases hj : j < sizes.length
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
     exact (hpre.2.2.2.2.1.2 j hj).1

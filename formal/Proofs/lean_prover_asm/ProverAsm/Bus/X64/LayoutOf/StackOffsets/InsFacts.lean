@@ -27,7 +27,7 @@ set_option Elab.async false
 /-- `insertion_sort_shift_left`'s precondition (`InsertionSpec`'s). -/
 abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
     (sp : BitVec 64) (m : MachineData) : Prop :=
-  SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 [] sizes xs sp m ∧ 2 ≤ xs.length
+  SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 sizes xs sp m ∧ 2 ≤ xs.length
 
 /-- The outer memory: the stack below the frame. -/
 def Out (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -90,7 +90,7 @@ theorem pre_parts (hpre : Pre rt S σ sizes xs sp m0) :
       UsizesAt m0.dmem sp sizes ∧
       Regions σ m0 S [(reg m0 .rdi, 8 * xs.length), (sp, 8 * sizes.length), (reg m0 .rdx, 16)] ∧
       m0.df = false ∧ 2 ≤ xs.length := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, -, h9⟩, h10⟩ := hpre
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h9⟩, h10⟩ := hpre
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h9, h10⟩
 
 /-- The stack's bounds. -/
@@ -108,7 +108,7 @@ theorem area_facts (hpre : Pre rt S σ sizes xs sp m0) :
   obtain ⟨-, -, -, -, -, -, ⟨h1, h2⟩, -⟩ := pre_parts hpre
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true] at h2
-  exact ⟨h1, h2.1.1, h2.1.2, h2.2.1⟩
+  exact ⟨fun x hx => ⟨(h1 x hx).1, (h1 x hx).2.1⟩, h2.1.1, h2.1.2, h2.2.1⟩
 
 /-- An area's bytes are data memory at the entry. -/
 theorem area_mapped (hpre : Pre rt S σ sizes xs sp m0) {x : BitVec 64 × Nat}
@@ -191,7 +191,7 @@ theorem closure_mapped (hpre : Pre rt S σ sizes xs sp m0) : Mapped m0.dmem (reg
 theorem frame_not_own (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 48 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a := by
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
-  refine (pre_parts hpre).1.2.2.2 a ?_
+  refine (pre_parts hpre).1.2.2.2.1 a ?_
   unfold scratchRet
   rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega

@@ -57,7 +57,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat} {m
   {k : Nat}
 
 /-- Where `sort4_stable` ends: its return with `Sort4Post`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m0 : MachineData)
+def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort4Post rt S σ sizes xs m0 st.data) ∨
     AtStop st
@@ -139,7 +139,7 @@ theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 
   · obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(0, 0, 56), (2, 0, 32)]) okX
     obtain ⟨hrt, -, -, -, -, -, -, ⟨hoff, -⟩, -⟩ := id hpre
     have hoffD : OffStack m0 S (reg m0 .rsi) 32 := (hoff (reg m0 .rsi, 32) (by simp)).1
-    have hownD : ∀ i < 32, ¬σ.own (off (reg m0 .rsi) i) := (hoff (reg m0 .rsi, 32) (by simp)).2
+    have hownD : ∀ i < 32, ¬σ.own (off (reg m0 .rsi) i) := (hoff (reg m0 .rsi, 32) (by simp)).2.1
     obtain ⟨hS0, hS1⟩ := stack_facts hpre
     have hb2 : E.regions[2]? = some (reg m0 .rsi, 32) := by show some (g 4, 32) = _; rw [h4]
     -- a byte of the frame's region or of the destination's
@@ -165,7 +165,9 @@ theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 
       fun j hj => by
         rw [← hW j hj]
         exact Coarsen.usize_leaf hm hb2 (by omega) (outWrites j hj)
-    refine .done _ (.inl ⟨e1, e2, ⟨e3, ?_, hrt.2.2.1, e4.mono fun a h => ?_, fun a h => .inl h⟩, ?_,
+    refine .done _ (.inl ⟨e1, e2, LibcWitness.rtPost_frame hrt e3 (hA.kept.trans (hm.kept_ro hA.wf)) ?_
+      (e4.mono fun a h => ?_) (fun l hl i hi h =>
+        (hpre.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).2.2 l hl i hi h), ?_,
       (Coarsen.df_leaf hm).trans hdf⟩)
     · exact inv_leaf hA.wf hm wwF (fun a h => hnown a (by
         obtain ⟨q, hq, h⟩ := h

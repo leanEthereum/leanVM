@@ -83,7 +83,7 @@ theorem blk_facts (hpre : DyingNextPre rt S σ0 fr m0) {b : BitVec 64 × Nat} (h
       Apart (reg m0 .rsi) 72 b.1 b.2 ∧ Apart (reg m0 .rdi) 24 b.1 b.2 := by
   obtain ⟨hrt, -, -, -, hlive, ⟨hall, hpw⟩, -, -⟩ := pre_parts hpre
   obtain ⟨h1, h2, h3⟩ := hall b (by simp [hb])
-  obtain ⟨h4, h5, h6⟩ := hrt.2.2.1.2.2 b (hlive b hb)
+  obtain ⟨h4, h5, h6, -⟩ := hrt.2.2.1.2.2 b (hlive b hb)
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hpw
   exact ⟨h1, h2, h3, h4, h5, h6, hpw.1.2 b hb, hpw.2.1 b hb⟩
 
@@ -261,8 +261,8 @@ theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) → StdW m0 a :=
     fun a h => std_lim hpre hS hA hc hl h
   refine ⟨hm.df.trans hdf, ⟨σ, ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun h => ?_,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot hso fun l hl i hi h =>
+    LibcWitness.LiveApart.kept hla hk,
+    LibcWitness.GotSlots.frame hgot fun l hl i hi => hso _ fun h =>
       (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive⟩, fun b hb hbF i hi => ?_⟩
   · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h).wide
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩

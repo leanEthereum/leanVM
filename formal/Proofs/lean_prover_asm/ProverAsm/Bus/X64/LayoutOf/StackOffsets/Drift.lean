@@ -15,7 +15,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -154,9 +154,10 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     refine kind_regions hpre hS hSr hrt1 hrsp (fun x hx => ?_) ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl
-      · exact ⟨hpos, hnwB, 2, by decide, hbk⟩
-      · exact ⟨hpos, hnwS, 1, by decide, hmine⟩
-      · exact ⟨Nat.succ_pos _, hnwC, 0, by decide, hcl⟩
+      · exact ⟨hpos, hnwB, 2, by decide, hbk, by intro h; cases h⟩
+      · exact ⟨hpos, hnwS, 1, by decide, hmine, fun _ =>
+          ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rsi, 8 * sizes.length) (by simp)).2.2⟩
+      · exact ⟨Nat.succ_pos _, hnwC, 0, by decide, hcl, by intro h; cases h⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
         forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
       exact ⟨⟨⟨hpos, hpos, 2, by decide, 1, by decide, by decide, hbk, hmine⟩,
@@ -169,7 +170,8 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     refine ⟨fun x hx => ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | hx
-      · exact kind_offStack hpre hS hSr hrt1 hrsp (p := 0) (by decide) (Nat.succ_pos _) hnwC2 hcc
+      · have h := kind_offStack hpre hS hSr hrt1 hrsp (p := 0) (by decide) (Nat.succ_pos _) hnwC2 hcc
+        exact ⟨h.1, h.2, kind_gotApart hpre hS (p := 0) (by decide) (by decide) hcc⟩
       · exact hreg.1 x (by simpa using hx)
     · refine List.Pairwise.cons (fun y hy => ?_) hreg.2
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
@@ -177,34 +179,11 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
       · exact kind_apart hpre hS (Nat.succ_pos _) hpos (by decide) (by decide) (by decide) hcc hbk
       · exact kind_apart hpre hS (Nat.succ_pos _) hpos (by decide) (by decide) (by decide) hcc hmine
       · unfold Apart; rw [hrdx, h56, h72]; omega
-  -- the GOT slots of `malloc` and `free`
-  obtain ⟨-, -, -, -, -, -, -, -, ⟨hgot, -⟩, -⟩ := pre_parts hpre
-  have hsub : driftsortGot.Sublist stackOffsetsGot := by decide
-  have hgk : ∀ {l}, l ∈ driftsortGot → ∀ i < 8, Kind σ0 S m0 σ1 (gotAddr l + BitVec.ofNat 64 i) 1 :=
-    fun hl i hi => got_mine hpre (hsub.subset hl) hi
-  have hgot1 : GotOwn σ1 Sr [(reg st1.data .rdi, 8 * (List.range sizes.length).length),
-      (reg m0 .rsi, 8 * sizes.length), (reg st1.data .rdx, 8)] driftsortGot st1.data := by
-    simp only [List.length_range]
-    refine ⟨⟨fun l hl => ?_, hgot.2.sublist hsub⟩, fun l hl i hi => mine_not_own hrt1
-      (got_mine hpre (hsub.subset hl) hi)⟩
-    obtain ⟨hby, hnw, -, har⟩ := hgot.1 l (hsub.subset hl)
-    refine ⟨fun i hi => ?_, hnw,
-      (kind_offStack hpre hS hSr hrt1 hrsp (p := 1) (by decide) (by decide) hnw (hgk hl)).1.2,
-      fun a ha => ?_⟩
-    · have hi8 : i < 8 := by simpa only [Int.toBytes_length] using hi
-      rw [hkeepM (got_mine hpre (hsub.subset hl) hi8)]
-      exact hby i hi
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl | rfl
-      · exact kind_apart hpre hS (Nat.succ_pos _) hpos (by decide) (by decide) (by decide) (hgk hl) hbk
-      · exact har _ (by simp)
-      · exact kind_apart hpre hS (Nat.succ_pos _) (Nat.succ_pos _) (by decide) (by decide) (by decide) (hgk hl)
-          hcl
   have hPc : SortPre rt Sr σ1 (fun d e ↦ UsizeAt d e (rspOf m0 - BitVec.ofNat 64 72).toNat ∧
-      SizesRefAt d (rspOf m0 - BitVec.ofNat 64 72) (reg m0 .rsi) sizes) 8 driftsortGot sizes
+      SizesRefAt d (rspOf m0 - BitVec.ofNat 64 72) (reg m0 .rsi) sizes) 8 sizes
       (List.range sizes.length) (reg m0 .rsi) st1.data := by
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
-      fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg, hgot1,
+      fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))
@@ -229,7 +208,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := sd.toCut) hb) hb)
@@ -240,7 +219,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     rcases (hbufb j hj).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
-  · rcases hpost.2.2.2.2 a h with h | h | h
+  · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
     · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
     · exact hbufG a h

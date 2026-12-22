@@ -15,7 +15,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -92,11 +92,22 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     · exact h.elim .inl fun h => .inr (.inr (.inr h))
     · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
     · exact .inr (.inr (.inr h))
+  have hresR : ∀ a, InLim (x.envAt k g st.data) [(1, 0, 32)] a → InRange (reg m0 .rdi) 32 a :=
+    fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+      rw [List.mem_singleton] at hq
+      subst hq
+      rw [hb1, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rw [inRange_iff (by omega)]
+      simp only at h1 h2
+      omega
   have hrtx : ∀ {σ : RtState}, RtAt rt σ0 m0 σ st.data → RtAt rt σ0 m0 σ st'.data := fun hrt =>
-    hrt.frame hso fun a ha => mine_not_own hrt (hres a ha)
+    hrt.frame hso hk (fun a ha => mine_not_own hrt (hres a ha)) fun l hl i hi h =>
+      ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rdi, 32) (by simp)).2.2 l hl i hi (hresR _ h)
   have hpost : ∀ {σ : RtState}, RtAt rt σ0 m0 σ st.data →
       RtPost rt S σ0 σ (InRange (reg m0 .rdi) 32) m0 st'.data := fun hrt =>
-    ⟨e3, (hrtx hrt).1, (hrtx hrt).2.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl⟩
+    ⟨e3, (hrtx hrt).1, (hrtx hrt).2.1.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl,
+      (hrtx hrt).2.1.2⟩
   have hcap : sizes.length < 2 ^ 63 := by omega
   refine .done _ (.inl ⟨e1, e2, ?_⟩)
   rcases hcase with ⟨hn0, h32, h37, hrt⟩ | ⟨hn, σ, hrt, hlive, hnb, h32z, h32a, hoffs, h37⟩

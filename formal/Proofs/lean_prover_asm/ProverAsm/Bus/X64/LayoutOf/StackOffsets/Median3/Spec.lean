@@ -45,8 +45,9 @@ theorem ret_post (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S)
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(0, 0, 64)]) hok
   obtain ⟨i, hi, hr⟩ := hrax
   have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; simp
-  refine ⟨e1, e2, ⟨e3, inv_leaf hpre hS hA rfl hm hw hinv, hpre.1.2.2.1, e4.mono fun a h => ?_,
-    fun a h => .inl h⟩, ⟨i, by omega, hr⟩, (Coarsen.df_leaf hm).trans hdf⟩
+  refine ⟨e1, e2, LibcWitness.rtPost_frame hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf))
+    (inv_leaf hpre hS hA rfl hm hw hinv) (e4.mono fun a h => ?_) (fun _ _ _ _ h => h),
+    ⟨i, by omega, hr⟩, (Coarsen.df_leaf hm).trans hdf⟩
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
   · simp only [ms, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hq

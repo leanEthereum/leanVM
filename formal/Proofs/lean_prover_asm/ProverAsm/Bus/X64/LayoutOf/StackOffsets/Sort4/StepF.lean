@@ -50,7 +50,7 @@ theorem iUR_lt (sizes xs : List Nat) : iUR sizes xs < 4 := by
 
 /-- The facts at `f`: `d`'s, the two unknowns' addresses, `b`'s, `c4`, `c3`, the unknowns' sizes'
 addresses. -/
-def PF (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
+def PF [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   PD rt σ sizes xs g d ∧ g 39 = g 5 + BitVec.ofNat 64 (8 * iUR sizes xs) ∧
     g 40 = g 5 + BitVec.ofNat 64 (8 * iUL sizes xs) ∧ g 41 = g 5 + BitVec.ofNat 64 (8 * iB sizes xs) ∧

@@ -55,13 +55,19 @@ theorem pre_parts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
       (reg m0 .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
       (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧
       Regions σ0 m0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] ∧
-      GotOwn σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] stackOffsetsGot m0 ∧
       PoolsAt σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] m0 ∧ m0.df = false := by
   unfold StackOffsetsPre at hpre; exact hpre
 
 /-- The entry state's runtime precondition. -/
 theorem pre_rt (hpre : StackOffsetsPre rt S σ0 sizes m0) : RtPre rt S σ0 m0 :=
   (pre_parts hpre).1
+
+/-- The GOT slots of `stackOffsetsGot`, the runtime's (`RtPre`'s `GotSlots`), apart from the
+stack and the areas, none of them the runtime's. -/
+theorem pre_got (hpre : StackOffsetsPre rt S σ0 sizes m0) :
+    GotAt m0 S ([(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)].filter fun r => 0 < r.2)
+      stackOffsetsGot ∧ ∀ l ∈ stackOffsetsGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
+  gotAt_of_regions (pre_parts hpre).1 (pre_parts hpre).2.2.2.2.2.2.2.1 (by decide)
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
@@ -181,7 +187,7 @@ theorem res_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {i : Nat} (hi : i < 
 /-- **A GOT slot is the function's to read.** -/
 theorem got_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {l : Label} (hl : l ∈ stackOffsetsGot)
     {i : Nat} (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, ⟨hgot, hgown⟩, -⟩ := pre_parts hpre
+  obtain ⟨hgot, hgown⟩ := pre_got hpre
   obtain ⟨-, hnw, hap, -⟩ := hgot.1 l hl
   exact mine_of_region hpre (GotAt.mapped hgot hl) ⟨hnw, hap⟩ (hgown l hl) hi
 
@@ -189,9 +195,9 @@ theorem got_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {l : Label} (hl : l 
 theorem pool_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {p : Label × List Nat}
     (hp : p ∈ poolWords) {i : Nat} (hi : i < 8 * p.2.length) :
     Mine σ0 S m0 (labelAddr p.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hw, hoff, -, -, hown⟩ := hpools p hp
-  exact mine_of_region hpre (usizes_mapped hw) hoff hown.1 hi
+  exact mine_of_region hpre (usizes_mapped hw) hoff hown hi
 
 /-- The `8 n` bytes of `sizes` fit below `2^64`. -/
 theorem len8 (hpre : StackOffsetsPre rt S σ0 sizes m0) : 8 * sizes.length < 2 ^ 64 := by
@@ -255,7 +261,6 @@ theorem mine_kept (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-! ## The runtime along the function -/
 
-omit [Host] in
 /-- The runtime owns no byte the function only reads. -/
 theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
@@ -298,9 +303,11 @@ theorem rtAt_leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {σ : RtState} (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ st.data) : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) fun a ha => by
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => by
     obtain ⟨h1, h2⟩ := inLim_frame hpre hS hA hrs0 hl ha
-    exact frame_not_own hpre hS hrt h1 h2
+    exact frame_not_own hpre hS hrt h1 h2) fun l hl' i hi ha => by
+    obtain ⟨h1, h2⟩ := inLim_frame hpre hS hA hrs0 hl ha
+    exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS h1 h2)
 
 /-! ## The stack of a callee -/
 
@@ -344,8 +351,9 @@ theorem callee_rtPre (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 �
     (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
-  refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_⟩
+  refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
+    fun a ha ho => ?_, hrt.2.1.2,
+    fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 80 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by

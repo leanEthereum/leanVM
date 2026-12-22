@@ -48,16 +48,6 @@ def driftsortLabel : Label :=
 /-- The C functions `stack_offsets` and its sort call through their GOT slots. -/
 def stackOffsetsGot : List Label := ["malloc", "calloc", "free", "memcpy"]
 
-/-- The C functions `driftsort_main` calls through their GOT slots: `malloc` and `free` for its buffer
-(above `512` elements), `memcpy` in its callees `quicksort` and `drift::sort`. -/
-def driftsortGot : List Label := ["malloc", "free", "memcpy"]
-
-/-- The GOT slots of `syms` hold their functions' addresses, apart from the stack and the areas, none
-of them the runtime's. -/
-def GotOwn [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat))
-    (syms : List Label) (m : MachineData) : Prop :=
-  GotAt m S areas syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
-
 /-! ## The sort -/
 
 /-- The sort's order: index `i` before `j` when its block is larger, or as large and `i ≤ j`; the key
@@ -72,14 +62,14 @@ def SizesRefAt (d : DataMem) (e sp : BitVec 64) (sizes : List Nat) : Prop :=
 /-- The sort's entry state, with the runtime at `σ` and `S` bytes of stack: the slice of `xs` at RDI,
 its length in RSI, each an index of `sizes`; the slice `sizes` at `sp`, read through the closure at
 `e` (`Env d e` says how); the slice, `sizes` and the closure's `ne` bytes apart, off the stack, none
-the runtime's; the GOT slots of `got`; the direction flag clear. -/
+the runtime's; the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s
+`GotSlots`). -/
 def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataMem → BitVec 64 → Prop)
-    (ne : Nat) (got : List Label) (sizes xs : List Nat) (sp : BitVec 64) (m : MachineData) : Prop :=
+    (ne : Nat) (sizes xs : List Nat) (sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let e := reg m .rdx
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     (∀ x ∈ xs, x < sizes.length) ∧ Env m.dmem e ∧ UsizesAt m.dmem sp sizes ∧
-    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧
-    GotOwn σ S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] got m ∧ m.df = false
+    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧ m.df = false
 
 /-- The sort's return: memory changes only in the slice (`RtPost`), which the runtime does not take
 and which holds a permutation of `xs` sorted by `KeyLe sizes`; the live blocks as they were; the
@@ -96,7 +86,7 @@ at RDX is the captured `sizes` (16 bytes); the slice has at least two elements (
 reads the second before its first test). -/
 def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp, SpecOrStop (Kraken.label! insertionLabel)
-    (fun m ↦ SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 [] sizes xs sp m ∧ 2 ≤ xs.length)
+    (fun m ↦ SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 sizes xs sp m ∧ 2 ≤ xs.length)
     (SortPost rt S σ sizes xs)
 
 /-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`
@@ -104,7 +94,7 @@ def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 repeated (`stack_offsets` sorts `0..n`). -/
 def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp (c : BitVec 64), SpecOrStop (Kraken.label! driftsortLabel)
-    (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8 driftsortGot
+    (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8
       sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
         (reg m .rdx, 8)] ∧ xs.Nodup)
     (SortPost rt S σ sizes xs)
@@ -134,15 +124,14 @@ def PoolsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 ×
 
 /-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
 bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
-summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the two apart, off the stack, none the runtime's; the GOT slots of `malloc`,
-`calloc`, `free`; the constant pools; the direction flag clear. -/
+summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the two apart, off the stack, none the runtime's; the constant pools;
+the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let sp := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
     (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
     (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
-    GotOwn σ S [(a, 32), (sp, 8 * sizes.length)] stackOffsetsGot m ∧
     PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
 
 /-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the

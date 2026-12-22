@@ -47,7 +47,7 @@ def Written (d : DataMem) (dst : BitVec 64) (M : List Nat) (i : Nat) : Prop :=
 /-- The loop's state after `i` steps: the front's `a`, `b`, the back's `a'`, `b'`; RDI, RBX `left`,
 `right` (ghosts 19, 20), `left_rev + 8`, `right_rev + 8` (21, 22), RDX the front's word (23); the
 words written. -/
-def LoopAt (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
+def LoopAt [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
     (i a b a' b' : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ Front sizes l r i a b ∧ Back sizes l r i a' b' ∧
     g 19 = off (reg m0 .rdi) (8 * a) ∧ g 20 = off (reg m0 .rdi) (8 * (l.length + b)) ∧
@@ -63,7 +63,7 @@ def Counters (l r : List Nat) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 6
     g 31 = off (reg m0 .rdx) (8 * ((l ++ r).length - 1 - i))
 
 /-- The facts at the loop's head: `i < len / 2` steps made. -/
-def PL (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData) (i : Nat)
+def PL [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData) (i : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   i < l.length ∧ ∃ a b a' b', LoopAt rt σ sizes l r m0 i a b a' b' g d ∧ Counters l r m0 i g
 
@@ -72,7 +72,7 @@ abbrev sizeAddr (sp : BitVec 64) (x : Nat) : BitVec 64 := sp + BitVec.ofNat 64 x
 
 /-- The facts after the bounds checks: the head's; `*right` and `*left` (ghosts 33, 34); the
 addresses of the sizes of `*left`, `*right`, `*left_rev`, `*right_rev` (27 to 30). -/
-def PLs (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64) (m0 : MachineData)
+def PLs [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64) (m0 : MachineData)
     (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   i < l.length ∧ ∃ a b a' b', LoopAt rt σ sizes l r m0 i a b a' b' g d ∧ Counters l r m0 i g ∧
     g 33 = BitVec.ofNat 64 (r.getD b 0) ∧ g 34 = BitVec.ofNat 64 (l.getD a 0) ∧
@@ -80,7 +80,7 @@ def PLs (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64) (m
     g 29 = sizeAddr sp (l.getD (a' - 1) 0) ∧ g 30 = sizeAddr sp (r.getD (b' - 1) 0)
 
 /-- The facts at the loop's exit: `len / 2` steps made. -/
-def PX (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
+def PX [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ a b a' b', LoopAt rt σ sizes l r m0 l.length a b a' b' g d
 
@@ -154,7 +154,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- **A word of `v`**: its 8 bytes the function's own, not wrapping. -/
-theorem vword_mine (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem vword_mine [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     NoWrap (off (reg m0 .rdi) (8 * j)) 8 ∧
       ∀ i < 8, Mine σ S m0 (l ++ r).length (off (reg m0 .rdi) (8 * j) + BitVec.ofNat 64 i) := by
   have hnw := (pre_parts hpre).2.1.1
@@ -166,7 +166,7 @@ theorem vword_mine (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j <
 
 omit [Host] in
 /-- **A size**: its 8 bytes the function's own, not wrapping. -/
-theorem size_mine (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx : x < sizes.length) :
+theorem size_mine [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx : x < sizes.length) :
     NoWrap (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8) 8 ∧
       ∀ i < 8, Mine σ S m0 (l ++ r).length (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8 +
         BitVec.ofNat 64 i) := by
@@ -180,7 +180,7 @@ theorem size_mine (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx : x < 
 
 omit [Host] in
 /-- The closure's reference: its 16 bytes the function's own, not wrapping. -/
-theorem ref_mine (hpre : MergePre rt S σ sizes l r sp m0) :
+theorem ref_mine [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) :
     NoWrap (reg m0 .rcx) 16 ∧
       ∀ i < 16, Mine σ S m0 (l ++ r).length (reg m0 .rcx + BitVec.ofNat 64 i) :=
   ⟨((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 (reg m0 .rcx, 16) (by simp [rsPre])).1.1,
@@ -212,20 +212,20 @@ theorem load_sp [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {env :
 
 omit [Host] in
 /-- `sizes`' length is below `2^64`. -/
-theorem slen_lt (hpre : MergePre rt S σ sizes l r sp m0) : sizes.length < 2 ^ 64 := by
+theorem slen_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) : sizes.length < 2 ^ 64 := by
   have := (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.1
   unfold NoWrap at this; omega
 
 omit [Host] in
 /-- A word of `v` is an index of `sizes`. -/
-theorem word_lt (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem word_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     (l ++ r).getD j 0 < sizes.length := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
   exact (pre_parts hpre).2.2.2.2.2.2.2.2.1 _ (List.getElem_mem _)
 
 omit [Host] in
 /-- A word of `v` against `sizes`' length, as words. -/
-theorem word_lt' (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem word_lt' [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     (BitVec.ofNat 64 ((l ++ r).getD j 0)).toNat < (BitVec.ofNat 64 sizes.length).toNat := by
   have h1 := word_lt hpre hj
   have h2 := slen_lt hpre
@@ -234,7 +234,7 @@ theorem word_lt' (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (
 
 omit [Host] in
 /-- A size is below `2^64`. -/
-theorem size_lt (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : sizes.getD x 0 < 2 ^ 64 := by
+theorem size_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : sizes.getD x 0 < 2 ^ 64 := by
   by_cases hx : x < sizes.length
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, Option.getD_some]
     exact ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.2 x hx).1
@@ -246,7 +246,7 @@ theorem size_lt (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : sizes.getD
 omit [Host] in
 /-- **The loop head's regions**: the frame, the closure's reference, the four words read, the two
 written. -/
-theorem l_regions (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
+theorem l_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
     {i a b a' b' : Nat} (hi : i < l.length) (hF : Front sizes l r i a b) (hB : Back sizes l r i a' b')
     (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72) (e2 : g 2 = reg m0 .rcx)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))

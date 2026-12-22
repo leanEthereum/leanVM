@@ -23,7 +23,7 @@ set_option Elab.async false
 
 /-- The facts at `b` and after: the direction flag clear, the runtime's invariant, the addresses of
 the words' sizes (ghosts 24 to 27). -/
-def PB (rt : Runtime) (σ : RtState) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PB [Kraken.Labels] (rt : Runtime) (σ : RtState) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧
     ∀ i < 4, g (24 + i) = g 3 + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8
 

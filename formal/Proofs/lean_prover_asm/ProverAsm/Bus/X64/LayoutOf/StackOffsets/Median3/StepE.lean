@@ -25,7 +25,7 @@ abbrev Elem (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt v len 1 
 
 /-- The facts at `md`: the direction flag clear, the runtime's invariant, the captured `sizes`'
 address, `a`, `b`, `c` words of `xs`. -/
-def PMd (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
+def PMd [Kraken.Labels] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ g 18 = c ∧ Elem v len (g 19) ∧ Elem v len (g 20) ∧
     Elem v len (g 21)
@@ -35,13 +35,13 @@ abbrev q8v (m0 : MachineData) : Nat := (reg m0 .rcx).toNat / 8
 
 /-- The facts at the calls: the direction flag clear, the runtime's invariant, `n ≥ 8`, RBP, R12,
 R13 `n / 8`, `32 (n / 8)`, `56 (n / 8)`. -/
-def PK (rt : Runtime) (σ : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
+def PK [Kraken.Labels] (rt : Runtime) (σ : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ 8 ≤ (reg m0 .rcx).toNat ∧ g 26 = BitVec.ofNat 64 (q8v m0) ∧
     g 27 = BitVec.ofNat 64 (32 * q8v m0) ∧ g 28 = BitVec.ofNat 64 (56 * q8v m0)
 
 /-- The facts at `k1`: the calls', the first result a word of `xs`. -/
-def PK1 (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
+def PK1 [Kraken.Labels] (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK rt σ m0 g d ∧ Elem v len (g 25)
 
@@ -89,7 +89,7 @@ variable [Host] {rt : Runtime} {S S' N : Nat} {σ : RtState} {sizes xs : List Na
 
 omit [Host] in
 /-- **A word of `xs`**: its 8 bytes the function's own, not wrapping. -/
-theorem elem_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {p : BitVec 64}
+theorem elem_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {p : BitVec 64}
     (h : Elem v xs.length p) : NoWrap p 8 ∧ ∀ j < 8, Mine σ S m0 (p + BitVec.ofNat 64 j) := by
   obtain ⟨i, hi, rfl⟩ := h
   have hnw : (v.toNat + 8 * xs.length ≤ 2 ^ 64) := (pre_parts hpre).2.1.1
@@ -101,7 +101,7 @@ theorem elem_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {p : BitVec 64}
 omit [Host] in
 /-- **New regions of the function's own bytes**: from `p` on, read only, not wrapping; the one region
 that is not read only the frame; none born. -/
-theorem fresh_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {B : Cut2}
+theorem fresh_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →

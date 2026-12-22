@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Verifier.MultilinearStackOffsets
 
 set_option Elab.async false
@@ -77,11 +77,11 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
   have hA := entry_at (k := k) hpre hS
-  obtain ⟨hrt0, -, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
+  obtain ⟨hrt0, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 := g0_3 hpre
-  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, hrt0.2.2.1, fun a h => .inl h⟩
+  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no sizes
@@ -153,7 +153,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     · -- the pools' alignment
       simp only [pm, List.mem_singleton] at hq
       subst hq
-      obtain ⟨-, -, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
+      obtain ⟨-, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
       have hb : (pm.envAt k (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data) st2.data).base 5 =
           labelAddr ".LCPI1167_0" := by
         rw [Env.base_eq (b := gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 21) (n := 32) rfl]
@@ -167,8 +167,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       have e22 : gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 26 = reg st2.data .rax := rfl
       have e27' : (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 27).toNat =
           8 * sizes.length := e27
-      refine ⟨hdf2, e27', hnpos, σ1, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
-      · rcases hpost.2.2.2.2 a h with h | h | h
+      refine ⟨hdf2, e27', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
         · exact h.elim
@@ -176,9 +176,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hl hH hal8
-          refine .inr ⟨h0, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, hl,
+          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hl,
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0, hal8 3 (by decide) (by omega)⟩
-          · rcases hpost.2.2.2.2 a h with h | h | h
+          · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h
             · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
             · exact h.elim
