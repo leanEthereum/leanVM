@@ -470,7 +470,7 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
       (mleEff ev y) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
         (∀ p, MleJ y cell p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
@@ -482,7 +482,8 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
-  rintro st ⟨hpc, hsp, hpost⟩
+  refine fun st hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   have hcs : ∀ c ∈ cs, ClaimOf y.T y.rows c := ht.claimOf
