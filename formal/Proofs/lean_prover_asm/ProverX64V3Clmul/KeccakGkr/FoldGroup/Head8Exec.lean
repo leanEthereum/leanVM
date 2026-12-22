@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.ByteNorm
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadFacts
+public meta import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadFacts
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
@@ -22,6 +24,8 @@ is `memset`'s return address.
 - `wB` from the first load (13): the slot's 64 words (region 2, at `rsi + 8 rcx`) turned into the
   columns at frame offset `160`, the `BitFold`'s checks (`assert_failed` on a mismatch), to the call
   of `memset` through its GOT slot (region 3). Region 4 the stack argument `out`.
+- `wP13`, `wP2`, `wP15`, `wP16` from the panics' blocks (392, 398, 404, 413): the call of a
+  stop entry.
 - `wC` from `memset`'s return (138): the nibble entries' address plus `480`, the mask broadcast
   (region 1 `.LCPI265_1`), to the limb loop's head (141).
 -/
@@ -57,9 +61,13 @@ end
 
 set_option Elab.async false
 
-sym_walk wA := run C8 (jumpTable C8) [13] 0 sA
-sym_walk wB := run C8 (jumpTable C8) [] 13 sB
+sym_walk wA := run C8 (jumpTable C8) [13, 392, 398] 0 sA
+sym_walk wB := run C8 (jumpTable C8) [404, 413] 13 sB
 sym_walk wC := run C8 (jumpTable C8) [141] 138 sC
+sym_walk wP13 := run C8 (jumpTable C8) [] 392 stackS
+sym_walk wP2 := run C8 (jumpTable C8) [] 398 stackS
+sym_walk wP15 := run C8 (jumpTable C8) [] 404 stackS
+sym_walk wP16 := run C8 (jumpTable C8) [] 413 stackS
 
 @[expose] public section
 
@@ -74,9 +82,6 @@ def colsOk (S : SState) : Bool :=
 /-- The slot's word index, `r9 + rcx · r8`. -/
 def idxS : Sym := .bin .add .W64 (.reg .r9) (.bin .mul .W64 (.reg .rcx) (.reg .r8))
 
-/-- The registers `rs` are their atoms. -/
-def keeps (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
-
 /-- The prologue's pushes: `r15`, `r14`, `r12`, `rbx` below the return address. -/
 def pushWrites : List (Reg64 × Nat) := [(.r15, 2232), (.r14, 2224), (.r12, 2216), (.rbx, 2208)]
 
@@ -87,10 +92,15 @@ abbrev PushesOk (S : SState) : Prop :=
 /-- The mask's lanes: the byte at the label in each byte. -/
 def maskLanes : List Sym := mkLanes 4 fun _ ↦ rep8 (mkUn .trunc .W8 (.load 1 0 1))
 
-theorem wA_at13 : PushesOk wA.S2 ∧ (∀ w ∈ wA.S2.mem, w.r = 0 ∧ 2208 ≤ w.off ∧ w.off + w.n ≤ 2240) ∧
-    wA.S2.reg .rsp = some (.ptr 0 8) ∧ wA.S2.reg .rcx = some idxS ∧
-    keeps wA.S2 [.rdx, .rbx, .rbp, .rsi, .r8, .r9, .r12, .r13, .r14, .r15] = true ∧
-    wA.S2.reg .rdi = some (.ptr 1 (-32)) := by heavy_decide
+theorem wA_stops : wA.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
+theorem wB_stops : wB.S0.reg .rsp = some (.ptr 0 8) ∧ wB.S1.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
+theorem wA_at13 : PushesOk wA.S1 ∧ (∀ w ∈ wA.S1.mem, w.r = 0 ∧ 2208 ≤ w.off ∧ w.off + w.n ≤ 2240) ∧
+    wA.S1.reg .rsp = some (.ptr 0 8) ∧ wA.S1.reg .rcx = some idxS ∧
+    keeps wA.S1 [.rdx, .rbx, .rbp, .rsi, .r8, .r9, .r12, .r13, .r14, .r15] = true ∧
+    wA.S1.reg .rdi = some (.ptr 1 (-32)) := by heavy_decide
 
 theorem wB_memset : colsOk wB.S2 = true ∧
     (∀ w ∈ wB.S2.mem, w.r = 0 ∧ w.off + w.n ≤ 672) ∧
