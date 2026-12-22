@@ -141,14 +141,18 @@ def Message.finish (eq : SplitEq) (m : Message) : Msg := (Message.flush eq m).to
 /-- `TASK`: groups per parallel task. -/
 def TASK : Nat := 32
 
-/-- `message`: the round message of a row table, identity pairs skipped by whole groups. -/
-def message (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Msg :=
+/-- A task of `message`: the summands of its `TASK` groups from `task · TASK`, identity pairs
+skipped by whole groups (`vertical::message::{closure#0}`). -/
+def messageTask (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat) : Msg :=
   let groups := (values.size + 63) / 64
-  sumTasks ((groups + TASK - 1) / TASK) fun task ↦
-    let first := task * TASK
-    ((List.range' first (min (first + TASK) groups - first)).foldl
-      (fun m g ↦ if covered ones (16 * g) (16 * g + 16) then m else m.add eq g (load values g))
-      (Message.new eq first)).finish eq
+  let first := task * TASK
+  ((List.range' first (min (first + TASK) groups - first)).foldl
+    (fun m g ↦ if covered ones (16 * g) (16 * g + 16) then m else m.add eq g (load values g))
+    (Message.new eq first)).finish eq
+
+/-- `message`: the round message of a row table, its tasks' sums added. -/
+def message (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Msg :=
+  sumTasks (((values.size + 63) / 64 + TASK - 1) / TASK) (messageTask values ones eq)
 
 /-! ## The fold -/
 

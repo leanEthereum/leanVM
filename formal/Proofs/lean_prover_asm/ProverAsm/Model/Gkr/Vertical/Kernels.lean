@@ -1,21 +1,23 @@
 module
 
 public import ProverAsm.Model.Gkr.Vertical.Fold
-public import ProverAsm.Model.Gkr.Products.Model
+public import ProverAsm.Model.Gkr.Products.Prove
 
 /-!
 # The vertical kernels meet the products model's contract
 
 The vertical kernels as the products model calls them (`kernels`), a group written or not
 (`Option Group`), and their contract `VerticalKernels.Sound` (`kernels_sound`), from `message_eq`,
-`fold_eq`, `productsInto_sound` and `toRows_empty`.
+`fold_eq`, `productsInto_sound` and `toRows_empty`; so the products prover with these kernels makes
+the moves of `gkrA` (`proveProducts_vertical_eq`). The contract's `3 ≤ |vars|` is discharged inside
+the products model, where the vertical path runs only from `VERTICAL_ROWS = 2^10` logical rows.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Model.Gkr.Vertical
 
-open LeanVM.Parameters LeanVM.Prover
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier
 
 /-- An input of the products model: a row table or groups, with its identity runs. -/
 def toInput (d : (Array E ⊕ Array (Option Group)) × List (Nat × Nat)) : Input :=
@@ -51,6 +53,17 @@ theorem kernels_sound : kernels.Sound where
     intro T R
     simp only [T, R, key]
     exact this
+
+/-- **`prove_products_with`, with the vertical kernels, makes the moves of `gkrA`**:
+`proveProducts_eq` with no hypothesis on the kernels. -/
+theorem proveProducts_vertical_eq (threads D : Nat) (leaves : Fin 3 → Leaves) (P : Fin 3 → Array E)
+    (hD : log2Ceil (leaves 0).values.size = D) (hok : ∀ t, LeavesOk (P t) D (leaves t))
+    (hroot : (treeLevel (P 1) D).getD 0 0 = (treeLevel (P 0) D).getD 0 0) :
+    (proveProducts kernels threads leaves).bind
+        (fun p ↦ .ret (p.point, [p.values 0, p.values 1, p.values 2])) =
+      (gkrA D (treeLayers D (P 0)) (treeLayers D (P 1)) (treeLayers D (P 2))).bind
+        (fun g ↦ .ret g.2) :=
+  proveProducts_eq kernels_sound threads D leaves P hD hok hroot
 
 end ProverAsm.Model.Gkr.Vertical
 
