@@ -15,6 +15,8 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
+public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
 public meta import Elf.X64.Sym.Relabel
 
 /-!
@@ -35,7 +37,7 @@ one `do_reserve_and_handle`'s proof calls it under.
 
 The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels renamed
 (`fg_spec_relabel`): its walks are the original's (`run_relabel`). The verifier's copy is one
-(`verifier_copy`, `fg_spec_verifier`).
+(`verifier_copy`, `fg_spec_verifier`), and `isa`'s (`isa_copy`, `fg_spec_isa`).
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrow
@@ -1185,6 +1187,27 @@ theorem fg_spec_verifier [Host] {k : Nat}
     FgSpec verifierFgSym rt S size := by
   rw [← verifier_copy.2]
   exact fg_spec_relabel _ (verifier_copy.1 ▸ hp) hmal hre hS
+
+/-! ## `isa`'s copy -/
+
+/-- `finish_grow`'s symbol in `isa`. -/
+def isaFgSym : Label :=
+  "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa"
+
+/-- **`isa`'s `finish_grow` is `lean_vm_core`'s**, its labels renamed. -/
+theorem isa_copy :
+    ProverX64V3Clmul.Runtime.FinishGrowIsa.code =
+        code.map (relabel (relabelOf code ProverX64V3Clmul.Runtime.FinishGrowIsa.code)) ∧
+      relabelOf code ProverX64V3Clmul.Runtime.FinishGrowIsa.code fgSym = isaFgSym := by
+  heavy_decide
+
+/-- **`finish_grow` of `isa` meets its contract**, given the allocator's. -/
+theorem fg_spec_isa [Host] {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code k) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FgSpec isaFgSym rt S size := by
+  rw [← isa_copy.2]
+  exact fg_spec_relabel _ (isa_copy.1 ▸ hp) hmal hre hS
 
 end
 
