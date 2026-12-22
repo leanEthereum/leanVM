@@ -333,33 +333,38 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
-    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r r' : GRecs} {g : Nat → BitVec 64}
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r r' : GRecs}
+    {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
-    (hF : GFacts rt σ0 m0 n r [] g st1.data)
+    (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
     (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions ((g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {o : Nat} (ho' : o + 24 ≤ 2064)
-    (hok : callOk2 σs res [] A B A.rs.length Sy [(0, 0, 2064)] [(0, o, o + 24)] [] = true)
-    (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, o, o + 24)]).all (covered σs (exOf res []) A B) = true)
+    {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res [] A B A.rs.length Sy lim [(0, o, o + 24)] [] = true)
+    (hcv : (A.dirty ++ lim ++ [(0, o, o + 24)]).all (covered σs (exOf res []) A B) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 o))
     (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC σs res [] (A.envAt k g st.data) d2 j = g j)
-    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (((g 22, 624) :: s.blocks r) ++ σ0.live) →
-      (∀ x ∈ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) → GAt r st1.data.dmem (fr0 m0) s →
+    (hpad : ∀ d2, padF (gC σs res [] (A.envAt k g st.data) d2) = padF g)
+    (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (g 22, 624) :: s.blocks r) ++ σ0.live) →
+      (∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
+      GAt r st1.data.dmem (fr0 m0) s →
       rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem → st1.data.df = false →
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
       NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧
-      (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r))) :
+      (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r' []) g' st2) st1 := by
+      (fun st2 => AtStop st2 ∨
+        ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hF
-  simp only [List.nil_append] at hperm hnb
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpk⟩ := hF
+  beta_reduce at hperm hnb
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hbase : (A.envAt k g st.data).base 0 = fr0 m0 := Env.base_eq hb0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -373,7 +378,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
     rw [BitVec.ofInt_natCast, hbase]
-  have hL : ∀ x ∈ (g 22, 624) :: s.blocks r, x ∈ σ.live := fun x hx =>
+  have hL : ∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   -- the result's bytes: the frame's, from `o`
   have hG : ∀ {a}, InRange (reg st1.data .rdi) 24 a →
@@ -388,15 +393,16 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     exact ⟨_, List.mem_singleton_self _, fr0 m0, 2072, hb0, by simp only; omega, by simp only; omega⟩
   refine Eventually.mono (At2.callS hA hm hpc (hspec σ)
     (hPc σ s hrt hperm hnb hat hrsp1 hk0 hdf hrdi1) rfl
-    (σ := σs) (res := res) (resM := []) (p := A.rs.length) (lim := [(0, 0, 2064)]) (clim := [(0, o, o + 24)])
-    (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
+    (σ := σs) (res := res) (resM := []) (p := A.rs.length) (lim := lim) (clim := [(0, o, o + 24)])
+    (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
+    (H' := Hp σ0 m0) (P' := fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s st2.data hq
   obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost hGm
     (fun a h => hno a ⟨_, List.mem_singleton_self _, h⟩) hnb
   have hat2 : GAt r st2.data.dmem (fr0 m0) s :=
-    hat.move (hag.mono fun x hx => List.mem_cons_of_mem _ hx) fun q hq =>
+    hat.move (hag.mono fun x hx => List.mem_append_right _ (List.mem_cons_of_mem _ hx)) fun q hq =>
       hsame q.1 q.2 (hrec2 q hq) fun i hi h => by
         have hq2 := hrec2 q hq
         obtain ⟨h1, h2⟩ := hG h
@@ -405,24 +411,28 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
   obtain ⟨s', hat', hs'⟩ := hext hat2
   have hg22 : gC σs res [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
   -- the blocks after the call
-  have hperm2 : σ'.live.Perm ((g 22, 624) :: s'.blocks r' ++ σ0.live) := by
-    refine (hNB.2.2.trans ((List.Perm.refl bs).append hperm)).trans ?_
-    refine List.Perm.trans ?_ (((hs'.symm.cons (g 22, 624))).append_right σ0.live)
-    simp only [List.cons_append, List.append_assoc]
-    exact List.perm_middle
+  have hperm2 : σ'.live.Perm (padF g ++ (g 22, 624) :: s'.blocks r' ++ σ0.live) := by
+    refine (hNB.2.2.trans ((List.Perm.refl bs).append hperm)).trans (List.perm_iff_count.mpr fun a => ?_)
+    have := hs'.count_eq a
+    simp only [List.count_append, List.count_cons] at this ⊢
+    omega
   obtain ⟨hce, hfr, hal, hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr hBr hAl hBal hBb hbn hA hk1 hrsp1 hrt hpost
     hL hnb (hbl s hat) hcl hcv (hg st2.data 17 (by omega)) (hg st2.data 46 (by omega))
-  refine ⟨hce, (fun c hc => by cases hc), hfr, hal, hbd, hcov, ⟨hdf2,
-    hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, fun x hx => nomatch hx⟩
-  · simp only [List.nil_append, hg22]
+  refine ⟨hce, (fun c hc => by cases hc), hfr, hal, hbd, hcov, ?_, hQg st2.data⟩
+  show GFacts rt σ0 m0 n r' (padF _) _ st2.data
+  rw [hpad st2.data]
+  refine ⟨⟨hdf2, hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, hpk⟩
+  · simp only [hg22]
     exact hperm2
-  · simp only [List.nil_append, hg22] at hx
+  · simp only [hg22] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hnb2 x (List.mem_append_left _ hx)
     have hx' := (((hs'.cons (g 22, 624))).mem_iff).mp hx
     simp only [List.mem_cons, List.mem_append] at hx'
     rcases hx' with rfl | hx' | hx'
-    · exact hnb2 _ List.mem_cons_self
+    · exact hnb2 _ (List.mem_append_right _ List.mem_cons_self)
     · exact newBlk_of_handed hk0 hrt.2 (hNB.1 x hx')
-    · exact hnb2 x (List.mem_cons_of_mem _ hx')
+    · exact hnb2 x (List.mem_append_right _ (List.mem_cons_of_mem _ hx'))
 
 /-! ## `malloc` -/
 

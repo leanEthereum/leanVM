@@ -1,0 +1,114 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Pre
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Inline
+
+/-!
+# `tables`' phase G: `prod(b, pc, 1)`
+
+From `gB2` the leaf fills the leaf of `prod(b, v_pc, 0)` (region 11, its key region 10) and its `Form` at the frame's
+200, and calls `prod(b, pc, 1)` into the frame's 408 (`gB2_step`). At `gP` the inline form's two blocks are still
+being filled (`pad`); its words are the cut's, and the next step makes it a record.
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables.Tables
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Model.Layout.Verifier
+open ProverX64V3Clmul.Verifier.LayoutTables
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- G's records at `gP`: JUMP's columns, its empty `Flushes`, `prod(b, pc, 1)` at the frame's 408. -/
+abbrev rP : GRecs := { rJ with fs := [(408, prod 13 0 1)] }
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+
+omit [Host] in
+/-- **A callee's form pushed on G's records** (`g_call`'s `hQ`): the call's new blocks the tree's. -/
+theorem push_new {r : GRecs} {d : DataMem} {s : GShape} (h : GAt r d (fr0 m0) s) {o : Nat} {f : FormRs} {t : Node}
+    (hf : FormAt d (off (fr0 m0) o) f (some t)) :
+    ∃ s', GAt { r with fs := r.fs ++ [(o, f)] } d (fr0 m0) s' ∧
+      (GShape.blocks { r with fs := r.fs ++ [(o, f)] } s').Perm (t.blocks ++ s.blocks r) := by
+  obtain ⟨h1, h2⟩ := h.push hf
+  exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
+
+/-- **`prod(b, pc, 1)`**, from `gB2` to `gP`: the result at the frame's 408. -/
+theorem gB2_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 gB2 (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key1 g) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gP
+      (fun g d => GFacts rt σ0 m0 14 rP [(g 48, 16), (g 49, 544)] g d ∧ Key1 g) g' st') st := by
+  have hS : 2064 ≤ S := by omega
+  refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ := gB2_regs
+  have hA0 : Std0 gB2 = true := by decide
+  have hw := callOk2_within gB2_call
+  have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
+  have hun : (rJ.recs.all fun q => untouched wGB2.S0 0 q.1 q.2) = true := gB2_writes
+  have h11 : (gB2.regions g)[11]? = some (g 49, 544) := rfl
+  have h10 : (gB2.regions g)[10]? = some (g 48, 16) := rfl
+  have h6 : (gB2.regions g)[6]? = some (g 22, 624) := rfl
+  have hF := GFacts.leaf hpre hS (hA.reP hA.p.1) hA0 hm hw (fun {a} h => by
+      obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
+      · have hb' : (gB2.regions g)[11]? = some (b, sz) := hb
+        rw [h11, Option.some.injEq, Prod.mk.injEq] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
+          inLim_blk (hA.wf.noWrap 11 _ _ hb) h1 h2 (le_refl _)⟩) hun (by decide)
+  have hb0 := frame_region (d := st.data) hA hA0
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hrdi : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 408 := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hr2]
+    show (gB2.envAt k g st.data).base 0 + BitVec.ofInt 64 ((408 : Nat) : Int) = _
+    rw [BitVec.ofInt_natCast, Env.base_eq hb0]
+  have hrsi : (reg st1.data .rsi).toNat = 13 := by
+    rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]
+    show (g 39).toNat = 13
+    rw [show g 39 = 13 from hA.p.1.1.2.1.2 8 (by omega)]
+    rfl
+  have hrdx : (reg st1.data .rdx).toNat = 0 := by
+    rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
+    show (g 31).toNat = 0
+    rw [show g 31 = 0 from hA.p.1.1.2.1.2 0 (by omega)]
+    rfl
+  have hrcx : (reg st1.data .rcx).toNat = 1 := by
+    rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5]
+    rfl
+  refine Eventually.mono (g_call (Sr := Sr) (l := prodLabel) (B := gP) (σs := []) (res := [])
+    (padF := fun g => [(g 48, 16), (g 49, 544)]) (r' := rP)
+    (Pc := fun σ => ProdPre rt Sr σ) (Qc := fun σ => ProdPost rt Sr σ) hprod hSr hpre
+    hA0 (by decide) rfl rfl rfl rfl rfl (by decide) hA hm hpc hF
+    (fun s _ j hj b sz hb i hi => ?_) (o := 408) (by omega) gB2_call (by decide) hr1 hr2 (by decide) (by decide)
+    (fun _ _ _ => rfl) (fun _ => rfl)
+    (fun σ s hrt _ _ _ hrsp hk0 hdf _ => prodPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi)
+    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (Q := Key1) fun _ => hA.p.2) fun _ h => h
+  · -- the born regions: the result's buffer and the inline form's two blocks
+    have hj : j = 6 ∨ j = 10 ∨ j = 11 := by simpa [gB2, cutG] using hj
+    rcases hj with rfl | rfl | rfl
+    · rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨_, List.mem_append_right _ List.mem_cons_self, inRange_add hi⟩
+    · rw [h10, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨_, List.mem_append_left _ List.mem_cons_self, inRange_add hi⟩
+    · rw [h11, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), inRange_add hi⟩
+  · -- the result, a record
+    rw [hrsi, hrdx, hrcx, hrdi] at hform
+    exact push_new hat (by rw [off]; exact hform)
+
+end
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables.Tables

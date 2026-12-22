@@ -73,6 +73,18 @@ def strsOk (S : SState) (ns : List (Label × Nat)) : Bool :=
   (List.range ns.length).all fun i =>
     wrote S 0 (408 + 16 * i) (.label (ns.getD i ("", 0)).1) && wrote S 0 (416 + 16 * i) (.lit (ns.getD i ("", 0)).2)
 
+/-- A key's words in region `r`: the columns `ks`, from offset `0`. -/
+def keyW (r : Nat) (ks : List Sym) : List Write := ks.zipIdx.map fun (s, i) => ⟨r, 8 * i, 8, s⟩
+
+/-- The word `w` (of 8 bytes) after a leaf from the cut `c`: the leaf wrote it, or the cut knows it and the leaf
+left it alone. -/
+def hasWord (c : Cut2) (Sy : SState) (w : Write) : Bool :=
+  w.n == 8 && (wrote Sy w.r w.off w.v || (c.words.contains w && untouched Sy w.r w.off 8))
+
+/-- A leaf's 2-byte write `1` at offset 538 of region `r`: the node's length. -/
+def wroteLen (Sy : SState) (r : Nat) : Bool :=
+  (List.range 2).all fun t => findWrite r (538 + t) Sy.mem == some (.lit 1, t)
+
 /-- `cols`' memory results: the `n` words from the frame's 200, ghosts from `j`. -/
 def colsRes (n j : Nat) : List (Nat × Nat × Nat) := (List.range n).map fun i => (0, 200 + 8 * i, j + i)
 

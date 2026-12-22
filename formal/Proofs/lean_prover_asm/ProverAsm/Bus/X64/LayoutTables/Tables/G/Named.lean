@@ -79,7 +79,7 @@ theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
   obtain ⟨hr1, hr2, hr3, hr4⟩ := gF_regs
   have hA0 : Std0 gF = true := by decide
   have hw := callOk2_within gF_call
-  have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw
+  have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hb0 := frame_region (d := st.data) hA hA0
   have hrdi : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 872 := by
@@ -88,14 +88,15 @@ theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
     rw [BitVec.ofInt_natCast, Env.base_eq hb0]
   have hrsi : reg st1.data .rsi = (Kraken.label! jumpColumnsLabel).toBitVec := hm.regs .rsi _ hr3
   have hun : (({} : GRecs).recs.all fun q => untouched wGF.S0 0 q.1 q.2) = true := gF_writes
-  refine g_call (Sr := namedStack Sr) (l := namedLabel) (B := gN)
+  refine Eventually.mono (g_call (Sr := namedStack Sr) (l := namedLabel) (B := gN) (padF := fun _ => [])
     (Pc := fun σ => NamedPre rt (namedStack Sr) σ jumpColumnsRs jumpPtrs)
     (Qc := fun σ => NamedPost rt (namedStack Sr) σ jumpColumnsRs) (fun σ => hnamed _ σ _ _ le_rfl) hSr hpre
     hA0 (by decide) rfl rfl rfl rfl rfl (by decide) hA hm hpc
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun (by decide))
     (fun s _ j hj b sz hb i hi => ?_) (o := 872) (by omega) gF_call (by decide) hr1 hr2 (by decide) (by decide)
-    (fun _ _ _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
+    (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
     (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the result's buffer, the cut's one born region
     have hj6 : j = 6 := by simpa [gF, cutG] using hj
     subst hj6

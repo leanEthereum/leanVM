@@ -22,18 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A key's words in region `r`: the columns `ks`, from offset `0`. -/
-def keyW (r : Nat) (ks : List Sym) : List Write := ks.zipIdx.map fun (s, i) => ⟨r, 8 * i, 8, s⟩
-
-/-- The word `w` (of 8 bytes) after a leaf from the cut `c`: the leaf wrote it, or the cut knows it and the leaf
-left it alone. -/
-def hasWord (c : Cut2) (Sy : SState) (w : Write) : Bool :=
-  w.n == 8 && (wrote Sy w.r w.off w.v || (c.words.contains w && untouched Sy w.r w.off 8))
-
-/-- A leaf's 2-byte write `1` at offset 538 of region `r`: the node's length. -/
-def wroteLen (Sy : SState) (r : Nat) : Bool :=
-  (List.range 2).all fun t => findWrite r (538 + t) Sy.mem == some (.lit 1, t)
-
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -143,37 +131,43 @@ end
 section
 variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
 
+omit [Host] in
+/-- **A form on the frame pushed on G's records**, its tree's blocks the record's. -/
+theorem GAt.push {r : GRecs} {d : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s) {o : Nat} {f : FormRs}
+    {t : Option Node} (hf : FormAt d (off fr o) f t) :
+    GAt { r with fs := r.fs ++ [(o, f)] } d fr { s with forms := s.forms ++ [t] } ∧
+      (GShape.blocks { r with fs := r.fs ++ [(o, f)] } { s with forms := s.forms ++ [t] }) =
+        GShape.blocks r s ++ formBlocks t := by
+  obtain ⟨ht, hc, hfl, hl, hfs⟩ := h
+  refine ⟨⟨ht, hc, hfl, by simp [hl], fun i hi hi' => ?_⟩, by
+    simp [GShape.blocks, List.flatMap_append, List.append_assoc]⟩
+  simp only [List.length_append, List.length_singleton] at hi hi'
+  rcases Nat.lt_or_ge i r.fs.length with h1 | h1
+  · simp only [List.getElem_append_left h1, List.getElem_append_left (show i < s.forms.length by omega)]
+    exact hfs i h1 (by omega)
+  · obtain rfl : i = r.fs.length := by omega
+    simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
+      List.getElem_append_right (show s.forms.length ≤ r.fs.length by omega), hl]
+    exact hf
+
 /-- **A form on the frame becomes a record of G**: its tree's blocks move from the blocks the code is filling to
 the record's. -/
 theorem GFacts.addForm {n : Nat} {r : GRecs} {pad pad' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (h : GFacts rt σ0 m0 n r pad g d) {o : Nat} {f : FormRs} {t : Option Node}
     (hp : pad.Perm (formBlocks t ++ pad')) (hf : FormAt d.dmem (off (fr0 m0) o) f t) :
     GFacts rt σ0 m0 n { r with fs := r.fs ++ [(o, f)] } pad' g d := by
-  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, ⟨ht, hc, hfl, hl, hfs⟩⟩, hpad⟩ := h
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
   beta_reduce at hperm hnb
-  have hb : ((g 22, 624) :: GShape.blocks { r with fs := r.fs ++ [(o, f)] } { s with forms := s.forms ++ [t] }).Perm
-      (formBlocks t ++ ((g 22, 624) :: s.blocks r)) := by
-    have e : GShape.blocks { r with fs := r.fs ++ [(o, f)] } { s with forms := s.forms ++ [t] } =
-        GShape.blocks r s ++ formBlocks t := by
-      simp [GShape.blocks, List.flatMap_append, List.append_assoc]
-    rw [e]
-    exact List.perm_append_comm (l₁ := (g 22, 624) :: s.blocks r)
+  obtain ⟨hat', he⟩ := hat.push hf
   have hall : (pad' ++ (g 22, 624) :: GShape.blocks { r with fs := r.fs ++ [(o, f)] }
-      { s with forms := s.forms ++ [t] }).Perm (pad ++ (g 22, 624) :: s.blocks r) :=
-    ((List.Perm.refl pad').append hb).trans (by
-      rw [← List.append_assoc]
-      exact (List.perm_append_comm.append_right _).trans ((hp.symm).append_right _))
-  refine ⟨⟨hdf, hP, σ, { s with forms := s.forms ++ [t] }, hrt, ?_, fun x hx => hnb x (hall.mem_iff.mp hx),
-    ht, hc, hfl, by simp [hl], fun i hi hi' => ?_⟩, fun x hx => hpad x (hp.mem_iff.mpr (List.mem_append_right _ hx))⟩
-  · exact hperm.trans (hall.append_right σ0.live).symm
-  · simp only [List.length_append, List.length_singleton] at hi hi'
-    rcases Nat.lt_or_ge i r.fs.length with h1 | h1
-    · simp only [List.getElem_append_left h1, List.getElem_append_left (show i < s.forms.length by omega)]
-      exact hfs i h1 (by omega)
-    · obtain rfl : i = r.fs.length := by omega
-      simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
-        List.getElem_append_right (show s.forms.length ≤ r.fs.length by omega), hl]
-      exact hf
+      { s with forms := s.forms ++ [t] }).Perm (pad ++ (g 22, 624) :: s.blocks r) := by
+    rw [he]
+    refine List.perm_iff_count.mpr fun a => ?_
+    have := hp.count_eq a
+    simp only [List.count_append, List.count_cons] at this ⊢
+    omega
+  exact ⟨⟨hdf, hP, σ, { s with forms := s.forms ++ [t] }, hrt, hperm.trans (hall.append_right σ0.live).symm,
+    fun x hx => hnb x (hall.mem_iff.mp hx), hat'⟩, fun x hx => hpad x (hp.mem_iff.mpr (List.mem_append_right _ hx))⟩
 
 end
 

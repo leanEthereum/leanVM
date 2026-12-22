@@ -156,7 +156,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hrdx : reg st1.data .rdx = (Kraken.label! jumpColumnsLabel).toBitVec := hm.regs .rdx _ hr4
   have hrcx : (reg st1.data .rcx).toNat = 14 := by rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5]; rfl
   -- the bytes never written, the leaf's frame writes
-  have hrod := rod_leaf hpre hS hA hA0 hAd hm hw
+  have hrod := rod_leaf hpre hS hA hA0 hAd hm hw (by simp [LimG])
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
   have hrt1 : RtOk rt σ0 m0 σ st1.data := RtOk.write hrt hs1 hk1 fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
