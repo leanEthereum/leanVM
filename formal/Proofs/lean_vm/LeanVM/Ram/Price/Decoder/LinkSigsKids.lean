@@ -291,32 +291,7 @@ theorem pcsList_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K)
     rw [Nat.succ_mul]
     omega
 
-/-! ## Powers in `E`, lists -/
-
-/-- `x ^ n` in `E` by squaring, `n < 2^k`: at most `k` rounds. -/
-theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 4900 + 130
-  | 0, n, hn, _ => by
-    obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
-    simp only [↓reduceIte]
-    bound_ops
-    link_norm
-    omega
-  | k + 1, n, hn, hk => by
-    have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
-    rcases Nat.eq_zero_or_pos n with rfl | hpos
-    · simp only [↓reduceIte]
-      bound_ops
-      link_norm
-      omega
-    · have ih := powSqE_le (a * a) k (n / 2) (by rw [pow_succ] at hn; omega) (by omega)
-      simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
-      have : n % 2 < 2 := Nat.mod_lt _ (by omega)
-      bound_ops
-      link_norm
-      split <;> omega
+/-! ## Lists -/
 
 /-- A child's fixed claim or a deferred claim, off `24` words (`bytecodeVars = 23`). -/
 theorem fixedOfCells_le (cs : List E) :

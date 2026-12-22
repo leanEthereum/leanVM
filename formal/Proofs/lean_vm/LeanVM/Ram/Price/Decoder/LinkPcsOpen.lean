@@ -24,8 +24,7 @@ under `ReadOK`, on the two lower layers `Pcs.PathOwed` and `Pcs.FullOwed`
 * `LevelFit n i`: what the prices take of a level's shape, from the ladder's tables
   (`levelFit`);
 * the shape's small functions (`levelCapDepth_price_le`, `levelWindows_price_le`,
-  `treeShapeArgs_price_le`, the pointers into the records), a power of `g` by squaring a
-  hypothesis (`PowSqLe`);
+  `treeShapeArgs_price_le`, the pointers into the records);
 * **`pcsWalkR_le`**: a level's walked paths, `walkedM` a query;
 * **`pcsOpeningR_le`**, **`pcsWitR_le`**: a claim with its opening within `openingM`, and a
   statement's claims, `openingM` each;
@@ -72,11 +71,6 @@ theorem levelFit {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCo
   exact ⟨hq, hw1, by omega, hd, hcap, hcd⟩
 
 /-! ## The shape's small functions -/
-
-/-- **A power in `E` by squaring**, `n < 2^k`, within `4900` a bit: the bound `LinkSigsKids.lean`
-proves (`powSqE_le`), a hypothesis here so that this module does not import that one. -/
-def PowSqLe : Prop := ∀ (a : E) (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-  Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 4900 + 130
 
 theorem lvKind_price_le {i : ℕ} (hi : i < 2 ^ 64) :
     Auto.LeanVM.Guest.DecodeR.lvKind.c0.price i ≤ 300 := by
@@ -139,7 +133,7 @@ theorem levelWindows_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : L
   link_omega
 
 /-- The shape arguments of a level's `pcs_tree` call: three powers of `g`. -/
-theorem treeShapeArgs_price_le (hpow : PowSqLe) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8)
+theorem treeShapeArgs_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8)
     (hf : LevelFit n i) :
     Auto.LeanVM.Guest.B1.Pcs.treeShapeArgs.c0.price n i ≤ 128000 := by
   have hd := hf.depth
@@ -149,10 +143,10 @@ theorem treeShapeArgs_price_le (hpow : PowSqLe) {n i : ℕ} (hn : n ≤ 32) (hi 
   have e1 := Pcs.levelQueries_price_le (n := n) (i := i) hn hi
   have e2 := levelCapDepth_price_le hn hi hd
   have e3 := levelWindows_price_le hn hi hf
-  have p1 := hpow Protocol.Verifier.gen 10 (levelQueries n i) (by omega) (by omega)
-  have p2 := hpow Protocol.Verifier.gen 5 (levelCapDepth n i - pcsCapMin) (by omega)
+  have p1 := powSqE_le Protocol.Verifier.gen 10 (levelQueries n i) (by omega) (by omega)
+  have p2 := powSqE_le Protocol.Verifier.gen 5 (levelCapDepth n i - pcsCapMin) (by omega)
     (by omega)
-  have p3 := hpow Protocol.Verifier.gen 3 (levelWindows n i - 1) (by omega) (by omega)
+  have p3 := powSqE_le Protocol.Verifier.gen 3 (levelWindows n i - 1) (by omega) (by omega)
   have hc : pcsCapMin < 2 ^ 64 := by decide
   rw [Auto.LeanVM.Guest.B1.Pcs.treeShapeArgs.c0.price_eq]
   bound_ops
@@ -160,27 +154,27 @@ theorem treeShapeArgs_price_le (hpow : PowSqLe) {n i : ℕ} (hn : n ≤ 32) (hi 
   link_omega
 
 /-- A level's record in the opening's chain. -/
-theorem levelRecPtr_price_le (hpow : PowSqLe) (chain : E) {i : ℕ} (hi : i ≤ 8) :
+theorem levelRecPtr_price_le (chain : E) {i : ℕ} (hi : i ≤ 8) :
     Auto.LeanVM.Guest.B1.Pcs.levelRecPtr.c0.price chain i ≤ 152000 := by
   have hlv : Guest.B1.Pcs.pcsLv ≤ 16 := by decide
   have hl : Guest.B1.Pcs.pcsLv * i < 2 ^ 10 := by
     have := Nat.mul_le_mul hlv hi
     omega
-  have p1 := hpow Protocol.Verifier.gen 10 (Guest.B1.Pcs.pcsLv * i) hl (by omega)
+  have p1 := powSqE_le Protocol.Verifier.gen 10 (Guest.B1.Pcs.pcsLv * i) hl (by omega)
   rw [Auto.LeanVM.Guest.B1.Pcs.levelRecPtr.c0.price_eq]
   bound_ops
   link_norm
   link_omega
 
 /-- A level's cells in the shape record. -/
-theorem levelShapePtr_price_le (hpow : PowSqLe) (shape : E) {i : ℕ} (hi : i ≤ 8) :
+theorem levelShapePtr_price_le (shape : E) {i : ℕ} (hi : i ≤ 8) :
     Auto.LeanVM.Guest.B1.Pcs.levelShapePtr.c0.price shape i ≤ 152000 := by
   have hls : Guest.B1.Pcs.pcsLs ≤ 16 := by decide
   have hh : Guest.B1.Pcs.pcsHead ≤ 16 := by decide
   have hl : Guest.B1.Pcs.pcsHead + Guest.B1.Pcs.pcsLs * i < 2 ^ 10 := by
     have := Nat.mul_le_mul hls hi
     omega
-  have p1 := hpow Protocol.Verifier.gen 10 (Guest.B1.Pcs.pcsHead + Guest.B1.Pcs.pcsLs * i)
+  have p1 := powSqE_le Protocol.Verifier.gen 10 (Guest.B1.Pcs.pcsHead + Guest.B1.Pcs.pcsLs * i)
     hl (by omega)
   rw [Auto.LeanVM.Guest.B1.Pcs.levelShapePtr.c0.price_eq]
   bound_ops
@@ -188,9 +182,9 @@ theorem levelShapePtr_price_le (hpow : PowSqLe) (shape : E) {i : ℕ} (hi : i �
   link_omega
 
 /-- A claim's hash in a statement's list. -/
-theorem hashPtr_price_le (hpow : PowSqLe) (hl : E) {c : ℕ} (hc : c ≤ 16) :
+theorem hashPtr_price_le (hl : E) {c : ℕ} (hc : c ≤ 16) :
     Auto.LeanVM.Guest.B1.Pcs.hashPtr.c0.price hl c ≤ 107000 := by
-  have p1 := hpow Protocol.Verifier.gen 7 (5 * c) (by omega) (by omega)
+  have p1 := powSqE_le Protocol.Verifier.gen 7 (5 * c) (by omega) (by omega)
   rw [Auto.LeanVM.Guest.B1.Pcs.hashPtr.c0.price_eq]
   bound_ops
   link_norm
@@ -216,7 +210,7 @@ theorem pcsWalkR_fit (hP : Pcs.PathOwed) {n i : ℕ} (hf : LevelFit n i) (T : Ce
 
 /-- **A level's walked paths** off `pcs_tree`'s words: `pcs_queries`' frame, its two words, then
 `walkedM` a query. -/
-theorem pcsWalkR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
+theorem pcsWalkR_le (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ pdl₀ cW cL)
     {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : LevelFit n i)
     (tw : Array E) (queries tabs : E) :
     pcsWalkRC.price T d L n i tw queries tabs ≤
@@ -231,8 +225,8 @@ theorem pcsWalkR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (h : ReadOK d L dl₀ p
   have h2 : 2 ^ Guest.B1.Pcs.levelFolds i ≤ 2 ^ 8 := Nat.pow_le_pow_right (by omega) hfo
   have e1 := levelWindows_price_le hn hi hf
   have e2 := Pcs.levelQueries_price_le (n := n) (i := i) hn hi
-  have p1 := hpow Protocol.Verifier.gen 10 (levelQueries n i) (by omega) (by omega)
-  have p2 := hpow Protocol.Verifier.gen 8 (2 ^ Guest.B1.Pcs.levelFolds i - 2) (by omega)
+  have p1 := powSqE_le Protocol.Verifier.gen 10 (levelQueries n i) (by omega) (by omega)
+  have p2 := powSqE_le Protocol.Verifier.gen 8 (2 ^ Guest.B1.Pcs.levelFolds i - 2) (by omega)
     (by omega)
   have e3 := queriesFn_price_le (i := i) (w := levelWindows n i) (by omega) (by omega)
   have e4 := lvKind_price_le (i := i) (by omega)
@@ -293,7 +287,7 @@ theorem pcsPhaseR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n i : ℕ} (hf : 
 
 /-- **A level's phase of openings** off `pcs_tree`'s frame: its four words, its walked paths, the
 cap's siblings of each, the openings rebuilt, one a sampled query. -/
-theorem pcsPhaseR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsPhaseR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32)
     (hi : i ≤ 8) (hf : LevelFit n i) (ft : Option K) (queries tabs : E) :
     pcsPhaseRC.price T d L n i ft queries tabs ≤
@@ -313,7 +307,7 @@ theorem pcsPhaseR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   have e4 := hP.siteWords h ft hT.pcsTreeWords (k := lvKind i * 4) (n := 4) (by omega)
   rw [pcsPhaseRC.price_eq]
   generalize siteWords d L ft T.pcsTreeWords (lvKind i * 4) 4 = tw
-  have e5 := pcsWalkR_le hpow hP h hT hn hi hf tw queries tabs
+  have e5 := pcsWalkR_le hP h hT hn hi hf tw queries tabs
   have hl := length_pcsWalkR hP T d L n i tw queries tabs
   have hfit := pcsWalkR_fit hP hf T d L tw queries tabs
   generalize pcsWalkR T d L n i tw queries tabs = ws at *
@@ -349,7 +343,7 @@ theorem residualVars_price_le {n : ℕ} (hn : n ≤ 32) :
 /-- **The phase of a level of an opening** off `pcs_open`'s words: the level's record and shape
 cells, its `pcs_level` call's frame (`pcs_final`'s at the last level) and four words, its
 `pcs_tree` call's frame, then the phase. -/
-theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsLevelR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) (ow : Array E) (tabs : E) :
     pcsLevelRC.price T d L n ow tabs i ≤ phaseM cW n i + 10 * cW + 1200000 := by
@@ -360,16 +354,16 @@ theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   have hpf : Guest.B1.Pcs.pcsFold ≤ 8 := by decide
   have hpi : Guest.B1.Pcs.pcsFold * i ≤ 8 * 8 := Nat.mul_le_mul hpf hi8
   have hr : LeanPcs.residualVars n ≤ 5 := by unfold LeanPcs.residualVars; omega
-  have e1 := levelRecPtr_price_le hpow (ow.getD 0 0) hi8
-  have e2 := levelShapePtr_price_le hpow (ow.getD 1 0) hi8
+  have e1 := levelRecPtr_price_le (ow.getD 0 0) hi8
+  have e2 := levelShapePtr_price_le (ow.getD 1 0) hi8
   have e3 := Pcs.levelCount_price_le (n := n) (by omega)
   have e4 := levelFn_price_le (i := i) (by omega)
   have e5 := treeFn_price_le (i := i) (by omega)
   have e6 := lvKind_price_le (i := i) (by omega)
-  have e7 := treeShapeArgs_price_le hpow h32 hi8 hf
+  have e7 := treeShapeArgs_price_le h32 hi8 hf
   have e8 := residualVars_price_le h32
-  have p1 := hpow Protocol.Verifier.gen 10 (1 + Guest.B1.Pcs.pcsFold * i) (by omega) (by omega)
-  have p2 := hpow Protocol.Verifier.gen 3 (LeanPcs.residualVars n - 1) (by omega) (by omega)
+  have p1 := powSqE_le Protocol.Verifier.gen 10 (1 + Guest.B1.Pcs.pcsFold * i) (by omega) (by omega)
+  have p2 := powSqE_le Protocol.Verifier.gen 3 (LeanPcs.residualVars n - 1) (by omega) (by omega)
   have hs : Pcs.siteWordM = 2800 := rfl
   rw [pcsLevelRC.price_eq]
   by_cases hlast : i + 1 < levelCount n
@@ -391,7 +385,7 @@ theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
     have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
       rw [← hC]
-      exact pcsPhaseR_le hpow hP hF h hT h32 hi8 hf _ _ _
+      exact pcsPhaseR_le hP hF h hT h32 hi8 hf _ _ _
     split_ifs <;> (bound_ops; link_norm; link_omega)
   · simp only [hlast, ↓reduceIte]
     generalize hB : frRC.price d (Guest.B1.Pcs.treeFn i) _ _ = B
@@ -401,7 +395,7 @@ theorem pcsLevelR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     generalize hC : pcsPhaseRC.price T d L n i _ _ tabs = C
     have eC : C ≤ phaseM cW n i + 6 * cW + 360000 := by
       rw [← hC]
-      exact pcsPhaseR_le hpow hP hF h hT h32 hi8 hf _ _ _
+      exact pcsPhaseR_le hP hF h hT h32 hi8 hf _ _ _
     generalize hA : frRC.price d _ _ _ = A
     have eA : A ≤ 20 * (7 * 7) + 4000 * 7 + 5000 := by
       rw [← hA]
@@ -447,7 +441,7 @@ def pcsLevelsM (cW n : ℕ) : ℕ → ℕ → ℕ
   | m + 1, i => phaseM cW n i + pcsLevelsM cW n m (i + 1)
 
 /-- **The phases of the levels `i, i + 1, …` of an opening**, `m` of them. -/
-theorem pcsLevelsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsLevelsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (ow : Array E) (tabs : E) : ∀ (m i : ℕ), i + m ≤ levelCount n →
       Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price T d L n ow tabs m i ≤
@@ -461,8 +455,8 @@ theorem pcsLevelsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_omega
   | m + 1, i, hm => by
     have hc := (LeanPcs.levelCount_bounds h16 h32).2
-    have ih := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs m (i + 1) (by omega)
-    have e1 := pcsLevelR_le hpow hP hF h hT h16 h32 (show i < levelCount n by omega) ow tabs
+    have ih := pcsLevelsR_le hP hF h hT h16 h32 ow tabs m (i + 1) (by omega)
+    have e1 := pcsLevelR_le hP hF h hT h16 h32 (show i < levelCount n by omega) ow tabs
     rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, pcsLevelsM]
     rw [Nat.succ_mul]
@@ -631,7 +625,7 @@ def openingM (cW : ℕ) : ℕ :=
 /-- **A claim with its opening** off its `pcs_claim_opening` call: the claim's and `pcs_open`'s
 frames and words, the commitment and the claim's bytes, the scalars, the levels' phases, the walk
 of the proof. -/
-theorem pcsOpeningR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsOpeningR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
     pcsOpeningRC.price T d L hl tabs ≤ openingM cW := by
   have hs : Pcs.siteWordM = 2800 := rfl
@@ -690,7 +684,7 @@ theorem pcsOpeningR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (Nat.add_le_add_right (Nat.mul_le_mul_right (cW + 600) hsc) 100)
   have e7 := Pcs.levelCount_price_le (n := n) (by omega)
   -- the levels' phases
-  have e8 := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
+  have e8 := pcsLevelsR_le hP hF h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
   have e9 := pcsLevelsM_le h16 h32 cW (levelCount n) 0 (by omega)
   have hsum1 : ((List.range' 0 (levelCount n)).map (levelQueries n)).sum =
       LeanPcs.openQueryCount n := by
@@ -747,7 +741,7 @@ theorem length_pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (hl t
 
 /-- **The claims `c, c + 1, …` of a statement with their openings**, `m` of them, each within
 `openingM`. -/
-theorem pcsOpeningsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsOpeningsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
     ∀ (m c : ℕ), c + m ≤ 16 →
       Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price T d L hl tabs m c ≤
@@ -759,9 +753,9 @@ theorem pcsOpeningsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_norm
     link_omega
   | m + 1, c, hm => by
-    have ih := pcsOpeningsR_le hpow hP hF h hT hl tabs m (c + 1) (by omega)
-    have e1 := hashPtr_price_le hpow hl (c := c) (by omega)
-    have e2 := pcsOpeningR_le hpow hP hF h hT (Guest.B1.Pcs.hashPtr hl c) tabs
+    have ih := pcsOpeningsR_le hP hF h hT hl tabs m (c + 1) (by omega)
+    have e1 := hashPtr_price_le hl (c := c) (by omega)
+    have e2 := pcsOpeningR_le hP hF h hT (Guest.B1.Pcs.hashPtr hl c) tabs
     rw [Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
@@ -771,7 +765,7 @@ theorem pcsOpeningsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 
 /-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its frame: its
 three words, then each of its `k ≤ 16` claims within `openingM`. -/
-theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem pcsWitR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
     pcsWitRC.price T d L fo ≤
       (pcsWitR T d L fo).length * (openingM cW + 108000) + 3 * cW + 12000 := by
@@ -787,7 +781,7 @@ theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   generalize siteWords d L fo T.pcsWords 0 3 = vw
   have hlg := logGTR_lt d (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
   have eL := logGTR_le h (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
-  have e2 := pcsOpeningsR_le hpow hP hF h hT (vw.getD 0 0) (vw.getD 1 0)
+  have e2 := pcsOpeningsR_le hP hF h hT (vw.getD 0 0) (vw.getD 1 0)
     (logGTR d (vw.getD 2 0) Guest.B1.Pcs.pcsMaxClaims + 1) 0 (by omega)
   bound_ops
   link_norm
@@ -799,7 +793,7 @@ theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 frame and what the call checked (`pcsWitR_le`). The slot's search (`cS`, a slot below `2^40`), the
 statement off its cells (`cA`), the window table (`cT`) and the logarithm of a chain cell up to
 `m` (`cD`) are bounded by hypothesis. -/
-theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem rawPcsR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
     {cS cA cT cD : ℕ}
     (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
@@ -822,7 +816,7 @@ theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     have := Nat.mul_le_mul hpc (show Guest.Fast.slotIn tp.1 tp.2 (base + j) ≤ 2 ^ 40 - 1 by omega)
     omega
   have ea := hat ((mw T d L (val% «main» "pc_table")).limb 0) _ hsv
-  have p1 := hpow Protocol.Verifier.gen 42
+  have p1 := powSqE_le Protocol.Verifier.gen 42
     (Guest.B1.Digest.pcsCells * Guest.Fast.slotIn tp.1 tp.2 (base + j)) hmul (by omega)
   have c1 := cellPow_le (c := j + 1) (k := 35) (by omega) (by omega)
   have c2 := cellPow_le (c := j) (k := 35) (by omega) (by omega)
@@ -834,7 +828,7 @@ theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1)))
   have l2 := gLogR_lt d dl₀
     (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j))
-  have p2 := hpow Protocol.Verifier.gen 34
+  have p2 := powSqE_le Protocol.Verifier.gen 34
     (gLogR d dl₀ (wordR d L
         ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1))) -
       gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j)))
@@ -847,14 +841,14 @@ theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     rw [← hA]
     exact fr_le h _ _ _ (by rfl) (by omega)
   generalize frR d _ _ _ = fo
-  have ew := pcsWitR_le hpow hP hF h hT fo
+  have ew := pcsWitR_le hP hF h hT fo
   bound_ops
   link_norm
   link_omega
 
 /-- **The raw leanPCS statements `j, j + 1, …`**, `n` of them: `openingM` for each of their
 claims, and a raw statement's own readers each. -/
-theorem rawPcsListR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+theorem rawPcsListR_le (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
     {cS cA cT cD : ℕ}
     (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
@@ -875,9 +869,9 @@ theorem rawPcsListR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     link_norm
     link_omega
   | n + 1, j, hn, hm => by
-    have ih := rawPcsListR_le hpow hP hF h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
+    have ih := rawPcsListR_le hP hF h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
       (by omega)
-    have e1 := rawPcsR_le hpow hP hF h hT hslot hslotv hat htab hdl (base := base) (j := j)
+    have e1 := rawPcsR_le hP hF h hT hslot hslotv hat htab hdl (base := base) (j := j)
       (by omega) (by omega) (by omega)
     rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, rawPcsListR, List.map_cons, List.sum_cons]
