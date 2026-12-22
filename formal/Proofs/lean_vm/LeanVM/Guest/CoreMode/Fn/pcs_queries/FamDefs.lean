@@ -20,6 +20,9 @@ that fact: the residual `0 < e(xi)` under a condition that the tie's dispatch is
 
 `countFam` takes `e(n_last) < e(n_g) < e(n_last·g^countOff)`, in the function and in its loops, and the last query's
 bound `e(n_last) < b`, `countCap - 1 ≤ b`, which gives the exponent of a callee's run bound `n_last·g`.
+
+`lastFam` takes, in the function, `e(n_g·c·g) < e(n_g·g)` for the constant `c` whose product with the count is
+`n_last`: the loop's queries, up to `n_last·g`, are among the function's, up to `n_g`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
@@ -52,6 +55,20 @@ noncomputable def countRes (ng nl : ℕ) : CRes → Bool
 noncomputable def countFam (ng nl : ℕ) : CRes → Bool
   | .under _ r => countRes ng nl r
   | r => countRes ng nl r
+
+/-- The offset of both bounds' cells, `n_g·c·g^lastOff` and `n_g·g^lastOff`. -/
+def lastOff : ℕ := 1
+
+/-- `e(ng·c·g) < e(ng·g)`, `c` the value `ci`. -/
+noncomputable def lastRes (ng ci : ℕ) : CRes → Bool
+  | .lt (.mono a) (.mono b) => a.eqK ⟨[(ng, 1), (ci, 1)], lastOff⟩ && b.eqK ⟨[(ng, 1)], lastOff⟩
+  | _ => false
+
+/-- **The last query's bound below the count's**, bare or under any conditions: the count's value `ng` and the
+constant's `ci` whose product with it is the last query's word. -/
+noncomputable def lastFam (ng ci : ℕ) : CRes → Bool
+  | .under _ r => lastRes ng ci r
+  | r => lastRes ng ci r
 
 end
 

@@ -60,6 +60,18 @@ theorem pq_main_count {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
   rw [m8, c7, hN, show gen ^ n = gen ^ (n - 1) * gen by rw [← pow_succ, Nat.sub_add_cancel hn1], mul_assoc,
     mul_comm gen, oqGInv_mul_gen, mul_one]
 
+/-- **The last query's word at `pcs_queries`** is the count's product with the constant `g⁻¹` of its body. -/
+theorem pq_main_last {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hIt : I.t = .node (pqName base w) σ bufs kids) : σ pqmNLast = σ pqmN * σ (.n (pqmT + 7)) := by
+  obtain ⟨⟨fm, hfm, -, hbm⟩, -⟩ := pcsQueries_shape hb hw1 hw4
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
+  obtain ⟨-, hbd⟩ := Res.holds_of_valid Res.fs_pos hv hfm
+  rw [hbm, pqMainT, holdsList_append] at hbd
+  simp only [pqMainA, pqMainRest, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hbd
+  obtain ⟨-, -, -, -, -, -, -, -, -, m8, -⟩ := hbd
+  exact m8
+
 /-- **The level's count at a loop iteration**: `bound = g^n`, `n_last = g^(n - 1)`, `1 ≤ n < 512`. -/
 theorem pq_loop_count {r : Ref} {I : Inst} (hQ : PqQ r I) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node (pqLoopName base w) σ bufs kids) :

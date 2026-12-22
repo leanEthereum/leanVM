@@ -3,13 +3,16 @@
 
   `pcs_queries`' own routing data (`CoreMode/FnReg.lean`): its semantic contract, every query's fold, and its
   loop's, the cells of the record chain and the folds the iterations write (`CoreMode/Fam/PcsRecDefs.lean`); its
-  caller `pcs_tree` among the functions whose obligations are proved by hand.
+  caller `pcs_tree` among the functions whose obligations are proved by hand; the exponent bound of the last query's
+  word `n_last` in its loops.
 -/
 
 module
 
 public import LeanVM.Guest.CoreMode.Fam.PcsRecDefs
 public import LeanVM.Guest.B1.Pcs.QueriesT
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
@@ -23,6 +26,17 @@ def rows : List (FnId × FnId × ℕ × ℕ) := pqNames.zip (pqLoopNames.zip pqS
 
 /-- `pcs_tree`'s specialisations, the callers of `pcs_queries`. -/
 def treeFns : List FnId := [fn_idx% «pcs_tree__L0_L5», fn_idx% «pcs_tree__L1_L6»]
+
+/-- Its loops. -/
+def loops : List FnId :=
+  [fn_idx% «pcs_queries__L0_L1_loop0», fn_idx% «pcs_queries__L0_L2_loop0», fn_idx% «pcs_queries__L0_L3_loop0»,
+    fn_idx% «pcs_queries__L0_L4_loop0», fn_idx% «pcs_queries__L1_L1_loop0», fn_idx% «pcs_queries__L1_L2_loop0»,
+    fn_idx% «pcs_queries__L1_L3_loop0», fn_idx% «pcs_queries__L1_L4_loop0»]
+
+/-- **Its exponent facts**: in each loop the last query's word `n_last` is `g^e`, `e < 512`, a level having fewer
+than `512` queries. -/
+def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
+  loops.map fun k ↦ (k, valf% «pcs_queries» «_loop0» "n_last", none, 512)
 
 /-- **Its semantic contracts** (`FnReg.semOf`): each specialisation's (`pqSem`), each loop's (`pqLoopSem`). -/
 def sems : List (FnId × SemC) :=
