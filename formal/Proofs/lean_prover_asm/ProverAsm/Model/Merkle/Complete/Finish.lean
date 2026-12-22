@@ -306,13 +306,14 @@ theorem absorbAll_cons (b : Nat) (rows : Nat → List (List UInt8)) (k : Nat) (l
 
 theorem absorbAll_fields (b : Nat) (rows : Nat → List (List UInt8)) :
     ∀ (l : List Nat) (st : Builder), (absorbAll π b rows l st).numLeaves = st.numLeaves ∧
-      (absorbAll π b rows l st).cut = st.cut ∧ (absorbAll π b rows l st).leaves = st.leaves
-  | [], _ => ⟨rfl, rfl, rfl⟩
+      (absorbAll π b rows l st).cut = st.cut ∧ (absorbAll π b rows l st).leaves = st.leaves ∧
+      (absorbAll π b rows l st).lanes = st.lanes
+  | [], _ => ⟨rfl, rfl, rfl, rfl⟩
   | k :: l, st => by
-    obtain ⟨f1, -, f3, f4⟩ := absorb_fields (π := π) st (k * 2 ^ b) (rows k)
-    obtain ⟨g1, g3, g4⟩ := absorbAll_fields b rows l (st.absorb π (k * 2 ^ b) (rows k))
+    obtain ⟨f1, f2, f3, f4⟩ := absorb_fields (π := π) st (k * 2 ^ b) (rows k)
+    obtain ⟨g1, g3, g4, g2⟩ := absorbAll_fields b rows l (st.absorb π (k * 2 ^ b) (rows k))
     rw [absorbAll_cons]
-    exact ⟨g1.trans f1, g3.trans f3, g4.trans f4⟩
+    exact ⟨g1.trans f1, g3.trans f3, g4.trans f4, g2.trans f2⟩
 
 /-- **Distinct new blocks absorbed in any order keep the `Stage`**, with those blocks done. -/
 theorem absorbAll_stage (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {c b : Nat}
