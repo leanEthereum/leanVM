@@ -36,8 +36,8 @@ the fragment reads and writes, up to `ProverData`'s `row_words` at `2880`), so t
 `o + 8` of region 0 (`fsz = 8`: ghost 17 is RSP − 8); 1 `TOPOLOGY`'s 20 bytes; 2, 3, 4 the GOT
 slots of `malloc`, `free`, `memcpy`, read-only label regions. From the windows' loop on (`cL`)
 `TOPOLOGY` is dropped (`rsL`: the GOT slots are regions 1, 2, 3): nothing after the plan reads it. Ghosts
-from 22: the live-in frame words `136` (`log_inv_rate`, 22), `1832` (the message's buffer, 23), `1840` (its length, 24), `1992` (`log_n`, 25),
-`2000` (the lane blocks, 26), `920` (`2^63 - 8`, 27), `1696` (28).
+from 22: the live-in frame words `136` (`log_inv_rate`, 22), `1832` (the message's buffer, 23), `1840` (its
+length, 24), `1992` (`log_n`, 25), `2000` (the lane blocks, 26), `920` (`2^63 - 8`, 27), `1696` (28).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
