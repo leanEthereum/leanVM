@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.Facts
 public import ProverAsm.Bus.X64.Products.E.Cuts
 public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.Coarsen.Exit
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.Cuts
@@ -19,6 +20,7 @@ namespace ProverAsm.Bus.X64.Products
 
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverAsm.Bus.X64.ProductsInto (and_neg64 bsub)
+open ProverAsm.Bus.X64.Coarsen (load_usize)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
@@ -176,7 +178,7 @@ theorem entry_wf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) :
-    At2 k m0 48 (Out σ0 S m0) H entry (fun _ d => d.df = false) (g0 m0)
+    At2 k m0 48 (Out σ0 S m0 a) H entry (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hs := pre_stack hpre
   have := hs.1
@@ -256,7 +258,7 @@ theorem f_rs_length : f.toCut.rs.length = 24 := by
 theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0) (Hp S σ0 T pool wp sc a m0) f (fun g d => Base m0 g d) g st)
+      (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hp S σ0 T pool wp sc a m0) hpre (by omega)
   have hs := pre_stack hpre
@@ -346,10 +348,39 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
   have cstack : ∀ c ∈ consts, ∀ (b : BitVec 64) (n : Nat), (rspOf m0).toNat - S ≤ b.toNat →
       b.toNat + n ≤ (rspOf m0).toNat + 8 → Apart b n (addrOf c.1) c.2 := by
     intro c hc b n h1 h2
-    obtain ⟨-, -, hst, -, -, -⟩ := consts_ok hpre c hc
+    obtain ⟨-, -, hst, -, -, -, -⟩ := consts_ok hpre c hc
     unfold Apart at hst ⊢
     rw [rsp_sub_toNat hs le_rfl] at hst
     omega
+  /- the runtime and the `Leaves`: the leaf writes only the frame -/
+  have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+  have hfr : ∀ x, InLim env [(0, 0, 48)] x → scratchRet m0 S x := fun x ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [show (entry.envAt k (g0 m0) m0).regions = _ from entry_regions] at hb
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    simp only at h1 h2
+    rw [h48] at h1 h2
+    exact (scratchRet_iff hs).mpr ⟨by omega, by omega⟩
+  have hrtF : RtAt rt σ0 m0 σ0 st'.data := rtAt_stack hpre (rtAt_entry hpre) hso hk hfr
+  have hlv : LeavesIn a m0 st'.data.dmem := LeavesIn.stack hpre (fun t => (hpre.2.2.2.2.2.1 t).1) hso hfr
+  /- the `Leaves`' ghosts, loaded at the entry -/
+  have hr1 : env.regions[1]? = some (reg m0 .rsi, 288) := by
+    show (entry.envAt k (g0 m0) m0).regions[1]? = _
+    rw [entry_regions]
+    rfl
+  have hones : OnesG a (gOf σF env) := by
+    refine ⟨fun t => ?_, ?_⟩
+    · obtain ⟨hlen, hptr, -⟩ := leaves_words hpre t
+      have el : gOf σF env (420 + t.val) = env.load 1 (88 + 96 * t.val) 8 := by fin_cases t <;> rfl
+      have ep : gOf σF env (424 + t.val) = env.load 1 (80 + 96 * t.val) 8 := by fin_cases t <;> rfl
+      rw [el, ep, load_usize hr1 hlen, load_usize hr1 hptr, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt hlen.1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      exact ⟨rfl, rfl⟩
+    · have hv := (leaves_words hpre 0).2.2
+      show (env.load 1 16 8).toNat = _
+      rw [load_usize hr1 hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv.1]
   have hfro : ∀ r2, r2 < 24 → r2 ∉ f.ro → r2 = 0 ∨ r2 = 8 ∨ r2 = 9 := by
     intro r2 h hr2
     by_contra hc
@@ -359,8 +390,8 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     · exact List.mem_append_left _ (by simp; omega)
     · exact List.mem_append_right _ (List.mem_map.mpr ⟨r2 - 10, List.mem_range.mpr (by omega), by omega⟩)
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 8) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨(hm.df).trans (pre_df hpre), g24 ▸ ⟨hl64, hl1, hl2⟩,
-      by rw [g24, g25]⟩⟩
+    (by decide +kernel) ?_ ?_ ?_ ?_ ⟨⟨(hm.df).trans (pre_df hpre), g24 ▸ ⟨hl64, hl1, hl2⟩,
+      by rw [g24, g25]⟩, hrtF, hones, hlv⟩⟩
   · -- the local area and the return slot are new; the constants new at the edge
     intro r hr b n hb
     have fresh : ∀ (b : BitVec 64) (n : Nat), (rspOf m0).toNat - S ≤ b.toNat →
@@ -370,8 +401,8 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
         Mapped st'.data.dmem b n ∧ NoWrap b n ∧
           (∀ r2 b2 n2, r2 ≠ r → (f.regions (gOf σF env))[r2]? = some (b2, n2) →
             (r ∉ f.ro ∨ r2 ∉ f.ro) → Apart b n b2 n2) ∧
-          (r ∉ f.born → ∀ i < n, ¬Out σ0 S m0 (b + BitVec.ofNat 64 i)) ∧
-          (r ∈ f.born → ∀ i < n, Out σ0 S m0 (b + BitVec.ofNat 64 i) ∨
+          (r ∉ f.born → ∀ i < n, ¬Out σ0 S m0 a (b + BitVec.ofNat 64 i)) ∧
+          (r ∈ f.born → ∀ i < n, Out σ0 S m0 a (b + BitVec.ofNat 64 i) ∨
             m0.dmem.get? (b + BitVec.ofNat 64 i) = none) := by
       intro b n h1 h2 hloc h89
       obtain ⟨f1, f2, f3, f6, f4, f5⟩ := stack_fresh hpre (by omega) hk (b := b) (n := n) h1 h2
@@ -410,7 +441,7 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     · -- a constant
       obtain ⟨c, hc, e⟩ := hLc (r - 10) b n (by rw [show 10 + (r - 10) = r by omega]; exact hb)
       cases e
-      obtain ⟨hnw, hmap, -, -, -, -⟩ := consts_ok hpre c hc
+      obtain ⟨hnw, hmap, -, -, -, -, -⟩ := consts_ok hpre c hc
       have hrf : r ∈ f.ro := by
         have := regions_lt (B := f.toCut) hb'
         have := f_rs_length
