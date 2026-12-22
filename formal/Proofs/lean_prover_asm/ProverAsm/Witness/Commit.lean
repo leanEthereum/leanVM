@@ -683,10 +683,30 @@ def sRl : MachineData :=
 /-- The one layer of `standard(1)` on two rows, one word each, from `0x20000`. -/
 def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
+/-- `memcpy`'s GOT slot, the sixth of the runtime's at `40` (`gotSlots_dm`), holds `0`, its label; it is apart
+from the stack and from the buffer. -/
+theorem runLayers_got : GotAt sRl 0 [(aRl.bufPtr, 8 * aRl.buf.length)] ["memcpy"] := by
+  have hg : gotAddr "memcpy" = 40#64 := (gotAddr_dm "memcpy" (by decide)).trans (by decide)
+  refine ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩
+  obtain rfl := List.mem_singleton.mp hl
+  refine ⟨fun i hi ↦ ?_, by rw [hg]; unfold NoWrap; decide, by rw [hg]; unfold Apart; decide, fun r hr ↦ ?_⟩
+  · have hz : (Kraken.label! "memcpy").toBitVec.toInt = 0 := by decide
+    simp only [hz, Int.toBytes_length] at hi ⊢
+    have hh : HoldsAt dm (BitVec.ofNat 64 0) (z 104) := hold 69 (by decide)
+    have h := hh (40 + i) (by simp only [z, List.length_replicate]; omega)
+    rw [hg, show (40#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 0 + BitVec.ofNat 64 (40 + i) by
+      rw [BitVec.ofNat_add, BitVec.zero_add]]
+    refine h.trans ?_
+    congr 1
+    simp only [z, List.getElem_replicate]
+    interval_cases i <;> decide +revert
+  · obtain rfl := List.mem_singleton.mp hr
+    rw [hg]; unfold Apart; decide
+
 /-- **`run_layers`' preconditions hold.** -/
 theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
   refine ⟨rfl, by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
-    by unfold ApartTables Apart; decide,
+    by unfold ApartTables Apart; decide, runLayers_got,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
     rfl, ⟨noWrap_of (by decide), hold 23 (by decide)⟩, by unfold OffStack NoWrap Apart; decide, rfl,
     by decide, rfl, rfl,
