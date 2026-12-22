@@ -128,18 +128,6 @@ theorem buf_mem {b : Buf} {size l : Nat} (hl : l ≤ b.cap) (h0 : 0 < l) : (b.pt
   · omega
   · exact List.mem_singleton_self _
 
-/-- The bytes a `Vec`'s first `l` elements of `24` bytes copied: as a `FormAt` moves. -/
-theorem same_of_bytesOf {d d' : DataMem} {p q : BitVec 64} {n : Nat} (h : BytesAt d' q (bytesOf d p n))
-    (hmap : Mapped d p n) {o m : Nat} (hom : o + m ≤ n) : Same d d' (off p o) (off q o) m := fun i hi => by
-  have hl : (NativeRustcX64.bytesOf d p n).length = n := by simp [NativeRustcX64.bytesOf]
-  have hget : ∀ j (hj : j < (NativeRustcX64.bytesOf d p n).length),
-      (NativeRustcX64.bytesOf d p n)[j] = (d.get? (p + BitVec.ofNat 64 j)).getD 0 := by
-    simp [NativeRustcX64.bytesOf]
-  rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, h (o + i) (by rw [hl]; omega), hget]
-  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap (o + i) (by omega))
-  rw [hy]
-  rfl
-
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineData} {v : BitVec 64}
   {fs fs2 : List FormRs} {sh : FormsShape} {Sr : Nat}

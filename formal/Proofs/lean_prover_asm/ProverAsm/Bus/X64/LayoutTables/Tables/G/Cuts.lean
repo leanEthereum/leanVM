@@ -231,6 +231,11 @@ def gD3 : Cut2 := cutG 3062 regs3 (jumpW ++ pcW) (ret := 3066)
 /-- After `<Form as Add>::add` into the frame's 200: `state_derived`'s next `fp`; `state_derived` returns to 3072. -/
 def gA4 : Cut2 := cutG 3066 regs3 (jumpW ++ pcW) (ret := 3072)
 
+/-! ## `state_derived` -/
+
+/-- After `state_derived(pc, fp, next pc, next fp)`: JUMP's `Flushes` its first row; `malloc(120)` returns to 3075. -/
+def gS : Cut2 := cutG 3072 regs3 (kept9W ++ kept5W ++ pcW) (ret := 3075)
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

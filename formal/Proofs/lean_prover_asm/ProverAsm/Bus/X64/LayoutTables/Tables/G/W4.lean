@@ -32,6 +32,8 @@ sym_walk wGB8 := run code jt cutsG gB8.i gB8.S
 
 sym_walk wGD3 := run code jt cutsG gD3.i gD3.S
 
+sym_walk wGA4 := run code jt cutsG gA4.i gA4.S
+
 /-- The frame's records from `gA3` on: those from `gA2` on, `prod(b, v_fp, 0) + prod(b, fp, 0)`. -/
 def recsA3 : List (Nat × Nat) := recsA2 ++ [(24, 24)]
 
@@ -92,6 +94,23 @@ theorem gD3_call : callOk2 [] [] [] gD3 gA4 10 wGD3.S0 [(0, 0, 2064)]
   decide +kernel
 
 theorem gD3_writes : ((recsA3 ++ [(408, 24)]).all fun q => untouched wGD3.S0 0 q.1 q.2) = true := by
+  decide +kernel
+
+/-! ## `state_derived` -/
+
+/-- `state_derived`'s arguments: RDI JUMP's `Flushes` (the frame's 280), RSI `pc`, RDX `fp`, RCX and R8 the next
+`pc` and `fp` (the frame's 56 and 200). -/
+theorem gA4_regs : wGA4.S0.reg .rsp = some (.ptr 0 0) ∧ wGA4.S0.reg .rdi = some (.ptr 0 280) ∧
+    wGA4.S0.reg .rsi = some (.var 31) ∧ wGA4.S0.reg .rdx = some (.var 32) ∧ wGA4.S0.reg .rcx = some (.ptr 0 56) ∧
+    wGA4.S0.reg .r8 = some (.ptr 0 200) := by
+  decide +kernel
+
+/-- **`state_derived`**, from `gA4` to `gS`. -/
+theorem gA4_call : callOk2 [] [] [] gA4 gS 10 wGA4.S0 [(0, 0, 2064)]
+    ([(280, 48), (56, 24), (200, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by
+  decide +kernel
+
+theorem gA4_writes : ((recsA2 ++ [(200, 24)]).all fun q => untouched wGA4.S0 0 q.1 q.2) = true := by
   decide +kernel
 
 end

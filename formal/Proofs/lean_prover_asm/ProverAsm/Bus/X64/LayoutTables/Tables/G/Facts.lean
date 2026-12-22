@@ -63,10 +63,13 @@ def GShape.blocks (r : GRecs) (s : GShape) : List (BitVec 64 × Nat) :=
   s.t.blocks ++ (if r.named then s.cols.block 24 ++ s.names.flatMap (·.block 1) else []) ++
     (if r.fl.isSome then s.fl.blocks else []) ++ s.forms.flatMap formBlocks
 
+/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
+abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
+
 /-- G's records on the frame at `fr`. -/
 def GAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
   T5At d fr s.t ∧ (r.named = true → ColumnsAt d (off fr 872) jumpColumnsRs s.cols s.names) ∧
-    (∀ f, r.fl = some f → FlushesAt d (off fr 280) f s.fl) ∧ s.forms.length = r.fs.length ∧
+    (∀ f, r.fl = some f → FlushesAt d (off fr 280) f s.fl ∧ FlCap s.fl) ∧ s.forms.length = r.fs.length ∧
     ∀ i (h : i < r.fs.length) (h' : i < s.forms.length), FormAt d (off fr r.fs[i].1) r.fs[i].2 s.forms[i]
 
 /-- The frame's records `r` has (offset, bytes): the five `Table`s, JUMP's columns, JUMP's `Flushes`, the forms. -/
@@ -162,8 +165,8 @@ theorem GAt.move {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h :
   · exact (hc hn).move (hr (872, 24) (by simp [GRecs.recs, hn])) (hm fun x hx => by
       simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto)
   · have hs : r.fl.isSome = true := by rw [hfl]; rfl
-    exact (hf f hfl).move (hr (280, 48) (by simp [GRecs.recs, hs])) (hm fun x hx => by
-      simp only [GShape.blocks, hs, ite_true, List.mem_append]; tauto)
+    exact ⟨(hf f hfl).1.move (hr (280, 48) (by simp [GRecs.recs, hs])) (hm fun x hx => by
+      simp only [GShape.blocks, hs, ite_true, List.mem_append]; tauto), (hf f hfl).2⟩
   · refine (hfs i h h').move (hr (r.fs[i].1, 24) (by
       simp only [GRecs.recs, List.mem_append, List.mem_map]
       exact .inr ⟨r.fs[i], List.getElem_mem h, rfl⟩)) (hm fun x hx => ?_)

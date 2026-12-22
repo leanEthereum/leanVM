@@ -1,0 +1,280 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Col2
+public import ProverAsm.Bus.X64.LayoutTables.ContractFlushes
+
+/-!
+# `tables`' phase G: `state_derived`
+
+From `gA4`, `Flushes::state_derived(pc, fp, next pc, next fp)` takes JUMP's `Flushes` at the frame's 280 and the
+two forms at the frame's 56 and 200, and pushes its row to each side (`gA4_step`): `g_callG`, the call taking the
+`Flushes`' blocks and the two forms' trees, and giving back the `Flushes`' new ones, the trees moved in.
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables.Tables
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Model.Layout.Verifier
+open ProverX64V3Clmul.Verifier.LayoutTables
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- `state_derived`'s next `fp`: `prod(b, v_fp, 0) + prod(b, fp, 0) + col(fp, 0)`. -/
+abbrev nextFp : FormRs := nextFp2.add (col 1 0)
+
+/-- JUMP's `Flushes` after `state_derived`. -/
+abbrev flS : FlushesRs := ({} : FlushesRs).stateDerived 0 1 nextPc nextFp
+
+/-- G's records at `gS`: JUMP's columns, its `Flushes` with its first row. -/
+abbrev rS : GRecs := { named := true, fl := some flS }
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
+
+/-- **`state_derived`'s precondition** at a callee entered at the frame's base: the `Flushes` the frame's 48 bytes
+at 280, the two forms its 24 bytes at `oP` and `oF`, the `Flushes`' buffers and the forms' trees new, live and
+pairwise apart. -/
+theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {oP oF : Nat}
+    (hw : ∀ w ∈ [(280, 48), (oP, 24), (oF, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
+    (hwp : [(280, 48), (oP, 24), (oF, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
+    (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 280) (hrcx : reg d1 .rcx = fr0 m0 + BitVec.ofNat 64 oP)
+    (hr8 : reg d1 .r8 = fr0 m0 + BitVec.ofNat 64 oF) {f : FlushesRs} {sh : FlushesShape}
+    (hfl : FlushesAt d1.dmem (fr0 m0 + BitVec.ofNat 64 280) f sh) (hcap : FlCap sh) {fP fF : FormRs}
+    {tP tF : Option Node} (hfP : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 oP) fP tP)
+    (hfF : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 oF) fF tF)
+    (hbl : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ formBlocks tP ++ formBlocks tF,
+      x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2)
+    (hbp : (sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ formBlocks tP ++ formBlocks tF).Pairwise
+      fun b b' => Apart b.1 b.2 b'.1 b'.2) :
+    StateDerivedPre rt Sr σ sh.push.buf sh.pull.buf f.push.length f.pull.length fP fF tP tF d1 := by
+  have hS : 2064 ≤ S := by omega
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hTs : Statement.TablesAt m0 S (stateDerivedRodata ++ flushesRodata) := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hTo0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨hT, hTo⟩ := tables_callee hpre hSr hrt hrsp hrod hTs hTo0
+  have hc := consts_callee hpre hSr hrt hrsp hrod (ws := [(280, 48), (oP, 24), (oF, 24)])
+    fun w hw' => by have := hw w hw'; omega
+  have hpos : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ formBlocks tP ++ formBlocks tF, 0 < x.2 :=
+    fun x hx => by
+      simp only [List.mem_append] at hx
+      rcases hx with ((hx | hx) | hx) | hx
+      exacts [Buf.block_pos (by decide) hx, Buf.block_pos (by decide) hx, formBlocks_pos hx, formBlocks_pos hx]
+  have hdis := callee_disjoint hpre hSr hrsp hw hwp (fun x hx => (hbl x hx).2) hpos hbp
+  have hbuf : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24,
+      x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ formBlocks tP ++ formBlocks tF := fun x hx =>
+    List.mem_append_left _ (List.mem_append_left _ hx)
+  -- each of the three areas: the frame's `l` bytes at `o`
+  have harea : ∀ r ∈ frameAreas m0 [(280, 48), (oP, 24), (oF, 24)], ∃ o, 8 ≤ o ∧ o + r.2 ≤ 2064 ∧
+      r = (fr0 m0 + BitVec.ofNat 64 o, r.2) := fun r hr => by
+    unfold frameAreas at hr
+    obtain ⟨w, hw', rfl⟩ := List.mem_map.mp hr
+    obtain ⟨h1, h2, -⟩ := hw w hw'
+    exact ⟨w.1, h1, h2, rfl⟩
+  obtain ⟨⟨hvP, -, -⟩, ⟨hvL, -, -⟩⟩ := hfl
+  unfold StateDerivedPre
+  rw [hrdi, hrcx, hr8]
+  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hvP, hvL, hcap.1, hcap.2, hfP, hfF,
+    fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
+    fun c hc' => ?_, fun t ht => hT t (List.mem_append_left _ ht), fun b hb t ht => ?_,
+    fun t ht => hTo t (List.mem_append_left _ ht)⟩
+  · obtain ⟨o, h8, ho, he⟩ := harea r hr
+    rw [he]
+    dsimp only
+    refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
+    rw [addr_add]
+    exact hk0 _ (frame_mine hpre hS (by omega)).1
+  · obtain ⟨o, h8, ho, he⟩ := harea r hr
+    rw [he] at hp
+    dsimp only at hp
+    rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega)] at hp
+    obtain ⟨h1, h2⟩ := hp
+    exact (frame_byte hpre hS (by omega) (by omega)).1.not_own hrt
+  · have hc0 : c ∈ [(oneLabel, eNew 1 0 0), (genLabel, eGen)] := by
+      simp only [List.mem_singleton] at hc'
+      simp [hc']
+    obtain ⟨h1, h2, h3, h4⟩ := hc c hc0
+    obtain ⟨hes, -, -, hown⟩ := hpre.2.2.2.2.2.2.1 c hc0
+    refine ⟨h1, h2, fun r hr => ?_, h4⟩
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact h3 r hr
+      · exact newBlk_apart_entry (hbl r (hbuf r (List.mem_append_left _ hr))).2
+          (hpos r (hbuf r (List.mem_append_left _ hr))) (l := 24) (by decide)
+          (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
+    · exact newBlk_apart_entry (hbl r (hbuf r (List.mem_append_right _ hr))).2
+        (hpos r (hbuf r (List.mem_append_right _ hr))) (l := 24) (by decide)
+        (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
+  · obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hTs t (List.mem_append_left _ ht)
+    have htp : 0 < t.2.length := by
+      simp only [stateDerivedRodata, List.mem_singleton] at ht
+      rw [ht]
+      decide
+    have hto := hTo0 t (List.mem_append_left _ ht)
+    rcases List.mem_append.mp hb with hb | hb
+    · rcases List.mem_append.mp hb with hb | hb
+      · obtain ⟨o, h8, ho, he⟩ := harea b hb
+        rw [he]
+        exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
+      · exact apart_symm (newBlk_apart_entry (hbl b (hbuf b (List.mem_append_left _ hb))).2
+          (hpos b (hbuf b (List.mem_append_left _ hb))) htp hmap hto)
+    · exact apart_symm (newBlk_apart_entry (hbl b (hbuf b (List.mem_append_right _ hb))).2
+        (hpos b (hbuf b (List.mem_append_right _ hb))) htp hmap hto)
+
+
+omit [Host] in
+/-- A `Flushes` holding none: no rows. -/
+theorem FlushesAt.rows_nil {d : DataMem} {a : BitVec 64} {sh : FlushesShape} (h : FlushesAt d a {} sh) :
+    sh.push.rows = [] ∧ sh.pull.rows = [] :=
+  ⟨List.eq_nil_of_length_eq_zero h.1.2.1, List.eq_nil_of_length_eq_zero h.2.2.1⟩
+
+omit [Host] in
+/-- G's blocks at `gA4`: those it keeps (the tables', JUMP's columns'), then JUMP's `Flushes`' two buffers and the
+two forms' trees, which `state_derived` takes. -/
+theorem blocks_A4 {s : GShape} {t0 t1 : Option Node} (hP : s.fl.push.rows = []) (hL : s.fl.pull.rows = [])
+    (hf : s.forms = [t0, t1]) :
+    GShape.blocks rA4 s = GShape.blocks { named := true } { s with forms := [] } ++
+      (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1) := by
+  simp [GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hP, hL, hf]
+
+/-- **`state_derived(pc, fp, next pc, next fp)`**, from `gA4` to `gS`: JUMP's `Flushes` its first row, the two forms
+moved into it. -/
+theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 gA4 (GFacts rt σ0 m0 14 rA4 []) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gS
+      (GFacts rt σ0 m0 14 rS []) g' st') st := by
+  have hS : 2064 ≤ S := by omega
+  refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGA4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := gA4_regs
+  have hA0 : Std0 gA4 = true := by decide
+  have hw := callOk2_within gA4_call
+  have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
+  have hun : (rA4.recs.all fun q => untouched wGA4.S0 0 q.1 q.2) = true := gA4_writes
+  have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun (by decide)
+  have hb0 := frame_region (d := st.data) hA hA0
+  have hreg : ∀ (r : Reg64) (o : Nat), wGA4.S0.reg r = some (.ptr 0 o) →
+      reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o h => by
+    rw [show reg st1.data r = _ from hm.regs r _ h]
+    show (gA4.envAt k g st.data).base 0 + BitVec.ofInt 64 ((o : Nat) : Int) = _
+    rw [BitVec.ofInt_natCast, Env.base_eq hb0]
+  have hrdi := hreg .rdi 280 hr2
+  have hrcx := hreg .rcx 56 hr5
+  have hr8 := hreg .r8 200 hr6
+  have hrsi : (reg st1.data .rsi).toNat = 0 := by
+    rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]
+    show (g 31).toNat = 0
+    rw [show g 31 = 0 from hA.p.1.2.1.2 0 (by omega)]
+    rfl
+  have hrdx : (reg st1.data .rdx).toNat = 1 := by
+    rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
+    show (g 32).toNat = 1
+    rw [show g 32 = 1 from hA.p.1.2.1.2 1 (by omega)]
+    rfl
+  -- the records' shape: an empty `Flushes`, two forms
+  have hshape : ∀ s, GAt rA4 st1.data.dmem (fr0 m0) s → ∃ t0 t1, s.forms = [t0, t1] ∧
+      s.fl.push.rows = [] ∧ s.fl.pull.rows = [] ∧ s.forms.getD 0 none = t0 ∧ s.forms.getD 1 none = t1 :=
+    fun s hat => by
+      obtain ⟨t0, t1, hst⟩ := List.length_eq_two.mp hat.2.2.2.1
+      obtain ⟨h1, h2⟩ := FlushesAt.rows_nil (hat.2.2.1 {} rfl).1
+      exact ⟨t0, t1, hst, h1, h2, by rw [hst]; rfl, by rw [hst]; rfl⟩
+  refine Eventually.mono (g_callG (Sr := Sr) (l := stateDerivedLabel) (B := gS) (σs := []) (res := [])
+    (padF := fun _ => []) (r := rA4) (rk := { named := true }) (r' := rS) (ws := [(280, 48), (56, 24), (200, 24)])
+    (Pc := fun σ s => StateDerivedPre rt Sr σ s.fl.push.buf s.fl.pull.buf 0 0 nextPc nextFp
+      (s.forms.getD 0 none) (s.forms.getD 1 none))
+    (Qc := fun σ s => StateDerivedPost rt Sr σ s.fl.push.buf s.fl.pull.buf 0 0 nextPc nextFp
+      (s.forms.getD 0 none) (s.forms.getD 1 none))
+    (fun σ s => hsd σ _ _ _ _ _ _ _ _) hSr hpre hA0 (by decide) rfl (by decide) rfl rfl rfl rfl (by decide) hA
+    hm hpc hF (by decide) gA4_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
+    (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
+    fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
+  · -- `state_derived`'s precondition
+    obtain ⟨t0, t1, hst, hP, hL, e0, e1⟩ := hshape s hat
+    obtain ⟨-, -, hfl, -, hfs⟩ := hat
+    obtain ⟨hfl, hcap⟩ := hfl {} rfl
+    have hf0 : FormAt st1.data.dmem (off (fr0 m0) 56) nextPc t0 := by
+      have h0 := hfs 0 (by decide) (by simp [hst])
+      simp only [hst, List.getElem_cons_zero] at h0
+      exact h0
+    have hf1 : FormAt st1.data.dmem (off (fr0 m0) 200) nextFp t1 := by
+      have h1 := hfs 1 (by decide) (by simp [hst])
+      simp only [hst, List.getElem_cons_succ, List.getElem_cons_zero] at h1
+      exact h1
+    have hb := blocks_A4 hP hL hst
+    have hsub : ∀ x ∈ s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1,
+        x ∈ [] ++ (g 22, 624) :: s.blocks rA4 := fun x hx => by
+      rw [hb]
+      exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+    have hsl : (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0 ++ formBlocks t1).Sublist
+        ([] ++ (g 22, 624) :: s.blocks rA4) := by
+      rw [hb, List.nil_append]
+      exact (List.sublist_append_right _ _).cons _
+    show StateDerivedPre rt Sr σ s.fl.push.buf s.fl.pull.buf ({} : FlushesRs).push.length
+      ({} : FlushesRs).pull.length nextPc nextFp (s.forms.getD 0 none) (s.forms.getD 1 none) st1.data
+    rw [e0, e1]
+    exact stateDerivedPre_of hpre hSr hrt hrsp hk0 hdf hrod (by decide) (by decide) hrdi hrcx hr8 hfl hcap hf0 hf1
+      (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩)
+      ((live_pairwise hrt hperm).sublist hsl)
+  · -- the call takes JUMP's `Flushes`' buffers and the two forms' trees, and leaves the tables and the columns
+    obtain ⟨t0, t1, hst, hP, hL, e0, e1⟩ := hshape s hat
+    obtain ⟨ht, hcol, hfl, -, -⟩ := hat
+    obtain ⟨hfl, -⟩ := hfl {} rfl
+    have hb := blocks_A4 hP hL hst
+    have hgone : ∀ {a}, InRegions (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) a →
+        InRegions ((s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) ++ (formBlocks t0 ++ formBlocks t1)) a :=
+      fun h => h.imp fun y hy => ⟨List.mem_append_left _ hy.1, hy.2⟩
+    refine ⟨{ s with forms := [] }, (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) ++
+      (formBlocks t0 ++ formBlocks t1), ⟨ht, hcol, fun f hf => absurd hf (by simp), rfl,
+      fun i h => absurd h (Nat.not_lt_zero _)⟩, by rw [hb, List.append_assoc]; exact List.perm_append_comm,
+      cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
+    beta_reduce at hq
+    rw [e0, e1] at hq
+    obtain ⟨σ', bP', bL', sP, sL, c, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hsP, hfL, hrest⟩ := hq
+    dsimp only at hrest
+    obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
+    refine ⟨σ', (bP'.block 24 ++ bL'.block 24 ++ stateDerivedFresh sP sL c) ++ (formBlocks t0 ++ formBlocks t1), _,
+      hpost, fun a h => ?_, fun a h hg => ?_, ⟨_, _, formBlocks t0 ++ formBlocks t1, hswap, .refl _, .refl _⟩,
+      fun b hb i hi => ?_, hdf2, fun hat2 => ?_⟩
+    · rcases h with h | h
+      · exact .inl ⟨(280, 48), List.mem_cons_self, by rw [← hrdi]; exact h⟩
+      · exact .inr (hgone h)
+    · rcases h with h | h
+      · exact hno a ⟨(reg st1.data .rdi, 48), List.mem_cons_self, h⟩
+      · exact absurd (hgone h) hg
+    · rcases List.mem_append.mp hb with hb | hb
+      · rcases List.mem_append.mp hb with hb | hb
+        · rcases List.mem_append.mp hb with hb | hb
+          · rcases hbP with rfl | hbP
+            · exact .inr (.inr (hgone ⟨b, List.mem_append_left _ hb, inRange_add hi⟩))
+            · exact ((hbP b hb).2.2 i hi).1.imp_right (Or.imp_right hgone)
+          · rcases hbL with rfl | hbL
+            · exact .inr (.inr (hgone ⟨b, List.mem_append_right _ hb, inRange_add hi⟩))
+            · exact ((hbL b hb).2.2 i hi).1.imp_right (Or.imp_right hgone)
+        · exact ((hfr b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim)
+      · exact .inr (.inr ⟨b, List.mem_append_right _ hb, inRange_add hi⟩)
+    · -- JUMP's `Flushes` with its first row
+      rw [hrsi, hrdx] at hfL
+      rw [hrdi] at hvP hvL
+      have hfl2 := hfl.pair (d' := d2.dmem) (fun i hi => absurd hi (by simp))
+        (fun i hi => absurd hi (by simp)) (by rw [hP, hL]; exact fun p ⟨r, hr, _⟩ => by cases hr) hvP hvL hbyP hbyL
+        hfP hfL
+      refine ⟨⟨s.t, s.cols, s.names, ⟨⟨bP', s.fl.push.rows ++ [sP]⟩, ⟨bL', s.fl.pull.rows ++ [sL]⟩⟩, []⟩,
+        ⟨hat2.1, hat2.2.1, fun f hf => ?_, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
+      · obtain rfl := Option.some.inj hf
+        exact ⟨hfl2, hcP, hcL⟩
+      · rw [hP, hL]
+        refine List.perm_iff_count.mpr fun a => ?_
+        simp only [GShape.blocks, FlushesShape.blocks, FormssShape.blocks, FormsShape.blocks, stateDerivedFresh, hsP,
+          List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil, List.count_append, formBlocks,
+          ite_true, Option.isSome_some, Option.isSome_none, Bool.false_eq_true, ite_false]
+        omega
+
+end
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables.Tables

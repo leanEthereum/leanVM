@@ -69,7 +69,7 @@ theorem GFacts.addFl {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : 
     rw [hb]
     exact hnb
   · obtain rfl := Option.some.inj hf
-    exact hfl
+    exact ⟨hfl, show 24 * 0 < 2 ^ 63 by decide, show 24 * 0 < 2 ^ 63 by decide⟩
 
 /-- **`Flushes::default()` and `malloc(16)`**, from `gC5` to `gM1`: the key's buffer null or a new block. -/
 theorem gC5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)

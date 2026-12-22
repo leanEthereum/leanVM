@@ -192,11 +192,11 @@ theorem ro_of_buf (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : R
     rw [frame_off hpre hS (by omega)]
     omega
 
-/-- **The frame's 24 bytes at `o` as a callee's result**: off its stack, not the runtime's, apart from the GOT
+/-- **The frame's `l` bytes at `o` as a callee's result**: off its stack, not the runtime's, apart from the GOT
 slots. -/
 theorem frame_regions (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
-    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064) :
-    Regions σ d1 Sr [(fr0 m0 + BitVec.ofNat 64 o, 24)] := by
+    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) {o l : Nat} (ho : 8 ≤ o) (ho' : o + l ≤ 2064) :
+    Regions σ d1 Sr [(fr0 m0 + BitVec.ofNat 64 o, l)] := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
@@ -209,9 +209,9 @@ theorem frame_regions (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ
     omega
   · rw [off, addr_add]
     exact (frame_mine hpre hS (by omega)).not_own hrt
-  · intro l hl t ht hin
+  · intro lb hl t ht hin
     rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega)] at hin
-    exact (frame_byte hpre hS (a := gotAddr l + BitVec.ofNat 64 t) (by omega) (by omega)).2.2 l hl t ht rfl
+    exact (frame_byte hpre hS (a := gotAddr lb + BitVec.ofNat 64 t) (by omega) (by omega)).2.2 lb hl t ht rfl
 
 /-! ## A call that hands out blocks and writes a record on the frame -/
 
@@ -379,7 +379,7 @@ theorem GP.keep {n : Nat} {g g' : Nat → BitVec 64} (h : GP n g)
 `s` before (`r`), the instance names those the call keeps (`rk`, their memory `sk`) and the blocks of the others,
 which the call takes (`gone`). The contract (`Pc`, `Qc`, for each runtime state) writes the caller's bytes `G`: the
 frame's ranges `ws` and bytes of `gone`; it owns none of them but `gone`'s, swaps `gone` for the blocks `bs` it
-hands out (`SwapLive`), and leaves the records `r'` (the instance's `hQ` builds them from `rk`). `B` keeps `A`'s
+hands out (`SwapLive`, up to blocks `X` it keeps in both), and leaves the records `r'` (the instance's `hQ` builds them from `rk`). `B` keeps `A`'s
 first `p` regions, the others born in the blocks the code is filling. `GFacts` at `B`, with the ghosts the call
 keeps. -/
 theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
@@ -414,8 +414,11 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
         RtPost rt Sr σ σ' G st1.data d2 ∧
         (∀ a, G a → (∃ w ∈ ws, InRange (fr0 m0 + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
-        (∀ a, G a → ¬InRegions gone a → ¬σ'.own a) ∧ SwapLive σ σ' gone bs ∧
-        (∀ b ∈ bs, Handed Sr σ σ' (InRegions gone) st1.data d2 b.1 b.2) ∧ d2.df = false ∧
+        (∀ a, G a → ¬InRegions gone a → ¬σ'.own a) ∧
+        (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
+        (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
+          (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
+        d2.df = false ∧
         (GAt rk d2.dmem (fr0 m0) sk → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ sk.blocks rk)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
@@ -521,6 +524,13 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   obtain ⟨s', hat', hs'⟩ := hext hat2
   have hg22 : gC σs res [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
   -- the live blocks after: `bs` in `gone`'s place
+  obtain ⟨old, new, X, hs0, hgo, hbs⟩ := hsw
+  have hsw : SwapLive σ σ' gone bs := SwapLive.of_count (fun b => by
+      have := (hs0.count b).1
+      rw [hgo.count_eq, hbs.count_eq, List.count_append, List.count_append]
+      omega) fun b => by
+    rw [hpermK.count_eq, List.count_append, List.count_append]
+    omega
   obtain ⟨rest, hr1, hr2⟩ := hsw
   have hrest : rest.Perm (K ++ σ0.live) :=
     (List.perm_append_left_iff gone).mp (hr1.symm.trans (hpermK.trans (List.Perm.of_eq (List.append_assoc _ _ _))))
@@ -568,7 +578,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ h))
     rcases hx' with hx' | hx'
     · exact ((hnbK x (List.mem_append_right _ hx')).2.2 i hi).1
-    · rcases ((hH x hx').2.2 i hi).1 with h | h | h
+    · rcases hH x hx' i hi with h | h | h
       · exact hrt.2 _ h
       · exact .inr (unm_of_kept hk0 h)
       · exact (hgoneB h).1
@@ -620,11 +630,10 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], hat, .refl _,
       hbl s hat, fun σ d2 hq => ?_⟩) hQg
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
-  refine ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
-    fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩, ⟨σ.live, .refl _, hNB.2.2⟩,
-    fun b hb => ?_, hdf2, hext⟩
-  obtain ⟨h1, h2, h3⟩ := hNB.1 b hb
-  exact ⟨h1, h2, fun i hi => ⟨(h3 i hi).1.imp_right (Or.imp_right False.elim), (h3 i hi).2⟩⟩
+  exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
+    fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
+    ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hext⟩
 
 /-! ## `malloc` -/
 
