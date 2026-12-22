@@ -95,13 +95,17 @@ def c8 : Cut2 where
   ro := [2]
   ret := 295
 
+/-- The dirty ranges from the claim on: the frame and the builder's `OnceLock` (bytes `288` to `312`), which
+`OnceLock::initialize` writes the first time. -/
+def dirtyO : List (Nat × Nat × Nat) := [(0, 0, fsz), (1, 288, 312)]
+
 /-- After `OnceLock::initialize`. -/
 def cO : Cut2 where
   i := 295
   rs := rs3
   regs := claimRegs
   words := pushW ++ gotW ++ claimW
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
 
@@ -116,7 +120,7 @@ def cX : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r9, .ptr 1 0), (.rax, .var 26), (.rdi, .var 27), (.rcx, .var 28),
     (.r8, .var 4), (.rbx, .var 24), (.r14, .var 25), (.r13, .var 3), (.r12, .var 21), (.rbp, .var 20)]
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   aliases := [(.bin .add .W64 (.var 26) (.var 27), 3, 0)]
@@ -129,7 +133,7 @@ def cU : Cut2 where
   rs := rs3
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 4), (.rbp, .var 20)]
   words := pushW ++ gotW
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 266
@@ -142,7 +146,7 @@ def c28 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r9, .ptr 1 0), (.rsi, .var 32), (.rdi, .var 30), (.rdx, .var 41),
     (.r13, .var 31), (.r15, .var 23), (.r14, .var 3), (.r12, .var 21), (.r8, .var 4), (.rbp, .var 20)]
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 266
@@ -161,7 +165,7 @@ def cH : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r9, .ptr 1 0), (.rbx, .var 33), (.r14, .var 34), (.r13, .var 31),
     (.r12, .ptr 0 96), (.r15, .var 23), (.rbp, .label ".Lanon.8452a034753561ef8dfe2924a1481160.226")]
   words := loopW
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 224
@@ -173,7 +177,7 @@ def cL : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .var 34), (.r12, .ptr 0 96), (.r15, .var 23),
     (.rbp, .label ".Lanon.8452a034753561ef8dfe2924a1481160.226")]
   words := loopW ++ [⟨0, 56, 8, .var 33⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
 
@@ -185,7 +189,7 @@ def cI : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rax, .var 38), (.r14, .var 39), (.r12, .var 42), (.rbx, .var 43),
     (.rbp, .label ".Lanon.8452a034753561ef8dfe2924a1481160.226")]
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 34⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 246
@@ -198,7 +202,7 @@ def cK : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r15, .var 39), (.r14, .var 38), (.r12, .var 42), (.r13, .var 44),
     (.rbx, .var 43), (.rbp, .label ".Lanon.8452a034753561ef8dfe2924a1481160.226")]
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 34⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 208
@@ -211,7 +215,7 @@ def cM : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r13, .var 31), (.r14, .var 45), (.rbx, .var 46),
     (.rbp, .label ".Lanon.8452a034753561ef8dfe2924a1481160.226")]
   words := loopW ++ [⟨0, 56, 8, .var 33⟩, ⟨0, 40, 8, .var 47⟩]
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   ret := 266
@@ -222,7 +226,7 @@ def cC : Cut2 where
   rs := rs3
   regs := [(.rsp, .ptr 0 8)]
   words := pushW ++ gotW
-  dirty := [(0, 0, fsz)]
+  dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
 
