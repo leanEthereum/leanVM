@@ -18,9 +18,16 @@ array folded bit by bit into four rows (`nibbleRowsW`). Transposed by 64-bit squ
 `Σ_{j : bit n of payload j} w_j` (`elemW`), which the task's weight multiplies, unreduced, into
 sum `n`; the sums are reduced once at the end.
 
-What the model abstracts: a task's payloads, which the Rust writes position by position over
-`row_positions(r, z)`, are a function of the position (`payloadW`); the transposes' loop over the
-sums' words writes each sum once (`addTask`); the parallel tasks' `xor` reduction is a loop.
+A task's payloads are written as the Rust writes them (`payloadsLoop`): for each row `r` and slice
+`z`, the five positions `row_positions(r, z)`, each position `js[x]` getting the packs of the
+products of the three positions `js[x]`, `js[x + 1]`, `js[x + 2]`; each position is written once,
+whatever the array held before (`payloadsLoop_eq`: it is `payloadW`). The transposes' loop is the
+Rust's (`sumsLoop`): for each payload word `m` the three columns transposed, then the sums
+`64m ..` gaining the weight times the element of each column bit (`sumsLoop_eq`: it is `addTask`,
+each sum gaining its term once).
+
+What the model abstracts: the payload array is one part (`PART = PACKS`); the parallel tasks'
+`xor` reduction is a loop.
 
 `blockSum_eq`: a block's sum is `Layer.blockProductSums`; `packProductsW_eq`: the sums are
 `Layer.packProducts`.
@@ -59,6 +66,19 @@ def partPack (p : ℕ → ℕ) : Part := fun i ↦
 def payloadW (B : ℕ → BitVec 64) (j : ℕ) : Part :=
   partPack fun q ↦ (products (embedR (words B j)) (embedR (words B (keccakAlong j 1)))
     (embedR (words B (keccakAlong j 2))) q).toNat
+
+/-- The step of `pack_products_buckets`' position loop at `x` of row `r`, slice `z`: position
+`js[x]` takes the packs of the products of `e[x]`, `e[x + 1]`, `e[x + 2]`. -/
+def payloadStep (B : ℕ → BitVec 64) (r z : ℕ) (pl : ℕ → Part) (x : ℕ) : ℕ → Part :=
+  let e := fun x ↦ embedR (words B (rowPositions r z x))
+  Function.update pl (rowPositions r z x)
+    (partPack fun q ↦ (products (e x) (e ((x + 1) % 5)) (e ((x + 2) % 5)) q).toNat)
+
+/-- **The payloads as the Rust writes them**: over the rows, the slices and the five positions of
+each, into an array that held `init`. -/
+def payloadsLoop (B : ℕ → BitVec 64) (init : ℕ → Part) : ℕ → Part :=
+  (List.range 5).foldl (fun pl r ↦
+    (List.range 64).foldl (fun pl z ↦ (List.range 5).foldl (payloadStep B r z) pl) pl) init
 
 /-- `digit(weight, d)`: byte `d` of a weight's limbs. -/
 def digitOf (w : E) (d : ℕ) : ℕ := ((limbsOf w (d / 8)).toNat >>> (8 * (d % 8))) % 256
@@ -116,6 +136,19 @@ def elemW (rows : ℕ → Part) (m t : ℕ) : F192 :=
   let col (k : ℕ) := (Witness.transpose64 (fun b ↦ UInt64.ofNat (rows (64 * k + b) m)) t).toBitVec
   ⟨col 0, col 1, col 2⟩
 
+/-- The transposes' loop's step at payload word `m`, bit `t`: the sum `64m + t` gains the weight
+times `F192::new(columns[0][t], columns[1][t], columns[2][t])`, `columns[k]` the transpose of
+word `m` of rows `64k ..`. -/
+def sumStep (weight : E) (rows : ℕ → Part) (m : ℕ) (sums : ℕ → F192Unreduced) (t : ℕ) :
+    ℕ → F192Unreduced :=
+  let col (k : ℕ) := Witness.transpose64 (fun b ↦ UInt64.ofNat (rows (64 * k + b) m))
+  Function.update sums (64 * m + t) ((sums (64 * m + t)).xor
+    (mulUnreduced (toF weight) ⟨(col 0 t).toBitVec, (col 1 t).toBitVec, (col 2 t).toBitVec⟩))
+
+/-- **The transposes' loop**: over the payload words, over the sixty-four sums of each. -/
+def sumsLoop (sums : ℕ → F192Unreduced) (weight : E) (rows : ℕ → Part) : ℕ → F192Unreduced :=
+  (List.range 24).foldl (fun sums m ↦ (List.range 64).foldl (sumStep weight rows m) sums) sums
+
 /-- A task's sums added in: sum `64m + t` gains the task's weight times `elemW rows m t`. -/
 def addTask (sums : ℕ → F192Unreduced) (weight : E) (rows : ℕ → Part) : ℕ → F192Unreduced :=
   fun n ↦ if n < 64 * 24 then (sums n).xor (mulUnreduced (toF weight) (elemW rows (n / 64) (n % 64)))
@@ -128,7 +161,7 @@ def packProductsW (W : LayerWitness) (step : ℕ) (claim : KeccakClaim) : Array 
   let w := fun j ↦ claim.weights.toArray.getD j 0
   let sums := (List.range (rounds.length * Layer.held W)).foldl (fun sums task ↦
       let B := blocksOf W (rounds.getD (task / Layer.held W) 0) (task % Layer.held W)
-      addTask sums (weights.getD task 0) (rowsW w (payloadW B)))
+      sumsLoop sums (weights.getD task 0) (rowsW w (payloadsLoop B fun _ ↦ partZero)))
     fun _ ↦ ⟨0, 0, 0⟩
   Array.ofFn (n := Layer.blockPacks) fun q ↦ Array.ofFn (n := productBits) fun c ↦
     (sums (48 * q.val + c.val)).reduce.toE

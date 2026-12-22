@@ -11,6 +11,8 @@ Bit `n` of a payload, as an element of `ZMod 2` (`bitZ`), adds under `Part::add`
   `order[starts[v] .. starts[v + 1]]` (`order_range`), so a bucket sums their payloads;
 * `rowsW_bit`: row `r` of `add_rows` sums the payloads whose weight has bit `r` set;
 * `toE_elemW`: payload bit `n` across the rows is `Σ_{j : bit n of payload j} w_j`;
+* `payloadsLoop_eq`: the Rust's loop over `row_positions(r, z)` writes `payloadW` at every position;
+* `sumsLoop_eq`: the transposes' loop is `addTask`;
 * `packProductsW_eq`: the reduced sums are `Layer.packProducts`.
 -/
 
@@ -521,6 +523,127 @@ theorem toE_elemW (w : ℕ → E) (pl : ℕ → Part) (m : ℕ) {t : ℕ} (ht : 
   · simp only [hb, ↓reduceIte, Bool.false_eq_true, limbZ_zero]
     split_ifs <;> rfl
 
+/-! ## The payloads' loop -/
+
+/-- The array's content: `g` at the positions written, `init` elsewhere. -/
+def Written (g init : ℕ → Part) (V : ℕ → Prop) (pl : ℕ → Part) : Prop :=
+  ∀ j, (V j → pl j = g j) ∧ (¬ V j → pl j = init j)
+
+theorem Written.congr {g init : ℕ → Part} {V V' : ℕ → Prop} {pl : ℕ → Part}
+    (h : ∀ j, V j ↔ V' j) (hi : Written g init V pl) : Written g init V' pl :=
+  fun j ↦ ⟨fun hv ↦ (hi j).1 ((h j).2 hv), fun hv ↦ (hi j).2 fun h' ↦ hv ((h j).1 h')⟩
+
+theorem Written.update {g init : ℕ → Part} {V : ℕ → Prop} {pl : ℕ → Part} (k : ℕ)
+    (hi : Written g init V pl) : Written g init (fun j ↦ V j ∨ j = k) (Function.update pl k (g k)) := by
+  intro j
+  rw [Function.update_apply]
+  refine ⟨fun hv ↦ ?_, fun hv ↦ ?_⟩
+  · split_ifs with h
+    · subst h; rfl
+    · exact (hi j).1 (hv.resolve_right h)
+  · rw [ite_eq_right (fun h ↦ hv (Or.inr h))]
+    exact (hi j).2 fun h ↦ hv (Or.inl h)
+
+/-- A loop whose steps each write some positions writes their union. -/
+theorem Written.foldl {α : Type} {g init : ℕ → Part} (f : (ℕ → Part) → α → ℕ → Part)
+    (W : α → ℕ → Prop) (L : List α)
+    (hf : ∀ a ∈ L, ∀ V pl, Written g init V pl → Written g init (fun j ↦ V j ∨ W a j) (f pl a)) :
+    ∀ V pl, Written g init V pl → Written g init (fun j ↦ V j ∨ ∃ a ∈ L, W a j) (L.foldl f pl) := by
+  induction L with
+  | nil => intro V pl h; exact h.congr fun j ↦ by simp
+  | cons a l ih =>
+    intro V pl h
+    have := ih (fun a' ha' ↦ hf a' (List.mem_cons_of_mem _ ha')) (fun j ↦ V j ∨ W a j) _
+      (hf a (by simp) V pl h)
+    exact this.congr fun j ↦ by simp [or_assoc]
+
+theorem payloadStep_value (B : ℕ → BitVec 64) {r z x : ℕ} (hz : z < 64) (hx : x < 5) :
+    (partPack fun q ↦ (products (embedR (words B (rowPositions r z x)))
+      (embedR (words B (rowPositions r z ((x + 1) % 5))))
+      (embedR (words B (rowPositions r z ((x + 2) % 5)))) q).toNat) =
+      payloadW B (rowPositions r z x) := by
+  rw [rowPositions_along hz hx 1, rowPositions_along hz hx 2]
+  rfl
+
+/-- **The Rust's loop over `row_positions(r, z)` writes `payloadW` at every position**, whatever
+the array held before. -/
+theorem payloadsLoop_eq (B : ℕ → BitVec 64) (init : ℕ → Part) {j : ℕ} (hj : j < keccakBits) :
+    payloadsLoop B init j = payloadW B j := by
+  have hinner : ∀ r z, z < 64 → ∀ V pl, Written (payloadW B) init V pl →
+      Written (payloadW B) init (fun j ↦ V j ∨ ∃ x ∈ List.range 5, j = rowPositions r z x)
+        ((List.range 5).foldl (payloadStep B r z) pl) := by
+    intro r z hz
+    refine Written.foldl (payloadStep B r z) (fun x j ↦ j = rowPositions r z x) _ ?_
+    intro x hx V pl h
+    have hx5 := List.mem_range.1 hx
+    have := h.update (rowPositions r z x)
+    rw [← payloadStep_value B hz hx5] at this
+    exact this
+  have hmid : ∀ r, ∀ V pl, Written (payloadW B) init V pl →
+      Written (payloadW B) init
+        (fun j ↦ V j ∨ ∃ z ∈ List.range 64, ∃ x ∈ List.range 5, j = rowPositions r z x)
+        ((List.range 64).foldl (fun pl z ↦ (List.range 5).foldl (payloadStep B r z) pl) pl) := by
+    intro r
+    refine Written.foldl _ (fun z j ↦ ∃ x ∈ List.range 5, j = rowPositions r z x) _ ?_
+    intro z hz V pl h
+    exact (hinner r z (List.mem_range.1 hz) V pl h).congr fun j ↦ Iff.rfl
+  have hall := Written.foldl (g := payloadW B) (init := init) _
+    (fun r j ↦ ∃ z ∈ List.range 64, ∃ x ∈ List.range 5, j = rowPositions r z x) (List.range 5)
+    (fun r _ V pl h ↦ hmid r V pl h) (fun _ ↦ False) init
+    (fun j ↦ ⟨fun h ↦ h.elim, fun _ ↦ rfl⟩)
+  refine (hall j).1 (Or.inr ⟨j / 320, List.mem_range.2 (by simp [keccakBits] at hj; omega), j % 64,
+    List.mem_range.2 (by omega), j / 64 % 5, List.mem_range.2 (by omega), ?_⟩)
+  simp only [rowPositions]
+  omega
+
+/-! ## The transposes' loop -/
+
+theorem sumStep_foldl (weight : E) (rows : ℕ → Part) (m : ℕ) (sums : ℕ → F192Unreduced) :
+    ∀ k ≤ 64, ∀ n, ((List.range k).foldl (sumStep weight rows m) sums) n =
+      if n / 64 = m ∧ n % 64 < k then
+        (sums n).xor (mulUnreduced (toF weight) (elemW rows m (n % 64))) else sums n
+  | 0, _, n => by simp
+  | k + 1, hk, n => by
+    rw [List.range_succ (n := k), List.foldl_append, List.foldl_cons, List.foldl_nil]
+    have ih := sumStep_foldl weight rows m sums k (by omega)
+    simp only [sumStep, Function.update_apply]
+    by_cases hn : n = 64 * m + k
+    · subst hn
+      have h1 : (64 * m + k) / 64 = m := by omega
+      have h2 : (64 * m + k) % 64 = k := by omega
+      rw [ite_eq_left rfl, ih, ite_eq_right (by omega), h1, h2, ite_eq_left ⟨rfl, by omega⟩]
+      rfl
+    · rw [ite_eq_right hn, ih n]
+      by_cases hc : n / 64 = m ∧ n % 64 < k
+      · rw [ite_eq_left hc, ite_eq_left ⟨hc.1, by omega⟩]
+      · rw [ite_eq_right hc, ite_eq_right (by omega)]
+
+/-- **The transposes' loop is `addTask`**: each sum gains its term once. -/
+theorem sumsLoop_eq (sums : ℕ → F192Unreduced) (weight : E) (rows : ℕ → Part) :
+    sumsLoop sums weight rows = addTask sums weight rows := by
+  have hout : ∀ k ≤ 24, ∀ n, ((List.range k).foldl
+      (fun sums m ↦ (List.range 64).foldl (sumStep weight rows m) sums) sums) n =
+      if n / 64 < k then
+        (sums n).xor (mulUnreduced (toF weight) (elemW rows (n / 64) (n % 64))) else sums n := by
+    intro k
+    induction k with
+    | zero => intro _ n; simp
+    | succ k ih =>
+      intro hk n
+      rw [List.range_succ (n := k), List.foldl_append, List.foldl_cons, List.foldl_nil,
+        sumStep_foldl weight rows k _ 64 le_rfl, ih (by omega) n]
+      by_cases hc : n / 64 = k
+      · rw [ite_eq_left ⟨hc, by omega⟩, ite_eq_right (by omega), ite_eq_left (by omega), hc]
+      · rw [ite_eq_right (fun h ↦ hc h.1)]
+        by_cases hc' : n / 64 < k
+        · rw [ite_eq_left hc', ite_eq_left (by omega)]
+        · rw [ite_eq_right hc', ite_eq_right (by omega)]
+  funext n
+  rw [sumsLoop, hout 24 le_rfl n, addTask]
+  by_cases hn : n < 64 * 24
+  · rw [ite_eq_left (by omega), ite_eq_left hn]
+  · rw [ite_eq_right (by omega), ite_eq_right hn]
+
 /-! ## The sums -/
 
 theorem toE_zero_unreduced : (⟨0, 0, 0⟩ : F192Unreduced).reduce.toE = 0 := by
@@ -530,16 +653,24 @@ theorem toE_zero_unreduced : (⟨0, 0, 0⟩ : F192Unreduced).reduce.toE = 0 := b
 /-- **The tasks' sums, reduced**: sum `n` is the sum over the tasks of their weight times the
 element at `n`. -/
 theorem toE_tasks (T : ℕ) (wt : ℕ → E) (rows : ℕ → ℕ → Part) {n : ℕ} (hn : n < 64 * 24) :
-    ∀ k ≤ T, ((List.range k).foldl (fun sums task ↦ addTask sums (wt task) (rows task))
+    ∀ k ≤ T, ((List.range k).foldl (fun sums task ↦ sumsLoop sums (wt task) (rows task))
       (fun _ ↦ ⟨0, 0, 0⟩) n).reduce.toE =
       ∑ task ∈ Finset.range k, wt task * (elemW (rows task) (n / 64) (n % 64)).toE
   | 0, _ => by simpa using toE_zero_unreduced
   | k + 1, hk => by
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, addTask,
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, sumsLoop_eq, addTask,
       ite_eq_left hn, ProverAsm.FieldE.toE_reduce_xor, toE_tasks T wt rows hn k (by omega),
       Finset.sum_range_succ]
     congr 1
     exact (ProverAsm.FieldE.toE_mul _ _).trans (by rw [toE_toF])
+
+/-- **The loop's payloads and the transposes' elements**, as `toE_elemW` with `payloadW`. -/
+theorem toE_elemW_loop (w : ℕ → E) (B : ℕ → BitVec 64) (init : ℕ → Part) (m : ℕ) {t : ℕ}
+    (ht : t < 64) :
+    (elemW (rowsW w (payloadsLoop B init)) m t).toE =
+      ∑ p ∈ Finset.range keccakBits, if ((payloadW B p) m).testBit t then w p else 0 := by
+  rw [toE_elemW _ _ _ ht]
+  exact Finset.sum_congr rfl fun p hp ↦ by rw [payloadsLoop_eq B init (Finset.mem_range.1 hp)]
 
 theorem blockNat_blocksOf {W : LayerWitness} (hW : ∀ r g k, W.layer r g k < 2 ^ 64) (r g : ℕ) :
     W.layer r g = blockNat (blocksOf W r g) :=
@@ -558,7 +689,7 @@ theorem packProductsW_eq (W : LayerWitness) (hW : ∀ r g k, W.layer r g k < 2 ^
     omega
   rw [toE_tasks _ _ _ hn _ le_rfl, Layer.sumTasks, Layer.sumRange_eq]
   refine Finset.sum_congr rfl fun task _ ↦ congrArg _ ?_
-  rw [toE_elemW _ _ _ (Nat.mod_lt _ (by decide)), Layer.blockProductSums, Layer.sumRange_eq]
+  rw [toE_elemW_loop _ _ _ _ (Nat.mod_lt _ (by decide)), Layer.blockProductSums, Layer.sumRange_eq]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   have hc : c.val < 48 := by
     have := c.isLt; simp only [productBits, embedBits] at this; omega
