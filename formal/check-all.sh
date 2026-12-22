@@ -556,11 +556,12 @@ lean_prover_asm() {
     fail "lean_prover_asm: the known answers or an end theorem's axioms"
   step "lean_prover_asm: the pinned assembly runs to the known answers (empirical-check.sh)"
   Proofs/lean_prover_asm/run/empirical-check.sh >&2 || fail "lean_prover_asm: the pinned assembly on the known answers"
-  # The package's declaration lists, which CI checks too (`run/axioms.sh`): a run per architecture, and the models and the
-  # pool's trampolines in development mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
+  # The package's declaration lists, which CI checks too (`run/axioms.sh`): a run per architecture, and the tier's
+  # transcript, the models and the pool's trampolines in development mode, where `heavy_decide` is `native_decide`
+  # (`ProverAsm.Heavy`).
   axioms_test
   local run
-  for run in x64 arm models pool; do
+  for run in x64 arm tier models pool; do
     bg "Proofs/lean_prover_asm: axiom footprint ($run)" capped Proofs/lean_prover_asm/run/axioms.sh "$run"
   done
   fast_check Proofs/lean_prover_asm

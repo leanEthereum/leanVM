@@ -11,63 +11,19 @@ public import ProverAsm.Commit.X64.Mem
 /-!
 # Lemmas a cut proof of a prover function shares
 
-Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, and the
-runtime's state along a function that allocates (`RtAt`, `NewBlk`), shared by the cut proofs of
-`gkr::coarsen` (`Coarsen/`) and `layout_of`'s `bytecode_block` closure (`LayoutOf/Bytecode`).
+`usize`s from bytes, a leaf's written word, and the runtime's state along a function that allocates
+(`RtAt`, `NewBlk`), shared by the cut proofs of `gkr::coarsen` (`Coarsen/`) and `layout_of`'s
+`bytecode_block` closure (`LayoutOf/Bytecode`). Words from bytes, regions' well-formedness and the
+arithmetic of offsets are `Commit/X64/Mem.lean`'s.
 -/
 
 namespace ProverAsm.Bus.X64
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Commit.X64 (word_of_bytes)
 
 @[expose] public section
-
-theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
-    (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
-  rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
-
-/-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
-theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
-    (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
-    (hp : env.regions.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) : env.WFRo where
-  noWrap r b n h := hn _ (List.mem_of_getElem? h)
-  mapped r b n h := hm _ (List.mem_of_getElem? h)
-  disjointOf r r' b b' n n' _ hne h h' := by
-    obtain ⟨hr, hx⟩ := List.getElem?_eq_some_iff.mp h
-    obtain ⟨hr', hx'⟩ := List.getElem?_eq_some_iff.mp h'
-    rw [List.pairwise_iff_getElem] at hp
-    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-    · have := hp r r' hr hr' hlt
-      rw [hx, hx'] at this
-      exact this
-    · have := hp r' r hr' hr hlt
-      rw [hx, hx'] at this
-      unfold Apart at this
-      simp only at this
-      omega
-
-/-- What is not data memory after the entry was not then. -/
-theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
-    (h : (d.get? a).isNone) : Unm m0 a := by
-  unfold Unm
-  cases h0 : m0.dmem.get? a with
-  | none => rfl
-  | some _ =>
-    have := hk a (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
-/-- The word whose bytes are `x`'s is `x`. -/
-theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
-  unfold word
-  rw [loadInt_of_get? d a 8 (byteOf x) h]
-  have := ofBytes_byteOf x 0 8
-  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
-  simp only [Option.getD_some, this]
-  apply BitVec.eq_of_toNat_eq
-  simp [Nat.mod_eq_of_lt x.isLt]
 
 theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
 

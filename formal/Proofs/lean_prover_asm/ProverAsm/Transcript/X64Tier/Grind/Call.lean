@@ -17,6 +17,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
+open ProverAsm.Commit.X64 (InRange.exists)
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre PoolReady)
 

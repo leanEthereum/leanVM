@@ -15,6 +15,7 @@ namespace ProverAsm.Transcript.X64Tier.AddRoot
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
 

@@ -138,8 +138,9 @@ jobs:
         working-directory: formal/Proofs/lean_prover_asm
         run: lake env bash ../../tools/fast-check.sh .
       # `check-all.sh`'s declaration lists (`run/axioms.sh`), in development mode: the transcript's root theorems,
-      # contracts and witnesses, a run per architecture, and the models' end lemmas and `heavy_decide`'s test, with
-      # `native_decide`'s auxiliary axioms allowed. With `targets`, every declaration of the built model libraries.
+      # contracts and witnesses, a run per architecture, and the tier's transcript, the models' end lemmas and
+      # `heavy_decide`'s test, with `native_decide`'s auxiliary axioms allowed. With `targets`, every declaration of the
+      # built model libraries.
       - name: Check the axiom footprint
         working-directory: formal/Proofs/lean_prover_asm
         env:

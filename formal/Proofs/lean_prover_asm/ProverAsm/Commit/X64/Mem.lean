@@ -2,15 +2,21 @@ module
 
 public import Elf.X64.Sym.Run
 public import Elf.X64.Sym.Mem
+public import Elf.X64.Sym.Bytes
+public import Elf.X64.Sym.Cfg.Cut2
+public import Elf.X64.Sym.Cfg.Frame
 public import Elf.X64.Got
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 
 /-!
 # Ranges of memory, and a callee's stack below a frame
 
-The facts about byte ranges the Merkle builder's machine proofs share: apart ranges (`Apart.symm`,
+The facts about byte ranges and memory that the prover's machine proofs share (the Merkle builder's, the
+bus's, the tier's transcript): apart ranges (`Apart.symm`,
 `Apart.sub`, `not_inRange_of_apart'`; one byte of a range, elf's `Apart.not_inRange`), a byte at an offset
-(`inRange_add`, `inRange_off`, `InRange.exists`), a range inside a wider one (`inRange_sub`). A function
+(`inRange_add`, `inRange_off`, `InRange.exists`), a range inside a wider one (`inRange_sub`), an offset from a base
+(`toNat_sub_ofNat`, `add_ofNat_sub`). Memory: a word from its bytes (`word_of_bytes`), what was not data memory
+(`unm_of_kept`), regions' well-formedness from a list (`wfro_of`). A function
 with a frame of `fsz` bytes below its entry RSP and `S ≥ fsz + n` bytes of stack calls a callee with `n`
 bytes of stack: the callee's stack is the caller's, below the frame (`callee_stackOk`, `callee_apart`,
 `callee_in`).
@@ -30,6 +36,10 @@ theorem toNat_sub_ofNat {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
   have : n < 2 ^ 64 := by have := x.isLt; omega
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
   omega
+
+theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
+    (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
+  rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
 
 /-- Apart is symmetric. -/
 theorem Apart.symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
@@ -75,6 +85,50 @@ theorem not_inRange_of_apart' {a b p : BitVec 64} {n m : Nat} (hap : Apart a n b
     (hb : NoWrap b m) (h : InRange a n p) : ¬InRange b m p := by
   obtain ⟨i, hi, rfl⟩ := InRange.exists h
   exact Apart.not_inRange hap ha hb hi
+
+/-! ## Memory -/
+
+/-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
+theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
+    (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
+    (hp : env.regions.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) : env.WFRo where
+  noWrap r b n h := hn _ (List.mem_of_getElem? h)
+  mapped r b n h := hm _ (List.mem_of_getElem? h)
+  disjointOf r r' b b' n n' _ hne h h' := by
+    obtain ⟨hr, hx⟩ := List.getElem?_eq_some_iff.mp h
+    obtain ⟨hr', hx'⟩ := List.getElem?_eq_some_iff.mp h'
+    rw [List.pairwise_iff_getElem] at hp
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+    · have := hp r r' hr hr' hlt
+      rw [hx, hx'] at this
+      exact this
+    · have := hp r' r hr' hr hlt
+      rw [hx, hx'] at this
+      unfold Apart at this
+      simp only at this
+      omega
+
+/-- What is not data memory later was not at the entry. -/
+theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
+    (h : (d.get? a).isNone) : Cfg.Unm m0 a := by
+  unfold Cfg.Unm
+  cases h0 : m0.dmem.get? a with
+  | none => rfl
+  | some _ =>
+    have := hk a (by rw [h0]; rfl)
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- The word whose bytes are `x`'s is `x`. -/
+theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
+  unfold word
+  rw [loadInt_of_get? d a 8 (byteOf x) h]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  simp only [Option.getD_some, this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
 
 /-! ## A callee's stack -/
 

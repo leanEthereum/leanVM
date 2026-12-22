@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Elf.X64.Sym.Cfg.At
 public import NativeRustcProverX64.Transcript.Proof.ObserveInv
+public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Transcript.X64Tier.Grown
 
@@ -102,12 +103,6 @@ theorem apart_of_bytes {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m) (
     rw [BitVec.toNat_sub, toNat_add_ofNat a _ (by omega)] at this
     omega
 
-/-- Bytes inside a range apart from `b` are apart from it. -/
-theorem Apart.sub {a a' b : BitVec 64} {n n' m : Nat} (h : Apart a n b m) (hin : a.toNat ≤ a'.toNat)
-    (hin' : a'.toNat + n' ≤ a.toNat + n) : Apart a' n' b m := by
-  unfold Apart at *
-  omega
-
 /-- The head of disjoint regions is apart from each of the others. -/
 theorem Disjoint.head_apart {a : Region} {rs : List Region} (h : Disjoint (a :: rs)) :
     ∀ r ∈ rs, Apart a.1 a.2 r.1 r.2 :=
@@ -138,12 +133,6 @@ theorem InRange.of_off {b p : BitVec 64} {o n m : Nat} (h : InRange (b + BitVec.
   rw [BitVec.toNat_sub]
   omega
 
-/-- A byte of a range is one of its offsets. -/
-theorem InRange.exists {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
-    ∃ i < n, p = b + BitVec.ofNat 64 i :=
-  ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
-    BitVec.sub_add_cancel]⟩
-
 /-- The byte at offset `j < n` of `n` bytes is one of them. -/
 theorem inRange_add (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
   show (b + BitVec.ofNat 64 j - b).toNat < n
@@ -158,11 +147,6 @@ theorem not_inRange_off {b : BitVec 64} {o n j m : Nat} (hnw : NoWrap b m) (hj :
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · omega
   rw [BitVec.toNat_sub, toNat_add_ofNat b j (by omega), toNat_add_ofNat b o (by omega)]
-  omega
-
-/-- Apart is symmetric. -/
-theorem Apart.symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
-  unfold Apart at *
   omega
 
 /-! ## Bytes kept -/
