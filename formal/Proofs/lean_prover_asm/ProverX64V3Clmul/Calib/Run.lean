@@ -67,6 +67,25 @@ def chainAt : List (List Directive) → Nat → List Nat
   | [], _ => []
   | b :: bs, k => k :: chainAt bs (k + b.length)
 
+/-- Where a path goes in `code` after the block `b` at `j`: right after it where it falls through,
+`l`'s directive where it branches to `l`. -/
+def nextAt (code : List Directive) (j : Nat) (b : List Directive) : Option Label → Option Nat
+  | none => some (j + b.length)
+  | some l =>
+    let j' := code.findIdx (· = .label l)
+    if code[j']? = some (.label l) then some j' else none
+
+/-- **The places of a path's blocks in `code`**, the first at `j`: each block there (nonempty), the
+next where the path goes after it (`nextAt`); with where the path goes after its last. -/
+def pathAt (code : List Directive) : List (List Directive × Option Label) → Nat → Option (List Nat × Nat)
+  | [], j => some ([], j)
+  | (b, o) :: ps, j =>
+    if decide (b <+: code.drop j) && !b.isEmpty then
+      match nextAt code j b o with
+      | some j' => (pathAt code ps j').map fun r ↦ (j :: r.1, r.2)
+      | none => none
+    else none
+
 /-- `S` with the bound `x p < B` for each `p ∈ ps`. -/
 def withBounds (x : Nat → Sym) (B : Nat) : List Nat → SState → SState
   | [], S => S
@@ -128,6 +147,61 @@ def Linked : List (List Directive × Option Label) → List Nat → Nat → Prop
         | none => k + b.length = ks.headD kf
         | some l => Kraken.Labels.label! l = Host.addrOf (ks.headD kf)) ∧ Linked ps ks kf
   | _, _, _ => False
+
+omit [Host] in
+/-- A path's places start at its first. -/
+theorem pathAt_headD {code : List Directive} :
+    ∀ {ps : List (List Directive × Option Label)} {j : Nat} {js : List Nat} {jf : Nat},
+      pathAt code ps j = some (js, jf) → js.headD jf = j
+  | [], _, _, _, h => by cases h; rfl
+  | (b, o) :: ps, j, js, jf, h => by
+    unfold pathAt at h
+    split at h
+    · split at h
+      · cases hr : pathAt code ps _ <;> rw [hr] at h <;> cases h
+        rfl
+      · cases h
+    · cases h
+
+/-- **A path placed in a placed function** is linked: `pathAt`'s places, offset by the function's. -/
+theorem linked_pathAt {code : List Directive} {k : Nat} (hp : Placed code k) :
+    ∀ (ps : List (List Directive × Option Label)) {j : Nat} {js : List Nat} {jf : Nat},
+      pathAt code ps j = some (js, jf) → Linked ps (js.map (k + ·)) (k + jf)
+  | [], _, _, _, h => by
+    cases h
+    trivial
+  | (b, o) :: ps, j, js, jf, h => by
+    unfold pathAt at h
+    split at h
+    next hb =>
+      simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, decide_eq_true_eq] at hb
+      split at h
+      next j' hn =>
+        cases hr : pathAt code ps j' with
+        | none => rw [hr] at h; cases h
+        | some r =>
+          rw [hr] at h
+          cases h
+          have hhead : (r.1.map (k + ·)).headD (k + r.2) = k + j' := by
+            rw [← pathAt_headD hr]
+            cases r.1 <;> rfl
+          refine ⟨List.IsInfixAt.trans (hb.1 : b.IsInfixAt code j) hp.1 hb.2, ?_,
+            linked_pathAt hp ps hr⟩
+          rw [hhead]
+          cases o with
+          | none =>
+            simp only [nextAt, Option.some.injEq] at hn
+            show k + j + b.length = k + j'
+            omega
+          | some l =>
+            simp only [nextAt] at hn
+            split at hn
+            next hl =>
+              cases hn
+              exact hp.label hl
+            next => cases hn
+      next => cases h
+    next => cases h
 
 theorem linked_chain : ∀ (bs : List (List Directive)) {k : Nat}, bs.flatten.IsInfixAt Host.prog k →
     Linked (chain bs) (chainAt bs k) (k + bs.flatten.length)
