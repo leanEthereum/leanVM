@@ -12,6 +12,9 @@ public import LeanVM.Guest.Data.GTab
 public import LeanVM.Parameters.MulN
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
+public meta import Fast.FieldCopy
+public meta import LeanVM.Guest.Data.GTab
+public meta import LeanVM.Parameters.MulNBits
 
 /-!
 # Powers of `g` by digits

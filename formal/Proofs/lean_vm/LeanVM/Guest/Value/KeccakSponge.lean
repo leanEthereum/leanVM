@@ -15,6 +15,7 @@ import LeanVM.Parameters.Field
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.IntervalCases
+public meta import LeanVM.Guest.Word
 
 /-!
 # The sponge over message cells

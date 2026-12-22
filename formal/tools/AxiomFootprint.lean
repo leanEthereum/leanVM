@@ -26,8 +26,8 @@ private def allowed : List Name := [`propext, `Classical.choice, `Quot.sound]
 
 private def isNativeDecision (a : AxiomVal) : Bool := Id.run do
   let .str (.str (.str _ "_native") "native_decide") index := a.name | return false
-  let ["ax", first, second] := index.splitOn "_" | return false
-  unless first.toNat?.isSome && second.toNat?.isSome && !a.isUnsafe do return false
+  let "ax" :: i :: rest := index.splitOn "_" | return false
+  unless (i :: rest).all (fun n => n.toNat?.isSome) && !a.isUnsafe do return false
   let (``Eq, #[ty, lhs, rhs]) := a.type.getAppFnArgs | return false
   return ty.isConstOf ``Bool && lhs.isAppOfArity ``Decidable.decide 2 && rhs.isConstOf ``Bool.true
 

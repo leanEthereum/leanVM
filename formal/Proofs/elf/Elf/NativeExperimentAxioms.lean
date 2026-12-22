@@ -13,7 +13,7 @@ private def isNativeDecision (name : Name) : Bool :=
   match name with
   | .str (.str (.str _ "_native") "native_decide") suffix =>
     match suffix.splitOn "_" with
-    | ["ax", i, j] => i.toNat?.isSome && j.toNat?.isSome
+    | "ax" :: i :: rest => (i :: rest).all fun n => n.toNat?.isSome
     | _ => false
   | _ => false
 
