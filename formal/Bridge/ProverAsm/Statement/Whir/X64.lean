@@ -390,7 +390,9 @@ the claims on whole blocks, the ring claim's
 point of `q_keccak`'s variables, its slices `64`; the layout of `2^μ` cells and `nLanes` committed
 lanes. The `ProverState`'s blocks and the taken heap blocks, which are `owned`, are live; the
 regions and those blocks are apart, off the stack, none of the runtime's; the scratches are none of
-them and none of the read-only data. -/
+them and none of the read-only data; the pool's memory and the statics a dispatch reads are apart from
+the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
+needs). -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -413,24 +415,25 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.taken m.dmem, b ∈ a.owned) ∧ (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
     Regions σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) ∧
-    ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ tableRegions (openTables ++ calleeTables))
+    ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ tableRegions (openTables ++ calleeTables)) ∧
+    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script
 (`Accepts`): if the specification's run writes the bytes `r`, the call returns `Ok` and
 `into_proof`'s bytes are those before the call with `r` inserted after the proof
 (`ProverAsm.Model.Transcript.proveFrom_intoProof`'s form); if a proof-of-work search finds no
-nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime's GOT slots
-hold its functions (`GotSlots`) and the workers' scratches some lines (`TlsScratch`); the live
-blocks stay live but the taken ones, the `ProverState`'s old buffers and the scratches' lines;
-`IN_TASK` is clear; memory changes only in the `ProverState`, those blocks, `IN_TASK` and where code
-that dispatches may write (`DispatchMem`, the scratches with what they regrow into among it). -/
-def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime
+and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
+scratches some lines, the pool ready for the next dispatch), the taken blocks and the `ProverState`'s
+old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
+those blocks, `IN_TASK` and where code that dispatches may write (`DispatchMem`, the scratches with
+what they regrow into among it). -/
+def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
-  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
-    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧ Saved m m' ∧ m'.df = false ∧
-    WordAt m'.dmem (tb + dtpoff) 1 0 ∧
-    (∀ b ∈ σ.live, b ∉ a.owned → b ∉ a.psBufs.blocks → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+  ∃ σ' sponge' proof' openings' bufs',
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
+    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
       InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -447,7 +450,8 @@ and the local-dynamic access to `IN_TASK` through `tlsIndex` and `dtpoff`. -/
 def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
-    (OpenPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a) (OpenPost rt S σ T pool wp tb dtpoff sc a)
+    (OpenPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a)
+    (OpenPost rt S σ T pool wp cell tb dtpoff sc a)
 
 /-! ## The theorems -/
 
