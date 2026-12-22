@@ -38,7 +38,7 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
-  vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
+  vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay statics_in
   sharedApart_regions regionsApart_of scratchPre)
 open ProverAsm.Witness.TranscriptTier (wordAt8 wordAt1)
 
@@ -676,6 +676,11 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht]
   decide
 
+/-- The statics a dispatch reads at these labels: `TOPOLOGY`, `POOL`, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT`
+at `0x1000`. -/
+def staticLayB : List (BitVec 64 × Nat) :=
+  [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x1000, 8)]
+
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)]) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
@@ -685,8 +690,10 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
-    exact sharedApart_regions poolLay staticLay (fun _ ↦ poolMemB_in) (fun _ ↦ statics_in addr_topology addr_pool)
-      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+    exact sharedApart_regions poolLay staticLayB (fun _ ↦ poolMemB_in)
+      (fun _ ↦ statics_in addr_topology addr_pool addr_gpc) (by rw [addr_topology]; unfold NoWrap; decide)
+      (by rw [addr_pool]; unfold NoWrap; decide) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+      (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
   · simp only [σB, List.mem_singleton] at hb
     subst hb

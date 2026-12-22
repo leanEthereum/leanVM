@@ -105,7 +105,7 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q ∧
       ∀ r ∈ restRegions m0 buf cap0 stack.length, ¬ InRange r.1 r.2 q := by
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -⟩, hcap0, -, -, -, -, -, -, -, -, -, -,
-    -, ⟨hreg, hpw⟩, -, hapF, hsp, hpf, hro⟩ := id h
+    -, ⟨hreg, hpw⟩, -, hapF, hsp, -, -⟩ := id h
   have hcc : cap = cap0 :=
     (Bus.X64.wordAt_of_usizeAt hcap).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2
   subst hcc
@@ -122,9 +122,7 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     exact List.mem_cons_of_mem _ hr
   -- the pool's reads are off the stack, the return address, the arguments and the frame's slots
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length ++ proveOodLoc.frame m0) hF hstk hready hpf
-      (fun _ ⟨r, hr, h⟩ => ⟨r, List.mem_append_left _ hr, h⟩) hro
-      (List.mem_append_right _ List.mem_cons_self) hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length ++ proveOodLoc.frame m0) hF hready hsp hq
   have h320 : ¬ InRange (frameAt m0 320) 24 q ∧
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q := by
     have hps : proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff = frameAt m0 1200 := by
@@ -242,7 +240,7 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · exact h0
   refine ⟨σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
     hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (hoff q hq).2.2.2.1
-      (hr.imp_left fun hp => hD.2.2.2.1 q hp)⟩) hgot,
+      (hr.imp_left (Or.imp_left fun hp => hD.2.2.2.1 q hp))⟩) hgot,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs hps hfs hk hs
       (fun q hq => ⟨(hoff q hq).2.2.2.2.2.1, fun ⟨b, hb, hin⟩ => by
         rw [mem_heap0_blocks buf hc63 p hb] at hin

@@ -273,8 +273,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, -, -, -, -, -, hL1, -, -, -, -, -, hsp, hpf,
-    hro⟩ := id h
+  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, ⟨p, hp⟩, -, -, -, -, -, -, hL1, -, -, -, -, -, hsp, -,
+    -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hS8 : 8 ≤ S := by omega
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -311,9 +311,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
   -- the bytes the pool reads are off the callee's footprint and the walk's
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length ++ proveOodLoc.frame m0) hF hstk hready hpf
-      (fun _ ⟨r, hr, h⟩ => ⟨r, List.mem_append_left _ hr, h⟩) hro
-      (List.mem_append_right _ List.mem_cons_self) hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length ++ proveOodLoc.frame m0) hF hready hsp hq
   have hretS : ∀ a, InRange (Fragment.fragBase m0) 8 a → scratchRet m0 S a := fun a ha => by
     have hsub := Fragment.sub_toNat hstk.1
     have hfb := Fragment.fragBase_toNat hF.1
@@ -325,7 +323,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     rw [inRange_iff (by rw [hsub]; omega), hsub]
     omega
   have harr : ∀ q, InRange wp (workerBytes * T) q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
-    hs1 q fun hr => (hrdOff q (.inl (.inr (.inl hq)))).2.1 (hretS q hr)
+    hs1 q fun hr => (hrdOff q (.inl (.inl (.inr (.inl hq))))).2.1 (hretS q hr)
   have hD1 : DispatchRt rt σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
     DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready hk1
       (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h

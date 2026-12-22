@@ -25,8 +25,8 @@ namespace ProverAsm.Witness.LayoutFrag
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of
-  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool wordOf_at
-  staticLay statics_in sharedApart_regions)
+  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool addr_panic
+  wordOf_at staticLay statics_in sharedApart_regions)
 
 set_option maxRecDepth 100000
 
@@ -118,8 +118,10 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
       by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_⟩
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
-    exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in) (fun _ ↦ statics_in addr_topology addr_pool)
-      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+    exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in)
+      (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (by rw [addr_topology]; unfold NoWrap; decide)
+      (by rw [addr_pool]; unfold NoWrap; decide) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
+      (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
   · intro r hr
     simp only [proveLayoutOfLoc, execAt_sL, List.mem_cons, List.mem_map, List.mem_range] at hr
