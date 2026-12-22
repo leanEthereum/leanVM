@@ -137,9 +137,9 @@ theorem fresh_bk {s : Nat} {g : Nat → BitVec 64} {d : MachineData}
     · exact List.mem_append_right _ (by interval_cases r2 <;> decide)
 
 /-- **The blocks loop's facts on other ghosts** that agree below 91. -/
-theorem PBk.ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3)
-    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PBk rt S σ0 m0 a s b g d) (hg : ∀ j < 91, g' j = g j) :
-    PBk rt S σ0 m0 a s b g' d :=
+theorem blk_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b n : Nat} (hs : s < 3)
+    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s (BlkFacts m0 a s b n) g d)
+    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s (BlkFacts m0 a s b n) g' d :=
   PSide.keep h (by omega) hP hP.1 hP.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
     (fun j hj => hg j (by omega)) fun _ _ _ _ _ _ _ hq => by
       simp only [BlkFacts, JobsAt, hg 81 (by omega), hg 85 (by omega), hg (57 + 7 * s) (by omega),
@@ -291,13 +291,13 @@ theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : 
   rw [e] at h8 h16 h24
   have hf := cBk0_free s hs
   have hB1 := hB.update (j := 91) (x := BitVec.ofNat 64 ptr.toNat) (by decide) (hf 91 (by simp)).1
-    (hf 91 (by simp)).2 (fun _ => Iff.rfl) (PBk.ghosts h hs hB.p fun j hj => setG_ne (by omega))
+    (hf 91 (by simp)).2 (fun _ => Iff.rfl) (blk_ghosts h hs hB.p fun j hj => setG_ne (by omega))
   have hB2 := hB1.update (j := 92) (x := BitVec.ofNat 64 ((sideBlks a s)[0]'hlen).coords.length) (by decide)
     (hf 92 (by simp)).1 (hf 92 (by simp)).2 (fun _ => Iff.rfl)
-    (PBk.ghosts h hs hB.p fun j hj => (setG_ne (by omega)).trans (setG_ne (by omega)))
+    (blk_ghosts h hs hB.p fun j hj => (setG_ne (by omega)).trans (setG_ne (by omega)))
   have hB3 := hB2.update (j := 93) (x := BitVec.ofNat 64 ((sideBlks a s)[0]'hlen).kappa) (by decide)
     (hf 93 (by simp)).1 (hf 93 (by simp)).2 (fun _ => Iff.rfl)
-    (PBk.ghosts h hs hB.p fun j hj => ((setG_ne (by omega)).trans (setG_ne (by omega))).trans (setG_ne (by omega)))
+    (blk_ghosts h hs hB.p fun j hj => ((setG_ne (by omega)).trans (setG_ne (by omega))).trans (setG_ne (by omega)))
   refine ⟨_, hB3.reshape (ws := (cBk s).words) (al := (cBk s).aliases) (fun w hw i hi => ?_) ?_ hB3.p⟩
   · rcases List.mem_append.mp hw with hw | hw
     · exact hB3.m.known w hw i hi
