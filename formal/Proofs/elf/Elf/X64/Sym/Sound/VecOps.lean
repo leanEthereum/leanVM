@@ -826,6 +826,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     | W64 => exact ok_bcastq hwf hm h p _
     | _ => cases h
   | vbroadcastsd dst src => exact ok_bcastq hwf hm h p _
+  | vmovddup dst src => exact ok_bcastq hwf hm h p _
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
   | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
   | _ => cases h

@@ -93,6 +93,61 @@ theorem At2.next (hA : At2 k m0 fsz Out A P g st)
   · exact .inr (.inr h)
   · exact .inl (covered_all hv hcov (inLim_append.mpr (.inr h)))
 
+/-- `edgeOk2` with only the words `chk` selects checked against the leaf. -/
+def edgeOk2W (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)
+    (lim : List (Nat × Nat × Nat)) (chk : Write → Bool) : Bool :=
+  σ.all (fun q => decide (18 ≤ q.1)) && B.regs.all (regOk σ [] A.toCut B.toCut S) &&
+    B.vregs.all (vregOk σ [] A.toCut B.toCut S) &&
+    B.words.all (fun w => !chk w || wordOk σ [] A.toCut B.toCut S w) &&
+    inherits σ [] A.toCut B.toCut p && writesWithin S lim && (A.dirty ++ lim).all (covered σ [] A B) &&
+    bornOk σ [] A B p && labelsOk σ [] A B
+
+/-- **A leaf at a cut, some words given**: `At2.next` where the words of `B` that `chk` does not
+select are not the leaf's but bytes the machine is known to hold (`hgiven`), such as a read-only
+table's that a region new at the edge covers. -/
+theorem At2.nextW (hA : At2 k m0 fsz Out A P g st)
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)} {chk : Write → Bool}
+    (hok : edgeOk2W σ A B p S lim chk = true)
+    (hgiven : ∀ w ∈ B.words, chk w = false → ∀ i < w.n,
+      st'.data.dmem.get? ((B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base w.r +
+        BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)) i))
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz Out B P' (gOf σ (A.envAt k g st.data)) st' := by
+  simp only [edgeOk2W, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hlim⟩, hcov⟩, hbo⟩, hlo⟩ := hok
+  have hv : GOk σ [] (A.envAt k g st.data) (gOf σ (A.envAt k g st.data)) := fun _ _ => rfl
+  have hk := hm.kept hA.wf
+  have hwf := hA.wf
+  refine ⟨hpc, hA.fixed.of_low fun j hj => by simp only [gOf, fixed_sv hfx hj]; rfl,
+    wf_inherit2 hv hA.wf hinh
+      (fun r' b nA hA' => .inr fun i hi => hk _ (hwf.mapped r' b nA hA' i hi)) hfr,
+    Cut2.match_of (fun q hq => regOk_eval hv hm (List.all_eq_true.mp hr q hq))
+      (fun w hw' i hi => by
+        cases hc : chk w
+        · exact hgiven w hw' hc i hi
+        · have h1 := List.all_eq_true.mp hw w hw'
+          rw [hc, Bool.not_true, Bool.false_or] at h1
+          obtain ⟨r', b, nA, -, -, -, hb, hby⟩ := wordOk_bytes hv hm h1
+          rw [hb]
+          exact hby i hi)
+      (labels_inherit hv (fun l r h => hA.m.labels l r h) hlo) hal
+      (fun p hp => vregOk_eval hv hm (List.all_eq_true.mp hvr p hp)) hbd,
+    hA.kept.trans hk, ?_, outer_inherit hv hA.outer hinh hbo hfr,
+    born_inherit hv hA.born hinh hbo hfr, hP⟩
+  refine (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono fun a h => ?_
+  rcases h with (h | h | h) | h
+  · exact .inl (covered_all hv hcov (inLim_append.mpr (.inl h)))
+  · exact .inr (.inl h)
+  · exact .inr (.inr h)
+  · exact .inl (covered_all hv hcov (inLim_append.mpr (.inr h)))
+
 /-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
 theorem At2.exit (hA : At2 k m0 fsz Out A P g st)
     (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}

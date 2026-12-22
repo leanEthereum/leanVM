@@ -1399,6 +1399,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
+  | _, .vmovddup dst src, S => VStep.bcastq dst src S
   | _, .vinserti128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
