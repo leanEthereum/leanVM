@@ -19,11 +19,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import genfiles  # noqa: E402
 
-PART = 512  # rows per part of `guestPlacesList` (a longer literal exceeds the elaborator's recursion depth)
+PART = 512  # rows per part of `guestPlacesRuns` (a longer literal exceeds the elaborator's recursion depth)
 ROW = 1024  # place codes per definition `guestPlaces{j}_{k}` (one literal of a whole part exceeds the heartbeats)
 MODULE_CODES = 65536  # place codes per row module (the whole table in one module passes 8 GB)
 OUT = "LeanVM/Guest/DecoderTables/GuestPlaces.lean"
-RUNS = "LeanVM/Guest/DecoderTables/GuestRuns.lean"
 ROWS_DIR = "LeanVM/Guest/DecoderTables/GuestPlaces"
 NS = "LeanVM.Guest.DecoderTables"
 
@@ -57,6 +56,8 @@ def rows_module(m, first, last, defs):
 
 module
 
+meta import LeanVM.Guest.DataLit
+
 namespace {NS}
 
 @[expose] public section
@@ -71,36 +72,25 @@ def places_files(reg, rows):
     """`GuestPlaces.lean` and its row modules `GuestPlaces/Rows{m}.lean`, path to text."""
     n = len(rows)
     mods = []  # each row module's [first function, last function, definitions' text, codes]
-    items = []
     runs = []  # each function's runs, as a list of their definitions
-    split = max(range(n), key=lambda j: len(rows[j]))
-    split_names = None
     for j, r in enumerate(rows):
         names = []
         for k, c in enumerate(genfiles.chunks(r, ROW)):
             d = (f"/-- Function {j}'s place codes {k * ROW} to {k * ROW + len(c) - 1}. -/\n"
-                 f"def guestPlaces{j}_{k} : List Nat := {nat_list(c)}\n\n")
+                 f"def guestPlaces{j}_{k} : List Nat := data% {nat_list(c)}\n\n")
             if not mods or mods[-1][3] + len(c) > MODULE_CODES:
                 mods.append([j, j, "", 0])
             mods[-1][1] = j
             mods[-1][2] += d
             mods[-1][3] += len(c)
             names.append(f"guestPlaces{j}_{k}")
-        runs.append("[]" if not names else f"guestPlacesRow{j}" if j == split else
-                    "[" + ", ".join(names) + "]")
-        if j == split:
-            split_names = names
-            items.append(f"guestPlacesRow{j}.flatten")
-        else:
-            items.append("[]" if not names else names[0] if len(names) == 1 else
-                         "[" + ", ".join(names) + "].flatten")
-    parts = genfiles.chunks(items, PART)
-    places_parts = "".join(
-        f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s place codes. -/\n"
-        f"def guestPlacesList{i} : List (List Nat) := [\n    " + ",\n    ".join(p) + "]\n\n"
+        runs.append("[" + ", ".join(names) + "]")
+    parts = genfiles.chunks(runs, PART)
+    runs_parts = "".join(
+        f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s place codes, by runs. -/\n"
+        f"def guestPlacesRunsList{i} : List (List (List Nat)) := [\n    " + ",\n    ".join(p) + "]\n\n"
         for i, p in enumerate(parts))
     imports = "".join(f"public import {NS}.GuestPlaces.Rows{m}\n" for m in range(len(mods)))
-    split_list = ",\n    ".join(split_names)
     main = f'''/-
   {NS}.GuestPlaces
 
@@ -118,8 +108,9 @@ For each of the guest's {n} compiled functions `j` (`0` is `__jump_tables`, func
 `j - 1` of the back end's input): whether it is a registered loop helper, whose self pointer is
 the cell past its arguments, and the back end's place of each of its values, one code per value
 index: the cell `c` as `c`, the cell `c` shifted by `g^e` (`Loc.shifted c e`) as
-`c + 2^20 * (e + 1)`; an index of no place as `0`. The codes are defined by runs of at most {ROW}
-in the modules `GuestPlaces/Rows*.lean`.
+`c + 2^20 * (e + 1)`; an index of no place as `0`. The codes are defined by runs of {ROW}, a function's last
+of at most {ROW}, in the modules `GuestPlaces/Rows*.lean`: the windows the kernel's checks of the decoder's frame
+reads look a value up in (`Guest/Sites/Check.lean`).
 -/
 
 namespace {NS}
@@ -127,13 +118,12 @@ namespace {NS}
 @[expose] public section
 
 {genfiles.nat_array("guestRegistered", "Each function's registered flag: `1` for a registered loop helper, else `0`.", reg, "Nat")}
-/-- Function {split}'s place codes, by runs: the largest row. -/
-def guestPlacesRow{split} : List (List Nat) := [
-    {split_list}]
+{runs_parts}/-- Each function's place codes, by runs. -/
+def guestPlacesRuns : List (List (List Nat)) :=
+    {" ++ ".join(f"guestPlacesRunsList{i}" for i in range(len(parts)))}
 
-{places_parts}/-- Each function's place codes, as lists: the parts'. -/
-def guestPlacesList : List (List Nat) :=
-    {" ++ ".join(f"guestPlacesList{i}" for i in range(len(parts)))}
+/-- Each function's place codes, as lists: its runs joined. -/
+def guestPlacesList : List (List Nat) := guestPlacesRuns.map List.flatten
 
 /-- Each function's place codes, as arrays. -/
 abbrev guestPlacesLit : Array (Array Nat) := (guestPlacesList.map List.toArray).toArray
@@ -145,42 +135,7 @@ end
 
 end {NS}
 '''
-    run_parts = genfiles.chunks(runs, PART)
-    runs_parts = "".join(
-        f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s place codes, by runs. -/\n"
-        f"def guestPlacesRunsList{i} : List (List (List Nat)) := [\n    " + ",\n    ".join(p) + "]\n\n"
-        for i, p in enumerate(run_parts))
-    runs_main = f'''/-
-  {NS}.GuestRuns
-
-  Generated by `scripts/decoder-places` from the back end's placement of the guest; do not edit.
--/
-
-module
-
-public import {NS}.GuestPlaces
-
-/-!
-# The guest decoder's places, by runs
-
-Each function's place codes (`guestPlacesList`) as its runs of at most {ROW} codes, every run but
-the last of {ROW}: the windows the kernel's checks of the decoder's frame reads look a value up in
-(`Guest/Sites/Check.lean`).
--/
-
-namespace {NS}
-
-@[expose] public section
-
-{runs_parts}/-- Each function's place codes, by runs. -/
-def guestPlacesRuns : List (List (List Nat)) :=
-    {" ++ ".join(f"guestPlacesRunsList{i}" for i in range(len(run_parts)))}
-
-end
-
-end {NS}
-'''
-    files = {OUT: main, RUNS: runs_main}
+    files = {OUT: main}
     for m, (a, b, d, _) in enumerate(mods):
         files[f"{ROWS_DIR}/Rows{m}.lean"] = rows_module(m, a, b, d)
     return files
@@ -198,7 +153,7 @@ def main():
     stale = genfiles.sync(files, glob.glob(f"{ROWS_DIR}/Rows*.lean"), a.check)
     genfiles.fail_if_stale(stale, a.check)
     if not a.check:
-        print(f"{OUT}: {len(rows)} functions, {len(files) - 2} row modules")
+        print(f"{OUT}: {len(rows)} functions, {len(files) - 1} row modules")
 
 
 main()

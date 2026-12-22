@@ -35,10 +35,7 @@ open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 
-/-- **Every function's runs of place codes are its codes**, every run but the last of `1024`. -/
-theorem runs_flatten : guestPlacesList = guestPlacesRuns.map List.flatten := by
-  decide +kernel
-
+/-- **Every run of place codes** but a function's last is of `1024`. -/
 theorem runs_full : guestPlacesRuns.all (fun rs ↦ rs.dropLast.all (·.length == 1024)) = true := by
   decide +kernel
 
@@ -49,7 +46,7 @@ theorem conts : Conts := by
       simp only [guestPlaces, guestPlacesLit, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
         List.getElem?_map, List.getD_eq_getElem?_getD]
       cases guestPlacesList[j]? <;> rfl
-    rw [h, List.toList_toArray, runs_flatten, runsOf, List.getD_eq_getElem?_getD,
+    rw [h, List.toList_toArray, guestPlacesList, runsOf, List.getD_eq_getElem?_getD,
       List.getElem?_map, List.getD_eq_getElem?_getD]
     cases guestPlacesRuns[j]? <;> rfl
   · intro w hw

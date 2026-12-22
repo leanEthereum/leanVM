@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.DecoderTables.GuestRuns
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 public import LeanVM.Guest.ExecCore
 import Mathlib.Data.List.GetD
 import Mathlib.Util.CompileInductive
