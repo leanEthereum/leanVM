@@ -154,12 +154,14 @@ theorem imm_60 : ((Int64.toBitVec 60).take 8).toNat = 60 := rfl
 /-- **`x86_64::mul` in `prove_execution`, on Kraken's semantics.** With `xmm0 = 0x1B` and the
 `SPILL` table in `xmm1`, the nine instructions (of any sizes `n0`, ..., `n8`, from any position
 `pc`) end in the continuation with `rax` the `K` product of `rax` and `r11`, the other general
-registers, the flags and the memory unchanged, and only the vector registers otherwise changed. -/
+registers, the flags, the memory and the vector registers other than the temporaries `xmm2`,
+`xmm3`, `xmm4` unchanged. -/
 theorem scalarMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 : Nat) (s : MachineData)
     (pc : Int64) (ret : Int64 → MachineData → Effects) (post : MachineState → Prop)
     (h0 : s.zmms.get (⸨reg| %xmm0 ⸩) = 0x1B#128)
     (h1 : s.zmms.get (⸨reg| %xmm1 ⸩) = Field.spillTable)
     (hpost : ∀ z : RegZmms,
+      (∀ r : RegMm, r ≠ .mm2 → r ≠ .mm3 → r ≠ .mm4 → z.get512 r = s.zmms.get512 r) →
       (ret (pc + .ofNat n0 + .ofNat n1 + .ofNat n2 + .ofNat n3 + .ofNat n4 + .ofNat n5 + .ofNat n6 +
           .ofNat n7 + .ofNat n8)
         { s with
@@ -177,8 +179,11 @@ theorem scalarMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 : Nat) (s : M
   simp only [RegZmms.get, RegZmms.set, RegZmms.get512, RegZmms.set512, AvxReg.base, h0, h1,
     ConstExpr.interp!, AvxWidth.bits]
   simp only [take_zeroExtend_128, imm_0, imm_1, imm_238, Width.bits]
-  convert hpost _ using 4
-  exact scalarMul_value _ _
+  convert hpost _ ?_ using 4
+  all_goals first
+    | exact scalarMul_value _ _
+    | intro r h2 h3 h4
+      cases r <;> simp only [RegZmms.get512] <;> first | contradiction | exact rfl
 
 /-! ## `F64x4::mul` in `LeafBlock::fill` -/
 
@@ -233,12 +238,14 @@ theorem lanesMul_value (a b : BitVec 256) :
 /-- **`F64x4::mul` in `LeafBlock::fill`, on Kraken's semantics.** With the `G_SPILL_256` table in
 `ymm5`, the twelve instructions (of any sizes, from any position `pc`) end in the continuation with
 lane `i` of `ymm4` the `K` product of lanes `i` of `ymm4` and `ymm0`, the general registers, the
-flags and the memory unchanged, and only the vector registers otherwise changed. -/
+flags, the memory and the vector registers other than `ymm4` and the temporaries `ymm1`, `ymm6`
+unchanged. -/
 theorem lanesMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 : Nat)
     (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects)
     (post : MachineState → Prop)
     (h5 : s.zmms.get (⸨reg| %ymm5 ⸩) = gSpillTable .W256)
     (hpost : ∀ z : RegZmms,
+      (∀ r : RegMm, r ≠ .mm1 → r ≠ .mm4 → r ≠ .mm6 → z.get512 r = s.zmms.get512 r) →
       (∀ i < 4, (z.get (⸨reg| %ymm4 ⸩)).lane 64 i =
         (K.ofLane (UInt64.ofBitVec ((s.zmms.get (⸨reg| %ymm4 ⸩)).lane 64 i)) *
           K.ofLane (UInt64.ofBitVec ((s.zmms.get (⸨reg| %ymm0 ⸩)).lane 64 i))).lane.toBitVec) →
@@ -255,7 +262,8 @@ theorem lanesMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 : N
   simp only [RegZmms.get, RegZmms.set, RegZmms.get512, RegZmms.set512, AvxReg.base, h5,
     ConstExpr.interp!, AvxWidth.bits, take_zeroExtend_256, imm_0, imm_17, imm_3, imm_60, Width.bits,
     Width.toLaneWidth, show 60 < 64 from by decide, show 3 < 64 from by decide, ite_true]
-  refine hpost _ fun i hi ↦ ?_
+  refine hpost _ (fun r h1 h4 h6 ↦ ?_) fun i hi ↦ ?_
+  · cases r <;> simp only [RegZmms.get512] <;> first | contradiction | exact rfl
   simp only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, take_zeroExtend_256]
   exact (congrArg (BitVec.lane 64 i) (lanesMul_value _ _)).trans (lane_mul_w256 _ _ i hi)
 
