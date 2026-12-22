@@ -104,10 +104,6 @@ theorem bump8 (b : BitVec 64) (x : Nat) :
     b + BitVec.ofNat 64 x + BitVec.ofNat 64 8 = b + BitVec.ofNat 64 (x + 8) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-/-- A block's address, `32` below its `offset`'s. -/
-theorem off32_back (x : BitVec 64) : x = off x 32 + BitVec.ofInt 64 (-32) := by
-  rw [off, BitVec.add_assoc, show BitVec.ofNat 64 32 + BitVec.ofInt 64 (-32) = 0#64 by decide, BitVec.add_zero]
-
 theorem getD0 {L : List Nat} {r : Nat} (h : r < L.length) : L.getD r 0 = L[r] := getD_eq (α := Nat) h
 
 theorem holeAt_self0 {L : List Nat} {i : Nat} (hi : i < L.length) : holeAt L i i (L.getD i 0) = L :=

@@ -102,6 +102,10 @@ theorem ofNat_toNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x = BitV
 theorem eq_ofNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x.toNat = v) : x = BitVec.ofNat 64 v :=
   BitVec.eq_of_toNat_eq (by rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h])
 
+/-- A block's address, `32` below its `offset`'s. -/
+theorem off32_back (x : BitVec 64) : x = off x 32 + BitVec.ofInt 64 (-32) := by
+  rw [off, BitVec.add_assoc, show BitVec.ofNat 64 32 + BitVec.ofInt 64 (-32) = 0#64 by decide, BitVec.add_zero]
+
 /-- **The outer loop's end test**: `v + sz i + sz` (ghost `a`) against the slice's end `v + sz n` (ghost `e`). -/
 theorem end_cond [Kraken.Labels] {env : Env} {v : BitVec 64} {sz i n a e : Nat}
     (ha : env.vars a = v + BitVec.ofNat 64 (sz * i)) (he : env.vars e = v + BitVec.ofNat 64 (sz * n))
