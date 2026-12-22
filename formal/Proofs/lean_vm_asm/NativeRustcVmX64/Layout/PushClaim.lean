@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Layout.PushClaim.Exec
 public import NativeRustcVm.Layout.RepLemmas
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW36Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.PushClaim.Names
+public meta import NativeRustcVmX64.Layout.PushClaim.Exec
 
 /-!
 # `push_claim` on x86-64

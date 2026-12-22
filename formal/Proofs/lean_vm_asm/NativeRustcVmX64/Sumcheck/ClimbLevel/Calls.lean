@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Sumcheck.ClimbLevel.Inv
+public meta import NativeRustcVmX64.Spec.Sumcheck
 
 /-!
 # `climb_level`'s calls and ends (x86-64)

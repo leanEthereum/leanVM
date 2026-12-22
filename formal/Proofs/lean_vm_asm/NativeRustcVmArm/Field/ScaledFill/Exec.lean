@@ -163,6 +163,7 @@ public theorem head_monomial_kept (t : Nat) (ht : t < 3) :
 public theorem lower_run : exec b4 lowerS = some (lowerOut, .fall) := by
   rw [lowerOut, after_eq run_lower, run_lower]
 
+set_option maxRecDepth 8192 in
 public theorem lower_facts :
     lowerOut.sp = .sp ∧ (∀ w ∈ lowerOut.mem, w.r = 0 ∧ w.off + w.n ≤ 768) ∧
     lowerOut.reg .X2 = some (.ptr 0 16) ∧ lowerOut.reg .X15 = some (.ptr 0 0) ∧

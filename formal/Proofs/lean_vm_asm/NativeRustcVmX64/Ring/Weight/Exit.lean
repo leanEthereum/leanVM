@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Ring.Weight.Basic
+public meta import NativeRustcVmX64.Ring.Weight.Basic
 
 namespace NativeRustcVmX64.Ring.Weight
 

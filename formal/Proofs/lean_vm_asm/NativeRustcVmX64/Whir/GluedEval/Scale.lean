@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Whir.GluedEval.Tail
 public import NativeRustcVmX64.Transcript.Glue
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWSquare.Names
+public meta import NativeRustcVmX64.Whir.GluedEval.Frame
 
 namespace NativeRustcVmX64.Whir.GluedEval
 

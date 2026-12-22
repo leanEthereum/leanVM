@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.BufEW36Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.PushClaim.Names
 public import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Layout.PushClaim.Regions
+public meta import NativeRustcVmArm.Layout.PushClaim.Exec
 
 /-!
 # `push_claim`

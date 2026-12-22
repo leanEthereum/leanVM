@@ -7,6 +7,8 @@ public import NativeRustcVmArm.Field.Kpow.Exec
 public import NativeRustcVmArm.Field.Prologue
 public import NativeRustcVmArm.Field.W32
 public import NativeRustcVm.Field.Pow
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-!
 # `kpow` on AArch64

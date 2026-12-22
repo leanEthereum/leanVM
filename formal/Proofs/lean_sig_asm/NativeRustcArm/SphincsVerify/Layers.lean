@@ -6,6 +6,7 @@ public import NativeRustcArm.SphincsVerify.Tail
 public meta import NativeRustcArm.SphincsVerify.Step
 public meta import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify.Part2
 public meta import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify.Part3
+public meta import NativeRustcArm.SphincsVerify.Core
 
 /-!
 # The three layers

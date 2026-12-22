@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval.Loop
+public meta import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval.Exec
 
 /-! A carry whose pending slot is empty waits there; the common push block advances the outer
 cursor, or writes zero at the end of the entries. -/

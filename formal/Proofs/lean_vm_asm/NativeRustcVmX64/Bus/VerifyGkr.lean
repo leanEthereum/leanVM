@@ -7,6 +7,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.GkrLayers.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 public import Elf.X64.Got
+public meta import NativeRustcVmX64.Bus.VerifyGkr.Exec
 
 /-!
 # `verify_gkr_grand_products` on x86-64

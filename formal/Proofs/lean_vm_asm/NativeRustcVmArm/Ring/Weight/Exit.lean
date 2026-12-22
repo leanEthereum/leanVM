@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Ring.Weight.Step
 public meta import NativeRustcVmArm.Ring.Frame
 public meta import NativeRustcVmArm.Ring.Weight.Exec
+public meta import NativeRustcVmArm.Ring.Weight.Basic
 
 /-! Return `Some total` and restore the caller's frame. -/
 

@@ -3,6 +3,9 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import Bridge.Elf.Arm.Spec.Mem
 public import NativeRustcVmArm.Ring.Switch.Steps
+public meta import NativeRustcVmArm.Ring.Frame
+public meta import NativeRustcVmArm.Ring.Switch.Basic
+public meta import NativeRustcVmArm.Ring.Switch.Exec
 
 /-! `ring_switch` saves its registers and initializes the two sample buffers. -/
 

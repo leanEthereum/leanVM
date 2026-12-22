@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Ring.Coeff.Exec
 public import Bridge.Elf.X64.Spec.Mem
+public meta import NativeRustcVmX64.Ring.Coeff.Exec
+public meta import NativeRustcVmX64.Spec.Field
 
 namespace NativeRustcVmX64.Ring.Coeff
 

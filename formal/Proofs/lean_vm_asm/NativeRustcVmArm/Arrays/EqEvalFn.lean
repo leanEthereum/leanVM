@@ -3,6 +3,8 @@ module
 public import NativeRustcVmArm.Arrays.EqEvalFn.Exec
 public import NativeRustcVm.Arrays.Folds
 public import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Arrays.EqEvalFn.Exec
 
 /-! `eq_eval_fn` multiplies one selector factor at a time in its stack accumulator, then
 copies the three limbs to the caller's result pointer. -/

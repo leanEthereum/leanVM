@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Whir.InducedWeight.Inv
 public import Bridge.NativeRustcVmX64.Code.Vm.SubspaceAtTable.Names
+public meta import NativeRustcVmX64.Whir.InducedWeight.Inv
 
 namespace NativeRustcVmX64.Whir.InducedWeight
 

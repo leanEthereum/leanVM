@@ -5,6 +5,7 @@ public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 public import NativeRustcArm.WotsLeaf.Exec
 public import NativeRustcArm.WotsLeaf.ChainDef
 public meta import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
+public meta import NativeRustcArm.WotsLeaf.ChainDef
 
 /-!
 # The chain loop's head `b4`, the step's entry `b5` and the chain's end `b3`, run by the executor

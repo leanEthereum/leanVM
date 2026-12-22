@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Ring.Target.Exec
+public meta import NativeRustcVmX64.Ring.Target.Exec
 
 namespace NativeRustcVmX64.Ring.Target
 

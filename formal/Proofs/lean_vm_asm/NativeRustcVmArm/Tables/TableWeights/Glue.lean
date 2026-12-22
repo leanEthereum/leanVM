@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Tables.TableWeights.Inv
 public import Mathlib.Tactic.FinCases
+public meta import NativeRustcVmArm.Tables.TableWeights.Exec
 
 /-! Frame geometry and the projection of symbolic block effects to frame words. -/
 

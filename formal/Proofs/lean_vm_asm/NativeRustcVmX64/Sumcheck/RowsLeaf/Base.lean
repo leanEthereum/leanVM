@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Sumcheck.RowsLeaf.Exec
 public import NativeRustcVmX64.Sumcheck.InsD
 public import NativeRustcVmX64.Spec.Sumcheck
 public import NativeRustcVm.Transcript.Bytes
+public meta import NativeRustcVmX64.Sumcheck.RowsLeaf.Exec
 
 /-!
 # `Rows::leaf` on x86-64: the state its blocks keep

@@ -3,6 +3,8 @@ module
 public import NativeRustcVmArm.Bus.BlockForm.Exec
 public import NativeRustcVmArm.Bus.Frame
 public import NativeRustcVm.Bus.Tuples
+public meta import NativeRustcVmArm.Spec.Bus
+public meta import NativeRustcVmArm.Spec.Layout
 
 namespace NativeRustcVmArm.Bus.BlockForm
 

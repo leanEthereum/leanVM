@@ -6,6 +6,7 @@ public import NativeRustcVm.Whir.Model
 public import NativeRustcVm.Whir.Sample
 public import NativeRustcVmX64.Whir.MathFrame
 public import NativeVm.Math.Whir.Roots
+public meta import NativeRustcVmX64.Spec.Whir
 
 namespace NativeRustcVmX64.Whir.Levels.NL
 

@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Whir.InducedWeight.Fin
 public import Bridge.NativeRustcVmX64.Code.Vm.SubspaceTable.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memcpy.Names
+public meta import NativeRustcVmX64.Whir.InducedWeight.Inv
 
 namespace NativeRustcVmX64.Whir.InducedWeight
 

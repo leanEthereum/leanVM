@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.BusLayout.Names
 public import NativeRustcVmArm.Bus.BusLayout.Exec
 public import NativeRustcVmArm.Bus.BusLayout.Model
 public import NativeRustcVmArm.Bus.Frame
+public meta import NativeRustcVmArm.Spec.Bus
 
 /-!
 # `bus_layout`: the frame, the layout under construction, the epilogue

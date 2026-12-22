@@ -9,6 +9,8 @@ public import NativeRustcVmArm.Layout.Common
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVmArm.Sumcheck.Common
+public meta import NativeRustcVmArm.Layout.CommitStack.Exec
+public meta import NativeRustcVmArm.Layout.Common
 
 /-!
 # `commit_stack`

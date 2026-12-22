@@ -3,6 +3,9 @@ module
 public import NativeRustcArm.SphincsVerify.Fors.Inv
 public import NativeRustcArm.SphincsVerify.Fors.Arith
 public import NativeRustcArm.SphincsVerify.Fors.Open
+public meta import NativeRustcArm.SphincsVerify.Fors.Wrap
+public meta import NativeRustcArm.SphincsVerify.Frame
+public meta import NativeRustcArm.SphincsVerify.Step
 
 /-!
 # A tree's leaf (`b33` to `b38`)

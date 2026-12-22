@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcX64.SphincsVerify.Frame
+public meta import NativeRustcX64.Spec.WotsLeaf
 
 /-!
 # Calls from the frame

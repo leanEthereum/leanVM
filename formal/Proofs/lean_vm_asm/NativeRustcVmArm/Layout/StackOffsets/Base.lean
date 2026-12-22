@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Layout.StackOffsets.Exec
 public import NativeRustcVmArm.Layout.Frame
 public import NativeRustcVmArm.Layout.InsertionSort
 public import NativeVm.Math.Layout
+public meta import NativeRustcVmArm.Layout.StackOffsets.Exec
 
 /-!
 # `stack_offsets` on AArch64: the model, the frame, the registers

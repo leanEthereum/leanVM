@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Field.EqKernelScaled.Levels
 public import Bridge.NativeRustcVmArm.Code.Vm.EqKernel.Names
+public meta import NativeRustcVmArm.Field.EqKernelScaled.Levels
 
 /-! The exact callable ARM `eq_kernel_scaled` specification for the 8192-entry specialization. -/
 

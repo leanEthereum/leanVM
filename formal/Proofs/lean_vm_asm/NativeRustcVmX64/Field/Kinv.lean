@@ -7,6 +7,8 @@ public import NativeRustcVm.Field.Pow
 public import Bridge.NativeRustcVmX64.Code.Vm.Kinv.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.KinvSq.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Spec.Field
 
 /-!
 # `kinv` on x86-64

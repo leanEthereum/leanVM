@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Whir.NovelEval.Exec
 public import NativeRustcVm.Whir.MathNovel
+public meta import NativeRustcVmArm.Whir.NovelEval.Exec
 
 /-! Frame, final basis and the cubic dot-product invariant. -/
 

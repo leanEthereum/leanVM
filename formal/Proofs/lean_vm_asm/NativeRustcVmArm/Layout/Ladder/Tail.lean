@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Layout.Ladder.Exec
 public import NativeRustcVmArm.Layout.Ladder.Table
+public meta import NativeRustcVmArm.Layout.Ladder.Exec
 
 /-!
 # `ladder`'s store (`b15`)

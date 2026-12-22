@@ -4,6 +4,8 @@ public import NativeRustcVmArm.Bus.Common
 public import NativeRustcVmArm.Sumcheck.Ctx
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVmArm.Transcript.Glue
+public meta import NativeRustcVm.Bus.Rep
+public meta import NativeRustcVmArm.Spec.Transcript
 
 /-!
 # The GKR walk's proofs: what they share

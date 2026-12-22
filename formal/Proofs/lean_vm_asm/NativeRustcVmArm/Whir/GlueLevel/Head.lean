@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Whir.GlueLevel.Basic
+public meta import NativeRustcVmArm.Whir.GlueLevel.Basic
 
 set_option linter.concreteInstances false
 

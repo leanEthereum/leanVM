@@ -2,6 +2,7 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.BitLength.Names
 public import NativeRustcVmArm.Layout.BuildLayout.Lemmas
+public meta import NativeRustcVmArm.Layout.BuildLayout.Exec
 
 /-!
 # `build_layout`: the state, the epilogue, the failures, the stores of the sizes

@@ -5,6 +5,7 @@ public import Elf.X64.Sym
 public import NativeRustcX64.Hasher.Bytes
 public meta import Bridge.NativeRustcX64.Code.Sphincs.SphincsVerify.Part3
 public meta import Bridge.NativeRustcX64.Code.Sphincs.SphincsVerify.Part4
+public meta import NativeRustcX64.SphincsVerify.Basic
 
 /-!
 # `sphincs_verify`'s epilogue (x86-64)

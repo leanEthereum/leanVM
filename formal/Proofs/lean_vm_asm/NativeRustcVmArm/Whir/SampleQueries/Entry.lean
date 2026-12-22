@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcVmArm.Whir.SampleQueries.Calls
+public meta import NativeRustcVm.Whir.Rep
+public meta import NativeRustcVmArm.Whir.SampleQueries.Exec
 
 /-!
 # `sample_queries`: the entry

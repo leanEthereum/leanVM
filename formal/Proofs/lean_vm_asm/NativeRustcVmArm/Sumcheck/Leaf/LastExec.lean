@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Sumcheck.Leaf.Lane
+public meta import NativeRustcVmArm.Sumcheck.Leaf.Lane
 
 /-! Certificates for the unrolled last rate block. A step tests the word, loads it or
 produces zero, then goes to the next XOR. The test following a lane's XOR is the next

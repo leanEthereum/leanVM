@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Program.BlockValue.Exec
 public import NativeRustcVmArm.Spec.Program
 public import Bridge.NativeRustcVmArm.Code.Vm.Kmul.Names
+public meta import NativeRustcVmArm.Program.BlockValue.Exec
 
 /-!
 # `block_value`: the model step by step, the reads, the states (AArch64)

@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Whir.FoldRow.Exec
 public import NativeRustcVm.Whir.MathFold
 public import NativeRustcVmArm.Whir.EachRowOfFinalLevel.Frame
+public meta import NativeRustcVmArm.Whir.FoldRow.Exec
 
 namespace NativeRustcVmArm.Whir.FoldRow
 

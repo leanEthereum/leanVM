@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Sumcheck.QueryOpenings.Frame
+public meta import NativeRustcVmX64.Sumcheck.QueryOpenings.Exec
 
 /-!
 # `TState::query_openings`: a block's step, a call's (x86-64)

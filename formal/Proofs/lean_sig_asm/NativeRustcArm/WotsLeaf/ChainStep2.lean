@@ -3,6 +3,7 @@ module
 public import NativeRustcArm.WotsLeaf.ChainStepMatch
 public import NativeRustcArm.WotsLeaf.ChainStepExec2
 public import NativeRustcArm.WotsLeaf.ChainStepCall
+public meta import NativeRustcArm.WotsLeaf.ChainStepCall
 
 /-!
 # The hash step: the seed and the address into the buffer (AArch64)

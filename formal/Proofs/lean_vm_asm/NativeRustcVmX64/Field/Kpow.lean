@@ -8,6 +8,8 @@ public import NativeRustcVm.Field.Pow
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Kpow.Names
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Spec.Field
 
 /-!
 # `kpow` on x86-64

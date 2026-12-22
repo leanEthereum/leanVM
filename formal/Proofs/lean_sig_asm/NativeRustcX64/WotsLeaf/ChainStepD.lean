@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcX64.WotsLeaf.ChainKeep
+public meta import NativeRustcX64.WotsLeaf.ChainBytes
+public meta import NativeRustcX64.WotsLeaf.ChainKeep
 
 /-!
 # A chain's step on x86-64: the end, `b37` and `b38`

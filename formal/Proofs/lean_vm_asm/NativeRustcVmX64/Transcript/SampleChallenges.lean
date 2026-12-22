@@ -6,6 +6,7 @@ public import NativeRustcVm.Transcript.Loop
 public import NativeVm.Equiv.Transcript
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
+public meta import NativeRustcVmX64.Transcript.SampleChallenges.Exec
 
 /-!
 # `TState::sample_challenges` on x86-64

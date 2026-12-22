@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Bus.Fingerprints.Frame
+public meta import NativeRustcVmArm.Bus.Fingerprints.Frame
 
 namespace NativeRustcVmArm.Bus.Fingerprints
 

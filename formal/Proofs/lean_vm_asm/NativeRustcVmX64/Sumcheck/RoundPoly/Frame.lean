@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Sumcheck.RoundPoly.Exec
 public import NativeRustcVmX64.Transcript.Glue
 public import NativeRustcVm.Sumcheck.RoundPoly
+public meta import NativeRustcVmX64.Sumcheck.RoundPoly.Exec
 
 /-! # The round polynomial's frame and read-only input regions -/
 

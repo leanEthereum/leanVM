@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FormTerms.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Names
 public import NativeRustcVmArm.Layout.FormTerms.Exec
 public import NativeRustcVm.Layout.Forms
+public meta import NativeRustcVmArm.Layout.FormTerms.Exec
 
 /-!
 # `form_terms`

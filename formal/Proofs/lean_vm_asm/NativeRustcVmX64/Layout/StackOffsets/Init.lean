@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Layout.StackOffsets.Body
 public import Bridge.Elf.X64.Spec.Mem
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+public meta import NativeRustcVmX64.Spec.Layout
 
 /-!
 # `stack_offsets` on x86-64: the entry and the order array `0, 1, …, n - 1` (`b0` to `b12`)

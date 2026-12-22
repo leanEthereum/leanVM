@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Sumcheck.Gkr.Exec
 public import NativeRustcVmX64.Sumcheck.Loop
+public meta import NativeRustcVmX64.Sumcheck.Gkr.Exec
 
 /-! The frame and loop state for GKR and layer sumcheck. -/
 

@@ -3,6 +3,7 @@ module
 public import NativeRustcX64.WotsLeaf.EncEnv
 public import NativeRustcX64.WotsLeaf.Load
 public import NativeRustcX64.WotsLeaf.Regs
+public meta import NativeRustcX64.WotsLeaf.Bytes
 
 /-!
 # The entry block of `wots_leaf` and the encoder's hash (x86-64)

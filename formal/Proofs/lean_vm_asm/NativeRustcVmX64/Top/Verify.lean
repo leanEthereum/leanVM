@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Top.Seed
 public import NativeRustcVmX64.Rodata.Keccak
 public import NativeRustcVm.Arrays.ReadLemmas
 public import Bridge.NativeRustcVmX64.Code.Vm.Verify.Names
+public meta import NativeRustcVmX64.Top.Verify.Exec
 
 /-!
 # `verify` on x86-64

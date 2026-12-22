@@ -7,6 +7,8 @@ public import NativeRustcVm.Field.Square
 public import NativeRustcVmX64.Spec.Field
 public import Bridge.NativeRustcVmX64.Code.Vm.EWSquare.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare.Names
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Spec.Field
 
 /-!
 # `EW::square` on x86-64

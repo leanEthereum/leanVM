@@ -14,10 +14,13 @@ public import Bridge.NativeRustcVmX64.Code.Vm.RingSwitch.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyStackedOpening.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ProgramEvaluate.Names
 public import NativeRustcVm.Top.Work
+public meta import NativeRustcVm.Bus.Rep
 public import NativeRustcVm.Bus.Rep
 public import NativeRustcVm.KeccakGkr.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyExecution
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVm.KeccakGkr.Rep
+public meta import NativeRustcVm.Top.Work
 
 /-!
 # `verify_execution`'s blocks, run by the symbolic executor (x86-64)

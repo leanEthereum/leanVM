@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.LayoutWPlacement.Names
 public import NativeRustcVmArm.Layout.LayoutWPlacement.Exec
 public import NativeRustcVmArm.Layout.Common
+public meta import NativeRustcVmArm.Layout.LayoutWPlacement.Exec
 
 /-!
 # `LayoutW::placement`

@@ -4,6 +4,7 @@ public import NativeRustcX64.XmssVerify.Frame
 public import Elf.X64.Sym
 public import NativeRustcX64.Hasher.Bytes
 public meta import Bridge.NativeRustcX64.Code.Xmss.XmssVerify.Part2
+public meta import NativeRustcX64.XmssVerify.Basic
 
 /-!
 # `xmss_verify`'s epilogue (x86-64)

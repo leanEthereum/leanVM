@@ -3,6 +3,7 @@ module
 public import NativeRustcArm.WotsLeaf.ChainStepExec3
 public import NativeRustcArm.InlineTh.Final
 public meta import NativeRustcArm.WotsLeaf.ChainStepExec3
+public meta import NativeRustcArm.InlineTh.Final
 
 /-!
 # The hash step's symbolic states, the block and the final absorb (AArch64)

@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Whir.FoldRounds.Basic
 public import NativeRustcVmX64.Whir.TFrame
+public meta import NativeRustcVm.Whir.Rep
+public meta import NativeRustcVmX64.Spec.Sumcheck
 
 namespace NativeRustcVmX64.Whir.FoldRounds
 

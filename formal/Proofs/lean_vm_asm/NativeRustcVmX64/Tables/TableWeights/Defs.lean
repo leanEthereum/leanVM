@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Tables.TableWeights.Exec
 public import NativeRustcVmX64.Spec.Tables
 public import NativeRustcVm.Tables.Weights
 import NativeVm.Math.Tables.Rows
+public meta import NativeRustcVmX64.Spec.Tables
+public meta import NativeRustcVmX64.Tables.TableWeights.Exec
 
 /-! The loop's coordinate model and frame representations. -/
 

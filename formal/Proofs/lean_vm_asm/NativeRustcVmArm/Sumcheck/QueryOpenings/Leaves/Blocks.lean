@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Sumcheck.QueryOpenings.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Names
 public meta import NativeRustcVmArm.Transcript.Glue
+public meta import NativeRustcVmArm.Transcript.FrameRun
 
 /-! Register and write certificates for the three blocks of the leaf loop. -/
 

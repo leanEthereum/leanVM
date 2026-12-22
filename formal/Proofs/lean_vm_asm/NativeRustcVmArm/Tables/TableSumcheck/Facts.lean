@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TableSumcheck.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Tables.TableSumcheck.Exec
 public import NativeRustcVmArm.Bus.Common
+public meta import NativeRustcVmArm.Ring.Frame
 
 /-!
 # `table_sumcheck`: what its blocks do

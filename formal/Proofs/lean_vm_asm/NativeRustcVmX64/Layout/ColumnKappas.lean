@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Layout.ColumnKappas.Exec
 public import NativeRustcVmX64.Layout.Common
 public import NativeVm.Math.Layout
 public import Bridge.Elf.X64.Spec.Mem
+public meta import NativeRustcVmX64.Layout.ColumnKappas.Exec
 
 /-!
 # `column_kappas` on x86-64

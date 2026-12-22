@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval.Loop
+public meta import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval.Exec
+public meta import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval.Loop
 
 /-! A carry pairs the pending and current entries with `1 + r` and `r`, respectively. The
 five sites differ only in address formation and the last site's unconditional return. -/

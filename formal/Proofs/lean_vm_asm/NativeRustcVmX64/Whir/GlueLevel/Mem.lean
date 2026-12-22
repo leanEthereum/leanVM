@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Whir.GlueLevel.Basic
 public import NativeRustcVm.Layout.RepLemmas
+public meta import NativeRustcVm.Whir.Rep
+public meta import NativeRustcVmX64.Spec.Whir
 
 namespace NativeRustcVmX64.Whir.GlueLevel
 

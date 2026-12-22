@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcArm.TreeFold.Level
+public meta import NativeRustc.Sphincs.Model
 
 /-!
 # `tree_fold`: `b1`

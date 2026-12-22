@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Layout.PlacementsOf.Exec
 public import NativeRustcVmX64.Layout.PlacementsOf.Model
 public import NativeRustcVmX64.Spec.Layout
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmX64.Layout.PlacementsOf.Exec
+public meta import NativeRustcVmX64.Spec.Layout
 
 /-!
 # `placements_of` on x86-64: the state, the frame's areas, reads, blocks in a body

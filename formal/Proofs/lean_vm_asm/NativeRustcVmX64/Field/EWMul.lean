@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Field.EWMul.Exec
 public import NativeRustcVmX64.Field.PtrFrame
 public import NativeRustcVm.Field.EW
+public meta import NativeRustcVmX64.Field.EWMul.Exec
 
 namespace NativeRustcVmX64.Field.EWMul
 

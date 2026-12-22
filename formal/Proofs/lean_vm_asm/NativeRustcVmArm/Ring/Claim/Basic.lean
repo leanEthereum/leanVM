@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Ring.Frame
 public import NativeRustcVmArm.Ring.Claim.Exec
 public import NativeRustcVmArm.Ring.Switch.Basic
 public import NativeRustcVmArm.Whir.MathFrame
+public meta import NativeRustcVmArm.Ring.Frame
 
 /-!
 # `ring_claim_weight`: its frame, the prologue and `eq_eval_fn`

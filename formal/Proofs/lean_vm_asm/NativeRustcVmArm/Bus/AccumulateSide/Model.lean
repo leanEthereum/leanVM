@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Tables.TableTerms.Model
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
 public import Mathlib.Data.List.GetD
+public meta import NativeRustcVmArm.Tables.TableTerms.Model
 
 /-!
 # `accumulate_side`: the model as the Rust computes it

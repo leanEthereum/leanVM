@@ -3,6 +3,8 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Sumcheck.Gkr.Exec
 public import NativeRustcVmArm.Sumcheck.Loop
+public meta import NativeRustcVmArm.Ring.Frame
+public meta import NativeRustcVmArm.Spec.Sumcheck
 
 /-! The 256-byte Gkr sumcheck frame, entry and exits. -/
 

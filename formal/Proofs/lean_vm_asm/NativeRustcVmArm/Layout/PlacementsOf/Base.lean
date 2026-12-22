@@ -4,6 +4,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Layout.PlacementsOf.Exec
 public import NativeRustcVmArm.Layout.PlacementsOf.Model
 public import NativeRustcVmArm.Layout.BuildLayout.Lemmas
+public meta import NativeRustcVmArm.Layout.PlacementsOf.Exec
+public meta import NativeRustcVmArm.Spec.Layout
 
 /-!
 # `placements_of`: the state, the frame's areas, reads, writes and calls in a body

@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Ring.Weight.Basic
+public meta import NativeRustcVmX64.Ring.Weight.Basic
 
 /-! `ring_weight` clears its local powers array, then dispatches by the length of `r`.
 The prologue and the call only write to the stack; the final result slot is not touched. -/

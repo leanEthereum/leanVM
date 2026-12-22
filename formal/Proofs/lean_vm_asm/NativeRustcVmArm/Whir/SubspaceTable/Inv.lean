@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Whir.SubspaceTable.Exec
 public import NativeRustcVm.Whir.MathSubspaceRoots
+public meta import NativeRustcVmArm.Whir.SubspaceTable.Exec
 
 /-!
 # `subspace_table`'s states

@@ -5,6 +5,8 @@ public import NativeRustcVmArm.Whir.TFrame
 public import NativeRustcVmArm.Whir.Frame
 public import NativeRustcVmArm.Whir.State
 public import NativeRustcVm.Whir.Model
+public meta import NativeRustcVmArm.Spec.Whir
+public meta import NativeRustcVmArm.Whir.NextLevel.Exec
 
 /-! Addresses, frame, and the model continuation at the query-sampling boundary. -/
 

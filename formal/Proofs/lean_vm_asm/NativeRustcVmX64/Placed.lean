@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Placed.Nodup
 public import Bridge.VmAsm.Statement.FunctionsX64
+public meta import Bridge.VmAsm.Statement.FunctionsX64
 
 /-!
 # Every function of `leanvm_verify`'s program placed

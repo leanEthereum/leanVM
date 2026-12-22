@@ -7,6 +7,8 @@ public import NativeRustcVmArm.Field.Kinv.Exec
 public import NativeRustcVmArm.Field.Prologue
 public import NativeRustcVmArm.Field.W32
 public import NativeRustcVm.Field.Pow
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-!
 # `kinv` on AArch64

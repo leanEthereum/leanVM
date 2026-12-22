@@ -6,6 +6,7 @@ public import NativeRustcVmX64.Transcript.Arith
 public import NativeRustcVm.Transcript.Loop
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
+public meta import NativeRustcVmX64.Transcript.ReadScalars.Exec
 
 /-!
 # `TState::read_scalars` on x86-64

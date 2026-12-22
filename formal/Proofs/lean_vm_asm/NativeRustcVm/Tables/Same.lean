@@ -3,6 +3,8 @@ module
 public import NativeRustcVm.Layout.RepLemmas
 public import NativeRustcVm.Tables.Rep
 import NativeVm.Equiv.LayoutBuild
+public meta import NativeRustcVm.Bus.Rep
+public meta import NativeRustcVm.Tables.Rep
 
 /-!
 # Representations over bytes that stayed the same

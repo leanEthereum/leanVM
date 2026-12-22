@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Arrays.IndexMleFrom.Exec
 public import NativeRustcVmX64.Bus.GkrCommon
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmX64.Arrays.IndexMleFrom.Exec
 
 namespace NativeRustcVmX64.Arrays.IndexMleFrom
 

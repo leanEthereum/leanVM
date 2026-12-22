@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Sumcheck.Plain.Exec
 public import NativeRustcVmX64.Sumcheck.Loop
+public meta import NativeRustcVmX64.Sumcheck.Plain.Exec
 
 /-!
 # `sumcheck` with `sumcheck_plain`'s closure: the frame, the entry, the exits (x86-64)

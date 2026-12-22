@@ -2,6 +2,8 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Field.EWMul.Reduce
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-! # `EW::mul` on AArch64: three diagonal and three mixed carry-less products -/
 

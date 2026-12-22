@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Field.Leaf
 public import NativeRustcVmArm.Field.LinNorm
 public import NativeRustcVmArm.Field.RustSym
 public import NativeRustcVm.Field.Square
+public meta import NativeRustcVmArm.Field.LinNorm
 
 /-!
 # `ksquare` on AArch64

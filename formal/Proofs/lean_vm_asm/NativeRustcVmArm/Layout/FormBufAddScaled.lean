@@ -6,6 +6,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FormBufAddTerm.Names
 public import NativeRustcVmArm.Layout.FormBufAddScaled.Exec
 public import NativeRustcVmArm.Layout.FormBufAddTerm.Lemmas
 public import NativeRustcVmArm.Layout.Frame
+public meta import NativeRustcVmArm.Layout.FormBufAddScaled.Exec
+public meta import NativeRustcVmArm.Spec.Layout
 
 /-!
 # `FormBuf::add_scaled`

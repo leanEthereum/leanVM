@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Layout.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.Evaluate
 public meta import Bridge.NativeRustcVmArm.Code.Vm.Evaluate
 public meta import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Layout.Common
 
 /-! Native certificates for the cubic product and sum loops of `evaluate`. -/
 

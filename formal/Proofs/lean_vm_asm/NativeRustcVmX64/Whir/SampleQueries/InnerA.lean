@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Whir.SampleQueries.Exec
 public import NativeRustcVmX64.Whir.QueryBits
 public import NativeRustcVmX64.Whir.TFrame
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmX64.Whir.SampleQueries.Exec
 
 namespace NativeRustcVmX64.Whir.SampleQueries
 

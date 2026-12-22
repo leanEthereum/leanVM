@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.Fingerprints.Exec
 public import NativeRustcVmX64.Bus.Common
+public meta import NativeRustcVmX64.Bus.Fingerprints.Exec
 
 namespace NativeRustcVmX64.Bus.Fingerprints
 

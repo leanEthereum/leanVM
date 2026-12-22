@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Parse.Open
+public meta import NativeRustcArm.SphincsVerify.Frame
+public meta import NativeRustcArm.SphincsVerify.Parse.Glue
 
 /-!
 # One turn of the openings' loop

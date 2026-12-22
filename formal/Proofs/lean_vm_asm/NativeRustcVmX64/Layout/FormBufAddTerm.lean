@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Layout.FormBufAddTerm.Exec
 public import NativeRustcVmX64.Layout.Forms.Lemmas
 public import Bridge.NativeRustcVmX64.Code.Vm.FormBufAddTerm.Names
+public meta import NativeRustcVmX64.Layout.FormBufAddTerm.Exec
 
 /-!
 # `FormBuf::add_term` on x86-64

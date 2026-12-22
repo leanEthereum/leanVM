@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Program.Evaluate.Exec
 public import NativeRustcVmArm.Spec.Program
 public import NativeRustcVm.Program.Evaluate
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmArm.Program.Evaluate.Exec
 
 /-!
 # `evaluate`: arguments, frame, states (AArch64)

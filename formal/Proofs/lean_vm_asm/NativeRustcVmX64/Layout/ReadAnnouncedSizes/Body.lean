@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Layout.ReadAnnouncedSizes.Model
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadAnnouncedSizes.Names
+public meta import NativeRustcVmX64.Layout.ReadAnnouncedSizes.Exec
 
 /-!
 # `read_announced_sizes`: the body (x86-64)

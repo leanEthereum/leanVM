@@ -2,6 +2,7 @@ module
 
 public import NativeVm.Math.Tables.Rows
 public import NativeVm.Math.Layout
+public meta import NativeVm.Math.Layout
 public meta import NativeVm.Math.Tables.Rows
 
 /-!

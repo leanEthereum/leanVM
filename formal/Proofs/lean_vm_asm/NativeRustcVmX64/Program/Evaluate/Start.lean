@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Program.Evaluate.Head
 public import NativeRustcVmX64.Spec.Scaled
+public meta import NativeRustcVmX64.Program.Evaluate.Basic
+public meta import NativeRustcVmX64.Program.Evaluate.Exec
 
 /-!
 # `evaluate`: the checks, the low weights, into the loop (x86-64)

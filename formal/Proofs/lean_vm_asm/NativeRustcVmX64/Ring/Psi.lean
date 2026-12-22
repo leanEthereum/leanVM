@@ -2,6 +2,9 @@ module
 
 public import NativeRustcVmX64.Ring.Psi.Exec
 import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmX64.Ring.Psi.Exec
+public meta import NativeRustcVmX64.Spec.Field
+public meta import NativeRustcVmX64.Spec.Ring
 
 namespace NativeRustcVmX64.Ring.Psi
 

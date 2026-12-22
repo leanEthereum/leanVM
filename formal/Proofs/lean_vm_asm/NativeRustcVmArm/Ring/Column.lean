@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.ColumnWeight.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.EqEval.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.StackPoint.Names
 public import NativeRustcVmArm.Ring.Column.Basic
+public meta import NativeRustcVmArm.Ring.Column.Basic
 
 /-! `column_weight` builds a bounded stack point and evaluates its equality weight. -/
 

@@ -5,6 +5,9 @@ public import NativeRustcArm.SphincsVerify.Digest.Exec
 public import Bridge.NativeRustcArm.Rodata.Names
 public import NativeRustcArm.Hasher.Bytes
 public import NativeRustc.HashBytes
+public meta import NativeRustcArm.SphincsVerify.Digest.Copy
+public meta import NativeRustcArm.SphincsVerify.Digest.Exec
+public meta import NativeRustcArm.SphincsVerify.Digest.Keep
 
 /-!
 # The digest's input and `H_msg`: `b28`

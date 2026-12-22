@@ -5,6 +5,7 @@ public import NativeRustcArm.WotsLeaf.Exec
 public import NativeRustcArm.InlineTh.ByteNF
 public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 public meta import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
+public meta import NativeRustcArm.InlineTh.ByteNF
 public meta import NativeRustcArm.WotsLeaf.Exec
 
 /-!

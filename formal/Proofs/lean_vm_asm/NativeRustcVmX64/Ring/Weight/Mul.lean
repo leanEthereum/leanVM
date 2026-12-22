@@ -3,6 +3,7 @@ module
 import Mathlib.Tactic.FinCases
 public import NativeRustcVmX64.Ring.Weight.Basic
 public meta import NativeRustcVmX64.Ring.Weight.Exec
+public meta import NativeRustcVmX64.Ring.Weight.Basic
 
 namespace NativeRustcVmX64.Ring.Weight
 

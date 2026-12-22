@@ -5,6 +5,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.SubspaceAtTable.Names
 public import NativeRustcVmArm.Whir.SubspaceAtTable.Exec
 public import NativeRustcVm.Whir.MathSubspace
+public meta import NativeRustcVmArm.Whir.SubspaceAtTable.Exec
 
 /-!
 # `subspace_at_table`'s loop

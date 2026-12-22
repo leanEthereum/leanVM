@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Whir.NovelEval.Inner
+public meta import NativeRustcVmX64.Whir.NovelEval.Inner
 
 namespace NativeRustcVmX64.Whir.NovelEval
 

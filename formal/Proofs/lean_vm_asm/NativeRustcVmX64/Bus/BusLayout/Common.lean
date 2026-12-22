@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Bus.BusLayout.Exec
 public import NativeRustcVmX64.Bus.BusLayout.Model
 public import NativeRustcVmX64.Bus.Common
 public import Elf.X64.Got
+public meta import NativeRustcVmX64.Bus.BusLayout.Exec
+public meta import NativeRustcVmX64.Spec.Bus
 
 /-!
 # `bus_layout`'s proof: what its parts share (x86-64)

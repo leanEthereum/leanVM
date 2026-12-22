@@ -3,6 +3,8 @@ module
 public import NativeRustcVmArm.Whir.FoldRounds.Entry
 public import NativeRustcVmArm.Whir.State
 public import NativeRustcVmArm.Whir.TFrame
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Whir.FoldRounds.Entry
 
 /-!
 # Plain fold sumcheck's call frame

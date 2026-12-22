@@ -13,6 +13,7 @@ public import NativeRustc.Xmss.SigMem
 public import Bridge.NativeRustcArm.Code.Xmss
 public import Bridge.NativeRustcArm.Code.Xmss.XmssVerify
 public meta import Bridge.NativeRustcArm.Code.Xmss
+public meta import NativeRustc.Xmss.Model
 
 /-!
 # `xmss_verify` on AArch64: its map, its frame, its regions

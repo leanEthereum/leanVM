@@ -3,6 +3,8 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Sumcheck.Plain.Exec
 public import NativeRustcVmArm.Sumcheck.Loop
+public meta import NativeRustcVmArm.Ring.Frame
+public meta import NativeRustcVmArm.Spec.Sumcheck
 
 /-! Plain sumcheck's frame, message initialization, and option return paths. -/
 namespace NativeRustcVmArm.Sumcheck.Plain

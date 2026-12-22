@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Arrays.Common
 public import Bridge.NativeRustcVmArm.Code.Vm.FormBufAddTerm
 public meta import Bridge.NativeRustcVmArm.Code.Vm.FormBufAddTerm
 public meta import NativeRustcVmArm.Layout.Common
+public meta import NativeRustcVmArm.Arrays.Common
 
 /-!
 # `FormBuf::add_term`'s blocks, run by the symbolic executor

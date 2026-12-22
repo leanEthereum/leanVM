@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Sumcheck.RoundPoly.Exec
 public import NativeRustcVmArm.Sumcheck.Loop
+public meta import NativeRustcVmArm.Spec.Sumcheck
 
 /-! The 144-byte frame, its read-only inputs, and the regions used by the round's blocks. -/
 namespace NativeRustcVmArm.Sumcheck.RoundPoly

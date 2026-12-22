@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcX64.WotsLeaf.Leaf1
+public meta import NativeRustcX64.WotsLeaf.Bytes
+public meta import NativeRustcX64.WotsLeaf.Leaf1
 
 /-!
 # The leaf: the address and the hasher (x86-64)
