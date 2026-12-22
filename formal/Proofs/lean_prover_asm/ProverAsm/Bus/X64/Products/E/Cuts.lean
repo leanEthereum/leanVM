@@ -187,10 +187,10 @@ def wB : List Write :=
   locW (.var 38) ++ wC0 ++ [⟨8, 2912, 8, .var 5⟩, ⟨8, 1200, 8, n1⟩, ⟨8, 1720, 8, .var 28⟩,
     ⟨8, 2304, 8, n2⟩, ⟨8, 632, 8, .var 39⟩] ++ wT ++ wL
 
-/-- `E`'s walks' stops: its cuts, `bl` and its panics. -/
+/-- `E`'s walks' stops: its cuts and `bl`. A walk runs through a panic (`.LBB384_1103`,
+`.LBB384_1110` to `_1112`) to its call of a stop entry (`panic_fmt`, `handle_error`). -/
 def stops : List Nat :=
-  [49, 81, 99, 102, 111, 126, 158, 176, 179, 187, 204, 240, 258, 261, 267, 279, 310,
-    9040, 9095, 9098, 9101]
+  [49, 81, 99, 102, 111, 126, 158, 176, 179, 187, 204, 240, 258, 261, 267, 279, 310]
 
 end E
 
