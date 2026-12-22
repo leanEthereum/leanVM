@@ -33,7 +33,7 @@ script on a sponge and the proof's bytes, as the code does.
 - `ProvePre`: the runtime's precondition with the function's frame (`proveFrame`) and `S` bytes for
   its callees, the transcript at RDX, the witness at RSI, `committed`, the output claim at R9, the
   read objects' bytes in `Rd`, which is apart from the stack, the opening, the transcript and its
-  blocks, and the runtime's memory; the pool between two dispatches;
+  blocks, and the runtime's memory; the round constants; the pool between two dispatches;
 - `ProvePost`: the opening at RDI and the transcript after `drive` of the model's script, memory
   changed only in the opening, the transcript and its proof's block, the runtime's memory, the
   stack and where it was unmapped; the live blocks kept but the proof's, the opening's two new;
@@ -44,7 +44,8 @@ script on a sponge and the proof's bytes, as the code does.
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
-open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize)
+open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
+  RcAt rcAddr rcSize)
 open ProverAsm.Model.KeccakGkr (OutputClaim Opening)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open LeanVM.Protocol.Verifier (KeccakClaim)
@@ -131,11 +132,14 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat 
   outMap : Mapped m.dmem (reg m .rdi) 48
   psMap : Mapped m.dmem (reg m .rdx) psSize
   gotApart : GotApart (reg m .rdi) 48 ∧ GotApart (reg m .rdx) psSize
-  /-- The opening's 48 bytes, the transcript and its blocks, the stack and the read bytes apart;
-  none the runtime's. -/
+  /-- The round constants the transcript's sponge reads (`sample_vec`'s precondition). -/
+  rc : RcAt m.dmem
+  /-- The opening's 48 bytes, the round constants, the transcript and its blocks, the stack and the
+  read bytes apart; none the runtime's. -/
   apart : Disjoint ((ProverAsm.Statement.TranscriptTier.stackRegion m (S + proveFrame)) ::
-    (reg m .rdi, 48) :: (reg m .rdx, psSize) :: h.blocks)
-  outOwn : ∀ p, InRange (reg m .rdi) 48 p ∨ InRange (reg m .rdx) psSize p → ¬ σ.own p
+    (reg m .rdi, 48) :: (rcAddr, rcSize) :: (reg m .rdx, psSize) :: h.blocks)
+  outOwn : ∀ p, InRange (reg m .rdi) 48 p ∨ InRange rcAddr rcSize p ∨
+    InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
   /-- The pool between two dispatches, its workers' scratches at `tbs`. -/

@@ -160,9 +160,8 @@ end
 
 variable [Kraken.Labels]
 
-/-- The frame's region: `2016` bytes from its base. -/
-def InFrame (c : Call) (a : BitVec 64) : Prop :=
-  c.base.toNat ≤ a.toNat ∧ a.toNat < c.base.toNat + 2016
+/-- The frame: the `2000` bytes below the entry's RSP, the walks' writes (`lim0`). -/
+def InFrame (c : Call) : BitVec 64 → Prop := InRange (rspOf c.m0 - BitVec.ofNat 64 2000) 2000
 
 /-- **The facts before the first call**: the direction flag clear, `depth` (ghost `30`) and `n_log`
 (ghost `31`), memory the entry's off the frame's region. -/
@@ -246,21 +245,26 @@ theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 
   omega
 
 /-- A leaf's writes in the frame keep memory off it. -/
-theorem keep_leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+theorem keep_leaf (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hW : writesWithin S lim0 = true)
     (hk : SameOutside c.m0.dmem st.data.dmem (InFrame c)) :
     SameOutside c.m0.dmem st'.data.dmem (InFrame c) := by
+  obtain ⟨r1, r2, -, r4, rn, rS⟩ := he.rsp_toNat
+  have hsub : (rspOf c.m0 - BitVec.ofNat 64 2000).toNat = (rspOf c.m0).toNat - 2000 := by
+    rw [toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
   have hb0 := region0 hA h0
   refine (hk.trans (hm.sameOutside_within hA.wf hW)).mono fun a h ↦ h.elim id fun h ↦ ?_
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨q, hq, b, sz, hb, hl, hu⟩ := h
   simp only [lim0, List.mem_singleton] at hq
   subst hq
   rw [hb0] at hb
   cases hb
-  simp only at h1 h2
-  exact ⟨by omega, by omega⟩
+  simp only at hl hu
+  unfold InFrame
+  rw [inRange_iff (by rw [hsub]; omega), hsub]
+  omega
 
 /-- The entry's loads of the witness's shape. -/
 theorem entry_loads (he : Entry c) :
@@ -300,7 +304,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
       subst hq
       exact align0 he hb0
     · refine ⟨⟨hm.df.trans he.df, hdep, hnl, ?_⟩, quotS_eval hdep hdvd hd0, isZ24_eval hz⟩
-      exact keep_leaf hA rfl hm hW fun _ _ ↦ rfl
+      exact keep_leaf he hA rfl hm hW fun _ _ ↦ rfl
   · -- `depth ≤ 12` and not `depth ≤ 24`
     have h1 : (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit 12))
       (.cmp .eq .W64 (.load 2 72 8) (.lit 12))).eval (entryC.envAt k (gE c) c.m0) = true := hc.1

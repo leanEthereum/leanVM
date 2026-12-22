@@ -184,7 +184,7 @@ theorem apart3 : NoWrap (reg c.m0 .rdi) 48 ∧ NoWrap (reg c.m0 .rdx) psSize ∧
   rw [stackRegion_eq] at hnw hpw
   simp only [List.pairwise_cons, List.mem_cons] at hpw
   exact ⟨hnw (reg c.m0 .rdi, 48) (by simp), hnw (reg c.m0 .rdx, psSize) (by simp),
-    hpw.1 _ (.inl rfl), hpw.1 _ (.inr (.inl rfl)), hpw.2.1 _ (.inl rfl)⟩
+    hpw.1 _ (.inl rfl), hpw.1 _ (.inr (.inr (.inl rfl))), hpw.2.1 _ (.inr (.inl rfl))⟩
 
 /-- A byte of a range apart from the call's stack is not on it. -/
 theorem notStack_of_apart {b : BitVec 64} {n i : Nat} (hnw : NoWrap b n)
@@ -212,7 +212,7 @@ theorem opening_clean : Clean c (reg c.m0 .rdi) 48 := by
 theorem ps_clean : Clean c (reg c.m0 .rdx) psSize := by
   obtain ⟨-, hnw, -, a2, -⟩ := he.apart3
   exact ⟨hnw, he.psMap, fun i hi ↦ he.notOut_of (he.notStack_of_apart hnw a2 hi)
-    (he.outOwn _ (.inr (inRange_of_lt _ hi)))⟩
+    (he.outOwn _ (.inr (.inr (inRange_of_lt _ hi))))⟩
 
 /-- The witness's and the output claim's bytes. -/
 theorem obj_clean {q : BitVec 64 × Nat} (hq : q ∈ [(reg c.m0 .rsi, 88), (reg c.m0 .r9, 96)]) :

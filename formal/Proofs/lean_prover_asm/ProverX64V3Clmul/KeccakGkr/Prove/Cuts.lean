@@ -370,14 +370,18 @@ def isZ24 : Sym → Bool
 def afterDivb (S : SState) (j : Nat) : SState :=
   ((S.setReg .rax none).setFlags unknownFlags).setReg .rax (some (.var j))
 
-/-- The frame's whole range: what the walks may write. -/
-def lim0 : List (Nat × Nat × Nat) := [(0, 0, 2008)]
+/-- The frame's range the walks may write: its `2000` bytes below the entry's RSP (region `0`'s
+first `8` bytes are a callee's, below the return address a call pushes). -/
+def lim0 : List (Nat × Nat × Nat) := [(0, 8, 2008)]
+
+/-- A callee's stack in the frame's region: its first `8` bytes, which a callee may write. -/
+def cstk : Nat × Nat × Nat := (0, 0, 8)
 
 /-- The segment's `Vec`, written by `sample_vec`. -/
 def segRes : List (Nat × Nat × Nat) := [(0, 488, 35), (0, 496, 36), (0, 504, 37)]
 
 /-- `sample_vec`'s ranges: its `Vec` and the transcript. -/
-def segClim : List (Nat × Nat × Nat) := [(0, 488, 512), (3, 0, 288)]
+def segClim : List (Nat × Nat × Nat) := [cstk, (0, 488, 512), (3, 0, 288)]
 
 /-- The point's length and `output.instance`'s pointer. -/
 def σ94 : List (Nat × Sym) := [(40, lenS), (41, .load 4 8 8)]

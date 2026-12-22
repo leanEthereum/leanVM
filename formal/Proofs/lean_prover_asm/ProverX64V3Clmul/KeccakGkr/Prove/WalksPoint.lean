@@ -46,15 +46,17 @@ public section
 
 theorem e125a : edgeOkF 18 [] c104 c125 8 w104.S1 lim0 = true := by heavy_decide
 theorem e125a_cov : (c104.dirty ++ lim0).all (covered [] [] c104 c125) = true := by heavy_decide
-theorem e124 : callOk2 [] [] [] c104 c124 8 w104.S2 lim0 [] [] = true := by heavy_decide
-theorem e124_cov : (c104.dirty ++ lim0 ++ []).all (covered [] (exOf [] []) c104 c124) = true := by
+theorem e124 : callOk2 [] [] [] c104 c124 8 w104.S2 lim0 [cstk] [] = true := by heavy_decide
+theorem e124_cov : (c104.dirty ++ lim0 ++ [cstk]).all
+    (covered [] (exOf [] []) c104 c124) = true := by
   heavy_decide
 theorem e125b : edgeOkF 18 [] c124 c125 8 w124.S0 lim0 = true := by heavy_decide
 theorem e125b_cov : (c124.dirty ++ lim0).all (covered [] [] c124 c125) = true := by heavy_decide
 theorem e144a : edgeOkF 18 [] c125 c144 8 w125.S1 lim0 = true := by heavy_decide
 theorem e144a_cov : (c125.dirty ++ lim0).all (covered [] [] c125 c144) = true := by heavy_decide
-theorem e143 : callOk2 [] [] [] c125 c143 8 w125.S2 lim0 [] [] = true := by heavy_decide
-theorem e143_cov : (c125.dirty ++ lim0 ++ []).all (covered [] (exOf [] []) c125 c143) = true := by
+theorem e143 : callOk2 [] [] [] c125 c143 8 w125.S2 lim0 [cstk] [] = true := by heavy_decide
+theorem e143_cov : (c125.dirty ++ lim0 ++ [cstk]).all
+    (covered [] (exOf [] []) c125 c143) = true := by
   heavy_decide
 theorem e144b : edgeOkF 18 [] c143 c144 8 w143.S0 lim0 = true := by heavy_decide
 theorem e144b_cov : (c143.dirty ++ lim0).all (covered [] [] c143 c144) = true := by heavy_decide
@@ -63,12 +65,14 @@ theorem e170a : edgeOkF 18 [(43, .lit 8), (44, .load 4 40 8)] c144 c170 8 w144.S
 theorem e170a_cov :
     (c144.dirty ++ lim0).all (covered [(43, .lit 8), (44, .load 4 40 8)] [] c144 c170) = true := by
   heavy_decide
-theorem e156 : callOk2 σ156 [(.rax, 43)] [] c144 c156 8 w144.S1 lim0 [] [] = true := by heavy_decide
-theorem e156_cov :
-    (c144.dirty ++ lim0 ++ []).all (covered σ156 (exOf [(.rax, 43)] []) c144 c156) = true := by
+theorem e156 : callOk2 σ156 [(.rax, 43)] [] c144 c156 8 w144.S1 lim0 [cstk] [] = true := by
   heavy_decide
-theorem e163 : callOk2 [] [] [] c156 c163 8 w156.S1 lim0 [] [] = true := by heavy_decide
-theorem e163_cov : (c156.dirty ++ lim0 ++ []).all (covered [] (exOf [] []) c156 c163) = true := by
+theorem e156_cov :
+    (c144.dirty ++ lim0 ++ [cstk]).all (covered σ156 (exOf [(.rax, 43)] []) c144 c156) = true := by
+  heavy_decide
+theorem e163 : callOk2 [] [] [] c156 c163 8 w156.S1 lim0 [cstk] [] = true := by heavy_decide
+theorem e163_cov : (c156.dirty ++ lim0 ++ [cstk]).all
+    (covered [] (exOf [] []) c156 c163) = true := by
   heavy_decide
 theorem e170b : edgeOkF 18 [] c163 c170 8 w163.S0 lim0 = true := by heavy_decide
 theorem e170b_cov : (c163.dirty ++ lim0).all (covered [] [] c163 c170) = true := by heavy_decide
@@ -77,13 +81,15 @@ theorem e181 : edgeOkF 18 [(59, regOf w170.S0 .rax)] c170 c181 8 w170.S0 lim0 = 
 theorem e181_cov :
     (c170.dirty ++ lim0).all (covered [(59, regOf w170.S0 .rax)] [] c170 c181) = true := by
   heavy_decide
-theorem e199a : callOk2 [] [(.rax, 47)] [] c170 c199 8 w170.S3 lim0 [] [] = true := by heavy_decide
-theorem e199a_cov :
-    (c170.dirty ++ lim0 ++ []).all (covered [] (exOf [(.rax, 47)] []) c170 c199) = true := by
+theorem e199a : callOk2 [] [(.rax, 47)] [] c170 c199 8 w170.S3 lim0 [cstk] [] = true := by
   heavy_decide
-theorem e199b : callOk2 [] [(.rax, 47)] [] c182 c199 8 w182.S2 lim0 [] [] = true := by heavy_decide
+theorem e199a_cov :
+    (c170.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) c170 c199) = true := by
+  heavy_decide
+theorem e199b : callOk2 [] [(.rax, 47)] [] c182 c199 8 w182.S2 lim0 [cstk] [] = true := by
+  heavy_decide
 theorem e199b_cov :
-    (c182.dirty ++ lim0 ++ []).all (covered [] (exOf [(.rax, 47)] []) c182 c199) = true := by
+    (c182.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) c182 c199) = true := by
   heavy_decide
 
 end

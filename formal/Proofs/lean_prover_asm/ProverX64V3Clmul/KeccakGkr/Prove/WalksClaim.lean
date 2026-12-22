@@ -42,27 +42,31 @@ end
 
 public section
 
-theorem e207 : callOk2 [] [] [] c199 c207 9 w199.S1 lim0 [(8, 0, 384)] [] = true := by heavy_decide
-theorem e207_cov :
-    (c199.dirty ++ lim0 ++ [(8, 0, 384)]).all (covered [] (exOf [] []) c199 c207) = true := by
+theorem e207 : callOk2 [] [] [] c199 c207 9 w199.S1 lim0 [cstk, (8, 0, 384)] [] = true := by
   heavy_decide
-theorem e218 : callOk2 σ218 [] [] c207 c218 9 w207.S0 lim0 [(0, 592, 952)] [] = true := by
+theorem e207_cov :
+    (c199.dirty ++ lim0 ++ [cstk, (8, 0, 384)]).all (covered [] (exOf [] []) c199 c207) = true := by
+  heavy_decide
+theorem e218 : callOk2 σ218 [] [] c207 c218 9 w207.S0 lim0 [cstk, (0, 592, 952)] [] = true := by
   heavy_decide
 theorem e218_cov :
-    (c207.dirty ++ lim0 ++ [(0, 592, 952)]).all (covered σ218 (exOf [] []) c207 c218) = true := by
+    (c207.dirty ++ lim0 ++ [cstk, (0, 592, 952)]).all
+      (covered σ218 (exOf [] []) c207 c218) = true := by
   heavy_decide
-theorem e220 : callOk2 [] [] [] c218 c220 8 w218.S0 lim0 [] [] = true := by heavy_decide
+theorem e220 : callOk2 [] [] [] c218 c220 8 w218.S0 lim0 [cstk] [] = true := by heavy_decide
 theorem e220_cov : (c220.dirty ++ lim0).all (covered [] (exOf [] []) c218 c220) = true := by
   heavy_decide
-theorem e227 : callOk2 [] [] [] c220 c227 8 w220.S0 lim0 [(0, 1600, 1960)] [] = true := by
+theorem e227 : callOk2 [] [] [] c220 c227 8 w220.S0 lim0 [cstk, (0, 1600, 1960)] [] = true := by
   heavy_decide
 theorem e227_cov :
-    (c220.dirty ++ lim0 ++ [(0, 1600, 1960)]).all (covered [] (exOf [] []) c220 c227) = true := by
+    (c220.dirty ++ lim0 ++ [cstk, (0, 1600, 1960)]).all
+      (covered [] (exOf [] []) c220 c227) = true := by
   heavy_decide
-theorem e244 : callOk2 [] [] eqRes c227 c244 8 w227.S0 lim0 [(0, 512, 536)] [] = true := by
+theorem e244 : callOk2 [] [] eqRes c227 c244 8 w227.S0 lim0 [cstk, (0, 512, 536)] [] = true := by
   heavy_decide
 theorem e244_cov :
-    (c227.dirty ++ lim0 ++ [(0, 512, 536)]).all (covered [] (exOf [] eqRes) c227 c244) = true := by
+    (c227.dirty ++ lim0 ++ [cstk, (0, 512, 536)]).all
+      (covered [] (exOf [] eqRes) c227 c244) = true := by
   heavy_decide
 theorem e252 :
     edgeOkF 18 [(54, .load 4 56 8), (55, .load 4 64 8)] c244 c252 8 w244.S1 lim0 = true := by
@@ -71,10 +75,11 @@ theorem e252_cov :
     (c244.dirty ++ lim0).all
       (covered [(54, .load 4 56 8), (55, .load 4 64 8)] [] c244 c252) = true := by
   heavy_decide
-theorem e267 : callOk2 [] [] swRes c253 c267 8 w253.S0 lim0 [(0, 208, 232)] [] = true := by
+theorem e267 : callOk2 [] [] swRes c253 c267 8 w253.S0 lim0 [cstk, (0, 208, 232)] [] = true := by
   heavy_decide
 theorem e267_cov :
-    (c253.dirty ++ lim0 ++ [(0, 208, 232)]).all (covered [] (exOf [] swRes) c253 c267) = true := by
+    (c253.dirty ++ lim0 ++ [cstk, (0, 208, 232)]).all
+      (covered [] (exOf [] swRes) c253 c267) = true := by
   heavy_decide
 
 end

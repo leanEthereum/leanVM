@@ -82,9 +82,9 @@ theorem e64b : callOk2 [] [] segRes c55 c64 8 w55.S0 lim0 segClim [] = true := b
 theorem e64b_cov :
     (c55.dirty ++ lim0 ++ segClim).all (covered [] (exOf [] segRes) c55 c64) = true := by
   heavy_decide
-theorem e94 : callOk2 σ94 [(.rax, 38)] [] c64 c94 8 w64.S2 lim0 [] [] = true := by heavy_decide
+theorem e94 : callOk2 σ94 [(.rax, 38)] [] c64 c94 8 w64.S2 lim0 [cstk] [] = true := by heavy_decide
 theorem e94_cov :
-    (c64.dirty ++ lim0 ++ []).all (covered σ94 (exOf [(.rax, 38)] []) c64 c94) = true := by
+    (c64.dirty ++ lim0 ++ [cstk]).all (covered σ94 (exOf [(.rax, 38)] []) c64 c94) = true := by
   heavy_decide
 theorem e104 : edgeOkF 18 [(39, .var 40)] c94 c104 8 w94.S0 lim0 = true := by heavy_decide
 theorem e104_cov : (c94.dirty ++ lim0).all (covered [(39, .var 40)] [] c94 c104) = true := by
