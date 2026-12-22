@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsFacts
 
 Over the slice `v` (RDI at the entry) of `n` indices `xs`, the closure's `sizes` at `sp`. At step
 `i` (`Outer`) the slice holds a permutation `L` of `xs` whose first `i` are sorted; R8 (ghost 19)
-is `v + 8 i`, R14 (20) `v + 8 (i - 1)`, R9 (21) `-8 (i - 1)`, RCX (18) the slice's end. The step
+is `v + 8 i`, R14 (20) `v + 8 (i - 1)`, R9 (21) `-8 (i - 1)` mod `2^64`, RCX (18) the slice's end. The step
 takes `tmp = L[i]` (RBX, ghost 22) out; the inner loop (`Inner`) moves the hole left (`holeAt`),
 R15 (26) `-8 (i - p)`, every word it passed above `tmp`.
 -/
@@ -32,12 +32,12 @@ def Base (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- Step `i` of the outer loop over `L`. -/
 def Outer (i : Nat) (L : List Nat) (g : Nat → BitVec 64) : Prop :=
   1 ≤ i ∧ i < xs.length ∧ g 19 = reg m0 .rdi + BitVec.ofNat 64 (8 * i) ∧
-    g 20 = reg m0 .rdi + BitVec.ofNat 64 (8 * (i - 1)) ∧ g 21 = 0#64 - BitVec.ofNat 64 (8 * (i - 1)) ∧
+    g 20 = reg m0 .rdi + BitVec.ofNat 64 (8 * (i - 1)) ∧ g 21 = BitVec.ofNat 64 (2 ^ 64 - 8 * (i - 1)) ∧
     L.Perm xs ∧ (L.take i).Pairwise (KeyLe sizes)
 
 /-- The inner loop at `p`: `tmp`, every word from `p - 1` to `i` above it. -/
 def Inner (i : Nat) (L : List Nat) (p : Nat) (g : Nat → BitVec 64) : Prop :=
-  Outer sizes xs m0 i L g ∧ 1 ≤ p ∧ p ≤ i ∧ g 26 = 0#64 - BitVec.ofNat 64 (8 * (i - p)) ∧
+  Outer sizes xs m0 i L g ∧ 1 ≤ p ∧ p ≤ i ∧ g 26 = BitVec.ofNat 64 (2 ^ 64 - 8 * (i - p)) ∧
     (g 22).toNat = L.getD i 0 ∧ L.getD i 0 < sizes.length ∧
     ∀ r, p - 1 ≤ r → r < i → KeyLt sizes (L.getD i 0) (L.getD r 0)
 

@@ -46,6 +46,39 @@ def InArea (sp : BitVec 64) (sizes xs : List Nat) (m0 : MachineData) (b : BitVec
     Prop :=
   ∃ x ∈ areas sp sizes xs m0, ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o
 
+theorem addW (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
+  simp [BinOp.apply, low, ext]
+
+theorem mulW (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
+  simp [BinOp.apply, low, ext]
+
+theorem mul8_ofNat' {x : Nat} (h : 8 * x < 2 ^ 64) :
+    BitVec.ofNat 64 x * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * x) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (by omega : x < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega
+
+theorem ultW (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
+  simp [CmpOp.apply, low, BitVec.ult]
+
+theorem eqW' (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
+  simp [CmpOp.apply, low]
+
+/-- A `usize`'s value as a word. -/
+theorem ofNat_toNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x = BitVec.ofNat 64 v) :
+    x.toNat = v := by
+  rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
+/-- A list's first element alone is sorted. -/
+theorem pairwise_take_one {α : Type} {R : α → α → Prop} (l : List α) : (l.take 1).Pairwise R := by
+  have hl : (l.take 1).length ≤ 1 := by simp
+  generalize l.take 1 = l' at hl
+  match l', hl with
+  | [], _ => exact List.Pairwise.nil
+  | [_], _ => exact List.pairwise_singleton _ _
+
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat} {sp : BitVec 64}
   {m0 : MachineData}
@@ -234,6 +267,54 @@ theorem closure_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
   · exact other_kept (x := (reg m0 .rdx, 16)) hpre hS hA hrs0 hd (.inr rfl) (by simp; omega)
   · rw [addr_add]
     exact other_kept (x := (reg m0 .rdx, 16)) hpre hS hA hrs0 hd (.inr rfl) (by simp; omega)
+
+/-- A leaf's writes: region 0, within its 56 bytes. -/
+def Fr (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 56)
+
+/-- **A byte of a frame range.** -/
+theorem inLim_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    {lim : List (Nat × Nat × Nat)} (hl : Fr lim = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) lim a) :
+    (rspOf m0).toNat - 48 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
+  obtain ⟨hS0, hS1⟩ := stack_bounds hpre
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+  simp only [Fr, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hl
+  obtain ⟨hq0, hq56⟩ := hl q hq
+  rw [hq0, Cut.regions_get, hrs0] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  rw [base17 hA, Coarsen.rsp_sub (by omega)] at h1 h2
+  exact ⟨by omega, by omega⟩
+
+/-- A slice byte is off the frame. -/
+theorem slice_off_frame (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) {i : Nat}
+    (hi : i < 8 * xs.length) :
+    ¬((rspOf m0).toNat - 48 ≤ (reg m0 .rdi + BitVec.ofNat 64 i).toNat ∧
+      (reg m0 .rdi + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8) := by
+  obtain ⟨hS0, hS1⟩ := stack_bounds hpre
+  obtain ⟨⟨hnw, hap⟩, -⟩ := (area_facts hpre).1 (reg m0 .rdi, 8 * xs.length) (by simp)
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  rw [Coarsen.rsp_sub hS0] at hap
+  rw [toNat_add_ofNat _ _ (by simp only at hnw; omega)]
+  simp only at hnw hap
+  omega
+
+/-- **The runtime and the slice across a leaf** that writes the frame only. -/
+theorem leaf_fr (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
+    {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : Fr lim = true)
+    (hinv : rt.Inv σ st.data.dmem) {L : List Nat} (hL : L.length = xs.length)
+    (hv : UsizesAt st.data.dmem (reg m0 .rdi) L) :
+    rt.Inv σ st'.data.dmem ∧ UsizesAt st'.data.dmem (reg m0 .rdi) L := by
+  have hso := hm.sameOutside_within hA.wf hw
+  refine ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun ha => ?_, UsizesAt.of_eq hv fun i hi =>
+    hso _ fun ha => slice_off_frame hpre hS (by omega) (inLim_fr hpre hS hA hrs0 hl ha)⟩
+  obtain ⟨h1, h2⟩ := inLim_fr hpre hS hA hrs0 hl ha
+  exact frame_not_own hpre hS h1 h2 ho
 
 /-- **`sizes` at a cut.** -/
 theorem sizes_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
