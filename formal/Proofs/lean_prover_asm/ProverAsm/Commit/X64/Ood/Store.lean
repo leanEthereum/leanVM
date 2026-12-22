@@ -38,10 +38,18 @@ def PointAt (m0 : MachineData) (z : List E) (zcap zp : Nat) (d : MachineData) : 
     WordAt dz (frameAt m0 320) 8 zcap ∧ WordAt dz (frameAt m0 320 + 8#64) 8 zp ∧
     ∀ q, InRange (frameAt m0 320) 24 q ∨ InRange (BitVec.ofNat 64 zp) (24 * zcap) q → d.dmem.get? q = dz.get? q
 
+/-- **The proof's block `b` at the append**, as the fragment's last writes need it: apart from the frame, from the
+point's block (`zcap`, `zp`), from the bytes the pool reads at the start and from the runtime's GOT slots. -/
+def BlockOk (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (zcap zp : Nat)
+    (b : BitVec 64 × Nat) : Prop :=
+  Apart b.1 b.2 (Fragment.fragBase m0) 2896 ∧ ∀ q, InRange b.1 b.2 q →
+    ¬ InRange (BitVec.ofNat 64 zp) (24 * zcap) q ∧ ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∧
+      ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i
+
 /-- **The facts at `cW`**, the append: the runtime at some `σ` as after code that dispatches from the start and
 may free the proof's old block; the `ProverState` holding the sponge that observed the value, its proof in the
 block of the proof's `Vec` `pv`, with room for the value, the old block or one grown from it (`Regrown`), the rest
-of its heap as at the start; the challenges in the point's `Vec` (`PointAt`), its block handed out since the start;
+of its heap as at the start (`BlockOk`); the challenges in the point's `Vec` (`PointAt`), its block handed out since the start;
 the proof's length (ghost 24), RBP and R13 the words at `1696(%rsp)` and `136(%rsp)` (ghosts 25, 26), region 1
 (ghost 27) the 24 bytes after the proof's; the value's limbs; the direction flag clear. -/
 def PW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -52,7 +60,7 @@ def PW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) proof []
       { heap0 buf cap0 p with proof := pv } ∧
     proof.length + 24 ≤ pv.cap.toNat ∧ Regrown S σ0 σ T sc.lines m0 d (buf, cap0) (pv.ptr, pv.cap.toNat) ∧
-    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧
+    BlockOk pool wp T cell sc m0 zcap zp (pv.ptr, pv.cap.toNat) ∧ PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧
     g 24 = BitVec.ofNat 64 proof.length ∧ g 27 = pv.ptr + BitVec.ofNat 64 proof.length ∧
     g 25 = BitVec.ofNat 64 (frameWord m0 1696) ∧ g 26 = BitVec.ofNat 64 (frameWord m0 136) ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
@@ -167,9 +175,8 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (hok : edgeOk2 σJ cJ cW 1 S' limJ = true) (hcond : fullC.eval (cJ.envAt k g st.data) = false) :
     At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' := by
-  have hF := h.2.2.1
-  have hlive0 : (buf, cap0) ∈ σ0.live := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hliveIn := h.2.2.2.2.2.1
+  obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
+    ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
   have hMid := store_mid h hS8 hA hm hw hst
@@ -269,13 +276,25 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (fun a h => .inl (covered_all (fun _ _ => rfl)
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
     ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
-      by rw [hcapN]; exact hroom, .inl (by rw [hcapN]), hz, hfr, h24, h27, ?_, ?_, hlimbs, hm.df.trans hdf⟩
+      by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_, hz, hfr, h24, h27, ?_, ?_, hlimbs, hm.df.trans hdf⟩
   · simp only [cW, List.mem_singleton] at hq
     subst hq
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [hptr']
     show buf + gOf σJ (cJ.envAt k g st.data) 24 = gOf σJ (cJ.envAt k g st.data) 27 + BitVec.ofInt 64 0
     rw [h24, h27, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · -- the proof's block: off the frame, the point's block, the pool's reads and the GOT slots
+    have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length :=
+      List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    have hzl := hfr.2.1
+    have hzne : (BitVec.ofNat 64 zp, 24 * zcap) ≠ (buf, cap0) := fun he => hfr.2.2 (he ▸ hlive0)
+    have hap : Apart (BitVec.ofNat 64 zp) (24 * zcap) buf cap0 :=
+      @List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ hD.1.2.1.2.1 _ hzl _ hbl.1 hzne
+    rw [hcapN]
+    refine ⟨hapB, fun q hq => ⟨fun hz' => Fragment.not_apart (hD.1.2.1.2.2 _ hzl).2.1 hnwB hz' hq hap,
+      fun hr => ?_, fun l hl i hi he => (hreg _ hbufM).2.2 l hl i hi (he ▸ hq)⟩⟩
+    exact (Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length ++ proveOodLoc.frame m0) hF hready
+      hsp hr).2.2 ⟨_, List.mem_append_left _ hbufM, hq⟩
   · show g Reg64.rbp.idx = _
     rw [hA.fixed.regs .rbp]
     exact hliveIn.1
