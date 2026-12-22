@@ -15,6 +15,7 @@ totals: the loops `b129`/`b130` (`half = 0`, slot `i < 64 ? i : 128`) and `b132`
 `groups.len()`; `b130` and `b133` are one total each (`AddMulExec.lean`).
 
 - `red0_iter`, `red1_iter`: one total of each loop.
+- `red0_loop`, `red1_loop`: each loop over the 65 totals.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -760,6 +761,124 @@ theorem red0_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
       · exact hmap x hx
       unfold InRange NoWrap at *
       bv_omega
+
+/-- **The second reduction**: from `b132` at total `0` (RDX), the totals' cursor at `RSP + 16` on
+`buf`, their end R13 at `buf + 56 · 65`, the group's index `n` in R12 and `&groups` in RAX, the
+machine reaches `b134` with the cursor at the end, every total `i < 65` `add_mul` of slot
+`slot 1 i`'s `get` and the group's weight, RAX, RCX, RSP, RBP and R12 to R15 kept, every byte
+outside the totals and the cursor kept. -/
+theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 64} {n : Nat}
+    {gw : ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} (st : MachineState)
+    (hpc : st.pc = Host.addrOf (k + b132Offset)) (hin : RedIn st.data sb box buf gv gp n gw)
+    (hr15 : reg st.data .r15 = box) (hr12 : reg st.data .r12 = BitVec.ofNat 64 n)
+    (hrax : reg st.data .rax = gv) (hrdx : reg st.data .rdx = 0#64)
+    (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 buf.toNat)
+    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
+    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b134Offset) ∧
+      WordAt st'.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * 65)).toNat ∧
+      (∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) ∧
+      (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 1 i)) gw)) ∧
+      ∀ a, ¬ InRange buf 3640 a → ¬ InRange (reg st.data .rsp + 16#64) 8 a →
+        st'.data.dmem.get? a = st.data.dmem.get? a) st := by
+  set m0 := st.data with hm0
+  have hbnw := hin.bufNw
+  have hsnw := hin.stkNw
+  unfold NoWrap at hbnw hsnw
+  let new := fun i ↦ addMul 4 3 (tot i) (getW sb (slot 1 i)) gw
+  let cur := reg m0 .rsp + 16#64
+  have hcurIn : ∀ a, InRange cur 8 a → InRange (reg m0 .rsp) 40 a := by
+    intro a h
+    unfold InRange at h ⊢
+    have e : a - reg m0 .rsp = (a - cur) + 16#64 := by simp only [cur]; ring
+    rw [e, toNat_add_ofNat _ 16 (by omega)]
+    omega
+  -- After `i` totals: those below `i` added, the cursor on total `i`.
+  let I : Nat → MachineState → Prop := fun t s ↦ ∃ i, t = 65 - i ∧ i < 65 ∧
+    s.pc = Host.addrOf (k + b132Offset) ∧ reg s.data .rdx = BitVec.ofNat 64 i ∧
+    WordAt s.data.dmem cur 8 (buf + BitVec.ofNat 64 (56 * i)).toNat ∧
+    (∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg s.data r = reg m0 r) ∧
+    (∀ j < 65, TotAt s.data.dmem buf j (if j < i then new j else tot j)) ∧
+    (∀ a, ¬ InRange buf 3640 a → ¬ InRange cur 8 a → s.data.dmem.get? a = m0.dmem.get? a) ∧
+    Mapped s.data.dmem buf 3640
+  refine loop I (fun t s ⟨i, ht, hi, hpc, hrdx, hcur, hkeep, htot, hout, hmap⟩ ↦ ?_)
+    ⟨0, rfl, by omega, hpc, hrdx, by simpa using hcur, fun _ _ ↦ rfl,
+      fun j hj ↦ by simpa using htot j hj, fun _ _ _ ↦ rfl, hin.bufMap⟩
+  have hk : ∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg s.data r = reg m0 r :=
+    hkeep
+  have hrsp : reg s.data .rsp = reg m0 .rsp := hk .rsp (by simp)
+  -- The stack stays mapped: the cursor written, the rest kept.
+  have hsmap : Mapped s.data.dmem (reg m0 .rsp) 40 := by
+    intro x hx
+    by_cases hc : 16 ≤ x ∧ x < 24
+    · have := hcur.1 (x - 16) (by omega)
+      rwa [show cur + BitVec.ofNat 64 (x - 16) = reg m0 .rsp + BitVec.ofNat 64 x by
+        simp only [cur]; rw [BitVec.add_assoc, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl,
+          ← BitVec.ofNat_add, show 16 + (x - 16) = x by omega]] at this
+    · rw [hout _ (not_inRange_of_apart hbnw hin.stkNw hin.apStk hx) ?_]
+      · exact hin.stkMap x hx
+      unfold InRange
+      have e : reg m0 .rsp + BitVec.ofNat 64 x - cur = BitVec.ofNat 64 x - 16#64 := by
+        simp only [cur]; ring
+      rw [e]
+      bv_omega
+  have hin' : RedIn s.data sb box buf gv gp n gw :=
+    hin.congr hrsp (fun a ha hs ↦ hout a ha (fun h ↦ hs (hcurIn a h))) hmap hsmap
+  have hti : TotAt s.data.dmem buf i (tot i) := by
+    have := htot i hi
+    simpa using this
+  refine (red1_iter hp hi s hpc hin' (by rw [hk .r15 (by simp), hr15])
+    (by rw [hk .r12 (by simp), hr12]) (by rw [hk .rax (by simp), hrax]) hrdx (by rw [hrsp]; exact hcur)
+    (by rw [hk .r13 (by simp), hr13]) hti).mono
+    fun s' ⟨hpc', hrdx', hcur', hkeep', htot', hout'⟩ ↦ ?_
+  rw [hrsp] at hcur' hout'
+  have hkeep'' : ∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15],
+      reg s'.data r = reg m0 r := fun r hr ↦ (hkeep' r hr).trans (hk r hr)
+  -- The totals: `i` added, the others kept.
+  have hcurOut : ∀ {j t x : Nat}, j < 65 → t < 7 → x < 8 →
+      ¬ InRange cur 8 (buf + BitVec.ofNat 64 (56 * j + 8 * t) + BitVec.ofNat 64 x) := by
+    intro j t x hj ht hx h
+    have h' := hcurIn _ h
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h'
+    exact not_inRange_of_apart hin.stkNw hbnw (Or.symm hin.apStk) (by omega) h'
+  have htot'' : ∀ j < 65, TotAt s'.data.dmem buf j (if j < i + 1 then new j else tot j) := by
+    intro j hj
+    by_cases hji : j = i
+    · subst hji
+      simpa using htot'
+    · have := (htot j hj).congr (d' := s'.data.dmem) fun t ht x hx ↦
+        hout' _ (row_out hin.bufNw hi hj hji ht hx) (hcurOut hj ht hx)
+      have hc : (if j < i + 1 then new j else tot j) = (if j < i then new j else tot j) := by
+        split_ifs <;> first | rfl | omega
+      rwa [hc]
+  have hrow : ∀ a, ¬ InRange buf 3640 a → ¬ InRange (buf + BitVec.ofNat 64 (56 * i)) 56 a := by
+    intro a ha hr
+    refine ha ?_
+    unfold InRange at hr ⊢
+    have e : a - buf = (a - (buf + BitVec.ofNat 64 (56 * i))) + BitVec.ofNat 64 (56 * i) := by ring
+    rw [e, toNat_add_ofNat _ _ (by omega)]
+    omega
+  have hout'' : ∀ a, ¬ InRange buf 3640 a → ¬ InRange cur 8 a →
+      s'.data.dmem.get? a = m0.dmem.get? a :=
+    fun a ha hc ↦ (hout' a (hrow a ha) hc).trans (hout a ha hc)
+  have hmap' : Mapped s'.data.dmem buf 3640 := by
+    intro x hx
+    by_cases hr : 56 * i ≤ x ∧ x < 56 * i + 56
+    · have := (htot' ((x - 56 * i) / 8) (by omega)).1 ((x - 56 * i) % 8) (by omega)
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add,
+        show 56 * i + 8 * ((x - 56 * i) / 8) + (x - 56 * i) % 8 = x by omega] at this
+    · rw [hout' _ ?_ ?_]
+      · exact hmap x hx
+      · unfold InRange at *
+        bv_omega
+      · intro h
+        exact not_inRange_of_apart hin.stkNw hbnw (Or.symm hin.apStk) hx (hcurIn _ h)
+  by_cases h65 : i + 1 = 65
+  · refine .inl ⟨by rw [hpc']; simp only [h65, ↓reduceIte], by rw [← h65]; exact hcur', hkeep'',
+      fun j hj ↦ ?_, hout''⟩
+    simpa [show j < i + 1 by omega] using htot'' j hj
+  · exact .inr ⟨t - 1, by omega, i + 1, by omega, by omega,
+      by rw [hpc']; simp only [h65, ↓reduceIte], hrdx', hcur', hkeep'', htot'', hout'', hmap'⟩
 
 end
 
