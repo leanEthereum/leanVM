@@ -167,6 +167,14 @@ theorem digits8_leNat {b0 b1 b2 b3 b4 b5 b6 b7 : ℕ} (h0 : b0 < 256) (h1 : b1 <
     List.cons_eq_cons.mpr ⟨by omega, List.cons_eq_cons.mpr ⟨by omega,
     List.cons_eq_cons.mpr ⟨by omega, List.cons_eq_cons.mpr ⟨by omega, rfl⟩⟩⟩⟩⟩⟩⟩⟩
 
+/-- Any eight bytes are the bytes of their number. -/
+theorem digits8_leNat_of_length {bs : List ℕ} (hl : bs.length = 8) (h : ∀ b ∈ bs, b < 256) :
+    digits8 (leNat bs) = bs := by
+  match bs, hl with
+  | [c0, c1, c2, c3, c4, c5, c6, c7], _ =>
+    exact digits8_leNat (h c0 (by simp)) (h c1 (by simp)) (h c2 (by simp)) (h c3 (by simp))
+      (h c4 (by simp)) (h c5 (by simp)) (h c6 (by simp)) (h c7 (by simp))
+
 /-- **The eight bytes of a number below `2^64`**, named. -/
 theorem exists_digits8 {n : ℕ} (h : n < 2 ^ 64) :
     ∃ b0 b1 b2 b3 b4 b5 b6 b7 : ℕ, b0 < 256 ∧ b1 < 256 ∧ b2 < 256 ∧ b3 < 256 ∧ b4 < 256 ∧
@@ -233,13 +241,7 @@ theorem laneOf_digits {bs : List ℕ} (hl : bs.length ≤ 8) (h : ∀ b ∈ bs, 
         norm_num
     have hn : leNat (bs ++ List.replicate (8 - bs.length) 0) = leNat bs := by
       rw [leNat_append, leNat_replicate_zero, Nat.mul_zero, Nat.add_zero]
-    rw [← hn]
-    generalize bs ++ List.replicate (8 - bs.length) 0 = cs at h8 hall
-    match cs, h8 with
-    | [c0, c1, c2, c3, c4, c5, c6, c7], _ =>
-      exact digits8_leNat (hall c0 (by simp)) (hall c1 (by simp)) (hall c2 (by simp))
-        (hall c3 (by simp)) (hall c4 (by simp)) (hall c5 (by simp)) (hall c6 (by simp))
-        (hall c7 (by simp))
+    rw [← hn, digits8_leNat_of_length h8 hall]
   have hb := toBytes_ofBits_digits hlt
   rw [hd, hpad] at hb
   rw [← leLane_append_zeros _ (8 - bs.length) 0, ← hb, K.toBytes,
