@@ -97,7 +97,7 @@ theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64
   rw [finish_exit] at hpc2
   obtain ⟨hpc, hsp, hso, hsv⟩ :=
     leaf_done hst hwf hm0 hm2 hpc2 finish_rsp finish_keeps finish_mem
-  exact ⟨hpc, hsp, (hm2.regs .rax _ finish_rax).trans (eval_raxS env htab), hso, hsv⟩
+  exact ⟨hpc, hsp, (hm2.regs .rax _ finish_rax).trans (eval_raxS env htab), hso, hsv, hm2.df⟩
 
 end
 

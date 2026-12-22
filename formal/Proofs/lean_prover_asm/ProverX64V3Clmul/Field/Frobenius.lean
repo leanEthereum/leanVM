@@ -29,11 +29,11 @@ def tableVec (tbl : Nat → BitVec 64) : Vector UInt64 256 :=
 abbrev FrobPre (tbl : Nat → BitVec 64) : MachineData → Prop := FrobeniusPre (tableVec tbl)
 
 /-- `frobenius`'s postcondition on a table `tbl`: `frobenius64` of RDI in RAX, memory the same
-outside the 88 bytes below RSP, `Saved`. -/
+outside the 88 bytes below RSP, `Saved`, the direction flag kept. -/
 def FrobPost (tbl : Nat → BitVec 64) (m m' : MachineData) : Prop :=
   reg m' .rax = frobenius64 (reg m .rdi) tbl ∧
     SameOutside m.dmem m'.dmem (InRange (stackBelow m frobeniusStack) frobeniusStack) ∧
-    Saved m m'
+    Saved m m' ∧ m'.df = m.df
 
 end
 
@@ -114,8 +114,8 @@ theorem frobenius64_spec (hp : Placed Gf264Frobenius.code k) (tbl : Nat → BitV
       (FrobPost tbl) := by
   intro m hP
   refine Eventually.mono (Calib.Frobenius.frobenius_spec hp (tableVec tbl) m hP) ?_
-  rintro st ⟨hpc, hsp, hrax, hso, hsv⟩
-  refine ⟨hpc, hsp, ?_, hso, hsv⟩
+  rintro st ⟨hpc, hsp, hrax, hso, hsv, hdf⟩
+  refine ⟨hpc, hsp, ?_, hso, hsv, hdf⟩
   rw [hrax, frobenius_eq_frobenius64]
 
 end
