@@ -46,9 +46,11 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
     g 41 = x.cell + 8#64
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
-holding some lines. -/
+holding some lines, the runtime owning only outer memory or what was not data memory at the
+entry. -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
-  ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d
+  ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
+    ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -65,6 +67,12 @@ direction flag clear. -/
 def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HG x g ∧ (reg x.m0 .rsi).toNat ≤ (g 30).toNat ∧ (g 30).toNat < (reg x.m0 .rdx).toNat ∧
     Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ RtNow x d ∧ d.df = false
+
+/-- **The bytes a step may change** without touching the regions of `TlmPre`: the call's stack,
+the outer memory, what was not data memory at the entry, and the workers' scratches. -/
+def Foot [Kraken.Labels] (x : Ctx) (p : BitVec 64) : Prop :=
+  scratchRet x.m0 x.n p ∨ x.Out p ∨ Unm x.m0 p ∨
+    ∃ i < x.T, InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p
 
 end
 
@@ -141,10 +149,22 @@ theorem Ok.memOk (hx : Ok x) {d : DataMem} {R : BitVec 64 → Prop} (hs : SameOu
     rw [Option.isNone_iff_eq_none.mp h] at hm
     cases hm
 
-/-- `MemOk` under a change of memory on the call's stack. -/
+/-- A byte of a region of `TlmPre` that was data memory at the entry is no step's (`Foot`). -/
+theorem Ok.notFoot (hx : Ok x) {r : BitVec 64 × Nat} (hr : r ∈ tlmRegions x.c x.a) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) (hm : (x.m0.dmem.get? p).isSome) : ¬ Foot x p := by
+  have hc := hx.regions r hr p hp
+  rintro (h | h | h | ⟨i, hi, h⟩)
+  · exact hc.1 h
+  · exact not_out hc.1 hc.2.1 (hc.2.2.2 0 hx.tlsT) h
+  · unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+  · exact hc.2.2.2 i hi h
+
+/-- `MemOk` under a change of memory in a step's bytes (`Foot`). -/
 theorem MemOk.trans (hx : Ok x) {d d' : DataMem} (h : MemOk x d) {W : BitVec 64 → Prop}
-    (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) : MemOk x d' :=
-  fun q hq p hp hm ↦ (hs p fun hw ↦ (hx.regions q (List.mem_of_mem_tail hq) p hp).1 (hW p hw)).trans
+    (hs : SameOutside d d' W) (hW : ∀ a, W a → Foot x a) : MemOk x d' :=
+  fun q hq p hp hm ↦ (hs p fun hw ↦ hx.notFoot (List.mem_of_mem_tail hq) hp hm (hW p hw)).trans
     (h q hq p hp hm)
 
 /-- A word of a region the closure only reads, as at the entry. -/
@@ -178,7 +198,7 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
   obtain ⟨σ, hrt, hl, ho⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_⟩
+  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr⟩
   rw [Function.update_eq_self]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
@@ -433,6 +453,77 @@ theorem Ok.roNot (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ roRegions x) {j 
     ¬ InScratch x.cell (x.lines 0) (q.1 + BitVec.ofNat 64 j) :=
   (hx.regions q (List.mem_of_mem_tail hq) _ (inRange_self hj)).2.2.2 0 hx.tlsT
 
+/-- **The head's regions are data memory at the entry**, at a cut whose first nine regions are the
+head's. -/
+theorem Ok.mappedH (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat → BitVec 64}
+    (hHG : HG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a) (e18 : g 18 = gotAddr "memcpy")
+    (e19 : g 19 = gotAddr "memset") {r : Nat} (hr : r < 9) {b : BitVec 64} {n : Nat}
+    (hb : (c.regions g)[r]? = some (b, n)) : Mapped x.m0.dmem b n := by
+  obtain ⟨h20, h21, h22, h23, h29, -⟩ := hHG
+  have hmap := hx.capture
+  rw [Cut.regions_get, ← List.getElem?_take_of_lt hr, hc] at hb
+  rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
+  all_goals simp only [rsH, rs0, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+    List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e17]; exact hx.frameMapped
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e5]; exact mapped8 hmap.1
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e18]; exact (hx.got.1 _ memcpy_mem).1.1
+  · obtain ⟨rfl, rfl⟩ := hb; rw [e19]; exact (hx.got.1 _ memset_mem).1.1
+  · obtain ⟨rfl, rfl⟩ := hb; rw [h20]; exact Mapped.append (mapped8 hmap.2.1) (mapped8 hmap.2.2.1)
+  · obtain ⟨rfl, rfl⟩ := hb; rw [h21]; exact mapped8 hmap.2.2.2.1
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h22]
+    exact Mapped.append (Mapped.append (mapped8 hmap.2.2.2.2.1) (mapped8 hmap.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.1)
+  · obtain ⟨rfl, rfl⟩ := hb
+    rw [h23]
+    exact Mapped.append (Mapped.append (Mapped.append (Mapped.append (Mapped.append
+      (Mapped.append (mapped8 hmap.2.2.2.2.2.2.2.1) (mapped8 hmap.2.2.2.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.1))
+      (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
+  · obtain ⟨rfl, rfl⟩ := hb; rw [h29]; exact (hx.tls 0 hx.tlsT).1.2.2.2.2.2.2.2.2.1
+  · omega
+
+/-- **The aliases of the head's regions** (`aliasesH`) at a cut whose first nine regions are the
+head's. -/
+theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat → BitVec 64}
+    {d : MachineData} (hHG : HG x g) (hmo : MemOk x d.dmem) : ∀ q ∈ aliasesH,
+      q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  obtain ⟨h20, h21, h22, h23, h29, h41⟩ := hHG
+  have hmap := hx.capture
+  have hr : ∀ r, r < 9 → (c.envAt k g d).regions[r]? = (rsH[r]?).map fun p ↦ (g p.1, p.2) :=
+    fun r hr ↦ by
+      show (c.regions g)[r]? = _
+      rw [Cut.regions_get, ← hc, List.getElem?_take_of_lt hr]
+  have hb4 : (c.envAt k g d).regions[4]? = some (x.c.cl, 16) := by
+    rw [hr 4 (by decide), ← h20]; rfl
+  have hb5 : (c.envAt k g d).regions[5]? = some (x.c.fp, 8) := by
+    rw [hr 5 (by decide), ← h21]; rfl
+  have hb6 : (c.envAt k g d).regions[6]? = some (x.c.view, 24) := by
+    rw [hr 6 (by decide), ← h22]; rfl
+  have hb7 : (c.envAt k g d).regions[7]? = some (x.c.cap, 56) := by
+    rw [hr 7 (by decide), ← h23]; rfl
+  have hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40) := by
+    rw [hr 8 (by decide), ← h29]; rfl
+  intro q hq
+  simp only [aliasesH, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · show g 20 = _; rw [h20]; exact base_at hb4
+  · show g 21 = _; rw [h21]; exact base_at hb5
+  · show g 22 = _; rw [h22]; exact base_at hb6
+  · show g 23 = _; rw [h23]; exact base_at hb7
+  · show g 29 = _; rw [h29]; exact base_at hb8
+  · show g 41 = _; rw [h41, Env.base_eq hb8]; rfl
+  · rw [load_at hb4 (BitVec.add_zero _) (hmo.word hx cl_mem (o := 0) (by simp) (BitVec.add_zero _)
+      hmap.2.1)]
+    exact base_at hb5
+  · rw [load_at hb4 rfl (hmo.word hx cl_mem (o := 8) (by simp) rfl hmap.2.2.1)]
+    exact base_at hb6
+  · rw [load_at hb5 (BitVec.add_zero _) (hmo.word hx fp_mem (o := 0) (by simp) (BitVec.add_zero _)
+      hmap.2.2.2.1)]
+    exact base_at hb7
+
 /-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
 theorem c17_head (hp : Placed code k) (hx : Ok x)
     (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) {g : Nat → BitVec 64} {st : MachineState}
@@ -453,7 +544,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
   have hWs : ∀ a, InLim env [(0, 8, 88)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := c17) rfl (g17_eq hA) (by decide) h).1
   have hmap := hx.capture
-  have hmo' := hmo.trans hx hW hWs
+  have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hts := hx.tls 0 hx.tlsT
   have e17 : gOf σ env 17 = x.fb := (g17_eq hA : g 17 = x.fb)
@@ -560,33 +651,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
         · exact (hts.2.2.2 _ hin).1 h
         · exact (hts.2.2.2 _ hin).2 h
     · simp [head, rsH, rs0] at hq
-  · have hb4 : (head.envAt k (gOf σ env) st'.data).regions[4]? = some (x.c.cl, 16) := by
-      show some (gOf σ env 20, 16) = _; rw [e20]
-    have hb5 : (head.envAt k (gOf σ env) st'.data).regions[5]? = some (x.c.fp, 8) := by
-      show some (gOf σ env 21, 8) = _; rw [e21]
-    have hb6 : (head.envAt k (gOf σ env) st'.data).regions[6]? = some (x.c.view, 24) := by
-      show some (gOf σ env 22, 24) = _; rw [e22]
-    have hb7 : (head.envAt k (gOf σ env) st'.data).regions[7]? = some (x.c.cap, 56) := by
-      show some (gOf σ env 23, 56) = _; rw [e23]
-    have hb8 : (head.envAt k (gOf σ env) st'.data).regions[8]? = some (x.cell, 40) := by
-      show some (gOf σ env 29, 40) = _; rw [e29]
-    intro q hq
-    simp only [head, aliasesH, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · show gOf σ env 20 = _; rw [e20]; exact base_at hb4
-    · show gOf σ env 21 = _; rw [e21]; exact base_at hb5
-    · show gOf σ env 22 = _; rw [e22]; exact base_at hb6
-    · show gOf σ env 23 = _; rw [e23]; exact base_at hb7
-    · show gOf σ env 29 = _; rw [e29]; exact base_at hb8
-    · show gOf σ env 41 = _; rw [e41, Env.base_eq hb8]; rfl
-    · rw [load_at hb4 (BitVec.add_zero _) (hmo'.word hx cl_mem (o := 0) (by simp) (BitVec.add_zero _)
-        hmap.2.1)]
-      exact base_at hb5
-    · rw [load_at hb4 rfl (hmo'.word hx cl_mem (o := 8) (by simp) rfl hmap.2.2.1)]
-      exact base_at hb6
-    · rw [load_at hb5 (BitVec.add_zero _) (hmo'.word hx fp_mem (o := 0) (by simp) (BitVec.add_zero _)
-        hmap.2.2.2.1)]
-      exact base_at hb7
+  · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41⟩ hmo'
 
 end
 

@@ -199,6 +199,9 @@ theorem wD64_5 :
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
       [] [] head c365 9 wD64.S5 [(0, 0, 120)] [] [] = true := by
   decide +kernel
+/-- At `register`'s call: RSP the frame's base. -/
+theorem wD64_5_rsp : wD64.S5.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
 theorem wD64_7 :
     edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, v43S),
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
@@ -210,6 +213,15 @@ theorem wD32_5 :
     callOk2 ([(25, .load 7 8 8), (24, .load 7 0 8), (28, .load 7 48 8), (43, v43S),
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
       [] [] head c365 9 wD32.S5 [(0, 0, 120)] [] [] = true := by
+  decide +kernel
+theorem wD32_5_rsp : wD32.S5.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+/-- The head's frame writes before `register`'s call, in `c365`'s dirty ranges. -/
+theorem headReg_cov :
+    (head.dirty ++ [(0, 0, 120)] ++ []).all
+      (covered ([(25, .load 7 8 8), (24, .load 7 0 8), (28, .load 7 48 8), (43, v43S),
+        (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
+        (exOf [] []) head c365) = true := by
   decide +kernel
 theorem wD32_7 :
     edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, v43S),
@@ -227,6 +239,11 @@ theorem head98_cov :
 sym_walk w365 := run code (jumpTable code) cuts c365.i c365.S
 theorem w365_0 :
     edgeOk2 ([]) c365 c98 9 w365.S0 [(8, 32, 33)] = true := by
+  decide +kernel
+theorem w365_cov : (c365.dirty ++ [(8, 32, 33)]).all (covered [] [] c365 c98) = true := by
+  decide +kernel
+/-- The state byte's write: `0`, alive. -/
+theorem w365_state : findWrite 8 32 w365.S0.mem = some (.lit 0, 0) := by
   decide +kernel
 
 sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S

@@ -156,18 +156,18 @@ theorem head_view (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph
   exact ⟨load_at hb6 rfl (hP.2.2.2.2.1.word hx view_mem (o := 8) (by simp) rfl hmap.2.2.2.2.2.1),
     load_at hb6 rfl (hP.2.2.2.2.1.word hx view_mem (o := 16) (by simp) rfl hmap.2.2.2.2.2.2.1)⟩
 
-/-- `SCRATCH`'s words at the head: the borrow flag `0`, the state byte `0` or `1`. -/
-theorem head_cell (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g d) :
-    (Sym.load 8 0 8).eval (head.envAt k g d) = 0#64 ∧
-      ∃ s, (Sym.un (.zext .W8) .W32 (.load 8 32 1)).eval (head.envAt k g d) = BitVec.ofNat 64 s ∧
+/-- `SCRATCH`'s words at a cut whose region `8` is the cell: the borrow flag `0`, the state byte `0`
+or `1`. -/
+theorem cell_vals (hx : Ok x) {c : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    (hb8 : (c.envAt k g d).regions[8]? = some (x.cell, 40)) (hrt : RtNow x d) :
+    (Sym.load 8 0 8).eval (c.envAt k g d) = 0#64 ∧
+      ∃ s, (Sym.un (.zext .W8) .W32 (.load 8 32 1)).eval (c.envAt k g d) = BitVec.ofNat 64 s ∧
         (s = 0 ∨ s = 1) := by
-  obtain ⟨σ, l, hst⟩ := hP.2.2.2.2.2.1
+  obtain ⟨σ, l, hst, -⟩ := hrt
   have hsc := (hst.2.1 0 hx.tlsT).1
-  have hb8 : (head.envAt k g d).regions[8]? = some (x.cell, 40) := by
-    show some (g 29, 40) = _; rw [hP.1.2.2.2.2.1]
   obtain ⟨s, hs1, hs01⟩ := hsc.2.2.2.2.1
   refine ⟨?_, s, ProverX64V3Clmul.Pool.Fixups.eval_zext8 ?_ (by omega), hs01⟩
-  · show (head.envAt k g d).load 8 0 8 = _
+  · show (c.envAt k g d).load 8 0 8 = _
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf, Env.base_eq hb8,
       show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     show BitVec.ofNat 64 (wordOf d.dmem x.cell 8) = _
@@ -306,7 +306,7 @@ theorem rax64 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {R : MachineState → Prop}
     (kReg : ∀ {S : SState} {st' : MachineState},
-      callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true →
+      callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true → S.reg .rsp = some (.ptr 0 0) →
       Match (head.envAt k (gD x g) st.data) S st'.data →
       Stop.Ok (head.envAt k (gD x g) st.data) k st' (.call registerLbl 365) → Eventually (step1 Host.exe) R st')
     (k98 : ∀ {S : SState} {st' : MachineState}, edgeOk2 σ98 head c98 9 S [(0, 24, 120)] = true →
@@ -316,7 +316,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hA' := head_gD hA
   have hP := hA.p
   have hP' := hA'.p
-  obtain ⟨hb0, s, hz, hs01⟩ := head_cell (k := k) hx hP'
+  obtain ⟨hb0, s, hz, hs01⟩ := cell_vals (c := head) hx
+    (show some (gD x g 29, 40) = _ by rw [hP'.1.2.2.2.2.1]) hP'.2.2.2.2.2.1
   refine At2.walk hp hA' wHead ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · intro st' ⟨_, hc, _⟩
     exact (chunk_cond hx hP' hc.1).elim
@@ -336,7 +337,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     iterate 4 exact fun _ ⟨_, hc, _⟩ ↦ (tile_cond hx hP hc.2.2.1).elim
     · exact fun _ ⟨_, hc, _⟩ ↦ (state_cond hz hs01 hc.1 hc.2.1).elim
-    · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD32_5 hm' hpc'
+    · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD32_5 wD32_5_rsp hm' hpc'
     · exact fun _ ⟨_, hc, _⟩ ↦ (borrow_cond hb0 hc.1).elim
     · exact fun _ ⟨hm', _, hpc'⟩ ↦ k98 wD32_7 hm' hpc'
   · -- `divq`
@@ -354,7 +355,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
     iterate 4 exact fun _ ⟨_, hc, _⟩ ↦ (tile_cond hx hP hc.2.2.1).elim
     · exact fun _ ⟨_, hc, _⟩ ↦ (state_cond hz hs01 hc.1 hc.2.1).elim
-    · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD64_5 hm' hpc'
+    · exact fun _ ⟨hm', _, hpc'⟩ ↦ kReg wD64_5 wD64_5_rsp hm' hpc'
     · exact fun _ ⟨_, hc, _⟩ ↦ (borrow_cond hb0 hc.1).elim
     · exact fun _ ⟨hm', _, hpc'⟩ ↦ k98 wD64_7 hm' hpc'
 

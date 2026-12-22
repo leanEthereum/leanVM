@@ -76,26 +76,26 @@ theorem Ok.outByte (hx : Ok x) {t' t i j : Nat} (hlo : (reg x.m0 .rsi).toNat ≤
   generalize x.c.tiles * x.c.chunk = q at *
   omega
 
-/-- The tiles before `t` stay done under writes on the call's stack. -/
+/-- The tiles before `t` stay done under writes in a step's bytes (`Foot`). -/
 theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d' : DataMem}
     (h : Done x t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ a, W a → scratchRet x.m0 x.n a) : Done x t d' := fun t' h1 h2 i hi j hj ↦ by
-  rw [hs _ fun hw ↦ (hx.regions _ out_mem _ (hx.outByte h1 h2 ht hi (by
-    rw [tileBytes_length] at hj; exact hj))).1 (hW _ hw)]
+    (hW : ∀ a, W a → Foot x a) : Done x t d' := fun t' h1 h2 i hi j hj ↦ by
+  have hin := hx.outByte h1 h2 ht hi (by rw [tileBytes_length] at hj; exact hj)
+  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
 /-- The runtime at the head stays under writes on the call's stack. -/
 theorem RtNow.trans (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, hrt, hts, h3, h4, h5, h6⟩ := h
-  refine ⟨σ, l, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
     fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
       hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩
+      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
   have hst := hW p hw
   rcases h5 p hp with h | h | ⟨i, hi, h⟩
   · exact hx.stackNotOwn hst h
@@ -218,21 +218,12 @@ theorem fresh98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG
 theorem aliases98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : HG x g') (hVG : VG x g')
     (hmo' : MemOk x d.dmem) : ∀ q ∈ c98.aliases,
       q.1.eval (c98.envAt k g' d) = (c98.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  obtain ⟨h20, h21, h22, h23, h29, h41⟩ := hHG
   obtain ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ := hVG
   have hmap := hx.capture
   have bs : ∀ {r : Nat} {a : BitVec 64} {n : Nat}, (c98.envAt k g' d).regions[r]? = some (a, n) →
       a = (c98.envAt k g' d).base r + BitVec.ofInt 64 0 := base_at
-  have hb4 : (c98.envAt k g' d).regions[4]? = some (x.c.cl, 16) := by
-    show some (g' 20, 16) = _; rw [show g' 20 = _ from h20]
-  have hb5 : (c98.envAt k g' d).regions[5]? = some (x.c.fp, 8) := by
-    show some (g' 21, 8) = _; rw [show g' 21 = _ from h21]
-  have hb6' : (c98.envAt k g' d).regions[6]? = some (x.c.view, 24) := by
-    show some (g' 22, 24) = _; rw [show g' 22 = _ from h22]
   have hb7' : (c98.envAt k g' d).regions[7]? = some (x.c.cap, 56) := by
-    show some (g' 23, 56) = _; rw [show g' 23 = _ from h23]
-  have hb8 : (c98.envAt k g' d).regions[8]? = some (x.cell, 40) := by
-    show some (g' 29, 40) = _; rw [show g' 29 = _ from h29]
+    show some (g' 23, 56) = _; rw [show g' 23 = _ from hHG.2.2.2.1]
   have hb9 : (c98.envAt k g' d).regions[9]? = some (x.c.pTileRows, 8) := by
     show some (g' 24, 8) = _; rw [e24]
   have hb10 : (c98.envAt k g' d).regions[10]? = some (x.c.pRowWords, 8) := by
@@ -248,23 +239,9 @@ theorem aliases98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : 
     fun o a w ho ha hw ↦ load_at hb7' ha (hmo'.word hx cap_mem (o := o) ho ha hw)
   intro q hq
   rw [show c98.aliases = aliasesV from rfl] at hq
-  simp only [aliasesV, aliasesH, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) |
-    (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-  · show g' 20 = _; rw [show g' 20 = _ from h20]; exact bs hb4
-  · show g' 21 = _; rw [show g' 21 = _ from h21]; exact bs hb5
-  · show g' 22 = _; rw [show g' 22 = _ from h22]; exact bs hb6'
-  · show g' 23 = _; rw [show g' 23 = _ from h23]; exact bs hb7'
-  · show g' 29 = _; rw [show g' 29 = _ from h29]; exact bs hb8
-  · show g' 41 = _; rw [show g' 41 = _ from h41, Env.base_eq hb8]; rfl
-  · rw [load_at hb4 (BitVec.add_zero _) (hmo'.word hx cl_mem (o := 0) (by simp) (BitVec.add_zero _)
-      hmap.2.1)]
-    exact bs hb5
-  · rw [load_at hb4 rfl (hmo'.word hx cl_mem (o := 8) (by simp) rfl hmap.2.2.1)]
-    exact bs hb6'
-  · rw [load_at hb5 (BitVec.add_zero _) (hmo'.word hx fp_mem (o := 0) (by simp) (BitVec.add_zero _)
-      hmap.2.2.2.1)]
-    exact bs hb7'
+  simp only [aliasesV, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with hq | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+  · exact aliasesH_eval (c := c98) hx rfl hHG hmo' q hq
   · show g' 24 = _; rw [e24]; exact bs hb9
   · show g' 25 = _; rw [e25]; exact bs hb10
   · show g' 26 = _; rw [e26]; exact bs hb11
@@ -275,6 +252,40 @@ theorem aliases98 (hx : Ok x) {g' : Nat → BitVec 64} {d : MachineData} (hHG : 
   · rw [cw' 16 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.1]; exact bs hb11
   · rw [cw' 40 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.1]; exact bs hb12
   · rw [cw' 48 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1]; exact bs hb13
+
+/-- **The values the head reads**, as ghosts `g'` that hold them: the captured values (`VG`). -/
+theorem head_VG (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g d)
+    {g' : Nat → BitVec 64} (h24 : g' 24 = (Sym.load 7 0 8).eval (head.envAt k g d))
+    (h25 : g' 25 = (Sym.load 7 8 8).eval (head.envAt k g d))
+    (h26 : g' 26 = (Sym.load 7 16 8).eval (head.envAt k g d))
+    (h34 : g' 34 = (Sym.load 7 24 8).eval (head.envAt k g d))
+    (h35 : g' 35 = (Sym.load 7 32 8).eval (head.envAt k g d))
+    (h27 : g' 27 = (Sym.load 7 40 8).eval (head.envAt k g d))
+    (h28 : g' 28 = (Sym.load 7 48 8).eval (head.envAt k g d))
+    (h43 : g' 43 = v43S.eval (head.envAt k g d)) (h44 : g' 44 = v44S.eval (head.envAt k g d))
+    (h30 : g' 30 = g 30) : VG x g' := by
+  have hv := head_view (k := k) hx hP
+  obtain ⟨⟨-, -, h22, h23, -, -⟩, hlo, hhi, -, hmo, -, -⟩ := hP
+  let env := head.envAt k g d
+  have hmap := hx.capture
+  have hb6 : env.regions[6]? = some (x.c.view, 24) := by show some (g 22, 24) = _; rw [h22]
+  have hb7 : env.regions[7]? = some (x.c.cap, 56) := by show some (g 23, 56) = _; rw [h23]
+  have hout : env.load 6 0 8 = x.c.out :=
+    load_at hb6 (BitVec.add_zero _) (hmo.word hx view_mem (o := 0) (by simp) (BitVec.add_zero _)
+      hmap.2.2.2.2.1)
+  have cw : ∀ (o : Nat) (a w : BitVec 64), o + 8 ≤ 56 → x.c.cap + BitVec.ofNat 64 o = a →
+      KeccakF.WordAt x.m0.dmem a w → env.load 7 o 8 = w := fun o a w ho ha hw ↦
+    load_at hb7 ha (hmo.word hx cap_mem (o := o) ho ha hw)
+  rw [← h30] at hlo hhi
+  exact ⟨h24.trans (cw 0 _ _ (by decide) (BitVec.add_zero _) hmap.2.2.2.2.2.2.2.1),
+    h25.trans (cw 8 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.1),
+    h26.trans (cw 16 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.1),
+    h27.trans (cw 40 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.1),
+    h28.trans (cw 48 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1),
+    h34.trans (cw 24 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.1),
+    h35.trans (cw 32 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.1),
+    h43.trans (v43_eval hx.outLen_lt (hx.tile_le hhi hlo) hv.1 hv.2 h30.symm),
+    h44.trans (v44_eval hx.chunk_lt hout hv.1 h30.symm)⟩
 
 /-- **The head to a tile's start** (`.L…_13`). -/
 theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
@@ -296,37 +307,17 @@ theorem head_c98 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hWs : ∀ a, InLim env [(0, 24, 120)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := head) rfl (g17_eq hA') (by decide) h).1
   have hk' : Kept x.m0.dmem st'.data.dmem := hA'.kept.trans hk
-  have hmap := hx.capture
-  have hmo' := hmo.trans hx hW hWs
-  have hv := head_view (k := k) hx hA'.p
-  have hb6 : env.regions[6]? = some (x.c.view, 24) := by show some (gD x g 22, 24) = _; rw [h22]
-  have hb7 : env.regions[7]? = some (x.c.cap, 56) := by show some (gD x g 23, 56) = _; rw [h23]
-  have hout : env.load 6 0 8 = x.c.out :=
-    load_at hb6 (BitVec.add_zero _) (hmo.word hx view_mem (o := 0) (by simp) (BitVec.add_zero _)
-      hmap.2.2.2.2.1)
-  have cw : ∀ (o : Nat) (a w : BitVec 64), o + 8 ≤ 56 → x.c.cap + BitVec.ofNat 64 o = a →
-      KeccakF.WordAt x.m0.dmem a w → env.load 7 o 8 = w := fun o a w ho ha hw ↦
-    load_at hb7 ha (hmo.word hx cap_mem (o := o) ho ha hw)
+  have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
   have e17 : g' 17 = x.fb := (g17_eq hA' : gD x g 17 = x.fb)
-  have e5 : g' 5 = x.a := (hA'.fixed.regs .rdi : gD x g 5 = _)
-  have e24 : g' 24 = x.c.pTileRows := cw 0 _ _ (by decide) (BitVec.add_zero _) hmap.2.2.2.2.2.2.2.1
-  have e25 : g' 25 = x.c.pRowWords := cw 8 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.1
-  have e26 : g' 26 = x.c.pPad := cw 16 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.1
-  have e34 : g' 34 = x.c.msg := cw 24 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.1
-  have e35 : g' 35 = BitVec.ofNat 64 x.c.msgLen := cw 32 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.1
-  have e27 : g' 27 = x.c.pRows := cw 40 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have e28 : g' 28 = x.c.pStream := cw 48 _ _ (by decide) rfl hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have e30 : g' 30 = gD x g 30 := rfl
-  have hle := hx.tile_le hhi hlo
-  have e43 : g' 43 = BitVec.ofNat 64 x.c.chunk := v43_eval hx.outLen_lt hle hv.1 hv.2 rfl
-  have e44 : g' 44 = x.c.outAddr (g' 30).toNat 0 := v44_eval hx.chunk_lt hout hv.1 rfl
-  have hP' : PT x g' st'.data := by
-    refine ⟨⟨⟨h20, h21, h22, h23, h29, h41⟩, hlo, hhi, ?_, hmo', hrt.trans hx hk hW hWs,
-      hm.df.trans hdf⟩, e24, e25, e26, e27, e28, e34, e35, e43, e44⟩
-    exact hdone.trans hx (Nat.le_of_lt hhi) hW hWs
+  have hVG : VG x g' := head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  have hP' : PT x g' st'.data :=
+    ⟨⟨⟨h20, h21, h22, h23, h29, h41⟩, hlo, hhi,
+      hdone.trans hx (Nat.le_of_lt hhi) hW fun a h ↦ .inl (hWs a h), hmo', hrt.trans hx hk hW hWs,
+      hm.df.trans hdf⟩, hVG⟩
   refine hA'.next (S := S) (B := c98) (σ := σ98) (p := 9) (lim := [(0, 24, 120)]) hm hpc hok
-    (fresh98 hx ⟨h20, h21, h22, h23, h29, h41⟩ ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ e17 hk')
-    (aliases98 hx ⟨h20, h21, h22, h23, h29, h41⟩ ⟨e24, e25, e26, e27, e28, e34, e35, e43, e44⟩ hmo')
+    (fresh98 hx ⟨h20, h21, h22, h23, h29, h41⟩ hVG e17 hk')
+    (aliases98 hx ⟨h20, h21, h22, h23, h29, h41⟩ hVG hmo')
     (fun q hq ↦ by simp [c98, base] at hq)
     (covered_cov (ex := []) (fun _ _ ↦ rfl) head98_cov (H' := Hh x g') fun a h ↦ by
       unfold Hh at h ⊢; rwa [e30]) hP'
