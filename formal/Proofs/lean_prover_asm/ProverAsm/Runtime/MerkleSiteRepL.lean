@@ -233,5 +233,7 @@ end
 #guard_axioms merkle_absorb
 #guard_axioms merkle_absorb_done
 #guard_axioms mStepsL_eff_blocks
+#guard_axioms merkle_invSame
+#guard_axioms merkle_invFrame
 
 end ProverAsm.Runtime
