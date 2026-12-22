@@ -222,4 +222,4 @@ globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Ru
 [[lean_lib]]
 name = "ProverAsmMerkleX64"
 roots = []
-globs = ["ProverAsm.Commit.X64.Merkle.*"]
+globs = ["ProverAsm.Commit.X64.Merkle.+"]
