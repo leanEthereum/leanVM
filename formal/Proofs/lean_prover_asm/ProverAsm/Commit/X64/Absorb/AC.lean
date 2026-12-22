@@ -183,7 +183,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     refine (hst2 a (xa_off h (xn_xa ha)) hno).trans ((hleafS a (xa_off h (xn_xa ha))).trans
       (hkx a ha hm0 fun hin => hno (.inl ?_)))
     -- a leaf's slot is one of the written nodes'
-    obtain ⟨hout, hnwO, -⟩ := out_facts h hcut (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) hfn
+    obtain ⟨hout, hnwO, -⟩ := out_facts h (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) (leaves_fit h hcut hfn)
     have hnw' : (np + BitVec.ofNat 64 (32 * first)).toNat + 32 * n ≤ 2 ^ 64 := hnwO
     rw [inRange_iff hnwO, hout] at hin
     obtain ⟨q, hq, rfl⟩ := addr_of_range (b := np + BitVec.ofNat 64 (32 * first)) (a := a) (n := 32 * n) (by rw [hout]; omega)

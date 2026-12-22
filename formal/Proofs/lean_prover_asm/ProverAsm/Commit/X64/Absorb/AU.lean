@@ -297,34 +297,31 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **The leaves' slots** of an uncut tree's block of `n` leaves: in the nodes' buffer, so among the builder's
-buffers, apart from the builder, off the stack, data memory at the entry and none of the runtime's. -/
-theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
-    (hn0 : 0 < n) (hfn : first + n ≤ st.numLeaves) :
-    let out := np + BitVec.ofNat 64 (32 * first)
-    out.toNat = np.toNat + 32 * first ∧ NoWrap out (32 * n) ∧
+/-- **Slots of the nodes' buffer**, `n` nodes from node `o`: in the buffer, so among the builder's buffers,
+apart from the builder, off the stack, data memory at the entry and none of the runtime's. -/
+theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {o n : Nat}
+    (hn0 : 0 < n) (hon : o + n ≤ (2 * st.numLeaves) >>> st.cut - 1) :
+    let out := np + BitVec.ofNat 64 (32 * o)
+    out.toNat = np.toNat + 32 * o ∧ NoWrap out (32 * n) ∧
     (∀ a, InRange out (32 * n) a → Xa m0 st np up ups fp a ∧ Xn m0 st np up ups a ∧ ¬σ0.own a ∧
       (m0.dmem.get? a).isSome ∧ ¬scratchRet m0 S a) ∧
     Apart out (32 * n) (reg m0 .rdi) builderBytes ∧ OffStack m0 S out (32 * n) ∧
     ∀ r ∈ (builderRegions (reg m0 .rdi) np up ups none st).tail.tail, Apart out (32 * n) r.1 r.2 := by
   intro out
-  obtain ⟨-, ⟨K, hK, hK62⟩, -, -, -, -, -, -, -, -, hnwN, hmapN, -⟩ := apre_b h
-  have hNB : 32 * (2 * st.numLeaves - 1) < 2 ^ 63 := by
-    have := apre_nodes h; unfold NodesBound at this; rwa [hcut, Nat.shiftRight_zero] at this
-  have hN1 : 1 ≤ st.numLeaves := hK ▸ Nat.one_le_two_pow
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hnwN, hmapN, -⟩ := apre_b h
   have hNmem0 : (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) ∈
       (builderRegions (reg m0 .rdi) np up ups none st).tail := by simp [builderRegions]
   have hNmem := mem_tail_of_none (fp := fp) hNmem0
-  rw [hcut, Nat.shiftRight_zero] at hnwN hmapN hNmem hNmem0
   obtain ⟨hNoff, hNown⟩ := aRs_off h (mem_aRs_of_tail (xs := xs) hNmem)
   dsimp only at hNoff hNown
+  generalize hL : (2 * st.numLeaves) >>> st.cut - 1 = L at hnwN hmapN hNmem hNmem0 hNoff hNown hon
   unfold NoWrap at hnwN
-  have hout : out.toNat = np.toNat + 32 * first := toNat_add_ofNat _ _ (by omega)
-  have hin : ∀ a, InRange out (32 * n) a → InRange np (32 * (2 * st.numLeaves - 1)) a :=
+  have hout : out.toNat = np.toNat + 32 * o := toNat_add_ofNat _ _ (by omega)
+  have hin : ∀ a, InRange out (32 * n) a → InRange np (32 * L) a :=
     fun a ha => inRange_mono hnwN (by omega) ha
   refine ⟨hout, by unfold NoWrap; omega, fun a ha => ?_, ?_, ⟨by unfold NoWrap; omega, ?_⟩, fun r hr => ?_⟩
   · have hi := hin a ha
-    obtain ⟨i, hi', rfl⟩ := addr_of_range (b := np) (a := a) (n := 32 * (2 * st.numLeaves - 1))
+    obtain ⟨i, hi', rfl⟩ := addr_of_range (b := np) (a := a) (n := 32 * L)
       ((inRange_iff hnwN).mp hi).1 ((inRange_iff hnwN).mp hi).2
     have hx : Xa m0 st np up ups fp (np + BitVec.ofNat 64 i) := ⟨_, hNmem, hi⟩
     exact ⟨hx, ⟨_, hNmem0, hi⟩, hNown i hi', hmapN i hi', xa_off h hx⟩
@@ -340,8 +337,15 @@ theorem out_facts (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
       rcases hr with hr | hr
       · exact .inl hr
       · exact .inr (.inl hr))
-    rw [hcut, Nat.shiftRight_zero] at hap
+    rw [hL] at hap
     exact apart_sub hap (by omega) (by rw [hout]; omega)
+
+/-- An uncut tree's block's leaves fit its nodes' buffer. -/
+theorem leaves_fit (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hcut : st.cut = 0) {n : Nat}
+    (hfn : first + n ≤ st.numLeaves) : first + n ≤ (2 * st.numLeaves) >>> st.cut - 1 := by
+  obtain ⟨-, ⟨K, hK, -⟩, -⟩ := apre_b h
+  have : 1 ≤ st.numLeaves := hK ▸ Nat.one_le_two_pow
+  rw [hcut, Nat.shiftRight_zero]; omega
 
 end
 
@@ -388,7 +392,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     have := (apre_flags h).1
     omega
   have hn0 : 0 < (g 20).toNat := by rw [hpow]; exact Nat.two_pow_pos _
-  obtain ⟨hout, hnwO, hO, hapO, hoffO, hapC⟩ := out_facts h hcut hn0 hfn
+  obtain ⟨hout, hnwO, hO, hapO, hoffO, hapC⟩ := out_facts h hn0 (leaves_fit h hcut hfn)
   generalize hout' : np + BitVec.ofNat 64 (32 * first) = out at hout hnwO hO hapO hoffO hapC
   -- memory after the walk to the call
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eU_ww

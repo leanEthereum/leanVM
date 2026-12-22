@@ -135,6 +135,19 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 omit [Kraken.Labels] in
+/-- The scratch's halves' bytes, by address: from offset `96` to `16480` of the frame. -/
+theorem bufs_range (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {x y : BitVec 64} (hb : Bufs m0 x y) {n : Nat}
+    (hn8 : n ≤ 8192) {a : BitVec 64} (ha : InRange x n a) :
+    (rspOf m0).toNat - fsz + 96 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - fsz + 16480 := by
+  have f96 := frameAt_toNat hrt hS (o := 96) (by decide)
+  have f82 := frameAt_toNat hrt hS (o := 8288) (by decide)
+  have := (stack_facts hrt).2
+  have h88 : (rspOf m0).toNat - fsz ≤ (rspOf m0).toNat - 16528 := Nat.sub_le_sub_left (by decide) _
+  rcases hb with ⟨rfl, -⟩ | ⟨rfl, -⟩
+  · rw [inRange_iff (by rw [f96]; omega), f96] at ha; omega
+  · rw [inRange_iff (by rw [f82]; omega), f82] at ha; omega
+
+omit [Kraken.Labels] in
 /-- **The scratch's halves**: buffers of a callee, `8192` bytes each, apart. -/
 theorem bufs_facts (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {x y : BitVec 64}
@@ -418,6 +431,71 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [ClimbAt, hmdef] at hcl
     rw [Nat.mul_div_cancel_left _ (by decide)] at hout
     exact level_hashMany hcl hme hfe hout
+
+/-- **The climb's next level**: from `cK` after level `t`, below the cut, to `cI` with level `t + 1`. -/
+theorem cI_next (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {kc t : Nat} {g : Nat → BitVec 64} {s0 s : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
+    (hm : Match (cK.envAt k g s0.data) wK.S0 s.data)
+    (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = true)
+    (hpc : s.pc = Host.addrOf (k + cI.i)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s)
+      s := by
+  have hrt := apre_rt h
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  obtain ⟨hPH, htc, h43, h42, h44, hbufs, hclimb⟩ := hA.p
+  have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
+  have hb0' : (cK.envAt k g s0.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8) := by
+    rw [hreg]; rfl
+  have hso := hm.sameOutside_within hA.wf eI_ww
+  have hk1 : Kept s0.data.dmem s.data.dmem := hm.kept_ro hA.wf
+  have h88 : (rspOf m0).toNat - fsz ≤ (rspOf m0).toNat - 88 := Nat.sub_le_sub_left (by decide) _
+  have hS88 : 88 ≤ S := Nat.le_trans (by decide) hS
+  -- the levels left
+  have hsub : (BinOp.apply .sub .W64 (g 43) (BitVec.ofNat 64 1)).toNat = st.cut - (t + 1) := by
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    rw [h43]; have := (apre_flags h).1; omega
+  have htc' : t + 1 < st.cut := by
+    simp only [SBool.eval, Sym.eval] at hc
+    change (!CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 43) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = true at hc
+    rw [eq_apply, hsub, BitVec.toNat_ofNat] at hc
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hc
+    omega
+  have hσ : ∀ j, j ≤ 37 → gOf σI (cK.envAt k g s0.data) j = g j := fun j hj => by
+    unfold gOf sv
+    rw [show σI.lookup j = none by
+      simp only [σI, List.lookup]
+      repeat' (rw [show (j == _) = false by simp; omega])]
+    rfl
+  refine .done _ ⟨_, hA.nextF (B := cI) hm hpc (k0 := 18) (σ := σI) (p := 3) (lim := limF) eI_ok
+    (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eI_cov h)) .inr) ?_⟩
+  have hsc : SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) := hso.mono fun a ha => by
+    have := inLim_frame (n := 96) hrt hS hb0' ha
+    exact frame_scratch_of hrt hS this.1 (by have := this.2; omega)
+  have hP := hPH.of_eq hσ
+  refine ⟨⟨PB.of_same h (by simp) (by simp) hP.1 hsc hk1 ((df_leaf hm).trans hPH.1.2.2.1) fun _ _ => rfl, hP.2⟩,
+    htc', ?_, ?_, ?_, ?_⟩
+  · show (BinOp.apply .sub .W64 (g 43) (BitVec.ofNat 64 1)).toNat = _
+    exact hsub
+  · show (g 42).toNat = (gOf σI (cK.envAt k g s0.data) 23).toNat >>> (t + 1)
+    rw [hσ 23 (by omega)]; exact h42
+  · exact hbufs.swap
+  · show ClimbAt st first xs (gOf σI (cK.envAt k g s0.data) 23).toNat kc (t + 1) s.data.dmem (g 39)
+    rw [hσ 23 (by omega)]
+    obtain ⟨-, -, -, hsh, hbl, ⟨hc0, -⟩, -⟩ := hPH.1
+    obtain ⟨q, hcq, hcutq, hq8, hfq⟩ := chunk_shape hsh hbl hc0 (apre_flags h).1 kc
+    have hm1 : (g 23).toNat >>> (t + 1) ≤ 128 := by
+      rw [Nat.shiftRight_eq_div_pow, hcq, Nat.pow_div (by omega) (by decide)]
+      exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega)) (show 2 ^ 7 ≤ 128 by decide)
+    refine hclimb.of_agree fun i hi u hu => hso _ fun ha => ?_
+    have h1 := inLim_frame (n := 96) hrt hS hb0' ha
+    have h2 := bufs_range hrt hS hbufs.swap (n := 32 * ((g 23).toNat >>> (t + 1))) (by omega)
+      (inRange_add (a := g 39) (show 32 * i + u < 32 * ((g 23).toNat >>> (t + 1)) by omega) (by omega))
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
+    omega
 
 end
 
