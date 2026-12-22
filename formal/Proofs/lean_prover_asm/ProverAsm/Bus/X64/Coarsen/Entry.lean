@@ -90,7 +90,7 @@ theorem entry_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
   · simp only [rs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     refine ⟨⟨by unfold NoWrap; rw [hlo96]; omega, fun i hi => ?_, fun i hi => ?_⟩,
       ⟨hnwr, hmap, fun i hi => (res_mine hpre hi).not_out hpre⟩,
-      ⟨hnwg, GotAt.mapped hgot hml, fun i hi => (got_mine hpre hml hi).not_out hpre⟩⟩
+      ⟨hnwg, GotAt.mapped hgot hml, fun i hi => (got_mine hpre (by decide) hi).1.not_out hpre⟩⟩
     · exact (frame_ok hpre hS (by rw [hfr i hi]; omega) (by rw [hfr i hi]; omega)).1
     · exact (frame_ok hpre hS (by rw [hfr i hi]; omega) (by rw [hfr i hi]; omega)).2.2
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
@@ -110,8 +110,7 @@ theorem entry_at (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
     At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) entry (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hdf, -, -, -, -, -, hgot, -⟩ := pre_parts hpre
-  have hgot' : GotAt m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] ["malloc"] :=
-    hgot.symbols (by simp [coarsenGot])
+  have hgot' : GotAt m0 S [(reg m0 .rdi, 24)] ["malloc"] := hgot
   exact At2.entry2 (entry_wf hpre hS)
     (entryGot_words (rest := [(5, 24)]) (syms := ["malloc"]) (ret := 0)
       (fun _ hl _ hi => hgot'.byte hl hi))

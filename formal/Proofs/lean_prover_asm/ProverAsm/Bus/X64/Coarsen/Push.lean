@@ -106,10 +106,15 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 96), (2, 0, 16)]) (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hrt' : RtAt rt σ0 m0 σ st'.data := hrt.frame hso fun a ha => by
+  have hrt' : RtAt rt σ0 m0 σ st'.data := hrt.frame hso hk (fun a ha => by
     rcases hw ha with ⟨h1, h2⟩ | ⟨i, hi, rfl⟩
     · exact frame_not_own hpre hS hrt h1 (by omega)
-    · exact (hslot.2.2 i hi).2
+    · exact (hslot.2.2 i hi).2) fun l hl i hi ha => by
+    have hg := (got_mine hpre hl hi).1
+    rcases hw ha with ⟨h1, h2⟩ | ⟨i', hi', he⟩
+    · exact hg.2.2 (frame_stack hpre hS h1 (by omega))
+    · rw [he] at hg
+      exact (hslot.2.2 i' hi').1.elim hg.2.1 hg.not_unm
   have w28 := usize_leaf (off := 0) (v := .var 28) hm hb2 (by decide) (by decide +kernel)
   have w29 := usize_leaf (off := 8) (v := .var 29) hm hb2 (by decide) (by decide +kernel)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h32, ← hlen] at w28

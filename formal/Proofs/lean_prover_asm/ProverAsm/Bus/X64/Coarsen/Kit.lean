@@ -4,14 +4,15 @@ public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Runtime.X64.GotSlots
 
 /-!
 # Lemmas a cut proof of a prover function shares
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, and the
 runtime's state along a function that allocates (`RtAt`, `NewBlk`). The same lemmas are in
-`ProverAsm.Bus.X64.LayoutOf.Bytecode` (lane A's `layout_of` proof, not yet building on this base);
-both should move to one shared module.
+`ProverAsm.Bus.X64.LayoutOf.Bytecode`; both should move to one shared module.
 -/
 
 namespace ProverAsm.Bus.X64.Coarsen
@@ -110,6 +111,24 @@ theorem UsizeAt.of_eq {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d 
     rw [he i hl]
     exact h.2 i hi⟩
 
+/-- A byte of a word, as a digit in base `256`. -/
+theorem byteOf_ofNat {v : Nat} (hv : v < 2 ^ 64) (i : Nat) :
+    byteOf (BitVec.ofNat 64 v) i = UInt8.ofNat (v / 256 ^ i) := by
+  unfold byteOf
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, Nat.pow_mul]
+
+/-- A `usize` is the 8-byte word of its value. -/
+theorem wordAt_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    WordAt d a 8 n :=
+  wordAt_of_digits h.1 fun i hi => by rw [bytes_of_usizeAt h i hi, byteOf_ofNat h.1]
+
+/-- An 8-byte word below `2^64` is a `usize`. -/
+theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d a 8 n)
+    (hn : n < 2 ^ 64) : UsizeAt d a n := by
+  have := usizeAt_of_bytes (d := d) (a := a) (x := BitVec.ofNat 64 n) fun i hi => by
+    rw [WordAt.get? h hi, byteOf_ofNat hn]
+  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
+
 /-- A word of a region the leaf's writes give. -/
 theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
@@ -123,10 +142,12 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 
 /-! ## The runtime along a function -/
 
-/-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory, which is what
-it owned at the entry or was not data memory then. -/
-def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ d.dmem ∧ LiveApart σ ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+/-- The runtime at `σ` in `d`: its invariant; its live blocks apart from its memory and from each
+other, and mapped, and its GOT slots in place; its memory what it owned at the entry or was not data
+memory then. -/
+def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop :=
+  rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
 /-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
 runtime's at the entry or not data memory then, and not the runtime's now. -/
@@ -138,10 +159,13 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
 
 variable {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
-/-- `RtAt` across writes the runtime does not own. -/
-theorem RtAt.frame (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ a, R a → ¬σ.own a) : RtAt rt σ0 m0 σ d' :=
-  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha, h.2.1, h.2.2⟩
+/-- `RtAt` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
+theorem RtAt.frame [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ0 m0 σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
+    ⟨LibcWitness.LiveApart.kept h.2.1.1 hk,
+      LibcWitness.GotSlots.frame h.2.1.2 fun l hl i hi => hs _ (hg l hl i hi)⟩, h.2.2⟩
 
 /-- `NewBlk` across writes that keep data memory. -/
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)

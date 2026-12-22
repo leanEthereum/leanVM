@@ -118,7 +118,7 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_⟩, hkl,
+  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, hkl,
     ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre hS h))
@@ -148,7 +148,6 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CoarsenPost rt S σ0 ones m0 st.data) ∨
     AtStop st
 
-omit [Host] in
 /-- The runtime owns no byte the function only reads. -/
 theorem mine_not_own {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
@@ -215,11 +214,17 @@ theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrRes lim = true)
     (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine hrt.frame (hm.sameOutside_within hA.wf hw) fun a ha => ?_
-  rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-  · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
-    exact frame_not_own hpre hS hrt (by omega) (by omega)
-  · exact mine_not_own hrt (res_mine' hpre h)
+  refine hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+    fun l hsym i hi ha => ?_
+  · rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
+    · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
+      exact frame_not_own hpre hS hrt (by omega) (by omega)
+    · exact mine_not_own hrt (res_mine' hpre h)
+  · obtain ⟨hg, hgr⟩ := got_mine hpre hsym hi
+    rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
+    · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
+      exact hg.2.2 (frame_stack hpre hS (by omega) (by omega))
+    · exact hgr h
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf (hm : Match (c.envAt k g st.data) Sy st'.data) : st'.data.df = st.data.df :=

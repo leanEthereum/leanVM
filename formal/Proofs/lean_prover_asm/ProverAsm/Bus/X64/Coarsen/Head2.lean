@@ -29,26 +29,31 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
   {m0 : MachineData}
 
-/-- A byte the function owns at the entry: one it only reads, or its stack. -/
-def Wr (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  Mine σ0 S m0 a ∨ scratchRet m0 S a
+/-- A byte the function writes: the result's, or its stack's. -/
+def Wr (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (reg m0 .rdi) 24 a ∨ scratchRet m0 S a
 
-theorem Wr.ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Wr σ0 S m0 a) :
+theorem Wr.ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : Wr S m0 a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a :=
-  h.elim (fun h => ⟨h.1, h.2.1⟩) (stack_ok hpre)
+  h.elim (fun h => ⟨(res_mine' hpre h).1, (res_mine' hpre h).2.1⟩) (stack_ok hpre)
+
+/-- No byte the function writes is a GOT slot's. -/
+theorem Wr.not_got (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+    (hi : i < 8) : ¬Wr S m0 (gotAddr l + BitVec.ofNat 64 i) := fun h =>
+  h.elim (got_mine hpre hl hi).2 (got_mine hpre hl hi).1.2.2
 
 /-- **The `Vec` across writes to the function's own bytes.** -/
 theorem VecInv.frame (hpre : CoarsenPre rt S σ0 ones m0) {j cp pp : Nat} {g : Nat → BitVec 64}
     {d d' : MachineData} (hv : VecInv rt σ0 m0 ones j cp pp g d) {R : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ a, R a → Wr σ0 S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
+    (hR : ∀ a, R a → Wr S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
   have hno : ∀ a, R a → ¬σ.own a := fun a ha ho => by
     obtain ⟨hm, hn⟩ := (hR a ha).ok hpre
     rcases hrt.2.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-  refine ⟨σ, hrt.frame hso hno, hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
+  refine ⟨σ, hrt.frame hso hk hno fun l hl i hi h => Wr.not_got hpre hl hi (hR _ h), hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
     hlen, hle, hcap, h0, h8⟩
   obtain ⟨hm, hn⟩ := (hR _ ha).ok hpre
   rcases (hnb.2.2 i (by rw [hlen] at hi; omega)).1 with h | h
@@ -60,12 +65,12 @@ theorem wr_of_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
     (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true)
-    {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) : Wr σ0 S m0 a := by
+    {a : BitVec 64} (h : InLim (c.envAt k g st.data) lim a) : Wr S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rcases inLim_fr hpre hS hA hrs0 hrs1 hl h with h | h
   · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
     exact .inr (frame_stack hpre hS (by omega) (by omega))
-  · exact .inl (res_mine' hpre h)
+  · exact .inl h
 
 /-- **The runs left**: the next run's address is the end's only after the last run. -/
 theorem pos_eq (hpre : CoarsenPre rt S σ0 ones m0) {j : Nat} (hj : j ≤ ones.length)
@@ -110,7 +115,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (len := (g 26).toNat) e3 ((df_leaf hm).trans hdf)
       (exit_frame hpre hS hA rfl rfl (by decide +kernel) e4) hrt
       (fun b hb => by rw [hl]; exact List.mem_cons_of_mem _ hb) w0 w8 w16
-      (by rw [← hlen, hout]) hle (by omega) h0 (by omega) (hout ▸ hr)
+      (by rw [← hlen, hout]) hle (by omega) h0 h8.1 (hout ▸ hr)
       (owned_of_newBlk hpre hnb (by rw [hl]; exact List.mem_cons_self))⟩))
   · -- a run left
     have hne : g 20 ≠ g 19 := by
