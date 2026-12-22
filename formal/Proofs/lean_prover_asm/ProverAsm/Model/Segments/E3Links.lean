@@ -1,0 +1,594 @@
+module
+
+public import ProverAsm.Model.Segments.E1
+public import ProverAsm.Model.Segments.E3
+
+/-!
+# E3's links and later cells (Group L of `STEP.md`, E3-discharge)
+
+The hypotheses of `mergeRel_of_merge` on links, events and the overlay, from a segment's walk.
+
+A segment that did not give up entered no other segment's cell (`over` gives up on one), and a
+`link` event leaves each of its ends the segment's own or entered and not unwritten (`derefCell`
+pushes the event, then writes or links both ends). `SegMem.Trace` is that, kept by every
+operation (`trace_preserves`), so at the walk's end (`segWalk_trace`).
+-/
+
+namespace ProverAsm.Model.Segments
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Model.Execute (WalkState Plan Run Mem Cell CellState GPowTable LawfulGPowTable
+  MemRel Preserves walkStepM_pres)
+
+@[expose] public section
+
+namespace SegMem
+
+variable {T : Type}
+
+/-- A cell at an end of a `link` event: the segment's own, or entered and not unwritten. -/
+def LinkEnd (s : SegMem T) (k : Nat) : Prop :=
+  s.own k = true ∨ ((s.seg.overlay k).isSome ∧ (s.view k).state ≠ .unwritten)
+
+/-- **What a segment that did not give up did**: it entered no other segment's cell, and a
+`link` event's ends are its own or entered and not unwritten. -/
+def Trace (s : SegMem T) : Prop :=
+  s.seg.abandoned = true ∨ ((∀ k, (s.seg.overlay k).isSome → s.foreign k = false) ∧
+    ∀ a b, Event.link a b ∈ s.seg.events.toList → s.LinkEnd a ∧ s.LinkEnd b)
+
+/-- `t` is `s` after operations that push no `link` event: `abandoned` only rises, the own
+ranges, the next frame and `parLo` stay, entered cells stay entered, a cell entered anew is not
+another segment's unless `t` gave up, and a cell that was not unwritten stays so. -/
+structure TrGrows (s t : SegMem T) : Prop where
+  ab : s.seg.abandoned = true → t.seg.abandoned = true
+  own : t.seg.own = s.seg.own
+  next : t.seg.next = s.seg.next
+  parLo : t.seg.parLo = s.seg.parLo
+  keys : ∀ k, (s.seg.overlay k).isSome → (t.seg.overlay k).isSome
+  newKeys : ∀ k, (t.seg.overlay k).isSome →
+    (s.seg.overlay k).isSome ∨ t.foreign k = false ∨ t.seg.abandoned = true
+  views : ∀ k, (s.view k).state ≠ .unwritten → (t.view k).state ≠ .unwritten
+  links : ∀ a b, Event.link a b ∈ t.seg.events.toList → Event.link a b ∈ s.seg.events.toList
+
+namespace TrGrows
+
+variable {s t u : SegMem T}
+
+theorem refl (s : SegMem T) : TrGrows s s :=
+  ⟨id, rfl, rfl, rfl, fun _ h ↦ h, fun _ h ↦ .inl h, fun _ h ↦ h, fun _ _ h ↦ h⟩
+
+theorem own_eq (h : TrGrows s t) (k : Nat) : t.own k = s.own k := by
+  simp only [SegMem.own, h.own]
+
+theorem foreign_eq (h : TrGrows s t) (k : Nat) : t.foreign k = s.foreign k := by
+  simp only [SegMem.foreign, h.next, h.parLo]
+
+theorem trans (h : TrGrows s t) (h' : TrGrows t u) : TrGrows s u where
+  ab := h'.ab ∘ h.ab
+  own := h'.own.trans h.own
+  next := h'.next.trans h.next
+  parLo := h'.parLo.trans h.parLo
+  keys k hk := h'.keys k (h.keys k hk)
+  newKeys k hk := by
+    rcases h'.newKeys k hk with hk | hf | ha
+    · rcases h.newKeys k hk with hs | hf | ha
+      · exact .inl hs
+      · exact .inr (.inl ((h'.foreign_eq k).trans hf))
+      · exact .inr (.inr (h'.ab ha))
+    · exact .inr (.inl hf)
+    · exact .inr (.inr ha)
+  views k hk := h'.views k (h.views k hk)
+  links a b hl := h.links a b (h'.links a b hl)
+
+/-- The trace is kept. -/
+theorem trace (h : TrGrows s t) (hs : s.Trace) : t.Trace := by
+  by_cases hab : t.seg.abandoned = true
+  · exact .inl hab
+  rcases hs with hs | ⟨hk, hl⟩
+  · exact absurd (h.ab hs) hab
+  have hend : ∀ k, s.LinkEnd k → t.LinkEnd k := by
+    rintro k (ho | ⟨he, hv⟩)
+    · exact .inl ((h.own_eq k).trans ho)
+    · exact .inr ⟨h.keys k he, h.views k hv⟩
+  refine .inr ⟨fun k he ↦ ?_, fun a b hab' ↦ ?_⟩
+  · rcases h.newKeys k he with hs | hf | ha
+    · exact (h.foreign_eq k).trans (hk k hs)
+    · exact hf
+    · exact absurd ha hab
+  · obtain ⟨ha, hb⟩ := hl a b (h.links a b hab')
+    exact ⟨hend a ha, hend b hb⟩
+
+/-- Growth with the same entered cells and no new event. -/
+theorem mk' (hab : s.seg.abandoned = true → t.seg.abandoned = true) (hown : t.seg.own = s.seg.own)
+    (hnext : t.seg.next = s.seg.next) (hpar : t.seg.parLo = s.seg.parLo)
+    (hkeys : ∀ k, (t.seg.overlay k).isSome = (s.seg.overlay k).isSome)
+    (hviews : ∀ k, (s.view k).state ≠ .unwritten → (t.view k).state ≠ .unwritten)
+    (hev : t.seg.events = s.seg.events) : TrGrows s t where
+  ab := hab
+  own := hown
+  next := hnext
+  parLo := hpar
+  keys k h := (hkeys k).trans h
+  newKeys k h := .inl ((hkeys k).symm.trans h)
+  views := hviews
+  links _ _ h := hev ▸ h
+
+end TrGrows
+
+open TrGrows
+
+theorem abandon_tr (s : SegMem T) : TrGrows s s.abandon :=
+  mk' (fun _ ↦ rfl) rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+theorem event_tr (s : SegMem T) {e : Event} (he : ∀ a b, e ≠ .link a b) :
+    TrGrows s (s.event e) where
+  ab := id
+  own := rfl
+  next := rfl
+  parLo := rfl
+  keys _ h := h
+  newKeys _ h := .inl h
+  views _ h := h
+  links a b h := by
+    simp only [event, Array.toList_push, List.mem_append, List.mem_singleton] at h
+    rcases h with h | h
+    · exact h
+    · exact absurd h.symm (he a b)
+
+theorem ensure_tr (s : SegMem T) (c : Nat) : TrGrows s (s.ensure c) :=
+  mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+theorem row_tr (s : SegMem T) (t : Nat) : TrGrows s (s.row t) :=
+  mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+theorem over_tr (s : SegMem T) (c : Nat) : TrGrows s (s.over c).2 := by
+  have hv := over_view s c
+  rw [over_eq] at hv ⊢
+  cases hf : s.foreign c <;> cases ho : s.seg.overlay c <;>
+    simp only [hf, ho, Bool.false_eq_true, ↓reduceIte] at hv ⊢
+  all_goals try first
+    | exact mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+    | exact mk' (fun _ ↦ rfl) rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+  · refine ⟨id, rfl, rfl, rfl, fun k h ↦ ?_, fun k h ↦ ?_, fun k h ↦ hv ▸ h, fun _ _ h ↦ h⟩
+    · simp only [setAt]; split <;> simp_all
+    · by_cases hk : k = c
+      · subst hk; exact .inr (.inl hf)
+      · simp only [setAt, hk, ↓reduceIte] at h; exact .inl h
+  · refine ⟨fun _ ↦ rfl, rfl, rfl, rfl, fun k h ↦ ?_, fun k _ ↦ .inr (.inr rfl), fun k h ↦ hv ▸ h,
+      fun _ _ h ↦ h⟩
+    simp only [setAt]; split <;> simp_all
+
+theorem slot_tr (s : SegMem T) (c : Nat) : TrGrows s (s.slot c).2 := by
+  unfold slot; split
+  · exact refl s
+  · exact over_tr s c
+
+theorem setSlot_tr (s : SegMem T) (c : Nat) (x : Cell)
+    (he : s.own c = true ∨ (s.seg.overlay c).isSome)
+    (hx : (s.view c).state ≠ .unwritten → x.state ≠ .unwritten) : TrGrows s (s.setSlot c x) := by
+  have hv := setSlot_view x he
+  refine mk' ?_ ?_ ?_ ?_ (fun k ↦ ?_) (fun k h ↦ ?_) ?_
+  · unfold setSlot; split <;> exact id
+  · unfold setSlot; split <;> rfl
+  · unfold setSlot; split <;> rfl
+  · unfold setSlot; split <;> rfl
+  · unfold setSlot; split
+    · rfl
+    · simp only [setAt]; split
+      · subst_vars; simp
+      · rfl
+  · rw [hv]; simp only [setAt]; split
+    · subst_vars; exact hx h
+    · exact h
+  · unfold setSlot; split <;> rfl
+
+theorem observe_tr (s : SegMem T) (c : Nat) : TrGrows s (s.observe c).2 := by
+  unfold observe
+  have h1 := slot_tr s c
+  generalize s.slot c = pp at h1 ⊢
+  obtain ⟨x, s1⟩ := pp
+  refine h1.trans ?_
+  dsimp only
+  have hu : ∀ c', TrGrows s1 (s1.event (.unwritten c')) := fun _ ↦ event_tr _ (by
+    intro a b h; cases h)
+  split <;> first
+    | exact refl _
+    | exact abandon_tr _
+    | exact hu _
+    | (split <;> first | exact abandon_tr _ | exact hu _)
+
+theorem store_tr (s : SegMem T) (c : Nat) (v : E) : TrGrows s (s.store c v).2 := by
+  rw [store_eq]
+  split
+  · exact (slot_tr s c).trans (abandon_tr _)
+  · dsimp only
+    have h2 := (slot_tr s c).trans (setSlot_tr (s.slot c).2 c
+      { s.view c with word := v, state := .written } (slot_entered s c) (fun _ h ↦ by cases h))
+    split
+    · exact h2.trans (event_tr _ (by intro a b h; cases h))
+    · exact h2
+
+theorem spreadTo_tr (v : E) : ∀ (ps todo : List Nat) (s : SegMem T),
+    TrGrows s (spreadTo v ps (todo, s)).2
+  | [], _, s => refl s
+  | p :: ps, todo, s => by
+    rw [spreadTo_cons]
+    exact (store_tr s p v).trans (spreadTo_tr v ps _ _)
+
+theorem clearLinks_tr (s : SegMem T) (c : Nat) : TrGrows s (s.clearLinks c) :=
+  mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+theorem spreadLoop_tr (v : E) : ∀ (n : Nat) (todo : List Nat) (s : SegMem T),
+    TrGrows s (spreadLoop v n todo s)
+  | 0, _, s => refl s
+  | _ + 1, [], s => refl s
+  | n + 1, c :: todo, s => by
+    rw [spreadLoop_cons]
+    exact (clearLinks_tr s c).trans ((spreadTo_tr v _ _ _).trans (spreadLoop_tr v n _ _))
+
+theorem linkTo_tr (s : SegMem T) (x y : Nat) : TrGrows s (s.linkTo x y) := by
+  unfold linkTo
+  dsimp only
+  refine (ensure_tr s x).trans ?_
+  generalize s.ensure x = s1
+  have h1 := slot_tr s1 x
+  have he := slot_entered s1 x
+  generalize s1.slot x = pp at h1 he ⊢
+  obtain ⟨cx, s2⟩ := pp
+  dsimp only at h1 he ⊢
+  refine h1.trans ?_
+  have h3 : TrGrows s2
+      (if cx.state = .unwritten then s2.setSlot x { cx with state := .linked } else s2) := by
+    split
+    · exact setSlot_tr _ _ _ he (fun _ h ↦ by cases h)
+    · exact refl _
+  refine h3.trans ?_
+  exact mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+/-- After `linkTo x`, `x` is not unwritten. -/
+theorem linkTo_end (s : SegMem T) (x y : Nat) : ((s.linkTo x y).view x).state ≠ .unwritten := by
+  unfold linkTo
+  dsimp only
+  have hf := slot_fst (s.ensure x) x
+  have hv := slot_view (s.ensure x) x
+  have he := slot_entered (s.ensure x) x
+  generalize (s.ensure x).slot x = pp at hf hv he ⊢
+  obtain ⟨cx, s2⟩ := pp
+  dsimp only at hf hv he ⊢
+  split
+  · rename_i hu
+    show ((s2.setSlot x { cx with state := .linked }).view x).state ≠ _
+    rw [setSlot_view _ he]
+    simp [setAt]
+  · rename_i hu
+    show (s2.view x).state ≠ _
+    rw [hv]
+    rw [hf] at hu
+    exact hu
+
+theorem link_tr (s : SegMem T) (a b : Nat) : TrGrows s (s.link a b) :=
+  (linkTo_tr s a b).trans (linkTo_tr _ b a)
+
+theorem put_tr (s : SegMem T) (c : Nat) (v : E) : TrGrows s (s.put c v) := by
+  unfold put
+  dsimp only
+  refine (ensure_tr s c).trans ?_
+  have h := store_tr (s.ensure c) c v
+  generalize (s.ensure c).store c v = r at h ⊢
+  obtain ⟨l, s2⟩ := r
+  dsimp only at h ⊢
+  split
+  · exact h.trans (spreadLoop_tr _ _ _ _)
+  · exact h
+
+/-- After a `put` of `c`, `c` is not unwritten, unless the segment gave up. -/
+theorem put_end (s : SegMem T) (c : Nat) (v : E) :
+    (s.put c v).seg.abandoned = true ∨ ((s.put c v).view c).state ≠ .unwritten := by
+  unfold put
+  dsimp only
+  have h1 : ((s.ensure c).store c v).2.seg.abandoned = true ∨
+      (((s.ensure c).store c v).2.view c).state ≠ .unwritten := by
+    rw [store_eq]
+    split
+    · exact .inl rfl
+    · right
+      dsimp only
+      have he := slot_entered (s.ensure c) c
+      have hv : ((((s.ensure c).slot c).2.setSlot c
+          { (s.ensure c).view c with word := v, state := .written }).view c).state =
+            .written := by
+        rw [setSlot_view _ he]; simp [setAt]
+      split
+      · show ((SegMem.event _ _).view c).state ≠ _
+        rw [view_event, hv]; nofun
+      · rw [hv]; nofun
+  generalize (s.ensure c).store c v = r at h1 ⊢
+  obtain ⟨l, s2⟩ := r
+  dsimp only at h1 ⊢
+  split
+  · have h := spreadLoop_tr v (max s2.seg.used s2.mem.used + 1) [c] s2
+    rcases h1 with h1 | h1
+    · exact .inl (h.ab h1)
+    · exact .inr (h.views c h1)
+  · exact h1
+
+theorem bump_tr (s : SegMem T) (c : Nat) : TrGrows s (s.bump c).2 := by
+  unfold bump
+  dsimp only
+  refine (ensure_tr s c).trans ?_
+  generalize s.ensure c = s1
+  have h1 := slot_tr s1 c
+  have he := slot_entered s1 c
+  have hf := slot_fst s1 c
+  have hv := slot_view s1 c
+  generalize s1.slot c = pp at h1 he hf hv ⊢
+  obtain ⟨x, s2⟩ := pp
+  dsimp only at h1 he hf hv ⊢
+  have h2 := h1.trans (setSlot_tr s2 c { x with count := x.count + 1 } he
+    (fun h ↦ by rw [hv, ← hf] at h; exact h))
+  refine h2.trans ?_
+  split <;> exact mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+theorem read_tr (s : SegMem T) (c : Nat) : TrGrows s (s.read c).2.2 := by
+  unfold read
+  dsimp only
+  refine (ensure_tr s c).trans ?_
+  generalize s.ensure c = s1
+  have h1 := slot_tr s1 c
+  generalize s1.slot c = pp at h1 ⊢
+  obtain ⟨x, s2⟩ := pp
+  dsimp only at h1 ⊢
+  refine h1.trans ?_
+  have h2 : TrGrows s2 (if x.state ≠ .written then s2.abandon else s2) := by
+    split
+    · exact abandon_tr _
+    · exact refl _
+  exact h2.trans (bump_tr _ _)
+
+theorem LinkEnd.mono {s t : SegMem T} (h : TrGrows s t) {k : Nat} (hk : s.LinkEnd k) :
+    t.LinkEnd k := by
+  rcases hk with ho | ⟨he, hv⟩
+  · exact .inl ((h.own_eq k).trans ho)
+  · exact .inr ⟨h.keys k he, h.views k hv⟩
+
+/-- **`derefCell` keeps the trace**: the `link` event it pushes is followed by a write or a link
+of both its ends. -/
+theorem derefCell_trace (s : SegMem T) (a b : Nat) (hs : s.Trace) : (s.derefCell a b).Trace := by
+  rw [derefCell_eq]
+  generalize hs0 : (if !(s.own a && s.own b) then s.event (.link a b) else s) = s0
+  have h0ov : s0.seg.overlay = s.seg.overlay := by rw [← hs0]; split <;> rfl
+  have h0own : s0.seg.own = s.seg.own := by rw [← hs0]; split <;> rfl
+  have h0view : s0.view = s.view := by rw [← hs0]; split <;> rfl
+  have h0ab : s0.seg.abandoned = s.seg.abandoned := by rw [← hs0]; split <;> rfl
+  have h0for : ∀ k, s0.foreign k = s.foreign k := by
+    intro k; rw [← hs0]; split <;> rfl
+  have h0ev : ∀ x y, Event.link x y ∈ s0.seg.events.toList →
+      Event.link x y ∈ s.seg.events.toList ∨ (x = a ∧ y = b) := by
+    intro x y h
+    rw [← hs0] at h
+    split at h
+    · simp only [event, Array.toList_push, List.mem_append, List.mem_singleton,
+        Event.link.injEq] at h
+      exact h
+    · exact .inl h
+  have h0end : ∀ k, s.LinkEnd k → s0.LinkEnd k := by
+    rintro k (ho | ⟨he, hv⟩)
+    · exact .inl (by simp only [SegMem.own, h0own] at ho ⊢; exact ho)
+    · exact .inr ⟨by rw [h0ov]; exact he, by rw [h0view]; exact hv⟩
+  have h0o : ∀ k, s0.own k = s.own k := by intro k; simp only [SegMem.own, h0own]
+  beta_reduce
+  have hT1 := slot_tr s0 a
+  have he1 := slot_entered s0 a
+  have hf1 := slot_fst s0 a
+  have hv1 := slot_view s0 a
+  generalize s0.slot a = p1 at hT1 he1 hf1 hv1 ⊢
+  obtain ⟨c2, s1⟩ := p1
+  dsimp only at hT1 he1 hf1 hv1 ⊢
+  have hT2 := slot_tr s1 b
+  have he2 := slot_entered s1 b
+  have hf2 := slot_fst s1 b
+  have hv2 := slot_view s1 b
+  generalize s1.slot b = p2 at hT2 he2 hf2 hv2 ⊢
+  obtain ⟨c3, s2⟩ := p2
+  dsimp only at hT2 he2 hf2 hv2 ⊢
+  have hT02 := hT1.trans hT2
+  have hown2 : ∀ k, s2.own k = s.own k := fun k ↦ (hT02.own_eq k).trans (h0o k)
+  have hentA : s.own a = false → (s2.seg.overlay a).isSome := by
+    intro ho
+    rcases he1 with h | h
+    · rw [hT1.own_eq, h0o, ho] at h; cases h
+    · exact hT2.keys a h
+  have hentB : s.own b = false → (s2.seg.overlay b).isSome := by
+    intro ho
+    rcases he2 with h | h
+    · rw [hT2.own_eq, hT1.own_eq, h0o, ho] at h; cases h
+    · exact h
+  -- An end the segment wrote or linked stays so; an own end is an end.
+  have hend : ∀ r k, TrGrows s2 r → (s.own k = false → (s2.seg.overlay k).isSome) →
+      (s.own k = false → (r.view k).state ≠ .unwritten) → r.LinkEnd k := by
+    intro r k hT he hv
+    cases ho : s.own k
+    · exact .inr ⟨hT.keys k (he ho), hv ho⟩
+    · exact .inl ((hT.own_eq k).trans ((hown2 k).trans ho))
+  have fin : ∀ r, TrGrows s2 r → (r.seg.abandoned = true ∨ (r.LinkEnd a ∧ r.LinkEnd b)) →
+      r.Trace := by
+    intro r hT hE
+    have hT0 := hT02.trans hT
+    by_cases hab : r.seg.abandoned = true
+    · exact .inl hab
+    have hsab : s.seg.abandoned ≠ true := fun h ↦ hab (hT0.ab (h0ab ▸ h))
+    obtain ⟨hk, hl⟩ := hs.resolve_left hsab
+    obtain ⟨hEa, hEb⟩ := hE.resolve_left hab
+    refine .inr ⟨fun k he ↦ ?_, fun x y hxy ↦ ?_⟩
+    · rcases hT0.newKeys k he with h | h | h
+      · rw [h0ov] at h
+        rw [hT0.foreign_eq, h0for]; exact hk k h
+      · exact h
+      · exact absurd h hab
+    · rcases h0ev x y (hT0.links x y hxy) with h | ⟨rfl, rfl⟩
+      · obtain ⟨h1, h2⟩ := hl x y h
+        exact ⟨LinkEnd.mono hT0 (h0end x h1), LinkEnd.mono hT0 (h0end y h2)⟩
+      · exact ⟨hEa, hEb⟩
+  have hva : (c2.state ≠ .unwritten) → (s2.view a).state ≠ .unwritten := fun h ↦
+    hT2.views a (by rw [hv1, ← hf1]; exact h)
+  have hvb : (c3.state ≠ .unwritten) → (s2.view b).state ≠ .unwritten := fun h ↦ by
+    rw [hv2, ← hf2]; exact h
+  split
+  · rename_i h2
+    have hT := put_tr s2 b c2.word
+    refine fin _ hT ?_
+    rcases put_end s2 b c2.word with h | h
+    · exact .inl h
+    · exact .inr ⟨hend _ a hT hentA fun _ ↦ hT.views a (hva (by rw [h2]; nofun)),
+        hend _ b hT hentB fun _ ↦ h⟩
+  · split
+    · rename_i _ h3
+      have hT := put_tr s2 a c3.word
+      refine fin _ hT ?_
+      rcases put_end s2 a c3.word with h | h
+      · exact .inl h
+      · exact .inr ⟨hend _ a hT hentA fun _ ↦ h,
+          hend _ b hT hentB fun _ ↦ hT.views b (hvb (by rw [h3]; nofun))⟩
+    · have hT := link_tr s2 a b
+      refine fin _ hT (.inr ⟨hend _ a hT hentA fun _ ↦ (linkTo_tr _ b a).views a (linkTo_end s2 a b),
+        hend _ b hT hentB fun _ ↦ linkTo_end _ b a⟩)
+
+variable [GPowTable T] [SharedGPowTable T]
+
+theorem gNote_tr (s : SegMem T) (k : Nat) : TrGrows s (s.gNote k) := by
+  unfold gNote; split
+  · exact mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+  · exact abandon_tr s
+
+omit [GPowTable T] in
+theorem gGrow_tr (s : SegMem T) (k : Nat) : TrGrows s (s.gGrow k) := by
+  unfold gGrow; split
+  · exact refl s
+  · exact abandon_tr s
+
+theorem gPow_tr (s : SegMem T) (k : Nat) : TrGrows s (s.gPow k).2 := by
+  unfold gPow; split
+  · exact refl s
+  · exact abandon_tr s
+
+omit [GPowTable T] in
+theorem gLogBelow_tr (s : SegMem T) (x : K) (b : Nat) : TrGrows s (s.gLogBelow x b).2 := by
+  unfold gLogBelow
+  split
+  · exact refl s
+  · split
+    · exact refl s
+    · exact mk' id rfl rfl rfl (fun _ ↦ rfl) (fun _ h ↦ h) rfl
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- `derefCell` keeps the own ranges, the next frame and `parLo`. -/
+theorem derefCell_frozen (s : SegMem T) (a b : Nat) :
+    (s.derefCell a b).seg.own = s.seg.own ∧ (s.derefCell a b).seg.next = s.seg.next ∧
+      (s.derefCell a b).seg.parLo = s.seg.parLo := by
+  rw [derefCell_eq]
+  generalize hs0 : (if !(s.own a && s.own b) then s.event (.link a b) else s) = s0
+  have h0 : s0.seg.own = s.seg.own ∧ s0.seg.next = s.seg.next ∧ s0.seg.parLo = s.seg.parLo := by
+    rw [← hs0]; split <;> exact ⟨rfl, rfl, rfl⟩
+  beta_reduce
+  have hT1 := slot_tr s0 a
+  generalize s0.slot a = p1 at hT1 ⊢
+  obtain ⟨c2, s1⟩ := p1
+  have hT2 := slot_tr s1 b
+  generalize s1.slot b = p2 at hT2 ⊢
+  obtain ⟨c3, s2⟩ := p2
+  dsimp only at hT1 hT2 ⊢
+  have hT : ∀ r, TrGrows s2 r → r.seg.own = s.seg.own ∧ r.seg.next = s.seg.next ∧
+      r.seg.parLo = s.seg.parLo := fun r h ↦
+    let h' := (hT1.trans hT2).trans h
+    ⟨h'.own.trans h0.1, h'.next.trans h0.2.1, h'.parLo.trans h0.2.2⟩
+  split
+  · exact hT _ (put_tr _ _ _)
+  · split
+    · exact hT _ (put_tr _ _ _)
+    · exact hT _ (link_tr _ _ _)
+
+/-- **Every segment operation keeps `parLo`.** -/
+theorem parLo_preserves (P : Nat) : Preserves (M := SegMem T) fun s ↦ s.seg.parLo = P where
+  ensure s c h := (ensure_tr s c).parLo.trans h
+  written s c h := by
+    show (match s.observe c with | (x, s) => (x.state == CellState.written, s)).2.seg.parLo = P
+    have := (observe_tr s c).parLo.trans h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  get s c h := by
+    show (match s.observe c with | (x, s) => (x.word, s)).2.seg.parLo = P
+    have := (observe_tr s c).parLo.trans h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  read s c h := (read_tr s c).parLo.trans h
+  put s c v m' h e := by cases e; exact (put_tr s c v).parLo.trans h
+  bump s c h := (bump_tr s c).parLo.trans h
+  derefCell s a b m' h e := by cases e; exact (derefCell_frozen s a b).2.2.trans h
+  row s t h := (row_tr s t).parLo.trans h
+  gNote s k h := (gNote_tr s k).parLo.trans h
+  gGrow s k h := (gGrow_tr s k).parLo.trans h
+  gPow s k h := (gPow_tr s k).parLo.trans h
+  gLogBelow s x b h := (gLogBelow_tr s x b).parLo.trans h
+
+/-- **Every segment operation keeps the trace.** -/
+theorem trace_preserves : Preserves (M := SegMem T) Trace where
+  ensure s c h := (ensure_tr s c).trace h
+  written s c h := by
+    show Trace (match s.observe c with | (x, s) => (x.state == CellState.written, s)).2
+    have := (observe_tr s c).trace h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  get s c h := by
+    show Trace (match s.observe c with | (x, s) => (x.word, s)).2
+    have := (observe_tr s c).trace h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  read s c h := (read_tr s c).trace h
+  put s c v m' h e := by cases e; exact (put_tr s c v).trace h
+  bump s c h := (bump_tr s c).trace h
+  derefCell s a b m' h e := by cases e; exact derefCell_trace s a b h
+  row s t h := (row_tr s t).trace h
+  gNote s k h := (gNote_tr s k).trace h
+  gGrow s k h := (gGrow_tr s k).trace h
+  gPow s k h := (gPow_tr s k).trace h
+  gLogBelow s x b h := (gLogBelow_tr s x b).trace h
+
+end SegMem
+
+variable {T : Type} [GPowTable T] [SharedGPowTable T]
+
+/-- A predicate every segment operation keeps holds at a walk's end. -/
+theorem segWalk_pres {P : SegMem T → Prop} (hP : Preserves (M := SegMem T) P) {plan : Plan}
+    {stop : Stop} {x y : WalkState T × SegOut} {b : Bool}
+    (h : Walk (segInterp (T := T) plan) stop x (.ok (b, y))) (hx : P (toSegMem x)) :
+    P (toSegMem y) := by
+  generalize hr : (Except.ok (b, y) : Except Execute.ExecError (Bool × (WalkState T × SegOut))) = r
+    at h
+  induction h with
+  | halt => cases hr; exact hx
+  | fault => cases hr
+  | stopped => cases hr; exact hx
+  | fail => cases hr
+  | next _ _ hst _ ih =>
+    obtain ⟨y', hw, hz, -⟩ := segStep_eq hst
+    exact ih (hz ▸ walkStepM_pres hP hx hw) hr
+
+/-- **A segment's walk keeps the trace.** -/
+theorem segWalk_trace {plan : Plan} {stop : Stop} {x y : WalkState T × SegOut} {b : Bool}
+    (h : Walk (segInterp (T := T) plan) stop x (.ok (b, y))) (hx : (toSegMem x).Trace) :
+    (toSegMem y).Trace :=
+  segWalk_pres SegMem.trace_preserves h hx
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- A segment starts with the trace: it entered nothing and has no events. -/
+theorem segInit_trace (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) :
+    (toSegMem (segInit s p bs c)).Trace :=
+  .inr ⟨fun _ h ↦ (by cases h), fun _ _ h ↦ (by cases h)⟩
+
+end
+
+end ProverAsm.Model.Segments
