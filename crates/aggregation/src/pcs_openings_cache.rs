@@ -26,7 +26,7 @@ const SEED: u64 = 0x1EA2_9C50_0000_0000;
 
 /// An opening of `2^n` words and its claim, loaded from the cache, or proved and cached.
 ///
-/// The words are `2^n` words of the generator of [`SEED`], in order, and the point is the next `n` elements of `E`,
+/// The words are `2^n` words of a generator seeded from `n`, in order, and the point is the next `n` elements of `E`,
 /// each of three words, its coefficient of `1` first.
 ///
 /// Proving dispatches on the prover's thread pool: do not call this from a task of the pool.
