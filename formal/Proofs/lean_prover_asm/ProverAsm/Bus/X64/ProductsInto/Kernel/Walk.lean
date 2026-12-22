@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Cuts
-public import ProverAsm.Bus.X64.ProductsInto.Kernel.Reduce
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Norm
 public import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Bus.ProductsIntoClosure0
 public meta import Elf.X64.Sym.WalkCmd
@@ -45,6 +45,31 @@ def redsOut : List (Nat × Nat × List Sym × Nat) :=
   redsOf 0 92 68 ++ redsOf 4 96 72 ++ redsOf 8 100 104 ++ redsOf 12 108 76 ++ redsOf 16 112 80 ++
     redsOf 20 84 88
 
+/-- `a·b`'s ghosts, limb `m` of half `h`. -/
+def abG (h m : Nat) : Nat := 20 + 4 * (3 * h + m)
+
+/-- `c·d`'s ghosts, limb `m` of half `h`. -/
+def cdG (h m : Nat) : Nat := [44, 48, 52, 56, 64, 60].getD (3 * h + m) 0
+
+/-- Limb `m` of lane `i` of half `h` of the operand at region `r`. -/
+def ld (r h i m : Nat) : Sym := .load r (96 * h + 32 * m + 8 * i) 8
+
+/-- The unreduced vectors: ghosts from, coefficient, half, odd lanes. -/
+def vecsQ1 : List (Nat × Nat × Nat × Bool) :=
+  [(68, 0, 0, true), (72, 1, 0, true), (76, 2, 1, false), (80, 0, 1, true), (84, 1, 1, true),
+    (88, 2, 1, true), (92, 0, 0, false), (96, 1, 0, false), (100, 2, 0, false), (104, 2, 0, true),
+    (108, 0, 1, false), (112, 1, 1, false)]
+
+def vecsQ2 : List (Nat × Nat × Nat × Bool) :=
+  [(68, 0, 0, true), (72, 0, 1, false), (76, 0, 1, true), (80, 1, 1, true), (84, 2, 1, false),
+    (88, 2, 1, true), (92, 0, 0, false), (96, 1, 0, false), (100, 1, 0, true), (104, 2, 0, false),
+    (108, 2, 0, true), (112, 1, 1, false)]
+
+def vecsQ3 : List (Nat × Nat × Nat × Bool) :=
+  [(92, 0, 0, false), (68, 0, 0, true), (96, 1, 0, false), (72, 1, 0, true), (100, 2, 0, false),
+    (104, 2, 0, true), (108, 0, 1, false), (76, 0, 1, true), (112, 1, 1, false), (80, 1, 1, true),
+    (84, 2, 1, false), (88, 2, 1, true)]
+
 end
 
 set_option Elab.async false
@@ -67,6 +92,14 @@ theorem okP2Q3 : edgeOk2 (σOf wP2.S0 q3) p2 q3 7 wP2.S0 [(0, 0, 392)] = true :=
 theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) redsP1 = true := by decide +kernel
 theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) redsP2 = true := by decide +kernel
 theorem redOut : redOk (wordIn wQ3.S0 1) redsOut = true := by decide +kernel
+
+theorem prodQ1 : prodOk (fun g => List.lookup g (σOf wE.S0 q1)) vecsQ1 (ld 2) (ld 3) = true := by
+  decide +kernel
+theorem prodQ2 : prodOk (fun g => List.lookup g (σOf wP1.S0 q2)) vecsQ2 (ld 4) (ld 5) = true := by
+  decide +kernel
+theorem prodQ3 : prodOk (fun g => List.lookup g (σOf wP2.S0 q3)) vecsQ3
+    (fun h i m => .var (abG h m + i)) (fun h i m => .var (cdG h m + i)) = true := by
+  decide +kernel
 
 theorem okQ3 : exitOk 392 q3.toCut wQ3.S0 (.var 16) [(0, 0, 392), (1, 0, 192)] = true := by decide +kernel
 
