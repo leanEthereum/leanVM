@@ -162,7 +162,7 @@ theorem q9_out : q9.exit = .fall ∧ q9.out.reg .rsp = some (.ptr 0 16) ∧
 
 theorem q10_out : q10.exit = .call ProverAsm.Runtime.mleEval ∧ q10.out.reg .rsi = some (.reg .r14) ∧
     q10.out.reg .rdi = some (.ptr 0 32) ∧ q10.out.reg .rsp = some (.ptr 0 8) ∧
-    q10.out.reg .r12 = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
+    q10.out.reg .r12 = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧ q10.out.reg .r15 = some (.ptr 0 32) ∧
     keepsAll q10.out [.rdx, .rbx, .rbp, .r13, .r14] = true ∧
     q10.out.mem = [⟨0, 8, 8, .retAddr⟩, ⟨0, 24, 8, .vreg .mm0 1⟩, ⟨0, 16, 8, .vreg .mm0 0⟩] := by
   decide +kernel
