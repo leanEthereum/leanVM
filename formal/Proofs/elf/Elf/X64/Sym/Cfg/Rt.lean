@@ -27,7 +27,7 @@ open ProverAsm.Runtime
 /-- **A call into the runtime is a `CallEff`.** `hown`, `hscr` and `hG` put the runtime's memory, the
 scratch stack and the gift in the outer memory or where the entry had no data memory; the caller's
 regions are data memory before the call and apart from all three (`hmapped`, `happ`). -/
-theorem CallEff.of_rtpost {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+theorem CallEff.of_rtpost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
     {d1 d2 m0 : MachineData} {E : Env} {Out : BitVec 64 → Prop} {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
     (hpost : RtPost rt S σ σ' G d1 d2) (hk0 : Kept m0.dmem d1.dmem)
