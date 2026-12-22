@@ -32,6 +32,11 @@ set_option Elab.async false
 /-- The table's address. -/
 abbrev tblAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI308_0").toBitVec
 
+/-- The table's word `i` at the entry. -/
+def tblWord [Kraken.Labels] (m0 : MachineData) (i : Nat) : BitVec 64 :=
+  BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map fun j =>
+    (m0.dmem.get? (tblAddr + BitVec.ofNat 64 (8 * i + j))).getD 0))
+
 /-- The stack below the frame: `At2`'s outer memory. -/
 def Out (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) a
@@ -413,6 +418,31 @@ theorem tbl_parts (hpre : PIPre S cur m0) :
   simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
   exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
 
+/-- The table is not memory the function may change. -/
+theorem tbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
+    ¬W S cur m0 (tblAddr + BitVec.ofNat 64 i) := by
+  obtain ⟨htn, hta, -, -⟩ := tbl_parts hpre
+  have hsf := stack_facts hpre
+  unfold NoWrap at htn
+  unfold Apart at hta
+  rw [rsp_sub_toNat hpre le_rfl] at hta
+  have ht : (tblAddr + BitVec.ofNat 64 i).toNat = tblAddr.toNat + i := toNat_add_ofNat _ _ (by omega)
+  rintro (hw | hw)
+  · rw [scratch_iff hpre, ht] at hw; omega
+  · exact (tbl_facts hpre).2 _ ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr (by rw [ht]; omega)⟩
+      ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, hw⟩
+
+/-- A walk's load of the table's word `i` is the entry's. -/
+theorem load_tbl (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) {env : Sym.Env}
+    (h0 : env.mem0 = d.dmem) (hb : env.base 2 = tblAddr) {i : Nat} (hi : i < 4) :
+    env.load 2 (8 * i) 8 = tblWord m0 i := by
+  unfold Sym.Env.load tblWord
+  rw [h0, hb]
+  congr 2
+  apply List.map_congr_left
+  intro j hj
+  rw [List.mem_range] at hj
+  rw [hM _ (tbl_not_W hpre (by omega))]
 
 end
 
@@ -556,12 +586,14 @@ structure Po [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Na
   rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
 
 /-- At `t`: row `i` (ghost 27) of the tail, its output's address (ghost 28), the outputs' end
-(ghost 29); the rows before it and the vertical part's written. -/
+(ghost 29), the table's words in YMM0 (ghosts 30 to 33); the rows before it and the vertical
+part's written. -/
 structure Pt [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   row : (g 27).toNat ≤ cur.length / 4
   r9 : g 28 = reg m0 .rdx + BitVec.ofNat 64 (24 * (g 27).toNat)
   rbx : g 29 = reg m0 .rdx + BitVec.ofNat 64 (24 * (cur.length / 4))
+  tbl : ∀ i < 4, g (30 + i) = tblWord m0 i
   rows : RowsOk cur m0 (fun j => j < (g 27).toNat ∨ j < 16 * (cur.length / 64)) d.dmem
 
 /-! ## Cuts from `f` on -/

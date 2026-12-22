@@ -29,8 +29,8 @@ calls), `t` (325, the tail's head), `b` (331, the tail's body).
 Ghosts: the fixed ones (2, 3, 4, 5 the entry's RCX, RDX, RSI, RDI); 18 the GOT slot, 19 the
 table's address; 20 the local area's base, 21 the return slot's; 22 the block, 23 R14 in the
 vertical loop, 24 the block's inputs, 25 the blocks, 26 the block's outputs; 27 the tail's row,
-28 its output's address, 29 the outputs' end, 30 to 33 the table's words in YMM0, 34 the row's
-tuple.
+28 its output's address, 29 the outputs' end, 30 to 33 the table's words in YMM0 (ghosts, since an
+edge cannot carry a load), 34 four times the row in the body, 35 the row's tuple.
 -/
 
 namespace ProverAsm.Bus.X64.ProductsInto
@@ -157,9 +157,8 @@ def k2 : Cut2 where
   dirty := dirtyB ++ [(5, 0, 384)]
   ret := 92
 
-/-- `.LCPI308_0` in YMM0. -/
-def tblV : List (RegMm × List Sym) :=
-  [(.mm0, [.load 2 0 8, .load 2 8 8, .load 2 16 8, .load 2 24 8])]
+/-- `.LCPI308_0` in YMM0: its words, ghosts 30 to 33. -/
+def tblV : List (RegMm × List Sym) := [(.mm0, [.var 30, .var 31, .var 32, .var 33])]
 
 /-- The tail's head (directive 325): R11 the row (ghost 27), R9 its output's address (ghost 28),
 RBX the outputs' end (ghost 29). -/
@@ -180,22 +179,22 @@ def t : Cut2 where
 /-- `3 · x`, as `leaq (x, x, 2)` computes it. -/
 def m3 (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
 
-/-- The address of the row's element `4i + e` (RDI `4i`, ghost 30) as the body computes it. -/
+/-- The address of the row's element `4i + e` (RDI `4i`, ghost 34) as the body computes it. -/
 def elemAt (x : Sym) : Sym := .bin .add .W64 (.var 5) (.bin .mul .W64 (m3 x) (.lit 8))
 
-/-- The tail's body (directive 331): RDI four times the row (ghost 30), the row's inputs (region 5,
-ghost 31) and its output (region 6, ghost 28). -/
+/-- The tail's body (directive 331): RDI four times the row (ghost 34), the row's inputs (region 5,
+ghost 35) and its output (region 6, ghost 28). -/
 def b : Cut2 where
   i := 331
-  rs := baseRs ++ [(31, 96), (28, 24)]
+  rs := baseRs ++ [(35, 96), (28, 24)]
   regs := [(.rsp, .ptr 3 0), (.rbp, .ptr 0 40), (.rbx, .var 29), (.r9, .ptr 6 0), (.r11, .var 27),
-    (.r14, .var 5), (.rsi, .var 4), (.r8, .lit 12297829382473034411), (.rdi, .var 30),
+    (.r14, .var 5), (.rsi, .var 4), (.r8, .lit 12297829382473034411), (.rdi, .var 34),
     (.rdx, .var 2)]
   vregs := tblV
   words := pushW ++ gotW ++ localW
   labels := labs
-  aliases := [(.ptr 3 (-8), 4, 0), (elemAt (.var 30), 5, 0),
-    (elemAt (.bin .add .W64 (.var 30) (.lit 2)), 5, 48), (elemAt (.bin .add .W64 (.var 30) (.lit 3)), 5, 72)]
+  aliases := [(.ptr 3 (-8), 4, 0), (elemAt (.var 34), 5, 0),
+    (elemAt (.bin .add .W64 (.var 34) (.lit 2)), 5, 48), (elemAt (.bin .add .W64 (.var 34) (.lit 3)), 5, 72)]
   bounds := alignB
   ro := [1, 2, 5]
   born := [3, 4]
