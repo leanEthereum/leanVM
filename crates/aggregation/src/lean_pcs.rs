@@ -38,18 +38,14 @@ impl PcsLevel {
     }
 }
 
-/// The depth of the cap a level's paths are walked into, which leaves the walked part whole windows, one at least.
-/// The more queries a level has, the deeper the cap they reach most of: paths that part inside the cap are not
-/// hashed there twice. The least depth is 5 at level 0, 4 at level 1 and 2 later, or 2 in a tree too shallow.
-fn cap_depth(level: usize, depth: usize) -> usize {
-    let preferred = [5, 4].get(level).copied().unwrap_or(2);
-    let least = if depth >= preferred + QUERY_WINDOW_BITS {
-        preferred
-    } else {
-        2
-    };
-    assert!(depth >= least + QUERY_WINDOW_BITS, "a path walks a window at least");
-    least + (depth - least) % QUERY_WINDOW_BITS
+/// The least depth of a cap.
+const CAP_MIN: usize = 2;
+
+/// The depth of the cap a level's paths are walked into: the least that leaves the walked part whole windows, one
+/// at least. A path is hashed only up to where it meets an earlier one, so a deeper cap saves no hash.
+fn cap_depth(depth: usize) -> usize {
+    assert!(depth >= CAP_MIN + QUERY_WINDOW_BITS, "a path walks a window at least");
+    CAP_MIN + (depth - CAP_MIN) % QUERY_WINDOW_BITS
 }
 
 /// The sizes of an opening, `n` from [`MIN_VARIABLES`] to [`MAX_VARIABLES`].
@@ -75,7 +71,7 @@ pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
                 folds: config.folds[level],
                 mu,
                 depth,
-                cap: cap_depth(level, depth),
+                cap: cap_depth(depth),
             }
         })
         .collect()
@@ -123,9 +119,11 @@ const TIE_SAME: usize = 2;
 const TIE_LEVEL: usize = 3;
 
 /// One level's Merkle witness, as the guest walks it (`pcs_tree`): the cap's nodes from the root, zero where no
-/// query reaches, and the flags below the root's of those the queries reach; then every query, in the
-/// order of its position and then of its index, with its path's tie to the one before, its row and its siblings
-/// below the cap.
+/// query reaches, and the flags below the root's of those the queries reach; then every query, in the order of its
+/// position and then of its index, with its path's tie to the one before, its row, and its siblings up to the level
+/// where it meets an earlier path: the cap for the first path and for one that parts from the path before inside
+/// the cap, none at the position of the path before, and else the level where the two part, with the owner of
+/// that level, the last earlier path hashed past it, counted in the order the paths are walked.
 fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
     let (cap, walked) = (shape.cap, shape.depth - shape.cap);
     let mut nodes = vec![[0u64; 5]; 2 << cap];
@@ -133,14 +131,18 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
     let mut by_position: Vec<usize> = (0..paths.len()).collect();
     by_position.sort_by_key(|&query| paths[query].leaf_index);
     let mut before: Option<u64> = None;
+    // The last path hashed at each walked level.
+    let mut owners = vec![0; walked];
     let mut queries: SubHints = Vec::new();
-    for query in by_position {
+    for (at, query) in by_position.into_iter().enumerate() {
         let path = &paths[query];
-        let tie = match before.map(|before| (path.leaf_index ^ before).checked_ilog2()) {
-            None => TIE_FIRST,
-            Some(None) => TIE_SAME,
-            Some(Some(parted)) if (parted as usize) < walked => TIE_LEVEL + parted as usize,
-            Some(Some(_)) => TIE_CAP,
+        let parted = before.map(|before| (path.leaf_index ^ before).checked_ilog2().map(|bit| bit as usize));
+        // The tie, and the levels the path is hashed through.
+        let (tie, hashed) = match parted {
+            None => (TIE_FIRST, walked),
+            Some(None) => (TIE_SAME, 0),
+            Some(Some(bit)) if bit < walked => (TIE_LEVEL + walked - 1 - bit, bit),
+            Some(Some(_)) => (TIE_CAP, walked),
         };
         before = Some(path.leaf_index);
         queries.push(("merkle_slots", vec![count(query), count(tie)]));
@@ -154,9 +156,13 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
                 .collect()
         };
         queries.push(("pcs_rows", row));
-        for sibling in &path.siblings[..walked] {
+        if tie >= TIE_LEVEL {
+            queries.push(("pcs_owners", vec![count(owners[hashed])]));
+        }
+        for sibling in &path.siblings[..hashed] {
             queries.push(("pcs_siblings", sibling_cells(lanes(sibling)).to_vec()));
         }
+        owners[..hashed].fill(at);
         let bytes: Vec<u8> = leaf.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut node = shake256_320(&bytes);
         let mut index = (1usize << shape.depth) + path.leaf_index as usize;

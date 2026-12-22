@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "6c6e1e0af724e837cdb21a3ff9927c39c03a98253c9ede666dd9c40d6f74244a"),
+        (14, "4d57efd365e2777954c5b2acd0b26034124ff3b3769680c77afe723bb59240a3"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3671,7 +3671,7 @@ fn pcs_open_accepts_every_size() {
 }
 
 /// The guest refuses an opening of another claim: each value of the claim's record enters a check. An opening of
-/// `2^16` words, and one of `2^20`, whose level 0 walks two windows into a cap of nine levels.
+/// `2^16` words, and one of `2^20`, whose level 0 walks two windows.
 #[test]
 fn pcs_open_refuses_another_claim() {
     let guest = pcs_open_guest();
@@ -3696,7 +3696,8 @@ fn pcs_open_refuses_another_claim() {
 }
 
 /// The guest refuses a changed opening: every scalar of the transcript, and cells of every row, sibling and cap
-/// node the queries reach, the flags of the cap, a query's slot and every other tie of its path.
+/// node the queries reach, the flags of the cap, a query's slot, every other tie of its path and every other owner
+/// of the level it meets an earlier path at.
 #[test]
 fn forged_pcs_opening_hints_are_rejected() {
     use super::lean_pcs::{levels, stream_len};
@@ -3771,6 +3772,19 @@ fn forged_pcs_opening_hints_are_rejected() {
             slots.iter().any(|slot| slot[1] == count(2)) && slots.iter().any(|slot| slot[1] == count(1)),
             "the opening has a repeated position and two paths that part in the cap"
         );
+        // A path that meets an earlier one below the cap names the one path hashed there: no other passes.
+        let owners = entries("pcs_owners");
+        assert!(owners.len() > 12, "paths that part below the cap");
+        for _ in 0..12 {
+            let at = rand::Rng::random_range(&mut rng, 0..owners.len());
+            for owner in 0..40 {
+                if owners[at][0] != count(owner) {
+                    refuses(&format!("the owner {owner} of merge {at}"), &|hints| {
+                        hints.entry_mut("pcs_owners", at)[0] = count(owner);
+                    });
+                }
+            }
+        }
         for _ in 0..12 {
             let at = rand::Rng::random_range(&mut rng, 0..slots.len());
             refuses(&format!("slot {at}'s query"), &|hints| {

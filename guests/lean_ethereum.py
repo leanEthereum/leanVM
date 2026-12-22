@@ -603,18 +603,25 @@ PCS_LV = 10
 PCS_PAD = 31
 PCS_PAD_HI = PCS_PAD * Y_TOWER
 PCS_CLOSE_HI = CLOSE * Y_TOWER
-# A window's run (`shake_window`): QW + 1 blocks of PCS_BLK cells, block r the node entering level r, then, from
-# PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. Block QW is the node above.
+# A window's run (`shake_levels`): a block of PCS_BLK cells a level, block r the node entering level r, then, from
+# PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. The block after the last
+# level's is the node above.
 PCS_BLK = 20
 PCS_SIB = KECCAK_STATE
 PCS_TOP = PCS_BLK * QW
 PCS_RUN = PCS_TOP + KECCAK_STATE
-# A path's record: its windows' runs, then its position's windows and its row's fold.
+# A path's part of a window, its first L levels, 0 < L < QW, is dispatched on 2^L - 2 + the levels' order bits.
+PCS_PART_ARMS = 2 ** QW - 2
+# A path's record: the runs of the windows it hashes, then its position's windows, its row's fold, its leaf's node,
+# and g^(the levels below the cap it does not hash).
 REC_WINS = PCS_WINDOWS
 REC_FOLD = PCS_WINDOWS + 1
-PCS_REC = PCS_WINDOWS + 2
-# A path's tie to the one before it in position order (`pcs_link`): none for the first, two cap leaves, one position,
-# or PCS_TIE_LEVEL + t where the positions part at level t.
+REC_LEAF = PCS_WINDOWS + 2
+REC_REST = PCS_WINDOWS + 3
+PCS_REC = PCS_WINDOWS + 4
+# A path's tie to the one before it in position order (`pcs_path`): none for the first, two cap leaves, one position,
+# or PCS_TIE_LEVEL + d where the positions part d levels below the cap's leaves, at the level whose node above is the
+# first the two paths share.
 PCS_TIE_FIRST = 0
 PCS_TIE_CAP = 1
 PCS_TIE_SAME = 2
@@ -4446,15 +4453,15 @@ def pcs_leaf1(eqw, query):
     return leaf
 
 
-def shake_window(node, k: Const):
-    # QW levels of a path, from the node at `node`, their order bits k's: each hashes its node with its hinted
-    # sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the odd layout,
-    # before its sibling's cells and the padding. A node on the right follows its sibling's cells in the even layout,
-    # its first lane beside the sibling's last. Returns a pointer to the window's run.
-    run = StackBuf(PCS_RUN)
+@inline
+def shake_levels(run, node, k: Const, levels: Const):
+    # The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with
+    # its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the
+    # odd layout, before its sibling's cells and the padding. A node on the right follows its sibling's cells in the
+    # even layout, its first lane beside the sibling's last.
     for j in unroll(0, 3):
         run[j] = node[GEN ** j]
-    for r in unroll(0, QW):
+    for r in unroll(0, levels):
         at = const(PCS_BLK * r)
         sib = const(at + PCS_SIB)
         hint_witness(run[sib:sib + 3], "pcs_siblings")
@@ -4471,19 +4478,45 @@ def shake_window(node, k: Const):
             run[sib + 5] = 0
             run[sib + 6] = 0
             keccak_row([run[sib], run[sib + 2], last + run[at], run[at + 1], run[sib + 3], run[sib + 4], run[sib + 5], run[sib + 6], CLOSE], run[at + PCS_BLK:at + PCS_BLK + KECCAK_STATE], out_odd=1, state=1)
+    return
+
+
+def shake_window(node, k: Const):
+    # A window of a path, QW levels whose order bits are k's. Returns a pointer to its run.
+    run = StackBuf(PCS_RUN)
+    shake_levels(run, node, k, QW)
+    p = addr(run)
+    return p
+
+
+def shake_part(node, a: Const):
+    # A path's part of a window: its first L levels, whose order bits are k's, for a = 2^L - 2 + k. Returns a pointer
+    # to its run.
+    run = StackBuf(PCS_RUN)
+    if const(a // 30 != 0):
+        shake_levels(run, node, a - 30, 5)
+    elif const(a // 14 != 0):
+        shake_levels(run, node, a - 14, 4)
+    elif const(a // 6 != 0):
+        shake_levels(run, node, a - 6, 3)
+    elif const(a // 2 != 0):
+        shake_levels(run, node, a - 2, 2)
+    else:
+        shake_levels(run, node, a, 1)
     p = addr(run)
     return p
 
 
 def pcs_walk(leaf, wins, rec, w: Const):
-    # A path's w windows from its leaf's node, each window's order bits a dispatch; their runs into rec.
+    # A path's first w windows from its leaf's node, each window's order bits a dispatch; their runs into rec.
+    # Returns a pointer to the node above them, the leaf's for none.
     node = leaf
     for i in unroll(0, w):
         window = wins[GEN ** i]
         run = match(log(window), range(0, PCS_WINDOW_ARMS), lambda k: shake_window(node, k))
         rec[GEN ** i] = run
         node = run * GEN ** PCS_TOP
-    return 0
+    return node
 
 
 def pcs_same_digest(n0, n1, n2, s0, s1, s2):
@@ -4497,92 +4530,110 @@ def pcs_same_digest(n0, n1, n2, s0, s1, s2):
     return
 
 
-def pcs_same_window(run, prun):
-    # Two windows' runs hold the same siblings.
-    for r in unroll(0, QW):
-        for j in unroll(0, 3):
-            assert run[GEN ** (PCS_BLK * r + PCS_SIB + j)] == prun[GEN ** (PCS_BLK * r + PCS_SIB + j)]
-    return 0
+@inline
+def pcs_parted(owins, wins, tabs, wi, above: Const, b: Const):
+    # The position of windows `wins` follows that of `owins`, and they part at bit b of window wi = g^i: the same
+    # `above` windows above it, the cap leaf's index the last of them, and the same bits of it above b, which is 0
+    # there and 1 here (`exponent_tables`' split tables). Returns g^(the window's bits above b).
+    for j in unroll(1, above + 1):
+        assert wins[wi * GEN ** j] == owins[wi * GEN ** j]
+    there = tabs * owins[wi]
+    here = tabs * wins[wi]
+    upper = here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)]
+    assert upper == there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
+    return upper
 
 
-def pcs_same(rec, prev, wsel):
-    # The path of rec is at the position of the one before it, prev: its windows, its row's fold, its leaf's node
-    # and its siblings are the other's.
+@inline
+def pcs_reach(leaf, rec, prev, cap, flags, wsel, c: Const):
+    # A path no earlier one meets below the cap: the first of all, c = PCS_TIE_FIRST, with a record before it whose
+    # windows pointer is 0, or one whose cap leaf's index is above that of the path before. It is hashed whole, up
+    # to its cap leaf, no earlier position's: the leaf's flag, which the cap check carries to the root, and its
+    # digest, which the path's top node must be.
+    wins = rec[GEN ** REC_WINS]
+    index = wins[wsel * GEN]
+    if const(c == PCS_TIE_FIRST):
+        assert prev[GEN ** REC_WINS] == 0
+    else:
+        pwins = prev[GEN ** REC_WINS]
+        assert log(pwins[wsel * GEN]) < log(index)
+    top = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_walk(leaf, wins, rec, w + 1))
+    flag = flags * index
+    flag[GEN ** 0] = 1
+    node = cap * index ** 3
+    for j in unroll(0, 3):
+        node[GEN ** j] = top[GEN ** j]
+    rec[GEN ** REC_REST] = GEN ** 0
+    return
+
+
+def pcs_same(leaf, rec, prev, wsel):
+    # A path at the position of the one before it, prev: its windows, its row's fold and its leaf's node are the
+    # other's. It hashes no level.
     wins = rec[GEN ** REC_WINS]
     pwins = prev[GEN ** REC_WINS]
     n_wins = wsel * GEN ** 2
     for xj in mul_range(1, n_wins):
         assert wins[xj] == pwins[xj]
     assert rec[GEN ** REC_FOLD] == prev[GEN ** REC_FOLD]
-    run = rec[GEN ** 0]
-    prun = prev[GEN ** 0]
+    pleaf = prev[GEN ** REC_LEAF]
     for j in unroll(0, 3):
-        assert run[GEN ** j] == prun[GEN ** j]
-    n_runs = wsel * GEN
-    for xj in mul_range(1, n_runs):
-        pcs_same_window(rec[xj], prev[xj])
+        assert leaf[GEN ** j] == pleaf[GEN ** j]
+    rec[GEN ** REC_REST] = (wsel * GEN) ** QW
     return
-
-
-def pcs_tie(rec, prev, tabs, wsel, wi, b: Const):
-    # The path of rec and the one before it, prev, part at bit b of window wi = g^i: the same windows above it, and
-    # the same bits of it above b, which is 0 there and 1 here (`exponent_tables`' split tables). So at that level
-    # each one's node is the other's sibling, and from there up the two paths are one: the same siblings.
-    wins = rec[GEN ** REC_WINS]
-    pwins = prev[GEN ** REC_WINS]
-    above = wsel * GEN / wi
-    upper = wi * GEN
-    for xj in mul_range(1, above):
-        assert wins[upper * xj] == pwins[upper * xj]
-    there = tabs * pwins[wi]
-    here = tabs * wins[wi]
-    here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)] = there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
-    run = rec[wi]
-    prun = prev[wi]
-    at = const(PCS_BLK * b)
-    sib = const(at + PCS_SIB)
-    pcs_same_digest(run[GEN ** at], run[GEN ** (at + 1)], run[GEN ** (at + 2)], prun[GEN ** sib], prun[GEN ** (sib + 2)], prun[GEN ** (sib + 1)])
-    pcs_same_digest(prun[GEN ** at], prun[GEN ** (at + 1)], prun[GEN ** (at + 2)], run[GEN ** sib], run[GEN ** (sib + 2)], run[GEN ** (sib + 1)])
-    for r in unroll(b + 1, QW):
-        for j in unroll(0, 3):
-            assert run[GEN ** (PCS_BLK * r + PCS_SIB + j)] == prun[GEN ** (PCS_BLK * r + PCS_SIB + j)]
-    for xj in mul_range(GEN, above):
-        pcs_same_window(rec[wi * xj], prev[wi * xj])
-    return
-
-
-def pcs_link_at(rec, prev, tabs, cap, flags, wsel, c: Const):
-    # Ties the hashed path of rec to the one before it in position order, prev, by the tie c.
-    if const(c // 2 == 0):
-        # A cap leaf no earlier position reached: its flag, which the cap check carries to the root, and its
-        # digest, which the path's top node must be.
-        wins = rec[GEN ** REC_WINS]
-        index = wins[wsel * GEN]
-        if const(c == PCS_TIE_FIRST):
-            assert prev[GEN ** REC_WINS] == 0
-        else:
-            pwins = prev[GEN ** REC_WINS]
-            assert log(pwins[wsel * GEN]) < log(index)
-        flag = flags * index
-        flag[GEN ** 0] = 1
-        leaf = cap * index ** 3
-        top = rec[wsel] * GEN ** PCS_TOP
-        for j in unroll(0, 3):
-            leaf[GEN ** j] = top[GEN ** j]
-    elif const(c == PCS_TIE_SAME):
-        pcs_same(rec, prev, wsel)
-    else:
-        t = const(c - PCS_TIE_LEVEL)
-        pcs_tie(rec, prev, tabs, wsel, GEN ** (t // QW), t % QW)
-    return 0
 
 
 @inline
-def pcs_link(rec, prev, tie, tabs, cap, flags, wsel):
-    # The tie g^tie is hinted: below PCS_TIE_LEVEL + QW windows, the path's levels.
-    assert log(tie) < log(wsel ** QW * GEN ** (PCS_TIE_LEVEL + QW))
-    linked = match(log(tie), range(0, PCS_TIES), lambda c: pcs_link_at(rec, prev, tabs, cap, flags, wsel, c))
-    return linked
+def pcs_merge(leaf, rec, prev, links, xi, tabs, wsel, d: Const):
+    # A path that parts from the one before it, prev, d levels below the cap's leaves, at bit b of its window `above`
+    # windows below the last: there the path before goes left and this one right, so this one's node at that level
+    # is the sibling of an earlier path's, and from there up the two paths are one. It is hashed up to that node
+    # only, whole windows then the bits below b of the window (`shake_part`). The earlier path whose sibling the
+    # node is, the owner, is hinted: an earlier one, hashed past that level, at a position this one parts from at
+    # the same bit. Its sibling there is this node.
+    above = const(d // QW)
+    b = const(QW - 1 - d % QW)
+    if const(above == 0):
+        wi = wsel
+    else:
+        wi = wsel / GEN ** above
+    wins = rec[GEN ** REC_WINS]
+    upper = pcs_parted(prev[GEN ** REC_WINS], wins, tabs, wi, above + 1, b)
+    owner = hint_witness("pcs_owners")
+    assert log(owner) < log(xi)
+    orec = links * (owner * GEN) ** PCS_REC
+    reach = StackBuf(1)
+    reach[0] = GEN ** d
+    assert log(orec[GEN ** REC_REST]) < log(reach[0] * GEN)
+    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, wi, above + 1, b)
+    node = match(log(wi), range(0, PCS_WINDOWS), lambda w: pcs_walk(leaf, wins, rec, w))
+    if const(b != 0):
+        if const(b + 1 == QW):
+            part = wins[wi] * INV_GEN * INV_GEN
+        else:
+            power = upper
+            for sq in unroll(0, b + 1):
+                power = power * power
+            part = wins[wi] / power * INV_GEN * INV_GEN
+        run = match(log(part), range(0, PCS_PART_ARMS), lambda a: shake_part(node, a))
+        rec[wi] = run
+        node = run * GEN ** (PCS_BLK * b)
+    orun = orec[wi]
+    sib = const(PCS_BLK * b + PCS_SIB)
+    pcs_same_digest(node[GEN ** 0], node[GEN ** 1], node[GEN ** 2], orun[GEN ** sib], orun[GEN ** (sib + 2)], orun[GEN ** (sib + 1)])
+    rec[GEN ** REC_REST] = GEN ** (d + 1)
+    return
+
+
+def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, wsel, c: Const):
+    # A query's path from its leaf's node, by its tie c to the path before it in position order, prev.
+    if const(c // 2 == 0):
+        pcs_reach(leaf, rec, prev, cap, flags, wsel, c)
+    elif const(c == PCS_TIE_SAME):
+        pcs_same(leaf, rec, prev, wsel)
+    else:
+        pcs_merge(leaf, rec, prev, links, xi, tabs, wsel, c - PCS_TIE_LEVEL)
+    return 0
 
 
 def pcs_cap_node(node, kid):
@@ -4613,7 +4664,7 @@ def pcs_cap(cap, flags, nodes_g):
     # A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves: node x's digest at cells 3 x to 3 x + 3 of
     # cap, the root x = 1, and its flag at cell x of flags, all hinted (`pcs_cap_hints`). A flagged node is the hash
     # of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too,
-    # up to the root, which is always hashed. The queries flag the cap leaves they reach (`pcs_link_at`).
+    # up to the root, which is always hashed. The queries flag the cap leaves they reach (`pcs_reach`).
     flags[GEN] = 1
     for xn in mul_range(GEN, nodes_g):
         kids = xn * xn
@@ -4628,12 +4679,13 @@ def pcs_cap(cap, flags, nodes_g):
 
 def pcs_queries(cap, flags, eqw, queries, tabs, n_g, wsel, base: Const):
     # A level's n_g = g^n queries, each opened once (`open_query`), in the order of their positions: its row hashed
-    # (`pcs_leaf0` at level 0, base = 1), walked up its wsel = g^(windows - 1) windows and tied to the path before
-    # it (`pcs_link`). A path's record follows the one before it in links, the first one's a record whose windows
-    # pointer is 0.
+    # (`pcs_leaf0` at level 0, base = 1), then its path, of wsel = g^(windows - 1) windows below the cap, by its
+    # hinted tie g^tie to the path before it (`pcs_path`), below PCS_TIE_LEVEL + QW windows. A path's record
+    # follows the one before it in links, the first one's a record whose windows pointer is 0.
     links = HeapBuf((n_g * GEN) ** PCS_REC)
     links[GEN ** REC_WINS] = 0
     n_last = n_g * INV_GEN
+    ties = wsel ** QW * GEN ** (PCS_TIE_LEVEL + QW)
     for xi in mul_range(1, n_g):
         prev = links * xi ** PCS_REC
         rec = prev * GEN ** PCS_REC
@@ -4642,11 +4694,11 @@ def pcs_queries(cap, flags, eqw, queries, tabs, n_g, wsel, base: Const):
             leaf = pcs_leaf0(eqw, query)
         else:
             leaf = pcs_leaf1(eqw, query)
-        wins = query[GEN ** Q_WINS]
-        rec[GEN ** REC_WINS] = wins
+        rec[GEN ** REC_WINS] = query[GEN ** Q_WINS]
         rec[GEN ** REC_FOLD] = query[GEN ** Q_FOLD]
-        walked = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_walk(leaf, wins, rec, w + 1))
-        linked = pcs_link(rec, prev, tie, tabs, cap, flags, wsel)
+        rec[GEN ** REC_LEAF] = leaf
+        assert log(tie) < log(ties)
+        tied = match(log(tie), range(0, PCS_TIES), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, wsel, c))
     return
 
 
