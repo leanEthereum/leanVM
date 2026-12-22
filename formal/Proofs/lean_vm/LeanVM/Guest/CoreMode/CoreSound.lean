@@ -440,7 +440,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             hx.elim (W1 x) fun ⟨hn, hf⟩ ↦ faw_wrk hok hi hci hAtF hm.le hm.fine hσ0.toHonB hb hn hf
           have hvl : vs.length = retN Cf.fn.body := retIs_len hrN hb
           -- what the semantic contracts give, written
-          have WS : ∀ x, WrittenS Cf.sigOf Cf.H σ0 (Cf.fn.params.map σ0) (pre ++ es) x ∨
+          have WS : ∀ x, WrittenS Cf.sigOf Cf.H rd σ0 (Cf.fn.params.map σ0) (pre ++ es) x ∨
               SemW Cf rd σ0 (pre ++ es) x → WrK s1.mem x := fun x hx ↦
             hx.elim (fun h ↦ W1 x h.writtenC) fun h ↦ (hSm x (semW_quiet hevR h)).mono hm.le
           have hxw1 : Cf.hc = false → ExpW img (expCells K.F.sig) s1.fp := fun hc ↦ by

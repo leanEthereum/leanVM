@@ -78,7 +78,7 @@ theorem straight_semF {rd : Reader} {Cf : CFun} {pre : List Stmt} {vs0 : List V}
       S'.np = args.length ∧ S'.nr = rets.length ∧ ∀ y, ¬ S'.pre rd (args.map σ) y)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hret : ∀ y, S.post rd (Cf.fn.params.map σ ++ vs0.map σ) y →
-      (∃ e ∈ pre.flatMap (slEvs σ), EvWS Cf.sigOf σ e y) ∨
+      (∃ e ∈ pre.flatMap (slEvs σ), EvWS Cf.sigOf rd σ e y) ∨
         ∃ g args rets S', Ev.call g args rets ∈ pre.flatMap (slEvs σ) ∧ Cf.sm g = some S' ∧
           S'.post rd ((args ++ rets).map σ) y) :
     SemF Cf rd σ := by

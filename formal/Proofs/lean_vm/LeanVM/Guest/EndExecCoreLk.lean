@@ -91,7 +91,7 @@ theorem lkF_of {r : Ref} {Cf : CFun} {fp : ℕ} {σ' : Val} {M : E} (hsm : Cf.sm
       ∀ t f, Check.getF Cf.X.ents t = some f → f ≠ Cf.fn.id → ∀ pre args rets es vs S p,
         walk σ' Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs → Cf.sm f = some S → S.lk = some p →
         ∃ h, p.1 = h + 1 ∧ ∀ M', LkAt r.img.read h fp p.2.1 M' → ∀ j < p.2.2,
-          WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') pre ((M' * ofK (addressOfIndex j)).limb 0) ∨
+          WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') pre ((M' * ofK (addressOfIndex j)).limb 0) ∨
             SemW Cf r.img.read σ' pre ((M' * ofK (addressOfIndex j)).limb 0)) :
     LkF r.img Cf fp σ' := by
   -- the own run at `M`, among the heap signature's preconditions
@@ -148,7 +148,7 @@ theorem honF_lk {r : Ref} {Cf : CFun} {fp : ℕ} {σ : Val} {L : ℕ} {fam : Fn 
           ∀ t f, Check.getF Cf.X.ents t = some f → f ≠ Cf.fn.id → ∀ pre args rets es vs S p,
             walk σ' Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs → Cf.sm f = some S →
             S.lk = some p → ∃ h, p.1 = h + 1 ∧ ∀ M', LkAt r.img.read h fp p.2.1 M' → ∀ j < p.2.2,
-              WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') pre ((M' * ofK (addressOfIndex j)).limb 0) ∨
+              WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') pre ((M' * ofK (addressOfIndex j)).limb 0) ∨
                 SemW Cf r.img.read σ' pre ((M' * ofK (addressOfIndex j)).limb 0))) :
     ∃ σ', CoreMode.HonF r.img Cf fp σ' := by
   obtain ⟨L', hL', hLlt, hxp, hpreR, hgle, hgh, hix, hlt, hng, -, hvk, hck, hsk, hmk⟩ := lkGl_spec hgl

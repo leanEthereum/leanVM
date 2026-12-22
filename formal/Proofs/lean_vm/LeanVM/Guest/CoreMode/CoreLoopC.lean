@@ -1814,7 +1814,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
             · have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
               simp only [EvWS, List.append_nil] at hw
               rw [hsigf] at hw
-              exact postSet_of_retAllP hs hPN hR (rdW_img hκ hA'.1) y (.inl hw)
+              exact postSet_of_retAllP hs hPN hR (rdW_img hκ hA'.1) y (hw.imp id .inl)
             · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
               exact absurd hw (no_writes_of_stopL (hcs a ha))
           · -- given by a contract: before the tail call, or the next iteration's return set
