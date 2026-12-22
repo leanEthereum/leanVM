@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Opening.WalkPath
 position's windows and the row's fold in the path's record, then calls
 `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` at the tie `c` the prover hints.
 
-* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsAt`, `NodeAt`
+* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsRun`, `NodeAt`
   and `RunAt`; `WalkRecs`: the records of the paths walked so far;
 * `MeaningPcsSameDigest`: `pcs_same_digest`, a node's cells and a sibling's are one digest;
 * **`MeaningPcsPath c w cd`**: at the `j`-th path, from the records of the paths before it, there
@@ -38,20 +38,27 @@ open LeanPcs
 
 /-! ## A walked path's record -/
 
-/-- **The record of the walked path `p` lies at `rec`**, of a level of `w` windows, its row's fold
-`fold`: the windows of its position, its fold, its leaf's node, the levels it does not hash, and
-for each window it hashes a run from its node there along its siblings of that window. -/
-def PathRecOf (rd : Reader) (w : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
+/-- A position's windows as `decode_query_windows` leaves them at `wins`, `w` below a cap of depth
+`cd` then the cap leaf's index: every word read there is the window's, in the exponent
+(`QueryRecsOk`). -/
+def WinsRun (rd : Reader) (wins : E) (q w cd : ℕ) : Prop :=
+  FrameRun rd wins (w + 1) fun i ↦ gen ^ qwVal (qw * w + cd) cd q i
+
+/-- **The record of the walked path `p` lies at `rec`**, of a level of `w` windows below a cap of
+depth `cd`, its row's fold `fold`: the windows of its position, its fold, its leaf's node, the
+levels it does not hash, and for each window it hashes a run from its node there along its
+siblings of that window. -/
+def PathRecOf (rd : Reader) (w cd : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
   ∃ r : PathRec, PathRecAt rd rec r ∧ r.fold = fold ∧
-    r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsAt rd r.wins p.leafIndex w ∧
+    r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsRun rd r.wins p.leafIndex w cd ∧
     NodeAt rd r.leaf (p.nodes.getD 0 default) ∧
     r.runs.length * qw < p.tie.hashed (qw * w) + qw ∧ p.tie.hashed (qw * w) ≤ r.runs.length * qw ∧
     ∀ i (hi : i < r.runs.length), RunAt rd r.runs[i] (p.nodes.getD (qw * i) default)
       (pathWindow p.leafIndex i) ((p.siblings.drop (qw * i)).take qw)
 
 /-- The records of the paths walked so far lie in `links`, each with its row's fold. -/
-def WalkRecs (rd : Reader) (w : ℕ) (links : E) (ws : List Walked) (folds : List E) : Prop :=
-  ∀ k (hk : k < ws.length), PathRecOf rd w (pathRecPtr links k) ws[k] (folds.getD k 0)
+def WalkRecs (rd : Reader) (w cd : ℕ) (links : E) (ws : List Walked) (folds : List E) : Prop :=
+  ∀ k (hk : k < ws.length), PathRecOf rd w cd (pathRecPtr links k) ws[k] (folds.getD k 0)
 
 /-! ## The roles -/
 
@@ -72,15 +79,15 @@ def MeaningPcsPath (c w cd : ℕ) (rd : Reader) : List E → List E → Prop
   | [leaf, rec, prev, links, xi, tabs, cap, flags], rets => rets = [0] ∧
       ∀ (j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E),
         ws.length = j → xi = gen ^ j → j < ordG → rec = pathRecPtr links j →
-        prev = links * gen ^ (pcsRec * j) → WalkRecs rd w links ws folds →
+        prev = links * gen ^ (pcsRec * j) → WalkRecs rd w cd links ws folds →
         (∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) → q < 2 ^ (qw * w + cd) →
         SplitTabs rd tabs → NodeAt rd leaf (leafDigest row) →
-        LoadHolds rd rec recWins wins → WinsAt rd wins q w → LoadHolds rd rec recFold fold →
+        LoadHolds rd rec recWins wins → WinsRun rd wins q w cd → LoadHolds rd rec recFold fold →
         LoadHolds rd rec recLeaf leaf →
         ∃ p : Walked, p.leafIndex = q ∧ p.leaf = row ∧ p.tie = Tie.ofCode c ∧
           p.Ok treeHash (capLeafAt rd cap) (capLeafFlag rd flags) (qw * w) (qw * w + cd)
             (ws ++ [p]) j ∧
-          PathRecOf rd w rec p fold ∧
+          PathRecOf rd w cd rec p fold ∧
           (p.tie = .same → ∃ k, j = k + 1 ∧ fold = folds.getD k 0)
   | _, _ => False
 
