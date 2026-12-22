@@ -100,6 +100,14 @@ theorem e94 : callOk2 σ94 [(.rax, 38)] [] c64 c94 8 w64.S2 lim0 [cstk] [] = tru
 theorem e94_cov :
     (c64.dirty ++ lim0 ++ [cstk]).all (covered σ94 (exOf [(.rax, 38)] []) c64 c94) = true := by
   heavy_decide
+/-- `w64`'s leaves: RSP at the stops, the point's `malloc` of `24 L` bytes. -/
+theorem w64_ok :
+    w64.S0.reg .rsp = some (.ptr 0 16) ∧ w64.S3.reg .rsp = some (.ptr 0 16) ∧
+    w64.S2.reg .rsp = some (.ptr 0 8) ∧ w64.S2.reg .rdi = some (times24 lenS) ∧
+    writesWithin w64.S2 lim0 = true := by
+  heavy_decide
+/-- `w94`'s stop leaf: RSP. -/
+theorem w94_ok : w94.S1.reg .rsp = some (.ptr 0 16) := by heavy_decide
 theorem e104 : edgeOkF 18 [(39, .var 40)] c94 c104 8 w94.S0 lim0 = true := by heavy_decide
 theorem e104_cov : (c94.dirty ++ lim0).all (covered [(39, .var 40)] [] c94 c104) = true := by
   heavy_decide

@@ -118,7 +118,7 @@ end ProvePre
 /-! ## The call -/
 
 /-- The segment's challenges: `shape.seg_log()`. -/
-def segN (c : Call) : Nat :=
+@[expose] def segN (c : Call) : Nat :=
   (⟨c.w.shape.nLog, c.w.shape.depth⟩ : ProverAsm.Model.KeccakGkr.Shape).segLog
 
 /-- The segment's challenges. -/
@@ -129,7 +129,7 @@ abbrev segment (c : Call) : List LeanVM.Parameters.E :=
 abbrev sp1 (c : Call) : Sponge := (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)).2
 
 /-- The segment's block (pointer ghost `36`, capacity `35`): none for no challenge. -/
-def segBl (c : Call) (g : Nat → BitVec 64) : List Region :=
+@[expose] def segBl (c : Call) (g : Nat → BitVec 64) : List Region :=
   if segN c = 0 then [] else [(g 36, 24 * (g 35).toNat)]
 
 omit [Kraken.Labels] in
@@ -140,18 +140,21 @@ theorem length_sampledN (sp : Sponge) :
     simp only [ProverAsm.Statement.Commit.X64.sampledN, List.length_cons]
     rw [length_sampledN _ n]
 
-/-- **After `sample_vec`** (`c64`): the direction flag clear, `depth` and `n_log`; the run with the
-segment's block, the transcript after `segN c` samples; the segment's `Vec` (ghosts `35` to `37`)
-holding its challenges. -/
-structure P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+/-- **The facts from the segment on**, the run's blocks `bl`: the direction flag clear, `depth`
+and `n_log`; the run, the transcript after the segment's challenges; the segment's `Vec` (ghosts
+`35` to `37`) holding them. -/
+structure PK (c : Call) (bl : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
-  run : Run c (fun _ ↦ False) c.lines (segBl c g) (sp1 c) d
+  run : Run c (fun _ ↦ False) c.lines bl (sp1 c) d
   seg : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At (fun _ ↦ True)) d.dmem
     (g 36).toNat (segment c)
   len : g 37 = BitVec.ofNat 64 (segment c).length
   cap : (segment c).length ≤ (g 35).toNat ∧ (g 35).toNat < 2 ^ 63
+
+/-- **After `sample_vec`** (`c64`): `PK` with the segment's block. -/
+abbrev P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop := PK c (segBl c g) g d
 
 omit [Kraken.Labels] in
 theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64}
