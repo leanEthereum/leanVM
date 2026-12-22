@@ -365,7 +365,8 @@ none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, w
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
 trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live; they, the execution's
 296 bytes and the steps' `Blocks` (`buildReads`), the vtables (`buildVtables`) and the `tls_index`
-(`tlsIndexRegions`), read after the fragment's allocations and dispatches, and `IN_TASK`, which it reads and
+(`tlsIndexRegions`), read after the fragment's allocations and dispatches, the tables and the constants it and its
+callees read (`rod`: the tables, the round constants, `g_powers`' constant), and `IN_TASK`, which it reads and
 writes, pairwise apart, off the stack,
 none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that at `stop`
 the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
@@ -386,8 +387,10 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
+  let rod := tableRegions ts ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
-  let rs := buildReads loc m ++ [(tb + dtpoff, 1)] ++ a.taken ++ tbs ++ vt
+  let rs := buildReads loc m ++ [(tb + dtpoff, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)] ++ buildReads loc m ++
       vt) m ∧

@@ -18,6 +18,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Commit.X64.Keep (word_frameAt inRange_add byteOf_digit)
+open ProverAsm.Statement.Build.X64
 
 @[expose] public section
 
@@ -74,6 +75,44 @@ theorem got_apart (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pro
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hgnw h2
     exact hg _ hl i hi h1
 
+/-- **A `dyn Table` vtable's slot** (`TableVtablesAt`): its bytes, the function's address. -/
+theorem vslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (v : TableVtable)
+    (hv : v ∈ tableVtables) (o : Nat) (f : Label)
+    (hf : (o, f) ∈ [(tableNCommitted, v.nCommitted), (tablePadding, v.padding), (tableFill, v.fill)]) {i : Nat}
+    (hi : i < 8) : m.dmem.get? (addrOf v.vtable + BitVec.ofNat 64 (o + i)) =
+      some (NativeRustcX64.Sym.byteOf (Kraken.Labels.label! f).toBitVec i) := by
+  obtain ⟨hn, hp, hfl⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 v hv
+  have hw : ProverAsm.Runtime.WordAt m.dmem (addrOf v.vtable + BitVec.ofNat 64 o) 8
+      (Kraken.Labels.label! f).toBitVec.toNat := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hf
+    rcases hf with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact hn.1
+    · exact hp.1
+    · exact hfl.1
+  rw [BitVec.ofNat_add, ← BitVec.add_assoc, hw.byte hi, byteOf_digit]
+
+/-- **`GLOBAL_COLUMN_BASES`' words** (`TablesAt`): word `k` at `8 k`. -/
+theorem cslot (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
+    {i : Nat} (hi : i < 8) : m.dmem.get? (addrOf globalColumnBasesLabel + BitVec.ofNat 64 (8 * k + i)) =
+      some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i) := by
+  have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
+      buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
+        tableFillTables ++ keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))
+  have hb := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ht).1
+  have hd : ∀ k < 6, ∀ i < 8, ∀ hj : 8 * k + i < ([6, 21, 36, 44, 59, 73].flatMap
+      LeanVM.Protocol.KeccakHash.wordBytes).length,
+      ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes)[8 * k + i] =
+        NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i := by
+    decide
+  have hl : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
+  have hj : 8 * k + i < ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length := by
+    rw [hl]; omega
+  rw [show addrOf globalColumnBasesLabel = (Kraken.label! globalColumnBasesLabel).toBitVec from rfl, hb _ hj,
+    hd k hk i hi hj]
+
 end
 
 /-! ## The start -/
@@ -90,7 +129,7 @@ an outer memory `Out` apart from the cut's regions, any heap part `H` and facts 
 theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
     (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
-    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hx : LabHyp tb dtpoff m) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + dtpoff) m) p)
     (hP : P (startG (tb + dtpoff) m) m) :
@@ -116,19 +155,29 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (buildRegions (tb + dtpoff) m)[r]? = some (b, n) →
       (r = 0 ∧ b = rspOf m - BitVec.ofNat 64 8 ∧ n = 2896) ∨ (r = 4 ∧ b = tb + dtpoff ∧ n = 1) ∨
         ((r = 1 ∨ r = 2) ∧ (b, n) ∈ buildReads proveBuildLoc m) ∨
-        (r ∈ [3, 5, 6, 7, 8] ∧ ∃ l ∈ "malloc" :: gotS1, b = gotAddr l ∧ n = 8) := by
+        (r ∈ [3, 5, 6, 7, 8] ∧ ∃ l ∈ "malloc" :: gotS1, b = gotAddr l ∧ n = 8) ∨
+        (r ∈ [9, 10, 11, 12, 13, 14, 15, 16, 17] ∧ ∃ q ∈ labR, b = addrOf q.1 ∧ n = q.2.2) := by
     intro r b n hr
     match r, hr with
     | 0, hr => cases hr; exact .inl ⟨rfl, rfl, rfl⟩
     | 1, hr => cases hr; exact .inr (.inr (.inl ⟨.inl rfl, List.mem_cons_self⟩))
     | 2, hr => cases hr; exact .inr (.inr (.inl ⟨.inr rfl, List.mem_cons_of_mem _ List.mem_cons_self⟩))
-    | 3, hr => cases hr; exact .inr (.inr (.inr ⟨by decide, "malloc", by decide, rfl, rfl⟩))
+    | 3, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "malloc", by decide, rfl, rfl⟩)))
     | 4, hr => cases hr; exact .inr (.inl ⟨rfl, rfl, rfl⟩)
-    | 5, hr => cases hr; exact .inr (.inr (.inr ⟨by decide, "free", by decide, rfl, rfl⟩))
-    | 6, hr => cases hr; exact .inr (.inr (.inr ⟨by decide, "syscall", by decide, rfl, rfl⟩))
-    | 7, hr => cases hr; exact .inr (.inr (.inr ⟨by decide, "memset", by decide, rfl, rfl⟩))
-    | 8, hr => cases hr; exact .inr (.inr (.inr ⟨by decide, "memcpy", by decide, rfl, rfl⟩))
-    | _ + 9, hr => cases hr
+    | 5, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "free", by decide, rfl, rfl⟩)))
+    | 6, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "syscall", by decide, rfl, rfl⟩)))
+    | 7, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "memset", by decide, rfl, rfl⟩)))
+    | 8, hr => cases hr; exact .inr (.inr (.inr (.inl ⟨by decide, "memcpy", by decide, rfl, rfl⟩)))
+    | 9, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (topologyLabel, 80, 20), by decide, rfl, rfl⟩)))
+    | 10, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (poolLabel, 81, 12), by decide, rfl, rfl⟩)))
+    | 11, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalPanicCountLabel, 82, 8), by decide, rfl, rfl⟩)))
+    | 12, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (globalColumnBasesLabel, 76, 48), by decide, rfl, rfl⟩)))
+    | 13, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (arithVtableLabel, 71, 56), by decide, rfl, rfl⟩)))
+    | 14, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (setVtableLabel, 72, 56), by decide, rfl, rfl⟩)))
+    | 15, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (derefVtableLabel, 73, 56), by decide, rfl, rfl⟩)))
+    | 16, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (jumpVtableLabel, 74, 56), by decide, rfl, rfl⟩)))
+    | 17, hr => cases hr; exact .inr (.inr (.inr (.inr ⟨by decide, (keccakVtableLabel, 75, 56), by decide, rfl, rfl⟩)))
+    | _ + 18, hr => cases hr
   have hIn : (tb + dtpoff, 1) ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)] :=
     List.mem_append_right _ List.mem_cons_self
   have hsym : ∀ {x y : BitVec 64} {n n' : Nat}, Apart x n y n' → Apart y n' x n := fun h => by
@@ -136,33 +185,43 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   have hwf : (c0.envAt k (startG (tb + dtpoff) m) m).WFRo := by
     refine ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' hro hne hr hr' => ?_⟩
     · rw [c0_env_regions] at hr
-      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hnw0
       · exact (h.read hIn).1.1
       · exact (h.read (List.mem_append_left _ hm)).1.1
       · exact (hgs l hl).2.1
+      · exact (lab_ok h hS hx hq).1
     · rw [c0_env_regions] at hr
-      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hfm i hi
       · exact h.read_mapped hIn i hi
       · exact h.read_mapped (List.mem_append_left _ hm) i hi
       · exact (hgs l hl).1.1 i hi
+      · exact (lab_ok h hS hx hq).2.1 i hi
     · rw [c0_env_regions] at hr hr'
-      have hro : r ∉ [1, 2, 3, 5, 6, 7, 8] := hro
-      rcases hreg r b n hr with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨h12, -⟩ | ⟨h3, -⟩
-      · rcases hreg r' b' n' hr' with ⟨rfl, -⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩
+      have hro : r ∉ ro1 := hro
+      have hpos : ∀ q ∈ labR, 0 < q.2.2 := by decide
+      rcases hreg r b n hr with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨h12, -⟩ | ⟨h3, -⟩ | ⟨h9, -⟩
+      · rcases hreg r' b' n' hr' with ⟨rfl, -⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
         · exact absurd rfl hne
         · exact read_apart h hS hIn
         · exact read_apart h hS (List.mem_append_left _ hm)
         · exact (hgs l hl).2.2
+        · have hl := lab_ok h hS hx hq
+          exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hnw0 hl.1 fun p h1 h2 =>
+            hl.2.2.1 p ⟨_, List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · obtain ⟨hoff, -, hga, -⟩ := h.read hIn
-        rcases hreg r' b' n' hr' with ⟨-, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩
+        rcases hreg r' b' n' hr' with ⟨-, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
         · exact hsym (read_apart h hS hIn)
         · exact absurd rfl hne
         · exact hsym (inTask_apart h hm)
         · exact got_apart h (hgot l hl) (by decide) hoff.1 hga
-      · exact absurd (by rcases h12 with rfl | rfl <;> simp) hro
-      · exact absurd (by simp only [List.mem_cons, List.not_mem_nil, or_false] at h3 ⊢; omega) hro
+        · have hl := lab_ok h hS hx hq
+          exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hoff.1 hl.1 fun p h1 h2 =>
+            hl.2.2.1 p ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
+      · exact absurd (by rcases h12 with rfl | rfl <;> decide) hro
+      · exact absurd (by simp only [ro1, List.mem_cons, List.not_mem_nil, or_false] at h3 ⊢; omega) hro
+      · exact absurd (by simp only [ro1, List.mem_cons, List.not_mem_nil, or_false] at h9 ⊢; omega) hro
   have hb : ∀ r b n, (c0.envAt k (startG (tb + dtpoff) m) m).regions[r]? = some (b, n) →
       (c0.envAt k (startG (tb + dtpoff) m) m).base r = b := fun r b n hr => by
     show (((c0.envAt k (startG (tb + dtpoff) m) m).regions[r]?).map (·.1)).getD 0 = b
@@ -199,7 +258,69 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · have slot : ∀ l ∈ "malloc" :: gotS1, ∀ i < 8, m.dmem.get? (gotAddr l + BitVec.ofNat 64 (0 + i)) =
         some (NativeRustcX64.Sym.byteOf (Kraken.Labels.label! l).toBitVec i) := fun l hl i hi => by
       rw [Nat.zero_add, (hgs l hl).1.byte hi, byteOf_digit]
-    simp only [c0, inW, List.mem_cons, List.not_mem_nil, or_false] at hw
+    have hw' : w ∈ inW := hw
+    rcases List.mem_append.mp hw' with hw | hw
+    swap
+    · simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact cslot h 0 (by decide) hi
+      · exact cslot h 1 (by decide) hi
+      · exact cslot h 2 (by decide) hi
+      · exact cslot h 3 (by decide) hi
+      · exact cslot h 4 (by decide) hi
+      · exact cslot h 5 (by decide) hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 24 arithVtable.nCommitted List.mem_cons_self hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 40 arithVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : arithVtable ∈ tableVtables :=
+          List.mem_cons_self
+        exact vslot h arithVtable hv 48 arithVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 24 setVtable.nCommitted List.mem_cons_self hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 40 setVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : setVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        exact vslot h setVtable hv 48 setVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 24 derefVtable.nCommitted List.mem_cons_self hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 40 derefVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : derefVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        exact vslot h derefVtable hv 48 derefVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 24 jumpVtable.nCommitted List.mem_cons_self hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 40 jumpVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : jumpVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          List.mem_cons_self))))
+        exact vslot h jumpVtable hv 48 jumpVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 24 keccakVtable.nCommitted List.mem_cons_self hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 40 keccakVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+      · have hv : keccakVtable ∈ tableVtables :=
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self)))))
+        exact vslot h keccakVtable hv 48 keccakVtable.fill (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact slot "malloc" (by decide) i hi
     · exact slot "free" (by decide) i hi
@@ -216,15 +337,17 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       exact hin 192 (by omega) i hi
     · exact hin 112 (by omega) i hi
   · simp only [c0, labs1, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl <;> rfl
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · rw [c0_regions] at hr
     have hn : n ≤ 2896 := by
-      rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, hm⟩ | ⟨-, -, -, -, rfl⟩
+      rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, hm⟩ | ⟨-, -, -, -, rfl⟩ | ⟨-, q, hq, -, rfl⟩
       · omega
       · omega
       · simp only [buildReads, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
         omega
       · omega
+      · have := (by decide : ∀ q ∈ labR, q.2.2 ≤ 56) q hq
+        omega
     exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by omega)⟩
 
 end
