@@ -436,7 +436,232 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     stack := fun q hq hs ↦ hpre.stack q (hstk3 q hq) ((hsh3 q).mp hs) }
   refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
     fun st h ↦ .done _ (.inr h)
-  sorry
+  -- Back from `fill_eq_table` in `m4`.
+  set m4 := st4.data with hm4def
+  obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4⟩ := hpost4
+  rw [hrdx3] at hvals4 Ffill
+  have hrsp4' : reg m4 .rsp = F + 8#64 := by
+    rw [show reg m4 .rsp = rspOf m4 from rfl, hrsp4, hrsp3]
+  have hreg34 : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m4 q = reg m3 q :=
+    fun q hq ↦ hsv34.1 q (hcs q hq)
+  have hrbx4 : reg m4 .rbx = reg m0 .rdi :=
+    (hreg34 .rbx (by simp)).trans ((reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep3
+      (by simp)).trans ((hreg12 .rbx (by simp)).trans hregs1.2.2.1))
+  have hr124 : reg m4 .r12 = buf := (hreg34 .r12 (by simp)).trans (hm3.regs _ _ h123)
+  have hr134 : reg m4 .r13 = BitVec.ofNat 64 (2 ^ r.length) :=
+    (hreg34 .r13 (by simp)).trans ((hm3.regs _ _ h133).trans hshl)
+  have k34 : Kept m3.dmem m4.dmem := hsv34.2
+  have k04 : Kept m0.dmem m4.dmem := fun p h ↦ k34 p (k03 p h)
+  -- The stack is shared at no point.
+  have hstkNS : ∀ q, scratchRet m0 S q → ¬ X.Shared lines m3.dmem q := fun q hq hs ↦
+    hpre.stack q hq ((hsh3 q).mp hs)
+  -- The frame from its offset `8`, from `m1` to `m4`.
+  have keep14 : ∀ p, F.toNat + 8 ≤ p.toNat → p.toNat < R + 8 →
+      m4.dmem.get? p = m1.dmem.get? p := fun p h1 h2 ↦ by
+    have hst : scratchRet m0 S p := hsr.mpr ⟨by omega, h2⟩
+    have hmap0 := hsmap' p hst
+    rw [ProverX64V3Clmul.KeccakGkr.Frame.get_eq Ffill (hnown1 p hst) (fun hw ↦ ?_) (fun hg ↦ ?_)
+      (k03 p hmap0)]
+    · rw [s23 p fun h ↦ by rw [Runtime.inRange_iff (by omega)] at h; omega]
+      exact ProverX64V3Clmul.KeccakGkr.Frame.get_eq F12 (hsown p hst) (fun hs ↦ by
+        unfold scratch at hs
+        rw [hrsp1, Runtime.inRange_iff (by rw [toNat_sub_of (by omega), hF]; omega),
+          toNat_sub_of (by omega), hF] at hs
+        omega) id (k01 p hmap0)
+    · rcases hw with hs | hb | hW
+      · unfold scratch at hs
+        rw [hrsp3, Runtime.inRange_iff (by rw [toNat_sub_of (by omega), hF]; omega),
+          toNat_sub_of (by omega), hF] at hs
+        omega
+      · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hb
+        exact hbne p hmap0 (hsown p hst) j hj he.symm
+      · exact hstkNS p hst (.inl hW)
+    · exact hstkNS p hst (.inl (.inr (.inr hg)))
+  -- The exit's walk.
+  let env4 : Env := frameEnv m0 m4 64 [(reg m0 .rdi, 24)]
+  have hFeq : stackBelow m0 64 = F := rfl
+  have hout := hpre.out
+  have hwf4 : env4.WF := by
+    refine Env.wf_of ⟨⟨fun i hi ↦ k04 _ (hFmap i hi), hFnw⟩, ⟨fun i hi ↦ k04 _ (hout.1 i hi),
+      hout.2.1⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
+    have h := hout.2.2.1
+    have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
+    show Apart F 72 (reg m0 .rdi) 24
+    unfold Apart at h ⊢
+    rw [hsb0] at h
+    rw [hF]
+    omega
+  have hm4 : Match env4 exitS m4 :=
+    match_ofMachine (m := m4) (regions := [(F, 72), (reg m0 .rdi, 24)]) (vars := fun _ ↦ 0)
+      (ret := 0) (sregions := [72, 24]) (known := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)])
+      (labels := []) (bounds := []) (aliases := []) ⟨rfl, rfl, trivial⟩
+      ⟨by show reg m4 .rsp = F + BitVec.ofInt 64 8; rw [hrsp4']; rfl,
+        by
+          show reg m4 .rbx = reg m0 .rdi + BitVec.ofInt 64 0
+          rw [hrbx4]; exact (BitVec.add_zero _).symm,
+        trivial⟩ trivial trivial trivial
+  refine walk_then hp wExit hwf4.toWFRo (by simp [AllOf, Stop.RetOk]) hpc4 hm4
+    ⟨fun st5 h ↦ ?_, trivial⟩
+  obtain ⟨hm5, -, hpc5⟩ := h
+  obtain ⟨hmem5, hsp5, hpop⟩ := exitRet
+  set m5 := st5.data with hm5def
+  have c45 : SameOutside m4.dmem m5.dmem (InRange (reg m0 .rdi) 24) := fun p hp ↦
+    hm5.get?_mem0 hwf4 fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp (by
+      rw [hmem5] at hw
+      obtain ⟨hr, hwn⟩ := vecWrites_in w hw
+      rw [hr] at hb
+      simp only [env4, Env.ofMachine, List.getElem?_cons_zero, List.getElem?_cons_succ,
+        Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have := hout.2.1
+      unfold NoWrap at this
+      rw [Runtime.inRange_iff (by omega)]
+      omega)
+  have k45 : Kept m4.dmem m5.dmem := hm5.kept hwf4
+  have k05 : Kept m0.dmem m5.dmem := fun p h ↦ k45 p (k04 p h)
+  have hret : ∀ j < 8, m4.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
+      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) := fun j hj ↦ by
+    have ht : (rspOf m0 + BitVec.ofNat 64 j).toNat = R + j := toNat_add (by omega)
+    rw [keep14 _ (by omega) (by omega), s01 _ fun h ↦ by have := hFin (by omega) h; omega]
+  have popVal : ∀ j < 6, reg m5 (ProverX64V3Clmul.Mle.EqTab.pushedAt j) = reg m0 (ProverX64V3Clmul.Mle.EqTab.pushedAt j) := fun j hj ↦ by
+    refine (hm5.regs _ _ (hpop j hj)).trans ?_
+    have hw1 := wordAt_of_find (q := 0) (o := 16 + 8 * j) hm1 rfl (by omega) fun t ht ↦ by
+      rw [hmem1]; exact entryWrites_pushed j hj t ht
+    have hw4 : WordAt m4.dmem (F + BitVec.ofNat 64 (16 + 8 * j)) 8 (reg m0 (ProverX64V3Clmul.Mle.EqTab.pushedAt j)).toNat :=
+      hw1.of_agree fun i hi ↦ by
+        have : (F + BitVec.ofNat 64 (16 + 8 * j) + BitVec.ofNat 64 i).toNat =
+            R - 64 + (16 + 8 * j + i) := by
+          rw [ProverX64V3Clmul.Mle.FillDbl.addr_ofNat_add, toNat_add (by omega), hF]
+        exact keep14 _ (by omega) (by omega)
+    show env4.load 0 (16 + 8 * j) 8 = _
+    rw [load_of_wordAt' hw4, ofNat_toNat_eq]
+  -- The output's bytes are none of `buf`'s.
+  have houtB : ∀ q, InRange (reg m0 .rdi) 24 q → ∀ i < N, buf + BitVec.ofNat 64 i ≠ q :=
+    fun q hq i hi ↦ by
+      obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+      exact hbne _ (hout.1 j hj) (hout.2.2.2.2 j hj).1 i hi
+  have hval5 : ∀ x < 2 ^ r.length,
+      EAt m5.dmem (buf + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x) := fun x hx ↦
+    eAt_of_agree (hvals4 x hx) fun t ht ↦ c45 _ fun h ↦ by
+      rw [ProverX64V3Clmul.Mle.FillDbl.addr_ofNat_add] at h
+      exact houtB _ h (24 * x + t) (by omega) rfl
+  have hword : ∀ o (v : Reg64), o + 8 ≤ 24 →
+      (∀ t < 8, findWrite 1 (o + t) vecWrites = some (.reg v, t)) →
+      WordAt m5.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 (reg m4 v).toNat :=
+    fun o v ho hf ↦ wordAt_of_find (q := 1) (v := .reg v) hm5 rfl ho fun t ht ↦ by
+      rw [hmem5]; exact hf t ht
+  have hpowN : (BitVec.ofNat 64 (2 ^ r.length)).toNat = 2 ^ r.length :=
+    by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  -- The output is no byte the runtime owns at `σ2`, nor a GOT slot's.
+  have hown2 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ¬ X.Shared lines m0.dmem q → ¬ σ2.own q :=
+    fun q hm ho hs h2 ↦ by
+      rcases Ffill.2.2.2.2.1 q h2 with h' | h' | ⟨i, hi, hl⟩
+      · exact hnownS q hm ho h'
+      · exact not_isNone_of_isSome (k03 q hm) h'
+      · exact hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
+  have hout_q : ∀ q, InRange (reg m0 .rdi) 24 q →
+      (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ X.Shared lines m0.dmem q ∧ GotApart q 1 := fun q hq ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact ⟨hout.1 j hj, (hout.2.2.2.2 j hj).1, (hout.2.2.2.2 j hj).2,
+      gotApart_byte hout.2.2.2.1 hout.2.1 hj⟩
+  have F45 : Frame rt σ2 σ2 (InRange (reg m0 .rdi) 24) (fun _ ↦ False) m4 m5 :=
+    frame_of_rtAt (rtAt_of_frame Ffill) k45 c45
+      (fun q hq ↦ hown2 q (hout_q q hq).1 (hout_q q hq).2.1 (hout_q q hq).2.2.1)
+      fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (inRange_self _)
+  -- The effect from the entry.
+  have hW3 : ∀ q, X.W lines m3.dmem q → D q := fun q hq ↦
+    hpre.dW q ((FillTab.Disp.W_congr harr3 q).mp hq)
+  have hbuf_born : ∀ q, InRange buf N q → Born σ m0 q := fun q hq ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    rcases (hh.2.2 j hj).1 with h' | h' | h'
+    · exact .inl h'
+    · exact .inr (isNone_of_kept k01 h')
+    · exact h'.elim
+  have hsc3 : ∀ q, scratch m3 S' q → scratch m0 S q := fun q hq ↦ by
+    unfold scratch at hq
+    rw [hrsp3, Runtime.inRange_iff (by rw [toNat_sub_of (by rw [hF]; omega), hF]; omega),
+      toNat_sub_of (by rw [hF]; omega), hF] at hq
+    exact hscr.mpr ⟨by omega, by omega⟩
+  have F05 : Frame rt σ σ2 (fun q ↦ scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨ D q)
+      (fun q ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m0 m5 := by
+    refine ProverX64V3Clmul.Mle.FillTab.Frame.drop_born (((F03.trans Ffill).trans F45).mono
+      (fun q hq ↦ ?_) fun q hq ↦ ?_)
+    · rcases hq with (h' | h' | h' | h') | h'
+      · exact .inl (.inl h')
+      · exact .inl (.inl (hsc3 q h'))
+      · exact .inr (hbuf_born q h')
+      · exact .inl (.inr (.inr (hW3 q h')))
+      · exact .inl (.inr (.inl h'))
+    · rcases hq with (h' | h') | h'
+      · exact h'.elim
+      · exact .inl h'
+      · exact h'.elim
+  -- `buf`'s block is no line of the workers' scratches.
+  have hbufLine : ∀ i < X.T, (buf, N) ≠ lineBlock (lines i) := fun i hi he ↦ by
+    have hl : InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 buf := by
+      rw [← he]; unfold InRange; simp; omega
+    have hs : X.Shared lines m0.dmem buf := .inl (.inr (.inr ⟨i, hi, hl⟩))
+    exact hbne _ (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 0 hN (BitVec.add_zero _)
+  have hlive02 : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live :=
+    fun b hb hpos hne ↦ hlive2 b (by rw [hlive1]; exact List.mem_cons_of_mem _ hb) hpos hne
+  -- The new lines.
+  have hnl0 : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+      σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p := fun i hi p hp ↦ by
+    rcases hnl2 i hi p hp with h' | h' | ⟨j, hj, hl⟩
+    · rcases F03.2.2.2.2.1 p h' with h'' | h'' | h''
+      · exact .inl h''
+      · exact .inr (.inl h'')
+      · exact h''.elim
+    · exact .inr (.inl (isNone_of_kept k03 h'))
+    · exact .inr (.inr (hpre.dW p (.inr (.inr ⟨j, hj, hl⟩))))
+  have hnlB : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+      ¬ InRange buf N p := fun i hi p hp hb ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hb
+    rcases hnl2 i hi _ hp with h' | h' | ⟨l, hl, hin⟩
+    · exact (hh.2.2 j hj).2.1 h'
+    · exact not_isNone_of_isSome (k23 _ (hh.1 j hj)) h'
+    · have hs : X.Shared lines m0.dmem (buf + BitVec.ofNat 64 j) := .inl (.inr (.inr ⟨l, hl, hin⟩))
+      exact hbne _ (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 j hj rfl
+  -- The dispatch's shared memory at the return.
+  have harr40 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m4.dmem.get? q = m0.dmem.get? q :=
+    fun hT q hq ↦ (harr4 hT q hq).trans (harr3 hT q hq)
+  have hnoutS : ∀ q, X.Shared lines' m4.dmem q → ¬ InRange (reg m0 .rdi) 24 q := fun q hs hq ↦ by
+    obtain ⟨hm, ho, hns, -⟩ := hout_q q hq
+    rcases FillTab.Disp.shared_iff.mp hs with hf | ⟨i, hi, hl⟩
+    · rw [FillTab.Disp.fixed_congr harr40] at hf
+      exact hns (FillTab.Disp.shared_iff.mpr (.inl hf))
+    · rcases hnl2 i hi q hl with h' | h' | ⟨j, hj, hl'⟩
+      · exact hnownS q hm ho h'
+      · exact not_isNone_of_isSome (k03 q hm) h'
+      · exact hns (.inl (.inr (.inr ⟨j, hj, hl'⟩)))
+  have hdisp5 : DispAt X σ2 lines' m5.dmem :=
+    FillTab.DispAt.of_agree hdisp4 k45 (fun q hq ↦ c45 q (hnoutS q hq))
+      (fun q hq ↦ (hdisp4.own q hq).1) fun i hi hpos ↦ (hdisp4.tls i hi).2.1 hpos
+  have hsv05 : Saved m0 m5 := by
+    refine ⟨fun q hq ↦ ?_, k05⟩
+    cases q <;> simp [calleeSaved] at hq
+    · exact popVal 0 (by omega)
+    · exact popVal 5 (by omega)
+    · exact popVal 1 (by omega)
+    · exact popVal 2 (by omega)
+    · exact popVal 3 (by omega)
+    · exact popVal 4 (by omega)
+  refine .done _ (.inl ⟨hpc5.trans (load_ret ⟨by omega, hR8, hFmap⟩ hret),
+    (hm5.regs _ _ hsp5).trans (ProverX64V3Clmul.Calib.frame_rsp (m0 := m0) 64 8),
+    hsv05, hm5.df.trans hdf4, σ2, buf, F05, ?_, ?_, ?_, hval5, hbuf0,
+    hlive2 _ (by rw [hlive1]; exact List.mem_cons_self) hN fun i hi ↦ hbufLine i hi,
+    fun i hi ↦ by
+      have := hbuf_born _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hh.2.1 hi)
+      exact this,
+    hlive02, lines', hdisp5, hnl0, hnlB, fun hT q hq ↦ ?_⟩)
+  · have := hword 0 .r13 (by omega) fun t ht ↦ (vecWrites_find t ht).1
+    rwa [hr134, hpowN, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  · have := hword 8 .r12 (by omega) fun t ht ↦ (vecWrites_find t ht).2.1
+    rwa [hr124] at this
+  · have := hword 16 .r13 (by omega) fun t ht ↦ (vecWrites_find t ht).2.2
+    rwa [hr134, hpowN] at this
+  · have hs : X.Shared lines m0.dmem q := FillTab.Disp.shared_of_array hT hq
+    exact (c45 q fun hin ↦ (hout_q q hin).2.2.1 hs).trans (harr40 hT q hq)
 
 end
 
