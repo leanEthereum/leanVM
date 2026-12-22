@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
@@ -554,7 +555,9 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
           have : blk.rs.length = 4 := rfl
           omega
         have hb2' : (b2, n2) = (g 17, 72) ∨ (b2, n2) = (g 5, 40) ∨ (b2, n2) = (g 3, 32) := by
-          rcases r2 with _ | _ | _ | r2 <;> simp [blk, Cut.regions] at hb2 <;> simp [hb2] <;> omega
+          rcases r2 with _ | _ | _ | r2
+          iterate 3 · simp [blk, Cut.regions] at hb2; simp [hb2]
+          omega
         obtain ⟨hnw2, he2⟩ := fixed_ent hpre hS hA.fixed hb2'
         have hn2 : 0 < n2 := by rcases hb2' with h | h | h <;> simp only [Prod.mk.injEq] at h <;> omega
         exact apart_of_ent (by decide) (fun i hi => (hnb'.2.2 i hi).1) hn2 he2
@@ -563,6 +566,74 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
         · exact .inr (Option.isNone_iff_eq_none.mp h)
     · rw [hg]
       exact ⟨σ1, hrt.of_eq hsame, hl, hnb'⟩
+
+omit [Host] in
+/-- The word whose bytes are `x`'s is `x`. -/
+theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
+  unfold word
+  rw [loadInt_of_get? d a 8 (byteOf x) h]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  simp only [Option.getD_some, this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
+
+omit [Host] in
+theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
+
+omit [Host] in
+/-- A `usize` from its bytes. -/
+theorem usizeAt_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : UsizeAt d a x.toNat := by
+  refine ⟨x.isLt, fun i hi => ?_⟩
+  simp only [toUInt64_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi ⊢
+  rw [List.getElem_map, List.getElem_range]
+  exact h i hi
+
+omit [Host] in
+/-- A `usize`'s bytes. -/
+theorem bytes_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 n) i) := by
+  intro i hi
+  have h2 := h.2
+  simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, BytesAt, List.length_map,
+    List.length_range, List.getElem_map, List.getElem_range] at h2
+  exact h2 i hi
+
+/-- A word of a region the leaf's writes give. -/
+theorem word_at {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
+    {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n)
+    (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
+    ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) = some (byteOf (v.eval env) t) := by
+  intro t ht
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
+  unfold memByte
+  rw [hw t ht]
+
+omit [Host] in
+/-- The runtime owns none of the function's bytes. -/
+theorem RtAt.not_own {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) {a : BitVec 64}
+    (he : Ent σ0 S m0 a) : ¬σ.own a := fun ho => by
+  rcases h.2.2 a ho with h | h
+  · exact he.2.1 h
+  · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+
+/-- The stack below the frame is data memory at the entry, not the runtime's. -/
+theorem below_ok {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt m0) (hS : 64 ≤ S)
+    {a : BitVec 64} (h : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 64) a) :
+    (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hlo := rsp_sub (x := rspOf m0) hS0
+  rw [inRange_iff (by omega), hlo] at h
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+    (by omega) (by omega)
+  refine ⟨hpre.1.1.2.2 i hi, hpre.1.2.2.2 _ ?_⟩
+  unfold scratch
+  rw [inRange_iff (by omega), hlo]
+  rw [toNat_add_ofNat _ _ (by omega), hlo] at h ⊢
+  omega
 
 end
 

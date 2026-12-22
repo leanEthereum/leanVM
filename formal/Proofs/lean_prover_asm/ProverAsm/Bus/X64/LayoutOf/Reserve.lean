@@ -28,8 +28,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
 
 /-- `RawVecInner::reserve::do_reserve_and_handle`, `lean_vm_core`'s. -/
 def reserveLabel : Label :=
-  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handle" ++
-    "NtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
+  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
 /-- The C functions `finish_grow` calls through their GOT slots. -/
 def reserveGot : List Label := ["malloc", "realloc", "posix_memalign", "memcpy", "free"]
