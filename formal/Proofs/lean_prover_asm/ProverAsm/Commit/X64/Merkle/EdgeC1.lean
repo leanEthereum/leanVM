@@ -92,7 +92,7 @@ theorem out_scratch (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt σ0 m0 nl rw dw lw 7) g st) :
-    Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 7 g st.data) st := by
+    Eventually (step1 Host.exe) (Done rt S lanes nl rw dw lw σ0 m0) st := by
   obtain ⟨σr, hbase, hbox, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC1.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have h1r : (cC1.envAt k g st.data).regions[1]? = some (g 5, 328) := by
@@ -210,8 +210,8 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         · exact .inr (.inr (.inl (ha ▸ h)))
         · exact .inr (.inr (.inr (ha ▸ h)))
     have hlen : ((List.range (kOf nl + 1)).map u).length = kOf nl + 1 := by simp
-    refine .done _ (.inl (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
-      ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_⟩, hrtf'.keeps, ?_, ?_⟩))
+    refine .done _ (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
+      ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_⟩, hrtf'.keeps, ?_, ?_⟩)
     · rcases h with h | h | h | h
       · rcases hcl a h with h | h | h | h
         · exact .inr (.inl h)
@@ -274,7 +274,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
     rw [hfull] at h1
     exact absurd h1 (by decide)
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS195 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS195 (by decide)).mono fun _ h => .inr h
 
 end
 
