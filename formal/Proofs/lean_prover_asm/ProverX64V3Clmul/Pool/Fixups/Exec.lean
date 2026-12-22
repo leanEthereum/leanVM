@@ -55,6 +55,9 @@ def entryAt (b i : Reg64) : Sym := mkAdd64 (.reg b) (mkBin .mul .W64 (.reg i) (.
 /-- The frame and a chunk vector's entry at `b + 8 i`. -/
 def chunkS (b i : Reg64) : SState := init [208, 24] [(.rsp, .ptr 0 0)] [] [] [(entryAt b i, 1, 0)]
 
+/-- Whether `S` holds each of `rs` as its atom. -/
+def keepsAll (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
+
 /-- The frame with the count's place below 3 in RDI. -/
 def pickS : SState := init [208] [(.rsp, .ptr 0 0)] [] [(.reg .rdi, 3)]
 
@@ -126,3 +129,18 @@ sym_part p55 := exec b55 callS
 sym_part p56 := exec b56 callS
 sym_part p58 := exec b58 callS
 sym_part p59 := exec b59 callS
+
+public section
+
+theorem a47_out : a47.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 12) (.reg .r8))
+      (.load 0 144 8))) label_12 ∧
+    a47.out.reg .rdx = some (.load 0 12 4) ∧
+    a47.out.reg .r8 = some (.bin .add .W64 (.lit 12) (.reg .r8)) ∧
+    keepsAll a47.out [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
+      = true ∧
+    a47.out.mem = [⟨1, 0, 4, .bin .add .W32 (.load 0 12 4) (.load 1 0 4)⟩] := by
+  decide +kernel
+
+end
+
+end ProverX64V3Clmul.Pool.Fixups
