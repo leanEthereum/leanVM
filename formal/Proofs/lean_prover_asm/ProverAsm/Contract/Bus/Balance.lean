@@ -149,13 +149,12 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
-scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the
-inputs in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs'
-predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
-least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked
-(`PanicFree`); the counter and the round constants none of the runtime's or the pool's (`RodataSafe`); the direction
-flag clear.
-The regions are apart, off the stack, none of the runtime's. -/
+scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
+in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs' predicates
+read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
+framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked (`PanicFree`); its
+constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
+(`RodataSafe`); the direction flag clear. The regions are apart, off the stack, none of the runtime's. -/
 def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
@@ -165,9 +164,9 @@ def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool 
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
-    PsPre σ ps a.ps m.dmem ∧
+    PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
-    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem busShared ∧
+    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
     ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 
