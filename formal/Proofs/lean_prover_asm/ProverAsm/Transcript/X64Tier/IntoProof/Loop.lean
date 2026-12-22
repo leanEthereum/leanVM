@@ -82,11 +82,17 @@ theorem base4 [Host] {c : Cut} {v sz : Nat} (hc : c.rs = rs0 ++ [(v, sz)]) {k : 
 def σ3 : List (Nat × Sym) := [(27, .bin .sub .W64 (.var 21) (.lit 24))]
 
 /-- `c3b`'s edge to `c3`: the cursor down. -/
-def σ3e : List (Nat × Sym) := [(21, .ptr 4 0)]
+def σ3e : List (Nat × Sym) := [(21, .bin .add .W64 (.lit 18446744073709551592) (.var 21))]
 
 /-- `c3b`'s edge to `c6`: the cursor down, the opening's first byte and end. -/
 def σ3b : List (Nat × Sym) :=
-  [(21, .ptr 4 0), (22, .load 4 8 8), (23, .bin .add .W64 (.load 4 8 8) (.load 4 16 8))]
+  [(21, .bin .add .W64 (.lit 18446744073709551592) (.var 21)), (22, .load 4 8 8), (23, .bin .add .W64 (.load 4 8 8) (.load 4 16 8))]
+
+theorem addL (x : BitVec 64) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) x = x - BitVec.ofNat 64 24 := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits]
 
 theorem hdrAt_pred (h : PsHeap) {c : Nat} (hc : 0 < c) :
     hdrAt h c - BitVec.ofNat 64 24 = hdrAt h (c - 1) := by
@@ -102,6 +108,24 @@ theorem chk3_10 : edgeOk2 [] c3 c10 4 w3.S0 [] = true := by decide +kernel
 theorem cov3_10 : (c3.dirty ++ []).all (covered [] [] c3 c10) = true := by decide +kernel
 theorem chk3_3b : edgeOk2 σ3 c3 c3b 4 w3.S0 [] = true := by decide +kernel
 theorem cov3_3b : (c3.dirty ++ []).all (covered σ3 [] c3 c3b) = true := by decide +kernel
+
+theorem wr3b : writesWithin w3b.S0 [] = true := by decide +kernel
+theorem wr3b1 : writesWithin w3b.S1 [] = true := by decide +kernel
+theorem chk3b_3 : edgeOk2 σ3e c3b c3 4 w3b.S0 [] = true := by decide +kernel
+theorem cov3b_3 : (c3b.dirty ++ []).all (covered σ3e [] c3b c3) = true := by decide +kernel
+theorem chk3b_6 : edgeOk2 σ3b c3b c6 4 w3b.S1 [] = true := by decide +kernel
+theorem cov3b_6 : (c3b.dirty ++ []).all (covered σ3b [] c3b c6) = true := by decide +kernel
+
+theorem ofNat_eq_zero {n : Nat} (hn : n < 2 ^ 64) (h : BitVec.ofNat 64 n = 0) : n = 0 := by
+  have := congrArg BitVec.toNat h
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
+  exact this
+
+theorem lenAt_pushed {O : List (List UInt8)} {c : Nat} (hc : c < O.length) (h0 : lenAt O c = 0) :
+    pushed O c = pushed O (c + 1) := by
+  rw [pushed_succ hc]
+  have : O.getD c [] = [] := List.eq_nil_of_length_eq_zero h0
+  rw [this, List.append_nil]
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
@@ -363,11 +387,15 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
         (by omega) (fun i hi => hc.rest_mapped hrd' (hc.hdr_in (by omega) hi)) g27)
       (fun q hq => ?_) (fun q hq => by cases hq)
       (covered_cov (ex := []) (fun _ _ => rfl) (by exact cov3_3b) fun _ h => h) ?_, ?_⟩⟩
-    · simp only [c3b, List.mem_singleton] at hq
-      subst hq
-      show g 21 = (c3b.envAt k _ st'.data).base 4 + BitVec.ofInt 64 24
-      rw [base4 rfl, g27, ← hdrAt_pred h hc0, ← h21]
-      simp
+    · simp only [c3b, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · show g 21 = (c3b.envAt k _ st'.data).base 4 + BitVec.ofInt 64 24
+        rw [base4 rfl, g27, ← hdrAt_pred h hc0, ← h21]
+        simp
+      · show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) (g 21) =
+          (c3b.envAt k _ st'.data).base 4 + BitVec.ofInt 64 0
+        rw [base4 rfl, g27, ← hdrAt_pred h hc0, ← h21, addL]
+        simp
     · obtain ⟨σ', hp', hH⟩ := hH
       exact ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hrd', c, hc0, hcN, h21, g27,
         σ', hp', hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk⟩
@@ -375,6 +403,97 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       simp only [μ]
       have : cOf h (gOf σ3 (c3.envAt k g st.data)) = c := hc.cOf_eq hcN h21
       rw [this, hcOf]
+      omega
+
+/-- **From `c3b`**: to `c3`, the opening empty, or to `c6`, its first byte. -/
+theorem Ctx.from3b {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+        μ O h 1 g' st'.data < μ O h 2 g st.data) ∨
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' ∧
+        μ O h 3 g' st'.data < μ O h 2 g st.data)) st := by
+  obtain ⟨hbase, hrd, c, hc0, hcN, h21, h27, hH⟩ := hA.p
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  have hcOf := hc.cOf_eq hcN h21
+  have hcN' : c - 1 < O.length := by omega
+  obtain ⟨-, w8, w16⟩ := hc.hdr_words hrd hcN'
+  have hb4 : (c3b.envAt k g st.data).base 4 = hdrAt h (c - 1) := (base4 rfl).trans h27
+  have l16 : (c3b.envAt k g st.data).load 4 16 8 = BitVec.ofNat 64 (lenAt O (c - 1)) :=
+    load_eq (by rw [hb4]; exact w16)
+  have l8 : (c3b.envAt k g st.data).load 4 8 8 = slotPtr h (c - 1) := by
+    rw [load_eq (v := (slotPtr h (c - 1)).toNat) (by rw [hb4]; exact w8)]
+    simp
+  have hlen : lenAt O (c - 1) < 2 ^ 64 := w16 ▸ wordOf_lt _ _
+  have g21' : ∀ σ : List (Nat × Sym),
+      σ.lookup 21 = some (.bin .add .W64 (.lit 18446744073709551592) (.var 21)) →
+      gOf σ (c3b.envAt k g st.data) 21 = hdrAt h (c - 1) := by
+    intro σ hσ
+    simp only [gOf, sv, hσ, Option.getD_some]
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) (g 21) = _
+    rw [addL, h21, hdrAt_pred h hc0]
+  have hcc : c - 1 + 1 = c := by omega
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w3b ⟨trivial, trivial, trivial⟩ ?_
+  have hdf : ∀ {S' : SState} {st' : MachineState}, Match (c3b.envAt k g st.data) S' st'.data →
+      st'.data.df = false := fun hm => hm.df.trans hbase.2.2
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st' ⟨hm, hcnd, hpc⟩ => ?_, trivial⟩
+  · have h0 : lenAt O (c - 1) = 0 := by
+      have := hcnd.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
+      rw [l16] at this
+      exact ofNat_eq_zero hlen this
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf wr3b
+    have hk := hm.kept_ro hA.wf
+    have e21 := g21' σ3e rfl
+    refine .done _ ⟨_, .inl ⟨hA.next (B := c3) hm hpc (σ := σ3e) (p := 4) (lim := [])
+      chk3b_3 (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) cov3b_3 fun _ h => h) ?_, ?_⟩⟩
+    · obtain ⟨σ', hp', hH⟩ := hH
+      refine ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hc.rd_frame hrd hs, c - 1, by omega, e21, σ', hp', ?_⟩
+      rw [lenAt_pushed hcN' h0, hcc]
+      exact hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk
+    · show μ O h 1 _ st'.data < μ O h 2 g st.data
+      have e1 : cOf h (gOf σ3e (c3b.envAt k g st.data)) = c - 1 := hc.cOf_eq (by omega) e21
+      have hsum := sumTo_succ hcN'
+      rw [hcc, h0] at hsum
+      simp only [μ]
+      rw [e1, hcOf]
+      omega
+  · have hn0 : lenAt O (c - 1) ≠ 0 := by
+      have := hcnd.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
+      rw [l16] at this
+      exact fun h0 => this (by rw [h0])
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf wr3b1
+    have hk := hm.kept_ro hA.wf
+    have hrd' := hc.rd_frame hrd hs
+    have e21 := g21' σ3b rfl
+    have e22 : gOf σ3b (c3b.envAt k g st.data) 22 = slotPtr h (c - 1) + BitVec.ofNat 64 0 := by
+      show (c3b.envAt k g st.data).load 4 8 8 = _
+      rw [l8]; simp
+    have e23 : gOf σ3b (c3b.envAt k g st.data) 23 =
+        slotPtr h (c - 1) + BitVec.ofNat 64 (lenAt O (c - 1)) := by
+      show BinOp.apply .add .W64 ((c3b.envAt k g st.data).load 4 8 8)
+        ((c3b.envAt k g st.data).load 4 16 8) = _
+      simp only [BinOp.apply, low_W64, ext_W64, l8, l16]
+    refine .done _ ⟨_, .inr ⟨hA.next (B := c6) hm hpc (σ := σ3b) (p := 4) (lim := [])
+      chk3b_6 (hc.fresh_byte rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5 hrd' hcN'
+        (by omega) e22)
+      (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) cov3b_6 fun _ h => h) ?_, ?_⟩⟩
+    · obtain ⟨σ', hp', hH⟩ := hH
+      refine ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hrd', c - 1, 0, hcN', by omega, e21, e22, e23,
+        σ', hp', ?_⟩
+      rw [hcc, List.take_zero, List.append_nil]
+      exact hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk
+    · show μ O h 3 _ st'.data < μ O h 2 g st.data
+      have e1 : cOf h (gOf σ3b (c3b.envAt k g st.data)) = c - 1 := hc.cOf_eq (by omega) e21
+      have e2 : jOf h (gOf σ3b (c3b.envAt k g st.data)) = 0 :=
+        hc.jOf_eq (by omega) e21 (by decide) e22
+      have hsum := sumTo_succ hcN'
+      rw [hcc] at hsum
+      simp only [μ]
+      rw [e1, e2, hcOf]
       omega
 
 end

@@ -106,7 +106,7 @@ def c3b : Cut2 where
   rs := rs0 ++ [(27, 24)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 240), (.r13, .var 20), (.rbp, .var 21)]
   words := frameWords
-  aliases := [(.var 21, 4, 24)]
+  aliases := [(.var 21, 4, 24), (.bin .add .W64 (.lit 18446744073709551592) (.var 21), 4, 0)]
   dirty := dirty1
   born := [4]
   labels := labs0
