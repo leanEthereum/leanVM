@@ -612,8 +612,8 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
   have hsv : Saved m st3.data := ⟨hregs3, by rw [hdm3]; exact hkept2⟩
   have hso : SameOutside (appendEff .krow L.chunkPtr L.bytes L.pos L.len L.n c m.dmem)
       st3.data.dmem (scratch m S) := fun p hp ↦ by rw [hdm3]; exact hm2 p hp
-  refine ⟨hpc3, hrsp3, ⟨⟨_, rfl, hso⟩, hsv, hdf3.trans hdf⟩, drainRt_of_sameOutside hrt htls hoff hsv
-    fun p hp ↦ ?_⟩
+  refine .inl ⟨hpc3, hrsp3, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, hsv,
+    hdf3.trans hdf⟩, rtStep_of_sameOutside hrt htls hoff hsv fun p hp ↦ ?_⟩
   rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
   show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _
   exact doneTo_out hc (fun i h0 hi hr ↦ hp (.inl (.inr ⟨i, h0, hi, hr⟩))) _ _ _ _

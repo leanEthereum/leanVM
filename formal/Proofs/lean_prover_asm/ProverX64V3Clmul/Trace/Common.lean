@@ -786,16 +786,16 @@ theorem get?_of_unwritten [Kraken.Labels] {env : Env} {S' : SState} {m' : Machin
 /-! ## The runtime's state -/
 
 /-- **A claim that writes only the job's bytes `J` and its stack keeps the runtime's state**, the
-job's bytes and its stack off it. -/
-theorem drainRt_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat}
+job's bytes and its stack off it: `RtStep` to the same state and lines. -/
+theorem rtStep_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {J : BitVec 64 → Prop}
     {m m' : MachineData} {S : Nat} (hrt : RtAt rt σ m.dmem)
     (htls : TlsScratch σ T tbs off lines m.dmem)
     (hoff : ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p) (hsv : Saved m m')
     (hW : SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ scratchRet m S p)) :
-    DrainRt rt T tbs off σ lines m m' := by
+    RtStep rt T tbs off σ lines σ lines m m' := by
   have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
-  refine ⟨σ, lines, ⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hW p fun h ↦ (hoff p h).1 hp,
+  refine ⟨⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hW p fun h ↦ (hoff p h).1 hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hsv.2,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hW
       fun l hl i hi h ↦ (hoff _ h).2.1 l hl i hi (hin1 _)⟩,
@@ -804,7 +804,7 @@ theorem drainRt_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T 
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 end
 
