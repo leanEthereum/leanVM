@@ -8,11 +8,11 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 A `OnceLock`'s reader calls `OnceLock::initialize` when the `Once` word is not `0` (complete), which
 calls std's `sys::sync::once::futex::Once::call(&once, data, vtable)` (RDI, RSI, RDX) with the
 initializing closure as a `&mut dyn FnMut(&OnceState)`. From the word `3` (incomplete) it sets the
-word to `1` (running), calls the closure's `call_mut` (the vtable's word at `32`) with RDI the
-closure's data and RSI a `OnceState` in its own frame, and when the closure returns sets the word
-to `0` (complete) and wakes the waiters by a futex wake. A caller that finds the word `1` (another
-thread's initializer running) marks it as waited on and parks on the futex until the word changes,
-then reads it again: `0`, it returns. A closure that panics never returns (a stop entry), and
+word to `1` (running, or'ed with `QUEUED`, `4`, if it was set), calls the closure's `call_mut` (the
+vtable's word at `32`) with RDI the closure's data and RSI a `OnceState` in its own frame, and when
+the closure returns swaps the word to `0` (complete) and, if `QUEUED` was set, wakes the waiters by
+a futex wake. A caller that finds the word `1` (another thread's initializer running) sets
+`QUEUED` and parks on the futex until the word changes, then reads it again: `0`, it returns. A closure that panics never returns (a stop entry), and
 neither does the call.
 
 `OnceCallSpec` is that run, for a closure meeting its own contract: higher-order, as `DrainSpec`
@@ -25,8 +25,10 @@ inside `Once::call` (no futex contract of its own is needed), and returns after 
 word `0` and the value the one initializer wrote; the closure runs exactly once. So in the
 sequential view of a run (as `DrainSpecLinearizable` takes a job's claims), every call starts with
 the word `3` (it initializes) or `0` (it returns at once, changing nothing but its stack). A job
-whose claims may call `Once::call` on a shared `Once` lists the word among its atomic words and
-takes the call as one step. This holds because no other code reads the `OnceLock`'s value but
+whose claims may call `Once::call` on a shared `Once` lists the word among its atomic words (an
+aligned 4-byte word: `lock cmpxchgl`, `xchgl`, a plain `movl` acquire load) and takes the call as
+one step. A vector read of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the
+giant step, which covers it) is allowed (`TCB-runtime.md`, the ownership discipline). This holds because no other code reads the `OnceLock`'s value but
 after an acquire load of the word `0`, and the closure's other effects are the allocator's, which
 is thread-safe.
 -/
