@@ -25,8 +25,9 @@ those of the lanes two at a time (`cellsOfDigits`).
 * `chunkNat_claim_head`: lanes `0` to `5`, from the root's lanes and the first element;
 * `chunkNat_claim_q`, `chunkNat_claim_r`, `chunkNat_claim_s`, `chunkNat_claim_last`: an element's
   lanes, from its pieces (`pNat`, `qNat`, `rNat`, `sNat`, with `elementPieces_nat`);
-* `oodDigits`, `chunkNat_ood`: the input of an out-of-domain coordinate's hash before its counter
-  byte, and its lanes.
+* `carryNat`, `chunkNat_claim_p`, `chunkNat_claim_end`: the lane an element starts in;
+* `oodDigits`, `oodBytes_eq_digits`, `chunkNat_ood`: the input of an out-of-domain coordinate's
+  hash before its counter byte, and its lanes.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -332,6 +333,106 @@ theorem chunkNat_claim_head {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 <
     List.cons_append, List.nil_append, Nat.reduceMul, List.drop_succ_cons,
     List.drop_zero, List.take_succ_cons, List.take_zero, leNat, h6, pNat]
   refine ⟨by omega, by omega, by omega, by omega, by omega, by omega⟩
+
+/-! ## The lane an element starts in -/
+
+/-- The two bytes before element `e` of a claim, in the lane it starts in: the root's last two
+before the first element, else the element before's piece `S`. -/
+def carryNat (r4 : ℕ) (xs : List E) (e : ℕ) : ℕ :=
+  if e = 0 then r4 / 2 ^ 48 else sNat (xs.getD (e - 1) 0)
+
+theorem carryNat_lt {r4 : ℕ} (h4 : r4 < 2 ^ 64) (xs : List E) (e : ℕ) :
+    carryNat r4 xs e < 2 ^ 16 := by
+  rw [carryNat]
+  split_ifs
+  · omega
+  · exact sNat_lt _
+
+section Carry
+
+variable {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64) (h2 : r2 < 2 ^ 64)
+  (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) (xs : List E) {e : ℕ}
+
+include h0 h1 h2 h3 h4
+
+/-- **Lane `5 + 3 e` of a claim**, where element `e` starts: the two bytes before it, then its
+piece `P`. -/
+theorem chunkNat_claim_p (he : e < xs.length) :
+    chunkNat (claimDigits n [r0, r1, r2, r3, r4] xs) (5 + 3 * e) =
+      carryNat r4 xs e + 2 ^ 16 * pNat xs[e] := by
+  rcases e with _ | e
+  · rcases xs with _ | ⟨x, xs⟩
+    · exact absurd he (Nat.lt_irrefl 0)
+    · exact (chunkNat_claim_head h0 h1 h2 h3 h4 n x xs).2.2.2.2.2
+  · rw [show 5 + 3 * (e + 1) = 8 + 3 * e by ring,
+      chunkNat_claim_s rfl n xs e (Nat.lt_of_succ_lt he) he, carryNat, ite_eq_right (Nat.succ_ne_zero e),
+      Nat.add_sub_cancel, List.getD_eq_getElem _ _ (Nat.lt_of_succ_lt he)]
+
+omit h0 h1 h2 h3 h4 in
+/-- Past its last lane a claim has no bytes. -/
+theorem chunkNat_claim_past {k : ℕ} (hk : 6 + 3 * xs.length ≤ k) :
+    chunkNat (claimDigits n [r0, r1, r2, r3, r4] xs) k = 0 :=
+  chunkNat_of_le (by rw [length_claimDigits, List.length_cons, List.length_cons, List.length_cons,
+    List.length_cons, List.length_cons, List.length_nil]; omega)
+
+omit h0 h1 h2 h3 h4 in
+/-- **The last lane of a claim**, after its last element: that element's piece `S`. -/
+theorem chunkNat_claim_end (he : e = xs.length) (hpos : 0 < e) :
+    chunkNat (claimDigits n [r0, r1, r2, r3, r4] xs) (5 + 3 * e) = carryNat r4 xs e := by
+  obtain ⟨e, rfl⟩ : ∃ e', e = e' + 1 := ⟨e - 1, by omega⟩
+  have hlt : e < xs.length := by omega
+  rw [show 5 + 3 * (e + 1) = 8 + 3 * e by ring, chunkNat_claim_last rfl n xs e hlt he, carryNat,
+    ite_eq_right (Nat.succ_ne_zero e), Nat.add_sub_cancel, List.getD_eq_getElem _ _ hlt]
+
+end Carry
+
+/-! ## The input of an out-of-domain coordinate's hash -/
+
+/-- **The bytes an out-of-domain coordinate's hash starts with, as numbers**: the tag
+`leanPCS-ood`, the version, `n` and the root's lanes `rs`. -/
+def oodDigits (n : ℕ) (rs : List ℕ) : List ℕ :=
+  [108, 101, 97, 110, 80, 67, 83, 45, 111, 111, 100, 1, n] ++ rs.flatMap digits8
+
+theorem length_oodDigits (n : ℕ) (rs : List ℕ) : (oodDigits n rs).length = 13 + 8 * rs.length := by
+  rw [oodDigits, List.length_append, length_flatMap_digits8]
+  rfl
+
+theorem oodDigits_lt {n : ℕ} (hn : n < 256) (rs : List ℕ) : ∀ d ∈ oodDigits n rs, d < 256 := by
+  intro d hd
+  rw [oodDigits, List.mem_append, List.mem_flatMap] at hd
+  rcases hd with hd | ⟨r, -, hd⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+    omega
+  · exact digits8_lt r d hd
+
+/-- **The hash input of an out-of-domain coordinate, before its counter byte, is its digits.** -/
+theorem oodBytes_eq_digits (n : ℕ) (root : Digest320) :
+    "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, n.toUInt8] ++ LeanPcs.digestBytes root =
+      (oodDigits n (root.toList.map UInt64.toNat)).map UInt8.ofNat := by
+  rw [show "leanPCS-ood".toUTF8.toList =
+      ([108, 101, 97, 110, 80, 67, 83, 45, 111, 111, 100] : List ℕ).map UInt8.ofNat by
+    decide +kernel, oodDigits]
+  simp only [List.map_cons, List.map_flatMap, List.flatMap_map, ← wordBytes_eq_digits,
+    LeanPcs.digestBytes, List.cons_append, List.nil_append, List.map_nil]
+  rfl
+
+/-- **The lanes of an out-of-domain coordinate's hash input**: the tag, the version and `n`, then
+the root's lanes five bytes up. -/
+theorem chunkNat_ood {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
+    (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) :
+    let D := oodDigits n [r0, r1, r2, r3, r4]
+    chunkNat D 0 = 3266028167502062956 ∧
+      chunkNat D 1 = 23359343 + 2 ^ 32 * n + 2 ^ 40 * (r0 % 2 ^ 24) ∧
+      chunkNat D 2 = r0 / 2 ^ 24 + 2 ^ 40 * (r1 % 2 ^ 24) ∧
+      chunkNat D 3 = r1 / 2 ^ 24 + 2 ^ 40 * (r2 % 2 ^ 24) ∧
+      chunkNat D 4 = r2 / 2 ^ 24 + 2 ^ 40 * (r3 % 2 ^ 24) ∧
+      chunkNat D 5 = r3 / 2 ^ 24 + 2 ^ 40 * (r4 % 2 ^ 24) ∧
+      chunkNat D 6 = r4 / 2 ^ 24 ∧ chunkNat D 7 = 0 := by
+  intro D
+  simp only [D, oodDigits, chunkNat, List.flatMap_cons, List.flatMap_nil, digits8_eq,
+    List.append_nil, List.cons_append, List.nil_append, Nat.reduceMul, List.drop_succ_cons,
+    List.drop_zero, List.take_succ_cons, List.take_zero, List.take_nil, List.drop_nil, leNat]
+  refine ⟨trivial, by omega, by omega, by omega, by omega, by omega, by omega, trivial⟩
 
 end
 end LeanVM.Guest.B1.Pcs
