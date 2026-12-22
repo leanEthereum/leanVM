@@ -77,10 +77,11 @@ namespace Node
 def addr : Node → BitVec 64
   | mk a _ _ => a
 
-/-- `c₀ ++ k₀ :: c₁ ++ k₁ :: … ++ cₙ`: children's entries around the keys. -/
+/-- `c₀ ++ k₀ :: c₁ ++ k₁ :: … ++ cₙ`: children's entries around the keys; a leaf's, its keys. -/
 def weave {α : Type} : List (List α) → List α → List α
   | c :: cs, k :: ks => c ++ k :: weave cs ks
-  | cs, _ => cs.flatten
+  | [], ks => ks
+  | cs, [] => cs.flatten
 
 /-- The node's entries in key order. -/
 def entries : Node → List (List Nat × E)
@@ -218,16 +219,16 @@ variable [Host]
 def tablesGot : List Label := LayoutOf.reserveGot ++ ["memset", "memmove"]
 
 /-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: RDI the 24 bytes of the result, RSI
-and RDX the operands `x` and `y`; the result's bytes off the stack. -/
+and RDX the operands `x` and `y`; the three off the stack. -/
 def EMulPre (S : Nat) (x y : E) (m : MachineData) : Prop :=
   StackOk m S ∧ EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    OffStack m S (reg m .rdi) 24
+    OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧ OffStack m S (reg m .rdx) 24
 
 /-- `<E as Mul>::mul`'s postcondition: the callee-saved registers kept, the product `x * y` at RDI, memory
-changed only there and on the scratch stack. -/
+changed only there and on the scratch stack; the direction flag kept. -/
 def EMulPost (S : Nat) (x y : E) (m m' : MachineData) : Prop :=
   Saved m m' ∧ EsAt m'.dmem (reg m .rdi) [x * y] ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 24 p ∨ scratch m S p) ∧ Kept m.dmem m'.dmem
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 24 p ∨ scratch m S p) ∧ m'.df = m.df
 
 /-- `<verifier::field::E as Mul>::mul`. -/
 def eMulLabel : Label := "_RNvXs5_NtCs2L9M1WNSt1a_8verifier5fieldNtB5_1ENtNtNtCskADBYZwJmSU_4core3ops5arith3Mul3mul"
@@ -254,20 +255,20 @@ def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
 /-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
 of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
 RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
-address not the runtime's; the GOT slot of `malloc`; `E::ONE` and `E::GEN`. -/
+address not the runtime's; the GOT slot of `malloc`; `E::ONE` and `E::GEN`; the direction flag clear. -/
 def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
     (reg m .rdx).toNat ≤ 1 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
     LayoutOf.GotOwn σ S [(reg m .rdi, 24)] ["malloc"] m ∧
     ConstsAt σ S [(reg m .rdi, 24), (gotAddr "malloc", 8)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
-call's new live blocks. -/
+call's new live blocks; the direction flag clear. -/
 def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     FormAt m'.dmem (reg m .rdi) (col (reg m .rsi).toNat (reg m .rdx).toNat) (some n) ∧
-    NewBlocks S σ σ' m m' n.blocks
+    NewBlocks S σ σ' m m' n.blocks ∧ m'.df = false
 
 /-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ColSpec (rt : Runtime) (S : Nat) : Prop :=

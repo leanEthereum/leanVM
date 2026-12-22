@@ -4,8 +4,6 @@ public import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public meta import ProverAsm.Bus.X64.LayoutTables.Contract
-public import Elf.X64.Sym.WalkCmd
-public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
 
@@ -32,6 +30,8 @@ The cuts, with their directives:
 - `post2` (27): RAX `malloc`'s result (ghost 22); `handle_alloc_error` returns to 55;
 - `blk2` (29): the leaf, 544 bytes (region 6, born).
 
+The walks, from each cut to the next cuts (`cuts`), are in the modules that use their leaves.
+
 Ghosts: 3, 4, 5 the entry's RDX (exponent), RSI (index), RDI; 18, 19, 20 the label regions' addresses.
 -/
 
@@ -43,6 +43,9 @@ open ProverX64V3Clmul.Verifier.LayoutCol
 set_option Elab.async false
 
 @[expose] public section
+
+/-- The cuts' directives. -/
+def cuts : List Nat := [11, 13, 24, 27, 29]
 
 /-- The label regions: `malloc`'s GOT slot, `E::ONE`, `E::GEN`. -/
 def labs : List (Label × Nat) := gotLabs ["malloc"] ++ [(oneLabel, 24), (genLabel, 24)]
@@ -136,18 +139,6 @@ def blk2 : Cut2 where
   born := [5, 6]
   labels := labsAt
   ro := [2, 3, 4]
-
-sym_walk wEntry := run code (jumpTable code) [11, 13, 24, 27, 29] entry.i entry.S
-
-sym_walk wPost1 := run code (jumpTable code) [11, 13, 24, 27, 29] post1.i post1.S
-
-sym_walk wBlk1 := run code (jumpTable code) [11, 13, 24, 27, 29] blk1.i blk1.S
-
-sym_walk wPow := run code (jumpTable code) [11, 13, 24, 27, 29] pow.i pow.S
-
-sym_walk wPost2 := run code (jumpTable code) [11, 13, 24, 27, 29] post2.i post2.S
-
-sym_walk wBlk2 := run code (jumpTable code) [11, 13, 24, 27, 29] blk2.i blk2.S
 
 end
 
