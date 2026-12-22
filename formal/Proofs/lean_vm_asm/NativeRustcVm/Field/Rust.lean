@@ -23,17 +23,6 @@ namespace NativeRustcVm.Field
 
 @[expose] public section
 
-/-- `reduce`: the 128-bit `hi·x^64 + lo` modulo `x^64 + x^4 + x^3 + x + 1`. -/
-def reduce (lo hi : BitVec 64) : BitVec 64 :=
-  let spill := (hi >>> 63) ^^^ (hi >>> 61) ^^^ (hi >>> 60)
-  let v := hi ^^^ spill
-  lo ^^^ v ^^^ (v <<< 1) ^^^ (v <<< 3) ^^^ (v <<< 4)
-
-/-- `kmul`: the product in `K`. -/
-def kmul (a b : BitVec 64) : BitVec 64 :=
-  let p := clmul a b
-  reduce p.1 p.2
-
 /-- One step of `spread`: `x = (x | x << s) & m`. -/
 def spreadStep (s : Nat) (m x : BitVec 64) : BitVec 64 := (x ||| x <<< s) &&& m
 
