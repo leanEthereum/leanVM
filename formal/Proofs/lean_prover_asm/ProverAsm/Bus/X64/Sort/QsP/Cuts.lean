@@ -24,7 +24,8 @@ ancestor pivot in R13 (ghost 23):
 - `ml` (124), `me` (223): a turn of the cyclic partition: the left count `k` (ghost 30), the gap and the next element
   (region 1, ghost 31; the next element's address ghost 44), the element at the count (region 2, ghost 36, or the gap:
   `mlS`, `meS`), the end (ghost 32), the pivot's key (33), the turns' counters (34, 35);
-- `tl` (148), `te` (247): the last turn, on the copy (RDI, ghost 37, at `8` in the frame); the counters (38, 39);
+- `tl` (148), `te` (247): the last turn, on the copy (RDI, ghost 37, at `8` in the frame); the counters (38, 39).
+  From `ml` and `me` on the copy's words are ghosts 45 to 47 (`copyW`);
 - `fs` (163), `fe` (29): the pivot back to the count, `v[0]` region 1 and the element at the count region 2 (ghost 40)
   or region 1 (`fs0`, `fe0`); `fs` calls `quicksort` on the left part, returning to `rq` (188) with the pivot's
   address, the right part and its length (ghosts 41 to 43).
@@ -53,6 +54,9 @@ def pushW : List Write :=
 
 /-- With the ancestor pivot saved at `32(%rsp)`. -/
 def ancW : List Write := pushW ++ [⟨0, 40, 8, .var 23⟩]
+
+/-- The partition's copy of `v[1]` at `8`, its three words (ghosts 45 to 47). -/
+def copyW : List Write := [⟨0, 8, 8, .var 45⟩, ⟨0, 16, 8, .var 46⟩, ⟨0, 24, 8, .var 47⟩]
 
 /-- The frame. -/
 def rs0 : List (Nat × Nat) := [(17, 104)]
@@ -166,7 +170,7 @@ def ml (same : Bool) : Cut2 where
   rs := turnRs same
   regs := loopR ++ [(.rax, vb), (.rsi, .var 30), (.rcx, .var 44), (.rdi, .var 32), (.rdx, .var 33),
     (.r11, .var 34), (.r10, .var 35)]
-  words := ancW
+  words := ancW ++ copyW
   dirty := frD
   born := if same then [1] else [1, 2]
   bounds := bd0
@@ -181,7 +185,7 @@ def me (same : Bool) : Cut2 where
   rs := turnRs same
   regs := loopR ++ [(.rcx, vb), (.rax, .var 30), (.rdx, .var 44), (.rdi, .var 32), (.rsi, .var 33),
     (.r11, .var 34), (.r10, .var 35)]
-  words := pushW
+  words := pushW ++ copyW
   dirty := frD
   born := if same then [1] else [1, 2]
   bounds := bd0
@@ -199,7 +203,7 @@ def tl (same : Bool) : Cut2 where
   rs := lastRs same
   regs := loopR ++ [(.rax, vb), (.rsi, .var 30), (.rcx, .var 44), (.rdi, .var 37), (.rdx, .var 33),
     (.r8, .var 38), (.r9, .var 39)]
-  words := ancW
+  words := ancW ++ copyW
   dirty := frD
   born := if same then [1] else [1, 2]
   bounds := bd0
@@ -214,7 +218,7 @@ def te (same : Bool) : Cut2 where
   rs := lastRs same
   regs := loopR ++ [(.rcx, vb), (.rax, .var 30), (.rdx, .var 44), (.rdi, .var 37), (.rsi, .var 33),
     (.r8, .var 38), (.r9, .var 39)]
-  words := pushW
+  words := pushW ++ copyW
   dirty := frD
   born := if same then [1] else [1, 2]
   bounds := bd0

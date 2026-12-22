@@ -40,10 +40,17 @@ def limDec : Sym := .bin .sub .W32 (.var 22) (.lit 1)
 def σPv (S : SState) : List (Nat × Sym) :=
   [(22, limDec), (24, rg S .rax), (29, .bin .add .W64 (.var 20) (rg S .rax))]
 
-/-- Into a partition's loop: `k = 0`, the gap `v + 24`, the next element, the end, the pivot's key, the counters. -/
+/-- The word a leaf wrote at offset `o` of the frame. -/
+def fw (S : SState) (o : Nat) : Sym :=
+  match findWrite 0 o S.mem with
+  | some (v, 0) => v
+  | _ => .lit 0
+
+/-- Into a partition's loop: `k = 0`, the gap `v + 24`, the next element, the end, the pivot's key, the counters, the
+copy's words. -/
 def σIn (S : SState) (gap nxt key : Reg64) : List (Nat × Sym) :=
   [(30, .lit 0), (31, rg S gap), (44, rg S nxt), (32, rg S .rdi), (33, rg S key), (34, rg S .r11),
-    (35, rg S .r10)]
+    (35, rg S .r10), (45, fw S 8), (46, fw S 16), (47, fw S 24)]
 
 /-- The element at the count `k`, `vb + 24 k`. -/
 def leftOf (k : Sym) : Sym := .bin .add .W64 vb (.bin .mul .W64 (x3 k) (.lit 8))
