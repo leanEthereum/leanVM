@@ -347,11 +347,11 @@ theorem range_pows {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 3
   have ey : y = gen ^ (j : ℕ) := by rw [eq_ofK_limb hy, hj, gen_pow_eq_ofK]
   exact ⟨i, j, lt_of_lt_of_le i.isLt h32, lt_of_lt_of_le j.isLt h32, ex, by rw [hxy, ex, ey, pow_add]⟩
 
-/-- **The owner of a merged path**, from its checks: the path's counter is `g^n`, the hinted owner `g^o` an earlier
-path, `o < n`, its record the one read, whose rest is at most `d`. -/
+/-- **The owner of a merged path**, from its checks: the path's counter is `g^n`, `n < 2^34`, the hinted owner `g^o`
+an earlier path, `o < n`, its record the one read, whose rest is at most `d`. -/
 theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32) (hrd : rd = L.read) {d w : ℕ}
     (hw4 : w ≤ 4) (hd : d < qw * w) (hO : BlockOkC C rd σ (ppOwnerT d w)) :
-    ∃ n o rest, n < 2 ^ 64 - 1 ∧ σ ppXi = gen ^ n ∧ o < n ∧ σ (.n (ppOwner d)) = gen ^ o ∧
+    ∃ n o rest, n < 2 ^ 34 ∧ σ ppXi = gen ^ n ∧ o < n ∧ σ (.n (ppOwner d)) = gen ^ o ∧
       σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o ∧
       LoadHolds rd (σ (.n (ppOrec d))) recRest (gen ^ rest) ∧ rest ≤ d := by
   have h24 : qw * w ≤ 24 := by rw [qw_eq]; omega
@@ -441,7 +441,7 @@ theorem merge_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.r
   rw [one_mul, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK] at hv'
   have hy1 : 1 = yhi := gen_pow_inj (by omega) (by unfold capE at hcap; omega) hv'
   obtain rfl : j = 0 := by omega
-  refine ⟨n, o, hn, hxi, hon, ?_⟩
+  refine ⟨n, o, by omega, hxi, hon, ?_⟩
   rw [← horec]
   refine ⟨rest, qw * ppI w d + ppB d, hrest, hl, ?_⟩
   rcases hq with ⟨rfl, rfl⟩ | ⟨⟨rfl, h1⟩, h2⟩
