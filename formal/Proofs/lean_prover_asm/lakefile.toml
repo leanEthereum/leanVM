@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelGkr",
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
+  "ProverAsmCommitX64",
 ]
 
 [leanOptions]
@@ -199,6 +200,13 @@ globs = ["ProverAsm.Model.Whir.+"]
 name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
+
+# The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
+# symbolic executor.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
