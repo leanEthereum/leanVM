@@ -47,7 +47,7 @@ def rcLit (i : Nat) : NF := .atom (.lit (keccakRC.getD i 0).toNat)
 /-- Round 22 of the model in the normal form, state `j`, from the parities in `parReg` (`nfOps`
 ignores the round constant's word). -/
 def model22 (j : Nat) : Vector NF 25 :=
-  (round (nfOps (rcLit 22)) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) (keccakRC.getD 22 0)).1
+  (round (nfOps (rcLit 22)) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) (keccakRC.getD 22 0)).1
 
 /-- The model's last two rounds in the normal form, state `j`: round 23 from round 22's output's
 parities. -/
@@ -69,6 +69,23 @@ public theorem nfC {j : Nat} (hj : j < 4) {i : Nat} (hi : i < 4) :
     toNF (loadSym outC.mem 6 (32 * j + 8 * i) 8) = (modelC j)[i] :=
   NF.eq_of_beq (nfC_beq j hj i hi)
 
+/-- The block writes only `postLim`: its slots of the frame and the output. -/
+public theorem writesC : writesWithin outC postLim = true := by heavy_decide
+
+/-- **How the block hands over to the next group**: the stack pointer at the frame, RBP, RDI, R8,
+RSI, RBX and R14 kept, R11 advanced by RBX, the output's address at `outPtrOff` RAX, the next
+group's input pointers (672 to 696, 736 to 752) advanced by RBX; then on to the next group
+(`.LLanesHashManyFromStateUninit_4`) while R14 is not zero. -/
+public theorem outC_next : outC.reg .rsp = some (.ptr 0 0) ∧
+    outC.reg .r11 = some (.bin .add .W64 (.reg .rbx) (.reg .r11)) ∧
+    (∀ r ∈ [Reg64.rbp, .rdi, .r8, .rsi, .rbx, .r14], outC.reg r = some (.reg r)) ∧
+    loadSym outC.mem 0 outPtrOff 8 = .reg .rax ∧
+    (∀ o ∈ [672, 680, 688, 696, 736, 744, 752],
+      loadSym outC.mem 0 o 8 = .bin .add .W64 (.reg .rbx) (.load 0 o 8)) ∧
+    exitC = .cond (.not (.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)))
+      ".LLanesHashManyFromStateUninit_4" := by
+  heavy_decide
+
 section
 
 variable [Kraken.Labels] (env : Env)
@@ -76,7 +93,7 @@ variable [Kraken.Labels] (env : Env)
 /-- The last two rounds' value: round 22 of the 4-way model from the lanes and parities, round 23
 from its output's parities. -/
 @[expose] public def roundCV : Vector (Vector UInt64 4) 25 :=
-  let r := (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env) (keccakRC.getD 22 0)).1
+  let r := (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg) (keccakRC.getD 22 0)).1
   (round avx2Ops 5 r r (parities avx2Ops r) (keccakRC.getD 23 0)).1
 
 theorem rel_rcLit (i : Nat) : Rel env (rcLit i) (keccakRC.getD i 0) := by
@@ -90,7 +107,7 @@ public theorem lanesC (j : Fin 4) {i : Nat} (hi : i < 4) :
     (loadSym outC.mem 6 (32 * j + 8 * i) 8).eval env = ((roundCV env)[i][j]).toBitVec := by
   have h1 : ∀ i (h : i < 25),
       Rel env (model22 j)[i]
-        (proj j (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env)
+        (proj j (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg)
           (keccakRC.getD 22 0)).1)[i] := by
     intro i h
     rw [proj_getElem, round_avx2_lane]

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Keccak.X64.Layout
+public import Elf.X64.Sym.Cfg.Frame
 
 /-!
 # From one symbolic run of the 4-way Keccak-f to the next

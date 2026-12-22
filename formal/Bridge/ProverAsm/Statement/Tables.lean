@@ -7,7 +7,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 # The read-only data the prover's entry points read
 
 A contract of an entry point whose code reads read-only data (the constant pools `.LCPI<n>_<k>`, tables
-`.Lanon…`) takes it as a hypothesis: each table, a Kraken.label! and its bytes, holds them at the label's address,
+`.Lanon…`) takes it as a hypothesis: each table, a label and its bytes, holds them at the label's address,
 apart from the stack and aligned as the code's loads need (`TableAt`, `TablesAt`). The Keccak contracts
 (`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these. A contract whose
 call allocates or dispatches also takes the data it reads to be none of the runtime's and none of the pool's
