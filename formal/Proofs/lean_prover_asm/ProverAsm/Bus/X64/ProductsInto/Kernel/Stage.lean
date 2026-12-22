@@ -67,43 +67,51 @@ theorem redOk_mem {t : Nat → Option Sym} {l : List (Nat × Nat × List Sym × 
     exact ⟨s, by rw [hv, beq_iff_eq.mp hs]⟩
   · cases this
 
-/-- **A stage's reduced lanes** are its products' limbs: lane `i` of coefficient `m` of half `h`
-is limb `m` of `X p · Y p`, `p = 4 h + i`. -/
-theorem stage_val {st : Stage} (hst : ∀ e ∈ st, e.2.1 < 3 ∧ e.2.2.1 < 2)
+/-- The products' lane `p`: `at8 X p · at8 Y p`. -/
+@[expose] abbrev pr (X Y : Fin 8 → E) (p : Nat) : E := at8 X p * at8 Y p
+
+/-- A stage's unreduced words: each pair of a vector reduces to its product's limb. -/
+@[expose] def QF (st : Stage) (X Y : Fin 8 → E) (g : Nat → BitVec 64) : Prop :=
+  ∀ v ∈ vecsOf st, ∀ q < 2, red (g (v.1 + 2 * q)) (g (v.1 + 2 * q + 1)) =
+    lwk v.2.1 (pr X Y (4 * v.2.2.1 + ((if v.2.2.2 then 1 else 0) + 2 * q)))
+
+/-- A stage's reduced lanes, at the ghosts `G h m` on: limb `m` of the products of half `h`. -/
+@[expose] def PF (G : Nat → Nat → Nat) (X Y : Fin 8 → E) (g : Nat → BitVec 64) : Prop :=
+  ∀ h < 2, ∀ m < 3, ∀ i < 4, g (G h m + i) = lwk m (pr X Y (4 * h + i))
+
+/-- **The product walk's lanes**: each pair of an unreduced vector, reduced, is its product's
+limb. -/
+theorem q_val {st : Stage} (hst : ∀ e ∈ st, e.2.1 < 3 ∧ e.2.2.1 < 2)
     {xa ya : Nat → Nat → Nat → Sym} {envA : Env} {X Y : Fin 8 → E}
     (hx : ∀ h < 2, ∀ i < 4, ∀ m < 3, (xa h i m).eval envA = lwk m (at8 X (4 * h + i)))
     (hy : ∀ h < 2, ∀ i < 4, ∀ m < 3, (ya h i m).eval envA = lwk m (at8 Y (4 * h + i)))
     {tq : Nat → Option Sym} (hprod : prodOk tq (vecsOf st) xa ya = true)
-    {gq : Nat → BitVec 64} (hgq : ∀ j T, tq j = some T → gq j = T.eval envA)
+    {gq : Nat → BitVec 64} (hgq : ∀ j T, tq j = some T → gq j = T.eval envA) : QF st X Y gq := by
+  intro v hv q hq
+  obtain ⟨g, m, h, isY⟩ := v
+  have hmh : m < 3 ∧ h < 2 := by
+    simp only [vecsOf, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hv
+    obtain ⟨e, he, h1 | h1⟩ := hv <;> cases h1 <;> exact hst e he
+  obtain ⟨hm, hh⟩ := hmh
+  have hl : ∀ j < 4, gq (g + j) = (prodLane m h isY j xa ya).eval envA := fun j hj => by
+    obtain ⟨T, hT, hs⟩ := prodOk_mem hprod hv hj
+    rw [hgq _ _ hT, sameNet_eval hs]
+  simp only
+  rw [hl (2 * q) (by omega), Nat.add_assoc, hl (2 * q + 1) (by omega)]
+  have e1 : (2 * q) / 2 = q := by omega
+  have e2 : (2 * q + 1) / 2 = q := by omega
+  simp only [prodLane, e1, e2, show (2 * q) % 2 = 0 by omega, show (2 * q + 1) % 2 ≠ 0 by omega,
+    ite_true, ite_false]
+  exact net_red hm (fun m' hm' => by rw [hx h hh _ (by cases isY <;> simp <;> omega) m' hm'])
+    (fun m' hm' => by rw [hy h hh _ (by cases isY <;> simp <;> omega) m' hm'])
+
+/-- **The reduction walk's lanes**: lane `i` of coefficient `m` of half `h` is limb `m` of the
+product of lane `4 h + i`. -/
+theorem p_val {st : Stage} {X Y : Fin 8 → E} {gq : Nat → BitVec 64} (hq : QF st X Y gq)
     {envQ : Env} (hvars : envQ.vars = gq) {out : Nat → Option Sym} (hred : redOk out (redsSt st) = true)
     {e : Nat × Nat × Nat × Nat × Nat} (he : e ∈ st) {i : Nat} (hi : i < 4) :
-    ∃ T, out (e.1 + i) = some T ∧
-      T.eval envQ = lwk e.2.1 (at8 X (4 * e.2.2.1 + i) * at8 Y (4 * e.2.2.1 + i)) := by
+    ∃ T, out (e.1 + i) = some T ∧ T.eval envQ = lwk e.2.1 (pr X Y (4 * e.2.2.1 + i)) := by
   obtain ⟨g, m, h, x, y⟩ := e
-  obtain ⟨hm, hh⟩ := hst _ he
-  simp only at hm hh ⊢
-  -- The unreduced lanes, by their networks.
-  have hv : ∀ isY : Bool, ∀ j < 4, gq ((if isY then y else x) + j) =
-      (prodLane m h isY j xa ya).eval envA := fun isY j hj => by
-    have hmem : ((if isY then y else x), m, h, isY) ∈ vecsOf st := by
-      simp only [vecsOf, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false]
-      exact ⟨_, he, by cases isY <;> simp⟩
-    obtain ⟨T, hT, hs⟩ := prodOk_mem hprod hmem hj
-    rw [hgq _ _ hT, sameNet_eval hs]
-  -- A product lane: its two words reduced.
-  have hlane : ∀ isY : Bool, ∀ q < 2,
-      red (gq ((if isY then y else x) + 2 * q)) (gq ((if isY then y else x) + 2 * q + 1)) =
-        lwk m (at8 X (4 * h + ((if isY then 1 else 0) + 2 * q)) *
-          at8 Y (4 * h + ((if isY then 1 else 0) + 2 * q))) := by
-    intro isY q hq
-    rw [hv isY (2 * q) (by omega), Nat.add_assoc, hv isY (2 * q + 1) (by omega)]
-    have e1 : (2 * q) / 2 = q := by omega
-    have e2 : (2 * q + 1) / 2 = q := by omega
-    simp only [prodLane, e1, e2, show (2 * q) % 2 = 0 by omega, show (2 * q + 1) % 2 ≠ 0 by omega,
-      ite_true, ite_false]
-    exact net_red hm (fun m' hm' => hx h hh _ (by cases isY <;> simp <;> omega) m' hm')
-      (fun m' hm' => hy h hh _ (by cases isY <;> simp <;> omega) m' hm')
-  -- The reduced lane.
   have hmem : (g + i, [x, y, x + 2, y + 2].getD i 0,
       ([.var (x + 1), .var (y + 1), .var (x + 3), .var (y + 3)] : List Sym), i) ∈ redsSt st := by
     simp only [redsSt, List.mem_flatMap]
@@ -111,12 +119,28 @@ theorem stage_val {st : Stage} (hst : ∀ e ∈ st, e.2.1 < 3 ∧ e.2.2.1 < 2)
   obtain ⟨s, hs⟩ := redOk_mem hred hmem
   refine ⟨_, hs, ?_⟩
   rw [redS_eval s _ (by rfl) hi]
-  simp only [Sym.eval, hvars]
+  have hX : (x, m, h, false) ∈ vecsOf st := by
+    simp only [vecsOf, List.mem_flatMap]; exact ⟨_, he, by simp⟩
+  have hY : (y, m, h, true) ∈ vecsOf st := by
+    simp only [vecsOf, List.mem_flatMap]; exact ⟨_, he, by simp⟩
   match i, hi with
-  | 0, _ => simpa [vlaneAt, Sym.eval, hvars] using hlane false 0 (by decide)
-  | 1, _ => simpa [vlaneAt, Sym.eval, hvars] using hlane true 0 (by decide)
-  | 2, _ => simpa [vlaneAt, Sym.eval, hvars] using hlane false 1 (by decide)
-  | 3, _ => simpa [vlaneAt, Sym.eval, hvars] using hlane true 1 (by decide)
+  | 0, _ => simpa [vlaneAt, Sym.eval, hvars] using hq _ hX 0 (by decide)
+  | 1, _ => simpa [vlaneAt, Sym.eval, hvars] using hq _ hY 0 (by decide)
+  | 2, _ => simpa [vlaneAt, Sym.eval, hvars] using hq _ hX 1 (by decide)
+  | 3, _ => simpa [vlaneAt, Sym.eval, hvars] using hq _ hY 1 (by decide)
+
+/-- Each coefficient of each half has its stage entry at `G h m`. -/
+@[expose] def stOk (G : Nat → Nat → Nat) (st : Stage) : Bool :=
+  (List.range 2).all fun h => (List.range 3).all fun m =>
+    st.any fun e => e.1 == G h m && e.2.1 == m && e.2.2.1 == h
+
+omit [Kraken.Labels] in
+theorem stOk_mem {G : Nat → Nat → Nat} {st : Stage} (h : stOk G st = true) {hh m : Nat} (h1 : hh < 2)
+    (h2 : m < 3) : ∃ e ∈ st, e.1 = G hh m ∧ e.2.1 = m ∧ e.2.2.1 = hh := by
+  have := List.all_eq_true.mp (List.all_eq_true.mp h hh (List.mem_range.mpr h1)) m (List.mem_range.mpr h2)
+  obtain ⟨e, he, hb⟩ := List.any_eq_true.mp this
+  simp only [Bool.and_eq_true, beq_iff_eq] at hb
+  exact ⟨e, he, hb.1.1, hb.1.2, hb.2⟩
 
 end
 
