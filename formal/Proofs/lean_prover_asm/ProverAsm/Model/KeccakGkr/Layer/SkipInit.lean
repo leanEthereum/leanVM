@@ -213,6 +213,168 @@ theorem getD_foldl_set_hit (f : ℕ → ℕ) (g : ℕ → E) : ∀ (L : List ℕ
     · exact getD_foldl_set_hit f g L _ i hnd.2 ((List.mem_cons.1 hi).resolve_left (Ne.symm hk))
         (by rw [Array.size_setIfInBounds]; exact hlt)
 
+/-! ## The mixed points -/
+
+/-- Every mixed point has a coordinate at infinity. -/
+theorem hasInf_mixedPoints : ∀ i < 65, hasInf 4 (mixedPoints.getD i 0) = true := by decide
+
+/-- **A block's embedded pack at `s`** is the statement's pack row: pack `16·half + b` of block
+`g` of segment `m` is row `b` of group `2·(nb·m + g) + half`. -/
+theorem polyAt_embedAt {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)} (hP : 5 ≤ P)
+    (h : BlocksHold W step P masks) (s : E) {m g half b k : ℕ} (hm : m < 2)
+    (hg : g < W.shape.nBlocks) (hh : half < 2) (hb : b < 16) (hk : k < 1600) :
+    polyAt 24 (embedAt (W.layer (W.shape.round m step) g) k (16 * half + b)) s =
+      (packStart masks (keccakInstanceWeights s) []).get
+        (b + 16 * (2 * (W.shape.nBlocks * m + g) + half)) k := by
+  rw [shatAt_eq, embedAt, h.holds m hm g hg _ (by omega) k hk]
+  congr 4
+  rw [h.nBlocks, show 2 ^ P = 32 * 2 ^ (P - 5) by
+    rw [show P = 5 + (P - 5) from (Nat.add_sub_of_le hP).symm, pow_add]; simp]
+  ring
+
+/-- The rows' extension to a mixed point, the padding block's being zero. -/
+theorem skipBlock_eq {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)} (hP : 5 ≤ P)
+    (h : BlocksHold W step P masks) (w : Array E) (s : E) {m g half i : ℕ} (hm : m < 2)
+    (hg : g < W.shape.nBlocks) (hh : half < 2) (hi : i < 65) :
+    skipBlock w s (W.layer (W.shape.round m step) g) half i =
+      quadSum w (fun j ↦ ternE 4 (fun b ↦ (packStart masks (keccakInstanceWeights s) []).get
+        (b + 16 * (2 * (W.shape.nBlocks * m + g) + half)) j) (mixedPoints.getD i 0)) := by
+  have hext (k : ℕ) (hk : k < 1600) : polyAt embedBits ((extendGroup fun q ↦
+      embedAt (W.layer (W.shape.round m step) g) k (groupPacks * half + q)).getD i 0) s =
+      ternE 4 (fun b ↦ (packStart masks (keccakInstanceWeights s) []).get
+        (b + 16 * (2 * (W.shape.nBlocks * m + g) + half)) k) (mixedPoints.getD i 0) := by
+    rw [extendGroup_getD _ i (show i < mixedCount from hi), ternaryValue, show skipVars = 4 from rfl,
+      show embedBits = 24 from rfl, polyAt_ternaryExtension]
+    exact ternE_congr 4 (fun b hb ↦ polyAt_embedAt hP h s hm hg hh hb hk) _
+  rw [skipBlock, sumRange_eq, show keccakBits = 1600 from rfl, quadSum]
+  refine Finset.sum_congr rfl fun j hj ↦ ?_
+  have hj := Finset.mem_range.1 hj
+  simp only
+  rw [hext _ (along_lt' hj 1), hext _ (along_lt' hj 2)]
+  ring
+
+/-- The padding block's rows are equal, so their extension to a mixed point vanishes. -/
+theorem ternE_padding {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)} (hP : 5 ≤ P)
+    (h : BlocksHold W step P masks) (s : E) {m g half i k : ℕ} (hm : m < 2)
+    (hwg : W.written ≤ g) (hg : g < W.shape.nBlocks) (hh : half < 2) (hi : i < 65)
+    (hk : k < 1600) :
+    ternE 4 (fun b ↦ (packStart masks (keccakInstanceWeights s) []).get
+      (b + 16 * (2 * (W.shape.nBlocks * m + g) + half)) k) (mixedPoints.getD i 0) = 0 := by
+  rw [← ternE_congr 4 (fun b hb ↦ polyAt_embedAt hP h s hm hg hh hb hk)]
+  refine ternE_const 4 (fun b hb ↦ ?_) _ (hasInf_mixedPoints i hi)
+  rw [h.padding m hm g hwg hg, embedAt, embedAt,
+    h.padUniform (by omega) m hm (16 * half + b) (by omega) k hk,
+    h.padUniform (by omega) m hm (16 * half + 0) (by omega) k hk]
+
+/-- **The mixed points' sums**: over the groups, `Q` of the rows' extension to the point. -/
+theorem getD_mixedSums {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)}
+    (hP : 5 ≤ P) (h : BlocksHold W step P masks) (claim : KeccakClaim) (s : E) {i : ℕ}
+    (hi : i < 65) :
+    (mixedSums W step claim s).getD i 0 =
+      ∑ G ∈ Finset.range (2 ^ (P - 3)), (eqTable (claim.point.drop 4)).getD G 0 *
+        quadSum claim.weights.toArray (fun j ↦ ternE 4 (fun b ↦
+          (packStart masks (keccakInstanceWeights s) []).get (b + 16 * G) j)
+          (mixedPoints.getD i 0)) := by
+  set nb := W.shape.nBlocks with hnb
+  set Φ : ℕ → E := fun G ↦ (eqTable (claim.point.drop 4)).getD G 0 *
+    quadSum claim.weights.toArray (fun j ↦ ternE 4 (fun b ↦
+      (packStart masks (keccakInstanceWeights s) []).get (b + 16 * G) j) (mixedPoints.getD i 0))
+  have hrhs : ∑ G ∈ Finset.range (2 ^ (P - 3)), Φ G =
+      ∑ m ∈ Finset.range 2, ∑ g ∈ Finset.range nb, ∑ half ∈ Finset.range 2,
+        Φ (2 * (nb * m + g) + half) := by
+    rw [show 2 ^ (P - 3) = 2 * nb * 2 by
+      rw [hnb, h.nBlocks, show P - 3 = (P - 5) + 1 + 1 by omega, pow_succ, pow_succ]; ring,
+      sum_range_mul, sum_range_mul]
+  rw [hrhs, mixedSums, getD_ofFn_lt _ (show i < mixedCount from hi)]
+  simp only
+  rw [sumTasks, sumRange_eq, length_rounds, h.segments, sum_range_mul]
+  refine Finset.sum_congr rfl fun m hm ↦ ?_
+  have hm := Finset.mem_range.1 hm
+  have hzero : ∀ g, W.written ≤ g → g < nb →
+      ∑ half ∈ Finset.range 2, Φ (2 * (nb * m + g) + half) = 0 := by
+    intro g hwg hg
+    refine Finset.sum_eq_zero fun half hh ↦ ?_
+    simp only [Φ]
+    rw [quadSum_congr _ (u := fun _ ↦ 0) fun j hj ↦
+      ternE_padding hP h s hm hwg hg (Finset.mem_range.1 hh) hi hj]
+    simp [quadSum]
+  have hterm : ∀ g ∈ Finset.range W.written,
+      sumRange 2 (fun half ↦ skipBlock claim.weights.toArray s
+        (W.layer ((W.rounds step).getD ((W.written * m + g) / W.written) 0)
+          ((W.written * m + g) % W.written)) half i *
+        (eqTable (claim.point.drop skipVars)).getD
+          (2 * ((W.written * m + g) % W.written + nb * ((W.written * m + g) / W.written)) + half) 0) =
+      ∑ half ∈ Finset.range 2, Φ (2 * (nb * m + g) + half) := by
+    intro g hg
+    have hg := Finset.mem_range.1 hg
+    obtain ⟨h1, h2⟩ := mul_add_div_mod (q := m) hg
+    rw [h1, h2, getD_rounds _ _ (by rw [h.segments]; exact hm), sumRange_eq]
+    refine Finset.sum_congr rfl fun half hh ↦ ?_
+    rw [skipBlock_eq hP h _ s hm (by have := h.written_le; omega) (Finset.mem_range.1 hh) hi]
+    simp only [Φ, show skipVars = 4 from rfl, show g + nb * m = nb * m + g by ring]
+    ring
+  rw [Finset.sum_congr rfl hterm]
+  exact Finset.sum_subset (Finset.range_subset_range.2 h.written_le) fun g hg hg' ↦
+    hzero g (by simpa using hg') (Finset.mem_range.1 hg)
+
+/-! ## The first sums -/
+
+theorem mixedPoints_toList :
+    mixedPoints.toList = (List.range 65).map fun i ↦ mixedPoints.getD i 0 := by
+  have hs : mixedPoints.size = 65 := by simp [mixedPoints, mixedCount]
+  apply List.ext_getElem (by simp [hs])
+  intro i h1 h2
+  simp [Array.getD_eq_getD_getElem?, show i < mixedPoints.size by simpa using h1]
+
+/-- **The bit-level rounds' first sums stand for the statement's first pack state.** -/
+theorem skipInv_start {W : LayerWitness} {step P : ℕ} {masks : Array (Array ℕ)}
+    (hP : 5 ≤ P) (h : BlocksHold W step P masks) (claim : KeccakClaim)
+    (hlen : claim.point.length = P + 1) (s : E) :
+    SkipInv (sumE (keccakInstanceWeights s)) claim.weights.toArray claim.point 4
+      (skipSums W step claim s (binarySums claim (packProducts W step claim) s))
+      (packStart masks (keccakInstanceWeights s) claim.point) where
+  le := le_refl _
+  len := by omega
+  rest := rfl
+  size := by
+    rw [skipSums, size_foldl_set, size_foldl_set, Array.size_replicate]; rfl
+  get p hp := by
+    have hperm := mixedPoints_ternary_perm
+    rw [mixedPoints_toList] at hperm
+    have hmem : p ∈ (List.range 65).map (fun i ↦ mixedPoints.getD i 0) ++
+        (List.range groupPacks).map ternary :=
+      hperm.mem_iff.2 (List.mem_range.2 (show p < ternaryPoints from hp))
+    have hnd := hperm.nodup_iff.2 List.nodup_range
+    rw [List.nodup_append] at hnd
+    obtain ⟨hnd1, hnd2, hdis⟩ := hnd
+    have hA1 : ((List.range mixedCount).foldl (fun (acc : Array E) i ↦ acc.setIfInBounds
+        (mixedPoints.getD i 0) ((mixedSums W step claim s).getD i 0))
+        (Array.replicate ternaryPoints 0)).size = 81 := by
+      rw [size_foldl_set, Array.size_replicate]; rfl
+    have hlen4 : claim.point.length - 4 = P - 3 := by omega
+    rw [hlen4, skipSums]
+    rcases List.mem_append.1 hmem with hm | ht
+    · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hm
+      have hi := List.mem_range.1 hi
+      rw [getD_foldl_set_miss _ _ _ _ _ fun q hq he ↦ hdis _
+          (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩) _ (List.mem_map.2 ⟨q, hq, rfl⟩) he.symm,
+        getD_foldl_set_hit _ _ (List.range mixedCount) _ i hnd1 (List.mem_range.2 hi)
+          (by rw [Array.size_replicate]; exact hp),
+        getD_mixedSums hP h claim s hi]
+      refine Finset.sum_congr rfl fun G _ ↦ ?_
+      rw [ternSum, hasInf_mixedPoints i hi, ite_eq_left (rfl : true = true),
+        packStart_get masks _ claim.point]
+      rfl
+    · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 ht
+      have hq : q < 16 := List.mem_range.1 hq
+      rw [getD_foldl_set_hit _ _ (List.range groupPacks) _ q hnd2 (List.mem_range.2 hq)
+          (by rw [hA1]; exact hp), getD_binarySums hP h claim hlen s hq]
+      refine Finset.sum_congr rfl fun G _ ↦ ?_
+      obtain ⟨hE, hI, -⟩ := ternE_ternary 4 le_rfl (fun _ ↦ (0 : E)) q (by norm_num; omega)
+      have hE' (u : ℕ → E) := (ternE_ternary 4 le_rfl u q (by norm_num; omega)).1
+      rw [ternSum, hI, packStart_get masks _ claim.point]
+      simp only [hE', Bool.false_eq_true, ite_false, show 2 ^ 4 = 16 from rfl]
+
 end
 
 end ProverAsm.Model.KeccakGkr.Layer
