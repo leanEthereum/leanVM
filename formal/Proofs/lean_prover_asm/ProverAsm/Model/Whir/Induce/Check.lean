@@ -37,17 +37,20 @@ def sparse (windowLog stripLog chunk1 chunk2 m R n : Nat) : Bool :=
       (queries n (m + R)) (weights n) (m + R) R).toList ==
     (queryTableA m (queries n (m + R)) (weights n)).toList
 
-#guard dense 0 2 3 && dense 1 1 5 && dense 5 2 11 && dense 6 1 17
-
-#guard sparse 10 4 1 1 5 2 11 && sparse 2 1 3 1 5 2 11 && sparse 2 1 1 3 5 2 40 &&
-  sparse 1 0 2 2 4 3 9 && sparse 0 0 1 1 3 1 6
-
--- The production dispatch at `m = 12`, `R = 1`: the sparse path, with both passes.
-#guard
-  let qs := queries 40 13
-  let ws := weights 40
-  induceUseNttHeuristic 12 1 40 &&
+/-- The production dispatch at `m = 12`, `R = 1`: the sparse path, with both passes (the heuristic
+needs `m ≥ 12` and more than `8 * 2^R` queries). -/
+def dispatch : Bool :=
+  let qs := queries 17 13
+  let ws := weights 17
+  induceUseNttHeuristic 12 1 17 &&
     (induceBasisAuto 7 2 12 1 qs ws).toList == (queryTableA 12 qs ws).toList
+
+-- One guard, not three: each `#guard` evaluates the specification's `hatTable` again behind
+-- `queryTableA` (about 46 G instructions), and the cost is shared within a guard.
+#guard
+  dense 0 2 3 && dense 1 1 5 && dense 5 2 11 && dense 6 1 17 &&
+  sparse 10 4 1 1 5 2 11 && sparse 2 1 3 1 5 2 11 && sparse 2 1 1 3 5 2 40 &&
+    sparse 1 0 2 2 4 3 9 && sparse 0 0 1 1 3 1 6 && dispatch
 
 end ProverAsm.Model.Whir.Induce.Check
 
