@@ -28,7 +28,7 @@ the edge, its base ghost 40 the value the walk computed (`alignedBase`), with RS
 
 namespace ProverAsm.Keccak.X64.HashMany
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Statement.Keccak
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Statement ProverAsm.Statement.Keccak
 open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
