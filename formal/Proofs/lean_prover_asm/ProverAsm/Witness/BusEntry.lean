@@ -51,7 +51,7 @@ def labelTab : List (Label × Int64) :=
     (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
     (".LCPI758_0", 0x83300), (".LCPI758_1", 0x83340), (".LCPI759_0", 0x83380), (".LCPI355_0", 0x833C0),
     (".LCPI356_0", 0x83400), (".LCPI357_0", 0x83440), (".LCPI358_0", 0x83480), (".LCPI747_0", 0x834C0),
-    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540), (frobeniusLabel, 0x84000),
+    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540), (frobeniusLabel, 0x85000),
     (".LCPI336_0", 0x81000), (".LCPI336_1", 0x81040), (".LCPI336_2", 0x81080), (".LCPI336_3", 0x810C0),
     (".LCPI336_5", 0x81100), (".LCPI336_6", 0x81140), (".LCPI336_7", 0x81180),
     (".LCPI332_0", 0x84000), (".LCPI332_1", 0x84010), (".LCPI332_2", 0x84020), (".LCPI332_3", 0x84028),
@@ -216,7 +216,7 @@ def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 /-! ## The memory -/
 
 /-- `FROBENIUS`'s region. -/
-def frobEntE : Ent := (0x84000, 6144, frobW)
+def frobEntE : Ent := (0x85000, 6144, frobW)
 
 /-- The regions. -/
 def entsE : List Ent := [
@@ -531,17 +531,17 @@ theorem tablesAtE (m : MachineData) (hd : m.dmem = dmE) (ts : List (Label × Lis
   have hno := layOkE.1 _ (List.mem_map.mpr ⟨_, hm, rfl⟩)
   exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hno, hs⟩, hal⟩
 
-/-- `FROBENIUS` at `0x84000`, its bytes the stored ones by definition, not decided. -/
-theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x84000 6144 (stackOf m 0) 8) :
+/-- `FROBENIUS` at `0x85000`, its bytes the stored ones by definition, not decided. -/
+theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6144 (stackOf m 0) 8) :
     TablesAt m 0 frobeniusTables := by
   intro t ht
   obtain rfl := List.mem_singleton.mp ht
   have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
   have hm : frobEntE ∈ entsE := List.mem_append_right _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))))
-  have hh : HoldsAt dmE 0x84000 frobeniusBytes := by
+  have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
-  have ha : (label frobeniusLabel).toBitVec = 0x84000 := by decide
+  have ha : (label frobeniusLabel).toBitVec = 0x85000 := by decide
   rw [TableAt, BufAt, hd, ha, hl]
   exact ⟨hh, ⟨mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩, by decide⟩
 
