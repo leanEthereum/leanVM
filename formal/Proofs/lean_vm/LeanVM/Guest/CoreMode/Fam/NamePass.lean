@@ -185,8 +185,6 @@ section Sound
 
 variable {isRead : V → V → ℕ → Bool} {w0 w1 : ℕ} {ks : ℕ}
 
-theorem onN_n {α : Type} (i : ℕ) (d : α) (k : ℕ → α) : onN (V.n i) d k = k i := rfl
-
 theorem onN_cases {α : Type} (v : V) (d : α) (k : ℕ → α) : (∃ i, v = V.n i ∧ onN v d k = k i) ∨ onN v d k = d := by
   obtain ⟨p, t, i⟩ := v
   rcases p with _ | ⟨x, p⟩
@@ -239,9 +237,6 @@ def NamedIn (w0 : ℕ) (S : NSt) (N : VMap Unit) : Prop :=
   match S with
   | .mk lo hi L X _ => (∀ r ∈ (lo, hi) :: L, ∀ i, r.1 ≤ i → i < r.2 → N.contains (V.n i) = true) ∧
     ∀ i, winHas w0 X i = true → N.contains (V.n i) = true
-
-/-- **The state's nonzero values are among `K`.** -/
-def NzIn (S : NSt) (K : VMap Unit) : Prop := ∀ i ∈ S.k, K.contains (V.n i) = true
 
 theorem NamedIn.has {S : NSt} {N : VMap Unit} (h : NamedIn w0 S N) {v : V} (hv : S.has w0 v = true) :
     N.contains v = true := by
@@ -521,8 +516,6 @@ theorem mem_common {N : VMap Unit} {v : V} : ∀ {as : List (List V)}, as ≠ []
       exact List.contains_iff_mem.mpr (hm c (List.mem_cons_of_mem _ hc))
     · exact Or.inl rfl
 
-theorem snCommon_eq (N : VMap Unit) (as : List (List V)) : snCommon N as = common N as := rfl
-
 /-- After a branch, the state's values are named: before it, or by every arm. -/
 theorem join_named (h : NamedIn w0 S N) {t : ℕ} {m : Option ℕ} {as : List (List V)} (h0 : m = none → as = [])
     (hm : ∀ i, InMeet w0 m i → ∀ a ∈ as, (nameAll N a).contains (V.n i) = true) (hne : m ≠ none → as ≠ []) :
@@ -646,6 +639,35 @@ theorem namePassB_ok {ks K : List ℕ} {fn : Fn} (h : namePassB isRead w0 w1 ks 
   have h1 := nmL_ok fn.body h ((h0 {}).addAll fun _ h ↦ h) ((h0 {}).addAll fun _ h ↦ h)
     (M := nameAll {} nz) (by rw [k_addL]; exact fun i hi ↦ (contains_nameAll nz {} _).mpr (Or.inl (hK i hi)))
   exact ⟨h1.sn, h1.mn⟩
+
+/-! ### In pieces -/
+
+theorem nmL_append : ∀ (as bs : List Stmt) (S : NSt),
+    nmL isRead w0 w1 ks (as ++ bs) S = bindSt (nmL isRead w0 w1 ks as S) (nmL isRead w0 w1 ks bs)
+  | [], _, _ => rfl
+  | a :: as, bs, S => by
+    change bindSt (nmS isRead w0 w1 ks a S) (nmL isRead w0 w1 ks (as ++ bs)) =
+      bindSt (bindSt (nmS isRead w0 w1 ks a S) (nmL isRead w0 w1 ks as)) _
+    cases nmS isRead w0 w1 ks a S with
+    | none => rfl
+    | some S => exact nmL_append as bs S
+
+/-- **The walk of a long block cut in two**: `n` statements from statement `m`, to the state `S'`, then the rest. The
+kernel keeps what it evaluated until a theorem ends, so the cuts bound a check's memory. -/
+theorem nmL_cut {ss : List Stmt} {m : ℕ} (n : ℕ) (S' : NSt)
+    (h : nmL isRead w0 w1 ks ((ss.drop m).take n) S = some S')
+    (h' : (nmL isRead w0 w1 ks (ss.drop (m + n)) S').isSome = true) :
+    (nmL isRead w0 w1 ks (ss.drop m) S).isSome = true := by
+  rw [← List.take_append_drop n (ss.drop m), nmL_append, h, List.drop_drop]
+  exact h'
+
+/-- `namePassB` from the body's walk, `ks` the listed values' bits. -/
+theorem namePassB_of_walk {l K : List ℕ} {fn : Fn} (ks : ℕ)
+    (hk : l.foldr (fun i m ↦ Nat.lor (Nat.shiftLeft 1 i) m) 0 = ks)
+    (h : (nmL isRead w0 w1 ks (fn.body.drop 0) (NSt.addL w0 w1 fn.params (.mk 0 0 [] 0 K))).isSome = true) :
+    namePassB isRead w0 w1 l K fn = true := by
+  rw [namePassB, natSeqK_eq, hk]
+  exact h
 
 /-- **The pass checks the stores.** -/
 theorem namePassB_stores {ks K : List ℕ} {fn : Fn} (h : namePassB isRead w0 w1 ks K fn = true) :
