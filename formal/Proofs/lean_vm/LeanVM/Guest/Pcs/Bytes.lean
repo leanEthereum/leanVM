@@ -48,8 +48,8 @@ theorem openPhase_of_openWithHash {root : Digest320} {height width row : ℕ} {p
 
 /-- **A run on the bytes is a typed run on the scalars and the openings it records**, to the same
 value, sponge and roots, whatever follows them. -/
-theorem runTyped_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : RunState)
-    (r : α × RunState), runWithHash (m := Id) H F p s = some r →
+theorem runTyped_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : PcsState)
+    (r : α × PcsState), runWithHash (m := Id) H F p s = some r →
     ∃ (xs : List E) (os : List (List Opening)),
       r.2.read.scalars = s.read.scalars ++ xs ∧ r.2.read.openings = s.read.openings ++ os ∧
       ∀ (rest : List E) (orest : List (List Opening)),

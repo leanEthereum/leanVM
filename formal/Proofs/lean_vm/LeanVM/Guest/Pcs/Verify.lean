@@ -46,25 +46,17 @@ variable (F : KeccakState → Id KeccakState)
 /-! ## The statement's run and the run with SHAKE256-320 -/
 
 /-- The statement's run returns where the run with SHAKE256-320 does. -/
-theorem run_eq_some_of_withHash {α : Type} (p : VerifierProgram α) (s : RunState) {a : α}
-    {s' : RunState}
+theorem run_eq_some_of_withHash {α : Type} (p : VerifierProgram α) (s : PcsState) {a : α}
+    {s' : PcsState}
     (h : runWithHash (m := Id) (shake256_320With (M := Id) F) F p s = some (a, s')) :
-    run (M := Id) F p s.toPcs = some (a, s'.toPcs) := by
+    run (M := Id) F p s = some (a, s') := by
   rw [run_eq_withHash, h]
-  rfl
 
 /-- The run with SHAKE256-320 returns where the statement's run does. -/
-theorem withHash_of_run_eq_some {α : Type} (p : VerifierProgram α) (s : RunState) {a : α}
-    {t : PcsState} (h : run (M := Id) F p s.toPcs = some (a, t)) :
-    ∃ s', runWithHash (m := Id) (shake256_320With (M := Id) F) F p s = some (a, s') ∧
-      s'.toPcs = t := by
-  rw [run_eq_withHash] at h
-  rcases hr : runWithHash (m := Id) (shake256_320With (M := Id) F) F p s with _ | ⟨a', s'⟩
-  · rw [hr] at h
-    cases h
-  · rw [hr] at h
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-    exact ⟨s', rfl, rfl⟩
+theorem withHash_of_run_eq_some {α : Type} (p : VerifierProgram α) (s : PcsState) {a : α}
+    {t : PcsState} (h : run (M := Id) F p s = some (a, t)) :
+    runWithHash (m := Id) (shake256_320With (M := Id) F) F p s = some (a, t) := by
+  rw [← run_eq_withHash, h]
 
 /-- **A `require` runs** exactly when its condition holds, and changes nothing. -/
 theorem runTyped_require (H : Bytes → Id Digest320) (c : Prop) [Decidable c] (st : TypedState)
@@ -94,6 +86,20 @@ theorem verifyWith_id (shape : Shape) (commitment : Commitment) (claim : PcsClai
     verifyWith (M := Id) F shape commitment claim proof =
       Option.isSome (verifyFoldsWith (M := Id) F shape commitment claim proof) := rfl
 
+/-- **The fold challenges of an opening and what the verifier read of it, as a run**: of the
+program from the claim's seed, every byte read. -/
+theorem verifyReadWith_eq {shape : Shape} (commitment : Commitment) (claim : PcsClaim shape.n)
+    (proof : Proof) {first : Level} {rest : List Level}
+    (hl : ladder shape.n shape.logInvRate = some (first :: rest)) :
+    verifyReadWith (M := Id) F shape commitment claim proof =
+      match run (M := Id) F (openProgram F shape commitment claim (first :: rest))
+          ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
+            openRoots shape commitment first, {}⟩ with
+      | some (folds, s) => if s.proof.isEmpty then some (folds, s.read) else none
+      | none => none := by
+  rw [verifyReadWith, hl]
+  rfl
+
 /-- **The fold challenges of an opening, as a run**: of the program from the claim's seed, every
 byte read. -/
 theorem verifyFoldsWith_eq {shape : Shape} (commitment : Commitment) (claim : PcsClaim shape.n)
@@ -102,11 +108,19 @@ theorem verifyFoldsWith_eq {shape : Shape} (commitment : Commitment) (claim : Pc
     verifyFoldsWith (M := Id) F shape commitment claim proof =
       match run (M := Id) F (openProgram F shape commitment claim (first :: rest))
           ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
-            openRoots shape commitment first⟩ with
+            openRoots shape commitment first, {}⟩ with
       | some (folds, s) => if s.proof.isEmpty then some folds else none
       | none => none := by
-  rw [verifyFoldsWith, hl]
-  rfl
+  rw [show verifyFoldsWith (M := Id) F shape commitment claim proof =
+    (verifyReadWith (M := Id) F shape commitment claim proof).map (·.1) from rfl,
+    verifyReadWith_eq F commitment claim proof hl]
+  generalize run (M := Id) F (openProgram F shape commitment claim (first :: rest))
+    ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
+      openRoots shape commitment first, {}⟩ = o
+  rcases o with _ | ⟨folds, s⟩
+  · rfl
+  · dsimp only
+    split <;> rfl
 
 /-- **The verifier accepts exactly when the statement's run of its program returns with every byte
 read.** -/
@@ -116,11 +130,11 @@ theorem verifyWith_eq_true_iff {shape : Shape} (commitment : Commitment)
     verifyWith (M := Id) F shape commitment claim proof = true ↔
       ∃ folds t, run (M := Id) F (openProgram F shape commitment claim (first :: rest))
           ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
-            openRoots shape commitment first⟩ = some (folds, t) ∧ t.proof = [] := by
+            openRoots shape commitment first, {}⟩ = some (folds, t) ∧ t.proof = [] := by
   rw [verifyWith_id, verifyFoldsWith_eq F commitment claim proof hl]
   generalize run (M := Id) F (openProgram F shape commitment claim (first :: rest))
     ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
-      openRoots shape commitment first⟩ = o
+      openRoots shape commitment first, {}⟩ = o
   rcases o with _ | ⟨folds, t⟩
   · simp
   · constructor
@@ -150,6 +164,27 @@ def openRead (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n
     ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
       openRoots shape commitment first, {}⟩).map (·.2.read)
 
+/-- **What the statement's verifier returns as read of an accepted opening is what its run
+read.** -/
+theorem openRead_of_verifyReadWith {shape : Shape} {commitment : Commitment}
+    {claim : PcsClaim shape.n} {proof : Proof} {first : Level} {rest : List Level}
+    (hl : ladder shape.n shape.logInvRate = some (first :: rest)) {folds : List E} {read : Read}
+    (h : verifyReadWith (M := Id) F shape commitment claim proof = some (folds, read)) :
+    openRead F shape commitment claim proof first rest = some read := by
+  rw [verifyReadWith_eq F commitment claim proof hl, run_eq_withHash] at h
+  rw [openRead]
+  generalize runWithHash (m := Id) (shake256_320With (M := Id) F) F
+    (openProgram F shape commitment claim (first :: rest))
+    ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
+      openRoots shape commitment first, {}⟩ = o at h ⊢
+  rcases o with _ | ⟨folds', s⟩
+  · cases h
+  · dsimp only at h
+    split at h
+    · obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      rfl
+    · cases h
+
 /-- The bytes of a proof from the scalars and the openings of a typed run of the opening. -/
 def openBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (first : Level)
     (rest : List Level) (xs : List E) (os : List (List Opening)) : Bytes :=
@@ -176,11 +211,8 @@ theorem runTyped_of_verifyWith {shape : Shape} {commitment : Commitment}
         some ((epsilon, opened), ⟨sponge, [], [], roots⟩) ∧
       opened.Accepts (batchedWeight claim.point.toList
         (oodPointWith (M := Id) F shape commitment.root) epsilon) := by
-  obtain ⟨folds, t, hrun, -⟩ := (verifyWith_eq_true_iff F commitment claim proof hl).mp h
-  obtain ⟨s', hs', -⟩ := withHash_of_run_eq_some F
-    (openProgram F shape commitment claim (first :: rest))
-    ⟨⟨claimSeedWith (M := Id) F shape commitment claim, [], none⟩, proof,
-      openRoots shape commitment first, {}⟩ hrun
+  obtain ⟨folds, s', hrun, -⟩ := (verifyWith_eq_true_iff F commitment claim proof hl).mp h
+  have hs' := withHash_of_run_eq_some F _ _ hrun
   obtain ⟨xs, os, h1, h2, hty⟩ := runTyped_of_run (shake256_320With (M := Id) F) F _ _ _ hs'
   have hxs : s'.read.scalars = xs := by simpa using h1
   have hos : s'.read.openings = os := by simpa using h2
@@ -221,7 +253,7 @@ theorem verifyWith_of_runTyped {shape : Shape} {commitment : Commitment}
   obtain ⟨s', hs', hp⟩ := run_typedBytes (shake256_320With (M := Id) F) F _ _ _ _ hv hag [] {}
   rw [List.nil_append] at hs'
   exact (verifyWith_eq_true_iff F commitment claim _ hl).mpr
-    ⟨opened.alphas, s'.toPcs, run_eq_some_of_withHash F _ _ hs', hp⟩
+    ⟨opened.alphas, s', run_eq_some_of_withHash F _ _ hs', hp⟩
 
 /-! ## The verifier on bytes at the rate exponent `1` -/
 

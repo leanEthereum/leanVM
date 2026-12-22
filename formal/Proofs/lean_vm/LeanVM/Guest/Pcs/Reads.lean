@@ -41,7 +41,7 @@ variable {α : Type}
 /-- **A run of a program of `n` reads records at most `n` scalars.** -/
 theorem run_reads (H : Bytes → Id Digest320) (F : KeccakState → Id KeccakState) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q →
-      ∀ {s : RunState} {r : α × RunState},
+      ∀ {s : PcsState} {r : α × PcsState},
         runWithHash (m := Id) H F p s = some r →
           r.2.read.scalars.length ≤ s.read.scalars.length + n := by
   intro p

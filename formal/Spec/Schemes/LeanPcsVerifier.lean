@@ -34,7 +34,7 @@ uniform, and a claim on the data is a claim on the table.
 
 The verifier is a program of the stock language (`VerifierProgram`), read in the tree of
 SHAKE256-320 (`openWith`, `run`). It accepts only if every check passes and it reads every byte of
-the proof.
+the proof. The run keeps what it reads (`Read`), which `verifyReadWith` returns.
 -/
 
 @[expose] public section
@@ -230,15 +230,30 @@ end Hash
 /-! ## The tree of SHAKE256-320
 
 A program of the stock language is read in the tree of SHAKE256-320: `run` is the stock
-`Compile.run` with the roots and the openings of this tree, and it records nothing. -/
+`Compile.run` with the roots and the openings of this tree. -/
 
-/-- The state of a run: the sponge, the bytes not yet read, and the roots read so far, each with
-the height of its tree, the width of its leaves and the width of its rows. -/
+/-- One query's opening as the verifier rebuilds it: the position, the leaf's words and the
+siblings from the leaf up. -/
+structure Opening where
+  leafIndex : Nat
+  leaf : List K
+  /-- The siblings from the leaf up. -/
+  path : List Digest320
+
+/-- What a run read of the proof, in order: every scalar, nonces and roots' two scalars included,
+and for each opening, each query's. -/
+structure Read where
+  scalars : List E := []
+  openings : List (List Opening) := []
+
+/-- The state of a run: the sponge, the bytes not yet read, the roots read so far, each with the
+height of its tree, the width of its leaves and the width of its rows, and what was read. -/
 structure PcsState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
   roots : List (Digest320 × Nat × Nat × Nat)
+  read : Read := {}
 
 /-- A digest from the back: the last `40` bytes. -/
 def takeDigestBack (bytes : Bytes) : Option (Digest320 × Bytes) :=
@@ -271,29 +286,38 @@ def pairUp : List (Nat × Digest320) → Bytes → Option (List (Nat × Digest32
       pure (beside i node sibling :: pairs, bytes)
 termination_by nodes => nodes.length
 
+/-- The sibling of node `q` among the pairs of a level. -/
+def siblingIn (pairs : List (Nat × Digest320 × Digest320)) (q : Nat) : Digest320 :=
+  match pairs.find? (·.1 = q / 2) with
+  | some (_, left, right) => if q % 2 = 0 then right else left
+  | none => default
+
 section Run
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling that no node
-gives: the nodes reached and the bytes left before those read. -/
+gives: the pairs of every level, leaves first, the nodes reached and the bytes left before those
+read. -/
 def climbLevels : Nat → List (Nat × Digest320) → Bytes →
-    M (Option (List (Nat × Digest320) × Bytes))
-  | 0, nodes, bytes => pure (some (nodes, bytes))
+    M (Option (List (List (Nat × Digest320 × Digest320)) × List (Nat × Digest320) × Bytes))
+  | 0, nodes, bytes => pure (some ([], nodes, bytes))
   | height + 1, nodes, bytes => match pairUp nodes bytes with
     | none => pure none
     | some (pairs, bytes) => do
       let parents ← pairs.mapM fun (i, left, right) ↦ do pure (i, ← hashPairWith π left right)
-      climbLevels height parents bytes
+      match ← climbLevels height parents bytes with
+      | none => pure none
+      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
 the stock `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
 ascending, each `width - row` zeros then a row of `row` words read; then, a level at a time from
 the leaves up, each node beside its sibling, a digest read where no other node gives it. It rejects
-on a missing byte or unless every node reached at the top is `root`, and otherwise gives the leaves
-in query order and the bytes left before those read. -/
+on a missing byte or unless every node reached at the top is `root`, and otherwise gives the opening
+of each query, in query order, and the bytes left before those read. -/
 def openWith (root : Digest320) (height width row : Nat) (positions : List Nat) (bytes : Bytes) :
-    M (Option (List (List K) × Bytes)) := do
+    M (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
@@ -305,23 +329,27 @@ def openWith (root : Digest320) (height width row : Nat) (positions : List Nat) 
     let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← hashLeafWith π leaf)
     match ← climbLevels π height nodes bytes with
     | none => pure none
-    | some (top, bytes) =>
+    | some (levels, top, bytes) =>
       if top.all (·.2 = root) then
-        pure (some (positions.map (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []), bytes))
+        pure (some (positions.map (fun q ↦
+          ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
+            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
       else pure none
 
 /-- **The compiled reading of a program**, as the stock `Compile.run`, in the tree of SHAKE256-320
 (`openWith`): run it on the state, every challenge squeezed out of the sponge and every opening
 authenticated; `none` on rejection, the bytes running out included. A commitment reads the two
 scalars of its root, absorbs them, and rejects unless the last word of the second is zero
-(`takeRoot`). -/
+(`takeRoot`). Every scalar read, a nonce and the two scalars of a root included, and every opening
+is recorded (`Read`). -/
 def run {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
   | .read k, s => match takeScalar s.proof, s.sponge.ground with
     | some (x, rest), none => do
       let sponge ← absorb π s.sponge x dsObserve
-      run (k x) { s with sponge := sponge, proof := rest }
+      let read := { s.read with scalars := s.read.scalars ++ [x] }
+      run (k x) { s with sponge := sponge, proof := rest, read := read }
     | _, _ => pure none
   | .sample k, s => do
     let (c, sponge) ← squeeze π s.sponge
@@ -329,20 +357,24 @@ def run {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState
   | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
     | some (n, rest), none => do
       let (pow, sponge) ← absorbNonce π s.sponge n
-      if powOk bits pow then run k { s with sponge := sponge, proof := rest }
+      let read := { s.read with scalars := s.read.scalars ++ [n] }
+      if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
   | .commit height width row k, s => match takeRoot s.proof, s.sponge.ground with
     | some (root, low, high, rest), none => do
       let sponge ← absorb π s.sponge low dsObserve
       let sponge ← absorb π sponge high dsObserve
+      let read := { s.read with scalars := s.read.scalars ++ [low, high] }
       let roots := s.roots ++ [(root, height, width, row)]
-      run k { s with sponge := sponge, proof := rest, roots := roots }
+      run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
     | some (root, height, width, row) => do
       match ← openWith π root height width row ps s.proof with
-      | some (leaves, rest) => run (k leaves) { s with proof := rest }
+      | some (openings, rest) =>
+        let read := { s.read with openings := s.read.openings ++ [openings] }
+        run (k (openings.map (·.leaf))) { s with proof := rest, read := read }
       | none => pure none
     | none => pure none
 
@@ -494,11 +526,12 @@ def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim sh
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
 /-- **The fold challenges of an accepted opening** of `claim` on `commitment` at a shape, over
-`π`, those of level `0` first, or none if the opening is rejected. It rejects a shape with no
-levels, and otherwise runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment
-`0`, its leaves of `2^(ℓ_0)` words. Every byte of the proof must be read. -/
-def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) : M (Option (List E)) :=
+`π`, those of level `0` first, **and what the verifier read of it** (`Read`), or none if the opening
+is rejected. It rejects a shape with no levels, and otherwise runs `verifyWhir` from
+`claimSeedWith`, the root of level `0` as commitment `0`, its leaves of `2^(ℓ_0)` words. Every byte
+of the proof must be read. -/
+def verifyReadWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (proof : Proof) : M (Option (List E × Read)) :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
     let oodPoint ← oodPointWith π shape commitment.root
@@ -506,10 +539,16 @@ def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim 
     let program :=
       verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
-    match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
-    | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
+    match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
+    | some (folds, s) => pure (if s.proof.isEmpty then some (folds, s.read) else none)
     | none => pure none
   | _ => pure none
+
+/-- **The fold challenges of an accepted opening** of `claim` on `commitment` at a shape, over
+`π`, those of level `0` first, or none if the opening is rejected (`verifyReadWith`). -/
+def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (proof : Proof) : M (Option (List E)) := do
+  pure ((← verifyReadWith π shape commitment claim proof).map (·.1))
 
 /-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`: whether the
 opening is accepted (`verifyFoldsWith`). -/
