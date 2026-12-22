@@ -173,6 +173,18 @@ theorem TopologyAt.mapped {T : Nat} {d : DataMem} (h : TopologyAt T d) :
     rwa [BitVec.add_assoc, show (16#64 : BitVec 64) + BitVec.ofNat 64 (i - 16) = BitVec.ofNat 64 i by
       rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, ← BitVec.ofNat_add]; congr 1; omega] at this
 
+/-- `TOPOLOGY` survives a change of memory that keeps its bytes. -/
+theorem TopologyAt.of_agree {T : Nat} {d d' : DataMem} (h : TopologyAt T d)
+    (hag : ∀ i < topoBytes, d'.get? (addrOf topologyLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf topologyLabel + BitVec.ofNat 64 i)) : TopologyAt T d' := by
+  obtain ⟨perf, eff, h1, h2, h3, h4, h5⟩ := h
+  have hw : ∀ {o n v : Nat}, o + n ≤ topoBytes → WordAt d (addrOf topologyLabel + BitVec.ofNat 64 o) n v →
+      WordAt d' (addrOf topologyLabel + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hag _ (by omega)
+  refine ⟨perf, eff, ?_, hw (o := 8) (by decide) h2, hw (o := 16) (by decide) h3, h4, h5⟩
+  have := hw (o := 0) (n := 8) (by decide) (by rw [BitVec.add_zero]; exact h1)
+  rwa [BitVec.add_zero] at this
+
 /-- `POOL` holds `p` and is initialized. -/
 theorem PoolAt.static {p wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt p wp T d) :
     WordAt d (addrOf poolLabel) 8 p.toNat ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 :=
@@ -287,55 +299,95 @@ theorem Woken.refl (wp : BitVec 64) (T : Nat) (St : BitVec 64 → Prop) (d : Dat
     Woken wp T St d d :=
   ⟨fun _ h ↦ h, fun _ _ ↦ rfl⟩
 
+/-- What the wake loop needs of the pool at `p`, in memory `d`: the workers' array does not wrap
+around, and each started worker's parker word does not wrap around and is apart from the `Pool` and
+the array. -/
+structure WakeOk (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop where
+  array : NoWrap wp (workerBytes * T)
+  parker : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → NoWrap (parkerOf d wp i) 4 ∧
+    ∀ j < 4, ¬ InRange p poolBytes (parkerOf d wp i + BitVec.ofNat 64 j) ∧
+      ¬ InRange wp (workerBytes * T) (parkerOf d wp i + BitVec.ofNat 64 j)
+
+theorem PoolPre.wakeOk {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState} {d : DataMem}
+    (h : PoolPre p wp T it cell σ d) : WakeOk p wp T d :=
+  ⟨(PoolAt.array h.pool).2, h.parker⟩
+
+omit [Kraken.Labels] in
+/-- Byte `o + i` of worker `j < T` is the array's. -/
+theorem worker_inRange {wp : BitVec 64} {T j : Nat} (hj : j < T) {o i : Nat} (hoi : o + i < workerBytes) :
+    InRange wp (workerBytes * T) (wp + BitVec.ofNat 64 (workerBytes * j + o) + BitVec.ofNat 64 i) := by
+  simp only [InRange]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  have : workerBytes * (j + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ hj
+  rw [Nat.mul_succ] at this
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
+
+omit [Kraken.Labels] in
+/-- Worker `j`'s thread's parker word depends only on the array. -/
+theorem parkerOf_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem}
+    (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) :
+    parkerOf d' wp j = parkerOf d wp j := by
+  unfold parkerOf
+  rw [wordOf_congr (d' := d) fun i hi ↦ by
+    have := h _ (worker_inRange (o := 0) (i := i) hj (by unfold workerBytes; omega))
+    rw [Nat.add_zero] at this
+    exact this]
+
+omit [Kraken.Labels] in
+/-- A started worker's `Once` word depends only on the array. -/
+theorem once_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem}
+    (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) (ho : WordAt d (onceAddr wp j) 4 0) :
+    WordAt d' (onceAddr wp j) 4 0 :=
+  ho.of_agree fun i hi ↦ h _ (worker_inRange hj (by unfold workerOnce workerBytes; omega))
+
+omit [Kraken.Labels] in
+/-- `WakeOk` depends only on the array. -/
+theorem WakeOk.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (hw : WakeOk p wp T d)
+    (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) : WakeOk p wp T d' :=
+  ⟨hw.array, fun i hi ho ↦ by
+    have ho' := once_congr hi (fun q hq ↦ (h q hq).symm) ho
+    rw [parkerOf_congr hi h]
+    exact hw.parker i hi ho'⟩
+
+omit [Kraken.Labels] in
 /-- The workers' array is as at the loop's start. -/
-theorem Woken.array {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState}
-    {St : BitVec 64 → Prop} {d0 d : DataMem} (h : Woken wp T St d0 d)
-    (hpre : PoolPre p wp T it cell σ d0) (hst : ∀ q, St q → ¬ InRange wp (workerBytes * T) q)
+theorem Woken.array {p wp : BitVec 64} {T : Nat} {St : BitVec 64 → Prop} {d0 d : DataMem}
+    (h : Woken wp T St d0 d) (hw : WakeOk p wp T d0) (hst : ∀ q, St q → ¬ InRange wp (workerBytes * T) q)
     (q : BitVec 64) (hq : InRange wp (workerBytes * T) q) : d.get? q = d0.get? q :=
   h.2 q fun h' ↦ h'.elim (fun ⟨i, hi, ho, hin⟩ ↦ by
-    have := (hpre.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin
+    have := (hw.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin
     rw [addr_of_sub'] at this
     exact this.2 hq) (fun hs ↦ hst q hs hq)
 
+omit [Kraken.Labels] in
 /-- The `Pool` is as at the loop's start. -/
-theorem Woken.pool {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState}
-    {St : BitVec 64 → Prop} {d0 d : DataMem} (h : Woken wp T St d0 d)
-    (hpre : PoolPre p wp T it cell σ d0) (hst : ∀ q, St q → ¬ InRange p poolBytes q)
+theorem Woken.pool {p wp : BitVec 64} {T : Nat} {St : BitVec 64 → Prop} {d0 d : DataMem}
+    (h : Woken wp T St d0 d) (hw : WakeOk p wp T d0) (hst : ∀ q, St q → ¬ InRange p poolBytes q)
     (q : BitVec 64) (hq : InRange p poolBytes q) : d.get? q = d0.get? q :=
   h.2 q fun h' ↦ h'.elim (fun ⟨i, hi, ho, hin⟩ ↦ by
-    have := (hpre.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin
+    have := (hw.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin
     rw [addr_of_sub'] at this
     exact this.1 hq) (fun hs ↦ hst q hs hq)
 
+omit [Kraken.Labels] in
 /-- **A step of the wake loop**: a change of memory at worker `j`'s thread's parker word (a started
 worker's) and `St` keeps the progress. -/
-theorem Woken.step {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState}
-    {St : BitVec 64 → Prop} {d0 d d' : DataMem} (h : Woken wp T St d0 d)
-    (hpre : PoolPre p wp T it cell σ d0) (hst : ∀ q, St q → ¬ InRange wp (workerBytes * T) q)
+theorem Woken.step {p wp : BitVec 64} {T : Nat} {St : BitVec 64 → Prop} {d0 d d' : DataMem}
+    (h : Woken wp T St d0 d) (hw : WakeOk p wp T d0) (hst : ∀ q, St q → ¬ InRange wp (workerBytes * T) q)
     {j : Nat} (hj : j < T) (ho : WordAt d (onceAddr wp j) 4 0) (hk : Kept d d')
     (hs : SameOutside d d' (fun q ↦ InRange (parkerOf d wp j) 4 q ∨ St q)) : Woken wp T St d0 d' := by
-  have harr := h.array hpre hst
-  have hnw := (PoolAt.array hpre.pool).2
-  -- Worker `j`'s bytes are the array's.
-  have hwj : ∀ o i, o + i < workerBytes →
-      InRange wp (workerBytes * T) (wp + BitVec.ofNat 64 (workerBytes * j + o) + BitVec.ofNat 64 i) := by
-    intro o i hoi
-    simp only [InRange]
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-    have : workerBytes * (j + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ hj
-    rw [Nat.mul_succ] at this
-    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
-  have ho0 : WordAt d0 (onceAddr wp j) 4 0 :=
-    ho.of_agree fun i hi ↦ (harr _ (hwj workerOnce i (by unfold workerOnce workerBytes; omega))).symm
-  have hpk : parkerOf d wp j = parkerOf d0 wp j := by
-    unfold parkerOf
-    rw [wordOf_congr (d' := d0) fun i hi ↦ by
-      have := harr _ (hwj 0 i (by unfold workerBytes; omega))
-      rw [Nat.add_zero] at this
-      exact this]
+  have harr := h.array hw hst
+  have ho0 : WordAt d0 (onceAddr wp j) 4 0 := once_congr hj (fun q hq ↦ (harr q hq).symm) ho
+  have hpk : parkerOf d wp j = parkerOf d0 wp j := parkerOf_congr hj harr
   refine ⟨fun q hq ↦ hk q (h.1 q hq), fun q hq ↦ ?_⟩
   rw [hs q fun h' ↦ h'.elim (fun hin ↦ hq (.inl ⟨j, hj, ho0, hpk ▸ hin⟩)) (fun h' ↦ hq (.inr h'))]
   exact h.2 q hq
+
+omit [Kraken.Labels] in
+/-- A change of memory in `St` (the futex wake's stack) keeps the progress. -/
+theorem Woken.of_st {wp : BitVec 64} {T : Nat} {St : BitVec 64 → Prop} {d0 d d' : DataMem}
+    (h : Woken wp T St d0 d) (hk : Kept d d') (hs : SameOutside d d' St) : Woken wp T St d0 d' :=
+  ⟨fun q hq ↦ hk q (h.1 q hq), fun q hq ↦ (hs q fun h' ↦ hq (.inr h')).trans (h.2 q hq)⟩
 
 end
 section
