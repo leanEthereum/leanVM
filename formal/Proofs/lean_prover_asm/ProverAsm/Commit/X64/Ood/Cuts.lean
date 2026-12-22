@@ -126,10 +126,12 @@ def cR : Cut2 where
   ret := 0
 
 /-- **The append** (`.LBB325_572`): RSI the proof's length (ghost 24), RBP and R13 (25, 26); region 1 the 24 bytes
-after the proof's (ghost 27, the buffer at `1208` plus the length). -/
+after the proof's (ghost 27, the buffer at `1208` plus the length), born: in the proof's old block or in one
+`do_reserve_and_handle` handed out, which the fragment's outer memory holds. -/
 def cW : Cut2 where
   i := 3716
   rs := rsF ++ [(27, 24)]
+  born := [1]
   regs := [(.rsp, .ptr 0 8), (.rsi, .var 24), (.rbp, .var 25), (.r13, .var 26)] ++ valR
   words := inW ++ valW
   dirty := dirtyM
