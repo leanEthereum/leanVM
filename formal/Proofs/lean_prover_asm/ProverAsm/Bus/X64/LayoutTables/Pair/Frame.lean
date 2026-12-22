@@ -22,6 +22,12 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- A test of `cmp` with `jne`: the branch is not taken when the two values are equal. -/
+theorem eq_cond [Kraken.Labels] {env : Env} {x y : Sym} {b : Bool}
+    (h : (SBool.cmp .eq .W64 x y).not.eval env = b) : b = false ↔ x.eval env = y.eval env := by
+  rw [← h]
+  simp [SBool.eval, CmpOp.apply, low]
+
 /-- The regions every cut has: the frame (56 bytes from 48 below the entry's RSP), the `Flushes` (RDI),
 the moved `Vec`s (RSI, RDX). -/
 def fixedRs : List (Nat × Nat) := [(17, 56), (5, 48), (4, 24), (3, 24)]
@@ -161,6 +167,14 @@ omit [Host] in
 theorem rs_fixed {c : Cut2} (h : c.rs.all (fun q => fixedRs.contains q) = true) {r : Nat} {q : Nat × Nat}
     (hq : c.rs[r]? = some q) : q ∈ fixedRs := by
   simpa using List.all_eq_true.mp h q (List.mem_of_getElem? hq)
+
+omit [Host] in
+set_option linter.deprecated false in
+/-- A cut's first `p` regions among `fixedRs`. -/
+theorem rs_take_fixed {c : Cut2} {p : Nat} (h : (c.rs.take p).all (fun q => fixedRs.contains q) = true) {r : Nat}
+    (hr : r < p) {q : Nat × Nat} (hq : c.rs[r]? = some q) : q ∈ fixedRs := by
+  have : (c.rs.take p)[r]? = some q := by rw [List.getElem?_take, if_pos hr]; exact hq
+  simpa using List.all_eq_true.mp h q (List.mem_of_getElem? this)
 
 /-- Ranges on the frame or the `Flushes`, each within its region. -/
 def LimW (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=

@@ -26,12 +26,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A test of `cmp` with `jne`: the branch is not taken when the two values are equal. -/
-theorem eq_cond [Kraken.Labels] {env : Env} {x y : Sym} {b : Bool}
-    (h : (SBool.cmp .eq .W64 x y).not.eval env = b) : b = false ↔ x.eval env = y.eval env := by
-  rw [← h]
-  simp [SBool.eval, CmpOp.apply, low]
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {m0 : MachineData}

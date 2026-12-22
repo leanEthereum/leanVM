@@ -32,13 +32,6 @@ theorem slotAt_eval [Kraken.Labels] (env : Env) (p l : Nat) :
     ← BitVec.mul_add, BitVec.mul_comm]
   rfl
 
-set_option linter.deprecated false in
-/-- A cut's first `p` regions among `fixedRs`. -/
-theorem rs_take_fixed {c : Cut2} {p : Nat} (h : (c.rs.take p).all (fun q => fixedRs.contains q) = true) {r : Nat}
-    (hr : r < p) {q : Nat × Nat} (hq : c.rs[r]? = some q) : q ∈ fixedRs := by
-  have : (c.rs.take p)[r]? = some q := by rw [List.getElem?_take, if_pos hr]; exact hq
-  simpa using List.all_eq_true.mp h q (List.mem_of_getElem? this)
-
 sym_walk wJ1 := run code (jumpTable code) cuts j1.i j1.S
 
 sym_walk wJ2 := run code (jumpTable code) cuts j2.i j2.S
@@ -81,7 +74,8 @@ theorem j1_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     simp [NativeRustcX64.bytesOf]
   refine .done _ ⟨g', hA.next (B := t1) hm hpc j1_edge
     (slot_fresh hpre hS (B := t1) (p := 4) (by decide) (by decide) hfx
-      (fun r hr q hq => rs_take_fixed (c := t1) (p := 4) (by decide) hr hq) hP (by rw [hxl]; show _ ≤ 24 * (g 20).toNat; omega)
+      (fun r hr q hq => rs_take_fixed (c := t1) (p := 4) (by decide) hr hq) hP
+      (by rw [hxl]; show _ ≤ 24 * (g 20).toNat; omega)
       (by rw [hxl]; show some (g' 23, 24) = _; rw [h23]; rfl))
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
@@ -115,7 +109,8 @@ theorem j2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     simp [NativeRustcX64.bytesOf]
   refine .done _ ⟨g', hA.next (B := t2) hm hpc j2_edge
     (slot_fresh hpre hS (B := t2) (p := 3) (by decide) (by decide) hfx
-      (fun r hr q hq => rs_take_fixed (c := t2) (p := 3) (by decide) hr hq) hL (by rw [hxl]; show _ ≤ 24 * (g 24).toNat; omega)
+      (fun r hr q hq => rs_take_fixed (c := t2) (p := 3) (by decide) hr hq) hL
+      (by rw [hxl]; show _ ≤ 24 * (g 24).toNat; omega)
       (by rw [hxl]; show some (g' 27, 24) = _; rw [h27]; rfl))
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
