@@ -69,12 +69,6 @@ noncomputable def plainKid (cert : FnId → V → ℕ) (a cur : ℕ) (S : Keccak
       ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze (ptr cur) claim r.1 r.2.1
       (ps.getLastD 0) rets Lout ∧ Ldem = []⟩
 
-/-- An entry within an entry of a layout lies in the layout's region. -/
-theorem regionL_within {L : Main.Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {b' len i : ℕ}
-    (h1 : b ≤ b') (h2 : b' + len ≤ b + xs.length) (hi1 : b' ≤ i) (hi2 : i < b' + len) :
-    RegionL L i :=
-  ⟨(b, xs), hq, by dsimp only; omega, by dsimp only; omega⟩
-
 /-- **Iteration `k` at zero bits on the rest of the loop**: on the round `r` and the rounds
 `rest` after it, the rest complete when entered. -/
 theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} {fn : Fn}
