@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Open.Open
-public import ProverAsm.Model.KeccakGkr.Open.Witness
+public import ProverAsm.Model.KeccakGkr.Open.Reduction
 
 /-!
 # `Witness::prove` is the statement's `keccakProve`
@@ -112,8 +112,9 @@ statement's (`proveLayer`, `prover::prove_layer`, on the layers below `12` and c
 `P + 1` coordinates), an instance point of `P + 4` coordinates, and
 the caller's weights on the block (`64·slot + z`) those of the input words, combined by
 `inputs.1` (`inputSlotWeights`), `Witness::prove` makes the moves of `keccakProve`. -/
-theorem prove_eq (P : ℕ) (hP : 5 ≤ P) (w : Witness) (hw : w.shape = shapeOf P)
-    (committed : Array K) (proveLayer : Witness → ℕ → KeccakClaim → Script KeccakClaim)
+theorem prove_eq (P : ℕ) (hP : 5 ≤ P) (w : Witness.WitnessM) (hw : w.shape = ⟨P + 4, 12⟩)
+    (committed : Array K)
+    (proveLayer : Witness.WitnessM → ℕ → KeccakClaim → Script KeccakClaim)
     (hlayer : ∀ d < 12, ∀ c : KeccakClaim, c.point.length = P + 1 →
       proveLayer w d c = layerProve (fun i ↦ committed.getD i 0) P d c)
     (output : OutputClaim) (inputs : List E × E) (hinst : output.instance.length = P + 4)
@@ -123,7 +124,7 @@ theorem prove_eq (P : ℕ) (hP : 5 ≤ P) (w : Witness) (hw : w.shape = shapeOf 
     (w.prove proveLayer committed output).bind (fun _ ↦ .ret ()) =
       keccakProve (fun i ↦ committed.getD i 0) P output.instance (output.weights, output.value)
         inputs := by
-  unfold Witness.prove keccakProve
+  unfold Witness.WitnessM.prove keccakProve
   rw [hw]
   dsimp only
   rw [segLog_shapeOf, keccakSegmentBits_eq, Script.bind_assoc,
