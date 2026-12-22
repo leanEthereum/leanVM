@@ -158,7 +158,7 @@ structure Scratches where
 
 /-- The bytes the scratches of `T` workers occupy: their cells and lines. -/
 def Scratches.regions (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
-  (List.range T).flatMap fun i ↦ scratchRegions (scratchCell (sc.tbs i) sc.off) (sc.lines i)
+  (List.range T).flatMap fun i ↦ [(scratchCell (sc.tbs i) sc.off, scratchCellBytes), lineBlock (sc.lines i)]
 
 /-- The heap blocks of the scratches' lines of `T` workers. -/
 def Scratches.blocks (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
@@ -459,16 +459,19 @@ def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : Data
 /-- **The sink's calls are admissible for the pool's contract** (`DrainSpec`'s inputs), with claims of blocks
 `be i`: up to `Same` a renaming of the blocks they allocate (`UpToBlocks`), confined to footprints
 (`Confined`) within the job's bytes `J` that write none of the regions `rs`, the sink's invariant `Inv`
-framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`), and
+framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`) and by
+any change to the memory the dispatch leaves unstated, `Free` (`FreeFrame`: the workers' scratches the transform's
+dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness kept by the others' steps (`ReadySteps`). -/
 def SinkAdmissible (T : Nat) (cell : BitVec 64) (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
+    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rs : List (BitVec 64 × Nat)) : Prop :=
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ Confined (claimEff be) W R cell ∧ InvFrame Inv W ∧
-    InvSame Same Inv ∧ ReadySame Same Ready ∧ (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
+    InvSame Same Inv ∧ ReadySame Same Ready ∧ FreeFrame (claimEff be) Inv Ready Free ∧
+    (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
     ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧ ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
         Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Ready steps)
@@ -574,6 +577,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
     SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
+      (ScratchFree σ T sc.tbs sc.off sc.lines m.dmem)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
@@ -583,7 +587,7 @@ window holding the codeword's rows, or, deferred, their state before the layers 
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
 what code that dispatches may write. -/
-def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TransformPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
   let res := reg m .rdi
@@ -640,7 +644,7 @@ def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
 write. -/
-def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+def RowsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (N start numNtts : Nat) (lane : Nat → Array K) (positions : List Nat) (m m' : MachineData) : Prop :=
   let out := positions.flatMap fun q ↦ (List.range numNtts).map fun l ↦ codewordAt N start lane q l
   ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp T sc (InRange (reg m .rdi) 24) m.dmem m m' ∧
@@ -732,7 +736,7 @@ def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
 the message, `rowWords` a row; `rowWords` at `rowWords`; at `tree` the tree of `committedWord`, cut at its
 cut. The result's heap blocks are fresh; memory changes only in the result's fields, the frame's slots and what
 code that dispatches may write; RSP is as at the start, and the live registers and slots hold their values. -/
-def CommitPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def CommitPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m m' : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m; let N := logN - 6 + ρ
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := rowWordsOf nLanes
@@ -830,7 +834,7 @@ appended to the proof, whose buffer stays or is regrown (`Regrown`: `realloc` ma
 `Point { low_point: z, offset: 0, value }`, its point in a fresh heap block. Memory changes only in the
 arguments' regions but the stack, the frame's slots and what code that dispatches may write; RSP is as at the
 start, and the live registers hold their values. -/
-def OodPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+def OodPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
     (m m' : MachineData) : Prop :=
   let z := (sampledN sponge (loc.logN m)).1
