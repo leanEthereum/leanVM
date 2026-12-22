@@ -26,7 +26,7 @@ is linear in the counts of `work`, each child charged at most at the largest ope
 (`nodeWeight`); the coverage table is `coverageSlots`
 (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le_coverageSlots`, the
 sub-multisets of `SignatureClaimsHeld` and `PcsStatementsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each opcode's instructions at most
-`2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
+`2^instrLog op` (`words_le`, `instrs_le`: a raw leanPCS statement is charged with its openings, at least one, and an opening's weight `rawPcsWeight` is read by unfolding it, as the other items' are), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
 (`steps_le`), what the executor's completeness on the guest needs
 (`EndExec.execute_guest_complete`) with the coverage table below `2^23` (`GuestLimits.of_limits`,
 `Limits.lean`).
@@ -36,7 +36,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node LeanVM.Protocol
-open LeanVM.Guest.End (work bytecode)
+open LeanVM.Guest.End (work bytecode instrLog wordsLog)
 
 @[expose] public section
 
@@ -66,10 +66,6 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
     (Count.deployedInstrs op).childShape μ r ≤ childMax op := by
   cases op <;> exact add_getD_le (by decide) (by decide) (μ - 20)
 
-/-- The log of the bound on each opcode's instructions within the deployed limits. -/
-def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
-
 section
 
 variable {s : NodeStatement} {w : NodeWitness}
@@ -81,6 +77,8 @@ theorem work_fields (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHel
       (work s w).coverage = coverageSlots w ∧
       (work s w).rawXmss = w.xmssSignatures.length ∧
       (work s w).rawSphincs = w.sphincsSignatures.length ∧
+      (work s w).rawPcs = w.pcsStatements.length ∧
+      (work s w).rawPcsOpenings = (w.pcsStatements.map (·.2.length)).sum ∧
       (work s w).rawDa = (w.daMatrix.map fun _ ↦ 1).getD 0 ∧
       (work s w).rawDaRows = (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0 ∧
       (work s w).rawDaPad = (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0 ∧
@@ -89,7 +87,7 @@ theorem work_fields (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHel
         child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
           child.statement.claims.pcs.length).sum ∧
       (work s w).childShapes.length = w.children.length :=
-  ⟨rfl, B1.Main.planSlots_eq held heldPcs, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
+  ⟨rfl, B1.Main.planSlots_eq held heldPcs, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
 
 /-- The blob matrix checked directly: at most one, of at most `DA_MAX_ROWS` rows (`LeanDa.maxRows`),
 padded to `DA_MAX_ROWS`. -/
@@ -105,15 +103,17 @@ theorem da_le (hlim : DeployedLimitsB s w) :
 /-- **The deployed budget's words within the deployed limits**, a child charged at the largest arm. -/
 theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (heldPcs : PcsStatementsHeld s w) :
-    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 25 := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
+    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ wordsLog := by
+  obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldPcs
   have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
   have hw := hlim.withinBudget
-  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw; unfold nodeBudget at h
+  have hp := heldPcs.length_le_openings
+  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
+  unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
-  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax] at hb ⊢
+  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, wordsLog] at hb ⊢
   omega
 
 /-- **The deployed budget's instructions of each opcode within the deployed limits**, a child charged
@@ -121,12 +121,14 @@ at the largest arm. -/
 theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (heldPcs : PcsStatementsHeld s w) (op : Opcode) :
     (Count.deployedInstrs op).eval (work s w) ≤ 2 ^ instrLog op := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
+  obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldPcs
   have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
   have hw := hlim.withinBudget
-  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw; unfold nodeBudget at h
+  have hp := heldPcs.length_le_openings
+  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
+  unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape
     (childShape_le_childMax op)
   cases op <;>
@@ -142,7 +144,7 @@ theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   rw [Count.deployedBudget_words]
   simp only [Count.deployedBudget_instrs]
   refine (End.sizeOf_mono (words_le hlim held heldPcs) (instrs_le hlim held heldPcs)).trans ?_
-  simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
+  simp only [End.sizeOf, Memory.logMem, instrLog, wordsLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
   norm_num
 
 /-- **The deployed budget's instructions within the deployed limits are at most the executor's step limit**

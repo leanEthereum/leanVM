@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Budget.PcsShape
 public import LeanVM.Guest.Budget.PcsCap
+public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Count.StaticV
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Lmax
@@ -25,7 +26,8 @@ at each size from `PCS_MIN_VARIABLES`: the instructions of each opcode at the fr
 `B2C.ωArm B2C.xmssArmC op`, and the words at the frame sizes `B2C.fs`. `pcsBaseT`, `pcsBaseW`: the
 same of a statement's check without its claims, and `pcsIterT` the weight of a frame of its loop.
 The kernel computes them once (`kernel_lit`) and checks them against the shapes (`pcsOpen_ok`,
-`pcsBase_ok`), through the certificates' lookups by index.
+`pcsBase_ok`), through the certificates' lookups by index. `pcsStmtC`, `pcsClaimC`, `pcsStmtW` and
+`pcsClaimW` are entries of such literals, so a bound that reads them unfolds them to numbers.
 
 * `statement_eval`: the bound of `statementShp ns` is the statement's and each claim's.
 * `statement_weight_le`: a valid tree of that shape executes at most `pcsStmtC op` instructions of
@@ -33,7 +35,7 @@ The kernel computes them once (`kernel_lit`) and checks them against the shapes 
 * `statement_words_le`: its shape's words are at most `pcsStmtW` and `pcsClaimW` per claim.
 * `pcs_within_cap`, `pcs_words_within_cap`: the most claims a node opens (`PCS_MAX_OPENINGS`), each
   a statement of its own, stay within the cap of each opcode's instructions and of the words that
-  the size budget keeps (`capLog`, `wordsCapLog`).
+  the deployed limits keep (`End.instrLog`, `End.wordsLog`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -122,6 +124,10 @@ kernel_lit pcsIterT : List ℕ :=
 /-- A frame of the statement's loop over its claims: its words. -/
 kernel_lit pcsIterW : ℕ := fsFast fn_idx% verify_lean_pcs_statement_loop0
 
+/-- Every size's shape has a bound, the table's. A shape has none when a leaf's certificate is
+missing or one of its preconditions fails at the shape's exponents. Some of `level_residual`'s
+certificates ask `0 < Q % RES_BATCH` of a level's queries `Q`: a query table with a level before the
+final one whose count is a multiple of `RES_BATCH` at such an arm fails here. -/
 theorem pcsOpen_ok : opcodes.all (fun op ↦
     pcsRowOk false (kvCertFast op) (ωArmFast op) (pcsOpenT.getD (B2C.opIdx op) [])) = true := by
   decide +kernel
@@ -142,20 +148,30 @@ theorem pcsBaseW_ok : evalIs ((statementShp []).eval true wcertFast fsFast) pcsB
 noncomputable def pcsOpenC (op : Opcode) (n : ℕ) : ℕ :=
   (pcsOpenT.getD (B2C.opIdx op) []).getD (n - pcsMinVars) 0
 
+/-- A claim with its opening, at most, over the sizes, with its frame of the statement's loop:
+the instructions of each opcode. -/
+kernel_lit pcsClaimT : List ℕ :=
+  opcodes.map fun op ↦ pcsIterT.getD (B2C.opIdx op) 0 + B1.lmax (pcsOpenT.getD (B2C.opIdx op) [])
+
 /-- **A claim with its opening, at most, over the sizes: `op`'s instructions**, with its frame of
 the statement's loop. -/
-noncomputable def pcsClaimC (op : Opcode) : ℕ :=
-  pcsIterT.getD (B2C.opIdx op) 0 + B1.lmax (pcsOpenT.getD (B2C.opIdx op) [])
+noncomputable def pcsClaimC (op : Opcode) : ℕ := pcsClaimT.getD (B2C.opIdx op) 0
 
 /-- **A statement's check without its claims: `op`'s instructions.** -/
 noncomputable def pcsStmtC (op : Opcode) : ℕ := pcsBaseT.getD (B2C.opIdx op) 0
 
 /-- **A claim with its opening, at most, over the sizes: its words**, with its frame of the
 statement's loop. -/
-noncomputable def pcsClaimW : ℕ := pcsIterW + B1.lmax pcsOpenW
+kernel_lit pcsClaimW : ℕ := pcsIterW + B1.lmax pcsOpenW
 
 /-- **A statement's check without its claims: its words.** -/
 noncomputable def pcsStmtW : ℕ := pcsBaseW
+
+theorem pcsClaimC_eq (op : Opcode) : pcsClaimC op =
+    pcsIterT.getD (B2C.opIdx op) 0 + B1.lmax (pcsOpenT.getD (B2C.opIdx op) []) := by
+  rw [pcsClaimC, ← pcsClaimT_eq]
+  cases op <;>
+    simp only [opcodes, B2C.opIdx, List.map_cons, List.getD_cons_zero, List.getD_cons_succ]
 
 theorem openingShp_eval (op : Opcode) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     (openingShp n).eval false (kvCert op) (B2C.ωArm B2C.xmssArmC op) = some (pcsOpenC op n) := by
@@ -239,6 +255,7 @@ theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 1
   rw [kvCertFast_eq, ωArmFast_eq] at h0
   have he := statement_eval h0 fun n hn ↦ openingShp_eval op (hns n hn).1 (hns n hn).2
   refine (Shp.weight_le (kv_checked op) _ he hs hv hb).trans (Nat.add_le_add_left ?_ _)
+  rw [pcsClaimC_eq]
   refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)
   exact (pcsIterT_getD op).ge
 
@@ -250,26 +267,21 @@ theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n �
   have h0 := evalIs_iff.mp pcsBaseW_ok
   rw [wcertFast_eq, fsFast_eq] at h0
   refine ⟨_, statement_eval h0 fun n hn ↦ openingShp_words (hns n hn).1 (hns n hn).2,
-    Nat.add_le_add_left (sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)) _⟩
+    Nat.add_le_add_left ?_ _⟩
+  rw [← pcsClaimW_eq]
+  refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)
   rw [← fsFast_eq, ← pcsIterW_eq]
 
 /-! ## Within the caps -/
 
-/-- The log of the cap on each opcode's instructions that the size budget keeps. -/
-def capLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
-
-/-- The log of the cap on the words that the size budget keeps. -/
-def wordsCapLog : ℕ := 25
-
 /-- **The most claims a node opens stay within each opcode's cap**, each a statement of its own:
 one claim with its opening and a statement's check take at most a `PCS_MAX_OPENINGS`-th of it. -/
 theorem pcs_within_cap (op : Opcode) :
-    pcsMaxOpenings * (pcsStmtC op + pcsClaimC op) ≤ 2 ^ capLog op := by
+    pcsMaxOpenings * (pcsStmtC op + pcsClaimC op) ≤ 2 ^ End.instrLog op := by
   cases op <;> decide
 
 /-- **The most claims a node opens stay within the words' cap.** -/
-theorem pcs_words_within_cap : pcsMaxOpenings * (pcsStmtW + pcsClaimW) ≤ 2 ^ wordsCapLog := by
+theorem pcs_words_within_cap : pcsMaxOpenings * (pcsStmtW + pcsClaimW) ≤ 2 ^ End.wordsLog := by
   decide
 
 end

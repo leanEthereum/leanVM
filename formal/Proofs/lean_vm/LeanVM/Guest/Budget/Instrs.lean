@@ -17,8 +17,9 @@ import Mathlib.Tactic.Ring
 
 `mainInstrs H c5 s5 v5 jt`: per unit of work, `mainCount`'s terms: a constant, `main`'s static
 callees and the claim lists' constants, the claim lists' slope per declared claim, the loops per
-coverage slot and raw signature, `da_verify`'s constant per direct blob and slopes per row and
-padded row, the
+coverage slot and raw signature, a frame of the raw leanPCS loop and `verify_lean_pcs_statement`'s
+constant per raw leanPCS statement and its slope per opening, `da_verify`'s constant per direct blob
+and slopes per row and padded row, the
 children's loop (`l5Lin`): `c5` and `aggregate_claims`' per child and `s5` per child's claim, and
 the children's proofs' loop (`l6Lin`): `v5 μ r` per child of announced stack log `μ` and rate `r`.
 `mainCount_le`: on the honest run within the limits, `mainCount` at the claim lists' and
@@ -54,6 +55,8 @@ def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (
   coverage := H.kL1 + H.kL2
   rawXmss := H.kL3
   rawSphincs := H.kL4
+  rawPcs := ω fn_idx% main_loop5 + H.pcsA
+  rawPcsOpenings := H.pcsS
   rawDa := H.dvA
   rawDaRows := H.dvR
   rawDaPad := H.dvP
