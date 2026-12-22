@@ -256,7 +256,7 @@ def AppendBytes (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Na
 callee-saved registers are kept. -/
 def AppendPost (k : RowKind) (chunkPtr : Nat → BitVec 64) (bytes : Nat → Nat → UInt8)
     (pos : Nat → Nat) (n S : Nat) (m m' : MachineData) : Prop :=
-  AppendBytes k chunkPtr bytes pos n (DrainFrame S m) m.dmem m'.dmem ∧ Saved m m'
+  AppendBytes k chunkPtr bytes pos n (DrainFrame S m) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false
 
 theorem Consecutive.pos_zero_le {pos len : Nat → Nat} (hc : Consecutive pos len) (t : Nat) :
     pos 0 ≤ pos t := by
@@ -299,7 +299,7 @@ theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree 
       Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ J p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (AppendPost k chunkPtr bytes pos n S) := by
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
@@ -315,7 +315,7 @@ theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
     (hr : RowsApart k chunkPtr (pos n) cell) {m m' : MachineData}
     (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq ⟨0, n, w⟩ m m') :
-    AppendBytes k chunkPtr bytes pos n (scratch m S) m.dmem m'.dmem ∧ Saved m m' := by
+    AppendBytes k chunkPtr bytes pos n (scratch m S) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
 
@@ -436,7 +436,7 @@ theorem append_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceF
       (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ L.J k p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ L.J k p)
       (AppendPost k L.chunkPtr L.bytes L.pos L.n S) :=
   append_site hd hc hr (appendInv_frame hc) hjob
 

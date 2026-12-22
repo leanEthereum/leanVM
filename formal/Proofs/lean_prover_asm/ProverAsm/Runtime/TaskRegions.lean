@@ -311,7 +311,7 @@ def DrainFrame (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
 /-- Memory after a dispatch: the tasks run in order, outside the scratch stack and the counter;
 the callee-saved registers are kept. -/
 def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧ Saved m m'
+  (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧ Saved m m' ∧ m'.df = false
 
 /-- **An invariant that reads only bytes apart from the tasks' regions** reads no byte that a
 claim writes: it holds of every memory that agrees with one where it holds on the bytes `U` and
@@ -334,7 +334,7 @@ theorem regions_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
     (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ J p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (RegionsPost f n S) := by
   have he := regions_commute h
   intro m hP

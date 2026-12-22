@@ -405,7 +405,7 @@ def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (m m
       combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
         combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m.dmem) ^^^
           fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem))) ∧
-    Saved m m'
+    Saved m m' ∧ m'.df = false
 
 /-- **`mle_eval_par`'s dispatch**: under the pool's contract for race-free jobs and the
 trampoline's contract, `drain`, entered with the job published, the counter at `0`, the job's
@@ -418,7 +418,7 @@ theorem mle_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     (hjob : JobSpec S y.T (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ MleJ y p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y p)
       (MlePost ev y S) := by
   have he := mle_commute ev hev hcell hok
   intro m hP

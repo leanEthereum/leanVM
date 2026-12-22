@@ -371,7 +371,7 @@ callee-saved registers are kept. -/
 def FillPost (mul : BitVec 192 → BitVec 192 → BitVec 192) (y : FillLayout) (S : Nat)
     (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p =
-    if y.Out p then some (fillByte mul y m.dmem p) else m.dmem.get? p) ∧ Saved m m'
+    if y.Out p then some (fillByte mul y m.dmem p) else m.dmem.get? p) ∧ Saved m m' ∧ m'.df = false
 
 /-- The chunks of all the tasks cover the output. -/
 theorem fLo_tasks {y : FillLayout} (hok : FillOk y) : fLo y y.tasks = y.n := by
@@ -393,7 +393,7 @@ theorem fill_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
     (hjob : JobSpec S T (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ FillJ y p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p)
       (FillPost mul y S) := by
   have he := fill_commute mul hok hcell
   intro m hP
