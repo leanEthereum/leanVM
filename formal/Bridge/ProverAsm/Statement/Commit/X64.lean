@@ -481,6 +481,10 @@ structure RunLayersArgs where
 def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
   a.live.elim (List.range (2 ^ (a.N - a.outer))) (·.2)
 
+/-- `run_layers`' stack arguments: the six words above the return address (`num_ntts`, `first_layer`,
+`outer_log`, `sub_idx`, the live rows' address and length). -/
+def runLayersArgs (m : MachineData) : BitVec 64 × Nat := (off (rspOf m) 8, 48)
+
 /-- `run_layers`'s entry state, with `S` bytes of stack: the table of `standard(N)` at RDI; the buffer, a slice
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
@@ -488,8 +492,9 @@ of rows of the sub-block in order, repeats allowed as `finished_rows` passes the
 stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); `memcpy`'s
 GOT slot, apart from the buffer and the source (it and its closures call `memcpy`); the direction flag clear and
 RSP `8` modulo `16` (the System V ABI's entry).
-The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
-buffer. -/
+The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
+arguments (`runLayersArgs`, which the driver re-reads each layer and the closures through their captures)
+apart from the buffer, the only memory the call writes outside its stack. -/
 def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -512,7 +517,8 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
         (∀ i (h : i < rs.length), UsizeAt m.dmem (off p (8 * i)) rs[i]) ∧ rs.Pairwise (· ≤ ·) ∧
         (∀ r ∈ rs, r < rows) ∧ OffStack m S p (8 * rs.length) ∧
         Apart p (8 * rs.length) a.bufPtr (8 * a.buf.length)) ∧
-  Mapped m.dmem (off (rspOf m) 8) 48 ∧
+  Mapped m.dmem (runLayersArgs m).1 (runLayersArgs m).2 ∧
+  Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length) ∧
   a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ 63 ∧ a.sub < 2 ^ a.outer
 
 /-- `run_layers`'s return: each row the call must leave right holds, in each lane, the layers from
