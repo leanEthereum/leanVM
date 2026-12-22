@@ -35,18 +35,7 @@ def elem : KeyElem (Nat × Nat × Nat) 24 16 where
   key x := x.2.2
   moves := tripleAt_moves
   keyAt _ _ _ h := h.2.2
-  mapped d a x h := fun i hi => by
-    have hby : ∀ {b : BitVec 64} {y : Nat} (o : Nat), UsizeAt d b y → o < 8 →
-        (d.get? (b + BitVec.ofNat 64 o)).isSome := fun o hu ho => by
-      rw [(bytes_of_usizeAt hu) o ho]; rfl
-    rcases (by omega : i < 8 ∨ 8 ≤ i ∧ i < 16 ∨ 16 ≤ i) with h' | h' | h'
-    · exact hby i h.1 h'
-    · have := hby (i - 8) h.2.1 (by omega)
-      simp only [off, addr_add] at this
-      rwa [show 8 + (i - 8) = i by omega] at this
-    · have := hby (i - 16) h.2.2 (by omega)
-      simp only [off, addr_add] at this
-      rwa [show 16 + (i - 16) = i by omega] at this
+  mapped := tripleAt_mapped
   hko := by decide
 
 /-- `v + o`. -/

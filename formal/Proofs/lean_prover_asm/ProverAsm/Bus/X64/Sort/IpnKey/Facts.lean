@@ -36,7 +36,7 @@ structure KeyElem (α : Type) (sz ko : Nat) where
   key : α → Nat
   moves : Moves At sz
   keyAt : ∀ d a x, At d a x → UsizeAt d (off a ko) (key x)
-  mapped : ∀ d a x, At d a x → Mapped d a sz
+  mapped : ElemMapped At sz
   hko : ko + 8 ≤ sz
 
 variable {α : Type} {sz ko : Nat}
@@ -169,13 +169,7 @@ theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {x
 
 /-- The slice's bytes are data memory. -/
 theorem elems_mapped {d : DataMem} {v : BitVec 64} {xs : List α} (hv : ElemsAt K.At sz d v xs) :
-    Mapped d v (sz * xs.length) := fun a ha => by
-  have hsz : 0 < sz := by have := K.hko; omega
-  have hi : a / sz < xs.length := by
-    rw [Nat.div_lt_iff_lt_mul hsz]; rw [Nat.mul_comm] at ha; exact ha
-  have := K.mapped _ _ _ (hv (a / sz) hi) (a % sz) (Nat.mod_lt _ hsz)
-  simp only [off, addr_add] at this
-  rwa [Nat.div_add_mod] at this
+    Mapped d v (sz * xs.length) := ElemsAt.mapped K.mapped hv
 
 end
 
