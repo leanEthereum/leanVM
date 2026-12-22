@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.Calls
 public import ProverAsm.Commit.X64.RunLayers.Lone.Inv
-public import ProverAsm.Commit.X64.RunLayers.Memcpy
+public import ProverAsm.Commit.X64.RunLayers.Loop
 
 /-!
 # The radix-4 closure: the block's invariant and the loop's facts
@@ -30,6 +30,30 @@ set_option Elab.async false
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
+/-- The source's facts, when there is one. -/
+theorem src_some (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
+    p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
+      Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
+  rw [hs] at hm
+  exact hm
+
+omit [Host] in
+instance : Blocks QuadPre QuadArgs.blk QuadArgs.be QuadArgs.shape QuadArgs.src where
+  blk_eq _ := rfl
+  be_eq _ := rfl
+  in_none a hs := by simp [QuadArgs.shape, QuadArgs.inPtr, QuadArgs.blk, hs]
+  in_some a _ _ hs := by simp [QuadArgs.shape, QuadArgs.inPtr, hs]
+  src_ok {S a m p len} h hs := by
+    obtain ⟨hp0, hnw, hlen, hm, ho, hap⟩ := src_some h hs
+    obtain ⟨-, -, -, -, -, -, -, hb, -⟩ := pre_nums h
+    refine ⟨hp0, hnw, ?_, hm, ho, hap⟩
+    rw [hlen, QuadArgs.shape_start, QuadArgs.start]
+    rw [Nat.add_mul, Nat.one_mul] at hb
+    exact hb
+
 /-- The outer memory from the loop on: the stack below the frame and the block. -/
 abbrev OutB (S : Nat) (a : QuadArgs) (m0 : MachineData) : BitVec 64 → Prop :=
   OutBlk 680 S a.blk (8 * a.be) m0
@@ -40,75 +64,6 @@ abbrev HB (a : QuadArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.
 /-- The closure's ends: the return with `QuadPost`, or a stop entry. -/
 def Fin (S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ QuadPost S a m0 st.data) ∨ AtStop st
-
-/-- **The block as at the entry**, at a cut whose regions are `R13`'s and whose writable bytes are
-the pushes' frame and the frame: they are on the stack, apart from the block. -/
-theorem blk_same (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
-    (hd : A.dirty = [(0, 0, 48), (4, 0, 680)]) :
-    ∀ i < 8 * a.be, st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
-      m0.dmem.get? (a.blk + BitVec.ofNat 64 i) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
-  have hnw := blk_nw h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  rw [offStack_iff hS0] at hbo
-  intro i hi
-  have hx : (a.blk + BitVec.ofNat 64 i).toNat = a.blk.toNat + i := toNat_add_ofNat _ _ (by omega)
-  have hns : ¬scratch m0 S (a.blk + BitVec.ofNat 64 i) := by
-    rw [scratch_iff hS0, hx]; omega
-  refine hA.frame _ fun hc => ?_
-  rcases hc with hc | hc | hc | hc
-  · rw [hd] at hc
-    exact hns (scr_of_inLim h hS (env := A.envAt k g st.data)
-      (by show (A.regions g)[0]? = _; rw [hR]; rfl) (.inl (by show (A.regions g)[4]? = _; rw [hR]; rfl))
-      (by decide) hc)
-  · exact hc
-  · rw [out_iff hS0 hS, hx] at hc; omega
-  · have hm := hbm i hi
-    unfold Unm at hc
-    rw [Option.isNone_iff_eq_none.mp hc] at hm
-    cases hm
-
-/-- **No byte of `R13`'s regions is outer memory** from the loop on. -/
-theorem R13_outB (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hr : (R13 a m0)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    ¬OutB S a m0 (b + BitVec.ofNat 64 i) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hnw := blk_nw h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  rw [offStack_iff hS0] at hbo
-  rintro (ho | hb)
-  · rw [out_iff hS0 hS] at ho
-    exact above h hS (R13_cases hr) hi rfl ho.1 ho.2
-  · rw [inRange_iff hnw] at hb
-    rcases R13_cases hr with hx | hx | hx
-    · obtain ⟨hnw', -, -, hap⟩ := offs_ok h _ hx
-      dsimp only at hnw' hap
-      unfold Apart at hap
-      rw [toNat_add_ofNat _ _ (by omega)] at hb
-      omega
-    · cases hx
-      rw [toNat_add_ofNat _ _ (by rw [h48]; omega), h48] at hb
-      omega
-    · cases hx
-      rw [toNat_add_ofNat _ _ (by omega)] at hb
-      omega
-
-/-- **A cut of the setup, as a cut of the loop**: `R13`'s regions, the frames its only writable
-bytes; the block as at the entry. -/
-theorem At2.toB (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
-    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
-    (hd : A.dirty = [(0, 0, 48), (4, 0, 680)])
-    (hP : P g st.data → a.shape.Rows m0.dmem st.data.dmem 0 0 → P' g st.data) :
-    At2 k m0 48 (OutB S a m0) (HB a) A P' g st :=
-  At2.widen hA (fun x hx => .inl hx) (fun x hx => hx.elim)
-    (hP hA.p (Shape.Rows.init (blk_same h hS hA hR hd)))
-    fun r b n hr _ i hi => R13_outB h hS (by rw [← hR]; exact hr) hi
 
 end
 

@@ -150,15 +150,16 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           chunk_σ (E := E) sv330 h58 h42 h43 h44 h45, fun h => absurd h (by decide),
           rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
-      · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
+      · refine fresh_chunks h hS R13_ok (hk hm) hR' (nR := 13) rfl (by decide) hi hc (by decide) fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
         have hch := chunk_σ (E := E) sv330 h58 h42 h43 h44 h45
-        rw [regions_hi (B := c330.toCut) (X := [(64, 64), (65, 64), (66, 64), (67, 64)]) rfl] at hb
+        rw [regions_hi (B := c330.toCut) (rs := rs13) (X := [(64, 64), (65, 64), (66, 64), (67, 64)]) rfl
+          (m := 13) rfl] at hb
         rcases j with _ | _ | _ | _ | j <;> simp at hb <;> obtain ⟨rfl, rfl⟩ := hb
-        exacts [⟨rfl, .inl ⟨0, by decide, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨1, by decide, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨2, by decide, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨3, by decide, rfl, by decide, by decide, hch 3 (by decide)⟩⟩]
+        exacts [⟨rfl, .inl ⟨0, by simp, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨1, by simp, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨2, by simp, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨3, by simp, rfl, by decide, by decide, hch 3 (by decide)⟩⟩]
       · intro q hq
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl <;> dsimp only <;>
@@ -179,7 +180,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
     · obtain ⟨c0, -⟩ := hc
-      exact (srow_ne h hs hi (by decide) hn0 (h46.symm.trans ((and_zero _ c0).mpr rfl))).elim
+      exact (srow_ne h hs hi (by simp) hn0 (h46.symm.trans ((and_zero _ c0).mpr rfl))).elim
     · let g' := gOf σ320 E
       have hsrc : SrcG a g' i c := ⟨p, len, hs, fun r hr => by
         interval_cases r
@@ -198,24 +199,24 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           chunk_σ (E := E) sv320 h58 h42 h43 h44 h45, fun _ => hsrc,
           rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
-      · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
+      · refine fresh_chunks h hS R13_ok (hk hm) hR' (nR := 13) rfl (by decide) hi hc (by decide) fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
         have hch := chunk_σ (E := E) sv320 h58 h42 h43 h44 h45
         obtain ⟨p', len', hs', hsr⟩ := hsrc
         rw [hs] at hs'
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs')
-        rw [regions_hi (B := c320.toCut)
+        rw [regions_hi (B := c320.toCut) (rs := rs13)
           (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
-          rfl] at hb
+          rfl (m := 13) rfl] at hb
         rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> simp at hb <;> obtain ⟨rfl, rfl⟩ := hb
-        exacts [⟨rfl, .inl ⟨0, by decide, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨1, by decide, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨2, by decide, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨3, by decide, rfl, by decide, by decide, hch 3 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨0, by decide, rfl, by decide, by decide, p, len, hs, hsr 0 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨1, by decide, rfl, by decide, by decide, p, len, hs, hsr 1 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨2, by decide, rfl, by decide, by decide, p, len, hs, hsr 2 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨3, by decide, rfl, by decide, by decide, p, len, hs, hsr 3 (by decide)⟩⟩]
+        exacts [⟨rfl, .inl ⟨0, by simp, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨1, by simp, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨2, by simp, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨3, by simp, rfl, by decide, by decide, hch 3 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨0, by simp, rfl, by decide, by decide, p, len, hs, hsr 0 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨1, by simp, rfl, by decide, by decide, p, len, hs, hsr 1 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨2, by simp, rfl, by decide, by decide, p, len, hs, hsr 2 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨3, by simp, rfl, by decide, by decide, p, len, hs, hsr 3 (by decide)⟩⟩]
       · obtain ⟨p', len', hs', hsr⟩ := hsrc
         rw [hs] at hs'
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs')

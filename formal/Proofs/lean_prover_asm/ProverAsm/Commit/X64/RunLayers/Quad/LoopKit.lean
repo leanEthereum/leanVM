@@ -185,17 +185,6 @@ theorem μLane_lt {a : QuadArgs} {g g' : Nat → BitVec 64} {k k' c c' : Nat} (h
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
-/-- The source's block, in numbers: off the stack, not wrapping, apart from the block. -/
-theorem src_toNat (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
-    (a.shape.srcBlk p).toNat + 8 * a.be ≤ 2 ^ 64 ∧
-      ((a.shape.srcBlk p).toNat + 8 * a.be ≤ (rspOf m0).toNat - S ∨
-        (rspOf m0).toNat + 8 ≤ (a.shape.srcBlk p).toNat) ∧
-      Apart (a.shape.srcBlk p) (8 * a.be) a.blk (8 * a.be) ∧
-      Mapped m0.dmem (a.shape.srcBlk p) (8 * a.be) := by
-  obtain ⟨-, -, -, hm, ho, hap⟩ := src_some h hs
-  rw [offStack_iff (stack_facts h).1] at ho
-  exact ⟨ho.1, ho.2, hap, hm⟩
-
 /-- **The regions of a loop cut**: `R13`'s, then `X`'s. -/
 theorem rsX_R {B : Cut} {X : List (Nat × Nat)} (hB : B.rs = rs13 ++ X) {g : Nat → BitVec 64}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g 5 = a.env) (hG : G11 a m0 g) :
@@ -204,174 +193,6 @@ theorem rsX_R {B : Cut} {X : List (Nat × Nat)} (hB : B.rs = rs13 ++ X) {g : Nat
   show B.rs.map (fun p => (g p.1, p.2)) = _
   rw [hB, List.map_append, ← this]
   rfl
-
-/-- `R13`'s region `r < 13` of a loop cut. -/
-theorem R13_get {B : Cut} {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)}
-    (hR : B.regions g = R13 a m0 ++ L) {r : Nat} (hr : r < 13) :
-    (B.regions g)[r]? = (R13 a m0)[r]? := by
-  rw [hR, List.getElem?_append_left (by simp [R13, R10]; omega)]
-
-/-- **`R13`'s regions and a chunk of the block** are apart. -/
-theorem R13_apart (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hr : (R13 a m0)[r]? = some (b, n)) {x : BitVec 64} {w : Nat} (h1 : a.blk.toNat ≤ x.toNat)
-    (h2 : x.toNat + w ≤ a.blk.toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  rw [offStack_iff hS0] at hbo
-  unfold Apart
-  rcases R13_cases hr with hx | hx | hx
-  · obtain ⟨-, -, -, hap⟩ := offs_ok h _ hx
-    unfold Apart at hap
-    dsimp only at hap
-    omega
-  · cases hx
-    rw [h48]
-    omega
-  · cases hx
-    omega
-
-/-- **`R13`'s writable regions and a chunk of the source's block** are apart: the frames, on the
-stack. -/
-theorem R13_apart_src (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hr : (R13 a m0)[r]? = some (b, n)) (hr4 : r = 0 ∨ r = 4) {p : BitVec 64} {len : Nat}
-    (hs : a.src = some (p, len)) {x : BitVec 64} {w : Nat}
-    (h1 : (a.shape.srcBlk p).toNat ≤ x.toNat)
-    (h2 : x.toNat + w ≤ (a.shape.srcBlk p).toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, hso, -, -⟩ := src_toNat h hs
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  unfold Apart
-  rcases hr4 with rfl | rfl
-  · simp only [R13, R10, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hr
-    obtain ⟨rfl, rfl⟩ := hr
-    rw [h48]
-    omega
-  · simp only [R13, R10, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.some.injEq, Prod.mk.injEq] at hr
-    obtain ⟨rfl, rfl⟩ := hr
-    omega
-
-/-- **A loop cut's new regions** (from `13` on): chunks of the block, born and writable, or chunks
-of the source's block, read-only and not born, the cut's regions below `13` but the frames
-read-only; two writable ones apart. -/
-theorem fresh_lp (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat → BitVec 64}
-    {d : MachineData} (hk : Kept m0.dmem d.dmem) {L : List (BitVec 64 × Nat)}
-    (hR : B.regions g = R13 a m0 ++ L)
-    (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ B.ro)
-    (hcls : ∀ r b n, 13 ≤ r → (B.regions g)[r]? = some (b, n) →
-      (r ∈ B.born ∧ r ∉ B.ro ∧ a.blk.toNat ≤ b.toNat ∧ b.toNat + n ≤ a.blk.toNat + 8 * a.be) ∨
-      (r ∉ B.born ∧ r ∈ B.ro ∧ ∃ p len, a.src = some (p, len) ∧
-        (a.shape.srcBlk p).toNat ≤ b.toNat ∧ b.toNat + n ≤ (a.shape.srcBlk p).toNat + 8 * a.be))
-    (hnn : ∀ r r2 b n b2 n2, 13 ≤ r → 13 ≤ r2 → r2 ≠ r → (B.regions g)[r]? = some (b, n) →
-      (B.regions g)[r2]? = some (b2, n2) → r ∉ B.ro → r2 ∉ B.ro → Apart b n b2 n2) :
-    Fresh2 m0 d (OutB S a m0) B g 13 := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, hbm, -⟩ := pre_parts h
-  have hnw := blk_nw h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  intro r hr b n hb
-  rcases hcls r b n hr hb with ⟨hbr, hro', h1, h2⟩ | ⟨hbr, hro', p, len, hs, h1, h2⟩
-  · have hx : ∀ i < n, b + BitVec.ofNat 64 i =
-        a.blk + BitVec.ofNat 64 (b.toNat - a.blk.toNat + i) := fun i hi =>
-      BitVec.eq_of_toNat_eq (by
-        rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
-        omega)
-    refine ⟨fun i hi => by rw [hx i hi]; exact hk _ (hbm _ (by omega)), by unfold NoWrap; omega,
-      fun r2 b2 n2 hne hb2 _ => ?_, fun hn => absurd hbr hn, fun _ i hi => .inl (.inr ?_)⟩
-    · by_cases hr2 : r2 < 13
-      · rw [R13_get hR hr2] at hb2
-        exact (R13_apart h hS hb2 h1 h2).1
-      · rcases hcls r2 b2 n2 (by omega) hb2 with ⟨-, hro2, -⟩ | ⟨-, -, p, len, hs, h3, h4⟩
-        · exact hnn r r2 b n b2 n2 hr (by omega) hne hb hb2 hro' hro2
-        · obtain ⟨-, -, hap, -⟩ := src_toNat h hs
-          unfold Apart at hap ⊢
-          omega
-    · rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
-      omega
-  · obtain ⟨hsnw, hso, hap, hsm⟩ := src_toNat h hs
-    have hx : ∀ i < n, b + BitVec.ofNat 64 i =
-        a.shape.srcBlk p + BitVec.ofNat 64 (b.toNat - (a.shape.srcBlk p).toNat + i) := fun i hi =>
-      BitVec.eq_of_toNat_eq (by
-        rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
-        omega)
-    refine ⟨fun i hi => by rw [hx i hi]; exact hk _ (hsm _ (by omega)), by unfold NoWrap; omega,
-      fun r2 b2 n2 hne hb2 hor => ?_, fun _ i hi hout => ?_, fun hn => absurd hn hbr⟩
-    · have hr2 : r2 ∉ B.ro := hor.resolve_left (not_not.mpr hro')
-      by_cases hr13 : r2 < 13
-      · rw [R13_get hR hr13] at hb2
-        have h04 : r2 = 0 ∨ r2 = 4 := by
-          by_contra hc
-          exact hr2 (hro r2 hr13 (by omega) (by omega))
-        exact (R13_apart_src h hS hb2 h04 hs h1 h2).1
-      · rcases hcls r2 b2 n2 (by omega) hb2 with ⟨-, -, h3, h4⟩ | ⟨-, hro2, -⟩
-        · unfold Apart at hap ⊢
-          omega
-        · exact absurd hro2 hr2
-    · have he : (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ (by omega)
-      rcases hout with ho | ho
-      · rw [out_iff hS0 hS, he] at ho
-        omega
-      · rw [inRange_iff hnw, he] at ho
-        unfold Apart at hap
-        omega
-
-
-/-- **The rows' chunks at lane `c` as a loop cut's new regions**: the block's rows', born and
-writable, from region `13`; the source's, read-only, from region `17`. -/
-theorem fresh_chunks (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat → BitVec 64}
-    {d : MachineData} (hk : Kept m0.dmem d.dmem) {L : List (BitVec 64 × Nat)}
-    (hR : B.regions g = R13 a m0 ++ L) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ B.ro) {i c : Nat}
-    (hi : i < a.q) (hc : c + 8 ≤ a.n)
-    (hrg : ∀ r b n, 13 ≤ r → (B.regions g)[r]? = some (b, n) → n = 64 ∧
-      ((∃ j < 4, r = 13 + j ∧ r ∈ B.born ∧ r ∉ B.ro ∧ b = a.shape.row j i + BitVec.ofNat 64 (8 * c)) ∨
-        (∃ j < 4, r = 17 + j ∧ r ∉ B.born ∧ r ∈ B.ro ∧
-          ∃ p len, a.src = some (p, len) ∧ b = a.shape.srow p j i + BitVec.ofNat 64 (8 * c)))) :
-    Fresh2 m0 d (OutB S a m0) B g 13 := by
-  have hnw := blk_nw h
-  have hbe : ∀ j < 4, (a.shape.row j i + BitVec.ofNat 64 (8 * c)).toNat =
-      a.blk.toNat + 8 * ((j * a.q + i) * a.n + c) := fun j hj => by
-    have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
-    simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
-    rw [Shape.row_chunk, QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk,
-      toNat_add_ofNat _ _ (by omega)]
-  refine fresh_lp h hS hk hR hro (fun r b n hr hb => ?_) fun r r2 b n b2 n2 hr hr2 hne hb hb2 hro1 hro2 => ?_
-  · obtain ⟨rfl, ⟨j, hj, rfl, hbr, hro', rfl⟩ | ⟨j, hj, rfl, hbr, hro', p, len, hs, rfl⟩⟩ :=
-      hrg r b n hr hb
-    · have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
-      simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
-      exact .inl ⟨hbr, hro', by rw [hbe j hj]; omega, by rw [hbe j hj]; omega⟩
-    · obtain ⟨hsnw, -⟩ := src_toNat h hs
-      have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
-      simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
-      have he : (a.shape.srow p j i + BitVec.ofNat 64 (8 * c)).toNat =
-          (a.shape.srcBlk p).toNat + 8 * ((j * a.q + i) * a.n + c) := by
-        rw [Shape.srow_chunk, QuadArgs.shape_q, QuadArgs.shape_n, toNat_add_ofNat _ _ (by omega)]
-      exact .inr ⟨hbr, hro', p, len, hs, by rw [he]; omega, by rw [he]; omega⟩
-  · obtain ⟨rfl, ⟨j, hj, rfl, -, -, rfl⟩ | ⟨j, hj, rfl, -, hro', -⟩⟩ := hrg r b n hr hb
-    · obtain ⟨rfl, ⟨j2, hj2, rfl, -, -, rfl⟩ | ⟨j2, hj2, rfl, -, hro2', -⟩⟩ := hrg r2 b2 n2 hr2 hb2
-      · unfold Apart
-        rw [hbe j hj, hbe j2 hj2]
-        have := Shape.chunk_apart (s := a.shape) (i := i) (w := 8) hi hc (show j ≠ j2 by omega)
-        simp only [QuadArgs.shape_q, QuadArgs.shape_n] at this
-        omega
-      · exact absurd hro2' hro2
-    · exact absurd hro' hro1
-
-omit [Host] in
-/-- The ghosts from `m` on, kept by an edge that sets only ghosts below `m`. -/
-theorem gOf_above [Kraken.Labels] {E : Env} {m j : Nat} (hj : m ≤ j) :
-    ∀ {σ : List (Nat × Sym)}, (∀ q ∈ σ, q.1 < m) → gOf σ E j = E.vars j
-  | [], _ => rfl
-  | q :: σ, hσ => by
-    have h1 := hσ q List.mem_cons_self
-    have ih := gOf_above (E := E) hj (σ := σ) fun q' hq' => hσ q' (List.mem_cons_of_mem _ hq')
-    unfold gOf sv at ih ⊢
-    simp only [List.lookup, show (j == q.1) = false from beq_false_of_ne (by omega)]
-    exact ih
 
 /-- **The loop's facts** under new ghosts that keep those below `32`, `quarter` and `num_ntts`, and
 new memory with the same `QuadBase`. -/
@@ -401,26 +222,6 @@ theorem LaneG.of_eq {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : Lane
       (he 62 (by omega)).trans h5, (he 63 (by omega)).trans h6, (he 72 (by omega)).trans h7,
       (he 73 (by omega)).trans h8, (he 74 (by omega)).trans h9, (he 59 (by omega)).trans h10,
       (he 60 (by omega)).trans h11⟩
-
-/-- **A source row is not null**, its rows not empty. -/
-theorem srow_ne (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len))
-    {i j : Nat} (hi : i < a.q) (hj : j < 4) (hn : 0 < a.n) : a.shape.srow p j i ≠ 0 := by
-  obtain ⟨hp0, hnw, rfl, -⟩ := src_some h hs
-  obtain ⟨-, hbl, -, -⟩ := nums h
-  have hr := Shape.slab_row_lt hj hi
-  have hm : (j * a.q + i) * a.n + a.n ≤ a.be := by
-    have := Nat.mul_le_mul_right a.n (show j * a.q + i + 1 ≤ 4 * a.q by omega)
-    rw [Nat.succ_mul] at this
-    exact this
-  have hst : a.start + a.be ≤ a.bufLen := hbl
-  unfold NoWrap at hnw
-  have hp : 0 < p.toNat := Nat.pos_of_ne_zero fun h0 => hp0 (BitVec.eq_of_toNat_eq (by simpa using h0))
-  intro h0
-  have h1 := congrArg BitVec.toNat h0
-  rw [Shape.srow, QuadArgs.shape_start, QuadArgs.shape_q, QuadArgs.shape_n,
-    toNat_add_ofNat _ _ (by omega)] at h1
-  simp at h1
-  omega
 
 /-- **A leaf into a loop cut** `B` (`R13`'s regions, then `X`'s) from a loop cut whose first
 regions are `R13`'s: the leaf writes the block or the frames; `B`'s new regions, its aliases past the
@@ -483,39 +284,6 @@ theorem to_lp0 (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     (by rw [hBal, List.append_nil]) hlow fun hb' hG' _ =>
       ⟨fresh2_none (by rw [hBrs]; decide), (fun _ h => nomatch h), hQ hb' hG'⟩
 
-/-- **The frames are scratch**: a range of region `0` or `4` of a cut whose first regions are
-`R13`'s. -/
-theorem frames_scr (h : QuadPre S a m0) (hS : 800 ≤ S) {E : Env} {L : List (BitVec 64 × Nat)}
-    (hR : E.regions = R13 a m0 ++ L) {lim : List (Nat × Nat × Nat)}
-    (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 48) ∨ (q.1 = 4 ∧ q.2.2 ≤ 680)) :
-    ∀ x, InLim E lim x → scratch m0 S x := fun _ hx =>
-  scr_of_inLim h hS (by rw [hR]; rfl) (.inl (by rw [hR]; rfl)) hl hx
-
-/-- **The block where a leaf writes only scratch.** -/
-theorem rows_of_scr (h : QuadPre S a m0) {E : Env} (hwf : E.WFRo) {Sy : SState}
-    {d' : MachineData} (hm : Match E Sy d') {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin Sy lim = true) (hl : ∀ x, InLim E lim x → scratch m0 S x) {d0 : DataMem}
-    {j c : Nat} (hq : a.shape.Rows d0 E.mem0 j c) : a.shape.Rows d0 d'.dmem j c := by
-  obtain ⟨hS0, -⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hnw := blk_nw h
-  rw [offStack_iff hS0] at hbo
-  refine hq.frame fun i hi => ?_
-  simp only [QuadArgs.shape_be, QuadArgs.shape_blk] at hi ⊢
-  refine hm.sameOutside_within hwf hw _ fun hx => ?_
-  have hs := hl _ hx
-  rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hs
-  omega
-
-omit [Host] in
-/-- A word of the frame (region `4`), loaded. -/
-theorem frame_load [Kraken.Labels] {E : Env} (hR4 : E.regions[4]? = some (fBase 680 m0, 680))
-    {o : Nat} {v : BitVec 64} (hw : wordOf E.mem0 (fBase 680 m0 + BitVec.ofNat 64 o) 8 = v.toNat) :
-    (Sym.load 4 o 8).eval E = v := by
-  show E.load 4 o 8 = v
-  rw [load_eq, Env.base_eq hR4]
-  exact ofNat_word hw
-
 omit [Host] in
 /-- **Group `i`'s rows without a source.** -/
 theorem LaneG.src_false {g : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g false i c) :
@@ -547,47 +315,6 @@ theorem a8_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.va
     (h58 : E.vars 58 = BitVec.ofNat 64 c) : (a8 b).eval E = x + BitVec.ofNat 64 (8 * c) := by
   show BinOp.apply .add .W64 (E.vars b) (BinOp.apply .mul .W64 (E.vars 58) (BitVec.ofNat 64 8)) = _
   rw [add64, mul64, hb, h58, ← BitVec.ofNat_mul, Nat.mul_comm]
-
-omit [Host] in
-/-- A loop cut's regions from `13` on: its own. -/
-theorem regions_hi {B : Cut} {X : List (Nat × Nat)} (hB : B.rs = rs13 ++ X) (g : Nat → BitVec 64)
-    (j : Nat) : (B.regions g)[13 + j]? = X[j]?.map fun p => (g p.1, p.2) := by
-  have hl : rs13.length = 13 := rfl
-  rw [Cut.regions_get, hB, List.getElem?_append_right (by rw [hl]; omega), hl,
-    Nat.add_sub_cancel_left]
-
-/-- **The source's block as at the entry**, at a loop cut whose writable bytes are in the block or
-scratch. -/
-theorem src_same (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
-    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
-    {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
-    ∀ i < 8 * a.be, st.data.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 i) =
-      m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨hsnw, hso, hap, hsm⟩ := src_toNat h hs
-  have hnw := blk_nw h
-  have hg := frame_geom 680 (m0 := m0) (by omega)
-  unfold Apart at hap
-  intro i hi
-  have hx : (a.shape.srcBlk p + BitVec.ofNat 64 i).toNat = (a.shape.srcBlk p).toNat + i :=
-    toNat_add_ofNat _ _ (by omega)
-  have hnb : ¬InRange a.blk (8 * a.be) (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
-    rw [inRange_iff hnw, hx]; omega
-  have hns : ¬scratch m0 S (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
-    rw [scratch_iff hS0, hx]; omega
-  refine hA.frame _ fun hc => ?_
-  rcases hc with hc | hc | hc | hc
-  · exact (hd _ hc).elim hnb hns
-  · exact hnb hc
-  · rcases hc with hc | hc
-    · rw [out_iff hS0 (by omega), hx] at hc; omega
-    · exact hnb hc
-  · have hm := hsm i hi
-    unfold Unm at hc
-    rw [Option.isNone_iff_eq_none.mp hc] at hm
-    cases hm
 
 omit [Host] in
 /-- **A word of the block's rows' chunks at lane `c`** (regions `13` to `16`), not yet done: the
@@ -663,20 +390,21 @@ theorem to_rsD (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
   have hX : B.rs = rs13 ++ [(64, 64), (65, 64), (66, 64), (67, 64)] := hBrs
   obtain ⟨-, h42, h43, h44, h45, h58, -⟩ := hL
   refine to_lp h hS hA hb hG hm hpc hok hlim hcov hX hBbd hBal hlow fun hb' _ hR' => ⟨?_, ?_, hQ hb' ?_⟩
-  · refine fresh_chunks h hS (hA.kept.trans (hm.kept_ro hA.wf)) hR' (by rw [hBro]; decide) hi hc
+  · refine fresh_chunks h hS R13_ok (hA.kept.trans (hm.kept_ro hA.wf)) hR' (nR := 13) rfl (by rw [hBro]; decide) hi hc
+      (by decide)
       fun r b n hr hb => ?_
     obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
-    rw [regions_hi hX] at hb
+    rw [regions_hi hX (m := 13) rfl] at hb
     rw [hBborn, hBro]
     rcases j with _ | _ | _ | _ | j <;> simp at hb <;> obtain ⟨rfl, rfl⟩ := hb
-    exacts [⟨rfl, .inl ⟨0, by decide, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
-      ⟨rfl, .inl ⟨1, by decide, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
-      ⟨rfl, .inl ⟨2, by decide, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
-      ⟨rfl, .inl ⟨3, by decide, rfl, by decide, by decide, hch 3 (by decide)⟩⟩]
+    exacts [⟨rfl, .inl ⟨0, by simp, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨1, by simp, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨2, by simp, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨3, by simp, rfl, by decide, by decide, hch 3 (by decide)⟩⟩]
   · have hbase : ∀ j < 4, (B.envAt k g' st'.data).base (13 + j) = g' (64 + j) := fun j hj => by
       apply Env.base_eq (n := 64)
       show (B.regions g')[13 + j]? = _
-      rw [regions_hi hX]
+      rw [regions_hi hX (m := 13) rfl]
       interval_cases j <;> rfl
     have ha8 : ∀ j < 4, (a8 (42 + j)).eval (B.envAt k g' st'.data) = g' (64 + j) := fun j hj => by
       rw [a8_eval (c := c) rfl h58]
@@ -692,26 +420,6 @@ theorem to_rsD (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     · exact (ha8 2 (by decide)).trans (hbase 2 (by decide)).symm
     · exact (ha8 3 (by decide)).trans (hbase 3 (by decide)).symm
   · exact G11_of hG hlow
-
-omit [Host] in
-/-- `num_ntts` below a literal, from the code's test. -/
-theorem n_ult {g : Nat → BitVec 64} (h56 : g 56 = BitVec.ofNat 64 a.n) (hn : a.n < 2 ^ 64) {x : Nat}
-    (hx : x < 2 ^ 64) (b : Bool) (hb : CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 x) = b) :
-    a.n < x ↔ b = true := by
-  rw [ult64, h56, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
-    Nat.mod_eq_of_lt hx] at hb
-  subst hb
-  simp
-
-omit [Host] in
-/-- A word tested for zero, as the code tests a row's pointer. -/
-theorem and_zero {x : BitVec 64} (b : Bool)
-    (hb : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 x x) (BitVec.ofNat 64 0) = b) :
-    x = 0 ↔ b = true := by
-  rw [eq64, and64, BitVec.and_self] at hb
-  subst hb
-  simp
-
 
 omit [Host] in
 /-- **A twiddle the code tests zero** (ghost `29 + j`): it is zero. -/

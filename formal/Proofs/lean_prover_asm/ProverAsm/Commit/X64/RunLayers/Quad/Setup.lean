@@ -206,16 +206,6 @@ theorem src_none (h : QuadPre S a m0) (hw : (a.src.map (·.1)).getD 0 = 0) : a.s
   | none => intros; rfl
   | some q => intro hw hs; exact absurd hw hs.1
 
-/-- The source's facts, when there is one. -/
-theorem src_some (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
-    p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
-      Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
-  rw [hs] at hm
-  exact hm
-
 /-- The closure's numbers: `block_elems = 4 · quarter · num_ntts`, the block in the buffer. -/
 theorem nums (h : QuadPre S a m0) :
     a.be = 4 * (a.q * a.n) ∧ a.b * a.be + a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧ a.b < 2 ^ 64 := by
@@ -664,10 +654,10 @@ theorem to_loop (h : QuadPre S a m0) (hS : 800 ≤ S) {st : MachineState} :
     After117 k S a m0 st → AfterSu k S a m0 st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   rintro (⟨g, hA⟩ | ⟨g, hA⟩)
-  · exact .inr (.inl ⟨g, At2.toB h hS hA
+  · exact .inr (.inl ⟨g, At2.toB h hS R13_ok (by simp [R13, R10]) hA
       (rs13_R (B := c193.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.1.2) rfl
       fun ⟨hq, hq0, hgrp⟩ hrows => ⟨hq, 0, hq0, hgrp, hrows⟩⟩)
-  · exact .inr (.inr ⟨g, At2.toB h hS hA
+  · exact .inr (.inr ⟨g, At2.toB h hS R13_ok (by simp [R13, R10]) hA
       (rs13_R (B := c1431.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.2) rfl
       fun ⟨hP, hq0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl hq0)⟩⟩)
 
