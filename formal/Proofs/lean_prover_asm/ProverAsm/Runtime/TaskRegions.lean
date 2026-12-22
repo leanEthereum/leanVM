@@ -345,7 +345,7 @@ theorem regions_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p hp, runClaims_regions (hn ▸ ht)]
+  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), runClaims_regions (hn ▸ ht)]
 
 end
 

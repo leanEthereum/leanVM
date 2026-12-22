@@ -440,7 +440,7 @@ theorem mle_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
       intro d' hc q hq
       rw [runClaims, ih _ (fun c' h ↦ hc c' (List.mem_cons_of_mem _ h)) q hq, get?_mleEff,
         ite_eq_right fun h ↦ hq (slot_in hok (hc c (List.mem_cons_self ..)).2.2 h.2)]
-  refine ⟨fun p hp hs ↦ by rw [hso p hp, hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
+  refine ⟨fun p hp hs ↦ by rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
   have hvals : slotVals y st.data.dmem = slotVals y (runClaims (mleEff ev y) cs m.dmem) := by
     funext w
     simp only [slotVals]

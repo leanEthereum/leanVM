@@ -268,7 +268,7 @@ theorem blocks_site [Host] {S : Nat} (hd : DrainSpecRaceFree S cell) (h : Blocks
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, hs, hso⟩, hsv⟩ := hpost.inOrder hu he
   refine ⟨fun p hp hpH ↦ ?_, hsv⟩
-  rw [hso p hp, hs p hpH, runClaims_blocks h ht, get?_blocksLoop h.ok]
+  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), hs p hpH, runClaims_blocks h ht, get?_blocksLoop h.ok]
 
 /-! ## Strided ranges -/
 

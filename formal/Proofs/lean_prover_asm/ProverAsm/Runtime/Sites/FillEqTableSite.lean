@@ -405,7 +405,7 @@ theorem fill_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p hp, fillEff, ht.runClaims_loop, Nat.sub_zero, get?_fillTasks mul hok]
+  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), fillEff, ht.runClaims_loop, Nat.sub_zero, get?_fillTasks mul hok]
   have hiff : FInTasks y 0 (0 + (fillJob y vt).tasks) p ↔ y.Out p := by
     simp only [FInTasks, FillLayout.Out, InRange, Nat.zero_add, fillJob]
     rw [fLo_tasks hok]
