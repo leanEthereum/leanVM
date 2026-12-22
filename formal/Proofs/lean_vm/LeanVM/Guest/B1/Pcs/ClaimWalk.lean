@@ -208,6 +208,17 @@ theorem claimPre_congr {rd : Reader} {nsel tabs out : E}
       b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
       f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, (h _ _ _ _ _ _ _ _ _ _ _ _ _).mpr hk⟩
 
+/-- What follows the body's start holds of some of its words. -/
+theorem claimPre_elim {rd : Reader} {nsel tabs out : E}
+    {K : (msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 : E) → Prop} {P : Prop}
+    (h : ClaimPre rd nsel tabs out K)
+    (hK : ∀ msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2,
+      K msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 → P) : P := by
+  obtain ⟨msg, -, -, y, t1, -, -, t2, -, r0, a0, a1, a2, a3, a4, -, -, r1, b0, b1, b2, b3, b4, -,
+    -, r2, d0, d1, d2, d3, d4, -, -, r3, e0, e1, e2, e3, e4, -, -, r4, f0, f1, f2, f3, f4, -, -,
+    nv, -, -, -, carry, -, hk⟩ := h
+  exact hK _ _ _ _ _ _ _ _ _ _ _ _ _ hk
+
 /-- **`pcs_claim`'s body, walked to its arm**: its start, then the arm of `nsel`, the four words
 of the out-of-domain hashes summed from `n`'s byte and the root's pieces. -/
 def ClaimRaw (rd : Reader) (nsel tabs point oodp out : E) (rets : List E) : Prop :=
@@ -436,6 +447,15 @@ theorem claimTail_iff {rd : Reader} {tabs point oodp out msg el c0 c1 c2 c3 kp k
     · rw [split_hi z2]
       exact ho13
 
+/-- The tail returns nothing. -/
+theorem claimTail_rets {rd : Reader} {tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp
+    ss spad : E} {rets : List E}
+    (h : ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad rets) :
+    rets = [] := by
+  obtain ⟨h01, h23, h45, -, s01, s23, s45, -, x0, -, -, xv, -, -, s4, -, -, -, -, -, h0, -, -, h2,
+    -, -, h4, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+  rfl
+
 /-! ## An arm -/
 
 /-- The last element's loads, for an odd number of variables, at their offsets. -/
@@ -499,6 +519,22 @@ theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     refine ⟨hK, el, hrun, isInK_parity n, fun h1 ↦ ⟨ho h1, hT⟩, fun h0 ↦ ?_⟩
     obtain ⟨v, hv1, hv2⟩ := he (by omega)
     exact ⟨v, hv1, hv2, hT⟩
+
+/-- An arm and what follows it return nothing. -/
+theorem claimArm_rets {rd : Reader} {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp
+    ks sp ss pad0 pad1 spad : E} {rets : List E}
+    (h : ClaimArm rd tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad0
+      pad1 spad rets) : rets = [] := by
+  obtain ⟨y, t1, -, -, t2, -, -, el, -, -, ho, he⟩ := h
+  by_cases hz : odd + word 1 0 = 0
+  · exact claimTail_rets (ho hz).2
+  · obtain ⟨v, -, -, hT⟩ := he hz
+    exact claimTail_rets hT
+
+/-- **`pcs_claim` returns nothing.** -/
+theorem claimRaw_rets {rd : Reader} {nsel tabs point oodp out : E} {rets : List E}
+    (h : ClaimRaw rd nsel tabs point oodp out rets) : rets = [] :=
+  claimPre_elim h fun _ _ _ _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, harm⟩ ↦ claimArm_rets harm
 
 /-! ## The layout: the pairs' loads are the claim's cells -/
 
