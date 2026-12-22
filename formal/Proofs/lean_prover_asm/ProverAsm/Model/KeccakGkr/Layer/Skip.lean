@@ -355,12 +355,12 @@ theorem skipRounds_eq {β : Type} (κ : E) (w : Array E) (point : List E)
     rw [List.range'_succ, hr, List.take_succ_cons, List.map_cons]
     simp only [skipRounds, show 4 - (m + 1) + 1 = 4 - m by omega, skipRound_eq h, bindRound,
       sumcheckBy, wire, Script.bind_assoc]
-    refine Script.bind_congr fun _ ↦ ?_
+    refine Script.bind_congr fun _ _ ↦ ?_
     simp only [Script.sampleE, Script.bind]
     congr 1
     funext c
     rw [skipRounds_eq κ w point K m _ _ _ _ (skipInv_fold h c) (polyEval_packRound κ w st c)]
-    refine Script.bind_congr fun r ↦ ?_
+    refine Script.bind_congr fun r _ ↦ ?_
     rw [List.append_assoc, List.singleton_append]
 
 end

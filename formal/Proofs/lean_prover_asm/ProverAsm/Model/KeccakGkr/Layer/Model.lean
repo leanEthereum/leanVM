@@ -346,18 +346,15 @@ def Quad.at (q : Quad) (r : E) : E × E :=
 when rows come in quads. -/
 abbrev PassValues := (E × E) × Option Quad
 
-/-- `Round::pass`: the table laid out as `to`, row `r` of `segment` being `write segment r`, and
-the sums over its quads of rows (the last of a segment's filled with its padding row), the groups
-of padding rows alone at the sum of their weights. `point` is the claim's coordinates after the
-variable the next round binds. -/
-def pass (rd : RoundData) (to : Rows) (pads : Array Row) (point : List E)
-    (write : Nat → Nat → Row) : Array Row × PassValues :=
+/-- `Round::pass`'s sums over the quads of rows of the table laid out as `to`, row `r` of
+`segment` being `write segment r`, the last quad of a segment's written rows filled with its
+padding row, and the groups of padding rows alone at the sum of their weights. -/
+def passSums (rd : RoundData) (to : Rows) (pads : Array Row) (point : List E)
+    (write : Nat → Nat → Row) : Sums :=
   let group := min to.m 4
   let eq := eqTable (if group = 4 then point.drop 1 else point)
   let tasks := (to.live + group - 1) / group
   let groups := to.m / group
-  let table : Array Row := Array.ofFn (n := to.len) fun idx ↦
-    write (idx.val / to.live) (idx.val % to.live)
   let sums : Sums := (List.range (to.segments * tasks)).foldl (fun sums task ↦
       let segment := task / tasks
       let t := task % tasks
@@ -367,20 +364,24 @@ def pass (rd : RoundData) (to : Rows) (pads : Array Row) (point : List E)
         else pads.getD segment #[]
       addQuad rd sums row (eq.getD (groups * segment + t) 0))
     fun _ ↦ 0
-  let sums : Sums := if tasks < groups then
-      (List.range to.segments).foldl (fun sums segment ↦
-        addQuad rd sums (fun _ ↦ pads.getD segment #[])
-          (sumRange (groups - tasks) fun k ↦ eq.getD (groups * segment + tasks + k) 0))
-        sums
-    else sums
-  let f0 := sums 0
-  let q01 := sums 1
-  let f2 := sums 2
-  let q23 := sums 3
-  let f1 := sums 4
-  if group < 4 then (table, ((f0, q01), none))
-  else (table, ((interp f0 f2 (point.headD 0), interp q01 q23 (point.headD 0)),
-    some ⟨f0, f1, q01, sums 5, sums 6, sums 7⟩))
+  if tasks < groups then
+    (List.range to.segments).foldl (fun sums segment ↦
+      addQuad rd sums (fun _ ↦ pads.getD segment #[])
+        (sumRange (groups - tasks) fun k ↦ eq.getD (groups * segment + tasks + k) 0))
+      sums
+  else sums
+
+/-- `Round::pass`: the table laid out as `to`, row `r` of `segment` being `write segment r`, and
+the next round's values from `passSums`, with the round after's quad when rows come in quads.
+`point` is the claim's coordinates after the variable the next round binds. -/
+def pass (rd : RoundData) (to : Rows) (pads : Array Row) (point : List E)
+    (write : Nat → Nat → Row) : Array Row × PassValues :=
+  let table : Array Row := Array.ofFn (n := to.len) fun idx ↦
+    write (idx.val / to.live) (idx.val % to.live)
+  let sums := passSums rd to pads point write
+  if min to.m 4 < 4 then (table, ((sums 0, sums 1), none))
+  else (table, ((interp (sums 0) (sums 2) (point.headD 0), interp (sums 1) (sums 3) (point.headD 0)),
+    some ⟨sums 0, sums 4, sums 1, sums 5, sums 6, sums 7⟩))
 
 /-- `Round::fold`: bind the variables at `challenges` on the rows of `src`, laid out as `from`,
 and `pass` over what that writes: a row written is the rows it folds from at the weights
@@ -561,7 +562,7 @@ def binarySums (claim : KeccakClaim) (perPack : Array (Array E)) (s : E) : Array
 
 /-- `prove_layer`'s rounds over the packs and segments, from `s` and the claim's value at `s`:
 the bit-level rounds on ternary sums, then the rounds on the table in the power basis of `s`. It
-returns the challenges and the table's last row. -/
+returns the challenges and the table's last row in the standard basis (`t0`). -/
 def packPhase (W : LayerWitness) (padsIn : Array Row) (step : Nat) (claim : KeccakClaim)
     (perPack : Array (Array E)) (s value : E) : Script (List E × Row) :=
   let rounds := W.rounds step
@@ -572,7 +573,7 @@ def packPhase (W : LayerWitness) (padsIn : Array Row) (step : Nat) (claim : Kecc
   let tb := tablePass W rounds rd s point (claim.point.drop (skipVars + 1)) layout padsIn
   (tailRounds rd tb.2.1 (claim.point.drop skipVars)
       ⟨tb.2.2.1, tb.2.2.2, value, point, [], layout, tb.1⟩).bind fun st ↦
-  Script.ret (st.point, st.src.getD 0 #[])
+  Script.ret (st.point, Array.ofFn (n := keccakBits) fun j ↦ (st.src.getD 0 #[]).getD j.val 0)
 
 /-- `prove_layer`'s position rounds from the table's last row `row`, then `t`, `β` and the next
 claim. -/
