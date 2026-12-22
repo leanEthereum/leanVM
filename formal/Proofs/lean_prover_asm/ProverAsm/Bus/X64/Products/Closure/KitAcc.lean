@@ -28,9 +28,9 @@ open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk)
 variable {A : Type}
 
 /-- The terms of word `q` of coefficient `c` of accumulator `k`'s increment. -/
-def mulSumSpec (formula : Nat → List (List A × List A)) (k c q : Nat) : List (TermD (Lf A)) :=
+def mulSumSpec (R : Arith A) (formula : Nat → List (List A × List A)) (k c q : Nat) : List (TermD (Lf A)) :=
   (formula k).flatMap fun xy => [2 * (q / 2), 2 * (q / 2) + 1].flatMap fun i =>
-    netD c (q % 2 == 1) (fun m => lims xy.1 m i) (fun m => lims xy.2 m i)
+    netD c (q % 2 == 1) (fun m => lims R xy.1 m i) (fun m => lims R xy.2 m i)
 
 /-- Accumulator `k`'s increment: over its pairs, the four lanes' products. -/
 def mulSumVal (R : Arith A) (formula : Nat → List (List A × List A)) (k : Nat) : E :=
@@ -66,17 +66,17 @@ theorem xor4 (a b c d : BitVec 64) : a ^^^ b ^^^ (c ^^^ d) = a ^^^ c ^^^ (b ^^^ 
   ac_rfl
 
 /-- The terms of one pair's `mul_sum`, word `q` of coefficient `c`. -/
-def partSpec (c : Nat) (xy : List A × List A) (q : Nat) : List (TermD (Lf A)) :=
+def partSpec (R : Arith A) (c : Nat) (xy : List A × List A) (q : Nat) : List (TermD (Lf A)) :=
   [2 * (q / 2), 2 * (q / 2) + 1].flatMap fun i =>
-    netD c (q % 2 == 1) (fun m => lims xy.1 m i) (fun m => lims xy.2 m i)
+    netD c (q % 2 == 1) (fun m => lims R xy.1 m i) (fun m => lims R xy.2 m i)
 
 set_option linter.unusedSimpArgs false in
 theorem red_partSpec (xy : List A × List A) {c : Nat} (hc : c < 3) :
-    red (denD (Lf.val R g) (partSpec c xy 0) ^^^ denD (Lf.val R g) (partSpec c xy 2))
-      (denD (Lf.val R g) (partSpec c xy 1) ^^^ denD (Lf.val R g) (partSpec c xy 3)) =
+    red (denD (Lf.val R g) (partSpec R c xy 0) ^^^ denD (Lf.val R g) (partSpec R c xy 2))
+      (denD (Lf.val R g) (partSpec R c xy 1) ^^^ denD (Lf.val R g) (partSpec R c xy 3)) =
       lwk c (((List.range 4).map fun i => R.sum xy.1 i * R.sum xy.2 i).sum) := by
-  have hn : ∀ i, red (denD (Lf.val R g) (netD c false (fun m => lims xy.1 m i) fun m => lims xy.2 m i))
-      (denD (Lf.val R g) (netD c true (fun m => lims xy.1 m i) fun m => lims xy.2 m i)) =
+  have hn : ∀ i, red (denD (Lf.val R g) (netD c false (fun m => lims R xy.1 m i) fun m => lims R xy.2 m i))
+      (denD (Lf.val R g) (netD c true (fun m => lims R xy.1 m i) fun m => lims R xy.2 m i)) =
       lwk c (R.sum xy.1 i * R.sum xy.2 i) :=
     fun i => netD_red hc (fun m _ => xsD_lims R g xy.1 m i) (fun m _ => xsD_lims R g xy.2 m i)
   simp only [partSpec, List.flatMap_cons, List.flatMap_nil, List.append_nil, denD_append]
@@ -92,10 +92,10 @@ theorem red_partSpec (xy : List A × List A) {c : Nat} (hc : c < 3) :
 
 /-- **An accumulator's increment's words, reduced pairwise**, are limb `c` of its products. -/
 theorem red_mulSumSpec (formula : Nat → List (List A × List A)) (k : Nat) {c : Nat} (hc : c < 3) :
-    red (denD (Lf.val R g) (mulSumSpec formula k c 0) ^^^ denD (Lf.val R g) (mulSumSpec formula k c 2))
-      (denD (Lf.val R g) (mulSumSpec formula k c 1) ^^^ denD (Lf.val R g) (mulSumSpec formula k c 3)) =
+    red (denD (Lf.val R g) (mulSumSpec R formula k c 0) ^^^ denD (Lf.val R g) (mulSumSpec R formula k c 2))
+      (denD (Lf.val R g) (mulSumSpec R formula k c 1) ^^^ denD (Lf.val R g) (mulSumSpec R formula k c 3)) =
       lwk c (mulSumVal R formula k) := by
-  have e : ∀ q, mulSumSpec formula k c q = (formula k).flatMap fun xy => partSpec c xy q := fun _ => rfl
+  have e : ∀ q, mulSumSpec R formula k c q = (formula k).flatMap fun xy => partSpec R c xy q := fun _ => rfl
   rw [e, e, e, e, mulSumVal]
   generalize formula k = l
   induction l with
@@ -113,21 +113,21 @@ variable [DecidableEq A] [Kraken.Labels] {F : List (Nat × Fact A)} {env : Env}
 theorem acc_word (hR : R.Ok) (hF : FactsHold R F env.vars)
     (hload : ∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2))
     {formula : Nat → List (List A × List A)} {k c q : Nat} {T : Sym}
-    (h : factOk R F (mulSumSpec formula) (.acc k c q) T = true) :
+    (h : factOk R F (mulSumSpec R formula) (.acc k c q) T = true) :
     ∃ j, ghostOf F (.acc k c q) = some j ∧
-      T.eval env = env.vars j ^^^ denD (Lf.val R env.vars) (mulSumSpec formula k c q) := by
+      T.eval env = env.vars j ^^^ denD (Lf.val R env.vars) (mulSumSpec R formula k c q) := by
   simp only [factOk] at h
   split at h
   · rename_i l j hlT hj
     refine ⟨j, hj, ?_⟩
-    have := eq_of_isZeroD (v := Lf.val R env.vars) (l := l) (l' := .lin (.word j) :: mulSumSpec formula k c q) h
+    have := eq_of_isZeroD (v := Lf.val R env.vars) (l := l) (l' := .lin (.word j) :: mulSumSpec R formula k c q) h
     rw [termsD_eval (leafOf_eval hR hF hload) hlT, this]
     rfl
   · cases h
 
 /-- **An edge keeps the accumulators**, each word new and checked, the sums increased. -/
 theorem accInv_step (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
-    {formula : Nat → List (List A × List A)} (hok : factsOk R σ F F' (mulSumSpec formula) = true)
+    {formula : Nat → List (List A × List A)} (hok : factsOk R σ F F' (mulSumSpec R formula) = true)
     (hF : FactsHold R F env.vars)
     (hload : ∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2))
     {S : Nat → E} (hI : AccInv F env.vars S)
@@ -136,7 +136,7 @@ theorem accInv_step (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact
     AccInv F' (gOf σ env) fun k => S k + mulSumVal R formula k := by
   intro k hk c hc
   have word : ∀ w, ∀ j', ghostOf F' (.acc k c w) = some j' → ∃ j, ghostOf F (.acc k c w) = some j ∧
-      gOf σ env j' = env.vars j ^^^ denD (Lf.val R env.vars) (mulSumSpec formula k c w) := by
+      gOf σ env j' = env.vars j ^^^ denD (Lf.val R env.vars) (mulSumSpec R formula k c w) := by
     intro w j' hj'
     have hm := ghostOf_mem hj'
     obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp (hnew _ hm k c w rfl)
