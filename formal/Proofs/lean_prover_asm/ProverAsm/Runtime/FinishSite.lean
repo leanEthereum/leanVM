@@ -336,28 +336,35 @@ theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + 
     WordAt d' a 8 v :=
   h.of_agree fun i hi ↦ hag _ (hR i hi)
 
+/-- The fixups' invariant survives a change of memory that keeps what the trampoline reads and keeps
+mapped memory mapped. -/
+theorem FixupsInv.of_reads [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout}
+    {d d' : DataMem} (h : FixupsInv fx F d) (hk : Kept d d')
+    (hag : ∀ p, F.Reads p → d'.get? p = d.get? p) : FixupsInv fx F d' := by
+  have hw : ∀ {a v}, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
+      a = F.v + 16#64) → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+    reads8 (fun i hi ↦ .inl ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+  exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.view,
+    hw (.inr (.inr (.inl rfl))) h.env.base, hw (.inr (.inr (.inr (.inl rfl)))) h.env.width,
+    hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
+    fun k hk' ↦ by
+      obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
+      exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
+    fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart,
+    fun i hi ↦ hk _ (h.outs i hi), h.outLow,
+    fun i hi ↦ by
+      obtain ⟨v, hv, he⟩ := h.jt i hi
+      refine ⟨v, hv.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
+      rw [add_ofNat_ofNat _ rfl]
+      exact inRange_add_ofNat _ (by omega) (by decide), h.low⟩
+
 /-- **The fixups' invariant reads no segment's word.** -/
 theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
     InvFrame (FixupsInv fx F) (fixupsW fx F.w F.L) := by
-  refine invFrame_of_apart (U := F.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
-  · have hw : ∀ {a v}, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
-        a = F.v + 16#64) → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
-      reads8 (fun i hi ↦ .inl ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
-    exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.view,
-      hw (.inr (.inr (.inl rfl))) h.env.base, hw (.inr (.inr (.inr (.inl rfl)))) h.env.width,
-      hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
-      fun k hk' ↦ by
-        obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
-        exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
-      fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart,
-      fun i hi ↦ hk _ (h.outs i hi), h.outLow,
-      fun i hi ↦ by
-        obtain ⟨v, hv, he⟩ := h.jt i hi
-        refine ⟨v, hv.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
-        rw [add_ofNat_ofNat _ rfl]
-        exact inRange_add_ofNat _ (by omega) (by decide), h.low⟩
-  · rintro ⟨e, -, -, he, hr⟩
-    exact h.apart p hp e he hr
+  refine invFrame_of_apart (U := F.Reads) (fun d d' h hk hag ↦ h.of_reads hk hag)
+    (fun d h t _ p hp ↦ ?_)
+  rintro ⟨e, -, -, he, hr⟩
+  exact h.apart p hp e he hr
 
 /-- **`finish`'s fixups, from their environment**: `finishFixups_site` with the job's invariant
 `FixupsInv` and the job's bytes `FixupsLayout.J`. -/
