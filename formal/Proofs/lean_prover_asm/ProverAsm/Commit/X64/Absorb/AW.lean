@@ -98,7 +98,7 @@ theorem cut_complete (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs
   have e1 : 2 ^ b / 2 ^ min b 8 = (g 20).toNat / (g 23).toNat := by rw [hc, hpow]
   obtain ⟨e2, e3⟩ := block_shift hbl hb hcb hfirst
   rw [e1, hc, ← hfirst, ← e2, ← e3] at hT
-  refine ⟨?_, hT.1, hT.2.2⟩
+  refine ⟨?_, hT.2.1, hT.2.2.2⟩
   show st.absorb keccakF1600 first _ = _
   rw [Builder.absorb_eq (π := keccakF1600), ite_eq_right hc0,
     rows_length hsh, show min (g 20).toNat scratchLeaves = (g 23).toNat by rw [h23]]
