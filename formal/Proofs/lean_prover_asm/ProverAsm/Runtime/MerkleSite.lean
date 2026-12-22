@@ -26,12 +26,16 @@ The layout is the pinned `x86v3clmul` assembly's (`formal/Bridge/rustc_prover/`)
 
 `RepMem d0 d x` (memory `d` represents the builder of configuration `x`, `d0` the memory at the
 dispatch's start): each node from the cut up holds its digest where the model wrote it, and what it
-held in `d0` where not; each unit's counter holds the model's count. With the claims' own states
-representing the tasks' places (`Loc`, the absorb's machine proof's), `RepL` is the representation
-that `Ctx.SimulatesL` asks of each machine step. `merkleAbs` reads the nodes and counters;
-`merkleAbs_reads` shows it sees only the represented builder, so it meets `ofLinearizable`'s `habs`
-(`ReadsBuilderL.same`) and `hord` (`Ctx.sim_orderL`), and `merkleAbs_node` reads a written node's
-digest.
+held in `d0` where not; each unit's counter holds the model's count. `RepL` adds the rest of memory,
+a function `Out` of the tasks' places outside the builder and `Free` (each deep task's rows and
+other writes, its own, so tasks' writes there commute), and the claims' own states representing the
+tasks' places (`Loc`): the representation that `Ctx.SimulatesL` asks of each machine step, which the
+deep pass's machine proof gives. The site's `Same` (`MerkleSame`) is the pool contract's, as B rules
+it: the same builder bytes and the same bytes outside the builder (and `Free`, the bytes the site
+leaves unstated). Memories that represent one configuration are `MerkleSame` (`merkleSame_of_rep`),
+and `merkleView` (the builder's reading `merkleAbs` and the bytes outside) is the same on them, so it
+meets `ofLinearizable`'s `habs` and `hord` (`merkle_obligations`); `merkleAbs_node` reads a written
+node's digest.
 -/
 
 namespace ProverAsm.Runtime
@@ -97,11 +101,19 @@ structure RepMem (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : 
       | none => bytesOf d0 (nodeAddr base N cut j i) 32
   units_eq : ∀ j u, InUnits N j u → wordOf d (unitAddr uptr j u) 8 = st.units j u
 
-/-- Memory and the claims' states represent a configuration: memory its builder, the claims' states
-its tasks' places (`Loc`). -/
+/-- The builder's bytes in memory: its nodes from the cut up and its counters. -/
+def InBuilder (base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (p : BitVec 64) : Prop :=
+  (∃ j i, InTree N cut j i ∧ InRange (nodeAddr base N cut j i) 32 p) ∨
+    ∃ j u, InUnits N j u ∧ InRange (unitAddr uptr j u) 8 p
+
+/-- Memory and the claims' states represent a configuration: memory its builder, every byte outside
+the builder and `Free` as `Out` of the tasks' places (each task's rows and its other writes, which
+the deep pass's proof gives), and the claims' states its tasks' places (`Loc`). -/
 def RepL {L : Type} (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem)
+    (Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) (m : DataMem × (Claim → L)) (x : Conf) : Prop :=
-  RepMem p base units uptr N cut d0 m.1 x.1 ∧ Loc m.2 x.2
+  RepMem p base units uptr N cut d0 m.1 x.1 ∧
+    (∀ q, ¬ InBuilder base uptr N cut q → ¬ Free q → m.1.get? q = Out x.2 q) ∧ Loc m.2 x.2
 
 /-- The reading of memory that the site's model sees: the nodes from the cut up and the counters
 of a tree of `N` leaves cut at `cut`. -/
@@ -110,25 +122,62 @@ def merkleAbs (base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d : D
   (fun j i ↦ if InTree N cut j i then bytesOf d (nodeAddr base N cut j i) 32 else [],
     fun j u ↦ if InUnits N j u then wordOf d (unitAddr uptr j u) 8 else 0)
 
-/-- **The reading sees only the represented builder**: two memories that represent configurations
-with the same builder read the same. -/
-theorem merkleAbs_reads {L : Type} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
-    {d0 : DataMem} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop} :
-    Ctx.ReadsBuilderL (RepL p base units uptr N cut d0 Loc) (merkleAbs base uptr N cut) := by
-  intro a b la lb x y hx hy he
-  have ha := hx.1
-  have hb := hy.1
+open Classical in
+/-- The site's view of memory: the builder's reading, and every byte outside the builder and
+`Free`. -/
+noncomputable def merkleView (base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (Free : BitVec 64 → Prop) (d : DataMem) :
+    ((Nat → Nat → List UInt8) × (Nat → Nat → Nat)) × (BitVec 64 → Option UInt8) :=
+  (merkleAbs base uptr N cut d,
+    fun q ↦ if ¬ InBuilder base uptr N cut q ∧ ¬ Free q then d.get? q else none)
+
+/-- **The site's `Same`** (the pool contract's linearizable route, as B rules it): the same builder
+bytes, and the same bytes outside the builder and `Free`. -/
+def MerkleSame (base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (Free : BitVec 64 → Prop)
+    (a b : DataMem) : Prop :=
+  merkleAbs base uptr N cut a = merkleAbs base uptr N cut b ∧
+    ∀ q, ¬ InBuilder base uptr N cut q → ¬ Free q → a.get? q = b.get? q
+
+theorem merkleAbs_rep {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {d0 a b : DataMem} {st : Builder} (ha : RepMem p base units uptr N cut d0 a st)
+    (hb : RepMem p base units uptr N cut d0 b st) :
+    merkleAbs base uptr N cut a = merkleAbs base uptr N cut b := by
   refine Prod.ext (funext fun j ↦ funext fun i ↦ ?_) (funext fun j ↦ funext fun u ↦ ?_)
   · simp only [merkleAbs]
     split
     · rename_i hin
-      rw [ha.nodes_eq j i hin, hb.nodes_eq j i hin, he]
+      rw [ha.nodes_eq j i hin, hb.nodes_eq j i hin]
     · exact rfl
   · simp only [merkleAbs]
     split
     · rename_i hin
-      rw [ha.units_eq j u hin, hb.units_eq j u hin, he]
+      rw [ha.units_eq j u hin, hb.units_eq j u hin]
     · exact rfl
+
+/-- **Memories that represent the same configuration are the same for the site.** -/
+theorem merkleSame_of_rep {L : Type} {p base units : BitVec 64} {uptr : Nat → BitVec 64}
+    {N cut : Nat} {d0 : DataMem} {Free : BitVec 64 → Prop}
+    {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
+    {a b : DataMem} (h : Ctx.SameConfL (RepL p base units uptr N cut d0 Free Out Loc) a b) :
+    MerkleSame base uptr N cut Free a b := by
+  obtain ⟨la, lb, x, hx, hy⟩ := h
+  exact ⟨merkleAbs_rep hx.1 hy.1, fun q h1 h2 ↦ (hx.2.1 q h1 h2).trans (hy.2.1 q h1 h2).symm⟩
+
+theorem merkleView_same {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {Free : BitVec 64 → Prop} {a b : DataMem} (h : MerkleSame base uptr N cut Free a b) :
+    merkleView base uptr N cut Free a = merkleView base uptr N cut Free b := by
+  refine Prod.ext h.1 (funext fun q ↦ ?_)
+  simp only [merkleView]
+  split
+  · rename_i hq; exact h.2 q hq.1 hq.2
+  · rfl
+
+/-- **The view sees only the represented configuration.** -/
+theorem merkleView_reads {L : Type} {p base units : BitVec 64} {uptr : Nat → BitVec 64}
+    {N cut : Nat} {d0 : DataMem} {Free : BitVec 64 → Prop}
+    {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop} :
+    Ctx.ReadsConfL (RepL p base units uptr N cut d0 Free Out Loc) (merkleView base uptr N cut Free) :=
+  fun _ _ la lb x hx hy ↦ merkleView_same (merkleSame_of_rep ⟨la, lb, x, hx, hy⟩)
 
 /-- **A written node reads as its digest.** -/
 theorem merkleAbs_node {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
@@ -139,24 +188,30 @@ theorem merkleAbs_node {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N 
   rw [h.nodes_eq j i hin, hv]
 
 /-- **What the C5 site's machine instance gives the pool's contract**, once each machine step of an
-absorb simulates the model's under the representation (`hs`, the absorb's machine proof): its claims
-are linearizable from every memory that, with the claims' initial states, represents a dispatch's
-start, up to the same represented builder; `merkleAbs` is the same on memories that relation
-relates (`DrainPost.ofLinearizable`'s `habs`) and after the claims of a tiling in any order (its
-`hord`). -/
+absorb (with the deep task's other writes) simulates the model's under the representation (`hs`,
+the deep pass's machine proof): its claims are linearizable from every memory that, with the
+claims' initial states, represents a dispatch's start, up to `MerkleSame` (the same builder bytes
+and the same bytes outside the builder and `Free`); `merkleView` is the same on memories that
+relation relates (`DrainPost.ofLinearizable`'s `habs`) and after the claims of a tiling in any
+order (its `hord`). -/
 theorem merkle_obligations {L : Type} {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64}
-    {N cut : Nat} {d0 : DataMem} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
+    {N cut : Nat} {d0 : DataMem} {Free : BitVec 64 → Prop}
+    {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
     {cstep : Claim → Nat → DataMem × L → DataMem × L}
-    (hs : cx.SimulatesL (RepL p base units uptr N cut d0 Loc) cstep) (l0 : Claim → L)
+    (hs : cx.SimulatesL (RepL p base units uptr N cut d0 Free Out Loc) cstep) (l0 : Claim → L)
     (first T : Nat) :
-    let Rep := RepL p base units uptr N cut d0 Loc
+    let Rep := RepL p base units uptr N cut d0 Free Out Loc
     let eff := fun c d ↦ (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1
-    LinearizableL (Ctx.MPreL cx Rep l0) (Ctx.SameBuilderL Rep) (Ctx.mStepsL cstep first) l0 eff T ∧
-      (∀ a b, Ctx.SameBuilderL Rep a b → merkleAbs base uptr N cut a = merkleAbs base uptr N cut b) ∧
+    Linearizable (Ctx.MPreL cx Rep l0) (MerkleSame base uptr N cut Free) (Ctx.mStepsL cstep first)
+        l0 eff T ∧
+      (∀ a b, MerkleSame base uptr N cut Free a b →
+        merkleView base uptr N cut Free a = merkleView base uptr N cut Free b) ∧
       ∀ c n (cs π : List Claim) d, Tiles T c n cs → π.Perm cs → Ctx.MPreL cx Rep l0 d →
-        merkleAbs base uptr N cut (runClaims eff π d) = merkleAbs base uptr N cut (runClaims eff cs d) :=
-  ⟨Ctx.sim_linearizableL hs l0 first T, fun _ _ h ↦ merkleAbs_reads.same h,
-    fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs merkleAbs_reads ht hp hd⟩
+        merkleView base uptr N cut Free (runClaims eff π d) =
+          merkleView base uptr N cut Free (runClaims eff cs d) :=
+  ⟨Ctx.linearizable_mono (Ctx.sim_linearizableL hs l0 first T) fun _ _ h ↦ merkleSame_of_rep h,
+    fun _ _ h ↦ merkleView_same h,
+    fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs merkleView_reads ht hp hd⟩
 
 end
 
