@@ -1,7 +1,6 @@
 module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
-public import Bridge.Elf.X64.Spec.Got
 
 /-!
 # The growth of a `Vec`
@@ -16,7 +15,7 @@ a copy whose crate grows one element type has them in its code.
 
 The capacity becomes at least `len + additional`, the first `len` elements move with the block, and
 the block is the old one regrown by `realloc` or a new one from `malloc` (both through their GOT
-slots, `reserveGot`), aligned to the element's alignment `align`. If `len + additional` or the new
+slots, which `RtPre`'s `GotSlots` states), aligned to the element's alignment `align`. If `len + additional` or the new
 size overflows, or the allocation fails, the run reaches `raw_vec::handle_error`, a stop entry
 (`SpecOrStop`).
 
@@ -37,12 +36,6 @@ the element's alignment and size in RCX and R8. -/
 def coreReserveSym : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
-/-- The C functions whose GOT slots `do_reserve_and_handle` calls through. -/
-def reserveGot : List Label := ["malloc", "realloc"]
-
-/-- The GOT slots of `syms`, 8 bytes each. -/
-def gotRegions [Kraken.Labels] (syms : List Label) : List Region := syms.map fun l ↦ (gotAddr l, 8)
-
 /-- The 16 bytes at `a` are a `RawVecInner` with capacity and pointer `h`. -/
 def RawVecAt (d : DataMem) (a : BitVec 64) (h : VecHdr) : Prop :=
   WordAt d a 8 h.cap.toNat ∧ WordAt d (a + 8#64) 8 h.ptr.toNat
@@ -51,16 +44,14 @@ def RawVecAt (d : DataMem) (a : BitVec 64) (h : VecHdr) : Prop :=
 the runtime at `σ` and `S` bytes of stack: the direction flag clear; RDI a `RawVecInner` with
 capacity and pointer `h`, its block live; RSI the length, at most the capacity; with `layoutArgs`,
 RCX the alignment and R8 the size; the `RawVecInner`, the stack and the block pairwise apart, the
-`RawVecInner` not the runtime's; the GOT slots of `reserveGot` hold their functions' addresses, apart
-from the stack, the `RawVecInner` and the block, and are not the runtime's. -/
+`RawVecInner` not the runtime's and apart from the runtime's GOT slots. -/
 def ReservePreFor [Kraken.Labels] (size align : Nat) (layoutArgs : Bool) (rt : Runtime) (S : Nat)
     (σ : RtState) (h : VecHdr) (m : MachineData) : Prop :=
   let a := reg m .rdi
   m.df = false ∧ RtPre rt S σ m ∧ RawVecAt m.dmem a h ∧ (reg m .rsi).toNat ≤ h.cap.toNat ∧
     BlocksLive σ m.dmem (h.block size) ∧
     (layoutArgs = true → (reg m .rcx).toNat = align ∧ (reg m .r8).toNat = size) ∧
-    Disjoint ((a, 16) :: stackRegion m S :: h.block size) ∧ NotOwned σ [(a, 16)] ∧
-    GotAt m S ((a, 16) :: h.block size) reserveGot ∧ NotOwned σ (gotRegions reserveGot)
+    Disjoint ((a, 16) :: stackRegion m S :: h.block size) ∧ NotOwned σ [(a, 16)] ∧ GotApart a 16
 
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
 the `RawVecInner` and its old block (`RtPost`); the `RawVecInner` holds a capacity of at least
@@ -70,7 +61,7 @@ is live and holds the old block's first `len` elements; it is the old block or o
 one copy of the old block). What a next call on the same `Vec` needs again holds: the runtime does
 not own the `RawVecInner`, and it, the stack and the new block are pairwise apart; the direction
 flag is clear. -/
-def ReservePostFor (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
+def ReservePostFor [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let len := (reg m .rsi).toNat
   ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block size) p) m m' ∧

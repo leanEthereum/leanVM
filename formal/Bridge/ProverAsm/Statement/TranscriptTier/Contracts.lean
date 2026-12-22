@@ -128,14 +128,14 @@ def ObserveSpec [Host] : Prop :=
 flag clear, RSP 8 below a multiple of 16 (the return address just pushed), the runtime's
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
-structure the runtime's. -/
+structure the runtime's; the structure apart from the runtime's GOT slots. -/
 def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt n σ m ∧
     ProverStateAt σ m.dmem ps sponge proof openings h ∧
     Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks) ∧
-    NotOwned σ ((ps, psSize) :: extra)
+    NotOwned σ ((ps, psSize) :: extra) ∧ GotApart ps psSize
 
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
@@ -208,12 +208,12 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ### `into_proof` -/
 
 /-- `into_proof(out, ps)`'s precondition: a call on the `ProverState` at RSI, which it consumes, and
-24 bytes at RDI for the result. -/
+24 bytes at RDI for the result, apart from the runtime's GOT slots. -/
 def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
   PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
-    Mapped m.dmem out vecSize
+    Mapped m.dmem out vecSize ∧ GotApart out vecSize
 
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
