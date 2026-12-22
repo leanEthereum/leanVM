@@ -159,10 +159,10 @@ structure GroupEnc (R : LaneReps) where
 
 /-- The `SplitEq` at `a` is `eq`, with its `lo8` (the word `48`): `lo` eight entries at a time, as
 `F192x8`s whose bytes mean their lanes through `R`; the header's 80 bytes and `lo8`'s buffer not
-wrapping. -/
+wrapping, the buffer 32-aligned (`F192x8`'s alignment, which the readers' `vmovdqa` needs). -/
 def SplitEq8At (R : LaneReps) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
   SplitEqAt d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
-    NoWrap p (192 * (eq.lo.size / 8)) ∧ ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
+    NoWrap p (192 * (eq.lo.size / 8)) ∧ p.toNat % 32 = 0 ∧ ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
 /-! ## `round_message_scalar`'s window -/
 
