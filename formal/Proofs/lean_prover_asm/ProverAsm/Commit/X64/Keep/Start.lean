@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Cuts
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.Fragment
 public import Bridge.ProverAsm.Statement.Commit.X64
 
 /-!
@@ -56,22 +57,6 @@ end
 
 /-! ## Addresses -/
 
-/-- Byte `j ≥ 8` of the frame is byte `j - 8` above RSP. -/
-theorem frame_addr (r : BitVec 64) {j : Nat} (hj : 8 ≤ j) :
-    r - BitVec.ofNat 64 8 + BitVec.ofNat 64 j = r + BitVec.ofNat 64 (j - 8) := by
-  rw [show j = j - 8 + 8 by omega, BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 (j - 8)),
-    ← BitVec.add_assoc, BitVec.sub_add_cancel, show j - 8 + 8 - 8 = j - 8 by omega]
-
-/-- The return slot: the `S ≥ 8` bytes below RSP end 8 bytes below it. -/
-theorem ret_addr (r : BitVec 64) {S : Nat} (hS : 8 ≤ S) :
-    r - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 8) = r - BitVec.ofNat 64 8 := by
-  have h : BitVec.ofNat 64 S = BitVec.ofNat 64 (S - 8) + BitVec.ofNat 64 8 := by
-    rw [← BitVec.ofNat_add, show S - 8 + 8 = S by omega]
-  rw [h]
-  exact (BitVec.sub_eq_iff_eq_add.mpr (by
-    rw [BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 (S - 8)) (BitVec.ofNat 64 8),
-      BitVec.sub_add_cancel])).symm
-
 /-- Byte `j ≥ o` from `a` is byte `j - o` from `a + o`. -/
 theorem add_split (a : BitVec 64) {o j : Nat} (h : o ≤ j) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 (j - o) = a + BitVec.ofNat 64 j := by
@@ -108,20 +93,14 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     (hOut : ∀ p, Out p → ¬ InRegions (keepRegions m) p) (hP : P (startG m) m) :
     At2 k m 8 Out H c0 P (startG m) ⟨m, Host.addrOf (k + c0.i)⟩ := by
   obtain ⟨-, -, hF, hRt, hPool, -⟩ := h
-  obtain ⟨h8, hnw, hmap, -, htnw, -, hapT, hapG⟩ := hF
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
+  -- the regions' bytes are data memory
+  have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
+  obtain ⟨h8, hnw, hmap, -, htnw, -, hapT, hapG⟩ := hF
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
   have hnw : NoWrap (rspOf m) 2888 := hnw
-  have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 :=
-    BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simpa using h8)
-  -- the regions' bytes are data memory
-  have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := fun j hj => by
-    by_cases hj8 : j < 8
-    · have := (hstk.2.2.shift (o := S - 8) (n' := 8) (by omega)) j hj8
-      rwa [ret_addr _ hS] at this
-    · rw [frame_addr _ (by omega)]
-      exact hmap (j - 8) (by omega)
+  have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 := Fragment.fragBase_toNat h8
   have htm : Mapped m.dmem (addrOf topologyLabel) 20 := fun j hj => by
     by_cases h0 : j < 8
     · exact hw0.1 j h0
@@ -175,7 +154,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   -- a live-in frame word's bytes
   have hin : ∀ o, o + 8 ≤ 2888 → ∀ i < 8, m.dmem.get? ((c0.envAt k (startG m) m).base 0 +
       BitVec.ofNat 64 (o + 8 + i)) = some (byteOf (word m.dmem (frameAt m o)) i) := fun o ho i hi => by
-    rw [hb0, frame_addr _ (by omega), show o + 8 + i - 8 = o + i by omega, BitVec.ofNat_add,
+    rw [hb0, Fragment.fragBase_add m (by omega), show o + 8 + i - 8 = o + i by omega, BitVec.ofNat_add,
       ← BitVec.add_assoc]
     exact get?_of_word (hmap.shift (o := o) (n' := 8) ho) hi
   -- a GOT slot's bytes

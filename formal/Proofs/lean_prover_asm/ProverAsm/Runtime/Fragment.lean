@@ -1,0 +1,234 @@
+module
+
+public import Elf.X64.Sym.Cfg.Call2
+public import Bridge.ProverAsm.Statement.Commit.X64
+
+/-!
+# A fragment's frame: the enclosing function's frame above RSP
+
+A fragment (`FragmentOrStop`: `commit_keeping`, `ood_sample`, the layout's fragments) runs inside the
+function it is inlined into, from a state `m` whose frame (`FragmentFrame`) is the `size` bytes from RSP.
+Its cut proofs treat it as a function entered from `m` with `fsz = 8`: region 0 is the frame with the
+callees' return slot below it, the `size + 8` bytes from `fragBase m`, RSP − 8 (`InFrag`). Unlike a
+function's own frame, which is stack below the entry's RSP, most of these bytes are above RSP, so the
+stack lemmas do not cover them; `FragmentFrame` does.
+
+- `FragmentFrame.mapped`, `.isSome`, `.byte`: the frame's bytes are data memory, none of the runtime's,
+  the pool's or the workers' scratches.
+- `FragmentFrame.not_out`: no frame byte is the fragment's outer memory, the runtime's memory, the stack
+  below the frame, or a set `X` apart from the frame (as `X`, the blocks the fragment hands back).
+- `FragmentFrame.not_own`: the runtime owns no frame byte later, owning only what it owned, what was
+  unmapped and `X`.
+- `FragmentFrame.call_apart`: a callee entered at `fragBase m` with `Sr + 8 ≤ S` bytes of stack writes
+  no frame byte through the runtime, its stack or a gift in `X`; `callee_scratch` puts its stack below
+  the frame.
+- `dirty_inFrag`: a cut whose region 0 is the frame and whose dirty ranges lie in it (`DirtyFrag`) dirties
+  only frame bytes.
+-/
+
+namespace ProverAsm.Runtime.Fragment
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+@[expose] public section
+
+/-- The base of a fragment's frame region at `m`: the callees' return slot, 8 bytes below RSP. -/
+abbrev fragBase (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 8
+
+/-- `a` is a byte of the fragment's frame of `size` bytes from RSP at `m`, or of the return slot below it. -/
+def InFrag (m : MachineData) (size : Nat) (a : BitVec 64) : Prop := InRange (fragBase m) (size + 8) a
+
+theorem sub_toNat {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) : (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
+  have hn : (BitVec.ofNat 64 n).toNat = n := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by have := x.isLt; omega)
+  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn]; exact h), hn]
+
+theorem fragBase_toNat {m : MachineData} (h8 : 8 ≤ (rspOf m).toNat) :
+    (fragBase m).toNat = (rspOf m).toNat - 8 :=
+  sub_toNat h8
+
+/-- Byte `j ≥ 8` of the frame region is byte `j - 8` above RSP. -/
+theorem fragBase_add (m : MachineData) {j : Nat} (hj : 8 ≤ j) :
+    fragBase m + BitVec.ofNat 64 j = rspOf m + BitVec.ofNat 64 (j - 8) := by
+  show rspOf m - BitVec.ofNat 64 8 + _ = _
+  rw [show j = j - 8 + 8 by omega, BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 (j - 8)),
+    ← BitVec.add_assoc, BitVec.sub_add_cancel, show j - 8 + 8 - 8 = j - 8 by omega]
+
+section
+variable [Kraken.Labels] {σ : RtState} {pool wp : BitVec 64} {T : Nat} {sc : Scratches} {size : Nat}
+  {got : List Label} {m : MachineData}
+
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.noWrap
+    (h : FragmentFrame σ pool wp T sc size got m) : NoWrap (fragBase m) (size + 8) := by
+  have h8 := h.1
+  have hnw : (rspOf m).toNat + size ≤ 2 ^ 64 := h.2.1
+  unfold NoWrap
+  rw [fragBase_toNat h8]
+  omega
+
+/-- A frame byte by its address: from 8 below RSP to `size` above it. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff
+    (h : FragmentFrame σ pool wp T sc size got m) {a : BitVec 64} :
+    InFrag m size a ↔ (rspOf m).toNat - 8 ≤ a.toNat ∧ a.toNat < (rspOf m).toNat + size := by
+  unfold InFrag
+  rw [inRange_iff h.noWrap, fragBase_toNat h.1]
+  have := h.1
+  omega
+
+/-- A frame byte is byte `i < size + 8` from the frame's base. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_off
+    (h : FragmentFrame σ pool wp T sc size got m) {a : BitVec 64}
+    (ha : InFrag m size a) : ∃ i < size + 8, a = off (fragBase m) i := by
+  have hnw := h.noWrap
+  unfold NoWrap at hnw
+  rw [h.inFrag_iff, ← fragBase_toNat h.1] at ha
+  exact addr_of_range ha.1 (by have := h.1; rw [fragBase_toNat h.1] at ha ⊢; omega)
+
+/-- **The frame's bytes are none of the runtime's, the pool's or the workers' scratches.** -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.byte
+    (h : FragmentFrame σ pool wp T sc size got m) {a : BitVec 64}
+    (ha : InFrag m size a) :
+    ¬ σ.own a ∧ ¬ PoolMem pool wp T m.dmem a ∧ ¬ InRegions (sc.regions T) a := by
+  obtain ⟨i, hi, rfl⟩ := h.inFrag_off ha
+  exact h.2.2.2.1 i hi
+
+/-- **The frame's bytes are data memory**, the return slot's from the stack. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.mapped
+    (h : FragmentFrame σ pool wp T sc size got m) {S : Nat} (hstk : StackOk m S)
+    (hS : 8 ≤ S) : Mapped m.dmem (fragBase m) (size + 8) := fun j hj => by
+  have h8 := h.1
+  by_cases hj8 : j < 8
+  · have hs := hstk.2.2 (S - 8 + j) (by omega)
+    have he : rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 8 + j) = fragBase m + BitVec.ofNat 64 j := by
+      apply BitVec.eq_of_toNat_eq
+      have hS0 := hstk.1
+      have hl := (rspOf m).isLt
+      rw [toNat_add_ofNat _ _ (by rw [sub_toNat hS0]; omega), sub_toNat hS0,
+        toNat_add_ofNat _ _ (by rw [fragBase_toNat h8]; omega), fragBase_toNat h8]
+      omega
+    rwa [he] at hs
+  · have hm := h.2.2.1 (j - 8) (by omega)
+    rwa [← fragBase_add m (by omega)] at hm
+
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.isSome
+    (h : FragmentFrame σ pool wp T sc size got m) {S : Nat} (hstk : StackOk m S)
+    (hS : 8 ≤ S) {a : BitVec 64} (ha : InFrag m size a) : (m.dmem.get? a).isSome := by
+  obtain ⟨i, hi, rfl⟩ := h.inFrag_off ha
+  exact h.mapped hstk hS i hi
+
+/-- No frame byte is on the stack below the frame: below 8 bytes under RSP. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.not_below
+    (h : FragmentFrame σ pool wp T sc size got m) {S : Nat} (hstk : StackOk m S)
+    {a : BitVec 64} (ha : InFrag m size a) : ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S - 8) a := by
+  have hS0 := hstk.1
+  have hsub := sub_toNat hS0
+  rw [h.inFrag_iff] at ha
+  rw [inRange_iff (by rw [hsub]; have := (rspOf m).isLt; omega), hsub]
+  omega
+
+/-- **No frame byte is outer memory**: the runtime's memory at `m`, the stack below the frame, or a set
+`X` apart from the frame (`Finish.OutF σ S 8 m X`, unfolded). -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.not_out
+    (h : FragmentFrame σ pool wp T sc size got m) {S : Nat} (hstk : StackOk m S)
+    {X : BitVec 64 → Prop} (hX : ∀ a, X a → ¬ InFrag m size a) {a : BitVec 64} (ha : InFrag m size a) :
+    ¬ (σ.own a ∨ InRange (rspOf m - BitVec.ofNat 64 S) (S - 8) a ∨ X a) := by
+  rintro (ho | hb | hx)
+  · exact (h.byte ha).1 ho
+  · exact h.not_below hstk ha hb
+  · exact hX a hx ha
+
+/-- **The runtime owns no frame byte** at a later state `σ'` that owns only what `σ` owned, what was not data
+memory at `m`, and `X` (apart from the frame). -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.not_own
+    (h : FragmentFrame σ pool wp T sc size got m) {S : Nat} (hstk : StackOk m S)
+    (hS : 8 ≤ S) {X : BitVec 64 → Prop} (hX : ∀ a, X a → ¬ InFrag m size a) {σ' : RtState}
+    (hown : ∀ a, σ'.own a → σ.own a ∨ Unm m a ∨ X a) {a : BitVec 64} (ha : InFrag m size a) : ¬ σ'.own a :=
+  fun ho => by
+    rcases hown a ho with h1 | h1 | h1
+    · exact (h.byte ha).1 h1
+    · have := h.isSome hstk hS ha
+      unfold Unm at h1
+      rw [Option.isNone_iff_eq_none.mp h1] at this
+      cases this
+    · exact hX a h1 ha
+
+omit [Kraken.Labels] in
+/-- **A callee's stack** entered at the frame's base with `Sr + 8 ≤ S` bytes is the stack below the frame,
+and below the frame's bytes. -/
+theorem callee_scratch {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S) {d : MachineData}
+    (hd : rspOf d = fragBase m) {a : BitVec 64} (ha : scratch d Sr a) :
+    InRange (rspOf m - BitVec.ofNat 64 S) (S - 8) a ∧ a.toNat < (rspOf m).toNat - 8 := by
+  have hS0 := hstk.1
+  have hl := (rspOf m).isLt
+  have hb := fragBase_toNat (m := m) (by omega)
+  have hsub := sub_toNat hS0
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, sub_toNat (by rw [hb]; omega), hb]
+  unfold scratch at ha
+  rw [inRange_iff (by rw [hsub']; omega), hsub'] at ha
+  rw [inRange_iff (by rw [hsub]; omega), hsub]
+  omega
+
+/-- **A callee's footprint misses the frame**: entered at the frame's base with `Sr + 8 ≤ S` bytes of stack,
+at a runtime state `σ'` that owns only what `σ` owned, what was not data memory at `m`, and `X`, with a gift
+`G` in `X` (apart from the frame). -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.call_apart
+    (h : FragmentFrame σ pool wp T sc size got m) {S Sr : Nat}
+    (hstk : StackOk m S) (hSr : Sr + 8 ≤ S) {X : BitVec 64 → Prop} (hX : ∀ a, X a → ¬ InFrag m size a)
+    {σ' : RtState} (hown : ∀ a, σ'.own a → σ.own a ∨ Unm m a ∨ X a) {d : MachineData}
+    (hd : rspOf d = fragBase m) {G : BitVec 64 → Prop} (hG : ∀ a, G a → X a) {a : BitVec 64}
+    (ha : InFrag m size a) : ¬ (σ'.own a ∨ scratch d Sr a ∨ G a) := by
+  rintro (ho | hs | hg)
+  · exact h.not_own hstk (by omega) hX hown ha ho
+  · have := (callee_scratch hstk hSr hd hs).2
+    rw [h.inFrag_iff] at ha
+    omega
+  · exact hX a (hG a hg) ha
+
+end
+
+/-! ## The cuts -/
+
+/-- A cut's region 0 is the fragment's frame of `size` bytes with the return slot (ghost 17 its base), and its
+dirty ranges lie in it. -/
+def DirtyFrag (size : Nat) (c : Cut2) : Bool :=
+  c.rs[0]? == some (17, size + 8) && c.dirty.all fun q => q.1 == 0 && decide (q.2.2 ≤ size + 8)
+
+section
+variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- At a cut of a fragment entered from `m0` (`fsz = 8`), ghost 17 is the frame's base. -/
+theorem base17 (hA : At2 k m0 8 Out H c P g st) : g 17 = fragBase m0 := by
+  show g 17 = rspOf m0 - BitVec.ofNat 64 8
+  rw [← hA.fixed.base]
+  exact (BitVec.add_sub_cancel _ _).symm
+
+/-- Region 0 of a cut whose region 0 is the frame. -/
+theorem region0 (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hrs : c.rs[0]? = some (17, size + 8))
+    (d : MachineData) : (c.envAt k g d).regions[0]? = some (fragBase m0, size + 8) := by
+  show (c.regions g)[0]? = _
+  rw [Cut.regions_get, hrs, Option.map_some, base17 hA]
+
+/-- **A dirty byte is a frame byte.** -/
+theorem dirty_inFrag (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hc : DirtyFrag size c = true)
+    {a : BitVec 64} (h : InLim (c.envAt k g st.data) c.dirty a) : InFrag m0 size a := by
+  simp only [DirtyFrag, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hc
+  obtain ⟨hrs, hd⟩ := hc
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨h0, hsz⟩ := hd q hq
+  rw [h0, region0 hA hrs, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  have hnw := hA.wf.noWrap 0 _ _ (region0 hA hrs st.data)
+  unfold NoWrap at hnw
+  unfold InFrag
+  rw [inRange_iff hnw]
+  omega
+
+end
+
+end
+
+end ProverAsm.Runtime.Fragment
