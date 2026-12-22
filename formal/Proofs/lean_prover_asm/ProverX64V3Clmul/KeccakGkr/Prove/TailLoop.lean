@@ -165,15 +165,15 @@ theorem RunT.callKeep {d1 : MachineData} (h : RunT c lines bl sp pf pv σc d1)
 omit he in
 omit [Kraken.Labels] in
 /-- **A claim held** in a piece of the frame and blocks of the run, their bytes kept. -/
-theorem claimAt_held {o : Nat} (ho : 16 ≤ o) (hon : o + 456 ≤ 2008) {pb wb : BitVec 64 × Nat}
+theorem claimAt_held {F : BitVec 64 → Prop} {o : Nat} {pb wb : BitVec 64 × Nat}
     {cl : LeanVM.Protocol.Verifier.KeccakClaim} {d d' : DataMem}
     (h : ClaimAt (ClaimR (fa c o) pb wb) d (fa c o) pb wb cl)
-    (hbl : ∀ b ∈ claimBlocks pb wb, b ∈ bl)
-    (hm : ∀ p, FrameP c p ∨ InRegions bl p → d'.get? p = d.get? p) :
+    (hF : ∀ p, InRange (fa c o) 456 p → F p) (hbl : ∀ b ∈ claimBlocks pb wb, b ∈ bl)
+    (hm : ∀ p, F p ∨ InRegions bl p → d'.get? p = d.get? p) :
     ClaimAt (ClaimR (fa c o) pb wb) d' (fa c o) pb wb cl := by
   have hk : ∀ p, ClaimR (fa c o) pb wb p → d'.get? p = d.get? p := fun p hp ↦ hm p (by
     rcases hp with hp | ⟨b, hb, hin⟩
-    · exact .inl (frameP_of ho hon hp)
+    · exact .inl (hF p hp)
     · exact .inr ⟨b, hbl b hb, hin⟩)
   exact claimAt_move h (fun p hp ↦ ⟨hp, hk p hp⟩) fun i hi ↦
     hk _ (.inl (inRange_of_lt _ (by omega)))
@@ -183,13 +183,12 @@ omit [Kraken.Labels] in
 /-- The scratch held in the frame (`fa c 256`), its bytes kept. -/
 theorem scratchAt_held {tb pb : BitVec 64 × Nat} {d d' : DataMem}
     (h : ScratchAt d (fa c 256) tb pb)
-    (hm : ∀ p, FrameP c p → d'.get? p = d.get? p) : ScratchAt d' (fa c 256) tb pb := by
+    (hm : ∀ p, InRange (fa c 256) 48 p → d'.get? p = d.get? p) : ScratchAt d' (fa c 256) tb pb := by
   have hw : ∀ (o : Nat), o + 8 ≤ 48 → ∀ i < 8,
       d'.get? (fa c 256 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
         d.get? (fa c 256 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho i hi ↦ by
     rw [add_add_ofNat, add_add_ofNat]
-    exact hm _ (frameP_of (o := 256) (n := 48) (by norm_num) (by norm_num) (by
-      rw [← add_add_ofNat]; exact inRange_of_lt _ (by omega)))
+    exact hm _ (by rw [← add_add_ofNat]; exact inRange_of_lt _ (by omega))
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := h
   refine ⟨h0.of_agree fun i hi ↦ ?_, h1.of_agree (hw 8 (by norm_num)),
     h2.of_agree (hw 16 (by norm_num)), h3.of_agree (hw 24 (by norm_num)),
@@ -200,31 +199,35 @@ omit he in
 omit [Kraken.Labels] in
 /-- `open`'s moved arguments held in the frame (`eq` at `e`, the `AtInstance` at `i`) and the
 run's blocks, their bytes kept. -/
-theorem movedAt_held {a : OpenMoved} {e i : Nat} (he16 : 16 ≤ e) (he24 : e + 24 ≤ 2008)
-    (hi16 : 16 ≤ i) (hi72 : i + 72 ≤ 2008) {d d' : DataMem} (h : MovedAt c a e i d)
+theorem movedAt_held {F : BitVec 64 → Prop} {a : OpenMoved} {e i : Nat} {d d' : DataMem}
+    (h : MovedAt c a e i d)
+    (hFe : ∀ p, InRange (fa c e) 24 p → F p) (hFi : ∀ p, InRange (fa c i) 72 p → F p)
     (hbl : ∀ b ∈ a.taken, b ∈ bl)
-    (hm : ∀ p, FrameP c p ∨ InRegions bl p → d'.get? p = d.get? p) : MovedAt c a e i d' := by
-  have hv : ∀ (o n : Nat), 16 ≤ o → o + n ≤ 2008 → ∀ x ∈ a.taken, ∀ p,
+    (hm : ∀ p, F p ∨ InRegions bl p → d'.get? p = d.get? p) : MovedAt c a e i d' := by
+  have hv : ∀ (o n : Nat), (∀ p, InRange (fa c o) n p → F p) → ∀ x ∈ a.taken, ∀ p,
       InRange (fa c o) n p ∨ InRegions [x] p →
       (InRange (fa c o) n p ∨ InRegions [x] p) ∧ d'.get? p = d.get? p :=
-    fun o n ho hon x hx p hp ↦ ⟨hp, hm p (by
+    fun o n hF x hx p hp ↦ ⟨hp, hm p (by
       rcases hp with hp | ⟨b, hb, hin⟩
-      · exact .inl (frameP_of ho hon hp)
+      · exact .inl (hF p hp)
       · rw [List.mem_singleton] at hb; subst hb; exact .inr ⟨_, hbl _ hx, hin⟩)⟩
-  have hw : ∀ (o v : Nat), 16 ≤ o → o + 8 ≤ 2008 → WordAt d (fa c o) 8 v →
-      WordAt d' (fa c o) 8 v := fun o v ho hon hw ↦ hw.of_agree fun j hj ↦
-    hm _ (.inl (frameP_of ho hon (inRange_of_lt _ hj)))
+  have hfa : ∀ o j, fa c o + BitVec.ofNat 64 j = fa c (o + j) := fun o j ↦ add_add_ofNat _ _ _
+  have hw : ∀ (o n k v : Nat), (∀ p, InRange (fa c o) n p → F p) → k + 8 ≤ n →
+      WordAt d (fa c (o + k)) 8 v → WordAt d' (fa c (o + k)) 8 v := fun o n k v hF hk hw ↦
+    hw.of_agree fun j hj ↦ hm _ (.inl (hF _ (by
+      rw [hfa, show o + k + j = o + (k + j) by omega, ← hfa]
+      exact inRange_of_lt _ (by omega))))
   have hT : ∀ x, x ∈ a.taken ↔ x = vecBlock a.eb ∨ x = vecBlock a.sb ∨ x = vecBlock a.cb ∨
       x = vecBlock a.bb := fun x ↦ by simp [OpenMoved.taken]
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
-  exact ⟨vecEAt_move h1 (hv e 24 he16 he24 _ ((hT _).2 (.inl rfl))),
-    hw e _ he16 (by omega) h2, hw (e + 8) _ (by omega) (by omega) h3,
-    vecEAt_move h4 (hv i 72 hi16 hi72 _ ((hT _).2 (.inr (.inl rfl)))),
-    hw i _ hi16 (by omega) h5, hw (i + 8) _ (by omega) (by omega) h6,
-    vecEAt_move h7 (hv i 72 hi16 hi72 _ ((hT _).2 (.inr (.inr (.inl rfl))))),
-    hw (i + 24) _ (by omega) (by omega) h8, hw (i + 32) _ (by omega) (by omega) h9,
-    vecEAt_move h10 (hv i 72 hi16 hi72 _ ((hT _).2 (.inr (.inr (.inr rfl))))),
-    hw (i + 48) _ (by omega) (by omega) h11, hw (i + 56) _ (by omega) (by omega) h12⟩
+  exact ⟨vecEAt_move h1 (hv e 24 hFe _ ((hT _).2 (.inl rfl))),
+    hw e 24 0 _ hFe (by omega) h2, hw e 24 8 _ hFe (by omega) h3,
+    vecEAt_move h4 (hv i 72 hFi _ ((hT _).2 (.inr (.inl rfl)))),
+    hw i 72 0 _ hFi (by omega) h5, hw i 72 8 _ hFi (by omega) h6,
+    vecEAt_move h7 (hv i 72 hFi _ ((hT _).2 (.inr (.inr (.inl rfl))))),
+    hw i 72 24 _ hFi (by omega) h8, hw i 72 32 _ hFi (by omega) h9,
+    vecEAt_move h10 (hv i 72 hFi _ ((hT _).2 (.inr (.inr (.inr rfl))))),
+    hw i 72 48 _ hFi (by omega) h11, hw i 72 56 _ hFi (by omega) h12⟩
 
 end
 
