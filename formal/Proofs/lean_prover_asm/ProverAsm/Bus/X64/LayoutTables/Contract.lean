@@ -348,6 +348,58 @@ variable [Host]
 def PairSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ bP bL lP lL, SpecOrStop (Kraken.label! pairLabel) (PairPre rt S σ bP bL lP lL) (PairPost rt S σ bP bL lP lL)
 
+/-! ## `format!` -/
+
+/-- `alloc::fmt::format::format_inner`, the standard library's `format!` behind `keccak_columns`' names. -/
+def formatInnerLabel : Label := "_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner"
+
+/-- The template of `format!("{}_{}", s, n)` as the pinned standard library encodes it: an argument, the literal
+`"_"`, an argument (`.Lanon….39`, five bytes with its terminating zero). -/
+def fmtPairTemplate : List UInt8 := [0xc0, 0x01, 0x5f, 0xc0, 0x00]
+
+/-- `<&T as Display>::fmt` at `T = str`, the first argument's formatter. -/
+def strDisplayLabel : Label := "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier"
+
+/-- `<usize as Display>::fmt`, the second argument's formatter. -/
+def usizeDisplayLabel : Label := "_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt"
+
+/-- `format_inner(out, template, args)`'s precondition for `format!("{}_{}", s, n)`, with `S` bytes of stack and the
+runtime at `σ`: the direction flag clear; RSI the template `fmtPairTemplate`; RDX two arguments of 16 bytes each, a
+value's address and its formatter's: the first's value a `&str` (its pointer and length) holding `s`, formatted by
+`strDisplayLabel`, the second's a `usize` `n`, formatted by `usizeDisplayLabel`; RDI the 24 bytes of the returned
+`String`, neither the runtime's nor on the stack, apart from the GOT slots and from every byte the call reads, which
+are off the stack and not the runtime's either. -/
+def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m : MachineData) : Prop :=
+  let a := reg m .rdx
+  ∃ ps q pn : BitVec 64,
+    RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) fmtPairTemplate ∧
+    UsizeAt m.dmem a ps.toNat ∧ UsizeAt m.dmem (off a 8) (Kraken.label! strDisplayLabel).toBitVec.toNat ∧
+    UsizeAt m.dmem (off a 16) pn.toNat ∧ UsizeAt m.dmem (off a 24) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧
+    UsizeAt m.dmem ps q.toNat ∧ UsizeAt m.dmem (off ps 8) s.utf8ByteSize ∧ BytesAt m.dmem q s.toUTF8.toList ∧
+    UsizeAt m.dmem pn n ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Regions σ m S [(reg m .rdi, 24)] ∧
+    ∀ r ∈ [(reg m .rsi, 5), (a, 32), (ps, 16), (q, s.utf8ByteSize), (pn, 8)],
+      OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ Apart (reg m .rdi) 24 r.1 r.2
+
+/-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
+unmapped; the result a `String` holding `s ++ "_" ++ displayUsize n` (`n` in decimal), its buffer the call's new
+live block, if any; the direction flag clear. -/
+def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m m' : MachineData) : Prop :=
+  ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
+    StringAt m'.dmem (reg m .rdi) b (s ++ "_" ++ Model.Layout.Verifier.displayUsize n) ∧
+    NewBlocks S σ σ' m m' (b.block 1) ∧ m'.df = false
+
+/-- **`format_inner`'s contract on `format!("{}_{}", s, n)`**, standard library code (`alloc::fmt`, the standard
+I/O and formatting class of `callees.txt`) left as a contract: the proofs take it as a hypothesis, as they take the
+allocator's. A failed allocation ends at a stop entry. -/
+def FormatSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ s n, SpecOrStop (Kraken.label! formatInnerLabel) (FormatPre rt S σ s n) (FormatPost rt S σ s n)
+
+end
+
+section
+variable [Host]
+
 /-- `verifier::layout::tables`. -/
 def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
