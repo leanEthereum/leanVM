@@ -584,22 +584,16 @@ theorem apart_symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b
   unfold Apart at *
   omega
 
-/-- **The row is apart from what its step reads.** -/
-theorem row_aparts {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht : t < L.n)
-    (hj : j < L.len t) (hlt : pc < L.m t) (he0 : L.pos 0 ≤ L.pos t + j)
-    (he : L.pos t + j < L.pos L.n) (hcf : (L.pos t + j) / 16384 < L.chunks) :
-    ∀ y ∈ (rowRegs k L t j pc).take 4,
-      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size y.1 y.2 := by
-  have hap : ∀ (b : BitVec 64) (n : Nat), 0 < n → (∀ i < n, L.Reads k (b + BitVec.ofNat 64 i)) →
-      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size b n := fun b n hn hr ↦
-    apart_of_not_inRange k.size_pos hn fun i hi hin ↦ hinv.apart _ (hr i hi) _ he0 he hin
-  intro y hy
+/-- **What a row step reads is what the trampoline reads**: its first four regions. -/
+theorem rowRegs_reads {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht : t < L.n)
+    (hj : j < L.len t) (hlt : pc < L.m t) (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    ∀ y ∈ (rowRegs k L t j pc).take 4, ∀ i < y.2, L.Reads k (y.1 + BitVec.ofNat 64 i) := by
+  intro y hy i hi
   simp only [rowRegs, List.take_succ_cons, List.take_zero, List.mem_cons, List.not_mem_nil,
     or_false] at hy
   rcases hy with rfl | rfl | rfl | rfl
-  · exact hap _ _ k.size_pos fun i hi ↦ AppendLayout.reads_src ht hj hi (hinv.srcFit t ht)
-  · refine hap _ _ (Nat.succ_pos _) fun i hi ↦ ?_
-    rcases Nat.lt_or_ge i 8 with h8 | h8
+  · exact AppendLayout.reads_src ht hj hi (hinv.srcFit t ht)
+  · rcases Nat.lt_or_ge i 8 with h8 | h8
     · exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h8
     · rw [show L.dv + 8#64 + BitVec.ofNat 64 i = L.dv + 16#64 + BitVec.ofNat 64 (i - 8) by
         rw [BitVec.add_assoc, BitVec.add_assoc]
@@ -608,10 +602,52 @@ theorem row_aparts {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht :
         simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
         omega]
       exact AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) (by omega)
-  · exact hap _ _ (Nat.succ_pos _) fun i hi ↦ AppendLayout.reads_offs ht hlt hi (hinv.offsFit t ht)
-  · exact hap _ _ (Nat.succ_pos _) fun i hi ↦
-      AppendLayout.reads_word (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, hcf, rfl⟩))))))))
-        hi
+  · exact AppendLayout.reads_offs ht hlt hi (hinv.offsFit t ht)
+  · exact AppendLayout.reads_word
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, hcf, rfl⟩)))))))) hi
+
+/-- **A row step's regions are the job's bytes.** -/
+theorem rowRegs_J {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht : t < L.n)
+    (hj : j < L.len t) (hlt : pc < L.m t) (he0 : L.pos 0 ≤ L.pos t + j)
+    (he : L.pos t + j < L.pos L.n) (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    ∀ y ∈ rowRegs k L t j pc, ∀ i < y.2, L.J k (y.1 + BitVec.ofNat 64 i) := by
+  intro y hy i hi
+  have h4 : y ∈ (rowRegs k L t j pc).take 4 ∨ y = (rowAddr k L.chunkPtr (L.pos t + j), k.size) := by
+    simp only [rowRegs, List.take_succ_cons, List.take_zero, List.mem_cons, List.not_mem_nil,
+      or_false] at hy ⊢
+    rcases hy with h | h | h | h | h <;> simp [h]
+  rcases h4 with h4 | rfl
+  · exact .inl (rowRegs_reads hinv ht hj hlt hcf y h4 i hi)
+  · exact .inr ⟨_, he0, he, rowReg_add hi⟩
+
+/-- A row step's regions are not empty. -/
+theorem rowRegs_pos {t j pc : Nat} : ∀ y ∈ rowRegs k L t j pc, 0 < y.2 := by
+  intro y hy
+  simp only [rowRegs, List.mem_cons, List.not_mem_nil, or_false] at hy
+  rcases hy with rfl | rfl | rfl | rfl | rfl
+  · exact k.size_pos
+  · exact Nat.succ_pos _
+  · exact Nat.succ_pos _
+  · exact Nat.succ_pos _
+  · exact k.size_pos
+
+/-- **The row is apart from what its step reads.** -/
+theorem row_aparts {d0 : DataMem} (hinv : AppendInv k L d0) {t j pc : Nat} (ht : t < L.n)
+    (hj : j < L.len t) (hlt : pc < L.m t) (he0 : L.pos 0 ≤ L.pos t + j)
+    (he : L.pos t + j < L.pos L.n) (hcf : (L.pos t + j) / 16384 < L.chunks) :
+    ∀ y ∈ (rowRegs k L t j pc).take 4,
+      Apart (rowAddr k L.chunkPtr (L.pos t + j)) k.size y.1 y.2 := fun y hy ↦
+  apart_of_not_inRange k.size_pos (rowRegs_pos y (List.mem_of_mem_take hy)) fun i hi hin ↦
+    hinv.apart _ (rowRegs_reads hinv ht hj hlt hcf y hy i hi) _ he0 he hin
+
+/-- The spill slot's address, 56 below an entry RSP that is `8` modulo `16`, is 16-aligned. -/
+theorem slot_aligned {m : MachineData} (h56 : 56 ≤ (rspOf m).toNat)
+    (ha : (rspOf m).toNat % 16 = 8) :
+    (BinOp.apply .and .W64 (stackBelow m 56) (BitVec.ofNat 64 15)).toNat = 0 := by
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
+  rw [ProverX64V3Clmul.Calib.stackBelow_toNat h56, show 15 % 2 ^ 64 = 2 ^ 4 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod]
+  omega
 
 /-- **A row step's regions are mapped and do not wrap**, in the loop's memory. -/
 theorem rowRegs_ok (hc : Consecutive L.pos L.len) {d0 : DataMem} (hinv : AppendInv k L d0)
