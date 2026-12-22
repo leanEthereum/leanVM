@@ -201,12 +201,22 @@ abandoned. The context: `t := t.1`, `E := g.seg.events.toList`, `own := ownIn g.
   fresh cells are below `parLo` or `low`, hence `s0`'s, hence `t`'s (the bullet above);
   `unwrittenZero` from `MemRel` on `t` and the seed check; `spec`: `Models.ofMem` of `t`'s
   statement memory, and `Sub` of it into `view.record []`.
-- **E2 `mergeView_of_merge`**: the merge's memory before its events, `m0` (`m` ensured, own links
-  installed), is related to a statement's memory `σ0`, built from `t`'s by the puts of the `Later`
-  cells written in `m` (`MergeRel.cellsLater`: the segments' own cells) and the own links. The
-  replay's `put` and `derefCell` are the statement's (`MemRel` lemmas of `walkStep_sim`), so
-  `record evs := (Models.ofMem σ0).addAll (eventOps evs)` tracks the replay (`Models.step`):
-  `ok` from success, `unwritten` from the replay's check, `ownEnd` and `ownLinks` from `m0`.
+- **E2 `mergeView_of_merge`**. The merge's memory before its events, `m0` (`m` ensured, own
+  links installed), has no statement memory in general: it installs an own cell's link to a
+  non-own cell from the own side only (`m.links k ++ seg.links k` for own `k`), while `MemRel.conn`
+  asks a class to be connected by links both ways. That link is completed by its `link` event.
+  So E2 goes through `m0⁻`, `m0` without those one-way links:
+  - **E2a** `MemRel m0⁻ σ0` for a statement memory `σ0`: `MemRel` moves from `t` to `m` along
+    `MergeRel`'s links (`linksIn`: an edge of `m` is a path of `t`, so in one class and pending;
+    `linksOut`: paths of `t` are paths of `m`) and cells (`cellsOut`); the `Later` cells written
+    in `m` (the segments' own cells, unwritten and unlinked in `t`: `cellsNow`, `cellsAfter`) and
+    the own-to-own links of segment `c` are puts and links on `σ_t`.
+  - **E2b** the replay from `m0` succeeds only where the replay from `m0⁻` does, with fewer
+    cells written and links: a one-way link adds to a spread, never removes a write or a
+    failure (a store's conflict).
+  - **E2c** `record evs := (Models.ofMem σ0).addAll (eventOps evs)` tracks the replay from
+    `m0⁻` (`MemFacts.put`, `MemFacts.derefCell`, `Models.step`): `ok` from success, `unwritten`
+    from the replay's check, `ownEnd` and `ownLinks` (own to own) from `m0⁻`.
 - **E3 `mergeRel_of_merge`**: from `SegSim` at the walk's end (D) and the merge: the serial
   memory and the merge's result model records with the same operations up to order
   (`addAll_perm`), so they are `Exec.Mem.Equiv` (`Models.equiv`), which with the counts
