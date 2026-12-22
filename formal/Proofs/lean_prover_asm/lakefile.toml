@@ -51,6 +51,7 @@ defaultTargets = [
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulBitFold",
 ]
 
 [leanOptions]
@@ -461,3 +462,10 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
+# model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
+[[lean_lib]]
+name = "ProverX64V3ClmulBitFold"
+roots = []
+globs = ["ProverX64V3Clmul.BitFold.+"]
