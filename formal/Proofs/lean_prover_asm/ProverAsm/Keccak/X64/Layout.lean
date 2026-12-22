@@ -1,22 +1,28 @@
 module
 
 public import ProverAsm.Keccak.X64.Norm
+public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 
 /-!
 # The loop of the `x86v3clmul` tier's 4-way Keccak-f, as the symbolic executor sees it
 
 `keccak256_x86v3clmul::lanes::hash_many_from_state_uninit` permutes four Keccak states at once, a
 YMM register or a 32-byte stack slot holding one lane of each (`ProverAsm.Model.Keccak.avx2Ops`).
-Its loop `.LBB169_66` (block `b51` of the ingested code) runs two rounds an iteration, 11
-iterations (`ProverAsm.Model.Keccak.permuteFirstRow`'s pairs, the last two rounds after the loop):
-`RoundA` the first round of an iteration, `RoundB` the second.
+Its loop (`loopBlk`, at `loopLabel`) runs two rounds an iteration, 11 iterations
+(`ProverAsm.Model.Keccak.permuteFirstRow`'s pairs): `RoundA` the first round of an iteration,
+`RoundB` the second. The block after it (`postBlk`, `RoundC`) runs the last two rounds and stores
+the first four lanes of each state. The ingested code's block names and rustc's labels are named
+here once.
 
-`base k` is the state both rounds start from in iteration `k`: region 0 the stack frame from the
-aligned RSP, region 1 the round constants at RDX with RCX at `8 + 16 * k`, regions 2 and 3 the byte
-masks `vpshufb` rotates with (`.LCPI169_0`, `.LCPI169_1`). `inLoc` is where the lanes are at the
-loop's head (and at its end), `outLoc` where the first round leaves them; `parReg` holds the column
-parities at the loop's head. `lanes_of_nf`: a lane whose normal form is the model's round has the
-value of the round on words.
+`base k` is the state the rounds start from in iteration `k` (`k = 11` after the loop): region 0
+the stack frame from the aligned RSP, region 1 the round constants at RDX with RCX at
+`8 + 16 * k`, regions 2 and 3 the byte masks `vpshufb` rotates with, regions 4 and 5 the last two
+round constants, region 6 the 128 bytes of output, its address at `outPtrOff` in the frame.
+`startA k` is the loop's head in iteration `k`, `startB k` the second round's start, the
+registers that also hold a stored lane holding its slot's lanes. `inLoc` is where the lanes are at
+the loop's head (and at its end), `outLoc` where the first round
+leaves them; `parReg` holds the column parities at the loop's head. `lanes_of_nf`: a lane whose
+normal form is the model's round has the value of the round on words.
 -/
 
 namespace ProverAsm.Keccak.X64
@@ -26,6 +32,48 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
 
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+/-- The loop: the ingested code's block at `loopLabel`. -/
+abbrev loopBlk : List Directive := b51
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+/-- Where the loop starts in the code. -/
+abbrev loopOff : Nat := b51Offset
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+/-- The block after the loop. -/
+abbrev postBlk : List Directive := b52
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+/-- Where the block after the loop starts in the code. -/
+abbrev postOff : Nat := b52Offset
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+theorem loopBlk_in_code : loopBlk.IsInfixAt code loopOff := b51_in_code
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+theorem loopBlk_length : loopBlk.length = 442 := b51_length
+
+open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit in
+theorem postBlk_in_code : postBlk.IsInfixAt code postOff := b52_in_code
+
+/-- The loop's label. -/
+def loopLabel : Label := ".LLanesHashManyFromStateUninit_66"
+
+/-- The label of the byte mask of `vpshufb`'s rotation by 8. -/
+def maskLabel0 : Label := ".LCPI203_0"
+/-- The label of the byte mask of `vpshufb`'s rotation by 56. -/
+def maskLabel1 : Label := ".LCPI203_1"
+/-- The label of round constant 22, which the block after the loop broadcasts. -/
+def rcLabel22 : Label := ".LCPI203_3"
+/-- The label of round constant 23. -/
+def rcLabel23 : Label := ".LCPI203_4"
+
+/-- The frame's size. -/
+def frameSize : Nat := 3136
+/-- Where in the frame the output's address is. -/
+def outPtrOff : Nat := 424
+
 /-- A vector register whose lanes are its atoms. -/
 def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r))
 
@@ -34,8 +82,9 @@ def slotL (o : Nat) : List Sym := (List.range 4).map fun j => .load 0 (o + 8 * j
 
 /-- Iteration `k`'s state before either round. -/
 def base (k : Nat) : SState :=
-  initRo [1, 2, 3] [1472, 192, 32, 32] [(.rsp, .ptr 0 0), (.rcx, .lit (8 + 16 * k)), (.rdx, .ptr 1 0)]
-      (labels := [(".LCPI169_0", 2), (".LCPI169_1", 3)])
+  initRo [1, 2, 3, 4, 5] [frameSize, 192, 32, 32, 8, 8, 128]
+      [(.rsp, .ptr 0 0), (.rcx, .lit (8 + 16 * k)), (.rdx, .ptr 1 0)]
+      (labels := [(maskLabel0, 2), (maskLabel1, 3), (rcLabel22, 4), (rcLabel23, 5)])
     |>.withBound (alignFact 0 32).1 (alignFact 0 32).2
     |>.withBound (alignFact 2 32).1 (alignFact 2 32).2
     |>.withBound (alignFact 3 32).1 (alignFact 3 32).2
@@ -43,6 +92,23 @@ def base (k : Nat) : SState :=
     |>.withKnownBytes 2 16 8 (.lit 0x0605040302010007) |>.withKnownBytes 2 24 8 (.lit 0x0e0d0c0b0a09080f)
     |>.withKnownBytes 3 0 8 (.lit 0x0007060504030201) |>.withKnownBytes 3 8 8 (.lit 0x080f0e0d0c0b0a09)
     |>.withKnownBytes 3 16 8 (.lit 0x0007060504030201) |>.withKnownBytes 3 24 8 (.lit 0x080f0e0d0c0b0a09)
+    |>.withKnownBytes 4 0 8 (.lit (keccakRC.getD 22 0).toNat)
+    |>.withKnownBytes 5 0 8 (.lit (keccakRC.getD 23 0).toNat)
+    |>.withKnownBytes 0 outPtrOff 8 (.ptr 6 0)
+
+/-- The loop's head in iteration `k`. -/
+def startA (k : Nat) : SState :=
+  base k |> vin .mm3 |> vin .mm10 |> vin .mm2 |> vin .mm13 |> vin .mm4 |> vin .mm15 |> vin .mm7
+    |> vin .mm8 |> vin .mm9 |> vin .mm6 |> vin .mm12
+
+/-- The second round's start in iteration `k`. -/
+def startB (k : Nat) : SState :=
+  base k |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4 |> vin .mm5 |> vin .mm6
+    |> vin .mm7 |> vin .mm8 |> vin .mm9 |> vin .mm10 |> vin .mm11 |> vin .mm12 |> vin .mm13
+    |> vin .mm14 |> vin .mm15
+    |>.setVReg .mm4 (slotL 800) |>.setVReg .mm6 (slotL 320) |>.setVReg .mm15 (slotL 448)
+    |>.setVReg .mm9 (slotL 352) |>.setVReg .mm3 (slotL 544) |>.setVReg .mm7 (slotL 480)
+    |>.setVReg .mm11 (slotL 0) |>.setVReg .mm5 (slotL 512)
 
 /-- Where a lane of the four states is: a vector register or a 32-byte stack slot. -/
 inductive Loc where
@@ -77,8 +143,8 @@ def outSym (S : SState) (j : Nat) : Loc → Sym
 /-- The lanes at `L` in the normal form, state `j`. -/
 def lanesN (L : Vector Loc 25) (j : Nat) : Vector NF 25 := Vector.ofFn fun i => .atom (inSym j L[i])
 
-/-- The parities in `parReg` in the normal form, state `j`. -/
-def parN (j : Nat) : Vector NF 5 := Vector.ofFn fun x => .atom (.vreg parReg[x] j)
+/-- The parities in the registers `P` in the normal form, state `j`. -/
+def parN (P : Vector RegMm 5) (j : Nat) : Vector NF 5 := Vector.ofFn fun x => .atom (.vreg P[x] j)
 
 /-- The round constant at offset `o` of the table. -/
 def rcN (o : Nat) : NF := .atom (.load 1 o 8)
@@ -91,9 +157,9 @@ variable [Kraken.Labels] (env : Env)
 def lanesV (L : Vector Loc 25) : Vector (Vector UInt64 4) 25 :=
   Vector.ofFn fun i => Vector.ofFn fun j => UInt64.ofBitVec ((inSym j L[i]).eval env)
 
-/-- The four states' parities in `parReg`. -/
-def parV : Vector (Vector UInt64 4) 5 :=
-  Vector.ofFn fun x => Vector.ofFn fun j => UInt64.ofBitVec ((Sym.vreg parReg[x] j).eval env)
+/-- The four states' parities in the registers `P`. -/
+def parV (P : Vector RegMm 5) : Vector (Vector UInt64 4) 5 :=
+  Vector.ofFn fun x => Vector.ofFn fun j => UInt64.ofBitVec ((Sym.vreg P[x] j).eval env)
 
 omit [Kraken.Labels] in
 theorem round_nfOps_rc (r : NF) (a out : Vector NF 25) (c : Vector NF 5) (rc : UInt64) :

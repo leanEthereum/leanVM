@@ -42,7 +42,7 @@ theorem build_columns {κ : Nat} {img : MemoryImage κ} {acc : Rows} {bytecode :
     w.columns (StackLayout.ofLayout L) = colsOf img acc L.tableLogHeights ∧
       stackArray L (colsOf img acc L.tableLogHeights) =
         w.q ++ Array.replicate (2 ^ L.stackLog - w.q.size) 0 := by
-  obtain ⟨w', hb, hc, hs⟩ := build_eq img acc bytecode L hL hmem hbc r hr fill hfill chunk hchunk
+  obtain ⟨w', hb, hc, hs, -⟩ := build_eq img acc bytecode L hL hmem hbc r hr fill hfill chunk hchunk
   rw [hw] at hb
   cases hb
   exact ⟨hc, hs⟩

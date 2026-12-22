@@ -71,6 +71,24 @@ theorem get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Na
   rw [Nat.zero_add]
   exact hget i hi
 
+theorem _root_.NativeRustcX64.Mapped.of_kept {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : Mapped d a n) (hk : Kept d d') : Mapped d' a n :=
+  fun i hi => hk _ (h i hi)
+
+/-- Part of a mapped range is mapped. -/
+theorem _root_.NativeRustcX64.Mapped.shift {d : DataMem} {a : BitVec 64} {n : Nat}
+    (h : Mapped d a n) {o n' : Nat} (hle : o + n' ≤ n) : Mapped d (a + BitVec.ofNat 64 o) n' := by
+  intro i hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h _ (by omega)
+
+/-- Part of a range that does not wrap does not wrap. -/
+theorem _root_.NativeRustcX64.NoWrap.shift {a : BitVec 64} {n : Nat} (h : NoWrap a n) {o n' : Nat}
+    (hle : o + n' ≤ n) (hpos : 0 < n') : NoWrap (a + BitVec.ofNat 64 o) n' := by
+  unfold NoWrap at h ⊢
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
 variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A pointer's value**: the region's base and the offset. -/

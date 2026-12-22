@@ -175,7 +175,7 @@ theorem reallocPre :
     omega
 
 /-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there. -/
-instance labels : Labels := ⟨fun _ ↦ 0x3000, fun _ ↦ 0⟩
+instance labels : Kraken.Labels := ⟨fun _ ↦ some 0x3000⟩
 
 theorem addrOf_eq (l : Label) : addrOf l = 0x3000#64 := rfl
 
