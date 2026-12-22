@@ -213,7 +213,7 @@ not the old block. -/
 theorem stack_okR (hpre : ReservePreFor size align la rt S σ0 h m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InRegions (h.block size) a := by
-  obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, -, hscr⟩, -⟩ := id hpre
+  obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, -, hscr, -⟩, -⟩ := id hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   obtain ⟨-, -, -, -, hold, -⟩ := pre_parts hpre
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -322,11 +322,12 @@ theorem not_entR {a : BitVec 64} (hb : σ0.own a ∨ Unm m0 a ∨ InRegions (h.b
   · have := he.1; unfold Unm at hb; rw [Option.isNone_iff_eq_none.mp hb] at this; cases this
   · exact he.2 (.inr (.inr hb))
 
-/-- The runtime at `σ1`: its invariant, its live blocks apart from its memory, which it owned at
-the entry, was not data memory then or is the old block. -/
+/-- The runtime at `σ1`: its invariant, its live blocks apart from its memory and mapped, its GOT
+slots, its memory what it owned at the entry, was not data memory then or is the old block. -/
 @[expose] def RtAtR (rt : Runtime) (σ0 : RtState) (size : Nat) (h : VecHdr) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (h.block size) a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+    ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (h.block size) a
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
 pointer (ghost 22) the new block. -/
@@ -418,15 +419,60 @@ theorem inLim_frame (hS0 : 48 ≤ (rspOf m0).toNat) {env : Env} (he : env.region
   simp only at h1 h2
   omega
 
+/-- A byte of the stack, the return address included, is no byte of the runtime's GOT slots. -/
+theorem not_got_stackR (hpre : ReservePreFor size align la rt S σ0 h m0) {a : BitVec 64}
+    (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
+    ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i := by
+  intro l hl i hi ha
+  obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -, -, -, -, hoff⟩, -⟩ := id hpre
+  refine hoff l hl i hi ?_
+  rw [← ha]
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- A write to the frame's first 48 bytes is no byte of the runtime's GOT slots. -/
+theorem frame_not_got (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 ≤ S) {env : Env}
+    (he : env.regions = frameR m0) :
+    ∀ l ∈ runtimeSyms, ∀ i < 8, ¬InLim env [(0, 0, 48)] (gotAddr l + BitVec.ofNat 64 i) :=
+  fun l hl i hi hin => by
+    have hS0 := (pre_parts hpre).2.1
+    have := inLim_frame (by omega) he hin
+    exact not_got_stackR hpre (by omega) (by omega) l hl i hi rfl
+
+/-- A write to the `RawVecInner` (region 1) is no byte of the runtime's GOT slots. -/
+theorem raw_not_got (hpre : ReservePreFor size align la rt S σ0 h m0) {env : Env}
+    (hb1 : env.regions[1]? = some (reg m0 .rdi, 16)) :
+    ∀ l ∈ runtimeSyms, ∀ i < 8, ¬InLim env [(1, 0, 16)] (gotAddr l + BitVec.ofNat 64 i) := by
+  intro l hl i hi hin
+  obtain ⟨q, hq, b, sz, hbq, hq1, hq2⟩ := hin
+  simp only [List.mem_singleton] at hq
+  subst hq
+  rw [hb1, Option.some.injEq, Prod.mk.injEq] at hbq
+  obtain ⟨rfl, rfl⟩ := hbq
+  refine hpre.2.2.2.2.2.2.2.2 l hl i hi ?_
+  rw [inRange_nat (pre_parts hpre).2.2.1]
+  simp only at hq1 hq2
+  omega
+
 /-- **A callee's stack**: entered with RSP 48 bytes below the entry's. -/
 theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : Sf + 48 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem)
-    (hinv : rt.Inv σ0 d.dmem) : RtPre rt Sf σ0 d := by
+    (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d := by
   obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, hla, -⟩, -⟩ := id hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  refine ⟨⟨by rw [hd, h48]; omega, by rw [hd, h48]; omega, fun i hi => ?_⟩, hinv, hla,
-    fun a ha ho => ?_⟩
+  have hin : ∀ a, scratchRet d Sf a →
+      (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := fun a ha => by
+    unfold scratchRet at ha
+    rw [hd] at ha
+    have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf).toNat =
+        (rspOf m0).toNat - 48 - Sf := by rw [rsp_sub (by omega), h48]
+    rw [inRange_iff (by omega), h3] at ha
+    omega
+  refine ⟨⟨by rw [hd, h48]; omega, by rw [hd, h48]; omega, fun i hi => ?_⟩, hinv,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs,
+    fun l hl i hi ha => not_got_stackR hpre (hin _ ha).1 (hin _ ha).2 l hl i hi rfl⟩
   · have := hk _ (hmap (S - 48 - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 - Sf + i) := by
@@ -518,6 +564,8 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
     hso1 a fun hin => (stack_okR hpre (by have := (hfr a hin).1; omega)
       (by have := (hfr a hin).2; omega)).2.1 ha
   have hPc := rtpre_calleeR hpre hS hrsp hk1 hinv
+    (ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.2.1.2.2.2.2.1 hso1
+      (frame_not_got hpre hS48 hreg))
   -- the size of the new block
   have hnb : 8 ≤ FinishGrow.nbOf size st1.data := by
     unfold FinishGrow.nbOf
@@ -528,20 +576,10 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
       have := hn8 this
       omega
     · exact Nat.le_trans (by decide : 8 ≤ 2 * 4) (Nat.mul_le_mul (by omega) hn4)
-  -- the GOT slots
-  have hgot := hpre.2.2.2.2.2.2.2.2.1
-  have hgno := hpre.2.2.2.2.2.2.2.2.2
-  have hslot : ∀ l ∈ reserveGot, (gotAddr l).toNat + 8 ≤ (rspOf m0).toNat - S ∨
-      (rspOf m0).toNat + 8 ≤ (gotAddr l).toNat := by
-    intro l hl
-    obtain ⟨-, -, hap, -⟩ := hgot.1 l hl
-    unfold Apart at hap
-    rw [hlo] at hap
-    omega
   have hFg : FgPre rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -562,23 +600,9 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
       rw [hlo] at hap
       rw [hrsf, hout]
       omega
-    · rw [hold1]
-      refine GotAt.transport hgot (fun l hl i hi => hso1 _ fun hin => ?_) (fun l hl => ?_)
-        (fun l hl x hx => ?_)
-      · have := hfr _ hin
-        have hnw := (hgot.1 l hl).2.1
-        unfold NoWrap at hnw
-        rw [toNat_add_ofNat _ _ (by omega)] at this
-        have := hslot l hl
-        omega
-      · unfold Apart; rw [hrsf]; have := hslot l hl; omega
-      · simp only [List.mem_cons] at hx
-        rcases hx with rfl | hx
-        · unfold Apart; rw [hout]; have := hslot l hl; omega
-        · exact (hgot.1 l hl).2.2.2 x (List.mem_cons_of_mem _ hx)
-    · intro l hl i hi
-      exact hgno _ ⟨(gotAddr l, 8), by simp [gotRegions, List.mem_map]; exact ⟨l, hl, rfl⟩, by
-        unfold InRange; rw [add_ofNat_sub]; omega⟩
+    · intro l hl i hi hin
+      rw [inRange_nat (by unfold NoWrap; omega), hout] at hin
+      exact not_got_stackR hpre (by omega) (by omega) l hl i hi rfl
   have hb0 : (entry.envAt k (g0R m0) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by
     rw [hreg]; rfl
   have hbase0 : (entry.envAt k (g0R m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 48 :=
@@ -657,7 +681,7 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, fun a ha => ?_⟩, hb, hq, hal,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -755,8 +779,10 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
     fun a hin => inLim_entR hpre hS48 hreg (by decide) hin
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
-    ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2 a ha) (hW a hin),
-      hrt.2.1, hrt.2.2⟩
+    ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
+      ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
+      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_got hpre hb1),
+      hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
   rw [BitVec.add_zero] at hw0
@@ -775,7 +801,7 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
     by show size * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
@@ -790,7 +816,7 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
         omega
       · exact .inr (.inr (.inl (.inr ha)))
     · exact .inr (.inr (.inr ha))
-  · rcases hrt'.2.2 a ha with h | h | h
+  · rcases hrt'.2.2.2 a ha with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr h))
@@ -814,7 +840,7 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
     subst hr
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := p) (n := 16)
       ((inRange_nat hnwa).mp hin).1 ((inRange_nat hnwa).mp hin).2
-    exact not_entR (hrt'.2.2 _ ho) (hraw i hi)
+    exact not_entR (hrt'.2.2.2 _ ho) (hraw i hi)
   · rw [hblk]
     refine ⟨?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
