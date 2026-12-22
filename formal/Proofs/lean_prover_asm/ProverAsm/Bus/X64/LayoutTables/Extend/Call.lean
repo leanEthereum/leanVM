@@ -278,7 +278,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
   have hbuf : ∀ j < 24 * b'.cap, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) (b'.ptr + BitVec.ofNat 64 j) :=
     fun j hj => ⟨_, List.mem_append_left _ (buf_block_mem (b := b') (by omega)), inRange_add hj⟩
   refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r bb sz hr j hj hR => ?_, hpost.1.2, hpost.1.1⟩,
-    nofun, fresh2_none (by decide), (fun q hq => ?_), (fun q hq => by cases hq),
+    nofun, fresh2_none (by decide), loop_aliases (loop_bases hA).1 (loop_bases hA).2, (fun q hq => by cases hq),
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] resW) (gC_gok _ _ _ _ _) hcov ha))
       (fun ha => .inr (.inl ha))),
     hdf2, hi, h31, h33, h34, b', ts', some n', h32, hH2, ⟨hsl1.1, fun j hj hj' => ?_⟩, ?_⟩
@@ -320,17 +320,6 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
       · exact (hx.2.2 _ hjo).2 ho
       · exact newBlk_not_stack hC hx hjo (callee_out hC hS96 hrsp hsc).2.2
       · rw [Option.isNone_iff_eq_none.mp hu] at hmap; cases hmap
-  · -- `cl`'s aliases: the ghosts 4, 30, 31, 32, 35 as at `head`
-    simp only [cl, loopCut, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl
-    · rw [Env.base_eq (b := g 30) (n := 24) rfl]
-      simp only [srcAt_eq, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofInt_ofNat,
-        BitVec.add_zero]
-      exact (loop_bases hA).1.symm
-    · rw [Env.base_eq (b := g 35) (n := 24) rfl]
-      simp only [dstAt_eq, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofInt_ofNat,
-        BitVec.add_zero]
-      exact (loop_bases hA).2.symm
   · -- the earlier clones, as before the call
     have hj2 : j < i := by rw [← hti]; exact hj
     refine (hsl1.2 j hj hj').move (fun t ht => ?_) fun p hp => ?_
