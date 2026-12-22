@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelHints"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# `cpu::hints`: the executor's g-power table and discrete logarithms, equal to `Spec/Prover/Execute.lean`'s
+# `Dlog.log` and `boundedDlog`, and the compiled program's hints as the statement's `Advice`.
+[[lean_lib]]
+name = "ProverAsmModelHints"
+globs = ["ProverAsm.Model.Hints.+"]
