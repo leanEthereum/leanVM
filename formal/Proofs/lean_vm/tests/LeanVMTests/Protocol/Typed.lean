@@ -1470,7 +1470,7 @@ example : zeroClaim.HasBytecodeShape bytecode ∧ zeroClaim.HasZeroPoint bytecod
   simp [BytecodeClaim.HasBytecodeShape, BytecodeClaim.HasZeroPoint, zeroClaim, bytecode]
 
 /-- No claims. -/
-def noClaims : NodeClaims := ⟨[], [], zeroDigest⟩
+def noClaims : NodeClaims := ⟨[], [], [], zeroDigest⟩
 
 -- Mutation: a bytecode point one coordinate short; its cells, hashed unpadded, change the digest,
 -- and `HasBytecodeShape` rejects it.
@@ -1544,12 +1544,14 @@ bakes as `AGG_SEED_*`. -/
 
 #guard claimListDigest LeanXmssClaim.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
 #guard claimListDigest LeanSphincsClaim.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
+#guard claimListDigest pcsStatementBytes NodeVectors.pcs = NodeVectors.pcsListDigest
+#guard NodeVectors.pcs.head?.map LeanVM.Guest.Prover.pcsStatementCells = some NodeVectors.pcsCells
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 
 /-- The statement of the vectors' claims, deferring their claim. -/
 def vectorStatement : NodeStatement :=
-  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
+  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.pcs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
 
 #guard statementDigest NodeVectors.iv vectorStatement = NodeVectors.statementDigest
 
@@ -1571,6 +1573,10 @@ def vectorStatement : NodeStatement :=
 
 -- Mutation: the children swapped, the same hints.
 #guard (batch 23 NodeVectors.children.reverse NodeVectors.hints).isNone
+
+-- Mutation: one leanPCS statement fewer.
+#guard statementDigest NodeVectors.iv { vectorStatement with
+  claims := { vectorStatement.claims with pcs := NodeVectors.pcs.drop 1 } } ≠ NodeVectors.statementDigest
 
 -- Mutation: no DA claim, the zero digest in its place.
 #guard statementDigest NodeVectors.iv { vectorStatement with

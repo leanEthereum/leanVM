@@ -10,17 +10,18 @@ fast_copy_modules Spec Security LeanVM.Cli
 
 `lake exe aggregate-diff [--prove-case NAME...] <case>...` reads cases written by the exporter's
 `guest_diff` (`scripts/guest-export/src/export/guest_diff.rs`, `api_case`, format
-`leanvm-aggregate-diff 2`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
+`leanvm-aggregate-diff 3`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
 it returned, the claims and the proof or an error, and claims and proofs the Rust's `verify`
 rejected. For a call that returned a proof, beside the same call's guest-diff case
 (`<dir>/<case>.txt`, which `guest-diff` reads), it checks that
 
 * `Aggregate.assemble` (`Spec/Aggregate.lean`) on the inputs gives the Rust's claims, byte for byte,
   the Rust proof's deferred claim, and a witness whose streams (`guestStreams`) are the ones the
-  Rust installed: the node the guest's prover proves;
+  Rust installed: the node the guest's prover proves (while a case's raw leanPCS statements are
+  pending, `Case.pcsStreamsPending`, but their streams, reported as skipped);
 * the claims and the proof read back from their bytes and give the same bytes;
 * `AggregateProof.verify` accepts the Rust's proof of the claims, and rejects it with a byte flipped
-  or with other claims;
+  or with other claims (another DA root, and one leanPCS statement fewer);
 * for a case named by `--prove-case`, `Aggregate.aggregate` gives the Rust's proof, byte for byte (a
   node with children takes minutes: the guest verifies them).
 
@@ -43,6 +44,7 @@ structure Case where
   children : List (AggregateClaims × AggregateProof)
   rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)
   rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)
+  rawPcs : List Openings
   blobs : Option BlobMatrix
   output : OutputClaims
   /-- The bytes of the claims and the proof, or the error's message. -/
@@ -64,7 +66,7 @@ def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?, ← decodedR signature)
 
 def caseR : R Case := do
-  expect "leanvm-aggregate-diff"; expect "2"
+  expect "leanvm-aggregate-diff"; expect "3"
   expect "case"; let name ← tok
   expect "rate"; let logInvRate ← nat
   expect "children"
@@ -73,6 +75,8 @@ def caseR : R Case := do
   let rawXmss ← many (rawR LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?)
   expect "raw_sphincs"
   let rawSphincs ← many (rawR Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?)
+  expect "raw_pcs"
+  let rawPcs ← many openingsR
   expect "blobs"
   let rows ← many do return rowOfBytes (← bytesR)
   expect "output"
@@ -94,7 +98,7 @@ def caseR : R Case := do
   let blobs ← if rows = [] then pure none else match BlobMatrix.build rows with
     | some matrix => pure (some matrix)
     | none => throw s!"{rows.length} blob rows: expected 1 to {LeanDa.maxRows}"
-  return ⟨name, logInvRate, children, rawXmss, rawSphincs, blobs, output, result, rejected⟩
+  return ⟨name, logInvRate, children, rawXmss, rawSphincs, rawPcs, blobs, output, result, rejected⟩
 
 def readApiCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path
@@ -107,6 +111,7 @@ def readApiCase (path : System.FilePath) : IO Case := do
 def describe : AggregateError → String
   | .invalidInput reason => s!"invalid input: {reason}"
   | .invalidSignature => "a raw signature is invalid"
+  | .invalidOpening => "a raw leanPCS opening is invalid"
   | .invalidChild => "a child is invalid"
   | .provingFailed => "proving failed"
 
@@ -144,7 +149,7 @@ def main (args : List String) : IO UInt32 := do
       return holds
     IO.println s!"{c.name}:"
     let (assembled, time) ← timed fun _ ↦
-      assemble c.children c.rawXmss c.rawSphincs c.blobs c.output c.logInvRate
+      assemble c.children c.rawXmss c.rawSphincs c.rawPcs c.blobs c.output c.logInvRate
     match c.result with
     | .error message =>
       let rust := String.fromUTF8! (ByteArray.mk message.toArray)
@@ -169,9 +174,11 @@ def main (args : List String) : IO UInt32 := do
         ok := (← check "the deferred claim is the Rust's"
           (statement.deferredClaim.toWords = rustProof.deferredClaim.toWords)) && ok
         let streams := LeanVM.Guest.guestStreams bytecode iv statement witness
-        match streamDiff streams node.streams with
+        match streamDiff (node.compared streams) (node.compared node.streams) with
         | none => ok := (← check "the witness streams are the Rust's" true) && ok
         | some d => IO.println s!"  the witness streams are the Rust's: FAIL, {d} differs"; ok := false
+        if node.pcsStreamsPending then
+          IO.println "  the raw leanPCS statements' streams: SKIPPED (pending `honestPushes`)"
       ok := (← check "the bytes read back"
         (rustClaims.toBytes == claimBytes && rustProof.toBytes == proofBytes)) && ok
       let (accepted, time) ← timed fun _ ↦ rustProof.verify rustClaims
@@ -181,9 +188,12 @@ def main (args : List String) : IO UInt32 := do
       let other := { rustClaims with
         daCommitment := if rustClaims.daCommitment.isSome then none else some (Vector.replicate 32 0) }
       ok := (← check "verify rejects other claims" (!rustProof.verify other)) && ok
+      unless rustClaims.pcs = [] do
+        let fewer := { rustClaims with pcs := rustClaims.pcs.drop 1 }
+        ok := (← check "verify rejects a statement fewer" (!rustProof.verify fewer)) && ok
       if proveNames.contains c.name then
         let (result, time) ← timed fun _ ↦
-          aggregate c.children c.rawXmss c.rawSphincs c.blobs c.output c.logInvRate
+          aggregate c.children c.rawXmss c.rawSphincs c.rawPcs c.blobs c.output c.logInvRate
         match result with
         | .error e => IO.println s!"  proved: FAIL, {describe e} ({time} s)"; ok := false
         | .ok (_, proof) =>

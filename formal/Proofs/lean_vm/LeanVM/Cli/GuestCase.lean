@@ -1,7 +1,7 @@
 /-
   LeanVM.Cli.GuestCase
 
-  The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 5`),
+  The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 6`),
   shared by `guest-diff` and `guest-run`. No proof imports it.
 -/
 
@@ -72,6 +72,15 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
   return a
 
+/-- A leanPCS statement of its `40` bytes. -/
+def statementOfBytes? (bytes : List UInt8) : Option LeanPcs.Statement :=
+  if h : bytes.length = 40 then some ⟨bytes.toArray, by simpa using h⟩ else none
+
+/-- A raw leanPCS statement's claims in order, each its bytes with its opening. -/
+abbrev Openings := List (Bytes × Proof)
+
+def openingsR : R Openings := many do return (← bytesR, ← bytesR)
+
 /-- A claim: its key's 40 bytes (`to_bytes`), read by `key`, then its message's 40. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
@@ -86,9 +95,11 @@ def statementR : R NodeStatement := do
   let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
   let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
+  expect "pcs"
+  let pcs ← many (decodedR statementOfBytes?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
+  return ⟨⟨xmss, sphincs, pcs, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
@@ -167,7 +178,7 @@ def pairs : List E → List (E × E)
   | _ => []
 
 def caseR : R Case := do
-  expect "leanvm-guest-diff"; expect "5"
+  expect "leanvm-guest-diff"; expect "6"
   expect "case"; let name ← tok
   expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
@@ -176,6 +187,8 @@ def caseR : R Case := do
   expect "children"; let children ← many childR
   expect "raw_xmss"; let xmss ← many rawXmssR
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
+  expect "raw_pcs"
+  let pcs ← many do return (← decodedR statementOfBytes?, ← openingsR)
   expect "da_witness"; let da ← daR
   expect "batch"
   let bc ← many eR
@@ -188,7 +201,27 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, pcs, da, hints⟩, streams⟩
+
+/-! ## The streams of raw leanPCS statements
+
+`honestPushes` pushes a stub (`pcs_statement_stub`) for a raw leanPCS statement, not the hints of its
+openings' verification, so those streams are not compared yet. -/
+
+/-- Whether the case's raw leanPCS statements' streams are left uncompared. -/
+def Case.pcsStreamsPending (c : Case) : Bool :=
+  false
+  || !c.witness.pcsStatements.isEmpty  -- remove this line to compare them
+
+/-- The streams only a raw leanPCS statement's verification pops, in `honestPushes` and in the Rust
+(`lean_pcs_hints`). `merkle_slots` is also a child's: the cases with raw statements have no child. -/
+def pcsStreams : List String :=
+  ["pcs_statement_stub", "pcs_claims", "pcs_n", "pcs_root", "pcs_elem", "pcs_stream", "pcs_rows",
+    "pcs_siblings", "pcs_caps", "pcs_cap_active", "merkle_slots"]
+
+/-- The streams of `c` to compare: all, but those of its raw leanPCS statements while pending. -/
+def Case.compared (c : Case) (streams : Streams) : Streams :=
+  if c.pcsStreamsPending then streams.filter (fun (name, _) ↦ name ∉ pcsStreams) else streams
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

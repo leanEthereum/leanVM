@@ -20,13 +20,15 @@ fast_copy_modules Spec Security LeanVM.Cli LeanVM.Guest.Word LeanVM.Guest.Accept
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
 
 `lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
-(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 5`): a real
+(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 6`): a real
 aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
 
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
-  signature verifies and every signature claim is a raw signature's or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
+  signature verifies and every signature claim is a raw signature's or a child's, every raw leanPCS
+  statement is that of its claims with their openings accepted and every listed statement is a raw
+  one or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Spec/Guest/Prover.lean`)
   are the Rust streams, stream by stream and entry by entry;
@@ -34,6 +36,9 @@ each case it checks
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion
   of the source, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
+
+While a case's raw leanPCS statements are pending (`Case.pcsStreamsPending`), (i) leaves out their
+streams (`pcsStreams`) and (ii) runs the guest on the Rust's streams, both reported.
 
 It prints the first divergence of each check and exits with `1` if any check fails.
 -/
@@ -88,6 +93,10 @@ def nodeRel (c : Case) : List (String × Bool) :=
   held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
+  held w.children "leanPCS" s.claims.pcs w.pcsStatements (fun statement openings =>
+      LeanPcs.statement (openings.map (·.1)) == some statement &&
+        openings.all fun (claim, proof) => LeanPcs.verify claim proof)
+    (·.statement.claims.pcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
       [("the DA digest is the directly checked claim's", digestEq s.claims.daDigest
@@ -115,9 +124,9 @@ def limits (c : Case) : List (String × Bool) :=
   ([(s!"at most {Batch.maxRecursions} children", w.children.length ≤ Batch.maxRecursions),
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
-        w.xmssSignatures.length w.sphincsSignatures.length
-        (w.children.map fun ch =>
-          ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length).sum ≤ nodeBudget)] :
+        w.xmssSignatures.length w.sphincsSignatures.length (w.pcsStatements.map (·.2.length)).sum
+        (w.children.map fun ch => ch.statement.claims.xmss.length +
+          ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))
 
 def showLimbs (x : E) : String :=
@@ -204,6 +213,7 @@ def main (args : List String) : IO UInt32 := do
     let c ← readCase path
     IO.println s!"case {c.name} ({path}): {c.witness.children.length} children, \
       {c.statement.claims.xmss.length} leanXMSS, {c.statement.claims.sphincs.length} leanSPHINCS, \
+      {c.statement.claims.pcs.length} leanPCS ({c.witness.pcsStatements.length} raw), \
       {if c.witness.daMatrix.isSome then "a blob matrix" else "no blob matrix"}, DA digest \
       {if c.statement.claims.daDigest == zeroDigest then "zero" else "nonzero"}, read in {(← IO.monoMsNow) - start} ms"
     let report := fun (what : String) (problem : Option String) (time : Nat) => do
@@ -218,13 +228,19 @@ def main (args : List String) : IO UInt32 := do
       let (badL, timeL) ← timed fun _ => ((limits c).find? (!·.2)).map (·.1 ++ " fails")
       failed := (← report "the witness is within the limits" badL timeL) || failed
     let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.iv c.statement c.witness
-    let (diff, time') ← timed fun _ => (streamDiffs streams c.streams).head?
+    let (diff, time') ← timed fun _ => (streamDiffs (c.compared streams) (c.compared c.streams)).head?
     failed := (← report "(i) the honest streams are Rust's" diff (time + time')) || failed
+    if c.pcsStreamsPending then
+      IO.println "  (i) the raw leanPCS statements' streams: SKIPPED (pending `honestPushes`)"
     let pi := publicInput c.iv c.statement
     failed := (← report "(iii) the public input is the statement's digest"
       (if pi == c.publicInput then none
         else some s!"{pi.map showLimbs}, Rust {c.publicInput.map showLimbs}") 0) || failed
     if "--no-run" ∉ flags then
-      let (problem, time) ← timed fun _ => runGuest program c streams pi
-      failed := (← report "(ii) the interpreter runs main" problem time) || failed
+      -- while pending, the honest streams do not run the guest: the Rust's do
+      let run := if c.pcsStreamsPending then c.streams else streams
+      let (problem, time) ← timed fun _ => runGuest program c run pi
+      let what := if c.pcsStreamsPending then "(ii) the interpreter runs main on the Rust's streams \
+        (the honest ones SKIPPED)" else "(ii) the interpreter runs main"
+      failed := (← report what problem time) || failed
   return if failed then 1 else 0
