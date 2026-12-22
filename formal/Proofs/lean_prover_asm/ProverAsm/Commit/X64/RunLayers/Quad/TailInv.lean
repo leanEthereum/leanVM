@@ -477,9 +477,9 @@ theorem fresh_ld (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {s : Bool} {g 
       ⟨rfl, .inr ⟨3, by simp, rfl, by decide, by decide, p, len, hs, hsr 3 (by decide)⟩⟩]
 
 /-- **The rows' first halves' aliases**: each region's base is its row's word at lane `c`. -/
-theorem al_ld {B : Cut2} {s : Bool} {g : Nat → BitVec 64} {d : MachineData}
-    {i c : Nat} (hBrs : B.rs = rs13 ++ ldX s) (hL : LaneG a g s i c) (hch : ChunkG a g i c)
-    (hsrc : s = true → SrcG a g i c) :
+theorem al_ld {B : Cut2} {s s' : Bool} {g : Nat → BitVec 64} {d : MachineData}
+    {i c : Nat} (hBrs : B.rs = rs13 ++ ldX s) (hL : LaneG a g s' i c) (hs' : s = true → s' = true)
+    (hch : ChunkG a g i c) (hsrc : s = true → SrcG a g i c) :
     ∀ q ∈ ldY s, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have h0 : BitVec.ofInt 64 0 = 0#64 := by decide
   have hbase : ∀ j x, (ldX s)[j]? = some (x, 32) → (B.envAt k g d).base (13 + j) = g x :=
@@ -502,6 +502,7 @@ theorem al_ld {B : Cut2} {s : Bool} {g : Nat → BitVec 64} {d : MachineData}
     · exact (hblk 2 (by decide) _ h44 (hch 2 (by decide)).symm).trans (hbase 2 66 rfl).symm
     · exact (hblk 3 (by decide) _ h45 (hch 3 (by decide)).symm).trans (hbase 3 67 rfl).symm
   | true =>
+    obtain rfl := hs' rfl
     obtain ⟨p, len, hs, h46, -, h61, h62, h63, -⟩ := hL.src_true
     obtain ⟨p', len', hs', hsr⟩ := hsrc rfl
     rw [hs] at hs'
