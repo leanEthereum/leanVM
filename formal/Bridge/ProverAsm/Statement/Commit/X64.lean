@@ -474,19 +474,24 @@ def SinkJob.Steps (j : SinkJob) : Prop :=
       (∀ g, g ≠ f → ¬ j.Done d g → ¬ j.Done (j.eff f xs d) g) ∧
       ∀ k g n, g ≠ f → j.Fits k g n d → j.Fits k g n (j.eff f xs d)
 
+/-- No scratch lines: the sink neither reads nor regrows a worker's scratch. -/
+def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
+
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
-rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, it returns with
-memory `eff first xs` up to `Same`, but for its stack, the runtime's state kept for some `σ'` (`RtAt`) that keeps
-every live block and owns only what `σ` owned or was unmapped (it may allocate: the Merkle builder's
-`OnceLock`), and the callee-saved registers kept. A
-plain `Spec`, as the pool's `JobSpec`: the calls it panics on are outside its precondition. -/
+rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, the direction flag clear
+and RSP `8` modulo `16`, it either reaches a stop entry (a failed allocation's `handle_error`) or returns to the
+runtime at some `σ'` (`RtAt`) that keeps every live block and owns only what `σ` owned or was unmapped (it may
+allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to `Same` but for the pool's frame of
+a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and unmapped memory but for the blocks
+it allocated and keeps), and the callee-saved registers kept; as the pool's `JobSpec` asks of a claim. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop :=
-  ∀ σ k first xs, Spec sink.entry
+  ∀ σ k first xs, SpecOrStop sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
-      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false)
-    (fun m m' ↦ (∃ d, j.Same d (j.eff first xs m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧
-      (∃ σ', RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
+    (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
+        SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
+      RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
         Saved m m' ∧ m'.df = false)
 
 /-! ### Admissible over blocks -/
