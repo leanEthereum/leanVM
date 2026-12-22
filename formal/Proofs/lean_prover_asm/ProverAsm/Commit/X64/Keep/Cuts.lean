@@ -124,6 +124,17 @@ def labsF : List (Label × Nat) :=
 def fixedW : List Write :=
   [⟨1, 16, 4, .lit 0⟩, ⟨2, 0, 8, .label "malloc"⟩, ⟨3, 0, 8, .label "free"⟩, ⟨4, 0, 8, .label "memcpy"⟩]
 
+/-- From the windows' loop on (`cL`), the regions without `TOPOLOGY`, which the fragment reads only up to the
+plan: the frame and the GOT slots. `transform`'s dispatch may write memory `FragmentFrame` does not put
+`TOPOLOGY` apart from (the workers' scratches), and nothing after it reads `TOPOLOGY`. -/
+def rsL : List (Nat × Nat) := [(17, 2896), (19, 8), (20, 8), (21, 8)]
+
+/-- The label regions from `cL` on. -/
+def labsL : List (Label × Nat) := [(gotLabel "malloc", 1), (gotLabel "free", 2), (gotLabel "memcpy", 3)]
+
+/-- The GOT slots' words from `cL` on. -/
+def gotW : List Write := [⟨1, 0, 8, .label "malloc"⟩, ⟨2, 0, 8, .label "free"⟩, ⟨3, 0, 8, .label "memcpy"⟩]
+
 /-- The live-in frame words. -/
 def inW : List Write :=
   [⟨0, 144, 8, .var 22⟩, ⟨0, 928, 8, .var 27⟩, ⟨0, 1704, 8, .var 28⟩, ⟨0, 1840, 8, .var 23⟩,
@@ -258,23 +269,23 @@ def loopR : List (Reg64 × Sym) :=
 /-- **The windows' loop head** (`.LBB325_553`, 3539); `transform` returns to 3568. -/
 def cL : Cut2 where
   i := 3539
-  rs := rsF
+  rs := rsL
   regs := loopR
-  words := fixedW ++ inW ++ setupW ++ [builderW] ++ loopW
+  words := gotW ++ inW ++ setupW ++ [builderW] ++ loopW
   dirty := dirtyF
-  labels := labsF
-  ro := [1, 2, 3, 4]
+  labels := labsL
+  ro := [1, 2, 3]
   ret := 3568
 
 /-- **After `transform`** (3568), R15 the windows left after this one. -/
 def cT : Cut2 where
   i := 3568
-  rs := rsF
+  rs := rsL
   regs := loopR
-  words := fixedW ++ inW ++ setupW ++ [builderW] ++ loopW
+  words := gotW ++ inW ++ setupW ++ [builderW] ++ loopW
   dirty := dirtyF
-  labels := labsF
-  ro := [1, 2, 3, 4]
+  labels := labsL
+  ro := [1, 2, 3]
   ret := 3615
 
 /-- The plan `transform` returned, five words at `320 + 8` (`336` in the frame, ghosts 52 to 56): the
@@ -298,12 +309,12 @@ def doneR : List (Reg64 × Sym) :=
 /-- **After `free`** of the window (3615), the plan keeping nothing. -/
 def cF : Cut2 where
   i := 3615
-  rs := rsF
+  rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 304)]
-  words := fixedW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
   dirty := dirtyF
-  labels := labsF
-  ro := [1, 2, 3, 4]
+  labels := labsL
+  ro := [1, 2, 3]
   ret := 3631
 
 /-- The copies' tags `transform`'s result leaves at `1264` and `1296` after the loop. -/
@@ -312,35 +323,35 @@ def copyW : List Write := [⟨0, 1272, 8, .lit 2⟩, ⟨0, 1304, 8, .lit 0⟩]
 /-- **After `memcpy`** of the builder to `480` (3631), the plan keeping a buffer; `finish` returns to 3634. -/
 def cC : Cut2 where
   i := 3631
-  rs := rsF
+  rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 488)]
-  words := fixedW ++ inW ++ setupW ++ copyW ++ keptW
+  words := gotW ++ inW ++ setupW ++ copyW ++ keptW
   dirty := dirtyF
-  labels := labsF
-  ro := [1, 2, 3, 4]
+  labels := labsL
+  ro := [1, 2, 3]
   ret := 3634
 
 /-- **After `memcpy`**, the plan keeping nothing. -/
-def cC2 : Cut2 := { cC with words := fixedW ++ inW ++ setupW ++ copyW ++ nothingW }
+def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW }
 
 /-- The tree `finish` left at `240` (`248` in the frame): its nodes' buffer (ghost 57) and their count (ghost
 58). -/
 def treeW : List Write := [⟨0, 256, 8, .var 57⟩, ⟨0, 264, 8, .var 58⟩]
 
-/-- **After `finish`** (3634), the plan keeping a buffer: region 5 the tree's last node, the root (32 bytes at
+/-- **After `finish`** (3634), the plan keeping a buffer: region 4 the tree's last node, the root (32 bytes at
 ghost 59, `nodes + 32 · (count − 1)`). -/
 def cX : Cut2 where
   i := 3634
-  rs := rsF ++ [(59, 32)]
+  rs := rsL ++ [(59, 32)]
   regs := doneR
-  words := fixedW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
+  words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
   dirty := dirtyF
-  labels := labsF
-  ro := [1, 2, 3, 4, 5]
-  aliases := [(.bin .add .W64 (.var 57) (.bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)), 5, 0)]
+  labels := labsL
+  ro := [1, 2, 3, 4]
+  aliases := [(.bin .add .W64 (.var 57) (.bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)), 4, 0)]
 
 /-- **After `finish`**, the plan keeping nothing. -/
-def cX2 : Cut2 := { cX with words := fixedW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
+def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
 
 /-- The state after a division `step_div` steps over: RAX and RDX the variables `a` and `a + 1` (the quotient
 and the remainder), the flags unknown. -/
