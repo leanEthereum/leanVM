@@ -20,7 +20,7 @@ import LeanVM.Guest.Data.ValNames.pcs_open
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode
 
 @[expose] public section
 
@@ -63,15 +63,27 @@ def lkLoops : List (FnId × ℕ) :=
   [(fn_idx% «pcs_open_loop0», streamCap), (fn_idx% «pcs_level__L1_L6», streamCap),
     (fn_idx% «pcs_level__L0_L5», streamCap), (fn_idx% «pcs_final», streamCap)]
 
-/-- A contract with no set of its own and the stream `h` header hops above its frame (`SemC.lk`). -/
-def streamSem (np nr h : ℕ) : SemC :=
-  ⟨np, nr, fun _ _ _ ↦ False, fun _ _ _ ↦ False, some (h, streamCell, streamCap)⟩
+/-- A contract with no entry set, the return set `post`, and the stream `h` header hops above its frame
+(`SemC.lk`). -/
+def streamSem (np nr h : ℕ) (post : Reader → List E → K → Prop) : SemC :=
+  ⟨np, nr, fun _ _ _ ↦ False, post, some (h, streamCell, streamCap)⟩
 
-/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked. `pcs_open` calls the loop, level `0` and the
-final level, one hop above them; the loop calls the levels between, two hops below `pcs_open`. -/
+/-- The contract of the levels' loop, `pcs_open_loop0`: one hop below `pcs_open`. -/
+def streamLoopSem : SemC := streamSem 6 0 1 fun _ _ _ ↦ False
+
+/-- The contract of level `0`, `pcs_level__L1_L6`: one hop below `pcs_open`. -/
+def streamFirstSem : SemC := streamSem 4 0 1 fun _ _ _ ↦ False
+
+/-- The contract of the levels between, `pcs_level__L0_L5`: one hop below the loop, two below `pcs_open`. -/
+def streamLevelSem : SemC := streamSem 4 0 2 fun _ _ _ ↦ False
+
+/-- The contract of the final level, `pcs_final`: one hop below `pcs_open`. -/
+def streamFinalSem : SemC := streamSem 5 2 1 fun _ _ _ ↦ False
+
+/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked. -/
 def sems : List (FnId × SemC) :=
-  [(fn_idx% «pcs_open_loop0», streamSem 6 0 1), (fn_idx% «pcs_level__L1_L6», streamSem 4 0 1),
-    (fn_idx% «pcs_level__L0_L5», streamSem 4 0 2), (fn_idx% «pcs_final», streamSem 5 2 1)]
+  [(fn_idx% «pcs_open_loop0», streamLoopSem), (fn_idx% «pcs_level__L1_L6», streamFirstSem),
+    (fn_idx% «pcs_level__L0_L5», streamLevelSem), (fn_idx% «pcs_final», streamFinalSem)]
 
 /-- **Their obligations are proved by hand** (`CoreMode.semB`), and `pcs_open`'s, which calls them: no run exempt
 but the linked stream's. -/

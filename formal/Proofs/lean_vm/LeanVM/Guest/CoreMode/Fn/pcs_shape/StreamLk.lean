@@ -100,9 +100,9 @@ theorem callee_mem {σ : Val} {body : List Stmt} {pre es : List Ev} {vs : List V
 
 /-- **A function with a link that calls none**: `LkFnOk` from its row, its link and its family's residuals at
 each honest instance. -/
-theorem level_lk {f : FnId} {np nr h : ℕ} {fam : Fn → ℕ → CRes → Bool} {fn : Fn}
+theorem level_lk {f : FnId} {S : SemC} {h : ℕ} {fam : Fn → ℕ → CRes → Bool} {fn : Fn}
     (hfn : coreProgram.find? f = some fn) (hloop : FnReg.lkLoops.lookup f = some streamCap)
-    (hsem : FnReg.semOf f = some (streamSem np nr (h + 1)))
+    (hsem : FnReg.semOf f = some S) (hlk : S.lk = some (h + 1, streamCell, streamCap))
     (hcal : ∀ g ∈ Stmt.blockCallees fn.body, lkSemBits.testBit g = false)
     (hfam : ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node f σ bufs kids → r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 →
@@ -115,7 +115,7 @@ theorem level_lk {f : FnId} {np nr h : ℕ} {fam : Fn → ℕ → CRes → Bool}
   refine ⟨M, fun L hL ↦ ?_, fun hn ↦ ?_, fun σ' hag ↦ ⟨fun v _ hv x hx ↦ hres σ' v hag hv x hx,
     fun _ _ _ t g _ _ pre args rets es vs S p hw hS hp ↦ ?_⟩⟩
   · obtain rfl : streamCap = L := Option.some.inj (hloop.symm.trans hL)
-    exact ⟨_, h + 1, streamCell, hsem, rfl, Nat.succ_ne_zero h, hM⟩
+    exact ⟨_, h + 1, streamCell, hsem, hlk, Nat.succ_ne_zero h, hM⟩
   · cases hloop.symm.trans hn
   · rw [lkSem_none (by rw [← hsm]; exact hS) (hcal g (callee_mem hw))] at hp
     cases hp
@@ -131,7 +131,7 @@ theorem loop_lk (hS : ShapeSound) : LkFnOk (fn_idx% «pcs_open_loop0», fun _ _ 
   refine ⟨M, fun L hL ↦ ?_, fun hn ↦ ?_, fun σ' hag ↦ ⟨fun v _ _ x hx ↦ (Bool.false_ne_true hx).elim,
     fun _ _ hself t g _ hne pre args rets es vs S p hw hS hp ↦ ?_⟩⟩
   · obtain rfl : streamCap = L := Option.some.inj (lk_loops.1.symm.trans hL)
-    exact ⟨_, 1, streamCell, sem_entry (e := (_, streamSem 6 0 1)) (by simp [sems]), rfl, Nat.one_ne_zero, hM⟩
+    exact ⟨_, 1, streamCell, sem_entry (e := (_, streamLoopSem)) (by simp [sems]), rfl, Nat.one_ne_zero, hM⟩
   · cases lk_loops.1.symm.trans hn
   · have hS' : FnReg.semOf g = some S := by rw [← hsm]; exact hS
     rw [hfn] at hw
@@ -140,8 +140,8 @@ theorem loop_lk (hS : ShapeSound) : LkFnOk (fn_idx% «pcs_open_loop0», fun _ _ 
       cases hp
     · exact absurd (Program.id_of_find? hfind).symm hne
     · -- the level between: two hops, the loop's word
-      obtain rfl : streamSem 4 0 2 = S :=
-        Option.some.inj ((sem_entry (e := (_, streamSem 4 0 2)) (by simp [sems])).symm.trans hS')
+      obtain rfl : streamLevelSem = S :=
+        Option.some.inj ((sem_entry (e := (_, streamLevelSem)) (by simp [sems])).symm.trans hS')
       obtain rfl : (2, streamCell, streamCap) = p := Option.some.inj hp
       refine ⟨1, rfl, fun M' hM' j hj ↦ Or.inl (Or.inl ?_)⟩
       obtain rfl : M' = M := LkAt.unique hM' hM
@@ -171,14 +171,14 @@ theorem open_lk : LkFnOk (fn_idx% «pcs_open», fun _ _ _ ↦ false) := by
       obtain ⟨Sn, hSn⟩ := open_hint_pre hw hlinked
       have hp1 : p = (1, streamCell, streamCap) := by
         rcases hg with rfl | rfl | rfl
-        · obtain rfl : streamSem 6 0 1 = S :=
-            Option.some.inj ((sem_entry (e := (_, streamSem 6 0 1)) (by simp [sems])).symm.trans hS')
+        · obtain rfl : streamLoopSem = S :=
+            Option.some.inj ((sem_entry (e := (_, streamLoopSem)) (by simp [sems])).symm.trans hS')
           exact (Option.some.inj hp).symm
-        · obtain rfl : streamSem 4 0 1 = S :=
-            Option.some.inj ((sem_entry (e := (_, streamSem 4 0 1)) (by simp [sems])).symm.trans hS')
+        · obtain rfl : streamFirstSem = S :=
+            Option.some.inj ((sem_entry (e := (_, streamFirstSem)) (by simp [sems])).symm.trans hS')
           exact (Option.some.inj hp).symm
-        · obtain rfl : streamSem 5 2 1 = S :=
-            Option.some.inj ((sem_entry (e := (_, streamSem 5 2 1)) (by simp [sems])).symm.trans hS')
+        · obtain rfl : streamFinalSem = S :=
+            Option.some.inj ((sem_entry (e := (_, streamFinalSem)) (by simp [sems])).symm.trans hS')
           exact (Option.some.inj hp).symm
       subst hp1
       refine ⟨0, rfl, fun M' hM' j hj ↦ Or.inl (Or.inr ⟨_, hSn, ?_⟩)⟩
@@ -196,17 +196,17 @@ theorem streamLk_ok (hS : ShapeSound) : ∀ c ∈ lkFams, LkFnOk c := by
     List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl
   · refine level_lk (h := 0) (find% «pcs_level__L1_L6») lk_loops.2.1
-      (sem_entry (e := (_, streamSem 4 0 1)) (by simp [sems])) lk_callees.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
+      (sem_entry (e := (_, streamFirstSem)) (by simp [sems])) rfl lk_callees.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
     obtain ⟨M, hlk, hf⟩ := level1_fam hS hr hI ht
     exact ⟨M, lkAt_link1 hhd hlk, fun σ' v hag hv x hx ↦
       hf σ' v hag hv x (by simpa only [rows_levels.1] using hx)⟩
   · refine level_lk (h := 1) (find% «pcs_level__L0_L5») lk_loops.2.2.1
-      (sem_entry (e := (_, streamSem 4 0 2)) (by simp [sems])) lk_callees.2.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
+      (sem_entry (e := (_, streamLevelSem)) (by simp [sems])) rfl lk_callees.2.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
     obtain ⟨M, hlk, hf⟩ := level0_fam hS hr hI ht
     exact ⟨M, lkAt_link2 hhd hlk, fun σ' v hag hv x hx ↦
       hf σ' v hag hv x (by simpa only [rows_levels.2.1] using hx)⟩
   · refine level_lk (h := 0) (find% «pcs_final») lk_loops.2.2.2.1
-      (sem_entry (e := (_, streamSem 5 2 1)) (by simp [sems])) lk_callees.2.2.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
+      (sem_entry (e := (_, streamFinalSem)) (by simp [sems])) rfl lk_callees.2.2.1 fun hr I hI σ bufs kids ht hhd ↦ ?_
     obtain ⟨M, hlk, hf⟩ := final_fam hS hr hI ht
     exact ⟨M, lkAt_link1 hhd hlk, fun σ' v hag hv x hx ↦
       hf σ' v hag hv x (by simpa only [rows_levels.2.2] using hx)⟩

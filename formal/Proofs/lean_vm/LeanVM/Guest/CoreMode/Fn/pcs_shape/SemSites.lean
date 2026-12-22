@@ -18,8 +18,7 @@ call's. `semSiteB known` checks one call site: its callee has no contract in the
 `known` with the site's argument and return counts. Checked on the body (`sitesXB`, decided by the kernel), it gives
 those counts at every call of a returning path (`site_known`). `semF_sites` assembles `SemF` from it: the own
 contract's counts from the parameters and the `ret` statements, the sets a contract asks written (`call`, `tail`,
-`ret`) and the runs exempt at entry as given, none exempt at return. `semF_quiet` is its case where no contract in
-sight asks anything written and no run is exempt.
+`ret`) and the runs exempt at entry as given, none exempt at return.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -92,24 +91,6 @@ theorem semF_sites {Cf : CFun} {rd : Reader} {σ : Val} {known : List (FnId × �
   ret := hret
   xpre := hxpre
   xpost _ _ _ q hq := by rw [hxpost] at hq; cases hq
-
-/-- **The obligations where no contract in sight asks anything written**: `semF_sites` for a body whose callees'
-contracts have no entry set (`hknown`), the own contract no set at all (`hown`). -/
-theorem semF_quiet {Cf : CFun} {rd : Reader} {σ : Val} {known : List (FnId × ℕ × ℕ)}
-    (hsm : Cf.sm = FnReg.semOf) (hsites : EndExec.sitesXB (semSiteB known) Cf.fn.body = true)
-    (hknown : ∀ k ∈ known, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 ∧
-      ∀ rd ws y, ¬ S.pre rd ws y)
-    (hown : ∀ S, FnReg.semOf Cf.fn.id = some S → S.np = Cf.fn.params.length ∧
-      stmtsAll (retIs S.nr) Cf.fn.body = true ∧ (∀ rd ws y, ¬ S.pre rd ws y) ∧ ∀ rd ws y, ¬ S.post rd ws y)
-    (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
-  refine semF_sites hsm hsites (fun k hk S hS ↦ ⟨(hknown k hk S hS).1, (hknown k hk S hS).2.1⟩)
-    (fun S hS ↦ ⟨(hown S hS).1, (hown S hS).2.1⟩) (fun g _ pre args rets es vs S hw hS y hy ↦ ?_)
-    (fun pre args es vs S _ hS y hy ↦ ?_) (fun es vs S _ hS y hy ↦ ?_)
-    (fun q hq ↦ by rw [hxpre] at hq; cases hq) hxpost
-  · have hS' : FnReg.semOf g = some S := by rw [← hsm]; exact hS
-    exact ((hknown _ (site_known hsites hw hS') S hS').2.2 _ _ _ hy).elim
-  · exact ((hown S (by rw [← hsm]; exact hS)).2.2.1 _ _ _ hy).elim
-  · exact ((hown S (by rw [← hsm]; exact hS)).2.2.2 _ _ _ hy).elim
 
 end
 
