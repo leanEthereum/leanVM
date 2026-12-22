@@ -120,6 +120,17 @@ def ReadySteps {L : Type} (Ready : Claim → DataMem → Prop)
     (steps : Claim → List (DataMem × L → DataMem × L)) : Prop :=
   ∀ c c', RangesApart c c' → ∀ f ∈ steps c', ∀ d l, Ready c d → Ready c (f (d, l)).1
 
+/-- The job's invariant holds of every memory that `Same` relates to one where it holds: in the
+concurrent run a claim starts from memory that is only `Same` as the sequential run's (the
+allocator put the blocks elsewhere). -/
+def InvSame (Same : DataMem → DataMem → Prop) (Inv : DataMem → Prop) : Prop :=
+  ∀ d d', Same d d' → Inv d → Inv d'
+
+/-- A claim's readiness holds of every memory that `Same` relates to one where it holds, as
+`InvSame`. -/
+def ReadySame (Same : DataMem → DataMem → Prop) (Ready : Claim → DataMem → Prop) : Prop :=
+  ∀ c d d', Same d d' → Ready c d → Ready c d'
+
 /-- **Equal up to the allocator's choice of blocks.** `Same d d'` says that `d'` is `d` with the
 heap blocks that the allocator handed out during the dispatch moved by a bijection, and every
 pointer to them renamed; which words are pointers is the job's layout, so the job supplies `Same`.
@@ -239,19 +250,21 @@ def DrainPost (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → Dat
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with an effect up to a renaming of the blocks it allocates, confined to footprints that the
-invariant does not read and that keep each other claim's readiness, free of data races between
-concurrent claims but for atomic words, whose concurrent claims commute up to that renaming, and
-whose thread-local memory `Free` neither the invariant, the readiness nor the claims' other writes
-depend on, `drain`, entered with memory meeting the invariant and every claim's readiness and its
-own stack and return address apart from the job's bytes, meets `DrainPre` and `DrainPost`. -/
+invariant does not read and that keep each other claim's readiness, with an invariant and a
+readiness that the renaming keeps, free of data races between concurrent claims but for atomic
+words, whose concurrent claims commute up to that renaming, and whose thread-local memory `Free`
+neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
+memory meeting the invariant and every claim's readiness and its own stack and return address
+apart from the job's bytes, meets `DrainPre` and `DrainPost`. -/
 def DrainSpecRaceFree [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop),
     UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
-      Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → FreeFrame eff Inv Ready Free →
-      RaceFree W R A → AtomicWords A → CommuteUpTo Same eff →
+      Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
+      CommuteUpTo Same eff →
       Spec (label drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
@@ -272,10 +285,10 @@ def DrainPostAnyOrder (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with an effect up to a renaming of the blocks it allocates, confined to footprints that the
-invariant does not read, whose steps keep each other claim's readiness, whose claims interleave
-only at their atomic accesses to the aligned 8-byte words `L`, and whose interleavings from the
-states `Pre` are linearizable (`Linearizable`: each is, up to the renaming, the run of whole claims
-in some order), and whose thread-local memory `Free` neither the invariant, the readiness nor the
+invariant does not read, whose steps keep each other claim's readiness, with an invariant and a
+readiness that the renaming keeps, whose claims interleave only at their atomic accesses to the
+aligned 8-byte words `L`, and whose interleavings from the states `Pre` are linearizable
+(`Linearizable`: each is, up to the renaming, the run of whole claims in some order), and whose thread-local memory `Free` neither the invariant, the readiness nor the
 claims' other writes depend on, `drain`, entered with memory in `Pre`, meeting the invariant and
 every claim's readiness, and its own stack and return address apart from the job's bytes, meets
 `DrainPre` and `DrainPostAnyOrder`.
@@ -297,8 +310,8 @@ def DrainSpecLinearizable [Host] (S : Nat) (cell : BitVec 64) : Prop :=
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop),
     UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
-      Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps →
-      FreeFrame eff Inv Ready Free →
+      Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
       Spec (label drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧

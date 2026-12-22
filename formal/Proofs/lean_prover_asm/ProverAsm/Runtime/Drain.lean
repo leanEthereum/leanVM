@@ -45,6 +45,15 @@ theorem readySteps_true {L : Type} (steps : Claim → List (DataMem × L → Dat
     ReadySteps (fun _ _ ↦ True) steps :=
   fun _ _ _ _ _ _ _ _ ↦ trivial
 
+/-- Equality keeps every invariant and every readiness. -/
+theorem invSame_eq (Inv : DataMem → Prop) : InvSame Eq Inv := fun _ _ h hi ↦ h ▸ hi
+
+theorem readySame_eq (Ready : Claim → DataMem → Prop) : ReadySame Eq Ready :=
+  fun _ _ _ h hr ↦ h ▸ hr
+
+theorem readySame_true (Same : DataMem → DataMem → Prop) : ReadySame Same (fun _ _ ↦ True) :=
+  fun _ _ _ _ _ ↦ trivial
+
 theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
     AllReady T job c (fun _ _ ↦ True) d :=
   fun _ _ _ ↦ trivial

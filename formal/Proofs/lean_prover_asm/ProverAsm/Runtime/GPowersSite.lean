@@ -303,7 +303,8 @@ theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
   have he := gPowers_commute gw hb hcell
   intro m hP
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
-    (gPowers_invFrame data e v base n) (readyFrame_true _) (freeFrame_none _ _ _)
+    (gPowers_invFrame data e v base n) (readyFrame_true _) (invSame_eq _)
+    (readySame_eq _) (freeFrame_none _ _ _)
     (gPowers_raceFree base n) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
