@@ -662,11 +662,37 @@ def grow(g, prods, node):
                                 changed = True
 
 
-def candidates(prods, rank, x4, atoms=False):
+def karatsuba_products(recs):
+    """The distinct products (operand pairs) of an `F192x4` product's `vpclmulqdq`s `recs` (pair, immediate), and
+    for one past the sixth the index of the one it repeats: the high halves' product (`$17`) may read another input
+    than the low halves' (`$0`) for a factor, `160(%rsp)` for `%ymm12`, which then holds the same value."""
+    def has(ps, p):
+        return p in ps or p[::-1] in ps
+    prods = []
+    for p, _ in recs:
+        if not has(prods, p):
+            prods.append(p)
+    if len(prods) == 6:
+        return prods, {}
+    lo, hi = [], []
+    for p, imm_ in recs:
+        ps = lo if imm_ == 0 else hi
+        if not has(ps, p):
+            ps.append(p)
+    u_lo = [p for p in lo if not has(hi, p)]
+    u_hi = [p for p in hi if not has(lo, p)]
+    if len(lo) != 6 or len(hi) != 6 or len(u_lo) != 1 or len(u_hi) != 1:
+        raise Unhandled(f"{len(prods)} distinct products, not six")
+    return lo + u_hi, {6: lo.index(u_lo[0])}
+
+
+def candidates(prods, rank, x4, atoms=False, same=None):
     """The assignments of a coefficient mask to each variable, for which the products are Karatsuba's, and the
     side (0 for `a`, 1 for `b`) of each variable; the side of the first product's first operand is 0. With `atoms`,
     the forms are (mask, atoms): a variable the products leave free is an atom, a value of its own, and the others
-    add the atoms of their sums (a factor's coefficient read as the `xor` of two inputs)."""
+    add the atoms of their sums (a factor's coefficient read as the `xor` of two inputs). A product past the sixth
+    repeats the one `same` gives (`karatsuba_products`)."""
+    same = same or {}
     keys = sorted({v for x, y in prods for v in x | y}, key=lambda v: rank.get(v, len(rank)))
     idx = {v: i for i, v in enumerate(keys)}
 
@@ -696,7 +722,8 @@ def candidates(prods, rank, x4, atoms=False):
         sides.append({v: sd[node(v)] for v in keys})
     n = len(keys)
     sols = []
-    for perm in itertools.permutations(MASKS):
+    for perm6 in itertools.permutations(MASKS):
+        perm = [perm6[same.get(i, i)] for i in range(len(prods))]
         if atoms:
             planes = []
             for bit in range(3):
@@ -773,21 +800,25 @@ def analyse_site(site, consts, rng):
     m = Machine(sym, consts)
     m.run(site.body)
     tables = find_tables(sym, consts, x4)
-    prods = []
-    for x, y, _ in sym.products:
+    prods, recs = [], []
+    for x, y, imm_ in sym.products:
         if x is None or y is None:
             raise Unhandled("a product of a computed value")
         if any(a[0] in ("imm", "rip") for a in x | y) or not x or not y:
             raise Unhandled("constant operand")
         pair = (frozenset(varkey(a, x4) for a in x), frozenset(varkey(a, x4) for a in y))
+        recs.append((pair, imm_))
         if pair not in prods and pair[::-1] not in prods:
             prods.append(pair)
-    if len(prods) != 6:
+    same = {}
+    if x4:
+        prods, same = karatsuba_products(recs)
+    elif len(prods) != 6:
         raise Unhandled(f"{len(prods)} distinct products, not six")
     for kx, ky in prods:
         if any(v[0] == "in" and v[1] == "v" and ("v", v[2]) in tables for v in kx | ky):
             raise Unhandled("a table is a product operand")
-    sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))}, x4)
+    sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))}, x4, same=same)
     if x4 and (len(m.stores) < 3 or any(st[1] != 4 for st in m.stores)):
         raise Unhandled("fewer than three stores")
     if any(key == ("rsp", None, 1) and disp < off + 8 * n and off < disp + m.loads[(key, disp)] and ls > ss
@@ -1362,24 +1393,23 @@ def analyse_pair(site, consts, rng, line_root):
     if len([t for t in tables if t[0] == "rip"]) > 1:
         raise Unhandled("two tables")
     groups = []
+    sames = []
     for root in site.roots:
-        prods = []
-        for (x, y, _), st in zip(sym.products, steps):
+        recs = []
+        for (x, y, imm_), st in zip(sym.products, steps):
             if line_root.get(site.body[st][0]) != root:
                 continue
             if x is None or y is None:
                 raise Unhandled("a product of a computed value")
             if any(a[0] in ("imm", "rip") for a in x | y) or not x or not y:
                 raise Unhandled("constant operand")
-            pair = (frozenset(varkey(a, True) for a in x), frozenset(varkey(a, True) for a in y))
-            if pair not in prods and pair[::-1] not in prods:
-                prods.append(pair)
-        if len(prods) != 6:
-            raise Unhandled(f"{len(prods)} distinct products, not six")
+            recs.append(((frozenset(varkey(a, True) for a in x), frozenset(varkey(a, True) for a in y)), imm_))
+        prods, same = karatsuba_products(recs)
         for kx, ky in prods:
             if any(v[0] == "in" and v[1] == "v" and ("v", v[2]) in tables for v in kx | ky):
                 raise Unhandled("a table is a product operand")
         groups.append(prods)
+        sames.append(same)
     # The products may share a factor (`a * b` and `c * b`): a variable both read is one side of both.
     vs = [set().union(*[x | y for x, y in ps]) for ps in groups]
     shared = vs[0] & vs[1]
@@ -1408,13 +1438,13 @@ def analyse_pair(site, consts, rng, line_root):
     for *_, v in first:
         rank.setdefault(v, len(rank))
     cands = []
-    for ps in groups:
+    for ps, same in zip(groups, sames):
         try:
-            plain = candidates(ps, {v: i for i, v in enumerate(livein_vars(m, True))}, True)
+            plain = candidates(ps, {v: i for i, v in enumerate(livein_vars(m, True))}, True, same=same)
         except Unhandled:
             plain = ([], None)
         try:
-            atoms = candidates(ps, rank, True, atoms=True)
+            atoms = candidates(ps, rank, True, atoms=True, same=same)
         except Unhandled:
             atoms = ([], None)
         if not plain[0] and not atoms[0]:
