@@ -56,7 +56,7 @@ structure MergeRel (p : Prediction Arg) (bs : List Nat) (gs : List SegOut) (c : 
   counts : m.1.counts = t.1.counts
   reads : m.1.unwrittenReads = t.1.unwrittenReads
   linksIn : ∀ x y, y ∈ m.1.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
-  linksSelf : ∀ x, x ∈ m.1.links x → ∃ z, z ∈ t.1.links x
+  linksSelf : ∀ x, x ∈ m.1.links x → (t.1.cells x).state = .linked
   linksSelfOut : ∀ x, x ∈ t.1.links x → ∃ z, z ∈ m.1.links x
   linksOut : ∀ x y, y ∈ t.1.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m.1.links a) x y
   pages : t.1.used ≤ t.1.pages * Execute.page → m.1.used ≤ m.1.pages * Execute.page
@@ -93,7 +93,8 @@ theorem segInit_zero (s : WalkState T) (p : Prediction Arg) (bs : List Nat) :
 theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p : Prediction Arg}
     {n : Nat} {gs : List SegOut} (hq : prep (execDriver plan) threads s (.ready p n v))
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
-      (dispatchStart plan v p n) (some (s', gs))) :
+      (dispatchStart plan v p n) (some (s', gs)))
+    (hself : ∀ x, x ∈ v.1.links x → (v.1.cells x).state = .linked) :
     MergeInv plan threads v p n gs 0 s' v := by
   refine ⟨s, s', hq, hr, ?_⟩
   obtain ⟨hrun, hoff, -⟩ := runSegs_get hr
@@ -122,7 +123,7 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
       counts := hcounts
       reads := hreads
       linksIn := fun x y hy _ ↦ .single (hlinks ▸ hy)
-      linksSelf := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
+      linksSelf := fun x hx ↦ hself x (hlinks ▸ hx)
       linksSelfOut := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
       linksOut := fun x y hy ↦ .single (hlinks ▸ hy)
       pages := fun h ↦ by

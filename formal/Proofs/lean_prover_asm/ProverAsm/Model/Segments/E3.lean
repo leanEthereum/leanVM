@@ -435,6 +435,13 @@ theorem recRel_of_models {rm : Mem T} {σ : Exec.Mem} {s : Abs} (hr : MemRel rm 
     · exact .refl
     · exact hr.conn x y k hk hyk (by rw [← Exec.Mem.get_of_clsOf hk]; exact hnone x hx)
 
+/-- A cell in a class without a value is linked. -/
+theorem MemRel.linked_of_cls {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {x i : Nat}
+    (hi : sm.clsOf x = some i) (hv : (sm.vals[i]?).join = none) :
+    (rm.cells x).state = .linked := by
+  rw [h.state, Execute.sstate_of_get_none (by rw [Exec.Mem.get_of_clsOf hi, hv]), hi]
+  rfl
+
 /-- `B` holds what `A` does on the cells `X`: values, and the components and links of cells
 without a value. -/
 structure Covers (A B : Abs) (X : Nat → Prop) : Prop where
@@ -757,13 +764,15 @@ merge's view (E2) and the prediction:
   events), and `Sub s R`;
 - `hR0e`, `hR0v`, `hE2`: the merge's record starts from `mergeMem0'` (E2), and the replay's
   result is `R`'s outside the later segments (`RecRel`) and leaves the later segments alone;
-- the frame of the cells: which cells links and events reach, own and held cells, the dispatch
-  start's later cells unseen. -/
+  `hm1Linked`: a linked cell of the replay's result has a link;
+- the frame of the cells: which cells events and the overlay reach (`E3Links.lean`), own and held
+  cells (a held cell enters the agreement only where predicted written), the dispatch start's
+  later cells not linked (so no link of `t` or `m` reaches them, from `MemRel` on `t`). -/
 theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut} {c : Nat}
     {s0 s' m t si si' t' m' : WalkState T} {g : SegOut} {last : Bool} {ctx : SegCtx T}
     -- the invariant at segment `c`
-    (hrel : MergeRel p bs gs c s0 s' m t) (htc : t.1.Clean)
-    (htpages : t.1.used ≤ t.1.pages * Execute.page) (hclen : c + 1 < bs.length)
+    (hrel : MergeRel p bs gs c s0 s' m t) (htc : t.1.Clean) {σt : Exec.Mem}
+    (hσt : MemRel t.1 σt) (hclen : c + 1 < bs.length)
     (hgc : gs[c]? = some g)
     -- segment `c`'s run (`runSegs_get`)
     (hoff : MemOff (Later p bs (c + 1)) si'.1 s'.1)
@@ -783,6 +792,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       (∀ k j, g.2.1.ownIn k = true → g.2.1.ownIn j = true → j ∈ g.2.1.links k → Refl s k j) ∧
       (∀ c v, Event.put c v ∈ ctx.E → s.Has c v) ∧
       (∀ a b, Event.link a b ∈ ctx.E → Refl s a b))
+    (htLinked0 : ∀ x, (t.1.cells x).state = .linked → ∃ z, z ∈ t.1.links x)
     (htLinked : ∀ x, (t'.1.cells x).state = .linked → ∃ z, z ∈ t'.1.links x)
     -- the merge (E2)
     (hm : segMerge m g p (bs.getD (c + 1) 0) last = some m')
@@ -802,22 +812,26 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     (hheldS : ∀ k, mergeSkip g.2.1 last k = true → SegCells p bs (c + 1) k)
     (hSegL : c + 1 + 1 < bs.length → ∀ k, SegCells p bs (c + 1) k → Later p bs (c + 1) k)
     (hpredLinked : ∀ k, (predCell p (bs.getD (c + 1) 0) k).state ≠ .linked)
-    (hheldW : ∀ k, mergeSkip g.2.1 last k = true → (m.1.cells k).state = .written →
-      (t'.1.cells k).state = .written ∧ (t'.1.cells k).word = (m.1.cells k).word)
+    (hheldM : ∀ k, mergeSkip g.2.1 last k = true →
+      (predCell p (bs.getD (c + 1) 0) k).state = .written → (m.1.cells k).state = .written →
+      (m.1.cells k).word = (predCell p (bs.getD (c + 1) 0) k).word)
     (hheldInit : ∀ k o, mergeSkip g.2.1 last k = true → g.2.1.overlay k = some o → o.init = 0)
-    (hmLinks : ∀ a b, b ∈ m.1.links a → ¬ Later p bs (c + 1) a ∧ ¬ Later p bs (c + 1) b)
-    (htLinks : ∀ a b, b ∈ t.1.links a → ¬ Later p bs (c + 1) a ∧ ¬ Later p bs (c + 1) b)
-    (htLinks' : ∀ a b, b ∈ t'.1.links a → ¬ Later p bs (c + 1) a)
     (hlinkG : ∀ a b, Event.link a b ∈ ctx.E →
-      (¬ Later p bs (c + 1) a ∨ mergeSkip g.2.1 last a = true) ∧
-      (¬ Later p bs (c + 1) b ∨ mergeSkip g.2.1 last b = true))
+      (¬ Later p bs (c + 1) a ∨ (mergeSkip g.2.1 last a = true ∧
+        (predCell p (bs.getD (c + 1) 0) a).state = .written)) ∧
+      (¬ Later p bs (c + 1) b ∨ (mergeSkip g.2.1 last b = true ∧
+        (predCell p (bs.getD (c + 1) 0) b).state = .written)))
     (hovG : ∀ k o, g.2.1.overlay k = some o →
       ¬ Later p bs (c + 1) k ∨ mergeSkip g.2.1 last k = true)
-    (hs0 : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k →
+    (hs0L : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k → (s0.1.cells k).state ≠ .linked)
+    (hs0H : ∀ k, mergeSkip g.2.1 last k = true →
       (s0.1.cells k).state = .unwritten ∧ (s0.1.cells k).count = 0)
-    (hinit : ∀ k, SegCells p bs (c + 1) k → (segInit s0 p bs (c + 1)).1.1.cells k =
+    (hinit : c + 1 + 1 < bs.length → ∀ k, SegCells p bs (c + 1) k →
+      (segInit s0 p bs (c + 1)).1.1.cells k =
       if mergeSkip g.2.1 last k = true then predCell p (bs.getD (c + 1) 0) k else s0.1.cells k)
-    (hlinksSelfOut : ∀ x, x ∈ t'.1.links x → ∃ z, z ∈ m'.1.links x) :
+    (hm1Linked : ∀ m1, g.2.1.events.toList.foldlM (replay (mergeSkip g.2.1 last))
+        (mergeMem0 m.1 g.2.1) = some m1 →
+      ∀ x, ¬ Later p bs (c + 1) x → (m1.cells x).state = .linked → ∃ z, z ∈ m1.links x) :
     MergeRel p bs gs (c + 1) s0 s' m' t' := by
   obtain ⟨m1, hrep, -, hstart, -, hnext, hle, rfl⟩ := segMerge_some hm
   obtain ⟨hrec1, hm1L, hm1links, hm1used⟩ := hE2 m1 hrep
@@ -841,6 +855,27 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     rcases Nat.eq_or_lt_of_le hj with rfl | hj
     · rw [hargsOwn k hkj] at ho; cases ho
     · exact hk ⟨j, hj, hj', hkj⟩
+  -- No link of `t` or `m` touches a later cell: those are the dispatch start's in `t`, not
+  -- linked, and a link joins linked cells.
+  have hLc : ∀ k, L k → ¬ SegCells p bs c k := fun k hk h ↦ hownL k (hargsOwn k h) hk
+  have htNL : ∀ k, L k → (t.1.cells k).state ≠ .linked := fun k hk ↦ by
+    rw [hrel.cellsAfter k hk (hLc k hk)]; exact hs0L k hk (hLc k hk)
+  have htLinks : ∀ a b, b ∈ t.1.links a → ¬ L a ∧ ¬ L b := by
+    intro a b h
+    obtain ⟨⟨i, hi, hv⟩, hba⟩ := hσt.links a b h
+    exact ⟨fun ha ↦ htNL a ha (MemRel.linked_of_cls hσt hi hv),
+      fun hb ↦ htNL b hb (MemRel.linked_of_cls hσt (hba.trans hi) hv)⟩
+  have hmLinks : ∀ a b, b ∈ m.1.links a → ¬ L a ∧ ¬ L b := by
+    intro a b h
+    by_cases hab : a = b
+    · subst hab
+      have := hrel.linksSelf a h
+      exact ⟨fun ha ↦ htNL a ha this, fun ha ↦ htNL a ha this⟩
+    · have ht := hrel.linksIn a b h hab
+      clear h hab
+      induction ht with
+      | single h => exact htLinks _ _ h
+      | tail _ h ih => exact ⟨ih.1, (htLinks _ _ h).2⟩
   -- **The merge's record and the serial one agree outside the later segments.**
   have hRe : R = (ctx.view.record []).addAll (eventOps ctx.E) :=
     ctx.view.record_eq ctx.E (List.prefix_refl _)
@@ -878,7 +913,24 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     · exact .inl h
     · exact .inr (.inl (hlinkOp a b h))
     · exact .inr (.inr (hlinkOp b a h))
-  have hiso : ∀ a b, R.edge a b → (¬ L a ∨ H a) ∧ (¬ L b ∨ H b) := by
+  have hHlast : ∀ k, H k → last = false := by
+    intro k hk
+    cases hl : last
+    · rfl
+    · simp only [hH, mergeSkip, hl, ↓reduceIte, inRange] at hk
+      rw [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
+      omega
+  have hHpred : ∀ k, H k → ((g.2.1.overlay k).map (·.cell)).getD .unwritten =
+      predCell p (bs.getD (c + 1) 0) k := by
+    intro k hk
+    refine hnext (hHlast k hk) k ?_
+    have hk' : inRange g.2.1.next k = true := by
+      simpa [hH, mergeSkip, hHlast k hk] using hk
+    simp only [inRange, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk'
+    simp only [cellRange, List.mem_range']
+    exact ⟨k - g.2.1.next.1, by omega, by omega⟩
+  set P := fun k ↦ (predCell p (bs.getD (c + 1) 0) k).state = .written with hP
+  have hiso : ∀ a b, R.edge a b → (¬ L a ∨ (H a ∧ P a)) ∧ (¬ L b ∨ (H b ∧ P b)) := by
     intro a b h
     rcases hREdge a b h with h | h | h
     · exact ⟨.inl (hm0L a b h).1, .inl (hm0L a b h).2⟩
@@ -891,13 +943,13 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     induction h with
     | single h => exact htl _ _ h
     | tail _ h ih => exact ih.trans hok (htl _ _ h)
-  have hedge : ∀ a b, (¬ L a ∨ H a) → R.edge a b → Refl s a b := by
+  have hedge : ∀ a b, (¬ L a ∨ (H a ∧ P a)) → R.edge a b → Refl s a b := by
     intro a b _ h
     rcases hREdge a b h with h | h | h
     · rcases hm0links a b h with h | ⟨ha, hb, h⟩
       · by_cases hab : a = b
         · subst hab
-          obtain ⟨z, hz⟩ := hrel.linksSelf a h
+          obtain ⟨z, hz⟩ := htLinked0 a (hrel.linksSelf a h)
           rcases htl a z hz with ⟨-, ha, -⟩ | ⟨v, ha, -⟩
           · exact .inl ⟨Conn.rfl', ha, ha⟩
           · exact .inr ⟨v, ha, ha⟩
@@ -905,7 +957,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       · exact hol a b ha hb h
     · exact hlink a b h
     · exact (hlink b a h).symm
-  have hval : ∀ a v, (¬ L a ∨ H a) → R.val a v → s.Has a v := by
+  have hval : ∀ a v, (¬ L a ∨ (H a ∧ P a)) → R.val a v → s.Has a v := by
     intro a v ha h
     rw [hRe, addAll_val, hR0v] at h
     rcases h with ⟨hw, rfl⟩ | h
@@ -920,12 +972,27 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
           rw [hma] at hw ⊢
           obtain ⟨h1, h2⟩ := hsim.ownEq a (by rw [hyown]; exact ho) (by rw [hw]; nofun)
           exact (hrect.written a trivial _).1 ⟨h2.trans hw, h1⟩
-        · obtain ⟨h1, h2⟩ := hheldW a ha hw
-          exact (hrect.written a trivial _).1 ⟨h1, h2⟩
+        · -- a held cell predicted written: the segment wrote it so, and so did the serial run
+          obtain ⟨hH', hP'⟩ := ha
+          have hP2 : (predCell p (bs.getD (c + 1) 0) a).state = .written := hP'
+          rw [hheldM a hH' hP2 hw]
+          have hp := hHpred a hH'
+          rcases ho : g.2.1.overlay a with _ | o
+          · rw [ho] at hp
+            rw [← hp] at hP2
+            cases hP2
+          · rw [ho] at hp
+            have hpe : o.cell = predCell p (bs.getD (c + 1) 0) a := hp
+            have hyo : y.own a = false := by
+              rw [hyown]; exact Bool.eq_false_iff.2 fun h ↦ hownL a h (hheldL a hH')
+            have hw' := hsim.overWritten a o hyo ho (by rw [hpe]; exact hP2)
+            obtain ⟨h1, h2⟩ := isWritten_cell hw'.1
+            rw [← hpe]
+            exact (hrect.written a trivial _).1 ⟨h1, h2.symm.trans hw'.2⟩
       · rw [hrel.cellsOut a hc] at hw ⊢
         exact htw a hw
     · exact hput a v (hputOp a v h)
-  have hcovRs : Covers R s (fun k ↦ ¬ L k ∨ H k) :=
+  have hcovRs : Covers R s (fun k ↦ ¬ L k ∨ (H k ∧ P k)) :=
     covers_of_gen hok (fun a b h _ ↦ (hiso a b h).2) (fun a b h _ ↦ (hiso a b h).1) hedge hval
       hsub.1
   have hcovR : Covers R s (fun k ↦ ¬ L k) := hcovRs.mono fun _ h ↦ .inl h
@@ -1017,45 +1084,62 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     fun x hx h v hv ↦ h v (hcovR.has x v hx hv)
   -- A later cell is not segment `c`'s, so the serial run did not touch it (but in the held
   -- frame): `t`'s there, which is the dispatch start's.
-  have hLc : ∀ k, L k → ¬ SegCells p bs c k := fun k hk h ↦ hownL k (hargsOwn k h) hk
   have hLown : ∀ k, L k → y.own k = false := fun k hk ↦ by
     rw [hyown]; exact Bool.eq_false_iff.2 fun ho ↦ hownL k ho hk
   have hut : ∀ k, L k → g.2.1.overlay k = none → t'.1.cells k = s0.1.cells k := by
     intro k hk ho
     have htk := hrel.cellsAfter k hk (hLc k hk)
-    rw [← htk, ← hct]
-    refine hsim.untouched k (hLown k hk) ho ?_ ?_ ?_
-    · rw [hct, htk]; exact (hs0 k hk (hLc k hk)).1
-    · rw [hct]
-      rcases h : t.1.links k with _ | ⟨b, l⟩
-      · rfl
-      · exact absurd hk (htLinks k b (by rw [h]; exact List.mem_cons_self)).1
-    · intro j hj
-      rw [hct] at hj
-      exact (htLinks j k hj).2 hk
-  have hHlast : ∀ k, H k → last = false := by
-    intro k hk
-    cases hl : last
-    · rfl
-    · simp only [hH, hskip, mergeSkip, hl, ↓reduceIte, inRange] at hk
-      rw [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
-      omega
-  have hHpred : ∀ k, H k → ((g.2.1.overlay k).map (·.cell)).getD .unwritten =
-      predCell p (bs.getD (c + 1) 0) k := by
-    intro k hk
-    refine hnext (hHlast k hk) k ?_
-    have hk' : inRange g.2.1.next k = true := by
-      simpa [hH, hskip, mergeSkip, hHlast k hk] using hk
-    simp only [inRange, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk'
-    simp only [cellRange, List.mem_range']
-    exact ⟨k - g.2.1.next.1, by omega, by omega⟩
+    rw [← htk]
+    rcases hst : (t.1.cells k).state with _ | _ | _
+    · -- unwritten and unlinked in `t`: untouched serially
+      rw [← hct]
+      refine hsim.untouched k (hLown k hk) ho (by rw [hct]; exact hst) ?_ ?_
+      · rw [hct]
+        rcases h : t.1.links k with _ | ⟨b, l⟩
+        · rfl
+        · exact absurd hk (htLinks k b (by rw [h]; exact List.mem_cons_self)).1
+      · intro j hj
+        rw [hct] at hj
+        exact (htLinks j k hj).2 hk
+    · exact absurd (htk ▸ hst) (hs0L k hk (hLc k hk))
+    · -- written in `t`: kept serially, its count untouched
+      obtain ⟨h1, h2⟩ := (hrect.written k trivial _).2 (htw k hst)
+      refine cell_ext h2 ?_ (h1.trans hst.symm)
+      rw [hsim.freshCount k (hLown k hk) ho, hct]
   have hHcount : ∀ k o, H k → g.2.1.overlay k = some o →
       (t.1.cells k).count = 0 ∧ o.init = 0 ∧ o.cell = predCell p (bs.getD (c + 1) 0) k := by
     intro k o hk ho
     have hkL := hheldL k hk
     refine ⟨?_, hheldInit k o hk ho, ?_⟩
-    · rw [hrel.cellsAfter k hkL (hLc k hkL)]; exact (hs0 k hkL (hLc k hkL)).2
+    · rw [hrel.cellsAfter k hkL (hLc k hkL)]; exact (hs0H k hk).2
     · have := hHpred k hk; rw [ho] at this; exact this
+  -- No serial link leaves a later cell: one the segment did not touch is `t`'s, not linked; a
+  -- held one it touched is its predicted cell, written, or unwritten with no link to it.
+  have htLinks' : ∀ a b, b ∈ t'.1.links a → ¬ L a := by
+    intro a b hb ha
+    obtain ⟨hnv, hc, ht⟩ := hrect.linksIn a b trivial hb
+    have hlk : (t'.1.cells a).state = .linked := (hrect.linked a trivial hnv).2 ht
+    rcases ho : g.2.1.overlay a with _ | o
+    · rw [hut a ha ho] at hlk
+      exact hs0L a ha (hLc a ha) hlk
+    · have hH' : H a := (hovG a o ho).resolve_left (not_not.2 ha)
+      have hyo := hLown a ha
+      have hpe := (hHcount a o hH' ho).2.2
+      have hview : y.view a = o.cell := by
+        simp only [SegMem.view, hyo, Bool.false_eq_true, ↓reduceIte]
+        show ((g.2.1.overlay a).map (·.cell)).getD _ = _
+        rw [ho]; rfl
+      have hHc : inRange ctx.held a = true := by rw [hcheld]; exact hH'
+      rcases hst : o.cell.state with _ | _ | _
+      · have hvu : (y.view a).state = .unwritten := by rw [hview, hst]
+        have hnvb : ∀ v, ¬ s.Has b v := fun v hv ↦ hnv v (hv.of_conn hc)
+        rcases Relation.ReflTransGen.cases_tail (hrect.linksOut b a trivial hnvb hc.symm')
+          with e | ⟨w, -, hw⟩
+        · exact hsim.heldLinks a a hHc hyo hvu (e ▸ hb)
+        · exact hsim.heldLinks a w hHc hyo hvu hw
+      · exact hpredLinked a (hpe ▸ hst)
+      · have := (isWritten_cell (hsim.overWritten a o hyo ho hst).1).1
+        rw [this] at hlk; cases hlk
   have hpredc : ∀ k, (predCell p (bs.getD (c + 1) 0) k).count ≤ m.1.counts := by
     exact fun k ↦ predCell_count_le hpred
   -- The run at the stop.
@@ -1074,7 +1158,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       reads := ?_
       linksIn := fun x z hz hxz ↦ ?_
       linksSelf := fun x hx ↦ ?_
-      linksSelfOut := hlinksSelfOut
+      linksSelfOut := fun x hx ↦ ?_
       linksOut := fun x z hz ↦ ?_
       pages := fun _ ↦ ?_
       g := ?_
@@ -1104,14 +1188,14 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     rw [this, hm1L k hk, hrel.cellsLater k (hlater k hk)]
   · -- cellsNow
     have hkL := hSegL hlen k hk
-    rw [hinit k hk]
+    rw [hinit hlen k hk]
     split
     · rename_i hH'
       rcases ho : g.2.1.overlay k with _ | o
       · have hp := hHpred k hH'
         rw [ho, Option.map_none, Option.getD_none] at hp
         rw [← hp, hut k hkL ho]
-        have hs := hs0 k hkL (hLc k hkL)
+        have hs := hs0H k hH'
         refine cell_ext ?_ hs.2 hs.1
         rw [← hut k hkL ho]
         exact hrect.zero k trivial (by rw [hut k hkL ho, hs.1]; nofun)
@@ -1223,7 +1307,17 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     rw [hm'links] at hx
     have hxL := hm1links x x hx
     obtain ⟨hnv, -, ht⟩ := hrec1.linksIn x x hxL hx
-    exact htLinked x ((hrect.linked x trivial (hnoS x hxL hnv)).2 (hcovR.touched x hxL hnv ht))
+    exact (hrect.linked x trivial (hnoS x hxL hnv)).2 (hcovR.touched x hxL hnv ht)
+  · -- linksSelfOut: a serial self-link is a linked cell, so linked in the merge, which has a link
+    rw [hm'links]
+    have hxL := htLinks' x x hx
+    have hl := MemRel.linked_of_self hσ hx
+    have hnv : ∀ v, ¬ s.Has x v := fun v hv ↦ by
+      have := ((hrect.written x trivial v).2 hv).1
+      rw [hl] at this; cases this
+    have ht := (hrect.linked x trivial hnv).1 hl
+    exact hm1Linked m1 hrep x hxL
+      ((hrec1.linked x hxL (hnoR x hxL hnv)).2 (hcovS.touched x hxL hnv ht))
   · -- linksOut
     rw [hm'links]
     have hx := htLinks' x z hz
@@ -1232,7 +1326,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
   · -- pages
     show (keys.foldl (putCount skip ov) m1).used ≤ (keys.foldl (putCount skip ov) m1).pages * _
     rw [hm2used, hm2pages]
-    exact hk1.pages (hrel.pages htpages)
+    exact hk1.pages (hrel.pages hσt.pages)
   · -- g
     show (keys.foldl (putCount skip ov) m1).g = _
     rw [foldl_putCount_g, hk1.g, hrel.g]

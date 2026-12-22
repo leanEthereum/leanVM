@@ -259,8 +259,8 @@ theorem dispatchSoundRel_of_step {names : Array String} {C : Exec.Ctx} {plan : P
       WalkRel t w ∧ LawfulGPowTable.Inv w.1.g)
     (fun v ↦ (∃ σ, StRelG names C v.1 v.2.1 σ) ∧ v.1.SerialOk) (MergeInvG plan threads)
     (fun _ _ _ _ _ _ ⟨⟨σ, hσ⟩, hc⟩ hq hr ↦
-      ⟨mergeInv_start hq hr, ⟨σ.mem, hσ.1.mem⟩, fun _ _ h ↦ ⟨h, rfl⟩, hσ.2, hc.1, hc.2.1, hc.2.2,
-        le_rfl, prep_pc hq, rfl⟩)
+      ⟨mergeInv_start hq hr fun _ hx ↦ MemRel.linked_of_self hσ.1.mem hx, ⟨σ.mem, hσ.1.mem⟩,
+        fun _ _ h ↦ ⟨h, rfl⟩, hσ.2, hc.1, hc.2.1, hc.2.2, le_rfl, prep_pc hq, rfl⟩)
     (fun v p n gs c m t g m' ⟨⟨σ, hσ⟩, hc⟩ ↦ step v p n gs c m t g m' σ hσ hc)
     (fun _ _ _ _ _ _ _ hi σ hσ _ ↦ (mergeInv_fin hi.1).imp_right fun h ↦ h hσ.2)
   intro s p n v w hq hd
