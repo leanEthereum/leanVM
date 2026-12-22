@@ -1418,6 +1418,9 @@ def rep16 (t : Sym) : Sym :=
 /-- The bits of each 16-bit word of a lane that a shift left by `c < 16` of the lane keeps. -/
 def wordMask (c : Nat) : Nat := ((0xffff <<< c) % 65536) * 0x0001000100010001
 
+/-- The bits of each 16-bit word of a lane that a shift right by `c < 16` of the lane keeps. -/
+def wordMaskR (c : Nat) : Nat := (0xffff >>> c) * 0x0001000100010001
+
 /-- A dword lane of `VPCMPEQD`: all ones where the dwords are equal. -/
 def cmpeqDword (x y : Sym) : Sym := mkIte (mkCmp .eq .W32 x y) (.lit 0xffffffff) (.lit 0)
 
@@ -1429,9 +1432,10 @@ def shiftLanes (left : Bool) (n : Width) (k c : Nat) (a : List Sym) : Option (Li
   | .W32 => some (if c < 32 then
       map32 k (fun x => mkBin (if left then .shl else .shr) .W32 x (.lit c)) a
     else mkLanes k fun _ => .lit 0)
-  | .W16 => if left then some (if c < 16 then
-      mapL k (fun x => mkBin .and .W64 (mkBin .shl .W64 x (.lit c)) (.lit (wordMask c))) a
-    else mkLanes k fun _ => .lit 0) else none
+  | .W16 => some (if c < 16 then
+      mapL k (fun x => if left then mkBin .and .W64 (mkBin .shl .W64 x (.lit c)) (.lit (wordMask c))
+        else mkBin .and .W64 (mkBin .shr .W64 x (.lit c)) (.lit (wordMaskR c))) a
+    else mkLanes k fun _ => .lit 0)
   | _ => none
 
 /-- The lanes of `VSHUFPS` (`BitVec.shufflePairs .W32`) of the lanes `a` and `b`: in each 128-bit block,

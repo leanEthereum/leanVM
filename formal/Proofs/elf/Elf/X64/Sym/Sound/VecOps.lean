@@ -317,6 +317,13 @@ theorem ext32_setWidth (v : BitVec 32) : (ext .W32 v).setWidth 32 = v := by
   if c < n.bits then cond left (x <<< c) (x >>> c) else 0
 
 omit [Kraken.Labels] in
+omit [Kraken.Labels] in
+/-- The bits of the mask of 16-bit words that a shift right by `c` keeps (`wordMaskR`). -/
+theorem wordMaskR_bit : ∀ c, c < 16 → ∀ i, i < 64 →
+    (BitVec.ofNat 64 (wordMaskR c)).getLsbD i = decide (i % 16 + c < 16) := by
+  decide +kernel
+
+omit [Kraken.Labels] in
 /-- The bits of the mask of 16-bit words that a shift left by `c` keeps (`wordMask`). -/
 theorem wordMask_bit : ∀ c, c < 16 → ∀ i, i < 64 →
     (BitVec.ofNat 64 (wordMask c)).getLsbD i = decide (c ≤ i % 16) := by
@@ -332,16 +339,50 @@ theorem getLsbD_eq_lane16 {n : Nat} (x : BitVec n) (k : Nat) :
   · simp [hk, Nat.div_add_mod]
   · simp [hk, BitVec.getLsbD_of_ge x k (by omega)]
 
-/-- `VPSLLW`'s lanes: a shift left of each lane by `c`, its low bits cleared by `wordMask`. -/
+/-- `VPSLLW`'s and `VPSRLW`'s lanes: a shift of each lane by `c`, the bits that cross a word cleared by `wordMask` or `wordMaskR`. -/
 theorem vecOk_shiftLanes16 {w : AvxWidth} {left : Bool} {c : Nat} {la r : List Sym}
     {a : BitVec w.bits} (hF : shiftLanes left .W16 (vlanes w) c la = some r) (ha : VecOk env la a)
     (h : Width.W16.toLaneWidth.bits < w.bits) :
     VecOk env r (a.mapLanes Width.W16.toLaneWidth (shiftFn left .W16 c) h) := by
   have hk := bits_eq_lanes w
+  simp only [shiftLanes, Option.some.injEq] at hF
+  subst hF
   cases left
-  · simp [shiftLanes] at hF
-  · simp only [shiftLanes, ite_true, Option.some.injEq] at hF
-    subst hF
+  · by_cases hc : c < 16
+    · simp only [hc, ↓reduceIte]
+      unfold mapL
+      refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
+      simp only [eval_mkBin, BinOp.apply, low_W64, ext_W64, Sym.eval, Bool.false_eq_true, ↓reduceIte]
+      rw [shiftCount_lit .W64 c (by simp only [Width.bits]; omega), ← ha j (by omega)]
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have hl : (a.mapLanes Width.W16.toLaneWidth (shiftFn false .W16 c) h).lane 16
+          ((64 * j + i) / 16) = shiftFn false .W16 c (a.lane 16 ((64 * j + i) / 16)) :=
+        lane_mapLanes (laneW := .W16) _ a h _ (by simp only [LaneWidth.bits]; omega)
+      rw [getLsbD_lane64, getLsbD_eq_lane16 _ (64 * j + i), hl]
+      simp only [BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight,
+        wordMaskR_bit c hc i hi, shiftFn, Width.bits, hc, ↓reduceIte, Bool.cond_false, BitVec.lane,
+        BitVec.getLsbD_extractLsb']
+      have hlt : 64 * j + i < w.bits := by omega
+      simp only [AvxWidth.bits] at hlt
+      have hr : (i % 16 + c < 16) → i + c < 64 := by omega
+      have eu : ∀ x : BitVec 64, x.ushiftRight c = x >>> c := fun _ => rfl
+      simp only [eu, BitVec.getLsbD_ushiftRight, getLsbD_lane64]
+      by_cases hm : i % 16 + c < 16
+      · have e1 : 16 * ((64 * j + i) / 16) + (c + (64 * j + i) % 16) = 64 * j + (c + i) := by omega
+        simp [hm, e1, hlt, show c + i < 64 by omega, show c + (64 * j + i) % 16 < 16 by omega,
+          show i < 64 by omega]
+      · simp [hm, show ¬ c + (64 * j + i) % 16 < 16 by omega]
+    · simp only [hc, ↓reduceIte]
+      refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have hl : (a.mapLanes Width.W16.toLaneWidth (shiftFn false .W16 c) h).lane 16
+          ((64 * j + i) / 16) = shiftFn false .W16 c (a.lane 16 ((64 * j + i) / 16)) :=
+        lane_mapLanes (laneW := .W16) _ a h _ (by simp only [LaneWidth.bits]; omega)
+      rw [getLsbD_lane64, getLsbD_eq_lane16 _ (64 * j + i), hl]
+      simp [shiftFn, Width.bits, hc, eval_lit_zero]
+  · 
     by_cases hc : c < 16
     · simp only [hc, ↓reduceIte]
       unfold mapL
