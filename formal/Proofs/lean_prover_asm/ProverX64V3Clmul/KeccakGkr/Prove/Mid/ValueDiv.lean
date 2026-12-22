@@ -31,6 +31,7 @@ public section
 
 variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
+omit [Kraken.Labels] in
 theorem MidK.congr (h : MidK c g d) (e : ∀ i < 122, g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
   have e35 := e 35 (by decide); have e36 := e 36 (by decide); have e37 := e 37 (by decide)
@@ -41,6 +42,7 @@ theorem MidK.congr (h : MidK c g d) (e : ∀ i < 122, g' i = g i) : MidK c g' d 
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
+omit [Kraken.Labels] in
 theorem AtI.congr (h : AtI c g d) (e : ∀ i < 122, g' i = g i) : AtI c g' d := by
   have e81 := e 81 (by decide); have e82 := e 82 (by decide); have e83 := e 83 (by decide)
   have e84 := e 84 (by decide); have e85 := e 85 (by decide); have e86 := e 86 (by decide)
@@ -48,6 +50,7 @@ theorem AtI.congr (h : AtI c g d) (e : ∀ i < 122, g' i = g i) : AtI c g' d := 
   exact ⟨by rw [e82]; exact h.sums, by rw [e83, e81]; exact h.sumsLen, by rw [e85]; exact h.cw,
     by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen⟩
 
+omit [Kraken.Labels] in
 theorem blk1239_congr (e : ∀ i < 122, g' i = g i) : blk1239 c g' = blk1239 c g := by
   simp only [blk1239, keptBl, segBl, e 35 (by decide), e 36 (by decide), e 38 (by decide),
     e 43 (by decide), e 51 (by decide), e 52 (by decide), e 81 (by decide), e 82 (by decide),
@@ -127,14 +130,15 @@ theorem σDiv_eval (he : Entry c) {env : Env} (h83 : env.vars 83 = BitVec.ofNat 
       (Sym.bin .shr .W64 (.var 83) (.lit 9)).eval env = BitVec.ofNat 64 (tasksM c) := by
   have hlt := nM_lt he
   have hge := nM_ge he
+  have hm : nM c % 18446744073709551616 = nM c := Nat.mod_eq_of_lt (by omega)
   constructor
-  · have : ¬ (BitVec.ofNat 64 (nM c)).toNat < 512 := by
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
-    simp [chunkS, Sym.eval, SBool.eval, CmpOp.apply, h83, BitVec.ult, this]
+  · simp [chunkS, Sym.eval, SBool.eval, CmpOp.apply, h83, BitVec.ult]
+    intro h; omega
   · rw [tasksM_eq he]
     apply BitVec.eq_of_toNat_eq
-    simp [Sym.eval, BinOp.apply, h83, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
-      Nat.mod_eq_of_lt (show nM c < 2 ^ 64 by omega)]
+    have h9 : (BitVec.toNat (low Width.W8 9#64) &&& shiftMask Width.W64) = 9 := by decide
+    simp [Sym.eval, BinOp.apply, h83, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, hm,
+      shiftCount, h9]
     omega
 
 end
