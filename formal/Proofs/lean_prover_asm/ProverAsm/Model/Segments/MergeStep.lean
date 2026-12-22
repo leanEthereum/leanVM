@@ -77,6 +77,29 @@ theorem segInit_run_shift {plan : Plan} {threads : Nat} {s v si s' m t : WalkSta
     simp only at he hn ⊢
     rw [he, hn]
 
+omit [SharedGPowTable T] in
+/-- Where the serial links come from, at a segment's start: `t`'s, with no events and no segment
+links yet. -/
+theorem segHist_init [LawfulGPowTable T] (ctx : SegCtx T) {si : WalkState T} {p : Prediction Arg}
+    {bs : List Nat} {c : Nat} :
+    SegHist ctx ctx.t (toSegMem (segInit si p bs c)) where
+  serialLinks _ _ h := .inl h
+  tLinks _ _ h := .inl h
+  ownLinks _ _ _ _ h := by cases h
+  evLinks _ _ h := by cases h
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **A segment that did not give up ends without the escape**, against its own end: its events
+are the context's and its own cells and links the context's end. -/
+theorem not_segEsc_end {ctx : SegCtx T} {y : SegMem T} (hab : y.seg.abandoned = false)
+    (hE : ctx.E = y.seg.events.toList) (hend : ctx.ownEnd = y.mem.cells)
+    (hlinks : ctx.ownLinks = y.seg.links) : ¬ SegEsc ctx y := by
+  rintro (h | h | ⟨k, -, hw, hn⟩ | ⟨k, j, -, -, hj, hn, -⟩)
+  · rw [hab] at h; cases h
+  · exact h (hE ▸ List.prefix_refl _)
+  · exact hn ⟨hend ▸ hw, hend ▸ rfl⟩
+  · exact hn (hlinks ▸ hj)
+
 end
 
 end ProverAsm.Model.Segments
