@@ -185,9 +185,9 @@ section
 variable (r d : E)
 
 /-- The limbs of an element as words. -/
-abbrev w0 (x : E) : BitVec 64 := x.c0.lane.toBitVec
-abbrev w1 (x : E) : BitVec 64 := x.c1.lane.toBitVec
-abbrev w2 (x : E) : BitVec 64 := x.c2.lane.toBitVec
+abbrev lw0 (x : E) : BitVec 64 := x.c0.lane.toBitVec
+abbrev lw1 (x : E) : BitVec 64 := x.c1.lane.toBitVec
+abbrev lw2 (x : E) : BitVec 64 := x.c2.lane.toBitVec
 
 theorem k_mul (a b : K) : (a * b).lane.toBitVec = rp a.lane.toBitVec b.lane.toBitVec := by
   have := lane_mul a.lane.toBitVec b.lane.toBitVec
@@ -200,36 +200,36 @@ theorem k_add (a b : K) : (a + b).lane.toBitVec = a.lane.toBitVec ^^^ b.lane.toB
 
 set_option linter.unusedSimpArgs false in
 /-- **Limb 0 of `r·d`**: `p0 + p1 + p2 + p12`. -/
-theorem mul_c0 : w0 (r * d) =
-    red (pl (w0 r) (w0 d) ^^^ pl (w1 r) (w1 d) ^^^ pl (w2 r) (w2 d) ^^^
-        pl (w1 r ^^^ w2 r) (w1 d ^^^ w2 d))
-      (ph (w0 r) (w0 d) ^^^ ph (w1 r) (w1 d) ^^^ ph (w2 r) (w2 d) ^^^
-        ph (w1 r ^^^ w2 r) (w1 d ^^^ w2 d)) := by
+theorem mul_c0 : lw0 (r * d) =
+    red (pl (lw0 r) (lw0 d) ^^^ pl (lw1 r) (lw1 d) ^^^ pl (lw2 r) (lw2 d) ^^^
+        pl (lw1 r ^^^ lw2 r) (lw1 d ^^^ lw2 d))
+      (ph (lw0 r) (lw0 d) ^^^ ph (lw1 r) (lw1 d) ^^^ ph (lw2 r) (lw2 d) ^^^
+        ph (lw1 r ^^^ lw2 r) (lw1 d ^^^ lw2 d)) := by
   show (r.c0 * d.c0 + (r.c1 * d.c2 + r.c2 * d.c1)).lane.toBitVec = _
   simp only [k_add, k_mul, rp, ← red_xor, pl_xor_left, pl_xor_right, ph_xor_left, ph_xor_right]
-  congr 1 <;> simp only [w0, w1, w2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
+  congr 1 <;> simp only [lw0, lw1, lw2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
     BitVec.xor_zero, BitVec.zero_xor, xor_cancel_left]
 
 set_option linter.unusedSimpArgs false in
 /-- **Limb 1 of `r·d`**: `p0 + p01 + p12`. -/
-theorem mul_c1 : w1 (r * d) =
-    red (pl (w0 r) (w0 d) ^^^ pl (w0 r ^^^ w1 r) (w0 d ^^^ w1 d) ^^^
-        pl (w1 r ^^^ w2 r) (w1 d ^^^ w2 d))
-      (ph (w0 r) (w0 d) ^^^ ph (w0 r ^^^ w1 r) (w0 d ^^^ w1 d) ^^^
-        ph (w1 r ^^^ w2 r) (w1 d ^^^ w2 d)) := by
+theorem mul_c1 : lw1 (r * d) =
+    red (pl (lw0 r) (lw0 d) ^^^ pl (lw0 r ^^^ lw1 r) (lw0 d ^^^ lw1 d) ^^^
+        pl (lw1 r ^^^ lw2 r) (lw1 d ^^^ lw2 d))
+      (ph (lw0 r) (lw0 d) ^^^ ph (lw0 r ^^^ lw1 r) (lw0 d ^^^ lw1 d) ^^^
+        ph (lw1 r ^^^ lw2 r) (lw1 d ^^^ lw2 d)) := by
   show (r.c0 * d.c1 + r.c1 * d.c0 + (r.c1 * d.c2 + r.c2 * d.c1) + r.c2 * d.c2).lane.toBitVec = _
   simp only [k_add, k_mul, rp, ← red_xor, pl_xor_left, pl_xor_right, ph_xor_left, ph_xor_right]
-  congr 1 <;> simp only [w0, w1, w2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
+  congr 1 <;> simp only [lw0, lw1, lw2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
     BitVec.xor_zero, BitVec.zero_xor, xor_cancel_left]
 
 set_option linter.unusedSimpArgs false in
 /-- **Limb 2 of `r·d`**: `p0 + p1 + p02`. -/
-theorem mul_c2 : w2 (r * d) =
-    red (pl (w0 r) (w0 d) ^^^ pl (w1 r) (w1 d) ^^^ pl (w0 r ^^^ w2 r) (w0 d ^^^ w2 d))
-      (ph (w0 r) (w0 d) ^^^ ph (w1 r) (w1 d) ^^^ ph (w0 r ^^^ w2 r) (w0 d ^^^ w2 d)) := by
+theorem mul_c2 : lw2 (r * d) =
+    red (pl (lw0 r) (lw0 d) ^^^ pl (lw1 r) (lw1 d) ^^^ pl (lw0 r ^^^ lw2 r) (lw0 d ^^^ lw2 d))
+      (ph (lw0 r) (lw0 d) ^^^ ph (lw1 r) (lw1 d) ^^^ ph (lw0 r ^^^ lw2 r) (lw0 d ^^^ lw2 d)) := by
   show (r.c0 * d.c2 + r.c1 * d.c1 + r.c2 * d.c0 + r.c2 * d.c2).lane.toBitVec = _
   simp only [k_add, k_mul, rp, ← red_xor, pl_xor_left, pl_xor_right, ph_xor_left, ph_xor_right]
-  congr 1 <;> simp only [w0, w1, w2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
+  congr 1 <;> simp only [lw0, lw1, lw2, BitVec.xor_assoc, BitVec.xor_comm, xor_lc, BitVec.xor_self,
     BitVec.xor_zero, BitVec.zero_xor, xor_cancel_left]
 
 end
