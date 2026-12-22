@@ -296,24 +296,31 @@ end
 section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
+/-- Byte `o` of input `l`, as the entry has it. -/
+theorem inputL_byte (hpre : HashManyPre S m0) {l o : Nat} (hl : l < outLenN m0 / 32)
+    (ho : o < lenN m0) :
+    m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (l * lenN m0 + o)) =
+      some ((input (dataB m0) (lenN m0) l).getD o 0) := by
+  obtain ⟨-, -, -, -, -, hdl, ⟨hmap, -, -⟩, -⟩ := hpre
+  have hL : l * lenN m0 + lenN m0 ≤ (reg m0 .rsi).toNat := by
+    rw [hdl, show l * lenN m0 + lenN m0 = (l + 1) * lenN m0 by rw [Nat.succ_mul]]
+    exact Nat.mul_le_mul_right _ (by unfold outLenN at hl; omega)
+  have hidx : l * lenN m0 + o < (reg m0 .rsi).toNat := by omega
+  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap _ hidx)
+  rw [hy]
+  congr 1
+  unfold input
+  rw [getD_take, getD_drop]
+  simp only [ho, ↓reduceIte, dataB, NativeRustcX64.bytesOf, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range hidx, Option.map_some, Option.getD_some, hy]
+
 /-- Byte `o` of input `j` of group `G`, as the entry has it. -/
 theorem input_byte (hpre : HashManyPre S m0) {G j o : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
     (ho : o < lenN m0) :
     m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o)) =
       some ((inputJ m0 G j).getD o 0) := by
-  have ha := pre_arith hpre hG
-  obtain ⟨-, -, -, -, -, -, ⟨hmap, -, -⟩, -⟩ := hpre
-  have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
-  have hidx : 4 * lenN m0 * G + j * lenN m0 + o < (reg m0 .rsi).toNat := by omega
-  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap _ hidx)
-  rw [hy]
-  have hoff : (4 * G + j) * lenN m0 + o = 4 * lenN m0 * G + j * lenN m0 + o := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm G, ← Nat.mul_assoc]
-  congr 1
-  unfold inputJ input
-  rw [getD_take, getD_drop, hoff]
-  simp only [ho, ↓reduceIte, dataB, NativeRustcX64.bytesOf, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hidx, Option.map_some, Option.getD_some, hy]
+  have h := inputL_byte hpre (l := 4 * G + j) (by unfold outLenN at hG ⊢; omega) ho
+  rwa [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm G, ← Nat.mul_assoc] at h
 
 /-- Group `G`'s base, `rdi + 4 len G`. -/
 theorem grp_eval (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -342,17 +349,16 @@ theorem grp_eval (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) �
   rw [hx, show g 5 = m0.regs.get64 .rdi from hA.fixed.regs .rdi]
   simp only [BinOp.apply, low_W64, ext_W64]
 
-/-- **`memcpy`'s precondition** at call `j`: the frame's word at `1280`, the source, the bytes left;
-RSP the return address's slot below the frame. -/
-theorem pw_pre (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
-    {d : MachineData} (hk : Kept m0.dmem d.dmem)
+/-- **`memcpy`'s precondition** into the frame's bytes at `1280`: `n ≤ 136` bytes of the inputs from
+offset `o`; RSP the return address's slot below the frame. -/
+theorem cpy_pre (hpre : HashManyPre S m0) {o n : Nat} (hn : n ≤ 136)
+    (ho : o + n ≤ (reg m0 .rsi).toNat) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
-    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = partN m0)
-    (ersi : reg d .rsi = srcA m0 G j) (hdf : d.df = false) :
+    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = n)
+    (ersi : reg d .rsi = reg m0 .rdi + BitVec.ofNat 64 o) (hdf : d.df = false) :
     MemcpyPre d ∧ StackOk d S ∧ d.df = false := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
-  have hn := hashManyStack_eq S
-  have ha := pre_arith hpre hG
+  have hn' := hashManyStack_eq S
   have hpre' := hpre
   obtain ⟨-, -, -, -, -, -, ⟨hdm, hdnw, hdap⟩, -⟩ := hpre'
   have hRn : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
@@ -361,43 +367,49 @@ theorem pw_pre (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128)
   unfold Apart stackOf at hdap
   rw [hRn] at hdap
   unfold NoWrap at hdnw
+  have hKS : S ≤ max keccakFStack S := Nat.le_max_right _ _
+  have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have eD : (alignedBase m0 + BitVec.ofNat 64 1280).toNat = (alignedBase m0).toNat + 1280 :=
+    toNat_add_ofNat _ _ (by omega)
+  have eS : 0 < n → (reg m0 .rdi + BitVec.ofNat 64 o).toNat = (reg m0 .rdi).toNat + o := fun hp0 =>
+    toNat_add_ofNat _ _ (by omega)
+  refine ⟨?_, stack_ok hpre hk ersp hKS, hdf⟩
+  simp only [MemcpyPre]
+  rw [erdi, ersi, erdx, ersp]
+  have hsw : NoWrap (reg m0 .rdi + BitVec.ofNat 64 o) n := by
+    unfold NoWrap
+    rcases Nat.eq_zero_or_pos n with h0 | h0
+    · rw [h0]; exact Nat.le_of_lt (BitVec.isLt _)
+    · rw [eS h0]; omega
+  have hap : Apart (alignedBase m0 + BitVec.ofNat 64 1280) n (reg m0 .rdi + BitVec.ofNat 64 o) n := by
+    unfold Apart
+    rcases Nat.eq_zero_or_pos n with h0 | h0
+    · rw [h0]; omega
+    · rw [eS h0, eD]; omega
+  refine ⟨stack_ok hpre hk ersp (Nat.zero_le _), fun i hi => hk _ (stack_byte hpre ?_ ?_),
+    fun i hi => hk _ ?_, by unfold NoWrap; rw [eD]; omega, hsw, hap, by unfold Apart; rw [e8, eD]; omega⟩
+  · rw [toNat_add_ofNat _ _ (by omega), eD]; omega
+  · rw [toNat_add_ofNat _ _ (by omega), eD]; omega
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hdm _ (by omega)
+
+/-- **`memcpy`'s precondition** at call `j`: the frame's word at `1280`, the source, the bytes left;
+RSP the return address's slot below the frame. -/
+theorem pw_pre (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128) (hj : j < 4)
+    {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
+    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = partN m0)
+    (ersi : reg d .rsi = srcA m0 G j) (hdf : d.df = false) :
+    MemcpyPre d ∧ StackOk d S ∧ d.df = false := by
+  have ha := pre_arith hpre hG
   have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
   have hXp : blkN m0 + 8 * wordsN m0 + partN m0 = lenN m0 := by
     have := Nat.div_add_mod (lenN m0) 136
     have := Nat.div_add_mod (lenN m0 % 136) 8
     unfold blkN wordsN partN; omega
   have hp8 : partN m0 < 8 := Nat.mod_lt _ (by decide)
-  have hKS : S ≤ max keccakFStack S := Nat.le_max_right _ _
-  have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  have eD : (alignedBase m0 + BitVec.ofNat 64 1280).toNat = (alignedBase m0).toNat + 1280 :=
-    toNat_add_ofNat _ _ (by omega)
-  have hstk : ∀ T ≤ S, StackOk d T := fun T hT => stack_ok hpre hk ersp (by omega)
-  have hoff : 4 * lenN m0 * G + j * lenN m0 + (blkN m0 + 8 * wordsN m0) + partN m0 ≤
-      (reg m0 .rsi).toNat := by omega
-  have eS : 0 < partN m0 → (srcA m0 G j).toNat = (reg m0 .rdi).toNat +
-      (4 * lenN m0 * G + j * lenN m0 + (blkN m0 + 8 * wordsN m0)) := fun hp0 => by
-    unfold srcA; rw [toNat_add_ofNat _ _ (by omega)]
-  refine ⟨?_, hstk S (Nat.le_refl _), hdf⟩
-  simp only [MemcpyPre]
-  rw [erdi, ersi, erdx, ersp]
-  have hsw : NoWrap (srcA m0 G j) (partN m0) := by
-    unfold NoWrap
-    rcases Nat.eq_zero_or_pos (partN m0) with h0 | h0
-    · rw [h0]; exact Nat.le_of_lt (BitVec.isLt _)
-    · rw [eS h0]; omega
-  have hap : Apart (alignedBase m0 + BitVec.ofNat 64 1280) (partN m0) (srcA m0 G j) (partN m0) := by
-    unfold Apart
-    rcases Nat.eq_zero_or_pos (partN m0) with h0 | h0
-    · rw [h0]; omega
-    · rw [eS h0, eD]; omega
-  refine ⟨hstk 0 (Nat.zero_le _), fun i hi => hk _ (stack_byte hpre ?_ ?_), fun i hi => hk _ ?_,
-    by unfold NoWrap; rw [eD]; omega, hsw, hap, by unfold Apart; rw [e8, eD]; omega⟩
-  · rw [toNat_add_ofNat _ _ (by omega), eD]; omega
-  · rw [toNat_add_ofNat _ _ (by omega), eD]; omega
-  · unfold srcA
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hdm _ (by omega)
+  exact cpy_pre hpre (by omega) (by omega) hk erdi ersp erdx ersi hdf
 
 /-- **A leaf at a cut of the partial word**: `A` and `B` over the partial word's regions, dirty
 ranges and bounds, under `σ` that keeps the ghosts below 50 and the return address's slot. -/

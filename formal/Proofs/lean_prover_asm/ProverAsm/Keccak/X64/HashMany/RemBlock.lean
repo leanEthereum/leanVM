@@ -117,7 +117,6 @@ theorem sv_kb : sv σkb 72 = .bin .add .W64 (.lit 136) (.var 72) ∧
 theorem find_resL_lane : ∀ q < 25,
     resL.find? (fun p => p.2.2 == 100 + q) = some (9, 1472 + 8 * q, 100 + q) := by decide +kernel
 
-theorem bC_rsE : ∀ r < 9, bC.rs[r]? = rsE[r]? := by decide +kernel
 
 theorem kc_regs : wKC.S0.reg .rdi = some (.ptr 9 1472) ∧ wKC.S0.reg .rsp = some (.ptr 9 (-8)) := by
   decide +kernel
@@ -145,16 +144,25 @@ theorem gC_other [Kraken.Labels] {E : Env} {d : MachineData} {j : Nat} (hj : j <
   simp only [gC, List.find?_nil, find_resL_none hj]
   rfl
 
+/-- Lane `q` of a block XORed into the rate. -/
+theorem laneAt_xorRate (s : LeanVM.Semantics.KeccakState) (blk : Vector UInt64 17) {q : Nat}
+    (hq : q < 25) :
+    laneAt (xorRate s blk) q = if h : q < 17 then laneAt s q ^^^ (blk[q]'h).toBitVec else laneAt s q := by
+  simp only [laneAt, xorRate, Vector.getElem?_ofFn, hq, ↓reduceDIte, Option.getD_some]
+  split
+  · simp [UInt64.toBitVec_xor, hq]
+  · simp [hq]
+
 /-- Lane `q` before block `b`'s permutation: the block's word XORed into the rate. -/
 theorem laneAt_preSt (m0 : MachineData) (i b : Nat) {q : Nat} (hq : q < 25) :
     laneAt (preSt m0 i b) q = if q < 17 then laneAt (remSt m0 i b) q ^^^
       (fromLeBytes (input (dataB m0) (lenN m0) i) (136 * b + 8 * q)).toBitVec
     else laneAt (remSt m0 i b) q := by
   unfold preSt
-  simp only [laneAt, xorRate, Vector.getElem?_ofFn, hq, ↓reduceDIte, Option.getD_some]
+  rw [laneAt_xorRate _ _ hq]
   split
-  · simp [blockOf, UInt64.toBitVec_xor, Nat.mul_comm b, rate, hq]
-  · simp [hq]
+  · simp [blockOf, Nat.mul_comm b, rate]
+  · simp
 
 /-- **The lanes read from 200 bytes** that hold `s`'s lanes' bytes are `s`. -/
 theorem lanesOf_of_bytes {d : DataMem} {a : BitVec 64} {s : LeanVM.Semantics.KeccakState}
@@ -222,7 +230,7 @@ entry's, at a cut whose dirty ranges lie in the entry's stack. -/
 theorem At2.get_outside (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
     (hd : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
-      (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8)
+      (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat)
     {a : BitVec 64} (ha : a.toNat < (rspOf m0).toNat - hashManyStack S ∨ (rspOf m0).toNat + 8 ≤ a.toNat)
     (hH : ¬outH m0 g a) (h0 : (m0.dmem.get? a).isSome) : st.data.dmem.get? a = m0.dmem.get? a := by
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
@@ -239,15 +247,20 @@ theorem At2.get_outside (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVe
 /-- The dirty ranges of a cut of the frame and the return address's slot lie in the entry's
 stack. -/
 theorem pw_window (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
+    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : ∀ r < 11, A.rs[r]? = pwRs[r]?)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)]) (h40 : g 40 = alignedBase m0)
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) (a : BitVec 64)
     (h : InLim (A.envAt k g st.data) A.dirty a) :
-    (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
+    (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
   have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  obtain ⟨r0, r9, r10, -⟩ := pw_regions (c := A.toCut) hArs g
+  have r0 : (A.regions g)[0]? = some (g 17, 56) := by
+    rw [Cut.regions_get, hArs 0 (by decide), pwRs_eq]; rfl
+  have r9 : (A.regions g)[9]? = some (g 40, 3136) := by
+    rw [Cut.regions_get, hArs 9 (by decide), pwRs_eq]; rfl
+  have r10 : (A.regions g)[10]? = some (g 64, 8) := by
+    rw [Cut.regions_get, hArs 10 (by decide), pwRs_eq]; rfl
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   rw [hAd] at hq
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -368,7 +381,7 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
       (Kraken.label! Keccak.rcLabel).toBitVec.toNat + 192 ≤ (reg m0 .r8).toNat := by
     unfold Apart at hotT; rw [hlrc] at hotT; exact hotT
   unfold NoWrap at honw
-  have hwin := pw_window hpre hA hArs hAd h40 h64
+  have hwin := pw_window hpre hA (fun _ _ => by rw [hArs]) hAd h40 h64
   have htabS : ∀ i (hi : i < Keccak.rcBytes.length), st'.data.dmem.get?
       ((Kraken.label! Keccak.rcLabel).toBitVec + BitVec.ofNat 64 i) = some (Keccak.rcBytes[i]'hi) := by
     intro i hi
@@ -520,7 +533,9 @@ is outer memory. -/
 theorem pw_frame (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {S' : SState} (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
     (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
-    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 10 S' [] = true) (hArs : A.rs = pwRs)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 10 S' lim = true)
+    (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → outH m0 g a)
+    (hArs : ∀ r < 11, A.rs[r]? = pwRs[r]?)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8)
     (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds) (hlow : ∀ j < 50, sv σ j = .var j)
@@ -536,12 +551,13 @@ theorem pw_frame (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   have hg : ∀ j < 50, gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
     simp only [gOf, hlow j hj]; rfl
-  obtain ⟨r0, r9, r10, -⟩ := pw_regions (c := A.toCut) hArs g
+  have r10 : (A.regions g)[10]? = some (g 64, 8) := by
+    rw [Cut.regions_get, hArs 10 (by decide), pwRs_eq]; rfl
   have hreg : ∀ r < 10, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[r]? =
       (A.envAt k g st.data).regions[r]? := by
     intro r hr
     show (B.regions _)[r]? = (A.regions g)[r]?
-    rw [Cut.regions_get, Cut.regions_get, hArs, hBrs r hr, pwRs_eq, frameC_rs]
+    rw [Cut.regions_get, Cut.regions_get, hArs r (by omega), hBrs r hr, pwRs_eq, frameC_rs]
     match r, hr with
     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ =>
       simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
@@ -559,9 +575,12 @@ theorem pw_frame (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 
         (A.envAt k g st.data).base 3 by unfold Env.base; rw [hreg 3 (by decide)]]; exact h0
     · rw [show (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 4 =
         (A.envAt k g st.data).base 4 by unfold Env.base; rw [hreg 4 (by decide)]]; exact h0
-  · rintro a (⟨q, hq, b', sz, hb', h1, h2⟩ | h)
-    · rw [hAd] at hq
-      simp only [List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
+  · rintro a (h | h)
+    · rcases inLim_append.mp h with ⟨q, hq, b', sz, hb', h1, h2⟩ | h
+      swap
+      · exact .inr (.inl (hlim a h))
+      rw [hAd] at hq
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl
       · exact .inl ⟨(0, 0, 48), by simp [hBd], b', sz, by rw [hreg 0 (by decide)]; exact hb', h1, h2⟩
       · exact .inl ⟨(9, 0, 3136), by simp [hBd], b', sz, by rw [hreg 9 (by decide)]; exact hb', h1,
@@ -573,6 +592,75 @@ theorem pw_frame (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 
         exact .inr (.inr ((out_iff hnR).mpr ⟨by omega, by omega⟩))
     · exact .inr (.inl h)
 
+/-- **A leaf at a cut of the frame and the return address's slot**, from a cut of the frame: the
+slot, below the aligned frame (ghost 64), is the new region 10. -/
+theorem to_pw (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {S' : SState} (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (h40 : g 40 = alignedBase m0)
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 10 S' [(9, 0, 3136)] = true)
+    (hArs : ∀ r < 10, A.rs[r]? = frameC.rs[r]?) (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136)])
+    (hlab : A.labels = frameC.labels) (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds)
+    (hBrs : B.rs = pwRs) (hBd : B.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
+    (hBb : B.bounds = frameC.bounds) (hBal : B.aliases = [(.ptr 9 (-8), 10, 0)])
+    (hBborn : B.born = [10]) (hlow : ∀ j < 50, sv σ j = .var j)
+    (h64 : sv σ 64 = .bin .sub .W64 (.var 40) (.lit 8))
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (outH m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have hfg := frame_ghosts hA (fun r hr => (hArs r (by omega)).trans (by
+    rw [frameC_rs, List.getElem?_append_left (by simp [rsE]; omega)])) hlab
+  have hg : ∀ j < 50, gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
+    simp only [gOf, hlow j hj]; rfl
+  have g64 : gOf σ (A.envAt k g st.data) 64 = alignedBase m0 - BitVec.ofNat 64 8 := by
+    simp only [gOf, h64]
+    show BinOp.apply .sub .W64 (g 40) (BitVec.ofNat 64 8) = _
+    simp only [BinOp.apply, low_W64, ext_W64, h40]
+  have h40' := (hg 40 (by decide)).trans h40
+  have hk1 := hm.kept_ro hA.wf
+  obtain ⟨-, b9, b10, -⟩ := pw_regions (c := B.toCut) hBrs (gOf σ (A.envAt k g st.data))
+  have hsameR : ∀ r < 10, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[r]? =
+      (A.envAt k g st.data).regions[r]? := by
+    intro r hr
+    show (B.regions _)[r]? = (A.regions g)[r]?
+    rw [Cut.regions_get, Cut.regions_get, hArs r hr, hBrs, pwRs_eq, frameC_rs]
+    match r, hr with
+    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ =>
+      simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+        List.getElem?_cons_zero, Option.map_some]
+      rw [hg _ (by decide)]
+  refine hA.next (B := B) hm hpc hok ?_ ?_ ?_ ?_ hP
+  · refine fresh_ret hpre (hA.kept.trans hk1) hBrs hBborn
+      (by rw [hg 17 (by decide)]; exact hA.fixed.base) h40' g64
+      fun r hr0 hr9 b sz h => frame_buf hpre (pw_rsE hBrs) (fun j hj => ?_) hr0 hr9 h
+    rw [hg j (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega)]
+    exact hfg j hj
+  · intro q hq
+    rw [hBal, List.mem_singleton] at hq
+    subst hq
+    show Env.base _ 9 + BitVec.ofInt 64 (-8) = Env.base _ 10 + BitVec.ofInt 64 0
+    rw [Env.base_eq b9, Env.base_eq b10, h40', g64,
+      show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, ← BitVec.sub_eq_add_neg,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · intro q hq
+    rw [hBb] at hq
+    have h0 := hA.m.bounds _ _ (hbd q hq)
+    have hsame : ∀ r < 10, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r =
+        (A.envAt k g st.data).base r := fun r hr => by
+      unfold Env.base; rw [hsameR r hr]
+    simp only [frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> simp only [alignFact, Sym.eval] at h0 ⊢
+    · rw [hsame 9 (by decide)]; exact h0
+    · rw [hsame 3 (by decide)]; exact h0
+    · rw [hsame 4 (by decide)]; exact h0
+  · rintro a (h | h)
+    · refine .inl (inLim_mono (fun q hq _ => ?_) h)
+      rw [hAd, hBd] at *
+      simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl
+      · exact ⟨by decide, hsameR 0 (by decide)⟩
+      · exact ⟨by decide, hsameR 9 (by decide)⟩
+      · exact ⟨by decide, hsameR 9 (by decide)⟩
+    · exact .inr h
+
 /-! ## The loop's steps -/
 
 /-- **From the loop's head to its call**: block `b`'s words XORed into the lanes. -/
@@ -581,89 +669,43 @@ theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf, h40, i, b, hIn, hout, hb, h72, h73, hl⟩ := hA.p
-  have hfg := frame_ghosts hA bC_rsE rfl
   refine At2.walk hp hA wBK (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hg : ∀ j < 125, (j < 64 ∨ (64 < j ∧ j < 100) ∨ 117 ≤ j) →
       gOf σbk (bC.envAt k g st.data) j = g j := fun j hj h => by
     simp only [gOf, sv_bk_ne j hj h]; rfl
-  have hlow : ∀ j < 50, gOf σbk (bC.envAt k g st.data) j = g j := fun j hj =>
-    hg j (by omega) (.inl (by omega))
-  have h64 : gOf σbk (bC.envAt k g st.data) 64 = alignedBase m0 - BitVec.ofNat 64 8 := by
-    simp only [gOf, sv_bk_64]
-    show BinOp.apply .sub .W64 (g 40) (BitVec.ofNat 64 8) = _
-    simp only [BinOp.apply, low_W64, ext_W64, h40]
-  have h40' := (hlow 40 (by decide)).trans h40
-  have hk1 := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf (writes_of_edge bk_ok)
   have hreg9 : (bC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     show (bC.regions g)[9]? = _
     rw [Cut.regions_get]; simp [bC, frameC_rs, rsE, h40]
   have hr10 : (bC.regions g)[10]? = some (g 73, 136) := by
     rw [Cut.regions_get]; simp [bC, frameC_rs, rsE]
-  obtain ⟨-, b9, b10, -⟩ := pw_regions (c := kP.toCut) rfl (gOf σbk (bC.envAt k g st.data))
-  have hsameR : ∀ r < 10, (kP.envAt k (gOf σbk (bC.envAt k g st.data)) st'.data).regions[r]? =
-      (bC.envAt k g st.data).regions[r]? := by
-    intro r hr
-    show (kP.regions _)[r]? = (bC.regions g)[r]?
-    rw [Cut.regions_get, Cut.regions_get, show kP.rs = pwRs from rfl,
-      show bC.rs = frameC.rs ++ [(73, 136)] from rfl, pwRs_eq, frameC_rs]
-    match r, hr with
-    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ =>
-      simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
-        List.getElem?_cons_zero, Option.map_some]
-      rw [hlow _ (by decide)]
-  refine .done _ ⟨_, hA.next (B := kP) hm hpc bk_ok ?_ ?_ ?_ ?_ ?_, hn.of_match hA.wf rfl hm⟩
-  · refine fresh_ret hpre (hA.kept.trans hk1) rfl rfl
-      (by rw [hlow 17 (by decide)]; exact hA.fixed.base) h40' h64
-      fun r hr0 hr9 b sz h => frame_buf hpre (pw_rsE rfl) (fun j hj => ?_) hr0 hr9 h
-    rw [hlow j (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega)]
-    exact hfg j hj
-  · intro q hq
-    simp only [kP, pwCut, List.mem_singleton] at hq
-    subst hq
-    show Env.base _ 9 + BitVec.ofInt 64 (-8) = Env.base _ 10 + BitVec.ofInt 64 0
-    rw [Env.base_eq b9, Env.base_eq b10, h40', h64,
-      show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, ← BitVec.sub_eq_add_neg,
-      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  · intro q hq
-    have hq' : q ∈ bC.S.bounds := by simpa [bC, kP, pwCut, frameC, Cut2.S, init] using hq
-    have h0 := hA.m.bounds _ _ hq'
-    have hsame : ∀ r < 10, (kP.envAt k (gOf σbk (bC.envAt k g st.data)) st'.data).base r =
-        (bC.envAt k g st.data).base r := fun r hr => by
-      unfold Env.base; rw [hsameR r hr]
-    simp only [kP, pwCut, frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl <;> simp only [alignFact, Sym.eval] at h0 ⊢
-    · rw [hsame 9 (by decide)]; exact h0
-    · rw [hsame 3 (by decide)]; exact h0
-    · rw [hsame 4 (by decide)]; exact h0
-  · rintro a (h | h)
-    · refine .inl (inLim_mono (fun q hq _ => ?_) h)
-      simp only [show bC.dirty = [(0, 0, 48), (9, 0, 3136)] from rfl,
-        List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl
-      · exact ⟨by decide, hsameR 0 (by decide)⟩
-      · exact ⟨by decide, hsameR 9 (by decide)⟩
-      · exact ⟨by decide, hsameR 9 (by decide)⟩
-    · exact .inr h
-  · obtain ⟨hi0, hi, h70, h71⟩ := hIn
-    refine ⟨i, b, ⟨hm.df.trans hdf, h40', h64,
-      ⟨hi0, hi, (hg 70 (by decide) (.inr (.inl (by decide)))).trans h70,
-        (hg 71 (by decide) (.inr (.inl (by decide)))).trans h71⟩,
-      bytes_kept hso hout fun j hj => frame_not_out hpre hreg9 (by
-        rw [remOut_length m0 hi0] at hj; unfold outLenN at hi ⊢; omega), hb,
-      (hg 72 (by decide) (.inr (.inl (by decide)))).trans h72,
-      (hg 73 (by decide) (.inr (.inl (by decide)))).trans h73⟩, fun q hq => ?_⟩
-    rw [laneAt_preSt m0 i b hq]
-    split
-    · rename_i h17
-      simp only [gOf, sv_bk_lane q h17]
-      show BinOp.apply .xor .W64 (g (100 + q)) ((bC.envAt k g st.data).load 10 (8 * q) 8) = _
-      rw [inputL_word hpre hA hi hr10 (by simp [bC]) bC_dirty h73 (by omega) (by omega), hl q hq]
-      simp only [BinOp.apply, low_W64, ext_W64]
-    · rename_i h17
-      rw [hg (100 + q) (by omega) (.inr (.inr (by omega)))]
-      exact hl q hq
+  have g64 : gOf σbk (bC.envAt k g st.data) 64 = alignedBase m0 - BitVec.ofNat 64 8 := by
+    simp only [gOf, sv_bk_64]
+    show BinOp.apply .sub .W64 (g 40) (BitVec.ofNat 64 8) = _
+    simp only [BinOp.apply, low_W64, ext_W64, h40]
+  refine .done _ ⟨_, to_pw (B := kP) hpre hA h40 hm hpc bk_ok
+    (fun r hr => List.getElem?_append_left (by simp [frameC_rs, rsE]; omega)) rfl rfl
+    (fun q hq => by simpa [bC, frameC, Cut2.S, init] using hq) rfl rfl rfl rfl rfl
+    (fun j hj => sv_bk_ne j (by omega) (.inl (by omega))) sv_bk_64 ?_, hn.of_match hA.wf rfl hm⟩
+  obtain ⟨hi0, hi, h70, h71⟩ := hIn
+  refine ⟨i, b, ⟨hm.df.trans hdf, (hg 40 (by decide) (.inl (by decide))).trans h40, g64,
+    ⟨hi0, hi, (hg 70 (by decide) (.inr (.inl (by decide)))).trans h70,
+      (hg 71 (by decide) (.inr (.inl (by decide)))).trans h71⟩,
+    bytes_kept hso hout fun j hj => frame_not_out hpre hreg9 (by
+      rw [remOut_length m0 hi0] at hj; unfold outLenN at hi ⊢; omega), hb,
+    (hg 72 (by decide) (.inr (.inl (by decide)))).trans h72,
+    (hg 73 (by decide) (.inr (.inl (by decide)))).trans h73⟩, fun q hq => ?_⟩
+  rw [laneAt_preSt m0 i b hq]
+  split
+  · rename_i h17
+    simp only [gOf, sv_bk_lane q h17]
+    show BinOp.apply .xor .W64 (g (100 + q)) ((bC.envAt k g st.data).load 10 (8 * q) 8) = _
+    rw [inputL_word hpre hA hi hr10 (by simp [bC]) bC_dirty h73 (by omega) (by omega), hl q hq]
+    simp only [BinOp.apply, low_W64, ext_W64]
+  · rename_i h17
+    rw [hg (100 + q) (by omega) (.inr (.inr (by omega)))]
+    exact hl q hq
 
 /-- **The loop's call**: `keccak_f` on the lanes, to after it. -/
 theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec)
@@ -744,7 +786,8 @@ theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       show BinOp.apply .add .W64 (BitVec.ofNat 64 136) (g 73) = _
       rw [h73]
       exact ofNat_add_ofNat (by omega)
-    refine .done _ (.inl ⟨_, pw_frame (B := bC) (σ := σkb) (P' := BP m0) hpre hA hm hpc kb_ok rfl rfl
+    refine .done _ (.inl ⟨_, pw_frame (B := bC) (σ := σkb) (P' := BP m0) hpre hA hm hpc kb_ok
+      (fun a h => by obtain ⟨q, hq, -⟩ := h; cases hq) (fun _ _ => rfl) rfl
       h64 (fun q hq => hq) (fun j hj => sv_kb_ne j (by omega) (by omega) (by omega)) (fun r hr => ?_)
       rfl rfl ?_ ?_ ?_, hn.of_match hA.wf rfl hm⟩)
     · show (frameC.rs ++ [(73, 136)])[r]? = _
@@ -779,7 +822,8 @@ theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     rw [eq_iff, hblk, h72n] at h1
     have hlen : lenN m0 / 136 = b + 1 := by omega
     have hso := hm.sameOutside_within hA.wf (writes_of_edge kt_ok)
-    refine .done _ (.inr ⟨_, pw_frame (B := tC) (σ := []) (P' := TP m0) hpre hA hm hpc kt_ok rfl rfl
+    refine .done _ (.inr ⟨_, pw_frame (B := tC) (σ := []) (P' := TP m0) hpre hA hm hpc kt_ok
+      (fun a h => by obtain ⟨q, hq, -⟩ := h; cases hq) (fun _ _ => rfl) rfl
       h64 (fun q hq => hq) (fun _ _ => rfl) (fun _ _ => rfl) rfl rfl (fresh2_none (by decide))
       (fun q hq => by cases hq) ⟨hm.df.trans hdf, h40, i, ⟨hi0, hi, h70, h71⟩,
         bytes_kept hso hout (fun j hj h => by obtain ⟨q, hq, -⟩ := h; cases hq),

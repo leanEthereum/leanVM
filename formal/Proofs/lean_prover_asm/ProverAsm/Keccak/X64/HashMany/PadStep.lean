@@ -10,7 +10,7 @@ word XORed in. The walk (`pad_ok`) XORs in the padding lane and the end bit and 
 block's loop (`tlC`) with `TlP`: lane `i` of state `j` at `inLoc` is lane `i` of `padSt`, the
 scalar sponge's state before its last permutation (the tail's padded block XORed into the state
 after the whole blocks), and `parReg` holds the column parities. The group's 128 bytes of `out`
-are a new region there (`fresh_group_out`).
+are a new region there (`fresh_out`).
 
 - `padSt_get`: `padSt`'s lanes from the tail's words, the padding lane and the end bit;
 - `pad_exp`: the walk's lanes (`expT`) are `padSt`'s;
@@ -245,13 +245,14 @@ theorem entry_region {c : Cut} {g' : Nat → BitVec 64} (hrs : ∀ r < 9, c.rs[r
   | 0, _ => exact absurd rfl hr0
   | r + 9, _ => exact absurd hr9 (by omega)
 
-/-- **The group's 128 bytes of `out`**, a new region 11 at the last block's loop. -/
-theorem fresh_group_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
-    {B : Cut2} (hrs : B.rs = tlRs) (hborn : B.born = [10]) {g' : Nat → BitVec 64}
+/-- **`n` bytes of `out` from `o`** (ghost `v`), a new region 11 at a cut of the frame and the
+return address's slot: the group's 128 bytes at the last block's loop, an input's digest. -/
+theorem fresh_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {B : Cut2} {v len : Nat} (hrs : B.rs = pwRs ++ [(v, len)]) (hborn : B.born = [10]) {g' : Nat → BitVec 64}
     (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0) (h40 : g' 40 = alignedBase m0)
     (h64 : g' 64 = alignedBase m0 - BitVec.ofNat 64 8)
-    (hfg : ∀ j ∈ [2, 18, 19, 20, 21, 22, 23, 24], g' j = entryG m0 48 labsE j) {G : Nat}
-    (hG : G < outLenN m0 / 128) (h33 : g' 33 = reg m0 .r8 + BitVec.ofNat 64 (128 * G)) :
+    (hfg : ∀ j ∈ [2, 18, 19, 20, 21, 22, 23, 24], g' j = entryG m0 48 labsE j) {o : Nat}
+    (hl0 : 0 < len) (hO : o + len ≤ outLenN m0) (hv : g' v = reg m0 .r8 + BitVec.ofNat 64 o) :
     Fresh2 m0 d (Out S m0) B g' 11 := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hn := hashManyStack_eq S
@@ -263,13 +264,13 @@ theorem fresh_group_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m
   unfold Apart stackOf at hoap
   rw [hRn] at hoap
   unfold NoWrap at honw
-  have hO : 128 * G + 128 ≤ (reg m0 .r9).toNat := by unfold outLenN at hG; omega
-  have eo : (reg m0 .r8 + BitVec.ofNat 64 (128 * G)).toNat = (reg m0 .r8).toNat + 128 * G :=
+  unfold outLenN at hO
+  have eo : (reg m0 .r8 + BitVec.ofNat 64 o).toNat = (reg m0 .r8).toNat + o :=
     toNat_add_ofNat _ _ (by omega)
   have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  have hrs' : B.rs = rsE ++ [(40, 3136), (64, 8), (33, 128)] := by
-    rw [hrs, tlRs, pwRs_eq]; simp
+  have hrs' : B.rs = rsE ++ [(40, 3136), (64, 8), (v, len)] := by
+    rw [hrs, pwRs_eq]; simp
   intro r hr b n hb
   have hr11 : r = 11 := by
     refine Nat.le_antisymm ?_ hr
@@ -281,7 +282,7 @@ theorem fresh_group_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m
   simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
     List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  rw [h33]
+  rw [hv]
   refine ⟨fun i hi => hk _ ?_, by unfold NoWrap; rw [eo]; omega, fun r2 b2 n2 hne h2 _ => ?_,
     fun _ i hi h => ?_, fun h => absurd (hborn ▸ h) (by decide)⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -374,8 +375,8 @@ theorem pad_step (hp : Placed code k) (hpre : HashManyPre S m0)
       ((padW (wordsN m0)).envAt k g st.data).base r := fun r hr => by unfold Env.base; rw [hreg r hr]
   refine .done _ ⟨_, hB.next (B := tlC) (σ := []) hm hpc he2 ?_ ?_ ?_ ?_ ?_,
     hn.of_match hB.wf rfl hm⟩
-  · exact fresh_group_out hpre (hB.kept.trans hk1) rfl rfl hB.fixed.base h40 h64 hfg hG
-      (hGA.2.1)
+  · exact fresh_out hpre (hB.kept.trans hk1) rfl rfl hB.fixed.base h40 h64 hfg
+      (o := 128 * G) (by decide) (by unfold outLenN at hG ⊢; omega) hGA.2.1
   · intro q hq
     simp only [tlC, List.mem_singleton] at hq
     subst hq

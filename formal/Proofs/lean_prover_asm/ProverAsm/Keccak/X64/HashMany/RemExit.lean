@@ -17,7 +17,8 @@ past it) and enters the remainder's loop over the inputs one at a time (`_9`, `i
 - `remOut_eq`: before input `n`, `hashMany`'s bytes;
 - `iC`, `IP`: the remainder's head, input `i` (ghost 70), its pointer plus 128 (ghost 71);
 - `Done`: the return `HashManySpec` asks for;
-- `exit_post`: a `ret` leaf from a cut of the frame, `out` holding `remOut m0 n`, is `Done`;
+- `exit_post`: a `ret` leaf, `out` holding `remOut m0 n`, is `Done`; `frame_cov` what a cut of the
+  frame writes;
 - `rem_spec`: from `remC`, `Done` or `iC`.
 -/
 
@@ -132,13 +133,15 @@ theorem stack_of (hpre : HashManyPre S m0) {a : BitVec 64}
   rw [e2]
   omega
 
-/-- **A `ret` leaf from a cut of the frame** is `Done` when `out` holds `remOut m0 n`. -/
+/-- **A `ret` leaf** is `Done` when `out` holds `remOut m0 n` and what the cut and the walk may have
+written lies in the entry's stack or `out`. -/
 theorem exit_post (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hrs : A.rs = frameC.rs)
-    (hdirty : A.dirty = [(0, 0, 48), (9, 0, 3136)]) (h40 : g 40 = alignedBase m0)
-    (hdf : st.data.df = false) {S' : SState} (hm : Match (A.envAt k g st.data) S' st'.data)
+    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hdf : st.data.df = false) {S' : SState}
+    (hm : Match (A.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
-    (hok : exitOk 48 A.toCut S' (.var 16) [(9, 0, 3136)] = true)
+    {lim : List (Nat × Nat × Nat)} (hok : exitOk 48 A.toCut S' (.var 16) lim = true)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a →
+      (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat ∨ outH m0 g a)
     (hn : NoNew m0 st'.data) (hout : BytesAt st'.data.dmem (reg m0 .r8) (remOut m0 (outLenN m0 / 32))) :
     Done S m0 st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
@@ -146,6 +149,27 @@ theorem exit_post (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
   have hd : (dataB m0).length = outLenN m0 / 32 * lenN m0 := by
     obtain ⟨-, -, -, -, -, hdl, -⟩ := hpre
     simp [dataB, NativeRustcX64.bytesOf, hdl, outLenN, lenN]
+  refine ⟨h1, h2, ?_, ⟨?_, h3⟩, hm.df.trans hdf⟩
+  · rw [remOut_eq hd] at hout
+    exact hout
+  refine SameOutside.drop_unm h4 (fun a h => ?_) hn
+  rcases h with h | h | h | h
+  · rcases hcov a h with h | h
+    · exact .inl (.inr (stack_of hpre h))
+    · exact .inl (.inl h)
+  · exact .inl (.inl h)
+  · rw [out_iff hnR] at h
+    exact .inl (.inr (stack_of hpre ⟨by omega, by omega⟩))
+  · exact .inr h
+
+/-- What a cut of the frame and a walk writing in the aligned frame may have written: the entry's
+stack. -/
+theorem frame_cov (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hrs : A.rs = frameC.rs)
+    (hdirty : A.dirty = [(0, 0, 48), (9, 0, 3136)]) (h40 : g 40 = alignedBase m0) (a : BitVec 64)
+    (h : InLim (A.envAt k g st.data) (A.dirty ++ [(9, 0, 3136)]) a) :
+    (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat ∨ outH m0 g a := by
+  obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
   have h17 : (g 17).toNat = (rspOf m0).toNat - 48 := by
     have := congrArg BitVec.toNat hA.fixed.base
     rw [BitVec.toNat_add, BitVec.toNat_ofNat] at this
@@ -160,29 +184,20 @@ theorem exit_post (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
     show (A.regions g)[9]? = _
     rw [Cut.regions_get, hrs, frameC_rs]
     simp [rsE, h40]
-  refine ⟨h1, h2, ?_, ⟨?_, h3⟩, hm.df.trans hdf⟩
-  · rw [remOut_eq hd] at hout
-    exact hout
-  refine SameOutside.drop_unm h4 (fun a h => ?_) hn
-  rcases h with ⟨q, hq, b, sz, hb, ha1, ha2⟩ | h | h | h
-  · refine .inl ?_
-    rw [hdirty] at hq
-    simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    refine .inr (stack_of hpre ?_)
-    rcases hq with rfl | rfl | rfl
-    · rw [hr0] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      dsimp only at ha1 ha2
-      omega
-    all_goals
-      rw [hr9] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      dsimp only at ha1 ha2
-      omega
-  · exact .inl (.inl h)
-  · rw [out_iff hnR] at h
-    exact .inl (.inr (stack_of hpre ⟨by omega, by omega⟩))
-  · exact .inr h
+  obtain ⟨q, hq, b, sz, hb, ha1, ha2⟩ := h
+  refine .inl ?_
+  rw [hdirty] at hq
+  simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · rw [hr0] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    dsimp only at ha1 ha2
+    omega
+  all_goals
+    rw [hr9] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    dsimp only at ha1 ha2
+    omega
 
 end
 
@@ -303,7 +318,7 @@ theorem rem_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       rw [← hM, ← hN, hc1]
     have hso := hm.sameOutside_within hA.wf (show writesWithin wRem.S1 [(9, 0, 3136)] = true by
       decide +kernel)
-    refine .done _ (.inl (exit_post hpre hA rfl rfl h40 hdf hm hpc rem_exit_ok
+    refine .done _ (.inl (exit_post hpre hA hdf hm hpc rem_exit_ok (frame_cov hpre hA rfl rfl h40)
       (hn.of_match hA.wf rfl hm) ?_))
     rw [← heq]
     have : remOut m0 (outLenN m0 / 128 * 4) = groupsOut m0 (outLenN m0 / 128) := by simp [remOut]
