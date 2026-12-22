@@ -786,6 +786,20 @@ end
 section
 variable [Host] {k : Nat}
 
+/-- **A cut with more outer memory and heap**, its regions apart from the new outer memory. -/
+theorem At2.widen {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz Out H A P g st) (hO : ∀ x, Out x → Out' x) (hH : ∀ x, H g x → H' g x)
+    (hP : P' g st.data)
+    (hout : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∉ A.born → ∀ i < n,
+      ¬Out' (b + BitVec.ofNat 64 i)) :
+    At2 k m0 fsz Out' H' A P' g st :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept,
+    hA.frame.mono fun x hx => hx.imp id fun h => h.imp (hH x) fun h => h.imp (hO x) id, hout,
+    fun r hr b n hb i hi => (hA.born r hr b n hb i hi).imp (hO _) id, hP⟩
+
+
 /-- **A panic block reaches a stop entry**, from any machine whose 48 bytes from 8 below RSP are
 data memory, not wrapping. -/
 theorem stop_of {code : List Directive} (hp : Placed code k) {i ret : Nat}

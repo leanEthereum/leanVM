@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.Inv
-public import ProverAsm.Commit.X64.RunLayers.Quad.Div
+public import ProverAsm.Commit.X64.RunLayers.Div
 public import ProverAsm.Commit.X64.RunLayers.Quad.Stop
 public import ProverAsm.Commit.X64.RunLayers.Lone.MulKit
 public meta import ProverAsm.Commit.X64.RunLayers.Quad.Cuts

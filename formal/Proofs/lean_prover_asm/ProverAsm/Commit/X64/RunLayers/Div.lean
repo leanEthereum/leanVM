@@ -1,24 +1,23 @@
 module
 
-public import ProverAsm.Commit.X64.RunLayers.Quad.Calls
+public import ProverAsm.Commit.X64.RunLayers.Layout
 public import ProverAsm.Whir.X64.FoldRows.Vars
 public import Elf.X64.Sym.Div
 
 /-!
-# The radix-4 closure: a `div`
+# A `div` in a closure of `run_layers`
 
-`chunks_exact_mut` divides twice (the block's length by a slab's, a slab's by a row's), each by a
-64-bit or, both below `2^32`, a 32-bit `div` (`step_div`, beside the walks). `div_step`: at a `div`
+`chunks_exact_mut` divides twice in each closure (the block's length by a slab's, a slab's by a
+row's), each by a 64-bit or, both below `2^32`, a 32-bit `div` (`step_div`, beside the walks). `div_step`: at a `div`
 cut `A`, whose template mentions neither ghost `i` nor `j`, those ghosts take the quotient and the
 remainder (`At2.vars`), the step leaves them in RAX and RDX, and an edge that keeps the ghosts
 reaches the cut `B` after it.
 -/
 
-namespace ProverAsm.Commit.X64.RunLayers.Quad
+namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers
-open ProverX64V3Clmul.Ntt
 
 set_option Elab.async false
 
@@ -56,9 +55,9 @@ theorem gDiv_eq {g : Nat → BitVec 64} {i j : Nat} {q rm : BitVec 64} (x : Nat)
 quotient and the remainder in ghosts `i` and `j`, the others kept. -/
 theorem div_step {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {wd : Width} (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64}
-    {P Q : (Nat → BitVec 64) → MachineData → Prop}
-    (hp : Placed RunLayersClosure3.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 Out H A P g st) (hdir : RunLayersClosure3.code[A.i]? = some (divDir wd r)) {i j : Nat}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {code : List Directive}
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 Out H A P g st) (hdir : code[A.i]? = some (divDir wd r)) {i j : Nat}
     (hij : 18 ≤ i ∧ 18 ≤ j ∧ i ≠ j) (hfree : A.S.freeOf (pij i j) = true)
     (hbase : A.rs.all (fun q => !pij i j q.1) = true) (hH : ∀ g', H g' = H g)
     (hPv : ∀ g', (∀ x, pij i j x = false → g' x = g x) → P g' st.data)
@@ -104,4 +103,4 @@ end
 
 end
 
-end ProverAsm.Commit.X64.RunLayers.Quad
+end ProverAsm.Commit.X64.RunLayers

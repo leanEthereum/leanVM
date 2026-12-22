@@ -158,19 +158,6 @@ theorem Rows.of_empty {a : LoneArgs} {d0 d : DataMem} {j c : Nat} (h : a.half = 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 
-/-- **A cut with more outer memory and heap**, its regions apart from the new outer memory. -/
-theorem At2.widen {fsz : Nat} {Out Out' : BitVec 64 → Prop}
-    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H A P g st) (hO : ∀ x, Out x → Out' x) (hH : ∀ x, H g x → H' g x)
-    (hP : P' g st.data)
-    (hout : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∉ A.born → ∀ i < n,
-      ¬Out' (b + BitVec.ofNat 64 i)) :
-    At2 k m0 fsz Out' H' A P' g st :=
-  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept,
-    hA.frame.mono fun x hx => hx.imp id fun h => h.imp (hH x) fun h => h.imp (hO x) id, hout,
-    fun r hr b n hb i hi => (hA.born r hr b n hb i hi).imp (hO _) id, hP⟩
-
 /-- **No byte of `R13`'s regions is outer memory** from `c22` on. -/
 theorem R13_outB (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (R13 a m0)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
