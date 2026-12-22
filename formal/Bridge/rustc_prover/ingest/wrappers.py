@@ -23,7 +23,8 @@ from gaps import check_callees, components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
-        "C13": "Verifier", "C14": "Isa"}
+        "C13": "Verifier", "C14": "Isa", "C15": "Std"}
+STD = DIRS["C15"]
 TIER = "_x86v3clmul"
 
 
@@ -139,11 +140,14 @@ def main() -> None:
         rows.append((sym, name, d, parses[sym], demangled[sym]))
 
     # Local labels are `.L<short>_k`: a short name two directories share would name two functions' labels alike (one of
-    # them could never be placed in the program), so those functions' labels get the directory in front.
+    # them could never be placed in the program), so those functions' labels get the directory in front. The standard
+    # library's instances (`Std`, whose names repeat the other directories' library code) always get it, so that they
+    # change no other function's labels.
     dirs_of: dict[str, set[str]] = {}
     for _, name, d, _, _ in rows:
-        dirs_of.setdefault(name, set()).add(d)
-    lbl = {(d, name): (d + name if len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
+        if d != STD:
+            dirs_of.setdefault(name, set()).add(d)
+    lbl = {(d, name): (d + name if d == STD or len(dirs_of[name]) > 1 else name) for _, name, d, _, _ in rows}
     seen: dict[str, str] = {}
     for sym, name, d, ok, _ in rows:
         if ok and seen.setdefault(lbl[(d, name)], sym) != sym:
