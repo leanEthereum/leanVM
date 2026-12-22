@@ -35,9 +35,11 @@ def blockRs : List (Nat × Nat) := frameC.rs ++ [(60, 136), (61, 136), (62, 136)
 def stWords : List Write :=
   (List.range 100).map fun q => ⟨9, 1472 + 8 * q, 8, .var (200 + q)⟩
 
-/-- The group's words the code stores at its head. -/
+/-- The group's words the code stores at its head: the group, R11, R14 and the group's offset in
+the inputs, `4 len G`. -/
 def groupWords : List Write :=
-  [⟨9, 1168, 8, .var 30⟩, ⟨9, 704, 8, .var 31⟩, ⟨9, 1176, 8, .var 32⟩]
+  [⟨9, 1168, 8, .var 30⟩, ⟨9, 704, 8, .var 31⟩, ⟨9, 1176, 8, .var 32⟩,
+    ⟨9, 664, 8, .bin .shl .W64 (.bin .mul .W64 (.var 30) (.var 3)) (.lit 2)⟩]
 
 /-- **The whole-block loop's head** (`.LBB203_21`), block `b`. -/
 def blockC : Cut2 where
@@ -93,6 +95,20 @@ def backC : Cut2 where
   labels := frameC.labels
   ro := blockC.ro
 
+/-- **The tail's head** (`.LBB203_34`): the frame's words, the group's, the states' lanes. -/
+def tailC : Cut2 where
+  i := 232
+  rs := frameC.rs
+  regs := [(.rsp, .ptr 9 0), (.rbp, .ptr 0 40), (.rbx, .bin .mul .W64 (.var 3) (.lit 4))]
+  words := frameC.words ++ slotWords ++ splatWords ++ groupWords ++ stWords
+  bounds := frameC.bounds
+  dirty := [(0, 0, 48), (9, 0, 3136)]
+  labels := frameC.labels
+  ro := frameC.ro
+
+/-- The lanes at the tail's head from a group's head: the state's, splatted. -/
+def σgt : List (Nat × Sym) := (List.range 100).map fun q => (200 + q, .var (100 + q / 4))
+
 end
 
 /-- The first block's ghosts, from a group's head. -/
@@ -110,6 +126,11 @@ theorem group_block_ok : edgeOk2 σgb groupC blockC 10 wGroup.S2 [(9, 0, 3136)] 
   decide +kernel
 
 theorem group_block_writes : writesWithin wGroup.S2 [(9, 0, 3136)] = true := by decide +kernel
+
+public theorem group_tail_ok : edgeOk2 σgt groupC tailC 10 wGroup.S3 [(9, 0, 3136)] = true := by
+  decide +kernel
+
+public theorem group_tail_writes : writesWithin wGroup.S3 [(9, 0, 3136)] = true := by decide +kernel
 
 theorem sv_gb_low : ∀ j < 50, sv σgb j = .var j := by decide +kernel
 
@@ -162,6 +183,13 @@ def BlockP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :
       136 * (b + 1) ≤ lenN m0 ∧ BlockAt m0 g G b ∧
       ∀ i < 25, ∀ j < 4, g (200 + 4 * i + j) = laneAt (ProverAsm.Model.Keccak.Sponge.absorbBlocks
         ProverAsm.Model.Keccak.Sponge.keccakF (inputJ m0 G j) b (stW m0)) i
+
+/-- **At the tail's head**: group `G`'s facts, the states' lanes every whole block absorbed. -/
+def TailP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+    ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G) ∧
+      ∀ i < 25, ∀ j < 4, g (200 + 4 * i + j) = laneAt (ProverAsm.Model.Keccak.Sponge.absorbBlocks
+        ProverAsm.Model.Keccak.Sponge.keccakF (inputJ m0 G j) (lenN m0 / 136) (stW m0)) i
 
 end
 

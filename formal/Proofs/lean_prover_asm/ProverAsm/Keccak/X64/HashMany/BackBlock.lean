@@ -46,6 +46,9 @@ def σbb : List (Nat × Sym) :=
     (60, .ptr 10 136), (61, .ptr 11 136), (62, .ptr 12 136), (63, .ptr 13 136)] ++
   (List.range 100).map fun q => (200 + q, laneSym q)
 
+/-- The lanes at the tail's head from after the 4-way Keccak-f. -/
+def σbt : List (Nat × Sym) := (List.range 100).map fun q => (200 + q, laneSym q)
+
 end
 
 sym_walk wBack := run code (jumpTable code) [378, 232] backC.i backC.S
@@ -53,7 +56,10 @@ sym_walk wBack := run code (jumpTable code) [378, 232] backC.i backC.S
 theorem back_block_ok : edgeOk2 σbb backC blockC 10 wBack.S0 [(9, 0, 3136)] = true := by
   decide +kernel
 
-theorem back_writes : writesWithin wBack.S0 [(9, 0, 3136)] = true := by decide +kernel
+public theorem back_tail_ok : edgeOk2 σbt backC tailC 10 wBack.S0 [(9, 0, 3136)] = true := by
+  decide +kernel
+
+public theorem back_writes : writesWithin wBack.S0 [(9, 0, 3136)] = true := by decide +kernel
 
 theorem sv_bb_low : ∀ j < 50, sv σbb j = .var j := by decide +kernel
 
