@@ -1,8 +1,9 @@
 module
 
 public import ProverAsm.Model.End.Prove
-public import ProverAsm.Model.ExecOrch.Prove
+public import ProverAsm.Model.ExecOrch.Segments
 public import ProverAsm.Model.End.WitnessFits
+public import ProverAsm.Model.End.Replay
 
 /-!
 # `cpu::prove`'s bytes against the statement's proof
@@ -24,7 +25,7 @@ transcript; the bytes `cpu::prove` returns are that transcript run from the spon
   execution has a witness exactly when the run's stack fits.
 * `proveBytes_spec`: the statement's account of `cpu::prove`'s bytes, case by case, the shape of
   the end statement's `ProveOutcome` as `ProverAsm.Model.Shim.ProveSpec` asks it: the executor's
-  cases from `ExecOrch.prove_outcome`, the bytes' from the two above.
+  cases from `ExecOrch.prove_outcome_seg`, the bytes' from the two above.
 -/
 
 namespace ProverAsm.Model.End
@@ -95,19 +96,6 @@ theorem prove_ok_fits {C : Callees T} {program : T.Program} {hints : T.Hints} {p
 
 /-! ## The witness's existence -/
 
-/-- **The replay of an execution `Exec.execute` returns** (owner: `lean_vm`): the public boundary
-(`execute_sound`'s `HoldsPublicInput`), the replay's steps ending in the final state
-(`execute_sound` and `runSteps_eq`), at most `2^30` of them (`t.stepCount ≤ maxSteps`), and each
-table's rows its opcode's count (`opCount_traceSteps` and the rows' lemmas of
-`Proofs/lean_vm/LeanVM/Prover/Witness.lean`). -/
-structure ReplayFacts (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) where
-  steps : Array Step
-  boundary : boundaryOK input t = true
-  replay : runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps
-  size : steps.size ≤ 2 ^ 30
-  rows : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).tabs.toList.map
-    (·.size) = countsOf steps
-
 /-- The stack log-size of the layout `buildLayout` makes of an execution's sizes. -/
 def stackLogOf (prog : LeanIsaProgram) (t : Execution prog) (steps : Array Step) : Nat :=
   (placementsOf (columnKappas t.logMemorySize prog.logSize (heightsOf (countsOf steps)))).2.1
@@ -127,6 +115,19 @@ theorem witness?_isSome_iff_fits {C : Callees T} {program : T.Program} {exec : O
     (witness? prog input t).isSome ↔ LayoutFits C program exec := by
   rw [witness?_isSome_iff hlog R.boundary R.replay R.size R.rows, LayoutFits, hmu]
   rfl
+
+/-- **The stack fits where the run's does**: with `mu` the statement's stack log-size
+(`MuIsStackLog`), a run whose stack fits (`LayoutFits`, every run `prove_execution` makes bytes of)
+gives `StackFits`. -/
+theorem stackFits_of_mu {C : Callees T} {program : T.Program} {exec : Orch.Execution T}
+    {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} (R : ReplayFacts prog input t)
+    (hmu : MuIsStackLog C program exec prog t R.steps) (hfit : LayoutFits C program exec) :
+    StackFits prog t := by
+  intro steps hs
+  rw [R.replay] at hs
+  cases hs
+  rw [LayoutFits, hmu] at hfit
+  exact hfit
 
 /-- `cpu::prove`'s model fails with an invalid rate, an executor's fault, or `prove_execution`'s
 error on the run. -/
@@ -207,23 +208,24 @@ theorem specProof_of_outOfRange {C : Callees T} {prog : LeanIsaProgram} {input :
 variable {Program Trace Block KeccakWitness : Type}
 
 /-- **The statement's account of `cpu::prove`'s bytes**, on a valid input whose `execute_with` is
-`execute_once`'s serial run: an invalid rate exactly outside `1..=4`; unconstrained reads only past
-an unwritten read; a fault with the statement's code at its `pc`, or past an unwritten read; a
-stack out of range or a failed grind only where `Exec.execute` gives an execution of which the
-statement makes no proof; bytes only the statement's proof. The bytes' cases rest on the
-transcript's equation where the execution has a witness (`hScript`,
+the run with segments: an invalid rate exactly outside `1..=4`;
+unconstrained reads only past an unwritten read; a fault with the statement's code at its `pc`, or
+past an unwritten read; a stack out of range or a failed grind only where `Exec.execute` gives an
+execution of which the statement makes no proof; bytes only the statement's proof. The bytes' cases
+rest on the transcript's equation where the execution has a witness (`hScript`,
 `modelProve_eq_specProve_all`'s conclusion), the execution's replay (`hReplay`, `lean_vm`'s) and
-`mu` the statement's stack log-size (`hMu`, lane A's): a run whose stack fits has a witness, one
-out of range none (`witness?_isSome_iff_fits`). -/
+`mu` the statement's stack log-size (`hMu`, lane A's): a run whose stack fits has a witness, one out
+of range none (`witness?_isSome_iff_fits`). -/
 theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitness))
-    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
-    (hex : ExecutesAs C program hints (input.word0, input.word1)
-      (Execute.executeOnce G plan hints (input.word0, input.word1)))
+    {segThreads : Nat}
+    (hex : SegExecutesAs C G plan segThreads program hints (input.word0, input.word1))
     (ρ : Nat)
     (hScript : ∀ t, Exec.execute prog input adv = .ok t → 1 ≤ ρ ∧ ρ ≤ 4 →
       ∀ W, witness? prog input t = some W → ∀ S stats, Orch.prove C program hints (input.word0, input.word1) ρ = .ok (S, stats) →
@@ -252,7 +254,7 @@ theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitnes
     (∀ bytes, r = .ok bytes → specProof prog input adv ρ = some bytes) := by
   dsimp only
   obtain ⟨hInv, hUnc, hExe, hOut, hOk⟩ :=
-    prove_outcome C hlog hC hP hstr hmf hw hex ρ
+    prove_outcome_seg C hlog hC hP hstr hmf hw hex ρ
   -- `proveBytes` is the model's result, its transcript run.
   have hR : ∀ e, proveBytes C prog input program hints ρ = .error e →
       Orch.prove C program hints (input.word0, input.word1) ρ = .error e ∨

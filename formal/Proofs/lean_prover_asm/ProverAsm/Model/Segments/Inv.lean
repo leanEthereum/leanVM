@@ -22,7 +22,7 @@ place):
   (`s'`); a cell of segment `c` is, serially, as segment `c` started (`segInit`), and a cell of a
   later segment only is as the dispatch found it;
 - `used`, the counts and the unwritten reads are the serial ones, the links connect the serial
-  cells, and the pages cover the serial ones;
+  cells, and the pages cover `used` where the serial ones do;
 - the table is the dispatch's (`s0`), which the segments share and the merge does not touch;
 - the run is the serial one but for the bytecode counts and Keccak steps of the segments merged
   but not finished (`segFinish`), and is at segment `c`'s first iteration.
@@ -49,14 +49,17 @@ structure MergeRel (p : Prediction Arg) (bs : List Nat) (gs : List SegOut) (c : 
     (s0 s' m t : WalkState T) : Prop where
   cellsOut : ∀ k, ¬ Later p bs c k → m.1.cells k = t.1.cells k
   cellsLater : ∀ k, Later p bs c k → m.1.cells k = s'.1.cells k
-  cellsNow : ∀ k, SegCells p bs c k → t.1.cells k = (segInit s0 p bs c).1.1.cells k
+  cellsNow : c + 1 < bs.length → ∀ k, SegCells p bs c k →
+    t.1.cells k = (segInit s0 p bs c).1.1.cells k
   cellsAfter : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k → t.1.cells k = s0.1.cells k
   used : m.1.used = t.1.used
   counts : m.1.counts = t.1.counts
   reads : m.1.unwrittenReads = t.1.unwrittenReads
-  linksIn : ∀ x y, y ∈ m.1.links x → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
+  linksIn : ∀ x y, y ∈ m.1.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
+  linksSelf : ∀ x, x ∈ m.1.links x → (t.1.cells x).state = .linked
+  linksSelfOut : ∀ x, x ∈ t.1.links x → ∃ z, z ∈ m.1.links x
   linksOut : ∀ x y, y ∈ t.1.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m.1.links a) x y
-  pages : t.1.pages ≤ m.1.pages
+  pages : t.1.used ≤ t.1.pages * Execute.page → m.1.used ≤ m.1.pages * Execute.page
   g : m.1.g = s0.1.g
   run : t.2.1 = { m.2.1 with
     bytecodeCount := fun i ↦ m.2.1.bytecodeCount i + ((gs.take c).map (·.1.bytecodeCount i)).sum }
@@ -90,7 +93,8 @@ theorem segInit_zero (s : WalkState T) (p : Prediction Arg) (bs : List Nat) :
 theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p : Prediction Arg}
     {n : Nat} {gs : List SegOut} (hq : prep (execDriver plan) threads s (.ready p n v))
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
-      (dispatchStart plan v p n) (some (s', gs))) :
+      (dispatchStart plan v p n) (some (s', gs)))
+    (hself : ∀ x, x ∈ v.1.links x → (v.1.cells x).state = .linked) :
     MergeInv plan threads v p n gs 0 s' v := by
   refine ⟨s, s', hq, hr, ?_⟩
   obtain ⟨hrun, hoff, -⟩ := runSegs_get hr
@@ -113,14 +117,18 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
   refine
     { cellsOut := fun k hk ↦ hcells k (fun ⟨j, hj, hj', hk'⟩ ↦ hk ⟨j, hj, hj', hk'⟩)
       cellsLater := fun _ _ ↦ rfl
-      cellsNow := fun k _ ↦ by rw [segInit_zero]; rfl
+      cellsNow := fun _ k _ ↦ by rw [segInit_zero]; rfl
       cellsAfter := fun _ _ _ ↦ rfl
       used := hused
       counts := hcounts
       reads := hreads
-      linksIn := fun x y hy ↦ .single (hlinks ▸ hy)
+      linksIn := fun x y hy _ ↦ .single (hlinks ▸ hy)
+      linksSelf := fun x hx ↦ hself x (hlinks ▸ hx)
+      linksSelfOut := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
       linksOut := fun x y hy ↦ .single (hlinks ▸ hy)
-      pages := by rw [hpages]; exact le_max_left _ _
+      pages := fun h ↦ by
+        rw [hpages, hused]
+        exact le_trans h (Nat.mul_le_mul_right _ (le_max_left _ _))
       g := hg
       run := by
         rw [hrun']
@@ -156,12 +164,11 @@ theorem mergeInv_fin [LawfulGPowTable T] {plan : Plan} {threads : Nat} {v : Walk
         used := hm.used
         counts := hm.counts
         linksIn := hm.linksIn
+        linksSelf := hm.linksSelf
+        linksSelfOut := hm.linksSelfOut
         linksOut := hm.linksOut
         reads := hm.reads
-        pages := fun ht ↦ by
-          show m.1.used ≤ m.1.pages * Execute.page
-          rw [hm.used]
-          exact le_trans ht (Nat.mul_le_mul_right _ hm.pages) }
+        pages := hm.pages }
   · have hr := hm.run
     have hk := hm.ks
     rw [List.take_length] at hr hk

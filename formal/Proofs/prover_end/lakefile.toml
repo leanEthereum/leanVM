@@ -1,0 +1,28 @@
+name = "prover-end"
+version = "0.1.0"
+defaultTargets = ["ProverEnd"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# B2.8, the prover's end package: the hypotheses that `lean_prover_asm`'s end theorems name and
+# `lean_vm` proves, discharged where both are in scope. Neither project requires the other.
+[[require]]
+name = "lean-prover-asm"
+path = "../lean_prover_asm"
+
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "ProverEnd"
+globs = ["ProverEnd.+"]

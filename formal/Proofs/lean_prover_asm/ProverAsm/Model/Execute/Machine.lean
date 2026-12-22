@@ -65,12 +65,13 @@ def ensureS (c : Nat) : MachineM M Unit := fun m ↦ pure ((), ensure m c)
 def writtenS (c : Nat) : MachineM M Bool := fun m ↦ pure (written m c)
 /-- `get` in the monad. -/
 def getS (c : Nat) : MachineM M E := fun m ↦ pure (get m c)
-/-- `read` in the monad: the word and the count before it. -/
-def readS (c : Nat) : MachineM M (E × Nat) := fun m ↦ pure (((read m c).1, (read m c).2.1), (read m c).2.2)
+/-- `read` in the monad: the word. The count before it goes to a row, which the model does not
+record. -/
+def readS (c : Nat) : MachineM M E := fun m ↦ pure ((read m c).1, (read m c).2.2)
 /-- `put` in the monad. -/
 def putS (c : Nat) (v : E) : MachineM M Unit := fun m ↦ (put m c v).map ((), ·)
-/-- `bump` in the monad. -/
-def bumpS (c : Nat) : MachineM M Nat := fun m ↦ pure (bump m c)
+/-- `bump` in the monad. The count before it goes to a row, which the model does not record. -/
+def bumpS (c : Nat) : MachineM M Unit := fun m ↦ pure ((), (bump m c).2)
 /-- `deref_cell` in the monad. -/
 def derefCellS (a b : Nat) : MachineM M Unit := fun m ↦ (derefCell m a b).map ((), ·)
 /-- `row` in the monad. -/
@@ -81,11 +82,16 @@ def gNoteS (k : Nat) : MachineM M Unit := fun m ↦ pure ((), gNote m k)
 def gGrowS (k : Nat) : MachineM M Unit := fun m ↦ pure ((), gGrow m k)
 /-- `g_pow` in the monad. -/
 def gPowS (k : Nat) : MachineM M K := fun m ↦ pure (gPow m k)
+/-- `g_note`, then `g_pow` of the noted index: every `g_pow` the executor makes follows a
+`g_note` or a `g_grow` of its index, which a simulation needs together. -/
+def gNotePowS (k : Nat) : MachineM M K := fun m ↦ pure (gPow (gNote m k) k)
+/-- `g_grow`, then `g_pow` of the grown index. -/
+def gGrowPowS (k : Nat) : MachineM M K := fun m ↦ pure (gPow (gGrow m k) k)
 /-- `g_log_below` in the monad. -/
 def gLogBelowS (x : K) (bound : Nat) : MachineM M (Option Nat) := fun m ↦ pure (gLogBelow m x bound)
 
-/-- `Machine::put_counted`. -/
-def putCountedS (c : Nat) (v : E) : MachineM M Nat := do
+/-- `Machine::put_counted`, the count to a row. -/
+def putCountedS (c : Nat) (v : E) : MachineM M Unit := do
   putS c v
   bumpS c
 
@@ -144,9 +150,8 @@ def allocateS (r : Run) (ptr size : Nat) : MachineM M Run := do
   let base := r.nextFree
   let nextFree ← runAt base size 0
   gGrowS nextFree
-  gNoteS base
+  let p ← gNotePowS base
   if base < nextFree then ensureS (nextFree - 1)
-  let p ← gPowS base
   putS cell (ofK p)
   pure { r with nextFree }
 
@@ -166,8 +171,7 @@ def runHintS (r : Run) (h : RHint) (sid : Nat) : MachineM M Run :=
     pure r
   | .cellAddress ptr cell => do
     let c ← cellAt fp cell
-    gGrowS c
-    let a ← gPowS c
+    let a ← gGrowPowS c
     putS (← cellAt fp ptr) (ofK a)
     pure r
   | .alloc ptr size => allocateS r ptr size
@@ -264,9 +268,9 @@ def runArithS (isXor : Bool) (r : Run) (a b c : Nat) : MachineM M Run := do
         if vk = 0 then throw .backSolveThroughZero
         let vc ← getS ac
         putS (if ha then ab else aa) (vc * vk⁻¹)
-  let (va, _) ← readS aa
-  let (vb, _) ← readS ab
-  discard <| putCountedS ac (if isXor then va + vb else va * vb)
+  let va ← readS aa
+  let vb ← readS ab
+  putCountedS ac (if isXor then va + vb else va * vb)
   rowS (if isXor then 0 else 1)
   pure { r with pc := r.pc + 1 }
 
@@ -274,7 +278,7 @@ def runArithS (isXor : Bool) (r : Run) (a b c : Nat) : MachineM M Run := do
 def keccakReadsS : List Nat → MachineM M (List (K × K))
   | [] => pure []
   | c :: cs => do
-    let (w, _) ← readS c
+    let w ← readS c
     if w.c2 ≠ 0 then throw .keccakInput
     let ws ← keccakReadsS cs
     pure ((w.c0, w.c1) :: ws)
@@ -287,10 +291,10 @@ def keccakWriteS (base : Nat) (flags : KeccakFlags) (output : KeccakState) : Mac
     let words ← outs.mapM getS
     let prior := words.map fun w ↦ (w.c0, w.c1)
     (outs.zip (placeValue prior output c)).forM fun (a, (w0, w1)) ↦
-      discard (putCountedS a (E.ofLimbs w0 w1 0))
+      putCountedS a (E.ofLimbs w0 w1 0)
   | none => (List.range flags.written).forM fun j ↦ do
-      discard (putCountedS (← cellAt base j)
-        (cellsOfState output flags.outOdd ⟨j % 13, Nat.mod_lt _ (by decide)⟩))
+      putCountedS (← cellAt base j)
+        (cellsOfState output flags.outOdd ⟨j % 13, Nat.mod_lt _ (by decide)⟩)
 
 /-- An instruction over a machine (`execute.rs:1216-1450`), its row recorded in the table of its
 opcode (`RowSet`'s order: `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) where the Rust calls
@@ -300,13 +304,13 @@ def runOpS (plan : Plan) (ks : Array KeccakState) (r : Run) :
   | .xor a b c => do pure (← runArithS true r a b c, ks)
   | .mul a b c => do pure (← runArithS false r a b c, ks)
   | .set o k => do
-    discard (putCountedS (← cellAt r.fp o) k)
+    putCountedS (← cellAt r.fp o) k
     rowS 2
     pure ({ r with pc := r.pc + 1 }, ks)
   | .deref o1 o2 o3 mode => do
     let fp := r.fp
     let a1 ← cellAt fp o1
-    let (p, _) ← readS a1
+    let p ← readS a1
     let some pAddr := asBase p | throw (.wildPointer p)
     let a2 ← match ← gLogBelowS pAddr maxCells with
       | some b =>
@@ -317,13 +321,11 @@ def runOpS (plan : Plan) (ks : Array KeccakState) (r : Run) :
     match mode with
       | .cell => derefCellS a2 a3
       | .pc => do
-        gNoteS (r.pc + 2)
-        putS a2 (ofK (← gPowS (r.pc + 2)))
+        putS a2 (ofK (← gNotePowS (r.pc + 2)))
       | .fp => do
-        gNoteS fp
-        putS a2 (ofK (← gPowS fp))
-    discard (bumpS a2)
-    discard (bumpS a3)
+        putS a2 (ofK (← gNotePowS fp))
+    bumpS a2
+    bumpS a3
     rowS 3
     pure ({ r with pc := r.pc + 1 }, ks)
   | .jump oc od of => do
@@ -331,9 +333,9 @@ def runOpS (plan : Plan) (ks : Array KeccakState) (r : Run) :
     let ac ← cellAt fp oc
     let ad ← cellAt fp od
     let af ← cellAt fp of
-    let c ← inK (← readS ac).1
-    let d ← inK (← readS ad).1
-    let f ← inK (← readS af).1
+    let c ← inK (← readS ac)
+    let d ← inK (← readS ad)
+    let f ← inK (← readS af)
     rowS 4
     if c ≠ 0 then
       let pc ← gLogOrS d plan.prog.size (.notAGPower d)
@@ -502,21 +504,27 @@ local macro "bridge_close" : tactic => `(tactic| repeat' (first
   rfl
 @[simp] theorem Machine.getS_mem (m : Mem T) (c : Nat) : getS c m = .ok (m.word c, m) := rfl
 @[simp] theorem Machine.readS_mem (m : Mem T) (c : Nat) :
-    readS c m = .ok (((m.read c).1, (m.read c).2.1), (m.read c).2.2) := rfl
+    readS c m = .ok ((m.read c).1, (m.read c).2.2) := rfl
 @[simp] theorem Machine.putS_mem (m : Mem T) (c : Nat) (v : E) :
     putS c v m = (m.put c v).map ((), ·) := rfl
-@[simp] theorem Machine.bumpS_mem (m : Mem T) (c : Nat) : bumpS c m = .ok (m.bump c) := rfl
+@[simp] theorem Machine.bumpS_mem (m : Mem T) (c : Nat) : bumpS c m = .ok ((), (m.bump c).2) := rfl
 @[simp] theorem Machine.derefCellS_mem (m : Mem T) (a b : Nat) :
     derefCellS a b m = (m.derefCell a b).map ((), ·) := rfl
 @[simp] theorem Machine.rowS_mem (m : Mem T) (t : Nat) : rowS t m = .ok ((), m) := rfl
 @[simp] theorem Machine.gNoteS_mem (m : Mem T) (k : Nat) : gNoteS k m = .ok ((), m.gNote k) := rfl
 @[simp] theorem Machine.gGrowS_mem (m : Mem T) (k : Nat) : gGrowS k m = .ok ((), m.gGrow k) := rfl
 @[simp] theorem Machine.gPowS_mem (m : Mem T) (k : Nat) : gPowS k m = .ok (m.gPow k, m) := rfl
+@[simp] theorem Machine.gNotePowS_mem (m : Mem T) (k : Nat) :
+    gNotePowS k m = .ok ((m.gNote k).gPow k, m.gNote k) := rfl
+@[simp] theorem Machine.gGrowPowS_mem (m : Mem T) (k : Nat) :
+    gGrowPowS k m = .ok ((m.gGrow k).gPow k, m.gGrow k) := rfl
+@[simp] theorem Mem.gPow_ensure (m : Mem T) (c k : Nat) : (m.ensure c).gPow k = m.gPow k := by
+  unfold Mem.ensure; split <;> rfl
 @[simp] theorem Machine.gLogBelowS_mem (m : Mem T) (x : K) (b : Nat) :
     gLogBelowS x b m = .ok (m.gLogBelow x b) := rfl
 
 theorem Machine.putCountedS_mem (m : Mem T) (c : Nat) (v : E) :
-    putCountedS c v m = m.putCounted c v := by
+    putCountedS c v m = (m.putCounted c v).map fun p ↦ ((), p.2) := by
   simp only [putCountedS, Mem.putCounted, MachineM.bind_apply, putS_mem, bumpS_mem]
   cases m.put c v <;> rfl
 
@@ -556,6 +564,7 @@ theorem allocate_eq_M (m : Mem T) (r : Run) (ptr size : Nat) :
     allocateS r ptr size m = (allocate m r ptr size).map Prod.swap := by
   simp [allocateS, allocate]
   bridge_close
+  simp only [Mem.gPow_ensure]
 
 theorem getsS_mem (m : Mem T) (cs : List Nat) : cs.mapM getS m = .ok (cs.map m.word, m) := by
   induction cs with

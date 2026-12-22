@@ -31,11 +31,11 @@ open LeanVM.Parameters
 theorem lt_used_of_put {m m' : Exec.Mem} {c : Nat} {v : E} (h : m.put c v = .ok m') : c < m'.used := by
   rw [Exec.Mem.put_eq] at h
   split at h
-  · split_ifs at h; cases h; simp [Exec.Mem.ensure_used]
+  · split_ifs at h; cases h; simp [ProverAsm.SpecMem.ensure_used]
   · split at h
-    · split_ifs at h; cases h; simp [Exec.Mem.ensure_used]
-    · cases h; simp [Exec.Mem.ensure_used]
-  · cases h; simp [Exec.Mem.setCell_used, Exec.Mem.ensure_used]
+    · split_ifs at h; cases h; simp [ProverAsm.SpecMem.ensure_used]
+    · cases h; simp [ProverAsm.SpecMem.ensure_used]
+  · cases h; simp [ProverAsm.SpecMem.setCell_used, ProverAsm.SpecMem.ensure_used]
 
 /-- `ensure` of a covered cell changes nothing. -/
 theorem ensure_of_lt {m : Exec.Mem} {c : Nat} (h : c < m.used) : m.ensure c = m := by
@@ -70,7 +70,7 @@ theorem linked0_ensure (m : Exec.Mem) (d a b : Nat) :
 /-- `link` ignores `ensure`: both only raise `used`. -/
 theorem link_ensure (m : Exec.Mem) (d a b : Nat) : (m.ensure d).link a b = (m.link a b).ensure d := by
   rw [Exec.Mem.link_eq, Exec.Mem.link_eq]
-  simp only [Exec.Mem.clsOf_ensure, Exec.Mem.ensure_members, Exec.Mem.ensure_vals]
+  simp only [Exec.Mem.clsOf_ensure, Exec.Mem.ensure_members, ProverAsm.SpecMem.ensure_vals]
   split
   · split_ifs <;> simp [linked0_ensure, merge_ensure, *]
   · simp only [linked0_ensure, join_ensure]
