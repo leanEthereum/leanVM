@@ -28,15 +28,15 @@ written. Likewise a query's fold cell is written by the path that opens it, pick
 * `pqLoopSem w`: the loop of `pcs_queries` needs the cells of the records before the iteration's and guarantees
   the folds of the queries the iterations from it on open (`oqTop 1`, by their marks);
 * `pqSem`: `pcs_queries` guarantees every query's fold, its run exempt at return (`pqXpost`);
-* `pcsXpre i b`: a merged path's runs exempt at entry, over its ghost words, the owner's record and the owner's
-  run of window `i`: the record's cell `i`, and the run's three cells of the sibling at bit `b`.
+* `pcsXpre i b`: a merged path's runs exempt at entry, over its ghost words, the hinted owner and the owner's run
+  of window `i`: the owner's record's cell `i`, and the run's three cells of the sibling at bit `b`.
 -/
 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 open LeanVM.Guest.B1 (qFold)
-open LeanVM.Guest.B1.Pcs (pcsBlk pcsSib RecCells ChainCells)
+open LeanVM.Guest.B1.Pcs (pcsBlk pcsSib pcsRec RecCells ChainCells)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -66,11 +66,12 @@ def pqSem : SemC :=
 /-- `pcs_queries`' run exempt at return: every query's fold, `queries·g^(qFold + j)`, `j` below `n_g`'s exponent. -/
 def pqXpost : CRun := ⟨⟨[(3, 1)], qFold⟩, 1, .num 0, .val 5⟩
 
-/-- **A merged path's run exempt at entry**: one cell, over the ghost slots `8` (the owner's record) and `9` (the
-owner's run of window `i`): the record's cell `i`, or one of the run's three cells from `PCS_BLK·b + PCS_SIB`. -/
+/-- **A merged path's run exempt at entry**: one cell, over the ghost slots `8` (the hinted owner, `g^(its place)`)
+and `9` (the owner's run of window `i`): cell `i` of the owner's record `links·owner^PCS_REC·g^PCS_REC` (`links` the
+slot `3`), or one of the run's three cells from `PCS_BLK·b + PCS_SIB`. -/
 def pcsXpre (i b : ℕ) (q : CRun) : Bool :=
   Nat.beq q.stride 1 && q.lo.eqK (.num 0) && q.hi.eqK (.num 1) &&
-    ((basesEqK q.base.bases [(8, 1)] && Nat.beq q.base.off i) ||
+    ((basesEqK q.base.bases [(3, 1), (8, pcsRec)] && Nat.beq q.base.off (pcsRec + i)) ||
       (basesEqK q.base.bases [(9, 1)] && Nat.ble (pcsBlk * b + pcsSib) q.base.off &&
         Nat.ble q.base.off (pcsBlk * b + pcsSib + 2)))
 

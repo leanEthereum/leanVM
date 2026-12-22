@@ -154,13 +154,13 @@ theorem codeOk_fn {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C
 executor's tables for any advice with the guest's hints, its code the executor's, on a reference
 image within `2^28` words, at states on its run where its frames have honest valuations
 (`CoreHon`) and its placed writes' fresh cells are zero past the value (`PlacedZ`), `CoreAt` meets
-`FrameSpec`. -/
+`FrameSpec`, its later memories the reference run's (`InRef`). -/
 def FnSpecC (K : Cert) (Cf : CoreMode.CFun) : Prop :=
   ∀ adv C, Ctx.of guestProgram adv = .ok C → adv.hints = Data.adviceHints → CodeOk C K →
     ∀ {κ : ℕ} (img : MemoryImage κ) (Y : St → Prop) (Ct : Cts), κ ≤ 28 →
       (∀ s, Y s → ∃ n, OnRef guestProgram img n s) → CoreMode.CoreHon img Y K Cf →
         CoreMode.PlacedZ img Y K Cf → CoreMode.UsedNext C img Y → CoreMode.CtOk img Ct K Cf →
-        FrameSpec C (refMem img) Y Ct K (CoreMode.CoreAt img Cf K.code)
+        FrameSpec C (refMem img) Y Ct (InRef img) K (CoreMode.CoreAt img Cf K.code)
 
 /-- **A guest function's frame interface**, at the heap contracts' table `tab`: the core route's, with core data
 among `T` at its entry agreeing with the table (`ctB`) and tied to the program's core data (`CtLink`, in the
@@ -179,8 +179,8 @@ theorem Resume.imp {Ct : Cts} {Q Q' : ℕ → St → Prop} (h : ∀ i s, Q i s �
     {fpE : ℕ} {m0 : Mem} (hr : Resume Ct Q fpC ro t G fpE m0) : Resume Ct Q' fpC ro t G fpE m0 :=
   fun m h1 h2 h3 h4 h5 h6 h7 ↦ h _ _ (hr m h1 h2 h3 h4 h5 h6 h7)
 
-theorem Out.imp {Ct : Cts} {K : Cert} {Q Q' : ℕ → St → Prop} (h : ∀ i s, Q i s → Q' i s) {i : ℕ} {s1 s' : St}
-    (ho : Out Ct K Q i s1 s') : Out Ct K Q' i s1 s' := by
+theorem Out.imp {Ct : Cts} {A : Mem → Prop} {K : Cert} {Q Q' : ℕ → St → Prop} (h : ∀ i s, Q i s → Q' i s) {i : ℕ}
+    {s1 s' : St} (ho : Out Ct A K Q i s1 s') : Out Ct A K Q' i s1 s' := by
   cases ho with
   | move j h1 h2 h3 h4 => exact .move j h1 h2 h3 (h _ _ h4)
   | ret c h1 h2 h3 h4 h5 => exact .ret c h1 h2 h3 h4 h5
@@ -200,10 +200,10 @@ theorem frameSpec_guest {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMod
     (hY : ∀ s, Y s → ∃ n, OnRef guestProgram img n s)
     (hH : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.CoreHon img Y K Cf)
     (hPZ : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.PlacedZ img Y K Cf) (hU : CoreMode.UsedNext C img Y) :
-    FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (guestQ tab E0 T img K) := by
+    FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) (InRef img) K (guestQ tab E0 T img K) := by
   have hS : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → FnSpecC K Cf → CoreMode.ctB tab K Cf = true →
       CoreMode.CtLink E0 T K Cf →
-      FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (CoreMode.CoreAt img Cf K.code) :=
+      FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) (InRef img) K (CoreMode.CoreAt img Cf K.code) :=
     fun Cf hCf he hs hb hl ↦ hs adv C hC ha hK img Y _ hκ hY (hH Cf hCf he) (hPZ Cf hCf he) hU (CoreMode.ctOk_of hb hl)
   obtain ⟨Cf0, hCf0, he0, hs0, hb0, hl0⟩ := h
   refine ⟨fun hle hfp ⟨Cf, hCf, he, hs, hb, hl, hq⟩ ↦ ⟨Cf, hCf, he, hs, hb, hl, (hS Cf hCf he hs hb hl).mono hle hfp hq⟩,

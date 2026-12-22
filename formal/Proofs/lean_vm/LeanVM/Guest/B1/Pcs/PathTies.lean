@@ -82,12 +82,13 @@ depth `cd`: `xi = g^j`, the records of the `j` paths `ws` before it lie in `link
 whose windows pointer is `0`, and the path's record at `rec` holds its position's windows, its
 row's fold and its leaf's node. The record with the windows pointer `0` is what makes a path
 before exist under every tie but the first: each of them loads through the previous record's
-windows. -/
+windows. A level walks fewer than `2^34` paths (`small`), so the witness reads a hinted owner's
+exponent off the word (`Main.gLog`). -/
 structure PathPre (w cd : ℕ) (rd : Reader) (leaf rec prev links xi tabs : E) (j : ℕ)
     (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E) : Prop where
   len : ws.length = j
   hxi : xi = gen ^ j
-  lt : j < ordG
+  small : j < 2 ^ 34
   hrec : rec = pathRecPtr links j
   hprev : prev = links * gen ^ (pcsRec * j)
   first : LoadHolds rd links recWins 0
@@ -100,6 +101,12 @@ structure PathPre (w cd : ℕ) (rd : Reader) (leaf rec prev links xi tabs : E) (
   winsRun : WinsRun rd wins q w cd
   foldAt : LoadHolds rd rec recFold fold
   leafAt : LoadHolds rd rec recLeaf leaf
+
+/-- The path's place in the walk is below the order of `g`. -/
+theorem PathPre.lt {w cd : ℕ} {rd : Reader} {leaf rec prev links xi tabs : E} {j : ℕ}
+    {ws : List Walked} {folds : List E} {q : ℕ} {row : List K} {wins fold : E}
+    (h : PathPre w cd rd leaf rec prev links xi tabs j ws folds q row wins fold) : j < ordG :=
+  lt_of_lt_of_le h.small (by decide)
 
 /-- **What `pcs_path` establishes of the walked path `p`**, the `j`-th among `ws`: it passes the
 guest's checks among `ws` and itself (`Walked.Ok`), its record is the one at `rec`, and under the

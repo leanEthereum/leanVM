@@ -83,7 +83,7 @@ theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h00 : c0.limb 0 = 0) (h02 : c0.lim
 
 /-- A state's digest in the odd layout is the first three cells a `KECCAK` writes of it in that
 layout. -/
-theorem digestOdd_digest320Of (O : KeccakState) :
+theorem digestOdd_digest320Of_cells (O : KeccakState) :
     digestOdd (digest320Of O) =
       [cellsOfState O true 0, cellsOfState O true 1, cellsOfState O true 2] := rfl
 
@@ -179,7 +179,7 @@ theorem pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
     · rw [NodeAt, digestOdd_nodeOfCells h30 h32 h42 h52]
       exact readsAt_three.mpr ⟨(loadHolds_mul_gen_pow rd kid 3 0 k3).mpr hk3,
         (loadHolds_mul_gen_pow rd kid 3 1 k4).mpr hk4, (loadHolds_mul_gen_pow rd kid 3 2 k5).mpr hk5⟩
-    · rw [NodeAt, treeHash_pair, digestOdd_digest320Of, ← e0, ← e1, ← e2]
+    · rw [NodeAt, treeHash_pair, digestOdd_digest320Of_cells, ← e0, ← e1, ← e2]
       exact readsAt_three.mpr ⟨hn0, hn1, hn2⟩
   · intro hm
     obtain ⟨node, kid, rfl⟩ : ∃ node kid, args = [node, kid] := by
@@ -188,7 +188,7 @@ theorem pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
     obtain ⟨rfl, l, r, hl, hr, hn⟩ := hm
     obtain ⟨k0, k1, k2, hk0, hk1, hk2, h00, h02, t1, t2, rfl⟩ := nodeAt_cells hl
     obtain ⟨k3, k4, k5, hk3, hk4, hk5, h30, h32, h42, h52, rfl⟩ := nodeAt_cells hr
-    rw [NodeAt, treeHash_pair, digestOdd_digest320Of, readsAt_three] at hn
+    rw [NodeAt, treeHash_pair, digestOdd_digest320Of_cells, readsAt_three] at hn
     have hc := capCells_eq h00 h02 t1 t2 h30 h32 h42 h52
     refine ⟨node, kid, rfl, k0, hk0, k3, (loadHolds_mul_gen_pow rd kid 3 0 k3).mp hk3, ?_, ?_, k4,
       (loadHolds_mul_gen_pow rd kid 3 1 k4).mp hk4, ofK (k4.limb 0), ofK_isInK _, ?_, k5,

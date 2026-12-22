@@ -13,7 +13,7 @@ import LeanVM.Guest.CoreMode.CoreFacts
 /-!
 # A long loop helper's checks in windows
 
-`LoopOkC`'s passes over a body (`loopBB`, `callsBL`, `topOk`, `calleePtrOk`, `rdFree`, the
+`LoopOkC`'s passes over a body (`loopBB`, `callsBL`, `topOk`, `calleePtrOk`, the
 conditional calls' conditions, the `match`es' lengths) and over its code (`tgtOk`, `jtdOk`) are each one
 kernel evaluation; for `main_loop3` each takes past the memory a module may take. Every one of them is
 additive over a split of the body or of the code, so it is checked over consecutive slices (`Wins`), each its own
@@ -223,8 +223,7 @@ noncomputable def loopShapeRest (Cf : CFun) : Bool :=
     offRes Cf.frame.sig (tailPass Cf.fn.body) Cf.H.res
 
 /-- **A long loop helper's passes, in windows**: the body's statements before the tail call (`LWins`,
-their `match`es' lengths `ml`), its tail (`tailL`), the code (`CWins`), the rest of the shape, and no pointer run
-guaranteed or no reader on the body (`rdFree`). -/
+their `match`es' lengths `ml`), its tail (`tailL`), the code (`CWins`) and the rest of the shape. -/
 structure LoopWins (K : Mode.Cert) (Cf : CFun) (ml : List (ℕ × ℕ)) (cs : List (ℕ × List (ℕ × ℕ))) (ccs : List ℕ) :
     Prop where
   hml : ml = (cs.map (·.2)).flatten
@@ -232,16 +231,14 @@ structure LoopWins (K : Mode.Cert) (Cf : CFun) (ml : List (ℕ × ℕ)) (cs : Li
   tail : tailL Cf = true
   code : CWins Cf K.E ml K.code K.code.length 0 ccs
   rest : loopShapeRest Cf = true
-  ptr : (Cf.H.sig.postPR.isEmpty || stmtsAll rdFree Cf.fn.body) = true
 
 /-- **The fields of `LoopOkC` the windows give.** -/
 theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} {cs : List (ℕ × List (ℕ × ℕ))}
     {ccs : List ℕ} (h : LoopWins K Cf ml cs ccs) :
     loopBB Cf.fn = true ∧ callsBL Cf = true ∧ Cf.fn.body.all topOk = true ∧
-      (Cf.H.sig.postPR.isEmpty || stmtsAll rdFree Cf.fn.body) = true ∧
       stmtsAll (calleePtrOk Cf) Cf.fn.body = true ∧
       noFA Cf.fn.body = true ∧ tgtOk Cf K.code = true ∧ jtdOk Cf K.E K.code = true ∧ loopShapeOkC Cf = true := by
-  obtain ⟨hml, hb, ht, hc, hr, hp⟩ := h
+  obtain ⟨hml, hb, ht, hc, hr⟩ := h
   obtain ⟨-, hw⟩ := lwins_spec hb
   rw [← hml] at hw
   obtain ⟨c, args, hd, hl, hnz⟩ := tailL_spec ht
@@ -284,7 +281,7 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
     | _ => rfl
   obtain ⟨-, htg, hjt⟩ := cwins_spec le_rfl hc
   rw [slice_all] at htg hjt
-  refine ⟨hBB, stmtsAll_of fun s hs ↦ ?_, ?_, ?_, stmtsAll_of fun s hs ↦ ?_, stmtsAll_of fun s hs ↦ ?_,
+  refine ⟨hBB, stmtsAll_of fun s hs ↦ ?_, ?_, stmtsAll_of fun s hs ↦ ?_, stmtsAll_of fun s hs ↦ ?_,
     ?_, ?_, ?_⟩
   · rcases hall s hs with ⟨hbw, hp⟩ | rfl | rfl
     · cases s with
@@ -300,7 +297,6 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
     intro s hs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl <;> rfl
-  · exact hp
   · have := hP s hs
     simp only [winP, Bool.and_eq_true] at this
     exact this.1.2

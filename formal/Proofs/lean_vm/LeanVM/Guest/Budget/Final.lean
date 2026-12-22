@@ -14,14 +14,15 @@ public import LeanVM.Guest.B1.Main.MainWords
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
 import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Facts.SubMultiset
+import LeanVM.Facts.NodeRelation
+import LeanVM.Guest.B1.Pcs.Placed
 
 /-!
 # `main`'s budget
 
 `mainBudget`: `main`'s words (`mainWords`) at the static bounds and `verify_sub`'s words at each child's announced
 stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loops' `l5Lin` and
-`l6Lin` and the jump table's. `claims_lt`, `clHonest_weight`, `dvNH_weight`: the claim lists' and `da_verify`'s instructions on their
-honest trees within `MainCounts`' affine bounds.
+`l6Lin` and the jump table's. `claims_lt`, `clHonest_weight`, `lpHonest_weight`, `dvNH_weight`: the claim lists', the raw leanPCS statements' loop's and `da_verify`'s instructions on their honest trees within `MainCounts`' affine bounds.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -35,14 +36,15 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 
 @[expose] public section
 
-/-- **The budget**: `main`'s words (B1-f's `mainWords`) at the static bounds `SB`, `SK` and
-`verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r`, and its
+/-- **The budget**: `main`'s words (`mainWords`) at the static bounds `SB`, `SK`,
+`verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r` and
+`verify_lean_pcs_statement`'s words `pcsW` a raw statement and `pcsWS` an opening, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
 `l5Lin (c5 op) (s5 op)`, the children's proofs' loop's `l6Lin (v5 op)` and the jump table's `jt`. -/
-def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (ω : Opcode → FnId → ℕ)
+def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=
-  ⟨B1.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
+  ⟨B1.Main.mainWords fs SB SK Bvf pcsW pcsWS, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
 
 /-- The declared claims of each list are at most the coverage slots (`declared_le_coverageSlots`),
 below `2^23`. -/
@@ -53,11 +55,53 @@ theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
   have hc := hl.coverageSlotsBelow2Pow23
   omega
 
-/-- **`main`'s claim lists' instructions** on their honest trees: `clA + clS · n` on `n` claims. -/
-theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
-    (args rets : List E) (hnm : t.name = fn_idx% «claim_list_digest») (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest n t) : t.weight ω ≤ H.clA + H.clS * n :=
-  H.cl rd t args rets n hnm hv hb hT (by omega)
+/-- **`main`'s claim lists' instructions** on their honest trees, at a compiled entry size: `clA + clS · n` on `n`
+entries. -/
+theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {i : ℕ} {W : B1.Digest.ListFns}
+    (hW : B1.Digest.listFnsAll[i]? = some W) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
+    (args rets : List E) (hnm : t.name = W.digest) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest W n t) : t.weight ω ≤ H.clA + H.clS * n :=
+  H.cl i W hW rd t args rets n hnm hv hb hT (by omega)
+
+/-- A tree of a statement's shape is `verify_lean_pcs_statement`'s. -/
+theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Holds coreProgram t) :
+    t.name = fn_idx% «verify_lean_pcs_statement» := by
+  rw [statementShp, Shp.Holds] at h
+  obtain ⟨σ, bufs, ks, rfl, -⟩ := h
+  rfl
+
+/-- **`main`'s raw leanPCS statements' loop's instructions** on its honest tree, statement `j`'s
+`verify_lean_pcs_statement` tree of the shape of a statement at its claims' sizes: the loop's frame and `pcsA` per
+statement, `pcsS` per opening. -/
+theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}
+    {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
+    (hPw : ∀ j (hj : j < w.pcsStatements.length) (t : Tree), Pws j t →
+      (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t)
+    (rd : Reader) (t : Tree) (args rets : List E) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).Tr t) :
+    t.weight ω ≤ (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings := by
+  have hV : ∀ j, j < w.pcsStatements.length → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pws j t →
+      t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
+        t.weight ω ≤ H.pcsA + H.pcsS * (w.pcsStatements.map fun p => p.2.length).getD j 0 := by
+    intro j hj rd t args rets hP hv hb
+    have hs := hPw j hj t hP
+    have hw := H.pcs rd t args rets _ (statementShp_name hs) hv hb hs
+      (B1.Pcs.pcsSizes_bounds (hr.pcsStatementsHeld.raw_verify (List.getElem_mem hj)))
+    rw [claimSizes, List.length_map] at hw
+    rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hj), List.getElem_map]
+    exact hw
+  have hT' : B1.Main.LpFrom (fun j => (B1.Main.slotsOf (B1.Main.pPlan s w)).getD j 0) Pws
+      w.pcsStatements.length 0 t := hT
+  have h := lp_weight_le_lin ω H.pcsA H.pcsS (fun j => (w.pcsStatements.map fun p => p.2.length).getD j 0)
+    w.pcsStatements.length hV hT' hv hb
+  have e : iterSum (fun j => (w.pcsStatements.map fun p => p.2.length).getD j 0) 0 w.pcsStatements.length =
+      (work s w).rawPcsOpenings := by
+    rw [iterSum_eq_sum_range]
+    simp only [Nat.zero_add]
+    have h1 := B1.Main.sum_range_getD (w.pcsStatements.map fun p => p.2.length)
+    rwa [List.length_map] at h1
+  rw [e] at h
+  exact h
 
 /-- **`main`'s `da_verify`'s instructions** on its honest tree at the checked blob matrix: `dvA`,
 `dvR` per row and `dvP` per padded row. -/

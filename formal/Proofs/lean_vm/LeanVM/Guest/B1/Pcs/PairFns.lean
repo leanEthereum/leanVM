@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.ByteFns
-public import LeanVM.Guest.B1.Pcs.ClaimDigits
+public import LeanVM.Guest.B1.Pcs.ClaimCells
 public import LeanVM.Guest.B1.Eq.RsEqRun
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
@@ -34,17 +34,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-/-! ## Cells of pieces -/
-
-/-- Two words of `K` as a cell: `a + Y_TOWER·b`. -/
-theorem word_pack (a b : ℕ) : word a 0 + word 0 1 * word b 0 = Sig.cellOf a b := by
-  rw [word_y, Sig.pack_y]
-
-/-- A piece two bytes up joins a cell whose high lane holds two bytes. -/
-theorem cellOf_add_piece {a b : ℕ} (p : ℕ) (hb : b < 2 ^ 16) :
-    Sig.cellOf a b + word 0 1 * word (2 ^ 16 * p) 0 = Sig.cellOf a (b + 2 ^ 16 * p) := by
-  rw [← word_pack, add_assoc, ← mul_add, word_add_disjoint p hb, word_pack]
 
 /-! ## `pcs_pair` -/
 

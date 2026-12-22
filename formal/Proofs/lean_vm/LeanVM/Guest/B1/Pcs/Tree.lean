@@ -46,7 +46,9 @@ three cells.
   the witness reads;
 * `PcsQueriesSound`: what this module takes of `pcs_queries`, the paths' package, under that
   package's precondition `Pre` on the query records and the tables;
-* `MeaningPcsTreeP`, **`pcs_tree_sound`**: the function's meaning, from a call of it.
+* `MeaningPcsTreeP`, **`pcs_tree_sound`**: the function's meaning, from a call of it;
+* `treeFn_mem`, `levelFolds_eq`, `rowLen_level`, `pcsQueriesFns_getElem`: a level's
+  specializations are deployed ones, at its base, folds and windows.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -382,6 +384,38 @@ theorem pcs_tree_sound {p : FnId × ℕ × ℕ} (hp : p ∈ pcsTreeNames)
     omega
   obtain ⟨slots, ht⟩ := treeOpens_of_cap_queries hheap hm hd hn hpl hp64 hpos hal (hE as hal has)
   exact ⟨_, _, hr, ht⟩
+
+/-! ## A level's specializations -/
+
+/-- The tree's specialization of a level is a deployed one, at the level's base and folds. -/
+theorem treeFn_mem (i : ℕ) : (treeFn i, levelBase i, levelFolds i) ∈ pcsTreeNames := by
+  unfold treeFn levelBase levelFolds pcsTreeNames
+  split <;> simp
+
+/-- The guest's fold rounds of a level are the verifier's. -/
+theorem levelFolds_eq (i : ℕ) : levelFolds i = levelFold i := by
+  unfold levelFolds levelFold
+  split <;> rfl
+
+/-- A row of a level has the level's width. -/
+theorem rowLen_level (i : ℕ) : rowLen (levelBase i) (levelFolds i) = levelWidth i := by
+  unfold levelBase levelFolds levelWidth rowLen
+  split <;> rfl
+
+/-- The arm of `pcs_queries` at `w` windows is the witness's specialization. -/
+theorem pcsQueriesFns_getElem (i w : ℕ) (hw1 : 1 ≤ w)
+    (hw : w - 1 < (pcsQueriesFns (levelBase i)).length) :
+    (pcsQueriesFns (levelBase i))[w - 1] = queriesFn i w := by
+  obtain ⟨j, rfl⟩ : ∃ j, w = j + 1 := ⟨w - 1, by omega⟩
+  unfold queriesFn
+  by_cases h0 : i = 0
+  · subst h0
+    have hj : j < 4 := hw
+    interval_cases j <;> rfl
+  · have hb : levelBase i = 0 := ite_eq_right h0
+    simp only [hb, ite_eq_right h0] at hw ⊢
+    have hj : j < 4 := hw
+    interval_cases j <;> rfl
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Tree
-public import LeanVM.Guest.B1.Pcs.Level
+public import LeanVM.Guest.B1.Pcs.TreeAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
 import LeanVM.Guest.Data.ValNames.«pcs_tree__L1_L6»
@@ -59,11 +59,6 @@ def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop 
         σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
         gen ^ levelQueries n i] [r]
 
-/-- The tree's specialization of a level is a deployed one, at the level's base and folds. -/
-theorem treeFn_mem (i : ℕ) : (treeFn i, levelBase i, levelFolds i) ∈ pcsTreeNames := by
-  unfold treeFn levelBase levelFolds pcsTreeNames
-  split <;> simp
-
 /-- The witness's value of the cap's buffer is the template's. -/
 theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelFolds i) := by
   unfold treeCapVal levelFolds
@@ -81,31 +76,6 @@ theorem treeFlagsVal_eq (i : ℕ) : treeFlagsVal i = ptCap (levelFolds i) + 1 :=
     rfl
   · rw [ite_eq_right h, ite_eq_right h]
     rfl
-
-/-- The guest's fold rounds of a level are the verifier's. -/
-theorem levelFolds_eq (i : ℕ) : levelFolds i = levelFold i := by
-  unfold levelFolds levelFold
-  split <;> rfl
-
-/-- A row of a level has the level's width. -/
-theorem rowLen_level (i : ℕ) : rowLen (levelBase i) (levelFolds i) = levelWidth i := by
-  unfold levelBase levelFolds levelWidth rowLen
-  split <;> rfl
-
-/-- The arm of `pcs_queries` at `w` windows is the witness's specialization. -/
-theorem pcsQueriesFns_getElem (i w : ℕ) (hw1 : 1 ≤ w)
-    (hw : w - 1 < (pcsQueriesFns (levelBase i)).length) :
-    (pcsQueriesFns (levelBase i))[w - 1] = queriesFn i w := by
-  obtain ⟨j, rfl⟩ : ∃ j, w = j + 1 := ⟨w - 1, by omega⟩
-  unfold queriesFn
-  by_cases h0 : i = 0
-  · subst h0
-    have hj : j < 4 := hw
-    interval_cases j <;> rfl
-  · have hb : levelBase i = 0 := ite_eq_right h0
-    simp only [hb, ite_eq_right h0] at hw ⊢
-    have hj : j < 4 := hw
-    interval_cases j <;> rfl
 
 /-- **`pcs_tree` opens the phase the witness reads off its frame**: `TreeSoundW`, at a size and a
 level of leanPCS, under a call relation below the program's that unfolds at the frame map, given
