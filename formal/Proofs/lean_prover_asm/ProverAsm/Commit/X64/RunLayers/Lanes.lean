@@ -132,21 +132,23 @@ section
 variable [Kraken.Labels]
 
 /-- **The words `src`** of the entries `(m, j, h)` of `L`: lane `t` of half `h` of row `j` after `m`
-butterflies, lanes `c …` of group `r`. -/
-def LanesAt (s : Shape) (d0 : DataMem) (r c : Nat) (src : Nat → Nat → Nat → Nat → Sym) (E : Env)
+butterflies, lanes `c …` of group `r` below `lim` (a tail's lanes past `n` are padding). -/
+def LanesAt (s : Shape) (d0 : DataMem) (r c lim : Nat) (src : Nat → Nat → Nat → Nat → Sym) (E : Env)
     (L : List (Nat × Nat × Nat)) : Prop :=
-  ∀ e ∈ L, ∀ t < 4, kOf (src e.1 e.2.1 e.2.2 t) E = s.val d0 r (c + 4 * e.2.2 + t) e.1 e.2.1
+  ∀ e ∈ L, ∀ t < 4, c + 4 * e.2.2 + t < lim →
+    kOf (src e.1 e.2.1 e.2.2 t) E = s.val d0 r (c + 4 * e.2.2 + t) e.1 e.2.1
 
 /-- **The ghosts from `b`** of the entries of `L`. -/
-def LanesG (s : Shape) (d0 : DataMem) (r c b : Nat) (g : Nat → BitVec 64)
+def LanesG (s : Shape) (d0 : DataMem) (r c lim b : Nat) (g : Nat → BitVec 64)
     (L : List (Nat × Nat × Nat)) : Prop :=
-  ∀ e ∈ L, ∀ t < 4, kg g (gh b e.1 e.2.1 e.2.2 t) = s.val d0 r (c + 4 * e.2.2 + t) e.1 e.2.1
+  ∀ e ∈ L, ∀ t < 4, c + 4 * e.2.2 + t < lim →
+    kg g (gh b e.1 e.2.1 e.2.2 t) = s.val d0 r (c + 4 * e.2.2 + t) e.1 e.2.1
 
 /-- The ghosts from `b` as words. -/
 def ghS (b : Nat) (m j h t : Nat) : Sym := .var (gh b m j h t)
 
-theorem LanesG.at {s : Shape} {d0 : DataMem} {r c b : Nat} {E : Env} {L : List (Nat × Nat × Nat)}
-    (h : LanesG s d0 r c b E.vars L) : LanesAt s d0 r c (ghS b) E L := h
+theorem LanesG.at {s : Shape} {d0 : DataMem} {r c lim b : Nat} {E : Env} {L : List (Nat × Nat × Nat)}
+    (h : LanesG s d0 r c lim b E.vars L) : LanesAt s d0 r c lim (ghS b) E L := h
 
 end
 
@@ -198,20 +200,20 @@ variable [Kraken.Labels]
 
 /-- **An edge's lanes**: the old cut's words `LanesAt`, the new cut's ghosts `LanesG`, each entry
 `entryOk`; the twiddles `T k` where the edge multiplies (`f k`), zero where it skips. -/
-theorem lanes_step {s : Shape} {d0 : DataMem} {r c b : Nat} {src : Nat → Nat → Nat → Nat → Sym}
+theorem lanes_step {s : Shape} {d0 : DataMem} {r c lim b : Nat} {src : Nat → Nat → Nat → Nat → Sym}
     {E : Env} {LA LB : List (Nat × Nat × Nat)} {σ : List (Nat × Sym)} {T : Nat → Sym}
-    {f : Nat → Bool} (hA : LanesAt s d0 r c src E LA)
+    {f : Nat → Bool} (hA : LanesAt s d0 r c lim src E LA)
     (hT : ∀ k, f k = true → K.ofLane (UInt64.ofBitVec ((T k).eval E)) = s.tws.getD k 0)
     (hz : ∀ k, f k = false → s.tws.getD k 0 = 0) (hchk : LB.all (entryOk b s LA src σ T f) = true) :
-    LanesG s d0 r c b (gOf σ E) LB := by
-  rintro ⟨m, j, h⟩ he t ht
+    LanesG s d0 r c lim b (gOf σ E) LB := by
+  rintro ⟨m, j, h⟩ he t ht hlim
   have hok := List.all_eq_true.mp hchk _ he
   show kOf (sv σ (gh b m j h t)) E = _
   simp only [entryOk, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true,
     List.mem_range, beq_iff_eq] at hok
   rcases hok with ⟨hm, hk⟩ | hok
   · rw [hk t ht]
-    exact hA _ hm t ht
+    exact hA _ hm t ht hlim
   obtain _ | p := m
   · simp at hok
   simp only at hok
@@ -226,12 +228,12 @@ theorem lanes_step {s : Shape} {d0 : DataMem} {r c b : Nat} {src : Nat → Nat �
       obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := cur_spec hv
       -- the rows' words before the butterfly
       have eU : kOf (src eu.1 eu.2.1 eu.2.2 t) E = s.val d0 r (c + 4 * h + t) p tp := by
-        have := hA _ hu1 t ht
+        have := hA _ hu1 t ht (by rw [hu3]; exact hlim)
         rw [show s.val d0 r (c + 4 * eu.2.2 + t) eu.1 eu.2.1 = s.val d0 r (c + 4 * h + t) eu.1 tp by
           rw [hu2, hu3]] at this
         exact this.trans (Shape.val_skip hu5 hu4).symm
       have eV : kOf (src ev.1 ev.2.1 ev.2.2 t) E = s.val d0 r (c + 4 * h + t) p bt := by
-        have := hA _ hv1 t ht
+        have := hA _ hv1 t ht (by rw [hv3]; exact hlim)
         rw [show s.val d0 r (c + 4 * ev.2.2 + t) ev.1 ev.2.1 = s.val d0 r (c + 4 * h + t) ev.1 bt by
           rw [hv2, hv3]] at this
         exact this.trans (Shape.val_skip hv5 hv4).symm
@@ -250,7 +252,7 @@ theorem lanes_step {s : Shape} {d0 : DataMem} {r c b : Nat} {src : Nat → Nat �
       · rw [Shape.val_succ_bot hs hbt, bfly_snd, ← bfly_fst]
         rcases hx t ht with hx | ⟨hm, hx⟩
         · rw [kOf_xorEq hx, kOf_bxor, eT, eV]
-        · rw [kOf_xorEq hx, kOf_bxor, eV, hA _ hm t ht, Shape.val_succ_top hs htp hne]
+        · rw [kOf_xorEq hx, kOf_bxor, eV, hA _ hm t ht hlim, Shape.val_succ_top hs htp hne]
     · simp at hok
   · simp at hok
 
