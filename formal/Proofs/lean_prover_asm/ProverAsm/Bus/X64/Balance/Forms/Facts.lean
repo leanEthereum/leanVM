@@ -135,11 +135,11 @@ def PA (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ (g (78 + s)).toNat % 16 = 0 ∧
     ∃ Lt, Lc = got (g 200) (24 * wd t) ++ Lt ++ [(g (78 + s), 432)] ∧ CurOk d Lt g t ∧ (g 200).toNat % 8 = 0
 
-/-- **After table `t`'s `memset`**: its coefficients' block the newest, all but its last element zero. -/
+/-- **After table `t`'s `memset`**: its coefficients' block the newest, nonnull, all but its last element zero. -/
 def PZ (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ (g (78 + s)).toNat % 16 = 0 ∧
     ∃ Lt, Lc = (g 200, 24 * wd t) :: Lt ++ [(g (78 + s), 432)] ∧ CurOk d Lt g t ∧ (g 200).toNat % 8 = 0 ∧
-      BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
+      g 200 ≠ 0 ∧ BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
 
 /-- **At the sides loop's head** (`cD 0`): the three sides finished; the claims' `Vec` empty (capacity `0`, buffer
 `8`, length `0`, ghosts 34 to 36). -/

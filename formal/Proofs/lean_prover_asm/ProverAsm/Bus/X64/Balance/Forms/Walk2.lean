@@ -95,6 +95,30 @@ theorem wZ25_ok : edgeChk [(34, .lit 0), (35, .lit 8), (36, .lit 0), (80, .ptr 8
     (limZ 5) = true := by
   decide +kernel
 
+/-- The leaves after `memset`: the coefficients' last element zero, the rest kept; after the last table its form
+written and the others kept. -/
+theorem wZ20_z : zeroOrKeep wZ20.S0 9 (24 * wd 0) (24 * wd 0 - 24) = true := by
+  decide +kernel
+
+theorem wZ21_z : zeroOrKeep wZ21.S0 9 (24 * wd 1) (24 * wd 1 - 24) = true := by
+  decide +kernel
+
+theorem wZ22_z : zeroOrKeep wZ22.S0 9 (24 * wd 2) (24 * wd 2 - 24) = true := by
+  decide +kernel
+
+theorem wZ23_z : zeroOrKeep wZ23.S0 9 (24 * wd 3) (24 * wd 3 - 24) = true := by
+  decide +kernel
+
+theorem wZ24_z : zeroOrKeep wZ24.S0 9 (24 * wd 4) (24 * wd 4 - 24) = true := by
+  decide +kernel
+
+theorem wZ25_z : zeroOrKeep wZ25.S0 9 (24 * wd 5) (24 * wd 5 - 24) = true := by
+  decide +kernel
+
+theorem wZ25_f : wordsChk wZ25.S0 true (blockW 5) = true ∧
+    wordsChk wZ25.S0 false (formW 5 (.ptr 9 0)) = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Balance.Forms
