@@ -36,6 +36,7 @@ theorem e8c : callOk2 [(20, .load 2 8 8)] [] [] c8 c27 3 w8.S2 [(0, 0, 224)] [] 
 /-- `w8`'s call of `memcpy`: the buffer from the source, `8 len` bytes, RSP at the frame's base. -/
 theorem r8c : w8.S2.reg .rsp = some (.ptr 0 0) ∧ w8.S2.reg .rdi = some (.var 4) ∧ w8.S2.reg .rsi = some (.var 2) ∧
     w8.S2.reg .rdx = some (.bin .mul .W64 (.var 3) (.lit 8)) := by heavy_decide
+theorem x27 : exitOk 224 c27.toCut w27.S0 (.var 16) [(0, 0, 224)] = true := by heavy_decide
 theorem e27 : edgeOkF 21 [(21, .var 2)] c27 c44 3 w27.S1 [(0, 0, 224)] = true := by
   heavy_decide
 
