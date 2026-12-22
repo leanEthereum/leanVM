@@ -37,6 +37,8 @@ structure Env where
   /-- Read-only regions that symbolic stores never write to; pairwise disjointness between two
   read-only regions is not needed for soundness. -/
   roRegions : List Nat := []
+  /-- The vector registers (`Sym.vreg`). -/
+  zmms : RegMm → BitVec 512 := fun _ => 0
 
 /-- The low `w.bits` bits of a 64-bit value, as Kraken reads a register of width `w`. -/
 def low (w : Width) (x : BitVec 64) : w.type := x.setWidth w.bits
@@ -68,6 +70,9 @@ def bswap64 {n : Nat} (a : BitVec n) : BitVec n :=
   (a.take 8 ++ a.extractLsb' 8 8 ++ a.extractLsb' 16 8 ++ a.extractLsb' 24 8
     ++ a.extractLsb' 32 8 ++ a.extractLsb' 40 8 ++ a.extractLsb' 48 8 ++ a.drop 56).setWidth n
 
+/-- Lane `j` of a vector: its 64 bits from bit `64 j`. -/
+def lane64 {n : Nat} (x : BitVec n) (j : Nat) : BitVec 64 := x.extractLsb' (64 * j) 64
+
 /-- Region `r`'s base. -/
 def Env.base (env : Env) (r : Nat) : BitVec 64 := ((env.regions[r]?).map (·.1)).getD 0
 
@@ -97,6 +102,8 @@ def BinOp.apply : BinOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 6
   | .rol, w, x, y => ext w ((low w x).rotateLeft (shiftCount w y))
   | .ror, w, x, y => ext w ((low w x).rotateRight (shiftCount w y))
   | .merge, w, x, y => x.replaceLow (low w y)
+  | .clmul, w, x, y => ext w ((BitVec.clmul x y).setWidth w.bits)
+  | .clmulhi, w, x, y => ext w ((BitVec.clmul x y >>> 64).setWidth w.bits)
 
 /-- A double-precision shift's value: the destination when the count is zero. -/
 def TernOp.apply : TernOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64
@@ -158,6 +165,7 @@ def Sym.eval (env : Env) : Sym → BitVec 64
   | .load r off n => env.load r off n
   | .loadx r off idx n => env.load r (off + (idx.eval env).toNat) n
   | .retAddr => env.ret
+  | .vreg r j => lane64 (env.zmms r) j
   | .bin op w a b => op.apply w (a.eval env) (b.eval env)
   | .un op w a => op.apply w (a.eval env)
   | .tern op w a b c => op.apply w (a.eval env) (b.eval env) (c.eval env)
@@ -206,6 +214,22 @@ def allRegs : List Reg64 :=
 
 /-- The symbolic value of a register, if known. -/
 def SState.reg (S : SState) (r : Reg64) : Option Sym := (S.regs[r.idx]?).getD none
+
+/-- The lanes of vector register `r` in a register file, if known. -/
+def vlookup (r : RegMm) : List (RegMm × List Sym) → Option (List Sym)
+  | [] => none
+  | (r', ls) :: vs => if r' = r then some ls else vlookup r vs
+
+/-- The lanes of vector register `r`, if known. -/
+def SState.vreg (S : SState) (r : RegMm) : Option (List Sym) := vlookup r S.vregs
+
+/-- Lane `j` of a list of symbolic lanes, zero past its end. -/
+def vlaneAt (ls : List Sym) (j : Nat) : Sym := ls.getD j (.lit 0)
+
+/-- **The symbolic lanes `ls` are the vector `x`'s**: each 64-bit lane of `x` is the value of its
+symbolic lane, zero past the list. -/
+def VecOk (env : Env) (ls : List Sym) {n : Nat} (x : BitVec n) : Prop :=
+  ∀ j, 64 * j < n → lane64 x j = (vlaneAt ls j).eval env
 
 /-- The newest write covering byte `i` of region `r`: its value and the byte's index in it. -/
 def findWrite (r i : Nat) : List Write → Option (Sym × Nat)
@@ -280,6 +304,11 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
     first
     | rfl
     | solve_by_elim [Match.roRegions]
+  /-- The known vector registers are their lanes. -/
+  vregs : ∀ r ls, S.vreg r = some ls → VecOk env ls (m.zmms.get512 r) := by
+    first
+    | intro r ls h; cases h
+    | intro r ls h; solve_by_elim [Match.vregs]
 
 /-- Where a block's exit leaves the machine, `next` the address after the block. A call leaves the
 return address at RSP (`retOf`); a return goes to the address it popped. -/
@@ -300,6 +329,7 @@ def Env.ofMachine (m : MachineData) (regions : List (BitVec 64 × Nat))
   regions := regions
   vars := vars
   ret := ret
+  zmms r := m.zmms.get512 r
 
 /-- The symbolic state of an environment: each register its atom unless `known` gives it, the
 flags their atoms, no writes, the regions `regions`, the labels at regions' bases `labels`, the

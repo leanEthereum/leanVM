@@ -191,7 +191,8 @@ private theorem mul_step (hp : Placed code k)
           rw [load_fw rfl rfl, load_fw rfl rfl, ka hl hh, fw_keep hm₁ rfl rfl hh hk]
       | _ + 1, _ => exact False.elim h
       | 0, 0 | 0, 1 | 0, 2 | 0, 3 | 0, 4 | 0, 5 | 0, 6 | 0, 7 | 0, _ + 9 => exact False.elim h
-    | lit | ptr | var | label | gotSlot | retAddr | bin | un | ite | loadx | tern => exact False.elim h
+    | lit | ptr | var | label | gotSlot | retAddr | vreg | bin | un | ite | loadx | tern =>
+      exact False.elim h
 
 /-- The symbolic start of each later call uses just the frame and, when needed, RBX's pointer. -/
 private theorem mid_match {s : MachineData} {c j : Nat} (hj : 0 < j) (hI : Round m c j s)

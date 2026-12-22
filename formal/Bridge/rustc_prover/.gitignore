@@ -1,0 +1,4 @@
+# Written by build.sh, pinned by SHA256SUMS.
+shim/asm/
+# Written by ingest/wrappers.sh from the assembly.
+ingest/prover-x86_64.aligns

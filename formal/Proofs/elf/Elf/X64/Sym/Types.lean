@@ -7,7 +7,8 @@ meta import Lean.Elab.Deriving.ToExpr
 # Symbolic values
 
 Symbolic 64-bit values `Sym` and booleans `SBool` of the symbolic executor
-(`NativeRustcX64.Sym.exec`); their meaning is `NativeRustcX64.Sym.Basic`'s. Their decidable
+(`NativeRustcX64.Sym.exec`); their meaning is `NativeRustcX64.Sym.Basic`'s. A vector value is the
+list of its 64-bit lanes, lowest first, each a `Sym`. Their decidable
 equality is `NativeRustcX64.Sym.State`'s. An operation of width `w` computes on the low `w` bits of
 its operands and zero-extends its result, the way Kraken's instructions of width `w` compute;
 each operation's value is Kraken's expression for it.
@@ -30,6 +31,9 @@ inductive BinOp
   /-- The first operand with its low bits of the width replaced by the second's (a write to an
   8- or 16-bit register); 64-bit. -/
   | merge
+  /-- The low and the high 64 bits of the carry-less product of the two 64-bit operands
+  (Kraken's `BitVec.clmul`, the lanes of `PCLMULQDQ`'s result), truncated to the width. -/
+  | clmul | clmulhi
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
@@ -92,6 +96,8 @@ inductive Sym
   | loadx (r off : Nat) (idx : Sym) (n : Nat)
   /-- The environment's return address: the address after a block that ends in a `call`. -/
   | retAddr
+  /-- Lane `j` (bits `64 j` to `64 j + 63`) of the environment's vector register `r`. -/
+  | vreg (r : RegMm) (j : Nat)
   | bin (op : BinOp) (w : Width) (a b : Sym)
   | un (op : UnOp) (w : Width) (a : Sym)
   | tern (op : TernOp) (w : Width) (a b c : Sym)
