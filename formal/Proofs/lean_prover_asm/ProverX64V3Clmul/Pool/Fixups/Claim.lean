@@ -219,6 +219,115 @@ theorem after_seg {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVe
   rw [hs.out q hq, taskAt, ite_eq_left he, segFix_eq]
   exact rmws_out (hC.counts he) h.out q hq
 
+/-- `LoopAt` survives a step that keeps memory, RSP, the direction flag, RBX and R12. -/
+theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)}
+    {De D : DataMem} {st st' : MachineData} (h : LoopAt m F fx De D st)
+    (hmem : st'.dmem = st.dmem) (hrsp : rspOf st' = stackBelow m 200) (hdf : st'.df = st.df)
+    (hrbx : reg st' .rbx = reg st .rbx) (hr12 : reg st' .r12 = reg st .r12) :
+    LoopAt m F fx De D st' :=
+  ⟨hrsp, hmem ▸ h.frame, hmem ▸ h.hi, hmem ▸ h.out, hmem ▸ h.inv, hmem ▸ h.kept, hdf.trans h.df,
+    hrbx.trans h.rbx, hr12.trans h.r12⟩
+
+omit [Kraken.Labels] in
+/-- Outputs' addresses: `base + 584·x`, distinct for `x ≤ L`. -/
+theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {x y : Nat}
+    (hx : x ≤ F.L) (hy : y ≤ F.L) :
+    F.base + BitVec.ofNat 64 (584 * x) = F.base + BitVec.ofNat 64 (584 * y) ↔ x = y := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
+    omega
+  · intro h; rw [h]
+
+omit [Kraken.Labels] in
+theorem out_succ (F : FixupsLayout) (e : Nat) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 584) (F.out e) = F.base + BitVec.ofNat 64 (584 * (e + 1)) := by
+  simp only [BinOp.apply, low_W64, ext_W64, FixupsLayout.out]
+  rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
+
+omit [Kraken.Labels] in
+theorem stackOk_208 {m : MachineData} {S : Nat} (hS : 208 ≤ S) (hst : StackOk m S) :
+    StackOk m 208 :=
+  ⟨by have := hst.1; omega, hst.2.1, (frameOk_of (J := fun _ ↦ False) hS hst (fun _ _ h ↦ h)).mapped⟩
+
+variable [Host] {k : Nat}
+
+/-- **The `ret`** after the claim's last task: `RetPost`. -/
+theorem ret_post {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)} {S : Nat}
+    {De : DataMem} (hC : Ctx m F fx S De) {c : Claim} {st : MachineData}
+    (h : LoopAt m F fx De (tasksTo fx F c c.stop m.dmem) st) {S1 : SState}
+    (hpop : popped S1 = true) {st' : MachineState} (hwf : (fenv m st [] []).WFRo)
+    (hm : Match (fenv m st [] []) S1 st'.data)
+    (hpc : Stop.Ok (fenv m st [] []) k st' (.ret (.load 0 208 8))) : RetPost m F fx S c st' := by
+  simp only [popped, Bool.and_eq_true, beq_iff_eq] at hpop
+  obtain ⟨⟨⟨⟨⟨⟨⟨hrsp, hrbx⟩, hr12⟩, hr13⟩, hr14⟩, hr15⟩, hrbp⟩, hmem⟩ := hpop
+  have hd : st'.data.dmem = st.dmem := hm.dmem_eq_ro hwf hmem
+  have h208 : 208 ≤ (rspOf m).toNat := by have := hC.stk.1; have := hC.hS; omega
+  have hb := ProverX64V3Clmul.Calib.stackBelow_toNat (m0 := m) h208
+  have hnf := hC.nf
+  unfold NoWrap at hnf
+  have hS0 : 208 ≤ S := hC.hS
+  have hS1 : S ≤ (rspOf m).toNat := hC.stk.1
+  have hS2 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := hC.stk.2.1
+  have hbS := ProverX64V3Clmul.Calib.stackBelow_toNat (m0 := m) hC.stk.1
+  have hnwS : NoWrap (stackBelow m S) (S + 8) := by unfold NoWrap; rw [hbS]; omega
+  have hnwS' : NoWrap (stackBelow m S) S := by unfold NoWrap; rw [hbS]; omega
+  -- The frame's bytes from `160` are `De`'s.
+  have hword : ∀ x ∈ savedAt, (Sym.load 0 x.2 8).eval (fenv m st [] []) = reg m x.1 := by
+    intro x hx
+    have hw := (hC.saved x hx).of_agree (d' := st.dmem) fun i hi ↦ by
+      rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
+      have : 160 ≤ x.2 ∧ x.2 + 8 ≤ 208 := by
+        simp only [savedAt, List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      exact h.hi _ (by omega) (by omega)
+    rw [frame_word hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hret : ∀ j < 8, st.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
+      m.dmem.get? (rspOf m + BitVec.ofNat 64 j) := fun j hj ↦ by
+    have e := ProverX64V3Clmul.Calib.frame_add (m0 := m) 208 j
+    have h1 := h.hi (208 + j) (by omega) (by omega)
+    simp only [fr] at h1
+    rw [e] at h1
+    exact h1.trans (hC.ret j hj)
+  refine ⟨?_, ?_, fun p hp ↦ ?_, ⟨fun r hr ↦ ?_, hd ▸ h.kept⟩, hm.df.trans h.df⟩
+  · have := ProverX64V3Clmul.Calib.load_ret (rest := []) (stackOk_208 hC.hS hC.stk) hret
+    rw [hpc]
+    exact this
+  · refine (hm.regs .rsp _ hrsp).trans ?_
+    show stackBelow m 208 + BitVec.ofInt 64 216 = _
+    rw [stackBelow, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    congr 1
+  · rw [hd]
+    by_cases hf : InFrame m p
+    · -- The return address: `De`'s, `m`'s, outside the tasks' words.
+      have hpf := hf
+      unfold InFrame at hpf
+      rw [inRange_iff hC.nf, hb] at hpf
+      have hns : ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat) := fun h' ↦ hp (by
+        unfold scratch
+        rw [show rspOf m - BitVec.ofNat 64 S = stackBelow m S from rfl, inRange_iff hnwS', hbS]
+        omega)
+      have hj : p = rspOf m + BitVec.ofNat 64 (p.toNat - (rspOf m).toNat) := by
+        apply BitVec.eq_of_toNat_eq
+        rw [toNat_add_ofNat _ _ (by omega)]
+        omega
+      have hsr : scratchRet m S p := by
+        unfold scratchRet
+        rw [show rspOf m - BitVec.ofNat 64 S = stackBelow m S from rfl, inRange_iff hnwS, hbS]
+        omega
+      rw [hj, hret _ (by omega), ← hj]
+      exact (tasks_same fx F _ m.dmem p fun ⟨e, he, hr⟩ ↦
+        hC.stkJ p hsr (.inr ⟨e, he, hr⟩)).symm
+    · exact h.out p hf
+  · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
+    · exact (hm.regs .rbx _ hrbx).trans (hword (.rbx, 160) (by simp [savedAt]))
+    · exact (hm.regs .rbp _ hrbp).trans (hword (.rbp, 200) (by simp [savedAt]))
+    · exact (hm.regs .r12 _ hr12).trans (hword (.r12, 168) (by simp [savedAt]))
+    · exact (hm.regs .r13 _ hr13).trans (hword (.r13, 176) (by simp [savedAt]))
+    · exact (hm.regs .r14 _ hr14).trans (hword (.r14, 184) (by simp [savedAt]))
+    · exact (hm.regs .r15 _ hr15).trans (hword (.r15, 192) (by simp [savedAt]))
+
 end
 
 end ProverX64V3Clmul.Pool.Fixups
