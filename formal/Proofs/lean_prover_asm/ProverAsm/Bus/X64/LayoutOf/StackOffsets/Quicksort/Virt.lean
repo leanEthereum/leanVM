@@ -215,7 +215,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       loadInt_congr (fun i hi => ret_kept hpre hS hA hc hi)]
   rcases h with ⟨hpc, hrsp, ⟨⟨hsv, hinv, hla, hso, hown⟩, hsort, hdf⟩⟩ | h
   · refine .inl ⟨hpc.trans hret, hrsp, ⟨⟨⟨fun r hr => (hsv.1 r hr).trans (virt_saved hr),
-      hA.kept.trans hsv.2⟩, hinv, hla, ?_, fun p hp => .inl hp⟩, ?_, hdf⟩⟩
+      hA.kept.trans hsv.2⟩, hinv, hla, ?_, fun p hp => .inl hp, hown.2⟩, ?_, hdf⟩⟩
     · intro a ha
       have hcur : ¬InRange (reg m' .rdi) (8 * cur.length) a := fun h' =>
         ha (.inr (.inr (.inl (.inl (by
@@ -244,7 +244,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
         have hf := dirty_frame hA hc ⟨_, List.mem_singleton_self _, rest⟩
         refine ha (.inr (.inl ?_))
         unfold scratch
-        rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
         have := hf.1; have := hf.2; omega
       · rcases h' with h' | h'
         · exact ha (.inr (.inr (.inl (.inl (by rwa [hn] at h')))))
@@ -253,7 +253,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
         · exact ha (.inl h')
         · refine ha (.inr (.inl ?_))
           unfold scratch
-          rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h' ⊢
+          rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h' ⊢
           omega
         · rcases h' with h' | h'
           · exact ha (.inr (.inr (.inl (.inl (by rwa [hn] at h')))))
@@ -271,7 +271,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
           · exact (VS.ok hpre hvs).2.1 (by
               unfold scratch at h'; unfold scratchRet
               rw [show rspOf m' = rspOf m0 from rfl] at h'
-              rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega)] at h' ⊢
+              rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h' ⊢
               omega)
           · rcases h' with h' | h'
             · exact hni h'
