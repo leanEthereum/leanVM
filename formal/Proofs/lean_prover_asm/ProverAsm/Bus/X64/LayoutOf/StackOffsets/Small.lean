@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Vec
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Calloc
 
 /-!
 # `stack_offsets`: the fill's four-lane and scalar loops
@@ -69,7 +70,7 @@ theorem add4 (x : BitVec 64) : BinOp.apply .add .W64 (BitVec.ofNat 64 4) x = x +
   rw [add64, BitVec.add_comm]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : List Nat}
   {m0 : MachineData}
 
 /-- **The fill's four-lane loop**: four elements stored; the loop again, or the sort's call, or the
@@ -228,6 +229,183 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
         (Hb := Hp σ0 m0 (gOf [] (t4.envAt k g st.data))) hold h) .inr)
       ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩)))
+
+omit [Host] in
+/-- The model's order of one size. -/
+theorem order_one {sizes : List Nat} (h : sizes.length = 1) : offsetsOrder sizes = [0] := by
+  refine (sorted_eq_order sizes (ys := [0]) ?_ (List.pairwise_singleton _ _)).symm
+  rw [h]; rfl
+
+/-- **The fill's scalar loop**: one element stored; the loop again, or the sort's call, or for one
+size `calloc(8 n, 1)`. -/
+theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
+    (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' ∧
+        (g 29).toNat < (g' 29).toNat) ∨
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st') ∨
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') ∨
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st') st := by
+  have hS : 80 ≤ S := by omega
+  obtain ⟨hdf, h27, σ1, hbuf, j, hjlt, h29, h28, hF⟩ := hA.p
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hn8 := len8 hpre
+  have h3 : (g 3).toNat = sizes.length := by
+    rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]; exact (pre_parts hpre).2.2.2.1
+  have hb10 : (t1.envAt k g st.data).regions[10]? = some (g 28, 8) := rfl
+  have h29' : g 29 = BitVec.ofNat 64 j := BitVec.eq_of_toNat_eq (by rw [h29]; simp; omega)
+  have hbo : g 28 = g 26 + BitVec.ofNat 64 (8 * j) := by
+    rw [h28, h29']; congr 1; apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  have hjn : 8 * j + 8 ≤ 8 * sizes.length := by omega
+  have hleaf : ∀ {st' : MachineState} {Sy : SState}, Match (t1.envAt k g st.data) Sy st'.data →
+      writesWithin Sy [(0, 0, 80), (10, 0, 8)] = true →
+      (∀ u < 8, findWrite 10 (0 + u) Sy.mem = some (.var 29, u)) →
+      BufAt rt σ0 m0 sizes.length σ1 g st'.data ∧ Filled st'.data.dmem (g 26) (j + 1) :=
+    fun hm hw hwr => by
+      refine ⟨BufAt.leaf hpre hS hA rfl hb10 hbo hjn hm hw (by decide) hbuf, ?_⟩
+      refine (Filled.leaf hpre hS hA rfl hb10 hbo hjn hm hw (by decide) hbuf hF).push ?_
+      rw [← hbo]
+      have := Coarsen.usize_leaf (off := 0) (v := .var 29) hm hb10 (by omega) hwr
+      rwa [show (Sym.var 29).eval (t1.envAt k g st.data) = g 29 from rfl, h29,
+        show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  have hold : ∀ i < 8, Hp σ0 m0 g (g 28 + BitVec.ofNat 64 i) := fun i hi => by
+    rw [hbo, addr_add]; exact (hbuf.2.2.1.2.2 (8 * j + i) (by omega)).1
+  have hexit : (SBool.not (SBool.cmp .eq .W64 (.var 3) rax1)).eval
+      (t1.envAt k g st.data) = false → j + 1 = sizes.length := fun h => by
+    have : g 3 = g 29 + BitVec.ofNat 64 1 := by
+      simpa [SBool.eval, Sym.eval, eqW, add64, rax1] using h
+    have := congrArg BitVec.toNat this
+    rw [h3, BitVec.toNat_add, h29, BitVec.toNat_ofNat] at this
+    omega
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wT1
+    ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the loop again
+    obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
+    have hne : g 3 ≠ g 29 + BitVec.ofNat 64 1 := by
+      have := hc.1; simpa [SBool.eval, Sym.eval, eqW, add64, rax1] using this
+    have hlt : j + 1 < sizes.length := by
+      rcases Nat.lt_or_eq_of_le (show j + 1 ≤ sizes.length by omega) with h | h
+      · exact h
+      · exfalso; apply hne; apply BitVec.eq_of_toNat_eq
+        rw [h3, BitVec.toNat_add, h29, BitVec.toNat_ofNat]; omega
+    have e29n : (BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1)).toNat = j + 1 := by
+      rw [add64, BitVec.toNat_add, h29, BitVec.toNat_ofNat]; omega
+    have e28 : BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64
+        (BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 8)) =
+        g 26 + BitVec.ofNat 64 (8 * (j + 1)) := by
+      rw [add64, mul8]; congr 1; apply BitVec.eq_of_toNat_eq
+      rw [mul8_toNat (by rw [e29n]; omega), e29n, BitVec.toNat_ofNat]; omega
+    have hslot : NewBlk σ0 m0 σ1 st'.data (gOf σ11 (t1.envAt k g st.data) 28) 8 := by
+      have := hbuf'.2.2.1.sub (o := 8 * (j + 1)) (n' := 8) (by omega) (by decide)
+      rw [← e28] at this
+      exact this
+    refine .done _ (.inl ⟨_, hA.next (B := t1) hm hpc (σ := σ11) (p := 10)
+      (lim := [(0, 0, 80), (10, 0, 8)]) (by decide +kernel)
+      (fresh_slot hpre hS hA (fun r hr => by interval_cases r <;> rfl) rfl
+        (fun r hr => by interval_cases r <;> rfl) rfl (by decide) (by decide) rfl hslot)
+      (fun q hq => ?_) (fun q hq => by cases hq)
+      (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := σ11) (ex := []) (B := t1) (r := 10)
+        (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
+        (Hb := Hp σ0 m0 (gOf σ11 (t1.envAt k g st.data))) hold h) .inr)
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, σ1, hbuf', j + 1, hlt, e29n,
+        by show BinOp.apply .add .W64 (g 26) (BinOp.apply .mul .W64
+              (BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 8)) =
+            g 26 + BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1) * BitVec.ofNat 64 8
+           rw [add64, mul8],
+        hF'⟩, ?_⟩)
+    · simp only [t1, List.mem_singleton] at hq
+      subst hq
+      rw [Env.base_eq (env := t1.envAt k (gOf σ11 (t1.envAt k g st.data)) st'.data)
+        (b := gOf σ11 (t1.envAt k g st.data) 28) (n := 8) rfl,
+        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      rfl
+    · show (g 29).toNat < (BinOp.apply .add .W64 (g 29) (BitVec.ofNat 64 1)).toNat
+      rw [e29n, h29]; omega
+  · -- the call of the sort
+    obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
+    have hx := hexit hc.2.2.1
+    have h21 : ¬ sizes.length < 21 := by simpa [SBool.eval, Sym.eval, ult64, h3] using hc.1
+    refine .done _ (.inr (.inr (.inl ⟨_, hA.next (B := sd) hm hpc (σ := []) (p := 10)
+      (lim := [(0, 0, 80), (10, 0, 8)]) (by decide +kernel) (fresh2_none (by decide))
+      (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
+        (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
+        (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, σ1, hbuf',
+        by rw [hx] at hF'; exact hF'⟩⟩)))
+  · -- the call of the sort
+    obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
+    have hx := hexit hc.2.2.1
+    have h21 : sizes.length < 21 := by simpa [SBool.eval, Sym.eval, ult64, h3] using hc.1
+    refine .done _ (.inr (.inl ⟨_, hA.next (B := si) hm hpc (σ := []) (p := 10)
+      (lim := [(0, 0, 80), (10, 0, 8)]) (by decide +kernel) (fresh2_none (by decide))
+      (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
+        (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
+        (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, σ1, hbuf',
+        by rw [hx] at hF'; exact hF'⟩⟩))
+  · -- one size: `calloc(8 n, 1)`
+    obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
+    have hx := hexit hc.2.1
+    have hj0 : j = 0 := by
+      have : g 3 = BitVec.ofNat 64 1 := by simpa [SBool.eval, Sym.eval, eqW] using hc.1
+      have := congrArg BitVec.toNat this; rw [h3] at this; simp at this; omega
+    subst hj0
+    have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
+      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
+      show (t1.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+      rw [Env.base_eq (env := t1.envAt k g st.data) (b := g 17) (n := 88) rfl, base17 hA]
+      exact BitVec.add_zero _
+    have hrdi : (reg st1.data .rdi).toNat = 8 * sizes.length := by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.var 27) rfl]; exact h27
+    have hrsi : (reg st1.data .rsi).toNat = 1 := by
+      rw [show reg st1.data .rsi = _ from hm.regs .rsi (.lit 1) rfl]; rfl
+    have hord : UsizesAt st1.data.dmem (g 26) (offsetsOrder sizes) := by
+      rw [order_one (by omega)]
+      refine ⟨by have := hbuf'.2.2.1.2.1; unfold NoWrap at this ⊢; simp; omega, fun i hi => ?_⟩
+      simp only [List.length_singleton] at hi
+      have hi0 : i = 0 := by omega
+      subst hi0
+      exact hF' 0 (by omega)
+    have hscr : ∀ i < 8 * sizes.length, ¬scratch st1.data Sr (g 26 + BitVec.ofNat 64 i) :=
+      fun i hi h => by
+        obtain ⟨hm', ho⟩ := stack_ok hpre (callee_scratch hpre hSr hrsp h).2.2
+        rcases (hbuf'.2.2.1.2.2 i hi).1 with h' | h'
+        · exact ho h'
+        · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'
+    have hPc := callee_rtPre hpre hSr hrsp hk0 hbuf'.1
+    refine Eventually.mono (At2.call hA hm hpc (hcal σ1) ⟨hPc, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+      (σ := []) (res := [(.rax, 32)]) (resM := []) (p := 10) (lim := [(0, 0, 80), (10, 0, 8)])
+      (clim := []) (cp := [])
+      (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
+      (by decide +kernel) ?_) fun st2 h => .inr (.inr (.inr ⟨_, h⟩))
+    intro st2 ⟨hpost, hdf2⟩
+    obtain ⟨σ2, hal, hz⟩ := hpost
+    refine ⟨CallEff.of_rtpost hal.1 hk0 (fun a h => (hbuf'.1.2.2 a h).imp Or.inl id)
+        (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => h.elim)
+        (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
+        (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)
+          hbuf'.1 hrsp (fun b n hb i hi => ?_) (G := fun _ => False) (fun _ _ _ _ _ _ h => h)),
+      (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
+      (fun q hq => by cases hq),
+      fun a h => h.elim (fun h => (Coarsen.cov_blk (σ := []) (ex := exOf [(.rax, 32)] []) (B := pc)
+        (r := 10) (gC_gok _ _ _ _ _) (by decide +kernel) (by decide +kernel) hb10
+        (Hb := Hp σ0 m0 (gC [] [(.rax, 32)] [] (t1.envAt k g st.data) st2.data)) hold h).elim .inl
+        fun h => .inr (.inl h)) (fun h => .inr (.inl h)),
+      calloc_pc hbuf'.1 hbuf'.2.1 hbuf'.2.2.1 hbuf'.2.2.2.1 hbuf'.2.2.2.2 hord h27 (by omega) hrdi
+        hrsi hk0 hscr ⟨σ2, hal, hz⟩ hdf2 rfl⟩
+    have hb' : (some (g 28, 8) : Option (BitVec 64 × Nat)) = some (b, n) := hb
+    rw [Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    rw [hbo, addr_add]
+    exact ⟨(hbuf'.2.2.1.2.2 (8 * 0 + i) (by omega)).1, (hbuf'.2.2.1.2.2 (8 * 0 + i) (by omega)).2⟩
 
 end
 
