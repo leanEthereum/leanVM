@@ -96,6 +96,9 @@ HEAPC.update({k + s: "a pointer run's needed offsets not from `0` (`rngOf`): a r
                             ('keccak_layer', ('', '_loop0', '_loop1')), ('verify_keccak', ('_loop0',)),
                             ('aggregate_claims', ('', '_loop0')), ('pcs_fold_rounds', ('', '_loop0')))
               for k in fnrules.names(f) for s in ss})
+# (leanPCS's paths: a path record's cells are needed from a later offset, and a merged path dispatches on its part)
+HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`), and a dispatch that is no match of calls"
+              for k in fnrules.names('pcs_path')})
 
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
