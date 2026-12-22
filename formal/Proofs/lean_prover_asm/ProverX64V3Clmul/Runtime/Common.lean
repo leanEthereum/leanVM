@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Run
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # What the runtime's contracts need at a call site
@@ -19,6 +20,8 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
 - `RtPre.of_push`: the runtime's precondition after a push.
 - `df_then`: the direction flag kept along a run, where every step keeps it (`DfKept`).
+- `drainRt_of_offRt`: a job's run that writes only bytes off the runtime's state keeps it and the
+  workers' scratches (`DrainRt`).
 - `inRange_iff`: `InRange` as an interval of `toNat`s.
 - `inRange_add`: the bytes from an address are in its range.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
@@ -124,6 +127,25 @@ theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineS
     (cont : ∀ st, Q st → st.data.df = s.data.df → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R s :=
   Eventually.bind (h.dfKept hk) fun st hq ↦ cont st hq.1 hq.2
+
+/-- **A job's run keeps the runtime's state**: from the runtime's state `σ` and the workers'
+scratches `lines` in place, a run that keeps mapped memory mapped and writes only bytes `W` off
+them (`OffRt`) leaves both as they were (`DrainRt` with `σ` and `lines`). -/
+theorem drainRt_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} {W : BitVec 64 → Prop}
+    (hrt : RtAt rt σ m.dmem) (htls : TlsScratch σ T tbs off lines m.dmem)
+    (hk : Kept m.dmem m'.dmem) (hW : SameOutside m.dmem m'.dmem W)
+    (hoff : ∀ p, W p → OffRt σ T tbs off lines p) : DrainRt rt T tbs off σ lines m m' := by
+  have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
+  exact ⟨σ, lines, ⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hW p fun h ↦ (hoff p h).1 hp,
+    LiveApart.of_kept hrt.2.1 hk,
+    GotSlots.of_sameOutside hrt.2.2 hW fun l hl i hi h ↦ (hoff _ h).2.1 l hl i hi (hin1 _)⟩,
+    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hW fun j hj _ h ↦ (hoff _ h).2.2 i hi
+      (Or.inl (by
+        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        simp only [scratchCellBytes] at hj ⊢
+        omega)), (htls i hi).2.1, (htls i hi).2.2⟩,
+    fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 /-- The return address of states with the same RSP and the same bytes there. -/
 theorem retOf_congr {m m' : MachineData} (hr : rspOf m' = rspOf m)
