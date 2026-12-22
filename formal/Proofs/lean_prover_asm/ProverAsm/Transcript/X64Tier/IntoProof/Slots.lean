@@ -162,6 +162,40 @@ theorem Ctx.hdr_in {c i : Nat} (hcN : c < O.length) (hi : i < 24) :
   have h1 : 24 * c + i < 24 * h.openings.cap.toNat := by omega
   exact inRange_self_add _ (by simp only [vecSize]; exact h1) (by omega)
 
+/-- An opening's header's address, as `toNat`, and it does not wrap. -/
+theorem Ctx.hdr_toNat {c : Nat} (hcN : c < O.length) :
+    (hdrAt h c).toNat = h.openings.ptr.toNat + 24 * c ∧ NoWrap (hdrAt h c) 24 := by
+  have hv := hc.psAt.2.2.1
+  have hle := hv.2.2.2
+  have hcap : h.openings.cap ≠ 0 := cap_ne_of_lt (n := c) (by omega)
+  have hb : (h.openings.ptr, vecSize * h.openings.cap.toNat) ∈ h.blocks := by
+    simp [PsHeap.blocks, block_eq hcap]
+  have hnw := hc.blockNw hb
+  unfold NoWrap at hnw ⊢
+  simp only [vecSize] at hnw
+  have h1 : 24 * c + 24 ≤ 24 * h.openings.cap.toNat := by omega
+  have e : (hdrAt h c).toNat = h.openings.ptr.toNat + 24 * c := by
+    unfold hdrAt
+    rw [toNat_add_ofNat _ _ (by omega)]
+  exact ⟨e, by omega⟩
+
+/-- **An opening's header's words**, in memory that agrees with the entry's on the openings'
+blocks. -/
+theorem Ctx.hdr_words {d : MachineData} (hr : Rd h m0 d) {c : Nat} (hcN : c < O.length) :
+    wordOf d.dmem (hdrAt h c) 8 = (slotOf h c).cap.toNat ∧
+      wordOf d.dmem (hdrAt h c + BitVec.ofNat 64 8) 8 = (slotPtr h c).toNat ∧
+      wordOf d.dmem (hdrAt h c + BitVec.ofNat 64 16) 8 = lenAt O c := by
+  obtain ⟨⟨w0, w8, w16, -⟩, -, -⟩ := hc.slot_vec hcN
+  have e : ∀ o, o + 8 ≤ 24 → wordOf d.dmem (hdrAt h c + BitVec.ofNat 64 o) 8 =
+      wordOf m0.dmem (hdrAt h c + BitVec.ofNat 64 o) 8 := fun o ho =>
+    wordOf_congr fun i hi => by
+      rw [add_off]
+      exact hr _ (hc.hdr_in hcN (i := o + i) (by omega))
+  refine ⟨?_, (e 8 (by omega)).trans w8.2, (e 16 (by omega)).trans w16.2⟩
+  have := e 0 (by omega)
+  simp only [BitVec.add_zero] at this
+  exact this.trans w0.2
+
 /-- **A byte of an opening is in its block.** -/
 theorem Ctx.byte_in {c j : Nat} (hcN : c < O.length) (hj : j < lenAt O c) :
     InRegions (restBlocks h) (slotPtr h c + BitVec.ofNat 64 j) := by
