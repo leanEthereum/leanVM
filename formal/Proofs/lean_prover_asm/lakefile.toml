@@ -460,4 +460,4 @@ globs = ["ProverX64V3Clmul.Pool.+"]
 [[lean_lib]]
 name = "ProverX64V3ClmulMle"
 roots = []
-globs = ["ProverX64V3Clmul.Mle.+"]
+globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]

@@ -1,89 +1,102 @@
 module
 
-public import Elf.X64.Frame
+public import Bridge.Elf.X64.Host
+public import Elf.MemMono
 import all Elf.X64.Frame
 
 /-!
-# A block run by Kraken's semantics, as machine steps (x86-64)
+# A block run by Kraken's semantics, on the machine (x86-64)
 
-`block_eventually`: a list of directives placed at `k`, none of them `cld` or `std`, run by
-Kraken's `Directives.interp` with their layout's sizes from their address, the continuation the
-state at the pc it ends at, inevitably reaches what that run reaches. Each directive is one step
-(`Host.eventually_of_interp`); the run's continuation after it is replaced by the step's end, as
-every instruction's semantics passes its state to its continuation unchanged (`instrKeeps_df`, the
-lemma that lifts runs of the host without `cld` and `std`).
-
-It lets a straight-line block be proved on Kraken's semantics directly, as the field products'
-sites are (`ProverAsm.FieldLanes64.Tactic`), where the symbolic executor does not follow it
-(`vpshufb` by a mask that is not a literal, `vpextrq`).
+The field tactics (`ProverAsm.FieldLanes64.Tactic`) prove a block's run as `Directives.interp` of
+its directives with their sizes, from any position, into a continuation. `eventually_of_directives`
+turns that, for the block placed at `k` in a `Host` (its sizes `sizesFrom k`, the continuation that
+stops), into the machine's run (`Eventually (step1 Host.exe)`); `foldl_sizesFrom` gives the address
+the run ends at, past the block. `Directive.interp_cont` changes a directive's continuations: every
+instruction passes its state to them unchanged (`directive_interp_frame`, the memory framed by
+itself). It covers blocks the symbolic executor does not follow (`vpshufb` by a mask that is not a
+literal, `vpextrq`). From `eventually_of_directives` of b-mlepar (fb13c25e88).
 -/
 
 namespace ProverX64V3Clmul
 
-open NativeRustcX64
+open NativeRustc NativeRustcX64
 
 public section
 
+/-- Memory frames of a memory with itself are equality. -/
+private theorem memFrame_self_eq {d₀ d₁ d₂ : DataMem} (h : MemFrame d₀ d₀ d₁ d₂) : d₂ = d₁ := by
+  apply Std.ExtHashMap.ext_getElem?
+  intro p
+  rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
+  cases h1 : d₁.get? p with
+  | some b => exact h.sub p b h1
+  | none =>
+    have h0 := (h.dom p).mp h1
+    rw [h.out p h0, h0]
+
+theorem Directive.interp_cont [Kraken.Labels] (d : Directive) (p : Std.Rco Int64) {m : MachineData}
+    {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
+    {P Q : MachineState → Prop}
+    (hnext : ∀ m₁, (next₁ m₁).All P → (next₂ m₁).All Q)
+    (hjmp : ∀ a m₁, (jmp₁ a m₁).All P → (jmp₂ a m₁).All Q)
+    (h : (d.interp m p next₁ jmp₁).All P) : (d.interp m p next₂ jmp₂).All Q := by
+  have := directive_interp_frame (d₀ := m.dmem) (d₂₀ := m.dmem) d p (m := m) (d₂ := m.dmem)
+    (MemFrame.init (MemSub.refl _)) (next₁ := next₁) (next₂ := next₂) (jmp₁ := jmp₁) (jmp₂ := jmp₂)
+    (P := P) (Q := Q)
+    (fun m₁ d₂' hf h' ↦ by rw [memFrame_self_eq hf]; exact hnext m₁ h')
+    (fun a m₁ d₂' hf h' ↦ by rw [memFrame_self_eq hf]; exact hjmp a m₁ h') h
+  simpa using this
+
 variable [Host]
 
-/-- **A block run by `Directives.interp` is a run of the machine.** `ns` are the directives'
-sizes in the layout, from `k`. -/
-theorem block_eventually :
-    ∀ {ds : List Directive} {k : Nat} {ns : List Nat}, ds.IsInfixAt Host.prog k →
-      ds.all noDf = true → ns.length = ds.length →
-      (∀ i (h : i < ns.length), ns[i] = Host.layout.size (k + i)) →
-      ∀ {s : MachineData} {P : MachineState → Prop},
-      (Directives.interp (List.zipWith Kraken.Sized.mk ds ns) s (Host.addrOf k)
-        (fun pc s' ↦ .done ⟨s', pc⟩)).All P →
-      Eventually (step1 Host.exe) P ⟨s, Host.addrOf k⟩
-  | [], k, ns, _, _, hl, _, s, P, h => by
-    cases ns with
-    | nil => exact .done _ h
-    | cons _ _ => cases hl
-  | d :: ds, k, ns, hk, hdf, hl, hns, s, P, h => by
-    obtain ⟨n0, ns, rfl⟩ : ∃ n0 ns', ns = n0 :: ns' := by
-      cases ns with
-      | nil => cases hl
-      | cons n0 ns' => exact ⟨n0, ns', rfl⟩
-    simp only [List.all_cons, Bool.and_eq_true] at hdf
-    have hn0 : n0 = Host.layout.size k := hns 0 (Nat.zero_lt_succ _)
-    subst hn0
-    have hsucc := Host.addrOf_succ hk.cons.1
-    simp only [List.zipWith_cons_cons, Directives.interp] at h
-    rw [← hsucc] at h
-    refine eventually_trans _ _ _ _ (Host.eventually_of_interp hk
-      (post := Eventually (step1 Host.exe) P) ?_) fun _ h ↦ h
-    refine directive_strip_lift dfKeep keptDf instrKeeps_df ⟨d, Host.layout.size k⟩
-      (next₁ := fun s ↦ Directives.interp (List.zipWith Kraken.Sized.mk ds ns) s
-        (Host.addrOf (k + 1)) fun pc s' ↦ .done ⟨s', pc⟩)
-      (jmp₁ := fun pc s' ↦ .done ⟨s', pc⟩) (P := P)
-      (fun hno ↦ absurd hdf.1 (by simp only [dfKeep] at hno; simp [hno]))
-      _ (fun m₁ _ h1 ↦ ?_) (fun a m₁ _ (h1 : P ⟨m₁, a⟩) ↦ .done _ h1) ?_
-    · exact block_eventually hk.cons.2 hdf.2 (Nat.succ.inj hl)
-        (fun i hi ↦ by
-          have := hns (i + 1) (Nat.succ_lt_succ hi)
-          rw [List.getElem_cons_succ] at this
-          rw [this, Nat.add_assoc, Nat.add_comm 1 i])
-        h1
-    · simp only [stripSized, stripWith_of_ok (K := dfKeep) hdf.1]
-      exact h
+/-- The sizes of the `n` directives from the `k`th. -/
+@[expose] def sizesFrom (k n : Nat) : List Nat := (List.range n).map fun i ↦ Host.layout.size (k + i)
 
-/-- The address after `m` directives placed at `K`, their sizes summed from `K`'s address. -/
-theorem foldl_sizes :
-    ∀ {ds : List Directive} {K m : Nat}, ds.IsInfixAt Host.prog K → ds.length = m →
-      (List.ofFn fun j : Fin m ↦ Host.layout.size (K + j)).foldl (fun p q ↦ p + Int64.ofNat q)
-        (Host.addrOf K) = Host.addrOf (K + m)
-  | [], K, m, _, hl => by
-    subst hl
-    simp
-  | d :: ds, K, m, hk, hl => by
-    obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨ds.length, by simpa using hl.symm⟩
-    rw [List.ofFn_succ, List.foldl_cons]
-    simp only [Fin.val_zero, Nat.add_zero, Fin.val_succ]
-    rw [← Host.addrOf_succ hk.cons.1]
-    have h := foldl_sizes (m := m) hk.cons.2 (by simpa using hl)
-    simp only [Nat.add_assoc, Nat.add_comm 1] at h ⊢
-    exact h
+/-- The sizes as the field specs take them, `List.ofFn` of the sizes. -/
+theorem sizesFrom_eq_ofFn (k n : Nat) :
+    sizesFrom k n = List.ofFn (fun i : Fin n ↦ Host.layout.size (k + i.val)) := by
+  apply List.ext_getElem (by simp [sizesFrom])
+  intro i h1 h2
+  simp [sizesFrom]
+
+theorem sizesFrom_succ (k n : Nat) :
+    sizesFrom k (n + 1) = Host.layout.size k :: sizesFrom (k + 1) n := by
+  simp only [sizesFrom, List.range_succ_eq_map, List.map_cons, List.map_map, Nat.add_zero]
+  congr 1
+  apply List.map_congr_left
+  intro i _
+  simp only [Function.comp_apply]
+  congr 1
+  omega
+
+/-- **A block run by Kraken's semantics, from its address**: where `Directives.interp` of the
+block placed at `k`, with the directives' sizes and a continuation that stops, leads to `Q`, the
+machine inevitably reaches `Q`. -/
+theorem eventually_of_directives : ∀ {ds : List Directive} {k : Nat}, ds.IsInfixAt Host.prog k →
+    ∀ {s : MachineData} {Q : MachineState → Prop},
+    (Directives.interp (List.zipWith Kraken.Sized.mk ds (sizesFrom k ds.length)) s (Host.addrOf k)
+      (fun a s' ↦ .done ⟨s', a⟩)).All Q →
+    Eventually (step1 Host.exe) Q ⟨s, Host.addrOf k⟩
+  | [], _, _, _, _, h => .done _ h
+  | d :: ds, k, hk, s, Q, h => by
+    obtain ⟨hd, hk'⟩ := hk.cons
+    rw [List.length_cons, sizesFrom_succ, List.zipWith_cons_cons, Directives.interp,
+      ← Host.addrOf_succ hd] at h
+    refine eventually_trans _ _ _ _ (Host.eventually_of_interp hk
+      (post := fun st ↦ Eventually (step1 Host.exe) Q st)
+      (Directive.interp_cont d _ (P := Q) (jmp₁ := fun a s' ↦ .done ⟨s', a⟩) (fun m₁ h' ↦ ?_)
+        (fun a m₁ h' ↦ .done _ h') h)) fun _ h ↦ h
+    exact eventually_of_directives hk' h'
+
+/-- Where the sizes of a placed block take its address: past its end. -/
+theorem foldl_sizesFrom : ∀ {ds : List Directive} {k : Nat}, ds.IsInfixAt Host.prog k →
+    (sizesFrom k ds.length).foldl (fun p n ↦ p + Int64.ofNat n) (Host.addrOf k) =
+      Host.addrOf (k + ds.length)
+  | [], _, _ => rfl
+  | d :: ds, k, hk => by
+    obtain ⟨hd, hk'⟩ := hk.cons
+    rw [List.length_cons, sizesFrom_succ, List.foldl_cons, ← Host.addrOf_succ hd,
+      foldl_sizesFrom hk', Nat.add_assoc, Nat.add_comm 1]
 
 end
 
