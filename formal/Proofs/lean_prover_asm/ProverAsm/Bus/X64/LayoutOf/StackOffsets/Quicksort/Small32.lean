@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Loop2
+public import ProverAsm.Heavy
 
 /-!
 # `quicksort` on at most `32` words
@@ -209,5 +210,7 @@ theorem small_spec (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S -
 end
 
 end
+
+#guard_axioms small_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
