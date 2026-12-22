@@ -7,10 +7,20 @@ public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 /-!
 # `fill_eq_table`'s trampoline (x86-64)
 
-`loop`: the trampoline placed at `k` in a host `h`, given its vector code's behaviour
-(`VecSpecs`), from task `t`'s head to the epilogue (`L22`): a task (`task_spec`) and the loop's end
-(`next_spec`) for each task to `stop`. Memory in the loop is the prologue's with the entries of the
-tasks `[start, t)` written (`LoopAt`).
+`trampoline_run`: the trampoline placed at `k` in a host `h`, given its vector code's behaviour
+(`VecSpecs`), run on a claim `[start, stop)` of `fill_eq_table`'s job from a state with the job's
+invariant `FillInv`, `S ≥ 24` bytes of stack below RSP and the job's bytes apart from them and from
+the return address, writes the claim's tasks (`fillEff fieldMul`) and returns, with the
+callee-saved registers and the direction flag kept, memory the claim's effect but for the scratch
+stack.
+
+The run: the prologue (`prologue_spec`), `b1`'s load of the constant (`ConstSpec`) and jump
+(`jump_spec`), then a task (`task_spec`) and the loop's end (`next_spec`) for each `t` from `start`
+to `stop` (`loop`), then the pops (`pops_spec`), `vzeroupper` (`VzSpec`) and `ret` (`ret_spec`).
+Memory in the loop is the prologue's with the entries of the tasks `[start, t)` written
+(`LoopAt`); the words, the tables, the constant, the saved registers and the return address lie
+outside the output, and all but the output and the tables apart from the stack, so they keep their
+values.
 -/
 
 namespace ProverX64V3Clmul.Pool.FillEq
@@ -135,6 +145,201 @@ theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillL
           (hk12 .rsp (by simp)).trans hrsp,
           fun r hr ↦ (hk12 r (by revert hr; cases r <;> simp)).trans (hk r hr),
           by rw [hz2]; exact hz1, by rw [hdf2, hdf1, hdf], hw2⟩
+
+/-! ## A claim -/
+
+/-- **The trampoline on a claim** `c` of `fill_eq_table`'s job, from memory with the job's
+invariant: the claim's tasks written, every other byte the same outside the scratch stack, the
+return to `retOf m` with RSP 8 above, the callee-saved registers and the direction flag kept. -/
+theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {S : Nat}
+    (hS : 24 ≤ S) {y : FillLayout} {c : ProverAsm.Runtime.Claim} (hc : c.start < c.stop)
+    (hcn : c.stop ≤ y.tasks) {m : MachineData} (hrdi : reg m .rdi = y.data)
+    (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop) (hst : StackOk m S)
+    (hJ : ∀ p, InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) p → ¬ FillJ y p)
+    (hinv : FillInv y m.dmem) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      SameOutside (fillEff fieldMul y c m.dmem) st.data.dmem (scratch m S) ∧
+      Saved m st.data ∧ st.data.df = m.df)
+      ⟨m, Kraken.label! ProverAsm.Runtime.fillTrampoline⟩ := by
+  have hS' := scalarAt_strip (h := h) hp
+  have hA : ∀ i, @Host.addrOf (stripZmmsDfHost h) i = Host.addrOf i := addrOf_stripZmmsDfHost h
+  have hentry : Kraken.label! ProverAsm.Runtime.fillTrampoline = Host.addrOf (k + b0Offset) :=
+    hp.label entry_at
+  rw [hentry]
+  have hok := hinv.ok
+  have hst24 := stackOk_mono hst hS
+  have hr24 : 24 ≤ (rspOf m).toNat := by have := hst.1; omega
+  have hin8 : ∀ (a : BitVec 64) (N i : Nat), i < N → InRange a N (a + BitVec.ofNat 64 i) :=
+    fun a N i hi ↦ by
+      rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      omega
+  have hwJ : ∀ w ∈ y.words, ∀ i < 8,
+      ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) (w.1 + BitVec.ofNat 64 i) :=
+    fun w hw i hi hin ↦ hJ _ hin (.inr (.inr (.inl ⟨w, hw, hin8 w.1 8 i hi⟩)))
+  have hframe : ∀ q, InRange (stackBelow m 24) 24 q →
+      InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q := fun q hq ↦ by
+    rw [inFrame_iff hr24] at hq
+    rw [inStack_iff hst]
+    omega
+  have hframeS : ∀ q, InRange (stackBelow m 24) 24 q → scratch m S q := fun q hq ↦ by
+    rw [inFrame_iff hr24] at hq
+    show InRange (rspOf m - BitVec.ofNat 64 S) S q
+    have hs := stackBelow_toNat (m0 := m) (F := S) hst.1
+    rw [stackBelow] at hs
+    rw [inRange_iff (by rw [hs]; have := hst.1; omega), hs]
+    omega
+  have hstackOut : ∀ q, InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q → ¬ y.Out q :=
+    fun q hq ho ↦ hJ q hq (.inl ho)
+  have hstackReads : ∀ q, InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q → ¬ y.Reads q :=
+    fun q hq hr ↦ hJ q hq (.inr (.inl hr))
+  have hdataw : (y.data, y.e.toNat) ∈ y.words := by simp [FillLayout.words]
+  -- The prologue.
+  have he0 : WordAt m.dmem y.data 8 y.e.toNat := hinv.words _ hdataw
+  have hnw0 : y.data.toNat + 8 ≤ 2 ^ 64 := (hinv.words_apart _ hdataw).1
+  have hap0 : Apart (stackBelow m 24) 32 y.data 8 :=
+    apart_frame (F := 24) (n := 8) hst hS (by decide) hnw0 (hwJ (y.data, y.e.toNat) hdataw)
+  have hlt0 : (reg m .rsi).toNat < (reg m .rdx).toNat := by rw [hrsi, hrdx]; exact hc
+  have hpro := Eventually.lift_stripZmmsDf (@prologue_spec (stripZmmsDfHost h) k hS' m y.data y.e
+    hst24 hrdi he0 hnw0 hap0 hlt0)
+  simp only [hA] at hpro
+  refine Eventually.bind hpro fun st1 ⟨⟨hpc1, hrcx1, hr91, hrsp1, hk1, hso1, hkept1, hsv1⟩, hz1,
+    hdf1⟩ ↦ ?_
+  let d1 := st1.data.dmem
+  have hagree : ∀ q, ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q →
+      d1.get? q = m.dmem.get? q := fun q hq ↦ hso1 q fun h ↦ hq (hframe q h)
+  have hwd1 : ∀ w ∈ y.words, WordAt d1 w.1 8 w.2 := fun w hw ↦
+    (hinv.words w hw).of_agree fun i hi ↦ hagree _ (hwJ w hw i hi)
+  -- `b1`'s load of the constant.
+  have hconst1 : WordAt d1 (addrOf fillConst) 32 ProverAsm.Runtime.fillConstWord :=
+    hinv.const_word.of_agree fun i hi ↦ hagree _ fun hin ↦
+      hJ _ hin (.inr (.inr (.inr (hin8 _ 32 i hi))))
+  refine Eventually.bind (hv.const st1 hpc1 hconst1 hinv.const_aligned)
+    fun st2 ⟨hpc2, hreg2, hd2, hdf2, hz2⟩ ↦ ?_
+  have hjump := Eventually.lift_stripZmmsDf (@jump_spec (stripZmmsDfHost h) k hS' st2
+    (by rw [hA]; exact hpc2))
+  simp only [hA] at hjump
+  refine Eventually.bind hjump fun st3 ⟨⟨hpc3, hreg3, hd3⟩, hz3, hdf3⟩ ↦ ?_
+  have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ by
+    rw [hreg3 r]
+    show st2.data.regs.get64 r = st1.data.regs.get64 r
+    rw [hreg2]
+  have hrdx' : reg m .rdx = BitVec.ofNat 64 c.stop := by
+    rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  -- The task loop.
+  have hloop := loop (d1 := d1) (start := c.start) hp hv hok
+    (fun i hi ↦ hkept1 _ (hinv.low_mapped i hi)) (fun i hi ↦ hkept1 _ (hinv.out_mapped i hi))
+    (fun i hi ↦ hkept1 _ (hinv.high_mapped i hi)) hwd1 hinv.words_apart hinv.env_lt hrdx' hcn
+    (by rw [← hrdx]; exact BitVec.isLt _) (c.stop - c.start) c.start st3 (by omega) le_rfl
+    (by omega) hpc3
+    ⟨by rw [hr3, hk1 .rsi (by simp), ← hrsi, BitVec.ofNat_toNat, BitVec.setWidth_eq],
+      by rw [hr3, hrcx1], by rw [hr3, hr91], by show reg st3.data .rsp = _; rw [hr3]; exact hrsp1,
+      fun r hr ↦ by rw [hr3, hk1 r (by revert hr; cases r <;> simp)],
+      by rw [hz3]; exact hz2, by rw [hdf3, hdf2, hdf1],
+      by rw [hd3, hd2]; exact Written.refl y d1 _⟩
+  refine Eventually.bind hloop fun st4 ⟨hpc4, hrsp4, hk4, hdf4, hw4⟩ ↦ ?_
+  have hfl : fLo y c.stop ≤ y.n := ProverAsm.Runtime.fLo_le y _
+  have hout4 : ∀ q, ¬ y.Out q → st4.data.dmem.get? q = d1.get? q := fun q hq ↦
+    hw4.outside (by omega) hq
+  have hstack4 : ∀ q, InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q →
+      st4.data.dmem.get? q = d1.get? q := fun q hq ↦ hout4 q (hstackOut q hq)
+  -- The pops, `vzeroupper` and `ret`.
+  have hsv4 : Saves m st4.data.dmem := by
+    have hslot : ∀ (o x : Nat), o + 8 ≤ 24 →
+        WordAt d1 (stackBelow m 24 + BitVec.ofNat 64 o) 8 x →
+        WordAt st4.data.dmem (stackBelow m 24 + BitVec.ofNat 64 o) 8 x := fun o x ho hx ↦
+      hx.of_agree fun i hi ↦ hstack4 _ (hframe _ (by
+        rw [inFrame_iff hr24, BitVec.add_assoc, ← BitVec.ofNat_add,
+          toNat_add_ofNat _ _ (by have := stackBelow_toNat (m0 := m) hr24; omega),
+          stackBelow_toNat hr24]
+        omega))
+    refine ⟨?_, hslot 8 _ (by decide) hsv1.2.1, hslot 16 _ (by decide) hsv1.2.2⟩
+    have := hslot 0 _ (by decide) (by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hsv1.1)
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  have hmapf : Mapped st4.data.dmem (stackBelow m 24) 32 := fun i hi ↦ by
+    rw [hw4]
+    split
+    · rfl
+    · exact hkept1 _ (by
+        have := hst24.2.2 i hi
+        rwa [show rspOf m - BitVec.ofNat 64 24 = stackBelow m 24 from rfl] at this)
+  have hpops := Eventually.lift_stripZmmsDf (@pops_spec (stripZmmsDfHost h) k hS' m hst24 st4
+    (by rw [hA]; exact hpc4) hrsp4 hsv4 hmapf)
+  simp only [hA] at hpops
+  refine Eventually.bind hpops fun st5 ⟨⟨hpc5, hrsp5, hd5, hk5, hk5'⟩, _, hdf5⟩ ↦ ?_
+  refine Eventually.bind (hv.vz st5 hpc5) fun st6 ⟨hpc6, hreg6, hd6, hdf6⟩ ↦ ?_
+  have hr6 : ∀ r, reg st6.data r = reg st5.data r := fun r ↦ by
+    show st6.data.regs.get64 r = st5.data.regs.get64 r
+    rw [hreg6]
+  have hret6 : ∀ j < 8, st6.data.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
+      m.dmem.get? (rspOf m + BitVec.ofNat 64 j) := fun j hj ↦ by
+    have hin : InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) (rspOf m + BitVec.ofNat 64 j) := by
+      rw [inStack_iff hst, toNat_add_ofNat _ _ (by have := hst.2.1; omega)]
+      have := hst.1
+      omega
+    rw [hd6, hd5, hstack4 _ hin, hso1 _ fun h ↦ by
+      rw [inFrame_iff hr24, toNat_add_ofNat _ _ (by have := hst.2.1; omega)] at h
+      omega]
+  have hret := Eventually.lift_stripZmmsDf (@ret_spec (stripZmmsDfHost h) k hS' m hst24 st6
+    (by rw [hA]; exact hpc6) (by show reg st6.data .rsp = _; rw [hr6]; exact hrsp5)
+    (by rw [hd6, hd5]; exact hmapf) hret6)
+  refine hret.mono fun st7 ⟨⟨hpc7, hrsp7, hd7, hk7⟩, _, hdf7⟩ ↦
+    ⟨hpc7, hrsp7, fun q hq ↦ ?_, ⟨fun r hr ↦ ?_, fun q hq ↦ ?_⟩, by
+      rw [hdf7, hdf6, hdf5, hdf4]⟩
+  · -- Memory: the claim's effect outside the scratch stack.
+    rw [hd7, hd6, hd5, hw4 q, get?_fillEff fieldMul hok]
+    simp only [FInTasks]
+    by_cases hin : 24 * fLo y c.start ≤ (q - y.base).toNat ∧ (q - y.base).toNat < 24 * fLo y c.stop
+    · -- An entry of the claim's tasks: its factors, read outside the stack, are as at the start.
+      have hreads : ∀ q', y.Reads q' → d1.get? q' = m.dmem.get? q' := fun q' hr ↦ by
+        by_cases hs : InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q'
+        · exact absurd hr (hstackReads q' hs)
+        · exact hagree q' hs
+      simp only [hin, and_self, ↓reduceIte]
+      unfold fillByte
+      rw [ProverAsm.Runtime.fillEntry_congr fieldMul hok hreads (by have := hin.2; omega)]
+    · simp only [hin, ↓reduceIte]
+      exact hso1 q fun h ↦ hq (hframeS q h)
+  · -- The callee-saved registers.
+    cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
+    · exact (hk7 .rbx (by simp)).trans ((hr6 .rbx).trans (hk5 .rbx (by simp)))
+    · exact (hk7 .rbp (by simp)).trans ((hr6 .rbp).trans ((hk5' .rbp (by simp)).trans
+        (hk4 .rbp (by simp))))
+    · exact (hk7 .r12 (by simp)).trans ((hr6 .r12).trans ((hk5' .r12 (by simp)).trans
+        (hk4 .r12 (by simp))))
+    · exact (hk7 .r13 (by simp)).trans ((hr6 .r13).trans ((hk5' .r13 (by simp)).trans
+        (hk4 .r13 (by simp))))
+    · exact (hk7 .r14 (by simp)).trans ((hr6 .r14).trans (hk5 .r14 (by simp)))
+    · exact (hk7 .r15 (by simp)).trans ((hr6 .r15).trans (hk5 .r15 (by simp)))
+  · -- Mapped memory stays mapped.
+    rw [hd7, hd6, hd5, hw4]
+    split
+    · rfl
+    · exact hkept1 q hq
+
+/-! ## The job's contract -/
+
+/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k`, its vector code as
+`VecSpecs` says, with a stack of `S ≥ 24` bytes (its three pushes), on every claim of the job its
+effect is the claim's tasks, the entries `fillByte fieldMul` (`fillEff fieldMul`). It needs no
+readiness of the claims: it holds for every `Ready`. It writes only the output and its stack, off
+the runtime's state (`OffRt`), so the runtime's state and the workers' scratches stay as they were
+(`DrainRt` with `σ` and `lines`). -/
+theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k)
+    (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
+    (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
+    ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
+      (FillJ y) Ready (fillEff fieldMul y) Eq := by
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+  refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
+    fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ ⟨hpc, hrsp, ⟨⟨_, rfl, hso⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+  -- Memory changed only in the output and the stack.
+  have hW : SameOutside m.dmem st.data.dmem
+      (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
+    rw [hso p fun h ↦ hp (Or.inr (by
+      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
+      get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
+  exact ProverX64V3Clmul.Runtime.drainRt_of_offRt hrt htls hsv.2 hW hoff
 
 end
 
