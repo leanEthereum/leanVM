@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.RemDigest
 public import ProverAsm.Keccak.X64.HashMany.TailWords
+public import ProverAsm.Keccak.X64.Scalar
 public import ProverAsm.Heavy
 
 /-!
@@ -21,6 +22,8 @@ table (`node`, `facts`, each with `NoNew`), each step strictly decreasing `μ`:
 
 The groups' counter is ghost 30, the group's blocks' 50; the remainder's input is ghost 70, its
 block's offset 72. The steps' conclusions say how each moves.
+
+`hash_many_spec_placed`: `keccak_f`'s contract is its proof's (`keccakF_correct`), with `keccak_f` placed.
 -/
 
 namespace ProverAsm.Keccak.X64.HashMany
@@ -422,10 +425,17 @@ theorem hash_many_spec (hp : Placed code k) (hc : HashManyCallees S) : HashManyS
   · exact Cfg.spec2 node (fun _ => outH m0) (fact m0) (μ m0)
       (fun j g st hA => cut_step hp hpre hc j g st hA) (j := 13) (join h hn')
 
+/-- **`hash_many_from_state_uninit`'s contract, `keccak_f` placed**: from `memcpy`'s contract. -/
+theorem hash_many_spec_placed (hp : Placed code k) {kf : Nat}
+    (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf) (hmc : ProverAsm.Runtime.MemcpySpec S) :
+    HashManySpec S :=
+  hash_many_spec hp ⟨Scalar.keccakF_correct hpf, hmc⟩
+
 end
 
 end
 
 #guard_axioms hash_many_spec
+#guard_axioms hash_many_spec_placed
 
 end ProverAsm.Keccak.X64.HashMany
