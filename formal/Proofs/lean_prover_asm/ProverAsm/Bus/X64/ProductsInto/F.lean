@@ -148,14 +148,6 @@ def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Pro
     (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p17 (fun _ _ => True) g st) ∨
     (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p18 (fun _ _ => True) g st)
 
-/-- A leaf of a walk from a cut from `f` on keeps `Base`'s memory. -/
-theorem mem_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) c P g st) (hB : Base S cur m0 g st.data)
-    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
-    Mem S cur m0 st'.data :=
-  mem_leaf hB.mem rfl hm hA.wf hlim fun _ h => W_dirty hpre hS hc hA.fixed hB.loc hB.ret h
-
 /-- **After the realignment.** -/
 theorem f_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :

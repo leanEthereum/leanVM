@@ -313,11 +313,28 @@ theorem out_not_scratch (hpre : PIPre S cur m0) {a : BitVec 64} (h : outR cur m0
   rw [inRange_iff (by rw [rsp_sub_toNat hpre le_rfl]; omega), rsp_sub_toNat hpre le_rfl]
   omega
 
+/-- A range of the stack below the frame is scratch. -/
+theorem rangeIn_scratch0 (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
+    (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat) :
+    RangeIn b n (scratch m0 S) :=
+  fun _ ha1 ha2 => (scratch_iff hpre).mpr ⟨by omega, by omega⟩
+
 /-- A range of the stack below the frame is `W`. -/
 theorem rangeIn_scratch (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat) :
     RangeIn b n (W S cur m0) :=
-  fun a ha1 ha2 => .inl ((scratch_iff hpre).mpr ⟨by omega, by omega⟩)
+  fun a ha1 ha2 => .inl (rangeIn_scratch0 hpre h1 h2 a ha1 ha2)
+
+/-- The output slice is not scratch. -/
+theorem out_not_scratch0 (hpre : PIPre S cur m0) {a : BitVec 64} (h : outR cur m0 a) :
+    ¬scratch m0 S a := by
+  obtain ⟨hnw, hap⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.1
+  have := stack_facts hpre
+  rw [out_iff hpre] at h
+  rw [scratch_iff hpre]
+  unfold Apart at hap
+  rw [rsp_sub_toNat hpre le_rfl] at hap
+  omega
 
 /-! ## Writes -/
 
@@ -390,6 +407,16 @@ theorem stack_mapped (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
     omega
   rw [e]
   exact hs.2.2 _ (by omega)
+
+/-- The stack of a callee entered at `d`, its `n` bytes below the frame's local area. -/
+theorem stackOk_below (hpre : PIPre S cur m0) {d : MachineData} (hk : Kept m0.dmem d.dmem) {n : Nat}
+    (h1 : (rspOf m0).toNat - S + n ≤ (rspOf d).toNat) (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) :
+    StackOk d n := by
+  have := stack_facts hpre
+  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := rsp_sub (by omega)
+  exact ⟨by omega, by omega, fun i hi => hk _
+    (stack_mapped hpre (b := rspOf d - BitVec.ofNat 64 n) (n := n + 8) (by rw [e]; omega)
+      (by rw [e]; omega) i hi)⟩
 
 /-- The got slot: apart from the stack and the slices. -/
 theorem got_facts (hpre : PIPre S cur m0) :
@@ -596,6 +623,41 @@ structure Pt [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Na
   tbl : ∀ i < 4, g (30 + i) = tblWord m0 i
   rows : RowsOk cur m0 (fun j => j < (g 27).toNat ∨ j < 16 * (cur.length / 64)) d.dmem
 
+/-- After `memcpy`: as at `o`, and the block's eight groups at local `1984` (`grp`), `F192x8`s. -/
+structure Pmc [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  blk : (g 22).toNat < cur.length / 64
+  nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
+  r14 : g 23 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat) + BitVec.ofNat 64 1360
+  rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
+  tr : ∀ j < 8, X8At d.dmem (g 20 + BitVec.ofNat 64 (1984 + 192 * j)) (grp cur (g 22).toNat j)
+
+/-! ## The transpose -/
+
+/-- The block's eight groups, `F192x8`s one after the other: the transpose's bytes. -/
+def trBytes (cur : List E) (B : Nat) : List UInt8 := (List.range 8).flatMap fun j ↦ x8Bytes (grp cur B j)
+
+theorem trBytes_length (cur : List E) (B : Nat) : (trBytes cur B).length = 1536 := by
+  rw [trBytes, flatMap_length_uniform _ fun _ => x8Bytes_length _]; simp
+
+/-- The transpose's word `y` is the block's input word `tOff y`. -/
+def tOff (y : Nat) : Nat := 24 * (8 * (4 * (y % 24 / 12) + y % 4) + y / 24) + 8 * (y % 12 / 4)
+
+/-- Byte `q` of the transpose: byte `tOff (q / 8) + q % 8` of the block's inputs. -/
+theorem trBytes_getElem? (cur : List E) {B q : Nat} (hB : B < cur.length / 64) (hq : q < 1536) :
+    (trBytes cur B)[q]? = (cur.flatMap E.toBytes)[1536 * B + tOff (q / 8) + q % 8]? := by
+  have e1 : q = 192 * (q / 192) + (96 * (q % 192 / 96) + (32 * (q % 96 / 32) + (8 * (q % 32 / 8) + q % 8))) := by
+    omega
+  rw [trBytes, e1, flatMap_getElem?_uniform _ (fun _ => x8Bytes_length _) _ (by omega),
+    List.getElem?_range (by omega), Option.bind_some,
+    x8Bytes_getElem? _ (by omega) (by omega) (by omega) (by omega), ← e1]
+  have he : 64 * B + 8 * (4 * (q % 192 / 96) + q % 32 / 8) + q / 192 < cur.length := by omega
+  have e2 : 1536 * B + tOff (q / 8) + q % 8 =
+      24 * (64 * B + 8 * (4 * (q % 192 / 96) + q % 32 / 8) + q / 192) + (8 * (q % 96 / 32) + q % 8) := by
+    unfold tOff; omega
+  rw [e2, inBytes_getElem? cur he (by omega) (by omega)]
+  simp only [grp, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem he, Option.getD_some]
+
 /-! ## Cuts from `f` on -/
 
 section
@@ -611,11 +673,11 @@ theorem regions_base {c : Cut2} (hc : c.rs.take 5 = baseRs) (g : Nat → BitVec 
     rw [Cut.regions_get, ← hc, List.getElem?_map, List.getElem?_take_of_lt hr]
   exact ⟨e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide), e 4 (by decide)⟩
 
-/-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
-theorem W_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+/-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are scratch. -/
+theorem scratch_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
     (h21 : g 21 = g 20 - BitVec.ofNat 64 8) {d : MachineData} {a : BitVec 64}
-    (h : InLim (c.envAt k g d) dirtyB a) : W S cur m0 a := by
+    (h : InLim (c.envAt k g d) dirtyB a) : scratch m0 S a := by
   obtain ⟨h0, -, -, h3, h4⟩ := regions_base (k := k) hc g d
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
@@ -627,18 +689,41 @@ theorem W_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.
     rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
     · rw [h0] at hb; cases hb
       rw [h17, BitVec.add_zero]
-      exact rangeIn_scratch hpre (by rw [h48]; omega) (by rw [h48]; omega)
+      exact rangeIn_scratch0 hpre (by rw [h48]; omega) (by rw [h48]; omega)
     · rw [h3] at hb; cases hb
       rw [BitVec.add_zero]
-      exact rangeIn_scratch hpre (by omega) (by omega)
+      exact rangeIn_scratch0 hpre (by omega) (by omega)
     · rw [h4] at hb; cases hb
       rw [h21, BitVec.add_zero]
-      exact rangeIn_scratch hpre (by rw [l8]; omega) (by rw [l8]; omega)
+      exact rangeIn_scratch0 hpre (by rw [l8]; omega) (by rw [l8]; omega)
   · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
     · rw [h0] at hb; cases hb; rw [h17, h48]; omega
     · rw [h3] at hb; cases hb; omega
     · rw [h4] at hb; cases hb; rw [h21, l8]; omega
+
+/-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
+theorem W_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+    {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
+    (h21 : g 21 = g 20 - BitVec.ofNat 64 8) {d : MachineData} {a : BitVec 64}
+    (h : InLim (c.envAt k g d) dirtyB a) : W S cur m0 a :=
+  .inl (scratch_dirty hpre hS hc hf hl h21 h)
+
+/-- A leaf of a walk from a cut from `f` on keeps `Base`'s memory. -/
+theorem mem_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) c P g st) (hB : Base S cur m0 g st.data)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
+    Mem S cur m0 st'.data :=
+  mem_leaf hB.mem rfl hm hA.wf hlim fun _ h => W_dirty hpre hS hc hA.fixed hB.loc hB.ret h
+
+/-- A leaf of a walk from a cut from `f` on changes only scratch memory. -/
+theorem same_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) c P g st) (hB : Base S cur m0 g st.data)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
+    SameOutside st.data.dmem st'.data.dmem (scratch m0 S) :=
+  (hm.sameOutside_within hA.wf hlim).mono fun _ h => scratch_dirty hpre hS hc hA.fixed hB.loc hB.ret h
 
 /-- The return slot's alias. -/
 theorem alias_ret {c : Cut2} (hc : c.rs.take 5 = baseRs) {g : Nat → BitVec 64}
