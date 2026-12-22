@@ -132,6 +132,41 @@ theorem okJdJa : edgeOkF 18 σJaN jd ja 5 wJd.S2 (writable jd) = true := by
   decide +kernel
 
 
+/-! ## The leaves' writes -/
+
+/-- The leaf writes `v` over the word at `off` of region `r`. -/
+def WritesW (S : SState) (r off : Nat) (v : Sym) : Prop := ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)
+
+instance (S : SState) (r off : Nat) (v : Sym) : Decidable (WritesW S r off v) :=
+  inferInstanceAs (Decidable (∀ t < 8, _))
+
+/-- The head stores `v[i]` at the scratch's word `i`. -/
+theorem wrIa : WritesW wIa.S1 6 8 (.load 5 0 8) ∧ writesWithin wIa.S1 [(6, 8, 16)] = true := by
+  decide +kernel
+
+/-- After the compare: the word `i - 1` shifted to `i`; else the frame only. -/
+theorem wrIb : WritesW wIb.S3 6 8 (.var 31) ∧ writesWithin wIb.S3 [(6, 8, 16)] = true ∧
+    writesWithin wIb.S0 [(0, 0, 128)] = true ∧ writesWithin wIb.S1 [(0, 0, 128)] = true ∧
+    writesWithin wIb.S2 [(0, 0, 128)] = true := by
+  decide +kernel
+
+/-- The hole at `0`: `v[i]` stored there. -/
+theorem wrZ1 : WritesW wZ1.S0 5 0 (.var 30) ∧ writesWithin wZ1.S0 [(0, 0, 128), (5, 0, 8)] = true ∧
+    WritesW wZ1.S1 5 0 (.var 30) ∧ writesWithin wZ1.S1 [(0, 0, 128), (5, 0, 8)] = true ∧
+    WritesW wZ1.S2 5 0 (.var 30) ∧ writesWithin wZ1.S2 [(0, 0, 128), (5, 0, 8)] = true := by
+  decide +kernel
+
+/-- The inner read writes nothing. -/
+theorem wrIc : writesWithin wIc.S1 [] = true := by decide +kernel
+
+/-- After the inner compare: the word before the hole shifted into it, or `v[i]` stored there. -/
+theorem wrId : WritesW wId.S0 5 8 (.var 37) ∧ writesWithin wId.S0 [(5, 8, 16)] = true ∧
+    WritesW wId.S1 5 8 (.var 30) ∧ writesWithin wId.S1 [(0, 0, 128), (5, 8, 16)] = true ∧
+    WritesW wId.S2 5 8 (.var 30) ∧ writesWithin wId.S2 [(0, 0, 128), (5, 8, 16)] = true ∧
+    WritesW wId.S3 5 8 (.var 30) ∧ writesWithin wId.S3 [(0, 0, 128), (5, 8, 16)] = true := by
+  decide +kernel
+
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
