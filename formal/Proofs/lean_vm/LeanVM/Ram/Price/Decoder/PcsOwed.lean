@@ -13,9 +13,9 @@ constants:
 
 * `PathOwed`: a frame's words at a site within `siteWordM` a word above the memory's, a level's
   walked paths within `walkedM` a path, as many as asked, each `WalkedFit`;
-* `FullOwed`: the cap's siblings within `capNodeM` a level, the openings rebuilt within
-  `fullStepM` a path and `fullAccM` a pair of paths, one opening a sampled query within `markM`,
-  and the sizes of what they return.
+* `FullOwed`: the cap's siblings within `capTopM` a path and `capNodeM` a level, the openings
+  rebuilt within `fullStepM` a path and `fullAccM` a pair of paths, one opening a sampled query
+  within `markM`, and the sizes of what they return.
 
 The assembly assumes both. Neither is proved in this module.
 -/
@@ -39,6 +39,10 @@ def walkedM (cW : ℕ) : ℕ := 280 * (cW + siteWordM) + 250000
 /-- A sibling inside the cap: a node of three memory words. -/
 def capNodeM (cW : ℕ) : ℕ := 3 * cW + 6000
 
+/-- A path's siblings inside the cap, apart from its levels: the power of `g` of the position
+above the cap. -/
+def capTopM : ℕ := 45000
+
 /-- An opening rebuilt from its walked path, apart from the openings before it. -/
 def fullStepM : ℕ := 150000
 
@@ -46,7 +50,7 @@ def fullStepM : ℕ := 150000
 def fullAccM : ℕ := 400
 
 /-- A sampled query's opening by its mark: a memory word and a lookup. -/
-def markM (cW : ℕ) : ℕ := cW + 6000
+def markM (cW : ℕ) : ℕ := cW + 2000
 
 /-! ## The path readers -/
 
@@ -89,7 +93,7 @@ structure FullOwed : Prop where
     {cW cL : ℕ}, ReadOK d L dl₀ pdl₀ cW cL → ∀ (cap : E) {pd cd : ℕ}, pd + cd ≤ 27 →
     ∀ {ws : List Walked}, (∀ w ∈ ws, WalkedFit w) → ws.length ≤ 512 →
       Auto.LeanVM.Guest.DecodeR.withCapR.c0.price d L cap pd cd ws ≤
-        ws.length * (cd * capNodeM cW + 3000) + 500
+        ws.length * (cd * capNodeM cW + capTopM) + 500
   /-- One pair a walked path. -/
   capLength : ∀ {κ : ℕ} (d : Dict) (L : MemoryImage κ) (cap : E) (pd cd : ℕ) (ws : List Walked),
     (withCapR d L cap pd cd ws).length = ws.length
@@ -110,10 +114,10 @@ structure FullOwed : Prop where
   fullFit : ∀ {depth : ℕ}, depth ≤ 24 → ∀ {ws : List Walked}, (∀ w ∈ ws, WalkedFit w) →
     ∀ {ps : List (Walked × List Digest320)}, (∀ p ∈ ps, WalkedFit p.1 ∧ p.2.length ≤ 27) →
       ∀ o ∈ fullFromP depth ws ps [], OpeningFit o
-  /-- One opening a sampled query, the first `n` queries. -/
+  /-- One opening a sampled query, the first `n ≤ 512` queries. -/
   marks : ∀ {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ}
     {cW cL : ℕ}, ReadOK d L dl₀ pdl₀ cW cL → ∀ {full : Array Opening}, full.size ≤ 512 →
-    ∀ (queries : E) {n : ℕ}, n < 2 ^ 34 →
+    ∀ (queries : E) {n : ℕ}, n ≤ 512 →
       Auto.LeanVM.Guest.DecodeR.queryMarksR.c0.price d L full queries n 0 ≤ n * markM cW + 500
   /-- One opening a query. -/
   marksLength : ∀ {κ : ℕ} (d : Dict) (L : MemoryImage κ) (full : Array Opening) (queries : E)
