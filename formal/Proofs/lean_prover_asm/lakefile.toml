@@ -28,6 +28,7 @@ defaultTargets = [
   "ProverAsmScript",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrClmul",
+  "ProverAsmModelKeccakVerifier",
   "ProverAsmModelKeccakGkrStage",
   "ProverAsmModelExecute",
 ]
@@ -333,3 +334,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
 name = "ProverAsmModelExecute"
 roots = []
 globs = ["ProverAsm.Model.Execute.+"]
+
+# The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
+# input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakVerifier"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Verifier.+"]
