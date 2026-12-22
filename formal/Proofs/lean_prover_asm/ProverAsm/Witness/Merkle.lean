@@ -70,11 +70,14 @@ theorem mN_rdi : reg mN .rdi = BitVec.ofNat 64 resN := rfl
 
 theorem rcAddrN : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = 0x1000#64 := by decide +kernel
 
+theorem gotAddr_eqN {l : Label} (hl : l ∈ runtimeSyms) :
+    gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l) :=
+  (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l)) l hl
+
 /-- Runtime symbol `l`'s slot: `0x2000` plus 8 times its index. -/
 theorem gotAddrN {l : Label} (hl : l ∈ runtimeSyms) :
     ∃ i < 12, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * i) :=
-  ⟨runtimeSyms.idxOf l, List.idxOf_lt_length_of_mem hl,
-    (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l)) l hl⟩
+  ⟨runtimeSyms.idxOf l, List.idxOf_lt_length_of_mem hl, gotAddr_eqN hl⟩
 
 theorem toNat_slot {i : Nat} (hi : i < 12) : (BitVec.ofNat 64 (0x2000 + 8 * i)).toNat = 0x2000 + 8 * i :=
   Nat.mod_eq_of_lt (by omega)
@@ -82,7 +85,9 @@ theorem toNat_slot {i : Nat} (hi : i < 12) : (BitVec.ofNat 64 (0x2000 + 8 * i)).
 /-- **The runtime's GOT slots**: each its own 8 bytes, holding its function's address. -/
 theorem gotSlotsN : GotSlots ⟨fun _ ↦ False, []⟩ dmN := by
   refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp at hb,
-    gotPairwise_of (base := 0x2000) fun l hl ↦ toNat_slot (List.idxOf_lt_length_of_mem hl)⟩
+    gotPairwise_of (base := 0x2000) fun l hl ↦ by
+      rw [gotAddr_eqN hl]
+      exact toNat_slot (List.idxOf_lt_length_of_mem hl)⟩
   · obtain ⟨i, hi, he⟩ := gotAddrN hl
     have hv : (Kraken.Labels.label! l).toBitVec.toNat = 0x1800 :=
       (by decide +kernel : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0x1800) l hl

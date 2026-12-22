@@ -98,8 +98,8 @@ linker lays out a GOT; `0` for a label that is not one's. -/
 def gotSlotAt (base : Nat) (l : Label) : Int64 :=
   Int64.ofNat (base + 8 * (runtimeSyms.map gotLabel).idxOf l)
 
-/-- A label's `@GOTPCREL` suffix. -/
-abbrev isGot (l : Label) : Bool := l.endsWith "@GOTPCREL"
+/-- A label's `@GOTPCREL` suffix (on character lists, which `decide` reduces). -/
+abbrev isGot (l : Label) : Bool := "@GOTPCREL".toList.isSuffixOf l.toList
 
 /-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
 at `base + 8 j`, as a linker lays out a GOT. -/

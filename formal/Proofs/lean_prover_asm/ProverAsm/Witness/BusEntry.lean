@@ -234,7 +234,7 @@ def entsE : List Ent := [
   -- `GLOBAL_PANIC_COUNT`, the round constants: 8, 9.
   (0x3800, 8, w 0), (0x3900, 192, Keccak.rcBytes),
   -- The scratch's cell, its lines empty: 10 to 14.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0]),
   -- The `ProverState`: 15 to 21.
   (psA, 240, spongeBytes), (off psA 240, 8, w 0), (off psA 248, 8, w 1), (off psA 256, 8, w 0),
   (off psA 264, 8, w 0), (off psA 272, 8, w 8), (off psA 280, 8, w 0),
@@ -444,7 +444,14 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
     ⟨0, ⟨mapped_of (holdE 13 (by decide)) 8 (by decide), (word0E 13 (by decide) 8 (by decide)).trans (by decide)⟩,
       le_refl _⟩,
     ⟨0, ⟨mapped_of (holdE 14 (by decide)) 1 (by decide), (word0E 14 (by decide) 1 (by decide)).trans (by decide)⟩,
-      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
+    mapped_cell fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (holdE 10 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 11 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 12 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 13 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 14 (by decide)) 8 (by decide)⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
