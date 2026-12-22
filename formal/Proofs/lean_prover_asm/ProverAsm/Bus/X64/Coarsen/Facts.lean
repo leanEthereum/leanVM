@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Cuts
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.X64.GotSlots
 public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Contract.Bus.Balance

@@ -37,12 +37,6 @@ def σT : List (Nat × Sym) :=
   [(20, .ptr 2 16), (28, ceil2), (29, floor2), (32, .bin .add .W64 (.var 25) (.bin .shl .W64 (.var 26) (.lit 4)))]
 def σR : List (Nat × Sym) := [(20, .ptr 2 16), (28, ceil2), (29, floor2)]
 
-/-- A part of a block the runtime handed out. -/
-theorem NewBlk.sub {σ0 σ : RtState} {m0 d : MachineData} {b : BitVec 64} {n o n' : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
-    NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
-  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
   {m0 : MachineData}

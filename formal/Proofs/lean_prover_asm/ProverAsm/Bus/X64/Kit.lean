@@ -11,11 +11,11 @@ public import ProverAsm.Runtime.X64.GotSlots
 # Lemmas a cut proof of a prover function shares
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, and the
-runtime's state along a function that allocates (`RtAt`, `NewBlk`). The same lemmas are in
-`ProverAsm.Bus.X64.LayoutOf.Bytecode`; both should move to one shared module.
+runtime's state along a function that allocates (`RtAt`, `NewBlk`), shared by the cut proofs of
+`gkr::coarsen` (`Coarsen/`) and `layout_of`'s `bytecode_block` closure (`LayoutOf/Bytecode`).
 -/
 
-namespace ProverAsm.Bus.X64.Coarsen
+namespace ProverAsm.Bus.X64
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -172,6 +172,22 @@ theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
+/-- A part of a block the runtime handed out. -/
+theorem NewBlk.sub {b : BitVec 64} {n o n' : Nat} (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n)
+    (hn : 0 < n') : NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
+  ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
+
+/-- `NewBlk` in a state with the same memory. -/
+theorem NewBlk.of_eq {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
+    (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : NewBlk σ0 m0 σ d' b n :=
+  ⟨fun i hi => by rw [he]; exact h.1 i hi, h.2.1, h.2.2⟩
+
+/-- `RtAt` in a state with the same memory. -/
+theorem RtAt.of_eq [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) :
+    RtAt rt σ0 m0 σ d' :=
+  h.frame (R := fun _ => False) (fun a _ => he a) (fun a ha => by rw [he]; exact ha)
+    (fun _ h => h.elim) fun _ _ _ _ h => h
+
 end
 
-end ProverAsm.Bus.X64.Coarsen
+end ProverAsm.Bus.X64

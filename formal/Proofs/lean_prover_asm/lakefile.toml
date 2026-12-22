@@ -60,6 +60,7 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusX64",
   "ProverAsmBusLayoutOf",
   "ProverAsmRuntimeX64",
   "ProverAsmBusCoarsen",
@@ -210,6 +211,12 @@ roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
 
 # `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
 # symbolic executor's cuts.
+# What the cut proofs of the bus's prover functions share (`ProverAsm/Bus/X64/Kit`): words and `usize`s
+# from bytes, and the runtime's state along a function that allocates.
+[[lean_lib]]
+name = "ProverAsmBusX64"
+roots = ["ProverAsm.Bus.X64.Kit"]
+
 [[lean_lib]]
 name = "ProverAsmBusLayoutOf"
 roots = []
