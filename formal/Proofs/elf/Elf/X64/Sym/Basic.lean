@@ -39,6 +39,8 @@ structure Env where
   roRegions : List Nat := []
   /-- The vector registers (`Sym.vreg`). -/
   zmms : RegMm → BitVec 512 := fun _ => 0
+  /-- The direction flag, which no instruction the executor runs changes. -/
+  df : Bool := false
 
 /-- The low `w.bits` bits of a 64-bit value, as Kraken reads a register of width `w`. -/
 def low (w : Width) (x : BitVec 64) : w.type := x.setWidth w.bits
@@ -129,6 +131,8 @@ def UnOp.apply : UnOp → (w : Width) → BitVec 64 → BitVec 64
   | .zext w', w, x => ext w ((low w' x).zeroExtend w.bits)
   | .sext w', w, x => ext w ((low w' x).signExtend w.bits)
   | .bytes t n, _, x => bytesOf x t n
+  | .popcnt, w, x => ext w (low w x).cpop
+  | .clz, w, x => ext w (low w x).clz
 
 /-- A comparison's value. -/
 def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool
@@ -309,6 +313,11 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
     first
     | intro r ls h; cases h
     | intro r ls h; solve_by_elim [Match.vregs]
+  /-- The direction flag is the environment's. -/
+  df : m.df = env.df := by
+    first
+    | rfl
+    | solve_by_elim [Match.df]
 
 /-- Where a block's exit leaves the machine, `next` the address after the block. A call leaves the
 return address at RSP (`retOf`); a return goes to the address it popped. -/
@@ -330,6 +339,7 @@ def Env.ofMachine (m : MachineData) (regions : List (BitVec 64 × Nat))
   vars := vars
   ret := ret
   zmms r := m.zmms.get512 r
+  df := m.df
 
 /-- The symbolic state of an environment: each register its atom unless `known` gives it, the
 flags their atoms, no writes, the regions `regions`, the labels at regions' bases `labels`, the

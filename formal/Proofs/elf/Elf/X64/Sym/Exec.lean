@@ -279,10 +279,11 @@ def setReg (S : SState) (r : Reg64) (v : Option Sym) : SState :=
 /-- The flags set. -/
 def setFlags (S : SState) (f : SFlags) : SState := { S with flags := f }
 
-/-- A register operand; its full 64-bit value. The high byte registers are not followed. -/
+/-- A register operand; its low `w` bits are its value: the full 64-bit register, or for a high
+byte register (`AH`, `BH`, `CH`, `DH`) byte 1 of its base. -/
 def getR (S : SState) {w : Width} : Reg w → Option Sym
   | .low r _ => S.reg r
-  | _ => none
+  | r => (S.reg r.base).map fun v => .un (.bytes 1 1) .W64 v
 
 /-- A write of width `w` to a register of a value already zero-extended: the whole register at 32
 and 64 bits, its low bits at 8 and 16 bits. -/
@@ -870,6 +871,12 @@ def mulx (hi lo : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exi
   let S₂ ← S₁.setR hi (mkBin .mulhi w a b)
   fall S₂
 
+/-- `POPCNT dst, src` and `LZCNT dst, src` (`op` `popcnt` or `clz`); the flags unknown. -/
+def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
+  fall S'
+
 /-- `CALL`: resolve the target before pushing the return address (`Sym.retAddr`). -/
 def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let l ← S.target t
@@ -927,6 +934,8 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .rorx dst src imm, S => Step.rorx dst src imm S
   | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
   | _, .mulx hi lo src, S => Step.mulx hi lo src S
+  | _, .popcnt dst src, S => Step.count .popcnt dst src S
+  | _, .lzcnt dst src, S => Step.count .clz dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
     some (S, .cond c l)
@@ -996,6 +1005,9 @@ def shlLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shl .W64 x (.lit 
 /-- A 64-bit lane shifted right by the count `c`, zero from a count of 64 (`VPSRLQ`). -/
 def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit c) else .lit 0
 
+/-- Lane `x` of `VPSRLVQ` shifted by the whole of the lane `c`: zero from 64. -/
+def srlvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shr .W64 x c) (.lit 0)
+
 /-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
 def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
 
@@ -1059,6 +1071,10 @@ def ternSym (imm : BitVec 8) (a b c : Sym) : Sym :=
 `base &&& (n - 1)` are below `1`. -/
 def alignFact (r n : Nat) : Sym × Nat := (.bin .and .W64 (.ptr r 0) (.lit (n - 1)), 1)
 
+/-- The bound that says that offset `o` of region `r` is a multiple of `n`, a power of two: for a
+region whose base is aligned only up to an offset (a frame below a return address). -/
+def alignFactAt (r o n : Nat) : Sym × Nat := (.bin .and .W64 (.ptr r o) (.lit (n - 1)), 1)
+
 /-- Whether a vector register is one of the sixteen `VZEROUPPER` clears. -/
 def _root_.RegMm.low16 : RegMm → Bool
   | .mm0 | .mm1 | .mm2 | .mm3 | .mm4 | .mm5 | .mm6 | .mm7
@@ -1092,11 +1108,23 @@ def storeV (S : SState) (a : Sym) : List Sym → Option SState
 
 /-- Whether an access of `n` bytes at `a`, `n` a power of two, is `n`-aligned: it is at an offset
 that is a multiple of `n` in a region whose base is a multiple of `n` by a bound a proof adds
-(`alignFact`, `Match.withBound`). -/
+(`alignFact`, `Match.withBound`), or at an offset a bound says is aligned (`alignFactAt`). -/
 def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
   match S.access a n with
-  | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds)
+  | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds) ||
+    decide (alignFactAt r o n ∈ S.bounds)
   | none => false
+
+/-- Lane `j` of a masked load of qwords at `a` with the mask lanes `ms` (`MachineData.loadMasked`),
+which reads only the lanes whose mask's top bit is set. A literal mask lane gives a load where the
+bit is set and zero, with no read, where it is clear. Any other mask lane gives the conditional of
+its top bit between the lane's load, which must be known, and zero. -/
+def maskLane (S : SState) (a : Sym) (ms : List Sym) (j : Nat) : Option Sym :=
+  match (vlaneAt ms j).asLit with
+  | some x => if (BitVec.ofNat 64 x).msb then S.loadAt (mkAdd64 a (.lit (8 * j))) 8 else some (.lit 0)
+  | none => do
+    let v ← S.loadAt (mkAdd64 a (.lit (8 * j))) 8
+    some (mkIte (mkMsb .W64 (vlaneAt ms j)) v (.lit 0))
 
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
 register, all it holds, of which the instruction reads the low `w`. With `ca`, a memory operand
@@ -1260,6 +1288,15 @@ def vex2 (F : List Sym → List Sym → Option (List Sym)) (dst : AvxDst w) (src
   let S' ← S.writeV dst r
   fall S'
 
+/-- `VXORPS`/`VXORPD` of a register with itself, the zero idiom: zero, whatever the register held. -/
+def xorSelf (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) :=
+  match src1, src2 with
+  | .avx r1, .avx r2 => if r1 = r2 then do
+      let S' ← S.writeV dst []
+      fall S'
+    else none
+  | _, _ => none
+
 /-- A VEX instruction of one source, whose lanes are `F` of the source's lanes. -/
 def vex1 (F : List Sym → Option (List Sym)) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) :
     Option (SState × Exit) := do
@@ -1329,6 +1366,23 @@ def bcastq (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SSt
   let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => x)
   fall S'
 
+/-- `VPINSRQ dst, src1, src2, imm`: `src1` with the qword `src2` in lane `imm` modulo 2, the lanes
+above cleared. -/
+def pinsrq (dst src1 : AvxReg .W128) (src2 : RegOrMem .W64) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let v ← S.readRM src2
+  let ls ← S.vreg src1.base
+  let k ← imm8 imm
+  fall (S.setVReg dst.base (mkLanes 2 fun j => if j == k.toNat % 2 then v else vlaneAt ls j))
+
+/-- `VPMASKMOVQ dst, mask, mem`: the lanes of `maskLane`, all of which must be known. -/
+def maskLoad (dst mask : AvxReg w) (src : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let a ← S.addr src
+  let ms ← S.vreg mask.base
+  if (List.range (vlanes w)).all (fun j => (S.maskLane a ms j).isSome) then
+    fall (S.setVReg dst.base (mkLanes (vlanes w) fun j => (S.maskLane a ms j).getD (.lit 0)))
+  else none
+
 /-- `VINSERTI128 dst, src1, src2, imm`. -/
 def ins128 (dst : AvxDst w) (src1 : AvxRegOrMem w) (src2 : AvxRegOrMem .W128) (imm : ConstExpr)
     (S : SState) : Option (SState × Exit) := do
@@ -1363,7 +1417,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovq dst src, S => VStep.movq dst src S
   | _, .vzeroupper, S => fall S.zeroUpper
   | w, .vpxor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
-  | w, .vxorp _ dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
+  | w, .vxorp _ dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
+    | some r => some r
+    | none => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
   | w, .vpand dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .and .W64) a b)) dst src1 src2 S
   | w, .vpor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .or .W64) a b)) dst src1 src2 S
   | w, .vpandn dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) andnLane a b)) dst src1 src2 S
@@ -1371,6 +1427,8 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .pand dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .and .W64) b a)) dst src S
   | w, .por dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .or .W64) b a)) dst src S
   | w, .pandn dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) andnLane b a)) dst src S
+  | w, .vpsrlv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) srlvLane a c)) dst src counts S
+  | _, .vpmaskmovLoad .W64 dst mask src, S => VStep.maskLoad dst mask src S
   | w, .vpadd n dst src1 src2, S => VStep.vex2 (addLanes n (vlanes w)) dst src1 src2 S
   | w, .padd n dst src, S => VStep.leg2 (addLanes n (vlanes w)) dst src S
   | _, .vpternlogd dst src2 src3 imm, S => VStep.ternlog dst src2 src3 imm S
@@ -1399,6 +1457,8 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
+  | _, .vmovddup dst src, S => VStep.bcastq dst src S
+  | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
   | _, .vinserti128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none

@@ -177,21 +177,29 @@ theorem Match.alignedAt (hm : Match env S m) (hwf : env.WFRo) {a : Sym} {k : Nat
   | some ro =>
     obtain ⟨r, o⟩ := ro
     rw [hacc] at h
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-    obtain ⟨ho, hb⟩ := h
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨b, sz, hbr, hle, hx⟩ := hm.access hacc
-    have hbd := hm.bounds _ _ hb
     have hnw := hwf.noWrap r b sz hbr
     have hk : 2 ^ k ≤ 2 ^ 64 := by omega
-    have hbase : b.toNat % 2 ^ k = 0 := by
+    rcases h with ⟨ho, hb⟩ | hb
+    · have hbd := hm.bounds _ _ hb
+      have hbase : b.toNat % 2 ^ k = 0 := by
+        simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.base_eq hbr,
+          BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.toNat_and, BitVec.toNat_ofNat] at hbd
+        rw [Nat.mod_eq_of_lt (by omega), Nat.and_two_pow_sub_one_eq_mod] at hbd
+        omega
+      unfold isAligned
+      rw [hx, toNat_add_ofNat _ _ (by have := Nat.two_pow_pos k; omega)]
+      simp only [beq_iff_eq]
+      rw [Nat.add_mod, hbase, ho, Nat.zero_add, Nat.zero_mod]
+    · have hbd := hm.bounds _ _ hb
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.base_eq hbr,
-        BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.toNat_and, BitVec.toNat_ofNat] at hbd
+        BitVec.ofInt_natCast, BitVec.toNat_and, BitVec.toNat_ofNat] at hbd
       rw [Nat.mod_eq_of_lt (by omega), Nat.and_two_pow_sub_one_eq_mod] at hbd
+      unfold isAligned
+      rw [hx]
+      simp only [beq_iff_eq]
       omega
-    unfold isAligned
-    rw [hx, toNat_add_ofNat _ _ (by have := Nat.two_pow_pos k; omega)]
-    simp only [beq_iff_eq]
-    rw [Nat.add_mod, hbase, ho, Nat.zero_add, Nat.zero_mod]
 
 omit [Kraken.Labels] in
 theorem bytes_pow (w : AvxWidth) : ∃ k, w.bytes = 2 ^ k := by
