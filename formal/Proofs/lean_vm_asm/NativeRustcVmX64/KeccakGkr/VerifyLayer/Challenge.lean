@@ -586,7 +586,7 @@ theorem evaluateProduct (hp : Placed code k) (h : VerifyLayerPre a s c m)
   have hm : Match E (gotS 8 "memset") d := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       have hB := ((hb.got_bytes h hW "memset" (by simp) i hi).trans ((pre_got h).byte (by simp) hi))
       simpa [E, Sym.eval, Env.base, frameEnv] using hB

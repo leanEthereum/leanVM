@@ -70,7 +70,7 @@ theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec
   have hin : Match E entry m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.entry.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [E, Sym.eval, Env.base, frameEnv] using hgot.byte (by simp : "memcpy" ∈ _) hi
   rw [hp.label NativeRustcVmX64.Vm.RingCoefficients.entry_at]

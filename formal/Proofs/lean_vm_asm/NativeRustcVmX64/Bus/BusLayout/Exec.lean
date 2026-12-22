@@ -17,7 +17,7 @@ def slots : Slots :=
   [(1960, .rbp), (1952, .r15), (1944, .r14), (1936, .r13), (1928, .r12), (1920, .rbx)]
 
 def gotS (o : Nat) (l : Label) : SState :=
-  (init [1976, 8] [(.rsp, .ptr 0 o)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [1976, 8] [(.rsp, .ptr 0 o)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 def entryS : SState := gotS 1968 "memset"

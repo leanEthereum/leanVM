@@ -176,7 +176,7 @@ theorem back_got_env (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     hg.2.1 hap.symm, ?_⟩
   have hm := match_ofMachine (m := d) (regions := [(stackBelow m0 frameBytes, 3928), (gotAddr l, 8)])
     (vars := fun _ ↦ 0) (ret := ret) (sregions := [3928, 8]) (known := [(.rsp, .ptr 0 8)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)
   intro i hi

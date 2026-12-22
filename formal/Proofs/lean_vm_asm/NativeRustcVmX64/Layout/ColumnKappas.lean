@@ -210,7 +210,7 @@ theorem columnKappas_spec (hp : Placed code k)
   have hm0 : Match E0 entryS m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, E0, frameEnv] using hg.byte hmsM hi
   rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel =
@@ -282,7 +282,7 @@ theorem columnKappas_spec (hp : Placed code k)
   have hm3 : Match E3 copyS st3.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb3.fr.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simp only [Nat.zero_add]
       change st3.data.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) = _

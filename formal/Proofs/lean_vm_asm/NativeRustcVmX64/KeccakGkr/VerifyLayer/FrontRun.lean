@@ -123,7 +123,7 @@ theorem front (hp : Placed code k)
   have hm₀ : Match E₀ (gotS frameBytes "memset") m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [E₀, Sym.eval, Env.base, frameEnv] using (pre_got hpre).byte (by simp : "memset" ∈ _) hi
   refine exec_then (blk hp b0_in_code (by decide)) e0 hwf₀ (fun _ _ ↦ rfl) hm₀ fun st₀ hm₀' hpc₀ ↦ ?_

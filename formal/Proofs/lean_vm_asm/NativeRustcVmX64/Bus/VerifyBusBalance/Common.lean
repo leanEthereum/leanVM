@@ -164,7 +164,7 @@ theorem match_got (l : Label) (hl : l ∈ ["memcpy", "memset"]) {d : MachineData
   have hm := match_ofMachine (m := d)
     (regions := [(fb m0, 7176), (gotAddr l, 8)]) (vars := vars) (ret := ret)
     (sregions := [7176, 8]) (known := [(.rsp, .ptr 0 88)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)

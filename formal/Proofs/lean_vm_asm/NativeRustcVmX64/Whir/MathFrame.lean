@@ -227,7 +227,7 @@ theorem Frame.mid_match [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec
 
 /-- A GOT call uses the existing frame plus one read-only loader slot. -/
 @[expose] def gotMidS (F : Nat) (l : Label) : SState :=
-  (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 @[expose] def gotEnv [Kraken.Labels] (m0 st : MachineData) (F : Nat) (l : Label)
@@ -288,7 +288,7 @@ theorem Frame.got_match [Kraken.Labels] {l : Label} {vars : Nat → BitVec 64} {
       some (byteOf (Kraken.Labels.label! l).toBitVec i)) :
     Match (gotEnv m0 st F l vars ret) (gotMidS F l) st := by
   have hm : Match (gotEnv m0 st F l vars ret)
-      (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]) st :=
+      (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]) st :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes

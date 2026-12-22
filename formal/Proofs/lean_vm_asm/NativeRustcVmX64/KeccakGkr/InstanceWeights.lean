@@ -188,7 +188,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hm0 : Match (E m [(gotAddr "memset", 8)] (ret b0Offset b0)) proS m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       change m.dmem.get? (gotAddr "memset" + BitVec.ofNat 64 (0 + i)) =
         some (Sym.byteOf (Kraken.Labels.label! "memset").toBitVec i)
@@ -337,7 +337,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hm8 : Match (E st8.data [(gotAddr "memcpy", 8)] (ret b12Offset b12)) tailS st8.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨c8.frame.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       change st8.data.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 (0 + i)) =
         some (Sym.byteOf (Kraken.Labels.label! "memcpy").toBitVec i)

@@ -138,7 +138,7 @@ theorem match_got (h : BusLayoutPre L bl m0) {d : MachineData}
   have hm := match_ofMachine (m := d)
     (regions := [(fb m0, 1976), (gotAddr l, 8)]) (vars := vars) (ret := ret)
     (sregions := [1976, 8]) (known := [(.rsp, .ptr 0 o)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨hsp, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)
