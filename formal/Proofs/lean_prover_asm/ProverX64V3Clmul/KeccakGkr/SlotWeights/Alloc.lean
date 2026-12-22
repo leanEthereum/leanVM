@@ -22,6 +22,7 @@ open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open LeanVM.Protocol.Verifier LeanVM.Parameters
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
+open ProverX64V3Clmul.Field.Powers (gOf_keep gOf_given)
 
 set_option Elab.async false
 
@@ -260,6 +261,112 @@ theorem call_malloc (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : M
         · exact hf.2.2.2.2.1 _ h |>.imp id (Or.imp id id)
         · exact .inr (.inl (isNone_of_kept hk01 h))
         · exact h.elim
+
+omit [Host] in
+/-- `movb $24, %al; movzbl %al, %eax`: AX is `24`. -/
+theorem merge24 (x : BitVec 64) :
+    UnOp.apply (.zext .W8) .W32 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 24)) = 24#64 := by
+  simp only [UnOp.apply, BinOp.apply, low, ext, BitVec.replaceLow]
+  bv_decide
+
+omit [Host] in
+/-- `slot_log` is `0` for `depth > 24`. -/
+theorem slotLog_deep {sh : Shape} (h : 24 < sh.depth) : sh.slotLog = 0 := by
+  simp [Shape.slotLog, Shape.slots, Shape.segments, Nat.div_eq_of_lt h, LeanVM.log2Ceil,
+    LeanVM.bitLength]
+
+/-- **From `eC`**: `depth ≤ 24` to the division's cut, else `malloc(1536)` (`slot_log = 0`). -/
+theorem edgeE (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocSpec rt S)
+    (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ D m0 sh c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ D m0 sh c) g' st') ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ D m0 sh c) g' st') st := by
+  have hE := hA.p
+  have hvars : (eC.envAt k g st.data).vars = g := rfl
+  have h3 : g 3 = BitVec.ofNat 64 sh.depth := (hA.fixed.regs .rdx).trans hpre.depth
+  have hdl := hpre.depthLt
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
+  have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
+  refine At2.walk hp hA wE ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- `depth ≤ 24`: the division's cut.
+    have hc1 : ((SBool.cmp .ult .W64 (.var 3) (.lit 24)).or (SBool.cmp .eq .W64 (.var 3) (.lit 24))).eval
+        (eC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hvars, h3, BitVec.ult, Bool.or_eq_true,
+      decide_eq_true_eq, beq_iff_eq, BitVec.toNat_ofNat] at hc1
+    have hd24 : sh.depth ≤ 24 := by
+      rcases hc1 with h | h
+      · rw [h64] at hdl h; omega
+      · have := congrArg BitVec.toNat h
+        simp only [BitVec.toNat_ofNat] at this
+        rw [h64] at hdl this
+        omega
+    have hso : SameOutside st.data.dmem st'.data.dmem (Fr m0) :=
+      (hm.sameOutside_within hA.wf (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wE_div.1)).mono
+        fun a h ↦ inLim_fr (cu := eC.toCut) rfl hA.fixed hT' (by simp [lim0]) h
+    refine .done _ (.inl ⟨gOf σD (eC.envAt k g st.data), hA.nextF (B := d0C) hm (by rw [hpc]; rfl)
+      ok_wE_div.1
+      (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+      (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_wE_div.2.1 (h.elim id False.elim)))
+      ⟨EqF.step hpre hE (fun j h1 h2 ↦ gOf_keep fun q hq he ↦ by
+          simp only [σD, List.mem_singleton] at hq; subst hq; simp at he; omega)
+        (hm.kept_ro hA.wf) hm.df hso, hd24, ?_⟩⟩)
+    rw [gOf_given (σ := σD) rfl, ok_wE_div.2.2]
+    exact merge24 _
+  · -- `depth > 24`: `malloc(1536)`.
+    have hc1 : ((SBool.cmp .ult .W64 (.var 3) (.lit 24)).or (SBool.cmp .eq .W64 (.var 3) (.lit 24))).eval
+        (eC.envAt k g st.data) = false := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hvars, h3, BitVec.ult, Bool.or_eq_false_iff,
+      decide_eq_false_iff_not, beq_eq_false_iff_ne, BitVec.toNat_ofNat] at hc1
+    have hd : 24 < sh.depth := by
+      obtain ⟨h1, h2⟩ := hc1
+      rw [h64] at hdl h1
+      have : sh.depth ≠ 24 := fun h ↦ h2 (by rw [h])
+      omega
+    have hL := slotLog_deep hd
+    refine Eventually.mono (call_malloc hpre hmal (A := eC) rfl rfl hA hE hm hpc ok_wE_malloc.1
+      ok_wE_malloc.2.1 ok_wE_malloc.2.2.1 ok_args.2.1 ?_ (by simp [σS0]) ?_ (by omega)) fun _ h ↦ .inr h
+    · rw [hm.regs .rdi _ ok_args.1, lenOf, hL]; rfl
+    · rw [hL]
+      show (regOf wE.S1 .r14).eval _ = _
+      rw [ok_wE_malloc.2.2.2]; rfl
+
+/-- **From `d1C`**: `malloc(1536 << slot_log)`. -/
+theorem edgeD1 (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocSpec rt S)
+    (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ D m0 sh c) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ D m0 sh c) g' st') st := by
+  obtain ⟨hE, hd24, hq⟩ := hA.p
+  have hd0 := hpre.depth0
+  set q := 24 / sh.depth with hqdef
+  have hq1 : 0 < q := Nat.div_pos hd24 hd0
+  have hq25 : q < 25 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
+  have hqS : qS.eval (d1C.envAt k g st.data) = BitVec.ofNat 64 q := by
+    show UnOp.apply (.zext .W8) .W32 (st.data.regs.get64 .rax) = _
+    simp only [UnOp.apply, low, ext]
+    rw [show (st.data.regs.get64 .rax).setWidth Width.W8.bits = BitVec.ofNat 8 q from hq]
+    have h1 : q < 256 := by omega
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits, Nat.reducePow]
+    rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega : q < 4294967296),
+      Nat.mod_eq_of_lt (by omega : q < 18446744073709551616)]
+  have hslot : slotS.eval (d1C.envAt k g st.data) = BitVec.ofNat 64 sh.slotLog := by
+    rw [show sh.slotLog = LeanVM.log2Ceil (25 * q) from rfl, ← (slotF_table q hq25 hq1).1]
+    simp only [slotS, q5S, Sym.eval, hqS]
+    rfl
+  have hL : sh.slotLog ≤ 10 := by
+    rw [show sh.slotLog = LeanVM.log2Ceil (25 * q) from rfl]
+    exact (slotF_table q hq25 hq1).2
+  refine At2.walk hp hA wD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine call_malloc hpre hmal (A := d1C) rfl rfl hA hE hm hpc ok_wD.1 ok_wD.2.1 ok_wD.2.2.1
+    ok_args.2.2 ?_ (by simp [σS]) ?_ hL
+  · rw [hm.regs .rdi _ ok_wD.2.2.2.2]
+    simp only [Sym.eval, hslot]
+    exact (shl_table _ hL).2
+  · show (regOf wD.S0 .r14).eval _ = _
+    rw [ok_wD.2.2.2.1, hslot]
 
 end
 
