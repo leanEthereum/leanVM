@@ -11,7 +11,8 @@ The tree's links are read in the entry's memory; at the return the live shape mu
 memory then, which agrees with the entry's on the live blocks (`Agree`): `shapeAt_congr`,
 `frontAt_congr`. The live blocks are pairwise apart, so no two are equal and no two nodes share an
 address (`nodup_of_apart`, `fst_inj`), and there are at most `2^64` of them (`length_le`); the
-path's blocks are among them (`pathBlocks_subperm`).
+path's blocks are among them (`pathBlocks_subperm`). The blocks not freed are as at the entry
+(`Keep`); a block's bytes are in its range (`inRange_off`, `inRange_nat`).
 -/
 
 @[expose] public section
@@ -19,6 +20,24 @@ path's blocks are among them (`pathBlocks_subperm`).
 namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Statement.Commit ProverAsm.Bus.X64.LayoutTables
+
+/-! ## Blocks and ranges -/
+
+/-- The blocks of `bs` not freed (`F`) are as at the entry. -/
+def Keep (m0 : MachineData) (bs F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+  ∀ b ∈ bs, b ∉ F → ∀ i < b.2, d.dmem.get? (b.1 + BitVec.ofNat 64 i) = m0.dmem.get? (b.1 + BitVec.ofNat 64 i)
+
+/-- An address in a range that does not wrap. -/
+theorem inRange_nat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n a) :
+    b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n :=
+  (inRange_iff hnw).mp h
+
+/-- A block's byte is in the block. -/
+theorem inRange_off {b : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
+    InRange b n (b + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [LayoutTables.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+  exact hi
 
 /-! ## Agreeing memory -/
 
