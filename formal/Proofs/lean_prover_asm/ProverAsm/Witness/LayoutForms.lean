@@ -48,7 +48,7 @@ def leafBytes : List UInt8 :=
 /-- The regions: the GOT slot, the stack and the return address, the form, the leaf, the prefix, the suffix, the
 closure, the result. -/
 def ents : List Ent := [
-  (0, 8, z 8), (rsp - BitVec.ofNat 64 64, 72, z 72), (fa, 24, w 0x20000 ++ w 0 ++ w 1), (nd, 544, leafBytes),
+  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72), (fa, 24, w 0x20000 ++ w 0 ++ w 1), (nd, 544, leafBytes),
   (pf, 48, z 48), (sf, 24, z 24), (cl, 24, w 0x12000 ++ w 0x13000 ++ w 1), (res, 24, z 24)]
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
@@ -128,14 +128,16 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre 
     rw [hd]
     exact ⟨mapped_of hLeaf 544 (by decide), noWrap_of (by decide), by decide⟩
   · rw [hd]
-    exact gotSlots_at (g := 0) (v := 0) (by decide +kernel) (by decide +kernel)
-      ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (wordOf_base (hold 0 (by decide)) 8 (by decide)).trans
-        (by decide)⟩ (by decide) (fun _ h ↦ h) (by decide)
-  · rw [show gotAddr l = 0 from (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = 0) l hl] at h
-    simp only [scratchRet, InRange, hr] at h
+    exact gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
+      (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+      (by decide) (fun _ h ↦ h) (by decide)
+  · rw [gotAddr_dm l hl] at h
+    have hj := runtimeSyms_idxOf_lt l hl
     revert h
+    generalize runtimeSyms.idxOf l = j at hj ⊢
     have : i < 8 := hi
-    interval_cases i <;> decide
+    simp only [scratchRet, InRange, hr]
+    interval_cases j <;> interval_cases i <;> decide
 
 /-! ## `drop_glue::<Form>` -/
 
@@ -182,7 +184,7 @@ theorem countedClosure_pre :
     show UsizeAt dm (off cl 16) 1 from usize hcl 16 (n := 1) (by decide) (by decide) (by decide), rfl,
     ⟨rfl, fun i h _ ↦ ?_⟩, ⟨rfl, fun i h _ ↦ ?_⟩, formAt', fun i hi ↦ ⟨0, ?_, le_rfl⟩,
     fun i hi ↦ ⟨0, ?_, le_rfl⟩, fun i hi ↦ ⟨0, ?_, le_rfl⟩, ?_, ?_, fun _ _ h ↦ h,
-    gotApart_at (g := 0) (by decide +kernel) (by decide) (by decide) (by decide)⟩
+    gotApart_at gotAddr_dm (by decide) (by decide) (by decide)⟩
   · match i, h with
     | 0, _ => show FormAt dm _ _ _; simpa using emptyAt hpf 0 (by decide) (by decide) (by decide)
     | 1, _ => show FormAt dm _ _ _; exact emptyAt hpf 24 (by decide) (by decide) (by decide)
