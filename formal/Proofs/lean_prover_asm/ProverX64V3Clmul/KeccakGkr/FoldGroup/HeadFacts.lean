@@ -84,6 +84,37 @@ theorem UsizeAt.mapped {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a 
     rw [this]
     rfl
 
+/-- A word's eight `byteOf`s at `a` are the word. -/
+theorem wordAt_of_byteOfs {d : DataMem} {a x : BitVec 64}
+    (h : BytesAt d a ((List.range 8).map (byteOf x))) : WordAt d a 8 x.toNat := by
+  refine wordAt_of_digits (by have := x.isLt; simpa using this) fun i hi ↦ ?_
+  have := h i (by simpa using hi)
+  rw [this]
+  simp only [List.getElem_map, List.getElem_range, byteOf]
+  rw [Nat.pow_mul]
+
+/-- A `usize`'s bytes are its `byteOf`s. -/
+theorem UsizeAt.bytes {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
+    BytesAt d a ((List.range 8).map (byteOf (BitVec.ofNat 64 v))) := by
+  have e : LeanVM.Protocol.KeccakHash.wordBytes v.toUInt64 =
+      (List.range 8).map (byteOf (BitVec.ofNat 64 v)) := by
+    apply List.ext_getElem (by simp [LeanVM.Protocol.KeccakHash.wordBytes])
+    intro i h1 h2
+    have hi : i < 8 := by simpa using h2
+    simp only [LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_map, List.getElem_range, byteOf]
+    apply UInt8.toNat_inj.mp
+    rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
+      UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, show 8 * i % 2 ^ 64 % 64 = 8 * i by omega,
+      BitVec.toNat_ofNat]
+  rw [← e]
+  exact h.2
+
+/-- A `usize` is a word. -/
+theorem UsizeAt.wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
+    WordAt d a 8 v := by
+  have := wordAt_of_byteOfs h.bytes
+  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1] at this
+
 /-- Element `i` of a list of 8-byte runs, byte `c`. -/
 theorem getElem_flatMap8 : ∀ (xs : List K) (i c : Nat) (_hi : i < xs.length) (_hc : c < 8),
     (xs.flatMap K.toBytes)[8 * i + c]? = some ((xs[i].lane >>> (8 * c).toUInt64).toUInt8)
@@ -139,15 +170,6 @@ theorem Match.reg_kept [Kraken.Labels] {env : Env} {S : SState} {m : MachineData
     {rs : List Reg64} (h : keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r :=
   hm.regs r _ (reg_of_keeps h hr)
-
-/-- A word's eight `byteOf`s at `a` are the word. -/
-theorem wordAt_of_byteOfs {d : DataMem} {a x : BitVec 64}
-    (h : BytesAt d a ((List.range 8).map (byteOf x))) : WordAt d a 8 x.toNat := by
-  refine wordAt_of_digits (by have := x.isLt; simpa using this) fun i hi ↦ ?_
-  have := h i (by simpa using hi)
-  rw [this]
-  simp only [List.getElem_map, List.getElem_range, byteOf]
-  rw [Nat.pow_mul]
 
 
 section
