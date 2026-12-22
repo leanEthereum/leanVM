@@ -45,6 +45,13 @@ def scanCounts : Nat → List Nat → Nat × List Nat
   | tot, [] => (tot, [])
   | tot, c :: cs => let r := scanCounts (tot + c) cs; (r.1, tot :: r.2)
 
+theorem scanCounts_nil (tot : Nat) : scanCounts tot [] = (tot, []) := by
+  simp only [scanCounts]
+
+theorem scanCounts_cons (tot c : Nat) (cs : List Nat) :
+    scanCounts tot (c :: cs) = ((scanCounts (tot + c) cs).1, tot :: (scanCounts (tot + c) cs).2) := by
+  simp only [scanCounts]
+
 /-- `scanCounts` ends at the total of the counts. -/
 theorem scanCounts_fst : ∀ (tot : Nat) (cs : List Nat), (scanCounts tot cs).1 = tot + cs.sum
   | _, [] => by simp [scanCounts]
