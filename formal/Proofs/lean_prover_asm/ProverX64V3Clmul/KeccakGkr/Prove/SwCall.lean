@@ -332,6 +332,36 @@ theorem c252_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     show some (g 17, 2016) = _
     rw [hA.fixed.base_eq]
 
+omit [Host] in
+/-- **Every block at `267` is a real allocation**: the point has `n_log - 4 ≥ 1` entries, `eq` of
+the instance `2^n_log`, the committed weights `64 · 2^slot_log`, the segment (when it owns a block)
+its `segN` challenges; each buffer's capacity is at least its length. -/
+theorem tailBl_pos {c : Call} {g : Nat → BitVec 64} (hn : 5 ≤ c.w.shape.nLog)
+    (heq : (eqM c).size ≤ (g 51).toNat) (hcw : (cwM c).size ≤ (g 60).toNat)
+    (hseg : (segment c).length ≤ (g 35).toNat) : ∀ b ∈ tailBl c g, 0 < b.2 := by
+  have hpt : 0 < ptLen c := by unfold ptLen; omega
+  have heq0 : 0 < (eqM c).size := by
+    rw [eqM, ProverAsm.Mle.eqTable_size]; exact Nat.two_pow_pos _
+  have hcw0 : 0 < (cwM c).size := by
+    rw [cwM, ProverAsm.Model.KeccakGkr.size_slotWeights]
+    have := Nat.two_pow_pos (shM c).slotLog
+    omega
+  intro b hb
+  simp only [tailBl, List.mem_cons] at hb
+  rcases hb with rfl | rfl | rfl | rfl | hb
+  · show 0 < 24 * ptLen c; omega
+  · show 0 < 38400; decide
+  · show 0 < 24 * (g 51).toNat; omega
+  · show 0 < 24 * (g 60).toNat; omega
+  · unfold segBl at hb
+    split at hb
+    · cases hb
+    · rename_i h0
+      rw [List.mem_singleton] at hb
+      subst hb
+      have : (segment c).length = segN c := length_sampledN _ _
+      show 0 < 24 * (g 35).toNat; omega
+
 /-- **From `c253`**: `slot_weights(shape, &first, 1, segments - 1)`, its buffer a new block of the
 run holding the committed outputs' weights, at `c267` with `P267`, or a stop. -/
 theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
@@ -712,7 +742,11 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         bw := by rw [hk' 54 (by decide)]; exact hbw
         bwLen := by rw [hk' 55 (by decide)]; exact hbl
         inst := by rw [hk' 41 (by decide)]; exact hG.inst
-        g56 := by rw [hk' 56 (by decide)]; exact h56 }
+        g56 := by rw [hk' 56 (by decide)]; exact h56
+        bws := he.bws
+        blPos := tailBl_pos (by have := he.shape.nLog_ge; omega)
+          (by rw [hk' 51 (by decide)]; exact hEq.2.1)
+          (by rw [hN60, hcwS]) hcap'.1 }
     · obtain ⟨l3, σ3, hR3⟩ := hrun'
       exact ⟨l3, σ3, hR3.sub fun b hb ↦ by rw [htl] at hb; exact hperm.mem_iff.mpr hb⟩
     · rw [htl]
