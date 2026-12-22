@@ -425,6 +425,29 @@ structure LaneCtx (k0 lv nT : Nat) (kern : Nat → Nat → E) (stack : Array K) 
   p0 : ∀ x < 2 ^ lv, ∀ l < 2 ^ k0,
     p0.getD (x * 2 ^ k0 + l) 0 = if l < nL then ofK (stack.getD (l * 2 ^ lv + x) 0) else 0
 
+/-- **After the rounds, `finish` is the tables.** -/
+theorem finish_rel (k0 lv nT : Nat) (kern : Nat → Nat → E) (stack : Array K) (nL : Nat) (p0 : Array E)
+    (lift : Array E → Array E) (c : LaneCtx k0 lv nT kern stack nL p0 lift) (nP : Nat) (st : Array E × Array E)
+    (lr : LaneRounds) (h : Rel k0 lv nT kern stack p0 k0 nP st lr) : st = lr.finish lift := by
+  have h1 : 2 ^ (k0 - k0) = 1 := by simp
+  refine Prod.ext (array_ext_getD _ _ (by simp only [LaneRounds.finish, c.liftSize]; rw [h.wSize, h1, Nat.one_mul]) fun x hx ↦ ?_)
+    (array_ext_getD _ _ ?_ fun x hx ↦ ?_)
+  · rw [h.wSize, h1, Nat.one_mul] at hx
+    have := h.w x hx 0 (by rw [h1]; decide)
+    rw [h1, Nat.mul_one, Nat.add_zero] at this
+    rw [this, LaneRounds.finish, c.lift _ x hx, sumRange_eq]
+    simp
+  · rw [h.sSize, h1, Nat.one_mul, LaneRounds.finish, (foldLanes_spec _ _ _).1, h.lb]
+  · rw [h.sSize, h1, Nat.one_mul] at hx
+    have := h.eq x hx 0 (by rw [h1]; decide)
+    rw [h1, Nat.mul_one, Nat.add_zero, Nat.zero_mul, Nat.add_zero] at this
+    rw [this, LaneRounds.finish, (foldLanes_spec _ _ _).2 x (by rw [h.lb]; exact hx), h.lb, h.stack,
+      size_eqTable, h.rsLen, c.stackSize, Nat.mul_div_cancel _ (Nat.two_pow_pos _), Nat.min_eq_left c.nLle,
+      ← sum_range_add_sum_Ico _ c.nLle, sum_eq_zero (s := Ico _ _) (fun l hl ↦ ?_), add_zero]
+    · exact sum_congr rfl fun l hl ↦ by rw [c.p0 x hx l (by have := mem_range.mp hl; have := c.nLle; omega),
+        ite_of_pos (mem_range.mp hl)]
+    · rw [c.p0 x hx l (mem_Ico.mp hl).2, ite_of_neg (by have := (mem_Ico.mp hl).1; omega), mul_zero]
+
 /-- The rounds from an invariant state. -/
 theorem rounds_rel (k0 lv nT : Nat) (kern : Nat → Nat → E) (stack : Array K) (nL : Nat) (p0 : Array E)
     (lift : Array E → Array E) (c : LaneCtx k0 lv nT kern stack nL p0 lift) :
@@ -432,27 +455,8 @@ theorem rounds_rel (k0 lv nT : Nat) (kern : Nat → Nat → E) (stack : Array K)
       (sumcheckBy prodRound prodFold (List.replicate n none) st).bind (fun r ↦ .ret r.2) =
         LaneRounds.rounds lift n lr
   | 0, j, nP, st, lr, hn, h => by
-    obtain rfl : j = k0 := by omega
-    show Script.ret st = Script.ret (lr.finish lift)
-    congr 1
-    have h1 : 2 ^ (j - j) = 1 := by simp
-    refine Prod.ext (array_ext_getD _ _ (by simp only [LaneRounds.finish, c.liftSize]; rw [h.wSize, h1, Nat.one_mul]) fun x hx ↦ ?_)
-      (array_ext_getD _ _ ?_ fun x hx ↦ ?_)
-    · rw [h.wSize, h1, Nat.one_mul] at hx
-      have := h.w x hx 0 (by rw [h1]; decide)
-      rw [h1, Nat.mul_one, Nat.add_zero] at this
-      rw [this, LaneRounds.finish, c.lift _ x hx, sumRange_eq]
-      simp
-    · rw [h.sSize, h1, Nat.one_mul, LaneRounds.finish, (foldLanes_spec _ _ _).1, h.lb]
-    · rw [h.sSize, h1, Nat.one_mul] at hx
-      have := h.eq x hx 0 (by rw [h1]; decide)
-      rw [h1, Nat.mul_one, Nat.add_zero, Nat.zero_mul, Nat.add_zero] at this
-      rw [this, LaneRounds.finish, (foldLanes_spec _ _ _).2 x (by rw [h.lb]; exact hx), h.lb, h.stack,
-        size_eqTable, h.rsLen, c.stackSize, Nat.mul_div_cancel _ (Nat.two_pow_pos _), Nat.min_eq_left c.nLle,
-        ← sum_range_add_sum_Ico _ c.nLle, sum_eq_zero (s := Ico _ _) (fun l hl ↦ ?_), add_zero]
-      · exact sum_congr rfl fun l hl ↦ by rw [c.p0 x hx l (by have := mem_range.mp hl; have := c.nLle; omega),
-          ite_of_pos (mem_range.mp hl)]
-      · rw [c.p0 x hx l (mem_Ico.mp hl).2, ite_of_neg (by have := (mem_Ico.mp hl).1; omega), mul_zero]
+    rw [show j = k0 by omega] at h
+    exact congrArg Script.ret (finish_rel k0 lv nT kern stack nL p0 lift c nP st lr h)
   | n + 1, j, nP, st, lr, hn, h => by
     have hj : j < k0 := by omega
     rw [List.replicate_succ, sumcheckBy, Script.bind_assoc, LaneRounds.rounds,
