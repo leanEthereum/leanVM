@@ -19,9 +19,10 @@ public import ProverX64V3Clmul.Runtime.Publish
 - the runtime's GOT slots it calls through (`gots`, regions 2 to 7, ghosts 18 to 23), label regions
   of the entry;
 - the constants and statics the body reads RIP-relative (`consts`: `productsRodata`'s first eleven,
-  `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`), read-only label regions: at the entry regions 8 to 21
-  (ghosts 24 to 37), at every later cut the last fourteen regions, after the cut's own (ghosts 400 to
-  413), each aligned as `tableAlign` says;
+  `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`), read-only label regions, each aligned as `tableAlign`
+  says, the eleven constants' bytes as words (`constW`): at the entry regions 8 to 21 (ghosts 24 to
+  37), from `f` on regions 10 to 23 (ghosts 400 to 413), after the local area and the return slot and
+  before a cut's own regions (from 24);
 - `andq $-64, %rsp; subq $3072, %rsp` (directives 8, 9): a 64-aligned local area (region 8, ghost
   24, new at `f`, its base the realigned RSP), and the 8 bytes below it, the callees' return slot
   (region 9, ghost 25, the alias `ptr 8 (-8)`).
@@ -66,13 +67,21 @@ def constLabs (r0 : Nat) : List (Label × Nat) := consts.mapIdx fun j c => (c.1,
 /-- The constants' regions, from region `r0`: read-only. -/
 def constRo (r0 : Nat) : List Nat := (List.range consts.length).map (r0 + ·)
 
+/-- The little-endian word of the 8 bytes from `o` of `bs`. -/
+def wordAt8 (bs : List UInt8) (o : Nat) : Nat := ((List.range 8).map fun i => (bs.getD (o + i) 0).toNat * 256 ^ i).sum
+
+/-- The eleven constants' bytes as words, from region `r0`. -/
+def constW (r0 : Nat) : List Write :=
+  ((ProverAsm.Statement.Bus.productsRodata.take 11).mapIdx fun j t =>
+    (List.range (t.2.length / 8)).map fun i => (⟨r0 + j, 8 * i, 8, .lit (wordAt8 t.2 (8 * i))⟩ : Write)).flatten
+
 /-- The constants' alignment, from region `r0` (`tableAlign`). -/
 def constAl (r0 : Nat) : List (Sym × Nat) := consts.mapIdx fun j c => alignFact (r0 + j) (ProverAsm.Statement.tableAlign c.1)
 
 /-- The entry: the frame (48 bytes), the three `Leaves` (region 1), the GOT slots (regions 2 to 7)
 and the constants (regions 8 to 21). -/
 def entry : Cut2 :=
-  Cut2.entry 48 [(4, 288)] (gotLabs gots ++ consts) (gotWords 1 gots) 0 (gotRo 1 6 ++ constRo 8)
+  Cut2.entry 48 [(4, 288)] (gotLabs gots ++ consts) (gotWords 1 gots ++ constW 8) 0 (gotRo 1 6 ++ constRo 8)
     (constAl 8)
 
 /-- The pushed registers and the return address. -/
@@ -102,7 +111,7 @@ def f : Cut2 where
   i := 10
   rs := baseRs ++ constRs
   regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rdi, .var 5), (.rsi, .ptr 1 0), (.rdx, .var 3)]
-  words := pushW ++ gotW
+  words := pushW ++ gotW ++ constW 10
   labels := labs ++ constLabs 10
   aliases := [(.ptr 8 (-8), 9, 0)]
   bounds := alignB ++ constAl 10

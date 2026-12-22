@@ -14,15 +14,14 @@ Then `__tls_get_addr` for `IN_TASK`, and the layers' loop (`bl`, `.LBB384_35`, d
 the three trees.
 
 Each clone (`Clone`): the cut after `malloc` (`pmC`), the 128-byte loop's body (`vC`: its source
-and destination turn, regions 10 and 11, 128 bytes each), the 16-byte loop's head (`tC`) and body
-(`bC`: regions 10 and 11, 16 bytes each). Between the clones the joins `j0`, `j1`, `j2`; after
+and destination turn, regions 24 and 25, 128 bytes each), the 16-byte loop's head (`tC`) and body
+(`bC`: regions 24 and 25, 16 bytes each). Between the clones the joins `j0`, `j1`, `j2`; after
 `__tls_get_addr`, `tl`.
 
 Ghosts (beyond `Cuts`'): 26 `D`; 28, 38, 39 the clones' blocks (`8` when empty); in a clone's
 128-byte loop 29 the runs it copies, 30 the turn's offset plus 64, 31 the runs left; in its
 16-byte loop 34, 35 the source and destination, 36 the runs left, 37 the source's end; 32 to 35
-also the regions' bases; 40 `__tls_get_addr`'s result; at `bl` 41 the tree `t`, 42 `96 t`, 43 the
-tree's `Leaves`; 420 to 422 the `ones`' lengths, 423 the values' length, 424 to 426 the `ones`'
+also the regions' bases; 40 `__tls_get_addr`'s result; 420 to 422 the `ones`' lengths, 423 the values' length, 424 to 426 the `ones`'
 addresses (loaded from the `Leaves`; a cut's values hold no load).
 
 The local area's words (region 8, offsets of `(%rsp)`): `ps` at 64, the values' length at 328,
@@ -37,17 +36,17 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- A cut from `f` on: the frame, the `Leaves`, the GOT slots, the local area and the return slot
-(`f`'s), then the regions `rs` (from 10), then the constants (`constRs`). -/
+(`f`'s), the constants (`constRs`, regions 10 to 23), then the regions `rs` (from 24). -/
 def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 where
   i := i
-  rs := baseRs ++ rs ++ constRs
+  rs := baseRs ++ constRs ++ rs
   regs := (.rsp, .ptr 8 0) :: (.rbp, .ptr 0 40) :: regs
-  words := pushW ++ gotW ++ words
-  labels := labs ++ constLabs (10 + rs.length)
+  words := pushW ++ gotW ++ constW 10 ++ words
+  labels := labs ++ constLabs 10
   aliases := (.ptr 8 (-8), 9, 0) :: al
-  bounds := alignB ++ constAl (10 + rs.length)
-  ro := roRs ++ ro ++ constRo (10 + rs.length)
+  bounds := alignB ++ constAl 10
+  ro := roRs ++ constRo 10 ++ ro
   born := [8, 9] ++ born
   dirty := [(0, 0, 48)]
 
@@ -115,15 +114,15 @@ def Clone.pmC (c : Clone) : Cut2 :=
     c.before
 
 /-- The 128-byte loop's body: RDX the runs it copies (29), RDI the turn's offset plus 64 (30), R8
-the runs left (31); the turn's source (region 10, read-only) and destination (region 11, born). -/
+the runs left (31); the turn's source (region 24, read-only) and destination (region 25, born). -/
 def Clone.vC (c : Clone) : Cut2 :=
   cut2 c.v ([(c.lenR, c.len), (.rbx, shl4 c.len), (.rdx, .var 29), (.rdi, .var 30), (.r8, .var 31),
       (.r9, .var c.blk), (.r14, c.src), (.rsi, .bin .add .W64 (shl4 (.var 29)) c.src),
       (.rax, .bin .sub .W64 c.len (.var 29)), (.rcx, shl4 c.len)] ++
       (if c.inRegs then [(.r10, .var c.blk)] else []) ++ c.keep) c.after
     (rs := [(32, 128), (33, 128)])
-    (al := [(.bin .add .W64 c.src (.var 30), 10, 64), (.bin .add .W64 (.var c.blk) (.var 30), 11, 64)])
-    (ro := [10]) (born := [11])
+    (al := [(.bin .add .W64 c.src (.var 30), 24, 64), (.bin .add .W64 (.var c.blk) (.var 30), 25, 64)])
+    (ro := [24]) (born := [25])
 
 /-- The 16-byte loop's head: RSI, RCX the source and destination (34, 35), RAX the runs left (36),
 R14 the source's end (37). -/
@@ -132,11 +131,11 @@ def Clone.tC (c : Clone) : Cut2 :=
       (.rax, .var 36), (.r14, .var 37)] ++ (if c.inRegs then [(.r9, .var c.blk)] else []) ++ c.keep)
     c.after
 
-/-- The 16-byte loop's body: the run (region 10, read-only) and its destination (region 11, born). -/
+/-- The 16-byte loop's body: the run (region 24, read-only) and its destination (region 25, born). -/
 def Clone.bC (c : Clone) : Cut2 :=
-  cut2 (c.v + 21) ([(c.lenR, c.len), (.rbx, shl4 c.len), (.rsi, .ptr 10 0), (.rcx, .ptr 11 0),
+  cut2 (c.v + 21) ([(c.lenR, c.len), (.rbx, shl4 c.len), (.rsi, .ptr 24 0), (.rcx, .ptr 25 0),
       (.rax, .var 36), (.r14, .var 37)] ++ (if c.inRegs then [(.r9, .var c.blk)] else []) ++ c.keep)
-    c.after (rs := [(34, 16), (35, 16)]) (ro := [10]) (born := [11])
+    c.after (rs := [(34, 16), (35, 16)]) (ro := [24]) (born := [25])
 
 /-- The first tree's `ones`. -/
 def c0 : Clone := ⟨49, 81, n0, .var 424, .r15, 28, [(.r12, .var 5), (.r13, .ptr 1 0)],
@@ -174,9 +173,9 @@ def tl : Cut2 :=
 /-- `IN_TASK`'s `@DTPOFF`. -/
 def dtp : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
-/-- The layers' loop's words: the tree (41), `D`'s masks and multiples, `IN_TASK`'s address. -/
+/-- The layers' loop's words: the tree (`0` at `E`'s exit), `D`'s masks and multiples, `IN_TASK`'s address. -/
 def wL : List Write :=
-  [⟨8, 128, 8, .var 41⟩, ⟨8, 576, 8, .bin .add .W64 (.var 26) (.bin .mul .W64 (.var 26) (.lit 2))⟩,
+  [⟨8, 128, 8, .lit 0⟩, ⟨8, 576, 8, .bin .add .W64 (.var 26) (.bin .mul .W64 (.var 26) (.lit 2))⟩,
     ⟨8, 288, 8, .un .neg .W64 (.bin .and .W64 (.var 26) (.lit 18446744073709551612))⟩,
     ⟨8, 280, 8, .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 124)⟩,
     ⟨8, 600, 8, .bin .and .W32 (.un .trunc .W32 (.var 26)) (.lit 112)⟩,
@@ -196,11 +195,10 @@ def stops : List Nat :=
 end E
 
 open E in
-/-- **The layers' loop's head** (`.LBB384_35`, directive 310), `E`'s exit: RAX `96 t` (42), the
-tree's `Leaves` (region 10, read-only, at `96 t` in region 1). -/
+/-- **The layers' loop's head** (`.LBB384_35`, directive 310) for the first tree, `E`'s exit: the
+tree `0` (at `128(%rsp)`), RAX `96 · 0`. `BL` unrolls the three trees, each with its own head. -/
 def bl : Cut2 :=
-  cut2 310 [(.rax, .var 42), (.r15, .lit 576460752303423488)] wB (rs := [(43, 96)])
-    (al := [(.bin .add .W64 (.ptr 1 0) (.var 42), 10, 0)]) (ro := [10])
+  cut2 310 [(.rax, .lit 0), (.r15, .lit 576460752303423488)] wB
 
 end
 
