@@ -34,7 +34,7 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique)
-open LeanVM.Guest.CoreMode.Own.pcs_shape (field rowsOf levelsAt levelsOf tab rowAt sizeAt envGet)
+open LeanVM.Guest.CoreMode.Own.pcs_shape (field rowsOf levelsAt tab rowAt sizeAt envGet)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -98,7 +98,7 @@ theorem field_size {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (
   · exact congrArg (· - 1) hyr
 
 /-- The levels of a size, as the rows count them. -/
-theorem levelsOf_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) : levelsOf n = levelCount n := by
+theorem levelsOf_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) : CoreMode.Own.pcs_shape.levelsOf n = levelCount n := by
   obtain ⟨hlv, -⟩ := sizeTables h16 h32
   exact hlv
 
@@ -118,21 +118,21 @@ theorem levelsAt_mem {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVar
     (0 < l → l + 1 < levelCount n → l ∈ levelsAt 5 n) ∧ (0 < l → l < levelCount n → l ∈ levelsAt 6 n) := by
   have e := levelsOf_eq h16 h32
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h0 h ↦ ?_, fun h0 h ↦ ?_⟩
-  · show l ∈ List.range (levelsOf n)
+  · show l ∈ List.range (CoreMode.Own.pcs_shape.levelsOf n)
     rw [e]
     exact List.mem_range.mpr h
-  · show l ∈ List.range (levelsOf n - 1)
+  · show l ∈ List.range (CoreMode.Own.pcs_shape.levelsOf n - 1)
     rw [e]
     exact List.mem_range.mpr (by omega)
-  · show l ∈ [levelsOf n - 1]
+  · show l ∈ [CoreMode.Own.pcs_shape.levelsOf n - 1]
     rw [e]
     exact List.mem_singleton.mpr (by omega)
   · subst h
     exact ⟨List.mem_singleton.mpr rfl, List.mem_singleton.mpr rfl⟩
-  · show l ∈ List.range' 1 (levelsOf n - 2)
+  · show l ∈ List.range' 1 (CoreMode.Own.pcs_shape.levelsOf n - 2)
     rw [e]
     exact List.mem_range'_1.mpr ⟨h0, by omega⟩
-  · show l ∈ List.range' 1 (levelsOf n - 1)
+  · show l ∈ List.range' 1 (CoreMode.Own.pcs_shape.levelsOf n - 1)
     rw [e]
     exact List.mem_range'_1.mpr ⟨h0, by omega⟩
 

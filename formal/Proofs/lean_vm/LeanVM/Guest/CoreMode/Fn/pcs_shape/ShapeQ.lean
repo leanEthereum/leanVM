@@ -265,21 +265,25 @@ end
 
 /-! ## `pcs_open` -/
 
-/-- **`pcs_open` holds the shape record of its size**: its dispatch entered `pcs_shape__L{i}` on `shape`. -/
+/-- **`pcs_open` holds the shape record of its size**: its dispatch entered `pcs_shape__L{i}` on `shape`, `i` its
+size selector's exponent. -/
 theorem open_size (hS : ShapeSound) {r : Ref} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids) : ∃ n, SizeAt r.img.read (σ openShape) n := by
+    (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids) :
+    ∃ n, SizeAt r.img.read (σ openShape) n ∧ σ (.n (param% pcs_open "nsel")) = gen ^ (n - pcsMinVars) := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hk⟩ := hv
   obtain rfl : fn = fn% «pcs_open» := Option.some.inj (hf.symm.trans (find% «pcs_open»))
-  obtain ⟨x, fs, as, rs, hp, j, hj, -, hev⟩ := scanDisp_sound open_disp hw
+  obtain ⟨x, fs, as, rs, hp, j, hj, hx, hev⟩ := scanDisp_sound open_disp hw
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hp
-  obtain ⟨⟨-, rfl⟩, rfl⟩ := hp
+  obtain ⟨⟨hxn, rfl⟩, rfl⟩ := hp
+  obtain rfl := Memory.vBeq_iff.mp hxn
   have hrel := Tree.KidsValid.rel σ kids (calls es) hk _ (mem_calls_of_call hev) rfl
   have hsh := hS j hj r.img.read (σ openShape) (rs.map σ) (by rw [List.getD_eq_getElem _ _ hj]; exact hrel)
   have h17 : shapeFns.length = 17 := rfl
   rw [h17] at hj
-  exact ⟨pcsMinVars + j, Nat.le_add_right _ _, by show 16 + j ≤ 32; omega, hsh⟩
+  exact ⟨pcsMinVars + j, ⟨Nat.le_add_right _ _, by show 16 + j ≤ 32; omega, hsh⟩, by
+    rw [hx, Nat.add_sub_cancel_left, Value.gen_pow_eq_ofK]⟩
 
 section
 
@@ -309,7 +313,7 @@ theorem open_loop (hS : ShapeSound) (hr : r.Ok) (K : KidCtx r I J fn_idx% «pcs_
     (he : Res.endOfFn fn = some none) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hJt : J.t = .node g σ bufs kids) : ∃ n, LoopAt r.img.read σ n j0 := by
   obtain ⟨bufsI, kidsI, hIt⟩ := K.hIt
-  obtain ⟨n, hsz⟩ := open_size hS hr K.hI hIt
+  obtain ⟨n, hsz, -⟩ := open_size hS hr K.hI hIt
   have hat := open_atoms K
   have hlv := SizeAt.levels hsz
   unfold openLoopB at hb
@@ -441,7 +445,7 @@ theorem shapeQ_step (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cl1 (find% «pcs_level__L1_L6») hnl1
-    obtain ⟨n, hsz⟩ := open_size hS hr hI hIt
+    obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
     have hb := (open_site K).1.1
     rw [hcf, bne_self_eq_false, Bool.false_or] at hb
     unfold openLevelB at hb
@@ -479,7 +483,7 @@ theorem shapeQ_step (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cf (find% «pcs_final») hnf
-    obtain ⟨n, hsz⟩ := open_size hS hr hI hIt
+    obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
     have hlv := SizeAt.levels hsz
     have hat := open_atoms K
     have hb := (open_site K).2.2
