@@ -34,7 +34,8 @@ theorem load_eq_wordOfN [Kraken.Labels] (env : Env) (r off n : Nat) :
 
 /-- A `u32` sum's bytes: the executor's 32-bit add of two words is `u32Byte` of their sum. -/
 theorem byteOf_add32 (x y : Nat) {i : Nat} (hi : i < 4) :
-    byteOf (BinOp.apply .add .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)) i = u32Byte (y + x) i := by
+    byteOf (BinOp.apply .add .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)) i =
+      u32Byte (y + x) i := by
   rw [u32Byte_mod _ _ hi, byteOf]
   congr 1
   simp only [BinOp.apply, toNat_ext, BitVec.toNat_add, toNat_low, BitVec.toNat_ofNat, Width.bits]
