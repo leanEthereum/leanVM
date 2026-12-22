@@ -23,9 +23,9 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 theorem find_layer264 : coreProgram.find? fn_idx% «keccak_layer__L1» = some fn% «keccak_layer__L1» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L1») rfl
+  find% «keccak_layer__L1»
 theorem find_layer265 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn% «keccak_layer__L0» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L0») rfl
+  find% «keccak_layer__L0»
 
 /-- **`keccak_layer`**: its two specializations are sound on every reader. -/
 theorem keccak_layer_holds (rd : Reader) : keccak_layer_Spec rd := by

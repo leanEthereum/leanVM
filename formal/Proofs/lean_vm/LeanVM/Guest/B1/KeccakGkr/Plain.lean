@@ -181,11 +181,11 @@ theorem keccak_plain_rounds_holdsP (P : Program)
 
 theorem find_plain6 : coreProgram.find? fn_idx% «keccak_plain_rounds__L6» = some
     fn% «keccak_plain_rounds__L6» :=
-  coreProgram_find?_at (j := idx% «keccak_plain_rounds__L6») rfl
+  find% «keccak_plain_rounds__L6»
 
 theorem find_plain4 : coreProgram.find? fn_idx% «keccak_plain_rounds__L4» = some
     fn% «keccak_plain_rounds__L4» :=
-  coreProgram_find?_at (j := idx% «keccak_plain_rounds__L4») rfl
+  find% «keccak_plain_rounds__L4»
 
 instance finds_plain6 :
     Finds coreProgram fn_idx% «keccak_plain_rounds__L6» Fn.«keccak_plain_rounds__L6».core :=

@@ -46,7 +46,7 @@ open Finset
 @[expose] public section
 
 theorem find_vk : coreProgram.find? fn_idx% «verify_keccak» = some fn% «verify_keccak» :=
-  coreProgram_find?_at (j := idx% «verify_keccak») rfl
+  find% «verify_keccak»
 
 /-- **`verify_keccak`** on a reader where `keccak_layer` has its meaning. -/
 theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :

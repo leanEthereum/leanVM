@@ -83,7 +83,7 @@ kernel_rfl openLoop_body : (fn% «verify_keccak_loop0»).body = openLoopT
 
 theorem find_openLoop : coreProgram.find? fn_idx% «verify_keccak_loop0» = some
     fn% «verify_keccak_loop0» :=
-  coreProgram_find?_at (j := idx% «verify_keccak_loop0») rfl
+  find% «verify_keccak_loop0»
 
 /-- One iteration's facts at `x`: the record at `R·x^5`, the round's words; from a state its
 pointer names, the round's squeeze, its challenge stored, the next record. -/
