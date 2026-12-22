@@ -20,7 +20,9 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
   (`sink`, an effect that changes nothing, which `SinkJob.Steps` and `SinkAdmissible` accept);
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
-- `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof.
+- `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof;
+- `fragmentFrame_prove`: `FragmentFrame` at `proveCommitLoc`'s values, `prove_execution`'s `2888`-byte frame and
+  the GOT slots of `malloc`, `free`, `memcpy` and `syscall` (`commit_pre` and `ood_pre` take an 8-byte frame).
 
 The runtime is one whose invariant always holds, owning nothing, with the proof's buffer live; the pool is one
 started thread; the labels put `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000`
@@ -297,8 +299,8 @@ abbrev rspTw : BitVec 64 := 0x740000
 abbrev rspRl : BitVec 64 := 0x710008
 abbrev rspTr : BitVec 64 := 0x720008
 abbrev rspRo : BitVec 64 := 0x730008
-abbrev rspC : BitVec 64 := 0x750008
-abbrev rspO : BitVec 64 := 0x760008
+abbrev rspC : BitVec 64 := 0x750000
+abbrev rspO : BitVec 64 := 0x760000
 abbrev rspSt : BitVec 64 := 0x770008
 
 /-- `FROBENIUS`'s bytes, irreducible: the deciders on the memory's regions would otherwise compute its 768 words. -/
@@ -855,13 +857,60 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
 /-- The fragment's arguments and result at fixed addresses, no frame, no live register. -/
 def locC : CommitLoc :=
   ⟨fun _ ↦ 0x50000, fun _ ↦ 2, fun _ ↦ 7, fun _ ↦ 1, fun _ ↦ 0x51000, fun _ ↦ 0x52000, fun _ ↦ 0x53000,
-    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ [], fun _ ↦ True⟩
+    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ [], fun _ ↦ True, 8, []⟩
+
+/-- An enclosing frame of 8 bytes, the region at entry `i` of the memory, none of the GOT read through: its
+bytes and the 8 below them none of the runtime's or the pool's and in no scratch, `TOPOLOGY` (at `0x2000`) apart
+from them, none of the runtime's or the pool's. -/
+theorem fragmentFrame_of (size : Nat) (got : List Label) (m : MachineData) (i : Nat) (hi : i < ents.length)
+    (hr : rspOf m = ents[i].1) (hd : m.dmem = dm) (hl : size ≤ ents[i].2.2.length) (h8 : 8 ≤ (rspOf m).toNat)
+    (hno : (rspOf m).toNat + size ≤ 2 ^ 64)
+    (hsafe : RodataSafe σ 0x4000 0x5000 1 dm [(rspOf m - BitVec.ofNat 64 8, size + 8), (0x2000, 20)])
+    (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, size + 8)] (scr.regions 1))
+    (hap : Apart (rspOf m - BitVec.ofNat 64 8) (size + 8) 0x2000 20)
+    (htop : Apart 0x2000 20 (rspOf m - BitVec.ofNat 64 0) 8)
+    (hgot : ∀ l ∈ got, Apart (rspOf m - BitVec.ofNat 64 8) (size + 8) (gotAddr l) 8) :
+    FragmentFrame σ 0x4000 0x5000 1 scr 0 size got m := by
+  refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hd ▸ (hsafe _ (List.mem_cons_self ..) j hj).2,
+      hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩, ?_, fun j hj ↦ ?_, ?_, hgot⟩
+  · rw [hd, hr]; exact mapped_of (hold i hi) size hl
+  · simp only [InRange, off]
+    bv_omega
+  · rw [addr_topology]; exact ⟨by unfold NoWrap; decide, htop⟩
+  · rw [addr_topology, hd]
+    exact ⟨fun h ↦ h, (hsafe _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) j hj).2⟩
+  · rw [addr_topology]; exact hap
+
+theorem fragmentFrame8 (m : MachineData) (i : Nat) (hi : i < ents.length) (hr : rspOf m = ents[i].1)
+    (hd : m.dmem = dm) (hl : 8 ≤ ents[i].2.2.length) (h8 : 8 ≤ (rspOf m).toNat)
+    (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64)
+    (hsafe : RodataSafe σ 0x4000 0x5000 1 dm [(rspOf m - BitVec.ofNat 64 8, 16), (0x2000, 20)])
+    (hsc : RegionsApart [(rspOf m - BitVec.ofNat 64 8, 16)] (scr.regions 1))
+    (hap : Apart (rspOf m - BitVec.ofNat 64 8) 16 0x2000 20) (htop : Apart 0x2000 20 (rspOf m - BitVec.ofNat 64 0) 8) :
+    FragmentFrame σ 0x4000 0x5000 1 scr 0 8 [] m :=
+  fragmentFrame_of 8 [] m i hi hr hd hl h8 hno hsafe hsc hap htop fun _ h ↦ absurd h List.not_mem_nil
+
+/-- A state whose RSP is at `0x81000`, the start of `FROBENIUS`'s 6144 bytes: a mapped region of more than `2888`
+bytes, `0` modulo `16`, apart from the GOT, `TOPOLOGY`, the pool and the scratch (`FragmentFrame` asks the frame
+only mapped). -/
+def sF : MachineData := { regs := { rsp := 0x81000 }, dmem := dm }
+
+/-- **The enclosing frame at the deployed values** (`proveCommitLoc`'s): `prove_execution`'s `2888` bytes, the GOT
+slots of `malloc`, `free`, `memcpy` and `syscall` (at `8 j` for the `j`-th of `runtimeSyms`) apart from it. -/
+theorem fragmentFrame_prove :
+    FragmentFrame σ 0x4000 0x5000 1 scr 0 proveCommitLoc.frameBytes proveCommitLoc.got sF :=
+  fragmentFrame_of 2888 _ sF 105 (by decide) rfl rfl (show 2888 ≤ frobW.length by rw [length_frobW]; decide)
+    (by decide) (by decide) (rodataSafe _ (by decide)) (regionsApart_of _ _ (by decide)) (by unfold Apart; decide)
+    (by unfold Apart; decide) (by unfold Apart; decide +kernel)
 
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
-  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
+  refine ⟨rfl, by decide,
+    fragmentFrame8 sC 49 (by decide) rfl rfl (by decide) (by decide) (by decide) (rodataSafe _ (by decide))
+      (regionsApart_of _ _ (by decide)) (by unfold Apart; decide) (by unfold Apart; decide),
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
       (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
@@ -885,14 +934,17 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 
 /-- The fragment's arguments at fixed addresses, `log_n = 1`, no frame, no live register. -/
 def locO : OodLoc :=
-  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], []⟩
+  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], [], 8, []⟩
 
 def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
-  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
+  refine ⟨rfl, by decide,
+    fragmentFrame8 sO 56 (by decide) rfl rfl (by decide) (by decide) (by decide) (rodataSafe _ (by decide))
+      (regionsApart_of _ _ (by decide)) (by unfold Apart; decide) (by unfold Apart; decide),
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
