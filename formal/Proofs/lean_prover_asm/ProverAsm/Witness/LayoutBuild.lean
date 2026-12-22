@@ -37,7 +37,8 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
+open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions tlsIndexRegions RodataSafe
+  stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
@@ -200,10 +201,11 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l ∈ allTables.map (·.1) then Int64.ofNat (tabAddr ((allTables.map (·.1)).idxOf l))
     else 0
 
-/-- The read-only data `BuildPre` keeps apart: the tables, the jobs' vtables, the round constants, `g_powers`'
+/-- The read-only data `BuildPre` keeps apart: the tables, the vtables, the `tls_index`, the round constants, `g_powers`'
 constant, `GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
 def roB : List (BitVec 64 × Nat) :=
-  tableRegions allTables ++ vtableRegions buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+  tableRegions allTables ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
@@ -229,11 +231,11 @@ theorem tab_ok : ∀ i (h : i < allTables.length),
 def vtB : List (BitVec 64 × Nat) :=
   [(0x90000, 48), (0x90040, 48), (0x90080, 48), (0x900C0, 48), (0x90100, 48),
     (0x92000, 48), (0x92040, 48), (0x92080, 48), (0x920C0, 48), (0x92100, 48),
-    (0x91000, 56), (0x91040, 56), (0x91080, 56), (0x910C0, 56), (0x91100, 56), (0x93000, 40)]
+    (0x91000, 56), (0x91040, 56), (0x91080, 56), (0x910C0, 56), (0x91100, 56), (0x93000, 40), (0x38000, 16)]
 
 /-- The vtables: the build's jobs' at `0x90000`, the tables' at `0x91000`, the fills' at `0x92000`, `0x40` apart;
-`TABLES`' initializer's at `0x93000`. -/
-theorem vt_B : vtableRegions buildVtables = vtB := by
+`TABLES`' initializer's at `0x93000`; the `tls_index` at `0x38000`. -/
+theorem vt_B : vtableRegions buildVtables ++ tlsIndexRegions [0x38000] = vtB := by
   heavy_decide
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
@@ -247,7 +249,7 @@ theorem tableVt_ok : ∀ v ∈ tableVtables, tableVtLabels.idxOf v.vtable < 5 �
 
 theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x1000 ∧ r.2 = 8) ∨
-      (r.1.toNat = 0x7000 ∧ r.2 = 56)) := by
+      (r.1.toNat = 0x7000 ∧ r.2 = 56) ∨ (r.1.toNat = 0x38000 ∧ r.2 = 16)) := by
   heavy_decide
 
 /-! ## The memory -/
@@ -421,8 +423,8 @@ theorem notScB {q : BitVec 64} (h : q.toNat < 0x37000 ∨ 0x37028 ≤ q.toNat) :
   · simp [InRange, lineBlock, lineBytes] at hin
 
 theorem notRoB {q : BitVec 64}
-    (h : q.toNat < 0x1000 ∨ (0x1008 ≤ q.toNat ∧ q.toNat < 0x7000) ∨ (0x7038 ≤ q.toNat ∧ q.toNat < 0x80000) ∨
-      0xE0000 ≤ q.toNat) :
+    (h : q.toNat < 0x1000 ∨ (0x1008 ≤ q.toNat ∧ q.toNat < 0x7000) ∨ (0x7038 ≤ q.toNat ∧ q.toNat < 0x38000) ∨
+      (0x38010 ≤ q.toNat ∧ q.toNat < 0x80000) ∨ 0xE0000 ≤ q.toNat) :
     ¬ InRegions roB q := by
   rintro ⟨r, hr, hin⟩
   obtain ⟨hw, hb⟩ := ro_bound r hr
@@ -721,7 +723,7 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
 while it writes: the execution, the `Blocks`. -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB ++ vtableRegions buildVtables =
+    buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) =
     [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] ++
       vtB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
@@ -730,7 +732,7 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
+      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000])) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
@@ -813,18 +815,17 @@ theorem build_pre :
       (agreeB hd h_bc 8 (List.length_replicate ..) (by decide))
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
     by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB⟩
-  all_goals try rw [traceBlocksB]
-  all_goals try rw [ht]
+  all_goals rw [traceBlocksB]
+  all_goals rw [ht]
   all_goals try rw [buildReads]
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
   all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
-  · exact regionsApart_of _ _ (by decide)
   · exact regionsApart_of _ _ (by decide)
   · exact scratchPre _ (by decide)
   · rw [addr_gpt]
