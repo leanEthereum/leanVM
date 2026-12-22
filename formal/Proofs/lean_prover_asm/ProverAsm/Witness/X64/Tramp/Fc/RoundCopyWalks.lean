@@ -121,6 +121,11 @@ theorem wR2_regs : wR2.S0.reg .rax = some (.lit 0) ∧ wR2.S0.mem = [] ∧
     ∀ r ∈ allRegs, r ≠ .rax → wR2.S0.reg r = r2T.S.reg r := by
   decide +kernel
 
+theorem wR2_keep : wR2.S0.reg .rbx = some (.var 70) ∧ wR2.S0.reg .r12 = some (.var 72) ∧
+    wR2.S0.reg .r15 = some (.var 61) ∧
+    ∀ r ∈ [Reg64.rsp, .rbp, .r13, .r14], wR2.S0.reg r = some (.reg r) := by
+  decide +kernel
+
 theorem wR3_leaf : run code (jumpTable code) [] rlOut r3T.S =
     some [⟨[], wR3.S0, .call "memcpy" rc2Ret⟩] := wR3
 

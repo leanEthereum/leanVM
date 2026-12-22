@@ -96,8 +96,8 @@ theorem toNat_Fo {F : BitVec 64} {o : Nat} (h : F.toNat + o < 2 ^ 64) :
 
 theorem rc_wf {S : Nat} {m : MachineData} {F u base D : BitVec 64} {stride r : Nat}
     (h : RcOk S m F u base D stride r) {T : Tpl} (hT : T.ro = [1]) (vars : Nat → BitVec 64)
-    (ret : BitVec 64) {d : DataMem} (hk : Kept m.dmem d) :
-    (T.env { m with dmem := d } (rRegions F) vars ret).WFRo := by
+    (ret : BitVec 64) {m' : MachineData} (hk : Kept m.dmem m'.dmem) :
+    (T.env m' (rRegions F) vars ret).WFRo := by
   have hs := h.stack
   have ht := h.top
   have hfs := toNat_FS hs
@@ -197,7 +197,7 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc1Ret) ∧
       Rc1Done S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ := by
   let env := r1T.env m (rRegions F) (fun _ ↦ 0) (Host.addrOf (k + rc1Ret)).toBitVec
-  have hwf : env.WFRo := rc_wf h (T := r1T) rfl _ _ (Kept.refl _)
+  have hwf : env.WFRo := rc_wf h (T := r1T) rfl _ _ (m' := m) (Kept.refl _)
   have hs := h.stack
   have ht := h.top
   have h8 : 8 ≤ F.toNat := by omega
@@ -380,6 +380,207 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
         rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs]; omega
       · exact hp (.inr (.inr h'))
     rw [hso2 p a1, hso1 p a2]
+
+end
+
+/-- After the loop: RSP, the registers the tail reads, the frame words, the destination's first
+`h + rbOf h` bytes `u`'s, memory as it was outside `RcW`. -/
+public structure Rc2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
+  rsp : rspOf d = F
+  r13 : d.regs.get64 .r13 = BitVec.ofNat 64 (hOf D.toNat)
+  r15 : d.regs.get64 .r15 = BitVec.ofNat 64 (rbOf (hOf D.toNat))
+  rbp : d.regs.get64 .rbp = m.regs.get64 .rbp
+  r14 : d.regs.get64 .r14 = m.regs.get64 .r14
+  f24 : WordAt d.dmem (F + 24#64) 8 u.toNat
+  f320 : WordAt d.dmem (F + 320#64) 8 D.toNat
+  f288 : WordAt d.dmem (F + 288#64) 8 (102400 - hOf D.toNat)
+  head : ∀ i < hOf D.toNat + rbOf (hOf D.toNat), d.dmem.get? (D + BitVec.ofNat 64 i) =
+    m.dmem.get? (u + BitVec.ofNat 64 i)
+  same : SameOutside m.dmem d.dmem (RcW S F D)
+  kept : Kept m.dmem d.dmem
+  df : d.df = false
+
+section
+variable [Kraken.Labels]
+
+/-- The second walk's ghosts: RBX `A`, R12 `Sv`, R15 the bound. -/
+@[expose] public def rVars2 (A Sv : BitVec 64) (B : Nat) (j : Nat) : BitVec 64 :=
+  if j = 70 then A else if j = 72 then Sv else if j = 61 then BitVec.ofNat 64 B else 0
+
+/-- The third walk's ghosts: R13 `h`, R15 the bound. -/
+@[expose] public def rVars3 (hh B : Nat) (j : Nat) : BitVec 64 :=
+  if j = 73 then BitVec.ofNat 64 hh else if j = 61 then BitVec.ofNat 64 B else 0
+
+/-- A byte of the frame is in no other region the copy writes. -/
+theorem frame_not_rcw {S : Nat} {m : MachineData} {F u base D : BitVec 64} {stride r : Nat}
+    (h : RcOk S m F u base D stride r) {o i : Nat} (ho : o + 8 ≤ 256) (hi : i < 8) :
+    ¬ RcW S F D (F + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  have hs := h.stack
+  have ht := h.top
+  have hfD := h.frameD
+  unfold Apart at hfD
+  rw [toNat_FS hs] at hfD
+  have e : (F + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = F.toNat + o + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  have e256 : (F + 256#64).toNat = F.toNat + 256 := by
+    rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+  have hdnw := h.dstNW
+  rintro (h' | h' | h')
+  · rw [inRange_iff (by omega), e] at h'; omega
+  · rw [inRange_iff (by rw [toNat_FS hs]; omega), e, toNat_FS hs] at h'; omega
+  · rw [inRange_iff (by rw [e256]; omega), e256, e] at h'; omega
+
+/-- A byte of `u` is in no region the copy writes. -/
+theorem src_not_rcw {S : Nat} {m : MachineData} {F u base D : BitVec 64} {stride r : Nat}
+    (h : RcOk S m F u base D stride r) {i : Nat} (hi : i < 102400) :
+    ¬ RcW S F D (u + BitVec.ofNat 64 i) := by
+  have hs := h.stack
+  have ht := h.top
+  have hfU := h.frameU
+  have hdu := h.dU
+  have hunw := h.srcNW
+  have hdnw := h.dstNW
+  unfold Apart at hfU hdu
+  rw [toNat_FS hs] at hfU
+  have e : (u + BitVec.ofNat 64 i).toNat = u.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have e256 : (F + 256#64).toNat = F.toNat + 256 := by
+    rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+  rintro (h' | h' | h')
+  · rw [inRange_iff (by omega), e] at h'; omega
+  · rw [inRange_iff (by rw [toNat_FS hs]; omega), e, toNat_FS hs] at h'; omega
+  · rw [inRange_iff (by rw [e256]; omega), e256, e] at h'; omega
+
+end
+
+section
+variable [Host] {k : Nat}
+
+set_option maxRecDepth 8000 in
+/-- **From the first `memcpy`'s return to the loop's exit.** -/
+public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
+    {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r)
+    (h1 : Rc1Done S m d F u D) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rlOut) ∧
+      Rc2Done S m st.data F u D) ⟨d, Host.addrOf (k + rc1Ret)⟩ := by
+  have hs := h.stack
+  have ht := h.top
+  have hdnw := h.dstNW
+  have hunw := h.srcNW
+  have hdu := h.dU
+  unfold Apart at hdu
+  have hhl := hOf_lt D.toNat
+  have hBl := rbOf_le (hOf D.toNat)
+  have hBg := rbOf_ge hhl
+  have hBm := rbOf_mod (hOf D.toNat)
+  let A := D + BitVec.ofNat 64 (hOf D.toNat)
+  let Sv := u + BitVec.ofNat 64 (hOf D.toNat)
+  let env := r2T.env d [] (rVars2 A Sv (rbOf (hOf D.toNat))) 0
+  have hwf : env.WFRo :=
+    Tpl.wf_of (fun e he ↦ by simp at he) (fun r r' b b' n n' _ _ hb ↦ by simp at hb)
+  have hm2 : Match env r2T.S d := by
+    refine Tpl.match_of (by simp [RegionsOk, r2T]) (fun p hp ↦ ?_) (fun p hp ↦ by
+      simp [r2T] at hp) (fun p hp ↦ by simp [r2T] at hp) (fun p hp ↦ by simp [r2T] at hp)
+      (fun wr hw ↦ by simp [r2T] at hw) (fun p hp ↦ by simp [r2T] at hp)
+    simp only [r2T, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · exact h1.rbx
+    · exact h1.r12
+    · exact h1.r15
+  refine walk_then hp wR2_leaf hwf ⟨trivial, trivial⟩ rfl hm2 ⟨fun st3 hl ↦ ?_, trivial⟩
+  obtain ⟨hm3, -, hpc3⟩ := hl
+  obtain ⟨hrax, hmem, -⟩ := wR2_regs
+  have hd3 : st3.data.dmem = d.dmem := hm3.dmem_eq_ro hwf hmem
+  obtain ⟨krbx, kr12, kr15, kkeep⟩ := wR2_keep
+  have hreg3' : ∀ r ∈ [Reg64.rsp, .rbp, .r13, .r14], st3.data.regs.get64 r = d.regs.get64 r :=
+    fun r hr ↦ hm3.regs _ _ (kkeep r hr)
+  have hAn : A.toNat = D.toNat + (hOf D.toNat) := by
+    show (D + BitVec.ofNat 64 (hOf D.toNat)).toNat = _
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hSn : Sv.toNat = u.toNat + (hOf D.toNat) := by
+    show (u + BitVec.ofNat 64 (hOf D.toNat)).toNat = _
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hloop : RLoopOk st3.data A Sv (rbOf (hOf D.toNat)) 0 := by
+    refine ⟨hm3.regs _ _ krbx, hm3.regs _ _ kr12, hm3.regs _ _ kr15,
+      hm3.regs _ _ hrax, by omega, hBm, rfl, by omega, by rw [hAn]; exact hOf_mod _,
+      fun i hi ↦ ?_, ?_, fun i hi ↦ ?_, ?_, ?_⟩
+    · rw [hd3, BitVec.add_zero]
+      show (d.dmem.get? (D + BitVec.ofNat 64 (hOf D.toNat) + BitVec.ofNat 64 i)).isSome
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h1.kept _ (h.dstM _ (by omega))
+    · rw [BitVec.add_zero, hAn]; omega
+    · rw [hd3, BitVec.add_zero]
+      show (d.dmem.get? (u + BitVec.ofNat 64 (hOf D.toNat) + BitVec.ofNat 64 i)).isSome
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h1.kept _ (h.srcM _ (by omega))
+    · rw [BitVec.add_zero, hSn]; omega
+    · unfold Apart
+      rw [BitVec.add_zero, BitVec.add_zero, hAn, hSn]
+      omega
+  obtain ⟨d3, pc3⟩ := st3
+  simp only [Stop.Ok] at hpc3
+  subst hpc3
+  have hnt := ProverAsm.Witness.X64.Tramp.ntLoop (head := Host.addrOf (k + rlAt))
+    (out := Host.addrOf (k + rlOut)) (A := A) (Sv := Sv) (B := rbOf (hOf D.toNat))
+    (fun c m ↦ RLoopOk m A Sv (rbOf (hOf D.toNat)) c)
+    (fun a b ↦ (∀ r, r ≠ .rax → r ≠ .rcx → b.regs.get64 r = a.regs.get64 r) ∧ b.df = a.df)
+    (fun {_ _ _} ⟨h1, h2⟩ ⟨h3, h4⟩ ↦ ⟨fun r (ha : r ≠ .rax) (hc : r ≠ .rcx) ↦
+      (h3 r ha hc).trans (h1 r ha hc), h4.trans h2⟩)
+    (by unfold NoWrap; rw [hAn]; omega) (by unfold NoWrap; rw [hSn]; omega)
+    (by unfold Apart; rw [hAn, hSn]; omega)
+    (fun c m _ hc ↦ rloop_iter hp c m hc) ((rbOf (hOf D.toNat)) / 64 - 1) (c := 0) (by omega) hloop
+  refine hnt.mono fun st4 ⟨hpc4, hby4, hso4, hk4, hr4, hdf4⟩ ↦ ?_
+  simp only [Nat.sub_zero, BitVec.add_zero] at hby4 hso4
+  simp only at hd3 hm3 hreg3'
+  have hInA : ∀ p, InRange A (rbOf (hOf D.toNat)) p → InRange D 102400 p := by
+    intro p hp'
+    rw [inRange_iff (by rw [hAn]; omega), hAn] at hp'
+    rw [inRange_iff (by omega)]; omega
+  have hfr : ∀ {o v}, o + 8 ≤ 1408 → WordAt d.dmem (F + BitVec.ofNat 64 o) 8 v →
+      WordAt st4.data.dmem (F + BitVec.ofNat 64 o) 8 v := by
+    intro o v ho hw
+    refine hw.of_agree fun i hi ↦ ?_
+    rw [hso4 _ fun hin ↦ ?_, hd3]
+    have e : (F + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = F.toNat + o + i := by
+      rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+    have hfD := h.frameD
+    unfold Apart at hfD
+    rw [toNat_FS hs] at hfD
+    have := hInA _ hin
+    rw [inRange_iff (by omega), e] at this
+    omega
+  have hsame1 : SameOutside m.dmem d.dmem (RcW S F D) := h1.same.mono fun p hp' ↦ by
+    rcases hp' with h' | h' | h'
+    · left
+      rw [inRange_iff (by omega)] at h' ⊢; omega
+    · exact .inr (.inl h')
+    · exact .inr (.inr h')
+  refine ⟨hpc4, ?_, ?_, ?_, ?_, ?_, ?_, hfr (by decide) h1.f320, hfr (by decide) h1.f288,
+    fun i hi ↦ ?_, fun p hp' ↦ ?_, fun p hp' ↦ hk4 _ (by rw [hd3]; exact h1.kept _ hp'),
+    hdf4.trans (hm3.df.trans h1.df)⟩
+  · rw [rspOf, hr4 .rsp (by decide) (by decide), hreg3' .rsp (by simp)]; exact h1.rsp
+  · rw [hr4 .r13 (by decide) (by decide), hreg3' .r13 (by simp)]; exact h1.r13
+  · rw [hr4 .r15 (by decide) (by decide), hm3.regs _ _ kr15]; rfl
+  · rw [hr4 .rbp (by decide) (by decide), hreg3' .rbp (by simp)]; exact h1.rbp
+  · rw [hr4 .r14 (by decide) (by decide), hreg3' .r14 (by simp)]; exact h1.r14
+  · exact hfr (by decide) (h.f24.of_agree fun i hi ↦ (hsame1 _ (frame_not_rcw h (by decide) hi)))
+  · by_cases hih : i < (hOf D.toNat)
+    · rw [hso4 _ fun hin ↦ ?_, hd3]
+      · exact h1.head i hih
+      · rw [inRange_iff (by rw [hAn]; omega), hAn, BitVec.toNat_add, BitVec.toNat_ofNat] at hin
+        omega
+    · have := hby4 (i - (hOf D.toNat)) (by omega)
+      have e1 : A + BitVec.ofNat 64 (i - (hOf D.toNat)) = D + BitVec.ofNat 64 i := by
+        show D + BitVec.ofNat 64 (hOf D.toNat) + BitVec.ofNat 64 (i - (hOf D.toNat)) = _
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add, show (hOf D.toNat) + (i - (hOf D.toNat)) = i by omega]
+      have e2 : Sv + BitVec.ofNat 64 (i - (hOf D.toNat)) = u + BitVec.ofNat 64 i := by
+        show u + BitVec.ofNat 64 (hOf D.toNat) + BitVec.ofNat 64 (i - (hOf D.toNat)) = _
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add, show (hOf D.toNat) + (i - (hOf D.toNat)) = i by omega]
+      rw [e1, e2, hd3] at this
+      rw [this]
+      exact (hsame1 _ (src_not_rcw h (by omega)))
+  · rw [hso4 p fun hin ↦ hp' (.inl (hInA _ hin)), hd3]
+    exact hsame1 p hp'
 
 end
 
