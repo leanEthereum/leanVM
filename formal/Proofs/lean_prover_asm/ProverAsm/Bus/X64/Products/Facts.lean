@@ -333,16 +333,16 @@ structure ConstOk (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : ProductsArgs
 omit [Host] in
 theorem consts_pos : ∀ c ∈ consts, 0 < c.2 := by decide
 
-/-- A static the dispatches read (`DispatchStatics`'s bytes, `n` of them from `a`, not wrapping, data
+/-- A static the dispatches read (`DispatchReads`' bytes, `n` of them from `a`, not wrapping, data
 memory): a constant's region, from `SharedApart`. -/
 theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {l : Label} {n : Nat}
     (hnw : NoWrap (addrOf l) n) (hn : 0 < n) (hm : Mapped m0.dmem (addrOf l) n)
-    (hd : ∀ i < n, DispatchShared pool wp T cell m0.dmem (addrOf l + BitVec.ofNat 64 i))
+    (hd : ∀ i < n, DispatchReads pool wp T cell m0.dmem (addrOf l + BitVec.ofNat 64 i))
     (hal : tableAlign l = 1) : ConstOk σ0 S m0 a (l, n) := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hnw hlnw
   have hx : ∀ i < n, (addrOf l + BitVec.ofNat 64 i).toNat = (addrOf l).toNat + i :=
@@ -373,7 +373,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   obtain ⟨hT, hRA⟩ := hpre.2.2.2.2.2.2.2.2.2.1
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hlnw
