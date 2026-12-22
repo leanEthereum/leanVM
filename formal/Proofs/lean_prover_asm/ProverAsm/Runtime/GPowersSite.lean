@@ -294,7 +294,7 @@ theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec S T (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (gPowersEff gw base n) Eq) :
+      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq) :
     Spec (label drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧
@@ -302,8 +302,9 @@ theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
       (GPowersPost gw base n S) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
-    (gPowers_invFrame data e v base n) (gPowers_raceFree base n) (fun _ h ↦ h.elim) he.upTo m hP).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
+    (gPowers_invFrame data e v base n) (readyFrame_true _) (gPowers_raceFree base n)
+    (fun _ h ↦ h.elim) he.upTo m ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo

@@ -35,6 +35,20 @@ theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 →
     InvFrame.runClaims h hw hk cs (eff c d)
       (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
+/-! A job whose claims need no readiness of their own takes `Ready := fun _ _ ↦ True`: its
+obligations hold outright. -/
+
+theorem readyFrame_true (W : Claim → BitVec 64 → Prop) : ReadyFrame (fun _ _ ↦ True) W :=
+  fun _ _ _ _ _ _ ↦ trivial
+
+theorem readySteps_true {L : Type} (steps : Claim → List (DataMem × L → DataMem × L)) :
+    ReadySteps (fun _ _ ↦ True) steps :=
+  fun _ _ _ _ _ _ _ _ ↦ trivial
+
+theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
+    AllReady T job c (fun _ _ ↦ True) d :=
+  fun _ _ _ ↦ trivial
+
 /-- Equality is a renaming of no block, for claims that do not allocate. -/
 theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
     UpToBlocks eff Eq (fun _ _ ↦ False) (fun _ ↦ False) :=

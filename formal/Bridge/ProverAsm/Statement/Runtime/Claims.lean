@@ -56,6 +56,9 @@ def runClaims {σ : Type} (step : Claim → σ → σ) : List Claim → σ → �
   | [], d => d
   | c :: cs, d => runClaims step cs (step c d)
 
+/-- Two claims on ranges that are apart, as the claims of one tiling are. -/
+def RangesApart (a b : Claim) : Prop := a.stop ≤ b.start ∨ b.stop ≤ a.start
+
 /-- Two claims that can run at once: different workers, disjoint ranges. -/
 def Concurrent (c c' : Claim) : Prop :=
   c.worker ≠ c'.worker ∧ (c.stop ≤ c'.start ∨ c'.stop ≤ c.start)

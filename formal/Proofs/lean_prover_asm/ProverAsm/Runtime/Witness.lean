@@ -217,16 +217,17 @@ theorem poolInitPre :
   all_goals simp only [addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem; word_at
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
-renaming, and as its invariant that the job's environment word is mapped. -/
+renaming, as its invariant that the job's environment word is mapped, and no readiness. -/
 theorem jobHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       InvFrame (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ False) ∧
+      ReadyFrame (fun _ _ ↦ True) (fun _ _ ↦ False) ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
       AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ h hk _ i hi ↦ hk _ (h i hi), fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim,
-    fun _ _ _ _ ↦ rfl⟩
+    fun _ _ h hk _ i hi ↦ hk _ (h i hi), readyFrame_true _, fun _ _ _ _ h ↦ h.elim,
+    fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
 
 /-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
 at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
@@ -256,11 +257,13 @@ holds with `Pre` (`drainPre`). -/
 theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      ReadySteps (L := Unit) (fun _ _ ↦ True) (fun _ ↦ [id]) ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
+    readySteps_true _, fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
+    linearizable_one fun _ _ ↦ rfl⟩
 
 /-! ### A job that is not linearizable
 
