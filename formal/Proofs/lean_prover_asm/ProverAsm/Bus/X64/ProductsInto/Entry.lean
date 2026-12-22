@@ -51,31 +51,12 @@ theorem g0_19 : g0 m0 19 = tblAddr := by
   rw [dite_eq_left ⟨by decide, by simp [elabs, gotLabs]⟩]
   rfl
 
-/-- The table: its bytes, 32-aligned, apart from the stack and the slices. -/
-theorem tbl_facts (hpre : PIPre S cur m0) :
-    TableAt m0 S (".LCPI308_0", reduceNibbles ++ reduceNibbles) ∧
-      RegionsApart [(tblAddr, 32)]
-        [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
-  obtain ⟨-, -, ⟨ht, hap⟩, -⟩ := pre_parts hpre
-  refine ⟨ht _ (by simp [productsIntoRodata]), fun p hp => hap p ?_⟩
-  obtain ⟨x, hx, h⟩ := hp
-  exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,
-    reduceNibbles], h⟩
-
 /-- The entry's regions. -/
 theorem entry_regions {d : MachineData} :
     (entry.envAt k (g0 m0) d).regions =
       [(rspOf m0 - BitVec.ofNat 64 48, 56), (gotAddr "memcpy", 8), (tblAddr, 32)] := by
   show [(g0 m0 17, 56), (g0 m0 18, 8), (g0 m0 19, 32)] = _
   rw [g0_17, g0_18, g0_19]
-
-/-- The table's facts, unpacked. -/
-theorem tbl_parts (hpre : PIPre S cur m0) :
-    NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
-      Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
-  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := tbl_facts hpre
-  simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
-  exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
 
 /-- Each region of the entry: not wrapping, data memory, not outer memory; the frame apart from
 the others. -/

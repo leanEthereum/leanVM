@@ -201,8 +201,29 @@ def b : Cut2 where
   born := [3, 4]
   dirty := dirtyB ++ [(6, 0, 24)]
 
+/-- A panic's call: the block before the call at directive `i`, returning at `r` (each walk's calls
+must return where its cut says). -/
+def pnc (i r : Nat) : Cut2 where
+  i := i
+  rs := baseRs
+  regs := [(.rsp, .ptr 3 0)]
+  words := []
+  labels := labs
+  aliases := [(.ptr 3 (-8), 4, 0)]
+  ro := [1, 2]
+  born := [3, 4]
+  dirty := dirtyB
+  ret := r
+
+/-- The panics: `panic_bounds_check` from `.LBB308_18`, `.LBB308_16` and `.LBB308_19`,
+`assert_failed` from `.LBB308_17`. -/
+def p18 : Cut2 := pnc 461 465
+def p17 : Cut2 := pnc 476 483
+def p16 : Cut2 := pnc 483 488
+def p19 : Cut2 := pnc 488 493
+
 /-- The cuts' directives. -/
-def cuts : List Nat := [10, 32, 92, 151, 206, 325, 331]
+def cuts : List Nat := [10, 32, 92, 151, 206, 325, 331, 461, 476, 483, 488]
 
 end
 

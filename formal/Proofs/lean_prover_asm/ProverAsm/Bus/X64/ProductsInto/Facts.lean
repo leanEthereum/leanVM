@@ -394,6 +394,26 @@ theorem got_facts (hpre : PIPre S cur m0) :
   obtain ⟨-, hnw, hap, har⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1 "memcpy" (by simp)
   exact ⟨hnw, hap, har (reg m0 .rdi, _) (by simp), har (reg m0 .rdx, _) (by simp)⟩
 
+/-- The table: its bytes, 32-aligned, apart from the stack and the slices. -/
+theorem tbl_facts (hpre : PIPre S cur m0) :
+    TableAt m0 S (".LCPI308_0", reduceNibbles ++ reduceNibbles) ∧
+      RegionsApart [(tblAddr, 32)]
+        [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
+  obtain ⟨-, -, ⟨ht, hap⟩, -⟩ := pre_parts hpre
+  refine ⟨ht _ (by simp [productsIntoRodata]), fun p hp => hap p ?_⟩
+  obtain ⟨x, hx, h⟩ := hp
+  exact ⟨x, by simp only [List.mem_singleton] at hx; subst hx; simp [tableRegions, productsIntoRodata,
+    reduceNibbles], h⟩
+
+/-- The table's facts, unpacked. -/
+theorem tbl_parts (hpre : PIPre S cur m0) :
+    NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
+      Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
+  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := tbl_facts hpre
+  simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
+  exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
+
+
 end
 
 /-! ## The executor's arithmetic at 64 bits -/
@@ -403,6 +423,45 @@ theorem badd (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
 
 theorem bsub (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
   simp [BinOp.apply, low, ext]
+
+theorem bmul (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
+  simp [BinOp.apply, low, ext]
+
+theorem band (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
+  simp [BinOp.apply, low, ext]
+
+theorem bshr (x : BitVec 64) {n : Nat} (hn : n < 64) :
+    BinOp.apply .shr .W64 x (BitVec.ofNat 64 n) = x >>> n := by
+  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
+  congr 1
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, show (2 : Nat) ^ Width.W8.bits = 256 from rfl]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  exact Nat.and_two_pow_sub_one_of_lt_two_pow (show n < 2 ^ 6 by omega)
+
+theorem bult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
+  simp [CmpOp.apply, low, BitVec.ult]
+
+theorem beq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
+  simp [CmpOp.apply, low]
+
+/-- The tail's start: the count of outputs rounded down to 16, below `2 ^ 57`. -/
+theorem mask_and (x : BitVec 64) :
+    (BitVec.ofNat 64 144115188075855856 &&& x).toNat = x.toNat % 2 ^ 57 - x.toNat % 16 := by
+  have e1 : x.toNat % 2 ^ 57 - x.toNat % 16 = ((x.toNat % 2 ^ 57) >>> 4) <<< 4 := by
+    rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+    have : x.toNat % 2 ^ 57 % 16 = x.toNat % 16 := Nat.mod_mod_of_dvd _ (by decide)
+    omega
+  have e2 : (BitVec.ofNat 64 144115188075855856).toNat = (2 ^ 53 - 1) <<< 4 := by decide
+  rw [BitVec.toNat_and, e1, e2]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft, Nat.testBit_shiftRight,
+    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow]
+  by_cases h4 : 4 ≤ i
+  · by_cases h57 : i < 57
+    · simp [h4, h57, show 4 + (i - 4) = i by omega, show i - 4 < 53 by omega]
+    · simp [h4, h57, show 4 + (i - 4) = i by omega, show ¬ i - 4 < 53 by omega]
+  · simp [h4]
 
 /-! ## The local area -/
 
@@ -485,6 +544,178 @@ structure Base [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : 
   df : d.df = false
   loc : LocOk m0 (g 20)
   ret : g 21 = g 20 - BitVec.ofNat 64 8
+
+/-- At `o`: block `b` (ghost 22) of the `nb` (ghost 25), its inputs at ghost 24, R14 ghost 23
+1360 bytes in; the rows of the blocks before it written. -/
+structure Po [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  blk : (g 22).toNat < cur.length / 64
+  nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
+  inb : g 24 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat)
+  r14 : g 23 = g 24 + BitVec.ofNat 64 1360
+  rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
+
+/-- At `t`: row `i` (ghost 27) of the tail, its output's address (ghost 28), the outputs' end
+(ghost 29); the rows before it and the vertical part's written. -/
+structure Pt [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  row : (g 27).toNat ≤ cur.length / 4
+  r9 : g 28 = reg m0 .rdx + BitVec.ofNat 64 (24 * (g 27).toNat)
+  rbx : g 29 = reg m0 .rdx + BitVec.ofNat 64 (24 * (cur.length / 4))
+  rows : RowsOk cur m0 (fun j => j < (g 27).toNat ∨ j < 16 * (cur.length / 64)) d.dmem
+
+/-! ## Cuts from `f` on -/
+
+section
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+
+theorem regions_base {c : Cut2} (hc : c.rs.take 5 = baseRs) (g : Nat → BitVec 64) (d : MachineData) :
+    (c.envAt k g d).regions[0]? = some (g 17, 56) ∧ (c.envAt k g d).regions[1]? = some (g 18, 8) ∧
+      (c.envAt k g d).regions[2]? = some (g 19, 32) ∧
+      (c.envAt k g d).regions[3]? = some (g 20, 3584) ∧ (c.envAt k g d).regions[4]? = some (g 21, 8) := by
+  have e : ∀ r < 5, (c.envAt k g d).regions[r]? = (baseRs.map fun p => (g p.1, p.2))[r]? := by
+    intro r hr
+    show (c.regions g)[r]? = _
+    rw [Cut.regions_get, ← hc, List.getElem?_map, List.getElem?_take_of_lt hr]
+  exact ⟨e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide), e 4 (by decide)⟩
+
+/-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
+theorem W_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+    {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
+    (h21 : g 21 = g 20 - BitVec.ofNat 64 8) {d : MachineData} {a : BitVec 64}
+    (h : InLim (c.envAt k g d) dirtyB a) : W S cur m0 a := by
+  obtain ⟨h0, -, -, h3, h4⟩ := regions_base (k := k) hc g d
+  have hsf := stack_facts hpre
+  have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  refine inLim_of (fun q hq b sz hb => ?_) (fun q hq b sz hb => ?_) h
+  · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
+    · rw [h0] at hb; cases hb
+      rw [h17, BitVec.add_zero]
+      exact rangeIn_scratch hpre (by rw [h48]; omega) (by rw [h48]; omega)
+    · rw [h3] at hb; cases hb
+      rw [BitVec.add_zero]
+      exact rangeIn_scratch hpre (by omega) (by omega)
+    · rw [h4] at hb; cases hb
+      rw [h21, BitVec.add_zero]
+      exact rangeIn_scratch hpre (by rw [l8]; omega) (by rw [l8]; omega)
+  · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
+    · rw [h0] at hb; cases hb; rw [h17, h48]; omega
+    · rw [h3] at hb; cases hb; omega
+    · rw [h4] at hb; cases hb; rw [h21, l8]; omega
+
+/-- The return slot's alias. -/
+theorem alias_ret {c : Cut2} (hc : c.rs.take 5 = baseRs) {g : Nat → BitVec 64}
+    (h21 : g 21 = g 20 - BitVec.ofNat 64 8) (d : MachineData) :
+    (Sym.ptr 3 (-8)).eval (c.envAt k g d) =
+      (c.envAt k g d).base 4 + BitVec.ofInt 64 0 := by
+  obtain ⟨-, -, -, h3, h4⟩ := regions_base (k := k) hc g d
+  show (c.envAt k g d).base 3 + BitVec.ofInt 64 (-8) = _
+  rw [Env.base_eq h3, Env.base_eq h4, h21, show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide,
+    BitVec.sub_eq_add_neg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
+/-- The local area's and the table's alignment. -/
+theorem alignB_ok {c : Cut2} (hc : c.rs.take 5 = baseRs) {g : Nat → BitVec 64}
+    (hl : LocOk m0 (g 20)) (h19 : g 19 = tblAddr) (htal : tblAddr.toNat % 32 = 0)
+    (d : MachineData) : ∀ q ∈ alignB, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
+  obtain ⟨-, -, h2, h3, -⟩ := regions_base (k := k) hc g d
+  have hal : ∀ (r : Nat) (b : BitVec 64) (sz n : Nat), (c.envAt k g d).regions[r]? = some (b, sz) →
+      b.toNat % 2 ^ n = 0 → n ≤ 6 →
+      ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval (c.envAt k g d)).toNat < 1 :=
+    fun r b sz n hb hbn hn => by
+      show (BinOp.apply .and .W64 ((c.envAt k g d).base r + BitVec.ofInt 64 0)
+        (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
+      rw [Env.base_eq hb]
+      simp only [BinOp.apply, low, ext, BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.setWidth_eq]
+      rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
+        Nat.and_two_pow_sub_one_eq_mod]
+      omega
+  obtain ⟨hl64, -, -⟩ := hl
+  intro q hq
+  simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl
+  · exact hal 3 _ _ 6 h3 hl64 le_rfl
+  · exact hal 3 _ _ 5 h3 (by omega) (by omega)
+  · exact hal 3 _ _ 4 h3 (by omega) (by omega)
+  · exact hal 2 _ _ 5 h2 (by rw [h19]; exact htal) (by omega)
+  · exact hal 2 _ _ 4 h2 (by rw [h19]; omega) (by omega)
+
+/-- The table's base ghost, at a cut that places it. -/
+theorem g19_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {fsz : Nat} (hA : At2 k m0 fsz Out' H c P g st) (hc : c.rs.take 5 = baseRs)
+    (hlab : c.S.labels.lookup ".LCPI308_0" = some 2) : g 19 = tblAddr := by
+  obtain ⟨-, -, h2, -, -⟩ := regions_base (k := k) hc g st.data
+  rw [← Env.base_eq h2]
+  exact hA.m.labels _ _ hlab
+
+end
+
+/-! ## The slices -/
+
+section
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+
+/-- A range apart from the stack is apart from a range of it. -/
+theorem apart_of_stack (hpre : PIPre S cur m0) {b b2 : BitVec 64} {n n2 : Nat}
+    (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) (h1 : (rspOf m0).toNat - S ≤ b2.toNat)
+    (h2 : b2.toNat + n2 ≤ (rspOf m0).toNat + 8) : Apart b n b2 n2 := by
+  unfold Apart at hap ⊢
+  rw [rsp_sub_toNat hpre le_rfl] at hap
+  omega
+
+/-- A part of the input: data memory, not wrapping, apart from the stack, not `W`. -/
+theorem input_part (hpre : PIPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
+    (h : o + n ≤ 24 * cur.length) :
+    Mapped m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) n ∧ NoWrap (reg m0 .rdi + BitVec.ofNat 64 o) n ∧
+      Apart (reg m0 .rdi + BitVec.ofNat 64 o) n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
+      ∀ i < n, ¬W S cur m0 (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+        ¬Out S m0 (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, ⟨hnw, hb⟩, -, -, ⟨-, hap⟩, ⟨hnw2, hap2⟩, hio, -⟩ := pre_parts hpre
+  have hsf := stack_facts hpre
+  unfold NoWrap at hnw hnw2
+  unfold Apart at hap hap2 hio
+  rw [rsp_sub_toNat hpre le_rfl] at hap hap2
+  have ho : (reg m0 .rdi + BitVec.ofNat 64 o).toNat = (reg m0 .rdi).toNat + o :=
+    toNat_add_ofNat _ _ (by omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [ho]; omega, by unfold Apart; rw [ho, rsp_sub_toNat hpre le_rfl]; omega,
+    fun i hi => ⟨fun hw => ?_, fun hout => ?_⟩⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add, hb (o + i) (by
+      rw [flatMap_length_uniform _ E.toBytes_length]; omega)]
+    rfl
+  · have ht : (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (reg m0 .rdi).toNat + o + i := by
+      rw [toNat_add_ofNat _ _ (by omega), ho]
+    rcases hw with hw | hw
+    · rw [scratch_iff hpre, ht] at hw; omega
+    · rw [out_iff hpre, ht] at hw; omega
+  · rw [Out_iff hpre hS, toNat_add_ofNat _ _ (by omega), ho] at hout; omega
+
+/-- A part of the output: data memory, not wrapping, apart from the stack and the input, `W`. -/
+theorem output_part (hpre : PIPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
+    (h : o + n ≤ 24 * (cur.length / 4)) :
+    Mapped m0.dmem (reg m0 .rdx + BitVec.ofNat 64 o) n ∧ NoWrap (reg m0 .rdx + BitVec.ofNat 64 o) n ∧
+      Apart (reg m0 .rdx + BitVec.ofNat 64 o) n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
+      RangeIn (reg m0 .rdx + BitVec.ofNat 64 o) n (outR cur m0) ∧
+      ∀ i < n, ¬Out S m0 (reg m0 .rdx + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, -, -, -, hm, -, ⟨hnw2, hap2⟩, -, -⟩ := pre_parts hpre
+  have hsf := stack_facts hpre
+  unfold NoWrap at hnw2
+  unfold Apart at hap2
+  rw [rsp_sub_toNat hpre le_rfl] at hap2
+  have ho : (reg m0 .rdx + BitVec.ofNat 64 o).toNat = (reg m0 .rdx).toNat + o :=
+    toNat_add_ofNat _ _ (by omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [ho]; omega, by unfold Apart; rw [ho, rsp_sub_toNat hpre le_rfl]; omega,
+    fun a h1 h2 => ?_, fun i hi hout => ?_⟩
+  · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm _ (by omega)
+  · rw [out_iff hpre]; omega
+  · rw [Out_iff hpre hS, toNat_add_ofNat _ _ (by omega), ho] at hout; omega
+
+end
 
 end
 
