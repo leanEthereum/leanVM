@@ -35,6 +35,20 @@ theorem usize_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (
     UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
   usizeAt_of_bytes (word_at hm hb hoff hw)
 
+/-- A `usize` a cut knows and a leaf did not overwrite. -/
+theorem usize_known [Kraken.Labels] {env : Env} {Sc Sy : SState} {d m : MachineData}
+    (hc : Match env Sc d) (hm : Match env Sy m) {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym}
+    (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n) (hw : (⟨r, off, 8, v⟩ : Write) ∈ Sc.known)
+    (hn : ∀ t < 8, findWrite r (off + t) Sy.mem = none) :
+    UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
+  usizeAt_of_bytes fun t ht => by
+    rw [addr_add, hm.mem r b n hb (off + t) (by omega)]
+    unfold memByte
+    rw [hn t ht]
+    have := hc.known _ hw t ht
+    rw [Env.base_eq hb] at this
+    exact this
+
 /-- The word a load reads from a `usize`. -/
 theorem load_usize {env : Env} {r off : Nat} {b : BitVec 64} {n v : Nat}
     (hb : env.regions[r]? = some (b, n)) (h : UsizeAt env.mem0 (b + BitVec.ofNat 64 off) v) :
