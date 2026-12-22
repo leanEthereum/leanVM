@@ -24,6 +24,11 @@ defaultTargets = [
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
   "ProverAsmCommitX64",
+  "ProverAsmContractWhir",
+  "ProverAsmContractBus",
+  "ProverAsmBusLayoutOf",
+  "ProverAsmBusCoarsen",
+  "ProverAsmWhirFoldRows",
 ]
 
 [leanOptions]
@@ -149,6 +154,41 @@ name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
 
+# `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutOf"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusCoarsen"
+roots = []
+globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# `gkr::products_into`'s machine code against its contract (`ProverAsm/Bus/X64/ProductsInto*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusProductsInto"
+roots = []
+globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmWhirFoldRows"
+roots = []
+globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
+# (`ProverAsm/Field`).
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
@@ -201,17 +241,29 @@ name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
 
-[[lean_lib]]
-name = "ProverAsmField"
-roots = []
-globs = ["ProverAsm.Field.+"]
-
 # The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
 # symbolic executor.
 [[lean_lib]]
 name = "ProverAsmCommitX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractWhir"
+roots = []
+globs = ["ProverAsm.Contract.Whir.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractBus"
+roots = []
+globs = ["ProverAsm.Contract.Bus.+"]
+
+# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
+# function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulCalib"
+roots = []
+globs = ["ProverX64V3Clmul.Calib.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -223,10 +275,13 @@ roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.+"]
 
-# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
-# witnesses that the contracts' hypotheses hold together.
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, the
+# witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
+# sites (`ProverX64V3Clmul.Runtime`).
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness",
-  "ProverAsm.Runtime.MerkleSite"]
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.MerkleSite",
+  "ProverX64V3Clmul.Runtime.+"]
+

@@ -297,6 +297,25 @@ theorem Plan.fusesRows_of_readsLanes (threads logD numNtts start : Nat)
     unfold Ntt.deepStart; dsimp only; split <;> omega
   omega
 
+/-- A plan that rebuilds rows from the lanes has tasks of at most half the codeword. -/
+theorem Plan.logTask_le_of_rebuilds (threads κ R numNtts : Nat)
+    (h : (Plan.new threads (κ + R) numNtts R).rebuildsFromLanes = true) :
+    (Plan.new threads (κ + R) numNtts R).logTask threads ≤ κ + R - 1 := by
+  have hreads : (Plan.new threads (κ + R) numNtts R).readsLanes = true := by
+    simp only [Plan.rebuildsFromLanes, Bool.and_eq_true] at h; exact h.1
+  have hsd := Plan.start_lt_of_readsLanes hreads
+  have e1 : (Plan.new threads (κ + R) numNtts R).start = R := rfl
+  have e2 : (Plan.new threads (κ + R) numNtts R).logD = κ + R := rfl
+  have e3 : (Plan.new threads (κ + R) numNtts R).deepStart = Ntt.deepStart threads (κ + R) numNtts R := rfl
+  have e4 : (Plan.new threads (κ + R) numNtts R).maxG = fit l2Words numNtts := rfl
+  rw [e1, e3] at hsd
+  unfold Plan.logTask Plan.logSub
+  rw [e2, e3, e4]
+  unfold Ntt.deepStart at hsd ⊢
+  unfold parLog at hsd ⊢
+  dsimp only at hsd ⊢
+  split_ifs at hsd ⊢ <;> omega
+
 /-- `encode_lane_major` in one pass. -/
 theorem encodeLaneMajor_whole (pool : Pool) (msg : Array K) (n numNtts κ R : Nat) (keep : Keep) (init scratch : Buf)
     (hb : (decide (keep = .nothing) && (Plan.new pool.threads (κ + R) numNtts R).rebuildsFromLanes) = false) :
@@ -327,9 +346,7 @@ theorem encodeLaneMajor_halves (pool : Pool) (msg : Array K) (n numNtts κ R : N
 /-- **`encode_lane_major` keeps the codeword, its state before the deep layers, or nothing (by
 halves), and hands the sink every row of the codeword once**, for every pool. -/
 theorem encodeLaneMajor_eq (pool : Pool) (msg : Array K) (n numNtts κ R : Nat) (keep : Keep)
-    (init scratch : Buf) (hn : 0 < numNtts) (hR : 1 ≤ R)
-    (hhalf : (decide (keep = .nothing) && (Plan.new pool.threads (κ + R) numNtts R).rebuildsFromLanes) = true →
-      (Plan.new pool.threads (κ + R) numNtts R).logTask pool.threads ≤ κ + R - 1) :
+    (init scratch : Buf) (hn : 0 < numNtts) (hR : 1 ≤ R) :
     let p := Plan.new pool.threads (κ + R) numNtts R
     let r := encodeLaneMajor pool msg n numNtts κ R keep init scratch
     (∀ w p', r.1 = .whole w p' → p' = p ∧ ∀ q l, q < 2 ^ (κ + R) → l < numNtts →
@@ -365,10 +382,10 @@ theorem encodeLaneMajor_eq (pool : Pool) (msg : Array K) (n numNtts κ R : Nat) 
       rw [ho, hmap]
     · rw [show (_ : Codeword × Sunk).2 = res.2.2.2.2 from rfl, ho]; exact hv
   · have hr := encodeLaneMajor_halves pool msg n numNtts κ R keep init scratch hR hb
-    have hlt' := hhalf hb
     have hb' := hb
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hb'
     obtain ⟨hkeep, hreb⟩ := hb'
+    have hlt' := Plan.logTask_le_of_rebuilds pool.threads κ R numNtts hreb
     have hreads : p.readsLanes = true := by
       simp only [Plan.rebuildsFromLanes, Bool.and_eq_true] at hreb; exact hreb.1
     have hfuse : p.fusesRows = true := Plan.fusesRows_of_readsLanes _ _ _ _ hreads

@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Lone.AddKit
-public import ProverAsm.Commit.X64.RunLayers.Lone.Shuffle
+public import ProverAsm.Field.F192Lanes
 
 /-!
 # The lone-layer closure: what the mul loop's steps share
@@ -12,7 +12,7 @@ row (`mulTopS`) and that plus `v` to the bottom row (`mulBotS`): the executor's 
 `vpclmulqdq`, `vpunpck{l,h}qdq`, `vpsrlq`, `vpshufb` (`shufLaneSym`), `vpaddq`, `vpsllq` and
 `vpxor`s.
 
-- `eval_mulTopS`: the top row's word is `K`'s product plus `u` (`lane_mul`, `lane_spill`,
+- `eval_mulTopS`: the top row's word is `K`'s product plus `u` (`lane_mul_tail`, `lane_spill`,
   `vecOk_shuffleBytesSym`);
 - `mul_leaf`: a leaf's two chunks, word by word, in `K`;
 - `Rows.bfly_step`, `Rows.mchunk`: the butterfly of `m` lanes from lane `c`.
@@ -22,7 +22,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit ProverAsm.Model.Ntt
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Field.Lanes
 
 set_option Elab.async false
 
@@ -67,11 +67,11 @@ theorem add_self64 (x : BitVec 64) : x + x = x <<< 1 := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.pow_one, Nat.mul_two]
 
-theorem clmul64 (x y : BitVec 64) : BinOp.apply .clmul .W64 x y = clLo x y := by
-  simp [BinOp.apply]
+theorem clmul64 (x y : BitVec 64) : BinOp.apply .clmul .W64 x y = pl x y := by
+  simp [BinOp.apply, pl]
 
-theorem clmulhi64 (x y : BitVec 64) : BinOp.apply .clmulhi .W64 x y = clHi x y := by
-  simp [BinOp.apply]
+theorem clmulhi64 (x y : BitVec 64) : BinOp.apply .clmulhi .W64 x y = ph x y := by
+  simp [BinOp.apply, ph]
 
 /-- A lane's top nibble, below 16. -/
 theorem shr60_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
@@ -82,26 +82,26 @@ section
 variable [Kraken.Labels] {E : Env}
 
 theorem eval_nib {vs : Nat → Sym} {j : Nat} (hj : j < 4) :
-    (vlaneAt (nibV vs) j).eval E = clHi ((vs j).eval E) (E.vars 29) >>> 60 := by
+    (vlaneAt (nibV vs) j).eval E = ph ((vs j).eval E) (E.vars 29) >>> 60 := by
   simp only [nibV, vlaneAt_mkLanes, hj, ↓reduceIte, eval_mkBin]
   rw [show (Sym.lit 60).eval E = BitVec.ofNat 64 60 from rfl, shr64 _ 60 (by decide),
     show (hiV (vs j)).eval E = BinOp.apply .clmulhi .W64 ((vs j).eval E) (E.vars 29) from rfl,
     clmulhi64]
 
-/-- **The shuffle's lane `t`** is `spillOf` of the high word's top nibble. -/
+/-- **The shuffle's lane `t`** is `spill` of the high word's top nibble. -/
 theorem eval_shuf {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
-    (shufLaneSym tabL (nibV vs) t).eval E = spillOf (clHi ((vs t).eval E) (E.vars 29) >>> 60) := by
+    (shufLaneSym tabL (nibV vs) t).eval E = spill (ph ((vs t).eval E) (E.vars 29) >>> 60) := by
   have hX := vecOk_ofInt (env := E) (k := 256) (by decide) tabL
   have hM := vecOk_ofInt (env := E) (k := 256) (by decide) (nibV vs)
   have hS := vecOk_shuffleBytesSym (w := .W256) hX hM
   have h1 := hS t (by show 64 * t < 256; omega)
   simp only [vlaneAt_mkLanes, show t < vlanes .W256 from ht, ↓reduceIte] at h1
   have hx : ∀ j < 4, lane64 (BitVec.ofInt 256 (lanesNat E tabL : Int)) j =
-      BitVec.ofNat 64 (tabN.getD j 0) := fun j hj => by
+      BitVec.ofNat 64 (tabN4.getD j 0) := fun j hj => by
     rw [hX j (by omega)]
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;> rfl
   have hm : lane64 (BitVec.ofInt 256 (lanesNat E (nibV vs) : Int)) t =
-      clHi ((vs t).eval E) (E.vars 29) >>> 60 := by
+      ph ((vs t).eval E) (E.vars 29) >>> 60 := by
     rw [hM t (by omega), eval_nib ht]
   rw [← h1, lane_spill hx ht (by rw [hm]; exact shr60_lt _), hm]
 
@@ -111,7 +111,7 @@ theorem eval_red {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
         ((foldV (vs t)).eval E <<< 3) ^^^ (foldV (vs t)).eval E =
       (K.ofLane (UInt64.ofBitVec ((vs t).eval E)) *
         K.ofLane (UInt64.ofBitVec (E.vars 29))).lane.toBitVec := by
-  rw [← lane_mul, eval_shuf ht]
+  rw [← lane_mul_tail, eval_shuf ht]
   simp only [foldV, hiV, loV, eval_mkBin, Sym.eval, xor64, add64, clmul64, clmulhi64,
     add_self64, tailLow, BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add]
   ac_rfl
