@@ -203,19 +203,19 @@ theorem openLoop0_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
     simpa [osParams, List.range_succ] using hargs
   simp only [openLoop0Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
-  obtain ⟨m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, c17, m18, m19, m20, m21, m22,
-    hcall, c23, m24, a25, c26, m27, -, hnext, -⟩ := hb
+  obtain ⟨m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, c16, m17, m18, m19, m20, m21, hcall,
+    c22, m23, a24, c25, m26, -, hnext, -⟩ := hb
   refine ⟨?_, fun hlt ↦ ?_⟩
-  · rw [m10, m9, m8, m7, m6, m16, m15, m14, m13, m12, m11, m22, m21, m20, m19, m18, c17, e0, e2,
-      e3, e4, e5, word_gen] at hcall
+  · rw [m10, m9, m8, m7, m6, m15, m14, m13, m12, m11, m21, m20, m19, m18, m17, c16, e0, e2, e3,
+      e4, e5, word_gen] at hcall
     rw [gen_pow_stride pcsLv j, gen_pow_stride pcsLs j, pow_add, gen_pow_stride pcsFold j,
-      pow_one, show pcsLv = 10 from rfl, show pcsLs = 11 from rfl, show pcsFold = 5 from rfl]
+      pow_one, show pcsLv = 10 from rfl, show pcsLs = 10 from rfl, show pcsFold = 5 from rfl]
     convert hcall using 3 <;> ring
-  · have hne : σ (.n 25) ≠ 0 := by
-      rw [a25, m24, c23, e0, e1, word_gen, ← pow_succ]
+  · have hne : σ (.n 24) ≠ 0 := by
+      rw [a24, m23, c22, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have := hnext hne
-    rw [m27, c26, e0, e1, e2, e3, e4, e5, word_gen, ← pow_succ] at this
+    rw [m26, c25, e0, e1, e2, e3, e4, e5, word_gen, ← pow_succ] at this
     exact this
 
 /-- The loop over the glued weights calls `pcs_glued` on each level's record and shape, the
@@ -244,19 +244,19 @@ theorem openLoop1_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
   simp only [openLoop1Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
   obtain ⟨c7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24,
-    m25, m26, hcall, c27, m28, a29, c30, m31, -, hnext, -⟩ := hb
+    m25, hcall, c26, m27, a28, c29, m30, -, hnext, -⟩ := hb
   refine ⟨?_, fun hlt ↦ ?_⟩
-  · rw [m16, m15, m14, m13, m12, m22, m21, m20, m19, m18, m17, m23, m24, m11, m10, m9, m8, m26,
-      m25, c7, e0, e2, e3, e4, e5, e6, word_two_pow (by decide)] at hcall
+  · rw [m16, m15, m14, m13, m12, m21, m20, m19, m18, m17, m22, m23, m11, m10, m9, m8, m25, m24,
+      c7, e0, e2, e3, e4, e5, e6, word_two_pow (by decide)] at hcall
     rw [gen_pow_stride pcsLv j, gen_pow_stride pcsLs j, pow_add, gen_pow_stride pcsFold j,
-      gen_pow_stride 2 j, show pcsLv = 10 from rfl, show pcsLs = 11 from rfl,
+      gen_pow_stride 2 j, show pcsLv = 10 from rfl, show pcsLs = 10 from rfl,
       show pcsFold = 5 from rfl]
     convert hcall using 3 <;> ring
-  · have hne : σ (.n 29) ≠ 0 := by
-      rw [a29, m28, c27, e0, e1, word_gen, ← pow_succ]
+  · have hne : σ (.n 28) ≠ 0 := by
+      rw [a28, m27, c26, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have := hnext hne
-    rw [m31, c30, e0, e1, e2, e3, e4, e5, e6, word_gen, ← pow_succ] at this
+    rw [m30, c29, e0, e1, e2, e3, e4, e5, e6, word_gen, ← pow_succ] at this
     exact this
 
 /-! ## The claim's weights -/
@@ -373,7 +373,7 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
   obtain ⟨l73, c74, m75, hb⟩ := hb
   obtain ⟨-, c80, m81, hlev0, c82, a83, c84, c85, m86, -, hloop0, m87, m88, m89, m90, m91, c92,
-    m93, m94, m95, m96, m97, m98, m99, c100, m101, m102, m103, m104, m105, l106, hfinal, hplus,
+    m93, m94, m95, m96, m97, m98, c99, m100, m101, m102, m103, m104, l105, hfinal, hplus,
     hb⟩ := rcT_sound hG.memOk (by decide) (by decide) hb
   set m := levelCount n - 1 with hm
   have hmL : m + 1 = levelCount n := by omega
@@ -426,19 +426,19 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
     rw [m91, m90, m89, m88, m87, h75, levelRecPtr, gen_pow_stride pcsLv m,
       show pcsLv = 10 from rfl]
     ring
-  have h99 : σ (.n 99) = levelShapePtr (σ (.n 5)) m := by
-    rw [m99, m98, m97, m96, m95, m94, m93, c92, hhead, h75, levelShapePtr, pow_add,
-      gen_pow_stride pcsLs m, show pcsLs = 11 from rfl]
+  have h98 : σ (.n 98) = levelShapePtr (σ (.n 5)) m := by
+    rw [m98, m97, m96, m95, m94, m93, c92, hhead, h75, levelShapePtr, pow_add,
+      gen_pow_stride pcsLs m, show pcsLs = 10 from rfl]
     ring
-  have h105 : σ (.n 105) = levelPt (σ (.n 7)) m := by
-    rw [m105, m104, m103, m102, m101, c100, h75, word_gen, levelPt, ite_eq_right (by omega),
+  have h104 : σ (.n 104) = levelPt (σ (.n 7)) m := by
+    rw [m104, m103, m102, m101, m100, c99, h75, word_gen, levelPt, ite_eq_right (by omega),
       pow_add, gen_pow_stride pcsFold m, show pcsFold = 5 from rfl]
     ring
-  rw [h91, h99, h105, e4, loadHolds_unique l106 hyr] at hfinal
+  rw [h91, h98, h104, e4, loadHolds_unique l105 hyr] at hfinal
   obtain ⟨fd, cl, res, hrets, hfin, hphf⟩ := pcs_final_soundW h16 h32 hU hle
     (hcal.tree n m h16 h32 (by omega)) hfinal S' st' hG hstm hSm (hrows m (by omega)) rfl hwt
     hsp
-  obtain ⟨hcl, hres⟩ : σ (.n 107) = cl ∧ σ (.n 108) = res := by
+  obtain ⟨hcl, hres⟩ : σ (.n 106) = cl ∧ σ (.n 107) = res := by
     simpa using hrets
   -- the closing point and its `1 +`
   have hPl : (tailPoint ds fd).length = n := by
@@ -456,17 +456,17 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   -- the glued weights
   simp only [openGlued, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
-  obtain ⟨c110, s110, s107, c111, a112, c113, c114, m115, -, hloop1, m116, m117, hb⟩ := hb
+  obtain ⟨c109, s109, s106, c110, a111, c112, c113, m114, -, hloop1, m115, m116, hb⟩ := hb
   have hgl : ∀ k (hk : k < ds.length), GluedOut rd (σ (.n 10) * gen ^ (2 * (0 + k))) ds[k]
       (0 + k) (levelVars n (0 + k)) (tailPoint (ds.drop (k + 1)) fd) := by
     intro k hk
     rw [Nat.zero_add]
     have hkm : k < m := hdsl ▸ hk
-    have hne : σ (.n 112) ≠ 0 := by
-      rw [a112, c111, h75, word_one, ← pow_zero gen]
+    have hne : σ (.n 111) ≠ 0 := by
+      rw [a111, c110, h75, word_one, ← pow_zero gen]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have hl := hloop1 hne
-    rw [c113, h75, m115, c114, hhead, word_one, ← pow_zero gen] at hl
+    rw [c112, h75, m114, c113, hhead, word_one, ← pow_zero gen] at hl
     have hcall0 := openLoop1_calls hU (m := m) (by omega) 0 (by omega) hl k (Nat.zero_le _) hkm
     have hcall : C fn_idx% «pcs_glued»
         [levelRecPtr (σ (.n 9)) k, levelShapePtr (σ (.n 5)) k,
@@ -516,21 +516,21 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
       exact hkn.1)
     rw [← List.map_drop, ← hxeq] at hdrop1
     exact hmean ds[k] g _ hg1 hg2 hg3 hg4 hg5 hg6 hol hql (hrows k (by omega)) hxl' hxr' hdrop1
-  have s107' : LoadHolds rd (σ (.n 10)) (2 * 0 + 1) cl := hcl ▸ s107
-  have s110' : LoadHolds rd (σ (.n 10)) (2 * 0) 0 := by
-    have := s110
-    rwa [c110] at this
-  obtain ⟨hacc0, hacc1⟩ := glued_chain ds 0 0 cl hgl s110' s107'
+  have s106' : LoadHolds rd (σ (.n 10)) (2 * 0 + 1) cl := hcl ▸ s106
+  have s109' : LoadHolds rd (σ (.n 10)) (2 * 0) 0 := by
+    have := s109
+    rwa [c109] at this
+  obtain ⟨hacc0, hacc1⟩ := glued_chain ds 0 0 cl hgl s109' s106'
   rw [Nat.zero_add, hdsl, zero_add] at hacc0
   rw [Nat.zero_add, hdsl] at hacc1
   -- the terminal's check
   simp only [openClose, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
-  obtain ⟨l118, c119, c120, m121, heq0, c122, m123, m124, l125, m126, c127, heq1, c128, m129,
-    c130, m131, heq2, c132, m133, m134, l135, m136, c137, heq3, l138, l139, a140, l141, a142,
-    m143, l144, hassert, hret⟩ := hb
+  obtain ⟨l117, c118, c119, m120, heq0, c121, m122, m123, l124, m125, c126, heq1, c127, m128,
+    c129, m130, heq2, c131, m132, m133, l134, m135, c136, heq3, l137, l138, a139, l140, a141,
+    m142, l143, hassert, hret⟩ := hb
   obtain rfl : rets = [] := hret.symm
-  have h118 : σ (.n 118) = gen ^ (n - pcsFold0) := loadHolds_unique l118 hrest
+  have h117 : σ (.n 117) = gen ^ (n - pcsFold0) := loadHolds_unique l117 hrest
   have hf0 : word (2 ^ pcsFold0) 0 = gen ^ pcsFold0 := word_two_pow (by decide)
   have hmv : word (2 ^ (pcsMaxVars + 1)) 0 = gen ^ (pcsMaxVars + 1) := word_two_pow (by decide)
   have hpnt : ReadsAt rd (σ (.n 2)) claim.point.toList := e2 ▸ hco.point
@@ -539,30 +539,40 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   have hoodl : (oodPointWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment.root).length = n := by
     rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
   -- the claim's point
-  rw [c119, m121, c120, hf0, h118, word_one] at heq0
-  rw [m124, h118, loadHolds_mul_gen_pow, Nat.add_zero] at l125
-  rw [m123, c122, hmv, m126, h118, c127, hf0] at heq1
-  have hw1 := eq_pair h16 h32 (by simp) hPl hpnt hx1 (hle _ _ _ heq0) l125 (hle _ _ _ heq1)
+  rw [c118, m120, c119, hf0, h117, word_one] at heq0
+  rw [m123, h117, loadHolds_mul_gen_pow, Nat.add_zero] at l124
+  rw [m122, c121, hmv, m125, h117, c126, hf0] at heq1
+  have hw1 := eq_pair h16 h32 (by simp) hPl hpnt hx1 (hle _ _ _ heq0) l124 (hle _ _ _ heq1)
   rw [loadHolds_mul_gen_pow, one_mul] at hw1
   -- the out-of-domain point
-  rw [m129, m123, c128, c122, hmv, m131, c130, hf0, h118] at heq2
-  rw [m134, h118, ← loadHolds_mul_gen_pow rd (σ (.n 11) * gen ^ (n - pcsFold0)),
-    mul_right_comm, loadHolds_mul_gen_pow, Nat.add_zero] at l135
-  rw [m133, m129, m123, c132, c128, c122, hmv, m136, h118, c137, hf0] at heq3
-  have hw3 := eq_pair h16 h32 hoodl hPl hood hx1 (hle _ _ _ heq2)
-    (by rw [mul_assoc, ← pow_add]; exact l135) (hle _ _ _ heq3)
-  rw [mul_assoc, ← pow_add, mul_assoc, ← pow_add, loadHolds_mul_gen_pow] at hw3
+  rw [m128, m122, c127, c121, hmv, m130, c129, hf0, h117] at heq2
+  rw [m133, h117, loadHolds_mul_gen_pow] at l134
+  have l134' : LoadHolds rd (σ (.n 11) * gen ^ (pcsMaxVars + 1) * gen ^ (pcsMaxVars + 1))
+      (n - pcsFold0) (σ (.n 134)) := by
+    rw [loadHolds_mul_gen_pow, loadHolds_mul_gen_pow,
+      show pcsMaxVars + 1 + (pcsMaxVars + 1 + (n - pcsFold0)) =
+        n - pcsFold0 + 2 * (pcsMaxVars + 1) by
+          generalize pcsMaxVars + 1 = a
+          generalize n - pcsFold0 = b
+          omega]
+    exact l134
+  rw [m132, m128, m122, c131, c127, c121, hmv, m135, h117, c136, hf0] at heq3
+  have hw3 := eq_pair h16 h32 hoodl hPl hood hx1 (hle _ _ _ heq2) l134' (hle _ _ _ heq3)
+  rw [loadHolds_mul_gen_pow, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow,
+    show pcsMaxVars + 1 + (pcsMaxVars + 1 + (pcsMaxVars + 1 + pcsFold0)) =
+      3 * (pcsMaxVars + 1) + pcsFold0 by
+        generalize pcsMaxVars + 1 = a
+        generalize pcsFold0 = b
+        omega] at hw3
   -- the assertion
-  rw [m117, m116, h75, ← pow_add, loadHolds_mul_gen_pow, Nat.add_zero] at l138
-  rw [m117, m116, h75, ← pow_add, loadHolds_mul_gen_pow] at l144
-  have e138 := loadHolds_unique l138 (by rw [← two_mul]; exact hacc0)
-  have e144 := loadHolds_unique l144 (by rw [← two_mul]; exact hacc1)
-  have e139 := loadHolds_unique l139 hw1
-  have e141 := loadHolds_unique l141 (by
-    convert hw3 using 2
-    ring)
+  rw [m116, m115, h75, ← pow_add, loadHolds_mul_gen_pow, Nat.add_zero] at l137
+  rw [m116, m115, h75, ← pow_add, loadHolds_mul_gen_pow] at l143
+  have e137 := loadHolds_unique l137 (by rw [← two_mul]; exact hacc0)
+  have e143 := loadHolds_unique l143 (by rw [← two_mul]; exact hacc1)
+  have e138 := loadHolds_unique l138 hw1
+  have e140 := loadHolds_unique l140 hw3
   have hacc := e_add_eq_zero_iff.mp hassert
-  rw [m143, a142, a140, e138, e139, e141, e144, hres] at hacc
+  rw [m142, a141, a139, e137, e138, e140, e143, hres] at hacc
   have hrun := openRun_of_levels h16 h32 (st0 := ⟨σ (.n 54), σ (.n 6), _, _⟩)
     (by show _ = claim.value + s0.squeeze.1 * commitment.oodValue; rfl) rfl hchain hfin
     (by
