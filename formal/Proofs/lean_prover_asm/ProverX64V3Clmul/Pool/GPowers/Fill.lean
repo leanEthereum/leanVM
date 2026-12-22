@@ -153,7 +153,7 @@ theorem gIter_add (x : BitVec 64) (a b : Nat) : gIter x (a + b) = gIter (gIter x
   | zero => rfl
   | succ b ih => rw [← Nat.add_assoc, gIter, ih, gIter]
 
-theorem lastS_apply {L : Nat} (h1 : 1 ≤ L) (h2 : L ≤ 4096) :
+theorem lastS_apply {L : Nat} (h1 : 1 ≤ L) (h2 : 8 * L < 2 ^ 64) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608)
       (BinOp.apply .mul .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 8)) =
       BitVec.ofNat 64 (8 * L - 8) := by
@@ -162,7 +162,7 @@ theorem lastS_apply {L : Nat} (h1 : 1 ≤ L) (h2 : L ≤ 4096) :
     BitVec.toNat_ofNat]
   omega
 
-theorem remS_apply {L : Nat} (h1 : 1 ≤ L) (h2 : L ≤ 4096) :
+theorem remS_apply {L : Nat} (h1 : 1 ≤ L) (h2 : 8 * L < 2 ^ 64) :
     BinOp.apply .and .W32 (BinOp.apply .add .W32 (BinOp.apply .shr .W32
       (UnOp.apply .trunc .W32 (BitVec.ofNat 64 (8 * L - 8))) (BitVec.ofNat 64 3))
       (BitVec.ofNat 64 1)) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (L % 4) := by
@@ -239,7 +239,7 @@ theorem eq32_ofNat {a : Nat} (h : a < 4) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 0) = decide (a = 0) := by
   rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3) with rfl | rfl | rfl | rfl <;> decide
 
-theorem ult24_ofNat {L : Nat} (h1 : 1 ≤ L) (h2 : L ≤ 4096) :
+theorem ult24_ofNat {L : Nat} (h1 : 1 ≤ L) (h2 : 8 * L < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 (8 * L - 8)) (BitVec.ofNat 64 24) = decide (L < 4) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Width.bits]
   rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff]
@@ -533,10 +533,10 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
   have hrdi1 : st1.data.regs.get64 .rdi = BitVec.ofNat 64 L := (h1 .rdi).trans hrdi
   have hlast : lastS.eval (Env.ofMachine st1.data []) = BitVec.ofNat 64 (8 * L - 8) := by
     simp only [lastS, Sym.eval, Env.ofMachine_regs, hrdi1]
-    exact lastS_apply hL1 hL4
+    exact lastS_apply hL1 (by omega)
   have hrem : remS.eval (Env.ofMachine st1.data []) = BitVec.ofNat 64 (L % 4) := by
     simp only [remS, Sym.eval, hlast]
-    exact remS_apply hL1 hL4
+    exact remS_apply hL1 (by omega)
   have h2 : ∀ r ∈ Reg64.rax :: .rdx :: .rdi :: .r10 :: fillKept, reg st2.data r = reg st.data r :=
     fun r hr ↦ (reg_of_keepsAll hr2 hk18 hr).trans (h1 r)
   have hr11 : reg st2.data .r11 = BitVec.ofNat 64 (8 * L - 8) := (hr2 _ _ hr1118).trans hlast
@@ -544,7 +544,7 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
       (SBool.cmp .ult .W64 (.reg .r11) (.lit 24)).eval env = decide (L < 4) := fun h ↦ by
     simp only [SBool.eval, Sym.eval] at h ⊢
     rw [h]
-    exact ult24_ofNat hL1 hL4
+    exact ult24_ofNat hL1 (by omega)
   have hc18 : (SBool.cmp .eq .W32 remS (.lit 0)).eval (Env.ofMachine st1.data []) =
       decide (L % 4 = 0) := by
     simp only [SBool.eval, Sym.eval, hrem]

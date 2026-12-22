@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.TraceAppendSite
+public import ProverAsm.Runtime.FixupsTable
 public import ProverAsm.Runtime.Sites.Cpu
 
 /-!
@@ -12,11 +12,14 @@ public import ProverAsm.Runtime.Sites.Cpu
   the environment's word at `data` is `e`, and `e + 8` holds the chunk view of the `L` segments'
   outputs at `base` (584 bytes each), `w` to a chunk; task `t` runs the segments of its chunk
   `[w·t, min (w·(t + 1)) L)`. Segment `k` adds to each count its fixups name the delta its overlay
-  holds, a `u32` read-modify-write (`segFix`; the trampoline looks the delta up in the overlay's hash
-  table, which is the fixup's address and delta here, `fx k`);
+  holds, a `u32` read-modify-write (`segFix`): `fx k` is each fixup's count's address and the
+  delta the overlay's hash table holds for its cell, which the invariant ties to the segment's
+  bytes (`FixupsInv.segs`, `SegFixupsAt`: the fixups, the rows, and a table holding the overlay,
+  where hashbrown's lookup finds each cell, `RawTable.find_of_mem`);
 - **the count pass** (`chunks_mut(run.bytecode_count, 4096, …)`, vtable
   `.Lanon.fa7bb112913a791c48da4d7d7df50f96.22`): the environment's word at `data` is `e`, `e`
-  points to the closure's reference to the `Vec` of the `K` segments' count arrays (`seg k`), and
+  points to the closure's reference to its reference to the `Vec` of the `K` segments' count arrays
+  (`seg k`), and
   `e + 8` holds the chunk view of the run's `P` counts at `tot`, `4096` to a chunk; task `t` makes
   the counts of the pcs `j` of its chunk serial (`slotScan`): `(c, total) = (total, total + c)` over
   the segments in order, the `u32` sums wrapping, as `scanCounts` on the words (`slotNew`).
@@ -85,7 +88,8 @@ def FixupsLayout.Reads (F : FixupsLayout) (p : BitVec 64) : Prop :=
     InRange a 8 p) ∨ InRange F.base (584 * F.L) p ∨ F.segBytes p
 
 /-- What the count pass hands its tasks: the environment's chain (`data` to `e`, `e` to the
-closure's reference `r` to the `Vec` at `cv` of the `K` segments' count arrays, its buffer `sp`;
+closure's reference `r` to its reference `cv` to the `Vec` at `vp` of the `K` segments' count
+arrays, its buffer `sp`;
 `e + 8` to the chunk view `v` of the run's `P` counts at `tot`, `4096` per chunk), and the arrays
 `seg`. -/
 structure CountsLayout where
@@ -93,6 +97,7 @@ structure CountsLayout where
   e : BitVec 64
   r : BitVec 64
   cv : BitVec 64
+  vp : BitVec 64
   sp : BitVec 64
   v : BitVec 64
   tot : BitVec 64
@@ -104,9 +109,10 @@ structure CountsLayout where
 structure FinishCountsEnvAt (C : CountsLayout) (d : DataMem) : Prop where
   data : WordAt d C.data 8 C.e.toNat
   ref : WordAt d C.e 8 C.r.toNat
-  vec : WordAt d C.r 8 C.cv.toNat
-  buf : WordAt d (C.cv + 8#64) 8 C.sp.toNat
-  len : WordAt d (C.cv + 16#64) 8 C.K
+  ref2 : WordAt d C.r 8 C.cv.toNat
+  vec : WordAt d C.cv 8 C.vp.toNat
+  buf : WordAt d (C.vp + 8#64) 8 C.sp.toNat
+  len : WordAt d (C.vp + 16#64) 8 C.K
   seg : ∀ k < C.K, WordAt d (C.sp + BitVec.ofNat 64 (8 * k)) 8 (C.seg k).toNat
   view : WordAt d (C.e + 8#64) 8 C.v.toNat
   tot : WordAt d C.v 8 C.tot.toNat
@@ -115,7 +121,7 @@ structure FinishCountsEnvAt (C : CountsLayout) (d : DataMem) : Prop where
 
 /-- The 8-byte words the count pass's trampoline reads. -/
 def CountsLayout.words (C : CountsLayout) (a : BitVec 64) : Prop :=
-  a = C.data ∨ a = C.e ∨ a = C.r ∨ a = C.cv + 8#64 ∨ a = C.cv + 16#64 ∨
+  a = C.data ∨ a = C.e ∨ a = C.r ∨ a = C.cv ∨ a = C.vp + 8#64 ∨ a = C.vp + 16#64 ∨
     (∃ k < C.K, a = C.sp + BitVec.ofNat 64 (8 * k)) ∨ a = C.e + 8#64 ∨ a = C.v ∨
     a = C.v + 8#64 ∨ a = C.v + 16#64
 
@@ -283,11 +289,19 @@ theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (Bi
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
 
-/-- The fixups' invariant: the environment in place; the segments' words mapped and apart from what
+/-- Segment `k`'s output: `584·k` past the outputs' base. -/
+def FixupsLayout.out (F : FixupsLayout) (k : Nat) : BitVec 64 := F.base + BitVec.ofNat 64 (584 * k)
+
+/-- The fixups' invariant: the environment in place; each segment's output holding a segment's
+fixups and overlay of which `fx k` is each fixup's count's address and delta (`SegFixupsAt`), the
+bytes the trampoline reads for it among `F.Reads`; the segments' words mapped and apart from what
 the trampoline reads. -/
 structure FixupsInv (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (d : DataMem) :
     Prop where
   env : FinishFixupsEnvAt F d
+  segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr,
+    SegFixupsAt d (F.out k) s fp ctrl t cp nch addr (fx k) ∧
+      ∀ p, SegFixupsReads (F.out k) fp ctrl s.fixups.size t.mask cp nch p → F.Reads p
   mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
 
@@ -301,10 +315,6 @@ theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + 
     WordAt d' a 8 v :=
   h.of_agree fun i hi ↦ hag _ (hR i hi)
 
-theorem inRange_add_ofNat (a : BitVec 64) {i n : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
-    InRange a n (a + BitVec.ofNat 64 i) := by
-  simp only [InRange]; rw [toNat_add_ofNat_sub a (by omega)]; exact hi
-
 /-- **The fixups' invariant reads no segment's word.** -/
 theorem fixupsInv_frame (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
     InvFrame (FixupsInv fx F) (fixupsW fx F.w F.L) := by
@@ -315,6 +325,9 @@ theorem fixupsInv_frame (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout
     exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.view,
       hw (.inr (.inr (.inl rfl))) h.env.base, hw (.inr (.inr (.inr (.inl rfl)))) h.env.width,
       hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
+      fun k hk' ↦ by
+        obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
+        exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
       fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart⟩
   · rintro ⟨e, -, -, he, hr⟩
     exact h.apart p hp e he hr
@@ -515,28 +528,49 @@ structure CountsInv (C : CountsLayout) (d : DataMem) : Prop where
   mapped : ∀ j < C.P, ∀ q < C.K + 1, Mapped d (countAddr C.tot C.seg j q) 4
   apart : ∀ p, C.Reads p → ∀ j < C.P, ¬ slotReg C.tot C.seg C.K j p
 
+/-- The count pass's words do not wrap around: the environment's word at `data`, the closure's two
+words at `e`, the references at `r` and `cv`, the `Vec`'s buffer and length, the view's three
+words, the segments' arrays' addresses, the run's counts and each count. -/
+structure CountsNoWrap (C : CountsLayout) : Prop where
+  data : C.data.toNat + 8 ≤ 2 ^ 64
+  e : C.e.toNat + 16 ≤ 2 ^ 64
+  r : C.r.toNat + 8 ≤ 2 ^ 64
+  cv : C.cv.toNat + 8 ≤ 2 ^ 64
+  vec : (C.vp + 8#64).toNat + 16 ≤ 2 ^ 64
+  view : C.v.toNat + 24 ≤ 2 ^ 64
+  sp : C.sp.toNat + 8 * C.K < 2 ^ 64
+  tot : C.tot.toNat + 4 * C.P < 2 ^ 64
+  count : ∀ j < C.P, ∀ q < C.K + 1, (countAddr C.tot C.seg j q).toNat + 4 ≤ 2 ^ 64
+
 /-- The count pass's bytes, which the trampoline's stack must not hold: its words and the
 counts. -/
 def CountsLayout.J (C : CountsLayout) (p : BitVec 64) : Prop :=
   C.Reads p ∨ ∃ j < C.P, slotReg C.tot C.seg C.K j p
 
+/-- The count pass's invariant survives a change of memory that keeps what the trampoline reads
+and keeps mapped memory mapped. -/
+theorem CountsInv.of_reads {C : CountsLayout} {d d' : DataMem} (h : CountsInv C d) (hk : Kept d d')
+    (hag : ∀ p, C.Reads p → d'.get? p = d.get? p) : CountsInv C d' := by
+  have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+    reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+  exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
+    hw (.inr (.inr (.inl rfl))) h.env.ref2, hw (.inr (.inr (.inr (.inl rfl)))) h.env.vec,
+    hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.buf,
+    hw (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h.env.len,
+    fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩))))))) (h.env.seg k hk),
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.view,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.tot,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))))) h.env.width,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl)))))))))) h.env.count⟩,
+    fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
+
 /-- **The count pass's invariant reads no count.** -/
 theorem countsInv_frame (C : CountsLayout) :
     InvFrame (CountsInv C) (countsW C.tot C.seg C.K C.P) := by
-  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
-  · have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
-      reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
-    refine ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
-      hw (.inr (.inr (.inl rfl))) h.env.vec, hw (.inr (.inr (.inr (.inl rfl)))) h.env.buf,
-      hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.len,
-      fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩)))))) (h.env.seg k hk),
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) h.env.view,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.tot,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.width,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl))))))))) h.env.count⟩,
-      fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
-  · rintro ⟨e, -, -, he, hr⟩
-    exact h.apart p hp e he hr
+  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ h.of_reads hk hag)
+    (fun d h t _ p hp ↦ ?_)
+  rintro ⟨e, -, -, he, hr⟩
+  exact h.apart p hp e he hr
 
 /-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
 `CountsInv` and the job's bytes `CountsLayout.J`. -/
