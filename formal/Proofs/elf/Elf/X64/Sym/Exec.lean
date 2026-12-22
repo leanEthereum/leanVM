@@ -1067,6 +1067,10 @@ def ternSym (imm : BitVec 8) (a b c : Sym) : Sym :=
 `base &&& (n - 1)` are below `1`. -/
 def alignFact (r n : Nat) : Sym × Nat := (.bin .and .W64 (.ptr r 0) (.lit (n - 1)), 1)
 
+/-- The bound that says that offset `o` of region `r` is a multiple of `n`, a power of two: for a
+region whose base is aligned only up to an offset (a frame below a return address). -/
+def alignFactAt (r o n : Nat) : Sym × Nat := (.bin .and .W64 (.ptr r o) (.lit (n - 1)), 1)
+
 /-- Whether a vector register is one of the sixteen `VZEROUPPER` clears. -/
 def _root_.RegMm.low16 : RegMm → Bool
   | .mm0 | .mm1 | .mm2 | .mm3 | .mm4 | .mm5 | .mm6 | .mm7
@@ -1100,10 +1104,11 @@ def storeV (S : SState) (a : Sym) : List Sym → Option SState
 
 /-- Whether an access of `n` bytes at `a`, `n` a power of two, is `n`-aligned: it is at an offset
 that is a multiple of `n` in a region whose base is a multiple of `n` by a bound a proof adds
-(`alignFact`, `Match.withBound`). -/
+(`alignFact`, `Match.withBound`), or at an offset a bound says is aligned (`alignFactAt`). -/
 def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
   match S.access a n with
-  | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds)
+  | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds) ||
+    decide (alignFactAt r o n ∈ S.bounds)
   | none => false
 
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
