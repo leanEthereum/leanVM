@@ -641,6 +641,23 @@ theorem tablesAt_append [Kraken.Labels] {m : MachineData} {n : Nat} {ts ts' : Li
     (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
   fun t ht ↦ (List.mem_append.mp ht).elim (h t) (h' t)
 
+/-- The tables' regions are data memory where the tables hold. -/
+theorem mapped_tables [Kraken.Labels] {m : MachineData} {n : Nat} {ts : List (Label × List UInt8)}
+    (h : TablesAt m n ts) : ∀ r ∈ tableRegions ts, Mapped m.dmem r.1 r.2 := by
+  intro r hr
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  exact (h t ht).2.1.1
+
+/-- The round constants' bytes are data memory where they hold. -/
+theorem mapped_rc [Kraken.Labels] {d : DataMem} (h : TranscriptTier.RcAt d) :
+    Mapped d TranscriptTier.rcAddr TranscriptTier.rcSize := fun i hi ↦ by
+  rw [h i (by rw [← rcW_eq, length_rcW]; exact hi)]; rfl
+
+/-- Regions of two lists, each data memory, are. -/
+theorem mapped_regions_append {d : DataMem} {xs ys : List (BitVec 64 × Nat)}
+    (hx : ∀ r ∈ xs, Mapped d r.1 r.2) (hy : ∀ r ∈ ys, Mapped d r.1 r.2) : ∀ r ∈ xs ++ ys, Mapped d r.1 r.2 :=
+  fun r hr ↦ (List.mem_append.mp hr).elim (hx r) (hy r)
+
 /-- `FROBENIUS` at `0x81000`, its bytes the stored ones by definition (`hold`), not decided. -/
 theorem frobeniusAt (m : MachineData) (hm : m.dmem = dm) (n : Nat) (hs : OffStackD m n 0x81000 6144) :
     TablesAt m n frobeniusTables := by
@@ -658,6 +675,25 @@ theorem rcAt_dm : TranscriptTier.RcAt dm := by
   unfold TranscriptTier.RcAt
   rw [ha, ← rcW_eq]
   exact hold 106 (by decide)
+
+/-- `GLOBAL_PANIC_COUNT`, at `0`, is data memory. -/
+theorem mapped_panic : ∀ r ∈ [(TranscriptTier.panicCountAddr, 8)], Mapped dm r.1 r.2 := by
+  intro r hr
+  rw [List.mem_singleton] at hr
+  subst hr
+  rw [show TranscriptTier.panicCountAddr = (0 : BitVec 64) by decide]
+  exact mapped_of (hold 69 (by decide)) 8 (by decide)
+
+/-- `GLOBAL_PANIC_COUNT` and the round constants are data memory. -/
+theorem mapped_panicRc :
+    ∀ r ∈ [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)],
+      Mapped dm r.1 r.2 := by
+  intro r hr
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact mapped_panic _ (List.mem_singleton_self _)
+  · rw [List.mem_singleton] at hr
+    subst hr
+    exact mapped_rc rcAt_dm
 
 /-! ## `twiddle` -/
 
@@ -739,12 +775,14 @@ theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (ho
   rw [PanicFree, hp]
   exact ⟨hoff, hap⟩
 
-/-- Regions apart from the pool and its one worker (not started: no parker word) are none of the runtime's or the
-pool's. -/
+/-- Regions of data memory apart from the pool and its one worker (not started: no parker word) are none of the
+runtime's or the pool's. -/
 theorem rodataSafe (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σ 0x4000 0x5000 1 dm rs := by
-  intro r hr i hi
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
+    RodataSafe σ 0x4000 0x5000 1 dm rs := by
+  intro r hr
+  refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
@@ -836,8 +874,9 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
     TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
+  have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
+    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, ht,
     vtablesAt_transform, nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
@@ -852,7 +891,8 @@ theorem transform_pre :
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
       noWrap_of (by decide)⟩,
-    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide),
+    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_,
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
     sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
     fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
@@ -910,12 +950,13 @@ theorem rowsRegions_ro : rowsRegions sRo (zs 1).length [0].length nttEv nttTb 1 
 
 /-- **`rows`' preconditions hold**, on a codeword kept as nothing, at position `0`. -/
 theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1) [0] sRo := by
+  have ht : TablesAt sRo 0 runLayersTables := tablesAt_of sRo rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)), poolReady, nttEv, nttTb,
     nttAt_dm, codewordAt_ro, rfl, ⟨noWrap_of (by decide), hold 47 (by decide)⟩,
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
-    mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ _ (by decide),
-    vtablesAt_rows, rodataSafe _ (by decide), ?_, ?_, ?_,
+    mapped_at (hold 38 (by decide)) 8 8 (by decide), ht,
+    vtablesAt_rows, rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic), ?_, ?_, ?_,
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
@@ -979,16 +1020,18 @@ def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
+  have ht : TablesAt sC 0 commitTables :=
+    tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
+      (tablesAt_of sC rfl _ _ (by decide))
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sC 49 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (by decide),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
-    tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
-      (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, rcAt_dm,
+    ht, vtablesAt_commit, rcAt_dm,
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
-    rodataSafe _ (by decide)⟩
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panicRc)⟩
   · exact regions_of _ _ _ (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)
@@ -1014,12 +1057,13 @@ def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
+  have ht : TablesAt sO 0 oodTables := tablesAt_of sO rfl _ _ (by decide)
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sO 56 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (by decide),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
+    ht, vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
       usizeAt_of (hold 60 (by decide)) (by decide), by decide, by decide, by decide, noWrap_of (by decide),
@@ -1029,7 +1073,7 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x610
     fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
     scratchPre _ (by decide),
     panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafe _ (by decide)⟩
+    rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panicRc)⟩
 
 /-! ## `standard` -/
 
