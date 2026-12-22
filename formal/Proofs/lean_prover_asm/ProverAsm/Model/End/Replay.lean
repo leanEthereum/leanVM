@@ -16,7 +16,7 @@ clash with `lean_vm`'s.
 
 namespace ProverAsm.Model.End
 
-open LeanVM LeanVM.Semantics LeanVM.Prover LeanVM.Extraction
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Extraction LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -41,6 +41,15 @@ structure ReplayFacts (prog : LeanIsaProgram) (input : PublicInput) (t : Executi
   size : steps.size ≤ 2 ^ 30
   rows : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).tabs.toList.map
     (·.size) = countsOf steps
+
+/-- **The stack of the execution's sizes fits** (the machine-code side's, from `prove_execution`
+returning bytes: its `mu` at most `maxLogStack`, `MuIsStackLog` making it this log-size,
+`stackFits_of_mu`): on the replay's steps, the layout `buildLayout` makes of the execution's sizes
+has a stack of log-size at most `maxLogStack`. -/
+def StackFits (prog : LeanIsaProgram) (t : Execution prog) : Prop :=
+  ∀ steps, runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps →
+    (placementsOf (columnKappas t.logMemorySize prog.logSize (heightsOf (countsOf steps)))).2.1 ≤
+      Whir.maxLogStack
 
 end
 

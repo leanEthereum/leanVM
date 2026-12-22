@@ -116,6 +116,19 @@ theorem witness?_isSome_iff_fits {C : Callees T} {program : T.Program} {exec : O
   rw [witness?_isSome_iff hlog R.boundary R.replay R.size R.rows, LayoutFits, hmu]
   rfl
 
+/-- **The stack fits where the run's does**: with `mu` the statement's stack log-size
+(`MuIsStackLog`), a run whose stack fits (`LayoutFits`, every run `prove_execution` makes bytes of)
+gives `StackFits`. -/
+theorem stackFits_of_mu {C : Callees T} {program : T.Program} {exec : Orch.Execution T}
+    {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} (R : ReplayFacts prog input t)
+    (hmu : MuIsStackLog C program exec prog t R.steps) (hfit : LayoutFits C program exec) :
+    StackFits prog t := by
+  intro steps hs
+  rw [R.replay] at hs
+  cases hs
+  rw [LayoutFits, hmu] at hfit
+  exact hfit
+
 /-- `cpu::prove`'s model fails with an invalid rate, an executor's fault, or `prove_execution`'s
 error on the run. -/
 theorem prove_error {C : Callees T} {program : T.Program} {hints : T.Hints} {pi : E × E} {ρ : Nat}
