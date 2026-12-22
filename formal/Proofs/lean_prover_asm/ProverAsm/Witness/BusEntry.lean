@@ -263,7 +263,7 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
 def σE : RtState := ⟨fun _ ↦ False, (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
 
 theorem rtPreE (m : MachineData) (h : StackOk m 0) : RtPre rt 0 σE m :=
-  ⟨h, trivial, fun _ _ _ _ h ↦ h, fun _ _ h ↦ h⟩
+  ⟨h, trivial, ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide⟩, fun _ _ h ↦ h⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
     (hd : m.dmem = dmE) (hl : 8 ≤ entsE[i].2.2.length) (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64) : StackOk m 0 := by
@@ -276,10 +276,24 @@ theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r �
     Regions σE m 0 rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h⟩, h2⟩
 
+/-- The scratch: its cell at `sc`, its lines empty. -/
+theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
+  intro i hi
+  obtain rfl : i = 0 := by omega
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij⟩
+  rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
+  exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨mapped_of (holdE 12 (by decide)) 8 (by decide), (word0E 12 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨0, ⟨mapped_of (holdE 13 (by decide)) 8 (by decide), (word0E 13 (by decide) 8 (by decide)).trans (by decide)⟩,
+      le_refl _⟩,
+    ⟨0, ⟨mapped_of (holdE 14 (by decide)) 1 (by decide), (word0E 14 (by decide) 1 (by decide)).trans (by decide)⟩,
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyE : PoolReady 1 0x4000 0x5000 0x6000 dmE := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, 0, mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩
+theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdE 7 (by decide)) 8 (by decide),
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchE⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
@@ -298,29 +312,28 @@ theorem poolReadyE : PoolReady 1 0x4000 0x5000 0x6000 dmE := by
       ⟨mapped_at (holdE 5 (by decide)) 552 8 (by decide), (wordE 5 (by decide) 552 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (holdE 5 (by decide)) 576 8 (by decide), (wordE 5 (by decide) 576 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (holdE 5 (by decide)) 584 8 (by decide), (wordE 5 (by decide) 584 8 (by decide)).trans (by decide)⟩,
-      hw, noWrap_of (by decide), ?_⟩
-    rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
-    · exact mapped_inRange hp hq
-    · exact mapped_inRange hw hq
-    · obtain rfl : i = 0 := by omega
-      have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
-      exact absurd this (by decide)
+      hw, noWrap_of (by decide), ?_, ?_⟩
+    · rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
+      · exact mapped_inRange hp hq
+      · exact mapped_inRange hw hq
+      · obtain rfl : i = 0 := by omega
+        have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
+        exact absurd this (by decide)
+    · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
+      exact wordAtE 8 (by decide) rfl rfl (by decide)
 
-/-- The scratch: its cell at `sc`, its lines empty. -/
+/-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))
-    (h : ∀ r ∈ scratchRegions sc line, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
-      (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre σE sc line rs dmE :=
-  ⟨⟨usizeAt_of (holdE 10 (by decide)) (by decide), usizeAt_of (holdE 11 (by decide)) (by decide),
-    usizeAt_of (holdE 12 (by decide)) (by decide), ⟨0, usizeAt_of (holdE 13 (by decide)) (by decide), le_refl _⟩,
-    ⟨0, holdE 14 (by decide), Or.inl rfl⟩, by decide, noWrap_of (by decide),
-    fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun h ↦ absurd h (Nat.lt_irrefl 0), regionsApart_of _ _ h⟩
+    (h : ∀ r ∈ scr.regions 1, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
+      (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scr rs :=
+  regionsApart_of _ _ h
 
-/-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0x3800`, is zero. -/
-theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dmE)
+/-- `GLOBAL_PANIC_COUNT`, at `0x3800`, is apart from the stack and the regions `rs`. -/
+theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat))
     (hoff : OffStack m 0 0x3800 8) (hap : RegionsApart [(0x3800, 8)] rs) : PanicFree 0 rs m := by
   have hp : TranscriptTier.panicCountAddr = (0x3800 : BitVec 64) := by decide
-  rw [PanicFree, TranscriptTier.NoPanics, hp, hd]
-  exact ⟨⟨0, wordAtE 8 (by decide) rfl rfl (by decide), rfl⟩, hoff, hap⟩
+  rw [PanicFree, hp]
+  exact ⟨hoff, hap⟩
 
 /-- Regions apart from the pool and its one worker (not started: no parker word) are none of the runtime's or the
 pool's. -/
@@ -401,11 +414,11 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
       ⟨noWrap_of (by decide), holdE 54 (by decide)⟩ (hr 2 (by decide))
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
-theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 sc line aP sP := by
+theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
   refine ⟨rfl, rtPreE _ (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
-    panicFreeE _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
+    panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
@@ -458,12 +471,12 @@ theorem tallAt : TableInputAt dmE (off inA (tableInputBytes * 0)) (tbufs 0) tall
 
 /-- **`table_sumcheck::prove`'s precondition holds**, on the six tables at a point of four coordinates and one
 thread. -/
-theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 sc line aT sT := by
+theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
   refine ⟨rfl, rtPreE _ (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
-    panicFreeE _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
+    panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt

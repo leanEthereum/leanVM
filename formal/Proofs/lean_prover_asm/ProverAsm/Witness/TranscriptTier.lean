@@ -311,7 +311,7 @@ theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rs
 
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
-  ⟨stackOk_dm m hd hr hn, trivial, (fun _ hb ↦ by simp [σ1] at hb), fun _ _ h ↦ h⟩
+  ⟨stackOk_dm m hd hr hn, trivial, ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1]⟩, fun _ _ h ↦ h⟩
 
 theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by
@@ -573,7 +573,10 @@ theorem poolAt : PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) 2 (dmT 1) 
     mapped_of hp (by rw [hl]; decide), by unfold NoWrap; decide, z 536 5 (by decide), z 544 5 (by decide),
     z 552 8 (by decide), wordAt_slice hp 576 (w := UInt64.ofNat wpA) (by omega) (by decide +kernel),
     wordAt_slice hp 584 (w := 2) (by omega) (by decide +kernel),
-    mapped_of workersHeld (by decide +kernel), by unfold NoWrap; decide, fun q hq ↦ ?_⟩
+    mapped_of workersHeld (by decide +kernel), by unfold NoWrap; decide, fun q hq ↦ ?_, ?_⟩
+  swap
+  · show WordAt (dmT 1) panicCountAddr 8 0
+    rw [panic_eq]; exact wordIdx 12 rfl rfl
   rcases hq with hq | hq | ⟨i, hi, -, hq⟩
   · exact isSome_of_mapped (mapped_of hp (by rw [hl]; decide)) hq
   · exact isSome_of_mapped (mapped_of workersHeld (by decide +kernel)) hq
