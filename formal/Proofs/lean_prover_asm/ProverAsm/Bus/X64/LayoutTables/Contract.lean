@@ -299,6 +299,11 @@ def pairLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes4
 def formsGrowOneLabel : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtCs2L9M1WNSt1a_8verifier6layout4FormEE8grow_oneB16_"
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- `Flushes::pair(&mut self, push, pull)`'s precondition, with `S` bytes of stack and the runtime at `σ`: the
 direction flag clear; RDI a `Flushes` whose `push` (offset 0) has buffer `bP` and `lP` elements and whose `pull`
 (offset 24) has buffer `bL` and `lL`, each buffer's block (`24 · cap` bytes) below `2^63` bytes and live; RSI and
@@ -333,6 +338,11 @@ def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat)
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     NotOwned σ' [(a, 48)] ∧ m'.df = false
+
+end
+
+section
+variable [Host]
 
 /-- **`Flushes::pair`'s contract**: a failed allocation in `grow_one` ends at a stop entry. -/
 def PairSpec (rt : Runtime) (S : Nat) : Prop :=
