@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.CapNode
+public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
@@ -28,9 +29,9 @@ leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 * `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
   (`pcs_cap_node`), and an unflagged one has its children's flags zero;
 * **`pcs_cap_sound`**: every node below `nodes` passes `CapStep`, and the root is flagged;
-* `capNodeAt`, `capFlagAt`: the cap's nodes and flags read off memory, and
-  **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: they satisfy `CapHeap`, so `CapHeap.capOk` gives
-  `LeanPcs.CapOk` of them.
+* `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: the
+  cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
+  so `CapHeap.capOk` gives `LeanPcs.CapOk` of them.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -214,16 +215,12 @@ theorem memRead_mul_gen_pow (rd : Reader) (p : E) (j k : ℕ) :
   rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc]
   simp only [Parameters.addressOfIndex, pow_add]
 
-/-- **The cap's node `x`**, read off its three cells at `cap`. -/
-def capNodeAt (rd : Reader) (cap : E) (x : ℕ) : Digest320 :=
-  nodeOfCells (memRead rd cap (3 * x)) (memRead rd cap (3 * x + 1)) (memRead rd cap (3 * x + 2))
-
 /-- **The cap's node `x` is flagged**: its flag's cell at `flags` holds a nonzero word. -/
 def capFlagAt (rd : Reader) (flags : E) (x : ℕ) : Prop := ∃ f, LoadHolds rd flags x f ∧ f ≠ 0
 
 /-- A node that lies at the cap's cells of `x` is the cap's node `x`. -/
-theorem capNodeAt_of_nodeAt {rd : Reader} {cap : E} {x : ℕ} {d : Digest320}
-    (h : NodeAt rd (cap * gen ^ (3 * x)) d) : capNodeAt rd cap x = d := by
+theorem capNode_of_nodeAt {rd : Reader} {cap : E} {x : ℕ} {d : Digest320}
+    (h : NodeAt rd (cap * gen ^ (3 * x)) d) : capNode rd cap x = d := by
   rw [← NodeAt.nodeOfCells h, memRead_mul_gen_pow, memRead_mul_gen_pow, memRead_mul_gen_pow]
   rfl
 
@@ -231,7 +228,7 @@ theorem capNodeAt_of_nodeAt {rd : Reader} {cap : E} {x : ℕ} {d : Digest320}
 least one level. -/
 theorem capHeap_of_steps {rd : Reader} {cap flags : E} {cd : ℕ} (hcd : 1 ≤ cd)
     (h1 : LoadHolds rd flags 1 1) (hs : ∀ x, 1 ≤ x → x < 2 ^ cd → CapStep rd cap flags x) :
-    CapHeap rd cap flags cd (capNodeAt rd cap) (capFlagAt rd flags) := by
+    CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags) := by
   have hash : ∀ x, 1 ≤ x → x < 2 ^ cd → capFlagAt rd flags x → ∃ l r : Digest320,
       NodeAt rd (cap * gen ^ (3 * (2 * x))) l ∧ NodeAt rd (cap * gen ^ (3 * (2 * x + 1))) r ∧
       NodeAt rd (cap * gen ^ (3 * x)) (treeHash (digestBytes l ++ digestBytes r)) :=
@@ -248,11 +245,11 @@ theorem capHeap_of_steps {rd : Reader} {cap flags : E} {cd : ℕ} (hcd : 1 ≤ c
   refine ⟨⟨1, h1, one_ne_zero⟩, fun x hx1 hx2 hfl ↦ ?_, idle, fun x hx1 hx2 hfl ↦ ?_,
     fun x _ _ f hf ↦ ⟨fun ⟨f', hf', hne⟩ ↦ loadHolds_unique hf' hf ▸ hne, fun hne ↦ ⟨f, hf, hne⟩⟩⟩
   · obtain ⟨l, r, hl, hr, hn⟩ := hash x hx1 hx2 hfl
-    rw [capNodeAt_of_nodeAt hn, capNodeAt_of_nodeAt hl, capNodeAt_of_nodeAt hr]
+    rw [capNode_of_nodeAt hn, capNode_of_nodeAt hl, capNode_of_nodeAt hr]
   · rcases Nat.lt_or_ge x 2 with hx | hx
     · obtain rfl : x = 1 := by omega
       obtain ⟨l, r, -, -, hn⟩ := hash 1 le_rfl (Nat.one_lt_two_pow (by omega)) hfl
-      rwa [capNodeAt_of_nodeAt hn]
+      rwa [capNode_of_nodeAt hn]
     · -- a flagged node below the root has a flagged parent, which hashes it
       have hp1 : 1 ≤ x / 2 := by omega
       have hp2 : x / 2 < 2 ^ cd := by rw [pow_succ] at hx2; omega
@@ -265,16 +262,16 @@ theorem capHeap_of_steps {rd : Reader} {cap flags : E} {cd : ℕ} (hcd : 1 ≤ c
       obtain ⟨l, r, hl, hr, -⟩ := hash _ hp1 hp2 hpf
       rcases Nat.mod_two_eq_zero_or_one x with h | h
       · rw [show 2 * (x / 2) = x by omega] at hl
-        rwa [capNodeAt_of_nodeAt hl]
+        rwa [capNode_of_nodeAt hl]
       · rw [show 2 * (x / 2) + 1 = x by omega] at hr
-        rwa [capNodeAt_of_nodeAt hr]
+        rwa [capNode_of_nodeAt hr]
 
 /-- **`pcs_cap` on a cap of `cd` levels gives `CapHeap`** of the nodes and flags read off
 memory. -/
 theorem pcs_cap_capHeap {rd : Reader} {cap flags : E} {rets : List E} {cd : ℕ} (hcd : 1 ≤ cd)
     (hlt : 2 ^ cd < ordG)
     (h : coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ 2 ^ cd] rets) :
-    rets = [] ∧ CapHeap rd cap flags cd (capNodeAt rd cap) (capFlagAt rd flags) := by
+    rets = [] ∧ CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags) := by
   obtain ⟨hr, h1, hs⟩ := pcs_cap_sound hlt rfl h
   exact ⟨hr, capHeap_of_steps hcd h1 hs⟩
 
