@@ -21,17 +21,24 @@ against the model's `Callees.executeWith` and `Orch.proveExecution`:
   seed; the run's and the lanes' blocks go back to the runtime.
 
 How a run and the lanes sit in memory is open (`ExecRepr`), as the program's is (`ProgramRepr`):
-an instance comes with `execute_with`'s proof (ExecOnce2, B2.1).
+an instance comes with `execute_with`'s proof (ExecOnce2, B2.1). Each callee writes the caller's
+slots it is given and does not keep them (`SlotsKept`). `ProveExecutionSpec` is what B2.7's proof of
+`prove_execution` (lane A's fragments and lane B's glue) concludes.
 -/
 
-namespace ProverX64V3Clmul.Shim
+namespace ProverAsm.Contract.Prove
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol.Verifier LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Extraction
 
 @[expose] public section
+
+/-- The caller's slots `L` are not the runtime's in `σ'`: a callee that writes them (its gift
+`G`) does not keep them. -/
+def SlotsKept (σ' : RtState) (L : List (BitVec 64 × Nat)) : Prop :=
+  ∀ q ∈ L, ∀ i < q.2, ¬ σ'.own (q.1 + BitVec.ofNat 64 i)
 
 /-- `execute::execute_with`. -/
 def executeWithLabel : Label :=
@@ -89,7 +96,7 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTyp
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
-    KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
+    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, XR.vecAt m'.dmem v run.2 kbl ∧ Owned σ m σ' (ebl ++ kbl) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
@@ -146,6 +153,7 @@ def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
   let res := reg m .rdi
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (reg m .rdx) 296 p ∨
       InRange (reg m .rcx) 24 p ∨ ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) m m' ∧ m'.df = false ∧
+    SlotsKept σ' [(res, 296), (reg m .rdx, 296), (reg m .rcx, 24)] ∧
     (∀ b ∈ σ.live, b ∉ ebl ++ kbl → b ∈ σ'.live) ∧
     ∃ rbl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem res) m'.dmem
@@ -161,4 +169,4 @@ def ProveExecutionSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
 
 end
 
-end ProverX64V3Clmul.Shim
+end ProverAsm.Contract.Prove
