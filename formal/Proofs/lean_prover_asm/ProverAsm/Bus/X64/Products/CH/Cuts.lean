@@ -22,11 +22,13 @@ invariants'. Inside: `CH.kid t` (2694, 2718, 2742), tree `t`'s children (own reg
 ghost `195 + t`); the returns of the twelve `add_scalar` calls (`CH.asRets`), of the two `duplex`
 calls (2815, 2829); the fold loop's head (`.LBB384_361`, 2848) and exit (2998); `malloc(48)`'s
 return (3000) and its block (3002, own region 1, born, ghost 192); the old point's `free` (3015);
-the twelve `Vec`s' frees (`CH.frees`).
+the twelve `Vec`s' frees (`CH.frees`). Each turn of the fold loop is cut after each of its three
+products' carry-less multiplications (`CH.lp1`, `CH.lp2`, `CH.lp3`) and between the products
+(`CH.lmA`, `CH.lm`), so that no edge's ghost is a product's whole reduction.
 
 Ghosts: 150, 151 the round point's pointer and the new point's length (`ch368`, `ch369`); 151 to
 153 at the frees the new point's pointer, the layer, the point's length; 192 the new point's
-block; 195 to 197 the children.
+block; 195 to 197 the children; 198 to 249 the fold loop's (`CH.turnRegs`, `CH.lp1`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -91,33 +93,52 @@ def turnV : List (RegMm × List Sym) :=
 
 def turnB : List (Sym × Nat) := [(v 198, 29), (v 199, 3)]
 
+/-- A cut in the fold loop's turn: `regs` and the turn's registers, the challenges' forms and
+`vr`; the turn's tree's children (own region 1, ghost 200, read-only) when `kid`. -/
+def turnCut (i : Nat) (regs : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (kid : Bool := false) :
+    Cut2 :=
+  let c := if kid then cutC i ((.rdi, .ptr (own 1) 0) :: regs ++ turnRegs) [(200, 96)] [own 1]
+    else cutC i (regs ++ turnRegs)
+  { c with vregs := turnV ++ vr, bounds := c.bounds ++ turnB }
+
+/-- XMM register `r`'s lanes, ghosts `g` and `g + 1`. -/
+def vg (r : RegMm) (g : Nat) : RegMm × List Sym := (r, [v g, v (g + 1)])
+
 /-- The fold loop's head (`.LBB384_361`, 2848). -/
-def lh : Cut2 := let c := cutC 2848 turnRegs; { c with vregs := turnV, bounds := c.bounds ++ turnB }
+def lh : Cut2 := turnCut 2848 [] []
 
 /-- The turn's tree's children (2853): RDI their pointer, own region 1 (ghost 200). -/
-def lk : Cut2 :=
-  let c := cutC 2853 ((.rdi, .ptr (own 1) 0) :: turnRegs) [(200, 96)] [own 1]
-  { c with vregs := turnV, bounds := c.bounds ++ turnB }
+def lk : Cut2 := turnCut 2853 [] [] true
 
-/-- The turn's middle (directive 2906, between the first two products): the turn's registers, RDI
-the children (own region 1), RDX the first product's high word (ghost 222), RSI and R9 the second
-pair's words (225, 226), XMM6 the first product (223, 224), XMM7 R9 broadcast, XMM15 the reduction
-table (218, 219). -/
+/-- After the first product's carry-less multiplications (2881), before its reduction: R8 the
+children's third word (ghost 227), RSI and R9 the second pair's words (225, 226), XMM6 their first
+two (228, 229), XMM7 R9 broadcast, XMM8, XMM9, XMM11 the products (230 to 235). -/
+def lp1 : Cut2 :=
+  turnCut 2881 [(.r8, v 227), (.rsi, v 225), (.r9, v 226)]
+    [vg .mm6 228, (.mm7, [v 226, v 226]), vg .mm8 230, vg .mm9 232, vg .mm11 234] true
+
+/-- The turn's middle (directive 2906, between the first two products): RDI the children (own
+region 1), RDX the first product's high word (ghost 222), RSI and R9 the second pair's words (225,
+226), XMM6 the first product (223, 224), XMM7 R9 broadcast, XMM15 the reduction table (218, 219). -/
 def lmA : Cut2 :=
-  let c := cutC 2906 ((.rdi, .ptr (own 1) 0) :: (.rdx, v 222) :: (.rsi, v 225) :: (.r9, v 226) :: turnRegs)
-    [(200, 96)] [own 1]
-  { c with
-    vregs := turnV ++ [(.mm6, [v 223, v 224]), (.mm7, [v 226, v 226]), (.mm15, [v 218, v 219])]
-    bounds := c.bounds ++ turnB }
+  turnCut 2906 [(.rdx, v 222), (.rsi, v 225), (.r9, v 226)]
+    [vg .mm6 223, (.mm7, [v 226, v 226]), vg .mm15 218] true
 
-/-- The turn's last product (`.LBB384_361`'s directive 2950): the turn's registers, XMM6 the sum
-so far (ghosts 214, 215), XMM7 the last factor (216, 217), XMM15 the reduction table (218, 219),
-RDX, R10 the high words (220, 221). The cut keeps the walk's terms small. -/
+/-- After the second product's carry-less multiplications (2924): RDX, RSI as at `lmA`, XMM6 the
+first product, XMM7, XMM8, XMM9, XMM11 the second's terms (236 to 243), XMM15 the table. -/
+def lp2 : Cut2 :=
+  turnCut 2924 [(.rdx, v 222), (.rsi, v 225)]
+    [vg .mm6 223, vg .mm7 236, vg .mm8 238, vg .mm9 240, vg .mm11 242, vg .mm15 218]
+
+/-- The turn's last product (directive 2950): XMM6 the sum so far (ghosts 214, 215), XMM7 the last
+factor (216, 217), XMM15 the reduction table (218, 219), RDX, R10 the high words (220, 221). -/
 def lm : Cut2 :=
-  let c := cutC 2950 ((.rdx, v 220) :: (.r10, v 221) :: turnRegs)
-  { c with
-    vregs := turnV ++ [(.mm6, [v 214, v 215]), (.mm7, [v 216, v 217]), (.mm15, [v 218, v 219])]
-    bounds := c.bounds ++ turnB }
+  turnCut 2950 [(.rdx, v 220), (.r10, v 221)] [vg .mm6 214, vg .mm7 216, vg .mm15 218]
+
+/-- After the last product's carry-less multiplications (2968): RDX the high word, XMM6 the sum,
+XMM7, XMM8, XMM9 the last product's terms (244 to 249), XMM15 the table. -/
+def lp3 : Cut2 :=
+  turnCut 2968 [(.rdx, v 220)] [vg .mm6 214, vg .mm7 244, vg .mm8 246, vg .mm9 248, vg .mm15 218]
 
 /-- The fold loop's exit (2998). -/
 def ex : Cut2 := cutC 2998 []
@@ -125,7 +146,8 @@ def ex : Cut2 := cutC 2998 []
 /-- `CH`'s walks' stops: its cuts, `RL`'s `.LBB384_1034` (8643), `lp` (1435), `res` (1358), the
 panics. -/
 def stops : List Nat :=
-  [2689, 2694, 2718, 2742] ++ asRets ++ [2815, 2829, 2848, 2853, 2906, 2950, 2998, 3000, 3002, 3015, 3028, 3031] ++
+  [2689, 2694, 2718, 2742] ++ asRets ++
+    [2815, 2829, 2848, 2853, 2881, 2906, 2924, 2950, 2968, 2998, 3000, 3002, 3015, 3028, 3031] ++
     frees ++ [8643, 1435, 1358, 8818, 8918, 8927]
 
 end CH
