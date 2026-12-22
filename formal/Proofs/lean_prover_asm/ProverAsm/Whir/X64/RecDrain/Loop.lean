@@ -8,7 +8,8 @@ public import ProverAsm.Whir.X64.RecDrain.Call
 The sums the loops build (`dotPart`: a chunk's first rows, `slotSum`'s steps), the slot's value as
 the registers hold it (`Cur`), and the facts of the cuts past the call: `Cm` (every cut), `Lp`
 (the chunks' loop: the chunk `t`, its multiples, the frame's words), `POh` at the chunks' loop
-head, `Rw` within a chunk (row `j`, the sum so far), `PX` at the slot's write-back.
+head, `Rw` within a chunk (row `j`), `RowB` (the rows' regions), `Acc` (the sum so far), `P8` and
+`P15` at the inner loops' heads, `PX` at the slot's write-back.
 -/
 
 namespace ProverAsm.Whir.X64.RecDrain
@@ -113,6 +114,18 @@ def Acc (x : E) (g : Nat → BitVec 64) : Prop := g 49 = lw2 x ∧ g 50 = lw0 x 
 /-- The rows' regions at row `j` of chunk `t`. -/
 def RowB (g : Nat → BitVec 64) (t j : Nat) : Prop :=
   g 52 = P.pp + BitVec.ofNat 64 (24 * (chunkLo t + j)) ∧ g 53 = P.ep + BitVec.ofNat 64 (24 * (chunkLo t + j))
+
+/-- **In `.LBB677_8`, at row `j` of chunk `t`**: the slot's value `x` in XMM0 and RCX, the chunk's
+sum so far in RDI and XMM2. -/
+def P8 : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => Cm rt σ0 m0 P c g d ∧ ∃ t j x, Lp P c g t ∧ Rw P c g t j ∧ RowB P g t j ∧
+    slotSum P.p P.eq (old m0 P c) c.start t = some x ∧ Cur (some x) g ∧ Acc (dotPart P.p P.eq t j) g
+
+/-- **In `.LBB677_15`, at row `j` of chunk `t`**: no value in the slot, the chunk's sum so far in
+RCX and XMM0. -/
+def P15 : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => Cm rt σ0 m0 P c g d ∧ ∃ t j, Lp P c g t ∧ Rw P c g t j ∧ RowB P g t j ∧
+    slotSum P.p P.eq (old m0 P c) c.start t = none ∧ Acc (dotPart P.p P.eq t j) g
 
 /-- **The slot written back**: the claim's sum `x`, the tag `1`. -/
 def PX : (Nat → BitVec 64) → MachineData → Prop :=

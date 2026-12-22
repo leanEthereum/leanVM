@@ -154,13 +154,6 @@ def pz : Cut2 where
   ro := ro0
   ret := 293
 
-/-- XMM2's lanes as they are: the walk from `oh` zeroes XMM2 (`vpxor`, not the executor's zero
-idiom) before it reads it. -/
-def mm2V : List Sym := (List.range 8).map (Sym.vreg .mm2)
-
-/-- The walk from `oh` starts from its template with XMM2 as it is. -/
-def ohS : SState := { oh.S with vregs := (.mm2, mm2V) :: oh.S.vregs }
-
 /-- The rows' regions: `p`'s row (10, base 52) at `RSI + R9 - 16` (`.LBB677_8`) or `RSI + RDI - 16`
 (`.LBB677_15`), `eq`'s (11, base 53) at `RDX` plus the same. -/
 def rsRow : List (Nat × Nat) := rs0 ++ [(52, 24), (53, 24)]
