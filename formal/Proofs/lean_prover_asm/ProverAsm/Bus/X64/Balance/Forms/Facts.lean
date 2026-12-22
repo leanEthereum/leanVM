@@ -16,8 +16,8 @@ the pushes (the frame and the callees' stacks, `Below`). `X` reads the ghosts be
 which this part keeps.
 
 The blocks this part allocates, `L` (`Blocks`: apart, handed out since the entry, live): a coefficients' block `CoefOk`
-(`24 n` zero bytes, aligned to 8); a finished table `FormOk` (its `BusForm::new(n)`'s nine words at `b + 72 t`); a
-finished side `SideOk` (its forms' block and its six tables).
+(nonnull, `24 n` zero bytes, aligned to 8); a finished table `FormOk` (its `BusForm::new(n)`'s nine words at
+`b + 72 t`); a finished side `SideOk` (its forms' block and its six tables).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Forms
@@ -89,9 +89,9 @@ end
 section
 variable (d : DataMem) (L : List (BitVec 64 × Nat))
 
-/-- **A coefficients' block** of `n` elements, one of `L`: `24 n` zero bytes, aligned to 8. -/
+/-- **A coefficients' block** of `n` elements, one of `L`: nonnull, `24 n` zero bytes, aligned to 8. -/
 def CoefOk (p : BitVec 64) (n : Nat) : Prop :=
-  (p, 24 * n) ∈ L ∧ p.toNat % 8 = 0 ∧ BytesAt d p (List.replicate (24 * n) 0)
+  (p, 24 * n) ∈ L ∧ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ BytesAt d p (List.replicate (24 * n) 0)
 
 /-- **A finished table** `t`'s `BusForm::new(n_t)` at `b + 72 t`, its coefficients at `p`: the coefficients' `Vec`
 (`n_t`, `p`, `n_t`), the products' (`0`, `8`, `0`), the constant's three zero words. -/
