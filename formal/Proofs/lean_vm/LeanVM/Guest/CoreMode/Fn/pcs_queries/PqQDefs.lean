@@ -1,0 +1,71 @@
+/-
+  LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
+
+  A leanPCS level at the instances of `pcs_queries`, of its loop and of `pcs_path` (`PqQ`), what their semantic
+  contracts' obligations and their own families rest on: the statement.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
+public import LeanVM.Guest.B1.Pcs.PathTies
+public import LeanVM.Guest.B1.Pcs.PathT
+public import LeanVM.Guest.B1.Pcs.QueriesT
+
+/-!
+# A leanPCS level at its paths' instances
+
+* `PqRecs`: a level's records and tables, as `pcs_queries` is handed them.
+* `PqPre`: `PqRecs` at an instance of `pcs_queries`, owed by its callers (`pcs_tree`, from the level's positions
+  and `main`'s tables).
+* `PqQ`: at an instance of `pcs_queries`, the level with its marks distinct and covering its queries; at a loop
+  iteration, the level, its marks distinct, and the records of the paths walked so far (`WalkRecs`, the invariant of
+  the function's soundness proof); at an instance of `pcs_path`, what it starts from (`PathPre`).
+-/
+
+namespace LeanVM.Guest.EndExec
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Guest.B1.Pcs
+open LeanVM.Protocol.Verifier (gen)
+open LeanPcs (Walked)
+
+@[expose] public section
+
+/-- **A level's records and tables**, of `n` queries on paths of `w` windows below a cap of depth `cd`: the records
+decode their positions (`QueryRecsOk`), and the split tables are at `tabs`. -/
+def PqRecs (rd : Reader) (w : ℕ) (queries tabs : E) (n cd : ℕ) : Prop :=
+  n < 2 ^ 32 ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ QueryRecsOk rd queries n (qw * w + cd) cd ∧ SplitTabs rd tabs
+
+/-- **The level at an instance of `pcs_queries`**, at the base `base` and `w` windows: `n_g = g^n`, and the level's
+records and tables at its parameters. -/
+def PqPre (r : Ref) (J : Inst) : Prop :=
+  ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ base ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → f = pqName base w →
+    ∃ n cd, σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd
+
+/-- **The level at an instance of `pcs_queries`, of its loop or of `pcs_path`**, at `w` windows.
+
+* `pcs_queries`: the level, no two of its queries holding one mark (`MarksInj`), each holding a path's mark
+  (`MarksCover`).
+* A loop iteration, the `j`-th of `n`: the level, the last query's word, its marks distinct, the record before the
+  first with the windows pointer `0`, and the records of the `j` paths walked so far (`WalkRecs`), each in the tree.
+* `pcs_path` at the tie `c`: what it starts from (`PathPre`). -/
+def PqQ (r : Ref) (J : Inst) : Prop :=
+  ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ w, 1 ≤ w → w ≤ 4 →
+    (∀ base ≤ 1, f = pqName base w → ∃ n cd, σ pqmN = gen ^ n ∧
+      PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧ MarksInj r.img.read (σ pqmQueries) n ∧
+      MarksCover r.img.read (σ pqmQueries) 0 n) ∧
+    (∀ base ≤ 1, f = pqLoopName base w → ∃ (n cd j : ℕ) (ws : List Walked) (folds : List E),
+      σ pqBound = gen ^ n ∧ σ pqNLast = gen ^ (n - 1) ∧
+      PqRecs r.img.read w (σ pqQueries) (σ pqTabs) n cd ∧ MarksInj r.img.read (σ pqQueries) n ∧
+      σ pqXi = gen ^ j ∧ j < n ∧ LoadHolds r.img.read (σ pqLinks) recWins 0 ∧ ws.length = j ∧
+      WalkRecs r.img.read w cd (σ pqLinks) ws folds ∧ ∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) ∧
+    (∀ c < 3 + 6 * w, f = pcsPathName c w → ∃ (cd j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ)
+        (row : List K) (wins fold : E), 2 ≤ cd ∧ cd ≤ 8 ∧
+      PathPre w cd r.img.read (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row
+        wins fold)
+
+end
+
+end LeanVM.Guest.EndExec
