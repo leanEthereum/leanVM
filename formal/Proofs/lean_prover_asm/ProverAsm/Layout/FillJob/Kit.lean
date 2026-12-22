@@ -168,7 +168,6 @@ theorem fill_heapReads (kind : TableKind) (y : FillEnv) (a : FillArgs) :
 
 end
 
-end ProverAsm.Contract.Layout
 
 /-! ## A block's rows: the trampolines' inlined `cols` closures
 
@@ -182,6 +181,7 @@ and in the runtime's memory. It is proof-internal: the trusted surface is `FillJ
 
 section
 open ProverAsm.Model.Witness.Tables (FillCtx Buf colsBlock arithRow setRowOf derefRow jumpBlock keccakBlock)
+open ProverAsm.Statement.Commit (KsAt)
 
 /-- The table's block closure (`TableKind.fill`'s `f` for `FillCtx.runs`). -/
 def fillBlockFn (kind : TableKind) (ctx : FillCtx) :
@@ -255,3 +255,5 @@ def FillBlockSpec [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl fr
       (FillBlockPost rt S frameSize bufOff keep kind T tbs off a σ lines t)
 
 end
+
+end ProverAsm.Contract.Layout
