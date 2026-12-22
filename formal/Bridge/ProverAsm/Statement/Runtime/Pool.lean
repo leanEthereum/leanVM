@@ -640,11 +640,15 @@ def DispatchReads (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (d : DataMem)
     InRange (addrOf poolLabel) poolStaticBytes q ∨ InRange cell 8 q ∨
     InRange (addrOf globalPanicCountLabel) 8 q
 
-/-- **The bytes `PoolReady` reads**: the bytes a dispatch reads (`DispatchReads`) and the `SCRATCH` cells of the
-`T` workers (worker `i`'s block of thread-local storage at `tbs i`, `SCRATCH` at its `@DTPOFF` `off`). -/
+/-- **The bytes `PoolReady` reads**: the bytes a dispatch reads (`DispatchReads`: the pool's memory, `TOPOLOGY`'s
+20 bytes, the 12 of `POOL`, the dispatcher's `WORKER_ID` at `cell` and `GLOBAL_PANIC_COUNT`), and the `SCRATCH`
+cells of the `T` workers (worker `i`'s block of thread-local storage at `tbs i`, `SCRATCH` at its `@DTPOFF`
+`off`). The statics' padding is not among them: it may be unmapped, and the runtime may then take it. -/
 def PoolReads (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
+  PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) 12 q ∨
+    InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
+    ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
 
 end
 
