@@ -195,7 +195,7 @@ theorem zeroOf_bit (a : E) : zeroOf a = 0 ∨ zeroOf a = 1 := by
   · exact Or.inl rfl
 
 /-- **A callee complete placed, by a tree that is its leaf in the caller's shape.** -/
-theorem CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId}
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert κ f Lin args Out T B) (es : List (ℕ × ℕ))
     (ha : ∀ q ∈ es, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
