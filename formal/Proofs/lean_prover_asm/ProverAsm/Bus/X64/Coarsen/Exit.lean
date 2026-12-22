@@ -23,6 +23,11 @@ set_option Elab.async false
 
 /-! ## A leaf's values -/
 
+/-- A cut's ghost in its environment. -/
+@[simp] theorem envAt_vars [Host] (c : Cut2) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) :
+    (c.envAt k g d).vars j = g j := rfl
+
+
 /-- A `usize` a leaf wrote: the word at `off` of region `r`. -/
 theorem usize_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))

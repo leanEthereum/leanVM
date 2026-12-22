@@ -35,7 +35,8 @@ theorem RangesAt.move {d d' : DataMem} {q q' : BitVec 64} {rs : List (Nat × Nat
     (h : RangesAt d q rs) (hnw : NoWrap q' (16 * rs.length))
     (he : ∀ i < 16 * rs.length, d'.get? (q' + BitVec.ofNat 64 i) = d.get? (q + BitVec.ofNat 64 i)) :
     RangesAt d' q' rs := by
-  refine ⟨hnw, fun i hi => ⟨(h.2 i hi).1.move fun t ht => ?_, (h.2 i hi).2.move fun t ht => ?_⟩⟩
+  refine ⟨hnw, fun i hi => ⟨UsizeAt.move (h.2 i hi).1 fun t ht => ?_,
+    UsizeAt.move (h.2 i hi).2 fun t ht => ?_⟩⟩
   · rw [off, off, addr_add, addr_add]; exact he _ (by omega)
   · rw [off, off, addr_add, addr_add]; exact he _ (by omega)
 
@@ -86,19 +87,19 @@ block, lie in it: a byte of them is in `B`'s dirty ranges or in the block. -/
 theorem cov_blk (hv : GOk σ ex (A.env g d ret) g') {l : List (Nat × Nat × Nat)} {r : Nat}
     (hc : (l.filter (·.1 != r)).all (covered σ ex A B) = true)
     (hr : (l.filter (·.1 == r)).all (fun q => decide (q.2.2 ≤ sizeAt A.toCut r)) = true)
-    {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) (hnw : NoWrap b n)
+    {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n))
     {Hb : BitVec 64 → Prop} (hblk : ∀ i < n, Hb (b + BitVec.ofNat 64 i)) {a : BitVec 64}
     (h : InLim (A.env g d ret) l a) : InLim (B.env g' d' ret') B.dirty a ∨ Hb a := by
   obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := h
   by_cases hqr : q.1 = r
   · have hb'' : (A.regions g)[q.1]? = some (b', sz) := hb'
     rw [hqr, hb, Option.some.injEq, Prod.mk.injEq] at hb''
-    obtain ⟨rfl, rfl⟩ := hb''
+    obtain ⟨hbb, hsz⟩ := hb''
+    subst hbb hsz
     have hle := List.all_eq_true.mp hr q (List.mem_filter.mpr ⟨hq, by simpa using hqr⟩)
     rw [sizeAt_of hb] at hle
     simp only [decide_eq_true_eq] at hle
-    unfold NoWrap at hnw
-    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b') (a := a) (n := sz) (by omega) (by omega)
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := n) (by omega) (by omega)
     exact .inr (hblk i hi)
   · exact .inl (covered_spec hv (List.all_eq_true.mp hc q (List.mem_filter.mpr ⟨hq, by simpa using hqr⟩))
       ⟨q, List.mem_singleton_self _, b', sz, hb', h1, h2⟩)
