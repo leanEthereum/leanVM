@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.FinishClosure2Closure0
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll run_none add_ofNat_eq_iff
   lastS_apply remS_apply ult24_ofNat eq32_ofNat shl3_apply end_apply noneS_reg)
-open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod countAddr slotNew slotVals slotScan
+open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod countAddr slotNew countSlotVals slotScan
   slotReg scanCounts scanCounts_fst scanCounts_cons CountsApart get?_slotScan slots_taskRegions wordOf_congr)
 
 @[expose] public section
@@ -74,11 +74,11 @@ theorem csum_eq (c : Nat → Nat) (s : Nat) : csum c s = (((List.range s).map c)
 
 theorem slotNew_zero (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
     (slotNew tot seg K j d).getD 0 0 = pre tot seg j d K := by
-  simp [slotNew, slotVals, scanCounts_fst, pre, csum]
+  simp [slotNew, countSlotVals, scanCounts_fst, pre, csum]
 
 theorem slotNew_succ (tot : BitVec 64) (seg : Nat → BitVec 64) {K q : Nat} (j : Nat) (d : DataMem)
     (hq : q < K) : (slotNew tot seg K j d).getD (q + 1) 0 = pre tot seg j d q := by
-  simp only [slotNew, slotVals, List.getD_cons_succ]
+  simp only [slotNew, countSlotVals, List.getD_cons_succ]
   rw [scanCounts_getD _ _ _ (by simp; exact hq), pre, csum, ← List.map_take, List.take_range,
     Nat.min_eq_left (Nat.le_of_lt hq)]
 
