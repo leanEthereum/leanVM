@@ -113,7 +113,7 @@ theorem rowOff_toNat {x : BitVec 64} (hx : x.toNat < 64) :
 
 /-! ## The contract below `2^24` -/
 
-private theorem saved_ro [Kraken.Labels] {env : Env} {S₀ S : SState} {m₀ m : MachineData}
+theorem saved_ro [Kraken.Labels] {env : Env} {S₀ S : SState} {m₀ m : MachineData}
     (hm₀ : Match env S₀ m₀) (hm : Match env S m) (hwf : env.WFRo) (hd : m₀.dmem = env.mem0)
     (h : keeps S₀ S = true) : Saved m₀ m := by
   simp only [keeps, List.all_eq_true] at h
@@ -124,7 +124,7 @@ private theorem saved_ro [Kraken.Labels] {env : Env} {S₀ S : SState} {m₀ m :
   obtain ⟨⟨v, hv⟩, hS⟩ := this
   exact Match.reg_eq hm₀ hm hv (hS.trans hv)
 
-private theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
+theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
     {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k)
     (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
