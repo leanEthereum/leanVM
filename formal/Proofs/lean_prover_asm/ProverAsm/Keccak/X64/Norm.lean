@@ -83,12 +83,14 @@ theorem NF.eq_of_beq : ∀ {a b : NF}, NF.beq a b = true → a = b
   | .shr _ _, .and _ _, h | .shr _ _, .not _, h | .shr _ _, .shl _ _, h => by
     simp [NF.beq] at h
 
-/-- A key of an atom: the lanes of registers and of memory, and literals. -/
+/-- A key of an atom: the lanes of registers and of memory, literals, and ghost variables (the
+values at a cut). -/
 def symKey : Sym → List Nat
   | .vreg r j => [0, r.ctorIdx, j]
   | .load r o n => [1, r, o, n]
   | .lit n => [2, n]
-  | _ => [3]
+  | .var j => [3, j]
+  | _ => [4]
 
 /-- A key of a normal form, the order of an XOR's operands. -/
 def NF.key : NF → List Nat

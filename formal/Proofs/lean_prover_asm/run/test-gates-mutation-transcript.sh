@@ -739,7 +739,7 @@ if wants statement; then
     unproved $arch $arch "transcript_observe absorbing the scalar twice" \
       "StateAt m'.dmem $fs (observed sponge x)) fin.pc" "StateAt m'.dmem $fs (observed (observed sponge x) x)) fin.pc"
     unproved $arch $arch "transcript_observe's statement at transcript_absorb_nonce's entry" \
-      "⟨m, label $code.Observe.entryLabel⟩" "⟨m, label $code.AbsorbNonce.entryLabel⟩"
+      "⟨m, Kraken.label! $code.Observe.entryLabel⟩" "⟨m, Kraken.label! $code.AbsorbNonce.entryLabel⟩"
     unproved $arch $arch "transcript_observe's regions without the scalar" \
       "[(stackBottom m observeStackSize, observeStackSize$span),
     ($fs_region, stateSize), ($arg_region, scalarSize), " "[(stackBottom m observeStackSize, observeStackSize$span),
