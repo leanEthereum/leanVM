@@ -48,6 +48,7 @@ defaultTargets = [
   "ProverAsmModelEnd",
   "ProverAsmModelExecOrch",
   "ProverAsmModelOrchA",
+  "ProverAsmModelShim",
 ]
 
 [leanOptions]
@@ -434,3 +435,10 @@ globs = ["ProverAsm.Model.ExecOrch.+"]
 name = "ProverAsmModelOrchA"
 roots = []
 globs = ["ProverAsm.Model.OrchA.+"]
+
+# The pinned shim's decoder (`formal/Bridge/rustc_prover/shim`): its model on the input's words, and
+# that an input spelling a valid statement input (`InputAt`, `ValidInput`) decodes to a program and
+# witness the executor's model takes (`Compiled.Good`, `Compiled.Encodes`).
+[[lean_lib]]
+name = "ProverAsmModelShim"
+globs = ["ProverAsm.Model.Shim.+"]

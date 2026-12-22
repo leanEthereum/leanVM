@@ -239,7 +239,7 @@ structure RInv (witness : List (String × List (List E))) (pre : List RHint) (st
   streams : StreamsOK witness st.1 st.2.1
 
 private theorem rinv_step {witness : List (String × List (List E))} {pre : List RHint}
-    {st : RenState} (h : RInv witness pre st) (c : List RHint) (hc : c.length < noMark) :
+    {st : RenState} (h : RInv witness pre st) (c : List RHint) (hc : c.length ≤ noMark) :
     RInv witness (pre ++ c) (renumberStep witness st (numberTask c)) := by
   obtain ⟨snames, streams, pops, hintStreams, printing⟩ := st
   obtain ⟨hlen, hnames, hnodup, hstr⟩ := h
@@ -306,11 +306,11 @@ theorem flatten_chunks {α : Type} (l : List α) : (chunks l).flatten = l := by
 
 /-- **The renumbering names each witness hint's stream**, over all the runs. -/
 theorem renumber_inv (witness : List (String × List (List E))) (runs : List (List RHint))
-    (hc : runs.flatten.length < noMark) :
+    (hc : runs.flatten.length ≤ noMark) :
     RInv witness runs.flatten ((runs.map numberTask).foldl (renumberStep witness)
       ([], [], [], [], false)) := by
   suffices ∀ (rs : List (List RHint)) (pre : List RHint) (st : RenState),
-      (pre ++ rs.flatten).length < noMark →
+      (pre ++ rs.flatten).length ≤ noMark →
       RInv witness pre st →
       RInv witness (pre ++ rs.flatten) ((rs.map numberTask).foldl (renumberStep witness) st) by
     simpa using this runs [] _ (by simpa using hc)
