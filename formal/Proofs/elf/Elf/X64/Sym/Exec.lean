@@ -923,6 +923,16 @@ def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SS
   let S' ← S.storeAt x w.bytes v
   fall (S'.setFlags (resultFlags w v S.flags.cf (some (mkCmp (if inc then .incV else .decV) w old old))))
 
+/-- `LOCK XADD src, a`: the word at `a` plus `src` stored there, `src` the old word, the flags unknown
+(one thread: the lock does not matter). -/
+def lockXadd (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let S' ← S.storeAt x w.bytes (mkBin .add w old v)
+  let S'' ← (S'.setFlags unknownFlags).setR src old
+  fall S''
+
 /-- `LOCK CMPXCHG src, a` when RAX is, symbolically, the word at `a` (the exchange succeeds): `src`
 stored there, ZF set, the other flags unknown; none unless the word and RAX are the same value. -/
 def lockCmpxchgEq (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
@@ -1030,6 +1040,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | w, .lock .inc a, S => Step.lockIncDec w true a S
   | w, .lock .dec a, S => Step.lockIncDec w false a S
   | _, .lock (.cmpxchg src) a, S => Step.lockCmpxchgEq src a S
+  | _, .lock (.xadd src) a, S => Step.lockXadd src a S
   | _, .xchg (.mem a) src, S => Step.xchgMem a src S
   | _, .pause, S => fall S
   | _, .fence _, S => fall S

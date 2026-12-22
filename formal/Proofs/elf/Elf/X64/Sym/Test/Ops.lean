@@ -468,7 +468,7 @@ example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 228))] s
       .lit 0x7777777788888888]) := by
   rfl
 
-/-! ## Atomics: `LOCK INC/DEC`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
+/-! ## Atomics: `LOCK INC/DEC`, `LOCK XADD`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
 
 /-- A 64- or 32-bit operation. -/
 def aop {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
@@ -488,6 +488,18 @@ example : ((exec [aop (w := .W32) (.lock .dec (at_ 8))] startAt).map
     (fun r => (loadSym r.1.mem 0 8 4, r.1.flags.zf))) =
     some (.bin .sub .W32 (.load 0 8 4) (.lit 1),
       some (.cmp .eq .W32 (.bin .sub .W32 (.load 0 8 4) (.lit 1)) (.lit 0))) := by
+  rfl
+
+/-- `lock xaddq %rbx, 40(%rdi)`: the word plus 7 into the word, the old word into RBX, the flags unknown; and
+at 32 bits. -/
+example : ((exec [aop (w := .W64) (.lock (.xadd (.low .rbx .W64)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 8, r.1.reg .rbx, r.1.flags.zf))) =
+    some (.bin .add .W64 (.load 0 40 8) (.lit 7), some (.load 0 40 8), none) := by
+  rfl
+
+example : ((exec [aop (w := .W32) (.lock (.xadd (.low .rbx .W32)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 4, r.1.reg .rbx))) =
+    some (.bin .add .W32 (.load 0 40 4) (.lit 7), some (.load 0 40 4)) := by
   rfl
 
 /-- `xchgq %rbx, 16(%rdi)`: 7 into the word, the word into RBX; and at 32 bits. -/
