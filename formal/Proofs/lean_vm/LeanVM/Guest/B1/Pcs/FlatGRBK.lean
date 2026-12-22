@@ -15,8 +15,10 @@ import LeanVM.Guest.B1.KeccakGkr.FlatGI
 
 `completeAt_flatGRBK` is `completeAt_flatGRBE` for callees complete by trees of any predicate
 `Tk`: the function's tree is the node at a valuation under which its dispatches are in range and
-its path's events are exact, its callees' trees of `Tk` (`KidsT`). A caller reads the node's shape
-and pops off it.
+its path's events are exact, which satisfies a chosen `Q`, its callees' trees of `Tk` (`KidsT`). A
+caller reads the node's shape and pops off it.
+
+`CompleteAtFBT.monoN`: a weaker tree predicate, given the tree's name and validity.
 -/
 
 namespace LeanVM.Guest.B1
@@ -27,6 +29,17 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- **`CompleteAtFBT` by any predicate the trees named `f`, valid at the call, satisfy.** -/
+theorem CompleteAtFBT.monoN {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
+    {Out : ℕ → List E → Layout → Prop} {T T' : Reader → Tree → Prop} {B : ℕ}
+    (h : CompleteAtFBT fs cert κ f Lin args Out T B)
+    (hT : ∀ rd t rets, t.name = f → t.Valid coreProgram rd args rets → T rd t → T' rd t) :
+    CompleteAtFBT fs cert κ f Lin args Out T' B := fun fp ↦
+  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm ↦
+    let ⟨t, ht, hT'⟩ := hr rd hl hm
+    ⟨t, ht, hT rd t rets ht.1 ht.2.1 hT'⟩⟩
 
 /-- **A flat function with frame runs returning its buffers and runs, at the frame pointer, by the
 node at its valuation**: within `fs f + sizes.sum + NB` words, its returned layout its buffers then
@@ -42,7 +55,7 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
     (rets : ℕ → List ℕ → List E) (Out : ℕ → List E → Layout → Prop)
     (hres : ∀ fp fps, Out fp (rets fp fps) (bufL (fp + fs f) sizes (own fp fps) ++ Lret fp fps))
     (kids : ℕ → List KidG) (Bs : List ℕ) (NB : ℕ)
-    (Tk : Reader → Tree → Prop)
+    (Tk : Reader → Tree → Prop) (Q : ℕ → Reader → Val → Prop)
     (hkc : ∀ fp, KidsGBT fs cert κ Tk (kids fp) Bs) (hkB : ∀ fp, kidsGBound fs (kids fp) Bs ≤ NB)
     (hσ : ∀ fp (fps : List ℕ) (outs : List (List E × Layout)), fps.length = (kids fp).length →
       (∀ p ∈ fps, fp + fs f + sizes.sum ≤ p) → OutsOk (atAllG [] (kids fp) fps) outs →
@@ -65,10 +78,10 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
         (∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
           (RegionL (Lin fp) i ∨ RegionL (Lret fp fps ++ Lfr fp fps) i ∨
             RegionL (bufL (fp + fs f) sizes (own fp fps)) i ∨ outRegion (atAllG [] (kids fp) fps) outs i)) ∧
-        ∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) :
+        (∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) ∧ Q fp rd σ) :
     CompleteAtFBT fs cert κ f Lin args Out
       (fun rd t ↦ ∃ σ ks fp, t = .node f σ sizes ks ∧ (∀ s ∈ pre, DispOk σ s) ∧
-        (∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) ∧
+        (∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) ∧ Q fp rd σ ∧
         KidsT (flatCalls pre σ) ((kids fp).map fun _ ↦ Tk rd) ks)
       (fs f + sizes.sum + NB) := by
   intro fp
@@ -100,7 +113,7 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
   obtain ⟨hFr, hLk⟩ := Main.memL_append.mp hm3
   have hto : MemL rd (takenOuts (atAllG [] (kids fp) fps) outs) :=
     fun q hq => hLk q (takenOuts_sub hI q hq)
-  obtain ⟨hlins, hreg, σ, hp, hdo, hh, hsz, hbuf, haddr, hruns, hcm, hld, hex⟩ :=
+  obtain ⟨hlins, hreg, σ, hp, hdo, hh, hsz, hbuf, haddr, hruns, hcm, hld, hex, hQ⟩ :=
     hσ fp fps outs hlen hge ho rd hlow (Main.memL_append.mpr ⟨hRet, hFr⟩) hB hLin hto
   have hown' : ∀ i, RegionL (Lret fp fps ++ Lfr fp fps) i ∨ RegionL (bufL (fp + fs f) sizes (own fp fps)) i →
       ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i := by
@@ -122,7 +135,7 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
       rcases List.mem_append.mp hq with hq | hq
       · exact Or.inl (hown' i (Or.inr ⟨q, hq, h⟩))
       · exact Or.inl (hown' i (Or.inl ⟨q, List.mem_append_left _ hq, h⟩)))
-  exact ⟨_, ht, σ, ks, fp, rfl, hdo, hex, hkT⟩
+  exact ⟨_, ht, σ, ks, fp, rfl, hdo, hex, hQ, hkT⟩
 
 end
 end LeanVM.Guest.B1
