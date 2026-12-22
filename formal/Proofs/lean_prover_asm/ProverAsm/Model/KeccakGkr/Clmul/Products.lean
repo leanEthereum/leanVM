@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Vector
+import ProverAsm.Heavy
+public meta import Spec.Prover.KeccakLayer
 
 /-!
 # χ's products on `ymm` registers
@@ -162,7 +164,7 @@ theorem products_eq_chiProduct (a b c : ℕ → BitVec 32) {q : ℕ} (hq : q < 3
 
 /-- The byte tables of the embedding hold values under `2^24`. -/
 theorem embedTables_lt : ∀ b < 256, embedLow.getD b 0 < 2 ^ 24 ∧ embedHigh.getD b 0 < 2 ^ 24 := by
-  decide +kernel
+  heavy_decide
 
 /-- **An embedded mask is under `2^24`.** -/
 theorem embedMask_lt (m : ℕ) : embedMask m < 2 ^ 24 :=
