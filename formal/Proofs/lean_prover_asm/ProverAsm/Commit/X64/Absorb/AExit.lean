@@ -122,7 +122,8 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
   refine ⟨hpc', hrsp', σ, (f, nf), ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
     fun q ho => ?_, hkl,
     (df_leaf hm).trans hdf, ?_, ⟨by rw [hf3]; exact (apre_flags h).1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_,
-      fun i hi => ?_, ?_⟩, fun q hq => ?_, fun h0 => ?_, hsome⟩
+      fun i hi => ?_, ?_⟩, fun q hq => ?_, fun h0 => ?_, hsome,
+    show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow]⟩
   · -- `RtPost`'s frame
     rcases exit_cases h hS hA rfl rfl hb1 hq with hq | hq | hq | hq | hq
     · exact .inl hq
