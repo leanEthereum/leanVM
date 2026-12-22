@@ -126,6 +126,7 @@ def blkMem : List Directive := [
   vins (.vmovsLoad .W64 (.xmm .mm1) (at_ 8)),
   vins (.vmovsMerge .W64 (.xmm .mm2) (.xmm .mm0) (.xmm .mm1)),
   vins (.vmovsStore .W64 (at_ 32) (.xmm .mm2)),
+  vins (.vmovlpsStore (at_ 40) (.xmm .mm2)),
   vins (.vpbroadcast .W16 (Y .mm3) (.mem (at_ 16)))]
 
 def startMem : SState := init [64] [(.rdi, .ptr 0 0)]
@@ -292,6 +293,182 @@ example : ((exec [bzhiDir .W32] (startBzhi 0x0123456789abcdef 12)).map
 example : ((exec [bzhiDir .W32] (startBzhi 0x0123456789abcdef 32)).map
     (fun r => (r.1.reg .rax, r.1.flags.cf))) =
     some (some (.lit 0x89abcdef), some (.lit true)) := by
+  rfl
+
+/-! ## `TZCNT`, `BLSR`, byte compares, broadcasts and masks, `VMOVD`, the zero and ones idioms,
+`VPERMPD`, `VSHUFPS` -/
+
+def zcntDir (w : Width) : Directive :=
+  .instr (.regular .W64 w (.tzcnt (.low .rax w) (.reg (.low .rbx w))))
+
+def blsrDir (w : Width) : Directive :=
+  .instr (.regular .W64 w (.blsr (.low .rax w) (.reg (.low .rbx w))))
+
+/-- The trailing zeros; of zero the width. -/
+example : ((exec [zcntDir .W64] (init [] [(.rbx, .lit 0x100000)])).map (·.1.reg .rax)) =
+    some (some (.lit 20)) := by
+  decide +kernel
+
+example : ((exec [zcntDir .W64] (init [] [(.rbx, .lit 0)])).map (·.1.reg .rax)) =
+    some (some (.lit 64)) := by
+  decide +kernel
+
+example : ((exec [zcntDir .W32] (init [] [(.rbx, .lit 0x100000000)])).map (·.1.reg .rax)) =
+    some (some (.lit 32)) := by
+  decide +kernel
+
+example : ((exec [zcntDir .W32] (init [] [(.rbx, .lit 0x8000_0008)])).map (·.1.reg .rax)) =
+    some (some (.lit 3)) := by
+  decide +kernel
+
+/-- `a & (a - 1)` clears the lowest set bit; CF when the source is zero, ZF and SF of the result. -/
+example : ((exec [blsrDir .W64] (init [] [(.rbx, .lit 0xb8)])).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf, r.1.flags.zf, r.1.flags.sf))) =
+    some (some (.lit 0xb0), some (.lit false), some (.lit false), some (.lit false)) := by
+  rfl
+
+example : ((exec [blsrDir .W64] (init [] [(.rbx, .lit 0)])).map
+    (fun r => (r.1.reg .rax, r.1.flags.cf, r.1.flags.zf))) =
+    some (some (.lit 0), some (.lit true), some (.lit true)) := by
+  rfl
+
+example : ((exec [blsrDir .W64] (init [] [(.rbx, .lit 0xc000000000000000)])).map
+    (fun r => (r.1.reg .rax, r.1.flags.sf))) =
+    some (some (.lit 0x8000000000000000), some (.lit true)) := by
+  rfl
+
+example : ((exec [blsrDir .W32] (init [] [(.rbx, .lit 0x1_0000_0006)])).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf))) =
+    some (some (.lit 4), some (.lit false)) := by
+  rfl
+
+/-- `VPCMPEQB`: `0xff` in the bytes where YMM0 and YMM2 agree (Intel's definition, computed byte by byte). -/
+example : ((exec [vins (.vpcmpeq .W8 (Y .mm3) (Y .mm0) (Y .mm2))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0xff00ff00ffffffff, .lit 0xffffffffff00ff00, .lit 0xff00ff00ffffffff,
+      .lit 0xffffffffff00ff00]) := by
+  rfl
+
+example : ((exec [vins (w := .W128) (.vpcmpeq .W8 (X .mm3) (X .mm0) (X .mm2))] startLit).map
+    (·.1.vreg .mm3)) =
+    some (some [.lit 0xff00ff00ffffffff, .lit 0xffffffffff00ff00]) := by
+  rfl
+
+/-- `VPCMPEQQ`: all ones where the qwords are equal. -/
+example : ((exec [vins (.vpcmpeq .W64 (Y .mm3) (Y .mm0) (Y .mm2))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  rfl
+
+/-- A symbolic lane of a comparison is a conditional; the others stay exact. -/
+example : ((exec [vins (.vpcmpeq .W8 (Y .mm3) (Y .mm0) (Y .mm4))]
+    (startLit.setVReg .mm4 [.var 0, .lit 0x3333333344444444, .lit 0x5555555566666666,
+      .lit 0x7777777788888888])).map (fun r => (r.1.vreg .mm3).map (·.getD 1 (.lit 9)))) =
+    some (some (.lit 0)) := by
+  rfl
+
+/-- The all-ones idiom: a register against itself, whatever it holds (here unknown). -/
+example : ((exec [vins (.vpcmpeq .W8 (Y .mm9) (Y .mm9) (Y .mm9))] (init [] [])).map
+    (·.1.vreg .mm9)) =
+    some (some [.lit 0xffffffffffffffff, .lit 0xffffffffffffffff, .lit 0xffffffffffffffff,
+      .lit 0xffffffffffffffff]) := by
+  rfl
+
+example : ((exec [vins (w := .W128) (.vpcmpeq .W32 (X .mm9) (X .mm9) (X .mm9))] (init [] [])).map
+    (·.1.vreg .mm9)) = some (some [.lit 0xffffffffffffffff, .lit 0xffffffffffffffff]) := by
+  rfl
+
+example : ((exec [vins (.vpcmpeq .W64 (Y .mm9) (Y .mm9) (Y .mm9))] (init [] [])).map
+    (·.1.vreg .mm9)) =
+    some (some [.lit 0xffffffffffffffff, .lit 0xffffffffffffffff, .lit 0xffffffffffffffff,
+      .lit 0xffffffffffffffff]) := by
+  rfl
+
+/-- Two different unknown registers are not the idiom. -/
+example : exec [vins (.vpcmpeq .W8 (Y .mm9) (Y .mm9) (Y .mm8))] (init [] []) = none := by
+  rfl
+
+/-- The VEX zero idiom `vpxor %ymm9, %ymm9, %ymm9`, the register unknown. -/
+example : ((exec [vins (.vpxor (Y .mm9) (Y .mm9) (Y .mm9))] (init [] [])).map (·.1.vreg .mm9)) =
+    some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  rfl
+
+example : exec [vins (.vpxor (Y .mm9) (Y .mm9) (Y .mm8))] (init [] []) = none := by
+  rfl
+
+/-- `VPBROADCASTB` from the low byte of a register, and from a byte of memory. -/
+example : ((exec [vins (.vpbroadcast .W8 (Y .mm5) (X .mm1))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x2222222222222222, .lit 0x2222222222222222, .lit 0x2222222222222222,
+      .lit 0x2222222222222222]) := by
+  rfl
+
+example : ((exec [vins (w := .W128) (.vpbroadcast .W8 (X .mm5) (.mem (at_ 3)))] startMem).map
+    (fun r => (r.1.vreg .mm5).map (·.length))) = some (some 2) := by
+  rfl
+
+/-- `VPMOVMSKB`: the top bit of each byte, ymm and xmm. -/
+example : ((exec [vins (w := .W256) (.vmovmsk .W8 (.low .rax .W32) (.ymm .mm0))] startLit).map
+    (·.1.reg .rax)) = some (some (.lit 0x8000f00f)) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vmovmsk .W8 (.low .rax .W32) (.xmm .mm0))] startLit).map
+    (·.1.reg .rax)) = some (some (.lit 0xf00f)) := by
+  rfl
+
+/-- `VMOVD %eax, %xmm5` zero-extends; `VMOVD %xmm1, %ecx` takes the low dword. -/
+example : ((exec [vins (w := .W128) (.vmovIn .W32 (.xmm .mm5) (.reg (.low .rax .W32)))]
+    (init [] [(.rax, .lit 0x0123456789abcdef)])).map (·.1.vreg .mm5)) = some (some [.lit 0x89abcdef]) := by
+  rfl
+
+example : ((exec [vins (w := .W128) (.vmovOut .W32 (.reg (.low .rcx .W32)) (.xmm .mm1))] startLit).map
+    (·.1.reg .rcx)) = some (some (.lit 0x22222222)) := by
+  rfl
+
+/-- `VPERMPD`: qword `i` of the result is qword `(imm >> 2 i) & 3` of the source. -/
+example : ((exec [vins (.vpermpd (Y .mm5) (Y .mm0) (.int64 236))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0x8877665544332211, .lit 0x0f1e2d3c4b5a6978,
+      .lit 0x8877665544332211]) := by
+  rfl
+
+example : ((exec [vins (.vpermpd (Y .mm5) (Y .mm0) (.int64 196))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x0123456789abcdef,
+      .lit 0x8877665544332211]) := by
+  rfl
+
+example : ((exec [vins (.vpermpd (Y .mm5) (Y .mm0) (.int64 100))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x0f1e2d3c4b5a6978,
+      .lit 0xfedcba9876543210]) := by
+  rfl
+
+example : ((exec [vins (.vpermpd (Y .mm5) (Y .mm0) (.int64 248))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0x0f1e2d3c4b5a6978, .lit 0x8877665544332211,
+      .lit 0x8877665544332211]) := by
+  rfl
+
+example : ((exec [vins (.vpermpd (Y .mm5) (Y .mm0) (.int64 230))] startLit).map (·.1.vreg .mm5)) =
+    some (some [.lit 0x0f1e2d3c4b5a6978, .lit 0xfedcba9876543210, .lit 0x0f1e2d3c4b5a6978,
+      .lit 0x8877665544332211]) := by
+  rfl
+
+/-- A memory source is followed (four lanes). -/
+example : ((exec [vins (.vpermpd (Y .mm5) (.mem (at_ 0)) (.int64 236))] (init [64] [(.rdi, .ptr 0 0)])).map
+    (fun r => (r.1.vreg .mm5).map (·.length))) = some (some 4) := by
+  rfl
+
+/-- `VSHUFPS $78, %ymm1, %ymm0, %ymm5`: in each 128-bit block the low two dwords from the first source
+(by imm bits 0-3) and the high two from the second (bits 4-7). -/
+example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 78))] startLit).map
+    (·.1.vreg .mm5)) =
+    some (some [.lit 0xfedcba9876543210, .lit 0x1111111122222222, .lit 0x8877665544332211,
+      .lit 0x5555555566666666]) := by
+  rfl
+
+example : ((exec [vins (w := .W128) (.vshufp .W32 (X .mm5) (X .mm0) (X .mm1) (.int64 78))] startLit).map
+    (·.1.vreg .mm5)) = some (some [.lit 0xfedcba9876543210, .lit 0x1111111122222222]) := by
+  rfl
+
+example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 228))] startLit).map
+    (·.1.vreg .mm5)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0x3333333344444444, .lit 0x0f1e2d3c4b5a6978,
+      .lit 0x7777777788888888]) := by
   rfl
 
 end NativeRustcX64.Sym.Test.Ops
