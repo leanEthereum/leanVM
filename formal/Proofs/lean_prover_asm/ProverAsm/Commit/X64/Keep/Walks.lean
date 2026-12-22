@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.Cuts
+public import ProverAsm.Commit.X64.Keep.NewArgs
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
@@ -74,12 +74,17 @@ theorem w0_stop_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S1.reg .rsp = some
     w0.S2.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some (.ptr 0 8) ∧ w0.S4.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
-/-- `new`'s call leaf of `w0`, its symbolic register `r`. -/
-def w0N (r : Reg64) : Sym := (w0.S5.reg r).getD (.lit 0)
+/-- `new`'s call leaf of `w0`: the builder at `1344` (RDI), `num_leaves`, `row_words`, `n_lanes`, `64` (RSI, RDX,
+RCX, R8), RSP the callees' return slot; RBX, R12, R15 the ghosts' values (`Keep.NewArgs`). -/
+theorem w0_new_regs : w0.S5.reg .rdi = some (.ptr 0 1352) ∧ w0.S5.reg .rsi = some leavesS ∧
+    w0.S5.reg .rdx = some rowS ∧ w0.S5.reg .rcx = some lanesS ∧ w0.S5.reg .r8 = some (.lit 64) ∧
+    w0.S5.reg .rsp = some (.ptr 0 0) ∧ w0.S5.reg .rbx = some logS ∧ w0.S5.reg .r12 = some lanes1S ∧
+    w0.S5.reg .r15 = some log63S := by
+  decide +kernel
 
 /-- The ghosts from `new`'s call on: RBX `log_n - 6 + log_inv_rate` (29), R12 `n_lanes - 1` (30), R15 RBX's
 low six bits (31), `n_lanes` (32, in RCX, `data_words`), `row_words` (33, in RDX). -/
-def σN : List (Nat × Sym) := [(29, w0N .rbx), (30, w0N .r12), (31, w0N .r15), (32, w0N .rcx), (33, w0N .rdx)]
+def σN : List (Nat × Sym) := [(29, logS), (30, lanes1S), (31, log63S), (32, lanesS), (33, rowS)]
 
 /-- The writes of `w0`'s path to `new`'s call. -/
 def limN : List (Nat × Nat × Nat) :=
@@ -87,7 +92,8 @@ def limN : List (Nat × Nat × Nat) :=
 
 /-- **`new`'s call to `cN`**: no register or memory result, `new` writing the builder (`1344`, `1352` in the
 frame). -/
-theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = true := by
+theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = true ∧
+    (limN ++ [(0, 1352, 1680)]).all (covered σN [] c0 cN) = true := by
   decide +kernel
 
 end

@@ -73,6 +73,25 @@ theorem inRange_add (b : BitVec 64) {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64)
 theorem byteOf_digit (v : BitVec 64) (i : Nat) : byteOf v i = UInt8.ofNat (v.toNat / 256 ^ i) := by
   rw [byteOf, Nat.pow_mul]
 
+/-- **A mapped word as `WordAt`**: the executor's `word` read little-endian. -/
+theorem word_wordAt {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) : WordAt d a 8 (word d a).toNat :=
+  wordAt_of_digits (word d a).isLt fun _ hi => by rw [get?_of_word h hi, byteOf_digit]
+
+/-- A live-in frame word's ghost value: the frame word at `o` (`frameWord`). -/
+theorem word_frameAt {m : MachineData} (hmap : Mapped m.dmem (rspOf m) 2888) {o : Nat} (ho : o + 8 ≤ 2888) :
+    (word m.dmem (frameAt m o)).toNat = frameWord m o :=
+  (word_wordAt (hmap.shift (o := o) (n' := 8) ho)).2.symm
+
+/-- `TOPOLOGY`'s 20 bytes are data memory. -/
+theorem TopologyAt.mapped [Kraken.Labels] {T : Nat} {d : DataMem} (h : TopologyAt T d) :
+    Mapped d (addrOf topologyLabel) 20 := fun j hj => by
+  obtain ⟨perf, eff, hw0, hw8, hw16, -⟩ := h
+  by_cases h0 : j < 8
+  · exact hw0.1 j h0
+  by_cases h1 : j < 16
+  · rw [← add_split _ (show 8 ≤ j by omega)]; exact hw8.1 (j - 8) (by omega)
+  · rw [← add_split _ (show 16 ≤ j by omega)]; exact hw16.1 (j - 16) (by omega)
+
 /-! ## The start -/
 
 section
@@ -97,16 +116,11 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   -- the regions' bytes are data memory
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
   obtain ⟨h8, hnw, hmap, -, ⟨htnw, -⟩, -, hapT, hapG⟩ := hF
+  have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
   have hnw : NoWrap (rspOf m) 2888 := hnw
   have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 := Fragment.fragBase_toNat h8
-  have htm : Mapped m.dmem (addrOf topologyLabel) 20 := fun j hj => by
-    by_cases h0 : j < 8
-    · exact hw0.1 j h0
-    by_cases h1 : j < 16
-    · rw [← add_split _ (show 8 ≤ j by omega)]; exact hw8.1 (j - 8) (by omega)
-    · rw [← add_split _ (show 16 ≤ j by omega)]; exact hw16.1 (j - 16) (by omega)
   have hg : ∀ l ∈ (["malloc", "free", "memcpy"] : List Label),
       WordAt m.dmem (gotAddr l) 8 (Kraken.Labels.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8 ∧
         Apart (rspOf m - BitVec.ofNat 64 8) 2896 (gotAddr l) 8 := fun l hl => by

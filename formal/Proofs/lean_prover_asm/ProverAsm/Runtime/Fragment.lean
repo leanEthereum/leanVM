@@ -24,6 +24,7 @@ stack lemmas do not cover them; `FragmentFrame` does.
   the frame.
 - `callee_scratchRet`, `callee_rtPre`: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes runs on the
   start's stack, and its `RtPre` follows from the start's.
+- `inFrag_of_inLim`: a byte of ranges of the frame region is a frame byte.
 - `dirty_inFrag`: a cut whose region 0 is the frame and whose dirty ranges lie in it (`DirtyFrag`) dirties
   only frame bytes.
 -/
@@ -266,20 +267,28 @@ theorem region0 (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hrs : c.rs[0]? = 
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, hrs, Option.map_some, base17 hA]
 
-/-- **A dirty byte is a frame byte.** -/
-theorem dirty_inFrag (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hc : DirtyFrag size c = true)
-    {a : BitVec 64} (h : InLim (c.envAt k g st.data) c.dirty a) : InFrag m0 size a := by
-  simp only [DirtyFrag, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hc
-  obtain ⟨hrs, hd⟩ := hc
+omit [Host] in
+/-- **A byte of ranges of the frame region is a frame byte**: ranges `lim` of region 0 (the frame, from
+`fragBase m0`), each within its `size + 8` bytes. -/
+theorem inFrag_of_inLim {env : Env} {size : Nat} (h0 : env.regions[0]? = some (fragBase m0, size + 8))
+    (hnw : NoWrap (fragBase m0) (size + 8)) {lim : List (Nat × Nat × Nat)}
+    (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ size + 8)) = true) {a : BitVec 64}
+    (h : InLim env lim a) : InFrag m0 size a := by
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hl
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  obtain ⟨h0, hsz⟩ := hd q hq
-  rw [h0, region0 hA hrs, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨h0', hsz⟩ := hl q hq
+  rw [h0', h0, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  have hnw := hA.wf.noWrap 0 _ _ (region0 hA hrs st.data)
   unfold NoWrap at hnw
   unfold InFrag
   rw [inRange_iff hnw]
   omega
+
+/-- **A dirty byte is a frame byte.** -/
+theorem dirty_inFrag (hA : At2 k m0 8 Out H c P g st) {size : Nat} (hc : DirtyFrag size c = true)
+    {a : BitVec 64} (h : InLim (c.envAt k g st.data) c.dirty a) : InFrag m0 size a := by
+  simp only [DirtyFrag, Bool.and_eq_true, beq_iff_eq] at hc
+  exact inFrag_of_inLim (region0 hA hc.1 st.data) (hA.wf.noWrap 0 _ _ (region0 hA hc.1 st.data)) hc.2 h
 
 end
 
