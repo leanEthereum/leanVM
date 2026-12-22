@@ -90,7 +90,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   have hg := h702.of_sub (bl := capBl (g 101) (g 100) 24) fun b hb ↦ by simp [blk702, hb]
   have hgrM := groupsAt_keep hp883.groups hp883.groupsLen.2 hg fun i hi ↦
     slotsAgree h0 h1 hp883.slots0.2 hp883.slots1.2 _
-  obtain ⟨hfl, h107, hfbuf, hfold⟩ := hf.keep hblF
+  obtain ⟨hfl, h107, hfbuf, hfold⟩ := hf.keep (d' := { st.data with dmem := m }) hblF
   refine ⟨?e, ⟨?pr1, ?pr2⟩, ?fr, ⟨?f1, ?f2, ?f3, ?f4, ?f5⟩, ⟨?v1, ?v2, ?v3⟩, ?np, ?npos,
     ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf⟩
   case e =>
