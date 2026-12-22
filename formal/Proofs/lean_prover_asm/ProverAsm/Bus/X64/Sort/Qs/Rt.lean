@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsP.Facts
+public import ProverAsm.Bus.X64.Sort.Qs.Base
 
 /-!
 # `quicksort<(usize, Placement)>`: the runtime now
@@ -11,7 +11,7 @@ writes a part of the slice (`RtNow.call`), and gives a callee's runtime precondi
 regions (`RtNow.regions`) and, at a tail call, the `RtPost` from the entry (`RtNow.post`).
 -/
 
-namespace ProverAsm.Bus.X64.Sort.QsP
+namespace ProverAsm.Bus.X64.Sort.Qs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -23,21 +23,16 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The frame's bytes: the 96 below the entry's RSP. -/
-def Fr (m0 : MachineData) (a : BitVec 64) : Prop := InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a
-
-/-- The slice's bytes. -/
-def Sl (xs : List T) (m0 : MachineData) (a : BitVec 64) : Prop := InRange (reg m0 .rdi) (24 * xs.length) a
-
 section
-variable [Host] {rt : Runtime} {S S' L c : Nat} {σ σc σc' : RtState} {xs : List T} {m0 d d' d1 d2 : MachineData}
+variable [Host] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz F : Nat} {Le : α → α → Prop}
+  {rt : Runtime} {S S' L c : Nat} {σ σc σc' : RtState} {xs : List α} {m0 d d' d1 d2 : MachineData}
 
 /-- The stack below RSP at `d`, `c` below the entry's, of `S' + c ≤ S` bytes: the entry's. -/
-theorem scratchRet_sub (hpre : Pre rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c)
+theorem scratchRet_sub (hpre : Pre At sz Le rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c)
     (hS : S' + c ≤ S) {a : BitVec 64} (h : scratchRet d S' a) :
     scratchRet m0 S a ∧ a.toNat + c < (rspOf m0).toNat + 8 := by
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
-  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.2.1
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   unfold scratchRet at h ⊢
   have e1 : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf m0).toNat - c - S' := by
     rw [hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
@@ -46,10 +41,10 @@ theorem scratchRet_sub (hpre : Pre rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 -
   rw [inRange_iff (by rw [e2]; omega), e2]
   omega
 
-theorem scratch_sub (hpre : Pre rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c)
+theorem scratch_sub (hpre : Pre At sz Le rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c)
     (hS : S' + c ≤ S) {a : BitVec 64} (h : scratch d S' a) : scratch m0 S a := by
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
-  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.2.1
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   unfold scratch at h ⊢
   have e1 : (rspOf d - BitVec.ofNat 64 S').toNat = (rspOf m0).toNat - c - S' := by
     rw [hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
@@ -59,15 +54,15 @@ theorem scratch_sub (hpre : Pre rt S L σ xs m0) (hrsp : rspOf d = rspOf m0 - Bi
   omega
 
 /-- A byte of the stack at the entry is data memory and none of the runtime's. -/
-theorem stack_byte (hpre : Pre rt S L σ xs m0) {a : BitVec 64} (h : scratchRet m0 S a) :
+theorem stack_byte (hpre : Pre At sz Le rt S L σ xs m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     ¬σ.own a ∧ (m0.dmem.get? a).isSome := by
-  refine ⟨hpre.1.1.2.2.2.1 a h, ?_⟩
+  refine ⟨hpre.1.1.1.2.2.2.1 a h, ?_⟩
   obtain ⟨i, hi, rfl⟩ := inRange_elim' h
-  exact hpre.1.1.1.2.2 i hi
+  exact hpre.1.1.1.1.2.2 i hi
 
 /-- A frame byte is on the stack. -/
-theorem fr_scratch (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) {a : BitVec 64} (h : Fr m0 a) : scratch m0 S a := by
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
+theorem fr_scratch (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {a : BitVec 64} (h : Fr F m0 a) : scratch m0 S a := by
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   unfold Fr at h; unfold scratch
   rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
@@ -79,18 +74,18 @@ theorem scratch_scratchRet' {a : BitVec 64} (h : scratch m0 S a) : scratchRet m0
 
 omit [Host] in
 /-- A slice byte, as the slice's base and an index. -/
-theorem sl_elim {a : BitVec 64} (h : Sl xs m0 a) : ∃ i < 24 * xs.length, a = reg m0 .rdi + BitVec.ofNat 64 i :=
+theorem sl_elim {a : BitVec 64} (h : Sl sz xs m0 a) : ∃ i < sz * xs.length, a = reg m0 .rdi + BitVec.ofNat 64 i :=
   inRange_elim' h
 
 /-- A slice byte is none of the runtime's, data memory, not a GOT slot's, off the stack. -/
-theorem sl_byte (hpre : Pre rt S L σ xs m0) {a : BitVec 64} (h : Sl xs m0 a) :
+theorem sl_byte (hpre : Pre At sz Le rt S L σ xs m0) {a : BitVec 64} (h : Sl sz xs m0 a) :
     ¬σ.own a ∧ (m0.dmem.get? a).isSome ∧ ¬scratchRet m0 S a := by
   obtain ⟨i, hi, rfl⟩ := sl_elim h
-  have hoff := (slice_facts hpre.1).1
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
-  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.2.1
-  have hend := slice_end hpre.1
-  refine ⟨slice_not_own hpre.1 hi, ElemsAt.mapped tripleAt_mapped hpre.1.2.1 i hi, fun hs => ?_⟩
+  have hoff := (slice_facts hpre.1.1).1
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  have hend := slice_end hpre.1.1
+  refine ⟨slice_not_own hpre.1.1 hi, hpre.2 i hi, fun hs => ?_⟩
   unfold scratchRet at hs
   unfold OffStack NoWrap Apart at hoff
   rw [rsp_sub hS0] at hoff
@@ -98,21 +93,21 @@ theorem sl_byte (hpre : Pre rt S L σ xs m0) {a : BitVec 64} (h : Sl xs m0 a) :
   omega
 
 /-- The GOT slots are off the stack and the slice. -/
-theorem got_off (hpre : Pre rt S L σ xs m0) : ∀ l ∈ runtimeSyms, ∀ i < 8,
-    ¬scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) ∧ ¬Sl xs m0 (gotAddr l + BitVec.ofNat 64 i) :=
-  fun l hl i hi => ⟨hpre.1.1.2.2.2.2.2 l hl i hi, (hpre.1.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2 l hl i hi⟩
+theorem got_off (hpre : Pre At sz Le rt S L σ xs m0) : ∀ l ∈ runtimeSyms, ∀ i < 8,
+    ¬scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) ∧ ¬Sl sz xs m0 (gotAddr l + BitVec.ofNat 64 i) :=
+  fun l hl i hi => ⟨hpre.1.1.1.2.2.2.2.2 l hl i hi, (hpre.1.1.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2 l hl i hi⟩
 
 /-- **At the entry.** -/
-theorem rtNow_entry (hpre : Pre rt S L σ xs m0) : RtNow rt S σ xs m0 σ m0 :=
-  ⟨hpre.1.1.2.1, hpre.1.1.2.2.1, fun _ _ => rfl, fun _ h => .inl h, hpre.1.1.2.2.2.2.1, rfl,
+theorem rtNow_entry (hpre : Pre At sz Le rt S L σ xs m0) : RtNow sz rt S σ xs m0 σ m0 :=
+  ⟨hpre.1.1.1.2.1, hpre.1.1.1.2.2.1, fun _ _ => rfl, fun _ h => .inl h, hpre.1.1.1.2.2.2.2.1, rfl,
     fun _ h => (sl_byte hpre h).1⟩
 
 /-- **A leaf writing the frame and the slice** keeps the runtime now. -/
-theorem RtNow.leaf (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (h : RtNow rt S σ xs m0 σc d)
-    (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (fun a => Fr m0 a ∨ Sl xs m0 a)) :
-    RtNow rt S σ xs m0 σc d' := by
+theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtNow sz rt S σ xs m0 σc d)
+    (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a)) :
+    RtNow sz rt S σ xs m0 σc d' := by
   obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno⟩ := h
-  have nown : ∀ a, Fr m0 a ∨ Sl xs m0 a → ¬σc.own a := fun a ha ho => by
+  have nown : ∀ a, Fr F m0 a ∨ Sl sz xs m0 a → ¬σc.own a := fun a ha ho => by
     rcases ha with ha | ha
     · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (fr_scratch hpre hS ha))
       rcases hown a ho with h | h
@@ -132,15 +127,15 @@ theorem RtNow.leaf (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (h : RtNow rt S 
     · exact h2 ha
 
 /-- **A callee's runtime precondition**, RSP `c` below the entry's, with `S' + c ≤ S` bytes of stack. -/
-theorem RtNow.rtPre (hpre : Pre rt S L σ xs m0) (h : RtNow rt S σ xs m0 σc d) (hk : Kept m0.dmem d.dmem)
+theorem RtNow.rtPre (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d) (hk : Kept m0.dmem d.dmem)
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) : RtPre rt S' σc d := by
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
-  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.2.1
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   have er : (rspOf d).toNat = (rspOf m0).toNat - c := by rw [hrsp, rsp_sub (by omega)]
   refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, h.1, h.2.1, fun a ha ho => ?_, h.2.2.2.2.1,
     fun l hl i hi hs => (got_off hpre l hl i hi).1 (scratchRet_sub hpre hrsp hS hs).1⟩
   · refine hk _ ?_
-    have := hpre.1.1.1.2.2 (S - c - S' + i) (by omega)
+    have := hpre.1.1.1.1.2.2 (S - c - S' + i) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i) =
         rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i by
       apply BitVec.eq_of_toNat_eq
@@ -154,21 +149,21 @@ theorem RtNow.rtPre (hpre : Pre rt S L σ xs m0) (h : RtNow rt S σ xs m0 σc d)
 
 /-- **A part of the slice is a callee's region**: `n` elements from `j`, off its stack (RSP `c` below the entry's,
 `S' + c ≤ S`), none of the runtime's. -/
-theorem RtNow.region (hpre : Pre rt S L σ xs m0) (h : RtNow rt S σ xs m0 σc d)
+theorem RtNow.region (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d)
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) {j n : Nat} (hj : j + n ≤ xs.length) :
-    OffStack d S' (off (reg m0 .rdi) (24 * j)) (24 * n) ∧ (∀ i < 24 * n, ¬σc.own (off (off (reg m0 .rdi) (24 * j)) i)) ∧
-      GotApart (off (reg m0 .rdi) (24 * j)) (24 * n) := by
-  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1
-  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.2.1
-  have hend := slice_end hpre.1
-  have hoff := (slice_facts hpre.1).1
+    OffStack d S' (off (reg m0 .rdi) (sz * j)) (sz * n) ∧ (∀ i < sz * n, ¬σc.own (off (off (reg m0 .rdi) (sz * j)) i)) ∧
+      GotApart (off (reg m0 .rdi) (sz * j)) (sz * n) := by
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  have hend := slice_end hpre.1.1
+  have hoff := (slice_facts hpre.1.1).1
   unfold OffStack NoWrap Apart at hoff
   rw [rsp_sub hS0] at hoff
-  have hjn : 24 * (j + n) ≤ 24 * xs.length := Nat.mul_le_mul_left 24 hj
+  have hjn : sz * (j + n) ≤ sz * xs.length := Nat.mul_le_mul_left sz hj
   rw [Nat.mul_add] at hjn
-  have e : (off (reg m0 .rdi) (24 * j)).toNat = (reg m0 .rdi).toNat + 24 * j := toNat_add_ofNat _ _ (by omega)
+  have e : (off (reg m0 .rdi) (sz * j)).toNat = (reg m0 .rdi).toNat + sz * j := toNat_add_ofNat _ _ (by omega)
   have er : (rspOf d).toNat = (rspOf m0).toNat - c := by rw [hrsp, rsp_sub (by omega)]
-  have hsub : ∀ i < 24 * n, Sl xs m0 (off (off (reg m0 .rdi) (24 * j)) i) := fun i hi => by
+  have hsub : ∀ i < sz * n, Sl sz xs m0 (off (off (reg m0 .rdi) (sz * j)) i) := fun i hi => by
     unfold Sl; rw [off, off, addr_add, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]; omega
   refine ⟨⟨by unfold NoWrap; omega, by unfold Apart; rw [rsp_sub (by omega), er, e]; omega⟩,
     fun i hi => h.2.2.2.2.2.2 _ (hsub i hi), fun l hl i hi hr => (got_off hpre l hl i hi).2 ?_⟩
@@ -177,12 +172,12 @@ theorem RtNow.region (hpre : Pre rt S L σ xs m0) (h : RtNow rt S σ xs m0 σc d
   have := hsub t ht
   rwa [off] at this
 
-/-- **Across a callee** entered at the frame's base with `S' + 96 ≤ S` bytes of stack, whose `RtPost` writes `G`, a
+/-- **Across a callee** entered at the frame's base with `S' + F ≤ S` bytes of stack, whose `RtPost` writes `G`, a
 part of the slice it leaves none of the runtime's. -/
-theorem RtNow.call (hpre : Pre rt S L σ xs m0) (hS : S' + 96 ≤ S) (h : RtNow rt S σ xs m0 σc d1)
-    (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96) {G : BitVec 64 → Prop}
-    (hG : ∀ a, G a → Sl xs m0 a) (hpost : RtPost rt S' σc σc' G d1 d2) (hlive : σc'.live = σc.live)
-    (hno : ∀ a, G a → ¬σc'.own a) : RtNow rt S σ xs m0 σc' d2 := by
+theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h : RtNow sz rt S σ xs m0 σc d1)
+    (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {G : BitVec 64 → Prop}
+    (hG : ∀ a, G a → Sl sz xs m0 a) (hpost : RtPost rt S' σc σc' G d1 d2) (hlive : σc'.live = σc.live)
+    (hno : ∀ a, G a → ¬σc'.own a) : RtNow sz rt S σ xs m0 σc' d2 := by
   have unm : ∀ a, (d1.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h1 => by
     cases h0 : m0.dmem.get? a with
     | none => rfl
@@ -211,12 +206,12 @@ theorem RtNow.call (hpre : Pre rt S L σ xs m0) (hS : S' + 96 ≤ S) (h : RtNow 
     · exact hno a h' ho
 
 /-- **At a tail call**: the runtime now is `RtPost` from the entry. -/
-theorem RtNow.post (h : RtNow rt S σ xs m0 σc d) (hsv : Saved m0 d) :
-    RtPost rt S σ σc (Sl xs m0) m0 d :=
+theorem RtNow.post (h : RtNow sz rt S σ xs m0 σc d) (hsv : Saved m0 d) :
+    RtPost rt S σ σc (Sl sz xs m0) m0 d :=
   ⟨hsv, h.1, h.2.1, h.2.2.1, fun a ho => (h.2.2.2.1 a ho).elim .inl fun h => .inr (.inl h), h.2.2.2.2.1⟩
 
 end
 
 end
 
-end ProverAsm.Bus.X64.Sort.QsP
+end ProverAsm.Bus.X64.Sort.Qs
