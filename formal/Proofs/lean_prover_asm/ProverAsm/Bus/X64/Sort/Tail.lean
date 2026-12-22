@@ -47,12 +47,18 @@ theorem got_kept (hpre : SortPre rt S σ At sz n0 xs m0) (hso : SameOutside m0.d
     revert h this
     cases m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) <;> simp
 
+omit [Kraken.Labels] in
+/-- **A tail call keeps RSP's alignment**: a `jmp`, not a `call`, enters the callee with the caller's RSP, so 8 past a
+multiple of 16 as at the caller's entry. -/
+theorem tail_align (hal : (rspOf m0).toNat % 16 = 8) (hrsp : rspOf d1 = rspOf m0) : (rspOf d1).toNat % 16 = 8 := by
+  rw [hrsp]; exact hal
+
 /-- **The callee's entry** meets the caller's precondition. -/
 theorem tail_pre (hpre : SortPre rt S σ At sz n0 xs m0) (hrsp : rspOf d1 = rspOf m0) (hk : Kept m0.dmem d1.dmem)
     (hso : SameOutside m0.dmem d1.dmem (Before S sz xs.length m0)) (hinv : rt.Inv σ d1.dmem)
     (hv : ElemsAt At sz d1.dmem (reg m0 .rdi) xs) (hrdi : reg d1 .rdi = reg m0 .rdi)
     (hrsi : reg d1 .rsi = reg m0 .rsi) (hdf : d1.df = false) : SortPre rt S σ At sz n0 xs d1 := by
-  obtain ⟨⟨⟨hs1, hs2, hs3⟩, -, hla, hsr, hg, hgo⟩, -, hn, hn0, hend, hisz, hrg, -⟩ := hpre
+  obtain ⟨⟨⟨hs1, hs2, hs3⟩, -, hla, hsr, hg, hgo⟩, -, hn, hn0, hend, hisz, hrg, -, hal⟩ := hpre
   have hsr' : ∀ p, scratchRet d1 S p ↔ scratchRet m0 S p := fun p => by unfold scratchRet; rw [hrsp]
   have hsc' : ∀ p, scratch d1 S p ↔ scratch m0 S p := fun p => by unfold scratch; rw [hrsp]
   refine ⟨⟨⟨by rw [hrsp]; exact hs1, by rw [hrsp]; exact hs2, by rw [hrsp]; exact hs3.of_kept hk⟩, hinv,
@@ -64,7 +70,7 @@ theorem tail_pre (hpre : SortPre rt S σ At sz n0 xs m0) (hrsp : rspOf d1 = rspO
         revert h this
         cases m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) <;> simp),
     fun l hl i hi h => hgo l hl i hi ((hsr' _).1 h)⟩,
-    by rw [hrdi]; exact hv, by rw [hrsi]; exact hn, hn0, by rw [hrdi]; exact hend, hisz, ?_, hdf⟩
+    by rw [hrdi]; exact hv, by rw [hrsi]; exact hn, hn0, by rw [hrdi]; exact hend, hisz, ?_, hdf, tail_align hal hrsp⟩
   obtain ⟨hall, hpw⟩ := hrg
   rw [hrdi]
   refine ⟨fun r hr => ?_, hpw⟩
