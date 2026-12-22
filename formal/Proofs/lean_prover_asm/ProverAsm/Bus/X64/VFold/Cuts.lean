@@ -45,16 +45,17 @@ def baseRs : List (Nat × Nat) :=
 def alignB : List (Sym × Nat) :=
   [alignFact 8 64, alignFact 8 32, alignFact 8 16, alignFact 6 32, alignFact 6 16]
 
-/-- After the realignment (directive 9): RSP the local area's top. -/
+/-- The environment's objects (regions 10 to 16): the tasks' `Vec` (ghost 25), the `SplitEq`'s
+header (27), the output counts (28), the coarsened runs' `Vec`s (29), the inputs (30), the challenge
+(31), the outputs' addresses (32). -/
 def envRs : List (Nat × Nat) :=
-  [(25, 24), (26, 16), (27, 80), (28, 24), (29, 72), (30, 120), (31, 192), (32, 24)]
+  [(25, 24), (27, 80), (28, 24), (29, 72), (30, 120), (31, 192), (32, 24)]
 
-/-- The environment's words point to the regions 10 (the tasks' `Vec`), 12 (the `SplitEq`), 13 to 17. -/
+/-- The environment's words point to the regions 10 to 16. -/
 def envAl : List (Sym × Nat × Int) :=
-  [(.load 2 0 8, 10, 0), (.load 2 8 8, 12, 0), (.load 2 16 8, 13, 0), (.load 2 24 8, 14, 0),
-    (.load 2 32 8, 15, 0), (.load 2 40 8, 16, 0), (.load 2 48 8, 17, 0),
-    (.bin .add .W64 (.load 10 8 8) (.bin .shl .W64 (.var 3) (.lit 4)), 11, 0)]
+  (List.range 7).map fun j => (.load 2 (8 * j) 8, 10 + j, 0)
 
+/-- After the realignment (directive 9): RSP the local area's top; the environment's objects. -/
 def f : Cut2 where
   i := 9
   rs := baseRs ++ envRs
@@ -62,10 +63,26 @@ def f : Cut2 where
   words := pushW ++ gotW
   labels := labs
   aliases := (.ptr 8 (-8), 9, 0) :: envAl
-  bounds := alignB ++ [(.load 11 0 8, 3)]
-  ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17]
+  bounds := alignB
+  ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16]
   born := [8, 9]
   dirty := [(0, 0, 48)]
+
+/-- The task's entry (directive 21): RAX the tasks' buffer, RDX `16 i`, RCX the tasks' `Vec`; the
+entry `(t, first)` (region 17, ghost 26), `t < 3`. -/
+def ft : Cut2 where
+  i := 21
+  rs := baseRs ++ envRs ++ [(26, 16)]
+  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rsi, .ptr 2 0), (.rcx, .ptr 10 0), (.rax, .load 10 8 8),
+    (.rdx, .bin .shl .W64 (.var 3) (.lit 4))]
+  words := pushW ++ gotW ++ [⟨8, 784, 8, .ptr 1 0⟩]
+  labels := labs
+  aliases := (.ptr 8 (-8), 9, 0) :: envAl ++
+    [(.bin .add .W64 (.load 10 8 8) (.bin .shl .W64 (.var 3) (.lit 4)), 17, 0)]
+  bounds := alignB ++ [(.load 17 0 8, 3)]
+  ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17]
+  born := [8, 9]
+  dirty := [(0, 0, 48), (8, 0, 8768)]
 
 /-! ## The loop over the task's output groups -/
 
@@ -319,7 +336,7 @@ def p37 : Cut2 := pnc 3065 3069
 def p64 : Cut2 := pnc 3070 3076
 def p12 : Cut2 := pnc 3076 3081
 
-def cuts : List Nat := [9, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
+def cuts : List Nat := [9, 21, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
 
 end
 
