@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Keep.Start
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Runtime.DispatchRt
 
 /-!
 # What `commit_keeping`'s cut proofs carry
@@ -33,13 +34,17 @@ def OutK (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratch
     (a : BitVec 64) : Prop :=
   DispatchMem S σ0 pool wp T sc m0 a ∧ ¬ InRegions (keepRegions m0) a
 
-/-- **The runtime along the fragment** at `σ` in `d`: its invariant, its live blocks apart and mapped, its GOT
-slots; it owns only what it owned at `m0` or what was not data memory then, and keeps every live block of `m0`
-but the `T` workers' scratches' lines. -/
-def RtK (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : RtState)
-    (d : MachineData) : Prop :=
+/-- **The runtime along the fragment** at `σ` in `d`, before its first dispatch: its invariant, its live blocks
+apart and mapped, its GOT slots; it owns only what it owned at `m0` or what was not data memory then, and keeps
+every live block of `m0` but the `T` workers' scratches' lines; the pool ready for a dispatch with the scratches
+`sc` (`PoolReady`), its memory no more than at `m0`; and each block live at `σ` but not at `m0` taken from the
+runtime's memory at `m0` or from what was not data memory then. -/
+def RtK (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
+    (σ : RtState) (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a) ∧
-    ∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∈ σ.live
+    (∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
+    (∀ q, PoolMem pool wp T d.dmem q → PoolMem pool wp T m0.dmem q) ∧
+    ∀ b ∈ σ.live, b ∉ σ0.live → ∀ p, InRange b.1 b.2 p → σ0.own p ∨ Unm m0 p
 
 /-- **A block handed out along the fragment**: live at `σ`, not at `m0`, mapped and not wrapping in `d`, each
 byte the runtime's at `m0` or not data memory then. -/
@@ -49,14 +54,30 @@ def FreshK (σ0 σ : RtState) (m0 : MachineData) (b : BitVec 64 × Nat) (d : Mac
 
 /-! ## The runtime across writes -/
 
-/-- **The runtime along the fragment across memory writes** `W` that miss its memory and its GOT slots. -/
-theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {sc : Scratches} {m0 d d' : MachineData}
-    (h : RtK rt σ0 T sc m0 σ d) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem W)
-    (hW : ∀ a, W a → ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) :
-    RtK rt σ0 T sc m0 σ d' :=
+/-- The pool's memory after a change of memory that keeps the workers' array, which the pool ready for a
+dispatch maps, is what it was. -/
+theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d d' : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc d a) {q : BitVec 64}
+    (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
+  (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
+    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
+    rw [eq_add_off] at hm
+    exact hP x hw hm (.inl (.inr (.inl hx)))) q).mp hq
+
+/-- **The runtime along the fragment across memory writes** `W` that miss its memory, its GOT slots and the
+mapped bytes the pool ready for a dispatch reads (`PoolReads`). -/
+theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {m0 d d' : MachineData} (h : RtK rt σ0 T pool wp cell sc m0 σ d) (hk : Kept d.dmem d'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ a, W a → ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i)
+    (hP : ∀ a, W a → (d.dmem.get? a).isSome → ¬ PoolReads pool wp T cell sc d.dmem a) :
+    RtK rt σ0 T pool wp cell sc m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
-    LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2⟩
+    LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
+    h.2.2.2.2.1, PoolReady.of_agree h.2.2.2.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq)
+      (fun _ hb => hb) fun _ ho => .inl ho,
+    fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), h.2.2.2.2.2.2.2⟩
 
 omit [Kraken.Labels] in
 /-- A byte not data memory after kept memory was not data memory before. -/
@@ -71,13 +92,40 @@ theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : 
     cases this
 
 /-- **The runtime after a call** that gives it nothing (`NoGift`), from the runtime along the fragment: its
-`RtPost` with memory kept since the start. -/
-theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches} {m0 d1 d2 : MachineData}
-    {Sr : Nat} {G : BitVec 64 → Prop} (h : RtK rt σ0 T sc m0 σ d1) (hk : Kept m0.dmem d1.dmem)
-    (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1) (hkl : KeepsLive σ σ') :
-    RtK rt σ0 T sc m0 σ' d2 :=
-  ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
-    fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
+`RtPost` with memory kept since the start, its writes off the mapped bytes the pool reads, and each block it
+makes live taken from the runtime's memory or from what was not data memory at the call. -/
+theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {m0 d1 d2 : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} (h : RtK rt σ0 T pool wp cell sc m0 σ d1)
+    (hk : Kept m0.dmem d1.dmem) (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1)
+    (hkl : KeepsLive σ σ')
+    (hP : ∀ a, (σ.own a ∨ scratch d1 Sr a ∨ G a ∨ (d1.dmem.get? a).isNone) → (d1.dmem.get? a).isSome →
+      ¬ PoolReads pool wp T cell sc d1.dmem a)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d1.dmem.get? p).isNone) :
+    RtK rt σ0 T pool wp cell sc m0 σ' d2 := by
+  have hs := hpost.2.2.2.1
+  refine ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
+    fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2.1 b hb hn),
+    PoolReady.of_agree h.2.2.2.2.2.1 hpost.1.2 (fun q hq hm => hs q fun hw => hP q hw hm hq) hkl hng,
+    fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), fun b hb hb0 p hp => ?_⟩
+  by_cases hbs : b ∈ σ.live
+  · exact h.2.2.2.2.2.2.2 b hbs hb0 p hp
+  · rcases hnew b hb hbs p hp with ho | hn
+    · exact h.2.2.2.1 p ho
+    · exact .inr (unm_of_kept hk hn)
+
+omit [Kraken.Labels] in
+/-- The blocks a call made live, each `Fresh`, came from the runtime's memory or from what was not data
+memory at the call. -/
+theorem new_of_fresh {σ σ' : RtState} {Sr : Nat} {d1 d2 : MachineData}
+    (h : ∀ b ∈ σ'.live, b ∉ σ.live → Fresh Sr σ σ' d1 d2 b.1 b.2) :
+    ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d1.dmem.get? p).isNone := by
+  intro b hb hn p hp
+  have hH := (h b hb hn).1
+  obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hH.2.1 hp
+  rcases (hH.2.2 i hi).1 with ho | hu | hf
+  · exact .inl ho
+  · exact .inr hu
+  · exact hf.elim
 
 omit [Kraken.Labels] in
 /-- **A block a call handed out is one along the fragment**: `Fresh` from a runtime state that owns only what
@@ -147,8 +195,9 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 
 /-- **The runtime along the fragment at its start.** -/
 theorem rtK_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
-    RtK rt σ0 T sc m0 σ0 m0 :=
-  ⟨h.2.2.2.1.2.1, h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb⟩
+    RtK rt σ0 T pool wp cell sc m0 σ0 m0 :=
+  ⟨h.2.2.2.1.2.1, h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb, h.2.2.2.2.1,
+    fun _ hq => hq, fun _ hb hn => absurd hb hn⟩
 
 /-- **The cuts' regions are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
@@ -279,6 +328,126 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
       rcases List.mem_append.mp hr with hr | hr
       · exact (hp4.2.2 q hq r hr).symm
       · exact (hp3.2.2 q (List.mem_append_left _ hq) r hr).symm
+
+/-! ## The bytes the pool reads -/
+
+omit [Kraken.Labels] in
+theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q := by
+  unfold InRange at *
+  omega
+
+omit [Kraken.Labels] in
+/-- A byte of a mapped range is data memory. -/
+theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) (h : InRange a n q) :
+    (d.get? q).isSome := by
+  have := hm _ h
+  rwa [eq_add_off] at this
+
+/-- **The bytes the pool ready for a dispatch reads are data memory.** -/
+theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc d q) :
+    (d.get? q).isSome := by
+  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
+  rcases hq with hq | hq | hq | hq | hq | ⟨i, hi, hq⟩
+  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
+  · exact mapped_at (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) hq
+  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) hq
+  · exact mapped_at hw0.1 hq
+  · exact mapped_at (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 hq
+  · exact mapped_at (htls i hi).1.2.2.2.2.2.2.2.2 hq
+
+/-- A byte of a frame slot the fragment writes is a frame byte. -/
+theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {a : BitVec 64} (ha : SlotW m0 a) :
+    Fragment.InFrag m0 2888 a := by
+  rcases ha with ha | ⟨r, hr, ha⟩
+  · exact inRange_mono ha (by decide)
+  · rw [slots_eq] at hr
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+    have hall : ∀ s ∈ slotsW, s.1 + s.2 ≤ 2888 := by decide
+    exact h.2.2.1.inFrag_slot (hall s hs) ha
+
+/-- **What the fragment and its callees write is none of the bytes the pool reads** (`PoolReads`, at a state
+`d` with the runtime along the fragment): a byte the runtime owns, the callees' stack below the frame, or a
+frame slot the fragment writes. -/
+theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
+    {d : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) {a : BitVec 64}
+    (ha : σ.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ SlotW m0 a) :
+    ¬ PoolReads pool wp T cell sc d.dmem a := by
+  intro hq
+  have hfr : SlotW m0 a → Fragment.InFrag m0 2888 a := slotW_frag h
+  obtain ⟨-, -, hF, hRt, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
+  have hstk : StackOk m0 S := hRt.1
+  have hq0 : PoolReads pool wp T cell sc m0.dmem a := by
+    rcases hq with h1 | h1
+    · exact .inl (hrt.2.2.2.2.2.2.1 a h1)
+    · exact .inr h1
+  -- the callees' stack below the frame and the frame's return slot are the start's call stack
+  have hsub := Fragment.sub_toNat hstk.1
+  have hS0 := hstk.1
+  have hl := (rspOf m0).isLt
+  have h8 : 8 ≤ (rspOf m0).toNat := hF.1
+  have stk : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ InRange (Fragment.fragBase m0) 8 a →
+      scratchRet m0 S a := fun hs => by
+    have h2 := hstk.2.1
+    unfold scratchRet
+    rw [inRange_iff (by rw [hsub]; omega), hsub]
+    rcases hs with hs | hs
+    · rw [inRange_iff (by rw [hsub]; omega), hsub] at hs
+      omega
+    · rw [inRange_iff (by rw [Fragment.fragBase_toNat h8]; omega), Fragment.fragBase_toNat h8] at hs
+      omega
+  have hcell : ∀ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes a → InRegions (sc.regions T) a :=
+    fun i hi hc => ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+  -- the panic count is off the stack and apart from the frame's slots
+  have hpanic : InRange (addrOf globalPanicCountLabel) 8 a → ¬ scratchRet m0 S a ∧ ¬ SlotW m0 a ∧
+      ¬ σ0.own a := fun hp => by
+    have hns : ¬ scratchRet m0 S a := fun hs => Fragment.not_apart hPF.1.1
+      (show NoWrap _ _ by unfold NoWrap; rw [hsub]; have := hstk.2.1; omega) hp hs hPF.1.2
+    refine ⟨hns, fun hw => ?_, ?_⟩
+    · rcases hw with hw | ⟨r, hr, hw⟩
+      · exact hns (stk (.inr hw))
+      · refine hPF.2 a ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, ?_, hw⟩
+        rcases List.mem_append.mp hr with hr | hr
+        · exact List.mem_append_left _ (List.mem_append_right _ hr)
+        · exact List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ hr))))
+    · have := (hRO _ (List.mem_append_right _ List.mem_cons_self) _ hp).1
+      change ¬ σ0.own (addrOf globalPanicCountLabel + BitVec.ofNat 64 (a - addrOf globalPanicCountLabel).toNat)
+        at this
+      rwa [eq_add_off] at this
+  have cls : DispatchShared pool wp T cell m0.dmem a ∨ InRange (addrOf globalPanicCountLabel) 8 a ∨
+      ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes a := by
+    rcases hq0 with h1 | h1 | h1 | h1 | h1 | h1
+    · exact .inl (.inl h1)
+    · exact .inl (.inr (.inl (inRange_mono h1 (by decide))))
+    · exact .inl (.inr (.inr (.inl (inRange_mono h1 (by decide)))))
+    · exact .inl (.inr (.inr (.inr h1)))
+    · exact .inr (.inl h1)
+    · exact .inr (.inr h1)
+  rcases ha with ho | hs | hw
+  · rcases hrt.2.2.2.1 a ho with ho | hu
+    · rcases cls with hc | hc | ⟨i, hi, hc⟩
+      · exact (hF.sharedApart.2 a hc).2.1 ho
+      · exact (hpanic hc).2.2 ho
+      · exact (hPR.2.2.2 i hi).2.2.2 a hc ho
+    · have := poolReads_mapped hPR hq0
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+  · have hr := stk (.inl hs)
+    rcases cls with hc | hc | ⟨i, hi, hc⟩
+    · exact (hF.sharedApart.2 a hc).1 hr
+    · exact (hpanic hc).1 hr
+    · exact hF.stackScratch hr (hcell i hi hc)
+  · have hf := hfr hw
+    rcases cls with hc | hc | ⟨i, hi, hc⟩
+    · exact (hF.sharedApart.2 a hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
+    · exact (hpanic hc).2.1 hw
+    · exact (hF.byte hf).2 (hcell i hi hc)
 
 end
 

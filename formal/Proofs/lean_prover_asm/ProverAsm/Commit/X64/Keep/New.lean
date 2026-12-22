@@ -35,9 +35,9 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 
 /-- The facts at `cN`: the direction flag clear; the ghosts from `new` on; the runtime along the fragment at some
 `σ`; the builder of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment. -/
-def PN (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
+def PN (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d
+  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d
 
 /-- **The start's arguments** as the ghosts hold them: `log_inv_rate` (22), `log_n` (25), the message's length
 (24) `n_lanes · 2^(log_n - 6)`, with `CommitPre`'s bounds. -/
@@ -88,7 +88,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
-      (PN rt σ0 T sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 ∨ AtStop st2)
+      (PN rt σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 ∨ AtStop st2)
       st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -119,8 +119,9 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     hm.sameOutside_within hA.wf hwr
   have hfr : ∀ a, InLim (c0.envAt k (startG m0) m0) limN a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
-  have hrt1 : RtK rt σ0 T sc m0 σ0 st1.data := (rtK_start h).frame hk1 hsame fun a ha =>
-    ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩
+  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk1 hsame (fun a ha =>
+    ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩) fun a ha _ =>
+    not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
   have hregs := hm.regs
   -- the round constants, as at the start and off the callee's stack
   have hrcR : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈
@@ -183,7 +184,9 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cN] at hq,
     fun q hq => by simp [cN] at hq, fun a ha => .inl (covered_all (gC_gok σN [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl, np, up, ups, hbuild,
+    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl
+      (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
+      (new_of_fresh hnl), np, up, ups, hbuild,
     fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn⟩
   · -- the builder's 328 bytes are the range `(0, 1352, 1680)` of the frame region
     rw [hrdi] at ha

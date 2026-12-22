@@ -29,9 +29,9 @@ section
 variable [Kraken.Labels]
 
 /-- The facts at `cQ`: `PS`'s, and the block's words `2^(log_n - 6)` (ghost 34). -/
-def PQ (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
+def PQ (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt σ0 T sc lanes m0 g d ∧ g 34 = BitVec.ofNat 64 (2 ^ (proveCommitLoc.logN m0 - 6))
+  PS rt σ0 T pool wp cell sc lanes m0 g d ∧ g 34 = BitVec.ofNat 64 (2 ^ (proveCommitLoc.logN m0 - 6))
 
 /-- `GhostN` sees the ghosts below 34. -/
 theorem GhostN.of_low {m0 : MachineData} {g g' : Nat → BitVec 64} (h : GhostN m0 g)
@@ -41,9 +41,9 @@ theorem GhostN.of_low {m0 : MachineData} {g g' : Nat → BitVec 64} (h : GhostN 
     (he 32 (by omega)).trans h32, (he 33 (by omega)).trans h33⟩
 
 /-- `PS` sees the ghosts below 34. -/
-theorem PS.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-    {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt σ0 T sc lanes m0 g d)
-    (he : ∀ j, j < 34 → g' j = g j) : PS rt σ0 T sc lanes m0 g' d :=
+theorem PS.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
+    {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt σ0 T pool wp cell sc lanes m0 g d)
+    (he : ∀ j, j < 34 → g' j = g j) : PS rt σ0 T pool wp cell sc lanes m0 g' d :=
   ⟨h.1, h.2.1.of_low he, h.2.2⟩
 
 end
@@ -55,9 +55,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **From `cS` to `cQ`**: the block's division by `n_lanes`, or a panic. -/
 theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS (PS rt σ0 T sc lanes m0) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS (PS rt σ0 T pool wp cell sc lanes m0) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
-      (PQ rt σ0 T sc lanes m0) g' s) ∨ AtStop s) st := by
+      (PQ rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) st := by
   have hG := hA.p.2.1
   obtain ⟨-, -, h24, -, -, hnl1, hnl64⟩ := start_vals h
   generalize hB : 2 ^ (proveCommitLoc.logN m0 - 6) = B at h24
@@ -95,12 +95,12 @@ theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (cS.dirty ++ [(0, 304, 312)]).all (covered [(34, s34)] [] cS cQ) = true →
       writesWithin Sy [(0, 304, 312)] = true → gOf [(34, s34)] (cS.envAt k g1 st.data) 34 = BitVec.ofNat 64 B →
       Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
-        (PQ rt σ0 T sc lanes m0) g' s) ∨ AtStop s) s := by
+        (PQ rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) s := by
     intro s34 Sy s hm hpc hok hcov hw h34
     refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cQ] at hq)
       (fun q hq => by simp [cQ] at hq)
       (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) fun h => h.elim)
-      ⟨PS.walk h hS hA1 hrs hm hw (by decide) (by decide) (by decide) (hG.of_low (look s34)), ?_⟩⟩)
+      ⟨PS.walk h hS hA1 hrs hm (by decide) hw (by decide) (by decide) (by decide) (hG.of_low (look s34)), ?_⟩⟩)
     rw [h34, ← hB]
   refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wS ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s hs => (stop_leaf hp hA1 rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,

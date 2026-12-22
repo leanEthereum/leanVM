@@ -30,9 +30,9 @@ section
 variable [Kraken.Labels]
 
 /-- The facts at `cS`: `PN`'s, and the table of `standard(N)` at `1712(%rsp)`. -/
-def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
+def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d
+  d.df = false ∧ GhostN m0 g ∧ ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d
 
 /-- `standard`'s tables each have some bytes. -/
 theorem standardTables_pos : ∀ r ∈ ProverAsm.Statement.tableRegions standardTables, 0 < r.2 := by
@@ -66,11 +66,11 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
 stack) returns at `cS` with `PS`, or the run stops. -/
 theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hstd : StandardSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T sc lanes m0) g st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T pool wp cell sc lanes m0) g st)
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! standardLabel) (hret : retOf st1.data = Host.addrOf (k + 3317)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt σ0 T sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+      (PS rt σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   obtain ⟨hdf, hG, σ, hrt, hb⟩ := hA.p
   have hF := h.2.2.1
   have hRt : RtPre rt S σ0 m0 := h.2.2.2.1
@@ -88,7 +88,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hrdi : reg st1.data .rdi = frameAt m0 1712 := reg_frame hA hrs hm rdi rfl
   have hkw : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans hkw
-  have hrt1 : RtK rt σ0 T sc m0 σ st1.data := RtK.walk h hS8 hA hrs hrt hm (by decide) hwr
+  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ st1.data := RtK.walk h hS8 hA hrs hrt hm (by decide) (by decide) hwr
   have hσ := hrt1.2.2.2.1
   have hlog : (reg st1.data .rsi).toNat = codeLogOf m0 := by
     have := hm.regs _ _ rsi
@@ -133,7 +133,9 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
     fun q hq => by simp [cS] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, hG, σ', hrt1.post hk1 hpost hng hkl, hb2, ev, tb, hntt, fun r hr hn => ?_⟩
+    hdf2, hG, σ', hrt1.post hk1 hpost hng hkl
+      (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
+      (new_of_fresh hnl), hb2, ev, tb, hntt, fun r hr hn => ?_⟩
   · -- the table's 48 bytes are the range `(0, 1720, 1768)` of the frame region
     have hnw : NoWrap (frameAt m0 1712) 48 :=
       (hF.offStack hstk hSr hrsp (o := 1712) (n := 48) (by decide) (by decide)).1
@@ -154,16 +156,17 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 and the table's slots, with ghosts `g'` that hold `GhostN`. -/
 theorem PS.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {S' : SState} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A (PS rt σ0 T sc lanes m0) g st)
+    {S' : SState} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A (PS rt σ0 T pool wp cell sc lanes m0) g st)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) (hm : Match (A.envAt k g st.data) S' st1.data)
-    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true) (hb : LimApart 1344 328 lim = true)
+    {lim : List (Nat × Nat × Nat)} (hsl : InSlots lim = true) (hw : writesWithin S' lim = true)
+    (hb : LimApart 1344 328 lim = true)
     (ht : LimApart 1712 48 lim = true) (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
-    {g' : Nat → BitVec 64} (hg : GhostN m0 g') : PS rt σ0 T sc lanes m0 g' st1.data := by
+    {g' : Nat → BitVec 64} (hg : GhostN m0 g') : PS rt σ0 T pool wp cell sc lanes m0 g' st1.data := by
   obtain ⟨hdf, -, σ, hrt, hbk, hnk⟩ := hA.p
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hw
   have h0 := Fragment.region0 hA hrs st.data
-  exact ⟨hm.df.trans hdf, hg, σ, RtK.walk h hS hA hrs hrt hm hlim hw,
+  exact ⟨hm.df.trans hdf, hg, σ, RtK.walk h hS hA hrs hrt hm hlim hsl hw,
     hbk.same h hS hrt hA.kept hk (fun _ h => h) hs fun a ha => writes_lim h h0 (by decide) hb ha,
     hnk.same h hS hrt hA.kept hk (fun _ h => h) hs fun a ha => writes_lim h h0 (by decide) ht ha⟩
 

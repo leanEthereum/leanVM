@@ -73,16 +73,16 @@ def winWords (m0 : MachineData) (b : Nat) : Nat := 2 ^ (codeLogOf m0 - b) * rwOf
 
 /-- **The facts at `cM`**: `PQ`'s, the by-halves flag (38), the window's words (43), and the block `malloc`
 returned (42): null, or handed out along the fragment with the window's bytes. -/
-def PM (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
+def PM (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ GhostN m0 g ∧ g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) ∧ FlagOk T m0 g ∧
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
-    ∃ σ, RtK rt σ0 T sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d ∧
+    ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d ∧
       (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d)
 
-theorem PM.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-    {g g' : Nat → BitVec 64} {d : MachineData} (h : PM rt σ0 T sc lanes m0 g d) (he : ∀ j, j < 44 → g' j = g j) :
-    PM rt σ0 T sc lanes m0 g' d := by
+theorem PM.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
+    {g g' : Nat → BitVec 64} {d : MachineData} (h : PM rt σ0 T pool wp cell sc lanes m0 g d) (he : ∀ j, j < 44 → g' j = g j) :
+    PM rt σ0 T pool wp cell sc lanes m0 g' d := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2.of_low fun j hj => he j (by omega), (he 34 (by omega)).trans h3, ?_, ?_, ?_⟩
   · show g' 38 = _ ∨ g' 38 = _ ∧ _
@@ -97,7 +97,7 @@ theorem PM.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {lan
 facts but the builder's, the buffer handed out (ghost 42), a window's rows `2^(N - b)` (47), the windows left
 `w` (48) from `1` to `2^b`, the flag's byte (49) the flag, RBP's low byte (46) whether the window has `2^23`
 words or more, and `J` after the `2^b - w` windows done. -/
-def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
     (J : Nat → RtState → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ GhostN m0 g ∧ g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) ∧ FlagOk T m0 g ∧
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
@@ -105,7 +105,7 @@ def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineDa
     g 46 = BinOp.apply .merge .W8 (BitVec.ofNat 64 (2 ^ logRowsOf m0))
       (if winWords m0 (g 38).toNat < 8388608 then 0#64 else 1#64) ∧
     0 < (g 48).toNat ∧ (g 48).toNat ≤ 2 ^ (g 38).toNat ∧
-    ∃ σ, RtK rt σ0 T sc m0 σ d ∧ NttK σ0 m0 σ d ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
+    ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ NttK σ0 m0 σ d ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
       J (2 ^ (g 38).toNat - (g 48).toNat) σ d
 
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
@@ -264,9 +264,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 bytes of stack for `malloc`). -/
 theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T sc lanes m0) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
-      (PM rt σ0 T sc lanes m0) g' s) ∨ AtStop s) st := by
+      (PM rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   obtain ⟨⟨⟨hdf, hG, σ, hrt, hbk, hnk⟩, v34⟩, v44, hfl⟩ := hA.p
   have hS8 : 8 ≤ S := by omega
@@ -289,7 +289,7 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hdead : ∀ {s : MachineState} {c1 c2 c3 : SBool × Bool} {rest : List (SBool × Bool)},
       CondsOk (cP.envAt k g st.data) (c1 :: c2 :: c3 :: (noBytesB, true) :: (chkB, true) :: rest) →
       Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
-        (PM rt σ0 T sc lanes m0) g' s) ∨ AtStop s) s := fun hc =>
+        (PM rt σ0 T pool wp cell sc lanes m0) g' s) ∨ AtStop s) s := fun hc =>
     absurd hc.2.2.2.1 (by
       show ¬ noBytesB.eval (cP.envAt k g st.data) = true
       rw [(bytes_ne hW hW0 v44 hW63 hc.2.2.2.2.1).2]
@@ -310,7 +310,7 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hkw : Kept st.data.dmem s.data.dmem := hm.kept_ro hA.wf
   have hk1 : Kept m0.dmem s.data.dmem := hA.kept.trans hkw
   have hRt : RtPre rt S σ0 m0 := h.2.2.2.1
-  have hrt1 : RtK rt σ0 T sc m0 σ s.data := RtK.walk h hS8 hA hrs hrt hm (by decide) hwr
+  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ s.data := RtK.walk h hS8 hA hrs hrt hm (by decide) (by decide) hwr
   have hσ := hrt1.2.2.2.1
   have hpre : RtPre rt Sr σ s.data :=
     Fragment.callee_rtPre hRt hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 hσ
@@ -347,7 +347,18 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     fun q hq => by simp [cM] at hq, fun q hq => by simp [cM] at hq,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
     hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
-    σ', hrt1.post hk1 hpost hng hkl,
+    σ', hrt1.post hk1 hpost hng hkl (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
+      rcases hal with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+      · rw [hl] at hb
+        exact absurd hb hn
+      · rw [hl] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hH.2.1 hp
+          rcases (hH.2.2 i hi).1 with ho | hu | hf
+          · exact .inl ho
+          · exact .inr hu
+          · exact hf.elim
+        · exact absurd hb hn),
     hb1.same h hS8 hrt1 hk1 hpost.1.2 hkl hpost.2.2.2.1 fun a hw => hWr a hw 1344 328,
     hn1.same h hS8 hrt1 hk1 hpost.1.2 hkl hpost.2.2.2.1 fun a hw => hWr a hw 1712 48, ?_⟩
   · rcases hfl with e | ⟨e, hr⟩
@@ -374,9 +385,9 @@ window's words by `row_words` (32- or 64-bit, exact) to `cL` with `PL`, no windo
 theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {J : Nat → RtState → MachineData → Prop}
     (hJ : ∀ σ d, BuilderK σ0 lanes m0 σ d → J 0 σ d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt σ0 T sc lanes m0) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt σ0 T pool wp cell sc lanes m0) g st) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
-      (PL rt σ0 T sc m0 J) g' s) ∨ AtStop s) st := by
+      (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨ AtStop s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, hbk, hnk, hbuf⟩ := hA.p
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
@@ -415,7 +426,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       Match (cM.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cL.i) →
       edgeOk2 σL cM cL 4 Sy limM = true → writesWithin Sy limM = true →
       Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
-        (PL rt σ0 T sc m0 J) g' s) ∨ AtStop s) s := by
+        (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨ AtStop s) s := by
     intro Sy s h42 hm hpc hok hw
     have hσL : ∀ j, j < 46 → ∀ q ∈ σL, j < q.1 := fun j hj q hq => by
       simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -434,7 +445,7 @@ theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [l38]
     refine ⟨hm.df.trans hdf, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34,
       by show _ ∨ _; rw [look 38 (by omega)]; exact hfl, (look 43 (by omega)).trans v43,
-      ?_, ?_, ?_, ?_, ?_, σ, RtK.walk h hS hA1 hrs hrt hm (by decide) hw,
+      ?_, ?_, ?_, ?_, ?_, σ, RtK.walk h hS hA1 hrs hrt hm (by decide) (by decide) hw,
       hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1 fun a ha => writes_lim h h0 (by decide) (by decide) ha,
       by rw [look 42 (by omega)]; exact hfr.keep hfr.1 hk, ?_⟩
     · show winRowsS.eval _ = _

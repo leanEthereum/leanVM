@@ -120,7 +120,7 @@ theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
 theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
-    {d d' : MachineData} (hrt : RtK rt σ0 T sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) {o n : Nat}
+    {d d' : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) {o n : Nat}
     (hon : o + n ≤ 2888) {bufs : List (BitVec 64 × Nat)} (hb : ∀ r ∈ bufs, 0 < r.2 → FreshK σ0 σ m0 r d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 o n σ d a)
     {a : BitVec 64} (ha : InRange (frameAt m0 o) n a ∨ ∃ r ∈ bufs, InRange r.1 r.2 a) :
@@ -178,7 +178,7 @@ theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
 /-- **The builder survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
 blocks live. -/
 theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
-    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T sc m0 σ d)
+    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
     (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderK σ0 lanes m0 σ' d' := by
@@ -231,7 +231,7 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
 /-- **The table survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
 blocks live. -/
 theorem NttK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σ σ' : RtState} {d d' : MachineData} (hn : NttK σ0 m0 σ d) (hrt : RtK rt σ0 T sc m0 σ d)
+    {σ σ' : RtState} {d d' : MachineData} (hn : NttK σ0 m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
     (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttK σ0 m0 σ' d' := by
   obtain ⟨ev, tb, hN, hf⟩ := hn

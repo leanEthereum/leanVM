@@ -249,15 +249,37 @@ theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
-    (hrt : RtK rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hrt : RtK rt σ0 T pool wp cell sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
-    (hw : writesWithin S' lim = true) : RtK rt σ0 T sc m0 σ st1.data := by
+    (hsl : InSlots lim = true) (hw : writesWithin S' lim = true) : RtK rt σ0 T pool wp cell sc m0 σ st1.data := by
   have hF := h.2.2.1
-  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun a ha => ?_
+  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) (fun a ha => ?_) fun a ha _ =>
+    not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own h.2.2.2.1.1 hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf,
     fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
+
+omit [Host] in
+/-- A byte of a frame slot `(o, n)` of `slotsW` is one the fragment may write. -/
+theorem slotW_frame {o n : Nat} (hs : (o, n) ∈ slotsW) {a : BitVec 64} (ha : InRange (frameAt m0 o) n a) :
+    SlotW m0 a :=
+  .inr ⟨(frameAt m0 o, n), by rw [slots_eq]; exact List.mem_map.mpr ⟨(o, n), hs, rfl⟩, ha⟩
+
+/-- **A runtime call's writes miss the bytes the pool reads**: its `RtPost` footprint, entered at the frame's
+base with `Sr + 8 ≤ S` bytes, its gift `G` in frame slots the fragment writes. -/
+theorem call_notPool (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} {d1 : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d1)
+    (hrsp : rspOf d1 = Fragment.fragBase m0) {G : BitVec 64 → Prop} (hG : ∀ a, G a → SlotW m0 a) :
+    ∀ a, (σ.own a ∨ scratch d1 Sr a ∨ G a ∨ (d1.dmem.get? a).isNone) → (d1.dmem.get? a).isSome →
+      ¬ PoolReads pool wp T cell sc d1.dmem a := by
+  intro a ha hm
+  rcases ha with ho | hs | hg | hu
+  · exact not_poolReads h (by omega) hrt (.inl ho)
+  · exact not_poolReads h (by omega) hrt (.inr (.inl (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1))
+  · exact not_poolReads h (by omega) hrt (.inr (.inr (hG a hg)))
+  · rw [Option.isNone_iff_eq_none.mp hu] at hm
+    cases hm
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, its gift `G` in the callee's
