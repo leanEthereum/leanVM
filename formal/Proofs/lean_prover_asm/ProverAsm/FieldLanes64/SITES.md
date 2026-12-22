@@ -9,8 +9,8 @@ or a sum of `n` products before one reduction (`×n`). *Reduced* sites end in a 
 (`G_SPILL_256` for `E`; `SPILL` and the fold by `0x1B` for `K`); the others are reduced
 elsewhere, or summed into an accumulator. A *variant* is a site's instruction sequence up to
 register names, memory operands and constants' labels. *Spec'd* sites hold a product of a
-program of `Seq*.lean`; *same variant* counts the sites whose variant is a spec'd site's, which
-that spec covers after renaming. Line numbers are the assembly's.
+program of `Seq*.lean` or `Sites/*.lean`; *same variant* counts the sites whose variant is a
+spec'd site's, which that spec covers after renaming. Line numbers are the assembly's.
 
 `F192::square` and `F64::square` square each coefficient with `square_wide`, BMI2's `pdep` on
 this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither holds a
@@ -20,12 +20,12 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Shape | Sites | Reduced | Sums (`×n`) | Products | Variants | Functions | Spec'd | Same variant |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| E mul | 103 | 93 | 35 | 1074 | 90 | 37 | 1 | 1 |
+| E mul | 103 | 93 | 35 | 1074 | 90 | 37 | 5 | 5 |
 | E mul_base | 27 | 26 | 0 | 81 | 14 | 11 | 1 | 2 |
 | K mul | 72 | 72 | 9 | 162 | 16 | 17 | 1 | 12 |
 | K clmul | 6 | 1 | 5 | 54 | 6 | 4 | 0 | 0 |
 | F64x4 mul | 41 | 31 | 18 | 202 | 25 | 9 | 1 | 1 |
-| F192x4 mul | 76 | 58 | 10 | 1344 | 71 | 14 | 2 | 2 |
+| F192x4 mul | 76 | 58 | 10 | 1344 | 71 | 14 | 6 | 7 |
 | F192x4 mul_base | 23 | 9 | 6 | 186 | 21 | 7 | 1 | 1 |
 | mul_vec2 | 33 | 31 | 2 | 258 | 31 | 11 | 1 | 1 |
 | F192x8 mul_base on AVX2 | 2 | 0 | 2 | 24 | 1 | 2 | 0 | 0 |
@@ -43,6 +43,16 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `ProverAsm.FieldLanes64.SeqX4.mulSumProg` | `SeqX4.lean` | 145725–145763 | F192x4 mul |
 | `ProverAsm.FieldLanes64.SeqX4Add.addProg` | `SeqX4Add.lean` | 130242–130253 | F192x4 mul_base |
 | `ProverAsm.FieldLanes64.SeqX4Mul.mulProg` | `SeqX4Mul.lean` | 150408–150477 | F192x4 mul |
+| `ProverAsm.FieldLanes64.Sites.E_113719.e113719Prog` | `Sites/E_113719.lean` | 113719–113758 | E mul |
+| `ProverAsm.FieldLanes64.Sites.E_252184.e252184Prog` | `Sites/E_252184.lean` | 252184–252222 | E mul |
+| `ProverAsm.FieldLanes64.Sites.E_305011.e305011Prog` | `Sites/E_305011.lean` | 305011–305056 | E mul |
+| `ProverAsm.FieldLanes64.Sites.E_51004.e51004Prog` | `Sites/E_51004.lean` | 51004–51043 | E mul |
+| `ProverAsm.FieldLanes64.Sites.E_51188.e51188Prog` | `Sites/E_51188.lean` | 51188–51229 | E mul |
+| `ProverAsm.FieldLanes64.Sites.X4_145377.s145377Prog` | `Sites/X4_145377.lean` | 145377–145442 | F192x4 mul |
+| `ProverAsm.FieldLanes64.Sites.X4_145590.s145590Prog` | `Sites/X4_145590.lean` | 145590–145653 | F192x4 mul |
+| `ProverAsm.FieldLanes64.Sites.X4_149612.s149612Prog` | `Sites/X4_149612.lean` | 149612–149675 | F192x4 mul |
+| `ProverAsm.FieldLanes64.Sites.X4_150414.s150414Prog` | `Sites/X4_150414.lean` | 150414–150477 | F192x4 mul |
+| `ProverAsm.FieldLanes64.Sites.X4_150496.s150496Prog` | `Sites/X4_150496.lean` | 150496–150559 | F192x4 mul |
 
 ## E mul
 
@@ -50,17 +60,17 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Function | Sites | Reduced | Lines |
 |---|---:|---:|---|
-| `keccak_gkr::prover::prove_layer` | 18 | 18 | 50407–50502 ×2, 50881–50916, 51010–51043 **SeqE.mulProg**, 51194–51229, 51588–51672 ×2, 51676–51759 ×2, 52576–52692 ×3, 52857–52934 ×2, 53052–53089, 55491–55570 ×2, 55751–55915 ×4, 56045–56090, 57411–57482 ×2, 58025–58425 ×6, 58291–58596 ×6, 58708–58895 ×4, 59011–59083 ×2, 59245–59335 ×2 |
+| `keccak_gkr::prover::prove_layer` | 18 | 18 | 50407–50502 ×2, 50881–50916, 51010–51043 **SeqE.mulProg** **E_51004.e51004Prog**, 51194–51229 **E_51188.e51188Prog**, 51588–51672 ×2, 51676–51759 ×2, 52576–52692 ×3, 52857–52934 ×2, 53052–53089, 55491–55570 ×2, 55751–55915 ×4, 56045–56090, 57411–57482 ×2, 58025–58425 ×6, 58291–58596 ×6, 58708–58895 ×4, 59011–59083 ×2, 59245–59335 ×2 |
 | `lean_vm_core::leaf::prove_balance` | 12 | 12 | 108868–108903, 108914–108954, 108965–109005, 109067–109102, 109114–109154, 109165–109205, 111276–111319, 111346–111382, 111709–111752, 111805–111845, 111869–111914, 111940–112023 ×2 |
 | `lean_vm_core::table_sumcheck::prove` | 7 | 7 | 115361–115460 ×2, 117019–117071, 117245–117287, 117509–117548, 117566–117604, 118024–118060, 118793–119001 ×5 |
 | `parallel::drain_into_slots::{closure} [keccak_gkr::open::open::{closure}]` | 7 | 5 | 73620–73930 ×2, 73678–73988 ×4, 73922–74122 ×4, 74207–74345 ×3, 74648–75115 ×8, 75058–75242 ×4, 75297–75480 ×4 |
-| `pcs::stack_open::open_batch_mixed_whir_stacked` | 7 | 7 | 249891–249931, 250887–250926, 251059–251096, 251333–251413 ×2, 251565–251606, 252189–252222, 253295–253361 |
+| `pcs::stack_open::open_batch_mixed_whir_stacked` | 7 | 7 | 249891–249931, 250887–250926, 251059–251096, 251333–251413 ×2, 251565–251606, 252189–252222 **E_252184.e252184Prog**, 253295–253361 |
 | `lean_vm_core::cpu::execute::walk` | 4 | 4 | 182056–182096, 182833–182872, 211286–211325, 211630–211670 |
 | `lean_vm_core::gkr::prove_products_with` | 4 | 4 | 132243–132288, 132945–133084 ×3, 134021–134142 ×3, 136351–136546 ×3 |
 | `parallel::for_each::… [pcs::stack_open::basis::Terms::lift::{closure}]` | 4 | 4 | 275284–275396 ×2, 276416–276460, 276467–276510, 276517–276559 |
 | `pcs::whir::recursive_prover_with_prepared_basis` | 4 | 4 | 261109–261145, 261185–261227, 264807–264845, 264871–264909 |
 | `keccak_gkr::open::open` | 3 | 2 | 46508–46629 ×2, 46556–46690 ×2, 46782–46858 ×2 |
-| `lean_vm_core::leaf::BusForm::scaled` | 3 | 3 | 113580–113613, 113657–113690, 113724–113758 |
+| `lean_vm_core::leaf::BusForm::scaled` | 3 | 3 | 113580–113613, 113657–113690, 113724–113758 **E_113719.e113719Prog** |
 | `core::iter::… [keccak_gkr::open::slot_sumcheck::{closure}]` | 2 | 2 | 76885–76922, 76961–76997 |
 | `keccak_gkr::witness::Witness::prove` | 2 | 1 | 40763–40805, 40974–41000 |
 | `parallel::drain_into_slots::{closure} [pcs::whir::recursive_prover_with_prepared_basis::{closure}]` | 2 | 2 | 280737–280778, 280828–280869 |
@@ -86,7 +96,7 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 | `primitives::multilinear::eq_eval` | 1 | 1 | 306269–306302 |
 | `primitives::multilinear::fill_eq_doubling` | 1 | 1 | 305369–305503 ×3 |
 | `primitives::multilinear::fold_ladder` | 1 | 1 | 305948–305986 |
-| `primitives::multilinear::mle_eval_par::{closure}` | 1 | 1 | 305017–305056 |
+| `primitives::multilinear::mle_eval_par::{closure}` | 1 | 1 | 305017–305056 **E_305011.e305011Prog** |
 
 ## E mul_base
 
@@ -163,8 +173,8 @@ this tier, and `F192::frobenius` is a coefficient shuffle and one `xor`: neither
 
 | Function | Sites | Reduced | Lines |
 |---|---:|---:|---|
-| `lean_vm_core::gkr::vertical::fold::{closure}` | 21 | 20 | 148765–148911, 148809–148929, 148932–149078, 148979–149084, 149159–149235, 149241–149306, 149309–149374, 149386–149450, 149456–149520, 149528–149592, 149612–149674, 149678–149744, 149748–151309 ×12, 150059–150124, 150128–150188, 150194–150258, 150270–150336, 150342–150406, 150414–150476 **SeqX4Mul.mulProg**, 150496–150558, 150562–150628 |
-| `lean_vm_core::gkr::vertical::message::{closure}` | 17 | 16 | 145162–145230, 145235–145298, 145302–145371, 145377–145441, 145447–145512, 145516–145582, 145590–145652, 145656–145723, 145727–146918 ×12 **SeqX4.mulSumProg 12/144**, 146036–146103, 146108–146170, 146174–146240, 146246–146310, 146316–146381, 146385–146451, 146459–146521, 146525–146592 |
+| `lean_vm_core::gkr::vertical::fold::{closure}` | 21 | 20 | 148765–148911, 148809–148929, 148932–149078, 148979–149084, 149159–149235, 149241–149306, 149309–149374, 149386–149450, 149456–149520, 149528–149592, 149612–149674 **X4_149612.s149612Prog**, 149678–149744, 149748–151309 ×12, 150059–150124, 150128–150188, 150194–150258, 150270–150336, 150342–150406, 150414–150476 **SeqX4Mul.mulProg** **X4_150414.s150414Prog**, 150496–150558 **X4_150496.s150496Prog**, 150562–150628 |
+| `lean_vm_core::gkr::vertical::message::{closure}` | 17 | 16 | 145162–145230, 145235–145298, 145302–145371, 145377–145441 **X4_145377.s145377Prog**, 145447–145512, 145516–145582, 145590–145652 **X4_145590.s145590Prog**, 145656–145723, 145727–146918 ×12 **SeqX4.mulSumProg 12/144**, 146036–146103, 146108–146170, 146174–146240, 146246–146310, 146316–146381, 146385–146451, 146459–146521 *(same variant)*, 146525–146592 |
 | `parallel::drain_into_slots::{closure} [lean_vm_core::table_sumcheck::fold_and_message::{closure}]` | 8 | 2 | 126560–126895 ×2, 126663–126907 ×2, 126951–127095, 126998–127101, 127204–127250, 127253–127307, 127312–127357, 127362–127401 |
 | `lean_vm_core::gkr::vertical::products_into::{closure}` | 6 | 6 | 89750–89860, 89792–89895, 89903–90010, 89944–90042, 90044–90151, 90081–90184 |
 | `lean_vm_core::table_sumcheck::message_small` | 6 | 2 | 125174–125218, 125221–125274, 125279–125323, 125328–125367, 125469–125830 ×2, 125629–125838 ×2 |
