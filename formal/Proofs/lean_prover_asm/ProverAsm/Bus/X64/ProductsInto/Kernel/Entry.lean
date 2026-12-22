@@ -132,6 +132,68 @@ theorem kf_of {a b c d : Fin 8 → E} (hpre : ProverAsm.Bus.X64.ProductsInto.KPr
       show (reg m0 .rdi).toNat + 192 ≤ ktbl.toNat ∨ ktbl.toNat + 32 ≤ (reg m0 .rdi).toNat
       exact hapt
 
+
+theorem kregs_drop {r : Nat} {q : BitVec 64 × Nat} (h : (kregs m0)[r]? = some q) (n : Nat) (hn : n ≤ r) :
+    q ∈ (kregs m0).drop n := by
+  have : ((kregs m0).drop n)[r - n]? = some q := by
+    rw [List.getElem?_drop, Nat.add_sub_cancel' hn]; exact h
+  exact List.mem_of_getElem? this
+
+theorem kregs_zero {q : BitVec 64 × Nat} (h : (kregs m0)[0]? = some q) :
+    q = (rspOf m0 - BitVec.ofNat 64 392, 400) := by
+  simp [kregs] at h; exact h.symm
+
+/-- A byte of the frame is one of the stack's. -/
+theorem frame_byte (hf : KF Sk m0) {i : Nat} (hi : i < 400) :
+    rspOf m0 - BitVec.ofNat 64 392 + BitVec.ofNat 64 i =
+      rspOf m0 - BitVec.ofNat 64 Sk + BitVec.ofNat 64 (Sk - 392 + i) := by
+  have h1 := rsp_sub_toNat (m0 := m0) (n := 392) (by have := hf.sk; have := hf.le; omega)
+  have h2 := rsp_sub_toNat (m0 := m0) hf.le
+  have := hf.sk; have := hf.le; have := hf.top
+  apply BitVec.eq_of_toNat_eq
+  rw [toNat_add_ofNat _ _ (by rw [h1]; omega), toNat_add_ofNat _ _ (by rw [h2]; omega), h1, h2]
+  omega
+
+/-- **The entry's environment is well formed.** -/
+theorem entry_wf (hf : KF Sk m0) : (entry.envAt k (g0 m0) m0).WFRo := by
+  have hr := entry_regions (k := k) (m0 := m0) (g := g0 m0) (fun _ _ => rfl) (d := m0)
+  have h1 := rsp_sub_toNat (m0 := m0) (n := 392) (by have := hf.sk; have := hf.le; omega)
+  have := hf.sk; have := hf.le; have := hf.top
+  refine ⟨fun r b n h => ?_, fun r b n h i hi => ?_, fun r r' b b' n n' hro hne h h' => ?_⟩
+  · rw [hr] at h
+    rcases Nat.eq_zero_or_pos r with rfl | hr1
+    · cases kregs_zero h; rw [h1]; omega
+    · exact (hf.buf _ (kregs_drop h 1 hr1)).1
+  · rw [hr] at h
+    rcases Nat.eq_zero_or_pos r with rfl | hr1
+    · cases kregs_zero h
+      show (m0.dmem.get? _).isSome
+      rw [frame_byte hf hi]
+      exact hf.stk _ (by omega)
+    · exact (hf.buf _ (kregs_drop h 1 hr1)).2.2.1 i hi
+  · rw [hr] at h h'
+    have hro' : r ∉ [2, 3, 4, 5, 6] := hro
+    have hr2 : r < 2 := by
+      by_contra hc
+      have hlt : r < 7 := by
+        obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp h
+        simpa [kregs] using hlt
+      apply hro'; simp; omega
+    rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl
+    · cases kregs_zero h
+      have hr' : 1 ≤ r' := by omega
+      have := (hf.buf _ (kregs_drop h' 1 hr')).2.1
+      dsimp only at this
+      rw [h1]; omega
+    · have hb := hf.buf _ (kregs_drop h 1 (le_refl _))
+      have hq : b = reg m0 .rdi ∧ n = 192 := by simp [kregs] at h; exact ⟨h.1.symm, h.2.symm⟩
+      obtain ⟨rfl, rfl⟩ := hq
+      rcases Nat.lt_or_ge r' 2 with hr' | hr'
+      · rcases (show r' = 0 by omega) with rfl
+        cases kregs_zero h'
+        rw [h1]; have := hb.2.1; dsimp only at this; omega
+      · exact hf.res _ (kregs_drop h' 2 hr')
+
 end
 
 end
