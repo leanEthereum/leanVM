@@ -42,20 +42,29 @@ def InputsKept (a : BalanceArgs) (m0 : MachineData) (d : DataMem) : Prop :=
   ∀ p, a.inputs p → d.get? p = m0.dmem.get? p
 
 /-- **The part before's facts, on a snapshot**: `X` held at `σS`, `dS` with ghosts that agree with `g` where `X`
-reads them; since then data memory is kept, the runtime owns only what it owned or what was not data memory, keeps the live blocks, and
-a byte changed only if the runtime owned it, it was not data memory, or it is `Below`. -/
-def Snap (X : XFacts) (S : Nat) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
+reads them; since then data memory is kept, the runtime owns only what it owned or what was not data memory, keeps
+the live blocks, and a byte changed only if the runtime owned it, it was not data memory, or it is `Below`; the
+blocks `L` allocated since were the runtime's or not data memory. -/
+def Snap (X : XFacts) (S : Nat) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : DataMem)
+    (L : List (BitVec 64 × Nat)) : Prop :=
   ∃ σS dS gS, X gS σS dS ∧ (∀ j, XGhost j → gS j = g j) ∧ KeepsLive σS σ ∧ Kept dS d ∧
     (∀ p, σ.own p → σS.own p ∨ dS.get? p = none) ∧
-    ∀ p, d.get? p ≠ dS.get? p → σS.own p ∨ dS.get? p = none ∨ Below S m0 p
+    (∀ p, d.get? p ≠ dS.get? p → σS.own p ∨ dS.get? p = none ∨ Below S m0 p) ∧
+    ∀ x ∈ L, ∀ i < x.2, σS.own (x.1 + BitVec.ofNat 64 i) ∨ dS.get? (x.1 + BitVec.ofNat 64 i) = none
+
+/-- **The blocks this part allocated**, `L`: pairwise apart, each nonempty, handed out since the entry and live. -/
+def Blocks (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (L : List (BitVec 64 × Nat)) : Prop :=
+  L.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ ∀ x ∈ L, 0 < x.2 ∧ NewBlk σ0 m0 σ d x.1 x.2 ∧ x ∈ σ.live
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
-/-- What every cut of this part has, with its own facts `Q` on the runtime's state. -/
-def Base (Q : RtState → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+/-- What every cut of this part has: the blocks it allocated, the current side's `Lc` (newest first, the side's
+forms' block last) before the older sides' `Lo`, and its own facts `Q` on them. -/
+def Base (Q : List (BitVec 64 × Nat) → List (BitVec 64 × Nat) → (Nat → BitVec 64) → DataMem → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ InputsKept a m0 d.dmem ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧
-    ∃ σ, RtAt rt σ0 m0 σ d ∧ Snap X S m0 σ g d.dmem ∧ Q σ g d
+    ∃ σ Lc Lo, RtAt rt σ0 m0 σ d ∧ Snap X S m0 σ g d.dmem (Lc ++ Lo) ∧ Blocks σ0 m0 σ d (Lc ++ Lo) ∧ Q Lc Lo g d.dmem
 
 /-- **The start's facts** (3467), as the part before gives them: `X` on the current state. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -63,10 +72,6 @@ def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     ∃ σ, RtAt rt σ0 m0 σ d ∧ X g σ d.dmem
 
 end
-
-/-- **The blocks this part allocated**, `L`: pairwise apart, each nonempty, handed out since the entry and live. -/
-def Blocks (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (L : List (BitVec 64 × Nat)) : Prop :=
-  L.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ ∀ x ∈ L, 0 < x.2 ∧ NewBlk σ0 m0 σ d x.1 x.2 ∧ x ∈ σ.live
 
 section
 variable (d : DataMem) (L : List (BitVec 64 × Nat))
@@ -82,80 +87,78 @@ def FormOk (b : BitVec 64) (t : Nat) (p : BitVec 64) : Prop :=
     UsizeAt d (off b (72 * t + 16)) (wd t) ∧ UsizeAt d (off b (72 * t + 24)) 0 ∧
     UsizeAt d (off b (72 * t + 32)) 8 ∧ ∀ j < 4, UsizeAt d (off b (72 * t + 40 + 8 * j)) 0
 
+/-- **The tables before `t` finished** in the forms' block at `b`, their coefficients' blocks among `L`. -/
+def TablesOk (b : BitVec 64) (t : Nat) : Prop := ∀ t' < t, ∃ p, CoefOk d L p (wd t') ∧ FormOk d b t' p
+
 /-- **A finished side**: its forms' block at `b`, one of `L`, aligned to 16, and its six tables. -/
-def SideOk (b : BitVec 64) : Prop :=
-  (b, 432) ∈ L ∧ b.toNat % 16 = 0 ∧ ∀ t < 6, ∃ p, CoefOk d L p (wd t) ∧ FormOk d b t p
+def SideOk (b : BitVec 64) : Prop := (b, 432) ∈ L ∧ b.toNat % 16 = 0 ∧ TablesOk d L b 6
 
 /-- The sides before `s` finished, their blocks at ghosts `78 + s'`. -/
 def SidesOk (g : Nat → BitVec 64) (s : Nat) : Prop := ∀ s' < s, SideOk d L (g (78 + s'))
-
-/-- The current side's tables before `t` finished: their coefficients at ghosts `210 + t'`. -/
-def TablesOk (g : Nat → BitVec 64) (t : Nat) : Prop := ∀ t' < t, CoefOk d L (g (210 + t')) (wd t')
 
 end
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
-/-- A cut's facts on the blocks `L` this part allocated, with its own `Q`. -/
-def BaseL (Q : List (BitVec 64 × Nat) → (Nat → BitVec 64) → DataMem → Prop) :
-    (Nat → BitVec 64) → MachineData → Prop :=
-  Base rt S σ0 m0 a X fun σ g d => ∃ L, Blocks σ0 m0 σ d L ∧ Q L g d.dmem
+/-- The block a nonnull result names: none for a null one. -/
+def got (p : BitVec 64) (n : Nat) : List (BitVec 64 × Nat) := if p = 0 then [] else [(p, n)]
 
-/-- **After side `s`'s `malloc(432)`**: the sides before finished; a nonnull result one of the blocks, aligned to
+/-- **After side `s`'s `malloc(432)`**: the sides before finished; a nonnull result the current block, aligned to
 16. -/
 def PM (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g s ∧ (g 201 ≠ 0 → (g 201, 432) ∈ L ∧ (g 201).toNat % 16 = 0)
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ Lc = got (g 201) 432 ∧ (g 201).toNat % 16 = 0
 
-/-- The current side's forms' block (ghost `78 + s`), one of the blocks, aligned to 16. -/
-def FormsBlk (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (s : Nat) : Prop :=
-  (g (78 + s), 432) ∈ L ∧ (g (78 + s)).toNat % 16 = 0
-
-/-- **Side `s`'s forms' block**. -/
+/-- **Side `s`'s forms' block** (ghost `78 + s`), aligned to 16. -/
 def PB (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g s ∧ FormsBlk L g s
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ Lc = [(g (78 + s), 432)] ∧ (g (78 + s)).toNat % 16 = 0
 
-/-- **After table `t`'s `__rust_alloc`**: the tables before finished; a nonnull result one of the blocks,
-aligned to 8. -/
+/-- **After table `t`'s `__rust_alloc`**: the tables before finished (their blocks `Lt`); a nonnull result the
+newest block, aligned to 8. -/
 def PA (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g s ∧ FormsBlk L g s ∧ TablesOk d L g t ∧
-    (g 200 ≠ 0 → (g 200, 24 * wd t) ∈ L ∧ (g 200).toNat % 8 = 0)
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ (g (78 + s)).toNat % 16 = 0 ∧
+    ∃ Lt, Lc = got (g 200) (24 * wd t) ++ Lt ++ [(g (78 + s), 432)] ∧ TablesOk d Lt (g (78 + s)) t ∧
+      (g 200).toNat % 8 = 0
 
-/-- **After table `t`'s `memset`**: its coefficients' block, all but the last element zero. -/
+/-- **After table `t`'s `memset`**: its coefficients' block the newest, all but its last element zero. -/
 def PZ (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g s ∧ FormsBlk L g s ∧ TablesOk d L g t ∧
-    (g 200, 24 * wd t) ∈ L ∧ (g 200).toNat % 8 = 0 ∧ BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g s ∧ (g (78 + s)).toNat % 16 = 0 ∧
+    ∃ Lt, Lc = (g 200, 24 * wd t) :: Lt ++ [(g (78 + s), 432)] ∧ TablesOk d Lt (g (78 + s)) t ∧
+      (g 200).toNat % 8 = 0 ∧
+      BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
 
 /-- **At the sides loop's head** (`cD 0`): the three sides finished. -/
 def PD : (Nat → BitVec 64) → MachineData → Prop :=
-  BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g 3
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g 3 ∧ Lc = []
 
 end
 
 /-! ## The snapshot along the part -/
 
-/-- **The snapshot at the start**: `X` on the current state. -/
+/-- **The snapshot at the start**: `X` on the current state, no blocks. -/
 theorem Snap.init {X : XFacts} {S : Nat} {m0 : MachineData} {σ : RtState} {g : Nat → BitVec 64} {d : DataMem}
-    (h : X g σ d) : Snap X S m0 σ g d :=
-  ⟨σ, d, g, h, fun _ _ => rfl, fun _ h => h, fun _ h => h, fun _ h => .inl h, fun _ h => absurd rfl h⟩
+    (h : X g σ d) : Snap X S m0 σ g d [] :=
+  ⟨σ, d, g, h, fun _ _ => rfl, fun _ h => h, fun _ h => h, fun _ h => .inl h, fun _ h => absurd rfl h,
+    fun _ h => by cases h⟩
 
 /-- **The snapshot one step on**: the ghosts `X` reads kept, the live blocks kept, data memory kept, the runtime
 owning only what it owned or what was not data memory, a byte changed only if the runtime owned it, it was not data
-memory, or it is `Below`. -/
+memory, or it is `Below`; the blocks `L'` the old ones or, new, the runtime's or not data memory before the step. -/
 theorem Snap.step {X : XFacts} {S : Nat} {m0 : MachineData} {σ σ' : RtState} {g g' : Nat → BitVec 64}
-    {d d' : DataMem} (h : Snap X S m0 σ g d) (hg : ∀ j, XGhost j → g' j = g j) (hl : KeepsLive σ σ')
-    (hk : Kept d d') (ho : ∀ p, σ'.own p → σ.own p ∨ d.get? p = none)
-    (hc : ∀ p, d'.get? p ≠ d.get? p → σ.own p ∨ d.get? p = none ∨ Below S m0 p) : Snap X S m0 σ' g' d' := by
-  obtain ⟨σS, dS, gS, hX, hgS, hlS, hkS, hoS, hcS⟩ := h
+    {d d' : DataMem} {L L' : List (BitVec 64 × Nat)} (h : Snap X S m0 σ g d L) (hg : ∀ j, XGhost j → g' j = g j)
+    (hl : KeepsLive σ σ') (hk : Kept d d') (ho : ∀ p, σ'.own p → σ.own p ∨ d.get? p = none)
+    (hc : ∀ p, d'.get? p ≠ d.get? p → σ.own p ∨ d.get? p = none ∨ Below S m0 p)
+    (hL : ∀ x ∈ L', x ∈ L ∨ ∀ i < x.2, σ.own (x.1 + BitVec.ofNat 64 i) ∨ d.get? (x.1 + BitVec.ofNat 64 i) = none) :
+    Snap X S m0 σ' g' d' L' := by
+  obtain ⟨σS, dS, gS, hX, hgS, hlS, hkS, hoS, hcS, hLS⟩ := h
   have hnone : ∀ p, d.get? p = none → dS.get? p = none := fun p hp => by
     cases h0 : dS.get? p with
     | none => rfl
     | some _ => have := hkS p (by rw [h0]; rfl); rw [hp] at this; cases this
+  have hown : ∀ p, σ.own p ∨ d.get? p = none → σS.own p ∨ dS.get? p = none := fun p hp =>
+    hp.elim (hoS p) fun h => .inr (hnone p h)
   refine ⟨σS, dS, gS, hX, fun j hj => (hgS j hj).trans (hg j hj).symm, fun b hb => hl b (hlS b hb),
-    hkS.trans hk, fun p hp => ?_, fun p hp => ?_⟩
-  · rcases ho p hp with h | h
-    · exact hoS p h
-    · exact .inr (hnone p h)
+    hkS.trans hk, fun p hp => hown p (ho p hp), fun p hp => ?_, fun x hx i hi => ?_⟩
   · by_cases h1 : d.get? p = dS.get? p
     · rw [← h1] at hp
       rcases hc p hp with h | h | h
@@ -163,6 +166,9 @@ theorem Snap.step {X : XFacts} {S : Nat} {m0 : MachineData} {σ σ' : RtState} {
       · exact .inr (.inl (hnone p h))
       · exact .inr (.inr h)
     · exact hcS p h1
+  · rcases hL x hx with h | h
+    · exact hLS x h i hi
+    · exact hown _ (h i hi)
 
 /-! ## The blocks -/
 

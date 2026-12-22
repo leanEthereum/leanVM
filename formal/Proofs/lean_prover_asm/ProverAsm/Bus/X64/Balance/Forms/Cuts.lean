@@ -27,8 +27,8 @@ The cuts, by directive:
 | `cA s t` (after `__rust_alloc`) | `allocRets` | 7, 8 | RAX 200 |
 | `cZ s t` (after `memset`) | `memsetRets` | 7, 8, 9 the coefficients' block (born) | the block 200 |
 
-The coefficients' block of a finished table `t` of the current side is ghost `210 + t` (the word at `72 t + 8` of
-region 8); the forms' block of a finished side `s` is ghost `78 + s` (the word at `280 + 24 s(%rsp)`).
+The forms' block of a finished side `s` is ghost `78 + s` (the word at `280 + 24 s(%rsp)`). The finished tables'
+`BusForm`s are memory facts of the cuts (`Facts`), not words.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Forms
@@ -86,15 +86,6 @@ def doneW (s : Nat) : List Write :=
   (List.range s).flatMap fun s' =>
     [slotW (272 + 24 * s') (.lit 6), slotW (280 + 24 * s') (.var (78 + s')), slotW (288 + 24 * s') (.lit 6)]
 
-/-- Table `t`'s `BusForm` in the forms' block (region 8), its coefficients at `cv`. -/
-def formW (t : Nat) (cv : Sym) : List Write :=
-  [⟨8, 72 * t, 8, .lit (wd t)⟩, ⟨8, 72 * t + 8, 8, cv⟩, ⟨8, 72 * t + 16, 8, .lit (wd t)⟩,
-    ⟨8, 72 * t + 24, 8, .lit 0⟩, ⟨8, 72 * t + 32, 8, .lit 8⟩, ⟨8, 72 * t + 40, 8, .lit 0⟩,
-    ⟨8, 72 * t + 48, 8, .lit 0⟩, ⟨8, 72 * t + 56, 8, .lit 0⟩, ⟨8, 72 * t + 64, 8, .lit 0⟩]
-
-/-- The finished tables `t' < t` of the current side. -/
-def blockW (t : Nat) : List Write := (List.range t).flatMap fun t' => formW t' (.var (210 + t'))
-
 /-- The regions with the spans: `c0`'s and the spans' 96 bytes at stack argument 7 (ghost 29). -/
 def rsSp : List (Nat × Nat) := c0.rs ++ [(29, 96)]
 
@@ -129,9 +120,9 @@ def cM (s : Nat) : Cut2 :=
     ro := if s = 0 then c0.ro else c0.ro ++ [7]
     ret := (allocRets.getD s []).getD 0 0 }
 
-/-- The words of the cuts with the spans and the forms' block: `tables` finished. -/
-def blkW (s t : Nat) : List Write :=
-  spansP :: spansW ++ fBaseW ++ claimsW ++ doneW s ++ blockW t
+/-- The words of the cuts with the spans and the forms' block. -/
+def blkW (s : Nat) : List Write :=
+  spansP :: spansW ++ fBaseW ++ claimsW ++ doneW s
 
 /-- **Side `s`'s forms' block** (region 8, born, 432 bytes), RBX its address. -/
 def cB (s : Nat) : Cut2 :=
@@ -139,7 +130,7 @@ def cB (s : Nat) : Cut2 :=
     i := blockAt.getD s 0
     rs := rsBlk s
     regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 8 0)]
-    words := blkW s 0
+    words := blkW s
     dirty := dirtyBlk
     ro := c0.ro ++ [7]
     born := [8]
@@ -153,7 +144,7 @@ def cA (s t : Nat) : Cut2 :=
     rs := rsBlk s
     regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 8 0), (.rax, .var 200), ((coeffRegs s t).2.1, .lit (wd t)),
       (.rbp, .lit (24 * wd t))]
-    words := blkW s t
+    words := blkW s
     dirty := dirtyBlk
     ro := c0.ro ++ [7]
     born := [8]
@@ -167,7 +158,7 @@ def cZ (s t : Nat) : Cut2 :=
     rs := rsBlk s ++ [(200, 24 * wd t)]
     regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 8 0), ((coeffRegs s t).1, .ptr 9 0),
       ((coeffRegs s t).2.1, .lit (wd t)), ((coeffRegs s t).2.2, .lit (wd t)), (.rbp, .lit (24 * wd t))]
-    words := blkW s t
+    words := blkW s
     dirty := dirtyBlk ++ [(9, 0, 24 * wd t)]
     ro := c0.ro ++ [7]
     born := [8, 9]
