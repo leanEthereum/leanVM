@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Resize
-public meta import ProverX64V3Clmul.Trace.Append.Resize
 
 /-!
 # `Rows::append`'s chunk pointers, in `RowSet::append` (x86-64)
@@ -69,48 +68,7 @@ def copyOk (n o : Nat) (mem : List Write) : Bool :=
     | some (v, t') => t' == t && lane v == .load 1 (24 * j + o) 8
     | none => false
 
-/-! ## The walks -/
-
-/-- The cuts: the loops' heads, `.LBB507_248`, the job. -/
-def cutsC : List Nat := [113, 152, 162, 175, 190, 203]
-
-/-- `dst`'s allocation: the frame, `malloc`'s GOT slot (region 1). -/
-def dstS : SState := initRo [1] [176, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 1)]
-
-/-- `dst[i]`'s address, `rax + 8 i`. -/
-def dstA (i : Reg64) : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg i) (.lit 8))
-
-/-- YMM0's lanes, which the AVX loops' first `vinsertf128` reads. -/
-def zmm0 : List (RegMm × List Sym) := [(.mm0, (List.range 8).map (.vreg .mm0 ·))]
-
-/-- The loop of 16 (RDI the index): region 1 the 16 entries from `rsi - 288`, region 2 `dst`'s 16
-words from `rax + 8 rdi`. -/
-def v16S : SState := { initRo [1] [176, 368, 128] [(.rsp, .ptr 0 8)] [] []
-  [(.reg .rsi, 1, 288), (dstA .rdi, 2, 0)] with vregs := zmm0 }
-
-/-- The loop of 4 (RDX the index): region 1 the 4 entries from RSI, region 2 `dst`'s 4 words. -/
-def v4S : SState := { initRo [1] [176, 80, 32] [(.rsp, .ptr 0 8)] [] []
-  [(.reg .rsi, 1, 0), (dstA .rdx, 2, 0)] with vregs := zmm0 }
-
-/-- The loop of 1 (RDX the index, R8 three times the step): region 1 the entry's pointer, region 2
-`dst`'s word. -/
-def s1S : SState := initRo [1] [176, 8, 8] [(.rsp, .ptr 0 8)] [] []
-  [(.bin .add .W64 (.reg .rsi) (.bin .mul .W64 (.reg .r8) (.lit 8)), 1, 0), (dstA .rdx, 2, 0)]
-
-/-- The unrolled loop of 4 (RDX the index): region 1 the 4 entries from `rcx - 72`, region 2
-`dst`'s 4 words. -/
-def s4S : SState := initRo [1] [176, 80, 32] [(.rsp, .ptr 0 8)] [] [] [(.reg .rcx, 1, 72), (dstA .rdx, 2, 0)]
-
-set_option Elab.async false
-
-sym_leaves dstB := run setRsz (jumpTable setRsz) cutsC 55 dstS
-sym_leaves dstPostB := run setRsz (jumpTable setRsz) cutsC 60 frS
-sym_leaves v16B := run setRsz (jumpTable setRsz) cutsC 113 v16S
-sym_leaves v4B := run setRsz (jumpTable setRsz) cutsC 152 v4S
-sym_leaves remB := run setRsz (jumpTable setRsz) cutsC 162 frS
-sym_leaves s1B := run setRsz (jumpTable setRsz) cutsC 175 s1S
-sym_leaves s4B := run setRsz (jumpTable setRsz) cutsC 190 s4S
-sym_leaves fail2B := run b863 (jumpTable b863) [] 0 frS
+/-! ## The walks' leaves for a table -/
 
 /-- After `dst`'s `malloc` for `T`: its failure, then by `C` and the overlap. -/
 noncomputable def dstPostL (T : Tab) : List Leaf :=

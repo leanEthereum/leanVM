@@ -11,7 +11,7 @@ The entry cut (`Cut2.entryGot`: the frame, the result, `malloc`'s GOT slot) from
 
 namespace ProverAsm.Bus.X64.Coarsen
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat wfro_of)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus

@@ -83,7 +83,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : B
 
 /-- **After `malloc(72)`**: null ends at `handle_alloc_error`; a block is the push row's buffer. -/
 theorem post1_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post1
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 0) [] 21 72) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -93,7 +93,7 @@ theorem post1_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk1` to `post2`**: `malloc(544)`, the push row's constant's leaf. -/
 theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk1
       (Allocd rt σ0 m0 (old bP bL) (bsI 1) []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -102,7 +102,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(544)`**: null ends at `handle_alloc_error`; a block is the push row's constant's leaf. -/
 theorem post2_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post2
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 1) [] 22 544) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -111,7 +111,7 @@ theorem post2_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
   post_step wPost2 22 8 (lcpi_bound h hA (by decide +kernel) (by decide +kernel))
 
 /-- **The moved forms' words**, which `blk2`'s leaf reads: as at the entry. -/
-theorem blk2_fix (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+theorem blk2_fix (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk2
       (Allocd rt σ0 m0 (old bP bL) (bsI 2) []) g st) :
     ∀ p ∈ mvFix m0, ∀ d : MachineData, gC mvLoads [(.rax, 23)] [] (blk2.envAt k g st.data) d p.1 = p.2 := by
@@ -136,7 +136,7 @@ theorem blk2_fix (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
 
 /-- **From `blk2` to `post3`**: `malloc(72)`, the pull row's buffer. -/
 theorem blk2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk2
       (Allocd rt σ0 m0 (old bP bL) (bsI 2) []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -145,7 +145,7 @@ theorem blk2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(72)`**: null ends at `handle_alloc_error`; a block is the pull row's buffer. -/
 theorem post3_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post3
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 2) (mvFix m0) 23 72) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -155,7 +155,7 @@ theorem post3_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk3` to `post4`**: `malloc(544)`, the pull row's constant's leaf. -/
 theorem blk3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk3
       (Allocd rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -164,7 +164,7 @@ theorem blk3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(544)`**: null ends at `handle_alloc_error`; a block is the pull row's constant's leaf. -/
 theorem post4_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post4
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0) 24 544) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -174,7 +174,7 @@ theorem post4_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk4` to `post5`**: `malloc(8)`, `pc`'s key. -/
 theorem blk4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk4
       (Allocd rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -183,7 +183,7 @@ theorem blk4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(8)`**: null ends at `handle_alloc_error`; a block is `pc`'s key. -/
 theorem post5_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post5
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0) 25 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -193,7 +193,7 @@ theorem post5_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk5` to `post6`**: `malloc(544)`, `col(pc, 0)`'s leaf. -/
 theorem blk5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk5
       (Allocd rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -202,7 +202,7 @@ theorem blk5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(544)`**: null ends at `handle_alloc_error`; a block is `col(pc, 0)`'s leaf. -/
 theorem post6_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post6
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0) 26 544) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -212,7 +212,7 @@ theorem post6_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk6` to `post7`**: `malloc(8)`, `fp`'s key. -/
 theorem blk6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk6
       (Allocd rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -221,7 +221,7 @@ theorem blk6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(8)`**: null ends at `handle_alloc_error`; a block is `fp`'s key. -/
 theorem post7_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post7
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0) 27 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
@@ -231,7 +231,7 @@ theorem post7_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
 
 /-- **From `blk7` to `post8`**: `malloc(544)`, `col(fp, 0)`'s leaf. -/
 theorem blk7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
-    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk7
       (Allocd rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
@@ -240,7 +240,7 @@ theorem blk7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
 
 /-- **After `malloc(544)`**: null ends at `handle_alloc_error`; a block is `col(fp, 0)`'s leaf. -/
 theorem post8_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post8
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0) 28 544) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨

@@ -15,7 +15,7 @@ after its runs (`t`); else `do_reserve_and_handle` (`RawVec.ReserveSpecFor`), wh
 
 namespace ProverAsm.Bus.X64.Coarsen
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub unm_of_kept)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
