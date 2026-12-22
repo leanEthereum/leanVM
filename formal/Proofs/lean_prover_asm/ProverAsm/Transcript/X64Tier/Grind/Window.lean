@@ -74,13 +74,16 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
     (hW : ∀ q, W q → (InRange c.stk.1 c.stk.2 q ∧ ¬InRange (g 17 + BitVec.ofNat 64 424) 200 q) ∨
       q = c.it)
     (hg : ∀ j, j < 36 → g' j = g j) : Pl c n g' d' := by
-  obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, σ', lines', hrt⟩ := hP
+  obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, hold, σ', lines', hrt⟩ := hP
   have hito := it_off he
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
     show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
     rw [BitVec.sub_self]; decide
-  refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, σ', lines', ?_⟩
+  refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, fun q hq => (hs q fun h => (hW q h).elim
+    (fun h' => (he.old_off hq).1 h'.1) fun e => (he.old_off hq).2.2.1 (by
+      rw [e]; show (_ - _ : BitVec 64).toNat < 1; rw [BitVec.sub_self]; decide)).trans (hold q hq),
+    σ', lines', ?_⟩
   · rw [hg 5 (by decide), hg5]
     rw [hg5] at hfs
     refine FsAt.keep hfs hs fun i hi h => ?_
@@ -201,7 +204,7 @@ theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code 
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hl, hit⟩ := hA.p
-  obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, σ', lines', hrt⟩ := hl
+  obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, -, σ', lines', hrt⟩ := hl
   obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1
   have hb2 : (win.envAt k g st.data).base 2 = addrOf topologyLabel := hA.m.labels topologyLabel 2 rfl
   have hb3 : (win.envAt k g st.data).base 3 = c.it :=

@@ -291,7 +291,7 @@ the pool after a call that only read them. -/
 def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
-    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧
+    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
     ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d
 
 /-- The lane `4 p` the walk stores at the frame's offset 80. -/
@@ -464,7 +464,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
         exact absurd this (by decide)
     | r + 3, hr => simp at hr
   · -- The facts at `afterTls`.
-    refine ⟨?_, hdf2, ?_, ?_, ?_, σ', ?_⟩
+    refine ⟨?_, hdf2, ?_, ?_, ?_, fun q hq => ?_, σ', ?_⟩
     · rw [hg' 5 (by decide) (by decide), hg5]
       exact hps2
     · rw [hg' 17 (by decide) (by decide)]
@@ -490,6 +490,9 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     · show reg st2.data .rax = c.tb
       rw [hrax, hrdi1, htls1.2]
       exact BitVec.add_zero _
+    · obtain ⟨hs, -, -, ho, hmap⟩ := he.old_off hq
+      rw [keep2 q ho (fun h => hs (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
+        (by rw [off1 q hs]; exact hmap), off1 q hs]
     · refine DispatchRt.of_agree ⟨hinv', hlive', hgot'⟩ he.ready hk2 (fun q hq hq0 => ?_) hkl
         (fun q hq => ?_)
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
@@ -641,7 +644,7 @@ def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
-    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
 def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -662,7 +665,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st) {R : MachineState → Prop}
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨hfs, hdf, htm, hpos, h31, σ', hrt⟩ := hA.p
+  obtain ⟨hfs, hdf, htm, hpos, h31, hold, σ', hrt⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hB := base_toNat he
@@ -761,7 +764,9 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     (by decide +kernel) hfr (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
       (h.elim id False.elim))) ⟨⟨?_, hm.df.trans hdf, ?_, ?_, h34, by decide, rfl, rfl,
-      fun b hb => absurd hb (by omega), σ', c.sc.lines, ?_⟩, ?_⟩)
+      fun b hb => absurd hb (by omega),
+      fun q hq => (hsame q fun h => (he.old_off hq).1 (hfr0 (hlim h))).trans (hold q hq),
+      σ', c.sc.lines, ?_⟩, ?_⟩)
   · rw [hg' 5 (by decide) (by decide) (by decide)]
     refine FsAt.keep hfs hsame fun i hj => ?_
     have := not_inLim hA.wf (r' := 1) (hi := 240) (lim := [(0, 64, 72)]) rfl (by decide)

@@ -29,7 +29,6 @@ open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 set_option Elab.async false
 
 sym_walk wJoinW := run code (jumpTable code) cuts joinW.i joinW.S
-sym_walk wBatch := run code (jumpTable code) cuts afterBatch.i afterBatch.S
 
 @[expose] public section
 
@@ -59,10 +58,10 @@ theorem Pl.next {n : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h : Pl c
     (h32 : g' 32 = BitVec.ofNat 64 (1024 - (n + 1))) (h33 : g' 33 = BitVec.ofNat 64 (512 * (n + 1)))
     (hmiss : ∀ b < 512 * (n + 1), batchHits (tmplOf c.sponge) (posOf c.sponge)
       (grindMask Whir.queryGrindingBits) b = false) : Pl c (n + 1) g' d := by
-  obtain ⟨hfs, hdf, htm, hpos, h34, -, -, -, -, hrt⟩ := h
+  obtain ⟨hfs, hdf, htm, hpos, h34, -, -, -, -, hold, hrt⟩ := h
   exact ⟨by rw [hg 5 (by decide) (by decide)]; exact hfs, hdf,
     by rw [hg 17 (by decide) (by decide)]; exact htm, by rw [hg 30 (by decide) (by decide)]; exact hpos,
-    by rw [hg 34 (by decide) (by decide)]; exact h34, hn, h32, h33, hmiss, hrt⟩
+    by rw [hg 34 (by decide) (by decide)]; exact h34, hn, h32, h33, hmiss, hold, hrt⟩
 
 /-- The next window's ghosts: one window less, the next window's first batch. -/
 abbrev σW : List (Nat × Sym) :=

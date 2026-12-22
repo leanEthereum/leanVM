@@ -179,6 +179,29 @@ theorem not_block {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.
       Disjoint.sublist (List.Sublist.cons _ (List.sublist_append_right _ _)) hd
     exact not_inRange_of_apart (Disjoint.head_apart hps b hb) he.ps_nw hnwb hj
 
+/-- **A byte of the proof's old block**: off the stack and the state, not `IN_TASK`, none of the
+runtime's, mapped at the entry. -/
+theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
+    ¬InRange c.stk.1 c.stk.2 q ∧ ¬InRange c.ps psSize q ∧ ¬InRange c.it 1 q ∧ ¬c.σ.own q ∧
+      (c.m0.dmem.get? q).isSome := by
+  obtain ⟨b, hb, hin⟩ := hq
+  have hb' : b ∈ c.h.blocks := by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)
+  obtain ⟨hlive, hmap, -⟩ := he.ps.2.1.2.1 b hb
+  refine ⟨fun h => he.not_block (.inl h) hb' hin, fun h => he.not_block (.inr h) hb' hin,
+    fun h => ?_, ?_, ?_⟩
+  · obtain ⟨i, hi, e⟩ := InRange.exists h
+    obtain rfl : i = 0 := by omega
+    rw [BitVec.add_zero] at e
+    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 ⟨b, List.mem_append_left _
+      (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb'))),
+        show InRange b.1 b.2 c.it by rw [← e]; exact hin⟩
+    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    rw [BitVec.sub_self]; decide
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact he.liveApart.1 b hlive j hj
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact hmap j hj
+
 end Entry
 
 /-! ## The outer memory -/
@@ -188,6 +211,11 @@ memory, the pool's (with two threads or more: with one the code never dispatches
 def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
   InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨ (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
+
+/-- **The proof's old block as at the entry**: `Out` lets the proof's growth write it; nothing
+before the growth does. -/
+def OldAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
+  ∀ q, InRegions c.old q → d.dmem.get? q = c.m0.dmem.get? q
 
 /-- **No byte of the stack, the tables, the state or its blocks is in a worker's scratch.** -/
 theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
