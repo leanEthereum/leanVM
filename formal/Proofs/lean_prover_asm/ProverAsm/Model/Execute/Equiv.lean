@@ -78,7 +78,7 @@ theorem sim_mapError {bad : α → Prop} {R : α → β → Prop} {re : Except �
     obtain ⟨x, rfl, hx⟩ := h
     exact ⟨x, rfl, hx⟩
 
-theorem sim_bind_bad {bad : α → Prop} {bad' : γ → Prop} {R : α → β → Prop} {S : γ → δ → Prop}
+theorem sim_bind_out {bad : α → Prop} {bad' : γ → Prop} {R : α → β → Prop} {S : γ → δ → Prop}
     {re : Except ε α} {se : Except ε' β} {f : α → Except ε γ} {g : β → Except ε' δ}
     (h : Sim bad R re se) (hf : ∀ a b, R a b → Sim bad' S (f a) (g b))
     (hb : ∀ a, bad a → ∀ c, f a = .ok c → bad' c) : Sim bad' S (re >>= f) (se >>= g) := by
@@ -180,9 +180,9 @@ theorem executeOnce_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : Pu
       x.cycles = e.stepCount ∧ x.mem.len = 2 ^ e.logMemorySize ∧
       ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
     ?_ (fun _ _ h ↦ h) (fun _ h ↦ h)
-  refine sim_bind_bad (sim_mapError (put_rel h0 0 pi.word0)) ?_ (fun _ h ↦ h.elim)
+  refine sim_bind_out (sim_mapError (put_rel h0 0 pi.word0)) ?_ (fun _ h ↦ h.elim)
   rintro rm1 sm1 ⟨h1, hg1⟩
-  refine sim_bind_bad (sim_mapError (put_rel h1 1 pi.word1)) ?_ (fun _ h ↦ h.elim)
+  refine sim_bind_out (sim_mapError (put_rel h1 1 pi.word1)) ?_ (fun _ h ↦ h.elim)
   rintro rm2 sm2 ⟨h2, hg2⟩
   have hInv : LawfulGPowTable.Inv rm2.g := by
     rw [hg2, hg1, Mem.g_ensure]; exact LawfulGPowTable.inv_new hN
@@ -192,7 +192,7 @@ theorem executeOnce_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : Pu
       ⟨sm2, Exec.Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩ :=
     ⟨⟨h2, hdl, rfl, rfl, rfl, rfl, hstr, show 0 < maxCells from Nat.two_pow_pos 28,
       show adv.mainFrame ≤ maxCells by omega⟩, hInv⟩
-  refine sim_bind_bad (walk_sim hg A hP hsz hpos Exec.maxSteps hst (by rw [Nat.zero_add, maxSteps_eq])) ?_ ?_
+  refine sim_bind_out (walk_sim hg A hP hsz hpos Exec.maxSteps hst (by rw [Nat.zero_add, maxSteps_eq])) ?_ ?_
   · rintro ⟨b, m, r, ks⟩ sf hrel
     refine sim_ok_of rfl rfl ⟨hrel.1.mem.reads, hrel.1.steps, ?_, fun i ↦ ?_⟩
     · show m.used.nextPowerOfTwo = 2 ^ Nat.log2 sf.mem.used.nextPowerOfTwo
