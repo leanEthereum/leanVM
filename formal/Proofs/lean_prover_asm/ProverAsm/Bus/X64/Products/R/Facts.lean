@@ -87,14 +87,15 @@ def PsAt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) 
 /-! ## The facts -/
 
 /-- **At a cut from `rt` on**, the transcript the sponge `sp` after the bytes `bytes`, `k` left of
-`productsA`: `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost 41) the dispatcher's; at
+`productsA`, the `ProverState` holding the sponge `held` (`sp`, or within a send the sponge whose
+`observed` is `sp`'s): `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost 41) the dispatcher's; at
 the runtime's `σ` the live blocks kept but those the call may take (the `Leaves`', the proof's, the
 scratches' lines), the pool ready, the three clones of the `ones`, the `ProverState` (`PsAt`), and
 tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) those of
 the product tree of its leaves. -/
 structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (k : Script (List E × List E))
-    (sp : Sponge) (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+    (sp : Sponge) (bytes : List UInt8) (held : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   D : (g 26).toNat = a.D
   D64 : a.D < 64
@@ -103,14 +104,14 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
     PoolReady σ T pool wp cell sc d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
-    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d ∧
+    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     ∀ t : Fin 3, LayersAt σ0 m0 a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val)) (g (122 + 3 * t.val))
       (treeLayers a.D (a.P t))
 
 /-- **At `rt`**, `R`'s entry (`BL`'s exit): `PR` with the transcript as at the entry. -/
 abbrev PRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) : (Nat → BitVec 64) → MachineData → Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (productsA a.D a.P) a.ps.sponge []
+  PR rt S σ0 m0 T pool wp cell dtpoff sc a (productsA a.D a.P) a.ps.sponge [] a.ps.sponge
 
 /-! ## Across writes to the stack -/
 
@@ -254,12 +255,12 @@ theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **`PR` across writes to the stack**, under ghosts `g'` that keep `PR`'s: `Base` given. -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes g d)
+    {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes g' d' := by
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' := by
   have hN : ∀ y, σ0.own y ∨ Unm m0 y → ¬R y := fun y hy hr => new_not_stack hpre hy (hR y hr)
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
