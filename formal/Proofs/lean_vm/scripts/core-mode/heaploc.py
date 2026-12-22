@@ -101,6 +101,9 @@ HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`), and a d
               for k in fnrules.names('pcs_path')})
 # (leanPCS's tree of a level: its two top-level dispatches, on the cap's and on the window count's selector)
 HEAPC.update({k: 'a top-level dispatch whose arms return values' for k in fnrules.names('pcs_tree')})
+# (leanPCS's queries of a level: a pointer run witnessed empty whose bounds are no constants)
+HEAPC.update({k: "an empty pointer run of bounds that are no constants (`ptrROk`'s `empty`)"
+              for k in fnrules.names('pcs_queries')})
 
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
