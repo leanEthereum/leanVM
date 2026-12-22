@@ -1,6 +1,7 @@
 import ProverAsm.Model.Layout.LayoutOf
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
+-- The verifier models' copies, which this module's copy keeps.
+import ProverAsm.Model.Layout.Verifier.Check
 
 /-!
 # `layout_of` on concrete sizes
@@ -11,7 +12,7 @@ table block's coordinates, at a row of `K` words, against its forms. Each runs o
 `buildLayout` and of the model compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Verifier ProverAsm.Model.Layout
+fast_copy_modules_complete ProverAsm.Model.Layout
 
 namespace ProverAsm.Model.Layout.Check
 

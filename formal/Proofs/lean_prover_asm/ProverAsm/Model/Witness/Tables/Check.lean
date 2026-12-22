@@ -1,7 +1,6 @@
 import ProverAsm.Model.Witness.Tables.Equiv
 import Spec.Prover.Columns
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The tables' fill on a concrete run
@@ -13,7 +12,7 @@ height (`KECCAK`'s input lanes without one), against the columns of `rowsOf`'s r
 (`specColumn`).
 -/
 
-fast_copy_modules_complete Spec.Prover.Witness Spec.Prover.Columns ProverAsm.Model.Witness.Tables
+fast_copy_modules_complete ProverAsm.Model.Witness.Tables
 
 namespace ProverAsm.Model.Witness.Tables.Check
 

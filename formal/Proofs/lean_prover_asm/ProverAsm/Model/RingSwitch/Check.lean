@@ -1,7 +1,6 @@
 import ProverAsm.Model.RingSwitch.Prove
 import ProverAsm.Model.RingSwitch.Fold
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The ring switch's model on concrete inputs
@@ -12,7 +11,7 @@ claim's values `(eqTable point).map (ringPhi f g)`, on pseudo-random slices and
 challenges, run on the copies compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Mle Spec.Verifier.RingSwitch Spec.Prover.Whir ProverAsm.Model.RingSwitch
+fast_copy_modules_complete ProverAsm.Model.RingSwitch
 
 namespace ProverAsm.Model.RingSwitch.Check
 
