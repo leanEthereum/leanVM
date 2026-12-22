@@ -430,6 +430,10 @@ theorem and32_eval {e : Nat} (he : e < 2 ^ 64) :
 theorem add_apply (a b : BitVec 64) : BinOp.apply .add .W64 a b = a + b := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
+theorem add_ofNat_apply (a b : Nat) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a + b) := by
+  rw [add_apply, BitVec.ofNat_add]
+
 theorem mul_apply (a b : Nat) :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -485,6 +489,19 @@ theorem eq_apply {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     have := congrArg BitVec.toNat h
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
     exact this
+  · intro h
+    rw [h]
+
+/-- `eq` of two nonzero values up to `2 ^ 64`: an end pointer may be `2 ^ 64`. -/
+theorem eq_apply_le {a b : Nat} (ha0 : 0 < a) (hb0 : 0 < b) (ha : a ≤ 2 ^ 64) (hb : b ≤ 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
+  simp only [CmpOp.apply, low_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_ofNat] at this
+    omega
   · intro h
     rw [h]
 
