@@ -261,13 +261,31 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
   have hlive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simp [hb])).1
   have hwlt : r.wlen < 2 ^ 63 := by have := hr.wcap; omega
   have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive, ?_, ?_, fun j hj ↦ ?_, ?_, ?_⟩
+    have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
+        ¬ scratchRet s1.data c.S (b.1 + BitVec.ofNat 64 i) := fun b hb i hi h ↦ by
+      -- The run's blocks are fresh, the call's stack is not.
+      have hf := (ht1.2 b hb).2.1 i hi
+      have := he.rsp
+      have hs := stack_toNat he
+      unfold scratchRet at h
+      rw [hrsp1] at h
+      obtain ⟨j, hj, hj'⟩ := inRange_exists (by unfold NoWrap; omega) h
+      rw [hj'] at hf
+      obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
+      exact Ctx.not_fresh h1 h2 hf
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
+      fun b hb ↦ hfresh b (by simp [hb]), ?_,
+      ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦ hfresh b (List.mem_append_left _ hb)⟩, ?_,
+      fun j hj ↦ ?_, ?_, ?_, ?_⟩
     · rw [hrsi]
       refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2 i hi
       rw [addr_add, hkeep _ (by omega) (by rw [hr.pbytes] at hi; omega), ← addr_add]
       exact prog_at' hA0 hA hr hp.gw (fun w hw ↦ by simp [callProve, mk, hw]) i hi
     · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
       exact witness_frame hr fun b hb i hi ↦ (ht1.2 b (List.mem_append_left _ hb)).2.2 i hi
+    · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
+      exact witness_frame hr fun b hb i hi ↦
+        (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2 i hi)
     · rw [hrcx, hp.gw.wlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hr.wlen]
     · rw [hr8, ← hp.pub j hj, ← frame_field hA0 hA (off := 376) (g0 := 60) (n := 6)
         (fun w hw ↦ by simp [callProve, mk, hw]) hj]
@@ -281,6 +299,18 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       · exact ⟨48, 296, rfl, by decide, by decide, by decide⟩
       · exact ⟨424, 216, rfl, by decide, by decide, by decide⟩
       · exact ⟨376, 48, rfl, by decide, by decide, by decide⟩
+    · -- The slot is the frame's, apart from the GOT slots.
+      intro l hl i hi hin
+      have := he.rsp
+      have hbt := Ctx.base_toNat he
+      have hs := stack_toNat he
+      have hfs : frameSize = 912 := rfl
+      rw [hrdi, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+        toNat_add_ofNat _ _ (by omega)] at hin
+      apply he.gotApart _ objs_stack l hl i hi
+      dsimp only
+      rw [inRange_iff (by omega), hs]
+      omega
   -- The ghosts past the call: the result's words (`70` on), the others the cut's.
   have hg' : ∀ d j, (j < 70 ∨ 83 ≤ j) → gC [] [] resM13 (callProve.envAt c.k g s.data) d j = g j :=
     fun d j hj ↦ by

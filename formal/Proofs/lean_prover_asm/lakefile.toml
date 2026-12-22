@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelGkr",
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
+  "ProverAsmContractProve",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -259,6 +260,12 @@ globs = ["ProverAsm.Model.Whir.+"]
 name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
+
+# `cpu::prove`'s callees: `execute_with` and `prove_execution` (`ProverAsm/Contract/Prove/`).
+[[lean_lib]]
+name = "ProverAsmContractProve"
+roots = []
+globs = ["ProverAsm.Contract.Prove.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
