@@ -90,6 +90,17 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
   rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
     (fun i hi ↦ by rw [h i (List.mem_range.mp hi)]; simp), digits_sum, Nat.mod_eq_of_lt hv]
 
+/-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
+at `base + 8 j`, as a linker lays out a GOT. -/
+theorem gotPairwise_of [Kraken.Labels] {base : Nat}
+    (h : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = base + 8 * runtimeSyms.idxOf l) :
+    runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) := by
+  have hp : runtimeSyms.Pairwise (fun l l' ↦ runtimeSyms.idxOf l < runtimeSyms.idxOf l') := by
+    decide
+  refine hp.imp_of_mem fun {l l'} hl hl' hlt ↦ .inl ?_
+  rw [h l hl, h l' hl']
+  omega
+
 end
 
 end ProverAsm.Runtime

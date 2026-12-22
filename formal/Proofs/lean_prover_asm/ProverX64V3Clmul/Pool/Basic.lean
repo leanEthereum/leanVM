@@ -8,7 +8,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 
 - `slice ds i n`: the `n` directives of a block from its `i`th, a block of its own for the executor
   (around an instruction it does not follow); `IsInfixAt.slice` places it.
-- `load_eq_wordOf`: an environment's load of 8 bytes is the runtime's little-endian `wordOf` of
+- `load_eq_wordOf`: an environment's load of `n` bytes is the runtime's little-endian `wordOf` of
   them, so a `WordAt` of the runtime's contracts gives the value of a symbolic load.
 -/
 
@@ -55,9 +55,9 @@ theorem natOfBytes_map_range (g : Nat → UInt8) (n : Nat) :
     simp
 
 /-- **A load is the runtime's word.** -/
-theorem load_eq_wordOf [Kraken.Labels] (env : Env) (r off : Nat) :
-    env.load r off 8 =
-      BitVec.ofNat 64 (ProverAsm.Runtime.wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) := by
+theorem load_eq_wordOf [Kraken.Labels] (env : Env) (r off : Nat) {n : Nat} :
+    env.load r off n =
+      BitVec.ofNat 64 (ProverAsm.Runtime.wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
       env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i := fun i ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]

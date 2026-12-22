@@ -130,7 +130,8 @@ theorem gotSlots0 : GotSlots σ0 d0 ∧ GotOffStack m0 16 := by
     rw [host_got l hl, toNat_rsv (by simp; omega), toNat_rsv (by simp; omega)]
     simp only [gotW, BitVec.toNat_ofNat]
   refine ⟨⟨fun l hl => ⟨wordAt_of_digits (BitVec.isLt _) fun i hi => ?_, ?_, fun i hi => ?_⟩,
-    fun _ h => nomatch h⟩, fun l hl i hi hs => ?_⟩
+    fun _ h => (nomatch h), gotPairwise_of (base := 0xA000) fun l hl => by
+      simpa using e l hl 0 (by decide)⟩, fun l hl i hi hs => ?_⟩
   · obtain ⟨hj, hl'⟩ := runtimeSyms_idx l hl
     rw [d0_got (by rw [e l hl i hi]; omega) (by rw [e l hl i hi]; omega), e l hl i hi, gotByte,
       show 0xA000 + 8 * runtimeSyms.idxOf l + i - 0xA000 = 8 * runtimeSyms.idxOf l + i by omega,

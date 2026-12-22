@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Sound.Control
 public import Elf.X64.Sym.Sound.Carry
 public import Elf.X64.Sym.Sound.Bit
 public import Elf.X64.Sym.Sound.Bmi
+public import Elf.X64.Sym.Sound.Atomic
 public import Elf.X64.Sym.Sound.VecOps
 
 /-!
@@ -70,6 +71,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | popcnt dst src => exact ok_popcnt dst src
   | lzcnt dst src => exact ok_lzcnt dst src
   | tzcnt dst src => exact ok_tzcnt dst src
+  | bsr dst src => exact ok_bsr dst src
   | blsr dst src => exact ok_blsr dst src
   | bt base offset =>
     cases base with
@@ -85,6 +87,17 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | ret => exact ok_ret
   | nop => exact ok_nop
   | fence k => exact ok_fence k
+  | pause => exact ok_pause
+  | xchg dst src =>
+    cases dst with
+    | reg _ => intro _ _ _ _ _ _ _ h; cases h
+    | mem a => exact ok_xchgMem a src
+  | lock op a =>
+    cases op with
+    | inc => exact ok_lockInc a
+    | dec => exact ok_lockDec a
+    | xadd _ => intro _ _ _ _ _ _ _ h; cases h
+    | cmpxchg src => exact ok_lockCmpxchg src a
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
@@ -173,6 +186,31 @@ theorem stepJmpVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).Is
       | W64 =>
         cases op with
         | jmp t => exact ok_jmpVal (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h
+        | _ => cases h
+      | _ => cases h
+    | avx _ _ _ => cases h
+  | _ => cases h
+
+/-- **A `lock cmpxchg` that may fail** (`stepCmpxchg`): the machine reaches the next directive in the state
+where RAX is the word, with the store (`c` true), or in the other (`c` false). -/
+theorem stepCmpxchg_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S St Sf : SState} {c : SBool} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : stepCmpxchg d S = some (St, Sf, c)) :
+    Eventually (step1 Host.exe) (fun st =>
+      ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
+        st.pc = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hdp
+  cases d with
+  | instr i =>
+    cases i with
+    | regular aw w op =>
+      cases aw with
+      | W64 =>
+        cases op with
+        | lock o a =>
+          cases o with
+          | cmpxchg src => exact ok_lockCmpxchgFork (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h
+          | _ => cases h
         | _ => cases h
       | _ => cases h
     | avx _ _ _ => cases h

@@ -353,20 +353,19 @@ step keeps the direction flag, with a stack of `S ≥ 40` bytes (its five pushes
 of `g_powers`'s job its effect is the claim's tasks, the words `gWord j` (`gPowersEff gWord`). It
 needs no readiness of the claims: it holds for every `Ready`. It writes only the buffer and its
 stack, off the runtime's state (`OffRt`), so the runtime's state and the workers' scratches stay
-as they were (`DrainRt` with `σ` and `lines`). -/
+as they were (`RtStep` to `σ` and `lines`). -/
 theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 40 ≤ S)
     (data vt e v base : BitVec 64) (n : Nat) (cell : BitVec 64)
     (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.gPowersJob data vt n) cell
-      (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+      (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq (fun _ ↦ []) := by
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
       Or.inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
         hdf'.trans hdf⟩, ?_⟩
-  have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ GPowersJ data e v base n p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
@@ -374,16 +373,8 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       ProverAsm.Runtime.get?_gPowersEff gWord hb64,
       ite_eq_right fun h ↦ hp (Or.inl (Or.inl (inTasks_buf h)))]
-  refine ⟨⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hW p fun h ↦ (hoff p h).1 hp,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hsv.2,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hW
-      fun l hl i hi h ↦ (hoff _ h).2.1 l hl i hi (hin1 _)⟩,
-    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hsv.2 hW fun j hj _ h ↦ (hoff _ h).2.2 i hi
-      (Or.inl (by
-        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-        simp only [ProverAsm.Runtime.scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
+  exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
+    fun _ h ↦ (nomatch h)⟩
 
 end
 

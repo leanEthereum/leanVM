@@ -11,10 +11,10 @@ Two straight-line sequences of `prover-x86v3clmul.s`, as Kraken programs, run by
 `Directives.interp` from any register state (any layout sizes, any position):
 
 - `scalarMulProg`, `x86_64::mul` inlined in `lean_vm_core::cpu::prove_execution` (block
-  `.LBB291_63`, the multiply step of a square-and-multiply loop): `rax ← rax · r11` in `K`, with
-  `xmm0 = 0x1B` and `xmm1` the `SPILL` table (`.LCPI291_0`, loaded before the loop);
+  `.LBB325_63`, the multiply step of a square-and-multiply loop): `rax ← rax · r11` in `K`, with
+  `xmm0 = 0x1B` and `xmm1` the `SPILL` table (`.LCPI325_0`, loaded before the loop);
 - `lanesMulProg`, `F64x4::mul` inlined in `lean_vm_core::leaf::LeafBlock::fill` (the four
-  products before `.LBB348_44`): `ymm4 ← ymm4 · ymm0` lane by lane, with `ymm5` the `G_SPILL_256`
+  products before `.LBB382_44`): `ymm4 ← ymm4 · ymm0` lane by lane, with `ymm5` the `G_SPILL_256`
   table.
 
 The tables are hypotheses on the registers they were loaded into: the bytes loaded equal
@@ -99,7 +99,7 @@ theorem lane_0x1B : (0x1B#128).lane 64 0 = 0x1B#64 := by decide
 
 /-! ## `x86_64::mul` in `prove_execution` -/
 
-/-- `lean_vm_core::cpu::prove_execution`, block `.LBB291_63` (lines 91783 to 91791 of the pinned
+/-- `lean_vm_core::cpu::prove_execution`, block `.LBB325_63` (lines 100688 to 100696 of the pinned
 `prover-x86v3clmul.s`): `x86_64::mul` of `rax` and `r11`, the product to `rax`. -/
 def scalarMulProg : Program := ⸨prog|
   vmovq %rax, %xmm2
@@ -187,8 +187,8 @@ theorem scalarMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 : Nat) (s : M
 
 /-! ## `F64x4::mul` in `LeafBlock::fill` -/
 
-/-- `lean_vm_core::leaf::LeafBlock::fill`, the four products before `.LBB348_44` (lines 130190 to
-130201 of the pinned `prover-x86v3clmul.s`): `F64x4::mul` of `ymm4` and `ymm0`, the products to
+/-- `lean_vm_core::leaf::LeafBlock::fill`, the four products before `.LBB382_44` (lines 139095 to
+139106 of the pinned `prover-x86v3clmul.s`): `F64x4::mul` of `ymm4` and `ymm0`, the products to
 `ymm4`. -/
 def lanesMulProg : Program := ⸨prog|
   vpclmulqdq $0, %ymm0, %ymm4, %ymm1

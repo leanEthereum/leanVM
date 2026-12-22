@@ -73,11 +73,12 @@ byte. -/
 def LiveDisjoint (σ : RtState) : Prop :=
   σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
-/-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address:
-the allocator hands out only such blocks (a null pointer is a failure), and memory once mapped
-stays mapped. -/
+/-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address,
+of fewer than `2 ^ 63` bytes: the allocator hands out only such blocks (a null pointer is a
+failure, and glibc's allocators refuse a size above `PTRDIFF_MAX`), and memory once mapped stays
+mapped. -/
 def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
-  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0
+  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63
 
 /-- No live heap block holds a byte that the runtime owns, the live blocks are pairwise apart
 (`LiveDisjoint`), and each is data memory in `d` that does not wrap around (`LiveMapped`). -/
@@ -97,11 +98,12 @@ def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
 
 /-- **The runtime's GOT slots**: the slot of each of `runtimeSyms` (`gotAddr`) is data memory that
 holds the function's address, does not wrap around, and is neither the runtime's memory nor in a
-live heap block. -/
+live heap block; the slots are pairwise apart (an ELF's GOT has one 8-byte entry per symbol). -/
 def GotSlots [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   (∀ l ∈ runtimeSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧
     NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
-    ∀ b ∈ σ.live, GotApart b.1 b.2
+    (∀ b ∈ σ.live, GotApart b.1 b.2) ∧
+    runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
 
 /-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
 from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions

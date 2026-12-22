@@ -11,7 +11,8 @@
 #   transcript has an AArch64 proof: the arm run loads the transcript's modules and witnesses, the x64 run every other.
 # - models: every declaration of the models (`ProverAsm.Model.*`), of the runtime's lemmas (`ProverAsm.Runtime.*`) and
 #   `heavy_decide`'s test.
-# - pool: every declaration of the pool's trampolines' machine proofs (`ProverX64V3Clmul.Pool.*`).
+# - pool: every declaration of the pool's trampolines' machine proofs (`ProverX64V3Clmul.Pool.*`) and of lane B's
+#   machine proofs of `keccak_gkr::witness` (`ProverAsm.Witness.X64.*`, not the x64 run's: see there).
 # - ProverAsmModel<X>: every declaration of `ProverAsm.Model.<X>`, the libraries that a pull request's narrowed job
 #   builds (`.github/scripts/affected.py`, `prover_asm_targets`); one run for all those given.
 #
@@ -45,8 +46,13 @@ for run in "$@"; do
         arch=Arm other=X64 own=(ProverAsm/Transcript ProverAsm/Witness/Arm.lean ProverAsm/Witness/Layout.lean)
         bridge=(Bridge/ProverAsm/Statement/Transcript)
       fi
+      # Not `ProverAsm/Witness/X64/` (`BitNF`, `Lanes`, `Tramp`, `Transpose`): lane B's machine-code proofs of
+      # `keccak_gkr::witness`, not inhabitation witnesses of the trusted statements, which are what this run holds to
+      # Lean's three axioms. They are checked in the `pool` run, with the pool's trampolines, which allows `heavy_decide`'s
+      # auxiliary axioms in development mode; the kernel-mode build (`--kernel`) allows none. (To be renamed under
+      # `ProverX64V3Clmul.KeccakGkr.Witness`.)
       footprint Proofs/lean_prover_asm \
-        "$(modules_in Proofs/lean_prover_asm "$other" NativeProver "NativeRustcProver$arch" "${own[@]}") $(modules_in . "$other" "Bridge/NativeRustcProver$arch" "${bridge[@]}")" \
+        "$(modules_in Proofs/lean_prover_asm "$other\|^ProverAsm\.Witness\.X64\." NativeProver "NativeRustcProver$arch" "${own[@]}") $(modules_in . "$other" "Bridge/NativeRustcProver$arch" "${bridge[@]}")" \
         'NativeProver.*' "NativeRustcProver$arch.*" 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' \
         "Bridge.NativeRustcProver$arch.*" 'Bridge.ProverAsm.*' || status=1
       ;;
@@ -58,7 +64,8 @@ for run in "$@"; do
       ;;
     pool)
       footprint ${native[@]+"${native[@]}"} Proofs/lean_prover_asm \
-        "$(modules_in Proofs/lean_prover_asm NONE ProverX64V3Clmul/Pool)" 'ProverX64V3Clmul.Pool.*' || status=1
+        "$(modules_in Proofs/lean_prover_asm NONE ProverX64V3Clmul/Pool ProverAsm/Witness/X64)" \
+        'ProverX64V3Clmul.Pool.*' 'ProverAsm.Witness.X64.*' || status=1
       ;;
     ProverAsmModel?*)
       libraries+=("ProverAsm/Model/${run#ProverAsmModel}")

@@ -281,6 +281,42 @@ theorem dispatchSound_of_merges {D : Driver S E C A} {M : SegMachine S E A G} {t
       rw [Nat.zero_add] at hi
       exact ⟨t'', hr, fin v p n gs m'' t'' hi⟩
 
+/-- **`dispatchSound_of_merges` from good starts**: where the merges follow the serial run from
+dispatch starts `v` with `Good v`, a merged dispatch is sound at good starts. -/
+theorem dispatchSound_of_merges_of {D : Driver S E C A} {M : SegMachine S E A G} {threads : Nat}
+    {R : S → S → S → Prop} (Good : S → Prop)
+    (Inv : S → Prediction A → Nat → List G → Nat → S → S → Prop)
+    (start : ∀ s p n v s' gs, Good v → prep D threads s (.ready p n v) →
+      RunSegs M p (bounds n (segmentCount n threads)) 0 (D.prepare v (reach p n))
+        (some (s', gs)) → Inv v p n gs 0 s' v)
+    (step : ∀ v p n gs c m t g m', Good v → Inv v p n gs c m t → gs[c]? = some g →
+      M.merge m g p (bound n (segmentCount n threads) (c + 1))
+        (Nat.beq (c + 1) (segmentCount n threads)) = some m' →
+      ∃ t', Walk D.toInterp (p.stop (bound n (segmentCount n threads) (c + 1))) t
+        (.ok (true, t')) ∧ Inv v p n gs (c + 1) m' t')
+    (fin : ∀ v p n gs m t, Good v → Inv v p n gs gs.length m t → R v (M.finish m gs) t) :
+    DispatchSound D M threads fun v w t ↦ Good v → R v w t := by
+  intro s p n v w hq hd
+  by_cases hg : Good v
+  case neg => exact ⟨v, .refl v, fun h ↦ absurd h hg⟩
+  generalize hw : (some w : Option S) = d at hd
+  cases hd with
+  | failed => cases hw
+  | @ran s' gs hrs =>
+    have hlen : gs.length = segmentCount n threads := by
+      rw [hrs.length, bounds_length]; omega
+    rw [bounds_length, Nat.add_sub_cancel] at hw
+    cases hm : mergeAll M p (bounds n (segmentCount n threads)) (segmentCount n threads) 0 s' gs
+      with
+    | none => rw [hm] at hw; cases hw
+    | some m'' =>
+      rw [hm, Option.map_some, Option.some.injEq] at hw
+      subst hw
+      obtain ⟨t'', hr, hi⟩ := mergeAll_serial (Inv v p n gs) (step v p n gs · · · · · hg) hlen gs
+        0 s' v m'' (start s p n v s' gs hg hq hrs) (List.drop_zero) hm
+      rw [Nat.zero_add] at hi
+      exact ⟨t'', hr, fun _ ↦ fin v p n gs m'' t'' hg hi⟩
+
 end
 
 end ProverAsm.Model.Segments
