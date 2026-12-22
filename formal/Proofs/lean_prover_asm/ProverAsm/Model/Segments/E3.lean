@@ -816,7 +816,8 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     (hs0 : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k →
       (s0.1.cells k).state = .unwritten ∧ (s0.1.cells k).count = 0)
     (hinit : ∀ k, SegCells p bs (c + 1) k → (segInit s0 p bs (c + 1)).1.1.cells k =
-      if mergeSkip g.2.1 last k = true then predCell p (bs.getD (c + 1) 0) k else s0.1.cells k) :
+      if mergeSkip g.2.1 last k = true then predCell p (bs.getD (c + 1) 0) k else s0.1.cells k)
+    (hlinksSelfOut : ∀ x, x ∈ t'.1.links x → ∃ z, z ∈ m'.1.links x) :
     MergeRel p bs gs (c + 1) s0 s' m' t' := by
   obtain ⟨m1, hrep, -, hstart, -, hnext, hle, rfl⟩ := segMerge_some hm
   obtain ⟨hrec1, hm1L, hm1links, hm1used⟩ := hE2 m1 hrep
@@ -1073,6 +1074,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       reads := ?_
       linksIn := fun x z hz hxz ↦ ?_
       linksSelf := fun x hx ↦ ?_
+      linksSelfOut := hlinksSelfOut
       linksOut := fun x z hz ↦ ?_
       pages := fun _ ↦ ?_
       g := ?_
