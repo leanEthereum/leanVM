@@ -12,8 +12,8 @@ regions `xs` only its callees write are as at the entry; the ghosts `fix` keep t
 (a word it read). After a `malloc` its result is null with the blocks as they were, or one more block
 (`AllocdPost`).
 
-The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call`), and the null test after
-it (`post_blk`).
+The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of`; `malloc_call` for a literal
+size), and the null test after it (`post_blk`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -205,22 +205,22 @@ theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
   rw [hgk b hbs]
   exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, (hnb b hbs).2.2.kept hk⟩
 
-/-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`: at the cut `B` it returns to, RAX (ghost
-`j`) null or one more block of the leaf's RDI bytes. -/
-theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+/-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of `n` bytes (the leaf's RDI): at the cut `B`
+it returns to, RAX (ghost `j`) null or one more block of `n` bytes. -/
+theorem malloc_call_of (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call "malloc" i)) (hi : B.i = i)
-    (hsp : Sy.reg .rsp = some (.ptr 0 0)) {n : Nat} (hdi : Sy.reg .rdi = some (.lit n))
+    (hsp : Sy.reg .rsp = some (.ptr 0 0)) {n : Nat} (hdi : (reg st1.data .rdi).toNat = n)
     {σs : List (Nat × Sym)} {j p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs [(.rax, j)] [] c B p Sy lim [] [] = true) (hp : B.rs.length ≤ p)
     (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true) (hal : B.aliases = [])
     (hbd : B.bounds = []) (hcov : (c.dirty ++ lim).all (covered σs (exOf [(.rax, j)] []) c B) = true)
     (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
-    (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
+    (h8 : 8 ≤ n) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
       (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hdf, hkx, -, σ1, hrt, hl0, hnb⟩ := hA.p
@@ -273,14 +273,32 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
       simp only [gC, List.find?, beq_self_eq_true]
     rw [hj, blkLive_ghosts hgk]
-    have hrdi : (reg st1.data .rdi).toNat = n := by
-      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit n) hdi]
-      show (BitVec.ofNat 64 n).toNat = n
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
     rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
     · exact .inl ⟨h0, by rw [hl2, hl0]⟩
-    · rw [hrdi] at hl2 hH hal8
+    · rw [hdi] at hl2 hH hal8
       exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed hk0 hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
+
+/-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of a literal `n` bytes. -/
+theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
+    (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
+    (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
+    {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
+    (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call "malloc" i)) (hi : B.i = i)
+    (hsp : Sy.reg .rsp = some (.ptr 0 0)) {n : Nat} (hdi : Sy.reg .rdi = some (.lit n))
+    {σs : List (Nat × Sym)} {j p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σs [(.rax, j)] [] c B p Sy lim [] [] = true) (hp : B.rs.length ≤ p)
+    (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true) (hal : B.aliases = [])
+    (hbd : B.bounds = []) (hcov : (c.dirty ++ lim).all (covered σs (exOf [(.rax, j)] []) c B) = true)
+    (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
+    (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
+    (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
+      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 :=
+  malloc_call_of hC hSr hmal hA hstd hreg hsz hm hpc hi hsp (by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit n) hdi]
+      show (BitVec.ofNat 64 n).toNat = n
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]) hok hp hw hl hal hbd hcov hg hfx h8
 
 /-- **After a `malloc`, its result nonzero**: at the cut `B`, whose last region `p` is the new block (base
 ghost `j`, `n` bytes, born) and whose others are `c`'s, one more block. -/
