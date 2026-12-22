@@ -198,6 +198,24 @@ omit [Kraken.Labels] in
 theorem toNat_ofNat_lt {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
+omit [Kraken.Labels] in
+theorem ofNat_sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
+    BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, toNat_ofNat_lt ha, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]
+  omega
+
+theorem seg_dst_eval {env : Env} {a : Nat} (h31 : env.vars 31 = BitVec.ofNat 64 a) (h4 : 4 ≤ a) :
+    (Sym.bin .add .W64 (.var 38)
+      (.bin .mul .W64 (.bin .add .W64 nl4 (.bin .mul .W64 nl4 (.lit 2))) (.lit 8))).eval env =
+      env.vars 38 + BitVec.ofNat 64 (24 * (a - 4)) := by
+  have hn := nl4_eval h31 h4
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at hn ⊢
+  rw [hn, show (BitVec.ofNat 64 8 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_mul,
+    ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
+  congr 2
+  omega
+
 end
 
 /-! ## The instance's part -/
@@ -361,6 +379,166 @@ theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp
   obtain ⟨hG, hV⟩ := hA.p
   refine At2.walk hp hA w124 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact .done _ ⟨_, edge_step (B := c125) he hA rfl hm hpc w124_ok e125b e125b_cov
+    (fun q hq ↦ by cases hq) rfl (by decide) rfl rfl fun hk hs hdf ↦
+      ⟨hG, hV.write he (fun b hb ↦ List.mem_cons_of_mem _ hb) hk hs (fun p hp ↦ hp) hdf⟩⟩
+
+
+/-- **From `c125`**: the point written, at `c143` after `memcpy`, or at `c144` with no segment. -/
+theorem c125_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g' st') ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st') st := by
+  obtain ⟨hG, hV⟩ := hA.p
+  have h31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog := hV.pk.g31
+  have h37 : g 37 = BitVec.ofNat 64 (segment c).length := hV.pk.len
+  have h9 := he.shape.nLog_ge
+  have h59 := he.nLog59
+  obtain ⟨hL5, hL64⟩ := ptLen_bounds he
+  have hil := inst_len he
+  have hpl := pointM_length he
+  have hsl : (segment c).length = ptLen c - (c.w.shape.nLog - 4) := by unfold ptLen; omega
+  let env := c125.envAt k g st.data
+  have hnl : nl4.eval env = BitVec.ofNat 64 (c.w.shape.nLog - 4) := nl4_eval h31 (by omega)
+  have h37e : (Sym.var 37).eval env = BitVec.ofNat 64 (segment c).length := h37
+  have hrest : (Sym.bin .sub .W64 (.var 39) nl4).eval env =
+      BitVec.ofNat 64 (segment c).length := by
+    show BinOp.apply .sub .W64 (g 39) (nl4.eval env) = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [hnl, hG.g39, ofNat_sub_ofNat (by unfold ptLen; omega) (by omega), hsl]
+  have hsg : ∀ b ∈ segBl c g, b ∈ ptBl c g := fun b hb ↦ List.mem_cons_of_mem _ hb
+  have hpt : pointM c = c.output.instance.drop 4 ++ segment c := rfl
+  refine At2.walk hp hA w125 ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- `2147`: the segment longer than the room left, impossible.
+    exfalso
+    have := hc.1
+    simp only at this
+    rw [gt_cond (x := .var 37) (y := .bin .sub .W64 (.var 39)
+      (.bin .add .W64 (.var 31) (.lit 18446744073709551612))) h37e hrest (by omega)
+      (by omega)] at this
+    simp only [decide_eq_true_eq] at this
+    omega
+  · -- `144`: no segment.
+    have h0 := hc.1
+    simp only at h0
+    rw [zero_cond (x := .var 37) h37e (by omega)] at h0
+    simp only [decide_eq_true_eq] at h0
+    have hseg0 : segment c = [] := List.eq_nil_of_length_eq_zero h0
+    refine .done _ (.inr ⟨_, edge_step (B := c144) he hA rfl hm hpc w125_ok e144a e144a_cov
+      (fun q hq ↦ by cases hq) rfl (by decide) rfl rfl fun hk hs hdf ↦ ?_⟩)
+    have hV' := hV.write he hsg hk hs (fun p hp ↦ hp) hdf
+    refine ⟨hG, hV'.pk, hV'.pos, fun v hv ↦ ?_, fun q hq ↦ hV'.inBl q ?_⟩
+    · rw [List.mem_singleton] at hv
+      subst hv
+      rw [hpt, hseg0, List.append_nil]
+      exact hV'.vals _ List.mem_cons_self
+    · obtain ⟨v, hv, i, hi, rfl⟩ := hq
+      rw [List.mem_singleton] at hv
+      subst hv
+      rw [hpt, hseg0, List.append_nil] at hi
+      exact ⟨_, List.mem_cons_self, i, hi, rfl⟩
+  · -- the `memcpy` of the segment.
+    have h0 := hc.1
+    simp only at h0
+    rw [zero_cond (x := .var 37) h37e (by omega)] at h0
+    simp only [decide_eq_false_iff_not] at h0
+    obtain ⟨c1, c2, c3, c4, cW⟩ := w125_call
+    have hb0 := region0 hA (A := c125) rfl
+    have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
+      rw [show rspOf st1.data = _ from hm.regs .rsp _ c1]
+      show env.base 0 + BitVec.ofInt 64 8 = _
+      rw [Env.base_eq hb0]
+      exact sub_add_8 _
+    have hV1 : PV c (ptBl c g) [((g 38).toNat, c.output.instance.drop 4)] g st1.data :=
+      hV.write he hsg (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf cW)
+        (fun p hp ↦ lim0_stack he hb0 hp) hm.df
+    obtain ⟨lines, σc, hrun1⟩ := hV1.pk.run
+    set o := 24 * (c.w.shape.nLog - 4) with ho
+    have hpL : ptLen c = c.w.shape.nLog - 4 + (segment c).length := rfl
+    have rdi : reg st1.data .rdi = g 38 + BitVec.ofNat 64 o :=
+      (hm.regs .rdi _ c2).trans (seg_dst_eval h31 (by omega))
+    have rsi : reg st1.data .rsi = g 36 := hm.regs .rsi _ c3
+    have rdx : reg st1.data .rdx = BitVec.ofNat 64 (24 * (segment c).length) :=
+      (hm.regs .rdx _ c4).trans (times24_eval h37e)
+    have hn : (reg st1.data .rdx).toNat = 24 * (segment c).length := by
+      rw [rdx, toNat_ofNat_lt (by omega)]
+    have hbl : (g 38, 24 * ptLen c) ∈ ptBl c g := List.mem_cons_self
+    have hnwB := hrun1.blockNw hbl
+    unfold NoWrap at hnwB
+    simp only at hnwB
+    have h38o : (g 38 + BitVec.ofNat 64 o).toNat = (g 38).toNat + o :=
+      toNat_add_ofNat _ _ (by rw [hpL] at hnwB; omega)
+    have hdst : ∀ p, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p →
+        InRange (g 38) (24 * ptLen c) p := fun p hp ↦ by
+      rw [rdi, hn] at hp
+      exact inRange_sub (n := 24 * (segment c).length) (m := 24 * ptLen c) (o := o) h38o.symm hnwB
+        (by rw [hpL, ho, Nat.mul_add]) hp
+    -- the segment's bytes: in its block
+    have hsrc : ∀ i < 24 * (segment c).length, ∃ b ∈ segBl c g,
+        InRange b.1 b.2 (g 36 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      have := seg_bytes hV1.pk hi
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+    refine memcpy_step (B := c143) he hmc hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc cW c1
+      (List.mem_singleton_self _) e143 e143_cov rfl (by decide) rfl rfl ?_
+      (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
+        fun b hb ↦ hrun1.headApart hV1.pk.disj hb (hdst p hp), fun hv ↦ ?_⟩)
+      (fun d hVd hcopy hsame ↦ ⟨hG, hVd.pk, hVd.pos, fun v hv ↦ ?_, fun q hq ↦ ?_⟩)
+      |>.mono fun _ h ↦ .inl ⟨_, h⟩
+    · -- the precondition
+      refine memcpyPre_mk (hrun1.rtPre he hr1).1 (fun i hi ↦ ?_) (fun i hi ↦ ?_) ?_ ?_
+        (by rw [hn]; omega) (fun i hi hin ↦ ?_) (fun i hi hin ↦ ?_)
+      · exact (hrun1.block_off hbl (hdst _ (inRange_of_lt _ hi))).2
+      · rw [rsi]; rw [hn] at hi
+        obtain ⟨b, hb, hin⟩ := hsrc i hi
+        exact (hrun1.block_off (hsg b hb) hin).2
+      · rw [rdi, hn]; unfold NoWrap; rw [h38o]; rw [hpL] at hnwB; omega
+      · rw [rsi, hn]
+        have := hV1.pk.seg.2.2.1
+        unfold NoWrap; omega
+      · rw [rsi] at hin; rw [hn] at hi
+        obtain ⟨b, hb, hb'⟩ := hsrc i hi
+        exact hrun1.headApart hV1.pk.disj hb (hdst _ hin) hb'
+      · exact hrun1.stackByte he (retByte he hr1 hi) _ hbl (hdst _ hin)
+    · -- the destination is past the instance's part
+      obtain ⟨v, hv, i, hi, rfl⟩ := hv
+      rw [List.mem_singleton] at hv
+      subst hv
+      rw [rdi, hn] at hp
+      simp only [List.length_drop, hil] at hi
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, inRange_iff (by rw [h38o]; rw [hpL] at hnwB; omega),
+        h38o, toNat_add_ofNat _ _ (by omega)] at hp
+      omega
+    · -- the copy: the point
+      rw [List.mem_singleton] at hv
+      subst hv
+      rw [hpt]
+      refine elemsAt_append (hVd.vals _ List.mem_cons_self) ?_
+      rw [List.length_drop, hil]
+      have hsl1 := hV1.pk.seg.2.2
+      refine elemsE_copy hsl1 (by rw [hpL] at hnwB; simp only; omega) fun i hi ↦ ?_
+      have := hcopy i (by rw [hn]; exact hi)
+      rw [rdi, rsi] at this
+      show d.dmem.get? (BitVec.ofNat 64 ((g 38).toNat + o) + BitVec.ofNat 64 i) = _
+      rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.ofNat_toNat,
+        BitVec.setWidth_eq]
+      exact this
+    · obtain ⟨v, hv, i, hi, rfl⟩ := hq
+      rw [List.mem_singleton] at hv
+      subst hv
+      rw [hpl] at hi
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      exact ⟨_, hbl, inRange_of_lt _ hi⟩
+
+/-- **From `c143`**: to `c144`. -/
+theorem c143_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st') st := by
+  obtain ⟨hG, hV⟩ := hA.p
+  refine At2.walk hp hA w143 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  exact .done _ ⟨_, edge_step (B := c144) he hA rfl hm hpc w143_ok e144b e144b_cov
     (fun q hq ↦ by cases hq) rfl (by decide) rfl rfl fun hk hs hdf ↦
       ⟨hG, hV.write he (fun b hb ↦ List.mem_cons_of_mem _ hb) hk hs (fun p hp ↦ hp) hdf⟩⟩
 
