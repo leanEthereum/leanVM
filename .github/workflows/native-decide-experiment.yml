@@ -1,0 +1,74 @@
+name: Native decide experiment
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cold-build:
+    # Compare builds on the draft only. Neither arm supplies artifacts to a proof gate or a release.
+    if: github.event.pull_request.draft && github.head_ref == 'ci/native-decide-experiment' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [kernel, native]
+    env:
+      LAKE_ARTIFACT_CACHE: 'false'
+      LAKE_RESTORE_ARTIFACTS: 'false'
+      LEAN_ABORT_ON_PANIC: '1'
+      LEAN_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/Proofs/lean_sig_asm
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Switch the sampled checks to native evaluation
+        if: matrix.mode == 'native'
+        working-directory: formal
+        run: |
+          native() {
+            local file=$1 imports
+            shift
+            printf -v imports 'public meta import %s\n' "$@"
+            awk -v imports="$imports" '
+              /^[[:space:]]*decide \+kernel([[:space:]]|$)|\(by decide \+kernel\)/ {
+                changed += sub(/decide \+kernel/, "decide +native")
+              }
+              { print }
+              NR == 3 && /^public import / { printf "%s", imports; inserted = 1 }
+              END { if (!changed || !inserted) exit 1 }
+            ' "$file" > "$file.native"
+            mv "$file.native" "$file"
+          }
+          native Proofs/elf/Elf/Arm/BinaryTest.lean Bridge.Elf.Arm.BinaryBridge \
+            Bridge.Elf.Binary.DecodeArm Bridge.Elf.Binary.Elf64 Kraken.AArch64.Syntax
+          native Proofs/elf/Elf/X64/BinaryTest.lean Bridge.Elf.X64.BinaryBridge \
+            Bridge.Elf.Binary.DecodeX64 Bridge.Elf.Binary.Elf64 Kraken.X64.Syntax
+          native Proofs/lean_sig_asm/Native/Keccak/Kat.lean Spec.Keccak
+      - name: Time the cold ELF and signature proof builds
+        working-directory: formal
+        run: |
+          printf '| Build | Wall (s) | Max RSS (KiB) | Exit |\n|---|---:|---:|---:|\n' >> "$GITHUB_STEP_SUMMARY"
+          build() (
+            local project=$1
+            shift
+            cd "$project"
+            /usr/bin/time -q -f "| $project | %e | %M | %x |" -a -o "$GITHUB_STEP_SUMMARY" lake build "$@"
+          )
+          build Bridge
+          build Proofs/elf
+          build Proofs/lean_sig_asm @lean-sig-asm SphincsAsmWitness XmssAsmWitness \
+            check-sphincs-bytes-kat check-xmss-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 \
+            check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm \
+            fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm +PrintRustcCodeArm +PrintRustcCodeX64
