@@ -106,7 +106,7 @@ theorem monoClaims_honest {κ rg eP L n s k : ℕ} {o : ℕ → ℕ} {cells : Li
     ∀ j < k, MonoClaimAt nc rd (gen ^ (rg + mStart o s)) (gen ^ (eP + nc * mStart o s)) base (gapsW o s k) j
       (cellsFrom nc cells s k) := by
   intro j hj
-  obtain ⟨hoL, hmk, hc⟩ := hm (s + j) (by omega)
+  obtain ⟨hoL, hmk, hc, -⟩ := hm (s + j) (by omega)
   obtain ⟨x, hx, hxe⟩ := covW_gapsW hinc rg (j + 1) hj
   obtain ⟨y, hy, hye⟩ := entW_gapsW hinc eP (j + 1) hj
   rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hxe hye
@@ -172,7 +172,7 @@ theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells
       exact chain_zero.mpr (lastChain_honest (nc := nc) (k := 0) (cells := []) hp (InitR.stateCells _) rfl (by simp) hd')
     · rw [← hq]; simp [covW, word_one]
   · refine ⟨cellsFrom nc cells s k, gapsW_length, by simp [cellsFrom],
-      monoClaims_honest hlow hκ hL hm hinc (by omega), ?_, q, hq, hr⟩
+      monoClaims_honest hlow hκ hL hm hinc (by omega), hm.pad_from (by omega), ?_, q, hq, hr⟩
     rw [cellsFrom, map_getD_slice (by omega), List.take_of_length_le hdl]
     exact lastChain_honest hp (InitR.stateCells _) (by simp only [List.length_drop]; omega)
       (fun x hx => hcs x (List.mem_of_mem_drop hx)) hd'

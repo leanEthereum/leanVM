@@ -44,16 +44,18 @@ theorem claim_global (hm : MemOk rd) {ent reg base lastg lim off : E} {S j : ℕ
     (hlim : lim = lastg * gen) (h : ChildClaimAt nc rd ent reg (base * gen ^ S) lastg j off F)
     (hF : ∀ c < nc, G.getD (nc * (S + j) + c) 0 = F.getD (nc * j + c) 0) :
     ∃ oe, SlotBelow lim oe ∧ LoadHolds rd reg oe (base * gen ^ (S + j)) ∧
-      ∀ c < nc, LoadHolds rd ent (nc * oe + c) (G.getD (nc * (S + j) + c) 0) := by
-  obtain ⟨⟨y, t1, t2, hrc⟩, hmark, hcells⟩ := h
+      (∀ c < nc, LoadHolds rd ent (nc * oe + c) (G.getD (nc * (S + j) + c) 0)) ∧ PadAt nc (S + j) G := by
+  obtain ⟨⟨y, t1, t2, hrc⟩, hmark, hcells, hpad⟩ := h
   obtain ⟨e, e', he, he', rfl, hk⟩ := rc_sound hm hrc
-  refine ⟨e, ⟨e + e' + 1, by omega, by rw [hlim, hk, pow_succ], by omega⟩, ?_, fun c hc => ?_⟩
+  refine ⟨e, ⟨e + e' + 1, by omega, by rw [hlim, hk, pow_succ], by omega⟩, ?_, fun c hc => ?_, fun en => ?_⟩
   · rw [loadHolds_mul_gen_pow, Nat.add_zero, mul_assoc, ← pow_add] at hmark
     exact hmark
   · have := hcells c hc
     rw [← pow_mul, Nat.mul_comm e, loadHolds_mul_gen_pow] at this
     rw [hF c hc]
     exact this
+  · rw [hF (nc - 1) (by have : nc = 3 := en; omega)]
+    exact hpad en
 
 private theorem getD_app_l {l l' : List E} {i : ℕ} (h : i < l.length) :
     (l ++ l').getD i 0 = l.getD i 0 := by
@@ -175,8 +177,9 @@ theorem ChildAnyM.out (hW : W ∈ listFnsAll) (hm : MemOk rd) {e reg base lim b 
     rw [List.length_append, hlB, hlG]
   -- each claim, at its place `J` in the list
   have hcl : ∀ J < claimBig * a + claimGroup * bb + k, ∃ oe, SlotBelow lim oe ∧
-      LoadHolds rd reg oe (base * gen ^ J) ∧ ∀ c < W.cells,
-        LoadHolds rd e (W.cells * oe + c) ((A ++ B ++ cs).getD (W.cells * J + c) 0) := by
+      LoadHolds rd reg oe (base * gen ^ J) ∧ (∀ c < W.cells,
+        LoadHolds rd e (W.cells * oe + c) ((A ++ B ++ cs).getD (W.cells * J + c) 0)) ∧
+      PadAt W.cells J (A ++ B ++ cs) := by
     intro J hJ
     have hcc : (1 : ℕ) ≤ W.cells := ListFns.cells_pos W hW
     rcases Nat.lt_or_ge J (claimBig * a) with h1 | h1
@@ -238,9 +241,10 @@ theorem ChildAnyM.out (hW : W ∈ listFnsAll) (hm : MemOk rd) {e reg base lim b 
       (fun j hj => ⟨by rw [eFB j hj]; exact (hFB j hj).2.1, by rw [eFB j hj]; exact (hFB j hj).2.2.2⟩)
       (fun j hj => ⟨by rw [eFG j hj]; exact (hFG j hj).2.1, by rw [eFG j hj]; exact (hFG j hj).2.2.2⟩) hct
   refine ⟨a, bb, k, hk, rfl, rfl, rfl, hamin, hbmin, false, o, A ++ B ++ cs, ?_,
-    fun h => absurd h (by simp), fun J hJ => ?_, HashR.sound2 hhash, hhash.tops⟩
+    fun h => absurd h (by simp), fun J hJ => ?_, HashR.sound2 hhash, hhash.tops,
+    entryPadZero_iff.mpr fun J hJ => (ho J hJ).2.2.2⟩
   · rw [List.length_append, hAB, hcl]; ring
-  · obtain ⟨h1, h2, h3⟩ := ho J hJ
+  · obtain ⟨h1, h2, h3, -⟩ := ho J hJ
     exact ⟨h1, by simpa using h2, h3⟩
 
 end
