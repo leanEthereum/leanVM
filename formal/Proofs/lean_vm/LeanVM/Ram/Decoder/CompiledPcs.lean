@@ -38,7 +38,7 @@ ram_enc LeanPcs.Walked
 -- The recursions compiled on demand here, by the parameter they decrease.
 ram_measure LeanVM.Guest.DecodeR.walkFramesR := fun _ _ _ _ _ n _ ↦ n
 ram_measure LeanVM.Guest.DecodeR.walkedsR := fun _ _ _ _ _ _ _ _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.capPathR := fun _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.capDownR := fun _ _ _ _ _ _ m _ _ _ ↦ m
 ram_measure LeanVM.Guest.DecodeR.withCapR := fun _ _ _ _ _ _ ws ↦ ws.length
 ram_measure LeanVM.Guest.DecodeR.fullFromP := fun _ _ ps _ ↦ ps.length
 ram_measure LeanVM.Guest.DecodeR.queryMarksR := fun _ _ _ _ _ n _ ↦ n

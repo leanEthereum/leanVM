@@ -26,7 +26,7 @@ every frame word at the sites' cells:
   frames a `pcs_path` frame names (`walkFramesR`, `partFrameR`) and its walked path
   (`pathWitnessR`);
 * a level's walked paths off its loop's frames (`walkedAtR`, `walkedsR`), each with the cap's
-  siblings of its position off the memory where its tie reaches the cap (`capPathR`,
+  siblings of its position off the memory where its tie reaches the cap (`capDownR`, `capPathR`,
   `withCapR`), and their openings rebuilt (`fullFromP`: `LeanPcs.fullOpenings` with the cap's
   siblings given, `fullFromP_eq`), one a sampled query by its mark (`queryMarksR`): `pcsPhaseR`;
 * the levels (`pcsLevelR`, `pcsLevelsR`), a claim's bytes (`claimBytesL`) and its opening
@@ -133,19 +133,31 @@ def walkedsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
     walkedAtR T d L i w links eqw tabs leaves reached la j ::
       walkedsR T d L i w links eqw tabs leaves reached la n (j + 1)
 
-/-- A node off its three cells at `p·g^off` (`nodeAtOff`). -/
-def nodeAtR (d : Dict) (L : MemoryImage κ) (p : E) (off : ℕ) : Digest320 :=
-  nodeOfCells (wordR d L (p.limb 0 * addressOfIndex off))
-    (wordR d L (p.limb 0 * addressOfIndex (off + 1)))
-    (wordR d L (p.limb 0 * addressOfIndex (off + 2)))
+/-- A node off its three cells from the address `a` on (`nodeAtOff`). -/
+def nodeAtR (d : Dict) (L : MemoryImage κ) (a : K) : Digest320 :=
+  nodeOfCells (wordR d L a) (wordR d L (a * Parameters.g))
+    (wordR d L (a * Parameters.g * Parameters.g))
+
+/-- **The siblings of position `q` inside the cap at `cap`, levels `pd + m - 1` down to `pd`,
+before `acc`**, the cap `cd` levels deep, by two squares a level: `p` is `g^(3·(q / 2^(pd + m)))`
+and `b` is `g^(3·2^(cd + 1 - m))`. The sibling at level `pd + m - 1` is read at `cap·b·p²·g³` or
+`cap·b·p²`, by the position's bit there. -/
+def capDownR (d : Dict) (L : MemoryImage κ) (cap : E) (pd q : ℕ) :
+    ℕ → K → K → List Digest320 → List Digest320
+  | 0, _, _, acc => acc
+  | m + 1, p, b, acc =>
+    let s := p * p
+    let t := s * addressOfIndex 3
+    if q / 2 ^ (pd + m) % 2 = 0 then
+      capDownR d L cap pd q m s (b * b) (nodeAtR d L (cap.limb 0 * b * t) :: acc)
+    else capDownR d L cap pd q m t (b * b) (nodeAtR d L (cap.limb 0 * b * s) :: acc)
 
 /-- **The siblings of position `q` inside the cap at `cap`**, of depth `cd` over leaves at level
-`pd`, levels `pd + m, pd + m + 1, …`, `n` of them (`capPath` of `capLevel`, `capNode`). -/
-def capPathR (d : Dict) (L : MemoryImage κ) (cap : E) (pd cd q : ℕ) : ℕ → ℕ → List Digest320
-  | 0, _ => []
-  | n + 1, m =>
-    nodeAtR d L cap (3 * (2 ^ (pd + cd - (pd + m)) + besideAt (q / 2 ^ (pd + m)))) ::
-      capPathR d L cap pd cd q n (m + 1)
+`pd`, from the cap's leaves up (`capPath` of `capLevel`, `capNode`): one power of `g` for the
+position above the cap, then `capDownR`. -/
+def capPathR (d : Dict) (L : MemoryImage κ) (cap : E) (pd cd q : ℕ) : List Digest320 :=
+  let a := addressOfIndex (q / 2 ^ (pd + cd))
+  capDownR d L cap pd q cd (a * a * a) (addressOfIndex 6) []
 
 /-- Each walked path with the cap's siblings of its position, read where its tie reaches the
 cap. -/
@@ -153,7 +165,7 @@ def withCapR (d : Dict) (L : MemoryImage κ) (cap : E) (pd cd : ℕ) :
     List Walked → List (Walked × List Digest320)
   | [] => []
   | w :: ws =>
-    (w, if w.tie.code < 2 then capPathR d L cap pd cd w.leafIndex cd 0 else []) ::
+    (w, if w.tie.code < 2 then capPathR d L cap pd cd w.leafIndex else []) ::
       withCapR d L cap pd cd ws
 
 /-- `fullStepAt`, the cap's siblings `cp` of the path's position given. -/
@@ -715,19 +727,77 @@ theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindo
 
 /-! ## The cap's siblings and the rebuilt openings -/
 
-theorem capPathR_eq (cap : E) (pd cd q : ℕ) : ∀ n m,
-    capPathR d L cap pd cd q n m = (List.range' m n).map fun m ↦
-      capLevel (capNode (rdR d L) cap) pd cd (pd + m) (besideAt (q / 2 ^ (pd + m)))
-  | 0, _ => rfl
-  | n + 1, m => by
-    rw [capPathR, capPathR_eq cap pd cd q n (m + 1), List.range'_succ, List.map_cons]
-    rfl
+/-- A node off its cells from `p·g^off` on is `nodeAtOff`. -/
+theorem nodeAtR_eq (p : E) (off : ℕ) :
+    nodeAtR d L (p.limb 0 * addressOfIndex off) = nodeAtOff (rdR d L) p off := by
+  have e1 : p.limb 0 * addressOfIndex off * Parameters.g = p.limb 0 * addressOfIndex (off + 1) :=
+    (mul_assoc _ _ _).trans (congrArg (p.limb 0 * ·) (pow_succ Parameters.g off).symm)
+  have e2 : p.limb 0 * addressOfIndex (off + 1) * Parameters.g =
+      p.limb 0 * addressOfIndex (off + 2) :=
+    (mul_assoc _ _ _).trans (congrArg (p.limb 0 * ·) (pow_succ Parameters.g (off + 1)).symm)
+  unfold nodeAtR nodeAtOff
+  rw [memRead_rdR d L, memRead_rdR d L, memRead_rdR d L, e1, e2]
+
+/-- The powers of `g` add. -/
+private theorem addressOfIndex_add (a b : ℕ) :
+    addressOfIndex (a + b) = addressOfIndex a * addressOfIndex b :=
+  pow_add Parameters.g a b
+
+/-- **`capDownR` on its two powers**: the cap's siblings of levels `pd + m - 1` down to `pd`, from
+the leaves up, before `acc`. -/
+theorem capDownR_eq (cap : E) (pd cd q : ℕ) : ∀ (m : ℕ) (acc : List Digest320), m ≤ cd →
+    capDownR d L cap pd q m (addressOfIndex (3 * (q / 2 ^ (pd + m))))
+        (addressOfIndex (3 * 2 ^ (cd + 1 - m))) acc =
+      ((List.range m).map fun m ↦
+        capLevel (capNode (rdR d L) cap) pd cd (pd + m) (besideAt (q / 2 ^ (pd + m)))) ++ acc
+  | 0, _, _ => rfl
+  | m + 1, acc, hm => by
+    have hy : q / 2 ^ (pd + (m + 1)) = q / 2 ^ (pd + m) / 2 := by
+      rw [show pd + (m + 1) = pd + m + 1 by omega, Nat.pow_succ, Nat.div_div_eq_div_mul]
+    have hb : addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) *
+        addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) = addressOfIndex (3 * 2 ^ (cd + 1 - m)) := by
+      rw [← addressOfIndex_add, show cd + 1 - m = cd + 1 - (m + 1) + 1 by omega, Nat.pow_succ]
+      exact congrArg addressOfIndex (by omega)
+    have hn : ∀ x : K, x = addressOfIndex (3 * besideAt (q / 2 ^ (pd + m))) →
+        nodeAtR d L (cap.limb 0 * addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) * x) =
+          capLevel (capNode (rdR d L) cap) pd cd (pd + m) (besideAt (q / 2 ^ (pd + m))) := by
+      rintro x rfl
+      rw [mul_assoc, ← addressOfIndex_add, nodeAtR_eq]
+      show _ = nodeAtOff (rdR d L) cap
+        (3 * (2 ^ (pd + cd - (pd + m)) + besideAt (q / 2 ^ (pd + m))))
+      rw [show pd + cd - (pd + m) = cd + 1 - (m + 1) by omega, Nat.mul_add]
+    have ih := capDownR_eq cap pd cd q m
+    simp only [capDownR]
+    rw [hy, hb, List.range_succ, List.map_append, List.map_singleton, List.append_assoc,
+      List.singleton_append]
+    generalize q / 2 ^ (pd + m) = y at *
+    have hs : addressOfIndex (3 * (y / 2)) * addressOfIndex (3 * (y / 2)) =
+        addressOfIndex (6 * (y / 2)) :=
+      (addressOfIndex_add _ _).symm.trans (congrArg addressOfIndex (by omega))
+    rw [hs]
+    by_cases h0 : y % 2 = 0
+    · have e0 : addressOfIndex (3 * y) * addressOfIndex 3 = addressOfIndex (3 * besideAt y) :=
+        (addressOfIndex_add _ _).symm.trans
+          (congrArg addressOfIndex (by unfold besideAt; split <;> omega))
+      rw [ite_eq_left h0, show 6 * (y / 2) = 3 * y by omega, ih _ (by omega), hn _ e0]
+    · have e1 : addressOfIndex (6 * (y / 2)) = addressOfIndex (3 * besideAt y) :=
+        congrArg addressOfIndex (by unfold besideAt; split <;> omega)
+      rw [ite_eq_right h0, ← addressOfIndex_add, show 6 * (y / 2) + 3 = 3 * y by omega,
+        ih _ (by omega), hn _ e1]
 
 /-- The cap's siblings off the memory are `capPath`'s on the cap in memory. -/
 theorem capPathR_capPath (cap : E) (pd cd q : ℕ) :
-    capPathR d L cap pd cd q cd 0 =
+    capPathR d L cap pd cd q =
       capPath (capLevel (capNode (rdR d L) cap) pd cd) pd (pd + cd) q := by
-  rw [capPathR_eq, capPath, Nat.add_sub_cancel_left, List.range_eq_range']
+  have h3 : ∀ a : ℕ, addressOfIndex a * addressOfIndex a * addressOfIndex a =
+      addressOfIndex (3 * a) := fun a ↦ by
+    rw [← addressOfIndex_add, ← addressOfIndex_add]
+    exact congrArg addressOfIndex (by omega)
+  have h6 : addressOfIndex 6 = addressOfIndex (3 * 2 ^ (cd + 1 - cd)) :=
+    congrArg addressOfIndex (by simp)
+  simp only [capPathR]
+  rw [h3, h6, capDownR_eq d L cap pd cd q cd [] le_rfl, List.append_nil, capPath,
+    Nat.add_sub_cancel_left]
 
 theorem withCapR_fst (cap : E) (pd cd : ℕ) : ∀ ws : List Walked,
     (withCapR d L cap pd cd ws).map (fun p ↦ p.1) = ws
