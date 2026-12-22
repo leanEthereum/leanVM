@@ -83,10 +83,44 @@ theorem vec4_eq {a b c d a' b' c' d' : E} (h1 : a = a') (h2 : b = b') (h3 : c = 
     #v[a, b, c, d] = #v[a', b', c', d'] := by
   subst h1 h2 h3 h4; rfl
 
-/-- **`open::open` is `openProve`**: at the protocol's shape, from a claim on the inputs, with the claims at the instance point (`AtInstance`) given by the committed
-outputs' step sums `committedSums` and weights `committedW`, and the block's weights `blockW`
-(whose step sums it holds), the opening draws `gamma` and makes `openProve`'s moves. -/
-theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakClaim)
+/-- `openProve` returning its point, the step's then the slot's challenges, and the slices it
+sends. -/
+def openProveRet (col : ℕ → K) (P : ℕ) (claim : KeccakClaim) (eq committedSums : Array E)
+    (committedW blockW : ℕ → ℕ → E) (gamma : E) : Script Opening :=
+  let h := P + 4
+  let inputW := slotWeightOf (eqKernel (claim.point.drop P)) claim.weights.toArray 0 keccakSegments
+  let inputSums := LeanVM.Prover.KeccakGkr.stepSums col h inputW
+  let blockSums := LeanVM.Prover.KeccakGkr.stepSums col h blockW
+  let pack := eqTable (claim.point.take P)
+  let stepW := Array.ofFn (n := 2 ^ h) fun x ↦
+    claim.mu.getD (x.val % 16) 0 * pack.getD (x.val / 16) 0
+  let instanceSums := Array.ofFn (n := 2 ^ h) fun x ↦
+    gamma * (committedSums.getD x.val 0 + gamma * blockSums.getD x.val 0)
+  (sumcheckBy openRound openFold (List.replicate h none)
+      ⟨1, [(stepW, inputSums), (eq, instanceSums)]⟩).bind fun y ↦
+  let onInputs := ((y.2.pairs.getD 0 (#[], #[])).1).getD 0 0
+  let onInstance := ((y.2.pairs.getD 1 (#[], #[])).1).getD 0 0
+  let sl := sliceTable col h y.1
+  let pairs := (List.range 64).map fun z ↦
+    (Array.ofFn (n := 64) fun o ↦ onInputs * inputW o.val z +
+        onInstance * gamma * (committedW o.val z + gamma * blockW o.val z),
+      Array.ofFn (n := 64) fun o ↦ (sl.getD o.val #[]).getD z 0)
+  (sumcheckBy openRound openFold (List.replicate qkeccakSlotBits none) ⟨1, pairs⟩).bind fun x ↦
+  (Script.sendList (x.2.pairs.map fun p ↦ p.2.getD 0 0)).bind fun _ ↦
+  Script.ret ⟨y.1 ++ x.1, x.2.pairs.map fun p ↦ p.2.getD 0 0⟩
+
+/-- `openProveRet` makes `openProve`'s moves. -/
+theorem openProveRet_moves (col : ℕ → K) (P : ℕ) (claim : KeccakClaim) (eq committedSums : Array E)
+    (committedW blockW : ℕ → ℕ → E) (gamma : E) :
+    (openProveRet col P claim eq committedSums committedW blockW gamma).bind (fun _ ↦ .ret ()) =
+      openProve col P claim eq committedSums committedW blockW gamma := by
+  unfold openProveRet openProve
+  simp only [Script.bind_assoc, Script.ret_bind, Script.bind_ret_unit]
+
+/-- **What `open::open` returns**: it is `openProveRet`, the statement's `openProve` returning the
+step sumcheck's then the slot sumcheck's challenges as the point, and the `64` slices it sends. The
+hypotheses are `open_eq`'s. -/
+theorem open_eq_ret (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakClaim)
     (eq : Array E) (heq : eq.size = 2 ^ (P + 4))
     (atInstance : AtInstance) (committedSums : Array E) (committedW blockW : ℕ → ℕ → E)
     (hsums0 : ∀ x < 2 ^ (P + 4), atInstance.sums.getD (2 * x) 0 = committedSums.getD x 0)
@@ -94,9 +128,9 @@ theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakCl
       (LeanVM.Prover.KeccakGkr.stepSums (fun i ↦ committed.getD i 0) (P + 4) blockW).getD x 0)
     (hcw : ∀ o < 64, ∀ z < 64, atInstance.committedWeights.getD (64 * o + z) 0 = committedW o z)
     (hbw : ∀ o < 64, ∀ z < 64, atInstance.blockWeights.getD (64 * o + z) 0 = blockW o z) :
-    («open» (shapeOf P) committed claim eq atInstance).bind (fun _ ↦ .ret ()) =
+    «open» (shapeOf P) committed claim eq atInstance =
       Script.sampleE.bind fun gamma ↦
-        openProve (fun i ↦ committed.getD i 0) P claim eq committedSums committedW blockW gamma := by
+        openProveRet (fun i ↦ committed.getD i 0) P claim eq committedSums committedW blockW gamma := by
   set col : ℕ → K := fun i ↦ committed.getD i 0
   set inputs := slotWeights (shapeOf P) claim 0 (shapeOf P).segments
   set inputW := slotWeightOf (eqKernel (claim.point.drop P)) claim.weights.toArray 0 keccakSegments
@@ -108,12 +142,12 @@ theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakCl
       segments_shapeOf]
     show _ = slotWeightOf _ _ 0 keccakSegments o z
     rw [keccakSegments_eq]
-  unfold «open» openProve
+  unfold «open» openProveRet
   dsimp only
-  rw [Script.bind_assoc, show (Ps.sample : Script E) = Script.sampleE from rfl, n_shapeOf]
+  rw [show (Ps.sample : Script E) = Script.sampleE from rfl, n_shapeOf]
   refine congrArg (Script.bind Script.sampleE) (funext fun gamma ↦ ?_)
   -- the step sumcheck
-  rw [Script.bind_assoc, stepSumcheck_bind (P + 4)
+  rw [stepSumcheck_bind (P + 4)
     (Array.ofFn (n := 2 ^ (P + 4)) fun x ↦
       claim.mu.getD (x.val % 16) 0 * (eqTable (claim.point.take P)).getD (x.val / 16) 0) eq
     (LeanVM.Prover.KeccakGkr.stepSums col (P + 4) inputW)
@@ -134,7 +168,7 @@ theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakCl
   have hslices : (slotSlices (shapeOf P) committed y.1).size = 64 * 2 ^ 6 := by
     rw [size_slotSlices, slotLog_shapeOf, Nat.mul_comm]
   have hpoint : y.1.length = (shapeOf P).nLog := hy
-  rw [Script.bind_assoc, slotSumcheck_bind 6 _ _ hslices (by rw [Array.size_ofFn, hinputs, hslices]; rfl),
+  rw [slotSumcheck_bind 6 _ _ hslices (by rw [Array.size_ofFn, hinputs, hslices]; rfl),
     qkeccakSlotBits_eq, slotPairs_eq _ _ hslices _ (fun o z ↦ sliceTableAt col (P + 4) y.1 o z) ?hW ?hS]
   case hW =>
     intro o ho z hz
@@ -146,10 +180,25 @@ theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakCl
     refine Finset.sum_congr rfl fun x _ ↦ ?_
     rw [show o * 2 ^ (P + 4) + x = x + 2 ^ (P + 4) * o by ring]
   simp only [sliceTableAt]
-  refine congrArg (Script.bind _) (funext fun y' ↦ ?_)
-  rw [Script.bind_assoc]
-  simp only [Script.ret_bind]
-  exact Script.bind_ret_unit _
+  rfl
+
+/-- **`open::open` is `openProve`**: at the protocol's shape, from a claim on the inputs, with the claims at the instance point (`AtInstance`) given by the committed
+outputs' step sums `committedSums` and weights `committedW`, and the block's weights `blockW`
+(whose step sums it holds), the opening draws `gamma` and makes `openProve`'s moves. -/
+theorem open_eq (P : ℕ) (hP : 5 ≤ P) (committed : Array K) (claim : KeccakClaim)
+    (eq : Array E) (heq : eq.size = 2 ^ (P + 4))
+    (atInstance : AtInstance) (committedSums : Array E) (committedW blockW : ℕ → ℕ → E)
+    (hsums0 : ∀ x < 2 ^ (P + 4), atInstance.sums.getD (2 * x) 0 = committedSums.getD x 0)
+    (hsums1 : ∀ x < 2 ^ (P + 4), atInstance.sums.getD (2 * x + 1) 0 =
+      (LeanVM.Prover.KeccakGkr.stepSums (fun i ↦ committed.getD i 0) (P + 4) blockW).getD x 0)
+    (hcw : ∀ o < 64, ∀ z < 64, atInstance.committedWeights.getD (64 * o + z) 0 = committedW o z)
+    (hbw : ∀ o < 64, ∀ z < 64, atInstance.blockWeights.getD (64 * o + z) 0 = blockW o z) :
+    («open» (shapeOf P) committed claim eq atInstance).bind (fun _ ↦ .ret ()) =
+      Script.sampleE.bind fun gamma ↦
+        openProve (fun i ↦ committed.getD i 0) P claim eq committedSums committedW blockW gamma := by
+  rw [open_eq_ret P hP committed claim eq heq atInstance committedSums committedW blockW hsums0 hsums1
+    hcw hbw, Script.bind_assoc]
+  exact congrArg _ (funext fun gamma ↦ openProveRet_moves _ _ _ _ _ _ _ gamma)
 
 end
 
