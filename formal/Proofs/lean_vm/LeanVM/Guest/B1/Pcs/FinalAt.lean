@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FinalNode
 public import LeanVM.Guest.B1.Pcs.FinalComplete
+public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
 
 /-!
 # `pcs_final`, placed: the statement
@@ -91,7 +92,8 @@ def marks : List E :=
 /-- **The final level is accepted**, for `2^n` words: its fold rounds run from its sponge and
 claim, the final polynomial has `2^Y` words, the query grind passes, its openings are its
 queries', at the positions the squeezes give, each row's fold is the polynomial at its position,
-and the closing rounds run from the sponge the positions' squeezes left. -/
+the closing rounds run from the sponge the positions' squeezes left, each row has the level's
+width, and the opened queries walk to the level's root. -/
 structure Ok (n : ℕ) : Prop where
   rounds : H.rounds.length = pcsFold
   run : foldRun (levelFoldGrind n (levelCount n - 1)) H.rounds H.S H.claim =
@@ -108,6 +110,10 @@ structure Ok (n : ℕ) : Prop where
   crounds : H.crounds.length = residualVars n
   close : foldRun 0 H.crounds (H.S5 (levelSqueezes n (levelCount n - 1))) H.claim1 =
     some (H.tail, H.claimF, H.S2)
+  rows : ∀ o ∈ H.openings,
+    o.leaf.length = rowLen (levelBase (levelCount n - 1)) (levelFolds (levelCount n - 1))
+  walk : Walk treeHash H.root (levelDepth n (levelCount n - 1))
+    ((Prover.pcsOpenedQueries H.openings).map (·.1))
 
 end FinalHonest
 

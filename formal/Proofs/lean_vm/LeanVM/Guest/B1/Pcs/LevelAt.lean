@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.B1.Pcs.LevelComplete
 public import LeanVM.Guest.B1.Pcs.RoundsPlaced
 public import LeanVM.Guest.B1.Place.SqAtE
+public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
 
 /-!
 # `pcs_level`, placed: the statement
@@ -130,8 +131,9 @@ def marks : List E :=
     gen ^ ((Prover.pcsOpenedQueries H.openings).map (·.2)).idxOf s
 
 /-- **The level is accepted**, at level `i` of `2^n` words: its fold rounds run from its sponge and
-claim, the next root's second scalar has two limbs, the query grind passes, and its openings are
-its queries', at the positions the squeezes give. -/
+claim, the next root's second scalar has two limbs, the query grind passes, its openings are its
+queries', at the positions the squeezes give, each row has the level's width, and the opened
+queries walk to the level's root. -/
 structure Ok (n i : ℕ) : Prop where
   rounds : H.rounds.length = levelFold i
   run : foldRun (levelFoldGrind n i) H.rounds H.S H.claim = some (H.alphas, H.claim1, H.S1)
@@ -141,6 +143,8 @@ structure Ok (n i : ℕ) : Prop where
   queries : H.openings.length = levelQueries n i
   at_pos : ∀ s < levelQueries n i,
     (H.openings.getD s default).leafIndex = H.pos (levelVars n i) (levelDepth n i) s
+  rows : ∀ o ∈ H.openings, o.leaf.length = rowLen (levelBase i) (levelFolds i)
+  walk : Walk treeHash H.root (levelDepth n i) ((Prover.pcsOpenedQueries H.openings).map (·.1))
 
 end LevelHonest
 
