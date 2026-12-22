@@ -325,8 +325,8 @@ name = "ProverAsmModelKeccakGkrClmul"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
 
-# The Keccak GKR layer prover's kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
-# `quad_sums`) on the arguments `prove_layer` builds, equal to the layer model's callees.
+# The Keccak GKR layer prover on words: its kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
+# `fold_row`, `quad_sums`) equal to the layer model's callees, and `prove_layer` on words is `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrCallees"
 roots = []

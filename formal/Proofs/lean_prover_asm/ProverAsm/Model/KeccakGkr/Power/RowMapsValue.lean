@@ -232,7 +232,7 @@ private theorem foldl_bxor_false (l : List Nat) :
   induction l <;> simp_all
 
 /-- An output byte is a byte. -/
-private theorem outByte_lt (F : PowerField) (fold : Nat → Nat → Nat) (block : Nat → Nat) (j h o : Nat) :
+theorem outByte_lt (F : PowerField) (fold : Nat → Nat → Nat) (block : Nat → Nat) (j h o : Nat) :
     outByte F fold block j h o < 2 ^ 8 := by
   apply Nat.lt_pow_two_of_testBit
   intro i hi
