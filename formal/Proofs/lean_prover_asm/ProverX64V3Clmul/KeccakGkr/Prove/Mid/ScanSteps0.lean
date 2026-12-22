@@ -538,11 +538,6 @@ theorem tblG_of {σ : List (Nat × Sym)} {env : Env}
     (h : ∀ i ∈ [67, 70, 103, 104, 105, 106], (σ.map Prod.fst).contains i = false) :
     TblG (gOf σ env) env.vars := fun i hi ↦ gOf_off (h i hi)
 
-/-- A slot of table `k`'s weights (`s < nSlots`) lies in them. -/
-theorem slot_lt {k s z : Nat} (hs : s < nSlots c k) (hz : z < 64) : 64 * s + z < (wM c k).size := by
-  unfold nSlots at hs
-  omega
-
 /-- **From `c289`**, phase `a`'s slot `s`: the bound's panic, or the inner loop at offset `0`. -/
 theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st) :
@@ -558,9 +553,10 @@ theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hs := hm.sameOutside_within hA.wf wm1
   have e64 : ∀ i < 64, gOf [(66, .lit 0)] env i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
   have eT : TblG (gOf [(66, .lit 0)] env) g := tblG_of (by decide)
-  refine .done _ (.inr ⟨_, edge_stepX he hA rfl hm hpc (writesWithin_of_edgeOkF e289_298) e289_298
-    e289_298_cov (by decide) rfl (fresh2_none (by decide)) (fun q hq ↦ ?_) rfl (fun q hq ↦ ?_)
-    fun hk _ hdf ↦ ?_, rfl, rfl⟩)
+  refine .done _ (.inr ⟨gOf [(66, .lit 0)] env, edge_stepX (B := c298) (σ := [(66, .lit 0)]) he hA
+    hm hpc (writesWithin_of_edgeOkF e289_298) e289_298 e289_298_cov (by decide) rfl
+    (fresh2_none (by decide)) (fun q hq ↦ ?_) rfl (fun q hq ↦ ?_) fun hk _ hdf ↦ ?_,
+    gOf_off (by decide), rfl⟩)
   · simp only [c298, scanCut, List.mem_singleton] at hq
     subst hq
     refine reAlias_ok ?_
@@ -576,6 +572,88 @@ theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     decide
   · exact ⟨(hP.walk he (by decide) hb0 hk hs hdf).congr e64 eT (gOf_off (by decide))
       (gOf_off (by decide)), 0, by decide, rfl, fun z hz ↦ absurd hz (by omega)⟩
+
+end
+
+/-! ## The slot scans' steps in the model -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
+
+/-- A slot of table `k`'s weights (`s < nSlots`) lies in them. -/
+theorem slot_lt {s z : Nat} (hs : s < nSlots c k) (hz : z < 64) : 64 * s + z < (wM c k).size := by
+  unfold nSlots at hs
+  omega
+
+theorem ScanK.congrPre0 (h : ScanK c (preBl g k) g d) (e64 : ∀ i < 64, g' i = g i)
+    (e : TblG g' g) : ScanK c (preBl g' k) g' d := by
+  rw [preBl_congr e]
+  exact h.congr e64
+
+/-- **The next slot in phase `a`**: slot `s` not weighted, `s + 1` below the slots. -/
+theorem PA.next (h : PA c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
+    (hs : sOf g' = sOf g + 1) (hb : g' 65 = wBuf g k + BitVec.ofNat 64 (1536 * (sOf g + 1)))
+    (hw : ProverAsm.Model.KeccakGkr.slotW (wM c k) (sOf g) = false)
+    (hlt : sOf g + 1 < nSlots c k) : PA c k g' d :=
+  ⟨h.sk.congrPre0 e64 e, h.prior.congr e, by rw [hs]; exact hlt,
+    by rw [hb, wBuf_congr e64, hs],
+    by rw [hs, ProverAsm.Model.KeccakGkr.slotsUpto_succ, h.none, hw]; rfl⟩
+
+/-- **The inner loop's next step**: the slot's weights `2 t` and `2 t + 1` zero. -/
+theorem InnerAt.next {t : Nat} (hz : ∀ z < 2 * t, (wM c k).getD (64 * sOf g + z) 0 = 0)
+    (h0 : (wM c k).getD (64 * sOf g + 2 * t) 0 = 0)
+    (h1 : (wM c k).getD (64 * sOf g + 2 * t + 1) 0 = 0) (ht : t + 1 < 32)
+    (e64 : g' 64 = g 64) (h66 : g' 66 = BitVec.ofNat 64 (48 * (t + 1))) : InnerAt c k g' :=
+  ⟨t + 1, ht, h66, fun z hz' ↦ by
+    rw [show sOf g' = sOf g by simp only [sOf, e64]]
+    rcases (show z < 2 * t ∨ z = 2 * t ∨ z = 2 * t + 1 by omega) with h | rfl | rfl
+    · exact hz z h
+    · exact h0
+    · rw [← Nat.add_assoc]; exact h1⟩
+
+/-- **The inner loop's end**: its last step's two weights zero, the slot not weighted. -/
+theorem slotW_of_inner (hz : ∀ z < 2 * 31, (wM c k).getD (64 * sOf g + z) 0 = 0)
+    (h0 : (wM c k).getD (64 * sOf g + 2 * 31) 0 = 0)
+    (h1 : (wM c k).getD (64 * sOf g + 2 * 31 + 1) 0 = 0) :
+    ProverAsm.Model.KeccakGkr.slotW (wM c k) (sOf g) = false := by
+  rw [ProverAsm.Model.KeccakGkr.slotW_false_iff]
+  intro z hz'
+  rcases (show z < 62 ∨ z = 62 ∨ z = 63 by omega) with h | rfl | rfl
+  · exact hz z h
+  · exact h0
+  · exact h1
+
+/-- **A weight of the slot nonzero**: the slot weighted. -/
+theorem slotW_of_ne {s z : Nat} (hz : z < 64) (h : (wM c k).getD (64 * s + z) 0 ≠ 0) :
+    ProverAsm.Model.KeccakGkr.slotW (wM c k) s = true :=
+  (ProverAsm.Model.KeccakGkr.slotW_true_iff _ _).mpr ⟨z, hz, h⟩
+
+/-- **The inner loop's tests** at a cut with table `k`'s slot `s` in region `9` and the offset
+`66 = 48 t`: the two weights' and the loop's end. -/
+theorem inner_conds (he : Entry c) {ex : List Region} (hsk : ScanK c ex g d) (hk : k < 2)
+    (hs : sOf g < nSlots c k) {env : Env} (hmem : env.mem0 = d.dmem) (hv : env.vars = g)
+    (h9 : env.base 9 = wBuf g k + BitVec.ofNat 64 (1536 * sOf g)) (hin : InnerAt c k g) :
+    ∃ t < 32, g 66 = BitVec.ofNat 64 (48 * t) ∧
+      (∀ z < 2 * t, (wM c k).getD (64 * sOf g + z) 0 = 0) ∧
+      (SBool.cmp .eq .W64 (.bin .or .W64 (.bin .or .W64 (.loadx 9 8 (.var 66) 8)
+        (.loadx 9 0 (.var 66) 8)) (.loadx 9 16 (.var 66) 8)) (.lit 0)).eval env =
+        decide ((wM c k).getD (64 * sOf g + 2 * t) 0 = 0) ∧
+      (SBool.cmp .eq .W64 (.bin .or .W64 (.bin .or .W64 (.loadx 9 32 (.var 66) 8)
+        (.loadx 9 24 (.var 66) 8)) (.loadx 9 40 (.var 66) 8)) (.lit 0)).eval env =
+        decide ((wM c k).getD (64 * sOf g + 2 * t + 1) 0 = 0) ∧
+      (SBool.cmp .eq .W64 (.bin .add .W64 (.var 66) (.lit 48)) (.lit 1536)).eval env =
+        decide (t = 31) := by
+  obtain ⟨t, ht, h66, hz⟩ := hin
+  have h66' : env.vars 66 = BitVec.ofNat 64 (48 * t) := by rw [hv]; exact h66
+  refine ⟨t, ht, h66, hz, ?_, ?_, ?_⟩
+  · exact w_cond (o := 0) hmem h9 h66' ht
+      (hsk.limbs he hk (i := 64 * sOf g + 2 * t + 0) (by have := slot_lt (z := 2 * t) hs (by omega); omega)) rfl rfl rfl
+  · exact w_cond (o := 1) hmem h9 h66' ht
+      (hsk.limbs he hk (i := 64 * sOf g + 2 * t + 1) (by have := slot_lt (z := 2 * t + 1) hs (by omega); omega)) rfl rfl rfl
+  · rw [eq_cond (add_eval 48 (show (Sym.var 66).eval env = _ from h66')) (lit_eval 1536)
+      (by omega) (by norm_num)]
+    exact decide_eq_decide.mpr (by omega)
 
 end
 
