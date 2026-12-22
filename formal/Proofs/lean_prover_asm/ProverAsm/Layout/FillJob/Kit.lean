@@ -209,6 +209,9 @@ def blockOut (kind : TableKind) (a : FillArgs) (t : Nat) : Buf kind.nCommittedCo
 def BufAt {N : Nat} (d : DataMem) (b : BitVec 64) (buf : Buf N) : Prop :=
   ∀ c (h : c < N), KsAt d (b + BitVec.ofNat 64 (8 * runRows * c)) buf[c].toList
 
+/-- The frame's word at offset `o` holds `v`. -/
+def slotAt (m : MachineData) (o v : Nat) : Prop := WordAt m.dmem (rspOf m + BitVec.ofNat 64 o) 8 v
+
 variable [Kraken.Labels]
 
 /-- What the block closure's piece starts from, at state `m`: the trampoline's frame at RSP (`FrameAt`, the
@@ -228,16 +231,18 @@ def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
     ∀ p, scratchRet m S p ∨ InRange (rspOf m) frameSize p → ¬ FillJ kind y a p
 
 /-- Where the block closure's piece ends, from `m` to `m'`: RSP and the direction flag as before, memory kept
-mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (offsets and byte counts) as before;
-the runtime stepped (`RtStep`) with the job's heap in place, `TABLES` built or not; memory changed only on the
-stack, in the frame, in `TABLES`' 56 bytes and in the runtime's memory. -/
-def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat × Nat)) (kind : TableKind)
+mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (offsets and byte counts) and the
+registers live across the piece's end `regs` as before; the runtime stepped (`RtStep`) with the job's heap in place,
+`TABLES` built or not; memory changed only on the stack, in the frame, in `TABLES`' 56 bytes and in the runtime's
+memory. -/
+def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat × Nat)) (regs : List Reg64)
+    (kind : TableKind)
     (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (a : FillArgs) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (t : Nat) (m m' : MachineData) : Prop :=
   rspOf m' = rspOf m ∧ m'.df = false ∧ Kept m.dmem m'.dmem ∧
     BufAt m'.dmem (rspOf m + BitVec.ofNat 64 bufOff) (blockOut kind a t) ∧
     (∀ o ∈ keep, ∀ i < o.2, m'.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i)) =
-      m.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i))) ∧
+      m.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i))) ∧ (∀ r ∈ regs, reg m' r = reg m r) ∧
     ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' gPowBlocks m'.dmem ∧
       GPowTablesMem (fun _ ↦ True) m'.dmem ∧
       SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨ InRange (rspOf m) frameSize p ∨
@@ -245,14 +250,15 @@ def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat ×
 
 /-- **The block closure's contract**, a table's: the piece of its trampoline (placed at `k`) from directive `hd`
 (the buffer just filled with the padding block) to directive `tl` (the streaming of the buffer into the windows),
-with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slots `keep` and the frame's layout
-`FrameAt`, on every job, task and runtime state. -/
+with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slots `keep`, the registers `regs`
+live across `tl` and the frame's layout `FrameAt`, on every job, task and runtime state. -/
 def FillBlockSpec [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
-    (keep : List (Nat × Nat)) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) : Prop :=
+    (keep : List (Nat × Nat)) (regs : List Reg64) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) :
+    Prop :=
   ∀ T tbs off y a d0 σ lines t,
     ProverAsm.Statement.Commit.X64.FragmentOrStop (Host.addrOf (k + hd)) (Host.addrOf (k + tl))
       (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t)
-      (FillBlockPost rt S frameSize bufOff keep kind T tbs off a σ lines t)
+      (FillBlockPost rt S frameSize bufOff keep regs kind T tbs off a σ lines t)
 
 end
 
