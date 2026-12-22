@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Call2
+public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -29,6 +30,8 @@ from the stack.
 - `wf_entry`, `entry_words`: the entry cut's regions and the slot's word, from `GotAt` and `StackOk`;
 - `entry_call`: the call through the slot (`At2.call` with the callee's `Spec` at its label);
 - `post_exit`: after the call, the exit;
+- `entry_callS`, `wrapper_bool_stop_spec`: the same when the callee's contract is a `SpecOrStop`
+  (`At2.callS`: the callee may reach a stop entry; the result is then `AtStop`);
 - `wrapper_bool_spec`: given the callee's contract (RAX an abstract function `sq` of RDI), the
   loader's `GotAt`, and a stack, the wrapper returns with the low byte of RAX 1 iff `sq rdi = 1`.
   This is the template of a complete proof of a function that calls through the GOT.
@@ -249,6 +252,52 @@ theorem entry_call (hp : Placed code k)
   · show st2.data.regs.get64 .rax = _
     rw [hrax, hrdi, hA.p.1]
 
+/-- **The call, the callee may stop**: from the entry, through the GOT slot, the callee's contract
+reaches the cut after the call or `Stp`. -/
+theorem entry_callS {Stp : MachineState → Prop} (hp : Placed code k)
+    (hspec : ∀ m, True → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ KPost sq m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! callee⟩)
+    (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 16 (Out m0) NoH entry (Pe m0) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' => (∃ g', At2 k m0 16 (Out m0) NoH post (Pc' sq m0) g' st') ∨ Stp st') st := by
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
+  refine ⟨?_, trivial⟩
+  intro st1 ⟨hm, hc, hpc⟩
+  have hb17 : g 17 + BitVec.ofNat 64 16 = rspOf m0 := hA.fixed.base
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 16 := by rw [← hb17]; bv_omega
+  have hrsp : rspOf st1.data = g 17 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
+    show (entry.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq (env := entry.envAt k g st.data) (b := g 17) (n := 24) rfl]
+    show g 17 + 0#64 = _
+    rw [BitVec.add_zero]
+  have hrdi : st1.data.regs.get64 .rdi = g 5 := hm.regs .rdi (.var 5) rfl
+  refine Eventually.mono (At2.callS hA hm hpc (Pc := fun _ => True) hspec trivial rfl (σ := []) (res := [(.rax, 20)])
+    (resM := []) (p := 2) (lim := [(0, 0, 16)]) (clim := []) (cp := [])
+    (Rc := InRange (rspOf st1.data - BitVec.ofNat 64 64) 64) (by decide +kernel) ?_)
+    fun st2 h => h.imp (fun h => ⟨_, h⟩) id
+  intro st2 ⟨hsv, hso, hrax⟩
+  refine ⟨⟨hso.mono fun a h => .inr (.inl h), fun a h => ?_, fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
+    (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 2),
+    (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _) (by decide +kernel)
+      (h.elim id False.elim)), ?_⟩
+  · refine .inl ?_
+    unfold Out
+    rw [hrsp] at h
+    rw [h17] at h
+    exact h
+  · rw [hrsp] at h
+    rcases entry_regions hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
+    · exact frame_apart h17 (by omega) h
+    · rw [hA.p.2] at h
+      exact slot_apart hgot hstack h17 hi h
+  · show st2.data.regs.get64 .rax = _
+    rw [hrax, hrdi, hA.p.1]
+
 omit [Host] in
 theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) :
     BitVec.setWidth 8 (v.replaceLow y) = y := by
@@ -321,11 +370,39 @@ theorem wrapper_bool_spec (hp : Placed code k)
         exact slot_apart hgot hstack g17 hi h) hP
   exact Eventually.bind (entry_call hp hspec hgot hstack hA) fun st' ⟨_, h⟩ => post_exit hp h
 
+/-- **`sphincs_verify_bool`, the callee may stop**: as `wrapper_bool_spec` with the callee's contract a
+`SpecOrStop` (a run that returns as `KPost` says or reaches a stop entry, a panic or an abort): the
+wrapper returns as before or the machine reaches a stop entry. -/
+theorem wrapper_bool_stop_spec (hp : Placed code k)
+    (hspec : ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! callee) (fun _ => True) (KPost sq))
+    (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80) :
+    Eventually (step1 Host.exe) (fun st => Done sq m0 st ∨ ProverAsm.Runtime.AtStop st)
+      ⟨m0, Host.addrOf k⟩ := by
+  have hwf := wf_entry (k := k) hgot hstack
+  have hP : Pe m0 (entryG m0 16 (gotLabs [callee])) m0 :=
+    ⟨by rw [entryG_low (by decide)]; exact fixedG_reg m0 16 .rdi, (entry_ghosts m0).2⟩
+  have hA := At2.entry2 (Out := Out m0) (H := NoH) (P := Pe m0) (rest := [])
+    (labs := gotLabs [callee]) (lw := gotWords 0 [callee]) (ret := 3) (ro := gotRo 0 1) hwf
+    (entryGot_words (rest := []) (syms := [callee]) (ret := 3) (k := k)
+      (fun _ hl _ hi => hgot.byte hl hi)) (fun r b n hr i hi h => by
+      obtain ⟨g17, g18⟩ := entry_ghosts m0
+      rcases entry_regions (k := k) (d := m0) hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
+      · rw [g17] at h
+        exact frame_apart rfl (by omega) h
+      · rw [g18] at h
+        exact slot_apart hgot hstack g17 hi h) hP
+  exact Eventually.bind (entry_callS hp hspec hgot hstack hA) fun st' h =>
+    h.elim (fun ⟨_, h⟩ => Eventually.mono (post_exit hp h) fun _ h => .inl h) fun h => .done _ (.inr h)
+
 end
 
 /-- info: 'NativeRustcX64.Sym.Cfg.Test.Got.wrapper_bool_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms wrapper_bool_spec
+
+/-- info: 'NativeRustcX64.Sym.Cfg.Test.Got.wrapper_bool_stop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms wrapper_bool_stop_spec
 
 end
 
