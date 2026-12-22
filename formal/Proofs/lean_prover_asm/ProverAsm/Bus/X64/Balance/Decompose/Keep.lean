@@ -163,8 +163,8 @@ theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
     (hg : ∀ j < 81, g' j = g j)
-    (hQ : ∀ σ r cs L, Blocks σ0 m0 σ d L → (∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) →
-      Q r cs L g d → Q' r cs L g' d') :
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d → Blocks σ0 m0 σ d L →
+      (∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
     PSide rt S σ0 m0 a s Q' g' d' := by
   obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun,
     ⟨pv, hps, hgr, hpb, hpr⟩, L, hB, hC, hF, hO, hq⟩ := hP
@@ -177,7 +177,7 @@ theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     sp, bytes, hM, (hS.keep (fun _ h => h) hk fun b _ => hbk b).ghosts fun j _ hj => hg j (by omega),
     fun j hj => ?_, fs, cs, sp', bytes', hrun, ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, L,
     hB.step (fun _ h => h) hk fun x hx i hi => (hB.2 x hx).2.1.2.2 i hi |>.2, ?_, fun l hl => ?_,
-    fun l h1 h2 => ?_, hQ σ _ cs L hB hLk hq⟩
+    fun l h1 h2 => ?_, hQ σ (w, beta, zeta) cs L hS hB hLk hq⟩
   · obtain ⟨n, hn, hlv, hnb⟩ := hL j hj
     have hj81 : j < 81 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega
     exact ⟨n, hn, by rw [hg j hj81]; exact hlv, by rw [hg j hj81]; exact hnb.kept hk⟩

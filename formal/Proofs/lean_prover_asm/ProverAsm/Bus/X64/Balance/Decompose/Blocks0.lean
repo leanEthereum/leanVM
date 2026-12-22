@@ -87,25 +87,26 @@ theorem limO_stack (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   rw [inRange_iff (by rw [hloS]; omega), hloS]
   omega
 
-/-- **The side's facts across a leaf from a cut whose region 0 is the frame**, writing `limO`. -/
+/-- **The side's facts across a leaf from a cut whose region 0 is the frame**, writing `limO`, the ghosts below 81
+kept. -/
 theorem psideO_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s ≤ 3)
-    {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
+    {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+      Prop}
     {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState}
+    {g g' : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
     (h0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
     (hP : PSide rt S σ0 m0 a s Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hw : writesWithin Sy limO = true)
-    (hQ : ∀ σ r cs L, Blocks σ0 m0 σ st.data L → (∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Q r cs L g st.data → Q r cs L g st'.data) :
-    PSide rt S σ0 m0 a s Q g st'.data := by
+    (hw : writesWithin Sy limO = true) (hg : ∀ j < 81, g' j = g j)
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks σ0 m0 σ st.data L →
+      (∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data → Q' r cs L g' st'.data) :
+    PSide rt S σ0 m0 a s Q' g' st'.data := by
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
   have hchg : ∀ p, st'.data.dmem.get? p ≠ st.data.dmem.get? p → scratchRet m0 S p := fun p hne =>
     limO_stack h hS h0 (Classical.byContradiction fun hn => hne (hso p hn))
   have hpre := pre_rt h
-  refine PSide.keep h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ hrt => ?_) hk hchg
-    (fun _ _ => rfl) hQ
+  refine PSide.keep h hs hP (by rw [hm.df]; exact hP.1) (fun p hp => ?_) (fun σ hrt => ?_) hk hchg hg hQ
   · refine (Classical.byContradiction fun hne => (input_facts h hp).2.1 (hchg p hne)).trans (hP.2.1 p hp)
   · refine hrt.frame hso hk (fun p hp => ?_) fun l hl i hi hp => hpre.2.2.2.2.2 l hl i hi (limO_stack h hS h0 hp)
     have hs' := limO_stack h hS h0 hp
@@ -138,7 +139,7 @@ theorem cS_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   refine hA.next (σ := []) (p := 7) (lim := limO) hm hpc hok (fresh2_none (by rw [cS_rs]; decide))
     (fun q hq => by rw [cS_aliases] at hq; cases hq) (fun q hq => ?_) (fun x hx => ?_)
     (pdec_succ_empty hs he (psideO_leaf h hS (by omega) hA (region0 (cO_rs0 s) (base17 hA)) hP hm hw
-      fun _ _ _ L hB hag hq h3 => SideOk.keep (fun x hx => (hB.2 x hx).2.1.2.1) hag (hq h3)))
+      (fun _ _ => rfl) fun _ _ _ L _ hB hag hq h3 => SideOk.keep (fun x hx => (hB.2 x hx).2.1.2.1) hag (hq h3)))
   · rw [cS_bounds] at hq
     exact alignD_ok h hS (region0 (cS_rs0 s) (base17 hA)) q hq
   · rcases hx with hx | hx
