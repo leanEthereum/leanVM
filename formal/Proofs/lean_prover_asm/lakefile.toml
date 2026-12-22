@@ -272,7 +272,9 @@ roots = []
 globs = ["ProverAsm.Lanes.+"]
 
 # `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
-# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane.
+# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane. The glob also takes
+# `ProverAsm/FieldLanes64/Sites/Gen/`, the modules `scripts/field-site-gen.py` writes (git ignores them): a build
+# after the script ran builds them, and a build before it finds no such directory.
 [[lean_lib]]
 name = "ProverAsmFieldLanes64"
 roots = []
