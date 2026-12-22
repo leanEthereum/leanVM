@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Layout.Flushes
 public import ProverAsm.Model.Layout.Stack
+public import ProverAsm.Model.Layout.Verifier.Equiv
 
 /-!
 # `layout_of`, as the Rust builds it
@@ -10,7 +11,7 @@ public import ProverAsm.Model.Layout.Stack
 run, from the bytecode's and the memory's log-sizes and each table's row count. Each table's height
 (`table_log_heights`); the bus blocks, the framework's three on each side (the boundary state, the
 memory, the bytecode, `Block::full`), then table by table its pushes and pulls (`tables::flushes`,
-the verifier's forms made coordinates by `coord`) and a count block per read-count column
+the verifier's forms made coordinates by `coord`, their terms in key order) and a count block per read-count column
 (`Table::count_columns`), each tuple moved to the table's global columns (`offset_coords`); the
 stack's placements (`stacked_placements`).
 
@@ -80,9 +81,8 @@ def frameworkPull (logBytecode logMem : Nat) : List Block :=
     bytecodeBlock logBytecode (.col bytecodeFinalCounters)]
 
 /-- `tables::flushes`: each table's pushes and pulls, the verifier's forms (`verifier::layout::
-tables`, the specification's `tables`) made coordinates. -/
-def flushesRs : List (List (List Coord) × List (List Coord)) :=
-  tables.map fun t ↦ (t.flushes.push.map (·.map coordOf), t.flushes.pull.map (·.map coordOf))
+tables`, `Verifier.tablesRs`) made coordinates from their terms in key order (`Form::terms`). -/
+def flushesRs : List (List (List Coord) × List (List Coord)) := Verifier.tablesFlushesRs
 
 /-- `Table::count_columns` of the prover's tables, in order: `arith`'s, `arith`'s, `set`'s,
 `deref`'s, `jump`'s, and `keccakt`'s `consecutive(R0)` up to `N`. -/
@@ -111,9 +111,11 @@ def layoutOf (logBytecode logMem : Nat) (rows : Vector Nat 6) : LayoutRs :=
 /-! ## The model is `buildLayout`'s -/
 
 /-- A verifier's table block as the prover's: its height and rows, its forms made coordinates on
-its owner's global columns. -/
+its owner's global columns, each form's terms in key order (`FormRs.ofForm`), as the Rust's
+`BTreeMap` holds them. -/
 def blockOf (b : BusBlock) : Block :=
-  ⟨b.logRows, b.rows, b.coordinates.map fun f ↦ offsetCoord (globalColumnBases.getD b.owner 0) (coordOf f)⟩
+  ⟨b.logRows, b.rows, b.coordinates.map fun f ↦
+    offsetCoord (globalColumnBases.getD b.owner 0) (coordOf ⟨(Verifier.FormRs.ofForm f).terms⟩)⟩
 
 /-- The prover's read-count columns are the verifier's, the columns named `cnt…`: `simp` reads
 each column name's prefix. -/
@@ -153,8 +155,9 @@ theorem blockOf_value {heights rows : List Nat} {b : BusBlock}
       b.coordinates.map fun f ↦
         f.evaluate fun i ↦ ofK (col (globalColumnBases.getD b.owner 0 + i)) := by
   rw [blockOf, List.map_map]
-  exact List.map_congr_left fun f hf ↦
-    value_offsetCoord_coordOf _ f (busBlocks_shaped heights rows b hb f hf) col
+  refine List.map_congr_left fun f hf ↦ ?_
+  rw [Function.comp_apply, value_offsetCoord,
+    Verifier.value_coordOf_ofForm f (busBlocks_shaped heights rows b hb f hf)]
 
 /-- A count block's column as a coordinate. -/
 @[simp] theorem coordOf_col (l : Nat) : coordOf (Form.col l) = .col l := by
@@ -162,6 +165,11 @@ theorem blockOf_value {heights rows : List Nat} {b : BusBlock}
   have hne : ((1 : E) != 0) = true := bne_iff_ne.mpr one_ne_zero
   simp only [coordOf, Form.col, h1, List.filter_cons, hne, ↓reduceIte, List.filter_nil,
     List.map_cons, List.map_nil, coordTerm, E.c0_one]
+
+/-- A count block's column, its one term already in key order, as a coordinate. -/
+@[simp] theorem coordOf_ofForm_col (l : Nat) :
+    coordOf ⟨(Verifier.FormRs.ofForm (Form.col l)).terms⟩ = .col l :=
+  coordOf_col l
 
 /-- What `buildLayout` returns: one row count per table, and the layout's heights, bus blocks and
 placements from them. -/
@@ -222,7 +230,8 @@ theorem layoutOf_eq {bytecode : List K} {logMemory : Nat} {rows : Vector Nat 6} 
     generalize rows.toList = rs at *
     match hs, rs, hhs, hrs with
     | [h0, h1, h2, h3, h4, h5], [r0, r1, r2, r3, r4, r5], _, _ =>
-      simp [busBlocks, tables, countColumnsRs_eq, flushesRs, blockOf, Function.comp_def,
+      simp [busBlocks, tables, countColumnsRs_eq, flushesRs, Verifier.tablesFlushesRs_eq, blockOf,
+        Function.comp_def,
         List.zipIdx_cons, opXor, opMul, opSet, opDeref, opJump, opKeccak]
 
 end ProverAsm.Model.Layout

@@ -1,5 +1,7 @@
 import ProverAsm.Model.Layout.LayoutOf
 import ProverAsm.Fast
+-- The verifier models' copies, which this module's copy keeps.
+import ProverAsm.Model.Layout.Verifier.Check
 
 /-!
 # `layout_of` on concrete sizes

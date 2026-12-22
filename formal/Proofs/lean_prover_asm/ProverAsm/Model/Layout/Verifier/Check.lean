@@ -1,18 +1,18 @@
 import ProverAsm.Model.Layout.Verifier.KeccakColumn
 import ProverAsm.Model.Layout.Verifier.Whir
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The verifier's tables and words on concrete inputs
 
 `layout::tables()` against `tables` (each table whole, then each form's value at a test row, the
 Rust's term order against the specification's), the constants, and a step's output and input words
-on a test state; `keccak_column` on every column; `derive_config` on a few sizes and rates. Each runs on the copies of the specification and the model compiled with the
+on a test state; `keccak_column` on every column; `derive_config` on a few sizes and rates. Each
+runs on the specification's shared copies (`ProverAsm.Fast`) and the model's, compiled with the
 fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Verifier ProverAsm.Model.Layout.Verifier
+fast_copy_modules_complete ProverAsm.Model.Layout.Verifier
 
 namespace ProverAsm.Model.Layout.Verifier.Check
 
