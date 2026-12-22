@@ -17,6 +17,7 @@ claims.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_da.workspace = true
+lean_pcs_verifier.workspace = true
 # The protocol's structure (bus blocks, stacking, the stacked bytecode), from the prover.
 lean_vm_core.workspace = true
 # The prover, in the fastest CPU tier the build holds.
@@ -31,4 +32,5 @@ tracing.workspace = true
 signers-cache = ["dep:rand"]
 
 [dev-dependencies]
+lean_pcs_prover.workspace = true
 rand.workspace = true

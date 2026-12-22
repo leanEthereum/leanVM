@@ -47,6 +47,8 @@ lean_xmss = { path = "crates/lean_xmss" }
 lean_sphincs = { path = "crates/lean_sphincs" }
 lean_vrf = { path = "crates/lean_vrf" }
 lean_da = { path = "crates/lean_da" }
+lean_pcs_verifier = { path = "crates/lean_pcs/verifier" }
+lean_pcs_prover = { path = "crates/lean_pcs/prover" }
 claims = { path = "crates/claims" }
 aggregation = { path = "crates/aggregation" }
 parallel = { path = "crates/prover/parallel" }

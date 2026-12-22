@@ -1,8 +1,10 @@
 //! Hint streams and the raw signatures' witnesses.
 
+use super::LeanPcsStatement;
 use super::cells::{count, low_limb, pack_16_bytes};
 use super::error::AggregateError;
-use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
+use super::statement::{lean_pcs_cells, lean_sphincs_claim_hint, lean_xmss_claim_hint};
+use lean_pcs_verifier::PcsClaim;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::internals::{self as lx, PREFIX_LEN};
@@ -84,6 +86,21 @@ impl Hints {
             .map(|(name, entries)| (name, entries.into_iter().map(scalars).collect()))
             .collect()
     }
+}
+
+/// A raw leanPCS statement's witness, for now only its three cells, which the guest copies into its slot without
+/// verifying the openings. The native verifier does, one per claim.
+pub(super) fn lean_pcs_hints_stub(
+    openings: &[(PcsClaim, Vec<u8>)],
+    statement: &LeanPcsStatement,
+) -> Result<SubHints, AggregateError> {
+    if !openings
+        .iter()
+        .all(|(claim, proof)| lean_pcs_verifier::verify(claim, proof))
+    {
+        return Err(AggregateError::InvalidOpening);
+    }
+    Ok(vec![("pcs_statement_stub", lean_pcs_cells(statement).to_vec())])
 }
 
 /// The digits of a WOTS+C codeword as the guest dispatches on them, `group` at a time, each group's index in base

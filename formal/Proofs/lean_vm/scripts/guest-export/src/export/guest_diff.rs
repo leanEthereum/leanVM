@@ -162,6 +162,7 @@ fn export(
         &children,
         raw_xmss.clone(),
         raw_sphincs.clone(),
+        vec![],
         direct.as_ref(),
         only.map_or(OutputClaims::All, OutputClaims::Only),
         LOG_INV_RATE,
@@ -446,6 +447,7 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
         call.children,
         call.raw_xmss.to_vec(),
         call.raw_sphincs.to_vec(),
+        vec![],
         call.blobs,
         output,
         call.rate,
@@ -679,6 +681,7 @@ fn cases() {
     let only = AggregateClaims {
         lean_xmss: left.0.lean_xmss[1..].to_vec(),
         lean_sphincs: left.0.lean_sphincs.clone(),
+        lean_pcs: vec![],
         da_commitment: None,
     };
     export("only", vec![left.clone()], vec![], vec![], &[], Some(&only), false);
@@ -692,7 +695,7 @@ fn repeat() {
     let xmss = get_signers(16);
     let leaf = (1..=xmss.len())
         .map(|n| {
-            aggregate(&[], xmss[..n].to_vec(), vec![], None, OutputClaims::All, LOG_INV_RATE)
+            aggregate(&[], xmss[..n].to_vec(), vec![], vec![], None, OutputClaims::All, LOG_INV_RATE)
                 .expect("the leaf aggregates")
         })
         .map(|(claims, proof, _)| (claims, proof))

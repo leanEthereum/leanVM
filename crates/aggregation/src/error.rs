@@ -9,6 +9,8 @@ pub enum AggregateError {
     InvalidInput(&'static str),
     /// A raw signature is one the native verifier refuses.
     InvalidSignature,
+    /// A raw leanPCS opening is one the native verifier refuses.
+    InvalidOpening,
     /// A child is invalid: its claim lists are not strictly sorted, its deferred value is not the one its point gives,
     /// or its proof cannot be replayed into the guest's witness. Other invalid children make proving fail
     /// ([`Self::ProvingFailed`]).
@@ -23,6 +25,7 @@ impl std::fmt::Display for AggregateError {
         match self {
             Self::InvalidInput(reason) => write!(f, "invalid input: {reason}"),
             Self::InvalidSignature => write!(f, "a raw signature is invalid"),
+            Self::InvalidOpening => write!(f, "a raw leanPCS opening is invalid"),
             Self::InvalidChild => write!(f, "a child is invalid"),
             Self::ProvingFailed => write!(f, "proving failed"),
         }

@@ -9,7 +9,7 @@ description = "Prover of leanPCS"
 workspace = true
 
 [dependencies]
-lean_pcs_verifier = { path = "../verifier" }
+lean_pcs_verifier.workspace = true
 fiat_shamir_prover.workspace = true
 pcs.workspace = true
 primitives.workspace = true

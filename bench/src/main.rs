@@ -21,8 +21,13 @@ fn run(cli: Cli) {
         bench_harness::init_tracing();
     }
     match cli.command {
-        Command::Aggregate { xmss, sphincs, blobs } => {
-            benchmark::run_aggregation(xmss, sphincs, blobs, cli.log_inv_rate, plan);
+        Command::Aggregate {
+            xmss,
+            sphincs,
+            pcs,
+            blobs,
+        } => {
+            benchmark::run_aggregation(xmss, sphincs, pcs, blobs, cli.log_inv_rate, plan);
         }
         Command::Recursion {
             n,
@@ -90,7 +95,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Prove signatures and blobs, then verify the proof. At least one count must be nonzero.
+    /// Prove signatures, openings and blobs, then verify the proof. At least one count must be nonzero.
     Aggregate {
         /// leanXMSS signatures to aggregate.
         #[arg(long, default_value = "0")]
@@ -98,6 +103,9 @@ enum Command {
         /// leanSPHINCS signatures to aggregate.
         #[arg(long, default_value = "0")]
         sphincs: usize,
+        /// leanPCS openings of 2^16 words to aggregate, under one statement.
+        #[arg(long, default_value_t = 0, value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(0..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT as u64))]
+        pcs: usize,
         /// Blobs in one LeanDA commitment (128 KiB each).
         #[arg(
             long,

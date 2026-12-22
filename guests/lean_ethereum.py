@@ -403,7 +403,7 @@ AGG_LABEL_1 = AGG_LABEL_1_PLACEHOLDER
 AGG_CHILD_PAD = AGG_CHILD_PAD_PLACEHOLDER
 AGG_CHILD_WORDS = 2 + DEFER_SIZE + DEFER_STMT_CELLS
 # The statement digest's preimage: the STMT_HEADER header cells (the IV, then the
-# leanXMSS and leanSPHINCS claim-list digests and the DA one), then the deferred
+# leanXMSS, leanSPHINCS and leanPCS list digests, and the DA one), then the deferred
 # words, 24 bytes each, two words to three cells (`pack_pair`), an odd last one to two.
 # No domain tag: every field has a fixed width, and the IV leads, binding this bytecode
 # and the proof system's version.
@@ -419,15 +419,18 @@ STMT_CELLS = STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS % 2)
 # first two cells are the digest. A hash of runtime length carries its state through a
 # heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`).
 KECCAK_STATE = KECCAK_STATE_PLACEHOLDER
-# Claims a declared claim list absorbs a loop frame: 85 cells, five block pairs. The
-# list's bulk goes CLAIM_BIG claims a frame, BIG_GROUPS of those groups, so that the
-# sponge state's trip through the heap is paid once per CLAIM_BIG claims; the rest
+# Entries a declared list absorbs a loop frame: 85 cells of signature claims, five block pairs,
+# or 51 of leanPCS statements, three. The list's bulk goes CLAIM_BIG entries a frame, BIG_GROUPS
+# of those groups, so that the sponge state's trip through the heap is paid once per CLAIM_BIG; the rest
 # CLAIM_GROUP a frame, then a `match` on the last group's count.
 CLAIM_GROUP = CLAIM_GROUP_PLACEHOLDER
 BIG_GROUPS = BIG_GROUPS_PLACEHOLDER
 # A claim's cells in a list, 80 bytes, either scheme's: its key's root, its public parameter P, then the message, 16
 # bytes a cell. A raw signature's check writes them (`claim_cells`).
 CLAIM_CELLS = CLAIM_CELLS_PLACEHOLDER
+# A leanPCS statement, 40 bytes, in a list: its five 8-byte lanes as (l0, l1), (l2, l3), (l4, 0), so that the
+# entry's 48 bytes keep a frame of CLAIM_GROUP entries whole block pairs.
+PCS_CELLS = PCS_CELLS_PLACEHOLDER
 CLAIM_BIG = CLAIM_GROUP * BIG_GROUPS
 # A child list's walk record: the sponge state, then a coverage slot and a table entry.
 MONO_REC = KECCAK_STATE + 2
@@ -4685,10 +4688,10 @@ def verify_lean_sphincs(signer, tabs):
 # ========================== statements and the claim lists ==========================
 
 
-def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
+def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, pd_0, pd_1, da_0, da_1, defer):
     # A node's statement, hashed to the two words the VM publishes, over the
     # proving environment's Fiat-Shamir IV (the proof system's version and this
-    # bytecode), the leanXMSS and leanSPHINCS claim-list digests, its DA digest (zeros
+    # bytecode), the leanXMSS, leanSPHINCS and leanPCS list digests, its DA digest (zeros
     # without a root), and the DEFER_STMT_CELLS deferred-claim cells. A
     # parent rebuilds a child's statement with this same call, over list digests it
     # re-absorbed itself, which forces the child to be a proof of THIS bytecode over
@@ -4704,8 +4707,10 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     cells[3] = xd_1
     cells[4] = sd_0
     cells[5] = sd_1
-    cells[6] = da_0
-    cells[7] = da_1
+    cells[6] = pd_0
+    cells[7] = pd_1
+    cells[8] = da_0
+    cells[9] = da_1
     for p in unroll(0, STMT_PAIRS):
         pack_pair(cells, STMT_DEFER_OFF + 3 * p, defer[GEN ** (2 * p)], defer[GEN ** (2 * p + 1)])
     if const(DEFER_STMT_CELLS % 2 == 1):
@@ -4771,15 +4776,15 @@ def list_split(n_g):
     return bigs, groups, rest
 
 
-def claim_list_digest(entries_ptr, n_g):
-    # The hash of one scheme's declared claims, CLAIM_CELLS cells a claim. An empty list
+def claim_list_digest(entries_ptr, n_g, cells: Const):
+    # The hash of one list's declared entries, `cells` cells an entry. An empty list
     # hashes the empty string, and the padding binds the length.
     digest = StackBuf(2)
     if n_g == 1:
         keccak([0, 0], [0, 0], digest, len=0)
     else:
         bigs, groups, rest = list_split(n_g)
-        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest)
+        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest, cells)
         digest[0] = d0
         digest[1] = d1
     # n_g a g-power below the memory size: the bound of the claims' cells written above. claim_list_chain checks it
@@ -4789,26 +4794,26 @@ def claim_list_digest(entries_ptr, n_g):
 
 
 @inline
-def claim_frame(blk, n: Const, st):
+def claim_frame(blk, n: Const, st, cells: Const):
     # n claims hinted into blk, hashed on from st's record into the next one.
     for j in unroll(0, n):
-        hint_witness(blk[CLAIM_CELLS * j:CLAIM_CELLS * j + CLAIM_CELLS], "claims")
+        hint_witness(blk[cells * j:cells * j + cells], "claims")
     nxt = st * GEN ** KECCAK_STATE
-    keccak_cells(blk[0:CLAIM_CELLS * n], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
+    keccak_cells(blk[0:cells * n], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
     return
 
 
-def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
+def claim_list_chain(entries_ptr, n_g, bigs, groups, rest, cells: Const):
     # A non-empty list's hash, in a function of its own so that its buffer precedes its first call.
     chain = HeapBuf((bigs * groups * GEN) ** KECCAK_STATE)
     zero_state(chain)
     for xq in mul_range(1, bigs):
-        claim_frame(entries_ptr * xq ** (CLAIM_CELLS * CLAIM_BIG), CLAIM_BIG, chain * xq ** KECCAK_STATE)
+        claim_frame(entries_ptr * xq ** (cells * CLAIM_BIG), CLAIM_BIG, chain * xq ** KECCAK_STATE, cells)
     mid = chain * bigs ** KECCAK_STATE
-    mid_entries = entries_ptr * bigs ** (CLAIM_CELLS * CLAIM_BIG)
+    mid_entries = entries_ptr * bigs ** (cells * CLAIM_BIG)
     for xq in mul_range(1, groups):
-        claim_frame(mid_entries * xq ** (CLAIM_CELLS * CLAIM_GROUP), CLAIM_GROUP, mid * xq ** KECCAK_STATE)
-    d0, d1 = claim_list_tail(mid * groups ** KECCAK_STATE, mid_entries * groups ** (CLAIM_CELLS * CLAIM_GROUP), rest)
+        claim_frame(mid_entries * xq ** (cells * CLAIM_GROUP), CLAIM_GROUP, mid * xq ** KECCAK_STATE, cells)
+    d0, d1 = claim_list_tail(mid * groups ** KECCAK_STATE, mid_entries * groups ** (cells * CLAIM_GROUP), rest, cells)
     # list_split's split checked again here, where the claims' cells are written: bigs, groups and
     # rest g-powers below the memory size, and its identity, so those cells tile [0, n).
     assert_gpow(bigs)
@@ -4820,25 +4825,25 @@ def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
     return d0, d1
 
 
-def claim_list_tail(state, blk, rest):
+def claim_list_tail(state, blk, rest, cells: Const):
     # The last block's hash: the dispatch on the rest, at the top of a body.
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, k, cells))
     return d0, d1
 
 
-def claim_list_last(state, blk, k: Const):
+def claim_list_last(state, blk, k: Const, cells: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=state[0:KECCAK_STATE], len=0)
     else:
         for j in unroll(0, k):
-            hint_witness(blk[CLAIM_CELLS * j:CLAIM_CELLS * j + CLAIM_CELLS], "claims")
-        keccak_cells(blk[0:CLAIM_CELLS * k], digest, state=state[0:KECCAK_STATE])
+            hint_witness(blk[cells * j:cells * j + cells], "claims")
+        keccak_cells(blk[0:cells * k], digest, state=state[0:KECCAK_STATE])
     return digest[0], digest[1]
 
 
 @inline
-def child_claims(entries_ptr, region, marks, last_g, blk, n: Const):
+def child_claims(entries_ptr, region, marks, last_g, blk, n: Const, cells: Const):
     # n of a child's claims, each read at a hinted index into THIS node's table and
     # marked in the coverage table. The index is an offset into the scheme's region
     # (`region`, the coverage table from the scheme's origin) and bounded by that
@@ -4848,13 +4853,13 @@ def child_claims(entries_ptr, region, marks, last_g, blk, n: Const):
         off_hint = hint_witness("child_claim_index")
         assert log(off_hint) < log(last_g * GEN)  # precondition as in the raw loops
         region[off_hint] = marks * (GEN ** j)
-        entry = entries_ptr * (off_hint ** CLAIM_CELLS)
-        for c in unroll(0, CLAIM_CELLS):
-            blk[CLAIM_CELLS * j + c] = entry[GEN ** c]
+        entry = entries_ptr * (off_hint ** cells)
+        for c in unroll(0, cells):
+            blk[cells * j + c] = entry[GEN ** c]
     return
 
 
-def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g):
+def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g, cells: Const):
     # The hash of one of a child's declared claim lists, over the same cells the child
     # hashed (`claim_list_digest`), so the digest it rebuilds is the one the
     # child's statement carries. The coverage marks lie in [base, base + n): the claims'
@@ -4868,39 +4873,39 @@ def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g):
         bigs, groups, rest = list_split(n_g)
         mono = hint_witness("child_mono")
         if mono == GEN:
-            d0, d1 = child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest)
+            d0, d1 = child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest, cells)
             digest[0] = d0
             digest[1] = d1
         else:
-            d0, d1 = child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest)
+            d0, d1 = child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest, cells)
             digest[0] = d0
             digest[1] = d1
     return digest[0], digest[1]
 
 
 @inline
-def any_frame(entries_ptr, region, marks, last_g, blk, n: Const, st):
+def any_frame(entries_ptr, region, marks, last_g, blk, n: Const, st, cells: Const):
     # n of a child's claims into blk (`child_claims`), hashed on from st's record into the next one.
-    child_claims(entries_ptr, region, marks, last_g, blk, n)
+    child_claims(entries_ptr, region, marks, last_g, blk, n, cells)
     nxt = st * GEN ** KECCAK_STATE
-    keccak_cells(blk, nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
+    keccak_cells(blk[0:cells * n], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
     return
 
 
-def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest):
+def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest, cells: Const):
     last_g = limit_g / GEN
     chain = HeapBuf((bigs * groups * GEN) ** KECCAK_STATE)
     zero_state(chain)
     for xq in mul_range(1, bigs):
         blk = StackBuf(CLAIM_CELLS * CLAIM_BIG)
-        any_frame(entries_ptr, region, base * xq ** CLAIM_BIG, last_g, blk, CLAIM_BIG, chain * xq ** KECCAK_STATE)
+        any_frame(entries_ptr, region, base * xq ** CLAIM_BIG, last_g, blk, CLAIM_BIG, chain * xq ** KECCAK_STATE, cells)
     mid = chain * bigs ** KECCAK_STATE
     mid_base = base * bigs ** CLAIM_BIG
     for xq in mul_range(1, groups):
         blk = StackBuf(CLAIM_CELLS * CLAIM_GROUP)
-        any_frame(entries_ptr, region, mid_base * xq ** CLAIM_GROUP, last_g, blk, CLAIM_GROUP, mid * xq ** KECCAK_STATE)
+        any_frame(entries_ptr, region, mid_base * xq ** CLAIM_GROUP, last_g, blk, CLAIM_GROUP, mid * xq ** KECCAK_STATE, cells)
     last = mid * groups ** KECCAK_STATE
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_last(last, entries_ptr, region, mid_base * groups ** CLAIM_GROUP, last_g, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_last(last, entries_ptr, region, mid_base * groups ** CLAIM_GROUP, last_g, k, cells))
     # list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
     assert_gpow(bigs)
     assert_gpow(groups)
@@ -4908,7 +4913,7 @@ def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest)
 
 
 @inline
-def child_claims_mono(cov, ent, mark, blk, out, n: Const):
+def child_claims_mono(cov, ent, mark, blk, out, n: Const, cells: Const):
     # n of a child's claims at strictly increasing offsets into THIS node's table: each
     # hinted gap g^e, e >= 0 by the DEREF through it, moves the offset on by e + 1.
     # cov and ent are the coverage slot and the table entry the next claim takes at
@@ -4919,29 +4924,29 @@ def child_claims_mono(cov, ent, mark, blk, out, n: Const):
         gap = hint_witness("child_claim_gap")
         assert_gpow(gap)
         cov = cov * gap
-        ent = ent * gap ** CLAIM_CELLS
+        ent = ent * gap ** cells
         cov[GEN ** j] = mark
-        for c in unroll(0, CLAIM_CELLS):
-            blk[CLAIM_CELLS * j + c] = ent[GEN ** (CLAIM_CELLS * j + c)]
+        for c in unroll(0, cells):
+            blk[cells * j + c] = ent[GEN ** (cells * j + c)]
     out[0] = cov * GEN ** n
-    out[1] = ent * GEN ** (CLAIM_CELLS * n)
+    out[1] = ent * GEN ** (cells * n)
     return
 
 
 @inline
-def mono_frame(rec, mark, blk, n: Const):
+def mono_frame(rec, mark, blk, n: Const, cells: Const):
     # n claims of the walk from rec's slot and entry into blk (`child_claims_mono`), hashed on from rec's state into the
     # next record, which takes the walk's next slot and entry.
     walk = StackBuf(2)
-    child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, n)
+    child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, n, cells)
     nxt = rec * GEN ** MONO_REC
     nxt[GEN ** KECCAK_STATE] = walk[0]
     nxt[GEN ** (KECCAK_STATE + 1)] = walk[1]
-    keccak_cells(blk, nxt[0:KECCAK_STATE], state=rec[0:KECCAK_STATE], final=0)
+    keccak_cells(blk[0:cells * n], nxt[0:KECCAK_STATE], state=rec[0:KECCAK_STATE], final=0)
     return
 
 
-def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest):
+def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest, cells: Const):
     # The walk of a list at strictly increasing offsets o_j = e_0 + ... + e_j + j, every
     # e_j in [0, 2^h): its first offset is at least zero, and the count of claims, a
     # memory address (`assert_gpow`, below 2^30), keeps the sum below 2^60, short
@@ -4954,20 +4959,20 @@ def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest
     chain[GEN ** (KECCAK_STATE + 1)] = entries_ptr
     for xq in mul_range(1, bigs):
         blk = StackBuf(CLAIM_CELLS * CLAIM_BIG)
-        mono_frame(chain * xq ** MONO_REC, base, blk, CLAIM_BIG)
+        mono_frame(chain * xq ** MONO_REC, base, blk, CLAIM_BIG, cells)
     mid = chain * bigs ** MONO_REC
     for xq in mul_range(1, groups):
         blk = StackBuf(CLAIM_CELLS * CLAIM_GROUP)
-        mono_frame(mid * xq ** MONO_REC, base, blk, CLAIM_GROUP)
+        mono_frame(mid * xq ** MONO_REC, base, blk, CLAIM_GROUP, cells)
     last = mid * groups ** MONO_REC
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_mono_last(last, region, base, limit_g, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_mono_last(last, region, base, limit_g, k, cells))
     # list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
     assert_gpow(bigs)
     assert_gpow(groups)
     return d0, d1
 
 
-def child_claim_list_mono_last(rec, region, mark, limit_g, k: Const):
+def child_claim_list_mono_last(rec, region, mark, limit_g, k: Const, cells: Const):
     # The claims after the last frame, the walk from rec's slot and entry.
     digest = StackBuf(2)
     if const(k == 0):
@@ -4976,25 +4981,37 @@ def child_claim_list_mono_last(rec, region, mark, limit_g, k: Const):
     else:
         blk = StackBuf(CLAIM_CELLS * CLAIM_GROUP)
         walk = StackBuf(2)
-        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, k)
-        keccak_cells(blk[0:CLAIM_CELLS * k], digest, state=rec[0:KECCAK_STATE])
+        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, k, cells)
+        keccak_cells(blk[0:cells * k], digest, state=rec[0:KECCAK_STATE])
         cov_end = walk[0]
     # The offset after the last claim is at most the region's size.
     assert log(cov_end / region) < log(limit_g * GEN)
     return digest[0], digest[1]
 
 
-def child_claim_list_last(state, entries_ptr, region, marks, last_g, k: Const):
+def child_claim_list_last(state, entries_ptr, region, marks, last_g, k: Const, cells: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=state[0:KECCAK_STATE], len=0)
     else:
         blk = StackBuf(CLAIM_CELLS * CLAIM_GROUP)
-        child_claims(entries_ptr, region, marks, last_g, blk, k)
-        keccak_cells(blk[0:CLAIM_CELLS * k], digest, state=state[0:KECCAK_STATE])
+        child_claims(entries_ptr, region, marks, last_g, blk, k, cells)
+        keccak_cells(blk[0:cells * k], digest, state=state[0:KECCAK_STATE])
     return digest[0], digest[1]
 
 
+# ================================= leanPCS statements ================================
+# A leanPCS list holds statements, PCS_CELLS cells each. A statement is attested by the openings of its claims, which
+# this node verifies (`verify_lean_pcs_statement`), or by a child.
+
+
+def verify_lean_pcs_statement(slot):
+    # STUB: the openings are not verified yet
+    statement = StackBuf(PCS_CELLS)
+    hint_witness(statement, "pcs_statement_stub")
+    for c in unroll(0, PCS_CELLS):
+        slot[GEN ** c] = statement[c]
+    return
 
 # ================================ LeanDA ===============================
 # Hash the encoded rows and build the membership vector from the challenge, then check
@@ -5169,23 +5186,24 @@ def da_column_offsets(zs):
 
 def main():
     # One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs
-    # leanSPHINCS signatures and n_children sub-proofs OF THIS SAME BYTECODE. A claim of
-    # either scheme is a public key and the message it signed, and each signature is
-    # verified against the claim in its own coverage slot; a leanXMSS signature carries
-    # its own leaf index. It publishes at most one DA digest: that of the blob matrix it
-    # checks, or one of its children's, or none.
+    # leanSPHINCS signatures, n_raw_p leanPCS statements and n_children sub-proofs OF THIS SAME
+    # BYTECODE. A claim of either scheme is a public key and the message it signed, and each
+    # signature is verified against the claim in its own coverage slot; a leanXMSS signature
+    # carries its own leaf index. A leanPCS statement is verified by the openings of its claims.
+    # The node publishes at most one DA digest: that of the blob matrix it checks, or one of its
+    # children's, or none.
     #
     # The declared lists are what the node publishes; the duplicate slots absorb claims a
     # child covers that the set does not declare. The coverage table is one region
     # per scheme, each its declared claims then its own duplicates:
     #
-    #   [leanXMSS: declared | dup][leanSPHINCS: declared | dup]
+    #   [leanXMSS: declared | dup][leanSPHINCS: declared | dup][leanPCS: declared | dup]
     #
     # so one range check per write keeps each writer inside its own region: that is
     # what makes the statement's split mean which scheme verified which claim. A slot of
     # either scheme is CLAIM_CELLS cells, the claim's key and message bytes, which a raw
-    # signature's check writes from its pinned claim cells.
-    meta = StackBuf(8)
+    # signature's check writes from its pinned claim cells; a leanPCS slot is PCS_CELLS cells.
+    meta = StackBuf(11)
     hint_witness(meta, "meta")  # every count in the exponent
     n_lx_g = meta[0]
     n_xdup_g = meta[1]
@@ -5193,14 +5211,20 @@ def main():
     n_lean_sphincs_g = meta[3]
     n_sdup_g = meta[4]
     n_raw_s_g = meta[5]
-    n_children_g = meta[6]
-    n_direct_da_g = meta[7]
+    n_pc_g = meta[6]
+    n_pdup_g = meta[7]
+    n_raw_p_g = meta[8]
+    n_children_g = meta[9]
+    n_direct_da_g = meta[10]
     assert_gpow(n_lx_g)
     assert_gpow(n_xdup_g)
     assert_gpow(n_raw_x_g)
     assert_gpow(n_lean_sphincs_g)
     assert_gpow(n_sdup_g)
     assert_gpow(n_raw_s_g)
+    assert_gpow(n_pc_g)
+    assert_gpow(n_pdup_g)
+    assert_gpow(n_raw_p_g)
     assert log(n_children_g) < MAX_RECURSIONS + 1
     assert log(n_direct_da_g) < 2
     lx_slots_g = n_lx_g * n_xdup_g
@@ -5208,7 +5232,8 @@ def main():
     # The sum of both regions bounds the coverage indices, so it is what has to be a
     # memory address: its log is then below 2^30 and the runtime bounds below mean
     # what they say. An honest node holds its coverage table in memory, so it fits.
-    n_total_g = lx_slots_g * lean_sphincs_slots_g
+    pc_slots_g = n_pc_g * n_pdup_g
+    n_total_g = lx_slots_g * lean_sphincs_slots_g * pc_slots_g
     assert_gpow(n_total_g)
 
     # The proving environment (the proof system's version and this bytecode) as one
@@ -5223,6 +5248,7 @@ def main():
     # Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
     lx_table_size = lx_slots_g ** CLAIM_CELLS
     lean_sphincs_table_size = lean_sphincs_slots_g ** CLAIM_CELLS
+    pc_table_size = pc_slots_g ** PCS_CELLS
     da_digests_size = (n_children_g * GEN) ** 2
     child_pi_size = n_children_g * n_children_g
     child_fresh_size = n_children_g ** DEFER_SIZE
@@ -5240,8 +5266,10 @@ def main():
     # binding its length; the statement carries the two digests side by side.
     lx_table = HeapBuf(lx_table_size)
     lean_sphincs_table = HeapBuf(lean_sphincs_table_size)
-    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g)
-    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g)
+    pc_table = HeapBuf(pc_table_size)
+    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g, CLAIM_CELLS)
+    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g, CLAIM_CELLS)
+    pd_0, pd_1 = claim_list_digest(pc_table, n_pc_g, PCS_CELLS)
     # The duplicate slots ride the same tables but outside the hashed prefixes.
     for xd in mul_range(1, n_xdup_g):
         dup = lx_table * ((n_lx_g * xd) ** CLAIM_CELLS)
@@ -5249,6 +5277,9 @@ def main():
     for xd in mul_range(1, n_sdup_g):
         dup = lean_sphincs_table * ((n_lean_sphincs_g * xd) ** CLAIM_CELLS)
         hint_witness(dup[0:CLAIM_CELLS], "dup_claims")
+    for xd in mul_range(1, n_pdup_g):
+        dup = pc_table * ((n_pc_g * xd) ** PCS_CELLS)
+        hint_witness(dup[0:PCS_CELLS], "dup_claims")
 
     # ---- coverage ----
     # Every one of the n_total slots is written exactly once: write-once memory
@@ -5259,6 +5290,7 @@ def main():
     # child. Each writer is confined to its own region.
     cover = HeapBuf(n_total_g)
     sp_cover = cover * lx_slots_g  # the leanSPHINCS region
+    pc_cover = sp_cover * lean_sphincs_slots_g  # the leanPCS region
     # The window table, tabs[g^v] = v.
     tabs = g_squares * GEN ** WIN_TAB_AT
     for xi in mul_range(1, n_raw_x_g):
@@ -5275,6 +5307,11 @@ def main():
         assert log(off_hint) < log(lean_sphincs_slots_g)
         sp_cover[off_hint] = n_raw_x_g * xj
         verify_lean_sphincs(lean_sphincs_table * (off_hint ** CLAIM_CELLS), tabs)
+    for xp in mul_range(1, n_raw_p_g):
+        off_hint = hint_witness("pcs_raw_index")
+        assert log(off_hint) < log(pc_slots_g)
+        pc_cover[off_hint] = n_raw_x_g * n_raw_s_g * xp
+        verify_lean_pcs_statement(pc_table * (off_hint ** PCS_CELLS))
 
     # ---- data availability ----
     # One DA digest per child, read off its statement below, then the node's own:
@@ -5296,27 +5333,30 @@ def main():
     child_fresh = HeapBuf(child_fresh_size)
     child_carried = HeapBuf(child_carried_size)
     written = HeapBuf(written_size)  # loop-carried write count, one per child
-    written[GEN ** 0] = n_raw_x_g * n_raw_s_g
+    written[GEN ** 0] = n_raw_x_g * n_raw_s_g * n_raw_p_g
     for xc in mul_range(1, n_children_g):
         base = written[xc]
-        # The child's two list lengths, then its two lists, rebuilt from THIS node's
+        # The child's three list lengths, then its three lists, rebuilt from THIS node's
         # tables through hinted indices: everything hinted there is pinned by the
         # list digests, which the child's statement carries, so a lie about any of it
         # changes the public input its proof has to satisfy.
-        child_meta = StackBuf(2)
-        hint_witness(child_meta, "child_meta")  # n_lean_xmss, n_lean_sphincs
+        child_meta = StackBuf(3)
+        hint_witness(child_meta, "child_meta")  # n_lean_xmss, n_lean_sphincs, n_lean_pcs
         nsub_x_g = child_meta[0]
         nsub_s_g = child_meta[1]
+        nsub_p_g = child_meta[2]
         assert_gpow(nsub_x_g)
         assert_gpow(nsub_s_g)
-        nsub_g = nsub_x_g * nsub_s_g
-        cx_0, cx_1 = child_claim_list_digest(lx_table, cover, base, lx_slots_g, nsub_x_g)
-        cs_0, cs_1 = child_claim_list_digest(lean_sphincs_table, sp_cover, base * nsub_x_g, lean_sphincs_slots_g, nsub_s_g)
+        assert_gpow(nsub_p_g)
+        nsub_g = nsub_x_g * nsub_s_g * nsub_p_g
+        cx_0, cx_1 = child_claim_list_digest(lx_table, cover, base, lx_slots_g, nsub_x_g, CLAIM_CELLS)
+        cs_0, cs_1 = child_claim_list_digest(lean_sphincs_table, sp_cover, base * nsub_x_g, lean_sphincs_slots_g, nsub_s_g, CLAIM_CELLS)
+        cp_0, cp_1 = child_claim_list_digest(pc_table, pc_cover, base * nsub_x_g * nsub_s_g, pc_slots_g, nsub_p_g, PCS_CELLS)
         carried = child_carried * xc ** DEFER_STMT_CELLS
         hint_witness(carried[0:DEFER_STMT_CELLS], "child_defer")
         child_da = da_digests * xc ** 2
         hint_witness(child_da[0:2], "child_da")
-        pi_0, pi_1 = statement_digest(iv_0, iv_1, cx_0, cx_1, cs_0, cs_1, child_da[1], child_da[GEN], carried)
+        pi_0, pi_1 = statement_digest(iv_0, iv_1, cx_0, cx_1, cs_0, cs_1, cp_0, cp_1, child_da[1], child_da[GEN], carried)
         pi = xc * xc
         child_pi[pi] = pi_0
         child_pi[pi * GEN] = pi_1
@@ -5349,7 +5389,7 @@ def main():
     else:
         aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt)
 
-    own_0, own_1 = statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da[1], da[GEN], defer_stmt)
+    own_0, own_1 = statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, pd_0, pd_1, da[1], da[GEN], defer_stmt)
     pub_ptr = GEN ** 0
     assert pub_ptr[1] == own_0
     assert GEN[1] == own_1

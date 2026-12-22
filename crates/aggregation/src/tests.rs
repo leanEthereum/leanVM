@@ -10,8 +10,9 @@ use super::hints::{
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, claim_list_digest, frame_parts, lean_sphincs_claim_cells,
-    lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split, statement_digest,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, PCS_CELLS, claim_list_digest, frame_parts,
+    lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split,
+    statement_digest,
 };
 use super::*;
 use dispatch::TieredProver;
@@ -19,10 +20,11 @@ use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
 use isa::Program;
 use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
+use lean_pcs_verifier::PcsClaim;
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::cpu::{Fault, execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use primitives::field::F192;
+use primitives::field::{F64, F192};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use zkdsl_compiler::{compile, parse_with_replacements};
@@ -49,7 +51,7 @@ fn aggregate(
 ) -> Result<Node, AggregateError> {
     TieredProver::init();
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
-    super::aggregate(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, rate)
+    super::aggregate(children, raw_lean_xmss, raw_lean_sphincs, vec![], blobs, output, rate)
         .map(|(claims, proof, _)| (claims, proof))
 }
 
@@ -227,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (13, "80ac70ec3ba10d1e2d316ed259ab9ad4493fb94745826e9177b8c9764330f251"),
+        (14, "5a3ee33598b96e5aaa71282fceb51c96266489a5b2f441648be3c1297a166d06"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1795,7 +1797,7 @@ fn aggregate_two_to_one() {
     let signers = get_signers(SMALL_LEAF_SIZE + big);
     let left = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
     let right = prove(&[], &signers[SMALL_LEAF_SIZE - 3..], &[]);
-    let cover = super::coverage::plan_coverage(&[], &[], &[left.clone(), right.clone()], None).unwrap();
+    let cover = super::coverage::plan_coverage(&[], &[], &[], &[left.clone(), right.clone()], None).unwrap();
     assert!(
         !cover.lean_xmss.children[1].is_sorted_by(|a, b| a < b),
         "the right list takes the repeated-slot walk"
@@ -1927,6 +1929,7 @@ fn a_node_passes_on_one_childs_da_root() {
             lean_xmss: children[0].0.lean_xmss.clone(),
             lean_sphincs: vec![],
             da_commitment,
+            ..AggregateClaims::default()
         });
         let node = aggregate(
             &children,
@@ -2623,7 +2626,7 @@ fn a_child_at_every_rate_aggregates() {
     TieredProver::init();
     let signers = get_signers(SMALL_LEAF_SIZE);
     for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
-        let leaf = super::aggregate(&[], signers.clone(), vec![], None, OutputClaims::All, rate);
+        let leaf = super::aggregate(&[], signers.clone(), vec![], vec![], None, OutputClaims::All, rate);
         let (claims, proof, _) = leaf.expect("a leaf");
         prove(&[(claims, proof)], &[], &[]);
     }
@@ -2958,7 +2961,7 @@ fn a_child_walk_cannot_step_back() {
     table = HeapBuf(GEN ** 16)
     hint_witness(table[0:10], "claims")
     cover = HeapBuf(GEN ** 2)
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
+    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c, CLAIM_CELLS)
     public = GEN ** 0
     assert public[1] == d0
     assert public[GEN] == d1
@@ -2991,6 +2994,16 @@ fn a_child_walk_cannot_step_back() {
 /// and every size of the last group. A node's own list, and a child's on both walks.
 #[test]
 fn claim_lists_hash_as_the_host_at_every_split() {
+    lists_hash_as_the_host::<CLAIM_CELLS>("CLAIM_CELLS");
+    lists_hash_as_the_host::<PCS_CELLS>("PCS_CELLS");
+}
+
+/// Entry `i` of a list of `CELLS`-cell entries.
+fn test_entry<const CELLS: usize>(i: usize) -> [F192; CELLS] {
+    std::array::from_fn(|k| F192::new(i as u64 * 7919 + k as u64 + 1, (k as u64 + 1) % CELLS as u64, 0))
+}
+
+fn lists_hash_as_the_host<const CELLS: usize>(cells: &str) {
     const SLOTS: usize = 320;
     let checked = |list: &str| {
         guest_snippet(
@@ -3003,17 +3016,17 @@ fn claim_lists_hash_as_the_host_at_every_split() {
     assert public[GEN] == d1
     return
 "#,
-                cells = CLAIM_CELLS * SLOTS
+                cells = CELLS * SLOTS
             ),
             20,
         )
     };
-    let own = checked("    d0, d1 = claim_list_digest(table, n_g)");
+    let own = checked(&format!("    d0, d1 = claim_list_digest(table, n_g, {cells})"));
     let child = checked(&format!(
-        "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
-        CLAIM_CELLS * SLOTS
+        "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g, {cells})",
+        CELLS * SLOTS
     ));
-    let claim = test_claim;
+    let claim = test_entry::<CELLS>;
     let big = CLAIM_GROUP * BIG_GROUPS;
     let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
     for n in (0..=2 * CLAIM_GROUP + 1).chain(shapes) {
@@ -3062,7 +3075,7 @@ fn a_child_claims_top_limbs_are_checked() {
     table = HeapBuf(GEN ** {cells})
     hint_witness(table[0:{cells}], "claims")
     cover = HeapBuf(GEN ** {n})
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)
+    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g, CLAIM_CELLS)
     public = GEN ** 0
     assert public[1] == d0
     assert public[GEN] == d1
@@ -3236,6 +3249,122 @@ fn malformed_raw_signatures_are_errors() {
         assert_eq!(
             aggregate(&[], xmss, sphincs, None, OutputClaims::All).err(),
             Some(AggregateError::InvalidSignature)
+        );
+    }
+}
+
+/// Claims of distinct polynomials of `2^16` words, each with its opening.
+fn openings(seeds: std::ops::Range<u64>) -> Vec<(PcsClaim, Vec<u8>)> {
+    seeds
+        .map(|seed| {
+            let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
+            let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
+            lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
+        })
+        .collect()
+}
+
+/// The statement of the claims of `openings`.
+fn statement_of(openings: &[(PcsClaim, Vec<u8>)]) -> LeanPcsStatement {
+    let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
+    lean_pcs_verifier::statement(&claims).expect("1 to 16 claims")
+}
+
+fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
+    statements.sort();
+    statements
+}
+
+/// A node over raw leanPCS statements and children.
+fn aggregate_pcs(
+    children: &[Node],
+    raw_lean_pcs: Vec<Vec<(PcsClaim, Vec<u8>)>>,
+    output: OutputClaims,
+) -> Result<Node, AggregateError> {
+    TieredProver::init();
+    let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+    super::aggregate(children, vec![], vec![], raw_lean_pcs, None, output, rate)
+        .map(|(claims, proof, _)| (claims, proof))
+}
+
+/// Leaves verify statements of one claim, of several and with a claim repeated, one given twice; a parent carries
+/// statements up from both, verifies one of its own, and publishes only part.
+#[test]
+fn aggregate_lean_pcs_statements() {
+    let claims = openings(0..3);
+    let one = claims[..1].to_vec();
+    let two = claims[..2].to_vec();
+    let twice = vec![claims[2].clone(), claims[2].clone()];
+    let left = aggregate_pcs(&[], vec![two.clone(), one.clone(), one.clone()], OutputClaims::All).expect("a leaf");
+    assert!(left.1.verify(&left.0));
+    assert_eq!(left.0.lean_pcs, sorted(vec![statement_of(&one), statement_of(&two)]));
+    let right = aggregate_pcs(&[], vec![twice.clone(), one.clone()], OutputClaims::All).expect("a leaf");
+    assert_eq!(right.0.lean_pcs, sorted(vec![statement_of(&one), statement_of(&twice)]));
+
+    let kept = sorted(vec![statement_of(&twice), statement_of(&claims)]);
+    let only = AggregateClaims {
+        lean_pcs: kept.clone(),
+        ..AggregateClaims::default()
+    };
+    let root = aggregate_pcs(&[left.clone(), right], vec![claims.clone()], OutputClaims::Only(&only)).expect("a node");
+    assert!(root.1.verify(&root.0));
+    assert_eq!(root.0.lean_pcs, kept);
+    let mut other = root.0.clone();
+    other.lean_pcs[0][0] ^= 1;
+    assert!(!root.1.verify(&other));
+
+    // A request out of order, and one the inputs do not cover.
+    let refused = |lean_pcs: Vec<LeanPcsStatement>| {
+        let request = AggregateClaims {
+            lean_pcs,
+            ..AggregateClaims::default()
+        };
+        aggregate_pcs(std::slice::from_ref(&left), vec![], OutputClaims::Only(&request)).err()
+    };
+    let mut reversed = left.0.lean_pcs.clone();
+    reversed.reverse();
+    assert!(matches!(refused(reversed), Some(AggregateError::InvalidInput(_))));
+    assert!(matches!(
+        refused(vec![statement_of(&twice)]),
+        Some(AggregateError::InvalidInput(_))
+    ));
+}
+
+#[test]
+fn invalid_lean_pcs_statements_are_refused() {
+    let claim = openings(0..1);
+    let refused = |raw| aggregate_pcs(&[], vec![raw], OutputClaims::All).err();
+    let bad_size = Some(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"));
+    assert_eq!(refused(vec![]), bad_size);
+    assert_eq!(refused(vec![claim[0].clone(); 17]), bad_size);
+    // Two statements of 16 and 9 openings weigh past the budget.
+    assert_eq!(
+        aggregate_pcs(
+            &[],
+            vec![vec![claim[0].clone(); 16], vec![claim[0].clone(); 9]],
+            OutputClaims::All
+        )
+        .err(),
+        Some(AggregateError::InvalidInput("the node exceeds the size budget"))
+    );
+    let mut forged = claim[0].clone();
+    *forged.1.last_mut().unwrap() ^= 1;
+    assert_eq!(refused(vec![forged]), Some(AggregateError::InvalidOpening));
+}
+
+/// A raw statement's slot takes the statement its witness gives, and its index stays in the leanPCS region.
+#[test]
+fn forged_lean_pcs_hints_are_rejected() {
+    let claim = openings(0..1);
+    let forgeries: [Forgery; 2] = [
+        Box::new(|hints| hints.entry_mut("pcs_statement_stub", 0)[0] += F192::ONE),
+        Box::new(|hints| hints.entry_mut("pcs_raw_index", 0)[0] = count(1)),
+    ];
+    for forgery in forgeries {
+        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+        refusal(
+            aggregate_pcs(&[], vec![claim.clone()], OutputClaims::All),
+            "a forged hint",
         );
     }
 }

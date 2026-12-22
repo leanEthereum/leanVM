@@ -16,6 +16,9 @@
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
+//! A node also verifies leanPCS statements, each of an ordered list of claims with their openings, and publishes them
+//! in one more list, with its own region of slots.
+//!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
 //! five cells, a claim's root, P and message, 80 bytes in all, which a signature's check
@@ -53,16 +56,16 @@ mod statement;
 #[cfg(test)]
 mod tests;
 
-pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
+pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::unified_guest;
-pub use node::aggregate;
+pub use node::{RAW_PCS_WEIGHT, aggregate};
 pub use proof::AggregateProof;
 
 /// The most children of a node. [`aggregate`]'s size budget admits fewer.
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 13;
+pub const PROTOCOL_VERSION: u32 = 14;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

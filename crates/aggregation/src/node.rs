@@ -10,31 +10,42 @@ use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
-use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
+use super::hints::{Hints, lean_pcs_hints_stub, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{CLAIM_CELLS, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
-use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
+use super::statement::{
+    CLAIM_CELLS, PCS_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split,
+    statement_digest,
+};
+use super::{AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
 use lean_da::CELLS_PER_ROW;
+use lean_pcs_verifier::PcsClaim;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
-/// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, also returning the prover's
-/// statistics (what the CLI's benchmarks report).
+/// The weight of a raw leanPCS opening in a node's size budget.
+pub const RAW_PCS_WEIGHT: usize = 8200;
+
+/// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
+/// returning the prover's statistics (what the CLI's benchmarks report).
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
+/// - `raw_lean_pcs`: the statements this node verifies, in any order, each an ordered list of 1 to
+///   [`lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs: its statement
+///   ([`lean_pcs_verifier::statement`]) is attested if [`lean_pcs_verifier::verify`] accepts every opening.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `1` a child's claim.
+///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening,
+///   `1` a child's claim of any list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
 /// order is the one used, valid or not.
@@ -46,6 +57,7 @@ pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
+    raw_lean_pcs: Vec<Vec<(PcsClaim, Vec<u8>)>>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -105,20 +117,43 @@ pub fn aggregate(
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
+    let mut raw_lean_pcs = (raw_lean_pcs.into_iter())
+        .map(|openings| {
+            let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
+            lean_pcs_verifier::statement(&claims)
+                .map(|statement| (statement, openings))
+                .ok_or(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    raw_lean_pcs.sort_by_key(|(statement, _)| *statement);
+    raw_lean_pcs.dedup_by_key(|(statement, _)| *statement);
+    let raw_lean_pcs_statements: Vec<LeanPcsStatement> = raw_lean_pcs.iter().map(|(statement, _)| *statement).collect();
+    let raw_openings: usize = raw_lean_pcs.iter().map(|(_, openings)| openings.len()).sum();
     // `formal/`'s `nodeWeight` and `nodeBudget`.
     let child_claims: usize = (children.iter())
-        .map(|(claims, _)| claims.lean_xmss.len() + claims.lean_sphincs.len())
+        .map(|(claims, _)| claims.lean_xmss.len() + claims.lean_sphincs.len() + claims.lean_pcs.len())
         .sum();
     let weight = 8200 * children.len()
         + 800 * blobs.map_or(0, lean_da::BlobMatrix::n_blobs)
         + 16 * raw_lean_xmss.len()
         + 100 * raw_lean_sphincs.len()
+        + RAW_PCS_WEIGHT * raw_openings
         + child_claims;
     if weight > 200_000 {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
     }
-    let cover = plan_coverage(&raw_lean_xmss_claims, &raw_lean_sphincs_claims, children, declare)?;
-    if cover.lean_xmss.signers.is_empty() && cover.lean_sphincs.signers.is_empty() && da_root.is_none() {
+    let cover = plan_coverage(
+        &raw_lean_xmss_claims,
+        &raw_lean_sphincs_claims,
+        &raw_lean_pcs_statements,
+        children,
+        declare,
+    )?;
+    if cover.lean_xmss.signers.is_empty()
+        && cover.lean_sphincs.signers.is_empty()
+        && cover.lean_pcs.signers.is_empty()
+        && da_root.is_none()
+    {
         return Err(AggregateError::InvalidInput("nothing to publish"));
     }
 
@@ -170,13 +205,17 @@ pub fn aggregate(
             count(cover.lean_sphincs.signers.len()),
             count(cover.lean_sphincs.dups.len()),
             count(raw_lean_sphincs.len()),
+            count(cover.lean_pcs.signers.len()),
+            count(cover.lean_pcs.dups.len()),
+            count(raw_lean_pcs.len()),
             count(children.len()),
             count(usize::from(blobs.is_some())),
         ],
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
-    // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lists: [Vec<[F192; CLAIM_CELLS]>; 2] = [
+    // The lists in the guest's order, leanXMSS, leanSPHINCS, leanPCS statements: each one's split, its declared
+    // entries, then its duplicates.
+    let signature_lists: [Vec<[F192; CLAIM_CELLS]>; 2] = [
         cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
         cover
             .lean_sphincs
@@ -185,17 +224,43 @@ pub fn aggregate(
             .map(lean_sphincs_claim_cells)
             .collect(),
     ];
-    for cells in lists {
+    let pcs_list: Vec<[F192; PCS_CELLS]> = cover.lean_pcs.signers.iter().map(lean_pcs_cells).collect();
+    let lists = (signature_lists
+        .iter()
+        .map(|list| list.iter().map(|cells| cells.to_vec()).collect()))
+    .chain([pcs_list.iter().map(|cells| cells.to_vec()).collect()]);
+    for cells in lists.collect::<Vec<Vec<Vec<F192>>>>() {
         if !cells.is_empty() {
             hints.push("signers_split", list_split(cells.len()));
         }
         for claim in cells {
-            hints.push("claims", claim.to_vec());
+            hints.push("claims", claim);
         }
     }
-    let dups = cover.lean_xmss.dups.iter().map(lean_xmss_claim_cells);
-    for claim in dups.chain(cover.lean_sphincs.dups.iter().map(lean_sphincs_claim_cells)) {
-        hints.push("dup_claims", claim.to_vec());
+    let dups = cover
+        .lean_xmss
+        .dups
+        .iter()
+        .map(lean_xmss_claim_cells)
+        .map(|cells| cells.to_vec());
+    let dups = dups.chain(
+        cover
+            .lean_sphincs
+            .dups
+            .iter()
+            .map(lean_sphincs_claim_cells)
+            .map(|cells| cells.to_vec()),
+    );
+    let dups = dups.chain(
+        cover
+            .lean_pcs
+            .dups
+            .iter()
+            .map(lean_pcs_cells)
+            .map(|cells| cells.to_vec()),
+    );
+    for claim in dups {
+        hints.push("dup_claims", claim);
     }
     // Each slot is hinted as an offset into its scheme's region, which is how one range check keeps a scheme's
     // writers off the other's claims.
@@ -223,6 +288,14 @@ pub fn aggregate(
             hints.extend(signature?);
         }
     }
+    let statements = TieredProver::map_collect(raw_lean_pcs.len(), |i| {
+        let (statement, openings) = &raw_lean_pcs[i];
+        lean_pcs_hints_stub(openings, statement)
+    });
+    for (&offset, statement) in cover.lean_pcs.raw.iter().zip(statements) {
+        hints.push("pcs_raw_index", vec![count(offset)]);
+        hints.extend(statement?);
+    }
 
     // Each child's fresh claim, the one its verification raises.
     let fresh_points: Vec<Vec<F192>> = summaries
@@ -237,9 +310,17 @@ pub fn aggregate(
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
             "child_meta",
-            vec![count(claims.lean_xmss.len()), count(claims.lean_sphincs.len())],
+            vec![
+                count(claims.lean_xmss.len()),
+                count(claims.lean_sphincs.len()),
+                count(claims.lean_pcs.len()),
+            ],
         );
-        for offsets in [&cover.lean_xmss.children[i], &cover.lean_sphincs.children[i]] {
+        for offsets in [
+            &cover.lean_xmss.children[i],
+            &cover.lean_sphincs.children[i],
+            &cover.lean_pcs.children[i],
+        ] {
             if offsets.is_empty() {
                 continue;
             }
@@ -308,6 +389,7 @@ pub fn aggregate(
     let claims = AggregateClaims {
         lean_xmss: cover.lean_xmss.signers,
         lean_sphincs: cover.lean_sphincs.signers,
+        lean_pcs: cover.lean_pcs.signers,
         da_commitment: da_root,
     };
     #[cfg(test)]

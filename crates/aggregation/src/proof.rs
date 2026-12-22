@@ -39,7 +39,9 @@ pub(super) fn decode(bytes: &[u8], vars: usize) -> Option<(DeferredBytecodeClaim
 
 /// Whether each list is strictly sorted, so that no claim counts twice.
 pub(super) fn is_sorted(claims: &AggregateClaims) -> bool {
-    claims.lean_xmss.windows(2).all(|w| w[0] < w[1]) && claims.lean_sphincs.windows(2).all(|w| w[0] < w[1])
+    claims.lean_xmss.windows(2).all(|w| w[0] < w[1])
+        && claims.lean_sphincs.windows(2).all(|w| w[0] < w[1])
+        && claims.lean_pcs.windows(2).all(|w| w[0] < w[1])
 }
 
 impl AggregateProof {

@@ -2,6 +2,7 @@
 //! - leanXMSS signature (stateful, for the consensus layer)
 //! - leanSPHINCS (stateless, for the execution layer)
 //! - LeanDA (PQ blobs)
+//! - leanPCS openings, under the statements of lists of their claims
 //!
 //! `cpu_tiers` adds the prover's CPU tiers (`crates/tiers`), which `cargo vendor` cannot copy.
 //!
@@ -10,7 +11,7 @@
 use ::lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use ::lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 pub use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS, PROTOCOL_VERSION};
-pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
+pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 use dispatch::TieredProver as P;
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
@@ -38,16 +39,19 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
     P::map_collect(n, f)
 }
 
-/// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs.
+/// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs.
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
+/// - `raw_lean_pcs`: the statements this node verifies, in any order, each an ordered list of 1 to
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs: its statement ([`lean_pcs::statement`]) is
+///   attested if [`lean_pcs::verify`] accepts every opening.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix::build`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
 ///   but slower proving.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `1` a child's claim.
+///   leanSPHINCS claim, `8200` a raw leanPCS opening, `1` a child's claim of any list.
 ///
 /// # Errors
 ///
@@ -64,12 +68,21 @@ pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     raw_lean_xmss: Vec<(LeanXmssPublicKey, ::lean_xmss::Message, LeanXmssSignature)>,
     raw_lean_sphincs: Vec<(LeanSphincsPublicKey, ::lean_sphincs::Message, LeanSphincsSignature)>,
+    raw_lean_pcs: Vec<Vec<(lean_pcs::PcsClaim, Vec<u8>)>>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
 ) -> Result<(AggregateClaims, AggregateProof), AggregateError> {
-    aggregation::aggregate(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)
-        .map(|(claims, proof, _)| (claims, proof))
+    aggregation::aggregate(
+        children,
+        raw_lean_xmss,
+        raw_lean_sphincs,
+        raw_lean_pcs,
+        blobs,
+        output,
+        log_inv_rate,
+    )
+    .map(|(claims, proof, _)| (claims, proof))
 }
 
 /// The leanXMSS signature scheme.
@@ -85,6 +98,15 @@ pub mod lean_sphincs {
     pub use lean_sphincs::{
         LeanSphincsExpandedSecretKey, LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE,
         SECRET_KEY_LEN, SIG_SIZE, SIGNATURE_LIMIT, SecretKey, key_gen, sign, verify,
+    };
+}
+
+/// leanPCS, a polynomial commitment on leanVM's WHIR: the verifier of an opening, and the statement of a list of claims,
+/// which an aggregate proof attests.
+pub mod lean_pcs {
+    pub use lean_pcs_verifier::{
+        Commitment, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, STATEMENT_BYTES, Statement,
+        VERSION, statement, verify,
     };
 }
 
