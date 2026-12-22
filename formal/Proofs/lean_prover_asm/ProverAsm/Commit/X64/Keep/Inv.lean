@@ -136,8 +136,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   · -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts off the stack and the runtime
     have hin' : InRange (addrOf topologyLabel) 20 p := hin
-    have h24 : InRange (addrOf topologyLabel) 24 p := by unfold InRange at hin' ⊢; omega
-    have hsh := hF.sharedApart.2 p (.inr (.inl h24))
+    have hsh := hF.sharedApart.2.2.2 p (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.2.2.2.2.1 hin'
     exact TopologyAt.mapped hPool.1 i hi
