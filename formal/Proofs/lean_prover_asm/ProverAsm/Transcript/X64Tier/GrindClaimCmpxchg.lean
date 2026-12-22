@@ -70,7 +70,7 @@ theorem ok_cmpxchgEq {src : Reg .W64} {a : AddrExpr} {S S' : SState} {m : Machin
 
 end
 
-section
+public section
 variable [Host] {env : Env}
 
 /-- An instruction's step, from its operation's semantics. -/

@@ -157,6 +157,11 @@ name = "ProverAsmTranscriptX64Tier"
 roots = []
 globs = ["ProverAsm.Transcript.X64Tier.+"]
 
+# The grind closure of the x86v3clmul tier (`grind_claim_correct`), buildable alone.
+[[lean_lib]]
+name = "ProverAsmTranscriptX64TierGrind"
+roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
