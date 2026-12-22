@@ -28,9 +28,15 @@ def main : IO UInt32 := do
   dump "hashManyTables" Keccak.hashManyTables
   dump "linearTables" Keccak.linearTables
   dump "twiddleTables" Commit.X64.twiddleTables
+  dump "standardTables" Commit.X64.standardTables
+  dump "runLayersTables" Commit.X64.runLayersTables
+  dump "transformTables" Commit.X64.transformTables
+  dump "commitTables" Commit.X64.commitTables
+  dump "oodTables" Commit.X64.oodTables
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
   dump "calleeTables" Whir.X64.calleeTables
+  dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "gkrRodata" Bus.gkrRodata
   dump "eqRodata" Bus.eqRodata
   dump "productsRodata" Bus.productsRodata
