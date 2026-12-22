@@ -206,6 +206,12 @@ theorem ok_nop : OpOk env (.nop : Operation w) := by
   cases h
   exact done_fall hm
 
+/-- A fence orders nothing on a single thread. -/
+theorem ok_fence (k : FenceKind) : OpOk env (.fence k : Operation w) := by
+  intro S S' x m p _ hm h _
+  cases h
+  exact done_fall hm
+
 end
 
 end NativeRustcX64.Sym

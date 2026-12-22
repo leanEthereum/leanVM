@@ -79,6 +79,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | call t => exact ok_call t
   | ret => exact ok_ret
   | nop => exact ok_nop
+  | fence k => exact ok_fence k
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
