@@ -296,7 +296,9 @@ def entsE : List Ent := [
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
   -- The runtime's 13 GOT slots.
-  (0x91000, 104, gotE)] ++
+  (0x91000, 104, gotE),
+  -- `IN_TASK`'s `tls_index` and the thread's `IN_TASK` (at the scratch's block plus `0x2000`), clear.
+  (0x38000, 16, z 16), (0x39000, 1, [0])] ++
   -- The vtables' `call` slots.
   vtEnts 0x92000 vtE ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
@@ -649,7 +651,9 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
       ⟨noWrap_of (by decide), holdE 54 (by decide)⟩ (hr 2 (by decide))
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
-theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
+theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0x38000 0x2000 scr aP sP := by
+  have ht := holdM' (0x38000, 16, z 16) (by decide +kernel)
+  have hi := holdM' (0x39000, 1, [0]) (by decide +kernel)
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
@@ -657,7 +661,10 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [addrE_topology]; unfold NoWrap; decide,
-    by rw [addrE_pool]; unfold NoWrap; decide⟩
+    by rw [addrE_pool]; unfold NoWrap; decide, mapped_of ht 16 (by decide),
+    ⟨mapped_at ht 8 8 (by decide), (wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,
+    by rw [show scr.tbs 0 + (0x2000 : BitVec 64) = 0x39000 by decide]
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
 
 /-! ## `table_sumcheck::prove` -/
 
