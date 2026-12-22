@@ -309,12 +309,9 @@ impl RingFold {
             for (j, &e_lo) in lo_r.iter().enumerate() {
                 rows[4 * lo4.len() + j] = (e_lo * e_hi).to_limbs();
             }
-            let bytes = primitives::cast_slice::<[u64; 3], [u8; 24]>(&rows[..n]);
-            for ((row, h), t) in bytes.iter().zip(&mut head).zip(&mut tail) {
-                (*h, *t) = (
-                    *row.first_chunk().expect("24 bytes"),
-                    *row.last_chunk().expect("24 bytes"),
-                );
+            for (([c0, c1, c2], h), t) in rows[..n].iter().zip(&mut head).zip(&mut tail) {
+                *h = (u128::from(*c0) | u128::from(*c1) << 64).to_le_bytes();
+                *t = c2.to_le_bytes();
             }
             let (head_fold, tail_fold) = &self.fold;
             head_fold.fold_block_pair(tail_fold, &head[..n], &tail[..n], &mut folded);

@@ -26,9 +26,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use fiat_shamir_prover::merkle::Hash;
 use parallel::SendPtr;
+use primitives::cast_slice;
 use primitives::field::F64;
 use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, zero_prefix_state};
-use primitives::{cast_slice, cast_slice_mut};
 
 /// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
 const UNIT: usize = 1 << 10;
@@ -460,11 +460,12 @@ impl LeafHasher {
 }
 
 /// A zeroed staging buffer.
-struct Tile([u64; STAGE_TILE_BYTES / 8]);
+#[repr(align(8))]
+struct Tile([u8; STAGE_TILE_BYTES]);
 
 impl Tile {
     fn new() -> Self {
-        Self([0; STAGE_TILE_BYTES / 8])
+        Self([0; STAGE_TILE_BYTES])
     }
 
     /// Lay each `row_bytes` row's last `image` bytes, or the whole row if shorter, at the end of its own `image`-byte
@@ -472,12 +473,11 @@ impl Tile {
     ///
     /// The bytes before each row are never written, so they stay zero.
     fn extend(&mut self, rows: &[u8], row_bytes: usize, image: usize) -> &[u8] {
-        let tile: &mut [u8] = cast_slice_mut(&mut self.0);
         let (n, kept) = (rows.len() / row_bytes, row_bytes.min(image));
-        for (slot, row) in tile.chunks_exact_mut(image).zip(rows.chunks_exact(row_bytes)) {
+        for (slot, row) in self.0.chunks_exact_mut(image).zip(rows.chunks_exact(row_bytes)) {
             slot[image - kept..].copy_from_slice(&row[row_bytes - kept..]);
         }
-        &tile[..n * image]
+        &self.0[..n * image]
     }
 }
 
