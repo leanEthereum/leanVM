@@ -487,6 +487,18 @@ def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
       InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
         BitVec.ofNat 64 threadParker) 4 q
 
+/-- The statics a dispatch reads and keeps, besides `GLOBAL_PANIC_COUNT`: `TOPOLOGY`'s 24 bytes, `POOL`'s 16
+and the dispatching thread's `WORKER_ID` at `cell`. -/
+def DispatchStatics [Kraken.Labels] (cell q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨ InRange cell 8 q
+
+/-- **The memory a dispatch reads and keeps**, besides `GLOBAL_PANIC_COUNT`: the pool's memory (`PoolMem`) and
+the statics (`DispatchStatics`). A call that dispatches leaves it as the next dispatch needs it only if none of
+the call's other writes reaches it. -/
+def DispatchShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  PoolMem p wp T d q ∨ DispatchStatics cell q
+
 /-- The label of `std::panicking::panic_count::GLOBAL_PANIC_COUNT`. -/
 def globalPanicCountLabel : Label :=
   "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
