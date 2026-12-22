@@ -183,7 +183,8 @@ globs = ["ProverX64V3Clmul.Calib.+"]
 name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
-  "ProverAsm.Runtime.Sites.+"]
+  "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Primitives", "ProverAsm.Runtime.Sites.Cpu",
+  "ProverAsm.Runtime.Sites.KeccakGkr"]
 
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, the
 # witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
@@ -192,5 +193,6 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
-  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverX64V3Clmul.Runtime.+"]
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.Sites.FillEqTableSite",
+  "ProverAsm.Runtime.Sites.MleEvalParSite", "ProverX64V3Clmul.Runtime.+"]
 
