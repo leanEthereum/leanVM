@@ -110,6 +110,9 @@ def gotSyms : List Label := ["malloc", "realloc", "posix_memalign", "free", "mem
 section
 variable [Kraken.Labels]
 
+/-- `prove`'s reduction table's label. -/
+def redLabel : Label := ".LCPI220_0"
+
 /-- A constant of `n` bytes the function's callees read, holding `v`: read bytes (`Rd`), not
 wrapping around. -/
 def ConstAt (Rd : BitVec 64 → Prop) (d : DataMem) (l : Label) (n v : Nat) : Prop :=
@@ -182,6 +185,10 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   hSc : 160 ≤ Sc
   /-- `eq_table`'s variables: the instance's, below `59`. -/
   nLog59 : w.shape.nLog < 59
+  /-- `prove`'s own reduction table (`add_scalar`'s and the segment's products), as
+  `slot_weights`'. -/
+  t220 : ConstAt Rd m.dmem redLabel 16 spillWord ∧
+    (ProverAsm.Runtime.addrOf redLabel).toNat % 16 = 0
 
 /-- **`Witness::prove`'s postcondition**: `drive` of the model's script, with the layer prover
 `pl`, returns the opening `o` and the transcript `sp'`, `pf'`; the opening at RDI, the transcript at
