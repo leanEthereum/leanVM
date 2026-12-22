@@ -10,6 +10,8 @@ import LeanVM.Ram.Price.Extractor.LinkKeys
 import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Protocol.Pcs.Claim
 import LeanVM.Protocol.Pcs.OpenPruned
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -27,6 +29,9 @@ under `ReadOK`, on the two lower layers `Pcs.PathOwed` and `Pcs.FullOwed`
 * **`pcsWalkR_le`**: a level's walked paths, `walkedM` a query;
 * **`pcsOpeningR_le`**, **`pcsWitR_le`**: a claim with its opening within `openingM`, and a
   statement's claims, `openingM` each;
+* **`rawPcsR_le`**, **`rawPcsListR_le`**: a raw statement off `main`'s frame and the raw
+  statements' loop, the slot's search, the statement's cells, the window table and the chain
+  cells' logarithms each within a bound given as a hypothesis;
 * **`pcsPhaseR_le`**: a level's phase of openings: its walked paths, the cap's siblings, the
   openings rebuilt, one a sampled query; `pcsPhaseR_fit`: as many openings as queries, each a row
   of at most `96` words at a position below `2^64`.
@@ -436,21 +441,21 @@ theorem pcsLevelsR_fit (hP : Pcs.PathOwed) (hF : Pcs.FullOwed) {n : ℕ} (h16 : 
     · exact ih2 phase hp o ho
 
 /-- The levels' parts in their queries, levels `i, i + 1, …`, `m` of them. -/
-def levelsM (cW n : ℕ) : ℕ → ℕ → ℕ
+def pcsLevelsM (cW n : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
-  | m + 1, i => phaseM cW n i + levelsM cW n m (i + 1)
+  | m + 1, i => phaseM cW n i + pcsLevelsM cW n m (i + 1)
 
 /-- **The phases of the levels `i, i + 1, …` of an opening**, `m` of them. -/
 theorem pcsLevelsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (ow : Array E) (tabs : E) : ∀ (m i : ℕ), i + m ≤ levelCount n →
       Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price T d L n ow tabs m i ≤
-        levelsM cW n m i + m * (10 * cW + 1200500) + 200
+        pcsLevelsM cW n m i + m * (10 * cW + 1200500) + 200
   | 0, i, hm => by
     have hc := (LeanPcs.levelCount_bounds h16 h32).2
     rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
     bound_ops
-    simp only [Nat.rec_zero, levelsM]
+    simp only [Nat.rec_zero, pcsLevelsM]
     link_norm
     link_omega
   | m + 1, i, hm => by
@@ -458,7 +463,7 @@ theorem pcsLevelsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     have ih := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs m (i + 1) (by omega)
     have e1 := pcsLevelR_le hpow hP hF h hT h16 h32 (show i < levelCount n by omega) ow tabs
     rw [Auto.LeanVM.Guest.DecodeR.pcsLevelsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte, levelsM]
+    simp only [Nat.lt_add_one, ↓reduceIte, pcsLevelsM]
     rw [Nat.succ_mul]
     bound_ops
     link_norm
@@ -491,15 +496,15 @@ theorem phaseM_le {n i : ℕ} (hf : LevelFit n i) (cW : ℕ) :
   omega
 
 /-- The levels' parts: `perQM` a query and `fullAccM` a pair of queries of a level. -/
-theorem levelsM_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (cW : ℕ) : ∀ (m i : ℕ),
+theorem pcsLevelsM_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (cW : ℕ) : ∀ (m i : ℕ),
     i + m ≤ levelCount n →
-      levelsM cW n m i ≤ ((List.range' i m).map (levelQueries n)).sum * perQM cW +
+      pcsLevelsM cW n m i ≤ ((List.range' i m).map (levelQueries n)).sum * perQM cW +
         Pcs.fullAccM * ((List.range' i m).map fun j ↦ levelQueries n j * levelQueries n j).sum
-  | 0, i, _ => by simp [levelsM]
+  | 0, i, _ => by simp [pcsLevelsM]
   | m + 1, i, hm => by
-    have ih := levelsM_le h16 h32 cW m (i + 1) (by omega)
+    have ih := pcsLevelsM_le h16 h32 cW m (i + 1) (by omega)
     have e1 := phaseM_le (levelFit h16 h32 (show i < levelCount n by omega)) cW
-    simp only [levelsM, List.range'_succ, List.map_cons, List.sum_cons]
+    simp only [pcsLevelsM, List.range'_succ, List.map_cons, List.sum_cons]
     rw [Nat.add_mul, Nat.mul_add]
     omega
 
@@ -685,7 +690,7 @@ theorem pcsOpeningR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   have e7 := Pcs.levelCount_price_le (n := n) (by omega)
   -- the levels' phases
   have e8 := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
-  have e9 := levelsM_le h16 h32 cW (levelCount n) 0 (by omega)
+  have e9 := pcsLevelsM_le h16 h32 cW (levelCount n) 0 (by omega)
   have hsum1 : ((List.range' 0 (levelCount n)).map (levelQueries n)).sum =
       LeanPcs.openQueryCount n := by
     rw [← List.range_eq_range']
@@ -786,6 +791,98 @@ theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   bound_ops
   link_norm
   link_omega
+
+/-! ## The raw statements -/
+
+/-- **A raw leanPCS statement** off `main`'s frame: its slot, its statement's cells, its call's
+frame and what the call checked (`pcsWitR_le`). The slot's search (`cS`, a slot below `2^40`), the
+statement off its cells (`cA`), the window table (`cT`) and a chain cell's logarithm (`cD`) are
+bounded by hypothesis. -/
+theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
+    {cS cA cT cD : ℕ}
+    (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
+    (hslotv : ∀ e, Guest.Fast.slotIn tp.1 tp.2 e < 2 ^ 40)
+    (hat : ∀ (a : K) (s : ℕ), s < 2 ^ 40 →
+      Auto.LeanVM.Guest.DecodeR.pcsAtR.c0.price d L a s ≤ cA)
+    (htab : Auto.LeanVM.Guest.DecodeR.tabsR.c0.price T d L ≤ cT)
+    (hdl : ∀ i, gLogRC.price d dl₀ pdl₀ (wordR d L
+      ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex i)) ≤ cD)
+    {base j : ℕ} (hb : base + j < 2 ^ 64) (hj : j < 2 ^ 34) :
+    rawPcsRC.price T d L dl₀ pdl₀ tp base j ≤
+      (rawPcsR T d L dl₀ tp base j).2.length * (openingM cW + 108000) +
+        (4 * cS + cA + cT + 2 * cD + 7 * cW + 1000000) := by
+  have m1 := mw_le h hT.main (k := val% «main» "pc_table") (by omega)
+  have m2 := mw_le h hT.main (k := val% «main» "pcs_opened") (by omega)
+  have es := hslot (base + j) hb
+  have hsv := hslotv (base + j)
+  have hpc : Guest.B1.Digest.pcsCells ≤ 4 := by decide
+  have hmul : Guest.B1.Digest.pcsCells * Guest.Fast.slotIn tp.1 tp.2 (base + j) < 2 ^ 42 := by
+    have := Nat.mul_le_mul hpc (show Guest.Fast.slotIn tp.1 tp.2 (base + j) ≤ 2 ^ 40 - 1 by omega)
+    omega
+  have ea := hat ((mw T d L (val% «main» "pc_table")).limb 0) _ hsv
+  have p1 := hpow Protocol.Verifier.gen 42
+    (Guest.B1.Digest.pcsCells * Guest.Fast.slotIn tp.1 tp.2 (base + j)) hmul (by omega)
+  have c1 := cellPow_le (c := j + 1) (k := 35) (by omega) (by omega)
+  have c2 := cellPow_le (c := j) (k := 35) (by omega) (by omega)
+  have w1 := h.word ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1))
+  have w2 := h.word ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j)
+  have g1 := hdl (j + 1)
+  have g2 := hdl j
+  have l1 := gLogR_lt d dl₀
+    (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1)))
+  have l2 := gLogR_lt d dl₀
+    (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j))
+  have p2 := hpow Protocol.Verifier.gen 34
+    (gLogR d dl₀ (wordR d L
+        ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1))) -
+      gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j)))
+    (by omega) (by omega)
+  unfold rawPcsR
+  dsimp only
+  rw [rawPcsRC.price_eq]
+  generalize hA : frRC.price d _ _ _ = A
+  have eA : A ≤ 20 * (3 * 3) + 4000 * 3 + 5000 := by
+    rw [← hA]
+    exact fr_le h _ _ _ (by rfl) (by omega)
+  generalize frR d _ _ _ = fo
+  have ew := pcsWitR_le hpow hP hF h hT fo
+  bound_ops
+  link_norm
+  link_omega
+
+/-- **The raw leanPCS statements `j, j + 1, …`**, `n` of them: `openingM` for each of their
+claims, and a raw statement's own readers each. -/
+theorem rawPcsListR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
+    {cS cA cT cD : ℕ}
+    (hslot : ∀ e, e < 2 ^ 64 → Auto.LeanVM.Guest.Fast.slotIn.c0.price tp.1 tp.2 e ≤ cS)
+    (hslotv : ∀ e, Guest.Fast.slotIn tp.1 tp.2 e < 2 ^ 40)
+    (hat : ∀ (a : K) (s : ℕ), s < 2 ^ 40 →
+      Auto.LeanVM.Guest.DecodeR.pcsAtR.c0.price d L a s ≤ cA)
+    (htab : Auto.LeanVM.Guest.DecodeR.tabsR.c0.price T d L ≤ cT)
+    (hdl : ∀ i, gLogRC.price d dl₀ pdl₀ (wordR d L
+      ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex i)) ≤ cD)
+    {base : ℕ} (hb : base < 2 ^ 63) : ∀ (n j : ℕ), j + n < 2 ^ 34 →
+      Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price T d L dl₀ pdl₀ tp base n j ≤
+        ((rawPcsListR T d L dl₀ tp base n j).map (·.2.length)).sum * (openingM cW + 108000) +
+          n * (4 * cS + cA + cT + 2 * cD + 7 * cW + 1000500) + 200
+  | 0, j, hn => by
+    rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
+    bound_ops
+    simp only [Nat.rec_zero]
+    link_norm
+    link_omega
+  | n + 1, j, hn => by
+    have ih := rawPcsListR_le hpow hP hF h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
+    have e1 := rawPcsR_le hpow hP hF h hT hslot hslotv hat htab hdl (base := base) (j := j)
+      (by omega) (by omega)
+    rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte, rawPcsListR, List.map_cons, List.sum_cons]
+    rw [Nat.add_mul, Nat.succ_mul]
+    bound_ops
+    link_norm
+    link_omega
 
 end
 
