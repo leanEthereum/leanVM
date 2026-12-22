@@ -107,7 +107,7 @@ theorem slotView_inv : yS.Inv dS := by
   refine ⟨fun x hx ↦ ?_, fun i hi ↦ mappedS (e := (0x20000, 128, z 128)) (by decide)
       (inRange_off_self (by simpa [yS] using hi)),
     by decide, by decide, ⟨fun i hi ↦ ?_, by rw [addr_tls]; unfold NoWrap; decide, ?_⟩,
-    by rw [addr_tls]; exact notSlots (by decide)⟩
+    by rw [addr_tls]; exact notSlots (by decide), by unfold NoWrap; decide, by unfold NoWrap; decide⟩
   · simp only [SlotView.words, yS, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact ⟨wordAtS (by decide) (by decide), by decide, notSlots (by decide)⟩

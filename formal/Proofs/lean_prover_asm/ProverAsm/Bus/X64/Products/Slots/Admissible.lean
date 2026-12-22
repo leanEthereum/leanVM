@@ -170,13 +170,13 @@ theorem slot_invFrame [Kraken.Labels] {P : DataMem → Prop} {inputs W : BitVec 
       (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧ (∀ p, W p → ¬ y.Slots p) ∧
       ∀ p, inputs p ∨ W p → (d.get? p).isSome) (slotGW y n outW) := by
   intro d d' ⟨hI, hR, hRd, hap, hWs, hm⟩ hk hs
-  obtain ⟨hwords, hsm, hsnw, hst, htls, htlsS⟩ := hI
+  obtain ⟨hwords, hsm, hsnw, hst, htls, htlsS, hnw16, hnw24⟩ := hI
   have hout : ∀ p, ¬ y.Slots p → ¬ W p → d'.get? p = d.get? p := fun p h1 h2 ↦
     hs p fun ⟨c, hc⟩ ↦ (slotGW_cases hst hc).elim h1 fun ⟨i, hi, hw⟩ ↦ h2 (hW i hi p hw)
   refine ⟨⟨fun w hw ↦ ⟨(hwords w hw).1.of_agree fun i hi ↦
       hout _ ((hwords w hw).2.2 i hi) (hwW w hw i hi), (hwords w hw).2.1, (hwords w hw).2.2⟩,
     fun i hi ↦ hk _ (hsm i hi), hsnw, hst,
-    ⟨fun i hi ↦ hk _ (htls.1 i hi), htls.2.1, htls.2.2.of_agree fun i hi ↦ ?_⟩, htlsS⟩,
+    ⟨fun i hi ↦ hk _ (htls.1 i hi), htls.2.1, htls.2.2.of_agree fun i hi ↦ ?_⟩, htlsS, hnw16, hnw24⟩,
     fun t ht ↦ ?_, fun d'' hd'' ↦ hRd d'' fun p hp ↦
       (hd'' p hp).trans (hout p (hap p (.inl hp)).1 (hap p (.inl hp)).2),
     hap, hWs, fun p hp ↦ hk p (hm p hp)⟩
