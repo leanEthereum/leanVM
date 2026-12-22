@@ -54,11 +54,14 @@ def climL (l : Nat) : List (Nat × Nat × Nat) := [(0, 1304 + 32 * l, 1336 + 32 
 
 /-- The edges' checks. -/
 theorem e75 : callOk2 [] [] (resL 0) c75 (cL 0) 7 w75.S0 limE (climL 0) [] = true ∧
-    (c75.dirty ++ limE).all (covered [] (exOf [] (resL 0)) c75 (cL 0)) = true := by decide +kernel
+    (c75.dirty ++ limE ++ climL 0).all (covered [] (exOf [] (resL 0)) c75 (cL 0)) = true ∧
+    writesWithin w75.S0 limE = true := by decide +kernel
 theorem eL0 : callOk2 [] [] (resL 1) (cL 0) (cL 1) 7 wL0.S0 limE (climL 1) [] = true ∧
-    ((cL 0).dirty ++ limE).all (covered [] (exOf [] (resL 1)) (cL 0) (cL 1)) = true := by decide +kernel
+    ((cL 0).dirty ++ limE ++ climL 1).all (covered [] (exOf [] (resL 1)) (cL 0) (cL 1)) = true ∧
+    writesWithin wL0.S0 limE = true := by decide +kernel
 theorem eL1 : callOk2 [] [] (resL 2) (cL 1) (cL 2) 7 wL1.S0 limE (climL 2) [] = true ∧
-    ((cL 1).dirty ++ limE).all (covered [] (exOf [] (resL 2)) (cL 1) (cL 2)) = true := by decide +kernel
+    ((cL 1).dirty ++ limE ++ climL 2).all (covered [] (exOf [] (resL 2)) (cL 1) (cL 2)) = true ∧
+    writesWithin wL1.S0 limE = true := by decide +kernel
 
 /-- The calls' arguments: RDI the `Layout`'s place, RSI and RDX the side's blocks and count, RSP the frame's base. -/
 theorem w_args : w75.S0.reg .rdi = some (.ptr 0 1304) ∧ w75.S0.reg .rsi = some (.var 4) ∧
