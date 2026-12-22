@@ -392,12 +392,13 @@ theorem segOut_some {plan : Plan} {r : Except ExecError (Bool × (WalkState T ×
 theorem runSegs_get {plan : Plan} {p : Prediction Arg} {bs : List Nat} {c : Nat}
     {s s' : WalkState T} {gs : List SegOut}
     (h : RunSegs (segMachine (T := T) plan) p bs c s (some (s', gs))) :
-    s'.2 = s.2 ∧ MemOff (fun k ↦ ∃ j, c ≤ j ∧ SegCells p bs j k) s.1 s'.1 ∧
+    s'.2 = s.2 ∧ MemOff (fun k ↦ ∃ j, c ≤ j ∧ j + 1 < bs.length ∧ SegCells p bs j k) s.1 s'.1 ∧
     ∀ i g, gs[i]? = some g → ∃ si si',
       Walk (segInterp plan) (p.stop (bs.getD (c + i + 1) 0)) (segInit si p bs (c + i))
         (.ok (true, (si', g))) ∧ g.2.1.abandoned = false ∧
       si.2 = s.2 ∧ MemOff (fun k ↦ ∃ j, c ≤ j ∧ j < c + i ∧ SegCells p bs j k) s.1 si.1 ∧
-      s'.2 = si'.2 ∧ MemOff (fun k ↦ ∃ j, c + i < j ∧ SegCells p bs j k) si'.1 s'.1 ∧
+      s'.2 = si'.2 ∧
+        MemOff (fun k ↦ ∃ j, c + i < j ∧ j + 1 < bs.length ∧ SegCells p bs j k) si'.1 s'.1 ∧
       SegKeeps (segInit si p bs (c + i)) (si', g) := by
   generalize hx : (some (s', gs) : Option (WalkState T × List SegOut)) = x at h
   induction h generalizing s' gs with
@@ -406,7 +407,7 @@ theorem runSegs_get {plan : Plan} {p : Prediction Arg} {bs : List Nat} {c : Nat}
     obtain ⟨rfl, rfl⟩ := hx
     exact ⟨rfl, MemOff.refl _ _, fun i g hg ↦ by simp at hg⟩
   | failed => cases hx
-  | @ran c s s1 g r rest _ hw ho _ ih =>
+  | @ran c s s1 g r rest hlt hw ho _ ih =>
     rcases rest with _ | ⟨s2, gs2⟩
     · cases hx
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hx
@@ -422,18 +423,18 @@ theorem runSegs_get {plan : Plan} {p : Prediction Arg} {bs : List Nat} {c : Nat}
       hi1.trans (hk.2.1.mono fun k hk' ↦ .inl hk')
     have run1 : s1.2 = s.2 := hk.2.2.trans hi2
     refine ⟨e2.trans run1, ?_, ?_⟩
-    · exact (own1.mono fun k hk' ↦ ⟨c, Nat.le_refl c, hk'⟩).trans
-        (off2.mono fun k ⟨j, hj, hk'⟩ ↦ ⟨j, Nat.le_of_succ_le hj, hk'⟩)
+    · exact (own1.mono fun k hk' ↦ ⟨c, Nat.le_refl c, hlt, hk'⟩).trans
+        (off2.mono fun k ⟨j, hj, hj', hk'⟩ ↦ ⟨j, Nat.le_of_succ_le hj, hj', hk'⟩)
     · intro i g' hg
       rcases i with _ | i
       · simp only [List.getElem?_cons_zero, Option.some.injEq] at hg
         subst hg
         refine ⟨s, s1, by simpa using hw0, hab, rfl, MemOff.refl _ _, e2,
-          off2.mono fun k ⟨j, hj, hk'⟩ ↦ ⟨j, by omega, hk'⟩, by simpa using hk⟩
+          off2.mono fun k ⟨j, hj, hj', hk'⟩ ↦ ⟨j, by omega, hj', hk'⟩, by simpa using hk⟩
       · simp only [List.getElem?_cons_succ] at hg
         obtain ⟨si, si', hw', hab', h1, h2, h3, h4, h5⟩ := get2 i g' hg
         refine ⟨si, si', by simpa [Nat.add_assoc, Nat.add_comm 1 i] using hw', hab',
-          h1.trans run1, ?_, h3, h4.mono fun k ⟨j, hj, hk'⟩ ↦ ⟨j, by omega, hk'⟩,
+          h1.trans run1, ?_, h3, h4.mono fun k ⟨j, hj, hj', hk'⟩ ↦ ⟨j, by omega, hj', hk'⟩,
           by simpa [Nat.add_assoc, Nat.add_comm 1 i] using h5⟩
         exact (own1.mono fun k hk' ↦ ⟨c, Nat.le_refl c, by omega, hk'⟩).trans
           (h2.mono fun k ⟨j, hj, hj', hk'⟩ ↦ ⟨j, by omega, by omega, hk'⟩)

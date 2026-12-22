@@ -17,9 +17,10 @@ only as sets.
 
 - `MemEquiv m m'`, `WalkRel`: the memories hold the same cells, `used`, counts and unwritten reads,
   their links connect the same cells (a link of `m'` is a path of `m`'s, a link of `m` a path of
-  `m'`'s), and `m'`'s pages and g-power table are good where `m`'s are. A merged
-  dispatch leaves a memory so related to the serial run's (`DispatchSoundRel`, the merge's claim).
-- `StRelG.of_rel`: the relation to the statement's state survives it.
+  `m'`'s), and `m'`'s pages cover `used` where `m`'s do. A merged dispatch leaves a memory so
+  related to the serial run's, with a g-power table good where the dispatch's start had one
+  (`DispatchSoundRel`, the merge's claim).
+- `StRelG.of_rel`: the relation to the statement's state survives it, to a good g-power table.
 - `Tracks x σ`: the state `x` is related to the statement's `σ`, or is past an unwritten read with
   the statement's run from `σ` failing. `walk_tracks`, `reaches_tracks`: a walk or a serial piece
   keeps it, with the statement's result (`specRun`) unchanged.
@@ -41,8 +42,7 @@ variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 /-! ## The relation -/
 
 /-- Two memories the statement cannot tell apart: the same cells, `used`, counts and unwritten
-reads, links that connect the same cells, and `m'`'s pages covering `used` and its g-power table
-good. -/
+reads, links that connect the same cells, and `m'`'s pages covering `used` where `m`'s do. -/
 structure MemEquiv (m m' : Mem T) : Prop where
   cells : m'.cells = m.cells
   used : m'.used = m.used
@@ -54,12 +54,11 @@ structure MemEquiv (m m' : Mem T) : Prop where
   reads : m'.unwrittenReads = m.unwrittenReads
   /-- `m'`'s pages cover its `used` where `m`'s do. -/
   pages : m.used ≤ m.pages * Execute.page → m'.used ≤ m'.pages * Execute.page
-  /-- `m'`'s g-power table is good where `m`'s is. -/
-  g : LawfulGPowTable.Inv m.g → LawfulGPowTable.Inv m'.g
 
 /-- `MemEquiv` on the memories, and the same run and Keccak steps. -/
 def WalkRel (x y : WalkState T) : Prop := MemEquiv x.1 y.1 ∧ y.2 = x.2
 
+omit [GPowTable T] [LawfulGPowTable T] in
 /-- The relation to the statement's memory reads the links only as sets. -/
 theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
     (he : MemEquiv rm rm') : MemRel rm' sm where
@@ -85,13 +84,15 @@ theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
     | tail _ hab ih => exact ih.trans (he.linksOut _ _ hab)
   reads := he.reads.trans h.reads
 
-/-- **The relation to the statement's state survives `WalkRel`.** -/
+/-- **The relation to the statement's state survives `WalkRel`**, to a good g-power table. -/
 theorem StRelG.of_rel {names : Array String} {C : Exec.Ctx} {x y : WalkState T} {s : Exec.St}
-    (h : StRelG names C x.1 x.2.1 s) (hr : WalkRel x y) : StRelG names C y.1 y.2.1 s := by
+    (h : StRelG names C x.1 x.2.1 s) (hr : WalkRel x y) (hg : LawfulGPowTable.Inv y.1.g) :
+    StRelG names C y.1 y.2.1 s := by
   obtain ⟨he, hxy⟩ := hr
   rw [hxy]
-  exact ⟨{ h.1 with mem := MemRel.of_equiv h.1.mem he }, he.g h.2⟩
+  exact ⟨{ h.1 with mem := MemRel.of_equiv h.1.mem he }, hg⟩
 
+omit [GPowTable T] [LawfulGPowTable T] in
 theorem Mem.Bad.of_rel {x y : WalkState T} (h : Execute.Mem.Bad x.1) (hr : WalkRel x y) :
     Execute.Mem.Bad y.1 := by
   unfold Execute.Mem.Bad at *; rw [hr.1.reads]; exact h
@@ -329,10 +330,12 @@ end Walks
 variable {G : Type}
 
 /-- **The merge's claim**, over `walk::<Mem>`: a dispatch that merged, from a state `v` the tests
-before it reached, leaves a state `WalkRel`-related to one the serial run from `v` reaches. -/
+before it reached, leaves a state `WalkRel`-related to one the serial run from `v` reaches, whose
+g-power table is good where `v`'s is. -/
 def DispatchSoundRel (plan : Plan) (M : SegMachine (WalkState T) ExecError Arg G)
     (threads : Nat) : Prop :=
-  DispatchSound (execDriver plan) M threads fun w t ↦ WalkRel t w
+  DispatchSound (execDriver plan) M threads fun v w t ↦
+    WalkRel t w ∧ (LawfulGPowTable.Inv v.1.g → LawfulGPowTable.Inv w.1.g)
 
 /-- What `segments::run` returns, against the statement's run from `σ`. -/
 def LoopsSim (names : Array String) (C : Exec.Ctx) (σ : Exec.St) :
@@ -399,12 +402,16 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
       rcases d with _ | w
       · trivial
       · obtain ⟨σv, hev, hv⟩ := hr hs hσ
-        obtain ⟨t', ht', hrel⟩ := hD t p n v w hq hd
+        obtain ⟨t', ht', hrel, hgw⟩ := hD t p n v w hq hd
         obtain ⟨σ', he', ht''⟩ := hr ht' hv
         refine ⟨σ', hev.trans he', ?_⟩
-        rcases ht'' with hrl | ⟨hbad, hf⟩
-        · exact .inl (StRelG.of_rel hrl hrel)
-        · exact .inr ⟨Mem.Bad.of_rel hbad hrel, hf⟩
+        rcases hv with hvr | ⟨hvb, _⟩
+        · rcases ht'' with hrl | ⟨hbad, hf⟩
+          · exact .inl (StRelG.of_rel hrl hrel (hgw hvr.2))
+          · exact .inr ⟨Mem.Bad.of_rel hbad hrel, hf⟩
+        · rcases ht'' with hrl | ⟨hbad, hf⟩
+          · exact absurd hrl.1.mem.reads (Reaches.bad A ht' hvb)
+          · exact .inr ⟨Mem.Bad.of_rel hbad hrel, hf⟩
   induction h with
   | fault hx =>
     intro σ hσ
