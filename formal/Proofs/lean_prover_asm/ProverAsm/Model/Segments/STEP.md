@@ -102,25 +102,65 @@ as values given to cells, `used`), which a batch extends the same way in every o
 share a class when they are one touched component; each operation keeps that, or fails exactly
 when the record gives a component two values (`Models.step`).
 
-### B. `Segments/SegSim.lean`: the lockstep relation (Machine, after A and O's statements)
+### B. `Segments/SegSim.lean`: the lockstep relation (design; next)
 
-Between the serial memory `u` and the segment's state `y` (memory with its own cells, and the
-`Segment`), for the serial state `t` at the segment's first iteration and the final segment `g`:
+Findings that fix its shape:
 
-- own cells: `u.cells k = y.mem.cells k` (own ranges are disjoint across segments:
-  `ready_owns_disjoint`; no earlier link reaches an own cell: `unseenIsEmpty` and the earlier
-  segments' foreign-cell rule);
-- overlay cells: a written overlay cell is written serially with the same word; serial count =
-  overlay count + `δ k`, where `δ k = t`'s count − the overlay's `init` (the merge's `delta`);
-- a cell the segment saw not written (an `Unwritten` event) is not written serially, as long as the
-  events so far are a prefix of `g`'s (the merge checks it in the segment's order);
-- `used`: `u.used = max t.used y.seg.used`; counts; no unwritten read (a segment's read of an
-  unwritten cell gives up);
-- the serial links connect `t`'s classes and the segment's links; non-written cells hold word 0 on
-  both sides;
-- the tables: `Inv` of the serial table and of the shared one (`s0`), the segment's cache sound
-  (`cache x = some k → g ^ k = x ∧ k < maxIndex`);
-- `SegMem.Clean` (`MemInv.lean`) on the segment and `Mem.Clean` on `u`.
+- **Counts.** A segment's count on an overlay cell runs from the dispatch's count (`init`), the
+  serial one from `t`'s; the merge adds the difference (`delta`). The interpreter never uses a count
+  (every caller discarded it), so `readS` gives only the word and `bumpS`, `putCountedS` nothing
+  (`8aedcc603f`); `Simulates.read` asks the words equal, `bump` only `R`.
+- **Spec memories.** The observation argument is on classes (Reorder's `Abs`, `Models`), which live
+  on `Exec.Mem`. `DispatchSoundRel` should assume the dispatch's start `v` related to a statement's
+  state (`StRelG names C v.1 v.2.1 σ`): `loops_spec` uses the claim only where `Tracks` holds, and
+  in its `Bad` branch a merged state is `Bad` directly (the merge and the segments keep
+  `unwrittenReads`). Then the serial run from `v` has a statement's state at every step
+  (`walkStep_sim`), and `walkStep` on `Mem` is `Exec.step` on classes.
+- **Linked own cells.** A serial spread can write an own cell the segment holds linked (through a
+  link of `t` between two overlay cells and a segment link to the own cell), which the segment's
+  spread does not reach. Such a cell is read only through `observe` or `read`, which give up on it.
+  So `R` equates own cells only while the segment's is not linked.
+
+The relation, for the serial state `t` at the segment's first iteration (with its statement's
+memory `σ_t`), the final segment `g` (its events `E`), and the merge's success:
+
+```lean
+/-- A segment gave up, or its events are no longer a prefix of the final ones. -/
+def SegEsc (E : List Event) (y : SegMem T) : Prop :=
+  y.seg.abandoned = true ∨ ¬ y.seg.events.toList <+: E
+
+structure SegSim (ctx : SegCtx) (u : Mem T) (y : SegMem T) : Prop where
+  -- memory as cells
+  own : ∀ k, y.own k → (y.mem.cells k).state ≠ .linked → u.cells k = y.mem.cells k
+  ownCount : ∀ k, y.own k → (u.cells k).count = (y.mem.cells k).count
+  overWritten : ∀ k o, y.own k = false → y.seg.overlay k = some o → o.cell.state = .written →
+    u.isWritten k ∧ u.word k = o.cell.word
+  overCount : ∀ k o, y.own k = false → y.seg.overlay k = some o →
+    (u.cells k).count = (ctx.t.cells k).count + (o.cell.count - o.init)
+  fresh : ∀ k, y.own k = false → y.seg.overlay k = none →
+    (u.cells k).count = (ctx.t.cells k).count ∧
+    ((y.fresh k).state = .written → u.isWritten k ∧ u.word k = (y.fresh k).word)
+  used : u.used = max ctx.t.used y.seg.used
+  counts : …                          -- `u.counts` against `t`'s and the segment's
+  -- classes: the serial run so far is part of the merge's replay up to the same event
+  spec : ∃ σ, MemRel u σ ∧ Reorder.Models σ (ctx.absT.addAll (serialOps y)) ∧
+    (ctx.absT.addAll (serialOps y)).Le (ctx.absMerge.addAll (eventOps y.seg.events.toList))
+  -- invariants
+  cleanU : u.Clean
+  cleanY : y.Clean
+  tables : LawfulGPowTable.Inv u.g ∧ LawfulGPowTable.Inv ctx.shared ∧ cacheSound y.seg.cache
+```
+
+`ctx.absMerge` is the record of the merge's memory before its events (`m` with the segment's own
+cells and links installed, `segments.rs:401-409`); `eventOps` reads `put`/`link` events as
+`MemOp`s (an `unwritten` event adds nothing); `serialOps y` is the segment's own puts and links
+and its events' operations, in the segment's order. An observation of a non-own cell the segment
+sees unwritten appends an `unwritten` event; if the events stay a prefix of `E`, the merge's check
+`!m.isWritten c` held at that point of its replay, so the cell is unwritten in the merge's record,
+hence (by `Le`) in the serial one. A store the segment makes on a cell it sees unwritten appends a
+`put` event; the merge's replay of it succeeded, so (by `Le` and `Abs.Ok.anti`) the serial put
+succeeds. At the end, the serial memory and the merge's result model records with the same
+operations, so they are `Equiv` (`Models.equiv`, `addAll_perm`).
 
 ### C. Per-operation lemmas, `Segments/Sim/*.lean` (hand out after B)
 
