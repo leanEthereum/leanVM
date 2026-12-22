@@ -33,6 +33,9 @@ open ProverAsm.Statement.Commit (UsizeAt off)
 def AgreeOn (d d' : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
   ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
 
+/-- `d'` agrees with `d` on the bytes of the blocks `bl`. -/
+def AgreeBl (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, AgreeOn d d' b.1 b.2
+
 end
 
 public section
@@ -71,9 +74,6 @@ theorem sliceE_keepB {R : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} {xs : Li
     (h : SliceAt 24 8 (F192At R) d b.toNat xs) (hn : xs.length ≤ n) (hag : AgreeOn d d' b (24 * n)) :
     SliceAt 24 8 (F192At fun _ ↦ True) d' b.toNat xs :=
   sliceE_keep h (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hag.mono (by omega))
-
-/-- `d'` agrees with `d` on the bytes of the blocks `bl`. -/
-def AgreeBl (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, AgreeOn d d' b.1 b.2
 
 theorem AgreeBl.of_sub {bl bl' : List Region} (h : AgreeBl bl' d d') (hs : ∀ b ∈ bl, b ∈ bl') :
     AgreeBl bl d d' := fun b hb ↦ h b (hs b hb)
