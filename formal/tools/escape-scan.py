@@ -199,6 +199,11 @@ ALLOWED = {
         "parses `sym_walk`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "addDecl"):
         "adds safe literal definitions of the walk's states and a theorem by `Eq.refl`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"):
+        "`sym_walk_shared` builds the states' terms with a memo keyed by the values' addresses (`ptrAddrUnsafe`); "
+        "it only shares the term's subterms, which the kernel checks by `Eq.refl`",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"):
+        "`addWalkThmShared`, the command's elaborator, is the `unsafe` builder; no proof term refers to it",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):

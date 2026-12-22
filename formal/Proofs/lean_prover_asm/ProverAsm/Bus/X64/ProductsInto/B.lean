@@ -1,9 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.ProductsInto.T
-public import ProverAsm.Bus.X64.ProductsInto.Walk
+public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Bus.X64.ProductsInto.TailDefs
-public meta import ProverAsm.Bus.X64.ProductsInto.Walk
+public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.T
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
 

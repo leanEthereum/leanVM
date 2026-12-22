@@ -49,7 +49,7 @@ theorem eval_shufLaneSym_tbl [Kraken.Labels] (env : Env) (htbl : ∀ i < 4, env.
   obtain ⟨n, hn, rfl⟩ : ∃ n, n < 16 ∧ v = BitVec.ofNat 64 n :=
     ⟨v.toNat, hm, (BitVec.ofNat_toNat 64 v).symm⟩
   interval_cases j <;>
-  · simp only [shufLaneSym, shufByteSym, laneByte, List.range_succ, List.range_zero, List.nil_append,
+  · simp only [shufLaneSym, assembleLane, shufByteSym, laneByte, List.range_succ, List.range_zero, List.nil_append,
       List.foldl_cons, List.foldl_nil, List.foldl_append, eval_mkBin, eval_mkIte, eval_mkCmp, eval_mkBytes, pickByte,
       Nat.reduceMul, Nat.reduceAdd, Nat.reduceDiv, Nat.reduceMod, hv, tblL, vlaneAt_cons_zero, vlaneAt_cons_succ,
       Sym.eval, h0, h1, h2, h3]

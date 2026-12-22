@@ -104,7 +104,7 @@ theorem entry_at (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_singleton] at hw
     subst hw
     have hb := entry_label_base (fsz := 48) (rest := []) (labs := elabs) (lw := gotWords 0 ["memcpy"])
-      (ret := 0) (ro := [1, 2]) (m0 := m0) (k := k) (j := 0) (by decide)
+      (ret := 0) (ro := [1, 2]) (bd := []) (m0 := m0) (k := k) (j := 0) (by decide)
     simp only [List.length_nil, Nat.add_zero] at hb
     show m0.dmem.get? (_ + BitVec.ofNat 64 (0 + i)) = _
     rw [hb, Nat.zero_add]
