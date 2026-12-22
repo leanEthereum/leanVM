@@ -61,11 +61,11 @@ theorem rt_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       have : (SBool.cmp .ult .W64 (.lit 0) (.un (.zext .W16) .W32 (.load 2 538 2))).eval
           (DropForms.rt.envAt k g st.data) = true := hcd.1
       rw [hult] at this; simpa [Sym.eval] using this
-    let σ : List (Nat × Sym) := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.lit 0))]
+    let σ : List (Nat × Sym) := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.ptr 2 0) (.lit 0))]
     have hB := to_kl (σ := σ) hpre hS hA hc hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
       hT hk hfe hlt (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (by rw [gOf_cut rfl]; exact h23)
       (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl)
-      (by rw [gOf_some rfl]; exact keyNext_eval h2 rfl)
+      (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl)
     refine .done _ (.inr ⟨4, _, at_node rt σ0 m0 fs ns node_kl (fact_kl rt σ0 m0 fs ns) hB, ?_⟩)
     rw [μ_kl, μ_rt, gOf_cut (j := 23) rfl]
     exact inTree_lt (gOf_cut rfl) (gOf_cut rfl) (by unfold phB; omega)
@@ -171,7 +171,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ?_)
     rw [μ_kl]
     exact go_kl (σ := [(24, .var 28), (28, .bin .add .W64 (.var 28) (.lit 1)),
-        (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.var 28)),
+        (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.ptr 2 0) (.var 28)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
@@ -179,7 +179,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       (by rw [gOf_some rfl]; show (BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (g 28)
             (BitVec.ofNat 64 2))).toNat = _
           rw [add_eq, mul_eq, three_of, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
-      (by rw [gOf_some rfl]; exact keyNext_eval h2 rfl) _
+      (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl) _
   · -- the key's `free`
     have hc0 : ((keyBufs n)[kk]).cap ≠ 0 := by have := hcd.1; dsimp only at this; rw [hcz] at this; simpa using this
     have hB := next_df (B := kf) (P' := PKf rt σ0 m0 fs ns) (σ := [(32, .load 3 8 8)]) (p := 3) (lim := [])
@@ -265,11 +265,11 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [hcz] at this; simpa using this
     refine .done _ (.inr ?_)
     rw [μ_kn]
-    exact go_kl (σ := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.lit 0)),
+    exact go_kl (σ := [(24, .lit 0), (28, .lit 1), (31, .lit 0), (30, keyNext (.ptr 2 0) (.lit 0)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide) (hT.key_zero hj hc0) (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
-      (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; exact keyNext_eval h2 rfl) _
+      (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; rfl) (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl) _
 
 /-- **The `free` of the entry `kk`'s key's buffer**, then on (`ka`). -/
 theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
@@ -353,7 +353,7 @@ theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ?_)
     rw [μ_ka]
     exact go_kl (σ := [(24, .var 28), (28, .bin .add .W64 (.var 28) (.lit 1)),
-        (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.var 28)),
+        (31, .bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))), (30, keyNext (.ptr 2 0) (.var 28)),
         (23, .bin .sub .W64 (.var 23) (.lit 1))]) hpre hS hA hc hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide) hT (by omega) hcn h23 hfe hlt
       (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) (e23 _ rfl) (by rw [gOf_some rfl]; rfl)
@@ -361,7 +361,7 @@ theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       (by rw [gOf_some rfl]; show (BinOp.apply .add .W64 (g 28) (BinOp.apply .mul .W64 (g 28)
             (BitVec.ofNat 64 2))).toNat = _
           rw [add_eq, mul_eq, three_of, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
-      (by rw [gOf_some rfl]; exact keyNext_eval h2 rfl) _
+      (by rw [gOf_some rfl]; exact keyNext_eval (ptr_eval h2) rfl) _
 
 end
 

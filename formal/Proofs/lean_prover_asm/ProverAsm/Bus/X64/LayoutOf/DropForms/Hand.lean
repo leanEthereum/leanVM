@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.DropForms
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (Step stepAt count frontEdge kvAt restBlocks Live c_zero
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (Step stepAt count frontEdge kvAt restBlocks Live c_zero NodeD nodeD_zero
   sub_toNat add_eq mul_eq)
 open ProverAsm.Model.Layout.Verifier (FormRs)
 
@@ -29,12 +29,12 @@ set_option Elab.async false
 section
 variable [Kraken.Labels] {env : Env}
 
-theorem keyNext_eval {x : Sym} {b : BitVec 64} {nn X : Nat} (h2 : env.regions[2]? = some (b, nn))
-    (hx : (x.eval env).toNat = X) : (keyNext x).eval env = off b (8 + 24 * X) := by
-  show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (BinOp.apply .add .W64 ((Sym.ptr 2 0).eval env)
+theorem keyNext_eval {node x : Sym} {b : BitVec 64} {X : Nat} (hb : node.eval env = b)
+    (hx : (x.eval env).toNat = X) : (keyNext node x).eval env = off b (8 + 24 * X) := by
+  show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (BinOp.apply .add .W64 (node.eval env)
     (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (x.eval env)
       (BinOp.apply .mul .W64 (x.eval env) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8))) = _
-  rw [ptr_eval h2]
+  rw [hb]
   simp only [add_eq, mul_eq]
   rw [three_of, hx]
   exact key_off b X
@@ -173,6 +173,54 @@ theorem to_kl (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     rw [eval_mkAdd64, eval_mkBin, ptr_eval h2, e19]
     simp only [Sym.eval, DyingNext.envAt_vars, h31, mul_eq]
     exact (key_off (g 19) x).symm
+
+/-- **The descent at the next leaf** (19), the entry's key in its node `s` (25) above it: to `kn`. -/
+theorem to_kn (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st) (hA0 : Std0 A = true)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + kn.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A kn 2 Sy [] = true)
+    (hcov : (A.dirty ++ []).all (covered σ [] A kn) = true) (hww : writesWithin Sy [] = true)
+    {i : Nat} {n : Node} {h kk : Nat} {pre : List Step} {s : Step} {post : List Step}
+    (hB : BaseN rt σ0 m0 fs ns i n h kk pre s post g st.data)
+    (hN : NodeD m0.dmem (restBlocks n kk) (pre.map Step.blk) (frontEdge n (kk + 1)) 0
+      (gOf σ (A.envAt k g st.data) 19))
+    (e17 : gOf σ (A.envAt k g st.data) 17 = g 17) (e20 : gOf σ (A.envAt k g st.data) 20 = g 20)
+    (e23 : gOf σ (A.envAt k g st.data) 23 = g 23) (e24 : gOf σ (A.envAt k g st.data) 24 = g 24)
+    (e25 : gOf σ (A.envAt k g st.data) 25 = g 25)
+    (e31 : (gOf σ (A.envAt k g st.data) 31).toNat = 3 * (g 24).toNat)
+    (e30 : gOf σ (A.envAt k g st.data) 30 = off (g 25) (8 + 24 * (g 24).toNat)) :
+    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kn (PKey rt σ0 m0 fs ns false)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hT, ⟨hk, h23⟩, hsp, hne, h25, -, h24⟩ := hB
+  obtain ⟨hfe0, hLv⟩ := nodeD_zero hN
+  obtain ⟨hsb, -, hsz, hlt, hlen11, -⟩ := slot_start hpre hT hk hsp hne
+  obtain ⟨hsr, -⟩ := kv_live hpre hT hk hsp
+  have hkv := hsp.2.2.2.1
+  have h24n : (g 24).toNat = s.idx := by rw [h24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hT1 : TreeAt rt σ0 m0 fs ns i n h (kk + 1) kk [] (gOf σ (A.envAt k g st.data)) st'.data :=
+    (TreeAt.next (by rw [hsp.2.2.2.2.1]; exact hT) hk).step e20
+      (fun _ hL => memL_leaf hpre hS hA hA0 hm hww (by decide) hL)
+  have ht := (rest_tree hT.2.2.1 kk).subset hLv.1
+  have hu := (rest_tree hT.2.2.1 kk).subset hsb
+  have h30 : gOf σ (A.envAt k g st.data) 30 = off s.blk.1 (8 + 24 * s.idx) := by rw [e30, h25, h24n]; rfl
+  refine next_df hA hm hpc hok rfl hcov ?_ ?_ ⟨i, n, h, kk, hT1, ⟨hk, by rw [e23]; exact h23⟩,
+    by rw [hkv]; simp [e25, h25], by rw [hkv, e24, h24n], by simp [hkv, List.length_eq_zero_iff, hne],
+    by rw [e31, e24], by simpa [e24, e25] using e30,
+    ⟨640, by omega, by simpa [e25, h25, Step.blk, hsz] using hsr⟩, by rw [hfe0]; simp⟩
+  · exact fresh_key hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [e17]; exact (base0 hA hA0).1) rfl rfl
+      rfl ht rfl le_rfl hu h30 (by simp only [Step.blk, hsz]; omega) le_rfl
+  · refine key_alias ?_
+    have h3 : (kn.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[3]? =
+        some (gOf σ (A.envAt k g st.data) 30, 24) := by
+      show (kn.regions _)[3]? = _
+      rw [Cut.regions_get]; rfl
+    have h31 : gOf σ (A.envAt k g st.data) 31 = BitVec.ofNat 64 (3 * s.idx) :=
+      BitVec.eq_of_toNat_eq (by rw [e31, h24n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
+    rw [Env.base_eq h3, h30]
+    unfold keyAt
+    rw [eval_mkAdd64, eval_mkBin]
+    simp only [Sym.eval, DyingNext.envAt_vars, h31, mul_eq, e25, h25]
+    exact (key_off s.addr s.idx).symm
 
 /-! ### After an entry's key: one entry fewer left -/
 

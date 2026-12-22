@@ -126,10 +126,10 @@ buffer's, `addq $8, %rax` then `8(%rax)`). -/
 def keyAl (node : Sym) : List (Sym × Nat × Int) :=
   [(keyAt node, 3, -8), (.bin .add .W64 (.lit 8) (keyAt node), 3, 0)]
 
-/-- The key region's base at an edge into `kl`, the entry at index `x` of the leaf (region 2):
-`8 + (leaf + 3 · x · 8)`. -/
-def keyNext (x : Sym) : Sym :=
-  .bin .add .W64 (.lit 8) (.bin .add .W64 (.ptr 2 0)
+/-- The key region's base at an edge into `kl` or `kn`, the entry at index `x` of `node`:
+`8 + (node + 3 · x · 8)`. -/
+def keyNext (node x : Sym) : Sym :=
+  .bin .add .W64 (.lit 8) (.bin .add .W64 node
     (.bin .mul .W64 (.bin .add .W64 x (.bin .mul .W64 x (.lit 2))) (.lit 8)))
 
 /-- An entry's key in a leaf (19, region 2; the key region 3), its index (24) and the next (28). -/

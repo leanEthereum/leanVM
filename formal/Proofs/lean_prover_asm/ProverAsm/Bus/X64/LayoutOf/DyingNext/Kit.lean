@@ -209,6 +209,28 @@ theorem cond_zero [Kraken.Labels] (env : Env) (j : Nat) :
   · rw [decide_eq_false h, beq_eq_false_iff_ne]
     exact fun he => h (by rw [he]; rfl)
 
+/-- The equality test of the step loop: `incq %r8; cmpq %r8, %rdx`. -/
+theorem cond_succ [Kraken.Labels] (env : Env) (h : (env.vars 27).toNat + 1 < 2 ^ 64) :
+    (SBool.cmp .eq .W64 (.var 28) (.bin .add .W64 (.var 27) (.lit 1))).eval env =
+      decide ((env.vars 28).toNat = (env.vars 27).toNat + 1) := by
+  simp only [SBool.eval, Sym.eval, cmp_eq]
+  have e := add_one (x := env.vars 27) h
+  by_cases hq : (env.vars 28).toNat = (env.vars 27).toNat + 1
+  · rw [decide_eq_true hq, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by rw [e, hq])
+  · rw [decide_eq_false hq, beq_eq_false_iff_ne]
+    exact fun he => hq (by rw [he, e])
+
+/-- The loop by 8's test: `addq $-8; jne`. -/
+theorem cond_sub8 [Kraken.Labels] (env : Env) (h : 8 ≤ (env.vars 29).toNat) :
+    (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551608) (.var 29)) (.lit 0)).eval env =
+      decide ((env.vars 29).toNat - 8 = 0) := by
+  simp only [SBool.eval, Sym.eval, cmp_eq]
+  have e := add_neg8 (x := env.vars 29) h
+  by_cases hq : (env.vars 29).toNat - 8 = 0
+  · rw [decide_eq_true hq, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by rw [e, hq]; rfl)
+  · rw [decide_eq_false hq, beq_eq_false_iff_ne]
+    exact fun he => hq (by rw [← e, he]; rfl)
+
 section
 variable [Kraken.Labels] {env : Env} {x : Sym}
 
