@@ -45,7 +45,7 @@ writes. -/
 def LabsOk (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData) (labs : List (BitVec 64 × Nat)) :
     Prop :=
   ∀ x ∈ labs, NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧ Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
-    ∀ q ∈ outs, Apart x.1 x.2 q.1 q.2
+    ∀ q ∈ outs, 0 < q.2 → Apart x.1 x.2 q.1 q.2
 
 /-- A byte of a region of kind `k`. -/
 def KB (S : Nat) (inp : BitVec 64 → Prop) (outs labs : List (BitVec 64 × Nat)) (m0 : MachineData) :
@@ -113,7 +113,7 @@ theorem kb_disj (h : TaskPre S inp P outs m0) (hL : LabsOk S outs m0 labs) (hS :
       rcases hb with hb | ⟨x, hx, hx1, hx2⟩
       · exact (TaskPre.inp_off h hS hb).2.2 ⟨q, hqm, (inRange_iff (h.2.2.2.2.2.2.1 q hqm).2.1).mpr
           ⟨hq1, hq2⟩⟩
-      · have := (hL x hx).2.2.2 q hqm
+      · have := (hL x hx).2.2.2 q hqm (by omega)
         unfold Apart at this
         omega
   have outOut : ∀ {j j'}, j ≠ j' → KB S inp outs labs m0 (.out j) a → KB S inp outs labs m0 (.out j') a →

@@ -22,7 +22,8 @@ code `ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0.code`:
 
 Ghosts: 0 to 16 the entry's registers and return address, 17 the frame, 18 to 21 the label regions,
 22, 23 the local area and the return slot, 24 to 31 the environment's objects; 32 the task's last
-pair (`stop`), 33 its rows' end (`endRow`), the loops' from 34.
+pair (`stop`), 33 its rows' end (`endRow`), 60 the address of the rows' word (region 10's base), the
+loops' from 34; the first search's runs' count 61 and buffer 62.
 -/
 
 namespace ProverAsm.Bus.X64.Fams
@@ -115,28 +116,31 @@ def row0 : Sym := .bin .shl .W64 (.var 3) (.lit 5)
 /-- `first` (`16 · index`). -/
 def first : Sym := .bin .shl .W64 (.var 3) (.lit 4)
 
-/-- The task's words from the first search on: the last pair at 32 (ghost 32), the rows' `Vec` at
-248. -/
-def taskW : List Write := [⟨7, 32, 8, .var 32⟩, ⟨7, 248, 8, .ptr 10 0⟩]
+/-- The task's words from the first search on: the last pair at 32 (ghost 32), the address of the
+rows' word at 248 (ghost 60, region 10's base). -/
+def taskW : List Write := [⟨7, 32, 8, .var 32⟩, ⟨7, 248, 8, .var 60⟩]
 
-/-- The first search's registers: RBP `2 · first`, R9 `first`, R10 the runs, R12 the rows' end
-(ghost 33), RAX the runs' buffer. -/
+/-- The address at 248 is region 10's. -/
+def taskAl : List (Sym × Nat × Int) := [(.var 60, 10, 0)]
+
+/-- The first search's registers: RBP `2 · first`, R9 `first`, R10 the runs' count (ghost 61), R12
+the rows' end (ghost 33), RAX the runs' buffer (62). -/
 def s1Regs : List (Reg64 × Sym) :=
-  [(.rbp, row0), (.r9, first), (.r10, .load 11 16 8), (.r12, .var 33), (.rax, .load 11 8 8)]
+  [(.rbp, row0), (.r9, first), (.r10, .var 61), (.r12, .var 33), (.rax, .var 62)]
 
 /-- The first search's probe (directive 70): RDX the base (ghost 34), RSI the half (35), RDI the
-middle (36), RCX the size (37), R8 `16 mid` (38); the run probed (region 17, 16 bytes). -/
+middle (36), RCX the size (37), R8 `16 mid` (38); the run probed (region 17, 16 bytes, ghost 39). -/
 def p1 : Cut2 :=
   mk 70 [(39, 16)] (s1Regs ++ [(.rdx, .var 34), (.rsi, .var 35), (.rdi, .var 36), (.rcx, .var 37),
-    (.r8, .var 38)]) taskW [(.bin .add .W64 (.load 11 8 8) (.var 38), 17, 0)] (loc := 3784)
+    (.r8, .var 38)]) taskW (taskAl ++ [(.bin .add .W64 (.var 62) (.var 38), 17, 0)]) (loc := 3784)
 
 /-- The first search's last probe (directive 78): RDI the base (ghost 36), RCX `16 base` (38). -/
 def f1 : Cut2 :=
   mk 78 [(39, 16)] (s1Regs ++ [(.rdi, .var 36), (.rcx, .var 38)]) taskW
-    [(.bin .add .W64 (.load 11 8 8) (.var 38), 17, 0)] (loc := 3784)
+    (taskAl ++ [(.bin .add .W64 (.var 62) (.var 38), 17, 0)]) (loc := 3784)
 
 /-- The first search's end (directive 80): RDI the run's index (ghost 36). -/
-def e1 : Cut2 := mk 80 [] (s1Regs ++ [(.rdi, .var 36)]) taskW (loc := 3784)
+def e1 : Cut2 := mk 80 [] (s1Regs ++ [(.rdi, .var 36)]) taskW taskAl (loc := 3784)
 
 /-! ## The fold: the task's rows, run by run, into the stage -/
 
@@ -160,20 +164,20 @@ def foldRegs : List (Reg64 × Sym) :=
 /-- The fold's head (directive 117): RCX the row (ghost 40), RDX whether the run is taken (41), RBP
 `2 · first`, R12 the rows' end. -/
 def h : Cut2 :=
-  mk 117 [] (foldRegs ++ [(.rcx, .var 40), (.rdx, .var 41), (.rbp, row0), (.r12, .var 33)]) foldW []
+  mk 117 [] (foldRegs ++ [(.rcx, .var 40), (.rdx, .var 41), (.rbp, row0), (.r12, .var 33)]) foldW taskAl
     [] tblV
 
 /-- The run read (directive 132): RAX the row (ghost 40), SIL set (RSI ghost 48); the run (region
 17, 16 bytes, at R13). -/
 def rr : Cut2 :=
   mk 132 [(42, 16)] (foldRegs.map (fun q => if q.1 == .r13 then (.r13, .ptr 17 0) else q) ++
-    [(.rax, .var 40), (.rsi, .var 48), (.rbp, row0), (.r12, .var 33)]) foldW [] [] tblV
+    [(.rax, .var 40), (.rsi, .var 48), (.rbp, row0), (.r12, .var 33)]) foldW taskAl [] tblV
 
 /-- The identity's rows (directive 174): RAX `96 ·` the row (ghost 49), RDX `96 ·` the segment's end
 (50), RCX the segment's end (51); the row's element (region 17, 24 bytes, at RBX + RAX, written). -/
 def on : Cut2 :=
   mk 174 [(52, 24)] (foldRegs ++ [(.rax, .var 49), (.rdx, .var 50), (.rcx, .var 51)])
-    (foldW ++ [⟨7, 352, 8, .var 48⟩]) [(.bin .add .W64 (.var 44) (.var 49), 17, 0)] [17] tblV
+    (foldW ++ [⟨7, 352, 8, .var 48⟩]) (taskAl ++ [(.bin .add .W64 (.var 44) (.var 49), 17, 0)]) [17] tblV
 
 /-- The folded rows (directive 211): RSI the rows left (ghost 53), RAX `8 ·` the row (54), R14
 `192 ·` the row `+ 96` (55), RBP the output `+ 64` (56), R8 the row's right half (57), RCX the
@@ -184,6 +188,6 @@ def fo : Cut2 :=
     (foldRegs ++ [(.rsi, .var 53), (.rax, .var 54), (.r14, .var 55), (.rbp, .var 56), (.r8, .var 57),
       (.rcx, .var 51), (.rdx, .load 12 8 8), (.r9, .load 12 16 8)])
     (foldW ++ [⟨7, 352, 8, .var 48⟩])
-    [(.var 56, 17, 64), (.bin .add .W64 (.load 12 8 8) (.var 55), 18, 96), (.var 57, 19, 0)] [17] tblV
+    (taskAl ++ [(.var 56, 17, 64), (.bin .add .W64 (.load 12 8 8) (.var 55), 18, 96), (.var 57, 19, 0)]) [17] tblV
 
 def cuts : List Nat := [8, 70, 78, 80, 117, 132, 174, 211]
