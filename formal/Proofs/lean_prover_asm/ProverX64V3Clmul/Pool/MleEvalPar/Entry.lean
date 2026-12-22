@@ -129,7 +129,6 @@ theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineDat
   simp only [beq_iff_eq] at this
   exact hregs r _ this
 
-end
 
 section
 variable [Kraken.Labels] {S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState}
@@ -550,6 +549,8 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       rw [h] at this
       exact absurd this (by decide)
     · exact h.elim
+
+end
 
 end
 
