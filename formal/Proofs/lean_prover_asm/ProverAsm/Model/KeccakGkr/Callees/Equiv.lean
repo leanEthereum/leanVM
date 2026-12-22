@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Callees.Model
-public import ProverAsm.Model.KeccakGkr.Callees.BucketSums
+public import ProverAsm.Model.KeccakGkr.Callees.BasisNew
 public import ProverAsm.Model.KeccakGkr.Layer.Equiv
 
 /-!
@@ -11,9 +11,10 @@ A row on words stands for a row of `E` (`Rep`) when its words are `u64`s and its
 `s`, are the row's. Every pass, fold and table write keeps it (`passW_values`, `passW_table`,
 `rep_foldWriteW`, `rep_tableWriteW`), since the kernels read at `s` are the model's callees
 (`Callees.Basic`); so the tail on words makes the model's moves (`tailRoundsW_eq`), and so does
-`prove_layer` on words (`packPhaseW_eq`). With `proveLayer_eq`, `prove_layer` on words is the
-statement's `layerProve` (`proveLayerW_eq`), given that `PowerBasis::new` succeeds at every layer
-point (`prove_layer`'s `expect`).
+`prove_layer` on words (`packPhaseW_eq`); its products by digit buckets are the model's
+(`packProductsW_eq`). With `proveLayer_eq`, `prove_layer` on words is the statement's
+`layerProve` (`proveLayerW_eq`): `PowerBasis::new` succeeds at every layer point
+(`layerPointsHaveBasis`), so `prove_layer`'s `expect` never fails.
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Callees
@@ -398,24 +399,6 @@ theorem packPhaseW_eq {s : E} (h : PowerBasis.new (toF s) = some (basisAt s)) (W
   exact congrArg (fun row ↦ Script.ret (ts.point, row))
     (congrArg Array.ofFn (funext fun j ↦ (hr.src 0).get j.val j.isLt))
 
-/-- **Every layer point has a power basis**: `PowerBasis::new` succeeds at `keccakLayerPoint t` for
-every challenge `t`, which `prove_layer`'s `expect` (`prover.rs:778`) asserts.
-
-Not proved here. The argument (`verifier/src/keccak.rs`, `layer_point`):
-1. `PowerBasis::new(s)` eliminates on the limbs of `1, s, …, s^191`, and it finds a pivot in every
-   row iff those 192 elements are independent over `GF(2)`, i.e. iff `s` generates `E = GF(2^192)`
-   over `GF(2)`. Only the converse, `toPoly_eval`, is proved (`Clmul.PowerBasis`).
-2. `s` generates `E` iff it lies in no maximal proper subfield, `K = GF(2^64)` or `GF(2^96)`.
-3. With `Tr` the absolute trace, `Tr(y·s) = Tr(t^2 + t + x^61) = Tr(x^61) = 1`, as `Tr(t^2) = Tr(t)`,
-   `y·yInv = 1`, and `x^61` has trace one.
-4. For `u` in `K`, `Tr(y·u) = Tr_K(u·(y + y^(2^64) + y^(2^128))) = 0`; for `u` in `GF(2^96)`,
-   `Tr(y·u) = Tr_96(u·(y + y^(2^96))) = 0`. Those two sums are zero (the test
-   `the_point_constants_have_their_traces`). So `s` is in neither subfield.
-
-Points 3 and 4 are finite checks on constants plus the trace's Frobenius invariance; points 1 and 2
-need the completeness of the elimination and the subfields of `GF(2^192)`. -/
-def LayerPointsHaveBasis : Prop := ∀ t, (PowerBasis.new (toF (keccakLayerPoint t))).isSome
-
 /-- `PowerBasis::new` succeeds at `s` with `basisAt s`. -/
 theorem basisAt_spec {s : E} (h : (PowerBasis.new (toF s)).isSome) :
     PowerBasis.new (toF s) = some (basisAt s) := by
@@ -426,14 +409,13 @@ theorem basisAt_spec {s : E} (h : (PowerBasis.new (toF s)).isSome) :
 
 /-- **`prove_layer` on words is `layerProve`**: its moves and its claim are the statement's, when
 the witness's blocks are `u64` words holding the statement's masks, the claim has its `1600`
-position weights, the scratch's padding rows are `u64` words, and `PowerBasis::new` succeeds at
-every layer point. -/
+position weights, and the scratch's padding rows are `u64` words. `PowerBasis::new` succeeds at
+every layer point (`layerPointsHaveBasis`). -/
 theorem proveLayerW_eq {W : LayerWitness} {padsIn : Array WRow} {step P d : ℕ} {col : ℕ → K}
     (hP : 5 ≤ P) (h : BlocksHold W step P (layerMasks col P (11 - d))) (claim : KeccakClaim)
     (hlen : claim.point.length = P + 1) (hw : 1600 ≤ claim.weights.length)
     (hW : ∀ r g k, W.layer r g k < 2 ^ 64)
-    (hpads : ∀ i, Words (3 * keccakBits) (padsIn.getD i zeroRow))
-    (hbasis : LayerPointsHaveBasis) :
+    (hpads : ∀ i, Words (3 * keccakBits) (padsIn.getD i zeroRow)) :
     proveLayerW W padsIn step claim = layerProve col P d claim := by
   unfold proveLayerW layerProve
   dsimp only
@@ -443,8 +425,8 @@ theorem proveLayerW_eq {W : LayerWitness} {padsIn : Array WRow} {step P d : ℕ}
   simp only [Script.ret_bind]
   have hp := Layer.packPhaseCorrect (padsIn := readPads (keccakLayerPoint t) padsIn) hP h claim hlen t
   rw [Layer.productCoeffs_eq hP h claim hlen] at hp
-  rw [packPhaseW_eq (basisAt_spec (hbasis t)) W hpads step claim hw hW, hp, Layer.packRoundsSpec,
-    Script.bind_assoc]
+  rw [packPhaseW_eq (basisAt_spec (layerPointsHaveBasis t)) W hpads step claim hw hW, hp,
+    Layer.packRoundsSpec, Script.bind_assoc]
   refine Script.bind_congr fun pk _ ↦ ?_
   rw [Script.ret_bind]
   dsimp only
