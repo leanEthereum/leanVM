@@ -220,7 +220,7 @@ def ents : List Ent := [
   (off nttP 24, 8, w 1), (off (off nttP 24) 8, 8, w nttTb.toNat), (off (off nttP 24) 16, 8, w 1),
   (nttEv, 8, (nttEvals 1).flatMap K.toBytes), (nttTb, 6144, (nttTables 1).flatMap K.toBytes),
   -- The scratch's cell.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, z 8),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
   -- `twiddle`'s stack.
   (rspTw - BitVec.ofNat 64 twiddleStack, 32, z 32),
   -- `run_layers`: its stack (`num_ntts = 1`, `first = outer = sub = 0`, no `live`) and its buffer.
@@ -249,7 +249,7 @@ def lay : List (BitVec 64 × Nat) := [
   (0x5000, 24), (0x6000, 8),
   (nttP, 8), (off nttP 8, 8), (off nttP 16, 8), (off nttP 24, 8), (off (off nttP 24) 8, 8),
   (off (off nttP 24) 16, 8), (nttEv, 8), (nttTb, 6144),
-  (sc, 8), (off sc 8, 8), (off sc 16, 8), (off sc 24, 8), (off sc 32, 8),
+  (sc, 8), (off sc 8, 8), (off sc 16, 8), (off sc 24, 8), (off sc 32, 1),
   (rspTw - BitVec.ofNat 64 twiddleStack, 32),
   (rspRl, 56), (0x20000, 16),
   (rspTr, 16), (0x36000, 48), (0x30000, 8), (off 0x30000 8, 8), (off 0x30000 16, 8), (off 0x30000 24, 8),
@@ -371,7 +371,7 @@ theorem nttRegions_eq : nttRegions nttP nttEv nttTb 1 = [(nttP, 48), (nttEv, 8),
 theorem scratchAt_dm : ScratchAt dm sc line :=
   ⟨usizeAt_of (hold 16 (by decide)) (by decide), usizeAt_of (hold 17 (by decide)) (by decide),
     usizeAt_of (hold 18 (by decide)) (by decide), ⟨0, usizeAt_of (hold 19 (by decide)) (by decide), le_refl _⟩,
-    mapped_of (hold 20 (by decide)) 1 (by decide), by decide, noWrap_of (by decide),
+    ⟨0, hold 20 (by decide), Or.inl rfl⟩, by decide, noWrap_of (by decide),
     fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
 
 theorem scratchPre (rs : List (BitVec 64 × Nat))
@@ -420,8 +420,8 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
 
 /-! ## `transform`, with a sink -/
 
-/-- A sink that changes nothing. -/
-def sinkJob : SinkJob := ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ d ↦ d, Eq⟩
+/-- A sink that changes nothing and takes every block. -/
+def sinkJob : SinkJob := ⟨fun _ ↦ True, fun _ _ ↦ False, fun _ _ _ _ ↦ True, fun _ _ d ↦ d, Eq⟩
 
 theorem claimEff_id (c : Claim) (d : DataMem) : claimEff (fun _ d ↦ d) c d = d := by
   unfold claimEff
@@ -429,16 +429,19 @@ theorem claimEff_id (c : Claim) (d : DataMem) : claimEff (fun _ d ↦ d) c d = d
   | nil => rfl
   | cons _ _ ih => exact ih d
 
-theorem sinkJob_steps : sinkJob.Steps := fun _ _ _ h ↦ ⟨h, fun _ h ↦ h, fun _ _ h ↦ h⟩
+theorem sinkJob_steps : sinkJob.Steps :=
+  fun _ _ _ h ↦ ⟨h, fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ _ _ h ↦ h⟩
 
 /-- The sink's calls are admissible: race-free, writing nothing. -/
-theorem sinkAdmissible (T : Nat) (cell : BitVec 64) (rs : List (BitVec 64 × Nat)) :
-    SinkAdmissible T cell (fun _ d ↦ d) Eq sinkJob.Start rs := by
+theorem sinkAdmissible (T : Nat) (cell : BitVec 64) (Pre : DataMem → Prop) (J : BitVec 64 → Prop)
+    (rs : List (BitVec 64 × Nat)) :
+    SinkAdmissible T cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p _ ↦ by rw [claimEff_id], fun _ _ _ _ p h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ h ↦ h.elim, Or.inl ⟨fun _ ↦ False, fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun c c' _ d ↦ ?_⟩⟩
+    fun _ _ _ _ _ ↦ trivial, fun _ _ h ↦ h.elim,
+    Or.inl ⟨fun _ ↦ False, fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun c c' _ d ↦ ?_⟩⟩
   simp only [claimEff_id]
 
 def sTr : MachineData :=
@@ -457,9 +460,10 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
   exact ⟨rfl, rfl⟩
 
 /-- **`transform`'s preconditions hold, with a sink.** -/
-theorem transform_pre : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line aTr sinkJob sTr := by
+theorem transform_pre :
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line aTr sinkJob (fun _ ↦ False) sTr := by
   refine ⟨rtPre _ (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ h ↦ h⟩, nttEv, nttTb, nttAt_dm, rfl,
+    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ _ _ ↦ trivial, nttEv, nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
       usizeAt_of (hold 28 (by decide)) (by decide), usizeAt_of (hold 29 (by decide)) (by decide),
       mapped_of (hold 30 (by decide)) 1 (by decide), noWrap_of (by decide), by decide,
@@ -471,7 +475,7 @@ theorem transform_pre : TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line aTr 
     mapped_at (hold 24 (by decide)) 8 8 (by decide),
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
-    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, fun k ↦ sinkAdmissible 1 0x6000 _⟩
+    mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, fun _ _ ↦ sinkAdmissible 1 0x6000 _ _ _⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
 
@@ -520,7 +524,7 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line 1 1 1 laneRo (
 /-- The fragment's arguments and result at fixed addresses, no frame, no live register. -/
 def locC : CommitLoc :=
   ⟨fun _ ↦ 0x50000, fun _ ↦ 2, fun _ ↦ 7, fun _ ↦ 1, fun _ ↦ 0x51000, fun _ ↦ 0x52000, fun _ ↦ 0x53000,
-    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], []⟩
+    fun _ ↦ 0x54000, fun _ ↦ 0x55000, fun _ ↦ [], [], fun _ ↦ []⟩
 
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
