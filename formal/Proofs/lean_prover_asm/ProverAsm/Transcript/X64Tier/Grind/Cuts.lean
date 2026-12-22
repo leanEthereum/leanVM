@@ -34,7 +34,7 @@ The cuts:
 - `win` (90): RAX the windows left (ghost 32), R15 the window's first batch (ghost 33), R14
   `IN_TASK`; `IN_TASK` clear (else `panic_fmt`), set; `TOPOLOGY`'s `Once` word `0` (else its
   initialization, infeasible); fewer than two threads to the scan (`scan`, 117), else to the
-  dispatch (153), whose block `DispatchSpec` states;
+  dispatch (`disp`, 153), whose block `DispatchSpec` states;
 - `scan` (117): RCX the task (ghost 36), `best` still `usize::MAX`; past the window or at `best` to the join (259), else
   `first_nonce` (`afterScan`, 140); a hit takes the task into `best` by `fetch_min` and joins;
 - `joinW` (259): `IN_TASK` cleared; no hit to the next window (or the return with `1` after the
@@ -170,6 +170,17 @@ def scan : Cut2 where
   regs := setRegsW [(.rcx, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144), (.r15, .var 33),
     (.r14, .ptr 3 0), (.rbp, .lit 9223372036854775808)]
   ret := 140
+
+/-- The window's dispatch (153), with two threads or more: `best` still `usize::MAX`, `IN_TASK` set;
+`DispatchSpec` takes it to the join (259). -/
+def disp : Cut2 where
+  i := 153
+  rs := rsW
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
+  words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨3, 0, 1, .lit 1⟩]
+  regs := setRegsW [(.r15, .var 33), (.r14, .ptr 3 0), (.rbp, .lit 9223372036854775808)]
 
 /-- After the scan's `first_nonce` (140): RAX its tag (ghost 37), R12 the task. -/
 def afterScan : Cut2 where

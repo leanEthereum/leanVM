@@ -610,7 +610,7 @@ theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) :
-    ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell { c.sc with lines := lines' } d.dmem q := by
+    ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
   refine ⟨fun ho => ?_, fun hr => ?_⟩
   · rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
     · exact he.scrRet q hq h
@@ -631,18 +631,21 @@ theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
 
 end
 
-/-- **At the window head**, `n` windows searched: the state as at the entry, the direction flag
-clear, the template at the frame's offset 424 and the nonce's lane, `IN_TASK` (region 3, ghost 34)
-clear, `1024 - n` windows left (ghost 32), the window's first batch `512 n` (ghost 33), no batch
-before it hit, and the runtime and the pool after calls that dispatch. -/
-def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+/-- **In window `n`**: the state as at the entry, the direction flag clear, the template at the
+frame's offset 424 and the nonce's lane, `IN_TASK` region 3 (ghost 34), `1024 - n` windows left
+(ghost 32), the window's first batch `512 n` (ghost 33), no batch before it hit, and the runtime
+and the pool after calls that dispatch. -/
+def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
-    (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ WordAt d.dmem c.it 1 0 ∧
-    n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
+    (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
     ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+
+/-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
+def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Pl c n g d ∧ WordAt d.dmem c.it 1 0
 
 /-- The window loop's ghosts from `afterTls`: `1024` windows, the first batch `0`, `IN_TASK`. -/
 abbrev σWin : List (Nat × Sym) :=
@@ -747,7 +750,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
           rw [hg' 18 (by decide) (by decide) (by decide),
             (Env.base_eq (env := afterTls.envAt k g st.data) (r := 2) rfl).symm.trans
               (hA.m.labels topologyLabel 2 rfl)]
-          exact hnot (by decide) he.itTopo
+          exact hnot (by decide) fun h => he.itReads (.inr (.inl h))
         | 3, _ => exact absurd rfl hne
         | r2 + 4, hb2 => simp at hb2
       · obtain rfl : i = 0 := by omega
@@ -757,8 +760,8 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
   refine kW _ _ (hA.next (B := win) hm hpc (σ := σWin) (p := 3) (lim := [(0, 64, 72)])
     (by decide +kernel) hfr (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
-      (h.elim id False.elim))) ⟨?_, hm.df.trans hdf, ?_, ?_, h34, ?_, by decide, rfl, rfl,
-      fun b hb => absurd hb (by omega), σ', c.sc.lines, ?_⟩)
+      (h.elim id False.elim))) ⟨⟨?_, hm.df.trans hdf, ?_, ?_, h34, by decide, rfl, rfl,
+      fun b hb => absurd hb (by omega), σ', c.sc.lines, ?_⟩, ?_⟩)
   · rw [hg' 5 (by decide) (by decide) (by decide)]
     refine FsAt.keep hfs hsame fun i hj => ?_
     have := not_inLim hA.wf (r' := 1) (hi := 240) (lim := [(0, 64, 72)]) rfl (by decide)
@@ -773,16 +776,16 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
       (by decide +kernel) (by omega) (by omega)
   · rw [hg' 30 (by decide) (by decide) (by decide)]
     exact hpos
-  · refine he.inTask.of_agree fun i hi => ?_
-    obtain rfl : i = 0 := by omega
-    rw [show c.it + BitVec.ofNat 64 0 = c.it from BitVec.add_zero _, ← hit0]
-    exact hsame _ fun h => hito.1 (hfr0 (hlim h))
   · refine hrt.keep hk1 hsame (fun q h => stk_rt he (hfr0 (hlim h)) hrt ?_) fun l hl i hi h =>
       he.gotOff l hl i hi (hfr0 (hlim h))
     have h' := hlim h
     obtain ⟨j, hj, rfl⟩ := InRange.exists h'
     rw [hg17]
     exact frame_mapped he j hj
+  · refine he.inTask.of_agree fun i hi => ?_
+    obtain rfl : i = 0 := by omega
+    rw [show c.it + BitVec.ofNat 64 0 = c.it from BitVec.add_zero _, ← hit0]
+    exact hsame _ fun h => hito.1 (hfr0 (hlim h))
 
 
 /-- **From the entry to the first window's head**: `entry_join`, `join0_spec`, `tls_win`. -/
