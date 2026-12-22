@@ -1,8 +1,6 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.AddRoot.Tail
--- `retOk` (`Common`), for the kernel to decide.
-import all ProverAsm.Transcript.X64Tier.Common
 public meta import Elf.X64.Sym.Cfg.At
 public meta import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
 public meta import Elf.X64.Sym.WalkCmd
