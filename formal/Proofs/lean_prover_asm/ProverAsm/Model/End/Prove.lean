@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Model.KeccakGkr.Stage.ProveRet
 public import ProverAsm.Model.Orch.PublicInput
+public import ProverAsm.Model.Orch.Shapes
+public import ProverAsm.Model.Orch.Prefix
 
 /-!
 # The prover model computes the specification's prover
@@ -18,8 +20,6 @@ Every hypothesis is open work, a named statement whose docstring names its owner
 * `LayoutFits`: `layout_of`'s stack is at most `2^maxLogStack` words (lane A, `layout_of`);
 * `LaneAStages`: the stages of lane A's components, `Stages`' fields but the shapes and the
   Keccak reduction's (lane A, OrchGlueA);
-* `VerifierShapes`: what the verifier's bus phase and table sumcheck return has the shapes the
-  claims need (OrchModel);
 * `KeccakWitnessEnds`: the witness build's `q_keccak` and the Keccak reduction's data are the
   specification's, the column written by `write_committed` (the witness build's owners);
 * `KeccakCallees`: the orchestration's Keccak callees are the Keccak GKR's models, and
@@ -97,10 +97,9 @@ structure LaneAStages (C : Callees T) (logBytecode : Nat) (program : T.Program) 
       (ringFast point slices).bind fun r ↦
         openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs)
 
-/-- **The verifier's phases return claims of the right shapes** (owner: OrchModel, from
-`verifyBusBalance` and `tableSumcheck`): the bus's claims are on framework columns at points of
-their variables, and the table sumcheck's evaluations are one per table, at its log-height and
-width. -/
+/-- **The verifier's phases return claims of the right shapes**: the bus's claims are on framework
+columns at points of their variables, and the table sumcheck's evaluations are one per table, at
+its log-height and width (`verifierShapes_of`). -/
 structure VerifierShapes (W : LeanVM.Prover.Witness) : Prop where
   busShape : ∀ a, VReturns (verifyBusBalance W.layout) a → ∀ c ∈ a.claims,
     c.column < globalColumnCount ∧ c.point.length = (W.layout.placement c.column).variableCount
@@ -131,6 +130,16 @@ structure KeccakCallees (C : Callees T) (steps : Nat) (col : Array K)
 
 /-! ## The stages -/
 
+/-- **The verifier's shapes on a witness's layout**, from `buildLayout`'s
+(`busShape_of_buildLayout`, `tableShape_of_buildLayout`). -/
+theorem verifierShapes_of {prog : LeanIsaProgram} {input : PublicInput}
+    {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
+    (hW : witness? prog input t = some W) : VerifierShapes W where
+  busShape _ ha := (busShape_of_buildLayout (witness_buildLayout hW) ha).1
+  tableShape _ ha _ _ hev :=
+    tableShape_of_buildLayout (witness_buildLayout hW) (busShape_of_buildLayout
+      (witness_buildLayout hW) ha).2 hev
+
 /-- **The orchestration's stages**, from lane A's, the verifier's shapes and the Keccak GKR
 stage's models. -/
 theorem stages_of (C : Callees T) {logBytecode : Nat} {program : T.Program} {w : Witness T}
@@ -158,7 +167,7 @@ theorem stages_of (C : Callees T) {logBytecode : Nat} {program : T.Program} {w :
 hints and the public input's halves `(word0, word1)` returns a transcript and the run's statistics,
 and `LeanVM.Prover.prove` over any permutation `F` is that transcript run from the sponge's seed,
 given the open work: the executor (`ExecutorEnds`), the stack's bound (`LayoutFits`), lane A's
-stages (`LaneAStages`), the verifier's shapes (`VerifierShapes`), the witness build's Keccak data
+stages (`LaneAStages`), the witness build's Keccak data
 (`KeccakWitnessEnds`) and the Keccak callees (`KeccakCallees`). -/
 theorem modelProve_eq_specProve (C : Callees T) {m : Type → Type} [Monad m]
     (F : KeccakState → m KeccakState) {prog : LeanIsaProgram} {input : PublicInput}
@@ -169,7 +178,7 @@ theorem modelProve_eq_specProve (C : Callees T) {m : Type → Type} [Monad m]
     (hfit : LayoutFits C program exec) {busRel : BusResult → BusProof → Prop}
     (hA : LaneAStages C (C.logBytecode program) program
       (witnessOfRun C program hints (input.word0, input.word1) exec) W ρ busRel)
-    (hV : VerifierShapes W) {steps : Nat} {inputs : Array KeccakState}
+    {steps : Nat} {inputs : Array KeccakState}
     (hK : KeccakWitnessEnds (witnessOfRun C program hints (input.word0, input.word1) exec) W steps
       inputs)
     {fresh : ProverAsm.Model.KeccakGkr.Witness.Buf}
@@ -186,7 +195,7 @@ theorem modelProve_eq_specProve (C : Callees T) {m : Type → Type} [Monad m]
   refine ⟨⟨⟨exec.cycles, w.layout.rows, C.committedSize w, exec.memUsed⟩, ?_⟩, ?_⟩
   · rw [prove_of_executed C hρ hE.runs]
     exact proveExecution_of_fits C hE.constrained hfit
-  · have h := specProve_eq_runScript_upTo C F hW hρ (stages_of C hW hA hV hK hKC)
+  · have h := specProve_eq_runScript_upTo C F hW hρ (stages_of C hW hA (verifierShapes_of hW) hK hKC)
     rw [digestHalves_publicInputDigest] at h
     exact h
 
