@@ -204,22 +204,27 @@ def skipBlock (w : Array E) (s : E) (block : Nat → Nat) (half i : Nat) : E :=
     w.getD j 0 * polyAt embedBits (ext (keccakAlong j 1)) s *
       polyAt embedBits (ext (keccakAlong j 2)) s
 
-/-- `Layer::skip_sums`: the summand at every point of `{0, 1, ∞}^SKIP`, summed over the groups at
-`eq(point[SKIP..], group)`: the packs' own sums `binary` at the binary points, the written
-blocks' mixed sums elsewhere. -/
-def skipSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E)
-    (binary : Array E) : Array E :=
+/-- `Layer::skip_sums`'s mixed points: per mixed point `i`, the written blocks' sums at
+`eq(point[SKIP..], group)`; the padding block's vanish. -/
+def mixedSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E) : Array E :=
   let rounds := W.rounds step
   let groups := eqTable (claim.point.drop skipVars)
   let nb := W.shape.nBlocks
   let w := claim.weights.toArray
-  let mixed : Array E := Array.ofFn (n := mixedCount) fun i ↦
+  Array.ofFn (n := mixedCount) fun i ↦
     sumTasks (rounds.length * W.written) fun task ↦
       let segment := task / W.written
       let g := task % W.written
       let row := g + nb * segment
       let block := W.layer (rounds.getD segment 0) g
       sumRange 2 fun half ↦ skipBlock w s block half i.val * groups.getD (2 * row + half) 0
+
+/-- `Layer::skip_sums`: the summand at every point of `{0, 1, ∞}^SKIP`, summed over the groups at
+`eq(point[SKIP..], group)`: the packs' own sums `binary` at the binary points, the mixed sums
+elsewhere. -/
+def skipSums (W : LayerWitness) (step : Nat) (claim : KeccakClaim) (s : E)
+    (binary : Array E) : Array E :=
+  let mixed := mixedSums W step claim s
   let fromMixed := (List.range mixedCount).foldl
     (fun (acc : Array E) i ↦ acc.setIfInBounds (mixedPoints.getD i 0) (mixed.getD i 0))
     (Array.replicate ternaryPoints 0)
@@ -546,42 +551,55 @@ def linearTranspose (w : Array E) : List E :=
 
 /-! ## `prove_layer` -/
 
-/-- **`prove_layer`**: the product polynomial, `s`, the bit-level rounds on ternary sums, the
-rounds on the table in the power basis of `s`, the position rounds, `t`, `β` and the next
-claim. `padsIn` is the scratch's padding rows from the layer before, which a layer without a
-padding block never reads. -/
+/-- The binary points' sums of the bit-level rounds: pack `q`'s product polynomial at `s`, over
+both groups of the block at `eq(point[SKIP], ·)`. -/
+def binarySums (claim : KeccakClaim) (perPack : Array (Array E)) (s : E) : Array E :=
+  let half := claim.point.getD skipVars 0
+  Array.ofFn (n := groupPacks) fun q ↦
+    (1 + half) * polyEval (perPack.getD q.val #[]).toList s +
+      half * polyEval (perPack.getD (groupPacks + q.val) #[]).toList s
+
+/-- `prove_layer`'s rounds over the packs and segments, from `s` and the claim's value at `s`:
+the bit-level rounds on ternary sums, then the rounds on the table in the power basis of `s`. It
+returns the challenges and the table's last row. -/
+def packPhase (W : LayerWitness) (padsIn : Array Row) (step : Nat) (claim : KeccakClaim)
+    (perPack : Array (Array E)) (s value : E) : Script (List E × Row) :=
+  let rounds := W.rounds step
+  let sums := skipSums W step claim s (binarySums claim perPack s)
+  (skipRounds claim.point (List.range skipVars) (sums, value, [])).bind fun (_, value, point) ↦
+  let rd : RoundData := ⟨claim.weights.toArray, sumE (muAt s)⟩
+  let layout : Rows := ⟨2 * W.shape.nBlocks, 2 * W.written, 2 ^ W.shape.segLog⟩
+  let tb := tablePass W rounds rd s point (claim.point.drop (skipVars + 1)) layout padsIn
+  (tailRounds rd tb.2.1 (claim.point.drop skipVars)
+      ⟨tb.2.2.1, tb.2.2.2, value, point, [], layout, tb.1⟩).bind fun st ↦
+  Script.ret (st.point, st.src.getD 0 #[])
+
+/-- `prove_layer`'s position rounds from the table's last row `row`, then `t`, `β` and the next
+claim. -/
+def finishLayer (claim : KeccakClaim) (s : E) (point : List E) (row : Row) : Script KeccakClaim :=
+  let tables : Array LocalEntry := Array.ofFn (n := keccakBits) fun j ↦
+    ⟨claim.weights.getD j.val 0, row.getD j.val 0, row.getD (keccakAlong j.val 1) 0,
+      row.getD (keccakAlong j.val 2) 0⟩
+  (localRounds (sumE (muAt s)) keccakLocalBits tables []).bind fun (tables, localPt) ↦
+  let e := tables.getD 0 ⟨0, 0, 0, 0⟩
+  (Script.sendList [e.t0, e.t1, e.t2]).bind fun _ ↦
+  Script.sampleE.bind fun beta ↦
+  Script.ret ⟨e.t0 + beta * (e.t1 + beta * e.t2), muAt s, point,
+    linearTranspose (chiWeights (eqTable localPt) beta)⟩
+
+/-- **`prove_layer`**: the product polynomial, `s`, the rounds over the packs and segments
+(`packPhase`), the position rounds, `t`, `β` and the next claim (`finishLayer`). `padsIn` is the
+scratch's padding rows from the layer before, which a layer without a padding block never
+reads. -/
 def proveLayer (W : LayerWitness) (padsIn : Array Row) (step : Nat) (claim : KeccakClaim) :
     Script KeccakClaim :=
-  let rounds := W.rounds step
   let perPack := packProducts W step claim
   let product := productCoeffs claim perPack
   (Script.sendList product).bind fun _ ↦
   Script.sampleE.bind fun t ↦
   let s := keccakLayerPoint t
-  let kappa := sumE (muAt s)
-  let value := polyEval product s
-  let half := claim.point.getD skipVars 0
-  let binary : Array E := Array.ofFn (n := groupPacks) fun q ↦
-    (1 + half) * polyEval (perPack.getD q.val #[]).toList s +
-      half * polyEval (perPack.getD (groupPacks + q.val) #[]).toList s
-  let sums := skipSums W step claim s binary
-  (skipRounds claim.point (List.range skipVars) (sums, value, [])).bind fun (_, value, point) ↦
-  let rd : RoundData := ⟨claim.weights.toArray, kappa⟩
-  let layout : Rows := ⟨2 * W.shape.nBlocks, 2 * W.written, 2 ^ W.shape.segLog⟩
-  let tb := tablePass W rounds rd s point (claim.point.drop (skipVars + 1)) layout padsIn
-  let pads := tb.2.1
-  (tailRounds rd pads (claim.point.drop skipVars)
-      ⟨tb.2.2.1, tb.2.2.2, value, point, [], layout, tb.1⟩).bind fun st ↦
-  let row := st.src.getD 0 #[]
-  let tables : Array LocalEntry := Array.ofFn (n := keccakBits) fun j ↦
-    ⟨claim.weights.getD j.val 0, row.getD j.val 0, row.getD (keccakAlong j.val 1) 0,
-      row.getD (keccakAlong j.val 2) 0⟩
-  (localRounds kappa keccakLocalBits tables []).bind fun (tables, localPt) ↦
-  let e := tables.getD 0 ⟨0, 0, 0, 0⟩
-  (Script.sendList [e.t0, e.t1, e.t2]).bind fun _ ↦
-  Script.sampleE.bind fun beta ↦
-  Script.ret ⟨e.t0 + beta * (e.t1 + beta * e.t2), muAt s, st.point,
-    linearTranspose (chiWeights (eqTable localPt) beta)⟩
+  (packPhase W padsIn step claim perPack s (polyEval product s)).bind fun (point, row) ↦
+  finishLayer claim s point row
 
 end
 

@@ -26,6 +26,8 @@ defaultTargets = [
   "ProverAsmModelOrch",
   "ProverAsmModelTrace",
   "ProverAsmRuntimeSchemas",
+  "ProverAsmScript",
+  "ProverAsmModelKeccakGkrOpen",
 ]
 
 [leanOptions]
@@ -294,3 +296,17 @@ name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.+"]
+
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
+
+# The Keccak GKR prover's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
