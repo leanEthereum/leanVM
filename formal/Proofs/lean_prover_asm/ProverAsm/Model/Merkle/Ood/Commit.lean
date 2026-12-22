@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Merkle.Complete.Finish
 public import ProverAsm.Model.Ntt.Layers
 public import ProverAsm.Model.Transcript.Prover
+public import ProverAsm.Contract.Commit.Layout
 
 /-!
 # The level-0 commitment, as `commit_keeping` makes it
@@ -37,6 +38,7 @@ namespace ProverAsm.Model.Merkle
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open LeanVM.Protocol.KeccakHash ProverAsm.Model.Ntt
+open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
 variable (π : KeccakState → KeccakState)
 
@@ -194,11 +196,6 @@ theorem flatMap_toBytes_replicate_zero (n : Nat) :
   | succ n ih =>
     rw [List.replicate_succ, List.flatMap_cons, ih, Nat.mul_succ, Nat.add_comm, List.replicate_add]
     rfl
-
-theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => rw [List.flatMap_cons, List.length_append, ih, List.length_cons, Nat.mul_succ, Nat.add_comm]; rfl
 
 theorem rowWordsOf_bounds {nLanes : Nat} (h : nLanes ≤ 64) : nLanes ≤ rowWordsOf nLanes ∧ rowWordsOf nLanes ≤ 64 := by
   unfold rowWordsOf

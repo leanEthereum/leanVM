@@ -134,15 +134,13 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
-  · have hnw := hF.2.2.2.2.1
-    have hsh := hF.2.2.2.2.2.1
-    have hd : DispatchShared pool wp T cell m0.dmem p := .inr (.inl (Nat.lt_of_lt_of_le hin (by omega)))
-    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
-    refine ⟨(hsh.2 _ hd).2.1, TopologyAt.mapped hPool.1 i hi, fun hb => (hsh.2 _ hd).1 ?_⟩
-    rw [inRange_iff hlo, hsub] at hb
-    unfold scratchRet
-    rw [inRange_iff (by rw [hsub]; have := hstk.2.1; omega), hsub]
-    omega
+  · -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts off the stack and the runtime
+    have hin' : InRange (addrOf topologyLabel) 20 p := hin
+    have h24 : InRange (addrOf topologyLabel) 24 p := by unfold InRange at hin' ⊢; omega
+    have hsh := hF.sharedApart.2 p (.inr (.inl h24))
+    refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.2.2.2.2.1 hin'
+    exact TopologyAt.mapped hPool.1 i hi
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact got "free" (by simp [runtimeSyms]) hin
   · exact got "memcpy" (by simp [runtimeSyms]) hin

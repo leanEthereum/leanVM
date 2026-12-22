@@ -820,7 +820,7 @@ variable {d : DataMem} (hI : ∀ i (h : i < inEnts.length), HoldsAt d inEnts[i].
 include hI
 
 theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
-  intro i hi
+  refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
   · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide)
@@ -831,7 +831,7 @@ theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
       (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
 
 theorem pullBlocksAt : BlocksAt d pullA (sidesOf Lb).2.1 := by
-  intro i hi
+  refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 3 := hi
   obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
   · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide)
@@ -869,7 +869,7 @@ theorem ownersAtB : OwnersAt d ownA (ownersOfLayout Lb) := by
   · exact ⟨8, (vecAt_of h2 (by decide)).1, fun b hb ↦ absurd hb (Nat.not_lt_zero _)⟩
 
 theorem spansAtB : PairsAt d spanA tableSpans := by
-  intro i hi
+  refine ⟨noWrap_of (by decide), fun i hi ↦ ?_⟩
   have : i < 6 := hi
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   all_goals exact ⟨usizeAt_slice (hI 17 (by decide)) _ _ (by decide +kernel +revert) (by decide +kernel +revert) (by decide +kernel +revert),
@@ -878,7 +878,7 @@ theorem spansAtB : PairsAt d spanA tableSpans := by
 /-- **The inputs in memory**, from the bytes of the regions `inEnts` alone. -/
 theorem inputsAt_of : aB.InputsAt sB d := by
   unfold BalanceArgs.InputsAt
-  refine ⟨pushBlocksAt hI, by decide, pullBlocksAt hI, by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+  refine ⟨pushBlocksAt hI, by decide, pullBlocksAt hI, by decide, ⟨noWrap_of (by decide), fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [stackArg1]; rfl
   · rw [stackArg2]; exact colsAtB hI
@@ -904,7 +904,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   dsimp only
   rw [hps, hrdi]
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
-    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
+    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by unfold LayoutBounded; decide, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
@@ -930,7 +930,8 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     have hm : e ∈ entsE := List.mem_append_right _ (List.mem_append_right _ he)
     refine ⟨regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩, fun h ↦ h, ?_, ?_, ?_⟩
     · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
-    · simp [scratch, InRange]
+    · exact fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) [(rspOf sB - BitVec.ofNat 64 0, 0 + 8)]
+        (by decide) q ⟨_, hr, hq⟩ ⟨_, List.mem_singleton_self _, h⟩
     · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq
 
 end ProverAsm.Witness.BusEntry
