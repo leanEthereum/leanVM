@@ -37,6 +37,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
 open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Commit.X64 (Scratches DispatchMem DispatchRt)
+open ProverX64V3Clmul.Runtime (Statics)
 
 @[expose] public section
 

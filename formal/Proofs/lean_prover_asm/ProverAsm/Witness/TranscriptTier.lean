@@ -800,16 +800,18 @@ theorem poolPre_w {e : UInt64} (he : e.toNat ≤ 1) :
       (poolRegs.all fun f ↦ segsOk [(r.1.toNat, r.2), (f.1.toNat, f.2)]) = true →
       ¬ PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e) q :=
     fun r _ hin h hq ↦ not_inRegions_of r hin poolRegs h (poolMem_of he hq)
-  refine ⟨poolAt he, ?_, fun q hq hs ↦ ?_, off (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange])
+  refine ⟨poolAt he, ?_, fun q hq ↦ ⟨fun hs ↦ ?_, fun hs ↦ ?_⟩, off (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange])
     (by decide +kernel), fun i hi ↦ off (BitVec.ofNat 64 cellA, 8) (by simp only [InRange]; bv_omega)
     (by decide +kernel), fun _ _ h ↦ h, fun l hl i hi hq ↦ ?_, fun i hi _ ↦ ?_⟩
   · unfold Apart; simp only [BitVec.toNat_ofNat, poolA, wpA, poolBytes, workerBytes]; omega
-  · unfold Statics at hs
-    rw [topo_eq, pool_eq, gpc_eq] at hs
+  · unfold DispatchStatics at hs
+    rw [topo_eq, pool_eq] at hs
     rcases hs with hs | hs | hs
-    · exact off (0x1600#64, topoBytes) hs (by decide +kernel) hq
-    · exact off (0x1780#64, poolStaticBytes) hs (by decide +kernel) hq
-    · exact off (0x1700#64, 8) hs (by decide +kernel) hq
+    · exact off (0x1600#64, 24) hs (by decide +kernel) hq
+    · exact off (0x1780#64, 16) hs (by decide +kernel) hq
+    · exact off (BitVec.ofNat 64 cellA, 8) hs (by decide +kernel) hq
+  · rw [gpc_eq] at hs
+    exact off (0x1700#64, 8) hs (by decide +kernel) hq
   · obtain ⟨r, hr, hin⟩ := poolMem_of he hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
