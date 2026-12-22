@@ -313,6 +313,48 @@ theorem ppReachVal_at :
 
 end ReachVal
 
+section ReachBody
+
+variable {c w q x : ℕ} {leaf rec prev links xi tabs cap flags wins pwins : E} {px : ℕ}
+  {run : ℕ → E} {top : Digest320}
+
+/-- **`pcs_path`'s body holds at `pcs_reach`'s honest frame, returning `0`**, `c < 2`: on a memory
+that holds its loads, each window's call given. -/
+theorem ppReach_holds {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) (hc : c < 2) (hx : x ≤ 2 ^ κ)
+    (hfirst : c = 0 → xi = 1) (hpx : c ≠ 0 → px < x)
+    (hcall : ∀ v < w, C (shakeWindowNames.getD (pathWindow q v) 0)
+      [if v = 0 then leaf else run (v - 1) * gen ^ pcsTop] [run v])
+    (hL : LoadsHeld rd (ppReachLoads c w q x leaf rec prev cap flags wins pwins px run top)) :
+    Stmt.HoldsList C rd
+      (ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top)
+      (pcsPathT c w) False (fun rs ↦ rs = [0]) := by
+  have hat := ppReachVal_at rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
+  refine pcsPathT_complete ?_ ?_
+  · unfold pcsPathA
+    rw [ite_eq_left hc]
+    exact (ppReach_in hκ hlow hat hx hfirst hpx hcall).blockOkC hL
+  · unfold ppRet
+    rw [ite_eq_left hc]
+    exact hat.ret
+
+/-- **The loads of the body before its return, at `pcs_reach`'s honest frame, are entries of its
+loads' list**, by pointer and offset. -/
+theorem ppReach_loadS {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) (hc : c < 2) (hx : x ≤ 2 ^ κ)
+    (hfirst : c = 0 → xi = 1) (hpx : c ≠ 0 → px < x) :
+    ∀ y ∈ (pcsPathA c w ⧺ [.atom (.const (.n (ppRet c w)) (word 0 0))]).filterMap Stmt.loadS,
+      ∃ v, (ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
+        y.1, y.2, v) ∈ ppReachLoads c w q x leaf rec prev cap flags wins pwins px run top := by
+  have hat := ppReachVal_at rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
+  refine (pcsPathPre_in (C := fun _ _ _ ↦ True) (rd := rd) ?_ ?_).loadS
+  · unfold pcsPathA
+    rw [ite_eq_left hc]
+    exact ppReach_in hκ hlow hat hx hfirst hpx fun _ _ ↦ trivial
+  · unfold ppRet
+    rw [ite_eq_left hc]
+    exact hat.ret
+
+end ReachBody
+
 /-! ## `pcs_same` -/
 
 /-- **The valuation holds `pcs_same`'s honest values**, of `w` windows: the arguments, the two
@@ -500,6 +542,44 @@ theorem ppSameVal_at :
       ret := tl 10 }
 
 end SameVal
+
+section SameBody
+
+variable {w : ℕ} {leaf rec prev links xi tabs cap flags wins pwins fold pleaf : E}
+  {win : ℕ → E} {d : Digest320}
+
+/-- **`pcs_path`'s body holds at `pcs_same`'s honest frame, returning `0`**, on a memory that
+holds its loads. -/
+theorem ppSame_holds (hw : qw * w < 64)
+    (hL : LoadsHeld rd (ppSameLoads w leaf rec prev wins pwins fold pleaf win d)) :
+    Stmt.HoldsList C rd
+      (ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d)
+      (pcsPathT 2 w) False (fun rs ↦ rs = [0]) := by
+  have hat := ppSameVal_at w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
+  refine pcsPathT_complete ?_ ?_
+  · unfold pcsPathA
+    rw [ite_eq_right (by decide), ite_eq_left rfl]
+    exact (ppSame_in hw hat).blockOkC hL
+  · unfold ppRet
+    rw [ite_eq_right (by decide), ite_eq_left rfl]
+    exact hat.ret
+
+/-- **The loads of the body before its return, at `pcs_same`'s honest frame, are entries of its
+loads' list**, by pointer and offset. -/
+theorem ppSame_loadS (hw : qw * w < 64) :
+    ∀ y ∈ (pcsPathA 2 w ⧺ [.atom (.const (.n (ppRet 2 w)) (word 0 0))]).filterMap Stmt.loadS,
+      ∃ v, (ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
+        y.1, y.2, v) ∈ ppSameLoads w leaf rec prev wins pwins fold pleaf win d := by
+  have hat := ppSameVal_at w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
+  refine (pcsPathPre_in (C := fun _ _ _ ↦ True) (rd := fun _ ↦ none) ?_ ?_).loadS
+  · unfold pcsPathA
+    rw [ite_eq_right (by decide), ite_eq_left rfl]
+    exact ppSame_in hw hat
+  · unfold ppRet
+    rw [ite_eq_right (by decide), ite_eq_left rfl]
+    exact hat.ret
+
+end SameBody
 
 end
 
