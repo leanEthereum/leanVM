@@ -75,7 +75,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     have hn0 : g 23 ≠ 0 := fun h0 => by
       have := (zero_test (.var 23) hc.2.1).mpr h0
       cases this
-    obtain ⟨-, h8, hdf, h22, h22a, σ, s, hrt, hperm, hnb, ht⟩ := hcase.resolve_left fun h => hn0 h.1
+    obtain ⟨-, h8, hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩ := hcase.resolve_left fun h => hn0 h.1
     have hlive : ∀ x ∈ [(g 23, 336)] ++ hBlocks g s, x ∈ σ.live := fun x hx =>
       hperm.mem_iff.mpr (List.mem_append_left _ hx)
     have hpw := live_pairwise hrt hperm
@@ -163,7 +163,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       aligned_ok hpre hS (c := hSet) (by decide) (show g 17 = _ from h17),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
-      h24, h25, hn0, h8, ⟨hdf2, h22, h22a, σ, s, ?_, hperm, fun x hx => (hnb x hx).kept (hk1.trans hk2), ?_⟩,
+      h24, h25, hn0, h8, ⟨hdf2, ⟨h22, h22a⟩, σ, s, ?_, hperm, fun x hx => (hnb x hx).kept (hk1.trans hk2), ?_⟩,
       fun i hi => ?_⟩
     · -- the call's bytes are outer memory or were not data memory
       rcases h with h | h
@@ -195,7 +195,7 @@ theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     {st : MachineState} (hA : AtT k S σ0 m0 hSet (PSet rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h347 (P347 rt σ0 m0) g' st') st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨h24, h25, hn0, h8, ⟨hdf, h22, h22a, σ, s, hrt, hperm, hnb, ht⟩, hby⟩ := hA.p
+  obtain ⟨h24, h25, hn0, h8, ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩, hby⟩ := hA.p
   have hstd : Std0 hSet = true := by decide
   have h17 := (base0 hA hstd).1
   set E0 := hSet.envAt k g st.data with hE0
@@ -216,7 +216,7 @@ theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (fresh2_new rfl (by decide) rfl (fun i hi => ?_) ?_ (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_)
     (fun q hq => by cases hq) (aligned_ok hpre hS (c := h347) (by decide) (show g 17 = _ from h17))
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨⟨h24, h25, hn0, h8, ⟨hm.df.trans hdf, h22, h22a, σ, s,
+    ⟨⟨h24, h25, hn0, h8, ⟨hm.df.trans hdf, ⟨h22, h22a⟩, σ, s,
       (RtOk.write hrt hs hk fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil), hperm, fun x hx => (hnb x hx).kept hk,
       (HTables.keep hpre hS ht (by decide) hs fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil)⟩,
       fun i hi => (hsame _).trans (hby i hi)⟩, h26⟩⟩

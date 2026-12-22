@@ -66,7 +66,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     {st : MachineState} (hA : AtT k S σ0 m0 h347 (P347 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨⟨h24, h25, hn0, h8, ⟨hdf, h22, h22a, σ, s, hrt, hperm, hnb, ht⟩, hby⟩, h26⟩ := hA.p
+  obtain ⟨⟨h24, h25, hn0, h8, ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩, hby⟩, h26⟩ := hA.p
   have hstd : Std0 h347 = true := by decide
   have h5 := (base0 hA hstd).2.1
   set E0 := h347.envAt k g st.data with hE0

@@ -60,7 +60,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 hMal (PMal rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hdf, h22, h22a, σ, s, hrt, hperm, hnb, ht⟩ := hA.p
+  obtain ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩ := hA.p
   have hstd : Std0 h343 = true := by decide
   have h17 := (base0 hA hstd).1
   set E0 := h343.envAt k g st.data with hE0
@@ -172,12 +172,12 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
       have hB : ∀ s, hBlocks (gC σHMal [(.rax, 23)] [] (h343.envAt k g st.data) st2.data) s = hBlocks g s :=
         fun _ => rfl
       have h23 : gC σHMal [(.rax, 23)] [] (h343.envAt k g st.data) st2.data 23 = reg st2.data .rax := rfl
-      simp only [HFacts, hB, h23]
+      simp only [HFacts, Stage, hB, h23]
       rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-      · refine .inl ⟨h0, hdf2, h22, h22a, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩
+      · refine .inl ⟨h0, hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩
         rw [hl2]
         exact hperm
-      · refine .inr ⟨h0, hal8 3 (by decide) (by decide), hdf2, h22, h22a, σ1, s, hrt2, ?_, fun x hx => ?_, ht2⟩
+      · refine .inr ⟨h0, hal8 3 (by decide) (by decide), hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => ?_, ht2⟩
         · rw [hl2]
           exact (by simpa using hperm.cons (reg st2.data .rax, 336))
         · rcases List.mem_append.mp hx with hx | hx

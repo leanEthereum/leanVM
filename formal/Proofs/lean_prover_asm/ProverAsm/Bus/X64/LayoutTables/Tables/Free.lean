@@ -35,7 +35,7 @@ theorem skip_edge (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} 
     (hun : (recsD.all fun q => untouched Sy 0 q.1 q.2) = true)
     {X : (Nat → BitVec 64) → Prop} (hX : X (gOf [] (A.envAt k g st.data))) :
     AtT k S σ0 m0 B (fun g d => FStage rt σ0 m0 ts g d ∧ X g) (gOf [] (A.envAt k g st.data)) st' := by
-  obtain ⟨⟨hdf, h22a, h22b, σ, s, hrt, hperm, hnb, ht⟩, -, -, htm⟩ := hD
+  obtain ⟨⟨hdf, ⟨h22a, h22b⟩, σ, s, hrt, hperm, hnb, ht⟩, -, -, htm⟩ := hD
   have hblk : b.block 24 = [] := by simp [Buf.block, hcap]
   rw [hblk, List.nil_append] at hperm hnb
   have hlive : ∀ x ∈ tempBlocks ts ++ hBlocks g s, x ∈ σ.live := fun x hx =>
@@ -55,7 +55,7 @@ theorem skip_edge (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} 
   refine hA.next hm hpc hok (fresh2_none (by rw [hBr]; decide)) (by rw [hBal]; exact fun q hq => by cases hq)
     (by rw [hBb]; exact aligned_ok hpre hS (c := B) hB0 (by rw [h17']; exact h17))
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)) .inr)
-    ⟨⟨⟨hm.df.trans hdf, by rw [h22]; exact h22a, by rw [h22]; exact h22b, σ, s,
+    ⟨⟨⟨hm.df.trans hdf, by unfold ResultBuf; rw [h22]; exact ⟨h22a, h22b⟩, σ, s,
       RtOk.write hrt hs hk fun a ha => lim_safe hpre hS hA hA0 hrt (lim := []) rfl
         (region6_live hAr (hlive _ (by simp [hBlocks]))) ha,
       by rw [hB']; exact hperm,
@@ -82,7 +82,7 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g d => FStage rt σ0 m0 ts g d ∧ X g) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
-  obtain ⟨⟨hdf, h22a, h22b, σ, s, hrt, hperm, hnb, ht⟩, ⟨len, hhdr⟩, -, htm⟩ := hD
+  obtain ⟨⟨hdf, ⟨h22a, h22b⟩, σ, s, hrt, hperm, hnb, ht⟩, ⟨len, hhdr⟩, -, htm⟩ := hD
   set E0 := A.envAt k g st.data with hE0
   have h17 := (base0 hA hA0).1
   let blk := (b.ptr, 24 * b.cap)
@@ -149,7 +149,7 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (fun c hc => by cases hc), fresh2_none (by rw [hBr]; decide), (by rw [hBal]; exact fun q hq => by cases hq),
     (by rw [hBb]; exact aligned_ok hpre hS (c := B) hB0 (by rw [h17']; exact h17)),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)),
-    ⟨⟨⟨hdf2, by rw [h22]; exact h22a, by rw [h22]; exact h22b, σ', s, hrt2, by rw [hB']; exact hlive2,
+    ⟨⟨⟨hdf2, by unfold ResultBuf; rw [h22]; exact ⟨h22a, h22b⟩, σ', s, hrt2, by rw [hB']; exact hlive2,
       fun x hx => by rw [hB'] at hx; exact hnbK x hx,
       HTables.keep hpre hS ht1 (by decide) hframe fun a h =>
         ⟨(hRc h).1, fun ⟨x, hx, hxa⟩ => (hRc h).2 ⟨x, by simp [K, hBlocks, hx], hxa⟩⟩⟩,
