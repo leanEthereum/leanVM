@@ -96,7 +96,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
     cases op with
     | inc => exact ok_lockInc a
     | dec => exact ok_lockDec a
-    | xadd _ => intro _ _ _ _ _ _ _ h; cases h
+    | xadd src => exact ok_lockXadd src a
     | cmpxchg src => exact ok_lockCmpxchg src a
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
