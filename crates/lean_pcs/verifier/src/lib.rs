@@ -29,7 +29,7 @@ pub mod zk;
 
 pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
-pub use statement::{MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, Statement, h40, statement};
+pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, Statement, h40, statement};
 
 use hash::{RecordedTree, ShakeTree};
 use verifier::{
@@ -124,12 +124,16 @@ impl PcsClaim {
     }
 }
 
+/// The tag of the hash that gives an out-of-domain point.
+#[doc(hidden)]
+pub const OOD_TAG: &[u8] = b"leanPCS-ood";
+
 /// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
 /// `keccak256("leanPCS-ood" || VERSION || n || root || b)`.
 #[doc(hidden)]
 pub fn ood_point(n: u8, root: &Digest) -> Vec<E> {
     let coordinate = |b: u8| {
-        let digest = keccak_hash(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[b]].concat());
+        let digest = keccak_hash(&[OOD_TAG, &[VERSION, n], &root.0, &[b]].concat());
         element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
     };
     (0..n).map(coordinate).collect()

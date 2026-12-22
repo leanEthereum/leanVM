@@ -12,6 +12,12 @@ pub const STATEMENT_BYTES: usize = 40;
 /// The statement of a list of claims, [`statement`].
 pub type Statement = [u8; STATEMENT_BYTES];
 
+/// The tag of a claim's hash in a statement.
+pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
+
+/// The tag of a statement's hash.
+pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
+
 /// `keccak256(tag32 || x || 0x00)` followed by the first 8 bytes of `keccak256(tag32 || x || 0x01)`, where `tag32` is
 /// the tag then zeros to 32 bytes, so that `x` starts on a word of the hash.
 ///
@@ -35,10 +41,8 @@ pub fn statement<'a>(claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: Ex
     if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&claims.len()) {
         return None;
     }
-    let hashes: Vec<u8> = claims
-        .flat_map(|claim| h40(b"leanPCS-claim", &claim.encode()))
-        .collect();
-    Some(h40(b"leanPCS-statement", &hashes))
+    let hashes: Vec<u8> = claims.flat_map(|claim| h40(CLAIM_TAG, &claim.encode())).collect();
+    Some(h40(STATEMENT_TAG, &hashes))
 }
 
 #[cfg(test)]
