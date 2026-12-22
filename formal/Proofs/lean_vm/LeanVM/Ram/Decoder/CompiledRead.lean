@@ -26,6 +26,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 -- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
 ram_measure LeanVM.Guest.DecodeR.claimRunR := fun _ _ _ _ n ↦ n
 ram_measure LeanVM.Guest.DecodeR.claimsR := fun _ _ _ _ ss ↦ ss.length
+ram_measure LeanVM.Guest.DecodeR.pcsRunR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.pcsListR := fun _ _ _ _ ss ↦ ss.length
 ram_measure LeanVM.Guest.DecodeR.wordsFromR := fun _ _ _ _ n ↦ n
 ram_measure LeanVM.Guest.DecodeR.packF := fun _ _ xs ↦ xs.length
 ram_measure LeanVM.Extraction.Fast.carry := fun _ _ _ _ _ _ ls ↦ ls.length
