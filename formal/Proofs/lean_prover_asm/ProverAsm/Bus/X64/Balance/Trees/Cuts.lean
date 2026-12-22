@@ -14,7 +14,8 @@ and the blocks' columns freed (3375 to 3453), the trees copied and `prove_produc
 A cut inside the sides loop is a function of the side `s` (`c3130 s`): R12 is `3 s`, RBP (but at 3130) `s`, the
 slot `104` `s + 1`, so that each side's tree goes to fixed slots. The regions are `Serial.Cuts`', from 11 a block
 read or written through a pointer: the `LeafBlock`, the `malloc(64)` block, a `Range` of the `Leaves` (an alias of the
-buffer plus the offset). After the loop the free loops' entries and blocks are regions from 7.
+buffer plus the offset). After the loop the free loops' entries and blocks are regions from 7. On the path where a
+level's `Vec` is missing (`expect_failed`, 4482) the levels' buffers are freed first (4474, 4481).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -669,6 +670,38 @@ def c3466 : Cut2 where
   labels := labsF
   ro := roF
   ret := 3467
+  bounds := alignF
+
+def c4474 : Cut2 where
+  i := 4474
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.r14, .var 32)]
+  words := baseW ++ frameW [] ++ keepW
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 4475
+  bounds := alignF
+
+def c4475 : Cut2 where
+  i := 4475
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.r14, .var 32)]
+  words := baseW ++ frameW [] ++ keepW
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  bounds := alignF
+
+def c4481 : Cut2 where
+  i := 4481
+  rs := rsF
+  regs := [(.rsp, .ptr 0 8), (.rdi, .var 31)]
+  words := baseW ++ frameW [] ++ keepW
+  dirty := dirtyF
+  labels := labsF
+  ro := roF
+  ret := 4482
   bounds := alignF
 
 end
