@@ -161,6 +161,12 @@ theorem srow_succ (p : BitVec 64) (j i : Nat) :
   congr 2
   ring
 
+/-- Row `j` of the next group: `n` words on. -/
+theorem row_succ (j i : Nat) : s.row j i + BitVec.ofNat 64 (8 * s.n) = s.row j (i + 1) := by
+  rw [row, row, BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
+  ring
+
 /-- A chunk of `w` words of row `j` of group `i` lies in the block. -/
 theorem chunk_in {i c j w : Nat} (hi : i < s.q) (hj : j < s.k) (hc : c + w ≤ s.n) (hw : 0 < w) :
     8 * ((j * s.q + i) * s.n + c) + 8 * w ≤ 8 * s.be := by

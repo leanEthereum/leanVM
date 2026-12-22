@@ -51,6 +51,17 @@ theorem gOf_above [Kraken.Labels] {E : Env} {m j : Nat} (hj : m ≤ j) :
     simp only [List.lookup, show (j == q.1) = false from beq_false_of_ne (by omega)]
     exact ih
 
+/-- A ghost an edge does not set: kept. -/
+theorem gOf_not_mem [Kraken.Labels] {E : Env} {j : Nat} :
+    ∀ {σ : List (Nat × Sym)}, (∀ q ∈ σ, q.1 ≠ j) → gOf σ E j = E.vars j
+  | [], _ => rfl
+  | q :: σ, hσ => by
+    have h1 := hσ q List.mem_cons_self
+    have ih := gOf_not_mem (E := E) (σ := σ) fun q' hq' => hσ q' (List.mem_cons_of_mem _ hq')
+    unfold gOf sv at ih ⊢
+    simp only [List.lookup, show (j == q.1) = false from beq_false_of_ne (Ne.symm h1)]
+    exact ih
+
 /-- A word below a literal, from the code's test. -/
 theorem ult_ofNat {x : BitVec 64} {n : Nat} (hx : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {y : Nat}
     (hy : y < 2 ^ 64) (b : Bool) (hb : CmpOp.apply .ult .W64 x (BitVec.ofNat 64 y) = b) :
@@ -67,6 +78,23 @@ theorem and_zero {x : BitVec 64} (b : Bool)
   rw [eq64, and64, BitVec.and_self] at hb
   subst hb
   simp
+
+/-- **A loop's measure**: group `i` of `q` weighs `q - i` times a width `W` above every position,
+less its position `p`. -/
+def grpMeasure (q W i p : Nat) : Nat := (q - i) * W + (W - 1 - p)
+
+/-- **On in a group.** -/
+theorem grpMeasure_same {q W i p p' : Nat} (hp : p < p') (hW : p + 1 < W) :
+    grpMeasure q W i p' < grpMeasure q W i p := by
+  unfold grpMeasure
+  omega
+
+/-- **The next group.** -/
+theorem grpMeasure_next {q W i : Nat} (hi : i < q) (hW : 0 < W) (p p' : Nat) :
+    grpMeasure q W (i + 1) p' < grpMeasure q W i p := by
+  unfold grpMeasure
+  rw [show q - i = q - (i + 1) + 1 by omega, Nat.add_one_mul]
+  omega
 
 /-- A loop cut's region below the setup's count: the setup's. -/
 theorem R_get {B : Cut} {g : Nat → BitVec 64} {R L : List (BitVec 64 × Nat)}

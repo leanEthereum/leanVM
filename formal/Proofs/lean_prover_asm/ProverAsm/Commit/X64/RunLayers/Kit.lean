@@ -255,6 +255,28 @@ theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
     simp only [List.getElem_map, List.getElem_range] at this
     exact this
 
+/-- A word a leaf writes as a value's, or keeps from its cut's known words. -/
+theorem word_known [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+    (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
+    {o : Nat} (hn : o + 8 ≤ n) {s : Sym}
+    (hw : ∀ u < 8, findWrite r (o + u) (Sy.mem ++ Sy.known) = some (s, u)) :
+    wordOf d'.dmem (b + BitVec.ofNat 64 o) 8 = (s.eval env).toNat := by
+  refine wordOf_byteOf fun u hu => ?_
+  rw [addr_add, hm.mem r b n hr (o + u) (by omega)]
+  have h := hw u hu
+  rw [findWrite_append] at h
+  unfold memByte
+  cases hf : findWrite r (o + u) Sy.mem with
+  | some q =>
+    rw [hf, Option.some_or] at h
+    cases h
+    rfl
+  | none =>
+    rw [hf, Option.none_or] at h
+    rw [← memByte_known hm.known hr]
+    unfold memByte
+    rw [h]
+
 
 /-! ## The executor's arithmetic at 64 bits -/
 
