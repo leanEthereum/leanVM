@@ -3,7 +3,7 @@
 
 Usage: gaps.py USES REJECTED DEMANGLER KRAKEN > report.md (KRAKEN describes the Kraken checkout)
 
-Each function is assigned a component of the prover's proof (`C1` to `C13`, `rt` for the standard library and the
+Each function is assigned a component of the prover's proof (`C1` to `C14`, `rt` for the standard library and the
 runtime) by the first crate path its demangled name holds, a closure taking its caller's: a pool entry's generic
 argument names the caller. Outside code a component calls (`CLOSURES`) joins it: the functions its roots reach by
 direct calls (`forms.py`'s `calls.tsv`).
@@ -11,6 +11,7 @@ direct calls (`forms.py`'s `calls.tsv`).
 
 import collections
 import os
+import re
 import subprocess
 import sys
 
@@ -40,11 +41,19 @@ OUTSIDE = [
     ("rt:isa", ["isa::"]),
     ("rt:tracing", ["tracing"]),
 ]
-# Component, phase, the demangled names of its roots, the outside code it takes: the functions of that outside code
-# (an `OUTSIDE` name) that the roots reach by direct calls, through any function. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees).
+# Component, phase, its roots (the functions whose demangled name starts with one of these, `<` aside), the outside
+# code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
+# calls through that outside code only, unless an earlier closure took them. C13: the verifier's code that
+# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C14: the
+# code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
+# the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
+# map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
+# `from_utf8`, ...), not its panic paths (`rt:backtrace`). A closure takes no standard-library (`rt`) instance compiled
+# for a component's crate (a symbol ending in `x86v3clmul`), so that the list of those the proofs need
+# (`do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and `fiat_shamir_prover`) ingests each once.
 CLOSURES = [
-    ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], "rt:verifier"),
+    ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
 ]
 
 
@@ -71,23 +80,86 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         caller, callee = line.rstrip("\n").split("\t")
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
-        seen = {s for s in syms if demangled[s] in roots}
-        todo = list(seen)
+        todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
         while todo:
             for g in calls[todo.pop()]:
-                if g not in seen:
-                    seen.add(g)
+                if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
+                    comp[g] = c
                     todo.append(g)
-        for s in seen:
-            if comp.get(s) == outside:
-                comp[s] = c
     return comp
 
 
 def owner_frags(comp: str) -> list[str]:
-    """The path fragments that assign `comp`: its rule's, or its closure's outside code's."""
-    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ == o]
+    """The path fragments that assign `comp`: its rule's, or its closure's outside code's (none for `rt`)."""
+    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ in o]
     return [x for c, f in rules if c == comp for x in f]
+
+
+# The contracts of the functions the ingested code calls but does not ingest (`callees.txt`), and the name of an entry
+# that has none yet.
+CALLEES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "callees.txt")
+STATEMENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ProverAsm", "Statement")
+UNPROVED = "unproved"
+
+
+def uncovered_callees(ingested: set[str], calls_path: str) -> dict[str, set[str]]:
+    """Each function an ingested function calls or tail-jumps to (directly or through its GOT slot) that is not
+    ingested itself, with its ingested callers."""
+    out: dict[str, set[str]] = collections.defaultdict(set)
+    for line in open(calls_path, encoding="utf-8"):
+        caller, callee = line.rstrip("\n").split("\t")
+        if caller in ingested and callee not in ingested:
+            out[callee].add(caller)
+    return out
+
+
+def check_callees(ingested: set[str], calls_path: str) -> tuple[list[str], int]:
+    """The errors of `callees.txt` against the callees the ingested code leaves out (`uncovered_callees`), and the
+    number of `unproved` lines. A line is `SYMBOL NAME`, or `SYMBOL unproved CLASS`: NAME a definition of the prover's
+    statement (`Bridge/ProverAsm/Statement`) whose text quotes SYMBOL or takes as its entry a label definition that does;
+    `unproved` a callee with no contract yet, of the kind CLASS (`drop glue`, `libc`, ...). `#` starts a comment line.
+    Each callee must have a line, and a stale line (a symbol ingested or no longer called, a NAME that no longer quotes
+    SYMBOL) fails too, so that the list stays the exact one."""
+    listed: dict[str, str] = {}
+    errors = []
+    for line in open(CALLEES, encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        sym, name, *cls = line.split(None, 2)
+        if (name == UNPROVED) != bool(cls):
+            errors.append(f"{sym}: `{UNPROVED}` takes a class, a contract none")
+        listed[sym] = name
+    # Each definition of the statement and its text, up to the next declaration or doc comment.
+    defs: dict[str, str] = {}
+    for root, _, files in os.walk(STATEMENT):
+        for f in files:
+            if f.endswith(".lean"):
+                text = open(os.path.join(root, f), encoding="utf-8").read()
+                for m in re.finditer(r"^(?:public )?def (\S+)(.*?)(?=^(?:public |private )?(?:def|theorem|lemma|"
+                                     r"structure|abbrev|inductive|instance|namespace|end|section)\b|^/--|\Z)",
+                                     text, re.M | re.S):
+                    defs[m.group(1).rsplit(".", 1)[-1]] = m.group(2)
+
+    def quotes(name: str, sym: str) -> bool:
+        """Whether `name`'s text quotes `sym` (a contract's entry `Kraken.label! "sym"`, a list of entries), or names
+        as its entry a label definition that does (`Kraken.label! symDef`)."""
+        text = defs[name]
+        return f'"{sym}"' in text or any(f'"{sym}"' in defs.get(l.rsplit(".", 1)[-1], "")
+                                         for l in re.findall(r"Kraken\.label! ([A-Za-z_][A-Za-z0-9_.]*)", text))
+    callees = uncovered_callees(ingested, calls_path)
+    for sym in sorted(callees):
+        name = listed.get(sym)
+        if name is None:
+            errors.append(f"{sym}: called by {sorted(callees[sym])[0]} and {len(callees[sym]) - 1} more ingested "
+                          f"functions, neither ingested nor in callees.txt")
+        elif name != UNPROVED:
+            if name not in defs:
+                errors.append(f"{sym}: {name} is not a definition of the prover's statement")
+            elif not quotes(name, sym):
+                errors.append(f"{sym}: {name} does not name it, so it cannot be its contract")
+    for sym in sorted(set(listed) - set(callees)):
+        errors.append(f"{sym}: in callees.txt, but ingested or not called by ingested code")
+    return errors, sum(1 for name in listed.values() if name == UNPROVED)
 
 
 def main() -> None:
@@ -140,7 +212,7 @@ def main() -> None:
     p("## By component\n")
     p("| component | phase | instructions | not parsed | share |")
     p("|---|---|---:|---:|---:|")
-    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13"] +
+    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13", "C14"] +
              [o for o, _ in OUTSIDE] + ["rt"])
     for c in order:
         if total[c]:
@@ -169,6 +241,22 @@ def main() -> None:
         if len(name) > 140:
             name = name[:137] + "..."
         p(f"| {comp[fn]} | `{name}` | {fn_total[fn]:,} | {fn_gap[fn]:,} | {', '.join(sorted(fn_mnemonics[fn]))} |")
+
+    names = os.path.join(os.path.dirname(CALLEES), "prover-names.txt")
+    ingested = {l.split()[0] for l in open(names, encoding="utf-8") if not l.startswith("#") and l.split()[3] == "1"}
+    errors, _ = check_callees(ingested, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
+    classes = collections.Counter()
+    for l in open(CALLEES, encoding="utf-8"):
+        if not l.startswith("#") and l.strip():
+            sym, name, *cls = l.split(None, 2)
+            classes[cls[0].strip() if cls else "contract of the statement"] += 1
+    p("\n## Callees left out\n")
+    p("The functions the ingested code calls and does not ingest (`callees.txt`), by contract or `unproved` class"
+      f"{'' if not errors else f'; {len(errors)} errors, which `wrappers.sh` reports'}:\n")
+    p("| class | functions |")
+    p("|---|---:|")
+    for c, n in classes.most_common():
+        p(f"| {c} | {n} |")
 
 
 if __name__ == "__main__":
