@@ -10,7 +10,8 @@ public import Common.FieldBridgeK
 `coeff_clmulLow`, the high word the low word of the bit-reversed operands' product reversed back,
 the reversal being `Polynomial.reflect 63` (`toPoly_reverse`, `coeff_clmul_snd`), so that the pair
 is CompPoly's `carryLessMul` (`toPoly_clmul`, `wide_ofBitVec_clmul`). `reduce` is the statement's `K.reduce` (`reduce_eq`), so
-`kmul` is `BF64.mul` (`kmul_eq_mul`).
+`kmul` is `BF64.mul` (`kmul_eq_mul`) and the statement's product of the lanes (`kmul_lane`). For Karatsuba's products in
+`E`: `reduce` is linear (`reduce_xor`), and the cross terms are a product of sums less two products (`kmul_cross`).
 -/
 
 namespace NativeRustcVm.Field
@@ -117,6 +118,35 @@ theorem kmul_eq_mul (a b : BitVec 64) :
     kmul a b = (BF64.mul (BF64.ofBitVec a) (BF64.ofBitVec b)).toBitVec := by
   rw [kmul, reduce_eq, BF64.reduce_wide, wide_ofBitVec_clmul]
   rfl
+
+/-- **`kmul` is the statement's product** of the lanes. -/
+theorem kmul_lane (a b : K) : kmul a.lane.toBitVec b.lane.toBitVec = (a * b).lane.toBitVec := by
+  rw [kmul_eq_mul]
+  exact (congrArg BF64.toBitVec (K.toBF_mul a b)).symm
+
+/-- `reduce` is linear. -/
+theorem reduce_xor (a b c d : BitVec 64) :
+    reduce (a ^^^ c) (b ^^^ d) = reduce a b ^^^ reduce c d := by
+  simp only [reduce, BitVec.shiftLeft_xor_distrib, BitVec.ushiftRight_xor_distrib]
+  ac_rfl
+
+theorem reduce_clmul (a b : BitVec 64) : reduce (clmul a b).1 (clmul a b).2 = kmul a b := rfl
+
+/-- **Karatsuba's cross terms**: `(a + c)(b + d) - ab - cd = ad + cb`. -/
+theorem kmul_cross (a c b d : BitVec 64) :
+    kmul (a ^^^ c) (b ^^^ d) ^^^ kmul a b ^^^ kmul c d = kmul a d ^^^ kmul c b := by
+  have hx (x y : BitVec 64) : BF64.toQuot (BF64.ofBitVec (x ^^^ y)) =
+      BF64.toQuot (BF64.ofBitVec x) + BF64.toQuot (BF64.ofBitVec y) :=
+    BF64.toQuot_add _ _
+  suffices BF64.toQuot (BF64.ofBitVec (kmul (a ^^^ c) (b ^^^ d) ^^^ kmul a b ^^^ kmul c d)) =
+      BF64.toQuot (BF64.ofBitVec (kmul a d ^^^ kmul c b)) from
+    congrArg BF64.toBitVec (BF64.toQuot_injective this)
+  simp only [hx, toQuot_kmul, toPoly_xor, ← map_mul, ← map_add]
+  apply congrArg (AdjoinRoot.mk BF64.basePoly)
+  have two_zero (p : (ZMod 2)[X]) : p + p = 0 := by
+    rw [← two_mul]
+    exact ZMod2Poly.two_mul p
+  linear_combination two_zero (toPoly a * toPoly b) + two_zero (toPoly c * toPoly d)
 
 end
 

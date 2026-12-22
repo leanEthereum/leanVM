@@ -50,18 +50,13 @@ abbrev e2h : Sym := .reg .r13
 abbrev e3l : Sym := .reg .rax
 abbrev e3h : Sym := .reg .rdx
 
-/-- The high word of a 64 by 64 carry-less product has only 63 bits. Its spill at 63 is zero. -/
-def reduceShort (lo hi : Sym) : Sym :=
-  let v := xorS hi (xorS (shrS hi 61) (shrS hi 60))
-  xorS (xorS (xorS (xorS lo v) (shlS v 1)) (shlS v 3)) (shlS v 4)
-
 /-- The three reductions, after collecting identical carry-less products. -/
-def result0 : Sym := reduceShort (xorS (xorS (xorS p0l p1l) p2l) e3l)
+def result0 : Sym := Lin.reduceShortS (xorS (xorS (xorS p0l p1l) p2l) e3l)
   (xorS (xorS (xorS p0h p1h) p2h) e3h)
 
-def result1 : Sym := reduceShort (xorS (xorS p0l e3l) e1l) (xorS (xorS p0h e3h) e1h)
+def result1 : Sym := Lin.reduceShortS (xorS (xorS p0l e3l) e1l) (xorS (xorS p0h e3h) e1h)
 
-def result2 : Sym := reduceShort (xorS (xorS p0l p1l) e2l) (xorS (xorS p0h p1h) e2h)
+def result2 : Sym := Lin.reduceShortS (xorS (xorS p0l p1l) e2l) (xorS (xorS p0h p1h) e2h)
 
 /-- The value written by the last store to an output limb. -/
 def storeValue (S : SState) (o : Nat) : Sym :=

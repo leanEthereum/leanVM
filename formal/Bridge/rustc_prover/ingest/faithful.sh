@@ -9,9 +9,18 @@
 # ingestion drops those that pad zero bytes, without which the assembler can encode a jump shorter than rustc's bytes
 # have it, so Kraken's print gives each direct jump the width it has there (`split.py`).
 #
-# Usage, from anywhere: ingest/faithful.sh (after ingest/wrappers.sh and a build of Bridge's `ProverX64V3ClmulCode`)
-# Needs clang, llvm-nm and llvm-objdump (or their -NN names).
+# The pin ingests the code of the panic entries it calls (`slice_index_fail`, `unwrap_failed`), where the signature
+# and leanVM programs put a trap: with `--no-panic-skip` (CI's and `check-all.sh`'s run) compare.py compares them too,
+# and the run fails unless it compares exactly the functions `prover-names.txt` marks ingested.
+#
+# Usage, from anywhere: ingest/faithful.sh [--no-panic-skip] (after ingest/wrappers.sh and a build of Bridge's
+# `ProverX64V3ClmulCode`). Needs clang, llvm-nm and llvm-objdump (or their -NN names).
 set -euo pipefail
+
+case ${1:-} in
+  "" | --no-panic-skip) ;;
+  *) echo "usage: $0 [--no-panic-skip]" >&2; exit 2 ;;
+esac
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 bridge=$(cd "$here/../.." && pwd)
@@ -33,4 +42,10 @@ while read -r sym; do extern+=(--allow-extern "$sym"); done < <("$nm" -u "$tmp/i
 # Every function `prover-names.txt` marks ingested is compared: a function the print leaves out fails.
 entries=()
 while read -r sym; do entries+=(--entry "$sym"); done < <(awk '!/^#/ && $4 == 1 { print $1 }' "$here/prover-names.txt")
-python3 -B "$formal/Proofs/lean_vm_asm/ingest/compare.py" "${entries[@]}" "${extern[@]}" "$tmp/rustc.o" "$tmp/ingested.o"
+python3 -B "$formal/Proofs/lean_vm_asm/ingest/compare.py" ${1:+"$1"} "${entries[@]}" "${extern[@]}" "$tmp/rustc.o" \
+  "$tmp/ingested.o" | tee "$tmp/compare.txt"
+if [[ ${1:-} == --no-panic-skip ]]; then
+  compared=$(sed -n 's/.*: \([0-9]*\) functions identical to .*/\1/p' "$tmp/compare.txt")
+  [[ $compared == $((${#entries[@]} / 2)) ]] ||
+    { echo "faithful.sh: $compared functions compared, $((${#entries[@]} / 2)) ingested" >&2; exit 1; }
+fi

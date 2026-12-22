@@ -8,7 +8,8 @@ function of `gaps.py`'s rules and closures; not the standard library or the runt
 whether it is ingested (Kraken parses its every instruction). With PARTS (`Parts.lean`'s table of the functions whose
 ingestion splits into `Part<p>` modules), also the wrappers `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested
 functions: one module per function, or for a split function also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so
-that its parts build in parallel.
+that its parts build in parallel; and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
+code calls and does not ingest has a contract of the prover's statement, or is listed as `unproved`.
 """
 
 import collections
@@ -18,11 +19,11 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gaps import components, owner_frags  # noqa: E402
+from gaps import check_callees, components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
-        "C13": "Verifier"}
+        "C13": "Verifier", "C14": "Isa"}
 TIER = "_x86v3clmul"
 
 
@@ -32,8 +33,10 @@ def camel(word: str) -> str:
 
 def owner_path(demangled: str, comp: str) -> str:
     """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator."""
-    frags = owner_frags(comp)
-    start = min(demangled.find(x) for x in frags if x in demangled)
+    frags = [x for x in owner_frags(comp) if x in demangled]
+    if not frags:  # code a closure takes from the runtime (`rt`): named by its own path
+        return ""
+    start = min(demangled.find(x) for x in frags)
     return re.split(r"[<>, ;\[\]()]", demangled[start:], maxsplit=1)[0]
 
 
@@ -158,6 +161,15 @@ def main() -> None:
             f.write(f"{sym} {name} {d} {int(ok)}\n")
     n = sum(1 for r in rows if r[3])
     print(f"{n} of {len(rows)} component functions ingested", file=sys.stderr)
+    if parts_path is not None:
+        calls = os.path.join(os.path.dirname(uses_path), "calls.tsv")
+        errors, unproved = check_callees({r[0] for r in rows if r[3]}, calls)
+        for e in errors:
+            print(f"callees.txt: {e}", file=sys.stderr)
+        if errors:
+            sys.exit(f"callees.txt: {len(errors)} errors")
+        print(f"callees.txt: every callee the ingested code leaves out is listed, {unproved} of them unproved",
+              file=sys.stderr)
 
 
 if __name__ == "__main__":
