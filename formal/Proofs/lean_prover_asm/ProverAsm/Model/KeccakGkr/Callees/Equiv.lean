@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Callees.Model
+public import ProverAsm.Model.KeccakGkr.Callees.BucketSums
 public import ProverAsm.Model.KeccakGkr.Layer.Equiv
 
 /-!
@@ -359,12 +360,6 @@ theorem tailRoundsW_eq {β : Type} {s : E} {tb : ℕ → ℕ → Limbs}
 
 /-! ## `prove_layer` -/
 
-theorem blockNat_blocksOf {W : LayerWitness} (hW : ∀ r g k, W.layer r g k < 2 ^ 64) (r g : ℕ) :
-    W.layer r g = blockNat (blocksOf W r g) :=
-  funext fun k ↦ by
-    simp only [blockNat, blocksOf, BitVec.toNat_ofNat]
-    exact (Nat.mod_eq_of_lt (hW r g k)).symm
-
 /-- `skip_sums`' mixed points are the model's. -/
 theorem mixedW_eq {s : E} {tb : ℕ → ℕ → Limbs} (h : PowerBasis.new (toF s) = some tb)
     (W : LayerWitness) (step : ℕ) (claim : KeccakClaim) (hlen : 1600 ≤ claim.weights.length)
@@ -442,7 +437,7 @@ theorem proveLayerW_eq {W : LayerWitness} {padsIn : Array WRow} {step P d : ℕ}
     proveLayerW W padsIn step claim = layerProve col P d claim := by
   unfold proveLayerW layerProve
   dsimp only
-  rw [Layer.productCoeffs_eq hP h claim hlen]
+  rw [packProductsW_eq W hW, Layer.productCoeffs_eq hP h claim hlen]
   refine Script.bind_congr fun _ _ ↦ ?_
   refine congrArg Script.sample (funext fun t ↦ ?_)
   simp only [Script.ret_bind]

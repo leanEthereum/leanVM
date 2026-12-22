@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.KeccakGkr.Callees.Basic
+public import ProverAsm.Model.KeccakGkr.Callees.Buckets
 public import ProverAsm.Model.KeccakGkr.Layer.Model
 
 /-!
@@ -34,9 +34,6 @@ def zeroRow : WRow := fun _ ↦ 0
 
 /-- `PowerBasis::new(s)`'s tables, when it succeeds (`prove_layer`'s `expect`). -/
 def basisAt (s : E) : ℕ → ℕ → Limbs := (PowerBasis.new (toF s)).getD fun _ _ _ ↦ 0#64
-
-/-- The layer's blocks as `u64` words. -/
-def blocksOf (W : LayerWitness) : ℕ → ℕ → ℕ → BitVec 64 := fun r g k ↦ BitVec.ofNat 64 (W.layer r g k)
 
 /-! ## A round on words -/
 
@@ -221,11 +218,12 @@ def packPhaseW (W : LayerWitness) (padsIn : Array WRow) (step : ℕ) (claim : Ke
   Script.ret (st.point, Array.ofFn (n := keccakBits) fun j ↦
     entryAt (st.src.getD 0 zeroRow) keccakBits j.val s)
 
-/-- **`prove_layer` on words**: `Layer.proveLayer` with its table in the power basis of `s`,
-`padsIn` the scratch's padding rows from the layer before. -/
+/-- **`prove_layer` on words**: `Layer.proveLayer` with its products by digit buckets
+(`packProductsW`) and its table in the power basis of `s`, `padsIn` the scratch's padding rows
+from the layer before. -/
 def proveLayerW (W : LayerWitness) (padsIn : Array WRow) (step : ℕ) (claim : KeccakClaim) :
     Script KeccakClaim :=
-  let perPack := Layer.packProducts W step claim
+  let perPack := packProductsW W step claim
   let product := Layer.productCoeffs claim perPack
   (Script.sendList product).bind fun _ ↦
   Script.sampleE.bind fun t ↦
