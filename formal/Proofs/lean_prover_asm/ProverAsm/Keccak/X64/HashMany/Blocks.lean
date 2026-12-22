@@ -63,9 +63,10 @@ def loopWords : List Write :=
   frameC.words ++ slotWords ++ splatWords ++ groupWords ++
     [⟨9, 760, 8, .ptr 10 0⟩, ⟨9, 1248, 8, .var 58⟩] ++ spillWords
 
-/-- The registers of the 4-way Keccak-f's head and end, its counter RDI `r`. -/
-def fullRegs (r : Nat) : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 9 0), (.rbp, .ptr 0 40), (.rdi, .lit r), (.rcx, .ptr 2 0), (.rax, .ptr 13 0),
+/-- The registers of the 4-way Keccak-f's head and end, its counter RDI `r`, the round constants'
+address RCX `rc`. -/
+def fullRegs (r : Nat) (rc : Sym) : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 9 0), (.rbp, .ptr 0 40), (.rdi, .lit r), (.rcx, rc), (.rax, .ptr 13 0),
     (.rbx, .bin .mul .W64 (.var 3) (.lit 4)), (.rsi, .var 51), (.r9, .ptr 11 0), (.r10, .var 53),
     (.r12, .ptr 12 0), (.r13, .var 52)]
 
@@ -73,7 +74,7 @@ def fullRegs (r : Nat) : List (Reg64 × Sym) :=
 def fullC : Cut2 where
   i := 490
   rs := blockRs
-  regs := fullRegs 8
+  regs := fullRegs 8 (.label rcLabel)
   words := loopWords
   bounds := frameC.bounds
   dirty := [(0, 0, 48), (9, 0, 3136)]
@@ -84,7 +85,7 @@ def fullC : Cut2 where
 def backC : Cut2 where
   i := 929
   rs := blockRs
-  regs := fullRegs 200
+  regs := fullRegs 200 (.ptr 2 0)
   vregs := [.mm13, .mm14, .mm10, .mm6, .mm12, .mm7, .mm15, .mm8].map fun r => (r, mkLanes 8 (.vreg r))
   words := loopWords
   bounds := frameC.bounds
@@ -115,10 +116,6 @@ theorem sv_gb_low : ∀ j < 50, sv σgb j = .var j := by decide +kernel
 theorem sv_gb_state : ∀ i < 25, sv σgb (100 + i) = .var (100 + i) := by decide +kernel
 
 theorem sv_gb_lane : ∀ q < 100, sv σgb (200 + q) = .var (100 + q / 4) := by decide +kernel
-
-sym_walk wBlock := run code (jumpTable code) [490] blockC.i blockC.S
-
-sym_walk wBack := run code (jumpTable code) [378, 232] backC.i backC.S
 
 /-! ## The facts of the loop -/
 

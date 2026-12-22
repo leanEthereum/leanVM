@@ -46,13 +46,21 @@ def renSym (π : List Nat) : Sym → Option Sym
     | _, _ => none
   | _ => none
 
+/-- `S` has the label of region `π[i]` in the register `r` where `T` has region `i`'s base. -/
+def labelPtr (π : List Nat) (S : SState) (r : Reg64) : Sym → Bool
+  | .ptr i 0 => match S.reg r with
+    | some (.label l) => (π[i]?).any fun j => S.labels.lookup l == some j
+    | _ => false
+  | _ => false
+
 /-- The cut's state `S` has `T`'s registers, regions, labels, bounds and known words, renamed by `π`;
 `T` has atoms for flags and vector registers and no writes; `π` names distinct regions, a region
 writable in the cut writable in `T`. -/
 def renOk (π : List Nat) (S T : SState) : Bool :=
   allRegs.all (fun r => match T.reg r with
     | none => true
-    | some v => v == .reg r || (renSym π v).any fun v' => S.reg r == some v') &&
+    | some v => v == .reg r || (renSym π v).any (fun v' => S.reg r == some v') ||
+      labelPtr π S r v) &&
     T.flags == ⟨some .flagCF, some .flagZF, some .flagSF, some .flagOF⟩ && T.mem.isEmpty &&
     T.regions.zipIdx.all (fun e => (π[e.2]?).any fun j => S.regions[j]? == some e.1) &&
     T.labels.all (fun e => (π[e.2]?).any fun j => S.labels.lookup e.1 == some j) &&
@@ -166,9 +174,26 @@ theorem match_ren {E : Env} {S T : SState} {m : MachineData} {π : List Nat}
   · have := hrg r (mem_allRegs r)
     rw [hv] at this
     simp only [Bool.or_eq_true, beq_iff_eq, Option.any_eq_true, beq_iff_eq] at this
-    rcases this with rfl | ⟨v', hv', hS⟩
+    rcases this with (rfl | ⟨v', hv', hS⟩) | hl
     · exact (hregs r).symm
     · rw [hm.regs r v' hS, eval_renSym E π T.roRegions hv']
+    · unfold labelPtr at hl
+      split at hl
+      · rename_i i
+        split at hl
+        · rename_i l hS
+          obtain ⟨j, hj, hlj⟩ : ∃ j, π[i]? = some j ∧ S.labels.lookup l = some j := by
+            cases hj : π[i]? with
+            | none => rw [hj] at hl; cases hl
+            | some j =>
+              rw [hj] at hl
+              exact ⟨j, rfl, by simpa using hl⟩
+          rw [hm.regs r _ hS]
+          show _ = (renEnv E π T.roRegions).base i + BitVec.ofInt 64 0
+          rw [base_renEnv E π T.roRegions hj, hm.labels l j hlj]
+          simp [Sym.eval]
+        · cases hl
+      · cases hl
   · rw [hfT]
     refine ⟨?_, ?_, ?_, ?_⟩ <;> intro b hb <;> cases hb <;> exact hfl ▸ rfl
   · have := hreg (n, i) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hi))
