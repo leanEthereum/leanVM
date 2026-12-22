@@ -797,6 +797,7 @@ theorem stored_facts {c : Call} (he : Entry c) {g : Nat → BitVec 64} {st : Mac
       rcases hb with hb | hb
       · exact .inl (.inr hb)
       · exact .inr hb
+
 end
 
 end
