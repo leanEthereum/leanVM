@@ -873,7 +873,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         (fun x hx ↦ by cases x <;> simp [CoreMode.stSub, hst] at hx)
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx)
         (fun x hx ↦ by rw [hgw0, CoreMode.gwFam_nil] at hx; cases hx)
-        (CoreMode.vgSub_holds fun vs' h j v hv ↦ by
+        (CoreMode.vgSub_holds (fun x hx ↦ ownFam_inst hr hI hIt hfind hx) (fun m hm ↦ hag (.n m) hm)
+          fun vs' h j v hv ↦ by
           rw [hvk, Option.some.injEq] at h
           subst h
           rw [hσg j v hv, hag (.n v) (hlt v (List.mem_of_getElem? hv))]) hlkS

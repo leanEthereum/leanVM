@@ -41,8 +41,9 @@ theorem gwFam_nil (fn : Fn) (r : CRes) : gwFam fn [] r = false := rfl
 
 A function the registry lists (`vgK`) has ghost words that are values of its own body: ghost `j` the value `vs[j]`. A
 residual of its family (`vgSub`) says a cell is in a run that, with each ghost named by its value, starts at that cell,
-or that a run is in the run that, with each ghost named by its value, is that run: true whatever the valuation
-(`vgSub_holds`). -/
+or that a run is in the run that, with each ghost named by its value, is that run: true whatever the valuation. Or,
+with each ghost named by its value, it is a ghost-free residual of the function's own family (`vgOwn`): true where that
+family is (`vgSub_holds`). -/
 
 /-- The value a slot stands for: ghost `j` the body value `vs[j]`, any other slot itself. -/
 def vgV (vs : List ℕ) (b : ℕ) : ℕ := bif Nat.ble GB b then vs.getD (b - GB) b else b
@@ -82,8 +83,22 @@ def vgRes (vs : List ℕ) : CRes → Bool
   | .under _ (.subR q r) => vgRunOk vs q r
   | _ => false
 
+/-- **A residual, each ghost named by the body value it is**; the conditions of an `under` are kept. -/
+def vgRn (vs : List ℕ) : CRes → CRes
+  | .lt a b => .lt (vgI vs a) (vgI vs b)
+  | .nz v => .nz v
+  | .sub c r => .sub (vgC vs c) (vgR vs r)
+  | .subR q r => .subR (vgR vs q) (vgR vs r)
+  | .under g r => .under g (vgRn vs r)
+  | .subP c cs => .subP (vgC vs c) (cs.map (vgC vs))
+
+/-- **A residual over ghosts that the function's own family proves of the body values** `vs`: with each ghost named
+by its value, a ghost-free residual of its own family (`ownFam`). -/
+noncomputable def vgOwn (fn : Fn) (vs : List ℕ) (r : CRes) : Bool :=
+  ownFam fn (vgRn vs r) && (vgRn vs r).vals.all (Nat.blt · GB)
+
 /-- **A residual of the family of ghost words that are body values** (`vgK`). -/
-def vgSub (fn : Fn) (r : CRes) : Bool := (vgK fn).any fun vs ↦ vgRes vs r
+noncomputable def vgSub (fn : Fn) (r : CRes) : Bool := (vgK fn).any fun vs ↦ vgRes vs r || vgOwn fn vs r
 
 theorem vgV_w {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (b : ℕ) :
     vw σ (vgV vs b) = vw σ b := by
@@ -165,8 +180,53 @@ theorem vgRunOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v 
   subst h
   exact fun x hx ↦ (vgR_set hg r).mp hx
 
-/-- **A residual of the family holds** at a valuation whose ghost words are the listed body values. -/
-theorem vgSub_holds {fn : Fn} {σ : Val}
+theorem vgRes_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ x, vgRes vs x = true → x.Holds σ := by
+  intro x hx
+  cases x with
+  | sub c r => exact vgSubOk_holds hg hx fun _ h ↦ by cases h
+  | subR q r => exact vgRunOk_holds hg hx
+  | under g r =>
+    cases r with
+    | sub c r => exact fun hc ↦ vgSubOk_holds hg hx hc
+    | subR q r => exact fun _ ↦ vgRunOk_holds hg hx
+    | _ => simp [vgRes] at hx
+  | _ => simp [vgRes] at hx
+
+theorem vgC_addrW {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (c : CCell) :
+    (vgC vs c).addrW (vw σ) = c.addrW (vw σ) := by
+  unfold CCell.addrW
+  rw [vgC_valW hg]
+
+/-- A residual holds where the residual with each ghost named by its value does. -/
+theorem vgRn_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ r : CRes, (vgRn vs r).Holds σ ↔ r.Holds σ
+  | .lt a b => by
+    show LtF (vw σ) (idxC (vgI vs a)) (idxC (vgI vs b)) ↔ LtF (vw σ) (idxC a) (idxC b)
+    unfold LtF
+    rw [vgI_valW hg a, vgI_valW hg b]
+  | .nz _ => Iff.rfl
+  | .sub c r => by
+    show (vgR vs r).Set (vw σ) ((vgC vs c).addrW (vw σ)) ↔ r.Set (vw σ) (c.addrW (vw σ))
+    rw [vgC_addrW hg]
+    exact vgR_set hg r
+  | .subR q r => forall_congr' fun _ ↦ imp_congr (vgR_set hg q) (vgR_set hg r)
+  | .under _ r => imp_congr Iff.rfl (vgRn_holds hg r)
+  | .subP c cs => by
+    show (∃ c' ∈ cs.map (vgC vs), (vgC vs c).addrW (vw σ) = c'.addrW (vw σ)) ↔
+      ∃ c' ∈ cs, c.addrW (vw σ) = c'.addrW (vw σ)
+    rw [vgC_addrW hg]
+    constructor
+    · rintro ⟨_, hm, h⟩
+      obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hm
+      exact ⟨c', hc', by rwa [vgC_addrW hg] at h⟩
+    · rintro ⟨c', hc', h⟩
+      exact ⟨vgC vs c', List.mem_map.mpr ⟨c', hc', rfl⟩, by rwa [vgC_addrW hg]⟩
+
+/-- **A residual of the family holds** at a valuation `σ` whose ghost words are the listed body values, and which
+agrees below `GB` with one, `σ₀`, where the function's own family holds. -/
+theorem vgSub_holds {fn : Fn} {σ σ₀ : Val} (hown : ∀ x, ownFam fn x = true → x.Holds σ₀)
+    (hag : ∀ m < GB, σ (V.n m) = σ₀ (V.n m))
     (hg : ∀ vs, vgK fn = some vs → ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
     ∀ x, vgSub fn x = true → x.Holds σ := by
   intro x hx
@@ -174,16 +234,12 @@ theorem vgSub_holds {fn : Fn} {σ : Val}
   cases hk : vgK fn with
   | none => rw [hk] at hx; cases hx
   | some vs =>
-    rw [hk, Option.any_some] at hx
-    cases x with
-    | sub c r => exact vgSubOk_holds (hg vs hk) hx fun _ h ↦ by cases h
-    | subR q r => exact vgRunOk_holds (hg vs hk) hx
-    | under g r =>
-      cases r with
-      | sub c r => exact fun hc ↦ vgSubOk_holds (hg vs hk) hx hc
-      | subR q r => exact fun _ ↦ vgRunOk_holds (hg vs hk) hx
-      | _ => simp [vgRes] at hx
-    | _ => simp [vgRes] at hx
+    rw [hk, Option.any_some, Bool.or_eq_true] at hx
+    rcases hx with hx | hx
+    · exact vgRes_holds (hg vs hk) x hx
+    · simp only [vgOwn, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at hx
+      exact (vgRn_holds (hg vs hk) x).mp
+        ((CRes.holds_congr fun m hm ↦ hag m (hx.2 m hm)).mpr (hown _ hx.1))
 
 theorem vgSub_none {fn : Fn} (h : vgK fn = none) (x : CRes) : vgSub fn x = false := by
   simp [vgSub, h]
