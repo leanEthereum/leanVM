@@ -47,8 +47,9 @@ def K1 : DispSite where
   tramp := foldsTramp
   slots := [(48, 8, .it), (64, 8, .lock), (72, 4, .zero)]
   hslots := [(48, 8, .it)]
-  callRegs := [(.r14, .kept .r14), (.rbp, .kept .rbp)]
-  outRegs := [(.r13, .it), (.r14, .kept .r14), (.r15, .lea 104), (.rbp, .kept .rbp)]
+  headRegs := [(.rbp, .word 16)]
+  callRegs := [(.r14, .kept .r14)]
+  outRegs := [(.r13, .it), (.r14, .kept .r14), (.r15, .lea 104), (.rbp, .word 16)]
 
 /-- Group `i`'s slots' pointer, read from the groups' buffer `g 101` in `d`. -/
 def spOf (g : Nat → BitVec 64) (d : DataMem) (i : Nat) : BitVec 64 :=
