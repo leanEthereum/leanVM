@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Model.Sort.Order
 
 /-!
 # The prover's slice sorts, by contract
@@ -23,7 +24,7 @@ The callers call `insertion_sort_shift_left` on `2` to `20` elements (`sort_by_k
 `21` elements on.
 
 An unstable sort's slice ends a permutation of itself sorted by its order (`Pairwise`); a stable sort's ends
-`stableSort`, `List.mergeSort` by the key, which keeps equal keys in their order. A `LeafBlock`'s `offset` is its word at
+`stableSort` (`Model.Sort`), `List.mergeSort` by the key, which keeps equal keys in their order. A `LeafBlock`'s `offset` is its word at
 `32` (`-Zprint-type-sizes`, `Contract.Bus.Callees`); the sort reads it through each pointer (`OffsetsAt`).
 
 The slice ends strictly below `2^64` (`v.toNat + sz * len < 2 ^ 64`): the compiled loops form the end pointer `v + sz
@@ -36,6 +37,7 @@ the live blocks as they were (`driftsort_main`'s buffer above `512` elements is 
 namespace ProverAsm.Contract.Sort
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Sort (LexLe stableSort)
 
 /-! ## Labels -/
 
@@ -78,22 +80,17 @@ def PairAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat) : Prop :=
 def TripleAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat × Nat) : Prop :=
   UsizeAt d a x.1 ∧ UsizeAt d (off a 8) x.2.1 ∧ UsizeAt d (off a 16) x.2.2
 
-/-- `(usize, usize)`'s order: lexicographic. -/
-def LexLe (x y : Nat × Nat) : Prop := x.1 < y.1 ∨ x.1 = y.1 ∧ x.2 ≤ y.2
-
-/-- A stable sort by `key`: `List.mergeSort`, which keeps the elements of equal keys in their order. -/
-def stableSort {α : Type} (key : α → Nat) (xs : List α) : List α :=
-  xs.mergeSort fun a b ↦ decide (key a ≤ key b)
-
 /-! ## The contracts' shape -/
 
 /-- A sort's entry: the runtime at `σ`, `S` bytes of stack; the `n ≥ n0` (RSI) elements `xs` at RDI, `sz` bytes each,
-ending below `2^64`; the slice off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
+ending below `2^64` and at most `isize::MAX` bytes long, as every Rust slice is (`sz n < 2^63`: the 16-byte `ipnsort`s
+compute the pair count as `(n >> 1) & 0x03FFFFFFFFFFFFFE`, asm 293 and 303, which drops bit 58, so they are wrong for
+`2^59 ≤ n < 2^60`); the slice off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
 def SortPre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (xs : List α) (m : MachineData) : Prop :=
   let v := reg m .rdi
   RtPre rt S σ m ∧ ElemsAt At sz m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧ n0 ≤ xs.length ∧
-    v.toNat + sz * xs.length < 2 ^ 64 ∧ Regions σ m S [(v, sz * xs.length)] ∧ m.df = false
+    v.toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧ Regions σ m S [(v, sz * xs.length)] ∧ m.df = false
 
 /-- A sort's return: memory changed only in the slice (`RtPost`), which the runtime does not own after and which holds
 `ys`, a permutation of `xs` with `Sorted ys`; the live blocks as they were; the direction flag clear. -/
