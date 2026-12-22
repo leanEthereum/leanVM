@@ -208,6 +208,38 @@ theorem ok_lzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.lzcnt dst src) :=
   exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
     ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).clz == 0, st.sf, st.of⟩)).setR hS hv)
 
+theorem ok_tzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.tzcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .ctz dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .ctz w a).eval env = ext w (low w (a.eval env)).ctz := by rw [eval_mkUn]; rfl
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).ctz == 0, st.sf, st.of⟩)).setR hS hv)
+
+theorem eval_eq_zero (a : Sym) : (mkCmp .eq w a (.lit 0)).eval env = (low w (a.eval env) == 0) := by
+  rw [eval_mkCmp]
+  simp only [CmpOp.apply, Sym.eval, low_zero]
+  rfl
+
+theorem ok_blsr (dst : Reg w) (src : RegOrMem w) : OpOk env (.blsr dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.blsr dst src S = some (S', x) at h
+  simp only [Step.blsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  have hr : (mkBin .and w a (mkBin .sub w a (.lit 1))).eval env =
+      ext w (low w (a.eval env) &&& (low w (a.eval env) - 1)) := by
+    rw [eval_mkBin, eval_mkBin]
+    simp only [BinOp.apply, Sym.eval, low_ext, low_one]
+    rfl
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_bmi hr (eval_eq_zero a).symm st)).setR hS hr)
+
 end
 
 end NativeRustcX64.Sym
