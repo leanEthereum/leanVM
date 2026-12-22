@@ -126,11 +126,11 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)
 
 /-- `n` bytes at `a` the function reads or writes, from `m`'s call with `S` bytes of stack: data
-memory, not wrapping, apart from the stack and the return address, from the runtime's memory, its
-GOT, and the dispatch's shared bytes. -/
+memory, not wrapping, none of the stack's or the return address's, apart from the runtime's memory,
+its GOT, and the dispatch's shared bytes. Bytewise, so `0` bytes at any address are an area. -/
 def Area [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
-  Mapped m.dmem a n ∧ NoWrap a n ∧ Apart (rspOf m - BitVec.ofNat 64 S) (S + 8) a n ∧
+  Mapped m.dmem a n ∧ NoWrap a n ∧ (∀ i < n, ¬ scratchRet m S (a + BitVec.ofNat 64 i)) ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ X.Shared lines m.dmem (a + BitVec.ofNat 64 i)
 
 /-- **`fill_eq_table`'s precondition.** -/

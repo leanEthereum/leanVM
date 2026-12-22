@@ -434,7 +434,7 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
       rw [addr_ofNat_add, toNat_add_ofNat (by omega)]
       omega
     · intro h
-      refine not_inRange_of_apart (Or.symm hpre.apFR) (frame_noWrap hpre.stack) ?_
+      refine not_inRange_of_apart (Or.symm (hpre.apFR (by omega))) (frame_noWrap hpre.stack) ?_
         (inRange_mono h (by omega))
       rw [addr_ofNat_add, toNat_add_ofNat (by omega)]
       omega
@@ -456,7 +456,7 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
       Option.some.injEq, Prod.mk.injEq] at h1 h2
     obtain ⟨rfl, rfl⟩ := h1
     obtain ⟨rfl, rfl⟩ := h2
-    have := hpre.apFR
+    have := hpre.apFR (by omega)
     unfold Apart at this ⊢
     rw [hrAn]
     omega

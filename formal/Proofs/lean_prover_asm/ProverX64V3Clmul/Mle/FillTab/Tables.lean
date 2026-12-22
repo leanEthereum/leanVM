@@ -164,14 +164,20 @@ theorem Mid.area_inner (h : Mid rt S σ X lines r m0 σc lines m)
   obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS ⊢
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
-  obtain ⟨hmap, hnw, hap, hgot, -⟩ := id ha
+  obtain ⟨hmap, hnw, -, hgot, -⟩ := id ha
   unfold NoWrap at hnw
   have hao : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add (by omega)
   refine ⟨fun i hi ↦ h.frame.1 _ (by rw [FillDbl.addr_ofNat_add]; exact hmap _ (by omega)),
     by unfold NoWrap; omega, ?_, fun l hl i hi hin ↦ hgot l hl i hi ?_, fun i hi ↦ ?_⟩
-  · unfold Apart at hap ⊢
-    rw [hrsp, toNat_sub_of (by rw [hfb]; omega), hfb, hao]
-    rw [hsb] at hap
+  · -- the inner call's stack lies inside the outer one's
+    intro i hi hs
+    have hb := ha.byte hpre (i := o + i) (by omega)
+    rw [FillDbl.addr_ofNat_add] at hs
+    refine hb.2 ?_
+    unfold scratchRet at hs
+    rw [hrsp, Runtime.inRange_iff (by rw [toNat_sub_of (by rw [hfb]; omega), hfb]; omega),
+      toNat_sub_of (by rw [hfb]; omega), hfb, hb.1] at hs
+    rw [hpre.scratchRet_iff, hb.1]
     omega
   · rw [Runtime.inRange_iff (by omega), hao] at hin
     rw [Runtime.inRange_iff (by omega)]
@@ -288,9 +294,9 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     have hareaOff : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ j < n,
         (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j) :=
       fun ha j hj ↦ ⟨(ha.off hj).1, (ha.off hj).2.1⟩
-    have hbelow : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
-        Apart (stackBelow st2.data 152) 160 a n := fun ha ↦ by
-      have := ha.apart_below hpre (j := 392) (by omega)
+    have hbelow : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → 0 < n →
+        Apart (stackBelow st2.data 152) 160 a n := fun ha hn ↦ by
+      have := ha.apart_below hpre hn (j := 392) (by omega)
       rw [hsb2]
       exact Apart.shrink this (by omega) le_rfl
     have hfill : FillDblPre (r.take 10) st2.data := {
@@ -318,15 +324,15 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         rw [hrdx', hr12']
         exact born_apart hpos (by rw [hlen]; decide) hlo_nw hborn fun j hj ↦
           hareaOff hpre.rA j (by rw [hlen] at hj; omega)
-      apFR := by
+      apFR := fun _ ↦ by
         rw [hr12', hlen]
-        exact Apart.shrink (hbelow hpre.rA) le_rfl (by omega)
+        exact Apart.shrink (hbelow hpre.rA (by omega)) le_rfl (by omega)
       apOOne := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.oneA)
       apOS32 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s32A)
       apOS16 := by rw [hrdx']; exact born_apart hpos (by decide) hlo_nw hborn (hareaOff hpre.s16A)
-      apFOne := hbelow hpre.oneA
-      apFS32 := hbelow hpre.s32A
-      apFS16 := hbelow hpre.s16A }
+      apFOne := hbelow hpre.oneA (by decide)
+      apFS32 := hbelow hpre.s32A (by decide)
+      apFS16 := hbelow hpre.s16A (by decide) }
     have hdf2 : st2.data.df = false := hm.df.trans hdf1
     obtain ⟨d2, pc2⟩ := st2
     simp only at hpc
@@ -551,12 +557,6 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           Area (S - levelBytes) σ2 X lines st6.data a n := fun ha hn ↦ by
         have := hmid6.area_inner hpre hrsp6' ha (o := 0) (n' := _) (by omega) hn
         rwa [BitVec.add_zero] at this
-      have hstk : ∀ j < S - levelBytes + 8,
-          (m0.dmem.get? (rspOf st6.data - BitVec.ofNat 64 (S - levelBytes) + BitVec.ofNat 64 j)).isSome ∧
-          ¬ σ.own (rspOf st6.data - BitVec.ofNat 64 (S - levelBytes) + BitVec.ofNat 64 j) := fun j hj ↦ by
-        have := hpre.callee_scratchRet hrsp6' (T := S - levelBytes) (by unfold levelBytes; omega)
-          (Runtime.inRange_add (by have := (rspOf m0).isLt; unfold levelBytes at hj ⊢; omega) hj)
-        exact ⟨(hpre.stack_byte this).1, (hpre.stack_byte this).2.1⟩
       have hinner : FillTabPre rt (S - levelBytes) Sc σ2 X lines (r.drop 10) st6.data := {
         rt := hmid6.rtPre hpre hrsp6' (by unfold levelBytes; omega)
         df := hm6.df.trans hdf5
@@ -575,9 +575,11 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           exact hmid6.area_inner hpre hrsp6' hpre.rA (o := 240) (by omega) (by omega)
         out := by
           rw [hrdx6']
-          refine ⟨Mapped.of_kept hha.1 (fun q hq ↦ hk56 q hq), hhi_nw, ?_,
+          -- `hi`'s bytes were the runtime's or unmapped, so none of the entry's stack
+          exact ⟨Mapped.of_kept hha.1 (fun q hq ↦ hk56 q hq), hhi_nw,
+            fun i hi' hs ↦ hpre.born_not_stack (hborn i hi')
+              (hpre.callee_scratchRet hrsp6' (by unfold levelBytes; omega) hs),
             (hmid6.frame.2.2.2.2.2).2.1 _ hhiLive, fun i hi' ↦ hhiOff i hi'⟩
-          exact Trace.apart_symm (born_apart hpos (by omega) hhi_nw hborn hstk)
         apOR := fun _ ↦ by
           rw [hrdx6', hrdi6']
           exact born_apart hpos (by rw [hdrop]; omega) hhi_nw hborn fun j hj ↦ by
