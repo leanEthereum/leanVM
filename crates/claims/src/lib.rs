@@ -164,6 +164,14 @@ mod tests {
         let count_at = 8 + lean_xmss::PUB_KEY_SIZE + lean_xmss::MESSAGE_LEN;
         forged[count_at..count_at + 8].copy_from_slice(&u64::MAX.to_le_bytes());
         assert!(AggregateClaims::from_bytes(&forged).is_none());
+        // The leanPCS list's: a count whose byte length overflows, and one past the bytes.
+        let count_at = 2 * 8 + lists - 3 * 8 - 2 * 40;
+        assert_eq!(bytes[count_at..count_at + 8], 2u64.to_le_bytes());
+        for count in [u64::MAX, 1 << 40] {
+            let mut forged = bytes.clone();
+            forged[count_at..count_at + 8].copy_from_slice(&count.to_le_bytes());
+            assert!(AggregateClaims::from_bytes(&forged).is_none());
+        }
         let mut flag = bytes;
         flag[lists] = 2;
         assert!(AggregateClaims::from_bytes(&flag).is_none());
