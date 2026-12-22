@@ -46,14 +46,14 @@ public section
 @[expose] def climMC : List (Nat × Nat × Nat) := [cstk, (0, 1048, 1504)]
 
 /-- The step, counted. -/
-def σstep (S : SState) : List (Nat × Sym) := [(76, regOf S .r15)]
+@[expose] def σstep (S : SState) : List (Nat × Sym) := [(76, regOf S .r15)]
 
 /-- The claim's words after `memcpy`, read back. -/
 @[expose] def resMC : List (Nat × Nat × Nat) :=
   [(0, 1048, 70), (0, 1056, 71), (0, 1072, 72), (0, 1080, 73)]
 
 /-- The stack arguments' region at `c2032`. -/
-def σopen : List (Nat × Sym) := [(75, .ptr 0 (-32))]
+@[expose] def σopen : List (Nat × Sym) := [(75, .ptr 0 (-32))]
 
 theorem e2002 : callOk2 [] [] [] c1992 c2002 8 w1992.S0 lim0 climPL [] = true := by heavy_decide
 theorem e2002_cov : (c1992.dirty ++ lim0 ++ climPL).all
