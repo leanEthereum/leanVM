@@ -143,12 +143,13 @@ def rustReallocLabel : Label := "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc"
 def PowTwo (a : Nat) : Prop := ∃ k, a = 2 ^ k
 
 /-- `__rust_alloc(size, align)` (RDI, RSI), `GlobalAlloc::alloc` of a layout of nonzero size: a
-failure or a live block of `size` bytes aligned to `align`. -/
+failure or a live block of `size` bytes aligned to `align`. The direction flag is clear at the call
+and at the return, as the System V ABI requires and the C library's contracts take it. -/
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
-    (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0))
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
 
 /-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

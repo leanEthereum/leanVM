@@ -33,6 +33,17 @@ variable [Kraken.Labels]
 def startG (m0 : MachineData) (j : Nat) : BitVec 64 :=
   if 23 ≤ j ∧ j < 31 then word m0.dmem (off (rspOf m0) (8 * (j - 22))) else entryG m0 fsz (gotLabs gotSyms) j
 
+/-- The stack arguments' ghosts (23 to 30) are the start's: the arguments' words at the entry. -/
+def ArgsG (g : Nat → BitVec 64) (m0 : MachineData) : Prop := ∀ k < 8, g (23 + k) = startG m0 (23 + k)
+
+/-- Across an edge whose ghosts `σ` do not rebind the arguments', they stay the start's. -/
+theorem ArgsG.gOf {g : Nat → BitVec 64} {m0 : MachineData} (h : ArgsG g m0) {σ : List (Nat × Sym)} {c : Cut}
+    {d : MachineData} {ret : BitVec 64} (hσ : ∀ k < 8, sv σ (23 + k) = .var (23 + k)) :
+    ArgsG (gOf σ (c.env g d ret)) m0 := fun k hk => by
+  show (sv σ (23 + k)).eval _ = _
+  rw [hσ k hk]
+  exact h k hk
+
 theorem c0_regions (m0 : MachineData) : c0.regions (startG m0) = startRegions m0 := rfl
 
 theorem startG_low {m0 : MachineData} {j : Nat} (hj : j < 18) : startG m0 j = fixedG m0 fsz j := by
@@ -236,6 +247,28 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     obtain ⟨rfl, rfl⟩ := he
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
+
+/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
+of the pool's. -/
+theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬Out σ0 S pool wp T sc m0 p := by
+  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>
+    hret (Nat.lt_of_lt_of_le hi hn)
+  rintro (ho | hi | ⟨hd, -⟩)
+  · exact hown ho
+  · exact hS _ (by omega) hi
+  · rcases hd with hs | ho | hu | hpm | (⟨i, hi, hin⟩ | ho | hu)
+    · exact hS _ (by omega) hs
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+    · exact hpool hpm
+    · refine hsc ?_
+      rcases hin with hc | hl
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
 
 end
 
