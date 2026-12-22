@@ -45,6 +45,12 @@ def endS (itO : Nat) (itR : List Reg64) (more : List Nat) (ro : List Nat)
   initRo ro ([2016, 1] ++ more) ((.rsp, .ptr 0 16) :: known) labels []
     ((.load 0 itO 8, 1, 0) :: itR.map (fun x ↦ (.reg x, 1, 0)) ++ al)
 
+/-- `IN_TASK`'s frame word: one of the head's slots (so one of the slots), or a frame word off the
+slots that is no head's slot (the head's cut holds it, `AtHead.itW`). -/
+def itOk (K : DispSite) : Bool :=
+  (decide ((K.itO, 8, DVal.it) ∈ K.hslots) && decide ((K.itO, 8, DVal.it) ∈ K.slots)) ||
+    (frameFree K K.itO 8 && decide ((K.itO, 8, DVal.it) ∉ K.hslots))
+
 /-- **A leaf at the dispatch's end**: at `done`, RSP region `0`'s `16`, `IN_TASK` cleared, writes in
 `1 :: wr` only (region `0` unwritten), `outRegs` named. -/
 def endOk (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat × DVal))
