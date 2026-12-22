@@ -7,9 +7,8 @@ public import ProverAsm.Model.Bus.Balance.ShareEquiv
 /-!
 # `from_iter<F192>`: the values the walks compute
 
-The pairs' count `n` from the iterator's words (`nS_eval`, `n24S_eval`); an output's limb from its words
-(`w01_eval`, `w2_eval`, by `red_asm` and the table lookup `shuf_spill`); the model's outputs
-(`outOf_getElem`); scalars in memory one at a time (`esAt_get`, `esAt_snoc`).
+An output's limb from its words (`w01_eval`, `w2_eval`, by `red_asm` and the table lookup `shuf_spill`); the model's
+outputs (`outOf_getElem`); scalars in memory one at a time (`esAt_get`, `esAt_snoc`).
 -/
 
 namespace ProverAsm.Bus.X64.BalanceCallees.FoldHalves
@@ -26,7 +25,8 @@ public section
 /-! ## An output's limbs -/
 
 theorem mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x <<< 3 := by
-  rw [BitVec.shiftLeft_eq_mul_twoPow]; simp [BinOp.apply, low, ext]; rfl
+  have e : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x * BitVec.ofNat 64 8 := by simp [BinOp.apply, low, ext]
+  rw [e, BitVec.shiftLeft_eq_mul_twoPow]; rfl
 
 /-- Bytes `24 i` on of the scalars' bytes are scalar `i`'s. -/
 theorem flatMap_toBytes_getElem (xs : List E) {i : Nat} (hi : i < xs.length) {b : Nat} (hb : b < 24) :
@@ -83,7 +83,7 @@ theorem w2_eval {lo l h sh : Sym} (hsh : sh.eval env = spill (h.eval env >>> 60)
   ac_rfl
 
 /-- **The table looked up by two lanes of nibbles**: lane `j` is `spill` of its nibble. -/
-theorem shuf_of {lm : List Sym} (hl : lm.length = 2) {j : Nat} (hj : j < 2) {x : BitVec 64}
+theorem shuf_of {lm : List Sym} {j : Nat} (hj : j < 2) {x : BitVec 64}
     (hx : (vlaneAt lm j).eval env = x >>> 60) : (shufLaneSym tabV lm j).eval env = spill (x >>> 60) := by
   let m : BitVec 128 := BitVec.ofLanes .W128 .W64 (fun k => (vlaneAt lm k.val).eval env) (by decide)
   have hm : VecOk env lm m := fun k hk =>
@@ -91,13 +91,13 @@ theorem shuf_of {lm : List Sym} (hl : lm.length = 2) {j : Nat} (hj : j < 2) {x :
   exact shuf_spill hm hj ((hm j (by omega)).trans hx) (nib_lt x)
 
 theorem mask01_0 : (shufLaneSym tabV mask01 0).eval env = spill (env.vars 61 >>> 60) :=
-  shuf_of rfl (by decide) (shr64 _ (by decide))
+  shuf_of (by decide) (shr64 _ (by decide))
 
 theorem mask01_1 : (shufLaneSym tabV mask01 1).eval env = spill (env.vars 63 >>> 60) :=
-  shuf_of rfl (by decide) (shr64 _ (by decide))
+  shuf_of (by decide) (shr64 _ (by decide))
 
 theorem mask2_0 : (shufLaneSym tabV mask2 0).eval env = spill (env.vars 65 >>> 60) :=
-  shuf_of rfl (by decide) nib_eval
+  shuf_of (by decide) nib_eval
 
 end
 
@@ -109,7 +109,6 @@ theorem outOf_getElem {v : List E} {r : E} {i : Nat} (hi : i < v.length / 2) :
       v[2 * i]'(by omega) + r * (v[2 * i]'(by omega) + v[2 * i + 1]'(by omega)) := by
   simp only [outOf, ProverAsm.Model.Bus.Balance.foldHalves, ProverAsm.Model.Bus.Balance.interp,
     Array.toList_ofFn, List.getElem_ofFn, List.getElem_toArray]
-  ring
 
 theorem outOf_length (v : List E) (r : E) : (outOf v r).length = v.length / 2 := by
   simp [outOf, ProverAsm.Model.Bus.Balance.foldHalves]
@@ -142,7 +141,7 @@ theorem esAt_snoc {d : DataMem} {a : BitVec 64} {xs : List E} {x : E} (h : EsAt 
     have := hx.2 (j - 24 * xs.length) (by simp [E_toBytes_length]; omega)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * xs.length + (j - 24 * xs.length) = j by omega] at this
     rw [this]
-    simp [esBytes_length]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, esBytes_length]
 
 end
 

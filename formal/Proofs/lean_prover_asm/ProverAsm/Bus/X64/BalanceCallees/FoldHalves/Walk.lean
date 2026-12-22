@@ -104,6 +104,10 @@ def wordIn (S : SState) (r o : Nat) : Option Sym :=
 /-- The output's words, in the slot (region 6). -/
 def outOk (S : SState) : Bool := outW.all fun p => wordIn S 6 p.1 == some p.2
 
+/-- The `Vec`'s three words, in the result (region 1): capacity, pointer, length. -/
+def resOk (S : SState) (c p l : Sym) : Bool :=
+  wordIn S 1 0 == some c && wordIn S 1 8 == some p && wordIn S 1 16 == some l
+
 end
 
 sym_walk wEntry := run code jt cuts entry.i entry.S
@@ -126,6 +130,24 @@ theorem okBack : edgeOk2 σBack rq hd 5 wRq.S0 [(6, 0, 24)] = true := by decide 
 theorem outBack : outOk wRq.S0 = true := by decide +kernel
 theorem okRqRet : exitOk 48 rq.toCut wRq.S1 (.var 16) [(1, 0, 24), (6, 0, 24)] = true := by decide +kernel
 theorem outRet : outOk wRq.S1 = true := by decide +kernel
+theorem resEntry : resOk wEntry.S0 (.lit 0) (.lit 8) (.lit 0) = true := by decide +kernel
+theorem resRet : resOk wRq.S1 (.var 22) (.var 25) (.var 22) = true := by decide +kernel
+
+/-- The leaves' writes. -/
+theorem wwCall : writesWithin wEntry.S1 [(0, 0, 48)] = true := by decide +kernel
+theorem wwPm : writesWithin wPm.S1 [] = true := by decide +kernel
+theorem wwRc : writesWithin wRc.S0 [] = true := by decide +kernel
+theorem wwHd : writesWithin wHd.S0 [] = true := by decide +kernel
+theorem wwBack : writesWithin wRq.S0 [(6, 0, 24)] = true := by decide +kernel
+
+/-- `malloc`'s size and the stack at its call. -/
+theorem regCall : wEntry.S1.reg .rdi = some n24S ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- `lo`'s limbs at the reduction: the pair's first scalar. -/
+theorem loRq : sv (σRq wHd.S0) 50 = .load 5 0 8 ∧ sv (σRq wHd.S0) 51 = .load 5 8 8 ∧
+    sv (σRq wHd.S0) 52 = .load 5 16 8 := by
+  decide +kernel
 
 end
 

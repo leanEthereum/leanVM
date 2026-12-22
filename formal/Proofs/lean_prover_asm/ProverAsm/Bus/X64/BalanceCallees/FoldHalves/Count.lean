@@ -77,10 +77,9 @@ theorem n24S_eval {n : Nat} (h : nS.eval env = BitVec.ofNat 64 n) :
     simp [BinOp.apply, low, ext]
   have e : n24S.eval env = BinOp.apply .add .W64 (BinOp.apply .mul .W64 (nS.eval env) (BitVec.ofNat 64 8))
       (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (nS.eval env) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) := rfl
-  rw [e, h, hmul, hmul, add64]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
-  omega
+  rw [e, h, hmul, hmul, add64, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+  congr 1
+  ring
 
 /-- The test of an empty iterator. -/
 theorem empty_test {p L : Nat} {b : Bool} (h0 : env.load 2 0 8 = BitVec.ofNat 64 p)
@@ -94,10 +93,10 @@ theorem empty_test {p L : Nat} {b : Bool} (h0 : env.load 2 0 8 = BitVec.ofNat 64
   · intro he
     have h1 := congrArg BitVec.toNat he
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hp] at h1
-    omega
+    have h2 : 24 * L = 0 := Nat.add_left_cancel (h1.trans (Nat.add_zero p).symm)
+    exact (Nat.mul_eq_zero.mp h2).resolve_left (by decide)
   · intro hL
-    subst hL
-    rfl
+    rw [hL, Nat.mul_zero, Nat.add_zero]
 
 end
 
