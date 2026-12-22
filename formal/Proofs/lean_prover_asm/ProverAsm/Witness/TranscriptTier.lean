@@ -344,9 +344,9 @@ theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
     rw [toNat_gotAddrT hl]
     omega
 
-/-- The `n` bytes from `a`, above the runtime's GOT slots (the 12 words from `0x1800`), hold none
+/-- The `n` bytes from `a`, above the runtime's GOT slots (the 13 words from `0x1800`), hold none
 of them. -/
-theorem gotApart_above {a n : Nat} (ha : 0x1860 ≤ a) (hn : a + n ≤ 2 ^ 63) :
+theorem gotApart_above {a n : Nat} (ha : 0x1868 ≤ a) (hn : a + n ≤ 2 ^ 63) :
     GotApart (BitVec.ofNat 64 a) n := by
   intro l hl i hi hr
   have := runtimeSyms_idxOf_lt l hl
