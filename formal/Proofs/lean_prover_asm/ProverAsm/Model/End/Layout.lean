@@ -107,12 +107,29 @@ def programBlocks (d : DataMem) (a : BitVec 64) : List HeapBlock :=
     vecBlock 8 (fieldOf d a 16) (fieldOf d a 17) ++
     bytecodeBlocks d (a + BitVec.ofNat 64 152)
 
-/-- **The hint map's table is well formed**: `mask + 1` a power of two, exactly `items` of its
-buckets full; the drop's scan of the control bytes stops there. -/
+/-- **The hint map's table is well formed**: unless it is the empty singleton (`mask` `0`),
+`mask + 1` a power of two, exactly `items` of its buckets full (the drop's scan of the control
+bytes stops there), each full bucket's `Vec<RHint>` no longer than its capacity. -/
 def HintsTableOk (d : DataMem) (h : BitVec 64) : Prop :=
-  (fieldOf d h 1 + 1).isPowerOfTwo ∧
+  fieldOf d h 1 ≠ 0 →
+    (fieldOf d h 1 + 1).isPowerOfTwo ∧
     ((List.range (fieldOf d h 1 + 1)).filter
-      (bucketFull d (BitVec.ofNat 64 (fieldOf d h 0)))).length = fieldOf d h 3
+      (bucketFull d (BitVec.ofNat 64 (fieldOf d h 0)))).length = fieldOf d h 3 ∧
+    ∀ i ∈ fullBuckets d (BitVec.ofNat 64 (fieldOf d h 0)) (fieldOf d h 1) (fieldOf d h 3),
+      fieldOf d (BitVec.ofNat 64 (fieldOf d h 0) - BitVec.ofNat 64 (32 * (i + 1))) 3 ≤
+        fieldOf d (BitVec.ofNat 64 (fieldOf d h 0) - BitVec.ofNat 64 (32 * (i + 1))) 1
+
+/-- **The `Program` at `a` is well formed** as its drop reads it: its hint map's table
+(`HintsTableOk`), and each `Vec` whose elements own blocks no longer than its capacity:
+`fn_ranges`, `bytecode.blocks` and each of its `Vec`s. -/
+def ProgramOk (d : DataMem) (a : BitVec 64) : Prop :=
+  HintsTableOk d (a + BitVec.ofNat 64 72) ∧ fieldOf d a 5 ≤ fieldOf d a 3 ∧
+    fieldOf d (a + BitVec.ofNat 64 152) 2 ≤ fieldOf d (a + BitVec.ofNat 64 152) 0 ∧
+    ∀ j < fieldOf d (a + BitVec.ofNat 64 152) 2,
+      fieldOf d (BitVec.ofNat 64 (fieldOf d (a + BitVec.ofNat 64 152) 1) +
+        BitVec.ofNat 64 (24 * j)) 2 ≤
+      fieldOf d (BitVec.ofNat 64 (fieldOf d (a + BitVec.ofNat 64 152) 1) +
+        BitVec.ofNat 64 (24 * j)) 0
 
 end
 
