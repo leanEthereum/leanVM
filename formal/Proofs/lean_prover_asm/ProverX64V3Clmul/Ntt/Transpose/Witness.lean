@@ -130,12 +130,14 @@ theorem scratchAt_dW : ScratchAt dW (scratchCell 0x7000 0x100) (0x40, 0) := by
       · exact mapped_of (hold 24 (by decide)) 8 (by decide)
       · exact mapped_of (hold 25 (by decide)) 8 (by decide)
       · exact mapped_of (hold 26 (by decide)) 8 (by decide)
-      · exact mapped_of (hold 27 (by decide)) 8 (by decide)⟩
+      · exact mapped_of (hold 27 (by decide)) 8 (by decide),
+    noWrap_of (by decide)⟩
 
 theorem tlsScratch : TlsScratch σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0)) dW := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  exact ⟨scratchAt_dW, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
+  exact ⟨scratchAt_dW, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (by simp [InRange, lineBlock])⟩⟩
 
 theorem rtPre : RtPre rt (tlmStack 0) σ0 mW := by
   refine ⟨⟨by decide, by decide, ?_⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil,

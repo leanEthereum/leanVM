@@ -11,10 +11,6 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 loop's head at the first tile `lo`, with the closure's words, the captures and the dispatcher's
 `SCRATCH` cell as regions (`HG`), nothing written yet (`Ph`), and the runtime as `RtStep` from the
 entry has it with the scratches as they were (`RtNow`).
-
-Two facts about the cell are named hypotheses here, pending lane B's commit to `TlsScratch` and
-`ScratchAt`: the dispatcher's cell is apart from its own lines (`CellLines`) and does not wrap
-around (`CellNoWrap`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
@@ -26,14 +22,6 @@ open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne inRange_one)
 open ProverAsm.Witness.X64.Tramp (Mapped.append)
 
 @[expose] public section
-
-/-- Pending lane B's `TlsScratch` clause: the dispatcher's `SCRATCH` cell holds no byte of its own
-lines. -/
-def CellLines (x : Ctx) : Prop :=
-  ∀ p, InRange x.cell scratchCellBytes p → ¬ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
-
-/-- Pending lane B's `ScratchAt` clause: the dispatcher's `SCRATCH` cell does not wrap around. -/
-def CellNoWrap (x : Ctx) : Prop := NoWrap x.cell scratchCellBytes
 
 /-- The regions the closure only reads: the message, the `tls_index`, the closure's words and the
 captures. -/
@@ -186,7 +174,7 @@ theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept 
     cases this
 
 /-- **The runtime at the head**: from `c15`'s, the scratches kept. -/
-theorem Ok.rtNow (hx : Ok x) (hcl : CellLines x) {d : MachineData} (hrk : RtKept x d.dmem)
+theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
   obtain ⟨σ, hrt, hl, ho⟩ := hrk
@@ -200,25 +188,26 @@ theorem Ok.rtNow (hx : Ok x) (hcl : CellLines x) {d : MachineData} (hrk : RtKept
     simp only [scratchCellBytes] at hj ⊢
     omega
   refine ⟨hrt, fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj hm h ↦ ?_,
-    fun h ↦ by rw [hl]; exact (hts i hi).2.1 h, (hts i hi).2.2.1, fun p hp hown ↦ ?_⟩,
+    fun h ↦ by rw [hl]; exact (hts i hi).2.1 h, (hts i hi).2.2.1,
+    fun p hp ↦ ⟨fun hown ↦ ?_, ((hts i hi).2.2.2 p hp).2⟩⟩,
     fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hl]; exact hb,
     fun p hp ↦ (ho p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (by rw [← hl]; exact hb) hn⟩
   · have hin := hcell i hi j hj
     rcases hR _ h with h | (h | h | h) | h
     · exact hx.scratchOff i hi _ (.inl hin) h
     · exact hx.scratchOff i hi _ (.inl hin) (outLow h)
-    · exact (hts i hi).2.2.2 _ hin h
+    · exact ((hts i hi).2.2.2 _ hin).1 h
     · by_cases hi0 : i = 0
       · subst hi0
-        exact hcl _ hin h
+        exact ((hts 0 hi).2.2.2 _ hin).2 h
       · exact (hts i hi).2.2.1 0 hx.tlsT hi0 _ (.inl hin) (.inr h)
     · unfold Unm at h
       rw [Option.isNone_iff_eq_none.mp h] at hm
       cases hm
   · rcases ho p hown with h | h
-    · exact (hts i hi).2.2.2 p hp h
+    · exact ((hts i hi).2.2.2 p hp).1 h
     · unfold Unm at h
-      have := mapped_of_inRange (hts i hi).1.2.2.2.2.2.2.2.2 hp
+      have := mapped_of_inRange (hts i hi).1.2.2.2.2.2.2.2.2.1 hp
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
@@ -445,7 +434,7 @@ theorem Ok.roNot (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ roRegions x) {j 
   (hx.regions q (List.mem_of_mem_tail hq) _ (inRange_self hj)).2.2.2 0 hx.tlsT
 
 /-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
-theorem c17_head (hp : Placed code k) (hx : Ok x) (hcl : CellLines x) (hnw : CellNoWrap x)
+theorem c17_head (hp : Placed code k) (hx : Ok x)
     (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st') st := by
@@ -494,7 +483,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x) (hcl : CellLines x) (hnw : Cel
     · exact .inl (hWs a h)
   have hP : Ph x (gOf σ env) st'.data := by
     refine ⟨⟨e20, e21, e22, e23, e29, e41⟩, by rw [e30], by rw [e30]; exact hlt, ?_, hmo',
-      hx.rtNow hcl (hrt.of_same hx hk hW hWs) hk' hs hR, hm.df.trans hdf⟩
+      hx.rtNow (hrt.of_same hx hk hW hWs) hk' hs hR, hm.df.trans hdf⟩
     intro t h1 h2
     rw [e30] at h2
     omega
@@ -540,7 +529,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x) (hcl : CellLines x) (hnw : Cel
           (∀ j < n2, ¬ InScratch x.cell (x.lines 0) (b2 + BitVec.ofNat 64 j)) → Apart x.cell 40 b2 n2 :=
         fun b2 n2 hn2 h ↦ apart_of_ne (by decide) hn2 fun i hi j hj e ↦
           h j hj (by rw [← e]; exact .inl (inRange_self hi))
-      refine ⟨(hts.1.2.2.2.2.2.2.2.2).of_kept hk', hnw, fun r2 b2 n2 hne hb2 _ ↦ ?_,
+      refine ⟨(hts.1.2.2.2.2.2.2.2.2.1).of_kept hk', hts.1.2.2.2.2.2.2.2.2.2, fun r2 b2 n2 hne hb2 _ ↦ ?_,
         fun _ i hi ho ↦ ?_, fun h ↦ absurd h (by decide)⟩
       · obtain ⟨q2, hq2, rfl, rfl⟩ := regions_some hb2
         rcases r2 with _ | _ | _ | _ | _ | _ | _ | _ | _ | r2 <;>
@@ -568,8 +557,8 @@ theorem c17_head (hp : Placed code k) (hx : Ok x) (hcl : CellLines x) (hnw : Cel
       · have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
         rcases ho with h | h | h
         · exact hx.scratchOff 0 hx.tlsT _ (.inl hin) (outLow h)
-        · exact hts.2.2.2 _ hin h
-        · exact hcl _ hin h
+        · exact (hts.2.2.2 _ hin).1 h
+        · exact (hts.2.2.2 _ hin).2 h
     · simp [head, rsH, rs0] at hq
   · have hb4 : (head.envAt k (gOf σ env) st'.data).regions[4]? = some (x.c.cl, 16) := by
       show some (gOf σ env 20, 16) = _; rw [e20]
