@@ -135,8 +135,9 @@ def OffRt [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (of
 at `tbs` (`SCRATCH` at `@DTPOFF` `off`), to `σ'` with `lines'`: `σ'` holds in memory (`RtAt`), the
 workers' scratches are in place with `lines'` (`TlsScratch`), each new line comes from the memory
 the runtime could change (`RtMem`: the runtime's, the unmapped, or an old line, as `Handed` gives),
-every live block but the scratches' old lines (which a pass may regrow) is still live, and the
-runtime owns only what it owned, what was unmapped, and the old lines. -/
+every live block but the scratches' old lines (which a pass may regrow) is still live, the
+runtime owns only what it owned, what was unmapped, and the old lines, and each block live in `σ'`
+that was not in `σ` comes from that memory too (as `Handed` gives a block). -/
 def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
@@ -144,8 +145,9 @@ def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (o
     (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       RtMem σ T lines m.dmem p) ∧
     (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
-      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
+      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
+    ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ T lines m.dmem p
 
 /-- **The job's heap** `H d` (the blocks that the job's claims keep across claims, read from memory
 `d`, as `map_reduce_with_state`'s per-worker slots) with the runtime at `σ` and the workers'
@@ -486,6 +488,18 @@ def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
     ∃ i < T, WordAt d (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 ∧
       InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
         BitVec.ofNat 64 threadParker) 4 q
+
+/-- The statics a dispatch reads and keeps, besides `GLOBAL_PANIC_COUNT`: `TOPOLOGY`'s 24 bytes, `POOL`'s 16
+and the dispatching thread's `WORKER_ID` at `cell`. -/
+def DispatchStatics [Kraken.Labels] (cell q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨ InRange cell 8 q
+
+/-- **The memory a dispatch reads and keeps**, besides `GLOBAL_PANIC_COUNT`: the pool's memory (`PoolMem`) and
+the statics (`DispatchStatics`). A call that dispatches leaves it as the next dispatch needs it only if none of
+the call's other writes reaches it. -/
+def DispatchShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  PoolMem p wp T d q ∨ DispatchStatics cell q
 
 /-- The label of `std::panicking::panic_count::GLOBAL_PANIC_COUNT`. -/
 def globalPanicCountLabel : Label :=

@@ -13,6 +13,7 @@ defaultTargets = [
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
@@ -51,6 +52,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverAsmCommitX64",
   "ProverX64V3ClmulField",
   "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
@@ -60,11 +62,16 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusX64",
   "ProverAsmBusLayoutOf",
+  "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
+  "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
+  "ProverAsmContractLayout",
 ]
 
 [leanOptions]
@@ -192,11 +199,29 @@ name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
 
-# The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
+# The x86v3clmul tier's Keccak-f through the symbolic executor (`ProverAsm/Keccak/X64`): the 4-way loop's rounds, and the scalar
+# `keccak_f` meeting its contract (`Scalar`).
 [[lean_lib]]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# The x86v3clmul tier's transcript functions against their contracts (`Bridge/ProverAsm/Statement/TranscriptTier/`).
+[[lean_lib]]
+name = "ProverAsmTranscriptX64Tier"
+roots = []
+globs = ["ProverAsm.Transcript.X64Tier.+"]
+
+# The grind closure of the x86v3clmul tier (`grind_claim_correct`), buildable alone.
+[[lean_lib]]
+name = "ProverAsmTranscriptX64TierGrind"
+roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
+
+# What the cut proofs of the bus's prover functions share (`ProverAsm/Bus/X64/Kit`): words and `usize`s
+# from bytes, and the runtime's state along a function that allocates.
+[[lean_lib]]
+name = "ProverAsmBusX64"
+roots = ["ProverAsm.Bus.X64.Kit"]
 
 # `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
 # symbolic executor's cuts.
@@ -205,12 +230,26 @@ name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
 
+# `verifier::layout::tables` and the verifier's code it calls against their contracts
+# (`ProverAsm/Bus/X64/LayoutTables*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutTables"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutTables.+"]
+
 # `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
 # executor's cuts.
 [[lean_lib]]
 name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
+# (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmRuntimeX64"
+roots = []
+globs = ["ProverAsm.Runtime.X64.+"]
 
 # `MerkleBuilder::finish`'s machine code and its tail callee `drop_in_place::<Progress>` against their
 # contracts (`ProverAsm/Commit/X64/Finish*`), through the symbolic executor's cuts.
@@ -226,6 +265,13 @@ name = "ProverAsmMerkleAbsorbX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Absorb.+"]
 
+# `MerkleBuilder::complete`'s machine code against its contract (`ProverAsm/Commit/X64/Complete*`), through the
+# symbolic executor's cuts, `hash_many_from_state_uninit` by its contract.
+[[lean_lib]]
+name = "ProverAsmMerkleCompleteX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Complete.+"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
@@ -235,6 +281,13 @@ globs = ["ProverAsm.Model.Ntt.+"]
 name = "ProverAsmModelMerkle"
 roots = []
 globs = ["ProverAsm.Model.Merkle.+"]
+
+# What the Merkle builder's machine proofs share (`ProverAsm/Commit/X64/{Digests,Arith,Mem}.lean`): digests
+# in memory, the machine's arithmetic, byte ranges and a callee's stack.
+[[lean_lib]]
+name = "ProverAsmMerkleX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Merkle.+", "ProverAsm.Commit.X64.Digests", "ProverAsm.Commit.X64.Arith", "ProverAsm.Commit.X64.Mem"]
 
 [[lean_lib]]
 name = "ProverAsmModelLayout"
@@ -297,7 +350,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
   "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
   "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
   "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
-  "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
+  "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild", "ProverAsm.Runtime.Sites.NttDrivers"]
 
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
 # witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
@@ -521,6 +574,12 @@ name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
 
+# The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
+
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
 # model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
 [[lean_lib]]
@@ -573,10 +632,11 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
-
 # The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`),
 # and what its machine proofs share (`Digests`: digests in memory).
+
+# The witness build's fragments of `cpu::prove_execution`: `layout_of` with the `mu` check, and `layout::build`.
 [[lean_lib]]
-name = "ProverAsmMerkleX64"
+name = "ProverAsmContractLayout"
 roots = []
-globs = ["ProverAsm.Commit.X64.Merkle.+", "ProverAsm.Commit.X64.Digests"]
+globs = ["ProverAsm.Contract.Layout.+"]

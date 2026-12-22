@@ -30,7 +30,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Keccak (chunk spongeFrom)
@@ -221,7 +221,7 @@ theorem frameAt_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o : Nat} (ho :
     (frameAt m0 o).toNat = (rspOf m0).toNat - fsz + o := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   unfold frameAt
-  rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+  rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
 
 /-- The frame's byte `o + x`, as a number. -/
 theorem frameAt_add_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o x : Nat} (hx : o + x < fsz + 8) :
@@ -241,7 +241,7 @@ theorem inLim_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {env : Env}
   subst hq
   rw [hb0] at hb
   obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
-  rw [rsp_sub (by omega)] at h1 h2
+  rw [toNat_sub_ofNat (by omega)] at h1 h2
   exact ⟨by simpa using h1, h2⟩
 
 /-- A byte of the frame, by its address, is on the entry's stack. -/
@@ -249,7 +249,7 @@ theorem frame_scratch_of {a : BitVec 64} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤
     (h1 : (rspOf m0).toNat - fsz ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- **The frame's bytes are apart from what is off the stack.** -/
@@ -259,7 +259,7 @@ theorem frame_apart (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o len : Nat} (ho
   have h := hoff.2
   unfold Apart at h ⊢
   rw [frameAt_toNat hrt hS (by omega)]
-  rw [rsp_sub hS0] at h
+  rw [toNat_sub_ofNat hS0] at h
   omega
 
 /-- **The frame's bytes from offset `8` on are a callee's buffer**: data memory, apart from its stack. -/
@@ -271,13 +271,13 @@ theorem frame_buf (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d
   refine ⟨fun i hi => ?_, by unfold NoWrap; omega, ?_⟩
   · have e : frameAt m0 o + BitVec.ofNat 64 i = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz + o + i) := by
       apply BitVec.eq_of_toNat_eq
-      rw [toNat_add_ofNat (frameAt m0 o) _ (by omega), hf, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega),
-        rsp_sub hS0]
+      rw [toNat_add_ofNat (frameAt m0 o) _ (by omega), hf, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega),
+        toNat_sub_ofNat hS0]
       omega
     rw [e]
     exact hk _ (hrt.1.2.2 _ (by omega))
   · unfold Apart stackOf
-    rw [hf, hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+    rw [hf, hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
     omega
 
 /-- The frame's bytes are on the entry's stack. -/
@@ -287,7 +287,7 @@ theorem frame_scratch (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o len : Nat} (
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hf := frameAt_toNat hrt hS (o := o) (by omega)
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   rw [inRange_iff (by omega), hf] at ha
   omega
 

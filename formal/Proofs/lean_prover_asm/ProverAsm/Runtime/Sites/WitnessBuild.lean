@@ -36,7 +36,7 @@ theorem build_columns {κ : Nat} {img : MemoryImage κ} {acc : Rows} {bytecode :
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     {r : Run} (hr : RunAgrees img acc r) {fill : Nat → Nat → Array K}
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     {chunk : Nat} (hchunk : 0 < chunk) {w : StackWitness}
     (hw : build chunk fill r (StackLayout.ofLayout L) = some w) :
     w.columns (StackLayout.ofLayout L) = colsOf img acc L.tableLogHeights ∧
@@ -58,7 +58,7 @@ theorem memoryImage_deterministic {κ : Nat} {img : MemoryImage κ} {acc : Rows}
     {L : Protocol.Verifier.Layout} (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     {r : Run} (hr : RunAgrees img acc r) {fill : Nat → Nat → Array K}
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     {chunk : Nat} (hchunk : 0 < chunk) {w : StackWitness}
     (hw : build chunk fill r (StackLayout.ofLayout L) = some w)
     (hcells : 2 ^ κ % 1024 = 0) {T : Nat} {cs π : List Claim} (ht : Tiles T 0 (2 ^ κ / 1024) cs)
@@ -99,7 +99,7 @@ theorem bytecodeCounters_deterministic {κ : Nat} {img : MemoryImage κ} {acc : 
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     {r : Run} (hr : RunAgrees img acc r) {fill : Nat → Nat → Array K}
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     {chunk : Nat} (hchunk : 0 < chunk) {w : StackWitness}
     (hw : build chunk fill r (StackLayout.ofLayout L) = some w) {threads T : Nat}
     {cs π : List Claim}
@@ -150,7 +150,7 @@ theorem padTail_deterministic {κ : Nat} {img : MemoryImage κ} {acc : Rows} {by
     {L : Protocol.Verifier.Layout} (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     {r : Run} (hr : RunAgrees img acc r) {fill : Nat → Nat → Array K}
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     {chunk : Nat} (hchunk : 0 < chunk) {w : StackWitness}
     (hw : build chunk fill r (StackLayout.ofLayout L) = some w) {T : Nat} {cs π : List Claim}
     (ht : Tiles T 0 ((w.q.size - placedTotal (kappasOf L) + fillChunk - 1) / fillChunk) cs)

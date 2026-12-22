@@ -49,7 +49,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
     have hR : ∀ {b : BitVec 64} {o w : Nat} {v : Nat}, (b, w) ∈ builderRegions p np up ups none st →
         o + 8 ≤ w → w < 2 ^ 64 → UsizeAt d (off b o) v → UsizeAt d' (off b o) v := by
       intro b o w v hr hle h64 h
-      exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq h fun i hi => by
+      exact ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
         simp only [off]; rw [addr_add]
         exact ha _ ⟨(b, w), hr, inRange_add (by omega)⟩
     have hup : (up, 16 * ups.length) ∈ builderRegions p np up ups none st := by

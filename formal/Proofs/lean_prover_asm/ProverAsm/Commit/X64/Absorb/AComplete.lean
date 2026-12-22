@@ -18,7 +18,7 @@ namespace ProverAsm.Commit.X64.Absorb
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub bytes_of_usizeAt)
+open ProverAsm.Bus.X64 (bytes_of_usizeAt)
 open ProverAsm.Statement (TablesAt TableAt BufAt tableRegions stackOf ApartTables)
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -293,10 +293,10 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
     CompletePre Sc lanes st1 np up ups (some fl) level f n d1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact rsp_sub (by omega)
+  have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
   have hd1 : (rspOf d1 - BitVec.ofNat 64 Sc).toNat = (rspOf m0).toNat - fsz - Sc := by
-    rw [rsp_sub (by omega), hr1]
-  have hst0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := rsp_sub hS0
+    rw [toNat_sub_ofNat (by omega), hr1]
+  have hst0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
   have hBT : ∀ t ∈ absorbTables, ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions absorbTables :=
     fun t ht => List.mem_map.mpr ⟨t, ht, rfl⟩

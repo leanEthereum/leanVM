@@ -21,7 +21,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleBuilderFinish
-open ProverAsm.Bus.X64.Coarsen (rsp_sub wfro_of unm_of_kept load_usize df_leaf eq64)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf eq64)
+open ProverAsm.Bus.X64 (wfro_of unm_of_kept)
 
 set_option Elab.async false
 
@@ -109,8 +110,8 @@ theorem fentry_wf (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤
     (entry.envAt k (fg0 m0) m0).WFRo := by
   have hrt := fpre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have h64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   obtain ⟨⟨hnwq, hapq⟩, -⟩ := fRs_off h (r := (reg m0 .rdi, cutTreeBytes)) List.mem_cons_self
   obtain ⟨⟨hnwp, happ⟩, -⟩ := fRs_off h (r := (reg m0 .rsi, builderBytes)) (by simp [builderRegions])
   have hqp := (fRs_pw h).1 (reg m0 .rsi, builderBytes) (by simp [builderRegions])
@@ -155,7 +156,7 @@ omit [Host] in
 theorem xf_mem {i : Nat} (hi : i < 32 * lenOf st) (hnb : 32 * lenOf st < 2 ^ 64) :
     Xf st np (np + BitVec.ofNat 64 i) := by
   unfold Xf InRange
-  rw [ProverAsm.Bus.X64.Coarsen.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+  rw [ProverAsm.Bus.X64.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
 /-- The nodes' buffer is less than the address space. -/

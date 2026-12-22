@@ -33,6 +33,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Witness ProverAsm.Statem
 open ProverAsm.Statement ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak XmssAsm.Witness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
+open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre)
 
 /-! ## Memories of disjoint segments -/
 
@@ -156,6 +157,20 @@ abbrev bitsA : Nat := 0x10006700
 abbrev poolA : Nat := 0x20000000
 abbrev wpA : Nat := 0x20001000
 
+/-- The scratches' cells of the two workers, at `SCRATCH`'s offset `0x100` in their blocks of
+thread-local storage (`tbA` and `0x10009000`). -/
+abbrev cell0A : Nat := 0x10004100
+abbrev cell1A : Nat := 0x10009100
+
+/-- A `SCRATCH` cell between two passes: borrow flag `0`, no lines (capacity and length `0`, the
+dangling buffer `0x40`), state byte `0` (alive). -/
+def scratchV : List UInt8 := wordBytes 0 ++ wordBytes 0 ++ wordBytes 0x40 ++ wordBytes 0 ++ wordBytes 0
+
+/-- The workers' scratches: worker `0`'s block at `tbA`, worker `1`'s at `0x10009000`, `SCRATCH` at
+offset `0x100`, no lines. -/
+def scW : Scratches :=
+  ⟨fun i ↦ if i = 0 then BitVec.ofNat 64 tbA else 0x10009000#64, 0x100, fun _ ↦ scratchEmpty⟩
+
 /-- The sponge: the zero state, nothing waiting. -/
 def sponge0 : Sponge := ⟨Vector.replicate 25 0, [], none⟩
 
@@ -219,7 +234,8 @@ def segsT (e : UInt64) : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 wpA, workersV),
     (0x1780#64, wordBytes (UInt64.ofNat poolA)), (0x1788#64, wordBytes 0),
     (BitVec.ofNat 64 poolA, poolV),
-    (0x30000028#64, wordBytes 0), (0x30001028#64, wordBytes 0) ] ++ gotSegs
+    (0x30000028#64, wordBytes 0), (0x30001028#64, wordBytes 0) ] ++ gotSegs ++
+  [ (BitVec.ofNat 64 cell0A, scratchV), (BitVec.ofNat 64 cell1A, scratchV) ]
 
 /-- The memory. Irreducible: unifying `m.dmem` with `dmT e` otherwise unfolds `storeAll` (seconds
 per unification); `holds` is the one place that opens it. -/
@@ -239,9 +255,10 @@ theorem segs_lengths (e : UInt64) : (segsT e).map (fun s ↦ (s.1.toNat, s.2.len
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
       (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8),
       (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8), (0x1830, 8),
-      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8), (0x1860, 8) ] := by
+      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8), (0x1860, 8),
+      (cell0A, 40), (cell1A, 40) ] := by
   simp only [segsT, gotSegs, List.range_succ, List.range_zero, List.nil_append,
-    List.cons_append, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
+    List.cons_append, poolV, workersV, scratchV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
     NativeProver.Transcript.length_digestBytes, NativeProver.Transcript.length_lanesBytes,
     List.length_cons, List.length_nil, BitVec.toNat_ofNat]
@@ -338,11 +355,24 @@ theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
   refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb,
     gotPairwise_of (base := 0x1800) fun _ hl ↦ toNat_gotAddrT hl⟩
   · rw [key l hl]
-    exact wordAt8 (holds (List.mem_append_right _ (gotAddr_mem hl)))
+    exact wordAt8 (holds (List.mem_append_left _ (List.mem_append_right _ (gotAddr_mem hl))))
   · have := runtimeSyms_idxOf_lt l hl
     unfold NoWrap
     rw [toNat_gotAddrT hl]
     omega
+
+/-- The `n` bytes from `a`, above the runtime's GOT slots (the 13 words from `0x1800`), hold none
+of them. -/
+theorem gotApart_above {a n : Nat} (ha : 0x1868 ≤ a) (hn : a + n ≤ 2 ^ 63) :
+    GotApart (BitVec.ofNat 64 a) n := by
+  intro l hl i hi hr
+  have := runtimeSyms_idxOf_lt l hl
+  have hgl := toNat_gotAddrT hl
+  simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
+  omega
+
+theorem gotApart_ps : GotApart (BitVec.ofNat 64 psA) psSize :=
+  gotApart_above (by decide) (by decide)
 
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m := by
@@ -422,16 +452,17 @@ theorem observe_pre : ObservePre sponge0 0 mO :=
   ⟨rfl, stackOk_dm _ rfl rfl (by decide), rcAt, fsAt, rfl, holdsIdx 21 rfl, by disj⟩
 
 theorem add_scalar_pre : AddScalarPre trivialRuntime 16 σ1 sponge0 [] [] h0 0 mO :=
-  ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
-    holdsIdx 21 rfl⟩
+  ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, rcAt, rfl, holdsIdx 21 rfl⟩
 
 theorem add_root_pre :
     AddRootPre trivialRuntime 16 σ1 sponge0 [] [] h0 (Vector.replicate 4 0) mR :=
-  ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
-    holdsIdx 22 rfl⟩
+  ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, rcAt, rfl, holdsIdx 22 rfl⟩
 
 theorem into_proof_pre : IntoProofPre trivialRuntime 16 σ1 sponge0 [] [] h0 mI :=
-  ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, outMapped⟩
+  ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, outMapped, gotApart_above (a := outA) (by decide) (by decide)⟩
 
 /-- The grind closure's environment in `dm`. -/
 def env0 : GrindEnv :=
@@ -642,27 +673,110 @@ theorem vtable_off_pool {e : UInt64} (he : e.toNat ≤ 1) : ∀ i < 48,
     obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
     all_goals simp only [InRange, threadParker] at hq; bv_omega
 
+/-- The scratches' cells, as regions. -/
+abbrev scCells : List Region := [(BitVec.ofNat 64 cell0A, 40), (BitVec.ofNat 64 cell1A, 40)]
+
+theorem cell0_eq : scratchCell (scW.tbs 0) scW.off = BitVec.ofNat 64 cell0A := by decide
+theorem cell1_eq : scratchCell (scW.tbs 1) scW.off = BitVec.ofNat 64 cell1A := by decide
+
+/-- A byte of the scratches of at most two workers is one of their cells': their lines are empty. -/
+theorem inRegions_scW {T : Nat} (hT : T ≤ 2) {A : List Region} {q : BitVec 64}
+    (h : InRegions (A ++ scW.regions T) q) : InRegions (A ++ scCells) q := by
+  obtain ⟨r, hr, hin⟩ := h
+  rcases List.mem_append.mp hr with hr | hr
+  · exact ⟨r, List.mem_append_left _ hr, hin⟩
+  simp only [Scratches.regions, List.mem_flatMap, List.mem_range, List.mem_cons, List.not_mem_nil,
+    or_false] at hr
+  obtain ⟨i, hi, rfl | rfl⟩ := hr
+  · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · change InRange (scratchCell (scW.tbs 0) scW.off) scratchCellBytes q at hin
+      rw [cell0_eq] at hin
+      exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..), hin⟩
+    · change InRange (scratchCell (scW.tbs 1) scW.off) scratchCellBytes q at hin
+      rw [cell1_eq] at hin
+      exact ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), hin⟩
+  · exfalso
+    change InRange 0x40#64 (lineBytes * 0) q at hin
+    unfold InRange at hin
+    omega
+
+/-- A scratch cell held as `scratchV` is a scratch with no lines. -/
+theorem scratchAt_of {d : DataMem} {c : BitVec 64} (h : HoldsAt d c scratchV) : ScratchAt d c scratchEmpty := by
+  have hl : scratchV.length = 40 := by decide
+  have w0 := wordAt_slice h 0 (w := 0) (by omega) (by decide)
+  rw [show c + BitVec.ofNat 64 0 = c from BitVec.add_zero c] at w0
+  have hb : HoldsAt d (c + BitVec.ofNat 64 32) [0] := by
+    have := holdsAt_slice h 32 1 (by omega)
+    rwa [show (scratchV.drop 32).take 1 = [0] by decide] at this
+  exact ⟨w0, wordAt_slice h 8 (w := 0) (by omega) (by decide),
+    wordAt_slice h 16 (w := 0x40) (by omega) (by decide), ⟨0, wordAt_slice h 24 (w := 0) (by omega) (by decide), le_refl _⟩,
+    ⟨0, wordAt1 hb, Or.inl rfl⟩, by decide, by unfold NoWrap; decide,
+    fun _ h ↦ absurd h (Nat.not_lt_zero _), mapped_of h (by rw [hl]; rfl)⟩
+
+/-- The workers' scratches, for one or two workers. -/
+theorem tlsScratch_w {e : UInt64} (he : e.toNat ≤ 1) :
+    TlsScratch σ1 (1 + e.toNat) scW.tbs scW.off scW.lines (dmT e) := by
+  have h0 : ScratchAt (dmT e) (scratchCell (scW.tbs 0) scW.off) scratchEmpty := by
+    rw [cell0_eq]; exact scratchAt_of (holdsIdx 58 rfl)
+  have h1 : ScratchAt (dmT e) (scratchCell (scW.tbs 1) scW.off) scratchEmpty := by
+    rw [cell1_eq]; exact scratchAt_of (holdsIdx 59 rfl)
+  have hs : ∀ i < 2, ∀ p, InScratch (scratchCell (scW.tbs i) scW.off) (scW.lines i) p →
+      InRegions ([] ++ scW.regions 2) p := fun i hi p hp ↦ by
+    rcases hp with hp | hp
+    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hp⟩
+    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+        List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hp⟩
+  intro i hi
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij p hp hq ↦ ?_, fun _ _ h ↦ h⟩
+  · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    exacts [h0, h1]
+  · have cell : ∀ k < 2, InScratch (scratchCell (scW.tbs k) scW.off) (scW.lines k) p →
+        InRange (scratchCell (scW.tbs k) scW.off) scratchCellBytes p := fun k _ h ↦ h.elim id fun h ↦ by
+      change InRange 0x40#64 (lineBytes * 0) p at h
+      unfold InRange at h; omega
+    have hpi := cell i (by omega) hp
+    have hqj := cell j (by omega) hq
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    all_goals obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
+    · exact hij rfl
+    · rw [cell0_eq] at hpi; rw [cell1_eq] at hqj
+      unfold InRange at hpi hqj; simp only [scratchCellBytes, cell0A, cell1A] at hpi hqj; bv_omega
+    · rw [cell1_eq] at hpi; rw [cell0_eq] at hqj
+      unfold InRange at hpi hqj; simp only [scratchCellBytes, cell0A, cell1A] at hpi hqj; bv_omega
+    · exact hij rfl
+
+/-- The scratches are apart from `grind`'s stack, tables and state. -/
+theorem scratchPre_w {T : Nat} (hT : T ≤ 2) : ScratchPre T scW grindForb := fun p hp hf ↦ by
+  obtain ⟨r, hr, hin⟩ := inRegions_scW (A := []) hT hp
+  simp only [List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
+  · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
+
 /-- `grind`'s precondition on the memory with `1 + e` workers, given the pool's when there are two
 or more. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
     (hpool : 1 + e.toNat < 2 ∨
       PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e)) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
-      (BitVec.ofNat 64 tlsA) 0 σ1 (1 + e.toNat) (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA)
+      (BitVec.ofNat 64 tlsA) 0 σ1 (1 + e.toNat) (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) scW
       sponge0 [] [] h0 (mG e) := by
   have hforb : stackRegion (mG e) (grindStack 16) :: tableRegions firstNonceTables ++
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
-    fun _ _ h ↦ h⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
-    ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
+    fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
+    ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool, tlsScratch_w he,
+    by rw [hforb]; exact scratchPre_w (by omega),
     ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,
-    wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
-    vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
-  rw [hforb]
-  unfold GrindShared PoolMem at hq
+    wordAt1 (holdsIdx 25 rfl), ⟨0, wordIdx 26 rfl rfl, by omega⟩,
+    vtable_off_pool he, fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
+  rw [hforb] at hf
+  have hf := inRegions_scW (by omega) hf
+  revert hf
+  unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
-  rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
+  rcases hq with ((hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq) | hq | hq | hq | hq
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
@@ -676,23 +790,23 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
         (by decide +kernel)
   · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
-  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
 
 /-- **`grind`'s precondition holds on one thread**, with the thread's block at `tbA`, `IN_TASK`
 at its offset `0`, and the pool's parameters unused. -/
 theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
-    (BitVec.ofNat 64 tlsA) 0 σ1 1 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) sponge0 [] [] h0
+    (BitVec.ofNat 64 tlsA) 0 σ1 1 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) scW sponge0 [] [] h0
     (mG 0) :=
   grind_pre_of (e := 0) (by decide) (Or.inl (by decide))
 
 /-- **`grind`'s precondition holds on two threads**, the pool between two dispatches with two
 started workers, whose parker words are data memory apart from the call's memory. -/
 theorem grind_pre_two : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
-    (BitVec.ofNat 64 tlsA) 0 σ1 2 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) sponge0 [] [] h0
+    (BitVec.ofNat 64 tlsA) 0 σ1 2 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) scW sponge0 [] [] h0
     (mG 1) :=
   grind_pre_of (e := 1) (by decide) (Or.inr poolAt)
 

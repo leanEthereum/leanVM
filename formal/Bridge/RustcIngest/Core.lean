@@ -361,6 +361,9 @@ structure Arch (I C : Type) where
   /-- The size of the data a data word directive gives, and the directive of a size. -/
   dataSize : String → Option Nat
   wordDirective : Nat → String
+  /-- The label a direct jump (conditional or not) goes to, for the jump table `jumpTargets` a function module
+  may carry (`fnModules`). -/
+  jumpTarget : I → Option String := fun _ => none
 
 /-- The panic entries of `core` (their crate hash differs between targets): the core calls them,
 the ingested program traps there. -/
@@ -716,8 +719,42 @@ def fnParts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) (split : Boo
     size := size + (e - s)
   return (blocks, parts)
 
+/-- Most entries of one definition of a jump table (`jumpTargetsSrc`). -/
+def jumpChunk : Nat := 256
+
+/-- The definition `jumpTargets`: each direct jump of `f` (`Arch.jumpTarget`) with the index of the first
+`.label` directive of its target, the table the symbolic executor's walk takes as a hint and checks
+(`run code jumpTargets ...`). Written out so that the kernel need not compute it: computing it searches
+the code once per jump. -/
+def jumpTargetsSrc (arch : Arch I C) (f : Fn I C) : String := Id.run do
+  let mut first : Std.HashMap String Nat := {}
+  for h : i in [0:f.prog.size] do
+    if let .label l := f.prog[i] then
+      unless first.contains l do first := first.insert l i
+  let mut entries : Array String := #[]
+  for h : i in [0:f.prog.size] do
+    if let .instr ins := f.prog[i] then
+      if let some j := (arch.jumpTarget ins).bind (first[·]?) then
+        entries := entries.push s!"({i}, {j})"
+  let lit (es : Array String) : String :=
+    let rows := (List.range ((es.size + 7) / 8)).map fun r => ", ".intercalate (es.extract (8 * r) (8 * r + 8)).toList
+    if es.isEmpty then "[]" else "[\n  " ++ ",\n  ".intercalate rows ++ "]"
+  let doc := "/-- The jump table of `code`, written out: each direct jump's index with the index of its target's \
+    first label. A walk takes it as a hint and checks each target. -/\n"
+  if entries.size ≤ jumpChunk then
+    return doc ++ s!"def jumpTargets : List (Nat × Nat) := {lit entries}\n\n"
+  -- One definition of many literals exceeds the compiler's recursion depth: a long table is the
+  -- flattening of the definitions `jumpTargets<c>` of `jumpChunk` entries each, as `rodata`'s.
+  let n := (entries.size + jumpChunk - 1) / jumpChunk
+  let parts := (List.range n).map fun c =>
+    s!"/-- Entries {c * jumpChunk} to {min entries.size ((c + 1) * jumpChunk) - 1} of `jumpTargets`. -/\n" ++
+    s!"def jumpTargets{c} : List (Nat × Nat) := {lit (entries.extract (c * jumpChunk) ((c + 1) * jumpChunk))}\n\n"
+  return String.join parts ++ doc ++
+    s!"def jumpTargets : List (Nat × Nat) := List.flatten [{", ".intercalate ((List.range n).map (s!"jumpTargets{·}"))}]\n\n"
+
 /-- The modules of a function in `dir` (`Common`, `Xmss`, ...): its blocks and `code`, with the
-offset lemmas `b<k>_in_code`. Returns the files and the function's namespace.
+offset lemmas `b<k>_in_code`, and with `jumps` its jump table (`jumpTargetsSrc`). Returns the files and the
+function's namespace.
 
 A function of more than one part (`fnParts`) spreads its blocks over `Part<p>` modules. Without
 `split` the parts define the blocks only, and the function's module checks every fact against
@@ -729,7 +766,7 @@ derives every fact about `code` from the parts' (`part<p>_in_code`, `List.IsInfi
 `List.IsInfixAt.getElem?_of`), so the parts check in parallel and no check walks the whole
 function more than once. Their index arguments are equations of numbers (`rfl`): the elaborator,
 left to unify `code`'s indices itself, unfolds `code` past its recursion depth. -/
-def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := false) :
+def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := false) (jumps : Bool := false) :
     Array File × String := Id.run do
   let ns := s!"{arch.ns}.{dir}.{f.short}"
   let mod := s!"{arch.ns}.Code.{dir}.{f.short}"
@@ -742,6 +779,7 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := fal
     s!"/-- {first} -/\ndef b{k} : List Directive := {listSrc items}\n\n"
   let (blocks, parts) := fnParts arch f.prog split
   let docFn := s!"`{f.sym}` as rustc compiles it"
+  let jtDef := if jumps then jumpTargetsSrc arch f else ""
   let labels := fnLabels f
   let namesMod := s!"{mod}.Names"
   let namesSrc := labels.foldl (fun acc (name, sym, _) =>
@@ -750,7 +788,7 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := fal
     header "Function symbols derived from committed rustc assembly." [] ++
     s!"namespace {ns}\n\n@[expose] public section\n\n" ++ namesSrc ++ s!"end\n\nend {ns}\n")]
   if split && parts.size > 1 then
-    return (files ++ splitModules arch f mod ns namesMod docFn blockDef blocks parts labels, ns)
+    return (files ++ splitModules arch f mod ns namesMod docFn blockDef blocks parts labels jtDef, ns)
   let mut imports : List String := [namesMod]
   let mut blockSrc := ""
   if parts.size > 1 then
@@ -787,13 +825,13 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := fal
   files := files.push (modPath mod,
     header doc (imports ++ [arch.infixModule]) ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++ blockSrc ++
     s!"/-- The function's code: its blocks in order. -/\ndef code : List Directive := List.flatten [{", ".intercalate names}]\n\n" ++ metadata ++
-    s!"end\n\n" ++ sequential ++ lemmas ++ s!"end {ns}\n")
+    jtDef ++ s!"end\n\n" ++ sequential ++ lemmas ++ s!"end {ns}\n")
   return (files, ns)
 where
   /-- The `Part<p>` modules and the function's module of a split function (`fnModules`). -/
   splitModules (arch : Arch I C) (f : Fn I C) (mod ns namesMod docFn : String)
       (blockDef : Nat → Nat → Nat → String) (blocks : Array (Nat × Nat)) (parts : Array (Array Nat))
-      (labels : Array (String × String × Nat)) : Array File := Id.run do
+      (labels : Array (String × String × Nat)) (jtDef : String) : Array File := Id.run do
     let mut files : Array File := #[]
     let mut topLemmas := ""
     let mut labelDefs := ""
@@ -844,7 +882,7 @@ where
       header doc ([namesMod] ++ partMods ++ [arch.infixModule]) ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++
       s!"/-- The function's code: its parts in order, each its blocks in order. -/\n" ++
       s!"def code : List Directive := List.flatten [{", ".intercalate ((List.range parts.size).map (s!"part{·}"))}]\n\n" ++
-      s!"def codeLength : Nat := {f.prog.size}\n\n" ++ labelDefs ++
+      s!"def codeLength : Nat := {f.prog.size}\n\n" ++ labelDefs ++ jtDef ++
       s!"end\n\n" ++ sequential ++
       "public theorem code_length : code.length = codeLength := by decide +kernel\n\n" ++
       partIn ++ topLemmas ++ labelLemmas ++ s!"end {ns}\n")

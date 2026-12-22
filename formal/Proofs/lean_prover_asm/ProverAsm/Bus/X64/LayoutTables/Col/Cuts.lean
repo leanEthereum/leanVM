@@ -1,0 +1,125 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutTables.Term.Cuts
+public meta import ProverAsm.Bus.X64.LayoutTables.Term.Cuts
+public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
+public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
+
+/-!
+# `verifier::layout::col`'s cuts
+
+`col(index, exponent)` of the pinned assembly (`ProverX64V3Clmul.Verifier.LayoutCol.code`, 62 directives):
+`malloc(8)` through the GOT for the key's buffer, which gets `index`; `gpow(exponent)` into `0(%rsp)` (24
+bytes): `E::ONE` from `.Lanon…51`, times `E::GEN` from `.Lanon…56` by `<E as Mul>::mul` when the exponent is
+nonzero; `malloc(544)` for the leaf, which gets the one key and value; the `Form` stored at RDI. A null
+`malloc` ends at `handle_alloc_error`.
+
+The frame (region 0) is the four pushes, 24 bytes of locals and the callee's return slot: 64 bytes below the
+return address; the value is at the frame's offset 8. Regions 1 to 4 are `Term.rs0`'s: the result's 24 bytes
+at RDI, and the read-only label regions `malloc`'s GOT slot, `E::ONE`, `E::GEN`.
+
+The cuts, with their directives:
+
+- `entry` (0); `malloc` returns to 11;
+- `post1` (11): RAX `malloc`'s result (ghost 21); `handle_alloc_error` returns to 51;
+- `blk1` (13): the key's buffer, 8 bytes (region 5, born); `<E as Mul>::mul` returns to 24;
+- `pow` (24): the value's three words (ghosts 23, 24, 25), the key's buffer holding the index; `malloc` returns
+  to 27;
+- `post2` (27): RAX `malloc`'s result (ghost 22); `handle_alloc_error` returns to 55;
+- `blk2` (29): the leaf, 544 bytes (region 6, born).
+
+The walks, from each cut to the next cuts (`cuts`), are in the modules that use their leaves.
+
+Ghosts: 3, 4, 5 the entry's RDX (exponent), RSI (index), RDI; 18, 19, 20 the label regions' addresses.
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables.Col
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Bus
+open ProverX64V3Clmul.Verifier.LayoutCol ProverAsm.Bus.X64.LayoutTables.Term
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The cuts' directives. -/
+def cuts : List Nat := [11, 13, 24, 27, 29]
+
+/-- The entry: the frame, the result (RDI, 24 bytes), the label regions; `malloc` returns to 11. -/
+abbrev entry : Cut2 := entryCut 64 11
+
+/-- The pushed callee-saved registers and the return address, in the frame. -/
+def pushW : List Write :=
+  [⟨0, 64, 8, .var 16⟩, ⟨0, 56, 8, .var 15⟩, ⟨0, 48, 8, .var 14⟩, ⟨0, 40, 8, .var 12⟩,
+    ⟨0, 32, 8, .var 1⟩]
+
+/-- The registers the code keeps from the entry: the result (R14), the index (R12), the exponent (R15), and
+the callee-saved RBP and R13. -/
+def keepR : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.r12, .var 4), (.r15, .var 3), (.rbp, .var 7), (.r13, .var 13)]
+
+/-- After the first `malloc`: RAX its result (ghost 21); `handle_alloc_error` returns to 51. -/
+def post1 : Cut2 where
+  i := 11
+  rs := rs0 64
+  regs := keepR ++ [(.rbx, .var 1), (.rax, .var 21)]
+  words := pushW ++ labW
+  dirty := [(0, 0, 64)]
+  labels := labsAt
+  ro := [2, 3, 4]
+  ret := 51
+
+/-- The key's buffer `malloc` handed out (region 5, born); the product returns to 24. -/
+def blk1 : Cut2 where
+  i := 13
+  rs := rs0 64 ++ [(21, 8)]
+  regs := keepR ++ [(.rbx, .var 1), (.rax, .ptr 5 0)]
+  bounds := rspAligned
+  words := pushW ++ labW
+  dirty := [(0, 0, 64), (5, 0, 8)]
+  born := [5]
+  labels := labsAt
+  ro := [2, 3, 4]
+  ret := 24
+
+/-- `gpow(exponent)` at `0(%rsp)` (ghosts 23, 24, 25), the key's buffer (RBX) holding the index; `malloc`
+returns to 27. -/
+def pow : Cut2 where
+  i := 24
+  rs := rs0 64 ++ [(21, 8)]
+  regs := keepR ++ [(.rbx, .ptr 5 0)]
+  words := pushW ++ labW ++ [⟨0, 8, 8, .var 23⟩, ⟨0, 16, 8, .var 24⟩, ⟨0, 24, 8, .var 25⟩, ⟨5, 0, 8, .var 4⟩]
+  dirty := [(0, 0, 64), (5, 0, 8)]
+  born := [5]
+  labels := labsAt
+  ro := [2, 3, 4]
+  ret := 27
+
+/-- After the second `malloc`: RAX its result (ghost 22); `handle_alloc_error` returns to 55. -/
+def post2 : Cut2 where
+  i := 27
+  rs := rs0 64 ++ [(21, 8)]
+  regs := keepR ++ [(.rbx, .ptr 5 0), (.rax, .var 22)]
+  words := pushW ++ labW ++ [⟨0, 8, 8, .var 23⟩, ⟨0, 16, 8, .var 24⟩, ⟨0, 24, 8, .var 25⟩, ⟨5, 0, 8, .var 4⟩]
+  dirty := [(0, 0, 64), (5, 0, 8)]
+  born := [5]
+  labels := labsAt
+  ro := [2, 3, 4]
+  ret := 55
+
+/-- The leaf `malloc` handed out (region 6, born). -/
+def blk2 : Cut2 where
+  i := 29
+  rs := rs0 64 ++ [(21, 8), (22, 544)]
+  regs := keepR ++ [(.rbx, .ptr 5 0), (.rax, .ptr 6 0)]
+  bounds := rspAligned
+  words := pushW ++ labW ++ [⟨0, 8, 8, .var 23⟩, ⟨0, 16, 8, .var 24⟩, ⟨0, 24, 8, .var 25⟩, ⟨5, 0, 8, .var 4⟩]
+  dirty := [(0, 0, 64), (5, 0, 8), (6, 0, 544)]
+  born := [5, 6]
+  labels := labsAt
+  ro := [2, 3, 4]
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables.Col

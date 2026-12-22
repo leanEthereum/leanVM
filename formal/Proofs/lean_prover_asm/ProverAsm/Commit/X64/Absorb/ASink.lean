@@ -204,7 +204,7 @@ theorem builderAt_of_rep {d d0 : DataMem} {p base units : BitVec 64} {uptr : Nat
     have hx : (BitVec.ofNat 64 (st.units j u)).toNat = st.units j u := by
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hunits j u)]
     rw [← hx]
-    refine ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes fun k hk ↦ ?_
+    refine ProverAsm.Bus.X64.usizeAt_of_bytes fun k hk ↦ ?_
     rw [show off (uptr j) (8 * u) = unitAddr uptr j u from rfl, hr.units_eq j u hu' k hk]
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hunits j u), Nat.pow_mul]
   · rcases fp with _ | ⟨f, n⟩
