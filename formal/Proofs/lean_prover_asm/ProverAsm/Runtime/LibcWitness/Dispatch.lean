@@ -90,7 +90,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     Eventually (step1 Host.exe)
       (fun st => DrainDone S T job c eff Same m st ∧ DrainRt rt T tbs dtpoff σ lines m st.data)
       ⟨m, Kraken.label! drainLabel⟩ := by
-  obtain ⟨hstk, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
+  obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
   have hstk0 := stackOk_zero hstk
@@ -117,7 +117,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
       have hsr : ∀ q, scratchRet st.data S q → scratchRet m (S + drainFrame) q := fun q hq =>
         scratch_mono hstk (Nat.le_add_right _ _) (by unfold scratchRet at hq ⊢; rwa [hr] at hq)
       have hcp : ClaimPre S job cell Inv J Ready cl st.data := by
-        refine ⟨h6, h7, h8, ?_, fun q hq => hJ q (hsr q hq),
+        refine ⟨h6, h7, h8, ?_, by rw [hr]; exact halign, fun q hq => hJ q (hsr q hq),
           by rw [h2]; exact hcell, by rw [h2]; exact hinv,
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
         · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
