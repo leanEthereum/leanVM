@@ -10,8 +10,9 @@ public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 The frame (region 0, ghost 17 its base) is the 680 bytes from 672 below the entry's RSP: the
 callees' return slot at 0, `grind`'s 616 bytes from 8 (`F`, RSP after the prologue, is the base
 plus 8), the pushed RBX, R12 to R15 and RBP at 624 to 664, the return address at 672. Region 1 is the
-`ProverState` (RDI at the entry, 288 bytes). From the window loop on, region 2 is the thread's
-`IN_TASK` byte and region 3 `TOPOLOGY`'s 24 bytes (read-only).
+`ProverState` (RDI at the entry, 288 bytes). Region 2 is `TOPOLOGY`'s 20 bytes the code reads, a
+label region from the entry on (read-only). From the window loop on, region 3 is the thread's
+`IN_TASK` byte; on the hit path, region 3 is the 24 bytes after the proof's.
 
 The frame's slots, as offsets in region 0 (`F + o` is `o + 8`):
 
@@ -44,7 +45,7 @@ The cuts:
   each `p` (`wStore10` to `wStore13`) the walk stores the nonce and its tag, then calls `duplex` (`ground`, 418);
 - `ground` (418): the challenge into the state's ground, the proof's room checked: with fewer than
   24 bytes `do_reserve_and_handle` (`grown`, 499), else `push` (428);
-- `push` (428): RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's bytes
+- `push` (428): RSI the proof's length (ghost 40), region 3 the 24 bytes after the proof's bytes
   (ghost 41); the nonce sent, AL `0`, the return.
 
 Each cut's registers are the callee-saved ones at their entry values (`saved`) but those it names;
@@ -81,20 +82,25 @@ def pushWords : List Write :=
     ⟨0, 648, 8, .var Reg64.r14.idx⟩, ⟨0, 656, 8, .var Reg64.r15.idx⟩, ⟨0, 664, 8, .var Reg64.rbp.idx⟩,
     ⟨0, 672, 8, .var 16⟩]
 
-/-- The entry: the frame (672 bytes and the return address), the state at RDI; the copy's `duplex`
-returns to 36. -/
-def entry : Cut2 := Cut2.entry 672 [(Reg64.rdi.idx, 288)] [] [] 36 [1]
+/-- The entry's label region: `TOPOLOGY`'s 20 bytes the code reads. -/
+def labs0 : List (Label × Nat) := [(ProverAsm.Runtime.topologyLabel, 20)]
 
-/-- The regions of the first phase: the frame, the state. -/
-def rs0 : List (Nat × Nat) := [(17, 680), (Reg64.rdi.idx, 288)]
+/-- The entry: the frame (672 bytes and the return address), the state at RDI, `TOPOLOGY`; the
+copy's `duplex` returns to 36. -/
+def entry : Cut2 := Cut2.entry 672 [(Reg64.rdi.idx, 288)] labs0 [] 36 [1, 2]
+
+/-- The regions every cut has: the frame, the state, `TOPOLOGY`'s 20 bytes the code reads (the
+entry's label region, ghost 18). -/
+def rs0 : List (Nat × Nat) := [(17, 680), (Reg64.rdi.idx, 288), (18, 20)]
 
 /-- After the copy's `duplex` (36): RBX the state. -/
 def afterDup0 : Cut2 where
   i := 36
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
   regs := setRegs [(.rbx, .ptr 1 0)]
   words := pushWords ++ [⟨0, 36, 4, .lit 17⟩]
-  ro := [1]
+  ro := [1, 2]
   dirty := [(0, 0, 672)]
 
 /-- `.LBB151_3` (37): RDI the copy's count `p` (ghost 30), below four; `__tls_get_addr`
@@ -102,10 +108,11 @@ returns to 78. -/
 def join0 : Cut2 where
   i := 37
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
   regs := setRegs [(.rbx, .ptr 1 0), (.rdi, .var 30)]
   words := pushWords ++ [⟨0, 36, 4, .lit 17⟩]
   bounds := [(.var 30, 4)]
-  ro := [1]
+  ro := [1, 2]
   dirty := [(0, 0, 672)]
   ret := 78
 
@@ -120,29 +127,29 @@ the lane `4 p` (ghost 30). -/
 def afterTls : Cut2 where
   i := 78
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
   regs := setRegs [(.rbx, .ptr 1 0), (.rax, .var 31), (.rbp, .lit 9223372036854775808)]
   words := pushWords ++ stateWords ++ [⟨0, 80, 8, .var 30⟩]
-  ro := [1]
+  ro := [1, 2]
   dirty := [(0, 0, 672)]
 
-/-- The regions of the window loop: the frame, the state, `IN_TASK` (ghost 34), `TOPOLOGY`
-(ghost 35). -/
-def rsW : List (Nat × Nat) := rs0 ++ [(34, 1), (35, 24)]
+/-- The regions of the window loop: `rs0`, then `IN_TASK` (ghost 34). -/
+def rsW : List (Nat × Nat) := rs0 ++ [(34, 1)]
 
 /-- The words of the window loop: the pushes, the state's, the lane, `IN_TASK`'s address. -/
 def loopWords : List Write :=
-  pushWords ++ stateWords ++ [⟨0, 80, 8, .var 30⟩, ⟨0, 64, 8, .ptr 2 0⟩]
+  pushWords ++ stateWords ++ [⟨0, 80, 8, .var 30⟩, ⟨0, 64, 8, .ptr 3 0⟩]
 
 /-- The window head (90): RAX the windows left (ghost 32), R15 the window's first batch (ghost 33),
 R14 `IN_TASK`, RBP `CLOSED`. -/
 def win : Cut2 where
   i := 90
   rs := rsW
-  labels := [(ProverAsm.Runtime.topologyLabel, 3)]
-  ro := [1, 3]
-  dirty := [(0, 0, 672), (2, 0, 1)]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
   words := loopWords
-  regs := setRegsW [(.rax, .var 32), (.r15, .var 33), (.r14, .ptr 2 0),
+  regs := setRegsW [(.rax, .var 32), (.r15, .var 33), (.r14, .ptr 3 0),
     (.rbp, .lit 9223372036854775808)]
 
 /-- The words in a window: the loop's, the closure's environment and its context, the window's
@@ -156,46 +163,46 @@ still `usize::MAX`, `IN_TASK` set; `first_nonce` returns to 140. -/
 def scan : Cut2 where
   i := 117
   rs := rsW
-  labels := [(ProverAsm.Runtime.topologyLabel, 3)]
-  ro := [1, 3]
-  dirty := [(0, 0, 672), (2, 0, 1)]
-  words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨2, 0, 1, .lit 1⟩]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
+  words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨3, 0, 1, .lit 1⟩]
   regs := setRegsW [(.rcx, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144), (.r15, .var 33),
-    (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
+    (.r14, .ptr 3 0), (.rbp, .lit 9223372036854775808)]
   ret := 140
 
 /-- After the scan's `first_nonce` (140): RAX its tag (ghost 37), R12 the task. -/
 def afterScan : Cut2 where
   i := 140
   rs := rsW
-  labels := [(ProverAsm.Runtime.topologyLabel, 3)]
-  ro := [1, 3]
-  dirty := [(0, 0, 672), (2, 0, 1)]
-  words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨2, 0, 1, .lit 1⟩]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
+  words := winWords ++ [⟨0, 88, 8, .lit 18446744073709551615⟩, ⟨3, 0, 1, .lit 1⟩]
   regs := setRegsW [(.rax, .var 37), (.r12, .var 36), (.rbx, .ptr 0 88), (.r13, .ptr 0 144),
-    (.r15, .var 33), (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
+    (.r15, .var 33), (.r14, .ptr 3 0), (.rbp, .lit 9223372036854775808)]
 
 /-- The join (259): the window's dispatch or scan done, `IN_TASK` set; `first_nonce` returns to
 275. -/
 def joinW : Cut2 where
   i := 259
   rs := rsW
-  labels := [(ProverAsm.Runtime.topologyLabel, 3)]
-  ro := [1, 3]
-  dirty := [(0, 0, 672), (2, 0, 1)]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
   words := winWords
-  regs := setRegsW [(.r15, .var 33), (.r14, .ptr 2 0), (.rbp, .lit 9223372036854775808)]
+  regs := setRegsW [(.r15, .var 33), (.r14, .ptr 3 0), (.rbp, .lit 9223372036854775808)]
   ret := 275
 
 /-- After the batch's `first_nonce` (275): RAX its tag (ghost 37), RDX its nonce (ghost 38). -/
 def afterBatch : Cut2 where
   i := 275
   rs := rsW
-  labels := [(ProverAsm.Runtime.topologyLabel, 3)]
-  ro := [1, 3]
-  dirty := [(0, 0, 672), (2, 0, 1)]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [1, 2]
+  dirty := [(0, 0, 672), (3, 0, 1)]
   words := winWords
-  regs := setRegsW [(.rax, .var 37), (.rdx, .var 38), (.r15, .var 33), (.r14, .ptr 2 0),
+  regs := setRegsW [(.rax, .var 37), (.rdx, .var 38), (.r15, .var 33), (.r14, .ptr 3 0),
     (.rbp, .lit 9223372036854775808)]
 
 /-- The words of the hit path: the pushes, the state's address. -/
@@ -205,6 +212,8 @@ def hitWords : List Write := pushWords ++ [⟨0, 120, 8, .ptr 1 32⟩, ⟨0, 128
 def hit : Cut2 where
   i := 391
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [2]
   dirty := [(0, 0, 672)]
   words := hitWords
   regs := setRegsW [(.rdx, .var 38)]
@@ -214,6 +223,8 @@ def hit : Cut2 where
 def afterDup1 : Cut2 where
   i := 402
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [2]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
   regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0)]
@@ -223,6 +234,8 @@ the last `duplex` returns to 418. -/
 def join1 : Cut2 where
   i := 404
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [2]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
   regs := setRegsW [(.rdi, .var 39), (.rdx, .var 38), (.r14, .ptr 1 0)]
@@ -234,6 +247,8 @@ to 499. -/
 def ground : Cut2 where
   i := 418
   rs := rs0
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [2]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
   regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0)]
@@ -243,14 +258,16 @@ def ground : Cut2 where
 def grown : Cut2 := { ground with i := 499, ret := 0 }
 
 /-- `.LBB151_88` (428): RSI the proof's length (ghost 40), the 24 bytes after the proof's bytes
-(region 2, ghost 41). -/
+(region 3, ghost 41). -/
 def push : Cut2 where
   i := 428
   rs := rs0 ++ [(41, 24)]
+  labels := [(ProverAsm.Runtime.topologyLabel, 2)]
+  ro := [2]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
   regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0), (.rsi, .var 40)]
-  aliases := [(.bin .add .W64 (.load 1 248 8) (.var 40), 2, 0)]
+  aliases := [(.bin .add .W64 (.load 1 248 8) (.var 40), 3, 0)]
 
 /-- The walks' cuts, and the labels of the infeasible paths: `TOPOLOGY`'s initialization (310),
 `IN_TASK` set (446), the lane's bound (483), the ground taken (489). -/
