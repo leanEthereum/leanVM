@@ -296,24 +296,25 @@ theorem treeOpens_of_cap_queries {rd : Reader} {cap flags eqw queries tabs : E}
   exact ⟨slots, treeOpens_of_paths hok (Nat.le_add_right _ _) hp⟩
 
 /-- **A level's tree, its phase read off the marks**, of a level of fewer than `2^34` queries: the
-phase is the rebuilt opening, for each sampled query, of the walked path its mark names, as the
-witness of an opening reads it (`pcsPhaseOf`). -/
+phase is the rebuilt opening, for each sampled query, of the walked path its mark names, the mark
+read by a logarithm `lg` exact below the query count, as the witness of an opening reads it
+(`pcsPhaseOf`, by `idxLog`). -/
 theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs : E}
     {base folds w cd n : ℕ} {ws : List Walked} {rets : List E}
     (hcap : CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags))
     (hm : MeaningPcsQueries base folds w cd n rd ws
       [cap * gen ^ (3 * 2 ^ cd), flags * gen ^ 2 ^ cd, eqw, queries, tabs, gen ^ n] rets)
-    (hd : qw * w + cd ≤ 64) (hn : n < 2 ^ 34) {positions : List ℕ} (hpl : positions.length = n)
-    (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
+    (hd : qw * w + cd ≤ 64) (hn : n < 2 ^ 34) {lg : E → ℕ} (hlg : ∀ e < n, lg (gen ^ e) = e)
+    {positions : List ℕ} (hpl : positions.length = n) (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
     (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
     {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
     TreeOpens rd queries base alphas (capNode rd cap 1) (qw * w + cd) (rowLen base folds) positions
       ((List.range n).map fun q ↦
         (fullOpenings (capLevel (capNode rd cap) (qw * w) cd) (qw * w) (qw * w + cd) ws).getD
-          (Main.gLog (memRead rd queries (qMark + q))) default) := by
+          (lg (memRead rd queries (qMark + q))) default) := by
   have hok := hcap.capOk (qw * w)
   have h := treeOpens_of_paths hok (Nat.le_add_right _ _) (pathsOut_of_queries_marks hm hok
-    (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hpl hp64 hpos hal hE)
+    (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hlg hpl hp64 hpos hal hE)
   rwa [phaseOf, List.map_map] at h
 
 /-! ## The function -/

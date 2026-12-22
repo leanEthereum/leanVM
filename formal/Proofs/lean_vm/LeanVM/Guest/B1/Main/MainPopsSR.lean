@@ -269,7 +269,7 @@ theorem mfLp_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {rd 
       (pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c) := by
   have hb := regions_lt hl
   have hP : rP s w = s.claims.pcs.length + (pPlan s w).duplicates.length := rfl
-  exact mfLoop_pops dupPtr3 rfl (fun _ _ => rfl) loop2_found (cells := pCells) pCells_length (i := 3) (by omega) rfl
+  exact mfLoop_pops dupPtr3 rfl (fun _ _ => rfl) loop2_found (cells := pCells) pcsStatementCells_length (i := 3) (by omega) rfl
     hn (by omega) hL t rets htn hv
 
 end

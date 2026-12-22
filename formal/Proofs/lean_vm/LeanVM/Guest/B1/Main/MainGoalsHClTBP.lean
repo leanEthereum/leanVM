@@ -455,7 +455,7 @@ theorem kidTB_hPPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   have hT : ((s.claims.pcs ++ (pPlan s w).duplicates).flatMap pCells).length =
       listFns3.cells * rP s w := by
     rw [kid_length_flatMap_const (k := listFns3.cells) (f := pCells) _
-      fun a _ => pCells_length a, hL]
+      fun a _ => pcsStatementCells_length a, hL]
   have hn23 : (hKid s w c).ep < 2 ^ 23 := by rw [hKid_ep hc]; exact hlen
   have hL23 : rP s w < 2 ^ 23 := by omega
   have htab : ∀ rd, MemL rd (hLmain fs fp iv s w) → ReadsAt rd (gen ^ hP fs fp iv s w 3)
@@ -485,10 +485,10 @@ theorem kidTB_hPPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [List.getElem_map]; exact hKid_cp_cells hc
   have h := kidPlanTBPX (fs := fs) (α := LeanPcs.Statement) cert hA hMo s.claims.pcs (w.pcsStatements.map Prod.fst)
     (w.children.map fun ch : Child ↦ ch.statement.claims.pcs) (f := pCells)
-    pCells_length
+    pcsStatementCells_length
     (fun a x hx => pCells_top [a] x (by rw [List.flatMap_singleton]; exact hx))
     (fun a _ => ⟨pCells_pad a, pCells_top [a] _ (by
-      rw [List.flatMap_singleton, List.getD_eq_getElem _ _ (by rw [pCells_length]; decide)]
+      rw [List.flatMap_singleton, List.getD_eq_getElem _ _ (by rw [pcsStatementCells_length]; decide)]
       exact List.getElem_mem _)⟩)
     (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 3) (rg := hP fs fp iv s w 4 + (rX s w + rY s w)) (b := (hW s w c + hEx w c + hEs w c))
     (L := rP s w) (n := (hKid s w c).ep) (mono := hMonoP s w c) (mark := hMarkP s w) (c := c) hc' (SB := SB)

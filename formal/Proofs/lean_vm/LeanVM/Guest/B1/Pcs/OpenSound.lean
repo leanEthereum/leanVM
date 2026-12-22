@@ -210,7 +210,7 @@ theorem openLoop0_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
       e4, e5, word_gen] at hcall
     rw [gen_pow_stride pcsLv j, pow_add, gen_pow_stride pcsFold j, pow_one,
       show pcsLv = 10 from rfl, show pcsFold = 5 from rfl]
-    convert hcall using 3 <;> ring
+    convert hcall using 3 <;> ring_nf
   · have hne : σ (.n 24) ≠ 0 := by
       rw [a24, m23, c22, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
@@ -250,7 +250,7 @@ theorem openLoop1_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
       c7, e0, e2, e3, e4, e5, e6, word_two_pow (by decide)] at hcall
     rw [gen_pow_stride pcsLv j, pow_add, gen_pow_stride pcsFold j, gen_pow_stride 2 j,
       show pcsLv = 10 from rfl, show pcsFold = 5 from rfl]
-    convert hcall using 3 <;> ring
+    convert hcall using 3 <;> ring_nf
   · have hne : σ (.n 28) ≠ 0 := by
       rw [a28, m27, c26, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)

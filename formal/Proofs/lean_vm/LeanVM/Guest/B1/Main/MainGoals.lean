@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAtDefs
+public import LeanVM.Guest.B1.Main.RawPcsData
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
@@ -281,11 +282,6 @@ theorem sphincsList_cells (l : List LeanSphincsClaim) :
 /-- **A leanPCS statement's three cells hold its `48` bytes.** -/
 theorem pCells_bytes (c : LeanPcs.Statement) : cellsBytes (pCells c) = pcsStatementBytes c :=
   cellsBytes_cellsOfBytes48 (length_pcsStatementBytes c)
-
-/-- A leanPCS statement's cells are three. -/
-theorem pCells_length (c : LeanPcs.Statement) : (pCells c).length = Digest.pcsCells := by
-  simp [pCells, LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
-    length_pcsStatementBytes]
 
 /-- **The leanPCS list's digest is its cells'.** -/
 theorem pcsList_cells (l : List LeanPcs.Statement) :

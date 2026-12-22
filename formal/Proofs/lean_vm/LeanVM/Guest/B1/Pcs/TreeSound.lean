@@ -118,7 +118,11 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
     omega
   have hn : levelQueries n i < 2 ^ 34 :=
     lt_of_lt_of_le hQ (Nat.pow_le_pow_right (by decide) (by decide))
-  have ht := treeOpens_of_cap_queries_marks hheap hm hd hn hpl
+  have hlg : ∀ e < levelQueries n i, idxLog (gen ^ e) = e := fun e he ↦ by
+    have he34 : e < 2 ^ 34 := lt_trans he hn
+    have hlog := Main.gLog_gen_pow he34
+    rw [idxLog_eq_gLog (by rw [hlog]; exact lt_trans he (levelQueries_lt h16 h32 hi)), hlog]
+  have ht := treeOpens_of_cap_queries_marks hheap hm hd hn hlg hpl
     (fun q hq ↦ by
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hq
       exact lt_of_lt_of_le (hrec j hj).2.1 (Nat.pow_le_pow_right (by decide) (hdepth ▸ hd)))
