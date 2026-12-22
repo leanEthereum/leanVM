@@ -41,6 +41,45 @@ theorem inRange_elim' {b a : BitVec 64} {n : Nat} (h : InRange b n a) :
     ∃ i < n, a = b + BitVec.ofNat 64 i :=
   ⟨(a - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
+/-! ## Values -/
+
+theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+  · rintro rfl; rfl
+
+/-- No byte lies in ranges that are empty. -/
+theorem noLim [Kraken.Labels] {env : Env} {a : BitVec 64} {l : List (Nat × Nat × Nat)}
+    (hl : ∀ q ∈ l, q.2.2 ≤ q.2.1) : ¬InLim env l a := fun ⟨q, hq, _, _, _, h1, h2⟩ => by
+  have := hl q hq; omega
+
+section
+variable [Kraken.Labels] {E : Env}
+
+theorem ev_ult (a b : Sym) :
+    (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
+  show CmpOp.apply .ult .W64 (a.eval E) (b.eval E) = _
+  simp only [CmpOp.apply, low_W64, BitVec.ult]
+
+theorem ev_eq (a b : Sym) : (SBool.cmp .eq .W64 a b).eval E = decide (a.eval E = b.eval E) := by
+  show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
+  simp only [CmpOp.apply, low_W64]
+  by_cases h : a.eval E = b.eval E <;> simp [h]
+
+@[simp] theorem ev_not (b : SBool) : (SBool.not b).eval E = !b.eval E := rfl
+@[simp] theorem ev_load (r o n : Nat) : (Sym.load r o n).eval E = E.load r o n := rfl
+@[simp] theorem ev_var (j : Nat) : (Sym.var j).eval E = E.vars j := rfl
+@[simp] theorem ev_lit (n : Nat) : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
+
+theorem ev_add (a b : Sym) : (Sym.bin .add .W64 a b).eval E = a.eval E + b.eval E := by
+  show BinOp.apply .add .W64 (a.eval E) (b.eval E) = _
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+end
+
 /-! ## Elements -/
 
 /-- `At` reads only an element's `sz` bytes. -/
@@ -91,6 +130,25 @@ theorem ElemsAt.set {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz
       exact .inl (by omega)
     · have : sz * i + sz ≤ sz * j := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left sz hgt
       exact .inr (by omega)
+
+/-- **A slice split in two**: `A` at `v`, `B` after it. -/
+theorem ElemsAt.append {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} {d : DataMem} {v : BitVec 64}
+    {A B : List α} : ElemsAt At sz d v (A ++ B) ↔ ElemsAt At sz d v A ∧ ElemsAt At sz d (off v (sz * A.length)) B := by
+  constructor
+  · intro h
+    refine ⟨fun i hi => ?_, fun i hi => ?_⟩
+    · have := h i (by simp; omega)
+      rwa [List.getElem_append_left hi] at this
+    · have := h (A.length + i) (by simp; omega)
+      rw [List.getElem_append_right (by omega)] at this
+      simp only [Nat.add_sub_cancel_left] at this
+      rwa [off, addr_add, ← Nat.mul_add]
+  · rintro ⟨h1, h2⟩ i hi
+    by_cases hA : i < A.length
+    · rw [List.getElem_append_left hA]; exact h1 i hA
+    · rw [List.getElem_append_right (by omega)]
+      have := h2 (i - A.length) (by simp at hi; omega)
+      rwa [off, addr_add, ← Nat.mul_add, Nat.add_sub_cancel' (by omega)] at this
 
 /-! ## Words -/
 

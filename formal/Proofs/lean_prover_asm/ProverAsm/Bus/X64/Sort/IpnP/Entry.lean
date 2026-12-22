@@ -41,11 +41,6 @@ theorem lim_le [Kraken.Labels] (E : Env) : (limS.eval E).toNat % 2 ^ 32 ≤ 127 
   rw [BitVec.lt_def] at this
   simpa using this
 
-/-- No byte lies in ranges that are empty. -/
-theorem noLim [Kraken.Labels] {env : Env} {a : BitVec 64} {l : List (Nat × Nat × Nat)}
-    (hl : ∀ q ∈ l, q.2.2 ≤ q.2.1) : ¬InLim env l a := fun ⟨q, hq, _, _, _, h1, h2⟩ => by
-  have := hl q hq; omega
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
@@ -111,7 +106,7 @@ theorem tail_done (hq : QuicksortSpec quicksortLabel rt S TripleAt 24 Le 127) (h
   subst hpc
   refine Eventually.mono this fun st h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h
-  · exact .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), tail_post hpre hrsp hsv hso' hinv hrdi h3⟩
+  · exact .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), tail_post tripleAt_local tripleAt_mapped hpre hrsp hsv hso' hinv hrdi hv h3⟩
   · exact .inr h
 
 /-! ## The entry -/
