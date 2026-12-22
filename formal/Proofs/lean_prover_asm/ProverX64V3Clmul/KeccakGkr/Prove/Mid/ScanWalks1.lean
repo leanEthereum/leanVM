@@ -190,8 +190,8 @@ theorem e584_616 : edgeOkF 18 (σ616d w584s.S1 ++ [(70, regOf w584s.S1 .r15)]) c
 theorem e584_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616d w584s.S1 ++ [(70, regOf w584s.S1 .r15)]) [] c584 c616) = true := by
   heavy_decide
 
-theorem e584_684 : edgeOkF 18 (σ684b w584s.S3) c584 c684 8 w584s.S3 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
-theorem e584_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ684b w584s.S3) [] c584 c684) = true := by
+theorem e584_684 : edgeOkF 18 (σ684b w584s.S3 ++ [(70, regOf w584s.S3 .r15)]) c584 c684 8 w584s.S3 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e584_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ684b w584s.S3 ++ [(70, regOf w584s.S3 .r15)]) [] c584 c684) = true := by
   heavy_decide
 
 theorem e564_584 : edgeOkF 18 σ584 c564 c584 9 w564s.S0 (lim0) = true := by heavy_decide

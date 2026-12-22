@@ -348,7 +348,7 @@ def σ616d (S : SState) : List (Nat × Sym) :=
 
 /-- To table `1`'s groups from its first slot's block (`c491`), table `0` empty. -/
 def σ684a : List (Nat × Sym) :=
-  [(71, .lit 1), (72, .ptr 9 0), (100, .lit 0), (101, .lit 8), (102, .lit 0), (105, .ptr 9 0),
+  [(70, .lit 1), (71, .lit 1), (72, .ptr 9 0), (100, .lit 0), (101, .lit 8), (102, .lit 0), (105, .ptr 9 0),
     (106, .lit 4)]
 
 /-- To table `1`'s groups from its phase `b`, table `0` empty: R15 the count, R13 the buffer. -/

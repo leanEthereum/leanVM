@@ -234,6 +234,59 @@ theorem push_doneB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
   rw [slotsUpto_succ_true hP.w]
   exact usizesAt_snoc hP.vb.slots hag (by rw [← hL]; exact hx) (by omega)
 
+/-- **A push's entry's bytes**: in its table's `Vec`'s block, outer memory or unmapped at the
+entry. -/
+theorem push_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
+    (hAal : A.aliases = reAlias :: [(pushAt b n, 9, 0)])
+    (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n) :
+    ∀ i < 8, Out c (g 75 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 75 + BitVec.ofNat 64 i) := by
+  have hP := hA.p
+  set L := (slotsUpto (wM c t) (sOf g)).length with hL
+  have hn' : g n = BitVec.ofNat 64 L := by rw [← hnV g]; exact hP.vb.cnt
+  have h75 : g 75 = slotsBuf g t + BitVec.ofNat 64 (8 * L) := by
+    rw [← g75_eq hA hArs hAal, pushAt_eval (show (A.envAt k g st.data).vars n = _ from hn'), hbV]
+    rfl
+  have hblk : (slotsBuf g t, 8 * (slotsCap g t).toNat) ∈ scanBl c g (preBl g t ++ tblBl g t) :=
+    ex_scanBl _ (List.mem_append_right _ (by rw [tblBl_of hP.vb]; exact List.mem_singleton_self _))
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hP.sk.run
+  have hnw := hr.blockNw hblk
+  have hroom := hP.room
+  intro i hi
+  refine hr.block_out hblk (inRange_in hnw (o := 8 * L) (n := 8) (by simp only at hnw ⊢; omega) ?_)
+  rw [← h75]
+  exact inRange_of_lt _ hi
+
+/-- **A push's leaf at a cut** that drops the entry (region `9`), its new regions from `p` on
+fresh: `edge_stepD` with `push_doneB`'s facts. -/
+theorem push_edge (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
+    (hAal : A.aliases = reAlias :: [(pushAt b n, 9, 0)])
+    (hAd : A.dirty = [(0, 0, 2008), (3, 0, 288), (9, 0, 8)])
+    (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hW : writesWithin S (limMu ++ [(9, 0, 8)]) = true)
+    (hw : ∀ i < 8, findWrite 9 (0 + i) S.mem = some (.var 64, i)) {σ : List (Nat × Sym)} {p : Nat}
+    (hok : edgeOkF 18 σ A B p S (lim0 ++ [(9, 0, 8)]) = true)
+    (hcv : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered σ [] A B) = true)
+    (h17 : ∀ q ∈ σ, q.1 ≠ 17) (hB0 : B.rs[0]? = some (17, 2016))
+    (hfr : ScanK c (preBl g t ++ tblBl g t) g st'.data →
+      Fresh2 c.m0 st'.data (Out c) B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    {bnds : List (Sym × Nat)} (hBbd : B.bounds = alignFact 0 16 :: bnds)
+    (hbd : ∀ q ∈ bnds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    {PB' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP : ScanK c (preBl g t ++ tblBl g t) g st'.data → Prior c t g st'.data →
+      UsizesAt st'.data.dmem (slotsBuf g t) (slotsUpto (wM c t) (sOf g + 1)) →
+      PB' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 2008 (Out c) NoH B PB' (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hsk, hpr, hu⟩ := push_doneB he ht hA hArs hAal hbV hnV hm hW hw
+  exact edge_stepD he hA (r := 9) (b := g 75) (n := 8) (regions9 hArs) hAd hm hpc hok hcv h17 hB0
+    (hfr hsk) hal hBbd hbd (push_out hA hArs hAal hbV hnV) (hP hsk hpr hu)
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove

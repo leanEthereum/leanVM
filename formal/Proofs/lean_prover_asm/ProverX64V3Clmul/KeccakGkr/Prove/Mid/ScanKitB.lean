@@ -49,6 +49,18 @@ theorem lt_of_ult (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2) (hs : sOf g < nS
       (.bin .shr .W64 (.var (lenV t)) (.lit 6))).eval env = true) : sOf g + 1 < nSlots c t := by
   rwa [ultLast_eval hsk ht hs hv, decide_eq_true_eq] at h
 
+/-- **Phase `b`'s pointer into the next slot after a push**: `(w + 40) + 1536 (s + 1)`, less
+`40`. -/
+theorem slotRcxB_eval {env : Env} {ws j : Nat} {s : Nat} (hs : env.vars j = BitVec.ofNat 64 s) :
+    (slotSub (slotRcxB ws j)).eval env = env.vars ws + BitVec.ofNat 64 (1536 * (s + 1)) := by
+  simp only [slotSub, slotRcxB, Sym.eval, BinOp.apply, low_W64, ext_W64, hs]
+  have h9 : shiftCount .W64 (BitVec.ofNat 64 9) = 9 := by decide
+  rw [h9, BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 9 = BitVec.ofNat 64 512 from rfl,
+    BitVec.ofNat_mul, BitVec.ofNat_add]
+  rw [show (2#64 : BitVec 64) = 2 from rfl, show (512#64 : BitVec 64) = 512 from rfl,
+    show (1#64 : BitVec 64) = 1 from rfl, show (1536#64 : BitVec 64) = 1536 from rfl]
+  ring
+
 end
 
 public section
