@@ -16,6 +16,7 @@ call share their arguments:
   frame's slots it writes, what code that dispatches may write and what was not data memory;
 - `rodata_same`, `tablesAt_leaf`: the tables and the round constants keep their bytes, so a callee finds its
   tables (`TablesAt`) at a call;
+- `regions_slot`: a frame slot and some of the start's read-only regions are a callee's `Regions`;
 - `call_eff`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges of the
   frame, is a `CallEff` (`CallEff.of_rtpost_in`) with the fragment's outer memory `OutK`.
 -/
@@ -145,6 +146,61 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       · exact hro'.1 hw
       · exact unm hw
   · exact unm hw
+
+/-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
+bytes: tables of `commitTables`, with the bytes they had at the start. -/
+theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) (hk : Kept m0.dmem d.dmem)
+    (hd : rspOf d = Fragment.fragBase m0) {ts : List (Label × List UInt8)} (hts : ∀ t ∈ ts, t ∈ commitTables) :
+    ProverAsm.Statement.TablesAt d Sr ts := by
+  have hS8 : 8 ≤ S := by omega
+  intro t ht
+  obtain ⟨hb, ⟨hmap, hnw, hap⟩, hal⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
+  have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ ProverAsm.Statement.tableRegions commitTables ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
+    List.mem_append_left _ (List.mem_map_of_mem (hts t ht))
+  refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩, hal⟩
+  · rw [rodata_same h hS8 hf hr hmap hi]
+    exact hb i hi
+  · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
+
+/-- **A frame slot and read-only regions are a callee's `Regions`**: the slot `o` of `n` bytes of the frame and
+regions of the start's tables and round constants, mapped at the start, for a callee entered at the frame's base
+with `Sr + 8 ≤ S` bytes, at a runtime state `σ` that owns only what the start's owned or what was not data memory
+then. -/
+theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
+    (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
+    (hn : 0 < n) (hon : o + n ≤ 2888) {rs : List (BitVec 64 × Nat)}
+    (hrs : rs.Sublist (ProverAsm.Statement.tableRegions commitTables ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]))
+    (hmap : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs, 0 < r.2) :
+    Regions σ d Sr ((frameAt m0 o, n) :: rs) := by
+  have hF := h.2.2.1
+  have hstk : StackOk m0 S := h.2.2.2.1.1
+  have hS8 : 8 ≤ S := by omega
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
+  have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
+      ProverAsm.Statement.tableRegions commitTables ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
+    rw [List.append_assoc]
+    exact hrs.trans (List.sublist_append_right _ _)
+  have hslot : ∀ x, InRange (frameAt m0 o) n x → Fragment.InFrag m0 2888 x := fun x hx => hF.inFrag_slot hon hx
+  have hoff := hF.offStack hstk hSr hd hn hon
+  refine ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => ?_, hpw.sublist hsub⟩⟩
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (inRange_add _ hi (by omega))),
+        GotApart.sub hF.gotApart hslot⟩
+    · obtain ⟨hos, hno, hgot⟩ := hreg r (hsub.subset hr)
+      refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩
+      have := hmap r hr i hi
+      unfold Unm at u
+      rw [Option.isNone_iff_eq_none.mp u] at this
+      cases this
+  · obtain ⟨hos, -, -⟩ := hreg r (hsub.subset hr)
+    exact Fragment.apart_of_disjoint hn (hpos r hr) hoff.1 hos.1 fun p h1 h2 =>
+      hap p ⟨_, hfr, h1⟩ ⟨_, hsub.subset hr, h2⟩
 
 omit [Host] in
 /-- A region's base is the environment's `base`. -/

@@ -102,10 +102,10 @@ theorem wN_std_regs : wN.S0.reg .rdi = some (.ptr 0 1720) ∧ wN.S0.reg .rsi = s
     wN.S0.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
-/-- **`standard`'s call to `cS`**: no result, `standard` writing the table (`1712`, `1720` in the frame); the
-leaf's and the callee's ranges in `cS`'s dirty ones, the walk's writes the return slot. -/
+/-- **`standard`'s call to `cS`**: no result, `standard` writing the table (`1712`, `1720` in the frame); `cN`'s,
+the leaf's and the callee's ranges in `cS`'s dirty ones, the walk's writes the return slot. -/
 theorem wN_std_ok : callOk2 [] [] [] cN cS 5 wN.S0 [(0, 0, 8)] [(0, 1720, 1768)] [] = true ∧
-    ([(0, 0, 8), (0, 1720, 1768)] : List (Nat × Nat × Nat)).all (covered [] [] cN cS) = true ∧
+    (cN.dirty ++ [(0, 0, 8)] ++ [(0, 1720, 1768)]).all (covered [] [] cN cS) = true ∧
     writesWithin wN.S0 [(0, 0, 8)] = true := by
   decide +kernel
 
