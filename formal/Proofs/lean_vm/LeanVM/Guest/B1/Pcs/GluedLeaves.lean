@@ -88,7 +88,7 @@ theorem regionL_entry {L : Layout} {b : ℕ} {ws : List E} (h : (b, ws) ∈ L) {
   ⟨(b, ws), h, h1, h2⟩
 
 /-- A region of two layouts is one's or the other's. -/
-theorem regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
+theorem regionL_of_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
     RegionL L' i ∨ RegionL L i := by
   obtain ⟨q, hq, h⟩ := h
   rcases List.mem_append.mp hq with h1 | h1
@@ -401,10 +401,10 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
       fun rd t hn hv hb' ↦ loop_words_le hW1 hn hv hb' hone (gen_pow_eq_ofK mu)).toDTB
   · simp only [basisRowKids, List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl | rfl
-    · exact regionL_append hi
+    · exact regionL_of_append hi
     · obtain ⟨q, hq, -⟩ := hi
       exact absurd hq List.not_mem_nil
-    · exact regionL_append hi
+    · exact regionL_of_append hi
   · simp only [basisRowKids, List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl | rfl
     · exact Main.memL_append.mpr ⟨hB, hLin⟩
