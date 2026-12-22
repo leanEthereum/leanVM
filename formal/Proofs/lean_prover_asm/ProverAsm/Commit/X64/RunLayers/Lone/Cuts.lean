@@ -22,8 +22,10 @@ The regions, from `c10` on:
 - `2`, `3`: `memcpy`'s GOT slot and the shuffle table `.LCPI637_0` (labels, ghosts `18`, `19`);
 - `4`, the frame (ghost `20`, 296 bytes): the 288 bytes from the 32-aligned RSP and the 8 below them, where
   a call pushes its return address; frame offset `o` is region offset `o + 8`;
-- `5` to `12`, the words the captures point to (ghosts `21` to `28`): `layer`, `global`'s two pointers, `sub`,
-  `num_blocks`, `block_elems`, `src` (pointer and length), `block_size_half`, `num_ntts`;
+- `5` to `12`, the words the captures point to: `layer` (ghost `21`), `global`'s two pointers (`22`),
+  `block_elems` (`25`), `src`'s pointer and length (`26`), `block_size_half` (`27`), `num_ntts` (`28`), then
+  `sub` (`23`) and `num_blocks` (`24`), which `global` points to. `c10` has the first eleven, whose bases
+  are words of the captures; `c11` adds the last two, whose bases are words of `global`'s region;
 - `13`, `14` in a loop: the top and the bottom row's words the iteration reads (ghosts `50`, `51` or `72`,
   `73`).
 
@@ -59,18 +61,35 @@ def pushW : List Write :=
   [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
     ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
 
-def rs13 : List (Nat × Nat) :=
-  [(17, 56), (5, 72), (18, 8), (19, 32), (20, 296), (21, 8), (22, 16), (23, 8), (24, 8), (25, 8),
-    (26, 16), (27, 8), (28, 8)]
+def rs11 : List (Nat × Nat) :=
+  [(17, 56), (5, 72), (18, 8), (19, 32), (20, 296), (21, 8), (22, 16), (25, 8), (26, 16), (27, 8),
+    (28, 8)]
 
-def cellAl : List (Sym × Nat × Int) :=
-  [(.load 1 8 8, 5, 0), (.load 1 16 8, 6, 0), (.load 6 0 8, 7, 0), (.load 6 8 8, 8, 0),
-    (.load 1 24 8, 9, 0), (.load 1 32 8, 10, 0), (.load 1 56 8, 11, 0), (.load 1 64 8, 12, 0)]
+def rs13 : List (Nat × Nat) := rs11 ++ [(23, 8), (24, 8)]
 
+def cellAl11 : List (Sym × Nat × Int) :=
+  [(.load 1 8 8, 5, 0), (.load 1 16 8, 6, 0), (.load 1 24 8, 7, 0), (.load 1 32 8, 8, 0),
+    (.load 1 56 8, 9, 0), (.load 1 64 8, 10, 0)]
+
+def cellAl : List (Sym × Nat × Int) := cellAl11 ++ [(.load 6 0 8, 11, 0), (.load 6 8 8, 12, 0)]
+
+/-- After the prologue: the frame realigned (region 4), the words the captures point to. -/
 def c10 : Cut2 where
   i := 10
-  rs := rs13
+  rs := rs11
   regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rdi, .ptr 1 0), (.rsi, .var 4)]
+  words := pushW ++ gotW ++ tabW
+  bounds := bnds
+  aliases := cellAl11
+  dirty := [(0, 0, 48)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10]
+
+/-- One directive on: `sub` and `num_blocks`, which `global` points to. -/
+def c11 : Cut2 where
+  i := 11
+  rs := rs13
+  regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rdi, .ptr 1 0), (.r12, .var 4)]
   words := pushW ++ gotW ++ tabW
   bounds := bnds
   aliases := cellAl
@@ -196,7 +215,7 @@ def c45 : Cut2 where
   i := 45
   rs := rs13
   regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rbx, .ptr 1 0), (.r12, .var 34), (.r13, .var 29),
-    (.r14, .var 35), (.r15, .ptr 9 0)]
+    (.r14, .var 35), (.r15, .ptr 7 0)]
   words := pushW ++ gotW ++ tabW
   bounds := bnds
   aliases := cellAl
@@ -256,12 +275,13 @@ def c311 : Cut2 where
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 109, 125, 239, 265, 294, 311]
+def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311]
 
 end
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
+sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
 sym_walk w22 := run code (jumpTable code) cuts c22.i c22.S
 sym_walk w45 := run code (jumpTable code) cuts c45.i c45.S
 sym_walk w109 := run code (jumpTable code) cuts c109.i c109.S
