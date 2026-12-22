@@ -117,9 +117,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   obtain ⟨nS, -, nP, -, -, aSP, -, -, -, -, aB⟩ := he.geo
   -- `do_reserve_and_handle`'s precondition.
   have hpre : ReservePre c.rt c.S c.σ c.h.proof c.proof st1.data := by
-    refine ⟨⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
+    refine ⟨hm.df.trans hA.p.2.2.2.2, ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
       fun i hi => hk _ (he.stk_mapped (hin1 _ (inRange_add _ hi)))⟩,
-      c.rt.inv_frame c.σ _ _ he.inv ?_, he.liveApart, fun p h => he.stkNO p (hsc p h)⟩,
+      c.rt.inv_frame c.σ _ _ he.inv ?_, LibcWitness.LiveApart.kept he.liveApart hk,
+      fun p h => he.stkNO p (hin1 p h), he.got_keep he.got hso,
+      fun l hl i hi h => he.stkGot l hl i hi (hin1 _ h)⟩,
       ?_, hrsi1, ?_, ?_⟩
     · exact fun p hp => hso p fun h => h.elim (fun h => he.stkNO p h hp) fun h => by
         obtain ⟨j, hj, rfl⟩ := InRange.exists h
@@ -127,23 +129,39 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     · show BytesVecAt _ _ (reg st1.data .rdi) _ _
       rw [hrdi1]
       exact hvec1
-    · show Statement.TranscriptTier.Disjoint [(reg st1.data .rdi, vecSize), stackRegion st1.data c.S]
+    · show Statement.TranscriptTier.Disjoint
+        ((reg st1.data .rdi, vecSize) :: stackRegion st1.data c.S :: c.old)
       rw [hrdi1]
       have hpsN : (c.ps + BitVec.ofNat 64 proofOff).toNat = c.ps.toNat + 240 :=
         toNat_add_ofNat _ _ (by unfold NoWrap at nP; omega)
+      have hold : Statement.TranscriptTier.Disjoint c.old :=
+        Disjoint.sublist ((List.sublist_append_left _ _).cons _) he.disj0
+      have hS1N : (stackRegion st1.data c.S).1.toNat = (rspOf c.m0).toNat - 64 - c.S := hr1SN
+      have hSN : c.stk.1.toNat = (rspOf c.m0).toNat - c.n := hstkN
+      have hP : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2 :=
+        fun b hb => he.psBlocks b (Entry.old_mem b hb)
+      have hSB : ∀ b ∈ c.old, Apart c.stk.1 c.stk.2 b.1 b.2 :=
+        fun b hb => (aB b (Entry.old_mem b hb)).1
       unfold Apart at aSP
       unfold NoWrap at nP nS
-      simp only [Call.stk, stackRegion] at aSP nS
-      refine ⟨fun r hr => ?_, List.pairwise_pair.mpr ?_⟩
-      · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
-        rcases hr with rfl | rfl
-        · unfold NoWrap
-          dsimp only
-          omega
-        · unfold NoWrap
+      simp only [Call.stk, stackRegion] at aSP nS hSB hS1N hSN
+      refine Disjoint.cons ?_ (fun r hr => ?_) (Disjoint.cons ?_ (fun b hb => ?_) hold)
+      · unfold NoWrap
+        dsimp only
+        omega
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · unfold Apart
           simp only [stackRegion]
           omega
-      · unfold Apart
+        · have := (hP r hr).1
+          unfold Apart at this ⊢
+          dsimp only
+          omega
+      · unfold NoWrap
+        simp only [stackRegion]
+        omega
+      · have := hSB b hb
+        unfold Apart at this ⊢
         simp only [stackRegion]
         omega
     · rintro p ⟨r, hr, hin⟩
@@ -158,8 +176,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     rw [← hpc.1]
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof c.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown⟩, hvec2, hroom, hswap, hmoved⟩ |
-    hstop
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hvec2, hroom, hswap, hmoved,
+    hvno, -, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
@@ -242,6 +260,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
+    got := hgot
+    vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
       · exact .inl h
@@ -251,7 +271,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     swap := hswap
     moved := hmoved.imp id fun hh b hb => ⟨(hh b hb).1, (hh b hb).2.1, fun i hi =>
       ⟨((hh b hb).2.2 i hi).1.imp_right (Or.imp_left (none_of_kept hk)), ((hh b hb).2.2 i hi).2.1,
-        fun hs => he.out hk he.clear_stk ((hh b hb).2.2 i hi).1 (Entry.scratch_stk hs)⟩⟩
+        fun hs => he.out hk he.clear_stk ((hh b hb).2.2 i hi).1 hs⟩⟩
     fs := hfs2
     vec := by rw [← hrdi1]; exact hvec2
     room := hroom'
@@ -279,7 +299,12 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
             rw [hpvb, List.mem_singleton] at hb
             subst hb
             simpa only [Nat.one_mul] using hnew (he.clear_oblock hq) (PsCall.oblock_pos hq))
-        simpa only [PsHeap.blocks, List.append_assoc] using h }
+        simpa only [PsHeap.blocks, List.append_assoc] using h
+    stkApart := fun b hb => by
+      rw [hpvb, List.mem_singleton] at hb
+      subst hb
+      simpa only [Nat.one_mul] using Apart.symm (hnew he.clear_stk
+        (by simp only [Call.stk, stackRegion]; omega)) }
   -- `grown`: ghost 22 the 24 bytes after the proof's.
   let g' : Nat → BitVec 64 := fun j => if j = 22 then pv.ptr + BitVec.ofNat 64 c.proof.length else g j
   have hg22 : g' 22 = pv.ptr + BitVec.ofNat 64 c.proof.length := ite_eq_left_of_eq_true _ _ (eq_true rfl)
@@ -332,9 +357,9 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         obtain ⟨rfl, rfl⟩ := hb2'
         rw [h4]
         exact aSlot (hnew he.clear_x (show 0 < scalarSize by decide))
-  refine grown_spec hp he.psNO he.psMap (fun b hb => he.psBlocks b (Entry.old_mem b hb))
+  refine grown_spec hp he
     (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
-      (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hlimbs⟩)
+      (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hlimbs, hdf2⟩)
   case hR =>
     intro w hw r' b nA hb hr j hj
     have hw0 : w.r = 0 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 368 := by

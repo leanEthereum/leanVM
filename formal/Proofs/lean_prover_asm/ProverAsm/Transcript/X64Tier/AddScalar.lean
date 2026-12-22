@@ -12,9 +12,8 @@ public meta import ProverAsm.Transcript.X64Tier.AddScalar.Cuts
 /-!
 # `ProverState::add_scalar` of the x86v3clmul tier
 
-**`add_scalar_spec`**: the ingested `add_scalar(ps, &x)`, placed, meets `AddScalarSpec` given
-`DuplexSpec` and `ReserveSpec`, on an entry whose return address is not the runtime's
-(`RetFree`).
+**`add_scalar_correct`**: the ingested `add_scalar(ps, &x)`, placed, meets `AddScalarSpec` given
+`DuplexSpec` and `ReserveSpec`.
 
 The function, by its cuts (`Elf.X64.Sym.Cfg`), its frame the 368 bytes from `frameSize` below the
 entry's RSP (region 0: the scratch stack, `duplex`'s output at 304, the four pushed registers from
@@ -129,7 +128,7 @@ theorem afterDuplex_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : Re
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex (X c) (Pd c) g st) (h4 : c.sponge.pending.length = 4) :
     Eventually (step1 Host.exe) (Done c) st := by
-  obtain ⟨hfs, hlimbs, hfine⟩ := hA.p
+  obtain ⟨hfs, hlimbs, hfine, hdf⟩ := hA.p
   refine At.walk hp hA wDuplex (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
   have hcount : (afterDuplex.envAt k g st.data).load 1 232 8 = BitVec.ofNat 64 0 :=
@@ -137,7 +136,7 @@ theorem afterDuplex_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : Re
   refine join_spec hp he hR (hA.next (B := join) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
     (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
-    ⟨⟨duplexed c.sponge, ?_, ?_, observed_duplexed h4 c.x⟩, ?_, hlimbs, ?_⟩)
+    ⟨⟨duplexed c.sponge, ?_, ?_, observed_duplexed h4 c.x⟩, ?_, hlimbs, ?_, hm.df.trans hdf⟩)
   · exact FsAt.keep hfs hsame fun _ _ => not_inLim_nil
   · show 0 = ((afterDuplex.envAt k g st.data).load 1 232 8).toNat
     rw [hcount]
@@ -237,7 +236,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => fine (lim0 (le_refl _) h))
       ⟨⟨c.sponge, keepFs hfs hsame, ?_, rfl⟩, ?_, limbs_of hxE rfl rfl rfl,
-        hsame.mono fun a h => .inl (lim0 (le_refl _) h)⟩)
+        hsame.mono fun a h => .inl (lim0 (le_refl _) h), hm.df.trans he.df⟩)
     · show _ = ((entry.envAt k g c.m0).load 1 232 8).toNat
       rw [hcount, hcN]
     · show ((entry.envAt k g c.m0).load 1 232 8).toNat < 4
@@ -265,7 +264,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
     have hQ : ∀ d2, DuplexPost c.sponge st1.data d2 →
         SameOutside st1.data.dmem d2.dmem
           (InLim (entry.envAt k g c.m0) [(0, 0, 328), (1, 0, stateSize)]) ∧ Saved st1.data d2 := by
-      intro d2 ⟨_, _, hso, hsv⟩
+      intro d2 ⟨_, _, hso, hsv, _⟩
       refine ⟨hso.mono fun a h => ?_, hsv⟩
       rw [hrsi1, hrdi1] at h
       rcases h with h | h | h
@@ -282,7 +281,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
         (fun q hq => by cases hq), fun a h => ?_, ?_⟩) fun st2 hA2 => afterDuplex_spec hp he hR hA2 h4
     case pre =>
       have hfs1 := keepFs hfs hs1
-      refine ⟨⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, ?_, ?_⟩
+      refine ⟨hm.df.trans he.df, ⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, ?_, ?_⟩
       · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
         omega
       · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
@@ -311,29 +310,29 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       · rcases inLim_cons h with h | h
         · exact fine (lim0 (by decide) h)
         · exact .inr (.inr (.inl (.inl (InRange.mono (lim1 h) (by decide)))))
-    · obtain ⟨_, hfs2, hso, _⟩ := hq
+    · obtain ⟨hc2, hfs2, hso, hsv2, hdf2⟩ := hq
       exact ⟨show FsAt st2.data.dmem (g 5) (duplexed c.sponge) from hrsi1 ▸ hfs2,
         limbs_of hxE rfl rfl rfl,
-        (hs1.trans (hQ _ ⟨‹_›, hfs2, hso, ‹_›⟩).1).mono fun a h => h.elim
+        (hs1.trans (hQ _ ⟨hc2, hfs2, hso, hsv2, hdf2⟩).1).mono fun a h => h.elim
           (fun h => .inl (lim0 (le_refl _) h)) fun h => by
             rcases inLim_cons h with h | h
             · exact .inl (lim0 (by decide) h)
-            · exact .inr (show InRange (g 5) stateSize a from h5 ▸ lim1 h)⟩
+            · exact .inr (show InRange (g 5) stateSize a from h5 ▸ lim1 h), hdf2⟩
 end
 
-/-- **`add_scalar` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s, on an
-entry whose return address is not the runtime's (`RetFree`). -/
+/-- **`add_scalar` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
 theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hD : DuplexSpec) (hR : ReserveSpec rt S) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
-    (openings : List (List UInt8)) (h : PsHeap) (x : E) :
-    SpecOrStop (Kraken.label! addScalarSym)
-      (fun m => AddScalarPre rt S σ sponge proof openings h x m ∧ RetFree σ m)
-      (AddScalarPost rt S σ sponge proof openings h x) := by
-  intro m0 ⟨⟨⟨⟨hstack, hinv, hla, hscr⟩, hps, hdisj, hno⟩, hrc, hg, hx⟩, hret⟩
+    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddScalarSpec rt S := by
+  intro σ sponge proof openings h x m0
+    ⟨⟨hdf, _, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩
   have hl : Kraken.label! addScalarSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
-    ⟨hstack, hinv, hla, hscr, hret, hps, hdisj, hno, hrc, hg, hx⟩ hD hR
+    ⟨hdf, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD hR
+
+/-- **`AddScalarCorrect`.** -/
+theorem add_scalar_correct : AddScalarCorrect :=
+  fun hp rt S hD hR => add_scalar_spec hp rt S hD hR
 
 end
 

@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Elf.X64.Sym.Cfg.At
 public import NativeRustcProverX64.Transcript.Proof.ObserveInv
+public import ProverAsm.Runtime.LibcWitness.Common
 
 /-!
 # What the tier's transcript proofs share
@@ -118,6 +119,15 @@ theorem Disjoint.noWrap {rs : List Region} (h : Disjoint rs) : ∀ r ∈ rs, NoW
 theorem Disjoint.append_apart {a : Region} {l1 l2 : List Region} (h : Disjoint (a :: (l1 ++ l2))) :
     ∀ r ∈ l1, ∀ q ∈ l2, Apart r.1 r.2 q.1 q.2 :=
   List.pairwise_append.mp (List.pairwise_cons.mp h.2).2 |>.2.2
+
+/-- A region that does not wrap and is apart from each of disjoint regions, put in front. -/
+theorem Disjoint.cons {a : Region} {rs : List Region} (hnw : NoWrap a.1 a.2)
+    (ha : ∀ r ∈ rs, Apart a.1 a.2 r.1 r.2) (h : Disjoint rs) : Disjoint (a :: rs) :=
+  ⟨fun r hr => (List.mem_cons.mp hr).elim (fun e => e ▸ hnw) (h.1 r), List.Pairwise.cons ha h.2⟩
+
+/-- Some of disjoint regions, in order, are disjoint. -/
+theorem Disjoint.sublist {rs rs' : List Region} (hs : List.Sublist rs rs') (h : Disjoint rs') : Disjoint rs :=
+  ⟨fun r hr => h.1 r (hs.subset hr), h.2.sublist hs⟩
 
 /-- A byte of `n` bytes from offset `o` within `m` bytes at `b` is one of them. -/
 theorem InRange.of_off {b p : BitVec 64} {o n m : Nat} (h : InRange (b + BitVec.ofNat 64 o) n p)
@@ -424,10 +434,6 @@ abbrev ps (c : PsCall) : BitVec 64 := reg c.m0 .rdi
 abbrev old (c : PsCall) : List Region := c.h.proof.block 1
 
 end PsCall
-
-open ProverAsm.Runtime in
-/-- The return address is none of the runtime's bytes (the review's `scratchRet` in `RtPre`). -/
-@[expose] def RetFree (σ : RtState) (m : MachineData) : Prop := ∀ p, InRange (rspOf m) 8 p → ¬σ.own p
 
 section
 open ProverAsm.Runtime

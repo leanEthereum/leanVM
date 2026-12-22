@@ -53,7 +53,7 @@ theorem stored_facts {c : Call} (he : Entry c) {g : Nat → BitVec 64} {st : Mac
     BytesVecAt c.σ st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof ∧
     BytesVecAt c.σ st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof ∧
     OpenAt c c.σ st'.data.dmem ∧ Limbs c.x g := by
-  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, hlimbs, hfine⟩ := hA.p
+  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, hlimbs, hfine, -⟩ := hA.p
   rw [hcc] at hlen hc4
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   obtain ⟨hk, hs⟩ := hA.leaf hm hlim
@@ -188,12 +188,12 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     rw [hptr, hlen]
     rfl
   have hσ23 : gOf σRoom (join.envAt k g st.data) 23 = BitVec.ofNat 64 c.proof.length := hlen
-  refine slot_spec hp he.psNO he.psMap (fun b hb => he.psBlocks b (Entry.old_mem b hb))
+  refine slot_spec hp he
     (hA.next (B := slot) hm hpc (σ := σRoom) (p := 3) (lim := [(1, 0, stateSize)]) hok ?fr
       (fun q hq => ?al) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => .inr (.inr (.inl (.inl (h5 ▸ InRange.mono
         (inLim_single rfl nwS5 h) (by decide))))))
-      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ22⟩, hlimbs⟩, hσ23⟩)
+      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ22⟩, hlimbs, hm.df.trans hA.p.2.2.2.2⟩, hσ23⟩)
   case fr =>
     intro r hr b n hb
     have hr3 : r = 3 := by
@@ -255,7 +255,14 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
         (fun h => he.stkNO p h hp) fun h => by
           obtain ⟨j, hj, rfl⟩ := InRange.exists h
           exact he.psNO j (by simp only [stateSize, psSize] at hj ⊢; omega) hp
-      liveApart := he.liveApart
+      liveApart := LibcWitness.LiveApart.kept he.liveApart hk
+      got := he.got_keep he.got hso
+      vecNO := fun p ⟨r, hr, hin⟩ => by
+        rw [List.mem_singleton] at hr
+        subst hr
+        obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+        rw [addr_add]
+        exact he.psNO _ (by simp only [proofOff, vecSize, psSize] at hj ⊢; omega)
       own := fun p h => .inl h
       swap := fun b => ⟨fun h => if hb : b ∈ c.old then .inr hb else .inl ⟨h, hb⟩,
         fun h => h.elim (·.1) fun hb => (he.ps.2.1.2.1 b hb).1⟩
@@ -267,7 +274,8 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       oblocks := hopen.2.1
       slotsLen := he.ps.2.2.2.2.1
       slots := hopen.2.2
-      disj := he.ps.2.2.2.2.2.2 }
+      disj := he.ps.2.2.2.2.2.2
+      stkApart := fun b hb => (aB b (Entry.old_mem b hb)).1 }
 
 end
 
