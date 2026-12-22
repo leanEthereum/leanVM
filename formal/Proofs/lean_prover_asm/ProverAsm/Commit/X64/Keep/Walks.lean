@@ -91,9 +91,9 @@ def limN : List (Nat × Nat × Nat) :=
   [(0, 0, 8), (0, 120, 128), (0, 152, 160), (0, 168, 176), (0, 200, 208), (0, 488, 496), (0, 1352, 1360)]
 
 /-- **`new`'s call to `cN`**: no register or memory result, `new` writing the builder (`1344`, `1352` in the
-frame). -/
+frame); the leaf's and the callee's ranges in `cN`'s dirty ones, the walk's writes in `limN`. -/
 theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = true ∧
-    (limN ++ [(0, 1352, 1680)]).all (covered σN [] c0 cN) = true := by
+    (limN ++ [(0, 1352, 1680)]).all (covered σN [] c0 cN) = true ∧ writesWithin w0.S5 limN = true := by
   decide +kernel
 
 end

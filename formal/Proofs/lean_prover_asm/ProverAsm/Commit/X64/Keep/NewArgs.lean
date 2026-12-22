@@ -106,7 +106,8 @@ theorem leavesS_eval {L ρ : Nat} (h22 : (env.vars 22).toNat = ρ) (h25 : (env.v
   simp only [leavesS, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [log63S_eval h22 h25 hL hN, BitVec.toNat_shiftLeft, shiftCount, toNat_low, BitVec.toNat_ofNat,
     BitVec.toNat_ofNat]
-  rw [show shiftMask Width.W64 = 2 ^ 6 - 1 from rfl, show (2 : Nat) ^ Width.W8.bits = 2 ^ 8 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+  rw [show shiftMask Width.W64 = 2 ^ 6 - 1 from rfl, show (2 : Nat) ^ Width.W8.bits = 2 ^ 8 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod,
     show (L - 6 + ρ) % 2 ^ 64 % 2 ^ 8 % 2 ^ 6 = L - 6 + ρ by omega, Nat.one_mod, Nat.one_shiftLeft]
   exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hN)
 

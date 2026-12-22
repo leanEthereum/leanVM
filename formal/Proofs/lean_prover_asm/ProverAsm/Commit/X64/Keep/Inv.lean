@@ -19,9 +19,7 @@ the runtime's memory at `m0` or from what was not data memory then.
 The contracts' clauses this proof needs and that are not yet in them, each a named hypothesis to be replaced by
 the statement once it lands (the approved fixes):
 
-- `FrameGotApart`: the frame is apart from every runtime GOT slot (`FragmentFrame`'s `GotApart`, a-dispost);
-- `NewPostK`: `NewPost` with the runtime owning nothing new of the gift (`∀ p, σ'.own p → σ.own p ∨ unmapped`,
-  a-merkle-int).
+- `FrameGotApart`: the frame is apart from every runtime GOT slot (`FragmentFrame`'s `GotApart`, a-dispost).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -57,15 +55,6 @@ def FreshK (σ0 σ : RtState) (m0 : MachineData) (b : BitVec 64 × Nat) (d : Mac
 /-- The frame (with the callees' return slot) is apart from every GOT slot of the runtime. -/
 def FrameGotApart (m0 : MachineData) : Prop := GotApart (Fragment.fragBase m0) 2896
 
-/-- `NewPost` with the runtime owning, after the call, only what it owned or what was unmapped. -/
-def NewPostK (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
-    (m m' : MachineData) : Prop :=
-  let st := Builder.new numLeaves rowWords dataWords leafWords lanes
-  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
-    BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
-    (∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone
-
 /-! ## The runtime across writes -/
 
 /-- **The runtime along the fragment across memory writes** `W` that miss its memory and its GOT slots. -/
@@ -76,6 +65,51 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {sc : Scratches} {
     RtK rt σ0 T sc m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2⟩
+
+omit [Kraken.Labels] in
+/-- A byte not data memory after kept memory was not data memory before. -/
+theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
+    (h : (d.get? a).isNone) : Unm m0 a := by
+  unfold Unm
+  cases h0 : m0.dmem.get? a with
+  | none => rfl
+  | some _ =>
+    have := hk a (by rw [h0]; rfl)
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **The runtime after a call** that gives it nothing (`NoGift`), from the runtime along the fragment: its
+`RtPost` with memory kept since the start. -/
+theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches} {m0 d1 d2 : MachineData}
+    {Sr : Nat} {G : BitVec 64 → Prop} (h : RtK rt σ0 T sc m0 σ d1) (hk : Kept m0.dmem d1.dmem)
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1) (hkl : KeepsLive σ σ') :
+    RtK rt σ0 T sc m0 σ' d2 :=
+  ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
+    fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
+
+omit [Kraken.Labels] in
+/-- **A block a call handed out is one along the fragment**: `Fresh` from a runtime state that owns only what
+the start's owned or what was not data memory then, the start's live blocks apart from its memory and mapped. -/
+theorem freshK_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
+    (hla0 : LiveApart σ0 m0.dmem) (hk : Kept m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshK σ0 σ' m0 b d2 := by
+  obtain ⟨hH, hin, -⟩ := hf
+  have hby : ∀ i < b.2, σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) := fun i hi => by
+    rcases (hH.2.2 i hi).1 with h | h | h
+    · exact hσ _ h
+    · exact .inr (unm_of_kept hk h)
+    · exact h.elim
+  refine ⟨hin, fun h0 => ?_, hH.1, hH.2.1, hby⟩
+  rcases hby 0 hn with h | h
+  · exact hla0.1 b h0 0 hn h
+  · have := (hla0.2.2 b h0).1 0 hn
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- `GotApart` of a range holds of its sub-ranges. -/
+theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
+    GotApart b k := fun l hl i hi hr => h l hl i hi (hs _ hr)
 
 /-! ## Ranges -/
 
@@ -95,10 +129,18 @@ theorem not_apart {b b' a : BitVec 64} {n n' : Nat} (hnw : NoWrap b n) (hnw' : N
   unfold Apart
   omega
 
+omit [Kraken.Labels] in
+/-- Two nonempty ranges that do not wrap and share no byte are apart. -/
+theorem apart_of_disjoint {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (hnw : NoWrap a n)
+    (hnw' : NoWrap b k) (h : ∀ p, InRange a n p → ¬ InRange b k p) : Apart a n b k :=
+  Classical.byContradiction fun hap => by
+    obtain ⟨p, h1, h2⟩ := common_of_not_apart hn hk hap
+    exact h p ((inRange_iff hnw).mpr h1) ((inRange_iff hnw').mpr h2)
+
 /-! ## The start's regions -/
 
 section
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData}
 
 /-- **The cuts' regions at the start** (`keepRegions`) are none of the runtime's, data memory, and above the
@@ -137,6 +179,26 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact got "free" (by simp [runtimeSyms]) hin
   · exact got "memcpy" (by simp [runtimeSyms]) hin
+
+/-- **The runtime along the fragment at its start.** -/
+theorem rtK_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    RtK rt σ0 T sc m0 σ0 m0 :=
+  ⟨h.2.2.2.1.2.1, h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb⟩
+
+/-- **The cuts' regions are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
+the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
+`Sr + 8 ≤ S`). -/
+theorem keep_callee (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
+    (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (keepRegions m0) p) :
+    ¬ σ.own p ∧ ¬ scratch d Sr p := by
+  obtain ⟨hno, hsome, hbel⟩ := keep_off h (by omega) hp
+  refine ⟨fun ho => ?_, fun hs => hbel (Fragment.callee_scratch h.2.2.2.1.1 hSr hd hs).1⟩
+  rcases hσ p ho with h' | h'
+  · exact hno h'
+  · unfold Unm at h'
+    rw [Option.isNone_iff_eq_none.mp h'] at hsome
+    cases hsome
 
 /-- The runtime's memory at the start is the fragment's outer memory. -/
 theorem outK_own (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {p : BitVec 64}
@@ -208,11 +270,13 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
     {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {r : BitVec 64 × Nat}
     (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨
-      r ∈ ProverAsm.Statement.tableRegions commitTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+      r ∈ ProverAsm.Statement.tableRegions commitTables ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
     {a : BitVec 64} (ha : InRange r.1 r.2 a) : ¬ SlotW m0 a := by
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hapF, -⟩ := h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-      ProverAsm.Statement.tableRegions commitTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+      ProverAsm.Statement.tableRegions commitTables ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
     rcases hr with rfl | hr
     · exact List.mem_cons_self
     · refine List.mem_cons_of_mem _ (List.mem_append.mpr ?_)
@@ -238,7 +302,8 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
   · exact hapF a ⟨q, hq, hqa⟩ ⟨r, hrs, ha⟩
   · -- a result's field, apart from `r`
     have hq' : q ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
-        ProverAsm.Statement.tableRegions commitTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
+        ProverAsm.Statement.tableRegions commitTables ++
+          [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
       List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hq))
     refine not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
     have hp2 := List.pairwise_cons.mp hpw

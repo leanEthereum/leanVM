@@ -241,6 +241,52 @@ theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPr
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
+omit [Kraken.Labels] in
+/-- **Off the start's stack is off a callee's**: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.OffStack.callee {S Sr : Nat} (hstk : StackOk m S)
+    (hSr : Sr + 8 ≤ S) {d : MachineData} (hd : rspOf d = fragBase m) {a : BitVec 64} {n : Nat}
+    (h : OffStack m S a n) : OffStack d Sr a n := by
+  have hS0 := hstk.1
+  have hl := (rspOf m).isLt
+  have hb := fragBase_toNat (m := m) (by omega)
+  have hsub := sub_toNat hS0
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, sub_toNat (x := fragBase m) (n := Sr) (by rw [hb]; omega), hb]
+  refine ⟨h.1, ?_⟩
+  have hap := h.2
+  unfold Apart at hap ⊢
+  rw [hsub] at hap
+  rw [hsub']
+  omega
+
+/-- **A frame slot is off a callee's stack**: the `n` bytes `o` above RSP, in the frame, for a callee entered at
+the frame's base with `Sr + 8 ≤ S` bytes. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.offStack
+    (h : FragmentFrame σ pool wp T sc Sf size got m) {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S)
+    {d : MachineData} (hd : rspOf d = fragBase m) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ size) :
+    OffStack d Sr (off (rspOf m) o) n := by
+  have hS0 := hstk.1
+  have hnw : (rspOf m).toNat + size ≤ 2 ^ 64 := h.2.1
+  have hb := fragBase_toNat (m := m) (by omega)
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, sub_toNat (x := fragBase m) (n := Sr) (by rw [hb]; omega), hb]
+  have ho : (off (rspOf m) o).toNat = (rspOf m).toNat + o := toNat_add_ofNat _ _ (by omega)
+  refine ⟨by unfold NoWrap; rw [ho]; omega, .inr ?_⟩
+  rw [ho, hsub']
+  omega
+
+/-- A frame slot's bytes are frame bytes. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_slot
+    (h : FragmentFrame σ pool wp T sc Sf size got m) {o n : Nat} (hon : o + n ≤ size) {a : BitVec 64}
+    (ha : InRange (off (rspOf m) o) n a) : InFrag m size a := by
+  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
+  have h8 := h.1
+  have hnw : (rspOf m).toNat + size ≤ 2 ^ 64 := h.2.1
+  have ho : (off (rspOf m) o).toNat = (rspOf m).toNat + o := toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [ho]; omega), ho] at ha
+  rw [h.inFrag_iff]
+  omega
+
 end
 
 /-! ## The cuts -/
