@@ -48,6 +48,16 @@ theorem get?_writeBytes (d : DataMem) (a p : BitVec 64) (f : Nat → UInt8) :
       · rw [ite_eq_left h', ite_eq_left (by omega)]
       · rw [ite_eq_right h', ite_eq_right (by omega)]
 
+/-- Writing bytes keeps mapped memory mapped. -/
+theorem kept_writeBytes (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) :
+    ∀ n, Kept d (writeBytes d a f n)
+  | 0 => fun _ h ↦ by rw [writeBytes_zero]; exact h
+  | n + 1 => fun p h ↦ by
+    rw [writeBytes_succ, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
+    split
+    · rfl
+    · rw [← Std.ExtHashMap.get?_eq_getElem?]; exact kept_writeBytes d a f n p h
+
 /-- The digits of `v` in base `256` sum back to `v` modulo `256 ^ n`. -/
 theorem digits_sum (v : Nat) : ∀ n,
     ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
@@ -62,6 +72,13 @@ theorem wordOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
   unfold wordOf
   congr 1
   exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
+
+/-- A word survives a change of memory that keeps its bytes. -/
+theorem WordAt.of_agree {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
+    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    WordAt d' a n v :=
+  ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi,
+    (wordOf_congr fun i hi ↦ (he i hi).symm).symm.trans h.2⟩
 
 /-- **A word written little-endian reads back**: the `n` bytes from `a`, each the digit of `v` at
 its offset, are `v` for `v < 256 ^ n`. -/
