@@ -179,38 +179,38 @@ theorem wordAt_of_bytes {d : DataMem} {a x : BitVec 64}
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sf size : Nat} {σ0 : RtState} {h : VecHdr}
-  {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sf size align : Nat} {la : Bool} {σ0 : RtState}
+  {h : VecHdr} {m0 : MachineData}
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, the old
 block. -/
-def OutR (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def OutR (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData) (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) a ∨ InRegions (h.block size) a
 
 /-- A byte the function owns at the entry. -/
-def EntR (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def EntR (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (m0.dmem.get? a).isSome ∧ ¬OutR σ0 S size h m0 a
 
 /-- The regions of the cuts: the frame and the `RawVecInner`. -/
-def frameR (m0 : MachineData) : List Region :=
+@[expose] def frameR (m0 : MachineData) : List Region :=
   [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rdi, 16)]
 
 /-- The precondition's parts. -/
-theorem pre_parts (hpre : ReservePreFor size 8 true rt S σ0 h m0) :
+theorem pre_parts (hpre : ReservePreFor size align la rt S σ0 h m0) :
     (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧ S ≤ (rspOf m0).toNat ∧ NoWrap (reg m0 .rdi) 16 ∧
       Apart (reg m0 .rdi) 16 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       (∀ r ∈ h.block size, NoWrap r.1 r.2 ∧ Apart (reg m0 .rdi) 16 r.1 r.2 ∧
         Apart (rspOf m0 - BitVec.ofNat 64 S) (S + 8) r.1 r.2) ∧
-      (reg m0 .rcx).toNat = 8 ∧ (reg m0 .r8).toNat = size := by
+      (la = true → (reg m0 .rcx).toNat = align ∧ (reg m0 .r8).toNat = size) := by
   obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -⟩, -, -, hlive, hargs, ⟨hnw, hpw⟩, -⟩ := hpre
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hpw
   obtain ⟨⟨hst, hold⟩, hold2, -⟩ := hpw
   refine ⟨hS1, hS0, hnw (reg m0 .rdi, 16) (by simp), hst, fun r hr => ⟨(hlive r hr).2.2, hold r hr, hold2 r hr⟩,
-    hargs rfl⟩
+    hargs⟩
 
 /-- An address of the stack, the return address included, is data memory, not the runtime's and
 not the old block. -/
-theorem stack_okR (hpre : ReservePreFor size 8 true rt S σ0 h m0) {a : BitVec 64}
+theorem stack_okR (hpre : ReservePreFor size align la rt S σ0 h m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InRegions (h.block size) a := by
   obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, -, hscr⟩, -⟩ := id hpre
@@ -229,7 +229,7 @@ theorem stack_okR (hpre : ReservePreFor size 8 true rt S σ0 h m0) {a : BitVec 6
     omega
 
 /-- **The regions of the cuts are the function's**, do not wrap and are apart. -/
-theorem frame_factsR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : 48 ≤ S) :
+theorem frame_factsR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 ≤ S) :
     (∀ x ∈ frameR m0, NoWrap x.1 x.2 ∧ ∀ i < x.2, EntR σ0 S size h m0 (x.1 + BitVec.ofNat 64 i)) ∧
       (frameR m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨hS1, hS0, hnwa, hapa, hold, -⟩ := pre_parts hpre
@@ -288,7 +288,7 @@ theorem cut_regionsR {c : Cut2} (hrs : c.rs = [(17, 56), (5, 16)]) {g : Nat → 
   rfl
 
 /-- The regions are the function's bytes. -/
-theorem regions_entR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : 48 ≤ S)
+theorem regions_entR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 ≤ S)
     {rs : List Region} (he : rs = frameR m0) {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : rs[r]? = some (b, n)) :
     NoWrap b n ∧ ∀ i < n, EntR σ0 S size h m0 (b + BitVec.ofNat 64 i) := by
@@ -296,10 +296,10 @@ theorem regions_entR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : 48 �
   exact (frame_factsR hpre hS).1 _ (List.mem_of_getElem? hr)
 
 /-- The ranges a cut's walk may write. -/
-def okq (q : Nat × Nat × Nat) : Bool := (q.1 == 0 && decide (q.2.2 ≤ 56)) || (q.1 == 1 && decide (q.2.2 ≤ 16))
+@[expose] def okq (q : Nat × Nat × Nat) : Bool := (q.1 == 0 && decide (q.2.2 ≤ 56)) || (q.1 == 1 && decide (q.2.2 ≤ 16))
 
 /-- A byte a walk wrote is the function's. -/
-theorem inLim_entR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : 48 ≤ S) {env : Env}
+theorem inLim_entR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 ≤ S) {env : Env}
     (he : env.regions = frameR m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true)
     {a : BitVec 64} (hin : InLim env L a) : EntR σ0 S size h m0 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hin
@@ -324,13 +324,13 @@ theorem not_entR {a : BitVec 64} (hb : σ0.own a ∨ Unm m0 a ∨ InRegions (h.b
 
 /-- The runtime at `σ1`: its invariant, its live blocks apart from its memory, which it owned at
 the entry, was not data memory then or is the old block. -/
-def RtAtR (rt : Runtime) (σ0 : RtState) (size : Nat) (h : VecHdr) (m0 : MachineData) (σ1 : RtState)
+@[expose] def RtAtR (rt : Runtime) (σ0 : RtState) (size : Nat) (h : VecHdr) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
   rt.Inv σ1 d.dmem ∧ LiveApart σ1 ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (h.block size) a
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
 pointer (ghost 22) the new block. -/
-def PostQ (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
+@[expose] def PostQ (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧ 4 ≤ (g 20).toNat ∧
     (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
@@ -376,7 +376,7 @@ theorem ghostsR {g : Nat → BitVec 64} (hpre : ReservePreFor size 8 true rt S �
     (hf : Fixed m0 48 g) :
     g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧ (g 2).toNat = 8 ∧ (g 8).toNat = size ∧
       g 5 = reg m0 .rdi := by
-  obtain ⟨-, -, -, -, -, h2, h8⟩ := pre_parts hpre
+  obtain ⟨h2, h8⟩ := (pre_parts hpre).2.2.2.2.2 rfl
   refine ⟨hf.regs .rsi, hf.regs .rdx, ?_, ?_, hf.regs .rdi⟩
   · rw [show g 2 = reg m0 .rcx from hf.regs .rcx]; exact h2
   · rw [show g 8 = reg m0 .r8 from hf.regs .r8]; exact h8
@@ -385,19 +385,19 @@ theorem ghostsR {g : Nat → BitVec 64} (hpre : ReservePreFor size 8 true rt S �
 abbrev g0R (m0 : MachineData) : Nat → BitVec 64 := entryG m0 48 []
 
 /-- **The entry.** -/
-theorem entry_atR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : 48 ≤ S) :
-    At2 k m0 48 (OutR σ0 S size h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
-      ⟨m0, Host.addrOf k⟩ := by
-  have hreg : entry.regions (g0R m0) = frameR m0 := by
+theorem entry_atR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 ≤ S) {ret : Nat} :
+    At2 k m0 48 (OutR σ0 S size h m0) NoH (Cut2.entry 48 [(5, 16)] [] [] ret)
+      (fun _ d => d.df = false) (g0R m0) ⟨m0, Host.addrOf k⟩ := by
+  have hreg : (Cut2.entry 48 [(5, 16)] [] [] ret).regions (g0R m0) = frameR m0 := by
     show [(g0R m0 17, 56), (g0R m0 5, 16)] = _
     rw [g0R, entryG_low (by decide), entryG_low (by decide)]
     show [(fixedG m0 48 17, 56), (fixedG m0 48 Reg64.rdi.idx, 16)] = _
     rw [fixedG_reg]
     rfl
   obtain ⟨h1, h2⟩ := frame_factsR hpre hS
-  have he : ((Cut2.entry 48 [(5, 16)] [] [] 24).envAt k (entryG m0 48 []) m0).regions =
+  have he : ((Cut2.entry 48 [(5, 16)] [] [] ret).envAt k (entryG m0 48 []) m0).regions =
       frameR m0 := hreg
-  exact At2.entry2 (rest := [(5, 16)]) (labs := []) (lw := []) (ret := 24) (ro := [])
+  exact At2.entry2 (rest := [(5, 16)]) (labs := []) (lw := []) (ret := ret) (ro := [])
     (wfro_of (by rw [he]; exact fun x hx => (h1 x hx).1)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2))
     (fun w hw => by cases hw)
@@ -419,7 +419,7 @@ theorem inLim_frame (hS0 : 48 ≤ (rspOf m0).toNat) {env : Env} (he : env.region
   omega
 
 /-- **A callee's stack**: entered with RSP 48 bytes below the entry's. -/
-theorem rtpre_calleeR (hpre : ReservePreFor size 8 true rt S σ0 h m0) (hS : Sf + 48 ≤ S)
+theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : Sf + 48 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) : RtPre rt Sf σ0 d := by
   obtain ⟨-, ⟨⟨hS0, hS1, hmap⟩, -, hla, -⟩, -⟩ := id hpre
@@ -451,8 +451,9 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48
       (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQ rt σ0 S size h m0) g' st'))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
-  have hA := entry_atR (k := k) hpre hS48
-  obtain ⟨hS1, hS0, hnwa, hapa, holdp, -, -⟩ := pre_parts hpre
+  have hA : At2 k m0 48 (OutR σ0 S size h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
+      ⟨m0, Host.addrOf k⟩ := entry_atR (k := k) hpre hS48
+  obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   obtain ⟨hg4, hg3, hg2, hg8, -⟩ := ghostsR hpre hA.fixed
   have hreg : (entry.envAt k (g0R m0) m0).regions = frameR m0 :=
     cut_regionsR (c := entry) rfl hA.fixed
@@ -730,7 +731,7 @@ theorem post_stepR (hp : Placed code k) (hpre : ReservePreFor size 8 true rt S �
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size 8 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
-  obtain ⟨hS1, hS0, hnwa, hapa, holdp, -, -⟩ := pre_parts hpre
+  obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 16) := by rw [hreg]; rfl
