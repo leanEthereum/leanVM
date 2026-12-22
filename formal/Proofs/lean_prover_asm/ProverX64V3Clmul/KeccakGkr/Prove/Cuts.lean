@@ -343,10 +343,11 @@ def c253 : Cut2 :=
   base 253 [(.rax, .var 56), (.r9, .var 30), (.rbp, .var 55), (.r13, .var 31)] bwWords 267
 
 /-- **After `slot_weights`** (directive `267`): the committed outputs' weights' `Vec` at code
-`192` (ghosts `60` to `62`). -/
+`192` (ghosts `60` to `62`), `segments - 1` at code `456` (ghost `56` the quotient); RBX `1` (callee-saved across the call), which `1 << n_log` shifts. -/
 def c267 : Cut2 :=
-  base 267 [(.rbp, .var 55), (.r13, .var 31)]
-    (bwWords ++ [⟨0, 208, 8, .var 60⟩, ⟨0, 216, 8, .var 61⟩, ⟨0, 224, 8, .var 62⟩])
+  base 267 [(.rbx, .lit 1), (.rbp, .var 55), (.r13, .var 31)]
+    (bwWords ++ [⟨0, 208, 8, .var 60⟩, ⟨0, 216, 8, .var 61⟩, ⟨0, 224, 8, .var 62⟩,
+      ⟨0, 472, 8, .bin .sub .W64 (.var 56) (.lit 1)⟩])
 /-- A register of a leaf, `0` if unknown. -/
 def regOf (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 

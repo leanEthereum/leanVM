@@ -99,6 +99,8 @@ structure P267 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
   inst : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 41).toNat c.output.instance
+  /-- `segments`, `24 / depth` (ghost `56`; code `456` holds it less one). -/
+  g56 : g 56 = BitVec.ofNat 64 (24 / c.w.shape.depth)
 
 end
 

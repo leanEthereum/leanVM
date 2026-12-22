@@ -711,7 +711,8 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         cwLen := ⟨by rw [g62, hcwS], by rw [hN60, hcwS], by rw [hN60]; omega⟩
         bw := by rw [hk' 54 (by decide)]; exact hbw
         bwLen := by rw [hk' 55 (by decide)]; exact hbl
-        inst := by rw [hk' 41 (by decide)]; exact hG.inst }
+        inst := by rw [hk' 41 (by decide)]; exact hG.inst
+        g56 := by rw [hk' 56 (by decide)]; exact h56 }
     · obtain ⟨l3, σ3, hR3⟩ := hrun'
       exact ⟨l3, σ3, hR3.sub fun b hb ↦ by rw [htl] at hb; exact hperm.mem_iff.mpr hb⟩
     · rw [htl]
