@@ -81,8 +81,8 @@ def srcW (src : List (Nat × Nat)) : Write := ⟨0, 88, 8, if src = [] then .var
 /-- The regions of every cut: the frame, the result, the GOT slots. -/
 def rs0 : List (Nat × Nat) := [(17, 200), (5, 24), (18, 8), (19, 8)]
 
-/-- The frame and the result may differ from the entry's. -/
-def dirty0 : List (Nat × Nat × Nat) := [(0, 0, 192), (1, 0, 24)]
+/-- The frame may differ from the entry's (the result is written only at the exits). -/
+def dirty0 : List (Nat × Nat × Nat) := [(0, 0, 192)]
 
 /-- A cut at `i`: the regions `rs0`, then `src` (the source, read-only) and the born regions `new`
 (`(ghost, size)`, dirty whole, indices from `5`), the registers `regs` and RSP, the words `words`

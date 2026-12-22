@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Clone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
-open ProverAsm.Bus.X64.LayoutTables
+open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
 open ProverX64V3Clmul.Verifier.FieldEGlobal
 open ProverAsm.Bus.X64.LayoutTables.Col (zero_test apart_of_new)
 
@@ -47,12 +47,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
 
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st') st := by
   obtain ⟨hdf, hh0, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨-, -, -, hrsi, -, hn, -⟩ := pre_parts hpre
+  have hC := ctx hpre hS
   have hstd : Std0 lm = true := by decide +kernel
+  have hstdc : StdCut 192 5 [1] [] σ0 S m0 lm g := std_cut hpre hS hA hstd fun x sz h => by
+    rw [show lm.rs[4]? = none from rfl] at h; cases h
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
@@ -74,7 +77,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hall, hpw⟩⟩ := pre_parts hpre
     have hsrc : ∀ i < 544, (m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome ∧
         ¬σ0.own (a + BitVec.ofNat 64 i) := fun i hi =>
-      ⟨src_mapped hpre hblk i hi, (src_mine hpre hblk hi).2.1⟩
+      ⟨src_mapped hpre hblk i hi, (src_mine hpre hS hblk hi).2.1⟩
     refine .done _ (.inr ⟨_, hA.next (B := lb) hm hpc (σ := []) (p := 4) (lim := [])
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
@@ -95,8 +98,8 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     -- the source (region 4) is apart from the frame and the result
     have hsrc_ap : ∀ r2 b2 n2, r2 < 2 → (lm.envAt k g st.data).regions[r2]? = some (b2, n2) →
         Apart a 544 b2 n2 := fun r2 b2 n2 h2 hb2 => by
-      rcases reg0_cases hpre hA hstd (by omega) hb2 with ⟨-, rfl, rfl⟩ | ⟨h0', -, -, -⟩
-      · exact apart_frame hpre hS (hall _ (List.mem_cons_of_mem _ hblk)).1.2
+      rcases hstdc.cases (by omega) hb2 with ⟨-, rfl, rfl⟩ | ⟨h0', -, -, -⟩
+      · exact apart_frame hC (hall _ (List.mem_cons_of_mem _ hblk)).1.2
       · obtain rfl : r2 = 1 := by omega
         rw [region_get hstd (by decide)] at hb2
         simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
@@ -117,7 +120,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
       refine ⟨fun i hi => hk' _ (src_mapped hpre hblk i hi),
         (hall _ (List.mem_cons_of_mem _ hblk)).1.1, fun r2 b2 n2 hne hb2 hro => ?_,
-        fun _ i hi => (src_mine hpre hblk hi).not_out hpre, fun hb => absurd hb (by decide)⟩
+        fun _ i hi => (src_mine hpre hS hblk hi).not_out hC, fun hb => absurd hb (by decide)⟩
       have hr2 : r2 < 6 := by
         have := regions_lt (B := lb.toCut) hb2
         have : lb.rs.length = 6 := rfl
@@ -139,7 +142,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
           have : lb.rs.length = 6 := rfl
           omega
         rcases (by omega : r2 < 4 ∨ r2 = 4) with h2 | rfl
-        · obtain ⟨hn2, he2⟩ := reg0_ok hpre hS hA hstd h2 (hlo4 r2 b2 n2 h2 hb2)
+        · obtain ⟨hn2, he2⟩ := hstdc.ok hC (by omega) (hlo4 r2 b2 n2 h2 hb2)
           exact apart_of_new (by decide) (fun i hi => (hnb'.2.2 i hi).1) hn2 he2
         · rw [hr4, hg4] at hb2
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
