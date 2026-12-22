@@ -69,15 +69,48 @@ theorem memByte_result [Kraken.Labels] (env : Env) (v0 v1 v2 : Sym) (b : BitVec 
 
 theorem toE_one : F192.toE ⟨1#64, 0#64, 0#64⟩ = 1 := rfl
 
+/-- `n = min(a, b)` as `cmovb` computes it, `a` in RDX and `b` in R8. -/
+theorem minS_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
+    (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
+    minS.eval env = BitVec.ofNat 64 (min a b) := by
+  simp only [minS, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h8, hdx]
+  split <;> rename_i h <;> simp only [BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq,
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h <;> congr 1 <;> omega
+
+/-- The entry's test of `n = 0`. -/
+theorem minZero_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
+    (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval env = decide (min a b = 0) := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+    minS_eval env ha hb h8 hdx, BitVec.and_self]
+  have hm : min a b < 2 ^ 64 := by omega
+  by_cases h : min a b = 0
+  · simp [h]
+  · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm, Nat.zero_mod] at this
+    exact h this
+
+/-- `.LCPI763_1`'s two qwords are `gSpill`'s. -/
+theorem pair_spillWord : pair (BitVec.ofNat 64 (spillWord % 2 ^ 64)) (BitVec.ofNat 64 (spillWord / 2 ^ 64)) =
+    ProverAsm.FieldE.gSpill := by
+  decide
+
+/-- XMM1 after `vmovd` of `ONE`'s low dword: the lanes `1` and `0`. -/
+theorem one_lanes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+    (hv : S.vreg .mm1 = some [.load 0 0 4]) (hone : WordAt env.mem0 (env.base 0) 4 1) :
+    lane64 (d.zmms.get512 .mm1) 0 = 1#64 ∧ lane64 (d.zmms.get512 .mm1) 1 = 0#64 :=
+  ⟨(hm.vregs .mm1 _ hv 0 (by decide)).trans (load_of_wordAt' (by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      exact hone)),
+    (hm.vregs .mm1 _ hv 1 (by decide)).trans rfl⟩
+
 /-- `24 n` as the entry computes it. -/
 theorem raxS_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : 24 * a < 2 ^ 64) (hb : 24 * b < 2 ^ 64)
     (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
     raxS.eval env = BitVec.ofNat 64 (24 * min a b) := by
-  have hmin : minS.eval env = BitVec.ofNat 64 (min a b) := by
-    simp only [minS, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h8, hdx]
-    split <;> rename_i h <;> simp only [BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq,
-      Nat.mod_eq_of_lt (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega)] at h <;>
-      congr 1 <;> omega
+  have hmin := minS_eval env (by omega) (by omega) h8 hdx
   have hs : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := rfl
   simp only [raxS, Sym.eval, BinOp.apply, low_W64, ext_W64, hmin, hs]
   apply BitVec.eq_of_toNat_eq
@@ -355,11 +388,14 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
         or_false] at hq
       rcases hq with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl)
       rotate_left 6
-      · exact (hm'.regs _ _ hsp).trans (by
-          simpa [stackBelow, rspOf] using (hk2 .rsp (by simp [loopKept])).symm)
+      · refine (hm'.regs _ _ hsp).trans ?_
+        change stackBelow m0 0 + BitVec.ofInt 64 0 = reg m0 .rsp
+        simp [stackBelow, rspOf]
       · exact (hkk .rsi (by simp)).trans (hk2 .rsi (by simp [loopKept]))
       · exact (hkk .rcx (by simp)).trans (hk2 .rcx (by simp [loopKept]))
-      · exact (hm'.regs _ _ hdi).trans (by simpa using (hk2 .rdi (by simp [loopKept])).symm)
+      · refine (hm'.regs _ _ hdi).trans ?_
+        change reg m0 .rdi + BitVec.ofInt 64 0 = reg m0 .rdi
+        simp
       all_goals exact (hkk _ (by simp [savedRegs])).trans (hk2 _ (by simp [loopKept, savedRegs]))
     · exact (hkk .rax (by simp)).trans hrax2
     · refine (hm'.regs _ _ hdx).trans ?_
@@ -405,7 +441,86 @@ theorem loop (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
 /-- **`eq_eval` meets its contract.** -/
 theorem eq_eval_spec (hp : Placed code k) (r x : List E) :
     Spec (Kraken.label! entryLabel) (EqEvalPre r x) (EqEvalPost r x) := by
-  sorry
+  intro m hpre
+  obtain ⟨-, hrdx, hrnw, -, hr8, hxnw, hone, honeN, hspill, hspillA, hspillN, hout, hnw, hst, happ⟩ :=
+    id hpre
+  rw [hp.label entry_at, show entryOffset = 0 from rfl]
+  have hr24 : 24 * r.length < 2 ^ 64 := by have := (reg m .rsi).isLt; omega
+  have hx24 : 24 * x.length < 2 ^ 64 := by have := (reg m .rcx).isLt; omega
+  -- The entry: region 0 `ONE`'s dword, region 1 the table.
+  let env : Env :=
+    { Env.ofMachine m [(addrOf oneConst, 4), (addrOf spillConst, 16)] with roRegions := [0, 1] }
+  have hb1 : env.base 1 = addrOf spillConst := rfl
+  have hwf : env.WFRo := by
+    refine Env.wf_of_ro ⟨⟨hone.1, honeN⟩, ⟨hspill.1, hspillN⟩, trivial⟩ ?_
+    intro q q' b b' n n' hq _ h1 _
+    have : q < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    exact absurd (show q ∈ [0, 1] by simp; omega) hq
+  have hm : Match env entryS m := by
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ trivial ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial
+    show ((BinOp.apply .and .W64 (env.base 1 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15))).toNat < 1
+    simp only [BinOp.apply, low_W64, ext_W64, hb1, BitVec.toNat_and, BitVec.toNat_add,
+      BitVec.toNat_ofNat]
+    rw [show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    simp
+    omega
+  have hzero : (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval env =
+      decide (min r.length x.length = 0) :=
+    minZero_eval env (by omega) (by omega) hr8 hrdx
+  refine walk_then hp wEntry hwf (by simp [AllOf, Stop.RetOk]) rfl hm ⟨fun st1 h ↦ ?_,
+    fun st1 h ↦ ?_, trivial⟩
+  · -- `n = 0`: `ONE` stored.
+    obtain ⟨hm1, hc, hpc1⟩ := h
+    obtain ⟨hv1, hkeep, hmem⟩ := entry77
+    have hn : min r.length x.length = 0 := by
+      have hc0 : (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval env = true := by
+        simp only [CondsOk, AllOf, and_true] at hc
+        exact hc
+      exact of_decide_eq_true (hzero ▸ hc0)
+    have hkk : ∀ q ∈ savedRegs ++ [.rsp, .rdi], reg st1.data q = reg m q :=
+      fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep hq
+    have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem
+    obtain ⟨hl0, hl1⟩ := one_lanes hm1 hv1 hone
+    refine walk_then hp wEmpty (exit_wf hst happ.symm hout hnw hd1).toWFRo
+      (by simp [AllOf, Stop.RetOk]) hpc1 (exit_match (hkk .rsp (by simp)) (hkk .rdi (by simp)))
+      ⟨fun st' h ↦ ?_, trivial⟩
+    obtain ⟨hm', -, hpc'⟩ := h
+    obtain ⟨hmem', hsp', hkeep'⟩ := emptyRet
+    refine .done _ (final_of_ret hst happ.symm hout hnw (hkk .rdi (by simp))
+      (fun q hq ↦ hkk q (List.mem_append_left _ hq)) hd1 hm' hpc' hmem' hsp' hkeep' ?_)
+    rw [← eqEvalM_take_min, hn, eqEvalM_zero]
+    show F192.toE ⟨lane64 (st1.data.zmms.get512 .mm1) 0, lane64 (st1.data.zmms.get512 .mm1) 1,
+      BitVec.ofNat 64 0⟩ = 1
+    rw [hl0, hl1]
+    exact toE_one
+  · -- `n > 0`: the loop's head with no coordinate done, the accumulator `ONE`.
+    obtain ⟨hm1, hc, hpc1⟩ := h
+    obtain ⟨hv0, hv1, hrax, hrdx1, hr81, hkeep, hmem⟩ := entry12
+    have hn : 0 < min r.length x.length := by
+      have hc0 : (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval env = false := by
+        simp only [CondsOk, AllOf, and_true] at hc
+        exact hc
+      have := of_decide_eq_false (hzero ▸ hc0)
+      omega
+    obtain ⟨hl0, hl1⟩ := one_lanes hm1 hv1 hone
+    have hlo : env.load 1 0 8 = BitVec.ofNat 64 (spillWord % 2 ^ 64) := by
+      rw [load_eq_wordOf']
+      congr 1
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      exact (wordAt16 hspill).1
+    have hhi : env.load 1 8 8 = BitVec.ofNat 64 (spillWord / 2 ^ 64) := by
+      rw [load_eq_wordOf']
+      congr 1
+      exact (wordAt16 hspill).2
+    refine loop hp hpre _ 0 st1 rfl hpc1
+      ⟨fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep hq,
+        (hm1.regs _ _ hrax).trans (raxS_eval env hr24 hx24 hr8 hrdx), (hm1.regs _ _ hrdx1).trans rfl,
+        hn, hm1.dmem_eq_ro hwf hmem, ?_, ⟨⟨1#64, 0#64, 0#64⟩, ?_, (hm1.regs _ _ hr81).trans rfl,
+        toE_one.trans (eqEvalM_zero r x).symm⟩⟩
+    · rw [get_xmm, hm1.vregs .mm0 _ hv0 0 (by decide), hm1.vregs .mm0 _ hv0 1 (by decide)]
+      show pair (env.load 1 0 8) (env.load 1 8 8) = _
+      rw [hlo, hhi, pair_spillWord]
+    · rw [get_xmm, hl0, hl1]
 
 end
 
