@@ -199,13 +199,16 @@ def RmsEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (R fullP
     Within inp env 40 ∧ Within inp a 8 ∧ Within inp b 8 ∧ Within inp w 8
 
 /-- The window's entry state: the window `index` in RDX, its first pair at most the full pairs; the
-identity's runs sorted (`runs` finds the first by `partition_point`). -/
+identity's runs sorted (`runs` finds the first by `partition_point`); `eq`'s low bits below `64`
+(`SplitEq::sum` shifts by `loBits & 63`, `shlx`/`shrx`, the model by `loBits`); the full pairs
+within the rows (`SplitEq::sum`'s block end `((p >> loBits) + 1) << loBits` is a 64-bit word, which
+wraps to a loop without end at a pair of `2 ^ 63`). -/
 def RmsPre [Kraken.Labels] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
     (values : Array E) (index : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ RmsEnvAt inputs d (reg m .rsi) R fullPairs identity eq values)
       [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = index ∧ 0 < R ∧ R ≤ 2 ^ 10 ∧ index * R ≤ fullPairs ∧ 24 * values.size < 2 ^ 63 ∧
-    Sorted identity
+    Sorted identity ∧ eq.loBits < 64 ∧ 8 * fullPairs ≤ values.size
 
 /-- **`round_message_scalar`'s window's contract**: its message at RDI. -/
 def RmsSpec [Host] (S : Nat) : Prop :=
@@ -239,14 +242,15 @@ def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pa
 
 /-- The task's entry state: the task `index` in RDX, its first pair below the pairs; both runs
 sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed blocks as
-`rest & 56`). -/
+`rest & 56`); `eq`'s low bits below `64` (`SplitEq::sum` shifts by `loBits & 63`); the pairs at
+most the scalars (`SplitEq::sum`'s 64-bit block end wraps at a pair of `2 ^ 63`). -/
 def FamsPre [Kraken.Labels] (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FamsEnvAt inputs d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
       [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m ∧
     (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63 ∧ Sorted identity ∧
-    Sorted identityPairs ∧ dst.toNat % 8 = 0
+    Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs ≤ values.size
 
 /-- **`fold_and_message_scalar`'s task's contract**: its rows at the output, its message at RDI. -/
 def FamsSpec [Host] (S : Nat) : Prop :=
@@ -498,7 +502,7 @@ def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 
 holding an `Option<[F192; 4]>`. -/
 def RmsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt R fullPairs identity eq values inputs, y.stride = 128 → y.k = 4 →
-    Sorted identity → 0 < R →
+    Sorted identity → eq.loBits < 64 → 8 * fullPairs ≤ values.size → 0 < R →
     R ≤ 2 ^ 10 → 24 * values.size < 2 ^ 63 →
     SlotJobSpec rt S dtp cell 1 y vt ((fullPairs + R - 1) / R)
       (fun d ↦ RmsEnvAt inputs d y.env R fullPairs identity eq values) inputs
@@ -511,7 +515,7 @@ def famsRows (dst : BitVec 64) (rows : Nat) (p : BitVec 64) : Prop := InRange ds
 its rows into the output and adding its message to its slot (128 bytes, an `Option<[F192; 4]>`). -/
 def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt pairs rows identity values r identityPairs eq dst inputs, y.stride = 128 → y.k = 4 →
-    Sorted identity → Sorted identityPairs → dst.toNat % 8 = 0 →
+    Sorted identity → Sorted identityPairs → dst.toNat % 8 = 0 → eq.loBits < 64 →
     pairs = (rows + 1) / 2 → rows = (values.size / 4 + 1) / 2 → 24 * values.size < 2 ^ 63 →
     NoWrap dst (24 * (4 * rows)) →
     let task := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
