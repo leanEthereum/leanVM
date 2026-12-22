@@ -118,7 +118,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g d => DStage rt σ0 m0 t.o t.s.buf ts g d ∧ X g) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨⟨hdf, h22a, h22b, σ, s, hrt, hperm, hnb, ht⟩, htm⟩ := hF
+  obtain ⟨⟨hdf, ⟨h22a, h22b⟩, σ, s, hrt, hperm, hnb, ht⟩, htm⟩ := hF
   set E0 := A.envAt k g st.data with hE0
   have hb0 : E0.regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have h17 := (base0 hA hA0).1
@@ -238,7 +238,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
     (fun c hc => by cases hc), fresh2_none (by rw [hBr]; decide), (by rw [hBal]; exact fun q hq => by cases hq),
     (by rw [hBb]; exact aligned_ok hpre hS (c := B) hB0 (by rw [h17']; exact h17)),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)),
-    ⟨⟨⟨hdf2, by rw [h22]; exact h22a, by rw [h22]; exact h22b, σ', s, hrt2, by rw [hB']; exact hlive2,
+    ⟨⟨⟨hdf2, by unfold ResultBuf; rw [h22]; exact ⟨h22a, h22b⟩, σ', s, hrt2, by rw [hB']; exact hlive2,
       fun x hx => by rw [hB'] at hx; exact hnbK x hx, ?_⟩,
       ⟨t.fs.length, hhdr1.move (frame_same hpre hS hframe (fun a h => (hR a h).1) (recsD_frame ho))⟩, ho,
       Temps.keep hpre hS htm1 hframe fun a h => ⟨(hR a h).1, fun ⟨x, hx, hxa⟩ => (hR a h).2

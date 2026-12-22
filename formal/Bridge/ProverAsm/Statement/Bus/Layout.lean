@@ -280,10 +280,32 @@ def keccakHeadNames : List (Label × List UInt8) :=
 `LayoutTables.RefTableAt`, not as bytes. -/
 def keccakHeadLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.283"
 
+/-- `JUMP_COLUMNS` (`verifier::layout`), the table of 14 `&str`s at `jumpColumnsLabel` (`.data.rel.ro`, 224 bytes,
+each name's address then its length), which `tables` passes to `named` and to `flushes_jump`'s two `cols`: the
+names' labels and bytes, in the table's order. -/
+def jumpColumnNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.225", [0x6f, 0x5f, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.226", [0x6f, 0x5f, 0x64]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.227", [0x6f, 0x5f, 0x66]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.228", [0x76, 0x5f, 0x63, 0x6f, 0x6e, 0x64]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.229", [0x76, 0x5f, 0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.230", [0x76, 0x5f, 0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232", [0x63, 0x6e, 0x74, 0x5f, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.233", [0x63, 0x6e, 0x74, 0x5f, 0x64]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.234", [0x63, 0x6e, 0x74, 0x5f, 0x66]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.231", [0x62])]
+
+/-- `JUMP_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
+def jumpColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.236"
+
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
 whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
-leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s), and
-`KECCAK_HEAD`'s names (`keccakHeadNames`). -/
+leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s),
+`KECCAK_HEAD`'s names (`keccakHeadNames`) and `JUMP_COLUMNS`' others (`jumpColumnNames`). -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -310,7 +332,17 @@ def tablesRodata : List (Label × List UInt8) :=
     (".LCPI1172_22", wordsLE [0, 0, 8, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106", wordsLE [8, 0, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", [0x6f]), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.231", [0x62]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77])] ++ keccakHeadNames
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77])] ++ keccakHeadNames ++
+    [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.225", [0x6f, 0x5f, 0x63]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.226", [0x6f, 0x5f, 0x64]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.227", [0x6f, 0x5f, 0x66]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.228", [0x76, 0x5f, 0x63, 0x6f, 0x6e, 0x64]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.229", [0x76, 0x5f, 0x70, 0x63]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.230", [0x76, 0x5f, 0x66, 0x70]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232", [0x63, 0x6e, 0x74, 0x5f, 0x63]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.233", [0x63, 0x6e, 0x74, 0x5f, 0x64]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.234", [0x63, 0x6e, 0x74, 0x5f, 0x66]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]

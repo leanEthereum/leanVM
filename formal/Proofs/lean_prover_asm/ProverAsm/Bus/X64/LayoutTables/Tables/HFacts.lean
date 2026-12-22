@@ -10,7 +10,8 @@ columns (a `Vec<String>`) and JUMP's flushes; JUMP's padding is still to make (`
 The result's buffer (ghost 22, 624 bytes) is a block `malloc` handed out. `HFacts` holds them with the runtime: its
 live blocks are the new ones (`pad`, the buffer, the tables') and the entry's, in some order, and each new one was
 handed out during the call (`NewBlk`), so none holds a byte of the caller's (`NewBlk.not_mine`) and any two are
-apart (`hlive_pairwise`).
+apart (`hlive_pairwise`). `HFacts` is `Stage` at H's records: every phase's cuts state `Stage`, each phase with
+its own records and blocks.
 
 The records carry over a step whose writes miss them and the tables' blocks (`HTables.move`), JUMP's flushes
 from `fo` to `fo'` when the step copied them.
@@ -84,15 +85,25 @@ theorem HTables.move {d d' : DataMem} {fr : BitVec 64} {fo fo' : Nat} {s : HShap
 /-- The blocks phase H has handed out besides `pad`: the result's buffer and the records'. -/
 def hBlocks (g : Nat → BitVec 64) (s : HShape) : List (BitVec 64 × Nat) := (g 22, 624) :: s.blocks
 
-/-- **Phase H's facts** in `d`, JUMP's flushes at offset `fo` of the frame, the blocks `pad` new besides: the
-direction flag clear; the result's buffer (ghost 22) nonzero and 8-aligned; the runtime at some `σ`, whose live
-blocks are `pad`, the buffer, the records' and the entry's, in some order, each new one handed out during the call;
-the records on the frame. -/
+/-- **A stage's facts** in `d`, the records of shape `Sh` at the frame (`At`), their blocks `B g s`, the blocks
+`pad` new besides, `P` of the ghosts: the direction flag clear; `P g`; the runtime at some `σ`, whose live blocks
+are `pad`, the records' and the entry's, in some order, each new one handed out during the call; the records on
+the frame. Every phase's cuts state it, each with its own records. -/
+def Stage [Kraken.Labels] {Sh : Type} (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
+    (P : (Nat → BitVec 64) → Prop) (B : (Nat → BitVec 64) → Sh → List (BitVec 64 × Nat))
+    (At : DataMem → BitVec 64 → Sh → Prop) (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  d.df = false ∧ P g ∧ ∃ σ s, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (pad ++ B g s ++ σ0.live) ∧
+    (∀ x ∈ pad ++ B g s, NewBlk σ0 m0 σ d x.1 x.2) ∧ At d.dmem (rspOf m0 - BitVec.ofNat 64 2064) s
+
+/-- The result's buffer (ghost 22) nonzero and 8-aligned. -/
+def ResultBuf (g : Nat → BitVec 64) : Prop := g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0
+
+/-- **Phase H's facts** in `d`, JUMP's flushes at offset `fo` of the frame, the blocks `pad` new besides: `Stage`
+with the result's buffer (`ResultBuf`) and the records `HTables`, the buffer one of the new blocks. -/
 def HFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fo : Nat)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧ ∃ σ s, RtOk rt σ0 m0 σ d ∧
-    σ.live.Perm (pad ++ hBlocks g s ++ σ0.live) ∧ (∀ x ∈ pad ++ hBlocks g s, NewBlk σ0 m0 σ d x.1 x.2) ∧
-    HTables d.dmem (rspOf m0 - BitVec.ofNat 64 2064) fo s
+  Stage rt σ0 m0 ResultBuf hBlocks (fun dm fr s => HTables dm fr fo s) pad g d
 
 /-! ## Blocks -/
 

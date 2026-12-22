@@ -196,6 +196,24 @@ theorem exit_frame (hC : Ctx F S xs σ0 m0)
   · exact hout a h
   · exact .inr (.inr (.inr (.inr h)))
 
+/-- **The result is not the runtime's** where it owns only what it owned at the entry or was not data memory
+then. -/
+theorem notOwned_res (hT : TermPre rt S σ0 m0) {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d) :
+    ProverAsm.Statement.TranscriptTier.NotOwned σ [(reg m0 .rdi, 24)] := by
+  intro p ⟨r, hr, hp⟩ ho
+  rw [List.mem_singleton] at hr
+  subst hr
+  obtain ⟨⟨hnw, -⟩, hown, -⟩ := (pre_parts hT).2.2.2.2.1.1 (reg m0 .rdi, 24) (by simp)
+  unfold NoWrap at hnw
+  rw [inRange_iff hnw] at hp
+  obtain ⟨i, hi, rfl⟩ := addr_of_range hp.1 hp.2
+  rcases hrt.2 _ ho with h | h
+  · exact hown i hi h
+  · have := (pre_parts hT).2.2.2.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
 /-- **The exit's frame at a `Std0` cut**: memory changes only on the runtime's memory, the scratch stack,
 the result and what was not data memory. -/
 theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0)

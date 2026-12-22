@@ -16,7 +16,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 /-! ## `&str`s -/
 
@@ -74,17 +74,17 @@ def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : O
 blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the result holds `f.add g`, its tree
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
 memory or the old trees, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`);
-the direction flag clear. -/
+the three forms not the runtime's; the direction flag clear. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
   ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi) 24 p ∨
       InRange (reg m .rdx) 24 p ∨ InRegions gone p) m m' ∧
-    FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ LiveSwap σ σ' gone (formBlocks n) ∧
+    FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
     (HeightsAt m.dmem (reg m .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
-    m'.df = false
+    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
 
@@ -126,10 +126,10 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
 
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), the call's new
-live blocks; the direction flag clear. -/
+live blocks; the result not the runtime's; the direction flag clear. -/
 def ConcatFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
-    NewBlocks S σ σ' m m' sh.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
@@ -145,9 +145,11 @@ end
 
 /-! ## `cols` -/
 
-/-- `[&str; n]::try_map` with `cols`' closure `|name| col_index(columns, name)`, the instance for `n` names. -/
+/-- `[&str; n]::try_map` with `cols`' closure `|name| col_index(columns, name)`, the instance for `n` names. The
+instances' counts (3, 4, 5, 9) are written as literals: `toString` (`Nat.repr`) does not reduce in a proof. -/
 def colsLabel (n : Nat) : Label :=
-  "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej" ++ toString n ++
+  "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej" ++
+    (match n with | 3 => "3" | 4 => "4" | 5 => "5" | 9 => "9" | _ => toString n) ++
     "_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_"
 
 /-- `try_map`'s stack: its 160 bytes (the return address, six pushes, 104 bytes of locals). -/
@@ -205,10 +207,11 @@ def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : Li
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<String>` holding `cs` (buffer `b`, each name's buffer `names[i]`), its blocks the call's
-new live blocks; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear. -/
 def NamedPost (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (m m' : MachineData) : Prop :=
   ∃ σ' b names, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ ColumnsAt m'.dmem (reg m .rdi) cs b names ∧
-    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
+    m'.df = false
 
 end
 

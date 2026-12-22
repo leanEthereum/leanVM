@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.SD
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier ProverAsm.Bus.X64.LayoutTables.Term
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 open ProverX64V3Clmul.Verifier.FlushesStateDerived
 
 set_option Elab.async false
@@ -464,26 +464,27 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     exact fun i hi => (hdd _).trans (bytesAt_left hbP i hi)
   · rw [← bytesOf_kept h hkx1 (fun x hx => List.mem_append_right _ hx) h.2.2.2.1.2.2.2.1]
     exact fun i hi => (hdd _).trans (bytesAt_left hbL i hi)
-  · show BlocksLive _ _ _ ∧ LiveSwap _ _ _ (_ ++ stateDerivedFresh sP sL cP) ∧ _
+  · show BlocksLive _ _ _ ∧ SwapLive _ _ _ (_ ++ stateDerivedFresh sP sL cP) ∧ _
     rw [hfresh]
     refine ⟨fun b hb => ⟨(hlive2 b hb).1, fun i hi => by rw [hdd]; exact (hlive2 b hb).2.1 i hi,
-      (hlive2 b hb).2.2⟩, fun b => ?_,
+      (hlive2 b hb).2.2⟩, ?_,
       hhP.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       hhL.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       fun b hb => ?_, ((fresh_perm g).pairwise_iff fun h => Or.symm h).mpr ?_, by rwa [hrdi1] at hno2,
       (df_leaf hm).trans hdf2⟩
-    · rw [hswap b, hl1]
-      constructor
-      · rintro (⟨hm', hno⟩ | hn)
-        · rcases List.mem_append.mp hm' with hm' | hm'
-          · exact .inr (List.mem_append_right _ ((hmemF b).mpr hm'))
-          · exact .inl ⟨hm', hno⟩
-        · exact .inr (List.mem_append_left _ hn)
-      · rintro (⟨hm', hno⟩ | hn)
-        · exact .inl ⟨List.mem_append_right _ hm', hno⟩
-        · rcases List.mem_append.mp hn with hn | hf
-          · exact .inr hn
-          · exact .inl ⟨List.mem_append_left _ ((hmemF b).mp hf), hnold _ ((hmemF b).mp hf)⟩
+    · -- `pair`'s swap, after the blocks the call built (none of them an old buffer)
+      refine SwapLive.of_count (fun b => ?_) fun b => ?_
+      · obtain ⟨hc, -⟩ := hswap.count b
+        simp only [hl1, List.count_append, (fresh_perm g).count_eq] at hc ⊢
+        omega
+      · obtain ⟨-, hle⟩ := hswap.count b
+        simp only [hl1, List.count_append] at hle ⊢
+        by_cases hb : b ∈ old bP bL
+        · have : (blkLive (bsI 8) g).count b = 0 := List.count_eq_zero.mpr fun hm' => hnold b hm' hb
+          omega
+        · have h0 : (old bP bL).count b = 0 := List.count_eq_zero.mpr hb
+          simp only [old, List.count_append] at h0
+          omega
     · obtain ⟨bk, hbk, rfl⟩ := List.mem_map.mp ((hmemF b).mp hb)
       exact handed_of hC (newBlk_pair h hC hown2 (hnb bk hbk).2.2) (hpost.1.2.trans hkd)
     · have hd := hrt1.1.2.1.2.1

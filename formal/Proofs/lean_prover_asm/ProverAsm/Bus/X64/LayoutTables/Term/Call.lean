@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Term.Leaf
 # `col` and `prod`: calls from a leaf
 
 A call from a leaf whose RSP is `F` below the entry's: its scratch stack misses the cut's regions
-(`scratch_miss`); `malloc`'s effect (`malloc_eff`) and its block (`newBlk_of_handed`); the effect of
+(`scratch_miss`); `malloc`'s effect (`malloc_eff`); the effect of
 `E::square` or `<E as Mul>::mul` with its result on the frame (`ecall_eff`). An `E` from three words the
 cut knows (`esAt_known`), and the words of an `E` a callee wrote (`ofWords_of_esAt`).
 -/
@@ -179,17 +179,6 @@ theorem malloc_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
     · exact (hblk r h5 b n hr i hi).1 h
   · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2) hr hi h
   · exact h
-
-omit [Host] in
-/-- **A block `malloc` handed out** is one the call allocated. -/
-theorem newBlk_of_handed {σ1 σ2 : RtState} {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem)
-    (hown : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {b : BitVec 64} {n : Nat}
-    (hH : Handed Sr σ1 σ2 (fun _ => False) d1 d2 b n) : NewBlk σ0 m0 σ2 d2 b n :=
-  ⟨hH.1, hH.2.1, fun i hi => ⟨by
-    rcases (hH.2.2 i hi).1 with h | h | h
-    · exact hown _ h
-    · exact .inr (unm_of_kept hk0 h)
-    · exact h.elim, (hH.2.2 i hi).2.1⟩⟩
 
 /-! ## `E::square` and `<E as Mul>::mul` -/
 

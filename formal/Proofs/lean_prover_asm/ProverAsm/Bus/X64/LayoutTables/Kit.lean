@@ -417,6 +417,17 @@ theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this⟩⟩
 
+omit [Kraken.Labels] in
+/-- **A block a call handed out** (`Handed`, nothing given) is one the function allocated. -/
+theorem newBlk_of_handed {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem)
+    (hown : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {b : BitVec 64} {n : Nat}
+    (hH : Handed Sr σ1 σ2 (fun _ => False) d1 d2 b n) : NewBlk σ0 m0 σ2 d2 b n :=
+  ⟨hH.1, hH.2.1, fun i hi => ⟨by
+    rcases (hH.2.2 i hi).1 with h | h | h
+    · exact hown _ h
+    · exact .inr (unm_of_kept hk0 h)
+    · exact h.elim, (hH.2.2 i hi).2.1⟩⟩
+
 /-! ## A callee's stack, below a frame of `fsz` bytes -/
 
 section
