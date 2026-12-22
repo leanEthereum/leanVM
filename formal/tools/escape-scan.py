@@ -215,6 +215,14 @@ ALLOWED = {
         "is `Elab.async`",
 }
 
+# Allowed words pinned to their number of occurrences in the file: one more is a hit, so that a new use
+# needs its own review. `sym_walk_shared`'s builder: five `unsafe` definitions and one `implemented_by`,
+# and the module docstring's mention of each.
+PINNED = {
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"): 6,
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"): 2,
+}
+
 # The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
 # newline, `Cf`, `Zs` but ` `, `Zl` and `Zp` of Unicode 15, and the invisible fillers.
 UNSAFE = re.compile(
@@ -325,6 +333,8 @@ def scan(path: str, top: str = "") -> list[str]:
     original = text.split("\n")
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
+    pinned = {w: n for (f, w), n in PINNED.items() if rel == f}
+    counts: dict[str, int] = {}
     seen = set()
     # A match in the stripped text is a match in the raw text at the same place: blanking changes only
     # a comment's characters, and the character beside a code token that is in a comment is the
@@ -335,7 +345,15 @@ def scan(path: str, top: str = "") -> list[str]:
     for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
         for m in pattern.finditer(source):
             k = text.count("\n", 0, m.start())
-            if m.group(0) not in allowed and k not in seen:
+            w = m.group(0)
+            if source is text and w in pinned:
+                counts[w] = counts.get(w, 0) + 1
+                if counts[w] > pinned[w] and k not in seen:
+                    seen.add(k)
+                    hits.append(f"{path}:{k + 1}: `{w}` beyond its {pinned[w]} reviewed occurrences: "
+                                f"{original[k].strip()}")
+                continue
+            if w not in allowed and k not in seen:
                 seen.add(k)
                 hits.append(f"{path}:{k + 1}: {original[k].strip()}")
     return hits
