@@ -1247,6 +1247,26 @@ def cmpgtBLanes (k : Nat) (a b : List Sym) : List Sym :=
 /-- A qword lane of `VPCMPEQQ`: all ones where the qwords are equal. -/
 def cmpeqQ (x y : Sym) : Sym := mkIte (mkCmp .eq .W64 x y) (.lit 18446744073709551615) (.lit 0)
 
+/-- A qword lane of `VPCMPGTQ`: all ones where the signed qword `x` is greater than `y`. The signed
+order of qwords is the unsigned order of the qwords plus `2^63`, their top bit flipped. -/
+def cmpgtQ (x y : Sym) : Sym :=
+  mkIte (mkCmp .ult .W64 (mkBin .add .W64 y (.lit 0x8000000000000000))
+    (mkBin .add .W64 x (.lit 0x8000000000000000))) (.lit 18446744073709551615) (.lit 0)
+
+/-- A qword lane of `VBLENDVPD`: `b` where the top bit of the mask lane `c` is set, else `a`. -/
+def blendvQ (a b c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 0x8000000000000000)) a b
+
+/-- A dword of `VBLENDVPS`: `b` where the top bit of the mask dword `c` is set, else `a`. -/
+def blendvD (a b c : Sym) : Sym := mkIte (mkCmp .ult .W32 c (.lit 0x80000000)) a b
+
+/-- The lanes of `VBLENDVPD` (`n` 64) and `VBLENDVPS` (`n` 32) of the lanes `a`, `b` and the mask
+lanes `c`. -/
+def blendvLanes (n : Width) (k : Nat) (a b c : List Sym) : Option (List Sym) :=
+  match n with
+  | .W64 => some (zip3L k blendvQ a b c)
+  | .W32 => some (ofDwords k fun i => blendvD (dword a i) (dword b i) (dword c i))
+  | _ => none
+
 /-- The byte `t` (zero-extended) in each of the eight bytes of a lane. -/
 def rep8 (t : Sym) : Sym :=
   let u := mkBin .or .W64 t (mkBin .shl .W64 t (.lit 8))
@@ -1653,6 +1673,17 @@ def movq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let ls ← S.vreg src.base
   fall (S.setVReg dst.base [vlaneAt ls 0])
 
+/-- `VBLENDVPD`/`VBLENDVPS dst, src1, src2, mask`, `src2` read first, whose lanes are `F` of the
+lanes of `src1`, `src2` and the mask register. -/
+def blendv (F : List Sym → List Sym → List Sym → Option (List Sym)) (dst : AvxDst w)
+    (src1 src2 : AvxRegOrMem w) (mask : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let b ← S.readV src2
+  let a ← S.readV src1
+  let c ← S.vreg mask.base
+  let r ← F a b c
+  let S' ← S.writeV dst r
+  fall S'
+
 /-- A VEX instruction of two sources, `src2` read first, whose lanes are `F` of the lanes of
 `src1` and `src2`. -/
 def vex2 (F : List Sym → List Sym → Option (List Sym)) (dst : AvxDst w) (src1 src2 : AvxRegOrMem w)
@@ -1923,6 +1954,10 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .vpsub n dst src1 src2, S => VStep.vex2 (subLanes n (vlanes w)) dst src1 src2 S
   | w, .vpcmpgt .W8 dst src1 src2, S =>
     VStep.vex2 (fun a b => some (cmpgtBLanes (vlanes w) a b)) dst src1 src2 S
+  | w, .vpcmpgt .W64 dst src1 src2, S =>
+    VStep.vex2 (fun a b => some (zipL (vlanes w) cmpgtQ a b)) dst src1 src2 S
+  | w, .vblendvp n dst src1 src2 mask, S =>
+    VStep.blendv (blendvLanes n (vlanes w)) dst src1 src2 mask S
   | w, .vpcmpeq n dst src1 src2, S => match VStep.onesSelf dst src1 src2 S with
     | some r => some r
     | none => match n with

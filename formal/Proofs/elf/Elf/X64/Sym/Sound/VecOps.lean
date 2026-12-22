@@ -2225,6 +2225,127 @@ theorem vecOk_cmpeq64 {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
   simp only [CmpOp.apply, low_W64]
   split <;> rfl
 
+omit [Kraken.Labels] in
+/-- Adding the top bit `2^n` flips it: it takes `2^n` from a value of top bit set and adds it to
+one of top bit clear. -/
+theorem toNat_add_twoPow {n : Nat} (y : BitVec (n + 1)) :
+    (y + BitVec.twoPow (n + 1) n).toNat =
+      if 2 ^ n ≤ y.toNat then y.toNat - 2 ^ n else y.toNat + 2 ^ n := by
+  have hy := y.isLt
+  have hp : (BitVec.twoPow (n + 1) n).toNat = 2 ^ n := by
+    rw [BitVec.toNat_twoPow]
+    exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))
+  rw [BitVec.toNat_add, hp]
+  rw [Nat.pow_succ] at hy ⊢
+  split
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  · exact Nat.mod_eq_of_lt (by omega)
+
+omit [Kraken.Labels] in
+/-- The signed order is the unsigned order of the values plus the top bit `2^n`. -/
+theorem slt_add_twoPow {n : Nat} (x y : BitVec (n + 1)) :
+    y.slt x = (y + BitVec.twoPow (n + 1) n).ult (x + BitVec.twoPow (n + 1) n) := by
+  rw [BitVec.slt, BitVec.ult, BitVec.toInt_eq_msb_cond, BitVec.toInt_eq_msb_cond, toNat_add_twoPow,
+    toNat_add_twoPow, BitVec.msb_eq_decide, BitVec.msb_eq_decide, Nat.add_sub_cancel, Nat.pow_succ]
+  have hx := x.isLt
+  have hy := y.isLt
+  rw [Nat.pow_succ] at hx hy
+  generalize 2 ^ n = c at *
+  simp only [decide_eq_decide, decide_eq_true_eq]
+  split <;> split <;> omega
+
+omit [Kraken.Labels] in
+theorem slt64_eq (x y : BitVec 64) :
+    y.slt x = (y + BitVec.ofNat 64 0x8000000000000000).ult (x + BitVec.ofNat 64 0x8000000000000000) :=
+  slt_add_twoPow (n := 63) x y
+
+/-- `VPCMPGTQ`'s lanes. -/
+theorem vecOk_cmpgt64 {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : some (zipL (vlanes w) cmpgtQ la lb) = some r) (ha : VecOk env la a)
+    (hb : VecOk env lb b) (h : Width.W64.toLaneWidth.bits < w.bits) :
+    VecOk env r (BitVec.packedBinOp Width.W64.toLaneWidth
+      (fun x y => if y.slt x then BitVec.allOnes _ else 0) a b h) := by
+  cases hF
+  refine VecOk.zipL (vlanes w) (bits_eq_lanes w) _
+    (fun x y => if y.slt x then BitVec.allOnes 64 else 0) (fun u v => ?_)
+    (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
+  unfold cmpgtQ
+  rw [eval_mkIte, eval_mkCmp, eval_add64, eval_add64]
+  simp only [CmpOp.apply, low_W64]
+  rw [show (Sym.lit 0x8000000000000000).eval env = BitVec.ofNat 64 0x8000000000000000 from rfl,
+    ← slt64_eq]
+  split <;> rfl
+
+omit [Kraken.Labels] in
+/-- A value is below `2^(n - 1)` exactly where its top bit is clear. -/
+theorem ult_top {n : Nat} (c t : BitVec n) (ht : t.toNat = 2 ^ (n - 1)) : c.ult t = !c.msb := by
+  rw [BitVec.msb_eq_decide, BitVec.ult, ht]
+  generalize 2 ^ (n - 1) = k
+  by_cases h : c.toNat < k <;> simp [h] <;> omega
+
+/-- `VBLENDVPD`'s qword lane: `b` where the mask lane's top bit is set. -/
+theorem eval_blendvQ (a b c : Sym) :
+    (blendvQ a b c).eval env = if (c.eval env).msb then b.eval env else a.eval env := by
+  unfold blendvQ
+  rw [eval_mkIte, eval_mkCmp]
+  simp only [CmpOp.apply, low_W64]
+  rw [ult_top _ ((Sym.lit 0x8000000000000000).eval env) rfl]
+  by_cases hc : (c.eval env).msb <;> simp [hc]
+
+/-- `VBLENDVPS`'s dword: `b` where the mask dword's top bit is set. -/
+theorem eval_blendvD (a b c : Sym) :
+    ((blendvD a b c).eval env).setWidth 32 = if ((c.eval env).setWidth 32).msb then
+      (b.eval env).setWidth 32 else (a.eval env).setWidth 32 := by
+  unfold blendvD
+  have e : CmpOp.ult.apply .W32 (c.eval env) ((Sym.lit 0x80000000).eval env) =
+      !((c.eval env).setWidth 32).msb := ult_top (n := 32) _ _ rfl
+  rw [eval_mkIte, eval_mkCmp, e]
+  by_cases hc : ((c.eval env).setWidth 32).msb <;> simp [hc]
+
+omit [Kraken.Labels] in
+/-- Lane `i` of `BitVec.blendVariable`: that of `b` where the mask lane's top bit is set. -/
+theorem lane_blendVariable {w : AvxWidth} (laneW : LaneWidth) (a b mask : BitVec w.bits)
+    (h : laneW.bits ≤ w.bits) (i : Nat) (hi : i < w.bits / laneW.bits) :
+    (BitVec.blendVariable laneW a b mask h).lane laneW.bits i =
+      if (mask.lane laneW.bits i).msb then b.lane laneW.bits i else a.lane laneW.bits i :=
+  lane_ofLanes w laneW _ h i hi
+
+/-- `VBLENDVPD`'s and `VBLENDVPS`'s lanes. -/
+theorem vecOk_blendvLanes {w : AvxWidth} {n : Width} {la lb lc r : List Sym}
+    {a b c : BitVec w.bits} (hF : blendvLanes n (vlanes w) la lb lc = some r) (ha : VecOk env la a)
+    (hb : VecOk env lb b) (hc : VecOk env lc c) (h : n.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.blendVariable n.toLaneWidth a b c h) := by
+  have hk := bits_eq_lanes w
+  cases n <;> simp only [blendvLanes, Option.some.injEq, reduceCtorEq] at hF
+  case W32 =>
+    subst hF
+    refine VecOk.ofDwords (vlanes w) hk fun k hk' => ?_
+    rw [eval_blendvD, ← ha.dw32 (by omega), ← hb.dw32 (by omega), ← hc.dw32 (by omega)]
+    exact lane_blendVariable .W32 a b c h k (lt_dwords hk')
+  case W64 =>
+    subst hF
+    exact VecOk.zip3L (vlanes w) hk blendvQ (fun x y z => if z.msb then y else x) eval_blendvQ
+      (fun j hj => lane_blendVariable .W64 a b c h j (lt_lanes hj)) ha hb hc
+
+/-- **`VBLENDVPD` and `VBLENDVPS`** (`src2` read first, then `src1`, the mask a register) are sound
+when the lanes they compute are those of their value `f a b mask`. -/
+theorem blendv_ok {w : AvxWidth} (f : w.type → w.type → w.type → w.type)
+    {F : List Sym → List Sym → List Sym → Option (List Sym)}
+    (hF : ∀ (la lb lc r : List Sym) (a b c : w.type), F la lb lc = some r → VecOk env la a →
+      VecOk env lb b → VecOk env lc c → VecOk env r (f a b c))
+    {dst : AvxDst w} {src1 src2 : AvxRegOrMem w} {mask : AvxReg w} {S S' : SState} {x : Exit}
+    {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.blendv F dst src1 src2 mask S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (f a b (s.zmms.get mask)) p (fun m' => .done ⟨m', p.upper⟩)))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.blendv, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨lb, hb, la, ha, lc, hc, r, hr, S₁, hS, h⟩ := h
+  cases h
+  exact hm.readV hwf hb p fun b hb' => hm.readV hwf ha p fun a ha' =>
+    hm.writeV hwf hS (hF la lb lc r a b _ hr ha' hb' (hm.getV hc)) p fun _ hm' => done_fall hm'
+
 /-! ## Every vector instruction -/
 
 /-- The bitwise operations' lanes, as the executor's shapes read them. -/
@@ -2323,7 +2444,10 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | vpcmpgt n dst src1 src2 =>
     cases n with
     | W8 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_cmpgtB hr ha hb _) hwf hm h p
+    | W64 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_cmpgt64 hr ha hb _) hwf hm h p
     | _ => cases h
+  | vblendvp n dst src1 src2 mask =>
+    exact blendv_ok _ (fun _ _ _ _ _ _ _ hr ha hb hc => vecOk_blendvLanes hr ha hb hc _) hwf hm h p
   | vpadd n dst src1 src2 =>
     exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_addLanes hr ha hb _) hwf hm h p
   | padd n dst src =>
