@@ -15,7 +15,7 @@ lemmas after it unfold the regions the precondition keeps apart (`Entry.geo`).
 
 namespace ProverAsm.Transcript.X64Tier.Grind
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre PoolReady)
@@ -122,10 +122,95 @@ theorem stk_ps : Apart c.stk.1 c.stk.2 c.ps psSize :=
 theorem psNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i) := fun _ hi =>
   he.notOwned _ ⟨_, List.mem_cons_self .., inRange_add c.ps hi⟩
 
+/-- The `ProverState`'s bytes are mapped. -/
+theorem psMap : Mapped c.m0.dmem c.ps psSize := fun i hi => by
+  obtain ⟨hfs, ⟨⟨h0, h8, h16, -⟩, -⟩, ⟨o0, o8, o16, -⟩, -⟩ := he.ps
+  have hPO : proofOff = 240 := rfl
+  have hOO : openingsOff = 264 := rfl
+  have hPS : psSize = 288 := rfl
+  have e8 : ∀ (a : BitVec 64) (j : Nat), a + 8#64 + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (8 + j) :=
+    fun a j => by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+  have e16 : ∀ (a : BitVec 64) (j : Nat),
+      a + 16#64 + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (16 + j) :=
+    fun a j => by rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
+  by_cases h1 : i < 240
+  · exact FsAt.mapped hfs i h1
+  by_cases h2 : i < 248
+  · have := h0.1 (i - 240) (by omega)
+    rwa [addr_add, hPO, show 240 + (i - 240) = i by omega] at this
+  by_cases h3 : i < 256
+  · have := h8.1 (i - 248) (by omega)
+    rwa [e8, addr_add, hPO, show 240 + (8 + (i - 248)) = i by omega] at this
+  by_cases h4 : i < 264
+  · have := h16.1 (i - 256) (by omega)
+    rwa [e16, addr_add, hPO, show 240 + (16 + (i - 256)) = i by omega] at this
+  by_cases h5 : i < 272
+  · have := o0.1 (i - 264) (by omega)
+    rwa [addr_add, hOO, show 264 + (i - 264) = i by omega] at this
+  by_cases h6 : i < 280
+  · have := o8.1 (i - 272) (by omega)
+    rwa [e8, addr_add, hOO, show 264 + (8 + (i - 272)) = i by omega] at this
+  · have := o16.1 (i - 280) (by omega)
+    rwa [e16, addr_add, hOO, show 264 + (16 + (i - 280)) = i by omega] at this
+
 /-- The state's `FiatShamirState`. -/
 theorem fs : FsAt c.m0.dmem c.ps c.sponge := he.ps.1
 
+/-- A byte of the stack or of the state is no block's of the `ProverState`. -/
+theorem not_block {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q)
+    {b : Region} (hb : b ∈ c.h.blocks) : ¬InRange b.1 b.2 q := by
+  have hd := he.disj
+  have hnwb : NoWrap b.1 b.2 :=
+    Disjoint.noWrap hd b (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb)))
+  rcases hq with hq | hq
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+    exact not_inRange_of_apart (he.stk_apart b (List.mem_append_right _ (List.mem_cons_of_mem _ hb)))
+      he.stk_nw hnwb hj
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+    have hps : Statement.TranscriptTier.Disjoint ((c.ps, psSize) :: c.h.blocks) :=
+      Disjoint.sublist (List.Sublist.cons _ (List.sublist_append_right _ _)) hd
+    exact not_inRange_of_apart (Disjoint.head_apart hps b hb) he.ps_nw hnwb hj
+
 end Entry
+
+/-! ## The outer memory -/
+
+/-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
+memory, the pool's, the workers' scratches and what they regrow into, and the proof's old block. -/
+def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+  InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨ PoolMem c.p c.wp c.T c.m0.dmem q ∨
+    ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
+
+/-- **A byte of the stack above its first `n - 672` bytes, or of the state, is no outer memory.** -/
+theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+    (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q)
+    (hlow : ¬InRange c.stk.1 (c.n - 672) q) : ¬Out c q := by
+  have hreg : InRegions (c.stk :: c.rest) q := hq.elim (fun h ↦ ⟨_, List.mem_cons_self .., h⟩)
+    fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)), h⟩
+  have hown : ¬c.σ.own q := hq.elim (he.scrRet q) fun h ↦
+    he.notOwned q ⟨_, List.mem_cons_self .., h⟩
+  have hmap : (c.m0.dmem.get? q).isSome := by
+    rcases hq with h | h
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      exact he.stack.2.2 j hj
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      exact he.psMap j hj
+  rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
+  · exact hlow h
+  · exact hown h
+  · exact (he.shared q (.inl (.inl h))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+      hreg.choose_spec.2⟩ |>.elim
+  · refine he.scratch q ?_ hreg
+    simp only [InScratch] at hs
+    rcases hs with hs | hs
+    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hs⟩
+    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+        List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
+  · exact hown h
+  · rw [Option.isNone_iff_eq_none] at h
+    rw [h] at hmap
+    exact absurd hmap (by decide)
+  · exact he.not_block hq (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)) h
 
 end
 
