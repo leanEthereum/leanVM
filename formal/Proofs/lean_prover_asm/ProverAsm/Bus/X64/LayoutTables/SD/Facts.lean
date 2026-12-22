@@ -24,6 +24,15 @@ set_option Elab.async false
 /-- The old buffers, which only `pair` writes. -/
 def old (bP bL : Buf) : List (BitVec 64 × Nat) := bP.block 24 ++ bL.block 24
 
+/-- The moved forms' words, which `blk2`'s leaf reads into the ghosts 29 to 34: `npc`'s (RCX), then
+`nfp`'s (R8). -/
+def mvFix (m0 : MachineData) : List (Nat × BitVec 64) :=
+  [(29, word m0.dmem (off (reg m0 .rcx) 0)), (30, word m0.dmem (off (reg m0 .rcx) 8)),
+    (31, word m0.dmem (off (reg m0 .rcx) 16)), (32, word m0.dmem (off (reg m0 .r8) 0)),
+    (33, word m0.dmem (off (reg m0 .r8) 8)), (34, word m0.dmem (off (reg m0 .r8) 16))]
+
+theorem mvFix_ids (m0 : MachineData) : (mvFix m0).map (·.1) = [29, 30, 31, 32, 33, 34] := rfl
+
 /-- `.LCPI1181_0`'s address. -/
 abbrev lcpiAddr [Kraken.Labels] : BitVec 64 := (Kraken.Labels.label! lcpi).toBitVec
 

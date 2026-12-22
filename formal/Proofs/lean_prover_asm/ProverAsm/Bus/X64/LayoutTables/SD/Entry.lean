@@ -205,11 +205,12 @@ theorem entry_words (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
 
 /-- **At the entry**, no block allocated. -/
 theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0) :
-    At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) entry (Allocd rt σ0 m0 (old bP bL) []) (g0 m0)
+    At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) entry (Allocd rt σ0 m0 (old bP bL) [] []) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt0 := pre_rt h
   refine At2.entry2 (entry_wf h hC) (entry_words h) (fun r b n hr i hi => ?_)
-    ⟨h.2.1, fun _ _ => rfl, σ0, ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl,
+    ⟨h.2.1, fun _ _ => rfl, nofun, σ0,
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl,
       fun _ hb => by cases hb⟩
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
   rw [entry_regions] at hr'
@@ -234,7 +235,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 12
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post1
-        (AllocdPost rt σ0 m0 (old bP bL) [] 21 72) g st)
+        (AllocdPost rt σ0 m0 (old bP bL) [] [] 21 72) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hC := ctx h (by omega)
   have hA := entry_at (k := k) h hC
@@ -243,7 +244,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 12
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact Eventually.mono (malloc_call hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl rfl
     (σs := []) (j := 21) (p := 7) (lim := [(0, 0, 128)]) (by decide +kernel) (by decide) (by decide +kernel)
-    (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide) (by decide))
+    (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (fix_gC (by decide) hA.p.2.2.1) (by decide)
+    (by decide))
     fun st2 h => ⟨_, h⟩
 
 end

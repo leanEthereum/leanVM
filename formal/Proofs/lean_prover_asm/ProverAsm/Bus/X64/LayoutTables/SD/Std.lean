@@ -166,6 +166,22 @@ theorem base0 (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P 
   rw [Env.base_eq (env := c.envAt k g st.data) (region_get hc (i := 6) (by decide))] at h6
   exact ⟨base17 hA, hA.fixed.regs .rdi, hA.fixed.regs .rcx, hA.fixed.regs .r8, h4, h5, h6⟩
 
+/-- **A moved form's word, loaded at a cut** whose dirty ranges are the frame's or born regions': as at the
+entry. -/
+theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
+    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk 128 c = true)
+    {r : Nat} {a : BitVec 64} (hb : (c.envAt k g st.data).regions[r]? = some (a, 24)) (ha : (a, 24) ∈ rsA m0)
+    {o : Nat} (ho : o + 8 ≤ 24) : (c.envAt k g st.data).load r o 8 = word m0.dmem (off a o) := by
+  have hmine : ∀ i < 8, Mine (old bP bL) σ0 S m0 (a + BitVec.ofNat 64 (o + i)) := fun i hi =>
+    (rsA_mine h hC ha (j := o + i) (by simp only; omega)).2
+  refine load_of_bytes fun i hi => ?_
+  rw [Env.base_eq hb, BitVec.add_assoc, ← BitVec.ofNat_add]
+  show st.data.dmem.get? _ = _
+  rw [mine_kept hC hA hd (hmine i hi), ← get?_of_word (fun j hj => ?_) hi, off, BitVec.add_assoc,
+    ← BitVec.ofNat_add]
+  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact (hmine j hj).1
+
 /-- **A `Std` cut is standard**: `N = 7`, the `Flushes` apart from the GOT slots. -/
 theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :

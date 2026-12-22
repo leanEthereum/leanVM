@@ -8,8 +8,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Term.Call
 The cuts of a function that calls `malloc` several times and keeps every block: at each cut the blocks
 it allocated so far, `bs` (base ghost and bytes, newest first), are its regions from `N` on
 (`BlkRegs`) and the runtime's newest live blocks, each handed out during the call (`Allocd`); the
-regions `xs` only its callees write are as at the entry. After a `malloc` its result is null with the
-blocks as they were, or one more block (`AllocdPost`).
+regions `xs` only its callees write are as at the entry; the ghosts `fix` keep the values a leaf gave them
+(a word it read). After a `malloc` its result is null with the blocks as they were, or one more block
+(`AllocdPost`).
 
 The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call`), and the null test after
 it (`post_blk`).
@@ -36,26 +37,28 @@ def KeptXs (xs : List (BitVec 64 × Nat)) (m0 d : MachineData) : Prop :=
 def BlkRegs (N : Nat) (bs : List (Nat × Nat)) (c : Cut2) : Bool :=
   c.rs.drop N == bs.reverse && (List.range (c.rs.length - N)).all fun i => c.born.contains (N + i)
 
-/-- The ghosts of the blocks `bs` are kept across an edge that sets `σ` and the results `ex`. -/
-def GhostsKept (σ : List (Nat × Sym)) (ex : List Nat) (bs : List (Nat × Nat)) : Bool :=
-  bs.all fun b => !ex.contains b.1 && (σ.lookup b.1).isNone
+/-- The ghosts `js` are kept across an edge that sets `σ` and the results `ex`. -/
+def GhostsKept (σ : List (Nat × Sym)) (ex : List Nat) (js : List Nat) : Bool :=
+  js.all fun j => !ex.contains j && (σ.lookup j).isNone
 
 section
 variable [Kraken.Labels]
 
-/-- **The blocks the function allocated**: the direction flag clear, `xs` as at the entry, and the runtime
-at some `σ`, its live blocks `bs` then the entry's, each handed out during the call, nonzero, 8-byte
-aligned. -/
+/-- **The blocks the function allocated**: the direction flag clear, `xs` as at the entry, the ghosts `fix`
+at their values, and the runtime at some `σ`, its live blocks `bs` then the entry's, each handed out during
+the call, nonzero, 8-byte aligned. -/
 def Allocd (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
-    (bs : List (Nat × Nat)) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ KeptXs xs m0 d ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live = blkLive bs g ++ σ0.live ∧
+    (bs : List (Nat × Nat)) (fix : List (Nat × BitVec 64)) : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => d.df = false ∧ KeptXs xs m0 d ∧ (∀ p ∈ fix, g p.1 = p.2) ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧
+    σ.live = blkLive bs g ++ σ0.live ∧
     ∀ b ∈ bs, g b.1 ≠ 0 ∧ (g b.1).toNat % 8 = 0 ∧ NewBlk σ0 m0 σ d (g b.1) b.2
 
 /-- **After a `malloc` of `n` bytes**, its result ghost `j`: as `Allocd`, and RAX null with the live blocks as
 they were, or one more block. -/
 def AllocdPost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
-    (bs : List (Nat × Nat)) (j n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ KeptXs xs m0 d ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧
+    (bs : List (Nat × Nat)) (fix : List (Nat × BitVec 64)) (j n : Nat) :
+    (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => d.df = false ∧ KeptXs xs m0 d ∧ (∀ p ∈ fix, g p.1 = p.2) ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧
     (∀ b ∈ bs, g b.1 ≠ 0 ∧ (g b.1).toNat % 8 = 0 ∧ NewBlk σ0 m0 σ d (g b.1) b.2) ∧
     ((g j = 0 ∧ σ.live = blkLive bs g ++ σ0.live) ∨
       (g j ≠ 0 ∧ σ.live = (g j, n) :: (blkLive bs g ++ σ0.live) ∧ NewBlk σ0 m0 σ d (g j) n ∧
@@ -79,22 +82,28 @@ theorem blkRegs_get {N : Nat} {bs : List (Nat × Nat)} {c : Cut2} (h : BlkRegs N
   have := hborn (r - N) (by omega)
   rwa [Nat.add_sub_cancel' hr] at this
 
-theorem ghostsKept_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {bs : List (Nat × Nat)} (h : GhostsKept σ [] bs = true)
-    {env : Env} {b : Nat × Nat} (hb : b ∈ bs) : gOf σ env b.1 = env.vars b.1 := by
-  have := List.all_eq_true.mp h b hb
+theorem ghostsKept_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {js : List Nat} (h : GhostsKept σ [] js = true)
+    {env : Env} {j : Nat} (hj : j ∈ js) : gOf σ env j = env.vars j := by
+  have := List.all_eq_true.mp h j hj
   simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_nil, Option.isNone_iff_eq_none] at this
   simp only [gOf, sv, this.2, Option.getD_none]
   rfl
 
-theorem ghostsKept_gC [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {bs : List (Nat × Nat)}
-    (h : GhostsKept σ [j] bs = true) {env : Env} {d : MachineData} {b : Nat × Nat} (hb : b ∈ bs) :
-    gC σ [(.rax, j)] [] env d b.1 = env.vars b.1 := by
-  have := List.all_eq_true.mp h b hb
+theorem ghostsKept_gC [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {js : List Nat}
+    (h : GhostsKept σ [j] js = true) {env : Env} {d : MachineData} {i : Nat} (hi : i ∈ js) :
+    gC σ [(.rax, j)] [] env d i = env.vars i := by
+  have := List.all_eq_true.mp h i hi
   simp only [Bool.and_eq_true, Bool.not_eq_true', List.contains_cons, List.contains_nil, Bool.or_false,
     beq_eq_false_iff_ne, ne_eq, Option.isNone_iff_eq_none] at this
-  have hne : j ≠ b.1 := fun h' => this.1 h'.symm
-  simp only [gC, List.find?, show (j == b.1) = false from beq_false_of_ne hne, sv, this.2, Option.getD_none]
+  have hne : j ≠ i := fun h' => this.1 h'.symm
+  simp only [gC, List.find?, show (j == i) = false from beq_false_of_ne hne, sv, this.2, Option.getD_none]
   rfl
+
+/-- **The pinned ghosts after a `malloc`**, kept by its edge. -/
+theorem fix_gC [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {fix : List (Nat × BitVec 64)}
+    (h : GhostsKept σ [j] (fix.map (·.1)) = true) {env : Env} (hf : ∀ p ∈ fix, env.vars p.1 = p.2) :
+    ∀ p ∈ fix, ∀ d : MachineData, gC σ [(.rax, j)] [] env d p.1 = p.2 := fun p hp _ =>
+  (ghostsKept_gC h (List.mem_map.mpr ⟨p, hp, rfl⟩)).trans (hf p hp)
 
 theorem blkLive_ghosts {bs : List (Nat × Nat)} {g g' : Nat → BitVec 64} (h : ∀ b ∈ bs, g' b.1 = g b.1) :
     blkLive bs g' = blkLive bs g :=
@@ -102,7 +111,7 @@ theorem blkLive_ghosts {bs : List (Nat × Nat)} {g g' : Nat → BitVec 64} (h : 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
-  {σ0 : RtState} {m0 : MachineData} {c B : Cut2} {bs : List (Nat × Nat)}
+  {σ0 : RtState} {m0 : MachineData} {c B : Cut2} {bs : List (Nat × Nat)} {fix : List (Nat × BitVec 64)}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- A block the call allocated is no byte of `xs` and none of the stack. -/
@@ -165,9 +174,9 @@ theorem lim_not_xs (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hblk q.1 hN b sz hb' i hi
 
-/-- **A leaf to a cut** keeps the blocks: `B`'s ghosts of `bs` as `A`'s. -/
+/-- **A leaf to a cut** keeps the blocks: `B`'s ghosts of `bs` and `fix` as `A`'s. -/
 theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs) g st)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
@@ -177,16 +186,20 @@ theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
     (hal : B.aliases = [])
     (hbd : ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt k (gOf σs (c.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hcov : (c.dirty ++ lim).all (covered σs [] c B) = true) (hg : GhostsKept σs [] bs = true) :
-    At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs bs) (gOf σs (c.envAt k g st.data)) st' := by
-  obtain ⟨hdf, hkx, σ, hrt, hl0, hnb⟩ := hA.p
+    (hcov : (c.dirty ++ lim).all (covered σs [] c B) = true)
+    (hg : GhostsKept σs [] (bs.map (·.1) ++ fix.map (·.1)) = true) :
+    At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs bs fix) (gOf σs (c.envAt k g st.data))
+      st' := by
+  obtain ⟨hdf, hkx, hfx, σ, hrt, hl0, hnb⟩ := hA.p
   have hb := Allocd.blk hC hreg hsz hrt hl0 fun b hb => (hnb b hb).2.2
-  have hgk : ∀ b ∈ bs, gOf σs (c.envAt k g st.data) b.1 = g b.1 := fun b hb => ghostsKept_gOf hg hb
+  have hgk : ∀ b ∈ bs, gOf σs (c.envAt k g st.data) b.1 = g b.1 := fun b hb =>
+    ghostsKept_gOf hg (List.mem_append_left _ (List.mem_map.mpr ⟨b, hb, rfl⟩))
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   refine hA.next hm hpc hok (fresh2_none hp) (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr) ?_
   refine ⟨(df_leaf hm).trans hdf,
     hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi |>.2.2),
+    fun p hp => (ghostsKept_gOf hg (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))).trans (hfx p hp),
     σ, rtOk_leaf hC hA hstd hm hw hl hrt fun r hr b n hb' => ⟨(hb r hr b n hb').1, (hb r hr b n hb').2.1,
       fun i hi => ((hb r hr b n hb').2.2 i hi).1⟩, by rw [blkLive_ghosts hgk, hl0], fun b hbs => ?_⟩
   rw [hgk b hbs]
@@ -195,7 +208,7 @@ theorem allocd_next (hC : Ctx rt F S xs σ0 m0)
 /-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`: at the cut `B` it returns to, RAX (ghost
 `j`) null or one more block of the leaf's RDI bytes. -/
 theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs) g st)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
@@ -205,10 +218,12 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     (hok : callOk2 σs [(.rax, j)] [] c B p Sy lim [] [] = true) (hp : B.rs.length ≤ p)
     (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true) (hal : B.aliases = [])
     (hbd : B.bounds = []) (hcov : (c.dirty ++ lim).all (covered σs (exOf [(.rax, j)] []) c B) = true)
-    (hg : GhostsKept σs [j] bs = true) (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
+    (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
+    (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
+    (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
-      (AllocdPost rt σ0 m0 xs bs j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨hdf, hkx, σ1, hrt, hl0, hnb⟩ := hA.p
+      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 := by
+  obtain ⟨hdf, hkx, -, σ1, hrt, hl0, hnb⟩ := hA.p
   have hb := Allocd.blk hC hreg hsz hrt hl0 fun b hb => (hnb b hb).2.2
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -235,7 +250,7 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     · exact .inr h
     · exact h.elim
   have hgk : ∀ b ∈ bs, gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data b.1 = g b.1 :=
-    fun b hbs => ghostsKept_gC hg hbs
+    fun b hbs => ghostsKept_gC hg (List.mem_map.mpr ⟨b, hbs, rfl⟩)
   have hkx2 : KeptXs xs m0 st2.data := hkx1.frame hpost.2.2.2.1 fun a h hx => by
     obtain ⟨hm0, hno, hns⟩ := hC.xs a hx
     rcases h with h | h | h | h
@@ -252,7 +267,7 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     (by rw [hbd]; exact fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, j)] []) (gC_gok _ _ _ _ _) (by
       rw [List.append_nil] at h ⊢; exact hcov) h)) (fun h => .inr (.inl h)),
-    hdf2, hkx2, σ2, hrt2, fun b hbs => ?_, ?_⟩
+    hdf2, hkx2, fun p hp => hfx p hp st2.data, σ2, hrt2, fun b hbs => ?_, ?_⟩
   · rw [hgk b hbs]
     exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, newBlk_step ((hnb b hbs).2.2.kept hk1) hpost.1.2 hown2⟩
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
@@ -270,7 +285,7 @@ theorem malloc_call (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
 /-- **After a `malloc`, its result nonzero**: at the cut `B`, whose last region `p` is the new block (base
 ghost `j`, `n` bytes, born) and whose others are `c`'s, one more block. -/
 theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (AllocdPost rt σ0 m0 xs bs j n) g st)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (AllocdPost rt σ0 m0 xs bs fix j n) g st)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hnz : g j ≠ 0) (hn0 : 0 < n) {p : Nat}
@@ -280,9 +295,9 @@ theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
     (hal : B.aliases = [])
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf [] (c.envAt k g st.data)) st'.data)).toNat < q.2)
     (hcov : (c.dirty ++ []).all (covered [] [] c B) = true) :
-    At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs ((j, n) :: bs))
+    At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs ((j, n) :: bs) fix)
       (gOf [] (c.envAt k g st.data)) st' := by
-  obtain ⟨hdf, hkx, σ, hrt, hnb, hcase⟩ := hA.p
+  obtain ⟨hdf, hkx, hfx, σ, hrt, hnb, hcase⟩ := hA.p
   obtain ⟨-, hl, hnbj, h8⟩ := hcase.resolve_left fun h => hnz h.1
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
     (hm.sameOutside_within hA.wf hw) a fun ⟨q, hq, _⟩ => by cases hq
@@ -294,7 +309,7 @@ theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
   refine hA.next (B := B) hm hpc (σ := []) (p := p) (lim := []) hok ?_
     (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
-    ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), σ,
+    ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), hfx, σ,
       hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
       by rw [hg, hl]; rfl, fun b hb => ?_⟩
   · rw [hg]
@@ -320,6 +335,58 @@ theorem post_blk (hC : Ctx rt F S xs σ0 m0) {j n : Nat}
     rcases List.mem_cons.mp hb with rfl | hb
     · exact ⟨hnz, h8, hnbj'⟩
     · exact ⟨(hnb b hb).1, (hnb b hb).2.1, (hnb b hb).2.2.kept hk⟩
+
+
+/-- **A call that may write `xs` and the ranges `clim`** (its gift `G`) from a leaf whose RSP is `F` below the
+entry's: its effect on the cut's regions, which are data memory and none of the runtime's memory, the scratch
+stack or `xs`. -/
+theorem gift_eff (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+    {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
+    (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬σ1.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) ∧
+        ¬InRegions xs (b + BitVec.ofNat 64 i))
+    {G : BitVec 64 → Prop} {clim : List (Nat × Nat × Nat)}
+    (hG : ∀ a, G a → InLim (c.envAt k g st.data) clim a ∨ InRegions xs a)
+    (hpost : RtPost rt Sr σ1 σ2 G d1 d2) {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
+      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ InRegions xs a ∨ (d1.dmem.get? a).isNone) d1 d2 where
+  frame := hpost.2.2.2.1.mono fun a h => by
+    rcases h with h | h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inl (.inr (.inl h)))
+    · exact (hG a h).elim .inl fun h => .inr (.inl (.inr (.inr (.inl h))))
+    · exact .inr (.inl (.inr (.inr (.inr h))))
+  rc a h := by
+    rcases h with h | h | h | h
+    · exact (hrt1.2 a h).imp_left .inl
+    · exact .inl (callee_out hC hSr hrsp h).1
+    · exact .inl (.inr (.inr h))
+    · refine .inr ?_
+      unfold Unm
+      cases h0 : m0.dmem.get? a with
+      | none => rfl
+      | some _ =>
+        have := (hA.kept.trans hk1) a (by rw [h0]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  apart r b n hr i hi h := by
+    rcases h with h | h | h | h
+    · rcases Nat.lt_or_ge r N with h5 | h5
+      · exact reg0_not_own hC hstd hrt1 h5 hr hi h
+      · exact (hblk r h5 b n hr i hi).1 h
+    · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2.1) hr hi h
+    · rcases Nat.lt_or_ge r N with h5 | h5
+      · rcases hstd.cases h5 hr with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
+        · exact (hC.xs _ h).2.2 (frame_stack hC (frame_in hC hi).1 (frame_in hC hi).2)
+        · exact (hmine i hi).2.2.2 h
+      · exact (hblk r h5 b n hr i hi).2.2 h
+    · have := hk1 _ (hA.wf.mapped r b n hr i hi)
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  kept := hpost.1.2
+  saved := hpost.1.1
 
 end
 
