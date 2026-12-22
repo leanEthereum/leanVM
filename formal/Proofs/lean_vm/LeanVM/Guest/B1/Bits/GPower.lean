@@ -20,7 +20,7 @@ open LeanVM.Guest.Core
 @[expose] public section
 
 theorem find_g_power_of_word : coreProgram.find? fn_idx% «g_power_of_word» = some fn% «g_power_of_word» :=
-  coreProgram_find?_at (j := idx% «g_power_of_word») rfl
+  find% «g_power_of_word»
 
 instance finds_g_power_of_word : Finds coreProgram fn_idx% «g_power_of_word» Fn.«g_power_of_word».core := ⟨find_g_power_of_word⟩
 

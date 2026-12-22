@@ -476,7 +476,7 @@ theorem exponent_tables_body : Fn.body fn% «exponent_tables» = etBody := by
   kernel_rfl
 
 theorem find_exponent_tables : coreProgram.find? fn_idx% «exponent_tables» = some fn% «exponent_tables» :=
-  coreProgram_find?_at (j := idx% «exponent_tables») rfl
+  find% «exponent_tables»
 
 theorem etOff_lt {t : ℕ} (ht : t < lit% expTabN) : etOff t < lit% expTabN := by
   simp only [etOff]; split_ifs <;> omega

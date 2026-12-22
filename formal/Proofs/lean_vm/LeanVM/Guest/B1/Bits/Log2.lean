@@ -97,7 +97,7 @@ theorem assert_small_g_power_body : Fn.body fn% «assert_small_g_power» = asgBo
 
 theorem find_assert_small_g_power : coreProgram.find? fn_idx% «assert_small_g_power» = some
     fn% «assert_small_g_power» :=
-  coreProgram_find?_at (j := idx% «assert_small_g_power») rfl
+  find% «assert_small_g_power»
 
 /-- Digit `j + 1`'s conditions. -/
 def AsgOk (rd : Reader) (σ : Val) (j : ℕ) : Prop :=
@@ -350,12 +350,12 @@ theorem gen_pow_mul_invGen (L : ℕ) : gen ^ (L + 1) * invGenWord = gen ^ L := b
 
 theorem find_lce_L0 : coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L0_L34» = some
     fn% «log2_ceil_in_the_exponent__L0_L34» :=
-  coreProgram_find?_at (j := idx% «log2_ceil_in_the_exponent__L0_L34») rfl
+  find% «log2_ceil_in_the_exponent__L0_L34»
 
 theorem find_lce_L16 :
     coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L16_L34» = some
         fn% «log2_ceil_in_the_exponent__L16_L34» :=
-  coreProgram_find?_at (j := idx% «log2_ceil_in_the_exponent__L16_L34») rfl
+  find% «log2_ceil_in_the_exponent__L16_L34»
 
 /-- The condition `vc` computes of `log2_ceil_in_the_exponent` at the floor `fl`, on `[gN, q]`:
 the log `gL` and `gL / g^fl` range checked (`word (2^33) = x·y`), the square read at `q·gL` a small
