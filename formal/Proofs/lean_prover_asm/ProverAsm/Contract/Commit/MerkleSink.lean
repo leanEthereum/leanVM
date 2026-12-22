@@ -136,8 +136,9 @@ def MerkleRep (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 
     (OnceDone p d → flagsLen p d = n ∧ ∀ g < n, d.get? (off (flagsPtr p d) g) = some (if done g then 1 else 0)) ∧
     (¬ OnceDone p d → ∀ g, done g = false)
 
-/-- **The Merkle sink's calls leave `FlagsAt` of the window's blocks**, whatever their order: from memory
-`d` that represents the builder `st` and the blocks `done` (`MerkleRep`, `n` flags of `2^b` leaves), with
+/-- **The Merkle sink's calls leave `FlagsAt` of the window's blocks**, whatever their order: for a
+representation `Rep` that gives `MerkleRep` (the site's `RepL`-reachable memories, say), from memory
+`d` that represents the builder `st` and the blocks `done` (`n` flags of `2^b` leaves), with
 `FlagsAt` of `done`, the sink's calls on the window's blocks `bs` from row `first` (aligned, at least
 one, new, each one the sink may take) leave the flags allocated, memory representing `absorbAll` over
 `bs`'s order, and `FlagsAt` of `done` and the window's blocks, both for that order and for the blocks in
@@ -146,10 +147,12 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
     {uptr : Nat → BitVec 64} {N' cut : Nat} {d0 : DataMem} {n b N start numNtts first rows h : Nat}
     {lane : Nat → Array K} {rowsOf : List K → List (List UInt8)} {bs : List Nat} {d : DataMem}
     {st : Builder} {done : Nat → Bool} {fp : Option (BitVec 64 × Nat)}
-    (hj : j.Steps) (hA : SinkAbsorbs π j (MerkleRep p base uptr N' cut d0 n) b rowsOf)
+    {Rep : DataMem → Builder → (Nat → Bool) → Prop}
+    (hRep : ∀ d st done, Rep d st done → MerkleRep p base uptr N' cut d0 n d st done)
+    (hj : j.Steps) (hA : SinkAbsorbs π j Rep b rowsOf)
     (hbl : Blocks first rows b bs) (hdv : 2 ^ b ∣ first) (hne : bs ≠ []) (hI : j.Inv d)
     (hok : ∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d)
-    (hR : MerkleRep p base uptr N' cut d0 n d st done)
+    (hR : Rep d st done)
     (hf : FlagsAt d st fp done) (hfp : ∀ f0 n0, fp = some (f0, n0) → n0 = n)
     (hN : st.numLeaves = 2 ^ h) (hh : h ≤ 62) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512)
     (hb : n * 2 ^ b = st.numLeaves) (hcb : st.cut ≤ b)
@@ -167,7 +170,7 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
   have hidx : idx.Nodup := nodup_map_add _ List.nodup_range
   have hnd : bs.Nodup :=
     (List.pairwise_map.mp (hp.nodup_iff.mpr hidx)).imp fun h e ↦ h (congrArg (· / 2 ^ b) e)
-  obtain ⟨hmem, hon, hoff⟩ := sinkRun_rep hj hA bs d st done hnd (Blocks.dvd hbl hdv) hI hok hR
+  obtain ⟨hmem, hon, hoff⟩ := hRep _ _ _ (sinkRun_rep hj hA bs d st done hnd (Blocks.dvd hbl hdv) hI hok hR)
   have ho : OnceDone p d' := by
     refine Classical.byContradiction fun hno ↦ ?_
     obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil bs hne
