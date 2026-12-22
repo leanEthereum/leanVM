@@ -493,7 +493,7 @@ stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its 
 GOT slot, apart from the buffer and the source (it and its closures call `memcpy`); the direction flag clear and
 RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
-arguments (`runLayersArgs`, which the driver re-reads each layer and the closures through their captures)
+arguments (`runLayersArgs`, not wrapping, which the driver re-reads each layer and the closures through their captures)
 apart from the buffer, the only memory the call writes outside its stack. -/
 def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
@@ -517,7 +517,7 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
         (∀ i (h : i < rs.length), UsizeAt m.dmem (off p (8 * i)) rs[i]) ∧ rs.Pairwise (· ≤ ·) ∧
         (∀ r ∈ rs, r < rows) ∧ OffStack m S p (8 * rs.length) ∧
         Apart p (8 * rs.length) a.bufPtr (8 * a.buf.length)) ∧
-  Mapped m.dmem (runLayersArgs m).1 (runLayersArgs m).2 ∧
+  Mapped m.dmem (runLayersArgs m).1 (runLayersArgs m).2 ∧ NoWrap (runLayersArgs m).1 (runLayersArgs m).2 ∧
   Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length) ∧
   a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ 63 ∧ a.sub < 2 ^ a.outer
 

@@ -715,7 +715,8 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
     (word 22 (by decide) (8 * 3) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 4) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 5) 8 (by decide)).trans (by decide),
-    mapped_at (hold 22 (by decide)) 8 48 (by decide), by unfold runLayersArgs Apart; decide, by decide, by decide,
+    mapped_at (hold 22 (by decide)) 8 48 (by decide), by unfold runLayersArgs NoWrap; decide,
+    by unfold runLayersArgs Apart; decide, by decide, by decide,
     by decide,
     by decide⟩
   all_goals
