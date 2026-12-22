@@ -1,6 +1,6 @@
 module
 
-public import Elf.X64.Sym
+public import Elf.X64.Sym.Sound
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
@@ -13,9 +13,7 @@ directive, where the state is described by the one before with RAX and RDX the v
 `j` of the environment, given as the quotient and the remainder, and the flags unknown.
 -/
 
-namespace ProverX64V3Clmul.Pool
-
-open NativeRustcX64 NativeRustcX64.Sym
+namespace NativeRustcX64.Sym
 
 @[expose] public section
 
@@ -74,4 +72,4 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
 
 end
 
-end ProverX64V3Clmul.Pool
+end NativeRustcX64.Sym

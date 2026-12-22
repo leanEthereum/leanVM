@@ -4,12 +4,12 @@ public import ProverX64V3Clmul.Pool.GPowers.Ends
 public import ProverAsm.Runtime.GPowersSite
 
 /-!
-# What the trampoline's vector code is assumed to do (x86-64)
+# What the trampoline's vector code does (x86-64)
 
-The scalar executor does not follow the trampoline's vector instructions: `b1`'s two moves and the
-seed's loop (`L12`, `b8` to `b13`, `pdep` and `vpclmulqdq`). Until the vector executor does, the
-trampoline's proof takes their behaviour as two hypotheses, each a statement about the machine
-from a placed address:
+The trampoline's vector code, `b1`'s two moves and the seed's loop (`L12`, `b8` to `b13`, `pdep`
+and `vpclmulqdq`), runs in the full host, not the stripped one of its scalar code. Its contracts,
+each a statement about the machine from a placed address, proved in `GPowers/Seed.lean`
+(`vmov_spec`, `seed_spec`):
 
 - `VmovSpec k`: from `b1`'s `vmovq %rax, %xmm0` with `27` in RAX and the constant `.LCPI766_0`
   (16-aligned, its 16 bytes `gPowersConstWord`) in memory, the two moves end past
@@ -27,10 +27,17 @@ open ProverAsm.Runtime (WordAt addrOf gPowersConst gPowersConstWord)
 
 @[expose] public section
 
+/-- The constant's low and high qwords. -/
+def constLo : Nat := gPowersConstWord % 2 ^ 64
+def constHi : Nat := gPowersConstWord / 2 ^ 64
+
 /-- The seed's constants: `27` in XMM0 (the reduction polynomial's low terms) and the 16 bytes of
-`.LCPI766_0` in XMM1 (the products of `27` by `0` to `15`, the table of `vpshufb`). -/
+`.LCPI766_0` in XMM1 (the products of `27` by `0` to `15`, the table of `vpshufb`), each as its two
+64-bit lanes. -/
 def Consts (z : RegZmms) : Prop :=
-  z.get (.xmm .mm0) = 27#128 ∧ z.get (.xmm .mm1) = BitVec.ofNat 128 gPowersConstWord
+  Sym.lane64 (z.get512 .mm0) 0 = 27#64 ∧ Sym.lane64 (z.get512 .mm0) 1 = 0#64 ∧
+    Sym.lane64 (z.get512 .mm1) 0 = BitVec.ofNat 64 constLo ∧
+    Sym.lane64 (z.get512 .mm1) 1 = BitVec.ofNat 64 constHi
 
 /-- The registers the seed's loop keeps. -/
 def seedKept : List Reg64 := [.rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r13]
@@ -42,7 +49,8 @@ def VmovSpec [Host] (k : Nat) : Prop :=
     WordAt st.data.dmem (addrOf gPowersConst) 16 gPowersConstWord →
     (addrOf gPowersConst).toNat % 16 = 0 →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 6) ∧
-      st'.data.regs = st.data.regs ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
+      (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
+      st'.data.df = st.data.df ∧
       Consts st'.data.zmms) st
 
 /-- **The seed's loop**: from `L12` with the constants, `pdep`'s mask in R9 and the exponent

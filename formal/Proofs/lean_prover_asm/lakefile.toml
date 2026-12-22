@@ -442,6 +442,7 @@ globs = ["ProverAsm.Model.OrchA.+"]
 # witness the executor's model takes (`Compiled.Good`, `Compiled.Encodes`).
 [[lean_lib]]
 name = "ProverAsmModelShim"
+roots = []
 globs = ["ProverAsm.Model.Shim.+"]
 
 # The machine proof of `g_powers`'s trampoline (the pool's `call` method of its dispatch closure) on the

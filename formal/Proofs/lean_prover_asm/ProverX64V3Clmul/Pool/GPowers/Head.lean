@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.GPowers.Exec
-public import ProverX64V3Clmul.Pool.Div
+public import Elf.X64.Sym.Div
 
 /-!
 # A task's head (x86-64)
