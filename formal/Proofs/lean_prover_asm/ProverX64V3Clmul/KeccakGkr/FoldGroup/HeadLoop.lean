@@ -15,7 +15,7 @@ through the byte transpose to the loop's head again or past the loop.
 - `fits_of_conds`: a slot's bounds checks passed, its 64 words are inside `committed`.
 - `apart_of_outside`, `off_frame`, `frame_mapped`, `read_offF`, `slot_offF`: the frame, mapped
   and apart from the data a walk reads.
-- `bitFold_mapped`: the `BitFold`'s words the heads read are mapped.
+- `FoldBitFoldAt.mapped`: the `BitFold`'s words the heads read are mapped.
 - `stopAt`: a panic's block stops the machine.
 - `memset_leaf`: a walk's call of `memset` on a run of the frame above RSP.
 -/
@@ -187,7 +187,7 @@ theorem slot_offF {m0 : MachineData} {S S' F : Nat} (hst : StackOk m0 S) (hFS : 
   omega
 
 /-- The `BitFold`'s words `32` to `56` are mapped. -/
-theorem bitFold_mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : List E}
+theorem FoldBitFoldAt.mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : List E}
     (h : FoldBitFoldAt d N f nib ws) : Mapped d (f + 32#64) 24 := fun i hi ↦ by
   obtain ⟨h32, h40, h48, hfN, -⟩ := h
   rcases (show i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ 16 ≤ i by omega) with h' | h' | h'

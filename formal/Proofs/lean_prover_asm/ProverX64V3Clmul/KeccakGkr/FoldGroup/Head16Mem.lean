@@ -74,7 +74,7 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
   have hwf : env.WFRo := by
     have hN1 : NoWrap (f + 32#64) 24 := by
       have := hfN; unfold NoWrap at this ⊢; rw [addN (by omega)]; omega
-    refine Env.wf_of_ro ⟨⟨hfr, hBN⟩, ⟨fun i hi ↦ hI.mapped _ (bitFold_mapped hbf i hi), hN1⟩,
+    refine Env.wf_of_ro ⟨⟨hfr, hBN⟩, ⟨fun i hi ↦ hI.mapped _ (hbf.mapped i hi), hN1⟩,
       ⟨fun i hi ↦ hI.mapped _ (hgot.1 i hi), hgotN⟩, trivial⟩ ?_
     intro q q' b b' n n' hq hne h1 h2
     have hq3 : q < 3 := (List.getElem?_eq_some_iff.mp h1).1
