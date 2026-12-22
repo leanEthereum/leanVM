@@ -46,7 +46,8 @@ def shakeSibs (k levels : ℕ) (σ : Val) : List Digest320 :=
     (shakeSibs k levels σ).length = levels := by
   simp [shakeSibs]
 
-theorem getElem_shakeSibs (k levels : ℕ) (σ : Val) {r : ℕ} (hr : r < (shakeSibs k levels σ).length) :
+theorem getElem_shakeSibs (k levels : ℕ) (σ : Val) {r : ℕ}
+    (hr : r < (shakeSibs k levels σ).length) :
     (shakeSibs k levels σ)[r] =
       sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))) := by
   simp [shakeSibs]

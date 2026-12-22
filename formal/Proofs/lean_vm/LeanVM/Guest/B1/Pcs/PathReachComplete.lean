@@ -260,7 +260,8 @@ theorem ppReachVal_at :
       (if c = 0 then [word 1 0]
         else [pwins, oqGInv, gen ^ x * oqGInv, gen ^ px, (rcLow rd px x).1, (rcLow rd px x).2.1,
           (rcLow rd px x).2.2]).getD k 0 := fun k hk ↦ by
-    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hk,
+    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega),
+        ite_eq_left hk,
       Nat.add_sub_cancel_left]
   have tl : ∀ k,
       ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
@@ -268,7 +269,8 @@ theorem ppReachVal_at :
       [flags * gen ^ x, word 1 0, gen ^ x * gen ^ x, gen ^ x * gen ^ x * gen ^ x,
         cap * gen ^ (3 * x), (digestOdd top).getD 0 0, (digestOdd top).getD 1 0,
         (digestOdd top).getD 2 0, word 1 0, word 0 0].getD k 0 := fun k ↦ by
-    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega),
+        ite_eq_right (by omega),
       ite_eq_right (by omega), Nat.add_sub_cancel_left]
   exact
     { leaf_eq := ppFrame_arg (by decide)
@@ -296,7 +298,8 @@ theorem ppReachVal_at :
         exact ⟨t 0 (by omega), t 1 (by omega), t 2 (by omega), t 3 (by omega), t 4 (by omega),
           t 5 (by omega), t 6 (by omega)⟩
       walk := pwHonest_of fun o ho ↦ by
-        rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+        rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega),
+            ite_eq_right (by omega),
           ite_eq_left (by omega), Nat.add_sub_cancel_left]
       flag := tl 0
       one := tl 1
@@ -514,7 +517,8 @@ theorem ppSameVal_at :
       [fold, fold, pleaf, (digestOdd d).getD 0 0, (digestOdd d).getD 0 0,
         (digestOdd d).getD 1 0, (digestOdd d).getD 1 0, (digestOdd d).getD 2 0,
         (digestOdd d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD k 0 := fun k ↦ by
-    rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega),
+        ite_eq_right (by omega),
       Nat.add_sub_cancel_left]
   exact
     { leaf_eq := ppFrame_arg (by decide)

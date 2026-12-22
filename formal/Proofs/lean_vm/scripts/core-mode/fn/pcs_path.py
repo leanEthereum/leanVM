@@ -175,11 +175,13 @@ def sub(k, cl):
 
 
 def ghost(k, r):
-    """`CoreMode.vgSub`: such a read in its ghost's run."""
-    if r[0] != 'under' or r[2][0] != 'sub':
+    """`CoreMode.vgSub`: such a read in its ghost's run, stated under a site's path or bare."""
+    if r[0] == 'under':
+        r = r[2]
+    if r[0] != 'sub':
         return False
-    s = sub(k, r[2][1])
-    return s is not None and s[2] == r[2]
+    s = sub(k, r[1])
+    return s is not None and s[2] == r
 
 
 # a path window's patterns: `[g^n] = n`, `n < 2^QW`

@@ -74,7 +74,8 @@ theorem skel_foldRounds (bits : ℕ) : ∀ (rounds : ℕ) (claim : E),
 polynomial, the grind, the positions, the opening of commitment `index`, the tail sumcheck. -/
 def skFinal (logN index A : ℕ) (level : Whir.Level) : List Op :=
   List.replicate (2 ^ (logN - A)) Op.read ++ skGrind Whir.queryGrindingBits ++
-    List.replicate (sqSamples (logN - A + level.logInvRate) level.queries level.queries) Op.sample ++
+    List.replicate
+        (sqSamples (logN - A + level.logInvRate) level.queries level.queries) Op.sample ++
     [Op.query index (logN - A + level.logInvRate) level.queries] ++ skFolds (logN - A)
 
 /-- The skeleton of the levels from level `index`, `A` the folds made before them. -/

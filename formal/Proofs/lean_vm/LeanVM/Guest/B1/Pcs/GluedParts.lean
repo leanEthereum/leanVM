@@ -308,7 +308,8 @@ theorem brLoop1_is : FnIs fn_idx% «pcs_basis_row_loop1» (osParams 8)
 theorem brLoop0_sound {rd : Reader} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (ac pts : E)
     (hg : 1 + gen ^ n ≠ 0 →
       coreProgram.Rel rd fn_idx% «pcs_basis_row_loop0» [1, gen ^ n, ac, pts] []) :
-    ∀ j < n, ∃ a c, LoadHolds rd ac j a ∧ LoadHolds rd pts j c ∧ LoadHolds rd ac (j + 1) (a * c) := by
+    ∀ j < n, ∃ a c, LoadHolds rd ac j a ∧ LoadHolds rd pts j c ∧
+        LoadHolds rd ac (j + 1) (a * c) := by
   obtain ⟨fn, hf, hps, hb⟩ := brLoop0_is
   have key := loop_guarded (rest := [ac, pts])
     (B := fun x ↦ ∃ a c, LoadHolds rd (ac * x) 0 a ∧ LoadHolds rd (pts * x) 0 c ∧
@@ -461,7 +462,8 @@ theorem brLoop0_complete {rd : Reader} {n : ℕ} (hn0 : 0 < n) {ac pts : E} {A X
   obtain ⟨fn, hf, hps, hb⟩ := brLoop0_is
   refine loop_complete (rest := [ac, pts]) hf (by rfl) hb hn0 rfl fun j hj ↦ ?_
   refine ⟨fun v ↦ [gen ^ j, gen ^ n, ac, pts, ac * gen ^ j, A j, pts * gen ^ j, X j, A j * X j,
-    ac * gen ^ j, gw 1, gen ^ j * gw 1, gen ^ j * gw 1 + gen ^ n, gw 1, gen ^ j * gw 1].getD v.idx 0,
+    ac * gen ^ j, gw 1, gen ^ j * gw 1, gen ^ j * gw 1 + gen ^ n, gw 1, gen ^ j *
+        gw 1].getD v.idx 0,
     by rw [hps]; rfl, ?_, ?_, ?_⟩
   · simp only [allOk_append, brLoop0A, osLoopTailA, allOk_cons, allOk_nil, and_true, stmtOk_atom,
       holds_mul, holds_load, holds_add, holds_const, osMul, osLd, osAdd, osCst]

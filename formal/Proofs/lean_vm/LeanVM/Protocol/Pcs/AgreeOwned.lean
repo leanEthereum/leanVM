@@ -261,7 +261,8 @@ theorem Walked.Ok.of_take {cap : ℕ → ℕ → Digest320} {flag : ℕ → ℕ 
     · cases hp
     · have hp' : (ws.take (k + 1 + 1))[k]? = some p := hp
       rwa [List.getElem?_take_of_lt (by omega)] at hp'
-  have howner : ∀ i o, i < j → (ws.take (j + 1))[i]? = some o → ws[i]? = some o := fun i o hi ho ↦ by
+  have howner : ∀ i o, i < j → (ws.take (j + 1))[i]? = some o → ws[i]? = some o :=
+      fun i o hi ho ↦ by
     rwa [List.getElem?_take_of_lt (by omega)] at ho
   refine ⟨hlt, hs, hn, ?_⟩
   rcases htie : w.tie with _ | _ | _ | d

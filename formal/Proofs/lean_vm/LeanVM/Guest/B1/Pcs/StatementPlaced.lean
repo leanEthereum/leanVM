@@ -386,8 +386,10 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     have hsl3 : ∀ i, slotE ≤ i → i < slotE + 3 → RegionL Lin i := fun i h1' h2' ↦
       ⟨_, hslot, h1', h2'⟩
     rcases hq' with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨c + 0, by rw [sMsg]; exact Da.limb0_gen_pow_mul c 0, Or.inr (hown _ (by omega) (by omega))⟩
-    · exact ⟨c + 1, by rw [sMsg]; exact Da.limb0_gen_pow_mul c 1, Or.inr (hown _ (by omega) (by omega))⟩
+    · exact ⟨c + 0, by rw [sMsg]; exact Da.limb0_gen_pow_mul c 0,
+        Or.inr (hown _ (by omega) (by omega))⟩
+    · exact ⟨c + 1, by rw [sMsg]; exact Da.limb0_gen_pow_mul c 1,
+        Or.inr (hown _ (by omega) (by omega))⟩
     · refine ⟨hlE + (5 * k - 1) + 0, by rw [sLane, ← pow_add]; exact Da.limb0_gen_pow_mul _ 0,
         Or.inl ⟨_, hhl, by omega, ?_⟩⟩
       show hlE + (5 * k - 1) + 0 < hlE + ((hashLanes hashes).map fun w ↦ ofK (K.ofLane w)).length
@@ -395,9 +397,12 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
       omega
     · exact ⟨c + statementHalf k + 2, by rw [sTail, ← pow_add]; exact Da.limb0_gen_pow_mul _ 2,
         Or.inr (hown _ (by omega) (by rw [hhalf]; omega))⟩
-    · exact ⟨slotE + 0, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 0, Or.inl (hsl3 _ (by omega) (by omega))⟩
-    · exact ⟨slotE + 1, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 1, Or.inl (hsl3 _ (by omega) (by omega))⟩
-    · exact ⟨slotE + 2, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 2, Or.inl (hsl3 _ (by omega) (by omega))⟩
+    · exact ⟨slotE + 0, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 0,
+        Or.inl (hsl3 _ (by omega) (by omega))⟩
+    · exact ⟨slotE + 1, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 1,
+        Or.inl (hsl3 _ (by omega) (by omega))⟩
+    · exact ⟨slotE + 2, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 2,
+        Or.inl (hsl3 _ (by omega) (by omega))⟩
 
 /-- **`pcs_statement`, placed**: the statement of `k` claims' hashes, `1 ≤ k ≤ PCS_MAX_CLAIMS`,
 each `40` bytes, their lanes at `g^hlE` in claim order and the statement's three cells at

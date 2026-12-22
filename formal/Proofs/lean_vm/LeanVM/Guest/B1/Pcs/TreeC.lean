@@ -91,7 +91,8 @@ theorem eqtreeS_eq (b : ℕ) {t : ℕ} (ht : 1 ≤ t) : eqtreeS b t = b + eqtree
   unfold eqtreeS eqtreeOff
   omega
 
-theorem eqtreeOff_succ {t : ℕ} (ht : 1 ≤ t) : eqtreeOff (t + 1) = eqtreeOff t + (3 + 3 * 2 ^ t) := by
+theorem eqtreeOff_succ {t : ℕ} (ht : 1 ≤ t) :
+    eqtreeOff (t + 1) = eqtreeOff t + (3 + 3 * 2 ^ t) := by
   have h2 : 2 ^ 1 ≤ 2 ^ t := Nat.pow_le_pow_right (by decide) ht
   unfold eqtreeOff
   rw [pow_succ]
@@ -211,7 +212,8 @@ theorem pt_body_complete {κ : ℕ} (hκ : 3 ≤ κ) {rd : Reader} (hlow : LowDe
       (ptBody base folds) False (· = [r0, r1, r2]) := by
   set σ := ptVal rd folds queries alphas tabs eqs nq jc jw as cap leaves reached r r0 r1 r2
     with hσ
-  have H : ∀ j, j < 16 → σ (.n j) = (ptHeadVals rd folds queries alphas tabs eqs nq jc jw).getD j 0 :=
+  have H :
+      ∀ j, j < 16 → σ (.n j) = (ptHeadVals rd folds queries alphas tabs eqs nq jc jw).getD j 0 :=
     fun j hj ↦ ptVal_head hf hj
   have T : ∀ j, j < 9 → σ (.n (ptCap folds + j)) =
       (ptTailVals folds eqs cap leaves reached r r0 r1 r2).getD j 0 := fun j hj ↦ ptVal_tail hj

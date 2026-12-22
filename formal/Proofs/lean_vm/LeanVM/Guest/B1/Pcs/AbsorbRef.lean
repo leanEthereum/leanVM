@@ -240,7 +240,8 @@ def abRef (loop : FnId) (R : Reader → List E → List E → Prop) : Func AbNam
   body := [.range (.v .pg) (.v .y) (.v .t1) (.v .t2) (.const (word (2 ^ pcsMaxBlockPairs) 0))] ++
     zeroLoads (.v .chain) ++
     [.ifNz (.add abOne (.v .pg)) [] [.call loop R [abOne, .v .pg, .v .msg, .v .chain] []]]
-  rets := [.mul (.v .chain) ((Tm.v .pg).powC keccakState), .mul (.v .msg) ((Tm.v .pg).powC pairCells)]
+  rets := [.mul (.v .chain) ((Tm.v .pg).powC keccakState),
+      .mul (.v .msg) ((Tm.v .pg).powC pairCells)]
 
 /-- The words `pcs_absorb`'s range check of `pairs_g` reads. -/
 def AbsorbRange (rd : Reader) (pg : E) : Prop :=
@@ -325,7 +326,8 @@ theorem PairsAt.out {msg chain : E} (hz : RecAt rd chain zeroRec) :
 
 /-- **The honest pairs**: `17 p` cells with zero top limbs at `msg` and a record chain whose record
 `j` holds the state after the first `2 j` blocks, for every `j ≤ p`. -/
-theorem pairsAt_of_states {msg chain : E} {p : ℕ} {cells : List E} (hl : cells.length = pairCells * p)
+theorem pairsAt_of_states {msg chain : E} {p : ℕ} {cells : List E}
+    (hl : cells.length = pairCells * p)
     (hrd : ReadsAt rd msg cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
     (hS : ∀ j ≤ p, RecState rd (chain * gen ^ (keccakState * j))
       (absorbChunks (2 * j) zeroState (cellsBytes cells))) : PairsAt rd msg chain p := by

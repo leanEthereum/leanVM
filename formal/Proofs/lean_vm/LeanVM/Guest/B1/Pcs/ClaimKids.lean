@@ -149,7 +149,8 @@ theorem lane_words_le {v : ℕ}
 /-- **`pcs_odd_value`'s frame and `pcs_element`'s within its leaf's bound.** -/
 theorem odd_words_le {v : ℕ}
     (hv : (Shp.leaf fn_idx% «pcs_odd_value» []).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element» ≤ v := by
+    LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
+        LeanVM.Guest.B2C.fs fn_idx% «pcs_element» ≤ v := by
   have h := claimLeafWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v', hv', hle⟩ := LeafWords.le (List.all_eq_true.mp h _

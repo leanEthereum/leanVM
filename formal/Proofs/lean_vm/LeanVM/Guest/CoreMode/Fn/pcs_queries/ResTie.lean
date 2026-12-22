@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_queries.ResTie
 
-  The loop's tie family and the count family, sound (`tieFam_holds`, `countFam_holds`).
+  The loop's tie family, the count family and the last query's, sound (`tieFam_holds`, `countFam_holds`,
+  `lastFam_holds`).
 -/
 
 module
@@ -17,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
 /-!
 # The own families on a valuation
 
-`tieFam`'s residual holds where a tie other than the first's has `xi = g^j`, `0 < j` (`htied`). `countFam`'s holds where the count is `g^n` and the last query's word `g^(n - 1)`.
+`tieFam`'s residual holds where a tie other than the first's has `xi = g^j`, `0 < j` (`htied`). `countFam`'s holds where the count is `g^n` and the last query's word `g^(n - 1)`. `lastFam`'s holds where the count is `g^n` and its product with the constant `g^(n - 1)`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
@@ -65,7 +66,8 @@ private theorem rep_val {σ : Val} {v k : ℕ} (hv : σ (.n v) = gen ^ k) (hk : 
       Value.gen_pow_eq_ofK]
   rw [h, rep_of hk]
 
-/-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`, `1 ≤ n < 512`. -/
+/-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`,
+`1 ≤ n < countCap`. -/
 theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)
     (hng : σ (.n ng) = gen ^ n) (hnl : σ (.n nl) = gen ^ (n - 1)) {x : CRes} (hx : countFam ng nl x = true) :
     x.Holds σ := by
@@ -87,8 +89,41 @@ theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : 
         rw [show vw σ nl = σ (.n nl) from rfl, hnl, ← Value.gen_pow_eq_ofK countOff, ← pow_add,
           ← Value.gen_pow_eq_ofK (n + 1), show n - 1 + countOff = n + 1 by unfold countOff; omega]
       rw [h, rep_of (by omega)]
+    · rename_i a b
+      simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq] at hr
+      obtain ⟨⟨rfl, hb⟩, hbE⟩ := hr
+      unfold countCap at hb
+      exact ⟨n - 1, b, rep_val hnl (by omega), rep_const hbE, by omega⟩
     · cases hr
   unfold countFam at hx
+  split at hx
+  · exact fun _ ↦ hres _ hx
+  · exact hres _ hx
+
+/-- **`lastFam`'s residual holds** where the count is `g^n`, `1 ≤ n < 512`, and its product with the constant is
+`g^(n - 1)`. -/
+theorem lastFam_holds {ng ci : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)
+    (hng : σ (.n ng) = gen ^ n) (hmul : σ (.n ng) * σ (.n ci) = gen ^ (n - 1)) {x : CRes}
+    (hx : lastFam ng ci x = true) : x.Holds σ := by
+  have hE : 1024 < capE := by decide
+  have hres : ∀ r : CRes, lastRes ng ci r = true → r.Holds σ := by
+    intro r hr
+    unfold lastRes at hr
+    split at hr
+    · rename_i a b
+      simp only [Bool.and_eq_true, CCell.eqK_iff] at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      have ha : (idxC (.mono ⟨[(ng, 1), (ci, 1)], lastOff⟩)).valW (vw σ) = ofK (addressOfIndex n) := by
+        simp only [idxC, CCell.valW, prodW, pow_one, mul_one]
+        rw [show vw σ ng * vw σ ci = gen ^ (n - 1) from hmul, ← Value.gen_pow_eq_ofK lastOff, ← pow_add,
+          ← Value.gen_pow_eq_ofK n, show n - 1 + lastOff = n by unfold lastOff; omega]
+      have hb : (idxC (.mono ⟨[(ng, 1)], lastOff⟩)).valW (vw σ) = ofK (addressOfIndex (n + 1)) := by
+        simp only [idxC, CCell.valW, prodW, pow_one, mul_one]
+        rw [show vw σ ng = σ (.n ng) from rfl, hng, ← Value.gen_pow_eq_ofK lastOff, ← pow_add,
+          ← Value.gen_pow_eq_ofK (n + 1), show n + lastOff = n + 1 by unfold lastOff; omega]
+      exact ⟨n, n + 1, by rw [ha, rep_of (by omega)], by rw [hb, rep_of (by omega)], by omega⟩
+    · cases hr
+  unfold lastFam at hx
   split at hx
   · exact fun _ ↦ hres _ hx
   · exact hres _ hx

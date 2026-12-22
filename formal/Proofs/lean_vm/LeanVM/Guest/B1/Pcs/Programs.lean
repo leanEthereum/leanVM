@@ -99,8 +99,8 @@ abbrev runPcs {α : Type} (p : VerifierProgram α) (st : LeanPcs.TypedState) :
 `xs` and the phases of openings `os`, the commitments read so far being `roots`, and returns `a`,
 leaving a sponge the guest carries as `s'` and the commitments `roots'`, on any rest of the stream
 and of the phases. -/
-def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (os : List (List LeanPcs.Opening))
-    (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α) (s' : Fs)
+def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E)
+    (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α) (s' : Fs)
     (roots' : List (Digest320 × ℕ × ℕ × ℕ)) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (orest : List (List LeanPcs.Opening)),
     ∃ sp' : Sponge, s'.Carries sp' ∧
@@ -151,7 +151,8 @@ theorem OpenRun.verify {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} 
     LeanPcs.verify (claimBytes ⟨n, 1⟩ commitment claim) (proofOfRead n commitment.root xs os) =
       true := by
   obtain ⟨epsilon, opened, s', roots', hrun, hacc⟩ := h.runs
-  obtain ⟨sp', -, hr⟩ := hrun ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, [], none⟩
+  obtain ⟨sp', -, hr⟩ :=
+      hrun ⟨claimSeedWith (M := Id) keccakF1600 ⟨n, 1⟩ commitment claim, [], none⟩
     ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil] at hr
   exact verify_proofOfRead h.h16 h.h32 hr hacc h.agrees

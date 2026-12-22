@@ -78,7 +78,8 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       whirLevelsOpen logN laneFolds (index + 1) rest s
 
 /-- `verifyWhir` up to its terminal: the batching challenge `ε`, and what the levels leave. -/
-def whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) : VerifierProgram (E × OpenEnd) := do
+def whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
+    VerifierProgram (E × OpenEnd) := do
   let epsilon ← VerifierProgram.sampleChallenge
   let opened ← whirLevelsOpen n ((levels.head?.map (·.whir.fold)).getD 0) 0 levels
     ⟨value + epsilon * oodValue, [], []⟩

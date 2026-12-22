@@ -37,8 +37,8 @@ The converse of `Final.lean`, at the relation.
   the final polynomial at the cursor and at its buffer with its scaled copy, the query nonce and
   its grind passing, the closing challenges after the level's in `pt`, and the relations of
   `pcs_fold_rounds`, `level_positions`, `pcs_tree`, `final_folds` and `pcs_closing` at these words,
-  whose converses are their packages', `pcs_final` returns the closing claim and the polynomial
-  at the closing challenges.
+  whose converses those functions' modules prove, `pcs_final` returns the closing claim and the
+  polynomial at the closing challenges.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

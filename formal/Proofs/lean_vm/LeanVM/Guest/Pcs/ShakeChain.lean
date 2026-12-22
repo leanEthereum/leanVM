@@ -64,8 +64,9 @@ theorem shake256_320_append (pre data : Bytes) (n : ℕ) (h : pre.length = rate 
 
 /-- **A chain of `KECCAK`s over cells that hold the padded message computes SHAKE256-320.** The
 message `data` is absorbed after `pre`, whole blocks the chain's first block continues (the zero
-state for `pre = []`); the chain is `chain_absorb`'s, `data.length / 136 + 1` blocks over cells whose
-bytes are `shakePadBytes data`. The digest of its last output is SHAKE256-320 of `pre ++ data`. -/
+state for `pre = []`); the chain is `chain_absorb`'s, `data.length / 136 + 1` blocks over cells
+whose bytes are `shakePadBytes data`. The digest of its last output is SHAKE256-320 of
+`pre ++ data`. -/
 theorem shake_chain {cells : List E} {pre data : Bytes} {n : ℕ} {O : ℕ → KeccakState}
     (hpre : pre.length = rate * n)
     (hcells : (cellsBytes cells).take (rate * (data.length / rate + 1)) = shakePadBytes data)

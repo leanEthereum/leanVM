@@ -334,7 +334,8 @@ theorem runWithHash_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
         openWithHash (m := Id) H root height width row ps s.proof = some (openings, rest) ∧
         runWithHash (m := Id) H F (k (openings.map (·.leaf)))
           { s with proof := rest,
-                   read := { s.read with openings := s.read.openings ++ [openings] } } = some r := by
+                   read := { s.read with openings := s.read.openings ++
+                       [openings] } } = some r := by
   simp only [runWithHash]
   rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩
   · simp [pure]

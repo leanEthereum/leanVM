@@ -211,7 +211,8 @@ theorem shRunCell_sib (k : ℕ) {levels r j : ℕ} (hr : r < levels) (hj : j < 3
   have e2 : (20 * r + 13 + j) % 20 = 13 + j := by omega
   unfold shRunCell
   simp only [e1, e2]
-  rw [ite_eq_left hr, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (Or.inl (by omega)),
+  rw [ite_eq_left hr, ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_left (Or.inl (by omega)),
     Nat.add_sub_cancel_left]
 
 theorem getElem_shRun (k levels : ℕ) {i : ℕ} (hi : i < (shRun k levels).length) :

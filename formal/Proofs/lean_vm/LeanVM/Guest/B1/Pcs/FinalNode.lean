@@ -163,7 +163,8 @@ theorem finalNode_placedT {n : ℕ} (openings : List LeanPcs.Opening)
   generalize flatCalls finalFlat σ = cs at hK hkv hnames htaken hcalls
   match cs, hnames, htaken with
   | [c0, c1, c2, c3, c4, c5, c6, c7], hnames, htaken =>
-  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true, List.replicate] at hnames htaken
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true,
+      List.replicate] at hnames htaken
   obtain ⟨n0, n1, n2, n3, n4, n5, n6, n7⟩ := hnames
   obtain ⟨t0, t1, t2, t3, t4, t5, t6, t7⟩ := htaken
   match ks, hkv, hK with

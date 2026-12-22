@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_queries.Sound
 
-  `pcs_queries`' own families and semantic contracts, sound (`CoreMode/FnReg.lean`), from the level at the honest
-  instances (`PqQAll`), and its caller `pcs_tree`'s obligations.
+  `pcs_queries`' own families, exponent facts and semantic contracts, sound (`CoreMode/FnReg.lean`), from the level
+  at the honest instances (`PqQAll`), and its caller `pcs_tree`'s obligations.
 -/
 
 module
@@ -58,7 +58,8 @@ theorem sems_leaf : ∀ base ≤ 1, FnReg.semOf (pqLeafName base) = none := by
   decide +kernel
 
 /-- **Its families**: under a tie other than the first's, a loop's counter is past `1` (`pq_tied`); the count of a
-level's queries and the last query's word, in a loop and in the function (`pq_loop_count`, `pq_main_count`). -/
+level's queries and the last query's word, in a loop and in the function (`pq_loop_count`, `pq_main_count`); the
+last query's bound below the count's, in the function (`pq_main_last`). -/
 theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   rcases List.mem_append.mp hc with hc | hc
@@ -80,7 +81,34 @@ theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
     change I.t = .node p.1 σ bufs kids at ht
     rw [hm] at ht
     obtain ⟨n, hn1, hn, hN, hnl⟩ := pq_main_count hr hI (hQ hr I hI) hb hw1 hw4 ht
-    exact countFam_holds hn1 hn hN hnl hx
+    change (countFam pqmN.idx pqmNLast.idx x || lastFam pqmN.idx (pqmT + 7) x) = true at hx
+    rcases Bool.or_eq_true_iff.mp hx with hx | hx
+    · exact countFam_holds hn1 hn hN hnl hx
+    · exact lastFam_holds hn1 hn hN ((pq_main_last hr hI hb hw1 hw4 ht).symm.trans hnl) hx
+
+/-- Its loops are its rows'. -/
+theorem loops_eq : loops = rows.map (·.2.1) := by
+  decide +kernel
+
+/-- **Its exponent facts**: at a loop's honest instance the last query's word is `g^(n - 1)`, `n < 512`
+(`pq_loop_count`, `pqQ_honest`). -/
+theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
+  intro c hc r hr J hJ σ bufs kids ht fn hf v hv
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hc
+  rw [loops_eq] at hk
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hk
+  obtain ⟨hb, hw1, hw4, -, hl⟩ := rows_spec p hp
+  obtain ⟨-, fl, hfl, hpl, -⟩ := pcsQueries_shape hb hw1 hw4
+  change J.t = .node p.2.1 σ bufs kids at ht
+  change coreProgram.find? p.2.1 = some fn at hf
+  rw [hl] at ht hf
+  obtain rfl : fn = fl := Option.some.inj (hf.symm.trans hfl)
+  change fn.params[4]? = some v at hv
+  rw [hpl] at hv
+  obtain rfl : pqNLast = v := Option.some.inj hv
+  obtain ⟨n, -, hn, -, hnl⟩ := pq_loop_count (pqQ_honest hr J hJ) hb hw1 hw4 ht
+  show ∃ e < 512, σ pqNLast = gen ^ e
+  exact ⟨n - 1, by omega, hnl⟩
 
 /-- `pcs_tree`'s specialisations are its template's. -/
 theorem treeFns_eq : treeFns = pcsTreeNames.map (·.1) := rfl

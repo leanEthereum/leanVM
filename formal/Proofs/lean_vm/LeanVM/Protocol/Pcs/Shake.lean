@@ -499,7 +499,8 @@ to its first five lanes. -/
 theorem shake256_320With_eq_absorbChunksWith [LawfulMonad M] (data : Bytes) :
     shake256_320With π data =
       digest320Of <$>
-        absorbChunksWith π (data.length / rate + 1) (Vector.replicate 25 0) (shakePadBytes data) := by
+        absorbChunksWith π (data.length / rate + 1) (Vector.replicate 25 0)
+            (shakePadBytes data) := by
   rw [shake256_320With, shakeAbsorbWith_eq_absorbPadWith,
     absorbPadWith_eq_absorbChunksWith π _ _ _ _ (Nat.mul_div_le _ _), map_eq_pure_bind]
   rfl
@@ -547,7 +548,8 @@ theorem shake256_320With_words [LawfulMonad M] (words : List UInt64)
     (h : words.length % 17 ≠ 16) :
     shake256_320With π (words.flatMap wordBytes) =
       digest320Of <$>
-        absorbLanesWith π (words.length / 17 + 1) (Vector.replicate 25 0) (shakePadLanes words) := by
+        absorbLanesWith π (words.length / 17 + 1) (Vector.replicate 25 0)
+            (shakePadLanes words) := by
   rw [shake256_320With_eq_absorbChunksWith, shakePadBytes_flatMap_wordBytes _ h,
     absorbChunksWith_flatMap_wordBytes, length_flatMap_wordBytes, show rate = 8 * 17 from rfl,
     Nat.mul_div_mul_left _ _ (by norm_num)]

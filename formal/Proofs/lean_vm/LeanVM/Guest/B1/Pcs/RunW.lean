@@ -39,7 +39,8 @@ def RunsW {α : Type} (P : Sponge → Prop) (p : VerifierProgram α) (xs : List 
     (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α)
     (Q : Sponge → Prop) (roots' : List (Digest320 × ℕ × ℕ × ℕ)) : Prop :=
   ∀ sp, P sp → ∀ (rest : List E) (orest : List (List LeanPcs.Opening)),
-    ∃ sp', Q sp' ∧ runPcs p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
+    ∃ sp', Q sp' ∧ runPcs p ⟨sp, xs ++ rest, os ++ orest, roots⟩ =
+        some (a, ⟨sp', rest, orest, roots'⟩)
 
 theorem RunsW.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {P Q T : Sponge → Prop} {xs ys : List E} {os1 os2 : List (List LeanPcs.Opening)}

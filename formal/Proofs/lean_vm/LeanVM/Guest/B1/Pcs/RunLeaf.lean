@@ -139,7 +139,8 @@ theorem popsOf_of_wits (rd : Reader) (σ : Val) {ss : List Stmt}
   induction as with
   | nil => rfl
   | cons a as ih =>
-    rw [List.flatMap_cons, List.flatMap_cons, List.map_append, pops_of_atomWit rd σ (h' a (by simp)),
+    rw [List.flatMap_cons, List.flatMap_cons, List.map_append,
+        pops_of_atomWit rd σ (h' a (by simp)),
       ih fun b hb ↦ h' b (by simp [hb])]
 
 /-- The loads of a block: pointer and offset. -/

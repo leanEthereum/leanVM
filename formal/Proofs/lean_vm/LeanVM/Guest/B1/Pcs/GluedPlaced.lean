@@ -145,7 +145,7 @@ noncomputable abbrev gluedKids (m Q : ℕ) (Lin : Layout) (b queriesE ptsE pts1E
 /-! ## The shape and the words -/
 
 /-- **`pcs_glued`'s callees as leaves**, at a level of `m + 6` variables and `Q` queries: what
-`Budget.gluedShp` lists, by this package's lists of names. -/
+`Budget.gluedShp` lists, by this module's lists of names. -/
 def gluedKidShps (m Q : ℕ) : List Shp :=
   [.leaf (vanishInvsNames.getD m 0) [],
     .leaf fn_idx% «pcs_basis_row» [(4, m + 6)],
@@ -195,9 +195,9 @@ theorem zeroOf_bit (a : E) : zeroOf a = 0 ∨ zeroOf a = 1 := by
   · exact Or.inl rfl
 
 /-- **A callee complete placed, by a tree that is its leaf in the caller's shape.** -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId}
-    {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
-    (h : CompleteAtDTB fs cert κ f Lin args Out T B) (es : List (ℕ × ℕ))
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
+    {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop}
+    {B : ℕ} (h : CompleteAtDTB fs cert κ f Lin args Out T B) (es : List (ℕ × ℕ))
     (ha : ∀ q ∈ es, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
     CompleteAtDTBR fs cert κ f Lin args Out (fun _ ↦ (Shp.leaf f es).Holds coreProgram) B :=
   h.toR.monoNV fun _ _ _ hn hv _ ↦ by

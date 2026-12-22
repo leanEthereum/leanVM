@@ -44,7 +44,8 @@ def HoldsBytes (cells : List E) (data : Bytes) : Prop :=
 
 /-- Cells after cells, each holding a message whole, hold the two messages. -/
 theorem HoldsBytes.append {c1 c2 : List E} {d1 d2 : Bytes} (h1 : cellsBytes c1 = d1)
-    (h2 : HoldsBytes c2 d2) (hl : d2.length ≤ 16 * c2.length) : HoldsBytes (c1 ++ c2) (d1 ++ d2) := by
+    (h2 : HoldsBytes c2 d2) (hl : d2.length ≤ 16 * c2.length) :
+    HoldsBytes (c1 ++ c2) (d1 ++ d2) := by
   have e : 16 * (c1 ++ c2).length - (d1 ++ d2).length = 16 * c2.length - d2.length := by
     rw [List.length_append, List.length_append, ← h1, length_cellsBytes]
     omega

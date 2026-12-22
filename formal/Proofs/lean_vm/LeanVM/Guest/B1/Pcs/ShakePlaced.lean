@@ -394,7 +394,8 @@ theorem shakeLevels_placedF {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
     (hLo _ (List.mem_singleton_self _)) (ofK_isInK _)
   refine ⟨shakeVal k levels (ofK (addressOfIndex nodeE))
       (ofK (addressOfIndex (fp + B2C.cert f (.n 1)))) d sibs, ?_, ?_,
-    shakeLevelsA_honest hlen (hLi (nodeE, digestOdd d) hnode) hF, fun a ha q hq ↦ ?_, fun a ha q hq ↦ ?_,
+    shakeLevelsA_honest hlen (hLi (nodeE, digestOdd d) hnode) hF, fun a ha q hq ↦ ?_,
+        fun a ha q hq ↦ ?_,
     popsOf_shakeVal hlen, fun a ha ↦ ?_⟩
   · rw [hpar]
     show [shakeVal k levels _ _ d sibs (.n 0)] = _

@@ -160,7 +160,8 @@ theorem levelStep_runs (logN index : ℕ) (level : Level) (next : Whir.Level) (w
         F3.squeeze.1 mu (oodPt ⟨S', []⟩ x0 x1 mu).1 y0 qs (powers F3.squeeze.1 qs.length)
         (levelBatched index as (phase.map (·.leaf)) F3.squeeze.1 qs.length))
       F3.squeeze.2
-      (R ++ [(rootOfScalars (x0, x1), (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
+      (R ++ [(rootOfScalars (x0, x1),
+          (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
   subst hmu
   have hf := foldRounds_runsTo (foldRun_claim hfold ws.claim) R
   rw [hrounds] at hf

@@ -374,7 +374,8 @@ theorem Shp.weight_leL (hchk : Checked P false cert ω) :
       · rw [hs, hss] at h; cases h
       · rw [hs, hss, Option.some.injEq] at h
         obtain ⟨Ws, hlen, hsum, hW⟩ := Shp.weight_leL hchk ss hss
-        refine ⟨a :: Ws, by simp [hlen], by simp [hsum, h], fun i hT hWi rd t args rets hv hb hTi ↦ ?_⟩
+        refine ⟨a :: Ws, by simp [hlen], by simp [hsum, h],
+            fun i hT hWi rd t args rets hv hb hTi ↦ ?_⟩
         cases i with
         | zero =>
           simp only [Shp.HoldsL, List.getElem_cons_zero] at hTi ⊢

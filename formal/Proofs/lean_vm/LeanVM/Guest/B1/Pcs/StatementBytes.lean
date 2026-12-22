@@ -88,7 +88,8 @@ theorem limb2_pairCell (ls : List UInt64) (j : ℕ) : (pairCell ls j).limb 2 = 0
 
 /-- A cell of two lanes holds their bytes. -/
 theorem cellBytes_pairCell (ls : List UInt64) (j : ℕ) :
-    cellBytes (pairCell ls j) = wordBytes (ls.getD (2 * j) 0) ++ wordBytes (ls.getD (2 * j + 1) 0) :=
+    cellBytes (pairCell ls j) = wordBytes (ls.getD (2 * j) 0) ++
+        wordBytes (ls.getD (2 * j + 1) 0) :=
   rfl
 
 /-- The bytes of the first `m` pair cells are those of the first `2 m` lanes. -/
@@ -98,7 +99,8 @@ theorem cellsBytes_pairCells (ls : List UInt64) (m : ℕ) :
   induction m with
   | zero => rfl
   | succ m ih =>
-    rw [List.range_succ, List.map_append, cellsBytes_append, ih, show 2 * (m + 1) = 2 * m + 1 + 1 by ring,
+    rw [List.range_succ, List.map_append, cellsBytes_append, ih,
+      show 2 * (m + 1) = 2 * m + 1 + 1 by ring,
       List.range_succ, List.range_succ, List.map_append, List.map_append, List.flatMap_append,
       List.flatMap_append]
     simp only [List.map_cons, List.map_nil, cellsBytes_cons, cellsBytes_nil, List.append_nil,
@@ -175,7 +177,8 @@ theorem cellsOfBytes_lanes (w0 w1 w2 w3 w4 w5 : UInt64) :
   have hd : ∀ i, ([w0, w1, w2, w3, w4, w5].flatMap wordBytes).drop (16 * i) =
       ([w0, w1, w2, w3, w4, w5].drop (2 * i)).flatMap wordBytes := fun i => by
     rw [show 16 * i = 8 * (2 * i) by ring, drop_flatMap_wordBytes]
-  simp only [LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ, List.range_zero, List.nil_append,
+  simp only [LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ, List.range_zero,
+      List.nil_append,
     List.map_append, List.map_cons, List.map_nil, LeanVM.Guest.Prover.cellOfBytes, hd,
     littleEndianLane_flatMap_wordBytes]
   rfl

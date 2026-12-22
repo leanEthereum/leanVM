@@ -130,7 +130,8 @@ def h40Words (tag x : Bytes) : List UInt64 :=
 /-- **A tagged hash is the bytes of its five words.** -/
 theorem h40_words (tag x : Bytes) (htag : tag.length ≤ 32) (hx : (33 + x.length) % rate ≠ 0) :
     h40 tag x = (h40Words tag x).flatMap wordBytes := by
-  rw [h40_eq_shared tag x htag hx, digestBytes_digestOf, digestBytes_digestOf, take_flatMap_wordBytes,
+  rw [h40_eq_shared tag x htag hx, digestBytes_digestOf, digestBytes_digestOf,
+      take_flatMap_wordBytes,
     h40Words]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
 
@@ -249,7 +250,8 @@ theorem claimSeedWith_id (F : KeccakState → Id KeccakState) (shape : Shape)
           (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[1],
           (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[2],
           (Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[3]]
-        #v[(Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[4], 0, 0, 0]) := rfl
+        #v[(Id.run (shake256_320With (M := Id) F (claimBytes shape commitment claim)))[4],
+            0, 0, 0]) := rfl
 
 /-- **The seed of an opening over Keccak-f[1600]**: the permutation of the stock seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/

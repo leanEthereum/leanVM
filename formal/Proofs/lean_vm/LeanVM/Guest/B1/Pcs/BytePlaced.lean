@@ -56,8 +56,9 @@ open LeanVM.Prover.Exec (wordNat)
 
 /-- **The window table of a memory that holds the exponent table**, at
 `g_squares · g^WIN_TAB_AT`. -/
-theorem winTabs_of_memL {rd : Reader} {sqE : ℕ} {Lin : Main.Layout} (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hm : MemL rd Lin) : WinTabs rd (ptr sqE * gen ^ winTabAt) := by
+theorem winTabs_of_memL {rd : Reader} {sqE : ℕ} {Lin : Main.Layout}
+    (hsq : (sqE, expTabAllWords) ∈ Lin) (hm : MemL rd Lin) :
+    WinTabs rd (ptr sqE * gen ^ winTabAt) := by
   have hall : ∀ o < lit% expTabN, LoadHolds rd (ptr sqE) o (expTabWord o) := fun o ho ↦ by
     have h := hm _ hsq o (by rw [length_expTabAllWords]; exact ho)
     rw [← List.getD_eq_getElem _ (0 : E), expTabAllWords_getD, ite_pos' ho] at h
@@ -442,7 +443,8 @@ theorem pcs_element_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTa
   refine byteWin_low hl ht hc5 ?_
   refine byteWin_low hl ht hc6 ?_
   refine byteWin_low hl ht hc7 ?_
-  exact (element_sums ha0 ha1 ha2 ha3 ha4 ha5 ha6 ha7 hb0 hb1 hb2 hb3 hb4 hb5 hb6 hb7 hc0 hc1 hc2 hc3
+  exact (element_sums ha0 ha1 ha2 ha3 ha4 ha5 ha6 ha7 hb0 hb1 hb2 hb3 hb4 hb5 hb6 hb7
+      hc0 hc1 hc2 hc3
     hc4 hc5 hc6 hc7 x _).mpr ⟨hx, rfl⟩
 
 /-- **`pcs_element`, placed**: on a layout that holds the exponent table, the call is complete

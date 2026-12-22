@@ -16,12 +16,12 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `pcs_glued`, placed at its shape
 
-`pcs_glued_placedMQ` gives a node of this package's leaves within `gluedWords`, the sum of the
+`pcs_glued_placedMQ` gives a node of `gluedKidShps`' leaves within `gluedWords`, the sum of the
 function's frame, its buffers and its callees' words, at a count `m + 6` of variables and `Q`
 queries. Here it is put at level `i` of an opening of `2^n` words, in the form `PlacedAt`:
 
-* `gluedShp_eq`: `Budget.gluedShp n i` is that node, the count's arms the lists of names this
-  package dispatches on;
+* `gluedShp_eq`: `Budget.gluedShp n i` is that node, the count's arms the lists of names
+  `pcs_glued`'s dispatches enter;
 * `gluedOk_all`: the kernel checks, at every level before the final one of every size, that each
   leaf and loop under `pcs_glued` has a words bound and that `gluedWords` is at most the shape's
   (`gluedOkG`, at the certificates by index);
@@ -48,7 +48,7 @@ theorem residualArms_eq : pcsResidualArms = lrNames := by decide
 
 theorem slowArms_eq : pcsSlowArms = slowNames := by decide
 
-/-- **`gluedShp n i` is the node of this package's leaves**, at a level that leaves `m + 6`
+/-- **`gluedShp n i` is the node of `gluedKidShps`' leaves**, at a level that leaves `m + 6`
 variables. -/
 theorem gluedShp_eq {n i m : ℕ} (hm : levelVars n i = m + 6) :
     gluedShp n i = .node fn_idx% «pcs_glued» (3 * guest_const% PCS_MU_CAP + 1)

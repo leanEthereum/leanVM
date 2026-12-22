@@ -529,7 +529,8 @@ theorem fBuf_fit {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (
 
 /-! ### Runs of the buffer -/
 
-theorem fBuf_pos {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) : InRun (fBufL H n loop fp p2) (fQE fp, finalPosW H n) :=
+theorem fBuf_pos {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) :
+    InRun (fBufL H n loop fp p2) (fQE fp, finalPosW H n) :=
   ⟨_, _, 0, m2, rfl, fun j hj ↦ by
     rw [Nat.zero_add]
     exact (levelQueriesW_pos _ _ _ _ hj).trans (List.getElem?_eq_getElem hj)⟩

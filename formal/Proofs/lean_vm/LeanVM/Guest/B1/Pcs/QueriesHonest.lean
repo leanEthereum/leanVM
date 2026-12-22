@@ -215,8 +215,8 @@ structure PathIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Pro
       (digestOdd ((X.path j).nodes.getD (qw * X.w) default)) ∧
     SubRun L (A.flagsE + capIdx X.w (X.path j).leafIndex) [1]
 
-theorem PathIn.mono {L L' : Main.Layout} {X : Lvl} {A : Adr} {P : Pos} {j : ℕ} (h : PathIn L X A P j)
-    (hL : ∀ q ∈ L, q ∈ L') : PathIn L' X A P j :=
+theorem PathIn.mono {L L' : Main.Layout} {X : Lvl} {A : Adr} {P : Pos} {j : ℕ}
+    (h : PathIn L X A P j) (hL : ∀ q ∈ L, q ∈ L') : PathIn L' X A P j :=
   ⟨hL _ h.tabs, fun k hk ↦ (h.wins k hk).mono hL, fun k hk ↦ (h.leaf k hk).mono hL,
     fun k hk ↦ (h.tail k hk).mono hL, h.first.mono hL, fun k hk v hv ↦ (h.ptrs k hk v hv).mono hL,
     fun k hk v hv ↦ (h.runs k hk v hv).mono hL,
@@ -255,7 +255,8 @@ def Lvl.popsFrom (X : Lvl) (j : ℕ) : List Pop :=
     iterPops (decide (X.i = 0)) (X.slots.getD k 0) (X.path k)
 
 theorem Lvl.popsFrom_succ (X : Lvl) {j : ℕ} (hj : j < X.ws.length) :
-    X.popsFrom j = iterPops (decide (X.i = 0)) (X.slots.getD j 0) (X.path j) ++ X.popsFrom (j + 1) := by
+    X.popsFrom j = iterPops (decide (X.i = 0)) (X.slots.getD j 0) (X.path j) ++
+        X.popsFrom (j + 1) := by
   unfold Lvl.popsFrom
   rw [show X.ws.length - j = (X.ws.length - (j + 1)) + 1 by omega, List.range'_succ,
     List.flatMap_cons]

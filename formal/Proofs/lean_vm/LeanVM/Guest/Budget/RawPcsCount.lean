@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.Budget.RawPcsCount
 
-  `main`'s raw leanPCS statements' loop (`main_loop5`): its trees' instructions and its words, linear in the statements and their claims.
+  `main`'s raw leanPCS statements' loop (`main_loop5`): its trees' instructions and its words,
+  linear in the statements and their claims.
 -/
 
 module
@@ -17,15 +18,21 @@ import Mathlib.Tactic.Ring
 /-!
 # The raw leanPCS statements' loop's instructions and words
 
-* `lp_weight_le`: the iterations of `main_loop5` from statement `j` (`LpFrom`) weigh at most its frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
-* `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`lpA0`), each statement's frame and `verify_lean_pcs_statement`'s bound `Bp j`; `lpB_le_lin`: with `Bp j = a + s · cnt j`, at most `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`;
-* `RawPData.opened_eq`: the claims of the first `n` raw statements together, `Σ cnt` for `cnt j` the claims of statement `j`, are the chain's exponent `opened n` less `opened 0`.
+* `lp_weight_le`: the iterations of `main_loop5` from statement `j` (`LpFrom`) weigh at most its
+  frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with
+  `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
+* `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`lpA0`), each statement's
+  frame and `verify_lean_pcs_statement`'s bound `Bp j`; `lpB_le_lin`: with `Bp j = a + s · cnt j`,
+  at most `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`;
+* `RawPData.opened_eq`: the claims of the first `n` raw statements together, `Σ cnt` for `cnt j` the
+  claims of statement `j`, are the chain's exponent `opened n` less `opened 0`.
 -/
 
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
-open LeanVM.Guest.B1.Main (LpFrom lpCallList lpTs lpEvs lp_walk lp_idx lp_calls lpB lpA0 loopChainB loopChain_le RawPData)
+open LeanVM.Guest.B1.Main
+    (LpFrom lpCallList lpTs lpEvs lp_walk lp_idx lp_calls lpB lpA0 loopChainB loopChain_le RawPData)
 
 @[expose] public section
 
@@ -40,17 +47,20 @@ theorem iterSum_affine (a s : ℕ) (cnt : ℕ → ℕ) : ∀ m j,
     ring
 
 /-- The sum over one more iteration, the last one split off. -/
-theorem iterSum_succ_last (B : ℕ → ℕ) (c m : ℕ) : iterSum B c (m + 1) = iterSum B c m + B (c + m) := by
+theorem iterSum_succ_last (B : ℕ → ℕ) (c m : ℕ) :
+    iterSum B c (m + 1) = iterSum B c m + B (c + m) := by
   simp [iterSum, List.range_succ]
 
 /-- The sum over the iterations from `c` as a sum over a range. -/
-theorem iterSum_eq_sum_range (B : ℕ → ℕ) (c : ℕ) : ∀ m, iterSum B c m = ∑ i ∈ Finset.range m, B (c + i)
+theorem iterSum_eq_sum_range (B : ℕ → ℕ) (c : ℕ) :
+    ∀ m, iterSum B c m = ∑ i ∈ Finset.range m, B (c + i)
   | 0 => by simp [iterSum]
   | m + 1 => by rw [Finset.sum_range_succ, iterSum_succ_last, iterSum_eq_sum_range B c m]
 
-/-- **The claims of the first `n` raw statements together** are the chain's exponent `opened n` less `opened 0`. -/
-theorem _root_.LeanVM.Guest.B1.Main.RawPData.opened_eq {nrp P nrx nrs cv tb op sq : ℕ} {Lin : B1.Main.Layout}
-    (D : RawPData nrp P nrx nrs cv tb op sq Lin) : ∀ n ≤ nrp,
+/-- **The claims of the first `n` raw statements together** are the chain's exponent `opened n` less
+`opened 0`. -/
+theorem _root_.LeanVM.Guest.B1.Main.RawPData.opened_eq {nrp P nrx nrs cv tb op sq : ℕ}
+    {Lin : B1.Main.Layout} (D : RawPData nrp P nrx nrs cv tb op sq Lin) : ∀ n ≤ nrp,
     D.opened n = D.opened 0 + iterSum (fun j => (D.wj j).length) 0 n := by
   intro n
   induction n with
@@ -61,7 +71,8 @@ theorem _root_.LeanVM.Guest.B1.Main.RawPData.opened_eq {nrp P nrx nrs cv tb op s
 
 /-! ## Instructions -/
 
-/-- **The raw leanPCS statements' loop's instructions**: the iterations from statement `j` weigh at most `main_loop5`'s frame and `verify_lean_pcs_statement`'s bound `V i` each. -/
+/-- **The raw leanPCS statements' loop's instructions**: the iterations from statement `j` weigh at
+most `main_loop5`'s frame and `verify_lean_pcs_statement`'s bound `V i` each. -/
 theorem lp_weight_le (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ j, j < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pps j t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → t.weight ω ≤ V j) :
@@ -86,15 +97,19 @@ theorem lp_weight_le (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tre
       (fun i hi _ _ ht t' rets' hn hv'' hb'' hT' => by
         have hi2 : i < 2 := by simpa [lpCallList] using hi
         interval_cases i <;>
-          simp only [lpCallList, lpTs, List.getElem_cons_zero, List.getElem_cons_succ] at ht hn hv'' hT' ⊢
+          simp only [lpCallList, lpTs, List.getElem_cons_zero,
+              List.getElem_cons_succ] at ht hn hv'' hT' ⊢
         · exact hV j (by omega) rd t' _ rets' hT' hv'' hb''
         · exact lp_weight_le ω V N hV m (j + 1) rd t' _ rets' (by omega) hT' hv'' hb'')
     rw [Tree.weight, iterSum_succ]
     simp only [List.sum_cons, List.sum_nil] at hk'
     omega
 
-/-- **The loop's instructions, linear**: each statement's `verify_lean_pcs_statement` tree within `a + s · cnt j`, the `n` iterations from the first weigh at most `(ω main_loop5 + a) · n + s · Σ cnt`. -/
-theorem lp_weight_le_lin (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} (a s : ℕ) (cnt : ℕ → ℕ) (n : ℕ)
+/-- **The loop's instructions, linear**: each statement's `verify_lean_pcs_statement` tree within
+`a + s · cnt j`, the `n` iterations from the first weigh at most
+`(ω main_loop5 + a) · n + s · Σ cnt`. -/
+theorem lp_weight_le_lin (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} (a s : ℕ)
+    (cnt : ℕ → ℕ) (n : ℕ)
     (hV : ∀ j, j < n → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pps j t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → t.weight ω ≤ a + s * cnt j)
     {rd : Reader} {t : Tree} {args rets : List E} (hT : LpFrom slot Pps n 0 t)
@@ -111,7 +126,8 @@ theorem lp_weight_le_lin (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ →
 
 variable (fs : FnId → ℕ)
 
-/-- **The raw leanPCS statements' loop's words**: its last call's phantom, each statement's frame and `verify_lean_pcs_statement`'s bound `Bp j`. -/
+/-- **The raw leanPCS statements' loop's words**: its last call's phantom, each statement's frame
+and `verify_lean_pcs_statement`'s bound `Bp j`. -/
 theorem lpB_le (Bp : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
     lpB fs Bp n ≤ lpA0 fs + n * fs fn_idx% «main_loop5» + ∑ j ∈ Finset.range n, Bp j := by
   have h := loopChain_le fs fn_idx% «main_loop5» Bp (n - 1) 0
@@ -120,12 +136,14 @@ theorem lpB_le (Bp : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
   unfold lpB lpA0
   omega
 
-/-- **The loop's words, linear**: each statement's `verify_lean_pcs_statement` within `a + s · cnt j` words, the loop is within `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`. -/
+/-- **The loop's words, linear**: each statement's `verify_lean_pcs_statement` within
+`a + s · cnt j` words, the loop is within `lpA0 + n · (fs main_loop5 + a) + s · Σ cnt`. -/
 theorem lpB_le_lin (a s : ℕ) (cnt : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
     lpB fs (fun j => a + s * cnt j) n ≤
       lpA0 fs + n * (fs fn_idx% «main_loop5» + a) + s * iterSum cnt 0 n := by
   have h := loopChain_le fs fn_idx% «main_loop5» (fun j => a + s * cnt j) (n - 1) 0
-  rw [show n - 1 + 1 = n by omega, ← iterSum_eq_sum_range (fun j => a + s * cnt j) 0 n, iterSum_affine] at h
+  rw [show n - 1 + 1 = n by omega, ← iterSum_eq_sum_range (fun j => a + s * cnt j) 0 n,
+      iterSum_affine] at h
   have e : n * (fs fn_idx% «main_loop5» + a) = n * fs fn_idx% «main_loop5» + a * n := by ring
   unfold lpB lpA0
   omega

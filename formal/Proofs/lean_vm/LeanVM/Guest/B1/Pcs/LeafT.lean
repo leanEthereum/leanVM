@@ -15,8 +15,8 @@ public import LeanVM.Guest.Data.NameStrings
 
 `sponge_blocks(msg, blocks, last = 1)` (`guests/lean_ethereum.py`, inline) is `B` chained `KECCAK`s
 over message cells that hold SHAKE256's padding as data (`spongeT`): block `0` reads the first nine
-cells over the zero capacity; a later block `k` (`spSumsT`) adds the nine cells from `17k / 2` to the
-state the block before wrote, the tail's four cells first, then reads the sums and that state's
+cells over the zero capacity; a later block `k` (`spSumsT`) adds the nine cells from `17k / 2` to
+the state the block before wrote, the tail's four cells first, then reads the sums and that state's
 capacity. Every block writes the thirteen cells of its state, in the next block's layout, the last
 in the odd one, where its first three cells are the digest.
 

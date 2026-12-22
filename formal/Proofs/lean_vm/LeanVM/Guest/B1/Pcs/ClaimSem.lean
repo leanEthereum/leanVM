@@ -100,9 +100,12 @@ noncomputable def claimObsW (n : ℕ) (tabs el msg carry : E) (r0 r1 r2 r3 r4 : 
     carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2, msg * word 4 0,
     el * (gen ^ (n - 16) * word 65536 0), word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0,
     gen ^ (n - 16) * word 65536 0,
-    word 3266028167502062956 23359343 + word 0 1 * (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
-    word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 * (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
-    word (r2 / 2 ^ 24) 0 + word (r3 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 * (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
+    word 3266028167502062956 23359343 + word 0 1 *
+        (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
+    word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
+        (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
+    word (r2 / 2 ^ 24) 0 + word (r3 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
+        (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
     word (r4 / 2 ^ 24) 0]
 
 /-- **What `pcs_claim`'s forward condition asks of the memory**, as loads: the tag's cells, the
@@ -127,7 +130,8 @@ structure ClaimLoads (rd : Reader) (n : ℕ) (tabs out el msg carry : E) (r0 r1 
   out3 : LoadHolds rd out 3 (word r3 0)
   out4 : LoadHolds rd out 4 (word r4 0)
   nv : LoadHolds rd (tabs * (gen ^ (n - 16) * word 65536 0)) 0 (word n 0)
-  cell0 : LoadHolds rd msg 2 (word 1 0 + word n 0 * word 256 0 + word (r0 % 2 ^ 48) 0 * word 65536 0 +
+  cell0 : LoadHolds rd msg 2
+      (word 1 0 + word n 0 * word 256 0 + word (r0 % 2 ^ 48) 0 * word 65536 0 +
     word 0 1 * (word (r0 / 2 ^ 48) 0 + word (r1 % 2 ^ 48) 0 * word 65536 0))
   cell1 : LoadHolds rd msg 3 (word (r1 / 2 ^ 48) 0 + word (r2 % 2 ^ 48) 0 * word 65536 0 +
     word 0 1 * (word (r2 / 2 ^ 48) 0 + word (r3 % 2 ^ 48) 0 * word 65536 0))
@@ -182,9 +186,12 @@ theorem pcs_claim_sem {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     el * (gen ^ (n - 16) * word 65536 0) * word 2 0, carry * rowAt (n - 16) 0,
     msg * rowAt (n - 16) 2, msg * word 4 0, el * (gen ^ (n - 16) * word 65536 0),
     word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0, gen ^ (n - 16) * word 65536 0,
-    word 3266028167502062956 23359343 + word 0 1 * (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
-    word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 * (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
-    word (r2 / 2 ^ 24) 0 + word (r3 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 * (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
+    word 3266028167502062956 23359343 + word 0 1 *
+        (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
+    word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
+        (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
+    word (r2 / 2 ^ 24) 0 + word (r3 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
+        (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
     word (r4 / 2 ^ 24) 0] []
   vc []
   obtain ⟨yn, t1n, an, bn, t2n, cn⟩ := h.rcn

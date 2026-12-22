@@ -101,7 +101,8 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   -- the head: the record's start and the shape's counts
   simp only [levelHead, rcT, holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and,
     and_assoc] at hb
-  obtain ⟨l4, l5, l6, l7, l8, l9, l10, l11, l12, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+  obtain ⟨l4, l5, l6, l7, l8, l9, l10, l11, l12, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, -, -, -,
     -, -, c35, hb⟩ := hb
   -- the sponge's steps
   simp only [levelMid, holdsList_append, holds_fsNextT, holds_fsNextCellT, holds_fsNonceT,
@@ -384,7 +385,8 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
 /-! ## The two specializations -/
 
 /-- The specialization of level `i` is the template at the level's folds and tree. -/
-theorem levelFn_is (i : ℕ) : FnIs (levelFn i) (osParams 4) (levelBody (levelFold i) (treeFn i)) := by
+theorem levelFn_is (i : ℕ) :
+    FnIs (levelFn i) (osParams 4) (levelBody (levelFold i) (treeFn i)) := by
   have hc := constTables
   by_cases h0 : i = 0
   · have := levelTable_ok _ (List.mem_cons_self)

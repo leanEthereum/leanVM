@@ -31,7 +31,7 @@ a call relation `C` that unfolds at a frame map `V`:
 
 * `body_of`, `rcT_sound`, `loop_calls`: a call's body at its frame, a range check on a memory
   image, and a counted loop's calls;
-* `Callees rd C V`: what the assembly takes of the other packages' functions it calls;
+* `Callees rd C V`: what the assembly takes of the functions it calls;
 * `OpenSoundW rd C V`: what it takes of `pcs_open` (`OpenSound.lean` proves it from `Callees`);
 * `commitmentAt_of`, `claimAt_of`: the commitment and the claim the witness reads off a claim's
   record and point are the ones the record holds;

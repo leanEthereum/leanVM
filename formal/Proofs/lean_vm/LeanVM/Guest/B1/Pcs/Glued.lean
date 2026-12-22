@@ -239,7 +239,8 @@ theorem pcs_glued_sound {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 
       (fun t ↦ x.getD t 0) g.lam (zeroOf (∏ t ∈ Finset.range (m + 6), x.getD t 0)) := by
     simpa using hsl
   -- the out-of-domain claim's chain
-  obtain ⟨-, -, n', hn', hmug', as, bs, hal, hbl, hA, hB, hc⟩ := (eq_prefix_chain_holds rd _ _).mp hep
+  obtain ⟨-, -, n', hn', hmug', as, bs, hal, hbl, hA, hB, hc⟩ :=
+      (eq_prefix_chain_holds rd _ _).mp hep
   obtain rfl : m + 6 = n' := gen_pow_inj (by omega) (by omega) hmug'
   obtain rfl := readsAt_unique hA hgood (by rw [hal, hzl])
   obtain rfl := readsAt_unique hB hpts1 (by rw [hbl, List.length_map, hxl])

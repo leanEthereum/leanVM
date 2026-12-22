@@ -268,7 +268,8 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
   generalize flatCalls (levelPre (levelFold i) (treeFn i)) σ = cs at hK hkv hnames htaken hcalls
   match cs, hnames, htaken with
   | [c0, c1, c2, c3, c4, c5], hnames, htaken =>
-  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true, List.replicate] at hnames htaken
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true,
+      List.replicate] at hnames htaken
   obtain ⟨n0, n1, n2, n3, n4, n5⟩ := hnames
   obtain ⟨t0, t1, t2, t3, t4, t5⟩ := htaken
   match ks, hkv, hK with
