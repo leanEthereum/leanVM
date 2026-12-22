@@ -65,8 +65,8 @@ callees: the tie it dispatches on, the position its query's record holds, its ro
 call's frame (`leafRow`), and the path `pw` names at its `pcs_path` call's frame. -/
 noncomputable def walkedOn (pw : PathWitness) (rd : Reader) (V : FrameMap) (i w : ℕ)
     (links eqw tabs leaves reached : E) (j : ℕ) (σ : Val) : Walked :=
-  pw (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies) w rd V
-    (V (pcsPathName (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies) w)
+  pw (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w)) w rd V
+    (V (pcsPathName (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w)) w)
       [σ (.n (valf% «pcs_queries» «_loop0» "leaf")), pathRecPtr links j,
         links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves, reached] [0])
     (kToNat ((memRead rd (σ (.n (valf% «pcs_queries» «_loop0» "query"))) 0).limb 0))
@@ -313,12 +313,17 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
     simp only [pqPathNames, List.getElem_map, List.getElem_range]
   rw [hname] at hcall
   simp only [pqPathArgs, List.map_cons, List.map_nil] at hcall
-  have hc27 : c < pcsTies := by
-    rw [show pcsTies = 27 from rfl]
+  have hct : c < pcsTies w := by
+    show c < pcsTieLevel + qw * w
+    rw [qw_eq]
+    exact hc'
+  have h27 : pcsTies w ≤ 27 := by
+    show pcsTieLevel + qw * w ≤ 27
+    rw [qw_eq]
     omega
-  have hlog : logGT (τ pqTie) pcsTies = c := by
-    rw [← LeanVM.Guest.Fast.logG_eq_logGT (τ pqTie) (bound := pcsTies) (by decide)]
-    exact LeanVM.Guest.B1.Sig.logG_eq hc27 (by decide) hxc
+  have hlog : logGT (τ pqTie) (pcsTies w) = c := by
+    rw [← LeanVM.Guest.Fast.logG_eq_logGT (τ pqTie) (bound := pcsTies w) (le_trans h27 (by decide))]
+    exact LeanVM.Guest.B1.Sig.logG_eq hct (le_trans h27 (by decide)) hxc
   obtain ⟨fp, hfp, hpp, hbp⟩ := pcsPath_shape hw1 hw4 hc'
   -- it returns `0`
   have htied : τ pqTied = 0 := by
@@ -350,8 +355,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
           [τ pqLeaf, pathRecPtr (τ pqLinks) j, τ pqLinks * gen ^ (pcsRec * j), τ pqLinks, gen ^ j,
             τ pqTabs, τ pqCap, τ pqFlags] [0]) q
         (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf])) := by
-    show pw (logGT (τ pqTie) pcsTies) w rd V
-      (V (pcsPathName (logGT (τ pqTie) pcsTies) w)
+    show pw (logGT (τ pqTie) (pcsTies w)) w rd V
+      (V (pcsPathName (logGT (τ pqTie) (pcsTies w)) w)
         [τ pqLeaf, pathRecPtr (τ pqLinks) j, τ pqLinks * gen ^ (pcsRec * j), τ pqLinks, gen ^ j,
           τ pqTabs, τ pqCap, τ pqFlags] [0])
       (recPos rd (τ pqQuery)) (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf])) = _
