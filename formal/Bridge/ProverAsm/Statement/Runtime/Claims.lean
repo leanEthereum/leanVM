@@ -96,7 +96,7 @@ def workerSteps {σ L : Type} (steps : Claim → List (σ × L → σ × L)) (T 
 
 /-- **A linearizable job from the states `Pre`.** Each claim is cut into steps (`steps`) on the
 shared state and its own local state, which starts at `l0 c`; its steps run one after the other are
-the claim's effect on the shared state; a step ends at an atomic read-modify-write of the job. From
+the claim's effect on the shared state; a step ends at one of the job's atomic accesses. From
 every state with `Pre`, every interleaving of the workers' steps, each claim's on its own local
 state, for every tiling of the tasks from `c` to `n` among `T` workers, ends, up to `Same`, where
 the whole claims run one after the other in some order end. `Pre` is what the job needs of the

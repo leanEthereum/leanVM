@@ -50,7 +50,8 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧ Saved m m' := by
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧
+      Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
     ht.pairwise hr _), hso⟩, hsv⟩

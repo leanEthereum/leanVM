@@ -11,9 +11,10 @@ public import ProverAsm.Runtime.GPowersSite
 Checks of `formal-statements`' section 3 on the runtime's contracts, on small concrete states:
 
 - A runtime exists (`trivialRuntime`), and one state meets the preconditions of the memory
-  functions (`memPre`), of a call into the runtime with a live block (`rtPre`, `reallocPre`), and of
-  `drain` with a published job, `TOPOLOGY` and `WORKER_ID` (`drainPre`). A job's hypotheses
-  (`JobSpec` aside) hold together (`jobHyps`).
+  functions (`memPre`), of a call into the runtime with a live block (`rtPre`, `reallocPre`), of
+  `drain` with a published job, `TOPOLOGY` and `WORKER_ID` (`drainPre`), and of the pool's setup
+  with `POOL` not initialized (`poolInitPre`). A job's hypotheses (`JobSpec` aside) hold together
+  (`jobHyps`).
 - The postconditions reject: a `bcmp` that reports equal strings that differ (`bcmpPost_rejects`),
   a block handed out from the caller's memory (`handed_rejects`), and a dispatch that changes a byte
   that no claim writes (`drainPost_rejects`).
@@ -110,8 +111,8 @@ theorem memPre : (MemcpyPre m0 ∧ StackOk m0 16) ∧ (MemsetPre m0 ∧ StackOk 
 /-- The runtime owns the memory from `0x2000`. -/
 def σ0 : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, []⟩
 
-theorem scratch_lt {p : BitVec 64} (hp : scratch m0 16 p) : p.toNat < 0x2000 := by
-  change (p - (m0.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 at hp
+theorem scratch_lt {p : BitVec 64} (hp : scratchRet m0 16 p) : p.toNat < 0x2000 := by
+  change (p - (m0.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 + 8 at hp
   rw [rsp0] at hp
   bv_omega
 
@@ -120,11 +121,13 @@ theorem rtPre : RtPre trivialRuntime 16 σ0 m0 :=
   ⟨stackOk0 (by decide), trivial, fun _ h ↦ by simp [σ0] at h,
     fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega⟩
 
-/-- `realloc`'s precondition holds with the first buffer a live block. -/
+/-- `realloc`'s precondition holds with the first buffer a live block, mapped. -/
 theorem reallocPre :
     let σ : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, [(0x1000#64, 4)]⟩
-    RtPre trivialRuntime 16 σ m0 ∧ (reg m0 .rdi, 4) ∈ σ.live ∧ 0 < (reg m0 .rsi).toNat := by
-  refine ⟨⟨stackOk0 (by decide), trivial, ?_, fun _ hp ↦ ?_⟩, by decide, by decide⟩
+    RtPre trivialRuntime 16 σ m0 ∧ (reg m0 .rdi, 4) ∈ σ.live ∧ Mapped m0.dmem (reg m0 .rdi) 4 ∧
+      NoWrap (reg m0 .rdi) 4 ∧ 0 < (reg m0 .rsi).toNat := by
+  refine ⟨⟨stackOk0 (by decide), trivial, ?_, fun _ hp ↦ ?_⟩, by decide, mapped0.1,
+    by unfold NoWrap; decide, by decide⟩
   · intro b hb i hi
     simp only [List.mem_singleton] at hb
     subst hb
@@ -167,18 +170,51 @@ theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 16
 theorem stackOk1 : StackOk m1 144 := by
   refine ⟨?_, ?_, fun i hi ↦ poolMem_stack _ ?_⟩ <;> simp only [rspOf, rsp1] <;> bv_omega
 
-/-- `drain`'s precondition holds, with `jobHyps`' invariant and a stack apart from the job's
-environment word. -/
+/-- `drain`'s precondition holds, with `jobHyps`' invariant and a stack and return address apart
+from the job's environment word. -/
 theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
-    ∀ p, scratch m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
+    ∀ p, scratchRet m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
   refine ⟨?_, ?_, fun p hp ↦ ?_⟩
-  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
+  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_,
+      by decide, rfl⟩ <;>
       (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
       (change WordAt poolMem _ _ _; unfold poolMem; word_at)
   · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
     exact h.1
-  · simp only [scratch, InRange, rspOf, rsp1, drainFrame] at hp ⊢
+  · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame] at hp ⊢
     bv_omega
+
+/-- The memory of `m1` with `TOPOLOGY`'s efficiency workers `1`: with every label at `0x3000`, the
+4 bytes at `POOL + 8` (its `Once` word) are then `1`, not complete. -/
+def poolMem2 : DataMem := store poolMem 0x3008#64 1 8
+
+def m2 : MachineData where
+  regs := { rsp := 0x1100, rdi := 0x4000 }
+  dmem := poolMem2
+
+theorem rsp2 : m2.regs.get64 .rsp = 0x1100#64 := rfl
+
+theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
+  refine wordAt_of_digits (by decide) fun i hi ↦ ?_
+  have e : (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i - 0x3008#64).toNat = i := by
+    rw [addrOf_eq]; bv_omega
+  rw [poolMem2, get?_store_in (by decide) (by rw [e]; omega), e]
+
+/-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `2`, and `POOL`
+not initialized. -/
+theorem poolInitPre :
+    RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 2 m2.dmem ∧ PoolUninit m2.dmem := by
+  refine ⟨⟨?_, trivial, fun _ h ↦ by simp [σ0] at h, fun p hp ↦ ?_⟩,
+    ⟨1, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩⟩
+  · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
+    change (poolMem2.get? _).isSome
+    rw [poolMem2, get?_store_out (by decide) (by bv_omega)]
+    exact poolMem_stack _ (by bv_omega)
+  · change (p - (m2.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 + 8 at hp
+    rw [rsp2] at hp
+    simp only [σ0]
+    bv_omega
+  all_goals simp only [addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem; word_at
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
 renaming, and as its invariant that the job's environment word is mapped. -/

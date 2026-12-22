@@ -60,7 +60,7 @@ theorem RtPre.of_same {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineDat
     (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
     (hown : ∀ p, W p → ¬ σ.own p) : RtPre rt S σ m' :=
   ⟨StackOk.of_same h.1 hr hk, rt.inv_frame σ _ _ h.2.1 fun p hp ↦ hw p fun hW ↦ hown p hW hp, h.2.2.1,
-    fun p hp ↦ h.2.2.2 p (by rwa [scratch_congr hr] at hp)⟩
+    fun p hp ↦ h.2.2.2 p (by unfold scratchRet at hp ⊢; rwa [hr] at hp)⟩
 
 /-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
 memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
@@ -70,7 +70,7 @@ theorem RtPre.of_push {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineD
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPre rt S σ m' := by
   obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc⟩ := h
-  unfold scratch at hsc
+  unfold scratchRet at hsc
   refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p ?_ hp, hla, fun p hp ↦ hsc p ?_⟩
   · rw [StackOk, hr]
     clear hinv hla hsc hw
@@ -86,7 +86,7 @@ theorem RtPre.of_push {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineD
     generalize rspOf m = r at *
     unfold InRange at hW ⊢
     bv_omega
-  · unfold scratch at hp
+  · unfold scratchRet at hp
     rw [hr] at hp
     unfold InRange at hp ⊢
     rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S] at hp
