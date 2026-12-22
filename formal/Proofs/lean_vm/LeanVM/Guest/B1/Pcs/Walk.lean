@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Pcs.WalkT
 public import LeanVM.Guest.B1.Pcs.Shake
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
+public import LeanVM.Guest.Fast.LogG
 import LeanVM.Guest.B1.Bits.QueryWindows
 import LeanVM.Guest.Value.Bits
 
@@ -20,7 +21,7 @@ import LeanVM.Guest.Value.Bits
 * `walkedIf_of`: the walk's statements, each window's call leaving a run of given siblings, walk the
   path's windows along those siblings (`WalkedIf`), the node above them read through `pwTop`;
 * `pwSibs`: the walk's siblings read off the frames of its windows' calls, the arm of a window the
-  one its order bits pick (`winArm`);
+  one its order bits pick (`logGT`);
 * **`pcsWalk_walked`**: under a call relation unfolding at a frame map, the walk's statements walk
   the path's windows along `pwSibs`; **`pcsWalk_sound`**: so they have the walk's meaning
   (`MeaningPcsWalkIf`).
@@ -30,6 +31,7 @@ namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
 open LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Guest.Fast (logGT logG_eq_logGT)
 open LeanPcs
 
 @[expose] public section
@@ -158,27 +160,17 @@ theorem walkedIf_of {leaf wins rec : V} {c : ℕ} (S : ℕ → List Digest320) :
 
 /-! ## The siblings in the frames -/
 
-/-- The arm a window's order bits `x = g^k`, `k < 64`, pick: `k`. -/
-def winArm (x : E) : ℕ := ((List.range 64).find? fun j ↦ decide (x = gen ^ j)).getD 0
-
-theorem winArm_gen_pow {k : ℕ} (hk : k < 64) : winArm (gen ^ k) = k := by
-  unfold winArm
-  cases h : (List.range 64).find? fun j ↦ decide (gen ^ k = gen ^ j) with
-  | none =>
-    have := List.find?_eq_none.mp h k (List.mem_range.mpr hk)
-    simp at this
-  | some j =>
-    have hj := List.mem_range.mp (List.mem_of_find?_eq_some h)
-    have hp := List.find?_some h
-    rw [Option.getD_some]
-    exact (gen_pow_inj (by omega) (by omega) (of_decide_eq_true hp)).symm
+/-- The exponent read off the lanes' table is the exponent. -/
+theorem logGT_gen_pow {k b : ℕ} (hk : k < b) (hb : b ≤ 256) : logGT (gen ^ k) b = k := by
+  rw [← logG_eq_logGT _ hb]
+  exact Sig.logG_eq hk (by omega) (gen_pow_eq_ofK k)
 
 /-- **A walk's siblings, read off the frames**: window `v`'s are those in the frame of its call, on
 the arm its order bits pick. -/
 def pwSibs (F : FrameMap) (σ : Val) (leaf : V) (c w : ℕ) : List Digest320 :=
   (List.range w).flatMap fun v ↦
-    shakeSibs (winArm (σ (.n (pwAt c v)))) 6
-      (F (shakeWindowNames.getD (winArm (σ (.n (pwAt c v)))) 0) [σ (pwUp leaf c v)]
+    shakeSibs (logGT (σ (.n (pwAt c v))) 64) 6
+      (F (shakeWindowNames.getD (logGT (σ (.n (pwAt c v))) 64) 0) [σ (pwUp leaf c v)]
         [σ (.n (pwRun c v))])
 
 /-- **The walk, its siblings named**: under a call relation unfolding at the frame map `F`, a walk
@@ -194,7 +186,7 @@ theorem pcsWalk_walked {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {leaf 
     obtain ⟨node, run, ha, hr, hrun⟩ := shakeLevels_call hU (by decide) (by decide) hf hp hb hc
     cases ha
     cases hr
-    simp only [hx, winArm_gen_pow hk]
+    simp only [hx, logGT_gen_pow hk (by decide)]
     exact ⟨length_shakeSibs _ _ _, hrun d' hd'⟩) d q hd hwins
 
 /-- **The walk's meaning**: under a call relation unfolding at a frame map, the walk's statements
