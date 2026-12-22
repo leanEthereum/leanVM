@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
 public import ProverAsm.Model.Layout.Stack
 public import Bridge.ProverAsm.Statement.Whir.Layout
 

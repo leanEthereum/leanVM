@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.ProductsInto.Defs
 public import ProverAsm.Bus.X64.ProductsInto.Cuts
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Model.Gkr.Products.Levels
 
 /-!
@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen LeanVM.Prover
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64 ProverAsm.Bus.X64.Coarsen LeanVM.Prover
 
 set_option Elab.async false
 
@@ -284,7 +284,7 @@ theorem stack_facts (hpre : PIPre S cur m0) :
 
 theorem rsp_sub_toNat (hpre : PIPre S cur m0) {n : Nat} (hn : n ≤ S) :
     (rspOf m0 - BitVec.ofNat 64 n).toNat = (rspOf m0).toNat - n :=
-  rsp_sub (by have := (stack_facts hpre).1; omega)
+  toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)
 
 theorem scratch_iff (hpre : PIPre S cur m0) {a : BitVec 64} :
     scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
@@ -419,7 +419,7 @@ theorem stackOk_below (hpre : PIPre S cur m0) {d : MachineData} (hk : Kept m0.dm
     (h1 : (rspOf m0).toNat - S + n ≤ (rspOf d).toNat) (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) :
     StackOk d n := by
   have := stack_facts hpre
-  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := rsp_sub (by omega)
+  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := toNat_sub_ofNat (by omega)
   exact ⟨by omega, by omega, fun i hi => hk _
     (stack_mapped hpre (b := rspOf d - BitVec.ofNat 64 n) (n := n + 8) (by rw [e]; omega)
       (by rw [e]; omega) i hi)⟩
@@ -484,7 +484,7 @@ theorem ktbl_at (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
   obtain ⟨htn, hta, htm, -⟩ := ktbl_parts hpre
   have hsf := stack_facts hpre
   have hlen : (kernelTable.2).length = 32 := by simp [kernelTable, reduceNibbles]
-  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := rsp_sub (by omega)
+  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := toNat_sub_ofNat (by omega)
   unfold NoWrap at htn
   unfold Apart at hta
   rw [rsp_sub_toNat hpre le_rfl] at hta
@@ -701,7 +701,7 @@ theorem locOk_realign (hpre : PIPre S cur m0) (hS : 3704 ≤ S) :
   rw [h48] at ha
   have hl : (((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -
       BitVec.ofNat 64 3584).toNat = (rspOf m0).toNat - 48 - ((rspOf m0).toNat - 48) % 64 - 3584 := by
-    rw [rsp_sub (by rw [ha]; omega), ha]
+    rw [toNat_sub_ofNat (by rw [ha]; omega), ha]
   unfold LocOk
   rw [hl]
   omega
@@ -721,11 +721,11 @@ theorem below_loc (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {Sm : Nat} (hSm : Sm
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
   obtain ⟨-, -, hl3⟩ := id hl
   have hsf := stack_facts hpre
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   unfold scratch at h
   rw [hrsp] at h
   have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
-    rw [rsp_sub (by rw [l8]; omega), l8]
+    rw [toNat_sub_ofNat (by rw [l8]; omega), l8]
   rw [inRange_iff (by rw [e]; omega), e] at h
   omega
 
@@ -884,7 +884,7 @@ theorem scratch_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc :
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := toNat_sub_ofNat (by omega)
   refine inLim_of (fun q hq b sz hb => ?_) (fun q hq b sz hb => ?_) h
   · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
