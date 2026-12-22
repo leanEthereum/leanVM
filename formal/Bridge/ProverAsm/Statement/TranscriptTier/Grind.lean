@@ -131,13 +131,16 @@ def GrindInv [Labels] (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (po
     ∀ r ∈ e.reads data ++ tableRegions firstNonceTables, Disjoint [(e.best, 8), r]
 
 /-- The closure's precondition on tasks `start .. stop` (`stop ≤ 512`, a window) with `best`
-holding `b`, in the shape of the pool's `ClaimPre`: the environment at RDI, the job's invariant,
-the stack, apart from the job's bytes. -/
+holding `b`, in the shape of the pool's `ClaimPre`: the direction flag clear, the environment at
+RDI, the job's invariant, and the stack, its return address included, apart from the job's bytes
+(`best`, what the closure reads, the tables): the closure's `lock cmpxchg` on `best` must not
+overwrite its return address, and `first_nonce`'s frame must not hold the template. -/
 def GrindClaimPre [Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
     (m : MachineData) : Prop :=
   let data := reg m .rdi
   m.df = false ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ stop ≤ 512 ∧
-    StackOk m grindClaimStack ∧ (∀ p, scratch m grindClaimStack p → ¬ GrindJ e data p) ∧
+    StackOk m grindClaimStack ∧
+    (∀ p, InRegions [stackRegion m grindClaimStack] p → ¬ GrindJ e data p) ∧
     GrindInv data e tmpl pos bits w m.dmem ∧ WordAt m.dmem e.best 8 b
 
 /-- The closure's postcondition: `best` holds its scan of the tasks (`findScan`), each task `i` the
