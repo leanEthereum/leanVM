@@ -102,6 +102,11 @@ def PsPost (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (ps : BitVec 64
   ∃ pv, TranscriptTier.ProverStateAt σ' m'.dmem ps sp' (t.proof ++ bytes) t.openings { t.heap with proof := pv } ∧
     (pv.block 1 = t.proofBlock ∨ ∀ b ∈ pv.block 1, Handed S σ σ' G m m' b.1 b.2)
 
+/-- The read-only data every entry point here reads besides its constants: `GLOBAL_PANIC_COUNT` and the round
+constants. -/
+def busShared [Labels] : List (BitVec 64 × Nat) :=
+  [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+
 /-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`) and from the regions `rs`. -/
 def RodataPre [Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
@@ -147,8 +152,9 @@ def ProductsArgs.freed (a : ProductsArgs) (line : BitVec 64 × Nat) : BitVec 64 
 scratch at `sc` holding `line` (`ScratchPre`); the result's 96 bytes at RDI mapped; at RSI the three `Leaves`, tree
 `t`'s at `96·t`, holding the leaves of the product tree of `P t` (`LeavesOf`), in live heap blocks; `D` the first tree's
 depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); no
-thread panicked (`PanicFree`); the direction flag clear. The regions are apart, off the stack, none of the runtime's.
-When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
+thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
+(`RodataSafe`); the direction flag clear. The regions are apart, off the stack, none of the runtime's. When the push and
+pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : ProductsArgs) (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
@@ -157,6 +163,7 @@ def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool
     (∀ b ∈ a.taken, b ∈ σ.live) ∧ a.D = LeanVM.log2Ceil (a.leaves 0).values.length ∧
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m) m ∧
     PanicFree S (a.regions m ++ scratchRegions sc line) m ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared) ∧
     Regions σ m S (a.regions m) ∧ ScratchPre σ sc line (a.regions m) m.dmem
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
@@ -235,8 +242,9 @@ def TableArgs.freed (a : TableArgs) (line : BitVec 64 × Nat) : BitVec 64 → Pr
 scratch at `sc` holding `line` (`ScratchPre`); the result's 24 bytes at RDI mapped; at RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
-(`RodataPre`); no thread panicked (`PanicFree`); the direction flag clear. The regions are apart, off the stack, none of
-the runtime's. -/
+(`RodataPre`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
+runtime's or the pool's (`RodataSafe`); the direction flag clear. The regions are apart, off the stack, none of the
+runtime's. -/
 def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TableArgs) (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
@@ -248,6 +256,7 @@ def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
     PanicFree S (a.regions m ++ scratchRegions sc line) m ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared) ∧
     Regions σ m S (a.regions m) ∧ ScratchPre σ sc line (a.regions m) m.dmem
 
 /-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its

@@ -15,9 +15,10 @@ One memory `dmE` and one entry state per contract on which every hypothesis of t
 
 Both on the runtime whose invariant always holds, owning nothing, the leaves' buffers live; one started thread;
 the thread's scratch empty; a `ProverState` with nothing waiting, an empty proof and no openings; no thread
-panicked. The labels (`labelTab`) put `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the round constants and the
-entry points' constants apart, each constant aligned as `tableAlign` asks. The memory is the bytes of a list of
-apart regions (`entsE`, checked once by `layOkE`), irreducible (`dmE_eq` unfolds it).
+panicked, the data they read none of the runtime's or the pool's. The labels (`labelTab`) put `TOPOLOGY`, `POOL`,
+`GLOBAL_PANIC_COUNT`, the round constants and the entry points' constants apart, each constant aligned as
+`tableAlign` asks. The memory is the bytes of a list of apart regions (`entsE`, checked once by `layOkE`),
+irreducible (`dmE_eq` unfolds it).
 -/
 
 @[expose] public section
@@ -321,6 +322,21 @@ theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem
   rw [PanicFree, TranscriptTier.NoPanics, hp, hd]
   exact ⟨⟨0, wordAtE 8 (by decide) rfl rfl (by decide), rfl⟩, hoff, hap⟩
 
+/-- Regions apart from the pool and its one worker (not started: no parker word) are none of the runtime's or the
+pool's. -/
+theorem rodataSafeE (rs : List (BitVec 64 × Nat))
+    (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σE 0x4000 0x5000 1 dmE rs := by
+  intro r hr i hi
+  obtain ⟨hno, hp, hw⟩ := h r hr
+  refine ⟨fun h ↦ h, ?_⟩
+  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  · simp only [InRange, poolBytes] at hq; bv_omega
+  · simp only [InRange, workerBytes] at hq; bv_omega
+  · obtain rfl : j = 0 := by omega
+    have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
+    exact absurd this (by decide)
+
 /-- The `ProverState` at `psA` and the round constants. -/
 theorem psPreE : PsPre σE psA psE dmE := by
   have hrc : TranscriptTier.rcAddr = (0x3900 : BitVec 64) := by decide
@@ -390,7 +406,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 sc line aP sP
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -448,7 +464,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 sc line aT sT := by
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
   · exact oneRowAt 1 (by decide) (holdE 60 (by decide)) (holdE 70 (by decide))
