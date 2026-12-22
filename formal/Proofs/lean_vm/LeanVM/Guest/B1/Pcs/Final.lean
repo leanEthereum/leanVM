@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.Pcs.FinalRun
 public import LeanVM.Guest.B1.Pcs.FinalParts
 public import LeanVM.Guest.B1.Pcs.LevelParts
-public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Pcs.Closing
 public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Eq.MeaningP
