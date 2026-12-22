@@ -28,9 +28,6 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 variable {Trace Block : Type}
 
-/-- `start`'s result slot, `40(%rsp)`: the frame's offset `48`. -/
-def Ctx.res (c : Ctx) : BitVec 64 := c.base + BitVec.ofNat 64 48
-
 /-- **The walk's hypotheses**: the entry state, the code placed, the callees' contracts. -/
 structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx)
     (x : Input) (R : BitVec 64 → Prop) : Prop where

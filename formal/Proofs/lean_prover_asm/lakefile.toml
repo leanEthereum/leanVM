@@ -60,6 +60,7 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
@@ -653,6 +654,12 @@ globs = ["ProverAsm.Witness.X64.+"]
 name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
+
+# The drop glue of package B-F (`ProverX64V3Clmul/DropGlue`).
+[[lean_lib]]
+name = "ProverX64V3ClmulDropGlue"
+roots = []
+globs = ["ProverX64V3Clmul.DropGlue.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractWhir"

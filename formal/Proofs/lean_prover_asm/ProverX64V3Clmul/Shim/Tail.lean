@@ -178,10 +178,9 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
   have hpre : ProgramDropPre PR c.rt c.S σ r.program r.bl s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ht1.1, hblive, ?_⟩
     · rw [hrdi1]
-      refine ⟨r.pbytes, hr.pbytes,
-        prog_at hA0 hA hr (progW_mk st) fun i hi ↦ hkeep _ (by omega) (by omega), ?_⟩
-      refine PR.progOf_frame hr.prog fun b hb i hi ↦ ?_
-      exact (ht1.2 b (by simpa using hb)).2.2 i hi
+      refine hr.programAt
+        (prog_at hA0 hA hr (progW_mk st) fun i hi ↦ hkeep _ (by omega) (by omega))
+        fun b hb i hi ↦ (ht1.2 b (by simpa using hb)).2.2 i hi
     · rw [hrdi1]
       exact callerObj_frame he hn1 hk1 hrsp1 (by decide) (by decide) (by decide)
   have hg' : ∀ d j, gC [] [] [] ((lWfreed L st).envAt c.k g s.data) d j = g j := fun _ _ ↦ rfl
