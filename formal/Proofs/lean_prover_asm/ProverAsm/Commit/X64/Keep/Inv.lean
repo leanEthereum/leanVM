@@ -134,7 +134,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
-  · have hsh := hF.2.2.2.2.2.1
+  · have hsh := hF.2.2.2.2.1
     have hnw := hsh.2.1
     have hd : DispatchReads pool wp T cell m0.dmem p := .inr (.inl hin)
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin

@@ -683,8 +683,7 @@ def staticLayB : List (BitVec 64 × Nat) :=
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)]) sB := by
-  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
-    by rw [addr_topology]; exact noWrap_of (by decide), ?_,
+  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
     fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega), fun b hb ↦ ?_⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)

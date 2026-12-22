@@ -244,7 +244,7 @@ theorem poolReads_off {cell : BitVec 64} {rs : List (BitVec 64 × Nat)} {size : 
     (hsp : ScratchPre T sc rs) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) :
     ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
   rcases hq with hs | ⟨i, hi, h⟩
-  · obtain ⟨hsr, ho, -, hin⟩ := hF.2.2.2.2.2.1.2.2.2 q hs
+  · obtain ⟨hsr, ho, -, hin⟩ := hF.2.2.2.2.1.2.2.2 q hs
     exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
