@@ -43,8 +43,8 @@ more the pool set up between two dispatches (`PoolAt`: its locks free, so `lock_
 called). The thread-local `IN_TASK` byte is reached by a local-dynamic TLS access
 (`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`): the contract takes the `tls_index` the access
 names (`tlsIndex`) and the byte's offset in the thread's block (`dtpoff`) as parameters. Kraken's
-pin does not ingest `grind` (no `GrindCorrect` yet): the machine proof, once the union pin ingests
-the code, takes them from the host's relocations of `IN_TASK@TLSLD` and `IN_TASK@DTPOFF`.
+pin does not ingest `grind`, so `GrindCorrect` takes its placement as a parameter: the machine proof, once the
+union pin ingests the code, takes them from the host's relocations of `IN_TASK@TLSLD` and `IN_TASK@DTPOFF`.
 -/
 
 @[expose] public section
@@ -197,7 +197,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
     TablesAt m n firstNonceTables ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ TopologyAt T m.dmem ∧
     (T < 2 ∨ PoolAt p wp T m.dmem) ∧
-    WordAt m.dmem (addrOf grindVtableLabel + 40#64) 8 (Kraken.label! grindClaimSym).toBitVec.toNat ∧
+    VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ Mapped m.dmem cell 8 ∧
     (∀ i < 48, ¬ PoolMem p wp T m.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
@@ -254,7 +254,18 @@ proofs of `grind` and the closure come when the union pin ingests their code. `o
 `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
-    FutexWakeSpec S ∧ DrainSpecLinearizable rt S cell off ∧ ReserveSpec rt S
+    PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpecLinearizable rt S cell off ∧ ReserveSpec rt S
+
+/-- The closure's code, on a host that `placed` holds of, meets its contract given `first_nonce`'s. -/
+def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (_hFirstNonce : FirstNonceSpec), GrindClaimSpec
+
+/-- `grind`'s code, on a host that `placed` holds of and whose `IN_TASK` access goes through `tlsIndex`
+and `dtpoff`, meets its contract given its callees' contracts (`GrindCallees`, with the NTT's `SCRATCH`
+at any `@DTPOFF` `off`). -/
+def GrindCorrect (placed : ∀ [Host], Prop) (tlsIndex dtpoff : ∀ [Host], BitVec 64) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat)
+    (_hCallees : GrindCallees rt S tb cell off), GrindSpec rt S tb cell tlsIndex dtpoff
 
 end ProverAsm.Statement.TranscriptTier
 

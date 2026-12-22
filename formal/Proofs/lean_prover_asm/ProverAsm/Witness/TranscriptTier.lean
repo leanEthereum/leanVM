@@ -656,7 +656,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
-    by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, tlsMapped, wordIdx 24 rfl rfl,
+    ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
     vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]
