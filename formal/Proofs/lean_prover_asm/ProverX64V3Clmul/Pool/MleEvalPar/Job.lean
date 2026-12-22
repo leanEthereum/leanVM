@@ -121,7 +121,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hlive' hkT,
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot' hRdT fun l hl i hi h ↦ ?_⟩,
       fun i hi ↦ ?_, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hkl]; exact hb,
-      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h)⟩, fun _ h ↦ (nomatch h)⟩
+      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn⟩, fun _ h ↦ (nomatch h)⟩
     · have hq : InRange (gotAddr l + BitVec.ofNat 64 i) 1 (gotAddr l + BitVec.ofNat 64 i) := by
         simp [InRange]
       rcases h with h | h
