@@ -118,7 +118,7 @@ def Log10Spec [Host] (S : Nat) : Prop :=
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
 stack. EAX (`0`, or an error that `register` ignores) is not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false)
 
 end

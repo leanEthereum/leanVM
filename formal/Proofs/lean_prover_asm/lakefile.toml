@@ -49,6 +49,7 @@ defaultTargets = [
   "ProverAsmModelExecOrch",
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
+  "ProverX64V3ClmulPool",
 ]
 
 [leanOptions]
