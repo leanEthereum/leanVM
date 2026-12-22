@@ -87,6 +87,12 @@ def add40 (x : Sym) : Sym := .bin .add .W64 x (.lit 40)
 /-- `isize::MAX / 8`, the growth's bound (`movabsq`, `322`, `494`). -/
 def r9c : Sym := .lit 1152921504606846975
 
+/-- A growth's new capacity from the capacity `x` (`RawVec::grow_amortized` for `usize`s, `400`–`408`):
+`max (2 x) 4`, `1` for `x = 0`. -/
+def growCap (x : Sym) : Sym :=
+  let d : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)) (.lit 1) (.bin .add .W64 x x)
+  .ite (.not (.cmp .ult .W64 d (.lit 5))) d (.lit 4)
+
 /-- Entry `n` of the `usize`s at `p`: `p + 8 n` (`(%r8,%r13,8)`, `(%r8,%r15,8)`). -/
 def pushAt (p n : Nat) : Sym := .bin .add .W64 (.var p) (.bin .mul .W64 (.var n) (.lit 8))
 

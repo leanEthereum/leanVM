@@ -35,16 +35,6 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 set_option Elab.async false
 
-@[expose] public section
-
-/-- A growth's new capacity from the capacity `x` (`RawVec::grow_amortized` for `usize`s, `400`–`408`):
-`max (2 x) 4`, `1` for `x = 0`. -/
-def growCap (x : Sym) : Sym :=
-  let d : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)) (.lit 1) (.bin .add .W64 x x)
-  .ite (.not (.cmp .ult .W64 d (.lit 5))) d (.lit 4)
-
-end
-
 public section
 
 sym_walk w267s := run code jt (scanIs ++ stopSites) c267.i c267.S
@@ -93,8 +83,9 @@ theorem w347_ok : w347s.S0.reg .rsp = some (.ptr 0 16) ∧ w347s.S1.reg .rsp = s
     writesWithin w347s.S2 limMu = true := by
   heavy_decide
 
-/-- `realloc(103, 8 · growCap 104)` through the GOT at `S3` and `S12`; stops at `S1`, `S10`; `S2`,
-`S7`, `S11` contradict phase `b` (capacity `0`, count `0`). -/
+/-- The leaves `0` to `9` are the states `S0` to `S9`; leaf `10` (a stop) is `S10`; leaves `11`,
+`12` are `S2`, `S3`. `realloc(103, 8 · growCap 104)` through the GOT at `S3`; stops at `S1`, `S10`;
+`S2` and `S7` contradict phase `b` (capacity `0`, count `0`). -/
 theorem w361_ok : writesWithin w361s.S0 limMu = true ∧ w361s.S1.reg .rsp = some (.ptr 0 16) ∧
     w361s.S3.reg .rsp = some (.ptr 0 8) ∧ w361s.S3.reg .rdi = some (.var 103) ∧
     w361s.S3.reg .rcx = some (growCap (.var 104)) ∧
@@ -102,11 +93,7 @@ theorem w361_ok : writesWithin w361s.S0 limMu = true ∧ w361s.S1.reg .rsp = som
     writesWithin w361s.S3 lim0 = true ∧ writesWithin w361s.S3 limMu = true ∧
     writesWithin w361s.S4 limMu = true ∧ writesWithin w361s.S5 limMu = true ∧
     writesWithin w361s.S6 limMu = true ∧ writesWithin w361s.S8 limMu = true ∧
-    writesWithin w361s.S9 limMu = true ∧ w361s.S10.reg .rsp = some (.ptr 0 16) ∧
-    w361s.S12.reg .rsp = some (.ptr 0 8) ∧ w361s.S12.reg .rdi = some (.var 103) ∧
-    w361s.S12.reg .rcx = some (growCap (.var 104)) ∧
-    w361s.S12.reg .rsi = some (.bin .mul .W64 (growCap (.var 104)) (.lit 8)) ∧
-    writesWithin w361s.S12 lim0 = true ∧ writesWithin w361s.S12 limMu = true := by
+    writesWithin w361s.S9 limMu = true ∧ w361s.S10.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
 
 /-- The push writes the entry (region `9`); `S1` contradicts the count's bound. -/

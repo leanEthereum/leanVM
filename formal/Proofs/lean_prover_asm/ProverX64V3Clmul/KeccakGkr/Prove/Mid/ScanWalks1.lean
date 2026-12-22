@@ -74,8 +74,9 @@ theorem w507_ok : w507s.S0.reg .rsp = some (.ptr 0 16) ∧ w507s.S1.reg .rsp = s
     writesWithin w507s.S2 limMu = true := by
   heavy_decide
 
-/-- `realloc(105, 8 · growCap 106)` through the GOT at `S3` and `S12`; stops at `S1`, `S10`; `S2`,
-`S6`, `S11` contradict phase `b` (capacity `0`, count `0`). -/
+/-- The leaves `0` to `9` are the states `S0` to `S9`; leaves `10` to `12` are `S1` to `S3`.
+`realloc(105, 8 · growCap 106)` through the GOT at `S3`; stops at `S1`;
+`S2` and `S6` contradict phase `b` (capacity `0`, count `0`). -/
 theorem w523_ok : writesWithin w523s.S0 limMu = true ∧ w523s.S1.reg .rsp = some (.ptr 0 16) ∧
     w523s.S3.reg .rsp = some (.ptr 0 8) ∧ w523s.S3.reg .rdi = some (.var 105) ∧
     w523s.S3.reg .rcx = some (growCap (.var 106)) ∧
@@ -83,11 +84,7 @@ theorem w523_ok : writesWithin w523s.S0 limMu = true ∧ w523s.S1.reg .rsp = som
     writesWithin w523s.S3 lim0 = true ∧ writesWithin w523s.S3 limMu = true ∧
     writesWithin w523s.S4 limMu = true ∧ writesWithin w523s.S5 limMu = true ∧
     writesWithin w523s.S7 limMu = true ∧ writesWithin w523s.S8 limMu = true ∧
-    writesWithin w523s.S9 limMu = true ∧ w523s.S10.reg .rsp = some (.ptr 0 16) ∧
-    w523s.S12.reg .rsp = some (.ptr 0 8) ∧ w523s.S12.reg .rdi = some (.var 105) ∧
-    w523s.S12.reg .rcx = some (growCap (.var 106)) ∧
-    w523s.S12.reg .rsi = some (.bin .mul .W64 (growCap (.var 106)) (.lit 8)) ∧
-    writesWithin w523s.S12 lim0 = true ∧ writesWithin w523s.S12 limMu = true := by
+    writesWithin w523s.S9 limMu = true := by
   heavy_decide
 
 /-- The push writes the entry (region `9`); `S2` contradicts the count's bound. -/
