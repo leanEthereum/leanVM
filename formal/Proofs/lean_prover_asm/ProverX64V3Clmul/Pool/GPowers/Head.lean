@@ -50,7 +50,7 @@ end
 public section
 
 /-- The task count from the quotient and the remainder by `4096`. -/
-theorem cnt_apply {n : Nat} (hn : n < 2 ^ 61) :
+theorem cnt_apply {n : Nat} (hn : n < 2 ^ 64) :
     BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 (n / 4096))
         (BitVec.ofNat 64 18446744073709551615))
       (if CmpOp.apply .ult .W64 (BitVec.ofNat 64 (n % 4096)) (BitVec.ofNat 64 1) then
@@ -281,7 +281,7 @@ theorem head_spec (hH : HeadAt k) {st : MachineState} (hpc : st.pc = Host.addrOf
   have hv1 : env.vars 1 = BitVec.ofNat 64 (n % 4096) := rfl
   have hlt : (SBool.cmp .ult .W64 (.reg .rsi) cntS).eval env = true := by
     simp only [SBool.eval, Sym.eval, cntS, hrsi', hv0, hv1]
-    rw [cnt_apply hn61, ult_ofNat (by omega) (by omega)]
+    rw [cnt_apply (by omega), ult_ofNat (by omega) (by omega)]
     exact decide_eq_true ht
   have hw4 : reg m .r11 = reg m .r11 := rfl
   by_cases h32 : n < 2 ^ 32

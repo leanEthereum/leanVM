@@ -277,7 +277,7 @@ def FcJobTarget [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off
     (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written]) (fun _ _ ↦ True)
     (blocksEff (bufsRanges [extBuf ext written]) (decodeCommitted committed (25 * n))
       (fromCommittedVal n written ext))
-    (sameOff H)
+    (sameOff H) (fun _ ↦ [])
 
 end
 
