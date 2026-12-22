@@ -120,7 +120,7 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, hkl,
+  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
     ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre hS h))
@@ -133,6 +133,7 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
   · rcases hrt.2.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)
+  · exact hrt.2.2 a h
 
 /-- The number of runs read at a cut: from the next run's address, ghost 20. -/
 def jOf (m0 : MachineData) (g : Nat → BitVec 64) : Nat := (g 20 - reg m0 .rsi).toNat / 16
