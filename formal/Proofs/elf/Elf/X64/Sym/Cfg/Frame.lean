@@ -71,6 +71,39 @@ theorem get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Na
   rw [Nat.zero_add]
   exact hget i hi
 
+theorem _root_.NativeRustcX64.Mapped.of_kept {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : Mapped d a n) (hk : Kept d d') : Mapped d' a n :=
+  fun i hi => hk _ (h i hi)
+
+/-- Part of a mapped range is mapped. -/
+theorem _root_.NativeRustcX64.Mapped.shift {d : DataMem} {a : BitVec 64} {n : Nat}
+    (h : Mapped d a n) {o n' : Nat} (hle : o + n' ≤ n) : Mapped d (a + BitVec.ofNat 64 o) n' := by
+  intro i hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h _ (by omega)
+
+/-- Part of a range that does not wrap does not wrap. -/
+theorem _root_.NativeRustcX64.NoWrap.shift {a : BitVec 64} {n : Nat} (h : NoWrap a n) {o n' : Nat}
+    (hle : o + n' ≤ n) (hpos : 0 < n') : NoWrap (a + BitVec.ofNat 64 o) n' := by
+  unfold NoWrap at h ⊢
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- **An element of a slice**: the byte at `i < len` of data memory that was data memory at `m0`
+is data memory later, does not wrap and is apart from a range `g17` apart from the slice. Slices of
+runtime length are not regions; their elements are. -/
+theorem elem_ok {m0 d : MachineData} {base g17 : BitVec 64} {len i m : Nat}
+    (hm : Mapped m0.dmem base len) (hk : Kept m0.dmem d.dmem) (nw : NoWrap base len)
+    (ap : Apart g17 m base len) (hi : i < len) :
+    Mapped d.dmem (base + BitVec.ofNat 64 i) 1 ∧ NoWrap (base + BitVec.ofNat 64 i) 1 ∧
+      Apart (base + BitVec.ofNat 64 i) 1 g17 m := by
+  refine ⟨(hm.shift (o := i) (n' := 1) (by omega)).of_kept hk,
+    NoWrap.shift nw (by omega) (by omega), ?_⟩
+  unfold Apart at ap ⊢
+  unfold NoWrap at nw
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
 variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A pointer's value**: the region's base and the offset. -/
@@ -85,11 +118,11 @@ def writesWithin (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
     lim.any fun p => p.1 == w.r && decide (p.2.1 ≤ w.off) && decide (w.off + w.n ≤ p.2.2)
 
 /-- **The frame of a walk, by ranges**: memory outside the ranges of `lim` is as it was. -/
-theorem Match.sameOutside_within (hm : Match env S m) (hwf : env.WF)
+theorem Match.sameOutside_within (hm : Match env S m) (hwf : env.WFRo)
     {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true) :
     SameOutside env.mem0 m.dmem fun a => ∃ p ∈ lim, ∃ b sz, env.regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2 := by
-  refine (hm.sameOutside hwf).mono fun a ⟨w, hw, b, sz, hb, h1, h2⟩ => ?_
+  refine (hm.sameOutside_ro hwf).mono fun a ⟨w, hw, b, sz, hb, h1, h2⟩ => ?_
   obtain ⟨p, hp, hpw⟩ := List.any_eq_true.mp (List.all_eq_true.mp h w hw)
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hpw
   obtain ⟨⟨hr, hlo⟩, hle⟩ := hpw
