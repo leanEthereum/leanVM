@@ -110,6 +110,7 @@ def post : Cut2 where
   ro := ro0
   aliases := alEnv ++ [(.bin .add .W64 (.var 27) dtpS, 8, 0), (slotS, 9, 0)]
   bounds := [alignFact 2 16]
+  ret := 298
 
 /-- The frame's words in the loops. -/
 def frW : List Write :=
@@ -139,6 +140,19 @@ def oh : Cut2 where
   labels := labsAt
   ro := ro0
   aliases := [(.var 39, 7, -8), (.var 42, 6, -8)]
+  ret := 290
+
+/-- `.LBB677_21`, a slice past `eq`'s length: `slice_index_fail`, a stop entry, after the other
+`slice_index_fail` (a chunk past `p`'s rows) that returns here. -/
+def pz : Cut2 where
+  i := 290
+  rs := rs0
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+  dirty := dirt
+  labels := labsAt
+  ro := ro0
+  ret := 293
 
 /-- XMM2's lanes as they are: the walk from `oh` zeroes XMM2 (`vpxor`, not the executor's zero
 idiom) before it reads it. -/
@@ -260,7 +274,7 @@ def ex : Cut2 where
   aliases := [(.bin .add .W64 (.var 71) (.var 70), 9, 0)]
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [12, 14, 71, 121, 153, 161, 212, 244, 252, 273]
+def cuts : List Nat := [12, 14, 71, 121, 153, 161, 212, 244, 252, 273, 290]
 
 end
 
