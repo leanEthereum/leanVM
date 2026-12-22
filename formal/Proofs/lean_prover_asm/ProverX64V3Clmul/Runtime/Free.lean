@@ -187,7 +187,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   obtain ⟨hso1, hbyte1⟩ := state_byte hm1 hwf hb1 head_mem
   by_cases hc : cap = 0
   · -- The capacity is zero: return.
-    replace hpc : st.pc = Labels.label label_1 := by
+    replace hpc : st.pc = Kraken.label! label_1 := by
       split at hpc
       · exact hpc
       · rename_i h

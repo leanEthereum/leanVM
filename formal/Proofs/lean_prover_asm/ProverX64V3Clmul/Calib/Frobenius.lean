@@ -66,9 +66,9 @@ variable [Host] {k : Nat}
 
 /-- **`frobenius` meets its contract.** -/
 theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
-    Spec (Labels.label entryLabel) (FrobeniusPre flat) (FrobeniusPost flat) := by
+    Spec (Kraken.label! entryLabel) (FrobeniusPre flat) (FrobeniusPost flat) := by
   intro m ⟨hst, htab, hnw, hap⟩
-  have hentry : Labels.label entryLabel = Host.addrOf (k + entryOffset) := hp.label entry_at
+  have hentry : Kraken.label! entryLabel = Host.addrOf (k + entryOffset) := hp.label entry_at
   rw [hentry]
   let env := frameEnv m m frobeniusStack [(reg m .rsi, 2048)]
   have hwf : env.WF :=
