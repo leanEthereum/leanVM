@@ -7,8 +7,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.After
 
 The fold's state after `j` steps (`foldAt`): one step further (`foldAt_succ`), its running total at
 most the powers of two's sum (`foldAt_snd_le`), and after all `n` the model's (`stackOffsetsRs_eq`).
-A step stores one word of the offsets (`UsizesAt.set`); the machine's `1 << size` (`shl_size`) of
-the size's low byte (`load_byte`).
+The machine's `1 << size` (`shl_size`) of the size's low byte (`load_byte`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
@@ -75,23 +74,6 @@ theorem stackOffsetsRs_eq (sizes : List Nat) :
       ((foldAt sizes sizes.length).1, LeanVM.log2Ceil (foldAt sizes sizes.length).2) := by
   rw [foldAt, List.take_of_length_le (by rw [order_length])]
   rfl
-
-/-- **A word stored** among `usize`s, the others kept. -/
-theorem UsizesAt.set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
-    (h : UsizesAt d b l) (hw : UsizeAt d' (b + BitVec.ofNat 64 (8 * i)) v)
-    (he : ∀ t < 8 * l.length, (t < 8 * i ∨ 8 * i + 8 ≤ t) →
-      d'.get? (b + BitVec.ofNat 64 t) = d.get? (b + BitVec.ofNat 64 t)) :
-    UsizesAt d' b (l.set i v) := by
-  refine ⟨by simpa using h.1, fun i' hi' => ?_⟩
-  rw [List.length_set] at hi'
-  by_cases hii : i' = i
-  · subst hii
-    rw [List.getElem_set_self]
-    exact hw
-  · rw [List.getElem_set_ne (fun h => hii h.symm)]
-    refine Coarsen.UsizeAt.of_eq (h.2 i' hi') fun t ht => ?_
-    rw [off, addr_add]
-    exact he _ (by omega) (by omega)
 
 /-- **`1 << size`** of a size below `64`, its low byte zero-extended. -/
 theorem shl_size {s : Nat} (hs : s < 64) :

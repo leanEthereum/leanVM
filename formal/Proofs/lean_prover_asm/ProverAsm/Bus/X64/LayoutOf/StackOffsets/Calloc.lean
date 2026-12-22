@@ -7,7 +7,8 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.LoopKit
 
 `call_apart`: a callee of the runtime, entered 80 bytes below the entry's RSP, writes none of a
 cut's regions (the entry's, and a part of a buffer the function allocated). `calloc_pc`: after
-`calloc(8 n, 1)`, `pc`'s facts, from the order's buffer before the call.
+`calloc(8 n, 1)`, `pc`'s facts, from the order's buffer before the call. `UsizesAt.set`: a word
+stored among `usize`s, the others kept.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
@@ -101,6 +102,24 @@ theorem UsizesAt.of_eq {d d' : DataMem} {p : BitVec 64} {ns : List Nat} (h : Usi
     UsizesAt d' p ns :=
   ⟨h.1, fun i hi => Coarsen.UsizeAt.of_eq (h.2 i hi) fun t ht => by
     rw [off, addr_add]; exact he _ (by omega)⟩
+
+omit [Host] in
+/-- **A word stored** among `usize`s, the others kept. -/
+theorem UsizesAt.set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
+    (h : UsizesAt d b l) (hw : UsizeAt d' (b + BitVec.ofNat 64 (8 * i)) v)
+    (he : ∀ t < 8 * l.length, (t < 8 * i ∨ 8 * i + 8 ≤ t) →
+      d'.get? (b + BitVec.ofNat 64 t) = d.get? (b + BitVec.ofNat 64 t)) :
+    UsizesAt d' b (l.set i v) := by
+  refine ⟨by simpa using h.1, fun i' hi' => ?_⟩
+  rw [List.length_set] at hi'
+  by_cases hii : i' = i
+  · subst hii
+    rw [List.getElem_set_self]
+    exact hw
+  · rw [List.getElem_set_ne (fun h => hii h.symm)]
+    refine Coarsen.UsizeAt.of_eq (h.2 i' hi') fun t ht => ?_
+    rw [off, addr_add]
+    exact he _ (by omega) (by omega)
 
 omit [Host] in
 /-- **After `calloc(8 n, 1)`**: `pc`'s facts, the order's buffer kept. -/
