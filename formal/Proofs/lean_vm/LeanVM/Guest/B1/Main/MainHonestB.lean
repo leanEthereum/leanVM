@@ -219,34 +219,10 @@ open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT CompleteA
 
 @[expose] public section
 
-/-- **The bounds of `main`'s non-static callees.** -/
-structure MainBs where
-  Bx : ℕ
-  Bs : ℕ
-  Bd : ℕ
-  Ba : ℕ
-  B5 : ℕ
-  B6 : ℕ
-
-/-- **Every callee's bound**, aligned with `mKids`. -/
-def mBs (fs SB SK : FnId → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
-  [b.Bx, b.Bs, m.nxd * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»,
-      m.nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»,
-    m.nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»,
-        m.nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»] ++ (if m.nd = 1 then [b.Bd]
-        else []) ++ [b.B5, b.B6] ++
-    (if m.nc = 0 then [] else [b.Ba]) ++ [SB fn_idx% «statement_digest»]
-
 /-- **`main`'s words**, its callees within `mBs`. -/
 def mainBH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (d : MainData) (m : MainIn) (Lin : Layout)
     (b : MainBs) : ℕ :=
   mainB fs d (mKids m Lin) (mBs fs SB SK m b)
-
-/-- Each non-static callee's predicate, its tree's words within its bound. -/
-def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainPreds :=
-  ⟨fun t => p.Px t ∧ t.total fs ≤ b.Bx, fun t => p.Ps t ∧ t.total fs ≤ b.Bs,
-    fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
-    fun t => p.T5 t ∧ t.total fs ≤ b.B5, fun t => p.T6 t ∧ t.total fs ≤ b.B6⟩
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
