@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Pool.Fixups
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 open ProverAsm.Runtime (WordAt AtStop bucketAt FixupAt RawTableAt CountAt SegFixupsAt
-  SegFixupsReads JTEntryAt fixupsJT fixupsArm addrOf rmw32 rowSize countOff FieldOk)
+  SegFixupsReads JTEntryAt fixupsJT fixupsArm addrOf rmw32 get?_rmw32 rowSize countOff FieldOk)
 open ProverAsm.Model.Segments (RawTable Over Segment Fixup foldHash h2)
 
 @[expose] public section
@@ -35,8 +35,8 @@ def armIdx (tb : Nat) : Nat := [147, 231, 193, 208, 170, 256].getD tb 0
 
 /-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the
 segment's fixups and overlay (`SegFixupsAt`), those bytes below `2 ^ 63` and outside the frame;
-the jump table; the counts mapped, below `2 ^ 63` and outside the frame; the frame's words of the
-chunks' buffers and of the fixups' end. -/
+the jump table; the counts mapped, below `2 ^ 63`, outside the frame and apart from those reads; the frame's
+words of the chunks' buffers and of the fixups' end. -/
 structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
     (fp ctrl : BitVec 64) (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat)
     (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)) : Prop where
@@ -50,6 +50,8 @@ structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) 
     ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧ ¬ InFrame m (addr i + BitVec.ofNat 64 q)
   slots : ∀ tb < 6, tb ≠ 2 → WordAt d (fr m (cpOff tb + 8)) 8 (cp tb).toNat
   fend : WordAt d (fr m 152) 8 (fp + BitVec.ofNat 64 (12 * s.fixups.size)).toNat
+  apart : ∀ p, (SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨
+    InRange (addrOf fixupsJT) 24 p) → ∀ j < s.fixups.size, ¬ InRange (addr j) 4 p
 
 end
 
@@ -387,7 +389,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
     rfl
 
 /-- The delta fixup `i` of `s` adds: its cell's overlay entry's, as a `u32`. -/
-def deltaOf (s : Segment) (i : Nat) (hi : i < s.fixups.size) : Nat :=
+@[expose] def deltaOf (s : Segment) (i : Nat) (hi : i < s.fixups.size) : Nat :=
   ((s.overlay s.fixups[i].cell).map (·.delta)).getD 0 % 2 ^ 32
 
 /-- **A fixup**: from its head (`L12`) with R8 at fixup `i`, its delta added to its count
@@ -466,6 +468,43 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
       omega
     · intro he
       rw [← he, show 12 * (i + 1) = 12 * i + 12 by omega]
+
+omit [Host] in
+/-- **A segment's reads survive its fixups**: after a fixup of the segment (`FixPost`), the segment's
+facts hold of the new memory. -/
+theorem SegAt.after_fix [Kraken.Labels] {m st0 st : MachineData} {o : BitVec 64} {s : Segment}
+    {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64} {nch : Nat → Nat}
+    {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
+    (h : SegAt m st0.dmem o s fp ctrl t cp nch addr l) {j : Nat} (hj : j < s.fixups.size)
+    {δ : Nat} (hP : FixPost m st0 (addr j) δ st) :
+    SegAt m st.dmem o s fp ctrl t cp nch addr l := by
+  -- Outside the frame and the count, memory is as before.
+  have hag : ∀ p, ¬ InFrame m p → ¬ InRange (addr j) 4 p → st.dmem.get? p = st0.dmem.get? p :=
+    fun p hf ha ↦ by rw [hP.out p hf, get?_rmw32, ite_eq_right ha]
+  have hjt : ∀ p, InRange (addrOf fixupsJT) 24 p → st.dmem.get? p = st0.dmem.get? p := fun p hp ↦
+    hag p (by
+      have := h.jtA (p - addrOf fixupsJT).toNat hp
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      exact this.2) (h.apart p (.inr hp) j hj)
+  have hfr : ∀ o', 64 ≤ o' → ∀ n v, o' + n ≤ 216 → WordAt st0.dmem (fr m o') n v →
+      WordAt st.dmem (fr m o') n v := fun o' ho n v hn hw ↦ hw.of_agree fun q hq ↦ by
+    rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
+    exact hP.hi _ (by omega) (by omega)
+  refine ⟨h.seg.of_agree fun p hp ↦ hag p (h.reads p hp).2 (h.apart p (.inl hp) j hj), h.reads,
+    fun i hi ↦ ?_, h.jtA, fun i hi ↦ ⟨fun q hq ↦ ?_, (h.counts i hi).2⟩, fun tb htb h2 ↦ ?_,
+    hfr 152 (by decide) 8 _ (by decide) h.fend, h.apart⟩
+  · obtain ⟨v, hv, he⟩ := h.jt i hi
+    exact ⟨v, hv.of_agree fun q hq ↦ hjt _ (by
+      rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
+      exact inRange_self_add (by omega) (by decide)), he⟩
+  · have hn := ((h.counts i hi).2 q hq).2
+    rw [hP.out _ hn, get?_rmw32]
+    split
+    · rfl
+    · exact (h.counts i hi).1 q hq
+  · refine hfr _ ?_ 8 _ ?_ (h.slots tb htb h2) <;>
+      rcases (by omega : tb = 0 ∨ tb = 1 ∨ tb = 2 ∨ tb = 3 ∨ tb = 4 ∨ tb = 5) with
+        rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all [cpOff]
 
 end
 
