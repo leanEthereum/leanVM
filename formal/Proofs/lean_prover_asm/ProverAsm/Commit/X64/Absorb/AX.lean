@@ -112,8 +112,8 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     rw [addr_add] at this
     exact this
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w13 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w13_noRet.1 w13P296 (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w13_noRet.2 w13P321 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.1 w13P296 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w13_noRet.2 w13P321 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the conditions: the flags' count the blocks', the block's index below it
   have hult := hc.1
@@ -214,9 +214,9 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
     · rw [e27, e 25 (by decide), shr_toNat _ _ hk64, hf4]
     · rw [e27, e 24 (by decide)]; exact hidx
     · rw [e26]
-      exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hu0 fun i hi => hsame _ (hoff 288 i (by omega))
+      exact ProverAsm.Bus.X64.UsizeAt.of_eq hu0 fun i hi => hsame _ (hoff 288 i (by omega))
     · rw [e 24 (by decide), ← heq]
-      exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq hu8' fun i hi => hsame _ (hoff 296 i (by omega))
+      exact ProverAsm.Bus.X64.UsizeAt.of_eq hu8' fun i hi => hsame _ (hoff 296 i (by omega))
     · rw [e28]; exact low8_merge _ _
 
 end

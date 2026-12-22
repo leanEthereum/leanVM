@@ -10,11 +10,11 @@ public import Elf.X64.Sym.Div
 environment, which at a cut are its ghosts. A state that does not read variable `j` (`stFree`: no
 symbolic value of it reads `.var j`) describes the machine whatever `j`'s value (`Match.vars`); the same
 for the return address (`Match.ret`, `j = none`), so that a block reached from calls that return to
-different places can be walked on its own. A cut that does not mention ghost `j` (no region's base is
-`j`, and `stFree`: no symbolic value of its state reads `.var j`) holds with ghost `j` set to any value
-(`At2.update`), its facts and its heap part given there. So before a walk that reaches a division, the
-cut's ghosts for the quotient and the remainder are set to them, and the walk goes on from the state
-`step_div` leaves, in the same environment.
+different places can be walked on its own (`panic_walk`). A cut that does not mention ghost `j` (no
+region's base is `j`, and `stFree`: no symbolic value of its state reads `.var j`) holds with ghost `j`
+set to any value (`At2.update`), its facts and its heap part given there. So before a walk that reaches a
+division, the cut's ghosts for the quotient and the remainder are set to them, and the walk goes on from
+the state `step_div` leaves (`afterDiv`), in the same environment.
 -/
 
 namespace NativeRustcX64.Sym
@@ -209,6 +209,29 @@ theorem Match.vars {S : SState} {m : MachineData} (hm : Match env S m) (hS : stF
 theorem Match.ret {S : SState} {m : MachineData} (hm : Match env S m) (hS : stFree none S = true) :
     Match { env with ret := ra } S m :=
   Match.vars (v := env.vars) hm hS ⟨fun _ _ => rfl, fun h => absurd h (by simp)⟩
+
+end
+
+/-! ## A block walked on its own
+
+A call's leaf needs the environment's return address to be the call's (`Stop.RetOk`), so a walk reaching
+calls that return to different places does not go through. A panic's block, reached from many cuts, is a
+cut of its own (the walks stop at its start) and is walked in the environment with its call's return
+address (`panic_walk`). -/
+
+public section
+variable [Host] {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k : Nat} {env : Env}
+
+/-- **A block whose only leaf calls `l`**, from a state that does not read the return address, reaches
+`l`. -/
+theorem panic_walk (hp : Placed code k) (hwf : env.WFRo) {S : SState} (hS : stFree none S = true)
+    {j r : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
+    (hw : run code jt cuts j S = some [⟨cs, S', .call l r⟩]) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + j)) (hm : Match env S st.data) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.Labels.label! l) st :=
+  walk_then (env := { env with ret := (Host.addrOf (k + r)).toBitVec }) hp hw
+    ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩ ⟨rfl, trivial⟩ hpc (Match.ret hm hS)
+    ⟨fun _ ⟨_, _, hpc'⟩ => .done _ hpc'.1, trivial⟩
 
 end
 

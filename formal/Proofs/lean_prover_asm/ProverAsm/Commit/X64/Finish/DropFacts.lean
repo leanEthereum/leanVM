@@ -19,7 +19,7 @@ namespace ProverAsm.Commit.X64.Finish
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 
 set_option Elab.async false
 
@@ -135,7 +135,7 @@ theorem dpre_regions (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
 theorem dpre_got (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
     GotAt m0 S ((dRs m0 up ups cnt fp n).filter fun r => 0 < r.2) ["free"] ∧
       ∀ i < 8, ¬ σ0.own (off (gotAddr "free") i) :=
-  let h := gotAt_of_regions (syms := ["free"]) (dpre_rt hpre) (dpre_regions hpre) (by simp [runtimeSyms])
+  let h := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["free"]) (dpre_rt hpre) (dpre_regions hpre) (by simp [runtimeSyms])
   ⟨h.1, h.2 _ List.mem_cons_self⟩
 
 theorem dpre_blocks (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
@@ -166,9 +166,9 @@ theorem xd_off (hpre : DropPre rt S σ0 up ups cnt fp n m0) {a : BitVec 64}
   unfold scratchRet at hs
   unfold NoWrap at hnw
   unfold Apart at hap
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at hs
   rw [inRange_iff hnw] at ha
-  rw [rsp_sub hS0] at hap
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 /-- A byte of a region of the entry state apart from `innerBlocks` (the `Progress`, the outer box) is
@@ -191,7 +191,7 @@ theorem dmine (hpre : DropPre rt S σ0 up ups cnt fp n m0) {r : BitVec 64 × Nat
 omit [Host] in
 /-- A `usize`'s bytes are data memory. -/
 theorem usize_mapped {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) : Mapped d a 8 :=
-  fun i hi => by rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]; rfl
+  fun i hi => by rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]; rfl
 
 omit [Host] in
 /-- Bytes `[o, o + k)` from `a`, mapped, give bytes `o + i` of `a`. -/

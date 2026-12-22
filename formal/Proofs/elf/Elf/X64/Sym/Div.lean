@@ -33,6 +33,11 @@ def udivW (w : Width) (a b : BitVec 64) : BitVec 64 :=
 def umodW (w : Width) (a b : BitVec 64) : BitVec 64 :=
   BitVec.ofNat 64 ((low w a).toNat % (low w b).toNat)
 
+/-- The state after a division: RAX and RDX the variables `i` and `j`, the flags unknown. A walk goes on
+from it. -/
+def afterDiv (i j : Nat) (S : SState) : SState :=
+  ((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags
+
 end
 
 public section
@@ -46,15 +51,13 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        st.data) ⟨m, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+      ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
       q = udivW w (m.regs.get64 .rax) (m.regs.get64 r) →
       rm = umodW w (m.regs.get64 .rax) (m.regs.get64 r) →
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
+      Match env (afterDiv i j S) { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
     intro q rm st hq' hrm'
     exact ((hm.set64 .rax (x := q) fun u hu ↦ by cases hu; rw [Sym.eval, hq, hq']).set64 .rdx
       (x := rm) fun u hu ↦ by cases hu; rw [Sym.eval, hrm, hrm']).setFlags _ (flagsOk_unknown st)
@@ -158,15 +161,13 @@ theorem step_divRM {w : Width} (hw : w = .W32 ∨ w = .W64) {o : RegOrMem w} {k 
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (v.eval env) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (v.eval env))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (v.eval env)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        st.data) ⟨m, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+      ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
       q = udivW w (m.regs.get64 .rax) (v.eval env) →
       rm = umodW w (m.regs.get64 .rax) (v.eval env) →
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
+      Match env (afterDiv i j S) { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
     intro q rm st hq' hrm'
     exact ((hm.set64 .rax (x := q) fun u hu ↦ by cases hu; rw [Sym.eval, hq, hq']).set64 .rdx
       (x := rm) fun u hu ↦ by cases hu; rw [Sym.eval, hrm, hrm']).setFlags _ (flagsOk_unknown st)

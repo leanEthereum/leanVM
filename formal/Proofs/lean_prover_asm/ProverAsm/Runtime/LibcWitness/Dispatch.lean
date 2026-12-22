@@ -128,7 +128,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
         h1 hstk0 h3 h2).dfKept hdf) fun st' ⟨⟨g1, g2, g3, _, g5⟩, g6⟩ =>
         Or.inl ⟨g1, g2, ⟨[], h5, m.dmem, σ, lines, hrefl _, fun _ _ => by rw [g3],
           ⟨by rw [g3]; exact hrt, by rw [g3]; exact htls,
-            fun i hi _ hp => Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ => hb, fun _ h => .inl h⟩,
+            fun i hi _ hp => Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ => hb, fun _ h => .inl h, fun _ hb hn => absurd hb hn⟩,
           by rw [g3]; exact hheap.1⟩, h4.trans g5, g6.trans (hd.trans hdf0)⟩
     · let cl : Claim := ⟨c, job.tasks, w0⟩
       have hr : rspOf st.data = rspOf m := h3

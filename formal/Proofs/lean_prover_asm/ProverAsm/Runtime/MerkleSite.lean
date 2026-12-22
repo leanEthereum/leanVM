@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Sim
+public import ProverAsm.Contract.Commit.Merkle
 
 /-!
 # The Merkle builder in memory
@@ -16,8 +17,9 @@ The layout is the pinned `x86v3clmul` assembly's (`formal/Bridge/rustc_prover/`)
 `MerkleBuilder::new`, which stores the builder at RDI, and `MerkleBuilder::{absorb, complete}`,
 which read it:
 
-- `LeafHasher::row_bytes` at `+8`; `Nodes::base` (the tree's first node) at `+248`,
-  `Nodes::num_leaves` at `+256`, `Nodes::cut` (a byte) at `+264` (`MerkleAt`).
+- The leaf hasher at `0..224` (`LeafHasher::row_bytes` at `+8`); `Nodes::tree`, a `Vec`, at `+224`;
+  `Nodes::base` (the tree's first node) at `+248`, `Nodes::num_leaves` at `+256`, `Nodes::cut` at
+  `+264` (`MerkleAt`, `BuilderAt`'s header).
 - `Progress::units` (a boxed slice of boxed slices of `AtomicUsize`) at `+272` (pointer) and `+280`
   (length); level `j`'s slice at `units + 16·j` (pointer, then length), unit `u`'s counter the word at
   `8·u` in it (`lock xadd` in `complete`).
@@ -38,9 +40,12 @@ complete. It is an equivalence (`MerkleSame.refl`, `.symm`, `.trans`).
 
 **The sink's job** (`merkleJob`): `Done d f` that block `f`'s flag is set, `Fits k f words d` the
 checks `absorb` makes before claiming (aligned, inside the tree, of the blocks' size, whole leaf groups
-of a cut tree), `Inv` the builder's layout, its own memory mapped and apart from `Arena`, `Free` and the
-flags' pointer, and the flags mapped once complete. `MerkleSame` keeps `Inv` (`merkle_invSame`) and the
-readiness of the transform's claims (`merkle_readySame`).
+of a cut tree), `Inv` the builder's layout (`MerkleAt`), its own memory and the tables it reads mapped
+and apart from `Arena`, `Free` and the flags' pointer, the tables' bytes, and the builder's regions
+and the tables pairwise apart: `AbsorbPre`'s memory part but for the `OnceLock` and the flags, which
+the claims write (they come from the representation, `MerkleFlagsOk` and `MerkleFlagsAt`).
+`MerkleSame` keeps `Inv` (`merkle_invSame`) and the readiness of the transform's claims
+(`merkle_readySame`); writes off the bytes `Inv` reads keep it (`merkle_invFrame`).
 
 `RepMem d0 d st` (memory `d` represents the builder `st`, `d0` the memory at the dispatch's start):
 each byte of a node from the cut up is its digest's where the model wrote it and `d0`'s where not;
@@ -57,6 +62,7 @@ namespace ProverAsm.Runtime
 
 open NativeRustcX64 ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder LeanVM.Parameters
   LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Commit (UsizeAt VecAt)
 
 @[expose] public section
 
@@ -70,15 +76,31 @@ def mbUnits : Nat := 272
 /-- `UNIT`: the nodes one unit's counter counts at most. -/
 def unitSize : Nat := 1024
 
-/-- The builder at `p`: its tree's first node `base`, `N` leaves, the cut, and the units' slices at
-`units`, level `j`'s counters from `uptr j`. -/
-structure MerkleAt (d : DataMem) (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) :
-    Prop where
-  base : WordAt d (p + BitVec.ofNat 64 mbBase) 8 base.toNat
-  numLeaves : WordAt d (p + BitVec.ofNat 64 mbNumLeaves) 8 N
-  cut : d.get? (p + BitVec.ofNat 64 mbCut) = some (UInt8.ofNat cut)
-  unitsAt : WordAt d (p + BitVec.ofNat 64 mbUnits) 8 units.toNat
-  levels : ∀ j ≤ Nat.log2 N, WordAt d (units + BitVec.ofNat 64 (16 * j)) 8 (uptr j).toNat
+/-- The nodes the buffer holds, from the cut up: `(2N >> cut) - 1`. -/
+def nodesLen (N cut : Nat) : Nat := (2 * N) >>> cut - 1
+
+/-- Level `j`'s counters: `ceil((N >> j) / UNIT)`. -/
+def unitsOf (N j : Nat) : Nat := (N >>> j + unitSize - 1) / unitSize
+
+/-- **The builder's layout at `p`** (`BuilderAt`'s header, `MerkleBuilder::new`'s stores): `N = 2^h`
+leaves, the cut at most `log2 N`, the leaf hasher `lh`; `Nodes::tree`, a `Vec` of `nodesLen N cut`
+nodes in the buffer `base`, and `base` again; the leaf count and the cut, twice; the units' slices at
+`units`, `log2 N + 1` of them, level `j`'s counters from `uptr j`, `unitsOf N j` of them. -/
+structure MerkleAt (d : DataMem) (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (lh : LeafHasher) : Prop where
+  pow : ∃ h, N = 2 ^ h ∧ h ≤ 62
+  cut_le : cut ≤ Nat.log2 N
+  leaves : ProverAsm.Contract.Commit.Merkle.LeafHasherAt d p lh
+  vec : VecAt d (p + BitVec.ofNat 64 224) base (nodesLen N cut)
+  baseAt : UsizeAt d (p + BitVec.ofNat 64 mbBase) base.toNat
+  numLeaves : UsizeAt d (p + BitVec.ofNat 64 mbNumLeaves) N
+  cutAt : UsizeAt d (p + BitVec.ofNat 64 mbCut) cut
+  progLeaves : UsizeAt d (p + BitVec.ofNat 64 312) N
+  progCut : UsizeAt d (p + BitVec.ofNat 64 320) cut
+  unitsAt : UsizeAt d (p + BitVec.ofNat 64 mbUnits) units.toNat
+  unitsLen : UsizeAt d (p + BitVec.ofNat 64 280) (Nat.log2 N + 1)
+  levels : ∀ j ≤ Nat.log2 N, UsizeAt d (units + BitVec.ofNat 64 (16 * j)) (uptr j).toNat ∧
+    UsizeAt d (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8) (unitsOf N j)
 
 /-- Node `i` of level `j`, from the cut up: `Nodes::level_mut`'s address. -/
 def nodeAddr (base : BitVec 64) (N cut j i : Nat) : BitVec 64 :=
@@ -236,30 +258,54 @@ def MerkleFits (p : BitVec 64) (k f words : Nat) (d : DataMem) : Prop :=
   8 * words = 2 ^ k * mbRows p d ∧ 2 ^ k ∣ f ∧ f + 2 ^ k ≤ mbLeaves p d ∧
     (OnceDone p d → flagsLen p d = mbLeaves p d / 2 ^ k) ∧ (mbCutW p d ≠ 0 → mbCutW p d ≤ k)
 
-/-- The builder's own memory: its header but the flags' pointer, its units' slices, its nodes and
-counters. -/
-def MerkleOwn (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (q : BitVec 64) :
-    Prop :=
+/-- A byte of the builder's header that `MerkleAt` reads: outside the `OnceLock` (`288..312`). -/
+def HdrRead (p q : BitVec 64) : Prop :=
+  ∃ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbOnce + 8) ∧ q = p + BitVec.ofNat 64 i
+
+/-- The bytes whose values the sink's invariant reads: the header outside the `OnceLock`, the units'
+slices (pointer and length) and the tables `tabs` (address, bytes). -/
+def MerkleRead (p units : BitVec 64) (N : Nat) (tabs : List (BitVec 64 × List UInt8))
+    (q : BitVec 64) : Prop :=
+  HdrRead p q ∨ (∃ j ≤ Nat.log2 N, InRange (units + BitVec.ofNat 64 (16 * j)) 16 q) ∨
+    ∃ t ∈ tabs, InRange t.1 t.2.length q
+
+/-- The builder's own memory: its header but the flags' pointer, its units' slices, its nodes'
+buffer, its nodes and counters, and the tables `tabs`. -/
+def MerkleOwn (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (tabs : List (BitVec 64 × List UInt8)) (q : BitVec 64) : Prop :=
   (InRange p mbBytes q ∧ ¬ PtrWord p q) ∨
-    (∃ j ≤ Nat.log2 N, InRange (units + BitVec.ofNat 64 (16 * j)) 8 q) ∨ InBuilder base uptr N cut q
+    (∃ j ≤ Nat.log2 N, InRange (units + BitVec.ofNat 64 (16 * j)) 16 q) ∨
+    InRange base (32 * nodesLen N cut) q ∨ InBuilder base uptr N cut q ∨
+    ∃ t ∈ tabs, InRange t.1 t.2.length q
+
+/-- The builder's regions and the tables (`builderRegions` without the flags, `tableRegions`): the
+header, the nodes' buffer, the units' slices and each level's counters. -/
+def merkleRegions (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (tabs : List (BitVec 64 × List UInt8)) : List (BitVec 64 × Nat) :=
+  (p, mbBytes) :: (base, 32 * nodesLen N cut) :: (units, 16 * (Nat.log2 N + 1)) ::
+    ((List.range (Nat.log2 N + 1)).map fun j ↦ (uptr j, 8 * unitsOf N j)) ++
+    tabs.map fun t ↦ (t.1, t.2.length)
 
 /-- **The sink's invariant**: the builder's own memory mapped and apart from `Arena`, `Free` and the
-flags' pointer; the builder's layout (`MerkleAt`); the flags' pointer mapped; the flags mapped once
-allocated. -/
-def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (Arena Free : BitVec 64 → Prop) (d : DataMem) : Prop :=
-  (∀ q, MerkleOwn p base units uptr N cut q →
+flags' pointer; the builder's layout (`MerkleAt`, the leaf hasher `lh`); the flags' pointer mapped;
+the tables' bytes; the builder's regions and the tables not wrapping around and pairwise apart. -/
+def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
+    (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (d : DataMem) : Prop :=
+  (∀ q, MerkleOwn p base units uptr N cut tabs q →
       ¬ Arena q ∧ ¬ Free q ∧ ¬ PtrWord p q ∧ (d.get? q).isSome) ∧
-    MerkleAt d p base units uptr N cut ∧
+    MerkleAt d p base units uptr N cut lh ∧
     (∀ i < 8, (d.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome) ∧
-    (OnceDone p d → Mapped d (flagsPtr p d) (flagsLen p d))
+    (∀ t ∈ tabs, BytesAt d t.1 t.2) ∧
+    (∀ r ∈ merkleRegions p base units uptr N cut tabs, NoWrap r.1 r.2) ∧
+    (merkleRegions p base units uptr N cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
 /-- **The Merkle sink's job**, its effect `eff` the absorb's (the deep pass's machine proof gives
 it), its `Same` the renaming of the flags' block. -/
-def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
-    (Arena Free : BitVec 64 → Prop) (eff : Nat → List K → DataMem → DataMem) : SinkJob :=
-  ⟨MerkleInv p base units uptr N cut Arena Free, MerkleDone p, fun k f words d ↦ MerkleFits p k f words d,
-    eff, MerkleSame p Arena Free⟩
+def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
+    (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop)
+    (eff : Nat → List K → DataMem → DataMem) : SinkJob :=
+  ⟨MerkleInv p base units uptr N cut lh tabs Arena Free, MerkleDone p,
+    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free⟩
 
 theorem MerkleSame.leaves_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     mbLeaves p a = mbLeaves p b := h.word (by decide) (.inr (by decide))
@@ -292,54 +338,163 @@ theorem MerkleSame.fits_iff {a b : DataMem} (h : MerkleSame p Arena Free a b) (k
 /-- **The renaming keeps the readiness of the transform's claims** (`TransformArgs.claimReady`):
 each block of the claim not done and fitting. -/
 theorem merkle_readySame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (lh : LeafHasher) (tabs : List (BitVec 64 × List UInt8))
     (eff : Nat → List K → DataMem → DataMem) (a : TransformArgs) (k : Nat) :
     ReadySame (MerkleSame p Arena Free)
-      (a.claimReady (merkleJob p base units uptr N cut Arena Free eff) k) := by
+      (a.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free eff) k) := by
   intro c d d' h hr i h1 h2
   obtain ⟨hd, hf⟩ := hr i h1 h2
   exact ⟨fun h' ↦ hd ((h.done_iff _).mpr h'), (h.fits_iff _ _ _).mp hf⟩
 
+/-! ### The invariant reads only `MerkleRead` -/
+
+theorem bytesAt_congr {a b : DataMem} {x : BitVec 64} {bs : List UInt8}
+    (h : ∀ i < bs.length, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
+    (hb : BytesAt a x bs) : BytesAt b x bs :=
+  fun i hi ↦ by rw [← h i hi]; exact hb i hi
+
+theorem usizeAt_congr {a b : DataMem} {x : BitVec 64} {n : Nat}
+    (h : ∀ i < 8, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
+    (hu : UsizeAt a x n) : UsizeAt b x n :=
+  ⟨hu.1, bytesAt_congr (fun i hi ↦ h i (by simpa [wordBytes] using hi)) hu.2⟩
+
+theorem length_flatMap_wordBytes : ∀ l : List UInt64, (l.flatMap wordBytes).length = 8 * l.length
+  | [] => rfl
+  | w :: l => by
+    rw [List.flatMap_cons, List.length_append, length_flatMap_wordBytes l]
+    simp only [wordBytes, List.length_map, List.length_range, List.length_cons]
+    omega
+
+theorem stateBytes_length (s : KeccakState) :
+    (ProverAsm.Contract.Commit.Merkle.stateBytes s).length = 200 := by
+  rw [ProverAsm.Contract.Commit.Merkle.stateBytes, length_flatMap_wordBytes, Vector.length_toList]
+
+/-- A leaf hasher's bytes equal in two memories: it is the same leaf hasher. -/
+theorem leafHasherAt_congr {a b : DataMem} {x : BitVec 64} {lh : LeafHasher}
+    (h : ∀ i < 224, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
+    (ha : ProverAsm.Contract.Commit.Merkle.LeafHasherAt a x lh) :
+    ProverAsm.Contract.Commit.Merkle.LeafHasherAt b x lh := by
+  have hu : ∀ o, o + 8 ≤ 224 → ∀ {n}, UsizeAt a (x + BitVec.ofNat 64 o) n →
+      UsizeAt b (x + BitVec.ofNat 64 o) n :=
+    fun o ho _ ↦ usizeAt_congr fun i hi ↦ by rw [add_ofNat_add]; exact h _ (by omega)
+  have hs : ∀ o, o + 200 ≤ 224 → ∀ s, BytesAt a (x + BitVec.ofNat 64 o)
+      (ProverAsm.Contract.Commit.Merkle.stateBytes s) →
+      BytesAt b (x + BitVec.ofNat 64 o) (ProverAsm.Contract.Commit.Merkle.stateBytes s) :=
+    fun o ho s ↦ bytesAt_congr fun i hi ↦ by
+      rw [stateBytes_length] at hi; rw [add_ofNat_add]; exact h _ (by omega)
+  have h0 : ∀ {n}, UsizeAt a x n → UsizeAt b x n :=
+    fun hx ↦ usizeAt_congr (fun i hi ↦ h i (by omega)) hx
+  dsimp only [ProverAsm.Contract.Commit.Merkle.LeafHasherAt] at ha ⊢
+  obtain ⟨h1, h2⟩ := ha
+  refine ⟨hu 8 (by decide) h1, ?_⟩
+  by_cases hc : lh.image = lh.rowBytes
+  · simp only [hc, ↓reduceIte] at h2 ⊢
+    exact ⟨h0 h2.1, hs 16 (by decide) _ h2.2⟩
+  · simp only [hc, ↓reduceIte] at h2 ⊢
+    exact ⟨h0 h2.1, hu 16 (by decide) h2.2.1, hs 24 (by decide) _ h2.2.2⟩
+
+/-- **The builder's layout reads only `MerkleRead`**: memories equal there hold the same layout. -/
+theorem MerkleAt.congr {a b : DataMem} {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)}
+    (h : ∀ q, MerkleRead p units N tabs q → a.get? q = b.get? q)
+    (ha : MerkleAt a p base units uptr N cut lh) : MerkleAt b p base units uptr N cut lh := by
+  have hread : ∀ i, i < mbBytes → ¬ (mbFlagsPtr ≤ i ∧ i < mbOnce + 8) →
+      a.get? (p + BitVec.ofNat 64 i) = b.get? (p + BitVec.ofNat 64 i) :=
+    fun i hi hn ↦ h _ (.inl ⟨i, hi, hn, rfl⟩)
+  have hh : ∀ o, o + 8 ≤ 288 ∨ (312 ≤ o ∧ o + 8 ≤ 328) → ∀ {n},
+      UsizeAt a (p + BitVec.ofNat 64 o) n → UsizeAt b (p + BitVec.ofNat 64 o) n :=
+    fun o ho _ ↦ usizeAt_congr fun i hi ↦ by
+      rw [add_ofNat_add]
+      exact hread (o + i) (by unfold mbBytes; omega) (by unfold mbFlagsPtr mbOnce; omega)
+  have hw0 : ∀ j ≤ Nat.log2 N, ∀ {n}, UsizeAt a (units + BitVec.ofNat 64 (16 * j)) n →
+      UsizeAt b (units + BitVec.ofNat 64 (16 * j)) n :=
+    fun j hj _ ↦ usizeAt_congr fun i hi ↦ h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))
+  have hw8 : ∀ j ≤ Nat.log2 N, ∀ {n},
+      UsizeAt a (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8) n →
+      UsizeAt b (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8) n :=
+    fun j hj _ ↦ usizeAt_congr fun i hi ↦ by
+      rw [add_ofNat_add]
+      exact h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))
+  have hvec : VecAt b (p + BitVec.ofNat 64 224) base (nodesLen N cut) := by
+    obtain ⟨cap, h1, h2, h3, rest⟩ := ha.vec
+    simp only [ProverAsm.Statement.Commit.off, add_ofNat_add] at h2 h3
+    refine ⟨cap, hh _ (by decide) h1, ?_, ?_, rest⟩
+    · simp only [ProverAsm.Statement.Commit.off, add_ofNat_add]; exact hh _ (by decide) h2
+    · simp only [ProverAsm.Statement.Commit.off, add_ofNat_add]; exact hh _ (by decide) h3
+  exact ⟨ha.pow, ha.cut_le,
+    leafHasherAt_congr (fun i hi ↦ hread i (by unfold mbBytes; omega)
+      (by unfold mbFlagsPtr mbOnce; omega)) ha.leaves, hvec,
+    hh _ (by decide) ha.baseAt, hh _ (by decide) ha.numLeaves, hh _ (by decide) ha.cutAt,
+    hh _ (by decide) ha.progLeaves, hh _ (by decide) ha.progCut, hh _ (by decide) ha.unitsAt,
+    hh _ (by decide) ha.unitsLen,
+    fun j hj ↦ ⟨hw0 j hj (ha.levels j hj).1, hw8 j hj (ha.levels j hj).2⟩⟩
+
+/-- The bytes the invariant reads are the builder's own. -/
+theorem merkleRead_own {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {tabs : List (BitVec 64 × List UInt8)} {q : BitVec 64} (hq : MerkleRead p units N tabs q) :
+    MerkleOwn p base units uptr N cut tabs q := by
+  rcases hq with ⟨i, hi, hn, rfl⟩ | hl | ht
+  · refine .inl ⟨inRange_add hi, fun hp ↦ hn ?_⟩
+    have := (ptrWord_hdr p hi).mp hp
+    unfold mbOnce; unfold mbFlagsPtr at this ⊢; omega
+  · exact .inr (.inl hl)
+  · exact .inr (.inr (.inr (.inr ht)))
+
 /-- The builder's own bytes read the same. -/
-theorem MerkleSame.own {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {a b : DataMem}
-    (h : MerkleSame p Arena Free a b) (hi : MerkleInv p base units uptr N cut Arena Free a) {q : BitVec 64}
-    (hq : MerkleOwn p base units uptr N cut q) : a.get? q = b.get? q := by
+theorem MerkleSame.own {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+    {tabs : List (BitVec 64 × List UInt8)} {a b : DataMem} (h : MerkleSame p Arena Free a b)
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free a) {q : BitVec 64}
+    (hq : MerkleOwn p base units uptr N cut tabs q) : a.get? q = b.get? q := by
   obtain ⟨h1, h2, h3, -⟩ := hi.1 q hq
   exact h.outside q h1 h2 h3
 
-theorem own_hdr (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) {o n : Nat}
-    (ho : o + n ≤ mbBytes) (hp : o + n ≤ mbFlagsPtr ∨ mbFlagsPtr + 8 ≤ o) {i : Nat} (hi : i < n) :
-    MerkleOwn p base units uptr N cut (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
-  rw [add_ofNat_add]
-  refine .inl ⟨inRange_add (by omega), fun h ↦ ?_⟩
-  have := (ptrWord_hdr p (by omega)).mp h
-  simp only [mbFlagsPtr] at hp this; omega
-
 /-- **The renaming keeps the sink's invariant.** -/
-theorem merkle_invSame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) :
-    InvSame (MerkleSame p Arena Free) (MerkleInv p base units uptr N cut Arena Free) := by
+theorem merkle_invSame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (lh : LeafHasher) (tabs : List (BitVec 64 × List UInt8)) :
+    InvSame (MerkleSame p Arena Free) (MerkleInv p base units uptr N cut lh tabs Arena Free) := by
   intro a b h hi
-  have hw : ∀ {o n v : Nat}, o + n ≤ mbBytes → (o + n ≤ mbFlagsPtr ∨ mbFlagsPtr + 8 ≤ o) →
-      WordAt a (p + BitVec.ofNat 64 o) n v → WordAt b (p + BitVec.ofNat 64 o) n v :=
-    fun ho hp ↦ wordAt_congr fun i hi' ↦ h.own hi (own_hdr base units uptr N cut ho hp hi')
-  obtain ⟨hown, hat, hptr, hfl⟩ := hi
-  refine ⟨fun q hq ↦ ?_, ⟨?_, ?_, ?_, ?_, fun j hj ↦ ?_⟩, fun i hi' ↦ ?_, fun ho ↦ ?_⟩
-  · obtain ⟨h1, h2, h3, h4⟩ := hown q hq
-    exact ⟨h1, h2, h3, by rw [← h.outside q h1 h2 h3]; exact h4⟩
-  · exact hw (by decide) (.inl (by decide)) hat.base
-  · exact hw (by decide) (.inl (by decide)) hat.numLeaves
-  · rw [← h.header mbCut (by decide) (by decide)]; exact hat.cut
-  · exact hw (by decide) (.inl (by decide)) hat.unitsAt
-  · refine wordAt_congr (fun i hi' ↦ ?_) (hat.levels j hj)
-    have hq : MerkleOwn p base units uptr N cut (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i) :=
-      .inr (.inl ⟨j, hj, inRange_add hi'⟩)
-    obtain ⟨h1, h2, h3, -⟩ := hown _ hq
-    exact h.outside _ h1 h2 h3
-  · rw [← h.ptrMapped i hi']; exact hptr i hi'
-  · have ha := h.once_iff.mpr ho
-    intro i hi'
-    rw [← h.len_eq] at hi'
-    rw [← h.flags ha i hi']
-    exact hfl ha i hi'
+  have hagree : ∀ q, MerkleOwn p base units uptr N cut tabs q → a.get? q = b.get? q :=
+    fun _ hq ↦ h.own hi hq
+  obtain ⟨hown, hat, hptr, htab, hnw, hap⟩ := hi
+  refine ⟨fun q hq ↦ ?_, hat.congr fun q hq ↦ hagree q (merkleRead_own hq),
+    fun i hi' ↦ by rw [← h.ptrMapped i hi']; exact hptr i hi',
+    fun t ht ↦ bytesAt_congr (fun i hi' ↦ hagree _ (.inr (.inr (.inr (.inr ⟨t, ht, inRange_add hi'⟩)))))
+      (htab t ht), hnw, hap⟩
+  obtain ⟨h1, h2, h3, h4⟩ := hown q hq
+  exact ⟨h1, h2, h3, by rw [← hagree q hq]; exact h4⟩
+
+/-- **The claims' writes keep the sink's invariant** (`InvFrame`), when no claim writes a byte the
+invariant reads (`MerkleRead`: the header outside the `OnceLock`, the units' slices, the tables): a
+claim may write the nodes, the counters, the `OnceLock`, `Arena` and `Free`. -/
+theorem merkle_invFrame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (lh : LeafHasher) (tabs : List (BitVec 64 × List UInt8)) {W : Claim → BitVec 64 → Prop}
+    (hW : ∀ c q, W c q → ¬ MerkleRead p units N tabs q) :
+    InvFrame (MerkleInv p base units uptr N cut lh tabs Arena Free) W := by
+  intro a b hi hk hs
+  have hagree : ∀ q, MerkleRead p units N tabs q → a.get? q = b.get? q := fun q hq ↦
+    (hs q fun ⟨c, hc⟩ ↦ hW c q hc hq).symm
+  obtain ⟨hown, hat, hptr, htab, hnw, hap⟩ := hi
+  refine ⟨fun q hq ↦ ?_, hat.congr hagree, fun i hi' ↦ hk _ (hptr i hi'),
+    fun t ht ↦ bytesAt_congr (fun i hi' ↦ hagree _ (.inr (.inr ⟨t, ht, inRange_add hi'⟩))) (htab t ht),
+    hnw, hap⟩
+  obtain ⟨h1, h2, h3, h4⟩ := hown q hq
+  exact ⟨h1, h2, h3, hk q h4⟩
+
+/-- The builder's 328 bytes are mapped. -/
+theorem MerkleInv.mapped_hdr {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)} {d : DataMem}
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) : Mapped d p mbBytes := fun i hi' ↦ by
+  by_cases hp : mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8
+  · have := hi.2.2.1 (i - mbFlagsPtr) (by omega)
+    rwa [Nat.add_sub_cancel' hp.1] at this
+  · exact (hi.1 _ (.inl ⟨inRange_add hi', fun h ↦ hp ((ptrWord_hdr p hi').mp h)⟩)).2.2.2
+
+/-- The nodes' buffer is mapped. -/
+theorem MerkleInv.mapped_nodes {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)} {d : DataMem}
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
+    Mapped d base (32 * nodesLen N cut) := fun _ hi' ↦
+  (hi.1 _ (.inr (.inr (.inl (inRange_add hi'))))).2.2.2
 
 /-! ## Memory represents the builder -/
 
@@ -509,6 +664,47 @@ theorem merkle_obligations {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat 
   ⟨Ctx.linearizable_mono (Ctx.sim_linearizableL hs l0 first T) fun _ _ h ↦ merkleSame_of_rep hH h,
     fun _ _ h ↦ merkleView_same h,
     fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs (merkleView_reads hH) ht hp hd⟩
+
+/-! ## What the instantiation of `SimulatesL` owes
+
+The deep pass's machine proof fixes `Out`, `OutFlags`, `Loc` and `cstep` when it proves
+`SimulatesL`. The sink's lemmas over `RepL` (`MerkleSiteRepL.lean`) take two properties of that
+choice, which it proves of its definitions. -/
+
+/-- The places of a dispatch's start with the blocks `done` begun (`Ctx.Run.pcs_eq`): done once begun
+or past the tree's blocks, else at the first step. -/
+def Ctx.pcsOf (cx : Ctx) (done : Nat → Bool) : Nat → AbsorbPc :=
+  fun t ↦ if done t = true ∨ cx.G0 ≤ t then .done else .start (t * 2 ^ cx.sh.b) (cx.rows t)
+
+/-- **`Out` reads the places only at `F`**: every byte outside `F` that `RepL` gives as `Out` of the
+places is the same for all places. -/
+def MerkleOutOk (F : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8) : Prop :=
+  ∀ a b q, ¬ F q → Out a q = Out b q
+
+/-- **The flags are the blocks begun**: memory that represents a dispatch's start with the blocks
+`done` begun holds, once the flags are allocated (the `Once` word `0`), `n` of them (the count at
+`+296`), flag `g` the byte `1` if `done g` and `0` if not; before, the `Once` word `3` and no block
+begun. -/
+def MerkleFlagsOk {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
+    (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop)
+    (n : Nat) : Prop :=
+  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+    (OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 0 ∧
+      WordAt d (p + BitVec.ofNat 64 mbFlagsLen) 8 n ∧
+      ∀ g < n, d.get? (flagsPtr p d + BitVec.ofNat 64 g) = some (if done g then 1 else 0)) ∧
+    (¬ OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 3 ∧ ∀ g, done g = false)
+
+/-- **The flags' block is a block of the dispatch's allocator**: in memory that represents a
+dispatch's start, once the flags are allocated, their block is mapped, does not wrap around and lies
+inside `Arena`. -/
+def MerkleFlagsAt {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
+    (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) :
+    Prop :=
+  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+    OnceDone p d → Mapped d (flagsPtr p d) (flagsLen p d) ∧ NoWrap (flagsPtr p d) (flagsLen p d) ∧
+      ∀ i < flagsLen p d, Arena (flagsPtr p d + BitVec.ofNat 64 i)
 
 end
 

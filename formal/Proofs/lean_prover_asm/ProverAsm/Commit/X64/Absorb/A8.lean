@@ -20,7 +20,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf unm_of_kept usize_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf usize_leaf)
+open ProverAsm.Bus.X64 (unm_of_kept)
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -88,32 +89,34 @@ theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : On
     (he : ∀ i < 24, d'.get? (q + BitVec.ofNat 64 i) = d.get? (q + BitVec.ofNat 64 i)) (hk : Kept d d') :
     OnceLockAt d' q (some (f, n)) := by
   obtain ⟨w, u0, u8, hm⟩ := h
-  refine ⟨WordAt.of_agree w fun i hi => ?_, ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u0 fun i hi => he i (by omega),
-    ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u8 fun i hi => ?_, fun i hi => hk _ (hm i hi)⟩
+  refine ⟨WordAt.of_agree w fun i hi => ?_, ProverAsm.Bus.X64.UsizeAt.of_eq u0 fun i hi => he i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq u8 fun i hi => ?_, fun i hi => hk _ (hm i hi)⟩
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
 
 /-- **The flags across a change of memory** off the stack and in bytes `R`, data memory at the entry and
 none of the runtime's, keeping what was data memory, with the `OnceLock`'s bytes and the flags outside. -/
-theorem OnceAt.of_sameR {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem (fun a => scratchRet m0 S a ∨ R a)) (hk : Kept d.dmem d'.dmem)
     (hp : ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) ∧
       ¬R (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i))
     (hR : ∀ a, R a → ¬σ0.own a ∧ (m0.dmem.get? a).isSome)
+    (hRg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
     (hf : ∀ (σ : RtState) (fp' : BitVec 64 × Nat), (fp = none → Fresh S σ0 σ m0 d fp'.1 fp'.2) →
       (∀ f, fp = some f → fp' = f) → ∀ i < fp'.2, ¬R (off fp'.1 i))
     (h24 : g' 24 = g 24) :
     OnceAt rt S σ0 m0 X fp done g' d' := by
   obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
   have hfR := hf σ (f, n) (fun h0 => (hnone h0).2) hsome
-  refine ⟨σ, (f, n), hσ.frame hs fun a ha ho => ?_, hkl,
+  refine ⟨σ, (f, n), hσ.frame hs hk (fun a ha ho => ?_)
+      (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)), hkl,
     onceLockAt_of_agree hol (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2) hk, hnw,
     fun i hi => ?_, fun h0 => ?_, hsome⟩
   · rcases ha with ha | ha
     · exact hσ.not_stack hrt (fun _ h => h.elim) ha ho
-    · rcases hσ.2.2 a ho with h' | h' | h'
+    · rcases hσ.2.2.2 a ho with h' | h' | h'
       · exact (hR a ha).1 h'
       · have := (hR a ha).2
         unfold Unm at h'
@@ -127,14 +130,14 @@ theorem OnceAt.of_sameR {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineDa
 
 /-- **The flags across a change of memory** off the stack, keeping what was data memory, with the
 `OnceLock`'s bytes off the stack. -/
-theorem OnceAt.of_same {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+theorem OnceAt.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem)
     (hp : ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i)) (h24 : g' 24 = g 24) :
     OnceAt rt S σ0 m0 X fp done g' d' :=
   h.of_sameR hrt (R := fun _ => False) (hs.mono fun _ h => .inl h) hk
-    (fun i hi => ⟨hp i hi, id⟩) (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h) h24
+    (fun i hi => ⟨hp i hi, id⟩) (fun _ h => h.elim) (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ h => h) h24
 
 /-- A 64-bit logical right shift by a count below 64. -/
 theorem shr_toNat (x c : BitVec 64) (hc : c.toNat < 64) :
@@ -163,7 +166,7 @@ theorem block_of {st : Builder} {first : Nat} {n f : BitVec 64} {g' : Nat → Bi
   rw [h24, h25, shr_toNat _ _ hk, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 section
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A block a callee entered at `d1` handed out fresh is fresh since the entry. -/
 theorem fresh_entry (hrt : RtPre rt S σ0 m0) {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem) {Sr : Nat}
@@ -174,7 +177,7 @@ theorem fresh_entry (hrt : RtPre rt S σ0 m0) {d1 d2 : MachineData} (hk0 : Kept 
     hown.elim .inl fun h => h.elim (fun h => .inr (unm_of_kept hk0 h)) False.elim
   refine ⟨hold.elim .inl (fun h => .inr (.inl h)), hno, fun hs => ?_⟩
   rcases hold with ho | hu
-  · exact hrt.2.2.2 _ hs ho
+  · exact hrt.2.2.2.1 _ hs ho
   · have := (stack_ok hrt hs).1
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
@@ -256,9 +259,9 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [l312]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w8
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.1 w8P274a (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.2.1 w8P274b (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.2.2 w8P286 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.1 w8P274a hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.1 w8P274b hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.2 w8P286 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the `Once` word `3`: `OnceLock::initialize`
     have hfp : fp = none := by
@@ -271,16 +274,16 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     subst hfp
     have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
     have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
-    have hσ1 := rtIn_leaf hrt hS hX hA hregOk hm w8_call_ww (by decide) hσ
+    have hσ1 := rtIn_leaf hrt hS hX hA hregOk hm w8_call_ww (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ
     obtain ⟨⟨hnwp, happ⟩, -⟩ := aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [builderRegions])
     unfold NoWrap at hnwp
     unfold Apart at happ
-    rw [rsp_sub hS0] at happ
+    rw [toNat_sub_ofNat hS0] at happ
     simp only [builderBytes] at hnwp happ
     have hrsp : rspOf s1.data = rspOf m0 - BitVec.ofNat 64 fsz := by
       rw [show rspOf s1.data = _ from hm.regs .rsp _ w8_call_regs.2.2]
       exact (eval_ptr hb0' 0).trans (BitVec.add_zero _)
-    have hrsp0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := rsp_sub (by omega)
+    have hrsp0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
     have hrdi : reg s1.data .rdi = off (reg m0 .rdi) 288 := by
       rw [show reg s1.data .rdi = _ from hm.regs .rdi _ w8_call_regs.1]; exact eval_ptr hb1 288
     have hq : (off (reg m0 .rdi) 288).toNat = (reg m0 .rdi).toNat + 288 := toNat_add_ofNat _ _ (by omega)
@@ -306,14 +309,19 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       · simp only [List.mem_singleton] at hr
         subst hr
         have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
-          rw [hrsp, rsp_sub (by rw [hrsp0]; omega), hrsp0]
+          rw [hrsp, toNat_sub_ofNat (by rw [hrsp0]; omega), hrsp0]
         refine ⟨⟨by unfold NoWrap; dsimp only; rw [hrdi, hq]; omega, by
-          unfold Apart; dsimp only; rw [hrdi, hq, hs1]; simp only [fsz] at hS hSr ⊢; omega⟩, fun i hi => ?_⟩
-        dsimp only
-        rw [hrdi]
-        show ¬σ0.own (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 i)
-        rw [addr_add]
-        exact (p_mine h (show 288 + i < 328 by omega)).2.1
+          unfold Apart; dsimp only; rw [hrdi, hq, hs1]; simp only [fsz] at hS hSr ⊢; omega⟩, fun i hi => ?_, ?_⟩
+        · dsimp only
+          rw [hrdi]
+          show ¬σ0.own (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 i)
+          rw [addr_add]
+          exact (p_mine h (show 288 + i < 328 by omega)).2.1
+        · dsimp only
+          rw [hrdi]
+          exact gotApart_off ((apre_regions h).1 _ (List.mem_append_left _
+            (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 (by dsimp only [builderBytes]; omega)
+            (by dsimp only [builderBytes]; omega)
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
     have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
@@ -397,21 +405,21 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     have hpl : ∀ i < 328, s.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
         m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
       fun i hi => mineF_leaf hrt hS hA (by decide) rfl hm e13_ww (p_mine h hi)
-    have hσ' := rtIn_leaf hrt hS hX hA hregOk hm e13_ww (by decide) hσ
+    have hσ' := rtIn_leaf hrt hS hX hA hregOk hm e13_ww (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ
     have hol : OnceLockAt s.data.dmem (off (reg m0 .rdi) 288) (some (f, nf)) := by
       refine ⟨?_, ?_, ?_, fun i hi => hk _ (hmapf i hi)⟩
       · show WordAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 0
         rw [addr_add]
         exact WordAt.of_agree w0 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
-      · exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u288 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
+      · exact ProverAsm.Bus.X64.UsizeAt.of_eq u288 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
       · show UsizeAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 8) nf
         rw [addr_add]
-        exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u296 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
+        exact ProverAsm.Bus.X64.UsizeAt.of_eq u296 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
     refine .done _ (.inr ⟨_, .inr (hA.nextF (B := c13) hm hpc (k0 := 18) (σ := σO) (p := 3) (lim := limF)
       e13_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, fun a ha => .inl ha⟩,
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
         fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=

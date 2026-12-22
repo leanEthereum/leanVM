@@ -5,8 +5,6 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 /-!
 # The growth of a `Vec`
 
-Copy of `prover-fv/a-reserve` ef77941d1f, for `cpu::hints`' contracts; drop at the union refresh.
-
 A `Vec` grows through `RawVecInner::reserve::do_reserve_and_handle::<Global>`, called as
 `do_reserve_and_handle(&mut vec.buf, len, additional)` (RDI, RSI, RDX) when fewer than `additional`
 elements are free, or through `RawVec<T>::grow_one(&mut vec.buf)` (RDI) when a push finds it full
