@@ -37,7 +37,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions RodataSafe stackOf)
+open ProverAsm.Statement (TablesAt TableAt BufAt tableAlign tableRegions vtableRegions RodataSafe stackOf)
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of wordOf_at
   wordOf_base add_ofNat_add rt w z gotSlots_at gotWords_of gotApart_at mapped_inRange vtEnts
   vtablesAt_ents rcW rcW_eq length_rcW usizeAt_of OffStackD sc scr mapped_cell poolLay staticLay statics_in
@@ -200,10 +200,10 @@ instance (priority := high) labelsB : Kraken.Labels where
     else if l ∈ allTables.map (·.1) then Int64.ofNat (tabAddr ((allTables.map (·.1)).idxOf l))
     else 0
 
-/-- The read-only data `BuildPre` keeps apart: the tables, the round constants, `g_powers`' constant,
-`GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
+/-- The read-only data `BuildPre` keeps apart: the tables, the jobs' vtables, the round constants, `g_powers`'
+constant, `GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
 def roB : List (BitVec 64 × Nat) :=
-  tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+  tableRegions allTables ++ vtableRegions (buildJobVtables ++ tableFillVtables) ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
@@ -223,6 +223,12 @@ theorem addr_gpt : addrOf gPowTablesLabel = (0x7000 : BitVec 64) := by heavy_dec
 theorem tab_ok : ∀ i (h : i < allTables.length),
     (Kraken.label! allTables[i].1).toBitVec = BitVec.ofNat 64 (tabAddr i) ∧ 0x80000 ≤ tabAddr i ∧
       tabAddr i + allTables[i].2.length ≤ 0xE0000 ∧ tabAddr i % tableAlign allTables[i].1 = 0 := by
+  heavy_decide
+
+/-- The jobs' vtables: the build's at `0x90000`, the fills' at `0x92000`, `0x40` apart. -/
+theorem vt_B : vtableRegions (buildJobVtables ++ tableFillVtables) =
+    [(0x90000, 48), (0x90040, 48), (0x90080, 48), (0x900C0, 48), (0x90100, 48),
+      (0x92000, 48), (0x92040, 48), (0x92080, 48), (0x920C0, 48), (0x92100, 48)] := by
   heavy_decide
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
@@ -710,15 +716,17 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
 while it writes: the execution, the `Blocks`. -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] := by
+    buildReads proveBuildLoc sB ++ vtableRegions (buildJobVtables ++ tableFillVtables) =
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] ++
+      [(0x90000, 48), (0x90040, 48), (0x90080, 48), (0x900C0, 48), (0x90100, 48),
+        (0x92000, 48), (0x92040, 48), (0x92080, 48), (0x920C0, 48), (0x92100, 48)] := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht, buildReads, exec_sB, blocks_sB]
+  rw [ht, buildReads, exec_sB, blocks_sB, vt_B]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB) sB := by
+      buildReads proveBuildLoc sB ++ vtableRegions (buildJobVtables ++ tableFillVtables)) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
@@ -809,6 +817,7 @@ theorem build_pre :
   all_goals try rw [buildReads]
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
+  all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
   · exact regionsApart_of _ _ (by decide)
