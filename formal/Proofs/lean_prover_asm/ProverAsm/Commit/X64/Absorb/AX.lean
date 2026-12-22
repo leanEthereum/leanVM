@@ -27,10 +27,10 @@ set_option Elab.async false
 
 /-- At `cX`: the claim's facts, the block's index `first >> log2 n` (ghost 27) below the blocks' count, the
 `OnceLock`'s pointer (ghost 26) and count (the blocks'), CL `1` (ghost 28). -/
-def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  PO rt S σ0 m0 X st fp done first xs g d ∧ (g 27).toNat = first >>> (g 25).toNat ∧
+  PO rt S σ0 m0 X Y st fp done first xs g d ∧ (g 27).toNat = first >>> (g 25).toNat ∧
     (g 27).toNat < (g 24).toNat ∧ UsizeAt d.dmem (off (reg m0 .rdi) 288) (g 26).toNat ∧
     UsizeAt d.dmem (off (reg m0 .rdi) 296) (g 24).toNat ∧ low .W8 (g 28) = low .W8 (BitVec.ofNat 64 1)
 
@@ -70,32 +70,33 @@ theorem once_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
 theorem cO_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g s0) :
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-        (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s) s0 := by
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
-  obtain ⟨hdf, hsh, hbl, hon⟩ := hA.p
+  obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   exact .done _ ⟨_, hA.nextF (B := c13) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limF) eO13_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eO13_cov h)) .inr)
     ⟨(df_leaf hm).trans hdf, hsh, hbl,
-      hon.of_same hrt (same_leaf hrt hS hA rfl hm eO13_ww) (hm.kept_ro hA.wf) (once_off h) rfl⟩⟩
+      hon.of_same hrt (same_leaf hrt hS hA rfl hm eO13_ww) (hm.kept_ro hA.wf) (once_off h) rfl,
+      fun a ha hm0 => (same_leaf hrt hS hA rfl hm eO13_ww a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩⟩
 
 /-- **From `c13` to `cX`**, or a panic. -/
 theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g s0) :
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-        (PX rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s) s0 := by
+        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
-  obtain ⟨hdf, hsh, hbl, hon⟩ := hA.p
+  obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
   have hk64 := hbl.2.1
   obtain ⟨σ, ⟨f, nf⟩, -, -, ⟨-, hu0, hu8, hmapf⟩, hnw, hfl, -, -⟩ := id hon
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
@@ -208,7 +209,8 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
       have := hu8; simp only [off] at this ⊢; rw [addr_add] at this; exact this
     refine ⟨⟨(df_leaf hm).trans hdf, hsh.of_eq fun j _ h2 => e j (by omega),
       hbl.of_eq (e 20 (by decide)) (e 24 (by decide)) (e 25 (by decide)),
-      hon.of_same hrt hsame hk (once_off h) (e 24 (by decide))⟩, ?_, ?_, ?_, ?_, ?_⟩
+      hon.of_same hrt hsame hk (once_off h) (e 24 (by decide)),
+      fun a ha hm0 => (hsame a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e27, e 25 (by decide), shr_toNat _ _ hk64, hf4]
     · rw [e27, e 24 (by decide)]; exact hidx
     · rw [e26]

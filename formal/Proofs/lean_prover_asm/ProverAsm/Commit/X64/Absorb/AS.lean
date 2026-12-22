@@ -26,11 +26,11 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `cS`: the block's flag (block `first >> log2 n`) was clear, and the flags are `done` with it set. -/
-def PS (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+def PS (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   done (first >>> (g 25).toNat) = false ∧
-    PO rt S σ0 m0 X st fp (fun i => done i || i == first >>> (g 25).toNat) first xs g d
+    PO rt S σ0 m0 X Y st fp (fun i => done i || i == first >>> (g 25).toNat) first xs g d
 
 theorem usizeAt_unique {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : UsizeAt d a x) (hy : UsizeAt d a y) :
     x = y := by
@@ -65,12 +65,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-      (PX rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g s0) :
+      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-        (PS rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s) s0 := by
+        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
-  obtain ⟨⟨hdf, hsh, hbl, hon⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
+  obtain ⟨⟨hdf, hsh, hbl, hon, hkx⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := hon
   obtain ⟨-, hu0, hu8, -⟩ := id hol
   have hf : f = g 26 := BitVec.eq_of_toNat_eq (usizeAt_unique hu0 hu288)
@@ -147,6 +147,17 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     apply UInt8.toNat.inj
     rw [UInt8.toNat_ofNat]
     simpa using h8
+  -- the flag is none of the nodes and the counters
+  have hxf : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome → a ≠ off f (g 27).toNat := by
+    rintro a ha hm0 rfl
+    rcases hfp : fp with _ | ⟨f0, n0⟩
+    · obtain ⟨-, hfr⟩ := hnone hfp
+      rcases (hfr.1.2.2 _ hidx).1 with h0 | h0 | h0
+      · exact xn_not_own h ha h0
+      · rw [Option.isNone_iff_eq_none.mp h0] at hm0; cases hm0
+      · exact h0
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hsome _ hfp)
+      exact xn_not_fp h hfp hidx ha
   -- the flags at `cS`
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
@@ -175,7 +186,8 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       exact ⟨hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
   refine .done _ (.inr ⟨_, hA.nextFO (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limX) eS_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) (fun a ha => ?_)
-    ⟨show done (first >>> (g 25).toNat) = false by rw [← h27]; exact hd, (df_leaf hm).trans hdf, hsh, hbl, hon'⟩⟩)
+    ⟨show done (first >>> (g 25).toNat) = false by rw [← h27]; exact hd, (df_leaf hm).trans hdf, hsh, hbl, hon',
+    fun a ha hm0 => (hkeep a (xa_off h (xn_xa ha)) (hxf a ha hm0)).trans (hkx a ha hm0)⟩⟩)
   rcases ha with ha | ha
   · rcases inLim_append.mp ha with h1 | h1
     · exact .inl (covered_all (ex := []) (fun _ _ => rfl) eS_cov (inLim_append.mpr (.inl h1)))

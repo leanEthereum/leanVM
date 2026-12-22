@@ -75,6 +75,24 @@ theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
 
 end
 
+/-- The builder's buffers but its flags: its nodes and its counters, which `absorb` leaves as they were until
+it hashes the block. -/
+abbrev Xn (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64)) :
+    BitVec 64 → Prop :=
+  Xa m st np up ups none
+
+/-- The nodes' and the counters' regions are among the buffers'. -/
+theorem mem_tail_of_none {r : BitVec 64 × Nat}
+    (hr : r ∈ (builderRegions (reg m0 .rdi) np up ups none st).tail) :
+    r ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail := by
+  simp only [builderRegions, List.cons_append, List.tail_cons, List.mem_cons, List.mem_append,
+    Option.toList_none, List.not_mem_nil, or_false] at hr ⊢
+  tauto
+
+theorem xn_xa {a : BitVec 64} (ha : Xn m0 st np up ups a) : Xa m0 st np up ups fp a :=
+  let ⟨r, hr, hin⟩ := ha
+  ⟨r, mem_tail_of_none hr, hin⟩
+
 /-- A region of the builder's buffers is one of `aRs`. -/
 theorem mem_aRs_of_tail {r : BitVec 64 × Nat} (hr : r ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail) :
     r ∈ aRs m0 st np up ups fp xs :=
@@ -127,6 +145,15 @@ theorem amine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r
   exact mineF_of_region (apre_rt h) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
     not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
 
+/-- A byte of the builder is not one of the nodes or the counters. -/
+theorem xn_not_builder (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 328) :
+    ¬Xn m0 st np up ups (reg m0 .rdi + BitVec.ofNat 64 i) := by
+  rintro ⟨r, hr, hin⟩
+  have hr' := mem_tail_of_none (fp := fp) hr
+  have hnr := (aRs_off h (mem_aRs_of_tail (xs := xs) hr')).1.1
+  have hnp := (aRs_off h (r := (reg m0 .rdi, builderBytes)) (List.mem_cons_of_mem _ List.mem_cons_self)).1.1
+  exact not_inRange_of_apart hnp hnr ((aRs_pw h).2 r hr') hi hin
+
 /-- The builder's bytes are the function's to read. -/
 theorem p_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 328) :
     MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 i) :=
@@ -137,6 +164,35 @@ theorem p_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {
 theorem p_mine8 (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {o : Nat} (ho : o + 8 ≤ 328) :
     ∀ i < 8, MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
   fun i hi => by rw [addr_add]; exact p_mine h (by omega)
+
+/-- A byte of the nodes or the counters is not the runtime's at the entry. -/
+theorem xn_not_own (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
+    (ha : Xn m0 st np up ups a) : ¬σ0.own a := by
+  obtain ⟨r, hr, hin⟩ := ha
+  have he : a = off r.1 (a - r.1).toNat := by
+    simp only [off, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [BitVec.add_comm, BitVec.sub_add_cancel]
+  rw [he]
+  exact (aRs_off h (mem_aRs_of_tail (xs := xs) (mem_tail_of_none hr))).2 _ hin
+
+/-- A byte of the flags `fp` is not one of the nodes or the counters. -/
+theorem xn_not_fp (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {f : BitVec 64} {n i : Nat}
+    (hf : fp = some (f, n)) (hi : i < n) : ¬Xn m0 st np up ups (off f i) := by
+  subst hf
+  rintro ⟨r, hr, hin⟩
+  have hpw : List.Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2)
+      (((reg m0 .rdx, 8 * xs.length) :: (reg m0 .rdi, builderBytes) ::
+        (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) :: (up, 16 * ups.length) ::
+        (List.range ups.length).map fun j ↦ (ups.getD j 0, 8 * unitCount st j)) ++ [(f, n)]) := by
+    have := (List.pairwise_append.mp (apre_regions h).2).1
+    simpa only [aRs, builderRegions, List.cons_append, Option.toList_some] using this
+  have hr' := hr
+  simp only [builderRegions, List.tail_cons, Option.toList_none, List.append_nil, List.mem_cons] at hr'
+  have hap := (List.pairwise_append.mp hpw).2.2 r (by simp only [List.mem_cons]; tauto) (f, n)
+    List.mem_cons_self
+  have hnf := (aRs_off h (r := (f, n)) (by simp [aRs, builderRegions])).1.1
+  exact not_inRange_of_apart hnf (aRs_off h (mem_aRs_of_tail (xs := xs) (mem_tail_of_none hr))).1.1
+    (apart_symm hap) hi hin
 
 /-- A GOT slot of `absorbGot` is the function's to read. -/
 theorem got_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}

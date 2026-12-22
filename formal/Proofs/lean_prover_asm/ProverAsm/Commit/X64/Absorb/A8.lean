@@ -54,11 +54,13 @@ def OnceAt (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitV
     (fp = none → fp'.2 = (g 24).toNat ∧ Fresh S σ0 σ m0 d fp'.1 fp'.2) ∧
     ∀ f, fp = some f → fp' = f
 
-/-- At `cO` and `c13`: the shape, the block, the flags. -/
-def PO (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+/-- At `cO` and `c13`: the shape, the block, the flags; the bytes `Y` (the nodes and the counters) as at the
+entry where they were data memory. -/
+def PO (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ Shape st xs g ∧ Block st first g ∧ OnceAt rt S σ0 m0 X fp done g d
+  d.df = false ∧ Shape st xs g ∧ Block st first g ∧ OnceAt rt S σ0 m0 X fp done g d ∧
+    ∀ a, Y a → (m0.dmem.get? a).isSome → d.dmem.get? a = m0.dmem.get? a
 
 /-- `σO` keeps ghosts 20 to 23. -/
 theorem gO_low [Kraken.Labels] {E : Env} {j : Nat} (h20 : 20 ≤ j) (h23 : j ≤ 23) : gOf σO E j = E.vars j := by
@@ -174,8 +176,8 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s ∨
-        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s) s0 := by
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
+        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
@@ -293,7 +295,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       exact ⟨(1, 288, 312), List.mem_singleton_self _, _, _, hb1, by dsimp only; omega, by dsimp only; omega⟩
     refine Eventually.mono (At2.callS hA hm hpc (honce σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none) hPre
       rfl (σ := σO) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [(1, 288, 312)]) (cp := [])
-      (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) st none done first xs)
+      (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
     rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -⟩
@@ -328,8 +330,9 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       have hfe := fresh_entry hrt hk0 hfr
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, σ', fp', ⟨hpost.2.1, hpost.2.2.1, fun a ha => ?_⟩, hkl,
-        by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, fun a ha => ?_⟩, hkl,
+        by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩,
+        fun a ha hm0 => ?_⟩
       · rcases hpost.2.2.2.2 a ha with h' | h' | h'
         · exact .inl h'
         · exact .inr (.inl (unm_of_kept hk0 h'))
@@ -338,6 +341,21 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
         rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2.1 i]
         rfl
+      · -- the nodes and the counters: not the runtime's, the callee's stack, the `OnceLock` or unmapped
+        have h1 : s1.data.dmem.get? a = m0.dmem.get? a := xa_leaf h hS hA rfl hm w8_call_ww hxk a (xn_xa ha)
+        rw [← h1]
+        refine hpost.2.2.2.1 a fun hr => ?_
+        rcases hr with ho | hs | hg | hu
+        · exact xn_not_own h ha ho
+        · exact xa_off h (xn_xa ha) (callee_stack hrt hSr hrsp (scratchRet_of_scratch hs)).1
+        · rw [hrdi] at hg
+          have he : a = reg m0 .rdi + BitVec.ofNat 64 (288 + (a - off (reg m0 .rdi) 288).toNat) := by
+            rw [← addr_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm (off (reg m0 .rdi) 288),
+              BitVec.sub_add_cancel]
+          have hj : (a - off (reg m0 .rdi) 288).toNat < 24 := hg
+          rw [he] at ha
+          exact xn_not_builder h (by omega) ha
+        · rw [h1] at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm0; cases hm0
   · -- the `Once` word `0`: the flags `fp`, to `c13`
     obtain ⟨f, nf, rfl⟩ : ∃ f nf, fp = some (f, nf) := by
       rcases fp with _ | ⟨f, nf⟩
@@ -366,8 +384,9 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       e13_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, fun a ha => .inl ha⟩,
-        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩)⟩)
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, fun a ha => .inl ha⟩,
+        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
+        fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
       ⟨(f, nf), by simp [builderRegions], by
         unfold InRange; rw [show off f i - f = BitVec.ofNat 64 i by simp [off]]
