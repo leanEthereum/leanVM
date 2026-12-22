@@ -20,7 +20,7 @@ open ProverAsm.Model.Execute (Mem GPowTable LawfulGPowTable Machine)
 /-- **C6.** `row` keeps the lockstep relation. -/
 theorem sim_row {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T]
     [LawfulSharedGPowTable T] (ctx : SegCtx T) {u : Mem T} {y : SegMem T} (h : SegSim ctx u y)
-    (t : Nat) : SegEsc ctx.E (Machine.row y t) ∨ SegSim ctx (Machine.row u t) (Machine.row y t) := by
+    (t : Nat) : SegEsc ctx (Machine.row y t) ∨ SegSim ctx (Machine.row u t) (Machine.row y t) := by
   refine .inr ?_
   show SegSim ctx u (y.row t)
   exact { h with cleanY := h.cleanY.same rfl rfl rfl rfl }

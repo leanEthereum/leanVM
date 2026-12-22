@@ -61,7 +61,7 @@ open Sim in
 /-- **C1.** `ensure` keeps the lockstep relation. -/
 theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T]
     [LawfulSharedGPowTable T] (ctx : SegCtx T) {u : Mem T} {y : SegMem T} (h : SegSim ctx u y) (c : Nat) :
-    SegEsc ctx.E (Machine.ensure y c) ∨ SegSim ctx (Machine.ensure u c) (Machine.ensure y c) := by
+    SegEsc ctx (Machine.ensure y c) ∨ SegSim ctx (Machine.ensure u c) (Machine.ensure y c) := by
   refine .inr ?_
   show SegSim ctx (u.ensure c) (y.ensure c)
   obtain ⟨σ, s, hσ, hs, hsub, hl⟩ := h.spec
@@ -72,6 +72,9 @@ theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable
       obtain ⟨h1, h2⟩ := h.overWritten k o hk ho hw
       obtain ⟨h3, h4⟩ := isWritten_ensure c h1
       exact ⟨h3, by unfold Mem.word at h2 ⊢; rw [← h2]; exact h4⟩
+    unwrittenZero := h.unwrittenZero
+    overMono := h.overMono
+    overKeys := h.overKeys
     overCount := fun k o hk ho ↦ by rw [Mem.cells_ensure]; exact h.overCount k o hk ho
     freshCount := fun k hk ho ↦ by rw [Mem.cells_ensure]; exact h.freshCount k hk ho
     freshWritten := fun k hk ho hw ↦ by
