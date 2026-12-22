@@ -20,6 +20,9 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 def KeyLt (sizes : List Nat) (a b : Nat) : Prop :=
   sizes.getD b 0 < sizes.getD a 0 ∨ sizes.getD a 0 = sizes.getD b 0 ∧ a < b
 
+instance (sizes : List Nat) : DecidableRel (KeyLt sizes) := fun a b ↦
+  inferInstanceAs (Decidable (sizes.getD b 0 < sizes.getD a 0 ∨ sizes.getD a 0 = sizes.getD b 0 ∧ a < b))
+
 theorem keyLe_of_lt {sizes : List Nat} {a b : Nat} (h : KeyLt sizes a b) : KeyLe sizes a b := by
   unfold KeyLt KeyLe at *; omega
 
