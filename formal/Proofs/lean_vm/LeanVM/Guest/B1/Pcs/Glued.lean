@@ -168,7 +168,7 @@ theorem pcs_glued_sound {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 
   obtain rfl := loadHolds_unique hood g5
   obtain rfl := loadHolds_unique ha0 ha0'
   obtain rfl := loadHolds_unique ha1 ha1'
-  obtain ⟨-, sQb, sQr, -, -, -, -, -, -, sMu⟩ := hsh
+  obtain ⟨-, sQb, sQr, -, -, -, -, -, sMu⟩ := hsh
   obtain ⟨sMusel, sMug⟩ := sMu hi
   obtain rfl := loadHolds_unique hmusel sMusel
   obtain rfl := loadHolds_unique hmug sMug
@@ -294,7 +294,7 @@ theorem pcs_glued_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
     (ha3 : LoadHolds rd acc 3 (a1 + d.lam * d.lam * d.batched i * x.prod)) :
     coreProgram.Rel rd fn_idx% «pcs_glued» [lv, ls, pts, pts1, acc] [] := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := hg
-  obtain ⟨-, sQb, sQr, -, -, -, -, -, -, sMu⟩ := hsh
+  obtain ⟨-, sQb, sQr, -, -, -, -, -, sMu⟩ := hsh
   obtain ⟨sMusel, sMug⟩ := sMu hi
   obtain ⟨-, hQlt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
     levelTables h16 h32 (show i < levelCount n by omega)
