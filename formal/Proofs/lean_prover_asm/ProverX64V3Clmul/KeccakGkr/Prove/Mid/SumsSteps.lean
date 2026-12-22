@@ -75,7 +75,10 @@ theorem ult_cond [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
   simp only [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
     Nat.mod_eq_of_lt hb]
 
+omit [Kraken.Labels] in
 theorem nM_pos' : 0 < nM c := Nat.two_pow_pos _
+
+theorem nMax_eq : nMax = 192153584101141162 := rfl
 
 end
 
@@ -108,15 +111,16 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
   · -- `48 n = 0`: infeasible
     rintro st' ⟨-, hc, -⟩
     have hb := hbound hc.2.1
-    have hz := hc.1
-    simp only at hz
-    rw [zero_cond h48 (by simp at hb; omega)] at hz
+    have hz : (SBool.cmp .eq .W64 (.bin .and .W64 n48S n48S) (.lit 0)).eval env = true := hc.1
+    rw [zero_cond h48 (by simp [nMax_eq] at hb; omega)] at hz
     simp only [decide_eq_true_eq] at hz
     exact absurd hz (by have := nM_pos' (c := c); omega)
   · -- `malloc(48 n)`
     rintro st1 ⟨hm, hc, hpc⟩
     have hb := hbound hc.2.1
     simp at hb
+    have hb' := hb
+    rw [nMax_eq] at hb'
     have hrdi : (reg st1.data .rdi).toNat = 48 * nM c := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rdi1, h48, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (by omega)]
@@ -176,8 +180,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     exact (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
-    have h2 := hc.1
-    simp only at h2
+    have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1
     rw [ult_cond hn (by omega) (by decide)] at h2
     simp only [decide_eq_true_eq] at h2
     omega
@@ -214,7 +217,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       rw [hlow p.1 (by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
     have h0 : At2 k c.m0 2008 (Out c) NoH c910X0 (PSum c) g' st1 := by
       refine At2.nextF (B := c910X0) (H' := NoH) hA hm hpc e910
-        (fresh_got he hms (by rw [c910X0_regions, hlowR, h127]) rfl (by decide)
+        (fresh_got he hms (by rw [c910X0_regions, hlowR]; rfl) rfl (by decide)
           (hA.kept.trans hk1))
         (fun q hq ↦ by cases hq) (fun q hq ↦ ?_) (covered_cov (fun _ _ ↦ rfl) e910_cov fun a h ↦ h)
         (hPS.congr fun i hi ↦ hlow i (by omega))
