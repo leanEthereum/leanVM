@@ -239,14 +239,27 @@ def EMulSpec (S : Nat) : Prop :=
 /-- `verifier::layout::col`. -/
 def colLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout3col"
 
-/-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RDI the 24 bytes of
-the result `Form` (neither the runtime's nor on the stack), RSI the column, RDX the exponent, `0` or `1` (as
-every call site passes it; the code computes `gpow` for no other); the return address not the runtime's; the
-GOT slot of `malloc`. -/
+/-- The read-only data `E::ONE` and `E::GEN` that `col` reads, at their labels. -/
+def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+def genLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.56"
+
+/-- The constants `consts` (a label and its value), 24 bytes each, at their labels: data memory apart from the
+stack and from `areas`, none of it the runtime's. -/
+def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (consts : List (Label × E))
+    (m : MachineData) : Prop :=
+  ∀ c ∈ consts, let a := (Kraken.Labels.label! c.1).toBitVec
+    EsAt m.dmem a [c.2] ∧ OffStack m S a 24 ∧ (∀ r ∈ areas, Apart a 24 r.1 r.2) ∧
+      ∀ i < 24, ¬ σ.own (off a i)
+
+/-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
+of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
+RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
+address not the runtime's; the GOT slot of `malloc`; `E::ONE` and `E::GEN`. -/
 def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rdx).toNat ≤ 1 ∧
-    Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
-    LayoutOf.GotOwn σ S [(reg m .rdi, 24)] ["malloc"] m
+  RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
+    (reg m .rdx).toNat ≤ 1 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
+    LayoutOf.GotOwn σ S [(reg m .rdi, 24)] ["malloc"] m ∧
+    ConstsAt σ S [(reg m .rdi, 24), (gotAddr "malloc", 8)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
