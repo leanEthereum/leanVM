@@ -619,6 +619,9 @@ def target (S : SState) : RelRegOrMem → Option Label
 
 end SState
 
+/-- An 8-bit immediate (`(imm.interp p).toBitVec.take 8`). -/
+def imm8 (c : ConstExpr) : Option (BitVec 8) := (constInt c).map fun k => k.toBitVec.take 8
+
 /-! ## Instructions -/
 
 /-- The result of a step that falls through. -/
@@ -834,6 +837,39 @@ def bswap (dst : Reg w) (S : SState) : Option (SState × Exit) :=
     fall S'
   | _ => none
 
+/-- `SHLX`/`SHRX`/`SARX dst, src, cnt`; the flags unchanged. -/
+def shiftX (op : BinOp) (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readRM src
+  let n ← S.getR cnt
+  let S' ← S.setR dst (mkBin op w a n)
+  fall S'
+
+/-- `RORX dst, src, imm`; the flags unchanged. -/
+def rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readRM src
+  let k ← imm8 imm
+  let S' ← S.setR dst (mkBin .ror w a (.lit k.toNat))
+  fall S'
+
+/-- `ANDN dst, src1, src2`: CF and OF clear, ZF and SF of the result. -/
+def andn (dst src1 : Reg w) (src2 : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let b ← S.readRM src2
+  let a ← S.getR src1
+  let v := mkBin .and w (mkUn .not w a) b
+  let S' ← (S.setFlags (logicFlags w v)).setR dst v
+  fall S'
+
+/-- `MULX hi, lo, src`: `lo` then `hi` the halves of the product of `src` and RDX; the flags
+unchanged. -/
+def mulx (hi lo : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let b ← S.getR (.low .rdx w)
+  let S₁ ← S.setR lo (mkBin .mul w a b)
+  let S₂ ← S₁.setR hi (mkBin .mulhi w a b)
+  fall S₂
+
 /-- `CALL`: resolve the target before pushing the return address (`Sym.retAddr`). -/
 def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let l ← S.target t
@@ -885,6 +921,12 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shld dst src c, S => Step.shiftD .shld dst src c S
   | _, .shrd dst src c, S => Step.shiftD .shrd dst src c S
   | _, .bswap dst, S => Step.bswap dst S
+  | _, .shlx dst src cnt, S => Step.shiftX .shl dst src cnt S
+  | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
+  | _, .sarx dst src cnt, S => Step.shiftX .sar dst src cnt S
+  | _, .rorx dst src imm, S => Step.rorx dst src imm S
+  | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
+  | _, .mulx hi lo src, S => Step.mulx hi lo src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
     some (S, .cond c l)
@@ -1098,9 +1140,6 @@ def writeLegacy (S : SState) {w : AvxWidth} (d : AvxDst w) (ls : List Sym) (ca :
     if !ca || S.alignedAt x w.bytes then S.storeV x (mkLanes (vlanes w) (vlaneAt ls)) else none
 
 end SState
-
-/-- An 8-bit immediate (`(imm.interp p).toBitVec.take 8`). -/
-def imm8 (c : ConstExpr) : Option (BitVec 8) := (constInt c).map fun k => k.toBitVec.take 8
 
 /-- A shift count that is an immediate (`AvxShiftCount.interp`): its low byte. -/
 def countImm : AvxShiftCount → Option Nat
@@ -1324,6 +1363,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovq dst src, S => VStep.movq dst src S
   | _, .vzeroupper, S => fall S.zeroUpper
   | w, .vpxor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
+  | w, .vxorp _ dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
   | w, .vpand dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .and .W64) a b)) dst src1 src2 S
   | w, .vpor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .or .W64) a b)) dst src1 src2 S
   | w, .vpandn dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) andnLane a b)) dst src1 src2 S
@@ -1358,6 +1398,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .vpblend n dst src1 src2 imm, S => VStep.vex2 (fun a b => withImm imm fun k =>
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
+  | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
   | _, .vinserti128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
