@@ -11,7 +11,7 @@ public import Spec.Keccak
   length;
 - `CloneOk`: a clone of tree `t`'s `ones` done, the dangling `8` when empty, else a block the runtime
   handed out during the call, live, holding the runs;
-- `PE`: what every cut of `E` after `f` carries, the first `n` clones done;
+- `PE`: what every cut of `E` after `f` carries, the first `n` clones done; `PPm` after a clone's `malloc`;
 - `PBl`: what `E` hands the layers' loop at `bl`.
 -/
 
@@ -72,6 +72,21 @@ structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   D : (g 26).toNat = a.D
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
     ∀ t : Fin 3, t.val < n → CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones
+
+/-- **After clone `t`'s `malloc`** (`pmC`), its `ones` nonempty: `PE`'s facts with the first `t` clones
+done, and the block (ghost `blkG t`) null, or a block of `16 n` bytes the runtime handed out during
+the call, live. -/
+structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (t : Fin 3)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  base : Base m0 g d
+  ones : OnesG a g
+  leaves : LeavesIn a m0 d.dmem
+  D : (g 26).toNat = a.D
+  ne : (a.leaves t).ones ≠ []
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
+    (∀ t' : Fin 3, t'.val < t.val → CloneOk σ0 m0 σ d (g (blkG t')) (a.leaves t').ones) ∧
+    (g (blkG t) = 0 ∨ ((g (blkG t), 16 * (a.leaves t).ones.length) ∈ σ.live ∧
+      NewBlk σ0 m0 σ d (g (blkG t)) (16 * (a.leaves t).ones.length)))
 
 /-- **At `bl`**, `E`'s exit: `PE` with the three clones done, `D` below `64`, `IN_TASK`'s address (the
 word at `72(%rsp)`, ghost 40 plus its `@DTPOFF`) the dispatcher's, its byte clear, the pool ready and
