@@ -110,9 +110,15 @@ def sRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 0), (.rbp, .var 4), (.rax, onesP), (.r10, onesN), (.r11, .var 29), (.rdi, .ptr 1 0),
     (.rcx, .var 2)]
 
+/-- The run `lo + size / 2` of the runs at `p`. -/
+def midT (p size lo : Sym) : Sym :=
+  .bin .add .W64 p (.bin .shl .W64 (.bin .add .W64 (.bin .shr .W64 size (.lit 1)) lo) (.lit 4))
+
+/-- The run `lo` of the runs at `p`. -/
+def loT (p lo : Sym) : Sym := .bin .add .W64 p (.bin .shl .W64 lo (.lit 4))
+
 /-- The run the search's step reads: the low end plus half the size (R9, ghost 30). -/
-def midAt : Sym :=
-  .bin .add .W64 onesP (.bin .shl .W64 (.bin .add .W64 (.bin .shr .W64 (.var 30) (.lit 1)) (.var 29)) (.lit 4))
+def midAt : Sym := midT onesP (.var 30) (.var 29)
 
 /-- The search's head (directive 21): the run at `midAt` (region 9, ghost 31). -/
 def s3 : Cut2 where
@@ -127,7 +133,7 @@ def s3 : Cut2 where
   dirty := [(0, 0, 440)]
 
 /-- The run at the low end. -/
-def loAt : Sym := .bin .add .W64 onesP (.bin .shl .W64 (.var 29) (.lit 4))
+def loAt : Sym := loT onesP (.var 29)
 
 /-- The search's last step (directive 33): the run at the low end (region 9, ghost 31). -/
 def s4 : Cut2 where
@@ -433,6 +439,12 @@ def c65 : Cut2 where
   ro := 0 :: ro1
   born := [9]
   dirty := [(0, 0, 440)]
+
+/-- The code's jump table (`jumpTable code`) as a literal, so that a walk's check does not compute it;
+the walk checks each target. -/
+def jt : List (Nat × Nat) := [(15, 38), (18, 33), (32, 21), (40, 371), (54, 74), (73, 371), (99, 317), (103, 151),
+  (108, 324), (111, 324), (113, 121), (124, 133), (127, 138), (131, 144), (136, 144), (150, 104), (157, 281),
+  (163, 381), (286, 388), (314, 94), (315, 328), (322, 109), (351, 55), (369, 360), (370, 55), (387, 394)]
 
 /-- The cuts' directives. -/
 def cuts : List Nat := [11, 21, 33, 38, 74, 94, 109, 125, 151, 166, 204, 249, 268, 281, 304, 328, 348, 360, 55,

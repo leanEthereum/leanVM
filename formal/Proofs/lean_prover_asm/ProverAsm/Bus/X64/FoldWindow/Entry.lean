@@ -25,7 +25,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wE := run code (jumpTable code) cuts entry.i entry.S
+sym_walk wE := run code jt cuts entry.i entry.S
 
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 440 labs
@@ -183,7 +183,7 @@ theorem entry_step (hp : Placed code k) (hI : Inp S identity values r base n m0)
       (fun st => ∃ g, At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE ⟨trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hreg := entry_regions (k := k) (m0 := m0) (d := m0)

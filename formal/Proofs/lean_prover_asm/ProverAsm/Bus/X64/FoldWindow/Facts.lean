@@ -9,10 +9,9 @@ public import ProverAsm.Bus.X64.Products.Defs
 /-!
 # `fold_scalar`'s window: what the entry gives
 
-- `Reads.needed`: a byte that every memory agreeing with the entry's on `inputs` and holding the
-  environment maps is one of `inputs`; so the objects the window reads (`objs`: the environment, the
-  runs' `Vec` and buffer, the fold's environment, the rows' `Vec` and buffer, the challenge) are
-  inputs, off the stack and apart from the output (`Inp.obj`);
+- the objects the window reads (`objs`: the environment, the runs' `Vec` and buffer, the fold's
+  environment, the rows' `Vec` and buffer, the challenge) are within `inputs` (`FoldWindowEnvAt`), so
+  off the stack and apart from the output (`Inp.obj`);
 - `Inp`: the entry state unpacked, the objects' words (`cA` … `qA`, the entry memory's words);
 - the window's memory: the outer memory `Out` (the stack below the frame and the output), the
   memory it may change `W` (the scratch stack and the output).
@@ -54,38 +53,9 @@ def Obj (S n : Nat) (m0 : MachineData) (a : BitVec 64) (len : Nat) : Prop :=
 
 end
 
-/-! ## A byte the environment needs -/
+/-! ## Words -/
 
 public section
-
-/-- **A byte the environment needs is an input**: one that every memory agreeing with `d` on
-`inputs` and holding `P` maps. -/
-theorem Reads.needed {inputs : BitVec 64 → Prop} {P : DataMem → Prop} {d : DataMem}
-    (hR : Reads inputs P d) {a : BitVec 64}
-    (h : ∀ d', (∀ p, inputs p → d'.get? p = d.get? p) → P d' → (d'.get? a).isSome) : inputs a := by
-  classical
-  by_contra ha
-  have hag : ∀ p, inputs p → (d.erase a).get? p = d.get? p := fun p hp => by
-    have : a ≠ p := by rintro rfl; exact ha hp
-    simp [Std.ExtHashMap.getElem?_erase, this]
-  have := h _ hag (hR _ hag)
-  simp [Std.ExtHashMap.get?_eq_getElem?] at this
-
-/-- Two `usize`s at the same bytes are equal. -/
-theorem usize_eq {d d' : DataMem} {a : BitVec 64} {x x' : Nat} (h : UsizeAt d a x) (h' : UsizeAt d' a x')
-    (he : ∀ i < 8, d'.get? (off a i) = d.get? (off a i)) : x = x' := by
-  have e1 : word d' a = BitVec.ofNat 64 x :=
-    word_of_bytes fun i hi => (he i hi).trans (bytes_of_usizeAt h i hi)
-  have e2 := word_of_usizeAt h'
-  rw [e1] at e2
-  have := congrArg BitVec.toNat e2
-  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.mod_eq_of_lt h'.1] at this
-  exact this
-
-/-- Two pointers at the same bytes are equal. -/
-theorem ptr_eq {d d' : DataMem} {a b b' : BitVec 64} (h : PtrAt d a b) (h' : PtrAt d' a b')
-    (he : ∀ i < 8, d'.get? (off a i) = d.get? (off a i)) : b = b' :=
-  BitVec.eq_of_toNat_eq (usize_eq h h' he)
 
 /-- A pointer is the word there. -/
 theorem ptr_word {d : DataMem} {a b : BitVec 64} (h : PtrAt d a b) : word d a = b := by
@@ -104,15 +74,6 @@ theorem vec_some {d : DataMem} {a p : BitVec 64} {len : Nat} (h : VecAt d a p le
   · have := usize_some h8 (i := i % 8) (by omega); rwa [← e, show 8 + i % 8 = i by omega] at this
   · have := usize_some h16 (i := i % 8) (by omega); rwa [← e, show 16 + i % 8 = i by omega] at this
 
-theorem vec_eq {d d' : DataMem} {a p p' : BitVec 64} {len len' : Nat} (h : VecAt d a p len)
-    (h' : VecAt d' a p' len') (he : ∀ i < 24, d'.get? (off a i) = d.get? (off a i)) :
-    p = p' ∧ len = len' := by
-  obtain ⟨-, -, h8, h16, -⟩ := h
-  obtain ⟨-, -, h8', h16', -⟩ := h'
-  have e : ∀ o i, off (off a o) i = off a (o + i) := fun o i => addr_add a o i
-  exact ⟨BitVec.eq_of_toNat_eq (usize_eq h8 h8' fun i hi => by rw [e]; exact he _ (by omega)),
-    usize_eq h16 h16' fun i hi => by rw [e]; exact he _ (by omega)⟩
-
 theorem bytes_some {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) {i : Nat}
     (hi : i < bs.length) : (d.get? (off a i)).isSome := by
   rw [h i hi]; rfl
@@ -127,13 +88,17 @@ variable [Kraken.Labels] {S : Nat} {identity : List (Nat × Nat)} {values : Arra
 
 omit [Kraken.Labels] in
 /-- The environment's facts in `d`, the words its own. -/
-theorem envAt_parts {d : DataMem} {e : BitVec 64} (h : FoldWindowEnvAt d e identity values r) :
+theorem envAt_parts {d : DataMem} {e : BitVec 64} (h : FoldWindowEnvAt inputs d e identity values r) :
     ∃ c f v x p q, PtrAt d e c ∧ PtrAt d (off e 8) f ∧ PtrAt d f v ∧ PtrAt d (off f 8) x ∧
       VecAt d c p identity.length ∧ RangesAt d p identity ∧ VecAt d v q values.size ∧
       EsAt d q values.toList ∧ BytesAt d x r.toBytes ∧ NoWrap e 16 ∧ NoWrap c 24 ∧ NoWrap f 16 ∧
-      NoWrap v 24 ∧ NoWrap x 24 := by
-  obtain ⟨c, f, v, x, h1, h2, h3, h4, ⟨p, hv, hr⟩, ⟨q, hq, hes⟩, hx, n1, n2, n3, n4, n5⟩ := h
-  exact ⟨c, f, v, x, p, q, h1, h2, h3, h4, hv, hr, by simpa using hq, hes, hx, n1, n2, n3, n4, n5⟩
+      NoWrap v 24 ∧ NoWrap x 24 ∧ Within inputs e 16 ∧ Within inputs c 24 ∧
+      Within inputs p (16 * identity.length) ∧ Within inputs f 16 ∧ Within inputs v 24 ∧
+      Within inputs q (24 * values.size) ∧ Within inputs x 24 := by
+  obtain ⟨c, f, v, x, h1, h2, h3, h4, ⟨p, hv, hr, wc, wp⟩, ⟨q, ⟨hq, hes⟩, wv, wq⟩, hx, n1, n2, n3, n4, n5,
+    we, wf, wx⟩ := h
+  exact ⟨c, f, v, x, p, q, h1, h2, h3, h4, hv, hr, by simpa using hq, hes, hx, n1, n2, n3, n4, n5, we, wc, wp,
+    wf, wv, wq, wx⟩
 
 /-- **The entry state, unpacked.** -/
 structure Inp (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E) (base n : Nat)
@@ -166,8 +131,8 @@ theorem pre_inp (hpre : FoldWindowPre S identity values r base n inputs m0) :
     Inp S identity values r base n m0 := by
   obtain ⟨⟨hdf, hst, h16, hro, hgot, hR, hout, -, hin⟩, hb, hc, hrows, hsz, hs, hal⟩ := hpre
   obtain ⟨hmap, hoff⟩ := hout _ (List.mem_singleton_self _)
-  have hE := hR _ fun _ _ => rfl
-  obtain ⟨c, f, v, x, p, q, e1, e2, e3, e4, hv, hr, hrv, hes, hx, n1, n2, n3, n4, n5⟩ := envAt_parts hE
+  obtain ⟨c, f, v, x, p, q, e1, e2, e3, e4, hv, hr, hrv, hes, hx, n1, n2, n3, n4, n5, we, wc, wp, wf, wv, wq,
+    wx⟩ := envAt_parts (hR _ fun _ _ => rfl)
   have ec : cA m0 = c := ptr_word e1
   have ef : fA m0 = f := ptr_word e2
   have ev : vA m0 = v := by rw [vA, ef]; exact ptr_word e3
@@ -176,81 +141,30 @@ theorem pre_inp (hpre : FoldWindowPre S identity values r base n inputs m0) :
     obtain ⟨_, -, h8, -⟩ := hv; rw [pA, ec]; exact ptr_word h8
   have eq : qA m0 = q := by
     obtain ⟨_, -, h8, -⟩ := hrv; rw [qA, ev]; exact ptr_word h8
-  -- the objects' bytes are inputs, in the order the environment reaches them
-  have i1 : ∀ i < 16, inputs (off (reg m0 .rdi) i) := fun i hi => Reads.needed hR fun d' _ hP => by
-    obtain ⟨_, _, _, _, _, _, e1', e2', -⟩ := envAt_parts hP
-    rcases Nat.lt_or_ge i 8 with h | h
-    · exact usize_some e1' h
-    · have := usize_some e2' (i := i - 8) (by omega)
-      rwa [off, off, addr_add, show 8 + (i - 8) = i by omega] at this
-  have i2 : ∀ i < 24, inputs (off c i) ∧ (i < 16 → inputs (off f i)) := fun i hi => by
-    refine ⟨Reads.needed hR fun d' hag hP => ?_, fun hi16 => Reads.needed hR fun d' hag hP => ?_⟩
-    · obtain ⟨c', _, _, _, _, _, e1', _, _, _, hv', -⟩ := envAt_parts hP
-      rw [ptr_eq e1 e1' fun i hi => hag _ (i1 i (by omega))]
-      exact vec_some hv' hi
-    · obtain ⟨_, f', _, _, _, _, _, e2', e3', e4', -⟩ := envAt_parts hP
-      rw [ptr_eq e2 e2' fun i hi => by simp only [off, addr_add]; exact hag _ (i1 (8 + i) (by omega))]
-      rcases Nat.lt_or_ge i 8 with h | h
-      · exact usize_some e3' h
-      · have := usize_some e4' (i := i - 8) (by omega)
-        rwa [off, off, addr_add, show 8 + (i - 8) = i by omega] at this
-  -- the memories that agree on the inputs found so far hold the same words
-  have dec : ∀ d', (∀ p, inputs p → d'.get? p = m0.dmem.get? p) →
-      FoldWindowEnvAt d' (reg m0 .rdi) identity values r →
-      RangesAt d' p identity ∧ BytesAt d' x r.toBytes ∧ ∃ q', VecAt d' v q' values.size ∧
-        EsAt d' q' values.toList := by
-    intro d' hag hP
-    obtain ⟨c', f', v', x', p', q', e1', e2', e3', e4', hv', hr', hrv', hes', hx', -⟩ := envAt_parts hP
-    have hc : c = c' := ptr_eq e1 e1' fun i hi => hag _ (i1 i (by omega))
-    have hf : f = f' := ptr_eq e2 e2' fun i hi => by simp only [off, addr_add]; exact hag _ (i1 (8 + i) (by omega))
-    subst hc hf
-    have hp : p = p' := (vec_eq hv hv' fun i hi => hag _ (i2 i hi).1).1
-    have hvv : v = v' := ptr_eq e3 e3' fun i hi => hag _ ((i2 i (by omega)).2 (by omega))
-    have hxx : x = x' := ptr_eq e4 e4' fun i hi => by
-      simp only [off, addr_add]; exact hag _ ((i2 (8 + i) (by omega)).2 (by omega))
-    subst hp hvv hxx
-    exact ⟨hr', hx', q', hrv', hes'⟩
-  have i3 : ∀ i, (i < 16 * identity.length → inputs (off p i)) ∧ (i < 24 → inputs (off v i)) ∧
-      (i < 24 → inputs (off x i)) := fun i => by
-    refine ⟨fun hi => Reads.needed hR fun d' hag hP => ?_, fun hi => Reads.needed hR fun d' hag hP => ?_,
-      fun hi => Reads.needed hR fun d' hag hP => ?_⟩
-    · exact Coarsen.ranges_mapped (dec d' hag hP).1 i hi
-    · obtain ⟨q', hq', -⟩ := (dec d' hag hP).2.2
-      exact vec_some hq' hi
-    · exact bytes_some (dec d' hag hP).2.1 (by rw [ProductsInto.E.toBytes_length]; exact hi)
-  have i4 : ∀ i < 24 * values.size, inputs (off q i) := fun i hi => Reads.needed hR fun d' hag hP => by
-    obtain ⟨q', hq', hes'⟩ := (dec d' hag hP).2.2
-    rw [(vec_eq hrv hq' fun i hi => hag _ ((i3 i).2.1 hi)).1]
-    exact bytes_some hes'.2 (by
-      rw [ProductsInto.flatMap_length_uniform _ ProductsInto.E.toBytes_length, Array.length_toList]; exact hi)
   have hobj : ∀ a len, NoWrap a len → (∀ i < len, (m0.dmem.get? (off a i)).isSome) →
-      (∀ i < len, inputs (off a i)) → Obj S n m0 a len := fun a len hnw hm hi =>
+      Within inputs a len → Obj S n m0 a len := fun a len hnw hm hi =>
     ⟨hnw, hm, fun i h => ⟨(hin _ (hi i h)).1, fun h' => (hin _ (hi i h)).2 ⟨_, List.mem_singleton_self _, h'⟩⟩⟩
+  have two : ∀ {a b b' : BitVec 64}, PtrAt m0.dmem a b → PtrAt m0.dmem (off a 8) b' →
+      ∀ i < 16, (m0.dmem.get? (off a i)).isSome := fun h1 h2 i hi => by
+    rcases Nat.lt_or_ge i 8 with h | h
+    · exact usize_some h1 h
+    · have := usize_some h2 (i := i - 8) (by omega)
+      rwa [off, off, addr_add, show 8 + (i - 8) = i by omega] at this
   refine ⟨hdf, hst, h16, hro, hgot, hmap, hoff, hb, hc, hrows, hsz, hs, hal, ec ▸ e1, ef ▸ e2,
     ec ▸ ep ▸ hv, ep ▸ hr, ef ▸ ev ▸ e3, ef ▸ ex ▸ e4, ev ▸ eq ▸ hrv, eq ▸ hes, ex ▸ hx, ?_⟩
   simp only [objs, List.mem_cons, List.not_mem_nil, or_false]
   rintro o (rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-  · exact hobj _ _ n1 (fun i hi => by
-      rcases Nat.lt_or_ge i 8 with h | h
-      · exact usize_some e1 h
-      · have := usize_some e2 (i := i - 8) (by omega)
-        rwa [off, off, addr_add, show 8 + (i - 8) = i by omega] at this) i1
-  · rw [ec]; exact hobj _ _ n2 (fun i hi => vec_some hv hi) fun i hi => (i2 i hi).1
-  · rw [ep]; exact hobj _ _ (show NoWrap _ _ ∧ _ from hr).1 (fun i hi => Coarsen.ranges_mapped hr i hi) fun i hi => (i3 i).1 hi
-  · rw [ef]; exact hobj _ _ n3 (fun i hi => by
-      rcases Nat.lt_or_ge i 8 with h | h
-      · exact usize_some e3 h
-      · have := usize_some e4 (i := i - 8) (by omega)
-        rwa [off, off, addr_add, show 8 + (i - 8) = i by omega] at this)
-      fun i hi => (i2 i (by omega)).2 hi
-  · rw [ev]; exact hobj _ _ n4 (fun i hi => vec_some hrv hi) fun i hi => (i3 i).2.1 hi
+  · exact hobj _ _ n1 (two e1 e2) we
+  · rw [ec]; exact hobj _ _ n2 (fun i hi => vec_some hv hi) wc
+  · rw [ep]; exact hobj _ _ (show NoWrap _ _ ∧ _ from hr).1 (fun i hi => Coarsen.ranges_mapped hr i hi) wp
+  · rw [ef]; exact hobj _ _ n3 (two e3 e4) wf
+  · rw [ev]; exact hobj _ _ n4 (fun i hi => vec_some hrv hi) wv
   · rw [eq]
     have hl : (values.toList.flatMap E.toBytes).length = 24 * values.size := by
       rw [ProductsInto.flatMap_length_uniform _ ProductsInto.E.toBytes_length, Array.length_toList]
     obtain ⟨hnw, hby⟩ := hes
-    exact hobj _ _ (by rwa [Array.length_toList] at hnw) (fun i hi => bytes_some hby (by rw [hl]; exact hi)) i4
-  · rw [ex]; exact hobj _ _ n5 (fun i hi => bytes_some hx (by rw [ProductsInto.E.toBytes_length]; exact hi))
-      fun i hi => (i3 i).2.2 hi
+    exact hobj _ _ (by rwa [Array.length_toList] at hnw) (fun i hi => bytes_some hby (by rw [hl]; exact hi)) wq
+  · rw [ex]; exact hobj _ _ n5 (fun i hi => bytes_some hx (by rw [ProductsInto.E.toBytes_length]; exact hi)) wx
 
 /-! ## Memory -/
 

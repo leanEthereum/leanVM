@@ -30,6 +30,18 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (hk : σ.all (fun q => 
     {env : Env} {j : Nat} (hj : j < 18) : gOf σ env j = env.vars j := by
   simp only [gOf, fixed_sv hk hj, Sym.eval]
 
+/-- An edge's `σ` sets no ghost below 18. -/
+theorem edgeOk2_low [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+    {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B p Sy lim = true) :
+    σ.all (fun q => decide (18 ≤ q.1)) = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.1.1.1.1
+
+/-- The frame's ghosts kept by an edge. -/
+theorem fixed_gOf [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64} (hf : Fixed m0 440 g)
+    {σ : List (Nat × Sym)} {env : Env} (hv : env.vars = g) (h18 : σ.all (fun q => decide (18 ≤ q.1)) = true) :
+    Fixed m0 440 (gOf σ env) :=
+  hf.of_low fun j hj => by rw [gOf_low h18 hj, hv]
+
 theorem cut_region0 [Kraken.Labels] {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) {k : Nat} {g : Nat → BitVec 64}
     {d : MachineData} [Host] : (c.envAt k g d).regions[0]? = some (g 17, 448) := by
   show (c.regions g)[0]? = _
@@ -143,6 +155,25 @@ theorem rs0_inK (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c : C
       exact rsp_sub hI hS
     exact ⟨⟨by show _ ≤ (g 27).toNat; rw [e]; omega, by show (g 27).toNat + 8 ≤ _; rw [e]; omega⟩, Nat.zero_lt_succ _⟩
 
+/-- **`Bs`'s ghosts kept** by an edge that sets none of them. -/
+theorem Bs.keep {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S n m0 g d) {σ : List (Nat × Sym)}
+    {env : Env} (hv : env.vars = g) (h18 : σ.all (fun q => decide (18 ≤ q.1)) = true)
+    (hkeep : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σ.lookup j == none) = true) :
+    (∀ j < 5, gOf σ env (18 + j) = lab (labs.getD j default).1) ∧ gOf σ env 23 = cA m0 ∧
+      gOf σ env 24 = fA m0 ∧ gOf σ env 27 = gOf σ env 17 - BitVec.ofNat 64 8 := by
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hkeep
+  obtain ⟨k18, k19, k20, k21, k22, k23, k24, k27⟩ := hkeep
+  refine ⟨fun j hj => ?_, by rw [gOf_keep k23, hv]; exact hB.c, by rw [gOf_keep k24, hv]; exact hB.f,
+    by rw [gOf_keep k27, gOf_low h18 (by decide), hv]; exact hB.ret⟩
+  have hk : σ.lookup (18 + j) = none := by
+    match j, hj with
+    | 0, _ => exact k18
+    | 1, _ => exact k19
+    | 2, _ => exact k20
+    | 3, _ => exact k21
+    | 4, _ => exact k22
+  rw [gOf_keep hk, hv]; exact hB.lb j hj
+
 /-- **A leaf at the next cut**: `Bs` there, from the direction flag and `Mem` here and the ghosts 23,
 24 and 27 there. -/
 theorem fstep0 (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {A B : Cut2}
@@ -167,8 +198,7 @@ theorem fstep0 (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {A B : 
     At2 k m0 440 (Out S n m0) NoH B (fun g d => Bs S n m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨hdf, hmem⟩ := hP hA.p
   have hfix := hA.fixed
-  have h18 : σ.all (fun q => decide (18 ≤ q.1)) = true := by
-    simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.1.1.1.1
+  have h18 := edgeOk2_low hok
   have hw : writesWithin Sy lim = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2
   have g17 : gOf σ (A.envAt k g st.data) 17 = g 17 := gOf_low h18 (by decide)
@@ -216,20 +246,10 @@ theorem fstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {A B : C
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 440 (Out S n m0) NoH B (fun g d => Bs S n m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
-  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hkeep
-  obtain ⟨k18, k19, k20, k21, k22, k23, k24, k27⟩ := hkeep
-  have hB := hA.p.1
+  have h18 := edgeOk2_low hok
+  obtain ⟨hlb, h23, h24, h27⟩ := hA.p.1.keep (env := A.envAt k g st.data) rfl h18 hkeep
   exact fstep0 hI hS hA (fun h => ⟨h.1.df, h.1.mem⟩) hA0 hB0 (fun q hq => by rw [hAd] at hq; simpa using hq) hBd
-    hm hpc hok (fun j hj => by
-      have hk : σ.lookup (18 + j) = none := by
-        match j, hj with
-        | 0, _ => exact k18
-        | 1, _ => exact k19
-        | 2, _ => exact k20
-        | 3, _ => exact k21
-        | 4, _ => exact k22
-      rw [gOf_keep hk]; exact hB.lb j hj) (by rw [gOf_keep k23]; exact hB.c) (by rw [gOf_keep k24]; exact hB.f)
-    (by rw [gOf_keep k27]; exact hB.ret) hlim hfr hal hbd hQ
+    hm hpc hok hlb h23 h24 (by rw [h27, gOf_low h18 (by decide)]; rfl) hlim hfr hal hbd hQ
 
 end
 
