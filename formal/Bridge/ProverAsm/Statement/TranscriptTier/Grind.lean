@@ -209,7 +209,9 @@ def grindFound (sponge : Sponge) : Option E :=
 `IN_TASK` (`RtPost`); `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
-next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). -/
+next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
+needs again holds: the runtime owns neither the state, nor the pool, nor `IN_TASK`, and the stack
+is apart from the state and its blocks. -/
 def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
@@ -219,6 +221,9 @@ def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : Rt
         InRange (tb + dtpoff) 1 q) m m' ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
+    NotOwned σ' [(ps, psSize)] ∧
+    (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + dtpoff) 1 q → ¬ σ'.own q) ∧
+    Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧
     ((grindFound sponge = none ∧ (reg m' .rax).setWidth 8 = 1 ∧ pv = h.proof ∧
         bytesOf m'.dmem ps psSize = bytesOf m.dmem ps psSize ∧
         ProverStateAt σ' m'.dmem ps sponge proof openings h) ∨

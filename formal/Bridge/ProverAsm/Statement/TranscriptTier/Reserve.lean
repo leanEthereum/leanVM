@@ -35,13 +35,16 @@ def ReservePre (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : Lis
 
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
 the `Vec`'s capacity and pointer and its old block (`RtPost`), and the `Vec` holds the same bytes
-in a block of at least `len + additional` bytes that replaces the old one among the live blocks. -/
+in a block of at least `len + additional` bytes that replaces the old one among the live blocks.
+What a next call on the same `Vec` needs again holds: the runtime does not own the `Vec`'s 24 bytes,
+and they, the stack and the new block are pairwise apart. -/
 def ReservePost (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : List UInt8)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block 1) p) m m' ∧
     BytesVecAt σ' m'.dmem a h' bytes ∧ bytes.length + (reg m .rdx).toNat ≤ h'.cap.toNat ∧
     LiveSwap σ σ' (h.block 1) (h'.block 1) ∧ Moved S σ σ' m m' (h.block 1) (h'.block 1) ∧
+    NotOwned σ' [(a, vecSize)] ∧ Disjoint ((a, vecSize) :: stackRegion m S :: h'.block 1) ∧
     m'.df = false
 
 /-- **The contract of `do_reserve_and_handle`** on a `Vec<u8>`, for every runtime state, `Vec` and

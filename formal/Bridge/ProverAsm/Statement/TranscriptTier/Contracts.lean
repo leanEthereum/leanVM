@@ -140,7 +140,9 @@ def PsCallPre (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge :
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
 only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
-one or a new one that replaces it among the live blocks. -/
+one or a new one that replaces it among the live blocks. What a next call on the same state needs
+again holds: the runtime does not own the structure, and the stack is apart from it and its
+blocks. -/
 def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
@@ -148,7 +150,8 @@ def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsH
       m m' ∧
     ProverStateAt σ' m'.dmem ps sponge' proof' openings { h with proof := pv } ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
-    m'.df = false
+    NotOwned σ' [(ps, psSize)] ∧
+    Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧ m'.df = false
 
 /-! ### `add_scalar` -/
 
@@ -215,7 +218,8 @@ def IntoProofPre (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proo
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
 other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
-(`RtPost`). -/
+(`RtPost`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
+block are pairwise apart. -/
 def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
@@ -223,6 +227,7 @@ def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
       (fun p ↦ InRange out vecSize p ∨ InRange ps psSize p ∨ InRegions h.blocks p) m m' ∧
     BytesVecAt σ' m'.dmem out v (proof ++ openings.reverse.flatten) ∧
     LiveSwap σ σ' h.blocks (v.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (v.block 1) ∧
+    NotOwned σ' [(out, vecSize)] ∧ Disjoint ((out, vecSize) :: stackRegion m n :: v.block 1) ∧
     m'.df = false
 
 /-- **`into_proof`'s contract**: it returns as `IntoProofPost`, or stops when the proof's growth
