@@ -1,0 +1,131 @@
+module
+
+public import ProverX64V3Clmul.Mle.FillTab.Task
+
+/-!
+# The run's state across the dispatch's claims
+
+Between `IN_TASK`'s set and its clear the machine's memory `M` is the run's `dz` but at `IN_TASK`.
+The claims, run by `drain` or by the inline call of the trampoline, take the runtime from `σc` with
+the scratches `linesc` to `σ'` and `lines'` (`RtStep`) and change `M` only at bytes the run may
+write (`A`) and at the memory the runtime may change (`RtMem`). With the run's memory `dz'` after
+them (`M'` but at `IN_TASK`) holding the dispatch's shared memory again, the run's state holds
+there (`Mid.of_rtStep`).
+-/
+
+namespace ProverX64V3Clmul.Mle.FillTab
+
+open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open ProverX64V3Clmul.KeccakGkr (Frame)
+
+public section
+
+variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+  {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData} {σc : RtState}
+  {linesc : Nat → BitVec 64 × Nat}
+
+/-- `d` with `IN_TASK` cleared. -/
+def clearIt (X : Disp) (d : DataMem) : DataMem := d.insert X.it 0
+
+theorem clearIt_get? (X : Disp) (d : DataMem) (q : BitVec 64) :
+    (clearIt X d).get? q = if X.it = q then some 0 else d.get? q := by
+  unfold clearIt
+  simp [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
+
+theorem clearIt_ne {X : Disp} {d : DataMem} {q : BitVec 64} (hq : q ≠ X.it) :
+    (clearIt X d).get? q = d.get? q := by
+  rw [clearIt_get?, ite_eq_right_iff.mpr (fun h ↦ absurd h.symm hq)]
+
+theorem clearIt_it (X : Disp) (d : DataMem) : (clearIt X d).get? X.it = some 0 := by
+  rw [clearIt_get?, ite_eq_left_iff.mpr (fun h ↦ absurd rfl h)]
+
+theorem kept_clearIt {X : Disp} {d : DataMem} : Kept d (clearIt X d) := fun q hq ↦ by
+  rw [clearIt_get?]; split <;> simp_all
+
+/-- **The run's state after the claims.** -/
+theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem}
+    (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (hdz : m.dmem = dz) (hag : ∀ q, q ≠ X.it → mM.dmem.get? q = dz.get? q)
+    (hkM : Kept dz mM.dmem) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
+    (hst : RtStep rt X.T X.tbs X.off σc linesc σ' lines' mM mM') (hk : Kept mM.dmem mM'.dmem)
+    {A : BitVec 64 → Prop}
+    (hso : SameOutside mM.dmem mM'.dmem (fun q ↦ A q ∨ RtMem σc X.T linesc mM.dmem q))
+    (hA : ∀ q, A q → Wf S σ X lines r m0 q ∧ GotApart q 1 ∧ ¬ σc.own q ∧
+      ¬ InRange (fb m0 + BitVec.ofNat 64 192) 56 q)
+    (hdz' : m'.dmem = dz') (hag' : ∀ q, q ≠ X.it → dz'.get? q = mM'.dmem.get? q)
+    (hk' : Kept mM'.dmem dz') (hdisp : DispAt X σ' lines' dz')
+    (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz'.get? q = m0.dmem.get? q) :
+    Mid rt S σ X lines r m0 σ' lines' m' := by
+  subst hdz hdz'
+  obtain ⟨hrt', -, hnl, hlv, hown⟩ := hst
+  have hitS : ∀ {d : DataMem} {ls : Nat → BitVec 64 × Nat}, X.Shared ls d X.it := fun {d ls} ↦
+    .inr (.inl (.inr (.inl (inRange_self _))))
+  have hitW : Wf S σ X lines r m0 X.it := .inr (.inr (.inl (.inr (.inl (inRange_self _)))))
+  have hitM : (m.dmem.get? X.it).isSome := h.disp.mapped _ hitS
+  have hitGot : GotApart X.it 1 := h.disp.pub.itGot
+  have hkk : Kept m.dmem m'.dmem := fun q hq ↦ hk' q (hk q (hkM q hq))
+  -- The step's own `Frame`, from `m` to `m'`.
+  have hf2 : Frame rt σc σ' (fun q ↦ A q ∨ q = X.it)
+      (fun q ↦ ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q) m m' := by
+    refine ⟨hkk, rt.inv_frame σ' _ _ hrt'.1 fun q hq ↦ ?_, LiveApart.of_kept hrt'.2.1 hk',
+      fun q hq ↦ ?_, fun q hq ↦ ?_, GotSlots.of_sameOutside hrt'.2.2 (W := fun q ↦ q = X.it)
+        (fun q hq ↦ hag' q hq) fun l hl i hi he ↦ hitGot l hl i hi (by rw [he]; exact inRange_self _)⟩
+    · exact hag' q fun he ↦ (hdisp.own q (he ▸ hitS)).1 hq
+    · by_cases hqi : q = X.it
+      · exact absurd (.inr (.inl (.inr hqi)) : _) hq
+      rw [hag' q hqi, hso q fun h' ↦ ?_, hag q hqi]
+      rcases h' with h' | h' | h' | h'
+      · exact hq (.inr (.inl (.inl h')))
+      · exact hq (.inl h')
+      · rw [hag q hqi] at h'; exact hq (.inr (.inr (.inr h')))
+      · exact hq (.inr (.inr (.inl h')))
+    · rcases hown q hq with h' | h' | h'
+      · exact .inl h'
+      · by_cases hqi : q = X.it
+        · subst hqi
+          have := hkM _ hitM
+          exact absurd h' (KeccakGkr.not_isNone_of_isSome this)
+        · rw [hag q hqi] at h'; exact .inr (.inl h')
+      · exact .inr (.inr h')
+  have hlivec : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live :=
+    fun b hb hpos hne ↦ hlv b (h.live b hb hpos hne) (h.live_ne_line hpre hb hpos hne)
+  refine ⟨(h.frame.trans hf2).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlivec, fun i hi q hq ↦ ?_,
+    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_⟩
+  · rcases hq with hq | hq | hq
+    · exact hq
+    · exact (hA q hq).1
+    · exact hq ▸ hitW
+  · rcases hq with hq | ⟨i, hi, hq⟩
+    · exact hq
+    · exact h.newLines i hi q hq
+  · rcases hnl i hi q hq with h' | h' | h'
+    · rcases h.frame.2.2.2.2.1 q h' with h2 | h2 | h2
+      · exact .inr (.inl h2)
+      · exact .inr (.inr h2)
+      · exact h2
+    · by_cases hqi : q = X.it
+      · subst hqi; exact absurd h' (KeccakGkr.not_isNone_of_isSome (hkM _ hitM))
+      · rw [hag q hqi] at h'
+        exact .inr (.inr (KeccakGkr.isNone_of_kept h.frame.1 h'))
+    · exact h.newLines _ h'.choose_spec.1 q h'.choose_spec.2
+  · -- The saved words: on the stack, not the runtime's, not shared, not `A`'s.
+    obtain ⟨hS, -, hR, hR8, hfb, hsb⟩ := hpre.geo
+    unfold levelBytes at hS
+    have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
+    have hq0 : scratchRet m0 S q := by
+      rw [hpre.scratchRet_iff]
+      rw [Runtime.inRange_iff (by rw [EqTabSer.toNat_add (by omega), hfb]; omega),
+        EqTabSer.toNat_add (by omega), hfb] at hq
+      omega
+    obtain ⟨hmq, hoq, hsq, -⟩ := h.stack hpre hq0
+    have hqi : q ≠ X.it := fun he ↦ hsq (he ▸ hitS)
+    rw [hag' q hqi, hso q fun h' ↦ ?_, hag q hqi]
+    rcases h' with h' | h' | h' | h'
+    · exact (hA q h').2.2.2 hq
+    · exact hoq h'
+    · rw [hag q hqi] at h'; exact KeccakGkr.not_isNone_of_isSome hmq h'
+    · exact hsq (.inl (.inr (.inr h')))
+
+end
+
+end ProverX64V3Clmul.Mle.FillTab

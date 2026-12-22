@@ -110,6 +110,9 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
     ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧
     (∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∧
     ¬ InRange (addrOf vtLabel) 48 q ∧ ¬ InRange (addrOf fillConst) 32 q
+  /-- The trampoline's constant is in no worker's `SCRATCH` cell. -/
+  constCell : ∀ i < X.T, ∀ j < 32,
+    ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)
 
 /-- `n` bytes at `a` the function reads or writes, from `m`'s call with `S` bytes of stack: data
 memory, not wrapping, apart from the stack and the return address, from the runtime's memory, its
