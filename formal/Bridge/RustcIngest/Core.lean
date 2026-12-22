@@ -769,7 +769,9 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) (split : Bool := fal
     let (s, e) := blocks[k]
     metadata := metadata ++ s!"def b{k}Offset : Nat := {s}\n\ndef b{k}Length : Nat := {e - s}\n\ndef b{k}End : Nat := {e}\n\n"
     lemmas := lemmas ++
-      s!"public theorem b{k}_in_code : b{k}.IsInfixAt code b{k}Offset :=\n  List.isInfixAt_flatten_of (i := {k}) rfl (by decide +kernel)\n\n" ++
+      -- The block's index by the kernel: `rfl` unfolds the list of blocks `k` deep in the
+      -- elaborator, past its recursion depth for a function of many blocks.
+      s!"public theorem b{k}_in_code : b{k}.IsInfixAt code b{k}Offset :=\n  List.isInfixAt_flatten_of (i := {k}) (by decide +kernel) (by decide +kernel)\n\n" ++
       s!"public theorem b{k}_length : b{k}.length = b{k}Length := by decide +kernel\n\n" ++
       s!"public theorem b{k}_end : b{k}Offset + b{k}.length = b{k}End := by decide +kernel\n\n"
     if k + 1 < blocks.size then
