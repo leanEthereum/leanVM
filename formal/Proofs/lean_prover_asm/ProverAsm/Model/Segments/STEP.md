@@ -259,6 +259,21 @@ segment goes into `MergeInvG` (Step.lean), proved at the start and kept by the s
 **Group M: Machine**: `hspec` (from `SegSim.spec` at the walk's end), `hE2`, `hR0e`, `hR0v`
 (E2c with SegE2b's E2b), `hsim`, `hrun`, `hks` (D), `hoff`, `hkeep` (`runSegs_get`).
 
+`hspec` asks more than `SegSim.spec` gives, in two places:
+- `Refl` (with `Touched`) for `t`'s links, own-to-own segment links and link events, and a self-edge
+  of `s` touched in the merge's record. `Conn x y` with `x ≠ y` gives `Touched` at both ends
+  (`Abs.conn_eq_or`), so only self-links (`link x x`, a `DEREF` whose two cells are one) need
+  more. A serial self-link comes from `t`, from an own segment link (`mergeMem0'`'s links, so an
+  edge of `record []` by `hR0e`), or from a `link x x` event (`MergeView.step`). Recording that
+  needs a fact on the serial links' origin, which `SegSim` does not keep: `serialLinks : b ∈
+  u.links a → b ∈ t.links a ∨ (own a ∧ b ∈ y.seg.links a) ∨ link a b or link b a ∈ events`.
+- The link events in the strong form: at the walk's end, a link event whose first cell was written
+  was followed by a put event on the other cell (not own) or `ownEq` (own).
+Rather than a fourth `SegSim` round (every C lemma again), keep such facts in a second relation
+`SegHist ctx u y` with its own per-operation lemmas, and `Simulates (SegEsc ctx) (SegSim ctx ⊓
+SegHist ctx)` from `segSimulates` and those lemmas (a `Simulates.and` combinator in
+`Simulate.lean`).
+
 ## Facts to use
 
 - Own ranges are disjoint across segments: `ready_owns_disjoint` (needs `Arms`), from the
