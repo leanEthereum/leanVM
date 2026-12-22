@@ -9,10 +9,14 @@ module
 public import LeanVM.Guest.B1.Pcs.FinalRun
 public import LeanVM.Guest.B1.Pcs.FinalParts
 public import LeanVM.Guest.B1.Pcs.LevelParts
+public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Pcs.Closing
 public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Fs.Message
+public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_final»
 import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Bits.Grind
@@ -39,8 +43,15 @@ and its cap's, and five times on `yrsel = g^(yr - 1)`, `yr` the polynomial's var
   of the record and the shape (`finalLoads`), the buffers and the range checks (`finalChecks`),
   the fold rounds and the message (`finalMessage`), the inline grind, then from the positions'
   pointer `q` the queries (`finalQueries q`) and the closing (`finalClosing q`).
-* **`pcs_final_sound`**: its relation gives `MeaningPcsFinal n`, for `16 ≤ n ≤ 32`, from the
-  tree's meaning (`MeaningPcsTree`), the one fact it takes of another package.
+* `final_holds`: the template, soundly, at a valuation whose calls are the program's: the final
+  level runs (`FinalRuns`), its phase the one the tree's call opens.
+
+The tree's call is assumed to open a given phase (`MeaningPcsTreeAt`), which is then the level's:
+
+* **`pcs_final_soundW`**: under a call relation that unfolds at a frame map `V`, a call runs the
+  final level, its phase the one the witness reads off the frames (`finalPhaseOf`,
+  `pcsLevelOf`'s);
+* **`pcs_final_sound`**: its relation gives `MeaningPcsFinal n`, for `16 ≤ n ≤ 32`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -162,17 +173,23 @@ theorem readsAt_one {rd : Reader} {p x : E} {j : ℕ} (h : LoadHolds rd p j x) :
 
 /-! ## Soundness -/
 
-/-- **The final level runs**, from what `pcs_final`'s body asks of a valuation. -/
-theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ : Val}
-    (htree : ∀ a r, coreProgram.Rel rd fn_idx% «pcs_tree__L0_L5» a r →
-      MeaningPcsTree 0 (levelDepth n (levelCount n - 1)) (levelWidth (levelCount n - 1)) rd a r)
+/-- **The template, soundly**, at a valuation `σ` whose calls are the program's: on a memory image,
+from the level's start, the final level's shape, `yrsel` and the tables, the final level runs, its
+phase the one the tree's call opens (`ph`, by the call's words), and the body's last two values are
+the closing claim and the final polynomial at the closing point. -/
+theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C : CallRel}
+    (hle : CallRel.Le C (coreProgram.Rel rd)) {ph : List E → List E → List LeanPcs.Opening}
+    (htree : ∀ a r, C fn_idx% «pcs_tree__L0_L5» a r →
+      MeaningPcsTreeAt n (levelCount n - 1) rd (ph a r) a r) {σ : Val}
     {S : KeccakState} {st : LevelStart} (himg : GrindImage rd)
     (hst : LevelStartAt rd (σ (.n 0)) st) (hS : PtrOf rd st.fs S)
     (hshape : LevelShapeAt rd (σ (.n 1)) n (levelCount n - 1))
     (hyr : σ (.n 4) = gen ^ (residualVars n - 1)) (hwt : WinTabs rd (σ (.n 3)))
-    (hsplit : SplitTabs rd (σ (.n 3))) (hok : AllOk (coreProgram.Rel rd) rd σ finalFlat) :
+    (hsplit : SplitTabs rd (σ (.n 3))) (hok : AllOk C rd σ finalFlat) :
     ∃ (d : FinalData), FinalRuns rd n (levelCount n - 1) (σ (.n 2)) S st d (σ (.n 119))
-      (σ (.n 120)) := by
+        (σ (.n 120)) ∧
+      d.phase = ph (σ (.n 16) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n (levelCount n - 1))
+        [σ (.n 101), σ (.n 102), σ (.n 103)] := by
   -- the level's numbers
   obtain ⟨hc2, hc6⟩ := levelCount_bounds h16 h32
   set i := levelCount n - 1 with hid
@@ -182,7 +199,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   rw [← hid] at hlast
   rw [← hlast] at hyr hy1 hy5
   set Y := levelVars n i with hY
-  obtain ⟨-, hQlt, -, hGlt, hPlt, hPD, -⟩ := levelTables h16 h32 hi
+  obtain ⟨-, hQlt, -, hGlt, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hi
   have hQ0 := levelQueries_pos h16 h32 hi
   have hfold : levelFold i = pcsFold := by
     obtain ⟨-, -, -, -, -, hf, -⟩ := constTables
@@ -201,15 +218,15 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
     have h3 : levelQueries n i < 2 ^ 9 := hQlt
     have : ordG = 2 ^ 64 - 1 := rfl
     omega
-  obtain ⟨κ, hκ11, hκ, L, hrd⟩ := himg
+  obtain ⟨κ, hκ11, hκ, L, hrd⟩ := id himg
   -- the segments
   simp only [finalFlat, allOk_append] at hok
   obtain ⟨⟨⟨⟨⟨hL, -⟩, hM⟩, hG⟩, hQ⟩, hC⟩ := hok
   -- the record's start and the shape's counts
   simp only [finalLoads, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at hL
-  obtain ⟨l5, l6, l7, l8, l9, l10, l11, -, -⟩ := hL
+  obtain ⟨l5, l6, l7, l8, l9, l10, l11, l12, l13⟩ := hL
   obtain ⟨tFs, tCur, tClaim, -, -⟩ := id hst
-  obtain ⟨sQ, -, -, sSqz, sGrind, sPair, -⟩ := hshape
+  obtain ⟨sQ, -, -, sSqz, sGrind, sPair, sNodes, sW, sCap, -⟩ := hshape
   have e5 : σ (.n 5) = st.fs := loadHolds_unique l5 tFs
   have e6 : σ (.n 6) = st.cursor := loadHolds_unique l6 tCur
   have e7 : σ (.n 7) = st.claim := loadHolds_unique l7 tClaim
@@ -223,7 +240,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   obtain ⟨c41, hfd, hmd⟩ := hM
   rw [c41, word_two_pow hpf] at hfd
   obtain ⟨rs, hrsl, hrsR, as, claim1, S1, hrun, hasR, p1, hp1, hrets1⟩ :=
-    foldDispatch_sound L hκ hκ11 hrd hfd e8 hGlt (lt_of_lt_of_le hpf (by decide))
+    foldDispatch_sound hle L hκ hκ11 hrd hfd e8 hGlt (lt_of_lt_of_le hpf (by decide))
       (by rw [e5]; exact hS) hwt
   simp only [List.cons.injEq, and_true] at hrets1
   obtain ⟨e42, e43, e44⟩ := hrets1
@@ -233,7 +250,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   simp only [messageArms, List.getElem_map, List.getElem_range] at hmc
   rw [show Y - 1 + 1 = Y by omega] at hmc
   obtain ⟨fold, hfl, hfR, hfO, nn, hnn, p2, hp2, hrets2⟩ :=
-    ((opening_message_holds _ (message_deployed hy1 hy5) rd _ _).mp hmc).sound
+    ((opening_message_holds _ (message_deployed hy1 hy5) rd _ _).mp (hle _ _ _ hmc)).sound
       (by rw [e42]; exact hp1)
   simp only [↓reduceIte, List.cons.injEq, and_true] at hrets2
   obtain ⟨e45, e46, e47, e48⟩ := hrets2
@@ -247,15 +264,16 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   -- the positions
   simp only [finalQueries, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
     List.map_nil] at hQ
-  obtain ⟨hpd, hsd, -, htc, lLo, c7, m8, c9, m10, a11, aeq, lHi, aeq2, hffd⟩ := hQ
-  have hlp := positionsDispatch_sound L hκ hrd hpd e10 hPlt hS1 hSo hwt e9
-  rw [show pairDepth (levelPair n i) = levelDepth n i from hPD] at hlp
+  obtain ⟨hpd, hsd, lcap, htc, lLo, c7, m8, c9, m10, a11, aeq, lHi, aeq2, hffd⟩ := hQ
+  have hlp := positionsDispatch_sound hle L hκ hrd hpd e10 hPlt hS1 hSo hwt e9
+  rw [show pairDepth (levelPair n i) = levelDepth n i from hPD,
+    show pairCap (levelPair n i) = levelCapDepth n i from hPC] at hlp
   obtain ⟨hdec, t3, ht3, e98⟩ := hlp.sound (by rw [e47]; exact hp2'.ptrOf)
   simp only [List.cons.injEq, and_true] at e98
   rw [e45] at hdec
   set qs := sqPositions (levelDepth n i) (sqSample (challengeOf Q) Q) (levelQueries n i) with hqs
   have hqsl : qs.length = levelQueries n i := by simp [qs, sqPositions]
-  have hpos := sq_positions (rd := rd) (d := levelDepth n i) (cd := pairCap (levelPair n i))
+  have hpos := sq_positions (rd := rd) (d := levelDepth n i) (cd := levelCapDepth n i)
     (po := 0) (S := levelSqueezes n i) (Q := levelQueries n i) (w := sqSample (challengeOf Q) Q)
     (queries := σ (.n 16)) (tabs := σ (.n 3)) hP1 rfl
     (fun j hj ↦ by rw [Nat.zero_add]; exact hdec j hj)
@@ -267,10 +285,20 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   have hyl : Y - 1 < 5 := by omega
   obtain ⟨hk2, hsc⟩ := dispatch_arm hsd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hsc
-  have hscM := pcs_final_scaled_sound _ (List.getElem_mem _) rd _ _ hsc
+  have hscM := pcs_final_scaled_sound _ (List.getElem_mem _) rd _ _ (hle _ _ _ hsc)
   rw [scaledTable_idx, show Y - 1 + 1 = Y by omega] at hscM
   -- the tree, and its root
-  obtain ⟨root, phase, hroot, hopens⟩ := htree _ _ htc as qs hasR hwt hsplit hposAt
+  have hargsT : [σ (.n 11), σ (.n 12), σ (.n 100), σ (.n 13)] = treeShapeArgs n i := by
+    rw [treeShapeArgs, e11, loadHolds_unique l12 sNodes, loadHolds_unique lcap sCap,
+      loadHolds_unique l13 sW]
+  set phase := ph (σ (.n 16) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
+    [σ (.n 101), σ (.n 102), σ (.n 103)] with hphase
+  have htc' : C fn_idx% «pcs_tree__L0_L5» (σ (.n 16) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
+      [σ (.n 101), σ (.n 102), σ (.n 103)] := by rw [← hargsT]; exact htc
+  obtain ⟨root, hroot, hopens⟩ := htree _ _ htc' rfl himg hwt hsplit as qs (hasl.trans hfold.symm)
+    hasR hqsl fun j hj ↦ by
+      have := hpos j (hqsl ▸ hj)
+      rwa [List.getD_eq_getElem _ _ hj] at this
   obtain rfl : root = st.root :=
     root_pin hst hroot lLo
       (by rw [← word_y_inv, ← word_y, ← c7, ← c9, ← m8, ← m10, ← a11]; exact aeq) lHi aeq2
@@ -278,15 +306,16 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   -- every query against the polynomial
   obtain ⟨hk3, hffc⟩ := dispatch_arm hffd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hffc
-  have hffM := pcs_final_folds_sound _ (List.getElem_mem _) rd _ _ hffc
+  have hffM := pcs_final_folds_sound _ (List.getElem_mem _) rd _ _ (hle _ _ _ hffc)
   rw [finalFoldsTable_idx, show Y - 1 + 1 = Y by omega] at hffM
   obtain ⟨-, hff⟩ := hffM
   rw [e11] at hff
   have hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
       foldRow (specLanes i phase[k].leaf) as = novelEval fold (subspaceAt Y (K.ofBits qs[k])) := by
     intro k hk ho
-    have hv := hopens.fold k ho
-    rw [← lanesOf_base i, ite_eq_right hi0]
+    have hv : LoadHolds rd (σ (.n 16)) (qFold + k)
+        (foldRow (lanesOf (if i = 0 then 1 else 0) phase[k].leaf) as) := hopens.fold k ho
+    rw [lanesOf_base i] at hv
     exact final_check hy1 hy5 hscM hQ0 (lt_of_lt_of_le hQlt (by decide)) hff hfl hfO
       (by rw [← hqsl]; exact hk) (hposAt k hk) hv
   -- the closing rounds and the polynomial at their challenges
@@ -297,7 +326,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   obtain ⟨hk4, hcc⟩ := dispatch_arm hcd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hcc
   have hcM := pcs_closing_sound _ (List.getElem_mem _) rd (S := F3.state)
-    (by rw [e98]; exact ht3) hcc
+    (by rw [e98]; exact ht3) (hle _ _ _ hcc)
   rw [closingTable_idx, show Y - 1 + 1 = Y by omega] at hcM
   obtain ⟨crounds, hcl, hcR, tail, claimF, S2, hclose, htailR, p3, -, hrets3⟩ := hcM
   simp only [List.cons.injEq, and_true] at hrets3
@@ -307,7 +336,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
     rw [m113, c112, word_two_pow hpf, hasl]
   obtain ⟨hk5, hfc⟩ := dispatch_arm hfmd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hfc
-  have hfM := (fold_final_msg_holds _ (List.getElem_mem _) rd _ _).mp hfc
+  have hfM := (fold_final_msg_holds _ (List.getElem_mem _) rd _ _).mp (hle _ _ _ hfc)
   rw [foldFinalMsgNames_idx, show Y - 1 + 1 = Y by omega] at hfM
   obtain ⟨m, ps, hml, hpsl, hmR, hpsR, hret5⟩ := hfM
   obtain rfl : m = fold := readsAt_unique hmR hfO (by rw [hml, hfl])
@@ -317,7 +346,7 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
   -- the run
   rw [e44] at hclose
   refine ⟨⟨foldWords (levelFoldGrind n i) rs ++ (m ++ [nn] ++ foldWords 0 crounds), as, ps,
-    phase⟩, ?_, ?_, hopens.agrees, ⟨by rw [hasl, hfold], htl⟩, ?_⟩
+    phase⟩, ⟨?_, ?_, hopens.agrees, ⟨by rw [hasl, hfold], htl⟩, ?_⟩, rfl⟩
   · -- the stream
     have hcur1 : σ (.n 43) = st.cursor * gen ^ (foldWords (levelFoldGrind n i) rs).length := by
       rw [e43, e6, length_foldWords, hrsl]
@@ -343,11 +372,77 @@ theorem final_runs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {σ
     rw [cp119, e115, e7, List.prod_append]
     ring
 
-/-- **`pcs_final` is sound**: for `2^n` words, `16 ≤ n ≤ 32`, on the tree's meaning, its relation
-gives the final level's run (`MeaningPcsFinal`). -/
+/-! ## The call -/
+
+/-- The final level's tree is a later level's. -/
+theorem treeFn_last {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+    treeFn (levelCount n - 1) = fn_idx% «pcs_tree__L0_L5» := by
+  have := (levelCount_bounds h16 h32).1
+  rw [treeFn, ite_eq_right (by omega)]
+
+/-- **The phase of the final level**, off the frames: `pcsLevelOf`'s at the last level, from the
+call `pcs_final(lv, ls, pt, tabs, yrsel)` that returned `claim` and `residual`, and its tree's. -/
+noncomputable def finalPhaseOf (rd : Reader) (V : FrameMap) (n : ℕ)
+    (lv ls pt tabs claim residual : E) : List LeanPcs.Opening :=
+  let σl := V (fn_idx% «pcs_final») [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
+    [claim, residual]
+  let queries := σl (.n (val% «pcs_final» "queries"))
+  pcsPhaseOf rd V n (levelCount n - 1)
+    (V (treeFn (levelCount n - 1))
+      (queries :: pt :: tabs :: treeShapeArgs n (levelCount n - 1))
+      [σl (.n (val% «pcs_final» "r0")), σl (.n (val% «pcs_final» "r1")),
+        σl (.n (val% «pcs_final» "r2"))])
+    queries tabs
+
+/-- **`pcs_final` is sound, on the frames**: under a call relation `C` that unfolds at the frame
+map `V`, for `2^n` words, `16 ≤ n ≤ 32`, on a memory image, from the level's start, the final
+level's shape, `yrsel = g^(the final polynomial's variables - 1)` and the tables, a call returns
+the closing claim and the final polynomial at the closing point, and the final level runs
+(`FinalRuns`), its phase the one the witness reads off the frames. -/
+theorem pcs_final_soundW {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C : CallRel}
+    {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
+    (htree : TreeSoundW rd C V n (levelCount n - 1)) {lv ls pt tabs yrsel : E} {rets : List E}
+    (hc : C fn_idx% «pcs_final» [lv, ls, pt, tabs, yrsel] rets) :
+    ∀ (S : KeccakState) (st : LevelStart), GrindImage rd → LevelStartAt rd lv st →
+      PtrOf rd st.fs S → LevelShapeAt rd ls n (levelCount n - 1) →
+      yrsel = gen ^ (residualVars n - 1) → WinTabs rd tabs → SplitTabs rd tabs →
+      ∃ (d : FinalData) (claim residual : E), rets = [claim, residual] ∧
+        FinalRuns rd n (levelCount n - 1) pt S st d claim residual ∧
+        d.phase = finalPhaseOf rd V n lv ls pt tabs claim residual := by
+  obtain ⟨fn, hfind, hps, hbody⟩ := pcs_final_body
+  obtain ⟨fn', hfind', hargs, hb⟩ := hU _ _ _ hc
+  obtain rfl : fn' = fn := Option.some.inj (hfind'.symm.trans hfind)
+  obtain ⟨e0, e1, e2, e3, e4⟩ :
+      V (fn_idx% «pcs_final») [lv, ls, pt, tabs, yrsel] rets (.n 0) = lv ∧
+      V (fn_idx% «pcs_final») [lv, ls, pt, tabs, yrsel] rets (.n 1) = ls ∧
+      V (fn_idx% «pcs_final») [lv, ls, pt, tabs, yrsel] rets (.n 2) = pt ∧
+      V (fn_idx% «pcs_final») [lv, ls, pt, tabs, yrsel] rets (.n 3) = tabs ∧
+      V (fn_idx% «pcs_final») [lv, ls, pt, tabs, yrsel] rets (.n 4) = yrsel := by
+    simpa [hps, osParams, List.range_succ] using hargs
+  rw [hbody, finalBody, holdsList_flat_ret _ finalFlat_flat] at hb
+  obtain ⟨hok, hret⟩ := hb
+  intro S st himg hst hS hshape hyr hwt hsplit
+  obtain ⟨d, hd, hph⟩ := final_holds h16 h32 hle
+    (ph := fun a r ↦ pcsPhaseOf rd V n (levelCount n - 1) (V (treeFn (levelCount n - 1)) a r)
+      (a.getD 0 0) (a.getD 2 0))
+    (fun a r hc ↦ htree a r (by rw [treeFn_last h16 h32]; exact hc)) himg
+    (by rw [e0]; exact hst) hS (by rw [e1]; exact hshape) (by rw [e4]; exact hyr)
+    (by rw [e3]; exact hwt) (by rw [e3]; exact hsplit) hok
+  rw [e2] at hd
+  refine ⟨d, _, _, hret.symm, hd, ?_⟩
+  subst hyr
+  rw [hph, e2, e3, finalPhaseOf]
+  simp only [List.map_cons, List.map_nil] at hret
+  rw [hret]
+  rfl
+
+open Classical in
+/-- **`pcs_final` is sound**: for `2^n` words, `16 ≤ n ≤ 32`, its relation gives the final
+level's run (`MeaningPcsFinal`), once its tree's relation opens some phase
+(`MeaningPcsTreeAt`). -/
 theorem pcs_final_sound {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (rd : Reader)
     (htree : ∀ a r, coreProgram.Rel rd fn_idx% «pcs_tree__L0_L5» a r →
-      MeaningPcsTree 0 (levelDepth n (levelCount n - 1)) (levelWidth (levelCount n - 1)) rd a r)
+      ∃ phase, MeaningPcsTreeAt n (levelCount n - 1) rd phase a r)
     (args rets : List E) (h : coreProgram.Rel rd fn_idx% «pcs_final» args rets) :
     MeaningPcsFinal n rd args rets := by
   obtain ⟨fn, hfind, hps, hbody⟩ := pcs_final_body
@@ -358,7 +453,12 @@ theorem pcs_final_sound {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (rd : Reader
   rw [hbody, finalBody, holdsList_flat_ret _ finalFlat_flat] at hb
   obtain ⟨hok, hret⟩ := hb
   intro S st himg hst hS hshape hyr hwt hsplit
-  obtain ⟨d, hd⟩ := final_runs h16 h32 htree himg hst hS hshape hyr hwt hsplit hok
+  obtain ⟨d, hd, -⟩ := final_holds (ph := fun a r ↦
+      if h : ∃ phase, MeaningPcsTreeAt n (levelCount n - 1) rd phase a r then h.choose else [])
+    h16 h32 (fun _ _ _ h ↦ h) (fun a r hc ↦ by
+      have hex := htree a r hc
+      rw [dite_eq_left hex]
+      exact hex.choose_spec) himg hst hS hshape hyr hwt hsplit hok
   exact ⟨d, _, _, hret.symm, hd⟩
 
 end
