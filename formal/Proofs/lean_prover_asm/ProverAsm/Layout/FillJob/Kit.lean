@@ -234,7 +234,13 @@ def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
 mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (offsets and byte counts) and the
 registers live across the piece's end `regs` as before; the runtime stepped (`RtStep`) with the job's heap in place,
 `TABLES` built or not; memory changed only on the stack, in the frame, in `TABLES`' 56 bytes and in the runtime's
-memory. -/
+memory; the blocks the piece hands out and keeps (`NewLive`) `TABLES`' buffers, and a built `TABLES` as it was.
+
+The last two are what `FillSame` asks of a claim, which may differ from the dispatch's start only in `TABLES` and its
+buffers: the only call of the block closures that keeps a block is `OnceLock::initialize`'s `Once::call`, whose build
+keeps `TABLES`' two `Vec`s (the closures allocate nothing themselves), and a built `TABLES` is only read.
+`gPowBlocks d` is `[]` exactly when the `Once` word is not `0` (`COMPLETE`): unbuilt, or mid-build on another
+thread; it is nonempty exactly when `TABLES` is built. -/
 def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat × Nat)) (regs : List Reg64)
     (kind : TableKind)
     (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (a : FillArgs) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
@@ -245,6 +251,8 @@ def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat ×
       m.dmem.get? (rspOf m + BitVec.ofNat 64 (o.1 + i))) ∧ (∀ r ∈ regs, reg m' r = reg m r) ∧
     ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' gPowBlocks m'.dmem ∧
       GPowTablesMem (fun _ ↦ True) m'.dmem ∧
+      (∀ p, NewLive σ σ' T lines lines' p → InRegions (gPowBlocks m'.dmem) p) ∧
+      (gPowBlocks m.dmem ≠ [] → gPowBlocks m'.dmem = gPowBlocks m.dmem) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨ InRange (rspOf m) frameSize p ∨
         InRange (addrOf gPowTablesLabel) 56 p ∨ RtMem σ T lines m.dmem p)
 
