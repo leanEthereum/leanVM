@@ -236,6 +236,16 @@ def lim0 : List (Nat × Nat × Nat) := [(0, 0, 128)]
 /-- `eq_table`'s results: its `Vec` in the frame at `40`. -/
 def eqRes : List (Nat × Nat × Nat) := [(0, 40, 21), (0, 48, 22), (0, 56, 23)]
 
+/-- `pack_vars`, `n_log - 4` wrapping. -/
+def pvS : Sym := .bin .add .W64 (.lit 18446744073709551612) (.var 4)
+
+/-- `eq_table`'s point: `&point[pack_vars]`. -/
+def rsiS : Sym :=
+  .bin .add .W64 (.load 2 8 8) (.bin .shl .W64 (.bin .add .W64 pvS (.bin .mul .W64 pvS (.lit 2))) (.lit 3))
+
+/-- `eq_table`'s point's length. -/
+def rdxS : Sym := .bin .sub .W64 (.load 2 16 8) pvS
+
 /-- Before the division: AX. -/
 def σD : List (Nat × Sym) := [(55, regOf wE.S0 .rax)]
 
@@ -287,9 +297,13 @@ end
 public section
 
 theorem ok_entry : callOk2 [] [] eqRes entryC eC 6 wEntry.S1 lim0 [(0, 40, 64)] [] = true ∧
-    writesWithin wEntry.S1 lim0 = true := by heavy_decide
+    writesWithin wEntry.S1 lim0 = true ∧
+    (entryC.dirty ++ lim0 ++ [(0, 40, 64)]).all (covered [] (exOf [] eqRes) entryC eC) = true ∧
+    wEntry.S1.reg .rsi = some rsiS ∧ wEntry.S1.reg .rdx = some rdxS ∧
+    wEntry.S1.reg .rdi = some (.ptr 0 40) ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
 
-theorem ok_entry_fail : edgeOkF 18 [] entryC sC 1 wEntry.S0 lim0 = true := by heavy_decide
+theorem ok_entry_fail : edgeOkF 18 [] entryC sC 1 wEntry.S0 lim0 = true ∧
+    (entryC.dirty ++ lim0).all (covered [] [] entryC sC) = true := by heavy_decide
 
 theorem ok_wE_div : edgeOkF 18 σD eC d0C 6 wE.S0 lim0 = true := by heavy_decide
 
@@ -324,8 +338,7 @@ theorem ok_div : edgeOkF 18 [] d0C d1C 6 ((d0C.S.setReg .rax none).setFlags unkn
   heavy_decide
 
 /-- The calls' arguments: `eq_table`'s `Vec` in the frame, `malloc`'s size. -/
-theorem ok_args : wEntry.S1.reg .rdi = some (.ptr 0 40) ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
-    wE.S1.reg .rdi = some (.lit 1536) ∧ wE.S1.reg .rsp = some (.ptr 0 0) ∧
+theorem ok_args : wE.S1.reg .rdi = some (.lit 1536) ∧ wE.S1.reg .rsp = some (.ptr 0 0) ∧
     wD.S0.reg .rsp = some (.ptr 0 0) := by heavy_decide
 
 /-- The tail jump to `free`: RSP at the return address, the callee-saved registers the caller's,
