@@ -387,10 +387,12 @@ def topologyInitLabel : Label :=
 def poolInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_"
 
-/-- **`TOPOLOGY`'s setup**: it reads the C library, the files and the environment (all in the
-runtime's memory) and writes the 24 bytes of `TOPOLOGY`; then `num_threads()` is some `T ≥ 1`. -/
+/-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` apart from the runtime's GOT slots, it reads the
+C library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
+`TOPOLOGY`; then `num_threads()` is some `T ≥ 1`. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label topologyInitLabel) (RtPre rt S σ)
+  ∀ σ, Spec (label topologyInitLabel)
+    (fun m ↦ RtPre rt S σ m ∧ GotApart (addrOf topologyLabel) 24)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
@@ -405,7 +407,8 @@ which the runtime no longer owns and which is apart from the scratch stack and t
 and writes the 16 bytes of `POOL`; then the pool is at some `p`, between two dispatches. -/
 def PoolInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ T, Spec (label poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem)
+    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+      GotApart (addrOf poolLabel) 16)
     (fun m m' ↦ ∃ σ' p wp, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       ∀ q, PoolMem p wp T m'.dmem q →
