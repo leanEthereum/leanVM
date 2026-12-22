@@ -244,20 +244,6 @@ theorem callee_rtPre (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) 
 /-! ## `free` of a tree block -/
 
 omit [Host] in
-/-- Two different blocks of a list of pairwise apart blocks are apart. -/
-theorem apart_of_mem {l : List (BitVec 64 × Nat)} (h : l.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2)
-    {x y : BitVec 64 × Nat} (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : Apart x.1 x.2 y.1 y.2 := by
-  induction l with
-  | nil => cases hx
-  | cons z t ih =>
-    rw [List.pairwise_cons] at h
-    rcases List.mem_cons.mp hx with rfl | hx' <;> rcases List.mem_cons.mp hy with rfl | hy'
-    · exact absurd rfl hne
-    · exact h.1 y hy'
-    · have := h.1 x hx'; unfold Apart at this ⊢; omega
-    · exact ih h.2 hx' hy'
-
-omit [Host] in
 /-- A block not among the erased stays. -/
 theorem mem_foldl_erase {x : BitVec 64 × Nat} :
     ∀ {F L : List (BitVec 64 × Nat)}, x ∈ L → x ∉ F → x ∈ F.foldl List.erase L
