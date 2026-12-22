@@ -109,13 +109,15 @@ theorem wordAt_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
 /-- A region's first word, as a load at offset `0`. -/
 theorem load0_eval [Kraken.Labels] {env : Env} {r n v : Nat}
     (h : WordAt env.mem0 (env.base r) n v) : (Sym.load r 0 n).eval env = BitVec.ofNat 64 v :=
-  load_eval (by rw [show env.base r + BitVec.ofNat 64 0 = env.base r from BitVec.add_zero _]; exact h)
+  load_eval (by
+    rw [show env.base r + BitVec.ofNat 64 0 = env.base r from BitVec.add_zero _]; exact h)
 
 /-! ## Ranges -/
 
-/-- **Two ranges apart**: the first does not wrap, the second is not empty, and none of its bytes lies in
-the first. -/
-theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hn : 0 < n) (hk : 0 < k) (h : ∀ i < k, ¬ InRange a n (b + BitVec.ofNat 64 i)) :
+/-- **Two ranges apart**: the first does not wrap, the second is not empty, and none of its bytes
+lies in the first. -/
+theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hn : 0 < n) (hk : 0 < k)
+    (h : ∀ i < k, ¬ InRange a n (b + BitVec.ofNat 64 i)) :
     Apart a n b k := by
   unfold Apart
   unfold NoWrap at ha
@@ -235,7 +237,8 @@ theorem frameOk_of {m : MachineData} {S : Nat} (hS : 208 ≤ S) (hst : StackOk m
   refine ⟨fun i hi ↦ ?_, hnw, fun p hp ↦ hJ p ?_⟩
   · have := hst.2.2 (S - 208 + i) (by omega)
     rw [show rspOf m - BitVec.ofNat 64 S = stackBelow m S from rfl] at this
-    have he : stackBelow m 208 + BitVec.ofNat 64 i = stackBelow m S + BitVec.ofNat 64 (S - 208 + i) := by
+    have he : stackBelow m 208 + BitVec.ofNat 64 i =
+        stackBelow m S + BitVec.ofNat 64 (S - 208 + i) := by
       have := hst.1
       have := hst.2.1
       apply BitVec.eq_of_toNat_eq
@@ -286,19 +289,21 @@ theorem leaf_frame [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 6
     Mapped st'.dmem (stackBelow m 208) 216 :=
   fun i hi ↦ hm.kept_ro hwf _ (hf i hi)
 
-/-- **A leaf writes only the frame below `b`**: memory outside the frame and the frame from `b` on
-are as before. -/
+/-- **A leaf writes only the frame within `[lo, hi)`**: memory outside the frame and the frame
+outside `[lo, hi)` are as before. -/
 theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
-    (hnf : NoWrap (stackBelow m 208) 216) {b : Nat} (hb216 : b ≤ 216) (hb : memBelow S b = true) :
+    (hnf : NoWrap (stackBelow m 208) 216) {lo hi : Nat} (hb216 : hi ≤ 216)
+    (hb : memIn S lo hi = true) :
     (∀ p, ¬ InFrame m p → st'.dmem.get? p = st.dmem.get? p) ∧
-      (∀ i, b ≤ i → i < 216 → st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
-        st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) := by
-  have hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ b := fun w hw ↦ by
+      (∀ i, i < 216 → (i < lo ∨ hi ≤ i) →
+        st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
+          st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) := by
+  have hw : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi := fun w hw ↦ by
     have := List.all_eq_true.mp hb w hw
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-    exact this
+    exact ⟨this.1.1, this.1.2, this.2⟩
   have hr0 : ∀ (bb : BitVec 64) sz, (fenv m st rs ro vars ret).regions[0]? = some (bb, sz) →
       bb = stackBelow m 208 ∧ sz = 216 := fun bb sz h ↦ by
     simp only [Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
@@ -306,13 +311,13 @@ theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 6
   unfold NoWrap at hnf
   refine ⟨fun p hp ↦ hm.get?_mem0_ro hwf fun ⟨w, hwm, bb, sz, hbs, h1, h2⟩ ↦ hp ?_,
     fun i hi1 hi2 ↦ hm.get?_mem0_ro hwf fun ⟨w, hwm, bb, sz, hbs, h1, h2⟩ ↦ ?_⟩
-  · obtain ⟨hwr, hwb⟩ := hw w hwm
+  · obtain ⟨hwr, -, hwb⟩ := hw w hwm
     rw [hwr] at hbs
     obtain ⟨rfl, rfl⟩ := hr0 _ _ hbs
     unfold InFrame
     rw [inRange_iff hnf]
     omega
-  · obtain ⟨hwr, hwb⟩ := hw w hwm
+  · obtain ⟨hwr, hwl, hwb⟩ := hw w hwm
     rw [hwr] at hbs
     obtain ⟨rfl, rfl⟩ := hr0 _ _ hbs
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
@@ -323,17 +328,41 @@ theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
     (hnf : NoWrap (stackBelow m 208) 216) (hf : Mapped st.dmem (stackBelow m 208) 216)
-    {b : Nat} (hb216 : b ≤ 216) {keep : List Reg64} (hok : LeafOk S b keep = true) :
+    {lo hi : Nat} (hb216 : hi ≤ 216) {keep : List Reg64} (hok : LeafOk S lo hi keep = true) :
     rspOf st' = stackBelow m 200 ∧ Mapped st'.dmem (stackBelow m 208) 216 ∧
       (∀ p, ¬ InFrame m p → st'.dmem.get? p = st.dmem.get? p) ∧
-      (∀ i, b ≤ i → i < 216 → st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
-        st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) ∧
+      (∀ i, i < 216 → (i < lo ∨ hi ≤ i) →
+        st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
+          st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) ∧
       (∀ r ∈ keep, reg st' r = reg st r) ∧ st'.df = st.df := by
   simp only [LeafOk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨hrsp, hb⟩, hk⟩ := hok
   obtain ⟨h1, h2⟩ := frame_keep hwf hm hnf hb216 hb
   exact ⟨leaf_rsp hm hrsp, leaf_frame hm hwf hf, h1, h2,
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk hr, hm.df⟩
+
+/-- **A write's word**: where a write of `v` covers the `n` bytes at `off` of region `r`, they are
+`v`'s value's word. -/
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+    (hm : Match env S st) {r off n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : off + n ≤ sz) {v : Sym}
+    (hw : ∀ i < n, findWrite r (off + i) S.mem = some (v, i)) {x : Nat}
+    (hv : v.eval env = BitVec.ofNat 64 x) (hx : x < 256 ^ n) (hn : n ≤ 8) :
+    WordAt st.dmem (b + BitVec.ofNat 64 off) n x := by
+  refine ProverAsm.Runtime.wordAt_of_digits hx fun i hi ↦ ?_
+  have h := hm.bytesAt_write hb hle hw i (by simp; exact hi)
+  rw [h]
+  simp only [List.getElem_map, List.getElem_range, byteOf, hv, BitVec.toNat_ofNat]
+  have h64 : 256 ^ n ≤ 2 ^ 64 := by
+    calc 256 ^ n ≤ 256 ^ 8 := Nat.pow_le_pow_right (by decide) hn
+      _ = 2 ^ 64 := by decide
+  rw [Nat.mod_eq_of_lt (by omega), Nat.pow_mul]
+
+/-- A word that memory holds where it is `m`'s. -/
+theorem word_of_agree {d d' : DataMem} {R : BitVec 64 → Prop}
+    (hag : ∀ p, R p → d'.get? p = d.get? p) {a : BitVec 64} {n v : Nat} (hw : WordAt d a n v)
+    (hin : ∀ i < n, R (a + BitVec.ofNat 64 i)) : WordAt d' a n v :=
+  hw.of_agree fun i hi ↦ hag _ (hin i hi)
 
 end
 

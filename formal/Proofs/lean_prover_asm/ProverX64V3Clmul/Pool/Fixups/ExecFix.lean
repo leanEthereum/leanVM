@@ -33,7 +33,8 @@ open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 
 /-- The key's hash (`mulx` by `Fold`'s constant, its halves xored). -/
 def hashS : Sym :=
-  .bin .xor .W64 (.bin .mulhi .W64 (.reg .rbx) (.load 1 4 4)) (.bin .mul .W64 (.reg .rbx) (.load 1 4 4))
+  .bin .xor .W64 (.bin .mulhi .W64 (.reg .rbx) (.load 1 4 4))
+    (.bin .mul .W64 (.reg .rbx) (.load 1 4 4))
 
 /-- The key's `h2` (the product's low half shifted right by `57`). -/
 def r11h2 : Sym := .bin .shr .W64 (.bin .mul .W64 (.reg .rbx) (.load 1 4 4)) (.lit 57)
@@ -45,7 +46,7 @@ def h2Lanes : List Sym := mkLanes 2 fun _ ↦ rep8 (mkUn .trunc .W8 (.un .trunc 
 def fixKeep : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r12, .r13]
 
 def fixGood (lf : Leaf) : Bool :=
-  lf.stop == .at 102 && LeafOk lf.S 64 fixKeep && lf.S.reg .rdx == some (.load 1 4 4) &&
+  lf.stop == .at 102 && LeafOk lf.S 0 0 fixKeep && lf.S.reg .rdx == some (.load 1 4 4) &&
     lf.S.reg .rdi == some hashS && lf.S.reg .r14 == some (.lit 0) &&
     lf.S.reg .r8 == some (.ptr 1 0) && lf.S.vreg .mm1 == some h2Lanes
 
@@ -58,7 +59,7 @@ def jtTarget : Sym :=
 def dispKeep : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r10, .r12, .r13]
 
 def dispGood (lf : Leaf) : Bool :=
-  lf.stop == .jmpAt jtTarget && LeafOk lf.S 64 dispKeep && lf.S.reg .rdx == some (.reg .r9) &&
+  lf.stop == .jmpAt jtTarget && LeafOk lf.S 20 24 dispKeep && lf.S.reg .rdx == some (.reg .r9) &&
     lf.S.reg .rdi == some (.un (.zext .W8) .W32 (.load 2 8 1)) &&
     lf.S.reg .r14 == some (.bin .shr .W32 (.load 2 0 4) (.lit 14)) &&
     lf.S.reg .r15 == some (.load 2 0 4) && lf.S.reg .r8 == some (.ptr 2 0) &&
@@ -87,7 +88,7 @@ def arm24Conds (o : Nat) : List (SBool × Bool) :=
 def arm24Keep : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r10, .r12, .r13]
 
 def arm24Good (o : Nat) (lf : Leaf) : Bool :=
-  lf.stop == .at 253 && lf.conds == arm24Conds o && LeafOk lf.S 64 arm24Keep &&
+  lf.stop == .at 253 && lf.conds == arm24Conds o && LeafOk lf.S 40 64 arm24Keep &&
     lf.S.reg .r9 == some (.reg .rbx) && lf.S.mem == arm24Mem
 
 /-- `Set`'s count's address. -/
@@ -97,7 +98,7 @@ def setAddr : Sym :=
 def armSetKeep : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r10, .r11, .r12, .r13]
 
 def armSetGood (lf : Leaf) : Bool :=
-  lf.stop == .at 277 && LeafOk lf.S 64 armSetKeep && lf.S.reg .r9 == some (.reg .rdx) &&
+  lf.stop == .at 277 && LeafOk lf.S 0 0 armSetKeep && lf.S.reg .r9 == some (.reg .rdx) &&
     lf.S.reg .rdi == some setAddr && lf.S.mem == []
 
 /-- `Keccak`'s count's address. -/
@@ -108,14 +109,14 @@ def kAddr : Sym :=
 def armKKeep : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r10, .r12, .r13]
 
 def armKGood (lf : Leaf) : Bool :=
-  lf.stop == .at 277 && LeafOk lf.S 64 armKKeep && lf.S.reg .r9 == some (.reg .rdx) &&
+  lf.stop == .at 277 && LeafOk lf.S 0 0 armKKeep && lf.S.reg .r9 == some (.reg .rdx) &&
     lf.S.reg .rdi == some kAddr && lf.S.mem == []
 
 def pickKeep : List Reg64 :=
   [.rax, .rcx, .rdx, .rsi, .rbp, .r8, .r10, .r11, .r12, .r13, .r14, .r15]
 
 def pickGood (lf : Leaf) : Bool :=
-  lf.stop == .at 277 && LeafOk lf.S 64 pickKeep && lf.S.reg .rbx == some (.reg .r9) &&
+  lf.stop == .at 277 && LeafOk lf.S 0 0 pickKeep && lf.S.reg .rbx == some (.reg .r9) &&
     lf.S.reg .r9 == some (.reg .rdx) &&
     lf.S.reg .rdi == some (.loadx 0 40 (.bin .mul .W64 (.reg .rdi) (.lit 8)) 8) && lf.S.mem == []
 
@@ -175,7 +176,8 @@ public section
 kept. -/
 theorem wCnt_S : wCnt.S0.reg .r8 = some (.bin .add .W64 (.lit 12) (.reg .r8)) ∧
     wCnt.S0.reg .rsp = some (.ptr 0 8) ∧
-    keepsAll wCnt.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] = true ∧
+    keepsAll wCnt.S0 [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] =
+      true ∧
     wCnt.S0.mem = [⟨1, 0, 4, .bin .add .W32 (.load 0 20 4) (.load 1 0 4)⟩] := by
   heavy_decide
 

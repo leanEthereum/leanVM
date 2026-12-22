@@ -27,7 +27,8 @@ variable [Host] {k : Nat}
 def cntKept : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
 /-- **A fixup's count** (`L32`): the delta (the frame's `u32` at `12`) added to the `u32` at RDI,
-R8 past the fixup, then `L12` unless R8 is the fixups' end (the frame's word at `144`), else `L33`. -/
+R8 past the fixup, then `L12` unless R8 is the fixups' end (the frame's word at `144`), else
+`L33`. -/
 theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 277)) (hrsp : rspOf st.data = stackBelow m 200)
     (hf : Mapped st.data.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)

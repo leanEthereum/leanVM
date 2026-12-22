@@ -9,9 +9,9 @@ public import ProverAsm.Runtime.FixupsTable
 # The probe's symbolic values (x86-64)
 
 The values of the probe's walks' symbolic terms (`ExecProbe`) on numbers: the group's mask of `h2`
-bytes (`grpMask_testBit`), its test (`eval_zX`), the lowest set bit (`ctz_spec`), the bucket's offset
-(`eval_bucketOff`), the key's comparison (`eval_zK`), and the mask with its lowest bit cleared
-(`eval_zB`, `eval_clrLow`).
+bytes (`grpMask_testBit`), its test (`eval_zX`), the lowest set bit (`ctz_spec`), the bucket's
+offset (`eval_bucketOff`), the key's comparison (`eval_zK`), and the mask with its lowest bit
+cleared (`eval_zB`, `eval_clrLow`).
 -/
 
 namespace ProverX64V3Clmul.Pool.Fixups

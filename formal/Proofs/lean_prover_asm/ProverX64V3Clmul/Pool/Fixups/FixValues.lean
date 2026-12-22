@@ -42,7 +42,8 @@ theorem hi_lt {x : Nat} (hx : x < 2 ^ 32) : foldC.toNat * x / 2 ^ 64 < 2 ^ 32 :=
 
 variable [Kraken.Labels] {env : Env}
 
-theorem eval_hashS {x : Nat} (hrbx : env.regs .rbx = foldC) (hk : env.load 1 4 4 = BitVec.ofNat 64 x)
+theorem eval_hashS {x : Nat} (hrbx : env.regs .rbx = foldC)
+    (hk : env.load 1 4 4 = BitVec.ofNat 64 x)
     (hx : x < 2 ^ 32) : hashS.eval env = BitVec.ofNat 64 (foldHash x) := by
   have hxl : x % 2 ^ 64 = x := Nat.mod_eq_of_lt (by omega)
   have hh := hi_lt hx
@@ -112,7 +113,8 @@ theorem h2At_of_lanes {x : Nat} (hrbx : env.regs .rbx = foldC)
     BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega),
     Nat.shiftRight_eq_div_pow]
   have : foldC.toNat * x % 2 ^ 64 / 2 ^ 57 < 2 ^ 7 :=
-    Nat.div_lt_of_lt_mul (by have := Nat.mod_lt (foldC.toNat * x) (show 0 < 2 ^ 64 by decide); omega)
+    Nat.div_lt_of_lt_mul (by
+      have := Nat.mod_lt (foldC.toNat * x) (show 0 < 2 ^ 64 by decide); omega)
   omega
 
 /-! ## The fixup's bytes -/

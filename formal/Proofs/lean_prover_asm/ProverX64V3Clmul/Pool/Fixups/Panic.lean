@@ -36,7 +36,8 @@ theorem panic_of (hp : Placed code k) {i j : Nat} {l : Label} {S : SState}
 
 /-- **A panic block reaches a stop entry.** -/
 theorem panic_spec (hp : Placed code k) {i : Nat} (hi : i ∈ panics) {m : MachineData}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : rspOf st.data = stackBelow m 200)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    (hrsp : rspOf st.data = stackBelow m 200)
     (hf : Mapped st.data.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216) :
     Eventually (step1 Host.exe) AtStop st := by
   simp only [panics, List.mem_cons, List.not_mem_nil, or_false] at hi

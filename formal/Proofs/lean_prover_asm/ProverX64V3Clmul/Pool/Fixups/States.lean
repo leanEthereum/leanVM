@@ -135,13 +135,14 @@ def nonCall : Stop → Bool
   | .callAt _ _ => false
   | _ => true
 
-/-- Whether `S`'s writes are all in the frame, below its offset `b`. -/
-def memBelow (S : SState) (b : Nat) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ b)
+/-- Whether `S`'s writes are all in the frame, within its offsets `[lo, hi)`. -/
+def memIn (S : SState) (lo hi : Nat) : Bool :=
+  S.mem.all fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)
 
-/-- A leaf's standard facts: RSP at the frame's offset `8`, its writes in the frame below `b`, the
-registers `rs` kept. -/
-def LeafOk (S : SState) (b : Nat) (rs : List Reg64) : Bool :=
-  S.reg .rsp == some (.ptr 0 8) && memBelow S b && keepsAll S rs
+/-- A leaf's standard facts: RSP at the frame's offset `8`, its writes in the frame within
+`[lo, hi)`, the registers `rs` kept. -/
+def LeafOk (S : SState) (lo hi : Nat) (rs : List Reg64) : Bool :=
+  S.reg .rsp == some (.ptr 0 8) && memIn S lo hi && keepsAll S rs
 
 end
 
