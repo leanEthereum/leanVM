@@ -23,6 +23,8 @@ public meta def describeLeaves (lv : List Leaf) : String :=
   s!"{lv.length} leaves: " ++ ", ".intercalate (lv.map fun lf => match lf.stop with
     | .at i => s!"at {i}"
     | .call l i => s!"call {l} (back at {i})"
+    | .callAt _ i => s!"call through a value (back at {i})"
+    | .jmpAt _ => "jump through a value"
     | .ret _ => "ret"
     | .out l => s!"out to {l}"
     | .stuck i => s!"stuck at {i}")
@@ -43,6 +45,8 @@ public meta def addWalkThm (name : Name) (src : String) (v : Option (List Leaf))
   liftTermElabM do
     for (nm, S) in names.zip states do
       addDecl (.defnDecl (mkDefinitionValEx nm [] (mkConst ``SState) (toExpr S) .abbrev .safe []))
+    -- Compiled, as `sym_part`'s, so that a compiled check (`heavy_decide`) can read the states.
+    compileDecls names
     let lhs ← instantiateMVars
       (← Term.elabTermAndSynthesize stx (toTypeExpr (Option (List Leaf))))
     let leaf (lf : Leaf) : Expr :=
