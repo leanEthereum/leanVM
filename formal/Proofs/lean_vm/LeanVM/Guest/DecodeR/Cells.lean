@@ -397,8 +397,8 @@ theorem pcsLevelWords_at {i t : ℕ} (hi : i < 2) (ht : t < 4) :
   rw [row_val, Nat.zero_add]
 
 /-- Word `t` of `pcs_tree`'s specialization of level `i`. -/
-theorem pcsTreeWords_at {i t : ℕ} (hi : i < 2) (ht : t < 3) :
-    siteAt cellTabs.pcsTreeWords (i * 3 + t) = cellOf (treeFn i) ((pcsTreeVals i).getD t 0) := by
+theorem pcsTreeWords_at {i t : ℕ} (hi : i < 2) (ht : t < 4) :
+    siteAt cellTabs.pcsTreeWords (i * 4 + t) = cellOf (treeFn i) ((pcsTreeVals i).getD t 0) := by
   refine (siteAt_rows (pcsTreeWords_ok conts) hi ht).trans ?_
   rw [row_val, Nat.zero_add]
 
