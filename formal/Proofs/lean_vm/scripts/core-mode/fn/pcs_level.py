@@ -35,6 +35,27 @@ def _contract(base, folds):
 
 CONTRACTS = {k: _contract(*s) for k, s in fnrules.shapes('pcs_level').items()}
 
+
+# ---- the stream (`CoreMode/Fn/pcs_shape/`, the cursor family)
+
+# The opening's stream is a local of `pcs_open`, which no parameter reaches: a linked stream (`sem.py`), the run
+# `[0, PCS_STREAM_CAP)` at the word the contract's link names (`CoreMode.Own.pcs_shape.sems`).
+LK_LOOPS = {_k: fnrules.guest_const('PCS_STREAM_CAP') for _k in fnrules.shapes('pcs_level')}
+
+
+def ghost(k, r):
+    """A residual of the cursor family (`fn/pcs_shape.py`'s `cur_ghost`), its run the stream's."""
+    return fnrules.I.callee(k) in LK_LOOPS and fnrules.MODS['pcs_shape'].cur_ghost(fnrules.I.callee(k), r)
+
+
+def sub(k, c):
+    """A read past one of the cursor values, a cell of the stream's run under the site's path (`cur_sub`)."""
+    import sem
+    if fnrules.I.callee(k) not in LK_LOOPS or sem.lk_value(k) is None:
+        return None
+    return fnrules.MODS['pcs_shape'].cur_sub(fnrules.I.callee(k), c,
+                                             sem.lk_run(sem.lk_value(k) - fnrules.I.GB, sem.lk_len(k)))
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
