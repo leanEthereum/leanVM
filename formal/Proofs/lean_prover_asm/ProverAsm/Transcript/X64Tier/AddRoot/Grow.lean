@@ -72,7 +72,7 @@ theorem fine_facts {d : MachineData} (hk : Kept c.m0.dmem d.dmem) (hf : Fine c d
     unfold InRange
     rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
     omega
-  · simp only [Call.oblocks, List.mem_append] at hb
+  · simp only [PsCall.oblocks, List.mem_append] at hb
     simp only [PsHeap.blocks, List.mem_append]
     rcases hb with hb | hb
     · exact .inl (.inr hb)
@@ -423,7 +423,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     fun q hq i hi => by
       obtain ⟨hnwq, hmapq, hnoq, holdq⟩ := he.clear_oblock hq
       have hqB : q ∈ c.h.blocks := by
-        simp only [Call.oblocks, PsHeap.blocks, List.mem_append] at hq ⊢
+        simp only [PsCall.oblocks, PsHeap.blocks, List.mem_append] at hq ⊢
         rcases hq with hq | hq
         · exact .inl (.inr hq)
         · exact .inr hq
@@ -521,7 +521,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
           (fun b hb q hq => by
             rw [hpvb, List.mem_singleton] at hb
             subst hb
-            simpa only [Nat.one_mul] using hnew (he.clear_oblock hq) (Call.oblock_pos hq))
+            simpa only [Nat.one_mul] using hnew (he.clear_oblock hq) (PsCall.oblock_pos hq))
         simpa only [PsHeap.blocks, List.append_assoc] using h }
   -- `grown`: ghost 24 the 32 bytes after the proof's.
   let g' : Nat → BitVec 64 := fun j => if j = 24 then pv.ptr + BitVec.ofNat 64 c.proof.length else g j

@@ -79,7 +79,7 @@ theorem keccakF_run (hp : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k
     Eventually (step1 Host.exe) (Done m0) ⟨m0, Kraken.label! Statement.Keccak.keccakFSym⟩ := by
   rw [hp.label entry_label, Nat.add_zero]
   have hA : At k m0 280 entry Xf (fun _ _ => True) (fixedG m0 280) ⟨m0, Host.addrOf k⟩ :=
-    At.entry (wf_entry hpre) trivial
+    At.entry (wf_entry hpre).toWFRo trivial
   refine At.walk hp hA runE (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have h0 : At k m0 280 (node 0) Xf (Fact m0 0) _ st' := entry_edge hpre hA hm hpc chkE
   exact Cfg.spec (node := node) (X := fun _ => Xf) (fact := Fact m0) (μ := fun j _ _ => 24 - j)

@@ -323,7 +323,7 @@ theorem clear_oblock {q : Region} (hq : q ∈ c.oblocks) : Clear c q := by
 /-- The openings' blocks are not the proof's. -/
 theorem oblock_not_old {q : Region} (hq : q ∈ c.oblocks) : q ∉ c.old := fun ho => by
   have h := Disjoint.append_apart he.disj0 q ho q hq
-  have := Call.oblock_pos hq
+  have := PsCall.oblock_pos hq
   unfold Apart at h
   omega
 

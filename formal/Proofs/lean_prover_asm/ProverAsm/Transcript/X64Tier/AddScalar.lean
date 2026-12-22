@@ -198,7 +198,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       rw [h5, h4]
       exact ⟨⟨aFP, aFX⟩, Apart.symm aXP⟩
   have hA : At k c.m0 frameSize entry (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
-    At.entry hwf trivial
+    At.entry hwf.toWFRo trivial
   have hfsE : FsAt (entry.envAt k g c.m0).mem0 ((entry.envAt k g c.m0).base 1) c.sponge := hfs
   have hxE : BytesAt (entry.envAt k g c.m0).mem0 ((entry.envAt k g c.m0).base 2) c.x.toBytes := hx
   have htag := load_tag hfsE he.ground
@@ -331,7 +331,7 @@ theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S 
   intro m0 ⟨⟨⟨⟨hstack, hinv, hla, hscr⟩, hps, hdisj, hno⟩, hrc, hg, hx⟩, hret⟩
   have hl : Kraken.label! addScalarSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact entry_spec hp (c := ⟨rt, S, σ, sponge, proof, openings, h, x, m0⟩)
+  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
     ⟨hstack, hinv, hla, hscr, hret, hps, hdisj, hno, hrc, hg, hx⟩ hD hR
 
 end

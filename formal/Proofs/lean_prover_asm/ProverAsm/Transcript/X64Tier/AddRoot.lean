@@ -204,7 +204,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       rw [h5, h4]
       exact ⟨⟨aFP, aFX⟩, Apart.symm aXP⟩
   have hA0 : At k c.m0 frameSize entry0 (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
-    At.entry hwf trivial
+    At.entry hwf.toWFRo trivial
   have hA : At k c.m0 frameSize entry (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
     { hA0 with
       m := by
@@ -287,7 +287,7 @@ theorem add_root_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : 
   intro m0 ⟨hpre, hal, hret⟩
   have hl : Kraken.label! addRootSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact entry_spec hp (c := ⟨rt, S, σ, sponge, proof, openings, h, root, m0⟩)
+  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩)
     (Entry.of hpre hal hret) hD hR
 
 end

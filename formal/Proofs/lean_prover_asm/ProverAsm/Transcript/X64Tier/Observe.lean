@@ -263,7 +263,7 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
         false_imp_iff, implies_true, List.Pairwise.nil, and_true]
       exact ⟨⟨aSF, aSX⟩, aFX⟩
   have hA : At k m0 observeStack entry X (fun _ _ => True) g ⟨m0, Host.addrOf k⟩ :=
-    At.entry hwf trivial
+    At.entry hwf.toWFRo trivial
   have hfsE : FsAt (entry.envAt k g m0).mem0 ((entry.envAt k g m0).base 1) sponge := hfs
   have htag := load_tag hfsE hg
   have hcount := load_count hfsE
@@ -274,12 +274,12 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
   have keepFs : ∀ {d d' : DataMem}, FsAt d (g 5) sponge →
       SameOutside d d' (InLim (entry.envAt k g m0) [(0, 0, observeStack)]) → FsAt d' (g 5) sponge :=
     fun h hs => FsAt.keep h hs fun i hi =>
-      not_inLim hwf (r' := 1) rfl (le_refl _) (by decide +kernel) (Nat.zero_le _) hi
+      not_inLim hwf.toWFRo (r' := 1) rfl (le_refl _) (by decide +kernel) (Nat.zero_le _) hi
   have keepX : ∀ {d d' : DataMem} {lim : List (Nat × Nat × Nat)},
       avoid entry 2 0 scalarSize lim = true → BytesAt d (g 4) x.toBytes →
       SameOutside d d' (InLim (entry.envAt k g m0) lim) → BytesAt d' (g 4) x.toBytes :=
     fun hav h hs => BytesAt.keep h hs fun i hi =>
-      not_inLim hwf (r' := 2) rfl (le_refl _) hav (Nat.zero_le _) (by rw [hxl] at hi; exact hi)
+      not_inLim hwf.toWFRo (r' := 2) rfl (le_refl _) hav (Nat.zero_le _) (by rw [hxl] at hi; exact hi)
   -- Within the frame (region 0), the state (region 1).
   have lim0 : ∀ {a : BitVec 64} {hi : Nat}, hi ≤ observeStack →
       InLim (entry.envAt k g m0) [(0, 0, hi)] a → InRange (g 17) observeStack a :=

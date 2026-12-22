@@ -69,7 +69,7 @@ theorem duplex_spec (hp : Placed code k) : DuplexSpec := by
   have hl : Kraken.label! duplexSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have hA : At k m0 296 entry Xd (fun _ _ => True) (fixedG m0 296) ⟨m0, Host.addrOf k⟩ :=
-    At.entry (wf_entry hpre) trivial
+    At.entry (wf_entry hpre).toWFRo trivial
   refine At.walk hp hA runE (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have h0 : At k m0 296 (node 0) Xd (Fact sponge 0) _ st' := entry_edge hpre hA hm hpc chkE
   exact Cfg.spec (node := node) (X := fun _ => Xd) (fact := Fact sponge) (μ := fun j _ _ => 24 - j)

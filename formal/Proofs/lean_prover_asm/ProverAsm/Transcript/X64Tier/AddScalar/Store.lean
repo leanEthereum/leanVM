@@ -87,7 +87,7 @@ theorem stored_facts {c : Call} (he : Entry c) {g : Nat → BitVec 64} {st : Mac
       unfold InRange
       rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
       omega
-    · simp only [Call.oblocks, List.mem_append] at hb
+    · simp only [PsCall.oblocks, List.mem_append] at hb
       simp only [PsHeap.blocks, List.mem_append]
       rcases hb with hb | hb
       · exact .inl (.inr hb)
