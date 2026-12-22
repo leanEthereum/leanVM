@@ -220,21 +220,21 @@ theorem prep_pc {plan : Plan} {threads : Nat} {s v : WalkState T} {p : Predictio
   reached_pc (prep_reached h)
 
 /-- A cell no segment from `c` on writes, written at the dispatch's start `s0`, is written in `t`
-with its word: the serial run and the merges only write. -/
+with its word: the serial run only writes. -/
 def StartKept (s0 : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat)
     (t : WalkState T) : Prop :=
   ∀ k, ¬ Later p bs c k → (s0.1.cells k).state = .written →
     (t.1.cells k).state = .written ∧ (t.1.cells k).word = (s0.1.cells k).word
 
 /-- **The merge's invariant at a related start**: `MergeInv`, the serial memory related to a
-statement's, the dispatch start's written cells outside the later segments kept serially, a good
+statement's, the dispatch start's written cells no segment writes kept serially, a good
 serial table, nothing past the serial `used`, no count past `counts` and a link at every linked
 cell, the highest count at least the start's, the run at the loop's pc, and the streams' entries
 the start's. -/
 def MergeInvG [LawfulGPowTable T] (plan : Plan) (threads : Nat) (v : WalkState T) (p : Prediction Arg) (n : Nat)
     (gs : List SegOut) (c : Nat) (m t : WalkState T) : Prop :=
   MergeInv plan threads v p n gs c m t ∧ (∃ σ, MemRel t.1 σ) ∧
-    StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) c t ∧
+    StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) 0 t ∧
     LawfulGPowTable.Inv t.1.g ∧ t.1.Clean ∧ t.1.CountsLe ∧ t.1.LinkedLinks ∧
     v.1.counts ≤ t.1.counts ∧ t.2.1.pc = p.pc ∧
     t.2.1.streams.map (·.entries) = v.2.1.streams.map (·.entries)

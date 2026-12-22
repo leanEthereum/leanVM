@@ -616,7 +616,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
     {c : Nat} {g : SegOut} {σv σt : Exec.Mem}
     (hq : prep (execDriver plan) threads s (.ready p n v))
     (hm : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
-    (hkept : StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) c t)
+    (hkept : StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) 0 t)
     (hσt : MemRel t.1 σt) (htab : LawfulGPowTable.Inv t.1.g) (hct : t.1.Clean)
     (hσv : MemRel v.1 σv) (hgv : LawfulGPowTable.Inv v.1.g) (hcv : v.1.Clean)
     (hc : c < segmentCount n threads)
@@ -667,8 +667,8 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
     exact hk j (by omega) (segCells_owns hq (by omega) h)
   -- A cell no segment owns is in no later segment's cells.
   have hnotLater : ∀ k, (∀ j, j < segs → ¬ p.Owns (bound n segs j) (bound n segs (j + 1)) k) →
-      ¬ Later p bs c k := by
-    rintro k hk ⟨j, -, hj, h⟩
+      ∀ {c'}, ¬ Later p bs c' k := by
+    rintro k hk c' ⟨j, -, hj, h⟩
     have hj' : j < segs := by rw [hbs, bounds_length] at hj; omega
     exact hk j hj' (segCells_owns hq hj' h)
   -- A cell the segment sees from memory, neither its own, the next frame's, nor another's.
