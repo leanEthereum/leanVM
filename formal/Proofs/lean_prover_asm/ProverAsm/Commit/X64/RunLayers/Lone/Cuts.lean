@@ -148,6 +148,7 @@ def c125 : Cut2 where
     (.bin .add .W64 (.var 38) (.bin .mul .W64 (.var 48) (.lit 8)), 14, 0)]
   dirty := [(0, 0, 48), (4, 0, 296), (13, 0, 32), (14, 0, 32)]
   labels := labR
+  born := [13, 14]
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
   ret := 168
 
@@ -250,6 +251,7 @@ def c265 : Cut2 where
   aliases := cellAl ++ [(.var 70, 13, 96), (.bin .add .W64 (.var 70) (.var 39), 14, 96)]
   dirty := [(0, 0, 48), (4, 0, 296), (14, 0, 128)]
   labels := labR
+  born := [13, 14]
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
 def c294 : Cut2 where
@@ -262,6 +264,7 @@ def c294 : Cut2 where
     (.bin .add .W64 (.var 77) (.bin .mul .W64 (.var 74) (.lit 8)), 14, 0)]
   dirty := [(0, 0, 48), (4, 0, 296), (14, 0, 32)]
   labels := labR
+  born := [13, 14]
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
 def c311 : Cut2 where
@@ -274,6 +277,7 @@ def c311 : Cut2 where
     (.bin .add .W64 (.var 79) (.bin .mul .W64 (.var 81) (.lit 8)), 14, 0)]
   dirty := [(0, 0, 48), (4, 0, 296), (14, 0, 8)]
   labels := labR
+  born := [13, 14]
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
 /-- The panic blocks' labels: `slice_index_fail` (`328`, `335`, `340`, `345`, `350`, `360`) and
@@ -291,7 +295,6 @@ sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
 sym_walk w180 := run code (jumpTable code) cuts c180.i c180.S
 sym_walk w203 := run code (jumpTable code) cuts c203.i c203.S
 sym_walk w211 := run code (jumpTable code) cuts c211.i c211.S
-sym_walk w239 := run code (jumpTable code) cuts c239.i c239.S
 sym_walk w265 := run code (jumpTable code) cuts c265.i c265.S
 sym_walk w294 := run code (jumpTable code) cuts c294.i c294.S
 sym_walk w311 := run code (jumpTable code) cuts c311.i c311.S

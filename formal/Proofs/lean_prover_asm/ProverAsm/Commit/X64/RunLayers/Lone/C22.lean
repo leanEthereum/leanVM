@@ -510,7 +510,7 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       Rows.init fun r hr l hl => ?_⟩
     · intro q hq
       rcases List.mem_append.mp hq with hq | hq
-      · exact cellAl_ok h hR2 hb2 q hq
+      · exact cellAl_ok h (fun r _ => by rw [hR2]) hb2 q hq
       · simp only [List.mem_singleton] at hq
         subst hq
         show (Sym.load 1 24 8).eval E = (c45.envAt k g2 st2.data).base 7 + BitVec.ofInt 64 0

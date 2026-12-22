@@ -184,9 +184,10 @@ theorem srcLen13 (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : Mac
 
 /-! ## The leaves into the loops -/
 
-/-- The aliases of the captures' words, at a cut with `R13`'s regions. -/
+/-- The aliases of the captures' words, at a cut whose first regions are `R13`'s. -/
 theorem cellAl_ok (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64}
-    {d : MachineData} {ret : BitVec 64} (hR : B.regions g = R13 a m0) (hb : LoneBase S a m0 d) :
+    {d : MachineData} {ret : BitVec 64} (hR : ∀ r < 13, (B.regions g)[r]? = (R13 a m0)[r]?)
+    (hb : LoneBase S a m0 d) :
     ∀ q ∈ cellAl, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   simp only [cellAl, cellAl11, List.mem_cons, List.not_mem_nil, or_false, List.cons_append,
@@ -198,8 +199,11 @@ theorem cellAl_ok (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64}
       o + 8 ≤ 16 → wordOf d.dmem (a.pGlobal + BitVec.ofNat 64 o) 8 = v.toNat := fun o v hv ho =>
     cell_word h hb (x := (a.pGlobal, 16)) (by simp [offs]) ho hv
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  iterate 6 exact alias_load hR rfl rfl (hwe _ _ (by simp [LoneArgs.cells]) (by omega))
-  iterate 2 exact alias_load hR rfl rfl (hwg _ _ (by simp [LoneArgs.cells]) (by omega))
+  all_goals
+    refine alias_load rfl (by rw [hR] <;> first | rfl | decide)
+      (by rw [hR] <;> first | rfl | decide) ?_
+  iterate 6 exact hwe _ _ (by simp [LoneArgs.cells]) (by omega)
+  iterate 2 exact hwg _ _ (by simp [LoneArgs.cells]) (by omega)
 
 /-- The cuts' ghosts below `29` kept by an edge. -/
 theorem G11_of {g g' : Nat → BitVec 64} (hG : G11 a m0 g) (hlow : ∀ j < 29, g' j = g j) :
@@ -249,7 +253,7 @@ theorem to_head (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
     rs13_R hBrs ((hlow 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
   exact ⟨_, hA.nextF hm hpc hok (fresh2_none (by rw [hBrs]; decide))
-    (by rw [hBal]; exact cellAl_ok h hR' hb')
+    (by rw [hBal]; exact cellAl_ok h (fun r _ => by rw [hR']) hb')
     (by rw [hBbd]; exact bnds_ok h hS (base_of hR' 4) (base_of hR' 3))
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx)) .inr)
     (hQ hb' hsame)⟩
