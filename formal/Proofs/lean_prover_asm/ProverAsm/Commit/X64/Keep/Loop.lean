@@ -297,10 +297,16 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
 `TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`); `J`'s bridge gives the sink's clauses
 (`SinkReady`), its footprint (`SinkFoot`) and its step (`SinkStep`); `SharedAt` stands for `TransformPre`'s
-`SharedApart`; the live blocks at the start have a byte each (`LivePos`), as `DispatchRt.trans` asks. -/
+`SharedApart`; the live blocks at the start have a byte each (`LivePos`), as `DispatchRt.trans` asks.
+
+`LivePos σ0` is a pending user decision, not a fact of the code: decision 2 in
+`docs/ai/prover-fv/user-decisions-b.md` ("live heap blocks are never empty"), `LiveMapped`'s `0 < b.2`, recommended
+together with decision 5 (the strict end bound `a.toNat + n < 2^64`). Once the user rules, `CommitPre` gives it. -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
-    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) (hpos : LivePos σ0)
+    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    -- Pending user decision 2 (`LiveMapped`'s `0 < b.2`, with decision 5's strict end bound); see the docstring.
+    (hpos : LivePos σ0)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame m0 J)
