@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
   "ProverAsmLayoutBuildX64",
+  "ProverAsmLayoutGPowInitX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -362,6 +363,13 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 name = "ProverAsmLayoutBuildX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Build.+"]
+
+# `g_pow`'s `TABLES` initializer (`ProverAsm/Layout/X64/GPowInit*`): `OnceLock::initialize`, its closure and
+# `spec_from_iter` against `Contract.Layout.GPowInit`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutGPowInitX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.GPowInit.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
