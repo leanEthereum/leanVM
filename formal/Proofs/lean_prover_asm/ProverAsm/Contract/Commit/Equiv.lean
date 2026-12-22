@@ -305,6 +305,16 @@ theorem cutTreeModelAt_cutTreeAt (d : DataMem) (p np : BitVec 64) (t : ProverAsm
   rw [hnodes] at hv hd
   exact ⟨hv, hd, hcut, hn ▸ hleaves⟩
 
+/-- **The cut tree's last node is the root**: the nodes from the cut `c ≤ N` up end with the top level's one
+node, `treeRoot` (`CutTree::root` reads it). -/
+theorem cutNodes_eq_append_root (N c : Nat) (word : Word) (hc : c ≤ N) :
+    ∃ pre, cutNodes N c word = pre ++ [treeRoot N word] := by
+  refine ⟨(List.range (N - c)).flatMap fun l ↦
+    (List.range (2 ^ (N - (c + l)))).map fun i ↦ treeNode N word (c + l) i, ?_⟩
+  rw [cutNodes, show N + 1 - c = N - c + 1 by omega, List.range_succ, List.flatMap_append,
+    List.flatMap_singleton, show N - (c + (N - c)) = 0 by omega, show c + (N - c) = N by omega]
+  congr 1
+
 /-! ## `ood_sample` -/
 
 theorem verifier_bind_assoc {α β γ : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)

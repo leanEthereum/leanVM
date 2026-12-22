@@ -128,6 +128,12 @@ theorem merkleAt_builderAt {d : DataMem} {p base units : BitVec 64} {uptr : Nat 
   rw [hunits] at hw
   exact BitVec.eq_of_toNat_eq (usizeAt_unique c0 hw.1).symm
 
+/-- The sink's invariant gives the leaf count: `mbLeaves` reads `N` (`MerkleAt.progLeaves`). -/
+theorem MerkleInv.leaves {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+    {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d : DataMem}
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) : mbLeaves p d = N :=
+  usizeAt_wordOf hi.2.1.progLeaves
+
 /-- **The flags' count is the blocks'**: `n` flags of blocks of `2^b` leaves, the rows a block, is
 `N / rows`. -/
 theorem flags_count {N n b : Nat} {rows : List (List UInt8)} (hb : n * 2 ^ b = N) (hrows : rows.length = 2 ^ b) :

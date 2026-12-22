@@ -336,6 +336,12 @@ def absorbAll (b : Nat) (rows : Nat → List (List UInt8)) (l : List Nat) (st : 
 theorem absorbAll_cons (b : Nat) (rows : Nat → List (List UInt8)) (k : Nat) (l : List Nat) (st : Builder) :
     absorbAll π b rows (k :: l) st = absorbAll π b rows l (st.absorb π (k * 2 ^ b) (rows k)) := rfl
 
+/-- Absorbing two lists of blocks in turn is absorbing them one after the other (`commit_keeping`'s
+windows). -/
+theorem absorbAll_append (b : Nat) (rows : Nat → List (List UInt8)) (l l' : List Nat) (st : Builder) :
+    absorbAll π b rows (l ++ l') st = absorbAll π b rows l' (absorbAll π b rows l st) :=
+  List.foldl_append
+
 theorem absorbAll_fields (b : Nat) (rows : Nat → List (List UInt8)) :
     ∀ (l : List Nat) (st : Builder), (absorbAll π b rows l st).numLeaves = st.numLeaves ∧
       (absorbAll π b rows l st).cut = st.cut ∧ (absorbAll π b rows l st).leaves = st.leaves ∧
