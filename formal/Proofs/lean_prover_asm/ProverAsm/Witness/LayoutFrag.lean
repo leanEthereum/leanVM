@@ -126,7 +126,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
     · exact mapped_at h3 24 224 (by decide)
   · rw [regionsL_eq]
     exact regions_of sL 0 _ (by decide) (by decide) (by decide)
-  · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
+  · rw [show proveLayoutOfLoc.result sL = 0x220000 from rfl, rsp_sL]
     have := congrArg List.tail (congrArg List.tail (congrArg List.tail regionsL_eq))
     simp only [List.cons_append, List.tail_cons, List.nil_append] at this
     rw [this]

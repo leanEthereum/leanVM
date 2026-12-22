@@ -87,7 +87,8 @@ def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 the result); the runtime at `σ`; the bytes read (`reads`) mapped; the `Layout`'s and the row
 counts' slots, the result and the bytes read apart, off the stack, none of the runtime's
-(`layout_of`'s `Regions`); the result and the bytes read none of the frame's clobbered slots. The pool's
+(`layout_of`'s `Regions`); the result and the bytes read apart from the frame (the program, the execution and
+the caller's result are not `prove_execution`'s locals). The pool's
 parameters only place `FragmentFrame`'s frame and keep the pool apart from the fragment's writes: the fragment
 does not dispatch. -/
 def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp cell : BitVec 64) (T : Nat)
@@ -96,7 +97,7 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (poo
     FragmentFrame σ pool wp cell T sc S loc.frameBytes ((loc.result m, 16) :: loc.frame m) m ∧
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
-    RegionsApart ((loc.result m, 16) :: loc.reads m) (loc.frame m)
+    RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)]
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
 from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
