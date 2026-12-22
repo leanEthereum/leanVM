@@ -108,7 +108,7 @@ theorem back_tail (hpre : HashManyPre S m0)
     (hc : (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1)) =
       BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)) :
     At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) (gOf σbt (backC.envAt k g st.data)) st' := by
-  obtain ⟨h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
   have hlow : ∀ j < 200, gOf σbt (backC.envAt k g st.data) j = g j := fun j hj => by
     simp only [gOf, sv_bt_low j hj]; rfl
   have hreg9 : (backC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -128,7 +128,7 @@ theorem back_tail (hpre : HashManyPre S m0)
   · show blockRs[r]? = _
     rw [blockRs, List.getElem?_append_left (by simp [frameC_rs, rsE]; omega)]
   · simpa [backC, frameC, Cut2.S, init] using hq
-  · refine ⟨by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, hG, ?_,
+  · refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, hG, ?_,
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
         rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), fun i hi j hj => ?_⟩
     · rw [hlow _ (by omega)]; exact hst i hi
@@ -150,7 +150,7 @@ theorem group_tail (hpre : HashManyPre S m0)
     (hm : Match (groupC.envAt k g st.data) wGroup.S3 st'.data)
     (hpc : st'.pc = Host.addrOf (k + tailC.i)) (hlen : lenN m0 < 136) :
     At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) (gOf σgt (groupC.envAt k g st.data)) st' := by
-  obtain ⟨h40, hst, G, hG, hGA, hout⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, hG, hGA, hout⟩ := hA.p
   have hlow : ∀ j < 200, gOf σgt (groupC.envAt k g st.data) j = g j := fun j hj => by
     simp only [gOf, sv_gt_low j hj]; rfl
   have hreg9 : (groupC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -160,7 +160,7 @@ theorem group_tail (hpre : HashManyPre S m0)
   have hso := hm.sameOutside_within hA.wf group_tail_writes
   refine to_tail hA hm hpc group_tail_ok (fun r hr => rfl) rfl (fun q hq => ?_) sv_gt_low ?_
   · simpa [groupC, frameC, Cut2.S, init] using hq
-  · refine ⟨by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, hG, ?_,
+  · refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, hG, ?_,
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
         rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), fun i hi j hj => ?_⟩
     · rw [hlow _ (by omega)]; exact hst i hi
@@ -185,7 +185,7 @@ theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st') ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st') st := by
-  obtain ⟨-, -, G, hG, hGA, -⟩ := hA.p
+  obtain ⟨-, -, -, G, hG, hGA, -⟩ := hA.p
   have ha := pre_arith hpre hG
   have h3 : (g 3).toNat = lenN m0 := by
     rw [show g 3 = m0.regs.get64 .rdx from hA.fixed.regs .rdx]; rfl

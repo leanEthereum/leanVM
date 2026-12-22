@@ -160,7 +160,8 @@ def TailAt (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (G c : N
 /-- **At word `c` of the tail**: the loop's counters, word `c` of each input's tail at ghosts 60 to
 63. -/
 def TwP (c : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G, TailAt m0 g d G c ∧ c < wordsN m0 ∧
       g 71 = BitVec.ofNat 64 (32 * (wordsN m0 - c)) ∧
       g 72 = BitVec.ofNat 64 (4 * lenN m0 - blkN m0 - 8 * c) ∧
@@ -173,7 +174,8 @@ def TwP (c : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
 
 /-- **At the partial word's head**: every whole word of the tail XORed in. -/
 def PartP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G, TailAt m0 g d G (wordsN m0)
 
 end
@@ -412,7 +414,7 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC 0) (TwP 0 m0) g' st') ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st := by
-  obtain ⟨h40, hst, G, hG, hGA, hout, hl⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, hG, hGA, hout, hl⟩ := hA.p
   obtain ⟨h4, hwl⟩ := len_facts hpre hG
   have h3 : ((tailC.envAt k g st.data).vars 3).toNat = lenN m0 := by
     show (g 3).toNat = _
@@ -444,7 +446,7 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       (P' := PartP m0) (S' := wTail.S0) hA hm hpc tail_part_ok (fun _ _ => rfl) rfl hbd
       (fun j hj => sv_tp_low j (by omega) (by omega)) (fun _ _ => rfl) rfl rfl
       (fresh2_none (by decide)) (fun q hq => by cases hq) ?_⟩)
-    refine ⟨by rw [hlow 40 (by decide) (by decide)]; exact h40,
+    refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide) (by decide)]; exact h40,
       fun i hi => by rw [hlow _ (by omega) (by omega)]; exact hst i hi, G, hG,
       groupAt_of_low (fun j hj => hlow j (by omega) (by omega)) hGA,
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
@@ -497,7 +499,8 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       rcases hq with rfl | rfl | rfl | rfl <;>
         simp only [eval_mkAdd64, Sym.eval, BitVec.add_zero, BitVec.ofInt_ofNat, h10, h11, h12, h13] <;>
         exact (BitVec.add_zero _).trans rfl
-    · refine ⟨by rw [hg40]; exact h40, fun i hi => by rw [hlow _ (by omega) (by omega)]; exact hst i hi,
+    · refine ⟨hm.df.trans hdf, by rw [hg40]; exact h40,
+        fun i hi => by rw [hlow _ (by omega) (by omega)]; exact hst i hi,
         G, ⟨hG, groupAt_of_low (fun j hj => hlow j (by omega) (by omega)) hGA,
           bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
             rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), ?_, fun i hi j hj => ?_⟩,
@@ -525,7 +528,7 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 theorem tw_atoms {c : Nat} (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st)
     (h4 : 4 * lenN m0 < 2 ^ 64) (hwl : blkN m0 + 8 * wordsN m0 ≤ lenN m0) :
     AtomOk (twAtom c) ((twC c).envAt k g st.data) (lenN m0) (blkN m0) := by
-  obtain ⟨-, -, G, -, hcw, -, h72, h73, h74, h75, h76, h77, -⟩ := hA.p
+  obtain ⟨-, -, -, G, -, hcw, -, h72, h73, h74, h75, h76, h77, -⟩ := hA.p
   have h3 : (((twC c).envAt k g st.data).vars 3).toNat = lenN m0 := by
     show (g 3).toNat = _
     rw [show g 3 = m0.regs.get64 .rdx from hA.fixed.regs .rdx]; rfl
@@ -601,7 +604,8 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC (c + 1)) (TwP (c + 1) m0) g' st') ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st := by
-  obtain ⟨h40, hst, G, ⟨hG, hGA, hout, h78, hl⟩, hcw, h71, h72, h73, h74, h75, h76, h77, h6x⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, ⟨hG, hGA, hout, h78, hl⟩, hcw, h71, h72, h73, h74, h75, h76, h77, h6x⟩ :=
+    hA.p
   obtain ⟨h4, hwl⟩ := len_facts hpre hG
   have hv := tw_atoms hA h4 hwl
   simp only [iterOk, Bool.and_eq_true] at hok
@@ -712,7 +716,7 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
         show (BinOp.apply .sub .W64 (g r) (BitVec.ofNat 64 8)).toNat = _
         simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_sub, hr, BitVec.toNat_ofNat]
         omega
-      refine ⟨by rw [hg 40 (by omega) (by omega)]; exact h40,
+      refine ⟨hm.df.trans hdf, by rw [hg 40 (by omega) (by omega)]; exact h40,
         fun i hi => by rw [hg _ (by omega) (by omega)]; exact hst i hi,
         G, ⟨hG, groupAt_of_low (fun j hj => hg j (by omega) (by omega)) hGA,
           bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
@@ -762,7 +766,8 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
       (P := TwP c m0) (P' := PartP m0) (S' := leafAt lv 285) hA hm hpc he2 (twC_rs c) rfl
       (twC_bounds c) (fun j hj => sv_laneσ_ne c _ (by omega)) (fun _ _ => rfl) rfl rfl
       (fresh2_none (by decide)) (fun q hq => by cases hq) ?_⟩)
-    refine ⟨by rw [hg 40 (by omega)]; exact h40, fun i hi => by rw [hg _ (by omega)]; exact hst i hi,
+    refine ⟨hm.df.trans hdf, by rw [hg 40 (by omega)]; exact h40,
+      fun i hi => by rw [hg _ (by omega)]; exact hst i hi,
       G, hG, groupAt_of_low (fun j hj => hg j (by omega)) hGA,
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
         rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega),

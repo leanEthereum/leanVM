@@ -48,7 +48,8 @@ variable [Kraken.Labels]
 /-- **After the 4-way Keccak-f**: block `b` of group `G` absorbed, each state's lanes at
 `Full.inLoc`. -/
 def BackP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G b, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G) ∧
       136 * (b + 1) ≤ lenN m0 ∧ BlockAt m0 g G b ∧
       ∀ (i : Fin 25), ∀ j < 4, laneIn d (g 40) j Full.inLoc[i] =
@@ -158,7 +159,7 @@ theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st) :
     Eventually (step1 Host.exe)
       (fun st' => At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st') st := by
-  obtain ⟨h40, hst, G, b, hG, hGA, hout, hb, hBA, hl, hpar⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl, hpar⟩ := hA.p
   have h9 : (fullC.envAt k g st.data).base 9 = g 40 :=
     Env.base_eq (env := fullC.envAt k g st.data) (block_region9 (g := g))
   have hL : lanesV (renEnv (fullC.envAt k g st.data) πF (Full.startA 0).roRegions) Full.inLoc =
@@ -207,7 +208,7 @@ theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
   have hfl : ∀ q ∈ Full.fullLim, q.2.2 ≤ 3136 := by decide
   have hnw9 := hwf.noWrap 9 _ _ hr9
   refine (full_edge hp hA rfl full_ren hrc hP).mono fun st' h => ?_
-  obtain ⟨-, hm', hpc, hL', hk, hso, hkr⟩ := h
+  obtain ⟨-, hm', hpc, hL', hk, hso, hdf', hkr⟩ := h
   have hEb : (backC.envAt k g st'.data).regions = (fullC.envAt k g st.data).regions := rfl
   refine At2.reach hA (by rw [hpc]; rfl) rfl rfl rfl (fun _ _ => rfl) (fun _ _ => rfl) hk hso ?_ ?_ ?_
   · rintro a (h | h | h)
@@ -272,7 +273,7 @@ theorem full_back (hp : Placed code k) (hpre : HashManyPre S m0)
     · intro q hq
       simp only [backC, frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl <;> exact At2.bounds_align hA (by simp [fullC, frameC]) hEb
-  · refine ⟨h40, hst, G, b, hG, hGA, bytes_kept hso hout fun i hi hin => ?_, hb, hBA,
+  · refine ⟨hdf'.trans hdf, h40, hst, G, b, hG, hGA, bytes_kept hso hout fun i hi hin => ?_, hb, hBA,
       fun i j hj => ?_⟩
     · obtain ⟨q, hq, h1, h2⟩ := hlim _ hin
       refine frame_not_out hpre (by rw [← h40]; exact hr9) (i := i) (by

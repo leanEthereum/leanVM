@@ -306,14 +306,14 @@ theorem full_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
       (∀ j : Fin 4, proj j (lanesV (envOf E st'.data) Full.inLoc) =
         keccakF1600 (proj j (lanesV E Full.inLoc))) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E Full.fullLim) ∧
-      ∀ r ∈ Full.keepRegs, st'.data.regs.get64 r = st.data.regs.get64 r)
+      st'.data.df = st.data.df ∧ ∀ r ∈ Full.keepRegs, st'.data.regs.get64 r = st.data.regs.get64 r)
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
   exact (Full.permute_spec hp hwf' hrc hm' hpar).mono
-    fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hkr⟩
+    fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hdf, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hdf, hkr⟩
 
 open ProverAsm.Model.Keccak in
 /-- **The loop of the last block from a cut at its head**: the cut's machine runs the loop and the
@@ -332,7 +332,8 @@ theorem loop_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
         Mem.loadInt st'.data.dmem (E.base 6 + BitVec.ofNat 64 (32 * j + 8 * i)) 8 =
           some (((keccakF1600 (proj j (lanesV E inLoc)))[i]'(by omega)).toNat :
             Int)) ∧
-      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E postLim))
+      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E postLim) ∧
+      st'.data.df = st.data.df)
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
   obtain ⟨d, pc⟩ := st

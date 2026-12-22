@@ -272,12 +272,14 @@ def GroupAt (m0 : MachineData) (g : Nat → BitVec 64) (G : Nat) : Prop :=
 /-- **At a group's head**: the aligned frame, the state's lanes, group `G` of the groups, the
 digests of the groups before it in `out`. -/
 def GroupP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G)
 
 /-- **At the remainder's head**: the aligned frame, every group's digests in `out`. -/
 def RemP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 (outLenN m0 / 128))
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    BytesAt d.dmem (reg m0 .r8) (groupsOut m0 (outLenN m0 / 128))
 
 end
 
@@ -409,7 +411,7 @@ theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     · rintro a (h | h)
       · exact .inl (inLim_of_regions hreg h)
       · exact h.elim
-    · exact ⟨hA.p, by rw [hz]; intro i hi; simp [groupsOut] at hi⟩
+    · exact ⟨hm.df.trans hA.p.1, hA.p.2, by rw [hz]; intro i hi; simp [groupsOut] at hi⟩
   · rintro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
       and_true] at hc
@@ -435,7 +437,8 @@ theorem head_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       · exact .inl (inLim_of_regions hreg h)
       · exact h.elim
     · have hb1 : (frameC.regions g)[1]? = some (g 2, 200) := by rw [Cut.regions_get, frameC_rs]; rfl
-      refine ⟨hA.p, fun i hi => ?_, 0, hpos, ?_, fun i hi => by simp [groupsOut] at hi⟩
+      refine ⟨hm.df.trans hA.p.1, hA.p.2, fun i hi => ?_, 0, hpos, ?_,
+        fun i hi => by simp [groupsOut] at hi⟩
       · have hs : ∀ i < 25, sv σg (100 + i) = .load 1 (8 * i) 8 := by decide
         show (sv σg (100 + i)).eval (frameC.envAt k g st.data) = _
         rw [hs i hi]

@@ -25,10 +25,11 @@ variable [Kraken.Labels]
 /-- The tail's bytes after its whole words, `len % 136 % 8`. -/
 def partN (m0 : MachineData) : Nat := lenN m0 % 136 % 8
 
-/-- The facts of the partial word's cuts: the aligned frame and the return address's slot below
-it, the state, group `G` at the tail with every whole word XORed in, the lanes' offset `32 w`. -/
+/-- The facts of the partial word's cuts: the direction flag clear, the aligned frame and the return
+address's slot below it, the state, group `G` at the tail with every whole word XORed in, the
+lanes' offset `32 w`. -/
 def PwBase (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (G : Nat) : Prop :=
-  g 40 = alignedBase m0 ∧ g 64 = alignedBase m0 - BitVec.ofNat 64 8 ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧ g 64 = alignedBase m0 - BitVec.ofNat 64 8 ∧
     (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     TailAt m0 g d G (wordsN m0) ∧ g 88 = BitVec.ofNat 64 (32 * wordsN m0)
 
@@ -263,7 +264,7 @@ theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g' st') st := by
-  obtain ⟨h40, hst, G, hT⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, hT⟩ := hA.p
   obtain ⟨hG, hGA, hout, h78, hl⟩ := hT
   have hw : wordsN m0 < 17 := by unfold wordsN; omega
   have hB : At2 k m0 48 (Out S m0) (outH m0) (pcW (wordsN m0)) (PartP m0) g st := by
@@ -363,7 +364,8 @@ theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
       · exact ⟨by decide, hsameR 9 (by decide)⟩
       · exact absurd hreg10 hne
     · exact .inr h
-  · refine ⟨G, ⟨h40', h64, fun i hi => by rw [hg _ (by omega) (by omega) (by omega)]; exact hst i hi,
+  · refine ⟨G, ⟨hm.df.trans hdf, h40', h64,
+      fun i hi => by rw [hg _ (by omega) (by omega) (by omega)]; exact hst i hi,
       ⟨hG, groupAt_of_low hlow hGA, bytes_kept hso hout fun i hi => out_not_pw hpre hreg9
         (.inl hreg10) (by rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega),
         by rw [hg 78 (by decide) (by decide) (by omega)]; exact h78, fun i hi j hj => ?_⟩, rfl⟩,

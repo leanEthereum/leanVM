@@ -47,7 +47,8 @@ the first `b` blocks absorbed. -/
 /-- **At the 4-way Keccak-f's head**: block `b` of group `G`, its states' lanes (`preState`) at
 `Full.inLoc` (the frame at ghost 40), their column parities in `Full.parReg`. -/
 def FullP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G b, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G) ∧
       136 * (b + 1) ≤ lenN m0 ∧ BlockAt m0 g G b ∧
       (∀ (i : Fin 25), ∀ j < 4, laneIn d (g 40) j Full.inLoc[i] = laneAt (preState m0 G b j) i) ∧
@@ -186,7 +187,7 @@ theorem block_full (hpre : HashManyPre S m0)
     (hm : Match (blockC.envAt k g st.data) wBlock.S136 st'.data)
     (hpc : st'.pc = Host.addrOf (k + fullC.i)) :
     At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st' := by
-  obtain ⟨h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
   have hreg9 : (blockC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     rw [← h40]; exact block_region9
   have hso := hm.sameOutside_within hA.wf block_writes
@@ -204,7 +205,8 @@ theorem block_full (hpre : HashManyPre S m0)
       simp only [blockC, fullC, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
       rcases hq with (h | h) | h <;> simp [h]
     · exact .inr h
-  · refine ⟨h40, hst, G, b, hG, hGA, bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
+  · refine ⟨hm.df.trans hdf, h40, hst, G, b, hG, hGA,
+      bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
       rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), hb, hBA, fun i j hj => ?_,
       fun x j hj => ?_⟩
     · show laneIn st'.data (g 40) j _ = _
@@ -237,7 +239,7 @@ theorem block_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) :
     Eventually (step1 Host.exe) (fun st' => At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st')
       st := by
-  obtain ⟨-, -, G, b, hG, -, -, hb, hBA, -⟩ := hA.p
+  obtain ⟨-, -, -, G, b, hG, -, -, hb, hBA, -⟩ := hA.p
   have h4 : 4 * lenN m0 < 2 ^ 64 := by
     have := pre_arith hpre hG
     have := (reg m0 .rsi).isLt

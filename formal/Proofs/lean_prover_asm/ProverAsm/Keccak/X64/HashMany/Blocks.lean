@@ -180,7 +180,8 @@ def BlockAt (m0 : MachineData) (g : Nat → BitVec 64) (G b : Nat) : Prop :=
 /-- **At the whole-block loop's head**: group `G`'s facts, block `b` of it, the states' lanes the
 first `b` blocks absorbed. -/
 def BlockP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G b, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G) ∧
       136 * (b + 1) ≤ lenN m0 ∧ BlockAt m0 g G b ∧
       ∀ i < 25, ∀ j < 4, g (200 + 4 * i + j) = laneAt (ProverAsm.Model.Keccak.Sponge.absorbBlocks
@@ -188,7 +189,8 @@ def BlockP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :
 
 /-- **At the tail's head**: group `G`'s facts, the states' lanes every whole block absorbed. -/
 def TailP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 40 = alignedBase m0 ∧ (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
+  d.df = false ∧ g 40 = alignedBase m0 ∧
+    (∀ i < 25, g (100 + i) = ldOff m0.dmem (reg m0 .rcx) (8 * i) 8) ∧
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ BytesAt d.dmem (reg m0 .r8) (groupsOut m0 G) ∧
       ∀ i < 25, ∀ j < 4, g (200 + 4 * i + j) = laneAt (ProverAsm.Model.Keccak.Sponge.absorbBlocks
         ProverAsm.Model.Keccak.Sponge.keccakF (inputJ m0 G j) (lenN m0 / 136) (stW m0)) i
@@ -289,7 +291,7 @@ theorem group_block (hpre : HashManyPre S m0)
     (hm : Match (groupC.envAt k g st.data) wGroup.S2 st'.data)
     (hpc : st'.pc = Host.addrOf (k + blockC.i)) (hlen : 136 ≤ lenN m0) :
     At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) (gOf σgb (groupC.envAt k g st.data)) st' := by
-  obtain ⟨h40, hst, G, hG, hGA, hout⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, hG, hGA, hout⟩ := hA.p
   have hv : ∀ r : Reg64, g r.idx = m0.regs.get64 r := hA.fixed.regs
   have h17 : g 17 + BitVec.ofNat 64 48 = rspOf m0 := hA.fixed.base
   have hlow : ∀ j < 50, gOf σgb (groupC.envAt k g st.data) j = g j := fun j hj => by
@@ -462,7 +464,7 @@ theorem group_block (hpre : HashManyPre S m0)
         simp only [BinOp.apply, low_W64, ext_W64, hL]; exact first_cnt5 _
       · show g 3 = _; rw [hL]; simp
       · rw [hbase i hi, hp i hi]; simp
-    refine ⟨by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, 0, hG, hGA',
+    refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, 0, hG, hGA',
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
         rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), by omega, hBA,
       fun i hi j hj => ?_⟩

@@ -61,7 +61,7 @@ theorem words_from (hp : Placed code k) (hpre : HashManyPre S m0) :
       Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st') st
   | n, c, hn, g, st, hA => by
-    have hcw : c < wordsN m0 := hA.p.2.2.choose_spec.2.1
+    have hcw : c < wordsN m0 := hA.p.2.2.2.choose_spec.2.1
     have hc16 : c < 16 := by unfold wordsN at hcw; omega
     obtain ⟨lv, hw, hok⟩ := iter_ok c hc16
     refine (word_step hp hpre hw hok hA).bind fun st' h => ?_

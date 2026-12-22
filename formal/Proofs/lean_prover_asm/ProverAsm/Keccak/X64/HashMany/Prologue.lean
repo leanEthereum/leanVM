@@ -94,8 +94,9 @@ def Out (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 /-- No heap part of the frame. -/
 def noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
-/-- After the prologue: ghost 40 is the aligned frame's base. -/
-def Pf (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop := fun g _ => g 40 = alignedBase m0
+/-- After the prologue: the direction flag clear, ghost 40 the aligned frame's base. -/
+def Pf (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => d.df = false ∧ g 40 = alignedBase m0
 
 -- The walk from the entry to the cut after the prologue.
 set_option maxHeartbeats 0 in
@@ -337,7 +338,7 @@ prologue, the aligned frame's base its ghost 40. -/
 theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨-, hst, htab, -, -, -, -, hbs, -, -, -, -, hgot⟩ := hpre
+  obtain ⟨hdf0, hst, htab, -, -, -, -, hbs, -, -, -, -, hgot⟩ := hpre
   have hst' := hst
   obtain ⟨hnR, hR8, hmap⟩ := hst'
   have hn := hashManyStack_eq S
@@ -485,7 +486,7 @@ theorem prologue_spec (hp : Placed code k) (hpre : HashManyPre S m0) :
       subst hq
       exact .inl ⟨rfl, hval, rfl⟩
   refine .done _ ⟨_, hA.next (B := frameC) hm hpc (σ := σf) (p := 9) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_ hval⟩
+    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans hdf0, hval⟩⟩
   · intro r hr b sz h
     rcases hfr9 r b sz h with ⟨rfl, rfl, rfl⟩ | ⟨hr', -⟩
     · refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun r2 b2 n2 hne h2 _ => ?_,

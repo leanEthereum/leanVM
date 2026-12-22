@@ -35,7 +35,7 @@ def LoopAt [Host] (p : Nat) (env₀ : Env) (d₀ : DataMem) (A : Vector (Vector 
     st.pc = Host.addrOf (p + if k < 12 then fullOff else fullOff + 439) ∧
     lanesV env inLoc = rounds A (2 * k) ∧ parV env parReg = parities avx2Ops (lanesV env inLoc) ∧
     Kept d₀ st.data.dmem ∧ SameOutside d₀ st.data.dmem (Cfg.InLim env₀ fullLim) ∧
-    ∀ r ∈ keepRegs, st.data.regs.get64 r = env₀.regs r
+    st.data.df = env₀.df ∧ ∀ r ∈ keepRegs, st.data.regs.get64 r = env₀.regs r
 
 end
 
@@ -66,7 +66,7 @@ head of iteration `k + 1` (after the loop at `k = 11`), two rounds further. -/
 theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {k : Nat} (hk : k < 12) {st : MachineState}
     (h : LoopAt p env₀ d₀ A k st) : Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
-  obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hkr⟩ := h
+  obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf, hkr⟩ := h
   obtain ⟨m, pc⟩ := st
   simp only [hk, ↓reduceIte] at hpc
   subst hpc
@@ -106,7 +106,8 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     rfl
   refine ⟨envOf (envOf env d1) s2.data, ?_, hreg, wfRo_envOf hm2 hwf1,
     rcOk_envOf (by decide) hm2 hwf1 hregB hldB hrc1, rebase hm2 hwf1 hBA, ?_, hL2, ?_,
-    hkept.trans (hk1.trans hk2), ((hso.trans hso1).trans hso2).mono fun a h => ?_, fun r hr => ?_⟩
+    hkept.trans (hk1.trans hk2), ((hso.trans hso1).trans hso2).mono fun a h => ?_, ?_,
+    fun r hr => ?_⟩
   · simp only [Nat.add_one_ne_zero, ↓reduceIte]
     split at henv <;> subst henv <;> rfl
   · simp only [PcOk, exitB, SBool.eval] at hpc2
@@ -129,6 +130,11 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     · exact h
     · exact inLim_regions hreg h
     · exact inLim_regions (env := envOf env d1) hreg h
+  · have hedf : env.df = env₀.df := by
+      split at henv <;> subst henv
+      · rfl
+      · exact hdf
+    exact hm2.df.trans (hm1.df.trans hedf)
   · have hA := List.all_eq_true.mp hrA r hr
     have hB := List.all_eq_true.mp hrB r hr
     rw [beq_iff_eq] at hA hB
@@ -153,7 +159,7 @@ of state `j`, `proj j (lanesV env inLoc)` state `j`) and their column parities i
 machine runs the loop. After it, `startA 12` describes the machine over its own atoms
 (`envOf env`), each state's lanes at `inLoc` are `keccakF1600` of its input, the parities in
 `parReg` theirs; the loop keeps the bytes mapped, writes only `fullLim` of the frame and keeps the
-registers of `keepRegs`. -/
+direction flag and the registers of `keepRegs`. -/
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 24 env) {m : MachineData} (hm : Match env (startA 0) m)
     (hpar : parV env parReg = parities avx2Ops (lanesV env inLoc)) :
@@ -163,16 +169,16 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
       (∀ j : Fin 4, proj j (lanesV (envOf env st.data) inLoc) = keccakF1600 (proj j (lanesV env inLoc))) ∧
       parV (envOf env st.data) parReg = parities avx2Ops (lanesV (envOf env st.data) inLoc) ∧
       Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (Cfg.InLim env fullLim) ∧
-      ∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r)
+      st.data.df = m.df ∧ ∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r)
       ⟨m, Host.addrOf (p + fullOff)⟩ := by
   have h0 : LoopAt p env m.dmem (lanesV env inLoc) 0 ⟨m, Host.addrOf (p + fullOff)⟩ :=
-    ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _,
+    ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df,
       fun r hr => hm.regs r (.reg r) (startA_reg hr)⟩
   refine (loop_spec hp h0 12 (Nat.le_refl 12)).mono
-    fun s ⟨env', henv, _, hwf', hrc', hm', hpc, hL, hP, hk, hso, hkr⟩ => ?_
+    fun s ⟨env', henv, _, hwf', hrc', hm', hpc, hL, hP, hk, hso, hdf, hkr⟩ => ?_
   simp only [show (12 = 0) = False from by decide, ite_false] at henv
   subst henv
   exact ⟨hwf', hrc', hm', by simpa using hpc, fun j => by rw [hL]; exact rounds_all _ j, hP, hk, hso,
-    fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm⟩
+    hdf.trans hm.df.symm, fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm⟩
 
 end ProverAsm.Keccak.X64.Full

@@ -249,7 +249,7 @@ theorem back_block (hpre : HashManyPre S m0)
     (hc : (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1)) ≠
       BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)) :
     At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) (gOf σbb (backC.envAt k g st.data)) st' := by
-  obtain ⟨h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
+  obtain ⟨hdf, h40, hst, G, b, hG, hGA, hout, hb, hBA, hl⟩ := hA.p
   have hlow : ∀ j < 50, gOf σbb (backC.envAt k g st.data) j = g j := fun j hj => by
     simp only [gOf, sv_bb_low j hj]; rfl
   have hreg9 : (backC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -346,7 +346,7 @@ theorem back_block (hpre : HashManyPre S m0)
       · simp only [gOf, c57]; exact (add_m136 h57 (by omega) (by omega)).trans (by congr 1 <;> omega)
       · simp only [gOf, c58]; exact (add_136 h58).trans (by congr 1 <;> omega)
     have h9 : (backC.envAt k g st.data).base 9 = g 40 := Env.base_eq (env := (backC.envAt k g st.data)) (block_region9 (g := g))
-    refine ⟨by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, b + 1, hG, hGA',
+    refine ⟨hm.df.trans hdf, by rw [hlow 40 (by decide)]; exact h40, fun i hi => ?_, G, b + 1, hG, hGA',
       bytes_kept hso hout fun i hi => frame_not_out hpre hreg9 (by
         rw [groupsOut_length] at hi; unfold outLenN at hG ⊢; omega), by omega, hBA',
       fun i hi j hj => ?_⟩
