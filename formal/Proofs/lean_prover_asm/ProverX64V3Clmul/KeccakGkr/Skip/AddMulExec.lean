@@ -7,7 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 public import ProverX64V3Clmul.KeccakGkr.Skip.CofactorExec
 public import ProverX64V3Clmul.KeccakGkr.Skip.GetExec
-public import ProverAsm.Model.KeccakGkr.Clmul.Basis
+public import ProverAsm.Model.KeccakGkr.Clmul.LayerLink
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
@@ -99,14 +99,31 @@ def red1S : SState :=
   initRo [0, 2, 3] [128, 24, 24, 24, 56] [(.rsp, .ptr 1 0)] [] []
     [(acc1S, 0, 0), (.reg .rax, 2, 0), (grp1S, 3, 0), (.load 1 16 8, 4, 0)]
 
+/-- At `b129` and `b132`, the bound check of the group's index: region 0 the stack, region 1
+`groups`' header (at `RSP + 32`, or at RAX for `b132`). -/
+def chk0S : SState := initRo [0, 1] [40, 24] [(.rsp, .ptr 0 0)] [] [] [(.load 0 32 8, 1, 0)]
+def chk1S : SState := initRo [0, 1] [40, 24] [(.rsp, .ptr 0 0)] [] [] [(.reg .rax, 1, 0)]
+
 end
 
 set_option Elab.async false
 
+sym_part chk0 := exec b129 chk0S
+sym_part chk1 := exec b132 chk1S
 sym_part red0 := exec b130 red0S
 sym_part red1 := exec b133 red1S
 
 public section
+
+theorem chk0_out : chk0.exit = .cond (.not (.cmp .ult .W64 (.reg .rax) (.load 1 16 8)))
+      ".LSkipClmulSkipBlockClosure1_57" ∧ chk0.out.mem = [] ∧
+    ∀ r ∈ allRegs, r ≠ .rsi → chk0.out.reg r = some ((chk0S.reg r).getD (.reg r)) := by
+  decide +kernel
+
+theorem chk1_out : chk1.exit = .cond (.not (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)))
+      ".LSkipClmulSkipBlockClosure1_153" ∧ chk1.out.mem = [] ∧
+    ∀ r ∈ allRegs, r ≠ .rsi → chk1.out.reg r = some ((chk1S.reg r).getD (.reg r)) := by
+  decide +kernel
 
 theorem red0_out : red0.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 56) (.reg .rdx))
       (.reg .r13))) ".LSkipClmulSkipBlockClosure1_56" ∧
@@ -125,6 +142,18 @@ theorem red1_out : red1.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 
     ∀ r ∈ [.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15],
       red1.out.reg r = some ((red1S.reg r).getD (.reg r)) := by
   decide +kernel
+
+/-- The stores' words: total word `t`, byte `j`. -/
+theorem amMem_find : ∀ t < 7, ∀ j < 8,
+    findWrite 4 (8 * t + j) (amMem 3 4) = some ((amWords 3 4).getD (6 - t) AM.z, j) := by
+  decide +kernel
+
+theorem red1_find : ∀ t < 7, ∀ j < 8,
+    findWrite 4 (8 * t + j) red1.out.mem = some ((amWords 3 4).getD (6 - t) AM.z, j) := by
+  rw [red1_out.2.1]; decide +kernel
+
+/-- The stores: the totals' 56 bytes. -/
+theorem amMem_written : ∀ w ∈ amMem 3 4, w.r = 4 ∧ w.off + w.n ≤ 56 := by decide +kernel
 
 open ProverAsm.Model.KeccakGkr.Clmul
 
@@ -160,8 +189,8 @@ theorem sp_eval [Kraken.Labels] (env : Env) (x : Sym) : (AM.sp x).eval env = x.e
     simp [hi64]
 
 /-- **The run's stores are `add_mul`'s words**: with `get`'s words `a` in the registers as `gsum`
-leaves them, the group's weight `b` in region 0 and the totals `tot` in region 1, the store at
-`8 t` is word `t` of `addMul 4 3 tot a b`. -/
+leaves them, the group's weight `b` in region `gr` and the totals `tot` in region `tr`, the store
+at `8 t` is word `t` of `addMul 4 3 tot a b`. -/
 theorem amWords_eval [Kraken.Labels] {env : Env} {gr tr : Nat} {tot a b : ℕ → BitVec 64}
     (ha : ∀ k < 4, (AM.g k).eval env = a k) (hb : ∀ k < 3, env.load gr (8 * k) 8 = b k)
     (ht : ∀ t < 7, env.load tr (8 * t) 8 = tot t) :
@@ -185,6 +214,28 @@ theorem amWords_eval [Kraken.Labels] {env : Env} {gr tr : Nat} {tot a b : ℕ �
   simp only [AM.x2, AM.cl, AM.ch, AM.tt, AM.z, sp_eval, Nat.mul_zero, Nat.mul_one, Nat.reduceMul, Sym.eval, apply_xor64, apply_clmul, apply_clmulhi, ha0, ha1, ha2, ha3, hb0, hb1, hb2,
     ht0, ht1, ht2, ht3, ht4, ht5, ht6, h0, h1, h2, h3, h4, h5, h6] <;>
   ac_rfl
+
+/-- **`get`'s words, as the reductions read them**: with slot `p`'s sums of `sb` in region 0. -/
+theorem g_eval [Kraken.Labels] {env : Env} (sb : SkipBlock) (p : Nat)
+    (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = sb.acc p k j) :
+    ∀ k < 4, (AM.g k).eval env = getW sb p k := by
+  obtain ⟨h0, h1, h2, h3⟩ := get_eval sb p hld
+  intro k hk
+  interval_cases k
+  · exact h0
+  · exact h1
+  · exact h2
+  · exact h3
+
+/-- **A reduction's stores are `add_mul` of the slot's `get`**: with slot `p`'s sums of `sb` in
+region 0, the group's weight `b` in region `gr` and the totals `tot` in region `tr`, the store at
+`8 t` is word `t` of `addMul 4 3 tot (getW sb p) b`. -/
+theorem amWords_get [Kraken.Labels] {env : Env} {gr tr : Nat} (sb : SkipBlock) (p : Nat)
+    {tot b : ℕ → BitVec 64}
+    (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = sb.acc p k j)
+    (hb : ∀ k < 3, env.load gr (8 * k) 8 = b k) (ht : ∀ t < 7, env.load tr (8 * t) 8 = tot t) :
+    ∀ t < 7, ((amWords gr tr).getD (6 - t) AM.z).eval env = addMul 4 3 tot (getW sb p) b t :=
+  amWords_eval (g_eval sb p hld) hb ht
 
 end
 

@@ -229,7 +229,7 @@ theorem free_call [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
   refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
-  · exact absurd h0 hb0
+  · exact absurd h0 hb0.1
   · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl
 
 end

@@ -298,6 +298,12 @@ with the same state in every slot. The allocator's choice of blocks is outside `
 def SkipSame (E : SkipEnv) (M : SkipModel) (J : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
   (∀ p, J p → ¬ SkipP E M p → d.get? p = d'.get? p) ∧ ∀ i < M.T, slotAbs d E i = slotAbs d' E i
 
+/-- **The job's heap**: the blocks of the full slots, which `JobSpec` keeps live and off the
+stack. -/
+noncomputable def skipHeap (E : SkipEnv) (M : SkipModel) (d : DataMem) : List (BitVec 64 × Nat) := by
+  classical
+  exact (List.range M.T).flatMap fun i ↦ if SlotFull d E i then (slotPlace d E i).blocks else []
+
 /-! ## The contract -/
 
 /-- The job: Closure1 on the environment, `rounds.len() * written` tasks. -/
@@ -311,7 +317,7 @@ def Closure1Contract [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (
     (WitFp Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) : Prop :=
   JobSpec rt S M.T tbs off (skipJob E M vt) cell (SkipInv E M WitInv WitFp Keep)
     (SkipJ E M WitFp Keep) Ready (skipEff E M (SkipJ E M WitFp Keep))
-    (SkipSame E M (SkipJ E M WitFp Keep))
+    (SkipSame E M (SkipJ E M WitFp Keep)) (skipHeap E M)
 
 /-- `parallel::WORKER_ID`'s thread-local value. -/
 def workerId : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL"
@@ -350,10 +356,11 @@ public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.c
     (hcl : ClaimOf M.T M.tasks c) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (w0 w1 : BitVec 64) :
     let J := SkipJ E M WitFp Keep
     let P := fun m ↦ ClaimPre S (skipJob E M vt) cell (SkipInv E M WitInv WitFp Keep) J Ready c m ∧
-      RtAt rt σ m.dmem ∧ TlsScratch σ M.T tbs off lines m.dmem ∧
+      HeapPre S σ M.T tbs off lines (skipHeap E M) m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ M.T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ M.T tbs off lines p
     let Q := fun m m' ↦ ∃ σ' lines', ClaimPost S (skipEff E M J) (SkipSame E M J) σ σ' M.T lines
-      lines' c m m' ∧ RtStep rt M.T tbs off σ lines σ' lines' m m'
+      lines' c m m' ∧ RtStep rt M.T tbs off σ lines σ' lines' m m' ∧
+      JobHeap σ' M.T tbs off lines' (skipHeap E M) m'.dmem
     SpecOrStop (Kraken.label! SkipClmulSkipBlockShim.entryLabel) (Shim.ShimPre k P Q w0 w1)
       (Shim.ShimPost k Q w0 w1) :=
   Shim.shim_spec hp hdk (hc c hcl σ lines) w0 w1
