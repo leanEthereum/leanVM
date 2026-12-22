@@ -188,7 +188,7 @@ theorem src_toNat (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src =
       Apart (srcBlk a p) (8 * a.be) a.blk (8 * a.be) ∧
       Mapped m0.dmem (srcBlk a p) (8 * a.be) := by
   obtain ⟨-, -, -, hm, ho, hap⟩ := src_some h hs
-  rw [Lone.offStack_iff (stack_facts h).1] at ho
+  rw [offStack_iff (stack_facts h).1] at ho
   exact ⟨ho.1, ho.2, hap, hm⟩
 
 /-- **The regions of a loop cut**: `R13`'s, then `X`'s. -/
@@ -212,9 +212,9 @@ theorem R13_apart (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64
     (h2 : x.toNat + w ≤ a.blk.toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hg := frame_geom (m0 := m0) (by omega)
-  have h48 := Lone.rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  rw [Lone.offStack_iff hS0] at hbo
+  have hg := frame_geom 680 (m0 := m0) (by omega)
+  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  rw [offStack_iff hS0] at hbo
   unfold Apart
   rcases R13_cases hr with hx | hx | hx
   · obtain ⟨-, -, -, hap⟩ := offs_ok h _ hx
@@ -236,8 +236,8 @@ theorem R13_apart_src (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVe
     (h2 : x.toNat + w ≤ (srcBlk a p).toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, hso, -, -⟩ := src_toNat h hs
-  have hg := frame_geom (m0 := m0) (by omega)
-  have h48 := Lone.rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  have hg := frame_geom 680 (m0 := m0) (by omega)
+  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   unfold Apart
   rcases hr4 with rfl | rfl
   · simp only [R13, R10, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
@@ -267,7 +267,7 @@ theorem fresh_lp (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat → B
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, -⟩ := pre_parts h
   have hnw := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 680 (m0 := m0) (by omega)
   intro r hr b n hb
   rcases hcls r b n hr hb with ⟨hbr, hro', h1, h2⟩ | ⟨hbr, hro', p, len, hs, h1, h2⟩
   · have hx : ∀ i < n, b + BitVec.ofNat 64 i =
@@ -448,7 +448,7 @@ theorem to_lp (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {X : List (Nat 
       rcases List.mem_append.mp hq with hq | hq
       · exact cellAl_ok h hR' hb'.2 q hq
       · exact hal q hq)
-    (by rw [hBbd]; exact bnds_ok h hS ((Lone.base_of hR' 4).trans rfl) ((Lone.base_of hR' 3).trans rfl))
+    (by rw [hBbd]; exact bnds_ok h hS ((base_of hR' 4).trans rfl) ((base_of hR' 3).trans rfl))
     (fun x hx => hx.elim (fun hx => (hcov x hx).imp id id) .inr) hq⟩
 
 end

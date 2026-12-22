@@ -27,7 +27,7 @@ set_option Elab.async false
 the bottom row's lanes `vs`, the top row's `us`. -/
 def mulQ (tw : Nat) (us vs : Nat → Sym) (t : Nat) : Sym :=
   mkBin .xor .W64 (mkBin .xor .W64 (mkBin .xor .W64 (loQ tw (vs t))
-      (shufLaneSym Lone.tabL (nibQ tw vs) t)) (mkBin .shl .W64 (foldQ tw (vs t)) (.lit 3)))
+      (shufLaneSym tabL (nibQ tw vs) t)) (mkBin .shl .W64 (foldQ tw (vs t)) (.lit 3)))
     (mkBin .xor .W64 (foldQ tw (vs t)) (us t))
 
 section
@@ -47,7 +47,7 @@ theorem kOf_mulQ {tw : Nat} {us vs : Nat → Sym} {t : Nat} (ht : t < 4) :
     kOf (mulQ tw us vs t) E = kOf (us t) E + K.ofLane (UInt64.ofBitVec (E.vars tw)) * kOf (vs t) E := by
   have hr := eval_red (E := E) (tw := tw) (vs := vs) ht
   have he : (mulQ tw us vs t).eval E = ((loQ tw (vs t)).eval E ^^^
-      (shufLaneSym Lone.tabL (nibQ tw vs) t).eval E ^^^ ((foldQ tw (vs t)).eval E <<< 3) ^^^
+      (shufLaneSym tabL (nibQ tw vs) t).eval E ^^^ ((foldQ tw (vs t)).eval E <<< 3) ^^^
       (foldQ tw (vs t)).eval E) ^^^ (us t).eval E := by
     simp only [mulQ, eval_mkBin, xor64]
     rw [show (Sym.lit 3).eval E = BitVec.ofNat 64 3 from rfl, shl64 _ 3 (by decide)]

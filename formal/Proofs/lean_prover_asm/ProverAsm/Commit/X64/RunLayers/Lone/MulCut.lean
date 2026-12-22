@@ -44,7 +44,7 @@ def P168 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
     g 53 = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n)) ∧
     g 54 = a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4))) ∧
     Rows a m0.dmem d.dmem j (4 * (a.n / 4)) ∧
-    ∀ i < 32, d.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
+    ∀ i < 32, d.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) =
       if i < 8 * (a.n % 4) then d.dmem.get? (g 54 + BitVec.ofNat 64 i) else some 0
 
 omit [Host] in
@@ -124,10 +124,10 @@ theorem inBlk2 [Kraken.Labels] {E : Env} {b13 b14 : BitVec 64} {n13 n14 W : Nat}
 
 /-- No byte of the block is outer memory's stack part. -/
 theorem blk_not_out (h : LonePre S a m0) (hS : 400 ≤ S) {x : BitVec 64}
-    (hx : InRange a.blk (8 * a.be) x) : ¬Out S m0 x := by
+    (hx : InRange a.blk (8 * a.be) x) : ¬Out 296 S m0 x := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
   rw [inRange_iff (blk_nw h)] at hx
   rw [out_iff hS0 hS]
@@ -164,9 +164,9 @@ theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
 
 /-- A byte of the frame's buffer at offset `72`, in numbers. -/
 theorem buf_toNat (h : LonePre S a m0) (hS : 400 ≤ S) {i : Nat} (hi : i < 224) :
-    (fBase m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase m0).toNat + 72 + i := by
+    (fBase 296 m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase 296 m0).toNat + 72 + i := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
@@ -180,7 +180,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
     (hG : G11 a m0 g) (hR : ∀ r < 13, (A.regions g)[r]? = (R13 a m0)[r]?)
     (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
-      ∀ i < n, ¬Out S m0 (b + BitVec.ofNat 64 i))
+      ∀ i < n, ¬Out 296 S m0 (b + BitVec.ofNat 64 i))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i0 : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i0)) (hBi : B.i = i0)
     (hBrs : B.rs = rs13) (hBal : B.aliases = cellAl) (hBbd : B.bounds = bnds)
@@ -200,7 +200,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (hQ : ∀ d2 : MachineData, LoneBase S a m0 d2 → G11 a m0 (gC σ [] [] (A.envAt k g st.data) d2) →
       (∀ i < 8 * a.be, d2.dmem.get? (a.blk + BitVec.ofNat 64 i) =
         st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) →
-      (∀ i < 32, d2.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
+      (∀ i < 32, d2.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) =
         if i < L then d2.dmem.get? (a.blk + BitVec.ofNat 64 o + BitVec.ofNat 64 i) else some 0) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
@@ -208,22 +208,22 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
   have hnwb := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
   have hbe := (nums a h).1
-  have h4 : (A.regions g)[4]? = some (fBase m0, 296) := by rw [hR 4 (by omega)]; rfl
-  have hE4 : E.base 4 = fBase m0 := by
+  have h4 : (A.regions g)[4]? = some (fBase 296 m0, 296) := by rw [hR 4 (by omega)]; rfl
+  have hE4 : E.base 4 = fBase 296 m0 := by
     show (((A.regions g)[4]?).map (·.1)).getD 0 = _
     rw [h4]
     rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hb1 : LoneBase S a m0 st1.data := base_step hb rfl rfl hA.wf hm (writes_of_callOk2 hok) hlim
-  have hrsp1 : rspOf st1.data = fBase m0 := by
+  have hrsp1 : rspOf st1.data = fBase 296 m0 := by
     rw [rspOf, hm.regs .rsp (.ptr 4 0) hrsp]
     show E.base 4 + BitVec.ofInt 64 0 = _
     rw [hE4]
     exact BitVec.add_zero _
-  have hrdi1 : NativeRustcX64.reg st1.data .rdi = fBase m0 + BitVec.ofNat 64 72 := by
+  have hrdi1 : NativeRustcX64.reg st1.data .rdi = fBase 296 m0 + BitVec.ofNat 64 72 := by
     rw [NativeRustcX64.reg, hm.regs .rdi (.ptr 4 72) hrdi]
     show E.base 4 + BitVec.ofInt 64 72 = _
     rw [hE4]
@@ -239,7 +239,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
   have hst : (a.blk + BitVec.ofNat 64 o).toNat =
       a.blk.toNat + o := toNat_add_ofNat _ _ (by omega)
-  have hdt : (fBase m0 + BitVec.ofNat 64 72).toNat = (fBase m0).toNat + 72 :=
+  have hdt : (fBase 296 m0 + BitVec.ofNat 64 72).toNat = (fBase 296 m0).toNat + 72 :=
     toNat_add_ofNat _ _ (by omega)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
     refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), hb1.1⟩
@@ -247,7 +247,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
     refine ⟨hs0, fun i hi => hk1 _ ?_, fun i hi => hk1 _ ?_, ?_, ?_, ?_, ?_⟩
     · rw [addr_add]
-      exact stack_mapped h (b := fBase m0) (n := 296) (by omega) (by omega) _ (by omega)
+      exact stack_mapped h (b := fBase 296 m0) (n := 296) (by omega) (by omega) _ (by omega)
     · rw [addr_add]
       exact hbm _ (by omega)
     · unfold NoWrap; omega
@@ -267,17 +267,17 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   have hR2 : B.regions g2 = R13 a m0 :=
     rs13_R hBrs ((hlow2 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow2 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG2
-  have hout : ∀ x, scratch st1.data Sm x → Out S m0 x := fun x hx =>
+  have hout : ∀ x, scratch st1.data Sm x → Out 296 S m0 x := fun x hx =>
     scratch_out h hS hrsp1 (by omega) hx
-  have hbuf : ∀ x, InRange (fBase m0 + BitVec.ofNat 64 72) (L) x →
-      (fBase m0).toNat + 72 ≤ x.toNat ∧ x.toNat < (fBase m0).toNat + 72 + L :=
+  have hbuf : ∀ x, InRange (fBase 296 m0 + BitVec.ofNat 64 72) (L) x →
+      (fBase 296 m0).toNat + 72 ≤ x.toNat ∧ x.toNat < (fBase 296 m0).toNat + 72 + L :=
     fun x hx => by rw [inRange_iff (by omega), hdt] at hx; omega
   have hb2 : LoneBase S a m0 st2.data := ⟨hdf2, (hb1.2.trans (hsa.trans hsd)).mono fun x hx =>
     hx.elim id fun hx => hx.elim (fun hx => .inr (by
       have := hbuf x hx
       rw [scratch_iff hS0]
       omega)) fun hx => .inr (scratch_call h hS hrsp1 (by omega) hx)⟩
-  have hnscr : ∀ x, x.toNat < (fBase m0).toNat + 296 → (fBase m0).toNat ≤ x.toNat →
+  have hnscr : ∀ x, x.toNat < (fBase 296 m0).toNat + 296 → (fBase 296 m0).toNat ≤ x.toNat →
       ¬scratch st1.data Sm x := fun x h1 h2 hx => by
     rw [scratch_iff (by rw [hrsp1]; omega), hrsp1] at hx
     omega
@@ -300,17 +300,17 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       (fun hx => .inr (.inl hx))),
     hQ st2.data hb2 hG2 hblk2 fun i hi => ?_⟩
   · have := hbuf x hx
-    exact ⟨(4, 72, 104), List.mem_singleton_self _, fBase m0, 296, by
+    exact ⟨(4, 72, 104), List.mem_singleton_self _, fBase 296 m0, 296, by
       show (A.regions g)[4]? = _; exact h4, by dsimp only; omega, by dsimp only; omega⟩
-  · have hb2i : (fBase m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase m0).toNat + 72 + i :=
+  · have hb2i : (fBase 296 m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase 296 m0).toNat + 72 + i :=
       buf_toNat h hS (by omega)
-    have hd2 : st2.data.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
-        d.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) :=
+    have hd2 : st2.data.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) =
+        d.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) :=
       hsd _ (hnscr _ (by omega) (by omega))
     rw [hd2]
     split
     · rename_i hi8
-      rw [show fBase m0 + BitVec.ofNat 64 (72 + i) = fBase m0 + BitVec.ofNat 64 72 + BitVec.ofNat 64 i
+      rw [show fBase 296 m0 + BitVec.ofNat 64 (72 + i) = fBase 296 m0 + BitVec.ofNat 64 72 + BitVec.ofNat 64 i
         by rw [addr_add], hby i (by simp [NativeRustcX64.bytesOf]; omega), addr_add,
         hblk2 (o + i) (by omega)]
       simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
@@ -319,8 +319,8 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       rw [addr_add, hv]
       rfl
     · rename_i hi8
-      rw [hsa (fBase m0 + BitVec.ofNat 64 (72 + i)) fun hc => by have := hbuf _ hc; omega]
-      have hz := hm.bytesAt_write (b := fBase m0) (sz := 296) h4 (o := 72 + 8 * (i / 8)) (n := 8)
+      rw [hsa (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) fun hc => by have := hbuf _ hc; omega]
+      have hz := hm.bytesAt_write (b := fBase 296 m0) (sz := 296) h4 (o := 72 + 8 * (i / 8)) (n := 8)
         (by omega) (hzw (i / 8) (by omega)) (i % 8) (by simp; omega)
       rw [addr_add, show 72 + 8 * (i / 8) + i % 8 = 72 + i by omega] at hz
       rw [hz]
@@ -350,7 +350,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 L)
     (hQ : ∀ d2 : MachineData, LoneBase S a m0 d2 → G11 a m0 (gC σ [] [] (A.envAt k g st.data) d2) →
       (∀ i < 8 * a.be, d2.dmem.get? (a.blk + BitVec.ofNat 64 i) =
-        if o ≤ i ∧ i < o + L then st1.data.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + (i - o)))
+        if o ≤ i ∧ i < o + L then st1.data.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + (i - o)))
         else st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
@@ -358,20 +358,20 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
   have hnwb := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
-  have hE4 : E.base 4 = fBase m0 := (base_of hR 4).trans rfl
+  have hE4 : E.base 4 = fBase 296 m0 := (base_of hR 4).trans rfl
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hlf := lim_frames (E := E) h hS (by show (A.regions g)[0]? = _; rw [hR]; rfl)
     (by show (A.regions g)[4]? = _; rw [hR]; rfl)
   have hb1 : LoneBase S a m0 st1.data :=
     base_step hb rfl rfl hA.wf hm (writes_of_callOk2 hok) (hlf _ hl)
-  have hrsp1 : rspOf st1.data = fBase m0 := by
+  have hrsp1 : rspOf st1.data = fBase 296 m0 := by
     rw [rspOf, hm.regs .rsp (.ptr 4 0) hrsp]
     show E.base 4 + BitVec.ofInt 64 0 = _
     rw [hE4]
     exact BitVec.add_zero _
-  have hrsi1 : NativeRustcX64.reg st1.data .rsi = fBase m0 + BitVec.ofNat 64 72 := by
+  have hrsi1 : NativeRustcX64.reg st1.data .rsi = fBase 296 m0 + BitVec.ofNat 64 72 := by
     rw [NativeRustcX64.reg, hm.regs .rsi (.ptr 4 72) hrsi]
     show E.base 4 + BitVec.ofInt 64 72 = _
     rw [hE4]
@@ -385,7 +385,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     show (len.eval E).toNat = _
     rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
   have hst : (a.blk + BitVec.ofNat 64 o).toNat = a.blk.toNat + o := toNat_add_ofNat _ _ (by omega)
-  have hdt : (fBase m0 + BitVec.ofNat 64 72).toNat = (fBase m0).toNat + 72 :=
+  have hdt : (fBase 296 m0 + BitVec.ofNat 64 72).toNat = (fBase 296 m0).toNat + 72 :=
     toNat_add_ofNat _ _ (by omega)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
     refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), hb1.1⟩
@@ -395,7 +395,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     · rw [addr_add]
       exact hbm _ (by omega)
     · rw [addr_add]
-      exact stack_mapped h (b := fBase m0) (n := 296) (by omega) (by omega) _ (by omega)
+      exact stack_mapped h (b := fBase 296 m0) (n := 296) (by omega) (by omega) _ (by omega)
     · unfold NoWrap; omega
     · unfold NoWrap; omega
     · unfold Apart; omega
@@ -414,7 +414,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   have hR2 : B.regions g2 = R13 a m0 :=
     rs13_R hBrs ((hlow2 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow2 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG2
-  have hout : ∀ x, scratch st1.data Sm x → Out S m0 x := fun x hx =>
+  have hout : ∀ x, scratch st1.data Sm x → Out 296 S m0 x := fun x hx =>
     scratch_out h hS hrsp1 (by omega) hx
   have hdst2 : ∀ x, InRange (a.blk + BitVec.ofNat 64 o) L x → InRange a.blk (8 * a.be) x :=
     fun x hx => by
@@ -448,7 +448,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       rw [addr_add, show o + (i - o) = i by omega], hby (i - o) (by simp [NativeRustcX64.bytesOf]; omega)]
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
     obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp
-      (hk1 _ (stack_mapped h (b := fBase m0) (n := 296) (by omega) (by omega) (72 + (i - o))
+      (hk1 _ (stack_mapped h (b := fBase 296 m0) (n := 296) (by omega) (by omega) (72 + (i - o))
         (by omega)))
     rw [addr_add, hv]
     rfl
@@ -466,7 +466,7 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
     (hG : G11 a m0 g) (hR : ∀ r < 13, (A.regions g)[r]? = (R13 a m0)[r]?)
     (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
-      ∀ i < n, ¬Out S m0 (b + BitVec.ofNat 64 i))
+      ∀ i < n, ¬Out 296 S m0 (b + BitVec.ofNat 64 i))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" 168))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}

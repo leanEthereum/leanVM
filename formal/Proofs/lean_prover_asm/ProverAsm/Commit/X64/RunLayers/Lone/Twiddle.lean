@@ -28,62 +28,6 @@ sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 
-/-! ## The entry's memory at a call below the frame -/
-
-omit [Host] in
-/-- Bytes off the stack and apart from the block are as at the entry. -/
-theorem agree_of (hS0 : S ≤ (rspOf m0).toNat) (hblk : a.blk.toNat + 8 * a.be ≤ 2 ^ 64)
-    {d : MachineData} (hb : LoneBase S a m0 d) {x : BitVec 64} {n : Nat} (ho : OffStackL m0 S x n)
-    (hap : Apart x n a.blk (8 * a.be)) : Agree m0.dmem d.dmem x n := by
-  rw [offStack_iff hS0] at ho
-  intro i hi
-  refine hb.2 _ fun hr => hr.elim (fun hr => not_inRange_of hblk ?_ hr) fun hr => ?_
-  · unfold Apart at hap; rw [toNat_add_ofNat _ _ (by omega)]; omega
-  · rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hr; omega
-
-omit [Host] in
-/-- Off the entry's stack is off the stack of a call from the frame's base. -/
-theorem offStack_call (hS0 : S ≤ (rspOf m0).toNat) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) {x : BitVec 64} {n : Nat} (ho : OffStackL m0 S x n) :
-    OffStackL d 24 x n := by
-  have hg := frame_geom (m0 := m0) (by omega)
-  rw [offStack_iff hS0] at ho
-  rw [offStack_iff (by rw [hd]; omega), hd]
-  omega
-
-/-- The stack of a call from the frame's base: `n` bytes below it, within the entry's `S`. -/
-theorem stackOk_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) (hk : Kept m0.dmem d.dmem) {n : Nat} (hn : n + 376 ≤ S) : StackOk d n := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hg := frame_geom (m0 := m0) (by omega)
-  refine ⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => hk _ ?_⟩
-  rw [hd]
-  have := stack_mapped h (b := fBase m0 - BitVec.ofNat 64 n) (n := n + 8)
-    (by rw [rsp_sub (by omega)]; omega) (by rw [rsp_sub (by omega)]; omega)
-  exact this i hi
-
-/-- The scratch stack of a call from the frame's base is outer memory. -/
-theorem scratch_out (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) {n : Nat} (hn : n + 376 ≤ S) {x : BitVec 64} (hx : scratch d n x) :
-    Out S m0 x := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hg := frame_geom (m0 := m0) (by omega)
-  rw [scratch_iff (by rw [hd]; omega), hd] at hx
-  rw [out_iff hS0 hS]
-  omega
-
-/-- A table of `LonePre`'s at a call from the frame's base. -/
-theorem table_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) (hk : Kept m0.dmem d.dmem) (hb : LoneBase S a m0 d)
-    {t : Label × List UInt8} (ht : t ∈ twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) :
-    TableAtL d 24 t := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  obtain ⟨-, -, -, -, -, -, htab, -⟩ := pre_parts h
-  have htap : TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) :=
-    h.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨hby, hm, ho, hal⟩ := htab t ht
-  exact ⟨BytesAt.agree hby (agree_of hS0 (blk_nw h) hb ho (htap t ht)), fun i hi => hk _ (hm i hi),
-    offStack_call hS0 hS hd ho, hal⟩
 
 /-! ## The call -/
 
@@ -106,90 +50,12 @@ theorem w11_regs : w11.S0.reg .rsp = some (.ptr 4 0) ∧ w11.S0.reg .rdi = some 
     w11.S0.reg .rdx = some (.bin .add .W64 (.var 4) (.bin .mul .W64 (.load 12 0 8) (.load 11 0 8))) :=
   ⟨rfl, rfl, rfl, rfl⟩
 
-omit [Host] in
-/-- `b + nb · sub` in a word, its value. -/
-theorem blockIdx (b nb sub : Nat) (h : sub * nb + b < 2 ^ 64) (hb : b < 2 ^ 64) (hnb : nb < 2 ^ 64)
-    (hsub : sub < 2 ^ 64) :
-    (BitVec.ofNat 64 b + BitVec.ofNat 64 nb * BitVec.ofNat 64 sub).toNat = sub * nb + b := by
-  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt hnb, Nat.mod_eq_of_lt hsub, Nat.mul_comm nb sub,
-    Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-  omega
-
-/-- A captured word read at a cut with the regions `R13`. -/
-theorem load13 (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : MachineData}
-    {ret : BitVec 64} (hR : B.regions g = R13 a m0) (hb : LoneBase S a m0 d) {r o : Nat}
-    {x : BitVec 64 × Nat} (hx : x ∈ offs a) (hr : (R13 a m0)[r]? = some x) (ho : o + 8 ≤ x.2)
-    {v : BitVec 64} (hv : (x.1 + BitVec.ofNat 64 o, v) ∈ a.cells) :
-    (Sym.load r o 8).eval (B.env g d ret) = v := by
-  show (B.env g d ret).load r o 8 = v
-  rw [load_eq, base_of hR, hr]
-  exact ofNat_word (cell_word h hb hx ho hv)
-
-/-- The regions `R13`: off the stack, the pushes' frame or the frame. -/
-theorem R13_cases {r : Nat} {x : BitVec 64 × Nat} (h : (R13 a m0)[r]? = some x) :
-    x ∈ offs a ∨ x = (rspOf m0 - BitVec.ofNat 64 48, 56) ∨ x = (fBase m0, 296) := by
-  simp only [R13, R10, List.cons_append, List.nil_append] at h
-  match r, h with
-  | 0, h => cases h; exact .inr (.inl rfl)
-  | 4, h => cases h; exact .inr (.inr rfl)
-  | 1, h | 2, h | 3, h | 5, h | 6, h | 7, h | 8, h | 9, h | 10, h | 11, h | 12, h =>
-    cases h; exact .inl (by simp [offs])
-
-/-- No byte of `R13`'s regions is below the frame's base on the stack. -/
-theorem R13_above (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
-    (hr : (R13 a m0)[r]? = some (b, n)) {i : Nat} (hi : i < n) {x : BitVec 64}
-    (hx : x = b + BitVec.ofNat 64 i) (hlo : (rspOf m0).toNat - S ≤ x.toNat)
-    (hhi : x.toNat < (fBase m0).toNat) : False := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hg := frame_geom (m0 := m0) (by omega)
-  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  subst hx
-  rcases R13_cases hr with hx | hx | hx
-  · obtain ⟨hnw, -, hs, -⟩ := offs_ok h _ hx
-    dsimp only at hnw hs
-    rw [toNat_add_ofNat _ _ (by omega)] at hlo hhi
-    omega
-  · cases hx
-    rw [toNat_add_ofNat _ _ (by rw [h48]; omega), h48] at hhi
-    omega
-  · cases hx
-    rw [toNat_add_ofNat _ _ (by omega)] at hhi
-    omega
-
-/-- The scratch stack of a call from the frame's base is the entry's. -/
-theorem scratch_call (h : LonePre S a m0) (hS : 400 ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase m0) {n : Nat} (hn : n + 376 ≤ S) {x : BitVec 64} (hx : scratch d n x) :
-    scratch m0 S x := by
-  obtain ⟨hS0, hS1⟩ := stack_facts h
-  have hg := frame_geom (m0 := m0) (by omega)
-  rw [scratch_iff (by rw [hd]; omega), hd] at hx
-  rw [scratch_iff hS0]
-  omega
-
-omit [Host] in
-/-- The ghosts after a call whose result is RAX in ghost `j`: the others as they were. -/
-theorem gC_ne [Kraken.Labels] {env : Env} {d : MachineData} {j i : Nat} (hij : i ≠ j) :
-    gC [] [(.rax, j)] [] env d i = env.vars i := by
-  have : [(Reg64.rax, j)].find? (fun q => q.2 == i) = none := by
-    simp only [List.find?_cons, List.find?_nil]
-    rw [show (j == i) = false from by simpa using Ne.symm hij]
-  unfold gC
-  rw [this]
-  rfl
-
-omit [Host] in
-theorem gC_res [Kraken.Labels] {env : Env} {d : MachineData} {j : Nat} :
-    gC [] [(.rax, j)] [] env d j = d.regs.get64 .rax := by
-  unfold gC
-  simp
-
 set_option maxHeartbeats 1000000 in
 /-- **The call to `twiddle`**, from `c11` to `c22`. -/
 theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) (hS : 400 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c11 (P11 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c22 (P22 S a m0) g st)
+    (hA : At2 k m0 48 (Out 296 S m0) NoH c11 (P11 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 296 S m0) NoH c22 (P22 S a m0) g st)
       st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, hrsi, -, -, -, -, -⟩ := pre_parts h
@@ -198,7 +64,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hR := rs13_R (B := c11.toCut) rfl h17 h5 hG
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let E := c11.envAt k g st.data
@@ -207,14 +73,14 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
     fun x hx => .inr (scr_of_inLim h hS (by rw [show E.regions = _ from hR]; rfl)
       (.inl (by rw [show E.regions = _ from hR]; rfl)) (by decide) hx)
   obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := w11_regs
-  have hrsp : rspOf st1.data = fBase m0 := by
+  have hrsp : rspOf st1.data = fBase 296 m0 := by
     rw [rspOf, hm.regs _ _ rrsp]
     show E.base 4 + BitVec.ofInt 64 0 = _
-    have : E.base 4 = fBase m0 := (base_of hR 4).trans rfl
+    have : E.base 4 = fBase 296 m0 := (base_of hR 4).trans rfl
     rw [this, show (0 : Int) = ((0 : Nat) : Int) from rfl, BitVec.ofInt_natCast, BitVec.add_zero]
   have ld : ∀ {r o : Nat} {x : BitVec 64 × Nat}, x ∈ offs a → (R13 a m0)[r]? = some x → o + 8 ≤ x.2 →
       ∀ {v : BitVec 64}, (x.1 + BitVec.ofNat 64 o, v) ∈ a.cells → (Sym.load r o 8).eval E = v :=
-    fun hx hr ho _ hv => load13 h hR hb0 hx hr ho hv
+    fun hx hr ho _ hv => load_cell h hR hb0 hx hr ho hv
   have hsrc0 : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x => by simp
   have vrdi : NativeRustcX64.reg st1.data .rdi = a.self := by
     rw [NativeRustcX64.reg, hm.regs _ _ rrdi]
@@ -273,9 +139,9 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
     (fun x hx => hx.elim (fun hx => .inl (covered_all (gC_gok _ _ _ _ _) c11c hx)) fun hx => hx.elim),
     ⟨hb2, hG2⟩, gC_res.trans hrax⟩
   · have hr' : (R13 a m0)[r]? = some (b, n) := by rw [← hR]; exact hr
-    have hg := frame_geom (m0 := m0) (by omega)
+    have hg := frame_geom 296 (m0 := m0) (by omega)
     rw [scratch_iff (by rw [hrsp]; omega), hrsp] at hx
-    exact R13_above h hS hr' hi rfl (by omega) hx.2
+    exact above h hS (R13_cases hr') hi rfl (by omega) hx.2
   · intro q hq
     simp only [c22, cellAl, cellAl11, List.mem_cons, List.not_mem_nil, or_false,
       List.cons_append, List.nil_append] at hq

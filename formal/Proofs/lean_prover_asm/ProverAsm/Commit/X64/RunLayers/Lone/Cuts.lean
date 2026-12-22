@@ -7,6 +7,8 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure4
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure4
+public import ProverAsm.Commit.X64.RunLayers.Cuts
+public meta import ProverAsm.Commit.X64.RunLayers.Cuts
 
 /-!
 # `run_layers`' lone-layer closure: its cuts and walks
@@ -43,23 +45,14 @@ set_option Elab.async false
 
 @[expose] public section
 
-def labs : List (Label × Nat) := [(gotLabel "memcpy", 8), (".LCPI637_0", 32)]
-def labR : List (Label × Nat) := [(gotLabel "memcpy", 2), (".LCPI637_0", 3)]
-def w0 : Nat := 0x6c77415a362d1b00
-def w1 : Nat := 0xc3d8eef59982b4af
-def tabW : List Write := [⟨3, 0, 8, .lit w0⟩, ⟨3, 8, 8, .lit w1⟩,
-  ⟨3, 16, 8, .lit w0⟩, ⟨3, 24, 8, .lit w1⟩]
-def gotW : List Write := [⟨2, 0, 8, .label "memcpy"⟩]
+def labR : List (Label × Nat) := labROf ".LCPI637_0"
 
-def bnds : List (Sym × Nat) :=
-  [alignFactAt 4 8 32, alignFactAt 4 72 32, alignFactAt 4 168 32, alignFactAt 4 200 32,
-    alignFactAt 4 232 32, alignFact 3 32]
+/-- The frame's 32-byte slots the code reads and writes with `vmovdqa`. -/
+def slots : List Nat := [8, 72, 168, 200, 232]
 
-def entry : Cut2 := Cut2.entry 48 [(5, 72)] labs (gotW ++ tabW) 0 [1, 2, 3]
+def bnds : List (Sym × Nat) := bndsOf slots
 
-def pushW : List Write :=
-  [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
-    ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
+abbrev entry : Cut2 := entryOf ".LCPI637_0"
 
 def rs11 : List (Nat × Nat) :=
   [(17, 56), (5, 72), (18, 8), (19, 32), (20, 296), (21, 8), (22, 16), (25, 8), (26, 16), (27, 8),
@@ -109,8 +102,6 @@ def c22 : Cut2 where
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
   ret := 45
-
-def tabL : List Sym := [.lit w0, .lit w1, .lit w0, .lit w1]
 
 /-- The mul path's frame words (region 4 = frame offset + 8). -/
 def mulW : List Write :=

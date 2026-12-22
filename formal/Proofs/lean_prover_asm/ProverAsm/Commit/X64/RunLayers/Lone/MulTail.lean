@@ -91,7 +91,7 @@ def P180 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
     g 55 = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + 4 * (a.n / 4))) ∧
     Rows a m0.dmem d.dmem j (4 * (a.n / 4)) ∧
     (∀ t < a.n % 4, g (56 + t) = BitVec.ofNat 64 (wordOf d.dmem (g 54 + BitVec.ofNat 64 (8 * t)) 8)) ∧
-    ∀ i < 8 * (a.n % 4), d.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
+    ∀ i < 8 * (a.n % 4), d.dmem.get? (fBase 296 m0 + BitVec.ofNat 64 (72 + i)) =
       d.dmem.get? (g 55 + BitVec.ofNat 64 i)
 
 omit [Host] in
@@ -161,7 +161,7 @@ theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       (hl2 54 (by omega)).trans h54]
     congr 1
     refine wordOf_shift fun u hu => ?_
-    rw [show E.base 4 = fBase m0 from (base_of hR 4).trans rfl, addr_add,
+    rw [show E.base 4 = fBase 296 m0 from (base_of hR 4).trans rfl, addr_add,
       show 72 + 8 * t + u = 72 + (8 * t + u) by omega, show E.mem0 = st.data.dmem from rfl,
       hbuf (8 * t + u) (by omega), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), h54, addr_add,
       addr_add, addr_add, hblk2 (8 * (j * a.n + 4 * (a.n / 4)) + (8 * t + u)) (by omega),
@@ -219,14 +219,14 @@ theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
   rw [offStack_iff hS0] at hbo
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   have hjt := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
   rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm a.half a.n] at hjt
   have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
   let E := c180.envAt k g st.data
-  have h4 : E.regions[4]? = some (fBase m0, 296) := by
+  have h4 : E.regions[4]? = some (fBase 296 m0, 296) := by
     show (c180.regions g)[4]? = _; rw [hR]; rfl
-  have hE4 : E.base 4 = fBase m0 := Env.base_eq h4
+  have hE4 : E.base 4 = fBase 296 m0 := Env.base_eq h4
   have hl : ∀ i < 60, gOf σ180_203 E i = g i := fun i hi => gOf_below hi (by decide)
   have htwK : K.ofLane (UInt64.ofBitVec (E.vars 29)) = a.tw := by
     rw [show E.vars 29 = g 29 from rfl, hmul.1]
@@ -277,7 +277,7 @@ theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     refine wordOf_shift fun u hu => ?_
     rw [addr_add a.blk, addr_add a.blk,
       hblk2 (8 * (j * a.n + 4 * (a.n / 4)) + 8 * t + u) (by omega),
-      ite_eq_left ⟨by omega, by omega⟩, addr_add (fBase m0)]
+      ite_eq_left ⟨by omega, by omega⟩, addr_add (fBase 296 m0)]
     congr 3
     omega
   · rw [(g60 (by omega)).1, eval_tailTopS (by omega),
@@ -312,12 +312,12 @@ theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
   rw [offStack_iff hS0] at hbo
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   have hjt := Nat.mul_le_mul_right a.n (show a.half + j + 1 ≤ 2 * a.half by omega)
   rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hjt
   have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
   let E := c203.envAt k g st.data
-  have h4 : E.regions[4]? = some (fBase m0, 296) := by
+  have h4 : E.regions[4]? = some (fBase 296 m0, 296) := by
     show (c203.regions g)[4]? = _; rw [hR]; rfl
   obtain ⟨hrs, hrd, hrsi, hrdx⟩ := r203_211
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w203 ⟨rfl, trivial⟩ ?_
@@ -368,7 +368,7 @@ theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
         refine wordOf_shift fun u hu => ?_
         rw [addr_add a.blk, addr_add a.blk,
           hblk2 (8 * ((a.half + j) * a.n + 4 * (a.n / 4)) + 8 * (l - 4 * (a.n / 4)) + u) (by omega),
-          ite_eq_left ⟨by omega, by omega⟩, addr_add (fBase m0)]
+          ite_eq_left ⟨by omega, by omega⟩, addr_add (fBase 296 m0)]
         congr 3
         omega)]
     show K.ofLane (UInt64.ofBitVec (BinOp.apply .xor .W64 (g _) (g _))) = _

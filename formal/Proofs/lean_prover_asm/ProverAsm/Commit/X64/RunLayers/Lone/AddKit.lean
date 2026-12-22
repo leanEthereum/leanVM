@@ -217,7 +217,7 @@ theorem R13_apart (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64
     (h2 : x.toNat + w ≤ a.blk.toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   rw [offStack_iff hS0] at hbo
   unfold Apart

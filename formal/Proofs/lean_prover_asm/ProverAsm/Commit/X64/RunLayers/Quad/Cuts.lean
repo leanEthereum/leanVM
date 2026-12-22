@@ -7,6 +7,8 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure3
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure3
+public import ProverAsm.Commit.X64.RunLayers.Cuts
+public meta import ProverAsm.Commit.X64.RunLayers.Cuts
 
 /-!
 # `run_layers`' radix-4 closure: its cuts
@@ -41,28 +43,14 @@ set_option Elab.async false
 
 @[expose] public section
 
-def labs : List (Label × Nat) := [(gotLabel "memcpy", 8), (".LCPI636_0", 32)]
-def labR : List (Label × Nat) := [(gotLabel "memcpy", 2), (".LCPI636_0", 3)]
-def w0 : Nat := 0x6c77415a362d1b00
-def w1 : Nat := 0xc3d8eef59982b4af
-def tabW : List Write := [⟨3, 0, 8, .lit w0⟩, ⟨3, 8, 8, .lit w1⟩,
-  ⟨3, 16, 8, .lit w0⟩, ⟨3, 24, 8, .lit w1⟩]
-def gotW : List Write := [⟨2, 0, 8, .label "memcpy"⟩]
-/-- The shuffle table's lanes. -/
-def tabL : List Sym := [.lit w0, .lit w1, .lit w0, .lit w1]
+def labR : List (Label × Nat) := labROf ".LCPI636_0"
 
-/-- The frame's 32-byte slots the code reads and writes with `vmovdqa`, and the table. -/
-def bnds : List (Sym × Nat) :=
-  [alignFactAt 4 8 32, alignFactAt 4 40 32, alignFactAt 4 136 32, alignFactAt 4 168 32,
-    alignFactAt 4 200 32, alignFactAt 4 264 32, alignFactAt 4 328 32, alignFactAt 4 360 32,
-    alignFactAt 4 392 32, alignFactAt 4 424 32, alignFactAt 4 488 32, alignFactAt 4 520 32,
-    alignFact 3 32]
+/-- The frame's 32-byte slots the code reads and writes with `vmovdqa`. -/
+def slots : List Nat := [8, 40, 136, 168, 200, 264, 328, 360, 392, 424, 488, 520]
 
-def entry : Cut2 := Cut2.entry 48 [(5, 72)] labs (gotW ++ tabW) 0 [1, 2, 3]
+def bnds : List (Sym × Nat) := bndsOf slots
 
-def pushW : List Write :=
-  [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
-    ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
+abbrev entry : Cut2 := entryOf ".LCPI636_0"
 
 def rs11 : List (Nat × Nat) :=
   [(17, 56), (5, 72), (18, 8), (19, 32), (20, 680), (21, 8), (22, 16), (25, 8), (26, 16), (27, 8),
