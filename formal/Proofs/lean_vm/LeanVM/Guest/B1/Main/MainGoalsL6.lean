@@ -27,9 +27,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The children's proofs' loop
 
-`main_loop7` at child `c` (`xc = g^c`) reads child `c`'s statement's digest back from `child_pi·c²`, where
-`main_loop6` stored it, checks its proof (`verify_sub`, the fresh claim at `child_fresh·c^24`), then calls itself
-on `xc·g` while `xc·g ≠ g^nk`.
+`main_loop7` at child `c` (`xc = g^c`) reads child `c`'s statement's digest back from `child_pi·c²`, where `main_loop6` stored it, checks its proof (`verify_sub`, the fresh claim at `child_fresh·c^24`), then calls itself on `xc·g` while `xc·g ≠ g^nk`.
 
 * `l6Pre`, `l6Tail`, `l6_body`: its body; `l6σ`: its honest valuation; `l6CallList`, `l6_calls`: its calls;
 * `L6From`: its trees from child `c`, `verify_sub`'s satisfying `Pvs c`;
@@ -83,22 +81,19 @@ def l6TailArgs : List V :=
 def l6Tail : Stmt := .callIf (.n (val% «main_loop7» "s3#2")) fn_idx% «main_loop7» l6TailArgs
 
 kernel_rfl l6_body :
-    Fn.body (coreProgram.getD idx% «main_loop7» default) = l6Pre ++ [l6Tail, .ret []]
+    Fn.body fn% «main_loop7» = l6Pre ++ [l6Tail, .ret []]
 
-theorem l6_params : (coreProgram.getD idx% «main_loop7» default).params = (List.range 7).map V.n := by
+theorem l6_params : (fn% «main_loop7»).params = (List.range 7).map V.n := by
   decide +kernel
 
 theorem l6Pre_straight : (l6Pre ++ [l6Tail]).all Main.Stmt.straight = true := by decide
 
-theorem find_l6 : coreProgram.find? fn_idx% «main_loop7» = some (coreProgram.getD idx% «main_loop7» default) :=
-  l6_idx
-
 theorem l6_loop : coreProgram.loop fn_idx% «main_loop7» = true := by
-  rw [Program.loop_of_find? find_l6, Fn.loop, l6_body, Program.id_of_find? find_l6]
+  rw [Program.loop_of_find? l6_idx, Fn.loop, l6_body, Program.id_of_find? l6_idx]
   simp [l6Tail]
 
 theorem l6_walk (σ : Val) :
-    walk σ (coreProgram.getD idx% «main_loop7» default).body =
+    walk σ (fn% «main_loop7»).body =
       .ret ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) [] := by
   have h := Main.walk_straight σ [] (l6Pre ++ [l6Tail]) l6Pre_straight
   rw [l6_body]
@@ -276,14 +271,14 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
         .n (val% «main_loop7» "s1#9")], [], true⟩] ++
       [⟨fn_idx% «main_loop7», l6TailArgs, [], decide (c + 1 ≠ nk)⟩] := by
     rw [← h59]; exact l6_calls σ
-  have hparams : (coreProgram.getD idx% «main_loop7» default).params.map σ = args := by
+  have hparams : (fn% «main_loop7»).params.map σ = args := by
     rw [l6_params]; rfl
   have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := [Pv rd])
     (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
     (Dk := fun i => (fun _ => False) i ∨ B1.outRegion ks [o1] i)
-    coreProgram_wf find_l6 l6_loop hparams hw' rfl (l6_holds hq0 hq1) hcalls
+    coreProgram_wf l6_idx l6_loop hparams hw' rfl (l6_holds hq0 hq1) hcalls
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
       by_cases hlast : c + 1 = nk
@@ -365,7 +360,7 @@ theorem mainGoalL6TBR {Bv : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeSt
       ((hm fs fp iv s w).l6Args 1) (Returns []) (fun rd => L6From (Pvs rd) w.children.length 0) (l6B fs Bv w) := by
   intro hnc
   have hnc32 := hl.children_le
-  have h := l6_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 4)
+  have h := l6_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 6)
     (nk := w.children.length) (p := fun c => (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2)
     (Pvs := Pvs) (by omega)
     (fun c hc rd hm => by
