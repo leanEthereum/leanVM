@@ -232,8 +232,10 @@ three `Leaves`, tree
 depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); the
 vtables of the jobs it and its callees publish (`gkrVtables`, `fillEqVtables`); no
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the runtime's or the pool's
-(`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. When the push and
-pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
+(`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. The pool's memory and the statics a
+dispatch reads are safe from the call's other writes, the arguments and the constants among them (`SharedApart`), and
+the bytes of `TOPOLOGY` and `POOL` that a dispatch reads (20 and 12) do not wrap around.
+When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
@@ -244,7 +246,9 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared) ∧
-    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
+    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m) ∧
+    SharedApart σ S pool wp T cell sc (a.regions m ++ tableRegions productsRodata) m ∧
+    NoWrap (addrOf topologyLabel) 20 ∧ NoWrap (addrOf poolLabel) 12
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
