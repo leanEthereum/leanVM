@@ -18,7 +18,9 @@ The walk of the copy follows the original's path by path (`walk_rel`): the step 
 directive is the original's with its target renamed (`stepD_relabel`), and the step of another is
 the original's. A jump whose target the copy does not rename stops the same way in both walks: the
 jump table lists only renamed jumps (`JtDirect`), so the copy's walk leaves the function there, as
-the original's does.
+the original's does. The code has no jump through a value (`noJmpVal`, which the kernel decides on
+the code): the walk forks such a jump over the labels of a jump table in the code (`jmpFork`), which
+the copy renames.
 -/
 
 namespace NativeRustcX64.Sym
@@ -74,9 +76,18 @@ def noOut (lv : List Leaf) : Bool :=
     | .out _ => false
     | _ => true
 
-/-- A jump table that lists only direct jumps of `code`. -/
+/-- A `jmp` through a value: a register or memory target (`stepJmpVal`'s jumps). -/
+def jmpVal : Directive → Bool
+  | .instr (.regular .W64 _ (.jmp (.rel _))) => false
+  | .instr (.regular .W64 _ (.jmp _)) => true
+  | _ => false
+
+/-- No jump through a value in `code`. -/
+def noJmpVal (code : List Directive) : Bool := code.all fun d => !jmpVal d
+
+/-- A jump table that lists only direct jumps of `code`, a code with no jump through a value. -/
 def JtDirect (code : List Directive) (jt : List (Nat × Nat)) : Prop :=
-  ∀ i j, jt.lookup i = some j → ((code[i]?).bind directTarget).isSome
+  (∀ i j, jt.lookup i = some j → ((code[i]?).bind directTarget).isSome) ∧ noJmpVal code = true
 
 /-- The step of the walk at directive `i`, `d`, from the result `x` of `stepD d S` (`walk`'s body,
 `walk_succ`). -/
@@ -85,11 +96,11 @@ def walkStep (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat)
     (cs : List (SBool × Bool)) (i : Nat) (d : Directive) (ds : List Directive) (S : SState) :
     Option (SState × Exit) → Option (List Leaf)
   | some (S', .fall) => goOn cuts rec cs (i + 1) ds S'
-  | some (S', .jump l) => goTo code jt cuts rec cs i l S'
-  | some (S', .cond (.lit true) l) => goTo code jt cuts rec cs i l S'
+  | some (S', .jump l) => goTo code jt cuts rec cs i ds l S'
+  | some (S', .cond (.lit true) l) => goTo code jt cuts rec cs i ds l S'
   | some (S', .cond (.lit false) _) => goOn cuts rec cs (i + 1) ds S'
   | some (S', .cond c l) => do
-    let a ← goTo code jt cuts rec ((c, true) :: cs) i l S'
+    let a ← goTo code jt cuts rec ((c, true) :: cs) i ds l S'
     let b ← goOn cuts rec ((c, false) :: cs) (i + 1) ds S'
     some (a ++ b)
   | some (S', .call l) => some [⟨cs, S', .call l (i + 1)⟩]
@@ -105,7 +116,7 @@ def walkStep (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat)
     | some (S', t) => some [⟨cs, S', .callAt t (i + 1)⟩]
     | none =>
       match stepJmpVal d S with
-      | some t => some [⟨cs, S, .jmpAt t⟩]
+      | some t => jmpFork code cuts rec t S cs (jtCands S t)
       | none => some [⟨cs, S, .stuck i⟩]
 
 end
@@ -224,6 +235,17 @@ theorem stepD_relabel {d : Directive} (hd : (∃ l, d = .label l) ∨ (directTar
     · cases hd
   · cases hd
 
+/-- Only a jump through a value has a target value. -/
+theorem stepJmpVal_none {d : Directive} (h : jmpVal d = false) (S : SState) : stepJmpVal d S = none := by
+  unfold stepJmpVal
+  split
+  · rename_i t
+    cases t with
+    | rel => rfl
+    | reg => simp [jmpVal] at h
+    | mem => simp [jmpVal] at h
+  · rfl
+
 /-- The other steps of the walk are the original's. -/
 theorem steps_relabel (d : Directive) (S : SState) :
     stepCmpxchg (relabel ρ d) S = stepCmpxchg d S ∧ stepCallVal (relabel ρ d) S = stepCallVal d S ∧
@@ -255,9 +277,10 @@ theorem goOn_rel {rec rec'} (hrec : RecRel ρ code rec rec') {cs : List (SBool �
 /-- A jump to `l` in the original, to `l'` in the copy: the renamed target, or the same one where
 the jump table has no entry. -/
 theorem goTo_rel {rec rec'} (hrec : RecRel ρ code rec rec') {cs : List (SBool × Bool)} {i : Nat}
+    {ds : List Directive} (hds : code.drop (i + 1) = ds)
     {l l' : Label} {S : SState} (hl : l' = ρ l ∨ (l' = l ∧ jt.lookup i = none)) :
-    OptRel ρ (goTo code jt cuts rec cs i l S)
-      (goTo (code.map (relabel ρ)) jt cuts rec' cs i l' S) := by
+    OptRel ρ (goTo code jt cuts rec cs i ds l S)
+      (goTo (code.map (relabel ρ)) jt cuts rec' cs i (ds.map (relabel ρ)) l' S) := by
   unfold goTo
   cases hj : jt.lookup i with
   | none =>
@@ -269,22 +292,26 @@ theorem goTo_rel {rec rec'} (hrec : RecRel ρ code rec rec') {cs : List (SBool �
     obtain rfl : l' = ρ l := hl.resolve_right fun h => by rw [h.2] at hj; cases hj
     intro lv h
     simp only at h ⊢
-    rw [List.getElem?_map]
-    cases hd : code[j]? with
-    | none => simp [hd] at h
-    | some d =>
-      rw [hd] at h
-      simp only [Option.map_some]
-      split at h
-      · rename_i l'' hl''
-        cases hl''
-        split at h
-        · subst_vars
-          dsimp only [relabel]
-          simp only [↓reduceIte, ← List.map_drop]
-          exact goOn_rel hrec rfl lv h
-        · cases h
-      · cases h
+    have hx : (if i + 1 ≤ j then dropN (j - (i + 1)) (ds.map (relabel ρ)) else dropN j (code.map (relabel ρ))) =
+        (if i + 1 ≤ j then dropN (j - (i + 1)) ds else dropN j code).map (relabel ρ) := by
+      split <;> simp only [dropN_eq, ← List.map_drop]
+    have hdj : code.drop j = (if i + 1 ≤ j then dropN (j - (i + 1)) ds else dropN j code) := by
+      split
+      · rw [dropN_eq, ← hds, List.drop_drop]
+        congr 1
+        omega
+      · rw [dropN_eq]
+    rw [hx]
+    generalize (if i + 1 ≤ j then dropN (j - (i + 1)) ds else dropN j code) = x at h hdj ⊢
+    rcases x with _ | ⟨_ | l'', rest⟩ <;> try cases h
+    dsimp only at h ⊢
+    split at h
+    · rename_i hll
+      subst hll
+      have g := goOn_rel (cuts := cuts) hrec hdj (cs := cs) (S := S)
+      simp only [List.map_cons, relabel, ↓reduceIte] at g ⊢
+      exact g lv h
+    · cases h
 
 theorem Exit.relabel_id (e : Exit) : e.relabel id = e := by cases e <;> rfl
 
@@ -301,29 +328,29 @@ original's. -/
 theorem walkStep_rel {rec rec'} (hrec : RecRel ρ code rec rec') {cs : List (SBool × Bool)} {i : Nat}
     {d d' : Directive} {ds : List Directive} {S : SState} (hds : code.drop (i + 1) = ds)
     (hx : stepCmpxchg d' S = stepCmpxchg d S) (hc : stepCallVal d' S = stepCallVal d S)
-    (hj : stepJmpVal d' S = stepJmpVal d S) {g : Label → Label}
+    (hj : stepJmpVal d' S = stepJmpVal d S) (hnj : stepJmpVal d S = none) {g : Label → Label}
     (hg : ∀ l, g l = ρ l ∨ (g l = l ∧ jt.lookup i = none)) {x x' : Option (SState × Exit)}
     (hxx : x' = x.map fun p => (p.1, p.2.relabel g)) :
     OptRel ρ (walkStep code jt cuts rec cs i d ds S x)
       (walkStep (code.map (relabel ρ)) jt cuts rec' cs i d' (ds.map (relabel ρ)) S x') := by
   subst hxx
   rcases x with _ | ⟨S', e⟩
-  · simp only [Option.map_none, walkStep, hx, hc, hj]
+  · simp only [Option.map_none, walkStep, hx, hc, hj, hnj]
     split
     · exact OptRel.append (goOn_rel hrec hds) (goOn_rel hrec hds)
     · split
       · exact OptRel.single (.inl rfl)
-      · split <;> exact OptRel.single (.inl rfl)
+      · exact OptRel.single (.inl rfl)
   · cases e with
     | fall => exact goOn_rel hrec hds
-    | jump l => exact goTo_rel hrec (hg l)
+    | jump l => exact goTo_rel hrec hds (hg l)
     | cond c l =>
       cases c
       case lit b =>
         cases b
         · exact goOn_rel hrec hds
-        · exact goTo_rel hrec (hg l)
-      all_goals exact OptRel.append (goTo_rel hrec (hg l)) (goOn_rel hrec hds)
+        · exact goTo_rel hrec hds (hg l)
+      all_goals exact OptRel.append (goTo_rel hrec hds (hg l)) (goOn_rel hrec hds)
     | call l => exact OptRel.single (.inl rfl)
     | ret a => exact OptRel.single (.inl rfl)
 
@@ -344,15 +371,18 @@ theorem walk_rel (hjt : JtDirect code jt) :
         rw [← List.drop_drop, hds]; rfl
       rw [List.map_cons, walk_succ, walk_succ]
       obtain ⟨hx, hc, hj⟩ := steps_relabel (ρ := ρ) d S
+      have hnj : stepJmpVal d S = none := stepJmpVal_none (by
+        have := List.all_eq_true.mp hjt.2 d (List.mem_of_getElem? hci)
+        simpa using this) S
       rcases relabel_cases (ρ := ρ) d with hk | hk | ⟨hrd, hnd⟩
-      · exact walkStep_rel ih hds' hx hc hj (fun l => .inl rfl) (stepD_relabel (.inl hk) S)
-      · exact walkStep_rel ih hds' hx hc hj (fun l => .inl rfl) (stepD_relabel (.inr hk) S)
+      · exact walkStep_rel ih hds' hx hc hj hnj (fun l => .inl rfl) (stepD_relabel (.inl hk) S)
+      · exact walkStep_rel ih hds' hx hc hj hnj (fun l => .inl rfl) (stepD_relabel (.inr hk) S)
       · have hlk : jt.lookup i = none := by
           cases h : jt.lookup i with
           | none => rfl
-          | some j => have := hjt i j h; rw [hci] at this; simp [hnd] at this
+          | some j => have := hjt.1 i j h; rw [hci] at this; simp [hnd] at this
         rw [hrd]
-        exact walkStep_rel (g := id) ih hds' rfl rfl rfl (fun l => .inr ⟨rfl, hlk⟩)
+        exact walkStep_rel (g := id) ih hds' rfl rfl rfl hnj (fun l => .inr ⟨rfl, hlk⟩)
           (by cases stepD d S <;> simp [Exit.relabel_id])
 
 /-- **A walk of the copy**: a walk of `code` whose leaves do not leave the function, with a jump
@@ -360,13 +390,16 @@ table of its direct jumps, has the same leaves on `code.map (relabel ρ)`. -/
 theorem run_relabel (hjt : JtDirect code jt) {i : Nat} {S : SState} {lv : List Leaf}
     (h : run code jt cuts i S = some lv) (hno : noOut lv = true) :
     run (code.map (relabel ρ)) jt cuts i S = some lv := by
+  unfold run at h
+  rw [dropN_eq] at h
   obtain ⟨lv', h', hr⟩ := walk_rel (ρ := ρ) (cuts := cuts) hjt 100000 [] i _ S rfl lv h
   unfold run
-  rw [← List.map_drop, h', hr.eq_of_noOut hno]
+  rw [dropN_eq, ← List.map_drop, h', hr.eq_of_noOut hno]
 
 /-- `jumpTable` lists only direct jumps. -/
-theorem jtDirect_jumpTable (code : List Directive) : JtDirect code (jumpTable code) := by
-  intro i j h
+theorem jtDirect_jumpTable (code : List Directive) (hnj : noJmpVal code = true) :
+    JtDirect code (jumpTable code) := by
+  refine ⟨fun i j h ↦ ?_, hnj⟩
   obtain ⟨⟨d, i'⟩, hm, hf⟩ := List.mem_filterMap.mp (mem_of_lookup h)
   rw [List.mem_zipIdx_iff_getElem?] at hm
   simp only at hm hf
