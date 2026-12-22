@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.BitNF
 public import ProverAsm.Witness.X64.Lanes.Template
+public import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.Walk
 public import Elf.X64.Sym.Cfg.Frame
 
@@ -124,16 +125,6 @@ theorem regions_stage_zero (m : MachineData) :
 
 theorem regions_stage_succ (m : MachineData) (r : Nat) :
     (stageEnv m).regions[r + 1]? = constRegions[r]? := rfl
-
-/-- An alignment fact from the base's alignment. -/
-theorem align_bound {env : Env} {r k : Nat} (hk : k ≤ 64) (h : (env.base r).toNat % 2 ^ k = 0) :
-    ((alignFact r (2 ^ k)).1.eval env).toNat < (alignFact r (2 ^ k)).2 := by
-  simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat,
-    BitVec.toNat_and, BitVec.toNat_ofNat]
-  have hp : 2 ^ k - 1 < 2 ^ 64 := by
-    have := Nat.pow_le_pow_right (show 0 < 2 by decide) hk; omega
-  rw [Nat.mod_eq_of_lt hp, Nat.and_two_pow_sub_one_eq_mod]
-  simpa [BitVec.ofInt, Int.toNat] using h
 
 /-- **The template's environment is well formed.** -/
 theorem stage_wf {m : MachineData} {rc : Int} {di : Nat} (h : StageOk m rc di) : (stageEnv m).WFRo where
