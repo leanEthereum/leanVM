@@ -6,9 +6,9 @@ public import ProverAsm.FieldLanes64.SeqX4
 # An inlined `F192::mul_base` of the pinned assembly, on Kraken's semantics
 
 `mulBaseProg`, `F192::mul_base` (`x86_64::mul_base_unreduced`, then `x86_64::reduce`) inlined in
-`lean_vm_core::leaf::push_terms`, block `.LBB349_3`, run by Kraken's `Directives.interp` from any
+`lean_vm_core::leaf::push_terms`, block `.LBB383_3`, run by Kraken's `Directives.interp` from any
 state: the `F192` factor loaded from `(%r15)` (`[c0, c1]`) and `16(%r15)` (`c2`), the `F64`
-factor from `24(%rdi)`, `G_SPILL_256`'s first 16 bytes from `.LCPI349_0`; the product's limbs end in
+factor from `24(%rdi)`, `G_SPILL_256`'s first 16 bytes from `.LCPI383_0`; the product's limbs end in
 `xmm1` (`c0`, `c1`) and `rsi` (`c2`), and their `E` word is the factor's times `ofK k`
 (`mulBase_spec`, through `ProverAsm.FieldE.toE_mulBase_eq_mul`).
 -/
@@ -20,7 +20,7 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `lean_vm_core::leaf::push_terms`, block `.LBB349_3`, lines 130880 to 130908 of the pinned
+/-- `lean_vm_core::leaf::push_terms`, block `.LBB383_3`, lines 139785 to 139813 of the pinned
 `prover-x86v3clmul.s`: `F192::mul_base` of the `F192` at `(%r15)` by the `F64` at `24(%rdi)`, the
 limbs to `xmm1` and `rsi`. -/
 def mulBaseProg : Program := ⸨prog|
@@ -33,7 +33,7 @@ def mulBaseProg : Program := ⸨prog|
   vpunpcklqdq %xmm1, %xmm3, %xmm2
   vpunpckhqdq %xmm1, %xmm3, %xmm1
   vpsrlq $60, %xmm1, %xmm3
-  vmovdqa .LCPI349_0(%rip), %xmm4
+  vmovdqa .LCPI383_0(%rip), %xmm4
   vpshufb %xmm3, %xmm4, %xmm3
   vpxor %xmm3, %xmm2, %xmm2
   vpaddq %xmm1, %xmm1, %xmm3
@@ -78,7 +78,7 @@ theorem getLsbD_1_4 : (1#8).getLsbD 4 = false := rfl
 
 /-- **`F192::mul_base` in `leaf::push_terms`, on Kraken's semantics.** With the `F192` factor `a` at
 `(%r15)` (`[c0, c1]`, 16 bytes) and `16(%r15)` (`c2`), the `F64` factor `k` at `24(%rdi)`, and
-`G_SPILL_256`'s first 16 bytes at the 16-byte aligned `.LCPI349_0`, the twenty-nine instructions (of
+`G_SPILL_256`'s first 16 bytes at the 16-byte aligned `.LCPI383_0`, the twenty-nine instructions (of
 any sizes `n i`, from any position `pc`) end in the continuation with the `E` word of `xmm1`'s
 qwords and `rsi` equal to `a`'s times `ofK k`; the general registers other than `rax`, `rcx`,
 `rdx`, `rsi`, the vector registers other than `xmm0` to `xmm4`, and the memory unchanged, the
@@ -88,8 +88,8 @@ theorem mulBase_spec [Kraken.Labels] (n : Fin 29 → Nat) (s : MachineData) (pc 
     (ha01 : Mem.loadInt s.dmem s.regs.r15.toBitVec 16 = some (pair a.c0 a.c1).toInt)
     (ha2 : Mem.loadInt s.dmem (s.regs.r15.toBitVec + 16) 8 = some a.c2.toInt)
     (hk : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 24) 8 = some k.toInt)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI349_0").toBitVec 16 = some FieldE.gSpill.toInt)
-    (htal : isAligned 16 (Kraken.label! ".LCPI349_0").toBitVec = true)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI383_0").toBitVec 16 = some FieldE.gSpill.toInt)
+    (htal : isAligned 16 (Kraken.label! ".LCPI383_0").toBitVec = true)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
       (∀ r : Reg64, r ≠ .rax → r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
       (∀ r : RegMm, r ≠ .mm0 → r ≠ .mm1 → r ≠ .mm2 → r ≠ .mm3 → r ≠ .mm4 →
