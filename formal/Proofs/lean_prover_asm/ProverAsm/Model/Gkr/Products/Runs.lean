@@ -21,6 +21,9 @@ open LeanVM.Parameters LeanVM.Prover
 /-- Row `p` lies in a run of `ones`. -/
 def Covered (ones : List (Nat × Nat)) (p : Nat) : Prop := ∃ r ∈ ones, r.1 ≤ p ∧ p < r.2
 
+instance (ones : List (Nat × Nat)) (p : Nat) : Decidable (Covered ones p) :=
+  inferInstanceAs (Decidable (∃ r ∈ ones, r.1 ≤ p ∧ p < r.2))
+
 /-- The rows of a list of runs, each with its run's flag. -/
 def runRows (l : List ((Nat × Nat) × Bool)) : List (Nat × Bool) :=
   l.flatMap fun run ↦ (List.range' run.1.1 (run.1.2 - run.1.1)).map (·, run.2)
@@ -119,6 +122,122 @@ theorem runs_rows {ones : List (Nat × Nat)} (hs : Sorted ones) (lo hi : Nat) :
   refine ⟨h1, fun x hx hx2 ↦ ?_⟩
   obtain ⟨r, hr, h⟩ := h2 x hx hx2
   exact ⟨r, hsub.subset hr, h⟩
+
+/-- `runsFrom` flags a row false only when no run of `ones` holds it. -/
+theorem runsFrom_open (stop : Nat) : ∀ (fuel pos : Nat) (ones : List (Nat × Nat)),
+    ones.Pairwise (fun r r' ↦ r.2 ≤ r'.1) → (∀ r ∈ ones, r.1 < r.2) → (∀ r ∈ ones, pos < r.2) →
+    ones.length + (stop - pos) < fuel →
+    ∀ x ∈ runRows (runsFrom stop fuel pos ones), x.2 = false → ¬ Covered ones x.1
+  | 0, _, _, _, _, _, hf => absurd hf (Nat.not_lt_zero _)
+  | fuel + 1, pos, ones, hs, hne, hpos, hf => by
+    by_cases hstop : stop ≤ pos
+    · simp [runsFrom, hstop, runRows]
+    cases ones with
+    | nil =>
+      intro x _ _ hc
+      obtain ⟨r, hr, -⟩ := hc
+      cases hr
+    | cons r rs =>
+      have hrs := List.pairwise_cons.mp hs
+      have hne' : ∀ r' ∈ rs, r'.1 < r'.2 := fun r' h' ↦ hne r' (List.mem_cons_of_mem _ h')
+      have hr := hpos r List.mem_cons_self
+      have hr0 := hne r List.mem_cons_self
+      simp only [List.length_cons] at hf
+      by_cases h1 : r.1 ≤ pos
+      · have e : runsFrom stop (fuel + 1) pos (r :: rs) =
+            ((pos, min r.2 stop), true) :: runsFrom stop fuel (min r.2 stop) rs := by
+          simp [runsFrom, hstop, h1]
+        have hpos' : ∀ r' ∈ rs, min r.2 stop < r'.2 := fun r' h' ↦ by
+          have := hrs.1 r' h'; have := hne' r' h'; omega
+        have ih := runsFrom_open stop fuel (min r.2 stop) rs hrs.2 hne' hpos' (by omega)
+        have hrange := (runsFrom_rows stop fuel (min r.2 stop) rs hrs.2 hne' hpos' (by omega)).1
+        rw [e, runRows_cons]
+        intro x hx hx2
+        rcases List.mem_append.mp hx with hx | hx
+        · obtain ⟨p, -, rfl⟩ := List.mem_map.mp hx
+          simp at hx2
+        · have hxr := List.mem_map_of_mem (f := Prod.fst) hx
+          rw [hrange, List.mem_range'_1] at hxr
+          rintro ⟨r', hr', h1', h2'⟩
+          rcases List.mem_cons.mp hr' with rfl | hr'
+          · omega
+          · exact ih x hx hx2 ⟨r', hr', h1', h2'⟩
+      · have e : runsFrom stop (fuel + 1) pos (r :: rs) =
+            ((pos, min r.1 stop), false) :: runsFrom stop fuel (min r.1 stop) (r :: rs) := by
+          simp [runsFrom, hstop, h1]
+        have ih := runsFrom_open stop fuel (min r.1 stop) (r :: rs) hs hne
+          (fun r' h' ↦ by
+            rcases List.mem_cons.mp h' with rfl | h'
+            · omega
+            · have := hrs.1 r' h'; have := hne' r' h'; omega)
+          (by simp only [List.length_cons]; omega)
+        rw [e, runRows_cons]
+        intro x hx hx2
+        rcases List.mem_append.mp hx with hx | hx
+        · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
+          rw [List.mem_range'_1] at hp
+          rintro ⟨r', hr', h1', h2'⟩
+          rcases List.mem_cons.mp hr' with rfl | hr'
+          · dsimp only at h1' hp; omega
+          · have := hrs.1 r' hr'; have := hne' r' hr'; dsimp only at h1' hp; omega
+        · exact ih x hx hx2
+
+/-- **`runs` flags exactly the covered rows**: its rows are the range's, in order, each flagged
+whether a run of `ones` holds it. -/
+theorem runs_flags {ones : List (Nat × Nat)} (hs : Sorted ones) (lo hi : Nat) :
+    runRows (runs (lo, hi) ones) =
+      (List.range' lo (hi - lo)).map fun x ↦ (x, decide (Covered ones x)) := by
+  obtain ⟨h1, h2⟩ := runs_rows hs lo hi
+  have hsub := List.dropWhile_sublist (l := ones) fun r ↦ decide (r.2 ≤ lo)
+  have hopen := runsFrom_open hi
+    ((ones.dropWhile fun r ↦ decide (r.2 ≤ lo)).length + (hi - lo) + 1) lo _ (hs.1.sublist hsub)
+    (fun r h ↦ hs.2 r (hsub.subset h)) (dropWhile_pos lo ones hs) (by omega)
+  have key : ∀ x ∈ runRows (runs (lo, hi) ones), x.2 = decide (Covered ones x.1) := by
+    intro x hx
+    cases hx2 : x.2
+    · have hxr := List.mem_map_of_mem (f := Prod.fst) hx
+      rw [h1, List.mem_range'_1] at hxr
+      refine (decide_eq_false fun ⟨r, hr, hr1, hr2⟩ ↦ hopen x hx hx2 ⟨r, ?_, hr1, hr2⟩).symm
+      rw [← List.takeWhile_append_dropWhile (p := fun r ↦ decide (r.2 ≤ lo)) (l := ones),
+        List.mem_append] at hr
+      rcases hr with hr | hr
+      · have := List.all_eq_true.mp (List.all_takeWhile (p := fun r ↦ decide (r.2 ≤ lo)) (l := ones)) r hr
+        simp only [decide_eq_true_eq] at this
+        omega
+      · exact hr
+    · exact (decide_eq_true (h2 x hx hx2)).symm
+  rw [← h1, List.map_map]
+  conv_lhs => rw [← List.map_id (runRows (runs (lo, hi) ones))]
+  exact List.map_congr_left fun x hx ↦ Prod.ext rfl (key x hx)
+
+/-- The runs of a sorted list that end at most at `base` are its first ones: run `i` ends at most at
+`base` exactly when `i` is below their count (`partition_point`). -/
+theorem takeWhile_end_iff {ones : List (Nat × Nat)} (hs : Sorted ones) (base : Nat) {i : Nat}
+    (hi : i < ones.length) :
+    ones[i].2 ≤ base ↔ i < (ones.takeWhile fun r ↦ decide (r.2 ≤ base)).length := by
+  induction ones generalizing i with
+  | nil => cases hi
+  | cons r rs ih =>
+    have hrs : Sorted rs :=
+      ⟨(List.pairwise_cons.mp hs.1).2, fun r' h' ↦ hs.2 r' (List.mem_cons_of_mem _ h')⟩
+    by_cases hr : r.2 ≤ base
+    · rw [List.takeWhile_cons_of_pos (by simpa using hr), List.length_cons]
+      cases i with
+      | zero => simp [hr]
+      | succ i =>
+        simp only [List.getElem_cons_succ]
+        rw [ih hrs (by simpa using hi)]
+        omega
+    · rw [List.takeWhile_cons_of_neg (by simpa using hr), List.length_nil]
+      cases i with
+      | zero => simpa using hr
+      | succ i =>
+        have hi' : i < rs.length := by simpa using hi
+        simp only [List.getElem_cons_succ, Nat.not_lt_zero, iff_false, Nat.not_le]
+        have hm : rs[i]'hi' ∈ rs := List.getElem_mem _
+        have := (List.pairwise_cons.mp hs.1).1 _ hm
+        have := hs.2 _ (List.mem_cons_of_mem _ hm)
+        omega
 
 /-! ## Sums -/
 
