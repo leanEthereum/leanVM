@@ -79,7 +79,7 @@ theorem pre_rt (hpre : ColPre rt S σ0 m0) : RtPre rt S σ0 m0 := (pre_parts hpr
 
 /-- `clmul`'s constants at the entry: at their labels apart from the stack, aligned, none the runtime's. -/
 theorem pre_clmul (hpre : ColPre rt S σ0 m0) :
-    Statement.TablesAt m0 S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    Statement.TablesAt m0 S clmulRodata ∧
       ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   hpre.2.2.2.2.2.2.2.2
 
@@ -162,17 +162,6 @@ theorem mine_of_region (hpre : ColPre rt S σ0 m0) {b : BitVec 64} {n : Nat}
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
   rw [rsp_sub hS0] at hap
   omega
-
-omit [Host] in
-theorem E_toBytes_length (x : E) : x.toBytes.length = 24 := by
-  simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-
-omit [Host] in
-/-- An `E` in memory is data memory. -/
-theorem esAt_mapped {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) : Mapped d a 24 :=
-  fun i hi => by
-    rw [h.2 i (by simp [E_toBytes_length]; omega)]
-    rfl
 
 /-- **The result is the function's** until the exit: its 24 bytes. -/
 theorem res_mine (hpre : ColPre rt S σ0 m0) {i : Nat} (hi : i < 24) :

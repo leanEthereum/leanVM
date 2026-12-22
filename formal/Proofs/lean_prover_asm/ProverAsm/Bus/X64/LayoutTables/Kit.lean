@@ -6,22 +6,26 @@ public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
 public import ProverX64V3Clmul.Runtime.Common
+public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
 # Lemmas the cut proofs of `tables`' callees share
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, the
-bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), and the runtime's
-state along a function that allocates (`RtAt`, `NewBlk`), on the runtime statement whose live blocks
-are mapped and whose GOT slots are the runtime's (`GotSlots`). The generic lemmas are those of
-`ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime statement; both should move to one
-shared module, with lane B's `WordAt.byte` (`Witness/X64/Tramp/Glue.lean`).
+bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), tables a callee's
+frame leaves alone (`tablesAt_below`), an `E`'s limbs in memory (`esAt_limb`, `esAt_of_limbs`),
+and the runtime's state along a function that allocates (`RtAt`, `NewBlk`), on the runtime
+statement whose live blocks are mapped and whose GOT slots are the runtime's (`GotSlots`). The
+generic lemmas are those of `ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime
+statement; both should move to one shared module, with lane B's `WordAt.byte`
+(`Witness/X64/Tramp/Glue.lean`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -211,6 +215,59 @@ theorem apart_of_pt {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   exact h i hi j hj hj'
 
+/-! ## An `E` in memory -/
+
+theorem E_toBytes_length (x : E) : x.toBytes.length = 24 := by
+  simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+
+/-- An `E` in memory is data memory. -/
+theorem esAt_mapped {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) : Mapped d a 24 :=
+  fun i hi => by
+    rw [h.2 i (by simp [E_toBytes_length]; omega)]
+    rfl
+
+theorem E_limb_bytes (x : E) (j : Fin 3) (i : Nat) (hi : i < 8) :
+    x.toBytes[8 * j.val + i]'(by rw [E_toBytes_length]; omega) =
+      (LeanVM.Protocol.KeccakHash.wordBytes (x.limb j).lane)[i]'(by
+        simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) := by
+  match j with
+  | 0 => simp [E.toBytes, K.toBytes, List.getElem_append_left, LeanVM.Protocol.KeccakHash.wordBytes, hi]
+  | 1 =>
+    simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_append_left,
+      List.getElem_append_right, hi]
+  | 2 =>
+    simp only [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.append_assoc]
+    rw [List.getElem_append_right (by simp; omega), List.getElem_append_right (by simp; omega)]
+    simp [show 16 + i - 8 - 8 = i by omega]
+
+theorem flatMap_one (x : E) : [x].flatMap E.toBytes = x.toBytes := by simp
+
+/-- **An `E` from its limbs' words.** -/
+theorem esAt_of_limbs {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24)
+    (h : ∀ j : Fin 3, UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat) :
+    EsAt d a [x] := by
+  refine ⟨by simpa using hnw, ?_⟩
+  rw [flatMap_one]
+  intro i hi
+  have hi' : i < 24 := by rwa [E_toBytes_length] at hi
+  have hb := (h ⟨i / 8, by omega⟩).2 (i % 8) (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
+  have he := E_limb_bytes x ⟨i / 8, by omega⟩ (i % 8) (by omega)
+  simp only [show 8 * (i / 8) + i % 8 = i by omega] at he
+  rw [hb, he]
+  simp
+
+/-- **An `E`'s limbs** as words at their offsets. -/
+theorem esAt_limb {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) (j : Fin 3) :
+    UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat := by
+  have hb := h.2
+  rw [flatMap_one] at hb
+  refine ⟨(x.limb j).lane.toNat_lt, fun i hi => ?_⟩
+  have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+  have := hb (8 * j.val + i) (by rw [E_toBytes_length]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, this, E_limb_bytes x j i hi8]
+  simp
+
 /-! ## The runtime along a function -/
 
 /-- The runtime at `σ` in `d`: its state (`RtAt`), and its memory what it owned at the entry or was
@@ -227,6 +284,49 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
+of data memory at the entry none the runtime's. -/
+theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
+    (hb : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i))
+    (hn2 : 0 < n2) (he : ∀ i < n2, (m0.dmem.get? (b2 + BitVec.ofNat 64 i)).isSome ∧
+      ¬σ0.own (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  have hE := he j hj
+  rw [← hj'] at hE
+  rcases hb i hi with h | h
+  · exact hE.2 h
+  · have := hE.1
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-! ## A cut's words -/
+
+section
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
+theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
+    (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
+    (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
+    ∀ i < w.n, d'.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (c.envAt k g st.data)) i) := by
+  intro i hi
+  rw [hm.mem w.r b n hb (w.off + i) (by omega)]
+  unfold memByte
+  rw [hnone i hi]
+  have := hA.m.known w hw i hi
+  rwa [Env.base_eq hb] at this
+
+end
+
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots'. -/
@@ -242,6 +342,110 @@ omit [Kraken.Labels] in
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+omit [Kraken.Labels] in
+/-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
+not data memory. -/
+theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
+    rcases hown _ ho with h' | h'
+    · exact (h.2.2 i hi).2 h'
+    · have := h.1 i hi
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this⟩⟩
+
+/-! ## A callee's stack, below a frame of `fsz` bytes -/
+
+section
+variable {S Sr fsz : Nat}
+
+/-- The stack's bytes are data memory at the entry and not the runtime's. -/
+theorem rtPre_stack_ok (h : RtPre rt S σ0 m0) {a : BitVec 64} (ha : scratchRet m0 S a) :
+    (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
+  have hS0 := h.1.1
+  have hlo := rsp_sub (x := rspOf m0) hS0
+  have h1 := h.1.2.1
+  refine ⟨?_, h.2.2.2.1 a ha⟩
+  unfold scratchRet at ha
+  rw [inRange_iff (by rw [hlo]; omega), hlo] at ha
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+    (by omega) (by omega)
+  exact h.1.2.2 i hi
+
+/-- A callee's stack and return address, entered `fsz` bytes below the entry's RSP with `Sr` bytes,
+are the function's stack, below the frame's return address. -/
+theorem rtPre_callee_stack (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
+    scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz + 8 := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratchRet at ha ⊢
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- A callee's scratch stack, entered `fsz` bytes below the entry's RSP: the stack below the frame. -/
+theorem rtPre_callee_scratch (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
+    InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) a ∧ scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratch at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  refine ⟨?_, ?_, by omega⟩
+  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+  · unfold scratchRet
+    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+
+/-- **A callee's stack is there**, entered `fsz` bytes below the entry's RSP. -/
+theorem rtPre_callee_stackOk (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  refine ⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩
+  have := hk _ (h.1.2.2 (S - fsz - Sr + i) (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+      toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hf]; omega), rsp_sub (by omega), hf]
+    omega
+  rwa [he] at this
+
+/-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP, the runtime at `σ`. -/
+theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) (hrt : RtOk rt σ0 m0 σ d) :
+    RtPre rt Sr σ d := by
+  refine ⟨rtPre_callee_stackOk h hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (rtPre_callee_stack h hSr hd hs).1⟩
+  obtain ⟨hm, hn⟩ := rtPre_stack_ok h (rtPre_callee_stack h hSr hd ha).1
+  rcases hrt.2 a ho with h' | h'
+  · exact hn h'
+  · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
+/-- The runtime after an allocator's call that the caller gives nothing: what it owns, the entry's or
+what was not data memory then. -/
+theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) : RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  rcases hpost.2.2.2.2.1 a h with h | h | h
+  · exact hrt.2 a h
+  · exact .inr (unm_of_kept hk0 h)
+  · exact h.elim
+
+end
 
 end
 

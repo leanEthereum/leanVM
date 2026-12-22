@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Col.Alloc
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
@@ -40,24 +41,6 @@ def ExOk (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-
-/-- A leaf's bytes of a write of `w` bytes. -/
-theorem bytes_at {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off w : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + w ≤ n) (hw : ∀ t < w, findWrite r (off + t) Sy.mem = some (v, t)) :
-    ∀ t < w, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
-      some (byteOf (v.eval env) t) := by
-  intro t ht
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
-  unfold memByte
-  rw [hw t ht]
-
-/-- A `usize` a leaf wrote: the word at `off` of region `r`. -/
-theorem usize_leaf {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) Sy.mem = some (v, t)) :
-    UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
-  usizeAt_of_bytes (bytes_at hm hb hoff hw)
 
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
 result and what was not data memory. -/
@@ -248,7 +231,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     simp only [List.mem_singleton] at hb
     subst hb
     exact hd.1 _ (List.mem_cons_self ..)
-  · rw [leaf_blocks, hl]; rfl
+  · rw [leaf_blocks, hl]; exact List.Perm.refl _
 
 /-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
 contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/

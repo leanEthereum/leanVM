@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Col.Entry
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
@@ -71,73 +72,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-! ## Words and tests -/
 
 omit [Host] in
-theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
-  simp [BinOp.apply, low, ext]
-
-omit [Host] in
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
-  simp [CmpOp.apply, low]
-
-/-- `testq %r, %r` with `je`: the branch is taken when the ghost is zero. -/
-theorem zero_test {env : Env} (j : Nat) {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
-    b = true ↔ env.vars j = 0 := by
-  rw [← h]
-  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.vars j) (env.vars j)) (BitVec.ofNat 64 0) = true ↔ _
-  rw [eq64, and64, beq_iff_eq]
-  rfl
-
-omit [Host] in
 /-- The `E` of an `E`'s limbs. -/
 theorem ofWords_limbs (x : E) :
     ofWords x.c0.lane.toBitVec x.c1.lane.toBitVec x.c2.lane.toBitVec = x := by
   cases x; rfl
-
-omit [Host] in
-theorem E_limb_bytes (x : E) (j : Fin 3) (i : Nat) (hi : i < 8) :
-    x.toBytes[8 * j.val + i]'(by rw [E_toBytes_length]; omega) =
-      (LeanVM.Protocol.KeccakHash.wordBytes (x.limb j).lane)[i]'(by
-        simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) := by
-  match j with
-  | 0 => simp [E.toBytes, K.toBytes, List.getElem_append_left, LeanVM.Protocol.KeccakHash.wordBytes, hi]
-  | 1 =>
-    simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_append_left,
-      List.getElem_append_right, hi]
-  | 2 =>
-    simp only [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.append_assoc]
-    rw [List.getElem_append_right (by simp; omega), List.getElem_append_right (by simp; omega)]
-    simp [show 16 + i - 8 - 8 = i by omega]
-
-omit [Host] in
-theorem flatMap_one (x : E) : [x].flatMap E.toBytes = x.toBytes := by simp
-
-omit [Host] in
-/-- **An `E` from its limbs' words.** -/
-theorem esAt_of_limbs {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24)
-    (h : ∀ j : Fin 3, UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat) :
-    EsAt d a [x] := by
-  refine ⟨by simpa using hnw, ?_⟩
-  rw [flatMap_one]
-  intro i hi
-  have hi' : i < 24 := by rwa [E_toBytes_length] at hi
-  have hb := (h ⟨i / 8, by omega⟩).2 (i % 8) (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega)
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
-  have he := E_limb_bytes x ⟨i / 8, by omega⟩ (i % 8) (by omega)
-  simp only [show 8 * (i / 8) + i % 8 = i by omega] at he
-  rw [hb, he]
-  simp
-
-omit [Host] in
-/-- **An `E`'s limbs** as words at their offsets. -/
-theorem esAt_limb {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) (j : Fin 3) :
-    UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat := by
-  have hb := h.2
-  rw [flatMap_one] at hb
-  refine ⟨(x.limb j).lane.toNat_lt, fun i hi => ?_⟩
-  have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
-  have := hb (8 * j.val + i) (by rw [E_toBytes_length]; omega)
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, this, E_limb_bytes x j i hi8]
-  simp
 
 omit [Host] in
 /-- A constant from its words: each limb's word `v` or `0`. -/
@@ -157,27 +95,6 @@ theorem esAt_const {d : DataMem} {a : BitVec 64} {x : E} {v : Nat}
   exact h2.symm
 
 /-! ## Regions -/
-
-omit [Host] in
-/-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
-of data memory at the entry none the runtime's. -/
-theorem apart_of_new {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
-    (hb : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i))
-    (hn2 : 0 < n2) (he : ∀ i < n2, (m0.dmem.get? (b2 + BitVec.ofNat 64 i)).isSome ∧
-      ¬σ0.own (b2 + BitVec.ofNat 64 i)) :
-    Apart b n b2 n2 := by
-  refine Classical.byContradiction fun hap => ?_
-  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
-  have hE := he j hj
-  rw [← hj'] at hE
-  rcases hb i hi with h | h
-  · exact hE.2 h
-  · have := hE.1
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
 
 /-- **The regions every cut has are data memory at the entry, none the runtime's.** -/
 theorem reg0_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
@@ -199,20 +116,6 @@ theorem reg0_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
 theorem region_same {c' : Cut2} (hc : Std0 c = true) (hc' : Std0 c' = true) {d d' : MachineData}
     {i : Nat} (hi : i < 5) : (c'.envAt k g d').regions[i]? = (c.envAt k g d).regions[i]? := by
   rw [region_get hc' hi, region_get hc hi]
-
-/-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
-    (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
-    (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
-    (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
-    ∀ i < w.n, d'.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval (c.envAt k g st.data)) i) := by
-  intro i hi
-  rw [hm.mem w.r b n hb (w.off + i) (by omega)]
-  unfold memByte
-  rw [hnone i hi]
-  have := hA.m.known w hw i hi
-  rwa [Env.base_eq hb] at this
 
 /-- RSP at a `Std0` cut, 8 bytes into the frame, is 16-byte aligned. -/
 theorem align_ok (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S) {c : Cut2} (hc : Std0 c = true)
@@ -239,19 +142,6 @@ theorem blk_ok {σ : RtState} {d d' : MachineData} (hrt : RtOk rt σ0 m0 σ d) {
     n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) :=
   ⟨hn, hrt.1.2.2.2 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
 
-omit [Host] in
-/-- A block `NewBlk` gives is not the runtime's after a call that owns only what its caller's
-runtime owned and what was not data memory. -/
-theorem newBlk_step {σ σ' : RtState} {d d' : MachineData} {b : BitVec 64} {n : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
-    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
-  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
-    rcases hown _ ho with h' | h'
-    · exact (h.2.2 i hi).2 h'
-    · have := h.1 i hi
-      rw [Option.isNone_iff_eq_none.mp h'] at this
-      cases this⟩⟩
-
 /-- A new block's byte is not on the stack. -/
 theorem newBlk_not_stack (hpre : ColPre rt S σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
@@ -274,7 +164,7 @@ theorem post1_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 21 ≠ 0 := fun h => by
-      have := (zero_test 21 hc.1).mpr h
+      have := (zero_test (.var 21) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -346,8 +236,8 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the exponent `0`: `E::ONE`
     have hz : (reg m0 .rdx).toNat = 0 := by
-      have := (zero_test 3 hc.1).mp rfl
-      rw [envAt_vars', h3] at this
+      have : g 3 = 0 := (zero_test (.var 3) hc.1).mp rfl
+      rw [h3] at this
       rw [this]; rfl
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     refine .done _ ⟨_, hA.next (B := pow) hm hpc (σ := [(23, .lit 1), (24, .lit 0), (25, .lit 0)]) (p := 6)
@@ -361,7 +251,7 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   · -- the exponent `1`: `E::ONE * E::GEN`
     have hz : (reg m0 .rdx).toNat = 1 := by
       have h0 : g 3 ≠ 0 := fun h => by
-        have := (zero_test 3 hc.1).mpr h
+        have := (zero_test (.var 3) hc.1).mpr h
         cases this
       rw [h3] at h0
       have : (reg m0 .rdx).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq h)
@@ -428,9 +318,9 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
     have htab : Statement.TablesAt st1.data Sr clmulRodata :=
       tablesAt_below hro.1 hS0 hSr hrsp fun t ht i hi =>
         mine_leaf hpre hS hA (by decide) hm (lim := [(0, 0, 32), (5, 0, 8)]) (by decide +kernel) (by decide)
-          (mine_of_region hpre (hro.1 t ht).2.1.1 ⟨(hro.1 t ht).2.1.2.1, (hro.1 t ht).2.1.2.2⟩ (hro.2.2 t ht) hi)
+          (mine_of_region hpre (hro.1 t ht).2.1.1 ⟨(hro.1 t ht).2.1.2.1, (hro.1 t ht).2.1.2.2⟩ (hro.2 t ht) hi)
     have hPc : EMulPre Sr (eNew 1 0 0) eGen st1.data :=
-      ⟨hstk, htab, hro.2.1, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy, hmap, hres,
+      ⟨hstk, htab, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy, hmap, hres,
         by rw [hrsi]; exact hoffc hone.2.1, by rw [hrdx']; exact hoffc hgen.2.1⟩
     refine Eventually.mono (At2.call hA hm hpc (hmul (eNew 1 0 0) eGen) hPc rfl
       (σ := []) (res := []) (resM := [(0, 8, 23), (0, 16, 24), (0, 24, 25)]) (p := 6)
@@ -572,7 +462,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     · exact .inl h
     · exact .inr h
     · exact h.elim
-  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := newBlk_step (hnb.kept hk1) hpost.1.2 hown2
+  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := (hnb.kept hk1).step hpost.1.2 hown2
   refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
       (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
@@ -630,7 +520,7 @@ theorem post2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 22 ≠ 0 := fun h => by
-      have := (zero_test 22 hc.1).mpr h
+      have := (zero_test (.var 22) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8'⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>

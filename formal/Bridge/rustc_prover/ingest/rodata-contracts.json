@@ -22,6 +22,9 @@
     {"name": "observe", "entry_def": "observeSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},
     {"name": "add_scalar", "entry_def": "addScalarSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},
     {"name": "add_root", "entry_def": "addRootSym", "tables": [], "note": "the round constants are stated as `RcAt`", "rcat": true, "clean": true},
-    {"name": "grind", "entry_def": "grindSym", "tables": ["firstNonceTables"], "rcat": true, "clean": true}
+    {"name": "grind", "entry_def": "grindSym", "tables": ["firstNonceTables"], "rcat": true, "clean": true},
+    {"name": "<E as Mul>::mul", "entry_match": "8verifier5fieldNtB5_1ENtNtNtCskADBYZwJmSU_4core3ops5arith3Mul3mul", "tables": ["clmulRodata"], "clean": true},
+    {"name": "layout::col", "entry_match": "8verifier6layout3col", "tables": ["clmulRodata", "layoutConsts"], "note": "`E::ONE` and `E::GEN` are stated as `ConstsAt` (`layoutConsts` gates their bytes)", "clean": true},
+    {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "layoutConsts", "tablesRodata"], "note": "its own constants are `tablesRodata`; its callees' beyond `col`'s are not stated yet", "clean": false}
   ]
 }

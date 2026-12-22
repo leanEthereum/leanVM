@@ -38,6 +38,7 @@ Ghosts: 3, 4, 5 the entry's RDX (exponent), RSI (index), RDI; 18, 19, 20 the lab
 namespace ProverAsm.Bus.X64.LayoutTables.Col
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Bus
 open ProverX64V3Clmul.Verifier.LayoutCol
 
 set_option Elab.async false
