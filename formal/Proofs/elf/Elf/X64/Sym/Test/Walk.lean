@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.WalkCmd
 public import Bridge.NativeRustcProverX64.Transcript.Code.Observe
+public import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
 public meta import Bridge.NativeRustcProverX64.Transcript.Code.Observe
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -33,6 +34,10 @@ sym_walk w := run code (jumpTable code) [] 0 entryS
 
 /-- The branches and their targets' labels, as the walk's hint. -/
 example : jumpTable code = [(7, 55), (14, 36), (35, 40), (39, 52)] := by decide +kernel
+
+/-- An ingested prover function's written-out table (`Ingest.jumpTargetsSrc`) is `jumpTable` of its code. -/
+example : ProverX64V3Clmul.Verifier.FieldClmul.jumpTargets =
+    jumpTable ProverX64V3Clmul.Verifier.FieldClmul.code := by decide +kernel
 
 /-- Where the four paths stop. -/
 example : (run code (jumpTable code) [] 0 entryS).map (·.map (·.stop)) =
