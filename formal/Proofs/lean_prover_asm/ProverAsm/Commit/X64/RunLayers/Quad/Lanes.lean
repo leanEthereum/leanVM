@@ -75,8 +75,8 @@ theorem c330_432m : (c330.dirty ++ []).all (covered (σS1 13 true) [] c330 (c432
 
 /-- The block's chunks at lane `c` under the edge `σ330` (or `σ320`, which extends it). -/
 theorem chunk_σ [Kraken.Labels] {a : QuadArgs} {σ : List (Nat × Sym)} (hσ : ∀ r < 4, sv σ (64 + r) = a8 (42 + r)) {E : Env}
-    {i c : Nat} (h58 : E.vars 58 = BitVec.ofNat 64 c) (h42 : E.vars 42 = qrow a 0 i)
-    (h43 : E.vars 43 = qrow a 1 i) (h44 : E.vars 44 = qrow a 2 i) (h45 : E.vars 45 = qrow a 3 i) :
+    {i c : Nat} (h58 : E.vars 58 = BitVec.ofNat 64 c) (h42 : E.vars 42 = a.shape.row 0 i)
+    (h43 : E.vars 43 = a.shape.row 1 i) (h44 : E.vars 44 = a.shape.row 2 i) (h45 : E.vars 45 = a.shape.row 3 i) :
     ChunkG a (gOf σ E) i c := fun r hr => by
   show (sv σ (64 + r)).eval E = _
   rw [hσ r hr]
@@ -205,7 +205,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
         (fun j hj => gOf_below hj (by decide)) hi hc hL' (chunk_σ (E := E) sv330 h58 h42 h43 h44 h45)
         fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj => gOf_below hj (by decide)) rfl rfl, i, hi, c, hc, hL',
           chunk_σ (E := E) sv330 h58 h42 h43 h44 h45, fun h => absurd h (by decide),
-          QRows.of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
+          rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt _ rfl rfl⟩))))
     · obtain ⟨-, -, -, -, c4, -⟩ := hc
       have c4' : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 46) (g 46)) (BitVec.ofNat 64 0) =
@@ -240,7 +240,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           hL.of_eq fun j hj => hj.elim (fun hj => gOf_below hj (by decide))
             fun hj => gOf_above hj.1 (by decide),
           chunk_σ (E := E) sv320 h58 h42 h43 h44 h45, fun _ => hsrc,
-          QRows.of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
+          rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
       · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
@@ -291,7 +291,7 @@ theorem s1_leaf (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hq : QL S a m0 g st.data) {s : Bool}
     {i c : Nat} (hi : i < a.q) (hc : c + 8 ≤ a.n) (hL : LaneG a g s i c) (hch : ChunkG a g i c)
-    (hrows : QRows a m0.dmem st.data.dmem i c) {b : Nat} {mul : Bool}
+    (hrows : a.shape.Rows m0.dmem st.data.dmem i c) {b : Nat} {mul : Bool}
     (hld : ∀ r < 4, ∀ w < 2, ∀ t < 4,
       kOf (ld b r w t) (A.envAt k g st.data) = xin a m0.dmem i (c + 4 * w + t) r)
     (hmul : mul = false → a.tws.getD 0 0 = 0) {Sy : SState}
@@ -302,7 +302,7 @@ theorem s1_leaf (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     (hBborn : B.born = [13, 14, 15, 16]) (hBro : B.ro = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12])
     {Q : (Nat → BitVec 64) → MachineData → Prop}
     (hQ : ∀ g' : Nat → BitVec 64, QL S a m0 g' st'.data → LaneG a g' s i c → ChunkG a g' i c →
-      QRows a m0.dmem st'.data.dmem i c → S1L a m0.dmem g' i c → g' 41 = g 41 → g' 58 = g 58 →
+      a.shape.Rows m0.dmem st'.data.dmem i c → S1L a m0.dmem g' i c → g' 41 = g 41 → g' 58 = g 58 →
       Q g' st'.data) :
     ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' st' := by
   let E := A.envAt k g st.data
@@ -316,14 +316,14 @@ theorem s1_leaf (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx)) hBrs hBbd hBal hBborn hBro
     (fun j hj => hlo j (by omega)) hi hc hL' hch' fun hb' _ =>
       hQ _ (hq.of_low hb' (fun j hj => hlo j (by omega)) (hlo 55 (by omega)) (hlo 56 (by omega))) hL'
-        hch' (QRows.of_scr h hA.wf hm (writes_of_edgeOkF hok) (fun x hx => (not_inLim_nil hx).elim)
+        hch' (rows_of_scr h hA.wf hm (writes_of_edgeOkF hok) (fun x hx => (not_inLim_nil hx).elim)
           hrows) (S1L_of hT hmul hld) (hlo 41 (by omega)) (hlo 58 (by omega))
 
 /-- The first stage's leaf into `c405`: `P405`. -/
 theorem to405 {s : Bool} {i c : Nat} {g : Nat → BitVec 64} {st' : MachineState} (hi : i < a.q)
     (hc : c + 8 ≤ a.n) (h58 : g 58 = BitVec.ofNat 64 c) (hnw : a.n < 2 ^ 64) (g' : Nat → BitVec 64)
     (hq : QL S a m0 g' st'.data) (hL : LaneG a g' s i c) (hch : ChunkG a g' i c)
-    (hrows : QRows a m0.dmem st'.data.dmem i c) (hS1 : S1L a m0.dmem g' i c) (e41 : g' 41 = g 41)
+    (hrows : a.shape.Rows m0.dmem st'.data.dmem i c) (hS1 : S1L a m0.dmem g' i c) (e41 : g' 41 = g 41)
     (e58 : g' 58 = g 58) : P405 S a m0 s g' st'.data ∧ μLane 3 a g' < μLane 2 a g :=
   ⟨⟨hq, i, hi, c, hc, hL, hch, hrows, hS1⟩,
     μLane_lt e41 h58 (e58.trans h58) hnw (by omega) (by omega) (by decide) (by omega)⟩
@@ -333,7 +333,7 @@ theorem to432 {s : Bool} {i c : Nat} {g : Nat → BitVec 64} {st' : MachineState
     (hc : c + 8 ≤ a.n) (h58 : g 58 = BitVec.ofNat 64 c) (hnw : a.n < 2 ^ 64)
     (h1 : a.tws.getD 1 0 = 0) (g' : Nat → BitVec 64)
     (hq : QL S a m0 g' st'.data) (hL : LaneG a g' s i c) (hch : ChunkG a g' i c)
-    (hrows : QRows a m0.dmem st'.data.dmem i c) (hS1 : S1L a m0.dmem g' i c) (e41 : g' 41 = g 41)
+    (hrows : a.shape.Rows m0.dmem st'.data.dmem i c) (hS1 : S1L a m0.dmem g' i c) (e41 : g' 41 = g 41)
     (e58 : g' 58 = g 58) : P432 S a m0 s g' st'.data ∧ μLane 4 a g' < μLane 2 a g :=
   ⟨⟨hq, i, hi, c, hc, hL, hch, hrows, S2L_of_S1L h1 hS1⟩,
     μLane_lt e41 h58 (e58.trans h58) hnw (by omega) (by omega) (by decide) (by omega)⟩
@@ -348,7 +348,7 @@ theorem c330_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have h58 := hL.2.2.2.2.2.1
   have hs := hL.src_false.1
   let E := c330.envAt k g st.data
-  have hreg : ∀ r < 4, E.regions[13 + r]? = some (qrow a r i + BitVec.ofNat 64 (8 * c), 64) :=
+  have hreg : ∀ r < 4, E.regions[13 + r]? = some (a.shape.row r i + BitVec.ofNat 64 (8 * c), 64) :=
     fun r hr => by
     show (c330.regions g)[13 + r]? = _
     rw [regions_hi (B := c330.toCut) (X := [(64, 64), (65, 64), (66, 64), (67, 64)]) rfl]
@@ -392,7 +392,7 @@ theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have h58 := hL.2.2.2.2.2.1
   obtain ⟨p, len, hs, hsr⟩ := hsg rfl
   have hreg : ∀ r < 4, (c320.regions g)[17 + r]? =
-      some (srow a p r i + BitVec.ofNat 64 (8 * c), 64) := fun r hr => by
+      some (a.shape.srow p r i + BitVec.ofNat 64 (8 * c), 64) := fun r hr => by
     rw [show 17 + r = 13 + (4 + r) by omega, regions_hi (B := c320.toCut)
       (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)]) rfl]
     have := hsr r hr
@@ -412,13 +412,15 @@ theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
         (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
         rfl] at hb'
       have hcr := hch r hr
-      have he : b = qrow a r i + BitVec.ofNat 64 (8 * c) ∧ sz = 64 := by
+      have he : b = a.shape.row r i + BitVec.ofNat 64 (8 * c) ∧ sz = 64 := by
         interval_cases r <;> simp only [List.getElem?_cons_zero, List.getElem?_cons_succ,
           Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb' <;>
           exact ⟨hb'.1.symm.trans hcr, hb'.2.symm⟩
       obtain ⟨rfl, rfl⟩ := he
-      have hin := chunk_in a hi hr hc
-      rw [qrow_chunk, toNat_add_ofNat _ _ (by omega)] at hlo hhi
+      have hin := a.shape.chunk_in hi hr hc (by decide)
+      simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at hin
+      rw [Shape.row_chunk, QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk,
+        toNat_add_ofNat _ _ (by omega)] at hlo hhi
       rw [inRange_iff hnwb]
       omega
     simp only [c320, List.mem_cons, List.not_mem_nil, or_false] at hq'

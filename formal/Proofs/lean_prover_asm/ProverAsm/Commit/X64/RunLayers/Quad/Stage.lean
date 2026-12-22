@@ -133,7 +133,7 @@ theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx)) rfl rfl rfl rfl rfl
       (fun j hj => hlo j (by omega)) hi hc hL' hch' fun hb' _ =>
         ⟨⟨hq.of_low hb' (fun j hj => hlo j (by omega)) (hlo 55 (by omega)) (hlo 56 (by omega)), i, hi,
-          c, hc, hL', hch', QRows.of_scr h hA.wf hm (writes_of_edgeOkF hok)
+          c, hc, hL', hch', rows_of_scr h hA.wf hm (writes_of_edgeOkF hok)
             (fun x hx => (not_inLim_nil hx).elim) hrows, S2L_of hT hS1⟩,
           μLane_lt (hlo 41 (by omega)) h58 ((hlo 58 (by omega)).trans h58) hnw (by omega) (by omega)
             (by decide) (by omega)⟩)

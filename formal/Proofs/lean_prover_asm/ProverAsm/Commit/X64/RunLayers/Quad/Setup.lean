@@ -564,16 +564,6 @@ theorem eval_plus {E : Env} (hs8 : slab8.eval E = BitVec.ofNat 64 (8 * (a.q * a.
       show 8 * (s * (a.q * a.n)) + 8 * (a.q * a.n) = 8 * ((s + 1) * (a.q * a.n)) by
         rw [Nat.add_mul, Nat.one_mul]; omega]
 
-omit [Host] in
-theorem qrow_zero (a : QuadArgs) (s : Nat) :
-    qrow a s 0 = a.blk + BitVec.ofNat 64 (8 * (s * (a.q * a.n))) := by
-  rw [qrow, Nat.add_zero, Nat.mul_assoc]
-
-omit [Host] in
-theorem srow_zero (a : QuadArgs) (p : BitVec 64) (s : Nat) :
-    srow a p s 0 = p + BitVec.ofNat 64 (8 * a.start) + BitVec.ofNat 64 (8 * (s * (a.q * a.n))) := by
-  rw [srow, Nat.add_zero, Nat.mul_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
-
 /-- The cuts `c117`'s walk reaches. -/
 def After117 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 48 (Out 680 S m0) NoH c193 (P193S S a m0) g st) ∨
@@ -600,8 +590,8 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       (BitVec.ofNat 64 8)) = a.blk
     rw [add64, mul64, mul64, h57, h4, h54, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, QuadArgs.blk,
       QuadArgs.start, Nat.mul_comm _ 8]
-  have hrows : ∀ s, (plusSlabs blkS s).eval E = qrow a s 0 := fun s => by
-    rw [eval_plus hs8, eblk, qrow_zero]
+  have hrows : ∀ s, (plusSlabs blkS s).eval E = a.shape.row s 0 := fun s => by
+    rw [eval_plus hs8, eblk, Shape.row_zero, QuadArgs.shape_blk, QuadArgs.shape_q, QuadArgs.shape_n]
   have hlow : ∀ j < 29, gOf σ193 E j = g j := fun j hj => gOf_below hj (by simp [σ193])
   have hn0 : 0 < a.n := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hqn; omega
   have hq0 : CmpOp.apply .eq .W64 (g 55) (BitVec.ofNat 64 0) = true → a.q = 0 := fun hc => by
@@ -655,9 +645,9 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     rw [hs]
     refine ⟨?_, fun s h1 h4 => ?_⟩
     · show g 35 = _
-      rw [h35, hsB, srow_zero, Nat.zero_mul, Nat.mul_zero, BitVec.add_zero]
+      rw [h35, hsB, Shape.srow_zero, QuadArgs.shape_start, QuadArgs.shape_q, QuadArgs.shape_n, Nat.zero_mul, Nat.mul_zero, BitVec.add_zero]
     · rw [word_write hm hR4 (o := 584 + 8 * s) (by omega) (w117_src s h1 h4), eval_plus hs8,
-        show (Sym.var 35).eval E = g 35 from rfl, h35, hsB, srow_zero]
+        show (Sym.var 35).eval E = g 35 from rfl, h35, hsB, Shape.srow_zero, QuadArgs.shape_start, QuadArgs.shape_q, QuadArgs.shape_n]
   · obtain ⟨c0, -⟩ := hc
     have c0' : (!CmpOp.apply .eq .W64 (g 55) (BitVec.ofNat 64 0)) = false := c0
     exact .done _ (.inr (to_su h hS hA hR hb0 hG hm hpc e117_1431s (by decide) c117_1431 rfl rfl rfl
@@ -679,7 +669,7 @@ theorem to_loop (h : QuadPre S a m0) (hS : 800 ≤ S) {st : MachineState} :
       fun ⟨hq, hq0, hgrp⟩ hrows => ⟨hq, 0, hq0, hgrp, hrows⟩⟩)
   · exact .inr (.inr ⟨g, At2.toB h hS hA
       (rs13_R (B := c1431.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hA.p.1.2) rfl
-      fun ⟨hP, hq0⟩ _ => ⟨hP, QRows.of_empty (.inl hq0)⟩⟩)
+      fun ⟨hP, hq0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl hq0)⟩⟩)
 
 /-- **From `c36` to the loop.** -/
 theorem setup_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
