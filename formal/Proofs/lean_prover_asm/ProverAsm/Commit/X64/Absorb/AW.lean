@@ -3,10 +3,11 @@ module
 public import ProverAsm.Commit.X64.Absorb.AM
 
 /-!
-# `MerkleBuilder::absorb`: after a chunk's tops
+# `MerkleBuilder::absorb`: after a level, after a chunk's tops
 
-From `cM`, after chunk `k`'s tops: a whole chunk left goes to the loop's head with chunk `k + 1` (`cH_next`);
-else the cut tree completes its tops, `complete(cut, first >> cut, n >> cut)` (`cC_cut`), to `cC`. The model's
+From `cK`, after a level of chunk `k`'s climb: the next level, or the tops into the tree (`cK_next`). From
+`cM`, after chunk `k`'s tops: a whole chunk left goes to the loop's head with chunk `k + 1`, else the cut tree
+completes its tops, `complete(cut, first >> cut, n >> cut)`, to `cC` (`cM_next`). The model's
 `absorb` of a cut block is that `complete` of the builder after its chunks (`cut_complete`).
 -/
 
@@ -126,6 +127,21 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
+
+/-- **After a level of chunk `k`'s climb**: from `cK`, the next level below the cut, or the tops into the
+tree. -/
+theorem cK_next (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat} {g : Nat → BitVec 64}
+    {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s) ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+        (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s0 :=
+  At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cI_next h hS hA hm hc.1 hpc) fun _ h => .inl h,
+      fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cM_tops h hS hSm hmc hA hm hc.1 hpc) fun _ h => .inr h, trivial⟩
 
 /-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's `complete` to `cC`, or a
 stop. -/
