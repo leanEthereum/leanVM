@@ -54,6 +54,7 @@ defaultTargets = [
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
+  "ProverAsmWitnessX64",
 ]
 
 [leanOptions]
@@ -487,3 +488,11 @@ globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
 name = "ProverX64V3ClmulKeccakGkr"
 roots = []
 globs = ["ProverX64V3Clmul.KeccakGkr.+"]
+
+# The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
+# executor's values for the witness's bit transposes, and the proofs of its `block` closures and
+# dispatch trampolines.
+[[lean_lib]]
+name = "ProverAsmWitnessX64"
+roots = []
+globs = ["ProverAsm.Witness.X64.+"]
