@@ -1,11 +1,11 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Cuts
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.CutsP
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Cuts
+public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.CutsP
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure06
 
 /-!
@@ -68,6 +68,9 @@ theorem okC0C1 : edgeOkF 18 σC1 c0 c1 3 wC0.S0 (writable c0) = true := by
   decide +kernel
 
 theorem okC1C2 : edgeOkF 18 σC2 c1 c2 4 wC1.S0 (writable c1) = true := by
+  decide +kernel
+
+theorem okC2Lp : edgeOkF 18 σC2Lp c2 lp 5 wC2.S0 (writable c2) = true := by
   decide +kernel
 
 theorem okC2Ss : edgeOkF 18 σSs c2 ss 5 wC2.S1 (writable c2) = true := by

@@ -26,7 +26,7 @@ the callees write them.
 
 The cuts, with their directives:
 - `entry` (0); `c0` (8), `c1` (9), `c2` (10): the stack argument, then `e`, then `c`;
-- `25`: the partition loop's head (its cuts are not here yet);
+- `25`: the partition loop's head, its cuts in `CutsP` (`partCuts`);
 - `ss` (618): the small sort, at most `32` words. RBP the slice `v` (ghost 22), R13 its length `n`
   (ghost 23), RBX the scratch (ghost 3, the entry's RDX);
 - `k1` to `k6` (636, 642, 647, 654, 661, 666): from `16` words, after the calls of the presort: two
@@ -405,13 +405,18 @@ def x : Cut2 where
   words := pushW
   dirty := [(0, 0, 128)]
 
-/-- The panic blocks: `panic_fmt`, then the bounds checks'. -/
-def panics : List Nat := [851, 861, 865, 870, 885, 891, 896, 901]
+/-- The panic blocks: `panic_fmt`, then the bounds checks', the partition's (857) and its abort (889). -/
+def panics : List Nat := [851, 861, 865, 870, 885, 891, 896, 901, 857, 889]
+
+/-- The partition loop's cuts after its head (`CutsP`). -/
+def partCuts : List Nat :=
+  [47, 82, 97, 109, 116, 149, 153, 164, 180, 196, 214, 230, 234, 246, 255, 270, 296, 323, 338, 360, 365,
+    392, 396, 407, 423, 439, 457, 477, 484, 488, 507, 524, 548, 574, 590, 615]
 
 /-- The cuts' directives. -/
 def cuts : List Nat :=
   [c0.i, c1.i, c2.i, 25, ss.i, k1.i, k2.i, k3.i, k4.i, k5.i, k6.i, s4.i, j1.i, j2.i, t1.i, ia.i, ib.i,
-    z1.i, ic.i, id.i, z2.i, ja.i, jb.i, jc.i, jd.i, x.i] ++ panics
+    z1.i, ic.i, id.i, z2.i, ja.i, jb.i, jc.i, jd.i, x.i] ++ panics ++ partCuts
 
 
 /-! ## The edges' ghosts -/
