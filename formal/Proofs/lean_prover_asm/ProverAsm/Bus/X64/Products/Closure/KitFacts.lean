@@ -33,11 +33,14 @@ open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk redS orders redS_eval)
 @[expose] public section
 
 /-- A kernel's arithmetic over the atoms `A`: lane `i` of each atom, a product atom's operands, the
-atom an input's 8-byte load is. -/
+atom an input's 8-byte load is, and the lane whose leaf stands for lane `i` of an atom (`0` for an
+atom the same in every lane, such as a scalar the code loads once into several lanes). -/
 structure Arith (A : Type) where
   val : A → Nat → E
   ops : A → Option (List A × List A)
   load : Nat → Nat → Option (A × Nat × Nat)
+  lane : A → Nat → Nat := fun _ i => i
+  lane_val : ∀ a i, val a (lane a i) = val a i := by intros; rfl
 
 /-- Lane `i` of a XOR of atoms. -/
 def Arith.sum {A : Type} (R : Arith A) (as : List A) (i : Nat) : E := (as.map fun a => R.val a i).sum
@@ -66,16 +69,17 @@ inductive Fact (A : Type) where
   deriving DecidableEq
 
 /-- The atoms `as`' limb `m` of lane `i`, as leaves. -/
-def lims {A : Type} (as : List A) (m i : Nat) : List (Lf A) := as.map fun a => .at a m i
+def lims {A : Type} (R : Arith A) (as : List A) (m i : Nat) : List (Lf A) :=
+  as.map fun a => .at a m (R.lane a i)
 
 /-- A product's unreduced word as leaves' terms: `netD` of its operands. -/
 def netOf {A : Type} (R : Arith A) (P : A) (m i : Nat) (hi : Bool) : Option (List (TermD (Lf A))) :=
-  (R.ops P).map fun xy => netD m hi (fun m => lims xy.1 m i) (fun m => lims xy.2 m i)
+  (R.ops P).map fun xy => netD m hi (fun m => lims R xy.1 m i) (fun m => lims R xy.2 m i)
 
 /-- The facts hold of the ghosts `g`: a `lim` ghost is its limb, a `net` ghost its word. -/
 def FactsHold {A : Type} (R : Arith A) (F : List (Nat × Fact A)) (g : Nat → BitVec 64) : Prop :=
   ∀ q ∈ F, match q.2 with
-    | .lim as m i => g q.1 = xsD (Lf.val R g) (lims as m i)
+    | .lim as m i => g q.1 = xsD (Lf.val R g) (lims R as m i)
     | .net P m i hi => ∃ l, netOf R P m i hi = some l ∧ g q.1 = denD (Lf.val R g) l
     | .acc _ _ _ => True
 
@@ -96,13 +100,13 @@ def redVars : Sym → List Nat
   | _ => []
 
 /-- `T` is the code's reduction (`redS`) of lane `i` of coefficient `m` of `P`, its low word the
-ghost `lo`. -/
+ghost `lo`, its high word the ghost of `net P m i true`, at any vector lane `j` (a reduced lane reads
+only its own lane of the high words). -/
 def isRed (F : List (Nat × Fact A)) (T : Sym) (P : A) (m i lo : Nat) : Bool :=
-  match ghostOf F (.net P m 0 true), ghostOf F (.net P m 1 true), ghostOf F (.net P m 2 true),
-      ghostOf F (.net P m 3 true) with
-  | some h0, some h1, some h2, some h3 =>
-    decide (i < 4) && decide (m < 3) && orders.any fun s => T == redS s (.var lo) [.var h0, .var h1, .var h2, .var h3] i
-  | _, _, _, _ => false
+  match ghostOf F (.net P m i true) with
+  | some h => decide (m < 3) && (List.range 4).any fun j =>
+    orders.any fun s => T == redS s (.var lo) [.var h, .var h, .var h, .var h] j
+  | none => false
 
 /-- `T` as a reduction of a product's unreduced words: the product's limb. -/
 def redLeaf (F : List (Nat × Fact A)) (T : Sym) : Option (List (Lf A)) :=
@@ -114,7 +118,7 @@ def redLeaf (F : List (Nat × Fact A)) (T : Sym) : Option (List (Lf A)) :=
 reduction of a product's unreduced words. -/
 def leafOf (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A))
   | .var j => match F.lookup j with
-    | some (.lim as m i) => some (lims as m i)
+    | some (.lim as m i) => some (lims R as m i)
     | some (.acc _ _ _) => some [.word j]
     | _ => none
   | .load r off 8 => (R.load r off).map fun q => [.at q.1 q.2.1 q.2.2]
@@ -125,7 +129,7 @@ def factOk (R : Arith A) (F : List (Nat × Fact A)) (accSpec : Nat → Nat → N
     (f : Fact A) (T : Sym) : Bool :=
   match f with
   | .lim as m i => match opsD (leafOf R F) T with
-    | some l => isZeroD (l.map .lin ++ (lims as m i).map .lin)
+    | some l => isZeroD (l.map .lin ++ (lims R as m i).map .lin)
     | none => false
   | .net P m i hi => match termsD (leafOf R F) T, netOf R P m i hi with
     | some l, some l' => isZeroD (l ++ l')
@@ -161,14 +165,13 @@ theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] : ∀ {l : List (α
     · exact List.mem_cons_of_mem _ (mem_of_lookup h)
 
 theorem xsD_lims (R : Arith A) (g : Nat → BitVec 64) (as : List A) (m i : Nat) :
-    xsD (Lf.val R g) (lims as m i) = lwk m (R.sum as i) := by
+    xsD (Lf.val R g) (lims R as m i) = lwk m (R.sum as i) := by
   induction as with
   | nil => simp [xsD, lims, Arith.sum, lwk]; split <;> rfl
   | cons a as ih =>
     simp only [lims, List.map_cons, xsD, List.foldr_cons] at ih ⊢
     rw [ih]
-    simp only [Arith.sum, List.map_cons, List.sum_cons, lwk_add]
-    rfl
+    simp only [Arith.sum, List.map_cons, List.sum_cons, lwk_add, Lf.val, R.lane_val]
 
 /-- **A product's unreduced words, reduced**, are its limb. -/
 theorem red_netOf {R : Arith A} (hR : R.Ok) {g : Nat → BitVec 64} {P : A} {m i : Nat} (hm : m < 3)
@@ -216,22 +219,18 @@ theorem isRed_eval (hR : R.Ok) (hF : FactsHold R F env.vars) {T : Sym} {P : A} {
     T.eval env = lwk m (R.val P i) := by
   unfold isRed at h
   split at h
-  · rename_i h0 h1 h2 h3 e0 e1 e2 e3
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, beq_iff_eq] at h
-    obtain ⟨⟨hi4, hm3⟩, s, -, rfl⟩ := h
-    rw [redS_eval s _ (by rfl) hi4]
+  · rename_i hh eh
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range, beq_iff_eq] at h
+    obtain ⟨hm3, j, hj, s, -, rfl⟩ := h
+    rw [redS_eval s _ (by rfl) hj]
     obtain ⟨llo, hllo, vlo⟩ := net_val hF hlo
-    have vh : ∃ lhi, netOf R P m i true = some lhi ∧
-        (vlaneAt [Sym.var h0, .var h1, .var h2, .var h3] i).eval env = denD (Lf.val R env.vars) lhi := by
-      match i, hi4 with
-      | 0, _ => exact net_val hF (ghostOf_mem e0)
-      | 1, _ => exact net_val hF (ghostOf_mem e1)
-      | 2, _ => exact net_val hF (ghostOf_mem e2)
-      | 3, _ => exact net_val hF (ghostOf_mem e3)
-    obtain ⟨lhi, hlhi, vhi⟩ := vh
-    rw [vhi]
+    obtain ⟨lhi, hlhi, vhi⟩ := net_val hF (ghostOf_mem eh)
+    have hv : (vlaneAt [Sym.var hh, .var hh, .var hh, .var hh] j).eval env = env.vars hh := by
+      match j, hj with
+      | 0, _ | 1, _ | 2, _ | 3, _ => rfl
+    rw [hv]
     show red (env.vars lo) _ = _
-    rw [vlo, red_netOf hR hm3 hllo hlhi]
+    rw [vlo, vhi, red_netOf hR hm3 hllo hlhi]
   · cases h
 
 /-- **The leaves' values.** -/
