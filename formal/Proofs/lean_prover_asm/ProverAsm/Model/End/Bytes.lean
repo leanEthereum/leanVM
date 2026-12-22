@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.End.Prove
 public import ProverAsm.Model.ExecOrch.Prove
+public import ProverAsm.Model.End.WitnessFits
 
 /-!
 # `cpu::prove`'s bytes against the statement's proof
@@ -18,6 +19,9 @@ transcript; the bytes `cpu::prove` returns are that transcript run from the spon
 * `specProof_of_outOfRange`: where `cpu::prove` refuses the stack as out of range and a witness of
   the execution would make it fit (`LayoutFits`, lane A's `layout_of` against `buildLayout`), the
   execution has no witness, so the statement makes no proof.
+* `witness?_isSome_iff_fits`: on an execution's replay (`ReplayFacts`, `lean_vm`'s lemmas) and
+  `prove_execution`'s `mu` the stack log-size of its sizes (`MuIsStackLog`, lane A's), the
+  execution has a witness exactly when the run's stack fits.
 * `proveBytes_spec`: the statement's account of `cpu::prove`'s bytes, case by case, the shape of
   the end statement's `ProveOutcome` as `ProverAsm.Model.Shim.ProveSpec` asks it: the executor's
   cases from `ExecOrch.prove_outcome`, the bytes' from the two above.
@@ -64,6 +68,65 @@ theorem proveExecution_error {C : Callees T} {program : T.Program} {exec : Orch.
     split at h
     · cases h; exact .inr ⟨rfl, by assumption⟩
     · cases h
+
+/-- `cpu::prove`'s model succeeds only on a run whose stack fits. -/
+theorem prove_ok_fits {C : Callees T} {program : T.Program} {hints : T.Hints} {pi : E × E}
+    {ρ : Nat} {out : Script Unit × Stats} (h : Orch.prove C program hints pi ρ = .ok out) :
+    ∃ exec, (C.executeWith program hints pi).1 = .ok exec ∧ LayoutFits C program exec := by
+  unfold Orch.prove at h
+  split at h
+  · cases h
+  · revert h
+    generalize hp : C.executeWith program hints pi = p
+    obtain ⟨r, b⟩ := p
+    intro h
+    cases r with
+    | error err => cases h
+    | ok exec =>
+      refine ⟨exec, rfl, ?_⟩
+      have h' : Orch.proveExecution C program exec b pi ρ = .ok out := h
+      unfold Orch.proveExecution at h'
+      split at h'
+      · cases h'
+      · dsimp only at h'
+        split at h'
+        · cases h'
+        · exact Nat.not_lt.1 (by assumption)
+
+/-! ## The witness's existence -/
+
+/-- **The replay of an execution `Exec.execute` returns** (owner: `lean_vm`): the public boundary
+(`execute_sound`'s `HoldsPublicInput`), the replay's steps ending in the final state
+(`execute_sound` and `runSteps_eq`), at most `2^30` of them (`t.stepCount ≤ maxSteps`), and each
+table's rows its opcode's count (`opCount_traceSteps` and the rows' lemmas of
+`Proofs/lean_vm/LeanVM/Prover/Witness.lean`). -/
+structure ReplayFacts (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) where
+  steps : Array Step
+  boundary : boundaryOK input t = true
+  replay : runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps
+  size : steps.size ≤ 2 ^ 30
+  rows : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).tabs.toList.map
+    (·.size) = countsOf steps
+
+/-- The stack log-size of the layout `buildLayout` makes of an execution's sizes. -/
+def stackLogOf (prog : LeanIsaProgram) (t : Execution prog) (steps : Array Step) : Nat :=
+  (placementsOf (columnKappas t.logMemorySize prog.logSize (heightsOf (countsOf steps)))).2.1
+
+/-- **`prove_execution`'s `mu` is the statement's stack log-size** (owner: lane A, `layoutOf_eq`
+on the run's sizes): the layout of the run `exec` has the stack log-size of the layout of the
+execution's sizes. -/
+def MuIsStackLog (C : Callees T) (program : T.Program) (exec : Orch.Execution T)
+    (prog : LeanIsaProgram) (t : Execution prog) (steps : Array Step) : Prop :=
+  (layoutOfRun C program exec).shape.mu = stackLogOf prog t steps
+
+/-- **The execution has a witness exactly when the run's stack fits**, on its replay and `mu` the
+statement's stack log-size. -/
+theorem witness?_isSome_iff_fits {C : Callees T} {program : T.Program} {exec : Orch.Execution T}
+    {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} (hlog : prog.logSize < 30)
+    (R : ReplayFacts prog input t) (hmu : MuIsStackLog C program exec prog t R.steps) :
+    (witness? prog input t).isSome ↔ LayoutFits C program exec := by
+  rw [witness?_isSome_iff hlog R.boundary R.replay R.size R.rows, LayoutFits, hmu]
+  rfl
 
 /-- `cpu::prove`'s model fails with an invalid rate, an executor's fault, or `prove_execution`'s
 error on the run. -/
@@ -148,8 +211,10 @@ variable {Program Trace Block KeccakWitness : Type}
 an unwritten read; a fault with the statement's code at its `pc`, or past an unwritten read; a
 stack out of range or a failed grind only where `Exec.execute` gives an execution of which the
 statement makes no proof; bytes only the statement's proof. The bytes' cases rest on the
-transcript's equation (`hScript`, `modelProve_eq_specProve_all`'s conclusion) and on the stack's
-fit (`hfit`, lane A's `LayoutFits`) wherever `Exec.execute` gives an execution. -/
+transcript's equation where the execution has a witness (`hScript`,
+`modelProve_eq_specProve_all`'s conclusion), the execution's replay (`hReplay`, `lean_vm`'s) and
+`mu` the statement's stack log-size (`hMu`, lane A's): a run whose stack fits has a witness, one
+out of range none (`witness?_isSome_iff_fits`). -/
 theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitness))
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
@@ -161,15 +226,16 @@ theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitnes
       (Execute.executeOnce G plan hints (input.word0, input.word1)))
     (ρ : Nat)
     (hScript : ∀ t, Exec.execute prog input adv = .ok t → 1 ≤ ρ ∧ ρ ≤ 4 →
-      ∀ S stats, Orch.prove C program hints (input.word0, input.word1) ρ = .ok (S, stats) →
+      ∀ W, witness? prog input t = some W → ∀ S stats, Orch.prove C program hints (input.word0, input.word1) ρ = .ok (S, stats) →
       LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ =
         spongeSeedWith (m := Id) keccakF1600 (bytecodeWords prog) (publicInputDigest input) >>=
           fun s ↦ runScript (m := Id) keccakF1600
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s)
-    (hfit : ∀ t, Exec.execute prog input adv = .ok t →
+    (hReplay : ∀ t, Exec.execute prog input adv = .ok t → ReplayFacts prog input t)
+    (hMu : ∀ t (he : Exec.execute prog input adv = .ok t),
       ∀ exec, (C.executeWith program hints (input.word0, input.word1)).1 = .ok exec →
-      ∀ W, witness? prog input t = some W → LayoutFits C program exec) :
+      MuIsStackLog C program exec prog t (hReplay t he).steps) :
     let r := proveBytes C prog input program hints ρ
     (∀ ρ', r = .error (.invalidRate ρ') → ¬(1 ≤ ρ ∧ ρ ≤ 4)) ∧
     (∀ e, r = .error e → (∀ ρ', e ≠ .invalidRate ρ') → 1 ≤ ρ ∧ ρ ≤ 4) ∧
@@ -217,11 +283,14 @@ theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitnes
         specProof prog input adv ρ = transcriptBytes prog input S := by
     intro S stats hS
     obtain ⟨hρ, t, he, -⟩ := hOk _ hS
+    obtain ⟨exec, hexec, hfits⟩ := prove_ok_fits hS
+    obtain ⟨W, hW⟩ := Option.isSome_iff_exists.1
+      ((witness?_isSome_iff_fits hlog (hReplay t he) (hMu t he exec hexec)).2 hfits)
     refine ⟨⟨t, he⟩, ?_⟩
     unfold specProof transcriptBytes
     rw [he]
     dsimp only
-    rw [hScript t he hρ S stats hS]
+    rw [hScript t he hρ W hW S stats hS]
   refine ⟨fun ρ' h ↦ ?_, fun e h hne ↦ ?_, fun cells h ↦ ?_, fun err h ↦ ?_, fun mu h ↦ ?_,
     fun h ↦ ?_, fun bytes h ↦ ?_⟩
   · -- an invalid rate: the model's, at a rate outside `1..=4`
@@ -252,7 +321,9 @@ theorem proveBytes_spec (C : Callees (ExecTypes Program Trace Block KeccakWitnes
       · cases he'
       · rcases proveExecution_error he' with ⟨_, he''⟩ | ⟨-, hout⟩
         · cases he''
-        · exact specProof_of_outOfRange he (hfit t he exec hexec) hout
+        · refine specProof_of_outOfRange he (fun W hW ↦ ?_) hout
+          exact (witness?_isSome_iff_fits hlog (hReplay t he) (hMu t he exec hexec)).1
+            (by rw [hW]; rfl)
     · cases h'
   · rcases hR _ h with h' | ⟨-, S, stats, hS, hnone⟩
     · rcases prove_error h' with ⟨he', -⟩ | ⟨-, ⟨_, he'⟩ | ⟨exec, -, he'⟩⟩
