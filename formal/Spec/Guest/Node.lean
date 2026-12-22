@@ -174,7 +174,7 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
 /-- A raw leanPCS opening's weight on the size budget. -/
-def rawPcsWeight : Nat := 8200
+def rawPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
 leanXMSS and leanSPHINCS signatures and raw leanPCS openings (over all its raw statements), and
