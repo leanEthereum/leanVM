@@ -107,6 +107,8 @@ theorem bytesMem {a : BitVec 64} {bs : List UInt8} (hm : (a, bs.length, bs) ∈ 
 theorem reads_of : wy.ReadsAt d := by
   refine ⟨usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert),
     usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert),
+    by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; decide,
+    by unfold NoWrap; decide, by unfold NoWrap; decide,
     usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert), by unfold NoWrap; decide, fun i h ↦ ?_,
     usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert), by unfold NoWrap; decide, fun g h ↦ ?_,
     usizeMem hI (by decide +revert) (by decide +revert), usizeMem hI (by decide +revert) (by decide +revert),
