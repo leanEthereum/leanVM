@@ -18,7 +18,7 @@ statement's (`Exec.runOp`, `formal/Spec/Prover/Execute.lean`) under `StRelG` and
 * the input: `keccakInputOf` on the reads' two low limbs is `keccakInput` on the words read
   (`keccakInputOf_eq`);
 * the writes: a placed write's `placeValue`, zipped with its cells, is the statement's words
-  (`zip_placeValue`); `putCounted` is the statement's `put` (`putCounted_sim`), so the two folds of
+  (`zip_placeValue`); `putCounted` is the statement's `put` (`putCounted_mem_sim`), so the two folds of
   writes agree (`foldlM_sim`); the statement covers the read cells after its writes, the model
   before, which commute (`foldlM_ensure`).
 
@@ -235,7 +235,7 @@ private theorem ensure_of_put {sm sm' : Exec.Mem} {c : Nat} {v : E} (h : sm.put 
   · cases h; exact key _ (by rw [Exec.Mem.setCell_used]; exact hu)
 
 /-- `putCounted`, its count dropped, is the statement's `put`. -/
-theorem putCounted_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
+theorem putCounted_mem_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
     (a : Nat) (v : E) :
     Sim (fun _ ↦ False) (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g)
       (do let (_, m) ← rm.putCounted a v; pure m) (sm.put a v) := by
@@ -354,7 +354,7 @@ theorem keccakWrite_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} {cells : L
     show Sim _ _ (do let (_, m) ← rm'.putCounted (← _) _; pure m) _
     cases Exec.cellAt (fp + out) j
     · exact .inl ⟨_, rfl⟩
-    · exact putCounted_sim H hrel _ _
+    · exact putCounted_mem_sim H hrel _ _
   · have hw : flags.written = placedCells c := by
       simp only [KeccakFlagBits.written, hp]
     have hpeek : rm.word = sm.peek :=
@@ -368,7 +368,7 @@ theorem keccakWrite_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} {cells : L
       rw [zip_placeValue, List.foldlM_map, ← foldlM_foldl_ensure]
       · refine foldlM_sim (fun {rm' sm'} p hrel ↦ ?_) _ h
         obtain ⟨a, k⟩ := p
-        exact putCounted_sim H hrel _ _
+        exact putCounted_mem_sim H hrel _ _
       · intro d m x
         exact Exec.Mem.put_ensure _ _ _ _
 
