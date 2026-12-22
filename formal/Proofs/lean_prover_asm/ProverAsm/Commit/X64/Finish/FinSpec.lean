@@ -42,7 +42,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat}
 
 /-- **`MerkleBuilder::finish` meets its contract**, with `realloc`'s contract for `Sr` bytes of stack,
 `Sr + 64` bytes for `finish`, and `drop_in_place::<Progress>`'s on `finish`'s stack, for a batch width
-`lanes` between `1` and `512` (the flags give a tree, `flagsAt_finish`). -/
+`lanes` between `1` and `512` (the flags give a tree, `flagsAt_finish`). At the tier's concrete width
+(`Merkle.Theorems`; x86v3's `Lane::WIDTH` is `4`) `decide` discharges `0 < lanes` and `lanes ≤ 512`. -/
 theorem finish_spec (hp : Placed code k) (hreal : ReallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hdrop : DropSpec rt S) {lanes : Nat} (hl0 : 0 < lanes) (hl512 : lanes ≤ 512) : FinishSpec rt S lanes := by
   intro σ0 st np up ups fp m0 hpre

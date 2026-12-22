@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import ProverAsm.Bus.X64.Coarsen.Kit
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
@@ -91,14 +92,13 @@ variable [Host]
 
 /-- `bytecode_block(count)`'s entry state, with `S` bytes of stack and the runtime at `σ`: the
 `Block`'s 40 bytes at RDI, `log_bytecode` in RSI, the count's 32 bytes `cnt` at RDX (moved in),
-neither the runtime's nor on the stack; the return address not the runtime's; the GOT slots of
-`malloc` and of what `do_reserve_and_handle` calls; the direction flag clear (`malloc` needs it). -/
+neither the runtime's nor on the stack; the return address not the runtime's; the direction flag
+clear (`malloc` needs it). The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def BlockPre (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt8)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rsi).toNat = lb ∧ lb < 64 ∧
     cnt.length = 32 ∧ BytesAt m.dmem (reg m .rdx) cnt ∧ Mapped m.dmem (reg m .rdi) 40 ∧
-    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧
-    LayoutOf.GotOwn σ S [(reg m .rdi, 40), (reg m .rdx, 32)] LayoutOf.reserveGot m ∧ m.df = false
+    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧ m.df = false
 
 /-- The coordinates `[Const(SEP_BYTECODE), Index, count, Public(3), .., Public(15)]` from `q`, 32
 bytes each: a tag word, then the separator `4`, the count's bytes `cnt`, a public column's slot. -/
@@ -305,11 +305,14 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  obtain ⟨⟨hrs, hpw⟩, ⟨hgot, hgown⟩⟩ := And.intro hpre.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2.1
+  have hreg := hpre.2.2.2.2.2.2.2.2.1
+  obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions hpre.1 hreg (syms := ["malloc"])
+    (by decide)
+  obtain ⟨hrs, hpw⟩ := hreg
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons] at hrs hpw
   obtain ⟨⟨⟨hnwo, hapo⟩, hono, -⟩, ⟨⟨hnwc, hapc⟩, honc, -⟩⟩ := hrs
-  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp [LayoutOf.reserveGot])
+  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp)
   have hgo := hareas (reg m0 .rdi, 40) (by simp)
   have hgc := hareas (reg m0 .rdx, 32) (by simp)
   unfold Apart at hapo hapc hapg hgo hgc hpw
@@ -324,8 +327,8 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       ⟨hnwc, fun i hi => arg_ent hpre hS hnwc (by unfold Apart; rw [hlo]; exact hapc)
         hpre.2.2.2.2.2.2.2.1 honc hi⟩,
       ⟨hnwg, fun i hi => arg_ent hpre hS hnwg (by unfold Apart; rw [hlo]; exact hapg)
-        (fun j hj => GotAt.mapped hgot (by simp [LayoutOf.reserveGot]) j hj)
-        (hgown "malloc" (by simp [LayoutOf.reserveGot])) hi⟩⟩
+        (fun j hj => GotAt.mapped hgot (by simp) j hj)
+        (hgown "malloc" (by simp)) hi⟩⟩
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
@@ -455,7 +458,7 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       exact this
     · exact hso1 a fun h => (hlim a h).2.1 ha
     · exact hpre.1.2.2.2.1 a (hretS a ha) ho
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hm.df]; exact hpre.2.2.2.2.2.2.2.2.2.2⟩ rfl (σ := []) (res := [(.rax, 19)])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hm.df]; exact hpre.2.2.2.2.2.2.2.2.2⟩ rfl (σ := []) (res := [(.rax, 19)])
     (resM := []) (p := 3) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
