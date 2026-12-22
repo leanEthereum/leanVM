@@ -8,8 +8,7 @@
 module
 
 public import LeanVM.Compiler.Sound.Ops
-public import LeanVM.Compiler.Hoist
-import all Init.Data.String.Search
+public import LeanVM.Compiler.Moded
 
 /-!
 # The hints of the emitted code
@@ -19,10 +18,11 @@ instruction carries its hints (and a call's or a fused `match`'s first store its
 reservation), so the hints of the emitted code are a function of the placed statements alone:
 
 * `stmtHints`, `blockHints`, `armsHints`, `stagesHints`: the hints of each instruction of a
-  statement, block, arms, stages; `emitFn_hints`: the emitted code's hints are `blockHints`;
+  statement, block, arms, stages; `emitBlock_hints`: a block's emitted code has the hints `blockHints`;
 * `hintsSparse k hs`: the nonempty hint lists of `hs`, each with its position from `k`;
-* by parts: `blockHints_append`, `hintsSparse_append`, the lengths (`blockHints_length` and the
-  like), so the hints by position of a long function are computed by runs of statements.
+* `stmtHints_call`, `stmtHints_loopNext`, `stmtHints_dispatch`: the hints of a statement of many instructions are at
+  its first, and a call's reservation at its second;
+* the lengths (`blockHints_length` and the like) and `hintsSparse_append`.
 -/
 
 namespace LeanVM.Compiler
@@ -119,11 +119,6 @@ theorem emitStages_hints (f : FnId) : ∀ (firsts : List Nat) (ss : List (List (
         List.append_assoc]
 end
 
-/-- **The hints of a placed function's code** are its statements'. -/
-theorem emitFn_hints (p : PFn) : (emitFn p).1.code.toList.map (·.hints) = blockHints p.body := by
-  have h := emitBlock_hints p.id p.body ({}, {})
-  simpa [emitFn, hintsR] using h
-
 /-! ## Lengths -/
 
 theorem blockHints_length (b : List PStmt) : (blockHints b).length = blockSize b := by
@@ -147,19 +142,42 @@ theorem stagesHints_length : ∀ (ss : List (List (List PStmt))), (stagesHints s
   | s :: ss => by
       rw [stagesHints, stagesSize, List.length_append, armsHints_length, stagesHints_length ss]
 
-theorem blockHints_append : ∀ (a b : List PStmt), blockHints (a ++ b) = blockHints a ++ blockHints b
-  | [], _ => rfl
-  | s :: a, b => by rw [List.cons_append, blockHints, blockHints, blockHints_append a b, List.append_assoc]
+/-! ## Where a statement's hints are -/
 
-theorem armsHints_append : ∀ (a b : List (List PStmt)), armsHints (a ++ b) = armsHints a ++ armsHints b
-  | [], _ => rfl
-  | s :: a, b => by rw [List.cons_append, armsHints, armsHints, armsHints_append a b, List.append_assoc]
+theorem stmtHints_call (h : List LHint) (c : CallSite) :
+    ∃ tl, stmtHints (.call h c) = h :: [callRes c] :: tl ∧ ∀ l ∈ tl, l = [] := by
+  simp only [stmtHints, emitCall]
+  split
+  · next hn => exfalso; revert hn; cases c.tail <;> simp
+  · refine ⟨_, by simp only [List.map_append, List.map_cons, List.cons_append, List.nil_append,
+      List.append_assoc]; rfl, ?_⟩
+    intro x hx
+    simp only [List.mem_append, List.map_map, List.mem_map, List.mem_cons, bare, Function.comp_apply] at hx
+    rcases hx with ⟨_, _, rfl⟩ | rfl | ⟨_, _, rfl⟩ <;> rfl
 
-theorem stagesHints_append : ∀ (a b : List (List (List PStmt))),
-    stagesHints (a ++ b) = stagesHints a ++ stagesHints b
-  | [], _ => rfl
-  | s :: a, b => by
-      rw [List.cons_append, stagesHints, stagesHints, stagesHints_append a b, List.append_assoc]
+theorem stmtHints_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
+    (consts : List (Nat × Nat × Nat × Nat)) :
+    ∃ tl, stmtHints (.loopNext h callee nfp entry oc one args consts) = h :: tl ∧ ∀ l ∈ tl, l = [] := by
+  refine ⟨_, by simp only [stmtHints, emitLoopNext, List.cons_append, List.nil_append, List.map_cons]; rfl, ?_⟩
+  intro l hl
+  simp only [List.map_append, List.mem_append, List.map_map, List.mem_map, List.map_cons, List.map_nil,
+    List.mem_cons, List.not_mem_nil, or_false, bare, Function.comp_apply] at hl
+  rcases hl with ⟨_, _, rfl⟩ | rfl | rfl | rfl | rfl <;> rfl
+
+theorem stmtHints_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell)
+    (first : Nat) (args rets : List Cell) :
+    ∃ tl, stmtHints (.dispatch h callees nfp joinCell x entry one first args rets) =
+      (h ++ [.allocFrameSel nfp x callees]) :: tl ∧ ∀ l ∈ tl, l = [] := by
+  simp only [stmtHints]
+  unfold emitDispatch
+  dsimp only
+  split
+  · next he => simp at he
+  · refine ⟨_, by simp only [List.cons_append, List.map_cons]; rfl, ?_⟩
+    intro l hl
+    simp only [List.map_append, List.mem_append, List.map_map, List.mem_map, List.map_cons, List.map_nil,
+      List.mem_cons, List.not_mem_nil, or_false, bare, Function.comp_apply] at hl
+    rcases hl with (⟨_, _, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨_, _, rfl⟩ <;> rfl
 
 /-! ## The hints by position -/
 
@@ -175,15 +193,6 @@ theorem hintsSparse_append : ∀ (k : Nat) (a b : List (List LHint)),
       have e : k + 1 + a.length = k + (h :: a).length := by simp; omega
       rw [List.cons_append, hintsSparse, hintsSparse, hintsSparse_append (k + 1) a b, e]
       split <;> rfl
-
-/-! ## Witness stream names -/
-
-/-- **`streamNameOk` for the kernel**: `String.any` exposes no body to the kernel, the list of a
-string's characters does. -/
-def streamNameOkK (s : String) : Bool := !s.isEmpty && !s.toList.any Char.isWhitespace
-
-theorem streamNameOkK_eq (s : String) : streamNameOkK s = streamNameOk s := by
-  simp only [streamNameOkK, streamNameOk, String.any, String.contains_bool_eq]
 
 end
 end LeanVM.Compiler

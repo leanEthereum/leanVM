@@ -126,14 +126,6 @@ theorem TmpsApart.with (h : TmpsApart tf pf) :
       (cellCounts (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (blockOps pf.fn.body 0)) =
       true := h.parts.1
 
-/-- **No temporary is placed at the cell past the argument and return cells** (a registered
-loop helper's own frame pointer). -/
-theorem TmpsApart.self (h : TmpsApart tf pf) {t : V} (ht : t ∈ Stmt.tmpsList tf.core.body) :
-    cellP pf.locs t ≠ some (2 + tf.core.params.length + tf.rets) := fun he => by
-  have := (tmpCellSet_contains pf.locs _ _).mpr ⟨t, ht, he⟩
-  rw [h.parts.2.2.2.1] at this
-  cases this
-
 /-- **A temporary has a cell.** -/
 theorem TmpsApart.cell (h : TmpsApart tf pf) {t : V} (ht : t ∈ Stmt.tmpsList tf.core.body) :
     ∃ n, cellP pf.locs t = some n := by

@@ -267,15 +267,16 @@ def time : IO UInt32 := do
   IO.println s!"total: {t4 - t0} ms"
   return 0
 
-/-- The modedness check (`Compiler.modedB`, `fnCheck`'s last clause) on every function of the
-guest as placed: the functions that fail it, and its time beside placement's; then the jump
-tables' check (`Compiler.tablesB`, `compileChecked`'s last clause) at the lowered program's slots. -/
+/-- The modedness check (`Compiler.modedB`, a clause of `ModedFacts`) on every function of the
+guest as placed, with the hints the back end gives it: the functions that fail it, and its time beside placement's; then
+the jump tables' check (`Compiler.tablesB`, a clause of `ModedFacts` too) at the lowered program's slots. -/
 def moded : IO UInt32 := do
   let P ← guestCore
   let t0 ← IO.monoMsNow
   let (pfns, _) ← orThrow (placeProgram P)
   let t1 ← IO.monoMsNow
-  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.name
+  let fns ← orThrow (hoistFns (sigTable P) (pfns.map (·.fn)))
+  let bad := (P.zip (pfns.zip fns)).filterMap fun (tf, pf, l) => if modedB tf pf l.hintsAt then none else some tf.name
   let t2 ← IO.monoMsNow
   IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
   for b in bad do IO.println s!"not moded: {b}"
@@ -286,7 +287,7 @@ def moded : IO UInt32 := do
   for b in badT do IO.println s!"table not in the slots: {b}"
   return (if bad.isEmpty && badT.isEmpty then 0 else 1)
 
-/-- The loop-shape check (`Compiler.Complete.loopB`, `fnCheck`'s loop clause) on every function of
+/-- The loop-shape check (`Compiler.Complete.loopB`, a clause of `ModedFacts`) on every function of
 the guest as placed: the functions that fail it, and its time. -/
 def loops : IO UInt32 := do
   let P ← guestCore
@@ -313,16 +314,16 @@ def hasSelList : List Stmt → Bool
   | s :: ss => hasSel s || hasSelList ss
 end
 
-/-- What the back end's correctness theorem covers of the guest: every function, since
-`fn_sound` asks nothing of the trace (`Compiler.placeSound`); those with no `match` and no
-`dispatch` have no selector obligation. -/
+/-- What `fn_sound` asks of the guest's functions beside the check of their placement. Every function needs that check
+(`Compiled.Cpl.GuestChecks`): no theorem says that placement is right. Those with a `match` or a `dispatch` also have
+a selector obligation. -/
 def coverage : IO UInt32 := do
   let P ← guestCore
   let chained := P.filter fun tf => tf.trace.any fun e => match e with
     | .chain => true
     | _ => false
   let sel := P.filter fun tf => hasSelList tf.core.body
-  IO.println s!"functions: {P.length}, none outside the theorem (fn_sound; main by program_sound)"
+  IO.println s!"functions: {P.length}, each sound by the kernel's check of its placement (fn_sound; main by program_sound)"
   IO.println s!"with a chain of matches: {chained.length}"
   IO.println s!"  {chained.map (·.name)}"
   IO.println s!"with a match or a dispatch (a selector obligation): {sel.length}"

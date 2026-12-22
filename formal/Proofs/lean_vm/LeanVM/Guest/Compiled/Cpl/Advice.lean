@@ -2,7 +2,7 @@
   LeanVM.Guest.Compiled.Cpl.Advice
 
   The guest's assembled program `guestAssembled` has the statement's advice: `main`'s frame size
-  and the hints by pc, from the per-entry advice test (`adviceOk`).
+  and the hints by pc, from the entries' hints (`HintsOk`).
 -/
 
 module
@@ -17,10 +17,10 @@ import all Spec.Data.AdviceHints
 `assembleAt` lists each function's hints by pc, in layout order (`assembleAt_hints`, `hintsFrom`,
 by function `fnHints`), resolved at the layout, which they read only through its frame sizes
 (`fnHints_frame`). For the guest the layout's frame sizes are the pieces' layout `layG`'s
-(`guest_frame`): the hoisted functions have the names, lengths and frame sizes of the emitted ones
-(`hoisted_info`), which the pieces give (`emit_info`). `__jump_tables` holds no hint, and entry `j`
-is laid out from `pcOf j` with frame size `frameOf j` (`guest_withTables`), so the per-entry test
-`adviceOk` gives function `j + 1`'s hints of the statement's advice; `Data.adviceHints` is their
+(`guest_frame`): the hinted functions have the names, lengths and frame sizes of the emitted ones
+(`guest_infoOk`), which the pieces give (`emit_info`). `__jump_tables` holds no hint, and entry `j`
+is laid out from `pcOf j` with frame size `frameOf j` (`guest_withTables`), so the per-entry
+`HintsOk` gives function `j + 1`'s hints of the statement's advice; `Data.adviceHints` is their
 concatenation.
 
 `guestAssembled_mainFrame`, `guestAssembled_hints`: given three facts about the data the kernel
@@ -148,7 +148,7 @@ theorem jtFn_hints (base : ℕ) (slots : Array KVal) : ∀ i ∈ (jtFn base slot
   obtain ⟨x, -, rfl⟩ := hi
   rfl
 
-/-- Function `j` as laid out, `H j` hoisted: function `0`, `main`, holds the jump tables in its
+/-- Function `j` as laid out, `H j` with its hints: function `0`, `main`, holds the jump tables in its
 frame. -/
 def laidOutG (n : ℕ) (os : List FnOut) (H : ℕ → Lowered) (j : ℕ) : Lowered :=
   if j = 0 then { H 0 with frameSize := (framesOf n os).getD 0 0 } else H j
@@ -262,29 +262,48 @@ end Gen
 
 /-! ## The guest -/
 
-/-- **What the pieces give of entry `j` emitted**: its name, length and frame size. -/
+/-- The names, lengths and frame sizes of the emitted functions of a chain. -/
+theorem chainOut_info {l : Layout} : ∀ (placed : List Placed) (tfs : List TracedFn) (os : List FnOut) (frs : List ℕ)
+    (cfs : List CompiledFunction) (pc : ℕ), ChainOut l pc placed tfs os frs cfs →
+    ∀ (j : ℕ) (pf : Placed), placed[j]? = some pf → Compiler.infoOf (emitFn pf.fn).1 =
+      ((tfs.getD j default).core.id, (os.getD j default).size, (os.getD j default).frame)
+  | [], _, _, _, _, _, _, _, _, hj => by simp at hj
+  | pf :: pfs, tf :: tfs, o :: os, fr :: frs, cf :: cfs, _, ⟨h, hrest⟩, j, pf', hj => by
+      cases j with
+      | zero =>
+          obtain rfl : pf = pf' := by simpa using hj
+          obtain ⟨-, hid, hframe, hsize, -⟩ := h
+          simp only [Compiler.infoOf, hsize, List.getD_cons_zero, ← hid, ← hframe]
+      | succ j => exact chainOut_info pfs tfs os frs cfs _ hrest j pf' (by simpa using hj)
+
+/-- The emissions of the guest's functions are the statement's. -/
+theorem guest_chain : ChainOut layG (tablesEnd outsG).len guestPlaced guestTraced outsG
+    (framesOf (tablesEnd outsG).len outsG) Data.functions.tail := by
+  have hw := List.all_eq_true.mp functions_wellChunked
+  have hmem : ∀ x ∈ GuestPlaced.xsG, x.cf ∈ Data.functions.tail := fun x hx => by
+    rw [← GuestPlaced.xsG_cf]
+    exact List.mem_map_of_mem hx
+  rw [guestPlaced, ← GuestPlaced.xsG_pf, ← GuestPlaced.xsG_cf]
+  exact chainOut_of_emitted _ _ _ _ _ GuestPlaced.xsG_heads GuestPlaced.xsG_fills GuestPlaced.xsG_ok
+    (fun x hx => hw _ (List.mem_of_mem_tail (hmem x hx)))
+    fun x hx => Nat.le_of_ble_eq_true (List.all_eq_true.mp GuestPlaced.functions_pos _ (hmem x hx))
+
+/-- **Entry `j` emitted**: its name, length and frame size. -/
 theorem emit_info {j : ℕ} (hj : j < guestTraced.length) :
     Compiler.infoOf (emitFn (placedG j).fn).1 =
-      ((guestTraced.getD j default).core.id, (outsG.getD j default).size, (outsG.getD j default).frame) := by
-  have hp := guest_pieces j hj
-  unfold pieceAt at hp
-  dsimp only at hp
-  obtain ⟨pf, hpf, -, h3, h4, h5, -⟩ := pieceOk_spec hp
-  obtain ⟨-, -, t', hG⟩ := guest_placed hj
-  rw [hG] at hpf
-  obtain ⟨rfl, -⟩ := Prod.mk.inj (Except.ok.inj hpf)
-  simp only [Compiler.infoOf, h3, h4, h5]
+      ((guestTraced.getD j default).core.id, (outsG.getD j default).size, (outsG.getD j default).frame) :=
+  chainOut_info _ _ _ _ _ _ guest_chain j _ (guestPlaced_get hj)
 
-/-- **The hoisted entries** have the names, lengths and frame sizes of the emitted ones. -/
-theorem guest_infoOk (hh : HoistAll) : InfoOk guestTraced outsG fun j => hoistedOf (placedG j).fn := by
+/-- **The hinted entries** have the names, lengths and frame sizes of the emitted ones. -/
+theorem guest_infoOk : InfoOk guestTraced outsG hintedG := by
   intro j hj
-  have hk := hoistFn_ops (entryOk_spec (entryOk_placed hh hj)).1
+  have hk := hintedAt_ops (placedG j).fn (hintsG j)
   rw [← emit_info hj]
   simp only [opsKey, Prod.mk.injEq] at hk
-  simp only [Compiler.infoOf, hk.1, hk.2.2, ← Array.size_map (f := LInstr.op), hk.2.1]
+  simp only [Compiler.infoOf, hintedG, hk.1, hk.2.2, ← Array.size_map (f := LInstr.op), hk.2.1]
 
-theorem guestSlots_size : guestSlots.size = (tablesEnd outsG).len := by
-  rw [guestSlots, ← slotsOfOuts_eq]
+theorem slotsG_len : slotsG.size = (tablesEnd outsG).len := by
+  rw [← slotsOfOuts_eq]
   simp [slotsOfOuts, slotsFrom]
 
 theorem outsG_ne : outsG ≠ [] := by
@@ -293,47 +312,44 @@ theorem outsG_ne : outsG ≠ [] := by
   rw [h, GuestPiece.guestTraced_length] at this
   cases this
 
-theorem guestHoisted_range : guestHoisted = (List.range guestTraced.length).map fun j => hoistedOf (placedG j).fn := by
-  rw [guestHoisted, guestPlaced, List.map_map, List.map_map]
-  rfl
-
 theorem guest_pos : 0 < guestTraced.length := by
   have := GuestPiece.guestTraced_length
   omega
 
 /-- **The guest's layout has the pieces' frame sizes.** -/
-theorem guest_frame (hh : HoistAll) :
-    (layout (withTables guestHoisted guestSlots).1 (withTables guestHoisted guestSlots).2).1.frame = layG.frame := by
-  rw [guestHoisted_range, layout_frame_gen guestSlots guest_pos guestSlots_size slots_ne outs_length outsG_ne
-    (guest_infoOk hh), layG_eq]
+theorem guest_frame :
+    (layout (withTables guestHinted slotsG).1 (withTables guestHinted slotsG).2).1.frame = layG.frame := by
+  rw [guestHinted, layout_frame_gen slotsG guest_pos slotsG_len slots_ne outs_length outsG_ne
+    guest_infoOk, layG_eq]
 
 theorem flatten_map_cons_nil {α β : Type} {f : α → List β} {a : α} {as : List α} (h : f a = []) :
     ((a :: as).map f).flatten = (as.map f).flatten := by
   rw [List.map_cons, List.flatten_cons, h, List.nil_append]
 
 theorem guestAssembled_eq :
-    guestAssembled = assembleAt (layout (withTables guestHoisted guestSlots).1 (withTables guestHoisted guestSlots).2).1
-      (layout (withTables guestHoisted guestSlots).1 (withTables guestHoisted guestSlots).2).2
-      (withTables guestHoisted guestSlots).1 := assemble_def _ _
+    guestAssembled = assembleAt (layout (withTables guestHinted slotsG).1 (withTables guestHinted slotsG).2).1
+      (layout (withTables guestHinted slotsG).1 (withTables guestHinted slotsG).2).2
+      (withTables guestHinted slotsG).1 := assemble_def _ _
 
 /-- **`main`'s frame** in the guest's assembled program is the advice's. -/
-theorem guestAssembled_mainFrame (hh : HoistAll) (hm : layG.frame.getD 1 0 = Data.adviceMainFrame) :
+theorem guestAssembled_mainFrame (hm : layG.frame.getD 1 0 = Data.adviceMainFrame) :
     guestAssembled.mainFrame = Data.adviceMainFrame := by
   rw [guestAssembled_eq, assembleAt_eq]
   dsimp only
-  rw [guest_frame hh, hm]
+  rw [guest_frame, hm]
 
+set_option linter.concreteInstances false in
 /-- **The hints of the guest's assembled program are the advice's.** -/
-theorem guestAssembled_hints (hh : HoistAll) (h0 : (Data.adviceFns.getD 0 default).2.2.isEmpty = true)
+theorem guestAssembled_hints [GuestChecks] (h0 : (Data.adviceFns.getD 0 default).2.2.isEmpty = true)
     (hlen : Data.adviceFns.length = guestTraced.length + 1) :
     guestAssembled.hints.toList.map (fun q => (q.1, q.2.map Complete.execHint)) = Data.adviceHints := by
-  have hse : guestSlots.isEmpty = false := by
-    rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, guestSlots_size]
+  have hse : slotsG.isEmpty = false := by
+    rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, slotsG_len]
     exact Nat.pos_of_ne_zero slots_ne
-  rw [guestAssembled_eq, assembleAt_hints, hintsFrom_frame (guest_frame hh), guestHoisted_range,
-    withTables_gen guestSlots guest_pos hse outsG_ne (guest_infoOk hh), hintsFrom,
+  rw [guestAssembled_eq, assembleAt_hints, hintsFrom_frame guest_frame, guestHinted,
+    withTables_gen slotsG guest_pos hse outsG_ne guest_infoOk, hintsFrom,
     fnHints_of_nil _ (jtFn_hints _ _), List.nil_append, Nat.zero_add]
-  rw [jtFn_size, hints_gen layG guestSlots.size outs_length outsG_ne (guest_infoOk hh), guestSlots_size,
+  rw [jtFn_size, hints_gen layG slotsG.size outs_length outsG_ne guest_infoOk, slotsG_len,
     List.map_flatten, List.map_map, Data.adviceHints]
   obtain ⟨a, as, ha⟩ : ∃ a as, Data.adviceFns = a :: as := by
     cases h : Data.adviceFns with
@@ -349,7 +365,7 @@ theorem guestAssembled_hints (hh : HoistAll) (h0 : (Data.adviceFns.getD 0 defaul
   · intro k h1 h2
     have hk : k < guestTraced.length := by simpa using h1
     simp only [List.getElem_map, List.getElem_range, Function.comp_apply]
-    have hE := (entryOk_spec (entryOk_placed hh hk)).2.2
+    have hE := (hintsG_spec hk).1.fnHints
     rw [ha, List.getD_cons_succ, List.getD_eq_getElem _ _ (by omega)] at hE
     exact hE
 

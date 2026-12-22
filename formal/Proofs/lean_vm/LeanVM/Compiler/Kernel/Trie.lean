@@ -13,47 +13,16 @@ public import LeanVM.Compiler.Map
 # Lists by index
 
 The kernel evaluates an `Array` as the list it wraps: reading entry `i` walks `i` cells, and a
-loop over the indices of an array reads each entry so, quadratic in its length. `NMap.ofList l`
+loop over the indices of an array reads each entry so, quadratic in its length. `NMap.ofListK l`
 holds entry `i` of `l` at key `i` of a trie (`Compiler.Map`), whose reads take as many steps as
-the key has binary digits (`get?_ofList`).
-
-`ofList` stores the entries one by one, each down a path from the root, and the kernel rebuilds
-the trie at each store: on a list of a few thousand entries that is most of a check. `ofListK`
-builds the same map down from the root, entry `0` there and the others split between the
-children (`halves`), only as far as a read reaches (`get?_ofListK`). `listAt l d i` reads entry
-`i` of `l` so; compiled, it reads `ofList` (`listAt_eq_listAtC`).
+the key has binary digits (`get?_ofListK`). It is built down from the root, entry `0` there and the
+others split between the children (`halves`), only as far as a read reaches: stored one by one, the
+entries would each rebuild the path from the root.
 -/
 
 namespace LeanVM.Compiler.NMap
 
 variable {α : Type}
-
-/-- The entries of `l` stored from key `k` on, into `m`. -/
-@[expose] public def ofListFrom (m : NMap α) (k : ℕ) : List α → NMap α
-  | [] => m
-  | a :: as => ofListFrom (m.insert k a) (k + 1) as
-
-/-- The entries of `l`, entry `i` at key `i`. -/
-@[expose] public def ofList (l : List α) : NMap α := ofListFrom {} 0 l
-
-public theorem get?_ofListFrom : ∀ (l : List α) (m : NMap α) (k i : ℕ),
-    (ofListFrom m k l).get? i = if k ≤ i then l[i - k]?.or (m.get? i) else m.get? i
-  | [], m, k, i => by simp [ofListFrom]
-  | a :: as, m, k, i => by
-      rw [ofListFrom, get?_ofListFrom as, get?_insert]
-      by_cases h : i = k
-      · subst h
-        simp
-      · by_cases h' : k ≤ i
-        · obtain ⟨d, rfl⟩ : ∃ d, i = k + (d + 1) := ⟨i - k - 1, by omega⟩
-          simp [show k + 1 ≤ k + (d + 1) by omega, show k + (d + 1) - (k + 1) = d by omega,
-            show k + (d + 1) - k = d + 1 by omega]
-        · simp [h, h', show ¬k + 1 ≤ i by omega]
-
-/-- **Entry `i` of `l` is at key `i`.** -/
-public theorem get?_ofList (l : List α) (i : ℕ) : (ofList l).get? i = l[i]? := by
-  rw [ofList, get?_ofListFrom]
-  simp
 
 /-- The cells of a list at even and at odd positions. -/
 @[expose] public noncomputable def halves (l : List α) : List α × List α :=
@@ -112,25 +81,3 @@ public theorem get?_ofListK (l : List α) (i : ℕ) : (ofListK l).get? i = l[i]?
   rw [Trie.get_eq_getC, get_trieOf _ _ (Nat.le_refl _)]
 
 end LeanVM.Compiler.NMap
-
-namespace LeanVM.Compiler
-
-variable {α : Type}
-
-/-- **Entry `i` of `l`**, `d` past its end, read from `NMap.ofListK`. -/
-@[expose] public noncomputable def listAt (l : List α) (d : α) (i : ℕ) : α :=
-  ((NMap.ofListK l).get? i).getD d
-
-/-- `listAt`, compiled: the trie built by `NMap.ofList`. -/
-@[expose] public def listAtC (l : List α) (d : α) : ℕ → α :=
-  let t := NMap.ofList l
-  fun i => (t.get? i).getD d
-
-public theorem listAt_eq (l : List α) (d : α) (i : ℕ) : listAt l d i = l.getD i d := by
-  simp [listAt, NMap.get?_ofListK, List.getD_eq_getElem?_getD]
-
-@[csimp] public theorem listAt_eq_listAtC : @listAt = @listAtC := by
-  funext α l d i
-  simp [listAt_eq, listAtC, NMap.get?_ofList, List.getD_eq_getElem?_getD]
-
-end LeanVM.Compiler

@@ -145,8 +145,8 @@ structure MCx where
   locs : VMap Loc
   loadCells : NMap Unit
   mulCells : NMap Unit
-  /-- The hints at each instruction of the function (its hoisted code's). -/
-  hints : Array (List LHint) := #[]
+  /-- The hints at each instruction of the function, by position. -/
+  hints : Nat → List LHint
   /-- The folded sizes: `pk s k` when the core body makes `s` the word `g^k` (`constPow`). -/
   pk : V → Nat → Bool
 
@@ -542,8 +542,11 @@ def callRes (cs : CallSite) : LHint :=
   | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length + 1)
   | none => .allocFrame cs.nfp cs.callee
 
+/-- The hints at instruction `i` of the code `l`, none past its end. -/
+def Lowered.hintsAt (l : Lowered) (i : Nat) : List LHint := (l.code[i]?.map (·.hints)).getD []
+
 /-- The hints at instruction `pos` of the function. -/
-def hintsAt (cx : MCx) (pos : Nat) : List LHint := cx.hints.getD pos []
+def hintsAt (cx : MCx) (pos : Nat) : List LHint := cx.hints pos
 
 /-- No hint at the `n` instructions from `pos`. -/
 def noHints (cx : MCx) (pos n : Nat) : Bool := (List.range n).all fun i => (hintsAt cx (pos + i)).isEmpty
@@ -888,19 +891,13 @@ def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
         | _ => true
     | none => true
 
-/-- **The modedness check** of function `tf` placed as `pf`, on the hints of its hoisted code
-(`hoistFn`, as `compileTraced` runs it), each instruction's at its position, its shifted heap
-pointers frame addresses (`ptrsB`). -/
-def modedB (tf : TracedFn) (pf : Placed) : Bool :=
+/-- **The modedness check** of function `tf` placed as `pf`, its instructions carrying the hints `h` by position, its
+shifted heap pointers frame addresses (`ptrsB`). The hints are not trusted: the check refuses any the executor could
+not run where they are. -/
+def modedB (tf : TracedFn) (pf : Placed) (h : Nat → List LHint) : Bool :=
+  let cells := blockCells pf.locs ({}, {}) tf.core.body
   ptrsB tf pf &&
-  match hoistFn (sigOf tf).1 pf.fn with
-  | .ok l =>
-      let cells := blockCells pf.locs ({}, {}) tf.core.body
-      l.code.size == blockSize pf.fn.body &&
-        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow tf.core.body⟩ pf.fn.body 0 0
-          tf.core.body
-          (entryS tf)).isSome
-  | .error _ => false
+    (chkL ⟨pf.locs, cells.1, cells.2, h, constPow tf.core.body⟩ pf.fn.body 0 0 tf.core.body (entryS tf)).isSome
 
 end
 end LeanVM.Compiler

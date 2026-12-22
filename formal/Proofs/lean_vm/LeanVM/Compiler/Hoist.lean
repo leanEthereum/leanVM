@@ -2,9 +2,8 @@
   LeanVM.Compiler.Hoist
 
   A function's `HeapBuf` reservations in the order of the core memory model: every `HeapBuf` some
-  run allocates after a call has its hint moved to just before the function's first call, as the
-  Rust lowering's `hoist_heap_bufs` does (`crates/zkdsl_compiler/src/lower/hoist.rs` at leanVM
-  `a60d88cadb`). Only hints move.
+  run allocates after a call has its hint moved to just before the function's first call. Only hints
+  move.
 -/
 
 module
@@ -24,7 +23,7 @@ else right after the hints queued before the statement at depth `0` that holds i
 a chain of `match`es). No instruction changes, since a `HeapBuf` pointer is a fresh cell only its
 hint writes (`hoistFn_ops`).
 
-A `HeapBuf` that cannot move fails the function, as in the Rust lowering:
+A `HeapBuf` that cannot move fails the function:
 
 * one some run allocates after a call, in a branch, or past a `return` from the place it would
   move to: moved, it would be reserved on runs that never allocate it;
@@ -40,8 +39,9 @@ flow inside a function only runs forward (a loop is a function of its own), so c
 execution order, and two instructions in different arms of one branch never run together
 (`CodeShape.runsOnTo`).
 
-`hoistFn_late`: after the pass no `HeapBuf` reservation follows a frame reservation that some run
-executes before it (`lateSites` is empty).
+The pass fails if a `HeapBuf` reservation still follows a frame reservation that some run executes
+before it (`lateSites`). The completeness proof trusts none of this: the modedness check (`Moded`)
+refuses such a reservation in the hints it is given.
 -/
 
 namespace LeanVM.Compiler
@@ -160,7 +160,7 @@ def lateSites (s : CodeShape) (sites : List ResSite) : List ResSite :=
 /-- The cells `base ..< base + n`. -/
 def cellRun (base n : Nat) : List Cell := (List.range n).map (base + ·)
 
-/-- The frame cells written once an instruction has run (the Rust lowering's `touched`): those it
+/-- The frame cells written once an instruction has run: those it
 writes on every run, and those it reads, which the executors require written. A `MUL` back-solves
 at most one operand, so its three cells are written. A `DEREF` writes its frame cell only if its
 other side is written, so only its pointer counts; a slot's destination likewise; a copy into the
@@ -173,7 +173,7 @@ def touched : LOp → List Cell
   | .mulNextFrame a b _ => [a, b]
   | _ => []
 
-/-- The frame cells a hint writes, of those a `HeapBuf` size may be (`hint_writes`). -/
+/-- The frame cells a hint writes, of those a `HeapBuf` size may be. -/
 def hintWrites : LHint → List Cell
   | .resolved (.witnessStack _ base len) | .resolved (.fieldLimbs _ base len) => cellRun base len
   | .resolved (.log2Ceil _ dst _ _) | .resolved (.inverse _ dst) => [dst]
@@ -205,7 +205,7 @@ def runEnd (s : CodeShape) (level : Nat) (x : Nat × Nat) (k hi : Nat) : Nat :=
   ((List.range' k (hi - k)).find? fun e => (s.path e)[level]? != some x).getD hi
 
 /-- The cells written on every run through the instructions `lo ..< hi`, which all lie in the arms
-of the path of length `level` they share (`written_in`): what the instructions at that level
+of the path of length `level` they share: what the instructions at that level
 write or read (`touched`, `hintWrites`), and what every arm of a branch there does. A run that
 returns inside the range never leaves it, so the writes of an arm that returns count. `fuel`
 bounds the depth. -/
@@ -237,7 +237,7 @@ def constantExponent (s : CodeShape) (code : Array LInstr) (cell i : Nat) : Opti
   set.bind (smallLog loopLogLimit)
 
 /-- The reservation `x`, sized where the cells `written` are: a runtime size must be one of them,
-or a constant `g^k`, which takes its place (`sized_by`). -/
+or a constant `g^k`, which takes its place. -/
 def sizedBy (s : CodeShape) (code : Array LInstr) (written : List Cell) (h : LHint) (i : Nat) :
     Option LHint :=
   match h with
@@ -249,8 +249,8 @@ def sizedBy (s : CodeShape) (code : Array LInstr) (written : List Cell) (h : LHi
 /-- Hint `j` of instruction `i`. -/
 def hintAt (hs : Array (List LHint)) (i j : Nat) : LHint := (hs.getD i [])[j]?.getD default
 
-/-- The hints `hs` with the late reservations `late` (in code order) moved to `at`, in order, as
-`moved` gives them (`move_hints`). -/
+/-- The hints `hs` with the late reservations `late` (in code order) moved to `at_`, in order, as
+`moved` gives them. -/
 def moveHints (hs : Array (List LHint)) (late : List ResSite) (moved : List LHint) (at_ : Nat × Nat) :
     Array (List LHint) :=
   let kept := hs.mapIdx fun i l =>
@@ -259,7 +259,7 @@ def moveHints (hs : Array (List LHint)) (late : List ResSite) (moved : List LHin
   kept.set! at_.1 (l.take at_.2 ++ moved ++ l.drop at_.2)
 
 /-- Move the `HeapBuf` reservations some run reaches after a call to just before the function's
-first call (`hoist_heap_bufs`), `argCells` its argument cells; an error names a reservation that
+first call, `argCells` its argument cells; an error names a reservation that
 cannot move. -/
 def moveLate (s : CodeShape) (argCells : Nat) (code : Array LInstr) (hs : Array (List LHint)) :
     Except String (Array (List LHint)) := do
@@ -371,33 +371,13 @@ theorem hoistFns_ops {sigs : FMap (Nat × Nat)} :
           cases h
           simp only [List.map_cons, hoistFn_ops hl, hoistFns_ops hls]
 
-/-- **No `HeapBuf` is late after the pass**: no `HeapBuf` reservation follows a frame reservation
-that some run executes before it. -/
-theorem hoistFn_late {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l) :
-    lateSites (shapeOf pf) (sitesOf (l.code.map (·.hints))) = [] := by
-  unfold hoistFn at h
-  split at h
-  · cases h
-  · next hs hh =>
-    cases h
-    unfold hoistHints at hh
-    split at hh
-    · cases hh
-    · split at hh
-      · next hl =>
-        cases hh
-        simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hl
-        rw [withHints_hints hl.1]
-        exact hl.2
-      · cases hh
-
 /-- The witness streams a hint pops. -/
 def streamsOf : LHint → List String
   | .resolved (.witnessStack s _ _) | .resolved (.witnessHeap s _ _ _) => [s]
   | _ => []
 
 /-- A witness stream's name is one word of the hints' text form (`H pc wstack NAME …`): not empty,
-with no whitespace (the Rust parser's `stream_name`). -/
+with no whitespace. -/
 def streamNameOk (s : String) : Bool := !s.isEmpty && !s.any Char.isWhitespace
 
 /-- Every witness stream a function pops has a name `streamNameOk` accepts; an error names the first

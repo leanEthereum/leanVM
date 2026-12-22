@@ -29,7 +29,7 @@ pointer cell at that offset names), and every cell it says holds `1` does.
   of a value not known reads a written cell (`hload`: the slot or the destination is written; the
   latter when the value is known, by the check's names invariant), a solved product's other factor
   is nonzero or the solved factor's cell already written (`hsolve`).
-* `rhintIn_sound`: likewise for a hint, given the executor's `HintAt` for it.
+* `lhintIn_sound`: likewise for a hint, given the executor's `HintAt` for it.
 * `joinAll_sound`: a join's state holds of a track every way's state holds of.
 * `finish_names`: once the check is done with a core atom, the cells of the values it names are
   written (the names invariant that turns `Step.Named` into written cells).

@@ -4,9 +4,8 @@ import LeanVMTests.Programs.Fixes
 /-!
 # Where the back end reserves `HeapBuf`s, and what it rejects
 
-On the programs of `LeanVMTests.Programs.Fixes` (`Compiler.Hoist`, after the Rust lowering's
-`lower/hoist.rs` and its tests in `crates/zkdsl_compiler/tests/suite/layout.rs` at leanVM
-`a60d88cadb`): every program there compiles; in `f`, the reservations of `x = HeapBuf(11)` and
+On the programs of `LeanVMTests.Programs.Fixes` (`Compiler.Hoist`): every program there compiles; in `f`, the
+reservations of `x = HeapBuf(11)` and
 `y = HeapBuf(13)`, `y` allocated after a call of `sq`, come before `sq`'s frame, in that order; a
 `HeapBuf` that would pass one that stays, or that is not sized before the function's first call or
 lies in a branch some run reaches after one, is an error naming it; and a witness stream's name is

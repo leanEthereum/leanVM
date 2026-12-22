@@ -4,7 +4,7 @@ import LeanVMTests.Compiler.Moded
 /-!
 # The loop-shape check on the test programs
 
-`Compiler.Complete.loopB` (`fnCheck`'s loop-shape clause) accepts every function of the compiler's
+`Compiler.Complete.loopB` (a clause of `Compiled.Cpl.ModedFacts`) accepts every function of the compiler's
 test programs as placed, and rejects a loop count at a call of a function that is no loop helper.
 -/
 
@@ -18,7 +18,7 @@ def loops (t : TestProgram) : Loops :=
   | .error _ => {}
   | .ok fns => loopTable (withConstTable (fns.map (·.1)))
 
-#guard programs.all fun t => (placed t).all fun (tf, pf) =>
+#guard programs.all fun t => (placed t).all fun (tf, pf, _) =>
   Complete.loopFnB (loops t) tf && Complete.loopB (loops t) tf pf
 
 -- Some test program has a loop helper.
@@ -26,7 +26,7 @@ def loops (t : TestProgram) : Loops :=
 
 /-- The loop counts of a test program's call sites. -/
 def counts (t : TestProgram) : List LoopCount :=
-  (placed t).flatMap fun (_, pf) => (Complete.callSites pf.fn.body).filterMap (·.loop)
+  (placed t).flatMap fun (_, pf, _) => (Complete.callSites pf.fn.body).filterMap (·.loop)
 
 -- The check meets both kinds of loop count.
 #guard programs.any fun t => (counts t).any fun | .constant _ => true | .bound .. => false
@@ -36,7 +36,7 @@ def counts (t : TestProgram) : List LoopCount :=
 def loopCall (f : String) : PStmt :=
   .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, [], [], some (.constant 2), false⟩
 
-#guard programs.all fun t => (placed t).all fun (tf, pf) =>
+#guard programs.all fun t => (placed t).all fun (tf, pf, _) =>
   !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } }
 
 /-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
@@ -46,8 +46,8 @@ def badSkips (pf : Placed) : List Stmt :=
     cs.loop.map fun _ => .callIf (V.param 0) cs.callee [V.param 0, V.param 1]
 
 -- An untaken loop call the check cannot bound is rejected.
-#guard programs.any fun t => (placed t).any fun (_, pf) => !(badSkips pf).isEmpty
-#guard programs.all fun t => (placed t).all fun (tf, pf) => (badSkips pf).isEmpty ||
+#guard programs.any fun t => (placed t).any fun (_, pf, _) => !(badSkips pf).isEmpty
+#guard programs.all fun t => (placed t).all fun (tf, pf, _) => (badSkips pf).isEmpty ||
   !Complete.loopB (loops t) { tf with core := { tf.core with body := badSkips pf ++ tf.core.body } } pf
 
 end LeanVMTests.Compiler.LoopCheck
