@@ -22,7 +22,7 @@ statement's (`Exec.runOp`, `formal/Spec/Prover/Execute.lean`) under `StRelG` and
   writes agree (`foldlM_sim`); the statement covers the read cells after its writes, the model
   before, which commute (`foldlM_ensure`).
 
-`runOp_keccak_reads`: a `KECCAK` keeps the step count and only appends to the unwritten reads.
+`runOp_keccak_reads`: a `KECCAK` keeps the step count and the next free cell, and only appends to the unwritten reads.
 -/
 
 namespace ProverAsm.Model.Execute
@@ -531,13 +531,14 @@ private theorem bind_eq_ok {ε α β : Type} {X : Except ε α} {f : α → Exce
   | error e => cases h
   | ok a => exact ⟨a, rfl, h⟩
 
-/-- A `KECCAK` keeps the step count and records the cells it reads unwritten after the ones
+/-- A `KECCAK` keeps the step count and the next free cell, and records the cells it reads unwritten after the ones
 before. -/
 theorem runOp_keccak_reads [GPowTable T] {plan : Plan} {ks ks' : Array KeccakState} {m m' : Mem T}
     {r r' : Run} {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
     {flags : KeccakFlags}
     (h : runOp plan ks m r (.keccak mo tail b8 cap out x flags) = .ok (m', r', ks')) :
-    r'.steps = r.steps ∧ ∃ l, m'.unwrittenReads = m.unwrittenReads ++ l := by
+    r'.steps = r.steps ∧ r'.nextFree = r.nextFree ∧
+      ∃ l, m'.unwrittenReads = m.unwrittenReads ++ l := by
   simp only [runOp] at h
   generalize keccakInputOf flags = inp at h
   obtain ⟨cells, -, h⟩ := bind_eq_ok h
@@ -548,7 +549,7 @@ theorem runOp_keccak_reads [GPowTable T] {plan : Plan} {ks ks' : Array KeccakSta
     obtain ⟨m2, hw, h⟩ := bind_eq_ok h
     cases h
     obtain ⟨l, hl⟩ := keccakReads_reads hr
-    exact ⟨rfl, l, by rw [keccakWrite_reads hw, hl]⟩
+    exact ⟨rfl, rfl, l, by rw [keccakWrite_reads hw, hl]⟩
   · cases h
 
 end
