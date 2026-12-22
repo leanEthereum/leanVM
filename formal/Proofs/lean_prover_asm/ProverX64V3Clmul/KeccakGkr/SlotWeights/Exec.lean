@@ -394,19 +394,26 @@ theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true
       (.bin .add .W64 (.bin .mul .W64 (.var 8) (.lit 38400)) (.var 25)) ∧
     regOf wZ.S2 .r9 = .load 2 32 8 ∧ regOf wZ.S2 .r8 = .load 2 40 8 := by heavy_decide
 
-theorem ok_wO : edgeOkF 18 σI0 oC iC 6 wO.S1 lim0 = true := by heavy_decide
+theorem ok_wO : edgeOkF 18 σI0 oC iC 6 wO.S1 lim0 = true ∧
+    (oC.dirty ++ lim0).all (covered σI0 [] oC iC) = true := by heavy_decide
 
-theorem ok_wI : edgeOkF 18 [] iC cC 7 wI.S2 lim0 = true := by heavy_decide
+theorem ok_wI : edgeOkF 18 [] iC cC 7 wI.S2 lim0 = true ∧
+    (iC.dirty ++ lim0).all (covered [] [] iC cC) = true := by heavy_decide
 
-theorem ok_wC : edgeOkF 18 σA cC aC 9 wC.S0 lim0 = true := by heavy_decide
+theorem ok_wC : edgeOkF 18 σA cC aC 9 wC.S0 lim0 = true ∧
+    (cC.dirty ++ lim0).all (covered σA [] cC aC) = true := by heavy_decide
 
-theorem ok_wA : edgeOkF 18 σB aC bC 9 wA.S0 lim0 = true := by heavy_decide
+theorem ok_wA : edgeOkF 18 σB aC bC 9 wA.S0 lim0 = true ∧
+    (aC.dirty ++ lim0).all (covered σB [] aC bC) = true := by heavy_decide
 
-theorem ok_wB_next : edgeOkF 18 σI bC iC 7 wB.S0 (lim0 ++ [(8, 0, 24)]) = true := by heavy_decide
+theorem ok_wB_next : edgeOkF 18 σI bC iC 7 wB.S0 (lim0 ++ [(8, 0, 24)]) = true ∧
+    (bC.dirty ++ lim0).all (covered σI [] bC iC) = true := by heavy_decide
 
-theorem ok_wB_seg : edgeOkF 18 σO bC oC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true := by heavy_decide
+theorem ok_wB_seg : edgeOkF 18 σO bC oC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true ∧
+    (bC.dirty ++ lim0).all (covered σO [] bC oC) = true := by heavy_decide
 
-theorem ok_wB_out : edgeOkF 18 [] bC xC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true := by heavy_decide
+theorem ok_wB_out : edgeOkF 18 [] bC xC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true ∧
+    (bC.dirty ++ lim0).all (covered [] [] bC xC) = true := by heavy_decide
 
 theorem ok_wX_ret : exitOk 128 xC.toCut wX.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true := by heavy_decide
 

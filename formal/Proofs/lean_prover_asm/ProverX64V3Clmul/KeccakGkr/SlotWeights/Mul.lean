@@ -83,6 +83,9 @@ theorem σB_eq : σB = σBx := by heavy_decide
 theorem wB_mem : wB.S0.mem.take 3 = [⟨8, 16, 8, .var 50⟩, ⟨8, 8, 8, cB 1⟩, ⟨8, 0, 8, cB 0⟩] := by
   heavy_decide
 
+theorem wB_mem1 : wB.S1.mem.take 3 = [⟨8, 16, 8, .var 50⟩, ⟨8, 8, 8, cB 1⟩, ⟨8, 0, 8, cB 0⟩] := by
+  heavy_decide
+
 end
 
 /-! ## The values -/

@@ -91,12 +91,13 @@ structure SegG (c : KeccakClaim) (wp : BitVec 64) (first count s : Nat) (g : Nat
   g31 : g 31 = wp
   g32 : g 32 = BitVec.ofNat 64 c.weights.length
 
-/-- **At a segment's head** (`oC`): segment `s` the ghost `28`, the segments before it written. -/
+/-- **At a segment's head** (`oC`): segment `s` the ghost `28`, at most `eq`'s length (each
+segment before it passed the bound check on `eq`), the segments before it written. -/
 def PO [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LoopF rt S σ D m0 sh c g d ∧ SegG c wp first count (g 28).toNat g ∧
-    Outs sh c first (g 28).toNat 0 g d.dmem
+    (g 28).toNat ≤ nOf sh c ∧ Outs sh c first (g 28).toNat 0 g d.dmem
 
 end
 
@@ -642,7 +643,7 @@ theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     refine .done _ (.inr (.inl ⟨_, hA.nextF (B := oC) hm hpc ok_wZ_seg.1
       (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq)
       (bounds_table hpre rfl rfl hL'.labs)
-      (hcovZ (t := 16) ok_wZ_seg.2.1 hH (hkeep 25 (by omega))) ⟨hL', ?_, fun e he ↦ ?_⟩⟩))
+      (hcovZ (t := 16) ok_wZ_seg.2.1 hH (hkeep 25 (by omega))) ⟨hL', ?_, ?_, fun e he ↦ ?_⟩⟩))
     · have h28 : gOf σO0 (zC.envAt k g st.data) 28 = 0#64 := (gOf_given (σ := σO0) rfl).trans rfl
       rw [h28, BitVec.toNat_zero]
       refine ⟨by omega, ?_, ?_, ?_, ?_⟩
@@ -661,6 +662,9 @@ theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · rw [gOf_given (σ := σO0) rfl, hr8]
         simp only [Sym.eval]
         exact hword (o := 40) (by decide) hcl.wLen
+    · have h28 : gOf σO0 (zC.envAt k g st.data) 28 = 0#64 := (gOf_given (σ := σO0) rfl).trans rfl
+      rw [h28, BitVec.toNat_zero]
+      exact Nat.zero_le _
     · have h28 : gOf σO0 (zC.envAt k g st.data) 28 = 0#64 := (gOf_given (σ := σO0) rfl).trans rfl
       have h0 : swAt sh c first (gOf σO0 (zC.envAt k g st.data) 28).toNat 0 e = 0 := by
         unfold swAt
