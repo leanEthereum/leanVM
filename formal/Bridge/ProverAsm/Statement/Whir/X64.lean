@@ -195,12 +195,105 @@ round constants among them, which `duplex` reads too), `twiddle`'s (`twiddleTabl
 `standard` and `transform` call, and `FROBENIUS`, which `F64::inv` reads (`frobeniusTables`). -/
 def calleeTables : List (Label × List UInt8) := Keccak.firstNonceTables ++ twiddleTables ++ frobeniusTables
 
+/-- The vtable of `recursive_prover_with_prepared_basis`' `map_reduce` job. -/
+def recReduceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.14"
+
+/-- The vtable of `whir::round_msg_lsb`'s `map_reduce` job. -/
+def roundMsgVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.15"
+
+/-- The vtable of `whir::fold_and_msg_lsb`'s `map_reduce_with_state` job. -/
+def foldMsgVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.17"
+
+/-- The vtable of `Terms::project`'s `map_collect` job. -/
+def projectVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.18"
+
+/-- The vtable of `Terms::lift`'s first `for_each_chunks_mut` job. -/
+def liftAVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.22"
+
+/-- The vtable of `Terms::lift`'s second `for_each_chunks_mut` job. -/
+def liftBVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.23"
+
+/-- The vtable of `whir_lanes::fold_lanes`' `for_each_chunks_mut` job. -/
+def foldLanesVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.24"
+
+/-- The vtable of `whir_induce::induce_basis`' `for_each_chunks_mut` job on `F192`. -/
+def induceBasisVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.25"
+
+/-- The vtable of `whir_induce::induce_basis`' `for_each_chunks_mut` job on `Weights8`. -/
+def induceWeightsVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.27"
+
+/-- The vtable of `whir::fold_lsb`'s `for_each_chunks_mut` job. -/
+def foldLsbVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.26"
+
+/-- The vtable of `whir::glue`'s `for_each_chunks_mut` job. -/
+def glueVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.30"
+
+/-- The vtable of `transpose_forward_ntt_sparse_ext`'s second closure's job. -/
+def sparseNttAVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.37"
+
+/-- The vtable of `transpose_forward_ntt_sparse_ext`'s first closure's job. -/
+def sparseNttBVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.38"
+
+/-- The vtable of `commit_keeping`'s sink, the closure the recursive prover hands to `transform`. -/
+def recSinkVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.193"
+
+/-- The vtables the recursive prover and its callees read: their jobs', with their trampolines, and the sink's it hands to `transform`, with the closure. -/
+def whirVtables : List (Label × Label) :=
+  [(recReduceVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCINvB4_10map_reduceBJ_NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir36recursive_prover_with_prepared_basiss0_0NCB29_s1_0NCB29_s2_0E0Es_0B2d_"),
+   (roundMsgVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x83sum4Acc8BK_ENCINvB4_10map_reduceBJ_NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir13round_msg_lsbs0_0NCB2i_0NCB2i_s_0E0Es_0B2m_"),
+   (foldMsgVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTuTNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x83sum4Acc8BM_EENCINvB4_21map_reduce_with_stateuBL_NCINvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir21accumulate_msg_chunksNCNvB2A_16fold_and_msg_lsb0E0NCB2x_s_0NCINvB4_21map_reduce_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtBS_8gf2_64x34F192EKj2_uBL_B2v_B41_NCB2x_s0_0NCB2x_s1_0E0B6m_E0Es_0B2C_"),
+   (projectVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192ENCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB2B_5Terms7project0E0E0B2F_"),
+   (liftAVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB3B_5Terms4lifts0_00E0E0E0B3F_"),
+   (liftBVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB3B_5Terms4lifts_00E0E0E0B3F_"),
+   (foldLanesVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10whir_lanes10fold_laness_00E0E0E0B3A_"),
+   (induceBasisVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce12induce_basiss_00E0E0E0B3A_"),
+   (induceWeightsVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x38Weights8EKj1_NCINvB4_10chunks_mutB13_NCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce12induce_basis00E0E0E0B3E_"),
+   (foldLsbVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir8fold_lsb00E0E0E0B3A_"),
+   (glueVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192Kj1_NCINvB4_10chunks_mutB13_NCINvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir4glueKj2_E0E0E0E0B2D_"),
+   (sparseNttAVtableLabel,
+    "_RNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32transpose_forward_ntt_sparse_exts1_0B5_"),
+   (sparseNttBVtableLabel,
+    "_RNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32transpose_forward_ntt_sparse_exts_0B5_"),
+   (recSinkVtableLabel,
+    "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_")]
+
+/-- The vtable of `ring_switch::fold_1b_rows`' `map_reduce_with_state` job. -/
+def fold1bRowsVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.16"
+
+/-- The vtable of `ring_switch::prove_prepare`'s `map_collect` job. -/
+def provePrepareVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.19"
+
+/-- The vtable of `basis::equal_blocks`' `map_collect` job. -/
+def equalBlocksVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.20"
+
+/-- The vtables of the jobs `open_batch_mixed_whir_stacked` publishes besides the recursive prover's, with their trampolines. -/
+def openVtables : List (Label × Label) :=
+  [(fold1bRowsVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTuANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j40_ENCINvB4_21map_reduce_with_stateuBL_NCINvB4_11fold_reduceBL_NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11ring_switch12fold_1b_rows0NCB2R_s_0NvB2T_8xor_accsE0RB2P_NCB2t_s_0B40_E0Es_0B2V_"),
+   (provePrepareVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11ring_switch13prove_prepare0E0E0B22_"),
+   (equalBlocksVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectbNCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basis12equal_blocks0E0E0B14_")]
+
 /-- **What the opening and its callees need of the shared state**, with `S` bytes of stack, the
 read-only data `ts` of the code itself, and the regions `rs` the code writes: `GLOBAL_PANIC_COUNT`
 apart from the stack and `rs` (`PanicFree`; the pool's `PoolAt` holds it at `0`); the round
 constants (`RcAt`); `ts` and `calleeTables` at their labels, apart from `rs`; they, the count and
 `grind`'s closure vtable none of the runtime's and none of the pool's (`RodataSafe`), which the
-calls that allocate or dispatch may write; the vtable holding its `call` slot; the thread's block of
+calls that allocate or dispatch may write; the vtable holding its `call` slot; the vtables of the jobs
+the callees publish and of the sink the recursive prover hands to `transform` (`whirVtables`,
+`transformVtables`, `rowsVtables`, `fillEqVtables`); the thread's block of
 thread-local storage at `tb`, the `tls_index` at `tlsIndex` with offset `0` (local-dynamic), the thread's `IN_TASK` at
 `tb + dtpoff` clear; the memory `grind` reads besides its state (`GrindShared`, with the
 `WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's. -/
@@ -211,8 +304,9 @@ def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
     RodataSafe σ pool wp T m.dmem (tableRegions (ts ++ calleeTables) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize),
         (addrOf TranscriptTier.grindVtableLabel, 48)]) ∧
-    WordAt m.dmem (addrOf TranscriptTier.grindVtableLabel + 40#64) 8
-      (Kraken.label! TranscriptTier.grindClaimSym).toBitVec.toNat ∧
+    VtableSlotAt m.dmem (addrOf TranscriptTier.grindVtableLabel) vtableCall
+      (Kraken.label! TranscriptTier.grindClaimSym) ∧
+    VtablesAt m.dmem (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (tb + dtpoff) 1 0 ∧
     ∀ q, TranscriptTier.GrindShared pool wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q
@@ -302,7 +396,7 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell tlsIndex dtpoff openTables
-      (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T) m ∧
+      (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T) m ∧ VtablesAt m.dmem openVtables ∧
     reg m .rdi = a.ps ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
     (reg m .rsi).toNat = a.μ ∧ Whir.ladder a.μ a.ρ = some a.levels ∧
     reg m .rdx = a.stackVec ∧ VecKAt m.dmem a.stackVec a.stackBuf a.stack ∧

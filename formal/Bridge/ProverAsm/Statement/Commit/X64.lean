@@ -302,6 +302,90 @@ def transformTables : List (Label × List UInt8) :=
 /-- `commit_keeping`'s read-only data: `standard`'s and `transform`'s. -/
 def commitTables : List (Label × List UInt8) := standardTables ++ transformTables
 
+/-! ## The vtables -/
+
+/-- The vtables `vs` of the pinned `.data.rel.ro`, each a vtable's label and the function its `call` slot holds:
+the slot holds the function (`VtableSlotAt`). A job's vtable is the one `parallel::drain` calls through
+(`JobAt`), a closure's the one its callee calls through; the rodata gate's `labels` name each vtable a
+contract's code reads. -/
+def VtablesAt [Kraken.Labels] (d : DataMem) (vs : List (Label × Label)) : Prop :=
+  ∀ v ∈ vs, VtableSlotAt d (addrOf v.1) vtableCall (Kraken.label! v.2)
+
+/-- The vtable of `ntt::stage::transpose_lane_major`'s `for_each_chunks_mut` job. -/
+def transposeLaneMajorVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.21"
+
+/-- The vtable of `DeepPass::in_place`'s `for_each_chunks_mut` job. -/
+def deepInPlaceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.28"
+
+/-- The vtable of `AdditiveNttF64::hand_over`'s `for_each_chunks_mut` job. -/
+def handOverVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.29"
+
+/-- The vtable of `GatheredPass::run`'s job. -/
+def gatheredRunVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.35"
+
+/-- The vtable of `ntt::source::replicate`'s `for_each` job. -/
+def replicateVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.33"
+
+/-- The vtable of `DeepPass::with_message`'s job. -/
+def withMessageVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.34"
+
+/-- The vtables of the jobs `transform` and its callees publish, with their trampolines. -/
+def transformVtables : List (Label × Label) :=
+  [(transposeLaneMajorVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EKj1_NCINvB4_10chunks_mutB13_NCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt5stage20transpose_lane_major0E0E0E0B3x_"),
+   (deepInPlaceVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64Kj1_NCINvB4_10chunks_mutB13_NCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt4deepNtB2y_8DeepPass8in_place0E0E0E0B2C_"),
+   (handOverVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64Kj1_NCINvB4_10chunks_mutB13_NCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6encodeNtNtB2C_8twiddles14AdditiveNttF649hand_over0E0E0E0B2E_"),
+   (gatheredRunVtableLabel,
+    "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_"),
+   (replicateVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicates_0E0BI_"),
+   (withMessageVtableLabel,
+    "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt4deepNtB4_8DeepPass12with_messages_0B8_")]
+
+/-- The vtable of `openings::built_rows`' `for_each_chunks_mut` job from `rows`' first closure. -/
+def builtRowsAVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.31"
+
+/-- The vtable of `openings::built_rows`' `for_each_chunks_mut` job from `rows`' second closure. -/
+def builtRowsBVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.32"
+
+/-- The vtable of `openings::Rebuild::run`'s job. -/
+def rebuildRunVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.36"
+
+/-- The vtables of the jobs `rows` and its callees publish, with their trampolines. -/
+def rowsVtables : List (Label × Label) :=
+  [(builtRowsAVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTQSINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64ERSjB30_EKj1_NCINvB4_10chunks_mutB13_NCNCINvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openings10built_rowsNCINvMB3H_NtNtB3J_8twiddles14AdditiveNttF6413finished_rowsNCNvB4J_4rows0E0Es_0s0_0E0E0E0B3L_"),
+   (builtRowsBVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTQSINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64ERSjB30_EKj1_NCINvB4_10chunks_mutB13_NCNCINvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openings10built_rowsNCINvMB3H_NtNtB3J_8twiddles14AdditiveNttF6413finished_rowsNCNvB4J_4rowss0_0E0Es_0s0_0E0E0E0B3L_"),
+   (rebuildRunVtableLabel,
+    "_RNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openingsNtB6_7Rebuild3run0Ba_")]
+
+/-- The vtable of `multilinear::fill_eq_table`'s `for_each_chunks_mut` job. -/
+def fillEqVtableLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.8"
+
+/-- The vtable of the job `fill_eq_table` publishes, with its trampoline. -/
+def fillEqVtables : List (Label × Label) :=
+  [(fillEqVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNvNtB24_11multilinear13fill_eq_tables_0E0E0E0B24_")]
+
+/-- The vtable of `multilinear::mle_eval_par`'s `map_reduce` job. -/
+def mleEvalVtableLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.2"
+
+/-- The vtable of the job `mle_eval_par` publishes, with its trampoline. -/
+def mleEvalVtables : List (Label × Label) :=
+  [(mleEvalVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCINvB4_10map_reduceBJ_NCNvNtBP_11multilinear12mle_eval_pars_0NCB29_0NCB29_s0_0E0Es_0BP_")]
+
+/-- The vtable of `commit_keeping`'s sink, the closure `prove_execution`'s commit fragment hands to `transform`. -/
+def commitSinkVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.188"
+
+/-- `commit_keeping`'s sink's vtable, with the closure its `call` slot holds. -/
+def commitVtables : List (Label × Label) :=
+  [(commitSinkVtableLabel,
+    "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_")]
+
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
 stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
 def TwiddlePre [Kraken.Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
@@ -593,8 +677,9 @@ rebuilds from the lanes (`RebuildsFromLanes`, with the pool's `T` threads), as t
 (`encode_interleaved_with` the whole domain; `encode_lane_major` the whole domain, or its halves when it keeps
 nothing and the plan rebuilds from the lanes); `start ≥ 1` in RCX; at R8
 the source `Lanes` (tag `3`) of the message, `0 < nLanes ≤ numNtts`, `2^(N - start)` words a lane; the sink's
-environment in R9 and its vtable in the first stack word, its `call` slot the trampoline; `twiddle`'s tables
-(`run_layers`' closures call it). The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
+environment in R9 and its vtable in the first stack word, its `call` slot the trampoline (`VtableSlotAt`);
+`twiddle`'s tables (`run_layers`' closures call it); the vtables of the jobs it publishes (`transformVtables`).
+The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
 the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack, and its calls on blocks of that
 size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch, its
 thread-local memory `Free` the workers' scratch cells alone, not their lines: an old line is the runtime's
@@ -613,7 +698,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ j.Ready a.firstRow a.windowRows m.dmem ∧
   (∀ p, scratchRet m S p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
-  TablesAt m S transformTables ∧
+  TablesAt m S transformTables ∧ VtablesAt m.dmem transformVtables ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
     reg m .rdx = a.win ∧ WindowAt m.dmem a.win a.w (a.windowRows * a.numNtts) a.numNtts a.firstRow ∧
     (reg m .rcx).toNat = a.start ∧ 1 ≤ a.start ∧ a.start ≤ a.N ∧ a.N ≤ 63 ∧
@@ -626,7 +711,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     a.nLanes ≤ a.numNtts ∧
     reg m .r9 = a.sink.data ∧ a.sink.data ≠ 0 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧
     stackArg m 1 = a.sink.vtable.toNat ∧
-    ProverAsm.Runtime.WordAt m.dmem (off a.sink.vtable vtableCall) 8 a.sink.entry.toBitVec.toNat ∧
+    VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
     Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
     ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
@@ -683,7 +768,8 @@ ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the
 `sc`; the result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
-the regions, none of the runtime's or the pool's (`RodataSafe`). -/
+the regions, none of the runtime's or the pool's (`RodataSafe`); the vtables of the jobs it publishes
+(`rowsVtables`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -695,6 +781,7 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     (∀ i (h : i < positions.length), UsizeAt m.dmem (off (reg m .r9) (8 * i)) positions[i]) ∧
     positions.Pairwise (· ≤ ·) ∧ (∀ q ∈ positions, q < 2 ^ N) ∧ 0 < numNtts ∧ N ≤ 63 ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S runLayersTables ∧
+    VtablesAt m.dmem rowsVtables ∧
     RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables) ∧
     Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
     ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables)
@@ -776,7 +863,8 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
-and the result's fields; the live-ins; `twiddle`'s tables; the round constants, which `keccak_f` reads when the
+and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
+the jobs `transform` publishes (`commitVtables`, `transformVtables`); the round constants, which `keccak_f` reads when the
 fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the round constants and
 the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
 constants are apart, off the stack, none of the runtime's. -/
@@ -787,7 +875,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
-    TranscriptTier.RcAt m.dmem ∧
+    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
@@ -877,7 +965,8 @@ System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up
 scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
-mapped and apart from the arguments; its callees' read-only data (`oodTables`); the round constants, which the
+mapped and apart from the arguments; its callees' read-only data (`oodTables`) and the vtables of the jobs they
+publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
 sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the round constants and the
 counter none of the runtime's or the pool's (`RodataSafe`). The arguments, the tables and the round constants are
 apart, off the stack, none of the runtime's. -/
@@ -887,7 +976,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧ TranscriptTier.RcAt m.dmem ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
+    VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
     ProofBytesAt m.dmem (loc.ps m) buf proof ∧ (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
