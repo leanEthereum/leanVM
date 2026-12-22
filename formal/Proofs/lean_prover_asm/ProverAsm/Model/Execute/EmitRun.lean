@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Execute.EmitKeccak
+public import ProverAsm.Model.Execute.EmitPlaced
 public import ProverAsm.Model.Execute.Execute
 
 /-!
@@ -9,7 +9,7 @@ public import ProverAsm.Model.Execute.Execute
 `executeOnce_emits`: when the statement's executor halts, `execute_once`'s walk starts from a
 memory related to the statement's, the statement's loop splits into its steps (`loopParts`), and,
 given what `lean_vm` gives of those steps (`PartFacts`), the steps the walk hands the trace match
-the statement's (`walkEmits_matches_placed`).
+the statement's (`walkEmits_matches_placed` with `keccakPlaced`).
 -/
 
 namespace ProverAsm.Model.Execute
@@ -25,7 +25,7 @@ variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 starting state `s0` are those `execute_once` and `Exec.execute` build, the statement's loop from
 `s0` splits into `parts`, and for statement steps `steps` against which `lean_vm` gives each part
 (`PartFacts`), the steps the walk from `rm` hands the trace match `steps`. -/
-theorem executeOnce_emits (hg : GInj) (A : Arms T) (hK : KeccakPlaced T) {prog : LeanIsaProgram}
+theorem executeOnce_emits (hg : GInj) (A : Arms T) {prog : LeanIsaProgram}
     {pi : PublicInput} {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
     {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
     (hstr : StreamRel names C plan.streams ∅) (hsz : plan.prog.size ≤ 2 ^ 29)
@@ -79,12 +79,12 @@ theorem executeOnce_emits (hg : GInj) (A : Arms T) (hK : KeccakPlaced T) {prog :
   obtain ⟨parts, hparts⟩ := loopParts_of_loop C _ _ hsf
   refine ⟨rm2, sm, parts, by rw [hr1]; exact hr2, hs2, hparts,
     fun hfacts ↦ ?_⟩
-  exact walkEmits_matches_placed hg A hK hP hsz hpos Exec.maxSteps hst
+  exact walkEmits_matches_placed hg A (keccakPlaced hg) hP hsz hpos Exec.maxSteps hst
     (by rw [Nat.zero_add, maxSteps_eq]) hparts hfacts
 
 /-- **The steps `execute_once` hands the trace match the statement's run**, on the compiled
 program's plan (`planNew`), as `executeOnce_compiled`. -/
-theorem executeOnce_emits_compiled (hK : KeccakPlaced T) {cp : Compiled} (hcp : cp.Good)
+theorem executeOnce_emits_compiled {cp : Compiled} (hcp : cp.Good)
     {prog : LeanIsaProgram} (henc : cp.Encodes prog) (hlog : prog.logSize < 30) {pi : PublicInput}
     {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup)
     {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi (cp.advice witness) = .ok e) :
@@ -107,7 +107,7 @@ theorem executeOnce_emits_compiled (hK : KeccakPlaced T) {cp : Compiled} (hcp : 
   obtain ⟨C, hC⟩ := ctxOf_ok gInj hcp henc witness
   obtain ⟨hP, hS, hmf⟩ := planNew_rel gInj hcp henc hw hC
   have hs : (planNew cp witness).1.prog.size = 2 ^ prog.logSize := hP.size.trans (Ctx.of_size hC)
-  obtain ⟨rm, sm, parts, h1, h2, h3, h4⟩ := executeOnce_emits gInj (arms T) hK hC hP hS
+  obtain ⟨rm, sm, parts, h1, h2, h3, h4⟩ := executeOnce_emits gInj (arms T) hC hP hS
     (by rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega))
     (by rw [hs]; exact Nat.two_pow_pos _) hex
   refine ⟨C, rm, sm, parts, hC, h1, h2, h3, ?_⟩

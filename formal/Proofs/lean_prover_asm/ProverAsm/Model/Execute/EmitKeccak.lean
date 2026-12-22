@@ -6,7 +6,7 @@ public import ProverAsm.Model.Execute.EmitArms
 # The `KECCAK` arm hands the trace the statement's step
 
 `keccakEmit`: a `KECCAK`'s `emitOf` matches the statement's step, given its placed write's fill
-limbs (`KeccakPlaced`). Its seventeen read cells are the cells `fp + o + s` of its offsets
+limbs (`KeccakPlaced`, proved in `EmitPlaced`). Its seventeen read cells are the cells `fp + o + s` of its offsets
 (`cellParts`), each the image cell the statement's read names; its written cells `fp + out + j`
 likewise; its `fill` is read `0`'s low limb or read `8`'s high one, whose values the state the
 instruction runs from holds and the image keeps (`PartFacts.readU`).
@@ -146,7 +146,7 @@ def outsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (
     (out : Nat) (flags : KeccakFlags) : List E :=
   (List.range flags.written).map fun k ↦ (readIn memIdx img (g ^ fp * (g ^ k * g ^ out))).getD 0
 
-/-- **A placed write's fill limbs**, the one part of the `KECCAK` arm taken as given: the Rust's,
+/-- **A placed write's fill limbs**, the part of the `KECCAK` arm `EmitPlaced` proves: the Rust's,
 from the written cells' values before the step (`isa::place_value`'s fills, `placeFillsOf`), are the
 statement's, from their values in the image (`placeFills`). -/
 structure KeccakPlaced (T : Type) [GPowTable T] [LawfulGPowTable T] : Prop where
@@ -171,6 +171,41 @@ theorem written_le (flags : KeccakFlags) : flags.written ≤ 13 := by
   split
   · rename_i c _; have := c.isLt; omega
   · split <;> omega
+
+/-- **A `KECCAK`'s written cells** resolve in the image: the statement's read of `g^fp · g^k · o_out`
+names cell `fp + out + k`. -/
+theorem keccak_outs (hg : GInj) {prog : LeanIsaProgram} {C : Exec.Ctx}
+    {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ} {u v : Exec.St} {st : Step}
+    (hf : PartFacts prog C memIdx img u v st) {ins : Array Nat} {out : Nat} {flags : KeccakFlags}
+    (hC : C.ops[u.pc]? = some (.keccak ins out flags))
+    (hx : Exec.runOp C u (.keccak ins out flags) = .ok v) :
+    ∀ k < flags.written, ∃ h : u.fp + out + k < 2 ^ κ,
+      Extraction.gLogIn memIdx κ (g ^ u.fp * (g ^ k * g ^ out)) = some ⟨u.fp + out + k, h⟩ := by
+  intro k hk
+  obtain ⟨om, otail, ob8, ocap, ox, l, hI, -, -⟩ := insOf_keccak (hf.ins _ hC)
+  obtain ⟨-, hout⟩ := exec_keccak_cells hx
+  have he := hf.exec
+  rw [hI] at he
+  simp only [executeWith] at he
+  obtain ⟨F, -, he⟩ := bind_isSome_of he
+  obtain ⟨_, -, he⟩ := bind_isSome_of he
+  have hO : (readIn memIdx img (g ^ u.fp * (g ^ k * g ^ out))).isSome := by
+    rcases hpl : flags.place with _ | c
+    · rw [hpl] at he
+      obtain ⟨_, hM, -⟩ := bind_isSome_of he
+      have := guard_some hM ⟨k, by have := written_le flags; omega⟩ hk
+      rw [this]; rfl
+    · rw [hpl] at he
+      obtain ⟨_, hM, -⟩ := bind_isSome_of he
+      have hk' : k < placedCells c := by simpa [KeccakFlagBits.written, hpl] using hk
+      exact option_mapM_isSome (by rw [hM]; rfl) k (List.mem_range.2 hk')
+  have hk13 := written_le flags
+  have e : g ^ u.fp * (g ^ k * g ^ out) = g ^ (u.fp + out + k) := by
+    have h : u.fp + (k + out) = u.fp + out + k := by omega
+    rw [← pow_add, ← pow_add, h]
+  rw [e] at hO ⊢
+  exact resolve hg hf.idxSound (le_trans hf.κle (by decide))
+    (by unfold Exec.maxCells at hout; omega) hO
 
 /-- **The `KECCAK` arm hands the trace the statement's step**, a placed write's fill limbs given
 (`KeccakPlaced`). -/
@@ -204,17 +239,6 @@ theorem keccakEmit (hg : GInj) (hP : KeccakPlaced T) : KeccakEmit T where
     simp only [executeWith] at he
     obtain ⟨F, hF, he⟩ := bind_isSome_of he
     obtain ⟨_, -, he⟩ := bind_isSome_of he
-    have hO : ∀ k < flags.written, (readIn memIdx img (g ^ u.fp * (g ^ k * g ^ out))).isSome := by
-      intro k hk
-      rcases hpl : flags.place with _ | c
-      · rw [hpl] at he
-        obtain ⟨_, hM, -⟩ := bind_isSome_of he
-        have := guard_some hM ⟨k, by have := written_le flags; omega⟩ hk
-        rw [this]; rfl
-      · rw [hpl] at he
-        obtain ⟨_, hM, -⟩ := bind_isSome_of he
-        have hk' : k < placedCells c := by simpa [KeccakFlagBits.written, hpl] using hk
-        exact option_mapM_isSome (by rw [hM]; rfl) k (List.mem_range.2 hk')
     -- each read cell resolves to `fp + l[c]`, whose value the state holds
     have hR : ∀ c (hc : c < 17),
         (Extraction.gLogIn memIdx κ (g ^ u.fp * keccakInputCellOffset om otail ob8 ocap ox
@@ -233,16 +257,8 @@ theorem keccakEmit (hg : GInj) (hP : KeccakPlaced T) : KeccakEmit T where
       rfl
     have hW : ∀ k < flags.written,
         (Extraction.gLogIn memIdx κ (g ^ u.fp * (g ^ k * g ^ out))).map Fin.val =
-          some (u.fp + out + k) := by
-      intro k hk
-      have hk13 := written_le flags
-      have e : g ^ u.fp * (g ^ k * g ^ out) = g ^ (u.fp + out + k) := by
-        have h : u.fp + (k + out) = u.fp + out + k := by omega
-        rw [← pow_add, ← pow_add, h]
-      have hr := hO k hk
-      rw [e] at hr ⊢
-      obtain ⟨_, hres⟩ := resolve hg hf.idxSound (le_trans hf.κle (by decide))
-        (by unfold Exec.maxCells at hout; omega) hr
+          some (u.fp + out + k) := fun k hk ↦ by
+      obtain ⟨_, hres⟩ := keccak_outs hg hf hC hx k hk
       rw [hres]; rfl
     have hl2 : ∀ c (hc : c < 17), l[c] = (cellParts (keccakOffsets mo tail b8 cap out x) c).1 +
         (cellParts (keccakOffsets mo tail b8 cap out x) c).2 := by
