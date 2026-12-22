@@ -548,8 +548,9 @@ theorem dec_lt4 (x : BitVec 64) :
 theorem rate_spec [Kraken.Labels] {env : Env} :
     (SBool.cmp .ult .W64 (.bin .add .W64 (.var 9) (.lit 18446744073709551615)) (.lit 4)).eval env =
       decide (1 ≤ (env.vars 9).toNat ∧ (env.vars 9).toNat ≤ 4) := by
-  show BitVec.ult (env.vars 9 + BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 4) = _
-  rw [BitVec.ult, show (BitVec.ofNat 64 4).toNat = 4 from rfl]
+  -- rewrites, not a defeq check: the kernel's unfolding of the literals recurses too deep
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.ult,
+    BitVec.toNat_ofNat]
   exact decide_eq_decide.mpr (dec_lt4 _)
 
 /-! ## The entry -/
