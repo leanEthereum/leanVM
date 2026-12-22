@@ -361,7 +361,8 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
     ⟨hs7, wrt.inv_frame _ _ _ hA.inv fun p hp' => by
       rw [h3, hst6 p (fun hr => (houtOwn p hr).1 hp'.1)], LiveApart.kept hA.apart hk37,
       fun p hp' => ?_, fun _ h => .inl h.1,
-      GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)]⟩, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩⟩
+      GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)]⟩,
+    fun _ h => .inl h.1, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩⟩
   · have hno2 : ¬ σ.own p := fun h => hp' (.inl h)
     have hni : ¬ InRange out 8 p := fun h => hp' (.inr (.inr (.inl h)))
     rw [h3, hst6 p hni]
