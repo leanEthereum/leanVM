@@ -116,6 +116,7 @@ structure BumpFacts (y y' : SegMem T) (c : Nat) : Prop where
     if y.own c = true then max y.seg.counts ((y.mem.cells c).count + 1) else y.seg.counts
   cache : y'.seg.cache = y.seg.cache
   aband : y'.seg.abandoned = y.seg.abandoned
+  next : y'.seg.next = y.seg.next
   fresh : ∀ k, k ≠ c → y'.fresh k = y.fresh k
   overOther : ∀ k, k ≠ c → y'.seg.overlay k = y.seg.overlay k
   overOwn : y.own c = true → y'.seg.overlay = y.seg.overlay ∧
@@ -136,14 +137,14 @@ theorem bumpFacts (y : SegMem T) (c : Nat) (hf : ¬ (y.own c = false ∧ y.forei
     simp only [SegMem.own, Bool.or_eq_false_iff] at ho'
     rcases hov : y.seg.overlay c with _ | o
     · rw [bump_none ho hf' hov]
-      refine ⟨rfl, rfl, fun k ↦ by simp [ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, fun k hk ↦ ?_, fun k hk ↦ ?_,
+      refine ⟨rfl, rfl, fun k ↦ by simp [ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, rfl, fun k hk ↦ ?_, fun k hk ↦ ?_,
         fun h ↦ absurd h (by simp [ho]), fun _ ↦ ?_⟩
       · simp [SegMem.fresh, SegMem.foreign]
       · simp [setAt, hk]
       · refine ⟨⟨{ y.fresh c with count := (y.fresh c).count + 1 }, (y.fresh c).count, 0⟩,
           (y.fresh c).count, by simp, ?_, rfl, .inr ⟨hov, ?_, rfl⟩⟩ <;> simp [SegMem.view, ho, hov]
     · rw [bump_some ho hf' hov]
-      refine ⟨rfl, rfl, fun k ↦ by simp [ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, fun k hk ↦ ?_, fun k hk ↦ ?_,
+      refine ⟨rfl, rfl, fun k ↦ by simp [ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, rfl, fun k hk ↦ ?_, fun k hk ↦ ?_,
         fun h ↦ absurd h (by simp [ho]), fun _ ↦ ?_⟩
       · simp [SegMem.fresh, SegMem.foreign]
       · simp [setAt, hk]
@@ -153,7 +154,7 @@ theorem bumpFacts (y : SegMem T) (c : Nat) (hf : ¬ (y.own c = false ∧ y.forei
   · rw [bump_own ho]
     have ho' := ho
     simp only [SegMem.own, Bool.or_eq_true] at ho'
-    refine ⟨rfl, rfl, fun k ↦ by simp [Mem.setCell, ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, fun k hk ↦ ?_,
+    refine ⟨rfl, rfl, fun k ↦ by simp [Mem.setCell, ho], rfl, rfl, rfl, by simp [ho], rfl, rfl, rfl, fun k hk ↦ ?_,
       fun k hk ↦ rfl, fun _ ↦ ⟨rfl, rfl⟩, fun h ↦ absurd h (by simp [ho])⟩
     simp [SegMem.fresh, SegMem.foreign, Mem.setCell, hk]
 
@@ -275,6 +276,21 @@ theorem state_of_isWritten {T : Type} {u : Mem T} {k : Nat} (h : u.isWritten k =
     simp [Mem.isWritten, Mem.covered, hn] at h
   simpa [Mem.isWritten, Mem.covered, hk] using h
 
+/-- A cell that is not written stays so when a count is raised. -/
+theorem bump_isWritten_false {T : Type} {u : Mem T} {c k : Nat} (hc : u.Clean)
+    (h : u.isWritten k = false) : (u.bump c).2.isWritten k = false := by
+  by_contra hw
+  have hw' : (u.bump c).2.isWritten k = true := by simpa using hw
+  have hst := state_of_isWritten hw'
+  have hst' : (u.cells k).state = .written := by
+    rw [Execute.bump_cells] at hst
+    by_cases hkc : k = c <;> simpa [hkc] using hst
+  have hlt : k < u.used := by
+    by_contra hn
+    rw [hc k (by omega)] at hst'
+    cases hst'
+  simp [Mem.isWritten, Mem.covered, hlt, hst'] at h
+
 /-- `read` of a written cell is `bump`. -/
 theorem read_eq_bump {T : Type} {u : Mem T} {c : Nat} (h : (u.cells c).state = .written) :
     (u.read c).2.2 = (u.bump c).2 := by
@@ -356,7 +372,7 @@ theorem sim_bump
   refine .inr ?_
   have F := SegMem.bumpFacts y c hfo
   show SegSim ctx (u.bump c).2 (y.bump c).2
-  obtain ⟨σ, s, hσ, hM, hSub, hlinks⟩ := h.spec
+  obtain ⟨σ, s, hσ, hM, hSub, hlinks, hσs, hput, hlink⟩ := h.spec
   have hune : ∀ k, k ≠ c → (u.bump c).2.cells k = u.cells k := fun k hk ↦ by
     simp [Execute.bump_cells, hk]
   have huc : (u.bump c).2.cells c = { u.cells c with count := (u.cells c).count + 1 } := by
@@ -404,7 +420,7 @@ theorem sim_bump
       rcases hko : y.own k with _ | _
       · simp [F.overOther k hkc, F.fresh k hkc]
       · simp [F.cells, hkc]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- ownEq
     intro k hk hs
     rw [F.own] at hk
@@ -498,6 +514,25 @@ theorem sim_bump
       exact h.unwrittenZero k hk hs
     · simp only [hkc, ite_false] at hs ⊢
       exact h.unwrittenZero k hk hs
+  · -- heldUnwritten
+    intro k hk hko hs
+    rw [F.own] at hko
+    rw [hview] at hs
+    have hs' : (y.view k).state = .unwritten := by
+      by_cases hkc : k = c
+      · subst hkc; simpa using hs
+      · simpa [hkc] using hs
+    exact bump_isWritten_false h.cleanU (h.heldUnwritten k hk hko hs')
+  · -- heldLinks
+    intro k j hk hko hs
+    rw [F.own] at hko
+    rw [hview] at hs
+    have hs' : (y.view k).state = .unwritten := by
+      by_cases hkc : k = c
+      · subst hkc; simpa using hs
+      · simpa [hkc] using hs
+    rw [Execute.bump_links]
+    exact h.heldLinks k j hk hko hs'
   · -- overMono
     intro k o hov
     by_cases hkc : k = c
@@ -529,6 +564,41 @@ theorem sim_bump
       · obtain ⟨-, -, -, -, -, -, -, -, -, h8, -⟩ := hrel hco
         exact h8 k (h.overKeys k o' hov')
       · rw [(F.overOwn hco).2]; exact h.overKeys k o' hov'
+  · -- overOwn
+    intro k o hov
+    rw [F.own]
+    by_cases hco : y.own c = true
+    · rw [(F.overOwn hco).1] at hov
+      exact h.overOwn k o hov
+    · have hco' : y.own c = false := by simpa using hco
+      by_cases hkc : k = c
+      · subst hkc; exact hco'
+      · rw [F.overOther k hkc] at hov
+        exact h.overOwn k o hov
+  · -- overUsed
+    intro k o hov hne
+    rw [F.used]
+    by_cases hkc : k = c
+    · subst hkc; omega
+    · rw [F.overOther k hkc] at hov
+      have := h.overUsed k o hov hne
+      omega
+  · -- heldNext
+    intro k hk
+    rw [F.next]
+    exact h.heldNext k hk
+  · -- untouched
+    intro k hk hov h1 h2 h3
+    rw [F.own] at hk
+    have hkc : k ≠ c := by
+      rintro rfl
+      by_cases hc : y.own k = true
+      · rw [hc] at hk; cases hk
+      · obtain ⟨o', -, h5, -⟩ := hrel (by simpa using hc)
+        rw [h5] at hov; cases hov
+    rw [F.overOther k hkc] at hov
+    rw [hune k hkc]
+    exact h.untouched k hk hov h1 h2 h3
   · -- used
     rw [Execute.bump_used, Mem.used_ensure, F.used, h.used]
     omega
@@ -570,11 +640,17 @@ theorem sim_bump
     rw [Execute.bump_reads, h.reads]
   · -- spec
     refine ⟨σ.ensure c, { s with used := max s.used (c + 1) }, (Execute.bump_rel hσ c).1,
-      models_ensure hM c, ?_, ?_⟩
+      models_ensure hM c, ?_, ?_, hσs, ?_, ?_⟩
     · rw [F.events]; exact hSub
     · intro k j hj
       rw [F.links] at hj
       exact hlinks k j hj
+    · intro k v hk
+      rw [F.events] at hk
+      exact hput k v hk
+    · intro a b hab
+      rw [F.events] at hab
+      exact hlink a b hab
   · -- own
     rw [F.own]; exact h.own
   · exact h.cleanU.bump c
