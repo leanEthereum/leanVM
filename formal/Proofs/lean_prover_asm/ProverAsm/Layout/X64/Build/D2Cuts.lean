@@ -17,8 +17,8 @@ to 1256), calls `drain` (1107) and joins (1108 to 1171), as D1 does.
 
 Its cuts have the placements' regions (`rsB rsWin`, 0 to `rD + 3`: the dispatch's, the output and input words,
 `.LCPI325_1`, the windows). The wake loop's worker `t + 1` (region `rD + 4`, ghost 88) and parked worker's parker word
-(region `rD + 5`, ghost 91) are D1's (`Build.D1Cuts`), as are its ghosts 89, 90 and 92. Ghosts from 230: the inline
-loop's task (230), a `div`'s quotient and remainder (231, 232).
+(region `rD + 5`, ghost 91) are D1's (`Build.D1Cuts`), as are its ghosts 89, 90 and 92. Ghosts from 260: the inline
+loop's task (260), a `div`'s quotient and remainder (261, 262).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -64,10 +64,10 @@ def cutD2 (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words
     (dirty := [(rD + 3, 0, 3360)] ++ dirty)
     (al := alC ++ al) (ret := ret)
 
-/-- **The inline loop's head** (`.LBB325_193`, 1186) at task `t` (ghost 230): RBX the task count, R14 the job's
+/-- **The inline loop's head** (`.LBB325_193`, 1186) at task `t` (ghost 260): RBX the task count, R14 the job's
 pair, RBP `memset`, R12 the output words. -/
 def cMS : Cut2 :=
-  cutD2 1186 [] [(.rbx, tasks2), (.r14, .ptr 0 2200), (.r15, .var 230), (.rbp, .label "memset"), (.r12, .ptr rD 0)]
+  cutD2 1186 [] [(.rbx, tasks2), (.r14, .ptr 0 2200), (.r15, .var 260), (.rbp, .label "memset"), (.r12, .ptr rD 0)]
     wT2 (ret := 1226)
 
 /-- **After a chunk's `memset`** (1226). -/
@@ -108,9 +108,9 @@ def c1552 : Cut2 :=
 /-- D2's cuts' directives. -/
 def cutsD2 : List Nat := [1104, 1108, 1186, 1226, 1237, 1245, 1256, 1552] ++ stopSites
 
-/-- The state after a `div`: RAX and RDX the ghosts `231` and `232`, the flags unknown. -/
+/-- The state after a `div`: RAX and RDX the ghosts `261` and `262`, the flags unknown. -/
 def afterDiv2 (S : SState) : SState :=
-  ((S.setReg .rax (some (.var 231))).setReg .rdx (some (.var 232))).setFlags unknownFlags
+  ((S.setReg .rax (some (.var 261))).setReg .rdx (some (.var 262))).setFlags unknownFlags
 
 /-- The inline loop's `div`s, by the chunk's `65536` words (RCX), RDX `0`. -/
 def divs2 : List Nat := [1198, 1207]
