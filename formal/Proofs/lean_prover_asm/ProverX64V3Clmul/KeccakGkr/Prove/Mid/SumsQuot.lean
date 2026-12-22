@@ -336,7 +336,7 @@ theorem quot_edge (he : Entry c) {A : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
         gOf_keep fun r hr ↦ by simp only [List.mem_singleton] at hr; subst hr; dsimp; omega
       refine ⟨(hP.p.write he (le_refl _) hk hs (fun p hp ↦ hp)
           (by rw [muLen he]; exact mu_walk he hA hA0 hm hW') (hdf.trans hP.p.1.p.k.df)).congr
-          fun i hi ↦ hlow i (by omega), ?_⟩
+          fun i hi ↦ hlow i (by omega), ?_, (hlow 122 (by decide)).trans hP.chunk⟩
       show (tasksOf q).eval (A.envAt k g st.data) = _
       rw [tasksOf_eval hP.rem, hq]
 

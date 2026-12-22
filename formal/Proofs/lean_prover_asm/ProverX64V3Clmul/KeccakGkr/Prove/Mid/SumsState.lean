@@ -91,10 +91,12 @@ structure PDiv2 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop wher
 def PDivL2 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PDiv2 c g d ∧ nM c < 2 ^ 32
 
-/-- **The head** (`c1018`): the buffer zero, the task count `n / 512` (ghost `125`). -/
+/-- **The head** (`c1018`): the buffer zero, the task count `n / 512` (ghost `125`), the chunk
+`512` (ghost `122`, in the chunks' slice). -/
 structure P1018 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   p : PZ kAll c g d
   tasks : g 125 = BitVec.ofNat 64 (nM c / 512)
+  chunk : g 122 = 512#64
 
 end
 
