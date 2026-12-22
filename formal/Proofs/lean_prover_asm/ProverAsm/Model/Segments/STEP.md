@@ -64,36 +64,43 @@ gave up, or its events are no longer a prefix of the final ones).
   .ok (m', r'.shift d bc, pre ++ ks') ∧ R m' n'`, where `Run.shift d bc r` adds `d` steps and the
   bytecode counts `bc`.
 
-### O. `Segments/Reorder.lean`: order-independence of puts and links (can be handed out now)
+### O. `Segments/Reorder.lean`: order-independence of puts and links (done)
 
 Self-contained, on the statement's memory (`LeanVM.Prover.Exec.Mem`, `formal/Spec/Prover/Execute.lean`).
 
 ```lean
-/-- A write or a link, as the merge replays them. -/
 inductive MemOp | put (c : Nat) (v : E) | link (a b : Nat)
+def MemOp.apply : MemOp → Exec.Mem → Except Exec.Fault Exec.Mem  -- `put`, `specDerefCell`
+def applyAll (ops : List MemOp) (m : Exec.Mem) : Except Exec.Fault Exec.Mem :=
+  ops.foldlM (fun m o ↦ o.apply m) m
 
-/-- `put`, or cell-mode `DEREF` (`specDerefCell`, `Segments/Bisim.lean`'s `Rel.lean`). -/
-def MemOp.apply : MemOp → Exec.Mem → Except Exec.Fault Exec.Mem
-
-def applyAll (ops : List MemOp) (m : Exec.Mem) : Except Exec.Fault Exec.Mem := ops.foldlM …
-
-/-- What the run reads of a memory: each cell's value, `used`, and which unwritten cells share a
-class. -/
-def Exec.Mem.Equiv (m m' : Exec.Mem) : Prop :=
+def Exec.Mem.SameClass (m : Mem) (a b : Nat) : Prop := ∃ k, m.clsOf a = some k ∧ m.clsOf b = some k
+def Exec.Mem.Equiv (m m' : Mem) : Prop :=
   (∀ c, m.get c = m'.get c) ∧ m.used = m'.used ∧
-    ∀ a b, (sameClass m a b ↔ sameClass m' a b)   -- on unwritten cells
+    ∀ a b, m.get a = none → m.get b = none → (m.SameClass a b ↔ m'.SameClass a b)
+structure Exec.Mem.Good (m : Mem) : Prop where   -- `MemRel`'s `wf` and `above`
+  wf : m.WF
+  above : ∀ c, m.used ≤ c → m.get c = none ∧ m.clsOf c = none
 
-/-- **Order-independence.** -/
-theorem applyAll_perm (hWF : m.WF) (hp : ops ~ ops') (h : applyAll ops m = .ok m1) :
-    ∃ m2, applyAll ops' m = .ok m2 ∧ Exec.Mem.Equiv m1 m2
-theorem applyAll_congr (he : Exec.Mem.Equiv m m') (hWF …) :
-    applyAll ops m = .ok m1 → ∃ m2, applyAll ops m' = .ok m2 ∧ Exec.Mem.Equiv m1 m2
+theorem applyAll_perm (hm : m.Good) (hp : ops.Perm ops') (h : applyAll ops m = .ok m1) :
+    ∃ m2, applyAll ops' m = .ok m2 ∧ m1.Equiv m2
+theorem applyAll_congr (he : m.Equiv m') (hm : m.Good) (hm' : m'.Good)
+    (h : applyAll ops m = .ok m1) : ∃ m2, applyAll ops m' = .ok m2 ∧ m1.Equiv m2
+theorem applyAll_good (hm : m.Good) (h : applyAll ops m = .ok m1) : m1.Good
 ```
 
-The idea: the result's classes are the connected components of the links (old and new), and each
-component's value is the one value any of its cells was given; a conflict is a component given two
-values, so success does not depend on the order. Stated on `Exec.Mem`, it is then carried to the
-model's `Mem` through `MemRel` (`Execute/Rel.lean`, `memFacts`).
+`m.WF` alone, as first stated, is too weak for `used`: a link from a written cell `a` covers only
+the other cell (`put b`), so a cell can be written without being counted. With a class `{3, 9}`
+without a value and `used = 0` (`WF` holds), `put 3 v; link 9 1` gives `used = 4` (cell 9 is
+written by the put, and the link puts `v` in cell 1), and `link 9 1; put 3 v` gives `used = 10`.
+`Good` adds `MemRel.above`, so `⟨h.wf, h.above⟩` from `MemRel h`. `Equiv` is an equivalence
+(`Equiv.refl`, `symm`, `trans`).
+
+The proof reads a memory as a record of what was done to it (`Reorder.Abs`: links as edges, writes
+as values given to cells, `used`), which a batch extends the same way in every order. A memory
+`Models` a record when each cell holds the value its component was given and two unwritten cells
+share a class when they are one touched component; each operation keeps that, or fails exactly
+when the record gives a component two values (`Models.step`).
 
 ### B. `Segments/SegSim.lean`: the lockstep relation (Machine, after A and O's statements)
 
