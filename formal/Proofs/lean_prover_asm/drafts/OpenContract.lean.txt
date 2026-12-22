@@ -1,3 +1,6 @@
+-- PARKED DRAFT. Restore at the union as
+-- `ProverX64V3Clmul/KeccakGkr/Open/Contract.lean` (`git mv` this file back and drop these three
+-- lines): it uses lane A's names and builds only once main has both lanes' modules.
 module
 
 public import Bridge.ProverAsm.Statement.Bus.X64
