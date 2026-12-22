@@ -40,47 +40,6 @@ theorem Area.not_own {a : BitVec 64} {n : Nat} (h : Area S σ D m0 a n) {W : Bit
     · exact not_isNone_of_isSome (h.1 i hi) h'
     · exact (h.2.2.2.2 i hi).2 h'
 
-/-- **A byte the run's blocks hold is off the entry's stack**: it was the runtime's, unmapped or
-`D`'s at the entry. -/
-theorem born_not_scratchRet (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {p : BitVec 64} (h : σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p) :
-    ¬ scratchRet m0 (S + frameBytes) p := fun hs ↦ by
-  rcases h with h | h | h
-  · exact hpre.rt.2.2.2.1 p hs h
-  · have hm := hpre.rt.1.2.2
-    unfold scratchRet InRange at hs
-    have := hm _ hs
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
-    exact not_isNone_of_isSome this h
-  · exact hpre.dNotStack p h hs
-
-/-- **The run across the end's walk**, which writes the frame and `out`. -/
-theorem Run.step_out (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {bl : List (BitVec 64 × Nat)}
-    (h : Run rt S σ D m0 bl d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem Wk)
-    (hW : ∀ p, Wk p → Fr m0 p ∨ InRange (reg m0 .rdi) 24 p) : Run rt S σ D m0 bl d' := by
-  obtain ⟨σc, hf, hb⟩ := h
-  have hst := hpre.rt.1
-  have hrt : RtAt rt σc d.dmem := ⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩
-  have hout : ∀ p, InRange (reg m0 .rdi) 24 p → ∃ i < 24, p = reg m0 .rdi + BitVec.ofNat 64 i :=
-    fun p hp ↦ ⟨(p - reg m0 .rdi).toNat, hp, by
-      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-  have f2 : Frame rt σc σc Wk (fun _ ↦ False) d d' := by
-    refine Frame.of_same hrt hk hs (fun p hp ↦ ?_) fun l hl i hi hp ↦ ?_
-    · rcases hW p hp with h | h
-      · exact Frame.not_own hpre.rt hf hpre.dNotStack (frame_scratchRet hst h)
-      · obtain ⟨i, hi, rfl⟩ := hout p h
-        exact Area.not_own hpre.out hf hi
-    · rcases hW _ hp with h | h
-      · exact hpre.rt.2.2.2.2.2 l hl i hi (frame_scratchRet hst h)
-      · exact hpre.out.2.2.2.1 l hl i hi h
-  refine ⟨σc, Frame.drop_born ((hf.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-    fun p hp ↦ ?_, hb⟩
-  rcases hW p hp with h | h
-  · exact .inl (.inl (frame_scratch hst h))
-  · exact .inl (.inr (.inl h))
-
 end
 
 public section
@@ -92,13 +51,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 /-- **The zeroing's loop**: from its head, a stop, the first segment's head or the end. -/
 theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
-        (PO rt S σ D m0 sh c wp first count) g' st') ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+        (PO rt S σ X lines D m0 sh c wp first count) g' st') ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+        (PX rt S σ X lines D m0 sh c first count) g' st')
       st :=
-  Cfg.spec2 (fun _ ↦ zC) (fun _ ↦ Hb sh) (fun _ ↦ PZ rt S σ D m0 sh c)
+  Cfg.spec2 (fun _ ↦ zC) (fun _ ↦ Hb sh) (fun _ ↦ PZ rt S σ X lines D m0 sh c)
     (fun _ g _ ↦ lenOf sh - (g 27).toNat)
     (fun _ _ _ h ↦ (edgeZ hpre hp h).mono fun _ h' ↦ by
       rcases h' with ⟨g', h', hlt⟩ | h' | h'
@@ -107,17 +67,20 @@ theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · exact .inl (.inr (.inr h'))) (j := 0) hA
 
 /-- `slot_weights`' return: `SwPost` at the caller's return address. -/
-@[expose] def Done (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (sh : Shape)
+@[expose] def Done (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape)
     (c : KeccakClaim) (first count : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SwPost rt S σ D sh c first count m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SwPost rt S σ X lines D sh c first count m0
+    st.data
 
 /-- **The end**: `out`'s `Vec` written, then the tail jump to `free` on `eq`'s buffer, which returns
 to the caller with `SwPost`. -/
 theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) (hfree : FreeSpec rt (S + frameBytes))
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ D sh c first count m0) st := by
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+      (PX rt S σ X lines D m0 sh c first count) g st) :
+    Eventually (step1 Host.exe) (Done rt S σ X lines D sh c first count m0) st := by
   obtain ⟨hL, hO⟩ := hA.p
   have hvars : (xC.envAt k g st.data).vars = g := rfl
   have hT := hpre.rt.1.1
@@ -179,7 +142,9 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       simp only at h1 h2
       omega
   have hs1 := hm.sameOutside_within hA.wf hw
-  obtain ⟨σc, hf1, hbl1⟩ := Run.step_out hpre hL.run hk1 hs1 hW1
+  obtain ⟨σc, l', hR0⟩ := hL.run
+  have hR1 := hR0.write hpre hk1 hs1 fun p hp ↦ (hW1 p hp).imp_right .inl
+  obtain ⟨hf1, hbl1⟩ := hR1.byD
   have hpre1 : RtPre rt (S + frameBytes) σc st1.data :=
     RtPre.of_frame hpre.rt hf1 hrsp1 le_rfl hpre.dNotStack
   have heqb := hbl1 _ List.mem_cons_self
@@ -262,12 +227,28 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have w16 := hfw 16 lenS (by rw [hmem]; decide) (by decide)
   rw [hlenS, hlenN, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
   rw [hlenS, hlenN] at w16
+  -- `free` touches none of the dispatch's shared memory.
+  have hnS : ∀ q, X.Shared l' st1.data.dmem q → ¬ (σc.own q ∨
+      scratch st1.data (S + frameBytes) q ∨ InRange (reg st1.data .rdi) (24 * nOf sh c) q ∨
+      (st1.data.dmem.get? q).isNone) := fun q hs h ↦ by
+    rcases h with h | h | h | h
+    · exact (hR1.disp.own q hs).1 h
+    · refine hR1.notStack hpre hs ?_
+      unfold scratch at h
+      rw [hrsp1] at h
+      unfold scratchRet
+      unfold InRange at h ⊢
+      omega
+    · rw [hrdi1] at h
+      exact hR1.blOff _ List.mem_cons_self q h hs
+    · exact not_isNone_of_isSome (hR1.disp.mapped q hs) h
   refine ⟨⟨fun r hr ↦ (hsv2.1 r hr).trans (hcs' r hr), hf1.1.trans hsv2.2⟩, hdf2, σ', g 25,
-    Frame.drop_gift ((hf1.trans hf2).mono (fun p hp ↦ hp.elim id fun h ↦ .inl (by
+    Frame.drop_gift ((hR1.frame.trans hf2).mono (fun p hp ↦ hp.elim id fun h ↦ .inl (by
       unfold scratch at h ⊢; rw [hrsp1] at h; exact h)) fun _ h ↦ h) fun p hp ↦ ?_,
-    w0, w8, w16, fun e he ↦ ?_, ?_⟩
+    w0, w8, w16, fun e he ↦ ?_, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
+    fun i hi p hp hin ↦ ?_, fun hT q hq ↦ ?_⟩
   · rw [hrdi1] at hp
-    exact heqb.2 p hp
+    exact (hR1.blocks _ List.mem_cons_self).2 p hp
   · -- The entries: kept by the end's walk and by `free`.
     have he' : e < lenOf sh := he
     obtain ⟨hmapo, hnwo, hoa, hborno⟩ := hL.out_sub (e := e) (n := 24) (by omega) (by omega)
@@ -310,6 +291,38 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     rw [h25] at hap
     have : 0 < nOf sh c := Nat.two_pow_pos _
     omega
+  · -- `buf`'s bytes were the runtime's, unmapped or the old lines'.
+    have hnw : (g 25).toNat + 24 * lenOf sh ≤ 2 ^ 64 :=
+      (Run.block hL.run (List.mem_cons_of_mem _ List.mem_cons_self)).2.1
+    exact (hR1.blocks _ (List.mem_cons_of_mem _ List.mem_cons_self)).2 _
+      (inRange_add hi (by omega))
+  · -- The entry's live blocks but the old lines: none is `eq`'s.
+    rw [hl2, hrdi1]
+    exact (List.mem_erase_of_ne (Ne.symm (hR1.fresh _ List.mem_cons_self b hb hpos hnl))).mpr
+      (hR1.keep b hb hpos hnl)
+  · -- The dispatch's shared memory.
+    refine Mle.FillTab.DispAt.of_agree hR1.disp hf2.1 (fun q hq ↦ hf2.2.2.2.1 q (hnS q hq))
+      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_
+    · rcases hf2.2.2.2.2.1 q ho with h | h | h
+      · exact hnS q hq (.inl h)
+      · exact hnS q hq (.inr (.inr (.inr h)))
+      · exact hnS q hq (.inr (.inr (.inl h)))
+    · rw [hl2, hrdi1]
+      refine (List.mem_erase_of_ne fun he ↦ ?_).mpr ((hR1.disp.tls i hi).2.1 hpos)
+      have hp0 : 0 < (lineBlock (l' i)).2 := by
+        rw [he]
+        exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
+      have h1 := inRange_first hp0
+      have key : ∀ b, b = (g 22, 24 * nOf sh c) → ∀ p, InRange b.1 b.2 p →
+          ¬ X.Shared l' st1.data.dmem p := by
+        rintro b rfl p hp
+        exact hR1.blOff _ List.mem_cons_self p hp
+      exact key _ he _ h1 (.inl (.inr (.inr ⟨i, hi, h1⟩)))
+  · -- `buf`'s bytes are none of the new lines'.
+    exact hR1.blOff _ (List.mem_cons_of_mem _ List.mem_cons_self) p hin
+      (.inl (.inr (.inr ⟨i, hi, hp⟩)))
+  · -- The workers' array.
+    exact (hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_array hT hq))).trans (hR1.arr hT q hq)
 
 /-- **`slot_weights` meets its contract** or stops at a panic entry, given `eq_table`'s contract
 (`EqTableSpec`, with the dispatch `X`), `malloc`'s at its call and `free`'s at its tail call. -/
@@ -323,14 +336,14 @@ theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpe
     Nat.add_zero]
   -- From the end.
   have hX : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-      (PX rt S σ D m0 sh c first count) g st → Eventually (step1 Host.exe) (fun st ↦
+      (PX rt S σ X lines D m0 sh c first count) g st → Eventually (step1 Host.exe) (fun st ↦
         (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-          SwPost rt S σ D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
+          SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
     (edgeX hpre hp hfree h).mono fun _ h ↦ .inl h
   -- From `malloc`'s return.
-  have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ D m0 sh c) g st →
+  have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        SwPost rt S σ D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
+        SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
     refine Eventually.bind (edgeM hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
       fun ⟨_, h⟩ ↦ ?_
     refine Eventually.bind (zeros_spec hpre hp h) fun _ h ↦ ?_

@@ -9,8 +9,7 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Proof
 
 `eqCall_of_spec`: `eq_table`'s contract (`EqTab.EqTableSpec`) gives `EqCall`, the hypothesis
 `edgeEntry` takes. At the call, `SwPre` at the entry and the call's facts (`EqCallPre`) give
-`EqTabPre` (`eqTabPre_of`); `EqTabPost` gives `EqCallPost`, without the dispatch's shared memory
-after the call.
+`EqTabPre` (`eqTabPre_of`).
 
 - `shared_iff`, `w_iff`: the dispatch's shared bytes, and those it writes, are the entry's at the
   call (they are off the stack, the only memory written before it).
@@ -209,10 +208,9 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 
 /-- **`eq_table`'s contract gives `EqCall`** at `slot_weights`' call. -/
 theorem eqCall_of_spec (hspec : EqTableSpec rt Sc X)
-    (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) : EqCall rt S σ D m0 sh c pp :=
-  fun m hc ↦ (hspec S σ lines D (rOf sh c) m (eqTabPre_of hpre hc)).mono fun _ h ↦
-    h.imp (fun ⟨hpc, hrsp, hsv, hdf, σ', buf, hf, h0, h8, h16, hv, hne, hlive, hown, _⟩ ↦
-      ⟨hpc, hrsp, hsv, hdf, σ', buf, hf, h0, h8, h16, hv, hne, hlive, hown⟩) id
+    (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) :
+    EqCall rt S σ X lines D m0 sh c pp :=
+  fun m hc ↦ hspec S σ lines D (rOf sh c) m (eqTabPre_of hpre hc)
 
 end
 

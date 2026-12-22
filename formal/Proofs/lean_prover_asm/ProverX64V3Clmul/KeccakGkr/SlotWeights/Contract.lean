@@ -17,11 +17,8 @@ allocates the `64 << slot_log` entries by `malloc`, writes them, stores the `Vec
 frees `eq`'s buffer by a tail jump to `free`. Its panics (`slice_index_fail`,
 `panic_bounds_check`, `handle_error`) are stop entries (`SpecOrStop`).
 
-`eq_table`'s contract is a hypothesis at the call (`EqCall`), stated in the runtime's terms here:
-the table's values (`ProverAsm.Mle.eqWeight`), its block live and handed out, and its effect a
-`Frame` that may write, beyond its stack and its `Vec`, the bytes `D` (the pool's memory: the
-dispatch's footprint), and give them to the runtime. `EqTab.EqTableSpec` gives it
-(`EqTab.lean`, `eqCall_of_spec`).
+`eq_table`'s contract is a hypothesis at the call (`EqCall`): `EqTab.EqTabPost` from the call's
+facts (`EqCallPre`). `EqTab.EqTableSpec` gives it (`EqTab.lean`, `eqCall_of_spec`).
 
 `SwPre rt S Sc σ X lines D sh c pp wp first count`: the runtime's precondition with `S` bytes for
 the callees below the function's `128` (`RtPre rt (S + 128) σ`), the direction flag clear, RSP `8`
@@ -30,13 +27,16 @@ weights at the buffers its `Vec`s hold, `out`, the claim and the buffers apart f
 the runtime's memory, from the GOT and from `D`; the reduction table at `.LCPI223_0`, 16-aligned;
 `first + count` below `2^40` (the indices' products do not wrap). For `eq_table` (`EqTabPre`): its
 stack within `S` (`Sc` for the dispatch's callees), the dispatch's shared memory (`FillTab.DispAt`
-with the workers' scratches `lines`), the point, `fill_eq_doubling`'s constants and the stack none
-of the dispatch's shared bytes, and `D` every byte the dispatch may write (`Disp.W`).
+with the workers' scratches `lines`), the point, `out`, `fill_eq_doubling`'s constants and the
+stack none of the dispatch's shared bytes, and `D` every byte the dispatch may write (`Disp.W`).
 
-`SwPost rt S σ D sh c first count`: the callee-saved registers and mapped memory kept, the
+`SwPost rt S σ X lines D sh c first count`: the callee-saved registers and mapped memory kept, the
 direction flag clear; `out` holds `(64·2^slot_log, buf, 64·2^slot_log)`, entry `i` at `buf + 24 i`
 the model's `slotWeights`; the run's effect a `Frame` from the entry that writes the stack, `out`
-and `D`; `buf`'s block live.
+and `D`, and hands the runtime only the workers' scratches' lines; `buf`'s block live, its bytes the
+runtime's, unmapped or the old lines' at the entry; the live blocks of positive size kept but the
+old lines; the dispatch's shared memory again, its new lines from the runtime's memory, unmapped
+memory or `D` and none of `buf`, the workers' array unchanged.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
@@ -108,27 +108,12 @@ structure EqCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D :
   kept : Kept m0.dmem m.dmem
   rsp : rspOf m = rspOf m0 - BitVec.ofNat 64 frameBytes
 
-/-- **`eq_table`'s return**: the callee-saved registers kept, the direction flag clear; the `Vec`
-`(2^n, buf, 2^n)` at RDI, `buf[x] = eq(r, x)`; the effect a `Frame` that writes the stack, the `Vec`
-and `D`, gives the runtime `D`; `buf`'s block live, its bytes the runtime's, unmapped or `D`'s
-before the call. -/
-def EqCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
-    (r : List E) (m m' : MachineData) : Prop :=
-  let N := 2 ^ r.length; let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
-    Frame rt σ σ' (fun p ↦ scratch m S p ∨ InRange out 24 p ∨ D p) D m m' ∧
-    WordAt m'.dmem out 8 N ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
-    WordAt m'.dmem (out + 16#64) 8 N ∧
-    (∀ x < N, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
-    buf ≠ 0 ∧ (buf, 24 * N) ∈ σ'.live ∧
-    ∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨
-      D (buf + BitVec.ofNat 64 i)
-
 /-- **`eq_table`'s contract at the call** from `slot_weights` entered at `m0`. -/
-def EqCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (m0 : MachineData)
-    (sh : Shape) (c : KeccakClaim) (pp : BitVec 64) : Prop :=
+def EqCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (m0 : MachineData) (sh : Shape)
+    (c : KeccakClaim) (pp : BitVec 64) : Prop :=
   SpecOrStop (Kraken.label! Field.MultilinearEqTable.entryLabel) (EqCallPre rt S σ D m0 sh c pp)
-    (EqCallPost rt S σ D (rOf sh c))
+    (Mle.EqTab.EqTabPost rt S σ X lines D (rOf sh c))
 
 /-! ## The contract -/
 
@@ -153,6 +138,7 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   pointA : Area S σ D m pp (24 * c.point.length)
   weightsA : Area S σ D m wp (24 * c.weights.length)
   out : Area S σ D m (reg m .rdi) 24
+  outS : ∀ i < 24, ¬ X.Shared lines m.dmem (reg m .rdi + BitVec.ofNat 64 i)
   table : WordAt m.dmem (addrOf tableLabel) 16 spillWord
   table16 : (addrOf tableLabel).toNat % 16 = 0
   tableA : Area S σ D m (addrOf tableLabel) 16
@@ -180,23 +166,35 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   dW : ∀ q, X.W lines m.dmem q → D q
 
 /-- **`slot_weights`' postcondition.** -/
-def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
-    (sh : Shape) (c : KeccakClaim) (first count : Nat) (m m' : MachineData) : Prop :=
+def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
+    (first count : Nat) (m m' : MachineData) : Prop :=
   let len := 64 * 2 ^ sh.slotLog; let out := reg m .rdi
+  let oldLine : BitVec 64 → Prop := fun p ↦
+    ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
   Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
-    Frame rt σ σ' (fun p ↦ scratch m (S + frameBytes) p ∨ InRange out 24 p ∨ D p) D m m' ∧
+    Frame rt σ σ' (fun p ↦ scratch m (S + frameBytes) p ∨ InRange out 24 p ∨ D p) oldLine m m' ∧
     WordAt m'.dmem out 8 len ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
     WordAt m'.dmem (out + 16#64) 8 len ∧
     (∀ i < len, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * i))
       ((slotWeights sh c first count).getD i 0)) ∧
-    (buf, 24 * len) ∈ σ'.live
+    (buf, 24 * len) ∈ σ'.live ∧
+    (∀ i < 24 * len, σ.own (buf + BitVec.ofNat 64 i) ∨
+      (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨ oldLine (buf + BitVec.ofNat 64 i)) ∧
+    (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+    ∃ lines', DispAt X σ' lines' m'.dmem ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+        σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+        ¬ InRange buf (24 * len) p) ∧
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
 
 /-- **`slot_weights`' contract**, given `eq_table`'s at its call, `malloc`'s and `free`'s. -/
 def SwSpec [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
     (pp wp : BitVec 64) (first count : Nat) : Prop :=
   SpecOrStop (Kraken.label! OpenSlotWeights.entryLabel)
-    (SwPre rt S Sc σ X lines D sh c pp wp first count) (SwPost rt S σ D sh c first count)
+    (SwPre rt S Sc σ X lines D sh c pp wp first count) (SwPost rt S σ X lines D sh c first count)
 
 end
 

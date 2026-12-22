@@ -32,11 +32,12 @@ set_option Elab.async false
 
 /-- **After `eq_table`**: the labels, the run with `eq`'s table live, the direction flag, `eq`'s
 `Vec` (ghosts `21` to `23`) and its entries. -/
-structure EqF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+structure EqF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   labs : Labs g
-  run : Run rt S σ D m0 [(g 22, 24 * nOf sh c)] d
+  run : Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c)] d
   df : d.df = false
   cap : g 21 = BitVec.ofNat 64 (nOf sh c)
   len : g 23 = BitVec.ofNat 64 (nOf sh c)
@@ -133,29 +134,16 @@ theorem shl3_eval (x : BitVec 64) :
     BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
-/-- The callees' stack below the frame, at a state `128` bytes below the entry. -/
-theorem scratch_below {dd : MachineData} (hT : S + frameBytes ≤ (rspOf m0).toNat)
-    (hr : rspOf dd = rspOf m0 - BitVec.ofNat 64 frameBytes) {p : BitVec 64} (h : scratch dd S p) :
-    scratch m0 (S + frameBytes) p ∧
-      InRange (rspOf m0 - BitVec.ofNat 64 (S + frameBytes)) S p := by
-  have hd : (rspOf dd).toNat = (rspOf m0).toNat - frameBytes := by
-    rw [hr, toNat_sub_of_le (by omega)]
-  have hl := (rspOf m0).isLt
-  rw [scratch_iff (by omega), hd] at h
-  refine ⟨by rw [scratch_iff hT]; omega, ?_⟩
-  rw [inRange_num (toNat_sub_of_le hT) (by omega)]
-  omega
-
 /-- **From the entry to `eq_table`'s return**: past the slice check (else a stop), `eq_table`'s
 contract at the call, then the cut after it. -/
 theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k)
-    (heq : EqCall rt S σ D m0 sh c pp)
+    (heq : EqCall rt S σ X lines D m0 sh c pp)
     {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ D m0 sh c) g' st') st := by
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC
+        (EqF rt S σ X lines D m0 sh c) g' st') st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
   have hT := hpre.rt.1.1
   have htop := hpre.rt.1.2.1
@@ -275,7 +263,8 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc heq hPc rfl ok_entry.1
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ D a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
-  obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, hlive, hown⟩ := hq
+  obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, hlive, hown, hkeep, l', hdisp, hnew,
+    hnb, harr⟩ := hq
   rw [hrdi1] at hw0 hw8 hw16 hf2
   have hg : ∀ j, j ≠ 21 → j ≠ 22 → j ≠ 23 →
       gC [] [] eqRes (entryC.envAt k g st.data) st2.data j = g j := fun j h1 h2 h3 ↦ by
@@ -308,7 +297,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · obtain ⟨-, h1, h2⟩ := hfr40 a h
       exact .inl ⟨(0, 40, 64), List.mem_singleton_self _, g 17, 136, hr0, h1, h2⟩
     · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inl h))))
+    · exact .inr (.inl (.inr (.inr (.inl (oldLine_d hpre h)))))
     · exact .inr (.inl (.inr (.inr (.inr h))))
   · -- The footprint is outer memory or was unmapped at the entry.
     rcases h with h | h | h | h
@@ -326,7 +315,17 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   · -- The facts after the call.
     have f1 : Frame rt σ σ (Fr m0) (fun _ ↦ False) m0 st1.data :=
       Frame.of_writes hpre.rt hk1 hso1 fun p hp ↦ frame_scratchRet hstk hp
-    refine ⟨⟨?_, ?_, ?_⟩, ⟨σ', ((f1.trans hf2).mono (fun p hp ↦ ?_) fun p hp ↦ ?_), ?_⟩, hdf2,
+    -- The workers' array, and so the fixed shared bytes, are the entry's.
+    have harr0 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q →
+        st2.data.dmem.get? q = m0.dmem.get? q := fun hT q hq ↦
+      (harr hT q hq).trans (hso1 q fun hf ↦ hpre.stackX q (frame_scratchRet hstk hf)
+        (Mle.FillTab.Disp.shared_of_array hT hq))
+    -- `buf`'s bytes were the runtime's or unmapped at the entry.
+    have hown0 : ∀ i < 24 * nOf sh c, σ.own (buf + BitVec.ofNat 64 i) ∨
+        (m0.dmem.get? (buf + BitVec.ofNat 64 i)).isNone := fun i hi ↦
+      (hown i hi).imp_right (isNone_of_kept hk1)
+    refine ⟨⟨?_, ?_, ?_⟩, ⟨σ', l', (f1.trans hf2).mono (fun p hp ↦ ?_) (fun p hp ↦ ?_), ?_,
+      fun p hp ↦ oldLine_d hpre hp, hkeep, ?_, hdisp, fun i hi p hp ↦ ?_, ?_, harr0⟩, hdf2,
       g21, g23, by rw [g22]; exact hbne, by rw [g22]; exact hval⟩
     · rw [hg 18 (by decide) (by decide) (by decide)]; exact hlab.malloc
     · rw [hg 19 (by decide) (by decide) (by decide)]; exact hlab.free
@@ -343,10 +342,37 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       refine ⟨by rw [g22]; exact hlive, fun p hp ↦ ?_⟩
       rw [g22] at hp
       rw [inRange_eq hp]
-      rcases hown _ hp with h | h | h
+      exact (hown0 _ hp).elim .inl fun h ↦ .inr (.inl h)
+    · -- `buf`'s block is none of the entry's live blocks.
+      intro b hb b' hb' hpos hnl he
+      rw [List.mem_singleton] at hb
+      subst hb
+      have h0 : 0 < 24 * nOf sh c := by
+        have := hpos
+        rw [← he] at this
+        exact this
+      have := hown0 0 h0
+      rw [BitVec.add_zero] at this
+      refine live_first hpre hb' hpos hnl ?_
+      rw [← he, g22]
+      exact this.elim .inl fun h ↦ .inr (.inl h)
+    · rcases hnew i hi p hp with h | h | h
       · exact .inl h
       · exact .inr (.inl (isNone_of_kept hk1 h))
       · exact .inr (.inr h)
+    · -- `buf`'s bytes are none of the shared ones.
+      intro b hb p hp hs
+      rw [List.mem_singleton] at hb
+      subst hb
+      rw [g22] at hp
+      rcases Mle.FillTab.Disp.shared_iff.mp hs with hf | ⟨i, hi, hin⟩
+      · have hs0 : X.Shared lines m0.dmem p := Mle.FillTab.Disp.shared_iff.mpr
+          (.inl ((Mle.FillTab.Disp.fixed_congr harr0 p).mp hf))
+        obtain ⟨j, hj, rfl⟩ := Mle.EqTabSer.eq_add_of_inRange hp
+        rcases hown0 j hj with h | h
+        · exact (hpre.disp.own _ hs0).1 h
+        · exact not_isNone_of_isSome (hpre.disp.mapped _ hs0) h
+      · exact hnb i hi p hin hp
 
 end
 

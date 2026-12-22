@@ -38,6 +38,7 @@ open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born Frame.drop_gift)
+export ProverX64V3Clmul.KeccakGkr.SlotWeights (inRange_first line_pos live_disj)
 
 /-! ## Memory that survives writes -/
 
@@ -140,11 +141,6 @@ end
 
 public section
 
-theorem inRange_first {b : Region} (h : 0 < b.2) : InRange b.1 b.2 b.1 := by
-  unfold InRange
-  rw [BitVec.sub_self]
-  exact h
-
 /-- A block of a `Vec` of elements of positive size has positive size. -/
 theorem vecBlock_pos {hh : VecHdr} {n : Nat} (hn : 0 < n) {b : Region} (hb : b ∈ hh.block n) :
     0 < b.2 := by
@@ -164,22 +160,6 @@ theorem psBlocks_pos {h : PsHeap} {b : Region} (hb : b ∈ h.blocks) : 0 < b.2 :
   · exact vecBlock_pos (by decide) hb
   · exact vecBlock_pos (by decide) hb
   · exact vecBlock_pos (by decide) hb
-
-/-- A byte of a scratch line: the line has positive length. -/
-theorem line_pos {l : BitVec 64 × Nat} {p : BitVec 64}
-    (h : InRange (lineBlock l).1 (lineBlock l).2 p) : 0 < l.2 := by
-  unfold InRange lineBlock lineBytes at h
-  simp only at h
-  rcases Nat.eq_zero_or_pos l.2 with h0 | h0
-  · rw [h0] at h; omega
-  · exact h0
-
-/-- **Two live blocks, distinct, share no byte.** -/
-theorem live_disj {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : Region}
-    (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') {p : BitVec 64} (hp : InRange b.1 b.2 p)
-    (hp' : InRange b'.1 b'.2 p) : False :=
-  not_inRange_of_apart (@List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ h.2.1 _ hb _ hb' hne)
-    (h.2.2 b hb).2.1 (h.2.2 b' hb').2.1 hp' hp
 
 /-- A block of positive size whose first byte is none of the dispatch's shared bytes is no scratch
 line. -/

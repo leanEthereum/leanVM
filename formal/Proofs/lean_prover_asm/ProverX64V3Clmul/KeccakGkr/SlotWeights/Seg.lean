@@ -60,34 +60,38 @@ structure SegI (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Na
   g37 : g 37 + 16#64 = g 30 + g 35
 
 /-- **At the weights' head** (`iC`). -/
-def PI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  LoopF rt S σ D m0 sh c g d ∧ SegI sh c wp first count g ∧
+  LoopF rt S σ X lines D m0 sh c g d ∧ SegI sh c wp first count g ∧
     Outs sh c first (segOf g) (jOf g) g d.dmem
 
 /-- **Past the bound checks** (`cC`): `j` below the weights' length, the entry below the
 output's. -/
-def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PI rt S σ D m0 sh c wp first count g d ∧ jOf g < c.weights.length ∧
+  PI rt S σ X lines D m0 sh c wp first count g d ∧ jOf g < c.weights.length ∧
     1600 * (first + segOf g) + jOf g < lenOf sh
 
 /-- **Before the first `vpshufb`** (`aC`): the factors `eq[s]`, `weights[j]` and the ghosts
 `AVals` names. -/
-def PA [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PA [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PC rt S σ D m0 sh c wp first count g d ∧
+  PC rt S σ X lines D m0 sh c wp first count g d ∧
     pV (aC.envAt k g d) = ProverAsm.Mle.F192.ofE (eqS sh c g) ∧
     xV (aC.envAt k g d) = ProverAsm.Mle.F192.ofE (wJ c g) ∧ AVals (aC.envAt k g d)
 
 /-- **Before the second `vpshufb`** (`bC`): the factors, `BVals`, `d_2`'s qwords and `c_2` (50). -/
-def PB [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PB [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PC rt S σ D m0 sh c wp first count g d ∧
+  PC rt S σ X lines D m0 sh c wp first count g d ∧
     pV (bC.envAt k g d) = ProverAsm.Mle.F192.ofE (eqS sh c g) ∧
     xV (bC.envAt k g d) = ProverAsm.Mle.F192.ofE (wJ c g) ∧ BVals (bC.envAt k g d) ∧
     g 48 = lo64 (mulUnreduced (pV (bC.envAt k g d)) (xV (bC.envAt k g d))).d2 ∧
@@ -107,7 +111,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
 /-- **The output's entries across a walk that writes only the frame.** -/
 theorem Outs.keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {s j : Nat} (hO : Outs sh c first s j g d.dmem)
-    (hL : LoopF rt S σ D m0 sh c g d) {Wk : BitVec 64 → Prop}
+    (hL : LoopF rt S σ X lines D m0 sh c g d) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk) (hW : ∀ p, Wk p → Fr m0 p) :
     Outs sh c first s j g d'.dmem := fun e he ↦
   EAt.of_agree (hO e he) fun t ht ↦ by
@@ -117,7 +121,7 @@ theorem Outs.keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 /-- **The output's entries across a walk that writes the frame and entry `e0`** with its value. -/
 theorem Outs.store (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {s j : Nat} (hO : Outs sh c first s j g d.dmem)
-    (hL : LoopF rt S σ D m0 sh c g d) (he0 : 1600 * (first + s) + j < lenOf sh)
+    (hL : LoopF rt S σ X lines D m0 sh c g d) (he0 : 1600 * (first + s) + j < lenOf sh)
     {Wk : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Wk)
     (hW : ∀ p, Wk p → Fr m0 p ∨
       InRange (g 25 + BitVec.ofNat 64 (24 * (1600 * (first + s) + j))) 24 p)
@@ -146,7 +150,7 @@ theorem Outs.store (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 
 /-- **`n` bytes from offset `o` of a block of the run**: data memory, not wrapping, held by the
 run (the runtime's, unmapped or `D`'s at the entry). -/
-theorem Run.sub {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b : BitVec 64}
+theorem Run.sub {bl : List (BitVec 64 × Nat)} (h : Run rt S σ X lines D m0 bl d) {b : BitVec 64}
     {N : Nat} (hb : (b, N) ∈ bl) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ N) :
     Mapped d.dmem (b + BitVec.ofNat 64 o) n ∧ NoWrap (b + BitVec.ofNat 64 o) n ∧
       (b + BitVec.ofNat 64 o).toNat = b.toNat + o ∧
@@ -264,7 +268,7 @@ theorem loads_of_eAt {env : Env} {r : Nat} {e : E} (h : EAt env.mem0 (env.base r
   · rw [ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (off := 16) h.2.2, hv]
 
 /-- **`eq[s]` at its region's base** (ghost `33`). -/
-theorem PI.eqS_at {g : Nat → BitVec 64} (h : PI rt S σ D m0 sh c wp first count g d) :
+theorem PI.eqS_at {g : Nat → BitVec 64} (h : PI rt S σ X lines D m0 sh c wp first count g d) :
     EAt d.dmem (g 33) (eqS sh c g) := by
   obtain ⟨hL, hI, -⟩ := h
   rw [hI.g33]
@@ -281,7 +285,7 @@ theorem out_weights_apart (hpre : SwPre rt S Sc σ X lines D sh c pp wp first co
 
 /-- **`weights[j]` at its region's base** (ghost `36`), past the bound check. -/
 theorem PC.wJ_at (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {g : Nat → BitVec 64} (h : PC rt S σ D m0 sh c wp first count g d) :
+    {g : Nat → BitVec 64} (h : PC rt S σ X lines D m0 sh c wp first count g d) :
     EAt d.dmem (g 36) (wJ c g) := by
   obtain ⟨⟨hL, hI, -⟩, hjw, -⟩ := h
   rw [hI.g36, hI.seg.g31, hI.g35, wJ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjw,
@@ -293,10 +297,10 @@ theorem PC.wJ_at (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 
 /-- **`PC` across a walk that writes the frame**, the ghosts below `38` kept. -/
 theorem PC.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {g g' : Nat → BitVec 64} (h : PC rt S σ D m0 sh c wp first count g d)
+    {g g' : Nat → BitVec 64} (h : PC rt S σ X lines D m0 sh c wp first count g d)
     (hg : ∀ j < 38, g' j = g j) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     {Wk : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Wk) (hW : ∀ p, Wk p → Fr m0 p) :
-    PC rt S σ D m0 sh c wp first count g' d' := by
+    PC rt S σ X lines D m0 sh c wp first count g' d' := by
   obtain ⟨⟨hL, hI, hO⟩, hjw, he0⟩ := h
   have hO' := Outs.keep hpre hO hL hs hW
   obtain ⟨one, ⟨lt, g29, g30, g31, g32⟩, sle, jlt, jle, g35, g33, g36, g37⟩ := hI
@@ -388,10 +392,12 @@ theorem hb_keep {g g' : Nat → BitVec 64} (h : g' 25 = g 25) {a : BitVec 64} (h
 head with `j = 0`. -/
 theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC (PO rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
+      (PO rt S σ X lines D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
-        (PI rt S σ D m0 sh c wp first count) g' st' ∧ (g' 28).toNat = (g 28).toNat + 1) st := by
+        (PI rt S σ X lines D m0 sh c wp first count) g' st' ∧ (g' 28).toNat = (g 28).toNat + 1)
+          st := by
   have hvars : (oC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, hseg, hsn, hO⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -440,7 +446,7 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
     rw [BitVec.add_assoc]
     congr 1
-  have hL' : LoopF rt S σ D m0 sh c (gOf σI0 (oC.envAt k g st.data)) st'.data :=
+  have hL' : LoopF rt S σ X lines D m0 sh c (gOf σI0 (oC.envAt k g st.data)) st'.data :=
     LoopF.step hpre hL (fun j h1 h2 ↦ hkeep j (by omega)) hk hm.df hso fun p hp ↦ .inl hp
   have hfix : Fixed m0 frameBytes (gOf σI0 (oC.envAt k g st.data)) :=
     hA.fixed.of_low fun j hj ↦ hkeep j (by omega)
@@ -476,9 +482,11 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 past the output, else past the checks. -/
 theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC (PI rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
+      (PI rt S σ X lines D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC (PC rt S σ D m0 sh c wp first count) g st')
+      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC
+        (PC rt S σ X lines D m0 sh c wp first count) g st')
       st := by
   have hvars : (iC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, hI, hO⟩ := hA.p
@@ -517,7 +525,7 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hm.sameOutside_within hA.wf (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wI.1)).mono
       fun a h ↦ lim0_fr (A := iC) rfl hA.fixed hT' h
   have hk := hm.kept_ro hA.wf
-  have hL' : LoopF rt S σ D m0 sh c g st'.data :=
+  have hL' : LoopF rt S σ X lines D m0 sh c g st'.data :=
     LoopF.step hpre hL (fun _ _ _ ↦ rfl) hk hm.df hso fun p hp ↦ .inl hp
   have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans hk
   -- The weight's address, the output entry's.
@@ -661,9 +669,11 @@ theorem aliases_of {B : Cut2} (hB : B.aliases = cC.aliases) (hrs : B.rs = cC.rs)
 the products named. -/
 theorem edgeC (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC (PC rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC
+      (PC rt S σ X lines D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
-      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC (PA k rt S σ D m0 sh c wp first count) g' st' ∧
+      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC
+        (PA k rt S σ X lines D m0 sh c wp first count) g' st' ∧
         ∀ j < 38, g' j = g j) st := by
   have hP := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -753,10 +763,12 @@ theorem edgeC (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 /-- **From the first `vpshufb` to the second**: `c_2` and `d_0`'s, `d_1`'s qwords named. -/
 theorem edgeA (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC (PA k rt S σ D m0 sh c wp first count) g
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC
+      (PA k rt S σ X lines D m0 sh c wp first count) g
       st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
-      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g' st' ∧
+      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC
+        (PB k rt S σ X lines D m0 sh c wp first count) g' st' ∧
         ∀ j < 38, g' j = g j) st := by
   obtain ⟨hPC, hp0, hx0, hAV⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -808,14 +820,15 @@ theorem edgeA (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 `1600 (first + s) + j`, the frame and that entry written. -/
 theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g st)
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC
+      (PB k rt S σ X lines D m0 sh c wp first count) g st)
     {Sx : SState} {st' : MachineState} (hm : Match (bC.envAt k g st.data) Sx st'.data)
     (hw : writesWithin Sx (lim0 ++ [(8, 0, 24)]) = true)
     (hst : ∀ o < 24,
       findWrite 8 o Sx.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8)) :
     Kept st.data.dmem st'.data.dmem ∧
       (∀ a, InLim (bC.envAt k g st.data) [(8, 0, 24)] a → Hb sh g a) ∧
-      LoopF rt S σ D m0 sh c g st'.data ∧
+      LoopF rt S σ X lines D m0 sh c g st'.data ∧
       Outs sh c first (segOf g) (jOf g + 1) g st'.data.dmem := by
   obtain ⟨⟨⟨hL, hI, hO⟩, hjw, he0⟩, hpv, hxv, hBV, h48, h49, h50⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -884,14 +897,16 @@ theorem swAt_next (s e : Nat) :
 weight the next segment's head, or past the last segment the end. -/
 theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC
+      (PB k rt S σ X lines D m0 sh c wp first count) g
       st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
-        (PI rt S σ D m0 sh c wp first count) g' st' ∧ g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
+        (PI rt S σ X lines D m0 sh c wp first count) g' st' ∧ g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
-        (PO rt S σ D m0 sh c wp first count) g' st' ∧ g' 28 = g 28) ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+        (PO rt S σ X lines D m0 sh c wp first count) g' st' ∧ g' 28 = g 28) ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+        (PX rt S σ X lines D m0 sh c first count) g' st')
       st := by
   have hvars : (bC.envAt k g st.data).vars = g := rfl
   obtain ⟨⟨⟨hL, hI, hO⟩, hjw, he0⟩, -⟩ := hA.p
@@ -919,7 +934,7 @@ theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         · exact .inr (hb_keep h25 (hH a h))
     · exact .inr (hb_keep h25 h)
   have hLg : ∀ {g' : Nat → BitVec 64} {d : MachineData}, (∀ j, 18 ≤ j → j ≤ 25 → g' j = g j) →
-      LoopF rt S σ D m0 sh c g d → LoopF rt S σ D m0 sh c g' d := fun hg h ↦
+      LoopF rt S σ X lines D m0 sh c g d → LoopF rt S σ X lines D m0 sh c g' d := fun hg h ↦
     LoopF.step hpre h hg (fun _ h ↦ h) rfl (Wk := fun _ ↦ False) (fun _ _ ↦ rfl) fun _ h ↦ h.elim
   refine At2.walk hp hA wB ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -1053,14 +1068,15 @@ def nodeS : Nat → Cut2
   | _ => bC
 
 /-- The facts at each cut. -/
-def factS (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def factS (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
-  | 0 => PO rt S σ D m0 sh c wp first count
-  | 1 => PI rt S σ D m0 sh c wp first count
-  | 2 => PC rt S σ D m0 sh c wp first count
-  | 3 => PA k rt S σ D m0 sh c wp first count
-  | _ => PB k rt S σ D m0 sh c wp first count
+  | 0 => PO rt S σ X lines D m0 sh c wp first count
+  | 1 => PI rt S σ X lines D m0 sh c wp first count
+  | 2 => PC rt S σ X lines D m0 sh c wp first count
+  | 3 => PA k rt S σ X lines D m0 sh c wp first count
+  | _ => PB k rt S σ X lines D m0 sh c wp first count
 
 /-- The measure: `8000` per segment left, `4` per weight left, one per cut. -/
 def μS (count : Nat) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
@@ -1075,11 +1091,14 @@ def μS (count : Nat) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat 
 segments written. -/
 theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC (PO rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
+      (PO rt S σ X lines D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+        (PX rt S σ X lines D m0 sh c first count) g' st')
       st := by
-  refine Cfg.spec2 nodeS (fun _ ↦ Hb sh) (factS k rt S σ D m0 sh c wp first count) (μS count)
+  refine Cfg.spec2 nodeS (fun _ ↦ Hb sh) (factS k rt S σ X lines D m0 sh c wp first count)
+    (μS count)
     (fun j g st h ↦ ?_) (j := 0) hA
   match j, h with
   | 0, h =>

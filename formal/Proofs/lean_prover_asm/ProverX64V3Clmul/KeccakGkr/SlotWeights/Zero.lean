@@ -37,7 +37,8 @@ def Hb (sh : Shape) (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
   InRange (g 25) (24 * lenOf sh) a
 
 /-- **From `malloc`'s return on**: `eq`'s `Vec` and entries, `slot_log`, the output's block. -/
-structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   labs : Labs g
@@ -50,15 +51,16 @@ structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : Bit
   slot : g 24 = BitVec.ofNat 64 sh.slotLog
   slotLe : sh.slotLog ≤ 10
   bne : g 25 ≠ 0
-  run : Run rt S σ D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d
+  run : Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d
   apart : Apart (g 22) (24 * nOf sh c) (g 25) (24 * lenOf sh)
 
 /-- **The zeroing's head**: `27 - 8` entries zeroed, the cursor (ghost `26`) at the next, `16`
 entries left at least. -/
-def PZ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PZ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  LoopF rt S σ D m0 sh c g d ∧ 8 ≤ (g 27).toNat ∧ (g 27).toNat % 8 = 0 ∧
+  LoopF rt S σ X lines D m0 sh c g d ∧ 8 ≤ (g 27).toNat ∧ (g 27).toNat % 8 = 0 ∧
     (g 27).toNat + 8 ≤ lenOf sh ∧ g 26 = g 25 + BitVec.ofNat 64 (24 * ((g 27).toNat - 8)) ∧
     ∀ e < (g 27).toNat - 8, EAt d.dmem (g 25 + BitVec.ofNat 64 (24 * e)) 0
 
@@ -75,10 +77,11 @@ def Outs (sh : Shape) (c : KeccakClaim) (first s j : Nat) (g : Nat → BitVec 64
   ∀ e < lenOf sh, EAt d (g 25 + BitVec.ofNat 64 (24 * e)) (swAt sh c first s j e)
 
 /-- **At the end** (`xC`): the output's `count` segments written. -/
-def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (first count : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  LoopF rt S σ D m0 sh c g d ∧ Outs sh c first count 0 g d.dmem
+  LoopF rt S σ X lines D m0 sh c g d ∧ Outs sh c first count 0 g d.dmem
 
 /-- **The segments' state**: segment `s` (ghost `28`) below `count`, `1600 (first + s)` (29), the
 output's cursor at entry `1600 (first + s)` plus `16` (30), the weights' pointer and length (31,
@@ -93,10 +96,11 @@ structure SegG (c : KeccakClaim) (wp : BitVec 64) (first count s : Nat) (g : Nat
 
 /-- **At a segment's head** (`oC`): segment `s` the ghost `28`, at most `eq`'s length (each
 segment before it passed the bound check on `eq`), the segments before it written. -/
-def PO [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PO [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  LoopF rt S σ D m0 sh c g d ∧ SegG c wp first count (g 28).toNat g ∧
+  LoopF rt S σ X lines D m0 sh c g d ∧ SegG c wp first count (g 28).toNat g ∧
     (g 28).toNat ≤ nOf sh c ∧ Outs sh c first (g 28).toNat 0 g d.dmem
 
 end
@@ -125,15 +129,16 @@ theorem lenOf_mod : lenOf sh % 8 = 0 := by
   omega
 
 /-- A block of the run, as numbers. -/
-theorem Run.block {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b : BitVec 64 × Nat}
+theorem Run.block {bl : List (BitVec 64 × Nat)}
+    (h : Run rt S σ X lines D m0 bl d) {b : BitVec 64 × Nat}
     (hb : b ∈ bl) : Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
       ∀ p, InRange b.1 b.2 p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p := by
-  obtain ⟨σc, hf, hbl⟩ := h
+  obtain ⟨σc, hf, hbl⟩ := h.byD
   exact ⟨(hf.2.2.1.2.2 b (hbl b hb).1).1, (hf.2.2.1.2.2 b (hbl b hb).1).2.1, (hbl b hb).2⟩
 
 /-- **Entries of a block keep their values** where the writes miss the frame and a block apart. -/
 theorem entries_keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b : BitVec 64} {N : Nat}
+    {bl : List (BitVec 64 × Nat)} (h : Run rt S σ X lines D m0 bl d) {b : BitVec 64} {N : Nat}
     (hb : (b, 24 * N) ∈ bl) {b1 : BitVec 64} {n1 : Nat} (hap : Apart b (24 * N) b1 n1)
     (hnw1 : NoWrap b1 n1) {f : Nat → E}
     (hv : ∀ x < N, EAt d.dmem (b + BitVec.ofNat 64 (24 * x)) (f x)) {Wk : BitVec 64 → Prop}
@@ -159,10 +164,10 @@ theorem entries_keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m
 kept. -/
 theorem LoopF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g g' : Nat → BitVec 64}
-    (h : LoopF rt S σ D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 25 → g' j = g j)
+    (h : LoopF rt S σ X lines D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 25 → g' j = g j)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk) (hW : ∀ p, Wk p → Fr m0 p ∨ Hb sh g p) :
-    LoopF rt S σ D m0 sh c g' d' := by
+    LoopF rt S σ X lines D m0 sh c g' d' := by
   obtain ⟨⟨h18, h19, h20⟩, hdf0, h21, h23, h22, hv, h24, hL, h25, hrun, hap⟩ := h
   have hnw1 := (Run.block hrun (List.mem_cons_of_mem _ List.mem_cons_self)).2.1
   rw [← hg 22 (by decide) (by decide), ← hg 25 (by decide) (by decide)] at hrun hap
@@ -199,8 +204,8 @@ theorem zero_entries {env : Env} {Sx : SState} {m : MachineData} (hm : Match env
     rfl
 
 /-- `PM` with a block: `LoopF`. -/
-theorem PM.loopF {g : Nat → BitVec 64} (h : PM rt S σ D m0 sh c g d) (hne : g 25 ≠ 0) :
-    LoopF rt S σ D m0 sh c g d := by
+theorem PM.loopF {g : Nat → BitVec 64} (h : PM rt S σ X lines D m0 sh c g d) (hne : g 25 ≠ 0) :
+    LoopF rt S σ X lines D m0 sh c g d := by
   obtain ⟨hl, hdf, h21, h23, h22, hv, h24, hL, hres⟩ := h
   rcases hres with ⟨h0, -⟩ | ⟨-, hrun, hap⟩
   · exact absurd h0 hne
@@ -263,7 +268,7 @@ theorem born_apart_base (hpre : SwPre rt S Sc σ X lines D sh c pp wp first coun
 
 /-- **`n` bytes from entry `e` of the output's block**: data memory, not wrapping, held by the run
 (the runtime's, unmapped or `D`'s at the entry). -/
-theorem LoopF.out_sub {g : Nat → BitVec 64} (h : LoopF rt S σ D m0 sh c g d) {e n : Nat}
+theorem LoopF.out_sub {g : Nat → BitVec 64} (h : LoopF rt S σ X lines D m0 sh c g d) {e n : Nat}
     (hn : 0 < n) (hen : 24 * e + n ≤ 24 * lenOf sh) :
     Mapped d.dmem (g 25 + BitVec.ofNat 64 (24 * e)) n ∧
       NoWrap (g 25 + BitVec.ofNat 64 (24 * e)) n ∧
@@ -283,7 +288,7 @@ theorem LoopF.out_sub {g : Nat → BitVec 64} (h : LoopF rt S σ D m0 sh c g d) 
 /-- **The cursor's `384` bytes are new at the zeroing's head**: entries `e` to `e + 16` of the
 output's block, apart from the base regions, the run's. -/
 theorem fresh_cursor (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
-    {g : Nat → BitVec 64} (hL : LoopF rt S σ D m0 sh c g d) (hfix : Fixed m0 frameBytes g)
+    {g : Nat → BitVec 64} (hL : LoopF rt S σ X lines D m0 sh c g d) (hfix : Fixed m0 frameBytes g)
     {e : Nat} (he : g 26 = g 25 + BitVec.ofNat 64 (24 * e)) (hle : 24 * e + 384 ≤ 24 * lenOf sh) :
     Fresh2 m0 d (Out S σ D m0) zC g 6 := by
   intro r hr b n hb
@@ -315,9 +320,9 @@ theorem fresh_cursor (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m
 /-- **A range of the precondition apart from `out` keeps its bytes** along the run. -/
 theorem Area.run_same (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {a : BitVec 64} {n : Nat} (h : Area S σ D m0 a n) (hout : Apart (reg m0 .rdi) 24 a n)
-    {bl : List (BitVec 64 × Nat)} (hrun : Run rt S σ D m0 bl d) {i : Nat} (hi : i < n) :
+    {bl : List (BitVec 64 × Nat)} (hrun : Run rt S σ X lines D m0 bl d) {i : Nat} (hi : i < n) :
     d.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
-  obtain ⟨σc, hf, -⟩ := hrun
+  obtain ⟨σc, hf, -⟩ := hrun.byD
   have hT := hpre.rt.1.1
   have htop := hpre.rt.1.2.1
   have hnw := h.2.1
@@ -346,7 +351,7 @@ theorem out_claim_apart (hpre : SwPre rt S Sc σ X lines D sh c pp wp first coun
 
 /-- The zeroing is done when the count reaches the output's length. -/
 theorem zdone_iff {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
-    (hL : LoopF rt S σ D m0 sh c g d) (hle : (g 27).toNat + 8 ≤ lenOf sh) :
+    (hL : LoopF rt S σ X lines D m0 sh c g d) (hle : (g 27).toNat + 8 ≤ lenOf sh) :
     (SBool.cmp .eq .W64 (.bin .shl .W64 (.lit 64) (.var 24))
       (.bin .add .W64 (.lit 8) (.var 27))).eval env = true ↔ (g 27).toNat + 8 = lenOf sh := by
   have hlen := lenOf_le hL.slotLe
@@ -402,9 +407,10 @@ theorem bounds_table (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m
 head with nothing zeroed. -/
 theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g' st') st := by
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st')
+        st := by
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
@@ -427,7 +433,7 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · exact h2 he.symm
   have h26 : gOf σZ0 (mC.envAt k g st.data) 26 = g 25 := (gOf_given (σ := σZ0) rfl).trans rfl
   have h27 : gOf σZ0 (mC.envAt k g st.data) 27 = 8#64 := (gOf_given (σ := σZ0) rfl).trans rfl
-  have hL' : LoopF rt S σ D m0 sh c (gOf σZ0 (mC.envAt k g st.data)) st'.data :=
+  have hL' : LoopF rt S σ X lines D m0 sh c (gOf σZ0 (mC.envAt k g st.data)) st'.data :=
     LoopF.step hpre hL (fun j h1 h2 ↦ hkeep j (by omega) (by omega)) hk hm.df hso
       fun p hp ↦ .inl hp
   have hfix : Fixed m0 frameBytes (gOf σZ0 (mC.envAt k g st.data)) :=
@@ -449,7 +455,7 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 entries zeroed before and these, memory changed only in the frame and the output. -/
 theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g st)
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st)
     {S1 : SState} {st' : MachineState} (hm : Match (zC.envAt k g st.data) S1 st'.data) {t : Nat}
     (ht0 : 0 < t) (ht : t ≤ 16) (hlen : (g 27).toNat - 8 + t ≤ lenOf sh)
     (hw : writesWithin S1 (lim0 ++ [(6, 0, 24 * t)]) = true)
@@ -511,13 +517,14 @@ theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 segment's head (`count ≠ 0`) or the end (`count = 0`). -/
 theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g' st' ∧
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' ∧
         lenOf sh - (g' 27).toNat < lenOf sh - (g 27).toNat) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
-        (PO rt S σ D m0 sh c wp first count) g' st') ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+        (PO rt S σ X lines D m0 sh c wp first count) g' st') ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+        (PX rt S σ X lines D m0 sh c first count) g' st')
       st := by
   have hvars : (zC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, h8, hmod, hle, h26, hz⟩ := hA.p
@@ -571,7 +578,7 @@ theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars, BitVec.toNat_add,
         BitVec.toNat_ofNat]
       omega
-    have hL' : LoopF rt S σ D m0 sh c (gOf σZ (zC.envAt k g st.data)) st'.data :=
+    have hL' : LoopF rt S σ X lines D m0 sh c (gOf σZ (zC.envAt k g st.data)) st'.data :=
       LoopF.step hpre hL (fun j h1 h2 ↦ hkeep j (by omega) (by omega)) hk hm.df hs fun _ h ↦ h
     have hfix : Fixed m0 frameBytes (gOf σZ (zC.envAt k g st.data)) :=
       hA.fixed.of_low fun j hj ↦ hkeep j (by omega) (by omega)
@@ -605,7 +612,7 @@ theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       omega
     obtain ⟨hk, hs, hzs, hH⟩ := zero_turn hpre hA hm (t := 16) (by decide) (by decide) (by omega)
       (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wZ_out.1) ok_wZ_out.2.2
-    have hL' : LoopF rt S σ D m0 sh c (gOf [] (zC.envAt k g st.data)) st'.data :=
+    have hL' : LoopF rt S σ X lines D m0 sh c (gOf [] (zC.envAt k g st.data)) st'.data :=
       LoopF.step hpre hL (fun _ _ _ ↦ rfl) hk hm.df hs fun _ h ↦ h
     refine .done _ (.inr (.inr ⟨_, hA.nextF (B := xC) hm hpc ok_wZ_out.1
       (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
@@ -626,7 +633,7 @@ theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       gOf_keep fun q hq he ↦ by
         simp only [σO0, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl | rfl | rfl | rfl <;> simp only at he <;> omega
-    have hL' : LoopF rt S σ D m0 sh c (gOf σO0 (zC.envAt k g st.data)) st'.data :=
+    have hL' : LoopF rt S σ X lines D m0 sh c (gOf σO0 (zC.envAt k g st.data)) st'.data :=
       LoopF.step hpre hL (fun j h1 h2 ↦ hkeep j (by omega)) hk hm.df hs fun _ h ↦ h
     have h8g : g 8 = BitVec.ofNat 64 first := (hA.fixed.regs .r8).trans hpre.firstR
     have hb2 : (zC.envAt k g st.data).base 2 = reg m0 .rcx := by

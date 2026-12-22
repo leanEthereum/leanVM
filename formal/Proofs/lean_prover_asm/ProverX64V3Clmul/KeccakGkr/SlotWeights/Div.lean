@@ -29,16 +29,18 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Before the division: `eq_table` done, `depth ≤ 24`, AX `24` (ghost `55`). -/
-def PD0 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PD0 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  EqF rt S σ D m0 sh c g d ∧ sh.depth ≤ 24 ∧ g 55 = 24#64
+  EqF rt S σ X lines D m0 sh c g d ∧ sh.depth ≤ 24 ∧ g 55 = 24#64
 
 /-- After the division: AL the quotient `24 / depth`. -/
-def PD1 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+def PD1 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  EqF rt S σ D m0 sh c g d ∧ sh.depth ≤ 24 ∧
+  EqF rt S σ X lines D m0 sh c g d ∧ sh.depth ≤ 24 ∧
     (d.regs.get64 .rax).setWidth 8 = BitVec.ofNat 8 (24 / sh.depth)
 
 end
@@ -72,31 +74,32 @@ theorem born_not_fr (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   · exact hpre.dNotStack p h hs
 
 /-- A block of the run, as numbers: it does not wrap. -/
-theorem Run.noWrap {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b : BitVec 64 × Nat}
+theorem Run.noWrap {bl : List (BitVec 64 × Nat)} (h : Run rt S σ X lines D m0 bl d)
+    {b : BitVec 64 × Nat}
     (hb : b ∈ bl) : NoWrap b.1 b.2 := by
-  obtain ⟨σc, hf, hbl⟩ := h
+  obtain ⟨σc, hf, hbl⟩ := h.byD
   exact (hf.2.2.1.2.2 b (hbl b hb).1).2.1
 
 /-- **`eq`'s entries where only the frame changes.** -/
 theorem eqv_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {bl : List (BitVec 64 × Nat)}
-    (h : Run rt S σ D m0 bl d) {b : BitVec 64} {N : Nat} (hb : (b, 24 * N) ∈ bl)
+    (h : Run rt S σ X lines D m0 bl d) {b : BitVec 64} {N : Nat} (hb : (b, 24 * N) ∈ bl)
     {f : Nat → E} (hv : ∀ x < N, EAt d.dmem (b + BitVec.ofNat 64 (24 * x)) (f x))
     (hs : SameOutside d.dmem d'.dmem (Fr m0)) :
     ∀ x < N, EAt d'.dmem (b + BitVec.ofNat 64 (24 * x)) (f x) := fun x hx ↦
   EAt.of_agree (hv x hx) fun t ht ↦ by
     have hnw := Run.noWrap h hb
     unfold NoWrap at hnw
-    obtain ⟨σc, -, hbl⟩ := h
+    obtain ⟨σc, -, hbl⟩ := h.byD
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hs _ (born_not_fr hpre ((hbl _ hb).2 _ (inRange_add (by omega) (by simp at hnw; omega))))
 
 /-- **`EqF` across a walk that writes the frame**, the ghosts `18` to `23` kept. -/
 theorem EqF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g g' : Nat → BitVec 64}
-    (h : EqF rt S σ D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 23 → g' j = g j)
+    (h : EqF rt S σ X lines D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 23 → g' j = g j)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) (hs : SameOutside d.dmem d'.dmem (Fr m0)) :
-    EqF rt S σ D m0 sh c g' d' := by
+    EqF rt S σ X lines D m0 sh c g' d' := by
   obtain ⟨⟨h18, h19, h20⟩, hrun, hdf0, h21, h23, h22, hv⟩ := h
   rw [← hg 22 (by decide) (by decide)] at hrun hv h22
   refine ⟨⟨?_, ?_, ?_⟩, Run.step hpre hrun hk hs fun p hp ↦ .inl hp, hdf.trans hdf0,
@@ -117,9 +120,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 /-- **The division**: from `d0C`, `divb %r15b` as one step, to `d1C` with AL `24 / depth`. -/
 theorem edgeD (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ D m0 sh c) g' st')
+      (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d1C
+        (PD1 rt S σ X lines D m0 sh c) g' st')
       st := by
   obtain ⟨hE, hd24, h55⟩ := hA.p
   have hk : [divbDir .r15].IsInfixAt Host.prog (k + 30) :=
