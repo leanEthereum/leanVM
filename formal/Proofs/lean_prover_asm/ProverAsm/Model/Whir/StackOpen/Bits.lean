@@ -35,6 +35,8 @@ theorem foldl_range_add (n : Nat) (f : Nat → E) (a : E) :
   | zero => simp
   | succ n ih => rw [List.range_succ, List.foldl_append, ih, Finset.sum_range_succ]; simp [add_assoc]
 
+theorem ofK_zero' : ofK 0 = 0 := by rw [ofK_def, E.zero_def]
+
 /-! ## Bits -/
 
 theorem limbAt_add (a b : E) (j : Nat) : limbAt (a + b) j = limbAt a j + limbAt b j := by
