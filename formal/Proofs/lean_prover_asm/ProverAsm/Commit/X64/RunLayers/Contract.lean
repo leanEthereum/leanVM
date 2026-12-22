@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Ntt.Layers
+public import ProverAsm.Model.Ntt.Fused
 public import Bridge.Elf.X64.Spec.Got
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Bridge.ProverAsm.Statement.Commit.Layout
@@ -22,6 +22,10 @@ Kraken (`Kraken.label!`), to be replaced by the statement's at the merge: `Twidd
 Then the contract of the lone-layer closure (`s2`, `RunLayersClosure4`), which the proof states
 itself: `LoneSpec`, the block `b` of a lone layer's sweep, `butterfly_interleaved_block` with the
 twiddle `twiddle(layer, sub · num_blocks + b)`, on the block copied from `src` when there is one.
+And the radix-4 closure's (`s1`, `RunLayersClosure3`): `QuadSpec`, the block `b` of a radix-4
+sweep, `butterfly_interleaved_fused_2layer` with the block's three twiddles (`QuadArgs.tws`), as
+`Model.Ntt.Fused`'s `runSchedule radix4Schedule` on each group of four rows, from `src` when there
+is one.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers
@@ -220,6 +224,121 @@ def LonePost (S : Nat) (a : LoneArgs) (m m' : MachineData) : Prop :=
 /-- **The lone-layer closure's contract**, at its label `lone`. -/
 def LoneSpec [Host] (lone : Label) (S : Nat) : Prop :=
   ∀ a, SpecOrStop (Kraken.Labels.label! lone) (LonePre S a) (LonePost S a)
+
+
+/-! ## The radix-4 closure -/
+
+/-- The radix-4 closure's captures and argument (`s1`, `RunLayersClosure3`): the table of `standard(N)`
+at `self`; the captures at `env`, which point to `global` (whose words point to `sub` and
+`num_blocks`), `layer`, `block_elems`, `src`, `quarter` and `num_ntts` (at `pGlobal` … `pN`), and hold
+the buffer, `bufLen` words at `bufPtr`; the source, if any, its pointer and length; the block `b`. -/
+structure QuadArgs where
+  N : Nat
+  self : BitVec 64
+  env : BitVec 64
+  pGlobal : BitVec 64
+  pSub : BitVec 64
+  pNb : BitVec 64
+  pLayer : BitVec 64
+  pBe : BitVec 64
+  pSrc : BitVec 64
+  pQ : BitVec 64
+  pN : BitVec 64
+  layer : Nat
+  sub : Nat
+  nb : Nat
+  q : Nat
+  n : Nat
+  bufPtr : BitVec 64
+  bufLen : Nat
+  src : Option (BitVec 64 × Nat)
+  b : Nat
+
+namespace QuadArgs
+
+/-- `block_elems = 4 · quarter · num_ntts`. -/
+def be (a : QuadArgs) : Nat := 4 * a.q * a.n
+
+/-- The block's first word in the buffer. -/
+def start (a : QuadArgs) : Nat := a.b * a.be
+
+/-- The block's address. -/
+def blk (a : QuadArgs) : BitVec 64 := a.bufPtr + BitVec.ofNat 64 (8 * a.start)
+
+/-- Where the closure reads the block: the source, else the buffer. -/
+def inPtr (a : QuadArgs) : BitVec 64 := (a.src.map (·.1)).getD a.bufPtr
+
+/-- The block's index in the whole domain. -/
+def gb (a : QuadArgs) : Nat := a.sub * a.nb + a.b
+
+/-- The block's three twiddles, breadth-first: `twiddle(layer, gb)`, `twiddle(layer + 1, 2 gb)`,
+`twiddle(layer + 1, 2 gb + 1)`. -/
+def tws (a : QuadArgs) : Array K :=
+  #[twiddleOf a.N a.layer a.gb, twiddleOf a.N (a.layer + 1) (2 * a.gb),
+    twiddleOf a.N (a.layer + 1) (2 * a.gb + 1)]
+
+/-- The captures' words, each `(address, value)`. -/
+def cells (a : QuadArgs) : List (BitVec 64 × BitVec 64) :=
+  [(a.env, a.pGlobal), (a.env + 8#64, a.self), (a.env + 16#64, a.pLayer), (a.env + 24#64, a.pBe),
+    (a.env + 32#64, a.bufPtr), (a.env + 40#64, BitVec.ofNat 64 a.bufLen), (a.env + 48#64, a.pSrc),
+    (a.env + 56#64, a.pQ), (a.env + 64#64, a.pN), (a.pGlobal, a.pSub), (a.pGlobal + 8#64, a.pNb),
+    (a.pSub, BitVec.ofNat 64 a.sub), (a.pNb, BitVec.ofNat 64 a.nb),
+    (a.pLayer, BitVec.ofNat 64 a.layer), (a.pBe, BitVec.ofNat 64 a.be),
+    (a.pSrc, (a.src.map (·.1)).getD 0), (a.pQ, BitVec.ofNat 64 a.q), (a.pN, BitVec.ofNat 64 a.n)] ++
+    (a.src.map fun s ↦ (a.pSrc + 8#64, BitVec.ofNat 64 s.2)).toList
+
+/-- The captures' regions, each `(address, bytes)`: the captures, `global`, `sub`, `num_blocks`,
+`layer`, `block_elems`, `src` (16 bytes), `quarter`, `num_ntts`. -/
+def cellRegions (a : QuadArgs) : List (BitVec 64 × Nat) :=
+  [(a.env, 72), (a.pGlobal, 16), (a.pSub, 8), (a.pNb, 8), (a.pLayer, 8), (a.pBe, 8), (a.pSrc, 16),
+    (a.pQ, 8), (a.pN, 8)]
+
+end QuadArgs
+
+section
+variable [Kraken.Labels]
+
+/-- The radix-4 closure's entry, with `S` bytes of stack: as `LonePre`, with `twiddle`'s
+preconditions for layers `layer` and `layer + 1` and the shuffle table `.LCPI636_0`; the block, of
+four slabs of `quarter` rows of `n` words, in the buffer. -/
+def QuadPre (S : Nat) (a : QuadArgs) (m : MachineData) : Prop :=
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
+  reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
+  (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat) ∧
+  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
+  (∃ ev tb, NttAt m.dmem a.self ev tb a.N ∧
+    (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
+  TablesAtL m S (twiddleTablesL ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
+  TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
+  GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
+  a.N ≤ 63 ∧ a.layer + 1 < a.N ∧ a.gb < 2 ^ a.layer ∧
+  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.q < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
+  (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
+  Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
+  (match a.src with
+    | none => True
+    | some (p, len) => p ≠ 0 ∧ len = a.bufLen ∧
+        Mapped m.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+        OffStackL m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+        Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be))
+
+end
+
+/-- The radix-4 closure's return: in the block, rows `r`, `q + r`, `2q + r` and `3q + r` of lane
+`l < n`, for `r < q`, are the radix-4 schedule (`runSchedule radix4Schedule`) with the block's three
+twiddles on the input's; memory changed only in the block and the stack below the entry RSP; the
+callee-saved registers kept; the direction flag clear. -/
+def QuadPost (S : Nat) (a : QuadArgs) (m m' : MachineData) : Prop :=
+  (∀ r < a.q, ∀ l < a.n, ∀ k < 4,
+    kAt m'.dmem (a.blk + BitVec.ofNat 64 (8 * ((k * a.q + r) * a.n + l))) =
+      (runSchedule radix4Schedule a.tws ((List.range 4).map fun i ↦
+        kAt m.dmem (a.inPtr + BitVec.ofNat 64 (8 * (a.start + (i * a.q + r) * a.n + l))))).getD k 0) ∧
+  SameOutside m.dmem m'.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m S p) ∧
+  Saved m m' ∧ m'.df = false
+
+/-- **The radix-4 closure's contract**, at its label `quad`. -/
+def QuadSpec [Host] (quad : Label) (S : Nat) : Prop :=
+  ∀ a, SpecOrStop (Kraken.Labels.label! quad) (QuadPre S a) (QuadPost S a)
 
 end
 
