@@ -589,6 +589,396 @@ theorem segInit_trace (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c 
     (toSegMem (segInit s p bs c)).Trace :=
   .inr ⟨fun _ h ↦ (by cases h), fun _ _ h ↦ (by cases h)⟩
 
+/-! ## A segment's links -/
+
+namespace SegMem
+
+variable {T : Type}
+
+/-- **A segment's links are symmetric and leave only linked cells**, the segment clean. -/
+def LinkSym (s : SegMem T) : Prop :=
+  s.Clean ∧ (∀ k, s.seg.links k ≠ [] → (s.view k).state = .linked) ∧
+    ∀ x y, y ∈ s.seg.links x → x ∈ s.seg.links y
+
+/-- The links and the cells' states are the same. -/
+def SameLinks (s t : SegMem T) : Prop :=
+  t.seg.links = s.seg.links ∧ ∀ k, (t.view k).state = (s.view k).state
+
+theorem SameLinks.refl (s : SegMem T) : SameLinks s s := ⟨rfl, fun _ ↦ rfl⟩
+
+theorem SameLinks.trans {s t u : SegMem T} (h : SameLinks s t) (h' : SameLinks t u) :
+    SameLinks s u := ⟨h'.1.trans h.1, fun k ↦ (h'.2 k).trans (h.2 k)⟩
+
+theorem SameLinks.sym {s t : SegMem T} (h : SameLinks s t) (hc : t.Clean) (hs : s.LinkSym) :
+    t.LinkSym :=
+  ⟨hc, fun k hk ↦ by rw [h.2 k]; exact hs.2.1 k (h.1 ▸ hk),
+    fun x y hy ↦ by rw [h.1] at hy ⊢; exact hs.2.2 x y hy⟩
+
+theorem slot_same (s : SegMem T) (c : Nat) : SameLinks s (s.slot c).2 :=
+  ⟨slot_links s c, fun k ↦ by rw [slot_view]⟩
+
+theorem observe_same (s : SegMem T) (c : Nat) : SameLinks s (s.observe c).2 := by
+  unfold observe
+  have h1 := slot_same s c
+  generalize s.slot c = pp at h1 ⊢
+  obtain ⟨x, s1⟩ := pp
+  refine h1.trans ?_
+  dsimp only
+  split <;> (try split) <;> exact ⟨rfl, fun _ ↦ rfl⟩
+
+theorem bump_same (s : SegMem T) (c : Nat) : SameLinks s (s.bump c).2 := by
+  unfold bump
+  dsimp only
+  have h0 : SameLinks s (s.ensure c) := ⟨rfl, fun _ ↦ rfl⟩
+  refine h0.trans ?_
+  generalize s.ensure c = s1
+  have h1 := slot_same s1 c
+  have he := slot_entered s1 c
+  have hf := slot_fst s1 c
+  have hv := slot_view s1 c
+  generalize s1.slot c = pp at h1 he hf hv ⊢
+  obtain ⟨x, s2⟩ := pp
+  dsimp only at h1 he hf hv ⊢
+  have h2 : SameLinks s2 (s2.setSlot c { x with count := x.count + 1 }) := by
+    refine ⟨setSlot_links _ _, fun k ↦ ?_⟩
+    rw [setSlot_view _ he]
+    unfold setAt; split
+    · subst_vars; rw [hv]
+    · rfl
+  refine h1.trans (h2.trans ?_)
+  split <;> exact ⟨rfl, fun _ ↦ rfl⟩
+
+theorem read_same (s : SegMem T) (c : Nat) : SameLinks s (s.read c).2.2 := by
+  unfold read
+  dsimp only
+  have h0 : SameLinks s (s.ensure c) := ⟨rfl, fun _ ↦ rfl⟩
+  refine h0.trans ?_
+  generalize s.ensure c = s1
+  have h1 := slot_same s1 c
+  generalize s1.slot c = pp at h1 ⊢
+  obtain ⟨x, s2⟩ := pp
+  dsimp only at h1 ⊢
+  refine h1.trans ?_
+  have h2 : SameLinks s2 (if x.state ≠ .written then s2.abandon else s2) := by
+    split
+    · exact ⟨rfl, fun _ ↦ rfl⟩
+    · exact SameLinks.refl _
+  exact h2.trans (bump_same _ _)
+
+/-- A spread's invariant with the stack `todo`: a cell with links is linked or on the stack, and
+a link is returned or leaves a cell on the stack. -/
+def SpreadInv (todo : List Nat) (s : SegMem T) : Prop :=
+  (∀ k, s.seg.links k ≠ [] → (s.view k).state = .linked ∨ k ∈ todo) ∧
+    ∀ x y, y ∈ s.seg.links x → x ∈ s.seg.links y ∨ x ∈ todo
+
+/-- A store changes one cell's state, to written unless the store conflicts, keeps the links,
+and returns whether the cell was linked. -/
+theorem store_state (s : SegMem T) (c : Nat) (v : E) :
+    (s.store c v).2.seg.links = s.seg.links ∧
+    (∀ k, k ≠ c → ((s.store c v).2.view k).state = (s.view k).state) ∧
+    (((s.store c v).2.view c).state = (s.view c).state ∨
+      ((s.store c v).2.view c).state = .written) ∧
+    ((s.store c v).1 = true ↔ (s.view c).state = .linked) := by
+  obtain ⟨x, hx, hxs, -⟩ := store_view s c v
+  refine ⟨store_links s c v, fun k hk ↦ ?_, ?_, ?_⟩
+  · rw [hx]; simp [setAt, hk]
+  · rw [hx]; simp only [setAt, ↓reduceIte]
+    rcases hxs with rfl | h
+    · exact .inl rfl
+    · exact .inr h
+  · rw [store_eq]
+    split
+    · rename_i h
+      simp only [Bool.false_eq_true, false_iff]
+      intro hl; rw [hl] at h; exact absurd h.1 (by nofun)
+    · simp
+
+/-- One pass of the spread keeps its invariant, with the popped cell's former links pending. -/
+theorem spreadTo_inv (v : E) (c : Nat) : ∀ (ps todo : List Nat) (s : SegMem T),
+    s.seg.links c = [] →
+    (∀ k, s.seg.links k ≠ [] → (s.view k).state = .linked ∨ k ∈ todo) →
+    (∀ x y, y ∈ s.seg.links x → x ∈ s.seg.links y ∨ x ∈ todo ∨ (y = c ∧ x ∈ ps)) →
+    SpreadInv (spreadTo v ps (todo, s)).1 (spreadTo v ps (todo, s)).2
+  | [], todo, s, _, h1, h2 => ⟨h1, fun x y hy ↦ by
+      rcases h2 x y hy with h | h | ⟨-, h⟩
+      · exact .inl h
+      · exact .inr h
+      · cases h⟩
+  | p :: ps, todo, s, hc, h1, h2 => by
+    rw [spreadTo_cons]
+    obtain ⟨hl, hk, hp, hb⟩ := store_state s p v
+    -- `p` has links only if it was linked, so pushed, or on the stack.
+    have hpush : s.seg.links p ≠ [] →
+        p ∈ (if (s.store p v).1 then p :: todo else todo) := by
+      intro hne
+      rcases h1 p hne with h | h
+      · rw [(hb.2 h)]; exact List.mem_cons_self
+      · split
+        · exact List.mem_cons_of_mem _ h
+        · exact h
+    have hsub : ∀ q, q ∈ todo → q ∈ (if (s.store p v).1 then p :: todo else todo) := by
+      intro q hq; split
+      · exact List.mem_cons_of_mem _ hq
+      · exact hq
+    refine spreadTo_inv v c ps _ _ (by rw [hl]; exact hc) (fun k hk' ↦ ?_) (fun x y hy ↦ ?_)
+    · rw [hl] at hk'
+      by_cases hkp : k = p
+      · subst hkp; exact .inr (hpush hk')
+      · rw [hk k hkp]
+        exact (h1 k hk').imp_right (hsub k)
+    · rw [hl] at hy ⊢
+      rcases h2 x y hy with h | h | ⟨rfl, h⟩
+      · exact .inl h
+      · exact .inr (.inl (hsub x h))
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact .inr (.inl (hpush (List.ne_nil_of_mem hy)))
+        · exact .inr (.inr ⟨rfl, h⟩)
+
+/-- **The unbounded spread keeps the invariant, and ends with an empty stack.** -/
+theorem SpreadsTo.inv {v : E} {todo : List Nat} {s r : SegMem T} (h : SpreadsTo v todo s r)
+    (hi : SpreadInv todo s) : SpreadInv [] r := by
+  induction h with
+  | done => exact hi
+  | @step c todo s r _ ih =>
+    refine ih (spreadTo_inv v c _ _ _ (by simp [clearLinks, setAt]) (fun k hk ↦ ?_)
+      (fun x y hy ↦ ?_))
+    · have hkc : k ≠ c := by rintro rfl; simp [clearLinks, setAt] at hk
+      have hk' : s.seg.links k ≠ [] := by simpa [clearLinks, setAt, hkc] using hk
+      rcases hi.1 k hk' with h | h
+      · exact .inl h
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact absurd rfl hkc
+        · exact .inr h
+    · have hxc : x ≠ c := by rintro rfl; simp [clearLinks, setAt] at hy
+      have hy' : y ∈ s.seg.links x := by simpa [clearLinks, setAt, hxc] using hy
+      rcases hi.2 x y hy' with h | h
+      · by_cases hyc : y = c
+        · subst hyc; exact .inr (.inr ⟨rfl, h⟩)
+        · left; simpa [clearLinks, setAt, hyc] using h
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact absurd rfl hxc
+        · exact .inr (.inl h)
+
+theorem LinkSym.spreadInv {s : SegMem T} (h : s.LinkSym) : SpreadInv [] s :=
+  ⟨fun k hk ↦ .inl (h.2.1 k hk), fun x y hy ↦ .inl (h.2.2 x y hy)⟩
+
+theorem SpreadInv.linkSym {s : SegMem T} (h : SpreadInv [] s) (hc : s.Clean) : s.LinkSym :=
+  ⟨hc, fun k hk ↦ (h.1 k hk).resolve_right (List.not_mem_nil), fun x y hy ↦
+    (h.2 x y hy).resolve_right (List.not_mem_nil)⟩
+
+theorem put_sym (s : SegMem T) (c : Nat) (v : E) (h : s.LinkSym) : (s.put c v).LinkSym := by
+  have hc := h.1.put c v
+  have he : (s.ensure c).LinkSym :=
+    SameLinks.sym (s := s) (t := s.ensure c) ⟨rfl, fun _ ↦ rfl⟩ (h.1.ensure c) h
+  have hcl : ((s.ensure c).store c v).2.Clean := (h.1.ensure c).store
+    (show c < (s.ensure c).seg.used from by show c < max s.seg.used (c + 1); omega) v
+  obtain ⟨hl, hk, hp, hb⟩ := store_state (s.ensure c) c v
+  unfold put
+  dsimp only
+  split
+  · rename_i hlk
+    have hs := hcl.spread_spreadsTo c v
+    refine (hs.inv ⟨fun k hk' ↦ ?_, fun x y hy ↦ ?_⟩).linkSym (hcl.spread c v)
+    · rw [hl] at hk'
+      by_cases hkc : k = c
+      · exact .inr (by rw [hkc]; exact List.mem_cons_self)
+      · exact .inl (by rw [hk k hkc]; exact he.2.1 k hk')
+    · rw [hl] at hy ⊢; exact .inl (he.2.2 x y hy)
+  · rename_i hlk
+    have hlk' : ((s.ensure c).view c).state ≠ .linked := fun h' ↦ hlk (hb.2 h')
+    refine ⟨hcl, fun k hk' ↦ ?_, fun x y hy ↦ ?_⟩
+    · rw [hl] at hk'
+      by_cases hkc : k = c
+      · subst hkc; exact absurd (he.2.1 k hk') hlk'
+      · rw [hk k hkc]; exact he.2.1 k hk'
+    · rw [hl] at hy ⊢; exact he.2.2 x y hy
+
+/-- `linkTo x` on a cell not written: it is linked after, and gets the link. -/
+theorem linkTo_state (s : SegMem T) (x y : Nat) (hx : (s.view x).state ≠ .written) :
+    (s.linkTo x y).seg.links = setAt s.seg.links x (s.seg.links x ++ [y]) ∧
+      ((s.linkTo x y).view x).state = .linked ∧
+      ∀ k, k ≠ x → ((s.linkTo x y).view k).state = (s.view k).state := by
+  refine ⟨linkTo_links s x y, ?_, ?_⟩
+  · unfold linkTo
+    dsimp only
+    have hf := slot_fst (s.ensure x) x
+    have hv := slot_view (s.ensure x) x
+    have he := slot_entered (s.ensure x) x
+    generalize (s.ensure x).slot x = pp at hf hv he ⊢
+    obtain ⟨cx, s2⟩ := pp
+    dsimp only at hf hv he ⊢
+    split
+    · show ((s2.setSlot x { cx with state := .linked }).view x).state = _
+      rw [setSlot_view _ he]; simp [setAt]
+    · rename_i hu
+      show (s2.view x).state = _
+      rw [hv, view_ensure]
+      rw [hf, view_ensure] at hu
+      cases h : (s.view x).state <;> simp_all
+  · intro k hk
+    obtain ⟨z, hz⟩ := linkTo_view s x y
+    rw [hz]; simp only [setAt, hk, ↓reduceIte]
+
+theorem link_sym (s : SegMem T) (a b : Nat) (ha : (s.view a).state ≠ .written)
+    (hb : (s.view b).state ≠ .written) (h : s.LinkSym) : (s.link a b).LinkSym := by
+  obtain ⟨l1, v1, o1⟩ := linkTo_state s a b ha
+  have hb' : ((s.linkTo a b).view b).state ≠ .written := by
+    by_cases hab : b = a
+    · subst hab; rw [v1]; nofun
+    · rw [o1 b hab]; exact hb
+  obtain ⟨l2, v2, o2⟩ := linkTo_state (s.linkTo a b) b a hb'
+  have hv : ∀ k, ((s.link a b).view k).state =
+      if k = a ∨ k = b then .linked else (s.view k).state := by
+    intro k
+    show ((((s.linkTo a b).linkTo b a)).view k).state = _
+    by_cases hkb : k = b
+    · subst hkb; simp [v2]
+    · rw [o2 k hkb]
+      by_cases hka : k = a
+      · subst hka; simp [v1]
+      · rw [o1 k hka]; simp [hka, hkb]
+  have hmem : ∀ x y, y ∈ (s.link a b).seg.links x ↔
+      y ∈ s.seg.links x ∨ (x = a ∧ y = b) ∨ (x = b ∧ y = a) := by
+    intro x y
+    show y ∈ ((s.linkTo a b).linkTo b a).seg.links x ↔ _
+    rw [l2, l1]
+    simp only [setAt]
+    by_cases hxb : x = b
+    · subst hxb
+      by_cases hxa : x = a
+      · subst hxa
+        simp only [↓reduceIte, List.mem_append, List.mem_singleton]
+        constructor
+        · rintro ((h | h) | h) <;> simp_all
+        · rintro (h | ⟨-, h⟩ | ⟨-, h⟩) <;> simp_all
+      · simp only [↓reduceIte, hxa, List.mem_append, List.mem_singleton]
+        constructor
+        · rintro (h | h)
+          · exact .inl h
+          · exact .inr (.inr ⟨trivial, h⟩)
+        · rintro (h | ⟨h, -⟩ | ⟨-, h⟩)
+          · exact .inl h
+          · exact h.elim
+          · exact .inr h
+    · by_cases hxa : x = a
+      · subst hxa
+        simp only [↓reduceIte, hxb, List.mem_append, List.mem_singleton]
+        constructor
+        · rintro (h | h)
+          · exact .inl h
+          · exact .inr (.inl ⟨trivial, h⟩)
+        · rintro (h | ⟨-, h⟩ | ⟨h, -⟩)
+          · exact .inl h
+          · exact .inr h
+          · exact h.elim
+      · simp only [hxb, hxa, ↓reduceIte, false_and, or_false]
+  refine ⟨h.1.link a b, fun k hk ↦ ?_, fun x y hy ↦ ?_⟩
+  · rw [hv k]
+    split
+    · rfl
+    · rename_i hka
+      refine h.2.1 k fun he ↦ hk ?_
+      rw [List.eq_nil_iff_forall_not_mem]
+      intro y hy
+      rcases (hmem k y).1 hy with hy | ⟨rfl, -⟩ | ⟨rfl, -⟩
+      · rw [he] at hy; cases hy
+      · exact hka (.inl rfl)
+      · exact hka (.inr rfl)
+  · rw [hmem]
+    rcases (hmem x y).1 hy with hy | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact .inl (h.2.2 x y hy)
+    · exact .inr (.inr ⟨rfl, rfl⟩)
+    · exact .inr (.inl ⟨rfl, rfl⟩)
+
+theorem derefCell_sym (s : SegMem T) (a b : Nat) (h : s.LinkSym) : (s.derefCell a b).LinkSym := by
+  rw [derefCell_eq]
+  generalize hs0 : (if !(s.own a && s.own b) then s.event (.link a b) else s) = s0
+  have h0 : s0.LinkSym := by
+    rw [← hs0]; split
+    · exact SameLinks.sym (s := s) ⟨rfl, fun _ ↦ rfl⟩ (h.1.event _) h
+    · exact h
+  beta_reduce
+  have h1 := SameLinks.sym (slot_same s0 a) (h0.1.slot a) h0
+  have hf1 := slot_fst s0 a
+  have hv1 := slot_view s0 a
+  generalize s0.slot a = p1 at h1 hf1 hv1 ⊢
+  obtain ⟨c2, s1⟩ := p1
+  dsimp only at h1 hf1 hv1 ⊢
+  have h2 := SameLinks.sym (slot_same s1 b) (h1.1.slot b) h1
+  have hf2 := slot_fst s1 b
+  have hv2 := slot_view s1 b
+  generalize s1.slot b = p2 at h2 hf2 hv2 ⊢
+  obtain ⟨c3, s2⟩ := p2
+  dsimp only at h2 hf2 hv2 ⊢
+  split
+  · exact put_sym _ _ _ h2
+  · split
+    · exact put_sym _ _ _ h2
+    · rename_i ha hb
+      refine link_sym _ _ _ ?_ ?_ h2
+      · rw [hv2, hv1, ← hf1]; exact ha
+      · rw [hv2, ← hf2]; exact hb
+
+/-- **Every segment operation keeps `LinkSym`.** -/
+theorem linkSym_preserves [GPowTable T] [SharedGPowTable T] :
+    Preserves (M := SegMem T) LinkSym where
+  ensure s c h := SameLinks.sym (s := s) ⟨rfl, fun _ ↦ rfl⟩ (h.1.ensure c) h
+  written s c h := by
+    show LinkSym (match s.observe c with | (x, s) => (x.state == CellState.written, s)).2
+    have := SameLinks.sym (observe_same s c) (h.1.observe c) h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  get s c h := by
+    show LinkSym (match s.observe c with | (x, s) => (x.word, s)).2
+    have := SameLinks.sym (observe_same s c) (h.1.observe c) h
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  read s c h := SameLinks.sym (read_same s c) (h.1.read c) h
+  put s c v m' h e := by cases e; exact put_sym s c v h
+  bump s c h := SameLinks.sym (bump_same s c) (h.1.bump c) h
+  derefCell s a b m' h e := by cases e; exact derefCell_sym s a b h
+  row s t h := SameLinks.sym (s := s) ⟨rfl, fun _ ↦ rfl⟩ (h.1.row t) h
+  gNote s k h := by
+    refine SameLinks.sym (s := s) (t := s.gNote k) ?_ (h.1.gNote k) h
+    unfold gNote; split
+    · exact ⟨rfl, fun _ ↦ rfl⟩
+    · exact ⟨rfl, fun _ ↦ rfl⟩
+  gGrow s k h := by
+    refine SameLinks.sym (s := s) (t := s.gGrow k) ?_ (h.1.gGrow k) h
+    unfold gGrow; split
+    · exact SameLinks.refl _
+    · exact ⟨rfl, fun _ ↦ rfl⟩
+  gPow s k h := by
+    refine SameLinks.sym (s := s) (t := (s.gPow k).2) ?_ (h.1.gPow k) h
+    unfold gPow; split
+    · exact SameLinks.refl _
+    · exact ⟨rfl, fun _ ↦ rfl⟩
+  gLogBelow s x b h := by
+    refine SameLinks.sym (s := s) (t := (s.gLogBelow x b).2) ?_ (h.1.gLogBelow x b) h
+    unfold gLogBelow
+    split
+    · exact SameLinks.refl _
+    · split
+      · exact SameLinks.refl _
+      · exact ⟨rfl, fun _ ↦ rfl⟩
+
+end SegMem
+
+/-- **A segment's links at its walk's end** (E2c's `hl`, `hr` for the own links): from a clean
+start, a cell with links is linked, and every link goes both ways. -/
+theorem segWalk_linkSym {plan : Plan} {stop : Stop} {x y : WalkState T × SegOut} {b : Bool}
+    (h : Walk (segInterp (T := T) plan) stop x (.ok (b, y))) (hx : (toSegMem x).LinkSym) :
+    (toSegMem y).LinkSym :=
+  segWalk_pres SegMem.linkSym_preserves h hx
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- A clean segment start has `LinkSym`: it has no links. -/
+theorem segInit_linkSym {s : WalkState T} {p : Prediction Arg} {bs : List Nat} {c : Nat}
+    (hc : (toSegMem (segInit s p bs c)).Clean) : (toSegMem (segInit s p bs c)).LinkSym :=
+  ⟨hc, fun _ h ↦ absurd rfl h, fun _ _ h ↦ by cases h⟩
+
 /-! ## The cells a segment reaches -/
 
 omit [SharedGPowTable T] in
@@ -661,7 +1051,7 @@ frame, which the merge skips. -/
 theorem overlay_not_later
     (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
       (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
-    (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {k : Nat}
+    (hab : g.2.1.abandoned = false) {k : Nat}
     (hk : (g.2.1.overlay k).isSome) :
     ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k ∨
       mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true := by
@@ -709,7 +1099,7 @@ theorem linkEnd_not_later (Ar : Arms T)
     refine own_not_later hq Ar hc ?_
     have : ownIn g.2.1.own e = true := ho
     rwa [hown] at this
-  · rcases overlay_not_later hq hw hab hc hk with h | h
+  · rcases overlay_not_later hq hw hab hk with h | h
     · exact .inl h
     · right
       refine ⟨h, ?_⟩
