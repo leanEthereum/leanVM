@@ -249,6 +249,75 @@ theorem q32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) 
   have hq : rows.length / (2 * w) < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn
   rw [h20, Nat.mod_eq_of_lt hq, Nat.mod_eq_of_lt (by omega)]
 
+/-! ## The capacity -/
+
+/-- The capacity as the code computes it: `(q + 1 - (rem < 1)) · w`. -/
+def capS : Sym :=
+  .bin .mul .W64 (.bin .sub .W64 (.bin .sub .W64 (.var 23) (.lit 18446744073709551615))
+    (.ite (.cmp .ult .W64 (.var 21) (.lit 1)) (.lit 1) (.lit 0))) (.var 2)
+
+/-- `24 · cap` as the code computes it. -/
+def c24S : Sym :=
+  .bin .add .W64 (.bin .mul .W64 (.var 24) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 24) (.lit 8)) (.lit 2))
+
+/-- The rows' count and the width are small. -/
+theorem nw_lt (hpre : FoldRowsPre rt S σ0 rows w r m0) :
+    rows.length < 2 ^ 61 ∧ 0 < w ∧ 2 * w < 2 ^ 64 ∧ capOf rows.length w < 2 ^ 64 := by
+  obtain ⟨-, -, -, -, -, -, -, -, hw0, hw2, -⟩ := pre_parts hpre
+  have hr := rows_lt hpre
+  have hc := capOf_le rows.length w hw0
+  refine ⟨by omega, hw0, hw2, by omega⟩
+
+omit [Host] in
+/-- The code's `q + 1 - (rem < 1)` (`sub` of `-1`, then of the flag): the ceiling. -/
+theorem ceilq_toNat {q rm : BitVec 64} (hq : q.toNat < 2 ^ 61) :
+    (q - BitVec.ofNat 64 18446744073709551615 -
+      (if decide (rm.toNat < (BitVec.ofNat 64 1).toNat) = true then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0)).toNat = q.toNat + (if rm.toNat = 0 then 0 else 1) := by
+  by_cases h : rm.toNat = 0 <;> simp [h, BitVec.toNat_sub] <;> omega
+
+/-- **The capacity's value**: the model's output length. -/
+theorem capS_eval (hpre : FoldRowsPre rt S σ0 rows w r m0) {env : Env}
+    (h23 : (env.vars 23).toNat = rows.length / (2 * w)) (h21 : (env.vars 21).toNat = rows.length % (2 * w))
+    (h2 : (env.vars 2).toNat = w) : (capS.eval env).toNat = capOf rows.length w := by
+  obtain ⟨hn, hw0, hw2, hc⟩ := nw_lt hpre
+  have hq : rows.length / (2 * w) < 2 ^ 61 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn
+  simp only [capS, Sym.eval, SBool.eval, sub64, mul64, ult64, BitVec.toNat_mul, h2]
+  rw [ceilq_toNat (by rw [h23]; exact hq), h23, h21, ceil_div rows.length (2 * w) (by omega), ← capOf,
+    Nat.mod_eq_of_lt hc]
+
+/-- `24 · cap` evaluates to its value below `2^64`. -/
+theorem c24S_eval {env : Env} {cap : Nat} (h24 : (env.vars 24).toNat = cap) (hc : cap < lmax) :
+    (c24S.eval env).toNat = 24 * cap := by
+  simp only [c24S, Sym.eval, add64, mul64, BitVec.toNat_add, BitVec.toNat_mul, h24, BitVec.toNat_ofNat]
+  unfold lmax at hc
+  omega
+
+/-- **The capacity**: below `lmax`, else `capacity_overflow`. -/
+theorem cp_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g' st') st := by
+  obtain ⟨hdf, hrt, h23, h21⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, hw, -⟩ := pre_parts hpre
+  have h2 : (g 2).toNat = w := by rw [show g 2 = reg m0 .rcx from hA.fixed.regs .rcx]; exact hw
+  have hcap := capS_eval hpre (env := cp.envAt k g st.data) h23 h21 h2
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wCp ⟨trivial, rfl, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · have hc1 := hc.1
+    have hlt : capOf rows.length w < lmax := by
+      have : CmpOp.apply .ult .W64 (capS.eval (cp.envAt k g st.data)) (BitVec.ofNat 64 lmax) = true := hc1
+      rw [ult64, hcap] at this
+      simpa [lmax] using this
+    exact .done _ (.inr ⟨_, hA.next (B := c5) hm hpc (σ := [(24, capS)]) (p := 5) (lim := [])
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+      ⟨(df_leaf hm).trans hdf, rtAt_frame hpre hS hA (by decide +kernel) hm (lim := []) rfl rfl hrt,
+        hcap, hlt⟩⟩)
+  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+
+
 end
 
 end
