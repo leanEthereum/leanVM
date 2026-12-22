@@ -142,10 +142,22 @@ owns. -/
 def Fresh (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   Handed S σ σ' (fun _ ↦ False) m m' p n ∧ (p, n) ∈ σ'.live ∧ (p, n) ∉ σ.live
 
-/-- The live block `old` became `new`: unchanged, or grown by `realloc`, which may reuse `old`'s bytes
-(`ReallocSpec`): `new` is live and handed out from the runtime's memory, unmapped memory or `old`. -/
-def Regrown (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : BitVec 64 × Nat) : Prop :=
-  new = old ∨ (new ∈ σ'.live ∧ Handed S σ σ' (InRange old.1 old.2) m m' new.1 new.2)
+/-- **A block handed out after a dispatch**: the `n` bytes from `p` were handed out during code that dispatches
+and are live after it. A dispatch may give the runtime the workers' old scratch lines (`DispatchRt`), so each byte
+was the memory the runtime could change at the start `m` (`RtMem`: its memory, unmapped memory or an old line of
+`lines`); the block was not live then, or was an old line handed out again (as `NewLive`). -/
+def FreshD (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
+    (p : BitVec 64) (n : Nat) : Prop :=
+  Handed S σ σ' (RtMem σ T lines m.dmem) m m' p n ∧ (p, n) ∈ σ'.live ∧
+    ((p, n) ∉ σ.live ∨ ∃ i < T, (p, n) = lineBlock (lines i))
+
+/-- The live block `old` became `new` during code that dispatches: unchanged, or grown by `realloc`, which may
+reuse `old`'s bytes (`ReallocSpec`): `new` is live and handed out from `old` or the memory the runtime could change
+at the start (`RtMem`, as `FreshD`: the workers' old lines included). -/
+def Regrown (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
+    (old new : BitVec 64 × Nat) : Prop :=
+  new = old ∨ (new ∈ σ'.live ∧
+    Handed S σ σ' (fun p ↦ InRange old.1 old.2 p ∨ RtMem σ T lines m.dmem p) m m' new.1 new.2)
 
 /-! ### The workers' scratches -/
 
@@ -951,8 +963,9 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
 the message, `rowWords` a row; `rowWords` at `rowWords`; at `tree` the tree of `committedWord`, cut at its
-cut. The result's heap blocks are fresh; memory changes only in the result's fields, the frame's slots and what
-code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
+cut. The result's heap blocks are fresh (the tree's `FreshD`: `finish` allocates it after `transform`'s dispatches,
+which may hand the workers' old lines to the runtime); memory changes only in the result's fields, the frame's
+slots and what code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
 dispatch (`DispatchRt`'s `PoolReady`: `ood_sample`'s dispatches follow, `OodPre` asks it); RSP is as at the
 start, and the live registers and slots hold their values. -/
 def CommitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -971,7 +984,7 @@ def CommitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ b ∈ (CodewordBuf m'.dmem (loc.codeword m)).toList, ∃ n, b.2 ≤ n ∧ Fresh S σ σ' m m' b.1 n) ∧
     UsizeAt m'.dmem (loc.rowWords m) rw ∧
     CutTreeAt m'.dmem (loc.tree m) np N (cutOf N) word ∧
-    ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ Fresh S σ σ' m m' np n
+    ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ FreshD S σ σ' T sc.lines m m' np n
 
 /-- **`commit_keeping`'s contract**, as a fragment of the function it is inlined into, from `start` to
 `stop`, the dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its
@@ -1034,8 +1047,9 @@ needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the sta
 it, the arguments, the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
 with the workers' scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge`
 (`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap block
-of `cap0` bytes at `buf`; the stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes
-mapped; the frame's slots mapped and apart from the arguments; its callees' read-only data (`oodTables`) and
+of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`; the stack's words `stack`, at most `2^logN`;
+`1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots mapped and apart from the arguments; its callees'
+read-only data (`oodTables`) and
 the vtables of the jobs they publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
 sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the round constants and the
 counter none of the runtime's or the pool's (`RodataSafe`). The arguments, the tables and the round constants are
@@ -1049,7 +1063,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
-    ProofBytesAt m.dmem (loc.ps m) buf proof ∧ (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
+    ProofBytesAt m.dmem (loc.ps m) buf proof ∧ UsizeAt m.dmem (off (loc.ps m) 240) cap0 ∧
+    (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
@@ -1077,7 +1092,7 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
     ProofBytesAt m'.dmem (loc.ps m) ptr (proof ++ value.toBytes) ∧ UsizeAt m'.dmem (off (loc.ps m) 240) cap ∧
-    Regrown S σ σ' m m' (buf, cap0) (ptr, cap) ∧
+    Regrown S σ σ' T sc.lines m m' (buf, cap0) (ptr, cap) ∧
     VecAt m'.dmem (loc.claim m) zp z.length ∧ BytesAt m'.dmem zp (z.flatMap E.toBytes) ∧
     UsizeAt m'.dmem (loc.claim m) zcap ∧ Fresh S σ σ' m m' zp (24 * zcap) ∧
     UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
