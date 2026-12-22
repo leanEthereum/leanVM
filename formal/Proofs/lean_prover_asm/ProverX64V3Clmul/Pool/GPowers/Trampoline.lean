@@ -360,7 +360,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
     (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.gPowersJob data vt n) cell
       (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
@@ -381,7 +381,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [ProverAsm.Runtime.scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2⟩,
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 end

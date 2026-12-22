@@ -119,20 +119,19 @@ macro "got_byte" : tactic => `(tactic| (
   repeat rw [get?_store_out (by decide) (by bv_omega)]
   exact got_get (by omega)))
 
-/-- The GOT is off a stack below `0x1100`. -/
+/-- The GOT is off a stack below `0x1100` or `0x1108`. -/
 theorem gotOffStack {m : MachineData} {S : Nat} (hS : S ≤ 0x1000)
-    (hr : m.regs.get64 .rsp = 0x1100#64) :
+    (hr : m.regs.get64 .rsp = 0x1100#64 ∨ m.regs.get64 .rsp = 0x1108#64) :
     GotOffStack m S := fun _ hl i hi hp ↦ by
   rw [gotAddr_eq hl] at hp
   change ((0#64 + BitVec.ofNat 64 i) - (m.regs.get64 .rsp - BitVec.ofNat 64 S)).toNat < S + 8 at hp
-  rw [hr] at hp
-  bv_omega
+  rcases hr with hr | hr <;> rw [hr] at hp <;> bv_omega
 
-/-- The GOT and a thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the
+/-- The GOT and a thread's scratch as `.tdata` holds it, at `0x1800`: not borrowed, no lines (the
 dangling `0x40`), its state byte `1`. -/
 def scratchMem : DataMem :=
-  store (store (store (store (store got 0xC000#64 0 8) 0xC008#64 0 8) 0xC010#64 0x40 8)
-    0xC018#64 0 8) 0xC020#64 1 1
+  store (store (store (store (store got 0x1800#64 0 8) 0x1808#64 0 8) 0x1810#64 0x40 8)
+    0x1818#64 0 8) 0x1820#64 1 1
 
 /-- The memory: the GOT, two 8-byte buffers at `0x1000` (holding `1`) and `0x1008` (holding `0`),
 and a stack of 152 bytes below RSP (`0x1100`) with its return address. -/
@@ -190,7 +189,7 @@ theorem rtPre : RtPre trivialRuntime 16 σ0 m0 :=
   ⟨stackOk0 (by decide), trivial,
     ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega, gotSlots0,
-    gotOffStack (by decide) rsp0⟩
+    gotOffStack (by decide) (.inl rsp0)⟩
 
 /-- `realloc`'s precondition holds with the first buffer a live block, mapped. -/
 theorem reallocPre :
@@ -201,7 +200,7 @@ theorem reallocPre :
     fun _ hp ↦ ?_, gotSlots_of (fun i hi ↦ by change mem.get? _ = _; rw [mem]; got_byte)
       (fun i hi ↦ by simp only; bv_omega) (fun b hb i hi ↦ by
         simp only [List.mem_singleton] at hb; subst hb; unfold InRange; bv_omega),
-      gotOffStack (by decide) rsp0⟩,
+      gotOffStack (by decide) (.inl rsp0)⟩,
     by decide, mapped0.1, by unfold NoWrap; decide, by decide⟩
   · intro b hb i hi
     simp only [List.mem_singleton] at hb
@@ -219,24 +218,24 @@ theorem reallocPre :
 tasks. -/
 def job : Job := ⟨0x5000#64, 0x6000#64, 4, 0x7000⟩
 
-/-- The GOT, a scratch at `0xC000`, `TOPOLOGY` with one performance worker, the pool at `0x4000`
+/-- The GOT, a scratch at `0x1800`, `TOPOLOGY` with one performance worker, the pool at `0x4000`
 with its counter at `0` and the job published, `WORKER_ID` at `0x8000` holding `0`, and the stack
-below `0x1100`. -/
+below `0x1108`. -/
 def poolMem : DataMem :=
   store (store (store (store (store (store (store (store (store (store scratchMem
     0x3000#64 1 8) 0x3008#64 0 8) 0x3010#64 0 4) 0x4080#64 0 8) 0x4200#64 0x5000 8)
     0x4208#64 0x6000 8) 0x4210#64 4 8) 0x6028#64 0x7000 8) 0x8000#64 0 8)
-    (0x1100#64 - 152#64) 0 160
+    (0x1108#64 - 152#64) 0 160
 
 def m1 : MachineData where
-  regs := { rsp := 0x1100, rdi := 0x4000 }
+  regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem
 
 theorem rdi1 : m1.regs.get64 .rdi = 0x4000#64 := rfl
 
-theorem rsp1 : m1.regs.get64 .rsp = 0x1100#64 := rfl
+theorem rsp1 : m1.regs.get64 .rsp = 0x1108#64 := rfl
 
-theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 160) :
+theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1108#64 - 152#64)).toNat < 160) :
     (poolMem.get? p).isSome := by
   rw [poolMem, get?_store_in (by decide) h]
   rfl
@@ -249,7 +248,7 @@ from the job's environment word. -/
 theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
     ∀ p, scratchRet m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
   refine ⟨?_, ?_, fun p hp ↦ ?_⟩
-  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, by unfold NoWrap; decide, ?_,
+  · refine ⟨stackOk1, by simp only [rspOf, rsp1]; decide, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, by unfold NoWrap; decide, ?_,
       ⟨by decide, ?_, ?_, ?_, ?_, by unfold NoWrap; decide⟩, ?_, by decide, rfl⟩ <;>
       (try simp (disch := decide) only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
       (change WordAt poolMem _ _ _; unfold poolMem; word_at)
@@ -259,17 +258,20 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#
     bv_omega
 
 /-- **`drain`'s precondition with the runtime's state and the workers' scratches**: one state meets
-`DrainPre`, `RtAt` and `TlsScratch` together, one worker with its scratch at `0xC000`. -/
+`DrainPre`, `RtAt` and `TlsScratch` together, one worker with its scratch at `0x1800`. -/
 theorem drainState :
     DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ RtAt trivialRuntime σ0 m1.dmem ∧
-      TlsScratch σ0 1 (fun _ ↦ 0xC000#64) 0 (fun _ ↦ scratchEmpty) m1.dmem := by
+      TlsScratch σ0 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1.dmem := by
   refine ⟨drainPre.1, ⟨trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     gotSlots_of (fun i hi ↦ by change poolMem.get? _ = _; unfold poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h)⟩, fun i hi ↦ ?_⟩
   dsimp only
   refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
     by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes, scratchEmpty])⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij⟩ <;>
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
 /-- The memory of `m1` with `TOPOLOGY`'s performance workers `0` and efficiency workers `1`: with
@@ -278,10 +280,10 @@ word) `1`, not complete. -/
 def poolMem2 : DataMem := store (store poolMem 0x3008#64 1 8) 0x3000#64 0 8
 
 def m2 : MachineData where
-  regs := { rsp := 0x1100, rdi := 0x4000 }
+  regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem2
 
-theorem rsp2 : m2.regs.get64 .rsp = 0x1100#64 := rfl
+theorem rsp2 : m2.regs.get64 .rsp = 0x1108#64 := rfl
 
 theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
@@ -300,7 +302,7 @@ theorem poolInitPre :
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
-      gotOffStack (by decide) rsp2⟩,
+      gotOffStack (by decide) (.inr rsp2)⟩,
     ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
       rw [gotAddr_eq hl, hp0] at h
       change ((0#64 + BitVec.ofNat 64 i) - 0x3000#64).toNat < 16 at h
@@ -317,21 +319,24 @@ theorem poolInitPre :
   all_goals simp (disch := decide) only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
   all_goals word_at
 
-/-- A thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the dangling
+/-- A thread's scratch as `.tdata` holds it, at `0x1800`: not borrowed, no lines (the dangling
 `0x40`), its state byte `1`. -/
 def tlsMem : DataMem :=
-  store (store (store (store (store ∅ 0xC000#64 0 8) 0xC008#64 0 8) 0xC010#64 0x40 8)
-    0xC018#64 0 8) 0xC020#64 1 1
+  store (store (store (store (store ∅ 0x1800#64 0 8) 0x1808#64 0 8) 0x1810#64 0x40 8)
+    0x1818#64 0 8) 0x1820#64 1 1
 
-/-- One worker's scratch: `TlsScratch` holds, with its block of thread-local storage at `0xC000`
+/-- One worker's scratch: `TlsScratch` holds, with its block of thread-local storage at `0x1800`
 and `SCRATCH` at offset `0`. -/
 theorem tlsScratch :
-    TlsScratch σ0 1 (fun _ ↦ 0xC000#64) 0 (fun _ ↦ (0x40#64, 0)) tlsMem := by
+    TlsScratch σ0 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ (0x40#64, 0)) tlsMem := by
   intro i hi
   dsimp only
   refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
     by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes])⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij⟩ <;>
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
@@ -506,7 +511,7 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
 environment), outside the stack and the counter. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0 (fun _ ↦ 0xC000#64) 0
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0 (fun _ ↦ 0x1800#64) 0
       (fun _ ↦ scratchEmpty) m1
       { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
