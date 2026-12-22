@@ -188,13 +188,20 @@ def TasksNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `prove_bytecode_share`'s fold -/
 
-/-- `from_iter(&mut iter)`'s entry state: the runtime at `σ`; the result's 24 bytes at RDI; at RSI the iterator: the
-pairs' start `ptr` and end, then the address of `r`; the scalars `v`, an even number, at `ptr`; `r` at `rp`; the
-four apart, off the stack, none of the runtime's. -/
+/-- The read-only data `from_iter` reads: the reduction's nibble table, which it loads with `vmovdqa`. -/
+def foldHalvesTables : List (Label × List UInt8) := [(".LCPI385_0", reduceNibbles)]
+
+/-- `from_iter(&mut iter)`'s entry state: the runtime at `σ`; its read-only data at its labels (`foldHalvesTables`),
+none of the runtime's, which its allocation may write, and apart from the result it writes; the result's 24 bytes at
+RDI; at RSI the iterator: the pairs' start `ptr` and end, then the address of `r`; the scalars `v`, an even number,
+at `ptr`; `r` at `rp`; the four apart, off the stack, none of the runtime's. -/
 def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E) (ptr rp : BitVec 64)
     (m : MachineData) : Prop :=
   let it := reg m .rsi
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 24 ∧ UsizeAt m.dmem it ptr.toNat ∧
+  RtPre rt S σ m ∧ m.df = false ∧ Statement.TablesAt m S foldHalvesTables ∧
+    (∀ t ∈ Statement.tableRegions foldHalvesTables, ∀ i < t.2, ¬ σ.own (t.1 + BitVec.ofNat 64 i)) ∧
+    Statement.ApartTables (reg m .rdi) 24 foldHalvesTables ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    UsizeAt m.dmem it ptr.toNat ∧
     UsizeAt m.dmem (off it 8) (ptr.toNat + 24 * v.length) ∧ UsizeAt m.dmem (off it 16) rp.toNat ∧
     v.length % 2 = 0 ∧ 24 * v.length < 2 ^ 63 ∧ EsAt m.dmem ptr v ∧ EsAt m.dmem rp [r] ∧
     Regions σ m S [(reg m .rdi, 24), (it, 24), (ptr, 24 * v.length), (rp, 24)]
