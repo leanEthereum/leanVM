@@ -71,6 +71,7 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusProductsInto",
   "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
   "ProverAsmRuntimeX64",
