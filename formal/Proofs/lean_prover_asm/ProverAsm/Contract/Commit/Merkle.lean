@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Merkle.Builder
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.Keccak.Contracts
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -106,13 +107,20 @@ def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
 
 /-! ## `MerkleBuilder::new(num_leaves, row_words, data_words, leaf_words) -> Self` -/
 
-/-- `new`'s entry state: the runtime at `σ`; the result's 328 bytes at RDI; `num_leaves`, `row_words`,
-`data_words`, `leaf_words` in RSI, RDX, RCX, R8. -/
+/-- `new`'s entry state: the runtime at `σ`; the direction flag clear and RSP 8 above a multiple of 16 (the
+System V ABI: the code moves 16 aligned bytes to its frame, and `keccak_f` needs the flag clear); the result's
+328 bytes at RDI; `num_leaves`, `row_words`, `data_words`, `leaf_words` in RSI, RDX, RCX, R8, each word count's
+bytes below `2^64` (the code multiplies by 8 in 64 bits: `row_words = 2^61 + 1` would pass the asserts and store
+`row_bytes = 8`); `keccak_f`'s round constants in place, apart from the result, off the stack and none of the
+runtime's. -/
 def NewPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧ Regions σ m S [(reg m .rdi, builderBytes)] ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
+    ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Keccak.keccakFTables ∧
+    Regions σ m S ((reg m .rdi, builderBytes) ::
+      ProverAsm.Statement.tableRegions ProverAsm.Statement.Keccak.keccakFTables) ∧
     (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
-    (reg m .r8).toNat = leafWords
+    (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
 def NewPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
@@ -222,9 +230,10 @@ structure Frames where
   finish : Nat
 
 /-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
-the runtime's contracts, with the tier's batch width `lanes`. -/
+the runtime's contracts (and, for `new`, `keccak_f`'s), with the tier's batch width `lanes`. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
-  new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → NewSpec rt F.new lanes
+  new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → ProverAsm.Statement.Keccak.KeccakFSpec →
+    NewSpec rt F.new lanes
   absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
   complete : ∀ [Host], placed → CompleteSpec F.complete lanes
   finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes

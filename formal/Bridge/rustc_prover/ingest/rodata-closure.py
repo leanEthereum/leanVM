@@ -14,9 +14,12 @@ A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>` or a named read-onl
 takes it as a memory operand, a `lea` when it only takes its address (a table indexed afterwards, a panic string). The
 alignment an instruction needs of the label: 32 for `vmovdqa`/`vmovaps`/`vmovapd` on a `ymm`, 16 on an `xmm` and for a
 legacy SSE instruction with an `xmm` and a memory operand (not a scalar or unaligned move), 64 on a `zmm`, else 1. A
-label's data is classed `const` (numbers, in a `.rodata*` section), `str` (`.ascii`/`.asciz`) or `reloc` (holds
-relocations, `.data.rel.ro*`: panic locations, vtables); a `lea` of a `str` or a `reloc` label is address-taking for a panic
-path and counted, not listed.
+label's data is classed `const` (numbers, in a `.rodata*` section), `str` (`.ascii`/`.asciz` of UTF-8 text: a message;
+`.ascii` of other bytes, such as Keccak's round constants, is `data`, read data like `const`) or `reloc` (holds
+relocations, `.data.rel.ro*`: panic locations, vtables). A label only `lea`d is not listed but counted when it is `str` or
+`reloc`, or when it is a panic's operand: on every path through its function from each `lea`, the register is overwritten
+before any use, or the path reaches a call or jump to a stop entry (`stopEntries`) before any return or other call (a panic's
+format template or argument). Any other label read is data and must be listed.
 
 The closure follows `callq SYM` and `jmp SYM` to a function defined in the assembly, and stops (does not enter) at the
 runtime's stop entries (`stopEntries`) and the symbols of the runtime's contracts (`Statement/Runtime/*.lean`). A call
@@ -61,6 +64,45 @@ UNALIGNED = re.compile(
 ALIGN_NEEDS = {"x": 16, "y": 32, "z": 64}
 
 
+# A 64-bit register's names, the names whose write sets all of it, the System V argument and caller-saved registers.
+_GP = {"rax": ("eax", "ax", "al", "ah"), "rbx": ("ebx", "bx", "bl", "bh"), "rcx": ("ecx", "cx", "cl", "ch"),
+       "rdx": ("edx", "dx", "dl", "dh"), "rsi": ("esi", "si", "sil"), "rdi": ("edi", "di", "dil"),
+       "rbp": ("ebp", "bp", "bpl"), "rsp": ("esp", "sp", "spl")}
+_GP.update({f"r{k}": (f"r{k}d", f"r{k}w", f"r{k}b") for k in range(8, 16)})
+REG_NAMES = {r: (r,) + al for r, al in _GP.items()}
+WRITE64 = {r: (r, al[0]) for r, al in _GP.items()}
+ARG_REGS = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"}
+CALLER_SAVED = ARG_REGS | {"rax", "r10", "r11"}
+
+
+def reg64(op: str) -> str | None:
+    """The 64-bit register a register operand names, or `None`."""
+    return next((r for r, ns in REG_NAMES.items() if op.lstrip("%") in ns), None) if op.startswith("%") else None
+
+
+def split_ops(arg: str) -> list[str]:
+    """An instruction's operands, split at the commas outside parentheses."""
+    out, depth, cur = [], 0, ""
+    for ch in arg:
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+            continue
+        depth += ch == "("
+        depth -= ch == ")"
+        cur += ch
+    return out + [cur] if cur.strip() else out
+
+
+def is_text(bs: bytes) -> bool:
+    """The bytes are UTF-8 text: printable, or tab, newline, carriage return."""
+    try:
+        t = bs.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return all(ch.isprintable() or ch in "\t\n\r" for ch in t)
+
+
 def need(mnemonic: str, ops: str) -> int:
     """The alignment the instruction needs of its memory operand."""
     widths = [ALIGN_NEEDS[w] for w in VEC.findall(ops)]
@@ -84,6 +126,11 @@ class Asm:
         # functions whose address a lea takes: function -> function -> lines
         self.fnptrs: dict[str, dict[str, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
         self.stops: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+        # each function's instructions (mnemonic, operands) and its local labels' positions among them
+        self.code: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+        self.locals: dict[str, dict[str, int]] = collections.defaultdict(dict)
+        # the `lea`s of each label: (function, label) -> [(position, destination register)]
+        self.leas: dict[tuple[str, str], list[tuple[int, str | None]]] = collections.defaultdict(list)
         self.line: dict[str, int] = {}
         # data label -> dict(align, bytes, size, section, cls)
         self.data: dict[str, dict] = {}
@@ -146,6 +193,9 @@ class Asm:
                     elif func is not None and section.startswith(".text") and not op.startswith("."):
                         self._insn(func, op, arg, n)
                     continue
+                if func is not None and line.startswith(".LBB") and line.endswith(":"):
+                    self.locals[func][line[:-1]] = len(self.code[func])
+                    continue
                 if line[0] == "." and line.startswith((".LBB", ".Lfunc", ".Ltmp", ".Lcfi", ".Lexception")):
                     continue
                 if line.endswith(":") and not line.startswith("#"):
@@ -177,15 +227,18 @@ class Asm:
                 for v in arg.split(","):
                     b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
             elif op in (".ascii", ".asciz", ".string"):
-                if not d["obj"]:  # a named object's bytes are data the compiler printed as a string
-                    d["cls"] = "str"
                 s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
+                # a named object's bytes, and bytes that are not text, are data the compiler printed as a string
+                if not d["obj"] and d["cls"] in ("const", "str"):
+                    d["cls"] = "str" if is_text(s) and (d["cls"] == "str" or not b) else "data"
                 b.extend(s + (b"\0" if op != ".ascii" else b""))
         except ValueError:
             d["unknown"] = True  # a symbol operand: a relocation
             d["cls"] = "reloc"
 
     def _insn(self, func: str, op: str, arg: str, n: int) -> None:
+        pos = len(self.code[func])
+        self.code[func].append((op, arg.strip()))
         if op in ("callq", "call", "jmp", "jmpq") or op.startswith("j"):
             target = arg.strip()
             if target.startswith("_R") and "@" not in target and not target.startswith("*"):
@@ -196,6 +249,8 @@ class Asm:
                                  if target.startswith("*") or "@" in target else "extern"] += 1
         for m in LABEL.finditer(arg):
             kind = "lea" if op.startswith("lea") else "load"
+            if kind == "lea":
+                self.leas[(func, m.group(1))].append((pos, reg64(arg.rsplit(",", 1)[-1].strip())))
             r = self.reads[func].setdefault(m.group(1), [set(), 1, set(), []])
             r[0].add(kind)
             r[1] = max(r[1], need(op, arg))
@@ -207,6 +262,61 @@ class Asm:
             m = FUNC_REF.search(arg)
             if m:
                 self.fnptrs[func][m.group(1)].append(n)
+
+    def panic_operand(self, lab: str, readers: list[str], panics: frozenset[str]) -> bool:
+        """Every `lea` of `lab` in `readers` is a panic's argument: on every path through its function the register
+        it loads is overwritten before any use, or reaches (itself or the value it was used for) a call or jump to a
+        stop entry before any return or other call."""
+        sites = [(f, p, r) for f in readers for p, r in self.leas.get((f, lab), [])]
+        return bool(sites) and len(sites) == sum(len(self.reads[f][lab][3]) for f in readers) and all(
+            r is not None and self._dead_or_stop(f, p + 1, r, panics) for f, p, r in sites)
+
+    def _dead_or_stop(self, f: str, start: int, r: str, panics: frozenset[str]) -> bool:
+        """Every path from `start` reaches a stop entry, or overwrites `r` before any use; once `r` is used (its value
+        escapes), only a stop entry ends the path well: a return, another call or a jump out fails."""
+        code, locs, names = self.code[f], self.locals[f], REG_NAMES[r]
+        todo, seen = [(start, False)], set()
+        while todo:
+            i, esc = todo.pop()
+            while (i, esc) not in seen:
+                seen.add((i, esc))
+                if i >= len(code):
+                    return False
+                op, arg = code[i]
+                if op in ("callq", "call", "jmp", "jmpq") and arg in panics:
+                    break
+                if op == "ud2":
+                    break
+                if op in ("ret", "retq"):
+                    if esc or r == "rax":
+                        return False
+                    break
+                if op in ("callq", "call"):
+                    if esc or r in ARG_REGS:
+                        return False
+                    if r in CALLER_SAVED:
+                        break
+                    i += 1
+                    continue
+                if op.startswith("j"):
+                    if arg not in locs:
+                        return False  # a tail call or an indirect jump
+                    if op in ("jmp", "jmpq"):
+                        i = locs[arg]
+                        continue
+                    todo.append((locs[arg], esc))
+                    i += 1
+                    continue
+                if not esc:
+                    ops = [o.strip() for o in split_ops(arg)]
+                    used = [o for o in ops if any(re.search(rf"%{n}\b", o) for n in names)]
+                    if used:
+                        if len(used) == 1 and used[0] == ops[-1] and used[0][1:] in WRITE64[r] and (
+                                op.startswith(("mov", "lea")) or (op.startswith("xor") and ops[0] == ops[-1])):
+                            break
+                        esc = True
+                i += 1
+        return True
 
     def resolve(self, key: str) -> str:
         if key in self.reads:
@@ -310,6 +420,12 @@ class Lean:
         for lst, n in re.findall(r"∈\s*\[([^\]]*)\]\s*then\s*(\d+)", m.group(0) if m else ""):
             self.align[int(n)] = set(re.findall(r'"([^"]*)"', lst))
 
+    def stop_entries(self) -> frozenset[str]:
+        """`stopEntries` (`Runtime/Basic.lean`): the entries that do not return."""
+        with open(os.path.join(self.root, "Runtime", "Basic.lean"), encoding="utf-8") as h:
+            m = re.search(r"def stopEntries.*?\]", self._strip(h.read()), re.S)
+        return frozenset(re.findall(r'"([^"]+)"', m.group(0))) if m else frozenset()
+
     def stops(self) -> frozenset[str]:
         """The functions the closure stops at: `stopEntries` (`Runtime/Basic.lean`) and the symbols of the runtime's
         contracts (`Runtime/*.lean`)."""
@@ -407,6 +523,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool) -> tuple[str, dict]:
     frag = tuple(c["lines"]) if "lines" in c else None
     fs, met = asm.closure(entry, fnptr, lean.stops(), frag)
     labs = asm.labels_of(fs, entry, frag)
+    panics = lean.stop_entries()
     stated: set[str] = lean.labels("keccakFTables") if c.get("rcat") else set()
     for name in c["tables"]:
         stated |= lean.labels(name)
@@ -420,7 +537,7 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool) -> tuple[str, dict]:
             if d and lean.table_align(lab) > d["align"]:
                 underalign.append((lab, lean.table_align(lab), d["align"]))
             continue
-        if info["kinds"] == {"lea"} and cls in ("str", "reloc"):
+        if info["kinds"] == {"lea"} and (cls in ("str", "reloc") or asm.panic_operand(lab, info["readers"], panics)):
             addr_only[cls] += 1
             continue
         missing.append(lab)

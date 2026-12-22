@@ -184,14 +184,17 @@ def eqRodata : List (Label × List UInt8) :=
   [(".LCPI758_0", reduceNibbles ++ reduceNibbles), (".LCPI758_1", reduceNibbles),
     (".LCPI759_0", reduceNibbles ++ reduceNibbles)]
 
-/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, its callees' (`gkrRodata`,
-`eqRodata`). -/
+/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, four `F192::ONE`s that
+`QuaternaryLayerState`'s fold reads as a slice (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.153`), its callees'
+(`gkrRodata`, `eqRodata`). -/
 def productsRodata : List (Label × List UInt8) :=
   [(".LCPI384_0", wordsLE [0, 0, 8, 0]), (".LCPI384_1", wordsLE [8, 0, 0, 8]),
     (".LCPI384_2", wordsLE [0, 8]), (".LCPI384_3", wordsLE [0, 8, 0, 0]),
     (".LCPI384_4", wordsLE [0, 0, 1, 0]), (".LCPI384_5", reduceNibbles ++ reduceNibbles),
     (".LCPI384_6", reduceNibbles), (".LCPI384_7", wordsLE [0, 0, 1, 0]),
-    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0])] ++ gkrRodata ++ eqRodata
+    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])] ++
+    gkrRodata ++ eqRodata
 
 /-- `table_sumcheck::prove`'s constant pools: its own (`.LCPI336_*`), `F192::ONE`, its callees' (`.LCPI355_0` to
 `.LCPI358_0`, the field's, `F64::inv`'s `.LCPI747_0` and the multilinear library's, `eqRodata`). -/
