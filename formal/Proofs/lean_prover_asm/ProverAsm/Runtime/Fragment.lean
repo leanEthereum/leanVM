@@ -247,11 +247,12 @@ theorem callee_scratchRet {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S)
   omega
 
 /-- **A callee's runtime precondition**, entered at the frame's base with `Sr + 8 ≤ S` bytes of stack, the
-start's memory kept, at a runtime state `σ` that owns only what `σ0` owned at the start or what was not data
-memory then. -/
-theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
+start's memory kept, at a runtime state `σ` that owns of the callee's stack only what `σ0` owned at the start or
+what was not data memory then. -/
+theorem callee_rtPre_on {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
     {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
-    (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem) (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m a) :
+    (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem)
+    (hown : ∀ a, scratchRet d Sr a → σ.own a → σ0.own a ∨ Unm m a) :
     RtPre rt Sr σ d := by
   have hstk := hrt0.1
   have hS0 := hstk.1
@@ -275,12 +276,20 @@ theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPr
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       exact hi
     exact hk _ (hmap _ ha)
-  · rcases hown a ho with h | h
+  · rcases hown a ha ho with h | h
     · exact hrt0.2.2.2.1 a (callee_scratchRet hstk hSr hd ha) h
     · have := hmap a ha
       unfold Unm at h
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
+
+/-- **A callee's runtime precondition** at a runtime state `σ` that owns only what `σ0` owned at the start or what
+was not data memory then (`callee_rtPre_on`). -/
+theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
+    {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
+    (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem) (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m a) :
+    RtPre rt Sr σ d :=
+  callee_rtPre_on hrt0 hSr hd hk hinv hla hgot fun a _ h => hown a h
 
 omit [Kraken.Labels] in
 /-- **Off the start's stack is off a callee's**: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes. -/

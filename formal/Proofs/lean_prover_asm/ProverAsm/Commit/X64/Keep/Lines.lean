@@ -103,6 +103,62 @@ theorem rtK_dispatch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell :
     fun b hb hn p hp => .inl ((h.2.2.2.2.2.2.2 b hb hn p hp).imp_right .inl),
     fun p hp => (h.2.2.2.1 p hp).imp_right .inl⟩
 
+/-- **A callee's runtime precondition after dispatches**: the runtime from the start a call that dispatches, the
+callee entered at the frame's base with `Sr + 8 ≤ S` bytes. What the runtime owns of the callee's stack it owned
+at the start, or it was unmapped then: the start's scratch lines are off that stack (`FragmentFrame`). -/
+theorem rtPre_dispatch {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 d : MachineData} {lines : Nat → BitVec 64 × Nat}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hd : rspOf d = Fragment.fragBase m0) : RtPre rt Sr σ d :=
+  Fragment.callee_rtPre_on h.2.2.2.1 hSr hd hk hrt.1.1 hrt.1.2.1 hrt.1.2.2 fun a ha ho => by
+    rcases hrt.2.2.2.2.2.2 a ho with h1 | h1 | ⟨r, hr, hin⟩
+    · exact .inl h1
+    · exact .inr h1
+    · exfalso
+      rw [List.nil_append] at hr
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+      exact h.2.2.1.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
+        ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
+
+omit [Kraken.Labels] in
+/-- A byte of the scratches' line blocks is one of their regions. -/
+theorem blocks_regions {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions ([] ++ sc.blocks T) a) :
+    InRegions (sc.regions T) a := by
+  obtain ⟨r, hr, hin⟩ := h
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
+  exact ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
+
+/-- **The runtime from the start across a walk** that writes only frame slots the fragment writes. -/
+theorem dispatchRt_walk {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 d d' : MachineData} {lines : Nat → BitVec 64 × Nat}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept d.dmem d'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → SlotW m0 a) :
+    DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d' := by
+  have hF := h.2.2.1
+  have hstk := h.2.2.2.1.1
+  have hfr : ∀ a, W a → Fragment.InFrag m0 2888 a := fun a hw => slotW_frag h (hW a hw)
+  have hP : ∀ a, W a → (d.dmem.get? a).isSome →
+      ¬ PoolReads pool wp T cell { sc with lines := lines }.tbs { sc with lines := lines }.off d.dmem a :=
+    fun a hw _ => not_poolReads_of h hS hrt.2.2.2.1 (.inr (.inr (hW a hw)))
+  refine ⟨⟨rt.inv_frame σ _ _ hrt.1.1 fun p hp => hs p fun hw => ?_, LibcWitness.LiveApart.kept hrt.1.2.1 hk,
+    LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi => hs _ fun hw => hF.gotApart l hl i hi (hfr _ hw)⟩,
+    hrt.2.1, PoolReady.of_agree hrt.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
+      fun _ ho => .inl ho,
+    fun q hq => hrt.2.2.2.1 q (poolMem_back hrt.2.2.1 hs hP hq), hrt.2.2.2.2⟩
+  exact hF.not_own hstk hS (X := fun a => InRegions ([] ++ sc.blocks T) a)
+    (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2 a ho) (hfr p hw) hp
+
+/-- RSP at a call from the frame's base is `8` modulo `16`, the System V entry. -/
+theorem rsp_call {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List K} {m0 d : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hd : rspOf d = Fragment.fragBase m0) : (rspOf d).toNat % 16 = 8 := by
+  have h8 : 8 ≤ (rspOf m0).toNat := h.2.2.1.1
+  have h16 : (rspOf m0).toNat % 16 = 0 := h.2.1
+  rw [hd, Fragment.fragBase_toNat h8]
+  omega
+
 /-- **The table off the lines**: `NttK`, each buffer off the scratches' lines. -/
 def NttL (σ0 : RtState) (m0 : MachineData) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (d : MachineData) : Prop :=

@@ -401,21 +401,22 @@ theorem slotW_frag {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp c
     exact h.2.2.1.inFrag_slot (hall s hs) ha
 
 /-- **What the fragment and its callees write is none of the bytes the pool reads** (`PoolReads`, at a state
-`d` with the runtime along the fragment): a byte the runtime owns, the callees' stack below the frame, or a
-frame slot the fragment writes. -/
-theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+`d` whose pool memory is the start's, with the scratches' cells `sc`'s): a byte the runtime owned at the start or
+that was unmapped then, the callees' stack below the frame, or a frame slot the fragment writes. -/
+theorem not_poolReads_of {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
-    {d : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) {a : BitVec 64}
-    (ha : σ.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ SlotW m0 a) :
-    ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem a := by
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {d : DataMem}
+    (hpm : ∀ q, PoolMem pool wp T d q → PoolMem pool wp T m0.dmem q) {lines : Nat → BitVec 64 × Nat}
+    {a : BitVec 64}
+    (ha : (σ0.own a ∨ Unm m0 a) ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ SlotW m0 a) :
+    ¬ PoolReads pool wp T cell { sc with lines := lines }.tbs { sc with lines := lines }.off d a := by
   intro hq
   have hfr : SlotW m0 a → Fragment.InFrag m0 2888 a := slotW_frag h
   obtain ⟨-, -, hF, hRt, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
   have hstk : StackOk m0 S := hRt.1
   have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem a := by
     rcases hq with h1 | h1
-    · exact .inl (hrt.2.2.2.2.2.2.1 a h1)
+    · exact .inl (hpm a h1)
     · exact .inr h1
   -- the callees' stack below the frame and the frame's return slot are the start's call stack
   have hsub := Fragment.sub_toNat hstk.1
@@ -461,7 +462,7 @@ theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool w
     · exact .inr (.inl h1)
     · exact .inr (.inr h1)
   rcases ha with ho | hs | hw
-  · rcases hrt.2.2.2.1 a ho with ho | hu
+  · rcases ho with ho | hu
     · rcases cls with hc | hc | ⟨i, hi, hc⟩
       · exact (hF.sharedApart.2 a hc).2.1 ho
       · exact (hpanic hc).2.2 ho
@@ -480,6 +481,16 @@ theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool w
     · exact (hF.sharedApart.2 a hc).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
     · exact (hpanic hc).2.1 hw
     · exact (hF.byte hf).2 (hcell i hi hc)
+
+/-- **What the fragment and its callees write is none of the bytes the pool reads**, at a state `d` with the
+runtime along the fragment (`not_poolReads_of`). -/
+theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
+    {d : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) {a : BitVec 64}
+    (ha : σ.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ SlotW m0 a) :
+    ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem a :=
+  not_poolReads_of (lines := sc.lines) h hS hrt.2.2.2.2.2.2.1 (ha.imp_left (hrt.2.2.2.1 a))
 
 end
 
