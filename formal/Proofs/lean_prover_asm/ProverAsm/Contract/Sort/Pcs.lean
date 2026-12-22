@@ -79,7 +79,9 @@ def quicksortUsizeELabel : Label :=
 def median3UsizeELabel : Label :=
   "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared5pivot11median3_recTjNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192ENCINvMB8_SB14_20sort_unstable_by_keyjNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32transpose_forward_ntt_sparse_ext0E0EB2P_"
 
-/-- `small_sort_general<(usize, F192), _>` (`Whir.TransposeForwardNttSparseExtClosure0Closure03`). -/
+/-- `small_sort_general<(usize, F192), _>` (`Whir.TransposeForwardNttSparseExtClosure0Closure03`). Its one caller,
+`quicksort<(usize, F192)>`, tail-calls it (asm 241336) only below `33` elements: its entry tests `cmpq $33, %rsi`
+and takes `jae` to the partition (asm 241316), so the contract is `UnstableSpec` from `0` to `32` elements. -/
 def smallSortUsizeELabel : Label :=
   "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort18small_sort_generalTjNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192ENCINvMB8_SB1f_20sort_unstable_by_keyjNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32transpose_forward_ntt_sparse_ext0E0EB30_"
 
