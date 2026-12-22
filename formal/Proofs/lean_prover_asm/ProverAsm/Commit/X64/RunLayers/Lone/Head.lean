@@ -71,7 +71,7 @@ theorem ofNat_sub {x y : Nat} (h : x ≤ y) (hy : y < 2 ^ 64) :
 
 /-- The outer memory from `c22` on: the stack below the frame and the block. -/
 def OutB (S : Nat) (a : LoneArgs) (m0 : MachineData) (x : BitVec 64) : Prop :=
-  Out S m0 x ∨ InRange a.blk (8 * a.be) x
+  Out 296 S m0 x ∨ InRange a.blk (8 * a.be) x
 
 /-- The heap from `c22` on: the block. -/
 abbrev HB (a : LoneArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ x => InRange a.blk (8 * a.be) x
@@ -178,12 +178,12 @@ theorem R13_outB (h : LonePre S a m0) (hS : 400 ≤ S) {r : Nat} {b : BitVec 64}
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
   have hnw := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   rw [offStack_iff hS0] at hbo
   rintro (ho | hb)
   · rw [out_iff hS0 hS] at ho
-    exact R13_above h hS hr hi rfl ho.1 ho.2
+    exact above h hS (R13_cases hr) hi rfl ho.1 ho.2
   · rw [inRange_iff hnw] at hb
     rcases R13_cases hr with hx | hx | hx
     · obtain ⟨hnw', -, -, hap⟩ := offs_ok h _ hx
@@ -213,7 +213,7 @@ theorem R_of {B : Cut2} (hB : B.rs = rs13) {g : Nat → BitVec 64} {st : Machine
 
 /-- **`c22` from `c11`'s step**, the block outer memory and the heap. -/
 theorem c22_at (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c22 (P22 S a m0) g st) :
+    (hA : At2 k m0 48 (Out 296 S m0) NoH c22 (P22 S a m0) g st) :
     At2 k m0 48 (OutB S a m0) (HB a) c22 (P22B S a m0) g st := by
   have hR := R_of rfl h hA hA.p.1.2
   refine At2.widen hA (fun x hx => .inl hx) (fun x hx => hx.elim) ⟨hA.p, blk_same h hS hA hR rfl⟩
@@ -232,24 +232,24 @@ theorem vals13 (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : Machi
     (Sym.load 1 40 8).eval (B.env g d ret) = a.bufPtr ∧
     (Sym.load 1 48 8).eval (B.env g d ret) = BitVec.ofNat 64 a.bufLen := by
   have h0 : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x => by simp
-  refine ⟨load13 h hR hb (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
+  refine ⟨load_cell h hR hb (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.pHalf, 8)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb (x := (a.pHalf, 8)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.pN, 8)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb (x := (a.pN, 8)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells]),
-    load13 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells])⟩
+    load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells]),
+    load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells]),
+    load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells])⟩
 
 /-- The source's length, when there is one. -/
 theorem srcLen13 (h : LonePre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} (hR : B.regions g = R13 a m0) (hb : LoneBase S a m0 d) {p : BitVec 64}
     {len : Nat} (hs : a.src = some (p, len)) :
     (Sym.load 8 8 8).eval (B.env g d ret) = BitVec.ofNat 64 len :=
-  load13 h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
+  load_cell h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
     (by simp [LoneArgs.cells, hs])
 
 
@@ -335,7 +335,7 @@ theorem to_head (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
 stack. -/
 theorem lim_frames (h : LonePre S a m0) (hS : 400 ≤ S) {E : Env}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
-    (h4 : E.regions[4]? = some (fBase m0, 296)) :
+    (h4 : E.regions[4]? = some (fBase 296 m0, 296)) :
     ∀ lim : List (Nat × Nat × Nat), (∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 48) ∨ (q.1 = 4 ∧ q.2.2 ≤ 296)) →
       ∀ x, InLim E lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
   fun _ hl _ hx => .inr (scr_of_inLim h hS h0 (.inl h4) hl hx)
@@ -362,13 +362,13 @@ theorem ret_fin {Out' : BitVec 64 → Prop}
 theorem stop_fin4 (hp : Placed code k) {Out' : BitVec 64 → Prop}
     {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out' H' A P g st) (h4 : (A.regions g)[4]? = some (fBase m0, 296))
+    (hA : At2 k m0 48 Out' H' A P g st) (h4 : (A.regions g)[4]? = some (fBase 296 m0, 296))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat}
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
     (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) (Fin S a m0) st' :=
-  (At2.stop hA hm hp hw hl hpc hrsp (b := fBase m0) (n := 296) h4 (by decide)
+  (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 296 m0) (n := 296) h4 (by decide)
     (by decide)).mono fun _ h => .inr h
 
 /-- **A leaf at a panic block** of a cut with `R13`'s regions, RSP 8 into the frame. -/

@@ -112,14 +112,14 @@ variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 the pushes' frame and the frame: they are on the stack, apart from the block. -/
 theorem blk_same (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
+    (hA : At2 k m0 48 (Out 296 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
     (hd : A.dirty = [(0, 0, 48), (4, 0, 296)]) :
     ∀ i < 8 * a.be, st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
       m0.dmem.get? (a.blk + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
   have hnw := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 296 (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
   intro i hi
   have hx : (a.blk + BitVec.ofNat 64 i).toNat = a.blk.toNat + i := toNat_add_ofNat _ _ (by omega)

@@ -21,7 +21,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt ProverAsm.Statement.Commit
-open ProverAsm.Commit.X64.RunLayers.Lone (Done rsp_sub scratch_iff offStack_iff wordOf_congr base_of)
+open ProverAsm.Commit.X64.RunLayers.Lone (Done)
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -113,7 +113,7 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- The outer memory from the loop on: the stack below the frame and the block. -/
 def OutB (S : Nat) (a : QuadArgs) (m0 : MachineData) (x : BitVec 64) : Prop :=
-  Out S m0 x ∨ InRange a.blk (8 * a.be) x
+  Out 680 S m0 x ∨ InRange a.blk (8 * a.be) x
 
 /-- The heap from the loop on: the block. -/
 abbrev HB (a : QuadArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ x => InRange a.blk (8 * a.be) x
@@ -126,14 +126,14 @@ def Fin (S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :
 the pushes' frame and the frame: they are on the stack, apart from the block. -/
 theorem blk_same (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
     (hd : A.dirty = [(0, 0, 48), (4, 0, 680)]) :
     ∀ i < 8 * a.be, st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
       m0.dmem.get? (a.blk + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
   have hnw := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 680 (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
   intro i hi
   have hx : (a.blk + BitVec.ofNat 64 i).toNat = a.blk.toNat + i := toNat_add_ofNat _ _ (by omega)
@@ -159,12 +159,12 @@ theorem R13_outB (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64}
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
   have hnw := blk_nw h
-  have hg := frame_geom (m0 := m0) (by omega)
+  have hg := frame_geom 680 (m0 := m0) (by omega)
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   rw [offStack_iff hS0] at hbo
   rintro (ho | hb)
   · rw [out_iff hS0 hS] at ho
-    exact R13_above h hS hr hi rfl ho.1 ho.2
+    exact above h hS (R13_cases hr) hi rfl ho.1 ho.2
   · rw [inRange_iff hnw] at hb
     rcases R13_cases hr with hx | hx | hx
     · obtain ⟨hnw', -, -, hap⟩ := offs_ok h _ hx
@@ -196,7 +196,7 @@ theorem At2.widen {fsz : Nat} {Out Out' : BitVec 64 → Prop}
 bytes; the block as at the entry. -/
 theorem At2.toB (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
     (hd : A.dirty = [(0, 0, 48), (4, 0, 680)])
     (hP : P g st.data → QRows a m0.dmem st.data.dmem 0 0 → P' g st.data) :
     At2 k m0 48 (OutB S a m0) (HB a) A P' g st :=
@@ -232,7 +232,7 @@ def GrpG (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineD
     match a.src with
     | none => g 46 = 0
     | some (p, _) => g 46 = srow a p 0 i ∧ ∀ s, 1 ≤ s → s < 4 →
-        wordOf d.dmem (fBase m0 + BitVec.ofNat 64 (584 + 8 * s)) 8 = (srow a p s i).toNat
+        wordOf d.dmem (fBase 680 m0 + BitVec.ofNat 64 (584 + 8 * s)) 8 = (srow a p s i).toNat
 
 /-- **The loop's head** (`c193`): group `i < q` next, the groups before it done. -/
 def P193 (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :

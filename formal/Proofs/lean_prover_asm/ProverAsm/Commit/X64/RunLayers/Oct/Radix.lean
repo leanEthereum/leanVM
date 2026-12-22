@@ -21,8 +21,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Oct
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
-open ProverAsm.Commit.X64.RunLayers.Lone (rsp_sub offStack_iff base_of load_eq ofNat_word add64 mul64
-  length_flatMap_toBytes)
+open ProverAsm.Commit.X64.RunLayers.Lone (add64 mul64)
 
 set_option Elab.async false
 
@@ -49,7 +48,7 @@ abbrev evP (a : OctArgs) (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (word
 
 /-- **A piece of the table's evaluations is a region off the stack.** -/
 theorem ev_sub (h : OctPre S a m0) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ 8 * (nttEvals a.N).length) :
-    OffOk S a m0 (evP a m0 + BitVec.ofNat 64 o, n) := by
+    OffOk S a.blk (8 * a.be) m0 (evP a m0 + BitVec.ofNat 64 o, n) := by
   obtain ⟨hS0, -⟩ := stack_facts h
   obtain ⟨ev, tb, hntt, hreg⟩ := h.2.2.2.2.2.2.2.1
   have hev : evP a m0 = ev := by
@@ -113,9 +112,9 @@ theorem piece_alias (x : BitVec 64) : x = x + BitVec.ofNat 64 8 + BitVec.ofInt 6
 set_option maxHeartbeats 1000000 in
 /-- **From `c78` to `c98`**: the rows' and the block's bounds checks. -/
 theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c78 (P78 S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c78 (P78 S a m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st => (∃ g, At2 k m0 48 (Out S m0) NoH c98 (P98 S a m0) g st) ∨ AtStop st) st := by
+      (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨ AtStop st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hN, hlN, -, -, -, -, -, hbe, hbuf⟩ := pre_nums h
@@ -129,9 +128,9 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c78.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out S m0) NoH c98 (P98 S a m0) g st) ∨
+      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase m0) (n := 1384) (by rw [hR]; rfl) (by decide)
+    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
       (by decide)).mono fun _ h => .inr h
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w78
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -156,7 +155,7 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
       (hlow 28 (by omega)).trans g28⟩, (hlow 23 (by omega)).trans g23, (hlow 24 (by omega)).trans g24,
       (hlow 29 (by omega)).trans g29⟩
   have vbe : (Sym.load 7 0 8).eval E = BitVec.ofNat 64 a.be :=
-    load14 h hR hb0 (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb0 (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
       (by rw [show a.pBe + BitVec.ofNat 64 0 = a.pBe by simp]; simp [OctArgs.cells])
   have hst : a.start + a.be < 2 ^ 64 := by
     have e : (a.b + 1) * a.be = a.b * a.be + a.be := Nat.succ_mul _ _
@@ -198,11 +197,11 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
       regions_lt (B := c98.toCut) hb
     have hro : ∀ r < 14, r ∈ c98.ro ↔ r ≠ 0 ∧ r ≠ 4 := by decide
     have hro2 : ∀ r, 14 ≤ r → r < 16 → r ∈ c98.ro := by decide
-    refine fresh_gen (a := a) hS0 hS hk0 (fun r b n hb => ?_)
+    refine fresh_gen h hS hk0 (fun r b n hb => ?_)
       (fun r r2 b n b2 n2 hr hne hb hb2 hro1 hro2' => absurd (hro2 r hr (hlen hb)) hro1)
       (fun r b n hr hb hro1 i hi => absurd (hro2 r hr (hlen hb)) hro1) rfl
     by_cases hr : r < 14
-    · exact cls14 h hS (fun r hr => by rw [hR', List.getElem?_append_left (by simp [R14, R10]; omega)])
+    · exact cls h hS R14_ok (fun r hr => by rw [hR', List.getElem?_append_left (by simp [R14, R10]; omega)])
         hro hr hb
     · have h16 := hlen hb
       rw [hR'] at hb

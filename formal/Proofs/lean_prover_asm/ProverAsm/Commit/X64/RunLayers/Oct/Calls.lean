@@ -25,7 +25,6 @@ namespace ProverAsm.Commit.X64.RunLayers.Oct
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
-open ProverAsm.Commit.X64.RunLayers.Lone (base_of load_eq ofNat_word)
 
 set_option Elab.async false
 
@@ -161,20 +160,20 @@ theorem call_vals (h : OctPre S a m0) {B : Cut2} {g : Nat → BitVec 64} {d : Ma
   have hself := offs_ok h (a.self, 48) (by simp [offs])
   have hsame : ∀ o, o + 8 ≤ 48 → wordOf d.dmem (a.self + BitVec.ofNat 64 o) 8 =
       wordOf m0.dmem (a.self + BitVec.ofNat 64 o) 8 := fun o ho =>
-    Lone.wordOf_congr fun i hi => by rw [addr_add]; exact hself.same hS0 (blk_nw h) hb (by omega)
+    wordOf_congr fun i hi => by rw [addr_add]; exact hself.same hS0 (blk_nw h) hb (by omega)
   have vN : wordOf m0.dmem (a.self + BitVec.ofNat 64 40) 8 = a.N := by
     obtain ⟨-, ⟨-, -, -, h40, -⟩, -⟩ := hntt
     simp only [off, addr_add] at h40
     exact wordOf_usize h40
-  refine ⟨load14 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega)
+  refine ⟨load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega)
       (by rw [hsrc0]; simp [OctArgs.cells]),
-    load14 h hR hb (x := (a.pLayer, 8)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb (x := (a.pLayer, 8)) (by simp [offs]) rfl (by omega)
       (by rw [hsrc0]; simp [OctArgs.cells]), ?_, ?_, ?_, hblk, hlN, hN⟩
   · have vsub : (Sym.load 11 0 8).eval (B.envAt k g d) = BitVec.ofNat 64 a.sub :=
-      load14 h hR hb (x := (a.pSub, 8)) (by simp [offs]) rfl (by omega)
+      load_cell h hR hb (x := (a.pSub, 8)) (by simp [offs]) rfl (by omega)
         (by rw [hsrc0]; simp [OctArgs.cells])
     have vnb : (Sym.load 12 0 8).eval (B.envAt k g d) = BitVec.ofNat 64 a.nb :=
-      load14 h hR hb (x := (a.pNb, 8)) (by simp [offs]) rfl (by omega)
+      load_cell h hR hb (x := (a.pNb, 8)) (by simp [offs]) rfl (by omega)
         (by rw [hsrc0]; simp [OctArgs.cells])
     show BinOp.apply .add .W64 (g 4) (BinOp.apply .mul .W64 ((Sym.load 12 0 8).eval (B.envAt k g d))
       ((Sym.load 11 0 8).eval (B.envAt k g d))) = _
@@ -231,9 +230,9 @@ set_option maxHeartbeats 1000000 in
 /-- **The first call to `twiddle`**, from `c11` to `c66`. -/
 theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : OctPre S a m0) (hS : 1600 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c11 (P11 S a m0) g st) :
+    (hA : At2 k m0 48 (Out 1384 S m0) NoH c11 (P11 S a m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st => (∃ g, At2 k m0 48 (Out S m0) NoH c66 (P66 S a m0) g st) ∨ AtStop st) st := by
+      (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c66 (P66 S a m0) g st) ∨ AtStop st) st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hb0, hG⟩ := hA.p
   have hR := rs14_R (B := c11.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
@@ -246,9 +245,9 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : OctPre S a m0) (
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c11.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out S m0) NoH c66 (P66 S a m0) g st) ∨
+      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c66 (P66 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase m0) (n := 1384) (by rw [hR]; rfl) (by decide)
+    (At2.stop hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
       (by decide)).mono fun _ h => .inr h
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
@@ -278,8 +277,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The second call to `twiddle`**, from `c66` to `c71`. -/
 theorem c66_step (hp : Placed code k) (htw : TwiddleSpecT) (h : OctPre S a m0) (hS : 1600 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c66 (P66 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c71 (P71 S a m0) g st)
+    (hA : At2 k m0 48 (Out 1384 S m0) NoH c66 (P66 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c71 (P71 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨hb0, hG⟩, h40, h33, h34, hrow, h30⟩ := hA.p
@@ -308,8 +307,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The third call to `twiddle`**, from `c71` to `c78`. -/
 theorem c71_step (hp : Placed code k) (htw : TwiddleSpecT) (h : OctPre S a m0) (hS : 1600 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c71 (P71 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c78 (P78 S a m0) g st)
+    (hA : At2 k m0 48 (Out 1384 S m0) NoH c71 (P71 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c78 (P78 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨⟨hb0, hG⟩, h40, h33, h34, hrow, h30⟩, h31⟩ := hA.p

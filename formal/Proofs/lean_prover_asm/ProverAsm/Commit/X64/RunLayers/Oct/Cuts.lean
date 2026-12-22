@@ -7,6 +7,8 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
+public import ProverAsm.Commit.X64.RunLayers.Cuts
+public meta import ProverAsm.Commit.X64.RunLayers.Cuts
 
 /-!
 # `run_layers`' radix-8 closure: its cuts
@@ -44,30 +46,16 @@ set_option Elab.async false
 
 @[expose] public section
 
-def labs : List (Label × Nat) := [(gotLabel "memcpy", 8), (".LCPI635_0", 32)]
-def labR : List (Label × Nat) := [(gotLabel "memcpy", 2), (".LCPI635_0", 3)]
-def w0 : Nat := 0x6c77415a362d1b00
-def w1 : Nat := 0xc3d8eef59982b4af
-def tabW : List Write := [⟨3, 0, 8, .lit w0⟩, ⟨3, 8, 8, .lit w1⟩,
-  ⟨3, 16, 8, .lit w0⟩, ⟨3, 24, 8, .lit w1⟩]
-def gotW : List Write := [⟨2, 0, 8, .label "memcpy"⟩]
+def labR : List (Label × Nat) := labROf ".LCPI635_0"
 
-/-- The frame's 32-byte slots the code reads and writes with `vmovdqa`, and the table. -/
-def bnds : List (Sym × Nat) :=
-  [alignFactAt 4 40 32, alignFactAt 4 72 32, alignFactAt 4 104 32, alignFactAt 4 200 32,
-    alignFactAt 4 232 32, alignFactAt 4 264 32, alignFactAt 4 296 32, alignFactAt 4 328 32,
-    alignFactAt 4 360 32, alignFactAt 4 392 32, alignFactAt 4 520 32, alignFactAt 4 584 32,
-    alignFactAt 4 616 32, alignFactAt 4 680 32, alignFactAt 4 712 32, alignFactAt 4 744 32,
-    alignFactAt 4 776 32, alignFactAt 4 936 32, alignFactAt 4 968 32, alignFactAt 4 1000 32,
-    alignFactAt 4 1096 32, alignFactAt 4 1128 32, alignFactAt 4 1160 32, alignFactAt 4 1192 32,
-    alignFactAt 4 1224 32, alignFactAt 4 1256 32, alignFactAt 4 1288 32, alignFactAt 4 1320 32,
-    alignFact 3 32]
+/-- The frame's 32-byte slots the code reads and writes with `vmovdqa`. -/
+def slots : List Nat :=
+  [40, 72, 104, 200, 232, 264, 296, 328, 360, 392, 520, 584, 616, 680, 712, 744, 776, 936, 968,
+    1000, 1096, 1128, 1160, 1192, 1224, 1256, 1288, 1320]
 
-def entry : Cut2 := Cut2.entry 48 [(5, 72)] labs (gotW ++ tabW) 0 [1, 2, 3]
+def bnds : List (Sym × Nat) := bndsOf slots
 
-def pushW : List Write :=
-  [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
-    ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
+abbrev entry : Cut2 := entryOf ".LCPI635_0"
 
 def rs11 : List (Nat × Nat) :=
   [(17, 56), (5, 72), (18, 8), (19, 32), (20, 1384), (21, 8), (22, 16), (25, 8), (26, 16), (27, 8),

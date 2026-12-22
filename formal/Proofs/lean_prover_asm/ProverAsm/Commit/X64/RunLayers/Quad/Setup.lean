@@ -23,8 +23,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
-open ProverAsm.Commit.X64.RunLayers.Lone (rsp_sub scratch_iff base_of add64 sub64 mul64 and64 shr64
-  eq64 ofNat_word word_write)
+open ProverAsm.Commit.X64.RunLayers.Lone (add64 sub64 mul64 and64 shr64 eq64 word_write)
 open ProverX64V3Clmul.Ntt ProverX64V3Clmul.Ntt.RunLayersClosure3
 
 set_option Elab.async false
@@ -165,7 +164,7 @@ theorem cellAl_ok (h : QuadPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : Ma
 `R13`'s regions: the leaf writes only the frames. -/
 theorem to_su (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st) (hR : A.regions g = R13 a m0)
     (hb : QuadBase S a m0 st.data) (hG : G11 a m0 g) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOkF 18 σ A B 13 Sy lim = true)
@@ -175,7 +174,7 @@ theorem to_su (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     (hlow : ∀ j < 29, gOf σ (A.envAt k g st.data) j = g j)
     (hQ : QuadBase S a m0 st'.data → G11 a m0 (gOf σ (A.envAt k g st.data)) →
       Q (gOf σ (A.envAt k g st.data)) st'.data) :
-    ∃ g', At2 k m0 48 (Out S m0) NoH B Q g' st' := by
+    ∃ g', At2 k m0 48 (Out 680 S m0) NoH B Q g' st' := by
   have hw : writesWithin Sy lim = true := by
     simp only [edgeOkF, Bool.and_eq_true] at hok
     exact hok.1.1.2
@@ -197,7 +196,7 @@ theorem to_su (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
 theorem su_stop (hp : Placed code k) {Out' : BitVec 64 → Prop}
     {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out' H' A P g st) (hR : (A.regions g)[4]? = some (fBase m0, 680)) {Sy : SState}
+    (hA : At2 k m0 48 Out' H' A P g st) (hR : (A.regions g)[4]? = some (fBase 680 m0, 680)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat} {cs : List (SBool × Bool)}
     {S' : SState} {l : Label}
     (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
@@ -264,13 +263,13 @@ theorem vals (h : QuadPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : Machine
     (Sym.load 8 0 8).eval (B.env g d ret) = (a.src.map (·.1)).getD 0 ∧
     (Sym.load 1 32 8).eval (B.env g d ret) = a.bufPtr := by
   have h0 : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x => by simp
-  exact ⟨load13 h hR hb (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
+  exact ⟨load_cell h hR hb (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [QuadArgs.cells]),
-    load13 h hR hb (x := (a.pQ, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [QuadArgs.cells]),
-    load13 h hR hb (x := (a.pN, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [QuadArgs.cells]),
-    load13 h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
+    load_cell h hR hb (x := (a.pQ, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [QuadArgs.cells]),
+    load_cell h hR hb (x := (a.pN, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [QuadArgs.cells]),
+    load_cell h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [QuadArgs.cells]),
-    load13 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])⟩
+    load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])⟩
 
 omit [Host] in
 /-- A word nonzero, in numbers. -/
@@ -288,13 +287,13 @@ theorem lt32 {x : BitVec 64} {y : Nat} (hy : y < 2 ^ 64)
 
 /-- The cuts `c36`'s walk reaches. -/
 def After36 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  AtStop st ∨ (∃ g, At2 k m0 48 (Out S m0) NoH c78 (PS S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) NoH c102 (P102 S a m0) g st)
+  AtStop st ∨ (∃ g, At2 k m0 48 (Out 680 S m0) NoH c78 (PS S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 680 S m0) NoH c102 (P102 S a m0) g st)
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c36`**: the block and the source's block, to the first division. -/
 theorem c36_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c36 (P36 S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st) :
     Eventually (step1 Host.exe) (After36 k S a m0) st := by
   obtain ⟨⟨⟨⟨hb0, hG⟩, -, -, -, h29⟩, h30⟩, h31⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -415,7 +414,7 @@ theorem low_zero (w : Width) : low w (0 : BitVec 64) = 0 := by
 quotient and remainder in ghosts `i` and `j` from `36` to `39`. -/
 theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {wd : Width}
     (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH A Q g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH A Q g st)
     (hG : G11 a m0 g) (hb : QuadBase S a m0 st.data)
     (hBR : B.rs = rs13) (hBal : B.aliases = cellAl) (hBbd : B.bounds = bnds)
     (hdir : RunLayersClosure3.code[A.i]? = some (divDir wd r)) {i j : Nat} (hij : 36 ≤ i ∧ 36 ≤ j ∧ i ≠ j)
@@ -426,7 +425,7 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
     (hPv : ∀ g', (∀ x, pij i j x = false → g' x = g x) → Q g' st.data)
     (hQ : ∀ (g' : Nat → BitVec 64) (d' : MachineData), QuadBase S a m0 d' →
       (∀ x, pij i j x = false → g' x = g x) → Q' g' d') :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out S m0) NoH B Q' g' st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out 680 S m0) NoH B Q' g' st) st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR' : ∀ g' : Nat → BitVec 64, (∀ x, pij i j x = false → g' x = g x) →
       B.regions g' = R13 a m0 := fun g' hg' => by
@@ -444,7 +443,7 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
 
 /-- A slab's words and `num_ntts`, at a setup cut: RCX and R14. -/
 theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out S m0) NoH A P g st)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st)
     (hrcx : A.S.reg .rcx = some slabS) (hr14 : A.S.reg .r14 = some nS)
     (h55 : g 55 = BitVec.ofNat 64 a.q) (h56 : g 56 = BitVec.ofNat 64 a.n) :
     NativeRustcX64.reg st.data .rcx = BitVec.ofNat 64 (a.q * a.n) ∧
@@ -458,7 +457,7 @@ theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- RDX zero at a division's cut. -/
 theorem rdx_zero {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out S m0) NoH A P g st)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st)
     (h : A.S.reg .rdx = some (.lit 0)) (w : Width) : low w (NativeRustcX64.reg st.data .rdx) = 0 := by
   rw [NativeRustcX64.reg, hA.m.regs .rdx _ h]
   exact low_zero w
@@ -471,8 +470,8 @@ theorem pij_low {g g' : Nat → BitVec 64} {i j : Nat} (hi : 36 ≤ i ∧ i ≤ 
 
 /-- **The first division, 64-bit.** -/
 theorem c78_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c78 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c79 (PS S a m0) g st) st := by
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c78 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c79 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩ := hA.p
   obtain ⟨hbe, hbl, h8l, -⟩ := nums h
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
@@ -483,8 +482,8 @@ theorem c78_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
 
 /-- **The first division, 32-bit.** -/
 theorem c102_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c102 (P102 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c103 (PS S a m0) g st) st := by
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c102 (P102 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c103 (PS S a m0) g st) st := by
   obtain ⟨⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩, h32⟩ := hA.p
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
   exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir102 (by decide) (by decide) (by decide)
@@ -494,8 +493,8 @@ theorem c102_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
 
 /-- **The second division, 64-bit.** -/
 theorem c97_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c97 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c98 (PS S a m0) g st) st := by
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c97 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c98 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩ := hA.p
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   obtain ⟨-, hr14⟩ := slab_vals hA rfl rfl h55 h56
@@ -507,8 +506,8 @@ theorem c97_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
 
 /-- **The second division, 32-bit.** -/
 theorem c116_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c116 (P116 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c117 (PS S a m0) g st) st := by
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c116 (P116 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
   obtain ⟨⟨⟨hb0, hG⟩, -, -, -, h55, h56, -, hqn⟩, h32⟩ := hA.p
   obtain ⟨-, hr14⟩ := slab_vals hA rfl rfl h55 h56
   exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir116 (by decide) (by decide) (by decide)
@@ -519,8 +518,8 @@ theorem c116_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
 
 /-- The cuts `c79`'s and `c103`'s walks reach. -/
 def After79 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  AtStop st ∨ (∃ g, At2 k m0 48 (Out S m0) NoH c97 (PS S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) NoH c116 (P116 S a m0) g st)
+  AtStop st ∨ (∃ g, At2 k m0 48 (Out 680 S m0) NoH c97 (PS S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 680 S m0) NoH c116 (P116 S a m0) g st)
 
 omit [Host] in
 /-- `num_ntts` below `2 ^ 32`, from the code's test of it and a slab's words. -/
@@ -534,7 +533,7 @@ theorem n32 {g : Nat → BitVec 64} (h56 : g 56 = BitVec.ofNat 64 a.n) (hnw : a.
 set_option maxHeartbeats 1000000 in
 /-- **After the first division, 64-bit**: to the second. -/
 theorem c79_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c79 (PS S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c79 (PS S a m0) g st) :
     Eventually (step1 Host.exe) (After79 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, -, h56, -, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -564,7 +563,7 @@ theorem c79_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
 set_option maxHeartbeats 1000000 in
 /-- **After the first division, 32-bit**: to the second. -/
 theorem c103_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c103 (PS S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c103 (PS S a m0) g st) :
     Eventually (step1 Host.exe) (After79 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, -, -, -, -, h56, -, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -593,8 +592,8 @@ theorem c103_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
 
 /-- **After the second division, 64-bit**: on to `c117`. -/
 theorem c98_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c98 (PS S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c117 (PS S a m0) g st) st := by
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c98 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) st := by
   obtain ⟨⟨hb0, hG⟩, -⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR := rs13_R (B := c98.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG
@@ -655,14 +654,14 @@ theorem srow_zero (a : QuadArgs) (p : BitVec 64) (s : Nat) :
 
 /-- The cuts `c117`'s walk reaches. -/
 def After117 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (∃ g, At2 k m0 48 (Out S m0) NoH c193 (P193S S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) NoH c1431 (P1431S S a m0) g st)
+  (∃ g, At2 k m0 48 (Out 680 S m0) NoH c193 (P193S S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 680 S m0) NoH c1431 (P1431S S a m0) g st)
 
 set_option maxHeartbeats 1000000 in
 /-- **After the second division**: the rows of group `0`, to the loop's head, or with no group to
 the return's block. -/
 theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c117 (PS S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st) :
     Eventually (step1 Host.exe) (After117 k S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, ⟨h29, h30, h31⟩, h35, h54, h55, h56, h57, hqn⟩ := hA.p
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
@@ -721,7 +720,7 @@ theorem c117_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       | some q => exact ⟨q.1, q.2, rfl⟩
     have hsB : srcB a = p + BitVec.ofNat 64 (8 * a.start) := by rw [srcB, hs]; rfl
     have hq : 0 < a.q := hq1 (by simpa using c0')
-    have hR4 : (c117.envAt k g st.data).regions[4]? = some (fBase m0, 680) := by
+    have hR4 : (c117.envAt k g st.data).regions[4]? = some (fBase 680 m0, 680) := by
       show (c117.regions g)[4]? = _
       rw [hR]
       rfl
@@ -759,9 +758,9 @@ theorem to_loop (h : QuadPre S a m0) (hS : 800 ≤ S) {st : MachineState} :
 
 /-- **From `c36` to the loop.** -/
 theorem setup_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 (Out S m0) NoH c36 (P36 S a m0) g st) :
+    {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st) :
     Eventually (step1 Host.exe) (AfterSu k S a m0) st := by
-  have h117 : ∀ {st2 : MachineState}, (∃ g, At2 k m0 48 (Out S m0) NoH c117 (PS S a m0) g st2) →
+  have h117 : ∀ {st2 : MachineState}, (∃ g, At2 k m0 48 (Out 680 S m0) NoH c117 (PS S a m0) g st2) →
       Eventually (step1 Host.exe) (AfterSu k S a m0) st2 := fun ⟨_, hA2⟩ =>
     (c117_step hp h hS hA2).mono fun _ h' => to_loop h hS h'
   have h79 : ∀ {st2 : MachineState}, After79 k S a m0 st2 →

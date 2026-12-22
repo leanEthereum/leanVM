@@ -432,7 +432,7 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     obtain ⟨hS0, hS1⟩ := stack_facts h
     obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
     have hnwb := blk_nw h
-    have hg := frame_geom (m0 := m0) (by omega)
+    have hg := frame_geom 296 (m0 := m0) (by omega)
     rw [offStack_iff hS0] at hbo hso
     unfold Apart at hsap
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -440,10 +440,10 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
       (by heavy_decide) fun x hx => .inr (scr_of_inLim h hS
         (by show (c22.regions g)[0]? = _; rw [hR]; rfl)
         (.inl (by show (c22.regions g)[4]? = _; rw [hR]; rfl)) (by decide) hx)
-    have hrsp1 : rspOf st1.data = fBase m0 := by
+    have hrsp1 : rspOf st1.data = fBase 296 m0 := by
       rw [rspOf, hm.regs .rsp (.ptr 4 0) rfl]
       show E.base 4 + BitVec.ofInt 64 0 = _
-      rw [show E.base 4 = fBase m0 from (base_of hR 4).trans rfl]
+      rw [show E.base 4 = fBase 296 m0 from (base_of hR 4).trans rfl]
       exact BitVec.add_zero _
     have hrdi1 : NativeRustcX64.reg st1.data .rdi = a.blk := by
       rw [NativeRustcX64.reg, hm.regs .rdi blkS rfl, eblk]
@@ -481,7 +481,7 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     have hR2 : c45.regions g2 = R13 a m0 :=
       rs13_R rfl ((hlow2 17 (by omega)).trans hA.fixed.base_eq)
         ((hlow2 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG2
-    have hout : ∀ x, scratch st1.data Sm x → Out S m0 x := fun x hx =>
+    have hout : ∀ x, scratch st1.data Sm x → Out 296 S m0 x := fun x hx =>
       scratch_out h hS hrsp1 (by omega) hx
     have hb2 : LoneBase S a m0 st2.data := ⟨hdf2, (hb1.2.trans (hsa.trans hsd)).mono fun x hx =>
       hx.elim id fun hx => hx.elim .inl fun hx => .inr (scratch_call h hS hrsp1 (by omega) hx)⟩

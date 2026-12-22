@@ -89,13 +89,13 @@ theorem call_vals (h : QuadPre S a m0) {B : Cut2} {g : Nat → BitVec 64} {d : M
   have hlt' : 2 ^ a.layer ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega)
   have hsrc0 : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x => by simp
   have hlt : 2 ^ a.layer ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega)
-  refine ⟨load13 h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells]),
-    load13 h hR hb (x := (a.pLayer, 8)) (by simp [offs]) rfl (by omega)
+  refine ⟨load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells]),
+    load_cell h hR hb (x := (a.pLayer, 8)) (by simp [offs]) rfl (by omega)
       (by rw [hsrc0]; simp [QuadArgs.cells]), ?_, hblk, hlN, hN⟩
   have vsub : (Sym.load 11 0 8).eval (B.envAt k g d) = BitVec.ofNat 64 a.sub :=
-    load13 h hR hb (x := (a.pSub, 8)) (by simp [offs]) rfl (by omega) (by rw [hsrc0]; simp [QuadArgs.cells])
+    load_cell h hR hb (x := (a.pSub, 8)) (by simp [offs]) rfl (by omega) (by rw [hsrc0]; simp [QuadArgs.cells])
   have vnb : (Sym.load 12 0 8).eval (B.envAt k g d) = BitVec.ofNat 64 a.nb :=
-    load13 h hR hb (x := (a.pNb, 8)) (by simp [offs]) rfl (by omega) (by rw [hsrc0]; simp [QuadArgs.cells])
+    load_cell h hR hb (x := (a.pNb, 8)) (by simp [offs]) rfl (by omega) (by rw [hsrc0]; simp [QuadArgs.cells])
   show BinOp.apply .add .W64 (g 4) (BinOp.apply .mul .W64 ((Sym.load 12 0 8).eval (B.envAt k g d))
     ((Sym.load 11 0 8).eval (B.envAt k g d))) = _
   rw [vnb, vsub, h4]
@@ -143,8 +143,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The first call to `twiddle`**, from `c11` to `c24`. -/
 theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c11 (P11 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c24 (P24 S a m0) g st)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH c11 (P11 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hb0, hG⟩ := hA.p
@@ -155,7 +155,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have v34 : (Sym.load 1 16 8).eval (c11.envAt k g st.data) = a.pLayer :=
-    load13 h hR hb0 (r := 1) (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])
+    load_cell h hR hb0 (r := 1) (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])
   refine tw_call (B := c24) htw h hS hA hb0 hG rfl hm hpc rfl rfl rfl (j := 29) (by omega) (by decide) e11
     c11c v34 (by decide) rrsp (by rw [NativeRustcX64.reg, hm.regs _ _ rrdi]; exact vself)
     (by rw [NativeRustcX64.reg, hm.regs _ _ rrsi]; rw [vlayer]; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwl])
@@ -171,8 +171,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The second call to `twiddle`**, from `c24` to `c30`. -/
 theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c24 (P24 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c30 (P30 S a m0) g st)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨hb0, hG⟩, h32, h33, h34, h29⟩ := hA.p
@@ -198,8 +198,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The third call to `twiddle`**, from `c30` to `c36`. -/
 theorem c30_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) NoH c30 (P30 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) NoH c36 (P36 S a m0) g st)
+    (hA : At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨⟨hb0, hG⟩, h32, h33, h34, h29⟩, h30⟩ := hA.p
