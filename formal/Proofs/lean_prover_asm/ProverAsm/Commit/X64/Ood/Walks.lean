@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Ood.Cuts
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
+public import NativeRustcProverX64.Transcript.Proof.ObserveExec
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Ood.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -148,6 +149,29 @@ theorem wJ_app_ok :
     edgeOk2 (σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)) cJ cW 1 wJ2.S1 limJ = true ∧
     edgeOk2 (σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)) cJ cW 1 wJ3.S1 limJ = true ∧
     limJ.all (covered (σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)) [] cJ cW) = true := by
+  decide +kernel
+
+/-- The store of `c` scalars waiting at a leaf `S`: the value's limbs (ghosts 20 to 22) and the tag at lane `4 c` of the
+state (the frame's `960`, region 0's `968`), the count incremented (`stored`). -/
+def StoredAt (S : SState) (c : Nat) : Prop :=
+  ∀ j < 240, findWrite 0 (968 + j) S.mem =
+    NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 0 (968 + 232) 8) (.lit 1)) (.var 20)
+      (.var 21) (.var 22) c j
+
+/-- **The stores of `wJ0` to `wJ3`**, at the call of `do_reserve_and_handle` and at the jump to the append. -/
+theorem wJ_stored : (StoredAt wJ0.S0 0 ∧ StoredAt wJ0.S1 0) ∧ (StoredAt wJ1.S0 1 ∧ StoredAt wJ1.S1 1) ∧
+    (StoredAt wJ2.S0 2 ∧ StoredAt wJ2.S1 2) ∧ (StoredAt wJ3.S0 3 ∧ StoredAt wJ3.S1 3) := by
+  unfold StoredAt
+  decide +kernel
+
+/-- The stores' writes: the callees' return slot, the state's 240 bytes. -/
+def limSt : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 968, 1208)]
+
+/-- **The stores of `wJ0` to `wJ3` write only `limSt`**, at both leaves. -/
+theorem wJ_writes : (writesWithin wJ0.S0 limSt = true ∧ writesWithin wJ0.S1 limSt = true) ∧
+    (writesWithin wJ1.S0 limSt = true ∧ writesWithin wJ1.S1 limSt = true) ∧
+    (writesWithin wJ2.S0 limSt = true ∧ writesWithin wJ2.S1 limSt = true) ∧
+    (writesWithin wJ3.S0 limSt = true ∧ writesWithin wJ3.S1 limSt = true) := by
   decide +kernel
 
 /-- **`wR` to the append**: RBP and R13 reloaded from `1696` and `136`. -/
