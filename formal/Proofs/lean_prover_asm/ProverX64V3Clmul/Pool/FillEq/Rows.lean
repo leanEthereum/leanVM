@@ -197,9 +197,7 @@ theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y :
         hhi fun i hi ↦ ?_
       rw [show (24 * E + 96 * q) / 24 + i = E + (4 * q + i) by omega]
       exact hval _ (by omega)
-    have hreg1 : ∀ r, reg st1.data r = reg st.data r := fun r ↦ by
-      show st1.data.regs.get64 r = st.data.regs.get64 r
-      rw [hregs1]
+    have hreg1 : ∀ r, reg st1.data r = reg st.data r := hregs1
     refine Eventually.bind (Eventually.lift_stripZmmsDf (@groupEnd_spec (stripZmmsDfHost h) k hS st1
       (by rw [hA]; exact hpc1))) fun st2 ⟨⟨hpc2, hr142, hr152, hk2, hd2⟩, hz2, hdf2⟩ ↦ ?_
     simp only [hA] at hpc2
@@ -296,10 +294,12 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
         omega
       · rw [addr_add]
         exact hhighm _ (by omega)
-    refine Eventually.bind (hv.row st1 _ hpc1 hhw) fun st2 ⟨hpc2, hregs2, hd2, hdf2, hz2, hrr2⟩ ↦ ?_
-    have hreg2 : ∀ r, reg st2.data r = reg st1.data r := fun r ↦ by
-      show st2.data.regs.get64 r = st1.data.regs.get64 r
-      rw [hregs2]
+    have hnwr : (reg st1.data .rdi + reg st1.data .r14 * 8#64).toNat + 24 ≤ 2 ^ 64 := by
+      rw [haddr, BitVec.toNat_add, BitVec.toNat_ofNat]
+      have := hok.hp_lt
+      omega
+    refine Eventually.bind (hv.row st1 _ hpc1 hhw hnwr)
+      fun st2 ⟨hpc2, hreg2, hd2, hdf2, hz2, hrr2⟩ ↦ ?_
     -- The block count and `0` to R14 and R15.
     refine Eventually.bind (Eventually.lift_stripZmmsDf (@rowMid_spec (stripZmmsDfHost h) k hS st2
       (by rw [hA]; exact hpc2))) fun st3 ⟨⟨hpc3, hr143, hr153, hk3, hd3⟩, hz3, hdf3⟩ ↦ ?_

@@ -219,10 +219,7 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
     (by rw [hA]; exact hpc2))
   simp only [hA] at hjump
   refine Eventually.bind hjump fun st3 ⟨⟨hpc3, hreg3, hd3⟩, hz3, hdf3⟩ ↦ ?_
-  have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ by
-    rw [hreg3 r]
-    show st2.data.regs.get64 r = st1.data.regs.get64 r
-    rw [hreg2]
+  have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ (hreg3 r).trans (hreg2 r)
   have hrdx' : reg m .rdx = BitVec.ofNat 64 c.stop := by
     rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- The task loop.
@@ -267,10 +264,7 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
     (by rw [hA]; exact hpc4) hrsp4 hsv4 hmapf)
   simp only [hA] at hpops
   refine Eventually.bind hpops fun st5 ⟨⟨hpc5, hrsp5, hd5, hk5, hk5'⟩, _, hdf5⟩ ↦ ?_
-  refine Eventually.bind (hv.vz st5 hpc5) fun st6 ⟨hpc6, hreg6, hd6, hdf6⟩ ↦ ?_
-  have hr6 : ∀ r, reg st6.data r = reg st5.data r := fun r ↦ by
-    show st6.data.regs.get64 r = st5.data.regs.get64 r
-    rw [hreg6]
+  refine Eventually.bind (hv.vz st5 hpc5) fun st6 ⟨hpc6, hr6, hd6, hdf6⟩ ↦ ?_
   have hret6 : ∀ j < 8, st6.data.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 j) := fun j hj ↦ by
     have hin : InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) (rspOf m + BitVec.ofNat 64 j) := by

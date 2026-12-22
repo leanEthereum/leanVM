@@ -15,7 +15,8 @@ behaviour as hypotheses, each a statement about the machine from a placed addres
 - `ConstSpec k`: from `b1`'s `vmovdqa .LCPI759_0(%rip), %ymm0` with the constant (32-aligned, its
   32 bytes `G_SPILL_256`) in memory, the next directive with `G_SPILL_256` in YMM0, the general
   registers, memory and the direction flag unchanged;
-- `RowSpec k`: from `b20`'s first `vmovq` with the 24 bytes at `RDI + 8 R14` holding a word `h`, to
+- `RowSpec k`: from `b20`'s first `vmovq` with the 24 bytes at `RDI + 8 R14` holding a word `h`
+  and not wrapping around, to
   `b20`'s `movq %rdx, %r14`, with `h`'s limbs packed in YMM1 to YMM3 (each in the low qword of both
   128-bit blocks) and their pairwise `xor`s in YMM4 to YMM6 (`RowRegs h`), YMM0, the general
   registers, memory and the direction flag unchanged;
@@ -52,16 +53,17 @@ def ConstSpec [Host] (k : Nat) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b1Offset + 2) →
     WordAt st.data.dmem (addrOf fillConst) 32 fillConstWord → (addrOf fillConst).toNat % 32 = 0 →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 3) ∧
-      st'.data.regs = st.data.regs ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
-      st'.data.zmms.get (.ymm .mm0) = gSpill) st
+      (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
+      st'.data.df = st.data.df ∧ st'.data.zmms.get (.ymm .mm0) = gSpill) st
 
 /-- **A row's registers** from the 24 bytes of `high[row]`. -/
 def RowSpec [Host] (k : Nat) : Prop :=
   ∀ (st : MachineState) (h : BitVec 192), st.pc = Host.addrOf (k + b20Offset + 2) →
     WordAt st.data.dmem (reg st.data .rdi + reg st.data .r14 * 8#64) 24 h.toNat →
+    (reg st.data .rdi + reg st.data .r14 * 8#64).toNat + 24 ≤ 2 ^ 64 →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 11) ∧
-      st'.data.regs = st.data.regs ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
-      st'.data.zmms.get (.ymm .mm0) = st.data.zmms.get (.ymm .mm0) ∧ RowRegs h st'.data.zmms) st
+      (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
+      st'.data.df = st.data.df ∧ st'.data.zmms.get (.ymm .mm0) = st.data.zmms.get (.ymm .mm0) ∧ RowRegs h st'.data.zmms) st
 
 /-- **A block's four products.** -/
 def GroupSpec [Host] (k : Nat) : Prop :=
@@ -72,7 +74,7 @@ def GroupSpec [Host] (k : Nat) : Prop :=
       BitVec.ofNat 64 (24 * i)) 24 (l i).toNat) →
     Mapped st.data.dmem (reg st.data .r10 + reg st.data .r15 - 64#64) 96 →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset + 87) ∧
-      st'.data.regs = st.data.regs ∧ st'.data.df = st.data.df ∧
+      (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.data.zmms.get (.ymm .mm0) = gSpill ∧ RowRegs h st'.data.zmms ∧
       st'.data.dmem = writeBytes st.data.dmem (reg st.data .r10 + reg st.data .r15 - 64#64)
         (fun b ↦ byte192 (fieldMul h (l (b / 24))) (b % 24)) 96) st
@@ -81,7 +83,8 @@ def GroupSpec [Host] (k : Nat) : Prop :=
 def VzSpec [Host] (k : Nat) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b24Offset + 4) →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset + 5) ∧
-      st'.data.regs = st.data.regs ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df) st
+      (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
+      st'.data.df = st.data.df) st
 
 /-- The trampoline's vector code, as the four hypotheses say. -/
 structure VecSpecs [Host] (k : Nat) : Prop where
