@@ -295,6 +295,38 @@ theorem call_leaf {l : Label} {i : Nat} {st : MachineState} {P : MachineData →
     Eventually (step1 Host.exe) R st :=
   call_then (env := env) hpc hspec hP cont
 
+/-- **A call leaf whose callee may stop**: its contract takes the machine to the directive after the
+call with RSP 8 above, or to a state of `Stp` (a panic or abort entry); `cont` from the return,
+`hstop` from a stop. -/
+theorem call_leafS {l : Label} {i : Nat} {st : MachineState} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} {R Stp : MachineState → Prop}
+    (hpc : Stop.Ok env k st (.call l i))
+    (hspec : ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    (hP : P st.data)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
+      Q st.data st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', Stp st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  have h1 : pc = Kraken.Labels.label! l := hpc.1
+  subst h1
+  exact Eventually.bind (hspec m hP) fun st' h =>
+    h.elim (fun h => cont st' (h.1.trans hpc.2) h.2.1 h.2.2) (hstop st')
+
+/-- **A leaf that calls a stop entry** ends the path at a stop: the machine is at the label. -/
+theorem Stop.Ok.call_stop {env : Env} {k : Nat} {st : MachineState} {l : Label} {i : Nat}
+    (hpc : Stop.Ok env k st (.call l i)) {Stp : MachineState → Prop}
+    (h : ∀ st, st.pc = Kraken.Labels.label! l → Stp st) : Stp st :=
+  h st hpc.1
+
+/-- **A leaf that jumps to a stop entry** (a tail call) ends the path at a stop. -/
+theorem Stop.Ok.out_stop {env : Env} {k : Nat} {st : MachineState} {l : Label}
+    (hpc : Stop.Ok env k st (.out l)) {Stp : MachineState → Prop}
+    (h : ∀ st, st.pc = Kraken.Labels.label! l → Stp st) : Stp st :=
+  h st hpc
+
 end
 
 /-! ## Tactics -/
