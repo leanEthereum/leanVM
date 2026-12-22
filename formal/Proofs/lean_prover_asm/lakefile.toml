@@ -13,6 +13,7 @@ defaultTargets = [
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmMerkleX64",
@@ -61,8 +62,11 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusX64",
   "ProverAsmBusLayoutOf",
   "ProverAsmRuntimeX64",
+  "ProverAsmBusCoarsen",
+  "ProverAsmCommitX64",
 ]
 
 [leanOptions]
@@ -190,11 +194,29 @@ name = "ProverAsmModelKeccak"
 roots = []
 globs = ["ProverAsm.Model.Keccak.+"]
 
-# The x86v3clmul tier's 4-way Keccak-f round, run by the symbolic executor (`ProverAsm/Keccak/X64`).
+# The x86v3clmul tier's Keccak-f through the symbolic executor (`ProverAsm/Keccak/X64`): the 4-way loop's rounds, and the scalar
+# `keccak_f` meeting its contract (`Scalar`).
 [[lean_lib]]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# The x86v3clmul tier's transcript functions against their contracts (`Bridge/ProverAsm/Statement/TranscriptTier/`).
+[[lean_lib]]
+name = "ProverAsmTranscriptX64Tier"
+roots = []
+globs = ["ProverAsm.Transcript.X64Tier.+"]
+
+# The grind closure of the x86v3clmul tier (`grind_claim_correct`), buildable alone.
+[[lean_lib]]
+name = "ProverAsmTranscriptX64TierGrind"
+roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
+
+# What the cut proofs of the bus's prover functions share (`ProverAsm/Bus/X64/Kit`): words and `usize`s
+# from bytes, and the runtime's state along a function that allocates.
+[[lean_lib]]
+name = "ProverAsmBusX64"
+roots = ["ProverAsm.Bus.X64.Kit"]
 
 # `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
 # symbolic executor's cuts.
@@ -202,6 +224,13 @@ globs = ["ProverAsm.Keccak.X64.+"]
 name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusCoarsen"
+roots = []
+globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
@@ -562,3 +591,11 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
+# symbolic executor.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
+
