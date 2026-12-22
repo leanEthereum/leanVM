@@ -379,7 +379,9 @@ def c492 (s : Bool) : Cut2 := lnCut 492 s (lnR s)
 
 def c367 (s : Bool) : Cut2 := lnCut 367 s [(.r13, .var 76), (.r8, .var 51)]
 
-def c287 (s : Bool) : Cut2 := lnCut 287 s [(.rcx, .var 57)]
+/-- The group done: RBX, which the tail's stores take and the next group reloads, not kept. -/
+def c287 (s : Bool) : Cut2 :=
+  { lnCut 287 s [(.rcx, .var 57)] with regs := lnRegs.filter (·.1 != .rbx) ++ [(.rcx, .var 57)] }
 
 /-! ## Eight lanes
 
