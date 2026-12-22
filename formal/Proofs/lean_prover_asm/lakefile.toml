@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverX64V3ClmulKeccakGkr",
 ]
 
 [leanOptions]
@@ -451,3 +452,10 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proofs of the Keccak GKR's carry-less kernels' out-of-line functions
+# (`keccak_gkr::{skip_clmul, basis}`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulKeccakGkr"
+roots = []
+globs = ["ProverX64V3Clmul.KeccakGkr.+"]
