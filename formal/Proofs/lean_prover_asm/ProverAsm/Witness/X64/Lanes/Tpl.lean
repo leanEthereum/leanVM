@@ -91,6 +91,16 @@ where
       · rename_i hr; subst hr; cases h; exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (vlookup_mem h)
 
+/-- An alignment fact from the base's alignment. -/
+theorem align_bound {env : Env} {r k : Nat} (hk : k ≤ 64) (h : (env.base r).toNat % 2 ^ k = 0) :
+    ((alignFact r (2 ^ k)).1.eval env).toNat < (alignFact r (2 ^ k)).2 := by
+  simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat,
+    BitVec.toNat_and, BitVec.toNat_ofNat]
+  have hp : 2 ^ k - 1 < 2 ^ 64 := by
+    have := Nat.pow_le_pow_right (show 0 < 2 by decide) hk; omega
+  rw [Nat.mod_eq_of_lt hp, Nat.and_two_pow_sub_one_eq_mod]
+  simpa [BitVec.ofInt, Int.toNat] using h
+
 omit [Kraken.Labels] in
 /-- **The template's environment is well formed.** -/
 theorem Tpl.wf_of {t : Tpl} {m : MachineData} {regions : List (BitVec 64 × Nat)}
