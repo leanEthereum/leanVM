@@ -10,7 +10,6 @@ defaultTargets = [
   "ProverAsmRuntimeSchemas",
   "ProverAsmFast",
   "ProverAsmRuntime",
-  "ProverAsmRuntimeX64",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
@@ -61,6 +60,8 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusLayoutOf",
+  "ProverAsmRuntimeX64",
 ]
 
 [leanOptions]
@@ -206,6 +207,20 @@ globs = ["ProverAsm.Transcript.X64Tier.+"]
 name = "ProverAsmTranscriptX64TierGrind"
 roots = ["ProverAsm.Transcript.X64Tier.GrindClaim"]
 
+# `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutOf"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
+# (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmRuntimeX64"
+roots = []
+globs = ["ProverAsm.Runtime.X64.+"]
+
 [[lean_lib]]
 name = "ProverAsmModelNtt"
 roots = []
@@ -275,13 +290,6 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
 # witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
 # sites (`ProverX64V3Clmul.Runtime`).
-# The runtime's lemmas on the machine code that calls it: its GOT slots as a call through them reads
-# them (`ProverAsm/Runtime/X64/GotSlots`).
-[[lean_lib]]
-name = "ProverAsmRuntimeX64"
-roots = []
-globs = ["ProverAsm.Runtime.X64.+"]
-
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
