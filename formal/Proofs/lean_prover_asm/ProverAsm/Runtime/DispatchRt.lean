@@ -2,6 +2,8 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Elf.X64.Sym.Run
+public import ProverAsm.Runtime.FirstDispatch
+public import ProverX64V3Clmul.Runtime.Publish
 
 /-!
 # Calls that dispatch, one after the other
@@ -9,6 +11,8 @@ public import Elf.X64.Sym.Run
 `DispatchRt` (the statement's `Commit/X64`) relates the runtime and the pool before and after one
 call that dispatches. Code that dispatches more than once (a window loop: `grind`'s windows,
 `commit_keeping`'s two `transform` windows) needs the relation across its calls: `DispatchRt.trans`.
+A call that only reads the pool, keeps its live blocks and gives the runtime no byte (`__tls_get_addr`,
+a window scanned on the calling thread) is one with no new lines (`DispatchRt.of_agree`).
 
 The live blocks must be nonempty (`LivePos`): a block of no bytes that was live before the first call
 could be the empty new scratch line the first call leaves, which the second call may then drop.
@@ -17,6 +21,7 @@ could be the empty new scratch line the first call leaves, which the second call
 namespace ProverAsm.Runtime
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Runtime (inRange_add poolMem_congr TopologyAt.of_agree)
 
 @[expose] public section
 
@@ -167,6 +172,96 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
         · exact .inr (.inr ⟨_, List.mem_append_right _
             (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
         · exact .inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), h⟩)
+
+/-- **The pool between two dispatches survives** a change of memory that keeps the pool's memory,
+`POOL`'s 16 bytes and `GLOBAL_PANIC_COUNT`. -/
+theorem PoolAt.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (h : PoolAt p wp T d)
+    (hag : ∀ q, PoolMem p wp T d q ∨ InRange (addrOf poolLabel) 16 q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q → d'.get? q = d.get? q) : PoolAt p wp T d' := by
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q :=
+    fun q hq ↦ hag q (.inl (.inr (.inl hq)))
+  have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (p + BitVec.ofNat 64 o) n v →
+      WordAt d' (p + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hag _ (.inl (.inl (inRange_add (by unfold poolBytes at *; omega) (by omega))))
+  have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, InRange (addrOf poolLabel) 16 (a + BitVec.ofNat 64 i) ∨
+      InRange (addrOf globalPanicCountLabel) 8 (a + BitVec.ofNat 64 i)) → WordAt d a n v →
+      WordAt d' a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ hag _ (.inr (ha i hi))
+  refine ⟨hS (fun i hi ↦ .inl (inRange_add (by decide) (by omega))) h1,
+    hS (fun i hi ↦ .inl (by
+      rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+      exact inRange_add (by decide) (by omega))) h2,
+    fun i hi ↦ by rw [hag _ (.inl (.inl (inRange_add (by decide) hi)))]; exact h3 i hi, h4,
+    hP (by decide) h5, hP (by decide) h6, hP (by decide) h7, hP (by decide) h8, hP (by decide) h9,
+    fun i hi ↦ by
+      rw [harr _ (by
+        unfold InRange
+        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by unfold NoWrap at h11; omega)]
+        exact hi)]
+      exact h10 i hi,
+    h11, fun q hq ↦ by rw [hag q (.inl ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
+    hS (fun i hi ↦ .inr (inRange_add (by decide) hi)) h13⟩
+
+/-- **The pool ready for a dispatch survives** a change of memory that keeps the memory a dispatch
+reads (`DispatchShared`, `GLOBAL_PANIC_COUNT`) and the workers' `SCRATCH` cells, and the mapped
+memory, to a runtime that keeps the live blocks and owns only what it owned or was unmapped. -/
+theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
+    {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
+    (hag : ∀ q, DispatchShared p wp T cell d q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
+      (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d'.get? q = d.get? q)
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    PoolReady σ' T p wp cell sc d' := by
+  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
+  have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
+    by_contra h
+    exact hq h
+  refine ⟨TopologyAt.of_agree htopo fun i hi ↦
+      hag _ (.inl (.inr (.inl (inRange_add (by decide) (by unfold topoBytes at hi; omega))))),
+    PoolAt.of_agree hpool fun q hq ↦ hag q (by
+      rcases hq with h | h | h
+      · exact .inl (.inl h)
+      · exact .inl (.inr (.inr (.inl h)))
+      · exact .inr (.inl h)),
+    ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (inRange_add (by decide) hi)))))⟩,
+    fun i hi ↦ ?_⟩
+  obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
+  refine ⟨hs.of_sameOutside hk hso fun j hj _ e ↦ e (hag _ (.inr (.inr ⟨i, hi, inRange_add
+      (by decide) hj⟩))), fun hpos ↦ hlive _ (hl hpos), hdj, fun q hq ho ↦ ?_⟩
+  rcases hown q ho with h | h
+  · exact hno q hq h
+  · have e : scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 (q - scratchCell (sc.tbs i) sc.off).toNat
+        = q := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    have := hs.2.2.2.2.2.2.2.2 _ hq
+    rw [e] at this
+    rw [Option.isNone_iff_eq_none] at h
+    rw [h] at this
+    exact absurd this (by decide)
+
+/-- **A call that only reads the pool is a call that dispatches with no new lines**: the runtime at
+`σ'` in the new memory, the memory a dispatch reads and the `SCRATCH` cells kept, the mapped memory
+kept, the live blocks the same, and the runtime owning only what it owned or was unmapped. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime} {σ σ' : RtState}
+    {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {m m' : MachineData}
+    (hrt' : RtAt rt σ' m'.dmem) (h : PoolReady σ T p wp cell sc m.dmem) (hk : Kept m.dmem m'.dmem)
+    (hag : ∀ q, DispatchShared p wp T cell m.dmem q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
+      (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) →
+        m'.dmem.get? q = m.dmem.get? q)
+    (hlive : σ'.live = σ.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) :
+    DispatchRt rt σ σ' p wp cell T sc [] sc.lines m m' := by
+  have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q :=
+    fun q hq ↦ hag q (.inl (.inl (.inr (.inl hq))))
+  refine ⟨hrt', fun b hb _ _ ↦ hlive ▸ hb,
+    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) hown,
+    fun q hq ↦ (poolMem_congr harr q).mp hq,
+    fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb ↦ absurd (hlive ▸ hb) hnb,
+    fun q hq ↦ ?_⟩
+  rcases hown q hq with h | h
+  · exact .inl h
+  · exact .inr (.inl h)
 
 end
 
