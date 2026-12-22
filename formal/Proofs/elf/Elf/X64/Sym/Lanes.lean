@@ -507,20 +507,21 @@ theorem eval_shufByteSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
       rw [BitVec.msb_eq_decide]; simp; omega
     simp [h, this]
 
-/-- **A byte shuffle by any mask** (`VPSHUFB`): its lanes are the executor's `shufLaneSym`. -/
-theorem vecOk_shuffleBytesSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
-    (ha : VecOk env la x) (hm : VecOk env lm m) :
-    VecOk env (mkLanes (vlanes w) (shufLaneSym la lm)) (x.shuffleBytes m) := by
+/-- **Lanes assembled from bytes**: if byte `p` of the vector `z` is `f p` (zero-extended), the lanes
+`assembleLane f` are `z`'s. -/
+theorem vecOk_assemble {w : AvxWidth} {f : Nat → Sym} {z : BitVec w.bits}
+    (hf : ∀ p, 8 * p + 8 ≤ w.bits → (f p).eval env = (z.lane 8 p).setWidth 64) :
+    VecOk env (mkLanes (vlanes w) (assembleLane f)) z := by
   have hk : w.bits = 64 * vlanes w := bits_eq_lanes w
   refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   have step : ∀ (L : List Nat) (acc : Sym), (∀ t ∈ L, t < 8) →
       ((L.foldl (fun acc t => mkBin .or .W64 acc
-        (mkBin .shl .W64 (shufByteSym la lm (8 * j + t)) (.lit (8 * t)))) acc).eval env).getLsbD i =
+        (mkBin .shl .W64 (f (8 * j + t)) (.lit (8 * t)))) acc).eval env).getLsbD i =
       ((acc.eval env).getLsbD i || L.any fun t =>
         decide (8 * t ≤ i) && decide (i - 8 * t < 8) &&
-          ((x.shuffleBytes m).lane 8 (8 * j + t)).getLsbD (i - 8 * t)) := by
+          ((z).lane 8 (8 * j + t)).getLsbD (i - 8 * t)) := by
     intro L
     induction L with
     | nil => intro acc _; simp
@@ -532,19 +533,19 @@ theorem vecOk_shuffleBytesSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.
       have ht := hL t List.mem_cons_self
       rw [eval_mkBin, eval_mkBin]
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
-        eval_shufByteSym ha hm (p := 8 * j + t) (by omega), Sym.eval, BitVec.getLsbD_setWidth]
+        hf (8 * j + t) (by omega), Sym.eval, BitVec.getLsbD_setWidth]
       rw [shiftCount_lit .W64 _ (by show 8 * t < 64; omega)]
       by_cases h1 : 8 * t ≤ i
       · by_cases h2 : i - 8 * t < 8
         · simp [h1, h2, hi, show i - 8 * t < 64 by omega, show ¬ i < 8 * t by omega]
         · simp [h1, h2, hi, BitVec.getLsbD_of_ge _ _ (show 8 ≤ i - 8 * t by omega)]
       · simp [h1, hi, show i < 8 * t by omega]
-  have hbit : ∀ q b, b < 8 → (x.shuffleBytes m).getLsbD (8 * q + b) =
-      ((x.shuffleBytes m).lane 8 q).getLsbD b := by
+  have hbit : ∀ q b, b < 8 → (z).getLsbD (8 * q + b) =
+      ((z).lane 8 q).getLsbD b := by
     intro q b hb
     rw [BitVec.lane, BitVec.getLsbD_extractLsb', decide_eq_true hb, Bool.true_and]
   symm
-  unfold shufLaneSym
+  unfold assembleLane
   rw [step _ _ (fun t h => List.mem_range.mp h), show (Sym.lit 0).eval env = 0#64 from rfl,
     BitVec.getLsbD_zero, Bool.false_or, getLsbD_lane64, decide_eq_true hi, Bool.true_and,
     show 64 * j + i = 8 * (8 * j + i / 8) + i % 8 by omega, hbit _ _ (by omega)]
@@ -561,6 +562,12 @@ theorem vecOk_shuffleBytesSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.
     refine ⟨i / 8, List.mem_range.mpr (by omega), ?_⟩
     simp only [Bool.and_eq_true, decide_eq_true_eq]
     exact ⟨⟨by omega, by omega⟩, by rw [show i - 8 * (i / 8) = i % 8 by omega]; exact hb⟩
+
+/-- **A byte shuffle by any mask** (`VPSHUFB`): its lanes are the executor's `shufLaneSym`. -/
+theorem vecOk_shuffleBytesSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
+    (ha : VecOk env la x) (hm : VecOk env lm m) :
+    VecOk env (mkLanes (vlanes w) (shufLaneSym la lm)) (x.shuffleBytes m) :=
+  vecOk_assemble fun _ hp => eval_shufByteSym ha hm hp
 
 /-! ## Lanes of 64 bits -/
 
