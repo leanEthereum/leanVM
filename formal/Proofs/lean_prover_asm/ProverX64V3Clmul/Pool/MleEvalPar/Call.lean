@@ -101,12 +101,13 @@ theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMe
     hd q (.inr (.inl hq)) fun h ↦ hx.inv.ok.apart q (slot_in hx.inv.ok hx.claim.2.2 h) hq
   have hkept : Kept m.dmem st.data.dmem := fun q hq ↦ hmid.2 q (hT.kept q hq)
   have hinv : MleInv y st.data.dmem := hx.inv.of_agree hkept fun q hq ↦ hd q
-    (by rcases hq with h | h | h
+    (by rcases hq with h | h | h | h
         · exact .inr (.inr (.inl h))
         · exact .inr (.inr (.inr (.inl h)))
+        · exact .inr (.inr (.inr (.inr (.inl h))))
         · exact .inr (.inr (.inr (.inr (.inr (.inl h))))))
     (by
-      rcases hq with ⟨w, hw, h⟩ | h | h
+      rcases hq with ⟨w, hw, h⟩ | h | h | h
       · intro hs
         refine (hx.inv.words_apart w hw).2 (q - w.1).toNat (by unfold InRange at h; omega) ?_
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
@@ -115,6 +116,10 @@ theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMe
         have : q = y.lvp := by unfold InRange at h; bv_omega
         subst this
         exact hx.inv.lv_apart (slot_in hx.inv.ok hx.claim.2.2 hs)
+      · intro hs
+        refine hx.inv.const_apart (q - addrOf mleConst).toNat (by unfold InRange at h; omega) ?_
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        exact slot_in hx.inv.ok hx.claim.2.2 hs
       · intro hs
         refine hx.inv.tls_apart (q - addrOf mleTlsIndex).toNat (by unfold InRange at h; omega) ?_
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]

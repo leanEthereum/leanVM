@@ -352,9 +352,10 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
   have hJT : ∀ p, MleJ y cell p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ J_dT hx hT hp
   have hwf : E.WFRo := env1_wf hx hT.kept hJT ret
   have hinvT : MleInv y st.data.dmem := hx.inv.of_agree hT.kept fun p hp ↦ hJT p (by
-    rcases hp with h | h | h
+    rcases hp with h | h | h | h
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr (.inl h))))
     · exact .inr (.inr (.inr (.inr (.inr (.inl h))))))
   have hL : ∀ r o, E.load r o 8 = BitVec.ofNat 64 (wordOf st.data.dmem (E.base r + BitVec.ofNat 64 o) 8) :=
     fun r o ↦ load_eq_wordOf E r o
