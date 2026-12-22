@@ -26,6 +26,14 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier
 def InitialBasis.Represents (B : InitialBasis) (μ : Nat) (W : Array E) : Prop :=
   B.terms.laneVars = μ - 6 ∧ ∀ l < 2 ^ 6, ∀ x < 2 ^ (μ - 6), B.weight l x = W.getD (x * 2 ^ 6 + l) 0
 
+/-- **The opening's basis**: `initial_basis` on the claims `rest` at their blocks with some scales,
+and ring weights at `q_keccak`'s block on its point `point`, at least one. -/
+def BasisOf (stack : Array K) (μ : Nat) (layout : Layout) (point : List E) (rest : List ClaimDesc)
+    (B : InitialBasis) : Prop :=
+  ∃ lambdas weights, B = initialBasis stack μ (μ - 6) (rest.map (toPoint μ)) lambdas
+      (ringOffset μ layout) weights ∧ lambdas.length = rest.length ∧ weights ≠ [] ∧
+    ∀ w ∈ weights, w.point = point
+
 /-! ## Scripts -/
 
 theorem script_bind_assoc {α β γ : Type} (m : Script α) (f : α → Script β) (g : β → Script γ) :
@@ -56,6 +64,20 @@ theorem length_powersFrom (acc base : E) : ∀ n, (powersFrom acc base n).length
   | 0 => rfl
   | n + 1 => by simp [powersFrom, length_powersFrom _ base n]
 
+/-! ## The ladder's first level -/
+
+/-- **The ladder's first level folds `Whir.initialFold`** at the announced rate. -/
+theorem ladder_head (μ R : Nat) (config : List Whir.Level) (h : Whir.ladder μ R = some config) :
+    ∃ q rest, config = ⟨Whir.initialFold, R, q⟩ :: rest := by
+  unfold Whir.ladder at h
+  split_ifs at h with h1
+  cases hq : (Whir.queryTable.getD (R - 1) []).getD (μ - Whir.minLogStack) [] with
+  | nil => rw [hq] at h; simp [Whir.ladderShape] at h
+  | cons q qs =>
+    rw [hq] at h
+    simp [Whir.ladderShape] at h
+    exact ⟨q, _, h.2.symm⟩
+
 /-! ## The opening -/
 
 /-- **The stacked opening is the specification's ring switch and opening.** The ring claim at
@@ -68,7 +90,7 @@ theorem openBatchMixedWhirStacked_eq (recursive : InitialBasis → E → Script 
     (hpt : point.length = (layout.placement qkeccak).variableCount)
     (hpv : (layout.placement qkeccak).variableCount ≤ μ)
     (rest : List ClaimDesc) (hrest : ∀ d ∈ rest, Sliced μ d ∧ isRing d = false)
-    (hrec : ∀ B tgt W, B.Represents μ W →
+    (hrec : ∀ B tgt W, BasisOf stack μ layout point rest B → W.size = 2 ^ μ → B.Represents μ W →
       recursive B tgt = levelsA μ config W (stackTableA μ stack)) :
     openBatchMixedWhirStacked recursive μ Whir.initialFold stack (rest.map (toPoint μ))
         ⟨ringOffset μ layout, [⟨point, sHat⟩]⟩ =
@@ -84,6 +106,15 @@ theorem openBatchMixedWhirStacked_eq (recursive : InitialBasis → E → Script 
   simp only [Script.bind, RingOut.claim, List.length_cons, List.length_map, hlad]
   show recursive _ _ = levelsA μ config _ _
   apply hrec
+  · have hpl : powers c (1 + rest.length) = 1 :: powersFrom (1 * c) c rest.length := by
+      rw [Nat.add_comm, powers, powersFrom]
+    refine ⟨_, _, rfl, by simp [hpl, length_powersFrom], by simp [hpl], fun w hw ↦ ?_⟩
+    simp only [List.length_nil, Nat.zero_add, hpl, List.take_succ_cons, List.take_zero,
+      List.zip_cons_cons, List.zip_nil_right,
+      List.map_cons, List.map_nil, List.mem_singleton] at hw
+    rw [hw]
+    rfl
+  · unfold basisTableA; split <;> simp
   simp only [List.length_nil, Nat.zero_add, Whir.initialFold]
   rw [show 1 + rest.length = rest.length + 1 by omega]
   generalize hs : powers c (rest.length + 1) = scales

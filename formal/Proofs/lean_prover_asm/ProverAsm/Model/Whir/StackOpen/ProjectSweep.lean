@@ -390,6 +390,88 @@ theorem flush_sigmas (P : Projection) (nR : Nat) (hs : P.sigmas.size = rows * nR
   rw [hf]
   exact this
 
+/-! ## A ring's step -/
+
+/-- Ring `k` before its step at block `h`: past the blocks below `h`, its pending fold, if any,
+block `h`'s. -/
+def RingPre (P : Projection) (k h : Nat) : Prop :=
+  RingI T words P k h ∧ (P.folds.getD k none = none ∨
+    P.folds.getD k none = some (rowFold (ringAt' T k).fold (blk T words h)))
+
+theorem ringAt_zero (block : Array K) (h : Nat) (P : Projection) (cols : Option (Array K))
+    (ring : Ring) (k : Nat) (h0 : ring.eHi.getD (P.start + h) 0 = 0) :
+    (Projection.ringAt block h (P, cols) (ring, k)).1 = P := by
+  unfold Projection.ringAt; simp [h0]
+
+theorem ringAt_some (block : Array K) (h : Nat) (P : Projection) (cols : Option (Array K))
+    (ring : Ring) (k : Nat) (h0 : ring.eHi.getD (P.start + h) 0 ≠ 0) (f : Array E)
+    (hf : P.folds.getD k none = some f) :
+    (Projection.ringAt block h (P, cols) (ring, k)).1 =
+      { P with masses := P.masses.modify k (· + ring.eHi.getD (P.start + h) 0) } := by
+  unfold Projection.ringAt
+  have hf' : ({ P with masses := P.masses.modify k (· + ring.eHi.getD (P.start + h) 0) } :
+      Projection).folds.getD k none = some f := hf
+  simp only [h0, beq_iff_eq, ↓reduceIte]
+  rw [hf']
+
+theorem ringAt_none (block : Array K) (h : Nat) (P : Projection) (cols : Option (Array K))
+    (ring : Ring) (k : Nat) (h0 : ring.eHi.getD (P.start + h) 0 ≠ 0)
+    (hf : P.folds.getD k none = none) :
+    (Projection.ringAt block h (P, cols) (ring, k)).1 =
+      { P with masses := P.masses.modify k (· + ring.eHi.getD (P.start + h) 0),
+               folds := P.folds.set! k (some (rowFold ring.fold (cols.getD block))) } := by
+  unfold Projection.ringAt
+  have hf' : ({ P with masses := P.masses.modify k (· + ring.eHi.getD (P.start + h) 0) } :
+      Projection).folds.getD k none = none := hf
+  simp only [h0, beq_iff_eq, ↓reduceIte]
+  rw [hf']
+
+/-- **A ring's step** takes it past block `h`. -/
+theorem ringAt_self (h : Nat) (block : Array K) (hblock : block = blk T words h) (P : Projection)
+    (cols : Option (Array K)) (hcols : cols.getD block = block) (k : Nat) (hk : k < P.folds.size)
+    (hm : k < P.masses.size) (hpre : RingPre T words P k h) :
+    RingI T words (Projection.ringAt block h (P, cols) (ringAt' T k, k)).1 k (h + 1) := by
+  obtain ⟨hI, hfold⟩ := hpre
+  set e := (ringAt' T k).eHi.getD (P.start + h) 0 with he
+  by_cases h0 : e = 0
+  · rw [ringAt_zero _ _ _ _ _ _ h0]
+    refine ⟨fun r hr ↦ ?_, hI.mass, ?_⟩
+    · rw [hI.sum r hr, Finset.sum_range_succ, ← he, h0, zero_mul, add_zero]
+    · rcases hfold with hn | hs
+      · exact Or.inl hn
+      · exact Or.inr ⟨by omega, by rw [hs, Nat.add_sub_cancel]⟩
+  cases hf : P.folds.getD k none with
+  | some f =>
+    have hfe : f = rowFold (ringAt' T k).fold (blk T words h) := by
+      rcases hfold with hn | hs
+      · rw [hf] at hn; cases hn
+      · rw [hf] at hs; exact Option.some.inj hs
+    rw [ringAt_some _ _ _ _ _ _ h0 f hf]
+    refine ⟨fun r hr ↦ ?_, fun hn ↦ absurd (hf.symm.trans hn) (by simp), Or.inr ⟨by omega, by
+      rw [Nat.add_sub_cancel, ← hfe]; exact hf⟩⟩
+    have := hI.sum r hr
+    rw [pend, hf] at this
+    show P.sigmas.getD (k * rows + r) 0 + pend { P with masses := P.masses.modify k (· + e) } k r = _
+    rw [pend, show ({ P with masses := P.masses.modify k (· + e) } : Projection).folds = P.folds from rfl,
+      hf]
+    simp only
+    rw [getD_modify', ite_eq_left ⟨rfl, hm⟩, Finset.sum_range_succ, ← this, ← he, hfe]
+    ring
+  | none =>
+    have hm0 := hI.mass hf
+    rw [ringAt_none _ _ _ _ _ _ h0 hf, hcols, hblock]
+    have hset : (P.folds.set! k (some (rowFold (ringAt' T k).fold (blk T words h)))).getD k none =
+        some (rowFold (ringAt' T k).fold (blk T words h)) := by
+      rw [Array.set!, getD_setIfInBounds', ite_eq_left ⟨rfl, hk⟩]
+    refine ⟨fun r hr ↦ ?_, fun hn ↦ absurd (hset.symm.trans hn) (by simp), Or.inr ⟨by omega, by
+      rw [Nat.add_sub_cancel]; exact hset⟩⟩
+    have := hI.sum r hr
+    rw [pend, hf, add_zero] at this
+    rw [pend]
+    simp only
+    rw [hset, getD_modify', ite_eq_left ⟨rfl, hm⟩, hm0, zero_add, Finset.sum_range_succ, ← this, ← he]
+    simp only [mul_comm]
+
 end Sweep
 
 end ProverAsm.Model.Whir.StackOpen
