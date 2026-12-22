@@ -263,19 +263,23 @@ abbrev bk : BitVec 64 := 0x220000
 abbrev rspBL : BitVec 64 := 0x110008
 abbrev resBL : BitVec 64 := 0x230000
 abbrev slotBL : BitVec 64 := 0x231000
+abbrev pl : BitVec 64 := 0x214000
 
 /-- The frame's words below the layout: the program's length `1` at `112`, the execution's address at `192`. -/
 def fr1Ws : List Nat :=
   List.replicate 14 0 ++ [1] ++ List.replicate 9 0 ++ [ex.toNat] ++ List.replicate 279 0
 
-/-- The layout's 26 words: three empty `Vec<Block>`s and an empty `Vec<Option<Placement>>` (the dangling `8`),
+/-- The layout's 26 words: three empty `Vec<Block>`s, a `Vec<Option<Placement>>` of `N_COLUMNS = 210` at `pl`,
 then `mu`, `n_lanes`, the `taus` and the `rows`, all `0`. -/
-def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 0, 8, 0] ++ List.replicate 14 0
+def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210] ++ List.replicate 14 0
 
 /-- The execution's 37 words: no page (the dangling `8`), the memory's length `1`; no unconstrained read (the
 dangling `4`); six empty tables of rows; one bytecode count at `bc`; `counts`, `cycles`, `mem_used` `0`. -/
 def execWs : List Nat :=
   [0, 8, 0, 1, 0, 4, 0] ++ (List.replicate 6 [0, 8, 0, 0]).flatten ++ [1, bc.toNat, 1, 0, 0, 0]
+
+/-- The placements' words: `Some` (tag `1`), `variable_count` `3`, `index` `0` and `8`; then `None` (tag `0`). -/
+def plWs : List Nat := [1, 3, 0, 0, 0, 0, 1, 3, 8, 0, 0, 0] ++ List.replicate (3 * 206) 0
 
 /-- The program: one instruction at `ins`. -/
 def pgWs : List Nat := [1, ins.toNat, 1]
@@ -304,7 +308,9 @@ def baseEnts : List Ent := [
   -- `block_lanes_into`'s stack, result and slot.
   (rspBL, 8, z 8), (resBL, 24, z 24), (slotBL, 8, w 0), (slotBL + 8#64, 16, z 16),
   -- `g_pow`'s `TABLES`, not built (its `Once` state `3`); its initializer's vtable's `call_mut` slot.
-  (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8)]
+  (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8),
+  -- The layout's placements: two blocks of `2^3` words at `0` and `8`, then `208` times `None`.
+  (pl, 5040, plWs.flatMap w)]
 
 /-- The tables' vtables, each `56` zero bytes: every slot holds `0`, every function's label. -/
 def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56, z 56)
@@ -358,6 +364,7 @@ theorem h_slot : HoldsAt dmB slotBL (w 0) := holdB 30 (by decide)
 theorem h_slot2 : HoldsAt dmB (slotBL + 8#64) (z 16) := holdB 31 (by decide)
 theorem h_gpt : HoldsAt dmB 0x7000 (z 48 ++ [3, 0, 0, 0] ++ z 4) := holdB 32 (by decide)
 theorem h_gpi : HoldsAt dmB (0x93000 + 32#64) (z 8) := holdB 33 (by decide)
+theorem h_pl : HoldsAt dmB pl (plWs.flatMap w) := holdB 34 (by decide)
 
 theorem tvHold (j : Nat) (hj : j < 5) : HoldsAt dmB (BitVec.ofNat 64 (0x91000 + 0x40 * j)) (z 56) :=
   holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
@@ -577,17 +584,30 @@ theorem tableVtablesAtB : TableVtablesAt dmB := by
 
 /-! ## The build's arguments -/
 
-/-- The layout: no block, no placement, every height and row count `0`. -/
+/-- The placements: columns `0` and `2` on blocks of `2^3` words at `0` and `8` of the stack, the other `208` of the
+`N_COLUMNS` none. -/
+def pls : List (Option LeanVM.Protocol.Verifier.Placement) :=
+  [some ⟨3, 0⟩, none, some ⟨3, 8⟩, none] ++ List.replicate 206 none
+
+theorem nColumns_210 : ProverAsm.Model.Layout.Verifier.nColumnsRs = 210 := by decide
+
+/-- Placement `i`'s words: its tag, and a `Some`'s `variable_count` and `index`. -/
+theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
+    (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
+    (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
+  heavy_decide
+
+/-- The layout: no block, the placements `pls`, every height and row count `0`. -/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
-  ⟨[], [], [], [], ⟨0, 0⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
+  ⟨[], [], [], pls, ⟨0, 0⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
 
 /-- The empty trace. -/
 def trace0 : ProverAsm.Model.Witness.Tables.Trace := ⟨#[], #[], #[], #[], #[], #[]⟩
 
 /-- The input regions: the program and its instruction, the execution, the bytecode counts, the steps, and the
-layout in the frame. -/
+layout in the frame and its placements. -/
 def inRegs : List (BitVec 64 × Nat) :=
-  [(pg, 24), (ins, 48), (ex, 296), (bc, 8), (bk, 24), (rsp + 2432#64, 208)]
+  [(pg, 24), (ins, 48), (ex, 296), (bc, 8), (bk, 24), (rsp + 2432#64, 208), (pl, 5040)]
 
 /-- The arguments. -/
 def argsB : BuildArgs where
@@ -625,7 +645,8 @@ theorem blocks_sB : proveBuildLoc.blocks sB = bk := rfl
 /-- The arguments hold in a memory holding the input regions' bytes. -/
 theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsAt d ins (z 48))
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
-    (hly : HoldsAt d (rsp + 2432#64) (layWs.flatMap w)) : argsB.At proveBuildLoc sB d := by
+    (hly : HoldsAt d (rsp + 2432#64) (layWs.flatMap w)) (hpl : HoldsAt d pl (plWs.flatMap w)) :
+    argsB.At proveBuildLoc sB d := by
   rw [BuildArgs.At, exec_sB]
   refine ⟨⟨⟨usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
       vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide),
@@ -666,10 +687,34 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
         fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
       ⟨8, vecEmpty hly 6 (by decide) (by decide) (by decide) (by decide) (by decide),
         fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-      ⟨8, vecEmpty hly 9 (by decide) (by decide) (by decide) (by decide) (by decide),
-        fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+      ⟨pl, ⟨210, usz_ws hly 9 _ (by decide) (by decide) (by decide) (by decide),
+          usz_ws hly 10 _ (by decide) (by decide) (by decide) (by decide),
+          usz_ws hly 11 _ (by decide) (by decide)
+            (by decide) (by decide),
+          by decide, by decide, by decide, by decide⟩,
+        fun i hi ↦ ?_⟩,
       usz_ws hly 12 _ (by decide) (by decide) (by decide) (by decide),
       usz_ws hly 13 _ (by decide) (by decide) (by decide) (by decide), fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    · have hi' : i < 210 := hi
+      have hb : ∀ j, off (off pl (24 * i)) (8 * j) = pl + BitVec.ofNat 64 (8 * (3 * i + j)) := fun j ↦ by
+        rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * i + 8 * j = 8 * (3 * i + j) by omega]
+      have hw := plWs_ok i hi'
+      have hl : 3 * i + 2 < plWs.length := by simp [plWs]; omega
+      have u : ∀ j < 3, UsizeAt d (off (off pl (24 * i)) (8 * j)) plWs[3 * i + j]! := fun j hj ↦
+        usz_ws hpl (3 * i + j) _ (by omega) (hb j) (getElem!_pos plWs _ (by omega)).symm
+          (by have := (plWs_ok i hi' j hj).2.2.2; omega)
+      show OptPlacementAt d (off pl (24 * i)) (pls[i]'hi)
+      rw [← getElem!_pos pls i hi]
+      cases hp : pls[i]! with
+      | none =>
+        have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this
+        simpa [OptPlacementAt] using this
+      | some p =>
+        simp only [OptPlacementAt]
+        refine ⟨?_, ?_, ?_⟩
+        · have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this; simpa using this
+        · have := u 1 (by decide); rw [(hw 1 (by decide)).2.1 rfl p hp] at this; simpa using this
+        · have := u 2 (by decide); rw [(hw 2 (by decide)).2.2.1 rfl p hp] at this; simpa using this
     · rw [show argsB.layout.taus[i] = 0 by interval_cases i <;> rfl]
       refine usz_ws hly (14 + i) 0 (by simp [layWs]; omega) ?_ (by interval_cases i <;> rfl) (by decide)
       show off (off (rsp + BitVec.ofNat 64 2432) 112) (8 * i) = _
@@ -806,16 +851,17 @@ theorem build_pre :
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
   refine ⟨rfl, by decide, frameB, rtPreB sB 8 rfl stackB (gotOffStackB sB 8 (by decide) (by decide)), poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,
-    at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay,
+    at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay h_pl,
     fun d hd ↦ at_of d (agreeB hd h_pg 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_ins 48 (List.length_replicate ..) (by decide))
       (agreeB hd h_ex 296 (by rw [length_ws]; decide) (by decide))
       (agreeB hd h_bc 8 (List.length_replicate ..) (by decide))
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
-      (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide)),
+      (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide))
+      (agreeB hd h_pl 5040 (by rw [length_ws]; rfl) (by decide)),
     inputsB, ?_, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
-    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB⟩
+    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl⟩
   all_goals try rw [traceBlocksB]
   all_goals try rw [ht]
   all_goals try rw [buildReads]

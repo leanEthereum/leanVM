@@ -373,7 +373,9 @@ round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the
 stack and apart from the frame, `buildReads`, the blocks and the vtables; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
-the counter none of the runtime's or the pool's (`RodataSafe`, the vtables among them). -/
+the counter none of the runtime's or the pool's (`RodataSafe`, the vtables among them); the layout has a placement
+for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
+(`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -405,7 +407,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
-    PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
+    PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
