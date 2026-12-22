@@ -125,6 +125,24 @@ def cntS : SState := init [216, 4] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
 /-- Whether `S` holds each of `rs` as its atom. -/
 def keepsAll (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 
+/-- A leaf at a panic block, RSP at the frame's offset `8`. -/
+def panicLeaf (lf : Leaf) : Bool :=
+  (panics.any fun j ↦ lf.stop == .at j) && lf.S.reg .rsp == some (.ptr 0 8)
+
+/-- A stop that is not a call. -/
+def nonCall : Stop → Bool
+  | .call _ _ => false
+  | .callAt _ _ => false
+  | _ => true
+
+/-- Whether `S`'s writes are all in the frame, below its offset `b`. -/
+def memBelow (S : SState) (b : Nat) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ b)
+
+/-- A leaf's standard facts: RSP at the frame's offset `8`, its writes in the frame below `b`, the
+registers `rs` kept. -/
+def LeafOk (S : SState) (b : Nat) (rs : List Reg64) : Bool :=
+  S.reg .rsp == some (.ptr 0 8) && memBelow S b && keepsAll S rs
+
 end
 
 end ProverX64V3Clmul.Pool.Fixups

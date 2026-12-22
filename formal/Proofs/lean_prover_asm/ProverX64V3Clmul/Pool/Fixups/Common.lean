@@ -272,17 +272,68 @@ theorem MemAt.get_reads [Kraken.Labels] {m : MachineData} {F : FixupsLayout} {D 
 
 /-- The leaf's RSP: the frame's offset `8`. -/
 theorem leaf_rsp [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
-    {ro : List Nat} {S : SState} (hm : Match (fenv m st rs ro) S st')
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hm : Match (fenv m st rs ro vars ret) S st')
     (h : S.reg .rsp = some (.ptr 0 8)) : rspOf st' = stackBelow m 200 := by
   rw [rspOf, hm.regs .rsp _ h, stackBelow_200]
   rfl
 
 /-- The frame stays mapped. -/
 theorem leaf_frame [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
-    {ro : List Nat} {S : SState} (hm : Match (fenv m st rs ro) S st')
-    (hwf : (fenv m st rs ro).WFRo) (hf : Mapped st.dmem (stackBelow m 208) 216) :
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hm : Match (fenv m st rs ro vars ret) S st')
+    (hwf : (fenv m st rs ro vars ret).WFRo) (hf : Mapped st.dmem (stackBelow m 208) 216) :
     Mapped st'.dmem (stackBelow m 208) 216 :=
   fun i hi ↦ hm.kept_ro hwf _ (hf i hi)
+
+/-- **A leaf writes only the frame below `b`**: memory outside the frame and the frame from `b` on
+are as before. -/
+theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
+    (hnf : NoWrap (stackBelow m 208) 216) {b : Nat} (hb216 : b ≤ 216) (hb : memBelow S b = true) :
+    (∀ p, ¬ InFrame m p → st'.dmem.get? p = st.dmem.get? p) ∧
+      (∀ i, b ≤ i → i < 216 → st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
+        st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) := by
+  have hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ b := fun w hw ↦ by
+    have := List.all_eq_true.mp hb w hw
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
+    exact this
+  have hr0 : ∀ (bb : BitVec 64) sz, (fenv m st rs ro vars ret).regions[0]? = some (bb, sz) →
+      bb = stackBelow m 208 ∧ sz = 216 := fun bb sz h ↦ by
+    simp only [Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+    exact ⟨h.1.symm, h.2.symm⟩
+  unfold NoWrap at hnf
+  refine ⟨fun p hp ↦ hm.get?_mem0_ro hwf fun ⟨w, hwm, bb, sz, hbs, h1, h2⟩ ↦ hp ?_,
+    fun i hi1 hi2 ↦ hm.get?_mem0_ro hwf fun ⟨w, hwm, bb, sz, hbs, h1, h2⟩ ↦ ?_⟩
+  · obtain ⟨hwr, hwb⟩ := hw w hwm
+    rw [hwr] at hbs
+    obtain ⟨rfl, rfl⟩ := hr0 _ _ hbs
+    unfold InFrame
+    rw [inRange_iff hnf]
+    omega
+  · obtain ⟨hwr, hwb⟩ := hw w hwm
+    rw [hwr] at hbs
+    obtain ⟨rfl, rfl⟩ := hr0 _ _ hbs
+    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
+    omega
+
+/-- **A leaf's standard facts** (`LeafOk`). -/
+theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
+    (hnf : NoWrap (stackBelow m 208) 216) (hf : Mapped st.dmem (stackBelow m 208) 216)
+    {b : Nat} (hb216 : b ≤ 216) {keep : List Reg64} (hok : LeafOk S b keep = true) :
+    rspOf st' = stackBelow m 200 ∧ Mapped st'.dmem (stackBelow m 208) 216 ∧
+      (∀ p, ¬ InFrame m p → st'.dmem.get? p = st.dmem.get? p) ∧
+      (∀ i, b ≤ i → i < 216 → st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
+        st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) ∧
+      (∀ r ∈ keep, reg st' r = reg st r) ∧ st'.df = st.df := by
+  simp only [LeafOk, Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨hrsp, hb⟩, hk⟩ := hok
+  obtain ⟨h1, h2⟩ := frame_keep hwf hm hnf hb216 hb
+  exact ⟨leaf_rsp hm hrsp, leaf_frame hm hwf hf, h1, h2,
+    fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk hr, hm.df⟩
 
 end
 

@@ -55,6 +55,39 @@ theorem panic_spec (hp : Placed code k) {i : Nat} (hi : i ∈ panics) {m : Machi
   · exact panic_of hp wP345 (by simp [ProverAsm.Runtime.stopEntries]) hpc hrsp hf hnf
   · exact panic_of hp wP349 (by simp [ProverAsm.Runtime.stopEntries]) hpc hrsp hf hnf
 
+/-- **A walk whose leaves are panics or good**: from a machine state the walk's start describes,
+the machine reaches `R` when it does from each good leaf (a stop reaches `R`). -/
+theorem walk_good (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
+    {good : Leaf → Bool} (hw : run code (jumpTable code) cuts i S = some lv)
+    (hshape : lv.all (fun lf ↦ panicLeaf lf || (good lf && nonCall lf.stop)) = true)
+    {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} (hwf : (fenv m st rs ro vars ret).WFRo) {pc : Int64}
+    (hpc : pc = Host.addrOf (k + i)) (hm : Match (fenv m st rs ro vars ret) S st)
+    (hf : Mapped st.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
+    {R : MachineState → Prop} (hR : ∀ s, AtStop s → R s)
+    (cont : ∀ lf ∈ lv, good lf = true → ∀ st', lf.Holds (fenv m st rs ro vars ret) k st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R ⟨st, pc⟩ := by
+  have hlf : ∀ lf ∈ lv, panicLeaf lf = true ∨ (good lf = true ∧ nonCall lf.stop = true) :=
+    fun lf h ↦ by
+      have := List.all_eq_true.mp hshape lf h
+      simpa [Bool.or_eq_true, Bool.and_eq_true] using this
+  refine walk_cases hp hw hwf (fun lf h ↦ ?_) hpc hm fun lf h st' hh ↦ ?_
+  · rcases hlf lf h with hpl | ⟨-, hnc⟩
+    · simp only [panicLeaf, Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at hpl
+      obtain ⟨⟨j, -, hj⟩, -⟩ := hpl
+      rw [hj]
+      trivial
+    · cases hs : lf.stop <;> rw [hs] at hnc <;> simp_all [nonCall, Stop.RetOk]
+  · rcases hlf lf h with hpl | ⟨hg, -⟩
+    · simp only [panicLeaf, Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at hpl
+      obtain ⟨⟨j, hj, hjs⟩, hrsp⟩ := hpl
+      obtain ⟨hm', -, hpc'⟩ := hh
+      rw [hjs] at hpc'
+      exact (panic_spec hp hj hpc' (leaf_rsp hm' hrsp) (leaf_frame hm' hwf hf) hnf).mono
+        fun s h ↦ hR s h
+    · exact cont lf h hg st' hh
+
 end
 
 end ProverX64V3Clmul.Pool.Fixups

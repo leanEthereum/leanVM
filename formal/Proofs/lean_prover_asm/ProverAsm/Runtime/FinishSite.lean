@@ -312,8 +312,8 @@ def FixupsLayout.J [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : F
 /-- The fixups' invariant: the environment in place; each segment's output holding a segment's
 fixups and overlay of which `fx k` is each fixup's count's address and delta (`SegFixupsAt`), the
 bytes the trampoline reads for it among `F.Reads`; the segments' words mapped and apart from what
-the trampoline reads; the outputs mapped; the jump table in place; the job's bytes in the lower half
-of the address space (a user address), so that none of its words wraps around. -/
+the trampoline reads; the outputs mapped and below `2 ^ 63`; the jump table in place; the job's bytes
+in the lower half of the address space (a user address), so that none of its words wraps around. -/
 structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
     (d : DataMem) : Prop where
   env : FinishFixupsEnvAt F d
@@ -323,6 +323,7 @@ structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : 
   mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
   outs : Mapped d F.base (584 * F.L)
+  outLow : F.base.toNat + 584 * F.L < 2 ^ 63
   jt : ∀ i < 6, JTEntryAt d i
   low : ∀ p, F.J fx p → p.toNat < 2 ^ 63
 
@@ -345,7 +346,7 @@ theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (
         obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
         exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
       fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart,
-      fun i hi ↦ hk _ (h.outs i hi),
+      fun i hi ↦ hk _ (h.outs i hi), h.outLow,
       fun i hi ↦ by
         obtain ⟨v, hv, he⟩ := h.jt i hi
         refine ⟨v, hv.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
