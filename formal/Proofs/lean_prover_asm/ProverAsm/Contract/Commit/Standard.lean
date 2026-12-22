@@ -6,7 +6,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 # What `StandardPre` gives of `FROBENIUS`
 
 `standard` calls `F64::inv`, which reads `gf2_64::FROBENIUS`. `StandardPre` (`Statement/Commit/X64.lean`) states
-it through `standardTables`, which holds `frobeniusTables`: the table's bytes at its Kraken.label! off the stack
+it through `standardTables`, which holds `frobeniusTables`: the table's bytes at its label off the stack
 (`TablesAt`), and the table among the regions apart from the result, none of the runtime's (`Regions`).
 `StandardPre.frob` reads these four facts off it, the shape `standard`'s proof takes `FROBENIUS` in at its entry
 (`FrobEntry`, which states the bytes as `FrobeniusAt`, the words of `frobenius_table(6, 12, 24)`; `frobeniusBytes`
