@@ -12,6 +12,7 @@ public import LeanVM.Guest.Hints
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop5
 import LeanVM.Guest.B1.Digest.ValidPops
+import LeanVM.Guest.B1.Main.RawAt
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.MutePops
@@ -123,9 +124,6 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
 
 /-! ## Against the honest pushes -/
 
-theorem gen_pow_hintsCount (n : ℕ) : gen ^ n = Hints.count n := by
-  rw [Hints.count, LeanVM.Protocol.Verifier.gpow]
-
 /-- **The raw leanPCS statements' entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
 theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
     ∀ (raws : List (LeanPcs.Statement × List (Bytes × Proof))) (slots : List ℕ) (j : ℕ),
@@ -145,7 +143,7 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
       (fun i hi => ?_) fun i hi => ?_)
     · show SameStreams (("pcs_raw_index", [gen ^ slot j]) :: pp j)
         (("pcs_raw_index", [Hints.count s0]) :: Hints.pcsStatementHints r.2)
-      rw [e0, gen_pow_hintsCount]
+      rw [e0, gen_pow_count']
       exact (SameStreams.refl [_]).append p0
     · have := hs (i + 1) (by simpa using hi)
       rwa [List.getD_cons_succ, ← Nat.add_assoc, Nat.add_right_comm] at this

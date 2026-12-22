@@ -198,19 +198,6 @@ theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {W : ListFns} (hW : W ∈
 
 /-! ## The children's loop -/
 
-theorem loopChain_le (g : FnId) (K : ℕ → ℕ) : ∀ t c, loopChainB fs g K t c ≤
-    (t + 1) * fs g + fs (tailKey g) + ∑ i ∈ Finset.range (t + 1), K (c + i)
-  | 0, c => by simp [loopChainB]
-  | t + 1, c => by
-    have ih := loopChain_le g K t (c + 1)
-    rw [loopChainB, Finset.sum_range_succ']
-    have e : ∑ i ∈ Finset.range (t + 1), K (c + 1 + i) = ∑ i ∈ Finset.range (t + 1), K (c + (i + 1)) :=
-      Finset.sum_congr rfl fun i _ => by rw [Nat.add_right_comm, Nat.add_assoc]
-    rw [e] at ih
-    have e2 : (t + 1 + 1) * fs g = fs g + (t + 1) * fs g := by ring
-    simp only [Nat.add_zero]
-    omega
-
 theorem sum_range_getD : ∀ l : List ℕ, ∑ i ∈ Finset.range l.length, l.getD i 0 = l.sum
   | [] => rfl
   | a :: l => by

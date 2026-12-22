@@ -123,7 +123,7 @@ theorem mainGoalClPR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ 
   have hr := mf_reads fs fp iv s w hM (i := 3) (by omega)
   rw [e] at hr
   rw [hq]
-  exact cl_pops_honest listFns3_mem (fun c _ => pCells_length c) (declared_lt s w hL).2.2
+  exact cl_pops_honest listFns3_mem (fun c _ => pcsStatementCells_length c) (declared_lt s w hL).2.2
     (readsAt_append.mp hr).1 hv hT.1
 
 /-- `MainSegs.cx` for `q.px` the leanXMSS list's pushes. -/
