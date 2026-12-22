@@ -55,6 +55,51 @@ theorem MemRel.image_word {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) (i : N
     have : rm.used ≤ i := by unfold page pageLog at *; omega
     rw [Exec.Mem.peek_eq, (h.above i (h.used ▸ this)).1]; rfl
 
+/-- `mapM` in `Except` keeps the length. -/
+theorem mapM_length {ε α β : Type} {f : α → Except ε β} :
+    ∀ {l : List α} {r : List β}, l.mapM f = .ok r → r.length = l.length
+  | [], r, h => by cases h; rfl
+  | a :: l, r, h => by
+    rw [List.mapM_cons] at h
+    simp only [bind, Except.bind] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i rs hrs
+        cases h
+        simp [mapM_length hrs]
+
+/-- The statement's tabulated program has its instructions. -/
+theorem Ctx.of_size {prog : LeanIsaProgram} {adv : Exec.Advice} {C : Exec.Ctx}
+    (h : Exec.Ctx.of prog adv = .ok C) : C.ops.size = 2 ^ prog.logSize := by
+  unfold Exec.Ctx.of at h
+  simp only [bind, Except.bind] at h
+  split at h
+  · cases h
+  · rename_i ops hops
+    cases h
+    simp [mapM_length hops]
+
+/-- Streams of distinct names are not given twice. -/
+theorem givenTwice_eq_false {α : Type} {w : List (String × α)} (h : (w.map (·.1)).Nodup) :
+    givenTwice w = false := by
+  unfold givenTwice
+  rw [List.any_eq_false]
+  intro i hi
+  rw [List.mem_range] at hi
+  rw [List.getElem?_eq_getElem hi]
+  dsimp only
+  rw [Bool.not_eq_true, List.any_eq_false]
+  intro x hx hxe
+  have hxe : x.1 = w[i].1 := by simpa using hxe
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hx
+  rw [List.length_take] at hj
+  rw [List.getElem_take] at hxe
+  have := (List.Nodup.getElem_inj_iff h (i := j) (j := i) (hi := by simp; omega)
+    (hj := by simp; omega)).1 (by simpa using hxe)
+  omega
+
 /-- The step limits agree. -/
 theorem maxSteps_eq : Exec.maxSteps = maxSteps := rfl
 
@@ -78,7 +123,7 @@ theorem sim_mapError {bad : α → Prop} {R : α → β → Prop} {re : Except �
     obtain ⟨x, rfl, hx⟩ := h
     exact ⟨x, rfl, hx⟩
 
-theorem sim_bind_bad {bad : α → Prop} {bad' : γ → Prop} {R : α → β → Prop} {S : γ → δ → Prop}
+theorem sim_bind_out {bad : α → Prop} {bad' : γ → Prop} {R : α → β → Prop} {S : γ → δ → Prop}
     {re : Except ε α} {se : Except ε' β} {f : α → Except ε γ} {g : β → Except ε' δ}
     (h : Sim bad R re se) (hf : ∀ a b, R a b → Sim bad' S (f a) (g b))
     (hb : ∀ a, bad a → ∀ c, f a = .ok c → bad' c) : Sim bad' S (re >>= f) (se >>= g) := by
@@ -180,9 +225,9 @@ theorem executeOnce_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : Pu
       x.cycles = e.stepCount ∧ x.mem.len = 2 ^ e.logMemorySize ∧
       ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
     ?_ (fun _ _ h ↦ h) (fun _ h ↦ h)
-  refine sim_bind_bad (sim_mapError (put_rel h0 0 pi.word0)) ?_ (fun _ h ↦ h.elim)
+  refine sim_bind_out (sim_mapError (put_rel h0 0 pi.word0)) ?_ (fun _ h ↦ h.elim)
   rintro rm1 sm1 ⟨h1, hg1⟩
-  refine sim_bind_bad (sim_mapError (put_rel h1 1 pi.word1)) ?_ (fun _ h ↦ h.elim)
+  refine sim_bind_out (sim_mapError (put_rel h1 1 pi.word1)) ?_ (fun _ h ↦ h.elim)
   rintro rm2 sm2 ⟨h2, hg2⟩
   have hInv : LawfulGPowTable.Inv rm2.g := by
     rw [hg2, hg1, Mem.g_ensure]; exact LawfulGPowTable.inv_new hN
@@ -192,7 +237,7 @@ theorem executeOnce_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : Pu
       ⟨sm2, Exec.Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩ :=
     ⟨⟨h2, hdl, rfl, rfl, rfl, rfl, hstr, show 0 < maxCells from Nat.two_pow_pos 28,
       show adv.mainFrame ≤ maxCells by omega⟩, hInv⟩
-  refine sim_bind_bad (walk_sim hg A hP hsz hpos Exec.maxSteps hst (by rw [Nat.zero_add, maxSteps_eq])) ?_ ?_
+  refine sim_bind_out (walk_sim hg A hP hsz hpos Exec.maxSteps hst (by rw [Nat.zero_add, maxSteps_eq])) ?_ ?_
   · rintro ⟨b, m, r, ks⟩ sf hrel
     refine sim_ok_of rfl rfl ⟨hrel.1.mem.reads, hrel.1.steps, ?_, fun i ↦ ?_⟩
     · show m.used.nextPowerOfTwo = 2 ^ Nat.log2 sf.mem.used.nextPowerOfTwo
@@ -202,6 +247,23 @@ theorem executeOnce_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : Pu
   · rintro ⟨b, m, r, ks⟩ hb c hc
     cases hc
     exact hb
+
+/-- **`execute_once` computes `Exec.execute`**, on a program of fewer than `2^30` instructions
+whose witness streams have distinct names. -/
+theorem executeOnce_eq' (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : PublicInput}
+    (hlog : prog.logSize < 30) {adv : Exec.Advice} {C : Exec.Ctx}
+    (hC : Exec.Ctx.of prog adv = .ok C) {names : Array String} {plan : Plan}
+    (hP : PlanRel names plan C) (hstr : StreamRel names C plan.streams ∅)
+    (hmf : plan.mainFrame = adv.mainFrame) {witness : List (String × List (List E))}
+    (hw : (witness.map (·.1)).Nodup) :
+    Outcome (fun x e ↦ x.unconstrainedReads = #[] ∧ x.cycles = e.stepCount ∧
+        x.mem.len = 2 ^ e.logMemorySize ∧ ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
+      (fun x ↦ x.unconstrainedReads ≠ #[])
+      (executeOnce T plan witness (pi.word0, pi.word1)) (Exec.execute prog pi adv) := by
+  have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Ctx.of_size hC)
+  exact executeOnce_eq hg A hC hP hstr hmf
+    (by rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega))
+    (by rw [hs]; exact Nat.two_pow_pos _) (givenTwice_eq_false hw)
 
 end
 

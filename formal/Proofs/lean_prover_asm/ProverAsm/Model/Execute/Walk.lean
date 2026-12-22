@@ -33,10 +33,11 @@ structure Arms (T : Type) [GPowTable T] [LawfulGPowTable T] : Prop where
       (Exec.runOp C s op')
   opFrame : ∀ {plan : Plan} {ks : Array KeccakState} {m : Mem T} {r : Run} {op : Op} {m' : Mem T}
     {r' : Run} {ks' : Array KeccakState}, runOp plan ks m r op = .ok (m', r', ks') →
-    r'.steps = r.steps ∧ ∃ l, m'.unwrittenReads = m.unwrittenReads ++ l
+    r'.steps = r.steps ∧ r'.nextFree = r.nextFree ∧ ∃ l, m'.unwrittenReads = m.unwrittenReads ++ l
   hintFrame : ∀ {m : Mem T} {r : Run} {h : RHint} {sid : Nat} {m' : Mem T} {r' : Run},
     runHint m r h sid = .ok (m', r') →
-    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ m'.unwrittenReads = m.unwrittenReads
+    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ r.nextFree ≤ r'.nextFree ∧
+      m'.unwrittenReads = m.unwrittenReads
 
 section SimHelpers
 
@@ -86,17 +87,18 @@ theorem hintsFold_sim (hg : GInj) (hn : names.toList.Nodup) :
 /-- The hints' fold keeps the registers and the unwritten reads. -/
 theorem hintsFold_frame (A : Arms T) : ∀ {hs : List (RHint × Nat)} {m : Mem T} {r : Run}
     {m' : Mem T} {r' : Run}, hs.foldlM hintStep (m, r) = .ok (m', r') →
-    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ m'.unwrittenReads = m.unwrittenReads
-  | [], m, r, m', r', h => by cases h; exact ⟨rfl, rfl, rfl, rfl⟩
+    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ r.nextFree ≤ r'.nextFree ∧
+      m'.unwrittenReads = m.unwrittenReads
+  | [], m, r, m', r', h => by cases h; exact ⟨rfl, rfl, rfl, le_rfl, rfl⟩
   | x :: xs, m, r, m', r', h => by
     rw [List.foldlM_cons] at h
     simp only [bind, Except.bind] at h
     split at h
     · cases h
     · rename_i p hp
-      obtain ⟨a1, a2, a3, a4⟩ := A.hintFrame (m' := p.1) (r' := p.2) hp
-      obtain ⟨b1, b2, b3, b4⟩ := hintsFold_frame A (m := p.1) (r := p.2) h
-      exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4⟩
+      obtain ⟨a1, a2, a3, a5, a4⟩ := A.hintFrame (m' := p.1) (r' := p.2) hp
+      obtain ⟨b1, b2, b3, b5, b4⟩ := hintsFold_frame A (m := p.1) (r := p.2) h
+      exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, le_trans a5 b5, b4.trans a4⟩
 
 end Fold
 
@@ -134,7 +136,7 @@ theorem walkStep_sim (hg : GInj) (A : Arms T) (hP : PlanRel names plan C)
     · unfold Exec.step; rw [← hpcs]; simp only [bind, Except.bind, Except.mapError, hs1]
   · rw [hs1] at hF
     obtain ⟨⟨m1, r1⟩, he1, h1⟩ := hF
-    obtain ⟨f1, f2, f3, _⟩ := hintsFold_frame A he1
+    obtain ⟨f1, f2, f3, _, _⟩ := hintsFold_frame A he1
     have hopS : C.ops[r.pc]? = some (C.ops[r.pc]'(hP.size ▸ hpc)) :=
       Array.getElem?_eq_getElem _
     have hopR : plan.prog[r1.pc]! = plan.prog[r.pc] := by
@@ -180,6 +182,27 @@ theorem walkStep_sim (hg : GInj) (A : Arms T) (hP : PlanRel names plan C)
         by dsimp only; rw [← h3.1.steps, hsteps]; show r.steps + 1 = r1.steps + 1; rw [f3],
         h3.1.streams, h3.1.fpLt, h3.1.nextFreeLe⟩, h3.2⟩
 
+/-- A pass of `walk`'s loop never lowers `next_free`. -/
+theorem walkStep_nextFree (A : Arms T) {ks : Array KeccakState} {m : Mem T} {r : Run} {m' : Mem T}
+    {r' : Run} {ks' : Array KeccakState} (h : walkStep plan ks m r = .ok (m', r', ks')) :
+    r.nextFree ≤ r'.nextFree := by
+  unfold walkStep at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · rename_i m1 r1 ks1 hp
+      cases h
+      rw [stepAt_eq] at hp
+      simp only [bind, Except.bind] at hp
+      split at hp
+      · cases hp
+      · rename_i q hq
+        have h1 := (hintsFold_frame A hq).2.2.2.1
+        have h2 := (A.opFrame hp).2.1
+        show r.nextFree ≤ r1.nextFree
+        rw [h2]; exact h1
+
 /-- A pass of `walk`'s loop only extends the unwritten reads. -/
 theorem walkStep_reads (A : Arms T) {ks : Array KeccakState} {m : Mem T} {r : Run} {m' : Mem T}
     {r' : Run} {ks' : Array KeccakState} (h : walkStep plan ks m r = .ok (m', r', ks')) :
@@ -196,8 +219,8 @@ theorem walkStep_reads (A : Arms T) {ks : Array KeccakState} {m : Mem T} {r : Ru
       split at hp
       · cases hp
       · rename_i q hq
-        have := (hintsFold_frame A hq).2.2.2
-        obtain ⟨l, hl⟩ := (A.opFrame hp).2
+        have := (hintsFold_frame A hq).2.2.2.2
+        obtain ⟨l, hl⟩ := (A.opFrame hp).2.2
         exact ⟨l, by rw [hl]; simp [Mem.gGrow, this]⟩
 
 end Step
