@@ -305,6 +305,31 @@ theorem tl_alias (hpre : SortPre rt S σ PairAt 16 21 xs m0) {g : Nat → BitVec
     rw [hb2, h23, h24, h27, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact tl2_eq _ _ _ hc hcn hlb
 
+/-- **The reverse's first step's facts**, from a run over the whole slice that is strictly descending: the ghosts
+`σ2` gives. -/
+theorem rv_init (hpre : SortPre rt S σ PairAt 16 21 xs m0) {E : Env} (e5 : E.vars 5 = reg m0 .rdi)
+    (e4 : E.vars 4 = BitVec.ofNat 64 xs.length) {d : MachineData} (hdf : d.df = false) (hinv : rt.Inv σ d.dmem)
+    (hdesc : Adj (fun a b => Lt b a) xs xs.length) (hv : ElemsAt PairAt 16 d.dmem (reg m0 .rdi) xs) :
+    PRv Lt rt σ xs m0 (gOf σ2 E) d := by
+  have hn := hpre.2.2.2.1
+  have hlb := slice_end hpre
+  have h59 := len59 hpre
+  have hend : endS.eval E = reg m0 .rdi + BitVec.ofNat 64 (16 * xs.length) := ev_endS e5 e4 (by omega)
+  refine ⟨hdf, hinv, hdesc, 0, by omega, by rw [Nat.mul_zero, revK_zero]; exact hv, rfl, hend, ?_, ?_, ?_, ?_, ?_⟩
+  · show BinOp.apply .and .W64 (BitVec.ofNat 64 288230376151711742)
+      (BinOp.apply .shr .W64 (E.vars 4) (BitVec.ofNat 64 1)) = _
+    rw [e4]; exact cnt_eq _ h59
+  · show E.vars 5 = _
+    rw [e5]; exact (BitVec.add_zero _).symm
+  · show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551584) (endS.eval E) = _
+    rw [hend, ev_add', BitVec.add_comm, add_neg_lit _ (c := 32) (by decide) (by omega)]
+    congr 2; omega
+  · show BinOp.apply .add .W64 (E.vars 5) (BitVec.ofNat 64 16) = _
+    rw [ev_add', e5]
+  · show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (endS.eval E) = _
+    rw [hend, ev_add', BitVec.add_comm, add_neg_lit _ (c := 16) (by decide) (by omega)]
+    congr 2; omega
+
 /-- **A leaf at `rv`.** -/
 theorem to_rv (hpre : SortPre rt S σ PairAt 16 21 xs m0) (hS : R.F ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : AtF R.F k S xs m0 A P g st) (h0A : A.rs[0]? = some (17, R.F + 8)) (hd : A.dirty = [(0, 0, R.F)])
