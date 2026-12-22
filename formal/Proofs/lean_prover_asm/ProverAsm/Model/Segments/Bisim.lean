@@ -16,7 +16,8 @@ the order decides. So this module compares the run with segments with the statem
 only as sets.
 
 - `MemEquiv m m'`, `WalkRel`: the memories hold the same cells, `used`, counts and unwritten reads,
-  their cells' links hold the same cells, and `m'`'s pages and g-power table are good. A merged
+  their links connect the same cells (a link of `m'` is a path of `m`'s, a link of `m` a path of
+  `m'`'s), and `m'`'s pages and g-power table are good. A merged
   dispatch leaves a memory so related to the serial run's (`DispatchSoundRel`, the merge's claim).
 - `StRelG.of_rel`: the relation to the statement's state survives it.
 - `Tracks x σ`: the state `x` is related to the statement's `σ`, or is past an unwritten read with
@@ -40,13 +41,16 @@ variable {T : Type} [GPowTable T] [LawfulGPowTable T]
 /-! ## The relation -/
 
 /-- Two memories the statement cannot tell apart: the same cells, `used`, counts and unwritten
-reads, links to the same cells from each cell, and `m'`'s pages covering `used` and its g-power
-table good. -/
+reads, links that connect the same cells, and `m'`'s pages covering `used` and its g-power table
+good. -/
 structure MemEquiv (m m' : Mem T) : Prop where
   cells : m'.cells = m.cells
   used : m'.used = m.used
   counts : m'.counts = m.counts
-  links : ∀ x y, y ∈ m'.links x ↔ y ∈ m.links x
+  /-- A link of `m'` is a path of `m`'s links. -/
+  linksIn : ∀ x y, y ∈ m'.links x → Relation.TransGen (fun a b ↦ b ∈ m.links a) x y
+  /-- A link of `m` is a path of `m'`'s links. -/
+  linksOut : ∀ x y, y ∈ m.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m'.links a) x y
   reads : m'.unwrittenReads = m.unwrittenReads
   pages : m'.used ≤ m'.pages * Execute.page
   g : LawfulGPowTable.Inv m'.g
@@ -63,13 +67,20 @@ theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
   state c := by rw [he.cells]; exact h.state c
   word c := by rw [he.cells]; exact h.word c
   above := h.above
-  links x y hy := h.links x y ((he.links x y).1 hy)
+  links x y hy := by
+    have ht := he.linksIn x y hy
+    clear hy
+    induction ht with
+    | single hab => exact h.links _ _ hab
+    | tail _ hbc ih =>
+      obtain ⟨hp, hc⟩ := ih
+      exact ⟨hp, (h.links _ _ hbc).2.trans hc⟩
   conn x y k hx hy hv := by
     have hc := h.conn x y k hx hy hv
     clear hy
     induction hc with
     | refl => exact .refl
-    | tail _ hab ih => exact .tail ih ((he.links _ _).2 hab)
+    | tail _ hab ih => exact ih.trans (he.linksOut _ _ hab)
   reads := he.reads.trans h.reads
 
 /-- **The relation to the statement's state survives `WalkRel`.** -/
