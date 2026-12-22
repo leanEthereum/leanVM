@@ -99,6 +99,13 @@ def red1S : SState :=
   initRo [0, 2, 3] [128, 24, 24, 24, 56] [(.rsp, .ptr 1 0)] [] []
     [(acc1S, 0, 0), (.reg .rax, 2, 0), (grp1S, 3, 0), (.load 1 16 8, 4, 0)]
 
+/-- The stack's 512 bytes at RSP, read-only: `b127`, `b131`, `b134`. -/
+def stkS : SState := initRo [0] [512] [(.rsp, .ptr 0 0)]
+
+/-- At `b128`: the stack (it stores `&groups` at `RSP + 32`), and the task closure at
+`RSP + 240` (read-only). -/
+def b128S : SState := initRo [1] [512, 32] [(.rsp, .ptr 0 0)] [] [] [(.load 0 240 8, 1, 0)]
+
 /-- At `b129` and `b132`, the bound check of the group's index: region 0 the stack, region 1
 `groups`' header (at `RSP + 32`, or at RAX for `b132`). -/
 def chk0S : SState := initRo [0, 1] [40, 24] [(.rsp, .ptr 0 0)] [] [] [(.load 0 32 8, 1, 0)]
@@ -108,12 +115,55 @@ end
 
 set_option Elab.async false
 
+sym_part rd127 := exec b127 stkS
+sym_part rd128 := exec b128 b128S
+sym_part rd131 := exec b131 stkS
+sym_part rd134 := exec b134 stkS
 sym_part chk0 := exec b129 chk0S
 sym_part chk1 := exec b132 chk1S
 sym_part red0 := exec b130 red0S
 sym_part red1 := exec b133 red1S
 
 public section
+
+theorem stkS_reg : stkS.reg .rsp = some (.ptr 0 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → stkS.reg r = some (.reg r) := by decide +kernel
+theorem b128S_reg : b128S.reg .rsp = some (.ptr 0 0) ∧
+    ∀ r ∈ allRegs, r ≠ .rsp → b128S.reg r = some (.reg r) := by decide +kernel
+
+/-- `b127`: the totals' length (`RSP + 488`) tested against zero, the row (`RSP + 472`) in RAX. -/
+theorem rd127_out : rd127.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 0 488 8) (.load 0 488 8))
+      (.lit 0)) ".LSkipClmulSkipBlockClosure1_156" ∧ rd127.out.mem = [] ∧
+    rd127.out.reg .rax = some (.load 0 472 8) ∧ rd127.out.reg .rcx = some (.load 0 488 8) ∧
+    ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rcx → rd127.out.reg r = some ((stkS.reg r).getD (.reg r)) := by
+  decide +kernel
+
+/-- `b128`: R13 the totals' end, RDX their start (`RSP + 16`), RAX twice the row, `&groups` from
+the task closure stored at `RSP + 32`, RDI zero. -/
+theorem rd128_out : rd128.exit = .fall ∧ rd128.out.mem = [⟨0, 32, 8, .load 1 24 8⟩] ∧
+    rd128.out.reg .rax = some (.bin .add .W64 (.reg .rax) (.reg .rax)) ∧
+    rd128.out.reg .rdx = some (.load 0 16 8) ∧ rd128.out.reg .rdi = some (.lit 0) ∧
+    rd128.out.reg .r13 = some (.bin .add .W64 (.load 0 16 8) (.bin .mul .W64 (.reg .rcx) (.lit 56))) ∧
+    ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rcx → r ≠ .rdx → r ≠ .rdi → r ≠ .r13 →
+      rd128.out.reg r = some ((b128S.reg r).getD (.reg r)) := by
+  decide +kernel
+
+/-- `b131`: R12 the next group's index, RDX zero, RAX `&groups` (`RSP + 32`). -/
+theorem rd131_out : rd131.exit = .fall ∧ rd131.out.mem = [] ∧
+    rd131.out.reg .rax = some (.load 0 32 8) ∧ rd131.out.reg .rdx = some (.lit 0) ∧
+    rd131.out.reg .r12 = some (.bin .add .W64 (.reg .rax) (.lit 1)) ∧
+    ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → r ≠ .r12 → r ≠ .r14 →
+      rd131.out.reg r = some ((stkS.reg r).getD (.reg r)) := by
+  decide +kernel
+
+/-- `b134`: the next task (`RSP + 480`) against the claim's end (`RSP + 248`); R12, R13 restored. -/
+theorem rd134_out : rd134.exit = .cond (.not (.cmp .eq .W64 (.load 0 480 8) (.load 0 248 8)))
+      ".LSkipClmulSkipBlockClosure1_46" ∧ rd134.out.mem = [] ∧
+    rd134.out.reg .rdi = some (.load 0 480 8) ∧ rd134.out.reg .r12 = some (.load 0 464 8) ∧
+    rd134.out.reg .r13 = some (.load 0 240 8) ∧
+    ∀ r ∈ allRegs, r ≠ .rdi → r ≠ .r12 → r ≠ .r13 →
+      rd134.out.reg r = some ((stkS.reg r).getD (.reg r)) := by
+  decide +kernel
 
 theorem chk0_out : chk0.exit = .cond (.not (.cmp .ult .W64 (.reg .rax) (.load 1 16 8)))
       ".LSkipClmulSkipBlockClosure1_57" ∧ chk0.out.mem = [] ∧

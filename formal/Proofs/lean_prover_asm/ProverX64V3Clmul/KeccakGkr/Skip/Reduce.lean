@@ -134,6 +134,56 @@ theorem RedIn.congr {m m' : MachineData} {sb : SkipBlock} {box buf gv gp : BitVe
       (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.grp k hk)
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
 
+omit [Host] in
+/-- Every total's words: the totals' 3640 bytes are mapped. -/
+theorem mapped_of_totAt {d : DataMem} {buf : BitVec 64} {f : ℕ → ℕ → BitVec 64}
+    (h : ∀ i < 65, TotAt d buf i (f i)) : Mapped d buf 3640 := by
+  intro x hx
+  have := (h (x / 56) (by omega) (x % 56 / 8) (by omega)).1 (x % 8) (by omega)
+  rwa [BitVec.add_assoc, ← BitVec.ofNat_add,
+    show 56 * (x / 56) + 8 * (x % 56 / 8) + x % 8 = x by omega] at this
+
+omit [Host] in
+/-- The stack's environment: its 512 bytes at RSP, read-only. -/
+abbrev stkEnv (m : MachineData) : Env :=
+  { Env.ofMachine m [(reg m .rsp, 512)] with roRegions := [0] }
+
+omit [Host] in
+theorem stkEnv_wf {m : MachineData} (hm : Mapped m.dmem (reg m .rsp) 512)
+    (hnw : NoWrap (reg m .rsp) 512) : (stkEnv m).WFRo := by
+  refine Env.wf_of_ro ⟨⟨hm, hnw⟩, trivial⟩ ?_
+  intro r r' _ _ _ _ hr _ h1 _
+  have : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
+  exact absurd (by simp only [List.mem_cons, List.not_mem_nil]; omega) hr
+
+omit [Host] in
+theorem stkEnv_match [Kraken.Labels] (m : MachineData) : Match (stkEnv m) stkS m :=
+  match_ofMachine_ro ⟨rfl, trivial⟩ ⟨by show reg m .rsp = reg m .rsp + BitVec.ofInt 64 0; simp, trivial⟩
+    trivial trivial trivial
+
+omit [Host] in
+/-- After a run from `stkS` that stores nothing: memory as it was, and each register the run keeps. -/
+theorem stk_after [Kraken.Labels] {m : MachineData} {S' : SState} {d : MachineData} (hwf : (stkEnv m).WFRo)
+    (hm : Match (stkEnv m) S' d) (hmem : S'.mem = []) :
+    (∀ a, d.dmem.get? a = m.dmem.get? a) ∧
+    ∀ r, S'.reg r = some ((stkS.reg r).getD (.reg r)) → reg d r = reg m r := by
+  constructor
+  · intro a
+    refine hm.get?_mem0_ro hwf ?_
+    rintro ⟨w, hw, -⟩
+    rw [hmem] at hw
+    cases hw
+  intro r hr
+  have h := hm.regs r _ hr
+  by_cases hs : r = .rsp
+  · subst hs
+    rw [stkS_reg.1] at h
+    refine h.trans ?_
+    show (stkEnv m).base 0 + BitVec.ofInt 64 0 = _
+    simp [Env.base, Env.ofMachine]
+  · rw [stkS_reg.2 r (mem_allRegs r) hs] at h
+    exact h
+
 theorem b129_at (hp : Placed code k) : b129.IsInfixAt Host.prog (k + b129Offset) :=
   b129_in_code.trans hp.1 (by decide)
 
@@ -200,6 +250,19 @@ theorem b133_at (hp : Placed code k) : b133.IsInfixAt Host.prog (k + b133Offset)
 theorem label_152_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_152" = Host.addrOf (k + b132Offset) :=
   hp.label (j := b132Offset) (by decide +kernel)
+
+theorem b127_at (hp : Placed code k) : b127.IsInfixAt Host.prog (k + b127Offset) :=
+  b127_in_code.trans hp.1 (by decide)
+theorem b128_at (hp : Placed code k) : b128.IsInfixAt Host.prog (k + b128Offset) :=
+  b128_in_code.trans hp.1 (by decide)
+theorem b131_at (hp : Placed code k) : b131.IsInfixAt Host.prog (k + b131Offset) :=
+  b131_in_code.trans hp.1 (by decide)
+theorem b134_at (hp : Placed code k) : b134.IsInfixAt Host.prog (k + b134Offset) :=
+  b134_in_code.trans hp.1 (by decide)
+
+theorem label_46_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_46" = Host.addrOf (k + b44Offset) :=
+  hp.label (j := b44Offset) (by decide +kernel)
 
 theorem label_56_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_56" = Host.addrOf (k + b129Offset) :=
