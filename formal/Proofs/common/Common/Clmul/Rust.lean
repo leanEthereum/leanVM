@@ -8,8 +8,9 @@ and the portable `clmul_words` of `Bridge/rustc_vm/vm/src/field.rs`) on `BitVec 
 executor meets them (`&&&`, `*`, `^^^`, `|||`, shifts, `BitVec.reverse` for `reverse_bits`): the
 low word of the carry-less product by integer multiplication of the four classes of bit positions
 mod 4 (`clmulLow`), and the high word by bit reversal (`clmul`). `Common.Clmul` proves them the
-carry-less product. Over it, the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`) and the product
-in `K` (`kmul`).
+carry-less product. Over it, the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`), the product
+in `K` (`kmul`), and the square by spreading the bits to the even positions (`spread`, `ksquare`), which
+`Common.Clmul.Square` proves `kmul a a`.
 -/
 
 namespace NativeRustcVm.Field
@@ -49,6 +50,19 @@ def reduce (lo hi : BitVec 64) : BitVec 64 :=
 def kmul (a b : BitVec 64) : BitVec 64 :=
   let p := clmul a b
   reduce p.1 p.2
+
+/-- One step of `spread`: `x = (x | x << s) & m`. -/
+def spreadStep (s : Nat) (m x : BitVec 64) : BitVec 64 := (x ||| x <<< s) &&& m
+
+/-- `spread`: the low 32 bits of `a` at the even positions of a word, the odd ones `0`. -/
+def spread (a : BitVec 64) : BitVec 64 :=
+  spreadStep 1 0x5555555555555555#64 <| spreadStep 2 0x3333333333333333#64 <|
+    spreadStep 4 0x0F0F0F0F0F0F0F0F#64 <| spreadStep 8 0x00FF00FF00FF00FF#64 <|
+    spreadStep 16 0x0000FFFF0000FFFF#64 <| a &&& 0x00000000FFFFFFFF#64
+
+/-- `ksquare`: the carry-less square, the low half spread from the low 32 bits and the high half
+from the high ones, reduced. -/
+def ksquare (a : BitVec 64) : BitVec 64 := reduce (spread a) (spread (a >>> 32))
 
 end
 
