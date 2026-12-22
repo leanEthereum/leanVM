@@ -306,7 +306,11 @@ def baseEnts : List Ent := [
   -- `block_lanes_into`'s stack, result and slot.
   (rspBL, 8, z 8), (resBL, 24, z 24), (slotBL, 8, w 0), (slotBL + 8#64, 16, z 16),
   -- `g_pow`'s `TABLES`, not built (its `Once` state `3`); its initializer's vtable's `call_mut` slot.
-  (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8)]
+  (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8),
+  -- The dispatch vtables' words before their `call` slots, and `TABLES`' initializer's before its `call_mut` slot.
+  (0x90000, 40, z 40), (0x90040, 40, z 40), (0x90080, 40, z 40), (0x900C0, 40, z 40), (0x90100, 40, z 40),
+  (0x92000, 40, z 40), (0x92040, 40, z 40), (0x92080, 40, z 40), (0x920C0, 40, z 40), (0x92100, 40, z 40),
+  (0x93000, 32, z 32)]
 
 /-- The tables' vtables, each `56` zero bytes: every slot holds `0`, every function's label. -/
 def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56, z 56)
@@ -486,9 +490,69 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
 
+/-- A dispatch vtable of the witness, `0x40 j` past `base`, is data memory: its words before the `call` slot (base
+entry `k`) and the slot (`vtEnts`' `j`th, `ents`). -/
+theorem vtMapped {base : Nat} {vs : List (Label × Label)} (ents : ∀ e ∈ vtEnts base vs, e ∈ entsB) (j k : Nat)
+    (hj : j < vs.length) (hk : k < baseEnts.length) {a : BitVec 64} (ha : baseEnts[k].1 = a)
+    (hb : BitVec.ofNat 64 (base + 0x40 * j + vtableCall) = a + BitVec.ofNat 64 40)
+    (hl : baseEnts[k].2.2.length = 40) : Mapped dmB a 48 := by
+  have h1 := mapped_of (holdB k hk) 40 hl.ge
+  have h2 := mapped_of (holdIn (ents _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))) 8
+    (by simp [NativeRustc.length_wordBytes])
+  rw [ha] at h1
+  rw [hb] at h2
+  exact mapped_append h1 h2
+
+/-- The vtables and the `tls_index` are data memory. -/
+theorem mappedVtB : ∀ r ∈ vtB, Mapped dmB r.1 r.2 := by
+  have jb : ∀ e ∈ vtEnts 0x90000 buildJobVtables, e ∈ entsB := fun _ he ↦
+    List.mem_append_right _ (List.mem_append_left _ he)
+  have fl : ∀ e ∈ vtEnts 0x92000 tableFillVtables, e ∈ entsB := fun _ he ↦
+    List.mem_append_right _ (List.mem_append_right _ he)
+  intro r hr
+  simp only [vtB, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact vtMapped jb 0 34 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped jb 1 35 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped jb 2 36 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped jb 3 37 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped jb 4 38 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped fl 0 39 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped fl 1 40 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped fl 2 41 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped fl 3 42 (by decide) (by decide) rfl (by decide) rfl
+  · exact vtMapped fl 4 43 (by decide) (by decide) rfl (by decide) rfl
+  · exact mapped_of (tvHold 0 (by decide)) 56 (by decide)
+  · exact mapped_of (tvHold 1 (by decide)) 56 (by decide)
+  · exact mapped_of (tvHold 2 (by decide)) 56 (by decide)
+  · exact mapped_of (tvHold 3 (by decide)) 56 (by decide)
+  · exact mapped_of (tvHold 4 (by decide)) 56 (by decide)
+  · exact mapped_append (k := 8) (mapped_of (holdB 44 (by decide)) 32 (by decide)) (mapped_of h_gpi 8 (by decide))
+  · exact mapped_of h_tls 16 (by decide)
+
+/-- The read-only data is data memory: table `i` at `tabAddr i`, the vtables and the `tls_index`, the round
+constants, `g_powers`' constant, `GLOBAL_PANIC_COUNT`, `g_pow`'s `TABLES`. -/
+theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
+  intro r hr
+  rcases List.mem_append.mp hr with h | h
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      rw [(tab_ok i hi).1]
+      exact mapped_of (tabHold i hi) _ (le_refl _)
+    · rw [vt_B] at h
+      exact mappedVtB r h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl | rfl
+  · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
+  · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
+  · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
+  · rw [addr_gpt]; exact mapped_of h_gpt 56 (by decide)
+
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
-  intro r hr i hi
+  intro r hr
+  refine ⟨mappedRoB r hr, fun i hi ↦ ?_⟩
   obtain ⟨hw, hb⟩ := ro_bound r hr
   have hq : (r.1 + BitVec.ofNat 64 i).toNat = r.1.toNat + i := toNat_off rfl i (by omega)
   exact ⟨fun h ↦ h, notPoolB (by omega)⟩
@@ -740,7 +804,9 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
-    exact sharedApart_regions poolLay staticLay (fun _ ↦ poolMemB_in) (fun _ ↦ statics_in addr_topology addr_pool)
+    exact sharedApart_regions poolLay [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x1000, 8)]
+      (fun _ ↦ poolMemB_in) (fun _ ↦ statics_in addr_topology addr_pool addr_gpc)
+      (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
 

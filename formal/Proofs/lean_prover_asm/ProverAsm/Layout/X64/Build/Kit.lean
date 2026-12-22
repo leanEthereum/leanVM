@@ -168,13 +168,11 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read_mapped
 
 /-! ## The read-only data at their labels (`labR`) -/
 
-/-- What `labR`'s regions need beyond `BuildPre` as it stands: the vtables' bytes data memory, `POOL`'s not wrapping,
-`GLOBAL_PANIC_COUNT` apart from the frame (with its return slot) and `IN_TASK`. `RodataSafe`'s mapped data and the
-narrowed `SharedApart` will state them. -/
-def LabHyp (tb dtpoff : BitVec 64) (m : MachineData) : Prop :=
-  (∀ r ∈ vtableRegions buildVtables, Mapped m.dmem r.1 r.2) ∧ NoWrap (addrOf poolLabel) 16 ∧
-    RegionsApart [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)]
-      [(rspOf m - BitVec.ofNat 64 8, 2896), (tb + dtpoff, 1)]
+/-- **The vtables' bytes are data memory**: they are among `BuildPre`'s read-only regions (`RodataSafe`). -/
+theorem vt_mapped (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    ∀ r ∈ vtableRegions buildVtables, Mapped m.dmem r.1 r.2 := fun r hr =>
+  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 r
+    (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr)))).1
 
 /-- What a region of `labR` at the start is: not wrapping, data memory, apart from the frame and `IN_TASK`, none
 of the runtime's, off the stack. -/
@@ -231,12 +229,12 @@ theorem lab_rod (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc prove
       omega
   · exact Fragment.not_apart hnwI hnw hpq hp hIN
 
-/-- **The dispatch's statics** (`TOPOLOGY`'s 24 bytes, `POOL`'s 16): none of the runtime's, off the stack, apart from
-the frame and `IN_TASK` (`SharedApart`). -/
+/-- **A byte a dispatch reads** (`DispatchReads`: the pool's memory, `TOPOLOGY`'s 20 bytes, `POOL`'s 12, the cell,
+`GLOBAL_PANIC_COUNT`): none of the runtime's, off the stack, apart from the frame and `IN_TASK` (`SharedApart`). -/
 theorem lab_static (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) {x : BitVec 64}
-    (hx : DispatchStatics cell x) :
+    (hx : DispatchReads pool wp T cell m.dmem x) :
     ¬ σ.own x ∧ ¬ scratchRet m S x ∧ ¬ InRegions [(rspOf m - BitVec.ofNat 64 8, 2896), (tb + dtpoff, 1)] x := by
-  obtain ⟨hret, hown, -, hreg⟩ := h.frame.sharedApart.2 x (.inr hx)
+  obtain ⟨hret, hown, -, hreg⟩ := h.frame.sharedApart.2.2.2 x hx
   refine ⟨hown, hret, fun ⟨q, hq, hin⟩ => hreg ⟨q, ?_, hin⟩⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
@@ -244,22 +242,37 @@ theorem lab_static (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc pr
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ List.mem_cons_self))))
 
+/-- **`.LCPI325_0`**, the first of `buildTables`: its bytes `nibbleReduceBytes` at its label, apart from the stack,
+16-byte aligned. -/
+theorem lcpi0_table (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) :
+    ProverAsm.Statement.TableAt m S (".LCPI325_0", nibbleReduceBytes) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      List.mem_cons_self)))))))
+
+/-- **`.LCPI325_0`'s 16 bytes** are a `LabOk` region. -/
+theorem lcpi0_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S) :
+    LabOk σ S (tb + dtpoff) m (addrOf ".LCPI325_0") 16 := by
+  have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
+      ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
+  have hrod : (addrOf ".LCPI325_0", nibbleReduceBytes.length) ∈ buildRod :=
+    List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
+      ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
+  exact lab_rod h hS (List.mem_append_right _ hrod) (lcpi0_table h).2.1.1
+
 omit [Kraken.Labels] in
 theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q :=
   Nat.lt_of_lt_of_le h hn
 
 /-- **A region of `labR` at the start** is a `LabOk` one. -/
 theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m) {q : Label × Nat × Nat} (hq : q ∈ labR) :
+    {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + dtpoff) m (addrOf q.1) q.2.2 := by
-  have hstk := h.rtPre.1
-  have hS0 := hstk.1
-  have hsub := Fragment.sub_toNat hS0
-  have hnwF : (rspOf m).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
-  have hnwS : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by unfold NoWrap; rw [hsub]; omega
   have hpool := h.2.2.2.2.1.2.1
-  have stat : ∀ (b : BitVec 64) (n k : Nat), n ≤ k → (∀ i < n, DispatchStatics cell (b + BitVec.ofNat 64 i)) →
-      NoWrap b n → Mapped m.dmem b n → LabOk σ S (tb + dtpoff) m b n := fun b n k hnk hd hnw hmap =>
+  have stat : ∀ (b : BitVec 64) (n : Nat), (∀ i < n, DispatchReads pool wp T cell m.dmem (b + BitVec.ofNat 64 i)) →
+      NoWrap b n → Mapped m.dmem b n → LabOk σ S (tb + dtpoff) m b n := fun b n hd hnw hmap =>
     ⟨hnw, hmap, regionsApart_of_bytes fun i hi => (lab_static h (hd i hi)).2.2,
       fun i hi => ⟨(lab_static h (hd i hi)).1, (lab_static h (hd i hi)).2.1⟩⟩
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
@@ -267,23 +280,21 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveB
     have hv : (addrOf l, 56) ∈ vtableRegions buildVtables :=
       List.mem_map_of_mem (f := fun v : Label × Nat => (addrOf v.1, v.2))
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l => (l, 56)) hl)))
-    exact lab_rod h hS (List.mem_append_left _ (List.mem_append_left _ hv)) (hx.1 _ hv)
+    exact lab_rod h hS (List.mem_append_left _ (List.mem_append_left _ hv)) (vt_mapped h _ hv)
   simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact stat _ 20 24 (by decide) (fun i hi => .inl (inR _ (by omega))) h.frame.2.2.2.2.1
+  · exact stat _ 20 (fun i hi => .inr (.inl (inR _ hi))) h.frame.2.2.2.2.1
       (ProverAsm.Commit.X64.Keep.TopologyAt.mapped h.2.2.2.2.1.1)
-  · refine stat _ 12 16 (by decide) (fun i hi => .inr (.inl (inR _ (by omega)))) (show NoWrap (addrOf poolLabel) 12 by have := hx.2.1; unfold NoWrap at this ⊢; omega) ?_
+  · refine stat _ 12 (fun i hi => .inr (.inr (.inl (inR _ hi)))) h.frame.sharedApart.2.2.1 ?_
     intro j hj
     by_cases h8 : j < 8
     · exact hpool.1.1 j h8
     · have := hpool.2.1.1 (j - 8) (by omega)
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (j - 8) = j by omega] at this
-  · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word off the stack, `RodataSafe`'s, `LabHyp`'s apartness
-    obtain ⟨⟨hnw, hap⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word off the stack, a byte a dispatch reads (`SharedApart`)
+    obtain ⟨⟨hnw, -⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     have hmap : Mapped m.dmem (addrOf globalPanicCountLabel) 8 := hpool.2.2.2.2.2.2.2.2.2.2.2.2.1
-    refine ⟨hnw, hmap, fun p h1 h2 => hx.2.2 p h2 h1, fun i hi => ⟨(h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-      (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) (by simp) i hi).1,
-      fun hs => Fragment.not_apart hnw hnwS (inR _ hi) hs hap⟩⟩
+    exact stat _ 8 (fun i hi => .inr (.inr (.inr (.inr (inR _ hi))))) hnw hmap
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
     have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈ buildTables :=
       List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -355,7 +366,7 @@ variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb tls
 /-- **S1's regions at the start** are none of the runtime's, data memory, and above the `S - 8` bytes of stack
 below the frame that the fragment's callees use. -/
 theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
+    {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
   have hF := h.frame
   have hRt := h.rtPre
@@ -392,26 +403,26 @@ theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveB
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact rd (List.mem_append_right _ List.mem_cons_self) hin
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
-  · obtain ⟨-, hmap, -, hby⟩ := lab_ok h hS hx hq
+  · obtain ⟨-, hmap, -, hby⟩ := lab_ok h hS hq
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     refine ⟨(hby i hi).1, hmap i hi, fun hb => (hby i hi).2 (inRange_mono hb (by omega))⟩
 
 /-- The runtime's memory at the start is outer memory. -/
 theorem outB_own (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0) {p : BitVec 64} (hp : σ0.own p) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p :=
-  ⟨.inr (.inl hp), fun hk => (b_off h hS hx hk).1 hp⟩
+    {p : BitVec 64} (hp : σ0.own p) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p :=
+  ⟨.inr (.inl hp), fun hk => (b_off h hS hk).1 hp⟩
 
 /-- The stack below the frame is outer memory. -/
 theorem outB_below (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0) {p : BitVec 64} (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) :
+    {p : BitVec 64} (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) :
     OutB S σ0 pool wp T sc (tb + dtpoff) m0 p :=
-  ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (b_off h hS hx hk).2.2 hp⟩
+  ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (b_off h hS hk).2.2 hp⟩
 
 /-- What was not data memory at the start is outer memory. -/
 theorem outB_unm (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0) {p : BitVec 64} (hp : (m0.dmem.get? p).isNone) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p := by
+    {p : BitVec 64} (hp : (m0.dmem.get? p).isNone) : OutB S σ0 pool wp T sc (tb + dtpoff) m0 p := by
   refine ⟨.inr (.inr (.inl hp)), fun hk => ?_⟩
-  have := (b_off h hS hx hk).2.1
+  have := (b_off h hS hk).2.1
   rw [Option.isNone_iff_eq_none.mp hp] at this
   cases this
 

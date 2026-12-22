@@ -129,7 +129,7 @@ an outer memory `Out` apart from the cut's regions, any heap part `H` and facts 
 theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
     (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + dtpoff) m) p)
     (hP : P (startG (tb + dtpoff) m) m) :
@@ -190,14 +190,14 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       · exact (h.read hIn).1.1
       · exact (h.read (List.mem_append_left _ hm)).1.1
       · exact (hgs l hl).2.1
-      · exact (lab_ok h hS hx hq).1
+      · exact (lab_ok h hS hq).1
     · rw [c0_env_regions] at hr
       rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hfm i hi
       · exact h.read_mapped hIn i hi
       · exact h.read_mapped (List.mem_append_left _ hm) i hi
       · exact (hgs l hl).1.1 i hi
-      · exact (lab_ok h hS hx hq).2.1 i hi
+      · exact (lab_ok h hS hq).2.1 i hi
     · rw [c0_env_regions] at hr hr'
       have hro : r ∉ ro1 := hro
       have hpos : ∀ q ∈ labR, 0 < q.2.2 := by decide
@@ -207,7 +207,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         · exact read_apart h hS hIn
         · exact read_apart h hS (List.mem_append_left _ hm)
         · exact (hgs l hl).2.2
-        · have hl := lab_ok h hS hx hq
+        · have hl := lab_ok h hS hq
           exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hnw0 hl.1 fun p h1 h2 =>
             hl.2.2.1 p ⟨_, List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · obtain ⟨hoff, -, hga, -⟩ := h.read hIn
@@ -216,7 +216,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         · exact absurd rfl hne
         · exact hsym (inTask_apart h hm)
         · exact got_apart h (hgot l hl) (by decide) hoff.1 hga
-        · have hl := lab_ok h hS hx hq
+        · have hl := lab_ok h hS hq
           exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hoff.1 hl.1 fun p h1 h2 =>
             hl.2.2.1 p ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · exact absurd (by rcases h12 with rfl | rfl <;> decide) hro

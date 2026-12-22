@@ -171,17 +171,25 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
   TopologyAt T d ∧ PoolAt pool wp T d ∧ (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0) ∧
     TlsScratch σ T sc.tbs sc.off sc.lines d
 
-/-- **The memory a dispatch reads and keeps, safe from the call's other writes**: the pool's memory is none of
-the statics (`DispatchStatics`); and no byte of the pool's memory or the statics (`DispatchShared`) is on the
-`S` bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
+/-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
+(`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
+dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes). The pool's memory is none
+of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
+bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
 claim may regrow), or in one of the regions `rs` the call writes. Without it a call could overwrite
 `TOPOLOGY`, `POOL`, the pool or the dispatcher's `WORKER_ID`, and the next dispatch read another pool
-(`DispatchRt`). `GLOBAL_PANIC_COUNT` is `PanicFree`'s and `RodataSafe`'s. -/
+(`DispatchRt`). The statics' padding (`TOPOLOGY`'s last 4 bytes, `POOL`'s last 4) is not covered: in the
+whole pinned assembly every reference to `TOPOLOGY` and `POOL` is at a fixed offset within `[0, 20)` and
+`[0, 12)`; the only sites that take their address are the cold `OnceLock::initialize` paths, which run only
+when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
     (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  (∀ q, PoolMem pool wp T m.dmem q → ¬ DispatchStatics cell q) ∧
-    ∀ q, DispatchShared pool wp T cell m.dmem q →
+  (∀ q, PoolMem pool wp T m.dmem q →
+      ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+        InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
+    NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
+    ∀ q, DispatchReads pool wp T cell m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
