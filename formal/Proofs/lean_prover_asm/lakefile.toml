@@ -26,6 +26,8 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelExecute",
+  "ProverAsmModelExecOrch",
 ]
 
 [leanOptions]
@@ -291,3 +293,16 @@ globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
 name = "ProverAsmModelKeccakGkrEval"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
+
+# The executor's model (`cpu/execute.rs`, the serial path) and its equivalence to `Exec.execute`.
+[[lean_lib]]
+name = "ProverAsmModelExecute"
+roots = []
+globs = ["ProverAsm.Model.Execute.+"]
+
+# The executor's model against the orchestration's: `cpu::prove`'s model, given `execute_once`'s
+# equivalence, runs `prove_execution` on the statement's execution, or fails where it fails.
+[[lean_lib]]
+name = "ProverAsmModelExecOrch"
+roots = []
+globs = ["ProverAsm.Model.ExecOrch.+"]
