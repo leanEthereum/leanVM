@@ -769,8 +769,8 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
     have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
 
-/-- The bytes a dispatch reads but the pool's memory, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`
-and `GLOBAL_PANIC_COUNT` at `pc`, and `WORKER_ID` at `cell`. -/
+/-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
+`GLOBAL_PANIC_COUNT` at `pc`, and `WORKER_ID` at `cell`. -/
 theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
     (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {pc : BitVec 64} (hpc : addrOf globalPanicCountLabel = pc)
     {cell q : BitVec 64}
@@ -793,21 +793,22 @@ theorem inRegions_append_right {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64
     InRegions (rs ++ rs') q :=
   let ⟨r, hr, hq⟩ := h; ⟨r, List.mem_append_right _ hr, hq⟩
 
-/-- **The bytes a dispatch reads are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes apart: the
-pool's memory in the regions `PL`, the statics' read bytes in `SL`, apart from each other, none of the runtime's,
-above the GOT and not wrapping, and apart from the stack and the return address, the scratches and `rs`. -/
+/-- **The pool's memory and the statics are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes
+apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
+not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
+stack and the return address, the scratches and `rs`. -/
 theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
     {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
     (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
     (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions SL q)
-    (hnt : NoWrap (addrOf topologyLabel) topoBytes) (hnp : NoWrap (addrOf poolLabel) poolStaticBytes)
+    (htw : NoWrap (addrOf topologyLabel) topoBytes) (hpw : NoWrap (addrOf poolLabel) poolStaticBytes)
     (hap : RegionsApart PL SL) (hst : RegionsApart (PL ++ SL) [(rspOf m - BitVec.ofNat 64 S, S + 8)])
     (hrs : RegionsApart (PL ++ SL) (sc.regions T ++ rs)) (ho : ∀ q, InRegions (PL ++ SL) q → ¬ σ.own q)
     {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hgn : g + 104 ≤ 2 ^ 64) (hl : ∀ r ∈ PL ++ SL, g + 104 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64) :
     SharedApart σ S pool wp T cell sc rs m := by
-  refine ⟨fun q h1 h2 ↦ hap q (hp q h1) (hs q h2), hnt, hnp, fun q hq ↦ ?_⟩
+  refine ⟨fun q h1 h2 ↦ hap q (hp q h1) (hs q h2), htw, hpw, fun q hq ↦ ?_⟩
   have hin : InRegions (PL ++ SL) q :=
     hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
   refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, ho q hin, ?_, hrs q hin⟩
@@ -828,7 +829,7 @@ theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)
     SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m :=
   sharedApart_regions poolLay staticLay (fun _ h ↦ poolMem_in (hd ▸ h))
     (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
-    (by rw [addr_topology]; unfold NoWrap; decide) (by rw [addr_pool]; unfold NoWrap; decide)
+    (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
     (regionsApart_of _ _ (by decide)) hst hrs (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
 
 def sTr : MachineData :=
@@ -958,7 +959,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hgot : 104 + 8 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + size ≤ 2 ^ 64) :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
-      by rw [addr_topology]; unfold NoWrap; decide, sharedApart_of 0 m _ hd hst hrs,
+      sharedApart_of 0 m _ hd hst hrs,
       gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega))⟩
   · rw [hd, hr]; exact mapped_of (hold i hi) size hl
   · simp only [InRange, off]

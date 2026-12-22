@@ -26,8 +26,8 @@ namespace ProverAsm.Witness.LayoutFrag
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_at noWrap_of
-  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool addr_panic wordOf_at
-  staticLay statics_in sharedApart_regions)
+  regionsApart_of regions_of rt w z gotSlots_at gotWords_of gotAddr_dm gotApart_at addr_topology addr_pool addr_panic
+  wordOf_at staticLay statics_in sharedApart_regions)
 
 set_option maxRecDepth 100000
 
@@ -107,8 +107,7 @@ theorem frameL_eq : proveLayoutOfLoc.frame sL = [(0x100000, 144), (0x100098, 40)
 theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLayoutOfLoc sL := by
   have hm : Mapped dmL rspL 2888 := mapped_of (holdL 1 (by decide)) 2888 (by decide)
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
-  refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩,
-    by rw [addr_topology]; exact noWrap_of (by decide), ?_,
+  refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide))⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
