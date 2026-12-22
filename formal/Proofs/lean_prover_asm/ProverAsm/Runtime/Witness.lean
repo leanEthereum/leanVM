@@ -1,7 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime
-public import ProverAsm.Runtime.Order
+public import ProverAsm.Runtime.Drain
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty
@@ -213,13 +213,93 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 := by
     (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
     (change WordAt poolMem _ _ _; unfold poolMem; word_at)
 
-/-- A job's hypotheses hold together: the effect that writes nothing. -/
+/-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
+renaming. -/
 theorem jobHyps :
-    Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+    UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
-      AtomicWords (fun _ ↦ False) ∧ Commute (σ := DataMem) (fun _ d ↦ d) :=
-  ⟨⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
+      AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
+  ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+
+/-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
+at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
+of the effect that writes nothing respect it, and it is not equality. -/
+def sameBlock (d d' : DataMem) : Prop :=
+  ∀ p, ¬ InRange 0x9000#64 8 p → ¬ InRange 0xA000#64 8 p → d.get? p = d'.get? p
+
+theorem upToBlock :
+    UpToBlocks (fun _ d ↦ d) sameBlock (fun _ p ↦ InRange 0x9000#64 8 p ∨ InRange 0xA000#64 8 p)
+      (fun _ ↦ False) :=
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ h p h1 h2 ↦ (h p h1 h2).symm,
+    fun _ _ _ h h' p h1 h2 ↦ (h p h1 h2).trans (h' p h1 h2), fun _ _ _ h ↦ h,
+    fun _ _ h p h1 _ _ ↦ h p (fun h' ↦ h1 (.inl h')) (fun h' ↦ h1 (.inr h'))⟩
+
+theorem sameBlock_ne : ¬ ∀ d d', sameBlock d d' → d = d' := by
+  intro h
+  have := congrArg (·.get? 0x9000#64) (h (store ∅ 0x9000#64 1 1) ∅ (fun p h1 _ ↦ by
+    rw [get?_store_out (n := 1) (by decide)
+      (fun h' ↦ h1 (by simp only [InRange] at h' ⊢; omega))]))
+  rw [get?_store_in (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
+    Std.ExtHashMap.getElem?_empty] at this
+  exact absurd this (by decide)
+
+/-- The linearizable route's hypotheses hold together: the effect that writes nothing, one step per
+claim, on one worker, with one aligned atomic word. -/
+theorem linearizableHyps :
+    UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
+      Linearizable (σ := DataMem) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
+  ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
+    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
+
+/-! ### A job that is not linearizable
+
+Each claim adds one to a shared counter, then copies the counter to its worker's output. Run
+whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. -/
+
+/-- The counter and the two workers' outputs. -/
+abbrev St := Nat × Nat × Nat
+
+def bump : St → St := fun x ↦ (x.1 + 1, x.2)
+
+def copyOut (w : Nat) : St → St := fun x ↦
+  if w = 0 then (x.1, x.1, x.2.2) else (x.1, x.2.1, x.1)
+
+def twoSteps (c : Claim) : List (St → St) := [bump, copyOut c.worker]
+
+def twoEff (c : Claim) : St → St := runSteps (twoSteps c)
+
+def ca : Claim := ⟨0, 1, 0⟩
+def cb : Claim := ⟨1, 2, 1⟩
+
+theorem perm_two {π : List Claim} (h : π.Perm [ca, cb]) : π = [ca, cb] ∨ π = [cb, ca] := by
+  have hl := h.length_eq
+  have hn : π.Nodup := h.nodup_iff.mpr (by simp [ca, cb])
+  match π, hl with
+  | [x, y], _ =>
+    have hx : x ∈ [ca, cb] := h.subset (by simp)
+    have hy : y ∈ [ca, cb] := h.subset (by simp)
+    have hxy : x ≠ y := by simpa using hn
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hy
+    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+    · exact absurd rfl hxy
+    · exact .inl rfl
+    · exact .inr rfl
+    · exact absurd rfl hxy
+
+/-- **`Linearizable` rejects a job whose claims see each other's steps.** -/
+theorem not_linearizable : ¬ Linearizable Eq twoSteps twoEff 2 := by
+  intro ⟨_, h⟩
+  have ht : Tiles 2 0 2 [ca, cb] := by simp [Tiles, ca, cb]
+  have hw : workerSteps twoSteps 2 [ca, cb] = [[bump, copyOut 0], [bump, copyOut 1]] := rfl
+  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb]) [bump, bump, copyOut 0, copyOut 1] := by
+    rw [hw]
+    exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
+  obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0)
+  rcases perm_two hp with rfl | rfl <;> revert he <;> decide
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
@@ -254,8 +334,10 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
 environment), outside the stack and the counter. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) m1 { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
-  intro ⟨⟨cs, π, _, _, hs⟩, _⟩
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq m1
+      { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
+  intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
+  subst hd
   have e := hs 0x5000#64 (by
     change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
         16 + drainFrame ∨

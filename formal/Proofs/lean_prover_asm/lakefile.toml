@@ -17,17 +17,22 @@ defaultTargets = [
   "ProverAsmFieldE",
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
-  "ProverAsmRuntime",
-  "ProverAsmScript",
-  "ProverAsmModelOrch",
-  "ProverAsmModelKeccakGkrLayer",
-  "ProverAsmModelKeccakGkrOpen",
-  "ProverAsmModelKeccakGkrStage",
-  "ProverAsmModelEnd",
+  "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
+  "ProverAsmModelTrace",
+  "ProverAsmRuntimeSchemas",
+  "ProverAsmScript",
+  "ProverAsmModelKeccakGkrOpen",
+  "ProverAsmModelKeccakGkrClmul",
+  "ProverAsmModelKeccakVerifier",
+  "ProverAsmModelKeccakGkrStage",
+  "ProverAsmModelExecute",
   "ProverAsmModelKeccakGkrPower",
+  "ProverAsmModelEnd",
 ]
 
 [leanOptions]
@@ -76,7 +81,7 @@ path = "../common"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "1b2d1f652eedc293afd160e55be01673d14e3616"
+rev = "b5bdb3b268af1a4c3bea714e7486ea1846954dbe"
 
 [[require]]
 name = "mathlib"
@@ -92,6 +97,7 @@ roots = ["ProverAsm.Transcript.X64", "ProverAsm.Transcript.Arm"]
 # Architecture-independent models and their facts, a block per directory.
 [[lean_lib]]
 name = "NativeProver"
+roots = []
 globs = ["NativeProver.+"]
 
 # The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
@@ -125,6 +131,7 @@ srcDir = "cli"
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
 [[lean_lib]]
 name = "ProverAsmWitness"
+roots = []
 globs = ["ProverAsm.Witness.+"]
 
 # `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
@@ -196,13 +203,6 @@ name = "ProverAsmField"
 roots = []
 globs = ["ProverAsm.Field.+"]
 
-# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
-# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
-[[lean_lib]]
-name = "ProverAsmModelKeccakGkrWitness"
-roots = []
-globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
-
 # Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
 # `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
 [[lean_lib]]
@@ -238,47 +238,34 @@ name = "ProverAsmModelSegments"
 roots = []
 globs = ["ProverAsm.Model.Segments.+"]
 
-# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, and the
-# witnesses that the contracts' hypotheses hold together.
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# witnesses that the contracts' hypotheses hold together. It needs Bridge's Kraken (`Kraken.X64.WP`),
+# so it is not a default target until the pin move.
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.+"]
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness"]
 
-# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
-# sequencing, what a script can return, and the verifier beside the prover.
+# The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
+# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
 [[lean_lib]]
-name = "ProverAsmScript"
+name = "ProverAsmMle"
 roots = []
-globs = ["ProverAsm.Script.+"]
+globs = ["ProverAsm.Mle.+"]
 
-# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
-# as scripts, and its composition as the honest script (`honestScript`).
+# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
+# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
 [[lean_lib]]
-name = "ProverAsmModelOrch"
+name = "ProverAsmModelKeccakGkrWitness"
 roots = []
-globs = ["ProverAsm.Model.Orch.+"]
+globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
 
-# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
-# to `Spec/Prover/KeccakLayer.lean`.
+# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
+# layouts, and its equivalence to the statement's `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
-
-# The Keccak GKR's opening (`open.rs`), its witness from the commitment and `Witness::prove`
-# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
-[[lean_lib]]
-name = "ProverAsmModelKeccakGkrOpen"
-roots = []
-globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
-
-# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
-# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
-[[lean_lib]]
-name = "ProverAsmModelKeccakGkrStage"
-roots = []
-globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
 
 # The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
 # `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
@@ -294,6 +281,69 @@ name = "ProverAsmModelKeccakGkrEval"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
 
+# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
+# as scripts, and its composition as the honest script (`honestScript`).
+[[lean_lib]]
+name = "ProverAsmModelOrch"
+roots = []
+globs = ["ProverAsm.Model.Orch.+"]
+
+# The executor's trace rows (`crates/prover/lean_vm_core/src/cpu/trace.rs`): the chunked row buffer,
+# the rows a step records, and their expansion to the rows of `Spec/Prover/Witness.lean`.
+[[lean_lib]]
+name = "ProverAsmModelTrace"
+roots = []
+globs = ["ProverAsm.Model.Trace.+"]
+
+# The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
+# level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
+[[lean_lib]]
+name = "ProverAsmRuntimeSchemas"
+roots = []
+globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
+  "ProverAsm.Runtime.Sites.+"]
+
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
+
+# The Keccak GKR prover's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
+
+# The Keccak GKR prover's carry-less kernels (`keccak_gkr::{clmul, skip_clmul, basis, protocol}`):
+# their models on `ymm` lanes, and the models' equivalence to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrClmul"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
+
+# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
+# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrStage"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
+
+# The executor's model (`cpu/execute.rs`, the serial path) and its equivalence to `Exec.execute`.
+[[lean_lib]]
+name = "ProverAsmModelExecute"
+roots = []
+globs = ["ProverAsm.Model.Execute.+"]
+
+# The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
+# input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakVerifier"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Verifier.+"]
+
 # `keccak_gkr/src/power.rs` and `table_maps.rs`: the field in the power basis of the layer point
 # and the table's rows by byte maps, with their values in `E`.
 [[lean_lib]]
@@ -307,3 +357,4 @@ globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
 name = "ProverAsmModelEnd"
 roots = []
 globs = ["ProverAsm.Model.End.+"]
+

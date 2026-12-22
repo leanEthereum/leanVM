@@ -1,20 +1,20 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Claims
 
 /-!
 # The order of a dispatch's claims does not matter
 
 `DrainPost` runs the claims of a tiling in some order that keeps each worker's claims in index
 order (`Reorder`). If concurrent claims commute (`Commute`), every such order gives the run in index
-order (`runClaims_reorder`), so a dispatch is the claims run one after the other in index order
-(`DrainPost.inOrder`). `Tiles.runClaims_loop` takes the claims of a loop body over a tiling to the
+order (`runClaims_reorder`); if they commute up to a relation that the claims respect, it gives the
+run in index order up to that relation (`runClaims_reorder_upTo`). `ProverAsm.Runtime.Drain` applies
+them to `drain`'s contract. `Tiles.runClaims_loop` takes the claims of a loop body over a tiling to the
 loop over the tiled range: the shape of `for_each`, whose claims run their tasks in order.
 -/
 
 namespace ProverAsm.Runtime
 
-open NativeRustcX64
 
 @[expose] public section
 
@@ -83,16 +83,81 @@ theorem runClaims_reorder {σ : Type} {eff : Claim → σ → σ} (he : Commute 
     show runClaims eff r (eff a (eff b _)) = runClaims eff r (eff b (eff a _))
     rw [he a b ⟨hab, hab'⟩]
 
-/-- **A dispatch runs its claims in index order**: if concurrent claims commute, `drain`'s
-postcondition holds of the tiling's own order. -/
-theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
-    {m m' : MachineData} (he : Commute eff) (h : DrainPost S T job c eff m m') :
-    (∃ cs, Tiles T c job.tasks cs ∧
-      SameOutside (runClaims eff cs m.dmem) m'.dmem
-        (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧ Saved m m' := by
-  obtain ⟨⟨cs, π, ht, hr, hs⟩, hsv⟩ := h
-  exact ⟨⟨cs, ht, by rwa [← runClaims_reorder he ht.pairwise hr]⟩, hsv⟩
+theorem runClaims_congr {σ : Type} {Same : σ → σ → Prop} {eff : Claim → σ → σ}
+    (hc : ∀ c d d', Same d d' → Same (eff c d) (eff c d')) :
+    ∀ (l : List Claim) {d d' : σ}, Same d d' → Same (runClaims eff l d) (runClaims eff l d')
+  | [], _, _, h => h
+  | c :: l, _, _, h => runClaims_congr hc l (hc c _ _ h)
+
+/-- **Up to a renaming, any order that keeps each worker's claims in order gives the run in index
+order**, when concurrent claims commute up to the renaming and the claims respect it. -/
+theorem runClaims_reorder_upTo {σ : Type} {Same : σ → σ → Prop} {eff : Claim → σ → σ}
+    (hrefl : ∀ d, Same d d) (htrans : ∀ d d' d'', Same d d' → Same d' d'' → Same d d'')
+    (hcongr : ∀ c d d', Same d d' → Same (eff c d) (eff c d')) (he : CommuteUpTo Same eff)
+    {cs π : List Claim} (hp : cs.Pairwise RangesApart) (h : Reorder cs π) (d : σ) :
+    Same (runClaims eff π d) (runClaims eff cs d) := by
+  induction h with
+  | refl => exact hrefl _
+  | @swap l r π a b hab _ ih =>
+    have hsymm : ∀ {x y : Claim}, RangesApart x y → RangesApart y x := fun h ↦ h.symm
+    have hp' : (l ++ b :: a :: r).Pairwise RangesApart :=
+      hp.perm ((List.Perm.swap _ _ _).append_left _) hsymm
+    have hab' : RangesApart a b := by
+      have := List.pairwise_append.mp hp
+      exact List.rel_of_pairwise_cons this.2.1 (List.mem_cons_self ..)
+    refine htrans _ _ _ (ih hp') ?_
+    rw [runClaims_append, runClaims_append]
+    exact runClaims_congr hcongr r (he b a ⟨fun h ↦ hab h.symm, hab'.symm⟩ _)
+
+theorem Commute.upTo {σ : Type} {eff : Claim → σ → σ} (h : Commute eff) : CommuteUpTo Eq eff :=
+  fun c c' hc d ↦ h c c' hc d
+
+/-! ## Linearizable jobs -/
+
+theorem runSteps_append {σ : Type} (l r : List (σ → σ)) (d : σ) :
+    runSteps (l ++ r) d = runSteps r (runSteps l d) := by
+  induction l generalizing d with
+  | nil => rfl
+  | cons f l ih => exact ih (f d)
+
+/-- The steps of the claims, one after the other, are their effects one after the other. -/
+theorem runSteps_flatMap {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
+    (h : ∀ c d, runSteps (steps c) d = eff c d) :
+    ∀ (cs : List Claim) (d : σ), runSteps (cs.flatMap steps) d = runClaims eff cs d
+  | [], _ => rfl
+  | c :: cs, d => by
+    rw [List.flatMap_cons, runSteps_append, h, runSteps_flatMap h cs]
+    rfl
+
+/-- The only interleaving of one list is that list. -/
+theorem Interleaving.single {α : Type} {l ι : List α} (h : Interleaving [l] ι) : ι = l := by
+  generalize hls : [l] = ls at h
+  induction h generalizing l with
+  | nil hn => exact (hn l (hls ▸ List.mem_singleton_self l)).symm
+  | @step ls ι i x rest hi _ ih =>
+    subst hls
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+      subst hi
+      rw [ih rfl]
+    | succ i => simp at hi
+
+/-- With one worker, every claim of a tiling is the worker's. -/
+theorem workerSteps_one {σ : Type} (steps : Claim → List (σ → σ)) {c n : Nat} {cs : List Claim}
+    (h : Tiles 1 c n cs) : workerSteps steps 1 cs = [cs.flatMap steps] := by
+  have hf : cs.filter (·.worker == 0) = cs := List.filter_eq_self.mpr fun k hk ↦ by
+    have := h.worker_lt k hk
+    simp only [beq_iff_eq]
+    omega
+  simp [workerSteps, hf]
+
+/-- **A job on one worker is linearizable**, in index order. -/
+theorem linearizable_one {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
+    (h : ∀ c d, runSteps (steps c) d = eff c d) : Linearizable Eq steps eff 1 :=
+  ⟨h, fun _ _ cs ht ι hι d ↦ ⟨cs, List.Perm.refl cs, by
+    rw [workerSteps_one steps ht] at hι
+    rw [hι.single, runSteps_flatMap h]⟩⟩
 
 /-- A loop of `body` over the tasks of a claim, in order: what `for_each`'s range closure runs. -/
 def loopEff {σ : Type} (body : Nat → σ → σ) (c : Claim) (d : σ) : σ :=
