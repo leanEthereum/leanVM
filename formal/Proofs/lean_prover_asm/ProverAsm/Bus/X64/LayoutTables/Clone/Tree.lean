@@ -258,7 +258,7 @@ theorem nodeAt_relink {d d' : DataMem} {h : Nat} {c : Node} {p : BitVec 64} {j :
 
 /-- The ranges a key's append writes: the length, key `i`, value `i`, and with a child `c` edge
 `i + 1`. -/
-def pushW (i : Nat) (cs : List Node) : List (Nat × Nat) :=
+def appendW (i : Nat) (cs : List Node) : List (Nat × Nat) :=
   [(538, 2), (8 + 24 * i, 24), (272 + 24 * i, 24)] ++ cs.map fun _ => (552 + 8 * i, 8)
 
 /-- **A key appended to a node** (and, below a leaf, a child after it): the length, the key, the
@@ -273,7 +273,7 @@ theorem nodeAt_push {d d' : DataMem} {h : Nat} {a : BitVec 64} {ks : List (Buf �
     (hc : ∀ c ∈ cs, UsizeAt d' (off a (552 + 8 * ks.length)) c.addr.toNat ∧
       NodeAt d' (h - 1) (some (a, ks.length + 1)) c)
     (hs : SameOutside d d' (fun q => ¬InRegions (Node.mk a ks es).blocks q ∨
-      InW a (pushW ks.length cs) q)) :
+      InW a (appendW ks.length cs) q)) :
     NodeAt d' h none (.mk a (ks ++ [k]) (es ++ cs)) := by
   rw [NodeAt.eq_def] at hn ⊢
   dsimp only at hn ⊢
@@ -283,9 +283,9 @@ theorem nodeAt_push {d d' : DataMem} {h : Nat} {a : BitVec 64} {ks : List (Buf �
     have := (hpos hh).1
     have he : es ≠ [] := fun he => by simp [he] at this
     exact ⟨this, by simp [Node.size, he]⟩
-  have hW : ∀ w ∈ pushW ks.length cs, w.1 + w.2 ≤ Node.size es := by
+  have hW : ∀ w ∈ appendW ks.length cs, w.1 + w.2 ≤ Node.size es := by
     intro w hw
-    simp only [pushW, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hw
+    simp only [appendW, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hw
     rcases hw with (rfl | rfl | rfl) | ⟨c, hc, rfl⟩
     · simp; omega
     · simp; omega
@@ -293,19 +293,19 @@ theorem nodeAt_push {d d' : DataMem} {h : Nat} {a : BitVec 64} {ks : List (Buf �
     · rcases Nat.eq_zero_or_pos h with h0' | hh
       · simp [hcs.1 h0'] at hc
       · simp; have := (hes hh).2; omega
-  have hfld : ∀ o i, o + i < Node.size es → (∀ w ∈ pushW ks.length cs, i + o < w.1 ∨ w.1 + w.2 ≤ o + i) →
+  have hfld : ∀ o i, o + i < Node.size es → (∀ w ∈ appendW ks.length cs, i + o < w.1 ∨ w.1 + w.2 ≤ o + i) →
       ¬(¬InRegions (Node.mk a ks es).blocks (off a o + BitVec.ofNat 64 i) ∨
-        InW a (pushW ks.length cs) (off a o + BitVec.ofNat 64 i)) := fun o i h1 h2 hc => by
+        InW a (appendW ks.length cs) (off a o + BitVec.ofNat 64 i)) := fun o i h1 h2 hc => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hc
     refine hc.elim (fun hc => hc (inRegions_node h1)) ?_
     exact not_inW_off (by omega) fun w hw => ⟨by have := hW w hw; omega, by have := h2 w hw; omega⟩
   have hrest : ∀ q, InRegions (ks.flatMap (·.1.block 8) ++ (es.map Node.blocks).flatten) q →
-      ¬(¬InRegions (Node.mk a ks es).blocks q ∨ InW a (pushW ks.length cs) q) := fun q hq hc =>
+      ¬(¬InRegions (Node.mk a ks es).blocks q ∨ InW a (appendW ks.length cs) q) := fun q hq hc =>
     hc.elim (fun hc => hc (rest_in_blocks hq)) (not_inW_out (by omega) hW (rest_not_node hok hq))
-  have hcW : ∀ w ∈ pushW ks.length cs, w = (538, 2) ∨ w = (8 + 24 * ks.length, 24) ∨
+  have hcW : ∀ w ∈ appendW ks.length cs, w = (538, 2) ∨ w = (8 + 24 * ks.length, 24) ∨
       w = (272 + 24 * ks.length, 24) ∨ w = (552 + 8 * ks.length, 8) := by
     intro w hw
-    simp only [pushW, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hw
+    simp only [appendW, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hw
     rcases hw with (h | h | h) | ⟨_, _, h⟩ <;> simp [h]
   refine ⟨by simp; omega, by simpa using hlen, ?_, fun i hi' => ?_, fun hh => by simp [h0 hh, hcs.1 hh],
     fun hh => ⟨?_, fun j hj => ?_⟩⟩
