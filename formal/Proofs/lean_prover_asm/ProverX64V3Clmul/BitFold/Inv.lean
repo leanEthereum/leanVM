@@ -135,7 +135,7 @@ theorem RtNow.keep {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d 
 theorem safe_live {rt : Runtime} {σ' : RtState} {d : DataMem} (hat : RtAt rt σ' d) {b : BitVec 64 × Nat}
     (hb : b ∈ σ'.live) {i : Nat} (hi : i < b.2) : Safe σ' (b.1 + BitVec.ofNat 64 i) := by
   refine ⟨hat.2.1.1 b hb i hi, fun ⟨l, hl, j, hj, he⟩ => ?_⟩
-  have hga := hat.2.2.2 b hb l hl j hj
+  have hga := hat.2.2.2.1 b hb l hl j hj
   rw [← he] at hga
   exact hga (inRange_of_lt _ hi)
 
