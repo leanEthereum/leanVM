@@ -11,7 +11,10 @@ What a dispatch of the thread pool does to the tasks `[0, n)`, with no machine i
   like as a sequential one;
 - `runClaims` runs claims one after the other, and two claims of different workers on disjoint
   ranges are concurrent (`Concurrent`); their effects may commute (`Commute`), or commute up to a
-  relation (`CommuteUpTo`).
+  relation (`CommuteUpTo`);
+- a claim may be cut into steps at its atomic read-modify-writes (`runSteps`), and the workers'
+  steps interleave (`Interleaving`, `workerSteps`); a job is linearizable (`Linearizable`) when every
+  interleaving of its steps is, up to a relation, the run of whole claims in some order.
 
 The pool's contract (`Runtime/Pool.lean`) is stated with them. This module imports nothing, so the
 determinism schemas (`ProverAsm.Runtime`'s `ProverAsmRuntimeSchemas`) read it without Kraken.
@@ -56,6 +59,35 @@ def Commute {σ : Type} (eff : Claim → σ → σ) : Prop :=
 /-- Concurrent claims commute up to `Same`. -/
 def CommuteUpTo {σ : Type} (Same : σ → σ → Prop) (eff : Claim → σ → σ) : Prop :=
   ∀ c c', Concurrent c c' → ∀ d, Same (eff c' (eff c d)) (eff c (eff c' d))
+
+/-- Steps run one after the other. -/
+def runSteps {σ : Type} : List (σ → σ) → σ → σ
+  | [], d => d
+  | f :: fs, d => runSteps fs (f d)
+
+/-- `ι` interleaves the lists `ls`: it takes, one at a time, the first element left of one of them,
+until none is left. -/
+inductive Interleaving {α : Type} : List (List α) → List α → Prop
+  | nil {ls : List (List α)} (h : ∀ l ∈ ls, l = []) : Interleaving ls []
+  | step {ls : List (List α)} {ι : List α} (i : Nat) {x : α} {rest : List α}
+      (hi : ls[i]? = some (x :: rest)) (h : Interleaving (ls.set i rest) ι) :
+      Interleaving ls (x :: ι)
+
+/-- The steps that each of `T` workers runs, given the tiling `cs`: worker `w`'s claims, in index
+order, each cut into its steps. -/
+def workerSteps {σ : Type} (steps : Claim → List (σ → σ)) (T : Nat) (cs : List Claim) :
+    List (List (σ → σ)) :=
+  (List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap steps
+
+/-- **A linearizable job.** Each claim is cut into steps (`steps`), which run one after the other
+are the claim's effect; a step ends at an atomic read-modify-write of the job. Every interleaving
+of the workers' steps, for every tiling of the tasks from `c` to `n` among `T` workers, ends, up to
+`Same`, where the whole claims run one after the other in some order end. -/
+def Linearizable {σ : Type} (Same : σ → σ → Prop) (steps : Claim → List (σ → σ))
+    (eff : Claim → σ → σ) (T : Nat) : Prop :=
+  (∀ c d, runSteps (steps c) d = eff c d) ∧
+    ∀ c n cs, Tiles T c n cs → ∀ ι, Interleaving (workerSteps steps T cs) ι → ∀ d,
+      ∃ π, π.Perm cs ∧ Same (runSteps ι d) (runClaims eff π d)
 
 end
 

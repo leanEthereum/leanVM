@@ -112,6 +112,53 @@ theorem runClaims_reorder_upTo {σ : Type} {Same : σ → σ → Prop} {eff : Cl
 theorem Commute.upTo {σ : Type} {eff : Claim → σ → σ} (h : Commute eff) : CommuteUpTo Eq eff :=
   fun c c' hc d ↦ h c c' hc d
 
+/-! ## Linearizable jobs -/
+
+theorem runSteps_append {σ : Type} (l r : List (σ → σ)) (d : σ) :
+    runSteps (l ++ r) d = runSteps r (runSteps l d) := by
+  induction l generalizing d with
+  | nil => rfl
+  | cons f l ih => exact ih (f d)
+
+/-- The steps of the claims, one after the other, are their effects one after the other. -/
+theorem runSteps_flatMap {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
+    (h : ∀ c d, runSteps (steps c) d = eff c d) :
+    ∀ (cs : List Claim) (d : σ), runSteps (cs.flatMap steps) d = runClaims eff cs d
+  | [], _ => rfl
+  | c :: cs, d => by
+    rw [List.flatMap_cons, runSteps_append, h, runSteps_flatMap h cs]
+    rfl
+
+/-- The only interleaving of one list is that list. -/
+theorem Interleaving.single {α : Type} {l ι : List α} (h : Interleaving [l] ι) : ι = l := by
+  generalize hls : [l] = ls at h
+  induction h generalizing l with
+  | nil hn => exact (hn l (hls ▸ List.mem_singleton_self l)).symm
+  | @step ls ι i x rest hi _ ih =>
+    subst hls
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+      subst hi
+      rw [ih rfl]
+    | succ i => simp at hi
+
+/-- With one worker, every claim of a tiling is the worker's. -/
+theorem workerSteps_one {σ : Type} (steps : Claim → List (σ → σ)) {c n : Nat} {cs : List Claim}
+    (h : Tiles 1 c n cs) : workerSteps steps 1 cs = [cs.flatMap steps] := by
+  have hf : cs.filter (·.worker == 0) = cs := List.filter_eq_self.mpr fun k hk ↦ by
+    have := h.worker_lt k hk
+    simp only [beq_iff_eq]
+    omega
+  simp [workerSteps, hf]
+
+/-- **A job on one worker is linearizable**, in index order. -/
+theorem linearizable_one {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
+    (h : ∀ c d, runSteps (steps c) d = eff c d) : Linearizable Eq steps eff 1 :=
+  ⟨h, fun _ _ cs ht ι hι d ↦ ⟨cs, List.Perm.refl cs, by
+    rw [workerSteps_one steps ht] at hι
+    rw [hι.single, runSteps_flatMap h]⟩⟩
+
 /-- A loop of `body` over the tasks of a claim, in order: what `for_each`'s range closure runs. -/
 def loopEff {σ : Type} (body : Nat → σ → σ) (c : Claim) (d : σ) : σ :=
   (List.range' c.start (c.stop - c.start)).foldl (fun d i ↦ body i d) d

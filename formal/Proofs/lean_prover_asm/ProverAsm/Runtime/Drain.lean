@@ -11,7 +11,9 @@ worker's claims in order, up to the job's renaming `Same` of the blocks that the
 during the dispatch. If concurrent claims commute up to `Same`, that is the run in index order up to
 `Same` (`DrainPost.inOrder`, from `runClaims_reorder_upTo`), and a call site's model that does not
 depend on where the blocks are sees exactly that run (`DrainPost.inOrder_model`). For claims that do
-not allocate, `Same` is equality (`upToBlocks_eq`).
+not allocate, `Same` is equality (`upToBlocks_eq`). For a linearizable job, `drain` runs the claims
+in some order (`DrainPostAnyOrder`), and a model that does not depend on that order sees the run in
+index order (`DrainPost.ofLinearizable`).
 -/
 
 namespace ProverAsm.Runtime
@@ -55,6 +57,23 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
           InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
   exact ⟨cs, d, ht, habs _ _ hs, hso⟩
+
+/-- **A linearizable dispatch's model is the run in index order**: a model `abs` of memory that does
+not depend on where the allocator put the blocks, and that gives the same value on the claims of a
+tiling run in any order, takes the memory that `drain` leaves for a linearizable job, outside the
+scratch stack and the counter, to its value on the claims' run in index order. -/
+theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
+    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {m m' : MachineData}
+    (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
+    (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →
+      abs (runClaims eff π m.dmem) = abs (runClaims eff cs m.dmem))
+    (h : DrainPostAnyOrder S T job c eff Same m m') :
+    ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
+      SameOutside d m'.dmem
+        (fun q ↦ scratch m (S + drainFrame) q ∨
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) := by
+  obtain ⟨⟨cs, π, d, ht, hp, hs, hso⟩, -⟩ := h
+  exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp), hso⟩
 
 end
 
