@@ -12,7 +12,7 @@ reads.
 
 Regions: the dispatch's (`rsD`: the frame, the execution, the `Blocks`, the GOT slots, `IN_TASK`, the statics,
 the tables' vtables, the program's header, the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from
-`rD = rsD.length` on, as D2's end (`c1552`) has them:
+`rD` (`rsD.length`) on, as D2's end (`c1552`) has them:
 
 | region | ghost | bytes | what |
 | --- | --- | --- | --- |
@@ -41,9 +41,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-- `N_COLUMNS`: the windows' number, `nColumnsRs`. -/
 def nCols : Nat := 210
-
-/-- The first region past the dispatch's. -/
-abbrev rD : Nat := rsD.length
 
 /-- The output words' buffer's region. -/
 abbrev rOut : Nat := rD
