@@ -408,6 +408,73 @@ public theorem closeFacts : wClose.S0.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .
     wClose.S0.reg .r14 = some (.ptr 0 0) ∧ keepsAll wClose.S0 [.rsp] = true := by
   heavy_decide
 
+/-- A leaf at a cut. -/
+public def isAt : Stop → Bool
+  | .at _ => true
+  | _ => false
+
+public theorem retOk_of_isAt [Host] {env : Env} {k : Nat} {s : Stop} (h : isAt s = true) :
+    s.RetOk env k :=
+  match s, h with
+  | .at _, _ => trivial
+
+/-- `entry`'s `cmpxchg` succeeded: `entry` is still RAX. -/
+public abbrev cCas : SBool := .cmp .eq .W64 (.reg .rax) (.load 0 256 8)
+
+/-- `exited` is the joined count, `entry` without `CLOSED`. -/
+public abbrev cExitJ : SBool := .cmp .eq .W64 (.load 0 384 8)
+  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.bin .or .W64 (.reg .rax) (.reg .r12)) (.lit 63)))
+
+/-- The `CLOSED` loop's leaves: to the locks' release (220), `CLOSED` set; or a failed `cmpxchg`,
+or `exited` short of the joined count. -/
+public theorem closeLeaves : ∀ lv, run code (jumpTable code) cuts 204 joinS = some lv → ∀ lf ∈ lv,
+    isAt lf.stop = true ∧ ((lf.stop = .at 220 ∧
+      lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .r12)⟩] ∧
+      ProverX64V3Clmul.Trace.writesIn [0] lf.S = true ∧ lf.S.reg .r14 = some (.ptr 0 0) ∧
+      keepsAll lf.S [.rsp] = true) ∨
+      (cCas, false) ∈ lf.conds ∨ (cExitJ, false) ∈ lf.conds) := by
+  intro lv h
+  rw [wClose] at h
+  injection h with h
+  subst h
+  heavy_decide
+
+/-- A panic in progress (region 2 `GLOBAL_PANIC_COUNT`). -/
+public abbrev gpcU : SBool :=
+  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1))
+    (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0)).not
+
+/-- The panic lock free. -/
+public abbrev plU : SBool := .cmp .eq .W32 (.lit 0) (.load 1 544 4)
+
+/-- The panic lock poisoned. -/
+public abbrev ppU : SBool :=
+  (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 1 548 1))
+    (.un (.zext .W8) .W32 (.load 1 548 1))) (.lit 0)).not
+
+/-- The dispatch lock contended. -/
+public abbrev l2U : SBool := .cmp .eq .W32 (.load 1 536 4) (.lit 2)
+
+/-- No payload. -/
+public abbrev npU : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 552 8) (.load 1 552 8)) (.lit 0)
+
+/-- The slow paths' conditions. -/
+public abbrev unlockBad : List (SBool × Bool) :=
+  [(gpcU, true), (ppU, true), (plU, false), (l2U, true), (npU, false)]
+
+/-- The locks' release's leaves: to the frees (278), both locks free and no payload; or a slow
+path. -/
+public theorem unlockLeaves : ∀ lv, run code (jumpTable code) cuts 220 unlockS = some lv → ∀ lf ∈ lv,
+    isAt lf.stop = true ∧ ((lf.stop = .at 278 ∧ lf.S.reg .rsp = some (.ptr 0 8) ∧
+      lf.S.reg .rbx = some (.load 0 16 8) ∧
+      lf.S.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
+      ProverX64V3Clmul.Trace.writesIn [1] lf.S = true) ∨ ∃ c ∈ unlockBad, c ∈ lf.conds) := by
+  intro lv h
+  rw [wUnlock] at h
+  injection h with h
+  subst h
+  heavy_decide
+
 /-- Both locks released, no payload, to the frees: RBX `IN_TASK` (the frame's word at `F + 8`). -/
 public theorem unlockFacts : wUnlock.S4.reg .rsp = some (.ptr 0 8) ∧
     wUnlock.S4.reg .rbx = some (.load 0 16 8) ∧

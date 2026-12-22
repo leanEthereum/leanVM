@@ -79,7 +79,7 @@ end
 /-! ## A walk's bytes -/
 
 /-- A byte of a walk's region that no write covers is as before. -/
-theorem region_byte [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+public theorem region_byte [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {i : Nat} (hi : i < sz)
     (hn : findWrite r i S'.mem = none) : d'.dmem.get? (b + BitVec.ofNat 64 i) = env.mem0.get? (b + BitVec.ofNat 64 i) := by
   have := hm.mem r b sz hb i hi
@@ -88,14 +88,14 @@ theorem region_byte [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData}
   exact this
 
 /-- A write of `n` bytes of a value below `256 ^ n` leaves the word. -/
-theorem wordAt_of_bytesAt_n {d : DataMem} {a x : BitVec 64} {n : Nat}
+public theorem wordAt_of_bytesAt_n {d : DataMem} {a x : BitVec 64} {n : Nat}
     (h : BytesAt d a ((List.range n).map (Sym.byteOf x))) (hx : x.toNat < 256 ^ n) :
     WordAt d a n x.toNat := by
   refine wordAt_of_digits hx fun i hi ↦ ?_
   have := h i (by simp; exact hi)
   rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
 
-theorem and64_self (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
+public theorem and64_self (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
   apply BitVec.eq_of_toNat_eq
   simp [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits]
 
