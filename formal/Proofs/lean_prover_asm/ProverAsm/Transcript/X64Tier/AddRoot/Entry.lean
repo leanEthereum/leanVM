@@ -328,6 +328,19 @@ theorem oblock_not_old {q : Region} (hq : q ∈ c.oblocks) : q ∉ c.old := fun 
   omega
 
 
+/-- The frame's base is 16-byte aligned. -/
+theorem base_aligned : c.base.toNat % 16 = 0 := by
+  have h1 := he.stack.1
+  have h2 := he.stack.2.1
+  have hal := he.al
+  unfold RspAligned at hal
+  have hF : frameSize = 376 := rfl
+  have hn : frameSize ≤ c.n := by simp only [Call.n, addRootStack, frameSize]; omega
+  simp only [Call.base, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have := (rspOf c.m0).isLt
+  rw [hF] at hn ⊢
+  omega
+
 /-- What `Fine` allows is in `X`. -/
 theorem fine_X {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {g' : Nat → BitVec 64}
     {a : BitVec 64} (h : InRange c.base frameSize a ∨ InRange c.ps stateSize a) : X c g' a :=
