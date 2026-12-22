@@ -145,11 +145,13 @@ def StartKept (s0 : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat)
     (t.1.cells k).state = .written ∧ (t.1.cells k).word = (s0.1.cells k).word
 
 /-- **The merge's invariant at a related start**: `MergeInv`, the serial memory related to a
-statement's, and the dispatch start's written cells outside the later segments kept serially. -/
-def MergeInvG (plan : Plan) (threads : Nat) (v : WalkState T) (p : Prediction Arg) (n : Nat)
+statement's, the dispatch start's written cells outside the later segments kept serially, a good
+serial table, and nothing past the serial `used`. -/
+def MergeInvG [LawfulGPowTable T] (plan : Plan) (threads : Nat) (v : WalkState T) (p : Prediction Arg) (n : Nat)
     (gs : List SegOut) (c : Nat) (m t : WalkState T) : Prop :=
   MergeInv plan threads v p n gs c m t ∧ (∃ σ, MemRel t.1 σ) ∧
-    StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) c t
+    StartKept (dispatchStart plan v p n) p (bounds n (segmentCount n threads)) c t ∧
+    LawfulGPowTable.Inv t.1.g ∧ t.1.Clean
 
 variable [LawfulGPowTable T]
 
@@ -158,7 +160,7 @@ related to a statement's state keeps the invariant while the serial run goes thr
 segment's iterations, a merged dispatch is sound. -/
 theorem dispatchSoundRel_of_step {names : Array String} {C : Exec.Ctx} {plan : Plan}
     {threads : Nat}
-    (step : ∀ v p n gs c m t g m' σ, StRelG names C v.1 v.2.1 σ →
+    (step : ∀ v p n gs c m t g m' σ, StRelG names C v.1 v.2.1 σ → v.1.Clean →
       MergeInvG plan threads v p n gs c m t → gs[c]? = some g →
       segMerge m g p (bound n (segmentCount n threads) (c + 1))
         (Nat.beq (c + 1) (segmentCount n threads)) = some m' →
@@ -167,18 +169,19 @@ theorem dispatchSoundRel_of_step {names : Array String} {C : Exec.Ctx} {plan : P
     DispatchSoundRel names C plan (segMachine (T := T) plan) threads := by
   have hs := dispatchSound_of_merges_of (D := execDriver (T := T) plan) (M := segMachine plan)
     (threads := threads)
-    (R := fun v w t ↦ ∀ σ, StRelG names C v.1 v.2.1 σ → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g)
-    (fun v ↦ ∃ σ, StRelG names C v.1 v.2.1 σ) (MergeInvG plan threads)
-    (fun _ _ _ _ _ _ ⟨σ, hσ⟩ hq hr ↦
-      ⟨mergeInv_start hq hr, ⟨σ.mem, hσ.1.mem⟩, fun _ _ h ↦ ⟨h, rfl⟩⟩)
-    (fun v p n gs c m t g m' ⟨σ, hσ⟩ ↦ step v p n gs c m t g m' σ hσ)
-    (fun _ _ _ _ _ _ _ hi σ hσ ↦ (mergeInv_fin hi.1).imp_right fun h ↦ h hσ.2)
+    (R := fun v w t ↦ ∀ σ, StRelG names C v.1 v.2.1 σ → v.1.Clean →
+      WalkRel t w ∧ LawfulGPowTable.Inv w.1.g)
+    (fun v ↦ (∃ σ, StRelG names C v.1 v.2.1 σ) ∧ v.1.Clean) (MergeInvG plan threads)
+    (fun _ _ _ _ _ _ ⟨⟨σ, hσ⟩, hc⟩ hq hr ↦
+      ⟨mergeInv_start hq hr, ⟨σ.mem, hσ.1.mem⟩, fun _ _ h ↦ ⟨h, rfl⟩, hσ.2, hc⟩)
+    (fun v p n gs c m t g m' ⟨⟨σ, hσ⟩, hc⟩ ↦ step v p n gs c m t g m' σ hσ hc)
+    (fun _ _ _ _ _ _ _ hi σ hσ _ ↦ (mergeInv_fin hi.1).imp_right fun h ↦ h hσ.2)
   intro s p n v w hq hd
   obtain ⟨t, ht, hr⟩ := hs s p n v w hq hd
-  by_cases hg : ∃ σ, StRelG names C v.1 v.2.1 σ
-  · obtain ⟨σ, hσ⟩ := hg
-    exact ⟨t, ht, hr ⟨σ, hσ⟩, fun hb ↦ absurd hσ.1.mem.reads hb⟩
-  · refine ⟨v, .refl v, fun σ hσ ↦ absurd ⟨σ, hσ⟩ hg, fun hb ↦ ?_⟩
+  by_cases hg : (∃ σ, StRelG names C v.1 v.2.1 σ) ∧ v.1.Clean
+  · obtain ⟨⟨σ, hσ⟩, hc⟩ := hg
+    exact ⟨t, ht, hr ⟨⟨σ, hσ⟩, hc⟩, fun hb ↦ absurd hσ.1.mem.reads hb⟩
+  · refine ⟨v, .refl v, fun σ hσ hc ↦ absurd ⟨⟨σ, hσ⟩, hc⟩ hg, fun hb ↦ ?_⟩
     show w.1.unwrittenReads ≠ #[]
     rw [dispatch_reads hd]
     exact hb
