@@ -75,17 +75,18 @@ abbrev outBytes : Nat := 64 * 24
 
 /-- **The instance's arguments** at its entry `m`: the slots `slots` (`N / 8` of them), `start`
 and `out`, passed as `N` has them, the stack arguments' 16 bytes above the return address not
-wrapping; and the bytes of the slots' array, where it is one (`slotsAt`, `8 · N / 8` bytes at R8 for
-`N ≥ 16`, none for `N = 8`). -/
+wrapping; and the bytes of the slots' array, where it is one (`8 · N / 8` bytes at R8 for `N ≥ 16`,
+not wrapping around, none for `N = 8`). -/
 def FoldArgs (N : Nat) (slots : List Nat) (start : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
   slots.length = N / 8 ∧ (rspOf m).toNat + 24 ≤ 2 ^ 64 ∧
   match N with
   | 8 => (reg m .r8).toNat = slots.getD 0 0 ∧ (reg m .r9).toNat = start ∧
       WordAt m.dmem (rspOf m + 8#64) 8 out.toNat
-  | 64 => (reg m .r9).toNat = slots.length ∧
+  | 64 => (reg m .r9).toNat = slots.length ∧ NoWrap (reg m .r8) (8 * slots.length) ∧
       (∀ i < slots.length, UsizeAt m.dmem (off (reg m .r8) (8 * i)) (slots.getD i 0)) ∧
       WordAt m.dmem (rspOf m + 8#64) 8 start ∧ WordAt m.dmem (rspOf m + 16#64) 8 out.toNat
-  | _ => (∀ i < slots.length, UsizeAt m.dmem (off (reg m .r8) (8 * i)) (slots.getD i 0)) ∧
+  | _ => NoWrap (reg m .r8) (8 * slots.length) ∧
+      (∀ i < slots.length, UsizeAt m.dmem (off (reg m .r8) (8 * i)) (slots.getD i 0)) ∧
       (reg m .r9).toNat = start ∧ WordAt m.dmem (rspOf m + 8#64) 8 out.toNat
 
 /-- The bytes the arguments occupy in memory: the stack arguments and the slots' array. -/
