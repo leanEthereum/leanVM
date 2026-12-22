@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Callees
-public import ProverAsm.Model.Bus.Leaves.Build
+public import ProverAsm.Model.Bus.Leaves.Filled
 public import ProverAsm.Runtime.GPowersSite
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
@@ -324,15 +324,21 @@ def leavesTask (y : LeavesJob) (t : Nat) (d : DataMem) : DataMem :=
   (List.range 3).foldl (fun d s ↦ slotsWrite (y.bases 2 s) (lv.sixteens s)
     (slotsWrite (y.bases 1 s) (lv.fours s) (slotsWrite (y.bases 0 s) (lv.values s) d))) d
 
+/-- **Every group's first block is not `onto`**: a task's first block of a chunk fills the whole chunk, so every
+slot the closure copies out of its stages is written (`Model.Bus.Leaves.group_written`: the Rust's
+`assume_init_ref` and `stream.copy` read only written slots, and `slotsWrite` writes every slot they copy).
+`build_leaves`' groups meet it (`Model.Bus.Leaves.buildLeaves_groupsFilled`). -/
+def LeavesFilled (y : LeavesJob) : Prop := ∀ grp ∈ y.groups, GroupFilled grp
+
 /-- A claim's effect: its tasks in order. -/
 def leavesEff (y : LeavesJob) : Claim → DataMem → DataMem := loopEff (leavesTask y)
 
 /-- **`build_leaves`' job meets the pool's contract** with `S` bytes of stack, on every pool, job and readiness: a
 claim writes its tasks' slots (`leavesEff`), stopping where the Rust panics (an index out of bounds, a slice past a
-stage). -/
+stage), each group's first block not `onto` (`LeavesFilled`). -/
 def BuildLeavesJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
-  ∀ T tbs y vt Ready, JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
-    (fun _ ↦ [])
+  ∀ T tbs y vt Ready, LeavesFilled y →
+    JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq (fun _ ↦ [])
 
 end ProverAsm.Contract.Bus.BalanceCallees
 
