@@ -239,7 +239,7 @@ theorem regions_apart (hpre : InvPre m0) {c : Cut} (hrs : c.rs = invRs) {g : Nat
 theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.code kf)
     {A B : Cut2} {la lb : List (Nat × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState}
     {S : SState} {σ : List (Nat × Sym)} {j i r e : Nat} (hj : j < 3)
-    (hA : At2 k m0 96 (Out m0) NoH A (Facts x la) g st)
+    (hA : At2 k m0 96 (Out m0) NoH A (Facts m0 x la) g st)
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call Gf264Frobenius.entryLabel i))
     (hi : B.i = i) (hrsA : A.rs = invRs) (hAd : A.dirty = lim0)
@@ -252,7 +252,7 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
     (hrdi : kOf (st1.data.regs.get64 .rdi) = kOf x ^ e)
     (hP : ∀ d2 : MachineData, kOf (d2.regs.get64 .rax) = kOf x ^ (e * 2 ^ sqCount j) →
       ∀ p ∈ lb, kOf (gC σ [(.rax, r)] [] (A.envAt k g st.data) d2 p.1) = kOf x ^ p.2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k m0 96 (Out m0) NoH B (Facts x lb)
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k m0 96 (Out m0) NoH B (Facts m0 x lb)
       (gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   have hL := layout_of hpre
   have h17 := base17 hpre hA.fixed.base
@@ -317,7 +317,13 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
     (by rw [halB]; intro q hq; cases hq), hb,
     fun a h ↦ .inl (covered_all (ex := exOf [(.rax, r)] []) (gC_gok _ _ _ _ _) hcv
       (h.elim id False.elim)),
-    by rw [hg18]; exact hA.p.1, by rw [hg19]; exact hA.p.2.1, hP st2.data ?_⟩
+    by rw [hg18]; exact hA.p.1, by rw [hg19]; exact hA.p.2.1, hP st2.data ?_,
+    ((hA.p.2.2.2.trans (hm.sameOutside_within hA.wf hw)).trans hso).mono fun a h ↦
+      h.elim (fun h ↦ h.elim id (lim0_stack hL hrsA hA.fixed.base)) fun h ↦ out_stack (by
+        unfold Out
+        change InRange (stackBelow st1.data 88) 88 a at h
+        unfold stackBelow at h
+        rwa [hcs] at h)⟩
   · unfold Out
     unfold stackBelow at h
     rwa [hcs] at h

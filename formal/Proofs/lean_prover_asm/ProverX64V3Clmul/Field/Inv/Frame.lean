@@ -5,10 +5,10 @@ public import ProverX64V3Clmul.Field.Inv.Exec
 /-!
 # `F64::inv`'s frame and its edges between cuts (x86-64)
 
-The facts at every cut (`Facts x l`): ghosts 18 and 19 are the addresses of `FROBENIUS` and of
-the lookup, and each ghost `j` of `l`
-is `x^e` in `K` for its exponent `e` (`x` the argument). The outer memory (`Out`) is the callee's
-stack, the 88 bytes below the frame. `Layout` is what the bounds need of the entry: RSP is `8`
+The facts at every cut (`Facts m0 x l`): ghosts 18 and 19 are the addresses of `FROBENIUS` and of
+the lookup, each ghost `j` of `l` is `x^e` in `K` for its exponent `e` (`x` the argument), and
+memory is the entry's outside the function's stack (`F64::inv`'s and `frobenius`'s). The outer
+memory (`Out`) is the callee's stack, the 88 bytes below the frame. `Layout` is what the bounds need of the entry: RSP is `8`
 modulo `16`, the lookup 16-aligned.
 
 `op_next`: a walk's leaf at the next cut, `At2.next` with the frame, the regions and the bounds
@@ -31,11 +31,12 @@ def Out (m0 : MachineData) (a : BitVec 64) : Prop :=
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The facts at a cut: ghosts 18 and 19 the addresses of `FROBENIUS` and of the lookup, ghost
-`p.1` the power `x^p.2` in `K` for `p ∈ l`. -/
-def Facts [Kraken.Labels] (x : BitVec 64) (l : List (Nat × Nat)) :
+`p.1` the power `x^p.2` in `K` for `p ∈ l`, memory the entry's outside the stack. -/
+def Facts [Kraken.Labels] (m0 : MachineData) (x : BitVec 64) (l : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g _ ↦ g 18 = addrOf frobLabel ∧ g 19 = addrOf spillLabel ∧
-    ∀ p ∈ l, kOf (g p.1) = kOf x ^ p.2
+  fun g d ↦ g 18 = addrOf frobLabel ∧ g 19 = addrOf spillLabel ∧
+    (∀ p ∈ l, kOf (g p.1) = kOf x ^ p.2) ∧
+    SameOutside m0.dmem d.dmem (InRange (stackBelow m0 invStack) invStack)
 
 /-- The entry's alignment and room. -/
 structure Layout [Kraken.Labels] (m0 : MachineData) : Prop where
@@ -142,18 +143,50 @@ end
 
 variable [Host] {k : Nat} {m0 : MachineData} {x : BitVec 64}
 
+/-- The frame's range `lim0` is in the function's stack. -/
+theorem lim0_stack (hL : Layout m0) {c : Cut} (hrs : c.rs = invRs) {g : Nat → BitVec 64}
+    {d : MachineData} {ret : BitVec 64} (h17 : g 17 + BitVec.ofNat 64 96 = rspOf m0)
+    {a : BitVec 64} (h : InLim (c.env g d ret) lim0 a) :
+    InRange (stackBelow m0 invStack) invStack a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  simp only [lim0, List.mem_singleton] at hq
+  subst hq
+  simp only [Cut.env, Env.ofMachine, Cut.regions, hrs, invRs, List.map_cons,
+    List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, -⟩ := hb
+  have hge := hL.rspGe
+  have hlt := (rspOf m0).isLt
+  have hgl := (g 17).isLt
+  have h17n : (g 17).toNat = (rspOf m0).toNat - 96 := by
+    rw [← h17, BitVec.toNat_add, BitVec.toNat_ofNat]
+    rw [← h17, BitVec.toNat_add, BitVec.toNat_ofNat] at hge
+    omega
+  simp only [Nat.add_zero] at h1 h2
+  unfold InRange stackBelow invStack invFrame
+  rw [BitVec.toNat_sub, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have := a.isLt
+  omega
+
+omit [Host] in
+/-- The outer memory is in the function's stack. -/
+theorem out_stack {a : BitVec 64} (h : Out m0 a) : InRange (stackBelow m0 invStack) invStack a := by
+  unfold Out InRange at h
+  change (a - (rspOf m0 - BitVec.ofNat 64 184)).toNat < 184
+  omega
+
 /-- **A leaf at the next cut**: `At2.next`, given the decision, the frame's coverage, the new
 ghosts (all from 20 on) and their facts. -/
 theorem op_next (hL : Layout m0) {A B : Cut2} {la lb : List (Nat × Nat)} {g : Nat → BitVec 64}
     {st st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
-    (hA : At2 k m0 96 (Out m0) NoH A (Facts x la) g st)
+    (hA : At2 k m0 96 (Out m0) NoH A (Facts m0 x la) g st)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σ A B 3 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered σ [] A B) = true)
     (hσ : σ.all (fun q ↦ decide (20 ≤ q.1)) = true)
     (hrs : B.rs = invRs) (hal : B.aliases = []) (hbd : B.bounds = invBounds)
-    (hP : ∀ p ∈ lb, kOf (gOf σ (A.envAt k g st.data) p.1) = kOf x ^ p.2) :
-    At2 k m0 96 (Out m0) NoH B (Facts x lb) (gOf σ (A.envAt k g st.data)) st' := by
+    (hP : ∀ p ∈ lb, kOf (gOf σ (A.envAt k g st.data) p.1) = kOf x ^ p.2)
+    (hrsA : A.rs = invRs := by rfl) :
+    At2 k m0 96 (Out m0) NoH B (Facts m0 x lb) (gOf σ (A.envAt k g st.data)) st' := by
   have h17 : gOf σ (A.envAt k g st.data) 17 = g 17 := gOf_low hσ (by decide)
   have h18 : gOf σ (A.envAt k g st.data) 18 = g 18 := gOf_low hσ (by decide)
   have h19 : gOf σ (A.envAt k g st.data) 19 = g 19 := gOf_low hσ (by decide)
@@ -163,7 +196,10 @@ theorem op_next (hL : Layout m0) {A B : Cut2} {la lb : List (Nat × Nat)} {g : N
     exact bounds_ok hL hrs (by rw [h17]; exact hA.fixed.base) (by rw [h19]; exact hA.p.2.1)
   exact hA.next hm hpc hok (fresh2_none (by rw [hrs]; rfl)) (by rw [hal]; intro q hq; cases hq) hb
     (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv (h.elim id False.elim)))
-    ⟨by rw [h18]; exact hA.p.1, by rw [h19]; exact hA.p.2.1, hP⟩
+    ⟨by rw [h18]; exact hA.p.1, by rw [h19]; exact hA.p.2.1, hP,
+      (hA.p.2.2.2.trans (hm.sameOutside_within hA.wf (by
+        simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2))).mono fun a h ↦
+        h.elim id (lim0_stack hL hrsA hA.fixed.base)⟩
 
 /-! ## The values -/
 
