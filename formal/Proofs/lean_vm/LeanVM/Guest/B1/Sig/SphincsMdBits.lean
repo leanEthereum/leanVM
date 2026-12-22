@@ -16,7 +16,7 @@ public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.CoreLemmas
 import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 

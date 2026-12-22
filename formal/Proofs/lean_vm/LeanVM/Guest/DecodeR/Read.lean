@@ -3,7 +3,7 @@ module
 public import LeanVM.Guest.DecodeR.Decode
 public import LeanVM.Guest.Sites.Check
 import LeanVM.ToMathlib.List
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The readers' reads, the dictionary an argument

@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Protocol.RingVerifier
-public import LeanVM.Parameters.MulN
+public import Common.Generator.MulN
 public import LeanVM.Protocol.RingMap
 public import Spec.Verifier.RingSwitch
 

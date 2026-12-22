@@ -114,11 +114,15 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
-runtime's memory and from each other, the callee-saved registers and the mapped memory are kept, and memory changes
-only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in `W`. -/
-def FreesPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
+workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
+memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
+`W`. -/
+def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
-  rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+  rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
+    (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
     Saved m m' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
@@ -171,7 +175,7 @@ values there, which the result holds, its point in a heap block it handed out (`
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
-def ProductsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
@@ -267,7 +271,7 @@ rounds bound and the evaluations it sent, which are, in table order, each table'
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
-def TablePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
@@ -305,13 +309,13 @@ structure Frames where
 `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`). -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `prove_products_with` runs the batched GKR on the three trees. -/
-  products : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  products : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     ProductsSpec rt F.products cell tb F.scratchOff
   /-- `table_sumcheck::prove` runs the table sumcheck and returns the tables' claims. -/
-  table : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  table : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TableSpec rt F.table cell tb F.scratchOff
   /-- `products_into` forms the products of a level's four-tuples. -/
-  productsInto : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → ProductsIntoSpec F.productsInto
+  productsInto : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → ProductsIntoSpec F.productsInto
 
 end
 

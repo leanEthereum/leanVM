@@ -7,7 +7,7 @@ public import Mathlib.Algebra.Polynomial.Expand
 # Words as polynomials, by classes of bit positions mod 4
 
 The tools of the carry-less product by integer multiplication (`clmulLow`,
-`NativeRustcVm.Field.ClmulLow`): a bit as an element of `GF(2)` (`zb`), a word's coefficients
+`Common.Clmul.Low`): a bit as an element of `GF(2)` (`zb`), a word's coefficients
 (`coeff_toPoly`), the bits of a word at positions `≡ r (mod 4)` as a polynomial over `ℕ` in
 `X = x^4` (`cls`), the masks `0x1111…`, `0x2222…`, `0x4444…`, `0x8888…` (`mask`), and the
 digits of `F(16)` while `F`'s coefficients stay below `16` (`eval16_div`, `testBit_eval16`), so

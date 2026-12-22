@@ -162,23 +162,59 @@ def reduceNibbles : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 13
 pinned assembly places them (`.p2align 3`). -/
 def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
 
-/-- `gkr::prove_products_with`'s constants (`.LCPI384_*`, `F192::ONE`). -/
+/-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
+def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
+
+/-- `gkr::products_into`'s constants: its own (`.LCPI308_0`) and its pool closure's (`.LCPI311_0`). -/
+def productsIntoRodata : List (Label × List UInt8) :=
+  [(".LCPI308_0", reduceNibbles ++ reduceNibbles), (".LCPI311_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The constants of the GKR's layers that `prove_products_with` runs (`QuaternaryLayerState`, `vertical`) and of
+`products_into`. -/
+def gkrRodata : List (Label × List UInt8) :=
+  productsIntoRodata ++
+    [(".LCPI394_0", reduceNibbles ++ reduceNibbles), (".LCPI396_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI398_0", wordsLE [0, 1, 0, 0]), (".LCPI398_1", wordsLE [0, 0, 1, 0]), (".LCPI398_2", wordsLE [1, 0, 0, 1]),
+    (".LCPI398_3", reduceNibbles ++ reduceNibbles), (".LCPI400_0", wordsLE [1]),
+    (".LCPI400_1", reduceNibbles ++ reduceNibbles), (".LCPI402_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI404_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The constants of the multilinear library's `fill_eq_doubling` and of the pool's chunked `for_each`. -/
+def eqRodata : List (Label × List UInt8) :=
+  [(".LCPI758_0", reduceNibbles ++ reduceNibbles), (".LCPI758_1", reduceNibbles),
+    (".LCPI759_0", reduceNibbles ++ reduceNibbles)]
+
+/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, its callees' (`gkrRodata`,
+`eqRodata`). -/
 def productsRodata : List (Label × List UInt8) :=
   [(".LCPI384_0", wordsLE [0, 0, 8, 0]), (".LCPI384_1", wordsLE [8, 0, 0, 8]),
     (".LCPI384_2", wordsLE [0, 8]), (".LCPI384_3", wordsLE [0, 8, 0, 0]),
     (".LCPI384_4", wordsLE [0, 0, 1, 0]), (".LCPI384_5", reduceNibbles ++ reduceNibbles),
     (".LCPI384_6", reduceNibbles), (".LCPI384_7", wordsLE [0, 0, 1, 0]),
-    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0])]
+    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0])] ++ gkrRodata ++ eqRodata
 
-/-- `table_sumcheck::prove`'s constants (`.LCPI336_*`, `F192::ONE`). -/
+/-- `table_sumcheck::prove`'s constants: its own (`.LCPI336_*`), `F192::ONE`, its callees' (`.LCPI355_0` to
+`.LCPI358_0`, the field's and the multilinear library's, `eqRodata`). -/
 def tableRodata : List (Label × List UInt8) :=
   [(".LCPI336_0", wordsLE [1, 2, 3, 4]), (".LCPI336_1", wordsLE [4]),
     (".LCPI336_2", wordsLE [2 ^ 63]), (".LCPI336_3", wordsLE [8]),
     (".LCPI336_5", reduceNibbles), (".LCPI336_6", reduceNibbles ++ reduceNibbles),
-    (".LCPI336_7", [1, 0, 0, 0]), (oneLabel, wordsLE [1, 0, 0])]
+    (".LCPI336_7", [1, 0, 0, 0]), (oneLabel, wordsLE [1, 0, 0]),
+    (".LCPI355_0", reduceNibbles ++ reduceNibbles), (".LCPI356_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI357_0", reduceNibbles ++ reduceNibbles), (".LCPI358_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI747_0", reduceNibbles64), (".LCPI751_0", reduceNibbles), (".LCPI761_0", reduceNibbles)] ++ eqRodata
 
-/-- `gkr::products_into`'s constant (`.LCPI308_0`). -/
-def productsIntoRodata : List (Label × List UInt8) := [(".LCPI308_0", reduceNibbles ++ reduceNibbles)]
+/-- `leaf::prove_balance`'s constants: its own (`.LCPI332_*`), its callees' (the leaves' fill, `push_terms`,
+`accumulate_form`, the multilinear library's, the verifier's `stack_offsets`) and `prove_products_with`'s. -/
+def balanceRodata : List (Label × List UInt8) :=
+  [(".LCPI332_0", wordsLE [2 ^ 63]), (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63]), (".LCPI332_2", wordsLE [63]),
+    (".LCPI332_3", wordsLE [1]), (".LCPI332_5", wordsLE [0, 1]), (".LCPI332_6", reduceNibbles),
+    (".LCPI332_7", [1, 0, 0, 0]), (".LCPI382_0", reduceNibbles64), (".LCPI382_1", reduceNibbles ++ reduceNibbles),
+    (".LCPI382_2", reduceNibbles), (".LCPI383_0", reduceNibbles), (".LCPI385_0", reduceNibbles),
+    (".LCPI386_0", reduceNibbles), (".LCPI751_0", reduceNibbles), (".LCPI756_0", reduceNibbles),
+    (".LCPI761_0", reduceNibbles), (".LCPI763_1", reduceNibbles), (".LCPI763_2", [1, 0, 0, 0]),
+    (".LCPI1167_0", wordsLE [0, 1, 2, 3]), (".LCPI1167_1", wordsLE [4]), (".LCPI1167_2", wordsLE [8]),
+    (".LCPI1167_3", wordsLE [12]), (".LCPI1167_4", wordsLE [16])] ++ productsRodata
 
 end
 

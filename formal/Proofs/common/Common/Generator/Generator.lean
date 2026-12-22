@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.Generator
+  Common.Generator.Generator
 
   The order of the generator `g = x` of `K^×` (`Spec.Field`): a kernel-checked
   certificate, and what exponent addressing needs of it.
@@ -7,10 +7,9 @@
 
 module
 
-import LeanVM.Parameters.Field
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
-import LeanVM.Parameters.PohligHellman
+import Common.Generator.PohligHellman
 public import Spec.Field
 public import Common.FieldLaws
 import Mathlib.FieldTheory.Finite.Basic
@@ -33,7 +32,7 @@ checked there by `decide +kernel` on the words' products in `ℕ`, not being `1`
 `orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
-the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
+the seven checks; lean_vm's `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
 seventh.
 
 Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`; `0` is never an

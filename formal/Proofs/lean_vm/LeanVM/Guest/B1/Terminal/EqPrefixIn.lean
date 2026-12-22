@@ -18,7 +18,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The prefix chains, loading their regions

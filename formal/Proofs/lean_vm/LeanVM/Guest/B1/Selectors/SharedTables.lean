@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.B1.Selectors.IndexMle
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases

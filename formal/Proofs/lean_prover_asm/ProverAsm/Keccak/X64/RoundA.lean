@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUni
 /-!
 # The first round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
 
-The first 191 instructions of `.LBB169_66` (`blkA`): θ from the column parities in `parReg`, ρ
+The first 191 instructions of `.LBB203_66` (`blkA`): θ from the column parities in `parReg`, ρ
 and π, χ and ι, the round constant broadcast from offset `16 * k` of rustc's table. `startA k` is
 the loop's head in iteration `k < 11` (`Layout.base`), the lanes at `inLoc`.
 
@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
 
-/-- The loop's first round: the first 191 instructions of `.LBB169_66`. -/
+/-- The loop's first round: the first 191 instructions of `.LBB203_66`. -/
 def blkA : List Directive := b51.take 191
 
 /-- The loop's head in iteration `k`. -/
