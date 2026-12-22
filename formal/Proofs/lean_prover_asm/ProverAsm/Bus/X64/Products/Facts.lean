@@ -4,13 +4,16 @@ public import ProverAsm.Bus.X64.Products.Cuts
 public import ProverAsm.Bus.X64.Products.Defs
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.X64.GotSlots
+public import ProverAsm.Heavy
+public meta import Bridge.ProverAsm.Statement.Bus.Layout
+public meta import ProverAsm.Bus.X64.Products.Cuts
 
 /-!
 # `gkr::prove_products_with`: what its cuts carry
 
 - the outer memory (`Out`, for `At2`): the runtime's memory at the entry and the stack below the
-  frame; the frame's heap part (`Hp`) the runtime's memory at the entry and what was not data
-  memory then (the blocks the function allocates);
+  frame; the frame's heap part (`Hp`) what `ProductsPost` lets the body change: `DispatchMem` and
+  the arguments' regions;
 - the local area's base (`LocOk`): 64-aligned, at most 63 bytes below the frame's 48;
 - the entry state's facts the frame needs, from `ProductsPre`'s `RtPre`: the stack (`StackOk`),
   the GOT slots (`got_facts`);
@@ -22,7 +25,7 @@ namespace ProverAsm.Bus.X64.Products
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
-open ProverAsm.Statement.Bus.X64
+open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 
 set_option Elab.async false
 
@@ -34,9 +37,12 @@ set_option Elab.async false
 def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 48) a
 
-/-- The frame's heap part: the runtime's memory at the entry and what was not data memory then. -/
-def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
-  fun _ a => σ0.own a ∨ Unm m0 a
+/-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
+writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
+arguments' regions. -/
+def Hp (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
+    (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
+  fun _ p => DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.regions m0) p
 
 /-- The local area's base: 64-aligned, its 3072 bytes below the frame's 48, at most 63 bytes
 lower. -/
@@ -208,6 +214,205 @@ theorem leaves_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS 
   rw [below_iff hs hS, toNat_add_ofNat _ _ (by omega)] at h
   have := hs.1
   omega
+
+/-! ## The constants -/
+
+omit [Host] in
+/-- A range none of whose bytes lies in `[lo, hi)` is apart from it. -/
+theorem apart_of_bytes {a : BitVec 64} {n lo hi : Nat} (hnw : NoWrap a n) (hn : 0 < n) (hlh : lo < hi)
+    (h : ∀ i < n, ¬(lo ≤ (a + BitVec.ofNat 64 i).toNat ∧ (a + BitVec.ofNat 64 i).toNat < hi)) :
+    a.toNat + n ≤ lo ∨ hi ≤ a.toNat := by
+  unfold NoWrap at hnw
+  have := a.isLt
+  by_contra hc
+  by_cases hlo : lo ≤ a.toNat
+  · exact h 0 hn ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
+  · exact h (lo - a.toNat) (by omega)
+      ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
+
+omit [Host] in
+/-- `a + i` is in the `n` bytes from `a`, `i < n`. -/
+theorem inRange_add_self {a : BitVec 64} {n i : Nat} (hi : i < n) :
+    InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+/-- **A constant's region at the entry** (`consts`): not wrapping, data memory, apart from the stack
+and the return address and from the `Leaves`, none of the runtime's, aligned as `tableAlign` says. -/
+structure ConstOk (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Label × Nat) : Prop where
+  nw : NoWrap (addrOf c.1) c.2
+  mapped : Mapped m0.dmem (addrOf c.1) c.2
+  stack : Apart (addrOf c.1) c.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
+  leaves : Apart (addrOf c.1) c.2 (reg m0 .rsi) 288
+  own : ∀ i < c.2, ¬σ0.own (addrOf c.1 + BitVec.ofNat 64 i)
+  align : (addrOf c.1).toNat % tableAlign c.1 = 0
+
+omit [Host] in
+theorem consts_pos : ∀ c ∈ consts, 0 < c.2 := by decide
+
+/-- A static the dispatches read (`DispatchStatics`'s bytes, `n` of them from `a`, not wrapping, data
+memory): a constant's region, from `SharedApart`. -/
+theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {l : Label} {n : Nat}
+    (hnw : NoWrap (addrOf l) n) (hn : 0 < n) (hm : Mapped m0.dmem (addrOf l) n)
+    (hd : ∀ i < n, DispatchShared pool wp T cell m0.dmem (addrOf l + BitVec.ofNat 64 i))
+    (hal : tableAlign l = 1) : ConstOk σ0 S m0 (l, n) := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2
+  obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
+  unfold NoWrap at hnw hlnw
+  have hx : ∀ i < n, (addrOf l + BitVec.ofNat 64 i).toNat = (addrOf l).toNat + i :=
+    fun i hi => toNat_add_ofNat _ _ (by omega)
+  refine ⟨hnw, hm, ?_, ?_, fun i hi => (hsa _ (hd i hi)).2.1, by rw [show tableAlign (l, n).1 = 1 from hal]; exact Nat.mod_one _⟩
+  · have := apart_of_bytes (lo := (rspOf m0).toNat - S) (hi := (rspOf m0).toNat + 8) hnw hn (by omega) fun i hi h =>
+      (hsa _ (hd i hi)).1 ((scratchRet_iff hs).mpr h)
+    unfold Apart
+    rw [rsp_sub_toNat hs le_rfl]
+    dsimp only
+    omega
+  · have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ sc.regions T ++ (a.regions m0 ++ tableRegions productsRodata) :=
+      List.mem_append_right _ (List.mem_append_left _ (by simp [ProductsArgs.regions]))
+    have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hn (by omega) fun i hi h =>
+      (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
+    unfold Apart addrOf at *
+    dsimp only at *
+    omega
+
+/-- **The constants' regions at the entry.** -/
+theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ consts, ConstOk σ0 S m0 c := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨hT, hRA⟩ := hpre.2.2.2.2.2.2.2.2.2.1
+  have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨hNT, hNP⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1
+  obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
+  unfold NoWrap at hlnw
+  have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ a.regions m0 := by simp [ProductsArgs.regions]
+  intro c hc
+  simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
+  · have ht' := List.mem_of_mem_take ht
+    have hpos : 0 < t.2.length := consts_pos _ (by
+      simp only [consts, List.mem_append, List.mem_map]; exact .inl ⟨t, ht, rfl⟩)
+    obtain ⟨-, ⟨hm, hnw, hst⟩, hal⟩ := hT t ht'
+    unfold NoWrap at hnw
+    have htr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata :=
+      List.mem_map_of_mem ht'
+    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ htr) i hi).1, hal⟩
+    have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hpos (by omega)
+      fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
+        ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
+    unfold Apart addrOf at *
+    dsimp only at *
+    omega
+  · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
+      (fun i hi => .inr (.inl (inRange_add_self (by omega)))) (by decide)
+  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.1.1 hpool.2.1.1)
+      (fun i hi => .inr (.inr (.inl (inRange_add_self (by omega))))) (by decide)
+  · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
+    have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
+    rw [hpc] at hnw hst hra
+    unfold NoWrap at hnw
+    refine ⟨hnw, hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, hst, ?_,
+      fun i hi => (hRS _ (List.mem_append_right _ (List.mem_cons_self ..)) i hi).1,
+      by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _⟩
+    have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw (by decide) (by omega)
+      fun i hi h => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
+        ⟨_, List.mem_append_left _ hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
+    unfold Apart addrOf at *
+    dsimp only at *
+    omega
+
+/-- **A constant's byte** is not outer memory. -/
+theorem const_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) {c : Label × Nat}
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬Out σ0 S m0 (addrOf c.1 + BitVec.ofNat 64 i) := by
+  have hs := pre_stack hpre
+  obtain ⟨hnw, -, hst, -, hown, -⟩ := consts_ok hpre c hc
+  refine fun h => h.elim (hown i hi) fun h => ?_
+  unfold Apart at hst
+  unfold NoWrap at hnw
+  rw [rsp_sub_toNat hs le_rfl] at hst
+  rw [below_iff hs hS, toNat_add_ofNat _ _ (by omega)] at h
+  have := hs.1
+  omega
+
+omit [Host] in
+theorem consts_length : consts.length = 14 := by decide
+
+omit [Host] in
+theorem tableAlign_pow (l : Label) : ∃ n ≤ 5, tableAlign l = 2 ^ n := by
+  unfold tableAlign
+  split
+  · exact ⟨5, by decide, rfl⟩
+  split
+  · exact ⟨4, by decide, rfl⟩
+  · exact ⟨0, by decide, rfl⟩
+
+omit [Host] in
+/-- A base `2 ^ n`-aligned, `n ≤ 6`: its alignment fact's value is `0`. -/
+theorem and_mask_lt {x : BitVec 64} {n : Nat} (hn : n ≤ 6) (h : x.toNat % 2 ^ n = 0) :
+    (BinOp.apply .and .W64 (x + BitVec.ofInt 64 0) (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1 := by
+  simp only [BinOp.apply, low, ext, BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.setWidth_eq]
+  rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+    have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
+    Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+/-- **The constants' alignment facts**, their bases from region `r0` their labels. -/
+theorem constAl_ok {env : Env} {r0 : Nat}
+    (hb : ∀ j (h : j < consts.length), env.base (r0 + j) = addrOf consts[j].1)
+    (hal : ∀ c ∈ consts, (addrOf c.1).toNat % tableAlign c.1 = 0) :
+    ∀ q ∈ constAl r0, (q.1.eval env).toNat < q.2 := by
+  intro q hq
+  obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hq
+  obtain ⟨n, hn, he⟩ := tableAlign_pow consts[j].1
+  show (BinOp.apply .and .W64 (env.base (r0 + j) + BitVec.ofInt 64 0)
+    (BitVec.ofNat 64 (tableAlign consts[j].1 - 1))).toNat < 1
+  rw [hb j hj, he]
+  exact and_mask_lt (by omega) (he ▸ hal _ (List.getElem_mem hj))
+
+omit [Host] in
+/-- The eleven constants' words hold their bytes. -/
+theorem constW_bytes : ∀ t ∈ productsRodata.take 11, ∀ i < t.2.length / 8, ∀ b < 8,
+    NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (wordAt8 t.2 (8 * i))) b = t.2.getD (8 * i + b) 0 := by
+  heavy_decide
+
+omit [Host] in
+theorem consts_take (j : Nat) (h1 : j < consts.length) (h2 : j < (productsRodata.take 11).length) :
+    consts[j].1 = (productsRodata.take 11)[j].1 := by
+  rw [consts_length] at h1
+  have : j < 11 := by have := h2; simp at this; omega
+  interval_cases j <;> rfl
+
+/-- **The constants' words**, their bases from region `r0` their labels and their bytes in place
+(`TablesAt`). -/
+theorem constW_ok {env : Env} {r0 : Nat}
+    (hb : ∀ j (h : j < consts.length), env.base (r0 + j) = addrOf consts[j].1)
+    (hby : ∀ t ∈ productsRodata, BytesAt env.mem0 (addrOf t.1) t.2) :
+    ∀ w ∈ constW r0, ∀ i < w.n, env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (NativeRustcX64.Sym.byteOf (w.v.eval env) i) := by
+  intro w hw b hb8
+  simp only [constW, List.mem_flatten, List.mem_mapIdx] at hw
+  obtain ⟨_, ⟨j, hj, rfl⟩, hw⟩ := hw
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hw
+  rw [List.mem_range] at hi
+  have hj11 : j < 11 := by have := hj; simp at this; omega
+  have ht := List.getElem_mem hj
+  show env.mem0.get? (env.base (r0 + j) + BitVec.ofNat 64 (8 * i + b)) =
+    some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (wordAt8 _ (8 * i))) b)
+  replace hb8 : b < 8 := hb8
+  have hlt : 8 * i + b < (productsRodata.take 11)[j].2.length := by omega
+  rw [hb j (by rw [consts_length]; omega), consts_take j _ hj, constW_bytes _ ht i hi b hb8,
+    hby _ (List.mem_of_mem_take ht) _ hlt]
+  rw [List.getD_eq_getElem?_getD]
+  generalize (productsRodata.take 11)[j].2 = xs at hlt ⊢
+  rw [List.getElem?_eq_getElem hlt]
+  rfl
 
 /-- A range of the stack below the frame: data memory, apart from the frame, the `Leaves` and the
 GOT slots, outer memory. -/
