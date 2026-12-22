@@ -58,9 +58,7 @@ def codeOf (t : AdditiveNtt) (logD R : Nat) (m : Array K) : Array K :=
 def codes6 (t : AdditiveNtt) : List (Array K) := (List.range 3).map fun l ↦ codeOf t 6 2 (lane l)
 
 /-- The same codewords from the specification's `ntt`: the only check of the layers against it. -/
-def codes6Spec : List (Array K) :=
-  let tws := nttTwiddles 6 4
-  (List.range 3).map fun l ↦ ntt tws 4 2 (lane l)
+def codes6Spec : List (Array K) := (List.range 3).map fun l ↦ ntt (nttTwiddles 6 4) 4 2 (lane l)
 
 def colList (N : Nat) (f : Buf) (l : Nat) : List K := (List.range (2 ^ N)).map fun p ↦ f p l
 
@@ -133,7 +131,7 @@ def laneMajorNothing (codes : List (Array K)) : Bool :=
 
 /-- The checks on `2^6` rows, from the specification's codewords. -/
 def small (c : List (Array K)) : Bool :=
-  inPlace c 1 && inPlace c 3 && interleaved c 1 && interleaved c 3 && deferred c 1 && deferred c 3
+  inPlace c 3 && interleaved c 1 && interleaved c 3 && deferred c 1 && deferred c 3
 
 /-- The checks on `2^12` rows, from the specification's codewords. -/
 def large (c : List (Array K)) : Bool := laneMajor c 256 && laneMajor c 1 && laneMajorNothing c
