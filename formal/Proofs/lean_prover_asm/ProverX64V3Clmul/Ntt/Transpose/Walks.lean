@@ -216,6 +216,13 @@ theorem wD32_7 :
       (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
       head c98 9 wD32.S7 [(0, 24, 120)] = true := by
   decide +kernel
+/-- The head's frame writes, in `.L…_13`'s dirty ranges. -/
+theorem head98_cov :
+    (head.dirty ++ [(0, 24, 120)]).all
+      (covered ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, v43S),
+        (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, v44S)])
+        [] head c98) = true := by
+  decide +kernel
 
 sym_walk w365 := run code (jumpTable code) cuts c365.i c365.S
 theorem w365_0 :
