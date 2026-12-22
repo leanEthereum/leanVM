@@ -212,8 +212,7 @@ theorem vec_byte {hv : TranscriptTier.VecHdr} {size len i : Nat} (hle : len ≤ 
 theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {d d' : MachineData} {sp : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, R x → scratchRet m0 S x)
-    (hrc : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i)) :
+    (hR : ∀ x, R x → scratchRet m0 S x) :
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d' := by
   obtain ⟨pv, ⟨hfs, hpf, hoh, hob, hsl, hslots, hdj⟩, hprov, hrcAt⟩ := h
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
@@ -230,7 +229,8 @@ theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     VecHdrAt.keep hoh hs (fun i hi => by rw [addr_add]; exact hps _ (by show 264 + i < 288; omega)),
     BlocksLive.keep hob hk, hsl,
     fun i hi hsi => BytesVecAt.keep (hslots i hi hsi) hk hs (fun j hj => ?_) fun j hj => ?_, hdj⟩,
-    hprov.imp_right fun h b hb => ?_, BytesAt.keep hrcAt hs fun i hi => fun hr => hrc i hi (hR _ hr)⟩
+    hprov.imp_right fun h b hb => ?_, BytesAt.keep hrcAt hs fun i hi hr => regionsRc_not_stack hpre
+      ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩ (hR _ hr)⟩
   · obtain ⟨b, hb, hx⟩ := vec_byte (size := 1) (len := (a.ps.proof ++ bytes).length) (i := i) hpf.1.2.2.2 (by omega)
     rcases hprov with he | hh
     · rw [he] at hb
@@ -254,7 +254,6 @@ theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **`PR` across writes to the stack**, under ghosts `g'` that keep `PR`'s: `Base` given. -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hrc : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i))
     {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes g d)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
@@ -265,7 +264,7 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hA : ∀ y, InRegions (a.regions m0) y → ¬R y := fun y hy hr => regions_not_stack hpre hy (hR y hr)
   obtain ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest,
-    σ, rtAt_stack hpre hrt hs hk hR, hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR hrc,
+    σ, rtAt_stack hpre hrt hs hk hR, hlive, Products.PoolReady.stack hpre hpool hk hs hR, fun t => ?_, PsAt.stack hpre hps hs hk hR,
     fun t => ?_⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     exact CloneOk.keep (hcl t) hs hk hN

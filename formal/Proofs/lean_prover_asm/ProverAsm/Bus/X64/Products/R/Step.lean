@@ -143,7 +143,6 @@ theorem stack_region_old (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
 
 /-- **`rt → hd`**: the root layers' `Vec`s, at `ptr_t + 24 D` in the layers' block. -/
 theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    (hrc : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i))
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) Products.rt
@@ -197,7 +196,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hro : ∀ r2 < 28, r2 ∉ hd.ro → r2 = 0 ∨ r2 = 8 ∨ r2 = 9 ∨ r2 = 24 := by decide
   have hlen : hd.rs.length = 28 := by decide
   refine pstep hpre hS hrtS hhdS hA hm hpc okRtHd (by decide) (fun q hq => ?_) ?_ ?_ ?_
-    (PR.stack hpre hrc hpr hb'
+    (PR.stack hpre hpr hb'
       (fun j hj => hg j (by
         rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj
         · decide
@@ -264,7 +263,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
         obtain rfl : i = 0 := by omega
         rw [hg taskG (by decide), hpr.task, BitVec.add_zero]
         have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
-          (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
         have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
         rw [BitVec.add_zero] at hmap
         rintro (h | h)
