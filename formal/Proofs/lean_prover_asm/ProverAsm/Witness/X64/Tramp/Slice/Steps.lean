@@ -53,28 +53,28 @@ end
 theorem wLane_regs : wLane.S0.reg .rcx = some (.bin .add .W64 (.reg .rcx) (.lit 1)) ∧
     wLane.S0.reg .rdx = some (.reg .rax) ∧ wLane.S0.reg .rsi = some (.lit 0) ∧
     wLane.S0.reg .r8 = some (.reg .r14) ∧ wLane.S0.reg .r9 = some (.lit 0) ∧
-    Keeps wLane.S0 laneKept = true ∧ writesWithin wLane.S0 [] = true := by heavy_decide
+    Keeps wLane.S0 laneKept = true ∧ writesWithin wLane.S0 [] = true := by decide +kernel
 
 theorem wWord_regs : wWord.S0.reg .rdi = some (.reg .rsi) ∧ wWord.S0.reg .r10 = some (.reg .r8) ∧
     wWord.S0.reg .r11 = some (.lit 0) ∧ Keeps wWord.S0 wordKept = true ∧
-    writesWithin wWord.S0 [] = true := by heavy_decide
+    writesWithin wWord.S0 [] = true := by decide +kernel
 
 theorem wPre_regs : wPre.S0.reg .rax = some (.bin .add .W64 (.reg .r13) (.lit 192)) ∧
     wPre.S0.reg .rcx = some (.lit 0) ∧ wPre.S0.reg .rsp = some (.ptr 0 0) ∧
     wPre.S0.reg .r14 = some (.bin .add .W64 (.load 0 104 8) (.reg .r14)) ∧
-    Keeps wPre.S0 preKept = true ∧ writesWithin wPre.S0 [(0, 256, 768)] = true := by heavy_decide
+    Keeps wPre.S0 preKept = true ∧ writesWithin wPre.S0 [(0, 256, 768)] = true := by decide +kernel
 
 theorem wScatter_regs (S : SState) (hS : S = wScatter.S0 ∨ S = wScatter.S1) :
     S.reg .rcx = some (.var 51) ∧ S.reg .r9 = some (.var 50) ∧ S.reg .rdx = some (.ptr 1 200) ∧
     S.reg .rsi = some (.bin .add .W64 (.lit 64) (.reg .rsi)) ∧ S.reg .rsp = some (.ptr 0 0) ∧
     S.reg .r8 = some (.bin .add .W64 (.lit 12800) (.reg .r8)) ∧ Keeps S scatterKept = true ∧
     writesWithin S scatterLim = true ∧ ScatterOk S = true := by
-  rcases hS with rfl | rfl <;> heavy_decide
+  rcases hS with rfl | rfl <;> decide +kernel
 
-theorem wScatter_S0 : Keeps wScatter.S0 [.rax, .r14] = true := by heavy_decide
+theorem wScatter_S0 : Keeps wScatter.S0 [.rax, .r14] = true := by decide +kernel
 
 theorem wScatter_S1 : wScatter.S1.reg .rax = some (.bin .add .W64 (.lit 4096) (.reg .rax)) ∧
-    wScatter.S1.reg .r14 = some (.bin .add .W64 (.lit 8) (.reg .r14)) := by heavy_decide
+    wScatter.S1.reg .r14 = some (.bin .add .W64 (.lit 8) (.reg .r14)) := by decide +kernel
 
 public section
 

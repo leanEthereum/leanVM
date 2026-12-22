@@ -114,48 +114,48 @@ theorem wH2_leaf : wH2.S0.reg .rsp = some (.ptr 0 0) ∧ wH2.S0.reg .rbp = some 
     (∀ i < 8, findWrite 0 (168 + i) wH2.S0.mem = some (.var 31, i)) ∧
     (∀ i < 8, findWrite 0 (200 + i) wH2.S0.mem = some (.bin .add .W64 (.var 30) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 0 (232 + i) wH2.S0.mem = some (.var 32, i)) := by
-  heavy_decide
+  decide +kernel
 
 theorem wM1_leaf : wM1.S0.mem = [] ∧ wM1.S0.reg .rsp = some (.ptr 0 8) ∧
     wM1.S0.reg .rbp = some (.reg .rbp) ∧ wM1.S0.reg .rax = some (.lit 0) ∧
     wM1.S0.reg .r14 = some (.var 70) ∧ wM1.S0.reg .r15 = some (.var 72) ∧
     wM1.S0.reg .rbx = some (.var 61) ∧ wM1.S0.reg .r13 = some (.var 42) ∧
     wM1.S0.reg .r12 = some (.var 43) := by
-  heavy_decide
+  decide +kernel
 
 theorem wX_leaf : wX.S0.reg .rsp = some (.ptr 0 0) ∧ wX.S0.reg .rbp = some (.reg .rbp) ∧
     wX.S0.reg .rdi = some (.bin .add .W64 bhE (.load 0 16 8)) ∧
     wX.S0.reg .rsi = some (.bin .add .W64 bhE (.load 0 8 8)) ∧
     wX.S0.reg .rdx = some (.bin .and .W32 (.var 43) (.lit 63)) ∧
     writesWithin wX.S0 [(0, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wM2_leaf : wM2.S0.mem = [] ∧ wM2.S0.reg .rsp = some (.ptr 0 8) ∧
     wM2.S0.reg .rbp = some (.reg .rbp) ∧ wM2.S0.reg .rax = some (.load 0 200 8) ∧
     wM2.S0.reg .rcx = some (.bin .add .W64 (.load 0 56 8) (.load 0 232 8)) ∧
     wM2.S0.reg .r14 = some (.bin .add .W64 (.load 0 64 8) (.load 0 168 8)) := by
-  heavy_decide
+  decide +kernel
 
 theorem wH_S2 : wH.S2.mem = [] ∧ wH.S2.reg .rsp = some (.ptr 0 8) ∧
     wH.S2.reg .rax = some (.var 30) ∧ wH.S2.reg .r14 = some (.var 31) ∧
     wH.S2.reg .rcx = some (.var 32) ∧ wH.S2.reg .rbp = some (.reg .rbp) ∧
     wH.S2.reg .rdi = some (.bin .shl .W64 (.var 30) (.lit 9)) := by
-  heavy_decide
+  decide +kernel
 
 theorem wL_bytes : ∀ i < 64, findWrite 0 i wL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem wL_regs : wL.S0.reg .rax = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rcx → wL.S0.reg r = lT.S.reg r := by
-  heavy_decide
+  decide +kernel
 
-theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by heavy_decide
+theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by decide +kernel
 
-theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by heavy_decide
+theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by decide +kernel
 
 theorem wP0_S1 : wP0.S1.reg .rsp = some (.ptr 0 8) ∧ wP0.S1.reg .rbp = some (.reg .rbp) ∧
     writesWithin wP0.S1 [(0, 24, 96)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem wP0_S2 : wP0.S2.reg .rsp = some (.ptr 0 8) ∧ wP0.S2.reg .rbp = some (.reg .rbp) ∧
     wP0.S2.reg .rax = some (.lit 0) ∧
@@ -172,7 +172,7 @@ theorem wP0_S2 : wP0.S2.reg .rsp = some (.ptr 0 8) ∧ wP0.S2.reg .rbp = some (.
     (∀ i < 8, findWrite 0 (72 + i) wP0.S2.mem =
       some (.bin .add .W64 (.load 3 0 8) (.bin .shl .W64 (.load 0 120 8) (.lit 12)), i)) ∧
     (∀ i < 8, findWrite 0 (88 + i) wP0.S2.mem = some (.load 3 16 8, i)) := by
-  heavy_decide
+  decide +kernel
 
 end
 

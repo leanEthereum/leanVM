@@ -216,7 +216,7 @@ theorem wB_facts : wB.S0.reg .rax = some (.var 24) ∧
 
 /-- **The lane loop's head**, for every lane. -/
 theorem headWalk_ok : ∀ L < 25, headOk L (run code (jumpTable code) [chiInner] chiAt (hT L).S) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

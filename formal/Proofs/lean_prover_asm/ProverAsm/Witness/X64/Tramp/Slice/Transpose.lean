@@ -42,26 +42,26 @@ def TransposeOk : Bool :=
 
 end
 
-theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s3_next : NextOk runT s3.S0 [] [] 768 1280 = true := by heavy_decide
-theorem s4_next : NextOk runT s4.S0 [] [] 160 1280 = true := by heavy_decide
+theorem s0_next : NextOk runT s0.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s1_next : NextOk runT s1.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s2_next : NextOk runT s2.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s3_next : NextOk runT s3.S0 [] [] 768 1280 = true := by decide +kernel
+theorem s4_next : NextOk runT s4.S0 [] [] 160 1280 = true := by decide +kernel
 
 theorem s0_keeps : Keeps s0.S0 keptRegs = true ∧
-    s0.S0.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) := by heavy_decide
-theorem s1_keeps : Keeps s1.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by heavy_decide
-theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by heavy_decide
+    s0.S0.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1)) := by decide +kernel
+theorem s1_keeps : Keeps s1.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by decide +kernel
+theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by decide +kernel
 
-theorem s0_src : SrcAll s0.S0 768 256 = true := by heavy_decide
-theorem s1_src : SrcAll s1.S0 768 768 = true := by heavy_decide
-theorem s2_src : SrcAll s2.S0 768 768 = true := by heavy_decide
-theorem s3_src : SrcAll s3.S0 768 768 = true := by heavy_decide
-theorem s4_src : SrcAll s4.S0 256 768 = true := by heavy_decide
+theorem s0_src : SrcAll s0.S0 768 256 = true := by decide +kernel
+theorem s1_src : SrcAll s1.S0 768 768 = true := by decide +kernel
+theorem s2_src : SrcAll s2.S0 768 768 = true := by decide +kernel
+theorem s3_src : SrcAll s3.S0 768 768 = true := by decide +kernel
+theorem s4_src : SrcAll s4.S0 256 768 = true := by decide +kernel
 
-theorem transpose_ok : TransposeOk = true := by heavy_decide
+theorem transpose_ok : TransposeOk = true := by decide +kernel
 
 public section
 
