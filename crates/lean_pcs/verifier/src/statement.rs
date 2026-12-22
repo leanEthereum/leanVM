@@ -30,12 +30,12 @@ pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
 
 /// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k)`, where
 /// `c_i = h40("leanPCS-claim", claim_i.encode())`. `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
-pub fn statement(claims: &[PcsClaim]) -> Option<Statement> {
-    if claims.is_empty() || claims.len() > MAX_CLAIMS_PER_STATEMENT {
+pub fn statement<'a>(claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>) -> Option<Statement> {
+    let claims = claims.into_iter();
+    if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&claims.len()) {
         return None;
     }
     let hashes: Vec<u8> = claims
-        .iter()
         .flat_map(|claim| h40(b"leanPCS-claim", &claim.encode()))
         .collect();
     Some(h40(b"leanPCS-statement", &hashes))

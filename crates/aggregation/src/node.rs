@@ -21,7 +21,7 @@ use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
 use lean_da::CELLS_PER_ROW;
-use lean_pcs_verifier::PcsClaim;
+use lean_pcs_verifier::{MAX_CLAIMS_PER_STATEMENT, PcsClaim};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -107,7 +107,8 @@ pub fn aggregate(
         da_pick
     };
 
-    // The request's checks, on the claim lists alone, before any costly work.
+    // The request's checks, on the claim lists alone, come before any costly work. The size budget comes after the raw
+    // statements are hashed: it counts the openings of each statement once.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
     }
@@ -118,14 +119,16 @@ pub fn aggregate(
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
-    let mut raw_lean_pcs = (raw_lean_pcs.into_iter())
+    // Every statement's size is checked before any is hashed.
+    if !(raw_lean_pcs.iter()).all(|openings| (1..=MAX_CLAIMS_PER_STATEMENT).contains(&openings.len())) {
+        return Err(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"));
+    }
+    let mut raw_lean_pcs: Vec<_> = (raw_lean_pcs.into_iter())
         .map(|openings| {
-            let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-            lean_pcs_verifier::statement(&claims)
-                .map(|statement| (statement, openings))
-                .ok_or(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"))
+            let statement = lean_pcs_verifier::statement(openings.iter().map(|(claim, _)| claim));
+            (statement.expect("a size checked above"), openings)
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect();
     raw_lean_pcs.sort_by_key(|(statement, _)| *statement);
     raw_lean_pcs.dedup_by_key(|(statement, _)| *statement);
     let raw_lean_pcs_statements: Vec<LeanPcsStatement> = raw_lean_pcs.iter().map(|(statement, _)| *statement).collect();
