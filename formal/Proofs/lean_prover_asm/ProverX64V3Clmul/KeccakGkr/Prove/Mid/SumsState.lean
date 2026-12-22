@@ -105,10 +105,36 @@ public section
 variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
 omit [Kraken.Labels] in
+/-- `MidK` reads only ghosts below `100` but `82`. -/
+theorem MidK.congr82 (h : MidK c g d) (e : ∀ i < 122, i ≠ 82 → g' i = g i) : MidK c g' d := by
+  have e30 := e 30 (by decide) (by decide); have e31 := e 31 (by decide) (by decide)
+  have e56 := e 56 (by decide) (by decide); have e35 := e 35 (by decide) (by decide)
+  have e36 := e 36 (by decide) (by decide); have e37 := e 37 (by decide) (by decide)
+  have e38 := e 38 (by decide) (by decide); have e39 := e 39 (by decide) (by decide)
+  have e43 := e 43 (by decide) (by decide); have e51 := e 51 (by decide) (by decide)
+  have e52 := e 52 (by decide) (by decide); have e53 := e 53 (by decide) (by decide)
+  exact ⟨h.df, e30.trans h.g30, e31.trans h.g31, e56.trans h.g56, by rw [e36]; exact h.seg,
+    e37.trans h.segLen, by rw [e35]; exact h.segCap, fun h0 ↦ e35.trans (h.segCap0 h0),
+    by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
+    h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
+
+omit [Kraken.Labels] in
+theorem blk702_congr82 (e : ∀ i < 122, i ≠ 82 → g' i = g i) : blk702 c g' = blk702 c g := by
+  simp only [blk702, keptBl, segBl, e 35 (by decide) (by decide), e 36 (by decide) (by decide),
+    e 38 (by decide) (by decide), e 43 (by decide) (by decide), e 51 (by decide) (by decide),
+    e 52 (by decide) (by decide), e 60 (by decide) (by decide), e 61 (by decide) (by decide),
+    e 100 (by decide) (by decide), e 101 (by decide) (by decide), e 103 (by decide) (by decide),
+    e 104 (by decide) (by decide), e 105 (by decide) (by decide), e 106 (by decide) (by decide)]
+
+omit [Kraken.Labels] in
+theorem slotsBuf_congr82 (e : ∀ i < 122, i ≠ 82 → g' i = g i) : slotsBuf g' = slotsBuf g := by
+  funext k
+  simp only [slotsBuf, e 103 (by decide) (by decide), e 105 (by decide) (by decide)]
+
+omit [Kraken.Labels] in
 theorem blkF_congr {tns : List (BitVec 64 × BitVec 64)} (e : ∀ i < 122, i ≠ 82 → g' i = g i) :
     blkF c g' tns = blkF c g tns := by
-  simp only [blkF, blk702_congr fun i hi ↦ e i (by omega) (by omega), e 107 (by decide) (by decide),
-    e 108 (by decide) (by decide)]
+  simp only [blkF, blk702_congr82 e, e 107 (by decide) (by decide), e 108 (by decide) (by decide)]
 
 omit [Kraken.Labels] in
 theorem FoldsT.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d)
@@ -119,22 +145,21 @@ theorem FoldsT.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d
 
 /-- `P883` reads only ghosts below `122` but the buffer's `82`. -/
 theorem P883.congr (h : P883 c g d) (e : ∀ i < 122, i ≠ 82 → g' i = g i) : P883 c g' d := by
-  have e' : ∀ i < 107, g' i = g i := fun i hi ↦ e i (by omega) (by omega)
-  have e100' : ∀ i < 100, g' i = g i := fun i hi ↦ e i (by omega) (by omega)
-  have e54 := e' 54 (by decide); have e55 := e' 55 (by decide); have e60 := e' 60 (by decide)
-  have e61 := e' 61 (by decide); have e62 := e' 62 (by decide); have e100 := e' 100 (by decide)
-  have e101 := e' 101 (by decide); have e102 := e' 102 (by decide)
-  have e103 := e' 103 (by decide); have e104 := e' 104 (by decide)
-  have e105 := e' 105 (by decide); have e106 := e' 106 (by decide)
+  have e54 := e 54 (by decide) (by decide); have e55 := e 55 (by decide) (by decide)
+  have e60 := e 60 (by decide) (by decide); have e61 := e 61 (by decide) (by decide)
+  have e62 := e 62 (by decide) (by decide); have e100 := e 100 (by decide) (by decide)
+  have e101 := e 101 (by decide) (by decide); have e102 := e 102 (by decide) (by decide)
+  have e103 := e 103 (by decide) (by decide); have e104 := e 104 (by decide) (by decide)
+  have e105 := e 105 (by decide) (by decide); have e106 := e 106 (by decide) (by decide)
   have e107 := e 107 (by decide) (by decide); have e108 := e 108 (by decide) (by decide)
   have e112 := e 112 (by decide) (by decide); have e113 := e 113 (by decide) (by decide)
   obtain ⟨tns, hl, h107, hbuf, hfold, hrun⟩ := h.folds
-  exact ⟨h.k.congr100 e100', by rw [e61]; exact h.cw, by rw [e62, e60]; exact h.cwLen,
+  exact ⟨h.k.congr82 e, by rw [e61]; exact h.cw, by rw [e62, e60]; exact h.cwLen,
     by rw [e54]; exact h.bw, e55.trans h.bwLen, h.bws, by rw [e103, e104]; exact h.slots0,
-    by rw [e105, e106]; exact h.slots1, by rw [e101, slotsBuf_congr e']; exact h.groups,
+    by rw [e105, e106]; exact h.slots1, by rw [e101, slotsBuf_congr82 e]; exact h.groups,
     by rw [e102, e100]; exact h.groupsLen, ⟨e112.trans h.tls.1, e113.trans h.tls.2⟩,
     ⟨tns, hl, e107.trans h107, by rw [e108]; exact hbuf, by rw [e108]; exact hfold,
-      by rw [blk702_congr e', e107, e108]; exact hrun⟩⟩
+      by rw [blk702_congr82 e, e107, e108]; exact hrun⟩⟩
 
 /-- `PSum` reads only ghosts below `122`. -/
 theorem PSum.congr (h : PSum c g d) (e : ∀ i < 122, g' i = g i) : PSum c g' d := by
