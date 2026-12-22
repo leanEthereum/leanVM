@@ -6,22 +6,26 @@ public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Tables
 public import ProverX64V3Clmul.Runtime.Common
+public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
 # Lemmas the cut proofs of `tables`' callees share
 
 Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, the
-bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), and the runtime's
-state along a function that allocates (`RtAt`, `NewBlk`), on the runtime statement whose live blocks
-are mapped and whose GOT slots are the runtime's (`GotSlots`). The generic lemmas are those of
-`ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime statement; both should move to one
-shared module, with lane B's `WordAt.byte` (`Witness/X64/Tramp/Glue.lean`).
+bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), tables a callee's
+frame leaves alone (`tablesAt_below`), an `E`'s limbs in memory (`esAt_limb`, `esAt_of_limbs`),
+and the runtime's state along a function that allocates (`RtAt`, `NewBlk`), on the runtime
+statement whose live blocks are mapped and whose GOT slots are the runtime's (`GotSlots`). The
+generic lemmas are those of `ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime
+statement; both should move to one shared module, with lane B's `WordAt.byte`
+(`Witness/X64/Tramp/Glue.lean`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -210,6 +214,59 @@ theorem apart_of_pt {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   exact h i hi j hj hj'
+
+/-! ## An `E` in memory -/
+
+theorem E_toBytes_length (x : E) : x.toBytes.length = 24 := by
+  simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+
+/-- An `E` in memory is data memory. -/
+theorem esAt_mapped {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) : Mapped d a 24 :=
+  fun i hi => by
+    rw [h.2 i (by simp [E_toBytes_length]; omega)]
+    rfl
+
+theorem E_limb_bytes (x : E) (j : Fin 3) (i : Nat) (hi : i < 8) :
+    x.toBytes[8 * j.val + i]'(by rw [E_toBytes_length]; omega) =
+      (LeanVM.Protocol.KeccakHash.wordBytes (x.limb j).lane)[i]'(by
+        simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) := by
+  match j with
+  | 0 => simp [E.toBytes, K.toBytes, List.getElem_append_left, LeanVM.Protocol.KeccakHash.wordBytes, hi]
+  | 1 =>
+    simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_append_left,
+      List.getElem_append_right, hi]
+  | 2 =>
+    simp only [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.append_assoc]
+    rw [List.getElem_append_right (by simp; omega), List.getElem_append_right (by simp; omega)]
+    simp [show 16 + i - 8 - 8 = i by omega]
+
+theorem flatMap_one (x : E) : [x].flatMap E.toBytes = x.toBytes := by simp
+
+/-- **An `E` from its limbs' words.** -/
+theorem esAt_of_limbs {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24)
+    (h : ∀ j : Fin 3, UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat) :
+    EsAt d a [x] := by
+  refine ⟨by simpa using hnw, ?_⟩
+  rw [flatMap_one]
+  intro i hi
+  have hi' : i < 24 := by rwa [E_toBytes_length] at hi
+  have hb := (h ⟨i / 8, by omega⟩).2 (i % 8) (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
+  have he := E_limb_bytes x ⟨i / 8, by omega⟩ (i % 8) (by omega)
+  simp only [show 8 * (i / 8) + i % 8 = i by omega] at he
+  rw [hb, he]
+  simp
+
+/-- **An `E`'s limbs** as words at their offsets. -/
+theorem esAt_limb {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) (j : Fin 3) :
+    UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat := by
+  have hb := h.2
+  rw [flatMap_one] at hb
+  refine ⟨(x.limb j).lane.toNat_lt, fun i hi => ?_⟩
+  have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+  have := hb (8 * j.val + i) (by rw [E_toBytes_length]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, this, E_limb_bytes x j i hi8]
+  simp
 
 /-! ## The runtime along a function -/
 
