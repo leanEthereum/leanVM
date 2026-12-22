@@ -221,14 +221,16 @@ theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
-      Linearizable (σ := DataMem) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
+      Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
+        (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
 
 /-! ### A job that is not linearizable
 
 Each claim adds one to a shared counter, then copies the counter to its worker's output. Run
-whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. -/
+whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. The claims keep no
+local state. -/
 
 /-- The counter and the two workers' outputs. -/
 abbrev St := Nat × Nat × Nat
@@ -238,9 +240,10 @@ def bump : St → St := fun x ↦ (x.1 + 1, x.2)
 def copyOut (w : Nat) : St → St := fun x ↦
   if w = 0 then (x.1, x.1, x.2.2) else (x.1, x.2.1, x.1)
 
-def twoSteps (c : Claim) : List (St → St) := [bump, copyOut c.worker]
+def twoSteps (c : Claim) : List (St × Unit → St × Unit) :=
+  [fun s ↦ (bump s.1, ()), fun s ↦ (copyOut c.worker s.1, ())]
 
-def twoEff (c : Claim) : St → St := runSteps (twoSteps c)
+def twoEff (c : Claim) (x : St) : St := (runSteps (twoSteps c) (x, ())).1
 
 def ca : Claim := ⟨0, 1, 0⟩
 def cb : Claim := ⟨1, 2, 1⟩
@@ -261,11 +264,14 @@ theorem perm_two {π : List Claim} (h : π.Perm [ca, cb]) : π = [ca, cb] ∨ π
     · exact absurd rfl hxy
 
 /-- **`Linearizable` rejects a job whose claims see each other's steps**, from every state. -/
-theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps twoEff 2 := by
+theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps (fun _ ↦ ()) twoEff 2 := by
   intro ⟨_, h⟩
   have ht : Tiles 2 0 2 [ca, cb] := by simp [Tiles, ca, cb]
-  have hw : workerSteps twoSteps 2 [ca, cb] = [[bump, copyOut 0], [bump, copyOut 1]] := rfl
-  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb]) [bump, bump, copyOut 0, copyOut 1] := by
+  let lift (c : Claim) (i : Nat) := liftStep (L := Unit) c ((twoSteps c).getD i id)
+  have hw : workerSteps twoSteps 2 [ca, cb] = [[lift ca 0, lift ca 1], [lift cb 0, lift cb 1]] :=
+    rfl
+  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb])
+      [lift ca 0, lift cb 0, lift ca 1, lift cb 1] := by
     rw [hw]
     exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
   obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0) trivial

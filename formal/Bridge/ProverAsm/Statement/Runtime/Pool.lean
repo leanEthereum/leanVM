@@ -30,8 +30,9 @@ different workers to be free of data races, but for words in `A` that only atomi
 access (`RaceFree`), and to commute (`CommuteUpTo`) (`DrainSpecRaceFree`). A job whose claims
 synchronize through atomic read-modify-writes of named words (one claim reads what another wrote,
 ordered by the atomics) takes the second route (`DrainSpecLinearizable`): its claims, cut into steps
-at those atomics, are linearizable (`Linearizable`), and the memory after the dispatch is the run of
-whole claims in some order (`DrainPostAnyOrder`).
+at those atomics, each step on memory and the claim's own local state (what the claim holds in
+registers across a step, as a read-modify-write's result), are linearizable (`Linearizable`), and the
+memory after the dispatch is the run of whole claims in some order (`DrainPostAnyOrder`).
 
 A claim that allocates gets its blocks from the allocator, which all the workers call. The blocks
 it hands out depend on the order of the calls, so two orders of such claims end in states that
@@ -239,9 +240,10 @@ def DrainSpecLinearizable [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : List (BitVec 64))
-    (steps : Claim → List (DataMem → DataMem)) (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop),
+    (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop),
     UpToBlocks eff Same B P → JobSpec S T job cell Inv J eff Same → Confined eff W R cell →
-      InvFrame Inv W → (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps eff T →
+      InvFrame Inv W → (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
       Spec (label drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           ∀ p, scratch m (S + drainFrame) p → ¬ J p)
