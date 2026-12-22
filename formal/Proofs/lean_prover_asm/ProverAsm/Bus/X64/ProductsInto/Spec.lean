@@ -8,14 +8,15 @@ public import ProverAsm.Bus.X64.ProductsInto.K2
 public import ProverAsm.Bus.X64.ProductsInto.T
 public import ProverAsm.Bus.X64.ProductsInto.B
 public import ProverAsm.Bus.X64.ProductsInto.P
+public import ProverAsm.Bus.X64.ProductsInto.TailMul
 
 /-!
 # `gkr::products_into`'s contract
 
 `products_into_spec`: the ingested code placed on the host meets `PISpec` (`ProductsIntoSpec` with
 `memcpy`'s GOT slot and the input slice's `isize` bound, `PIPre`), given `memcpy`'s contract with
-`Sm` bytes of stack, the kernel's (`VerticalProductsSpec`) with `Sk`, the tail's product
-(`TailMulEq`), and `Sm + 3704`, `Sk + 3704` bytes for `products_into`. The cuts as a table (`node`,
+`Sm` bytes of stack, the kernel's (`VerticalProductsSpec`) with `Sk`, and `Sm + 3704`, `Sk + 3704`
+bytes for `products_into`; the tail's product is `tailMulEq`. The cuts as a table (`node`,
 `fact`), each step strictly decreasing `μ`: five per block left, two per tail row left.
 -/
 
@@ -100,17 +101,16 @@ theorem cut_step (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProdu
   | j + 10, hA => exact Eventually.mono (p19_step hp hA) fun _ h => .inl (.inr h)
 
 /-- **`gkr::products_into` meets its contract**, with `memcpy`'s contract for `Sm` bytes of stack,
-the kernel's for `Sk`, the tail's product, and `Sm + 3704`, `Sk + 3704` bytes for
-`products_into`. -/
+the kernel's for `Sk`, and `Sm + 3704`, `Sk + 3704` bytes for `products_into`. -/
 theorem products_into_spec (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProductsSpec Sk)
-    (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) : PISpec S := by
+    (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) : PISpec S := by
   intro cur m0 hpre
   have hS : 3704 ≤ S := by omega
   have hl : Kraken.label! productsIntoLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 node (fun _ => Hout cur m0) (fact S cur m0) (μ cur)
-    (fun j g st hA => cut_step hp hcpy hk hmul hSm hSk hpre j g st hA) (j := 0) hA
+    (fun j g st hA => cut_step hp hcpy hk tailMulEq hSm hSk hpre j g st hA) (j := 0) hA
 
 end
 

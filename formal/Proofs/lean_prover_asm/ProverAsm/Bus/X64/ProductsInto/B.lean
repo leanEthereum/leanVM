@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.ProductsInto.T
 public import ProverAsm.Bus.X64.ProductsInto.Walk
+public import ProverAsm.Bus.X64.ProductsInto.TailDefs
 public meta import ProverAsm.Bus.X64.ProductsInto.Walk
 public meta import ProverAsm.Bus.X64.ProductsInto.T
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
@@ -47,6 +48,13 @@ def TailMulEq [Kraken.Labels] : Prop :=
 theorem wB_mem : wB.S2.mem.map (fun w => (w.r, w.off, w.n)) = [(6, 16, 8), (6, 8, 8), (6, 0, 8)] := by
   decide +kernel
 
+
+set_option maxRecDepth 100000 in
+/-- **The body's stores** are the `xmm1` and `r10` values of `TailMul.m087` and `TailMul.g099`
+(`ProductsInto.TailDefs`). -/
+theorem wB_writes :
+    wB.S2.mem.map (·.v) = [TailMul.g099, vlaneAt TailMul.m087 1, vlaneAt TailMul.m087 0] := by
+  decide +kernel
 
 /-- A store of the body at byte `q` of the row. -/
 theorem wB_find {q : Nat} (hq : q < 24) :

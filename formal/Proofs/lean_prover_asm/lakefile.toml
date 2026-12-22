@@ -166,6 +166,27 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
+# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
+# `gf2_64.rs` as `K`'s product.
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
+# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
+# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
+[[lean_lib]]
+name = "ProverAsmLanes"
+roots = []
+globs = ["ProverAsm.Lanes.+"]
+
+# `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
+# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
+[[lean_lib]]
+name = "ProverAsmFieldE"
+roots = []
+globs = ["ProverAsm.FieldE.+"]
+
 # `gkr::products_into`'s machine code against its contract (`ProverAsm/Bus/X64/ProductsInto*`), through the
 # symbolic executor's cuts.
 [[lean_lib]]
