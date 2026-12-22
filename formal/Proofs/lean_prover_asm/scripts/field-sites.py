@@ -390,6 +390,7 @@ class Sites:
         self.lookups = collections.defaultdict(list)  # root -> [(line, table)]
         self.lines = collections.defaultdict(set)     # root -> lines written by the site
         self.karatsuba = set()                        # roots holding a Karatsuba product
+        self.sums = set()                             # lines that only add reduced values
 
     def new(self):
         self.parent.append(len(self.parent))
@@ -490,6 +491,7 @@ def analyse(funcs, consts):
             if ins:
                 # Reduced values only: a sum of field elements, not of products.
                 if all(r for _, r in ins):
+                    sites.sums.add(no)
                     taint[dst] = ins[-1]
                 else:
                     site = sites.union([s for s, _ in ins])

@@ -58,10 +58,10 @@ theorem e51004_spec [Kraken.Labels] (n : Fin 40 → Nat) (s : MachineData) (pc :
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1)
     (h1 : s.regs.get (⸨reg| %rdx ⸩) = a.c2)
-    (h2 : s.zmms.get (⸨reg| %xmm7 ⸩) = FieldE.gSpill)
-    (h3 : s.zmms.get (⸨reg| %xmm8 ⸩) = pair b.c0 b.c1)
+    (h2 : s.zmms.get (⸨reg| %xmm8 ⸩) = pair b.c0 b.c1)
+    (h3 : s.zmms.get (⸨reg| %xmm10 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
     (h4 : s.zmms.get (⸨reg| %xmm9 ⸩) = pair b.c2 (b.c0 ^^^ b.c1))
-    (h5 : s.zmms.get (⸨reg| %xmm10 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
+    (h5 : s.zmms.get (⸨reg| %xmm7 ⸩) = FieldE.gSpill)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
       (∀ r : Reg64, r ≠ .r8 → r ≠ .rdi → r ≠ .rdx → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
       (∀ r : RegMm, r ≠ .mm1 → r ≠ .mm2 → r ≠ .mm3 → r ≠ .mm4 → r ≠ .mm5 → r ≠ .mm6 → z.get512 r = s.zmms.get512 r) →

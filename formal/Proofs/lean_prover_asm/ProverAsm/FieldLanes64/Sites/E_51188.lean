@@ -62,10 +62,10 @@ theorem e51188_spec [Kraken.Labels] (n : Fin 42 → Nat) (s : MachineData) (pc :
     (h1 : s.regs.get (⸨reg| %rbx ⸩) = a.c0)
     (h2 : s.regs.get (⸨reg| %rcx ⸩) = a.c1)
     (h3 : s.regs.get (⸨reg| %rax ⸩) = a.c2)
-    (h4 : s.zmms.get (⸨reg| %xmm6 ⸩) = FieldE.gSpill)
-    (h5 : s.zmms.get (⸨reg| %xmm7 ⸩) = pair b.c0 b.c1)
-    (h6 : s.zmms.get (⸨reg| %xmm9 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
-    (h7 : s.zmms.get (⸨reg| %xmm8 ⸩) = pair b.c2 (b.c0 ^^^ b.c1))
+    (h4 : s.zmms.get (⸨reg| %xmm7 ⸩) = pair b.c0 b.c1)
+    (h5 : s.zmms.get (⸨reg| %xmm9 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
+    (h6 : s.zmms.get (⸨reg| %xmm8 ⸩) = pair b.c2 (b.c0 ^^^ b.c1))
+    (h7 : s.zmms.get (⸨reg| %xmm6 ⸩) = FieldE.gSpill)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
       (∀ r : Reg64, r ≠ .r8 → r ≠ .rax → r ≠ .rbx → r ≠ .rcx → r ≠ .rdi → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
       (∀ r : RegMm, r ≠ .mm0 → r ≠ .mm1 → r ≠ .mm2 → r ≠ .mm3 → r ≠ .mm4 → r ≠ .mm5 → z.get512 r = s.zmms.get512 r) →
