@@ -8,10 +8,10 @@ public import Bridge.ProverAsm.Statement.Runtime.Tls
 /-!
 # The runtime's contracts, together
 
-`Contracts rt S tb cell` is the hypothesis that the prover's end theorem takes about the code its
-proofs do not cover, for the runtime `rt` (the C library), a stack budget of `S` bytes for each
+`Contracts rt S tb cell off` is the hypothesis that the prover's end theorem takes about the code
+its proofs do not cover, for the runtime `rt` (the C library), a stack budget of `S` bytes for each
 callee, and the dispatcher thread's block of thread-local storage at `tb`, whose `WORKER_ID` word is
-at `cell`:
+at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block:
 
 - the C library's memory functions: `memcpy`, `memmove`, `memset`, `bcmp`;
 - the allocator: `malloc`, `calloc`, `realloc`, `posix_memalign`, `free`;
@@ -31,12 +31,12 @@ namespace ProverAsm.Runtime
 @[expose] public section
 
 /-- **The runtime's contracts.** -/
-def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) : Prop :=
+def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ Log10Spec S ∧ CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S ∧ DrainSpec S cell
+    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec S cell off
 
 end
 

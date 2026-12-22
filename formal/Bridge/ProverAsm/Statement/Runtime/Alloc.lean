@@ -51,8 +51,8 @@ def MallocAligned (n : Nat) (p : BitVec 64) : Prop :=
 /-- An allocation of `n` bytes from `m` to `m'`, with the result `p`, took the runtime from `σ` to
 `σ'`: either it failed (`p` is `0`, the caller gives nothing, the live blocks are unchanged), or `p`
 is a handed-out block of `n` bytes aligned to `align` that is now live. -/
-def Allocated (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64)
-    (n : Nat) (align : BitVec 64 → Prop) : Prop :=
+def Allocated [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData)
+    (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop) : Prop :=
   RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
     ((p = 0 ∧ σ'.live = σ.live) ∨
       (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p n ∧ align p ∧ σ'.live = (p, n) :: σ.live))
@@ -65,7 +65,7 @@ def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `calloc(k, n)`'s postcondition (RDI, RSI): as `malloc(k * n)`, and a block handed out holds
 zeros. If `k * n` overflows, the call fails. -/
-def CallocPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def CallocPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
   ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
     (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0))
@@ -92,14 +92,15 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `posix_memalign(out, align, n)` (RDI, RSI, RDX), with `align` a power of two and a multiple of
 `8`, and the 8 bytes at `out` the caller's, apart from the scratch stack and the return address
-(`scratchRet`). On success (EAX is `0`) `out` holds a handed-out block of `n` bytes aligned to
-`align`, now live. On failure memory is as `RtPost` allows and the live blocks are unchanged. -/
+(`scratchRet`) and from the runtime's GOT slots. On success (EAX is `0`) `out` holds a handed-out
+block of `n` bytes aligned to `align`, now live. On failure memory is as `RtPost` allows and the live
+blocks are unchanged. -/
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (label "posix_memalign")
     (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
       RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
         (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
-        m.df = false)
+        GotApart out 8 ∧ m.df = false)
     (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
       (∃ σ', ((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
           RtPost rt S σ σ' (InRange out 8) m m' ∧ WordAt m'.dmem out 8 q.toNat ∧
@@ -110,12 +111,13 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
 memory that does not wrap around (`free` writes its bookkeeping into the block). -/
-def FreePre (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
+def FreePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
   let p := reg m .rdi
   RtPre rt S σ m ∧ (p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped m.dmem p n ∧ NoWrap p n))
 
 /-- `free(p)`'s postcondition: the runtime takes the block back. -/
-def FreePost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) : Prop :=
+def FreePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) :
+    Prop :=
   let p := reg m .rdi
   ∃ σ', (p = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
     (p ≠ 0 ∧ RtPost rt S σ σ' (InRange p n) m m' ∧ σ'.live = σ.live.erase (p, n))

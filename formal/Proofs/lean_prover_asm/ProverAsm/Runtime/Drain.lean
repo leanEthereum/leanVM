@@ -81,8 +81,9 @@ theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
 if concurrent claims commute up to it, `drain`'s postcondition holds of the tiling's own order. -/
 theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
-    {Free : BitVec 64 → Prop} {m m' : MachineData} (hu : UpToBlocks eff Same B P)
-    (he : CommuteUpTo Same eff) (h : DrainPost S T job c eff Same Free m m') :
+    {Free : BitVec 64 → Prop} {tbs : Nat → BitVec 64} {off : Nat} {m m' : MachineData}
+    (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
+    (h : DrainPost S T job c eff Same Free tbs off m m') :
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -90,7 +91,7 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
-    ht.pairwise hr _), hso⟩, hsv⟩
+    ht.pairwise hr _), hso⟩, hsv.1, hsv.2.1⟩
 
 /-- **A call site's model of memory sees the claims run in index order**: a model `abs` that does
 not depend on where the allocator put the blocks (it is the same on states that `Same` relates)
@@ -99,9 +100,10 @@ value on the claims' run in index order. -/
 theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
+    {tbs : Nat → BitVec 64} {off : Nat}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
-    (h : DrainPost S T job c eff Same Free m m') :
+    (h : DrainPost S T job c eff Same Free tbs off m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -115,10 +117,11 @@ tiling run in any order, takes the memory that `drain` leaves for a linearizable
 scratch stack, the counter and `Free`, to its value on the claims' run in index order. -/
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
+    {tbs : Nat → BitVec 64} {off : Nat}
     {m m' : MachineData} (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
     (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →
       abs (runClaims eff π m.dmem) = abs (runClaims eff cs m.dmem))
-    (h : DrainPostAnyOrder S T job c eff Same Free m m') :
+    (h : DrainPostAnyOrder S T job c eff Same Free tbs off m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨

@@ -111,8 +111,9 @@ theorem gPowers_jobAt [Labels] {d : DataMem} {p data vt : BitVec 64} {n : Nat} (
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 ((n + 4096 - 1) / 4096))
-    (hvt : GPowersVtableAt d vt) : JobAt p (gPowersJob data vt n) d :=
-  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2⟩
+    (hvt : GPowersVtableAt d vt) (hnw : NoWrap vt (vtableCall + 8)) :
+    JobAt p (gPowersJob data vt n) d :=
+  ⟨h0, hd, hv, hn, hvt.2.2.2.2.2, hnw⟩
 
 /-! ## The claims' effect -/
 
@@ -287,9 +288,10 @@ def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (m m' : 
 
 /-- **`g_powers`'s dispatch**: under the pool's contract for race-free jobs and the trampoline's
 contract, `drain`, entered with the job published, the counter at `0`, the environment's chain in
-place (`GPowersInv`) and its stack and return address apart from the job's bytes, leaves the
-buffer's words `gw j` (`GPowersPost`). -/
-theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
+place (`GPowersInv`), the workers' scratches in place, and its stack and return address apart from
+the job's bytes, leaves the buffer's words `gw j` (`GPowersPost`). -/
+theorem gPowers_site [Host] {S off : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell off)
+    {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {T w0 n : Nat} {data vt e v base : BitVec 64} (gw : Nat → BitVec 64)
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
@@ -297,16 +299,16 @@ theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
       (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq) :
     Spec (label drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
-        GPowersInv data e v base n m.dmem ∧
+        GPowersInv data e v base n m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
       (GPowersPost gw base n S) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
-    (gPowers_invFrame data e v base n) (readyFrame_true _) (invSame_eq _)
-    (readySame_eq _) (freeFrame_none _ _ _)
-    (gPowers_raceFree base n) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob
+    (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
+    (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (gPowers_raceFree base n)
+    (fun _ h ↦ h.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2.1, hP.2.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo

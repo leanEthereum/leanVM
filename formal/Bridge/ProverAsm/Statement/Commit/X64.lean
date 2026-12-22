@@ -50,8 +50,12 @@ in `ProverAsm.Statement.ProveCorrect`'s draft, until the entry points are ingest
 
 The calls that dispatch also write the workers' scratches (`ntt::scratch::SCRATCH`, lane B's `TlsScratch`, part
 of `PoolReady`): every worker's `SCRATCH` at `tbs i + Frames.scratchOff`, the dispatcher's block of thread-local
-storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch leaves them unstated (lane B's `ScratchFree`, among
-`DispatchMem`).
+storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch may rewrite them (lane B's `ScratchFree`, among
+`DispatchMem`) and leaves them holding some lines (`DispatchRt`'s `TlsScratch`). A thread's first use of its
+`SCRATCH` (state byte `1`) registers the thread's destructor through std's
+`thread_local::destructors::linux_like::register`, which tail-calls `__cxa_thread_atexit_impl` and meets the
+runtime's `CxaThreadAtexitSpec` (`Register.register_spec`, `ProverX64V3Clmul/Code/Runtime/Register.lean`, lane B's
+`d03f8d2d55`).
 
 **Open trust gap.** The parameters of `Theorems` (`placed`, `Frames`, `commitAt`, `oodAt`, `commitLoc`,
 `oodLoc`) are free: `commitLoc.logN := fun _ ↦ 0` or `Frames.standard := 2^64` makes a field vacuous (its
@@ -113,9 +117,10 @@ address. -/
 def OffStack (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
   NoWrap a n ∧ Apart a n (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
-/-- The regions `rs` are pairwise apart, each off the stack and none of the runtime's. -/
-def Regions (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
-  (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (off r.1 i)) ∧
+/-- The regions `rs` are pairwise apart, each off the stack, none of the runtime's and apart from its GOT slots
+(`GotApart`). -/
+def Regions [Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2) ∧
     rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
 /-- The address `p` is in one of the regions `rs`. -/
@@ -186,14 +191,17 @@ def DispatchMem (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : S
     ScratchFree σ T sc.tbs sc.off sc.lines m.dmem p
 
 /-- The runtime after a call that dispatches: its invariant holds for `σ'`, the live blocks are apart from its
-memory and from each other, and every live block but the scratches' lines is still live. -/
-def DispatchRt (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches) (d : DataMem) : Prop :=
-  rt.Inv σ' d ∧ LiveApart σ' ∧ ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live
+memory and from each other and mapped, its GOT slots hold its functions (`GotSlots`), every live block but the
+scratches' lines is still live, and the workers' scratches hold some lines (`TlsScratch`, which the pool's
+dispatch gives back). -/
+def DispatchRt [Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches) (d : DataMem) : Prop :=
+  rt.Inv σ' d ∧ LiveApart σ' d ∧ GotSlots σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧
+    ∃ lines', TlsScratch σ' T sc.tbs sc.off lines' d
 
 /-- **The return of a call into code that dispatches**: the runtime after it (`DispatchRt`), the callee-saved
 registers and the mapped memory kept, and memory `d` up to `DispatchMem` and `W`. -/
-def DispatchPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
-    (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
+def DispatchPost [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
+    (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
   DispatchRt rt σ σ' T sc m'.dmem ∧ Saved m m' ∧
     SameOutside d m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
@@ -286,7 +294,7 @@ def StandardPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m 
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
 memory changed only in the result, the runtime's memory, what was unmapped and the stack. -/
-def StandardPost (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
+def StandardPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ KeepsLive σ σ' ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
     Fresh S σ σ' m m' tb (tableBytes * dim)
@@ -439,7 +447,8 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop 
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
       ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false)
     (fun m m' ↦ (∃ d, j.Same d (j.eff first xs m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧
-      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ') ∧ Saved m m' ∧ m'.df = false)
+      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ') ∧ Saved m m' ∧
+        m'.df = false)
 
 /-! ### Admissible over blocks -/
 
@@ -827,8 +836,9 @@ def OodPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 
   let z := (sampledN sponge (loc.logN m)).1
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
-    rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Kept m.dmem m'.dmem ∧
+    rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ Kept m.dmem m'.dmem ∧
     (∀ b ∈ σ.live, b ≠ (buf, cap0) → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
@@ -938,19 +948,20 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `twiddle` is the specification's twiddle. -/
   twiddle : ∀ [Host], placed → TwiddleSpec
   /-- `standard` builds the table of `standard(dim)`. -/
-  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → StandardSpec rt F.standard
+  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
-  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff
   /-- `rows` reads the codeword's rows. -/
-  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RowsSpec rt F.rows cell tb F.scratchOff
+  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    RowsSpec rt F.rows cell tb F.scratchOff
   /-- `commit_keeping` commits to the stack. -/
-  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     CommitSpec rt F.commit cell tb F.scratchOff commitAt.1 commitAt.2 commitLoc
   /-- `ood_sample` takes the commitment's out-of-domain sample. -/
-  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     OodSpec rt F.ood cell tb F.scratchOff oodAt.1 oodAt.2 oodLoc
 
 end

@@ -108,14 +108,14 @@ def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
 
 /-- `new`'s entry state: the runtime at `σ`; the result's 328 bytes at RDI; `num_leaves`, `row_words`,
 `data_words`, `leaf_words` in RSI, RDX, RCX, R8. -/
-def NewPre (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
+def NewPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧ Regions σ m S [(reg m .rdi, builderBytes)] ∧
     (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
     (reg m .r8).toNat = leafWords
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
-def NewPost (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
+def NewPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
@@ -132,7 +132,7 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 
 /-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI; `first_leaf` in RSI; the rows'
 words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the stack, none of the runtime's. -/
-def AbsorbPre (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
@@ -142,7 +142,7 @@ def AbsorbPre (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np u
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not; memory changed only in the builder's regions, the new flags, the runtime's
 memory and the stack. -/
-def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPost [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m m' : MachineData) :
     Prop :=
   ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
@@ -192,7 +192,7 @@ def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
 
 /-- `finish`'s entry state: the runtime at `σ`; the result's 40 bytes at RDI; the builder in state `st` at RSI,
 its buffers live heap blocks of the sizes `builderRegions` gives, which `finish` takes. -/
-def FinishPre (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def FinishPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
@@ -200,7 +200,7 @@ def FinishPre (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np u
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
 block; the builder's other blocks are taken back. -/
-def FinishPost (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def FinishPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
@@ -224,10 +224,10 @@ structure Frames where
 /-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
 the runtime's contracts, with the tier's batch width `lanes`. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
-  new : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → NewSpec rt F.new lanes
-  absorb : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → AbsorbSpec rt F.absorb lanes
+  new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → NewSpec rt F.new lanes
+  absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
   complete : ∀ [Host], placed → CompleteSpec F.complete lanes
-  finish : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → FinishSpec rt F.finish lanes
+  finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes
 
 end ProverAsm.Contract.Commit.Merkle
 
