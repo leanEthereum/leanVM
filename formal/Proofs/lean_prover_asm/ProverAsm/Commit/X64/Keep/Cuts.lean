@@ -156,12 +156,12 @@ def c0 : Cut2 where
   ro := [1, 2, 3, 4]
   ret := 3314
 
-/-- The frame's ranges the fragment may change (`proveCommitLoc`'s `frame` and its results, each `+ 8`), and
-the callees' return slot at `0`. -/
+/-- The frame's ranges `(0, lo, hi)` the fragment may change (`proveCommitLoc`'s `frame` and its results, each
+`+ 8`), and the callees' return slot at `0`. -/
 def dirtyF : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 88, 8), (0, 104, 8), (0, 112, 8), (0, 120, 8), (0, 128, 8), (0, 152, 8), (0, 168, 8),
-    (0, 200, 8), (0, 248, 40), (0, 304, 8), (0, 328, 72), (0, 488, 328), (0, 1272, 40), (0, 1352, 328),
-    (0, 1720, 48), (0, 2696, 32), (0, 2728, 168)]
+  [(0, 0, 8), (0, 88, 96), (0, 104, 112), (0, 112, 120), (0, 120, 128), (0, 128, 136), (0, 152, 160), (0, 168, 176),
+    (0, 200, 208), (0, 248, 288), (0, 304, 312), (0, 328, 400), (0, 488, 816), (0, 1272, 1312), (0, 1352, 1680),
+    (0, 1720, 1768), (0, 2696, 2728), (0, 2728, 2896)]
 
 /-- The words `new`'s set-up leaves: `n_lanes` (`112`, ghost 32), the message's length and buffer (`144`,
 `160`), `row_words` (`192`, ghost 33). -/

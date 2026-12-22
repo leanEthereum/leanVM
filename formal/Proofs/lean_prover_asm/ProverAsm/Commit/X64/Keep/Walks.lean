@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Cuts
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Keep.Cuts
@@ -64,6 +66,29 @@ sym_walk wC := run code jt cuts cC.i cC.S
 sym_walk wC2 := run code jt cuts cC2.i cC2.S
 sym_walk wX := run code jt cuts cX.i cX.S
 sym_walk wX2 := run code jt cuts cX2.i cX2.S
+
+/-! ## The edge checks, each in the module of its walk -/
+
+/-- `w0`'s panics jump to their calls with RSP as at the start. -/
+theorem w0_stop_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S1.reg .rsp = some (.ptr 0 8) ∧
+    w0.S2.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some (.ptr 0 8) ∧ w0.S4.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- `new`'s call leaf of `w0`, its symbolic register `r`. -/
+def w0N (r : Reg64) : Sym := (w0.S5.reg r).getD (.lit 0)
+
+/-- The ghosts from `new`'s call on: RBX `log_n - 6 + log_inv_rate` (29), R12 `n_lanes - 1` (30), R15 RBX's
+low six bits (31), `n_lanes` (32, in RCX, `data_words`), `row_words` (33, in RDX). -/
+def σN : List (Nat × Sym) := [(29, w0N .rbx), (30, w0N .r12), (31, w0N .r15), (32, w0N .rcx), (33, w0N .rdx)]
+
+/-- The writes of `w0`'s path to `new`'s call. -/
+def limN : List (Nat × Nat × Nat) :=
+  [(0, 0, 8), (0, 120, 128), (0, 152, 160), (0, 168, 176), (0, 200, 208), (0, 488, 496), (0, 1352, 1360)]
+
+/-- **`new`'s call to `cN`**: no register or memory result, `new` writing the builder (`1344`, `1352` in the
+frame). -/
+theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = true := by
+  decide +kernel
 
 end
 
