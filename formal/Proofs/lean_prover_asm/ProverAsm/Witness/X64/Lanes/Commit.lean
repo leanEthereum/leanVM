@@ -697,4 +697,440 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
 
 end
 
+section
+variable [Kraken.Labels]
+
+/-- The third walk's regions: the frame from 8 bytes below RSP, `memcpy`'s GOT slot. -/
+@[expose] public def regions3 (F : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(F - 8#64, fSize), (gotAddr "memcpy", 8)]
+
+/-- The third walk's ghosts: RBX `h`, R12 the loop's bound. -/
+@[expose] public def vars3 (h B : Nat) (j : Nat) : BitVec 64 :=
+  if j = 60 then BitVec.ofNat 64 h else if j = 61 then BitVec.ofNat 64 B else 0
+
+/-- **After the commit**: RSP, R13, RBP and R14; the destination's 512 bytes the start's frame
+bytes from `96`; memory as it was outside the destination, the stack below the frame and the frame
+words the commit writes. -/
+public structure CommitDone (S' : Nat) (m d : MachineData) (F R D : BitVec 64) : Prop where
+  rsp : rspOf d = F
+  r13 : d.regs.get64 .r13 = R
+  rbp : d.regs.get64 .rbp = m.regs.get64 .rbp
+  r14 : d.regs.get64 .r14 = m.regs.get64 .r14
+  bytes : ∀ i < 512, d.dmem.get? (D + BitVec.ofNat 64 i) = m.dmem.get? (F + 96#64 + BitVec.ofNat 64 i)
+  same : SameOutside m.dmem d.dmem (fun p ↦ InRange D 512 p ∨
+    InRange (F - BitVec.ofNat 64 (S' + 8)) (S' + 8) p ∨ InRange (F + 80#64) 8 p ∨
+    InRange (F + 608#64) 72 p)
+  kept : Kept m.dmem d.dmem
+  df : d.df = false
+
+/-- At the second `memcpy`'s call (`d5`, from `d` after the loop): its arguments, the rest of the
+destination after the `h + bOf h` bytes copied and the frame's bytes for it; RSP at the return
+address; R13, RBP and R14 as after the loop; memory as after the loop but for the return address. -/
+public structure C3Call (d d5 : MachineData) (F D : BitVec 64) : Prop where
+  rdi : d5.regs.get64 .rdi = D + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat))
+  rsi : d5.regs.get64 .rsi = F + 96#64 + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat))
+  rdx : d5.regs.get64 .rdx = BitVec.ofNat 64 (512 - hOf D.toNat - bOf (hOf D.toNat))
+  rsp : rspOf d5 = F - 8#64
+  r13 : d5.regs.get64 .r13 = d.regs.get64 .r13
+  rbp : d5.regs.get64 .rbp = d.regs.get64 .rbp
+  r14 : d5.regs.get64 .r14 = d.regs.get64 .r14
+  kept : Kept d.dmem d5.dmem
+  same : SameOutside d.dmem d5.dmem (InRange (F - 8#64) 8)
+  df : d5.df = false
+
+end
+
+public section
+
+/-- An address away from the destination, the stack below the frame and the frame words the commit
+writes is none of them. -/
+theorem not_commitW {S' : Nat} {F D p : BitVec 64} (hs : S' + 8 ≤ F.toNat)
+    (ht : F.toNat + 1248 ≤ 2 ^ 64) (hdnw : D.toNat + 512 ≤ 2 ^ 64)
+    (h1 : p.toNat < D.toNat ∨ D.toNat + 512 ≤ p.toNat)
+    (h2 : p.toNat < F.toNat - (S' + 8) ∨ F.toNat ≤ p.toNat)
+    (h3 : p.toNat < F.toNat + 80 ∨ F.toNat + 88 ≤ p.toNat)
+    (h4 : p.toNat < F.toNat + 608 ∨ F.toNat + 680 ≤ p.toNat) :
+    ¬ (InRange D 512 p ∨ InRange (F - BitVec.ofNat 64 (S' + 8)) (S' + 8) p ∨
+      InRange (F + 80#64) 8 p ∨ InRange (F + 608#64) 72 p) := by
+  have e80 : (F + 80#64).toNat = F.toNat + 80 := by
+    rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+  have e608 : (F + 608#64).toNat = F.toNat + 608 := by
+    rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+  rintro (h' | h' | h' | h')
+  · rw [inRange_iff (by omega)] at h'; omega
+  · rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs] at h'; omega
+  · rw [inRange_iff (by rw [e80]; omega), e80] at h'; omega
+  · rw [inRange_iff (by rw [e608]; omega), e608] at h'; omega
+
+/-- The `512 - q` bytes from `D + q` are among the destination's last `512 - q`. -/
+theorem inRange_rest {D p : BitVec 64} {q : Nat} (hq : q ≤ 512) (hdnw : D.toNat + 512 ≤ 2 ^ 64)
+    (hin : InRange (D + BitVec.ofNat 64 q) (512 - q) p) :
+    D.toNat + q ≤ p.toNat ∧ p.toNat < D.toNat + 512 := by
+  rcases Nat.eq_zero_or_pos (512 - q) with h0 | h0
+  · rw [h0] at hin; unfold InRange at hin; omega
+  · have e : (D + BitVec.ofNat 64 q).toNat = D.toNat + q := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := q) (by omega)]; omega
+    rw [inRange_iff (by omega), e] at hin
+    omega
+
+theorem frameS_eq {F : BitVec 64} {S' : Nat} (hs : S' + 8 ≤ F.toNat) :
+    F - BitVec.ofNat 64 (S' + 8) = F - 8#64 - BitVec.ofNat 64 S' := by
+  apply BitVec.eq_of_toNat_eq
+  rw [toNat_FS hs, BitVec.toNat_sub, toNat_F8 (by omega), BitVec.toNat_ofNat]
+  have := F.isLt
+  omega
+
+/-- Memory after the second `memcpy` (`d6`, from `d6'` before its scratch stack): as after the loop
+(`d`) away from the stack below the frame and the destination's bytes from `h + bOf h`. -/
+theorem commit_keep3 {S' : Nat} {d d5 : MachineData} {d6' d6 : DataMem} {F D p : BitVec 64}
+    (hs : S' + 8 ≤ F.toNat) (ht : F.toNat + 1248 ≤ 2 ^ 64) (hdnw : D.toNat + 512 ≤ 2 ^ 64)
+    (hc : C3Call d d5 F D)
+    (hsd : SameOutside d5.dmem d6' (InRange (D + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat)))
+      (512 - hOf D.toNat - bOf (hOf D.toNat))))
+    (hsc : SameOutside d6' d6 (InRange (F - BitVec.ofNat 64 (S' + 8)) S'))
+    (h1 : p.toNat < F.toNat - (S' + 8) ∨ F.toNat ≤ p.toNat)
+    (h2 : p.toNat < D.toNat + (hOf D.toNat + bOf (hOf D.toNat)) ∨ D.toNat + 512 ≤ p.toNat) :
+    d6.get? p = d.dmem.get? p := by
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  have h8 : 8 ≤ F.toNat := by omega
+  rw [hsc p ?_, hsd p ?_, hc.same p ?_]
+  · rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8]; omega
+  · intro hin
+    rw [Nat.sub_sub] at hin
+    have := inRange_rest (by omega) hdnw hin
+    omega
+  · rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs]; omega
+
+variable [Kraken.Labels]
+
+/-- `memcpy`'s GOT slot after the loop. -/
+theorem commit_got3 {S' : Nat} {m d : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    {i : Nat} (hi : i < 8) :
+    d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) =
+      some (Sym.byteOf (Kraken.Labels.label! "memcpy").toBitVec i) := by
+  have hs := h.stack
+  have ht := h.top
+  obtain ⟨-, hgnw, hgst, hgar⟩ := h.got.1 "memcpy" (List.mem_singleton_self _)
+  have hgF := hgar (F, 1248) (by simp)
+  have hgD := hgar (D, 512) (by simp)
+  simp only at hgF hgD
+  unfold NoWrap at hgnw
+  unfold Apart at hgst hgF hgD
+  rw [h.rsp, toNat_FS hs] at hgst
+  have e : (gotAddr "memcpy" + BitVec.ofNat 64 i).toNat = (gotAddr "memcpy").toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [h2.same _ (not_commitW hs ht h.dstNW (by omega) (by omega) (by omega) (by omega)),
+    h.got.byte (List.mem_singleton_self _) hi]
+
+set_option maxRecDepth 8000 in
+theorem commit_wf3 {S' : Nat} {m d : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (ret : BitVec 64) :
+    (c3T.env d (regions3 F) (vars3 (hOf D.toNat) (bOf (hOf D.toNat))) ret).WFRo := by
+  have hs := h.stack
+  have ht := h.top
+  have h8 : 8 ≤ F.toNat := by omega
+  obtain ⟨-, hgnw, hgst, hgar⟩ := h.got.1 "memcpy" (List.mem_singleton_self _)
+  have hgF := hgar (F, 1248) (by simp)
+  simp only at hgF
+  unfold NoWrap at hgnw
+  unfold Apart at hgst hgF
+  rw [h.rsp, toNat_FS hs] at hgst
+  refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
+  · simp only [regions3, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl
+    · have hfr8 := mapped_shift h.frame (k := S') (n := fSize) (by simp only [fSize]; omega)
+      rw [frame8_eq hs] at hfr8
+      exact ⟨fun i hi ↦ h2.kept _ (hfr8 i hi),
+        show (F - 8#64).toNat + fSize ≤ 2 ^ 64 by rw [toNat_F8 h8]; simp only [fSize]; omega⟩
+    · exact ⟨fun i hi ↦ by rw [commit_got3 h h2 hi]; rfl, hgnw⟩
+  · have hr : r = 0 := by
+      refine Classical.byContradiction fun h0 ↦ hro ?_
+      have hlt := (List.getElem?_eq_some_iff.mp hb).1
+      simp only [regions3, List.length_cons, List.length_nil] at hlt
+      show r ∈ [1]
+      simp only [List.mem_singleton]
+      omega
+    subst hr
+    simp only [regions3, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rcases r' with _ | _ | r'
+    · exact absurd rfl hne
+    · simp only [regions3, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      unfold Apart
+      rw [toNat_F8 h8, show fSize = 1256 from rfl]
+      omega
+    · simp [regions3] at hb'
+
+set_option maxRecDepth 8000 in
+theorem commit_match3 {S' : Nat} {m d : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (ret : BitVec 64) :
+    Match (c3T.env d (regions3 F) (vars3 (hOf D.toNat) (bOf (hOf D.toNat))) ret) c3T.S d := by
+  have h8 : 8 ≤ F.toNat := by have := h.stack; omega
+  refine Tpl.match_of (by simp [RegionsOk, regions3, c3T, fSize]) (fun p hp ↦ ?_) (fun p hp ↦ by
+    simp [c3T] at hp) (fun p hp ↦ by simp [c3T] at hp) (fun p hp ↦ ?_) (fun wr hw i hi ↦ ?_)
+    (fun p hp ↦ by simp [c3T] at hp)
+  · simp only [c3T, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · show d.regs.get64 .rsp = (F - 8#64) + BitVec.ofInt 64 8
+      rw [show d.regs.get64 .rsp = rspOf d from rfl, h2.rsp]
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, toNat_F8 h8]
+      simp only [BitVec.ofInt_ofNat, BitVec.toNat_ofNat]
+      have := F.isLt
+      omega
+    · exact h2.rbx
+    · exact h2.r12
+  · simp only [c3T, List.mem_singleton] at hp
+    subst hp
+    show (Kraken.Labels.label! gotMemcpy).toBitVec = gotAddr "memcpy" + BitVec.ofInt 64 0
+    simp [gotAddr, gotLabel, gotMemcpy]
+  · simp only [c3T, List.mem_singleton] at hw
+    subst hw
+    show d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 (0 + i)) = _
+    rw [Nat.zero_add, commit_got3 h h2 hi]
+    rfl
+
+/-- **The third walk's leaf** is the second `memcpy`'s call. -/
+theorem commit_call3 {S' : Nat} {m d d5 : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    {ret : BitVec 64}
+    (hm5 : Match (c3T.env d (regions3 F) (vars3 (hOf D.toNat) (bOf (hOf D.toNat))) ret) wC3.S0 d5) :
+    C3Call d d5 F D := by
+  have hs := h.stack
+  have ht := h.top
+  have h8 : 8 ≤ F.toNat := by omega
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  have hBm := bOf_mod (hOf D.toNat)
+  have htl := bOf_tail hhl
+  let env := c3T.env d (regions3 F) (vars3 (hOf D.toNat) (bOf (hOf D.toNat))) ret
+  have hwf : env.WFRo := commit_wf3 h h2 ret
+  obtain ⟨hrdi, hrsi, hrdx, hrsp, hr13, hrbp, hr14, hmem⟩ := wC3_regs
+  have hfw : ∀ {o v}, o + 8 ≤ 1248 → WordAt d.dmem (F + BitVec.ofNat 64 o) 8 v →
+      env.load 0 (o + 8) 8 = BitVec.ofNat 64 v := fun _ hw ↦
+    load_of_wordAt (by rw [show env.base 0 = F - 8#64 from rfl, f8_add h8]; exact hw)
+  have l640 : env.load 0 648 8 = D := by rw [hfw (o := 640) (by decide) h2.f640]; simp
+  have l608 : env.load 0 616 8 = BitVec.ofNat 64 (512 - hOf D.toNat) :=
+    hfw (o := 608) (by decide) h2.f608
+  have eor : orS.eval env = BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat)) := by
+    simp only [orS, Sym.eval, BinOp.apply, low_W64, ext_W64]
+    show BitVec.ofNat 64 (bOf (hOf D.toNat)) ||| BitVec.ofNat 64 (hOf D.toNat) = _
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_or, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega),
+      or_eq_add hBm hhl, Nat.add_comm]
+  refine ⟨?_, ?_, ?_, ?_, hm5.regs _ _ hr13, hm5.regs _ _ hrbp, hm5.regs _ _ hr14, hm5.kept_ro hwf,
+    ?_, hm5.df.trans h2.df⟩
+  · rw [hm5.regs _ _ hrdi]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rw [eor, l640, BitVec.add_comm]
+  · rw [hm5.regs _ _ hrsi]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rw [eor]
+    show BitVec.ofNat 64 96 + (F - 8#64 + BitVec.ofInt 64 8 + _) = _
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_add,
+      toNat_F8 h8]
+    simp only [BitVec.toNat_ofNat, BitVec.ofInt_ofNat]
+    omega
+  · rw [hm5.regs _ _ hrdx]
+    simp only [Sym.eval, BinOp.apply]
+    rw [l608]
+    apply BitVec.eq_of_toNat_eq
+    rw [Sym.ext, BitVec.toNat_setWidth, BitVec.toNat_and, Sym.low, Sym.low, BitVec.toNat_setWidth,
+      BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits]
+    rw [show (63 % 2 ^ 64 % 2 ^ 32 : Nat) = 2 ^ 6 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  · rw [rspOf, hm5.regs _ _ hrsp]
+    show F - 8#64 + BitVec.ofInt 64 0 = _
+    simp
+  · refine (hm5.sameOutside_ro hwf).mono fun a ⟨wr, hw, b, sz, hb, h1, h2⟩ ↦ ?_
+    rw [hmem] at hw
+    simp only [List.mem_singleton] at hw
+    subst hw
+    simp only at hb h1 h2
+    rw [show env.regions[0]? = some (F - 8#64, fSize) from rfl, Option.some.injEq,
+      Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8]
+    rw [toNat_F8 h8] at h1 h2
+    omega
+
+/-- **The second `memcpy`'s precondition.** -/
+theorem commit_pre3 {S' : Nat} {m d d5 : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (hc : C3Call d d5 F D) : MemcpyPre d5 ∧ StackOk d5 S' ∧ d5.df = false := by
+  have hs := h.stack
+  have ht := h.top
+  have h8 : 8 ≤ F.toNat := by omega
+  have hdnw := h.dstNW
+  have hfD := h.frameD
+  unfold Apart at hfD
+  rw [toNat_FS hs] at hfD
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  have hfr8 : Mapped m.dmem (F - 8#64) fSize := by
+    have := mapped_shift h.frame (k := S') (n := fSize) (by simp only [fSize]; omega)
+    rwa [frame8_eq hs] at this
+  have hq : hOf D.toNat + bOf (hOf D.toNat) ≤ 512 := by omega
+  -- The rest's destination: its address, when it has bytes.
+  have hDq0 : (D + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat))).toNat =
+      (D.toNat + (hOf D.toNat + bOf (hOf D.toNat))) % 2 ^ 64 := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := hOf D.toNat + bOf (hOf D.toNat)) (by omega)]
+  have hSq : (F + 96#64 + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat))).toNat =
+      F.toNat + 96 + (hOf D.toNat + bOf (hOf D.toNat)) := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  have hk5 := hc.kept
+  refine ⟨⟨⟨by omega, by rw [hc.rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    ⟨by rw [hc.rsp, toNat_F8 h8]; omega, by rw [hc.rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, hc.df⟩
+  · rw [hc.rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
+    exact hk5 _ (h2.kept _ (hfr8 i (by simp only [fSize]; omega)))
+  · simp only [NativeRustcX64.reg, hc.rdi, hc.rdx, BitVec.toNat_ofNat]
+    intro i hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hk5 _ (h2.kept _ (h.dstM _ (by omega)))
+  · simp only [NativeRustcX64.reg, hc.rsi, hc.rdx, BitVec.toNat_ofNat]
+    intro i hi
+    have := hfr8 (104 + (hOf D.toNat + bOf (hOf D.toNat)) + i) (by simp only [fSize]; omega)
+    rw [show 104 + (hOf D.toNat + bOf (hOf D.toNat)) + i =
+      (96 + ((hOf D.toNat + bOf (hOf D.toNat)) + i)) + 8 by omega, f8_add h8, BitVec.ofNat_add,
+      ← BitVec.add_assoc, BitVec.ofNat_add, ← BitVec.add_assoc] at this
+    exact hk5 _ (h2.kept _ this)
+  · simp only [NativeRustcX64.reg, hc.rdi, hc.rdx, BitVec.toNat_ofNat, NoWrap, hDq0]
+    omega
+  · simp only [NativeRustcX64.reg, hc.rsi, hc.rdx, BitVec.toNat_ofNat, NoWrap, hSq]; omega
+  · simp only [NativeRustcX64.reg, hc.rdi, hc.rsi, hc.rdx, BitVec.toNat_ofNat, Apart, hSq, hDq0]
+    omega
+  · simp only [NativeRustcX64.reg, hc.rdi, hc.rdx, hc.rsp, BitVec.toNat_ofNat, Apart, toNat_F8 h8,
+      hDq0]
+    omega
+  · rw [hc.rsp, ← frameS_eq hs]
+    exact hk5 _ (h2.kept _ (h.frame i (by omega)))
+
+/-- **The destination after the second `memcpy`**: the frame's bytes from `96`. -/
+theorem commit_bytes3 {S' : Nat} {m d d5 : MachineData} {d6' d6 : DataMem}
+    {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (hc : C3Call d d5 F D)
+    (hby : BytesAt d6' (D + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat)))
+      (NativeRustcX64.bytesOf d5.dmem (F + 96#64 + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat)))
+        (512 - hOf D.toNat - bOf (hOf D.toNat))))
+    (hsd : SameOutside d5.dmem d6' (InRange (D + BitVec.ofNat 64 (hOf D.toNat + bOf (hOf D.toNat)))
+      (512 - hOf D.toNat - bOf (hOf D.toNat))))
+    (hsc : SameOutside d6' d6 (InRange (F - BitVec.ofNat 64 (S' + 8)) S'))
+    {i : Nat} (hi : i < 512) :
+    d6.get? (D + BitVec.ofNat 64 i) = m.dmem.get? (F + 96#64 + BitVec.ofNat 64 i) := by
+  have hs := h.stack
+  have ht := h.top
+  have h8 : 8 ≤ F.toNat := by omega
+  have hdnw := h.dstNW
+  have hfD := h.frameD
+  unfold Apart at hfD
+  rw [toNat_FS hs] at hfD
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  have hDi : (D + BitVec.ofNat 64 i).toNat = D.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hFi : (F + 96#64 + BitVec.ofNat 64 i).toNat = F.toNat + 96 + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  by_cases hiq : i < hOf D.toNat + bOf (hOf D.toNat)
+  · rw [commit_keep3 hs ht hdnw hc hsd hsc (by rw [hDi]; omega) (by rw [hDi]; omega)]
+    exact h2.head i hiq
+  -- The rest: `memcpy`'s copy of the frame's bytes, as they were at the start.
+  have hiq' : hOf D.toNat + bOf (hOf D.toNat) + (i - (hOf D.toNat + bOf (hOf D.toNat))) = i := by
+    omega
+  rw [hsc _ fun hin ↦ by
+    rw [inRange_iff (by rw [toNat_FS hs]; omega), hDi, toNat_FS hs] at hin; omega]
+  have hj := hby (i - (hOf D.toNat + bOf (hOf D.toNat))) (by simp [NativeRustcX64.bytesOf]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hiq'] at hj
+  rw [hj]
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
+  rw [BitVec.add_assoc (F + 96#64), ← BitVec.ofNat_add, hiq']
+  have hmap := h.frame (S' + 8 + 96 + i) (by omega)
+  have ea : F - BitVec.ofNat 64 (S' + 8) + BitVec.ofNat 64 (S' + 8 + 96 + i) =
+      F + 96#64 + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, hFi, toNat_FS hs, BitVec.toNat_ofNat]
+    omega
+  rw [ea] at hmap
+  have hn5 : ¬ InRange (F - 8#64) 8 (F + 96#64 + BitVec.ofNat 64 i) := fun hin ↦ by
+    rw [inRange_iff (by rw [toNat_F8 h8]; omega), toNat_F8 h8, hFi] at hin; omega
+  rw [hc.same _ hn5, h2.same _ (not_commitW hs ht hdnw (by rw [hFi]; omega) (by rw [hFi]; omega)
+    (by rw [hFi]; omega) (by rw [hFi]; omega))]
+  revert hmap
+  cases m.dmem.get? (F + 96#64 + BitVec.ofNat 64 i) <;> simp
+
+/-- **After the second `memcpy`.** -/
+theorem commit_done3 {S' : Nat} {m d d5 d6 : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
+    {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
+    (hc : C3Call d d5 F D) (hrsp6 : rspOf d6 = rspOf d5 + 8#64)
+    (hpost : UpToScratch S' MemcpyPost d5 d6) (hdf6 : d6.df = false) :
+    CommitDone S' m d6 F R D := by
+  have hs := h.stack
+  have ht := h.top
+  have hdnw := h.dstNW
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  obtain ⟨⟨d6', hpost, hsc⟩, hk6⟩ := hpost
+  obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
+  simp only [NativeRustcX64.reg, hc.rdi, hc.rsi, hc.rdx, BitVec.toNat_ofNat] at hby hsd
+  rw [Nat.mod_eq_of_lt (by omega)] at hby hsd
+  have hsc' : SameOutside d6' d6.dmem (InRange (F - BitVec.ofNat 64 (S' + 8)) S') := by
+    rw [frameS_eq hs, ← hc.rsp]; exact hsc
+  refine ⟨?_, ?_, ?_, ?_, fun i hi ↦ commit_bytes3 h h2 hc hby hsd hsc' hi, fun p hp ↦ ?_,
+    fun p hp ↦ hk6 _ (hc.kept _ (h2.kept _ hp)), hdf6⟩
+  · rw [hrsp6, hc.rsp]; exact BitVec.sub_add_cancel F 8#64
+  · rw [show d6.regs.get64 .r13 = d5.regs.get64 .r13 from hsv .r13 rfl, hc.r13]; exact h2.r13
+  · rw [show d6.regs.get64 .rbp = d5.regs.get64 .rbp from hsv .rbp rfl, hc.rbp]; exact h2.rbp
+  · rw [show d6.regs.get64 .r14 = d5.regs.get64 .r14 from hsv .r14 rfl, hc.r14]; exact h2.r14
+  · have hp1 : p.toNat < F.toNat - (S' + 8) ∨ F.toNat ≤ p.toNat := by
+      by_contra hc'
+      exact hp (.inr (.inl (by rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs]; omega)))
+    have hp2 : p.toNat < D.toNat + (hOf D.toNat + bOf (hOf D.toNat)) ∨ D.toNat + 512 ≤ p.toNat := by
+      by_contra hc'
+      exact hp (.inl (by rw [inRange_iff (by omega)]; omega))
+    rw [commit_keep3 hs ht hdnw hc hsd hsc' hp1 hp2, h2.same p hp]
+
+end
+
+section
+variable [Host] {k : Nat}
+
+set_option maxRecDepth 8000 in
+/-- **From the loop's exit to the second `memcpy`'s return.** -/
+public theorem commit_part3 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S') {m d : MachineData}
+    {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+      CommitDone S' m st.data F R D) ⟨d, Host.addrOf (k + loopOut)⟩ := by
+  refine walk_then hp wC3 (commit_wf3 h h2 _) ⟨rfl, trivial⟩ rfl (commit_match3 h h2 _)
+    ⟨fun st5 hl ↦ ?_, trivial⟩
+  obtain ⟨hm5, -, hpc5, hret5⟩ := hl
+  have hc := commit_call3 h h2 hm5
+  exact (Spec.apply hcpy hpc5 (commit_pre3 h h2 hc)).mono fun st6 ⟨hpc6, hrsp6, hpost, hdf6⟩ ↦
+    ⟨hpc6.trans hret5, commit_done3 h h2 hc hrsp6 hpost hdf6⟩
+
+/-- **The commit**: from `commitAt` to the second `memcpy`'s return. -/
+public theorem commit_spec (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S') {m : MachineData}
+    {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+      CommitDone S' m st.data F R D) ⟨m, Host.addrOf (k + commitAt)⟩ :=
+  (commit_part1 hp hcpy h).bind fun ⟨d1, _⟩ ⟨hpc1, h1⟩ ↦ by
+    simp only at hpc1
+    subst hpc1
+    exact (commit_part2 hp h h1).bind fun ⟨d2, _⟩ ⟨hpc2, h2⟩ ↦ by
+      simp only at hpc2
+      subst hpc2
+      exact commit_part3 hp hcpy h h2
+
+end
+
 end ProverAsm.Witness.X64.Lanes
