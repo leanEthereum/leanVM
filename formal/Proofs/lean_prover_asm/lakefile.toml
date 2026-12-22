@@ -305,7 +305,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL",
   "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",

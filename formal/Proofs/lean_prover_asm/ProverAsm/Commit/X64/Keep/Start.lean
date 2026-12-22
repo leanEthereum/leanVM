@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Cuts
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.Ranges
 public import ProverAsm.Runtime.Fragment
 public import Bridge.ProverAsm.Statement.Commit.X64
 
@@ -62,12 +63,6 @@ theorem add_split (a : BitVec 64) {o j : Nat} (h : o ≤ j) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 (j - o) = a + BitVec.ofNat 64 j := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_sub_cancel' h]
 
-/-- An address `i < n` bytes from `b` is in the `n` bytes from `b`. -/
-theorem inRange_add (b : BitVec 64) {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
-    InRange b n (b + BitVec.ofNat 64 i) := by
-  unfold InRange
-  rw [BitVec.add_comm b, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  exact hi
 
 /-- A byte as `byteOf` and as the digit `WordAt.byte` gives. -/
 theorem byteOf_digit (v : BitVec 64) (i : Nat) : byteOf v i = UInt8.ofNat (v.toNat / 256 ^ i) := by
@@ -215,7 +210,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · rw [c0_regions] at hr
     have hn : n ≤ 2896 := by
       rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩ <;> omega
-    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by omega)⟩
+    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add hi⟩
 
 end
 

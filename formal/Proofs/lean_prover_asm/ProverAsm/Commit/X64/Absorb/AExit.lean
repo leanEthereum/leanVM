@@ -131,7 +131,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     · exact .inr (.inl hq)
     · refine .inr (.inr (.inl ⟨(reg m0 .rdi, builderBytes), by simp [builderRegions], ?_⟩))
       have hnw := (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-      exact inRange_mono hnw (show 288 + 24 ≤ 328 by omega) hq
+      exact InRange.of_off hnw (show 288 + 24 ≤ 328 by omega) hq
     · obtain ⟨r, hr, hin⟩ := hq
       exact .inr (.inr (.inl ⟨r, List.mem_of_mem_tail hr, hin⟩))
     · exact .inr (.inr (.inr hq))

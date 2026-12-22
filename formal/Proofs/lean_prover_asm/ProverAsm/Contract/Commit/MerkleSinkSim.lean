@@ -163,16 +163,6 @@ def EffKept (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     Kept d (j.eff first (blk first) d)
 
-/-- A byte of the `n` bytes from `o` into a region of `m` bytes from `a` that does not wrap is in it. -/
-theorem inRange_sub {a q : BitVec 64} {o n m : Nat} (hnw : NoWrap a m) (hm : o + n ≤ m)
-    (h : InRange (a + BitVec.ofNat 64 o) n q) : InRange a m q := by
-  unfold NoWrap at hnw
-  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) h
-  have ho : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := Sym.toNat_add_ofNat a o (by omega)
-  rw [Sym.inRange_iff (by rw [ho]; omega), ho] at h
-  rw [Sym.inRange_iff hnw]
-  omega
-
 /-- No byte is in two apart regions that do not wrap. -/
 theorem not_inRange_both {a b q : BitVec 64} {n k : Nat} (hap : Apart a n b k) (ha : NoWrap a n)
     (hb : NoWrap b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
@@ -187,7 +177,7 @@ theorem inBuilder_regions {base q : BitVec 64} {uptr : Nat → BitVec 64} {N cut
     (h : InBuilder base uptr N cut q) :
     InRange base (32 * nodesLen N cut) q ∨ ∃ j ≤ Nat.log2 N, InRange (uptr j) (8 * unitsOf N j) q := by
   rcases h with ⟨j, i, ⟨hcj, hjl, hi⟩, hr⟩ | ⟨j, u, ⟨hjl, hu'⟩, hr⟩
-  · refine .inl (inRange_sub hb ?_ (by rw [nodeAddr] at hr; exact hr))
+  · refine .inl (InRange.of_off hb ?_ (by rw [nodeAddr] at hr; exact hr))
     rw [hN, Nat.log2_two_pow] at hjl
     have hcK : cut ≤ K := Nat.le_trans hcj hjl
     have e1 : (2 * N) >>> j = 2 * 2 ^ (K - j) := by
@@ -204,7 +194,7 @@ theorem inBuilder_regions {base q : BitVec 64} {uptr : Nat → BitVec 64} {N cut
     unfold nodesLen
     rw [e1, e2]
     omega
-  · refine .inr ⟨j, hjl, inRange_sub (hu j hjl) ?_ (by rw [unitAddr] at hr; exact hr)⟩
+  · refine .inr ⟨j, hjl, InRange.of_off (hu j hjl) ?_ (by rw [unitAddr] at hr; exact hr)⟩
     unfold unitsOf
     omega
 
@@ -246,11 +236,11 @@ theorem merkleRead_not_inBuilder {base units : BitVec 64} {uptr : Nat → BitVec
   rcases inBuilder_regions hK hw1 hwc hb with hn | ⟨j, hj, hc⟩
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both h01 hw0 hw1 (inRange_add hi) hn
-    · exact not_inRange_both h12 hw1 hw2 hn (inRange_sub hw2 (by omega) hr)
+    · exact not_inRange_both h12 hw1 hw2 hn (InRange.of_off hw2 (by omega) hr)
     · exact not_inRange_both (hT1 t ht) hw1 (hwt t ht) hn hr
   · rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j', hj', hr⟩ | ⟨t, ht, hr⟩
     · exact not_inRange_both (hC0 j hj) hw0 (hwc j hj) (inRange_add hi) hc
-    · exact not_inRange_both (hC2 j hj) hw2 (hwc j hj) (inRange_sub hw2 (by omega) hr) hc
+    · exact not_inRange_both (hC2 j hj) hw2 (hwc j hj) (InRange.of_off hw2 (by omega) hr) hc
     · exact not_inRange_both (hct _ (hmC j hj) _ (hmT t ht)) (hwc j hj) (hwt t ht) hc hr
 
 /-- **The Merkle sink's calls keep the other blocks, from the site's simulation**: a job as in

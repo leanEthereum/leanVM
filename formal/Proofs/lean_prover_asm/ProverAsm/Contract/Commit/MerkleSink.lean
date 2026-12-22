@@ -148,12 +148,12 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
 
 /-- **Memory represents the builder `st` and the blocks `done`**: its nodes and counters `st`'s
 (`RepMem`); once the flags are allocated, `n` of them, flag `g` the byte `1` if `done g` and `0` if not;
-before, no block done. -/
+before, none of the `n` blocks done. -/
 def MerkleRep (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem) (n : Nat)
     (d : DataMem) (st : Builder) (done : Nat → Bool) : Prop :=
   RepMem base uptr N cut d0 d st ∧
     (OnceDone p d → flagsLen p d = n ∧ ∀ g < n, d.get? (off (flagsPtr p d) g) = some (if done g then 1 else 0)) ∧
-    (¬ OnceDone p d → ∀ g, done g = false)
+    (¬ OnceDone p d → ∀ g < n, done g = false)
 
 /-- **The Merkle sink's calls leave `FlagsAt` of the window's blocks**, whatever their order: for a
 representation `Rep` that gives `MerkleRep` (the site's `RepL`-reachable memories, say), from memory
@@ -194,7 +194,7 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
   have ho : OnceDone p d' := by
     refine Classical.byContradiction fun hno ↦ ?_
     obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil bs hne
-    have := hoff hno (x / 2 ^ b)
+    have := hoff hno (x / 2 ^ b) (hin x hx).1
     simp [List.mem_map.mpr ⟨x, hx, rfl⟩] at this
   obtain ⟨hlen, hbytes⟩ := hon ho
   have hd' : ∀ g < n, d'.get? (off (flagsPtr p d') g) =

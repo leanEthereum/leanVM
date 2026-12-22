@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.Inv
 public import ProverAsm.Commit.X64.Keep.Stops
 public import ProverAsm.Commit.X64.Keep.Walks
+public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -28,17 +29,6 @@ set_option Elab.async false
 
 section
 variable [Kraken.Labels]
-
-/-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
-def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
-
-/-- The codeword's log at the start, `log_n - 6 + log_inv_rate`. -/
-def codeLogOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0
-
-/-- The builder `new` returns: `2^N` leaves, rows of `rowWordsOf n_lanes` words, `n_lanes` data words, 64 leaf
-words. -/
-def builder0 (lanes : Nat) (m0 : MachineData) : Builder :=
-  Builder.new (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 lanes
 
 /-- The facts at `c0`: the state is the start. -/
 def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = m0
@@ -147,7 +137,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
-      (inRange_add _ (n := 192) (by omega) (by omega))
+      (inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
     exact h.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
@@ -176,7 +166,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl
         · exact ⟨hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide),
-            fun i hi => (hF.byte (hslot _ (inRange_add _ hi (by decide)))).1, GotApart.sub hgot hslot⟩
+            fun i hi => (hF.byte (hslot _ (inRange_add hi))).1, GotApart.sub hgot hslot⟩
         · exact ⟨hrcReg.1.callee hstk hSr hrsp, hrcReg.2.1, hrcReg.2.2⟩
       · have hmemF : (frameAt m0 1344, 328) ∈ proveCommitLoc.frame m0 :=
           List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩
@@ -219,11 +209,13 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [inRange_iff hnw, hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hkp := keep_callee h hSr (σ := σ0) (fun _ h => .inl h) hrsp
-      ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by have := hA.wf.noWrap r b n hr; omega)⟩
+      ⟨(b, n), List.mem_of_getElem? hr, inRange_add hi⟩
     exact fun hh => hh.elim hkp.1 hkp.2
 
 end
 
 end
+
+#guard_axioms new_call
 
 end ProverAsm.Commit.X64.Keep

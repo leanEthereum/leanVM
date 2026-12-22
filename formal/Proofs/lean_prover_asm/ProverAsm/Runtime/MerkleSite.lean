@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.Ranges
 public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Sim
 public import ProverAsm.Contract.Commit.Merkle
 
@@ -142,12 +143,6 @@ theorem eq_add_of_inRange {a q : BitVec 64} {n : Nat} (_ : InRange a n q) :
 theorem add_ofNat_add (a : BitVec 64) (o i : Nat) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
-theorem inRange_add {a : BitVec 64} {n i : Nat} (hi : i < n) :
-    InRange a n (a + BitVec.ofNat 64 i) := by
-  simp only [InRange]
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
 /-- A word's bytes equal in two memories: the word reads the same. -/
 theorem wordAt_congr {a b : DataMem} {x : BitVec 64} {n v : Nat}
@@ -348,16 +343,6 @@ theorem merkle_readySame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N 
 
 /-! ### The invariant reads only `MerkleRead` -/
 
-theorem bytesAt_congr {a b : DataMem} {x : BitVec 64} {bs : List UInt8}
-    (h : ∀ i < bs.length, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
-    (hb : BytesAt a x bs) : BytesAt b x bs :=
-  fun i hi ↦ by rw [← h i hi]; exact hb i hi
-
-theorem usizeAt_congr {a b : DataMem} {x : BitVec 64} {n : Nat}
-    (h : ∀ i < 8, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
-    (hu : UsizeAt a x n) : UsizeAt b x n :=
-  ⟨hu.1, bytesAt_congr (fun i hi ↦ h i (by simpa [wordBytes] using hi)) hu.2⟩
-
 theorem length_flatMap_wordBytes : ∀ l : List UInt64, (l.flatMap wordBytes).length = 8 * l.length
   | [] => rfl
   | w :: l => by
@@ -376,14 +361,14 @@ theorem leafHasherAt_congr {a b : DataMem} {x : BitVec 64} {lh : LeafHasher}
     ProverAsm.Contract.Commit.Merkle.LeafHasherAt b x lh := by
   have hu : ∀ o, o + 8 ≤ 224 → ∀ {n}, UsizeAt a (x + BitVec.ofNat 64 o) n →
       UsizeAt b (x + BitVec.ofNat 64 o) n :=
-    fun o ho _ ↦ usizeAt_congr fun i hi ↦ by rw [add_ofNat_add]; exact h _ (by omega)
+    fun o ho _ ↦ (usizeAt_congr · fun i hi ↦ by rw [add_ofNat_add]; exact (h _ (by omega)).symm)
   have hs : ∀ o, o + 200 ≤ 224 → ∀ s, BytesAt a (x + BitVec.ofNat 64 o)
       (ProverAsm.Contract.Commit.Merkle.stateBytes s) →
       BytesAt b (x + BitVec.ofNat 64 o) (ProverAsm.Contract.Commit.Merkle.stateBytes s) :=
-    fun o ho s ↦ bytesAt_congr fun i hi ↦ by
-      rw [stateBytes_length] at hi; rw [add_ofNat_add]; exact h _ (by omega)
+    fun o ho s ↦ (bytesAt_congr · fun i hi ↦ by
+      rw [stateBytes_length] at hi; rw [add_ofNat_add]; exact (h _ (by omega)).symm)
   have h0 : ∀ {n}, UsizeAt a x n → UsizeAt b x n :=
-    fun hx ↦ usizeAt_congr (fun i hi ↦ h i (by omega)) hx
+    fun hx ↦ usizeAt_congr hx fun i hi ↦ (h i (by omega)).symm
   dsimp only [ProverAsm.Contract.Commit.Merkle.LeafHasherAt] at ha ⊢
   obtain ⟨h1, h2⟩ := ha
   refine ⟨hu 8 (by decide) h1, ?_⟩
@@ -403,18 +388,18 @@ theorem MerkleAt.congr {a b : DataMem} {base units : BitVec 64} {uptr : Nat → 
     fun i hi hn ↦ h _ (.inl ⟨i, hi, hn, rfl⟩)
   have hh : ∀ o, o + 8 ≤ 288 ∨ (312 ≤ o ∧ o + 8 ≤ 328) → ∀ {n},
       UsizeAt a (p + BitVec.ofNat 64 o) n → UsizeAt b (p + BitVec.ofNat 64 o) n :=
-    fun o ho _ ↦ usizeAt_congr fun i hi ↦ by
+    fun o ho _ ↦ (usizeAt_congr · fun i hi ↦ by
       rw [add_ofNat_add]
-      exact hread (o + i) (by unfold mbBytes; omega) (by unfold mbFlagsPtr mbOnce; omega)
+      exact (hread (o + i) (by unfold mbBytes; omega) (by unfold mbFlagsPtr mbOnce; omega)).symm)
   have hw0 : ∀ j ≤ Nat.log2 N, ∀ {n}, UsizeAt a (units + BitVec.ofNat 64 (16 * j)) n →
       UsizeAt b (units + BitVec.ofNat 64 (16 * j)) n :=
-    fun j hj _ ↦ usizeAt_congr fun i hi ↦ h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))
+    fun j hj _ ↦ (usizeAt_congr · fun i hi ↦ (h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))).symm)
   have hw8 : ∀ j ≤ Nat.log2 N, ∀ {n},
       UsizeAt a (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8) n →
       UsizeAt b (units + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8) n :=
-    fun j hj _ ↦ usizeAt_congr fun i hi ↦ by
+    fun j hj _ ↦ (usizeAt_congr · fun i hi ↦ by
       rw [add_ofNat_add]
-      exact h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))
+      exact (h _ (.inr (.inl ⟨j, hj, inRange_add (by omega)⟩))).symm)
   have hvec : VecAt b (p + BitVec.ofNat 64 224) base (nodesLen N cut) := by
     obtain ⟨cap, h1, h2, h3, rest⟩ := ha.vec
     simp only [ProverAsm.Statement.Commit.off, add_ofNat_add] at h2 h3
@@ -458,8 +443,8 @@ theorem merkle_invSame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cu
   obtain ⟨hown, hat, hptr, htab, hnw, hap⟩ := hi
   refine ⟨fun q hq ↦ ?_, hat.congr fun q hq ↦ hagree q (merkleRead_own hq),
     fun i hi' ↦ by rw [← h.ptrMapped i hi']; exact hptr i hi',
-    fun t ht ↦ bytesAt_congr (fun i hi' ↦ hagree _ (.inr (.inr (.inr (.inr ⟨t, ht, inRange_add hi'⟩)))))
-      (htab t ht), hnw, hap⟩
+    fun t ht ↦ bytesAt_congr (htab t ht) (fun i hi' ↦ (hagree _ (.inr (.inr (.inr (.inr ⟨t, ht, inRange_add hi'⟩))))).symm),
+    hnw, hap⟩
   obtain ⟨h1, h2, h3, h4⟩ := hown q hq
   exact ⟨h1, h2, h3, by rw [← hagree q hq]; exact h4⟩
 
@@ -475,7 +460,7 @@ theorem merkle_invFrame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N c
     (hs q fun ⟨c, hc⟩ ↦ hW c q hc hq).symm
   obtain ⟨hown, hat, hptr, htab, hnw, hap⟩ := hi
   refine ⟨fun q hq ↦ ?_, hat.congr hagree, fun i hi' ↦ hk _ (hptr i hi'),
-    fun t ht ↦ bytesAt_congr (fun i hi' ↦ hagree _ (.inr (.inr ⟨t, ht, inRange_add hi'⟩))) (htab t ht),
+    fun t ht ↦ bytesAt_congr (htab t ht) (fun i hi' ↦ (hagree _ (.inr (.inr ⟨t, ht, inRange_add hi'⟩))).symm),
     hnw, hap⟩
   obtain ⟨h1, h2, h3, h4⟩ := hown q hq
   exact ⟨h1, h2, h3, hk q h4⟩

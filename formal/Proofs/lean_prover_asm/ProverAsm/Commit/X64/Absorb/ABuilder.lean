@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.FinExit
 public import ProverAsm.Commit.X64.Absorb.Leaves
+public import ProverAsm.Runtime.Ranges
 
 /-!
 # `MerkleBuilder::absorb`: the builder in a new memory
@@ -37,12 +38,6 @@ theorem apart_sub {a a' b : BitVec 64} {n n' m : Nat} (h : Apart a n b m) (h1 : 
     (h2 : a'.toNat + n' ≤ a.toNat + n) : Apart a' n' b m := by
   unfold Apart at h ⊢; omega
 
-/-- A byte `x` past `a`, below `n`, is in the `n` bytes from `a`. -/
-theorem inRange_add {a : BitVec 64} {n x : Nat} (h : x < n) (h64 : x < 2 ^ 64) :
-    InRange a n (a + BitVec.ofNat 64 x) := by
-  unfold InRange
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]
-  exact h
 
 /-- A Keccak state's bytes: 200. -/
 theorem length_stateBytes (s : LeanVM.Semantics.KeccakState) : (stateBytes s).length = 200 := by
@@ -149,7 +144,7 @@ theorem builderAt_transport (hB : BuilderAt d p lanes st np up ups fp) (hN : st'
       exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq h fun i hi => by
         have hs := ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi
         simp only [off] at hs ⊢; rw [addr_add] at hs ⊢
-        exact hcnt _ ⟨(b, w), hr, inRange_add (by omega) (by omega)⟩ (by rw [hs]; rfl)
+        exact hcnt _ ⟨(b, w), hr, inRange_add (by omega)⟩ (by rw [hs]; rfl)
     have hup : (up, 16 * ups.length) ∈ (builderRegions p np up ups none st).tail.tail := by
       simp [builderRegions]
     refine ⟨hR hup (by omega) (by omega) c0, huc j ▸ hR hup (by omega) (by omega) c8, fun u hu' => ?_⟩

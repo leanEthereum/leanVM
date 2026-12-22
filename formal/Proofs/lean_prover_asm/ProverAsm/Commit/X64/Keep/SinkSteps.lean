@@ -15,7 +15,7 @@ whose steps run one after the other are the claim's (`flat`), and a relation `At
 `i`-th boundary to the model's memory and claim state, holding at the entry (`start`), carried by each
 segment (`seg`: the machine reaches the next boundary with the segment's steps run, or stops) and giving the
 sink's postcondition at the last (`done`). `ClosureMatchesSteps`, that every call of the closure has one, is
-the site's instantiation's obligation (`cstep` from lane B's `MerkleInst`).
+the site's instantiation's obligation (its `cstep`).
 
 `closure_stepwise` composes the segments (`eventually_chain`): the closure meets the sink's contract for a
 job whose block effect is its one-block claim's steps, from the calls `MemPre` (the memories the site's
@@ -79,6 +79,13 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (e : Data
   (∃ σ', (∃ d, j.Same d e ∧ SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
     RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     Saved m m' ∧ m'.df = false
+
+/-- `SinkCallPre` and `SinkCallPost` are `SinkSpec`'s precondition and postcondition, by definition. -/
+theorem sinkSpec_iff (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) :
+    SinkSpec rt S sink j J H ↔ ∀ σ k first xs, SpecOrStop sink.entry (SinkCallPre rt S sink j J H σ k first xs)
+      (fun m m' ↦ SinkCallPost rt S σ j (j.eff first xs m.dmem) m m') :=
+  Iff.rfl
 
 /-- **A cut of one closure call at its atomic accesses** (`MemPre` the call's memory, `c` its claim): the
 segments of the claim's steps (`flat`), and `At i` relating the machine at boundary `i` to the model's

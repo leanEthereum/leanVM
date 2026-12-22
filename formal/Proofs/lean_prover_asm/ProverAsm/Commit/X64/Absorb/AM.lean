@@ -285,7 +285,7 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   have hPc : MemcpyPre s1.data ∧ StackOk s1.data Sm ∧ s1.data.df = false := by
     refine ⟨?_, stackOk_callee hrt hSm hk0 hrsp, (df_leaf hm).trans hdf⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
-    refine ⟨stackOk_callee hrt (by omega) hk0 hrsp, fun i hi => hk0 _ (hO _ (inRange_add hi (by omega))).2.2.2.1,
+    refine ⟨stackOk_callee hrt (by omega) hk0 hrsp, fun i hi => hk0 _ (hO _ (inRange_add hi)).2.2.2.1,
       hbY.1, hnwO, hbY.2.1, hTY, ?_⟩
     have := hoffO.2
     unfold Apart at this ⊢
@@ -351,12 +351,12 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     rw [hF, hw, ← hcut1] at hL0
     refine hL0.of_agree fun i hi u hu => hso _ fun ha => ?_
     have h1 := inLim_frame (n := 96) hrt hS hb0' ha
-    have h2 := hYr _ (inRange_add (a := g 39) (show 32 * i + u < 32 * w by omega) (by omega))
+    have h2 := hYr _ (inRange_add (a := g 39) (show 32 * i + u < 32 * w by omega))
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
     omega
   have hLt : LevelAt st2.data.dmem (cutSt st first xs c (kc + 1)) (t + 1) F w tops :=
     (hL1.copy hby).of_agree fun i hi u hu => hsd _ fun hs => (hO (tops + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 u) (by
-      rw [addr_add]; exact inRange_add (show 32 * i + u < 32 * w by omega) (by omega))).2.2.2.2
+      rw [addr_add]; exact inRange_add (show 32 * i + u < 32 * w by omega))).2.2.2.2
       (callee_stack hrt hSm hrsp (scratchRet_of_scratch hs)).1
   -- memory off the stack and the tops as before the call
   have hst2 : ∀ a, ¬scratchRet m0 S a → ¬InRange tops (32 * w) a → st2.data.dmem.get? a = s0.data.dmem.get? a :=

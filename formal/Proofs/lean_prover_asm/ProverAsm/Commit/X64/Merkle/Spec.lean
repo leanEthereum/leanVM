@@ -8,6 +8,7 @@ public import ProverAsm.Commit.X64.Merkle.EdgeB
 public import ProverAsm.Commit.X64.Merkle.EdgeL
 public import ProverAsm.Commit.X64.Merkle.EdgeC2
 public import ProverAsm.Commit.X64.Merkle.EdgeC1
+public import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::new`'s contract
@@ -44,5 +45,7 @@ theorem new_spec [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! new
   | _ + 7, h => exact (stepC1 hp hpre hS h).mono fun _ h => .inl h
 
 end
+
+#guard_axioms new_spec
 
 end ProverAsm.Commit.X64.Merkle
