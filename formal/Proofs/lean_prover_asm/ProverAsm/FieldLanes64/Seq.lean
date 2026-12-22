@@ -137,6 +137,11 @@ theorem scalarMul_value (a b : BitVec 64) :
   rw [hp, ht, take_eq_setWidth, hlow, setWidth_shuffleBytes_238, ← hlow]
   exact Field.reduceClmul_clmul (K.ofLane (UInt64.ofBitVec a)) (K.ofLane (UInt64.ofBitVec b))
 
+/-- A loaded value, read back as the bits it holds: a site's memory hypotheses state a load as `x.toNat` (the bytes
+`Mem.loadInt` reads, unsigned), and the semantics reads it with `BitVec.ofInt`. -/
+theorem ofInt_toNat {w : Nat} (x : BitVec w) : BitVec.ofInt w (x.toNat : Int) = x := by
+  rw [BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 /-- A 128-bit value widened to a register and read back. -/
 theorem take_zeroExtend_128 (x : BitVec 128) : (BitVec.zeroExtend 512 x).take 128 = x :=
   take_zeroExtend x (by decide)

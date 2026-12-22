@@ -187,6 +187,18 @@ theorem loadInt_storeInt_self (m : Mem 64) (p : BitVec 64) (n : Nat) (v : Int) (
     Std.ExtHashMap.getElem?_union] at hs ⊢
   rw [hs, Option.some_or]
 
+/-- The form of a site's memory hypotheses, `Mem.loadInt m q n = some x.toNat`, holds of the memory a store of any
+value leaves, its top bit set or not: `Mem.loadInt` reads bytes unsigned, so a signed `x.toInt` would hold of no
+value with its top bit set. -/
+theorem loadInt_storeInt_toNat (m : Mem 64) (p : BitVec 64) (n : Nat) (x : BitVec (8 * n))
+    (hn : n ≤ 2 ^ 64) : Mem.loadInt (Mem.storeInt m p n x.toInt) p n = some (x.toNat : Int) := by
+  rw [loadInt_storeInt_self m p n _ hn, ofBytes_toBytes, Int.take, BitVec.toInt_emod_two_pow]
+
+/-- A witness: the hypothesis of a qword with its top bit set holds. -/
+example (m : Mem 64) (p : BitVec 64) :
+    Mem.loadInt (Mem.storeInt m p 8 (0x8000000000000000#64).toInt) p 8 = some ((0x8000000000000000#64).toNat : Int) :=
+  loadInt_storeInt_toNat m p 8 _ (by decide)
+
 /-- Regions that hold known values `(n, q, v)`, apart from each other and from the rest of the memory `R`: the
 loads of a site that stores, other than of the stack. -/
 def HoldsL : List (Nat × BitVec 64 × Int) → (Mem 64 → Prop) → Mem 64 → Prop
@@ -570,7 +582,7 @@ macro_rules
       AvxWidth.bytes, Width.bits, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
       BitVec.signed, take_64_self, addr_disp', addr_rip, zeroExtend_64_self,
       Int64.toBitVec_ofNat, Bool.not_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, ite_false,
-      BitVec.ofInt_toInt, take_zeroExtend_256, imm_0_take, imm_17_take, take_3_8, take_60_8,
+      BitVec.ofInt_toInt, ofInt_toNat, take_zeroExtend_256, imm_0_take, imm_17_take, take_3_8, take_60_8,
       show 60 < 64 from by decide, show 3 < 64 from by decide, ite_true, Width.toLaneWidth,
       $ls,*]))
 
@@ -684,7 +696,7 @@ macro_rules
       AddrExpr.interp, Reg64s.get, Reg64s.set, Reg64s.get64, Reg64s.set64, Reg.base, Reg.offset,
       BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp', addr_rip, add_neg_toBitVec,
       Int64.toBitVec_ofNat, Bool.false_and, Bool.false_eq_true, ite_false, Bool.not_true,
-      Bool.and_false, BitVec.ofInt_toInt, take_zeroExtend_128, setWidth_eq_pair, take_64_pair,
+      Bool.and_false, BitVec.ofInt_toInt, ofInt_toNat, take_zeroExtend_128, setWidth_eq_pair, take_64_pair,
       take_64_zeroExtend, ofLanes_W64, BitVec.cast_eq, xor_pair, imm_0, imm_17, imm_3, imm_60,
       imm_238, imm_1_toNat, imm_0_take, imm_17_take, clmulQwords_pair, getLsbD_0_0, getLsbD_0_4,
       getLsbD_17_0,
