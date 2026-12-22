@@ -106,7 +106,7 @@ theorem ground_spec (hp : Placed code k) {m0 : MachineData} (hpre : SamplePre m0
 `keccak_f` on the lanes, and `b3` and `b4` read the challenge from them, zero the rate and the
 count, store the challenge and return. -/
 theorem fresh_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 : MachineData} (hpre : SamplePre m0) {st : MachineState}
     (hm : Match (envAt k m0) (after b0 entryS) st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (ht : (envAt k m0).load 1 0 8 ≠ 1#64) :
@@ -343,8 +343,8 @@ end Sample
 
 /-- **`transcript_sample` meets its contract.** -/
 theorem sample_spec [Host] {k : Nat} (hp : Placed Sample.code k)
-    (hkf : Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (label Sample.entryLabel) SamplePre SamplePost := by
+    (hkf : Spec (Kraken.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.label! Sample.entryLabel) SamplePre SamplePost := by
   intro m0 hpre
   rw [Sample.lbl_entry hp]
   refine exec_then (env := Sample.envAt k m0) (Sample.hb0 hp) Sample.run_b0

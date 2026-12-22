@@ -110,8 +110,8 @@ private def d5 : DataMem := storeBytes d4 ivA.toBitVec (digestBytes ivV)
 private def d6 : DataMem := storeBytes d5 inputA.toBitVec (digestBytes inputV)
 private def d7 : DataMem := storeBytes d6 scalarA.toBitVec scalarV.toBytes
 private def d8 : DataMem := storeBytes d7 outA.toBitVec (List.replicate scalarSize 0)
-private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
+private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt)
 
 /-- Entry state of `transcript_new`. -/
 private def sn : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
@@ -131,11 +131,11 @@ private theorem bytes :
     HoldsAt dm fs.toBitVec stateV ∧
     HoldsAt dm ivA.toBitVec (digestBytes ivV) ∧ HoldsAt dm inputA.toBitVec (digestBytes inputV) ∧
     HoldsAt dm scalarA.toBitVec scalarV.toBytes ∧ HoldsAt dm outA.toBitVec (List.replicate scalarSize 0) ∧
-    HoldsAt dm (0x80000 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x80008 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) := by
+    HoldsAt dm (0x80000 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt) := by
   have hrcLen := rcLen
-  have g1 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have g2 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g1 : (Int.toBytes 8 (Kraken.Labels.label! "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have g2 : (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := length_wordBytes _
   have hstateL := length_stateV
   have hivL : (digestBytes ivV).length = 32 := NativeProver.Transcript.length_digestBytes ivV

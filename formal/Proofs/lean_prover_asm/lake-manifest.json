@@ -25,14 +25,14 @@
    "configFile": "lakefile.lean"
   },
   {
-   "url": "https://github.com/kevaundray/kraken",
+   "url": "https://github.com/codygunton/kraken",
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "6930e39c710ac5e5307612e985f97520858023ab",
+   "rev": "b5bdb3b268af1a4c3bea714e7486ea1846954dbe",
    "name": "Kraken",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "6930e39c710ac5e5307612e985f97520858023ab",
+   "inputRev": "b5bdb3b268af1a4c3bea714e7486ea1846954dbe",
    "inherited": false,
    "configFile": "lakefile.toml"
   },

@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `transcript_absorb_nonce`'s precondition. -/
 def AbsorbNoncePre (m : MachineData) : Prop :=
@@ -99,7 +99,7 @@ structure Mid (m0 m1 : MachineData) (A : KeccakState) (k : Nat) (m : MachineData
   lanes : bytesOf m.dmem (fsAt m0 + BitVec.ofNat 64 32) 200 = lanesBytes A
 
 /-- `AbsorbNoncePre`'s addresses as numbers. -/
-structure Geo [Labels] (m0 : MachineData) : Prop where
+structure Geo [Kraken.Labels] (m0 : MachineData) : Prop where
   f : (fsAt m0).toNat + 240 ≤ 2 ^ 64
   s : 224 ≤ (spAt m0).toNat
   al : (spAt m0).toNat % 16 = 0
@@ -114,7 +114,7 @@ public section
 
 /-! ## Where things are -/
 
-theorem geo_of [Labels] {m0 : MachineData} (hpre : AbsorbNoncePre m0) : Geo m0 := by
+theorem geo_of [Kraken.Labels] {m0 : MachineData} (hpre : AbsorbNoncePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, ⟨-, hnw, hrs⟩, -, -, hf, hfs, hfr⟩ := hpre
   have hs' : 224 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 absorbNonceStackSize).toNat = m0.regs.SP.toNat - 224 :=
@@ -129,7 +129,7 @@ theorem geo_of [Labels] {m0 : MachineData} (hpre : AbsorbNoncePre m0) : Geo m0 :
     exact hrs.imp id fun h => by omega
 
 /-- What the function changes after its prologue, as numbers. -/
-theorem chg_iff [Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
+theorem chg_iff [Kraken.Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
     Chg m0 p ↔ ((fsAt m0).toNat ≤ p.toNat ∧ p.toNat < (fsAt m0).toNat + 240) ∨
       ((spAt m0).toNat - 224 ≤ p.toNat ∧ p.toNat < (spAt m0).toNat - 32) := by
   have h224 : (spAt m0 - 224#64).toNat = (spAt m0).toNat - 224 := toNat_sub_ofNat g.s
@@ -139,7 +139,7 @@ theorem chg_iff [Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
   omega
 
 /-- The frame, as numbers. -/
-theorem frame_iff [Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
+theorem frame_iff [Kraken.Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
     InRange (spAt m0 - 32#64) 32 p ↔
       (spAt m0).toNat - 32 ≤ p.toNat ∧ p.toNat < (spAt m0).toNat := by
   have h32 : (spAt m0 - 32#64).toNat = (spAt m0).toNat - 32 :=
@@ -154,7 +154,7 @@ theorem sp_sub_sub (s : BitVec 64) : s - 32#64 - BitVec.ofNat 64 192 = s - 224#6
   rfl
 
 /-- **The round constants are as at the entry** in any state after the prologue. -/
-theorem rc_same [Labels] {m0 m1 m : MachineData} (g : Geo m0) (hpro : Pro m0 m1)
+theorem rc_same [Kraken.Labels] {m0 m1 m : MachineData} (g : Geo m0) (hpro : Pro m0 m1)
     (hfr : Fr m0 m1 m) {i : Nat} (hi : i < 192) :
     m.dmem.get? (rcAddr + BitVec.ofNat 64 i) = m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
   have ht := toNat_add_ofNat' (a := rcAddr) (i := i) (by have := g.nw; omega)
@@ -193,7 +193,7 @@ theorem bytesOf_lane {d : DataMem} {a : BitVec 64} {A : KeccakState}
 
 /-- **A zeroed rate**: where a block's writes into the lanes are zeros over the rate, the lanes
 are the earlier ones with their rate zeroed. -/
-theorem rate_zeroed [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem rate_zeroed [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {a : BitVec 64} (hr : env.regions[r]? = some (a, 240))
     (hfind : ∀ j < 200, findWrite r (32 + j) S.mem =
       if j < 128 then some (.lit 0, j % 8) else none)
@@ -231,11 +231,11 @@ theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + b5Offset) :=
 theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + b6Offset) :=
   b6_in_code.trans hp.1 (by simp [b6])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b4Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b4Offset) :=
   hp.label label_3_at
-theorem lbl_4 (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b5Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b5Offset) :=
   hp.label label_4_at
 
 end

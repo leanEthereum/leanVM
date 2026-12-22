@@ -37,7 +37,7 @@ variable [Host] {k : Nat}
 /-- **A permutation**: from a call of `keccak_f` on the state's lanes `A`, made after the
 prologue with the return address pushed, to its return with lanes `keccakF1600 A`. -/
 theorem call_spec
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : AbsorbNoncePre m0) {env : Env} {next : Int64}
     {st : MachineState} {A : KeccakState}
     (hpc : PcOk env (.call NativeRustcX64.Common.KeccakF.entryLabel) next st)
@@ -207,7 +207,7 @@ theorem enter_spec (hp : Placed code k) {m0 : MachineData} (hpre : AbsorbNoncePr
 /-- **Four waiting scalars**: they are permuted, the rate and the count zeroed, and the nonce is
 the first scalar of the next block. -/
 theorem full_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : AbsorbNoncePre m0) {L : KeccakState} {n : UInt64}
     (hent : Entered m0 L n m) :
     Eventually (step1 Host.exe)
@@ -296,7 +296,7 @@ theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : AbsorbNonceP
 /-- **The nonce stored and permuted**: its word, two zero limbs and its tag over lanes `4 c` to
 `4 c + 3`, then `keccak_f` on the lanes. -/
 theorem store_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : AbsorbNoncePre m0) {L : KeccakState} {c : Nat}
     (hmid : Mid m0 L c m) :
     Eventually (step1 Host.exe)
@@ -350,8 +350,8 @@ public section
 
 /-- **`transcript_absorb_nonce` meets its contract.** -/
 theorem absorb_nonce_spec [Host] {k : Nat} (hp : Placed AbsorbNonce.code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label AbsorbNonce.entryLabel) AbsorbNoncePre AbsorbNoncePost := by
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! AbsorbNonce.entryLabel) AbsorbNoncePre AbsorbNoncePost := by
   intro m0 hpre
   have g := geo_of hpre
   obtain ⟨sponge0, hS0, hg0⟩ := hpre.2.2.1

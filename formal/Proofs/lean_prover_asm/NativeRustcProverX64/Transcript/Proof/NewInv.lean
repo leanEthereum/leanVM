@@ -33,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- `transcript_new`'s precondition: the state writable, the digests readable, the read-only
 `memset` and `memcpy` GOT slots apart from the stack and the state. -/
-def NewPre [Labels] (m : MachineData) : Prop :=
+def NewPre [Kraken.Labels] (m : MachineData) : Prop :=
   let fs := reg m .rdi; let iv := reg m .rsi; let pi := reg m .rdx
   StackOk m newStackSize ∧ RcAt m newStackSize ∧ Mapped m.dmem fs 240 ∧ NoWrap fs 240 ∧
     Mapped m.dmem iv 32 ∧ NoWrap iv 32 ∧ Mapped m.dmem pi 32 ∧ NoWrap pi 32 ∧
@@ -113,7 +113,7 @@ structure Geo (m0 : MachineData) : Prop where
   ps : (piAt m0).toNat + 32 ≤ (spAt m0).toNat - 624 ∨ (spAt m0).toNat + 8 ≤ (piAt m0).toNat
 
 /-- The round constants' place as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 ≤ (spAt m0).toNat - 624 ∨ (spAt m0).toNat + 8 ≤ rcAddr.toNat
   rf : (fsAt m0).toNat + 240 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (fsAt m0).toNat
@@ -177,7 +177,7 @@ theorem wfRo4 {m : MachineData} {A B C D : BitVec 64} {a b c d : Nat} {vs : Nat 
 
 /-! ## Places as numbers -/
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : NewPre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : NewPre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, -, -, hf, -, hi, -, hp, hfs, his, hps, -⟩ := hpre
   have hb : (stackBelow m0 newStackSize).toNat = (rspOf m0).toNat - 624 := stackBelow_toNat hs
   have hu : newStackSize = 624 := rfl
@@ -188,7 +188,7 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : NewPre m0) : Geo m0 := by
   · exact his.imp id fun h ↦ by unfold ivAt spAt; have := hu ▸ hs; omega
   · exact hps.imp id fun h ↦ by unfold piAt spAt; have := hu ▸ hs; omega
 
-theorem geoRc_of {m0 : MachineData} [Labels] (hpre : NewPre m0) : GeoRc m0 := by
+theorem geoRc_of {m0 : MachineData} [Kraken.Labels] (hpre : NewPre m0) : GeoRc m0 := by
   obtain ⟨⟨hs, -, -⟩, ⟨-, hnw, hrs⟩, -, -, -, -, -, -, -, -, -, hrf, -⟩ := hpre
   have hb : (stackBelow m0 newStackSize).toNat = (rspOf m0).toNat - 624 := stackBelow_toNat hs
   have hu : newStackSize = 624 := rfl
@@ -197,12 +197,12 @@ theorem geoRc_of {m0 : MachineData} [Labels] (hpre : NewPre m0) : GeoRc m0 := by
   exact ⟨hnw, hrs.imp id fun h ↦ by unfold spAt; have := hu ▸ hs; omega, hrf⟩
 
 /-- The loader's slots at the entry. -/
-theorem got_of {m0 : MachineData} [Labels] (hpre : NewPre m0) :
+theorem got_of {m0 : MachineData} [Kraken.Labels] (hpre : NewPre m0) :
     GotAt m0 newStackSize [(fsAt m0, 240)] ["memset", "memcpy"] :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- A loader's slot as numbers: it does not wrap, and is apart from the stack and the state. -/
-theorem got_geo {m0 : MachineData} [Labels] (hpre : NewPre m0) {l : Label}
+theorem got_geo {m0 : MachineData} [Kraken.Labels] (hpre : NewPre m0) {l : Label}
     (hl : l ∈ ["memset", "memcpy"]) :
     (gotAddr l).toNat + 8 ≤ 2 ^ 64 ∧
       ((gotAddr l).toNat + 8 ≤ (spAt m0).toNat - 624 ∨ (spAt m0).toNat + 8 ≤ (gotAddr l).toNat) ∧
@@ -258,7 +258,7 @@ theorem frame_iff {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
   omega
 
 /-- The frame is data memory at the entry. -/
-theorem mapped_frame [Labels] {m0 : MachineData} (hpre : NewPre m0) :
+theorem mapped_frame [Kraken.Labels] {m0 : MachineData} (hpre : NewPre m0) :
     Mapped m0.dmem (frAt m0) 344 := fun i hi ↦ by
   have := hpre.1.2.2 (288 + i) (by show 288 + i < 624 + 8; omega)
   rwa [show rspOf m0 - BitVec.ofNat 64 newStackSize + BitVec.ofNat 64 (288 + i) =
@@ -270,7 +270,7 @@ theorem mapped_frame [Labels] {m0 : MachineData} (hpre : NewPre m0) :
       omega] at this
 
 /-- A write to the frame covers bytes of the frame at its offsets. -/
-theorem written_frame [Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
+theorem written_frame [Kraken.Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
     (h0 : env.regions[0]? = some (frAt m0, 344)) (hS : ∀ w ∈ S.mem, w.r = 0)
     (hw : Written env S p) :
     ∃ w ∈ S.mem, (frAt m0).toNat + w.off ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + w.off + w.n := by
@@ -300,7 +300,7 @@ theorem Fr.frame {m0 m1 m : MachineData} (g : Geo m0) (hfr : Fr m0 m1 m) {i : Na
   exact hfr.same _ (by rw [chgF_iff g, frAt_add g hi, frAt_toNat g]; omega)
 
 /-- **The round constants** in any state after the prologue. -/
-theorem rc_at {m0 m1 m : MachineData} [Labels] (hpre : NewPre m0) (hpro : Pro m0 m1)
+theorem rc_at {m0 m1 m : MachineData} [Kraken.Labels] (hpre : NewPre m0) (hpro : Pro m0 m1)
     (hs : SameOutside m1.dmem m.dmem (ChgF m0)) : BytesAt m.dmem rcAddr rcBytes := fun i hi ↦ by
   have g := geo_of hpre
   have gr := geoRc_of hpre
@@ -315,7 +315,7 @@ theorem rc_at {m0 m1 m : MachineData} [Labels] (hpre : NewPre m0) (hpro : Pro m0
   exact hpre.2.1.1 i (by rw [hl]; exact hi)
 
 /-- **The loader's slots are as at the entry** in any state after the prologue. -/
-theorem got_same {m0 m1 m : MachineData} [Labels] (hpre : NewPre m0) (hpro : Pro m0 m1)
+theorem got_same {m0 m1 m : MachineData} [Kraken.Labels] (hpre : NewPre m0) (hpro : Pro m0 m1)
     (hfr : SameOutside m1.dmem m.dmem (ChgF m0)) {l : Label} (hl : l ∈ ["memset", "memcpy"])
     {i : Nat} (hi : i < 8) :
     m.dmem.get? (gotAddr l + BitVec.ofNat 64 i) = m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) := by
@@ -326,7 +326,7 @@ theorem got_same {m0 m1 m : MachineData} [Labels] (hpre : NewPre m0) (hpro : Pro
   exact same_entry g hpro hfr (by rw [ht]; omega) (by rw [ht]; omega)
 
 /-- The environment of the frame and a loader's slot is well formed. -/
-theorem wf_got [Labels] {m0 m : MachineData} (hpre : NewPre m0)
+theorem wf_got [Kraken.Labels] {m0 m : MachineData} (hpre : NewPre m0)
     (hk : Kept m0.dmem m.dmem) {l : Label} (hl : l ∈ ["memset", "memcpy"])
     {vs : Nat → BitVec 64} {ret : BitVec 64} :
     (Env.ofMachine m [(frAt m0, 344), (gotAddr l, 8)] vs ret).WF := by
@@ -344,7 +344,7 @@ theorem wf_got [Labels] {m0 m : MachineData} (hpre : NewPre m0)
     omega
 
 /-- The environment of the frame is well formed. -/
-theorem wf_frame [Labels] {m0 m : MachineData} (hpre : NewPre m0) (hk : Kept m0.dmem m.dmem)
+theorem wf_frame [Kraken.Labels] {m0 m : MachineData} (hpre : NewPre m0) (hk : Kept m0.dmem m.dmem)
     {vs : Nat → BitVec 64} {ret : BitVec 64} : (Env.ofMachine m [(frAt m0, 344)] vs ret).WF := by
   have g := geo_of hpre
   have hf := frAt_toNat g
@@ -356,7 +356,7 @@ theorem wf_frame [Labels] {m0 m : MachineData} (hpre : NewPre m0) (hk : Kept m0.
 /-- **`Fr` after a block ending in a call and the callee's return**: the block keeps RBX, RBP,
 R12, R13 and R15 and leaves RSP at the frame's start, its writes and the callee's are in `ChgF`,
 and the callee returns 8 above with the callee-saved registers kept. -/
-theorem Fr.after_call [Labels] {m0 m1 m : MachineData} {st st' : MachineState}
+theorem Fr.after_call [Kraken.Labels] {m0 m1 m : MachineData} {st st' : MachineState}
     {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hf : Fr m0 m1 m) (hm : Match (Env.ofMachine m rs vs ret) S st.data)
     (hwf : (Env.ofMachine m rs vs ret).WF) (hb : (Env.ofMachine m rs vs ret).base 0 = frAt m0)
@@ -400,7 +400,7 @@ theorem frAt_sub (m0 : MachineData) (g : Geo m0) :
   omega
 
 /-- **`keccak_f`'s precondition** on the frame's lanes, RSP at the frame's start. -/
-theorem kf_pre [Labels] {m0 st : MachineData} (hpre : NewPre m0) (hrsp : rspOf st = frAt m0)
+theorem kf_pre [Kraken.Labels] {m0 st : MachineData} (hpre : NewPre m0) (hrsp : rspOf st = frAt m0)
     (hrdi : reg st .rdi = frAt m0 + BitVec.ofNat 64 112) (hk : Kept m0.dmem st.dmem)
     (hrc : BytesAt st.dmem rcAddr rcBytes) : KeccakFPre st := by
   have g := geo_of hpre
@@ -474,7 +474,7 @@ theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + b2Offset) :=
 theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + b3Offset) :=
   b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
 
 end

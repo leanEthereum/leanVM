@@ -212,7 +212,7 @@ theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : ObservePre m
 /-- **A full queue**: with four scalars waiting, `b2` calls `keccak_f` on the lanes and `b3`
 zeroes the rate and the count, then jumps to `.LObserve_4`. -/
 theorem full_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : ObservePre m0)
     (hm : Match (entryEnv m0) (after b1 (after b0 entryS)) m) :
     Eventually (step1 Host.exe)
@@ -310,7 +310,7 @@ theorem full_spec (hp : Placed code k)
       trivial trivial trivial
   refine exec_then (Observe.hb3 hp) run_b3 hwf3 hm3' fun st4 hm4 hpc4 => ?_
   simp only [PcOk] at hpc4
-  rw [show Labels.label ".LObserve_4" = Labels.label label_4 from rfl, lbl_4 hp] at hpc4
+  rw [show Kraken.Labels.label! ".LObserve_4" = Kraken.Labels.label! label_4 from rfl, lbl_4 hp] at hpc4
   have hl3 := b3_mem
   rw [after_eq run_b3] at hl3
   have hnw4 : ∀ p : BitVec 64, ¬((fsAt m0).toNat ≤ p.toNat ∧ p.toNat < (fsAt m0).toNat + 240) →
@@ -377,7 +377,7 @@ theorem full_spec (hp : Placed code k)
 /-- **`transcript_observe` on the state's bytes**: from the entry, the call returns with
 `observeBytes` of the state and the scalar. -/
 theorem bytes_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 : MachineData} (hpre : ObservePre m0) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = retOf m0 ∧
@@ -451,8 +451,8 @@ variable [Host]
 
 /-- **`transcript_observe` meets its contract.** -/
 theorem observe_spec {k : Nat} (hp : Placed Observe.code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label Observe.entryLabel) ObservePre ObservePost := by
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! Observe.entryLabel) ObservePre ObservePost := by
   intro m0 hpre
   rw [lbl_entry hp]
   exact Eventually.mono (bytes_spec hp hkf hpre) fun st ⟨hpc, hb, hsame, hsaved⟩ =>

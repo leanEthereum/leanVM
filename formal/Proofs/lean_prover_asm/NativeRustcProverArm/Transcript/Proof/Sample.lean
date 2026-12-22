@@ -112,7 +112,7 @@ theorem taken_spec (hp : Placed code k) (hpre : SamplePre m0)
 /-- **A challenge drawn**: from a state whose tag is not 1, the run returns with the lanes
 permuted and their rate zeroed, the count zeroed and the permutation's challenge at the output. -/
 theorem drawn_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     (hpre : SamplePre m0) {t : UInt64} (ht : bytesOf m0.dmem (fsAt m0) 8 = wordBytes t)
     (ht1 : t ≠ 1) :
     Eventually (step1 Host.exe)
@@ -353,8 +353,8 @@ open Sample
 
 /-- **`transcript_sample` meets its contract.** -/
 theorem sample_spec [Host] {k : Nat} (hp : Placed Sample.code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label Sample.entryLabel) SamplePre SamplePost := by
+    (hkf : Spec (Kraken.Labels.label! NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! Sample.entryLabel) SamplePre SamplePost := by
   intro m0 hpre
   obtain ⟨sponge₀, hs₀⟩ := hpre.2.2.1
   rw [lbl_entry hp]

@@ -6,7 +6,7 @@ public import NativeRustcArm.Rodata
 /-!
 # The round constants of a transcript call on AArch64
 
-The statements place the bytes of rustc's table at its label (`CallHyps.roundConsts`), and
+The statements place the bytes of rustc's table at its Kraken.label! (`CallHyps.roundConsts`), and
 `keccak_f`'s contract reads the 24 constants there (`RcAt`): `rcAt_of_callHyps` gives the second
 from the first, for every stack budget an entry point passes down. The table is 192 bytes
 (`length_rcBytes`, `roundConstsSize_eq`).
