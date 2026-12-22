@@ -26,6 +26,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
+  "ProverAsmBusCoarsen",
 ]
 
 [leanOptions]
@@ -157,6 +158,13 @@ globs = ["ProverAsm.Keccak.X64.+"]
 name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusCoarsen"
+roots = []
+globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
