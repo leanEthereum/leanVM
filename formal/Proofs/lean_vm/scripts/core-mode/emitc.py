@@ -1632,8 +1632,13 @@ class Solver:
         # the arms the function's own family rules out (`arm_range`): its bounds on the selector stated
         import fnrules
         rng = fnrules.first('arm_range', self.k, x, len(fs))
-        below = self.derive(st, ((), rng[0] - 1), mx, None) if rng and 0 < rng[0] <= C.CAPE else None
-        above = self.derive(st, mx, ((), rng[1]), None) if rng and rng[1] < len(fs) else None
+        # (on the selector's value, `.val x`, whatever its monomial: the text its family reads)
+        gp = tuple(dict.fromkeys(self.X.path))
+
+        def bound(r):
+            return [self.use(('arm_range', x, r, gp), ('under', gp, r) if gp else r)]
+        below = bound(('lt', ('num', rng[0] - 1), ('val', x))) if rng and 0 < rng[0] <= C.CAPE else None
+        above = bound(('lt', ('val', x), ('num', rng[1]))) if rng and rng[1] < len(fs) else None
         for j, g in enumerate(fs):
             if rng and not rng[0] <= j < rng[1]:
                 arms.append(('skip', below if j < rng[0] else above))
