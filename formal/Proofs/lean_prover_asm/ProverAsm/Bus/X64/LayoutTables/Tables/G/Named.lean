@@ -103,9 +103,10 @@ theorem gF_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
     rw [show (gF.regions g)[6]? = some (g 22, 624) from rfl, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨_, List.mem_cons_self, inRange_add hi⟩
-  · -- `named`'s precondition
+  · -- `named`'s precondition; the caller's obligation `0 < cs.length`: `JUMP_COLUMNS` has 14 names
+    have hcs : 0 < jumpColumnsRs.length := by decide
     refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact jumpStrs hpre hrod,
-      by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; rfl, by decide, fun i hi => ?_,
+      by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; rfl, hcs, by decide, fun i hi => ?_,
       by rw [hrdi]; exact frame_regions hpre hSr hrt hrsp (by omega) (by omega),
       by rw [hrsi, hrdi]; exact jump_ro hpre hSr hrt hrsp hk0 (by omega) (by omega)⟩
     rw [hrdi, addr_add]
