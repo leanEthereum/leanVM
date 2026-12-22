@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
-public import Bridge.ProverX64V3Clmul.Code.Witness.Closure0Closure23
+public import ProverAsm.Layout.FillJob.Pieces
 
 /-!
 # `DEREF`'s fill's trampoline
@@ -23,7 +23,7 @@ inlined); each window of the height streamed (`memcpy` of the unaligned head, `v
 
 namespace ProverAsm.Contract.Layout.FillJobDeref
 
-open ProverAsm.Contract.Layout
+open ProverAsm.Contract.Layout ProverAsm.Contract.Layout.FillPieces
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
 open ProverAsm.Model.Witness.Tables (TableKind runRows)
@@ -32,11 +32,6 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
 /-- The trampoline's code. -/
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure23.code
-
-/-- The block closure's piece: from the guard's `subq %rbx, %rax` after `200(%rsp)` is stored (`67`) to
-`.LBB442_104`, the streaming's head (`732`). -/
-def derefHd : Nat := 67
-def derefTl : Nat := 732
 
 /-- The frame's size from RSP, and the buffer's offset. -/
 def frameSize : Nat := 4168
