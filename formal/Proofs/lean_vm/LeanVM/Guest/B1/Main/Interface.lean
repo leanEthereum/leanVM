@@ -61,7 +61,9 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 
 **The statement** (`Final.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
-(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`.
+(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The run also
+caps the decoded witness's raw leanPCS openings, `RawPcsCapped PCS_MAX_OPENINGS (decWit …)`, a
+statement of its own beside `NodeRelation`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -320,20 +322,37 @@ def l3Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
     σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 
-/-! ## The functions, found -/
+/-! ## The raw leanPCS statements' calls -/
 
 /-- The words of the raw leanPCS statement `j`'s `verify_lean_pcs_statement` call: its slot of the
 leanPCS table, `pc_table · g^(3 slot)`, and the window table. -/
 noncomputable def pcsArgs (rd : Reader) (σ : Val) (j : ℕ) : List E :=
   [σ (.n (val% «main» "pc_table")) * gen ^ (Pcs.pcsCells * rawPcsSlot rd σ j), tabsW σ]
 
-/-- **What the raw leanPCS statement `j`'s call returns**: nothing.
+/-- **`main`'s chain of the raw leanPCS statements' claims**, the pointer `pcs_opened`: its cell
+`j` holds `g^(the claims of the raw statements before the j-th)`, each `verify_lean_pcs_statement`
+call's returned word multiplied in, and `main` asserts its last cell's log at most
+`PCS_MAX_OPENINGS`.
 
-This is the place of the node's count of raw openings, beside `Pcs.pcsRets`. If
-`verify_lean_pcs_statement` returns `g^k` for its `k` claims and `main` carries the count through
-its raw loop as a heap chain (as `written` in the children's loop), this becomes the word the call
-returned, read off that chain: the quotient of the chain's cells `j + 1` and `j`. -/
-noncomputable def rawPcsRets (_rd : Reader) (_σ : Val) (_j : ℕ) : List E := []
+PLACEHOLDER: the guest this tree's data is generated from has no `pcs_opened` yet, so no value of
+`main` can be named here. With that guest this becomes `σ (.n (val% «main» "pcs_opened"))`, the one
+edit. -/
+noncomputable def pcsOpened (_σ : Val) : E := 0
+
+/-- **What the raw leanPCS statement `j`'s call returns**: the word `main` multiplies into its
+chain, the quotient of the chain's cells `j + 1` and `j` (`Pcs.pcsRets`: `g^k` for its `k`
+claims). -/
+noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
+  [cellAt rd (pcsOpened σ) (j + 1) * (cellAt rd (pcsOpened σ) j)⁻¹]
+
+/-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
+together. `main` establishes it of the decoded witness at `cap = PCS_MAX_OPENINGS`, by its chain
+`pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop. The decoder's budget
+reads it. -/
+def RawPcsCapped (cap : ℕ) (w : NodeWitness) : Prop :=
+  (w.pcsStatements.map (·.2.length)).sum ≤ cap
+
+/-! ## The functions, found -/
 
 theorem find_main : coreProgram.find? fn_idx% «main» = some fn% «main» :=
   find% «main»

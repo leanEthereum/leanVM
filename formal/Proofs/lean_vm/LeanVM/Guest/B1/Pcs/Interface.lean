@@ -30,7 +30,7 @@ and writes the statement of the claims' bytes to the three cells at `slot`.
 * `pcsCells`: a statement's cells, `PCS_CELLS`;
 * `PcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
   opening;
-* `pcsRets w`: what the call returns for them, the place of the node's count of raw openings;
+* `pcsRets w`: what the call returns for them, `g^k` for `k` claims;
 * `PcsPre`: what its caller establishes, the window table and the split tables at `tabs`;
 * `PcsSoundW wOf`: its soundness, the claims named by `wOf` off the valuation, the memory and the
   frame map, as `Main.SubSoundW` for `verify_sub`.
@@ -53,12 +53,9 @@ abbrev pcsCells : ℕ := guest_const% PCS_CELLS
 /-- `PCS_MAX_CLAIMS`: the most claims of a statement. -/
 abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS
 
-/-- **What a call returns for the claims `w`**: nothing.
-
-This is the place of the node's count of raw openings. If the function returns `g^k` for its `k`
-claims, this becomes `[gen ^ w.length]`, and `Main.rawPcsRets` reads the same word off `main`'s
-chain. No other statement of this module changes. -/
-def pcsRets (_w : List (Bytes × Proof)) : List E := []
+/-- **What a call returns for the claims `w`**: `g^k` for its `k` claims, which `main` multiplies
+into its chain `pcs_opened` to cap a node's raw openings. -/
+def pcsRets (w : List (Bytes × Proof)) : List E := [gen ^ w.length]
 
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
 bytes with its opening: the three cells at `slot` are the cells of the statement of the claims'
