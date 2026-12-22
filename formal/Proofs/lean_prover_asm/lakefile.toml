@@ -235,8 +235,8 @@ name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 
-# `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): the reductions
-# and products on Kraken's semantics.
+# `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
+# Kraken's semantics, joined in `flush_spec`.
 [[lean_lib]]
 name = "ProverAsmBusFlush"
 roots = []
