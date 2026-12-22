@@ -25,11 +25,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- At `cS`: the block's flag (block `first >> log2 n`) was clear, and the flags are `done` with it set. -/
+/-- At `cS`: the block's flag (block `first >> log2 n`) was clear, the entry's flags (if any) are the blocks'
+count, and the flags are `done` with it set. -/
 def PS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  done (first >>> (g 25).toNat) = false ∧
+  done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧
     PO rt S σ0 m0 X Y st fp (fun i => done i || i == first >>> (g 25).toNat) first xs g d
 
 theorem usizeAt_unique {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : UsizeAt d a x) (hy : UsizeAt d a y) :
@@ -99,7 +100,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     · exact ha.not_unm h0
     · exact ha.2.2.2 h0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf wX_noRet wXP303 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wX_noRet wXP303 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the old flag was clear
   have hc1 := hc.1
@@ -153,7 +154,8 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   -- the flags at `cS`
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
-    refine ⟨σ, (f, nf), hσ.frame hso fun a ha => ?_, hkl,
+    refine ⟨σ, (f, nf), hσ.frame hso hk (fun a ha => ?_) (fun l hl i hi hx =>
+        (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))), hkl,
       onceLockAt_of_agree hol (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)) hk, hnw,
       fun i hi => ?_, fun h0 => ?_, hsome⟩
     · rcases hR a ha with h1 | rfl
@@ -178,7 +180,8 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       exact ⟨hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
   refine .done _ (.inr ⟨_, hA.nextFO (B := cS) hm hpc (k0 := 18) (σ := []) (p := 3) (lim := limX) eS_ok
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq) (fun a ha => ?_)
-    ⟨show done (first >>> (g 25).toNat) = false by rw [← h27]; exact hd, (df_leaf hm).trans hdf, hsh, hbl, hon',
+    ⟨show done (first >>> (g 25).toNat) = false by rw [← h27]; exact hd,
+    fun f0 hf0 => by rw [← hsome f0 hf0]; exact hnf, (df_leaf hm).trans hdf, hsh, hbl, hon',
     fun a ha hm0 => (hkeep a (xa_off h (xn_xa ha)) (hxf a ha hm0)).trans (hkx a ha hm0)⟩⟩)
   rcases ha with ha | ha
   · rcases inLim_append.mp ha with h1 | h1

@@ -824,7 +824,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide),
     vtablesAt_transform, nttEv,
@@ -843,12 +843,32 @@ theorem transform_pre :
       noWrap_of (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
+    fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
+
+/-- **The sink's job clauses at a claim** (`SinkSpec`'s stack, `J` and `H` clauses): the pool's trampoline has
+them from its own contract, the stack off `J` from `ClaimPre`, `J` off the runtime from `OffRt`, the heap
+live from `JobHeap`. -/
+theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {Ready : Claim → DataMem → Prop} {c : Claim} {m : MachineData} {σ' : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
+    (hc : ClaimPre S job cell Inv J Ready c m) (ho : ∀ p, J p ∨ scratchRet m S p → OffRt σ' T tbs off lines p)
+    (hh : HeapPre S σ' T tbs off lines H m) :
+    (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ'.own p ∧ GotApart p 1) ∧ ∀ b ∈ H m.dmem, b ∈ σ'.live :=
+  ⟨hc.2.2.2.2.2.1, fun p hp ↦ ⟨(ho p (.inl hp)).1, (ho p (.inl hp)).2.1⟩, fun b hb ↦ (hh.1 b hb).1⟩
+
+/-- **The sink's rows clauses hold** for `transform`'s witness: the window's words, as the rows of a call. -/
+theorem sinkRows_clauses :
+    OffStack sTr 0 0x31000 16 ∧ (∀ i < 16, ¬ σ.own (off 0x31000 i)) ∧ GotApart 0x31000 16 ∧
+      ∀ i < 16, ¬ (fun _ ↦ False : BitVec 64 → Prop) (off 0x31000 i) := by
+  have h := regions_of sTr 0 [(0x31000, 16)] (by decide) (by simp) (by decide)
+  obtain ⟨h1, h2, h3⟩ := h.1 _ List.mem_cons_self
+  exact ⟨h1, h2, h3, fun _ _ h ↦ h⟩
 
 /-! ## `rows` -/
 

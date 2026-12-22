@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
-open ProverAsm.Commit.X64.Absorb (low32_ne div_at)
+open ProverAsm.Commit.X64.Absorb (low32_ne)
 
 set_option Elab.async false
 
@@ -297,7 +297,7 @@ theorem cQ_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     change _ = g1 33 at hrdi
     rw [e33] at hrdi
     obtain ⟨hq, hr⟩ := udiv32_nat (n := 262144) (w := rw) (by decide) (by omega)
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (div_at hp code_divP.1) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (placed_infix hp code_divP.1) hm
       (by rw [hrdx]; rfl) (by rw [hrdi]; exact low32_ne (by omega) (by omega))
       (by rw [hrax, hrdi, hq]; exact e40) (by rw [hrax, hrdi, hr]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wQ3d hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
@@ -422,7 +422,7 @@ theorem cR_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     change _ = g1 33 at hrdi
     rw [e33] at hrdi
     obtain ⟨hq, hr⟩ := udiv32_nat (n := 131072) (w := rw) (by decide) (by omega)
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (div_at hp code_divP.2.1) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (placed_infix hp code_divP.2.1) hm
       (by rw [hrdx]; rfl) (by rw [hrdi]; exact low32_ne (by omega) (by omega))
       (by rw [hrax, hrdi, hq]; exact e40) (by rw [hrax, hrdi, hr]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wRd hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
@@ -533,7 +533,7 @@ theorem cD_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   change _ = g1 33 at hrdi
   rw [e33] at hrdi
   obtain ⟨hq, hr⟩ := udiv32_nat (n := 131072) (w := rw) (by decide) (by omega)
-  refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (div_at hp code_divP.2.1) hm
+  refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 40) (j := 41) (placed_infix hp code_divP.2.1) hm
     (by rw [hrdx]; rfl) (by rw [hrdi]; exact low32_ne (by omega) (by omega))
     (by rw [hrax, hrdi, hq]; exact e40) (by rw [hrax, hrdi, hr]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
   refine walk_then hp wDd hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms

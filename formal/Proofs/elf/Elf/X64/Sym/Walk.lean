@@ -75,6 +75,37 @@ def goTo (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat)
     | some (.label l') => if l' = l then goOn cuts rec cs j (code.drop j) S else none
     | _ => none
 
+/-- The labels a jump through the value `t` may go to, if `t` is `L + sext32 (word of a table)` (`jmpq *%rcx`
+after `leaq .LJTI(%rip), %rax; movslq (%rax,%rdi,4), %rcx; addq %rax, %rcx`): of the known words (`S.known`)
+of the table's region, each `T - L` (`.long .LT - .LJTI`), the label `T`. The labels are candidates only:
+`jmpFork` checks each by comparing the value. -/
+def jtCands (S : SState) : Sym → List Label
+  | .bin .add .W64 (.label l) (.un (.sext .W32) .W64 (.loadx r _ _ 4)) =>
+    (S.known.filterMap fun w =>
+      if w.r = r ∧ w.n = 4 then
+        match w.v with
+        | .bin .sub .W64 (.label t) (.label l') => if l' = l then some t else none
+        | _ => none
+      else none).eraseDups
+  | _ => []
+
+/-- A jump through the value `t`, at the state `S`, with the candidate targets `ls`: for each candidate
+label that is a directive of `code`, the path where `t` is that label's address goes on there; the
+last path, where `t` is none of them, stops at `Stop.jmpAt t`. -/
+def jmpFork (code : List Directive) (cuts : List Nat)
+    (rec : List (SBool × Bool) → Nat → List Directive → SState → Option (List Leaf))
+    (t : Sym) (S : SState) : List (SBool × Bool) → List Label → Option (List Leaf)
+  | cs, [] => some [⟨cs, S, .jmpAt t⟩]
+  | cs, l :: ls =>
+    match code.findIdx? (· = .label l) with
+    | some j =>
+      if code[j]? = some (.label l) then do
+        let a ← goOn cuts rec ((SBool.cmp .eq .W64 t (.label l), true) :: cs) j (code.drop j) S
+        let b ← jmpFork code cuts rec t S ((SBool.cmp .eq .W64 t (.label l), false) :: cs) ls
+        some (a ++ b)
+      else jmpFork code cuts rec t S cs ls
+    | none => jmpFork code cuts rec t S cs ls
+
 /-- The leaves of the walk from directive `i`, `ds` the suffix of `code` from it, `cs` the
 conditions so far, at most `fuel` directives along each path. -/
 def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
@@ -104,7 +135,7 @@ def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
       | some (S', t) => some [⟨cs, S', .callAt t (i + 1)⟩]
       | none =>
         match stepJmpVal d S with
-        | some t => some [⟨cs, S, .jmpAt t⟩]
+        | some t => jmpFork code cuts (walk code jt cuts fuel) t S cs (jtCands S t)
         | none => some [⟨cs, S, .stuck i⟩]
 
 /-- **The walk** from directive `i` of `code` to the cuts, at most `fuel` directives along a path:
@@ -195,6 +226,54 @@ theorem goTo_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {cs i l
         exact goOn_ok hrec h rfl hret hcs hm
       · cases h
     · cases h
+
+/-- **A fork over a jump's candidate targets is sound**: the machine is at the address `t`'s value is. -/
+theorem jmpFork_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {t : Sym} {S : SState}
+    :
+    ∀ (ls : List Label) {cs lv}, jmpFork code cuts rec t S cs ls = some lv →
+      (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ {st : MachineState},
+      Match env S st.data → st.pc = Int64.ofBitVec (t.eval env) →
+      Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+  intro ls
+  induction ls with
+  | nil =>
+    intro cs lv h hret hcs st hm hpc
+    simp only [jmpFork, Option.some.injEq] at h
+    subst h
+    exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, hpc⟩
+  | cons l ls ih =>
+    intro cs lv h hret hcs st hm hpc
+    simp only [jmpFork] at h
+    split at h
+    · rename_i j hj
+      split at h
+      · rename_i hcode
+        cases ha : goOn cuts rec ((SBool.cmp .eq .W64 t (.label l), true) :: cs) j (code.drop j) S with
+        | none => simp [ha] at h
+        | some a =>
+          cases hb : jmpFork code cuts rec t S ((SBool.cmp .eq .W64 t (.label l), false) :: cs) ls with
+          | none => simp [ha, hb] at h
+          | some b =>
+            simp only [ha, hb] at h
+            cases h
+            cases hc : (SBool.cmp .eq .W64 t (.label l)).eval env
+            · exact Eventually.mono (ih hb (fun lf h => hret lf (List.mem_append_right _ h))
+                ⟨hc, hcs⟩ hm hpc) fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
+            · have hl : Kraken.Labels.label! l = Host.addrOf (k + j) := hp.label hcode
+              have hpc' : st.pc = Host.addrOf (k + j) := by
+                rw [← hl, hpc]
+                have he : Sym.eval env t = (Kraken.Labels.label! l).toBitVec := by
+                  simpa [SBool.eval, CmpOp.apply, low_W64, Sym.eval] using hc
+                rw [he]
+                rfl
+              obtain ⟨d, pc⟩ := st
+              simp only at hpc'
+              subst hpc'
+              exact Eventually.mono (goOn_ok hrec ha rfl
+                (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm)
+                fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
+      · exact ih h hret hcs hm hpc
+    · exact ih h hret hcs hm hpc
 
 /-- **The walk is sound.** -/
 theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
@@ -302,9 +381,8 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
           cases hj : stepJmpVal d S with
           | some t =>
             simp only [hc, hj] at h
-            cases h
-            exact Eventually.mono (stepJmpVal_ok hk hwf hm hj)
-              fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
+            exact eventually_trans _ _ _ _ (stepJmpVal_ok hk hwf hm hj) fun st ⟨hm1, hpc⟩ =>
+              jmpFork_ok hp ih (jtCands S t) h hret hcs hm1 hpc
           | none =>
             simp only [hc, hj] at h
             cases h

@@ -64,7 +64,7 @@ theorem fpre_live (h : FinishPre rt S lanes σ0 st np up ups fp m0) :
 theorem fpre_got (h : FinishPre rt S lanes σ0 st np up ups fp m0) :
     GotAt m0 S (fRsP m0 st np up ups fp) finishGot ∧
       ∀ l ∈ finishGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
-  gotAt_of_regions (fpre_rt h) (fpre_regions h) (by simp [finishGot, runtimeSyms])
+  ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (fpre_rt h) (fpre_regions h) (by simp [finishGot, runtimeSyms])
 
 /-- **Every flag set: the model's `finish` gives a tree** (`flagsAt_finish`), for a batch width between
 `1` and `512`. -/

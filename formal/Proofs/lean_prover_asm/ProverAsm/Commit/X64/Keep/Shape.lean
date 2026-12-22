@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
-open ProverAsm.Commit.X64.Absorb (shr_or_eq_zero div32_apply div64_apply trunc32_apply low32_ne ofNat_ne div_at)
+open ProverAsm.Commit.X64.Absorb (shr_or_eq_zero div32_apply div64_apply trunc32_apply low32_ne ofNat_ne)
 
 set_option Elab.async false
 
@@ -122,7 +122,7 @@ theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     change _ = g1 32 at hrsi
     rw [elow 24 (by omega), v24] at hrax
     rw [elow 32 (by omega), v32] at hrsi
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rsi) (i := 40) (j := 41) (div_at hp code_divS.1) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .rsi) (i := 40) (j := 41) (placed_infix hp code_divS.1) hm
       (by rw [hrdx]; rfl) (by rw [hrsi]; exact low32_ne hl32 hnl1)
       (by rw [hrax, hrsi, hq32, hq]; exact e40) (by rw [hrax, hrsi, hr32, hr]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wS1d hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
@@ -144,7 +144,7 @@ theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     change _ = g1 32 at hrsi
     rw [elow 24 (by omega), v24] at hrax
     rw [elow 32 (by omega), v32] at hrsi
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rsi) (i := 40) (j := 41) (div_at hp code_divS.2) hm
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .rsi) (i := 40) (j := 41) (placed_infix hp code_divS.2) hm
       (by rw [hrdx]; rfl) (by rw [hrsi]; exact ofNat_ne (by omega) hnl1)
       (by rw [hrax, hrsi, hq64, hq]; exact e40) (by rw [hrax, hrsi, hr64, hr]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wS2d hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
