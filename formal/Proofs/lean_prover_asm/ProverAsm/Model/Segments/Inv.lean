@@ -22,7 +22,7 @@ place):
   (`s'`); a cell of segment `c` is, serially, as segment `c` started (`segInit`), and a cell of a
   later segment only is as the dispatch found it;
 - `used`, the counts and the unwritten reads are the serial ones, the links connect the serial
-  cells, and the pages cover the serial ones;
+  cells, and the pages cover `used` where the serial ones do;
 - the table is the dispatch's (`s0`), which the segments share and the merge does not touch;
 - the run is the serial one but for the bytecode counts and Keccak steps of the segments merged
   but not finished (`segFinish`), and is at segment `c`'s first iteration.
@@ -54,9 +54,10 @@ structure MergeRel (p : Prediction Arg) (bs : List Nat) (gs : List SegOut) (c : 
   used : m.1.used = t.1.used
   counts : m.1.counts = t.1.counts
   reads : m.1.unwrittenReads = t.1.unwrittenReads
-  linksIn : ∀ x y, y ∈ m.1.links x → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
+  linksIn : ∀ x y, y ∈ m.1.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
+  linksSelf : ∀ x, x ∈ m.1.links x → ∃ z, z ∈ t.1.links x
   linksOut : ∀ x y, y ∈ t.1.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m.1.links a) x y
-  pages : t.1.pages ≤ m.1.pages
+  pages : t.1.used ≤ t.1.pages * Execute.page → m.1.used ≤ m.1.pages * Execute.page
   g : m.1.g = s0.1.g
   run : t.2.1 = { m.2.1 with
     bytecodeCount := fun i ↦ m.2.1.bytecodeCount i + ((gs.take c).map (·.1.bytecodeCount i)).sum }
@@ -118,9 +119,12 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
       used := hused
       counts := hcounts
       reads := hreads
-      linksIn := fun x y hy ↦ .single (hlinks ▸ hy)
+      linksIn := fun x y hy _ ↦ .single (hlinks ▸ hy)
+      linksSelf := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
       linksOut := fun x y hy ↦ .single (hlinks ▸ hy)
-      pages := by rw [hpages]; exact le_max_left _ _
+      pages := fun h ↦ by
+        rw [hpages, hused]
+        exact le_trans h (Nat.mul_le_mul_right _ (le_max_left _ _))
       g := hg
       run := by
         rw [hrun']
@@ -156,12 +160,10 @@ theorem mergeInv_fin [LawfulGPowTable T] {plan : Plan} {threads : Nat} {v : Walk
         used := hm.used
         counts := hm.counts
         linksIn := hm.linksIn
+        linksSelf := hm.linksSelf
         linksOut := hm.linksOut
         reads := hm.reads
-        pages := fun ht ↦ by
-          show m.1.used ≤ m.1.pages * Execute.page
-          rw [hm.used]
-          exact le_trans ht (Nat.mul_le_mul_right _ hm.pages) }
+        pages := hm.pages }
   · have hr := hm.run
     have hk := hm.ks
     rw [List.take_length] at hr hk

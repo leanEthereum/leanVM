@@ -90,6 +90,11 @@ theorem sim_ensure {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable
       isWritten_ensure_false h.cleanU c (h.heldUnwritten k hk ho hv)
     heldLinks := fun k j hk ho hv ↦ by rw [Mem.links_ensure]; exact h.heldLinks k j hk ho hv
     overOwn := h.overOwn
+    overUsed := fun k o ho hc ↦
+      lt_of_lt_of_le (h.overUsed k o ho hc) (show y.seg.used ≤ max y.seg.used (c + 1) by omega)
+    heldNext := h.heldNext
+    untouched := fun k hk ho ht hl hl' ↦ by
+      rw [Mem.cells_ensure]; exact h.untouched k hk ho ht hl hl'
     overMono := h.overMono
     overKeys := h.overKeys
     overCount := fun k o hk ho ↦ by rw [Mem.cells_ensure]; exact h.overCount k o hk ho

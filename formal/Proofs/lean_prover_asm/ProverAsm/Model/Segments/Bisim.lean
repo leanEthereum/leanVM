@@ -47,8 +47,10 @@ structure MemEquiv (m m' : Mem T) : Prop where
   cells : m'.cells = m.cells
   used : m'.used = m.used
   counts : m'.counts = m.counts
-  /-- A link of `m'` is a path of `m`'s links. -/
-  linksIn : ∀ x y, y ∈ m'.links x → Relation.TransGen (fun a b ↦ b ∈ m.links a) x y
+  /-- A link of `m'` to another cell is a path of `m`'s links. -/
+  linksIn : ∀ x y, y ∈ m'.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ m.links a) x y
+  /-- A cell linked to itself in `m'` has a link in `m`. -/
+  linksSelf : ∀ x, x ∈ m'.links x → ∃ z, z ∈ m.links x
   /-- A link of `m` is a path of `m'`'s links. -/
   linksOut : ∀ x y, y ∈ m.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m'.links a) x y
   reads : m'.unwrittenReads = m.unwrittenReads
@@ -69,8 +71,12 @@ theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
   word c := by rw [he.cells]; exact h.word c
   above := h.above
   links x y hy := by
-    have ht := he.linksIn x y hy
-    clear hy
+    by_cases hxy : x = y
+    · subst hxy
+      obtain ⟨z, hz⟩ := he.linksSelf x hy
+      exact ⟨(h.links x z hz).1, rfl⟩
+    have ht := he.linksIn x y hy hxy
+    clear hy hxy
     induction ht with
     | single hab => exact h.links _ _ hab
     | tail _ hbc ih =>

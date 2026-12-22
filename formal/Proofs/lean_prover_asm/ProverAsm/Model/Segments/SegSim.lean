@@ -144,6 +144,14 @@ structure SegSim (ctx : SegCtx T) (u : Mem T) (y : SegMem T) : Prop where
   overKeys : ∀ k o, y.seg.overlay k = some o → k ∈ y.seg.overlayKeys
   /-- No own cell has an overlay entry. -/
   overOwn : ∀ k o, y.seg.overlay k = some o → y.own k = false
+  /-- An overlay cell whose count changed lies below the segment's `used`. -/
+  overUsed : ∀ k o, y.seg.overlay k = some o → o.cell.count ≠ o.init → k < y.seg.used
+  /-- The held frame is the segment's next frame. -/
+  heldNext : ∀ k, inRange ctx.held k = true → inRange y.seg.next k = true
+  /-- A cell the segment has not touched, unwritten and unlinked in `t`, is `t`'s serially. -/
+  untouched : ∀ k, y.own k = false → y.seg.overlay k = none →
+    (ctx.t.cells k).state = .unwritten → ctx.t.links k = [] → (∀ j, k ∉ ctx.t.links j) →
+    u.cells k = ctx.t.cells k
   /-- The serial `used`: `t`'s, covering the cells the segment covered. -/
   used : u.used = max ctx.t.used y.seg.used
   /-- The serial highest count: `t`'s, the own cells', and the overlay cells'. -/
@@ -151,11 +159,13 @@ structure SegSim (ctx : SegCtx T) (u : Mem T) (y : SegMem T) : Prop where
   /-- No unwritten read serially: a segment's read of an unwritten cell gives up. -/
   reads : u.unwrittenReads = ctx.t.unwrittenReads
   /-- The serial memory as classes: a statement's memory, whose record is below the merge's
-  after the same events, holds the segment's links, `t`'s record and its events' operations. -/
+  after the same events, holds the segment's links, `t`'s record, its events' stores, and its
+  events' links, or a value at one end (a link to a written cell is a store, after the event). -/
   spec : ∃ σ s, MemRel u σ ∧ Models σ s ∧ Sub s (ctx.view.record y.seg.events.toList) ∧
     (∀ k j, j ∈ y.seg.links k → s.Conn k j) ∧ Sub (memAbs ctx.σ) s ∧
     (∀ c v, Event.put c v ∈ y.seg.events.toList → s.Has c v) ∧
-    ∀ a b, Event.link a b ∈ y.seg.events.toList → s.Conn a b
+    ∀ a b, Event.link a b ∈ y.seg.events.toList →
+      s.Conn a b ∨ (∃ v, s.Has a v) ∨ ∃ v, s.Has b v
   /-- The own ranges are the context's, and the segment ends with the context's own cells. -/
   own : y.own = ctx.own
   /-- Nothing past `used` on either side. -/
