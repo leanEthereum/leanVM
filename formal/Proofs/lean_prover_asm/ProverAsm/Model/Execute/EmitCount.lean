@@ -362,6 +362,229 @@ theorem jump_cnt (plan : Plan) (ks : Array KeccakState) (m : Mem T) (r : Run) (o
     exact (h123.keep h4).keep h5
   · exact okP_pure h123
 
+theorem okP_cnt_derefA2 (m : Mem T) (p : E) (pAddr : K) (o2 : Nat) (hb : asBase p = some pAddr) :
+    OkP (fun y : Nat × Mem T ↦ y.1 = derefFrom m p o2 ∧ y.2.cnt = m.cnt) (derefA2 m p pAddr o2) := by
+  rcases hg : m.gLogBelow pAddr maxCells with ⟨ob, m'⟩
+  have hc : m'.cnt = m.cnt := by
+    have := Mem.cnt_gLogBelow (m := m) pAddr maxCells
+    rw [hg] at this; exact this
+  have hor := okP_cnt_gLogOr' m' (pAddr * g ^ o2) maxCells (.wildPointer p)
+  have hor' : OkP (fun y : Nat × Mem T ↦ y.1 = ((m'.gLogBelow (pAddr * g ^ o2) maxCells).1).getD 0 ∧
+      y.2.cnt = m.cnt) (m'.gLogOr (pAddr * g ^ o2) maxCells (.wildPointer p)) :=
+    hor.mono fun _ h ↦ ⟨h.1, h.2.trans hc⟩
+  simp only [derefA2, derefFrom, hb, hg]
+  cases ob with
+  | none => exact hor'
+  | some b =>
+    dsimp only
+    split
+    · exact okP_pure ⟨rfl, hc⟩
+    · exact hor'
+
+theorem okP_cnt_derefMode (m : Mem T) (r : Run) (a2 a3 : Nat) (mode : DerefMode) :
+    OkP (fun m' : Mem T ↦ m'.cnt = m.cnt) (derefMode m r a2 a3 mode) := by
+  cases mode with
+  | cell => exact fun _ h ↦ Mem.cnt_derefCell h
+  | pc => exact fun _ h ↦ (Mem.cnt_put h).trans (Mem.cnt_gNote _)
+  | fp => exact fun _ h ↦ (Mem.cnt_put h).trans (Mem.cnt_gNote _)
+
+theorem deref_cnt (plan : Plan) (ks : Array KeccakState) (m : Mem T) (r : Run) (o1 o2 o3 : Nat)
+    (mode : DerefMode) :
+    OkP (fun y : Mem T × Run × Array KeccakState ↦
+        Adds m y.1 [r.fp + o1, derefTarget m (r.fp + o1) o2, r.fp + o3])
+      (runOp plan ks m r (.deref o1 o2 o3 mode)) := by
+  rw [runOp_deref]
+  refine okP_bind (okP_cellAt _ _) fun a1 ha1 ↦ ?_
+  subst ha1
+  have h1 := adds_read m (r.fp + o1)
+  have hT : derefTarget m (r.fp + o1) o2 = derefFrom (m.read (r.fp + o1)).2.2 (m.read (r.fp + o1)).1 o2 := rfl
+  rcases hr : m.read (r.fp + o1) with ⟨p, n1, m1⟩
+  rw [hr] at h1 hT
+  dsimp only at h1 hT ⊢
+  rw [hT]
+  cases hb : asBase p with
+  | none => exact okP_throw _
+  | some pAddr =>
+    dsimp only
+    refine okP_bind (okP_cnt_derefA2 m1 p pAddr o2 hb) fun ⟨a2, m3⟩ ⟨ha2, hm3⟩ ↦ ?_
+    dsimp only at ha2 hm3
+    subst ha2
+    refine okP_bind (okP_cellAt _ _) fun a3 ha3 ↦ ?_
+    subst ha3
+    refine okP_bind (okP_cnt_derefMode _ _ _ _ _) fun m4 h4 ↦ ?_
+    refine okP_pure ?_
+    exact (((h1.keep hm3).keep h4).trans (adds_bump _ _)).trans (adds_bump _ _)
+
+omit [GPowTable T] in
+/-- A fold of steps each adding one cell adds the cells. -/
+theorem okP_adds_foldlM {α : Type} (cell : α → Nat) {f : Mem T → α → Except Fault (Mem T)}
+    (hf : ∀ (m : Mem T) a, OkP (fun m' ↦ Adds m m' [cell a]) (f m a)) :
+    ∀ (l : List α) (m : Mem T), OkP (fun m' ↦ Adds m m' (l.map cell)) (l.foldlM f m)
+  | [], m => by
+    simp only [List.foldlM_nil]
+    exact okP_pure (adds_nil rfl)
+  | a :: l, m => by
+    simp only [List.foldlM_cons]
+    exact okP_bind (hf m a) fun m1 h1 ↦ (okP_adds_foldlM cell hf l m1).mono fun _ h2 ↦ h1.trans h2
+
+omit [GPowTable T] in
+theorem okP_adds_keccakReads : ∀ (cs : List Nat) (m : Mem T),
+    OkP (fun x : List (K × K) × Mem T ↦ Adds m x.2 cs) (keccakReads m cs)
+  | [], m => by
+    simp only [keccakReads]
+    exact okP_pure (adds_nil rfl)
+  | c :: cs, m => by
+    have h1 := adds_read m c
+    rcases hr : m.read c with ⟨w, n1, m1⟩
+    rw [hr] at h1
+    simp only [keccakReads, hr]
+    split
+    · exact okP_throw _
+    · exact okP_bind (okP_adds_keccakReads cs m1) fun ⟨ws, m2⟩ h2 ↦ okP_pure (h1.trans h2)
+
+omit [GPowTable T] in
+theorem okP_adds_keccakWrite (m : Mem T) (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
+    OkP (fun m' : Mem T ↦ Adds m m' ((List.range flags.written).map (base + ·)))
+      (keccakWrite m base flags output) := by
+  unfold keccakWrite
+  split
+  · rename_i c hc
+    refine okP_bind (Q := fun outs ↦ outs = (List.range flags.written).map (base + ·))
+      (fun _ h ↦ except_mapM_map (fun _ _ hb ↦ cellAt_ok' hb) h) fun outs ho ↦ ?_
+    subst ho
+    dsimp only
+    refine (okP_adds_foldlM Prod.fst (f := fun m (x : Nat × (K × K)) ↦ do
+      let (_, m) ← m.putCounted x.1 (E.ofLimbs x.2.1 x.2.2 0); pure m) ?_ _ m).mono fun m' h ↦ ?_
+    · intro m a
+      exact okP_bind (okP_adds_putCounted _ _ _) fun x hx ↦ okP_pure hx
+    · rwa [List.map_fst_zip] at h
+      simp [placeValue]
+  · refine (okP_adds_foldlM (fun j ↦ base + j) ?_ _ m)
+    intro m j
+    exact okP_bind (okP_cellAt _ _) fun c hc ↦ by
+      subst hc
+      exact okP_bind (okP_adds_putCounted _ _ _) fun x hx ↦ okP_pure hx
+
+theorem keccak_cnt (plan : Plan) (ks : Array KeccakState) (m : Mem T) (r : Run)
+    (mo : Vector Nat 4) (tail b8 cap out : Nat) (x : Vector Nat 2) (flags : KeccakFlags) :
+    OkP (fun y : Mem T × Run × Array KeccakState ↦ Adds m y.1
+        (((List.range 17).map fun c ↦
+            let (o, s) := cellParts (keccakOffsets mo tail b8 cap out x) c; r.fp + o + s) ++
+          (List.range flags.written).map fun j ↦ r.fp + out + j))
+      (runOp plan ks m r (.keccak mo tail b8 cap out x flags)) := by
+  simp only [runOp]
+  refine okP_bind (Q := fun cs ↦ cs = (List.range 17).map fun c ↦
+      let (o, s) := cellParts (keccakOffsets mo tail b8 cap out x) c; r.fp + o + s)
+    (fun _ h ↦ except_mapM_map (fun c b hb ↦ ?_) h) fun cells hc ↦ ?_
+  · have e := cellAt_cellAt r.fp (cellParts (keccakOffsets mo tail b8 cap out x) c).1
+      (cellParts (keccakOffsets mo tail b8 cap out x) c).2
+    change (cellAt r.fp (cellParts (keccakOffsets mo tail b8 cap out x) c).1 >>= fun a ↦
+      cellAt a (cellParts (keccakOffsets mo tail b8 cap out x) c).2) = _ at hb
+    rw [e] at hb
+    rw [cellAt_ok' hb]
+    exact (Nat.add_assoc _ _ _).symm
+  subst hc
+  refine okP_bind (okP_adds_keccakReads _ m) fun ⟨reads, m1⟩ h1 ↦ ?_
+  cases hk : keccakInputOf flags reads with
+  | none => exact okP_throw _
+  | some lanes =>
+    dsimp only
+    refine okP_bind (okP_cellAt _ _) fun base hb ↦ ?_
+    subst hb
+    refine okP_bind (okP_adds_keccakWrite m1 _ flags _) fun m2 h2 ↦ okP_pure ?_
+    exact h1.trans h2
+
+/-- **An instruction adds the cells `emitOf` names.** -/
+theorem runOp_cnt (plan : Plan) (prog : LeanIsaProgram) (ks : Array KeccakState) (m : Mem T)
+    (r : Run) (op : Op) :
+    OkP (fun y : Mem T × Run × Array KeccakState ↦ Adds m y.1 (emitOf prog m r op).cells)
+      (runOp plan ks m r op) := by
+  cases op with
+  | xor a b c =>
+    simp only [runOp]
+    exact okP_bind (runArith_cnt true m r a b c) fun y hy ↦ okP_pure hy
+  | mul a b c =>
+    simp only [runOp]
+    exact okP_bind (runArith_cnt false m r a b c) fun y hy ↦ okP_pure hy
+  | set o k => exact (set_cnt plan ks m r o k).mono fun _ h ↦ h
+  | deref o1 o2 o3 mode => exact (deref_cnt plan ks m r o1 o2 o3 mode).mono fun _ h ↦ h
+  | jump oc od of => exact (jump_cnt plan ks m r oc od of).mono fun _ h ↦ h
+  | keccak mo tail b8 cap out x flags =>
+    exact (keccak_cnt plan ks m r mo tail b8 cap out x flags).mono fun _ h ↦ h
+
+/-- **A step adds the cells it hands the trace**: `stepAt` past its hints and cover. -/
+theorem stepAt_cnt (plan : Plan) (prog : LeanIsaProgram) {ks : Array KeccakState} {m : Mem T} {r : Run}
+    {m' : Mem T} {r' : Run} {ks' : Array KeccakState}
+    (h : stepAt plan ks m r = .ok (m', r', ks')) :
+    Adds m m' (stepEmit plan prog m r).cells := by
+  rw [stepAt_eq] at h
+  simp only [bind, Except.bind] at h
+  rcases he : (plan.hintsAt r.pc).foldlM hintStep (m, r) with e | ⟨m1, r1⟩
+  · rw [he] at h; cases h
+  rw [he] at h
+  have hc : m1.cnt = m.cnt := hintsFold_cnt he
+  have hfrom : stepFrom plan m r = some (m1.gGrow (max (r1.pc + 2) r1.fp),
+      { r1 with bytecodeCount := fun i ↦
+        (if i = r1.pc then r1.bytecodeCount i + 1 else r1.bytecodeCount i) }) := by
+    unfold stepFrom; rw [he]
+  have hs : stepEmit plan prog m r = emitOf prog (m1.gGrow (max (r1.pc + 2) r1.fp))
+      { r1 with bytecodeCount := fun i ↦
+        (if i = r1.pc then r1.bytecodeCount i + 1 else r1.bytecodeCount i) } (plan.prog[r1.pc]!) := by
+    unfold stepEmit; rw [hfrom]
+  rw [hs]
+  exact (runOp_cnt plan prog ks _ _ _ _ h).keep_left hc
+
+/-- **`walkStep` adds the cells it hands the trace.** -/
+theorem walkStep_cnt (plan : Plan) (prog : LeanIsaProgram) {ks : Array KeccakState} {m : Mem T}
+    {r : Run} {m' : Mem T} {r' : Run} {ks' : Array KeccakState}
+    (h : walkStep plan ks m r = .ok (m', r', ks')) : Adds m m' (stepEmit plan prog m r).cells := by
+  unfold walkStep at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · rename_i x hx
+      cases h
+      exact stepAt_cnt plan prog hx
+
+/-- **`walk`'s final counts**: each cell's count is its count before plus the times it appears among
+the cells of the steps handed the trace (`walkEmits`). -/
+theorem walk_cnt (plan : Plan) (prog : LeanIsaProgram) (stop : Stop) (ks : Array KeccakState)
+    (m : Mem T) (r : Run) :
+    ∀ {b : Bool} {m' : Mem T} {r' : Run} {ks' : Array KeccakState},
+      walk plan stop ks m r = .ok (b, m', r', ks') →
+      Adds m m' ((walkEmits plan prog stop ks m r).flatMap (·.cells)) := by
+  intro b m' r' ks' h
+  rcases hh : walkHead plan r with e | hd
+  · rw [walk, hh] at h; cases h
+  cases hd
+  · cases hs : plan.reached stop r
+    · rcases hw : walkStep plan ks m r with e | ⟨m1, r1, ks1⟩
+      · rw [walk] at h
+        simp only [hh, hs, Bool.false_eq_true, ↓reduceIte] at h
+        split at h
+        · cases h
+        · rename_i x hx; rw [hw] at hx; cases hx
+      · have := walkStep_steps hw
+        rw [walk_eq_step hh hs, hw] at h
+        rw [walkEmits_eq_step hh hs hw]
+        simp only [List.flatMap_cons]
+        exact (walkStep_cnt plan prog hw).trans (walk_cnt plan prog stop _ _ _ (by simpa [Except.bind] using h))
+    · rw [walk] at h
+      simp only [hh, hs, ↓reduceIte] at h
+      cases h
+      rw [walkEmits]
+      simp only [hh, hs, ↓reduceIte, List.flatMap_nil]
+      exact adds_nil rfl
+  · rw [walk] at h
+    simp only [hh] at h
+    cases h
+    rw [walkEmits]
+    simp only [hh, List.flatMap_nil]
+    exact adds_nil rfl
+termination_by maxSteps - r.steps
+decreasing_by have := walkStep_steps hw; omega
+
 end Ops
 
 end
