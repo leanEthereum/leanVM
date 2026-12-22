@@ -248,7 +248,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     simp only [List.mem_singleton] at hb
     subst hb
     exact hd.1 _ (List.mem_cons_self ..)
-  · rw [leaf_blocks, hl]; rfl
+  · rw [leaf_blocks, hl]; exact List.Perm.refl _
 
 /-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
 contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/

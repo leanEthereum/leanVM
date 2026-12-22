@@ -207,10 +207,11 @@ def TablesAt (d : DataMem) (a : BitVec 64) (ts : List TableRs) (s : TablesShape)
 /-! ## The heap a call hands out -/
 
 /-- The blocks `bs` were handed out by the call from `m` to `m'` (the runtime from `σ` to `σ'`): each is new,
-they are pairwise apart, and they are the new live blocks. -/
+they are pairwise apart, and the live blocks are they and the old ones, in some order (a call that allocates
+and frees temporaries leaves the runtime's list of live blocks in an order of its own). -/
 def NewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List (BitVec 64 × Nat)) : Prop :=
   (∀ b ∈ bs, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    bs.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ σ'.live = bs ++ σ.live
+    bs.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ σ'.live.Perm (bs ++ σ.live)
 
 /-! ## The contracts -/
 
