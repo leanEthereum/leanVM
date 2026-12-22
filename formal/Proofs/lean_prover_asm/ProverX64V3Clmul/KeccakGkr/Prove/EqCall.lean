@@ -7,15 +7,15 @@ public import ProverX64V3Clmul.Mle.EqTab.Contract
 # `Witness::prove`'s `eq` of the instance (x86-64)
 
 From `c227` to `eq_table`'s return (`c244`): `eq_table(&mut eq, instance, n_log)` through the
-dispatch (`EqTab.EqTableSpec`). `EqTabPre` at the call from the run (`eqTabPre_of_run`); after it,
-the run across the dispatch (`RunAt.dispatch`) with `eq`'s buffer a new block of the run holding
-`eqM`, its `Vec` in ghosts `51` to `53`.
+dispatch (`EqTab.EqTableSpec`). `EqTabPre` at the call from the run; after it, the run across the
+dispatch (`PV.dispatch`) with `eq`'s buffer a new block of the run holding `eqM`, its `Vec` in
+ghosts `51` to `53`.
 
 - `rdArea`, `frameArea`: read bytes and frame bytes as `FillTab.Area`s at a call from the frame;
 - `w_out`: a byte the dispatch may write is outer memory or was unmapped at the entry;
 - `blockByte_dispatch`, `frameByte_dispatch`: the run's blocks and the frame above a callee's stack
   keep their bytes across a dispatch;
-- `RunAt.dispatchNew`: the run across a dispatch that hands out one new block;
+- `PV.dispatch`: the run's facts across a dispatch that hands out one new block;
 - `c227_step`.
 -/
 

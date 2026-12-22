@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.EqCall
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
 public import ProverAsm.Model.KeccakGkr.Open.SlotWeights
+public import ProverAsm.Heavy
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
@@ -770,6 +771,26 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [hx', BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact f192At_of_eAt hv
 
+/-- **From `fill_eq_doubling`'s return (`c207`) to `slot_weights`' (`c267`)**: `mu[1..]` copied
+twice and the table freed, `eq` of the instance, the output's `block_weights`, the fourth division,
+the committed outputs' weights; at `c267` with `P267`, or a stop. -/
+theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+    (hfree : FreeSpec c.rt c.S) (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X)
+    (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
+      lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At267 k c g' st') st :=
+  (c207_step hp he hmc hA).bind fun _ ⟨_, h218⟩ ↦
+    (c218_step hp he hfree h218).bind fun _ h220 ↦
+    (c220_step hp he hmc h220).bind fun _ h227 ↦
+    (c227_step hp he heq h227).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h244⟩ ↦
+    (c244_step hp he h244).bind fun _ ⟨_, h252⟩ ↦
+    (c252_step hp he h252).bind fun _ h253 ↦
+    c253_step hp he hsw h253
+
 end
+
+#guard_axioms c207_to_267
 
 end ProverX64V3Clmul.KeccakGkr.Prove
