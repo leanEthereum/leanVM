@@ -95,6 +95,16 @@ def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Pro
 def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
 
+/-- **The regions of local-dynamic `tls_index`es**, each at an address of `ts`: 16 bytes, the GOT pair the linker
+makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pinned assembly's line 27987), the module
+id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
+`__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
+contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
+read-only data (`Regions`, `RodataSafe`), as it does its tables. The contracts take the address as a parameter
+(`tlsIndex`), which the end theorem sets to the label's. -/
+def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
+  ts.map fun t ↦ (t, 16)
+
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
   ∀ t ∈ ts, Apart a len (Kraken.label! t.1).toBitVec t.2.length
