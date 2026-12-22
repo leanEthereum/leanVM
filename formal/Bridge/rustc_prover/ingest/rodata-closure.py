@@ -9,7 +9,7 @@ Usage: rodata-closure.py ASM [--lean DIR] MODE
                            per contract of CONFIG (`rodata-contracts.json`): the labels read in its entry's closure that the
                            Lean table lists it states (`TablesAt`) lack, and the alignment mismatches against `tableAlign`
 
-A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>` or a named read-only object (a symbol `.type`d `@object` in a
+A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>`, `.Lswitch.table.<fn>` or a named read-only object (a symbol `.type`d `@object` in a
 `.rodata*` section, such as `gf2_64::FROBENIUS`) by naming it `(%rip)`: a `load` when an instruction
 takes it as a memory operand, a `lea` when it only takes its address (a table indexed afterwards, a panic string). The
 alignment an instruction needs of the label: 32 for `vmovdqa`/`vmovaps`/`vmovapd` on a `ymm`, 16 on an `xmm` and for a
@@ -58,7 +58,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
 
-LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+))(?:[+-]\d+)?\(%rip\)")
+LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+|switch\.table\.[A-Za-z0-9_$.]+?))(?:[+-]\d+)?\(%rip\)")
 FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
 VEC = re.compile(r"%([xyz])mm\d+")
 ALIGNED_MOVES = {"vmovdqa", "vmovaps", "vmovapd", "vmovdqa32", "vmovdqa64", "vmovntdqa"}
@@ -205,7 +205,7 @@ class Asm:
                     continue
                 if line.endswith(":") and not line.startswith("#"):
                     name = line[:-1]
-                    if name.startswith((".LCPI", ".Lanon.")) or (name in self.objects and section.startswith(".rodata")):
+                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")) or (name in self.objects and section.startswith(".rodata")):
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align

@@ -64,8 +64,9 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmBusLayoutOf",
-  "ProverAsmRuntimeX64",
+  "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
   "ProverAsmMerkleCompleteX64",
@@ -228,6 +229,13 @@ roots = ["ProverAsm.Bus.X64.Kit"]
 name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `verifier::layout::tables` and the verifier's code it calls against their contracts
+# (`ProverAsm/Bus/X64/LayoutTables*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutTables"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutTables.+"]
 
 # `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
 # executor's cuts.

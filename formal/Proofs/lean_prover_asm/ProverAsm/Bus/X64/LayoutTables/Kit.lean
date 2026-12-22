@@ -1,0 +1,504 @@
+module
+
+public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.Rt
+public import NativeRustcX64.Hasher.Bytes
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.Tables
+public import ProverX64V3Clmul.Runtime.Common
+public import Bridge.ProverAsm.Statement.Bus.Layout
+
+/-!
+# Lemmas the cut proofs of `tables`' callees share
+
+Words and `usize`s from bytes, a leaf's written word, regions' well-formedness from a list, the
+bytes of a word (`WordAt.byte`) and of the runtime's GOT slots (`GotSlots.byte`), tables a callee's
+frame leaves alone (`tablesAt_below`), an `E`'s limbs in memory (`esAt_limb`, `esAt_of_limbs`), a limb
+a walk loads (`load_limb`) or stores (`limb_at`), and the runtime's state along a function that
+allocates (`RtAt`, `NewBlk`), on the runtime
+statement whose live blocks are mapped and whose GOT slots are the runtime's (`GotSlots`). The
+generic lemmas are those of `ProverAsm.Bus.X64.Coarsen.Kit`, which is on the earlier runtime
+statement; both should move to one shared module, with lane B's `WordAt.byte`
+(`Witness/X64/Tramp/Glue.lean`).
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open LeanVM.Parameters
+
+@[expose] public section
+
+theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
+    (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
+  have : n < 2 ^ 64 := by have := x.isLt; omega
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
+  omega
+
+/-- **Tables a callee's frame leaves alone**: at `m'`, `n` bytes further down the stack, with the tables' bytes as
+at `m`, the tables are apart from `S'` bytes of stack when `S' + n ≤ S`. -/
+theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts : List (Label × List UInt8)}
+    (h : Statement.TablesAt m S ts) (hS : S ≤ (rspOf m).toNat) (hn : S' + n ≤ S)
+    (hrsp : rspOf m' = rspOf m - BitVec.ofNat 64 n)
+    (hb : ∀ t ∈ ts, ∀ i < t.2.length, m'.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
+      m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) :
+    Statement.TablesAt m' S' ts := by
+  intro t ht
+  obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h t ht
+  refine ⟨fun i hi => (hb t ht i hi).trans (hby i hi), ⟨fun i hi => ?_, hnw, ?_⟩, hal⟩
+  · rw [hb t ht i hi]
+    exact hmap i hi
+  · have h1 : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := rsp_sub (by omega)
+    unfold Apart Statement.stackOf at hap ⊢
+    rw [rsp_sub hS] at hap
+    rw [hrsp, rsp_sub (by omega), h1]
+    omega
+
+theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
+    (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
+  rw [show b + BitVec.ofNat 64 i - b = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]
+
+/-- The low four bits of a word. -/
+theorem and15_toNat (x : BitVec 64) :
+    (BinOp.apply .and .W64 x (BitVec.ofNat 64 15)).toNat = x.toNat % 16 := by
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 4
+
+/-- Regions that do not wrap, are data memory and are pairwise apart are well formed. -/
+theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
+    (hm : ∀ x ∈ env.regions, Mapped env.mem0 x.1 x.2)
+    (hp : env.regions.Pairwise fun x y => Apart x.1 x.2 y.1 y.2) : env.WFRo where
+  noWrap r b n h := hn _ (List.mem_of_getElem? h)
+  mapped r b n h := hm _ (List.mem_of_getElem? h)
+  disjointOf r r' b b' n n' _ hne h h' := by
+    obtain ⟨hr, hx⟩ := List.getElem?_eq_some_iff.mp h
+    obtain ⟨hr', hx'⟩ := List.getElem?_eq_some_iff.mp h'
+    rw [List.pairwise_iff_getElem] at hp
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+    · have := hp r r' hr hr' hlt
+      rw [hx, hx'] at this
+      exact this
+    · have := hp r' r hr' hr hlt
+      rw [hx, hx'] at this
+      unfold Apart at this
+      simp only at this
+      omega
+
+/-- What is not data memory after the entry was not then. -/
+theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
+    (h : (d.get? a).isNone) : Unm m0 a := by
+  unfold Unm
+  cases h0 : m0.dmem.get? a with
+  | none => rfl
+  | some _ =>
+    have := hk a (by rw [h0]; rfl)
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- The word whose bytes are `x`'s is `x`. -/
+theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
+  unfold word
+  rw [loadInt_of_get? d a 8 (byteOf x) h]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  simp only [Option.getD_some, this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
+
+theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
+
+/-- A `usize` from its bytes. -/
+theorem usizeAt_of_bytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : UsizeAt d a x.toNat := by
+  refine ⟨x.isLt, fun i hi => ?_⟩
+  simp only [toUInt64_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi ⊢
+  rw [List.getElem_map, List.getElem_range]
+  exact h i hi
+
+/-- A `usize`'s bytes. -/
+theorem bytes_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 n) i) := by
+  intro i hi
+  have h2 := h.2
+  simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, BytesAt, List.length_map,
+    List.length_range, List.getElem_map, List.getElem_range] at h2
+  exact h2 i hi
+
+/-- A `usize` is its word. -/
+theorem word_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
+    word d a = BitVec.ofNat 64 n :=
+  word_of_bytes (bytes_of_usizeAt h)
+
+/-- A `usize` in memory that agrees on its bytes. -/
+theorem UsizeAt.of_eq {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
+    (he : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    UsizeAt d' a n :=
+  ⟨h.1, fun i hi => by
+    have hl : i < 8 := by
+      simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map,
+        List.length_range] at hi
+      exact hi
+    rw [he i hl]
+    exact h.2 i hi⟩
+
+/-- A word of a region the leaf's writes give. -/
+theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
+    (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
+    ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
+      some (byteOf (v.eval env) t) := by
+  intro t ht
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
+  unfold memByte
+  rw [hw t ht]
+
+/-- Digit `i` of a little-endian sum of digits below `256`. -/
+theorem digit_sum (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
+    ((List.range n).map fun j ↦ f j * 256 ^ j).sum / 256 ^ i % 256 = f i
+  | 0, _, hi => absurd hi (Nat.not_lt_zero _)
+  | n + 1, i, hi => by
+    have hlt : ∀ n, ((List.range n).map fun j ↦ f j * 256 ^ j).sum < 256 ^ n := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ih =>
+        rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+          List.sum_singleton, Nat.pow_succ]
+        have h1 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
+        generalize 256 ^ n = X at *
+        generalize f n * X = Y at *
+        omega
+    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+    by_cases hin : i = n
+    · subst hin
+      rw [Nat.add_mul_div_right _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)),
+        Nat.div_eq_of_lt (hlt i), Nat.zero_add, Nat.mod_eq_of_lt (hf i)]
+    · have hi' : i < n := by omega
+      have hp : 256 ^ n = 256 ^ i * 256 ^ (n - i) := by
+        rw [← Nat.pow_add]; congr 1; omega
+      obtain ⟨e, he⟩ : ∃ e, n - i = e + 1 := ⟨n - i - 1, by omega⟩
+      have hq : f n * 256 ^ n = 256 ^ i * (256 * (256 ^ e * f n)) := by
+        rw [hp, he, Nat.pow_succ, Nat.mul_comm (256 ^ e) 256, Nat.mul_comm (f n), Nat.mul_assoc, Nat.mul_assoc 256]
+      rw [hq, Nat.add_mul_div_left _ _ (Nat.pow_pos (n := i) (by decide : 0 < 256)), Nat.add_mul_mod_self_left]
+      exact digit_sum f hf n i hi'
+
+/-- **A byte of a word**: byte `i` of a word `v` at `a` is digit `i` of `v`. -/
+theorem WordAt.byte {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) {i : Nat}
+    (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (UInt8.ofNat (v / 256 ^ i)) := by
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h.1 i hi)
+  rw [hb]
+  have hsum := h.2
+  unfold wordOf at hsum
+  have hf : ∀ j, ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat < 256 := fun j ↦ UInt8.toNat_lt _
+  have hd := digit_sum (fun j ↦ ((d.get? (a + BitVec.ofNat 64 j)).getD 0).toNat) hf n i hi
+  rw [hsum, hb] at hd
+  simp only [Option.getD_some] at hd
+  congr 1
+  apply UInt8.toNat_inj.mp
+  rw [← hd]
+  simp
+
+/-- **A GOT slot's bytes**: the runtime's slot of `l` holds `l`'s address. -/
+theorem GotSlots.byte [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    d.get? (gotAddr l + BitVec.ofNat 64 i) = some (byteOf (Kraken.Labels.label! l).toBitVec i) := by
+  rw [WordAt.byte (h.1 l hl).1 hi, byteOf, show 256 ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
+
+/-- Two ranges that do not wrap and share no byte are apart. -/
+theorem apart_of_pt {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
+    (h : ∀ i < n, ∀ j < l, b + BitVec.ofNat 64 i ≠ c + BitVec.ofNat 64 j) : Apart b n c l := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hl hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  exact h i hi j hj hj'
+
+/-! ## An `E` in memory -/
+
+theorem E_toBytes_length (x : E) : x.toBytes.length = 24 := by
+  simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+
+/-- An `E` in memory is data memory. -/
+theorem esAt_mapped {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) : Mapped d a 24 :=
+  fun i hi => by
+    rw [h.2 i (by simp [E_toBytes_length]; omega)]
+    rfl
+
+theorem E_limb_bytes (x : E) (j : Fin 3) (i : Nat) (hi : i < 8) :
+    x.toBytes[8 * j.val + i]'(by rw [E_toBytes_length]; omega) =
+      (LeanVM.Protocol.KeccakHash.wordBytes (x.limb j).lane)[i]'(by
+        simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) := by
+  match j with
+  | 0 => simp [E.toBytes, K.toBytes, List.getElem_append_left, LeanVM.Protocol.KeccakHash.wordBytes, hi]
+  | 1 =>
+    simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_append_left,
+      List.getElem_append_right, hi]
+  | 2 =>
+    simp only [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.append_assoc]
+    rw [List.getElem_append_right (by simp; omega), List.getElem_append_right (by simp; omega)]
+    simp [show 16 + i - 8 - 8 = i by omega]
+
+theorem flatMap_one (x : E) : [x].flatMap E.toBytes = x.toBytes := by simp
+
+/-- **An `E` from its limbs' words.** -/
+theorem esAt_of_limbs {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24)
+    (h : ∀ j : Fin 3, UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat) :
+    EsAt d a [x] := by
+  refine ⟨by simpa using hnw, ?_⟩
+  rw [flatMap_one]
+  intro i hi
+  have hi' : i < 24 := by rwa [E_toBytes_length] at hi
+  have hb := (h ⟨i / 8, by omega⟩).2 (i % 8) (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
+  have he := E_limb_bytes x ⟨i / 8, by omega⟩ (i % 8) (by omega)
+  simp only [show 8 * (i / 8) + i % 8 = i by omega] at he
+  rw [hb, he]
+  simp
+
+/-- **An `E`'s limbs** as words at their offsets. -/
+theorem esAt_limb {d : DataMem} {a : BitVec 64} {x : E} (h : EsAt d a [x]) (j : Fin 3) :
+    UsizeAt d (a + BitVec.ofNat 64 (8 * j.val)) (x.limb j).lane.toNat := by
+  have hb := h.2
+  rw [flatMap_one] at hb
+  refine ⟨(x.limb j).lane.toNat_lt, fun i hi => ?_⟩
+  have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+  have := hb (8 * j.val + i) (by rw [E_toBytes_length]; omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, this, E_limb_bytes x j i hi8]
+  simp
+
+/-! ## Words through the symbolic executor -/
+
+/-- A word's value from its eight bytes. -/
+theorem ofNat_toNat (u : UInt64) : BitVec.ofNat 64 u.toNat = u.toBitVec := by
+  apply BitVec.eq_of_toNat_eq
+  simp
+
+/-- **The environment's load of a word's bytes** is the word. -/
+theorem load_of_bytes [Kraken.Labels] {env : Env} {r off : Nat} {x : BitVec 64}
+    (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i) = some (byteOf x i)) :
+    env.load r off 8 = x := by
+  unfold Env.load
+  have hl : ((List.range 8).map fun i => (env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i))).getD 0) =
+      (List.range 8).map (byteOf x) := by
+    apply List.map_congr_left
+    intro i hi
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc, h i (List.mem_range.mp hi)]
+    rfl
+  rw [hl]
+  have := ofBytes_byteOf x 0 8
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  rw [this]
+  apply BitVec.eq_of_toNat_eq
+  simp [Nat.mod_eq_of_lt x.isLt]
+
+/-- **A limb's load**: limb `j` of the `E` at region `r`'s base. -/
+theorem load_limb [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : E} (hb : env.base r = a)
+    (hx : EsAt env.mem0 a [x]) (j : Fin 3) : env.load r (8 * j.val) 8 = (x.limb j).lane.toBitVec := by
+  rw [← ofNat_toNat]
+  refine load_of_bytes fun i hi => ?_
+  rw [hb]
+  exact bytes_of_usizeAt (esAt_limb hx j) i hi
+
+/-- A stored limb: its eight bytes at offset `8j` of region `r`, at `a`. -/
+theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : MachineData}
+    (hm : Match env Sy d) {r : Nat} (hr1 : env.regions[r]? = some (a, 24)) {j : Fin 3} {v : Sym}
+    {w : BitVec 64} (hw : ∀ t < 8, findWrite r (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
+    UsizeAt d.dmem (a + BitVec.ofNat 64 (8 * j.val)) w.toNat := by
+  refine usizeAt_of_bytes fun t ht => ?_
+  rw [word_at hm hr1 (by omega) hw t ht, hv]
+
+/-! ## The runtime along a function -/
+
+/-- The runtime at `σ` in `d`: its state (`RtAt`), and its memory what it owned at the entry or was
+not data memory then. -/
+def RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop :=
+  RtAt rt σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
+
+/-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
+runtime's at the entry or not data memory then, and not the runtime's now. -/
+def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
+    (n : Nat) : Prop :=
+  Mapped d.dmem b n ∧ NoWrap b n ∧
+    ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
+      ¬σ.own (b + BitVec.ofNat 64 i)
+
+/-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
+of data memory at the entry none the runtime's. -/
+theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
+    (hb : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i))
+    (hn2 : 0 < n2) (he : ∀ i < n2, (m0.dmem.get? (b2 + BitVec.ofNat 64 i)).isSome ∧
+      ¬σ0.own (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 := by
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+  have hE := he j hj
+  rw [← hj'] at hE
+  rcases hb i hi with h | h
+  · exact hE.2 h
+  · have := hE.1
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-! ## A cut's words -/
+
+section
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
+theorem known_byte (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
+    (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
+    (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
+    ∀ i < w.n, d'.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (c.envAt k g st.data)) i) := by
+  intro i hi
+  rw [hm.mem w.r b n hb (w.off + i) (by omega)]
+  unfold memByte
+  rw [hnone i hi]
+  have := hA.m.known w hw i hi
+  rwa [Env.base_eq hb] at this
+
+/-- **A `usize` the cut knows** at offset `o` of region `r`, which the leaf did not write. -/
+theorem known_usize (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d' : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d') {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
+    {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) (hn : o + 8 ≤ n)
+    (hnone : ∀ i < 8, findWrite r (o + i) Sy.mem = none) :
+    UsizeAt d'.dmem (b + BitVec.ofNat 64 o) (v.eval (c.envAt k g st.data)).toNat :=
+  usizeAt_of_bytes fun i hi => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact known_byte hA hm hw hb hn hnone i hi
+
+end
+
+variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
+
+/-- `RtOk` across writes, keeping data memory, to bytes neither the runtime's nor its GOT slots'. -/
+theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtOk rt σ0 m0 σ d' :=
+  ⟨⟨rt.inv_frame σ _ _ h.1.1 fun a ha => hs a fun hr => hR a hr ha,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.1.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.1.2.2 hs hg⟩, h.2⟩
+
+omit [Kraken.Labels] in
+/-- `NewBlk` across writes that keep data memory. -/
+theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
+    (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
+
+omit [Kraken.Labels] in
+/-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
+not data memory. -/
+theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
+    rcases hown _ ho with h' | h'
+    · exact (h.2.2 i hi).2 h'
+    · have := h.1 i hi
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this⟩⟩
+
+/-! ## A callee's stack, below a frame of `fsz` bytes -/
+
+section
+variable {S Sr fsz : Nat}
+
+/-- The stack's bytes are data memory at the entry and not the runtime's. -/
+theorem rtPre_stack_ok (h : RtPre rt S σ0 m0) {a : BitVec 64} (ha : scratchRet m0 S a) :
+    (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
+  have hS0 := h.1.1
+  have hlo := rsp_sub (x := rspOf m0) hS0
+  have h1 := h.1.2.1
+  refine ⟨?_, h.2.2.2.1 a ha⟩
+  unfold scratchRet at ha
+  rw [inRange_iff (by rw [hlo]; omega), hlo] at ha
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+    (by omega) (by omega)
+  exact h.1.2.2 i hi
+
+/-- A callee's stack and return address, entered `fsz` bytes below the entry's RSP with `Sr` bytes,
+are the function's stack, below the frame's return address. -/
+theorem rtPre_callee_stack (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
+    scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz + 8 := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratchRet at ha ⊢
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- A callee's scratch stack, entered `fsz` bytes below the entry's RSP: the stack below the frame. -/
+theorem rtPre_callee_scratch (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
+    InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) a ∧ scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratch at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  refine ⟨?_, ?_, by omega⟩
+  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+  · unfold scratchRet
+    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+
+/-- **A callee's stack is there**, entered `fsz` bytes below the entry's RSP. -/
+theorem rtPre_callee_stackOk (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  refine ⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩
+  have := hk _ (h.1.2.2 (S - fsz - Sr + i) (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+      toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hf]; omega), rsp_sub (by omega), hf]
+    omega
+  rwa [he] at this
+
+/-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP, the runtime at `σ`. -/
+theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) (hrt : RtOk rt σ0 m0 σ d) :
+    RtPre rt Sr σ d := by
+  refine ⟨rtPre_callee_stackOk h hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (rtPre_callee_stack h hSr hd hs).1⟩
+  obtain ⟨hm, hn⟩ := rtPre_stack_ok h (rtPre_callee_stack h hSr hd ha).1
+  rcases hrt.2 a ho with h' | h'
+  · exact hn h'
+  · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
+/-- The runtime after an allocator's call that the caller gives nothing: what it owns, the entry's or
+what was not data memory then. -/
+theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) : RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  rcases hpost.2.2.2.2.1 a h with h | h | h
+  · exact hrt.2 a h
+  · exact .inr (unm_of_kept hk0 h)
+  · exact h.elim
+
+end
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables

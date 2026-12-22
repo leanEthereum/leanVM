@@ -221,6 +221,20 @@ def layoutLimbRs (even odd : Option Nat) (flag : Nat) (missing : Option Nat) : F
   else
     FormRs.sum ([a.map (col · 0), a.map (prod flag · 0), b.map (prod flag · 0)].filterMap id)
 
+/-- `flushes_keccak`'s closure `limb(e, o, high)` for message cell `cell`: the limb's lanes `e` and `o` (even and odd
+layout) as input columns in the layout `inOdd` names, a missing one `fill`, plus `keccak_limb_terms` under `val`. -/
+def keccakLimbRs (cell inOdd val fill : Nat) (e o : Option Nat) (high : Bool) : FormRs :=
+  let lane := fun l : Option Nat ↦ l.map (keccakInRs + ·)
+  let terms := (keccakLimbTermsRs cell high).map (prod val · 0)
+  (layoutLimbRs (lane e) (lane o) inOdd (some fill)).add (FormRs.sum terms.toList)
+
+/-- `flushes_keccak`'s closure `placed(base, k)`: under each placed write `place[c]` whose cells reach limb `k`, the
+output word `out(k)` and `keccak_place_limb`'s terms added to `base`. -/
+def keccakPlacedRs (place : List Nat) (base : FormRs) (k : Nat) : FormRs :=
+  ((place.zipIdx.filter fun (_, c) ↦ k < 2 * placedCellsRs (2 * c))).foldl (fun form (fl, c) ↦
+    let form := form.add (prod fl (keccakOutRs + k) 0)
+    form.add (FormRs.sum ((keccakPlaceLimbRs c k).map (prod fl · 0)))) base
+
 def flushesKeccakRs : FlushesRs :=
   let c := colIndex keccakHeadRs
   let pc := c "pc"
@@ -239,7 +253,6 @@ def flushesKeccakRs : FlushesRs :=
   let val := flag keccakFlagValRs
   let state := flag keccakFlagStateRs
   let place := (List.range 8).map fun c ↦ flag (keccakFlagPlaceRs + c)
-  let input := fun lane ↦ keccakInRs + lane
   let out := fun w ↦ keccakOutRs + w
   let f : FlushesRs := {}
   let f := f.stateStep pc fp
@@ -253,10 +266,7 @@ def flushesKeccakRs : FlushesRs :=
   let even := keccakCellLanesRs false
   let odd := keccakCellLanesRs true
   let f := (List.range keccakStateCellsRs).foldl (fun f cell ↦
-    let limb := fun (e o : Option Nat) (high : Bool) ↦
-      let lane := fun l : Option Nat ↦ l.map input
-      let terms := (keccakLimbTermsRs cell high).map (prod val · 0)
-      (layoutLimbRs (lane e) (lane o) inOdd (some fill)).add (FormRs.sum terms.toList)
+    let limb := keccakLimbRs cell inOdd val fill
     let (e, o) := (even.getD cell (none, none), odd.getD cell (none, none))
     f.memory (address cell) (keccakCntRs + cell)
       #v[limb e.1 o.1 false, limb e.2 o.2 true, constant 0]) f
@@ -267,10 +277,7 @@ def flushesKeccakRs : FlushesRs :=
     let address := prod fp (oX.getD (k / 2) 0) (k % 2)
     f.memory address (keccakCntRs + keccakStateCellsRs + k)
       #v[limbs.getD 0 default, limbs.getD 1 default, constant 0]) f
-  let placed := fun (base : FormRs) (k : Nat) ↦
-    ((place.zipIdx.filter fun (_, c) ↦ k < 2 * placedCellsRs (2 * c))).foldl (fun form (fl, c) ↦
-      let form := form.add (prod fl (out k) 0)
-      form.add (FormRs.sum ((keccakPlaceLimbRs c k).map (prod fl · 0)))) base
+  let placed := keccakPlacedRs place
   let three := state ::
     ((List.range 8).filter fun c ↦ placedCellsRs (2 * c) = 3).map fun c ↦ place.getD c 0
   let base := keccakCntRs + keccakReadCellsRs

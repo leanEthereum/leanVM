@@ -38,6 +38,7 @@ def main : IO UInt32 := do
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
   dump "calleeTables" Whir.X64.calleeTables
+  dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "gkrRodata" Bus.gkrRodata
   dump "eqRodata" Bus.eqRodata
   dump "productsRodata" Bus.productsRodata
@@ -47,4 +48,11 @@ def main : IO UInt32 := do
   dump "buildTables" Build.X64.buildTables
   dump "blockLanesTables" Build.X64.blockLanesTables
   dump "runRodata" Build.X64.runRodata
+  dump "clmulRodata" Bus.clmulRodata
+  dump "layoutConsts" Bus.layoutConsts
+  dump "squareRodata" Bus.squareRodata
+  dump "stateDerivedRodata" Bus.stateDerivedRodata
+  dump "tablesRodata" Bus.tablesRodata
+  dump "flushesRodata" Bus.flushesRodata
+  dump "flushesArithRodata" Bus.flushesArithRodata
   return 0
