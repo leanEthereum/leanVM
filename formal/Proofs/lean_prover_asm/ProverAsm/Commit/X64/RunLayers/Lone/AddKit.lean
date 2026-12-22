@@ -122,6 +122,33 @@ theorem Rows.xor_step {a : LoneArgs} {d0 d d' : DataMem} {j c m : Nat} (h : Rows
     rw [htop, hbt, hd]
     exact h r hr l hl
 
+/-- The test of the add loop's tail, `n & 12` (the low byte): `n mod 16 < 4`. -/
+theorem and12_8 : ∀ x : BitVec 8, (x &&& 12#8 == 0#8) = decide (x.toNat % 16 < 4) := by decide
+
+theorem eq_and12 (n : Nat) : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 n)
+    (BitVec.ofNat 64 12)) (BitVec.ofNat 64 0) = decide (n % 16 < 4) := by
+  have h := and12_8 (BitVec.ofNat 8 n)
+  rw [BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)] at h
+  rw [← h]
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp
+
+/-- An add loop's chunks from lane `c` of row pair `j`: the top row's at ghost `72`, the bottom
+row's at `73`. -/
+theorem chunk_at {a : LoneArgs} {g : Nat → BitVec 64} {j c : Nat} (hadd : AddG a g)
+    (hrow : AddRow a g j) (h72 : g 72 = g 38 + BitVec.ofNat 64 (8 * c)) (h73 : g 73 = g 72 + g 39) :
+    g 72 = a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)) ∧
+      g 73 = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c)) := by
+  have e72 : g 72 = a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)) := by
+    rw [h72, hrow.2.1, addr_add, Nat.mul_add]
+  refine ⟨e72, ?_⟩
+  rw [h73, e72, hadd.2.2.1, addr_add]
+  congr 2
+  rw [Nat.add_mul, Nat.mul_comm a.half a.n]
+  ring
+
 /-- A word of row `r` is before or after `m` words from lane `c` of row `q`, when not among them. -/
 theorem word_apart {n r l q c m : Nat} (hl : l < n) (hcm : c + m ≤ n)
     (h : ¬(r = q ∧ c ≤ l ∧ l < c + m)) : r * n + l < q * n + c ∨ q * n + c + m ≤ r * n + l := by
@@ -132,6 +159,51 @@ theorem word_apart {n r l q c m : Nat} (hl : l < n) (hcm : c + m ≤ n)
   · omega
   · have := Nat.mul_le_mul_right n (show q + 1 ≤ r by omega)
     rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+
+/-- **The add loop's step on a chunk**: a leaf that xors `m` words of row pair `j`'s top row from
+lane `c` (region `13`) into its bottom row's (region `14`), writing nothing else, is `c + m` lanes
+done. -/
+theorem Rows.chunk [Kraken.Labels] {a : LoneArgs} {d0 : DataMem} {env : Env} {Sy : SState}
+    {d' : MachineData} (hm : Match env Sy d') (hwf : env.WFRo) {j c m n13 n14 : Nat}
+    (h : Rows a d0 env.mem0 j c) (htw : a.tw = 0) (hj : j < a.half) (hcm : c + m ≤ a.n)
+    (hnw : a.blk.toNat + 8 * a.be ≤ 2 ^ 64) (hbe : a.be = 2 * (a.n * a.half))
+    (h13 : env.regions[13]? = some (a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)), n13))
+    (h14 : env.regions[14]? = some (a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c)), n14))
+    (hn14 : 8 * m ≤ n14) (hw : ∀ t < m, ∀ u < 8, findWrite 14 (8 * t + u) Sy.mem = some (xorS t, u))
+    (hlim : writesWithin Sy [(14, 0, 8 * m)] = true) : Rows a d0 d'.dmem j (c + m) := by
+  have hrow := Nat.mul_le_mul_right a.n (show a.half + j + 1 ≤ 2 * a.half by omega)
+  rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hrow
+  refine Rows.xor_step h htw hj (fun l h1 h2 => ?_) (fun r hr l hl hn => ?_)
+  · have e14 : a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + l)) =
+        a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c)) + BitVec.ofNat 64 (8 * (l - c)) := by
+      rw [addr_add]; congr 2; omega
+    have e13 : a.blk + BitVec.ofNat 64 (8 * (j * a.n + l)) =
+        a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)) + BitVec.ofNat 64 (8 * (l - c)) := by
+      rw [addr_add]; congr 2; omega
+    unfold blkAt
+    rw [e14, e13, xor_leaf hm h13 h14 hn14 hw (by omega)]
+  · have hx := word_apart (q := a.half + j) hl hcm hn
+    have hrl := Nat.mul_le_mul_right a.n (show r + 1 ≤ 2 * a.half by omega)
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm a.half a.n] at hrl
+    unfold blkAt kAt
+    congr 2
+    refine wordOf_congr fun i hi => hm.sameOutside_within hwf hlim _ ?_
+    rintro ⟨q, hq, b, sz, hb, hlo, hhi⟩
+    simp only [List.mem_singleton] at hq
+    subst hq
+    rw [h14] at hb
+    cases hb
+    dsimp only at hlo hhi
+    have hm0 : 0 < m := by omega
+    have eb : (a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c))).toNat =
+        a.blk.toNat + 8 * ((a.half + j) * a.n + c) := toNat_add_ofNat _ _ (by omega)
+    have ex1 : (a.blk + BitVec.ofNat 64 (8 * (r * a.n + l))).toNat =
+        a.blk.toNat + 8 * (r * a.n + l) := toNat_add_ofNat _ _ (by omega)
+    have ex : (a.blk + BitVec.ofNat 64 (8 * (r * a.n + l)) + BitVec.ofNat 64 i).toNat =
+        a.blk.toNat + 8 * (r * a.n + l) + i := by
+      rw [toNat_add_ofNat _ _ (by omega), ex1]
+    rw [eb, ex] at hlo hhi
     omega
 
 /-! ## The loops' regions: chunks of the block -/
@@ -301,6 +373,155 @@ theorem to_cut (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {X : List (Nat
   exact ⟨_, hA.nextF hm hpc hok hfr hal
     (by rw [hBbd]; exact bnds_ok h hS ((hbase 4 (by omega)).trans rfl) ((hbase 3 (by omega)).trans rfl))
     (fun x hx => hx.elim (fun hx => (hcov x hx).imp id id) .inr) hq⟩
+
+/-- **A leaf into an add loop's cut** `B` (`R13`'s regions, then the chunks of `w` bytes of the top
+and the bottom row at ghosts `72` and `73`, born): the chunks' places and aliases and `B`'s facts
+given. -/
+theorem to_loop (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
+    (hG : G11 a m0 g) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOkF 18 σ A B 13 Sy lim = true)
+    (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
+        InRange a.blk (8 * a.be) x)
+    {w : Nat} (hBrs : B.rs = rs13 ++ [(72, w), (73, w)]) (hborn : B.born = [13, 14])
+    (hBbd : B.bounds = bnds) {s13 s14 : Sym} {o13 o14 : Int}
+    (hBal : B.aliases = cellAl ++ [(s13, 13, o13), (s14, 14, o14)])
+    (hlow : ∀ j < 70, gOf σ (A.envAt k g st.data) j = g j)
+    (ht1 : a.blk.toNat ≤ (gOf σ (A.envAt k g st.data) 72).toNat)
+    (ht2 : (gOf σ (A.envAt k g st.data) 72).toNat + w ≤ (gOf σ (A.envAt k g st.data) 73).toNat)
+    (hu : (gOf σ (A.envAt k g st.data) 73).toNat + w ≤ a.blk.toNat + 8 * a.be)
+    (hs13 : s13.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      gOf σ (A.envAt k g st.data) 72 + BitVec.ofInt 64 o13)
+    (hs14 : s14.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      gOf σ (A.envAt k g st.data) 73 + BitVec.ofInt 64 o14)
+    (hQ : LoneBase S a m0 st'.data → G11 a m0 (gOf σ (A.envAt k g st.data)) →
+      Q (gOf σ (A.envAt k g st.data)) st'.data) :
+    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' st' := by
+  refine to_cut h hS hA hb hG hm hpc hok hlim hcov hBrs hBbd (fun i hi => hlow i (by omega))
+    fun hb' hG' hR' => ?_
+  have hRB := R_two (B := B.toCut) hBrs ((hlow 17 (by omega)).trans hA.fixed.base_eq)
+    ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
+  refine ⟨fresh_pair h hS (hA.kept.trans (hm.kept_ro hA.wf)) hRB hborn ht1 ht2 hu, fun q hq => ?_,
+    hQ hb' hG'⟩
+  rw [hBal] at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · exact cellAl_ok h hR' hb' q hq
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · rw [hs13]
+      show _ = ((B.regions _)[13]?.map (·.1)).getD 0 + _
+      rw [hRB]
+      rfl
+    · rw [hs14]
+      show _ = ((B.regions _)[14]?.map (·.1)).getD 0 + _
+      rw [hRB]
+      rfl
+
+/-- **A leaf into the add loop's row head** `c239` from a loop cut: `c239`'s facts given. -/
+theorem to_c239 (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
+    (hG : G11 a m0 g) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + c239.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOkF 18 σ A c239 13 Sy lim = true)
+    (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x →
+      InLim (c239.envAt k (gOf σ (A.envAt k g st.data)) st'.data) c239.dirty x ∨
+        InRange a.blk (8 * a.be) x)
+    (hlow : ∀ j < 29, gOf σ (A.envAt k g st.data) j = g j)
+    (hQ : LoneBase S a m0 st'.data → G11 a m0 (gOf σ (A.envAt k g st.data)) →
+      Q (gOf σ (A.envAt k g st.data)) st'.data) :
+    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c239 Q g' st' :=
+  to_cut h hS hA hb hG hm hpc hok hlim hcov (X := []) rfl rfl hlow fun hb' hG' hR' =>
+    ⟨fresh2_none (by decide), cellAl_ok h hR' hb', hQ hb' hG'⟩
+
+omit [Host] in
+/-- The writes of a leaf in region `14`, a chunk of the block, are in the block. -/
+theorem inBlk14 [Kraken.Labels] {E : Env} {b : BitVec 64} {n W : Nat}
+    (h14 : E.regions[14]? = some (b, n)) (h1 : a.blk.toNat ≤ b.toNat)
+    (h2 : b.toNat + W ≤ a.blk.toNat + 8 * a.be) (hnw : a.blk.toNat + 8 * a.be ≤ 2 ^ 64)
+    {l : List (Nat × Nat × Nat)} (hl : l.all (fun q => q.1 == 14 && decide (q.2.2 ≤ W)) = true) :
+    ∀ x, InLim E l x → InRange a.blk (8 * a.be) x := by
+  rintro x ⟨q, hq, b', sz, hb, hlo, hhi⟩
+  have hq' := List.all_eq_true.mp hl q hq
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+  rw [hq'.1, h14] at hb
+  cases hb
+  rw [inRange_iff hnw]
+  omega
+
+/-- **An add loop's chunks of `m` words from lane `c` of row pair `j`**, in numbers: the top row's
+`t` and the bottom row's `u`, apart, within the block. -/
+theorem place (h : LonePre S a m0) {j c m : Nat} (hj : j < a.half) (hcm : c + m ≤ a.n) (hm : 0 < m)
+    {t u : BitVec 64} (ht : t = a.blk + BitVec.ofNat 64 (8 * (j * a.n + c)))
+    (hu : u = a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n + c))) :
+    t.toNat = a.blk.toNat + 8 * (j * a.n + c) ∧ u.toNat = a.blk.toNat + 8 * ((a.half + j) * a.n + c) ∧
+      a.blk.toNat ≤ t.toNat ∧ t.toNat + 8 * m ≤ u.toNat ∧ u.toNat + 8 * m ≤ a.blk.toNat + 8 * a.be := by
+  have hbe := (nums a h).1
+  have hnw := blk_nw h
+  have hjn := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
+  rw [Nat.add_mul, Nat.one_mul] at hjn
+  have hnh : a.n ≤ a.half * a.n := Nat.le_mul_of_pos_left _ (by omega)
+  have e : (a.half + j) * a.n = a.half * a.n + j * a.n := Nat.add_mul _ _ _
+  rw [Nat.mul_comm a.n a.half] at hbe
+  have et : t.toNat = a.blk.toNat + 8 * (j * a.n + c) := by rw [ht]; exact toNat_add_ofNat _ _ (by omega)
+  have eu : u.toNat = a.blk.toNat + 8 * ((a.half + j) * a.n + c) := by
+    rw [hu]; exact toNat_add_ofNat _ _ (by omega)
+  refine ⟨et, eu, ?_, ?_, ?_⟩ <;> omega
+
+omit [Host] in
+/-- Two words equal as numbers below `2 ^ 64`. -/
+theorem ofNat_beq {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
+    (BitVec.ofNat 64 x == BitVec.ofNat 64 y) = decide (x = y) := by
+  by_cases hxy : x = y
+  · subst hxy
+    simp
+  · have hne : BitVec.ofNat 64 x ≠ BitVec.ofNat 64 y := fun he => hxy (by
+      have := congrArg BitVec.toNat he
+      rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this)
+    simp [hxy, hne]
+
+omit [Host] in
+/-- The writes of a leaf that checks into a cut. -/
+theorem writes_of_edgeOkF {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOkF k0 σ A B p Sy lim = true) : writesWithin Sy lim = true := by
+  simp only [edgeOkF, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+omit [Host] in
+/-- The writes of a `ret` leaf. -/
+theorem writes_of_exitOk {fsz : Nat} {A : Cut} {Sy : SState} {x : Sym} {lim : List (Nat × Nat × Nat)}
+    (h : exitOk fsz A Sy x lim = true) : writesWithin Sy lim = true := by
+  simp only [exitOk, Bool.and_eq_true] at h
+  exact h.2
+
+omit [Host] in
+/-- A count down by `d` (the code adds `2 ^ 64 - d`). -/
+theorem add_neg_ofNat {x d : Nat} (hd : d ≤ x) (hx : x < 2 ^ 64) (hd' : d < 2 ^ 64) :
+    BitVec.ofNat 64 (2 ^ 64 - d) + BitVec.ofNat 64 x = BitVec.ofNat 64 (x - d) := by
+  rw [← ofNat_sub hd hx, BitVec.add_comm, BitVec.sub_eq_add_neg]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_neg, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd']
+
+/-- The bytes an add loop's leaf may touch, from a loop cut whose dirty ranges are the frames'
+`fr` (`covered` at `B`) and region `14`'s (in the block, as the leaf's writes). -/
+theorem cov_loop {A B : Cut2} {σ : List (Nat × Sym)} {g : Nat → BitVec 64} {st st' : MachineState}
+    {fr l lim : List (Nat × Nat × Nat)} (hd : A.dirty = fr ++ l)
+    (hc : fr.all (covered σ [] A B) = true)
+    (hl : ∀ x, InLim (A.envAt k g st.data) (l ++ lim) x → InRange a.blk (8 * a.be) x) :
+    ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
+        InRange a.blk (8 * a.be) x := by
+  intro x hx
+  rw [hd, List.append_assoc, inLim_append] at hx
+  rcases hx with hx | hx
+  · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hc hx)
+  · exact .inr (hl x hx)
 
 end
 

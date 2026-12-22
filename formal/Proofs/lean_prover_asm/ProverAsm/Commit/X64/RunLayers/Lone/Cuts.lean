@@ -289,14 +289,4 @@ def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311] ++ panics
 
 end
 
-sym_walk w109 := run code (jumpTable code) cuts c109.i c109.S
-sym_walk w125 := run code (jumpTable code) cuts c125.i c125.S
-sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
-sym_walk w180 := run code (jumpTable code) cuts c180.i c180.S
-sym_walk w203 := run code (jumpTable code) cuts c203.i c203.S
-sym_walk w211 := run code (jumpTable code) cuts c211.i c211.S
-sym_walk w265 := run code (jumpTable code) cuts c265.i c265.S
-sym_walk w294 := run code (jumpTable code) cuts c294.i c294.S
-sym_walk w311 := run code (jumpTable code) cuts c311.i c311.S
-
 end ProverAsm.Commit.X64.RunLayers.Lone
