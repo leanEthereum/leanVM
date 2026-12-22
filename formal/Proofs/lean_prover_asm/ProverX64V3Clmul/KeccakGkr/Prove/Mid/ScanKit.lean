@@ -863,4 +863,314 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
 
 end
 
+/-! ## The inner loop and the next slot -/
+
+@[expose] public section
+
+/-- The inner loop's test of the pair's weight `o` (`(c1 | c0) | c2 = 0`). -/
+def wTest (o : Nat) : SBool :=
+  .cmp .eq .W64 (.bin .or .W64 (.bin .or .W64 (.loadx 9 (24 * o + 8) (.var 66) 8)
+    (.loadx 9 (24 * o) (.var 66) 8)) (.loadx 9 (24 * o + 16) (.var 66) 8)) (.lit 0)
+
+/-- The inner loop's end: the offset `66 + 48` is `1536`. -/
+def endTest : SBool := .cmp .eq .W64 (.bin .add .W64 (.var 66) (.lit 48)) (.lit 1536)
+
+/-- The ghost of table `t`'s weights' length: `62` (`committed_weights`) or `55`. -/
+def lenV (t : Nat) : Nat := if t = 0 then 62 else 55
+
+/-- The inner loop's step (ghost `66` over `48`). -/
+def tOf (g : Nat → BitVec 64) : Nat := (g 66).toNat / 48
+
+/-- The inner loop's next offset. -/
+def σinner : List (Nat × Sym) := [(66, .bin .add .W64 (.var 66) (.lit 48))]
+
+/-- The next slot: `64 + 1`, region `9` `1536` on. -/
+def σslot : List (Nat × Sym) :=
+  [(64, .bin .add .W64 (.var 64) (.lit 1)), (65, slotSub (.ptr 9 1576))]
+
+end
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+
+/-- Table `t`'s weights' length, ghost `lenV t`. -/
+theorem ScanK.len (h : ScanK c ex g d) {t : Nat} (ht : t < 2) :
+    g (lenV t) = BitVec.ofNat 64 (wM c t).size ∧ (wM c t).size < 2 ^ 63 := by
+  rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl
+  · exact ⟨h.cwLen.1, by have := h.cwLen.2; show (cwM c).size < _; omega⟩
+  · refine ⟨h.bwLen, ?_⟩
+    have := h.bw.2.2.1
+    show c.output.blockWeights.size < _
+    simp only [Array.length_toList] at this
+    omega
+
+theorem inner_conds' (he : Entry c) (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2)
+    (hs : sOf g < nSlots c t) {env : Env} (hmem : env.mem0 = d.dmem) (hv : env.vars = g)
+    (h9 : env.base 9 = wBuf g t + BitVec.ofNat 64 (1536 * sOf g)) (hin : InnerAt c t g) :
+    ∃ t' < 32, g 66 = BitVec.ofNat 64 (48 * t') ∧
+      (∀ z < 2 * t', (wM c t).getD (64 * sOf g + z) 0 = 0) ∧
+      (wTest 0).eval env = decide ((wM c t).getD (64 * sOf g + 2 * t') 0 = 0) ∧
+      (wTest 1).eval env = decide ((wM c t).getD (64 * sOf g + 2 * t' + 1) 0 = 0) ∧
+      endTest.eval env = decide (t' = 31) :=
+  inner_conds he hsk ht hs hmem hv h9 hin
+
+theorem slot_next_eval {env : Env} {b : BitVec 64} (h9 : env.base 9 = b) :
+    (slotSub (.ptr 9 1576)).eval env = b + BitVec.ofNat 64 1536 := by
+  simp only [slotSub, Sym.eval, BinOp.apply, low_W64, ext_W64, h9]
+  rw [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+  congr 1
+
+theorem succ_eval {env : Env} {j a : Nat} (hx : env.vars j = BitVec.ofNat 64 a) :
+    (Sym.bin .add .W64 (.var j) (.lit 1)).eval env = BitVec.ofNat 64 (a + 1) :=
+  add_eval 1 hx
+
+end
+
+public section
+
+variable [Host] {k : Nat} {c : Call}
+
+/-- **The inner loop's next step** (`c298`, `c466`, back to themselves): the pair's two weights
+zero, not the loop's last step. -/
+theorem inner_next (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAal : A.aliases = [reAlias])
+    (hAbd : A.bounds = alignFact 0 16 :: [(.var 66, 1489)])
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + A.i))
+    (hWm : writesWithin S limMu = true)
+    (hok : edgeOkF 18 σinner A A 10 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered σinner [] A A) = true)
+    (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
+    (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
+    (hend : endTest.eval (A.envAt k g st.data) = false) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH A (PAi c t) g' st' ∧ sOf g' = sOf g ∧ tOf g' = tOf g + 1 := by
+  have hP := hA.p
+  have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hs := hm.sameOutside_within hA.wf hWm
+  have h9 : env.base 9 = wBuf g t + BitVec.ofNat 64 (1536 * sOf g) := by
+    rw [Env.base_eq (b := g 65) (n := 1536) (regions9 hArs)]
+    exact hP.base
+  obtain ⟨t', ht', h66, hz, hc0, hc1, hce⟩ :=
+    inner_conds' he hP.sk (by omega) hP.lt rfl rfl h9 hP.inner
+  rw [h0, eq_comm, decide_eq_true_eq] at hc0
+  rw [h1, eq_comm, decide_eq_true_eq] at hc1
+  rw [hend, eq_comm, decide_eq_false_iff_not] at hce
+  set g' := gOf σinner env
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
+  have eT : TblG g' g := fun i hi ↦ gOf_off (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  have e64' : g' 64 = g 64 := gOf_off (by decide)
+  have e65 : g' 65 = g 65 := gOf_off (by decide)
+  have h66' : g' 66 = BitVec.ofNat 64 (48 * (t' + 1)) := by
+    show (Sym.bin .add .W64 (.var 66) (.lit 48)).eval env = _
+    rw [add_eval 48 (show (Sym.var 66).eval env = _ from h66)]
+    congr 1
+  have h76 : g' 76 = gotAddr "realloc" := (gOf_off (by decide)).trans (g76_eq hA hArs hAal)
+  refine ⟨g', edge_stepX (B := A) (σ := σinner) he hA hm hpc (writesWithin_of_edgeOkF hok) hok hcv
+    (by decide) hA0 (fresh2_none (by rw [hArs, rs0_eq]; decide))
+    (reAlias_at hArs h76 hAal fun _ h ↦ by cases h) hAbd (fun q hq ↦ ?_)
+    fun hk _ hdf ↦ ⟨(hP.toPA.walk he ht hb0 hk hs hdf).congr e64 eT e64' e65,
+      InnerAt.next hz hc0 hc1 (by omega) e64' h66'⟩,
+    by simp only [sOf, e64'], ?_⟩
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    show (g' 66).toNat < 1489
+    rw [h66', toNat_ofNat_lt (by omega)]
+    omega
+  · simp only [tOf, h66', h66, toNat_ofNat_lt (show 48 * (t' + 1) < 2 ^ 64 by omega),
+      toNat_ofNat_lt (show 48 * t' < 2 ^ 64 by omega)]
+    omega
+
+/-- **The next slot of phase `a`** (`c298` to `c289`, `c466` to `c457`): the inner loop's last
+step's weights zero, so slot `s` is not weighted; `s + 1` below the slots. -/
+theorem slot_next (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
+    (hAal : A.aliases = [reAlias])
+    (hBrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hBal : B.aliases = [reAlias])
+    (hBbd : B.bounds = [alignFact 0 16]) (hBro : ∀ r ∈ entryC.ro, r ∈ B.ro) (h8ro : 8 ∈ B.ro)
+    (h8b : 8 ∉ B.born) (hb9 : (t = 0 ∧ 9 ∈ B.born) ∨ (t = 1 ∧ 9 ∉ B.born ∧ 9 ∈ B.ro))
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hWm : writesWithin S limMu = true)
+    (hok : edgeOkF 18 σslot A B 9 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered σslot [] A B) = true)
+    (hnl : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.var 64) (.lit 1))
+      (.bin .shr .W64 (.var (lenV t)) (.lit 6)))).eval (A.envAt k g st.data) = true)
+    (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
+    (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
+    (hend : endTest.eval (A.envAt k g st.data) = true) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PA c t) g' st' ∧ sOf g' = sOf g + 1 := by
+  have hP := hA.p
+  have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hs := hm.sameOutside_within hA.wf hWm
+  have hk1 := hm.kept_ro hA.wf
+  have h9 : env.base 9 = wBuf g t + BitVec.ofNat 64 (1536 * sOf g) := by
+    rw [Env.base_eq (b := g 65) (n := 1536) (regions9 hArs)]
+    exact hP.base
+  obtain ⟨t', ht', h66, hz, hc0, hc1, hce⟩ :=
+    inner_conds' he hP.sk (by omega) hP.lt rfl rfl h9 hP.inner
+  rw [h0, eq_comm, decide_eq_true_eq] at hc0
+  rw [h1, eq_comm, decide_eq_true_eq] at hc1
+  rw [hend, eq_comm, decide_eq_true_eq] at hce
+  subst hce
+  obtain ⟨hlen, hlt63⟩ := hP.sk.len (t := t) (by omega)
+  have hsl : sOf g < nSlots c t := hP.lt
+  have hn64 : nSlots c t < 2 ^ 64 := by unfold nSlots; omega
+  have hv64 : env.vars 64 = BitVec.ofNat 64 (sOf g) := (toNat_ofNat_eq (g 64)).symm
+  rw [SBool.eval, eq_cond (succ_eval hv64) (shr6_eval (show (Sym.var (lenV t)).eval env = _ from hlen)
+    (by omega)) (by omega) (by omega)] at hnl
+  have hlt : sOf g + 1 < nSlots c t := by
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at hnl
+    unfold nSlots at hsl ⊢
+    omega
+  set g' := gOf σslot env
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
+  have eT : TblG g' g := fun i hi ↦ gOf_off (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+  have h64 : g' 64 = BitVec.ofNat 64 (sOf g + 1) := succ_eval hv64
+  have hsO : sOf g' = sOf g + 1 := by rw [sOf, h64, toNat_ofNat_lt (by omega)]
+  have h65 : g' 65 = wBuf g t + BitVec.ofNat 64 (1536 * (sOf g + 1)) := by
+    show (slotSub (.ptr 9 1576)).eval env = _
+    rw [slot_next_eval h9, add_add_ofNat]
+    congr 2
+  have h76 : g' 76 = gotAddr "realloc" := (gOf_off (by decide)).trans (g76_eq hA hArs hAal)
+  have hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = false :=
+    slotW_of_inner hz hc0 hc1
+  have hsk : ScanK c (preBl g' t) g' st'.data :=
+    (hP.sk.write he hk1 hs (fun _ ↦ limMu_stack he hb0) (agree_muWalk he hb0 hs)
+      (hm.df.trans hP.sk.k.df)).congrPre0 e64 eT
+  have hfr : Fresh2 c.m0 st'.data (Out c) B g' 8 :=
+    fresh_slot he (hA.kept.trans hk1) (regions_pre_of hA hArs hAlab hBrs e64) hBrs hBro h8ro h8b
+      h76 (by omega) hb9 (s := sOf g + 1) (by rw [h65, wBuf_congr e64]) hlt hsk
+  refine ⟨g', edge_stepX (B := B) (σ := σslot) he hA hm hpc (writesWithin_of_edgeOkF hok) hok hcv
+    (by decide) (by rw [hBrs]; rfl) (fun r hr ↦ hfr r (by omega))
+    (reAlias_at (hBrs.trans rfl) h76 hBal fun _ h ↦ by cases h) hBbd (fun q hq ↦ by cases hq)
+    fun hk _ hdf ↦ (hP.toPA.walk he ht hb0 hk hs hdf).next e64 eT hsO h65 hw hlt, hsO⟩
+
+end
+
+/-! ## The phase's tests -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+
+theorem not_eval_false {env : Env} {b : SBool} (h : (SBool.not b).eval env = false) :
+    b.eval env = true := by
+  simpa [SBool.eval] using h
+
+theorem not_eval_true {env : Env} {b : SBool} (h : (SBool.not b).eval env = true) :
+    b.eval env = false := by
+  simpa [SBool.eval] using h
+
+/-- **The test of the table's last slot** (`64 + 1 = len >> 6`). -/
+theorem last_eval (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2) (hs : sOf g < nSlots c t)
+    {env : Env} (hv : env.vars = g) :
+    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 64) (.lit 1))
+      (.bin .shr .W64 (.var (lenV t)) (.lit 6))).eval env = decide (sOf g + 1 = nSlots c t) := by
+  obtain ⟨hlen, hlt63⟩ := hsk.len ht
+  have hv64 : env.vars 64 = BitVec.ofNat 64 (sOf g) := by rw [hv]; exact (toNat_ofNat_eq (g 64)).symm
+  have hn64 : nSlots c t < 2 ^ 64 := by unfold nSlots; omega
+  rw [eq_cond (succ_eval hv64) (shr6_eval (show (Sym.var (lenV t)).eval env = _ by
+    show env.vars _ = _; rw [hv]; exact hlen) (by omega)) (by omega) (by omega)]
+
+/-- **The test of an empty table** (`len >> 6 = 0`). -/
+theorem empty_eval (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2) {env : Env} (hv : env.vars = g) :
+    (SBool.cmp .eq .W64 (.bin .shr .W64 (.var (lenV t)) (.lit 6)) (.lit 0)).eval env =
+      decide (nSlots c t = 0) := by
+  obtain ⟨hlen, hlt63⟩ := hsk.len ht
+  rw [eq_cond (shr6_eval (show (Sym.var (lenV t)).eval env = _ by
+    show env.vars _ = _; rw [hv]; exact hlen) (by omega)) (lit_eval 0) (by omega) (by norm_num)]
+
+/-- **A table with no weighted slot**: scanned up to its last slot, none weighted. -/
+theorem slotsM_nil {t s : Nat} (hnone : ProverAsm.Model.KeccakGkr.slotsUpto (wM c t) s = [])
+    (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) s = false) (hl : s + 1 = nSlots c t) :
+    slotsM c t = [] := by
+  rw [slotsM_eq, ← hl, ProverAsm.Model.KeccakGkr.slotsUpto_succ, hnone, hw]
+  rfl
+
+theorem slotsM_nil0 {t : Nat} (h : nSlots c t = 0) : slotsM c t = [] := by
+  rw [slotsM_eq, h]
+  rfl
+
+theorem groupsM_nil (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = []) : groupsM c = [] := by
+  rw [groupsM_eq, tblGroups, tblGroups, h0, h1, grps_nil, grps_nil]
+  rfl
+
+/-- **`P702` with both tables empty**: no slot, no group. -/
+theorem P702.of_empty (hsk : ScanK c [] g d) (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = [])
+    (h100 : g 100 = 0) (h102 : g 102 = 0) (h104 : g 104 = 0) (h106 : g 106 = 0) : P702 c g d := by
+  have hg := groupsM_nil h0 h1
+  have e0 : tblBl g 0 = [] := by show capBl (g 103) (g 104) 8 = []; rw [h104, capBl_zero]
+  have e1 : tblBl g 1 = [] := by show capBl (g 105) (g 106) 8 = []; rw [h106, capBl_zero]
+  have e2 : grpBl g = [] := by show capBl (g 101) (g 100) 24 = []; rw [h100, capBl_zero]
+  have hbl : blk702 c g = scanBl c g [] := by rw [blk702_eq, e0, e1, e2]; rfl
+  exact ⟨hsk.k, by rw [hbl]; exact hsk.run, hsk.cw, hsk.cwLen, hsk.bw, hsk.bwLen,
+    ⟨by rw [h0]; exact usizesAt_nil, by rw [h0]; exact Nat.zero_le _⟩,
+    ⟨by rw [h1]; exact usizesAt_nil, by rw [h1]; exact Nat.zero_le _⟩,
+    by rw [hg]; exact groupsAt_nil, by rw [h102, hg]; rfl, by rw [hg]; exact Nat.zero_le _⟩
+
+theorem slotSub_add40 {env : Env} (j : Nat) :
+    (slotSub (.bin .add .W64 (.var j) (.lit 40))).eval env = env.vars j := by
+  simp only [slotSub, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.add_sub_cancel]
+
+end
+
+public section
+
+variable [Host] {k : Nat} {c : Call}
+
+/-- **Phase `a`'s inner loop's facts at the cut**: the pair's weights and the loop's end. -/
+theorem PAi.conds (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) :
+    ∃ t' < 32, g 66 = BitVec.ofNat 64 (48 * t') ∧
+      (∀ z < 2 * t', (wM c t).getD (64 * sOf g + z) 0 = 0) ∧
+      (wTest 0).eval (A.envAt k g st.data) =
+        decide ((wM c t).getD (64 * sOf g + 2 * t') 0 = 0) ∧
+      (wTest 1).eval (A.envAt k g st.data) =
+        decide ((wM c t).getD (64 * sOf g + 2 * t' + 1) 0 = 0) ∧
+      endTest.eval (A.envAt k g st.data) = decide (t' = 31) := by
+  have hP := hA.p
+  refine inner_conds' he hP.sk (by omega) hP.lt rfl rfl ?_ hP.inner
+  rw [Env.base_eq (b := g 65) (n := 1536) (regions9 hArs)]
+  exact hP.base
+
+/-- **A weight of the pair nonzero**: slot `s` weighted. -/
+theorem PAi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) {o : Nat} (ho : o < 2)
+    (h : (wTest o).eval (A.envAt k g st.data) = false) :
+    ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = true := by
+  obtain ⟨t', ht', -, -, hc0, hc1, -⟩ := PAi.conds he ht hA hArs
+  rcases (show o = 0 ∨ o = 1 by omega) with rfl | rfl
+  · rw [h, eq_comm, decide_eq_false_iff_not] at hc0
+    exact slotW_of_ne (z := 2 * t') (by omega) (by simpa using hc0)
+  · rw [h, eq_comm, decide_eq_false_iff_not] at hc1
+    exact slotW_of_ne (z := 2 * t' + 1) (by omega) (by simpa [Nat.add_assoc] using hc1)
+
+/-- **The inner loop's last step, both weights zero**: slot `s` not weighted. -/
+theorem PAi.zero (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
+    (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
+    (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
+    (hend : endTest.eval (A.envAt k g st.data) = true) :
+    ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = false := by
+  obtain ⟨t', ht', -, hz, hc0, hc1, hce⟩ := PAi.conds he ht hA hArs
+  rw [h0, eq_comm, decide_eq_true_eq] at hc0
+  rw [h1, eq_comm, decide_eq_true_eq] at hc1
+  rw [hend, eq_comm, decide_eq_true_eq] at hce
+  subst hce
+  exact slotW_of_inner hz hc0 hc1
+
+end
+
 end ProverX64V3Clmul.KeccakGkr.Prove

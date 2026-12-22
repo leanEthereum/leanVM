@@ -70,7 +70,8 @@ theorem w298_ok : w298s.S0.reg .rsp = some (.ptr 0 8) ∧ w298s.S0.reg .rdi = so
     writesWithin w298s.S5 lim0 = true ∧ writesWithin w298s.S5 limMu = true ∧
     w298s.S1.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
     w298s.S1.reg .rdx = some (.ptr 9 1576) ∧
-    w298s.S4.reg .rsi = some (.bin .add .W64 (.var 66) (.lit 48)) := by
+    w298s.S4.reg .rsi = some (.bin .add .W64 (.var 66) (.lit 48)) ∧
+    w298s.S2.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) := by
   heavy_decide
 
 theorem w317_ok : w317s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w317s.S1 limMu = true := by
