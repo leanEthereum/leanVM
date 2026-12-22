@@ -28,7 +28,7 @@ def pmGot : Label := gotLabel "posix_memalign"
 
 /-- The two label regions the buffer's stretch reads: `TOPOLOGY` (region `8`), `posix_memalign`'s
 GOT slot (region `9`). -/
-def topoRs : List (Nat × Nat) := [(125, ProverX64V3Clmul.Runtime.topoBytes), (126, 8)]
+def topoRs : List (Nat × Nat) := [(125, ProverAsm.Runtime.topoBytes), (126, 8)]
 
 /-- `base` with `topoRs`, read-only, without their labels: the edge into the stretch adds the
 regions (`At2.next` inherits only labels), then their labels and the slot's word. -/
