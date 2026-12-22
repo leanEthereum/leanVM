@@ -131,6 +131,7 @@ def c109 : Cut2 where
   dirty := [(0, 0, 48), (4, 0, 296)]
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
+  ret := 168
 
 def rs15 : List (Nat × Nat) := rs13 ++ [(50, 32), (51, 32)]
 
@@ -148,6 +149,7 @@ def c125 : Cut2 where
   dirty := [(0, 0, 48), (4, 0, 296), (13, 0, 32), (14, 0, 32)]
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
+  ret := 168
 
 /-- After the tail's first `memcpy` (168): RDX/152(rsp) the row, 32(rsp) the bottom row, 144(rsp) the top
 tail, R12 `n & !3`. -/
@@ -274,8 +276,12 @@ def c311 : Cut2 where
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
+/-- The panic blocks' labels: `slice_index_fail` (`328`, `335`, `340`, `345`, `350`, `360`) and
+`panic_fmt` (`355`). A walk stops before each, so that its calls all return to the cut's `ret`. -/
+def panics : List Nat := [328, 335, 340, 345, 350, 355, 360]
+
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311]
+def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311] ++ panics
 
 end
 
