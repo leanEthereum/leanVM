@@ -188,7 +188,7 @@ theorem reallocPre :
     bv_omega
   · simp only [List.mem_singleton] at hb
     subst hb
-    exact ⟨mapped0.1, by unfold NoWrap; decide⟩
+    exact ⟨mapped0.1, by unfold NoWrap; decide, by decide⟩
   · have := scratch_lt hp
     simp only
     omega
