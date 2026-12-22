@@ -671,3 +671,10 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
+
+# `vertical::fold`'s task closure (`folds2_0`) against `VFoldSpec` (`ProverAsm/Bus/X64/VFold*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusVFold"
+roots = []
+globs = ["ProverAsm.Bus.X64.VFold.+"]
