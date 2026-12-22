@@ -8,7 +8,7 @@ public import Bridge.ProverAsm.Statement.Runtime
 # The runtime's contracts hold together on the witness host
 
 `contracts_hold`: on `host`, with the witness's runtime `wrt`, the thread block `tlsBase`, every
-stack budget `S`, every `WORKER_ID` cell and every `@DTPOFF` of `SCRATCH`, all seventeen hypotheses of
+stack budget `S`, every `WORKER_ID` cell and every `@DTPOFF` of `SCRATCH`, all eighteen hypotheses of
 `ProverAsm.Runtime.Contracts` hold. `rtPre_inhabited`: the runtime's precondition holds of a
 concrete state (`σ0`, `m0`), so the contracts that take it are not vacuous: the witness's invariant
 is not `False`.
