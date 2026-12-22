@@ -1,7 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Bus.X64
-public import ProverAsm.Model.Gkr.Products.Prove
+public import ProverAsm.Model.Gkr.Vertical.Kernels
 public import ProverAsm.Model.Table.Top
 import Mathlib.Tactic.Ring
 
@@ -16,8 +16,8 @@ make those moves, on the values the contracts' memory holds:
 - `transcriptRun_bind`: a script's run on the transcript, stage by stage.
 - `leavesOk_of`, `proveProducts_spec`: `Leaves` holding the leaves of the trees of `P` (`LeavesOf`) are the
   model's `LeavesOk`, and the model's `proveProducts` on them makes `productsA`'s moves, to the same point and
-  values (the model's `proveProducts_eq`), for every thread count and every vertical kernels that meet their
-  contract.
+  values (the model's `proveProducts_vertical_eq`), for every thread count, with the model's vertical kernels
+  (`Vertical.kernels`).
 - `productsInto_spec`: the model's `products_into` forms the level two above (`mulPairsA` twice).
 - `represents_busFormTerms`, `prove_spec`: a table's summand as monomials (`busFormTerms`) represents the
   model's `Summand.new` of its `BusForm`, and the model's `prove` on the inputs makes `tableSumcheckA`'s moves,
@@ -87,24 +87,27 @@ theorem leavesOk_of {P : Array E} {D : Nat} {l : LeafVecs} (h : LeavesOf P D l) 
     rwa [ProverAsm.Model.Gkr.getD_treeLayers D P 4 hD] at this
 
 /-- **The model's products' prover makes `productsA`'s moves**: on `Leaves` holding the leaves of the trees of
-`P`, the first tree `log2Ceil` deep, the first two roots equal, for every thread count and vertical kernels that
-meet their contract. -/
-theorem proveProducts_spec {V : ProverAsm.Model.Gkr.VerticalKernels} (hV : V.Sound) (threads D : Nat)
+`P`, the first tree `log2Ceil` deep, the first two roots equal, for every thread count, with the model's vertical
+kernels. -/
+theorem proveProducts_spec (threads D : Nat)
     (leaves : Fin 3 → LeafVecs) (P : Fin 3 → Array E) (hD : D = LeanVM.log2Ceil (leaves 0).values.length)
     (hok : ∀ t, LeavesOf (P t) D (leaves t))
     (hroot : ((treeLayers D (P 1)).getD D #[]).getD 0 0 = ((treeLayers D (P 0)).getD D #[]).getD 0 0) :
-    (ProverAsm.Model.Gkr.proveProducts V threads fun t ↦ toLeaves (leaves t)).bind
+    (ProverAsm.Model.Gkr.proveProducts ProverAsm.Model.Gkr.Vertical.kernels threads
+        fun t ↦ toLeaves (leaves t)).bind
         (fun p ↦ .ret (p.point, [p.values 0, p.values 1, p.values 2])) = productsA D P := by
-  refine ProverAsm.Model.Gkr.proveProducts_eq hV threads D _ P ?_ (fun t ↦ leavesOk_of (hok t)) ?_
+  refine ProverAsm.Model.Gkr.Vertical.proveProducts_vertical_eq threads D _ P ?_
+    (fun t ↦ leavesOk_of (hok t)) ?_
   · simp only [toLeaves, List.size_toArray, log2Ceil_eq, hD]
   · rwa [← ProverAsm.Model.Gkr.getD_treeLayers D (P 1) D le_rfl,
       ← ProverAsm.Model.Gkr.getD_treeLayers D (P 0) D le_rfl]
 
-/-- **The model's `products_into` forms the level two above** (`mulPairsA` twice), for vertical kernels that meet
-their contract. -/
-theorem productsInto_spec {V : ProverAsm.Model.Gkr.VerticalKernels} (hV : V.Sound) (c : Array E) :
-    (ProverAsm.Model.Gkr.productsInto V c).toList = (mulPairsA (mulPairsA c)).toList := by
-  rw [ProverAsm.Model.Gkr.productsInto_toList hV]
+/-- **The model's `products_into` forms the level two above** (`mulPairsA` twice), with the model's vertical
+kernels. -/
+theorem productsInto_spec (c : Array E) :
+    (ProverAsm.Model.Gkr.productsInto ProverAsm.Model.Gkr.Vertical.kernels c).toList =
+      (mulPairsA (mulPairsA c)).toList := by
+  rw [ProverAsm.Model.Gkr.productsInto_toList ProverAsm.Model.Gkr.Vertical.kernels_sound]
   apply List.ext_getElem
   · simp [ProverAsm.Model.Gkr.size_mulPairsA, Nat.div_div_eq_div_mul]
   · intro i h1 h2
