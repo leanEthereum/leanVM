@@ -252,16 +252,21 @@ def l1 : Cut2 where
   ro := [2, 3, 4]
   aliases := outAl
 
+/-- `z = 2h ^ h` of a high word `h`, as the code computes it (`vpaddq`, `vpxor`). -/
+def zS (h : Sym) : Sym := .bin .xor .W64 (.bin .add .W64 h h) h
+
+/-- The top nibble of `h` in both dwords of a lane (`vpshufd $238`), as the executor computes it. -/
+def nibS (h : Sym) : Sym :=
+  .bin .or .W64 (.un .trunc .W32 (shr60 h)) (.bin .shl .W64 (.bin .shr .W64 (shr60 h) (.lit 32)) (.lit 32))
+
 /-- Before the second: `d2`'s high word in R14, its nibble (XMM4), `c0, c1` but for `z` (XMM3, 66,
 67), `z` of `d0, d1` (XMM2). -/
 def l2 : Cut2 where
   i := 150
   rs := outRs
   regs := inRegs ++ [(.r11, .var 54), (.r14, .var 61)]
-  vregs := [(.mm0, [.var 50, .var 51]), (.mm1, [.var 60, .var 61]),
-    (.mm2, [.bin .xor .W64 (.var 62) (.bin .add .W64 (.var 62) (.var 62)),
-      .bin .xor .W64 (.var 63) (.bin .add .W64 (.var 63) (.var 63))]),
-    (.mm3, [.var 66, .var 67]), (.mm4, [shr60 (.var 61), shr60 (.var 61)]), (.mm5, tabV)]
+  vregs := [(.mm0, [.var 50, .var 51]), (.mm1, [.var 60, .var 61]), (.mm2, [zS (.var 62), zS (.var 63)]),
+    (.mm3, [.var 66, .var 67]), (.mm4, [nibS (.var 61), nibS (.var 61)]), (.mm5, tabV)]
   words := pushW ++ labW ++ inW
   dirty := [(0, 0, 176), (5, 0, 24)]
   born := [5]
