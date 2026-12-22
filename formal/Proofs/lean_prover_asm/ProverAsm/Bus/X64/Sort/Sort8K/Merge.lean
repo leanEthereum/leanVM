@@ -16,6 +16,8 @@ namespace ProverAsm.Bus.X64.Sort.Sort8K
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
+open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
+open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
 
 set_option Elab.async false
 
@@ -88,6 +90,33 @@ theorem limOk_m {j : Nat} (hj : j ≤ 7) :
   simp only [frW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl <;>
     first | exact .inl ⟨rfl, Nat.le_refl _⟩ | exact .inr ⟨.inl rfl, by dsimp only; omega⟩
+
+theorem LimOk.of_append {iD iC : Nat} {l1 l2 : List (Nat × Nat × Nat)} (h : LimOk iD iC (l1 ++ l2)) :
+    LimOk iD iC l2 := fun q hq => h q (List.mem_append_right _ hq)
+
+/-- A merge step's writes miss the scratch (region 2). -/
+theorem limC_m {j : Nat} (hj : j ≤ 7) : ∀ q ∈ frW ++ [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)],
+    (q.1 = 0 ∧ q.2.2 ≤ 40) ∨ (q.1 = 1 ∧ q.2.2 ≤ 128) ∨ (q.1 = 2 ∧ (128 ≤ q.2.1 ∨ q.2.2 ≤ 0)) := by
+  intro q hq
+  simp only [frW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact .inl ⟨rfl, Nat.le_refl _⟩
+  · exact .inr (.inl ⟨rfl, show 16 * j + 16 ≤ 128 by omega⟩)
+  · exact .inr (.inl ⟨rfl, show 16 * (7 - j) + 16 ≤ 128 by omega⟩)
+
+/-- A merge step's writes miss `dst`'s bytes `[lo, hi)` (region 1) away from elements `j` and `7 - j`. -/
+theorem limD_m {j lo hi : Nat} (h1 : hi ≤ 16 * j ∨ 16 * j + 16 ≤ lo)
+    (h2 : hi ≤ 16 * (7 - j) ∨ 16 * (7 - j) + 16 ≤ lo) :
+    ∀ q ∈ frW ++ [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)],
+      (q.1 = 0 ∧ q.2.2 ≤ 40) ∨ (q.1 = 2 ∧ q.2.2 ≤ 128) ∨ (q.1 = 1 ∧ (hi ≤ q.2.1 ∨ q.2.2 ≤ lo)) := by
+  intro q hq
+  simp only [frW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact .inl ⟨rfl, Nat.le_refl _⟩
+  · exact .inr (.inr ⟨rfl, h1⟩)
+  · exact .inr (.inr ⟨rfl, h2⟩)
+
+theorem not_toNat_add (c : Bool) : (!c).toNat + c.toNat = 1 := by cases c <;> rfl
 
 /-- The merge's facts at `cm j`, in numbers. -/
 structure MAt (lt : Nat × Nat → Nat × Nat → Bool) (xs : List (Nat × Nat)) (j : Nat) (E : Env) (C : BitVec 64) : Prop where
@@ -345,6 +374,240 @@ theorem b2_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0)
       by_cases hc : cmpM M.lt xs 3 3 = true
       · simp only [hc, ↓reduceIte]; exact l3
       · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact r3
+
+
+include M in
+/-- **A step from each end** after the first: from `cm j` to `cm (j + 1)`, writing `dst`'s elements `j` and
+`7 - j`. -/
+theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S) {j : Nat}
+    (hj : j < 3) {σ' : List (Nat × Sym)} {S0 : SState}
+    (hE : Edge W.code W.jt (cuts s) σ' (cm s j) (cm s (j + 1)) 3
+      [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)] S0)
+    (hsig : ∀ [Kraken.Labels] (E : Env), SigM M.lt σ' E)
+    (hcp : UpW M.lt S0 (16 * j) ∧ DownW M.lt S0 (16 * (7 - j)))
+    (hal : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+      AlHyp (cm s j) ((cm s j).toCut.env g d ret) →
+      AlIn (cm s (j + 1)) ((cm s (j + 1)).toCut.env (gOf σ' ((cm s j).toCut.env g d ret)) d' ret'))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 40 NoOut (Wr m0) (cm s j) (PM M.lt rt σ xs m0 j) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (cm s (j + 1)) (PM M.lt rt σ xs m0 (j + 1)) g' st') st := by
+  have hl := lay_of hpre hS
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hl.nums
+  obtain ⟨hR, ma⟩ := m_at M (k := k) (s := s) (by omega) hA.fixed hA.p
+  obtain ⟨⟨hdf, hinv⟩, hscr, -, -, -, -, hdst⟩ := hA.p
+  have h0 : ((cm s j).envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48) := by rw [hR]; rfl
+  have hD : ((cm s j).envAt k g st.data).regions[1]? = some (reg m0 .rsi, 128) := by rw [hR]; rfl
+  have hC : ((cm s j).envAt k g st.data).regions[2]? = some (reg m0 .rdx, 128) := by rw [hR]; rfl
+  have hDC : Apart (reg m0 .rsi) 128 (reg m0 .rdx) 128 := hl.dc
+  have hCD : Apart (reg m0 .rdx) 128 (reg m0 .rsi) 128 := by unfold Apart; omega
+  obtain ⟨ia, ib, ip, iq⟩ := iter_eq (cmpM M.lt xs) (stAt (cmpM M.lt xs) j)
+  have hi := stAt_inv (cmpM M.lt xs) j (by omega)
+  have hi1 := stAt_inv (cmpM M.lt xs) (j + 1) (by omega)
+  have sj : stAt (cmpM M.lt xs) (j + 1) = iter (cmpM M.lt xs) (stAt (cmpM M.lt xs) j) := rfl
+  have hi2 := hi1
+  rw [sj, ia, ib, ip, iq] at hi2
+  have ef := not_toNat_add (cmpM M.lt xs (stAt (cmpM M.lt xs) j).a (stAt (cmpM M.lt xs) j).b)
+  have eb := not_toNat_add (cmpM M.lt xs ((stAt (cmpM M.lt xs) j).p - 1) ((stAt (cmpM M.lt xs) j).q - 1))
+  obtain ⟨g26, g27, g28, g29⟩ := hsig ((cm s j).envAt k g st.data)
+  have p26 : gOf σ' ((cm s j).envAt k g st.data) 26 =
+      reg m0 .rdx + BitVec.ofNat 64 (16 * (stAt (cmpM M.lt xs) (j + 1)).a) := by
+    rw [g26, nL, ma.a, ma.f, addr_add, sj, ia]; congr 2; omega
+  have p27 : gOf σ' ((cm s j).envAt k g st.data) 27 =
+      reg m0 .rdx + BitVec.ofNat 64 (16 * (4 + (stAt (cmpM M.lt xs) (j + 1)).b)) := by
+    rw [g27, nR, ma.b, ma.f, addr_add, sj, ib]; congr 2; omega
+  have p28 : gOf σ' ((cm s j).envAt k g st.data) 28 =
+      reg m0 .rdx + BitVec.ofNat 64 (16 * ((stAt (cmpM M.lt xs) (j + 1)).p - 1)) := by
+    rw [g28, nLR, ma.p, ma.bk, add_sub_ofNat _ (by omega), sj, ip]; congr 2; omega
+  have p29 : gOf σ' ((cm s j).envAt k g st.data) 29 =
+      reg m0 .rdx + BitVec.ofNat 64 (16 * (3 + (stAt (cmpM M.lt xs) (j + 1)).q)) := by
+    rw [g29, nRR, ma.q, ma.bk, add_sub_ofNat _ (by omega), sj, iq]; congr 2; omega
+  have hlen : (run0 M.lt xs ++ run1 M.lt xs).length = 8 := rfl
+  refine edge_go hp hA hE fun st' hm hpc => ⟨_, next_m hpre hS hA h0 hD hC hm hpc hE.2
+    (dA := [(0, 0, 40)]) rfl (limOk_m (by omega)) (hal g st.data st'.data _ _ hA.m.aliases) (fun r h1 h2 => ?_)
+    ⟨⟨(Coarsen.df_leaf hm).trans hdf, inv_leaf (iD := 1) (iC := 2) hpre hS rfl hA.wf hm (ww_of hE.2)
+      (limOk_m (j := j) (by omega)).of_append h0 hD hC hinv⟩, ?_, p26, p27, p28, p29, ?_⟩⟩
+  · rcases (by omega : r = 26 ∨ r = 27 ∨ r = 28 ∨ r = 29) with rfl | rfl | rfl | rfl
+    · exact ⟨_, by omega, p26⟩
+    · exact ⟨_, by omega, p27⟩
+    · exact ⟨_, by omega, p28⟩
+    · exact ⟨_, by omega, p29⟩
+  · exact elems_keep rfl hA.wf hm (ww_of hE.2) hscr fun i hi =>
+      far_in h0 hC hD n4 n7 hCD (lo := 0) (hi := 128) (Nat.le_refl _) (limC_m (by omega)) i (Nat.zero_le _)
+        (by omega)
+  · intro i hij
+    have far : ∀ i', i' < 8 → i' ≠ j → i' ≠ 7 - j → ∀ t < 16,
+        ¬InLim ((cm s j).envAt k g st.data) (frW ++ [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)])
+          (reg m0 .rsi + BitVec.ofNat 64 (16 * i') + BitVec.ofNat 64 t) := fun i' h8 h1 h2 t ht => by
+      rw [addr_add]
+      exact far_in h0 hD hC n3 n6 hDC (lo := 16 * i') (hi := 16 * i' + 16) (by omega)
+        (limD_m (by omega) (by omega)) _ (by omega) (by omega)
+    by_cases hlt : i < j
+    · obtain ⟨d1, d2⟩ := hdst i hlt
+      exact ⟨keep_pair rfl hA.wf hm (ww_of hE.2) d1 (far i (by omega) (by omega) (by omega)),
+        keep_pair rfl hA.wf hm (ww_of hE.2) d2 (far (7 - i) (by omega) (by omega) (by omega))⟩
+    · obtain rfl : i = j := by omega
+      refine ⟨copy_pair hm hcp.1 hD (o := 16 * i) (by omega) ?_, copy_pair hm hcp.2 hD (o := 16 * (7 - i)) (by omega) ?_⟩
+      · show elAt _ (if mF M.lt ((cm s i).envAt k g st.data) then (4, 0) else (3, 0)).1
+          (if mF M.lt ((cm s i).envAt k g st.data) then (4, 0) else (3, 0)).2 = _
+        rw [out_up _ _ (by omega : i < 4), tag_up, ma.f]
+        by_cases hc : cmpM M.lt xs (stAt (cmpM M.lt xs) i).a (stAt (cmpM M.lt xs) i).b = true
+        · simp only [hc, ↓reduceIte]; exact ma.rr
+        · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact ma.rf
+      · show elAt _ (if mB M.lt ((cm s i).envAt k g st.data) then (5, 0) else (6, 0)).1
+          (if mB M.lt ((cm s i).envAt k g st.data) then (5, 0) else (6, 0)).2 = _
+        rw [out_down _ _ (by omega : i < 4), tag_down, ma.bk]
+        by_cases hc : cmpM M.lt xs ((stAt (cmpM M.lt xs) i).p - 1) ((stAt (cmpM M.lt xs) i).q - 1) = true
+        · simp only [hc, ↓reduceIte]; exact ma.rlb
+        · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact ma.rrb
+
+
+/-- Where a run of `sort8_stable` ends: its return with `Sort8Post`, or a stop entry. -/
+def Done (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat)) (Le : Nat × Nat → Nat × Nat → Prop)
+    (m0 : MachineData) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort8Post rt S σ PairAt 16 Le xs m0 st.data) ∨ AtStop st
+
+include M in
+/-- **The last step from each end, the ends' check and the return**: from `cm 3`, `dst` holds `sort8M`; the ends
+meet (`sort8_sorted`), so the panic leaves are refuted. -/
+theorem x_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 40 NoOut (Wr m0) (cm s 3) (PM M.lt rt σ xs m0 3) g st) :
+    Eventually (step1 Host.exe) (Done rt S σ xs M.Le m0) st := by
+  have hl := lay_of hpre hS
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hl.nums
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hR, ma⟩ := m_at M (k := k) (s := s) (by decide : 3 < 4) hA.fixed hA.p
+  obtain ⟨⟨hdf, hinv⟩, -, -, -, -, -, hdst⟩ := hA.p
+  have h0 : ((cm s 3).envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48) := by rw [hR]; rfl
+  have hD : ((cm s 3).envAt k g st.data).regions[1]? = some (reg m0 .rsi, 128) := by rw [hR]; rfl
+  have hC : ((cm s 3).envAt k g st.data).regions[2]? = some (reg m0 .rdx, 128) := by rw [hR]; rfl
+  have hDC : Apart (reg m0 .rsi) 128 (reg m0 .rdx) 128 := hl.dc
+  have hlen : xs.length = 8 := hpre.2.1
+  obtain ⟨hperm, hsort, hmet⟩ := sort8_sorted M.hlt hlen
+  rw [runs_eq] at hmet
+  -- the merge's ends meet
+  have hmetE : MetE M.lt ((cm s 3).envAt k g st.data) := by
+    obtain ⟨ma4, mb4⟩ := hmet
+    obtain ⟨ia, ib, ip, iq⟩ := iter_eq (cmpM M.lt xs) (stAt (cmpM M.lt xs) 3)
+    have s4 : stAt (cmpM M.lt xs) 4 = iter (cmpM M.lt xs) (stAt (cmpM M.lt xs) 3) := rfl
+    rw [s4, ia, ip] at ma4
+    rw [s4, ib, iq] at mb4
+    have hi := stAt_inv (cmpM M.lt xs) 3 (by decide)
+    have ef := not_toNat_add (cmpM M.lt xs (stAt (cmpM M.lt xs) 3).a (stAt (cmpM M.lt xs) 3).b)
+    have eb := not_toNat_add (cmpM M.lt xs ((stAt (cmpM M.lt xs) 3).p - 1) ((stAt (cmpM M.lt xs) 3).q - 1))
+    refine ⟨?_, ?_⟩
+    · rw [nL, nLR, ma.a, ma.f, ma.p, ma.bk, addr_add, sub_add16 _ (by omega)]; congr 2; omega
+    · rw [nR, nRR, ma.b, ma.f, ma.q, ma.bk, addr_add, sub_add16 _ (by omega)]; congr 2; omega
+  obtain ⟨lv, hw, hlast⟩ := M.last
+  refine At2.walk hp hA hw (allOf_of_forall fun lf h => ?_) (allOf_of_forall fun lf h => ?_)
+  · rcases hlast lf h with ⟨hst, -⟩ | ⟨hst, -⟩ <;> rw [hst] <;> trivial
+  rintro st' ⟨hm, hc, hpc⟩
+  rcases hlast lf h with ⟨hst, hex, hup, hdown⟩ | ⟨hst, hpanic⟩
+  swap
+  · exact absurd hmetE (hpanic g st.data _ hA.m.aliases hc)
+  rw [hst] at hpc
+  have hww : writesWithin lf.S (frW ++ [(1, 48, 80)]) = true := by
+    have h := hex
+    simp only [exitOk, Bool.and_eq_true] at h
+    exact h.2
+  obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hex
+  have hlim : LimOk 1 2 ((cm s 3).dirty ++ (frW ++ [(1, 48, 80)])) :=
+    (by decide : LimOk 1 2 ([(0, 0, 40)] ++ (frW ++ [(1, 48, 80)])))
+  have far : ∀ i', i' < 8 → i' ≠ 3 → i' ≠ 4 → ∀ t < 16,
+      ¬InLim ((cm s 3).envAt k g st.data) (frW ++ [(1, 48, 80)])
+        (reg m0 .rsi + BitVec.ofNat 64 (16 * i') + BitVec.ofNat 64 t) := fun i' h8 h1 h2 t ht => by
+    rw [addr_add]
+    refine far_in h0 hD hC n3 n6 hDC (lo := 16 * i') (hi := 16 * i' + 16) (by omega) (fun q hq => ?_) _
+      (by omega) (by omega)
+    simp only [frW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact .inl ⟨rfl, Nat.le_refl _⟩
+    · exact .inr (.inr ⟨rfl, show 16 * i' + 16 ≤ 48 ∨ 80 ≤ 16 * i' by omega⟩)
+  have got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬(InLim ((cm s 3).envAt k g st.data) ((cm s 3).dirty ++
+      (frW ++ [(1, 48, 80)])) (gotAddr l + BitVec.ofNat 64 i) ∨ Wr m0 g (gotAddr l + BitVec.ofNat 64 i) ∨
+      NoOut (gotAddr l + BitVec.ofNat 64 i) ∨ Unm m0 (gotAddr l + BitVec.ofNat 64 i)) := by
+    intro l hl' i hi h
+    obtain ⟨-, -, -, -, -, ⟨hoff, -⟩, -⟩ := id hpre
+    have gD := (hoff (reg m0 .rsi, 8 * 16) (by simp)).2.2 l hl' i hi
+    have gC := (hoff (reg m0 .rdx, 8 * 16) (by simp)).2.2 l hl' i hi
+    have gS := hpre.1.2.2.2.2.2 l hl' i hi
+    rcases h with h | h | h | h
+    · rcases cov (g := g) hl hlim h0 hD hC h with ⟨h1, h2⟩ | h | h
+      · exact gS (frame_ok hpre hS h1 (by omega)).1
+      · exact gD h
+      · exact gC h
+    · rcases h with h | h
+      · exact gD h
+      · exact gC h
+    · exact h
+    · have := (hpre.1.2.2.2.2.1.1 l hl').1.1 i hi
+      unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+  refine .done _ (.inl ⟨e1, e2, sort8M M.lt xs, ⟨e3, inv_leaf (iD := 1) (iC := 2) hpre hS rfl hA.wf hm hww
+    (by decide) h0 hD hC hinv, LiveApart.kept hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)),
+    e4.mono fun a h => ?_, fun a h => .inl h,
+    GotSlots.frame hpre.1.2.2.2.2.1 fun l hl' i hi => e4 _ (got l hl' i hi)⟩, ?_, hperm, hsort,
+    (Coarsen.df_leaf hm).trans hdf⟩)
+  · rcases h with h | h | h | h
+    · rcases cov (g := g) hl hlim h0 hD hC h with ⟨h1, h2⟩ | h | h
+      · refine .inr (.inl ?_)
+        unfold scratch
+        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+        omega
+      · exact .inr (.inr (.inl (.inl h)))
+      · exact .inr (.inr (.inl (.inr h)))
+    · exact .inr (.inr (.inl h))
+    · exact h.elim
+    · exact .inr (.inr (.inr h))
+  · have hl8 : (sort8M M.lt xs).length = 8 := by rw [hperm.length_eq, hlen]
+    refine elems_of fun i hi => ?_
+    rw [hl8] at hi
+    by_cases h3 : i = 3
+    · subst h3
+      refine copy_pair hm hup hD (o := 48) (by decide) ?_
+      show elAt _ (if mF M.lt ((cm s 3).envAt k g st.data) then (4, 0) else (3, 0)).1
+        (if mF M.lt ((cm s 3).envAt k g st.data) then (4, 0) else (3, 0)).2 = _
+      rw [out_up _ _ (by decide : 3 < 4), tag_up, ma.f]
+      by_cases hc : cmpM M.lt xs (stAt (cmpM M.lt xs) 3).a (stAt (cmpM M.lt xs) 3).b = true
+      · simp only [hc, ↓reduceIte]; exact ma.rr
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact ma.rf
+    by_cases h4 : i = 4
+    · subst h4
+      refine copy_pair hm hdown hD (o := 64) (by decide) ?_
+      show elAt _ (if mB M.lt ((cm s 3).envAt k g st.data) then (5, 0) else (6, 0)).1
+        (if mB M.lt ((cm s 3).envAt k g st.data) then (5, 0) else (6, 0)).2 = _
+      rw [show (4 : Nat) = 7 - 3 from rfl, out_down _ _ (by decide : 3 < 4), tag_down, ma.bk]
+      by_cases hc : cmpM M.lt xs ((stAt (cmpM M.lt xs) 3).p - 1) ((stAt (cmpM M.lt xs) 3).q - 1) = true
+      · simp only [hc, ↓reduceIte]; exact ma.rlb
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact ma.rrb
+    by_cases hlo : i < 3
+    · exact keep_pair rfl hA.wf hm hww (hdst i hlo).1 (far i (by omega) h3 h4)
+    · have d2 := (hdst (7 - i) (by omega)).2
+      rw [show 7 - (7 - i) = i by omega] at d2
+      exact keep_pair rfl hA.wf hm hww d2 (far i (by omega) h3 h4)
+
+include M in
+/-- **A `sort8_stable` of the shape meets its contract**, with `40` bytes of stack. -/
+theorem sort8_spec (hp : Placed W.code k) (hl : Kraken.label! W.l = Host.addrOf (k + 0)) (hS : 40 ≤ S) :
+    Sort8Spec W.l rt S PairAt 16 M.Le := by
+  intro σ xs m0 hpre
+  rw [hl, Nat.add_zero]
+  have hL := lay_of hpre hS
+  refine Eventually.bind (e_step M hp hpre hS) fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (ab_step M hp hpre hS (i0 := 0) (o := 0) rfl (by decide) W.wA1 M.sigB0 (X := fun _ => True)
+    (fun _ _ h => ⟨h, trivial⟩) hA fun _ _ => trivial) fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (b1_step M hp hpre hS (fun _ _ h => h.1) hA) fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (ab_step M hp hpre hS (i0 := 4) (o := 64) rfl (by decide) W.wA2 M.sigB4
+    (X := fun d => ElemsAt PairAt 16 d (reg m0 .rdx) (run0 M.lt xs)) (fun _ _ h => h) hA
+    fun d' h => ElemsAt.of_eq pairAt_local hA.p.2 fun i hi => h _ (scr_not_fr hL (by
+      have : (run0 M.lt xs).length = 4 := rfl
+      omega))) fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (b2_step M hp hpre hS (fun _ _ h => h) hA) fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (m_step M hp hpre hS (j := 1) (by decide) W.wM1 M.sigM12 M.copyM12 M.alM12 hA)
+    fun _ ⟨_, hA⟩ => ?_
+  refine Eventually.bind (m_step M hp hpre hS (j := 2) (by decide) W.wM2 M.sigM23 M.copyM23 M.alM23 hA)
+    fun _ ⟨_, hA⟩ => ?_
+  exact x_step M hp hpre hS hA
 
 end
 

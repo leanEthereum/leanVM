@@ -186,6 +186,15 @@ theorem regions_rsM {c : Cut2} {g : Nat → BitVec 64} (hf : Fixed m0 40 g) (hrs
 
 end
 
+theorem scr_not_fr {m0 : MachineData} (hl : Lay m0) {i : Nat} (hi : i < 128) : ¬Fr m0 (reg m0 .rdx + BitVec.ofNat 64 i) := by
+  have := hl.fc
+  have := hl.f40
+  have := hl.c
+  unfold Apart at *
+  rintro ⟨h1, h2⟩
+  rw [add_toNat hl.c hi] at h1 h2
+  omega
+
 /-! ## What a leaf writes -/
 
 /-- The ranges a leaf may write: the frame's 40 bytes (region 0), `dst` (region `iD`), the scratch (`iC`). -/
