@@ -142,7 +142,7 @@ def Wq (a : QuadArgs) : Nat := 4 * a.n + 128
 
 /-- **The measure at a cut of group `g 41`** at position `p`. -/
 def grpM (a : QuadArgs) (g : Nat → BitVec 64) (p : Nat) : Nat :=
-  (a.q - (g 41).toNat) * Wq a + (Wq a - 1 - p)
+  grpMeasure a.q (Wq a) (g 41).toNat p
 
 /-- The measure at a lane's cut `k` (`1` `c306`, `2` `c320` and `c330`, `3` `c405`, `4` `c432`, `5`
 `c229`), lane `g 58` next. -/
@@ -151,19 +151,18 @@ def μLane (k : Nat) (a : QuadArgs) (g : Nat → BitVec 64) : Nat := grpM a g (4
 /-- **On in a group.** -/
 theorem grpM_same {a : QuadArgs} {g g' : Nat → BitVec 64} {p p' : Nat} (h41 : g' 41 = g 41)
     (hp : p < p') (hW : p + 1 < Wq a) : grpM a g' p' < grpM a g p := by
-  unfold grpM at *
+  unfold grpM
   rw [h41]
-  omega
+  exact grpMeasure_same hp hW
 
 /-- **The next group.** -/
 theorem grpM_next {a : QuadArgs} {g g' : Nat → BitVec 64} {i : Nat}
     (h41 : g 41 = BitVec.ofNat 64 i) (h41' : g' 41 = BitVec.ofNat 64 (i + 1)) (hi : i < a.q)
     (hq : a.q < 2 ^ 64) (p p' : Nat) : grpM a g' p' < grpM a g p := by
-  have : 0 < Wq a := by unfold Wq; omega
   unfold grpM
   rw [h41, h41', BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
-    Nat.mod_eq_of_lt (by omega), show a.q - i = a.q - (i + 1) + 1 by omega, Nat.add_one_mul]
-  omega
+    Nat.mod_eq_of_lt (by omega)]
+  exact grpMeasure_next hi (by unfold Wq; omega) p p'
 
 /-- **On to lane `c'`** from lane `c`, cut `k` to cut `k'`. -/
 theorem μLane_lt {a : QuadArgs} {g g' : Nat → BitVec 64} {k k' c c' : Nat} (h41 : g' 41 = g 41)
