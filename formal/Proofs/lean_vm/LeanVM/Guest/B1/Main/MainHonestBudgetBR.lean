@@ -72,8 +72,9 @@ theorem popsKids_of_popsOf : ∀ {cs : List Call} {Ts : List (Tree → Prop)} {p
 
 /-- `main`'s callees' entries at `q`'s, a loop not entered popping `[]`. -/
 def mainKidPopsR (m : MainIn) (q : MainPops) (rd : Reader) : List (List Pop) :=
-  mainKidPops m [] (q.px rd) (q.ps rd) (if m.nxd = 0 then [] else q.p0 rd) (if m.nsd = 0 then [] else q.p1 rd)
-    (if m.nrx = 0 then [] else q.p2 rd) (if m.nrs = 0 then [] else q.p3 rd) (q.pd rd)
+  mainKidPops m [] (q.px rd) (q.ps rd) (q.pp rd) (if m.nxd = 0 then [] else q.p0 rd)
+    (if m.nsd = 0 then [] else q.p1 rd) (if m.npd = 0 then [] else q.pc rd) (if m.nrx = 0 then [] else q.p2 rd)
+    (if m.nrs = 0 then [] else q.p3 rd) (if m.nrp = 0 then [] else q.pr rd) (q.pd rd)
     (if m.nc = 0 then [] else q.p5 rd) (if m.nc = 0 then [] else q.p6 rd) (q.pa rd) []
 
 theorem popOk_true {c : Call} {T : Tree → Prop} {p : List Pop} (hc : c.taken = true)
@@ -103,20 +104,25 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
     PopsOf rd σ (mCalls σ m) ((fun _ => True) :: mTsR m (p.withPops q) rd) (mainKidPopsR m q rd) := by
   have := hb.xd
   have := hb.sd
+  have := hb.pd
   have := hb.rx
   have := hb.rs
+  have := hb.rp
   have := hb.nc
-  have e0 := taken_eq (a := m.nxd) (by omega) hv.g61
-  have e1 := taken_eq (a := m.nsd) (by omega) hv.g64
-  have e2 := taken_eq (a := m.nrx) (by omega) hv.g377
-  have e3 := taken_eq (a := m.nrs) (by omega) hv.g380
-  have e5 := taken_eq (a := m.nc) (by omega) hv.g434
-  have e6 := taken_eq (a := m.nc) (by omega) hv.g106
+  have e0 := taken_eq (a := m.nxd) (by omega) hv.g0
+  have e1 := taken_eq (a := m.nsd) (by omega) hv.g1
+  have ec := taken_eq (a := m.npd) (by omega) hv.g2
+  have e2 := taken_eq (a := m.nrx) (by omega) hv.g3
+  have e3 := taken_eq (a := m.nrs) (by omega) hv.g4
+  have er := taken_eq (a := m.nrp) (by omega) hv.g5
+  have e5 := taken_eq (a := m.nc) (by omega) hv.g6
+  have e6 := taken_eq (a := m.nc) (by omega) hv.g7
   unfold mCalls mTsR mainKidPopsR mainKidPops
   refine ⟨popOk_noWit exponent_tables_noWit, ?_⟩
   refine PopsOf.append (PopsOf.append (PopsOf.append (PopsOf.append ?_ ?_) ?_) ?_) ?_
-  · exact ⟨popOk_true rfl fun _ h => h.2, popOk_true rfl fun _ h => h.2, popOk_loop e0 fun _ h => h, popOk_loop e1 fun _ h => h,
-      popOk_loop e2 fun _ h => h, popOk_loop e3 fun _ h => h, trivial⟩
+  · exact ⟨popOk_true rfl fun _ h => h.2, popOk_true rfl fun _ h => h.2, popOk_true rfl fun _ h => h.2,
+      popOk_loop e0 fun _ h => h, popOk_loop e1 fun _ h => h, popOk_loop ec fun _ h => h,
+      popOk_loop e2 fun _ h => h, popOk_loop e3 fun _ h => h, popOk_loopS er fun _ h => h.2, trivial⟩
   · split
     · exact ⟨popOk_true rfl fun _ h => h.2, trivial⟩
     · trivial
@@ -144,8 +150,9 @@ theorem main_tree_popsR {m : MainIn} (hb : MainBounds (2 ^ 23) m) {bufs : List �
     (q : MainPops) (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTsR m (p.withPops q) rd) ks)
     (hc : calls (mEvs σ) = mCalls σ m) :
     SameStreams ((Memory.Tree.node fn_idx% «main» σ bufs ks).pops coreProgram rd)
-      (mainOwnPops m [] (q.px rd) (q.ps rd) (if m.nxd = 0 then [] else q.p0 rd) (if m.nsd = 0 then [] else q.p1 rd)
-        (if m.nrx = 0 then [] else q.p2 rd) (if m.nrs = 0 then [] else q.p3 rd) (q.pd rd)
+      (mainOwnPops m [] (q.px rd) (q.ps rd) (q.pp rd) (if m.nxd = 0 then [] else q.p0 rd)
+        (if m.nsd = 0 then [] else q.p1 rd) (if m.npd = 0 then [] else q.pc rd) (if m.nrx = 0 then [] else q.p2 rd)
+        (if m.nrs = 0 then [] else q.p3 rd) (if m.nrp = 0 then [] else q.pr rd) (q.pd rd)
         (if m.nc = 0 then [] else q.p5 rd) (if m.nc = 0 then [] else q.p6 rd) (q.pa rd) []) := by
   have hval' := hval
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := hval'
@@ -156,7 +163,7 @@ theorem main_tree_popsR {m : MainIn} (hb : MainBounds (2 ^ 23) m) {bufs : List �
   rw [hc] at hkv
   have hk := popsKids_of_popsOf hkv hT (main_popsOf hb hv p q)
   rw [Tree.pops_node find_main (walk_main σ), splice_mEvs]
-  exact (spliceS_sameStreams _ hk).trans (SameStreams.of_eq (main_spliceS hb.nd hb.nc hv _ _ _ _ _ _ _ _ _ _ _ _))
+  exact (spliceS_sameStreams _ hk).trans (SameStreams.of_eq (main_spliceS hb.nd hb.nc hv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _))
 
 /-! ## Forgetting the pops -/
 
@@ -181,8 +188,9 @@ theorem mTsR_imp (m : MainIn) (p : MainPreds) (q : MainPops) (rd : Reader) :
   refine .cons (fun _ h => h) ?_
   unfold mTsR mTs
   refine forall₂_append (forall₂_append (forall₂_append (forall₂_append ?_ ?_) ?_) ?_) ?_
-  · exact .cons (fun _ h => h.1) (.cons (fun _ h => h.1) (.cons (fun _ _ => trivial) (.cons (fun _ _ => trivial)
-      (.cons (fun _ _ => trivial) (.cons (fun _ _ => trivial) .nil)))))
+  · exact .cons (fun _ h => h.1) (.cons (fun _ h => h.1) (.cons (fun _ h => h.1) (.cons (fun _ _ => trivial)
+      (.cons (fun _ _ => trivial) (.cons (fun _ _ => trivial) (.cons (fun _ _ => trivial)
+        (.cons (fun _ _ => trivial) (.cons (fun _ h => h.1) .nil))))))))
   · split
     · exact .cons (fun _ h => h.1) .nil
     · exact .nil
@@ -199,7 +207,7 @@ end LeanVM.Guest.B1.Main
 # `main` on an honest run, within its words, with its callees' pops
 
 `mainPredsHP … q`: `mainPredsH`'s predicates within their bounds (`withTotal`), the trees popping `q`'s entries.
-`MainPopsS q`: route S, each of `main_loop0`, `main_loop1` popping `q`'s entries on every valid tree of it. `MainGoalsRR q`: route R, the claim lists' digests, `main_loop3`, `main_loop4`, `da_verify`, the children's two loops and `aggregate_claims` complete within their bounds by trees of `mainPredsHP` (`CompleteAtDTBR`). `main_honest_budgetBRE` (`MainHonestE`) proves `main` complete from them, the callees' trees satisfying `mainPredsHP` on each memory.
+`MainPopsS q`: route S, each of `main_loop0`, `main_loop1`, `main_loop2` popping `q`'s entries on every valid tree of it. `MainGoalsRR q`: route R, the claim lists' digests, `main_loop3`, `main_loop4`, `main_loop5`, `da_verify`, the children's two loops and `aggregate_claims` complete within their bounds by trees of `mainPredsHP` (`CompleteAtDTBR`). `main_honest_budgetBRE` (`MainHonestE`) proves `main` complete from them, the callees' trees satisfying `mainPredsHP` on each memory.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -211,9 +219,9 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 @[expose] public section
 
 /-- **`main`'s callees' predicates for the budget, with their pops.** -/
-def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (iv : Digest256)
+def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (Pws Pvs : ℕ → Tree → Prop) (iv : Digest256)
     (s : NodeStatement) (w : NodeWitness) (q : MainPops) : MainPredsR :=
-  ((mainPredsH iv s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
+  ((mainPredsH iv s w (hDvNH w) Pws Pvs).withTotal fs (mainBsH fs SB SK Bw Bv s w)).withPops q
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
@@ -230,7 +238,20 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : FnId → ℕ} {cer
     let ⟨t, ht, hT⟩ := hr rd hl hm
     ⟨t, ht, hT, hp rd hl (memL_append.mp hm).2 t rets ht.1 ht.2.1 hT⟩⟩
 
-/-- **Route S**: every valid tree of `main_loop0`, `main_loop1` at `main`'s arguments, on a memory holding `main`'s words, pops `q`'s entries. -/
+/-- **A tree predicate refined on the trees the completeness gives**: valid trees of `f` on the memories the callee
+serves, within the bound. -/
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoValid {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
+    {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ} {T T' : Reader → Tree → Prop}
+    (h : CompleteAtDTBR fs cert k f Lin args Out T B)
+    (hT : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.name = f → t.Valid coreProgram rd args rets →
+      t.total fs ≤ B → T rd t → T' rd t) :
+    CompleteAtDTBR fs cert k f Lin args Out T' B := fun fp =>
+  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm =>
+    let ⟨t, ⟨hn', hv, hb, hp, ht, hrest⟩, hT0⟩ := hr rd hl hm
+    ⟨t, ⟨hn', hv, hb, hp, ht, hrest⟩, hT rd hl (memL_append.mp hm).2 t rets hn' hv (ht ▸ hn) hT0⟩⟩
+
+/-- **Route S**: every valid tree of `main_loop0`, `main_loop1`, `main_loop2` at `main`'s arguments, on a memory holding `main`'s words, pops `q`'s entries. -/
 structure MainPopsS (q : MainPops) : Prop where
   l1 : (hm fs fp iv s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop0» → t.Valid coreProgram rd
@@ -240,16 +261,23 @@ structure MainPopsS (q : MainPops) : Prop where
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop1» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets →
       t.pops coreProgram rd = q.p1 rd
+  lp : (hm fs fp iv s w).npd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+    ∀ (t : Tree) rets, t.name = fn_idx% «main_loop2» → t.Valid coreProgram rd
+      [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc] rets →
+      t.pops coreProgram rd = q.pc rd
 
-/-- **Route R**: the claim lists' digests, `main_loop3`, `main_loop4`, `da_verify`, the children's two loops and
-`aggregate_claims` within their bounds by trees of `p`'s predicates (`MainGoalsTBR`'s fields). -/
+/-- **Route R**: the claim lists' digests, `main_loop3`, `main_loop4`, `main_loop5`, `da_verify`, the children's two
+loops and `aggregate_claims` within their bounds by trees of `p`'s predicates (`MainGoalsTBR`'s fields). -/
 structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
-  clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+  clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest__L5» (hLmain fs fp iv s w)
     [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
     (Returns (digestCells (hm fs fp iv s w).xd)) p.Px b.Bx
-  cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+  cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest__L5» (hLmain fs fp iv s w)
     [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
     (Returns (digestCells (hm fs fp iv s w).sd)) p.Ps b.Bs
+  clp : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest__L3» (hLmain fs fp iv s w)
+    [(hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc]
+    (Returns (digestCells (hm fs fp iv s w).pd)) p.Pp b.Bp
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
@@ -258,11 +286,13 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
       (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
+  lr : (hm fs fp iv s w).nrp ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).lpArgs 1) (Returns []) p.Pr b.Br
   dv : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).tabsW]
