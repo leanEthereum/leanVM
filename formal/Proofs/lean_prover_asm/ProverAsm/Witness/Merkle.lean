@@ -81,7 +81,8 @@ theorem toNat_slot {i : Nat} (hi : i < 12) : (BitVec.ofNat 64 (0x2000 + 8 * i)).
 
 /-- **The runtime's GOT slots**: each its own 8 bytes, holding its function's address. -/
 theorem gotSlotsN : GotSlots ⟨fun _ ↦ False, []⟩ dmN := by
-  refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp at hb⟩
+  refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp at hb,
+    gotPairwise_of (base := 0x2000) fun l hl ↦ toNat_slot (List.idxOf_lt_length_of_mem hl)⟩
   · obtain ⟨i, hi, he⟩ := gotAddrN hl
     have hv : (Labels.label l).toBitVec.toNat = 0x1800 := by
       have hne : l ≠ ProverAsm.Statement.Keccak.rcLabel := fun h ↦ by subst h; revert hl; decide

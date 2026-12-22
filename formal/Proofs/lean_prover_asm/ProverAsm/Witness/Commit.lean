@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import XmssAsm.Witness.Mem
 public import NativeRustc.Bytes
 public import NativeProver.Transcript.Bytes
+public import ProverAsm.Runtime.Bytes
 
 /-!
 # The commitment's preconditions hold together
@@ -163,10 +164,10 @@ def commitLabelTab : List (Label × Int64) :=
     (ProverAsm.Statement.Keccak.rcLabel, 0x82800)]
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the rest
-at `0`. -/
+at `0`; the GOT slot of the `j`-th of `runtimeSyms` at `8 j`. -/
 instance labels : Labels where
   label l := (commitLabelTab.lookup l).getD 0
-  gotSlot _ := 0
+  gotSlot l := Int64.ofNat (8 * runtimeSyms.idxOf l)
 
 /-- Each table's region in the memory (`ents`). -/
 def tabIdx (l : Label) : Nat :=
@@ -298,8 +299,8 @@ def ents : List Ent := [
   -- `twiddle`'s tables.
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
-  -- `GLOBAL_PANIC_COUNT`: no thread has panicked.
-  (0, 8, w 0),
+  -- `GLOBAL_PANIC_COUNT`: no thread has panicked; the runtime's 12 GOT slots, each holding `0`.
+  (0, 96, z 96),
   -- `standard`'s tables, `F64::inv`'s, `run_layers`' closures' and the zero word `transform` takes.
   (0x80060, 32, w 1 ++ w 2 ++ w 4 ++ w 8), (0x80080, 32, w 16 ++ w 32 ++ w 64 ++ w 128),
   (0x800A0, 32, w 256 ++ w 512 ++ w 1024 ++ w 2048), (0x800C0, 32, w 4096 ++ w 8192 ++ w 16384 ++ w 32768),
@@ -345,7 +346,7 @@ def lay : List (BitVec 64 × Nat) := [
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 8), (0x60000, 240), (off 0x60000 240, 8), (off 0x60000 248, 8), (off 0x60000 256, 8),
   (0x62000, 8), (0x63000, 56),
-  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 8),
+  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 96),
   (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
   (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 32), (0x80200, 8),
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
@@ -387,30 +388,55 @@ theorem word0 (i : Nat) (hi : i < ents.length) (n : Nat) (hn : n ≤ ents[i].2.2
 
 theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
 
-/-- With every runtime GOT slot at `g`, the `n` bytes from `a`, not wrapping around and apart from
-the slot's 8 bytes, hold none of them. -/
-theorem gotApart_at [Labels] {g : BitVec 64} (hg : ∀ l ∈ runtimeSyms, gotAddr l = g) {a : BitVec 64} {n : Nat}
-    (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g.toNat + 8 ≤ 2 ^ 64) (h : g.toNat + 8 ≤ a.toNat ∨ a.toNat + n ≤ g.toNat) :
-    GotApart a n := by
+/-- The slot of the `j`-th of `runtimeSyms` at `g + 8 j` is the number `g + 8 j`. -/
+theorem toNat_gotAddr [Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+    (hgn : g + 96 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
+    (gotAddr l).toNat = g + 8 * runtimeSyms.idxOf l := by
+  have := runtimeSyms_idxOf_lt l hl
+  rw [hg l hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+
+/-- With the runtime's GOT slots the 12 words from `g`, the `n` bytes from `a`, not wrapping around
+and apart from the 96 bytes, hold none of them. -/
+theorem gotApart_at [Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+    {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 96 ≤ 2 ^ 64)
+    (h : g + 96 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
   intro l hl i hi hr
-  rw [hg l hl] at hr
-  simp only [InRange] at hr
-  bv_omega
+  have := runtimeSyms_idxOf_lt l hl
+  have hgl := toNat_gotAddr hg hgn hl
+  simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
+  omega
 
-/-- With every runtime GOT slot at `g` holding `v`, every runtime symbol's label: the slots of a
-runtime that owns nothing, its live blocks apart from them. -/
-theorem gotSlots_at [Labels] {σ : RtState} {d : DataMem} {g : BitVec 64} {v : Nat}
-    (hg : ∀ l ∈ runtimeSyms, gotAddr l = g) (hv : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = v)
-    (hw : WordAt d g 8 v) (hgn : g.toNat + 8 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
-    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g.toNat + 8 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g.toNat)) :
-    GotSlots σ d :=
-  ⟨fun l hl' ↦ ⟨by rw [hg l hl', hv l hl']; exact hw, by rw [NoWrap, hg l hl']; exact hgn, fun _ _ ↦ ho _⟩,
-    fun b hb ↦ gotApart_at hg (hl b hb).1 hgn (hl b hb).2⟩
+/-- The 12 words from `g` of a region at `g` whose bytes give `v` in each word. -/
+theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (BitVec.ofNat 64 g) bs)
+    (hl : 96 ≤ bs.length) (hv : ∀ j < 12, ((List.range 8).map fun i ↦ (bs.getD (8 * j + i) 0).toNat * 256 ^ i).sum = v) :
+    ∀ j < 12, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v := by
+  intro j hj
+  rw [BitVec.ofNat_add]
+  exact ⟨mapped_at h (8 * j) 8 (by omega), (wordOf_at h (8 * j) 8 (by omega)).trans (hv j hj)⟩
 
-/-- The runtime's GOT slots, all at `0` (the labels' `gotSlot`), hold `0`, every runtime symbol's label. -/
+/-- With the runtime's GOT slots the 12 words from `g`, each holding `v`, every runtime symbol's
+label: the slots of a runtime that owns nothing, its live blocks apart from them. -/
+theorem gotSlots_at [Labels] {σ : RtState} {d : DataMem} {g v : Nat}
+    (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+    (hv : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = v)
+    (hw : ∀ j < 12, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 96 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
+    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g + 96 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g)) :
+    GotSlots σ d := by
+  refine ⟨fun l hl' ↦ ⟨?_, ?_, fun _ _ ↦ ho _⟩, fun b hb ↦ gotApart_at hg (hl b hb).1 hgn (hl b hb).2,
+    gotPairwise_of (base := g) fun l hl' ↦ toNat_gotAddr hg hgn hl'⟩
+  · rw [hg l hl', hv l hl']; exact hw _ (runtimeSyms_idxOf_lt l hl')
+  · have := runtimeSyms_idxOf_lt l hl'
+    rw [NoWrap, toNat_gotAddr hg hgn hl']; omega
+
+/-- The slot of the `j`-th of `runtimeSyms` is at `8 j`. -/
+theorem gotAddr_dm : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
+  fun l _ ↦ by rw [Nat.zero_add]; rfl
+
+/-- The runtime's GOT slots, the 12 words from `0` (the labels' `gotSlot`), hold `0`, every runtime
+symbol's label. -/
 theorem gotSlots_dm : GotSlots σ dm :=
-  gotSlots_at (g := 0) (v := 0) (fun _ _ ↦ rfl) (by decide)
-    ⟨mapped_of (hold 69 (by decide)) 8 (by decide), (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩
+  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
+    (gotWords_of (hold 69 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 96)) (by decide) (by decide))
     (by decide) (fun _ h ↦ h) (by decide)
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : StackOk m 0) : RtPre rt 0 σ m :=
@@ -434,10 +460,10 @@ abbrev OffStackD (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
 theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, OffStackD m S r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 8 ≤ r.1.toNat) :
+    (h3 : ∀ r ∈ rs, 96 ≤ r.1.toNat) :
     Regions σ m S rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0) (fun _ _ ↦ rfl) (h1 r hr).1 (by decide)
-    (Or.inl (Nat.le_trans (by decide) (h3 r hr)))⟩, h2⟩
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at gotAddr_dm (h1 r hr).1 (by decide)
+    (Or.inl (h3 r hr))⟩, h2⟩
 
 theorem regionsApart_of (rs rs' : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, ∀ r' ∈ rs', r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
