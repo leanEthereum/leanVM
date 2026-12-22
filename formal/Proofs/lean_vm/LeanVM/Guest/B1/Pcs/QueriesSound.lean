@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.QueriesT
 public import LeanVM.Guest.B1.Pcs.PathSpec
+public import LeanVM.Guest.B1.Pcs.Leaf
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
@@ -97,6 +98,14 @@ def LeafSound : Prop :=
           LoadHolds rd query qFold
             (foldRow (lanesOf (levelBase i) (leafRow i (V (leafFn i) [eqw, query] [leaf])))
               alphas)
+
+/-- **The leaves' statement holds**: `pcs_leaf_call`, the leaf's row named off its call's frame. -/
+theorem leafSound : LeafSound := by
+  intro i κ L hκ rd hrd C V hU hle eqw query leaf hc
+  obtain ⟨_, _, _, ha, hr, h, -⟩ := pcs_leaf_call hU i hc
+  cases ha
+  cases hr
+  exact h
 
 /-! ## The statement -/
 
