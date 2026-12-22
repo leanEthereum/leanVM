@@ -30,7 +30,7 @@ not race and commute (`mle_confined`, `mle_raceFree`).
 
 The job's invariant (`MleInv`) is the environment's words, the slots and the tables mapped, the
 slots not wrapping around and apart from the tables, and the trampoline's 16-byte constant
-`.LCPI721_0`; the job's bytes (`MleJ`) are those. The invariant reads no byte that a claim writes
+`.LCPI756_0`; the job's bytes (`MleJ`) are those. The invariant reads no byte that a claim writes
 (`mle_invFrame`).
 
 `mle_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one hypothesis
@@ -61,7 +61,7 @@ def mleCallOnce : Label :=
 def mleEval : Label := "_RNCNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par0B5_"
 
 /-- The row evaluation's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
-def mleConst : Label := ".LCPI721_0"
+def mleConst : Label := ".LCPI756_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def MleVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=

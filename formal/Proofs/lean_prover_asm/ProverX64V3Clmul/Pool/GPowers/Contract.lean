@@ -11,9 +11,9 @@ seed's loop (`L12`, `b8` to `b13`, `pdep` and `vpclmulqdq`). Until the vector ex
 trampoline's proof takes their behaviour as two hypotheses, each a statement about the machine
 from a placed address:
 
-- `VmovSpec k`: from `b1`'s `vmovq %rax, %xmm0` with `27` in RAX and the constant `.LCPI731_0`
+- `VmovSpec k`: from `b1`'s `vmovq %rax, %xmm0` with `27` in RAX and the constant `.LCPI766_0`
   (16-aligned, its 16 bytes `gPowersConstWord`) in memory, the two moves end past
-  `vmovdqa .LCPI731_0(%rip), %xmm1` with the constants in XMM0 and XMM1 (`Consts`), the general
+  `vmovdqa .LCPI766_0(%rip), %xmm1` with the constants in XMM0 and XMM1 (`Consts`), the general
   registers, memory and the direction flag unchanged;
 - `SeedSpec k`: from `L12` with the constants, `pdep`'s mask in R9 and an exponent `x > 0` in R10,
   the seed's loop ends at `L16` with `g^x`'s word `gWord x` in RAX, memory, the constants, the
@@ -28,7 +28,7 @@ open ProverAsm.Runtime (WordAt addrOf gPowersConst gPowersConstWord)
 @[expose] public section
 
 /-- The seed's constants: `27` in XMM0 (the reduction polynomial's low terms) and the 16 bytes of
-`.LCPI731_0` in XMM1 (the products of `27` by `0` to `15`, the table of `vpshufb`). -/
+`.LCPI766_0` in XMM1 (the products of `27` by `0` to `15`, the table of `vpshufb`). -/
 def Consts (z : RegZmms) : Prop :=
   z.get (.xmm .mm0) = 27#128 ∧ z.get (.xmm .mm1) = BitVec.ofNat 128 gPowersConstWord
 

@@ -27,7 +27,7 @@ it reads `high` and `low`, which no claim writes, so concurrent claims do not ra
 (`fill_confined`, `fill_raceFree`).
 
 The job's invariant (`FillInv`) is the environment's fifteen words, the three tables mapped, apart
-and not wrapping around, and the trampoline's 32-byte constant `.LCPI724_0`; the job's bytes
+and not wrapping around, and the trampoline's 32-byte constant `.LCPI759_0`; the job's bytes
 (`FillJ`) are those words, the tables and the constant. The invariant reads no byte that a claim
 writes (`fill_invFrame`).
 
@@ -55,7 +55,7 @@ def fillCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB9_10chunks_mutB18_NCNvNtB29_11multilinear13fill_eq_tables_0E0E0E0INtNtNtB1f_3ops8function6FnOnceTjjEE9call_once6vtableB29_"
 
 /-- The trampoline's 32-byte constant (`.rodata.cst32`), which it reads by `vmovdqa`. -/
-def fillConst : Label := ".LCPI724_0"
+def fillConst : Label := ".LCPI759_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def FillVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
