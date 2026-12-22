@@ -325,14 +325,14 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
     simp only [decide_eq_false_iff_not] at h2
     omega
 
-/-- **A division `24 / depth`** at a cut `A` (directive `A.i`, `divb %r14b`, R14 `depth`), RAX
+/-- **A division `24 / depth`** at a cut `A` (directive `A.i`, `divb r`, `r` holding `depth`), RAX
 `24`, to the cut `B` whose RAX is the quotient's ghost `j`. -/
-theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
-    (hp : Placed code k) (he : Entry c) (hcode : WitnessProve.code[A.i]? = some (divbDir .r14))
+theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {r : Reg64}
+    (hp : Placed code k) (he : Entry c) (hcode : WitnessProve.code[A.i]? = some (divbDir r))
     (hBi : B.i = A.i + 1)
     (hB0 : B.rs[0]? = some (17, 2016)) (hlen : B.rs.length ≤ 8)
     (hal : B.aliases = []) (hbd : B.bounds = [alignFact 0 16])
-    (hr14 : A.S.reg .r14 = some (.var 30))
+    (hr14 : A.S.reg r = some (.var 30))
     (hok : edgeOkF 18 [] A B 8 (afterDivb A.S j) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
@@ -348,15 +348,15 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
   simp only at hpc
   subst hpc
   have hk := infix_one hp.1 hcode
-  have h14 : d.regs.get64 .r14 = BitVec.ofNat 64 c.w.shape.depth := by
-    rw [hm.regs .r14 _ hr14]; exact h30
-  have hlow : (d.regs.get (.low .r14 .W8)).toNat = c.w.shape.depth := by
+  have h14 : d.regs.get64 r = BitVec.ofNat 64 c.w.shape.depth := by
+    rw [hm.regs r _ hr14]; exact h30
+  have hlow : (d.regs.get (.low r .W8)).toNat = c.w.shape.depth := by
     rw [get_low, h14]
     simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
   have hax : (d.regs.get (.low .rax .W16)).toNat = 24 := by
     rw [get_low, hrax]; rfl
-  have hb : d.regs.get (.low .r14 .W8) ≠ 0 := fun h ↦ by
+  have hb : d.regs.get (.low r .W8) ≠ 0 := fun h ↦ by
     rw [h] at hlow; simp at hlow; omega
   refine Eventually.bind (step_divb hk hm hb (by
     rw [hax, hlow]; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide))) fun s hs ↦ ?_

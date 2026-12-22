@@ -80,6 +80,8 @@ theorem w170_ok : writesWithin w170.S0 lim0 = true ∧ w170.S1.reg .rsp = some (
     w170.S2.reg .rsp = some (.ptr 0 16) ∧ w170.S3.reg .rsp = some (.ptr 0 8) ∧
     w170.S3.reg .rdi = some (.lit 384) ∧ writesWithin w170.S3 lim0 = true := by
   heavy_decide
+/-- `w170`'s leaf at the division: AL `24`, zero-extended. -/
+theorem w170_z : isZ24 (regOf w170.S0 .rax) = true := by heavy_decide
 /-- `w182`'s leaves: the two stops, the `mu` table's `malloc`. -/
 theorem w182_ok : w182.S0.reg .rsp = some (.ptr 0 16) ∧ w182.S1.reg .rsp = some (.ptr 0 16) ∧
     w182.S2.reg .rsp = some (.ptr 0 8) ∧ w182.S2.reg .rdi = some (.lit 384) ∧
