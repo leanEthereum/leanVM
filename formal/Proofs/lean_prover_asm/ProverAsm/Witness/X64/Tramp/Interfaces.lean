@@ -233,6 +233,9 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
       ¬ InRange (BitVec.ofNat 64 pad) (8 * padLen) p) ∧
     GotAt m (padStack S) [(BitVec.ofNat 64 col, 8 * (slots * n)), (BitVec.ofNat 64 pad, 8 * padLen),
       (f, frameBytes)] ["memcpy"] ∧
+    NoWrap (BitVec.ofNat 64 c + 40#64) 16 ∧ NoWrap (BitVec.ofNat 64 pd) 16 ∧
+    NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 f frameBytes ∧
+    Apart (BitVec.ofNat 64 pd) 16 f frameBytes ∧ Apart (BitVec.ofNat 64 cp) 24 f frameBytes ∧
     m.df = false
 
 /-- **After the task** (directive `34`, `.LBB213_3`): word `512·s + i` of the padding lanes is
