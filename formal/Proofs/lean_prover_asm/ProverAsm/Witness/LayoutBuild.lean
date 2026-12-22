@@ -312,7 +312,11 @@ def baseEnts : List Ent := [
   -- `g_pow`'s `TABLES`, not built (its `Once` state `3`); its initializer's vtable's `call_mut` slot.
   (0x7000, 56, z 48 ++ [3, 0, 0, 0] ++ z 4), (0x93000 + 32#64, 8, z 8),
   -- The layout's placements: two blocks of `2^3` words at `0` and `8`, then `208` times `None`.
-  (pl, 5040, plWs.flatMap w)]
+  (pl, 5040, plWs.flatMap w),
+  -- The jobs' and the fills' vtables before their call slots, `TABLES`' initializer's before its `call_mut` slot.
+  (0x90000, 40, z 40), (0x90040, 40, z 40), (0x90080, 40, z 40), (0x900C0, 40, z 40), (0x90100, 40, z 40),
+  (0x92000, 40, z 40), (0x92040, 40, z 40), (0x92080, 40, z 40), (0x920C0, 40, z 40), (0x92100, 40, z 40),
+  (0x93000, 32, z 32)]
 
 /-- The tables' vtables, each `56` zero bytes: every slot holds `0`, every function's label. -/
 def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56, z 56)
@@ -493,20 +497,42 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
 
-/-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, the round constants, `g_powers`' constant,
-`GLOBAL_PANIC_COUNT`. -/
+/-- Each read-only region but the tables does not wrap and each of its bytes is in a region of the memory. -/
+theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)],
+    r.1.toNat + r.2 ≤ 2 ^ 64 ∧ ∀ i < r.2,
+      entsB.any (fun e ↦ decide (e.1.toNat ≤ r.1.toNat + i ∧ r.1.toNat + i < e.1.toNat + e.2.2.length)) = true := by
+  heavy_decide
+
+/-- A region whose every byte is in a region of the memory is data memory. -/
+theorem mapped_in {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
+    (h : ∀ i < n,
+      entsB.any (fun e ↦ decide (e.1.toNat ≤ a.toNat + i ∧ a.toNat + i < e.1.toNat + e.2.2.length)) = true) :
+    Mapped dmB a n := by
+  intro i hi
+  obtain ⟨e, he, hb⟩ := List.any_eq_true.mp (h i hi)
+  rw [decide_eq_true_eq] at hb
+  have hq : a + BitVec.ofNat 64 i = e.1 + BitVec.ofNat 64 (a.toNat + i - e.1.toNat) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_off rfl i (by omega), BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega : a.toNat + i - e.1.toNat < 2 ^ 64), Nat.add_sub_cancel' hb.1,
+      Nat.mod_eq_of_lt (by omega)]
+  rw [hq, holdIn he _ (by omega)]
+  rfl
+
+/-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, and the vtables, the `tls_index`, the round
+constants, `g_powers`' constant, `GLOBAL_PANIC_COUNT` and `TABLES` each within a region of the memory. -/
 theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
   intro r hr
   rcases List.mem_append.mp hr with h | h
-  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-    rw [(tab_ok i hi).1]
-    exact mapped_of (tabHold i hi) _ (le_refl _)
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl
-  · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
-  · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
-  · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      rw [(tab_ok i hi).1]
+      exact mapped_of (tabHold i hi) _ (le_refl _)
+    exact mapped_in (roTail_in r (List.mem_append_left _ h)).1 (roTail_in r (List.mem_append_left _ h)).2
+  exact mapped_in (roTail_in r (List.mem_append_right _ h)).1 (roTail_in r (List.mem_append_right _ h)).2
 
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by

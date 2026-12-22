@@ -136,7 +136,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 
 /-- **A byte `PoolReady` reads that was data memory at the start** is none of the runtime's then, not on the
 callees' stack and not the frame's. -/
-theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {q : BitVec 64}
+theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {q : BitVec 64}
     (hq : KeptBytes pool wp T cell sc tlsIndex m0.dmem q) :
     ¬ σs.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q := by
   have hF := h.frame
@@ -170,7 +171,8 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
 
 /-- **A step keeps `PoolReady`'s bytes** when it writes only the runtime's memory (at a state owning only what the
 start's owned or what was not data memory then), unmapped bytes, the callees' stack or the frame. -/
-theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) {σ : RtState}
+theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {σ : RtState}
     (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q) {d1 d2 : MachineData}
     (hK : ReadyKept pool wp T cell sc tlsIndex m0 d1) (hk : Kept m0.dmem d1.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d1.dmem d2.dmem W)
@@ -178,7 +180,7 @@ theorem readyKept_step (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff 
     ReadyKept pool wp T cell sc tlsIndex m0 d2 := by
   intro q hq hsm
   rw [hs q fun hw => ?_, hK q hq hsm]
-  obtain ⟨hno, hret, hfr⟩ := ready_off h hq
+  obtain ⟨hno, hret, hfr⟩ := ready_off h hS hq
   rcases hW q hw with ho | hn | hr | hf
   · rcases hσ q ho with ho | hu
     · exact hno ho
@@ -224,7 +226,7 @@ theorem RunB.call (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     RunB rt σs T pool wp cell sc tlsIndex m0 σ' d2 :=
   ⟨hr.1.post hk hpost (fun q hq => (hpost.2.2.2.2.1 q hq).elim .inl fun h => h.elim .inr False.elim) hkl,
     fun b hb => hkl b (hr.2.1 b hb),
-    readyKept_step h hr.1.2.2.2.1 hr.2.2 hk hpost.2.2.2.1 fun q hw => hw.elim .inl fun hw => hw.elim
+    readyKept_step h (by omega) hr.1.2.2.2.1 hr.2.2 hk hpost.2.2.2.1 fun _ hw => hw.elim .inl fun hw => hw.elim
       (fun hs => .inr (.inr (.inl (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs)))))
       fun hw => hw.elim False.elim fun hn => .inr (.inl hn)⟩
 
@@ -243,7 +245,7 @@ theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     (hw : writesWithin S' lim = true) : RunB rt σs T pool wp cell sc tlsIndex m0 σ st1.data :=
   ⟨RtK.walkB h hS hA hrs hr.1 hm hlim hw, hr.2.1,
-    readyKept_step h hr.1.2.2.2.1 hr.2.2 hA.kept (hm.sameOutside_within hA.wf hw) fun _ hq =>
+    readyKept_step h hS hr.1.2.2.2.1 hr.2.2 hA.kept (hm.sameOutside_within hA.wf hw) fun _ hq =>
       .inr (.inr (.inr (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq)))⟩
 
 end
