@@ -13,7 +13,6 @@ import LeanVM.KernelRfl
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.RefSeed
 meta import LeanVM.Guest.B1.Digest.ClaimChainRef
-meta import LeanVM.Guest.B1.Digest.ListFns
 
 /-!
 # `claim_list_chain`, linked

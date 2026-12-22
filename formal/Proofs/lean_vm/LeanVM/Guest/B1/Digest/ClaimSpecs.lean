@@ -43,6 +43,14 @@ abbrev bigBlocks (nc : ℕ) : ℕ := 16 * (nc * claimBig) / rate
 /-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
 abbrev groupBlocks (nc : ℕ) : ℕ := 16 * (nc * claimGroup) / rate
 
+/-- A big frame's blocks: sixteen for a cell of an entry. -/
+theorem bigBlocks_eq (nc : ℕ) : bigBlocks nc = 16 * nc := by
+  simp only [bigBlocks, claimBig, rate]; omega
+
+/-- A group frame's blocks: two for a cell of an entry. -/
+theorem groupBlocks_eq (nc : ℕ) : groupBlocks nc = 2 * nc := by
+  simp only [groupBlocks, claimGroup, rate]; omega
+
 /-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells of `n` claims at
