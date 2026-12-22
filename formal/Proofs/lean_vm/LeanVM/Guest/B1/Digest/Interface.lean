@@ -31,7 +31,7 @@ family's modules.
 
 | function | meaning |
 | --- | --- |
-| `statement_digest` | Keccak-256 of the eight header cells, two limbs each, and the 24 deferred words, three limbs each (`statementDigest`) |
+| `statement_digest` | Keccak-256 of the ten header cells, two limbs each, and the 24 deferred words, three limbs each (`statementDigest`) |
 | `list_split` | `n = 136 · bigs + 17 · groups + rest`, `bigs < 2^20`, `groups < 8`, `rest < 17` |
 
 **Cells and bytes.** A cell holds sixteen bytes, its limbs `0` and `1` (`Value.Keccak.cellsBytes`),
@@ -71,19 +71,19 @@ abbrev ginvW : E := word 9223372036854775821 0
 coordinates and the value. -/
 abbrev deferStmtCells : ℕ := 24
 
-/-- The bytes `statement_digest` hashes: the header cells (the IV, the two claim lists' digests,
+/-- The bytes `statement_digest` hashes: the header cells (the IV, the three claim lists' digests,
 the DA digest), two limbs each, then the deferred words' bytes (`Node.deferredBytes`, three limbs
 each). -/
 def stmtBytes (hdr defer : List E) : List UInt8 := cellsBytes hdr ++ Node.deferredBytes defer
 
-/-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
-deferred words at `defer`, the header cells' top limbs zero (`KECCAK` cells); the function returns
-the two cells of the Keccak-256 digest of the header cells and the deferred words. -/
+/-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, pd_0, pd_1, da_0, da_1, defer)`**:
+the 24 deferred words at `defer`, the header cells' top limbs zero (`KECCAK` cells); the function
+returns the two cells of the Keccak-256 digest of the header cells and the deferred words. -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
-  | [s0, s1, x0, x1, y0, y1, a0, a1, dp], rets => ∃ cells : List E,
+  | [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp], rets => ∃ cells : List E,
       cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
-      (∀ c ∈ [s0, s1, x0, x1, y0, y1, a0, a1], c.limb 2 = 0) ∧
-      rets = digestCells (keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, a0, a1] cells))
+      (∀ c ∈ [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1], c.limb 2 = 0) ∧
+      rets = digestCells (keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1] cells))
   | _, _ => False
 
 /-- `statement_digest`'s core IR gives its meaning. -/

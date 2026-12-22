@@ -43,18 +43,22 @@ theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
 theorem statementDigest_of_parts {iv : Digest256} {s : NodeStatement}
-    {s0 s1 x0 x1 y0 y1 d0 d1 : E} {defer : List E} (hiv : digestBytes iv = cellsBytes [s0, s1])
+    {s0 s1 x0 x1 y0 y1 p0 p1 d0 d1 : E} {defer : List E}
+    (hiv : digestBytes iv = cellsBytes [s0, s1])
     (hx : digestBytes (claimListDigest LeanXmssClaim.bytes s.claims.xmss) =
       cellsBytes [x0, x1])
     (hs : digestBytes (claimListDigest LeanSphincsClaim.bytes s.claims.sphincs) =
       cellsBytes [y0, y1])
+    (hp : digestBytes (claimListDigest pcsStatementBytes s.claims.pcs) = cellsBytes [p0, p1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.toWords = defer) :
-    statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
+    statementDigest iv s =
+      keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, p0, p1, d0, d1] defer) := by
   unfold statementDigest statementPreimage stmtBytes
-  rw [hiv, hx, hs, hda, hdef,
-    show cellsBytes [s0, s1, x0, x1, y0, y1, d0, d1] = cellsBytes [s0, s1] ++ cellsBytes [x0, x1] ++
-      cellsBytes [y0, y1] ++ cellsBytes [d0, d1] by simp [cellsBytes]]
+  rw [hiv, hx, hs, hp, hda, hdef,
+    show cellsBytes [s0, s1, x0, x1, y0, y1, p0, p1, d0, d1] = cellsBytes [s0, s1] ++
+      cellsBytes [x0, x1] ++ cellsBytes [y0, y1] ++ cellsBytes [p0, p1] ++ cellsBytes [d0, d1] by
+      simp [cellsBytes]]
 
 end
 end LeanVM.Guest.B1.Main
