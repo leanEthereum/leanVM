@@ -107,6 +107,8 @@ structure ColsAt [Host] (N k S : Nat) (ws : List E) (cs : List K) (n : Nat) (slo
   pre : FoldGroupPre N S ws cs n slots start out m0
   frameLe : frame N ≤ S
   nibAt : FoldBitFoldAt m0.dmem N (reg m0 .rdi) nib ws
+  readNib : ∀ p, ReadFp N (reg m0 .rdi) nib (reg m0 .rsi) cs.length m0 p →
+    ¬ scratchRet m0 S p ∧ ¬ InRange out outBytes p
   pc : st.pc = Host.addrOf (k + head N)
   rsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 (frameBytes N)
   cols : ∀ j < N, ∀ q < 64, st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 (colsOff N + 64 * j + q)) =

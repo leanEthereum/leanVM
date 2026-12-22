@@ -74,10 +74,11 @@ def frame : Nat → Nat
 abbrev outBytes : Nat := 64 * 24
 
 /-- **The instance's arguments** at its entry `m`: the slots `slots` (`N / 8` of them), `start`
-and `out`, passed as `N` has them; and the bytes of the slots' array, where it is one (`slotsAt`,
-`8 · N / 8` bytes at R8 for `N ≥ 16`, none for `N = 8`). -/
+and `out`, passed as `N` has them, the stack arguments' 16 bytes above the return address not
+wrapping; and the bytes of the slots' array, where it is one (`slotsAt`, `8 · N / 8` bytes at R8 for
+`N ≥ 16`, none for `N = 8`). -/
 def FoldArgs (N : Nat) (slots : List Nat) (start : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
-  slots.length = N / 8 ∧
+  slots.length = N / 8 ∧ (rspOf m).toNat + 24 ≤ 2 ^ 64 ∧
   match N with
   | 8 => (reg m .r8).toNat = slots.getD 0 0 ∧ (reg m .r9).toNat = start ∧
       WordAt m.dmem (rspOf m + 8#64) 8 out.toNat
