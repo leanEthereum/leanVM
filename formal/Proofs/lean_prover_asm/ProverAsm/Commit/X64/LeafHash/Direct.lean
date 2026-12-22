@@ -105,7 +105,7 @@ section
 variable [Host] {k : Nat} {c : Call}
 
 /-- `LeafHasher::hash` returned from the entry as `LeafHashSpec` says. -/
-def Done (c : Call) (st : MachineState) : Prop :=
+@[expose] def Done (c : Call) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ LeafHashPost c.S c.m0 st.data
 
 /-- The entry's facts: nothing changed yet. -/

@@ -122,6 +122,12 @@ def nrSym (t : Sym) : Sym :=
   let d : Sym := .bin .sub .W64 (.var 8) (.bin .mul .W64 t (.var 50))
   .ite (.cmp .ult .W64 (.var 50) d) (.var 50) d
 
+/-- The first row's tail of tile `0`: `rows + row_bytes - kept`. -/
+def s0Sym : Sym := .bin .add .W64 (.var 4) (.bin .sub .W64 (.var 49) keptSym)
+
+/-- The second row's tail of tile `0`. -/
+def s1Sym : Sym := .bin .sub .W64 (.bin .add .W64 (.var 4) (.bin .mul .W64 (.var 49) (.lit 2))) keptSym
+
 /-- The first digest of tile `t` (ghost 53). -/
 def r8Sym : Sym := .bin .mul .W64 (.var 53) (.var 50)
 

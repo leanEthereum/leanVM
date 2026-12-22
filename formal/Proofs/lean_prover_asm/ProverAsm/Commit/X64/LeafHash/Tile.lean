@@ -84,6 +84,10 @@ structure GL (c : Call) (g : Nat → BitVec 64) (t : Nat) : Prop where
   src1 : g 55 = c.rows + BitVec.ofNat 64 (2 * c.rb - c.kept + t * c.cb)
   nr : g 57 = BitVec.ofNat 64 (c.nr t)
 
+/-- **At the outer loop's head**, tile `t`: its ghosts, `t * pt` digests written. -/
+def PL (c : Call) (t : Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g d =>
+  t < c.nt ∧ GL c g t ∧ Mem c d (t * c.pt) t 0
+
 end
 
 end
@@ -111,6 +115,21 @@ theorem kept_le_rb : c.kept ≤ c.rb := Nat.min_le_right _ _
 theorem nr_le {t : Nat} : c.nr t ≤ c.pt := Nat.min_le_right _ _
 
 end Call
+
+theorem length_digestBytes (v : Vector UInt64 4) :
+    (LeanVM.Protocol.KeccakHash.digestBytes v).length = 32 := by
+  obtain ⟨⟨l⟩, hl⟩ := v
+  simp only [List.size_toArray] at hl
+  match l, hl with
+  | [_, _, _, _], _ => rfl
+
+theorem length_leafDigests {s : Bool} {r i : Nat} {st} {rows : List UInt8} {n : Nat} :
+    (leafDigests s r i st rows n).length = 32 * n := by
+  simp only [leafDigests, List.length_flatMap, length_digestBytes, List.map_const',
+    List.length_range]
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.replicate_succ, List.sum_cons, ih]; omega
 
 namespace Stg
 
