@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsCall
-public import ProverX64V3Clmul.Mle.FillTab.Claims
+public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # A dispatch's call entry: the runtime and the callee's stack (x86-64)
@@ -52,8 +52,12 @@ theorem PubKeep.rtAt (he : Entry c) (hr : RunAt c lines bl sp σc d0) (hk : PubK
 /-- **The workers' scratches at the call's entry.** -/
 theorem PubKeep.tls (he : Entry c) (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) :
     TlsScratch σc c.X.T c.X.tbs c.X.off lines m := by
-  refine ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside hr.disp.tls hk.kept hk.same
-    fun i hi q hq hW ↦ ?_
+  refine fun i hi ↦ ⟨(hr.disp.tls i hi).1.of_sameOutside hk.kept hk.same fun j hj _ ↦ ?_,
+    (hr.disp.tls i hi).2.1, (hr.disp.tls i hi).2.2.1, (hr.disp.tls i hi).2.2.2⟩
+  intro hW
+  have hq : InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes
+      (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) := inRange_of_lt _ hj
+  generalize scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j = q at hq hW
   have hsh : c.X.Shared lines d0.dmem q := .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
   rcases hW with hW | hW | hW | hW
   · subst hW
