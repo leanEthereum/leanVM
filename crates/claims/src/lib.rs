@@ -17,8 +17,8 @@ pub type LeanPcsStatement = [u8; 40];
 /// one of leanSPHINCS, had a valid signature, and, optionally, that a commitment is the root of a well-formed matrix of
 /// blobs (`lean_da::BlobMatrix`).
 ///
-/// It also carries a list of leanPCS statements. The guest does not verify their openings yet, so the proof does not
-/// attest them.
+/// It also carries a list of leanPCS statements: the proof attests that each is the statement
+/// (`lean_pcs_verifier::statement`) of a list of claims that all had a valid opening.
 ///
 /// Each list is strictly sorted (so without duplicates), and may be empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

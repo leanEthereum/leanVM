@@ -53,15 +53,15 @@ thread_local! {
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
 /// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
 ///   [`lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
-///   ([`lean_pcs_verifier::statement`]). [`lean_pcs_verifier::verify`] must accept every opening. The guest does not
-///   verify them yet, so a proof does not attest the statement.
+///   ([`lean_pcs_verifier::statement`]). [`lean_pcs_verifier::verify`] must accept every opening, and the guest
+///   verifies each one again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening,
-///   `1` a child's claim of any list.
+///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
+///   list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of
 /// openings under one statement, the first in the given order is the one used, valid or not.

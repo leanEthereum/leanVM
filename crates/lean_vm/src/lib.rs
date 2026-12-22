@@ -4,8 +4,8 @@
 //! - LeanDA (PQ blobs)
 //! - leanPCS openings, under the statements of lists of their claims
 //!
-//! The guest does not verify leanPCS openings yet: [`aggregate`] checks them, but a proof does not attest the
-//! statements it carries.
+//! A proof attests each leanPCS statement it carries: the node that adds a statement verifies the opening of each of its
+//! claims in its guest, and a node above covers it through its child's proof.
 //!
 //! `cpu_tiers` adds the prover's CPU tiers (`crates/tiers`), which `cargo vendor` cannot copy.
 //!
@@ -54,7 +54,8 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
 ///   but slower proving.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening, `1` a child's claim of any list.
+///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
+///   list.
 ///
 /// # Errors
 ///
@@ -66,8 +67,6 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// As [`setup`] does, when it has not run.
 ///
 /// # WARNING
-/// - A proof does not attest its leanPCS statements: the guest does not verify the openings yet, only this function
-///   does, on the raw ones.
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
