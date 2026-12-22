@@ -27,7 +27,7 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 variable {Trace Block : Type}
 
 /-- **The walk's hypotheses**: the entry state, the run `start` returned, the code placed, the
-contracts of `free` and of the program's drop glue. -/
+contracts of `free`, of the program's drop glue and of `memcpy`. -/
 structure Hyp [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (R : BitVec 64 → Prop) (r : Run) :
     Prop where
   he : EntryHyp c x R
@@ -35,6 +35,7 @@ structure Hyp [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (R : BitVec 64 →
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
+  hmemcpy : MemcpySpec c.S
 
 /-- The index of `cpu::prove`'s error variant (`ProveError`'s order), `0` for a proof. -/
 def errIdx {T : Types} : Except (ProveError T) (List UInt8) → Nat
