@@ -24,10 +24,10 @@ public section
 variable [Host] {k : Nat}
 
 /-- The registers the count's update keeps. -/
-def cntKept : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
+@[expose] def cntKept : List Reg64 := [.rax, .rbx, .rcx, .rsi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
 /-- **A fixup's count** (`L32`): the delta (the frame's `u32` at `12`) added to the `u32` at RDI,
-R8 past the fixup, then `L12` unless R8 is the fixups' end (the frame's word at `144`), else
+R8 past the fixup, the direction flag kept, then `L12` unless R8 is the fixups' end (the frame's word at `144`), else
 `L33`. -/
 theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 277)) (hrsp : rspOf st.data = stackBelow m 200)
@@ -39,7 +39,7 @@ theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
     Eventually (step1 Host.exe) (fun st' ↦
       (∀ q, st'.data.dmem.get? q = (rmw32 a δ st.data.dmem).get? q) ∧
       reg st'.data .r8 = reg st.data .r8 + 12#64 ∧ rspOf st'.data = rspOf st.data ∧
-      (∀ r ∈ cntKept, reg st'.data r = reg st.data r) ∧
+      (∀ r ∈ cntKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.pc = if reg st.data .r8 + 12#64 = BitVec.ofNat 64 e then Host.addrOf (k + 284)
         else Host.addrOf (k + 94)) st := by
   let env := fenv m st.data [(a, 4)] []
@@ -59,8 +59,9 @@ theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
   have post : ∀ st' : MachineState, Match env wCnt.S0 st'.data →
       (∀ q, st'.data.dmem.get? q = (rmw32 a δ st.data.dmem).get? q) ∧
       reg st'.data .r8 = reg st.data .r8 + 12#64 ∧ rspOf st'.data = rspOf st.data ∧
-      (∀ r ∈ cntKept, reg st'.data r = reg st.data r) := fun st' hm' ↦ by
-    refine ⟨fun q ↦ ?_, (hm'.regs .r8 _ hr8).trans ?_, ?_, fun r hr ↦ ?_⟩
+      (∀ r ∈ cntKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df :=
+      fun st' hm' ↦ by
+    refine ⟨fun q ↦ ?_, (hm'.regs .r8 _ hr8).trans ?_, ?_, fun r hr ↦ ?_, hm'.df⟩
     · rw [get?_rmw32]
       by_cases hq : InRange a 4 q
       · rw [ite_eq_left hq]
@@ -97,15 +98,15 @@ theorem cnt_spec (hp : Placed code k) {m : MachineData} {st : MachineState}
   refine walk_then hp wCnt hwf (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · obtain ⟨hm', hc, hpc'⟩ := h
-    obtain ⟨h1, h2, h3, h4⟩ := post st' hm'
-    refine .done _ ⟨h1, h2, h3, h4, ?_⟩
+    obtain ⟨h1, h2, h3, h4, h5⟩ := post st' hm'
+    refine .done _ ⟨h1, h2, h3, h4, h5, ?_⟩
     simp only [CondsOk, AllOf, SBool.eval, hcond, and_true, Bool.not_eq_eq_eq_not, Bool.not_true,
       decide_eq_false_iff_not] at hc
     rw [ite_eq_right hc]
     exact hpc'
   · obtain ⟨hm', hc, hpc'⟩ := h
-    obtain ⟨h1, h2, h3, h4⟩ := post st' hm'
-    refine .done _ ⟨h1, h2, h3, h4, ?_⟩
+    obtain ⟨h1, h2, h3, h4, h5⟩ := post st' hm'
+    refine .done _ ⟨h1, h2, h3, h4, h5, ?_⟩
     simp only [CondsOk, AllOf, SBool.eval, hcond, and_true, Bool.not_eq_eq_eq_not, Bool.not_false,
       decide_eq_true_eq] at hc
     rw [ite_eq_left hc]
