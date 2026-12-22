@@ -162,12 +162,13 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
-flag clear; the result written, not given to the runtime (`NoGift`). -/
+flag clear; the result written, not given to the runtime (`NoGift`); every block live after the call that was
+not before it fresh (`Fresh`). -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
-    KeepsLive σ σ' ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
     ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
 

@@ -82,10 +82,10 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       fun σ'' hf hkeep => ⟨⟨hf, hdf2, hbase.cm.pow, hbase.cm.cut, hbase.cm.len⟩,
         ⟨hbase.nodes.ne, hbase.nodes.al, hbase.nodes.blk.keep hkeep⟩, hbase.args, hlh2⟩
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨hne, hH, -, hlive⟩
-    · exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive)) (keeps_eq hlive), hmf, .inl h0'⟩
+    · exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)) (keeps_eq hlive), hmf, .inl h0'⟩
     · rw [hn] at hH hlive
       have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
-      exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive))
+      exact ⟨σ', hbase2 σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk))
         (keeps_cons hlive), hmf, .inr ⟨hne, hblk⟩⟩
   · have := W_big
     simp only [μ, phase]

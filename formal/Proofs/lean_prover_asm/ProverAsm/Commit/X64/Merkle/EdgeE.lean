@@ -105,10 +105,10 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           by show (cutS.eval _).toNat = _; rw [cutS_eval hN, hnl],
           by show (lenS.eval _).toNat = _; rw [hlen]⟩
       rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, halign, hlive⟩
-      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive)), .inl h0⟩
+      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)), .inl h0⟩
       · rw [hn] at hH halign hlive
         have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
-        exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive)),
+        exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk)),
           .inr ⟨hne, halign 4 (by decide) (by omega), hblk⟩⟩
     · have := W_big
       simp only [μ, phase]

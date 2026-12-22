@@ -118,7 +118,7 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hntt, hfev, hftb⟩ := hq
+  obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb⟩ := hq
   rw [hrdi] at hpost hntt
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot
   have hb1 : BuilderK σ0 lanes m0 σ st1.data := hb.same h hS8 hrt hA.kept hkw (fun _ h => h)

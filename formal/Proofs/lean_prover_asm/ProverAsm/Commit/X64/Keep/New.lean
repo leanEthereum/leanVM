@@ -175,7 +175,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hdf2, hbuild, hfresh⟩ := hq
+  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh⟩ := hq
   rw [hrdi] at hbuild hfresh
   refine ⟨CallEff.of_rtpost_in hpost hk1 hown
       (fun a ha => .inl (outK_below h hS8 (Fragment.callee_scratch hstk hSr hrsp ha).1))
