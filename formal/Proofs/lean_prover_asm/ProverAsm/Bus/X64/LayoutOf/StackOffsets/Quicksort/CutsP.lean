@@ -397,7 +397,7 @@ def σPkA0 : List (Nat × Sym) := [(28, (.load 5 0 8)), (43, (.load 4 0 8)), (44
 
 def σPkB0 : List (Nat × Sym) := [(28, (.load 5 0 8)), (43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
-def σPkPv : List (Nat × Sym) := [(28, (.load 5 0 8)), (57, (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8)))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
+def σPkPv : List (Nat × Sym) := [(28, (.load 5 0 8)), (57, (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
 def σAnAn1 : List (Nat × Sym) := [(58, (.load 5 0 8)), (44, (.load 4 8 8)), (59, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 0 8) (.lit 8)))), (40, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 28) (.lit 8))))]
 
@@ -405,7 +405,7 @@ def σAn1A0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (3
 
 def σAn1B0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
-def σAn1Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8)))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
+def σAn1Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
 def σA0A1 : List (Nat × Sym) := [(35, (.load 5 0 8)), (36, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 0 8) (.lit 8)))), (37, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 8 8) (.lit 8)))), (38, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 16 8) (.lit 8)))), (39, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 24 8) (.lit 8)))), (40, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 28) (.lit 8))))]
 
@@ -421,7 +421,7 @@ def σQ4A0 : List (Nat × Sym) := [(30, (.bin .add .W64 (.lit 32) (.var 30))), (
 
 def σQ4Cp1 : List (Nat × Sym) := [(32, (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55))))]
 
-def σQ4Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.var 31) (.bin .mul .W64 (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55))) (.lit 8)))), (30, (.bin .add .W64 (.lit 32) (.var 30))), (32, (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)))), (31, (.var 31)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 34) (.lit 8))))]
+def σQ4Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.var 31) (.bin .mul .W64 (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55))) (.lit 8))) (.lit 18446744073709551608))), (30, (.bin .add .W64 (.lit 32) (.var 30))), (32, (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)))), (31, (.var 31)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 34) (.lit 8))))]
 
 def σQ4B0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.bin .add .W64 (.lit 32) (.var 30))), (32, (.bin .add .W64 (.var 32) (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)))), (31, (.var 31)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 34) (.lit 8))))]
 
@@ -433,9 +433,9 @@ def σQ5B0 : List (Nat × Sym) := [(30, (.bin .add .W64 (.lit 8) (.var 30))), (3
 
 def σQ5Cp1 : List (Nat × Sym) := [(32, (.bin .add .W64 (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)) (.var 32)))]
 
-def σQ5Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.var 31) (.bin .mul .W64 (.bin .add .W64 (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)) (.var 32)) (.lit 8)))), (30, (.bin .add .W64 (.lit 8) (.var 30))), (32, (.bin .add .W64 (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)) (.var 32))), (31, (.var 31))]
+def σQ5Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.var 31) (.bin .mul .W64 (.bin .add .W64 (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)) (.var 32)) (.lit 8))) (.lit 18446744073709551608))), (30, (.bin .add .W64 (.lit 8) (.var 30))), (32, (.bin .add .W64 (.un (NativeRustcX64.UnOp.zext (Width.W8)) .W32 (.var 55)) (.var 32))), (31, (.var 31))]
 
-def σPvPv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.lit 18446744073709551608) (.var 31)) (.bin .mul .W64 (.var 32) (.lit 8)))), (30, (.bin .add .W64 (.lit 8) (.var 30))), (31, (.bin .add .W64 (.lit 18446744073709551608) (.var 31))), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 23) (.lit 8)))), (34, (.var 23))]
+def σPvPv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.lit 18446744073709551608) (.var 31)) (.bin .mul .W64 (.var 32) (.lit 8))) (.lit 18446744073709551608))), (30, (.bin .add .W64 (.lit 8) (.var 30))), (31, (.bin .add .W64 (.lit 18446744073709551608) (.var 31))), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 23) (.lit 8)))), (34, (.var 23))]
 
 def σPvB0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.bin .add .W64 (.lit 8) (.var 30))), (31, (.bin .add .W64 (.lit 18446744073709551608) (.var 31))), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 23) (.lit 8)))), (34, (.var 23))]
 
