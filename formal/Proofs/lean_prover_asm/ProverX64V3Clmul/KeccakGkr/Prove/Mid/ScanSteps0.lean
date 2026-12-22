@@ -193,6 +193,46 @@ theorem c298_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       e298_317b e298_317b_cov (PAi.weighted he (by decide) hA rfl (o := 1) (by decide)
         hc.1)).mono fun _ h ↦ .inr (.inl h)
 
+/-- **From `c317`**: a null block stops (`handle_error`); otherwise the block (`c319`). -/
+theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' ∧ sOf g' = sOf g) st := by
+  obtain ⟨r0, wm1⟩ := w317_ok
+  refine At2.walk hp hA w317s ⟨trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c319) he (t := 0) (by decide) hA rfl
+        rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e317_319 e317_319_cov hc.1)), trivial⟩
+
+/-- The facts after the first slot's push (`c319`'s leaves): `ScanK` with the block, the slot at
+its start. -/
+theorem push_first (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) {S : SState}
+    (hm : Match (c319.envAt k g st.data) S st'.data)
+    (hW : writesWithin S (limMu ++ [(9, 0, 32)]) = true)
+    (hw : ∀ t < 8, findWrite 9 (0 + t) S.mem = some (.var 64, t)) :
+    ScanK c [(g 69, 32)] g st'.data ∧ UsizesAt st'.data.dmem (g 69) [sOf g] := by
+  have hP := hA.p
+  let env := c319.envAt k g st.data
+  have hb0 := region0 hA (A := c319) rfl
+  have hs := hm.sameOutside_within hA.wf hW
+  have hk1 := hm.kept_ro hA.wf
+  have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
+  have hsk0 : ScanK c ([] ++ [(g 69, 32)]) g st.data := hP.sk
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hsk0.run
+  have hnw : (g 69).toNat + 32 ≤ 2 ^ 64 :=
+    hr.blockNw (ex_scanBl (g 69, 32) (by simp))
+  have hW' : ∀ p, InLim env (limMu ++ [(9, 0, 32)]) p →
+      InLim env limMu p ∨ ∃ x ∈ [(g 69, 32)], InRange x.1 x.2 p := fun p hp ↦ by
+    rcases inLim_append.mp hp with h | h
+    · exact .inl h
+    · exact .inr ⟨_, List.mem_singleton_self _, inLim_region h9 le_rfl hnw h⟩
+  refine ⟨hsk0.walkEx he hk1 hb0 hs hW' (hm.df.trans hP.sk.k.df),
+    usizesAt_one ?_ (by omega)⟩
+  have := leaf_usize hm h9 (off := 0) (by decide) hw
+  simp only [show (BitVec.ofNat 64 0 : BitVec 64) = 0 from rfl, add_zero] at this
+  exact this
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove

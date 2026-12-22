@@ -1326,4 +1326,88 @@ theorem first_block (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
 
 end
 
+/-! ## The first slot's push -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
+
+theorem mu_stack (he : Entry c) {i : Nat} (hi : i < 24 * (firstM c).mu.length) :
+    scratchRet c.m0 c.n (BitVec.ofNat 64 (fr c 1560) + BitVec.ofNat 64 i) := by
+  obtain ⟨e, hlt⟩ := mu_addr he hi
+  rw [e]
+  exact he.frame_stack (by omega)
+
+/-- **`ScanK` across a walk's writes below `mu` and into the blocks `ex`.** -/
+theorem ScanK.walkEx (he : Entry c) (h : ScanK c ex g d) (hk : Kept d.dmem d'.dmem) {env : Env}
+    (h0 : env.regions[0]? = some (c.base, 2016)) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → InLim env limMu p ∨ ∃ x ∈ ex, InRange x.1 x.2 p) (hdf : d'.df = false) :
+    ScanK c ex g d' := by
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := h.run
+  refine h.writeEx he hk hs (fun p hp ↦ (hW p hp).imp_left (limMu_stack he h0)) (fun i hi ↦ ?_) hdf
+  refine hs _ fun hw ↦ ?_
+  rcases hW _ hw with hl | ⟨x, hx, hin⟩
+  · exact mu_off he h0 i hi hl
+  · exact he.block_not_stack hr (ex_scanBl x hx) hin (mu_stack he hi)
+
+/-- The mu bytes across a walk's writes below `mu` and into the blocks `ex`. -/
+theorem ScanK.muEx (he : Entry c) (h : ScanK c ex g d) {env : Env}
+    (h0 : env.regions[0]? = some (c.base, 2016)) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → InLim env limMu p ∨ ∃ x ∈ ex, InRange x.1 x.2 p) :
+    AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length) := by
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := h.run
+  intro i hi
+  refine hs _ fun hw ↦ ?_
+  rcases hW _ hw with hl | ⟨x, hx, hin⟩
+  · exact mu_off he h0 i hi hl
+  · exact he.block_not_stack hr (ex_scanBl x hx) hin (mu_stack he hi)
+
+omit [Kraken.Labels] in
+/-- A write range in region `r` of a leaf's environment: in the region's bytes. -/
+theorem inLim_region {env : Env} {r lo hi : Nat} {b : BitVec 64} {n : Nat}
+    (hb : env.regions[r]? = some (b, n)) (hhi : hi ≤ n) (hnw : b.toNat + n ≤ 2 ^ 64) {p : BitVec 64}
+    (hp : InLim env [(r, lo, hi)] p) : InRange b n p := by
+  obtain ⟨q, hq, b', sz, hb', hlo, hhi'⟩ := hp
+  simp only [List.mem_singleton] at hq
+  subst hq
+  rw [hb] at hb'
+  cases hb'
+  simp only at hlo hhi'
+  rw [inRange_iff hnw]
+  exact ⟨by omega, by omega⟩
+
+/-- **Phase `b`'s pointer into the next slot**: `40 + w + 1536 (s + 1)`, less `40`. -/
+theorem slotRcx_eval {env : Env} {ws j : Nat} {s : Nat} (hs : env.vars j = BitVec.ofNat 64 s) :
+    (slotSub (slotRcx ws j)).eval env = env.vars ws + BitVec.ofNat 64 (1536 * (s + 1)) := by
+  simp only [slotSub, slotRcx, Sym.eval, BinOp.apply, low_W64, ext_W64, hs]
+  have h9 : shiftCount .W64 (BitVec.ofNat 64 9) = 9 := by decide
+  rw [h9, BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 9 = BitVec.ofNat 64 512 from rfl,
+    BitVec.ofNat_mul, BitVec.ofNat_add]
+  rw [show (2#64 : BitVec 64) = 2 from rfl, show (512#64 : BitVec 64) = 512 from rfl,
+    show (1#64 : BitVec 64) = 1 from rfl, show (1536#64 : BitVec 64) = 1536 from rfl]
+  ring
+
+/-- `(ptr 9 0)`: region `9`'s base. -/
+theorem ptr9_eval {env : Env} {b : BitVec 64} (h : env.base 9 = b) : (Sym.ptr 9 0).eval env = b := by
+  simp [Sym.eval, h]
+
+omit [Kraken.Labels] in
+/-- The one slot pushed: `[s]` at the block. -/
+theorem usizesAt_one {dm : DataMem} {a : BitVec 64} {s : Nat}
+    (h : ProverAsm.Statement.Commit.UsizeAt dm a s) (hnw : a.toNat + 8 ≤ 2 ^ 64) :
+    UsizesAt dm a [s] :=
+  ⟨by simpa using hnw, fun i hi ↦ by
+    obtain rfl : i = 0 := by simpa using hi
+    simpa using h⟩
+
+theorem slotsUpto_first {t s : Nat} (hnone : ProverAsm.Model.KeccakGkr.slotsUpto (wM c t) s = [])
+    (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) s = true) :
+    ProverAsm.Model.KeccakGkr.slotsUpto (wM c t) (s + 1) = [s] := by
+  rw [ProverAsm.Model.KeccakGkr.slotsUpto_succ, hnone, hw]
+  rfl
+
+end
+
 end ProverX64V3Clmul.KeccakGkr.Prove

@@ -93,6 +93,13 @@ def growCap (x : Sym) : Sym :=
   let d : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)) (.lit 1) (.bin .add .W64 x x)
   .ite (.not (.cmp .ult .W64 d (.lit 5))) d (.lit 4)
 
+/-- Phase `b`'s pointer into slot `s + 1` of the weights at `w` (ghost `ws`, slot `s` ghost `j`), as the
+code computes it: `40 + w + ((s + 1) + 2 (s + 1)) << 9` (`leaq`, `shlq $9`). -/
+def slotRcx (ws j : Nat) : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.lit 40) (.var ws))
+    (.bin .shl .W64 (.bin .add .W64 (.bin .add .W64 (.var j) (.lit 1))
+      (.bin .mul .W64 (.bin .add .W64 (.var j) (.lit 1)) (.lit 2))) (.lit 9))
+
 /-- Entry `n` of the `usize`s at `p`: `p + 8 n` (`(%r8,%r13,8)`, `(%r8,%r15,8)`). -/
 def pushAt (p n : Nat) : Sym := .bin .add .W64 (.var p) (.bin .mul .W64 (.var n) (.lit 8))
 

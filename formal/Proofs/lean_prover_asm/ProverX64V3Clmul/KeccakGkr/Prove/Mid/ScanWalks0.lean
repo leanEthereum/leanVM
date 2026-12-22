@@ -80,7 +80,13 @@ theorem w317_ok : w317s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w317s.S1
 /-- The first slot's push writes the block (region `9`). -/
 theorem w319_ok : writesWithin w319s.S0 (limMu ++ [(9, 0, 32)]) = true ∧
     writesWithin w319s.S1 (limMu ++ [(9, 0, 32)]) = true ∧
-    writesWithin w319s.S2 (limMu ++ [(9, 0, 32)]) = true := by
+    writesWithin w319s.S2 (limMu ++ [(9, 0, 32)]) = true ∧
+    (∀ t < 8, findWrite 9 (0 + t) w319s.S0.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w319s.S1.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w319s.S2.mem = some (.var 64, t)) ∧
+    w319s.S1.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) ∧
+    w319s.S2.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w319s.S2.reg .rcx = some (slotRcx 61 64) := by
   heavy_decide
 
 theorem w347_ok : w347s.S0.reg .rsp = some (.ptr 0 16) ∧ w347s.S1.reg .rsp = some (.ptr 0 16) ∧
