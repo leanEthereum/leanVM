@@ -120,6 +120,50 @@ theorem w414_ok : writesWithin w414s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
 theorem w398_ok : writesWithin w398s.S0 limMu = true ∧ w398s.S1.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
 
+/-- Phase `b`'s leaves' registers: the next slot (R12 `64 + 1`, RCX into it), table `1`'s first
+slot (RDX `54 + 40`), the inner loop's next offset (RDX `66 + 48`), the count after a push (R13
+`67 + 1`) and the `Vec`'s buffer (R14 `103`). -/
+theorem w361_regs :
+    w361s.S4.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w361s.S4.reg .rcx = some (.ptr 9 1576) ∧
+    w361s.S5.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) ∧
+    w361s.S6.reg .r13 = some (.var 67) ∧ w361s.S6.reg .r14 = some (.var 103) ∧
+    w361s.S8.reg .rdx = some (.bin .add .W64 (.var 66) (.lit 48)) := by
+  heavy_decide
+
+theorem w337_regs :
+    w337s.S0.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) ∧
+    w337s.S0.reg .r14 = some (.var 103) ∧
+    w337s.S2.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) ∧
+    w337s.S2.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) ∧
+    w337s.S3.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w337s.S3.reg .rcx = some (slotRcxB 61 64) ∧
+    w337s.S3.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) := by
+  heavy_decide
+
+theorem w414_regs :
+    w414s.S0.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
+    w414s.S0.reg .rcx = some (slotRcxB 61 64) ∧
+    w414s.S0.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) ∧
+    w414s.S1.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) ∧
+    w414s.S1.reg .r14 = some (.var 103) ∧
+    w414s.S3.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 40)) ∧
+    w414s.S3.reg .r13 = some (.bin .add .W64 (.var 67) (.lit 1)) := by
+  heavy_decide
+
+/-- A push's leaves write the slot (ghost `64`) into the entry (region `9`). -/
+theorem w337_push :
+    (∀ t < 8, findWrite 9 (0 + t) w337s.S0.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w337s.S2.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w337s.S3.mem = some (.var 64, t)) := by
+  heavy_decide
+
+theorem w414_push :
+    (∀ t < 8, findWrite 9 (0 + t) w414s.S0.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w414s.S1.mem = some (.var 64, t)) ∧
+    (∀ t < 8, findWrite 9 (0 + t) w414s.S3.mem = some (.var 64, t)) := by
+  heavy_decide
+
 end
 
 public section
@@ -218,8 +262,8 @@ theorem e361_361 : edgeOkF 18 (σj w361s.S8 .rdx) c361 c361 10 w361s.S8 (lim0) =
 theorem e361_361_cov : (c361.dirty ++ lim0).all (covered (σj w361s.S8 .rdx) [] c361 c361) = true := by
   heavy_decide
 
-theorem e337_616 : edgeOkF 18 (σ616b w337s.S0) c337 c616 8 w337s.S0 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
-theorem e337_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616b w337s.S0) [] c337 c616) = true := by
+theorem e337_616 : edgeOkF 18 (σ616b w337s.S0 ++ [(67, regOf w337s.S0 .r13)]) c337 c616 8 w337s.S0 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e337_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616b w337s.S0 ++ [(67, regOf w337s.S0 .r13)]) [] c337 c616) = true := by
   heavy_decide
 
 theorem e337_457 : edgeOkF 18 (σ457c w337s.S2 ++ [(67, regOf w337s.S2 .r13)]) c337 c457 9 w337s.S2 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
@@ -230,8 +274,8 @@ theorem e337_347 : edgeOkF 18 (σslot0 w337s.S3 ++ [(67, regOf w337s.S3 .r13)]) 
 theorem e337_347_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σslot0 w337s.S3 ++ [(67, regOf w337s.S3 .r13)]) [] c337 c347) = true := by
   heavy_decide
 
-theorem e414_616 : edgeOkF 18 (σ616b w414s.S1) c414 c616 8 w414s.S1 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
-theorem e414_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616b w414s.S1) [] c414 c616) = true := by
+theorem e414_616 : edgeOkF 18 (σ616b w414s.S1 ++ [(67, regOf w414s.S1 .r13)]) c414 c616 8 w414s.S1 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e414_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616b w414s.S1 ++ [(67, regOf w414s.S1 .r13)]) [] c414 c616) = true := by
   heavy_decide
 
 theorem e414_457 : edgeOkF 18 (σ457c w414s.S3 ++ [(67, regOf w414s.S3 .r13)]) c414 c457 9 w414s.S3 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide

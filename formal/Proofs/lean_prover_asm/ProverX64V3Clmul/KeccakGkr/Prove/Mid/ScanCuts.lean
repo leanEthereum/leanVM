@@ -284,6 +284,13 @@ def slotSub (x : Sym) : Sym := .bin .sub .W64 x (.lit 40)
 /-- `realloc`'s GOT slot's address. -/
 def gotRe : Sym := .label (gotLabel "realloc")
 
+/-- Phase `b`'s pointer into slot `s + 1` after a push, from R15 (`40 + w`): `(w + 40) +
+((s + 1) + 2 (s + 1)) << 9`. -/
+def slotRcxB (ws j : Nat) : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.var ws) (.lit 40))
+    (.bin .shl .W64 (.bin .add .W64 (.bin .add .W64 (.var j) (.lit 1))
+      (.bin .mul .W64 (.bin .add .W64 (.var j) (.lit 1)) (.lit 2))) (.lit 9))
+
 /-- Into table `0`'s first slot from `c267`. -/
 def σ289a (S : SState) : List (Nat × Sym) := [(64, .lit 0), (65, slotSub (regOf S .rdx)), (76, gotRe)]
 
@@ -322,8 +329,8 @@ def σj (S : SState) (r : Reg64) : List (Nat × Sym) := [(66, regOf S r)]
 
 /-- To table `0`'s groups from the first slot's block (`c319`): one slot, capacity `4`. -/
 def σ616a : List (Nat × Sym) :=
-  [(70, .lit 0), (71, .lit 1), (72, .ptr 9 0), (100, .lit 0), (101, .lit 8), (102, .lit 0),
-    (103, .ptr 9 0), (104, .lit 4), (105, .lit 8), (106, .lit 0)]
+  [(67, .lit 1), (70, .lit 0), (71, .lit 1), (72, .ptr 9 0), (100, .lit 0), (101, .lit 8),
+    (102, .lit 0), (103, .ptr 9 0), (104, .lit 4), (105, .lit 8), (106, .lit 0)]
 
 /-- To table `0`'s groups, table `1` empty: R13 the count, R14 the buffer. -/
 def σ616b (S : SState) : List (Nat × Sym) :=

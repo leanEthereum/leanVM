@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanKit
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanKitB
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanWalks0
 
 /-!
@@ -232,6 +232,195 @@ theorem push_first (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState
   have := leaf_usize hm h9 (off := 0) (by decide) hw
   simp only [show (BitVec.ofNat 64 0 : BitVec 64) = 0 from rfl, add_zero] at this
   exact this
+
+omit [Host] in
+/-- The first push's block, `[(69, 32)]`, as table `0`'s `Vec` of capacity `4` at `69`. -/
+theorem tblBl_four {g g' : Nat → BitVec 64} (h103 : g' 103 = g 69)
+    (h104 : g' 104 = BitVec.ofNat 64 4) : tblBl g' 0 = [(g 69, 32)] := by
+  show capBl (g' 103) (g' 104) 8 = _
+  rw [h103, h104, capBl_of_ne (by decide)]
+  rfl
+
+/-- **Table `0` scanned with one weighted slot**, its `Vec` the first push's block. -/
+theorem tblDone_one {g g' : Nat → BitVec 64} {d : MachineData} {s : Nat}
+    (h0 : slotsM c 0 = [s]) (hu : UsizesAt d.dmem (g 69) [s]) (h67 : g' 67 = 1)
+    (h103 : g' 103 = g 69) (h104 : g' 104 = BitVec.ofNat 64 4) : TblDone c 0 g' d :=
+  ⟨by rw [h0]; show UsizesAt _ (g' 103) _; rw [h103]; exact hu,
+    by rw [h0]; show 1 ≤ (g' 104).toNat; rw [h104]; decide,
+    by rw [h0]; exact h67⟩
+
+/-- **A table with one weighted slot**, the last. -/
+theorem slotsM_one {t s : Nat} (hnone : ProverAsm.Model.KeccakGkr.slotsUpto (wM c t) s = [])
+    (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) s = true) (hl : s + 1 = nSlots c t) :
+    slotsM c t = [s] := by
+  rw [slotsM_eq, ← hl, slotsUpto_first hnone hw]
+
+/-- The first push's block's bytes: outer memory or unmapped at the entry. -/
+theorem c319_out {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) :
+    ∀ i < 32, Out c (g 69 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 69 + BitVec.ofNat 64 i) := by
+  have hsk0 : ScanK c ([] ++ [(g 69, 32)]) g st.data := hA.p.sk
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hsk0.run
+  exact fun i hi ↦ hr.block_out (ex_scanBl _ (List.mem_append_right _ (List.mem_singleton_self _)))
+    (inRange_of_lt _ hi)
+
+/-- **Table `0` done with one slot, table `1` empty**: table `0`'s groups (`c319` to `c616`). -/
+theorem c319_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hm : Match (c319.envAt k g st.data) w319s.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
+    (hl : sOf g + 1 = nSlots c 0) (h1 : slotsM c 1 = []) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+  have hP := hA.p
+  obtain ⟨w0, -, -, f0, -⟩ := w319_ok
+  let env := c319.envAt k g st.data
+  have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
+  have hb9 : env.base 9 = g 69 := Env.base_eq h9
+  obtain ⟨hsk1, hu⟩ := push_first he hA hm w0 f0
+  have h0 := slotsM_one hP.none hP.w hl
+  set g' := gOf σ616a env
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
+  have h103 : g' 103 = g 69 := ptr9_eval hb9
+  have h72 : g' 72 = g 69 := ptr9_eval hb9
+  have h104 : g' 104 = BitVec.ofNat 64 4 := rfl
+  have h106 : g' 106 = 0 := rfl
+  have h100 : g' 100 = 0 := rfl
+  have hgr : grpsBl g' = [(g 69, 32)] := by
+    rw [grpsBl, tblBl_four h103 h104, tblBl, grpBl, show slotsCap g' 1 = g' 106 from rfl, h106,
+      h100, capBl_zero, capBl_zero]
+    rfl
+  have hX : P616 c g' st'.data :=
+    ⟨by rw [hgr]; exact hsk1.congr e64,
+      prior_two (tblDone_one h0 hu rfl h103 h104) (tblDone_empty h1 rfl),
+      0, [], grpDone_start rfl (by rw [h72]; exact h103.symm), by rw [h0]; exact Nat.one_pos,
+      by rw [h0]; rfl⟩
+  exact ⟨g', edge_stepD (B := c616) he hA (r := 9) (n := 32) h9 rfl hm hpc e319_616 e319_616_cov
+    (by decide) rfl (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (bnds := []) rfl
+    (fun _ h ↦ by cases h) (c319_out hA) hX⟩
+
+/-- **Table `0` done with one slot**: table `1`'s first slot (`c319` to `c457`). -/
+theorem c319_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hm : Match (c319.envAt k g st.data) w319s.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + c457.i))
+    (hl : sOf g + 1 = nSlots c 0) (hne : nSlots c 1 ≠ 0) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+  have hP := hA.p
+  obtain ⟨-, w1, -, -, f1, -, rdx1, -⟩ := w319_ok
+  let env := c319.envAt k g st.data
+  have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
+  have hb9 : env.base 9 = g 69 := Env.base_eq h9
+  obtain ⟨hsk1, hu⟩ := push_first he hA hm w1 f1
+  have h0 := slotsM_one hP.none hP.w hl
+  set g' := gOf (σ457b w319s.S1 (.lit 1) (.ptr 9 0) (.lit 4)) env
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
+  have h103 : g' 103 = g 69 := ptr9_eval hb9
+  have h104 : g' 104 = BitVec.ofNat 64 4 := rfl
+  have h64 : g' 64 = 0 := rfl
+  have hsO : sOf g' = 0 := by rw [sOf, h64]; rfl
+  have h65 : g' 65 = g 54 := by
+    show (slotSub (regOf w319s.S1 .rdx)).eval env = _
+    rw [regOf, rdx1, Option.getD_some, slotSub_add40]
+    rfl
+  have hbase : g' 65 = wBuf g' 1 + BitVec.ofNat 64 (1536 * sOf g') := by
+    rw [hsO, h65, show wBuf g' 1 = g' 54 from rfl, e64 54 (by decide)]
+    simp
+  have hlt : sOf g' < nSlots c 1 := by omega
+  have hpre : preBl g' 1 = [(g 69, 32)] := tblBl_four h103 h104
+  have hsk : ScanK c (preBl g' 1) g' st'.data := by rw [hpre]; exact hsk1.congr e64
+  have h76 : g' 76 = gotAddr "realloc" := (gOf_off (by decide)).trans (g76_eq hA rfl rfl)
+  have hfr : Fresh2 c.m0 st'.data (Out c) c457 g' 8 :=
+    fresh_slot he (hA.kept.trans (hm.kept_ro hA.wf)) (regions_pre_of hA rfl rfl rfl e64) rfl
+      (by decide) (by decide) (by decide) h76 (by decide) (.inr ⟨rfl, by decide, by decide⟩) hbase
+      hlt hsk
+  exact ⟨g', edge_stepD (B := c457) he hA (r := 9) (n := 32) h9 rfl hm hpc e319_457 e319_457_cov
+    (by decide) rfl (fun r hr ↦ hfr r (by omega))
+    (reAlias_at (show c457.rs = rs0 ++ (76, 8) :: [(65, 1536)] from rfl) h76 rfl
+      fun _ h ↦ by cases h) (bnds := []) rfl (fun _ h ↦ by cases h) (c319_out hA)
+    ⟨hsk, prior_one (tblDone_one h0 hu rfl h103 h104), hlt, hbase, by rw [hsO]; rfl⟩⟩
+
+/-- **Table `0`'s next slot, phase `b`** (`c319` to `c347`): the `Vec` the first push's block. -/
+theorem c319_347 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hm : Match (c319.envAt k g st.data) w319s.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c347.i))
+    (hlt : sOf g + 1 < nSlots c 0) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1 := by
+  have hP := hA.p
+  obtain ⟨-, -, w2, -, -, f2, -, r12_2, rcx2⟩ := w319_ok
+  let env := c319.envAt k g st.data
+  have h9 : env.regions[9]? = some (g 69, 32) := regions9 rfl
+  have hb9 : env.base 9 = g 69 := Env.base_eq h9
+  have hv64 : env.vars 64 = BitVec.ofNat 64 (sOf g) := (toNat_ofNat_eq (g 64)).symm
+  obtain ⟨hsk1, hu⟩ := push_first he hA hm w2 f2
+  set g' := gOf (σslot0 w319s.S2 ++ ([(67, .lit 1), (103, .ptr 9 0), (104, .lit 4)] :
+    List (Nat × Sym))) env
+  have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
+  have h103 : g' 103 = g 69 := ptr9_eval hb9
+  have h104 : g' 104 = BitVec.ofNat 64 4 := rfl
+  have h64 : g' 64 = BitVec.ofNat 64 (sOf g + 1) := by
+    show (regOf w319s.S2 .r12).eval env = _
+    rw [regOf, r12_2, Option.getD_some]
+    exact succ_eval hv64
+  have hn : nSlots c 0 < 2 ^ 64 := by
+    have := (hP.sk.len (t := 0) (by decide)).2; unfold nSlots; omega
+  have hsO : sOf g' = sOf g + 1 := by rw [sOf, h64, toNat_ofNat_lt (by omega)]
+  have h65 : g' 65 = wBuf g' 0 + BitVec.ofNat 64 (1536 * sOf g') := by
+    show (slotSub (regOf w319s.S2 .rcx)).eval env = _
+    rw [regOf, rcx2, Option.getD_some, slotRcx_eval hv64, hsO, show wBuf g' 0 = g' 61 from rfl,
+      e64 61 (by decide)]
+    rfl
+  have hsk : ScanK c (preBl g' 0 ++ tblBl g' 0) g' st'.data := by
+    rw [show preBl g' 0 = [] from rfl, tblBl_four h103 h104]
+    exact hsk1.congr e64
+  have hup : ProverAsm.Model.KeccakGkr.slotsUpto (wM c 0) (sOf g') = [sOf g] := by
+    rw [hsO, slotsUpto_first hP.none hP.w]
+  have h76 : g' 76 = gotAddr "realloc" := (gOf_off (by decide)).trans (g76_eq hA rfl rfl)
+  have hfr : Fresh2 c.m0 st'.data (Out c) c347 g' 8 :=
+    fresh_slot he (hA.kept.trans (hm.kept_ro hA.wf)) (regions_pre_of hA rfl rfl rfl e64) rfl
+      (by decide) (by decide) (by decide) h76 (by decide) (.inl ⟨rfl, by decide⟩) h65
+      (by rw [hsO]; exact hlt) hsk
+  have hvb : VecB c 0 g' st'.data :=
+    ⟨by rw [hup]; show UsizesAt _ (g' 103) _; rw [h103]; exact hu, by rw [hup]; rfl,
+      by rw [hup]; exact Nat.one_pos, by rw [hup]; show 1 ≤ (g' 104).toNat; rw [h104]; decide,
+      by show 4 ≤ (g' 104).toNat; rw [h104]; decide,
+      by show (g' 104).toNat < _; rw [h104]; decide⟩
+  exact ⟨g', edge_stepD (B := c347) he hA (r := 9) (n := 32) h9 rfl hm hpc e319_347 e319_347_cov
+    (by decide) rfl (fun r hr ↦ hfr r (by omega))
+    (reAlias_at (show c347.rs = rs0 ++ (76, 8) :: [(65, 1536)] from rfl) h76 rfl
+      fun _ h ↦ by cases h) (bnds := []) rfl (fun _ h ↦ by cases h) (c319_out hA)
+    ⟨hsk, prior_zero, by rw [hsO]; exact hlt, h65, hvb⟩, hsO⟩
+
+/-- **From the first weighted slot's block** (`c319`): its push, then table `0`'s next slot in
+phase `b` (`c347`), table `1`'s first slot (`c457`), or table `0`'s groups (`c616`, table `1`
+empty). -/
+theorem c319_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1) st := by
+  have hP := hA.p
+  have hv : (c319.envAt k g st.data).vars = g := rfl
+  have hlast : ∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))
+      (.bin .shr .W64 (.var 62) (.lit 6))).eval (c319.envAt k g st.data) = b →
+      b = decide (sOf g + 1 < nSlots c 0) :=
+    fun h ↦ by rw [← h]; exact ultLast_eval (t := 0) hP.sk (by decide) hP.lt hv
+  have hemp : ∀ {b : Bool}, (SBool.cmp .eq .W64 (.bin .shr .W64 (.var 55) (.lit 6))
+      (.lit 0)).eval (c319.envAt k g st.data) = b → b = decide (nSlots c 1 = 0) :=
+    fun h ↦ by rw [← h]; exact empty_eval (t := 1) hP.sk (by decide) hv
+  have hl : ∀ {b}, (SBool.not (.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))
+      (.bin .shr .W64 (.var 62) (.lit 6)))).eval (c319.envAt k g st.data) = b → b = true →
+      sOf g + 1 = nSlots c 0 := fun h hb ↦ by
+    subst hb
+    have := hlast (not_eval_true h)
+    have := hP.lt
+    simp only [Bool.false_eq, decide_eq_false_iff_not] at *
+    omega
+  refine At2.walk hp hA w319s ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · obtain ⟨g', h⟩ := c319_616 he hA hm hpc (hl hc.2.1 rfl)
+      (slotsM_nil0 (of_decide_eq_true (hemp hc.1).symm))
+    exact .done _ (.inl (.inr ⟨g', .inr (.inl h)⟩))
+  · obtain ⟨g', h⟩ := c319_457 he hA hm hpc (hl hc.2.1 rfl) (of_decide_eq_false (hemp hc.1).symm)
+    exact .done _ (.inl (.inr ⟨g', .inl h⟩))
+  · exact .done _ (.inr (c319_347 he hA hm hpc
+      (of_decide_eq_true (hlast (not_eval_false hc.1)).symm)))
 
 end
 
