@@ -833,19 +833,36 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
     have hTi := hT i hlt
     simp only [SState.maskLane] at hTi
     have hvi : lane64 v i = 0 := by simp [hv i hlt]
-    obtain ⟨x, hx⟩ : ∃ x, (vlaneAt ms i).asLit = some x := by
-      cases h : (vlaneAt ms i).asLit with
-      | none => rw [h] at hTi; cases hTi
-      | some x => exact ⟨x, rfl⟩
-    have hev : (vlaneAt ms i).eval env = BitVec.ofNat 64 x := by
-      cases hl : vlaneAt ms i <;> simp [Sym.asLit, hl] at hx
-      subst hx
-      rfl
-    have hmsb : (mask.lane 64 i).msb = (BitVec.ofNat 64 x).msb := by
-      rw [← lane64_eq_lane, hmi, hev]
+    have hmsb : (mask.lane 64 i).msb = ((vlaneAt ms i).eval env).msb := by
+      rw [← lane64_eq_lane, hmi]
+    have key : ((mask.lane 64 i).msb = true →
+          ∃ v, S.loadAt (mkAdd64 a (.lit (8 * i))) 8 = some v ∧ (T i).eval env = v.eval env) ∧
+        ((mask.lane 64 i).msb = false → (T i).eval env = 0) := by
+      cases hl : (vlaneAt ms i).asLit with
+      | none =>
+        simp only [hl, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at hTi
+        obtain ⟨v, hv, hT'⟩ := hTi
+        refine ⟨fun hb => ⟨v, hv, ?_⟩, fun hb => ?_⟩
+        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
+          simp
+        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
+          simp
+          rfl
+      | some x =>
+        have hev : (vlaneAt ms i).eval env = BitVec.ofNat 64 x := by
+          cases hl' : vlaneAt ms i <;> simp [Sym.asLit, hl'] at hl
+          subst hl
+          rfl
+        have hmsb' : (mask.lane 64 i).msb = (BitVec.ofNat 64 x).msb := by rw [hmsb, hev]
+        simp only [hl] at hTi
+        by_cases hb : (BitVec.ofNat 64 x).msb = true
+        · simp only [hb, ↓reduceIte] at hTi
+          exact ⟨fun _ => ⟨T i, hTi, rfl⟩, fun h => by rw [hmsb'] at h; simp [hb] at h⟩
+        · have hb' : (BitVec.ofNat 64 x).msb = false := by simpa using hb
+          simp only [hb', Bool.false_eq_true, ↓reduceIte] at hTi
+          exact ⟨fun h => by rw [hmsb'] at h; simp [hb'] at h,
+            fun _ => by rw [← Option.some.inj hTi]; rfl⟩
     have hv64 : 64 * i + 64 ≤ w.bits := by have := bits_eq_lanes w; omega
-    simp only [hx] at hTi
-    simp only [hmsb]
     have hnext : ∀ y : BitVec 64, y = (T i).eval env →
         ∀ j < vlanes w, lane64 (v ||| y.setWidth w.bits <<< (64 * i)) j =
           if j < i + 1 then (T j).eval env else 0 := by
@@ -856,20 +873,21 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
       · by_cases h2 : j < i
         · simp [h1, h2, show j < i + 1 by omega]
         · simp [h1, h2, show ¬ j < i + 1 by omega]
-    by_cases hb : (BitVec.ofNat 64 x).msb = true
-    · simp only [hb, ↓reduceIte] at hTi ⊢
+    by_cases hb : (mask.lane 64 i).msb = true
+    · obtain ⟨v', hv', hTv⟩ := key.1 hb
+      simp only [hb, ↓reduceIte]
       have hA' := eval_mkAdd64 (env := env) a (.lit (8 * i))
       refine load_All hm hwf (w := Width.W64) (a := mkAdd64 a (.lit (8 * i))) (by
-        rw [hA', hA]; rfl) hTi fun hlt' => ?_
+        rw [hA', hA]; rfl) hv' fun _ => ?_
       refine ih (i + 1) _ (by omega) (hnext _ ?_)
-      rw [low_W64]
-    · have hb' : (BitVec.ofNat 64 x).msb = false := by simpa using hb
-      simp only [hb', Bool.false_eq_true, ↓reduceIte] at hTi ⊢
-      have hTz : T i = .lit 0 := (Option.some.inj hTi).symm
+      rw [low_W64, hTv]
+    · have hb' : (mask.lane 64 i).msb = false := by simpa using hb
+      have hz := key.2 hb'
+      simp only [hb', Bool.false_eq_true, ↓reduceIte]
       refine ih (i + 1) v (by omega) fun j hj => ?_
       rw [hv j hj]
       by_cases h1 : j = i
-      · subst h1; simp [hTz]; rfl
+      · subst h1; simp [hz]
       · by_cases h2 : j < i
         · simp [h2, show j < i + 1 by omega]
         · simp [h2, show ¬ j < i + 1 by omega]
