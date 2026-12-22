@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Elf.X64.Sym.Cfg.At
 public import NativeRustcProverX64.Transcript.Proof.ObserveInv
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Transcript.X64Tier.Grown
 
 /-!
 # What the tier's transcript proofs share

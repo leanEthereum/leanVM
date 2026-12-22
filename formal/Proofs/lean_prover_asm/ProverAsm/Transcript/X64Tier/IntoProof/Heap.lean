@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Transcript.X64Tier.IntoProof.Static
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Transcript.X64Tier.Grown
 
 /-!
 # `into_proof`: the heap across the function's steps
@@ -73,50 +74,6 @@ theorem BytesVecAt.transport {σ : RtState} {d d' : DataMem} {a : BitVec 64} {hv
     exact hby i hi
 
 /-! ## Lists of blocks -/
-
-theorem pairwise_mem {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α}
-    (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
-  induction l with
-  | nil => cases hx
-  | cons z t ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.mp hx with hx1 | hx1 <;> rcases List.mem_cons.mp hy with hy1 | hy1
-    · exact absurd (hx1.trans hy1.symm) hne
-    · subst hx1; exact .inl (hl.1 y hy1)
-    · subst hy1; exact .inr (hl.1 x hx1)
-    · exact ih hl.2 hx1 hy1
-
-theorem apart_self {a : BitVec 64} {n : Nat} (h : Apart a n a n) : n = 0 := by
-  unfold Apart at h
-  omega
-
-/-- A block of positive size occurs once in a list of pairwise apart blocks. -/
-theorem not_mem_erase_self {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2)
-    {x : Region} (hx : 0 < x.2) : x ∉ l.erase x := by
-  induction l with
-  | nil => simp
-  | cons y t ih =>
-    rw [List.pairwise_cons] at hl
-    by_cases hxy : y = x
-    · subst hxy
-      rw [List.erase_cons_head]
-      intro hm
-      have := apart_self (hl.1 y hm)
-      omega
-    · rw [List.erase_cons_tail (by simpa using hxy)]
-      intro hm
-      rcases List.mem_cons.mp hm with h | h
-      · exact hxy h.symm
-      · exact ih hl.2 h
-
-theorem mem_erase_iff_of_apart {l : List Region}
-    (hl : l.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) {x b : Region} (hx : 0 < x.2) :
-    b ∈ l.erase x ↔ b ∈ l ∧ b ≠ x := by
-  by_cases hb : b = x
-  · subst hb
-    exact ⟨fun h => absurd h (not_mem_erase_self hl hx), fun h => absurd rfl h.2⟩
-  · rw [List.mem_erase_of_ne hb]
-    exact ⟨fun h => ⟨h, hb⟩, fun h => h.1⟩
 
 /-- A byte of a block of positive size: its first. -/
 theorem inRegions_first {rs : List Region} {b : Region} (hb : b ∈ rs) (hn : 0 < b.2) :
@@ -289,7 +246,7 @@ theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
     (hH : HeapAt rt σ0 h m0 [] m1.dmem a bytes σ' hp) (hk : Kept m0.dmem m1.dmem) {S' : Nat}
     (hR : RtPost rt S' σ' σ'' (fun p ↦ InRange a 16 p ∨ InRegions (hp.block 1) p) m1 m2)
     (hv : BytesVecAt σ'' m2.dmem a hp' bytes) (hsw : LiveSwap σ' σ'' (hp.block 1) (hp'.block 1))
-    (hmv : Moved S' σ' σ'' m1 m2 (hp.block 1) (hp'.block 1)) (hno : NotOwned σ'' [(a, vecSize)]) :
+    (hmv : Moved S' σ' σ'' m1 m2 (hp.block 1) (hp'.block 1)) (hno : NotOwned σ'' [(a, 16)]) :
     HeapAt rt σ0 h m0 [] m2.dmem a bytes σ'' hp' := by
   have horig : ∀ p, InRegions (hp.block 1) p → OwnSrc σ0 h m0 [] p := by
     intro p hin
@@ -299,9 +256,7 @@ theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
   · rcases hR.2.2.2.2.1 p ho with h1 | h1 | h1 | h1
     · exact hH.own p h1
     · exact .inr (.inl (unm_of_kept hk h1))
-    · exact absurd ho (hno p ⟨(a, vecSize), List.mem_singleton_self _, by
-        show (p - a).toNat < 24
-        unfold InRange at h1; omega⟩)
+    · exact absurd ho (hno p ⟨(a, 16), List.mem_singleton_self _, h1⟩)
     · exact horig p h1
   · rw [hsw b, hH.swap b]
     simp only [List.append_nil]

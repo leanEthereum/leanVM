@@ -139,7 +139,7 @@ structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : Mach
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
-  vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, vecSize)]
+  vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, 16)]
   own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
     InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p
   swap : LiveSwap c.σ σ' c.old (pv.block 1)

@@ -20,6 +20,7 @@ namespace ProverAsm.Transcript.X64Tier.AddRoot
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open ProverAsm.Statement.RawVec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateAddRoot (code)
@@ -246,7 +247,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
         subst hr
         obtain ⟨j, hj, rfl⟩ := InRange.exists hin
         rw [addr_add]
-        exact he.psNO _ (by simp only [proofOff, vecSize, psSize] at hj ⊢; omega)
+        exact he.psNO _ (by simp only [proofOff, psSize] at hj ⊢; omega)
       own := fun p h => .inl h
       swap := fun b => ⟨fun h => if hb : b ∈ c.old then .inr hb else .inl ⟨h, hb⟩,
         fun h => h.elim (·.1) fun hb => (he.ps.2.1.2.1 b hb).1⟩
@@ -357,21 +358,23 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       omega
   obtain ⟨nS, -, nP, -, -, aSP, -, -, -, -, aB⟩ := he.geo
   -- `do_reserve_and_handle`'s precondition.
-  have hpre : ReservePre c.rt c.S c.σ c.h.proof c.proof st1.data := by
+  have hpre : ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof st1.data := by
     refine ⟨hm.df.trans hdf, ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
       fun i hi => hk _ (he.stk_mapped (hin1 _ (inRange_add _ hi)))⟩,
       c.rt.inv_frame c.σ _ _ he.inv ?_, LibcWitness.LiveApart.kept he.liveApart hk,
       fun p h => he.stkNO p (hin1 p h), he.got_keep he.got hso,
       fun l hl i hi h => he.stkGot l hl i hi (hin1 _ h)⟩,
-      ?_, hrsi1, ?_, ?_⟩
+      ?_, ?_, hvec1.2.1, (fun h => nomatch h), ?_, ?_, ?_⟩
     · exact fun p hp => hso p fun h => h.elim (fun h => he.stkNO p h hp) fun h => by
         obtain ⟨j, hj, rfl⟩ := InRange.exists h
         exact he.psNO j (by omega) hp
-    · show BytesVecAt _ _ (reg st1.data .rdi) _ _
+    · show RawVecAt _ (reg st1.data .rdi) _
       rw [hrdi1]
-      exact hvec1
+      exact ⟨hvec1.1.1, hvec1.1.2.1⟩
+    · rw [hrsi1]
+      exact hvec1.1.2.2.2
     · show Statement.TranscriptTier.Disjoint
-        ((reg st1.data .rdi, vecSize) :: stackRegion st1.data c.S :: c.old)
+        ((reg st1.data .rdi, 16) :: stackRegion st1.data c.S :: c.old)
       rw [hrdi1]
       have hpsN : (c.ps + BitVec.ofNat 64 proofOff).toNat = c.ps.toNat + 240 :=
         toNat_add_ofNat _ _ (by unfold NoWrap at nP; omega)
@@ -412,13 +415,16 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       show ¬c.σ.own (reg st1.data .rdi + BitVec.ofNat 64 j)
       rw [hrdi1, addr_add]
       exact he.psNO _ (by simp only at hj; omega)
+    · intro l hl i hi hin
+      rw [hrdi1] at hin
+      exact he.gotPs l hl i hi (InRange.of_off hin (by decide) nP)
   -- The call: it stops, or returns as `ReservePost` says.
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof c.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hvec2, hroom, hswap, hmoved,
-    hvno, -, hdf2⟩ | hstop
+  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
@@ -470,6 +476,13 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
           (he.psBlocks r (Entry.old_mem r hr)).2 hi h)
   have hfs2 : FsAt st2.data.dmem c.ps (rootObserved c.sponge c.root) :=
     FsAt.keep hfs1 hso2' fun i hi => nRps i (by omega) (.inl (by omega))
+  have hswap : LiveSwap c.σ σ' c.old (pv.block 1) := liveSwap_of_grown he.liveApart.2.1 hlive2
+  have hvec2 : BytesVecAt σ' st2.data.dmem (c.ps + BitVec.ofNat 64 proofOff) pv c.proof := by
+    rw [hrsi1] at hby2 hroom
+    refine bytesVecAt_of_grown (by rw [← hrdi1]; exact hraw2) hbl2 hby2 hvec1.2.2
+      (WordAt.keep hvec1.1.2.2.1 hso2' fun i hi => ?_) (by omega)
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, addr_add]
+    exact nRps _ (by omega) (.inr (by omega))
   have hroot2 : BytesAt st2.data.dmem c.ra c.bs := by
     obtain ⟨-, nX, -, -, aSX, -, -, aXP, -, -, aXB⟩ := he.geo
     refine BytesAt.keep hroot1 hso2' fun i hi => ?_
@@ -490,7 +503,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       exact nRob q hq i hi hp
   -- The new block: room for the scalar, apart from what is clear of the runtime.
   have hroom' : c.proof.length + digestSize ≤ pv.cap.toNat := by
-    rw [hrdx1] at hroom
+    rw [hrdx1, hrsi1] at hroom
     exact hroom
   have hpvb := VecHdr.block_of_lt (size := 1) (show c.proof.length < pv.cap.toNat by omega)
   have hpvL := hvec2.2.1 _ (by rw [hpvb]; exact List.mem_singleton_self _)
@@ -524,7 +537,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         fun hs => he.out hk he.clear_stk ((hh b hb).2.2 i hi).1 hs⟩⟩
     fs := hfs2
     root := hroot2
-    vec := by rw [← hrdi1]; exact hvec2
+    vec := hvec2
     room := hroom'
     openings := hopen2.1
     oblocks := hopen2.2.1

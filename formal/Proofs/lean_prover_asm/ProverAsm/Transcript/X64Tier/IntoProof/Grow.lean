@@ -17,6 +17,7 @@ namespace ProverAsm.Transcript.X64Tier.IntoProof
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Transcript
+open ProverAsm.Statement.RawVec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Transcript.ProverStateIntoProof
@@ -248,7 +249,7 @@ theorem Ctx.hdr_inLim {E : Env} (hE : E.regions[1]? = some (reg m0 .rsi, 288)) {
 precondition. -/
 theorem Ctx.disj_reserve {d : DataMem} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
     (hH : HeapAt rt σ0 h m0 [] d (reg m0 .rsi + BitVec.ofNat 64 proofOff) bytes σ' hp) :
-    Disjoint ((reg m0 .rsi + BitVec.ofNat 64 proofOff, vecSize) ::
+    Disjoint ((reg m0 .rsi + BitVec.ofNat 64 proofOff, 16) ::
       (rspOf m0 - BitVec.ofNat 64 (intoProofStack S), S + 8) :: hp.block 1) := by
   have hpn := hc.psNw
   have hsn := hc.stackNw
@@ -260,14 +261,14 @@ theorem Ctx.disj_reserve {d : DataMem} {bytes : List UInt8} {σ' : RtState} {hp 
     toNat_add_ofNat _ _ (by simp only [proofOff]; omega)
   have hstk : ∀ j < S + 8, Ours S m0 (rspOf m0 - BitVec.ofNat 64 (intoProofStack S) + BitVec.ofNat 64 j) :=
     fun j hj => .inl (inRange_self_add _ (by omega) (by omega))
-  have hhdr : ∀ i < vecSize, Ours S m0 (reg m0 .rsi + BitVec.ofNat 64 proofOff + BitVec.ofNat 64 i) :=
-    fun i hi => by rw [add_off]; exact ours_ps (by simp only [proofOff, vecSize, psSize] at hi ⊢; omega)
+  have hhdr : ∀ i < 16, Ours S m0 (reg m0 .rsi + BitVec.ofNat 64 proofOff + BitVec.ofNat 64 i) :=
+    fun i hi => by rw [add_off]; exact ours_ps (by simp only [proofOff, psSize] at hi ⊢; omega)
   have hblk : ∀ b ∈ hp.block 1, ∀ j < b.2, ¬Ours S m0 (b.1 + BitVec.ofNat 64 j) :=
     fun b hb j hj ho => hc.ours_not_src (freed := []) (by simp) ho (hH.origin b hb j hj)
   refine ⟨fun r hr => ?_, ?_⟩
   · simp only [List.mem_cons] at hr
     rcases hr with rfl | rfl | hr
-    · unfold NoWrap; rw [e]; simp only [vecSize]; omega
+    · unfold NoWrap; rw [e]; omega
     · unfold NoWrap; dsimp only; omega
     · exact hH.blockNw r hr
   · refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ ?_)
@@ -275,11 +276,11 @@ theorem Ctx.disj_reserve {d : DataMem} {bytes : List UInt8} {σ' : RtState} {hp 
       simp only [List.mem_cons] at hr
       rcases hr with rfl | hr
       · dsimp only
-        refine apart_by (fun p => InRange (reg m0 .rsi) psSize p) (by simp only [vecSize]; omega)
-          (by omega) (fun i hi => hdr_in_ps (inRange_self_add _ hi (by simp only [vecSize] at hi; omega)))
+        refine apart_by (fun p => InRange (reg m0 .rsi) psSize p) (by omega)
+          (by omega) (fun i hi => hdr_in_ps (inRange_self_add _ (by omega) (by omega)))
           fun j hj hin => ?_
         exact apart_not_both hc.stackNw hc.psNw a2 (inRange_self_add _ (by omega) (by omega)) hin
-      · exact apart_by (Ours S m0) (by simp only [vecSize]; omega) (block_pos hr) hhdr (hblk r hr)
+      · exact apart_by (Ours S m0) (by omega) (block_pos hr) hhdr (hblk r hr)
     · exact fun r hr => apart_by (Ours S m0) (by omega) (block_pos hr) hstk (hblk r hr)
     · unfold VecHdr.block
       split <;> simp
@@ -396,12 +397,11 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ r6_rdx]
     exact one_le_ite _ _
   -- `do_reserve_and_handle`'s precondition
-  have hpre : ReservePre rt S σ' hpv (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j))
-      st1.data := by
+  have hpre : ReservePreFor 1 1 false rt S σ' hpv st1.data := by
     refine ⟨hm.df.trans hbase.2.2, ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
       fun l hl i hi hin => hc.got_not_ours hl hi (.inl (inRange_widen
         (by unfold scratchRet at hin; rw [hrS] at hin; exact hin) (by unfold intoProofStack; omega)))⟩,
-      ?_, rsi1, ?_, fun p hp' => ?_⟩
+      ?_, ?_, hH1.vec.2.1, (fun h => nomatch h), ?_, fun p hp' => ?_, ?_⟩
     · obtain ⟨s1, s2⟩ := hc.stack_toNat
       obtain ⟨hst1, -, hmap⟩ := hc.stack
       refine ⟨by rw [rsp1, f1]; omega, by rw [rsp1, f1]; omega, fun i hi => ?_⟩
@@ -411,10 +411,12 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       rw [hrS] at hp'
       exact hc.ours_not_src (freed := []) (by simp)
         (.inl (inRange_widen hp' (by unfold intoProofStack; omega))) (hH1.own p ho)
-    · show BytesVecAt σ' st1.data.dmem (reg st1.data .rdi) hpv _
+    · show RawVecAt st1.data.dmem (reg st1.data .rdi) hpv
       rw [rdi1]
-      exact hH1.vec
-    · show Disjoint ((reg st1.data .rdi, vecSize) :: stackRegion st1.data S :: hpv.block 1)
+      exact ⟨hH1.vec.1.1, hH1.vec.1.2.1⟩
+    · rw [rsi1]
+      exact hH1.vec.1.2.2.2
+    · show Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data S :: hpv.block 1)
       unfold stackRegion
       rw [rdi1, hrS]
       exact hc.disj_reserve hH1
@@ -423,7 +425,10 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       subst hr
       rw [rdi1] at hin
       exact fun ho => hc.ours_not_src (freed := []) (by simp)
-        (.inr (.inr (hdr_in_ps hin))) (hH1.own p ho)
+        (.inr (.inr (hdr_in_ps (inRange_widen hin (by omega))))) (hH1.own p ho)
+    · intro l hl i hi hin
+      rw [rdi1] at hin
+      exact hc.got_not_ours hl hi (.inr (.inr (hdr_in_ps (inRange_widen hin (by omega)))))
   -- what `do_reserve_and_handle` may change besides the proof's capacity and pointer
   let Rc : BitVec 64 → Prop := fun a => σ'.own a ∨ scratch st1.data S a ∨
     InRegions (hpv.block 1) a ∨ (st1.data.dmem.get? a).isNone
@@ -440,10 +445,11 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       cases h3
   refine (At2.callS (Stp := AtStop) (σ := σ6r) (res := []) (resM := []) (p := 4) (lim := limR)
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
-    (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv _) hpre rfl chk6_r
+    (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) hpre rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
-  · obtain ⟨σ'', hv', hRt, hv, hroom, hsw, hmv, hno, -, hdf2⟩ := hq
-    rw [rdi1] at hRt hv hno
+  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, hdf2⟩ := hq
+    rw [rdi1] at hRt hraw hno
+    rw [rsi1] at hby hroom
     -- a byte of the openings' blocks: kept by the call
     have keep : ∀ p, InRegions (restBlocks h) p → st2.data.dmem.get? p = st1.data.dmem.get? p := by
       intro p hp'
@@ -459,6 +465,42 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       · have := hc.rest_mapped hrd1 hp'
         rw [Option.isNone_iff_eq_none.mp h1] at this
         cases this
+    -- the `Vec<u8>` in the block returned: its length word kept by the call
+    have hv : BytesVecAt σ'' st2.data.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) hv'
+        (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j)) := by
+      refine bytesVecAt_of_grown hraw hbl hby hH1.vec.2.2
+        (WordAt.of_agree hH1.vec.1.2.2.1 fun i hi => hRt.2.2.2.1 _ ?_) (by omega)
+      have hpn := hc.psNw
+      unfold NoWrap at hpn
+      simp only [psSize] at hpn
+      have e0 : (reg m0 .rsi + BitVec.ofNat 64 proofOff).toNat = (reg m0 .rsi).toNat + 240 :=
+        toNat_add_ofNat _ _ (by simp only [proofOff]; omega)
+      have ea : reg m0 .rsi + BitVec.ofNat 64 proofOff + 16#64 + BitVec.ofNat 64 i =
+          reg m0 .rsi + BitVec.ofNat 64 (proofOff + 16 + i) := by
+        rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_off, add_off, Nat.add_assoc]
+      have hlt : proofOff + 16 + i < psSize := by simp only [proofOff, psSize]; omega
+      have hin : InRange (reg m0 .rsi) psSize (reg m0 .rsi + BitVec.ofNat 64 (proofOff + 16 + i)) :=
+        inRange_self_add _ hlt (by unfold psSize at hlt; omega)
+      have ho : Ours S m0 (reg m0 .rsi + BitVec.ofNat 64 proofOff + 16#64 + BitVec.ofNat 64 i) := by
+        rw [ea]
+        exact .inr (.inr hin)
+      rintro (h1 | h1 | (h1 | h1) | h1)
+      · exact hc.ours_not_src (freed := []) (by simp) ho (hH1.own _ h1)
+      · unfold scratch at h1
+        rw [hrS, ea] at h1
+        exact hc.not_scratch (.inr (.inl hin)) h1
+      · have e1 : (reg m0 .rsi + BitVec.ofNat 64 (proofOff + 16 + i)).toNat =
+            (reg m0 .rsi).toNat + (proofOff + 16 + i) :=
+          toNat_add_ofNat _ _ (by unfold psSize at hlt; omega)
+        rw [ea, inRange_iff (by rw [e0]; omega), e0, e1] at h1
+        simp only [proofOff] at h1
+        omega
+      · exact hH1.not_block (hc.ours_not_src (freed := []) (by simp) ho) h1
+      · have := hk01 _ (hc.psMapped _ hlt)
+        rw [ea] at h1
+        rw [Option.isNone_iff_eq_none.mp h1] at this
+        cases this
+    have hsw : LiveSwap σ' σ'' (hpv.block 1) (hv'.block 1) := liveSwap_of_grown hH1.apart.2.1 hlive
     refine ⟨⟨hRt.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hb i hi => ?_, hRt.1.2,
       hRt.1.1⟩, (fun c hc' => by cases hc'), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq), fun a ha => ?_, ?_⟩

@@ -262,7 +262,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
         subst hr
         obtain ⟨j, hj, rfl⟩ := InRange.exists hin
         rw [addr_add]
-        exact he.psNO _ (by simp only [proofOff, vecSize, psSize] at hj ⊢; omega)
+        exact he.psNO _ (by simp only [proofOff, psSize] at hj ⊢; omega)
       own := fun p h => .inl h
       swap := fun b => ⟨fun h => if hb : b ∈ c.old then .inr hb else .inl ⟨h, hb⟩,
         fun h => h.elim (·.1) fun hb => (he.ps.2.1.2.1 b hb).1⟩

@@ -189,7 +189,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at this
       exact absurd this (by decide)
-    · exact mid.vecNO _ ⟨_, List.mem_singleton_self _, InRange.mono h (show 16 ≤ vecSize by decide)⟩ hown
+    · exact mid.vecNO _ ⟨_, List.mem_singleton_self _, h⟩ hown
     · exact not_inRange_of_apart (hpsOld r hr).1 nw1 (hpsOld r hr).2 hj h
   case sdisj =>
     obtain ⟨nS, -, -, -, -, aSP, -, -, -, -, aB⟩ := he.geo
