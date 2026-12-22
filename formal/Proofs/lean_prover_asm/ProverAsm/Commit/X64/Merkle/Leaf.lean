@@ -26,6 +26,10 @@ def zeroOk (S : SState) (r o n : Nat) : Bool :=
 def copyOk (S : SState) (r o src n : Nat) : Bool :=
   (List.range n).all fun j => findWrite r (o + j) S.mem == some (.load r (src + 8 * (j / 8)) 8, j % 8)
 
+/-- The leaf wrote none of the `n` bytes at `o` of region `r`. -/
+def keptOk (S : SState) (r o n : Nat) : Bool :=
+  (List.range n).all fun j => findWrite r (o + j) S.mem == none
+
 /-- The 8 bytes at `o` of region `r` are the word `v` of the leaf. -/
 def wordOk (S : SState) (r o : Nat) (v : Sym) : Bool :=
   (List.range 8).all fun t => findWrite r (o + t) S.mem == some (v, t)
@@ -64,6 +68,20 @@ theorem zeros_write (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat
   rw [h, List.getElem_replicate]
   show some (byteOf (BitVec.ofNat 64 0) (j % 8)) = some 0
   simp [byteOf]
+
+/-- **Bytes the leaf did not write** are as the environment held them. -/
+theorem kept_write (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) (hw : keptOk S r o n = true)
+    {bs : List UInt8} (hn : bs.length = n) (hsrc : BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :
+    BytesAt d.dmem (b + BitVec.ofNat 64 o) bs := by
+  intro j hj
+  have h := beq_iff_eq.mp (List.all_eq_true.mp hw j (List.mem_range.mpr (hn ▸ hj)))
+  rw [addr_add, hm.mem r b sz hb (o + j) (by omega)]
+  unfold memByte
+  rw [h]
+  show env.mem0.get? (b + BitVec.ofNat 64 (o + j)) = _
+  rw [← addr_add]
+  exact hsrc j hj
 
 /-- **A copy the leaf wrote** of the environment's words at `src` in the same region. -/
 theorem copy_write (hm : Match env S d) {r o src n : Nat} {b : BitVec 64} {sz : Nat}
