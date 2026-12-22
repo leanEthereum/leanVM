@@ -152,6 +152,8 @@ structure PK (c : Call) (bl : List Region) (g : Nat → BitVec 64) (d : MachineD
     (g 36).toNat (segment c)
   len : g 37 = BitVec.ofNat 64 (segment c).length
   cap : (segment c).length ≤ (g 35).toNat ∧ (g 35).toNat < 2 ^ 63
+  /-- The run's blocks are apart. -/
+  disj : bl.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
 
 /-- **After `sample_vec`** (`c64`): `PK` with the segment's block. -/
 abbrev P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop := PK c (segBl c g) g d
@@ -324,7 +326,10 @@ theorem seg_call (he : Entry c)
       · exact .inr (.inl (.inr h))
       · exact .inr (.inr (.inr h))
     refine ⟨hdf2, hPS.g30, hPS.g31, ⟨σ', hrun1.call he hf2 (fun p hp ↦ ?_) (fun p h ↦ h.elim)
-        (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_⟩
+        (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_, by
+          unfold segBl; split
+          · exact List.Pairwise.nil
+          · exact List.pairwise_singleton _ _⟩
     · rcases hp with hp | hp | hp
       · exact .inl (he.scratch_call hr1 hp)
       · rw [hdi1] at hp

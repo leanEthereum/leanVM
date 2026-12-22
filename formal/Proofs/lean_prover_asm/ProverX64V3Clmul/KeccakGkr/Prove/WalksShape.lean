@@ -108,6 +108,8 @@ theorem w64_ok :
   heavy_decide
 /-- `w94`'s stop leaf: RSP. -/
 theorem w94_ok : w94.S1.reg .rsp = some (.ptr 0 16) := by heavy_decide
+/-- `w94`'s leaf at `104`: the writes in the frame. -/
+theorem w94_leaf0 : writesWithin w94.S0 lim0 = true := by heavy_decide
 theorem e104 : edgeOkF 18 [(39, .var 40)] c94 c104 8 w94.S0 lim0 = true := by heavy_decide
 theorem e104_cov : (c94.dirty ++ lim0).all (covered [(39, .var 40)] [] c94 c104) = true := by
   heavy_decide

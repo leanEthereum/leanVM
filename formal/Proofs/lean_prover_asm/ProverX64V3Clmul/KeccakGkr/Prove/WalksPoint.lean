@@ -17,7 +17,9 @@ The walks of `ProverX64V3Clmul.KeccakGkr.Prove.Cuts` from the point's buffer (di
 through the point's two copies, the weights' clone and the third division, to the `mu` table's
 `malloc` (directive `199`). With each walk, the checks of its leaves against the cuts they reach
 (`edgeOkF`, `callOk2`) and that the cut reached covers the ranges written (`covered`). One module
-per stretch keeps a build's memory under its cap; the checks stay with their walks, whose states the
+per stretch keeps a build's memory under its cap; `w104` and `w125` stop at the blocks of
+`do_reserve_and_handle`'s calls (`2137`, `2147`), which the capacity excludes, so that every call
+of a walk returns where its cut says; the checks stay with their walks, whose states the
 kernel would otherwise unfold again.
 -/
 
@@ -30,9 +32,9 @@ set_option Elab.async false
 
 public section
 
-sym_walk w104 := run code jt ([125] ++ stopSites) c104.i c104.S
+sym_walk w104 := run code jt ([125, 2137] ++ stopSites) c104.i c104.S
 sym_walk w124 := run code jt ([125] ++ stopSites) c124.i c124.S
-sym_walk w125 := run code jt ([144] ++ stopSites) c125.i c125.S
+sym_walk w125 := run code jt ([144, 2147] ++ stopSites) c125.i c125.S
 sym_walk w143 := run code jt ([144] ++ stopSites) c143.i c143.S
 sym_walk w144 := run code jt ([170] ++ stopSites) c144.i c144.S
 sym_walk w156 := run code jt ([170] ++ stopSites) c156.i c156.S
@@ -44,6 +46,12 @@ end
 
 public section
 
+/-- `w104`'s `memcpy` of the instance's `n_log - 4` last variables into the point's buffer. -/
+theorem w104_call :
+    w104.S2.reg .rsp = some (.ptr 0 8) ∧ w104.S2.reg .rdi = some (.var 38) ∧
+    w104.S2.reg .rsi = some (.bin .add .W64 (.var 41) (.lit 96)) ∧
+    w104.S2.reg .rdx = some (times24 nl4) ∧ writesWithin w104.S2 lim0 = true := by
+  heavy_decide
 theorem e125a : edgeOkF 18 [] c104 c125 8 w104.S1 lim0 = true := by heavy_decide
 theorem e125a_cov : (c104.dirty ++ lim0).all (covered [] [] c104 c125) = true := by heavy_decide
 theorem e124 : callOk2 [] [] [] c104 c124 8 w104.S2 lim0 [cstk] [] = true := by heavy_decide

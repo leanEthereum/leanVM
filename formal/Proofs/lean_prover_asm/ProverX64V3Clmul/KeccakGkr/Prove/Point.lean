@@ -232,13 +232,14 @@ theorem PK.call (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d' 
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ False) ∧
       ¬c.X.Shared c.lines d.dmem p ∧ ¬PsBytes c p)
-    (hdf : d'.df = false) : PK c bl' g d' := by
+    (hdisj : bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) (hdf : d'.df = false) :
+    PK c bl' g d' := by
   have hW' : ∀ p, scratch d c.S p → Wr c p := fun p hp ↦ .inl (he.scratch_call hr1 hp)
   have hps := hr.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr1 hp))
     (fun p hp ↦ (hG' p hp).2.2) (fun _ h ↦ h.elim) fun b hb ↦ hlive b (hr.keep b hb)
   refine ⟨hdf, h.g30, h.g31, ⟨σ2, hr.call he hf hW' (fun p hp ↦ ⟨(hG' p hp).1.elim .inl
       fun h ↦ .inr (.inl h), (hG' p hp).2.1⟩) (fun b hb ↦ .inl (hlive b hb)) hbl' hps⟩,
-    sliceE_agree h.seg fun i hi ↦ hf.2.2.2.1 _ fun hx ↦ ?_, h.len, h.cap⟩
+    sliceE_agree h.seg fun i hi ↦ hf.2.2.2.1 _ fun hx ↦ ?_, h.len, h.cap, hdisj⟩
   obtain ⟨b, hb, hin⟩ := seg_bytes h hi
   obtain ⟨hno, hmap⟩ := hr.block_off (hsg b hb) hin
   rcases hx with hx | hx | hx | hx
@@ -252,7 +253,7 @@ theorem PK.congr {bl : List Region} {g g' : Nat → BitVec 64} {d : MachineData}
     (h30 : g' 30 = g 30) (h31 : g' 31 = g 31) (h35 : g' 35 = g 35) (h36 : g' 36 = g 36)
     (h37 : g' 37 = g 37) : PK c bl g' d :=
   ⟨h.df, h30.trans h.g30, h31.trans h.g31, h.run, by rw [h36]; exact h.seg, h37.trans h.len,
-    by rw [h35]; exact h.cap⟩
+    by rw [h35]; exact h.cap, h.disj⟩
 
 /-- A number in read bytes at the entry is there along the run. -/
 theorem natAt_rd (he : Entry c) {G : BitVec 64 → Prop} {lines : Nat → BitVec 64 × Nat}
@@ -265,6 +266,11 @@ theorem natAt_rd (he : Entry c) {G : BitVec 64 → Prop} {lines : Nat → BitVec
     exact this
   · have := hv.2.1 i (by simpa [ProverAsm.Statement.leBytes] using hi)
     rw [this]; rfl
+
+/-- **A ghost an edge keeps**: none of `σ`'s. -/
+theorem gOf_keep {σ : List (Nat × Sym)} {env : Env} {j : Nat} (hσ : ∀ q ∈ σ, q.1 ≠ j) :
+    gOf σ env j = env.vars j := by
+  simp only [gOf, sv, lookup_none' hσ, Option.getD_none, Sym.eval]
 
 /-- The frame's range the walks write (`lim0`) is on the call's stack. -/
 theorem lim0_stack (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016))
@@ -286,7 +292,7 @@ theorem PK.write (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d'
     (hW : ∀ p, W p → scratchRet c.m0 c.n p) (hdf : d'.df = d.df) : PK c bl g d' := by
   obtain ⟨σc, hr⟩ := h.run
   refine ⟨hdf.trans h.df, h.g30, h.g31, ⟨σc, hr.write he (fun _ h ↦ h.elim) hk hs
-    fun p hp ↦ .inl (hW p hp)⟩, sliceE_agree h.seg fun i hi ↦ hs _ fun hw ↦ ?_, h.len, h.cap⟩
+    fun p hp ↦ .inl (hW p hp)⟩, sliceE_agree h.seg fun i hi ↦ hs _ fun hw ↦ ?_, h.len, h.cap, h.disj⟩
   obtain ⟨b, hb, hin⟩ := seg_bytes h hi
   exact he.block_not_stack hr (fun _ h ↦ h.elim) (hsg b hb) hin (hW _ hw)
 
@@ -377,9 +383,9 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
         ⟨(hrun1.blocks b hb).2 p hp, hrun1.blOff b hb p hp⟩⟩
     have hPK : ∀ {bl'}, (∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
         (c.σ.own p ∨ Unm c.m0 p ∨ False) ∧ ¬c.X.Shared c.lines st1.data.dmem p ∧ ¬PsBytes c p) →
-        PK c bl' g' st2.data := fun hbl' ↦
+        (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → PK c bl' g' st2.data := fun hbl' hdj ↦
       (PK.call he hP1 hrun1 (fun _ h ↦ h) hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim)
-        (fun _ _ _ _ h ↦ h) hlive2 hbl' hdf2).congr (hg 30 (by decide) (by decide) (by decide))
+        (fun _ _ _ _ h ↦ h) hlive2 hbl' hdj hdf2).congr (hg 30 (by decide) (by decide) (by decide))
         (hg 31 (by decide) (by decide) (by decide)) (hg 35 (by decide) (by decide) (by decide))
         (hg 36 (by decide) (by decide) (by decide)) (hg 37 (by decide) (by decide) (by decide))
     have hsegc : segBl c g' = segBl c g :=
@@ -412,8 +418,27 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       rw [hg 17 (by decide) (by decide) (by decide), hA.fixed.base_eq]
     · rw [hsegc, hg38]
       rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
-      · exact .inl ⟨h0, hPK hseg⟩
-      · refine .inr ⟨hne, hPK fun b hb ↦ ?_⟩
+      · exact .inl ⟨h0, hPK hseg hP1.disj⟩
+      · refine .inr ⟨hne, hPK (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.disj⟩)⟩
+        swap
+        · -- the new block is apart from the segment's: its bytes were the runtime's or unmapped.
+          rw [← hn]
+          obtain ⟨hlb, -⟩ := hrun1.blocks b hb
+          have hpos : 0 < b.2 := by
+            unfold segBl at hb; split at hb
+            · exact absurd hb List.not_mem_nil
+            · rename_i hn0
+              rw [List.mem_singleton] at hb; subst hb
+              have := hP1.cap.1
+              have : (segment c).length = segN c := length_sampledN _ _
+              simp only; omega
+          refine apart_of_bytes (by omega) hpos fun i hi hin ↦ ?_
+          obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
+          obtain ⟨hno, hmap⟩ := hrun1.block_off hb (inRange_of_lt _ hi)
+          rcases (hh.2.2 j hj).1 with h | h | h
+          · exact hno (he' ▸ h)
+          · exact not_isNone_of_isSome hmap (he' ▸ h)
+          · exact h
         rcases List.mem_cons.mp hb with rfl | hb
         · rw [← hn]
           refine ⟨by rw [hl]; exact List.mem_cons_self, fun p hp ↦ ?_⟩
@@ -424,6 +449,73 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
           exact ⟨hborn, hrun1.off_of_born he (fun _ h ↦ h.elim) (hb'.imp_right fun h ↦
             h.elim id fun h ↦ h.elim)⟩
         · exact hseg b hb
+
+end
+
+/-! ## The point's buffer -/
+
+@[expose] public section
+
+variable [Kraken.Labels]
+
+/-- **The point's buffer** (`c104`): the buffer (ghost `38`) a block of `24 L` bytes of the run,
+its capacity (ghost `39`) and length `L` (ghost `40`), the instance's buffer (ghost `41`). -/
+structure P104 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  g39 : g 39 = BitVec.ofNat 64 (ptLen c)
+  g40 : g 40 = BitVec.ofNat 64 (ptLen c)
+  inst : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At c.Rd) c.m0.dmem
+    (g 41).toNat c.output.instance
+  ne : g 38 ≠ 0
+  pk : PK c ((g 38, 24 * ptLen c) :: segBl c g) g d
+
+end
+
+public section
+
+variable [Host] {k : Nat} {c : Call}
+
+/-- **From `c94`**: the buffer is null, a stop; else the point's buffer (`c104`). -/
+theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g' st') st := by
+  have hP := hA.p
+  refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm w94_ok (by decide) hpc).mono fun _ h ↦ .inl h,
+      trivial⟩
+  let env := c94.envAt k g st.data
+  have hne : g 38 ≠ 0 := by
+    have hz : (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var 38) (.var 38)) (.lit 0))).eval
+        env = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+      Bool.not_eq_true', beq_eq_false_iff_ne] at hz
+    exact hz
+  have hpk : PK c ((g 38, 24 * ptLen c) :: segBl c g) g st.data := by
+    rcases hP.res with ⟨h0, -⟩ | ⟨-, h⟩
+    · exact absurd h0 hne
+    · exact h
+  have hb0 := region0 hA (A := c94) rfl
+  have hk : ∀ j, j ≠ 39 → gOf [(39, .var 40)] env j = g j := fun j hj ↦
+    gOf_keep fun q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; exact Ne.symm hj
+  have hpk' := (hpk.write he (fun b hb ↦ List.mem_cons_of_mem _ hb) (hm.kept_ro hA.wf)
+    (hm.sameOutside_within hA.wf (w94_leaf0)) (fun p hp ↦ lim0_stack he hb0 hp)
+    hm.df).congr (hk 30 (by decide)) (hk 31 (by decide)) (hk 35 (by decide)) (hk 36 (by decide))
+    (hk 37 (by decide))
+  refine .done _ (.inr ⟨_, At2.nextF (B := c104) (P' := P104 c) (H' := NoH) hA hm hpc e104
+    (fresh2_none (Nat.le_refl _)) (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
+    (covered_cov (fun _ _ ↦ rfl) e104_cov fun a h ↦ h)
+    ⟨hP.g40, by rw [hk 40 (by decide)]; exact hP.g40, by rw [hk 41 (by decide)]; exact hP.inst,
+      by rw [hk 38 (by decide)]; exact hne, ?_⟩⟩)
+  · simp only [c104, base, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (c104.regions (gOf [(39, .var 40)] env))[0]? = _
+    rw [Cut.regions_get]
+    show some (gOf [(39, .var 40)] env 17, 2016) = _
+    rw [hk 17 (by decide), hA.fixed.base_eq]
+  · rw [hk 38 (by decide), segBl_congr (hk 35 (by decide)) (hk 36 (by decide))]
+    exact hpk'
 
 end
 
