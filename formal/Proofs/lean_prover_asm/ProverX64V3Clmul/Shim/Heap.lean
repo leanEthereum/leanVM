@@ -112,6 +112,25 @@ theorem PF.W_ok {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
   unfold ProverAsm.Model.Shim.proveWrites
   simp only [hp.buf, ↓reduceIte]
 
+/-- **To the second drop loop**, the leaf's ghosts' `GW` given: a leaf at its entry, the result's
+blocks given back, a status. -/
+theorem PF.toL2' (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem} {rb : List HeapBlock}
+    {L F : Nat} (hp : PF C c x r dp rb [] L F g s.data) (hb : (r.W C c x).bytes = none)
+    {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
+    (hpc : s1.pc = Host.addrOf (c.k + (lEntry L2 true).i)) {σ : List (Nat × Sym)}
+    {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A (lEntry L2 true) 6 S lim = true)
+    (hlim : limOk A lim = true) (hcv : (A.dirty ++ lim).all (covered σ [] A (lEntry L2 true)) = true)
+    (hgw : GW r (r.W C c x).length (r.W C c x).faultPc (gOf σ (A.envAt c.k g s.data)))
+    (hst : (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status) :
+    Eventually (step1 Host.exe) (Final C c x) s1 := by
+  have hrt := hp.rt
+  rw [List.nil_append] at hrt
+  exact ProverX64V3Clmul.Shim.entry2 H.he H.hr H.hp H.hfree H.hdrop
+    (to_entry H.he hrs hA hrt hp.agree hp.df hm hpc hok hlim hcv hgw (by simpa using hst)
+      fun bs h ↦ by rw [hb] at h; cases h)
+
 /-- **To the second drop loop**: a leaf at its entry, the result's blocks given back, the writes'
 `length` and `fault_pc` the output's, a status. -/
 theorem PF.toL2 (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
@@ -126,12 +145,10 @@ theorem PF.toL2 (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hσ : ∀ j, j ≠ 29 → gOf σ (A.envAt c.k g s.data) j = g j)
     (hst : (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status) :
     Eventually (step1 Host.exe) (Final C c x) s1 := by
-  have hrt := hp.rt
-  rw [List.nil_append] at hrt
   subst hL hF
-  exact ProverX64V3Clmul.Shim.entry2 H.he H.hr H.hp H.hfree H.hdrop
-    (to_entry H.he hrs hA hrt hp.agree hp.df hp.gw hm hpc hok hlim hcv hσ (by simpa using hst)
-      fun bs h ↦ by rw [hb] at h; cases h)
+  exact PF.toL2' H hrs hA hp hb hm hpc hok hlim hcv
+    (hp.gw.mono (fun j hj ↦ hσ j (by omega)) ((hσ 66 (by omega)).trans hp.gw.len)
+      ((hσ 67 (by omega)).trans hp.gw.fpc) hp.gw.lt) hst
 
 /-! ## The cuts -/
 

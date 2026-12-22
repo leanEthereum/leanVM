@@ -113,19 +113,16 @@ theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {
     (hrt : Rt c (r.elems 0 ++ r.wb ++ r.bl) dp s.data.dmem)
     (hag : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
       dp.get? (b.1 + BitVec.ofNat 64 i) = r.dh.get? (b.1 + BitVec.ofNat 64 i))
-    (hdf : s.data.df = false) (hgw : GW r (r.W C c x).length (r.W C c x).faultPc g)
-    {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
+    (hdf : s.data.df = false) {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lEntry L st).i)) {σ : List (Nat × Sym)}
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A (lEntry L st) 6 S lim = true)
     (hlim : limOk A lim = true) (hcv : (A.dirty ++ lim).all (covered σ [] A (lEntry L st)) = true)
-    (hσ : ∀ j, j ≠ 29 → gOf σ (A.envAt c.k g s.data) j = g j)
+    (hgw' : GW r (r.W C c x).length (r.W C c x).faultPc (gOf σ (A.envAt c.k g s.data)))
     (hst : if st then (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status
       else (r.W C c x).status = 0)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt s.data.dmem c.buf bs) :
     At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st)
       (gOf σ (A.envAt c.k g s.data)) s1 := by
-  have hgw' := hgw.mono (g' := gOf σ (A.envAt c.k g s.data)) (fun j hj ↦ hσ j (by omega))
-    ((hσ 66 (by omega)).trans hgw.len) ((hσ 67 (by omega)).trans hgw.fpc) hgw.lt
   refine next_edge he hrs hA (Rt.dh hrt hag) hdf hm hpc hok hlim hcv
     (fresh2_none (by simp [lEntry, mk, baseRs])) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt' hdf' hb ↦
