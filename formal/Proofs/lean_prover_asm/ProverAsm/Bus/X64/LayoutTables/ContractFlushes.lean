@@ -141,6 +141,66 @@ def countedClosureLabel : Label := "_RNCNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNt
 def FormSliceAt (d : DataMem) (a : BitVec 64) (fs : List FormRs) (ts : List (Option Node)) : Prop :=
   ts.length = fs.length ∧ ∀ i (h : i < fs.length) (h' : i < ts.length), FormAt d (off a (24 * i)) fs[i] ts[i]
 
+/-! ## `Vec<Form>::extend` from a slice -/
+
+/-- `<Vec<Form> as SpecExtend<&Form, slice::Iter<Form>>>::spec_extend`. -/
+def specExtendLabel : Label :=
+  "_RNvXs1_NtNtCsgFX3jaOk65H_5alloc3vec11spec_extendINtB7_3VecNtNtCs2L9M1WNSt1a_8verifier6layout4FormEINtB5_10SpecExtendRBU_INtNtNtCskADBYZwJmSU_4core5slice4iter4IterBU_EE11spec_extendBY_"
+
+/-- The stack `spec_extend` needs, its callees needing `Sr` and the trees it clones of height at most `H`: its
+96 bytes (the return address, six pushes, 40 bytes of locals) and `clone_subtree`'s 192 per level. -/
+def specExtendStack (Sr H : Nat) : Nat := Sr + 192 * (H + 1) + 96
+
+section
+variable [Kraken.Labels]
+
+/-- `spec_extend(vec, start, end)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a
+multiple of 16 (the ABI's, which `clone_subtree` asks for); RDI a `Vec<Form>` with buffer `b` and `l` elements,
+its block below `2^63` bytes and live; RSI and RDX the slice's ends, `fs.length` forms holding `fs` with trees
+`ts`, each at a height at most `H` (its word at offset `8`, `hs`); the trees' blocks live; the `Vec`, the slice,
+the stack, the buffer's block and the trees' blocks pairwise apart, the first two none of the runtime's and the
+`Vec` apart from the runtime's GOT slots; the direction flag clear. -/
+def SpecExtendPre (rt : Runtime) (S H : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
+    (ts : List (Option Node)) (hs : List Nat) (m : MachineData) : Prop :=
+  let v := reg m .rdi
+  let p := reg m .rsi
+  let rs := [(v, 24), (p, 24 * fs.length)]
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ VecHdrAt m.dmem v b l ∧ 24 * b.cap < 2 ^ 63 ∧
+    reg m .rdx = off p (24 * fs.length) ∧ FormSliceAt m.dmem p fs ts ∧ hs.length = fs.length ∧
+    (∀ i (h : i < hs.length), UsizeAt m.dmem (off p (24 * i + 8)) hs[i] ∧ hs[i] ≤ H) ∧
+    BlocksLive σ m.dmem (b.block 24 ++ ts.flatMap formBlocks) ∧ NotOwned σ rs ∧ GotApart v 24 ∧
+    Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: (b.block 24 ++ ts.flatMap formBlocks))
+
+/-- `spec_extend`'s postcondition: the runtime goes to some `σ'`, memory changes only in the `Vec`, the old buffer's
+block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Vec` has buffer `b'` and `l +
+fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
+none for an empty form); the new buffer the old one or handed out of the runtime's memory, unmapped memory or the
+old block; the live blocks the old ones with the old buffer replaced by the new and the clones' blocks added, those
+handed out of the runtime's memory or unmapped memory and pairwise apart; the direction flag clear. -/
+def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
+    (m m' : MachineData) : Prop :=
+  let v := reg m .rdi
+  ∃ σ' b' ts', RtPost rt S σ σ' (fun a ↦ InRange v 24 a ∨ InRegions (b.block 24) a) m m' ∧
+    VecHdrAt m'.dmem v b' (l + fs.length) ∧ 24 * b'.cap < 2 ^ 63 ∧
+    BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
+    BlocksLive σ' m'.dmem (b'.block 24) ∧ LiveSwap σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
+    (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
+    (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (fun _ ↦ False) m m' x.1 x.2) ∧
+    (ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ m'.df = false
+
+end
+
+section
+variable [Host]
+
+/-- **`spec_extend`'s contract**, its callees needing `Sr` bytes of stack: a capacity overflow or a failed
+allocation ends at a stop entry, as does the `unwrap` of a nonempty form's root, which `FormAt` does not rule out. -/
+def SpecExtendSpec (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ b l fs ts hs, specExtendStack Sr H ≤ S →
+    SpecOrStop (Kraken.label! specExtendLabel) (SpecExtendPre rt S H σ b l fs ts hs) (SpecExtendPost rt S σ b l fs)
+
+end
+
 section
 variable [Kraken.Labels]
 
