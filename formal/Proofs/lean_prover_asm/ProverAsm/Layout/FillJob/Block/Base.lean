@@ -11,8 +11,11 @@ proofs treat it as a function entered from `m0` with `fsz = 8`, as `Layout.X64.F
 ghost 17 is RSP − 8 (`Fragment.fragBase`), region 0 is the trampoline's frame from there, `frameSize + 8` bytes, so
 that the frame slot `o(%rsp)` is offset `o + 8` of region 0, and the callees' return slot is offset `0`.
 
-- `OutB`: the block's outer memory, what may change outside its cuts' regions: the stack below the frame and the
-  runtime's memory at `m0` (`RtMem`), but the frame region.
+- `OutB`: the block's outer memory, what may change outside its cuts' regions: the stack below the frame, the
+  runtime's memory at `m0` (`RtMem`) and `TABLES`' buffers at `m0` (`gPowBlocks`), but the frame region. With
+  `TABLES`' buffers outer memory at `m0`, the regions of its buffers in the cuts after the `Once` check are born
+  regions whether `TABLES` was built before the block or by it (outer memory or the runtime's at `m0`); that the
+  block keeps a built `TABLES`' buffers is the runtime invariant's to state.
 - `FrameFacts`: what the block needs of the frame and is not yet in `FillBlockPre` (the frame mapped and not
   wrapping, RSP 16-aligned, `clmul`'s tables at their labels); the step lemmas take it as a hypothesis.
 - `start_at`: the state at the piece's start is at a cut whose ghosts below 18 are the fixed ones.
@@ -23,6 +26,7 @@ namespace ProverAsm.Layout.FillJob.Block
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.Build.X64 (gPowBlocks)
 
 @[expose] public section
 
@@ -33,11 +37,11 @@ variable [Kraken.Labels]
 abbrev InFrameB (m0 : MachineData) (frameSize : Nat) (a : BitVec 64) : Prop :=
   InRange (Fragment.fragBase m0) (frameSize + 8) a
 
-/-- **The block's outer memory**: the `S` bytes of stack below RSP and the runtime's memory at `m0` (`RtMem`: its
-own, the unmapped, the workers' scratch lines), but the frame region. -/
+/-- **The block's outer memory**: the `S` bytes of stack below RSP, the runtime's memory at `m0` (`RtMem`: its
+own, the unmapped, the workers' scratch lines) and `TABLES`' buffers at `m0`, but the frame region. -/
 def OutB (S frameSize : Nat) (σ0 : RtState) (T : Nat) (lines0 : Nat → BitVec 64 × Nat) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
-  (scratch m0 S a ∨ RtMem σ0 T lines0 m0.dmem a) ∧ ¬ InFrameB m0 frameSize a
+  (scratch m0 S a ∨ RtMem σ0 T lines0 m0.dmem a ∨ InRegions (gPowBlocks m0.dmem) a) ∧ ¬ InFrameB m0 frameSize a
 
 /-- **What the block needs of its frame**, not yet in `FillBlockPre`: the `frameSize` bytes from RSP data memory
 that does not wrap, RSP 16-aligned (a call from the frame enters its callee with RSP `8` modulo `16`), `clmul`'s
@@ -48,18 +52,18 @@ structure FrameFacts (S frameSize : Nat) (m0 : MachineData) : Prop where
   align : (rspOf m0).toNat % 16 = 0
   tables : ProverAsm.Statement.TablesAt m0 S ProverAsm.Statement.Bus.clmulRodata
 
-omit [Kraken.Labels] in
 /-- A frame byte is no outer memory. -/
 theorem outB_frame {S frameSize : Nat} {σ0 : RtState} {T : Nat} {lines0 : Nat → BitVec 64 × Nat}
     {m0 : MachineData} {a : BitVec 64} (h : InFrameB m0 frameSize a) : ¬ OutB S frameSize σ0 T lines0 m0 a :=
   fun hO => hO.2 h
 
-/-- **A byte off the runtime's state, mapped and off the stack is no outer memory**: the bytes the job reads
-(`FillJ`, by `FillBlockPre`'s `OffRt` and its apartness from the stack) and `TABLES`' buffers (`HeapPre`). -/
+/-- **A byte off the runtime's state, mapped, off the stack and off `TABLES`' buffers is no outer memory**: the bytes
+the job reads (`FillJ`, by `FillBlockPre`'s `OffRt`, its apartness from the stack and `FillRel`'s from the buffers). -/
 theorem outB_of_off {S frameSize : Nat} {σ0 : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines0 : Nat → BitVec 64 × Nat} {m0 : MachineData} {a : BitVec 64} (hrt : OffRt σ0 T tbs off lines0 a)
-    (hm : (m0.dmem.get? a).isSome) (hs : ¬ scratchRet m0 S a) : ¬ OutB S frameSize σ0 T lines0 m0 a := by
-  rintro ⟨hs' | ho | hn | ⟨i, hi, hl⟩, -⟩
+    (hm : (m0.dmem.get? a).isSome) (hs : ¬ scratchRet m0 S a) (hb : ¬ InRegions (gPowBlocks m0.dmem) a) :
+    ¬ OutB S frameSize σ0 T lines0 m0 a := by
+  rintro ⟨hs' | (ho | hn | ⟨i, hi, hl⟩) | hg, -⟩
   · refine hs ?_
     unfold scratch at hs'
     unfold scratchRet
@@ -68,6 +72,7 @@ theorem outB_of_off {S frameSize : Nat} {σ0 : RtState} {T : Nat} {tbs : Nat →
   · rw [Option.isNone_iff_eq_none.mp hn] at hm
     cases hm
   · exact hrt.2.2 i hi (.inr hl)
+  · exact hb hg
 
 end
 
