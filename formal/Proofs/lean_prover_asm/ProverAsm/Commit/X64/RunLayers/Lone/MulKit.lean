@@ -30,17 +30,24 @@ set_option Elab.async false
 
 /-! ## The leaves' words -/
 
-/-- The high word of the carry-less product of a word `v` and the twiddle. -/
-def hiV (v : Sym) : Sym := .bin .clmulhi .W64 v (.var 29)
+/-- The high word of the carry-less product of a word `v` and the twiddle in ghost `tw`. -/
+def hiQ (tw : Nat) (v : Sym) : Sym := .bin .clmulhi .W64 v (.var tw)
 
-/-- The low word of the carry-less product of a word `v` and the twiddle. -/
-def loV (v : Sym) : Sym := .bin .clmul .W64 v (.var 29)
+/-- The low word of the carry-less product of a word `v` and the twiddle in ghost `tw`. -/
+def loQ (tw : Nat) (v : Sym) : Sym := .bin .clmul .W64 v (.var tw)
 
 /-- `hi · (x + 1)`, as the code computes it (`vpaddq`, `vpxor`). -/
-def foldV (v : Sym) : Sym := mkBin .xor .W64 (mkBin .add .W64 (hiV v) (hiV v)) (hiV v)
+def foldQ (tw : Nat) (v : Sym) : Sym := mkBin .xor .W64 (mkBin .add .W64 (hiQ tw v) (hiQ tw v)) (hiQ tw v)
 
 /-- The shuffle's mask for the four words `vs`: their high words' top nibbles (`vpsrlq` by 60). -/
-def nibV (vs : Nat → Sym) : List Sym := mkLanes 4 fun j => mkBin .shr .W64 (hiV (vs j)) (.lit 60)
+def nibQ (tw : Nat) (vs : Nat → Sym) : List Sym :=
+  mkLanes 4 fun j => mkBin .shr .W64 (hiQ tw (vs j)) (.lit 60)
+
+/-- `hiQ`, `loQ`, `foldQ`, `nibQ` with the lone-layer closure's twiddle, ghost `29`. -/
+abbrev hiV (v : Sym) : Sym := hiQ 29 v
+abbrev loV (v : Sym) : Sym := loQ 29 v
+abbrev foldV (v : Sym) : Sym := foldQ 29 v
+abbrev nibV (vs : Nat → Sym) : List Sym := nibQ 29 vs
 
 /-- The bottom row's words in a four-lane leaf (region `14`). -/
 def v14 (t : Nat) : Sym := .load 14 (8 * t) 8
@@ -81,18 +88,18 @@ theorem shr60_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem eval_nib {vs : Nat → Sym} {j : Nat} (hj : j < 4) :
-    (vlaneAt (nibV vs) j).eval E = ph ((vs j).eval E) (E.vars 29) >>> 60 := by
-  simp only [nibV, vlaneAt_mkLanes, hj, ↓reduceIte, eval_mkBin]
+theorem eval_nib {tw : Nat} {vs : Nat → Sym} {j : Nat} (hj : j < 4) :
+    (vlaneAt (nibQ tw vs) j).eval E = ph ((vs j).eval E) (E.vars tw) >>> 60 := by
+  simp only [nibQ, vlaneAt_mkLanes, hj, ↓reduceIte, eval_mkBin]
   rw [show (Sym.lit 60).eval E = BitVec.ofNat 64 60 from rfl, shr64 _ 60 (by decide),
-    show (hiV (vs j)).eval E = BinOp.apply .clmulhi .W64 ((vs j).eval E) (E.vars 29) from rfl,
+    show (hiQ tw (vs j)).eval E = BinOp.apply .clmulhi .W64 ((vs j).eval E) (E.vars tw) from rfl,
     clmulhi64]
 
 /-- **The shuffle's lane `t`** is `spill` of the high word's top nibble. -/
-theorem eval_shuf {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
-    (shufLaneSym tabL (nibV vs) t).eval E = spill (ph ((vs t).eval E) (E.vars 29) >>> 60) := by
+theorem eval_shuf {tw : Nat} {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
+    (shufLaneSym tabL (nibQ tw vs) t).eval E = spill (ph ((vs t).eval E) (E.vars tw) >>> 60) := by
   have hX := vecOk_ofInt (env := E) (k := 256) (by decide) tabL
-  have hM := vecOk_ofInt (env := E) (k := 256) (by decide) (nibV vs)
+  have hM := vecOk_ofInt (env := E) (k := 256) (by decide) (nibQ tw vs)
   have hS := vecOk_shuffleBytesSym (w := .W256) hX hM
   have h1 := hS t (by show 64 * t < 256; omega)
   simp only [vlaneAt_mkLanes, show t < vlanes .W256 from ht, ↓reduceIte] at h1
@@ -100,19 +107,19 @@ theorem eval_shuf {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
       BitVec.ofNat 64 (tabN4.getD j 0) := fun j hj => by
     rw [hX j (by omega)]
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;> rfl
-  have hm : lane64 (BitVec.ofInt 256 (lanesNat E (nibV vs) : Int)) t =
-      ph ((vs t).eval E) (E.vars 29) >>> 60 := by
+  have hm : lane64 (BitVec.ofInt 256 (lanesNat E (nibQ tw vs) : Int)) t =
+      ph ((vs t).eval E) (E.vars tw) >>> 60 := by
     rw [hM t (by omega), eval_nib ht]
   rw [← h1, lane_spill hx ht (by rw [hm]; exact shr60_lt _), hm]
 
 /-- The code's reduction of a word `v` times the twiddle, `lo ^ spill ^ fold << 3 ^ fold`. -/
-theorem eval_red {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
-    (loV (vs t)).eval E ^^^ (shufLaneSym tabL (nibV vs) t).eval E ^^^
-        ((foldV (vs t)).eval E <<< 3) ^^^ (foldV (vs t)).eval E =
+theorem eval_red {tw : Nat} {vs : Nat → Sym} {t : Nat} (ht : t < 4) :
+    (loQ tw (vs t)).eval E ^^^ (shufLaneSym tabL (nibQ tw vs) t).eval E ^^^
+        ((foldQ tw (vs t)).eval E <<< 3) ^^^ (foldQ tw (vs t)).eval E =
       (K.ofLane (UInt64.ofBitVec ((vs t).eval E)) *
-        K.ofLane (UInt64.ofBitVec (E.vars 29))).lane.toBitVec := by
+        K.ofLane (UInt64.ofBitVec (E.vars tw))).lane.toBitVec := by
   rw [← lane_mul_tail, eval_shuf ht]
-  simp only [foldV, hiV, loV, eval_mkBin, Sym.eval, xor64, add64, clmul64, clmulhi64,
+  simp only [foldQ, hiQ, loQ, eval_mkBin, Sym.eval, xor64, add64, clmul64, clmulhi64,
     add_self64, tailLow, BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add]
   ac_rfl
 
@@ -121,7 +128,7 @@ row's. -/
 theorem eval_mulTopS {t : Nat} (ht : t < 4) :
     (mulTopS t).eval E = (K.ofLane (UInt64.ofBitVec (E.load 14 (8 * t) 8)) *
       K.ofLane (UInt64.ofBitVec (E.vars 29))).lane.toBitVec ^^^ E.load 13 (8 * t) 8 := by
-  have hr := eval_red (E := E) (vs := v14) ht
+  have hr := eval_red (E := E) (tw := 29) (vs := v14) ht
   rw [show (v14 t).eval E = E.load 14 (8 * t) 8 from rfl] at hr
   rw [← hr]
   simp only [mulTopS, eval_mkBin, xor64]
@@ -134,7 +141,7 @@ word in the buffer, plus the top row's word (ghost `56 + t`). -/
 theorem eval_tailTopS {t : Nat} (ht : t < 4) :
     (tailTopS t).eval E = (K.ofLane (UInt64.ofBitVec (E.load 4 (72 + 8 * t) 8)) *
       K.ofLane (UInt64.ofBitVec (E.vars 29))).lane.toBitVec ^^^ E.vars (56 + t) := by
-  have hr := eval_red (E := E) (vs := v72) ht
+  have hr := eval_red (E := E) (tw := 29) (vs := v72) ht
   rw [show (v72 t).eval E = E.load 4 (72 + 8 * t) 8 from rfl] at hr
   rw [← hr]
   simp only [tailTopS, eval_mkBin, xor64]
