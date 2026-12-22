@@ -87,11 +87,12 @@ section
 
 open LeanVM.Guest.End LeanVM.Guest.B2C
 
-/-- **Every node within the budget has a reference run.** -/
-theorem refRunExists : RefRunExists := by
+/-- **Every node within the budget has a reference run**, given `verify_lean_pcs_statement`
+complete on a raw statement (`PcsStatementComplete`). -/
+theorem refRunExists (hpcsC : PcsStatementComplete) : RefRunExists := by
   intro iv s w hrel hlim hok hbs
   obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ :=
-    Budget.mainCompletePE_deployed Budget.mainExactHyp iv s w hrel hlim hok hbs
+    Budget.mainCompletePE_deployed (Budget.mainExactHyp hpcsC) iv s w hrel hlim hok hbs
   set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   set M := B1.Main.imageOf (logMem N) L hdr with hM
