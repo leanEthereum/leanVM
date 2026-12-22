@@ -35,14 +35,14 @@ open NativeRustcX64
 
 /-- The `n` bytes from `p` were handed out by a call from `m` to `m'` that took the runtime from
 `σ` to `σ'`, the caller giving it `G`: they are data memory in `m'` that does not wrap around, each
-was the runtime's, unmapped in `m` or in `G`, and none is the runtime's in `σ'` or on the scratch
-stack of `S` bytes. -/
+was the runtime's, unmapped in `m` or in `G`, and none is the runtime's in `σ'`, on the scratch
+stack of `S` bytes or in the return address. -/
 def Handed (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData)
     (p : BitVec 64) (n : Nat) : Prop :=
   Mapped m'.dmem p n ∧ NoWrap p n ∧ ∀ i < n,
     (σ.own (p + BitVec.ofNat 64 i) ∨ (m.dmem.get? (p + BitVec.ofNat 64 i)).isNone ∨
       G (p + BitVec.ofNat 64 i)) ∧
-    ¬ σ'.own (p + BitVec.ofNat 64 i) ∧ ¬ scratch m S (p + BitVec.ofNat 64 i)
+    ¬ σ'.own (p + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (p + BitVec.ofNat 64 i)
 
 /-- `p` is aligned to every power of two up to `16` that is at most `n`. -/
 def MallocAligned (n : Nat) (p : BitVec 64) : Prop :=
@@ -75,13 +75,15 @@ def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
     (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)
 
-/-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p` to `n > 0` bytes. On failure
+/-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p`, data memory that does not
+wrap around (the caller's: the runtime does not own a live block), to `n > 0` bytes. On failure
 (RAX is `0`) the block stays live and unchanged. Otherwise RAX is a handed-out block of `n` bytes,
 which may reuse the old block's bytes, holding the old block's first `min n0 n` bytes; it replaces
 the old block among the live blocks. -/
 def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n0, Spec (Kraken.label! "realloc")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ 0 < (reg m .rsi).toNat ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
+      NoWrap (reg m .rdi) n0 ∧ 0 < (reg m .rsi).toNat ∧ m.df = false)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ σ' (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
@@ -89,14 +91,14 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ m'.df = false)
 
 /-- `posix_memalign(out, align, n)` (RDI, RSI, RDX), with `align` a power of two and a multiple of
-`8`, and the 8 bytes at `out` the caller's. On success (EAX is `0`) `out` holds a handed-out block
-of `n` bytes aligned to `align`, now live. On failure memory is as `RtPost` allows and the live
-blocks are unchanged. -/
+`8`, and the 8 bytes at `out` the caller's, apart from the scratch stack and the return address
+(`scratchRet`). On success (EAX is `0`) `out` holds a handed-out block of `n` bytes aligned to
+`align`, now live. On failure memory is as `RtPost` allows and the live blocks are unchanged. -/
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
     (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
       RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-        (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratch m S (out + BitVec.ofNat 64 i)) ∧
+        (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
         m.df = false)
     (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
       (∃ σ', ((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
@@ -106,9 +108,11 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
           σ'.live = σ.live)) ∧ m'.df = false)
 
-/-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`. -/
+/-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
+memory that does not wrap around (`free` writes its bookkeeping into the block). -/
 def FreePre (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ (reg m .rdi = 0 ∨ (reg m .rdi, n) ∈ σ.live)
+  let p := reg m .rdi
+  RtPre rt S σ m ∧ (p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped m.dmem p n ∧ NoWrap p n))
 
 /-- `free(p)`'s postcondition: the runtime takes the block back. -/
 def FreePost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) : Prop :=
@@ -151,10 +155,12 @@ def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0)))
 
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
-block of `old` bytes at `p` to `n > 0` bytes: as `realloc`, with the block aligned to `align`. -/
+block of `old` bytes at `p`, data memory that does not wrap around, to `n > 0` bytes: as `realloc`,
+with the block aligned to `align`. -/
 def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustReallocLabel)
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
+      Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
       0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax

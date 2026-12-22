@@ -26,9 +26,9 @@ concurrent claims do not race and commute (`gPowers_confined`, `gPowers_raceFree
 `gPowers_commute`).
 
 The trampoline's contract assumes the job's invariant (`GPowersInv`: the environment's chain to
-the view through the explicit words `e + 8` and `v`, the buffer and the constant `.LCPI731_0`
-mapped, apart and not wrapping) and a stack apart from the job's bytes (`GPowersJ`); the invariant
-reads no byte that a claim writes (`gPowers_invFrame`).
+the view through the explicit words `e + 8` and `v`, the buffer mapped, the constant `.LCPI731_0`
+holding its pinned bytes, all apart and not wrapping) and a stack and return address apart from the
+job's bytes (`GPowersJ`); the invariant reads no byte that a claim writes (`gPowers_invFrame`).
 
 `gPowers_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one
 hypothesis left: the machine proof of the trampoline), `drain` leaves every word of the buffer as
@@ -73,13 +73,20 @@ def gPowersWords (data e v : BitVec 64) : List (BitVec 64) := [data, e + 8#64, v
 /-- The trampoline's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
 def gPowersConst : Label := ".LCPI731_0"
 
+/-- The constant's contents in the pinned assembly, little-endian: the bytes `0, 27, 54, 45, 108,
+119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153`, byte `i` the carry-less product of `i` and
+`27`, the table of the seed loop's `vpshufb` reduction. -/
+def gPowersConstWord : Nat := 0x99_82_af_b4_f5_ee_c3_d8_41_5a_77_6c_2d_36_1b_00
+
 /-- The job's invariant: the environment's chain through `e` to the view `v` of the `n` words at
-`base`; the buffer mapped and not wrapping around; the constant mapped and 16-aligned; and the
-words, which do not wrap around, and the constant apart from the buffer. -/
+`base`, the view's 24 bytes not wrapping around (the trampoline reads them as one region); the
+buffer mapped and not wrapping around; the constant holding its pinned contents and
+16-aligned; and the words, which do not wrap around, and the constant apart from the buffer. -/
 def GPowersInv [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
   WordAt d data 8 e.toNat ∧ WordAt d (e + 8#64) 8 v.toNat ∧ WordAt d v 8 base.toNat ∧
-    WordAt d (v + 8#64) 8 4096 ∧ WordAt d (v + 16#64) 8 n ∧ Mapped d base (8 * n) ∧
-    base.toNat + 8 * n < 2 ^ 64 ∧ Mapped d (addrOf gPowersConst) 16 ∧
+    WordAt d (v + 8#64) 8 4096 ∧ WordAt d (v + 16#64) 8 n ∧ v.toNat + 24 ≤ 2 ^ 64 ∧
+    Mapped d base (8 * n) ∧
+    base.toNat + 8 * n < 2 ^ 64 ∧ WordAt d (addrOf gPowersConst) 16 gPowersConstWord ∧
     (addrOf gPowersConst).toNat % 16 = 0 ∧
     (∀ a ∈ gPowersWords data e v, a.toNat + 8 ≤ 2 ^ 64 ∧
       ∀ i < 8, ¬ InRange base (8 * n) (a + BitVec.ofNat 64 i)) ∧
@@ -244,16 +251,19 @@ buffer. -/
 theorem gPowers_invFrame [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) :
     InvFrame (GPowersInv data e v base n) (gPowersW base n) := by
   intro d d' h hk hs
-  obtain ⟨h0, h1, h2, h3, h4, hm, hb, hcm, hca, hwords, hc⟩ := h
+  obtain ⟨h0, h1, h2, h3, h4, hv, hm, hb, hcm, hca, hwords, hc⟩ := h
   have hw : ∀ a ∈ gPowersWords data e v, ∀ i < 8,
       d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := fun a ha i hi ↦
     hs _ fun ⟨c, hc⟩ ↦ (hwords a ha).2 i hi (by
       simp only [gPowersW, InTasks, gLo, InRange] at hc ⊢; omega)
   simp only [gPowersWords, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq] at hw
+  have hcw : ∀ i < 16, d'.get? (addrOf gPowersConst + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowersConst + BitVec.ofNat 64 i) := fun i hi ↦
+    hs _ fun ⟨c, hc'⟩ ↦ hc i hi (by
+      simp only [gPowersW, InTasks, gLo, InRange] at hc' ⊢; omega)
   exact ⟨h0.of_agree hw.1, h1.of_agree hw.2.1, h2.of_agree hw.2.2.1, h3.of_agree hw.2.2.2.1,
-    h4.of_agree hw.2.2.2.2, fun i hi ↦ hk _ (hm i hi), hb, fun i hi ↦ hk _ (hcm i hi), hca,
-    hwords, hc⟩
+    h4.of_agree hw.2.2.2.2, hv, fun i hi ↦ hk _ (hm i hi), hb, hcm.of_agree hcw, hca, hwords, hc⟩
 
 theorem gPowers_commute (gw : Nat → BitVec 64) {base cell : BitVec 64} {n : Nat}
     (hb : base.toNat + 8 * n < 2 ^ 64) (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i)) :
@@ -267,31 +277,34 @@ def DrainFrame (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
 
 /-- The buffer after the dispatch: every byte of the `n` words at `base` is the word's, every other
-byte as it was, outside the scratch stack and the counter; the callee-saved registers are kept. -/
+byte as it was, outside the scratch stack and the counter; the callee-saved registers are kept, and
+the direction flag is clear. -/
 def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (m m' : MachineData) :
     Prop :=
   (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p =
-    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m'
+    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m' ∧
+    m'.df = false
 
 /-- **`g_powers`'s dispatch**: under the pool's contract for race-free jobs and the trampoline's
 contract, `drain`, entered with the job published, the counter at `0`, the environment's chain in
-place (`GPowersInv`) and its stack apart from the job's bytes, leaves the buffer's words `gw j`
-(`GPowersPost`). -/
+place (`GPowersInv`) and its stack and return address apart from the job's bytes, leaves the
+buffer's words `gw j` (`GPowersPost`). -/
 theorem gPowers_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S cell)
     {T w0 n : Nat} {data vt e v base : BitVec 64} (gw : Nat → BitVec 64)
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec S T (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (gPowersEff gw base n) Eq) :
+      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧
-        ∀ p, scratch m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
       (GPowersPost gw base n S) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
-    (gPowers_invFrame data e v base n) (gPowers_raceFree base n) (fun _ h ↦ h.elim) he.upTo m hP).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (gPowers_confined gw hb hcell)
+    (gPowers_invFrame data e v base n) (readyFrame_true _) (gPowers_raceFree base n)
+    (fun _ h ↦ h.elim) he.upTo m ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo

@@ -8,9 +8,9 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 The prover calls these C functions through their global offset table (GOT) slots (`callq
 *memcpy@GOTPCREL(%rip)`, `GotAt` in `Elf/X64/Spec/Got.lean`) or their procedure linkage table
 entries. Each contract is a `Spec` at the function's label, with a stack budget of `S` bytes below
-RSP that the function may overwrite (`UpToScratch`). `memcpy`, `memmove` and `memset` take and
-leave the direction flag clear (`m.df = false`), as the System V ABI requires at a call and a
-return:
+RSP that the function may overwrite (`UpToScratch`). `memcpy`, `memmove`, `memset`, the futex wake
+and `__tls_get_addr` take and leave the direction flag clear (`m.df = false`), as the System V ABI
+requires at a call and a return:
 
 - `memcpy`, `memset`: the signature verifiers' contracts (`MemcpyPre`, `MemcpyPost`, `MemsetPre`,
   `MemsetPost` of `Elf/X64/Spec/Mem.lean`), with the scratch stack.
@@ -91,16 +91,19 @@ def NoEffectPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `syscall`'s contract on a futex wake. -/
 def FutexWakeSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "syscall") (FutexWakePre S) (NoEffectPost S)
+  Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ m.df = false)
+    (fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false)
 
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
-points to a `tls_index` (a module id and an offset, 8 bytes each); RAX is `tb` plus the offset. The
-call may allocate the block on the thread's first access, in the runtime's memory. -/
+points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
+`tb` plus the offset. The call may allocate the block on the thread's first access, in the
+runtime's memory. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
-    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16)
-    (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
-      reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8))
+    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+      m.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
+      reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
 stated. -/

@@ -14,7 +14,9 @@ callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, 
 - Words: `wordOf d a n` is the little-endian number in the `n` bytes from `a`, and `WordAt d a n v`
   says that those bytes are data memory and hold `v`.
 - The scratch stack: `scratch m S` is the `S` bytes below RSP, which a callee may overwrite, and
-  `UpToScratch S Q` is the postcondition `Q` up to such writes.
+  `UpToScratch S Q` is the postcondition `Q` up to such writes. `scratchRet m S` adds the return
+  address's 8 bytes at RSP: what the callee's own memory, and the caller's objects it receives,
+  must be apart from.
 - The runtime's memory: `RtState` is the memory the runtime owns and the heap blocks it has handed
   out, and `Runtime` is an invariant on that memory that every write outside it keeps. `RtPre` and
   `RtPost` frame a call that may write the runtime's memory.
@@ -41,6 +43,12 @@ overwritten. -/
 def scratch (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
   InRange (rspOf m - BitVec.ofNat 64 S) S p
 
+/-- The address `p` is one of the `S` bytes below RSP or one of the return address's 8 bytes at
+RSP: the call's own stack, which no object that the callee reads or writes for its caller may
+share. -/
+def scratchRet (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
+  InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) p
+
 /-- `Q` up to writes to the scratch stack: `Q` relates `m` to `m'` with some bytes in place of the
 `S` bytes below `m`'s RSP, and `m'` keeps `m`'s data memory mapped. -/
 def UpToScratch (S : Nat) (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
@@ -64,10 +72,11 @@ structure Runtime where
 def LiveApart (σ : RtState) : Prop :=
   ∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)
 
-/-- A call into the runtime: the stack has `S` bytes below RSP apart from the runtime's memory,
-the runtime's invariant holds for `σ`, and the live blocks are apart from the runtime's memory. -/
+/-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
+apart from the runtime's memory, the runtime's invariant holds for `σ`, and the live blocks are
+apart from the runtime's memory. -/
 def RtPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ ∧ ∀ p, scratch m S p → ¬ σ.own p
+  StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ ∧ ∀ p, scratchRet m S p → ¬ σ.own p
 
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the

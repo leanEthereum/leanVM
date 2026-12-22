@@ -47,7 +47,7 @@ def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
   RtPre rt S σ m ∧ Mapped m.dmem p 40 ∧ NoWrap p 40 ∧ Apart p 40 (rspOf m) 8 ∧
     ¬ σ.own (p + 32#64) ∧ GotAt m 0 [(p, 40)] ["free"] ∧
     KeccakF.WordAt m.dmem (p + 8#64) cap ∧ KeccakF.WordAt m.dmem (p + 16#64) buf ∧
-    (cap = 0 ∨ (buf, n) ∈ σ.live) ∧ m.df = false
+    (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n)) ∧ m.df = false
 
 /-- The function's postcondition: with capacity `0`, the state byte written and nothing else changed;
 else `free`'s postcondition from a state `m1` at `free`'s entry with the state byte written and the
@@ -233,7 +233,8 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       · rw [eq_of_inRange_one hq]
         exact hown
       · rw [hrdi2]
-        exact .inr (hlive.resolve_left hc)
+        obtain ⟨hl, hbm, hbw⟩ := hlive.resolve_left hc
+        exact .inr ⟨hl, fun i hi ↦ hsv2.2 _ (hbm i hi), hbw⟩
     have hret : retOf st2.data = retOf m := retOf_congr hrsp2 fun j hj ↦ hso2 _ fun h ↦ by
       have e := eq_of_inRange_one h
       unfold Apart at hap
