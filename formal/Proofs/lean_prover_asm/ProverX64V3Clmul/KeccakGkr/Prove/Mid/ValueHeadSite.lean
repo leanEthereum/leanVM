@@ -29,6 +29,7 @@ def valueSite : DispSite where
   clear := 1527
   done := 1529
   itS := .reg .r14
+  itO := 48
   nS := .load 0 144 8
   data := 208
   vt := vVt

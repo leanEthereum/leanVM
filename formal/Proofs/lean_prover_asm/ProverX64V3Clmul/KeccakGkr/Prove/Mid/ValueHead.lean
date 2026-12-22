@@ -111,7 +111,7 @@ theorem head_at (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → Bi
     have := hword k48 (by decide) u48
     rwa [show (Sym.var 112).eval (c1394.envAt k g st.data) = g 112 from rfl, hB.tls.1] at this
   refine ⟨lines, σc, ⟨hpc, ?_, ?_, ?_, tasksM_lt he, ⟨hA, hk, fun p hp ↦ hs p fun h ↦ hp (.inl h),
-    fun p hp ↦ .inl ?_, hr, hm.df.trans hB.k.df⟩, fun r hr ↦ by cases hr⟩, hit⟩
+    fun p hp ↦ .inl ?_, hr, hm.df.trans hB.k.df⟩, fun r hr ↦ (by cases hr), .inr hit⟩, hit⟩
   · rw [show rspOf st1.data = _ from hm.regs .rsp _ rsp]
     show (c1394.envAt k g st.data).base 0 + BitVec.ofInt 64 16 = _
     rw [Env.base_eq hb0]
