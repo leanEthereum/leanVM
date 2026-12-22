@@ -626,19 +626,38 @@ theorem merkleView_reads {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 64
     Ctx.ReadsConfL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) (merkleView p Arena Free) :=
   fun _ _ la lb x hx hy ↦ merkleView_same (merkleSame_of_rep hH ⟨la, lb, x, hx, hy⟩)
 
+/-- **A claim holds only its own blocks, never one at its first step** (`held`, a claim's state
+holding a task mid-absorb): the property of the claims' states that `SimulatesL`'s side condition
+needs. -/
+def MerkleHeldOk {L : Type} (first : Nat) (held : L → Nat → Prop)
+    (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) : Prop :=
+  ∀ ls pcs, Loc ls pcs → ∀ c t, held (ls c) t →
+    t ∈ Ctx.claimBlocks first c ∧ ∀ f rows, pcs t ≠ .start f rows
+
+/-- A claim holds only its own blocks, in memory and claims' states that represent a
+configuration. -/
+theorem MerkleHeldOk.own {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 64}
+    {N cut : Nat} {d0 : DataMem} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
+    {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
+    {first : Nat} {held : L → Nat → Prop} (h : MerkleHeldOk first held Loc) :
+    ∀ d ls x, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x →
+      ∀ c t, held (ls c) t → t ∈ Ctx.claimBlocks first c :=
+  fun _ _ _ hR c t hh ↦ (h _ _ hR.2.2.2.2 c t hh).1
+
 /-- **What the C5 site's machine instance gives the pool's contract**, once each machine step of an
-absorb (with the deep task's other writes) simulates the model's under the representation (`hs`, the
-deep pass's machine proof): its claims are linearizable from every memory that, with the claims'
+absorb (with the deep task's other writes) on one of its claim's own blocks simulates the model's under
+the representation (`hs`, the deep pass's machine proof), the claims holding only their own blocks
+(`hheld`) and none at first (`h0`): its claims are linearizable from every memory that, with the claims'
 initial states, represents a dispatch's start, up to `MerkleSame` (the renaming of the flags' block);
 `merkleView` is the same on memories that relation relates (`DrainPost.ofLinearizable`'s `habs`) and
 after the claims of a tiling in any order (its `hord`). -/
 theorem merkle_obligations {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat → BitVec 64}
     {N cut : Nat} {d0 : DataMem} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
     {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
-    {cstep : Claim → Nat → DataMem × L → DataMem × L}
+    {cstep : Claim → Nat → DataMem × L → DataMem × L} {held : L → Nat → Prop} {first : Nat}
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) cstep)
-    (l0 : Claim → L) (first T : Nat) :
+    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (h0 : ∀ c t, ¬ held (l0 c) t) (T : Nat) :
     let Rep := RepL p base uptr N cut d0 Arena Free Out OutFlags Loc
     let eff := fun c d ↦ (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1
     Linearizable (Ctx.MPreL cx Rep l0) (MerkleSame p Arena Free) (Ctx.mStepsL cstep first) l0
@@ -646,9 +665,10 @@ theorem merkle_obligations {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat 
       (∀ a b, MerkleSame p Arena Free a b → merkleView p Arena Free a = merkleView p Arena Free b) ∧
       ∀ c n (cs π : List Claim) d, Tiles T c n cs → π.Perm cs → Ctx.MPreL cx Rep l0 d →
         merkleView p Arena Free (runClaims eff π d) = merkleView p Arena Free (runClaims eff cs d) :=
-  ⟨Ctx.linearizable_mono (Ctx.sim_linearizableL hs l0 first T) fun _ _ h ↦ merkleSame_of_rep hH h,
+  ⟨Ctx.linearizable_mono (Ctx.sim_linearizableL hs hheld.own l0 h0 T) fun _ _ h ↦
+      merkleSame_of_rep hH h,
     fun _ _ h ↦ merkleView_same h,
-    fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs (merkleView_reads hH) ht hp hd⟩
+    fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs hheld.own h0 (merkleView_reads hH) ht hp hd⟩
 
 /-! ## What the instantiation of `SimulatesL` owes
 
