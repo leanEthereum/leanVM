@@ -275,6 +275,28 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
       obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)
       exact shake_semAt (partLevels_le a) hnl hfind hpar hbody (by rw [hsm]; exact hsmA) hxpre hxpost hfa hB
 
+/-- **The merged paths' divisors are nonzero** (`divisor_ne_zero`), from the level at the honest instances. -/
+theorem nzs_ok_of (hQ : PqQAll) : ∀ c ∈ nzs, NzOk c := by
+  intro c hc r hr I hI σ bufs kids ht
+  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
+  obtain ⟨⟨name, c', w⟩, hp, rfl⟩ := List.mem_map.mp hc
+  obtain ⟨hp, hflt⟩ := List.mem_filter.mp hp
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq] at hflt
+  obtain ⟨⟨hc3, hb0⟩, htop⟩ := hflt
+  obtain ⟨hw1, hw4, hcw, hname⟩ : 1 ≤ w ∧ w ≤ 4 ∧ c' < 3 + 6 * w ∧ name = pcsPathName c' w := rows_ok _ hp
+  subst hname
+  obtain ⟨f', hf', -, hbody⟩ := pcsPath_shape hw1 hw4 hcw
+  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf'
+  rw [hbody] at hb
+  obtain ⟨hB, -⟩ := pcsPathT_holds hb
+  obtain ⟨cd, j, ws, folds, q, row, wins, fold, -, hcd8, hpre⟩ :=
+    (hQ hr I hI _ σ bufs kids ht w hw1 hw4).2.2 c' hcw rfl
+  exact divisor_ne_zero hκ rfl hw4 hcw hcd8 hB hpre hc3 hb0 htop
+
+/-- **The merged paths' divisors are nonzero** at every honest instance (`nzs_ok_of`, `pqQ_honest`). -/
+theorem nzs_ok : ∀ c ∈ nzs, NzOk c := nzs_ok_of pqQ_honest
+
 /-- **Its family holds** at every honest instance (`fams_ok_of`, `pqQ_honest`). -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := fams_ok_of pqQ_honest
 

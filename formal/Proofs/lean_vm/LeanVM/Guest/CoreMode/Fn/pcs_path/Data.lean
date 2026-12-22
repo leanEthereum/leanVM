@@ -43,6 +43,13 @@ precondition's (`CFun.xpre`). -/
 def vgLoops : List (FnId × List ℕ) :=
   (rows.filter (3 ≤ ·.2.1)).map fun p ↦ (p.1, [ppOwner (p.2.1 - 3), ppMergeY (p.2.1 - 3) p.2.2])
 
+/-- **The merged paths' divisors, nonzero** (`CoreMode.coreNzs`): at a parting bit `b` neither the lowest nor the top
+one of its window, the window's bits above `b` as a power of `g`, `upper` squared `b + 1` times, which the window
+is divided by. -/
+def nzs : List (FnId × V) :=
+  (rows.filter fun p ↦ decide (3 ≤ p.2.1) && !(ppB (p.2.1 - 3) == 0) && !(ppB (p.2.1 - 3) + 1 == qw)).map fun p ↦
+    (p.1, .n (ppMergeX (p.2.1 - 3) p.2.2 + ppB (p.2.1 - 3)))
+
 end
 
 end LeanVM.Guest.CoreMode.Own.pcs_path
