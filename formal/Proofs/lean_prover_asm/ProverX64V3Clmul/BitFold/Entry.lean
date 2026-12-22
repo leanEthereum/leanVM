@@ -89,7 +89,7 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
 
 end
 
-section
+public section
 
 variable [Host] {k : Nat} {c : Call}
 

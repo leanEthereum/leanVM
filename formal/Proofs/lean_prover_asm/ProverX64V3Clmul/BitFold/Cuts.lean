@@ -24,8 +24,10 @@ Region 1 is the result (RDI, 56 bytes), regions 2, 3, 4 the GOT slots of `malloc
 
 - `entry` (directive 0): the row length's checks, then `malloc(6216 n_chunks)`;
 - `alloc1` (38, after `malloc`): the tables' block (ghost 21) or a null pointer;
-- `zeroed` (55, after `memset`): the byte table of chunk `j` (ghost 23) zero; region 5 the chunk's
-  eight weights (base ghost 24);
+- `zeroed` (55, after `memset`): the byte table of chunk `j` (ghost 23) zero, RBX the chunk's
+  eight weights (ghost 24);
+- `tab` (58, `.LBB744_9`): entry `v` (ghost 40) of the subset-sum loop; region 5 the chunk's
+  weights, region 6 the chunk's table in the block;
 - `copied` (78, after `memcpy`): table `j` in its block;
 - `alloc2` (89, after the second `malloc`): the nibble block (ghost 26) or a null pointer;
 - `nib` (126, `.LBB744_22`): output byte `o` (ghost 30) of chunk `j` (region 5); the entry
@@ -89,16 +91,16 @@ def tabRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.r13, .ptr 0 184), (.rbp, .label "memset"), (.r12, .label "memcpy"),
     (.r14, .var Reg64.rsi.idx), (.r15, .var 23)]
 
-/-- After `memset`: the byte table of chunk `j` zero; RBX the chunk's weights (region 5, base ghost
-24). -/
+/-- After `memset`: the byte table of chunk `j` zero; RBX the chunk's weights (ghost 24). A call's
+new region must be writable, so the weights become region 5 at the next edge. -/
 def zeroed : Cut2 where
   i := 55
-  rs := baseRs ++ [(24, 192)]
-  regs := (.rbx, .ptr 5 0) :: tabRegs
+  rs := baseRs
+  regs := (.rbx, .var 24) :: tabRegs
   words := frameWords ++ gotWs ++ tabWords
   bounds := [alignRsp]
   labels := gotLs
-  ro := [2, 3, 4, 5]
+  ro := [2, 3, 4]
   dirty := [(0, 0, 6560)]
   ret := 78
 
@@ -150,11 +152,12 @@ def tabDone : Cut2 where
   dirty := [(0, 0, 6560)]
   ret := 89
 
-/-- After the second `malloc`: RAX the nibble block (ghost 26), R14 the weights. -/
+/-- After the second `malloc`: RAX the nibble block (ghost 26), RBX the weights' count, R14 the
+weights. -/
 def alloc2 : Cut2 where
   i := 89
   rs := baseRs
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 26), (.r14, .var Reg64.rsi.idx)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 26), (.rbx, .var Reg64.rdx.idx), (.r14, .var Reg64.rsi.idx)]
   words := frameWords ++ gotWs ++ tabWords
   labels := gotLs
   ro := [2, 3, 4]
