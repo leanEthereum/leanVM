@@ -5,6 +5,7 @@ public import Elf.X64.Got
 public import Elf.X64.Sym.Run
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.Bytes
 
 /-!
 # What the runtime's contracts need at a call site
@@ -53,44 +54,68 @@ theorem scratch_congr {m m' : MachineData} {S : Nat} (hr : rspOf m' = rspOf m) :
   unfold scratch
   rw [hr]
 
+/-- The live blocks stay mapped where memory keeps the mapped bytes. -/
+theorem LiveApart.of_kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk : Kept d d') :
+    LiveApart σ d' :=
+  ⟨h.1, h.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
+
+/-- The runtime's GOT slots survive a change of memory that keeps mapped memory mapped and writes
+none of their bytes. -/
+theorem GotSlots.of_sameOutside [Labels] {σ : RtState} {d d' : DataMem} {W : BitVec 64 → Prop}
+    (h : GotSlots σ d) (hw : SameOutside d d' W)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : GotSlots σ d' :=
+  ⟨fun l hl ↦ ⟨WordAt.of_agree (h.1 l hl).1 fun i hi ↦ hw _ (hgot l hl i hi), (h.1 l hl).2⟩, h.2⟩
+
 /-- **The runtime's precondition after the caller's writes**: RSP unchanged, the mapped bytes
-kept, and memory changed only at bytes `W` that the runtime does not own. -/
-theorem RtPre.of_same {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+kept, and memory changed only at bytes `W` that the runtime does not own, none of its GOT slots. -/
+theorem RtPre.of_same [Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     {W : BitVec 64 → Prop} (h : RtPre rt S σ m) (hr : rspOf m' = rspOf m)
     (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
-    (hown : ∀ p, W p → ¬ σ.own p) : RtPre rt S σ m' :=
-  ⟨StackOk.of_same h.1 hr hk, rt.inv_frame σ _ _ h.2.1 fun p hp ↦ hw p fun hW ↦ hown p hW hp, h.2.2.1,
-    fun p hp ↦ h.2.2.2 p (by unfold scratchRet at hp ⊢; rwa [hr] at hp)⟩
+    (hown : ∀ p, W p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtPre rt S σ m' :=
+  ⟨StackOk.of_same h.1 hr hk, rt.inv_frame σ _ _ h.2.1 fun p hp ↦ hw p fun hW ↦ hown p hW hp,
+    LiveApart.of_kept h.2.2.1 hk,
+    fun p hp ↦ h.2.2.2.1 p (by unfold scratchRet at hp ⊢; rwa [hr] at hp),
+    GotSlots.of_sameOutside h.2.2.2.2.1 hw hgot,
+    fun l hl i hi hp ↦ h.2.2.2.2.2 l hl i hi (by unfold scratchRet at hp ⊢; rwa [hr] at hp)⟩
 
 /-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
 memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
-theorem RtPre.of_push {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_push [Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPre rt S σ m' := by
-  obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc⟩ := h
+  obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc, hgs, hgo⟩ := h
   unfold scratchRet at hsc
-  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p ?_ hp, hla, fun p hp ↦ hsc p ?_⟩
-  · rw [StackOk, hr]
-    clear hinv hla hsc hw
+  -- The bytes below the old RSP and the new call's stack are inside the old call's stack.
+  have hin : ∀ q, InRange (rspOf m - BitVec.ofNat 64 j) j q →
+      InRange (rspOf m - BitVec.ofNat 64 (S + j)) (S + j + 8) q := fun q hq ↦ by
+    clear hinv hla hsc hw hmap hk hgs hgo
     generalize rspOf m = r at *
-    have hj : (r - BitVec.ofNat 64 j).toNat = r.toNat - j := by
-      rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-    refine ⟨by omega, by omega, fun i hi ↦ hk _ ?_⟩
-    have := hmap i (by omega)
-    rwa [show r - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
-      r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
-        rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
-  · clear hinv hla hsc hw hmap hk
-    generalize rspOf m = r at *
-    unfold InRange at hW ⊢
+    unfold InRange at hq ⊢
     bv_omega
-  · unfold scratchRet at hp
-    rw [hr] at hp
-    unfold InRange at hp ⊢
-    rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S] at hp
-    omega
+  have hnew : ∀ q, scratchRet m' S q → InRange (rspOf m - BitVec.ofNat 64 (S + j)) (S + j + 8) q :=
+    fun q hp ↦ by
+      unfold scratchRet at hp
+      rw [hr] at hp
+      unfold InRange at hp ⊢
+      rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S] at hp
+      omega
+  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p (hin p hW) hp,
+    LiveApart.of_kept hla hk, fun p hp ↦ hsc p (hnew p hp),
+    GotSlots.of_sameOutside hgs hw fun l hl i hi hW ↦ hgo l hl i hi (hin _ hW),
+    fun l hl i hi hp ↦ hgo l hl i hi (hnew _ hp)⟩
+  rw [StackOk, hr]
+  clear hinv hla hsc hw hgs hgo hin hnew
+  generalize rspOf m = r at *
+  have hj : (r - BitVec.ofNat 64 j).toNat = r.toNat - j := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  refine ⟨by omega, by omega, fun i hi ↦ hk _ ?_⟩
+  have := hmap i (by omega)
+  rwa [show r - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
+    r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
+      rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
 
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
