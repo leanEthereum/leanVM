@@ -15,9 +15,10 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `plain_round` at its exact position
 
-`Fs/PlainRoundC` places `plain_round`'s returned run somewhere in its frame. `verify_tables`
-passes that run to its next round, whose words then depend on the frame pointer, so here the
-run lies at `fp + cert (.n 31)` (`PlainRoundOutAt`).
+`Fs/PlainRoundC` places `plain_round`'s returned run somewhere in its frame. leanPCS's round loops
+(`pcs_closing`'s rounds and `pcs_fold_rounds`' loop at zero bits) pass that run to their next round,
+whose words then depend on the frame pointer, so here the run lies at `fp + cert (.n 31)`
+(`PlainRoundOutAt`).
 
 * `completeAtFBT_of_runLeaf`: a straight leaf with frame runs complete, placed, within its frame, its results
   depending on the frame pointer.
