@@ -324,19 +324,6 @@ theorem slotW_pass {σ : Val} {ps args : List V} {G : List E} (hp : ps = (List.r
     List.getElem_map, (List.getElem?_eq_some_iff.mp ha).2, slotW_params' hp (by omega)]
 
 
-/-- A callee guaranteeing no pointer cell, each of its pointer runs' runs among its runs. -/
-noncomputable def ptrOkG (Cf : CFun) (g : FnId) : Bool :=
-  (Cf.sigOf g).postP.isEmpty && (Cf.sigOf g).postQ.isEmpty &&
-    (Cf.sigOf g).postPR.all fun p ↦ runIn p.1 (Cf.sigOf g).postR
-
-/-- A call whose callee guarantees no pointer cell, each of its pointer runs' runs among its runs (`ptrOkG`); a
-dispatch, each of its callees. -/
-noncomputable def calleePtrOk (Cf : CFun) : Stmt → Bool
-  | .call g _ _ => ptrOkG Cf g
-  | .callIf _ g _ => g == Cf.fn.id || ptrOkG Cf g
-  | .dispatch _ fs _ _ => fs.all (ptrOkG Cf)
-  | _ => true
-
 /-- **Each call of the body** (a conditional one of another function, not its tail `callIf`; each callee of a
 dispatch) checked by `callChk`; a dispatch's callees those `dsp` lists at each of its sites. -/
 noncomputable def callsBL (Cf : CFun) : Bool :=
@@ -414,7 +401,6 @@ structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
   jtd : jtdOk Cf K.E K.code = true
   calls : callsBL Cf = true
   top : Cf.fn.body.all topOk = true
-  cptr : stmtsAll (calleePtrOk Cf) Cf.fn.body = true
   ders : Cf.H.ders = []
   gw : Cf.H.sig.gw = []
   /-- Frame run cells guaranteed at return only beside a pointer run, each within its run. -/
