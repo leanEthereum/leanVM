@@ -344,7 +344,7 @@ theorem vec_off (C : Ctx rt S σ0 m0) {v : VecBuf} {o : Nat} (hv : VecOk σ0 m0 
   obtain ⟨-, hbw, -⟩ := C.pre.2.2.1.2.2 _ hl
   change NoWrap v.buf v.n at hbw
   have hhnw := C.hnw
-  have hgap := C.pre.2.2.2.2.1.2 _ hl "free" (by decide)
+  have hgap := C.pre.2.2.2.2.1.2.1 _ hl "free" (by decide)
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
   · unfold Apart NoWrap at *
     rw [C.stk] at hs
