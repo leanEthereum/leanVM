@@ -947,7 +947,8 @@ def partner_value(key, f, side, coef, lane, x4):
 
 def e_result(mm, ref):
     """The result's place: ("v", register) or ("m", index of the store) of its low two coefficients, and the general
-    register of its high one; a register before a store."""
+    register of its high one; a register before a store. Else ("g", (general register, general register)) of the
+    low two."""
     offs = [off for off, _, _ in mm.stores]
     if any(abs(a - b) < 16 for i, a in enumerate(offs) for b in offs[i + 1:]):
         return None
@@ -966,7 +967,16 @@ def e_result(mm, ref):
                 score = (0, mm.written_g[g])
                 if best is None or score > best[0]:
                     best = (score, ("m", i), g)
-    return None if best is None else (best[1], best[2])
+    if best is None:
+        # All three coefficients in general registers (an accumulator's, `xorq` into them): the last written.
+        gs = []
+        for k in range(3):
+            hit = sorted((mm.written_g[g], g) for g in mm.written_g if mm.gpr[g] == ref[k])
+            if not hit:
+                return None
+            gs.append(hit[-1][1])
+        return ("g", (gs[0], gs[1])), gs[2]
+    return (best[1], best[2])
 
 
 def x4_result(mm, ref):
@@ -1228,9 +1238,11 @@ def render(site, data, ns_prefix):
         stores = data["m"].stores
         binders = "(regs : Reg64s) (z : RegZmms) (st : StatusFlags)"
         if kind == "v":
-            lo = f"(z.get (⸨reg| %xmm{where} ⸩))"
+            lows = [f"(z.get (⸨reg| %xmm{where} ⸩)).lane 64 {i}" for i in (0, 1)]
+        elif kind == "g":
+            lows = [f"regs.get (⸨reg| %{g} ⸩)" for g in where]
         else:
-            lo = "v"
+            lows = [f"v.lane 64 {i}" for i in (0, 1)]
             binders += " (v : BitVec 128)"
         k = len(stores) - (kind == "m")
         if k:
@@ -1248,7 +1260,7 @@ def render(site, data, ns_prefix):
         thm.append(f"    (hpost : ∀ {binders},\n"
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
-           f"      F192.toE ⟨{lo}.lane 64 0, {lo}.lane 64 1,\n"
+           f"      F192.toE ⟨{lows[0]}, {lows[1]},\n"
            f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {'c.toE + ' if data['acc'] else ''}a.toE * b.toE →\n"
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
            "        { s with regs, zmms := z, status := st"
