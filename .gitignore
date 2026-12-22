@@ -40,6 +40,8 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/WalkOqOk[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/WalkOsAll.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkPcsAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkPcsOk.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean

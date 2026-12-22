@@ -3,7 +3,8 @@
 
   The cut obligations (`CutsKnown`) of the functions that assume the records' windows
   (`opening_queries`' specializations and loops, `opening_first`, `level_queries`), from their
-  certificates' decided check (`qwOk`).
+  certificates' decided check (`qwOk`), and of the functions that pass the window table on
+  (`passOk`).
 -/
 
 module
@@ -35,7 +36,11 @@ reads the certificate and the core IR and names no template:
   the pointer's load before the cut, by the records' windows the function assumes;
 * `lqTup_sound`: `level_queries`' tuple at its call of `opening_queries`.
 
-The instances are in `WalkOqAll.lean` and `WalkLqAll.lean`.
+`pass_cutsKnown`: `CutsKnown j` from `passOk j`, for a function whose cuts hand on only tuples it
+assumes itself: the leanPCS opening's functions, which pass the window table (`tagTabs`) from
+`main`'s raw loop down to `level_positions`.
+
+The instances are in `WalkOqAll.lean`, `WalkLqAll.lean` and `WalkPcsAll.lean`.
 -/
 
 namespace LeanVM.Guest.End
@@ -347,6 +352,22 @@ theorem qw_cutsKnown {j pd : ℕ} (hpd : pd < 64) (hok : qwOk j pd = true) : Cut
   · rcases hsm t ht with h | h
     · exact hsem t (List.contains_iff_mem.mp h)
     · exact lqTup_sound hpd hsem h
+
+/-- **The cut obligations of a function that passes its tuples on**, from its certificate's check:
+each tuple a cut hands on is one the function assumes, on the same cells. -/
+theorem pass_cutsKnown {j : ℕ} (hok : passOk j = true) : CutsKnown j := by
+  intro κ L _ _ fp _ hsem i hi h0 _
+  unfold passOk at hok
+  have hc := List.all_eq_true.mp hok _ (cutAt_mem hi h0)
+  simp only [passCutOk, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at hc
+  obtain ⟨⟨hkn, hki⟩, hsm⟩ := hc
+  refine ⟨by rw [hkn]; intro _ h; simp at h, by rw [hki]; intro _ h; simp at h, fun t ht ↦ ?_⟩
+  have hin := hsm t ht
+  unfold semHas at hin
+  obtain ⟨u, hu, he⟩ := List.any_eq_true.mp hin
+  simp only [Bool.and_eq_true, Nat.beq_eq] at he
+  obtain rfl : u = t := Prod.ext he.1 (cellsEqb_eq he.2)
+  exact hsem u hu
 
 end
 end LeanVM.Guest.End
