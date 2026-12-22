@@ -178,37 +178,6 @@ end
 
 /-! ## The stores -/
 
-/-- **`m` lanes of group `j` done**: the block's words of lanes `c … c + m - 1` of group `j` the
-schedule's, the others as they were. -/
-theorem Shape.Rows.step {s : Shape} {d0 d d' : DataMem} {j c m : Nat} (h : s.Rows d0 d j c)
-    (hnew : ∀ i < s.k, ∀ l, c ≤ l → l < c + m →
-      s.blkAt d' (i * s.q + j) l = (s.out d0 j l).getD i 0)
-    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ c ≤ l ∧ l < c + m) →
-      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
-    s.Rows d0 d' j (c + m) := by
-  intro r hr l hl i hi
-  by_cases hin : r = j ∧ c ≤ l ∧ l < c + m
-  · obtain ⟨rfl, h1, h2⟩ := hin
-    exact ⟨fun _ => hnew i hi l h1 h2, fun hd => absurd (.inr ⟨rfl, h2⟩) hd⟩
-  · have hd : Done j (c + m) r l ↔ Done j c r l := by
-      unfold Done
-      constructor
-      · rintro (h1 | ⟨rfl, h2⟩)
-        · exact .inl h1
-        · exact .inr ⟨rfl, by omega⟩
-      · rintro (h1 | ⟨rfl, h2⟩)
-        · exact .inl h1
-        · exact .inr ⟨rfl, by omega⟩
-    rw [hrest r hr l hl i hi hin, hd]
-    exact h r hr l hl i hi
-
-/-- Two rows of slabs of `q` rows are the same row of a group only for the same group. -/
-theorem slab_eq {q i i' r j : Nat} (hr : r < q) (hj : j < q) (h : i * q + r = i' * q + j) : r = j := by
-  have h1 : (i * q + r) % q = r := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr]
-  have h2 : (i' * q + j) % q = j := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
-  rw [h] at h1
-  exact h1.symm.trans h2
-
 /-- **A stored word**, row `j`, lane `t` of half `w`: the schedule's. -/
 theorem outS_val [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat} {mul : Bool}
     (hT : K.ofLane (UInt64.ofBitVec (E.vars 31)) = a.tws.getD 2 0)
@@ -328,7 +297,7 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       (∀ j < 4, ∀ w < 2, ∀ t < 4, ∀ u < 8,
         findWrite (13 + j) (8 * (4 * w + t) + u) Sy.mem = some (outS mul j w t, u)) →
       a.shape.Rows m0.dmem st'.data.dmem gi (c + 8) := fun {mul Sy st'} hm hwr hmul hw => by
-    refine Shape.Rows.step hrows (fun j hj l h1 h2 => ?_) fun r hr l hl j hj hn => ?_
+    refine hrows.step (fun j hj l h1 h2 => ?_) fun r hr l hl j hj hn => ?_
     · obtain ⟨w, t, hw2, ht, rfl⟩ : ∃ w t, w < 2 ∧ t < 4 ∧ l = c + 4 * w + t :=
         ⟨(l - c) / 4, (l - c) % 4, by omega, by omega, by omega⟩
       have hj' : j < 4 := hj
@@ -355,7 +324,7 @@ theorem c432_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
         have hin := a.shape.chunk_in (w := 8) hi hj2 hc (by decide)
         simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at hin
         have hap := word_apart (r := j * a.q + r) (q := j2 * a.q + gi) (c := c) (m := 8) hl hc
-          fun ⟨e, h1, h2⟩ => hn ⟨slab_eq hr hi e, h1, h2⟩
+          fun ⟨e, h1, h2⟩ => hn ⟨Shape.slab_eq hr hi e, h1, h2⟩
         simp only [QuadArgs.shape_q] at hlo hhi
         have e1 : (a.blk + BitVec.ofNat 64 (8 * ((j * a.q + r) * a.n + l))).toNat =
             a.blk.toNat + 8 * ((j * a.q + r) * a.n + l) := toNat_add_ofNat _ _ (by omega)

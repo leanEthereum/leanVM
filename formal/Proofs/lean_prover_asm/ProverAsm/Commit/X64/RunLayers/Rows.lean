@@ -82,6 +82,13 @@ theorem slab_row_lt {k q i r : Nat} (hi : i < k) (hr : r < q) : i * q + r < k * 
   rw [Nat.add_mul, Nat.one_mul] at this
   omega
 
+/-- Two rows of slabs of `q` rows are the same row of a group only for the same group. -/
+theorem slab_eq {q i i' r j : Nat} (hr : r < q) (hj : j < q) (h : i * q + r = i' * q + j) : r = j := by
+  have h1 : (i * q + r) % q = r := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hr]
+  have h2 : (i' * q + j) % q = j := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
+  rw [h] at h1
+  exact h1.symm.trans h2
+
 /-- A word of the block lies in it. -/
 theorem word_in {r l : Nat} (hr : r < s.k * s.q) (hl : l < s.n) : 8 * (r * s.n + l) + 8 ≤ 8 * s.be := by
   have : (r + 1) * s.n ≤ s.k * s.q * s.n := Nat.mul_le_mul_right _ (by omega)
@@ -130,6 +137,30 @@ theorem Rows.next {d0 d : DataMem} {j : Nat} (h : s.Rows d0 d j s.n) : s.Rows d0
   fun r hr l hl i hi => by
     have he : Done (j + 1) 0 r l ↔ Done j s.n r l := by unfold Done; omega
     rw [he]
+    exact h r hr l hl i hi
+
+/-- **`m` lanes of group `j` done**: the block's words of lanes `c … c + m - 1` of group `j` the
+schedule's, the others as they were. -/
+theorem Rows.step {d0 d d' : DataMem} {j c m : Nat} (h : s.Rows d0 d j c)
+    (hnew : ∀ i < s.k, ∀ l, c ≤ l → l < c + m →
+      s.blkAt d' (i * s.q + j) l = (s.out d0 j l).getD i 0)
+    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ c ≤ l ∧ l < c + m) →
+      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
+    s.Rows d0 d' j (c + m) := by
+  intro r hr l hl i hi
+  by_cases hin : r = j ∧ c ≤ l ∧ l < c + m
+  · obtain ⟨rfl, h1, h2⟩ := hin
+    exact ⟨fun _ => hnew i hi l h1 h2, fun hd => absurd (.inr ⟨rfl, h2⟩) hd⟩
+  · have hd : Done j (c + m) r l ↔ Done j c r l := by
+      unfold Done
+      constructor
+      · rintro (h1 | ⟨rfl, h2⟩)
+        · exact .inl h1
+        · exact .inr ⟨rfl, by omega⟩
+      · rintro (h1 | ⟨rfl, h2⟩)
+        · exact .inl h1
+        · exact .inr ⟨rfl, by omega⟩
+    rw [hrest r hr l hl i hi hin, hd]
     exact h r hr l hl i hi
 
 /-! ## The rows -/
