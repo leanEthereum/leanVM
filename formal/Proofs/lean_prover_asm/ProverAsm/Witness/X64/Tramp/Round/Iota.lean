@@ -101,8 +101,8 @@ public section
 
 variable [Host] {k : Nat}
 
-theorem onesLane_eval (env : Env) (j : Nat) : (onesLane j).eval env = BitVec.allOnes 64 := by
-  simp only [onesLane, Sym.eval, SBool.eval, CmpOp.apply, beq_self_eq_true, ite_true]
+theorem onesLane_eval (env : Env) : onesLane.eval env = BitVec.allOnes 64 := by
+  show BitVec.ofNat 64 18446744073709551615 = _
   rfl
 
 omit [Host] in
