@@ -31,7 +31,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prot
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir
-open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_inRange usizeAt_of
+open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_cell mapped_inRange usizeAt_of
   length_flatMap_toBytes length_nttTables noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
 open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
@@ -158,7 +158,7 @@ def groups : List (List Ent) := [
     (0x3000 + 8#64, 4, z 4), (0x4000, 640, z 576 ++ w 0x5000 ++ w 1 ++ z 48),
     (0x5000, 24, z 8 ++ [1, 0, 0, 0] ++ z 12), (0x6000, 8, w 0)],
   -- 1: the scratch's cell, its lines empty.
-  [(aSc, 8, w 0), (off aSc 8, 8, w 0), (off aSc 16, 8, w 0x40), (off aSc 24, 8, w 0), (off aSc 32, 1, [0])],
+  [(aSc, 8, w 0), (off aSc 8, 8, w 0), (off aSc 16, 8, w 0x40), (off aSc 24, 8, w 0), (off aSc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0])],
   -- 2: the `ProverState`: the sponge, an empty proof (dangling `1`), no opening (dangling `8`).
   [(aPs, 240, spongeBytes), (off aPs 240, 8, w 0), (off (off aPs 240) 8, 8, w 1),
     (off (off aPs 240) 16, 8, w 0), (off aPs 264, 8, w 0), (off aPs 272, 8, w 8), (off aPs 280, 8, w 0)],
@@ -226,7 +226,7 @@ def termsLay (t : BitVec 64) : List (BitVec 64 × Nat) :=
 def layGroups : List (List (BitVec 64 × Nat)) := [
   [(0x2000, 8), (0x2000 + 8#64, 8), (0x2000 + 16#64, 4), (0x3000, 8), (0x3000 + 8#64, 4), (0x4000, 640),
     (0x5000, 24), (0x6000, 8)],
-  [(aSc, 8), (off aSc 8, 8), (off aSc 16, 8), (off aSc 24, 8), (off aSc 32, 1)],
+  [(aSc, 8), (off aSc 8, 8), (off aSc 16, 8), (off aSc 24, 8), (off aSc 32, 8)],
   [(aPs, 240), (off aPs 240, 8), (off (off aPs 240) 8, 8), (off (off aPs 240) 16, 8), (off aPs 264, 8),
     (off aPs 272, 8), (off aPs 280, 8)],
   [(aStackVec, 8), (off aStackVec 8, 8), (off aStackVec 16, 8)],
@@ -394,12 +394,23 @@ theorem scratchWord (i : Nat) (hi : i < groups[1].length) (n v : Nat) (hn : n �
     WordAt dm groups[1][i].1 n v :=
   ⟨mapped_of (hold 1 (by decide) i hi) n hn, (wordOf_hold 1 (by decide) i hi hn).trans hv⟩
 
+/-- Entry `i` of group `1`, the scratch's cell, holds a whole 8-byte word. -/
+theorem scratchMapped (i : Nat) (hi : i < groups[1].length) : Mapped dm groups[1][i].1 8 :=
+  mapped_of (hold 1 (by decide) i hi) 8 (by decide)
+
 theorem scratchAt0 : Runtime.ScratchAt dm (scratchCell tbW 0x30C00) line0 :=
   ⟨scratchWord 0 (by decide) 8 0 (by decide) (by decide), scratchWord 1 (by decide) 8 0 (by decide) (by decide),
     scratchWord 2 (by decide) 8 0x40 (by decide) (by decide),
     ⟨0, scratchWord 3 (by decide) 8 0 (by decide) (by decide), le_refl _⟩,
     ⟨0, scratchWord 4 (by decide) 1 0 (by decide) (by decide), Or.inl rfl⟩, by decide,
-    noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+    noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
+    mapped_cell fun k hk ↦ by
+      interval_cases k
+      · exact scratchMapped 0 (by decide)
+      · exact scratchMapped 1 (by decide)
+      · exact scratchMapped 2 (by decide)
+      · exact scratchMapped 3 (by decide)
+      · exact scratchMapped 4 (by decide)⟩
 
 /-- The one worker's scratch. -/
 theorem tlsScratch : TlsScratch σ0 1 scW.tbs scW.off scW.lines dm := by
