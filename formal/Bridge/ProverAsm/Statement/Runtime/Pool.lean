@@ -95,14 +95,37 @@ def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem �
   (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧ Saved m m' ∧
     m'.df = false
 
+/-- The byte `p` is off the runtime's state: not the runtime's memory, no byte of its GOT slots,
+and in no worker's scratch. -/
+def OffRt [Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
+  ¬ σ.own p ∧ GotApart p 1 ∧ ∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) p
+
+/-- **The runtime's state after a dispatch**, from `σ` with the workers' scratches holding `lines`
+at `tbs` (`SCRATCH` at `@DTPOFF` `off`): some `σ'` holds in memory (`RtAt`), the workers' scratches
+are in place with some lines (`TlsScratch`), every live block but the scratches' old lines (which a
+pass may regrow) is still live, and the runtime owns only what it owned, what was unmapped, and the
+old lines. -/
+def DrainRt [Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  ∃ σ' lines', RtAt rt σ' m'.dmem ∧ TlsScratch σ' T tbs off lines' m'.dmem ∧
+    (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
+      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+
 /-- **The trampoline's contract**, on every claim that a dispatch among `T` workers makes, from a
 memory that meets `Inv` and the claim's `Ready` and a stack apart from `J`, with the effect `eff`
-up to `Same`. -/
-def JobSpec [Host] (S T : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
-    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+up to `Same`; from any runtime state `σ` and workers' scratches `lines` in place, with the job's
+bytes and the stack off them (`OffRt`), it keeps them (`DrainRt`). -/
+def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∀ c, ClaimOf T job.tasks c →
-    Spec job.entry (ClaimPre S job cell Inv J Ready c) (ClaimPost S eff Same c)
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, Spec job.entry
+    (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ RtAt rt σ m.dmem ∧
+      TlsScratch σ T tbs off lines m.dmem ∧
+      ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
+    (fun m m' ↦ ClaimPost S eff Same c m m' ∧ DrainRt rt T tbs off σ lines m m')
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
@@ -241,34 +264,6 @@ structure FreeFrame (eff : Claim → DataMem → DataMem) (Inv : DataMem → Pro
   ready : ∀ c d d', Ready c d → Kept d d' → SameOutside d d' Free → Ready c d'
   eff : ∀ c d d', SameOutside d d' Free → ∀ p, ¬ Free p → (eff c d).get? p = (eff c d').get? p
 
-/-- **The runtime's state after a dispatch**, from `σ` with the workers' scratches holding `lines`
-at `tbs` (`SCRATCH` at `@DTPOFF` `off`): some `σ'` holds in memory (`RtAt`), the workers' scratches
-are in place with some lines (`TlsScratch`), every live block but the scratches' old lines (which a
-pass may regrow) is still live, and the runtime owns only what it owned, what was unmapped, and the
-old lines. -/
-def DrainRt [Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' lines', RtAt rt σ' m'.dmem ∧ TlsScratch σ' T tbs off lines' m'.dmem ∧
-    (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
-      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
-
-/-- The byte `p` is in `Free`, or is not the runtime's memory, holds no byte of its GOT slots and
-is in no worker's scratch. -/
-def RtApart [Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
-  Free p ∨ (¬ σ.own p ∧ GotApart p 1 ∧ ∀ i < T, ¬ InScratch (scratchCell (tbs i) off) (lines i) p)
-
-/-- **The dispatch changes no runtime state but in `Free`**: every byte that a claim writes (`W`)
-and every byte that the renaming moves (the blocks `B d`, the pointer words `P`) is `RtApart`. A
-job that allocates names the runtime's memory in `Free`, as one that regrows its scratch names the
-scratches (`ScratchFree`). -/
-def FootApart [Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop)
-    (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) : Prop :=
-  (∀ c p, W c p → RtApart σ T tbs off lines Free p) ∧
-    (∀ d p, B d p → RtApart σ T tbs off lines Free p) ∧ ∀ p, P p → RtApart σ T tbs off lines Free p
-
 /-- `drain`'s postcondition: for some tiling of `c` to the job's task count among `T` workers and
 some order of its claims that keeps each worker's claims in index order, memory is the claims'
 effects in that order up to `Same`, but for the scratch stack, the pool's counter and `Free`; the
@@ -289,11 +284,11 @@ contract from the job's invariant, the claim's readiness and a stack apart from 
 with an effect up to a renaming of the blocks it allocates, confined to footprints that the
 invariant does not read and that keep each other claim's readiness, with an invariant and a
 readiness that the renaming keeps, free of data races between concurrent claims but for atomic
-words, whose concurrent claims commute up to that renaming, whose thread-local memory `Free`
-neither the invariant, the readiness nor the claims' other writes depend on, and that write no
-runtime state but in `Free` (`FootApart`), `drain`, entered with memory meeting the invariant and
-every claim's readiness, the runtime's state (`RtAt`), the workers' scratches in place, and its own
-stack and return address apart from the job's bytes, meets `DrainPre` and `DrainPost`. `off` is
+words, whose concurrent claims commute up to that renaming, and whose thread-local memory `Free`
+neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
+memory meeting the invariant and every claim's readiness, the runtime's state (`RtAt`), the
+workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its own stack
+and return address apart from the job's bytes, meets `DrainPre` and `DrainPost`. `off` is
 the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
@@ -301,13 +296,14 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat),
-    UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
+    UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same →
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
-      ReadySame Same Ready → FreeFrame eff Inv Ready Free → FootApart σ T tbs off lines Free W B P →
-      RaceFree W R A → AtomicWords A → CommuteUpTo Same eff →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
+      CommuteUpTo Same eff →
       Spec (label drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+          (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
         (DrainPost S T job c eff Same Free rt σ tbs off lines)
 
@@ -334,9 +330,9 @@ readiness that the renaming keeps, whose claims interleave only at their atomic 
 aligned 8-byte words `L`, and whose interleavings from the states `Pre` are linearizable
 (`Linearizable`: each is, up to the renaming, the run of whole claims in some order), whose
 thread-local memory `Free` neither the invariant, the readiness nor the claims' other writes depend
-on, and that write no runtime state but in `Free` (`FootApart`), `drain`, entered with memory in
-`Pre`, meeting the invariant and every claim's readiness, the runtime's state, the workers'
-scratches in place, and its own stack and return address apart from the job's bytes, meets
+on, `drain`, entered with memory in `Pre`, meeting the invariant and every claim's readiness, the
+runtime's state, the workers' scratches in place, the job's bytes and its stack off them, and its
+own stack and return address apart from the job's bytes, meets
 `DrainPre` and `DrainPostAnyOrder`.
 
 An atomic access is a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, one
@@ -356,13 +352,14 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop) (σ : RtState) (tbs : Nat → BitVec 64)
     (lines : Nat → BitVec 64 × Nat),
-    UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
+    UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same →
       Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
-      ReadySame Same Ready → FreeFrame eff Inv Ready Free → FootApart σ T tbs off lines Free W B P →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
       Spec (label drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+          (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines)
 
