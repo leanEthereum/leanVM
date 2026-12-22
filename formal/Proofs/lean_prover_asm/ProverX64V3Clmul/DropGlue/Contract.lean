@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecErrorResult2
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegmentSegment
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowSetRowSet
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsRows
+public import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace2
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecutionExecution
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264F64Vec
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264F64Vec2
@@ -286,6 +287,12 @@ def SegmentDropSpec := GlueSpec ProverX64V3Clmul.Execute.SegmentsSegmentSegment.
   SegOk segFree segReads
 def ExecutionDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecutionExecution.entryLabel 264
   ExecutionOk executionFree executionReads
+/-- **`drop_glue::<Trace>`'s pinned copy** (`Execute.TraceTraceTrace2`, `.Lfunc_begin14`), which
+`drop_glue::<Execution>` tail-calls on its trace (`addq $56, %rbx`, `jmp`): the `RowSet`'s six `Rows`, then
+`bytecode_count`'s capacity and buffer (`cmpq $0, 192(%rbx)`, `movq 200(%rbx), %rdi`), 208 bytes read. Glue form of
+`DropTraceSpec`'s instance, for a trace that need not hold a model trace. -/
+def TraceDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel 208
+  RowSetOk traceFree rowSetReads
 def VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec.entryLabel 24
   VecOk vecVecFree vecVecReads
 def VecVec2DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec2.entryLabel 48
