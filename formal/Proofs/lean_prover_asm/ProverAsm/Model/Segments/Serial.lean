@@ -3,23 +3,19 @@ module
 public import ProverAsm.Model.Segments.Model
 
 /-!
-# The run with segments is the serial run
+# The run with segments as pieces of the serial run
 
-The serial run is `Walk` to `Stop.never` from the state `execute_once` builds. This module proves
-that `execute_as` with segments returns what it returns without them (`executeAs_serial`), states
-up to a relation `R` that the serial machine cannot tell apart (`Bisim`: the same head test, pc,
-cursors and steps), as the merged memory differs from the serial one in what no later step or the
-output reads (the order of the links, the reservations, the g-power table).
-
-The argument is the driver's: every walk of `segments::run` is a piece of the serial run
-(`prep_serial`), so the run with segments is the serial run but for its dispatches, and a dispatch
-that merged leaves a state `R`-related to one the serial run reaches. That last fact is the merge's
-claim (`segments.rs:1-21`), a hypothesis here (`DispatchSound`), which `dispatchSound_of_merges`
-reduces to one obligation per segment: given the state the merges reached and the serial state at
-the segment's first iteration, the segment's merge ends where the serial run ends its last
-iteration. The fallback, a serial rerun after a failed check, is the serial run
-(`executeAs_fallback`), and the result does not depend on the thread count
-(`executeAs_threads`).
+The serial run is `Walk` to `Stop.never` from the state `execute_once` builds. Every walk of
+`segments::run` is a piece of it: a walk that stops, a serial piece (`Walk.reaches`, `Reaches`), a
+walk that halts or fails, the serial run's own (`Walk.never_of_halt`, `Walk.never_of_error`); and
+the tests before a dispatch are such pieces (`prep_serial`). So the run with segments is the
+serial run but for its dispatches, whose claim (`segments.rs:1-21`) is a hypothesis
+(`DispatchSound`): a merged dispatch leaves a state `R`-related to one the serial run reaches.
+`dispatchSound_of_merges` reduces it to one obligation per segment: given the state the merges
+reached and the serial state at the segment's first iteration, the segment's merge ends where the
+serial run ends its last iteration. The fallback, a serial rerun after a failed check, is the
+serial run (`executeAs_fallback`). `ProverAsm.Model.Segments.Bisim` composes these against the
+statement's executor.
 -/
 
 namespace ProverAsm.Model.Segments
@@ -28,88 +24,9 @@ namespace ProverAsm.Model.Segments
 
 variable {S E C A G : Type}
 
-/-- Two results agree: the same error, or related values. -/
-def ExRel {α β : Type} (R : α → β → Prop) : Except E α → Except E β → Prop
-  | .error e, .error e' => e = e'
-  | .ok a, .ok b => R a b
-  | _, _ => False
-
-/-- `R` relates states that the machine `I` cannot tell apart: the same test at the loop's head,
-pc and cursors, and related steps. -/
-structure Bisim (I : Interp S E) (R : S → S → Prop) : Prop where
-  head : ∀ {s t}, R s t → I.head s = I.head t
-  pc : ∀ {s t}, R s t → I.pc s = I.pc t
-  cursors : ∀ {s t}, R s t → I.cursors s = I.cursors t
-  step : ∀ {s t}, R s t → ExRel R (I.step s) (I.step t)
-
 section Walk
 
 variable {I : Interp S E} {stop : Stop}
-
-theorem reached_eq_of_bisim {R : S → S → Prop} (hB : Bisim I R) {s t : S} (h : R s t) :
-    reached I stop s = reached I stop t := by
-  cases stop <;> simp only [reached, hB.pc h, hB.cursors h]
-
-/-- A walk from a related state ends in a related result. -/
-theorem Walk.bisim {R : S → S → Prop} (hB : Bisim I R) {s : S} {r : Except E (Bool × S)}
-    (h : Walk I stop s r) {s' : S} (hs : R s s') :
-    ∃ r', Walk I stop s' r' ∧ ExRel (fun a b => a.1 = b.1 ∧ R a.2 b.2) r r' := by
-  induction h generalizing s' with
-  | halt hh => exact ⟨_, .halt (hB.head hs ▸ hh), rfl, hs⟩
-  | fault hh => exact ⟨_, .fault (hB.head hs ▸ hh), rfl⟩
-  | stopped hh hr =>
-    exact ⟨_, .stopped (hB.head hs ▸ hh) (reached_eq_of_bisim hB hs ▸ hr), rfl, hs⟩
-  | @fail s e hh hr hst =>
-    have hstep := hB.step hs
-    rw [hst] at hstep
-    cases hst' : I.step s' with
-    | error e' =>
-      rw [hst'] at hstep
-      exact ⟨_, .fail (hB.head hs ▸ hh) (reached_eq_of_bisim hB hs ▸ hr) hst', hstep⟩
-    | ok t' => rw [hst'] at hstep; exact hstep.elim
-  | @next s t r hh hr hst _ ih =>
-    have hstep := hB.step hs
-    rw [hst] at hstep
-    cases hst' : I.step s' with
-    | error e' => rw [hst'] at hstep; exact hstep.elim
-    | ok t' =>
-      rw [hst'] at hstep
-      obtain ⟨r', hw, hrel⟩ := ih hstep
-      exact ⟨r', .next (hB.head hs ▸ hh) (reached_eq_of_bisim hB hs ▸ hr) hst' hw, hrel⟩
-
-/-- `Walk.bisim` for a walk that stops or halts. -/
-theorem Walk.bisim_ok {R : S → S → Prop} (hB : Bisim I R) {s t s' : S} {b : Bool}
-    (h : Walk I stop s (.ok (b, t))) (hs : R s s') :
-    ∃ t', Walk I stop s' (.ok (b, t')) ∧ R t t' := by
-  obtain ⟨r', hw, hrel⟩ := h.bisim hB hs
-  rcases r' with e | ⟨b', t'⟩
-  · exact hrel.elim
-  · obtain ⟨rfl, ht⟩ := hrel
-    exact ⟨t', hw, ht⟩
-
-/-- `Walk.bisim` for a walk that fails. -/
-theorem Walk.bisim_error {R : S → S → Prop} (hB : Bisim I R) {s s' : S} {e : E}
-    (h : Walk I stop s (.error e)) (hs : R s s') : Walk I stop s' (.error e) := by
-  obtain ⟨r', hw, hrel⟩ := h.bisim hB hs
-  rcases r' with e' | ⟨b', t'⟩
-  · cases hrel; exact hw
-  · exact hrel.elim
-
-/-- A walk has one result. -/
-theorem Walk.det {s : S} {r r' : Except E (Bool × S)} (h : Walk I stop s r)
-    (h' : Walk I stop s r') : r = r' := by
-  induction h generalizing r' with
-  | halt hh => cases h' <;> simp_all
-  | fault hh => cases h' <;> simp_all
-  | stopped hh hr => cases h' <;> simp_all
-  | fail hh hr hst => cases h' <;> simp_all
-  | next hh hr hst _ ih =>
-    cases h' with
-    | halt hh' => simp_all
-    | fault hh' => simp_all
-    | stopped _ hr' => simp_all
-    | fail _ _ hst' => simp_all
-    | next _ _ hst' hw' => rw [hst] at hst'; cases hst'; exact ih hw'
 
 /-- The serial run passes through the state where a walk stopped. -/
 theorem Walk.reaches {s t : S} (h : Walk I stop s (.ok (true, t))) : Reaches I s t := by
@@ -162,21 +79,6 @@ theorem Reaches.trans {s t u : S} (h : Reaches I s t) (h' : Reaches I t u) : Rea
   induction h with
   | refl => exact h'
   | step hh hst _ ih => exact .step hh hst (ih h')
-
-/-- The serial run from a related state reaches a related state. -/
-theorem Reaches.bisim {R : S → S → Prop} (hB : Bisim I R) {s u s' : S} (h : Reaches I s u)
-    (hs : R s s') : ∃ u', Reaches I s' u' ∧ R u u' := by
-  induction h generalizing s' with
-  | refl => exact ⟨s', .refl _, hs⟩
-  | @step s t u hh hst _ ih =>
-    have hstep := hB.step hs
-    rw [hst] at hstep
-    cases hst' : I.step s' with
-    | error e' => rw [hst'] at hstep; exact hstep.elim
-    | ok t' =>
-      rw [hst'] at hstep
-      obtain ⟨u', hr, hu⟩ := ih hstep
-      exact ⟨u', .step (hB.head hs ▸ hh) hst' hr, hu⟩
 
 end Walk
 
@@ -252,77 +154,6 @@ def DispatchSound (D : Driver S E C A) (M : SegMachine S E A G) (threads : Nat)
     Dispatch M p (bounds n (segmentCount n threads)) (D.prepare v (reach p n)) (some w) →
     ∃ t, Reaches D.toInterp v t ∧ R w t
 
-/-- How a pass of the loop ends, as the serial run from `t` sees it. -/
-def BodySerial (I : Interp S E) (R : S → S → Prop) (t : S) : Outcome S E → Prop
-  | .err e => Walk I .never t (.error e)
-  | .brk u => Walk I .never t (.ok (false, u))
-  | .cont w => ∃ x, Reaches I t x ∧ R w x
-  | .abort => True
-
-/-- A pass of the loop is a piece of the serial run, up to `R` after a dispatch. -/
-theorem body_serial {D : Driver S E C A} {M : SegMachine S E A G} {threads : Nat}
-    {R : S → S → Prop} (hR : Equivalence R) (hD : DispatchSound D M threads R) {t : S}
-    {o : Outcome S E} (h : body D M threads t o) : BodySerial D.toInterp R t o := by
-  obtain ⟨q, hq, ho⟩ := h
-  have hs := prep_serial hq
-  rcases q with o' | ⟨p, n, v⟩
-  · subst ho
-    rcases o with e | u | u | _
-    · exact hs
-    · exact hs
-    · exact ⟨u, hs, hR.refl u⟩
-    · trivial
-  · obtain ⟨d, hd, rfl⟩ := ho
-    rcases d with _ | w
-    · trivial
-    · obtain ⟨x, hx, hw⟩ := hD t p n v w hq hd
-      exact ⟨x, hs.trans hx, hw⟩
-
-/-- What `segments::run` returns, as the serial run from `s` sees it: its error, a final state
-related to the serial run's, or a request for a serial rerun. -/
-def LoopsSerial (I : Interp S E) (R : S → S → Prop) (s : S) : Except E (Option S) → Prop
-  | .error e => Walk I .never s (.error e)
-  | .ok (some w) => ∃ w', Walk I .never s (.ok (false, w')) ∧ R w w'
-  | .ok none => True
-
-theorem LoopsSerial.prepend {I : Interp S E} {R : S → S → Prop} {s x : S}
-    {r : Except E (Option S)} (h : Reaches I s x) (hr : LoopsSerial I R x r) :
-    LoopsSerial I R s r := by
-  rcases r with e | _ | w
-  · exact h.walk hr
-  · trivial
-  · obtain ⟨w', hw, hww⟩ := hr
-    exact ⟨w', h.walk hw, hww⟩
-
-/-- **`segments::run` is the serial run**, from any related state, but when it asks for a serial
-rerun. -/
-theorem loops_serial {D : Driver S E C A} {M : SegMachine S E A G} {threads : Nat}
-    {R : S → S → Prop} (hR : Equivalence R) (hB : Bisim D.toInterp R)
-    (hD : DispatchSound D M threads R) {s : S} {r : Except E (Option S)}
-    (h : Loops D M threads s r) : ∀ s', R s s' → LoopsSerial D.toInterp R s' r := by
-  induction h with
-  | fault hw => exact fun s' hs => (hw.bisim_error hB hs).never_of_error
-  | done hw =>
-    intro s' hs
-    obtain ⟨t', hw', ht⟩ := hw.bisim_ok hB hs
-    exact ⟨t', hw'.never_of_halt, ht⟩
-  | err hw hb =>
-    intro s' hs
-    obtain ⟨t', hw', ht⟩ := hw.bisim_ok hB hs
-    exact hw'.reaches.walk ((body_serial hR hD hb).bisim_error hB ht)
-  | brk hw hb =>
-    intro s' hs
-    obtain ⟨t', hw', ht⟩ := hw.bisim_ok hB hs
-    obtain ⟨u', hu', hu⟩ := (body_serial hR hD hb).bisim_ok hB ht
-    exact ⟨u', hw'.reaches.walk hu', hu⟩
-  | abort => exact fun _ _ => trivial
-  | cont hw hb _ ih =>
-    intro s' hs
-    obtain ⟨t', hw', ht⟩ := hw.bisim_ok hB hs
-    obtain ⟨x, hx, hux⟩ := body_serial hR hD hb
-    obtain ⟨x', hx', hxx⟩ := hx.bisim hB ht
-    exact LoopsSerial.prepend (hw'.reaches.trans hx') (ih x' (hR.trans hux hxx))
-
 /-- `execute_as` without segments is the serial run. -/
 theorem executeAs_false_iff {D : Driver S E C A} {M : SegMachine S E A G} {threads : Nat}
     {s0 : S} {r : Except E S} :
@@ -348,41 +179,6 @@ theorem executeAs_fallback {D : Driver S E C A} {M : SegMachine S E A G} {thread
   refine ⟨.ok none, hf, ?_⟩
   show ExecuteOnce D M threads false s0 (r.map some)
   exact ⟨r.map (false, ·), h, by rcases r with e | t <;> rfl⟩
-
-/-- **`execute_as` with segments is the serial run**: it returns the serial run's error, or a state
-`R`-related to the serial run's final state. -/
-theorem executeAs_serial {D : Driver S E C A} {M : SegMachine S E A G} {threads : Nat}
-    {R : S → S → Prop} (hR : Equivalence R) (hB : Bisim D.toInterp R)
-    (hD : DispatchSound D M threads R) {s0 : S} {r : Except E S}
-    (h : ExecuteAs D M threads true s0 r) :
-    ∃ r', Walk D.toInterp .never s0 (r'.map (false, ·)) ∧ ExRel R r r' := by
-  obtain ⟨o, ho, hr⟩ := h
-  have hs := loops_serial hR hB hD ho s0 (hR.refl s0)
-  rcases o with e | _ | t
-  · subst hr; exact ⟨.error e, hs, rfl⟩
-  · refine ⟨r, executeAs_false_iff.mp ⟨_, hr, ?_⟩, ?_⟩
-    · rcases r with e | t <;> rfl
-    · rcases r with e | t
-      · rfl
-      · exact hR.refl t
-  · subst hr
-    obtain ⟨w', hw, hww⟩ := hs
-    exact ⟨.ok w', hw, hww⟩
-
-/-- **The thread count does not change the result**, up to `R`. -/
-theorem executeAs_threads {D : Driver S E C A} {M : SegMachine S E A G} {t1 t2 : Nat}
-    {R : S → S → Prop} (hR : Equivalence R) (hB : Bisim D.toInterp R)
-    (hD1 : DispatchSound D M t1 R) (hD2 : DispatchSound D M t2 R) {s0 : S} {r1 r2 : Except E S}
-    (h1 : ExecuteAs D M t1 true s0 r1) (h2 : ExecuteAs D M t2 true s0 r2) : ExRel R r1 r2 := by
-  obtain ⟨r1', hw1, hr1⟩ := executeAs_serial hR hB hD1 h1
-  obtain ⟨r2', hw2, hr2⟩ := executeAs_serial hR hB hD2 h2
-  have heq := hw1.det hw2
-  rcases r1 with e1 | x1 <;> rcases r1' with e1' | y1 <;> rcases r2 with e2 | x2 <;>
-    rcases r2' with e2' | y2 <;>
-    simp only [ExRel, Except.map, Except.error.injEq, Except.ok.injEq, Prod.mk.injEq,
-      reduceCtorEq, true_and] at hr1 hr2 heq ⊢
-  · exact hr1.trans (heq.trans hr2.symm)
-  · subst heq; exact hR.trans hr1 (hR.symm hr2)
 
 /-- The merges of the outs `gs`, from segment `c`, as the serial run sees them, given an
 obligation per segment. -/

@@ -6,13 +6,14 @@ public import ProverAsm.Model.Execute.Walk
 /-!
 # The run with segments against the statement's executor
 
-`ProverAsm.Model.Segments.Serial` compares the run with segments with the serial run through a
-relation `R` that the serial machine cannot tell apart (`Bisim`). Over `walk::<Mem>` no useful `R`
-is one: two memories whose cells' links hold the same cells in another order step to the same
-memory but for the links' order, but where a `put` reaches two written cells of a class with other
-words, the conflict it reports is the first one its walk meets, which the order decides. So this
-module compares both with the statement's executor (`Exec.loop`) instead, through the executor's
-model's relation (`StRelG`), which reads the links only as sets.
+The run with segments is the serial run but for its dispatches (`ProverAsm.Model.Segments.Serial`).
+A relation between two runs of `walk::<Mem>` that steps alike with equal errors would make that an
+equality, but no useful one exists: two memories whose cells' links hold the same cells in another
+order step to the same memory but for the links' order, yet where a `put` reaches two written
+cells of a class with other words, the conflict it reports is the first one its walk meets, which
+the order decides. So this module compares the run with segments with the statement's executor
+(`Exec.loop`) instead, through the executor's model's relation (`StRelG`), which reads the links
+only as sets.
 
 - `MemEquiv m m'`, `WalkRel`: the memories hold the same cells, `used`, counts and unwritten reads,
   their cells' links hold the same cells, and `m'`'s pages and g-power table are good. A merged
