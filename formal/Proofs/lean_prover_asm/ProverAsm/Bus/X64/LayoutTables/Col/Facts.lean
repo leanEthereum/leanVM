@@ -41,11 +41,13 @@ def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 �
 def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a
 
+/-- Ranges on the frame (region 0) or on born regions, each within its region. -/
+def LimOk (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => (q.1 == 0 || c.born.contains q.1) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
+
 /-- A cut's dirty ranges are on the frame (region 0, the frame's 72 bytes) or on born regions,
 each within its region. -/
-def DirtyOk (c : Cut2) : Bool :=
-  c.rs[0]? == some (17, 72) && c.dirty.all fun q =>
-    (q.1 == 0 || c.born.contains q.1) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
+def DirtyOk (c : Cut2) : Bool := c.rs[0]? == some (17, 72) && LimOk c c.dirty
 
 /-- `E::ONE`'s and `E::GEN`'s addresses. -/
 abbrev oneAddr [Kraken.Labels] : BitVec 64 := (Kraken.Labels.label! oneLabel).toBitVec
@@ -66,7 +68,7 @@ theorem pre_parts (hpre : ColPre rt S σ0 m0) :
       Mapped m0.dmem (reg m0 .rdi) 24 ∧ Regions σ0 m0 S [(reg m0 .rdi, 24)] ∧
       GotSlots σ0 m0.dmem ∧ GotOffStack m0 S ∧
       ConstOk σ0 S m0 oneAddr (eNew 1 0 0) ∧ ConstOk σ0 S m0 genAddr eGen := by
-  obtain ⟨h1, hdf, h16, -, hrdx, hmap, hrs, hc⟩ := hpre
+  obtain ⟨h1, hdf, h16, -, hrdx, hmap, hrs, hc, -⟩ := hpre
   have h1c := hc (oneLabel, eNew 1 0 0) (by simp)
   have h2c := hc (genLabel, eGen) (by simp)
   exact ⟨h1, hdf, h16, hrdx, hmap, hrs, h1.2.2.2.2.1, h1.2.2.2.2.2,
@@ -74,6 +76,12 @@ theorem pre_parts (hpre : ColPre rt S σ0 m0) :
     ⟨h2c.1, h2c.2.1, h2c.2.2.1 (reg m0 .rdi, 24) (by simp), h2c.2.2.2⟩⟩
 
 theorem pre_rt (hpre : ColPre rt S σ0 m0) : RtPre rt S σ0 m0 := (pre_parts hpre).1
+
+/-- `clmul`'s constants at the entry: at their labels apart from the stack, aligned, none the runtime's. -/
+theorem pre_clmul (hpre : ColPre rt S σ0 m0) :
+    Statement.TablesAt m0 S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+      ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
+  hpre.2.2.2.2.2.2.2.2
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : ColPre rt S σ0 m0) :
@@ -195,14 +203,17 @@ theorem base17 (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
     g 17 = rspOf m0 - BitVec.ofNat 64 64 := by
   rw [← hA.fixed.base]; bv_omega
 
-/-- **A dirty byte** is on the stack, the runtime's at the entry, or was not data memory then. -/
+/-- **A byte of a range on the frame or a born region** (a dirty byte, a leaf's write) is on the
+stack, the runtime's at the entry, or was not data memory then. -/
 theorem dirty_cases (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
-    (h : InLim (c.envAt k g st.data) c.dirty a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
+    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true)
+    {lim : List (Nat × Nat × Nat)} (hl : LimOk c lim = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) lim a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
-    List.contains_eq_mem, decide_eq_true_eq] at hc
-  obtain ⟨hrs, hd⟩ := hc
+  simp only [DirtyOk, LimOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
+    List.contains_eq_mem, decide_eq_true_eq] at hc hl
+  obtain ⟨hrs, -⟩ := hc
+  have hd := hl
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
   obtain ⟨hr, hsz⟩ := hd q hq
@@ -224,14 +235,31 @@ theorem dirty_cases (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
 theorem mine_kept (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
     (ha : Mine σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
+  have hl : LimOk c c.dirty = true := by
+    simp only [DirtyOk, Bool.and_eq_true] at hc
+    exact hc.2
   refine hA.frame a fun h => ?_
   rcases h with h | h | h | h
-  · rcases dirty_cases hpre hS hA hc h with h | h | h
+  · rcases dirty_cases hpre hS hA hc hl h with h | h | h
     · exact ha.2.2 h
     · exact ha.2.1 h
     · exact ha.not_unm h
   · exact h.elim ha.2.1 ha.not_unm
   · exact ha.not_out hpre h
+  · exact ha.not_unm h
+
+/-- **A byte the function only reads, after a leaf** whose writes are on the frame or born regions,
+is as at the entry. -/
+theorem mine_leaf (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {Sy : SState}
+    {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {a : BitVec 64} (ha : Mine σ0 S m0 a) :
+    st'.data.dmem.get? a = m0.dmem.get? a := by
+  rw [← mine_kept hpre hS hA hc ha]
+  refine hm.sameOutside_within hA.wf hw a fun h => ?_
+  rcases dirty_cases hpre hS hA hc hl h with h | h | h
+  · exact ha.2.2 h
+  · exact ha.2.1 h
   · exact ha.not_unm h
 
 end

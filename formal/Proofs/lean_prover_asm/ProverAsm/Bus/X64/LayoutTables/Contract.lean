@@ -255,10 +255,13 @@ def ClmulPost (S : Nat) (m m' : MachineData) : Prop :=
 /-- **`clmul`'s contract.** -/
 def ClmulSpec (S : Nat) : Prop := Spec (Kraken.label! clmulLabel) (ClmulPre S) (ClmulPost S)
 
-/-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: RDI the 24 bytes of the result, RSI
-and RDX the operands `x` and `y`; the three off the stack. -/
+/-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: `clmul`'s constants, which it calls,
+as `ClmulPre` has them; RDI the 24 bytes of the result, RSI and RDX the operands `x` and `y`; the three off the
+stack. -/
 def EMulPre (S : Nat) (x y : E) (m : MachineData) : Prop :=
-  StackOk m S ∧ EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+  StackOk m S ∧ Statement.TablesAt m S clmulRodata ∧
+    (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧ OffStack m S (reg m .rdx) 24
 
 /-- `<E as Mul>::mul`'s postcondition: the callee-saved registers kept, the product `x * y` at RDI, memory
@@ -292,12 +295,15 @@ def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
 /-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
 of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
 RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
-address not the runtime's; `E::ONE` and `E::GEN`; the direction flag clear. The runtime's GOT slots, `malloc`'s
+address not the runtime's; `E::ONE` and `E::GEN`; `clmul`'s constants, which `<E as Mul>::mul` reads, as
+`ClmulPre` has them and none of them the runtime's; the direction flag clear. The runtime's GOT slots, `malloc`'s
 among them, are `RtPre`'s. -/
 def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
     (reg m .rdx).toNat ≤ 1 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
-    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
+    Statement.TablesAt m S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the

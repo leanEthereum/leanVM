@@ -424,8 +424,13 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
     have hmap : Mapped st1.data.dmem (reg st1.data .rdi) 24 := fun i hi => by
       rw [hrdi, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hk1 _ (hA.wf.mapped 0 _ _ hb0 (8 + i) (by omega))
+    have hro := pre_clmul hpre
+    have htab : Statement.TablesAt st1.data Sr clmulRodata :=
+      tablesAt_below hro.1 hS0 hSr hrsp fun t ht i hi =>
+        mine_leaf hpre hS hA (by decide) hm (lim := [(0, 0, 32), (5, 0, 8)]) (by decide +kernel) (by decide)
+          (mine_of_region hpre (hro.1 t ht).2.1.1 ⟨(hro.1 t ht).2.1.2.1, (hro.1 t ht).2.1.2.2⟩ (hro.2.2 t ht) hi)
     have hPc : EMulPre Sr (eNew 1 0 0) eGen st1.data :=
-      ⟨hstk, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy, hmap, hres,
+      ⟨hstk, htab, hro.2.1, by rw [hrsi]; exact hx, by rw [hrdx']; exact hy, hmap, hres,
         by rw [hrsi]; exact hoffc hone.2.1, by rw [hrdx']; exact hoffc hgen.2.1⟩
     refine Eventually.mono (At2.call hA hm hpc (hmul (eNew 1 0 0) eGen) hPc rfl
       (σ := []) (res := []) (resM := [(0, 8, 23), (0, 16, 24), (0, 24, 25)]) (p := 6)

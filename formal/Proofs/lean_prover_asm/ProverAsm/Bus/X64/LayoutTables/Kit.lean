@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import NativeRustcX64.Hasher.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.Tables
 public import ProverX64V3Clmul.Runtime.Common
 
 /-!
@@ -29,6 +30,25 @@ theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
   have : n < 2 ^ 64 := by have := x.isLt; omega
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
   omega
+
+/-- **Tables a callee's frame leaves alone**: at `m'`, `n` bytes further down the stack, with the tables' bytes as
+at `m`, the tables are apart from `S'` bytes of stack when `S' + n ≤ S`. -/
+theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts : List (Label × List UInt8)}
+    (h : Statement.TablesAt m S ts) (hS : S ≤ (rspOf m).toNat) (hn : S' + n ≤ S)
+    (hrsp : rspOf m' = rspOf m - BitVec.ofNat 64 n)
+    (hb : ∀ t ∈ ts, ∀ i < t.2.length, m'.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
+      m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) :
+    Statement.TablesAt m' S' ts := by
+  intro t ht
+  obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h t ht
+  refine ⟨fun i hi => (hb t ht i hi).trans (hby i hi), ⟨fun i hi => ?_, hnw, ?_⟩, hal⟩
+  · rw [hb t ht i hi]
+    exact hmap i hi
+  · have h1 : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := rsp_sub (by omega)
+    unfold Apart Statement.stackOf at hap ⊢
+    rw [rsp_sub hS] at hap
+    rw [hrsp, rsp_sub (by omega), h1]
+    omega
 
 theorem add_ofNat_sub (b : BitVec 64) (i : Nat) :
     (b + BitVec.ofNat 64 i - b).toNat = i % 2 ^ 64 := by
