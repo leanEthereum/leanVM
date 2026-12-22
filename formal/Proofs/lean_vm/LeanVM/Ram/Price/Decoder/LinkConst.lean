@@ -9,9 +9,9 @@ import LeanVM.Ram.Price.Decoder.LinkKit
 # The decoder compiled: the tables built once
 
 The decoder's constant tables, each built once: the powers table (`genPows_c0_le`, `34`
-squarings and `128` products), the sites' cells (`cellTabs_c0_le`, `14245` cells), and the
-baby-step tables of the fallback logarithm (`discreteLogTablesC_le`: `2^16` steps for `6700417`,
-sorted by a merge sort).
+squarings and `128` products), the sites' cells (`cellTabs_c0_le`: an array a table, the tables
+that are no literals of the program built first), and the baby-step tables of the fallback
+logarithm (`discreteLogTablesC_le`: `2^16` steps for `6700417`, sorted by a merge sort).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -63,10 +63,10 @@ theorem genPows_c0_le : genPows.c0.price ≤ 156401 := by
 
 /-! ## The sites' cells -/
 
-/-- **The sites' cells**: `14245` cells. -/
-theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 357700 := by
+/-- **The sites' cells**: every table's array, the kernel evaluating the tables' lengths. -/
+theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 400000 := by
   rw [LeanVM.Guest.DecodeR.cellTabs.c0.price_eq]
-  simp only [arrOfList, ctor, body, leaf, fetch, put, A]
+  simp only [arrOfList, ctor, body, leaf, fetch, put, A, Closed.append_eq]
   decide +kernel
 
 /-! ## The baby-step tables -/
