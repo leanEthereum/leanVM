@@ -16,7 +16,7 @@ public import LeanVM.Guest.CoreMode.Fam.TermDefs
 import LeanVM.Guest.B1.Pcs.LevelParts
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.CoreMode.Fam.LoopIdx
+import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
 import Mathlib.Tactic.NormNum
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Common.Find
@@ -273,7 +273,8 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
   have hcf := K.callee hJt
   obtain ⟨o, ho, hsel⟩ := calls_sitesX hsite K.hw c K.hc
   obtain ⟨hmem, -, -, -, hinj⟩ := pq_names base hbase w hw1 hw4
-  rw [treeQueriesB, hcf, hmem, Bool.not_true, Bool.false_or] at ho
+  unfold treeQueriesB at ho
+  rw [hcf, hmem, Bool.not_true, Bool.false_or] at ho
   split at ho
   · rename_i x j
     simp only [Bool.and_eq_true, beq_iff_eq] at ho
@@ -369,14 +370,12 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
       · -- `pcs_queries` is no loop helper
         rw [loop_eq_loopsJ hfI, hnl] at hl
         cases hl
-    by_cases hb1 : base = 1
-    · rw [if_pos hb1] at hcaller
-      subst hcaller
+    split_ifs at hcaller with hb1
+    · subst hcaller
       obtain rfl : fnI = fn% «pcs_tree__L1_L6» := Option.some.inj (hfI.symm.trans (find% «pcs_tree__L1_L6»))
       obtain ⟨n, l, hq⟩ := r1 σI bufsI kidsI hIt
       exact tree_pq K (b := 1) le_rfl tree_queries.1 hq hbase hw1 hw4 hJt
-    · rw [if_neg hb1] at hcaller
-      subst hcaller
+    · subst hcaller
       obtain rfl : fnI = fn% «pcs_tree__L0_L5» := Option.some.inj (hfI.symm.trans (find% «pcs_tree__L0_L5»))
       obtain ⟨n, l, hq⟩ := r0 σI bufsI kidsI hIt
       exact tree_pq K (b := 0) (Nat.zero_le _) tree_queries.2 hq hbase hw1 hw4 hJt
