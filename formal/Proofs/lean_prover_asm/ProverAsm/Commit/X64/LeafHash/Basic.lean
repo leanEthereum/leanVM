@@ -60,6 +60,46 @@ def afterDirect : Cut2 where
   words := frameWords
   dirty := [(0, 0, fsz)]
 
+/-! ### The `Staged` arm -/
+
+/-- The `Staged` arm's ghosts: `image` (48) and `row_bytes` (49), the hasher's words. -/
+def σImg : List (Nat × Sym) := [(48, .load 1 16 8), (49, .load 1 8 8)]
+
+/-- The words every cut of the `Staged` arm knows: the frame's, `row_bytes` (ghost 49) and `rows`
+saved at `8(%rsp)` and `16(%rsp)`, the GOT slots. -/
+def stagedWords : List Write :=
+  frameWords ++ [⟨0, 16, 8, .var 49⟩, ⟨0, 24, 8, .var 4⟩] ++ gotWords 1 syms
+
+/-- After the `div` of `per_tile`: RAX `per_tile` (ghost 40), RCX `image`; the call of `memset`
+returns to directive 57. -/
+def afterDiv : Cut2 where
+  i := 33
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 40), (.rcx, .var 48), (.rbx, .var 3),
+    (.rbp, .ptr 1 0), (.r14, .var 8), (.r15, .var 2)]
+  words := stagedWords
+  ret := 57
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
+/-- The digests per tile, as the code computes it from `per_tile` (ghost 40) and `image`. -/
+def ptSym : Sym :=
+  .ite (.not (.cmp .ult .W64 (.var 48) (.lit 4097))) (.un .trunc .W32 (.var 40))
+    (.bin .and .W32 (.un .trunc .W32 (.var 40)) (.lit 32764))
+
+/-- After `memset` of the tile: R12 `per_tile`, R13 the digests per tile (ghost 50, `ptSym`),
+`image` saved at `(%rsp)`. -/
+def afterMemset : Cut2 where
+  i := 57
+  rs := entry.rs
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 3), (.rbp, .ptr 1 0), (.r12, .un .trunc .W32 (.var 40)),
+    (.r13, .var 50), (.r14, .var 8), (.r15, .var 2)]
+  words := ⟨0, 8, 8, .var 48⟩ :: stagedWords
+  ro := entry.ro
+  labels := entry.labels
+  dirty := [(0, 0, fsz)]
+
 /-! ## The call -/
 
 /-- A call of `LeafHasher::hash`: the scratch stack of `memset` and `memcpy`, the entry state. -/
@@ -89,6 +129,18 @@ abbrev tag : Nat := ProverAsm.Runtime.wordOf c.m0.dmem c.h 4
 abbrev rb : Nat := ProverAsm.Runtime.wordOf c.m0.dmem (c.h + 8#64) 8
 /-- The hasher's `image` (`Staged`), the word at 16. -/
 abbrev img : Nat := ProverAsm.Runtime.wordOf c.m0.dmem (c.h + 16#64) 8
+/-- `per_tile`: the slots of `image` bytes in the tile. -/
+abbrev perTile : Nat := stageTileBytes / c.img
+/-- The digests per tile: `per_tile`, in whole batches of 4 when there are 4. -/
+abbrev pt : Nat := if c.img < 4097 then c.perTile / 4 * 4 else c.perTile
+/-- The rows' bytes per tile. -/
+abbrev cb : Nat := c.pt * c.rb
+
+/-- The quotients and remainders of the `div`s before the loop, ghosts 40 on: `per_tile`, the
+tiles of digests, the tiles of rows; ghost 46 is zero. -/
+def quots : List (BitVec 64) :=
+  [stageTileBytes / c.img, stageTileBytes % c.img, c.count / c.pt, c.count % c.pt,
+    c.rowsLen / c.cb, c.rowsLen % c.cb, 0].map (BitVec.ofNat 64)
 
 /-- The outer memory: the stack below the frame, and the digests' bytes. -/
 def Out (a : BitVec 64) : Prop :=

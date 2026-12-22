@@ -135,9 +135,6 @@ theorem direct_exit (hp : Placed code k) (ht : c.tag ≠ 1) {g : Nat → BitVec 
     exact hout i hi
   · exact absurd htag ht
 
-/-- The entry's ghosts. -/
-abbrev g0 (c : Call) : Nat → BitVec 64 := entryG c.m0 fsz (gotLabs syms)
-
 omit [Host] in
 /-- A buffer's part. -/
 theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
@@ -152,51 +149,50 @@ theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
 /-- **The `Direct` arm's call**: `hash_many_from_state_uninit` on the rows in place, then the
 epilogue. -/
 theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S) (ht : c.tag ≠ 1)
-    (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (g0 c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
-    (hm : Match (entry.envAt k (g0 c) c.m0) wEntry.S0 st1.data)
-    (hpc : Stop.Ok (entry.envAt k (g0 c) c.m0) k st1 (.call hashManySym 44)) :
+    (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
+    (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data)
+    (hpc : Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44)) :
     Eventually (step1 Host.exe) (Done c) st1 := by
   obtain ⟨hrows, hrb⟩ := hpre.direct ht
-  obtain ⟨g17, g5, -, -⟩ := entry_ghosts c.m0
-  have g17' : g0 c 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := g17
+  obtain ⟨g17, g5, -, -⟩ := entry_ghosts c
+  have g17' : gE c 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := g17
   obtain ⟨hn, hfs, hle, hlt, hst, hfb⟩ := hpre.rsp
-  have hb1 : (entry.envAt k (g0 c) c.m0).base 1 = c.h := (Env.base_eq rfl).trans g5
-  obtain ⟨-, hl8, -⟩ := hpre.loads (E := entry.envAt k (g0 c) c.m0) rfl hb1
+  have hb1 : (entry.envAt k (gE c) c.m0).base 1 = c.h := (Env.base_eq rfl).trans g5
+  obtain ⟨-, hl8, -⟩ := hpre.loads (E := entry.envAt k (gE c) c.m0) rfl hb1
   have hrbN : (BitVec.ofNat 64 c.rb).toNat = c.rb := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt _ _ (by decide))]
   -- The registers at the call.
   have hrsp : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 fsz := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
-    show (entry.envAt k (g0 c) c.m0).base 0 + BitVec.ofInt 64 0 = _
+    show (entry.envAt k (gE c) c.m0).base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact g17
   have hrdi : reg st1.data .rdi = c.rows := (hm.regs .rdi (.var 4) rfl).trans
-    ((entryG_low (labs := gotLabs syms) (by decide)).trans (fixedG_reg c.m0 fsz .rsi))
+    (gE_reg .rsi)
   have hrsi : reg st1.data .rsi = reg c.m0 .rdx := (hm.regs .rsi (.var 3) rfl).trans
-    ((entryG_low (labs := gotLabs syms) (by decide)).trans (fixedG_reg c.m0 fsz .rdx))
+    (gE_reg .rdx)
   have hrdx : reg st1.data .rdx = BitVec.ofNat 64 c.rb := (hm.regs .rdx (.load 1 8 8) rfl).trans hl8
   have hrcx : reg st1.data .rcx = c.h + 16#64 := by
     rw [show reg st1.data .rcx = _ from hm.regs .rcx (.ptr 1 16) rfl]
-    show (entry.envAt k (g0 c) c.m0).base 1 + BitVec.ofInt 64 16 = _
+    show (entry.envAt k (gE c) c.m0).base 1 + BitVec.ofInt 64 16 = _
     rw [hb1]
     rfl
   have hr8 : reg st1.data .r8 = c.out := (hm.regs .r8 (.var 2) rfl).trans
-    ((entryG_low (labs := gotLabs syms) (by decide)).trans (fixedG_reg c.m0 fsz .rcx))
+    (gE_reg .rcx)
   have hcount := hpre.outLt
   have hcn : c.count = (reg c.m0 .r8).toNat := rfl
   have hr9 : (reg st1.data .r9).toNat = 32 * c.count := by
     rw [show reg st1.data .r9 = _ from hm.regs .r9 (.bin .shl .W64 (.var 8) (.lit 5)) rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit .W64 5 (by decide)]
-    show ((g0 c 8) <<< 5).toNat = _
-    rw [show g0 c 8 = reg c.m0 .r8 from (entryG_low (labs := gotLabs syms) (by decide)).trans
-      (fixedG_reg c.m0 fsz .r8), BitVec.toNat_shiftLeft]
+    show ((gE c 8) <<< 5).toNat = _
+    rw [show gE c 8 = reg c.m0 .r8 from gE_reg .r8, BitVec.toNat_shiftLeft]
     rw [Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
     omega
   -- Memory at the call: as at the entry outside the frame.
   have hwl : writesWithin wEntry.S0 [(0, 0, fsz)] = true := by decide +kernel
   have hsameL := hm.sameOutside_within hA.wf hwl
-  have hframe : ∀ p, InLim (entry.envAt k (g0 c) c.m0) [(0, 0, fsz)] p → c.frame p := fun p h => by
-    have := inLim_single (env := entry.envAt k (g0 c) c.m0) (r := 0) (b := g0 c 17) (sz := fsz + 8)
+  have hframe : ∀ p, InLim (entry.envAt k (gE c) c.m0) [(0, 0, fsz)] p → c.frame p := fun p h => by
+    have := inLim_single (env := entry.envAt k (gE c) c.m0) (r := 0) (b := gE c 17) (sz := fsz + 8)
       rfl (by rw [g17']; unfold NoWrap; rw [hfb]; omega) h
     rwa [g17'] at this
   have hsame : ∀ p, ¬c.frame p → st1.data.dmem.get? p = c.m0.dmem.get? p :=
@@ -292,20 +288,20 @@ theorem direct_call (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
 /-- **From the entry**: the `Direct` arm returns as `LeafHashSpec` says; the `Staged` arm, from the
 first `div` on, as `hS` says. -/
 theorem entry_spec (hp : Placed code k) (hpre : Pre c) (hHM : HashManySpec c.S)
-    (hS : c.tag = 1 → ∀ st1 : MachineState, Match (entry.envAt k (g0 c) c.m0) wEntry.S3 st1.data →
+    (hS : c.tag = 1 → ∀ st1 : MachineState, Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data →
       st1.pc = Host.addrOf (k + 32) → Eventually (step1 Host.exe) (Done c) st1) :
     Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
-  have hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (g0 c) ⟨c.m0, Host.addrOf k⟩ :=
+  have hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ :=
     at_entry hpre (fun p _ => rfl)
-  obtain ⟨-, g5, -, -⟩ := entry_ghosts c.m0
-  have hb1 : (entry.envAt k (g0 c) c.m0).base 1 = c.h := (Env.base_eq rfl).trans g5
-  obtain ⟨ht4, -, hl16⟩ := hpre.loads (E := entry.envAt k (g0 c) c.m0) rfl hb1
+  obtain ⟨-, g5, -, -⟩ := entry_ghosts c
+  have hb1 : (entry.envAt k (gE c) c.m0).base 1 = c.h := (Env.base_eq rfl).trans g5
+  obtain ⟨ht4, -, hl16⟩ := hpre.loads (E := entry.envAt k (gE c) c.m0) rfl hb1
   have htlt := tag_lt c
   have himgN : (BitVec.ofNat 64 c.img).toNat = c.img := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt _ _ (by decide))]
   -- The tag's test, as the walk's conditions have it.
   have htag : ∀ b, ((SBool.cmp .eq .W32 (.load 1 0 4) (.lit 1)).eval
-      (entry.envAt k (g0 c) c.m0) = b) → (c.tag = 1 ↔ b = true) := fun b hb => by
+      (entry.envAt k (gE c) c.m0) = b) → (c.tag = 1 ↔ b = true) := fun b hb => by
     rw [← hb]
     simp only [SBool.eval, Sym.eval, CmpOp.apply, ht4, beq_iff_eq]
     constructor

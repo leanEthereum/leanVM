@@ -74,17 +74,101 @@ end
 section
 variable [Host] {k : Nat} {c : Call}
 
+/-- **The entry with more ghosts**: `At2.entry2` for ghosts `g` that are the entry's (`entryG`)
+below its label regions' and anything above, such as values of `m0` a `div` computes. -/
+theorem entry2g {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)}
+    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} (hg : ∀ j < 18 + labs.length, g j = entryG m0 fsz labs j)
+    (hwf : ((Cut2.entry fsz rest labs lw ret ro).envAt k g m0).WFRo)
+    (hk : ∀ w ∈ lw, ∀ i < w.n,
+      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret ro).envAt k g m0).base
+        w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret ro).envAt k g m0)) i))
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      ((Cut2.entry fsz rest labs lw ret ro).regions g)[r]? = some (b, n) →
+      ∀ i < n, ¬Out (b + BitVec.ofNat 64 i))
+    (hP : P g m0) :
+    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret ro) P g ⟨m0, Host.addrOf k⟩ := by
+  let c := Cut2.entry fsz rest labs lw ret ro
+  have hlow : ∀ j < 18, g j = fixedG m0 fsz j := fun j hj =>
+    (hg j (by omega)).trans (entryG_low hj)
+  have hb : g 17 + BitVec.ofNat 64 fsz = rspOf m0 := by
+    rw [hlow 17 (by decide)]
+    exact BitVec.sub_add_cancel _ _
+  have hmap : Mapped m0.dmem (rspOf m0) 8 := fun i hi => by
+    have := hwf.mapped 0 _ _ rfl (fsz + i) (by omega)
+    rwa [BitVec.ofNat_add, ← BitVec.add_assoc, hb] at this
+  have hfix : Fixed m0 fsz g :=
+    ⟨fun r => (hlow r.idx (by cases r <;> decide)).trans (fixedG_reg m0 fsz r),
+      hlow 16 (by decide), hb⟩
+  refine ⟨rfl, hfix, hwf, Cut2.match_of (fun p hp => ?_) (fun w hw i hi => ?_)
+    (fun p hp => ?_) (fun p hp => (by cases hp)) (fun p hp => (by cases hp))
+    (fun p hp => (by cases hp)), Kept.refl _, SameOutside.refl _ _,
+    fun r b n hr _ => hout r b n hr, fun r hr => (by cases hr), hP⟩
+  · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hp
+    by_cases hr : r = .rsp
+    · subst hr
+      show rspOf m0 = (Sym.ptr 0 (fsz : Int)).eval _
+      rw [eval_ptr (sz := fsz + 8) rfl fsz, hb]
+    · simp only [show (r == Reg64.rsp) = false by cases r <;> first | rfl | exact absurd rfl hr,
+        Bool.false_eq_true, ite_false]
+      split
+      · rename_i j hj
+        obtain ⟨n, hn⟩ := findVar_spec hj
+        show m0.regs.get64 r = ((c.regions g)[j + 1]?.map (·.1)).getD 0 + BitVec.ofInt 64 0
+        rw [Cut.regions_get]
+        simp only [c, Cut2.entry, Cut.entry, List.getElem?_cons_succ, hn, Option.map_some,
+          Option.getD_some]
+        rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
+          hlow r.idx (by cases r <;> decide)]
+        exact (fixedG_reg m0 fsz r).symm
+      · show m0.regs.get64 r = g r.idx
+        rw [hlow r.idx (by cases r <;> decide)]
+        exact (fixedG_reg m0 fsz r).symm
+  · simp only [Cut2.entry, List.mem_cons] at hw
+    rcases hw with rfl | hw
+    · simp only at hi ⊢
+      show m0.dmem.get? (g 17 + BitVec.ofNat 64 (fsz + i)) = some (byteOf (g 16) i)
+      rw [BitVec.ofNat_add, ← BitVec.add_assoc, hb, hfix.ret]
+      exact get?_of_word hmap hi
+    · exact hk w hw i hi
+  · simp only [Cut2.entry, List.mem_mapIdx] at hp
+    obtain ⟨j, hj, rfl⟩ := hp
+    show ((c.regions g)[1 + rest.length + j]?.map (·.1)).getD 0 = _
+    rw [Cut.regions_get]
+    simp only [c, Cut2.entry, Cut.entry]
+    rw [show 1 + rest.length + j = rest.length + j + 1 by omega, List.getElem?_cons_succ,
+      List.getElem?_append_right (by omega), show rest.length + j - rest.length = j by omega,
+      List.getElem?_mapIdx, List.getElem?_eq_getElem hj]
+    simp only [Option.map_some, Option.getD_some]
+    rw [hg _ (by omega)]
+    unfold entryG
+    rw [dite_eq_left ⟨by omega, by omega⟩]
+    simp only [show 18 + j - 18 = j by omega]
+
+/-- The ghosts from the entry: the entry's, then the `div`s' results (`quots`). -/
+def gE (c : Call) (j : Nat) : BitVec 64 :=
+  if 40 ≤ j then c.quots.getD (j - 40) 0 else entryG c.m0 fsz (gotLabs syms) j
+
+theorem gE_low {j : Nat} (h : j < 40) : gE c j = entryG c.m0 fsz (gotLabs syms) j := by
+  simp [gE, show ¬40 ≤ j by omega]
+
+/-- A register's ghost: the register at the entry. -/
+theorem gE_reg (r : Reg64) : gE c r.idx = reg c.m0 r :=
+  (gE_low (by cases r <;> decide)).trans ((entryG_low (by cases r <;> decide)).trans
+    (fixedG_reg c.m0 fsz r))
+
 /-- The entry's ghosts: the frame's base, the hasher, the slots. -/
-theorem entry_ghosts (m0 : MachineData) :
-    entryG m0 fsz (gotLabs syms) 17 = rspOf m0 - BitVec.ofNat 64 fsz ∧
-      entryG m0 fsz (gotLabs syms) Reg64.rdi.idx = reg m0 .rdi ∧
-      entryG m0 fsz (gotLabs syms) 18 = gotAddr "memset" ∧
-      entryG m0 fsz (gotLabs syms) 19 = gotAddr "memcpy" := by
+theorem entry_ghosts (c : Call) :
+    gE c 17 = rspOf c.m0 - BitVec.ofNat 64 fsz ∧ gE c Reg64.rdi.idx = reg c.m0 .rdi ∧
+      gE c 18 = gotAddr "memset" ∧ gE c 19 = gotAddr "memcpy" := by
+  rw [gE_low (by decide), gE_low (by decide), gE_low (by decide), gE_low (by decide)]
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [entryG_low (by decide)]
     rfl
   · rw [entryG_low (by decide)]
-    exact fixedG_reg m0 fsz .rdi
+    exact fixedG_reg c.m0 fsz .rdi
   · unfold entryG
     rw [dite_eq_left ⟨by decide, by simp [gotLabs]⟩]
     rfl
@@ -126,8 +210,8 @@ theorem Pre.frame (hp : Pre c) :
     rw [toNat_add_ofNat _ _ (by omega), hfb] <;> omega
 
 /-- **The entry's environment is well formed**: the frame, the hasher, the slots. -/
-theorem wf_entry (hp : Pre c) : (entry.envAt k (entryG c.m0 fsz (gotLabs syms)) c.m0).WFRo := by
-  obtain ⟨g17, g5, g18, g19⟩ := entry_ghosts c.m0
+theorem wf_entry (hp : Pre c) : (entry.envAt k (gE c) c.m0).WFRo := by
+  obtain ⟨g17, g5, g18, g19⟩ := entry_ghosts c
   obtain ⟨hn, hfs, hle, hlt, hst, hfb⟩ := hp.rsp
   obtain ⟨fnw, fmap⟩ := hp.frame
   obtain ⟨s1nw, s1map, s1ap, -⟩ := hp.slot (l := "memset") (by simp)
@@ -168,29 +252,35 @@ theorem wf_entry (hp : Pre c) : (entry.envAt k (entryG c.m0 fsz (gotLabs syms)) 
 /-- The slots' words at the entry, from `GotAt`. -/
 theorem entry_words (hp : Pre c) :
     ∀ w ∈ gotWords 1 syms, ∀ i < w.n,
-      c.m0.dmem.get? ((entry.envAt k (entryG c.m0 fsz (gotLabs syms)) c.m0).base w.r +
+      c.m0.dmem.get? ((entry.envAt k (gE c) c.m0).base w.r +
         BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval (entry.envAt k (entryG c.m0 fsz (gotLabs syms)) c.m0)) i) := by
+      some (byteOf (w.v.eval (entry.envAt k (gE c) c.m0)) i) := by
   intro w hw i hi
   simp only [gotWords, List.mem_mapIdx] at hw
   obtain ⟨j, hj, rfl⟩ := hw
   have hj' : j < (gotLabs syms).length := by simpa [gotLabs] using hj
   have hb := entry_label_base (fsz := fsz) (rest := [(Reg64.rdi.idx, 224)]) (labs := gotLabs syms)
     (lw := gotWords 1 syms) (ret := 44) (ro := 1 :: gotRo 1 2) (m0 := c.m0) (k := k) hj'
-  show c.m0.dmem.get? ((entry.envAt k (entryG c.m0 fsz (gotLabs syms)) c.m0).base
+  show c.m0.dmem.get? ((entry.envAt k (gE c) c.m0).base
     (1 + 1 + j) + BitVec.ofNat 64 (0 + i)) = _
-  rw [show (entry.envAt k (entryG c.m0 fsz (gotLabs syms)) c.m0).base (1 + 1 + j) =
-    (Kraken.Labels.label! (gotLabs syms)[j].1).toBitVec from hb]
+  have hb' : (entry.envAt k (gE c) c.m0).base (1 + 1 + j) =
+      (Kraken.Labels.label! (gotLabs syms)[j].1).toBitVec := by
+    rw [← hb]
+    match j, hj' with
+    | 0, _ => rfl
+    | 1, _ => rfl
+    | _ + 2, h => exact absurd h (by simp [gotLabs, syms])
+  rw [hb']
   simp only [Nat.zero_add, gotLabs, List.getElem_map]
   exact hp.got.byte (List.getElem_mem hj) (by simpa using hi)
 
 /-- The entry's regions are apart from the outer memory. -/
 theorem entry_out (hp : Pre c) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-      (entry.regions (entryG c.m0 fsz (gotLabs syms)))[r]? = some (b, n) →
+      (entry.regions (gE c))[r]? = some (b, n) →
       ∀ i < n, ¬c.Out (b + BitVec.ofNat 64 i) := by
   intro r b n h i hi hO
-  obtain ⟨g17, g5, g18, g19⟩ := entry_ghosts c.m0
+  obtain ⟨g17, g5, g18, g19⟩ := entry_ghosts c
   obtain ⟨hn, hfs, hle, hlt, hst, hfb⟩ := hp.rsp
   obtain ⟨fnw, -⟩ := hp.frame
   obtain ⟨-, onw, oap⟩ := hp.bufOut
@@ -220,9 +310,10 @@ theorem entry_out (hp : Pre c) :
 
 /-- **The entry**: the machine at the function's address is at the entry cut. -/
 theorem at_entry (hp : Pre c) {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hP : P (entryG c.m0 fsz (gotLabs syms)) c.m0) :
-    At2 k c.m0 fsz c.Out NoH entry P (entryG c.m0 fsz (gotLabs syms)) ⟨c.m0, Host.addrOf k⟩ :=
-  At2.entry2 (wf_entry hp) (entry_words hp) (entry_out hp) hP
+    (hP : P (gE c) c.m0) :
+    At2 k c.m0 fsz c.Out NoH entry P (gE c) ⟨c.m0, Host.addrOf k⟩ :=
+  entry2g (fun j hj => gE_low (by simp [gotLabs, syms] at hj; omega)) (wf_entry hp)
+    (entry_words hp) (entry_out hp) hP
 
 end
 
