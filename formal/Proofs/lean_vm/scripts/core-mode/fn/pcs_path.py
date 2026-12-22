@@ -14,6 +14,11 @@ REC_LEAF, REC_REST = fnrules.guest_const('REC_LEAF'), fnrules.guest_const('REC_R
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 PART_ARMS = fnrules.guest_const('PCS_PART_ARMS')
 
+# Whether the semantic part is on: the merges' exempt runs, the families' residuals and, in `fn/pcs_queries.py`, the
+# folds' exempt run. It needs the registry's `sems`, `semFns`, `vgLoops` and `fams` of `CoreMode/Fn/pcs_path/` and
+# `Fn/pcs_queries/`. Off, the merges, `pcs_queries` and their loops are off the route, and the ties `c <= 2` stay on it.
+SEMANTIC = True
+
 # the frame cells of `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
 LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS, RET = range(2, 11)
 
@@ -81,7 +86,7 @@ def _contract(c, w):
             made(v, QW)
         if b != 0:
             # `shake_part`'s arm is runtime, and at least `b` levels (`arm_range`): each such arm gives `b` levels' cells
-            made(i, b)
+            made(i, b if SEMANTIC else 1)
     post.append(cell(REC_REST, [(REC, 1)]))
     return sig(range(RET), None, [RET], pre=pre, preR=preR, post=post, postR=postR, preP=preP, postP=postP)
 
@@ -220,7 +225,7 @@ def _part(k):
     return _PART[name]
 
 
-def arm_range(k, x):
+def arm_range(k, x, n=None):
     """The arms `[lo, hi)` a dispatch over selector `x` can take on an honest run (`emitc.dispatch`): a part's, those of
     at least `b` levels."""
     part = _part(k)
@@ -244,7 +249,9 @@ def fact(EM, base):
     return f
 
 
-SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k, (_c, _w) in fnrules.shapes('pcs_path').items() if _c > 2}
+SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k, (_c, _w) in fnrules.shapes('pcs_path').items() if _c > 2} if SEMANTIC else {}
+if not SEMANTIC:
+    del sub, ghost, fam, fact, arm_range
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

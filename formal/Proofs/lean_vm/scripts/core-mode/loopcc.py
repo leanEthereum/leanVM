@@ -189,7 +189,8 @@ def infer_one(k, S):
             if x not in H.res:
                 H.res.append(x)
     if H.res and not callcres.res_ok(k, H.res, S):
-        raise No('residuals')
+        # (the first residual no family takes, for `--why`)
+        raise No('residuals: ' + str(next((r for r in H.res if not callcres.res_ok(k, [r], S)), H.res[0]))[:300])
     # a dispatch's callees by its site (`CFun.dsp`, `CoreMode.dspJ`)
     return dict(cert=H, cs=hs, dsp=callc.dsp_of(k, body))
 

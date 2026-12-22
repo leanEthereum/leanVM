@@ -209,7 +209,8 @@ theorem pt_body_complete {κ : ℕ} (hκ : 3 ≤ κ) {rd : Reader} (hlow : LowDe
     Stmt.HoldsList C rd
       (ptVal rd folds queries alphas tabs eqs nq jc jw as cap leaves reached r r0 r1 r2)
       (ptBody base folds) False (· = [r0, r1, r2]) := by
-  set σ := ptVal rd folds queries alphas tabs eqs nq jc jw as cap leaves reached r r0 r1 r2 with hσ
+  set σ := ptVal rd folds queries alphas tabs eqs nq jc jw as cap leaves reached r r0 r1 r2
+    with hσ
   have H : ∀ j, j < 16 → σ (.n j) = (ptHeadVals rd folds queries alphas tabs eqs nq jc jw).getD j 0 :=
     fun j hj ↦ ptVal_head hf hj
   have T : ∀ j, j < 9 → σ (.n (ptCap folds + j)) =
