@@ -16,8 +16,7 @@ The statement's `Dlog` computes the same logarithm (`Dlog.log_spec`), though its
 logarithm (`logBelow_eq_log`, `log_eq_log`) whatever each has announced. `bounded_dlog` is the
 statement's `boundedDlog` outright (`boundedDlog_eq`).
 
-The theorems that need logarithms to be unique take `GOrder`, that `g` has order `2^64 - 1`
-(`Dlog.lean`).
+Logarithms are unique since `g` has order `2^64 - 1` (`gOrder`, `Dlog.lean`).
 -/
 
 namespace ProverAsm.Model.Hints
@@ -62,7 +61,7 @@ theorem GPow.Inv.pow_eq {t : GPow} (ht : t.Inv) {k : Nat} (hk : t.covers k = tru
   rw [GPow.pow, stride_eq, ht.strides _ ((t.covers_iff k).mp hk),
     ht.first _ (Nat.mod_lt _ (by decide)), ← pow_add, Nat.div_add_mod]
 
-private theorem inv_extendLoop (hg : GOrder) :
+private theorem inv_extendLoop :
     ∀ (n : Nat) (t : GPow), t.Inv → t.strides.size + n ≤ 2 ^ 24 →
       (GPow.extendLoop (g ^ 64) n t).Inv ∧
       (GPow.extendLoop (g ^ 64) n t).strides.size = t.strides.size + n ∧
@@ -78,7 +77,7 @@ private theorem inv_extendLoop (hg : GOrder) :
     rw [hp, stride_eq]
     have hnew : ∀ k, ¬ t.coarse.Mem (g ^ (64 * t.strides.size)) k := fun k hk ↦ by
       obtain ⟨he, hlt⟩ := ht.coarse _ _ hk
-      have := hg.inj (by omega) (by omega) he.symm
+      have := gpow_inj (by omega) (by omega) he.symm
       omega
     obtain ⟨hwf, hmem⟩ := ht.coarse_wf.insert (gpow_ne_zero _) hnew (t.strides.size * 64)
     set p := g ^ (64 * t.strides.size) with hp_def
@@ -96,11 +95,11 @@ private theorem inv_extendLoop (hg : GOrder) :
         · obtain ⟨h1, h2⟩ := ht.coarse y k h
           exact ⟨h1, by omega⟩
         · exact ⟨by rw [Nat.mul_comm], by omega⟩
-    obtain ⟨h1, h2, h3⟩ := inv_extendLoop hg n _ ht' (by simp; omega)
+    obtain ⟨h1, h2, h3⟩ := inv_extendLoop n _ ht' (by simp; omega)
     refine ⟨h1, by rw [h2]; simp; omega, h3⟩
 
 /-- **`grow_to` keeps the table sound** and covers `upto`, below `MAX_INDEX`. -/
-theorem GPow.Inv.growTo (hg : GOrder) {t : GPow} (ht : t.Inv) {upto : Nat}
+theorem GPow.Inv.growTo {t : GPow} (ht : t.Inv) {upto : Nat}
     (hup : upto < maxIndex) :
     (t.growTo upto).Inv ∧ (t.growTo upto).covers upto = true ∧
       (∀ k, t.covers k = true → (t.growTo upto).covers k = true) ∧
@@ -109,14 +108,14 @@ theorem GPow.Inv.growTo (hg : GOrder) {t : GPow} (ht : t.Inv) {upto : Nat}
   unfold GPow.growTo GPow.extend
   rw [stride_eq]
   split_ifs with h
-  · obtain ⟨h1, h2, h3⟩ := inv_extendLoop hg (upto / 64 + 1 - t.strides.size) t ht (by omega)
+  · obtain ⟨h1, h2, h3⟩ := inv_extendLoop (upto / 64 + 1 - t.strides.size) t ht (by omega)
     refine ⟨h1, ?_, fun k hk ↦ ?_, h3⟩
     · rw [GPow.covers_iff, h2]; omega
     · rw [GPow.covers_iff] at hk ⊢; rw [h2]; omega
   · exact ⟨ht, by rw [GPow.covers_iff]; omega, fun _ hk ↦ hk, rfl⟩
 
 /-- **`GPow::new` is sound**, covers `upto` and announces nothing. -/
-theorem GPow.Inv.new (hg : GOrder) {upto : Nat} (hup : upto < maxIndex) :
+theorem GPow.Inv.new {upto : Nat} (hup : upto < maxIndex) :
     (GPow.new upto).Inv ∧ (GPow.new upto).covers upto = true ∧
       ∀ y k, ¬ (GPow.new upto).index.Mem y k := by
   obtain ⟨hwf0, hm0⟩ := Index.WF.new
@@ -133,15 +132,15 @@ theorem GPow.Inv.new (hg : GOrder) {upto : Nat} (hup : upto < maxIndex) :
     · rcases (hcm y k).mp h with h | ⟨rfl, rfl⟩
       · exact absurd h (hm0 y k)
       · simp
-  obtain ⟨h1, h2, -, h4⟩ := h0.growTo hg hup
+  obtain ⟨h1, h2, -, h4⟩ := h0.growTo hup
   exact ⟨h1, h2, fun y k ↦ by rw [GPow.new, h4]; exact hm0 y k⟩
 
 /-- **`GPow::note` keeps the table sound** and announces `k`. -/
-theorem GPow.Inv.note (hg : GOrder) {t : GPow} (ht : t.Inv) {k : Nat} (hk : k < maxIndex) :
+theorem GPow.Inv.note {t : GPow} (ht : t.Inv) {k : Nat} (hk : k < maxIndex) :
     (t.note k).Inv ∧ (∀ k', t.covers k' = true → (t.note k).covers k' = true) ∧
       (t.note k).covers k = true ∧
       ∀ y j, (t.note k).index.Mem y j ↔ t.index.Mem y j ∨ (y = g ^ k ∧ j = k) := by
-  obtain ⟨h1, h2, h3, h4⟩ := ht.growTo hg hk
+  obtain ⟨h1, h2, h3, h4⟩ := ht.growTo hk
   -- By `GPow.note.eq_1`: `unfold` here costs the kernel gigabytes.
   rw [GPow.note.eq_1]
   rw [h1.pow_eq h2]
@@ -158,21 +157,21 @@ theorem GPow.Inv.note (hg : GOrder) {t : GPow} (ht : t.Inv) {k : Nat} (hk : k < 
     have hm := (Index.find_eq_some_iff h1.index_wf).mp hk'
     obtain ⟨he, hlt⟩ := h1.index _ _ hm
     rw [maxIndex_eq] at hk hlt
-    obtain rfl := hg.inj (by omega) (by omega) he.symm
+    obtain rfl := gpow_inj (by omega) (by omega) he.symm
     refine ⟨h1, h3, h2, fun y j ↦ ⟨fun h ↦ Or.inl (by rw [← h4]; exact h), ?_⟩⟩
     rintro (h | ⟨rfl, rfl⟩)
     · rw [h4]; exact h
     · exact hm
 
-private theorem inv_foldl_note (hg : GOrder) :
+private theorem inv_foldl_note :
     ∀ (l : List Nat) (t : GPow), t.Inv → (∀ k ∈ l, k < maxIndex) →
       (l.foldl GPow.note t).Inv ∧
       (∀ k, t.covers k = true → (l.foldl GPow.note t).covers k = true) ∧
       ∀ y j, (l.foldl GPow.note t).index.Mem y j ↔ t.index.Mem y j ∨ (j ∈ l ∧ y = g ^ j)
   | [], t, ht, _ => ⟨ht, fun _ h ↦ h, fun y j ↦ by simp⟩
   | k :: l, t, ht, hl => by
-    obtain ⟨h1, h2, -, h4⟩ := ht.note hg (hl k (by simp))
-    obtain ⟨r1, r2, r3⟩ := inv_foldl_note hg l _ h1 fun k' hk' ↦ hl k' (by simp [hk'])
+    obtain ⟨h1, h2, -, h4⟩ := ht.note (hl k (by simp))
+    obtain ⟨r1, r2, r3⟩ := inv_foldl_note l _ h1 fun k' hk' ↦ hl k' (by simp [hk'])
     refine ⟨r1, fun k' hk' ↦ r2 k' (h2 k' hk'), fun y j ↦ ?_⟩
     rw [List.foldl_cons, r3, h4]
     constructor
@@ -187,11 +186,11 @@ private theorem inv_foldl_note (hg : GOrder) :
         · exact Or.inr ⟨hj, rfl⟩
 
 /-- **`GPow::dense` announces exactly the exponents up to `upto`.** -/
-theorem GPow.dense_spec (hg : GOrder) {upto : Nat} (hup : upto < maxIndex) :
+theorem GPow.dense_spec {upto : Nat} (hup : upto < maxIndex) :
     (GPow.dense upto).Inv ∧ (GPow.dense upto).covers upto = true ∧
       ∀ y j, (GPow.dense upto).index.Mem y j ↔ j ≤ upto ∧ y = g ^ j := by
-  obtain ⟨h1, h2, h3⟩ := GPow.Inv.new hg hup
-  obtain ⟨r1, r2, r3⟩ := inv_foldl_note hg (List.range (upto + 1)) _ h1
+  obtain ⟨h1, h2, h3⟩ := GPow.Inv.new hup
+  obtain ⟨r1, r2, r3⟩ := inv_foldl_note (List.range (upto + 1)) _ h1
     fun k hk ↦ by rw [List.mem_range] at hk; exact Nat.lt_of_le_of_lt (by omega) hup
   refine ⟨r1, r2 _ h2, fun y j ↦ ?_⟩
   rw [GPow.dense, r3]
@@ -201,28 +200,28 @@ theorem GPow.dense_spec (hg : GOrder) {upto : Nat} (hup : upto < maxIndex) :
 /-! ## `bounded_dlog` -/
 
 /-- The baby table holds the `j < 2^17` with `g^j = y`. -/
-theorem babyTable_lookup (hg : GOrder) (y : K) (j : Nat) :
+theorem babyTable_lookup (y : K) (j : Nat) :
     babyTable.lookup y = some j ↔ j < 2 ^ 17 ∧ g ^ j = y := by
-  obtain ⟨h1, -, h3⟩ := GPow.dense_spec hg (upto := 2 ^ 17 - 1) (by rw [maxIndex_eq]; omega)
+  obtain ⟨h1, -, h3⟩ := GPow.dense_spec (upto := 2 ^ 17 - 1) (by rw [maxIndex_eq]; omega)
   rw [babyTable_def, GPow.lookup, Index.find_eq_some_iff h1.index_wf, h3]
   constructor
   · rintro ⟨h, rfl⟩; exact ⟨by omega, rfl⟩
   · rintro ⟨h, rfl⟩; exact ⟨by omega, rfl⟩
 
 /-- The baby table is the statement's `baby`. -/
-theorem babyTable_lookup_eq (hg : GOrder) (y : K) :
+theorem babyTable_lookup_eq (y : K) :
     babyTable.lookup y = LeanVM.Prover.Exec.baby[y.lane]? :=
-  Option.ext fun j ↦ (babyTable_lookup hg y j).trans (baby_spec hg y j).symm
+  Option.ext fun j ↦ (babyTable_lookup y j).trans (baby_spec y j).symm
 
 /-- The giant step is the statement's `giant`. -/
-theorem giantStep_eq (hg : GOrder) : giantStep = LeanVM.Prover.Exec.giant := by
-  obtain ⟨h1, h2, -⟩ := GPow.dense_spec hg (upto := 2 ^ 17 - 1) (by rw [maxIndex_eq]; omega)
+theorem giantStep_eq : giantStep = LeanVM.Prover.Exec.giant := by
+  obtain ⟨h1, h2, -⟩ := GPow.dense_spec (upto := 2 ^ 17 - 1) (by rw [maxIndex_eq]; omega)
   rw [giantStep_def, babyTable_def, h1.pow_eq h2, mulByG_eq, ← pow_succ, LeanVM.Prover.Exec.giant,
     gInv_eq, inv_pow, Nat.sub_add_cancel Nat.one_le_two_pow]
 
 /-- `bounded_dlog`'s loop, on a table that looks up as the statement's `baby` and with the
 statement's giant step, is the statement's `bsgs`. -/
-theorem bsgsLoop_eq (hg : GOrder) {B : K → Option Nat}
+theorem bsgsLoop_eq {B : K → Option Nat}
     (hB : ∀ y, B y = LeanVM.Prover.Exec.baby[y.lane]?) :
     ∀ (n a : Nat) (y : K),
       bsgsLoop B LeanVM.Prover.Exec.giant n a y = LeanVM.Prover.Exec.bsgs n a y
@@ -232,14 +231,14 @@ theorem bsgsLoop_eq (hg : GOrder) {B : K → Option Nat}
     rewrite [bsgsLoop.eq_2, LeanVM.Prover.Exec.bsgs.eq_2, hB]
     cases hj : LeanVM.Prover.Exec.baby[y.lane]? with
     | some j =>
-      have hj17 := ((baby_spec hg y j).mp hj).1
+      have hj17 := ((baby_spec y j).mp hj).1
       show some ((a <<< 17) ||| j) = some (2 ^ 17 * a + j)
       rewrite [← Nat.shiftLeft_add_eq_or_of_lt hj17, Nat.shiftLeft_eq, Nat.mul_comm]
       exact rfl
     | none =>
       show bsgsLoop B LeanVM.Prover.Exec.giant n (a + 1) (y * LeanVM.Prover.Exec.giant) =
         LeanVM.Prover.Exec.bsgs n (a + 1) (y * LeanVM.Prover.Exec.giant)
-      exact bsgsLoop_eq hg hB n (a + 1) _
+      exact bsgsLoop_eq hB n (a + 1) _
 
 /-- The count of giant steps is the statement's below `81` bits. -/
 theorem maxGiant_eq {nbits : Nat} (h : nbits < 81) :
@@ -253,10 +252,10 @@ theorem maxGiant_eq {nbits : Nat} (h : nbits < 81) :
 
 /-- **`bounded_dlog` is the statement's `boundedDlog`**, for bit counts below `81` (past them
 its `u64` shift wraps). -/
-theorem boundedDlog_eq (hg : GOrder) (x : K) {nbits : Nat} (h : nbits < 81) :
+theorem boundedDlog_eq (x : K) {nbits : Nat} (h : nbits < 81) :
     boundedDlog x nbits = LeanVM.Prover.Exec.boundedDlog x nbits := by
-  rw [boundedDlog, LeanVM.Prover.Exec.boundedDlog, maxGiant_eq h, giantStep_eq hg,
-    bsgsLoop_eq hg (babyTable_lookup_eq hg)]
+  rw [boundedDlog, LeanVM.Prover.Exec.boundedDlog, maxGiant_eq h, giantStep_eq,
+    bsgsLoop_eq (babyTable_lookup_eq)]
 
 /-! ## The logarithms -/
 
@@ -296,7 +295,7 @@ theorem GPow.Inv.resolve_sound {t : GPow} (ht : t.Inv) {x : K} {r : Nat}
   exact ⟨this.1, by have := ht.strides_le; rw [stride_eq] at *; omega⟩
 
 /-- **`GPow::find` is the `k < bound` with `g^k = x`.** -/
-theorem GPow.Inv.findBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound : Nat}
+theorem GPow.Inv.findBelow {t : GPow} (ht : t.Inv) (x : K) {bound : Nat}
     (hb : bound ≤ maxIndex) (k : Nat) :
     t.findBelow x bound = some k ↔ k < bound ∧ g ^ k = x := by
   rw [maxIndex_eq] at hb
@@ -310,8 +309,8 @@ theorem GPow.Inv.findBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound 
   have hB : ∀ r, boundedDlog x (log2CeilUsize bound) = some r ↔
       r < 2 ^ max (log2Ceil bound) 17 ∧ g ^ r = x := by
     intro r
-    rw [log2CeilUsize_eq, boundedDlog_eq hg x (by omega)]
-    exact boundedDlog_spec hg x (by omega) r
+    rw [log2CeilUsize_eq, boundedDlog_eq x (by omega)]
+    exact boundedDlog_spec x (by omega) r
   rw [GPow.findBelow.eq_1]
   generalize t.resolve x = R at hR ⊢
   generalize boundedDlog x (log2CeilUsize bound) = B at hB ⊢
@@ -343,12 +342,12 @@ theorem GPow.Inv.findBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound 
   · rintro ⟨hk, hkx⟩
     obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hall hk hkx)
     obtain ⟨hrx, hr30⟩ := hfound r hr
-    obtain rfl := hg.inj (by omega) (by omega) (hkx.trans hrx.symm)
+    obtain rfl := gpow_inj (by omega) (by omega) (hkx.trans hrx.symm)
     exact ⟨hr, decide_eq_true hk⟩
 
 /-- **`GPow::log_below` is the `k < bound` with `g^k = x`**, and keeps the table sound, its
 coverage and its announced exponents. -/
-theorem GPow.Inv.logBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound : Nat}
+theorem GPow.Inv.logBelow {t : GPow} (ht : t.Inv) (x : K) {bound : Nat}
     (hb : bound ≤ maxIndex) :
     (∀ k, (t.logBelow x bound).1 = some k ↔ k < bound ∧ g ^ k = x) ∧
       (t.logBelow x bound).2.Inv ∧
@@ -366,16 +365,16 @@ theorem GPow.Inv.logBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound :
     constructor
     · rintro ⟨rfl, hk⟩; exact ⟨of_decide_eq_true hk, rfl⟩
     · rintro ⟨hk, hkx⟩
-      obtain rfl := hg.inj (by omega) (by omega) hkx
+      obtain rfl := gpow_inj (by omega) (by omega) hkx
       exact ⟨rfl, decide_eq_true hk⟩
   | none =>
     rw [Option.elim_none, GPow.logMiss.eq_1]
-    have hf := ht.findBelow hg x hb
+    have hf := ht.findBelow x hb
     generalize t.findBelow x bound = r at hf ⊢
     cases r with
     | some k' =>
       obtain ⟨hk', -⟩ := (hf k').mp rfl
-      obtain ⟨n1, n2, -, n4⟩ := ht.note hg (k := k') (by omega)
+      obtain ⟨n1, n2, -, n4⟩ := ht.note (k := k') (by omega)
       -- `rw`, so that the kernel compares no unfolded `note` with `Option.elim`.
       rw [Option.elim_some]
       exact ⟨hf, n1, n2, fun y j h ↦ (n4 y j).mpr (Or.inl h)⟩
@@ -386,18 +385,18 @@ theorem GPow.Inv.logBelow (hg : GOrder) {t : GPow} (ht : t.Inv) (x : K) {bound :
 /-! ## The equivalence -/
 
 /-- **`GPow::log_below` is the statement's `Dlog.log`**, from any sound tables. -/
-theorem logBelow_eq_log (hg : GOrder) {t : GPow} (ht : t.Inv) {D : LeanVM.Prover.Exec.Dlog}
+theorem logBelow_eq_log {t : GPow} (ht : t.Inv) {D : LeanVM.Prover.Exec.Dlog}
     (hD : DlogInv D) (x : K) {bound : Nat} (hb : bound ≤ maxIndex) :
     (t.logBelow x bound).1 = (D.log x bound).1 :=
-  Option.ext fun k ↦ ((ht.logBelow hg x hb).1 k).trans
-    ((Dlog.log_spec hg hD x (by rw [maxIndex_eq] at hb; exact hb)).1 k).symm
+  Option.ext fun k ↦ ((ht.logBelow x hb).1 k).trans
+    ((Dlog.log_spec hD x (by rw [maxIndex_eq] at hb; exact hb)).1 k).symm
 
 /-- **`GPow::log` is the statement's `Dlog.log` below `maxCells`.** -/
-theorem log_eq_log (hg : GOrder) {t : GPow} (ht : t.Inv) {D : LeanVM.Prover.Exec.Dlog}
+theorem log_eq_log {t : GPow} (ht : t.Inv) {D : LeanVM.Prover.Exec.Dlog}
     (hD : DlogInv D) (x : K) :
     (t.log x).1 = (D.log x LeanVM.Prover.Exec.maxCells).1 := by
   rw [GPow.log, maxCells_eq]
-  exact logBelow_eq_log hg ht hD x (by rw [← maxCells_eq, maxCells, maxIndex_eq]; omega)
+  exact logBelow_eq_log ht hD x (by rw [← maxCells_eq, maxCells, maxIndex_eq]; omega)
 
 end
 

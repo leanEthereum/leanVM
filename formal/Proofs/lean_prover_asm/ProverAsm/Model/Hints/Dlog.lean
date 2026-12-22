@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Hints.ByG
 public import Common.Log2Ceil
 public import Mathlib.GroupTheory.OrderOfElement
+public import Common.Generator.Generator
 import Mathlib.Tactic.Ring
 
 /-!
@@ -13,9 +14,8 @@ the baby steps (`baby_spec`), baby-step giant-step (`boundedDlog_spec`: the `k <
 with `g^k = x`), and the run's table `Dlog` (`DlogInv`, kept by `Dlog.empty`, `Dlog.grow`,
 `Dlog.note` and `Dlog.log`; `Dlog.log_spec`: the `k < bound` with `g^k = x`).
 
-The logarithms are unique because `g` has order `2^64 - 1`. That is `GOrder`, a hypothesis here:
-`Proofs/lean_vm` proves it (`LeanVM.Parameters.orderOf_g`), and this package does not depend on
-`lean_vm`.
+The logarithms are unique because `g` has order `2^64 - 1` (`gOrder`, from the certificate
+`LeanVM.Parameters.orderOf_g` of `Common.Generator`).
 -/
 
 namespace ProverAsm.Model.Hints
@@ -26,13 +26,16 @@ open LeanVM LeanVM.Parameters LeanVM.Prover.Exec
 
 /-! ## Uniqueness -/
 
-/-- `g` has order `2^64 - 1` (`LeanVM.Parameters.orderOf_g`). -/
+/-- `g` has order `2^64 - 1`. -/
 def GOrder : Prop := orderOf g = 2 ^ 64 - 1
 
+/-- `g`'s order, by the certificate `LeanVM.Parameters.orderOf_g` (`Common.Generator`). -/
+theorem gOrder : GOrder := orderOf_g
+
 /-- Exponents below the order are their powers' only ones. -/
-theorem GOrder.inj (hg : GOrder) {a b : Nat} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1)
+theorem gpow_inj {a b : Nat} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1)
     (h : g ^ a = g ^ b) : a = b :=
-  pow_injOn_Iio_orderOf (Set.mem_Iio.mpr (hg ▸ ha)) (Set.mem_Iio.mpr (hg ▸ hb)) h
+  pow_injOn_Iio_orderOf (Set.mem_Iio.mpr (gOrder ▸ ha)) (Set.mem_Iio.mpr (gOrder ▸ hb)) h
 
 /-- A `K` word is its lane. -/
 theorem K.eq_of_lane_eq {a b : K} (h : a.lane = b.lane) : a = b := by
@@ -98,7 +101,7 @@ theorem fill_isSome {gs : K} {step : Nat} :
 /-! ## Baby-step giant-step -/
 
 /-- **The baby steps**: the `j < 2^17` with `g^j = y`. -/
-theorem baby_spec (hg : GOrder) (y : K) (j : Nat) :
+theorem baby_spec (y : K) (j : Nat) :
     baby[y.lane]? = some j ↔ j < 2 ^ 17 ∧ g ^ j = y := by
   have hs : IdxSound baby (2 ^ 17) := by
     rw [baby]
@@ -114,7 +117,7 @@ theorem baby_spec (hg : GOrder) (y : K) (j : Nat) :
     rw [one_mul] at hsome
     obtain ⟨j', hj'⟩ := Option.isSome_iff_exists.mp hsome
     obtain ⟨hl, hlt⟩ := hs _ _ hj'
-    rw [hj', hg.inj (by omega) (by omega) (K.eq_of_lane_eq hl)]
+    rw [hj', gpow_inj (by omega) (by omega) (K.eq_of_lane_eq hl)]
 
 /-- The giant steps undo their powers: `giant^a · g^(2^17·a) = 1`. -/
 theorem giant_pow_mul (a : Nat) : giant ^ a * g ^ (2 ^ 17 * a) = 1 := by
@@ -122,7 +125,7 @@ theorem giant_pow_mul (a : Nat) : giant ^ a * g ^ (2 ^ 17 * a) = 1 := by
 
 /-- **Baby-step giant-step** from giant step `a`, with `n` steps left: the `k` in
 `[2^17·a, 2^17·(a + n))` with `g^k = x`. -/
-theorem bsgs_spec (hg : GOrder) (x : K) (k : Nat) :
+theorem bsgs_spec (x : K) (k : Nat) :
     ∀ (n a : Nat) (y : K), y = x * giant ^ a → 2 ^ 17 * (a + n) ≤ 2 ^ 64 - 1 →
       (bsgs n a y = some k ↔ 2 ^ 17 * a ≤ k ∧ k < 2 ^ 17 * (a + n) ∧ g ^ k = x)
   | 0, a, y, _, _ => by
@@ -147,28 +150,28 @@ theorem bsgs_spec (hg : GOrder) (x : K) (k : Nat) :
     rw [bsgs]
     cases hj : baby[y.lane]? with
     | some j =>
-      obtain ⟨hj17, hjy⟩ := (baby_spec hg y j).mp hj
+      obtain ⟨hj17, hjy⟩ := (baby_spec y j).mp hj
       simp only [Option.some.injEq]
       have hxj := (hx j).mp hjy
       constructor
       · rintro rfl
         exact ⟨by omega, by rw [Nat.mul_add]; omega, hxj⟩
       · rintro ⟨-, h2, h3⟩
-        exact hg.inj (by omega) (by rw [Nat.mul_add] at hb; omega) (hxj.trans h3.symm)
+        exact gpow_inj (by omega) (by rw [Nat.mul_add] at hb; omega) (hxj.trans h3.symm)
     | none =>
       have hy' : y * giant = x * giant ^ (a + 1) := by rw [hy, pow_succ, mul_assoc]
-      rw [bsgs_spec hg x k n (a + 1) _ hy' (by omega)]
+      rw [bsgs_spec x k n (a + 1) _ hy' (by omega)]
       constructor
       · rintro ⟨h1, h2, h3⟩; exact ⟨by omega, by omega, h3⟩
       · rintro ⟨h1, h2, h3⟩
         refine ⟨?_, by omega, h3⟩
         by_contra hlt
-        have hj' := (baby_spec hg y (k - 2 ^ 17 * a)).mpr ⟨by omega, (hx _).mpr (by
+        have hj' := (baby_spec y (k - 2 ^ 17 * a)).mpr ⟨by omega, (hx _).mpr (by
           rw [show 2 ^ 17 * a + (k - 2 ^ 17 * a) = k by omega]; exact h3)⟩
         rw [hj] at hj'; cases hj'
 
 /-- **The statement's bounded discrete logarithm**: the `k < 2^max nbits 17` with `g^k = x`. -/
-theorem boundedDlog_spec (hg : GOrder) (x : K) {nbits : Nat} (hn : nbits ≤ 63) (k : Nat) :
+theorem boundedDlog_spec (x : K) {nbits : Nat} (hn : nbits ≤ 63) (k : Nat) :
     boundedDlog x nbits = some k ↔ k < 2 ^ max nbits 17 ∧ g ^ k = x := by
   have hN : 2 ^ 17 * (if 17 < nbits then 2 ^ (nbits - 17) else 1) = 2 ^ max nbits 17 := by
     split_ifs with h
@@ -176,7 +179,7 @@ theorem boundedDlog_spec (hg : GOrder) (x : K) {nbits : Nat} (hn : nbits ≤ 63)
     · rw [Nat.max_def, ite_eq_left (by omega : nbits ≤ 17), Nat.mul_one]
   have hle : 2 ^ max nbits 17 ≤ 2 ^ 64 - 1 :=
     Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega : max nbits 17 ≤ 63)) (by decide)
-  rw [boundedDlog, bsgs_spec hg x k _ 0 x (by rw [pow_zero, mul_one]) (by rw [Nat.zero_add, hN]; exact hle),
+  rw [boundedDlog, bsgs_spec x k _ 0 x (by rw [pow_zero, mul_one]) (by rw [Nat.zero_add, hN]; exact hle),
     Nat.zero_add, hN]
   simp
 
@@ -243,7 +246,7 @@ theorem log2Ceil_le {bound m : Nat} (h : bound ≤ 2 ^ m) : log2Ceil bound ≤ m
   rw [log2Ceil_eq_clog]; exact Nat.clog_le_of_le_pow h
 
 /-- **The run's logarithm**: the `k < bound` with `g^k = x`; the table stays sound. -/
-theorem Dlog.log_spec (hg : GOrder) {D : Dlog} (hD : DlogInv D) (x : K) {bound : Nat}
+theorem Dlog.log_spec {D : Dlog} (hD : DlogInv D) (x : K) {bound : Nat}
     (hb : bound ≤ 2 ^ 30) :
     (∀ k, (D.log x bound).1 = some k ↔ k < bound ∧ g ^ k = x) ∧ DlogInv (D.log x bound).2 := by
   have hord : (2 : Nat) ^ 31 + 64 < 2 ^ 64 - 1 := by decide
@@ -259,7 +262,7 @@ theorem Dlog.log_spec (hg : GOrder) {D : Dlog} (hD : DlogInv D) (x : K) {bound :
       exact ⟨this.1, by have := hD.cover; omega⟩
     | none =>
       rw [hres] at hr
-      obtain ⟨h1, h2⟩ := (boundedDlog_spec hg x (nbits := log2Ceil bound) (by omega) r).mp hr
+      obtain ⟨h1, h2⟩ := (boundedDlog_spec x (nbits := log2Ceil bound) (by omega) r).mp hr
       refine ⟨h2, Nat.lt_of_lt_of_le h1 ?_⟩
       exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by omega : max (log2Ceil bound) 17 ≤ 31))
         (by decide)
@@ -275,7 +278,7 @@ theorem Dlog.log_spec (hg : GOrder) {D : Dlog} (hD : DlogInv D) (x : K) {bound :
       split_ifs at h with hlt
       cases h; exact ⟨hlt, hx⟩
     · rintro ⟨hlt, hk⟩
-      obtain rfl := hg.inj (by omega) (by omega) (hk.trans hx.symm)
+      obtain rfl := gpow_inj (by omega) (by omega) (hk.trans hx.symm)
       simp [hlt]
   | none =>
     dsimp only
@@ -286,16 +289,16 @@ theorem Dlog.log_spec (hg : GOrder) {D : Dlog} (hD : DlogInv D) (x : K) {bound :
       split_ifs with hlt
       · refine ⟨fun k ↦ ⟨fun h ↦ ?_, fun ⟨hk, hkx⟩ ↦ ?_⟩, hD.note (by omega)⟩
         · cases h; exact ⟨hlt, hrx⟩
-        · rw [hg.inj (by omega) (by omega) (hkx.trans hrx.symm)]
+        · rw [gpow_inj (by omega) (by omega) (hkx.trans hrx.symm)]
       · refine ⟨fun k ↦ ⟨fun h ↦ (by cases h), fun ⟨hk, hkx⟩ ↦ ?_⟩, hD⟩
-        exact absurd (hg.inj (by omega) (by omega) (hkx.trans hrx.symm) ▸ hk) hlt
+        exact absurd (gpow_inj (by omega) (by omega) (hkx.trans hrx.symm) ▸ hk) hlt
     | none =>
       refine ⟨fun k ↦ ⟨fun h ↦ (by cases h), fun ⟨hk, hkx⟩ ↦ ?_⟩, hD⟩
       cases hres : resolve D.coarse 64 0 x with
       | some r' => rw [hres] at hr; cases hr
       | none =>
         rw [hres] at hr
-        have := (boundedDlog_spec hg x (nbits := log2Ceil bound) (by omega) k).mpr ⟨Nat.lt_of_lt_of_le hk
+        have := (boundedDlog_spec x (nbits := log2Ceil bound) (by omega) k).mpr ⟨Nat.lt_of_lt_of_le hk
           (Nat.le_trans (le_pow_log2Ceil bound) (Nat.pow_le_pow_right (by decide) (by omega))), hkx⟩
         change boundedDlog x (log2Ceil bound) = none at hr
         rw [hr] at this; cases this
