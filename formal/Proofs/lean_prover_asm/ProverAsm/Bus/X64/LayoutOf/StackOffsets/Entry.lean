@@ -19,8 +19,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The GOT slots' regions. -/
-def gotRs [Kraken.Labels] : List (BitVec 64 × Nat) := stackOffsetsGot.map fun l => (gotAddr l, 8)
+/-- The GOT slots' regions: the function's own. -/
+def gotRs [Kraken.Labels] : List (BitVec 64 × Nat) := syms.map fun l => (gotAddr l, 8)
+
+/-- The function's own GOT slots are among the contract's. -/
+theorem syms_sub : syms.Sublist stackOffsetsGot := by decide
 
 /-- The constant pools' regions. -/
 def poolRs [Kraken.Labels] : List (BitVec 64 × Nat) :=
@@ -73,18 +76,19 @@ theorem rest_facts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
   · simp only [rs, List.mem_cons, List.mem_append, gotRs, poolRs, List.mem_map] at hx
     rcases hx with rfl | ⟨l, hl, rfl⟩ | ⟨p, hp, rfl⟩
     · exact ⟨hnwr, hmap, fun i hi => res_mine hpre hi⟩
-    · exact ⟨(hgot.1 l hl).2.1, GotAt.mapped hgot hl, fun i hi => got_mine hpre hl hi⟩
+    · exact ⟨(hgot.1 l (syms_sub.subset hl)).2.1, GotAt.mapped hgot (syms_sub.subset hl),
+        fun i hi => got_mine hpre (syms_sub.subset hl) hi⟩
     · obtain ⟨hw, ⟨hnw, -⟩, -⟩ := hpools p hp
       exact ⟨hnw, usizes_mapped hw, fun i hi => pool_mine hpre hp hi⟩
   · simp only [rs, List.pairwise_cons, List.pairwise_append, gotRs, poolRs, List.pairwise_map,
       List.mem_append, List.mem_map]
-    refine ⟨fun y hy => ?_, ⟨hgot.2, hpp, fun a ha b hb => ?_⟩⟩
+    refine ⟨fun y hy => ?_, ⟨hgot.2.sublist syms_sub, hpp, fun a ha b hb => ?_⟩⟩
     · rcases hy with ⟨l, hl, rfl⟩ | ⟨p, hp, rfl⟩
-      · exact apart_symm ((hgot.1 l hl).2.2.2 (reg m0 .rdi, 32) (by simp))
+      · exact apart_symm ((hgot.1 l (syms_sub.subset hl)).2.2.2 (reg m0 .rdi, 32) (by simp))
       · exact apart_symm ((hpools p hp).2.2.1 (reg m0 .rdi, 32) (by simp))
     · obtain ⟨l, hl, rfl⟩ := ha
       obtain ⟨p, hp, rfl⟩ := hb
-      exact apart_symm ((hpools p hp).2.2.2.1 l hl)
+      exact apart_symm ((hpools p hp).2.2.2.1 l (syms_sub.subset hl))
 
 omit [Host] in
 /-- Bytes the function only reads are apart from the frame. -/
@@ -175,7 +179,7 @@ theorem entry_words (hpre : StackOffsetsPre rt S σ0 sizes m0) :
       simp
     rw [hl]
     simp only [Nat.zero_add] at hi ⊢
-    exact hgot.byte (by simp only [stackOffsetsGot, syms] at hj ⊢; exact List.getElem_mem hj) hi
+    exact hgot.byte (syms_sub.subset (List.getElem_mem hj)) hi
   · have hp0 : (".LCPI1167_0", [0, 1, 2, 3]) ∈ poolWords := by simp [poolWords]
     have hp1 : (".LCPI1167_1", [4]) ∈ poolWords := by simp [poolWords]
     have hp2 : (".LCPI1167_2", [8]) ∈ poolWords := by simp [poolWords]

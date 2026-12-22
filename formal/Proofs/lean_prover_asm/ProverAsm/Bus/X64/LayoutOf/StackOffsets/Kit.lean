@@ -79,7 +79,7 @@ theorem std_mem (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st)
         Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [e]
-      simp [stdRs, gotRs, poolRs, labs, syms, pools, gotLabs, stackOffsetsGot, poolWords, gotAddr,
+      simp [stdRs, gotRs, poolRs, labs, syms, pools, gotLabs, poolWords, gotAddr,
         labelAddr]
 
 /-- **The entry's regions** are data memory at the entry and not the runtime's. -/
