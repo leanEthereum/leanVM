@@ -3,7 +3,7 @@ module
 public import LeanVM.Ram.Tables.Keys
 import LeanVM.Semantics.Lemmas
 public import Spec.Field
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The table of powers of `g`

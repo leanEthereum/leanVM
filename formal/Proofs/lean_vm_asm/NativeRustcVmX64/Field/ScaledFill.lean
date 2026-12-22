@@ -9,7 +9,7 @@ Each group advances the monomial by `y`; within a group, each window advances it
 namespace NativeRustcVmX64.Field.ScaledFill
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Vm.ScaledFill
-  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcVmX64.Field.Lin
+  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcX64.Sym.Lin
 open NativeRustcVm (WordAt EWsAt EWAt)
 
 public section

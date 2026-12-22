@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.EWSquare.Exec
 public import NativeRustcVmX64.Field.PtrFrame
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.Square
 public import NativeRustcVmX64.Spec.Field
 public import Bridge.NativeRustcVmX64.Code.Vm.EWSquare.Names

@@ -2,7 +2,7 @@ module
 
 import LeanVM.Prover.ExecuteHint
 public import LeanVM.Prover.ExecuteDlog
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Common.Log2Ceil
 public import Mathlib.Data.Nat.Log
 import Mathlib.Tactic.NormNum

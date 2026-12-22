@@ -902,6 +902,18 @@ def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SS
   let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
   fall S'
 
+/-- `BSR dst, src` at 32 or 64 bits: the index of the highest set bit; for a zero source `dst` is as it was
+(a 32-bit destination keeps its upper half too) and ZF is set; the other flags are unknown. -/
+def bsr (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) :=
+  match w with
+  | .W32 | .W64 => do
+    let a ← S.readRM src
+    let old ← S.getR dst
+    let c := mkCmp .eq w a (.lit 0)
+    let S' ← (S.setFlags ⟨none, some c, none, none⟩).setR dst (mkIte c old (mkUn .bsr w a))
+    fall S'
+  | _ => none
+
 /-- `LOCK INC`/`LOCK DEC` of `w` bits of memory at `a`: as `INC`/`DEC` of the word (the lock does not
 matter to one thread). -/
 def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
@@ -910,6 +922,16 @@ def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SS
   let v := mkBin (if inc then .add else .sub) w old (.lit 1)
   let S' ← S.storeAt x w.bytes v
   fall (S'.setFlags (resultFlags w v S.flags.cf (some (mkCmp (if inc then .incV else .decV) w old old))))
+
+/-- `LOCK XADD src, a`: the word at `a` plus `src` stored there, `src` the old word, the flags unknown
+(one thread: the lock does not matter). -/
+def lockXadd (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let S' ← S.storeAt x w.bytes (mkBin .add w old v)
+  let S'' ← (S'.setFlags unknownFlags).setR src old
+  fall S''
 
 /-- `LOCK CMPXCHG src, a` when RAX is, symbolically, the word at `a` (the exchange succeeds): `src`
 stored there, ZF set, the other flags unknown; none unless the word and RAX are the same value. -/
@@ -1018,6 +1040,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | w, .lock .inc a, S => Step.lockIncDec w true a S
   | w, .lock .dec a, S => Step.lockIncDec w false a S
   | _, .lock (.cmpxchg src) a, S => Step.lockCmpxchgEq src a S
+  | _, .lock (.xadd src) a, S => Step.lockXadd src a S
   | _, .xchg (.mem a) src, S => Step.xchgMem a src S
   | _, .pause, S => fall S
   | _, .fence _, S => fall S
@@ -1033,6 +1056,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .popcnt dst src, S => Step.count .popcnt dst src S
   | _, .lzcnt dst src, S => Step.count .clz dst src S
   | _, .tzcnt dst src, S => Step.count .ctz dst src S
+  | _, .bsr dst src, S => Step.bsr dst src S
   | _, .blsr dst src, S => Step.blsr dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
@@ -1102,6 +1126,10 @@ def shlLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shl .W64 x (.lit 
 
 /-- A 64-bit lane shifted right by the count `c`, zero from a count of 64 (`VPSRLQ`). -/
 def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit c) else .lit 0
+
+/-- A lane of `VPMULUDQ`: the product of the low dwords of the two lanes, as a qword. -/
+def muludqLane (x y : Sym) : Sym :=
+  mkBin .mul .W64 (mkBin .and .W64 x (.lit 0xffffffff)) (mkBin .and .W64 y (.lit 0xffffffff))
 
 /-- Lane `x` of `VPSRLVQ` shifted by the whole of the lane `c`: zero from 64. -/
 def srlvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .shr .W64 x c) (.lit 0)
@@ -1184,6 +1212,17 @@ def cmpeqByteSym (a b : List Sym) (p : Nat) : Sym :=
 /-- The lanes of `VPCMPEQB` of the lanes `a` and `b`. -/
 def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=
   mkLanes k (assembleLane (cmpeqByteSym a b))
+
+/-- Byte `p` of `VPCMPGTB`'s result, zero-extended: `0xff` where the signed byte `p` of `a` is
+greater than that of `b`, else zero. The signed order of bytes is the unsigned order of the bytes with
+their top bit flipped. -/
+def cmpgtByteSym (a b : List Sym) (p : Nat) : Sym :=
+  mkIte (mkCmp .ult .W8 (mkBin .xor .W64 (laneByte b p) (.lit 0x80))
+    (mkBin .xor .W64 (laneByte a p) (.lit 0x80))) (.lit 0xff) (.lit 0)
+
+/-- The lanes of `VPCMPGTB` of the lanes `a` and `b`. -/
+def cmpgtBLanes (k : Nat) (a b : List Sym) : List Sym :=
+  mkLanes k (assembleLane (cmpgtByteSym a b))
 
 /-- A qword lane of `VPCMPEQQ`: all ones where the qwords are equal. -/
 def cmpeqQ (x y : Sym) : Sym := mkIte (mkCmp .eq .W64 x y) (.lit 18446744073709551615) (.lit 0)
@@ -1269,16 +1308,37 @@ def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
     decide (alignFactAt r o n ∈ S.bounds)
   | none => false
 
+/-- The address `a` with every index of it replaced by `c ? index : 0`: where `c` holds it has the same
+value (`eval_guardIdx`), and a bound the proof gives on the guarded index (`(ite c x 0, B)`, "where the lane is
+selected `x` is below `B`") places the access. The pointers and literals of `a` are kept; its multiples
+and shifts by a literal have their multiplicand guarded, any other leaf is guarded itself. -/
+def guardIdx (c : SBool) : Sym → Sym
+  | .bin op w x y =>
+    match op, w, y with
+    | .add, .W64, _ => .bin .add .W64 (guardIdx c x) (guardIdx c y)
+    | .mul, .W64, .lit s => .bin .mul .W64 (.ite c x (.lit 0)) (.lit s)
+    | .shl, .W64, .lit s => .bin .shl .W64 (.ite c x (.lit 0)) (.lit s)
+    | _, _, _ => .ite c (.bin op w x y) (.lit 0)
+  | .lit n => .lit n
+  | .ptr r o => .ptr r o
+  | x => .ite c x (.lit 0)
+
 /-- Lane `j` of a masked load of qwords at `a` with the mask lanes `ms` (`MachineData.loadMasked`),
 which reads only the lanes whose mask's top bit is set. A literal mask lane gives a load where the
 bit is set and zero, with no read, where it is clear. Any other mask lane gives the conditional of
-its top bit between the lane's load, which must be known, and zero. -/
+its top bit between the lane's load and zero. The load must be placed; where it is not placed as it
+stands (an unselected lane past the end of its region), it is placed with the index guarded by the
+lane's condition (`guardIdx`), which the proof's bounds on the guarded index make a load in a region:
+the memory of a lane that is not selected is never read, so only its selected case needs the bound. -/
 def maskLane (S : SState) (a : Sym) (ms : List Sym) (j : Nat) : Option Sym :=
   match (vlaneAt ms j).asLit with
   | some x => if (BitVec.ofNat 64 x).msb then S.loadAt (mkAdd64 a (.lit (8 * j))) 8 else some (.lit 0)
-  | none => do
-    let v ← S.loadAt (mkAdd64 a (.lit (8 * j))) 8
-    some (mkIte (mkMsb .W64 (vlaneAt ms j)) v (.lit 0))
+  | none =>
+    let c := mkMsb .W64 (vlaneAt ms j)
+    let aj := mkAdd64 a (.lit (8 * j))
+    match S.loadAt aj 8 with
+    | some v => some (mkIte c v (.lit 0))
+    | none => (S.loadAt (guardIdx c aj) 8).map fun v => mkIte c v (.lit 0)
 
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
 register, all it holds, of which the instruction reads the low `w`. With `ca`, a memory operand
@@ -1306,6 +1366,14 @@ def readLow8 (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option Sym
   | .mem a => do
     let x ← S.addr a
     S.loadAt x 1
+
+/-- The low 32 bits of a vector register or memory operand (`AvxRegOrMem.interpLow .W32`): of a
+register its lane 0, of memory a load of 4 bytes. -/
+def readLow32 (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option Sym
+  | .avx r => (S.vreg r.base).map (vlaneAt · 0)
+  | .mem a => do
+    let x ← S.addr a
+    S.loadAt x 4
 
 /-- The low 16 bits of a vector register or memory operand (`AvxRegOrMem.interpLow .W16`): of a
 register its lane 0, of memory a load of 2 bytes. -/
@@ -1380,6 +1448,9 @@ def rep16 (t : Sym) : Sym :=
 /-- The bits of each 16-bit word of a lane that a shift left by `c < 16` of the lane keeps. -/
 def wordMask (c : Nat) : Nat := ((0xffff <<< c) % 65536) * 0x0001000100010001
 
+/-- The bits of each 16-bit word of a lane that a shift right by `c < 16` of the lane keeps. -/
+def wordMaskR (c : Nat) : Nat := (0xffff >>> c) * 0x0001000100010001
+
 /-- A dword lane of `VPCMPEQD`: all ones where the dwords are equal. -/
 def cmpeqDword (x y : Sym) : Sym := mkIte (mkCmp .eq .W32 x y) (.lit 0xffffffff) (.lit 0)
 
@@ -1391,9 +1462,10 @@ def shiftLanes (left : Bool) (n : Width) (k c : Nat) (a : List Sym) : Option (Li
   | .W32 => some (if c < 32 then
       map32 k (fun x => mkBin (if left then .shl else .shr) .W32 x (.lit c)) a
     else mkLanes k fun _ => .lit 0)
-  | .W16 => if left then some (if c < 16 then
-      mapL k (fun x => mkBin .and .W64 (mkBin .shl .W64 x (.lit c)) (.lit (wordMask c))) a
-    else mkLanes k fun _ => .lit 0) else none
+  | .W16 => some (if c < 16 then
+      mapL k (fun x => if left then mkBin .and .W64 (mkBin .shl .W64 x (.lit c)) (.lit (wordMask c))
+        else mkBin .and .W64 (mkBin .shr .W64 x (.lit c)) (.lit (wordMaskR c))) a
+    else mkLanes k fun _ => .lit 0)
   | _ => none
 
 /-- The lanes of `VSHUFPS` (`BitVec.shufflePairs .W32`) of the lanes `a` and `b`: in each 128-bit block,
@@ -1406,6 +1478,22 @@ def addLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
   match n with
   | .W64 => some (zipL k (mkBin .add .W64) a b)
   | .W32 => some (zip32 k (mkBin .add .W32) a b)
+  | _ => none
+
+/-- A lane-wise subtraction (`VPSUB`) of qwords or dwords. -/
+def subLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
+  match n with
+  | .W64 => some (zipL k (mkBin .sub .W64) a b)
+  | .W32 => some (zip32 k (mkBin .sub .W32) a b)
+  | _ => none
+
+/-- A lane of `VPMAXUD`: the larger of two dwords, unsigned. -/
+def maxuDword (x y : Sym) : Sym := mkIte (mkCmp .ult .W32 x y) y x
+
+/-- A lane-wise multiplication (`VPMULL`), low half, of dwords. -/
+def mulLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
+  match n with
+  | .W32 => some (zip32 k (mkBin .mul .W32) a b)
   | _ => none
 
 /-- A lane-wise rotation right by an immediate (`VPROR`) of qwords or dwords. -/
@@ -1587,6 +1675,22 @@ def maskLoad (dst mask : AvxReg w) (src : AddrExpr) (S : SState) : Option (SStat
     fall (S.setVReg dst.base (mkLanes (vlanes w) fun j => (S.maskLane a ms j).getD (.lit 0)))
   else none
 
+/-- `VPBROADCASTD dst, src`: the low dword of the source, of a register or 4 bytes of memory, in
+every dword. -/
+def bcastd (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SState × Exit) := do
+  let x ← S.readLow32 src
+  let S' ← S.writeV dst (ofDwords (vlanes w) fun _ => x)
+  fall S'
+
+/-- `VPINSRD dst, src1, src2, imm`: `src1` with the dword `src2` in dword `imm` modulo 4, the lanes
+above cleared. -/
+def pinsrd (dst src1 : AvxReg .W128) (src2 : RegOrMem .W32) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let v ← S.readRM src2
+  let ls ← S.vreg src1.base
+  let k ← imm8 imm
+  fall (S.setVReg dst.base (ofDwords 2 fun j => if j == k.toNat % 4 then v else dword ls j))
+
 /-- `VPBROADCASTW dst, src`: the low word of the source in every word. -/
 def bcastw (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SState × Exit) := do
   let x ← S.readLow16 src
@@ -1668,6 +1772,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .pand dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .and .W64) b a)) dst src S
   | w, .por dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) (mkBin .or .W64) b a)) dst src S
   | w, .pandn dst src, S => VStep.leg2 (fun b a => some (zipL (vlanes w) andnLane b a)) dst src S
+  | w, .vpmuludq dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) muludqLane a b)) dst src1 src2 S
   | w, .vpsllv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) sllvLane a c)) dst src counts S
   | w, .vpsrlv .W64 dst src counts, S => VStep.vex2 (fun a c => some (zipL (vlanes w) srlvLane a c)) dst src counts S
   | _, .vpmaskmovLoad .W64 dst mask src, S => VStep.maskLoad dst mask src S
@@ -1698,6 +1803,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | w, .vpblend n dst src1 src2 imm, S => VStep.vex2 (fun a b => withImm imm fun k =>
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
+  | _, .vpbroadcast .W32 dst src, S => VStep.bcastd dst src S
   | _, .vpbroadcast .W16 dst src, S => VStep.bcastw dst src S
   | _, .vpbroadcast .W8 dst src, S => VStep.bcastb dst src S
   | .W128, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
@@ -1705,6 +1811,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
   | _, .vmovddup dst src, S => VStep.bcastq dst src S
   | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
+  | _, .vpinsr (sw := .W32) .W32 dst src1 src2 imm, S => VStep.pinsrd dst src1 src2 imm S
   | _, .vinserti128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vinsertf128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vperm2i128 dst src1 src2 imm, S => VStep.vex2 (fun a b => withImm imm fun k =>
@@ -1720,6 +1827,12 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
   | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
+  | w, .vpmull n dst src1 src2, S => VStep.vex2 (mulLanes n (vlanes w)) dst src1 src2 S
+  | w, .vpmaxu .W32 dst src1 src2, S =>
+    VStep.vex2 (fun a b => some (zip32 (vlanes w) maxuDword a b)) dst src1 src2 S
+  | w, .vpsub n dst src1 src2, S => VStep.vex2 (subLanes n (vlanes w)) dst src1 src2 S
+  | w, .vpcmpgt .W8 dst src1 src2, S =>
+    VStep.vex2 (fun a b => some (cmpgtBLanes (vlanes w) a b)) dst src1 src2 S
   | w, .vpcmpeq n dst src1 src2, S => match VStep.onesSelf dst src1 src2 S with
     | some r => some r
     | none => match n with

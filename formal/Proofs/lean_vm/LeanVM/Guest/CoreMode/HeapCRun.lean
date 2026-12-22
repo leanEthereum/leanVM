@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapSound
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum

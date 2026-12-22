@@ -16,7 +16,7 @@ leaves of a few hundred writes costs the kernel seconds per edge (`first_nonce`'
 (`hiK`), must cover the word from its start with the word's value; then every byte is that write's
 (`findWrite_some`). The word's region and value go through the substitution by `svKm k0`: `sv` by
 `Nat.beq`, and a ghost below `k0` itself, `edgeOkF` checking that every ghost `σ` gives is from
-`k0 ≥ 18` (`k0 = 18` always fits). Compiled code (`native_decide`) runs the readable forms
+`k0 ≥ 18` (`k0 = 18` always fits). Compiled code (`heavy_decide`'s compiled mode) runs the readable forms
 (`@[csimp]`).
 
 - `edgeOk2_of_edgeOkF`: the fast check implies `edgeOk2`;
@@ -334,6 +334,36 @@ theorem At2.nextF [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' :=
   hA.next hm hpc (edgeOk2_of_edgeOkF hok) hfr hal hbd hcov hP
+
+/-- **A leaf at a cut whose writes may also reach outer memory** (a born region the target drops):
+`At2.nextF` with the bytes covered by the target's dirty ranges, the outer memory or what was not data
+memory at the entry. -/
+theorem At2.nextFO [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {S : SState} (hA : At2 k m0 fsz Out H A P g st)
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {k0 : Nat} {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOkF k0 σ A B p S lim = true)
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g st.data)) a ∨ Out a ∨ Unm m0 a)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have h := hA.nextF (H' := fun g a => H' g a ∨ Out a ∨ Unm m0 a) hm hpc hok hfr hal hbd hcov hP
+  refine { h with frame := h.frame.mono fun a ha => ?_ }
+  rcases ha with h1 | (h1 | h1 | h1) | h1 | h1
+  · exact .inl h1
+  · exact .inr (.inl h1)
+  · exact .inr (.inr (.inl h1))
+  · exact .inr (.inr (.inr h1))
+  · exact .inr (.inr (.inl h1))
+  · exact .inr (.inr (.inr h1))
 
 end
 

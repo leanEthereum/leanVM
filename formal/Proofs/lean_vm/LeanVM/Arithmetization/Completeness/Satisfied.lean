@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Witness
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.GetElemDecide
 
 @[expose] public section

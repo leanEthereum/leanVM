@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Spine.Instance
-public import LeanVM.Parameters.MulN
+public import Common.Generator.MulN
 public import Spec.Verifier.Layout
 import LeanVM.KernelRfl
 
