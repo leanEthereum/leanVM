@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AW
 public import ProverAsm.Commit.X64.Absorb.AExit
+public import ProverAsm.Commit.X64.Absorb.OnceInit
 public import ProverAsm.Heavy
 
 /-!
@@ -170,11 +171,15 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
         · exact .inl (.inr ⟨g', h'⟩)
 
 /-- **`MerkleBuilder::absorb` meets its contract**, given the contracts of the functions it calls, each with its
-stack below `absorb`'s frame: `OnceLock::initialize` (`Sr` bytes), `LeafHasher::hash` (`Sl`),
+stack below `absorb`'s frame: `OnceLock::initialize` (`initStack So` bytes; `once_init_spec`, from its code and
+its closure's, placed at `ki` and `kc`, `Once::call`'s contract and `calloc`'s), `LeafHasher::hash` (`Sl`),
 `hash_many_from_state_uninit` (`Sh`), `memcpy` (`Sm`) and `MerkleBuilder::complete` (`Sc`), and a batch width
 between `1` and `512` (`complete`'s climb; `Merkle.Theorems` discharges it, x86v3's `Lane::WIDTH` is `4`). -/
-theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {Sr Sl Sh Sm Sc : Nat}
-    (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) (hleaf : LeafHashSpec Sl)
+theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {ki kc So Sl Sh Sm Sc : Nat}
+    (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
+    (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc) (hdk : DfKept)
+    (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
+    (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec Sl)
     (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh) (hSh : hashManyStack Sh + fsz ≤ S)
     (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec Sc lanes) (hSc : Sc + fsz ≤ S) :
     AbsorbSpec rt S lanes := by
@@ -217,7 +222,8 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
   refine (c4_step hp h hS hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
   · exact .done _ (.inr hs)
-  refine (c8_step hp h hS honce hSr hA).bind fun s hs => ?_
+  refine (c8_step hp h hS
+    (OnceInit.once_init_spec hpi hdk hcall (Once.closure_spec hpc hdk hcal)) hSo hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inr hs)
   · exact (cO_step hp h hS hA).bind fun s ⟨g, hA⟩ => h13 g s hA
