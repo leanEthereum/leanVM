@@ -41,7 +41,7 @@ public section
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The zero nonce absorbed into `s` (`absorb` with `DS_POW_NONCE`): the grind's template. -/
-def nonced (s : Sponge) : Sponge := Id.run (absorb (m := Id) keccakF1600 s 0 dsPowNonce)
+@[expose] def nonced (s : Sponge) : Sponge := Id.run (absorb (m := Id) keccakF1600 s 0 dsPowNonce)
 
 /-- At the entry: the state of the sponge (ghost 5, RDI), the direction flag clear. -/
 def P0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
