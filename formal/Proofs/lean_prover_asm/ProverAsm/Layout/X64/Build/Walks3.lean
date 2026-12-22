@@ -62,14 +62,14 @@ def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>
     if stopSites.contains j then lf.S.reg .rsp == some (.ptr 0 8)
-    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L 17 lf.S c3.dirty
-    else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 17 lf.S c3.dirty
+    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L rs3.length lf.S c3.dirty
+    else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 rs3.length lf.S c3.dirty
     else false
   | .call l r =>
     l == "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into" && r == 1829 &&
       lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.ptr 0 2200) &&
       lf.S.reg .rsi == some (.lit 12) && lf.S.reg .rdx == some (.ptr 0 1352) &&
-      callOk2 (σ3B lf.S) [] resBL A c3B 17 lf.S c3.dirty [(0, 2200, 2224)] []
+      callOk2 (σ3B lf.S) [] resBL A c3B rs3.length lf.S c3.dirty [(0, 2200, 2224)] []
   | _ => false
 
 sym_walk wk3 := run code jt cuts3 c3.i c3.S
