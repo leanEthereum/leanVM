@@ -116,7 +116,7 @@ variable [Kraken.Labels]
 live blocks the entry's and `sh`'s, each handed out during the call, pairwise apart. -/
 def Built (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (a : BitVec 64) (fs : List FormRs)
     (sh : FormsShape) : Prop :=
-  FormsAt d.dmem a fs sh ∧ 24 * sh.buf.cap < 2 ^ 63 ∧ LiveSwap σ0 σ [] sh.blocks ∧
+  FormsAt d.dmem a fs sh ∧ 24 * sh.buf.cap < 2 ^ 63 ∧ σ.live.Perm (sh.blocks ++ σ0.live) ∧
     (∀ x ∈ sh.blocks, NewBlk σ0 m0 σ d x.1 x.2) ∧ sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)
 
 end
@@ -145,11 +145,9 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineDa
   {fs fs2 : List FormRs} {sh : FormsShape} {Sr : Nat}
 
 /-- **A pass**: `spec_extend` from the `Vec` at `v` (RDI) appends `fs2`'s clones. The runtime at `σ` in `d1`
-(`RtOk`), the entry's live blocks data memory and none of the runtime's, the `Vec` and `spec_extend`'s stack
+(`RtOk`), the `Vec` and `spec_extend`'s stack
 data memory at the entry and none of the runtime's. -/
 theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1) (hk0 : Kept m0.dmem d1.dmem)
-    (hL0 : ∀ x ∈ σ0.live, ∀ i < x.2, (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome ∧
-      ¬σ0.own (x.1 + BitVec.ofNat 64 i))
     (hfix : ∀ a, InRange v 24 a ∨ scratch d1 Sr a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a)
     (hv : reg d1 .rdi = v)
     (hpost : SpecExtendPost rt Sr σ sh.buf fs.length fs2 d1 d2) :
@@ -176,7 +174,6 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
       · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
         exact ((hnb x (List.mem_append_left _ hx)).2.2 i hi).1
   have hrt' : RtOk rt σ0 m0 σ' d2 := ⟨⟨hrp.2.1, hla, hrp.2.2.2.2.2⟩, hown⟩
-  have hbpos : ∀ x ∈ sh.buf.block 24, 0 < x.2 := Buf.block_pos (by decide)
   -- the old trees are none of the old buffer's
   have htsb : ∀ x ∈ sh.forms.flatMap formBlocks, ∀ i < x.2,
       ¬InRegions (sh.buf.block 24) (x.1 + BitVec.ofNat 64 i) := fun x hx i hi =>
@@ -205,41 +202,22 @@ theorem built_step (hB : Built σ0 m0 σ d1 v fs sh) (hrt : RtOk rt σ0 m0 σ d1
     have hm := hnb _ (List.mem_append_left _ (buf_mem (size := 24) hvec.2.2.2.1 (by omega : 0 < fs.length)))
     exact same_of_bytesOf hbytes (fun j hj => hm.1 j (show j < 24 * sh.buf.cap by
       have := hvec.2.2.2.1; omega)) (by omega)
+  -- the live blocks: the old buffer replaced, the clones' trees added
+  have hP : σ'.live.Perm ((⟨b', sh.forms ++ ts'⟩ : FormsShape).blocks ++ σ0.live) := by
+    obtain ⟨rest, hr1, hr2⟩ := hsw'
+    have hrest : rest.Perm (sh.forms.flatMap formBlocks ++ σ0.live) := by
+      have := hr1.symm.trans hsw
+      simp only [FormsShape.blocks, List.append_assoc] at this
+      exact (List.perm_append_left_iff _).mp this
+    have hc := (List.perm_append_comm (l₁ := ts'.flatMap formBlocks) (l₂ := sh.forms.flatMap formBlocks)).append_right
+      σ0.live
+    simp only [List.append_assoc] at hc hr2
+    simp only [FormsShape.blocks, List.flatMap_append, List.append_assoc]
+    exact hr2.trans (List.Perm.append_left _ ((List.Perm.append_left _ hrest).trans hc))
   refine ⟨σ', ⟨b', sh.forms ++ ts'⟩, ⟨⟨by rw [List.length_append]; exact hvec',
-      formSlice_append hmoved hsl⟩, hcap', fun x => ?_, fun x hx => ?_, ?_⟩, hrt', hrp, hdf⟩
-  · -- the live blocks
-    rw [hsw' x, hsw x]
-    simp only [List.not_mem_nil, not_false_eq_true, and_true, FormsShape.blocks, List.mem_append,
-      List.flatMap_append]
-    constructor
-    · rintro (⟨(h | h | h), hx⟩ | h | h)
-      · exact .inl h
-      · exact absurd h hx
-      · exact .inr (.inr (.inl h))
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inr h))
-    · rintro (h | h | h | h)
-      · refine .inl ⟨.inl h, fun hb => ?_⟩
-        obtain ⟨-, -, hnbx⟩ := hnb x (List.mem_append_left _ hb)
-        have hp := hbpos x hb
-        rcases (hnbx 0 hp).1 with h' | h'
-        · exact (hL0 x h 0 hp).2 h'
-        · have := (hL0 x h 0 hp).1
-          unfold Unm at h'
-          rw [Option.isNone_iff_eq_none.mp h'] at this
-          cases this
-      · exact .inr (.inl h)
-      · exact .inl ⟨.inr (.inr h), fun hb => not_mem_both hpw hb h (hbpos x hb)⟩
-      · exact .inr (.inr h)
+      formSlice_append hmoved hsl⟩, hcap', hP, fun x hx => ?_, ?_⟩, hrt', hrp, hdf⟩
   · -- each block handed out during the call
-    have hlive : x ∈ σ'.live := by
-      rw [hsw' x]
-      simp only [FormsShape.blocks, List.flatMap_append, List.mem_append] at hx
-      rcases hx with h | h | h
-      · exact .inr (List.mem_append_left _ h)
-      · refine .inl ⟨(hsw x).mpr (.inr (List.mem_append_right _ h)), fun hb => ?_⟩
-        exact not_mem_both hpw hb h (hbpos x hb)
-      · exact .inr (List.mem_append_right _ h)
+    have hlive : x ∈ σ'.live := hP.mem_iff.mpr (List.mem_append_left _ hx)
     obtain ⟨hmap, hnw, -⟩ := hla.2.2 x hlive
     refine ⟨hmap, hnw, fun i hi => ⟨?_, hla.1 x hlive i hi⟩⟩
     simp only [FormsShape.blocks, List.flatMap_append, List.mem_append] at hx

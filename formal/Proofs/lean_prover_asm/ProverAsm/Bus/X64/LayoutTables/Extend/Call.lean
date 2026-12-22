@@ -58,7 +58,8 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hk0 : Kept m0.dmem d1.dmem) {σ σ' : RtState} {b' : Buf} {ts' : List (Option Node)}
     (hrt : RtOk rt (σX σ0 b) m0 σ d1) (hv : VecHdrAt d1.dmem (reg m0 .rdi) b' l) (hroom : l + fs.length ≤ b'.cap)
     (hsz : 24 * b'.cap < 2 ^ 63) (hby : BytesAt d1.dmem b'.ptr (bytesOf m0.dmem b.ptr (24 * l)))
-    (hsw : LiveSwap σ0 σ (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks))
+    (hsw : ∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧
+      σ.live.Perm (b'.block 24 ++ ts'.flatMap formBlocks ++ rest))
     (hnb : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d1 x.1 x.2)
     (hpw : (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2))
     (hno : NotOwned σ [(reg m0 .rdi, 24)]) {G : BitVec 64 → Prop} (hpost : RtPost rt S' σ σ' G d1 d2)
@@ -83,15 +84,17 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
       exact Counted.formBlocks_pos x ht
   refine ⟨⟨σ', ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ho =>
       (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu)⟩,
-    hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, fun x => ?_, ?_, ?_,
+    hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩
   · -- the old elements' bytes, in the buffer
     have hi' : i < 24 * l := by simpa [NativeRustcX64.bytesOf] using hi
     have hl := hv.2.2.2.1
     exact hkeep _ ⟨_, List.mem_append_left _ (buf_block_mem (b := b') (by omega)), inRange_add (by omega)⟩
-  · rw [e, hnew.2.2.mem_iff, List.mem_append, hbs.mem_iff, hsw x]
-    simp only [List.mem_append]
-    tauto
+  · obtain ⟨rest, h0, h1⟩ := hsw
+    refine ⟨rest, h0, (hnew.2.2.trans ((hbs.append h1).trans List.perm_append_comm)).trans ?_⟩
+    rw [e]
+    simp only [List.append_assoc]
+    exact List.Perm.append_left _ (List.Perm.append_left _ List.perm_append_comm)
   · rw [e, ← List.append_assoc]
     intro x hx
     rcases List.mem_append.mp hx with hx | hx
@@ -126,7 +129,8 @@ result the frame's 24 bytes at offset 24. -/
 theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : S' + 96 ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
     (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false) {σ : RtState} (hrt : RtOk rt (σX σ0 b) m0 σ d1)
-    {new : List (BitVec 64 × Nat)} (hsw : LiveSwap σ0 σ (b.block 24) new) (hrdi : reg d1 .rdi = fr m0 24)
+    {new : List (BitVec 64 × Nat)} (hsw : ∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧ σ.live.Perm (new ++ rest))
+    (hrdi : reg d1 .rdi = fr m0 24)
     {i : Nat} (hi' : i < ts.length) {n : Node} {hh : Nat} (hts : ts[i] = some n) (hrsi : reg d1 .rsi = n.addr)
     (hrdx : (reg d1 .rdx).toNat = hh) (hnode : NodeAt d1.dmem hh none n) (hcnt : Clone.count n < 2 ^ 64) :
     Clone.ClonePre rt S' σ hh none n d1 := by
@@ -140,9 +144,12 @@ theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
   have hfrS : ∀ j < 24, scratchRet m0 S (fr m0 24 + BitVec.ofNat 64 j) := fun j hj => by
     rw [hfr j hj]
     exact frame_stack hC (frame_in hC (j := 24 + j) (by omega)).1 (frame_in hC (j := 24 + j) (by omega)).2
-  have hlive : ∀ x ∈ n.blocks, x ∈ σ.live := fun x hx => (hsw x).mpr (.inl ⟨(pre_blk h
-    (List.mem_append_right _ (htree x hx))).1, fun hold => Counted.not_mem_both (pre_blks_pw h) hold (htree x hx)
-      (Counted.Node.blocks_pos n x hx)⟩)
+  have hlive : ∀ x ∈ n.blocks, x ∈ σ.live := fun x hx => by
+    obtain ⟨rest, h0, h1⟩ := hsw
+    have hx0 := h0.mem_iff.mp (pre_blk h (List.mem_append_right _ (htree x hx))).1
+    rcases List.mem_append.mp hx0 with hold | hr
+    · exact (Counted.not_mem_both (pre_blks_pw h) hold (htree x hx) (Counted.Node.blocks_pos n x hx)).elim
+    · exact h1.mem_iff.mpr (List.mem_append_right _ hr)
   have h24 : (fr m0 24).toNat = (rspOf m0).toNat - 96 + 24 := frame_toNat hC (by omega)
   refine ⟨callee_rtPre hC hSr hrsp hk0 hrt, hdf, ?_, hrsi, hrdx, hnode, hcnt, fun j hj => ?_, hlive,
     ⟨fun r hr => ?_, ?_⟩⟩

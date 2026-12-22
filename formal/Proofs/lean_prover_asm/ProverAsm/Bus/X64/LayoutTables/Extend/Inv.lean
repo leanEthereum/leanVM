@@ -34,14 +34,14 @@ variable [Kraken.Labels]
 
 /-- **The heap** in `d`, the buffer `b'` and the clones' trees `ts'`: the runtime at some `σ` owning only `σX`'s
 memory and what was unmapped (`RtOk`); the `Vec` at RDI with buffer `b'`, length `l` and room for the `n` forms,
-below `2^63` bytes, holding the old elements' bytes; the live blocks the entry's with the old buffer replaced by
-`b'` and the trees; those handed out of `σX`'s memory or unmapped memory, pairwise apart; the `Vec` none of the
-runtime's. -/
+below `2^63` bytes, holding the old elements' bytes; the live blocks, as a list up to order, the entry's with the
+old buffer replaced by `b'` and the trees; those handed out of `σX`'s memory or unmapped memory, pairwise apart;
+the `Vec` none of the runtime's. -/
 def Heap (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) (b' : Buf)
     (ts' : List (Option Node)) (d : MachineData) : Prop :=
   ∃ σ, RtOk rt (σX σ0 b) m0 σ d ∧ VecHdrAt d.dmem (reg m0 .rdi) b' l ∧ l + fs.length ≤ b'.cap ∧
     24 * b'.cap < 2 ^ 63 ∧ BytesAt d.dmem b'.ptr (bytesOf m0.dmem b.ptr (24 * l)) ∧
-    LiveSwap σ0 σ (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
+    (∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧ σ.live.Perm (b'.block 24 ++ ts'.flatMap formBlocks ++ rest)) ∧
     (∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d x.1 x.2) ∧
     (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧
     NotOwned σ [(reg m0 .rdi, 24)]
@@ -88,6 +88,15 @@ theorem ofs_eq {p : BitVec 64} {n o1 o2 : Nat} (hnw : NoWrap p n) (h1 : o1 < n) 
   have e2 := toNat_add_ofNat p o2 (by omega)
   rw [he] at e1
   omega
+
+/-- The live blocks with a buffer's block first, it live. -/
+theorem live_split {σ : RtState} {b : Buf} (h : ∀ x ∈ b.block 24, x ∈ σ.live) :
+    σ.live.Perm (b.block 24 ++ (b.block 24).foldl List.erase σ.live) := by
+  unfold Buf.block at h ⊢
+  split
+  · exact List.Perm.refl _
+  · rename_i hc
+    exact List.perm_cons_erase (h _ (by simp [hc]))
 
 /-- A buffer of nonzero capacity has its one block. -/
 theorem buf_block_mem {b : Buf} (h : 0 < b.cap) : (b.ptr, 24 * b.cap) ∈ b.block 24 := by

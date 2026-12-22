@@ -195,8 +195,8 @@ theorem pass_pre (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hL : LiveApart σ0 m0.
     hcap, hrdx, hsl, hhs, hhs', fun x hx => ?_, ?_, ?_, ?_⟩
   · -- the blocks are live
     rcases List.mem_append.mp hx with hx | hx
-    · exact ⟨(hsw x).mpr (.inr (hbuf x hx)), (hnb x (hbuf x hx)).1, (hnb x (hbuf x hx)).2.1⟩
-    · exact ⟨(hsw x).mpr (.inl ⟨htsL x hx, by simp⟩), fun i hi => hk0 _ ((htsM x hx).1 i hi), (htsM x hx).2⟩
+    · exact ⟨hsw.mem_iff.mpr (List.mem_append_left _ (hbuf x hx)), (hnb x (hbuf x hx)).1, (hnb x (hbuf x hx)).2.1⟩
+    · exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ (htsL x hx)), fun i hi => hk0 _ ((htsM x hx).1 i hi), (htsM x hx).2⟩
   · -- none of the runtime's
     intro a ha
     obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha

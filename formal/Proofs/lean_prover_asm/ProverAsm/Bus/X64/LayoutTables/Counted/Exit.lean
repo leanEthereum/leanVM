@@ -40,7 +40,7 @@ def Fin (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (fs
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ ∃ σ sh, RtAt rt σ d.dmem ∧
     (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (formBlocks tc) a) ∧ FormsAt d.dmem (reg m0 .rdi) fs sh ∧
-    LiveSwap σ0 σ (formBlocks tc) sh.blocks ∧ (∀ x ∈ sh.blocks, NewBlk σ0 m0 σ d x.1 x.2) ∧
+    SwapLive σ0 σ (formBlocks tc) sh.blocks ∧ (∀ x ∈ sh.blocks, NewBlk σ0 m0 σ d x.1 x.2) ∧
     sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)
 
 end
@@ -152,7 +152,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
         exact FormAt.move h.2.2.2.2.2.2.2.2.2.2.2.1 hsame hagree
     · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hx
       obtain ⟨hl', hmx, hnwx, -⟩ := pre_blk h (htc x hx)
-      exact ⟨(hsw x).mpr (.inl ⟨hl', by simp⟩), fun i hi => hk0 _ (hmx i hi), hnwx⟩
+      exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ hl'), fun i hi => hk0 _ (hmx i hi), hnwx⟩
     · intro a ha
       obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha
       simp only [List.mem_singleton, List.length_singleton] at hr
@@ -251,33 +251,20 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
       obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
       exact hrp'.2.2.2.1 _ (hsep x hx i hi)
   · -- the live blocks: the counter's tree taken back
-    have hdisj := hrt1.1.2.1.2.1
-    have hnd : ∀ x, x ∈ formBlocks tc → x ∈ σf.live → False := fun x h1 h2 =>
-      not_mem_both ((hperm'.pairwise_iff fun h => Or.symm h).mp hdisj) h1 h2 (formBlocks_pos x h1)
-    have hnt : ∀ x ∈ sh.blocks, x ∉ formBlocks tc := fun x hx ht => by
-      have hp := formBlocks_pos x ht
-      obtain ⟨hm0, hno⟩ : (m0.dmem.get? (x.1 + BitVec.ofNat 64 0)).isSome ∧ ¬σ0.own (x.1 + BitVec.ofNat 64 0) :=
-        ⟨(pre_blk h (htc x ht)).2.1 0 hp, (pre_rt h).2.2.1.1 x (htcL x ht) 0 hp⟩
-      rcases ((hnb x hx).2.2 0 hp).1 with h' | h'
-      · exact hno h'
-      · unfold Unm at h'
-        rw [Option.isNone_iff_eq_none.mp h'] at hm0
-        cases hm0
-    intro x
-    have hσ := hsw x
-    simp only [List.not_mem_nil, not_false_eq_true, and_true] at hσ
-    constructor
-    · intro hx
-      have hxσ : x ∈ σ.live := hperm'.mem_iff.mpr (List.mem_append_right _ hx)
-      have hxt : x ∉ formBlocks tc := fun ht => hnd x ht hx
-      exact (hσ.mp hxσ).imp (fun h => ⟨h, hxt⟩) id
-    · rintro (⟨h0, hxt⟩ | hx)
-      · rcases List.mem_append.mp (hperm'.mem_iff.mp (hσ.mpr (.inl h0))) with h' | h'
-        · exact absurd h' hxt
-        · exact h'
-      · rcases List.mem_append.mp (hperm'.mem_iff.mp (hσ.mpr (.inr hx))) with h' | h'
-        · exact absurd h' (hnt x hx)
-        · exact h'
+    have hpwT : (formBlocks tc).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) := (List.pairwise_append.mp hpwb).2.1
+    have hndT : (formBlocks tc).Nodup := hpwT.imp_of_mem fun {a b} ha _ hab he => by
+      subst he
+      exact not_apart_self (formBlocks_pos a ha) hab
+    refine SwapLive.of_count (fun x => ?_) fun x => ?_
+    · have e1 := hsw.count_eq x
+      have e2 := hperm'.count_eq x
+      rw [List.count_append] at e1 e2
+      omega
+    · by_cases hx : x ∈ formBlocks tc
+      · rw [List.count_eq_one_of_mem hndT hx]
+        exact List.count_pos_iff.mpr (htcL x hx)
+      · rw [List.count_eq_zero_of_not_mem hx]
+        exact Nat.zero_le _
   · -- each block handed out during the call, live, none of the runtime's
     have hn := (hnb x hx).kept (hk1.trans hrp'.1.2)
     refine ⟨hn.1, hn.2.1, fun i hi => ⟨(hn.2.2 i hi).1, fun ho => ?_⟩⟩

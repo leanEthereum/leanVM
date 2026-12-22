@@ -93,7 +93,7 @@ theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, ?_, hfx, σ, sh, ?_, ⟨hvec, rfl, fun i hi => absurd hi (by simp [done, slices])⟩,
-        by show 24 * (suf.length + 3) < 2 ^ 63; omega, fun x => ?_, fun x hx => ?_, ?_⟩⟩)
+        by show 24 * (suf.length + 3) < 2 ^ 63; omega, ?_, fun x hx => ?_, ?_⟩⟩)
     · -- the counter's tree: the leaf writes the frame only
       exact hkx.frame (hm.sameOutside_within hA.wf hw) fun a ha hx => (hC.xs a hx).2.2
         (lim_frame_byte hC hstd (lim := [(0, 16, 40)]) (by decide) ha).1
@@ -102,9 +102,7 @@ theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
         rw [std_none (by decide +kernel) hr] at hb'
         cases hb'
     · rw [hblk, hl]
-      simp only [blkLive, List.map_nil, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,
-        not_false_eq_true, and_true]
-      exact or_comm
+      simp [blkLive]
     · rw [hblk, List.mem_singleton] at hx
       subst hx
       exact hnbj.kept hk

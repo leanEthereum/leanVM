@@ -151,7 +151,6 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
   rw [hrsi, hrdx] at hcap'
   have hc'pos : 0 < b'.cap := by show 0 < h'.cap.toNat; omega
   have hmem' := buf_block_mem hc'pos
-  have hpw0 := (pre_rt h).2.2.1.2.1
   have hvm : ∀ p, InRange (reg m0 .rdi) 24 p → Mine [] (σX σ0 b) S m0 p := fun p hp => by
     rw [inRange_iff hnwV'] at hp
     obtain ⟨j, hj, rfl⟩ := addr_of_range hp.1 hp.2
@@ -182,10 +181,8 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     rw [hrsi] at hby
     rw [← e]
     exact hby
-  · intro x
-    rw [hlive, List.mem_append, Pair.mem_foldl_erase hpw0 fun y hy => Pair.not_apart_self
-      (Counted.Buf.block_pos (by decide) y hy), List.flatMap_nil, List.append_nil]
-    tauto
+  · refine ⟨_, live_split fun x hx => (pre_blk h (List.mem_append_left _ hx)).1, ?_⟩
+    rw [hlive, List.flatMap_nil, List.append_nil]
   · rw [List.flatMap_nil, List.append_nil] at hx
     obtain ⟨hxl, hxm, hxn⟩ := hbl x hx
     refine ⟨hxm, hxn, fun i hi => ⟨?_, hrp.2.2.1.1 x hxl i hi⟩⟩

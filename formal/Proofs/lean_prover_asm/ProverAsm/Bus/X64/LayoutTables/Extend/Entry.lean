@@ -108,9 +108,11 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
     let hb := pre_blk h (List.mem_append_left _ hx)
     ⟨hb.1, hb.2.1, hb.2.2.1, hb.2.2.2.2⟩
   have hsingle : b.block 24 = [] ∨ b.block 24 = [(b.ptr, 24 * b.cap)] := by unfold Buf.block; split <;> simp
+  have hsplit := live_split (σ := σ0) (b := b) fun x hx => (hold x hx).1
   simp only [Heap, List.flatMap_nil, List.append_nil]
   refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h)⟩, hv, hroom, h.2.2.2.2.1,
-    fun i hi => ?_, fun x => ?_, fun x hx => ?_, ?_, fun p hp => h.2.2.2.2.2.2.2.2.2.2.1 p ?_⟩
+    fun i hi => ?_, ⟨_, hsplit, hsplit⟩, fun x hx => ?_, ?_,
+    fun p hp => h.2.2.2.2.2.2.2.2.2.2.1 p ?_⟩
   · -- the old elements' bytes
     have hi' : i < 24 * l := by simpa [NativeRustcX64.bytesOf] using hi
     have hc : 0 < b.cap := by have := hv.2.2.2.1; omega
@@ -121,14 +123,6 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
       simp [NativeRustcX64.bytesOf]
     rw [hget i hi, hy]
     rfl
-  · constructor
-    · intro hx
-      by_cases ho : x ∈ b.block 24
-      · exact .inr ho
-      · exact .inl ⟨hx, ho⟩
-    · rintro (⟨hx, -⟩ | hx)
-      · exact hx
-      · exact (hold x hx).1
   · obtain ⟨-, hm, hnw, hno⟩ := hold x hx
     exact ⟨hm, hnw, fun i hi => ⟨.inl (.inr ⟨x, hx, inRange_add hi⟩), hno i hi⟩⟩
   · rcases hsingle with h0 | h1
