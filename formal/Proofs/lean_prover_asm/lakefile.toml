@@ -51,6 +51,7 @@ defaultTargets = [
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
@@ -468,6 +469,13 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
+# model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
+[[lean_lib]]
+name = "ProverX64V3ClmulBitFold"
+roots = []
+globs = ["ProverX64V3Clmul.BitFold.+"]
 
 # The machine proofs of the `Rows::append` trampolines (`Drow`'s, which `Xrow` and `Jrow` share,
 # `Srow`'s and `Krow`'s) on the `x86v3clmul` prover pin, against the runtime's `JobSpec`
