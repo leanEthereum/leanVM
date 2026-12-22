@@ -300,7 +300,16 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
 omit [Kraken.Labels] in
 /-- The frame word `4096·t + 24` the code makes with a shift and an `or`. -/
 theorem shl12_or24 (a : BitVec 64) : a <<< 12 ||| 24#64 = BitVec.ofNat 64 (4096 * a.toNat + 24) := by
-  have h : a <<< 12 ||| 24#64 = a <<< 12 + 24#64 := by bv_decide
+  have h : a <<< 12 ||| 24#64 = a <<< 12 + 24#64 := by
+    rw [BitVec.add_eq_or_of_and_eq_zero]
+    ext i hi
+    by_cases h : i < 12
+    · simp [h]
+    · have h24 : (24#64)[i] = false := by
+        rw [BitVec.getElem_eq_testBit_toNat]
+        exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (by decide : (24#64).toNat < 2 ^ 12)
+          (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [h24]
   rw [h]
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
