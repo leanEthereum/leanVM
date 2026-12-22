@@ -156,7 +156,7 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf wl
   have hP1 : PZ k919 c g st1.data :=
-    hA.p.write he (by omega) hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp)
+    hA.p.write he (Nat.sub_le _ _) hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp)
       (agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm)) (hm.df.trans hA.p.1.p.k.df)
   obtain ⟨-, -, -, tns, -, ⟨lines, σc, hr⟩, -, -⟩ := hP1.1
   refine At2.nextF (B := c970) (H' := NoH) hA hm hpc e970 (fresh_last he hA hlow h126 hr
@@ -166,7 +166,8 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   · simp only [c970, List.mem_singleton] at hq
     subst hq
     show lastS.eval (c970.envAt k g' st1.data) = (c970.envAt k g' st1.data).base 8 + BitVec.ofInt 64 0
-    rw [lastS_eval he (show g' 31 = _ from (hlow 31 (by decide)).trans hA.p.1.p.k.g31),
+    rw [lastS_eval (env := c970.envAt k g' st1.data) he
+      ((hlow 31 (by decide)).trans hA.p.1.p.k.g31),
       Env.base_eq (b := g' 126) (n := 48) (by
         show (c970.regions g')[8]? = _
         rw [c970_regions]; rfl), BitVec.ofInt_ofNat, BitVec.add_zero, h126,
