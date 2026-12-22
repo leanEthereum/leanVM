@@ -83,10 +83,10 @@ def LimApart (o n : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 2896) && (decide (q.2.2 ≤ o + 8) || decide (o + n + 8 ≤ q.2.1))
 
 /-- **A walk's writes apart from a slot** are frame bytes outside it. -/
-theorem writes_lim (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
+theorem lim_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {o n : Nat} (hon : o + n ≤ 2888)
-    {lim : List (Nat × Nat × Nat)} (hl : LimApart o n lim = true) {σ : RtState} {d : MachineData}
-    {a : BitVec 64} (ha : InLim env lim a) : Writes S m0 o n σ d a := by
+    {lim : List (Nat × Nat × Nat)} (hl : LimApart o n lim = true) {a : BitVec 64} (ha : InLim env lim a) :
+    Fragment.InFrag m0 2888 a ∧ ¬ InRange (frameAt m0 o) n a := by
   simp only [LimApart, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.or_eq_true] at hl
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
   obtain ⟨⟨hq0, hq2⟩, hq'⟩ := hl q hq
@@ -96,11 +96,18 @@ theorem writes_lim (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have h8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   rw [Fragment.fragBase_toNat h8] at h1 h2
-  refine .inl ⟨hF.inFrag_iff.mpr ⟨by omega, show a.toNat < (rspOf m0).toNat + 2888 by omega⟩, fun hs => ?_⟩
+  refine ⟨hF.inFrag_iff.mpr ⟨by omega, show a.toNat < (rspOf m0).toNat + 2888 by omega⟩, fun hs => ?_⟩
   have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hs
   have hfa : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
   rw [inRange_iff (by rw [hfa]; omega), hfa] at hs
   omega
+
+/-- **A walk's writes apart from a slot**, as `same_on` takes them. -/
+theorem writes_lim (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
+    (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {o n : Nat} (hon : o + n ≤ 2888)
+    {lim : List (Nat × Nat × Nat)} (hl : LimApart o n lim = true) {σ : RtState} {d : MachineData}
+    {a : BitVec 64} (ha : InLim env lim a) : Writes S m0 o n σ d a :=
+  .inl (lim_frame h h0 hon hl ha)
 
 /-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is frame bytes outside it. -/
 theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
