@@ -266,13 +266,14 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
     (hsite : sitesXB (fun o f args _ ↦ treeQueriesB b o f args) fnI.body = true) {n l : ℕ}
     (hq : RecAt r.img.read σI n l) {base w : ℕ} (hbase : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
-    ∃ n cd, σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd := by
+    ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd := by
   obtain ⟨⟨h16, h32, hl, hn, -, hws⟩, hrecs, hsplit⟩ := hq
   obtain ⟨-, -, -, -, -, -, -, -, hc1, hc2, -, hW1, hW4, hdepth, -⟩ := levelTables h16 h32 hl
   obtain ⟨hcm, hcc, hwn, -, -⟩ := pq_consts
   have hcf := K.callee hJt
   obtain ⟨o, ho, hsel⟩ := calls_sitesX hsite K.hw c K.hc
   obtain ⟨hmem, -, -, -, hinj⟩ := pq_names base hbase w hw1 hw4
+  replace ho : treeQueriesB b o c.f c.args = true := ho
   unfold treeQueriesB at ho
   rw [hcf, hmem, Bool.not_true, Bool.false_or] at ho
   split at ho
@@ -294,7 +295,7 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
       obtain rfl := Memory.vBeq_iff.mp h1
       obtain rfl := Memory.vBeq_iff.mp h2
       obtain rfl := Memory.vBeq_iff.mp h3
-      refine ⟨levelQueries n l, levelCapDepth n l, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨levelQueries n l, levelCapDepth n l, levelQueries_pos h16 h32 hl, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [K.words hJt hfm (k := 5) (by rw [hpm]; rfl) hm']
         exact hn
       · exact levelQueries_lt h16 h32 hl
