@@ -523,4 +523,37 @@ example : ((exec [aop (w := .W32) (.lock (.cmpxchg (.low .rbx .W32)) (at_ 24))]
 example : ((exec [aop (w := .W64) .pause] startAt).map (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
   rfl
 
+/-! ## `BSR` -/
+
+def bsrDir (w : Width) : Directive :=
+  .instr (.regular .W64 w (.bsr (.low .rax w) (.reg (.low .rbx w))))
+
+/-- `bsrq`: the index of the highest set bit; of zero the destination is kept and ZF set. -/
+example : ((exec [bsrDir .W64] ((init [] [(.rbx, .lit 0x100000), (.rax, .lit 99)])))).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf)) = some (some (.lit 20), some (.lit false)) := by
+  decide +kernel
+
+example : ((exec [bsrDir .W64] ((init [] [(.rbx, .lit 0x8000000000000001), (.rax, .lit 99)])))).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf)) = some (some (.lit 63), some (.lit false)) := by
+  decide +kernel
+
+example : ((exec [bsrDir .W64] ((init [] [(.rbx, .lit 0), (.rax, .lit 99)])))).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf)) = some (some (.lit 99), some (.lit true)) := by
+  decide +kernel
+
+/-- `bsrl` looks at the low 32 bits only; the result is zero-extended, and for zero the whole
+destination, its upper half too, is kept. -/
+example : ((exec [bsrDir .W32] ((init [] [(.rbx, .lit 0x100000000), (.rax, .lit 0x7700000063)])))).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf)) = some (some (.lit 0x7700000063), some (.lit true)) := by
+  decide +kernel
+
+example : ((exec [bsrDir .W32] ((init [] [(.rbx, .lit 0xc0000100), (.rax, .lit 0x7700000063)])))).map
+    (fun r => (r.1.reg .rax, r.1.flags.zf)) = some (some (.lit 31), some (.lit false)) := by
+  decide +kernel
+
+/-- A symbolic source: RAX a conditional on `src = 0`, ZF that condition. -/
+example : ((exec [bsrDir .W64] ((init [] [(.rbx, .var 0), (.rax, .lit 99)])))).map
+    (fun r => r.1.flags.zf) = some (some (.cmp .eq .W64 (.var 0) (.lit 0))) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops

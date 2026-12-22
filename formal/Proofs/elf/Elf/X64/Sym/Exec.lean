@@ -902,6 +902,18 @@ def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SS
   let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
   fall S'
 
+/-- `BSR dst, src` at 32 or 64 bits: the index of the highest set bit; for a zero source `dst` is as it was
+(a 32-bit destination keeps its upper half too) and ZF is set; the other flags are unknown. -/
+def bsr (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) :=
+  match w with
+  | .W32 | .W64 => do
+    let a ← S.readRM src
+    let old ← S.getR dst
+    let c := mkCmp .eq w a (.lit 0)
+    let S' ← (S.setFlags ⟨none, some c, none, none⟩).setR dst (mkIte c old (mkUn .bsr w a))
+    fall S'
+  | _ => none
+
 /-- `LOCK INC`/`LOCK DEC` of `w` bits of memory at `a`: as `INC`/`DEC` of the word (the lock does not
 matter to one thread). -/
 def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
@@ -1033,6 +1045,7 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .popcnt dst src, S => Step.count .popcnt dst src S
   | _, .lzcnt dst src, S => Step.count .clz dst src S
   | _, .tzcnt dst src, S => Step.count .ctz dst src S
+  | _, .bsr dst src, S => Step.bsr dst src S
   | _, .blsr dst src, S => Step.blsr dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
