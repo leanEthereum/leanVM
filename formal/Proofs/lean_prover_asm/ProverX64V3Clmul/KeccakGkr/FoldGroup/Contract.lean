@@ -100,12 +100,12 @@ def FoldBitFoldAt (d : DataMem) (N : Nat) (f nib : BitVec 64) (ws : List E) : Pr
     ∀ e < 24 * N, ∀ h < 2, ∀ i < 32,
       d.get? (off nib (64 * e + 32 * h + i)) = some ((ProverAsm.Mle.bitFoldNew ws.toArray).nibbles e h i)
 
-/-- The bytes `fold_group` reads: the `BitFold`'s words, its nibble entries, `committed`, the mask
-and the arguments. -/
+/-- The bytes `fold_group` reads: the `BitFold`'s words, its nibble entries, `committed`, the mask,
+`memset`'s GOT slot and the arguments. -/
 def ReadFp [Kraken.Labels] (N : Nat) (f nib cp : BitVec 64) (len : Nat) (m : MachineData)
     (p : BitVec 64) : Prop :=
   InRange (off f 32) 24 p ∨ InRange nib (64 * (24 * N)) p ∨ InRange cp (8 * len) p ∨
-    p = addrOf (maskLabel N) ∨ ArgsFp N m p
+    p = addrOf (maskLabel N) ∨ InRange (gotAddr "memset") 8 p ∨ ArgsFp N m p
 
 /-- The elements `xs q`, `q < 64`, at `out`, 24 bytes each. -/
 def OutAt (d : DataMem) (out : BitVec 64) (xs : Nat → E) : Prop :=
@@ -114,8 +114,9 @@ def OutAt (d : DataMem) (out : BitVec 64) (xs : Nat → E) : Prop :=
 /-- **`fold_group::<N>`'s entry**, with `S` bytes of stack for itself and `memset`: the `BitFold`
 at RDI for the weights `ws` (`8 N` of them), `committed` (`cs`) at RSI with its length in RDX, `n`
 in RCX, the slots, `start` and `out` (`FoldArgs`), each slot's `slot * n + start` below `2 ^ 64`;
-the mask; the bytes read data memory, apart from the stack (and the return address) and from
-`out`'s bytes, which are data memory apart from the stack. -/
+the mask; `memset`'s GOT slot holding its address; the bytes read data memory, apart from the
+stack (and the return address) and from `out`'s bytes, which are data memory apart from the
+stack. -/
 def FoldGroupPre [Kraken.Labels] (N S : Nat) (ws : List E) (cs : List K) (n : Nat)
     (slots : List Nat) (start : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
   ∃ nib, let f := reg m .rdi; let cp := reg m .rsi
@@ -124,6 +125,8 @@ def FoldGroupPre [Kraken.Labels] (N S : Nat) (ws : List E) (cs : List K) (n : Na
     (reg m .rcx).toNat = n ∧ FoldArgs N slots start out m ∧
     (∀ s ∈ slots, s * n + start < 2 ^ 64) ∧
     m.dmem.get? (addrOf (maskLabel N)) = some 15 ∧
+    WordAt m.dmem (gotAddr "memset") 8 (Kraken.label! "memset").toBitVec.toNat ∧
+    NoWrap (gotAddr "memset") 8 ∧
     Mapped m.dmem out outBytes ∧ NoWrap out outBytes ∧ Apart out outBytes (rspOf m) 8 ∧
     (∀ p, ReadFp N f nib cp cs.length m p → ¬ scratchRet m S p ∧ ¬ InRange out outBytes p) ∧
     ∀ p, InRange out outBytes p → ¬ scratch m S p
