@@ -104,7 +104,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     · exact .inl (List.mem_append_right _ h)
     · exact .inr h
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
-  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_add r.1 hi (by unfold NoWrap at hnw; omega)
+  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
   have hro' := hro r (by
     rcases List.mem_append.mp hr with h | h
     · exact List.mem_append_left _ h
@@ -244,7 +244,7 @@ theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A
       rw [← hb, hlab (gotLabel "memcpy") 4 rfl]
       simp [keepRegions, gotAddr]
     | _ + 5, hr' => cases hr'
-  exact ⟨(b, n), key, inRange_add b hi (by omega)⟩
+  exact ⟨(b, n), key, Runtime.inRange_add hi⟩
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)

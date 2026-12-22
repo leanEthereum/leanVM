@@ -319,12 +319,15 @@ def CompleteSpec [Host] (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
 
+/-- The nodes of the model's `CutTree` `t` from the cut up, level by level: the flat layout of its buffer. -/
+def cutTreeNodes (t : CutTree) : List Digest256 :=
+  (List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
+    (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i
+
 /-- **The model's `CutTree` `t` at `p`**, its nodes in the buffer at `np`: the nodes from the cut up, in the
 flat layout, the cut, the leaf count. -/
 def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
-  let nodes := (List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
-    (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i
-  VecAt d p np nodes.length ∧ DigestsAt d np nodes ∧ UsizeAt d (off p 24) t.cut ∧
+  VecAt d p np (cutTreeNodes t).length ∧ DigestsAt d np (cutTreeNodes t) ∧ UsizeAt d (off p 24) t.cut ∧
     UsizeAt d (off p 32) t.numLeaves
 
 /-- `finish`'s entry state: the runtime at `σ`; the direction flag clear (it calls `realloc` and `free`); the
@@ -341,7 +344,8 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block; the builder's other blocks are taken back; the runtime owns none of the result. -/
+block of at least their bytes; the builder's other blocks are taken back; the runtime owns none of the
+result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
@@ -349,7 +353,7 @@ def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Bui
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
     ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
-    ∃ n, (np', n) ∈ σ'.live ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

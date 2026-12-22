@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverAsm.Commit.X64.Keep.Stops
 public import ProverAsm.Commit.X64.Keep.Walks
+public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -134,7 +135,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
-      (inRange_add _ (n := 192) (by omega) (by omega))
+      (Runtime.inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
     exact h.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
@@ -198,7 +199,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [inRange_iff hnw, hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hkp := keep_callee h hSr (σ := σ0) (fun _ h => .inl h) hrsp
-      ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by have := hA.wf.noWrap r b n hr; omega)⟩
+      ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hkp.1 hkp.2
   · -- the live-ins: `σN` sets only the ghosts 29 to 33
     interval_cases j <;> rfl
@@ -217,5 +218,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 end
 
 end
+
+#guard_axioms new_call
 
 end ProverAsm.Commit.X64.Keep
