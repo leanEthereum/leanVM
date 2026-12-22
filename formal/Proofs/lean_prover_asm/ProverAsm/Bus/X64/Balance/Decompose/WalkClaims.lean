@@ -1,0 +1,104 @@
+module
+
+public import ProverAsm.Bus.X64.Balance.Decompose.Block
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+
+/-!
+# `decompose_prove`'s blocks loop: the walks of the framework blocks
+
+The walks from the cuts of a framework block's coordinates, the claims' and jobs' scans (`Decompose.Block`), one per side.
+-/
+
+namespace ProverAsm.Bus.X64.Balance
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Bus.LeafProveBalance
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk w_cK0 := run code jumpTargets cutsB (cK 0).i (cK 0).S
+
+sym_walk w_cK1 := run code jumpTargets cutsB (cK 1).i (cK 1).S
+
+sym_walk w_cK2 := run code jumpTargets cutsB (cK 2).i (cK 2).S
+
+sym_walk w_cKs0 := run code jumpTargets cutsB (cKs 0).i (cKs 0).S
+
+sym_walk w_cKs1 := run code jumpTargets cutsB (cKs 1).i (cKs 1).S
+
+sym_walk w_cKs2 := run code jumpTargets cutsB (cKs 2).i (cKs 2).S
+
+sym_walk w_cQ00 := run code jumpTargets cutsB (cQ0 0).i (cQ0 0).S
+
+sym_walk w_cQ01 := run code jumpTargets cutsB (cQ0 1).i (cQ0 1).S
+
+sym_walk w_cQ02 := run code jumpTargets cutsB (cQ0 2).i (cQ0 2).S
+
+sym_walk w_cQ0h0 := run code jumpTargets cutsB (cQ0h 0).i (cQ0h 0).S
+
+sym_walk w_cQ0h1 := run code jumpTargets cutsB (cQ0h 1).i (cQ0h 1).S
+
+sym_walk w_cQ0h2 := run code jumpTargets cutsB (cQ0h 2).i (cQ0h 2).S
+
+sym_walk w_cQ0 := run code jumpTargets cutsB (cQ 0).i (cQ 0).S
+
+sym_walk w_cQ1 := run code jumpTargets cutsB (cQ 1).i (cQ 1).S
+
+sym_walk w_cQ2 := run code jumpTargets cutsB (cQ 2).i (cQ 2).S
+
+sym_walk w_cQh0 := run code jumpTargets cutsB (cQh 0).i (cQh 0).S
+
+sym_walk w_cQh1 := run code jumpTargets cutsB (cQh 1).i (cQh 1).S
+
+sym_walk w_cQh2 := run code jumpTargets cutsB (cQh 2).i (cQh 2).S
+
+sym_walk w_cPt0 := run code jumpTargets cutsB (cPt 0).i (cPt 0).S
+
+sym_walk w_cPt1 := run code jumpTargets cutsB (cPt 1).i (cPt 1).S
+
+sym_walk w_cPt2 := run code jumpTargets cutsB (cPt 2).i (cPt 2).S
+
+sym_walk w_cJ0 := run code jumpTargets cutsB (cJ 0).i (cJ 0).S
+
+sym_walk w_cJ1 := run code jumpTargets cutsB (cJ 1).i (cJ 1).S
+
+sym_walk w_cJ2 := run code jumpTargets cutsB (cJ 2).i (cJ 2).S
+
+sym_walk w_cJh0 := run code jumpTargets cutsB (cJh 0).i (cJh 0).S
+
+sym_walk w_cJh1 := run code jumpTargets cutsB (cJh 1).i (cJh 1).S
+
+sym_walk w_cJh2 := run code jumpTargets cutsB (cJh 2).i (cJh 2).S
+
+sym_walk w_cN0 := run code jumpTargets cutsB (cN 0).i (cN 0).S
+
+sym_walk w_cN1 := run code jumpTargets cutsB (cN 1).i (cN 1).S
+
+sym_walk w_cN2 := run code jumpTargets cutsB (cN 2).i (cN 2).S
+
+sym_walk w_cG0 := run code jumpTargets cutsB (cG 0).i (cG 0).S
+
+sym_walk w_cG1 := run code jumpTargets cutsB (cG 1).i (cG 1).S
+
+sym_walk w_cG2 := run code jumpTargets cutsB (cG 2).i (cG 2).S
+
+sym_walk w_cGr0 := run code jumpTargets cutsB (cGr 0).i (cGr 0).S
+
+sym_walk w_cGr1 := run code jumpTargets cutsB (cGr 1).i (cGr 1).S
+
+sym_walk w_cGr2 := run code jumpTargets cutsB (cGr 2).i (cGr 2).S
+
+sym_walk w_cKc0 := run code jumpTargets cutsB (cKc 0).i (cKc 0).S
+
+sym_walk w_cKc1 := run code jumpTargets cutsB (cKc 1).i (cKc 1).S
+
+sym_walk w_cKc2 := run code jumpTargets cutsB (cKc 2).i (cKc 2).S
+
+end
+
+end ProverAsm.Bus.X64.Balance
