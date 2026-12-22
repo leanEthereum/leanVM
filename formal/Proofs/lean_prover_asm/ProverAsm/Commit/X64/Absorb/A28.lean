@@ -151,7 +151,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         ← hR]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leaf h hS hSl hspec hA hm hc.1 hpc).mono fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf wS_noRet wSP313 (by simp [stopEntries]) hpc hm,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wS_noRet wSP313 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
     obtain ⟨d, pc⟩ := s
@@ -173,7 +173,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (div_at hp code155) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact low32_ne hC32 hC0)
       (by rw [hrax, hr13, hq32]; exact e40) (by rw [hrax, hr13, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     exact hnext hms (hps.trans rfl) e155_ok e155_ww (hcutT _ hc.2.2.1 rfl)
@@ -190,7 +190,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (div_at hp code116) hm
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact ofNat_ne (by omega) hC0)
       (by rw [hrax, hr13, hq.1]; exact e40) (by rw [hrax, hr13, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD116 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms

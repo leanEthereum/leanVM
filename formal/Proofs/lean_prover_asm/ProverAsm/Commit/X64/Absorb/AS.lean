@@ -100,7 +100,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     · exact ha.not_unm h0
     · exact ha.2.2.2 h0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf wX_noRet wXP303 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wX_noRet wXP303 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- the old flag was clear
   have hc1 := hc.1
