@@ -54,7 +54,7 @@ def pushW : List Write :=
 def baseW : List Write := gotWords 1 gotSyms ++ argW ++ pushW
 
 /-- The bytes a cut after the prologue may have changed: the frame below the pushes, the result. -/
-def dirtyF : List (Nat × Nat × Nat) := [(0, 0, 2416), (1, 0, 120)]
+def dirtyF : List (Nat × Nat × Nat) := [(0, 0, fsz), (1, 0, 120)]
 
 end
 
