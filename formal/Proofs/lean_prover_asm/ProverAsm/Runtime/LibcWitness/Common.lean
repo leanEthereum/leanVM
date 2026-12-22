@@ -36,7 +36,7 @@ theorem blk (hp : Placed libc k) {i : Nat} {b : List Directive} (h : blocks[i]? 
 
 /-- A label opening block `i` is at the block's address. -/
 theorem lbl (hp : Placed libc k) {i : Nat} {l : Label} {b : List Directive}
-    (h : blocks[i]? = some (.label l :: b)) : Labels.label l = Host.addrOf (k + off i) :=
+    (h : blocks[i]? = some (.label l :: b)) : Kraken.label! l = Host.addrOf (k + off i) :=
   hp.label (List.isInfixAt_flatten h).cons.1
 
 /-- The address after block `i` is block `i + 1`'s. -/
@@ -63,7 +63,7 @@ theorem scratch_scratchRet {m : MachineData} {S : Nat} {p : BitVec 64} (h : scra
   omega
 
 /-- A runtime that took the state `σ` to `σ` without writing. -/
-theorem rtPost_same [Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem rtPost_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (hs : Saved m m') (hd : m'.dmem = m.dmem) (G : BitVec 64 → Prop) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre
@@ -76,7 +76,7 @@ theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk 
   ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => hk _ ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
 
 /-- Bytes the runtime owns are not a GOT slot's. -/
-theorem gotApart_of_own [Labels] {σ : RtState} {d : DataMem} {q : BitVec 64} {n : Nat}
+theorem gotApart_of_own [Kraken.Labels] {σ : RtState} {d : DataMem} {q : BitVec 64} {n : Nat}
     (hg : GotSlots σ d) (h : ∀ i < n, σ.own (q + BitVec.ofNat 64 i)) : GotApart q n := by
   intro l hl i hi hr
   apply (hg.1 l hl).2.2 i hi
@@ -88,7 +88,7 @@ theorem gotApart_of_own [Labels] {σ : RtState} {d : DataMem} {q : BitVec 64} {n
   exact h _ hr
 
 /-- The GOT slots survive a change of memory that leaves their bytes alone. -/
-theorem GotSlots.frame [Labels] {σ : RtState} {d d' : DataMem} (h : GotSlots σ d)
+theorem GotSlots.frame [Kraken.Labels] {σ : RtState} {d d' : DataMem} (h : GotSlots σ d)
     (he : ∀ l ∈ runtimeSyms, ∀ i < 8,
       d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i)) :
     GotSlots σ d' :=
@@ -97,7 +97,7 @@ theorem GotSlots.frame [Labels] {σ : RtState} {d d' : DataMem} (h : GotSlots σ
 /-- **The GOT slots across a call into the runtime**: the call writes only the runtime's memory,
 its scratch stack, `G` apart from the slots, and unmapped bytes; the runtime takes no slot byte,
 and the live blocks after it are apart from the slots. -/
-theorem gotSlots_post [Labels] {σ σ' : RtState} {m m' : MachineData} {S : Nat}
+theorem gotSlots_post [Kraken.Labels] {σ σ' : RtState} {m m' : MachineData} {S : Nat}
     {G : BitVec 64 → Prop} (hg : GotSlots σ m.dmem) (hoff : GotOffStack m S)
     (hsame : SameOutside m.dmem m'.dmem
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))

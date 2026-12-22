@@ -29,7 +29,7 @@ theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
     {post : MachineState → Prop} (h : post ⟨s, Int64.ofBitVec (s.regs.get64 .rax)⟩) :
     Eventually (step1 Host.exe) post ⟨s, Host.addrOf j⟩ := by
   apply Host.eventually_of_interp (p := []) hk
-  simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, Effects.All]
+  simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, Kraken.Effects.All]
   rw [get_low, low_W64]
   exact h
 
@@ -89,14 +89,14 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) :
     Eventually (step1 Host.exe)
       (fun st => DrainDone S T job c eff Same m st ∧ DrainRt rt T tbs dtpoff σ lines m st.data)
-      ⟨m, label drainLabel⟩ := by
+      ⟨m, Kraken.label! drainLabel⟩ := by
   obtain ⟨hstk, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
   have hstk0 := stackOk_zero hstk
   have hcl : c < 2 ^ 64 := by rw [← hc.2]; exact wordOf_lt _ _
   have htl : job.tasks < 2 ^ 64 := by rw [← hjt.2]; exact wordOf_lt _ _
-  rw [show Labels.label drainLabel = Host.addrOf (k + off 51) from lbl hp rfl]
+  rw [show Kraken.label! drainLabel = Host.addrOf (k + off 51) from lbl hp rfl]
   suffices hpre' : Eventually (step1 Host.exe) (fun st =>
       (st.pc = Host.addrOf (k + off 55) ∧ st.data.dmem = m.dmem ∧ reg st.data .rsp = rspOf m ∧
         Saved m st.data ∧ job.tasks ≤ c) ∨

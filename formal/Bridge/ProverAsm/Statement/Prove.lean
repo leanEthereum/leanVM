@@ -147,13 +147,15 @@ def ExecuteOutcome (x : Input) (outp buf : BitVec 64) (cap : Nat) (d : DataMem) 
 /-! ## The host and the runtime -/
 
 /-- What the end statements take from the runtime: on the host, for some runtime `rt`, callee
-stack budget `S`, thread-local block `tb` and worker-id cell `cell`, the runtime's contracts hold
-(`ProverAsm.Runtime.Contracts`), the entry state `m` meets the runtime's precondition for a ghost
-state `σ` (`RtPre`), and the runtime owns the memory `own` (`σ.own`). -/
+stack budget `S`, thread-local block `tb`, worker-id cell `cell` and `@DTPOFF` `off` of the NTT's
+`SCRATCH` in every thread's block, the runtime's contracts hold (`ProverAsm.Runtime.Contracts`),
+the entry state `m` meets the runtime's precondition for a ghost state `σ` (`RtPre`), and the
+runtime owns the memory `own` (`σ.own`). -/
 def RuntimeOk [Host] (m : MachineData) (own : BitVec 64 → Prop) : Prop :=
   ∃ (rt : ProverAsm.Runtime.Runtime) (σ : ProverAsm.Runtime.RtState) (S : Nat)
-    (tb cell : BitVec 64),
-    ProverAsm.Runtime.Contracts rt S tb cell ∧ ProverAsm.Runtime.RtPre rt S σ m ∧ own = σ.own
+    (tb cell : BitVec 64) (off : Nat),
+    ProverAsm.Runtime.Contracts rt S tb cell off ∧ ProverAsm.Runtime.RtPre rt S σ m ∧
+      own = σ.own
 
 /-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
 allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a

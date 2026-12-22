@@ -31,16 +31,41 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime
 direction flag. -/
 theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept := by
   have e : stripZmmsDfHost h = h := by
-    obtain ⟨prog, layout, gotSlot, had⟩ := h
-    have hm : prog.map stripZmmsDf = prog := by
-      rw [List.all_eq_true] at hall
-      conv_rhs => rw [← List.map_id prog]
-      exact List.map_congr_left fun d hd => by
-        unfold stripZmmsDf
-        rw [hall d hd]
-        rfl
-    simp only [stripZmmsDfHost, hm]
+    obtain ⟨prog, layout, had⟩ := h
+    change prog.all noZmmsDf = true at hall
+    have hp : stripProg ⟨prog, layout, had⟩ = prog := by
+      apply List.ext_getElem?
+      intro i
+      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had⟩ i]
+      cases hd : prog[i]? with
+      | none => rfl
+      | some d =>
+        have hno : noZmmsDf d = true := List.all_eq_true.mp hall d (List.mem_of_getElem? hd)
+        simp [stripZmmsDf, hno]
+    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had⟩ q) layout := by
+      intro q hq
+      subst hq
+      cases layout
+      rfl
+    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'},
+        p = p' → HEq l l' → (Host.mk p l a : Host) = Host.mk p' l' a' := by
+      intro p p' l l' a a' hpp hll
+      subst hpp
+      cases hll
+      rfl
+    exact mk hp (hl _ hp)
   exact e ▸ dfKept_stripZmmsDf h
+
+/-- The sizes of a function's directives that the layout sizes, from `addr`: every instruction 4
+bytes, an alignment to `n` the padding to the next multiple of `n` (`n` bytes where `addr` is one
+already, since a layout size is positive). -/
+def witnessSizes (addr : Nat) : List Directive → List Nat
+  | [] => []
+  | .instr _ :: ds => 4 :: witnessSizes (addr + 4) ds
+  | .align n _ :: ds =>
+    let p := if (n - addr % n) % n = 0 then n else (n - addr % n) % n
+    p :: witnessSizes (addr + p) ds
+  | _ :: ds => witnessSizes addr ds
 
 /-- The witness's functions and sections. -/
 def spec : X64ElfSpec where
@@ -51,12 +76,13 @@ def spec : X64ElfSpec where
   gotSyms := []
   hiddenSyms := []
 
-/-- A layout of `spec`: every instruction 4 bytes, the functions at multiples of `0x100000`,
-`TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the GOT slots of
-`runtimeSyms`, in their order, 8 bytes apart from `gotW`. -/
+/-- A layout of `spec`: every instruction 4 bytes (`witnessSizes`), the functions at multiples of
+`0x100000`, `TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the GOT
+slots of `runtimeSyms`, in their order, 8 bytes apart from `gotW`. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000]
-  instrSizes := spec.codeFns.map fun f ↦ f.2.filterMap fun | .instr _ => some 4 | _ => none
+  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000]).map fun (f, a) ↦
+    witnessSizes a f.2
   rodataAddrs := [0x8000, 0x8800, 0x9800]
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
@@ -99,10 +125,13 @@ theorem host_got : ∀ l ∈ runtimeSyms,
   have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
       gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by heavy_decide
+  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by heavy_decide
   intro l hl
+  obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
   unfold gotAddr
-  rw [h l]
-  exact hc l hl
+  rw [h l a ha]
+  have := hc l hl
+  rwa [ha, Option.getD_some] at this
 
 end ProverAsm.Runtime.LibcWitness
 

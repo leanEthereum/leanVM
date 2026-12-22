@@ -78,11 +78,11 @@ theorem Copied.src {m : MachineData} {d : DataMem} {lo hi t : Nat} (h : Copied m
     d.get? (reg m .rsi + BitVec.ofNat 64 t) = m.dmem.get? (reg m .rsi + BitVec.ofNat 64 t) :=
   h.same _ (by rw [toNat_add_ofNat _ _ hns]; exact ht)
 
-theorem eval_cmp_eq [Labels] (env : Env) (a b : Reg64) :
+theorem eval_cmp_eq [Kraken.Labels] (env : Env) (a b : Reg64) :
     (SBool.cmp .eq .W64 (.reg a) (.reg b)).eval env = (env.regs a == env.regs b) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64]
 
-theorem eval_cmp_ult [Labels] (env : Env) (a b : Reg64) :
+theorem eval_cmp_ult [Kraken.Labels] (env : Env) (a b : Reg64) :
     (SBool.cmp .ult .W64 (.reg a) (.reg b)).eval env =
       decide ((env.regs a).toNat < (env.regs b).toNat) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult]
@@ -92,9 +92,9 @@ theorem toNat_sub_one {x : BitVec 64} {j : Nat} (h : x.toNat = j) (hj : 1 ≤ j)
   bv_omega
 
 /-- A conditional branch's target, its condition `P`. -/
-theorem pc_cond [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
+theorem pc_cond [Kraken.Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
     {P : Prop} [Decidable P] (h : PcOk env (.cond c l) next st) (hc : c.eval env = decide P) :
-    st.pc = if P then Labels.label l else next := by
+    st.pc = if P then Kraken.label! l else next := by
   simp only [PcOk, hc, decide_eq_true_eq] at h
   exact h
 

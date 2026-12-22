@@ -36,7 +36,7 @@ theorem bytesOf_eq_iff (d : DataMem) (a b : BitVec 64) (n : Nat) :
     exact List.map_congr_left fun t ht => h t (List.mem_range.mp ht)
 
 /-- `cmpl` of two zero-extended bytes. -/
-theorem zext_eq [Labels] (x y : BitVec 64) :
+theorem zext_eq [Kraken.Labels] (x y : BitVec 64) :
     (low .W32 (UnOp.apply (.zext .W8) .W32 x) == low .W32 (UnOp.apply (.zext .W8) .W32 y)) =
       decide (byteOf x 0 = byteOf y 0) := by
   rw [toNat_eq_iff]
@@ -108,7 +108,7 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
     Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ KeepsLive σ σ' ∧
         reg st.data .rax = BitVec.ofNat 64 tlsBase +
-          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ⟨m, label "__tls_get_addr"⟩ := by
+          BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ⟨m, Kraken.label! "__tls_get_addr"⟩ := by
   rw [lbl hp (i := 18) rfl]
   let env := Env.ofMachine m [(reg m .rdi, 16)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)

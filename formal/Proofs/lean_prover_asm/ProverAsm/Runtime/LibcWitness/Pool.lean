@@ -41,7 +41,7 @@ theorem byte_digit (a n i : Nat) (hi : i < n) :
 
 /-- **The word a write leaves**: where the newest write covering the `n` bytes at `o` of region
 `r` is `v`'s, they hold `v`'s low `n` bytes. -/
-theorem wordAt_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + n ≤ sz) {v : Sym} (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i))
     {x : Nat} (hx : (v.eval env).toNat % 256 ^ n = x) :
@@ -117,7 +117,7 @@ theorem topologyAt_one {σ : RtState} {d : DataMem} {T : Nat} (hi : wrt.Inv σ d
 theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
     TopologyInitSpec wrt S := by
   intro σ m ⟨hpre, hga⟩
-  rw [show Labels.label topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
+  rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
   obtain ⟨h, hi⟩ := hpre.2.1
   have hmap : Mapped m.dmem topoW 24 := fun i hi' => (hi.ext.topo i hi').2
   let env := Env.ofMachine m [(topoW, 24)]
@@ -223,7 +223,7 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
     obtain ⟨e, hl⟩ := eq_add_of_inRange hq
     rw [e]
     exact (harea _ hl).1
-  rw [show Labels.label poolInitLabel = Host.addrOf (k + off 48) from lbl hp rfl]
+  rw [show Kraken.label! poolInitLabel = Host.addrOf (k + off 48) from lbl hp rfl]
   refine run0 hp rfl (by simp [pl]) e_pl (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl

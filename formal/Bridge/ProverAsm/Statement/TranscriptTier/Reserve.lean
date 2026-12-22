@@ -27,8 +27,8 @@ open NativeRustcX64 ProverAsm.Runtime
 /-- `do_reserve_and_handle`'s precondition, with the runtime at `σ`: RDI is a `Vec<u8>` holding
 `bytes` (capacity and pointer `h`), RSI their count; the runtime's precondition with `S` bytes of
 stack; the `Vec`'s 24 bytes neither the runtime's nor on the scratch stack. -/
-def ReservePre (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : List UInt8)
-    (m : MachineData) : Prop :=
+def ReservePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
+    (bytes : List UInt8) (m : MachineData) : Prop :=
   let a := reg m .rdi
   RtPre rt S σ m ∧ BytesVecAt σ m.dmem a h bytes ∧ (reg m .rsi).toNat = bytes.length ∧
     Disjoint [(a, vecSize), stackRegion m S] ∧ NotOwned σ [(a, vecSize)]
@@ -36,8 +36,8 @@ def ReservePre (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : Lis
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
 the `Vec`'s capacity and pointer and its old block (`RtPost`), and the `Vec` holds the same bytes
 in a block of at least `len + additional` bytes that replaces the old one among the live blocks. -/
-def ReservePost (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : List UInt8)
-    (m m' : MachineData) : Prop :=
+def ReservePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
+    (bytes : List UInt8) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block 1) p) m m' ∧
     BytesVecAt σ' m'.dmem a h' bytes ∧ bytes.length + (reg m .rdx).toNat ≤ h'.cap.toNat ∧

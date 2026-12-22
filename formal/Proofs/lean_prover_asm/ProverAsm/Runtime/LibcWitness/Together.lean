@@ -21,13 +21,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
 /-- `memcpy`'s contract with the scratch stack and the direction flag, from rustc's `memcpy`. -/
 theorem memcpy_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (label "memcpy") MemcpyPre MemcpyPost) : MemcpySpec S :=
+    (h : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : MemcpySpec S :=
   spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
 
 /-- `memset`'s contract with the scratch stack and the direction flag, from rustc's `memset`. -/
 theorem memset_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (label "memset") MemsetPre MemsetPost) : MemsetSpec S :=
+    (h : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : MemsetSpec S :=
   spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
 
@@ -37,8 +37,8 @@ theorem contracts_hold (S : Nat) (cell : BitVec 64) (off : Nat) :
   obtain ⟨_, hp⟩ := host_libc
   obtain ⟨_, hmc⟩ := host_memcpy
   obtain ⟨_, hms⟩ := host_memset
-  have hmemcpy : Spec (label "memcpy") MemcpyPre MemcpyPost := Mem.Memcpy.memcpy_spec hmc
-  have hmemset : Spec (label "memset") MemsetPre MemsetPost := Mem.Memset.memset_spec hms
+  have hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost := Mem.Memcpy.memcpy_spec hmc
+  have hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost := Mem.Memset.memset_spec hms
   exact ⟨memcpy_contract host_dfKept hmemcpy, memmove_spec hp host_dfKept,
     memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
     calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
@@ -61,7 +61,7 @@ def rsvByte (i : Nat) : UInt8 := if i = 16 ∨ i = 0x808 then 1 else 0
 
 /-- The GOT's bytes from `gotW`: slot `j` holds the address of the `j`-th of `runtimeSyms`. -/
 def gotByte (k : Nat) : UInt8 :=
-  UInt8.ofNat ((Labels.label (runtimeSyms.getD (k / 8) "")).toBitVec.toNat / 256 ^ (k % 8))
+  UInt8.ofNat ((Kraken.label! (runtimeSyms.getD (k / 8) "")).toBitVec.toNat / 256 ^ (k % 8))
 
 /-- The memory: the heap with its bump word, the reserved bytes, the GOT and the stack. -/
 def d0 : DataMem :=

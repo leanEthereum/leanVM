@@ -39,7 +39,7 @@ theorem slot_scratchRet {S : Nat} {m : MachineData} (hs : StackOk m S) {i : Nat}
   omega
 
 /-- The return address's bytes are not the runtime's. -/
-theorem slot_not_own [Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+theorem slot_not_own [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
     (hpre : RtPre rt S σ m) : ∀ i < 8, ¬ σ.own (rspOf m + BitVec.ofNat 64 i) :=
   fun _ hi => hpre.2.2.2.1 _ (slot_scratchRet hpre.1 hi)
 
@@ -58,7 +58,7 @@ theorem liveApart_sub {σ : RtState} {d : DataMem} (h : LiveApart σ d)
   ⟨fun b hb => h.1 b (hl.subset hb), List.Pairwise.sublist hl h.2.1,
     fun b hb => h.2.2 b (hl.subset hb)⟩
 
-theorem gotSlots_sub [Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d)
+theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d)
     {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l⟩ d :=
   ⟨h.1, fun b hb => h.2 b (hl.subset hb)⟩
 
@@ -244,7 +244,7 @@ theorem retOf_eq {m m' : MachineData} (hr : rspOf m' = rspOf m)
 
 /-- **`calloc` meets its contract**, for the witness's runtime, with `memset`'s contract. -/
 theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
-    (hmemset : Spec (label "memset") MemsetPre MemsetPost) : CallocSpec wrt S := by
+    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec wrt S := by
   intro σ
   refine spec_df hdf fun m hpre _ => ?_
   have hstk0 := stackOk_zero hpre.1

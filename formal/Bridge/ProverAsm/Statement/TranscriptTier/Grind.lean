@@ -217,12 +217,12 @@ def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=
 /-- `grind`'s code, on a host that `placed` holds of and whose `IN_TASK` access goes through
 `tlsIndex` and `dtpoff`, meets its contract given its callees' contracts: `duplex`, `first_nonce`,
 the closure (whose stack fits the runtime's budget `S`), `__tls_get_addr`, the futex wake,
-`drain`, and `do_reserve_and_handle`. -/
+`drain` (with the NTT's `SCRATCH` at any `@DTPOFF` `off`), and `do_reserve_and_handle`. -/
 def GrindCorrect (placed : ∀ [Host], Prop) (tlsIndex dtpoff : ∀ [Host], BitVec 64) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat)
     (_hStack : grindClaimStack ≤ S) (_hDuplex : DuplexSpec) (_hFirstNonce : FirstNonceSpec)
     (_hClaim : GrindClaimSpec) (_hTls : TlsGetAddrSpec rt S tb) (_hWake : FutexWakeSpec S)
-    (_hDrain : DrainSpec S cell) (_hReserve : ReserveSpec rt S),
+    (_hDrain : DrainSpec rt S cell off) (_hReserve : ReserveSpec rt S),
     GrindSpec rt S tb cell tlsIndex dtpoff
 
 end ProverAsm.Statement.TranscriptTier

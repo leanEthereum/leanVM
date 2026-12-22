@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- An allocation of `n` bytes from `m` that left `d` with the block `q`. -/
-structure AllocOk [Labels] (σ : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
+structure AllocOk [Kraken.Labels] (σ : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
     Prop where
   inv : wrt.Inv (grant σ q n) d
   apart : LiveApart (grant σ q n) d
@@ -47,7 +47,7 @@ theorem KeepR.trans {a b c : MachineData} (h : KeepR a b) (h' : KeepR b c) : Kee
     h.saved.trans h'.saved⟩
 
 /-- A block run from `init []` keeping R8, R9, R10 and RSP and writing nothing. -/
-theorem KeepR.run0 [Labels] {st st' : MachineData} {S' : SState}
+theorem KeepR.run0 [Kraken.Labels] {st st' : MachineData} {S' : SState}
     (hm : Match (Env.ofMachine st []) S' st')
     (h8 : S'.reg .r8 = some (.reg .r8)) (h9 : S'.reg .r9 = some (.reg .r9))
     (h10 : S'.reg .r10 = some (.reg .r10)) (hsp : S'.reg .rsp = some (.reg .rsp))
@@ -58,7 +58,7 @@ theorem KeepR.run0 [Labels] {st st' : MachineData} {S' : SState}
 
 /-- The block handed out is `Handed`, the caller giving it `G`, in a state that keeps the
 allocation's memory mapped. -/
-theorem AllocOk.handed [Labels] {S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
+theorem AllocOk.handed [Kraken.Labels] {S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
     {n : Nat} (h : AllocOk σ m d q n) (hpre : RtPre wrt S σ m) (G : BitVec 64 → Prop)
     {m' : MachineData} (hk : Kept d m'.dmem) :
     Handed S σ (grant σ q n) G m m' q n :=
@@ -71,13 +71,13 @@ theorem AllocOk.handed [Labels] {S : Nat} {σ : RtState} {m : MachineData} {d : 
     omega), fun hs => hpre.2.2.2.1 _ hs (h.own i (by omega))⟩⟩
 
 /-- `AllocOk`'s runtime post. -/
-theorem AllocOk.rtPost [Labels] {S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
+theorem AllocOk.rtPost [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
     (h : AllocOk σ m m'.dmem q n) (hs : Saved m m') (G : BitVec 64 → Prop) :
     RtPost wrt S σ (grant σ q n) G m m' :=
   ⟨hs, h.inv, h.apart, fun p hp => h.same p fun ho => hp (.inl ho), fun _ h' => .inl h'.1, h.got⟩
 
 /-- The GOT slots survive a write into the block handed out. -/
-theorem AllocOk.got_frame [Labels] {σ : RtState} {m : MachineData} {d d' : DataMem}
+theorem AllocOk.got_frame [Kraken.Labels] {σ : RtState} {m : MachineData} {d d' : DataMem}
     {q : BitVec 64} {n : Nat} (hA : AllocOk σ m d q n)
     (h : ∀ p, ¬ InRange q n p → d'.get? p = d.get? p) : GotSlots (grant σ q n) d' :=
   GotSlots.frame hA.got fun l hl i hi => h _ (hA.got.2 (q, n) (List.mem_cons.mpr (.inl rfl)) l hl i hi)

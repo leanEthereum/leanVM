@@ -71,12 +71,28 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | exact wordAt_store_self _ _ (by decide) (by decide)
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
-/-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there; every GOT slot at `0`. -/
-instance labels : Kraken.Labels :=
-  ⟨fun l ↦ some (if l.endsWith "@GOTPCREL" then 0 else 0x3000)⟩
+/-- The labels of the runtime's GOT slots (`gotLabel`). -/
+def gotLabels : List Label := runtimeSyms.map gotLabel
 
-theorem addrOf_eq (l : Label) (h : l.endsWith "@GOTPCREL" = false) : addrOf l = 0x3000#64 := by
-  simp [addrOf, Kraken.label!, labels, h]
+/-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there; the runtime's GOT slots at `0`. -/
+instance labels : Kraken.Labels :=
+  ⟨fun l ↦ some (if l ∈ gotLabels then 0 else 0x3000)⟩
+
+/-- No runtime function's label is a GOT slot's. -/
+theorem syms_not_got : ∀ l ∈ runtimeSyms, l ∉ gotLabels := by decide
+
+theorem label!_eq {l : Label} (h : l ∉ gotLabels) : Kraken.label! l = 0x3000 :=
+  (Kraken.Labels.label!_of_label? (a := if l ∈ gotLabels then 0 else 0x3000) rfl).trans
+    (ite_eq_right h)
+
+theorem addrOf_eq (l : Label) (h : l ∉ gotLabels) : addrOf l = 0x3000#64 := by
+  rw [addrOf, label!_eq h]; rfl
+
+theorem gotAddr_eq {l : Label} (h : l ∈ runtimeSyms) : gotAddr l = 0#64 := by
+  rw [gotAddr, Kraken.Labels.label!_of_label? (a := 0)
+    (show some (if gotLabel l ∈ gotLabels then (0 : Int64) else 0x3000) = some 0 from
+      congrArg some (ite_eq_left (show gotLabel l ∈ gotLabels from List.mem_map_of_mem h)))]
+  rfl
 
 /-- The GOT: every slot at `0`, holding every label's address, `0x3000`. -/
 def got : DataMem := store ∅ 0#64 0x3000 8
@@ -87,8 +103,11 @@ theorem gotSlots_of {σ : RtState} {d : DataMem}
     (h : ∀ i < 8, d.get? (0#64 + BitVec.ofNat 64 i) = some (UInt8.ofNat (0x3000 / 256 ^ i)))
     (hown : ∀ i < 8, ¬ σ.own (0#64 + BitVec.ofNat 64 i))
     (hlive : ∀ b ∈ σ.live, ∀ i < 8, ¬ InRange b.1 b.2 (0#64 + BitVec.ofNat 64 i)) : GotSlots σ d :=
-  ⟨fun _ _ ↦ ⟨show WordAt d 0#64 8 0x3000 from wordAt_of_digits (by decide) h,
-    show NoWrap 0#64 8 by unfold NoWrap; decide, hown⟩, fun b hb _ _ ↦ hlive b hb⟩
+  ⟨fun l hl ↦ by
+    rw [gotAddr_eq hl, label!_eq (syms_not_got l hl)]
+    exact ⟨show WordAt d 0#64 8 0x3000 from wordAt_of_digits (by decide) h,
+      show NoWrap 0#64 8 by unfold NoWrap; decide, hown⟩,
+    fun b hb l hl ↦ by rw [gotAddr_eq hl]; exact hlive b hb⟩
 
 theorem got_get {i : Nat} (hi : i < 8) :
     got.get? (0#64 + BitVec.ofNat 64 i) = some (UInt8.ofNat (0x3000 / 256 ^ i)) := by
@@ -103,7 +122,8 @@ macro "got_byte" : tactic => `(tactic| (
 /-- The GOT is off a stack below `0x1100`. -/
 theorem gotOffStack {m : MachineData} {S : Nat} (hS : S ≤ 0x1000)
     (hr : m.regs.get64 .rsp = 0x1100#64) :
-    GotOffStack m S := fun _ _ i hi hp ↦ by
+    GotOffStack m S := fun _ hl i hi hp ↦ by
+  rw [gotAddr_eq hl] at hp
   change ((0#64 + BitVec.ofNat 64 i) - (m.regs.get64 .rsp - BitVec.ofNat 64 S)).toNat < S + 8 at hp
   rw [hr] at hp
   bv_omega
@@ -275,14 +295,15 @@ not initialized, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
       NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+  have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) rsp2⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ _ i hi h ↦ by
-      change ((0#64 + BitVec.ofNat 64 i) - addrOf poolLabel).toNat < 16 at h
-      rw [addrOf_eq poolLabel (by decide)] at h
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
+      rw [gotAddr_eq hl, hp0] at h
+      change ((0#64 + BitVec.ofNat 64 i) - 0x3000#64).toNat < 16 at h
       bv_omega⟩
   · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
     change (poolMem2.get? _).isSome

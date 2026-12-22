@@ -171,7 +171,7 @@ theorem wordAt_of_byteOf {d : DataMem} {a x : BitVec 64}
     rw [this, byteOf_eq]
 
 /-- An environment's load of 8 bytes that hold the word `v`. -/
-theorem load_of_wordAt [Labels] {env : Env} {r off v : Nat}
+theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 8 v) :
     env.load r off 8 = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, wordOf_eq_ofBytes]
