@@ -10,7 +10,9 @@ statement's honest prover takes the verifier's value from each phase (`Script.al
 module holds the lemmas about scripts that the models share:
 
 * `Script.Returns S a`: `a` is a value `S` can return, for some challenges and opened rows;
-* `Script.bind_assoc`, `Script.bind_ret`, `Script.bind_ret_unit`: scripts are a monad; `Script.ret_bind` by `rfl`;
+* `ProverAsm.Script.bind_assoc`, `ProverAsm.Script.bind_ret`, `Script.bind_ret_unit`: scripts are a monad;
+  `ProverAsm.Script.ret_bind` by `rfl` (the first three under `ProverAsm`, since `lean_vm` proves the same
+  names under `LeanVM.Prover.Script`, and a module importing both projects must not see them twice);
 * `Script.bind_congr`: two continuations that agree on what `S` can return give the same script;
 * `Script.returns_bind`, `Script.returns_map`: what a sequence can return;
 * `Script.map` and its results;
@@ -41,9 +43,9 @@ inductive Returns : Script α → α → Prop
 /-- A function of a script's value. -/
 def map (f : α → β) (S : Script α) : Script β := S.bind fun a ↦ .ret (f a)
 
-@[simp] theorem ret_bind (a : α) (f : α → Script β) : (Script.ret a).bind f = f a := rfl
+@[simp] theorem _root_.ProverAsm.Script.ret_bind (a : α) (f : α → Script β) : (Script.ret a).bind f = f a := rfl
 
-theorem bind_assoc (S : Script α) (f : α → Script β) (g : β → Script γ) :
+theorem _root_.ProverAsm.Script.bind_assoc (S : Script α) (f : α → Script β) (g : β → Script γ) :
     (S.bind f).bind g = S.bind fun a ↦ (f a).bind g := by
   induction S with
   | ret a => rfl
@@ -53,7 +55,7 @@ theorem bind_assoc (S : Script α) (f : α → Script β) (g : β → Script γ)
   | commit w k ih => exact congrArg (Script.commit w) ih
   | query k ih => exact congrArg Script.query (funext ih)
 
-theorem bind_ret (S : Script α) : S.bind Script.ret = S := by
+theorem _root_.ProverAsm.Script.bind_ret (S : Script α) : S.bind Script.ret = S := by
   induction S with
   | ret a => rfl
   | send x k ih => exact congrArg (Script.send x) ih
@@ -64,7 +66,7 @@ theorem bind_ret (S : Script α) : S.bind Script.ret = S := by
 
 theorem bind_ret_unit (S : Script Unit) : S.bind (fun _ ↦ .ret ()) = S := by
   rw [show (fun _ : Unit ↦ (Script.ret () : Script Unit)) = Script.ret from funext fun _ ↦ rfl,
-    bind_ret]
+    ProverAsm.Script.bind_ret]
 
 /-- **Continuations that agree on what `S` can return** give the same script. -/
 theorem bind_congr {S : Script α} {f g : α → Script β} (h : ∀ a, Returns S a → f a = g a) :
@@ -107,7 +109,7 @@ theorem returns_map {S : Script α} {f : α → β} {b : β} (h : Returns (S.map
 
 theorem map_bind (S : Script α) (f : α → β) (g : β → Script γ) :
     (S.map f).bind g = S.bind fun a ↦ g (f a) := by
-  rw [map, bind_assoc]; rfl
+  rw [map, ProverAsm.Script.bind_assoc]; rfl
 
 /-! ## The verifier beside the prover -/
 
@@ -157,7 +159,7 @@ theorem sampleN_succ_bind (n : Nat) (S : List E → Script β) :
     (sampleN (n + 1)).bind S = .sample fun x ↦ (sampleN n).bind fun xs ↦ S (x :: xs) := by
   show ((Script.sample Script.ret).bind fun x ↦
       (sampleN n).bind fun xs ↦ Script.ret (x :: xs)).bind S = _
-  exact congrArg Script.sample (funext fun x ↦ bind_assoc (sampleN n) _ S)
+  exact congrArg Script.sample (funext fun x ↦ ProverAsm.Script.bind_assoc (sampleN n) _ S)
 
 /-- **A run of samples beside the same samples**: the samples, then each continuation beside the
 other. -/
@@ -201,7 +203,7 @@ inductive Follows {α β : Type} (f : α → β) : VerifierProgram α → Script
       (∀ rows, Follows f (k rows) (S rows)) → Follows f (.query i ps k) (.query S)
 
 theorem map_map (S : Script α) (f : α → β) (g : β → γ) : (S.map f).map g = S.map (g ∘ f) := by
-  rw [map, map, map, bind_assoc]; rfl
+  rw [map, map, map, ProverAsm.Script.bind_assoc]; rfl
 
 /-- **A script that follows `P`** is `P`'s result, mapped, beside its own moves: whatever it
 returns, the verifier's value gives it back. -/

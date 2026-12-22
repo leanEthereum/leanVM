@@ -57,6 +57,11 @@ def fillCallOnce : Label :=
 /-- The trampoline's 32-byte constant (`.rodata.cst32`), which it reads by `vmovdqa`. -/
 def fillConst : Label := ".LCPI759_0"
 
+/-- The constant's contents in the pinned assembly, little-endian: `G_SPILL_256`, twice the bytes
+`0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195`. -/
+def fillConstWord : Nat :=
+  0xc3d8eef59982b4af6c77415a362d1b00_c3d8eef59982b4af6c77415a362d1b00
+
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def FillVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
   WordAt d vt 8 0 ∧ WordAt d (vt + 8#64) 8 8 ∧ WordAt d (vt + 16#64) 8 8 ∧
@@ -122,19 +127,22 @@ structure FillOk (y : FillLayout) : Prop where
   apart : ∀ p, y.Out p → ¬ y.Reads p
 
 /-- The job's invariant: the environment's words, the layout's conditions, the three tables mapped,
-the constant mapped and 32-aligned, and the words and the constant not wrapping around and apart
-from the output. -/
+the constant in place and 32-aligned, the words and the constant not wrapping around and apart from
+the output, and the groups of words the trampoline reads together (the two at `e`, the view, the
+captures, `low`'s and `high`'s pointer and length) not wrapping around. -/
 structure FillInv [Kraken.Labels] (y : FillLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   ok : FillOk y
   out_mapped : Mapped d y.base (24 * y.n)
   high_mapped : Mapped d y.hp (24 * y.H)
   low_mapped : Mapped d y.lp (24 * y.L)
-  const_mapped : Mapped d (addrOf fillConst) 32
+  const_word : WordAt d (addrOf fillConst) 32 fillConstWord
   const_aligned : (addrOf fillConst).toNat % 32 = 0
   words_apart : ∀ w ∈ y.words, w.1.toNat + 8 ≤ 2 ^ 64 ∧
     ∀ i < 8, ¬ y.Out (w.1 + BitVec.ofNat 64 i)
   const_apart : ∀ i < 32, ¬ y.Out (addrOf fillConst + BitVec.ofNat 64 i)
+  env_lt : y.e.toNat + 16 ≤ 2 ^ 64 ∧ y.v.toNat + 24 ≤ 2 ^ 64 ∧ y.caps.toNat + 24 ≤ 2 ^ 64 ∧
+    (y.lowV + 8#64).toNat + 16 ≤ 2 ^ 64 ∧ (y.highV + 8#64).toNat + 16 ≤ 2 ^ 64
 
 /-- The job's bytes, which the trampoline's stack must not hold: the tables, the words and the
 constant. -/
@@ -355,8 +363,9 @@ theorem fill_invFrame [Kraken.Labels] (y : FillLayout) : InvFrame (FillInv y) (f
     hs q fun ⟨c, hc⟩ ↦ hq hc.out
   exact ⟨fun w hw ↦ (h.words w hw).of_agree fun i hi ↦ hout _ ((h.words_apart w hw).2 i hi),
     h.ok, fun i hi ↦ hk _ (h.out_mapped i hi), fun i hi ↦ hk _ (h.high_mapped i hi),
-    fun i hi ↦ hk _ (h.low_mapped i hi), fun i hi ↦ hk _ (h.const_mapped i hi), h.const_aligned,
-    h.words_apart, h.const_apart⟩
+    fun i hi ↦ hk _ (h.low_mapped i hi),
+    h.const_word.of_agree fun i hi ↦ hout _ (h.const_apart i hi), h.const_aligned,
+    h.words_apart, h.const_apart, h.env_lt⟩
 
 theorem fill_commute (mul : BitVec 192 → BitVec 192 → BitVec 192) {y : FillLayout} {cell : BitVec 64}
     (hok : FillOk y) (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧
@@ -441,28 +450,6 @@ theorem FillPost.entry {mul : BitVec 192 → BitVec 192 → BitVec 192} {y : Fil
   rw [ha, h.1 _ (hf i hi), ite_eq_left (by simp only [FillLayout.Out, InRange]; rw [hk]; omega),
     fillByte, hk, show (24 * j + i) / 24 = j by omega, show (24 * j + i) % 24 = i by omega]
   rfl
-
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `fill_eq_table` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. Its statement, with `F192.toBV` the 192-bit word of an `F192`
-(limb `k` in bits `64k` to `64k + 63`) and `mul a b := F192.toBV (FieldE.mul (ofBV a) (ofBV b))`
-(`mul4`'s lane `l` is `FieldE.mul` of the lanes, `FieldE.mul4_eq`):
-
-```text
-theorem fill_site_model … (h : FillPost mul y S σ T lines m m')
-    (hlow : ∀ l < y.L, word192 m.dmem (y.lp + 24·l) = F192.toBV (F192.ofE (eqTable (r.take 10)).getD l 0))
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE (fillEqTable threads (r.drop 10) seed uninit k)))
-    (hn : y.n = 2 ^ r.length) (hbig : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ 10)
-    (hrows : y.rows = recommendedChunkSize threads y.H) {j} (hj : j < y.n) (hf : …) :
-    WordAt m'.dmem (y.base + 24·j) 24 (F192.toBV (F192.ofE (fillEqTable threads r seed out j))).toNat
-```
-
-by `FillPost.entry`, `FieldE.toE_mul` and `fillEqTable`'s unfolding at a large table with
-`tensorFill_value` (entry `j` is `high[j / L]·low[j % L]`, for any chunk width), then
-`fillEqTable_eq`: the word is `seed·eq(r, j)`.
--/
 
 end
 
