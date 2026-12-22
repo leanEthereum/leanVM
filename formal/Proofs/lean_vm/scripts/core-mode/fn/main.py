@@ -226,11 +226,11 @@ def deployed_parts(W):
     wlit = '⟨%s, Bvf⟩' % ', '.join(str(x) for x in words)
     body = '''/-- **The deployed budget's words**, `Bvf μ r` for `verify_sub` on a child of announced stack log
 `μ` and rate `r`. -/
-def deployedWords (Bvf : ℕ → ℕ → ℕ) : End.Linear := %s
+noncomputable def deployedWords (Bvf : ℕ → ℕ → ℕ) : End.Linear := %s
 
 /-- **The deployed budget's instructions of each opcode**, per child of announced stack log `μ`
 `main_loop7`'s frame and `verify_sub`'s at its arm `μ - %d` (`Budget.l6V`). -/
-def deployedInstrs : Opcode → End.Linear
+noncomputable def deployedInstrs : Opcode → End.Linear
 ''' % (wlit, g.min_open_log())
     for lop, P, k in W.OPS:
         f, om6, vst = instrs[lop]
