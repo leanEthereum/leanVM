@@ -190,7 +190,7 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   refine ⟨fun r hr => ?_, List.pairwise_cons.mpr ⟨fun r hr => ?_, hpw.sublist hsub⟩⟩
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact ⟨hoff, fun i hi => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
-        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (inRange_add _ hi (by omega))),
+        (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) (hslot _ (Runtime.inRange_add hi)),
         GotApart.sub hF.gotApart hslot⟩
     · obtain ⟨hos, hno, hgot⟩ := hreg r (hsub.subset hr)
       refine ⟨hos.callee hstk hSr hd, fun i hi ho => (hσ _ ho).elim (hno i hi) fun u => ?_, hgot⟩

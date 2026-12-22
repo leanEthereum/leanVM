@@ -20,7 +20,6 @@ namespace ProverAsm.Layout.X64.Frag
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Contract.Bus.Callees
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false

@@ -21,7 +21,7 @@ namespace ProverAsm.Layout.X64.Frag
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Commit.X64.Keep (word_frameAt inRange_add)
+open ProverAsm.Commit.X64.Keep (word_frameAt)
 
 @[expose] public section
 
@@ -205,7 +205,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {pool wp cell : BitVec 
       · omega
       · simp only [proveLayoutOfLoc, execReads, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
         omega
-    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add b hi (by omega)⟩
+    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
 
 end
 

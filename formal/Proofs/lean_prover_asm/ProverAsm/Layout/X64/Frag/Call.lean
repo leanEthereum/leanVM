@@ -22,7 +22,7 @@ namespace ProverAsm.Layout.X64.Frag
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Contract.Bus.Callees
-open ProverAsm.Commit.X64.Keep (inRange_add word_wordAt unm_of_kept)
+open ProverAsm.Commit.X64.Keep (word_wordAt unm_of_kept)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
@@ -176,7 +176,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   have hslot : ∀ o n, 0 < n → o + n ≤ 2888 → (∀ i < n, ¬ σ0.own (off (frameAt m0 o) i)) ∧
       GotApart (frameAt m0 o) n := fun o n hn hon =>
-    ⟨fun i hi => (hF.byte (hF.inFrag_slot hon (inRange_add _ hi (by omega)))).1,
+    ⟨fun i hi => (hF.byte (hF.inFrag_slot hon (Runtime.inRange_add hi))).1,
       ProverAsm.Commit.X64.Keep.GotApart.sub hF.gotApart fun x hx => hF.inFrag_slot hon hx⟩
   have hpre : LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
       (proveLayoutOfLoc.rows m0) st1.data := by
@@ -232,7 +232,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hnw := hA.wf.noWrap r b n hr
     have hk := lf_off h hS8 ⟨(b, n), by rw [← c0_env_regions m0 m0 k]; exact List.mem_of_getElem? hr,
-      inRange_add b hi (by omega)⟩
+      Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
     refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
