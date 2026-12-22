@@ -19,7 +19,7 @@ namespace ProverAsm.Bus.X64.Balance.Decompose
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Model.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance
-open ProverAsm.Bus.X64.Balance.Forms LeanVM.Parameters LeanVM.Prover
+open ProverAsm.Bus.X64.Balance.Forms LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -53,6 +53,7 @@ theorem usize_in {p a : BitVec 64} {n o : Nat} (hp : InBlks L p n) (ha : a.toNat
     (hl : o + 8 ≤ n) {v : Nat} (h : UsizeAt d a v) : UsizeAt d' a v :=
   ⟨h.1, bytes_in hnw hag hp ha (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hl) h.2⟩
 
+omit hag in
 /-- A range within a block does not reach the top of the address space. -/
 theorem inBlks_lt {p : BitVec 64} {n : Nat} (hp : InBlks L p n) (hn : 0 < n) : p.toNat + n ≤ 2 ^ 64 := by
   rcases hp with rfl | ⟨x, hx, -, h2⟩
@@ -64,7 +65,7 @@ theorem inBlks_lt {p : BitVec 64} {n : Nat} (hp : InBlks L p n) (hn : 0 < n) : p
 /-- **A `Vec`'s three words within `InBlks L p n`**. -/
 theorem vec_in {p a : BitVec 64} {n o : Nat} (hp : InBlks L p n) (ha : a.toNat = p.toNat + o)
     (hl : o + 24 ≤ n) {q : BitVec 64} {len : Nat} (h : VecAt d a q len) : VecAt d' a q len := by
-  have hlt := inBlks_lt hnw hag hp (by omega)
+  have hlt := inBlks_lt hnw hp (by omega)
   obtain ⟨cap, h0, h8, h16, hr⟩ := h
   exact ⟨cap, usize_in hnw hag hp ha (by omega) h0,
     usize_in hnw hag hp (o := o + 8) (by rw [toNat_off (by omega), ha]; omega) (by omega) h8,
@@ -88,7 +89,7 @@ theorem FormIn.keep {b : BitVec 64} (hb : (b, 432) ∈ L) {t : Nat} (ht : t < 6)
   refine ⟨⟨pc, ⟨vec_in hnw hag hB ha (by omega) hv, es_in hnw hag (by simpa using hpc) he⟩, hpc⟩,
     ⟨pp, vec_in hnw hag hB (ha' 24 (by decide)) (by omega) hvp, ⟨hnp, fun i hi => ?_⟩, hpp⟩,
     bytes_in hnw hag hB (ha' 48 (by decide)) (by rw [E_toBytes_length]; omega) hc⟩
-  have hlt := inBlks_lt hnw hag hpp (by omega)
+  have hlt := inBlks_lt hnw hpp (by omega)
   obtain ⟨h1, h2, h3⟩ := hps i hi
   refine ⟨usize_in hnw hag hpp (o := 40 * i) (toNat_off (by omega)) (by omega) h1,
     usize_in hnw hag hpp (o := 40 * i + 8) (toNat_off (by omega)) (by omega) h2,
@@ -101,7 +102,7 @@ theorem FormsIn.keep {b : BitVec 64} {fs : Array BusForm} (h : FormsIn d L b fs)
 /-- **A claim** within `InBlks L p n`, `o` into it. -/
 theorem ClaimIn.keep {p a : BitVec 64} {n o : Nat} (hp : InBlks L p n) (ha : a.toNat = p.toNat + o)
     (hl : o + 56 ≤ n) {c : ColumnClaim} (h : ClaimIn d L a c) : ClaimIn d' L a c := by
-  have hlt := inBlks_lt hnw hag hp (by omega)
+  have hlt := inBlks_lt hnw hp (by omega)
   obtain ⟨⟨q, ⟨hv, he⟩, hq⟩, h24, h32⟩ := h
   exact ⟨⟨q, ⟨vec_in hnw hag hp ha (by omega) hv, es_in hnw hag hq he⟩, hq⟩,
     usize_in hnw hag hp (o := o + 24) (by rw [toNat_off (by omega), ha]; omega) (by omega) h24,
@@ -112,7 +113,7 @@ theorem ClaimIn.keep {p a : BitVec 64} {n o : Nat} (hp : InBlks L p n) (ha : a.t
 theorem ClaimsIn.keep {g : Nat → BitVec 64} {cs : List ColumnClaim} (h : ClaimsIn d L g cs) : ClaimsIn d' L g cs := by
   obtain ⟨h36, h34, hb, hc⟩ := h
   refine ⟨h36, h34, hb, fun i hi => ?_⟩
-  have hlt := inBlks_lt hnw hag hb (by omega)
+  have hlt := inBlks_lt hnw hb (by omega)
   exact ClaimIn.keep hnw hag hb (o := 56 * i) (toNat_off (by omega)) (by omega) (hc i hi)
 
 /-- **The jobs**, in a memory that agrees on `L`. -/
@@ -120,11 +121,10 @@ theorem JobsAt.keep {g : Nat → BitVec 64} {js : List (Nat × Nat)} (h : JobsAt
   obtain ⟨h83, h84, ⟨hnp, hp⟩, hb⟩ := h
   refine ⟨h83, h84, ⟨hnp, fun i hi => ?_⟩, hb⟩
   rcases hb with ⟨h0, -⟩ | hb
-  · rw [h0] at h84
-    simp at h84
+  · have : js.length ≤ 0 := by simpa [h0] using h84
     omega
   · have hB : InBlks L (g 82) (16 * (g 84).toNat) := .inr ⟨_, hb, le_rfl, le_rfl⟩
-    have hlt := inBlks_lt hnw hag hB (by omega)
+    have hlt := inBlks_lt hnw hB (by omega)
     exact ⟨usize_in hnw hag hB (o := 16 * i) (toNat_off (by omega)) (by omega) (hp i hi).1,
       usize_in hnw hag hB (o := 16 * i + 8) (toNat_off (by omega)) (by omega) (hp i hi).2⟩
 
@@ -159,7 +159,7 @@ theorem blk_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
 after it, data memory kept, the ghosts below 81 kept; the cut's own facts `Q` to `Q'` with the blocks kept. -/
 theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP : PSide rt S σ0 m0 a s Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
     (hg : ∀ j < 81, g' j = g j)
@@ -193,7 +193,7 @@ theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
   · rw [hg (78 + l) (by omega)]
     exact (hF l hl).keep hnw hLk
   · rw [hg (78 + l) (by omega)]
-    exact (hO l h1 h2).keep hnw hLk
+    exact SideOk.keep hnw hLk (hO l h1 h2)
 
 end
 
