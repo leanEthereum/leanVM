@@ -44,7 +44,8 @@ def cutsG : List Nat :=
     3103, 3108, 3110, 3121, 3123, 3125, 3130, 3132, 3143, 3145, 3147, 3156, 3159, 3161, 3189, 3196, 3199, 3201, 3210,
     3212, 3223, 3231, 3234, 3236, 3246, 3248, 3259, 3267, 3270, 3272, 3282, 3284, 3295, 3303, 3306, 3308, 3311, 3313,
     3317, 3319, 3330, 3332, 3334, 3345, 3347, 3358, 3362, 3364, 3366, 3375, 3377, 3388, 3390, 3392, 3396, 3398, 3409,
-    3413, 3426, 3428, 3441, 3443, 3450, 3465, 3467, 3470, 3472, 3493, 3495, 3497, 3500, 3502, 3523, 3527]
+    3413, 3424, 3426, 3428, 3438, 3441, 3443, 3450, 3463, 3465, 3467, 3470, 3472, 3488, 3493, 3495, 3497, 3500, 3502,
+    3518, 3523, 3527]
 
 /-- The regions every cut of G has: phase H's, then the label regions `E::ONE`, `.LCPI1172_22`, `.Lanon….106`. -/
 def rsG : List (Nat × Nat) := rsH ++ [(45, 24), (46, 32), (47, 24)]
@@ -495,9 +496,88 @@ def gB32 : Cut2 := cutG 3398 (regsC2 ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)]) 
 /-- `col(cond, 0)` a record at the frame's 408; `<Form as Add>::add` returns to 3413. -/
 def gD14 : Cut2 := cutG 3409 [(.r15, .ptr 10 0)] opW [(52, 48)] (ret := 3413)
 
-/-- After `<Form as Add>::add` into the frame's 24: `prod(cond, b, 0) + col(cond, 0)`; `malloc(544)` returns to
-3426. -/
-def gA6 : Cut2 := cutG 3413 [(.r15, .ptr 10 0)] opW [(52, 48)] (ret := 3426)
+/-- After `<Form as Add>::add` into the frame's 24: `prod(cond, b, 0) + col(cond, 0)`. -/
+def gA6 : Cut2 := cutG 3413 [(.r15, .ptr 10 0)] opW [(52, 48)]
+
+/-! ## The rest of `constraints`, inline, and `pair`
+
+`constraints(f, cs)` is `f.pair([constant(SEP_CONSTRAINT)] ++ cs, [constant(SEP_CONSTRAINT)] ++ zeros)`, `zeros`
+`vec![constant(E::ZERO); 2]`: one leaf built inline (region 10) and a record at the frame's 56, its buffer from
+`malloc(48)` (ghost 52), its clone from `clone_subtree` at the frame's 408; each `[constant(SEP_CONSTRAINT)]` a
+buffer from `malloc(24)` (ghost 52, then 53) and a leaf (`.Lanon….106` its first value words); the two `concat`s
+into the frame's 56 and 24, then `Flushes::pair`. -/
+
+/-- The two forms a record at the frame's 848 (a `Vec<Form>`); `malloc(544)` returns to 3426. -/
+def gV2 : Cut2 := cutG 3424 [] [] (ret := 3426)
+
+/-- After `malloc(544)` for `constant(E::ZERO)`'s leaf; `handle_alloc_error` returns to 4205. -/
+def gM33 : Cut2 := cutG 3426 [(.rax, .var 49)] [] (ret := 4205)
+
+/-- The leaf (region 10). -/
+def gB33 : Cut2 := cutG 3428 [(.rax, .ptr 10 0)] [] [(49, 544)]
+
+/-- The constant's root and height `0` at the frame's 56. -/
+def zeroW : List Write := [⟨0, 56, 8, .var 49⟩, ⟨0, 64, 8, .lit 0⟩]
+
+/-- `constant(E::ZERO)` a record at the frame's 56, its leaf in RBX; `malloc(48)` returns to 3441. -/
+def gD15 : Cut2 := cutG 3438 [(.rbx, .var 49)] zeroW (ret := 3441)
+
+/-- After `malloc(48)` for `zeros`' buffer; `handle_error` returns to 4254. -/
+def gM34 : Cut2 := cutG 3441 [(.rbx, .var 49), (.rax, .var 52)] zeroW (ret := 4254)
+
+/-- The buffer (region 10); `clone_subtree` returns to 3450. -/
+def gB34 : Cut2 := cutG 3443 [(.rbx, .var 49), (.rax, .ptr 10 0)] zeroW [(52, 48)] (ret := 3450)
+
+/-- `zeros`' capacity `2` and buffer at the frame's 24. -/
+def zerosW : List Write := [⟨0, 24, 8, .lit 2⟩, ⟨0, 32, 8, .ptr 10 0⟩]
+
+/-- After `clone_subtree`: the clone a record at the frame's 408, the buffer in R14. -/
+def gK : Cut2 := cutG 3450 [(.r14, .ptr 10 0)] (zeroW ++ zerosW) [(52, 48)]
+
+/-- `zeros` a record at the frame's 824; `malloc(24)` returns to 3465. -/
+def gV3 : Cut2 := cutG 3463 [] [] (ret := 3465)
+
+/-- After `malloc(24)` for `[constant(SEP_CONSTRAINT)]`'s buffer; `handle_alloc_error` returns to 4210. -/
+def gM35 : Cut2 := cutG 3465 [(.rax, .var 52)] [] (ret := 4210)
+
+/-- The buffer (region 10); `malloc(544)` returns to 3470. -/
+def gB35 : Cut2 := cutG 3467 [(.rax, .ptr 10 0)] [] [(52, 24)] (ret := 3470)
+
+/-- After `malloc(544)` for the leaf; `handle_alloc_error` returns to 4215. -/
+def gM36 : Cut2 := cutG 3470 [(.r14, .ptr 10 0), (.rax, .var 49)] [] [(52, 24)] (ret := 4215)
+
+/-- The leaf (region 11). -/
+def gB36 : Cut2 := cutG 3472 [(.r14, .ptr 10 0), (.rax, .ptr 11 0)] [] [(52, 24), (49, 544)]
+
+/-- `[constant(SEP_CONSTRAINT)]` a record at the frame's 200, the two forms moved to the frame's 224, the buffer
+in R14; `concat` returns to 3493. -/
+def gV4 : Cut2 := cutG 3488 [(.r14, .var 52)] [] (ret := 3493)
+
+/-- After the first `concat` into the frame's 56; `malloc(24)` returns to 3495. -/
+def gC1 : Cut2 := cutG 3493 [(.r14, .var 52)] [] (ret := 3495)
+
+/-- After `malloc(24)` for the second `[constant(SEP_CONSTRAINT)]`'s buffer; `handle_alloc_error` returns to
+4220. -/
+def gM37 : Cut2 := cutG 3495 [(.r14, .var 52), (.rax, .var 53)] [] (ret := 4220)
+
+/-- The buffer (region 10); `malloc(544)` returns to 3500. -/
+def gB37 : Cut2 := cutG 3497 [(.r14, .var 52), (.rax, .ptr 10 0)] [] [(53, 24)] (ret := 3500)
+
+/-- After `malloc(544)` for the leaf; `handle_alloc_error` returns to 4225. -/
+def gM38 : Cut2 := cutG 3500 [(.r14, .var 52), (.r12, .ptr 10 0), (.rax, .var 49)] [] [(53, 24)] (ret := 4225)
+
+/-- The leaf (region 11). -/
+def gB38 : Cut2 := cutG 3502 [(.r14, .var 52), (.r12, .ptr 10 0), (.rax, .ptr 11 0)] [] [(53, 24), (49, 544)]
+
+/-- `[constant(SEP_CONSTRAINT)]` a record at the frame's 408, `zeros` moved to the frame's 432, the buffer in R12;
+`concat` returns to 3523. -/
+def gV5 : Cut2 := cutG 3518 [(.r14, .var 52), (.r12, .var 53)] [] (ret := 3523)
+
+/-- After the second `concat` into the frame's 24; `Flushes::pair` returns to 3527. -/
+def gC2 : Cut2 := cutG 3523 [(.r14, .var 52), (.r12, .var 53)] [] (ret := 3527)
+
+/-- After `Flushes::pair`: JUMP's `Flushes` done, the four temporaries at the frame's 408, 432, 200 and 224. -/
+def gPr : Cut2 := cutG 3527 [(.r14, .var 52), (.r12, .var 53)] []
 
 end
 
