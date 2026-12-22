@@ -387,8 +387,9 @@ frame's ranges `ws` and bytes of `gone`; it owns none of them but `gone`'s, swap
 hands out (`SwapLive`), and leaves the records `r'` (the instance's `hQ` builds them from `rk`). `B` keeps `A`'s
 first `p` regions, the others born in the blocks the code is filling. `GFacts` at `B`, with the ghosts the call
 keeps. -/
-theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
+    {Qc : RtState → GShape → MachineData → MachineData → Prop}
+    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -397,12 +398,11 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
-    (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {ws : List (Nat × Nat)}
     (hws : ∀ w ∈ ws, w.1 + w.2 ≤ 2064) {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs res [] A B p Sy lim (ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
-    (hcv : (A.dirty ++ lim ++ ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all (coveredP σs (exOf res []) A B p) = true)
+    (hcv : (A.dirty ++ lim ++ ws.map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
+      (coveredP σs (exOf res []) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ ws, q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1) (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
@@ -411,11 +411,12 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm ((padF g ++ (g 22, 624) :: s.blocks r) ++ σ0.live) →
       (∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
-      st1.data.df = false → Pc σ st1.data)
+      st1.data.df = false → Pc σ s st1.data)
     (hQ : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∃ sk gone, GAt rk st1.data.dmem (fr0 m0) sk ∧
       (s.blocks r).Perm (gone ++ sk.blocks rk) ∧
       (∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-        ∀ i < sz, ¬InRegions gone (b + BitVec.ofNat 64 i)) ∧ ∀ σ d2, Qc σ st1.data d2 → ∃ σ' bs G,
+        ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: sk.blocks rk) (b + BitVec.ofNat 64 i)) ∧
+      ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
         RtPost rt Sr σ σ' G st1.data d2 ∧
         (∀ a, G a → (∃ w ∈ ws, InRange (fr0 m0 + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
         (∀ a, G a → ¬InRegions gone a → ¬σ'.own a) ∧ SwapLive σ σ' gone bs ∧
@@ -429,7 +430,7 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpk⟩ := hF
   beta_reduce at hperm hnb
-  obtain ⟨sk, gone, hsk, hsplit, hgb, hQ'⟩ := hQ s hat
+  obtain ⟨sk, gone, hsk, hsplit, hbK, hQ'⟩ := hQ s hat
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -472,7 +473,7 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     obtain ⟨h1, h2⟩ := hWr hw h
     exact ⟨(0, w.1, w.1 + w.2), List.mem_map.mpr ⟨w, hw, rfl⟩, fr0 m0, 2072, hb0, by simp only; omega,
       by simp only; omega⟩
-  refine Eventually.mono (At2.callS hA hm hpc (hspec σ) (hPc σ s hrt hperm hnb hat hrsp1 hk0 hdf) rfl
+  refine Eventually.mono (At2.callS hA hm hpc (hspec σ s) (hPc σ s hrt hperm hnb hat hrsp1 hk0 hdf) rfl
     (σ := σs) (res := res) (resM := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ InRegions gone a)
     (H' := Hp σ0 m0) (P' := fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') hok ?_)
@@ -538,7 +539,7 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
       ∀ i < sz, ¬InRegions gone (b + BitVec.ofNat 64 i) := fun r0 b sz hb i hi hX => by
     have hb' : (A.regions g)[r0]? = some (b, sz) := hb
     by_cases hrb : r0 ∈ A.born
-    · exact hgb r0 hrb b sz hb' i hi hX
+    · exact hgoneK hX (hbK r0 hrb b sz hb' i hi)
     · have hlt := regions_lt (B := A.toCut) hb'
       have := List.all_eq_true.mp hbn r0 (List.mem_range.mpr hlt)
       simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
@@ -548,8 +549,8 @@ theorem g_callG {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
       · exact (hgoneB hX).2 (labG_mine hpre hA hAl hAr h7 h10 hb' i hi)
   obtain ⟨hce, hfr2, hal, hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hk1 hrsp1 hrt
     hpost hliveK hnbK (fun j hj b sz hb i hi => by
-      obtain ⟨x, hx, hxa⟩ := hbl s hat j hj b sz hb i hi
-      exact ⟨x, hLK.mem_iff.mp hx, hxa⟩)
+      obtain ⟨x, hx, hxa⟩ := hbK j hj b sz hb i hi
+      exact ⟨x, List.mem_append_right _ hx, hxa⟩)
     (X := InRegions gone) (fun a h => (hgoneB h).1) hXr
     (fun a h => (hGw a h).imp (hcl a) id) hcv (hg st2.data 17 (by omega)) (hg st2.data 46 (by omega))
   refine ⟨hce, (fun c hc => by cases hc), hfr2, hal, hbd, hcov, ?_, hQg st2.data⟩
@@ -617,11 +618,12 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
     rw [BitVec.ofInt_natCast, Env.base_eq hb0]
-  refine g_callG (rk := r) (r' := r') (ws := [(o, 24)]) hspec hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF
-    hbl (by simpa using ho') hok hcv hrsp
+  refine g_callG (rk := r) (r' := r') (ws := [(o, 24)]) (Pc := fun σ _ => Pc σ) (Qc := fun σ _ => Qc σ)
+    (fun σ _ => hspec σ) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF (by simpa using ho') hok hcv
+    hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], hat, .refl _,
-      (fun _ _ _ _ _ _ _ h => by obtain ⟨_, hx, _⟩ := h; cases hx), fun σ d2 hq => ?_⟩) hQg
+      hbl s hat, fun σ d2 hq => ?_⟩) hQg
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
   refine ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩, ⟨σ.live, .refl _, hNB.2.2⟩,

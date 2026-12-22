@@ -147,6 +147,11 @@ def formW (o leaf : Nat) : List Write := [⟨0, o, 8, .ptr leaf 0⟩, ⟨0, o + 
 longer regions); `<Form as Add>::add` returns to 2973. -/
 def gP : Cut2 := cutG 2969 regs9 jumpW (ret := 2973)
 
+/-! ## `prod(b, v_pc, 0) + prod(b, pc, 1)` and on -/
+
+/-- After `<Form as Add>::add` into the frame's 24; `col(pc, 1)` returns to 2977. -/
+def gA1 : Cut2 := cutG 2973 regs9 jumpW (ret := 2977)
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables
