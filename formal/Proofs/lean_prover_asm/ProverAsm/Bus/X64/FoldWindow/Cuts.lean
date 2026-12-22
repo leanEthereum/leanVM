@@ -267,18 +267,24 @@ def rw : Cut2 where
 The row `v` (region 12, `v[k]` the words `3 k` to `3 k + 2`) folded as `v[c] + (v[c] + v[4 + c]) · r`:
 two products (`c = 0, 1`, then `c = 2, 3`), each two elements of three limbs in the lanes 0 and 2
 of three vectors, by Karatsuba's six carry-less products, then reduced. The cuts hold what the
-reduction needs as ghosts. -/
+reduction needs as ghosts; the row's first twelve words, which stay in YMM0, YMM2 and YMM1, are the
+ghosts 115 to 126, and the challenge's limbs 127 to 129, which the edge from `rw` sets to their loads. -/
+
+/-- The row's word `o`: ghost `115 + o`. -/
+def rowG (o : Nat) : Sym := .var (115 + o)
 
 /-- The vector register `r` holding the row's words `o` to `o + 3`. -/
-def vrow (r : RegMm) (o : Nat) : RegMm × List Sym := (r, (List.range 4).map fun j => .load 12 (8 * (o + j)) 8)
+def vrow (r : RegMm) (o : Nat) : RegMm × List Sym := (r, (List.range 4).map fun j => rowG (o + j))
+
+/-- The challenge's limb `m`: ghost `127 + m`. -/
+def chalG (m : Nat) : Sym := .var (127 + m)
 
 /-- The challenge's limb `m` in the lanes 0 and 2. -/
-def chalL (m : Nat) : List Sym := [.load 11 (8 * m) 8, .lit 0, .load 11 (8 * m) 8, .lit 0]
+def chalL (m : Nat) : List Sym := [chalG m, .lit 0, chalG m, .lit 0]
 
 /-- The challenge's limbs `a` and `b` summed, in the lanes 0 and 2. -/
 def chalX (a b : Nat) : List Sym :=
-  [.bin .xor .W64 (.load 11 (8 * a) 8) (.load 11 (8 * b) 8), .lit 0,
-    .bin .xor .W64 (.load 11 (8 * a) 8) (.load 11 (8 * b) 8), .lit 0]
+  [.bin .xor .W64 (chalG a) (chalG b), .lit 0, .bin .xor .W64 (chalG a) (chalG b), .lit 0]
 
 /-- The registers while the row is folded: R8 the challenge. -/
 def rowRegs : List (Reg64 × Sym) :=
