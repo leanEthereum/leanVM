@@ -1474,6 +1474,15 @@ def shiftLanes (left : Bool) (n : Width) (k c : Nat) (a : List Sym) : Option (Li
     else mkLanes k fun _ => .lit 0)
   | _ => none
 
+/-- The dword `k` of a vector of the literal lanes `ms`, taken modulo `2 * n` (`VPERMD`'s index). -/
+def permIdx (ms : List Nat) (n k : Nat) : Nat := (ms.getD (k / 2) 0 / 2 ^ (32 * (k % 2)) % 2 ^ 32) % (2 * n)
+
+/-- The lanes of `VPERMD` of the `k` lanes of the data `lb` by the index lanes `la`, if each is a literal:
+dword `i` is the dword of `lb` that the index's dword `i` picks (modulo the number of dwords). -/
+def permdLanes (k : Nat) (la lb : List Sym) : Option (List Sym) := do
+  let ms ← litLanes (mkLanes k (vlaneAt la))
+  some (ofDwords k fun i => dword lb (permIdx ms k i))
+
 /-- The lanes of `VSHUFPS` (`BitVec.shufflePairs .W32`) of the lanes `a` and `b`: in each 128-bit block,
 the low two dwords from `a` and the high two from `b`, each picked by two bits of `imm`. -/
 def shufpsLanes (k : Nat) (imm : BitVec 8) (a b : List Sym) : List Sym :=
@@ -1579,6 +1588,26 @@ def pextrd (dst : Dst .W32) (src : AvxReg .W128) (imm : ConstExpr) (S : SState) 
   let k ← imm8 imm
   let S' ← S.writeDst dst (dword ls (k.toNat % 4))
   fall S'
+
+/-- `VPSRAD dst, src, imm`: each dword arithmetically shifted right by the immediate, from 31 on by 31. -/
+def vsrad (dst : AvxDst w) (src : AvxRegOrMem w) (count : AvxShiftCount) (S : SState) :
+    Option (SState × Exit) := do
+  let c ← countImm count
+  let a ← S.readV src
+  let S' ← S.writeV dst (map32 (vlanes w) (fun x => mkBin .sar .W32 x (.lit (min c 31))) a)
+  fall S'
+
+/-- `VPMOVSXDQ dst, src` from a vector register of at most four dwords: each dword sign-extended to a
+qword. -/
+def pmovsxdq {sw : AvxWidth} (dst : AvxReg w) (src : AvxRegOrMem sw) (S : SState) :
+    Option (SState × Exit) :=
+  match src with
+  | .avx r => do
+    if vlanes w ≤ 4 then
+      let ls ← S.vreg r.base
+      fall (S.setVReg dst.base (mkLanes (vlanes w) fun j => mkUn (.sext .W32) .W64 (dword ls j)))
+    else none
+  | .mem _ => none
 
 /-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
 def movq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
@@ -1843,6 +1872,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
   | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
+  | w, .vpermd dst src1 src2, S => VStep.vex2 (permdLanes (vlanes w)) dst src1 src2 S
+  | _, .vpsra .W32 dst src count, S => VStep.vsrad dst src count S
+  | _, .vpmovsx .W32 .W64 dst src, S => VStep.pmovsxdq dst src S
   | w, .vpmull n dst src1 src2, S => VStep.vex2 (mulLanes n (vlanes w)) dst src1 src2 S
   | w, .vpmaxu .W32 dst src1 src2, S =>
     VStep.vex2 (fun a b => some (zip32 (vlanes w) maxuDword a b)) dst src1 src2 S
