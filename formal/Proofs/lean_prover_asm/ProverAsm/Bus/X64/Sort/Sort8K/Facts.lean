@@ -10,7 +10,7 @@ public import Elf.X64.Sym.Cfg.Rt
 
 `sort8_stable` (`Sort8Spec`) writes its frame (the 40 bytes below the return address), the scratch at RDX and `dst`
 at RSI; `v`'s 128 bytes at RDI it only reads. `entry_at`: the entry cut, its regions the frame, `v`, `dst`, the
-scratch. No memory is outer (`NoOut`) and no heap memory is dirty (`NoH`).
+scratch. No memory is outer (`NoOut`); besides the frame, the function writes `dst` and the scratch (`Wr`).
 
 The elements: `At` reads an element's 16 bytes only (`Local`), which are data memory (`ElemMapped`).
 -/
@@ -30,8 +30,9 @@ set_option Elab.async false
 /-- No outer memory. -/
 abbrev NoOut : BitVec 64 → Prop := fun _ => False
 
-/-- No heap memory is dirty. -/
-abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
+/-- The memory the function writes besides its frame: `dst`'s and the scratch's 128 bytes. -/
+def Wr (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
+  fun _ a => InRange (reg m0 .rsi) 128 a ∨ InRange (reg m0 .rdx) 128 a
 
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 40 []
@@ -132,7 +133,7 @@ theorem entry_wf (hmap : ElemMapped At 16) (hpre : Sort8Pre rt S σ At 16 xs m0)
 
 /-- **At the entry.** -/
 theorem entry_at (hmap : ElemMapped At 16) (hpre : Sort8Pre rt S σ At 16 xs m0) (hS : 40 ≤ S) :
-    At2 k m0 40 NoOut NoH entry (PE rt σ) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
+    At2 k m0 40 NoOut (Wr m0) entry (PE rt σ) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
   At2.entry2 (fsz := 40) (rest := [(5, 128), (4, 128), (3, 128)]) (labs := []) (lw := []) (ret := 0) (ro := [1])
     (entry_wf hmap hpre hS) (fun w hw => by cases hw) (fun _ _ _ _ _ _ h => h)
     ⟨hpre.2.2.2.2.2.2, hpre.1.2.1⟩
