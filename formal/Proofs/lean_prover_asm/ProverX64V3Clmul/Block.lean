@@ -18,7 +18,7 @@ sites are (`ProverAsm.FieldLanes64.Tactic`), where the symbolic executor does no
 (`vpshufb` by a mask that is not a literal, `vpextrq`).
 -/
 
-namespace ProverX64V3Clmul.Mle
+namespace ProverX64V3Clmul
 
 open NativeRustcX64
 
@@ -68,6 +68,23 @@ theorem block_eventually :
     · simp only [stripSized, stripWith_of_ok (K := dfKeep) hdf.1]
       exact h
 
+/-- The address after `m` directives placed at `K`, their sizes summed from `K`'s address. -/
+theorem foldl_sizes :
+    ∀ {ds : List Directive} {K m : Nat}, ds.IsInfixAt Host.prog K → ds.length = m →
+      (List.ofFn fun j : Fin m ↦ Host.layout.size (K + j)).foldl (fun p q ↦ p + Int64.ofNat q)
+        (Host.addrOf K) = Host.addrOf (K + m)
+  | [], K, m, _, hl => by
+    subst hl
+    simp
+  | d :: ds, K, m, hk, hl => by
+    obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨ds.length, by simpa using hl.symm⟩
+    rw [List.ofFn_succ, List.foldl_cons]
+    simp only [Fin.val_zero, Nat.add_zero, Fin.val_succ]
+    rw [← Host.addrOf_succ hk.cons.1]
+    have h := foldl_sizes (m := m) hk.cons.2 (by simpa using hl)
+    simp only [Nat.add_assoc, Nat.add_comm 1] at h ⊢
+    exact h
+
 end
 
-end ProverX64V3Clmul.Mle
+end ProverX64V3Clmul
