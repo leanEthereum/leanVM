@@ -40,7 +40,7 @@ theorem stops1_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some 
   decide +kernel
 
 /-- **`n = 0` to `cZ`**: the dangling buffer `8` (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyB`. -/
-theorem w0_z_ok : edgeOk2 ((22, .lit 8) :: σ0) c0 cZ 4 w0.S1 dirtyB = true ∧
+theorem w0_z_ok : edgeOk2 ((22, .lit 8) :: σ0) c0 cZ 9 w0.S1 dirtyB = true ∧
     dirtyB.all (covered ((22, .lit 8) :: σ0) [] c0 cZ) = true := by
   decide +kernel
 
@@ -49,12 +49,12 @@ theorem w0_malloc_regs : w0.S2.reg .rdi = some (.bin .mul .W64 nS (.lit 8)) ∧ 
   decide +kernel
 
 /-- **`malloc`'s call to `cM`**: RAX the block (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyB`. -/
-theorem w0_malloc_ok : callOk2 σ0 [(.rax, 22)] [] c0 cM 4 w0.S2 dirtyB [] [] = true ∧
+theorem w0_malloc_ok : callOk2 σ0 [(.rax, 22)] [] c0 cM 9 w0.S2 dirtyB [] [] = true ∧
     dirtyB.all (covered σ0 [22] c0 cM) = true := by
   decide +kernel
 
 /-- **A block to `cZ`**: no write. -/
-theorem wM_z_ok : edgeOk2 [] cM cZ 4 wM.S1 [] = true ∧ cM.dirty.all (covered [] [] cM cZ) = true := by
+theorem wM_z_ok : edgeOk2 [] cM cZ 9 wM.S1 [] = true ∧ cM.dirty.all (covered [] [] cM cZ) = true := by
   decide +kernel
 
 /-- `__tls_get_addr`'s call leaf of `wZ`: its argument `IN_TASK`'s `tls_index` (RDI), RSP the callees' return
@@ -64,7 +64,7 @@ theorem wZ_tls_regs : wZ.S0.reg .rdi = some (.label inTaskTlsIndex) ∧ wZ.S0.re
 
 /-- **`__tls_get_addr`'s call to `cT`**: RAX the thread's block of thread-local storage (ghost 23); the walk's
 writes in `dirtyB`. -/
-theorem wZ_tls_ok : callOk2 [] [(.rax, 23)] [] cZ cT 4 wZ.S0 dirtyB [] [] = true ∧
+theorem wZ_tls_ok : callOk2 [] [(.rax, 23)] [] cZ cT 9 wZ.S0 dirtyB [] [] = true ∧
     (cZ.dirty ++ dirtyB).all (covered [] [23] cZ cT) = true := by
   decide +kernel
 

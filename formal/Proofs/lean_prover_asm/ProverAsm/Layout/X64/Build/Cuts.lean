@@ -40,10 +40,13 @@ at the start, so the frame's slots that the code moves with an aligned move are 
 
 S1's cuts: `c0` the start (118); `cM` after `malloc` (187); `cZ` the buffer's join (`.LBB325_26`, 193); `cT`
 after `__tls_get_addr` (209), where D1 begins. S1's regions: 1 the execution's 296 bytes (ghost 18, the frame word
-`192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20). Ghosts from 21: the
+`192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20); 4 `IN_TASK`'s byte (ghost
+56, `tb + dtpoff`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
+70). Ghosts from 21: the
 program's length (21, the frame word `112(%rsp)`, `proveBuildLoc.liveIn`), the buffer (22, `malloc`'s block or the
 dangling `8`), `__tls_get_addr`'s result (23), the memory's length (24, the execution's word `24`), `cycles` (25, its
-word `280`), `g_powers`' length `n` (26), the `Blocks`' three words (27 to 29), the `Layout`'s 26 words (30 to 55).
+word `280`), `g_powers`' length `n` (26), the `Blocks`' three words (27 to 29), the `Layout`'s 26 words (30 to 55);
+D1's from 57.
 A cut's template holds no load (`tsub` rewrites none), so a word S1 loads and later code reads is a ghost, its value
 over `c0`'s environment given by the edge (`σ0`).
 -/
@@ -138,15 +141,25 @@ def dirtyB : List (Nat × Nat × Nat) := [(0, 0, 480), (0, 488, 2896)]
 
 /-! ## S1 -/
 
-/-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot. -/
-def rs1 : List (Nat × Nat) := [(17, 2896), (18, 296), (19, 24), (20, 8)]
+/-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot, `IN_TASK`'s byte, the GOT
+slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`). -/
+def rs1 : List (Nat × Nat) :=
+  [(17, 2896), (18, 296), (19, 24), (20, 8), (56, 1), (57, 8), (58, 8), (59, 8), (70, 8)]
 
 /-- S1's label regions. -/
-def labs1 : List (Label × Nat) := [(gotLabel "malloc", 3)]
+def labs1 : List (Label × Nat) :=
+  [(gotLabel "malloc", 3), (gotLabel "free", 5), (gotLabel "syscall", 6), (gotLabel "memset", 7),
+    (gotLabel "memcpy", 8)]
 
-/-- The words every cut of S1 knows: `malloc`'s GOT slot, the execution (`192(%rsp)`), the program's length
+/-- The GOT slots the fragment reads past S1, regions 5 to 8 of every cut (a label region is inherited, never
+born): `free`, `syscall` (the wake loops), `memset` (D2), `memcpy`. -/
+def gotS1 : List Label := ["free", "syscall", "memset", "memcpy"]
+
+/-- The words every cut of S1 knows: the GOT slots, the execution (`192(%rsp)`), the program's length
 (`112(%rsp)`). -/
-def inW : List Write := [⟨3, 0, 8, .label "malloc"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩]
+def inW : List Write :=
+  [⟨3, 0, 8, .label "malloc"⟩, ⟨5, 0, 8, .label "free"⟩, ⟨6, 0, 8, .label "syscall"⟩, ⟨7, 0, 8, .label "memset"⟩,
+    ⟨8, 0, 8, .label "memcpy"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩]
 
 /-- **The start**: RSP 8 into the frame, RBX the steps' `Blocks`, RBP `log2` of the program's length, R12 the
 program, R13 `log_inv_rate`, R14 the result, R15 the start's; `malloc` returns to 187. -/
@@ -158,7 +171,7 @@ def c0 : Cut2 where
   words := inW
   bounds := frameAligned
   labels := labs1
-  ro := [1, 2, 3]
+  ro := [1, 2, 3, 5, 6, 7, 8]
   ret := 187
 
 /-- The larger of the program's length and `mem_used` (the execution's word `288`), `cmova`'s. -/
@@ -208,7 +221,7 @@ def cM : Cut2 where
   bounds := frameAligned
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := [1, 2, 3, 5, 6, 7, 8]
 
 /-- **The buffer's join** (`.LBB325_26`, 193): R13 the buffer (ghost 22); `__tls_get_addr` returns to 209. -/
 def cZ : Cut2 where
@@ -219,7 +232,7 @@ def cZ : Cut2 where
   bounds := frameAligned
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := [1, 2, 3, 5, 6, 7, 8]
   ret := 209
 
 /-- The words of `g_powers`' job before `__tls_get_addr`: the closure's (zero-sized) environment `191(%rsp)` at
@@ -233,17 +246,22 @@ def wJ : List Write :=
 def inTaskTlsIndex : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
 
+/-- `IN_TASK`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
+def inTaskDtpoff : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
 /-- **After `__tls_get_addr`** (209), where `g_powers`' dispatch (D1) begins: RAX the thread's block of
-thread-local storage (ghost 23), R13 the buffer. -/
+thread-local storage (ghost 23), `IN_TASK` (region 4) at its `@DTPOFF`, R13 the buffer. -/
 def cT : Cut2 where
   i := 209
   rs := rs1
   regs := saved1 ++ [(.rax, .var 23), (.r13, .var 22)]
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
+  aliases := [(.bin .add .W64 (.var 23) (.label inTaskDtpoff), 4, 0)]
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := [1, 2, 3, 5, 6, 7, 8]
 
 /-- S1's cuts' directives. -/
 def cuts1 : List Nat := [187, 193, 209] ++ stopSites
