@@ -1,0 +1,18 @@
+[package]
+name = "leanvm-prover-pin"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A member of the workspace `../build.sh` stages: the repository's, with this crate its one member, where `../crates` is
+# the repository's.
+[lib]
+name = "leanvm_prover_pin"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+isa = { path = "../crates/isa" }
+lean_vm_core = { package = "lean_vm_core_x86v3clmul", path = "../crates/tiers/x86v3clmul/lean_vm_core" }
+primitives = { package = "primitives_x86v3clmul", path = "../crates/tiers/x86v3clmul/primitives" }
+verifier = { path = "../crates/verifier" }

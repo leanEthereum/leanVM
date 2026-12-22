@@ -130,7 +130,8 @@ case ${1:-} in
         status=1
       fi
       if [ -d "$here/asm" ]; then
-        if ! diff -r -x '*.aligns' "$here/asm" "$tree.artifacts/asm"; then
+        # `transcript-*` is `build-transcript.sh`'s.
+        if ! diff -r -x '*.aligns' -x 'transcript-*' "$here/asm" "$tree.artifacts/asm"; then
           echo "$tree/asm: DIFFERS from committed assembly" >&2
           status=1
         fi
