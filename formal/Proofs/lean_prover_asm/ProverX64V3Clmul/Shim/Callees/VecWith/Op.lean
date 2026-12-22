@@ -39,9 +39,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {m0 : Mach
 /-- **After `finish_grow`**: the `Vec` of capacity `n` and the new block, or `ALLOC_FAILED`. -/
 theorem post_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : VwPre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0) NoH post (PostP 48 rt σ0 S m0) g st) :
+    (hA : At2 k m0 48 (Out σ0 S m0 []) NoH post (PostP 48 rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done 48 rt S σ0 m0) st := by
-  have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
+  have hreg : (post.envAt k g st.data).regions = frameRs 24 m0 := post_regions hA
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hn0, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA wPost ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -52,35 +52,35 @@ theorem post_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : VwPre rt S σ0 m0
     rcases hcase with h1 | ⟨-, hq, hal, hb, hH, hlv⟩
     · rw [h1] at hc1
       exact absurd hc1 (by decide)
-    obtain ⟨h1, h2, hdf', hrt', hpost⟩ := exit_rt hpre hS hA hreg hm hpc (lim := [(1, 0, 24)])
+    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc (lim := [(1, 0, 24)])
       (by decide +kernel) (by decide +kernel) hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .var 4) hb1 (by decide) (by decide +kernel)
     have hw8 := word_at hm (r := 1) (off := 8) (v := .var 21) hb1 (by decide) (by decide +kernel)
     have hw16 := word_at hm (r := 1) (off := 16) (v := .lit 0) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
     have hg4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
-    refine .done _ ⟨h1, h2, hdf', σ1, hpost, fun a ha ↦ hrt'.2.2.2 a ha, .inr ⟨hw0.trans hg4, hw16,
+    refine .done _ ⟨h1, h2, hdf', σ1, (ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost fun _ h ↦ h.elim id fun ⟨_, hr, _⟩ ↦ by cases hr), (fun a ha ↦ (hrt'.2.2.2 a ha).imp_right fun h ↦ h.elim id fun ⟨_, hr, _⟩ ↦ by cases hr), .inr ⟨hw0.trans hg4, hw16,
       .inr ⟨fun h ↦ hn0 (BitVec.eq_of_toNat_eq h), ?_⟩⟩⟩
     show word st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 8) ≠ 0 ∧ _
     rw [hw8]
     exact ⟨hq, hal, hb, handed_kept hH (hm.kept_ro hA.wf), hlv⟩
   · -- `finish_grow` failed: `ALLOC_FAILED`.
-    obtain ⟨h1, h2, hdf', hrt', hpost⟩ := exit_rt hpre hS hA hreg hm hpc (lim := [(1, 0, 24)])
+    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS hA hreg hm hpc (lim := [(1, 0, 24)])
       (by decide +kernel) (by decide +kernel) hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 18446744073709551615) hb1 (by decide)
       (by decide +kernel)
     rw [BitVec.add_zero] at hw0
-    exact .done _ ⟨h1, h2, hdf', σ1, hpost, fun a ha ↦ hrt'.2.2.2 a ha,
+    exact .done _ ⟨h1, h2, hdf', σ1, (ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost fun _ h ↦ h.elim id fun ⟨_, hr, _⟩ ↦ by cases hr), (fun a ha ↦ (hrt'.2.2.2 a ha).imp_right fun h ↦ h.elim id fun ⟨_, hr, _⟩ ↦ by cases hr),
       .inl ⟨hw0, bytes4 hm (off := 8) hb1 (by decide) (by decide +kernel)⟩⟩
 
 /-- **The entry's walk**: `n = 0` returns the empty `Vec`; else the call of `finish_grow`. -/
 theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : Sf + 48 ≤ S)
     (hpre : VwPre rt S σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done 48 rt S σ0 m0 st' ∨
-      ∃ g', At2 k m0 48 (Out σ0 S m0) NoH post (PostP 48 rt σ0 S m0) g' st') ⟨m0, Host.addrOf k⟩ := by
+      ∃ g', At2 k m0 48 (Out σ0 S m0 []) NoH post (PostP 48 rt σ0 S m0) g' st') ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS48
-  have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
+  have hA := entry_at 26 (k := k) hpre (oldOk_nil _ _ _) hS48
+  have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs 24 m0 := entry_regions 24 26 m0
   have hb0 : (entry.envAt k (g0 m0) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by
     rw [hreg]; rfl
   have hb1 : (entry.envAt k (g0 m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
@@ -111,8 +111,8 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : S
     have hrsi : reg st1.data .rsi = 0 := hm.regs .rsi (.lit 0) rfl
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
-    have hW1 : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 48)] a → Ent σ0 S m0 a :=
-      fun a h => inLim_ent hpre hS48 hreg (by decide) h
+    have hW1 : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 48)] a → Ent σ0 S m0 [] a :=
+      fun a h => inLim_ent hpre (oldOk_nil _ _ _) hS48 hreg (by decide) h
     have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
       hso1 a fun h => (hW1 a h).2 (.inl ha)
     have hgs := ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.2.1.2.2.2.2.1 hso1
@@ -178,7 +178,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : S
       · exact .inl (.inl h)
       · exact .inl (scratch_out hpre hS hrsp h)
       · exact .inr (unm_of_kept hk1 h)
-    · have he := (regions_ent hpre hS48 hreg hr).2 i hi
+    · have he := (regions_ent hpre (oldOk_nil _ _ _) hS48 hreg hr).2 i hi
       rcases h with h | h | h
       · exact he.2 (.inl h)
       · exact he.2 (scratch_out hpre hS hrsp h)
@@ -191,10 +191,10 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : S
       have he16 : (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofNat 64 16 =
           reg st1.data .rdi + 8#64 := by
         rw [hbase0, hrdi]; bv_omega
-      have hrt : RtAt rt σ0 m0 σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2, fun a ha ↦ by
+      have hrt : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2, fun a ha ↦ by
         rcases hown a ha with h | h | ⟨r, hr, -⟩
         · exact .inl h
-        · exact .inr (unm_of_kept hk1 h)
+        · exact .inr (.inl (unm_of_kept hk1 h))
         · rw [hold] at hr; cases hr⟩
       have hg20 : gC [] [] [(0, 8, 20), (0, 16, 21)] (entry.envAt k (g0 m0) m0) st2.data 20 =
           word st2.data.dmem (reg st1.data .rdi) := by
@@ -212,7 +212,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : S
           unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx]
         rw [hnb] at hb hH hlv
         rw [hold, List.foldl_nil] at hlv
-        exact .inr ⟨h0, hq, hal, hb, handed_up hpre (G := ProverAsm.Statement.TranscriptTier.InRegions (old 48 st1.data))
+        exact .inr ⟨h0, hq, hal, hb, handed_up hpre (oldOk_nil _ _ _) (G' := fun _ ↦ False) (hG' := fun _ h ↦ h.elim) (G := ProverAsm.Statement.TranscriptTier.InRegions (old 48 st1.data))
           (fun a ⟨r, hr, _⟩ ↦ by rw [hold] at hr; cases hr) hk1 hH, hlv⟩
   · -- `n = 0`: the empty `Vec`.
     have hz : (SBool.not (ProverAsm.Runtime.X64.FinishGrow.cZero (.var 4))).eval
@@ -221,14 +221,14 @@ theorem entry_step (hp : Placed code k) (hfg : FgSpec pinFgSym rt Sf 48) (hS : S
     have hn : reg m0 .rsi = 0 := by
       have := ProverAsm.Runtime.X64.FinishGrow.cZero_spec hz
       rw [← hg4]; exact of_decide_eq_true this.symm
-    obtain ⟨h1, h2, hdf', hrt', hpost⟩ := exit_rt hpre hS48 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit_rt hpre (oldOk_nil _ _ _) hS48 hA hreg hm hpc
       (lim := [(0, 0, 48), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p
       (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
     have hw8 := word_at hm (r := 1) (off := 8) (v := .lit 8) hb1 (by decide) (by decide +kernel)
     have hw16 := word_at hm (r := 1) (off := 16) (v := .lit 0) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
-    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h ↦ .inl h, .inr ⟨hw0.trans hn.symm, hw16,
+    exact .done _ (.inl ⟨h1, h2, hdf', σ0, (ProverAsm.Runtime.X64.FinishGrow.rtpost_mono hpost fun _ h ↦ h.elim id fun ⟨_, hr, _⟩ ↦ by cases hr), fun a h ↦ .inl h, .inr ⟨hw0.trans hn.symm, hw16,
       .inl ⟨by rw [hn]; rfl, hw8, rfl⟩⟩⟩)
 
 /-- **`vec_with::<isa::Op>` meets its contract**, given the pin's `finish_grow`'s, whose stack is `48`
