@@ -77,15 +77,17 @@ structure Job where
   entry : Int64
 
 /-- The trampoline's precondition on a claim: RDI is the job's environment, RSI and RDX the range,
-the stack has `S` bytes, which with the return address are apart from the job's bytes `J`, the
-running thread's `WORKER_ID` (its thread-local word at `cell`) holds the claim's worker, memory
-meets the job's invariant `Inv` and the claim's readiness `Ready c`, and the direction flag is
-clear (the System V ABI). -/
+the stack has `S` bytes, which with the return address are apart from the job's bytes `J`, RSP is
+`8` modulo `16` (the System V ABI's alignment at a function's entry, which a trampoline spilling a
+vector register to an aligned slot of its frame needs), the running thread's `WORKER_ID` (its
+thread-local word at `cell`) holds the claim's worker, memory meets the job's invariant `Inv` and
+the claim's readiness `Ready c`, and the direction flag is clear (the System V ABI). -/
 def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (c : Claim) (m : MachineData) :
     Prop :=
   reg m .rdi = job.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧
-    StackOk m S ∧ (∀ p, scratchRet m S p → ¬ J p) ∧ WordAt m.dmem cell 8 c.worker ∧
+    StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ p, scratchRet m S p → ¬ J p) ∧
+    WordAt m.dmem cell 8 c.worker ∧
     Inv m.dmem ∧ Ready c m.dmem ∧ m.df = false
 
 /-- The trampoline's postcondition on a claim: memory is the claim's effect `eff c` up to `Same`, but
@@ -239,7 +241,9 @@ def AllReady (T : Nat) (job : Job) (c : Nat) (Ready : Claim → DataMem → Prop
     Prop :=
   ∀ k, ClaimOf T job.tasks k → c ≤ k.start → Ready k d
 
-/-- `drain(pool)`'s precondition (RDI): the stack has `S + drainFrame` bytes, `num_threads()` is
+/-- `drain(pool)`'s precondition (RDI): the stack has `S + drainFrame` bytes, RSP is `8` modulo
+`16` (the System V ABI's alignment at a function's entry, which `drain` passes on to the
+trampoline it jumps to), `num_threads()` is
 `T`, the `Pool` at RDI does not wrap around, its counter holds `c`, the job is published, the
 running thread's `WORKER_ID` (at `cell`) holds `w0`, one of the `T` workers (the dispatcher is
 worker `0`, and a joined worker that drains has its own index), and the direction flag is clear
@@ -247,7 +251,7 @@ worker `0`, and a joined worker that drains has its own index), and the directio
 def DrainPre [Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
     Prop :=
   let p := reg m .rdi
-  StackOk m (S + drainFrame) ∧ TopologyAt T m.dmem ∧ NoWrap p poolBytes ∧
+  StackOk m (S + drainFrame) ∧ (rspOf m).toNat % 16 = 8 ∧ TopologyAt T m.dmem ∧ NoWrap p poolBytes ∧
     WordAt m.dmem (p + BitVec.ofNat 64 poolCounter) 8 c ∧ JobAt p job m.dmem ∧
     WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ m.df = false
 
