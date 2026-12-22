@@ -66,7 +66,7 @@ theorem merkleCap_leafSpec :
   decide +kernel
 
 theorem iz_leafSpec : LeafSpecOk fn_idx% «is_zero» [] := by
-  have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := coreProgram_find?_at (j := idx% «is_zero») rfl
+  have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := find% «is_zero»
   exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in

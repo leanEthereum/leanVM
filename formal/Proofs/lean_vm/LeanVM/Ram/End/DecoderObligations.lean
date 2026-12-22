@@ -28,7 +28,7 @@ theorem layer_obligation_proved : ∀ input (t : Execution guestProgram), ValidE
   | zero => exact hn.elim
   | succ n =>
     obtain ⟨fn, hf, hs⟩ := hn
-    rw [coreProgram_find?_at (j := idx% «sp_layer») rfl, Option.some.injEq] at hf
+    rw [find% «sp_layer», Option.some.injEq] at hf
     subst hf
     exact (B1.Sig.sp_layer_sem_iff args rets).mp hs
 

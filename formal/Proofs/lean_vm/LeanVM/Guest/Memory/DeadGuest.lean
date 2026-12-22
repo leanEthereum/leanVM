@@ -37,10 +37,10 @@ theorem fn_eq_find {fn g : Fn} {n : FnId} (hfn : fn ∈ coreProgram) (hid : fn.i
 theorem deadOk_guest : ProgDeadOk coreProgram deadList := by
   intro fn hfn
   by_cases h2 : fn.id = fn_idx% «main_loop3»
-  · rw [h2, fn_eq_find hfn h2 (coreProgram_find?_at (j := idx% «main_loop3») rfl)]
+  · rw [h2, fn_eq_find hfn h2 find% «main_loop3»]
     exact deadFn_loop2
   by_cases h3 : fn.id = fn_idx% «main_loop4»
-  · rw [h3, fn_eq_find hfn h3 (coreProgram_find?_at (j := idx% «main_loop4») rfl)]
+  · rw [h3, fn_eq_find hfn h3 find% «main_loop4»]
     exact deadFn_loop3
   have : deadList fn.id = [] := by simp [deadList, h2, h3]
   rw [this]
