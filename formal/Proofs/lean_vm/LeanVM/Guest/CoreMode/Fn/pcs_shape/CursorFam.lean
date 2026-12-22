@@ -48,9 +48,9 @@ variable {r : Ref}
 
 /-- **A cursor value's offset at a row**, in the verifier's numbers. -/
 theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l < levelCount n) :
-    curField n l 0 = cursorAt n l ∧
-    curField n l 1 = cursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l ∧
-    curField n l 2 = cursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l +
+    curField n l 0 = streamCursorAt n l ∧
+    curField n l 1 = streamCursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l ∧
+    curField n l 2 = streamCursorAt n l + (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l +
       (2 ^ residualVars n + 1) := by
   obtain ⟨-, -, -, -, -, hg, -⟩ := field_level h16 h32 hl
   obtain ⟨-, -, -, -, -, -, -, -, hy⟩ := field_size h16 h32 l

@@ -74,17 +74,17 @@ def CursorQ (r : Ref) (J : Inst) : Prop :=
     ∃ n l M, 1 ≤ l ∧ LoopAt r.img.read σ n l ∧ ChainAt r.img.read (σ (.n 2)) M n ∧ Link1 r J.hdr.2 M) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids →
     ∃ n M, LevelAt r.img.read (σ (.n (param% pcs_level "ls"))) n 0 ∧
-      LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor (M * gen ^ cursorAt n 0) ∧
+      LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor (M * gen ^ streamCursorAt n 0) ∧
       Link1 r J.hdr.2 M) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids →
     ∃ n l M, 0 < l ∧ l + 1 < levelCount n ∧ LevelAt r.img.read (σ (.n (param% pcs_level "ls"))) n l ∧
-      LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor (M * gen ^ cursorAt n l) ∧
+      LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor (M * gen ^ streamCursorAt n l) ∧
       Link2 r J.hdr.2 M) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_final» σ bufs kids →
     ∃ n M, LevelAt r.img.read (σ (.n (param% pcs_final "ls"))) n (levelCount n - 1) ∧
       σ (.n (param% pcs_final "yrsel")) = gen ^ (residualVars n - 1) ∧
       LoadHolds r.img.read (σ (.n (param% pcs_final "lv"))) lvCursor
-        (M * gen ^ cursorAt n (levelCount n - 1)) ∧
+        (M * gen ^ streamCursorAt n (levelCount n - 1)) ∧
       Link1 r J.hdr.2 M)
 
 end
