@@ -1101,13 +1101,16 @@ def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
   | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds)
   | none => false
 
-/-- Lane `j` of a masked load of qwords at `a` with the mask lanes `ms` (`MachineData.loadMasked`): a
-load where the mask lane's top bit is set, zero where it is clear; the mask lane must be a literal,
-and memory of a clear lane is not read. -/
+/-- Lane `j` of a masked load of qwords at `a` with the mask lanes `ms` (`MachineData.loadMasked`),
+which reads only the lanes whose mask's top bit is set. A literal mask lane gives a load where the
+bit is set and zero, with no read, where it is clear. Any other mask lane gives the conditional of
+its top bit between the lane's load, which must be known, and zero. -/
 def maskLane (S : SState) (a : Sym) (ms : List Sym) (j : Nat) : Option Sym :=
   match (vlaneAt ms j).asLit with
-  | none => none
   | some x => if (BitVec.ofNat 64 x).msb then S.loadAt (mkAdd64 a (.lit (8 * j))) 8 else some (.lit 0)
+  | none => do
+    let v ← S.loadAt (mkAdd64 a (.lit (8 * j))) 8
+    some (mkIte (mkMsb .W64 (vlaneAt ms j)) v (.lit 0))
 
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
 register, all it holds, of which the instruction reads the low `w`. With `ca`, a memory operand
