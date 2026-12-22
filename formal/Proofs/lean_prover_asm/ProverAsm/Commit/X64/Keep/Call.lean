@@ -161,7 +161,7 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
     List.mem_append_left _ (List.mem_map_of_mem (hts t ht))
   refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩, hal⟩
-  · rw [rodata_same h hS8 hf hr hmap hi]
+  · rw [rodata_same h hS8 hf hr hi]
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
