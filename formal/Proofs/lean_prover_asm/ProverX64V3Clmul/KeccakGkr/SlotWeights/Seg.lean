@@ -66,7 +66,8 @@ def PI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 �
   LoopF rt S σ D m0 sh c g d ∧ SegI sh c wp first count g ∧
     Outs sh c first (segOf g) (jOf g) g d.dmem
 
-/-- **Past the bound checks** (`cC`): `j` below the weights' length, the entry below the output's. -/
+/-- **Past the bound checks** (`cC`): `j` below the weights' length, the entry below the
+output's. -/
 def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -389,8 +390,8 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC (PO rt S σ D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC (PI rt S σ D m0 sh c wp first count) g' st' ∧
-        (g' 28).toNat = (g 28).toNat + 1) st := by
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
+        (PI rt S σ D m0 sh c wp first count) g' st' ∧ (g' 28).toNat = (g 28).toNat + 1) st := by
   have hvars : (oC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, hseg, hsn, hO⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -412,7 +413,8 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hm.sameOutside_within hA.wf (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wO.1)).mono
       fun a h ↦ lim0_fr (A := oC) rfl hA.fixed hT' h
   have hk := hm.kept_ro hA.wf
-  have hkeep : ∀ j, j < 28 ∨ (28 < j ∧ j < 33) ∨ 37 < j → gOf σI0 (oC.envAt k g st.data) j = g j := fun j hj ↦
+  have hkeep : ∀ j, j < 28 ∨ (28 < j ∧ j < 33) ∨ 37 < j →
+      gOf σI0 (oC.envAt k g st.data) j = g j := fun j hj ↦
     gOf_keep fun q hq he ↦ by
       simp only [σI0, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only at he <;> omega
@@ -476,7 +478,8 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC (PI rt S σ D m0 sh c wp first count) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC (PC rt S σ D m0 sh c wp first count) g st') st := by
+      At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC (PC rt S σ D m0 sh c wp first count) g st')
+      st := by
   have hvars : (iC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, hI, hO⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -587,7 +590,8 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · show Apart _ _ (g 5) 24
         rw [show g 5 = reg m0 .rdi from hA.fixed.regs .rdi]
         have := out_weights_apart hpre (by omega)
-        have hsub := Apart.sub this hpre.out.2.1 hpre.weightsA.2.1 (o1 := 0) (n1 := 24) (o2 := 24 * jOf g)
+        have hsub := Apart.sub this hpre.out.2.1 hpre.weightsA.2.1 (o1 := 0) (n1 := 24)
+          (o2 := 24 * jOf g)
           (m2 := 24) (by omega) hj24 (by decide) (by decide)
         rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hsub
         exact Apart.symm' hsub
@@ -749,7 +753,8 @@ theorem edgeC (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 /-- **From the first `vpshufb` to the second**: `c_2` and `d_0`'s, `d_1`'s qwords named. -/
 theorem edgeA (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC (PA k rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC (PA k rt S σ D m0 sh c wp first count) g
+      st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
       At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g' st' ∧
         ∀ j < 38, g' j = g j) st := by
@@ -806,10 +811,12 @@ theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g st)
     {Sx : SState} {st' : MachineState} (hm : Match (bC.envAt k g st.data) Sx st'.data)
     (hw : writesWithin Sx (lim0 ++ [(8, 0, 24)]) = true)
-    (hst : ∀ o < 24, findWrite 8 o Sx.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8)) :
+    (hst : ∀ o < 24,
+      findWrite 8 o Sx.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8)) :
     Kept st.data.dmem st'.data.dmem ∧
       (∀ a, InLim (bC.envAt k g st.data) [(8, 0, 24)] a → Hb sh g a) ∧
-      LoopF rt S σ D m0 sh c g st'.data ∧ Outs sh c first (segOf g) (jOf g + 1) g st'.data.dmem := by
+      LoopF rt S σ D m0 sh c g st'.data ∧
+      Outs sh c first (segOf g) (jOf g + 1) g st'.data.dmem := by
   obtain ⟨⟨⟨hL, hI, hO⟩, hjw, he0⟩, hpv, hxv, hBV, h48, h49, h50⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
   have h37 := hI.g37_eq
@@ -817,12 +824,14 @@ theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have hr8 : (bC.envAt k g st.data).regions[8]? = some (g 37, 24) := by
     show (bC.toCut.regions g)[8]? = _
     rw [Cut.regions_get]; rfl
-  obtain ⟨-, hnw8, h8a, -⟩ := hL.out_sub (e := 1600 * (first + segOf g) + jOf g) (n := 24) (by omega)
+  obtain ⟨-, hnw8, h8a, -⟩ := hL.out_sub (e := 1600 * (first + segOf g) + jOf g) (n := 24)
+    (by omega)
     (by omega)
   have hnwL : (g 25).toNat + 24 * lenOf sh ≤ 2 ^ 64 :=
     (Run.block hL.run (List.mem_cons_of_mem _ List.mem_cons_self)).2.1
   have hW8 : ∀ a, InLim (bC.envAt k g st.data) [(8, 0, 24)] a →
-      InRange (g 25 + BitVec.ofNat 64 (24 * (1600 * (first + segOf g) + jOf g))) 24 a := fun a h ↦ by
+      InRange (g 25 + BitVec.ofNat 64 (24 * (1600 * (first + segOf g) + jOf g))) 24 a :=
+      fun a h ↦ by
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
     rw [List.mem_singleton] at hq
     subst hq
@@ -842,7 +851,8 @@ theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     rw [inRange_num rfl hnwL]
     omega
   have hW : ∀ a, InLim (bC.envAt k g st.data) (lim0 ++ [(8, 0, 24)]) a → Fr m0 a ∨
-      InRange (g 25 + BitVec.ofNat 64 (24 * (1600 * (first + segOf g) + jOf g))) 24 a := fun a h ↦ by
+      InRange (g 25 + BitVec.ofNat 64 (24 * (1600 * (first + segOf g) + jOf g))) 24 a :=
+      fun a h ↦ by
     rcases inLim_append.mp h with h | h
     · exact .inl (lim0_fr (A := bC) rfl hA.fixed hT' h)
     · exact .inr (hW8 a h)
@@ -874,10 +884,11 @@ theorem swAt_next (s e : Nat) :
 weight the next segment's head, or past the last segment the end. -/
 theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g
+      st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC (PI rt S σ D m0 sh c wp first count) g' st' ∧
-        g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
+        (PI rt S σ D m0 sh c wp first count) g' st' ∧ g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
         (PO rt S σ D m0 sh c wp first count) g' st' ∧ g' 28 = g 28) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
@@ -889,7 +900,8 @@ theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have hjl := hI.jlt
   have hone := hI.one
   have h9 : g 9 = BitVec.ofNat 64 count := (hA.fixed.regs .r9).trans hpre.countR
-  have hj1 : (g 34 + BitVec.ofNat 64 1).toNat = jOf g + 1 := toNat_add_of_lt (by unfold jOf at hjl; omega)
+  have hj1 : (g 34 + BitVec.ofNat 64 1).toNat = jOf g + 1 :=
+    toNat_add_of_lt (by unfold jOf at hjl; omega)
   -- The frame's writes are covered at the next cut, the output's entry is the output's.
   have hcovB : ∀ {B : Cut2} {σ' : List (Nat × Sym)} {d1 : MachineData},
       (bC.dirty ++ lim0).all (covered σ' [] bC B) = true →
@@ -927,16 +939,22 @@ theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       rw [ok_wB_regs.1]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
     have g34 : (gOf σI (bC.envAt k g st.data)) 34 = g 34 + BitVec.ofNat 64 1 := by
       rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
-    have g35 : (gOf σI (bC.envAt k g st.data)) 35 = (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := gOf_given (σ := σI) rfl
-    have g36 : (gOf σI (bC.envAt k g st.data)) 36 = g 31 + (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := by
+    have g35 : (gOf σI (bC.envAt k g st.data)) 35 =
+        (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := gOf_given (σ := σI) rfl
+    have g36 : (gOf σI (bC.envAt k g st.data)) 36 =
+        g 31 + (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := by
       rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
-    have g37 : (gOf σI (bC.envAt k g st.data)) 37 = g 30 + ((regOf wB.S0 .r12).eval (bC.envAt k g st.data) + BitVec.ofNat 64 (2 ^ 64 - 16)) := by
+    have g37 : (gOf σI (bC.envAt k g st.data)) 37 =
+        g 30 + ((regOf wB.S0 .r12).eval (bC.envAt k g st.data) +
+          BitVec.ofNat 64 (2 ^ 64 - 16)) := by
       rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
     have hjn : jOf (gOf σI (bC.envAt k g st.data)) = jOf g + 1 := by unfold jOf; rw [g34, hj1]
-    have hsg : segOf (gOf σI (bC.envAt k g st.data)) = segOf g := by unfold segOf; rw [hkeep 28 (by omega)]
+    have hsg : segOf (gOf σI (bC.envAt k g st.data)) = segOf g := by
+      unfold segOf; rw [hkeep 28 (by omega)]
     have hL'' := hLg (fun j h1 h2 ↦ hkeep j (by omega)) hL'
     obtain ⟨-, ⟨lt, g29, g30, g31, g32⟩, sle, -, -, g35o, g33, -, -⟩ := hI
-    refine .done _ (.inl ⟨(gOf σI (bC.envAt k g st.data)), hA.nextF (B := iC) hm hpc ok_wB_next.1 (fresh2_none (Nat.le_of_eq rfl))
+    refine .done _ (.inl ⟨(gOf σI (bC.envAt k g st.data)), hA.nextF (B := iC) hm hpc ok_wB_next.1
+      (fresh2_none (Nat.le_of_eq rfl))
       (fun q hq ↦ by cases hq) (bounds_table hpre rfl rfl hL''.labs)
       (hcovB ok_wB_next.2 hH8 (hkeep 25 (by omega))) ⟨hL'', ?_, ?_⟩, hkeep 28 (by omega), hjn⟩)
     · refine ⟨by rw [hkeep 28 (by omega)]; exact hone, ⟨by rw [hsg]; exact lt, ?_, ?_, ?_, ?_⟩,
@@ -983,8 +1001,9 @@ theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     have hL'' := hLg (fun j h1 h2 ↦ hkeep j (by omega) (by omega)) hL'
     obtain ⟨-, ⟨lt, g29, g30, g31, g32⟩, sle, -, -, -, -, -, -⟩ := hI
     have h28 : (gOf σO (bC.envAt k g st.data)) 28 = g 28 := hkeep 28 (by omega) (by omega)
-    refine .done _ (.inr (.inl ⟨(gOf σO (bC.envAt k g st.data)), hA.nextF (B := oC) hm hpc ok_wB_seg.1
-      (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (bounds_table hpre rfl rfl hL''.labs)
+    refine .done _ (.inr (.inl ⟨(gOf σO (bC.envAt k g st.data)),
+      hA.nextF (B := oC) hm hpc ok_wB_seg.1 (fresh2_none (Nat.le_of_eq rfl))
+      (fun q hq ↦ by cases hq) (bounds_table hpre rfl rfl hL''.labs)
       (hcovB ok_wB_seg.2 hH8 (hkeep 25 (by omega) (by omega))) ⟨hL'', ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩,
       h28⟩))
     · rw [h28]; unfold segOf at lt; omega
@@ -1065,7 +1084,8 @@ theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   match j, h with
   | 0, h =>
     have hlt := h.p.2.1.lt
-    exact (edgeO hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h)) fun ⟨g', h', h28⟩ ↦ .inr ⟨1, g', h', by
+    exact (edgeO hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h))
+      fun ⟨g', h', h28⟩ ↦ .inr ⟨1, g', h', by
       have := h'.p.2.1.jlt
       simp only [μS, h28]
       omega⟩
@@ -1074,7 +1094,8 @@ theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     have := hI.seg.lt
     have := hI.one
     have := hI.jlt
-    exact (edgeI hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h)) fun h' ↦ .inr ⟨2, g, h', by
+    exact (edgeI hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h))
+      fun h' ↦ .inr ⟨2, g, h', by
       simp only [μS]; omega⟩
   | 2, h =>
     exact (edgeC hpre hp h).mono fun _ ⟨g', h', hk⟩ ↦ .inr ⟨3, g', h', by

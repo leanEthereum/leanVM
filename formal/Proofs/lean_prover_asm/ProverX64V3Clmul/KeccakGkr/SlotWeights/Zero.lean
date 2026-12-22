@@ -218,7 +218,8 @@ theorem base_byte (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) 
     (hArs : A.rs = baseRs) {g : Nat → BitVec 64} (hfix : Fixed m0 frameBytes g) (hl : Labs g)
     {r : Nat} {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) {i : Nat}
     (hi : i < n) :
-    0 < n ∧ (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬ Out S σ D m0 (b + BitVec.ofNat 64 i) := by
+    0 < n ∧ (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
+      ¬ Out S σ D m0 (b + BitVec.ofNat 64 i) := by
   refine ⟨by omega, base_mapped0 hpre hArs hfix hl hb hi, ?_⟩
   rw [base_regions hArs hfix hl] at hb
   have hr : r < 6 := by
@@ -239,8 +240,8 @@ theorem base_byte (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) 
 theorem born_apart_base (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) {A : Cut}
     (hArs : A.rs = baseRs) {g : Nat → BitVec 64} (hfix : Fixed m0 frameBytes g) (hl : Labs g)
     {b : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap b n)
-    (hborn : ∀ i < n, σ.own (b + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (b + BitVec.ofNat 64 i)).isNone ∨
-      D (b + BitVec.ofNat 64 i))
+    (hborn : ∀ i < n, σ.own (b + BitVec.ofNat 64 i) ∨
+      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isNone ∨ D (b + BitVec.ofNat 64 i))
     {r : Nat} {b2 : BitVec 64} {n2 : Nat} (hb2 : (A.regions g)[r]? = some (b2, n2)) :
     Apart b n b2 n2 := by
   have hn2 : 0 < n2 := (base_byte hpre hArs hfix hl hb2 (i := 0) (by
@@ -346,8 +347,8 @@ theorem out_claim_apart (hpre : SwPre rt S Sc σ X lines D sh c pp wp first coun
 /-- The zeroing is done when the count reaches the output's length. -/
 theorem zdone_iff {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
     (hL : LoopF rt S σ D m0 sh c g d) (hle : (g 27).toNat + 8 ≤ lenOf sh) :
-    (SBool.cmp .eq .W64 (.bin .shl .W64 (.lit 64) (.var 24)) (.bin .add .W64 (.lit 8) (.var 27))).eval
-      env = true ↔ (g 27).toNat + 8 = lenOf sh := by
+    (SBool.cmp .eq .W64 (.bin .shl .W64 (.lit 64) (.var 24))
+      (.bin .add .W64 (.lit 8) (.var 27))).eval env = true ↔ (g 27).toNat + 8 = lenOf sh := by
   have hlen := lenOf_le hL.slotLe
   have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
   have hs : (Sym.bin .shl .W64 (.lit 64) (.var 24)).eval env = BitVec.ofNat 64 (lenOf sh) := by
@@ -444,8 +445,8 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · rw [h26, hkeep 25 (by omega) (by omega)]; simp
     · simp at he
 
-/-- **A turn of the zeroing** that writes `t` zero entries at the cursor (and the frame): the entries
-zeroed before and these, memory changed only in the frame and the output. -/
+/-- **A turn of the zeroing** that writes `t` zero entries at the cursor (and the frame): the
+entries zeroed before and these, memory changed only in the frame and the output. -/
 theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g st)
@@ -506,8 +507,8 @@ theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       rwa [h26, BitVec.add_assoc, ← BitVec.ofNat_add, ← Nat.mul_add,
         show (g 27).toNat - 8 + (e - ((g 27).toNat - 8)) = e by omega] at hj
 
-/-- **The zeroing**: from its head, the next turn's head, or, all entries zeroed, the first segment's
-head (`count ≠ 0`) or the end (`count = 0`). -/
+/-- **The zeroing**: from its head, the next turn's head, or, all entries zeroed, the first
+segment's head (`count ≠ 0`) or the end (`count = 0`). -/
 theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ D m0 sh c) g st) :

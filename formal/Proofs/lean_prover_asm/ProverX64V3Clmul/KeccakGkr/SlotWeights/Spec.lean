@@ -219,7 +219,8 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   refine free_call (n := 24 * nOf sh c) hfree hpc hpre1 hdf1 hlive
     fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
   -- What `free` keeps: memory but the runtime's, its stack and `eq`'s block.
-  have hkeep2 : ∀ p, (st1.data.dmem.get? p).isSome → ¬ σc.own p → ¬ scratchRet m0 (S + frameBytes) p →
+  have hkeep2 : ∀ p, (st1.data.dmem.get? p).isSome → ¬ σc.own p →
+      ¬ scratchRet m0 (S + frameBytes) p →
       ¬ InRange (g 22) (24 * nOf sh c) p → st2.data.dmem.get? p = st1.data.dmem.get? p :=
     fun p hmap hno hns hne ↦ hf2.2.2.2.1 p fun h ↦ by
       rcases h with h | h | h | h
@@ -244,8 +245,9 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · exact (hpre.out.2.2.2.2 i hi).1 h
       · exact not_isNone_of_isSome (hpre.out.1 i hi) h
       · exact (hpre.out.2.2.2.2 i hi).2 h
-  have hfw : ∀ (o : Nat) (v : Sym), (∀ i < 8, findWrite 1 (o + i) wX.S1.mem = some (v, i)) → o + 8 ≤ 24 →
-      WordAt st2.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 (v.eval (xC.envAt k g st.data)).toNat :=
+  have hfw : ∀ (o : Nat) (v : Sym), (∀ i < 8, findWrite 1 (o + i) wX.S1.mem = some (v, i)) →
+      o + 8 ≤ 24 → WordAt st2.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8
+        (v.eval (xC.envAt k g st.data)).toNat :=
     fun o v hf ho ↦ (ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf
       (hm.bytesAt_write (n := 8) hb1 ho hf)).of_agree fun i hi ↦ by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -308,6 +310,41 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     rw [h25] at hap
     have : 0 < nOf sh c := Nat.two_pow_pos _
     omega
+
+/-- **`slot_weights` meets its contract** or stops at a panic entry, given `eq_table`'s contract
+(`EqTableSpec`, with the dispatch `X`), `malloc`'s at its call and `free`'s at its tail call. -/
+theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpec rt Sc X)
+    (hmal : MallocSpec rt S) (hfree : FreeSpec rt (S + frameBytes)) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
+    (pp wp : BitVec 64) (first count : Nat) :
+    SwSpec rt S Sc σ X lines D sh c pp wp first count := by
+  intro m0 hpre
+  rw [hp.label OpenSlotWeights.entry_at, show OpenSlotWeights.entryOffset = 0 from rfl,
+    Nat.add_zero]
+  -- From the end.
+  have hX : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
+      (PX rt S σ D m0 sh c first count) g st → Eventually (step1 Host.exe) (fun st ↦
+        (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+          SwPost rt S σ D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
+    (edgeX hpre hp hfree h).mono fun _ h ↦ .inl h
+  -- From `malloc`'s return.
+  have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ D m0 sh c) g st →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+        SwPost rt S σ D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
+    refine Eventually.bind (edgeM hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
+      fun ⟨_, h⟩ ↦ ?_
+    refine Eventually.bind (zeros_spec hpre hp h) fun _ h ↦ ?_
+    rcases h with h | ⟨_, h⟩ | ⟨_, h⟩
+    · exact .done _ (.inr h)
+    · exact Eventually.bind (segs_spec hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
+        fun ⟨_, h⟩ ↦ hX _ _ h
+    · exact hX _ _ h
+  refine Eventually.bind (edgeEntry hpre hp (eqCall_of_spec heq hpre) (at_entry hpre))
+    fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
+  refine Eventually.bind (edgeE hpre hmal hp h) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_) fun ⟨_, h⟩ ↦
+    hM _ _ h
+  exact Eventually.bind (edgeD hpre hp h) fun _ ⟨_, h⟩ ↦
+    Eventually.bind (edgeD1 hpre hmal hp h) fun _ ⟨_, h⟩ ↦ hM _ _ h
 
 end
 
