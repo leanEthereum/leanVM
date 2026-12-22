@@ -81,7 +81,7 @@ theorem own_of_rows {f : FnId} {kind : ℕ} {vals : List (ℕ × ℕ)}
         σ (.n vc.1) = ofK (addressOfIndex (field p.1 p.2 vc.2))) :
     OwnOk (f, rowFam kind vals) := by
   intro r hr I hI σ bufs kids ht fn _ x hx
-  exact rowFam_sound (h hr I hI σ bufs kids ht) hx
+  exact rowFam_sound (fn := fn) (h hr I hI σ bufs kids ht) hx
 
 end
 

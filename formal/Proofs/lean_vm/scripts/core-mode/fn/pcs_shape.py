@@ -1,7 +1,6 @@
 """`pcs_shape`'s contracts (`sigc.py`): its specializations `pcs_shape__L{i}`, each writing the shape record of the
 opening of `2^(PCS_MIN_VARIABLES + i)` words; and the rows family of the functions that read that record
-(`row_fam`, the mirror of `CoreMode/Fn/pcs_shape/RowDefs.lean`'s `rowFam`), which their rule files' `fam` hooks call."""
-import os
+(`row_fam`, the mirror of `CoreMode/Fn/pcs_shape/RowDefs.lean`'s `rowFam` over `RowData.lean`'s `rows`)."""
 from sigseed import sig, cell
 import fnrules
 
@@ -149,22 +148,16 @@ def eval_res(env, r):
     return False
 
 
-def _rows(k):
-    """The entries `(function, kind, listed values)` of `k`'s source function (`CoreMode/Fn/<f>/Data.lean`'s `rows`),
-    none when it has no such data."""
-    f = fnrules.src(k)
-    if not os.path.exists(os.path.join(fnrules.OWNDIR, f, 'Data.lean')):
-        return []
-    try:
-        return fnrules.lean_def(f, 'Data', 'rows')
-    except SystemExit:
-        return []
+def _rows():
+    """The entries `(function, kind, listed values)` of the rows family (`CoreMode/Fn/pcs_shape/RowData.lean`'s
+    `rows`)."""
+    return fnrules.lean_def('pcs_shape', 'RowData', 'rows')
 
 
 def row_fam(k, r):
     """`CoreMode.Own.pcs_shape.rowFam` for the function `k`: the residual `r` holds at every row of `k`'s kind, its
     listed values at the row's fields."""
-    for name, kind, vals in _rows(k):
+    for name, kind, vals in _rows():
         if name != k:
             continue
         if all(eval_res([(v, _at(row_fields(n, l), c)) for v, c in vals], r) for n, l in rows_of(kind)):
