@@ -107,7 +107,7 @@ theorem store_facts {c : Call} {A : Cut} (hrs : A.rs = rs) {s0 : Sponge} {x : E}
     (hz : ∀ t < 8, x.toBytes.getD (16 + t) 0 = 0) :
     FsAt st'.data.dmem c.ps (observed s0 x) ∧ (observed s0 x).pending.length = cc + 1 ∧
       Fine c st'.data := by
-  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, -, hfine⟩ := hA.p
+  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, -, hfine, -⟩ := hA.p
   rw [hcc] at hlen hc4
   obtain ⟨hr0, hr1, -⟩ := regions01 hrs hA
   obtain ⟨-, hs⟩ := hA.leaf hm hlim
@@ -175,7 +175,8 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call duplexSym B.i))
     (hlim : writesWithin S [(0, 0, frameSize)] = true) (hrsp : S.reg .rsp = some (.ptr 0 296))
     (hrdi : S.reg .rdi = some (.ptr 0 336)) (hrsi : S.reg .rsi = some (.ptr 1 0)) {s0 : Sponge}
-    (hfs : FsAt st.data.dmem c.ps s0) (hfine : Fine c st.data) (h4 : s0.pending.length = 4)
+    (hfs : FsAt st.data.dmem c.ps s0) (hfine : Fine c st.data) (hdf : st.data.df = false)
+    (h4 : s0.pending.length = 4)
     {σ : List (Nat × Sym)} (hok : callOk σ [] A B 3 S [(0, 0, frameSize)] climD = true)
     (hal : B.aliases = []) (hbd : ∀ q ∈ B.bounds, q ∈ aligned)
     (hl : ∀ d, Lanes c.bs (gCall σ [] (A.envAt k g st.data) d)) :
@@ -216,7 +217,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
   have hQ : ∀ d2, DuplexPost s0 st1.data d2 →
       SameOutside st1.data.dmem d2.dmem (InLim (A.envAt k g st.data) climD) ∧
         Saved st1.data d2 := by
-    intro d2 ⟨_, _, hso, hsv⟩
+    intro d2 ⟨_, _, hso, hsv, _⟩
     refine ⟨hso.mono fun a h => ?_, hsv⟩
     rw [hrsi1, hrdi1] at h
     rcases h with h | h | h
@@ -233,7 +234,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
     (res := []) (p := 3) hok fun st2 hq => ⟨fresh_none (by rw [hBrs]; decide),
       (fun q hq => ?al), (fun q hq => ?bd), fun a h => ?X, ?P⟩
   case pre =>
-    refine ⟨⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, ?_, ?_⟩
+    refine ⟨hm.df.trans hdf, ⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, ?_, ?_⟩
     · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
       omega
     · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
@@ -278,9 +279,9 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
     · exact lim0_X he hrs hA (inLim_of_mem (q := (0, 0, frameSize)) (by simp) h)
     · exact lim0_X he hrs hA (climD_lim0 h)
   case P =>
-    obtain ⟨_, hfs2, hso, _⟩ := hq
+    obtain ⟨hc2, hfs2, hso, hsv2, hdf2⟩ := hq
     exact ⟨hrsi1 ▸ hfs2, h4, hl _, Fine.step hfine1 hr0 hr1 hwf
-      ((hQ _ ⟨‹_›, hfs2, hso, ‹_›⟩).1.mono fun _ h => climD_lim0 h)⟩
+      ((hQ _ ⟨hc2, hfs2, hso, hsv2, hdf2⟩).1.mono fun _ h => climD_lim0 h), hdf2⟩
 
 end
 

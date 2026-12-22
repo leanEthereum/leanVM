@@ -6,7 +6,7 @@ public import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
 # `add_root`: the root's bytes and the entry's facts
 
 The root's bytes and its halves (`half1_getD`, `half2_getD`). `Entry`: `AddRootPre`,
-`RspAligned` and `RetFree` by name, and what follows from them: the regions apart, the stack and
+by name, and what follows from them: the regions apart, the stack and
 the `ProverState` none of the runtime's, the frame in the stack, and the regions clear of the
 runtime (`Clear`), apart from any block it hands out (`Entry.apart`).
 -/
@@ -64,14 +64,17 @@ theorem half2_getD (d : Digest256) {t : Nat} (ht : t < 8) :
   rw [toBytes_half2, digestBytes_eq, wordBytes_zero]
   interval_cases t <;> simp [List.getD_eq_getElem?_getD, l8]
 
-/-- **The entry's facts**, from `AddRootPre`, `RspAligned` and `RetFree`, by name. -/
+/-- **The entry's facts**, from `AddRootPre`, by name. -/
 structure Entry [Kraken.Labels] (c : Call) : Prop where
+  df : c.m0.df = false
+  al : (rspOf c.m0).toNat % 16 = 8
   stack : StackOk c.m0 c.n
   inv : c.rt.Inv c.σ c.m0.dmem
-  liveApart : LiveApart c.σ
-  scr : ∀ p, scratch c.m0 c.n p → ¬c.σ.own p
-  al : RspAligned c.m0
-  ret : RetFree c.σ c.m0
+  liveApart : LiveApart c.σ c.m0.dmem
+  scrRet : ∀ p, scratchRet c.m0 c.n p → ¬c.σ.own p
+  got : GotSlots c.σ c.m0.dmem
+  gotOff : GotOffStack c.m0 c.n
+  gotPs : GotApart c.ps psSize
   ps : ProverStateAt c.σ c.m0.dmem c.ps c.sponge c.proof c.openings c.h
   disj : Statement.TranscriptTier.Disjoint (stackRegion c.m0 c.n ::
     [(Statement.TranscriptTier.rcAddr, rcSize), (c.ra, digestSize)] ++
@@ -83,10 +86,9 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 
 /-- The entry's facts from the precondition. -/
 theorem Entry.of [Kraken.Labels] {c : Call}
-    (h : AddRootPre c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0)
-    (hal : RspAligned c.m0) (hret : RetFree c.σ c.m0) : Entry c :=
-  let ⟨⟨⟨hs, hi, hl, hscr⟩, hps, hd, hno⟩, hrc, hg, hr⟩ := h
-  ⟨hs, hi, hl, hscr, hal, hret, hps, hd, hno, hrc, hg, hr⟩
+    (h : AddRootPre c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0) : Entry c :=
+  let ⟨⟨hdf, hal, ⟨hs, hi, hl, hscr, hgot, hoff⟩, hps, hd, hno, hgps⟩, hrc, hg, hr⟩ := h
+  ⟨hdf, hal, hs, hi, hl, hscr, hgot, hoff, hgps, hps, hd, hno, hrc, hg, hr⟩
 
 namespace Entry
 
@@ -161,19 +163,18 @@ theorem psMap : Mapped c.m0.dmem c.ps psSize := fun i hi => by
     rwa [e16, addr_add, hOO, show 264 + (16 + (i - 280)) = i by omega] at this
 
 /-- The stack's bytes, the return address's included, are none of the runtime's. -/
-theorem stkNO : ∀ p, InRange c.stk.1 c.stk.2 p → ¬c.σ.own p := fun p hp => by
-  have hS := he.stack
-  have hn := hS.1
-  unfold InRange at hp
-  by_cases h : (p - c.stk.1).toNat < c.n
-  · exact he.scr p h
-  · refine he.ret p ?_
-    unfold InRange
-    simp only [stackRegion] at hp h
-    have := hS.2.1
-    have := (rspOf c.m0).isLt
-    rw [BitVec.toNat_sub, BitVec.toNat_sub, BitVec.toNat_ofNat] at *
-    omega
+theorem stkNO : ∀ p, InRange c.stk.1 c.stk.2 p → ¬c.σ.own p := he.scrRet
+
+/-- The stack holds no byte of the runtime's GOT slots. -/
+theorem stkGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬InRange c.stk.1 c.stk.2 (gotAddr l + BitVec.ofNat 64 i) :=
+  he.gotOff
+
+/-- **The GOT slots kept**: memory changed only on the stack and in the `ProverState` keeps them. -/
+theorem got_keep {σ : RtState} {d d' : DataMem} (hg : GotSlots σ d)
+    (hs : SameOutside d d' fun a => InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a) :
+    GotSlots σ d' :=
+  LibcWitness.GotSlots.frame hg fun l hl i hi => hs _ fun h => h.elim (he.stkGot l hl i hi)
+    fun h => he.gotPs l hl i hi (InRange.mono h (by decide))
 
 /-- **Outside the blocks**: a byte of the stack or of the Fiat-Shamir state is in no block of the
 `ProverState` and not in its two `Vec`s' headers. -/
@@ -317,7 +318,7 @@ theorem clear_ra : Clear c (c.ra, digestSize) := by
 /-- The openings' blocks are clear of the runtime. -/
 theorem clear_oblock {q : Region} (hq : q ∈ c.oblocks) : Clear c q := by
   obtain ⟨hl, hmap, hnw⟩ := he.open0.live he.ps.2.2.2.2.1 q hq
-  exact ⟨hnw, hmap, he.liveApart q hl, fun r hr =>
+  exact ⟨hnw, hmap, he.liveApart.1 q hl, fun r hr =>
     (Disjoint.append_apart he.disj0 r hr q hq).symm⟩
 
 /-- The openings' blocks are not the proof's. -/
@@ -333,7 +334,6 @@ theorem base_aligned : c.base.toNat % 16 = 0 := by
   have h1 := he.stack.1
   have h2 := he.stack.2.1
   have hal := he.al
-  unfold RspAligned at hal
   have hF : frameSize = 376 := rfl
   have hn : frameSize ≤ c.n := by simp only [Call.n, addRootStack, frameSize]; omega
   simp only [Call.base, BitVec.toNat_sub, BitVec.toNat_ofNat]

@@ -44,13 +44,14 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 
 /-- **From `slot`**: the root's bytes stored after the proof's, the length increased by 32, the
 return, as `AddRootPost` says. -/
-theorem slot_spec (hp : Placed code k) {c : Call}
-    (hpsNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i))
-    (hpsMap : Mapped c.m0.dmem c.ps psSize)
-    (hpsOld : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2)
+theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
-  obtain ⟨⟨σ', pv, mid, hg22⟩, hg23⟩ := hA.p
+  obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
+  have hpsNO := he.psNO
+  have hpsMap := he.psMap
+  have hpsOld : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2 :=
+    fun b hb => he.psBlocks b (Entry.old_mem b hb)
   have hwf := hA.wf
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
@@ -158,10 +159,41 @@ theorem slot_spec (hp : Placed code k) {c : Call}
       (hdP r (hmemP r hr)).symm (by
         have := hdB _ (by rw [hpvb]; exact List.mem_singleton_self _) r hr
         exact Apart.symm (by simpa only [Nat.one_mul] using this))
-  refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, mid.liveApart, ?so, ?own⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW,
-    ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh, BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl,
-    hdisj⟩,
-    mid.swap, ?moved⟩
+  -- The proof's block is live after the call, so no GOT slot's.
+  have hpvLive : (pv.ptr, 1 * pv.cap.toNat) ∈ σ'.live :=
+    (mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _))
+  refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
+    ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
+    BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
+    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
+  case got =>
+    refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
+    rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
+    · exact he.gotPs l hl i hi (he' ▸ inRange_add c.ps (by omega))
+    · exact mid.got.2.1 _ hpvLive l hl i hi (by simpa only [Nat.one_mul] using hslot _ h)
+  case no =>
+    rintro p ⟨r, hr, hin⟩ hown
+    rw [List.mem_singleton] at hr
+    subst hr
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    rcases mid.own _ hown with h | h | h | ⟨r, hr, h⟩
+    · exact hpsNO j hj h
+    · have := hpsMap j hj
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at this
+      exact absurd this (by decide)
+    · exact mid.vecNO _ ⟨_, List.mem_singleton_self _, InRange.mono h (show 16 ≤ vecSize by decide)⟩
+        hown
+    · exact not_inRange_of_apart (hpsOld r hr).1 nw1 (hpsOld r hr).2 hj h
+  case sdisj =>
+    obtain ⟨nS, -, -, -, -, aSP, -, -, -, -, aB⟩ := he.geo
+    refine Disjoint.cons nS (fun r hr => ?_) hdisj
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact aSP
+    · simp only [PsHeap.blocks, List.append_assoc, List.mem_append] at hr
+      rcases hr with hr | hr
+      · exact mid.stkApart r hr
+      · exact (aB r (by simp only [PsHeap.blocks, List.append_assoc, List.mem_append]; exact .inr hr)).1
   case inv =>
     refine c.rt.inv_frame σ' _ _ mid.inv fun p hp => hs p fun hR => ?_
     rcases hRc p hR with ⟨j, hj1, hj2, rfl⟩ | h
@@ -174,8 +206,7 @@ theorem slot_spec (hp : Placed code k) {c : Call}
       · exact not_inRange_off nw1 (by omega) (by omega) (.inr (by omega)) h
       · exact not_inRange_of_apart (hpsOld r hr).1 nw1 (hpsOld r hr).2 (by omega) h
     · obtain ⟨i, hi, rfl⟩ := InRange.exists (hslot p h)
-      exact mid.liveApart _ ((mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _)))
-        i (by simpa using hi) hp
+      exact mid.liveApart.1 _ hpvLive i (by simpa using hi) hp
   case so =>
     refine hsame.mono fun p h => h.elim id fun h => ?_
     rcases hRc p h with ⟨j, -, hj, rfl⟩ | h
@@ -266,10 +297,12 @@ theorem slot_spec (hp : Placed code k) {c : Call}
 
 omit [Host] in
 /-- `Mid` reads the machine state's memory only. -/
-theorem Mid.congr {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
+theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
     (h : d'.dmem = d.dmem) (hm : Mid c σ' pv d) : Mid c σ' pv d' where
   inv := by rw [h]; exact hm.inv
-  liveApart := hm.liveApart
+  liveApart := by rw [h]; exact hm.liveApart
+  got := by rw [h]; exact hm.got
+  vecNO := hm.vecNO
   own := hm.own
   swap := hm.swap
   moved := hm.moved.imp id fun hh b hb => ⟨by rw [h]; exact (hh b hb).1, (hh b hb).2⟩
@@ -282,12 +315,13 @@ theorem Mid.congr {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
   slotsLen := hm.slotsLen
   slots := by rw [h]; exact hm.slots
   disj := hm.disj
+  stkApart := hm.stkApart
 
 omit [Host] in
 /-- The proof's pointer and length, as an environment over the `ProverState` (region 1) loads
 them. -/
-theorem Mid.loads {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData} (hm : Mid c σ' pv d)
-    [Kraken.Labels] {E : Env} (hd : E.mem0 = d.dmem) (hb : E.base 1 = c.ps) :
+theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData}
+    (hm : Mid c σ' pv d) {E : Env} (hd : E.mem0 = d.dmem) (hb : E.base 1 = c.ps) :
     E.load 1 248 8 = pv.ptr ∧ E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
   obtain ⟨⟨-, h8, h16, -⟩, -⟩ := hm.vec
   have e8 : c.ps + BitVec.ofNat 64 proofOff + 8#64 = E.base 1 + BitVec.ofNat 64 248 := by
@@ -300,21 +334,18 @@ theorem Mid.loads {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData} (hm
   rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **From `grown`**: the length reloaded, `slot`. -/
-theorem grown_spec (hp : Placed code k) {c : Call}
-    (hpsNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i))
-    (hpsMap : Mapped c.m0.dmem c.ps psSize)
-    (hpsOld : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2)
+theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
-  obtain ⟨σ', pv, mid, hg22⟩ := hA.p
+  obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hl := mid.loads (E := grown.envAt k g st.data) rfl h5
-  refine slot_spec hp hpsNO hpsMap hpsOld (hA.next (B := slot) hm hpc (σ := [(25, .load 1 256 8)])
+  refine slot_spec hp he (hA.next (B := slot) hm hpc (σ := [(25, .load 1 256 8)])
     (p := 4) (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => ?_)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
-    ⟨⟨σ', pv, mid.congr hd, hg22⟩, hl.2⟩)
+    ⟨⟨⟨σ', pv, mid.congr hd, hg22⟩, hm.df.trans hdf⟩, hl.2⟩)
   simp only [slot, List.mem_singleton] at hq
   subst hq
   have hl' := (mid.congr hd).loads (E := slot.envAt k (gOf [(25, .load 1 256 8)]

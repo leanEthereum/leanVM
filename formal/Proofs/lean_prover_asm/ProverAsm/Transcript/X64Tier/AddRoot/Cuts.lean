@@ -205,11 +205,6 @@ abbrev base (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 frameSize
 
 end Call
 
-/-- The entry's RSP 8 below a multiple of 16, as the System V ABI has it at a call: the frame's
-`vmovaps` need it (the reviewed `PsCallPre`'s alignment clause). -/
-def RspAligned (m : MachineData) : Prop := (rspOf m).toNat % 16 = 8
-
-
 /-! ## The facts at each cut -/
 
 /-- The root's lanes in ghosts 19 to 22, byte by byte. -/
@@ -229,30 +224,36 @@ def X (c : Call) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop :=
     (c.m0.dmem.get? a).isNone
 
 /-- After a `duplex` before the half `x` is observed: the state of the `duplexed` sponge `s0`, the
-lanes, nothing else written. -/
+lanes, nothing else written, the direction flag clear. -/
 def Pd (c : Call) (s0 : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FsAt d.dmem c.ps (duplexed s0) ∧ s0.pending.length = 4 ∧ Lanes c.bs g ∧ Fine c d
+  FsAt d.dmem c.ps (duplexed s0) ∧ s0.pending.length = 4 ∧ Lanes c.bs g ∧ Fine c d ∧ d.df = false
 
 /-- At a join, before the half `x` is observed into `s0`: the state of a sponge whose `observe` of
-`x` is `s0`'s, with `c < 4` scalars waiting (ghost 18), the lanes, nothing else written. -/
+`x` is `s0`'s, with `c < 4` scalars waiting (ghost 18), the lanes, nothing else written, the
+direction flag clear. -/
 def Pj (c : Call) (s0 : Sponge) (x : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ s, FsAt d.dmem c.ps s ∧ s.pending.length = (g 18).toNat ∧ observed s x = observed s0 x) ∧
-    (g 18).toNat < 4 ∧ Lanes c.bs g ∧ Fine c d
+    (g 18).toNat < 4 ∧ Lanes c.bs g ∧ Fine c d ∧ d.df = false
 
-/-- At `obs1`: the first half observed, the count (ghost 18), the lanes, nothing else written. -/
+/-- At `obs1`: the first half observed, the count (ghost 18), the lanes, nothing else written,
+the direction flag clear. -/
 def Po (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FsAt d.dmem c.ps c.s1 ∧ c.s1.pending.length = (g 18).toNat ∧ Lanes c.bs g ∧ Fine c d
+  FsAt d.dmem c.ps c.s1 ∧ c.s1.pending.length = (g 18).toNat ∧ Lanes c.bs g ∧ Fine c d ∧
+    d.df = false
 
-/-- At `obs2`: the root observed, nothing else written. -/
+/-- At `obs2`: the root observed, nothing else written, the direction flag clear. -/
 def Pr (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FsAt d.dmem c.ps (rootObserved c.sponge c.root) ∧ Fine c d
+  FsAt d.dmem c.ps (rootObserved c.sponge c.root) ∧ Fine c d ∧ d.df = false
 
 /-- **The run with room for the root**: the runtime at `σ'`, the proof's `Vec` (capacity and
 pointer `pv`) holding the proof with 32 bytes free, the state with the root observed, the root, the
-rest of the `ProverState` as at the entry. -/
-structure Mid (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
+rest of the `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header
+none of the runtime's, the proof's block apart from the stack. -/
+structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   inv : c.rt.Inv σ' d.dmem
-  liveApart : LiveApart σ'
+  liveApart : LiveApart σ' d.dmem
+  got : GotSlots σ' d.dmem
+  vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, vecSize)]
   own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
     InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p
   swap : LiveSwap c.σ σ' c.old (pv.block 1)
@@ -268,13 +269,14 @@ structure Mid (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop 
     BytesVecAt σ' d.dmem (c.h.openings.ptr + BitVec.ofNat 64 (vecSize * i)) c.h.slots[i]
       c.openings[i]
   disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
+  stkApart : ∀ b ∈ pv.block 1, Apart c.stk.1 c.stk.2 b.1 b.2
 
-/-- At `grown`: `Mid`, region 3 the 32 bytes after the proof's. -/
-def Pg (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ' pv, Mid c σ' pv d ∧ g 24 = pv.ptr + BitVec.ofNat 64 c.proof.length
+/-- At `grown`: `Mid`, region 3 the 32 bytes after the proof's, the direction flag clear. -/
+def Pg [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (∃ σ' pv, Mid c σ' pv d ∧ g 24 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧ d.df = false
 
 /-- At `slot`: `grown`'s facts, the proof's length (ghost 25). -/
-def Pt (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pg c g d ∧ g 25 = BitVec.ofNat 64 c.proof.length
 
 

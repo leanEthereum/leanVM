@@ -10,9 +10,8 @@ public meta import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 /-!
 # `ProverState::add_root` of the x86v3clmul tier
 
-**`add_root_spec`**: `add_root(ps, &root)`, placed, meets `AddRootSpec` given `DuplexSpec` and
-`ReserveSpec`, on an entry with RSP 8 below a multiple of 16 (`RspAligned`, the reviewed
-`PsCallPre`'s alignment clause) whose return address is not the runtime's (`RetFree`).
+**`add_root_correct`**: `add_root(ps, &root)`, placed, meets `AddRootSpec` given `DuplexSpec` and
+`ReserveSpec` (`AddRootCallees`).
 
 The function, by its cuts (`AddRoot/Cuts.lean`): the root's halves observed in turn, as
 `observe` does (`entry` to `obs1` here, `obs1` to `obs2` in `AddRoot/Second.lean`), then its 32
@@ -78,7 +77,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
-  obtain ⟨⟨s, hfs0, hlen0, -⟩, hc4, hl, -⟩ := hA.p
+  obtain ⟨⟨s, hfs0, hlen0, -⟩, hc4, hl, -, hdf⟩ := hA.p
   obtain ⟨h0, h1, hz⟩ := half1_limbs hl
   obtain ⟨hfs, hlen, hfine⟩ := store_facts rfl hA hcc hm hlim hfw h0 h1 hz
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
@@ -92,7 +91,8 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
     omega
   exact obs1_spec hp he hD hR (hA.next (B := obs1) hm hpc (σ := σCount) (p := 3) (lim := lim0) hok
     (fresh_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (fun a h => h.elim id fun h => lim0_X he rfl hA h) ⟨hfs, by rw [h18]; exact hlen, hl, hfine⟩)
+    (fun a h => h.elim id fun h => lim0_X he rfl hA h) ⟨hfs, by rw [h18]; exact hlen, hl, hfine,
+      hm.df.trans hdf⟩)
 
 /-- **From `join1`**: the bound check passes, the first half is stored at lane `4 c`, `obs1`. -/
 theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
@@ -147,7 +147,7 @@ theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : D
     (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex1 (X c) (Pd c c.sponge) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
-  obtain ⟨hfs, h4, hl, hfine⟩ := hA.p
+  obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
@@ -157,7 +157,7 @@ theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : D
   refine join1_spec hp he hD hR (hA.next (B := join1) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3)
     (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
-    ⟨⟨duplexed c.sponge, ?_, ?_, observed_duplexed h4 c.h1⟩, ?_, hl, ?_⟩)
+    ⟨⟨duplexed c.sponge, ?_, ?_, observed_duplexed h4 c.h1⟩, ?_, hl, ?_, hm.df.trans hdf⟩)
   · exact FsAt.keep hfs hsame fun _ _ => not_inLim_nil
   · show 0 = ((afterDuplex1.envAt k g st.data).load 1 232 8).toNat
     rw [hcount]
@@ -249,7 +249,7 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
         (by simp) h))
       ⟨⟨c.sponge, ?_, ?_, rfl⟩, ?_, hlanes fun _ _ _ => rfl,
         Fine.step hfine0 hr0 hr1 hwf (hsame.mono fun _ h =>
-          inLim_of_mem (q := (0, 0, frameSize)) (by simp) h)⟩)
+          inLim_of_mem (q := (0, 0, frameSize)) (by simp) h), hm.df.trans he.df⟩)
     · have aFP' : Apart c.base (frameSize + 8) c.ps psSize := aFP
       have nwF' : NoWrap c.base (frameSize + 8) := nwF
       exact FsAt.keep he.ps.1 hsame fun i hi h => not_inRange_of_apart (Apart.symm aFP') nP nwF'
@@ -270,26 +270,23 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
       exact this
     exact Eventually.bind (duplex_call (B := afterDuplex1) he hD rfl rfl hA hm hpc
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) he.ps.1
-      hfine0 h4 (σ := σJ) (by decide +kernel) rfl (fun q hq => hq)
+      hfine0 he.df h4 (σ := σJ) (by decide +kernel) rfl (fun q hq => hq)
       fun _ => hlanes fun _ _ _ => rfl)
       fun st2 hA2 => afterDuplex1_spec hp he hD hR hA2
 
 end
 
-/-- **`add_root` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s, on an entry
-with RSP 8 below a multiple of 16 (`RspAligned`) whose return address is not the runtime's
-(`RetFree`). -/
+/-- **`add_root` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
 theorem add_root_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hD : DuplexSpec) (hR : ReserveSpec rt S) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
-    (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) :
-    SpecOrStop (Kraken.label! addRootSym)
-      (fun m => AddRootPre rt S σ sponge proof openings h root m ∧ RspAligned m ∧ RetFree σ m)
-      (AddRootPost rt S σ sponge proof openings h root) := by
-  intro m0 ⟨hpre, hal, hret⟩
+    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddRootSpec rt S := by
+  intro σ sponge proof openings h root m0 hpre
   have hl : Kraken.label! addRootSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩)
-    (Entry.of hpre hal hret) hD hR
+  exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩) (Entry.of hpre) hD hR
+
+/-- **`AddRootCorrect`** on the placed code. -/
+theorem add_root_correct (k : Nat) : AddRootCorrect (fun [Host] => Placed code k) :=
+  fun hp rt S ⟨hD, hR⟩ => add_root_spec hp rt S hD hR
 
 end
 
