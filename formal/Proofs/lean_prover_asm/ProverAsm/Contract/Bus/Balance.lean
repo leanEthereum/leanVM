@@ -92,9 +92,9 @@ def OwnersAt (d : DataMem) (a : BitVec 64) (os : List (List (Option (Nat × Nat)
   os.length = 3 ∧ ∀ s (h : s < 3), ∃ p, VecAt d (off a (24 * s)) p (os.getD s []).length ∧
     ∀ b (hb : b < (os.getD s []).length), OptPairAt d (off p (24 * b)) (os.getD s [])[b]
 
-/-- The pairs `ps` (`(usize, usize)`s) from `a`, 16 bytes each. -/
+/-- The pairs `ps` (`(usize, usize)`s) from `a`, 16 bytes each, not wrapping. -/
 def PairsAt (d : DataMem) (a : BitVec 64) (ps : List (Nat × Nat)) : Prop :=
-  ∀ i (h : i < ps.length), UsizeAt d (off a (16 * i)) ps[i].1 ∧ UsizeAt d (off a (16 * i + 8)) ps[i].2
+  NoWrap a (16 * ps.length) ∧ ∀ i (h : i < ps.length), UsizeAt d (off a (16 * i)) ps[i].1 ∧ UsizeAt d (off a (16 * i + 8)) ps[i].2
 
 /-! ## The result in memory -/
 

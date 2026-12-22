@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Kit
 public import ProverAsm.Runtime.X64.GotSlots
+public import ProverAsm.Runtime.Bytes
 
 /-!
 # `leaf::prove_balance`'s start: `BalancePre` is at the cut `c0`
@@ -53,6 +54,19 @@ theorem startG_arg {m0 : MachineData} {k : Nat} (hk : k < 8) :
   · rw [show 8 * (23 + k - 22) = 8 + 8 * k by omega]
     simp only [off, BitVec.ofNat_add, BitVec.add_assoc]
   · omega
+
+/-- **A stack argument's ghost** is the argument: its word at the entry. -/
+theorem arg_toNat {m0 : MachineData} (hmap : Mapped m0.dmem (off (rspOf m0) 8) 64) {k : Nat} (hk : k < 8) :
+    (startG m0 (23 + k)).toNat = stackArg m0 (k + 1) := by
+  have hm8 : Mapped m0.dmem (off (rspOf m0) 8 + BitVec.ofNat 64 (8 * k)) 8 := fun i hi => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hmap _ (by omega)
+  have hw := wordAt_of_digits (d := m0.dmem) (a := off (rspOf m0) 8 + BitVec.ofNat 64 (8 * k)) (n := 8)
+    (v := (word m0.dmem (off (rspOf m0) 8 + BitVec.ofNat 64 (8 * k))).toNat)
+    (by rw [show (256 : Nat) ^ 8 = 2 ^ 64 by norm_num]; exact BitVec.isLt _) fun i hi => by
+      rw [get?_of_word hm8 hi, byteOf, Nat.pow_mul]
+  rw [startG_arg hk, ← hw.2, stackArg, off, off, BitVec.add_assoc, ← BitVec.ofNat_add,
+    show 8 + 8 * k = 8 * (k + 1) by omega]
 
 end
 
@@ -180,6 +194,38 @@ theorem start_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       dsimp only at hapR'
       unfold Apart at hapR' ⊢
       omega
+
+/-- **The start's regions for a call**: none of the runtime's; the result and the GOT slots off the entry's stack. -/
+theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (startRegions m0)[r]? = some (b, n) →
+      ∀ i < n, ¬σ0.own (b + BitVec.ofNat 64 i) ∧ (r = 0 ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) := by
+  intro r b n hr i hi
+  have hx := (start_facts h hS).1 _ (List.mem_of_getElem? hr)
+  refine ⟨fun ho => hx.2.2 i hi (.inl ho), ?_⟩
+  obtain ⟨-, hrt, -, -, -, hreg⟩ := pre_frame h
+  match r, hr with
+  | 0, _ => exact .inl rfl
+  | 1, hr =>
+    simp only [startRegions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hr
+    obtain ⟨rfl, rfl⟩ := hr
+    obtain ⟨⟨hnw, hap⟩, -, -⟩ := res_facts hreg
+    have hS0 : S ≤ (rspOf m0).toNat := hrt.1.1
+    unfold NoWrap at hnw
+    unfold Apart at hap
+    rw [toNat_sub_ofNat hS0] at hap
+    refine .inr fun hs => ?_
+    unfold scratchRet at hs
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; have := hrt.1.2.1; omega), toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by omega)] at hs
+    omega
+  | j + 2, hr =>
+    simp only [startRegions, List.getElem?_cons_succ, List.getElem?_map] at hr
+    obtain ⟨l, hl, he⟩ := Option.map_eq_some_iff.mp hr
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
+    exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
 end
 
