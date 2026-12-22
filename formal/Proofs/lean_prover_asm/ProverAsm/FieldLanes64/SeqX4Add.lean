@@ -19,8 +19,8 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `lean_vm_core::leaf::LeafBlock::fill`, lines 130242 to 130253 of the pinned
-`prover-x86v3clmul.s` (block `.LBB348_71`): `Mixed4::add` of `c` (`ymm14`, `ymm13`, `ymm12`) times
+/-- `lean_vm_core::leaf::LeafBlock::fill`, lines 139147 to 139158 of the pinned
+`prover-x86v3clmul.s` (block `.LBB382_71`): `Mixed4::add` of `c` (`ymm14`, `ymm13`, `ymm12`) times
 `k` (`ymm15`) into the even accumulators `ymm11`, `ymm9`, `ymm7` and the odd ones `ymm10`, `ymm8`,
 `ymm6`. -/
 def addProg : Program := ⸨prog|

@@ -61,6 +61,8 @@ inductive UnOp
   | popcnt | clz
   /-- The trailing zeros (`TZCNT`) of the low bits of the width. -/
   | ctz
+  /-- The index of the highest set bit (`BSR`), for a nonzero value. -/
+  | bsr
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/

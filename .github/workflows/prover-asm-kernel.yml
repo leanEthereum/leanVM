@@ -63,6 +63,11 @@ jobs:
           use-github-cache: false
           build: false
       # Every default target of the package, in kernel mode, after `Bridge`, whose modules the footprint loads.
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the assembler
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm'
+      - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
+        run: formal/Bridge/rustc_prover/pin.sh
       - name: Build in kernel mode
         id: build
         shell: bash
