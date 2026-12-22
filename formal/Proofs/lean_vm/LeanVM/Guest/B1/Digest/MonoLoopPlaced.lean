@@ -82,7 +82,7 @@ theorem monoFrameAt_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S
   unfold MonoFrameAt
   rw [rec_pow]
   refine ⟨h1, h2, cellsFrom nc cells (S j) G, gapsW_length, by simp [cellsFrom],
-    monoClaims_honest hlow hκ hL hm hinc' hsk, ?_, ?_, h3, out, hc, ho⟩
+    monoClaims_honest hlow hκ hL hm hinc' hsk, hm.pad_from hsk, ?_, ?_, h3, out, hc, ho⟩
   · rw [hx', hcG, ← pow_add, hxe]
     exact (loadHolds_gpow (by simp only [monoRec, keccakState]; omega)).mp h1'
   · rw [hy, hcE, ← pow_add, hye]

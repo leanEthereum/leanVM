@@ -15,7 +15,8 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 `valExpB body v lo hi`: on every returning path, `v` is `g^e`, `lo ≤ e < hi`: a `const` of the body's spine (`constExpS`),
 or a copy of such a constant on the spine of every arm of a top-level `match` before any statement that may return
 (`armExpB`, the values a `match` binds per arm, as `open_stacked`'s `level_rate`). `valExpRB`: `valExpB`, or a value the
-spine range checks against such a constant (`rcExpS`, as `level_queries`' count of iterations). `carryExpB L fn`: every
+spine range checks against such a constant (`rcExpS`, as `level_queries`' count of iterations), or the product of such
+a value and a constant `g^c` of the spine (`mulExpS`, as `pcs_level`'s count of squeezes, at least `g^2`). `carryExpB L fn`: every
 call site of `fn` passes each listed callee `(callee, parameter, lo, hi)` an argument `fn` pins so (`valExpRB`), or a
 parameter of its own whose
 bound it carries so (`paramExpB`) (`Fam/ResExpC.lean`: every honest instance of the callee then has its parameter's word
@@ -61,10 +62,21 @@ noncomputable def rcExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
       | _ => false
     | _ => false
 
+/-- **A spine pins `v` by a product**: `v` is the product, in either order, of a constant `g^c` of the spine, `lo ≤ c`,
+and a value the spine range checks below `g^(hi - c)` (`rcExpS`), so `v` is `g^e`, `c ≤ e < hi`. -/
+noncomputable def mulExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
+  sp.any fun
+    | .atom (.mul d a b) => Res.veq d v && sp.any fun
+      | .atom (.const k w) =>
+          (Res.veq k b && (Res.powOf1 w).any fun c ↦ Nat.ble lo c && rcExpS a 0 (Nat.sub hi c) sp) ||
+            (Res.veq k a && (Res.powOf1 w).any fun c ↦ Nat.ble lo c && rcExpS b 0 (Nat.sub hi c) sp)
+      | _ => false
+    | _ => false
+
 /-- **`v` is `g^e`, `lo ≤ e < hi`, on every returning path of `body`**, on a memory of at most `2^32` words: `valExpB`,
-or a range check of its spine (`rcExpS`). -/
+or a range check of its spine (`rcExpS`), or a product of its spine (`mulExpS`). -/
 noncomputable def valExpRB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
-  valExpB body v lo hi || rcExpS v lo hi (spineE body)
+  valExpB body v lo hi || rcExpS v lo hi (spineE body) || mulExpS v lo hi (spineE body)
 
 /-- **`v` is a parameter of `fn` whose own carried bound** `(fn, parameter, lo', hi')` of `L` is within `lo, hi`. -/
 def paramExpB (L : List (FnId × ℕ × ℕ × ℕ)) (fn : Fn) (v : V) (lo hi : ℕ) : Bool :=

@@ -81,7 +81,7 @@ read. -/
 def caClaim (nc G j : ℕ) : List (Cmd CaName) :=
   [.range (.v (.off j)) (.v (.ry j)) (.v (.rt1 j)) (.v (.rt2 j)) (.v .lastg),
     .load (caMark G j) (.mul (.v .reg) (.v (.off j))) 0] ++
-    unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (caEntry nc j) c]
+    (unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (caEntry nc j) c]) ++ padCmds CaName.cell nc j
 
 /-- The `n` claim cells. -/
 def caMsg (n : ℕ) : List (Tm CaName) := (List.range n).map fun i => .v (.cell i)
@@ -141,16 +141,18 @@ private theorem caMsg_eval (ρ : CaName → E) (n : ℕ) :
 
 private theorem caClaim_iff (hnc : 1 ≤ nc) (ρ : CaName → E) {G : ℕ} (hG : 1 ≤ G) (j : ℕ) :
     Cmd.SatList rd ρ (caClaim nc G j) ↔
-      (LoadHolds rd (ρ (.off j)) 0 (ρ (.rt1 j)) ∧ ρ .lastg = ρ (.off j) * ρ (.ry j) ∧
+      ((LoadHolds rd (ρ (.off j)) 0 (ρ (.rt1 j)) ∧ ρ .lastg = ρ (.off j) * ρ (.ry j) ∧
         LoadHolds rd (ρ (.ry j)) 0 (ρ (.rt2 j))) ∧
       LoadHolds rd (ρ .reg * ρ (.off j)) 0 (ρ .base * ρ .x ^ G * gen ^ j) ∧
       ∀ c < nc, LoadHolds rd (ρ .ent * ρ (.off j) ^ nc) c
-        (ρ (.cell (nc * j + c))) := by
-  rw [caClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
-    Cmd.satList_cons, Cmd.satList_unroll]
+        (ρ (.cell (nc * j + c)))) ∧
+      (nc = pcsCells → IsInK (ρ (.cell (nc * j + (nc - 1))))) := by
+  rw [caClaim, Cmd.satList_append, padCmds_iff, List.cons_append, List.cons_append, List.nil_append,
+    Cmd.satList_cons, Cmd.satList_cons, Cmd.satList_unroll]
   simp only [Cmd.Sat, Tm.eval, caMark_eval ρ hG, caEntry, Tm.powC_eval ρ _ hnc,
     Cmd.satList_cons, Cmd.satList_nil, and_true]
-  exact and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)
+  exact and_congr (and_congr Iff.rfl
+    (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)) Iff.rfl
 
 /-- A frame calls no function. -/
 theorem caFrame_callsOk (G nb : ℕ) : Cmd.CallsOk C rd (caFrame nc G nb) := by
@@ -158,7 +160,7 @@ theorem caFrame_callsOk (G nb : ℕ) : Cmd.CallsOk C rd (caFrame nc G nb) := by
   refine ⟨⟨⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩,
     fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
   simp only [caClaim, Cmd.callsOk_append, Cmd.callsOk_unroll]
-  exact ⟨⟨trivial, trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
+  exact ⟨⟨⟨trivial, trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩, padCmds_callsOk _ _ _⟩
 
 private theorem caFrame_fwd (hnc : 1 ≤ nc) {ρ : CaName → E} {G nb : ℕ} (hG : 1 ≤ G)
     (h : Cmd.SatList rd ρ (caFrame nc G nb)) :
@@ -168,15 +170,13 @@ private theorem caFrame_fwd (hnc : 1 ≤ nc) {ρ : CaName → E} {G nb : ℕ} (h
   obtain ⟨⟨⟨hcl, hst⟩, hch⟩, hs⟩ := h
   refine ⟨(List.range G).map fun j => ρ (.off j), (List.range (nc * G)).map fun i => ρ (.cell i),
     by simp, by simp, fun j hj => ?_, _, hst, _, ?_, hs⟩
-  · obtain ⟨hr, hm, hc⟩ := (caClaim_iff hnc ρ hG j).mp (hcl j (Nat.zero_le j) hj)
+  · obtain ⟨⟨hr, hm, hc⟩, hpad⟩ := (caClaim_iff hnc ρ hG j).mp (hcl j (Nat.zero_le j) hj)
     have ho : ((List.range G).map fun j => ρ (.off j)).getD j 0 = ρ (.off j) := by
       simp [List.getD_eq_getElem?_getD, hj]
     rw [ho]
-    refine ⟨⟨ρ (.ry j), ρ (.rt1 j), ρ (.rt2 j), hr⟩, hm, fun c hc4 => ?_⟩
-    have hlt : nc * j + c < nc * G := by
-      have : nc * (j + 1) ≤ nc * G := Nat.mul_le_mul_left _ hj
-      rw [Nat.mul_succ] at this; omega
-    simpa [List.getD_eq_getElem?_getD, hlt] using hc c hc4
+    refine ⟨⟨ρ (.ry j), ρ (.rt1 j), ρ (.rt2 j), hr⟩, hm, fun c hc4 => ?_, fun e => ?_⟩
+    · rw [getD_map_range _ (cell_lt hj hc4)]; exact hc c hc4
+    · rw [getD_map_range _ (last_cell_lt hnc hj)]; exact hpad e
   · have := chainC_chainR hch
     rwa [caMsg_eval] at this
 
@@ -204,8 +204,8 @@ theorem caFrame_bwdAt (hnc : 1 ≤ nc) {G nb : ℕ} (hG : 1 ≤ G) {chain ent re
     Cmd.satList_unroll, recLoads_iff, recLoads_iff, caSt_eval, recAt_zero, hi, ho]
   refine ⟨⟨⟨fun j _ hj => ?_, hinit⟩, hf ρ hi ?_ ho fun _ => rfl⟩, hst⟩
   · rw [caClaim_iff hnc ρ hG]
-    obtain ⟨-, hmark, hcell⟩ := hcl j hj
-    refine ⟨?_, hmark, fun c hc => hcell c hc⟩
+    obtain ⟨-, hmark, hcell, hpad⟩ := hcl j hj
+    refine ⟨⟨?_, hmark, fun c hc => hcell c hc⟩, hpad⟩
     simp only [ρ, ry, rt1, rt2, dite_eq_left hj]
     exact hy j hj
   · rw [caMsg_eval]

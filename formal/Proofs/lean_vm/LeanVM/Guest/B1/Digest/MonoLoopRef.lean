@@ -83,8 +83,8 @@ def mlEnt (nc : ℕ) : ℕ → Tm MlName
 read. -/
 def mlClaim (nc j : ℕ) : List (Cmd MlName) :=
   [.load (.v (.gt j)) (.v (.gap j)) 0, .load (.v .mark) (mlCov (j + 1)) j] ++
-    (List.range nc).map fun c =>
-      .load (.v (.cell (nc * j + c))) (mlEnt nc (j + 1)) (nc * j + c)
+    ((List.range nc).map fun c =>
+      .load (.v (.cell (nc * j + c))) (mlEnt nc (j + 1)) (nc * j + c)) ++ padCmds MlName.cell nc j
 
 /-- The `n` claim cells. -/
 def mlMsg (n : ℕ) : List (Tm MlName) := (List.range n).map fun i => .v (.cell i)
@@ -128,7 +128,7 @@ def MonoFrameM (nc G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x : E) : Pr
   ∃ cov0 ent0 init, LoadHolds rd (chain * x ^ monoRec) keccakState cov0 ∧
     LoadHolds rd (chain * x ^ monoRec) (keccakState + 1) ent0 ∧
     ∃ gaps cells : List E, gaps.length = G ∧ cells.length = nc * G ∧
-      (∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells) ∧
+      (∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells) ∧ (∀ j < G, PadAt nc j cells) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState) (covW cov0 gaps G * cG) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState + 1) (entW nc ent0 gaps G * cE) ∧
       RecAt rd (chain * x ^ monoRec) init ∧
@@ -165,12 +165,13 @@ private theorem satList_map {α : Type} {ρ : MlName → E} (f : α → Cmd MlNa
 
 private theorem mlClaim_iff (hnc : 1 ≤ nc) (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : Cmd.SatList rd ρ (mlClaim nc j) ↔
-      LoadHolds rd (gaps.getD j 0) 0 (ρ (.gt j)) ∧
+      (LoadHolds rd (gaps.getD j 0) 0 (ρ (.gt j)) ∧
       LoadHolds rd (covW (ρ .cov0) gaps (j + 1)) j (ρ .mark) ∧
       ∀ c < nc, LoadHolds rd (entW nc (ρ .ent0) gaps (j + 1)) (nc * j + c)
-        (ρ (.cell (nc * j + c))) := by
-  rw [mlClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
-    Cmd.satList_cons, satList_map]
+        (ρ (.cell (nc * j + c)))) ∧
+      (nc = pcsCells → IsInK (ρ (.cell (nc * j + (nc - 1))))) := by
+  rw [mlClaim, Cmd.satList_append, padCmds_iff, List.cons_append, List.cons_append, List.nil_append,
+    Cmd.satList_cons, Cmd.satList_cons, satList_map]
   simp only [Cmd.Sat, Tm.eval, mlCov_eval ρ gaps hg, mlEnt_eval hnc ρ gaps hg, hg, List.mem_range]
 
 /-- A frame calls no function. -/
@@ -179,7 +180,7 @@ theorem mlFrame_callsOk (G nb : ℕ) (cG cE : E) : Cmd.CallsOk C rd (mlFrame nc 
   refine ⟨⟨⟨⟨⟨⟨trivial, trivial, trivial⟩, fun j _ _ => ?_⟩, trivial, trivial, trivial⟩,
     fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
   simp only [mlClaim, Cmd.callsOk_append]
-  refine ⟨⟨trivial, trivial, trivial⟩, ?_⟩
+  refine ⟨⟨⟨trivial, trivial, trivial⟩, ?_⟩, padCmds_callsOk _ _ _⟩
   induction (List.range nc) with
   | nil => trivial
   | cons a l ih => exact ⟨trivial, ih⟩
@@ -188,12 +189,13 @@ theorem mlFrame_callsOk (G nb : ℕ) (cG cE : E) : Cmd.CallsOk C rd (mlFrame nc 
 def mlGaps (ρ : MlName → E) (G : ℕ) : List E := (List.range G).map fun j => ρ (.gap j)
 
 /-- **A frame's commands are its meaning**, forward, at the valuation's slot, entry, gaps and state. -/
-theorem mlFrame_fwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
+theorem mlFrame_fwdPad (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
     (h : Cmd.SatList rd ρ (mlFrame nc G nb cG cE)) :
     LoadHolds rd (ρ .chain * ρ .x ^ monoRec) keccakState (ρ .cov0) ∧
       LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (keccakState + 1) (ρ .ent0) ∧
       ∃ cells : List E, (mlGaps ρ G).length = G ∧ cells.length = nc * G ∧
         (∀ j < G, MonoClaimAt nc rd (ρ .cov0) (ρ .ent0) (ρ .mark) (mlGaps ρ G) j cells) ∧
+        (∀ j < G, PadAt nc j cells) ∧
         LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (monoRec + keccakState) (covW (ρ .cov0) (mlGaps ρ G) G * cG) ∧
         LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (monoRec + keccakState + 1)
           (entW nc (ρ .ent0) (mlGaps ρ G) G * cE) ∧
@@ -221,13 +223,13 @@ theorem mlFrame_fwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName →
       simp only [mlEnt, Tm.eval, entW, ih (by omega), hG j (by omega), Tm.powC_eval ρ _ hnc]
   refine ⟨hc0, he0,
     (List.range (nc * G)).map fun i => ρ (.cell i), by simp [mlGaps], by simp,
-    fun j hj => ?_, by rw [← hcov G le_rfl]; exact hcG, by rw [← hent G le_rfl]; exact heE, hst,
+    fun j hj => ?_, fun j hj e => ?_, by rw [← hcov G le_rfl]; exact hcG, by rw [← hent G le_rfl]; exact heE, hst,
     _, ?_, hC⟩
   · have h := hcl j (Nat.zero_le j) hj
-    rw [mlClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
+    rw [mlClaim, Cmd.satList_append, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
       Cmd.satList_cons, satList_map] at h
     simp only [Cmd.Sat, Tm.eval, List.mem_range] at h
-    obtain ⟨h1, h2, h3⟩ := h
+    obtain ⟨⟨h1, h2, h3⟩, -⟩ := h
     refine ⟨⟨ρ (.gt j), by rw [← hG j hj]; exact h1⟩, ?_, fun c hc => ?_⟩
     · rw [← hcov (j + 1) hj]; exact h2
     · have := h3 c hc
@@ -236,14 +238,34 @@ theorem mlFrame_fwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName →
         have : nc * (j + 1) ≤ nc * G := Nat.mul_le_mul_left _ hj
         rw [Nat.mul_succ] at this; omega
       simpa [List.getD_eq_getElem?_getD, hlt] using this
+  · have h := hcl j (Nat.zero_le j) hj
+    rw [mlClaim, Cmd.satList_append, padCmds_iff] at h
+    rw [getD_map_range _ (last_cell_lt hnc hj)]
+    exact h.2 e
   · have := chainC_chainR hch
     rwa [mlMsg_eval] at this
+
+/-- **A frame's commands are its meaning**, forward, without the entries' padding (`mlFrame_fwdPad`). -/
+theorem mlFrame_fwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
+    (h : Cmd.SatList rd ρ (mlFrame nc G nb cG cE)) :
+    LoadHolds rd (ρ .chain * ρ .x ^ monoRec) keccakState (ρ .cov0) ∧
+      LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (keccakState + 1) (ρ .ent0) ∧
+      ∃ cells : List E, (mlGaps ρ G).length = G ∧ cells.length = nc * G ∧
+        (∀ j < G, MonoClaimAt nc rd (ρ .cov0) (ρ .ent0) (ρ .mark) (mlGaps ρ G) j cells) ∧
+        LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (monoRec + keccakState) (covW (ρ .cov0) (mlGaps ρ G) G * cG) ∧
+        LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (monoRec + keccakState + 1)
+          (entW nc (ρ .ent0) (mlGaps ρ G) G * cE) ∧
+        RecAt rd (ρ .chain * ρ .x ^ monoRec) ((recTms .rc).map (Tm.eval ρ)) ∧
+        ∃ out, ChainR ((recTms .rc).map (Tm.eval ρ)) cells nb false out ∧
+          RecAt rd (ρ .chain * ρ .x ^ monoRec * gen ^ monoRec) out :=
+  let ⟨h1, h2, cells, hg, hl, hcl, _, hr⟩ := mlFrame_fwdPad hnc h
+  ⟨h1, h2, cells, hg, hl, hcl, hr⟩
 
 /-- **A frame's commands are its meaning**, forward. -/
 private theorem mlFrame_fwd (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
     (h : Cmd.SatList rd ρ (mlFrame nc G nb cG cE)) :
     MonoFrameM nc G nb cG cE rd (ρ .chain) (ρ .mark) (ρ .x) := by
-  obtain ⟨h1, h2, cells, hr⟩ := mlFrame_fwdAt hnc h
+  obtain ⟨h1, h2, cells, hr⟩ := mlFrame_fwdPad hnc h
   exact ⟨_, _, _, h1, h2, _, cells, hr⟩
 
 /-- **Frame `x` at its record's slot `cov0`, entry `ent0`, state `init` and the gaps `gaps`**:
@@ -253,7 +275,7 @@ def MonoFrameAt (nc G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x cov0 ent
   LoadHolds rd (chain * x ^ monoRec) keccakState cov0 ∧
     LoadHolds rd (chain * x ^ monoRec) (keccakState + 1) ent0 ∧
     ∃ cells : List E, gaps.length = G ∧ cells.length = nc * G ∧
-      (∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells) ∧
+      (∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells) ∧ (∀ j < G, PadAt nc j cells) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState) (covW cov0 gaps G * cG) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState + 1) (entW nc ent0 gaps G * cE) ∧
       RecAt rd (chain * x ^ monoRec) init ∧
@@ -270,7 +292,7 @@ theorem mlFrame_bwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {chain mark x co
     ∃ ρ : MlName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .mark = mark ∧ ρ .cov0 = cov0 ∧
       ρ .ent0 = ent0 ∧ (∀ c, ρ (.rc c) = init.getD c 0) ∧ (∀ j, ρ (.gap j) = gaps.getD j 0) ∧
       Cmd.SatList rd ρ (mlFrame nc G nb cG cE) := by
-  obtain ⟨hc0, he0, cells, hlg, hl, hcl, hcG, heE, hst, out, hch, hout⟩ := h
+  obtain ⟨hc0, he0, cells, hlg, hl, hcl, hpad, hcG, heE, hst, out, hch, hout⟩ := h
   choose gt hgt using fun j (hj : j < G) => (hcl j hj).1
   let gtw : ℕ → E := fun j => if hj : j < G then gt j hj else 0
   obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms MlName.rc) (tk := fun j => .v (MlName.run j))
@@ -291,7 +313,7 @@ theorem mlFrame_bwdAt (hnc : 1 ≤ nc) {G nb : ℕ} {cG cE : E} {chain mark x co
     exact ⟨hc0, he0⟩
   · rw [mlClaim_iff hnc ρ gaps (fun _ => rfl)]
     obtain ⟨-, h2, h3⟩ := hcl j hj
-    exact ⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩
+    exact ⟨⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩, hpad j hj⟩
   · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, hrec, Tm.eval,
       mlCov_eval ρ gaps (fun _ => rfl), mlEnt_eval hnc ρ gaps (fun _ => rfl)]
     exact ⟨hcG, heE⟩
