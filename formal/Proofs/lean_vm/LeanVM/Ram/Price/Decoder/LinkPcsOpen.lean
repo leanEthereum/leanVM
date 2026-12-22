@@ -25,6 +25,8 @@ under `ReadOK`, on the two lower layers `Pcs.PathOwed` and `Pcs.FullOwed`
   `treeShapeArgs_price_le`, the pointers into the records), a power of `g` by squaring a
   hypothesis (`PowSqLe`);
 * **`pcsWalkR_le`**: a level's walked paths, `walkedM` a query;
+* **`pcsOpeningR_le`**, **`pcsWitR_le`**: a claim with its opening within `openingM`, and a
+  statement's claims, `openingM` each;
 * **`pcsPhaseR_le`**: a level's phase of openings: its walked paths, the cap's siblings, the
   openings rebuilt, one a sampled query; `pcsPhaseR_fit`: as many openings as queries, each a row
   of at most `96` words at a position below `2^64`.
@@ -609,6 +611,178 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
     LeanPcs.elementBytes_length, length_flatMap_elementBytes] at a2 a3 a4
   rw [claimBytesLC.price_eq]
   simp only [wordBytesOnto_price]
+  bound_ops
+  link_norm
+  link_omega
+
+/-! ## A claim and its opening -/
+
+/-- **The bound on a claim with its opening**: `perQM` a query of at most `492`, `fullAccM` a pair
+of queries of a level, the walk of the proof, and the frames, words and bytes around them. -/
+def openingM (cW : ℕ) : ℕ :=
+  492 * perQM cW + Pcs.fullAccM * 100000 + 348000000 + 250 * cW + 16500000
+
+/-- **A claim with its opening** off its `pcs_claim_opening` call: the claim's and `pcs_open`'s
+frames and words, the commitment and the claim's bytes, the scalars, the levels' phases, the walk
+of the proof. -/
+theorem pcsOpeningR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
+    pcsOpeningRC.price T d L hl tabs ≤ openingM cW := by
+  have hs : Pcs.siteWordM = 2800 := rfl
+  rw [pcsOpeningRC.price_eq]
+  -- the claim's call: its frame and four words
+  generalize hA : frRC.price d _ [hl, tabs] [] = A
+  have eA : A ≤ 20 * (2 * 2) + 4000 * 2 + 5000 := by
+    rw [← hA]
+    exact fr_le h _ _ _ (by rfl) (by omega)
+  generalize frR d _ [hl, tabs] [] = fc
+  generalize hS1 : siteWordsC.price d L fc T.pcsWords 3 4 = S1
+  have eS1 : S1 ≤ 4 * (cW + Pcs.siteWordM) + 1500 := by
+    rw [← hS1]
+    exact hP.siteWords h _ hT.pcsWords (by omega)
+  generalize siteWords d L fc T.pcsWords 3 4 = cw
+  -- the size
+  have hlg := logGTR_lt d (cw.getD 0 0) (b := Guest.B1.Pcs.pcsNSizes) (by decide)
+  have eL := logGTR_le h (cw.getD 0 0) (b := Guest.B1.Pcs.pcsNSizes) (by decide)
+  have hmin : Guest.B1.Pcs.pcsMinVars = 16 := rfl
+  have hsz : Guest.B1.Pcs.pcsNSizes = 17 := rfl
+  generalize hn : Guest.B1.Pcs.pcsMinVars +
+    logGTR d (cw.getD 0 0) Guest.B1.Pcs.pcsNSizes = n
+  have h16 : 16 ≤ n := by omega
+  have h32 : n ≤ 32 := by omega
+  have hc := (LeanPcs.levelCount_bounds h16 h32).2
+  -- `pcs_open`'s call: its frame and six words
+  generalize hB : frRC.price d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [] = B
+  have eB : B ≤ 20 * (5 * 5) + 4000 * 5 + 5000 := by
+    rw [← hB]
+    exact fr_le h _ _ _ (by rfl) (by omega)
+  generalize frR d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [] = fo
+  generalize hS2 : siteWordsC.price d L fo T.pcsWords 7 6 = S2
+  have eS2 : S2 ≤ 6 * (cW + Pcs.siteWordM) + 1500 := by
+    rw [← hS2]
+    exact hP.siteWords h _ hT.pcsWords (by omega)
+  generalize siteWords d L fo T.pcsWords 7 6 = ow
+  -- the commitment, the point, the value, the claim's bytes
+  have e1 := digestAtLanesR_le h (cw.getD 2 0)
+  have c5 := cellPow_le (c := 5) (k := 3) (by omega) (by omega)
+  have c6 := cellPow_le (c := 6) (k := 3) (by omega) (by omega)
+  have w5 := h.word ((cw.getD 2 0).limb 0 * addressOfIndex 5)
+  have w6 := h.word ((cw.getD 2 0).limb 0 * addressOfIndex 6)
+  have e2 := (wordsFromR_le h n ((cw.getD 1 0).limb 0) (by omega)).trans
+    (Nat.add_le_add_right (Nat.mul_le_mul_right (cW + 600) h32) 100)
+  have e3 := claimBytesL_le (n := n) (by omega) (digestAtLanesR d L (cw.getD 2 0))
+    (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5))
+    (wordsFromR d L ((cw.getD 1 0).limb 0) n)
+    (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 6))
+  rw [length_wordsFromR] at e3
+  -- the scalars
+  have e4 := Pcs.skOpen_price_le h16 h32
+  have hlen := (Pcs.skOpen_fit h16 h32).len
+  have e5 := skScalars_price_le (LeanPcs.skOpen n) (by omega)
+  have hsc := LeanPcs.openScalars_le h16 h32
+  have e6 := (wordsFromR_le h (LeanPcs.openScalars n) ((ow.getD 3 0).limb 0) (by omega)).trans
+    (Nat.add_le_add_right (Nat.mul_le_mul_right (cW + 600) hsc) 100)
+  have e7 := Pcs.levelCount_price_le (n := n) (by omega)
+  -- the levels' phases
+  have e8 := pcsLevelsR_le hpow hP hF h hT h16 h32 ow tabs (levelCount n) 0 (by omega)
+  have e9 := levelsM_le h16 h32 cW (levelCount n) 0 (by omega)
+  have hsum1 : ((List.range' 0 (levelCount n)).map (levelQueries n)).sum =
+      LeanPcs.openQueryCount n := by
+    rw [← List.range_eq_range']
+    rfl
+  have hsum2 : ((List.range' 0 (levelCount n)).map fun j ↦
+      levelQueries n j * levelQueries n j).sum = Pcs.openSquareCount n := by
+    rw [← List.range_eq_range']
+    rfl
+  rw [hsum1, hsum2] at e9
+  have hq := Nat.mul_le_mul_right (perQM cW) (LeanPcs.openQueryCount_le h16 h32)
+  have hsq := Nat.mul_le_mul_left Pcs.fullAccM (openSquareCount_le h16 h32)
+  have hlv := Nat.mul_le_mul_right (10 * cW + 1200500) hc
+  -- the walk of the proof
+  obtain ⟨hlens, hofit⟩ := pcsLevelsR_fit hP hF h16 h32 T d L ow tabs (levelCount n) 0 (by omega)
+  generalize pcsLevelsR T d L n ow tabs (levelCount n) 0 = os at *
+  have hos : Pcs.OpeningsFit os := fun phase hp ↦ by
+    refine ⟨?_, fun o ho ↦ hofit phase hp o ho⟩
+    have hm : phase.length ∈ os.map List.length := List.mem_map.2 ⟨phase, hp, rfl⟩
+    rw [hlens] at hm
+    obtain ⟨j, hj, hj'⟩ := List.mem_map.1 hm
+    have := (levelFit h16 h32 (show j < levelCount n by
+      have := (List.mem_range'_1.1 hj).2
+      omega)).queries
+    omega
+  have e10 := Pcs.proofOfReadK_price_le h16 h32 (digestAtLanesR d L (cw.getD 2 0))
+    (wordsFromR d L ((ow.getD 3 0).limb 0) (LeanPcs.openScalars n)) os hos
+  have hcount : Pcs.openCount os = LeanPcs.openQueryCount n := by
+    unfold Pcs.openCount
+    rw [hlens, hsum1]
+  have hsquares : Pcs.openSquares os = Pcs.openSquareCount n := by
+    have hm : (os.map fun phase ↦ phase.length * phase.length) =
+        (os.map List.length).map fun x ↦ x * x := by
+      rw [List.map_map]
+      rfl
+    unfold Pcs.openSquares
+    rw [hm, hlens, List.map_map]
+    exact hsum2
+  rw [hcount, hsquares] at e10
+  have hwalk := Pcs.openWalkBound_le h16 h32
+  unfold Pcs.openWalkBound at hwalk
+  unfold openingM
+  bound_ops
+  link_norm
+  link_omega
+
+/-! ## A statement's claims -/
+
+/-- As many claims as asked. -/
+theorem length_pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (hl tabs : E) :
+    ∀ (m c : ℕ), (pcsOpeningsR T d L hl tabs m c).length = m
+  | 0, _ => rfl
+  | m + 1, c => by rw [pcsOpeningsR, List.length_cons, length_pcsOpeningsR T d L hl tabs m (c + 1)]
+
+/-- **The claims `c, c + 1, …` of a statement with their openings**, `m` of them, each within
+`openingM`. -/
+theorem pcsOpeningsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (hl tabs : E) :
+    ∀ (m c : ℕ), c + m ≤ 16 →
+      Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price T d L hl tabs m c ≤
+        m * (openingM cW + 108000) + 200
+  | 0, c, hm => by
+    rw [Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price_eq]
+    bound_ops
+    simp only [Nat.rec_zero]
+    link_norm
+    link_omega
+  | m + 1, c, hm => by
+    have ih := pcsOpeningsR_le hpow hP hF h hT hl tabs m (c + 1) (by omega)
+    have e1 := hashPtr_price_le hpow hl (c := c) (by omega)
+    have e2 := pcsOpeningR_le hpow hP hF h hT (Guest.B1.Pcs.hashPtr hl c) tabs
+    rw [Auto.LeanVM.Guest.DecodeR.pcsOpeningsR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    rw [Nat.succ_mul]
+    bound_ops
+    link_norm
+    link_omega
+
+/-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its frame: its
+three words, then each of its `k ≤ 16` claims within `openingM`. -/
+theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
+    (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
+    pcsWitRC.price T d L fo ≤
+      (pcsWitR T d L fo).length * (openingM cW + 108000) + 3 * cW + 12000 := by
+  have hs : Pcs.siteWordM = 2800 := rfl
+  have e1 := hP.siteWords h fo hT.pcsWords (k := 0) (n := 3) (by omega)
+  have hmax : Guest.B1.Pcs.pcsMaxClaims = 16 := rfl
+  rw [pcsWitRC.price_eq]
+  have hlen : (pcsWitR T d L fo).length =
+      logGTR d ((siteWords d L fo T.pcsWords 0 3).getD 2 0) Guest.B1.Pcs.pcsMaxClaims + 1 := by
+    unfold pcsWitR
+    exact length_pcsOpeningsR T d L _ _ _ 0
+  rw [hlen]
+  generalize siteWords d L fo T.pcsWords 0 3 = vw
+  have hlg := logGTR_lt d (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
+  have eL := logGTR_le h (vw.getD 2 0) (b := Guest.B1.Pcs.pcsMaxClaims) (by decide)
+  have e2 := pcsOpeningsR_le hpow hP hF h hT (vw.getD 0 0) (vw.getD 1 0)
+    (logGTR d (vw.getD 2 0) Guest.B1.Pcs.pcsMaxClaims + 1) 0 (by omega)
   bound_ops
   link_norm
   link_omega
