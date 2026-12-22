@@ -262,29 +262,19 @@ meta partial def collectOpaque (e : Expr) (acc : Array Expr) : Array Expr :=
     | _ => acc
   if opaqueHeads.any e.isAppOf && !acc.any (· == e) then acc.push e else acc
 
-/-- Rewrite the main goal with `lhs = rhs`, proved by `tac`. -/
-meta def rewriteWith (lhs rhs : Expr) (tac : TSyntax `tactic) : TacticM Unit := do
-  if lhs == rhs then return
-  let eq ← mkEq lhs rhs
-  let pf ← mkFreshExprMVar eq
-  let gs ← Tactic.run pf.mvarId! (evalTactic tac)
-  unless gs.isEmpty do throwError "canonicalize: could not prove {eq}"
-  let g ← getMainGoal
-  let r ← g.rewrite (← g.getType) (← instantiateMVars pf)
-  let g' ← g.replaceTargetEq r.eNew r.eqProof
-  replaceMainGoal (g' :: r.mvarIds)
-
-/-- Rewrite the main goal with `lhs = ?rhs`, `?rhs` found by `tac`. -/
-meta def rewriteBy (lhs : Expr) (tac : TSyntax `tactic) : TacticM Unit := do
-  let rhs ← mkFreshExprMVar (← inferType lhs)
-  let eq ← mkEq lhs rhs
-  let pf ← mkFreshExprMVar eq
-  let gs ← Tactic.run pf.mvarId! (evalTactic tac)
-  unless gs.isEmpty do throwError "canonicalize: could not rewrite {lhs}"
-  let g ← getMainGoal
-  let r ← g.rewrite (← g.getType) (← instantiateMVars pf)
-  let g' ← g.replaceTargetEq r.eNew r.eqProof
-  replaceMainGoal (g' :: r.mvarIds)
+/-- A proof of `e = rhs` by the lemma `name`, its conclusion's left side unified with `e` and its other
+hypotheses, decidable propositions, closed by `decide`; `none` when the left side does not unify. -/
+meta def lemmaProof (name : Name) (e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let lem ← mkConstWithFreshMVarLevels name
+  let (xs, _, ty) ← forallMetaTelescopeReducing (← inferType lem)
+  let some (_, lhs, rhs) := ty.eq? | return none
+  unless ← isDefEq lhs e do return none
+  for x in xs do
+    unless ← x.mvarId!.isAssigned do
+      let p ← inferType x
+      if ← isProp p then
+        x.mvarId!.assign (← mkDecideProof (← instantiateMVars p))
+  return some (← instantiateMVars (mkAppN lem xs), ← instantiateMVars rhs)
 
 /-- `e` with its `xor`-tree arguments sorted, and a product's two operands ordered. -/
 meta def canonical (e : Expr) : MetaM Expr := do
@@ -300,16 +290,15 @@ meta def canonical (e : Expr) : MetaM Expr := do
     return mkAppN e.getAppFn ((args.set! 1 args[2]!).set! 2 args[1]!)
   return mkAppN e.getAppFn args
 
-/-- A proof of `a = b` by `ac_rfl`. -/
-meta def acProof (a b : Expr) : TacticM Expr := do
+/-- A proof of `a = b`, two `xor` trees equal up to order, by `ac_rfl`'s normalization. -/
+meta def acProof (a b : Expr) : MetaM Expr := do
   let pf ← mkFreshExprMVar (← mkEq a b)
-  let gs ← Tactic.run pf.mvarId! (evalTactic (← `(tactic| ac_rfl)))
-  unless gs.isEmpty do throwError "canonicalize: could not prove {a} = {b}"
+  Lean.Meta.AC.rewriteUnnormalizedRefl pf.mvarId!
   instantiateMVars pf
 
 /-- A proof of `e = c`, `e` and `c` applications of one function whose differing arguments are
 `xor` trees equal up to order, argument by argument. -/
-meta def argsProof (e c : Expr) : TacticM Expr := do
+meta def argsProof (e c : Expr) : MetaM Expr := do
   let f := e.getAppFn
   let mut cur := e.getAppArgs
   let mut pf ← mkEqRefl e
@@ -339,25 +328,21 @@ meta def canonicalizeStep (heads : List Name) : TacticM Bool := withMainContext 
     unless heads.any e.isAppOf do continue
     if e.isAppOf ``BitVec.packedBinOp then
       if e.getAppNumArgs == 6 && e.getArg! 3 == e.getArg! 4 then
-        rewriteBy e (← `(tactic| exact packedBinOp_add_self256 _ _))
+        let some (pf, _) ← lemmaProof ``packedBinOp_add_self256 e |
+          throwError "canonicalize: could not rewrite {e}"
+        rewriteProof pf
         return true
       continue
     let c ← canonical e
     unless c == e do
-      unless e.isAppOf ``BitVec.clmulQwords || e.isAppOf ``BitVec.clmul do
-        rewriteProof (← argsProof e c)
-        return true
-      let tac ← if e.isAppOf ``BitVec.clmulQwords then
-          `(tactic| first
-            | (congr 1 <;> ac_rfl)
-            | (refine (clmulQwords_comm256 _ _ _ (by decide)).trans ?_; congr 1 <;> ac_rfl)
-            | (refine (clmulQwords_comm128 _ _ _ (by decide)).trans ?_; congr 1 <;> ac_rfl))
-        else if e.isAppOf ``BitVec.clmul then
-          `(tactic| first
-            | (congr 1 <;> ac_rfl)
-            | (refine (ProverAsm.Field.clmul_comm _ _).trans ?_; congr 1 <;> ac_rfl))
-        else `(tactic| (congr 1 <;> ac_rfl))
-      rewriteWith e c tac
+      -- The arguments up to the order of their `xor` summands, or the product's two operands swapped
+      -- first (`clmulQwords_comm256`, `clmulQwords_comm128`, `Field.clmul_comm`).
+      let pf ← try argsProof e c catch _ => do
+        let comms := [``clmulQwords_comm256, ``clmulQwords_comm128, ``ProverAsm.Field.clmul_comm]
+        let some (p, swapped) ← comms.findSomeM? (lemmaProof · e) |
+          throwError "canonicalize: could not prove {e} = {c}"
+        mkEqTrans p (← argsProof swapped c)
+      rewriteProof pf
       return true
   return false
 
@@ -379,24 +364,37 @@ elab "canonicalize" : tactic => do
 
 /-! ## The tactics -/
 
+/-- The main goal, its annotations removed. -/
+meta def fieldTarget : TacticM Expr := do
+  return (← instantiateMVars (← getMainTarget)).cleanupAnnotations
+
+/-- Fail unless the main goal is a `∀` or an implication. -/
+elab "field_guard_forall" : tactic => withMainContext do
+  unless (← fieldTarget).isForall do throwError "field_guard_forall: not a ∀"
+
+/-- Fail unless the main goal is `Effects.All` of a store of a vector register. -/
+elab "field_guard_store" : tactic => withMainContext do
+  let t ← fieldTarget
+  unless t.isAppOf ``Kraken.Effects.All && t.getAppArgs.back!.isAppOf ``MachineData.storeAvx do
+    throwError "field_guard_store: not a store"
+
+/-- Fail unless the main goal is `Effects.All` of a nonempty list of instructions. -/
+elab "field_guard_step" : tactic => withMainContext do
+  let t ← fieldTarget
+  let eff := t.getAppArgs.back!
+  unless t.isAppOf ``Kraken.Effects.All && eff.isAppOf ``Directives.interp &&
+      !(eff.getArg! 1).isAppOf ``List.nil do
+    throwError "field_guard_step: not an instruction"
+
 /-- Run Kraken's semantics to the end of the program: `store` on a `vmovdqa` to memory, `step` on
 an instruction. -/
 syntax "field_loop" "(" tactic ")" "(" tactic ")" : tactic
-elab_rules : tactic
-  | `(tactic| field_loop ($store) ($step)) => do
-    for _ in [0:100000] do
-      let g ← getMainGoal
-      let t ← instantiateMVars (← g.getType)
-      if t.isForall then
-        evalTactic (← `(tactic| intros))
-        continue
-      unless t.isAppOf ``Kraken.Effects.All do return
-      let eff := t.getAppArgs.back!
-      if eff.isAppOf ``MachineData.storeAvx then
-        evalTactic store
-      else if eff.isAppOf ``Directives.interp && !(eff.getArg! 1).isAppOf ``List.nil then
-        evalTactic step
-      else return
+macro_rules
+  | `(tactic| field_loop ($store) ($step)) => `(tactic|
+    repeat (first
+      | (field_guard_forall; intros)
+      | (field_guard_store; $store)
+      | (field_guard_step; $step)))
 
 /-- Close `regs = (F192x4.mul ⟨a⟩ ⟨b⟩).regs` (or one coefficient of it) by the normal form. -/
 macro "field_close_x4" : tactic => `(tactic| (
