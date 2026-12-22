@@ -1295,31 +1295,42 @@ instructions, labels, and data and padding directives). -/
   | .instr (.avx _ _ _) => false
   | _ => true
 
-/-- Replace an AVX/`cld`/`std` instruction of size `size` with a data word of that size, leaving
-every other directive unchanged. Kraken does not run a data word of positive size
-(`.unimplemented`), so a run never steps the replaced instruction, and every byte offset, address
-and label stays. -/
-@[expose] def stripZmmsDf (size : Nat) (d : Directive) : Directive :=
-  if noZmmsDf d then d else .word size (.int64 0)
-
-/-- A sized directive with its AVX/`cld`/`std` instruction replaced (`stripZmmsDf`). -/
-@[expose] def stripSized (sd : Kraken.Sized Directive) : Kraken.Sized Directive :=
-  { directive := stripZmmsDf sd.size sd.directive, size := sd.size }
-
-private theorem size_stripSized (sd : Kraken.Sized Directive) : (stripSized sd).size = sd.size := rfl
-
-private theorem stripZmmsDf_of_noZmmsDf {size : Nat} {d : Directive} (h : noZmmsDf d = true) :
-    stripZmmsDf size d = d := by
-  simp [stripZmmsDf, h]
-
 /-- Only instructions are replaced. -/
-private theorem instr_of_not_noZmmsDf {d : Directive} (h : noZmmsDf d = false) :
+theorem instr_of_not_noZmmsDf {d : Directive} (h : noZmmsDf d = false) :
     ∃ i, d = .instr i := by
   cases d with
   | instr i => exact ⟨i, rfl⟩
   | _ => simp [noZmmsDf] at h
 
-/-- The layout of `stripZmmsDfHost h`: `h`'s sizes, on the stripped program. -/
+/-- The directives a strip keeps (`ok`); the others are instructions, which it replaces by data
+words of their size. -/
+structure Keep where
+  ok : Directive → Bool
+  instr : ∀ {d : Directive}, ok d = false → ∃ i, d = .instr i
+
+/-- The strip of the AVX, `cld` and `std` instructions (`noZmmsDf`). -/
+@[expose] def zmmsDfKeep : Keep := ⟨noZmmsDf, instr_of_not_noZmmsDf⟩
+
+/-- Replace an instruction `K` does not keep, of size `size`, with a data word of that size, leaving
+every other directive unchanged. Kraken does not run a data word of positive size
+(`.unimplemented`), so a run never steps the replaced instruction, and every byte offset, address
+and label stays. -/
+@[expose] def stripWith (K : Keep) (size : Nat) (d : Directive) : Directive :=
+  if K.ok d then d else .word size (.int64 0)
+
+/-- A sized directive stripped (`stripWith`). -/
+@[expose] def stripSized (K : Keep) (sd : Kraken.Sized Directive) : Kraken.Sized Directive :=
+  { directive := stripWith K sd.size sd.directive, size := sd.size }
+
+variable (K : Keep)
+
+private theorem size_stripSized (sd : Kraken.Sized Directive) : (stripSized K sd).size = sd.size := rfl
+
+private theorem stripWith_of_ok {K : Keep} {size : Nat} {d : Directive} (h : K.ok d = true) :
+    stripWith K size d = d := by
+  simp [stripWith, h]
+
+/-- The layout of a stripped host: `h`'s sizes, on the stripped program. -/
 @[expose, instance_reducible]
 def stripLayout (h : Host) (p : Program) : Kraken.Layout p where
   start := h.layout.start
@@ -1327,37 +1338,37 @@ def stripLayout (h : Host) (p : Program) : Kraken.Layout p where
   instrSize_pos := h.layout.instrSize_pos
   alignSize := h.layout.alignSize
 
-/-- `h`'s program with every AVX/`cld`/`std` instruction replaced by a data word of its size. -/
+/-- `h`'s program with every instruction `K` does not keep replaced by a data word of its size. -/
 @[expose] def stripProg (h : Host) : Program :=
-  (@Host.exe h).program.map fun sd => stripZmmsDf sd.size sd.directive
+  (@Host.exe h).program.map fun sd => stripWith K sd.size sd.directive
 
 private theorem stripProg_getElem? (h : Host) (i : Nat) :
-    (stripProg h)[i]? =
-      h.prog[i]?.map fun d => stripZmmsDf (@Kraken.Layout.size _ _ h.prog h.layout i) d := by
+    (stripProg K h)[i]? =
+      h.prog[i]?.map fun d => stripWith K (@Kraken.Layout.size _ _ h.prog h.layout i) d := by
   simp only [stripProg, List.getElem?_map, Host.exe, Kraken.Layout.apply_getElem?, Option.map_map]
   rfl
 
 private theorem stripLayout_size (h : Host) (i : Nat) :
-    (stripLayout h (stripProg h)).size i = @Kraken.Layout.size _ _ h.prog h.layout i := by
+    (stripLayout h (stripProg K h)).size i = @Kraken.Layout.size _ _ h.prog h.layout i := by
   unfold Kraken.Layout.size
   rw [stripProg_getElem?]
   cases hd : h.prog[i]? with
   | none => rfl
   | some d =>
     dsimp only [Option.map_some]
-    cases hno : noZmmsDf d with
+    cases hno : K.ok d with
     | true =>
-      rw [stripZmmsDf_of_noZmmsDf hno]
+      rw [stripWith_of_ok hno]
       cases d <;> rfl
     | false =>
-      obtain ⟨ins, rfl⟩ := instr_of_not_noZmmsDf hno
-      simp only [stripZmmsDf, hno, Bool.false_eq_true, ↓reduceIte, Kraken.Layout.size, hd]
+      obtain ⟨ins, rfl⟩ := K.instr hno
+      simp only [stripWith, hno, Bool.false_eq_true, ↓reduceIte, Kraken.Layout.size, hd]
 
 /-- The stripped program laid out: `h`'s laid out program, each directive stripped. -/
 private theorem apply_strip (h : Host) :
-    (stripLayout h (stripProg h)).apply (stripProg h) =
+    (stripLayout h (stripProg K h)).apply (stripProg K h) =
       { startAddr := (@Host.exe h).startAddr
-        program := (@Host.exe h).program.map stripSized } := by
+        program := (@Host.exe h).program.map (stripSized K) } := by
   simp only [Kraken.Layout.apply]
   congr 1
   apply List.ext_getElem?
@@ -1367,21 +1378,21 @@ private theorem apply_strip (h : Host) :
   cases h.prog[i]? <;> rfl
 
 private theorem sizeBefore_map_stripSized (e : Executable) (k : Nat) :
-    ({ startAddr := e.startAddr, program := e.program.map stripSized } : Executable).sizeBefore k =
+    ({ startAddr := e.startAddr, program := e.program.map (stripSized K) } : Executable).sizeBefore k =
       e.sizeBefore k := by
   simp only [Kraken.Executable.sizeBefore, ← List.map_take, List.map_map]
   rfl
 
 private theorem addrOf_map_stripSized (e : Executable) (k : Nat) :
-    ({ startAddr := e.startAddr, program := e.program.map stripSized } : Executable).addrOf k =
+    ({ startAddr := e.startAddr, program := e.program.map (stripSized K) } : Executable).addrOf k =
       e.addrOf k := by
   simp only [Kraken.Executable.addrOf, sizeBefore_map_stripSized]
 
-/-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host`, preserving all addresses,
+/-- Strip every instruction `K` does not keep from a Kraken `Host`, preserving all addresses,
 sizes, and labels. -/
-@[expose, instance_reducible] def stripZmmsDfHost (h : Host) : Host where
-  prog := stripProg h
-  layout := stripLayout h (stripProg h)
+@[expose, instance_reducible] def stripHost (h : Host) : Host where
+  prog := stripProg K h
+  layout := stripLayout h (stripProg K h)
   addr_determines_offset := by
     intro j k haddr
     rw [apply_strip] at haddr ⊢
@@ -1389,16 +1400,19 @@ sizes, and labels. -/
     rw [sizeBefore_map_stripSized, sizeBefore_map_stripSized]
     exact h.addr_determines_offset j k haddr
 
+/-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
+@[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h
+
 private theorem exe_strip (h : Host) :
-    @Host.exe (stripZmmsDfHost h) =
+    @Host.exe (stripHost K h) =
       { startAddr := (@Host.exe h).startAddr
-        program := (@Host.exe h).program.map stripSized } :=
-  apply_strip h
+        program := (@Host.exe h).program.map (stripSized K) } :=
+  apply_strip K h
 
 /-- **Addresses are kept**: directive `k` of the stripped host is at its address in `h`. -/
 theorem addrOf_stripZmmsDfHost (h : Host) (k : Nat) :
     @Host.addrOf (stripZmmsDfHost h) k = @Host.addrOf h k := by
-  show (@Host.exe (stripZmmsDfHost h)).addrOf k = (@Host.exe h).addrOf k
+  show (@Host.exe (stripHost zmmsDfKeep h)).addrOf k = (@Host.exe h).addrOf k
   rw [exe_strip, addrOf_map_stripSized]
 
 /-- A block without AVX, `cld` or `std` instructions sits in the stripped program where it sits in
@@ -1407,19 +1421,19 @@ theorem isInfixAt_stripZmmsDfHost (h : Host) {b : List Directive} {k : Nat}
     (hb : b.IsInfixAt h.prog k) (hno : b.all noZmmsDf = true) :
     b.IsInfixAt (stripZmmsDfHost h).prog k := by
   rw [List.all_eq_true] at hno
-  change b.IsInfixAt (stripProg h) k
+  change b.IsInfixAt (stripProg zmmsDfKeep h) k
   have h1 := List.isInfixAt_iff_getElem?.mp hb
   refine List.isInfixAt_iff_getElem?.mpr fun i hi => ?_
   rw [stripProg_getElem?, h1 i hi, Option.map_some,
-    stripZmmsDf_of_noZmmsDf (hno _ (List.getElem_mem hi))]
+    stripWith_of_ok (K := zmmsDfKeep) (hno _ (List.getElem_mem hi))]
 
-/-- An addressed directive with its AVX/`cld`/`std` instruction replaced (`stripZmmsDf`). -/
+/-- An addressed directive stripped (`stripWith`). -/
 private def stripAddr (a : Kraken.Addressable Directive) : Kraken.Addressable Directive :=
-  { a with directive := stripZmmsDf a.size a.directive }
+  { a with directive := stripWith K a.size a.directive }
 
 private theorem withAddresses_strip (h : Host) :
-    (@Host.exe (stripZmmsDfHost h)).withAddresses =
-      (@Host.exe h).withAddresses.map fun a => stripAddr a := by
+    (@Host.exe (stripHost K h)).withAddresses =
+      (@Host.exe h).withAddresses.map fun a => stripAddr K a := by
   apply List.ext_getElem?
   intro i
   simp only [List.getElem?_map, Kraken.Executable.getElem?_withAddresses_eq]
@@ -1427,21 +1441,21 @@ private theorem withAddresses_strip (h : Host) :
   simp only [List.getElem?_map, Option.map_map]
   cases (@Host.exe h).program[i]? <;> rfl
 
-private theorem stripZmmsDf_isLabel (size : Nat) (d : Directive) (lb : Label) :
-    (stripZmmsDf size d).isLabel lb = d.isLabel lb := by
-  cases hno : noZmmsDf d with
-  | true => rw [stripZmmsDf_of_noZmmsDf hno]
+private theorem stripWith_isLabel (size : Nat) (d : Directive) (lb : Label) :
+    (stripWith K size d).isLabel lb = d.isLabel lb := by
+  cases hno : K.ok d with
+  | true => rw [stripWith_of_ok hno]
   | false =>
-    obtain ⟨ins, rfl⟩ := instr_of_not_noZmmsDf hno
-    simp [stripZmmsDf, hno, Kraken.Directive.isLabel]
+    obtain ⟨ins, rfl⟩ := K.instr hno
+    simp [stripWith, hno, Kraken.Directive.isLabel]
 
-private theorem stripZmmsDf_eq_label_iff (size : Nat) (d : Directive) (lb : Label) :
-    (stripZmmsDf size d = .label lb) ↔ (d = .label lb) := by
-  rw [← Kraken.Directive.isLabel_iff, ← Kraken.Directive.isLabel_iff, stripZmmsDf_isLabel]
+private theorem stripWith_eq_label_iff (size : Nat) (d : Directive) (lb : Label) :
+    (stripWith K size d = .label lb) ↔ (d = .label lb) := by
+  rw [← Kraken.Directive.isLabel_iff, ← Kraken.Directive.isLabel_iff, stripWith_isLabel]
 
-/-- Label and GOT-slot resolution of `stripZmmsDfHost h` is identical to `h`. -/
-theorem stripZmmsDfHost_labels (h : Host) :
-    @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := by
+/-- Label and GOT-slot resolution of a stripped host is identical to `h`. -/
+theorem stripHost_labels (h : Host) :
+    @instLabelsOfHost (stripHost K h) = @instLabelsOfHost h := by
   simp only [instLabelsOfHost, Kraken.Executable.labels]
   congr 1
   funext lb
@@ -1450,54 +1464,65 @@ theorem stripZmmsDfHost_labels (h : Host) :
   | nil => rfl
   | cons x xs ih =>
     rw [List.map_cons, List.findSome?_cons, List.findSome?_cons, ih]
-    simp only [stripAddr, stripZmmsDf_isLabel]
+    simp only [stripAddr, stripWith_isLabel]
+
+/-- Label and GOT-slot resolution of `stripZmmsDfHost h` is identical to `h`. -/
+theorem stripZmmsDfHost_labels (h : Host) :
+    @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h :=
+  stripHost_labels zmmsDfKeep h
 
 private theorem findIdx?_label_strip (h : Host) (lb : Label) :
-    (stripProg h).findIdx? (· = .label lb) = h.prog.findIdx? (· = .label lb) := by
+    (stripProg K h).findIdx? (· = .label lb) = h.prog.findIdx? (· = .label lb) := by
   have hp : h.prog = (@Host.exe h).program.map (·.directive) :=
     (Kraken.Layout.map_directive_apply h.prog).symm
   rw [stripProg, hp, List.findIdx?_map, List.findIdx?_map]
   congr 1
   funext sd
-  simp only [Function.comp_apply, stripZmmsDf_eq_label_iff]
+  simp only [Function.comp_apply, stripWith_eq_label_iff]
 
-/-- Any `Placed` function whose directives all satisfy `noZmmsDf` transfers directly to
-`stripZmmsDfHost h`. -/
-theorem Placed.toStripZmmsDf [h : Host] {F : List Directive} {k : Nat}
-    (hp : Placed F k) (hno : F.all noZmmsDf = true) :
-    @Placed (stripZmmsDfHost h) F k := by
+/-- Any `Placed` function whose directives `K` all keeps transfers directly to `stripHost K h`. -/
+theorem Placed.toStrip [h : Host] {F : List Directive} {k : Nat}
+    (hp : Placed F k) (hno : F.all K.ok = true) :
+    @Placed (stripHost K h) F k := by
   rw [List.all_eq_true] at hno
   refine ⟨?_, ?_⟩
-  · change F.IsInfixAt (stripProg h) k
+  · change F.IsInfixAt (stripProg K h) k
     have h1 := List.isInfixAt_iff_getElem?.mp hp.1
     refine List.isInfixAt_iff_getElem?.mpr fun i hi => ?_
     rw [stripProg_getElem?, h1 i hi, Option.map_some,
-      stripZmmsDf_of_noZmmsDf (hno _ (List.getElem_mem hi))]
+      stripWith_of_ok (hno _ (List.getElem_mem hi))]
   · intro j hj
     cases hdj : F[j] with
     | label l =>
       have h1 := hp.2 j hj
       rw [hdj] at h1
-      change (stripProg h).findIdx? (· = .label l) = some (k + j)
+      change (stripProg K h).findIdx? (· = .label l) = some (k + j)
       rw [findIdx?_label_strip]
       exact h1
     | _ => trivial
 
+/-- Any `Placed` function whose directives all satisfy `noZmmsDf` transfers directly to
+`stripZmmsDfHost h`. -/
+theorem Placed.toStripZmmsDf [h : Host] {F : List Directive} {k : Nat}
+    (hp : Placed F k) (hno : F.all noZmmsDf = true) :
+    @Placed (stripZmmsDfHost h) F k :=
+  hp.toStrip zmmsDfKeep hno
+
 private theorem directivesAtAddress_strip (h : Host) (pc : Int64) :
-    (@Host.exe (stripZmmsDfHost h)).directivesAtAddress pc =
-      ((@Host.exe h).directivesAtAddress pc).map stripSized := by
+    (@Host.exe (stripHost K h)).directivesAtAddress pc =
+      ((@Host.exe h).directivesAtAddress pc).map (stripSized K) := by
   simp only [Kraken.Executable.directivesAtAddress]
   rw [withAddresses_strip]
   generalize (@Host.exe h).withAddresses = xs
   have hdw : ∀ (ys : List (Kraken.Addressable Directive)),
-      (ys.map fun a => stripAddr a).dropWhile (·.addr ≠ pc) =
+      (ys.map fun a => stripAddr K a).dropWhile (·.addr ≠ pc) =
       (ys.dropWhile (·.addr ≠ pc)).map fun a =>
-        stripAddr a := by
+        stripAddr K a := by
     intro ys
     induction ys with
     | nil => rfl
     | cons y ys ih =>
-      have ha : (stripAddr y).addr = y.addr := rfl
+      have ha : (stripAddr K y).addr = y.addr := rfl
       simp only [List.map_cons, List.dropWhile_cons, ha]
       by_cases hy : y.addr = pc
       · rw [ite_eq_right (by simpa using hy), ite_eq_right (by simpa using hy)]
@@ -1505,14 +1530,14 @@ private theorem directivesAtAddress_strip (h : Host) (pc : Int64) :
       · rw [ite_eq_left (decide_eq_true hy), ite_eq_left (decide_eq_true hy)]
         exact ih
   have htw : ∀ (ys : List (Kraken.Addressable Directive)),
-      (ys.map fun a => stripAddr a).takeWhile (·.addr = pc) =
+      (ys.map fun a => stripAddr K a).takeWhile (·.addr = pc) =
       (ys.takeWhile (·.addr = pc)).map fun a =>
-        stripAddr a := by
+        stripAddr K a := by
     intro ys
     induction ys with
     | nil => rfl
     | cons y ys ih =>
-      have ha : (stripAddr y).addr = y.addr := rfl
+      have ha : (stripAddr K y).addr = y.addr := rfl
       simp only [List.map_cons, List.takeWhile_cons, ha]
       by_cases hy : y.addr = pc
       · rw [ite_eq_left (decide_eq_true hy), ite_eq_left (decide_eq_true hy), List.map_cons, ih]
@@ -1523,10 +1548,10 @@ private theorem directivesAtAddress_strip (h : Host) (pc : Int64) :
 
 /-- An instruction of `h` at an address has positive size. -/
 private theorem pos_of_mem_directivesAtAddress (h : Host) {pc : Int64} {sd : Kraken.Sized Directive}
-    (hsd : sd ∈ (@Host.exe h).directivesAtAddress pc) (hno : noZmmsDf sd.directive = false) :
+    (hsd : sd ∈ (@Host.exe h).directivesAtAddress pc) (hno : K.ok sd.directive = false) :
     0 < sd.size := by
   obtain ⟨i, rfl, -⟩ := Kraken.Program.mem_directivesAtAddress (layout := h.layout) h.prog hsd
-  obtain ⟨ins, hi⟩ := instr_of_not_noZmmsDf hno
+  obtain ⟨ins, hi⟩ := K.instr hno
   simp only [Fin.getElem_fin] at hi
   simp only [Kraken.Layout.size, List.getElem?_eq_getElem i.isLt]
   rw [hi]
@@ -1981,43 +2006,59 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
     dsimp only [Operation.interp] at h ⊢
     exact regOrMem_preserves_zmms_df mask p (fun _ _ hz hd h1 => hnext _ hz hd h1) h
 
-private theorem directive_strip_lift [Kraken.Labels]
-    (sd : Kraken.Sized Directive) (hpos : noZmmsDf sd.directive = false → 0 < sd.size)
+/-- A relation from a state the run reached to the one it started from (`R m₁ m`), reflexive and
+transitive: what a step of a stripped host keeps. -/
+structure Kept' (R : MachineData → MachineData → Prop) : Prop where
+  refl : ∀ m, R m m
+  trans : ∀ {m₁ m₂ m₃}, R m₃ m₂ → R m₂ m₁ → R m₃ m₁
+
+/-- Instruction `ins`, run from `m`, reaches only states `R`-related to `m`. -/
+def InstrKeeps [Kraken.Labels] (R : MachineData → MachineData → Prop) (ins : Instr) : Prop :=
+  ∀ (m : MachineData) (p : Std.Rco Int64) {next₁ next₂ : MachineData → Effects}
+    {jmp₁ jmp₂ : Int64 → MachineData → Effects} {P Q : MachineState → Prop},
+    (∀ m₁, R m₁ m → (next₁ m₁).All P → (next₂ m₁).All Q) →
+    (∀ a m₁, R m₁ m → (jmp₁ a m₁).All P → (jmp₂ a m₁).All Q) →
+    (Directive.interp (.instr ins) m p next₁ jmp₁).All P →
+    (Directive.interp (.instr ins) m p next₂ jmp₂).All Q
+
+private theorem directive_strip_lift [Kraken.Labels] {R : MachineData → MachineData → Prop}
+    (hR : Kept' R) (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins)
+    (sd : Kraken.Sized Directive) (hpos : K.ok sd.directive = false → 0 < sd.size)
     (p : Std.Rco Int64) {m : MachineData}
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
     {P Q : MachineState → Prop}
-    (hnext : ∀ m₁, m₁.zmms = m.zmms → m₁.df = m.df → (next₁ m₁).All P → (next₂ m₁).All Q)
-    (hjmp : ∀ a m₁, m₁.zmms = m.zmms → m₁.df = m.df → (jmp₁ a m₁).All P → (jmp₂ a m₁).All Q)
-    (h : ((stripSized sd).directive.interp m p next₁ jmp₁).All P) :
+    (hnext : ∀ m₁, R m₁ m → (next₁ m₁).All P → (next₂ m₁).All Q)
+    (hjmp : ∀ a m₁, R m₁ m → (jmp₁ a m₁).All P → (jmp₂ a m₁).All Q)
+    (h : ((stripSized K sd).directive.interp m p next₁ jmp₁).All P) :
     (sd.directive.interp m p next₂ jmp₂).All Q := by
   obtain ⟨d, size⟩ := sd
   dsimp only [stripSized] at h hpos ⊢
-  cases hno : noZmmsDf d with
+  cases hno : K.ok d with
   | true =>
-    rw [stripZmmsDf_of_noZmmsDf hno] at h
+    rw [stripWith_of_ok hno] at h
     cases d with
-    | label _ => exact hnext m rfl rfl h
+    | label _ => exact hnext m (hR.refl m) h
     | byteArray bs =>
       unfold Directive.interp at h ⊢
       by_cases he : bs.isEmpty = true
-      · simp only [he, ↓reduceIte] at h ⊢; exact hnext m rfl rfl h
+      · simp only [he, ↓reduceIte] at h ⊢; exact hnext m (hR.refl m) h
       · simp only [he, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All] at h
     | word n _ =>
       cases n with
-      | zero => exact hnext m rfl rfl h
+      | zero => exact hnext m (hR.refl m) h
       | succ _ => exact False.elim h
     | align a pad =>
       dsimp only [Directive.interp] at h ⊢
       split at h
       · rename_i ha
         simp only [ha, ↓reduceIte]
-        exact hnext _ rfl rfl h
+        exact hnext _ (hR.refl _) h
       · rename_i ha
         simp only [ha, Bool.false_eq_true, ↓reduceIte]
         split at h
         · rename_i hp
           simp only [hp, ↓reduceIte]
-          exact hnext _ rfl rfl h
+          exact hnext _ (hR.refl _) h
         · rename_i hp
           simp only [hp, Bool.false_eq_true, ↓reduceIte]
           cases pad with
@@ -2027,65 +2068,99 @@ private theorem directive_strip_lift [Kraken.Labels]
             split at h
             · rename_i hb
               simp only [hb, ↓reduceIte, Kraken.Effects.All] at h ⊢
-              exact hnext _ rfl rfl h
+              exact hnext _ (hR.refl _) h
             · exact False.elim h
     | nop _ =>
       dsimp only [Directive.interp, Kraken.Effects.All] at h ⊢
-      exact hnext _ rfl rfl h
+      exact hnext _ (hR.refl _) h
     | nops n =>
       dsimp only [Directive.interp] at h ⊢
       split at h
       · rename_i hn
         simp only [hn, ↓reduceIte]
-        exact hnext _ rfl rfl h
+        exact hnext _ (hR.refl _) h
       · rename_i hn
         simp only [hn, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All] at h ⊢
-        exact hnext _ rfl rfl h
-    | instr ins =>
-      cases ins with
-      | avx _ _ _ => cases hno
-      | regular addr_sz op_sz op =>
-        unfold Directive.interp Instr.interp at h ⊢
-        simp only [Kraken.Effects.All] at h ⊢
-        letI : AddressSize := ⟨addr_sz⟩
-        exact operation_preserves_zmms_df op hno p hnext hjmp h
+        exact hnext _ (hR.refl _) h
+    | instr ins => exact hins ins hno m p hnext hjmp h
   | false =>
     have hs := hpos hno
-    simp only [stripZmmsDf, hno, Bool.false_eq_true, ↓reduceIte, Directive.interp] at h
+    simp only [stripWith, hno, Bool.false_eq_true, ↓reduceIte, Directive.interp] at h
     have hne : (size == 0) = false := by simpa using Nat.pos_iff_ne_zero.mp hs
     simp only [hne, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All] at h
 
-private theorem directives_strip_lift [Kraken.Labels]
+private theorem directives_strip_lift [Kraken.Labels] {R : MachineData → MachineData → Prop}
+    (hR : Kept' R) (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins)
     (ds : List (Kraken.Sized Directive))
-    (hpos : ∀ sd ∈ ds, noZmmsDf sd.directive = false → 0 < sd.size) (pc : Int64) {m : MachineData}
+    (hpos : ∀ sd ∈ ds, K.ok sd.directive = false → 0 < sd.size) (pc : Int64) {m : MachineData}
     {ret₁ ret₂ : Int64 → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ a m₁, m₁.zmms = m.zmms → m₁.df = m.df → (ret₁ a m₁).All P → (ret₂ a m₁).All Q)
-    (h : (Directives.interp (ds.map stripSized) m pc ret₁).All P) :
+    (hret : ∀ a m₁, R m₁ m → (ret₁ a m₁).All P → (ret₂ a m₁).All Q)
+    (h : (Directives.interp (ds.map (stripSized K)) m pc ret₁).All P) :
     (Directives.interp ds m pc ret₂).All Q := by
   induction ds generalizing pc m with
-  | nil => exact hret pc m rfl rfl h
+  | nil => exact hret pc m (hR.refl m) h
   | cons hd tl ih =>
     simp only [List.map_cons, Directives.interp, size_stripSized] at h ⊢
-    exact directive_strip_lift hd (hpos hd List.mem_cons_self) ⟨pc, pc + .ofNat hd.size⟩
-      (fun m₁ hz hd' h' => ih (fun sd hsd => hpos sd (List.mem_cons_of_mem _ hsd))
+    exact directive_strip_lift K hR hins hd (hpos hd List.mem_cons_self) ⟨pc, pc + .ofNat hd.size⟩
+      (fun m₁ h1 h' => ih (fun sd hsd => hpos sd (List.mem_cons_of_mem _ hsd))
         (pc + .ofNat hd.size)
-        (fun a m₂ hz2 hd2 => hret a m₂ (hz2.trans hz) (hd2.trans hd')) h')
+        (fun a m₂ h2 => hret a m₂ (hR.trans h2 h1)) h')
       hret h
+
+/-- Any step that succeeds in `stripHost K h` succeeds identically in `h`, to a state `R`-related
+to the start, when each instruction `K` keeps keeps `R`. -/
+theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
+    (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
+    {P Q : MachineState → Prop} (hstep : step1 (@Host.exe (stripHost K h)) s P)
+    (hPQ : ∀ st', R st'.data s.data → P st' → Q st') :
+    step1 Host.exe s Q := by
+  unfold step1 Executable.step at hstep ⊢
+  have hL := stripHost_labels K h
+  simp only [instLabelsOfHost] at hL
+  dsimp only at hstep ⊢
+  rw [hL, directivesAtAddress_strip K h] at hstep
+  exact directives_strip_lift K hR hins _
+    (fun sd hsd => pos_of_mem_directivesAtAddress K h hsd) s.pc
+    (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
+    (fun a m₁ h1 h' => hPQ ⟨m₁, a⟩ h1 h') hstep
+
+/-- **Multi-step lifting**: any execution that succeeds in `stripHost K h` succeeds identically in
+`h`, its end `R`-related to its start. -/
+theorem Eventually.lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
+    (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
+    {Q : MachineState → Prop} (hev : Eventually (step1 (@Host.exe (stripHost K h))) Q s) :
+    Eventually (step1 Host.exe) (fun st => Q st ∧ R st.data s.data) s := by
+  induction hev with
+  | done s' hq => exact Eventually.done _ ⟨hq, hR.refl _⟩
+  | step s' mid hstep _ ih =>
+    refine Eventually.step _ _ ?_ (fun _ hnext => hnext)
+    exact step1_lift_strip K hR hins hstep fun st' h1 hmid =>
+      Eventually.mono (ih st' hmid) fun st ⟨hq, h2⟩ => ⟨hq, hR.trans h2 h1⟩
+
+/-! ### `zmms` and `df` -/
+
+private theorem keptZmmsDf : Kept' fun m₁ m => m₁.zmms = m.zmms ∧ m₁.df = m.df :=
+  ⟨fun _ => ⟨rfl, rfl⟩, fun h2 h1 => ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩⟩
+
+private theorem instrKeeps_zmmsDf [Kraken.Labels] (ins : Instr) (hno : noZmmsDf (.instr ins) = true) :
+    InstrKeeps (fun m₁ m => m₁.zmms = m.zmms ∧ m₁.df = m.df) ins := by
+  intro m p next₁ next₂ jmp₁ jmp₂ P Q hnext hjmp h
+  cases ins with
+  | avx _ _ _ => cases hno
+  | regular addr_sz op_sz op =>
+    unfold Directive.interp Instr.interp at h ⊢
+    simp only [Kraken.Effects.All] at h ⊢
+    letI : AddressSize := ⟨addr_sz⟩
+    exact operation_preserves_zmms_df op hno p (fun m₁ hz hd => hnext m₁ ⟨hz, hd⟩)
+      (fun a m₁ hz hd => hjmp a m₁ ⟨hz, hd⟩) h
 
 /-- Any step that succeeds in `stripZmmsDfHost h` succeeds identically in `h` and preserves both
 `zmms` and `df`. -/
 theorem step1_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineState → Prop}
     (hstep : step1 (@Host.exe (stripZmmsDfHost h)) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
-    step1 Host.exe s Q := by
-  unfold step1 Executable.step at hstep ⊢
-  have hL := stripZmmsDfHost_labels h
-  simp only [instLabelsOfHost] at hL
-  dsimp only at hstep ⊢
-  rw [hL, directivesAtAddress_strip h] at hstep
-  exact directives_strip_lift _ (fun sd hsd => pos_of_mem_directivesAtAddress h hsd) s.pc
-    (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
-    (fun a m₁ hz hd h' => hPQ ⟨m₁, a⟩ hz hd h') hstep
+    step1 Host.exe s Q :=
+  step1_lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hstep fun st' h1 => hPQ st' h1.1 h1.2
 
 /-- **Multi-step lifting and `zmms`/`df` preservation**: any execution that succeeds in
 `stripZmmsDfHost h` succeeds identically in the full host `h` (even when `h` contains arbitrary
@@ -2094,29 +2169,33 @@ theorem Eventually.lift_stripZmmsDf [h : Host] {s : MachineState} {Q : MachineSt
     (hev : Eventually (step1 (@Host.exe (stripZmmsDfHost h)))
       Q s) :
     Eventually (step1 Host.exe)
-      (fun st => Q st ∧ st.data.zmms = s.data.zmms ∧ st.data.df = s.data.df) s := by
-  induction hev with
-  | done s' hq => exact Eventually.done _ ⟨hq, rfl, rfl⟩
-  | step s' mid hstep _ ih =>
-    refine Eventually.step _ _ ?_ (fun _ hnext => hnext)
-    exact step1_lift_stripZmmsDf hstep fun st' hz hd hmid =>
-      Eventually.mono (ih st' hmid) fun st ⟨hq, hz', hd'⟩ =>
-        ⟨hq, hz'.trans hz, hd'.trans hd⟩
+      (fun st => Q st ∧ st.data.zmms = s.data.zmms ∧ st.data.df = s.data.df) s :=
+  Eventually.lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hev
 
 /-- Every step keeps the direction flag. -/
 def DfKept [Host] : Prop := ∀ (s : MachineState) (Q : MachineState → Prop),
   step1 Host.exe s Q → step1 Host.exe s (fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
 
-private theorem noZmmsDf_stripZmmsDf (size : Nat) (d : Directive) :
-    noZmmsDf (stripZmmsDf size d) = true := by
-  unfold stripZmmsDf
+private theorem ok_stripWith (size : Nat) (d : Directive) :
+    K.ok (stripWith K size d) = true ∨ ∃ n v, stripWith K size d = .word n v := by
+  unfold stripWith
   split
-  · assumption
-  · rfl
+  · exact .inl ‹_›
+  · exact .inr ⟨_, _, rfl⟩
+
+/-- `K` keeps every directive but instructions. -/
+private theorem ok_word (n : Nat) (v : ConstExpr) : K.ok (.word n v) = true := by
+  cases hk : K.ok (.word n v) with
+  | true => rfl
+  | false => obtain ⟨i, hi⟩ := K.instr hk; cases hi
 
 private theorem stripSized_idem (sd : Kraken.Sized Directive) :
-    stripSized (stripSized sd) = stripSized sd := by
-  simp [stripSized, stripZmmsDf_of_noZmmsDf (noZmmsDf_stripZmmsDf _ _)]
+    stripSized K (stripSized K sd) = stripSized K sd := by
+  rcases ok_stripWith K sd.size sd.directive with h | ⟨n, v, h⟩
+  · simp [stripSized, stripWith_of_ok h]
+  · have h' : (stripSized K sd).directive = .word n v := h
+    simp only [stripSized] at h' ⊢
+    rw [h', stripWith_of_ok (ok_word K n v)]
 
 /-- In `stripZmmsDfHost h` every step keeps the direction flag: no directive writes it. -/
 theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
@@ -2124,18 +2203,24 @@ theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
   intro s Q hstep
   unfold step1 Executable.step at hstep ⊢
   dsimp only at hstep ⊢
-  rw [directivesAtAddress_strip h] at hstep ⊢
+  rw [directivesAtAddress_strip zmmsDfKeep h] at hstep ⊢
   have hid : ∀ ds : List (Kraken.Sized Directive),
-      (ds.map stripSized).map stripSized = ds.map stripSized := by
+      (ds.map (stripSized zmmsDfKeep)).map (stripSized zmmsDfKeep) = ds.map (stripSized zmmsDfKeep) := by
     intro ds
     simp [List.map_map, Function.comp_def, stripSized_idem]
   rw [← hid] at hstep
-  refine directives_strip_lift _ (fun sd hsd hno => ?_) s.pc
+  refine directives_strip_lift zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf _ (fun sd hsd hno => ?_) s.pc
     (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩) (P := Q)
     (Q := fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
-    (fun a m₁ _ hd h' => ⟨h', hd⟩) hstep
+    (fun a m₁ h1 h' => ⟨h', h1.2⟩) hstep
   obtain ⟨sd₀, -, rfl⟩ := List.mem_map.mp hsd
-  simp [stripSized, noZmmsDf_stripZmmsDf] at hno
+  rcases ok_stripWith zmmsDfKeep sd₀.size sd₀.directive with h1 | ⟨n, v, h1⟩
+  · have h2 : zmmsDfKeep.ok (stripSized zmmsDfKeep sd₀).directive = true := h1
+    rw [h2] at hno
+    cases hno
+  · have h2 : (stripSized zmmsDfKeep sd₀).directive = .word n v := h1
+    rw [h2, ok_word] at hno
+    cases hno
 
 /-- An execution of a host that keeps the direction flag keeps it throughout. -/
 theorem Eventually.dfKept [Host] (hk : DfKept) {Q : MachineState → Prop} {s : MachineState}
@@ -2146,6 +2231,270 @@ theorem Eventually.dfKept [Host] (hk : DfKept) {Q : MachineState → Prop} {s : 
   | step s' mid hstep _ ih =>
     refine Eventually.step _ (fun st => mid st ∧ st.data.df = s'.data.df) (hk _ _ hstep)
       fun st h₁ => Eventually.mono (ih st h₁.1) fun st₂ h₂ => ⟨h₂.1, h₂.2.trans h₁.2⟩
+
+/-! ### `df` alone: AVX code -/
+
+/-- Decidable check that a directive never modifies `df`: all but `cld` and `std`. -/
+@[expose] def noDf : Directive → Bool
+  | .instr (.regular _ _ .cld) => false
+  | .instr (.regular _ _ .std) => false
+  | _ => true
+
+theorem instr_of_not_noDf {d : Directive} (h : noDf d = false) : ∃ i, d = .instr i := by
+  cases d with
+  | instr i => exact ⟨i, rfl⟩
+  | _ => simp [noDf] at h
+
+/-- The strip of the `cld` and `std` instructions (`noDf`). -/
+@[expose] def dfKeep : Keep := ⟨noDf, instr_of_not_noDf⟩
+
+/-- Strip every `cld`/`std` instruction from a Kraken `Host` (`stripHost dfKeep`): AVX code stays. -/
+@[expose, reducible] def stripDfHost (h : Host) : Host := stripHost dfKeep h
+
+/-- Label and GOT-slot resolution of `stripDfHost h` is identical to `h`. -/
+theorem stripDfHost_labels (h : Host) : @instLabelsOfHost (stripDfHost h) = @instLabelsOfHost h :=
+  stripHost_labels dfKeep h
+
+/-- Any `Placed` function with no `cld` or `std` transfers directly to `stripDfHost h`. -/
+theorem Placed.toStripDf [h : Host] {F : List Directive} {k : Nat} (hp : Placed F k)
+    (hno : F.all noDf = true) : @Placed (stripDfHost h) F k :=
+  hp.toStrip dfKeep hno
+
+section
+variable {b : Bool}
+
+private theorem load_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) (w : Width)
+    {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (m.load addr w ret₁).All P) : (m.load addr w ret₂).All Q :=
+  load_preserves_zmms_df addr w (fun v m₁ _ hd => hret v m₁ (hd.trans hm)) h
+
+private theorem store_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) {w : Width}
+    (v : w.type) {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.store addr v ret₁).All P) : (m.store addr v ret₂).All Q :=
+  store_preserves_zmms_df addr v (fun m₁ _ hd => hret m₁ (hd.trans hm)) h
+
+private theorem loadAvx_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) (w : AvxWidth)
+    (checkAlign : Bool) {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (m.loadAvx addr w ret₁ checkAlign).All P) : (m.loadAvx addr w ret₂ checkAlign).All Q := by
+  unfold MachineData.loadAvx at h ⊢
+  by_cases ha : (checkAlign && !isAligned w.bytes addr) = true
+  · simp only [ha, ↓reduceIte, Kraken.Effects.All] at h
+  · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    refine require_read_frame addr _ (fun h1 => ?_) h
+    cases hl : Mem.loadInt m.dmem addr w.bytes with
+    | none => rw [hl] at h1; exact False.elim h1
+    | some v => rw [hl] at h1; exact hret _ m hm h1
+
+private theorem storeAvx_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) {w : AvxWidth}
+    (v : w.type) (checkAlign : Bool) {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.storeAvx addr v ret₁ checkAlign).All P) : (m.storeAvx addr v ret₂ checkAlign).All Q := by
+  unfold MachineData.storeAvx at h ⊢
+  by_cases ha : (checkAlign && !isAligned w.bytes addr) = true
+  · simp only [ha, ↓reduceIte, Kraken.Effects.All] at h
+  · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    refine require_write_frame addr _ (fun h1 => ?_) h
+    cases hl : Mem.loadInt m.dmem addr w.bytes with
+    | none => rw [hl] at h1; exact False.elim h1
+    | some _ => rw [hl] at h1; exact hret _ hm h1
+
+private theorem regOrMem_df [Kraken.Labels] [AddressSize] {w : Width} (o : RegOrMem w)
+    (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (o.interp m p ret₁).All P) : (o.interp m p ret₂).All Q :=
+  regOrMem_preserves_zmms_df o p (fun v m₁ _ hd => hret v m₁ (hd.trans hm)) h
+
+private theorem set_df [Kraken.Labels] [AddressSize] {w : Width} (d : Dst w) (v : w.type)
+    (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.set d v p ret₁).All P) : (m.set d v p ret₂).All Q :=
+  set_preserves_zmms_df d v p (fun m₁ _ hd => hret m₁ (hd.trans hm)) h
+
+private theorem avxRegOrMem_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (o : AvxRegOrMem w)
+    (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (o.interp m p ret₁ checkAlign).All P) : (o.interp m p ret₂ checkAlign).All Q := by
+  cases o with
+  | avx r => exact hret _ m hm h
+  | mem a => exact loadAvx_df hm _ w checkAlign hret h
+
+private theorem avxShiftCount_df [Kraken.Labels] [AddressSize] (c : AvxShiftCount)
+    (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : Nat → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (c.interp m p ret₁ checkAlign).All P) : (c.interp m p ret₂ checkAlign).All Q := by
+  cases c with
+  | regOrMem rm =>
+    exact avxRegOrMem_df rm p checkAlign hm (fun v m₁ h1 h2 => hret (v.take 64).toNat m₁ h1 h2) h
+  | imm8 _ => exact hret _ m hm h
+
+private theorem interpLow_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (n : Width)
+    (o : AvxRegOrMem w) (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : n.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (o.interpLow n m p ret₁).All P) : (o.interpLow n m p ret₂).All Q := by
+  cases o with
+  | avx r => exact hret _ m hm h
+  | mem a => exact load_df hm _ n hret h
+
+private theorem interp64_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (o : AvxRegOrMem w)
+    (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : BitVec 64 → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (o.interp64 m p ret₁).All P) : (o.interp64 m p ret₂).All Q := by
+  cases o with
+  | avx r => exact hret _ m hm h
+  | mem a => exact load_df hm _ .W64 hret h
+
+private theorem interpLowBytes_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (o : AvxRegOrMem w)
+    (bytes : Nat) (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : BitVec (8 * bytes) → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (o.interpLowBytes bytes m p ret₁).All P) : (o.interpLowBytes bytes m p ret₂).All Q := by
+  cases o with
+  | avx r => exact hret _ m hm h
+  | mem a =>
+    unfold AvxRegOrMem.interpLowBytes at h ⊢
+    refine require_read_frame _ _ (fun h1 => ?_) h
+    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    | none => rw [hl] at h1; exact False.elim h1
+    | some v => rw [hl] at h1; exact hret _ m hm h1
+
+private theorem foldr_df {α β : Type} (l : List α)
+    {f₁ f₂ : α → (β → MachineData → Effects) → β → MachineData → Effects}
+    {k₁ k₂ : β → MachineData → Effects} {P Q : MachineState → Prop}
+    (hk : ∀ v m₁, m₁.df = b → (k₁ v m₁).All P → (k₂ v m₁).All Q)
+    (hf : ∀ i {g₁ g₂ : β → MachineData → Effects},
+      (∀ v m₁, m₁.df = b → (g₁ v m₁).All P → (g₂ v m₁).All Q) →
+      ∀ v m₁, m₁.df = b → (f₁ i g₁ v m₁).All P → (f₂ i g₂ v m₁).All Q) :
+    ∀ v m₁, m₁.df = b → (l.foldr f₁ k₁ v m₁).All P → (l.foldr f₂ k₂ v m₁).All Q := by
+  induction l with
+  | nil => exact hk
+  | cons i is ih => exact hf i ih
+
+private theorem foldr_df' {α : Type} (l : List α)
+    {f₁ f₂ : α → (MachineData → Effects) → MachineData → Effects}
+    {k₁ k₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hk : ∀ m₁, m₁.df = b → (k₁ m₁).All P → (k₂ m₁).All Q)
+    (hf : ∀ i {g₁ g₂ : MachineData → Effects},
+      (∀ m₁, m₁.df = b → (g₁ m₁).All P → (g₂ m₁).All Q) →
+      ∀ m₁, m₁.df = b → (f₁ i g₁ m₁).All P → (f₂ i g₂ m₁).All Q) :
+    ∀ m₁, m₁.df = b → (l.foldr f₁ k₁ m₁).All P → (l.foldr f₂ k₂ m₁).All Q := by
+  induction l with
+  | nil => exact hk
+  | cons i is ih => exact hf i ih
+
+private theorem loadMasked_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) (n : Width)
+    {w : AvxWidth} (mask : BitVec w.bits)
+    {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ v m₁, m₁.df = b → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
+    (h : (m.loadMasked addr n mask ret₁).All P) : (m.loadMasked addr n mask ret₂).All Q := by
+  unfold MachineData.loadMasked at h ⊢
+  exact foldr_df _ hret (fun _ _ _ hg _ _ h1 h2 =>
+    ite_All (fun h3 => load_df h1 _ n (fun _ _ h4 h5 => hg _ _ h4 h5) h3)
+      (fun h3 => hg _ _ h1 h3) h2) _ _ hm h
+
+private theorem storeMasked_df {m : MachineData} (hm : m.df = b) (addr : BitVec 64) (n : Width)
+    {w : AvxWidth} (mask v : BitVec w.bits)
+    {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.storeMasked addr n mask v ret₁).All P) : (m.storeMasked addr n mask v ret₂).All Q := by
+  unfold MachineData.storeMasked at h ⊢
+  refine foldr_df' _ hret ?_ _ hm h
+  intro _ _ _ hg _ h1 h2
+  exact ite_All (fun h3 => store_df h1 _ _ (fun _ h4 h5 => hg _ h4 h5) h3)
+    (fun h3 => hg _ h1 h3) h2
+
+private theorem setAvx_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (d : AvxDst w) (v : w.type)
+    (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.setAvx d v p ret₁ checkAlign).All P) : (m.setAvx d v p ret₂ checkAlign).All Q := by
+  cases d with
+  | avx r =>
+    dsimp only [MachineData.setAvx, MachineData.setAvxReg] at h ⊢
+    exact hret _ hm h
+  | mem a => exact storeAvx_df hm _ v checkAlign hret h
+
+private theorem setAvxLegacy_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (d : AvxDst w)
+    (v : w.type) (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} (hm : m.df = b)
+    {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hret : ∀ m₁, m₁.df = b → (ret₁ m₁).All P → (ret₂ m₁).All Q)
+    (h : (m.setAvxLegacy d v p ret₁ checkAlign).All P) :
+    (m.setAvxLegacy d v p ret₂ checkAlign).All Q := by
+  cases d with
+  | avx r =>
+    dsimp only [MachineData.setAvxLegacy, MachineData.setAvxLegacyReg] at h ⊢
+    exact hret _ hm h
+  | mem a => exact storeAvx_df hm _ v checkAlign hret h
+
+-- As `avxOperation_interp_frame`: a failed alternative on a 512-bit operation evaluates `2 ^ 512`.
+set_option exponentiation.threshold 600 in
+set_option maxRecDepth 4000 in
+/-- **An AVX instruction keeps the direction flag.** -/
+private theorem avxOperation_preserves_df [Kraken.Labels] [AddressSize] {w : AvxWidth}
+    (op : AvxOperation w) (p : Std.Rco Int64) {m : MachineData} (hm : m.df = b)
+    {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hnext : ∀ m₁, m₁.df = b → (next₁ m₁).All P → (next₂ m₁).All Q)
+    (h : (op.interp p m next₁).All P) : (op.interp p m next₂).All Q := by
+  cases op
+  all_goals
+    dsimp only [AvxOperation.interp, MachineData.setAvxReg, MachineData.setAvxLegacyReg,
+      MachineData.setReg] at h ⊢
+    repeat
+      first
+      | with_reducible exact setAvx_df _ _ p _ hm hnext h
+      | with_reducible exact setAvxLegacy_df _ _ p _ hm hnext h
+      | with_reducible exact set_df _ _ p hm hnext h
+      | with_reducible exact store_df hm _ _ hnext h
+      | with_reducible exact storeMasked_df hm _ _ _ _ hnext h
+      | (with_reducible refine avxRegOrMem_df _ p _ hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine avxShiftCount_df _ p _ hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine regOrMem_df _ p hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine interpLow_df _ _ p hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine interp64_df _ p hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine interpLowBytes_df _ _ p hm ?_ h; intro _ _ hm h)
+      | (with_reducible refine load_df hm _ _ ?_ h; intro _ _ hm h)
+      | (with_reducible refine loadMasked_df hm _ _ _ ?_ h; intro _ _ hm h)
+    first
+    | done
+    | exact hnext _ hm h
+
+end
+
+private theorem keptDf : Kept' fun m₁ m => m₁.df = m.df :=
+  ⟨fun _ => rfl, fun h2 h1 => h2.trans h1⟩
+
+private theorem instrKeeps_df [Kraken.Labels] (ins : Instr) (hno : noDf (.instr ins) = true) :
+    InstrKeeps (fun m₁ m => m₁.df = m.df) ins := by
+  intro m p next₁ next₂ jmp₁ jmp₂ P Q hnext hjmp h
+  cases ins with
+  | avx addr_sz op_sz op =>
+    unfold Directive.interp Instr.interp at h ⊢
+    simp only [Kraken.Effects.All] at h ⊢
+    letI : AddressSize := ⟨addr_sz⟩
+    exact avxOperation_preserves_df op p rfl hnext h
+  | regular addr_sz op_sz op =>
+    have hz : noZmmsDf (.instr (.regular addr_sz op_sz op)) = true := by
+      cases op <;> first | rfl | exact hno
+    unfold Directive.interp Instr.interp at h ⊢
+    simp only [Kraken.Effects.All] at h ⊢
+    letI : AddressSize := ⟨addr_sz⟩
+    exact operation_preserves_zmms_df op hz p (fun m₁ _ hd => hnext m₁ hd)
+      (fun a m₁ _ hd => hjmp a m₁ hd) h
+
+/-- **Lifting AVX code and keeping `df`**: any execution that succeeds in `stripDfHost h`
+succeeds identically in `h` (even when `h` contains `cld` and `std` elsewhere) and keeps `df`. -/
+theorem Eventually.lift_stripDf [h : Host] {s : MachineState} {Q : MachineState → Prop}
+    (hev : Eventually (step1 (@Host.exe (stripDfHost h))) Q s) :
+    Eventually (step1 Host.exe) (fun st => Q st ∧ st.data.df = s.data.df) s :=
+  Eventually.lift_strip dfKeep keptDf instrKeeps_df hev
 
 end
 
