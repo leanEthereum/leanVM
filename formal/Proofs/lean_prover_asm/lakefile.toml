@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrStage",
+  "ProverAsmModelEnd",
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
@@ -299,3 +300,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
 name = "ProverAsmModelKeccakGkrPower"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
+
+# The prover model's end theorem: the model of `cpu::prove` computes `LeanVM.Prover.prove`, its
+# hypotheses the open work, each a named statement.
+[[lean_lib]]
+name = "ProverAsmModelEnd"
+roots = []
+globs = ["ProverAsm.Model.End.+"]
