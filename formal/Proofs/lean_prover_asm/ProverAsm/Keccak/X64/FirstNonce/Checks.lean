@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Heavy
-public import ProverAsm.Keccak.X64.FirstNonce.EdgeFast
-public meta import ProverAsm.Keccak.X64.FirstNonce.EdgeFast
+public import Elf.X64.Sym.Cfg.EdgeFast
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 public import ProverAsm.Keccak.X64.FirstNonce.WalksA
 public import ProverAsm.Keccak.X64.FirstNonce.WalksB
 public meta import ProverAsm.Keccak.X64.FirstNonce.WalksA
@@ -19,7 +19,7 @@ its lanes' normal forms are the model's (`ProverAsm.Keccak.X64.Norm`): a batch's
 template with lane `at` XORed with the nonce (`inNF`), a round the model's round over `nfOps` with
 the round constant a literal, the tested lanes the last two rounds' lane 3 (`testNF`).
 
-The kernel decides the edges in their fast form (`edgeOkF`, `FirstNonce/EdgeFast.lean`), each
+The kernel decides the edges in their fast form (`edgeOkF`, `Elf.X64.Sym.Cfg.EdgeFast`), each
 substitution's ghosts from its least (`k0`); an edge into a batch's head once, for lane `at` 0
 (`edgeOkF_aliases`). One `heavy_decide` per edge of the batches and the rounds, whose checks hold
 some GB of the kernel's caches each, and per family otherwise.
