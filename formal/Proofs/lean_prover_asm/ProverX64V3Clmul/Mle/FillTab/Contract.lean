@@ -51,6 +51,10 @@ def levelBytes : Nat := 240
 (`fill_eq_doubling`'s `160` among them). -/
 def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10 + 1) + Sc
 
+/-- The `call` slot of the job's vtable, the one word of it the dispatch reads (`drain`'s
+`movq 40(%r13), %r13`). -/
+def vtSlot [Kraken.Labels] : BitVec 64 := addrOf vtLabel + BitVec.ofNat 64 vtableCall
+
 /-- **The dispatch's parameters**, the same at every level: `T` threads, the pool at `p` with its
 workers at `wp`, the dispatching thread's block of thread-local storage `tb`, the `tls_index`'s offset word
 `dtp` (`IN_TASK` at `tb + dtp + @DTPOFF`), `WORKER_ID` at `cell` holding `w0`, the workers' blocks `tbs` and `SCRATCH`'s
@@ -81,26 +85,27 @@ def W (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64
     ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
 
 /-- **The dispatch's shared bytes**: what it writes (`W`), the statics, `WORKER_ID`, the
-`tls_index`, the workers' `SCRATCH` cells, the vtable and the trampoline's constant. -/
+`tls_index`, the workers' `SCRATCH` cells, the vtable's `call` slot and the trampoline's constant. -/
 def Shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   X.W lines d q ∨ PubBytes X.it X.cell q ∨ InRange (addrOf inTaskTlsIndex) 16 q ∨
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
-    InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
+    InRange vtSlot 8 q ∨ InRange (addrOf fillConst) 32 q
 
 /-- **The dispatch's shared bytes but the scratches' lines**: the pool's memory, `IN_TASK`, the
-statics, `WORKER_ID`, the `tls_index`, the workers' `SCRATCH` cells, the vtable and the constant. -/
+statics, `WORKER_ID`, the `tls_index`, the workers' `SCRATCH` cells, the vtable's `call` slot and
+the constant. -/
 def Fixed (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
   (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) ∨ InRange X.it 1 q ∨ PubBytes X.it X.cell q ∨
     InRange (addrOf inTaskTlsIndex) 16 q ∨
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
-    InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
+    InRange vtSlot 8 q ∨ InRange (addrOf fillConst) 32 q
 
 end Disp
 
 /-- **The dispatch's shared memory** in `d`, the runtime at `σ`, the workers' scratches holding
 `lines`: the thread's (`PubPre`), with two threads the pool's (`PoolPre`), the workers' scratches,
-`IN_TASK`'s `tls_index`, the vtable and the trampoline's constant, all of it data memory, none of it
-the runtime's or a GOT slot's. -/
+`IN_TASK`'s `tls_index`, the vtable's `call` slot and the trampoline's constant, all of it data
+memory, none of it the runtime's, and none of it but the workers' `SCRATCH` cells a GOT slot's. -/
 structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (d : DataMem) : Prop where
   pub : PubPre X.T X.it X.cell X.w0 σ d
@@ -112,19 +117,34 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   vt : VtableSlotAt d (addrOf vtLabel) vtableCall (Kraken.label! fillTrampoline)
   const : WordAt d (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 ∧
     NoWrap (addrOf fillConst) 32
-  own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧ GotApart q 1
+  own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧
+    ((∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) → GotApart q 1)
   mapped : ∀ q, X.Shared lines d q → (d.get? q).isSome
   /-- The static bytes are apart from what the dispatch writes. -/
   apart : ∀ q, X.W lines d q → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
     ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧
     (∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∧
-    ¬ InRange (addrOf vtLabel) 48 q ∧ ¬ InRange (addrOf fillConst) 32 q
+    ¬ InRange vtSlot 8 q ∧ ¬ InRange (addrOf fillConst) 32 q
   /-- The scratches' lines (heap blocks) are apart from the rest of the shared bytes. -/
   linesApart : ∀ i < X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
     ¬ X.Fixed d q
   /-- The trampoline's constant is in no worker's `SCRATCH` cell. -/
   constCell : ∀ i < X.T, ∀ j < 32,
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)
+
+/-- **A byte the dispatch writes is none of the runtime's or a GOT slot's.** -/
+theorem DispAt.own_W [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+    {d : DataMem} (h : DispAt X σ lines d) {q : BitVec 64} (hq : X.W lines d q) :
+    ¬ σ.own q ∧ GotApart q 1 :=
+  ⟨(h.own q (.inl hq)).1, (h.own q (.inl hq)).2 (h.apart q hq).2.2.2.1⟩
+
+/-- **A byte of the trampoline's constant is none of the runtime's or a GOT slot's.** -/
+theorem DispAt.own_const [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+    {d : DataMem} (h : DispAt X σ lines d) {j : Nat} (hj : j < 32) :
+    ¬ σ.own (addrOf fillConst + BitVec.ofNat 64 j) ∧ GotApart (addrOf fillConst + BitVec.ofNat 64 j) 1 :=
+  have hs : X.Shared lines d (addrOf fillConst + BitVec.ofNat 64 j) :=
+    .inr (.inr (.inr (.inr (.inr (Runtime.inRange_add (by decide) hj)))))
+  ⟨(h.own _ hs).1, (h.own _ hs).2 fun i hi ↦ h.constCell i hi j hj⟩
 
 /-- `n` bytes at `a` the function reads or writes, from `m`'s call with `S` bytes of stack: data
 memory, not wrapping, none of the stack's or the return address's, apart from the runtime's memory,

@@ -62,7 +62,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hitA := hdisp.apart _ (.inr (.inl (inRange_self _)))
   have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
       q ≠ X.it := fun {q} hq ↦
-    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.statics q hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
+    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
   -- The frame's return slot is `PB`'s.
   have hslot : ∀ q, InRange (fb m0) 8 q → scratch m0 S q ∧ q.toNat < (fb m0).toNat + 32 :=
     fun q hq ↦ by
@@ -136,17 +136,14 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
         obtain ⟨h1', h2', h3'⟩ := hStat (.inl (Runtime.inRange_add (by decide) hi))
         exact hag1 _ h1' h2' h3'
     · rw [hrdi]
-      have hvt : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 48 → WordAt dz (addrOf vtLabel + BitVec.ofNat 64 o) 8 v →
-          WordAt M1 (addrOf vtLabel + BitVec.ofNat 64 o) 8 v := fun o _ ho hwd ↦ hwd.of_agree fun j hj ↦ by
-        rw [FillDbl.addr_ofNat_add]
-        have hin : InRange (addrOf vtLabel) 48 (addrOf vtLabel + BitVec.ofNat 64 (o + j)) :=
-          Runtime.inRange_add (by decide) (by omega)
-        have hs : X.Shared linesc dz (addrOf vtLabel + BitVec.ofNat 64 (o + j)) :=
-          .inr (.inr (.inr (.inr (.inl hin))))
-        exact hag1 _ hs (fun hm ↦ (hdisp.apart _ (.inl ⟨hT, hm⟩)).2.2.2.2.1 hin)
-          fun he ↦ hitA.2.2.2.2.1 (he ▸ hin)
+      have hvt : ∀ {v : Nat}, WordAt dz vtSlot 8 v → WordAt M1 vtSlot 8 v := fun hwd ↦
+        hwd.of_agree fun j hj ↦ by
+          have hin : InRange vtSlot 8 (vtSlot + BitVec.ofNat 64 j) := Runtime.inRange_add (by decide) hj
+          have hs : X.Shared linesc dz (vtSlot + BitVec.ofNat 64 j) := .inr (.inr (.inr (.inr (.inl hin))))
+          exact hag1 _ hs (fun hm ↦ (hdisp.apart _ (.inl ⟨hT, hm⟩)).2.2.2.2.1 hin)
+            fun he ↦ hitA.2.2.2.2.1 (he ▸ hin)
       obtain ⟨v40, hvnw⟩ := hdisp.vt
-      refine ⟨fun h0 ↦ ?_, hM1.data, hM1.vt, hM1.tasks, hvt 40 (by decide) v40, hvnw⟩
+      refine ⟨fun h0 ↦ ?_, hM1.data, hM1.vt, hM1.tasks, hvt v40, hvnw⟩
       have := congrArg BitVec.toNat (show y.data = 0 from h0)
       rw [show y.data = fb m0 + BitVec.ofNat 64 72 from rfl, fb_off hpre (by decide)] at this
       simp at this
@@ -158,7 +155,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     hM1.agree q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)
   have hPBown : ∀ q, PB S m0 X dz q → ¬ σc.own q ∧ GotApart q 1 := fun q hq ↦ hq.elim
     (fun ⟨hsc, _⟩ ↦ ⟨(hmid.stack hpre (hsr hsc)).2.1, (hmid.stack hpre (hsr hsc)).2.2.2⟩)
-    fun hpo ↦ hdisp.own q (hPMs hpo.poolMem.2)
+    fun hpo ↦ hdisp.own_W (.inl ⟨hT, hpo.poolMem.2⟩)
   have hrt1 : RtAt rt σc M1 :=
     RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2⟩ hkd1 hsoz
       (fun q hq ↦ hq.elim (fun hb ↦ (hPBown q hb).1) fun he ↦ he ▸ (hdisp.own _ hitS).1)
@@ -259,7 +256,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     fun i hi ↦
       have hst : Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
         .inr (.inr (Runtime.inRange_add (by decide) hi))
-      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.statics _ (.inl (hcsub _ hc)) hst⟩
+      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.not_statics (.inl (hcsub _ hc)) hst⟩
   have hJ1 : JoinAt X.p M1 := JoinAt.of_lock hpz hkd1 (fun i hi hn ↦ hM1.pool i hi hn)
     (fun i hi ↦ by
       obtain ⟨a, b, c⟩ := hStat (.inr (.inr (Runtime.inRange_add (by decide) hi)))
@@ -359,7 +356,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (Runtime.inRange_add (by decide) hi))
   have hgpcM5 : NoPanic M5 := hJ2.noPanic.of_agree fun i hi ↦
-    hd5o _ fun hp' ↦ hpp.statics _ (.inl hp') (hgpcS i hi)
+    hd5o _ fun hp' ↦ hpp.not_statics (.inl hp') (hgpcS i hi)
   -- The release's walk (220).
   let env5 : Env := { Env.ofMachine st5.data [(fb m0, 248), (X.p, poolBytes),
     (addrOf globalPanicCountLabel, 8)] with roRegions := [2] }
@@ -381,7 +378,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
         hnscD _ (hpre.fb_scratch hin) (hStat (hgpcS j hj)).1
     have h12 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.statics _ (.inl hin) (hgpcS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.not_statics (.inl hin) (hgpcS i hi)
     rcases hr01 with rfl | rfl <;> cases h1'
     · rcases (show r' = 1 ∨ r' = 2 by omega) with rfl | rfl <;> cases h2'
       · exact h01
