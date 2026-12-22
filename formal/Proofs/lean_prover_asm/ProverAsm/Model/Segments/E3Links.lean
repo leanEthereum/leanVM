@@ -450,7 +450,8 @@ theorem derefCell_trace (s : SegMem T) (a b : Nat) (hs : s.Trace) : (s.derefCell
       · exact .inr ⟨hend _ a hT hentA fun _ ↦ h,
           hend _ b hT hentB fun _ ↦ hT.views b (hvb (by rw [h3]; nofun))⟩
     · have hT := link_tr s2 a b
-      refine fin _ hT (.inr ⟨hend _ a hT hentA fun _ ↦ (linkTo_tr _ b a).views a (linkTo_end s2 a b),
+      refine fin _ hT (.inr ⟨hend _ a hT hentA fun _ ↦
+          (linkTo_tr _ b a).views a (linkTo_end s2 a b),
         hend _ b hT hentB fun _ ↦ linkTo_end _ b a⟩)
 
 variable [GPowTable T] [SharedGPowTable T]
@@ -758,9 +759,6 @@ theorem SpreadsTo.inv {v : E} {todo : List Nat} {s r : SegMem T} (h : SpreadsTo 
       · rcases List.mem_cons.1 h with rfl | h
         · exact absurd rfl hxc
         · exact .inr (.inl h)
-
-theorem LinkSym.spreadInv {s : SegMem T} (h : s.LinkSym) : SpreadInv [] s :=
-  ⟨fun k hk ↦ .inl (h.2.1 k hk), fun x y hy ↦ .inl (h.2.2 x y hy)⟩
 
 theorem SpreadInv.linkSym {s : SegMem T} (h : SpreadInv [] s) (hc : s.Clean) : s.LinkSym :=
   ⟨hc, fun k hk ↦ (h.1 k hk).resolve_right (List.not_mem_nil), fun x y hy ↦
@@ -1109,7 +1107,8 @@ theorem linkEnd_not_later (Ar : Arms T)
         show ((g.2.1.overlay e).map (·.cell)).getD _ = _
         rw [ho]; rfl
       rw [ho] at hpe
-      have hpc : predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) e = o.cell := hpe.symm
+      have hpc : predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) e = o.cell :=
+        hpe.symm
       have hnl := predCell_not_linked hq ((bounds n (segmentCount n threads)).getD (c + 1) 0) e
       rw [hpc] at hnl ⊢
       rw [← hvo] at hnl ⊢
@@ -1157,9 +1156,9 @@ section Held
 variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v s' m t si si' : WalkState T}
   {p : Prediction Arg} {n c : Nat} {g : SegOut} {gs : List SegOut}
 
-/-- **`hheldM`**: a cell of the next segment's first frame predicted written is written in the
-merged memory with the predicted word: segment `c + 1` started with it there, its own cell,
-and kept it. -/
+/-- **`hheldM`** (`mergeRel_of_merge`'s, without its unused premise): a cell of the next
+segment's first frame predicted written is written in the merged memory with the predicted word:
+segment `c + 1` started with it there, its own cell, and kept it. -/
 theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
@@ -1170,7 +1169,8 @@ theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready
     (hk : mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true)
     (hP : (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) k).state = .written) :
     (m.1.cells k).state = .written ∧
-      (m.1.cells k).word = (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) k).word := by
+      (m.1.cells k).word =
+        (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) k).word := by
   set segs := segmentCount n threads with hsegs
   set bs := bounds n segs with hbs
   obtain ⟨hc1, hin⟩ := mergeSkip_next hc hw hk
@@ -1233,6 +1233,45 @@ theorem held_merged (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready
   exact hkeep
 
 end Held
+
+/-! ## In `mergeRel_of_merge`'s form -/
+
+section Forms
+
+variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v si si' : WalkState T}
+  {p : Prediction Arg} {n c : Nat} {g : SegOut}
+
+omit [LawfulGPowTable T] in
+/-- `mergeRel_of_merge`'s `hovG`. -/
+theorem hovG_of (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
+    (hab : g.2.1.abandoned = false) :
+    ∀ k o, g.2.1.overlay k = some o →
+      ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k ∨
+        mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true :=
+  fun _ _ ho ↦ overlay_not_later hq hw hab (by rw [ho]; rfl)
+
+/-- `mergeRel_of_merge`'s `hlinkG`. -/
+theorem hlinkG_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
+    (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {m m' : WalkState T}
+    (hm : segMerge m g p ((bounds n (segmentCount n threads)).getD (c + 1) 0)
+      (Nat.beq (c + 1) (segmentCount n threads)) = some m') :
+    ∀ a b, Event.link a b ∈ g.2.1.events.toList →
+      (¬ Later p (bounds n (segmentCount n threads)) (c + 1) a ∨
+        (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) a = true ∧
+          (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) a).state =
+            .written)) ∧
+      (¬ Later p (bounds n (segmentCount n threads)) (c + 1) b ∨
+        (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) b = true ∧
+          (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) b).state =
+            .written)) :=
+  fun a b he ↦ ⟨linkEnd_not_later hq Ar hw hab hc hm he a (by simp),
+    linkEnd_not_later hq Ar hw hab hc hm he b (by simp)⟩
+
+end Forms
 
 /-! ## E2c's own links -/
 

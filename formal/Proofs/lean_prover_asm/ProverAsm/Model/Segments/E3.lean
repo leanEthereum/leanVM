@@ -764,8 +764,10 @@ merge's view (E2) and the prediction:
   events), and `Sub s R`;
 - `hR0e`, `hR0v`, `hE2`: the merge's record starts from `mergeMem0'` (E2), and the replay's
   result is `R`'s outside the later segments (`RecRel`) and leaves the later segments alone;
-- the frame of the cells: which cells links and events reach, own and held cells, the dispatch
-  start's later cells unseen. -/
+  `hm1Linked`: a linked cell of the replay's result has a link;
+- the frame of the cells: which cells events and the overlay reach (`E3Links.lean`), own and held
+  cells (a held cell enters the agreement only where predicted written), the dispatch start's
+  later cells not linked (so no link of `t` or `m` reaches them, from `MemRel` on `t`). -/
 theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut} {c : Nat}
     {s0 s' m t si si' t' m' : WalkState T} {g : SegOut} {last : Bool} {ctx : SegCtx T}
     -- the invariant at segment `c`
@@ -827,7 +829,9 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     (hinit : c + 1 + 1 < bs.length → ∀ k, SegCells p bs (c + 1) k →
       (segInit s0 p bs (c + 1)).1.1.cells k =
       if mergeSkip g.2.1 last k = true then predCell p (bs.getD (c + 1) 0) k else s0.1.cells k)
-    (hlinksSelfOut : ∀ x, x ∈ t'.1.links x → ∃ z, z ∈ m'.1.links x) :
+    (hm1Linked : ∀ m1, g.2.1.events.toList.foldlM (replay (mergeSkip g.2.1 last))
+        (mergeMem0 m.1 g.2.1) = some m1 →
+      ∀ x, ¬ Later p bs (c + 1) x → (m1.cells x).state = .linked → ∃ z, z ∈ m1.links x) :
     MergeRel p bs gs (c + 1) s0 s' m' t' := by
   obtain ⟨m1, hrep, -, hstart, -, hnext, hle, rfl⟩ := segMerge_some hm
   obtain ⟨hrec1, hm1L, hm1links, hm1used⟩ := hE2 m1 hrep
@@ -1154,7 +1158,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
       reads := ?_
       linksIn := fun x z hz hxz ↦ ?_
       linksSelf := fun x hx ↦ ?_
-      linksSelfOut := hlinksSelfOut
+      linksSelfOut := fun x hx ↦ ?_
       linksOut := fun x z hz ↦ ?_
       pages := fun _ ↦ ?_
       g := ?_
@@ -1304,6 +1308,16 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     have hxL := hm1links x x hx
     obtain ⟨hnv, -, ht⟩ := hrec1.linksIn x x hxL hx
     exact (hrect.linked x trivial (hnoS x hxL hnv)).2 (hcovR.touched x hxL hnv ht)
+  · -- linksSelfOut: a serial self-link is a linked cell, so linked in the merge, which has a link
+    rw [hm'links]
+    have hxL := htLinks' x x hx
+    have hl := MemRel.linked_of_self hσ hx
+    have hnv : ∀ v, ¬ s.Has x v := fun v hv ↦ by
+      have := ((hrect.written x trivial v).2 hv).1
+      rw [hl] at this; cases this
+    have ht := (hrect.linked x trivial hnv).1 hl
+    exact hm1Linked m1 hrep x hxL
+      ((hrec1.linked x hxL (hnoR x hxL hnv)).2 (hcovS.touched x hxL hnv ht))
   · -- linksOut
     rw [hm'links]
     have hx := htLinks' x z hz
