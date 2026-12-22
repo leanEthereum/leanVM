@@ -1,11 +1,11 @@
 module
 
-public import ProverAsm.Layout.X64.Build.D1Cuts
+public import ProverAsm.Layout.X64.Build.D1InlineCuts
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Layout.X64.Build.D1Cuts
+public meta import ProverAsm.Layout.X64.Build.D1InlineCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 
 /-!
@@ -124,6 +124,10 @@ theorem wS_drain_regs : wS.S0.reg .rdi = some (.var 83) ∧ wS.S0.reg .rsp = som
 /-- **`drain`'s call to `cJ`**: `drain` writes the `Pool` below `entry` (and the buffer, outer memory). -/
 theorem wS_drain_ok : callOk2 [] [] [] cS cJ 14 wS.S0 dirtyD [(12, 0, 256)] [] = true ∧
     (dirtyD ++ dirtyD ++ [(12, 0, 256)]).all (covered [] [] cS cJ) = true := by
+  decide +kernel
+
+/-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`. -/
+theorem wD_i_ok : leafOkI cD ⟨[], wD.S0, .at 377⟩ = true := by
   decide +kernel
 
 /-- **The join, to `split_stack`'s start.** -/
