@@ -18,7 +18,10 @@ slice meets `SortPost` at its return (`post_of`) when the slice then holds a sor
 - `fresh`: a cut's regions beyond the frame, each inside an area of `areas` (off the stack, data memory at the entry),
   are new at an edge.
 - `leaf_fr`: across a leaf that writes only the frame, the runtime's invariant and the slice are kept.
+- `leaf_elem`: across a leaf that writes one element of the slice, the runtime's invariant and the other elements kept
+  (`ElemsAt.set`).
 - `ElemAt.of_eq`: an element whose bytes agree is the same element; `PairAt`, `TripleAt` and `UsizeAt` are such.
+- `end_cond`: the outer loop's test of the next element's address against the slice's end.
 -/
 
 namespace ProverAsm.Bus.X64.Sort
