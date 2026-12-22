@@ -23,56 +23,33 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closur
 
 public section
 
-theorem srcAll_get {S : SState} {base : Nat} (h : SrcAll S base = true) {z c : Nat} (hz : z < 64)
-    (hc : c < 64) :
+theorem srcAll_get {S : SState} {base : Nat} (h : Transpose.SrcAll S base 704 = true) {z c : Nat}
+    (hz : z < 64) (hc : c < 64) :
     srcOf S (base + 8 * z) c = some (0, 704 + 8 * (srcW S base z c).1, (srcW S base z c).2) ∧
-      (srcW S base z c).1 < 64 ∧ (srcW S base z c).2 < 64 := by
-  have := List.all_eq_true.mp (List.all_eq_true.mp h z (List.mem_range.mpr hz)) c
-    (List.mem_range.mpr hc)
-  unfold srcW
-  revert this
-  cases hs : srcOf S (base + 8 * z) c with
-  | none => simp
-  | some t =>
-    obtain ⟨r, o', c'⟩ := t
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
-    rintro ⟨⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩, h4⟩
-    exact ⟨by rw [show 704 + 8 * ((o' - 704) / 8) = o' by omega], by omega, h4⟩
+      (srcW S base z c).1 < 64 ∧ (srcW S base z c).2 < 64 :=
+  Transpose.srcAll_get h hz hc
 
 variable [Kraken.Labels]
 
 /-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
 bit at the start. -/
 theorem stage_bits {m d : MachineData} {S : SState} {rc : Int} {di base : Nat}
-    (h : StageOk m rc di) (hm : Match (stageEnv m) S d) (hs : SrcAll S base = true)
+    (h : StageOk m rc di) (hm : Match (stageEnv m) S d) (hs : Transpose.SrcAll S base 704 = true)
     (hb : base + 512 ≤ frameSize) {z c : Nat} (hz : z < 64) (hc : c < 64) :
     (word d.dmem (rspOf m + BitVec.ofNat 64 (base + 8 * z))).getLsbD c =
       (word m.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * (srcW S base z c).1))).getLsbD
-        (srcW S base z c).2 := by
-  obtain ⟨h1, h2, -⟩ := srcAll_get hs hz hc
-  exact bit_of_srcOf h hm (by omega) hc h1 (by simp only [frameSize]; omega)
+        (srcW S base z c).2 :=
+  Transpose.stage_bits h (forms_ok rc di) hm hs hb (by decide) hz hc
 
 end
 
 public section
 
-/-- A leaf that keeps the registers `rs` keeps each of them. -/
-theorem keeps_reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
-    S.reg r = some (.reg r) := by
-  exact beq_iff_eq.mp (List.all_eq_true.mp h r hr)
-
 /-- **A frame word below the written range** is unchanged. -/
 theorem word_below {d d' : DataMem} {f : BitVec 64} {lo hi o : Nat}
     (hs : SameOutside d d' (FrameRange f lo hi)) (hnw : f.toNat + hi ≤ 2 ^ 64) (hl : lo ≤ hi)
-    (ho : o + 8 ≤ lo) : word d' (f + BitVec.ofNat 64 o) = word d (f + BitVec.ofNat 64 o) := by
-  have hc : ∀ i < 8, d'.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
-      d.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ hs _ fun ⟨h1, _⟩ ↦ by
-    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt (a := o) (by omega), Nat.mod_eq_of_lt (a := i) (by omega),
-      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h1
-    omega
-  unfold word
-  rw [loadInt_congr hc]
+    (ho : o + 8 ≤ lo) : word d' (f + BitVec.ofNat 64 o) = word d (f + BitVec.ofNat 64 o) :=
+  Transpose.word_out hs (by omega) (.inl ho)
 
 end
 
@@ -113,11 +90,13 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
   obtain ⟨hpc5, hm5, hs5, hr5, ho5⟩ := hst
   simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
   obtain ⟨hk5, hrcx, h88⟩ := wFix_regs
-  have hnw : (rspOf m).toNat + 1216 ≤ 2 ^ 64 := by have := h.noWrap; simp only [frameSize] at this; omega
+  have hnw : (rspOf m).toNat + 1216 ≤ 2 ^ 64 := by
+    have := h.noWrap; simp only [lanesT, frameSize] at this; omega
   -- The registers every stage keeps.
   have hkeep : ∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r := fun r hr ↦ by
-    rw [hr5 r (keeps_reg hk5 hr), hr4 r (keeps_reg w1_keeps hr), hr3 r (keeps_reg w2_keeps hr),
-      hr2 r (keeps_reg w4_keeps hr), hr1 r (keeps_reg w8_keeps hr)]
+    rw [hr5 r (Transpose.keeps_get hk5 hr), hr4 r (Transpose.keeps_get w1_keeps hr),
+      hr3 r (Transpose.keeps_get w2_keeps hr), hr2 r (Transpose.keeps_get w4_keeps hr),
+      hr1 r (Transpose.keeps_get w8_keeps hr)]
   -- Memory at the fix's start: the start's outside the swaps' frame words.
   have ho4' : SameOutside m.dmem d4.dmem (FrameRange (rspOf m) 704 1216) := by
     rw [hs1] at ho2; rw [hs2, hs1] at ho3; rw [hs3, hs2, hs1] at ho4
@@ -139,14 +118,15 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
     rw [hs2, hs1] at e3
     rw [hs1] at e2
     exact e5.trans (e4.trans (e3.trans (e2.trans e1)))
-  · rw [hm5.regs .rcx _ hrcx, show (Sym.load 0 48 8).eval (stageEnv d4) = (stageEnv d4).load 0 48 8
-      from rfl, ← word_start h4 (by decide), hs4, hs3, hs2, hs1]
+  · rw [hm5.regs .rcx _ hrcx, show (Sym.load 0 48 8).eval (stageEnv d4) = (lanesT.env d4).load 0 48 8
+      from rfl, ← Transpose.word_start (o := 48) h4 (forms_ok _ _) (by decide), hs4, hs3, hs2, hs1]
     exact word_below ho4' hnw (by decide) (by decide)
   · have hF : rspOf d4 = rspOf m := by rw [hs4, hs3, hs2, hs1]
-    rw [← hF, word_leaf (stage_wf h4) hm5 (by decide), h88]
+    rw [← hF, Transpose.word_leaf (Transpose.stage_wf h4) hm5 (by decide), h88]
     show d4.regs.get64 .rsi = _
-    rw [hr4 .rsi (keeps_reg w1_keeps (by simp [keepRegs])), hr3 .rsi (keeps_reg w2_keeps (by simp [keepRegs])),
-      hr2 .rsi (keeps_reg w4_keeps (by simp [keepRegs])), hr1 .rsi (keeps_reg w8_keeps (by simp [keepRegs]))]
+    have hsi : Reg64.rsi ∈ keepRegs := by simp [keepRegs]
+    rw [hr4 .rsi (Transpose.keeps_get w1_keeps hsi), hr3 .rsi (Transpose.keeps_get w2_keeps hsi),
+      hr2 .rsi (Transpose.keeps_get w4_keeps hsi), hr1 .rsi (Transpose.keeps_get w8_keeps hsi)]
   · rw [show rspOf d4 = rspOf m by rw [hs4, hs3, hs2, hs1]] at ho5
     refine (ho4'.trans ho5).mono fun a ha ↦ ?_
     simp only [FrameRange] at ha ⊢
