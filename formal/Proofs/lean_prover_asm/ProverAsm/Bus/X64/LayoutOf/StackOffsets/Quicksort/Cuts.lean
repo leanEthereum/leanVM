@@ -416,10 +416,10 @@ def cuts : List Nat :=
 
 /-! ## The edges' ghosts -/
 
-/-- A cut's writable regions, whole: where a walk from it may write. -/
+/-- Where a walk from a cut may write: the frame below the return address and the cut's born regions,
+whole. -/
 def writable (A : Cut2) : List (Nat × Nat × Nat) :=
-  (List.range A.rs.length).filterMap fun r =>
-    if A.ro.contains r then none else some (r, 0, (A.rs[r]?.map (·.2)).getD 0)
+  (0, 0, 128) :: A.born.map fun r => (r, 0, Cfg.sizeAt A.toCut r)
 
 /-- The edge into `c0`: the stack argument, at the frame's offset 136. -/
 def σC0 : List (Nat × Sym) := [(19, .ptr 0 136)]
