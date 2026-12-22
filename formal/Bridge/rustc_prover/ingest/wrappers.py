@@ -4,7 +4,7 @@
 Usage: wrappers.py USES REJECTED DEMANGLER OUT
 
 Writes, under OUT (Bridge's directory), `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` for each function of a component
-(`gaps.py`'s rules; not the standard library or the runtime) whose every instruction Kraken parses, and
+(`gaps.py`'s rules; not the standard library or the runtime, but the `STD` functions) whose every instruction Kraken parses, and
 `rustc_prover/ingest/prover-names.txt`: each component function's symbol, its Lean name, its directory and whether it
 is ingested.
 """
@@ -21,6 +21,12 @@ from gaps import RULES, component  # noqa: E402
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool"}
 TIER = "_x86v3clmul"
+# Standard-library functions the runtime's proofs ingest, by symbol: (Lean name, directory, label of the tail
+# dropped). The tail is the part Kraken does not parse and the proofs do not enter.
+STD = {
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register":
+        ("Register", "Runtime", ".LBB1017_2"),
+}
 
 
 def camel(word: str) -> str:
@@ -90,9 +96,13 @@ def main() -> None:
     rows = []
     for sym in syms:
         comp = component(demangled[sym])
-        if comp not in DIRS:
+        if sym in STD:
+            base, d, _ = STD[sym]
+            parses[sym] = True
+        elif comp not in DIRS:
             continue
-        d, base = DIRS[comp], short_name(demangled[sym], comp)
+        else:
+            d, base = DIRS[comp], short_name(demangled[sym], comp)
         name, k = base, 1
         while (d, name) in taken:
             k += 1
@@ -106,19 +116,23 @@ def main() -> None:
             continue
         path = os.path.join(code, d, f"{name}.lean")
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        std = STD.get(sym)
+        macro = "ingest_x64_prover" if std is None else "ingest_x64_prover_cut"
+        tail = "" if std is None else f' "{std[2]}"'
+        note = "" if std is None else f", up to the label `{std[2]}` (the tail is not ingested)"
         with open(path, "w", encoding="utf-8") as f:
             f.write(
                 "module\n\n"
                 "public import Kraken.X64.Syntax\n"
                 "public import Bridge.Elf.Infix\n"
-                "public meta import Bridge.RustcIngest.X64\n\n"
+                f"public meta import Bridge.RustcIngest.X64{'' if std is None else 'Cut'}\n\n"
                 "/-!\n"
                 f"# Ingested rustc code: `{dm}`\n\n"
-                "Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates "
-                f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes. "
+                f"Written by `rustc_prover/ingest/wrappers.sh`. `{macro}` elaborates "
+                f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes{note}. "
                 "`wrappers.sh --check` fails when this file is stale.\n"
                 "-/\n\n"
-                f'ingest_x64_prover "{d}" "{sym}" "{name}"\n'
+                f'{macro} "{d}" "{sym}" "{name}"{tail}\n'
             )
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
