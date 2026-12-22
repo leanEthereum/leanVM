@@ -23,7 +23,8 @@ same callee `fill_eq_table`, whose stack covers `posix_memalign`'s and `free`'s.
 flag clear; `out` holds `(W, p, W)` and the weights at `p` are `packedEq r`
 (`ProverAsm.Runtime.weightsAt`, `ProverAsm.Mle.packedEq`); the run's effect a `Frame` that writes the
 stack, `out` and `D`, and hands the runtime only the workers' scratches' lines; for `W > 0`, `p`'s
-block live and `64`-aligned, its bytes the runtime's or unmapped at the entry; the live blocks other
+block live and `64`-aligned, its bytes the runtime's, unmapped or a line at the entry (`fill_eq_table`
+may hand the lines back before `posix_memalign` runs); the live blocks other
 than the lines kept; the dispatch's shared memory again, its new lines apart from `p`'s block, the
 workers' array kept.
 -/
@@ -53,7 +54,8 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
     WordAt m'.dmem (out + 16#64) 8 W ∧
     (∀ threads, weightsAt m'.dmem p W = ProverAsm.Mle.packedEq threads r) ∧
     (0 < W → p ≠ 0 ∧ p.toNat % 64 = 0 ∧ (p, 192 * W) ∈ σ'.live ∧
-      ∀ i < 192 * W, σ.own (p + BitVec.ofNat 64 i) ∨ (m.dmem.get? (p + BitVec.ofNat 64 i)).isNone) ∧
+      ∀ i < 192 * W, σ.own (p + BitVec.ofNat 64 i) ∨ (m.dmem.get? (p + BitVec.ofNat 64 i)).isNone ∨
+        ∃ j < X.T, InRange (lineBlock (lines j)).1 (lineBlock (lines j)).2 (p + BitVec.ofNat 64 i)) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
       (∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →

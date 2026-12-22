@@ -116,12 +116,14 @@ def coef (e : ProverAsm.FieldE.F192) : Nat → BitVec 64
   | _ => e.c2
 
 /-- Block `c` read in two memories that agree on its `192` bytes. -/
-theorem blockAt_congr {d d' : DataMem} {c : Nat} (hp : p.toNat + 192 * (c + 1) < 2 ^ 64)
+theorem blockAt_congr {d d' : DataMem} {c : Nat} (hp : NoWrap p (192 * (c + 1)))
     (hd : ∀ q, InRange p (192 * (c + 1)) q → d.get? q = d'.get? q) :
     blockAt d p c = blockAt d' p c := by
   have hr : ∀ off, off + 8 ≤ 192 * (c + 1) →
-      word64 d (p + BitVec.ofNat 64 off) = word64 d' (p + BitVec.ofNat 64 off) :=
-    fun off h ↦ word64_congr hp h hd
+      word64 d (p + BitVec.ofNat 64 off) = word64 d' (p + BitVec.ofNat 64 off) := fun off h ↦ by
+    rw [word64, word64, wordOf_congr fun i hi ↦ by
+      rw [addr_ofNat_add]
+      exact hd _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hp (by omega))]
   unfold blockAt
   congr 1 <;> funext q <;> exact hr _ (by have := q.isLt; omega)
 
@@ -314,7 +316,7 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
         rw [Runtime.inRange_iff (by omega)] at h ⊢
         omega)
     · rcases Nat.lt_succ_iff_lt_or_eq.mp hc' with hc' | rfl
-      · rw [blockAt_congr (d' := m.dmem) (by omega) fun q hq ↦ hsame q fun h ↦ by
+      · rw [blockAt_congr (d' := m.dmem) (by unfold NoWrap; omega) fun q hq ↦ hsame q fun h ↦ by
           rw [Runtime.inRange_iff (by omega)] at h hq
           rw [hB] at h
           omega]
