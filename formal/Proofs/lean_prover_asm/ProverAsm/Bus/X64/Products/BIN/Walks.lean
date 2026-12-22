@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Products.R.Walks
+public import ProverAsm.Bus.X64.Products.Q.Cuts
 public meta import ProverAsm.Bus.X64.Products.R.Walks
+public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 
 /-!
 # `gkr::prove_products_with`: `BIN`'s walks and their edges
@@ -9,8 +11,9 @@ public meta import ProverAsm.Bus.X64.Products.R.Walks
 A walk from each cut of `BIN` (`BIN.stops`), and each leaf at a cut checked: the edges (`edgeOk2`)
 under the ghosts the leaf gives the next cut (`srcσ`), the calls of `duplex` (`λ`, the six pushes'
 and the challenge's, its 24 bytes at 672 the challenge's ghosts 178 to 180), of
-`do_reserve_and_handle`, of `malloc(24)` (RAX the new point's block, ghost 181) and of `free`. A leaf
-at a panic label, and the edges into `Q`'s `qs` (2039), are not checked here.
+`do_reserve_and_handle`, of `malloc(24)` (RAX the new point's block, ghost 181) and of `free`. An even layer
+goes to `Q`'s `qs` (2039, from `BIN.hd` or `BIN.dl`: RBX the point's length, R14 the layer). A leaf
+at a panic label is not checked here.
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -73,6 +76,9 @@ def σChl : List (Nat × Src) := words [(178, 672), (179, 680), (180, 688)]
 
 /-- The challenge, `duplex`'s memory result. -/
 def chlM : List (Nat × Nat × Nat) := [(8, 672, 178), (8, 680, 179), (8, 688, 180)]
+
+/-- Into `Q`: RBX the point's length, R14 the layer. -/
+def σQs : List (Nat × Src) := [(200, .reg .rbx), (201, .reg .r14)]
 
 /-- After the new point: R15 its block, the layer below at 128. -/
 def σNx : List (Nat × Src) := [(151, .reg .r15), (152, .word 128)]
@@ -301,6 +307,13 @@ theorem callChlMl :
 
 theorem callMkFr :
     callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 25 wkMk.S1 R.lims [] [] = true := by
+  heavy_decide
+
+/-- An even layer: `Q`. -/
+theorem okHdQs : edgeOk2 (srcσ wkHd.S1 σQs) hd qs 24 wkHd.S1 R.lims = true := by
+  heavy_decide
+
+theorem okDlQs : edgeOk2 (srcσ wkDl.S0 σQs) dl qs 24 wkDl.S0 R.lims = true := by
   heavy_decide
 
 end

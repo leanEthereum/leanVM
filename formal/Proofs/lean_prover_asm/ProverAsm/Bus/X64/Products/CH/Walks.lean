@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.Products.CH.Cuts
 public import ProverAsm.Bus.X64.Products.R.Walks
+public import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.CH.Cuts
+public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.R.Walks
 
 /-!
@@ -11,8 +13,9 @@ public meta import ProverAsm.Bus.X64.Products.R.Walks
 A walk from each cut of `CH` (`CH.stops`), and each leaf at a cut checked: the edges (`edgeOk2`)
 under the ghosts the leaf gives the next cut (`srcσ`), the calls of `add_scalar` (`ps` written,
 `CH.asLim`), of `duplex` (the low challenge at 1472, `CH.lowLim`; the high at 672), of
-`malloc(48)` (RAX the new point's block, ghost 192) and of `free`. A leaf at a panic label, and the
-edge into `RL`'s `.LBB384_1034` (8643), are not checked here.
+`malloc(48)` (RAX the new point's block, ghost 192) and of `free`. A nonempty round point is appended through
+`RL`'s `.LBB384_1034` (8643: RBX the round point's block, R14 its length). A leaf at a panic label
+is not checked here.
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -313,6 +316,11 @@ theorem callFr3082Fr3087 :
 
 theorem callFr3087Fr3093 :
     callOk2 (srcσ wkFR3087.S1 frσ) [] [] (freeRet 3087) (freeRet 3093) 25 wkFR3087.S1 lims [] [] = true := by
+  heavy_decide
+
+/-- A nonempty round point: `RL`'s `.LBB384_1034`. -/
+theorem okFrRv1034 :
+    edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 24 wkFr.S0 lims = true := by
   heavy_decide
 
 end
