@@ -97,6 +97,56 @@ theorem buildLayout_spec {bytecode : List K} {logMemory : Nat} {rows : List Nat}
       exact ⟨_, hc.2.1, rfl, rfl⟩
     · cases h
 
+/-- `buildLayout`'s placements and log-heights, in the layout's own sizes. -/
+theorem buildLayout_spec' {bytecode : List K} {logMemory : Nat} {rows : List Nat}
+    {layout : LeanVM.Protocol.Verifier.Layout} (h : buildLayout bytecode logMemory rows = some layout) :
+    layout.placements = (placementsOf (columnKappas layout.logMemory layout.logBytecode
+        layout.tableLogHeights)).1 ∧ layout.tableLogHeights.length = 6 := by
+  unfold buildLayout at h
+  split at h
+  · cases h
+  · split at h
+    · rename_i hc
+      dsimp only at h
+      cases h
+      refine ⟨rfl, ?_⟩
+      simp only [List.length_zipWith, hc.2.2.2.2.2]
+      rfl
+    · cases h
+
+/-- **The framework's columns in `buildLayout`'s layout**: the memory's four (its limbs and final
+counters) over the memory's variables, the bytecode's final counters over the bytecode's, and
+`q_keccak` over the `KECCAK` table's log-height and its slots. -/
+theorem buildLayout_framework {bytecode : List K} {logMemory : Nat} {rows : List Nat}
+    {layout : LeanVM.Protocol.Verifier.Layout} (h : buildLayout bytecode logMemory rows = some layout) :
+    (∀ c < 4, (layout.placement c).variableCount = layout.logMemory) ∧
+      (layout.placement 4).variableCount = layout.logBytecode ∧
+      (layout.placement qkeccak).variableCount =
+        layout.tableLogHeights.getD opKeccak 0 + qkeccakSlotBits := by
+  obtain ⟨hpl, -⟩ := buildLayout_spec' h
+  obtain ⟨off, hoff⟩ := placementsOf_getD
+    (columnKappas layout.logMemory layout.logBytecode layout.tableLogHeights)
+  have hlen := columnKappas_length layout.logMemory layout.logBytecode layout.tableLogHeights
+  have hbase : globalColumnBases.getD opKeccak 0 = 73 := by rw [globalColumnBases_eq]; rfl
+  have hvar : ∀ c < 6, (layout.placement c).variableCount =
+      (columnKappas layout.logMemory layout.logBytecode layout.tableLogHeights).getD c 0 := by
+    intro c hc
+    have hv : c ∉ keccakVirtualColumns := by
+      rw [← isVirtualColumn_iff]
+      simp only [isVirtualColumn, keccakColumn, keccakSlot_of_lt (by omega : c < _), hbase,
+        show ¬ 73 ≤ c by omega, false_and, ↓reduceIte]
+      decide
+    simp only [LeanVM.Protocol.Verifier.Layout.placement, hpl, hoff c (by omega),
+      keccakSlot_of_lt (by omega : c < globalColumnBases.getD opKeccak 0), hv, ↓reduceIte,
+      Option.getD_some]
+  refine ⟨fun c hc ↦ ?_, ?_, ?_⟩
+  · rw [hvar c (by omega), columnKappas_eq]
+    interval_cases c <;> rfl
+  · rw [hvar 4 (by decide), columnKappas_eq]
+    rfl
+  · rw [hvar qkeccak (by decide), columnKappas_eq]
+    rfl
+
 /-- **The layout of `buildLayout` has the orchestration's facts.** -/
 theorem layoutFacts_of_buildLayout {bytecode : List K} {logMemory : Nat} {rows : List Nat}
     {layout : LeanVM.Protocol.Verifier.Layout} (h : buildLayout bytecode logMemory rows = some layout) :

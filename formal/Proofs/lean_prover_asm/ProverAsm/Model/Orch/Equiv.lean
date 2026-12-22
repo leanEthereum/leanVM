@@ -195,17 +195,17 @@ script's claim descriptions. -/
 theorem tail_eq {w : Witness T}
     {W : LeanVM.Prover.Witness} {ρ : Nat} {publicInput : Digest256}
     (hpl : PlacementsAgree w.layout W.layout) (hL : LayoutFacts W.layout)
+    (k : List E × List E)
     (hopen : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
-      ∀ point slices, C.openBatch W.layout.stackLog ρ w.q points
-          ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
-        (ringFast point slices).bind fun r ↦
+      C.openBatch W.layout.stackLog ρ w.q points
+          ⟨(W.layout.placement qkeccak).index, [⟨k.1, some k.2⟩]⟩ =
+        (ringFast k.1 k.2).bind fun r ↦
           openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs))
     (ood : List E × E) (hood : ood.1.length = W.layout.stackLog) (b : BusResult) (bp : BusProof)
     (hbc : bp.claims = b.claims.map ColumnClaim.ofSpec)
     (hbus : ∀ c ∈ b.claims,
       c.column < globalColumnCount ∧ c.point.length = (W.layout.placement c.column).variableCount)
-    (ev : List (List E × List E)) (hshape : TableShape W.layout ev) (r : E)
-    (k : List E × List E) :
+    (ev : List (List E × List E)) (hshape : TableShape W.layout ev) (r : E) :
     pcsOpen C ⟨W.layout.stackLog, ρ, ⟨0, ood.1, ood.2⟩⟩ w.q
         (finishClaims w.layout bp.claims (claimsOf ev) r (digestHalves publicInput))
         ((openingOf k).intoPcsClaims (w.layout.window qkeccak).1) =
@@ -238,7 +238,7 @@ theorem tail_eq {w : Witness T}
     ← List.map_append, window_eq w.layout W.layout hpl (keccakSlot_framework (by decide) : keccakSlot qkeccak = none), hfilter]
   dsimp only
   simp only [List.cons_append]
-  refine hopen _ _ ?_ k.1 k.2
+  refine hopen _ _ ?_
   refine forall₂_slotClaims w.layout W.layout _ hpl _ ?_
     (.cons (.ood ood.1 ood.2 hood) .nil)
   intro c hc
@@ -298,8 +298,8 @@ theorem proveScript_eq_honestScript {logBytecode : Nat} {program : T.Program} {w
   rw [h.keccak b hb xi ev hev zs, Script.map_bind]
   refine congrArg (Script.bind _) (funext fun k ↦ ?_)
   -- the stacked opening
-  exact tail_eq C h.placements hL h.openBatch ood (returns_oodFast hood) b (busOf b)
-    (h.busClaims b) (h.busShape b hb) ev hshape r k
+  exact tail_eq C h.placements hL k (fun p d hpd ↦ h.openBatch p d hpd k.1 k.2) ood
+    (returns_oodFast hood) b (busOf b) (h.busClaims b) (h.busShape b hb) ev hshape r
 
 end
 
