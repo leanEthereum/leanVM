@@ -281,6 +281,28 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime}
   · exact .inl h
   · exact .inr (.inl h)
 
+/-- **Writes after a call that dispatches** that keep the mapped memory and miss the runtime's
+memory, its GOT slots and the bytes `PoolReady` reads (`PoolReads`) leave the call's `DispatchRt`. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ σ' : RtState}
+    {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {f : List (BitVec 64 × Nat)}
+    {lines' : Nat → BitVec 64 × Nat} {m m1 m2 : MachineData}
+    (h : DispatchRt rt σ σ' p wp cell T sc f lines' m m1) (hk : Kept m1.dmem m2.dmem)
+    {W : BitVec 64 → Prop} (hw : SameOutside m1.dmem m2.dmem W)
+    (hW : ∀ q, W q → ¬ σ'.own q ∧ ¬ PoolReads p wp T cell { sc with lines := lines' } m1.dmem q)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
+    DispatchRt rt σ σ' p wp cell T sc f lines' m m2 := by
+  obtain ⟨hrt, hlive, hready, hpm, hl, hn, ho⟩ := h
+  have hag : ∀ q, PoolReads p wp T cell { sc with lines := lines' } m1.dmem q →
+      (m1.dmem.get? q).isSome → m2.dmem.get? q = m1.dmem.get? q :=
+    fun q hq _ ↦ hw q fun h ↦ (hW q h).2 hq
+  have harr : ∀ q, InRange wp (workerBytes * T) q → m2.dmem.get? q = m1.dmem.get? q := fun q hq ↦ by
+    have hm := hready.2.1.2.2.2.2.2.2.2.2.2.1 _ hq
+    rw [eq_add_off] at hm
+    exact hag q (.inl (.inr (.inl hq))) hm
+  exact ⟨ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk hw (fun q h ↦ (hW q h).1) hgot, hlive,
+    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
+    fun q hq ↦ hpm q ((poolMem_congr harr q).mp hq), hl, hn, ho⟩
+
 end
 
 end
