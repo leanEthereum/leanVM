@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Absorb.Cuts
@@ -39,6 +40,18 @@ theorem eS_ok : edgeOkF 18 [] cX cS 3 wX.S0 limX = true := by decide +kernel
 theorem eS_ww : writesWithin wX.S0 limX = true := by decide +kernel
 theorem eS_cov : (cX.dirty ++ limF).all (covered [] [] cX cS) = true := by decide +kernel
 theorem wX_flag : wX.S0.mem = [⟨3, 0, 1, .var 28⟩] := by decide +kernel
+
+/-- The call of `LeafHasher::hash`: the hasher (the builder, RDI), the rows (RSI, RDX bytes), the leaves'
+slots (RCX: the nodes' buffer plus `32 * first`, through the flat start of the cut), their count (R8). -/
+theorem wS_call_regs : wS.S0.reg .rdi = some (.ptr 1 0) ∧ wS.S0.reg .rsi = some (.var 3) ∧
+    wS.S0.reg .rdx = some (.var 21) ∧ wS.S0.reg .r8 = some (.var 20) ∧ wS.S0.reg .rsp = some (.ptr 0 0) ∧
+    wS.S0.reg .rcx = some (.bin .add .W64 (.bin .add .W64 (.load 1 248 8) (.bin .shl .W64
+      (.bin .sub .W64 (.bin .shr .W64 (.bin .add .W64 (.load 1 256 8) (.load 1 256 8))
+        (.un (.zext .W8) .W32 (.load 1 264 1))) (.bin .add .W64 (.load 1 256 8) (.load 1 256 8))) (.lit 5)))
+      (.bin .shl .W64 (.var 4) (.lit 5))) := by decide +kernel
+theorem eU_ww : writesWithin wS.S0 limF = true := by decide +kernel
+theorem eU_ok : callOk2 [] [] [] cS cU 3 wS.S0 limF [] [] = true := by decide +kernel
+theorem eU_cov : (cS.dirty ++ limF ++ []).all (covered [] (exOf [] []) cS cU) = true := by decide +kernel
 
 end
 
