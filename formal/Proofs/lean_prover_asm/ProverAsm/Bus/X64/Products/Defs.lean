@@ -278,6 +278,13 @@ def InputAt (R : LaneReps) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) : 
       NoWrap p (1536 * gs.size) ∧ ∀ i (h : i < gs.size), GroupAt R d (off p (1536 * i)) gs[i]) ∧
     ∃ p, PtrAt d (off a 24) p ∧ UsizeAt d (off a 32) x.ones.length ∧ RangesAt d p x.ones
 
+/-- What a fold's input must satisfy for the code to read it as the model: its runs sorted (the code's
+`covered` is `partition_point`, a binary search), and every group of `.groups` that the runs do not
+cover written (the Rust's `assume_init`). -/
+def VInputOk (x : Vertical.Input) : Prop :=
+  Sorted x.ones ∧ ∀ gs, x.data = .groups gs → ∀ i (h : i < gs.size), gs[i] = none →
+    Vertical.covered x.ones (16 * i) (16 * i + 16) = true
+
 /-- The task's environment at `env`, seven words: the task list's `Vec` (`(tree, first group)`s,
 `vfoldTasks`), the `SplitEq`, the three trees' output counts, their identity's runs coarsened once
 (three `Vec`s), the three inputs, the challenge as an `F192x8`, the three outputs' addresses. -/
@@ -308,14 +315,14 @@ def vfoldGroups (inputs : Fin 3 → Vertical.Input) (i : Nat) : List (Fin 3 × N
 def vfoldOut (dst : Fin 3 → BitVec 64) (j : Fin 3 × Nat) : BitVec 64 × Nat := (off (dst j.1) (1536 * j.2), 1536)
 
 /-- The task's entry state: the task in RDX, below the tasks; the outputs 32-aligned (the groups'
-`vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`). -/
+`vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`); each input as the code reads it (`VInputOk`). -/
 def VFoldPre [Kraken.Labels] (R : LaneReps) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat) (inp : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
   TaskPre S inp (fun d ↦ VFoldEnvAt R d (reg m .rsi) inputs r eq dst)
       ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m ∧
     (reg m .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧ ∀ t, (dst t).toNat % 32 = 0 ∧
-      EqFits eq (Vertical.nOutOf inputs t)
+      EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t)
 
 /-- **`vertical::fold`'s task's contract**: each group it folds written (`Vertical.foldGroup`, its
 bytes `enc`), its three messages at RDI (`vfoldValue`), tree by tree. -/
@@ -494,7 +501,7 @@ def VFoldJobSpec [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (S dtp 
     Prop :=
   ∀ (y : SlotView) vt inputs r eq dst inp, y.stride = 384 → y.k = 12 →
     (∀ t : Fin 3, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t)) → (∀ t, (dst t).toNat % 32 = 0) →
-    (∀ t, EqFits eq (Vertical.nOutOf inputs t)) →
+    (∀ t, EqFits eq (Vertical.nOutOf inputs t)) → (∀ t, VInputOk (inputs t)) →
     SlotJobSpec rt S dtp cell 0 y vt (vfoldTasks (vNOut inputs)).length
       (fun d ↦ VFoldEnvAt R d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
